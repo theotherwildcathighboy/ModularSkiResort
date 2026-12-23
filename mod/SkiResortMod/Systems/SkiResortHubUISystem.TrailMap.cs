@@ -80,6 +80,10 @@ namespace SkiResortMod.Systems
         private bool m_TrailMapOpen, m_TrailMapReady;
         private float2 m_MapMin;
         private float m_MapSize;
+        /// <summary>The ski area the rows were built for (Null = no rows).</summary>
+        private Entity m_MapArea;
+        /// <summary>Length, top and bottom (m) of each m_MapTrails row, NaN while they are not known: the poster's trail table and its stats.</summary>
+        private readonly List<float3> m_MapTrailFacts = new List<float3>();
         private string m_MapShade = "";
         private float2 m_ShadeMin = new float2(float.NaN, float.NaN);
         private float m_ShadeSize = float.NaN;
@@ -276,10 +280,24 @@ namespace SkiResortMod.Systems
             m_TrailMapBinding.Update();
         }
 
+        /// <summary>A load: the last city's rows, shapes and lift ends go, and the next open builds at once.</summary>
+        private void ResetMap()
+        {
+            ClearMap();
+            m_MapGeom.Clear();
+            m_MapLiftEnds.Clear();
+            m_MapLiftHeights.Clear();
+            m_MapSize = 0f;
+            m_MapWasActive = false;
+            m_MapSignature = long.MinValue;
+        }
+
         private void ClearMap()
         {
             m_TrailMapReady = false;
+            m_MapArea = Entity.Null;
             m_MapTrails.Clear();
+            m_MapTrailFacts.Clear();
             m_MapLifts.Clear();
             m_MapSpots.Clear();
             m_MapBases.Clear();
@@ -298,6 +316,7 @@ namespace SkiResortMod.Systems
             m_MapScratchPts.Clear();
             m_MapGeom.Clear();
             Entity area = m_SelectedResort;
+            m_MapArea = area;
             TrailSnowSystem snow = World.GetExistingSystemManaged<TrailSnowSystem>();
             int more = 0;
             // 1) the runs of the area: geometry in meters first (the box needs all of it)
@@ -379,6 +398,8 @@ namespace SkiResortMod.Systems
                 mt.TrailKind = r.TrailKind;
                 mt.Number = r.Number;
                 mt.DefaultName = r.DefaultName;
+                bool known = ((IRunSource)m_Catalog).TryGet(r.Entity, out RunSourceView rv) && rv.LengthM > 0f && math.isfinite(rv.TopM) && math.isfinite(rv.BottomM);
+                m_MapTrailFacts.Add(known ? new float3(rv.LengthM, rv.TopM, rv.BottomM) : new float3(float.NaN));
                 mt.ParkSize = r.Park ? r.ParkSize : 0;   // 
                 // a trail the player closed draws closed (hollow), whatever its snow says
                 mt.OpenState = r.Closed ? (int)RunOpenState.Closed : live.Entity == r.Entity ? live.OpenState : -1;
@@ -415,14 +436,13 @@ namespace SkiResortMod.Systems
                 ml.Pts = new int4(a, b);
                 m_MapLifts[i] = ml;
             }
-            // 3b) the area's summit and base, ONE definition (the hub's Mountain values). The values are the area row's
-            // (ResortStats.SummitM / BaseM: the highest and lowest run height, so Vertical = summit - base). They go to the frame, the
-            // panorama's Summit / Base labels and the poster. The markers sit where the values are measured: the highest and lowest point
-            // of the area's piste trails (cat tracks are left out of the hub's vertical, so of these too).
+            // 3b) the area's summit and lowest trail point, ONE definition for the frame, the panorama's labels and the poster: the area row's
+            // (ResortStats.SummitM / BaseM: the highest and lowest height of its pistes), the summit never below the top of a trail the table
+            // lists (a cat track). The markers sit where the values are measured.
             m_MapTopM = m_MapLowM = float.NaN;
             if (m_Stats.TryGetResort(area, out ResortStats rs) && rs.VerticalM >= 0f && !float.IsNaN(rs.SummitM) && !float.IsNaN(rs.BaseM))
             {
-                m_MapTopM = rs.SummitM;
+                m_MapTopM = PosterRules.SummitOf(rs.SummitM, m_MapTrailFacts);
                 m_MapLowM = rs.BaseM;
             }
             float[] th = trails != null && m_MapScratchPts.Count > 0 ? trails.HeightsAt(m_MapScratchPts.ToArray()) : null;
@@ -432,15 +452,14 @@ namespace SkiResortMod.Systems
                 for (int t = 0; t < m_MapTrails.Count; t++)
                 {
                     RunStats rt = m_Stats.GetRun(picked[t]);
-                    if (RunFeatures.FromKind(rt.Kind).IsCatTrack || rt.TrailKind == TrailRules.TrailCatTrack)
-                        continue;
+                    bool track = RunFeatures.FromKind(rt.Kind).IsCatTrack || rt.TrailKind == TrailRules.TrailCatTrack;
                     int end = m_MapTrailStart[t] + m_MapGeom[t].Length;
                     for (int k = m_MapTrailStart[t]; k < end && k < th.Length; k++)
                     {
                         if (!math.isfinite(th[k]))
                             continue;
                         if (th[k] > hi) { hi = th[k]; m_MapTopAt = m_MapScratchPts[k]; }
-                        if (th[k] < lo) { lo = th[k]; m_MapLowAt = m_MapScratchPts[k]; }
+                        if (!track && th[k] < lo) { lo = th[k]; m_MapLowAt = m_MapScratchPts[k]; }
                     }
                 }
             }

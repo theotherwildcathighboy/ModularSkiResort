@@ -48,6 +48,17 @@ namespace SkiResortMod.Systems
             return SkiCarrierRules.LineWaitS(riders, type.SeatsPerCarrier, type.SpeedMps, pitch > 0f ? pitch : UnknownPitchM);
         }
 
+        /// <summary>The capacity a complete lift is built for, people per hour, whatever the hour, the power or the snow: a printed map and
+        /// the mountain's facts show it. <paramref name="livePerHour"/> is the number its carriers give (-1 while none are known, as before the
+        /// mover's first pass); without it the type at its design pitch and <paramref name="lengthM"/>. -1 for no type.</summary>
+        public static float RatedPerHour(LiftTypeDef type, float livePerHour, double lengthM)
+        {
+            if (livePerHour > 0f && !float.IsInfinity(livePerHour))
+                return livePerHour;
+            double design = SkiDayRules.LiftPeoplePerHour(type, lengthM);
+            return design > 0.0 ? (float)design : -1f;
+        }
+
         // ------------------------------------------------------------ the course model (the design pitch, RP-2)
 
         /// <summary>The terminal runs of a Loop type, base + top, anchor to wheel (m): FG 7.2 + 5.0, DQ 20.6 + 17.6 (SkiDQ*StationA

@@ -22,7 +22,7 @@ export const GROUP = "skiResort";
  * only when C#'s `contract` equals this. On a mismatch, the panel shows the Build strip and the tree controls (CORE only) and
  * says why.
  */
-export const HUB_CONTRACT = 111;
+export const HUB_CONTRACT = 112;
 
 /** The `contract` value while the C# binding is absent (the fallback). Real contracts start at 1. */
 export const CONTRACT_ABSENT = 0;
@@ -1112,8 +1112,10 @@ export interface ResortRow {
   /** Census rows of the area (complete lifts, unfinished lines, lone stations). */
   liftRows: number;
   liftLengthM: number;
-  /** Design capacity of the complete lifts, riders/h at 1x. -1 none. */
+  /** Sum of the lifts that take riders now, and of those closed only for the night, riders/h at 1x. -1 none. */
   capacityPerHour: number;
+  /** Sum of every complete lift's rated capacity, open or closed: the mountain's figure, the same on the saved poster. -1 none. */
+  ratedPerHour: number;
 }
 
 /** Per-area values that move (same order and count as `resorts`, joined by `sign`). Score fields

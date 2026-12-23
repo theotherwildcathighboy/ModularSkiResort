@@ -463,14 +463,38 @@ namespace SkiResortMod.Systems
         // ---- the main thread's steps ---------------------------------------------------------------------------------------------------------
 
         /// <summary>A picture's work with its (still empty) buffers.</summary>
-        private XWork NewPicture(string what, Input input, long geo, PanoramaAreaEdits edits, PanoramaSplit kept, int areaId, int w, int h) => new XWork
+        private XWork NewPicture(string what, Input input, long geo, PanoramaAreaEdits edits, PanoramaSplit kept, int areaId, int w, int h, bool fonts = true) => new XWork
         {
-            What = what, In = input, Geo = geo, Edits = edits, Split = kept, AreaId = areaId, Views = m_Views, Fonts = Fonts(input), W = w, H = h, PaintH = h,
+            What = what, In = input, Geo = geo, Edits = edits, Split = kept, AreaId = areaId, Views = m_Views, Fonts = fonts ? Fonts(input) : null, W = w, H = h, PaintH = h,
             StartFrame = UnityEngine.Time.frameCount,
             L = NewWork(), LAllocated = true,
             State = new NativeArray<PanoramaState>(1, Allocator.Persistent), Stamps = new NativeArray<long>(3, Allocator.Persistent),
             Probe = new NativeArray<int>(1, Allocator.Persistent), Managed = new NativeArray<int>(XJobCount, Allocator.Persistent),
         };
+
+        private static bool s_Rehearsed;
+
+        /// <summary>One empty picture made and dropped behind the loading screen, once per process: the first picture of a game paid 1.4 ms of
+        /// first-use cost in the frame that opened the map. The font files are not read: a player may never open it.</summary>
+        private void Rehearse()
+        {
+            if (s_Rehearsed)
+                return;
+            s_Rehearsed = true;
+            try
+            {
+                var input = new Input();
+                input.CopyFrom(new Input());
+                PosterRules.ScriptFont(Game.SceneFlow.GameManager.instance?.localizationManager?.activeLocaleId, input.Names());
+                FontFolder();
+                HandFontPath();
+                Drop(NewPicture("rehearsal", input, GeoKey(input), CopyOf(new PanoramaAreaEdits()), null, WholeId, Px, Px, fonts: false), wait: true);
+            }
+            catch (Exception e)
+            {
+                Mod.Log.Warn($"{Tag} rehearsal failed ({e.GetType().Name}: {e.Message}): the first picture pays its first-use cost");
+            }
+        }
 
         /// <summary>One part of the front per call, each on a frame of its own: the lists and the grids, Heights, Snapshot, then (true) both are
         /// done and the road names are read.</summary>

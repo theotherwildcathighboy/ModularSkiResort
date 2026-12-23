@@ -126,9 +126,9 @@ namespace PanoramaBatch
         // ---- the plan on n threads (PanoramaSystem.Export's PaintThread and RunRows, over the host's arrays) -------------------------------
 
         /// <summary>PanoramaPlan's stages over w: single steps on this thread, each row pass on <paramref name="threads"/> threads (row i
-        /// on thread i % n). Returns the ms per stage.</summary>
+        /// on thread i % n), up to stage <paramref name="stop"/> (a picture dropped there). Returns the ms per stage.</summary>
         public static double[] Paint(ref HWork w, float az, int width, int height, int threads, out PanoramaState st, bool release = false,
-            List<Dictionary<string, long>> held = null)
+            List<Dictionary<string, long>> held = null, int stop = int.MaxValue)
         {
             var ms = new double[PanoramaPlan.Kind.Length];
             st = new PanoramaState { Framing = Renderer.Framing, AzDeg = az, Width = width, Height = height };
@@ -171,7 +171,7 @@ namespace PanoramaBatch
                 held?.Add(Held(w));
                 if (release)
                     PanoramaPlan.ReleaseAfter(ref w, s);
-                if (id == PanoramaPlan.StepPrepare && st.Ok == 0)
+                if (s >= stop || id == PanoramaPlan.StepPrepare && st.Ok == 0)
                     break;
             }
             return ms;

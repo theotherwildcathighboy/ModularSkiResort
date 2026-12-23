@@ -581,6 +581,8 @@ Appended fields and bindings by contract:
   The census lot groups of 10 or more spaces are places too. So are the vanilla hotels, clinics, restrooms and stops of the places scan.
   The map signature now holds the grading scheme and the unit setting. A switch with the map open rebuilds the map. Every path
   writes every field.
+- 112 (rated capacity): `ResortRow` appends `ratedPerHour`, the sum of every complete lift, open or closed. The Overview, the trail map and the
+  poster show it. `capacityPerHour` stays the sum of the lifts that run (the Lifts view).
 - 111 (trail map areas): the names of the painted view are part of the picture. New in `TrailMapState`: `panoNames` (their click boxes),
   `panoMask`, `panoBusy`, `panoArea`, `panoWanted`, `panoAreas`, `panoCanEdit`, `panoEdited` and `exportList`. New in
   `TrailMapLift`: `area` and `areaTop`. New triggers: `trailMapArea`, `trailMapAreaName`, `trailMapAreaPoster`, `trailMapAreaTurn`,

@@ -601,7 +601,7 @@ export function TrailMapPanel(): JSX.Element | null {
   const unfinishedLifts = live && live.liftsComplete >= 0 ? Math.max(0, ff.lifts - live.liftsComplete) : 0;
   const frame = mapFrame({
     summitM: ff.summitM, baseM: ff.baseM, verticalM: ff.verticalM, longestM: facts.longestM, trails: ff.trails,
-    lifts: ff.lifts, capacity: row ? row.capacityPerHour : -1, snowPct: facts.snowmakingPct, lodges: row ? row.lodges | 0 : 0, lit: facts.nightRuns,
+    lifts: ff.lifts, capacity: row ? row.ratedPerHour : -1, snowPct: facts.snowmakingPct, lodges: row ? row.lodges | 0 : 0, lit: facts.nightRuns,
     counts: row ? (eu ? euCounts(bands, row.euGreen) : bands) : [], eu,
   });
   const frameTips: Record<string, JSX.Element | null> = {

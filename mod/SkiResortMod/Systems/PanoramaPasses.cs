@@ -972,11 +972,12 @@ namespace SkiResortMod.Systems
         public int Shows;
     }
 
-    /// <summary>A building: footprint center, size w x d and height (m), yaw (degrees, the renderer's convention), lodge 0/1.</summary>
+    /// <summary>A building: footprint center, size w x d and height (m), yaw (degrees, the renderer's convention), lodge 0/1, what is
+    /// painted (PanoramaShapes; its size is the painted one).</summary>
     public struct PanoBuilding
     {
         public float X, Z, W, D, H, AngleDeg;
-        public int Lodge;
+        public int Lodge, Shape;
     }
 
     /// <summary>A content point (Render.cs ContentPt): framing and visibility. Trail -1 = not a trail spine sample.</summary>
@@ -1307,6 +1308,8 @@ namespace SkiResortMod.Systems
             for (int bi = 0; bi < Buildings.Count; bi++)
             {
                 PanoBuilding b = Buildings.Get(bi);
+                if (b.Shape != PanoramaShapes.House)
+                    continue;   // a landmark beside the trails does not move the frame
                 float2 bp = new float2(b.X, b.Z);
                 bool near = false;
                 for (int l = 0; l < Lifts.Count; l++)
@@ -1642,7 +1645,7 @@ namespace SkiResortMod.Systems
             for (int i = 0; i < n; i++)
             {
                 PanoBuilding b = Buildings.Get(i);
-                BlurF.Set(i, PanoramaRules.BuildingExaggeration(math.max(b.W, b.D), b.Lodge != 0));
+                BlurF.Set(i, b.Shape != PanoramaShapes.House ? 1f : PanoramaRules.BuildingExaggeration(math.max(b.W, b.D), b.Lodge != 0));
             }
             float stK = PanoramaRules.BuildingExaggeration(17f, false), stArea = 17f * 11f * stK * stK;
             for (int i = 0; i < n; i++)
@@ -1653,7 +1656,7 @@ namespace SkiResortMod.Systems
                 for (int j = 0; j < n; j++)
                 {
                     PanoBuilding o = Buildings.Get(j);
-                    if (j != i && math.distance(bp, new float2(o.X, o.Z)) < PanoramaRules.NeighborM)
+                    if (j != i && o.Shape == PanoramaShapes.House && math.distance(bp, new float2(o.X, o.Z)) < PanoramaRules.NeighborM)
                         Scratch.Add(o.W * o.D * BlurF.Get(j) * BlurF.Get(j));
                 }
                 for (int s = 0; s < Stations.Count; s++)
@@ -3253,6 +3256,8 @@ namespace SkiResortMod.Systems
                         continue;
                     int bi = -1 - it.Index, sk = bi - Buildings.Count;
                     bool isB = sk < 0;
+                    if (isB && Buildings.Get(bi).Shape != PanoramaShapes.House)
+                        continue;
                     float2 c;
                     float ang;
                     float3 dm;
@@ -3374,7 +3379,10 @@ namespace SkiResortMod.Systems
                 {
                     PanoBuilding b = Buildings.Get(-1 - it.Index);
                     float3 dm = BuildingDims(-1 - it.Index);
-                    PanoramaRules.PaintBuilding(ref Img, ref FTab, ref CTab, v, b.X, b.Z, F.Height(b.X, b.Z), dm.x, dm.y, dm.z, b.AngleDeg, sun, fog, (uint)(-it.Index));
+                    if (b.Shape != PanoramaShapes.House)
+                        PanoramaShapes.Paint(ref Img, ref FTab, ref CTab, v, b.Shape, b.X, b.Z, F.Height(b.X, b.Z), dm.z, fog, (uint)(-it.Index));
+                    else
+                        PanoramaRules.PaintBuilding(ref Img, ref FTab, ref CTab, v, b.X, b.Z, F.Height(b.X, b.Z), dm.x, dm.y, dm.z, b.AngleDeg, sun, fog, (uint)(-it.Index));
                 }
                 else
                 {

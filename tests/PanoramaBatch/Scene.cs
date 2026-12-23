@@ -90,6 +90,7 @@ namespace PanoramaBatch
     {
         public string Name, Kind;
         public float X, Z, W, D, H, AngleDeg;
+        public int Shape;   // PanoramaShapes
     }
 
     /// <summary>Heights for the rules: the main grid (bilinear), the backdrop outside it, a blend over FadeM at the main grid's edge.</summary>
@@ -619,6 +620,7 @@ namespace PanoramaBatch
                         D = b.GetProperty("d").GetSingle(),
                         H = b.GetProperty("h").GetSingle(),
                         AngleDeg = b.TryGetProperty("angleDeg", out JsonElement a) ? a.GetSingle() : 0f,
+                        Shape = b.TryGetProperty("shape", out JsonElement sh) ? sh.GetInt32() : 0,
                     });
             if (r.TryGetProperty("roads", out JsonElement rs))
                 foreach (JsonElement rd in rs.EnumerateArray())

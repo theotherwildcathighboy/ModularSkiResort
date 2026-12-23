@@ -16,6 +16,7 @@
 //        keeps the old defaults.
 // - RP-7 the load-time respace (LiftRespaceSystem): an old fixed-grip section (8 m) differs from the new prefab, a re-placed one
 //        matches, so the next load tags nothing.
+// - RP-8 the rated capacity: the carriers' own number, else the design pitch, never closed or unpowered
 using System;
 using SkiResortMod.Systems;
 using static LiftBatch.Tolerance;
@@ -36,6 +37,7 @@ namespace LiftBatch
             Rp5HubModelWait();
             Rp6TramWait();
             Rp7Respace();
+            Rp8Rated();
         }
 
         private static bool Check(bool cond, string where, string msg) => s_Check(cond, where, msg);
@@ -212,6 +214,19 @@ namespace LiftBatch
             Check(LiftPitchRules.LineWaitS(0, tram, 1000.0, 0.0) == 0f && LiftPitchRules.LineWaitS(-5, tram, 1000.0, 0.0) == 0f, W, "no rider, no wait");
             Check(LiftPitchRules.LineWaitS(100, tram, 0.0, 0.0) > 0f, W, "an unknown tram length still waits (ramp + dwell)");
             CheckNear(Check, SkiCarrierRules.LineWaitS(50, 4, 5f, 12f), LiftPitchRules.LineWaitS(50, null, 0.0, 0.0), 0.0, W, "an unknown lift: the old defaults");
+        }
+
+        private static void Rp8Rated()
+        {
+            const string W = "pitch/RP-8";
+            foreach (string id in new[] { "fixedGrip", "detachable", "gondola", "tram" })
+            {
+                LiftTypeDef t = Type(id);
+                float rated = LiftPitchRules.RatedPerHour(t, -1f, 1000.0);
+                CheckNear(Check, SkiDayRules.LiftPeoplePerHour(t, 1000.0), rated, 0.01, W, id + " with no known carriers has its design capacity");
+                CheckNear(Check, 1234.5, LiftPitchRules.RatedPerHour(t, 1234.5f, 1000.0), 0.0, W, id + ": the carriers' own number wins");
+            }
+            CheckNear(Check, -1.0, LiftPitchRules.RatedPerHour(null, -1f, 1000.0), 0.0, W, "no type: none");
         }
 
         private static void Rp7Respace()

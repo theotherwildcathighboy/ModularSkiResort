@@ -1831,6 +1831,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.MOUNTAIN_TIP[Longest]", "Measured flat on the map, not along the slope." },
                 { "SkiResort.Hub.MOUNTAIN[Lifts]", "Lifts" },
                 { "SkiResort.Hub.MOUNTAIN_TIP[Lifts]", "Complete lifts, by type." },
+                { "SkiResort.Hub.MOUNTAIN_TIP[Capacity]", "All complete lifts together, open or closed." },
                 { "SkiResort.Hub.MOUNTAIN[Capacity]", "Uphill capacity" },
                 { "SkiResort.Hub.MOUNTAIN[Snowmaking]", "Snowmaking" },
                 { "SkiResort.Hub.MOUNTAIN[Night]", "Lit trails" },

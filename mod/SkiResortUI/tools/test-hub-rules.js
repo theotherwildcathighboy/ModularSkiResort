@@ -3402,12 +3402,14 @@ function run(srcDir) {
           [3000, -1, -1]);
         {   // E1 (r150): fractional rows. Per-row rounding read 3,003 while the C# area sum 3,001.8 reads 3,002 in the Overview
           const frac = [{ capacityPerHour: 1000.6 }, { capacityPerHour: 1000.6 }, { capacityPerHour: 1000.6 }, { capacityPerHour: -1 }];
-          eq("T-r151.1 capacity: the Lifts view and the Overview show one number for fractional rows (the area sum, rounded once); no area row falls back to the rows' sum; none -> -1",
+          eq("T-r151.1 capacity: the Lifts view shows one number for fractional rows (the area sum, rounded once); no area row falls back to the rows' sum; none -> -1",
             [R.liftsCapacitySum(frac), R.areaCapacityShown(3001.8, frac), R.areaCapacityShown(3001.8, frac) === R.liftsCapacitySum(frac), R.areaCapacityShown(null, frac), R.areaCapacityShown(-1, frac), R.areaCapacityShown(undefined, [])],
             [3002, 3002, true, 3002, -1, -1]);
           const lv = fs.readFileSync(path.join(srcDir, "hub", "LiftsView.tsx"), "utf8"), ov = fs.readFileSync(path.join(srcDir, "hub", "OverviewView.tsx"), "utf8");
-          eq("T-r151.2 both views read the capacity through areaCapacityShown",
-            [lv.includes("areaCapacityShown(row ? row.capacityPerHour : null, lifts)"), ov.includes("areaCapacityShown(row.capacityPerHour, areaLifts)")], [true, true]);
+          const tm = fs.readFileSync(path.join(srcDir, "hub", "TrailMap.tsx"), "utf8"), ex = fs.readFileSync(path.join(srcDir, "..", "..", "SkiResortMod", "Systems", "SkiResortHubUISystem.TrailMapExport.cs"), "utf8");
+          eq("T-r151.2 the Lifts view adds the lifts that run; Uphill capacity in the Overview, on the trail map and on the poster is the rated sum of every lift, and the poster's lift rows are rated too",
+            [lv.includes("areaCapacityShown(row ? row.capacityPerHour : null, lifts)"), ov.includes("row.ratedPerHour") && !ov.includes("capacityPerHour"), tm.includes("capacity: row ? row.ratedPerHour : -1"),
+              ex.includes("hasRow ? row.RatedPerHour : -1f") && ex.includes("found ? l.RatedPerHour : -1f") && !ex.includes("CapacityPerHour")], [true, true, true, true]);
         }
       }
       const ord = (ns) => R.trailListOrder(ns.map((n, i) => ({ number: n, k: i }))).map((r) => `${r.number}:${r.k}`);
@@ -3478,7 +3480,7 @@ function run(srcDir) {
     const seatsCs = fs.readFileSync(path.join(csDir, "Systems", "SeatRules.cs"), "utf8");
     eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88; r15 hazfix: 89; T355c: 90; T352f: 91; r23 hub: 92; r25 hubbuild: 93; r29 objectactions: 94; r30 buildings: 95; r65 liftfeed: 96; r70 fixes: 97; r112 picking: 98; r113 drawconfirm: 99; r114 signs: 100; r143 people in line: 101; r152 season hold: 102; r154 lodge season: 103; r206 loose ends: 104; r228 park wait: 105; r229 night hours: 106; r247 cat track mode: 107; r254 open season + r257 lodge jobs + r255 trail tool checks: 108; r264 base areas: 109; r268 connect refused: 110; trail map areas: 111)",
       [/MonthFrames = 262144\.0/.test(seatsCs), BIND.HUB_CONTRACT, new RegExp("HubContract = " + BIND.HUB_CONTRACT + ";").test(fs.readFileSync(path.join(csDir, "Systems", "SkiResortHubUISystem.cs"), "utf8"))],
-      [true, 111, true]);
+      [true, 112, true]);
     // 1.1 T351b: the harness scenarios of the lunch break: a roadless linked row, a roadless unlinked row, the break off (header tip), the Today row
     const lunchSc = (n) => sc["Ash Flat (runs, lifts, problems), " + n];
     eq("T-seats.15 harness (T351b): roadless linked and roadless unlinked rows exist in the scenarios; the lunch off scenario turns every row off and has no lunches",
@@ -3575,11 +3577,11 @@ function run(srcDir) {
     // C#: one definition (ResortStats.SummitM / BaseM from RunHi / RunLo, the pair behind ResortRow.verticalM), the binding writes it unrounded,
     // the poster band's Trails, Lifts and Vertical cells read the hub's row
     const statsCs = rdCs("SkiResortStatsSystem.cs"), mapCs = rdCs("SkiResortHubUISystem.TrailMap.cs"), expCs = rdCs("SkiResortHubUISystem.TrailMapExport.cs");
-    eq("T-slot3.5 C#: ResortStats.SummitM / BaseM are RunHi / RunLo (one definition with VerticalM), the map sends them unrounded, the poster band reads the hub's row",
+    eq("T-slot3.5 C#: ResortStats.SummitM / BaseM are RunHi / RunLo (one definition with VerticalM), the map's summit is never below a listed trail's top (PosterRules.SummitOf), it sends them unrounded, the poster's vertical is summit minus base",
       [/SummitM = a\.RunVerticalM >= 0f \? a\.RunHi : float\.NaN/.test(statsCs), /BaseM = a\.RunVerticalM >= 0f \? a\.RunLo : float\.NaN/.test(statsCs),
-        /m_MapTopM = rs\.SummitM/.test(mapCs) && /m_MapLowM = rs\.BaseM/.test(mapCs), /writer\.PropertyName\("summitM"\);[^\n]*\n\s*writer\.Write\(Fin\(m_MapTopM\)\)/.test(mapCs) || /Fin\(m_MapTopM\)/.test(mapCs),
+        /m_MapTopM = PosterRules\.SummitOf\(rs\.SummitM, m_MapTrailFacts\)/.test(mapCs) && /m_MapLowM = rs\.BaseM/.test(mapCs), /writer\.PropertyName\("summitM"\);[^\n]*\n\s*writer\.Write\(Fin\(m_MapTopM\)\)/.test(mapCs) || /Fin\(m_MapTopM\)/.test(mapCs),
         /int trailsTotal = hasRow \? row\.Runs : pistes;/.test(expCs), /int liftsTotal = hasRow \? math\.max\(row\.LiftRows, math\.max\(0, liftsComplete\)\) : 0;/.test(expCs),
-        /row\.VerticalM >= 0f \? DisplayUnits\.HeightText\(row\.VerticalM, imperial\)/.test(expCs)],
+        /vertical = PosterRules\.VerticalOf\(m_MapTopM, m_MapBaseM, /.test(expCs) && /longest = PosterRules\.LongestOf\(m_MapTrailFacts\)/.test(expCs)],
       [true, true, true, true, true, true, true]);
     eq("T-slot3.5b C#: the hub contract is the same number in both, 81 or later (the map's summitM / baseM keep their shape, only their meaning is the hub's)",
       [BIND.HUB_CONTRACT >= 81, new RegExp("HubContract = " + BIND.HUB_CONTRACT + ";").test(rdCs("SkiResortHubUISystem.cs"))], [true, true]);

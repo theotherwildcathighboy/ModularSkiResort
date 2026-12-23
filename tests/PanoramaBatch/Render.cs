@@ -173,6 +173,8 @@ namespace PanoramaBatch
             for (int bi = 0; bi < S.Buildings.Count; bi++)
             {
                 BuildingIn b = S.Buildings[bi];
+                if (b.Shape != PanoramaShapes.House)
+                    continue;
                 float2 bp = new float2(b.X, b.Z);
                 bool near = false;
                 foreach (LiftIn l in S.Lifts)
@@ -494,7 +496,7 @@ namespace PanoramaBatch
             BuildingK = new float[n];
             var k0 = new float[n];
             for (int i = 0; i < n; i++)
-                k0[i] = PanoramaRules.BuildingExaggeration(math.max(S.Buildings[i].W, S.Buildings[i].D), S.Buildings[i].Kind == "lodge");
+                k0[i] = S.Buildings[i].Shape != PanoramaShapes.House ? 1f : PanoramaRules.BuildingExaggeration(math.max(S.Buildings[i].W, S.Buildings[i].D), S.Buildings[i].Kind == "lodge");
             float stK = PanoramaRules.BuildingExaggeration(17f, false), stArea = 17f * 11f * stK * stK;
             var areas = new List<float>();
             for (int i = 0; i < n; i++)
@@ -503,7 +505,7 @@ namespace PanoramaBatch
                 float2 bp = new float2(b.X, b.Z);
                 areas.Clear();
                 for (int j = 0; j < n; j++)
-                    if (j != i && math.distance(bp, new float2(S.Buildings[j].X, S.Buildings[j].Z)) < PanoramaRules.NeighborM)
+                    if (j != i && S.Buildings[j].Shape == PanoramaShapes.House && math.distance(bp, new float2(S.Buildings[j].X, S.Buildings[j].Z)) < PanoramaRules.NeighborM)
                         areas.Add(S.Buildings[j].W * S.Buildings[j].D * k0[j] * k0[j]);
                 foreach (Station st in Stations)
                     if (math.distance(bp, st.P) < PanoramaRules.NeighborM)
@@ -2076,6 +2078,8 @@ namespace PanoramaBatch
                     continue;
                 int sk = -1 - it.Index - p.S.Buildings.Count;
                 bool isB = sk < 0;
+                if (isB && p.S.Buildings[-1 - it.Index].Shape != PanoramaShapes.House)
+                    continue;
                 float2 c = isB ? new float2(p.S.Buildings[-1 - it.Index].X, p.S.Buildings[-1 - it.Index].Z) : p.Stations[sk].P;
                 float ang = isB ? p.S.Buildings[-1 - it.Index].AngleDeg : p.Stations[sk].AngDeg;
                 float3 dm = isB ? Dims(p, -1 - it.Index) : StationDims;
@@ -2088,6 +2092,8 @@ namespace PanoramaBatch
                     continue;
                 int sk = -1 - it.Index - p.S.Buildings.Count;
                 bool isB = sk < 0;
+                if (isB && p.S.Buildings[-1 - it.Index].Shape != PanoramaShapes.House)
+                    continue;
                 float2 c = isB ? new float2(p.S.Buildings[-1 - it.Index].X, p.S.Buildings[-1 - it.Index].Z) : p.Stations[sk].P;
                 float ang = isB ? p.S.Buildings[-1 - it.Index].AngleDeg : p.Stations[sk].AngDeg;
                 float3 dm = isB ? Dims(p, -1 - it.Index) : StationDims;
@@ -2186,7 +2192,10 @@ namespace PanoramaBatch
                 {
                     BuildingIn b = p.S.Buildings[-1 - it.Index];
                     float3 dm = Dims(p, -1 - it.Index);
-                    PanoramaRules.PaintBuilding(ref img, ref ft, ref ct, v, b.X, b.Z, f.Height(b.X, b.Z), dm.x, dm.y, dm.z, b.AngleDeg, sun, fog, (uint)(-it.Index));
+                    if (b.Shape != PanoramaShapes.House)
+                        PanoramaShapes.Paint(ref img, ref ft, ref ct, v, b.Shape, b.X, b.Z, f.Height(b.X, b.Z), dm.z, fog, (uint)(-it.Index));
+                    else
+                        PanoramaRules.PaintBuilding(ref img, ref ft, ref ct, v, b.X, b.Z, f.Height(b.X, b.Z), dm.x, dm.y, dm.z, b.AngleDeg, sun, fog, (uint)(-it.Index));
                 }
                 else
                 {

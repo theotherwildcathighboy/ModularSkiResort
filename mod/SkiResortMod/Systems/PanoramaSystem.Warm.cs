@@ -47,7 +47,7 @@ namespace SkiResortMod.Systems
             typeof(NativeList<float>), typeof(NativeList<float2>), typeof(NativeList<float3>), typeof(NativeList<PanoTree>), typeof(NativeList<PanoItem>),
             typeof(NativeList<PanoContent>), typeof(NativeList<PanoTrail>), typeof(NativeList<PanoLift>), typeof(NativeList<PanoBuilding>),
             typeof(NativeList<PanoStation>), typeof(NativeArray<PanoramaState>), typeof(NativeArray<uint>), typeof(NativeArray<long>),
-            typeof(NativeParallelHashMap<Entity, PanoTreePrefab>), typeof(NativeParallelHashSet<Entity>), typeof(List<PanoTrail>), typeof(List<PanoLift>),
+            typeof(NativeParallelHashMap<Entity, PanoTreePrefab>), typeof(NativeParallelHashMap<Entity, int>), typeof(NativeParallelHashSet<Entity>), typeof(List<PanoTrail>), typeof(List<PanoLift>),
             typeof(List<float2>),
             typeof(NativeList<int>), typeof(NativeArray<byte>), typeof(NativeArray<int>),   // the paint threads'
         };

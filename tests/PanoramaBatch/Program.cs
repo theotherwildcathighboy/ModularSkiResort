@@ -256,6 +256,11 @@ namespace PanoramaBatch
                         Poster.Japanese(scene);
                         tag += "-ja";
                     }
+                    if (Array.IndexOf(args, "--old-runs") >= 0)
+                    {
+                        Poster.Outlines(scene);
+                        tag += "-old";
+                    }
                     if (s_HarnessDir != null)
                         Poster.Harness(scene, tag.Replace("fixture-", ""), s_HarnessDir, Check, Info);
                     else
@@ -271,6 +276,7 @@ namespace PanoramaBatch
                 Console.WriteLine($"SUMMARY PanoramaBatch (parts): {s_Checks} checks, {s_Failures} failure(s)");
                 return Environment.ExitCode = s_Failures;
             }
+            ShapeGate.Run(sceneDir, Check, Info, Array.IndexOf(args, "--city-only") >= 0 && Array.IndexOf(args, "--pictures") >= 0 ? Path.Combine(outDir, "shapes.png") : null);
             CityGate.Run(sceneDir, Check, Info);                     // PB-city: more buildings than any test scene has
             if (Array.IndexOf(args, "--city-only") >= 0)
             {

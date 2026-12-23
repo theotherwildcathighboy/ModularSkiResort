@@ -57,6 +57,11 @@ namespace SkiResortMod.Systems
         /// <summary>Above this price a trail's name becomes its number.</summary>
         public const float NameLimit = 14f;
 
+        /// <summary>A lift's name on a station's dot or nearer to another lift: worse than any crowding, better than letters across a line. With
+        /// more than CrowdNames names on one picture it costs nothing more: there a doubtful place is better than a trail without a name.</summary>
+        public const float CostMisread = 20f;
+        public const int CrowdNames = 100;
+
         /// <summary>The price of a number, of a leader to it, of no place at all, and of a place that another name must leave first.</summary>
         public const float CostDisc = 16f, CostLeader = 4f, CostLost = 200f, CostPush = 0.7f;
 

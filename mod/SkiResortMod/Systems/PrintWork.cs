@@ -59,7 +59,7 @@ namespace SkiResortMod.Systems
         private const int DotStride = 4;     // x, y, and the way the lift runs on where its line only stops (0, 0 = a station)
         private const int PolyStride = 3;    // x, y, 1 = visible
         private const int RecStride = 11;    // kind, index, first point, points, length, step, 1 = hidden for the most part, 2 = all of it, the line's box (x, y, x, y)
-        private const int PlaceStride = 10;  // set, rec, s0, s1, reverse, x, y, align (-1 left of x, 0 centered, 1 right), lines, price
+        private const int PlaceStride = 10;  // set, rec, s0 or x, s1 or y, reverse or align, lines, the point a name off its area points to (x, y, 1 = it does), price
         private const int ObstStep = 3;
 
         // ---- small things ---------------------------------------------------------------------------------------------------------------
@@ -368,15 +368,83 @@ namespace SkiResortMod.Systems
         private int m_Skip;     // the owner whose boxes do not count
         private float m_Push;   // over 0: a place under other names costs this much a box instead of being taken
         private bool m_Number;
-        private float4 m_A, m_B;   // the best place so far (set, s0 or x, s1 or y, reverse or align), (lines, -, -, -)
+        private float4 m_A, m_B;   // the best place so far (set, s0 or x, s1 or y, reverse or align), (lines, leader x, y, 1)
 
-        private void Offer(float price, int set, float a, float b, float c, float lines)
+        private void Offer(float price, int set, float a, float b, float c, float lines, float3 leader = default)
         {
             if (!(price < m_Price))
                 return;
             m_Price = price;
             m_A = new float4(set, a, b, c);
-            m_B = new float4(lines, 0f, 0f, 0f);
+            m_B = new float4(lines, leader);
+        }
+
+        /// <summary>How far a level box is from record r's drawn line, and the line's nearest point. Never when nothing of it comes within limit.</summary>
+        private float Off(int r, float2 c, float2 half, float limit, out float2 at)
+        {
+            at = c;
+            float2 lo = new float2(Rec(r, 7), Rec(r, 8)), hi = new float2(Rec(r, 9), Rec(r, 10));
+            if (math.length(math.max(0f, math.max(lo - (c + half), c - half - hi))) >= limit)
+                return Never;
+            int first = (int)Rec(r, 2), n = (int)Rec(r, 3);
+            float best = limit;
+            bool lift = (int)Rec(r, 0) == PrintRules.KindLift;
+            for (int i = 0; i + 1 < n; i++)
+            {
+                if (!lift && !(PolyVis(first + i) && PolyVis(first + i + 1)))
+                    continue;
+                float2 a = PolyPt(first + i), u = PolyPt(first + i + 1) - a, p = a;
+                float uu = math.max(math.dot(u, u), 1e-6f);
+                for (int k = 0; k < 4; k++)   // back and forth between the box and the segment: they meet at their nearest points
+                    p = a + u * math.saturate(math.dot((k == 0 ? c : math.clamp(p, c - half, c + half)) - a, u) / uu);
+                float d = math.length(math.max(0f, math.abs(p - c) - half));
+                if (d >= best)
+                    continue;
+                best = d;
+                at = p;
+            }
+            return best < limit ? best : Never;
+        }
+
+        /// <summary>A lift's name nearer to another lift reads as that one's.</summary>
+        private bool NearerLift(int r, float2 c, float2 half)
+        {
+            float own = Off(r, c, half, Never, out _);
+            for (int k = 0; k < RecCount; k++)
+                if (k != r && (int)Rec(k, 0) == PrintRules.KindLift && Off(k, c, half, 1.25f * own, out _) < Never)
+                    return true;
+            return false;
+        }
+
+        /// <summary>The price of an area's name that stands outside the area: none while no other trail is as near and no lift is nearer. Else a line leads from the name
+        /// to the area, or there is no such place.</summary>
+        private float OutsideArea(int r, float2 c, float2 half, out float3 leader)
+        {
+            leader = default;
+            float own = Off(r, c, half, Never, out float2 at);
+            bool other = false;
+            for (int k = 0; k < RecCount && !other; k++)
+                if (k != r)
+                    other = Off(k, c, half, own + ((int)Rec(k, 0) == PrintRules.KindLift ? 0f : 0.3f * L.TrailPx), out _) < Never || (int)Rec(k, 0) == PrintRules.KindArea && InArea(k, c);
+            if (!other && own < 0.6f * L.TrailPx)
+                return 0f;
+            if (own < 0.8f * L.TrailPx || own >= Never)
+                return Never;
+            leader = new float3(at, 1f);
+            Leader(c, half, at, out float2 mid, out float2 u, out float reach);
+            m_Number = true;
+            float cost = PrintRules.CostLeader + BoxCost(mid, reach, L.TrailW, u, r, 0f, m_Price);
+            m_Number = false;
+            return cost;
+        }
+
+        /// <summary>The line from a name's box to the point it names, as a box.</summary>
+        private static void Leader(float2 c, float2 half, float2 at, out float2 middle, out float2 dir, out float reach)
+        {
+            float2 from = math.clamp(at, c - half, c + half);
+            middle = 0.5f * (from + at);
+            dir = math.normalizesafe(at - from, new float2(1f, 0f));
+            reach = 0.5f * math.distance(from, at);
         }
 
         /// <summary>The boxes of a name set along record r from s0 to s1.</summary>
@@ -480,11 +548,22 @@ namespace SkiResortMod.Systems
                         float cost = at + (lift ? PrintRules.CostLiftBeside : PrintRules.CostBeside) + (lines == 2 ? PrintRules.CostTwoLines : 0f) + (p >= 2 ? 0.25f : 0f);
                         if (lift && cost < m_Price && OtherStation(r, m, 0.5f * size, 1.1f * px))
                             cost += PrintRules.CostDot;
+                        if (lift && cost < m_Price && (OnStation(m, 0.5f * size, 0.5f * gap) || NearerLift(r, m, 0.5f * size)))
+                            cost += RecCount > PrintRules.CrowdNames ? 0f : PrintRules.CostMisread;
                         cost += BoxCost(m, 0.5f * size.x + up, 0.5f * size.y + up, new float2(1f, 0f), r, PrintRules.CostOwnCross, m_Price - cost);
                         Offer(cost, PrintRules.SetBeside, s, p, 0f, lines);
                     }
                 }
             }
+        }
+
+        /// <summary>A name's first or last letter on a station's dot, the lift's own too.</summary>
+        private bool OnStation(float2 c, float2 half, float gap)
+        {
+            for (int k = 0; k + DotStride <= Dots.Count; k += DotStride)
+                if (math.all(math.abs(new float2(Dots.Get(k), Dots.Get(k + 1)) - c) < half + L.DotR + gap))
+                    return true;
+            return false;
         }
 
         /// <summary>A lift's name right at another lift's station reads as that one's.</summary>
@@ -525,7 +604,7 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>The name of a trail that is an area: level, its mark over it, inside the outline or right beside it.</summary>
+        /// <summary>The name of a trail that is an area: level, its mark over it, inside the outline, right beside it, or off it on a line.</summary>
         private void InsideArea(int r, int slot, float px)
         {
             AreaBox(r, out float2 lo, out float2 hi);
@@ -545,7 +624,10 @@ namespace SkiResortMod.Systems
                         if (cost >= m_Price)
                             continue;
                         cost += BoxCost(c, 0.5f * size.x + 0.5f * L.HaloPx, 0.5f * size.y + 0.5f * L.HaloPx, new float2(1f, 0f), r, 0.4f, m_Price - cost);
-                        Offer(cost, PrintRules.SetBeside, c.x, c.y, 0f, lines);
+                        float3 leader = default;
+                        if (!inside && cost < m_Price)
+                            cost += OutsideArea(r, c, 0.5f * size, out leader);
+                        Offer(cost, PrintRules.SetBeside, c.x, c.y, 0f, lines, leader);
                     }
             }
         }
@@ -619,6 +701,9 @@ namespace SkiResortMod.Systems
             Best.Set(o + 3, m_A.z);
             Best.Set(o + 4, m_A.w);
             Best.Set(o + 5, m_B.x);
+            Best.Set(o + 6, m_B.y);
+            Best.Set(o + 7, m_B.z);
+            Best.Set(o + 8, m_B.w);
             Best.Set(o + PlaceStride - 1, found ? m_Price : PrintRules.CostLost);
             if (found)
                 AddBoxes(ref Boxes, o, ref Best);
@@ -668,7 +753,13 @@ namespace SkiResortMod.Systems
             else if (kind == PrintRules.KindArea)
             {
                 float2 size = BlockSize(SlotOf(kind, index), px, lines) + new float2(0f, L.MarkPx * 1.15f);
-                PushBox(ref to, new float2(places.Get(o + 2), places.Get(o + 3)), 0.5f * size.x + pad, 0.5f * size.y + pad, flat, r);
+                float2 c = new float2(places.Get(o + 2), places.Get(o + 3));
+                PushBox(ref to, c, 0.5f * size.x + pad, 0.5f * size.y + pad, flat, r);
+                if (places.Get(o + 8) > 0.5f)
+                {
+                    Leader(c, 0.5f * size, new float2(places.Get(o + 6), places.Get(o + 7)), out float2 mid, out float2 u, out float reach);
+                    PushBox(ref to, mid, reach, L.TrailW, u, r);
+                }
             }
             else
             {
@@ -841,7 +932,7 @@ namespace SkiResortMod.Systems
                 int before = Boxes.Count, other = -1;
                 float4 a = m_A, b = m_B;
                 float price = m_Price;
-                float4 oldA = new float4(Best.Get(o), Best.Get(o + 2), Best.Get(o + 3), Best.Get(o + 4)), oldB = new float4(Best.Get(o + 5), 0f, 0f, 0f);
+                float4 oldA = new float4(Best.Get(o), Best.Get(o + 2), Best.Get(o + 3), Best.Get(o + 4)), oldB = new float4(Best.Get(o + 5), Best.Get(o + 6), Best.Get(o + 7), Best.Get(o + 8));
                 float oldPrice = Best.Get(o + PlaceStride - 1);
                 Put(i, r, true);
                 for (int k = 0; k < before && other > -2; k += BoxStride)
@@ -872,7 +963,7 @@ namespace SkiResortMod.Systems
             else
             {
                 m_A = new float4(Best.Get(o), Best.Get(o + 2), Best.Get(o + 3), Best.Get(o + 4));
-                m_B = new float4(Best.Get(o + 5), 0f, 0f, 0f);
+                m_B = new float4(Best.Get(o + 5), Best.Get(o + 6), Best.Get(o + 7), Best.Get(o + 8));
                 m_Price = Best.Get(o + PlaceStride - 1);
             }
             Put(i, r, (int)m_A.x != PrintRules.SetLost);
@@ -1184,20 +1275,34 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>The lines from the discs that stand off their trails: under every label, so that none crosses another trail's number.</summary>
+        /// <summary>The lines from the names and discs that stand off their trails: under every label, so that none crosses another one.</summary>
         private void DrawLeaders()
         {
             for (int o = m_Places; o + PlaceStride <= Best.Count; o += PlaceStride)
             {
-                float2 off = new float2(Best.Get(o + 3), Best.Get(o + 4));
-                if ((int)Best.Get(o) != PrintRules.SetNumber || math.lengthsq(off) <= 1f)
-                    continue;
                 int r = (int)Best.Get(o + 1);
-                float2 c = PointAt(r, Best.Get(o + 2));
+                float2 off = new float2(Best.Get(o + 3), Best.Get(o + 4)), c, to;
+                bool named = (int)Best.Get(o) == PrintRules.SetBeside && Best.Get(o + 8) > 0.5f;
+                if (named)
+                {
+                    c = new float2(Best.Get(o + 6), Best.Get(o + 7));
+                    to = new float2(Best.Get(o + 2), Best.Get(o + 3));
+                    float2 half = 0.5f * (BlockSize(SlotOf((int)Rec(r, 0), (int)Rec(r, 1)), SizeOf((int)Rec(r, 0)), (int)Best.Get(o + 5)) + new float2(0f, L.MarkPx * 1.15f));
+                    to = math.clamp(c, to - half, to + half);
+                }
+                else if ((int)Best.Get(o) == PrintRules.SetNumber && math.lengthsq(off) > 1f)
+                {
+                    c = PointAt(r, Best.Get(o + 2));
+                    to = c + off;
+                }
+                else
+                    continue;
                 for (int pass = 0; pass < 2; pass++)
                 {
                     Segs.Clear();
-                    PosterText.AddStroke(ref Segs, c, c + off, 0.6f * L.TrailW + (pass == 0 ? 2f * L.CasingW : 0f));
+                    PosterText.AddStroke(ref Segs, c, to, 0.6f * L.TrailW + (pass == 0 ? 2f * L.CasingW : 0f));
+                    if (named)
+                        PosterText.AddDisc(ref Segs, c, L.TrailW + (pass == 0 ? L.CasingW : 0f));
                     Paint(pass == 0 ? PrintRules.Halo : PrintRules.Ink((int)MarkOf((int)Rec(r, 1), 4)), 0f, 0f);
                 }
             }

@@ -189,7 +189,7 @@ namespace PanoramaBatch
                 w.Lifts.Add(pl);
             }
             foreach (BuildingIn b in s.Buildings)
-                w.Buildings.Add(new PanoBuilding { X = b.X, Z = b.Z, W = b.W, D = b.D, H = b.H, AngleDeg = b.AngleDeg, Lodge = b.Kind == "lodge" ? 1 : 0 });
+                w.Buildings.Add(new PanoBuilding { X = b.X, Z = b.Z, W = b.W, D = b.D, H = b.H, AngleDeg = b.AngleDeg, Lodge = b.Kind == "lodge" ? 1 : 0, Shape = b.Shape });
             foreach (float v in s.Places)   // T353b: the hub's world places (extras.json places[])
                 w.Places.Add(v);
             foreach (RoadIn rd in s.Roads)
@@ -208,6 +208,21 @@ namespace PanoramaBatch
                 }
             }
             return w;
+        }
+
+        /// <summary>Puts the inputs of <paramref name="fresh"/> into the lists of <paramref name="used"/>. Every other list keeps its memory and what
+        /// the last picture left there, as the game's allocator hands out used memory.</summary>
+        public static void Reuse(ref PanoramaWork<HFloats, HColors, HItems<PanoTree>, HItems<PanoItem>, HItems<PanoContent>, HItems<PanoTrail>, HItems<PanoLift>, HItems<PanoBuilding>, HItems<PanoStation>, HItems<float2>> used,
+            PanoramaWork<HFloats, HColors, HItems<PanoTree>, HItems<PanoItem>, HItems<PanoContent>, HItems<PanoTrail>, HItems<PanoLift>, HItems<PanoBuilding>, HItems<PanoStation>, HItems<float2>> fresh)
+        {
+            used.F = fresh.F;
+            used.InTrees = fresh.InTrees;
+            used.Trails = fresh.Trails;
+            used.Pts = fresh.Pts;
+            used.Lifts = fresh.Lifts;
+            used.Buildings = fresh.Buildings;
+            used.Places = fresh.Places;
+            used.RoadPts = fresh.RoadPts;
         }
 
         /// <summary>The next Run paints the picture of one part (PanoramaState.Part): the last Work's scene is one (Scene.Part).</summary>
