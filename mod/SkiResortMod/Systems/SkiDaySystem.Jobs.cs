@@ -38,7 +38,7 @@ namespace SkiResortMod.Systems
         /// - 3 expired and watched for a late arrival (at most SkiDayTiming.LateWatchFrames)
         /// - 4 followed after leaving the lodge for home, the map exit or with no trip purpose (at most SkiDayTiming.FollowWatchFrames)
         /// States 2, 3 and 4 are never in OnTheWay, OnSite, ActiveNow or the hub view. State 3 is always on: a late arrival feeds the
-        /// all-outcomes speed (the fit check's), never confidence. 2 and 4 are measure only, entered with Measurement diagnostics on
+        /// trip time (the fit check's), never confidence. 2 and 4 are measure only, entered with Measurement diagnostics on
         /// (ResolveJob.Watch). Sequential layout, field order as written (148 bytes by the field sizes, 32,768 at the cap: 4.6 MiB).
         /// Measure fields are valid when Flags / FollowFlags say so (frames 0 otherwise). ClaimJob starts RemoveWhy, MoveReason, ExitAt at 255.</summary>
         internal struct SkiDayClaim
@@ -63,7 +63,8 @@ namespace SkiResortMod.Systems
             public byte Exit /*Round M2 D5 SkiDayTiming.ExitWay at the exit*/, FollowLegs /*Leg… bits while followed*/,
                         FollowKinds /*Kind… bits while followed*/, FollowFlags /*SkiDayTiming.FollowFlag…*/;
             public byte FollowResult /*SkiDayTiming.FollowResult when the follow ended*/, StillOutState /*SkiDayTiming.StillOut at the last look*/;
-            public byte ArrivalCounter /*1.0.5: the leisure counter (0-15) at the arrival pass, the counter hold's value (SkiDayTiming.HoldCounter)*/;
+            public byte ArrivalCounter /*1.0.5: the leisure counter (0-15) at the arrival pass, the counter hold's value (SkiDayTiming.HoldCounter)*/,
+                        OnRoadAtDeadline /*state 3: 1 = on the road the whole time until the deadline, a lesson on the trip time*/;
             // (the trip measure, SkiDayTripDay). Memory only. The claim sets FirstStopM NaN and Fare -1 (not seen).
             public uint WaitFirstFrame;   // first pass the walker waited at a stop on the way (state 0) before any ride, 0 = never
             public ushort OutWaitPasses;  // passes the walker waited at a stop on the way (state 0, every leg), saturating
@@ -201,7 +202,7 @@ namespace SkiResortMod.Systems
             public const int FollowWaitNearN = 686;  // 1: count for RH.FollowWaitNearH
             public const int FollowFailSeen = 687;   // 1: followed guests with a failed-path sample
             public const int FollowSkipped = 688;    // 1: not followed: the FollowCap was reached
-            public const int SpeedLearn = 689;       // 15: cls × 5 + SpeedKind (0 arrival, 1 late arrival, 2 bound lowered it, 3 bound already met, 4 no information)
+            public const int SpeedLearn = 689;       // 15: cls × 5 + SpeedKind (0 arrival, 1 late arrival, 2 on the road longer than expected, 3 not longer than expected, 4 no information)
             // the trip measure (on-time arrivals; cell = cls × 5 + MainMode, SkiDayTiming.TripCellOf; hours in RH.Trip*):
             public const int TripN = 704;            // 15: arrivals of the cell
             public const int TripStopN = 719;        // 15: of them, with a first-stop distance
@@ -236,7 +237,7 @@ namespace SkiResortMod.Systems
         /// <summary>The kind index of RM.SpeedLearn (cls × Count + kind).</summary>
         private static class SpeedKind
         {
-            public const int Arrival = 0, LateArrival = 1, BoundLowered = 2, BoundMet = 3, NoInformation = 4;
+            public const int Arrival = 0, LateArrival = 1, BoundLonger = 2, BoundMet = 3, NoInformation = 4;
             public const int Count = 5;
         }
 
@@ -550,7 +551,7 @@ namespace SkiResortMod.Systems
             // reads ScoreKnown, WriteHeld, RunsCounted, NightRunOpen). Workers … Populations, Economy, TimeData, PopulationEntity,
             // LiveKnown: the clock checks and traces (LiveKnown 0 = the economy, time or population singleton is missing: "not checked").
             // Residents, OutsideConnections, FollowingLast, FollowCap: the follow (FollowingLast = last pass's state-4 total). TripKnobs:
-            // the fit check's speed.
+            // the bounds of the learned trip time.
             [ReadOnly] public NativeArray<AreaJob> Areas;
             [ReadOnly] public ComponentLookup<Worker> Workers;
             [ReadOnly] public ComponentLookup<Game.Citizens.Student> Students;   // qualified: Game.Buildings has Student too
@@ -564,7 +565,7 @@ namespace SkiResortMod.Systems
             public byte LiveKnown;
             public int FollowingLast, FollowCap;
             // 1 = Options > Diagnostics > Measurement diagnostics on: claims may enter the measure-only states 2 and 4. 0: a visited day ends
-            // at the visit end (no exit watch, no follow). The late watch of an expired claim (state 3) runs either way: the speed learns from it.
+            // at the visit end (no exit watch, no follow). The late watch of an expired claim (state 3) runs either way: the trip time learns from it.
             public byte Watch;
             public SkiDayRules.TripKnobs TripKnobs;
             // LeisureConfigData.m_LeisureCounterSeekThreshold (game 1.7.0f1, prefab 13; 0 = unknown, read as 13): the counter hold's mapping
@@ -610,6 +611,8 @@ namespace SkiResortMod.Systems
                     Hours[i] = 0.0;
                 if (Out.Length == 0)
                     return;   // never: the system always sizes the orphan row
+                // the guests on the road longer than expected, added up new each pass (SkiDayRules.CountOnRoad)
+                var road = new NativeArray<SkiDayRules.TripSums>(Tracks.Length, Allocator.Temp);
                 int orphan = Out.Length - 1;
                 int measureRows = Measure.Length / RM.Count, hourRows = Hours.Length / RH.Count;
 
@@ -675,8 +678,8 @@ namespace SkiResortMod.Systems
                         riding = Sample(ref c, mb, hb, cls, inBuilding, atOrigin, at, hasTp, purpose, out atDoor);   // never for a gone citizen
                     if (c.State == 3)
                     {
-                        // Late watch: an expired claim. Confidence booked it at the expiry. A late arrival's clock bin and the all-outcomes speed
-                        // (exact or a bound) come BEFORE the record and the `continue`.
+                        // Late watch: an expired claim. Confidence booked it at the expiry. A late arrival's clock bin and the lesson on the trip
+                        // time (exact or a bound) come BEFORE the record and the `continue`.
                         if (SkiDayTiming.TryLate(gone, at, hasL, hasL ? l.m_LastPossibleFrame : 0u, c.Deadline, Now, out SkiDayTiming.LateResult late))
                         {
                             MeasureWrite.Bump(Measure, mb + RM.LateWatch + cls * SkiDayTiming.LateResultCount + (int)late);
@@ -701,6 +704,8 @@ namespace SkiResortMod.Systems
                             continue;   // dropped
                         }
                         ro.Watching++;
+                        if (ti >= 0 && c.OnRoadAtDeadline != 0)
+                            CountOnRoad(road, ti, c, c.Deadline);   // many turn home at the deadline, so the hours stop there
                         Out[r] = ro;
                         Claims[w++] = c;
                         continue;
@@ -721,8 +726,8 @@ namespace SkiResortMod.Systems
                                 ro.Riding++;
                             if (atDoor)
                                 ro.AtDoor++;
-                            if (ti >= 0)
-                                LearnOverdue(ti, c);
+                            if (ti >= 0 && (c.Flags & ClaimFlag.Departed) != 0 && (c.Flags2 & ClaimFlag2.TurnedBack) == 0)
+                                CountOnRoad(road, ti, c, Now);
                             c.Flags2 = SkiDayTiming.ShiftNeed(c.Flags2, NeedOpenNow(c.Citizen));   // need register
                             break;
                         case SkiDayTiming.ClaimOutcome.Arrived:
@@ -802,7 +807,7 @@ namespace SkiResortMod.Systems
                             failO = 2;
                             ro.Expired++;
                             Failure(ref c, mb, hb, cls, kind, 2, gone, inBuilding, atOrigin, at, hasTp, purpose);
-                            c.State = 3;   // watched for a late arrival: the speed learns from it (the ring record is written at its end)
+                            c.State = 3;   // watched for a late arrival: the trip time learns from it (the ring record is written at its end)
                             keep = true;
                             ro.Watching++;   // counted in its new bucket this pass
                             break;
@@ -861,9 +866,9 @@ namespace SkiResortMod.Systems
 
                     if (failure)
                     {
-                        // A claim whose Leisure lost the lodge without arriving, or whose deadline passed. A Gone or Retargeted failure may also bound
-                        // the all-outcomes speed, here inside the failure block only. So an arrival booked on removal never learns twice. An expiry is
-                        // booked when its late watch ends (LearnAtLateEnd).
+                        // A claim whose Leisure lost the lodge without arriving, or whose deadline passed. A Gone or Retargeted failure on the road also
+                        // bounds the trip time, here inside the failure block only. So an arrival booked on removal never learns twice. An expiry
+                        // is booked when its late watch ends (LearnAtLateEnd). Until then it counts among those on the road.
                         if (ti >= 0)
                         {
                             SkiDayRules.ClassTrack t = Tracks[ti];
@@ -880,15 +885,12 @@ namespace SkiResortMod.Systems
                                                                                              (SkiDayTiming.Place)c.Place,
                                                                                              (c.Flags2 & ClaimFlag2.TurnedBack) != 0);
                                 if (ev == SkiDayTiming.SpeedEvidence.Bound)
-                                    k = BoundKind(SkiDayRules.LearnSpeedBound(ref t, (SkiDayRules.TravelClass)c.Class, c.DistanceM, c.ClaimFrame,
-                                                                              Now, TripKnobs));
+                                    k = BoundKind(SkiDayRules.LearnTripBound(ref t, c.DistanceM, c.ClaimFrame, Now));
                                 MeasureWrite.Bump(Measure, mb + RM.SpeedLearn + cls * SpeedKind.Count + k);
                             }
-                            // Out of time and still on the road: the bound counts at once (most of them turn home and give none at the late end).
-                            // Not in RM.SpeedLearn: the expiry's one sample there is the late end's.
                             else if (SkiDayTiming.LateEvidence(SkiDayTiming.LateResult.NotWithin6h, (c.Flags & ClaimFlag.Departed) != 0,
                                                                (SkiDayTiming.Place)c.Place, (c.Flags2 & ClaimFlag2.TurnedBack) != 0) == SkiDayTiming.SpeedEvidence.Bound)
-                                SkiDayRules.LearnSpeedBound(ref t, (SkiDayRules.TravelClass)c.Class, c.DistanceM, c.ClaimFrame, Now, TripKnobs);
+                                c.OnRoadAtDeadline = 1;
                             Tracks[ti] = t;
                         }
                         if (c.Class == (byte)SkiDayRules.TravelClass.Car && LodgeIndex.TryGetValue(c.Lodge, out int li) &&
@@ -903,6 +905,21 @@ namespace SkiResortMod.Systems
                 int areas = math.min(ActiveNow.Length, orphan);
                 for (int a = 0; a < areas; a++)
                     ActiveNow[a] = Out[a].OnTheWay + Out[a].OnSite;
+
+                for (int ti = 0; ti < Tracks.Length; ti++)   // SkiDayTiming.TrackIndex: areas x 3
+                {
+                    SkiDayRules.ClassTrack t = Tracks[ti];
+                    SkiDayRules.FitTrip(ref t, (SkiDayRules.TravelClass)(ti % 3), road[ti], TripKnobs);
+                    Tracks[ti] = t;
+                }
+                road.Dispose();
+            }
+
+            private void CountOnRoad(NativeArray<SkiDayRules.TripSums> road, int ti, in SkiDayClaim c, uint until)
+            {
+                SkiDayRules.TripSums s = road[ti];
+                SkiDayRules.CountOnRoad(ref s, Tracks[ti], c.DistanceM, c.ClaimFrame, until);
+                road[ti] = s;
             }
 
             /// <summary>The per-pass sample of a claim on the way (state 0) or watched after its expiry (state 3). Never for a gone
@@ -1072,10 +1089,10 @@ namespace SkiResortMod.Systems
             /// - the per-class arrival counter and claim → arrival hours
             /// - tourists
             /// - the first-arrival fields
-            /// - with a track, RecordOutcome(true), the arrival-only speed (SkiDayRules.LearnSpeed with TripKnobs) and the all-outcomes speed
-            /// (LearnSpeedAll: RM.SpeedLearn kind Arrival, or NoInformation when a guard skipped it)
+            /// - with a track, RecordOutcome(true), the arrivals' plain speed (SkiDayRules.LearnSpeed with TripKnobs) and the lesson on the
+            /// trip time (LearnTrip: RM.SpeedLearn kind Arrival, or NoInformation for no valid trip)
             /// - then the arrival measures (Arrival)
-            /// A 0-stay arrival is a fair speed sample: the stay is not an input.</summary>
+            /// A 0-stay arrival is a fair lesson: the stay is not an input.</summary>
             private void BookArrival(ref SkiDayClaim c, ref ResolveOut ro, int ti, int mb, int hb, int cls)
             {
                 c.ArrivalFrame = Now;
@@ -1112,7 +1129,7 @@ namespace SkiResortMod.Systems
                     SkiDayRules.RecordOutcome(ref t, true);
                     SkiDayRules.TravelClass tc = (SkiDayRules.TravelClass)c.Class;
                     SkiDayRules.LearnSpeed(ref t, tc, c.DistanceM, c.ClaimFrame, Now, TripKnobs);
-                    bool all = SkiDayRules.LearnSpeedAll(ref t, tc, c.DistanceM, c.ClaimFrame, Now, TripKnobs);
+                    bool all = SkiDayRules.LearnTrip(ref t, c.DistanceM, c.ClaimFrame, Now);
                     if (tc == SkiDayRules.TravelClass.Car)
                         SkiDayRules.RecordDrive(ref t, SkiDayRules.MainMode(c.Legs));   // 1.0.5: the parking gate's drive share
                     MeasureWrite.Bump(Measure, mb + RM.SpeedLearn + cls * SpeedKind.Count + (all ? SpeedKind.Arrival : SpeedKind.NoInformation));
@@ -1121,44 +1138,33 @@ namespace SkiResortMod.Systems
                 Arrival(ref c, mb, hb, cls);   // measure only
             }
 
-            /// <summary>A guest on the road who is overdue lowers the all-outcomes speed (SkiDayRules.OverdueTeaches, ti ≥ 0). Not counted in
-            /// RM.SpeedLearn, which holds one sample per ended trip.</summary>
-            private void LearnOverdue(int ti, in SkiDayClaim c)
-            {
-                if ((c.Flags & ClaimFlag.Departed) == 0 || (c.Flags2 & ClaimFlag2.TurnedBack) != 0)
-                    return;   // not traveling to the lodge: no word on the road
-                SkiDayRules.ClassTrack t = Tracks[ti];
-                if (!SkiDayRules.OverdueTeaches(c.DistanceM, SkiDayRules.FitSpeed(t, TripKnobs), c.ClaimFrame, Now, PassInterval))
-                    return;
-                SkiDayRules.LearnSpeedBound(ref t, (SkiDayRules.TravelClass)c.Class, c.DistanceM, c.ClaimFrame, Now, TripKnobs);
-                Tracks[ti] = t;
-            }
-
             /// <summary>The end of a late watch (state 3, ti ≥ 0): SkiDayTiming.LateEvidence with the place at this pass
             /// (<paramref name="placeNow"/>, PlaceOf at the late end, not the claim's Place kept from the expiry). Exact (a late arrival,
-            /// now − claim) → LearnSpeedAll (kind LateArrival, or NoInformation when a guard skipped it). Bound → LearnSpeedBound to this
-            /// pass (BoundKind). None → NoInformation. Confidence untouched (the expiry already booked RecordOutcome(false)).</summary>
+            /// now − claim) → LearnTrip (kind LateArrival, or NoInformation for no valid trip). Bound → LearnTripBound to this pass
+            /// (BoundKind). None → LearnTripBound to the deadline for a guest who was on the road until then, else NoInformation. One lesson at
+            /// most. Confidence untouched (the expiry already booked RecordOutcome(false)).</summary>
             private void LearnAtLateEnd(int ti, int mb, int cls, in SkiDayClaim c, SkiDayTiming.LateResult late, SkiDayTiming.Place placeNow)
             {
                 SkiDayRules.ClassTrack t = Tracks[ti];
-                SkiDayRules.TravelClass tc = (SkiDayRules.TravelClass)c.Class;
                 int k = SpeedKind.NoInformation;
                 SkiDayTiming.SpeedEvidence ev = SkiDayTiming.LateEvidence(late, (c.Flags & ClaimFlag.Departed) != 0, placeNow,
                                                                          (c.Flags2 & ClaimFlag2.TurnedBack) != 0);
                 if (ev == SkiDayTiming.SpeedEvidence.Exact)
-                    k = SkiDayRules.LearnSpeedAll(ref t, tc, c.DistanceM, c.ClaimFrame, Now, TripKnobs) ? SpeedKind.LateArrival : SpeedKind.NoInformation;
+                    k = SkiDayRules.LearnTrip(ref t, c.DistanceM, c.ClaimFrame, Now) ? SpeedKind.LateArrival : SpeedKind.NoInformation;
                 else if (ev == SkiDayTiming.SpeedEvidence.Bound)
-                    k = BoundKind(SkiDayRules.LearnSpeedBound(ref t, tc, c.DistanceM, c.ClaimFrame, Now, TripKnobs));
+                    k = BoundKind(SkiDayRules.LearnTripBound(ref t, c.DistanceM, c.ClaimFrame, Now));
+                else if (c.OnRoadAtDeadline != 0)
+                    k = BoundKind(SkiDayRules.LearnTripBound(ref t, c.DistanceM, c.ClaimFrame, c.Deadline));
                 MeasureWrite.Bump(Measure, mb + RM.SpeedLearn + cls * SpeedKind.Count + k);
                 Tracks[ti] = t;
             }
 
-            /// <summary>The RM.SpeedLearn kind of an upper-bound update (Lowered 2, AlreadyMet 3, NoInformation 4).</summary>
+            /// <summary>The RM.SpeedLearn kind of a guest who did not arrive (Longer 2, AlreadyMet 3, NoInformation 4).</summary>
             private static int BoundKind(SkiDayRules.BoundLearn b)
             {
                 switch (b)
                 {
-                    case SkiDayRules.BoundLearn.Lowered: return SpeedKind.BoundLowered;
+                    case SkiDayRules.BoundLearn.Longer: return SpeedKind.BoundLonger;
                     case SkiDayRules.BoundLearn.AlreadyMet: return SpeedKind.BoundMet;
                     default: return SpeedKind.NoInformation;
                 }
@@ -1760,7 +1766,7 @@ namespace SkiResortMod.Systems
             public byte RushOn;   // the powder-day rush option (SkiResortSettings.PowderRushOn), read once per pass
             public byte TiltOn;   // the morning tilt option (SkiResortSettings.MorningTiltOn), read once per pass
             public int LeisureInterval, BehaviorInterval, BehaviorOffset;
-            public SkiDayRules.TripKnobs TripKnobs;   // the fit check's speed (FitSpeed) and stay reserve
+            public SkiDayRules.TripKnobs TripKnobs;   // the fit check's stay reserve
             // OwnDeadline's inputs, the same as ResolveJob's clock checks (LiveKnown 0: vanilla's deadline stands).
             [ReadOnly] public ComponentLookup<Worker> Workers;
             [ReadOnly] public ComponentLookup<Game.Citizens.Student> Students;
@@ -2202,8 +2208,8 @@ namespace SkiResortMod.Systems
                     }
                     int ti = SkiDayTiming.TrackIndex(a, (byte)cls);
                     SkiDayRules.ClassTrack t = ti >= 0 && ti < Tracks.Length ? Tracks[ti] : SkiDayRules.NewTrack(cls);
-                    // The speed the fit check reads (every outcome, FitUsesAllOutcomes) and the stay reserve (TripKnobs, 2 h).
-                    double hours = SkiDayRules.TravelHours(d, SkiDayRules.FitSpeed(t, TripKnobs));
+                    // The learned trip time and the stay reserve (TripKnobs, 2 h).
+                    double hours = SkiDayRules.TripHours(d, t);
                     if (!SkiDayRules.ClaimFits(Now, ownDeadline, co.ClosingFrame, hours, TripKnobs.StayHours))
                     {
                         if (last)

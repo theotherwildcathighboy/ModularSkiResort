@@ -43,23 +43,33 @@ the hill: room only stops guests.
 
 ## Trip model
 
-`ClassTrack` keeps an arrivals-only speed and a second all-outcomes speed (`LearnSpeedAll`, `SpeedBound`, `LearnSpeedBound` with its
-tri-state `BoundLearn`). `FitSpeed` picks which one the fit check reads: every outcome (`TripKnobs.FitUsesAllOutcomes`). Arrivals alone
-are the fast guests, so they made every trip look short.
+The fit check reads `TripHours`: a fixed part + km x 1.3 / speed. Both parts are learned, per area and travel class (`FitTrip`).
+Walking to the stop and waiting there do not grow with the distance. Old Tappan measured 7.4 hours by transit, and 4.8 of them were walks and
+waits. A line through zero cannot show that. Then near guests make far ones look too slow, only near ones are sent, and the reach shrinks.
 
-What the speed learns from:
-- An arrival, also a late one: the exact speed, one quarter step up or down.
-- A guest on the road who is overdue (`OverdueTeaches`): an upper bound, once per whole hour of the trip, from 1.5 times the expected
-  trip on. So the first slow guests of a day stop the next ones.
-- A guest who failed or ran out of time on the road: an upper bound at that moment.
+One guest is one lesson:
+- An arrival, also a late one: his hours (`LearnTrip`).
+- A guest who failed on the road: at least the hours until then (`LearnTripBound`). It counts only when that is longer than expected.
+- A guest still on the road longer than expected: the hours so far (`CountOnRoad`). `ResolveJob` adds these up new at every pass and never
+  keeps them. So the first slow guests of a day stop the next ones, and the lesson of the ended trip takes their place.
 
-A bound only lowers the speed, and never below what that guest proves. The floors (walk 0.05, car 0.1, no car 0.1 km per game hour) are
-below what a slow city shows. Old Tappan measured 0.33 for cars, and the floor of 0.5 made a trip of 6.6 hours read 4.4.
+`FitTrip` is a least-squares line. It works on sums, so no guest is kept.
+- The start values hold it. The fixed part starts at 0 with the weight of 2 guests. The speed starts at walk 0.3, car 2.2 and no car 1.2 km
+  per game hour. Without a lesson the trip time is the same double as before.
+- The start speed weighs more (`TripStartSpread`). A few guests move the fixed part, and only many near and far guests move the speed.
+- Older days fade as today's guests come in: 3 / (3 + today's guests). A new day starts with them as 16 guests at most.
+- The line shows the typical trip, not the slowest one. The two hours on the hill are the margin.
 
-The way back: arrivals raise the speed. A speed that sends nobody teaches nothing, so `MorningSpeed` raises it by a quarter once a game
-day. It does that only when the day before refused guests for time and nothing taught the speed. In summer nothing moves.
+The way back (`EndTripDay`, once a game day): arrivals teach the better traffic by themselves. A trip time so long that nobody is sent teaches
+nothing. So a day that refused guests for time and taught by fewer than 8 trusts the older days less. With no guest on the road, a quarter
+of their weight is left. In summer nothing moves.
 
-A load starts at the start speeds again (nothing is saved). The first morning after a load can still send guests who are too late.
+`SkiDayTests` runs ten days offline (`TenDays`): a fixed part of 1 and of 4.5 hours, traffic that gets worse and better again. The same days must fail
+with a line through zero and without the way back.
+
+`SpeedKmPerHour` is the plain speed of the arrivals. Only the logs read it.
+
+A load starts at the start values again (nothing is saved). The first morning after a load can still send guests who are too late.
 
 The claims start at 05:00 and not earlier. The hour is also the start of the ledger day, of the lights and of the morning tilt. A few
 guests also arrive before the lifts open already.
