@@ -191,6 +191,25 @@ namespace SkiResortMod.Systems
             return null;
         }
 
+        /// <summary>How far away the points born this frame show. The game measures an effect's own size for that: 1 m, or the source size
+        /// of its AudioEffectData (SearchSystem.GetBounds, 1.7.0f1). It reads it once, when the point turns on. The component makes no
+        /// sound: an effect is audio by its AudioSourceData buffer (EffectControlSystem.cs:944), and the cloud has none. Data of the
+        /// running game only: the prefab stays as registered, and nothing of it is saved.</summary>
+        internal static void SetReach(PrefabSystem prefabs, EntityManager em, float sizeM)
+        {
+            Entity fx = EffectOf(prefabs);
+            if (fx == Entity.Null)
+                return;
+            bool has = em.TryGetComponent(fx, out AudioEffectData data);
+            if (has ? data.m_SourceSize.x == sizeM : sizeM <= 0f)
+                return;
+            data.m_SourceSize = new float3(sizeM);
+            if (has)
+                em.SetComponentData(fx, data);
+            else
+                em.AddComponentData(fx, data);
+        }
+
         /// <summary>Bridge look test: the carrier's row scale = base scale x <paramref name="mul"/>. Prefab data of ours; an instance
         /// reads its row when it turns on (EffectTransformSystem.cs:126-160), so only new clouds change.</summary>
         internal static int SetScaleMul(PrefabSystem prefabs, EntityManager em, float mul)

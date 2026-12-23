@@ -4,8 +4,7 @@
 //          frames (60 a second); a set lives at most 25 s.
 //   AV-C3  The points run downhill: the first at the path's start (the start zone), the last at its end (the runout end), evenly spaced by
 //          plan length, delays rising from 0 to the stagger; each faces down its segment.
-//   AV-C4  One rumble, on the middle point.
-//   AV-C5  Admit order: options, readiness, path, the trail's live set, the frame cap, the live cap.
+//   AV-C4  One rumble, on the middle point.  AV-C5  Admit order: options, readiness, path, the trail's live set, the frame cap, the live cap.
 //   AV-C6  Options off: either "Mountain hazards" or "Avalanches" off = no cloud, whatever else holds.
 //   AV-C7  The budget: MaxLiveSets x MaxPoints fits the cloud prefab's own VFX cap (CloudMaxCount): no instance is dropped silently.
 //   AV-C8  Source gate: the owner archetype carries EffectInstance (never saved) and none of Object / Static / EditorContainer / CullingInfo
@@ -17,6 +16,7 @@
 //   AV-C10 r21 source gate: the ribbon system (both files) never calls Mesh.RecalculateTangents / RecalculateBounds / RecalculateNormals
 //          (test slot 14: 5.2 ms of the main thread on Corwen's cold load); every mesh takes its tangents from MeshFrameJob. The slide's
 //          objects are no entities (nothing can reach a save).
+//   AV-C14 Large slides: more points, no gap wider than a cloud, the live cap, and a camera that shows the whole slide sees the cloud.
 
 using System;
 using System.IO;
@@ -41,6 +41,7 @@ namespace ResortBatch
             AdmitOrder();
             OptionsOff();
             Budget();
+            BigSlides();
             Source();
             ControlPath();
             FallLineCloud();
@@ -161,6 +162,80 @@ namespace ResortBatch
             Check(!assetSrc.Contains("BuildingCollapseVFX") && !assetSrc.Contains("DustcloudVFX") &&
                   !File.ReadAllText(Path.Combine(SystemsDir, "SkiAvalancheCloudSystem.cs")).Contains("GraphOverride"), "AV-C7",
                   "a removed cloud graph or the graph A/B is back");
+        }
+
+        /// <summary>The points alive at the busiest frame of one set, and that frame.</summary>
+        private static int MostAlive(CloudPoint[] pts)
+        {
+            int most = 0;
+            foreach (CloudPoint at in pts)
+            {
+                int n = 0;
+                foreach (CloudPoint p in pts)
+                    if (p.DelayFrames <= at.DelayFrames && at.DelayFrames < p.DelayFrames + p.LifeFrames)
+                        n++;
+                most = Math.Max(most, n);
+            }
+            return most;
+        }
+
+        // RenderingUtils.CalculateLodLimit / CalculateLod and SearchSystem.GetBounds (1.7.0f1): the farthest whole meter a point of this
+        // size still shows at, on a camera whose cotangent of half the view angle is cot
+        private static int ShowsTo(float sizeM, float lodSetting, float cot, float zoom)
+        {
+            float lod = lodSetting * (1f - 1f / (2f + 0.01f * zoom)), f = lod * 540f * cot;
+            float size = Math.Max(1f, sizeM), a = size * size, b;
+            int limit = (255 - (BitConverter.SingleToInt32Bits(a * a * a) >> 23)) & 0xFF, d = 1;
+            for (; d < 100000; d++)
+            {
+                b = d * (float)d / (f * f);
+                if (((255 - (BitConverter.SingleToInt32Bits(b * b * b) >> 23)) & 0xFF) < limit)
+                    break;
+            }
+            return d - 1;
+        }
+
+        private static void BigSlides()
+        {
+            for (byte size = 1; size <= 5; size++)
+            {
+                // the longest slide of the size, on a 35 degree slope
+                float l = AvalancheSizeRules.PathM(size), w = AvalancheCloudRules.BigWidthM(size, AvalancheSizeRules.HalfWidthM(size, l));
+                var path = new[] { new float3(0f, 2000f, 0f), new float3(0f, 2000f - 0.7f * l, l) };
+                CloudPoint[] before = AvalancheCloudRules.Plan(path), now = AvalancheCloudRules.Plan(path, w);
+                float gap = 0f;
+                for (int i = 1; i < now.Length; i++)
+                    gap = Math.Max(gap, math.distance(now[i].Position, now[i - 1].Position) - AvalancheCloudRules.CloudWidthM);
+                Console.WriteLine($"  cloud size {size}: {l:F0} m, points {before.Length} -> {now.Length}, most alive {MostAlive(before)} -> {MostAlive(now)}, widest gap {gap:F0} m");
+                if (size < AvalancheSizeRules.Large)
+                {
+                    Check(w == 0f && now.Length == before.Length, "AV-C14", $"a size {size} slide's cloud changed");
+                    continue;
+                }
+                Check(now.Length > before.Length && now.Length <= AvalancheCloudRules.MaxBigPoints, "AV-C14", $"a size {size} slide has {now.Length} points");
+                Check(gap <= AvalancheCloudRules.CloudWidthM, "AV-C14", $"a size {size} cloud has a gap of {gap:F0} m, wider than a cloud");
+                Check(now[now.Length - 1].DelayFrames == before[before.Length - 1].DelayFrames, "AV-C14", "the large cloud's front runs at another pace: the bed and the pile follow StaggerS");
+                // A camera that shows the whole slide on 60 % of the picture's height; the far end is half a slide farther away. The view angle cancels out but for that half.
+                float whole = math.distance(path[0], path[1]);
+                foreach (float cot in new[] { 1.732f, 2.747f })   // 60 and 40 degrees
+                    foreach (float setting in new[] { 0.35f, 0.5f, 0.7f, 1f })
+                    {
+                        float need = whole / 1.2f * cot + 0.5f * whole;
+                        int to = ShowsTo(AvalancheCloudRules.BigReachM, setting, cot, need);
+                        Check(to >= need, "AV-C14", $"at the level of detail {setting} a size {size} cloud shows to {to} m; the whole slide needs {need:F0} m");
+                    }
+            }
+            Check(ShowsTo(0f, 0.7f, 1.732f, 600f) < 700, "AV-C14", "fault fixture: a point of 1 m shows from where the whole slide does");
+            Check(AvalancheCloudRules.BigPointCount(300f, 0f) == AvalancheCloudRules.PointCount(300f) && AvalancheCloudRules.BigPointCount(5000f, 90f) == AvalancheCloudRules.MaxBigPoints &&
+                  AvalancheCloudRules.BigPointCount(200f, 90f) >= AvalancheCloudRules.PointCount(200f), "AV-C14", "the point count of a large slide leaves its bounds");
+            Check(AvalancheCloudRules.MaxBigPoints + (AvalancheCloudRules.MaxLiveSets - 1) * AvalancheCloudRules.MaxPoints <= AvalancheCloudRules.CloudMaxCount, "AV-C14",
+                  "one large cloud and the other live clouds exceed the VFX cap: VFXSystem drops the extra instances silently");
+            string sys = Code(File.ReadAllText(Path.Combine(SystemsDir, "SkiAvalancheCloudSystem.cs"))), asset = Code(File.ReadAllText(Path.Combine(SystemsDir, "AvalancheCloudAsset.cs")));
+            Check(sys.Contains("BigLive() ? 0f : bigM"), "AV-C14", "a second large cloud does not take the plain point count");
+            string step = Body(sys, "private void Step(");
+            int reach = step == null ? -1 : step.IndexOf("Reach(set.ReachM)", StringComparison.Ordinal);
+            Check(reach >= 0 && reach < step.IndexOf("Spawn(", StringComparison.Ordinal), "AV-C14", "the reach is not set before the point is made");
+            Check(asset.Contains("m_SourceSize = new float3(sizeM)") && !asset.Contains("AudioSourceData"), "AV-C14", "the reach is gone, or the cloud's effect became a sound");
         }
 
         private static void LookSource()

@@ -57,7 +57,9 @@ namespace SkiResortMod.Systems
         {
             public Entity Trail;
             public string Name;
+            public int Points;
             public float3[] Path;   // the cloud's own wind blows down it (SkiAvalancheCloudWindSystem)
+            public float ReachM;    // AvalancheCloudRules.BigReachM for a large slide, else 0
             public readonly List<Burn> Burns = new List<Burn>(8);
         }
 
@@ -70,6 +72,8 @@ namespace SkiResortMod.Systems
         private string m_RegisterReport = "not tried";
         private uint m_SetsFrame;
         private int m_SetsThisFrame, m_Clouds, m_Refused, m_PointsSpawned;
+        private int m_ReachFrame = -1;   // the drawn frame m_ReachM belongs to
+        private float m_ReachM;
 
         /// <summary>Changes whenever a cloud set starts or ends (SkiAvalancheCloudWindSystem rebuilds its field on a change).</summary>
         internal int Revision { get; private set; }
@@ -141,7 +145,7 @@ namespace SkiResortMod.Systems
             SkiLog.Armed("Hazard [cloud]", cloud
                 ? $"Hazard [cloud] ARMED: cloud {AvalancheCloudRules.Graph} (scale {AvalancheCloudRules.BaseScale:F2}) registered, rumble " +
                   $"{(rumble ? "on" : "missing")}; a slide shows {AvalancheCloudRules.MinPoints}-" +
-                  $"{AvalancheCloudRules.MaxPoints} points over {AvalancheCloudRules.StaggerMinS:F0}-{AvalancheCloudRules.StaggerMaxS:F0} s, " +
+                  $"{AvalancheCloudRules.MaxPoints} points (up to {AvalancheCloudRules.MaxBigPoints} from size {AvalancheSizeRules.Large} on) over {AvalancheCloudRules.StaggerMinS:F0}-{AvalancheCloudRules.StaggerMaxS:F0} s, " +
                   $"each {AvalancheCloudRules.LifeTopS:F0}-{AvalancheCloudRules.LifeMaxS:F0} s; at most {AvalancheCloudRules.MaxLiveSets} " +
                   $"clouds at once, {AvalancheCloudRules.MaxSetsPerFrame} new a frame; never saved"
                 : $"Hazard [cloud] inert: no cloud prefab registered ({m_RegisterReport})");
@@ -198,6 +202,7 @@ namespace SkiResortMod.Systems
                         continue;
                     if (b.Owner == Entity.Null && (int)(now - b.Due) >= 0)
                     {
+                        Reach(set.ReachM);
                         b.Owner = Spawn(b.Carrier, b.Position, b.Rotation);
                         m_PointsSpawned++;
                     }
@@ -215,6 +220,28 @@ namespace SkiResortMod.Systems
                     Revision++;
                 }
             }
+        }
+
+        /// <summary>Sets how far away the points of this drawn frame show, before one is made. The game reads it at the next drawn frame, so
+        /// among the points of one frame the farthest wins: a small slide's point then shows from farther away once.</summary>
+        private void Reach(float reachM)
+        {
+            int frame = UnityEngine.Time.frameCount;
+            if (m_ReachFrame == frame && reachM <= m_ReachM)
+                return;
+            m_ReachFrame = frame;
+            m_ReachM = reachM;
+            AvalancheCloudAsset.SetReach(m_Prefabs, EntityManager, reachM);
+        }
+
+        /// <summary>Whether a set with more than MaxPoints burns: a second large slide then takes the plain count, so the live points stay
+        /// within CloudMaxCount.</summary>
+        private bool BigLive()
+        {
+            foreach (CloudSet set in m_Sets)
+                if (set.Points > AvalancheCloudRules.MaxPoints)
+                    return true;
+            return false;
         }
 
         private Entity Spawn(Entity carrier, float3 pos, quaternion rot)
@@ -265,8 +292,9 @@ namespace SkiResortMod.Systems
 
         /// <summary>A slide released on <paramref name="trail"/> (SkiHazardSystem.Slide, main thread, simulation phase). <paramref name="path"/>:
         /// the start zone, then the runout polyline, with terrain heights. Plans and queues the cloud (or says why not); the first point
-        /// starts at the next update. Returns the summary (also the diagnostics line and the bridge's reply).</summary>
-        internal string Request(Entity trail, string name, float3[] path)
+        /// starts at the next update. <paramref name="slide"/> gives the size and the width (a large slide takes more points and shows
+        /// from farther away). Returns the summary (also the diagnostics line and the bridge's reply).</summary>
+        internal string Request(Entity trail, string name, float3[] path, in SkiTrailSlide slide)
         {
             uint now = m_Simulation.frameIndex;
             if (m_SetsFrame != now)
@@ -287,10 +315,14 @@ namespace SkiResortMod.Systems
             }
             else
             {
-                CloudPoint[] pts = AvalancheCloudRules.Plan(path);
+                float bigM = AvalancheCloudRules.BigWidthM(slide.m_Size, slide.HalfWidthM);
+                CloudPoint[] pts = AvalancheCloudRules.Plan(path, BigLive() ? 0f : bigM);
                 Entity carrier = AvalancheCloudAsset.Carrier(m_Prefabs);
                 Entity rumble = RumbleOn ? AvalancheCloudAsset.RumbleCarrier(m_Prefabs) : Entity.Null;
-                var set = new CloudSet { Trail = trail, Name = name, Path = (float3[])path.Clone() };
+                var set = new CloudSet
+                {
+                    Trail = trail, Name = name, Points = pts.Length, Path = (float3[])path.Clone(), ReachM = bigM > 0f ? AvalancheCloudRules.BigReachM : 0f,
+                };
                 uint start = now + 1;
                 foreach (CloudPoint p in pts)
                 {
@@ -311,7 +343,7 @@ namespace SkiResortMod.Systems
                 m_SetsThisFrame++;
                 m_Clouds++;
                 float staggerS = AvalancheCloudRules.StaggerS(pathM), lifeS = AvalancheCloudRules.LifeS(pathM);
-                summary = $"\"{name}\": {pts.Length} points, effect {AvalancheCloudRules.Graph} (scale " +
+                summary = $"\"{name}\": size {slide.m_Size}, {pts.Length} points, effect {AvalancheCloudRules.Graph} (scale " +
                           $"{AvalancheCloudRules.BaseScale:F2}), stagger {staggerS:F1} s, life {AvalancheCloudRules.LifeTopS:F0}-{lifeS:F1} s (start zone to runout), path {pathM:F0} m, " +
                           $"rumble {(rumble != Entity.Null ? "on" : "off")}; {m_Sets.Count} cloud(s) burning";
                 if (SkiResortSettings.DiagnosticsOn)

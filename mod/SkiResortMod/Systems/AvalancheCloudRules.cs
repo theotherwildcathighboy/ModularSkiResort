@@ -5,7 +5,7 @@
 //   Path      the slide path in plan: the start zone (the spine at SteepFromM) and the runout polyline (SteepToM down to the runout end),
 //             with terrain heights. Its plan length L drives every size below.
 //   Points    PointCount = 1 + ceil(L / PointSpacingM), clamped to [MinPoints 3, MaxPoints 6], evenly spaced from the start zone (fraction
-//             0) to the runout end (fraction 1). Each point faces down the path (yaw of the local tangent).
+//             0) to the runout end (fraction 1). Sizes 4 and 5 take more (BigPointCount), and show from farther away (BigReachM).
 //   Timing    in simulation frames (60 a game second: SimulationSystem.cs:238). The VFX clock is the simulation clock too (VFXSystem.cs:268
 //             playRate = frameDelta / (60 x dt)), so the burst keeps its shape at 8x and freezes with the game when paused.
 //             Stagger: point i starts i / (n - 1) x StaggerS after the release, StaggerS = L / StaggerSpeedMps clamped to [2, 10] s: the
@@ -63,6 +63,14 @@ namespace SkiResortMod.Systems
         public const int MaxSetsPerFrame = 2, MaxLiveSets = 4;
         public const int CloudMaxCount = 32;              // VFX.m_MaxCount of each cloud EffectPrefab (our own budget, not vanilla's 128)
 
+        // ---- the large slides (AvalancheSizeRules.Large on): more points, seen from farther away
+        public const float CloudWidthM = 45f;             // one point's cloud after 5 s, estimated from a photo of points 66 m apart
+        public const float BigSpacingShare = 0.75f;       // a point every so much of the slide's width
+        public const int MaxBigPoints = CloudMaxCount - (MaxLiveSets - 1) * MaxPoints;   // 14: with every other live set at MaxPoints
+        /// <summary>The size (m) the game takes a large slide's point for when it decides whether the camera is near enough. The switch-off
+        /// distance grows with it; a point counts as 1 m without it (AvalancheCloudAsset.SetReach).</summary>
+        public const float BigReachM = 6f;
+
         /// <summary>The vanilla VFX graph of the cloud (an EffectPrefab name, base game: FactoryBig's steam) and its base scale. A look test
         /// (day and night, about 400 m side-on) showed it as a clear white powder cloud at this scale. The other candidates
         /// (BuildingCollapseVFX, DustcloudVFX) read as brown dirt and are not used.</summary>
@@ -86,6 +94,21 @@ namespace SkiResortMod.Systems
 
         public static int PointCount(float pathM) =>
             !(pathM > 0f) ? MinPoints : math.clamp(1 + (int)math.ceil(pathM / PointSpacingM), MinPoints, MaxPoints);
+
+        /// <summary>The width (m) the points of a large slide's cloud follow, or 0 for the sizes below AvalancheSizeRules.Large.</summary>
+        public static float BigWidthM(byte size, float halfWidthM) =>
+            size >= AvalancheSizeRules.Large && halfWidthM > 0f ? 2f * halfWidthM : 0f;
+
+        /// <summary>The points of a large slide: one every BigSpacingShare of its width, never closer than one cloud is wide and never fewer
+        /// than PointCount.</summary>
+        public static int BigPointCount(float pathM, float widthM)
+        {
+            int n = PointCount(pathM);
+            if (!(widthM > 0f) || !(pathM > 0f))
+                return n;
+            float step = math.clamp(BigSpacingShare * widthM, CloudWidthM, PointSpacingM);
+            return math.clamp(1 + (int)math.ceil(pathM / step), n, MaxBigPoints);
+        }
 
         public static float StaggerS(float pathM) => math.clamp((math.isfinite(pathM) ? pathM : 0f) / StaggerSpeedMps, StaggerMinS, StaggerMaxS);
 
@@ -117,13 +140,13 @@ namespace SkiResortMod.Systems
 
         /// <summary>The cloud's points along <paramref name="path"/> (start zone first, runout end last): PointCount points evenly spaced
         /// by plan length, the stagger and life in simulation frames, the rumble on the point nearest the middle. Empty when the path is
-        /// shorter than MinPathM.</summary>
-        public static CloudPoint[] Plan(float3[] path)
+        /// shorter than MinPathM. <paramref name="bigWidthM"/>: BigWidthM, or 0 for the plain count.</summary>
+        public static CloudPoint[] Plan(float3[] path, float bigWidthM = 0f)
         {
             float l = PathLength(path);
             if (!(l >= MinPathM))
                 return Array.Empty<CloudPoint>();
-            int n = PointCount(l);
+            int n = BigPointCount(l, bigWidthM);
             int stagger = (int)math.round(StaggerS(l) * FramesPerSecond);
             var pts = new CloudPoint[n];
             int mid = n / 2;   // n >= 3: the middle point (the lower of the two middles for an even n)
