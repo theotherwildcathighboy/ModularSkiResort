@@ -255,9 +255,9 @@ namespace SkiResortMod.Settings
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.ResortTourismBonusPct)),
-                    "The most that all your ski areas together add to the city's Tourist Appeal. Running lifts and lodges raise " +
-                    "it, and it is highest while trails are open. It brings tourists to the city, not skiers to the slopes. 0 " +
-                    "turns it off. Default 10%."
+                    "The most that all your ski areas together add to the city's Tourist Appeal. The bonus grows with running " +
+                    "lifts, lodges and open trails. It brings tourists to the city, not skiers to the slopes. 0 turns it off. " +
+                    "Default 10%."
                 },
                 // -10 °C = vanilla's AttractivenessParametersPrefab, default -30 °C = ColdTourismRules.DefaultThresholdC (ResortBatch TB-8).
                 {
@@ -289,8 +289,8 @@ namespace SkiResortMod.Settings
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.LiftTicketPrice)),
                     "What each guest pays on arrival where an area has no price of its own. Above ¢40 fewer guests choose a ski " +
-                    "day: about 30% fewer at ¢100, 80% fewer at ¢200. Better lodges raise that limit: ¢60 with a Chalet Lodge, " +
-                    "¢80 with a Swanky Summit or Grand Lodge. 0 turns tickets off in these areas. Default 100."
+                    "day: about 30% fewer at ¢100, 80% fewer at ¢200. With a Chalet Lodge this starts at ¢60, with a Swanky " +
+                    "Summit or Grand Lodge at ¢80. 0 turns tickets off in these areas. Default 100."
                 },
                 // Lodge spend per guest: "price 0 = nothing charged" is documented in the slider tip. Multipliers: SkiCatalog.LodgeDef.SpendMultiplier.
                 {
@@ -299,9 +299,9 @@ namespace SkiResortMod.Settings
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.LodgeSpendPerGuest)),
-                    "What each paying guest also spends at the lodges when the ticket is ¢100. A higher ticket raises it a " +
-                    "little, a lower one reduces it. Bigger lodges earn more. Lunch is 40% of it. Nothing is spent where tickets " +
-                    "are off. 0 turns it off. Default 80."
+                    "What each paying guest also spends at the lodges when the ticket is ¢100. Guests spend a little more at a " +
+                    "higher ticket price and less at a lower one. Bigger lodges earn more. Lunch is 40% of it. Nothing is spent " +
+                    "where tickets are off. 0 turns it off. Default 80."
                 },
                 // Lessons and season passes.
                 {
@@ -395,8 +395,8 @@ namespace SkiResortMod.Settings
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.ShowSnowLineWhilePlacing)),
-                    "While you draw a trail or place a Welcome Sign, two lines show on the terrain: the average winter snow " +
-                    "line, and a fainter one below it where snow guns start to work. Default on."
+                    "Two lines show on the terrain while you draw a trail or place a Welcome Sign. One is the average winter " +
+                    "snow line. The fainter one below it is where snow guns start to work. Default on."
                 },
                 // The slope overlay
                 {
@@ -563,8 +563,9 @@ namespace SkiResortMod.Settings
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.LiftBuildAids)),
-                    "Guides while you build lifts: a guide line and distance while you place a station, the planned towers of a " +
-                    "selected lift, a ring where a base station takes power, and a warning in the bulldozer. Default on."
+                    "Guides while you build lifts. A guide line and the distance show while you place a station. A selected lift " +
+                    "shows its planned towers. A ring marks where a base station takes power. The bulldozer warns what a click " +
+                    "removes. Default on."
                 },
                 {
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.LiftTowerPlanner)),
@@ -637,12 +638,12 @@ namespace SkiResortMod.Settings
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.DeleteAllResortContent)),
-                    "Deletes everything Modular Ski Resort placed in this city: lifts, stations, lodges, ski schools, patrol " +
-                    "huts, grooming sheds, pump houses, ski bus depots, Welcome Signs, trails, cat tracks, snow guns, lights and " +
-                    "safety fences. It also deletes trees planted by the tree tool or the Resort Planner, and all season passes. " +
-                    "Use it before you unsubscribe. Your own roads, power lines and buildings stay. Changed terrain and felled " +
-                    "trees stay as they are. If one of your power lines ends at a base station, bulldoze that last span first. " +
-                    "This cannot be undone: save your city first."
+                    "Deletes everything Modular Ski Resort placed in this city. That is lifts, stations, lodges, ski schools, " +
+                    "patrol huts, grooming sheds, pump houses, ski bus depots and Welcome Signs. Trails, cat tracks, snow guns, " +
+                    "lights, safety fences and season passes go too. It also deletes trees planted by the tree tool or the " +
+                    "Resort Planner. Use it before you unsubscribe. Your own roads, power lines and buildings stay. Changed " +
+                    "terrain and felled trees stay as they are. If one of your power lines ends at a base station, bulldoze that " +
+                    "last span first. This cannot be undone: save your city first."
                 },
                 {
                     m_Setting.GetOptionWarningLocaleID(nameof(SkiResortSettings.DeleteAllResortContent)),
