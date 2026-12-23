@@ -32,7 +32,7 @@ namespace SkiTestBridge
                     EntityManager.CreateEntity(a, made);
             }
             ComponentType trail = ComponentType.ReadOnly(FindType("SkiResortMod.Systems.SkiTrail"));
-            var none = new[] { ComponentType.ReadOnly<PrefabRef>(), ComponentType.ReadOnly<PrefabData>(), trail };
+            var none = new[] { ComponentType.ReadOnly<PrefabRef>(), ComponentType.ReadOnly<PrefabData>(), trail, ComponentType.ReadOnly<Game.City.City>() };
             ComponentType[] types = s_LeftoverTypes.Select(n => ComponentType.ReadOnly(FindType("SkiResortMod.Systems." + n))).ToArray();
             var result = new JObject { ["planted"] = plant, ["total"] = LeftoverCount(types, none) };
             var by = new JObject();

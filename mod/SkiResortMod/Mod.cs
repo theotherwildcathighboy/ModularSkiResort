@@ -298,6 +298,10 @@ namespace SkiResortMod
             // the injection just chose (TrySampleDepthM) and bumps its RunSnowGeneration; the plumes and the upkeep read the pass after.
             updateSystem.UpdateAfter<TrailSnowSystem, SkiSnowInjectionSystem>(SystemUpdatePhase.GameSimulation);
 
+            // Grooming sheds and pump houses: finds them and plans the nights. GameSimulation (pause stops it, the Editor never runs it).
+            // The anchor is not load-bearing: TrailSnowSystem calls Feed itself before each pass, which brings the plans up to date.
+            updateSystem.UpdateAfter<SkiOperationsSystem, SkiSnowInjectionSystem>(SystemUpdatePhase.GameSimulation);
+
             // Snow-gun plumes. Phase is load-bearing: GameSimulation lets the tag live into the next frame's PreCulling, where
             // EffectControlSystem consumes it. The anchor after the injection is NOT load-bearing. Game mode only.
             updateSystem.UpdateAfter<SkiSnowGunPlumeSystem, SkiSnowInjectionSystem>(

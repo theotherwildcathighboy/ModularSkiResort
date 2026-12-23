@@ -120,6 +120,7 @@ namespace SkiResortMod.Systems
         private EffectFlagSystem m_EffectFlags;
         private SkiDarkSignalSystem m_Dark;
         private TrailSystem m_Trails;
+        private SkiOperationsSystem m_Operations;
         private EntityQuery m_PrefabQuery;
 
         private ComponentLookup<Transform> m_TransformLookup;
@@ -146,6 +147,7 @@ namespace SkiResortMod.Systems
         private Bounds3 m_LocalBounds;
         private float m_ForwardYawRad;
         private long m_SyncedRebuilds;
+        private int m_SyncedOperations;
         private bool m_AnyPathOwed;
         private int m_Groomers;
         private double m_LastTimeS;
@@ -186,6 +188,7 @@ namespace SkiResortMod.Systems
             m_EffectFlags = World.GetOrCreateSystemManaged<EffectFlagSystem>();
             m_Dark = World.GetOrCreateSystemManaged<SkiDarkSignalSystem>();
             m_Trails = World.GetOrCreateSystemManaged<TrailSystem>();
+            m_Operations = World.GetOrCreateSystemManaged<SkiOperationsSystem>();
             m_PrefabQuery = GetEntityQuery(ComponentType.ReadOnly<PrefabData>(), ComponentType.ReadOnly<ObjectData>());
             m_TransformLookup = GetComponentLookup<Transform>(isReadOnly: false);
             m_CullingLookup = GetComponentLookup<CullingInfo>(isReadOnly: false);
@@ -352,7 +355,7 @@ namespace SkiResortMod.Systems
                 return;
 
             double timeS = TimeS();
-            if (m_Catalog.Rebuilds != m_SyncedRebuilds)
+            if (m_Catalog.Rebuilds != m_SyncedRebuilds || m_Operations.Revision != m_SyncedOperations)
                 SyncWithCatalog();
             DropDeadTracks();
             BuildOnePath();
@@ -449,6 +452,7 @@ namespace SkiResortMod.Systems
         private void SyncWithCatalog()
         {
             m_SyncedRebuilds = m_Catalog.Rebuilds;
+            m_SyncedOperations = m_Operations.Revision;
             for (int i = 0; i < m_Tracks.Count; i++)
                 m_Tracks[i].Seen = false;
             int rows = m_Catalog.RowCount;
@@ -500,14 +504,17 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>A trail gets a groomer when it is groomed (a groomed piste or a cat track) on a plan that grooms at all (not
-        /// "never", TrailSnowRules.GroomIntervalDays). The spine comes with it.</summary>
+        /// "never", TrailSnowRules.GroomIntervalDays) and a grooming shed gets to it (SkiOperationsSystem.GetsMachine: true for cat tracks and
+        /// during an older city's free season). The spine comes with it.</summary>
         private bool GroomedTrail(Entity trail, out TrailShape spine)
         {
             spine = null;
             if (!m_Trails.IsLiveTrail(trail))
                 return false;
             SkiTrail t = EntityManager.GetComponentData<SkiTrail>(trail);
-            if (!TrailRules.FeaturesOf(t.m_Kind, t.m_Flags).Groomed || TrailSnowRules.GroomIntervalDays(TrailSnowRules.PlanOf(t.m_Flags)) <= 0)
+            RunFeatures features = TrailRules.FeaturesOf(t.m_Kind, t.m_Flags);
+            if (!features.Groomed || TrailSnowRules.GroomIntervalDays(TrailSnowRules.PlanOf(t.m_Flags)) <= 0 ||
+                !m_Operations.GetsMachine(trail, features.IsCatTrack))
                 return false;
             spine = m_Trails.ShapeOf(trail);
             return spine.Count >= 2;

@@ -118,6 +118,7 @@ namespace TrailBatch
             SummerClearTests();   // TB-R155: the bridge summer op clears the trails' snow (SummerClear.cs)
             GroomCapacityTests();   // TB-GN, TB-GC: the grooming sheds' night, the tours, the coverage colors (GroomCapacity.cs)
             PumpCapacityTests();   // TB-PU: the pump houses' queue (PumpCapacity.cs)
+            OperationsTests();   // TB-OP: when the buildings are needed (Operations.cs)
             CapacitySnowTests();   // TB-CS: the limits of the grooming sheds and pump houses on one trail's snow (CapacitySnow.cs)
             GroomerTopUpTests();   // TB-GT: a groomed trail without guns has no gun state (GroomerTopUp.cs)
             RingCostTests();   // TB-R155e-g: the draw readout rates the ring on a settled stroke (SummerClear.cs)

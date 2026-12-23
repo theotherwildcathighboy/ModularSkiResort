@@ -1,0 +1,31 @@
+// OperationsRules: when the grooming shed and the pump house are needed, and which night it is. Pure (no engine types), tests/TrailBatch
+// runs it headless (TB-OP). SkiOperationsSystem feeds it; the capacities are in GroomCapacityRules and SnowCapacityRules.
+//   A city older than the buildings keeps its grooming and snowmaking until the next open season begins (one month before the climate's
+//   winter): SkiOperationsGrace holds the last free season (SnowGunPlumeRules.OpenSeasonKey). A new city needs them from the start.
+
+using System;
+
+namespace SkiResortMod.Systems
+{
+    internal static class OperationsRules
+    {
+        /// <summary>SkiOperationsGrace.m_LastFreeKey of a new city: no season is free.</summary>
+        public const int NeverFree = int.MinValue;
+
+        /// <summary>The hour a night's number turns (noon): a night belongs to the day of its evening, before and after midnight.</summary>
+        public const double NightTurnsHour = 12.0;
+
+        /// <summary>The buildings are needed in the season with this key.</summary>
+        public static bool InForce(int lastFreeKey, int seasonKey) => seasonKey > lastFreeKey;
+
+        /// <summary>What a city stores when it has no value yet: a new one is never free, a loaded one is free in the season it is in.</summary>
+        public static int FirstValue(bool newCity, int seasonKey) => newCity ? NeverFree : seasonKey;
+
+        /// <summary>The number of the night: the day count (SkiDayRules.DayKey) of its evening. It rises by one a day, over the New Year
+        /// too, and is the same before and after a load.</summary>
+        public static int NightOf(int dayKey, double hour) => hour < NightTurnsHour ? dayKey - 1 : dayKey;
+
+        /// <summary>A trail still under its opening bar: not open, and not enough of it covered to open at the next morning check.</summary>
+        public static bool UnderBar(bool open, float openShare, float openAtShare) => !open && !(openShare >= openAtShare);
+    }
+}

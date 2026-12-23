@@ -17,6 +17,7 @@
 //   * SL-TR: TrailLayoutTests (the 1.1 trail rows, the spare rule, ten trails saved / reloaded / deleted / undone).
 //   * SL-TN: TrailNumberLayoutTests (T355a: a piste's saved number on the trail; sign, number and spare survive save + reload). SL-LN: LiftNumberLayoutTests.
 //   * SL-TF: TrailFeatureLayoutTests (T355c: a park trail's saved features; every field and the spare survive save + reload). SL-SO: SeasonOpenedLayoutTests.
+//   * SL-OP: OperationsLayoutTests (1.2: the counts of a grooming shed and a pump house, the city's last free season).
 //   * SL-TS: TrailSnowLayoutTests (the 1.1 per-segment trail snow row 19 and its spare rule, T3).
 //   * SL-CR: CoverageLayoutTests (T4: the bowl coverage row; a 20 ha bowl with a tree island saved / reloaded; save growth <= 1 MB).
 //   * SL-CN: ConvertedLayoutTests (T5: the conversion mark on an old run area; class byte, link and spare survive save + reload).
@@ -57,6 +58,7 @@ namespace SaveBatch
             TrailLayoutTests.Run(Check, root);
             TrailNumberLayoutTests.Run(Check, root);   // 1.1 T355a: SL-TN
             LiftNumberLayoutTests.Run(Check, root);   // 1.1.1: SL-LN
+            OperationsLayoutTests.Run(Check);   // 1.2: SL-OP
             TrailFeatureLayoutTests.Run(Check, root);   // 1.1 T355c: SL-TF
             SeasonOpenedLayoutTests.Run(Check);   // SL-SO
             TrailSnowLayoutTests.Run(Check, root);

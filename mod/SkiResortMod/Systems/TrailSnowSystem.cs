@@ -54,6 +54,7 @@ namespace SkiResortMod.Systems
         private SkiDarkSignalSystem m_Dark;
         private TerrainSystem m_Terrain;
         private TimeSystem m_Time;            // the morning check
+        private SkiOperationsSystem m_Operations;   // the limits of grooming and snowmaking
         private SkiDaySystem m_SkiDays;       // the live precipitation (lazily: no update order between the two)
         private double m_LastHour = double.NaN;
         private int m_MorningChecks;
@@ -98,6 +99,7 @@ namespace SkiResortMod.Systems
             m_Dark = World.GetOrCreateSystemManaged<SkiDarkSignalSystem>();
             m_Terrain = World.GetOrCreateSystemManaged<TerrainSystem>();
             m_Time = World.GetOrCreateSystemManaged<TimeSystem>();
+            m_Operations = World.GetOrCreateSystemManaged<SkiOperationsSystem>();
             Mod.Log.Info($"{nameof(TrailSnowSystem)} created (per-segment trail snow: 1-D model, open state, bill, row 19)");
         }
 
@@ -197,6 +199,8 @@ namespace SkiResortMod.Systems
                 OpenSeason = OpenSeason,
                 Raining = precip >= SkiDayRules.SnowPrecipMin,   // NaN (no ring yet) reads dry
             };
+            // Who grooms tonight and which guns have water (grooming sheds, pump houses): the models' limits for this pass
+            m_Operations.Feed(m_Models, env);
             bool relayout = m_Passes % RelayoutPasses == RelayoutPasses - 1;
             bool generation = false;
             // The cat tracks step after every other trail, so one out of season closes at the same morning check as the last

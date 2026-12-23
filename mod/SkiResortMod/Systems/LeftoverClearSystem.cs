@@ -3,7 +3,7 @@
 // one of its 20 types, so a load from inside a city kept the session's leftovers beside the file's. The next save wrote both: the count
 // grew with every load until a save crashed (player report, 1.1.1: 3.9 million SkiResortMonthInProgress).
 // LeftoverClearSystem runs before ClearSystem, LeftoverRepairSystem after the city is read. Trails have no PrefabRef by design:
-// TrailClearSystem clears them, and both queries leave them out.
+// TrailClearSystem clears them, and both queries leave them out. The city entity has none either: both leave it out too.
 // The list holds every SaveLayouts row but SkiTrail (gate SL-LR). A new saved type is one more line here.
 
 using Game;
@@ -47,12 +47,16 @@ namespace SkiResortMod.Systems
                     ComponentType.ReadOnly<SkiTrailFeature>(),
                     ComponentType.ReadOnly<SkiSeasonOpened>(),
                     ComponentType.ReadOnly<SkiLiftNumber>(),
+                    ComponentType.ReadOnly<SkiGroomingShed>(),
+                    ComponentType.ReadOnly<SkiPumpHouse>(),
+                    ComponentType.ReadOnly<SkiOperationsGrace>(),
                 },
                 None = new[]
                 {
                     ComponentType.ReadOnly<PrefabRef>(),
                     ComponentType.ReadOnly<PrefabData>(),
                     ComponentType.ReadOnly<SkiTrail>(),
+                    ComponentType.ReadOnly<Game.City.City>(),   // SkiOperationsGrace stands on it, and it has no PrefabRef
                 },
                 Options = EntityQueryOptions.IncludeDisabledEntities,
             };
