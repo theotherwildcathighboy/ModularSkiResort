@@ -5,7 +5,7 @@
 1. `ReadBuildings`: every `SkiGroomingShed` and `SkiPumpHouse` building that is placed (no Deleted, Temp or Owner). The count
    comes from the saved component of the same name. Absent = 1. The ski area is the nearest Welcome Sign within the ski area radius.
    A destroyed building only keeps its hub row. A switched-off one (`IsOn`: `BuildingOption.Inactive`, as every building of the mod)
-   does nothing: the plan and the pumps read the buildings that are on, `ShedsOff` / `PumpHousesOff` count the others for the hub. A
+   does nothing: the plan and the pumps read the buildings that are on. `ShedsOff` / `PumpHousesOff` count the others for the hub. A
    building without power counts as off too. Neither prefab takes power now, so the test runs only when the entity has an
    `ElectricityConsumer`.
 2. `ReadTrails`: the trails of `TrailSystem.Trails()` with the band and grade of the run catalog. A trail belongs to its bound sign.
@@ -48,7 +48,7 @@ All prices are start values in `OperationsPrices.cs`, except the price and the u
 prefabs (`SkiCatalog.Operations`).
 
 - The game bills the upkeep of the buildings. This system bills the bought units, per elapsed frame (`AccrualMeter`). Both are part of the
-  hub's Buildings cost (`UnitUpkeepOf`), so neither shows up in no line and neither shows up twice.
+  hub's Buildings cost (`UnitUpkeepOf`), so each shows up there once.
 - The trails keep `PerHaShare` of the charge per hectare for grooming and snowmaking once the buildings are needed. Grooming follows the
   part a groomer really gets to, snowmaking the area the guns really make snow on. Lights and the grooming of a cat track stay whole: a cat
   track is groomed without a shed.
@@ -68,7 +68,7 @@ month it names is `SnowGunPlumeRules.OpenSeasonStartMonth` of the climate's wint
 | `SkiGroomerSystem` | `GetsMachine`, `Revision` |
 | Driving snowcats (`SkiGroomerSystem.Shed.cs`) | `Sheds`, `Rated`, `TryNightInput(gate, input, tours)` |
 | `SkiCoverageOverlaySystem` | `Coverage(shed, door, selected)` every frame, `LookVersion`, `CoverageOff` |
-| Hub (`SkiResortHubUISystem.Operations.cs`) | `InForce`, `GraceNotice`, `SeasonStartMonth`, `OpenSeason`, `GunSeason`, `TryArea`, `SnowOrder`, `Units`; the player's `ChangeUnits`, `MoveSnow`, `CloseGraceNotice` |
+| Hub (`SkiResortHubUISystem.Operations.cs`) | `InForce`, `GraceNotice`, `SeasonStartMonth`, `OpenSeason`, `GunSeason`, `TryArea`, `SnowOrder`, `Units`, and the player's `ChangeUnits`, `MoveSnow`, `CloseGraceNotice` |
 | `SkiResortStatsSystem` | `GroomWhyOf`, `PumpSupplyOf` (why a trail is not groomed, why its guns stand still), `Units`, `UnitUpkeepOf` |
 
 The coverage colors use the new rules during the grace too: the player sees what the building will do.

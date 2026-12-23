@@ -90,6 +90,7 @@ namespace SkiResortMod.Systems
         private SimulationSystem m_Simulation;
         private EntityQuery m_ServiceBuildings;
         private ComponentLookup<PrefabRef> m_PrefabRO;
+        private ComponentLookup<Building> m_BuildingRO;
         private ComponentLookup<Game.Objects.Transform> m_TransformRO;   // no wait on the move jobs: a building's pose is not theirs
 
         private readonly Dictionary<Entity, Area> m_Areas = new Dictionary<Entity, Area>();
@@ -133,6 +134,7 @@ namespace SkiResortMod.Systems
                 },
             });
             m_PrefabRO = GetComponentLookup<PrefabRef>(isReadOnly: true);
+            m_BuildingRO = GetComponentLookup<Building>(isReadOnly: true);
             m_TransformRO = GetComponentLookup<Game.Objects.Transform>(isReadOnly: true);
             m_MoneyRW = GetComponentLookup<Game.City.PlayerMoney>(isReadOnly: false);   // AccrualMeter.Debit
             Mod.Log.Info($"{nameof(SkiOperationsSystem)} created (grooming sheds and pump houses: who is groomed tonight, whose guns run)");
@@ -316,6 +318,7 @@ namespace SkiResortMod.Systems
             if (prefabs.Count > 0 && !m_ServiceBuildings.IsEmptyIgnoreFilter)
             {
                 m_PrefabRO.Update(this);
+                m_BuildingRO.Update(this);
                 m_TransformRO.Update(this);
                 using (NativeArray<Entity> found = m_ServiceBuildings.ToEntityArray(Allocator.Temp))   // perf-sync-ok: no enableable type, no change filter: no wait
                     for (int i = 0; i < found.Length; i++)
@@ -361,10 +364,11 @@ namespace SkiResortMod.Systems
         /// power: without the component nothing is read, so the main thread waits for no power job.</summary>
         private bool IsOn(Entity building)
         {
-            if (EntityManager.TryGetComponent(building, out Building data) && BuildingUtils.CheckOption(data, BuildingOption.Inactive))
+            if (m_BuildingRO.TryGetComponent(building, out Building data) && BuildingUtils.CheckOption(data, BuildingOption.Inactive))
                 return false;
             return !EntityManager.HasComponent<ElectricityConsumer>(building) ||
-                   !EntityManager.TryGetComponent(building, out ElectricityConsumer power) || power.m_WantedConsumption <= 0 || power.m_FulfilledConsumption > 0;
+                   !EntityManager.TryGetComponent(building, out ElectricityConsumer power) ||   // perf-sync-ok: neither prefab takes power, so this never runs today
+                   power.m_WantedConsumption <= 0 || power.m_FulfilledConsumption > 0;
         }
 
         /// <summary>The front of a building's lot: the shed's doors open there.</summary>

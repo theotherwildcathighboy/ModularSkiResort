@@ -2,7 +2,7 @@
 //   * Shape: every row kind (own lodge, school, patrol, depot, merged; linked and Not linked) writes the same fourteen properties in the same
 //     order under one TypeBegin name (the Gameface one-shape rule, DECISIONS 578), and the payload passes HubWriterSlot's shape check.
 //   * State: OwnState and MergedState against literal tables (every MergeRules.State, an unknown number).
-//   * Operations (contract 113): the `operations` payload, one shape per type, a tenth per hectare number, SameAs per field.
+//   * Operations: the `operations` payload, one shape per type, a tenth per hectare number, SameAs per field.
 //   * Order and numbers: Compare (area rank, kind order, merged by name, entity) and NumberServices (per area and item, two or more).
 
 using System;

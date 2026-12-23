@@ -1,4 +1,4 @@
-// SkiResortHubUISystem, the grooming sheds and pump houses (contract 113).
+// SkiResortHubUISystem, the grooming sheds and pump houses.
 // Binding `operations` (bindings.ts OperationsState): the season rule and its notice, the prices, and per ski area what its sheds and pump
 // houses do now and the snowmaking order. The buildings are rows of `buildings` (.Buildings.cs); why a trail is not groomed or its guns
 // stand still is in `runLive`. SkiOperationsSystem decides everything; rules and writer: OperationsRowRules (BindingBatch tests it).

@@ -1,15 +1,14 @@
 // BuildingRowRules - the hub's `buildings` rows: one row per building of a
 // ski area, own and merged, for the Buildings view. Read-only: nothing here is saved.
 //   * Kinds: our own lodges (5 tiers), the ski school, patrol huts and HQs, the bus depot (each a top-level building the attraction model links
-//     to a sign, SchoolLinkRules.Kind*), merged city buildings (SkiMergedLodge, MergeRules.State), and the grooming sheds and pump houses
-//     (SkiOperationsSystem.Units: the nearest sign, no link of their own).
+//     to a sign, SchoolLinkRules.Kind*), merged city buildings (SkiMergedLodge, MergeRules.State), grooming sheds and pump houses.
 //   * State: one word per row. Own buildings: Destroyed, Open (switched on), Closed (the resort closed it for the off-season,
 //     OffSeasonStaffSystem.IsClosedByResort) or Off (the player deactivated it). Merged: Counted reads Open; Inactive reads Closed or Off as an
 //     own building; Destroyed reads Destroyed; every other MergeRules.State reads NotCounted (the row's `merge` names why).
 //   * Number: our lodges keep LodgeNumberSystem's saved number. A row of any other own kind is numbered here by entity order among the rows
 //     of its area with the same item, while there are two or more (not saved: it may change after a load). Merged rows have none (they have names).
-//   * Order: the area's place in the snapshot (Not linked last), then own lodges, merged lodges, school, patrol, depot, shed, pump house; by entity inside a kind,
-//     merged ones by name (as the old mergedLodges fold).
+//   * Order: the area's place in the snapshot (Not linked last), then own lodges, merged lodges, school, patrol, depot, shed, pump house; by
+//     entity inside a kind, merged ones by name (as the old mergedLodges fold).
 //   * Writer: one TypeBegin name, every field on every row of every kind (the Gameface one-shape rule, PIPELINE). The entity
 //     writer is a delegate (UnityWriters.Write in the mod), so tests/BindingBatch runs the writer headless.
 // Pure on purpose (System, System.Collections.Generic, IJsonWriter): tests/BindingBatch links this file.

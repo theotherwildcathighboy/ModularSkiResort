@@ -5,10 +5,6 @@
 //   TB-OP5 a trail the player closed asks for no groomer; opened again it does. A natural trail and a cat track never do.
 //   TB-OP4 a trail is under its bar while it is closed and too little of it is covered; an unknown share counts as not covered.
 
-//   TB-OP6 the trail's bill: during the free season as in 1.1; with the buildings needed grooming follows the part really groomed and
-//          snowmaking the part really fed, both at PerHaShare; lights and a cat track's grooming stay whole.
-//   TB-OP7 the bought units: none for the first, a tenth while switched off; a sale brings back less than the price.
-
 using System;
 using System.Linq;
 using SkiResortMod.Systems;
@@ -74,6 +70,9 @@ namespace TrailBatch
             OperationsBill();
         }
 
+        /// <summary>TB-OP6, the trail's bill: during the free season as in 1.1. With the buildings needed, grooming follows the part really
+        /// groomed and snowmaking the part really fed, both at PerHaShare. Lights and a cat track's grooming stay whole.
+        /// TB-OP7, the bought units: none for the first, a tenth while switched off. A sale brings back less than the price.</summary>
         private static void OperationsBill()
         {
             TrailSnowModel Line(byte kind, int flags, float gunShare)

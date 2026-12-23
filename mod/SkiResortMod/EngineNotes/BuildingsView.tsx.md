@@ -21,13 +21,13 @@ A row with facts is a fold (folds$ "buildings", one id per building, independent
   Mountain fold.
 - Grooming shed and pump house (Operations.tsx `OperationsFold`): the fold is the building's panel. How many groomers or pumps it has, buy
   and sell one with the price on the button, its work, its upkeep. The work lines are the ski area's, because its buildings of one kind work
-  together; with two or more the tooltip says so. During the free season the work lines give way to "Needed from <month>". A destroyed
+  together. With two or more the tooltip says so. During the free season the work lines give way to "Needed from <month>". A destroyed
   building has no fold.
 
 During the free season the panel shows its notice line above the Attraction, Trails and Buildings views (HubPanel `noticeShown`).
 
 ## The snowmaking order
 
-The last fold (`SnowOrderFold`) lists the trails with snow guns of the ski area in the player's order, each with one word for its guns now
-and two buttons that move it. It shows while the area has a pump house (on or off) and two or more such trails. Its rows are flat, so the
+The last fold (`SnowOrderFold`) lists the trails with snow guns of the ski area in the player's order. Each has one word for its guns now
+and two buttons that move it. The fold shows while the area has a pump house (on or off) and two or more such trails. Its rows are flat, so the
 view pager splits a long list. The whole reason is in the row's tooltip, the same line as in the Trails view (`RunList.gunLineOf`).

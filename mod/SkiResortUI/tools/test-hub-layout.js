@@ -1222,7 +1222,7 @@ const HUBFIX = [];
 // r47 (r45 check: an unfolded lift row would not collapse): a pick, a second click on the same row (folds), a pick then a view switch and
 // back (folded), a pick of another row (it moves). "clickLifts" prints the open block after each step. `--list=r47`.
 const R277 = [];
-// r277 (contract 113): the grooming shed and the pump house: their folds, the snowmaking order, the reasons in the Trails view, the notice of
+// The grooming shed and the pump house: their folds, the snowmaking order, the reasons in the Trails view, the notice of
 // the season without them, the one capacity line of the Overview and the Lifts view; at the normal and the largest text. `--list=r277`.
 for (const fs of [1, 1.5]) {
   const O = `${ASH}, shed and pump house`, ft = fs > 1 ? "-largest" : "";

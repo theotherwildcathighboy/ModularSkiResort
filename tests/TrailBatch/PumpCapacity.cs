@@ -5,8 +5,6 @@
 //   TB-PU4  the coverage colors, placing and selecting
 //   TB-PU5  a cold spell on 12 ha of gun trails: one pump opens them one after another, the queue moves on, every trail opens in the end;
 //           without a pump none does
-//   TB-PU6  the player's order: a moved trail keeps its place, trails under the bar still go first, a new trail goes to the end; one place at
-//           a time, not past the ends; the places in the line of the trails that wait
 
 using System;
 using System.Collections.Generic;
@@ -61,6 +59,8 @@ namespace TrailBatch
             Check(front && part && none && rising && Near(fed, 60000f, 1f) && Near(last, 150000f, 1f), "TB-PU3",
                 $"one pump feeds {fed / 1e4f:F0} ha from the front of the queue, {fedCold / 1e4f:F1} when colder; none feeds nothing");
 
+            // TB-PU6, the player's order: a moved trail keeps its place, trails under the bar still go first, a new trail goes to the end;
+            // one place at a time, not past the ends; the places in the line of the trails that wait
             var line = new List<PumpTrail> { Pt(1, 2f, 1, under: false), Pt(2, 2f, 4, under: false), Pt(3, 2f, 2), Pt(4, 2f, 3, under: false) };
             int[] Ids(int[] at) => at.Select(i => line[i].Id).ToArray();
             void Rank(int[] order)
