@@ -42,6 +42,20 @@ area: the SaleJob skips it when another area's lodge is closer (`if (other < d) 
 areas is rolled once, at the nearer one. Each bought pass writes SkiSeasonPassArea: the selling sign, and AreaFlagPool when the area is
 on the default plan. Demand is `SkiPassPlanRules.Demand(price, ticket, value left)`.
 
+### Limit (1.2)
+
+An area sells at most `SkiPassRules.PassLimit(room, demand)` passes: one full day's room of the fully open hill, times the pass demand at the
+price now. Room = `SkiDayRules.FullDayRoom`: the least of the runs' capacity (`PresaleResult.RunsCapacity`), the installed lodges' day capacity and
+what the lifts carry, also closed ones. No powder, no parking. The demand factor keeps the price a choice: with a fixed limit a full hill
+would earn most at the end of the slider, with this one at 6 x the ticket.
+- **Count.** Every run counts the households that hold a pass of this area for this season, from the saved `SkiSeasonPass` and
+  `SkiSeasonPassArea`, before the buy-hour test. So nothing new is saved and a reload in the middle of a sale changes nothing.
+  `m_PassHeld` keeps the last count in memory for the first-arrival sale and the hub.
+- **Trim.** SaleCollectJob drops the buyers beyond the limit in the order of the household index. They pay nothing and get NO standing,
+  so they pay day tickets and are asked again next hour. They buy when the limit rises.
+- **Passes above the limit** (sold by an older version, or before a lodge was removed) stay good to the end of the season.
+- An area without a lodge that takes arrivals has no room to read and no limit (it sells nothing in the pool either).
+
 ## Ordering
 
 The job writes household money and PlayerMoney like TicketJob. The main thread applies its standings as components at the next tick's

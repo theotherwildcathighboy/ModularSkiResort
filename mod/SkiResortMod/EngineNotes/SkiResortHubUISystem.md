@@ -581,6 +581,11 @@ Appended fields and bindings by contract:
   The census lot groups of 10 or more spaces are places too. So are the vanilla hotels, clinics, restrooms and stops of the places scan.
   The map signature now holds the grading scheme and the unit setting. A switch with the map open rebuilds the map. Every path
   writes every field.
+- 126 (worth of a day, pass limit): `ResortLive` has `dayWorthPct`, `passLimit` and `passesInForce` after `openSeason`. `dayWorthPct` is
+  `AreaPrice.Worth` x 100 (100 to 200), -1 before the first score of the area. The hub's words and slider colors read it, so they follow
+  the area's own curve. `passLimit` is the most season passes the area sells at the price now, -1 = no limit known. `passesInForce` is
+  how many households hold one of its passes this season, -1 before the first sale run. Every path writes all three. 125 is the art
+  style of the trail map.
 - 124 (lesson demand): `ResortLive` has `lessonDefault` after `areaLesson`: the lesson price without an own one, and demand is judged
   against it. 0 = no lessons, -1 unknown. Every path writes it.
 - 123 (lesson price of a ski area): `ResortLive` has `areaLesson` and `lessonOwn` after `ticketOwn`. `areaLesson` is what a lesson costs

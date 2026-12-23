@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Demand-curve graphs and numbers for the "How demand works" page. The curves are computed from the constants and formulas in the C#
-// rules (SkiDayRules, SkiMoneyRules, SkiPassRules, SkiCatalog), so a tuning change redraws them.
+// rules (SkiDayRules, SkiWorthRules, SkiMoneyRules, SkiPassRules, SkiCatalog), so a tuning change redraws them.
 //
 // Writes (default) or checks (--check):
 //   docs-site/public/demand/<name>.svg                       static SVG, light and dark (site theme, or the OS theme when opened alone)
@@ -23,6 +23,7 @@ const SRC = {
   money: 'mod/SkiResortMod/Systems/SkiMoneyRules.cs',
   pass: 'mod/SkiResortMod/Systems/SkiPassRules.cs',
   catalog: 'mod/SkiResortMod/Systems/SkiCatalog.cs',
+  worth: 'mod/SkiResortMod/Systems/SkiWorthRules.cs',
 };
 const PAGE = 'src/content/docs/guides/how-demand-works.mdx';
 const OLD_PAGE = 'src/content/docs/guides/passes-and-lessons.mdx';
@@ -50,6 +51,10 @@ function readConstants(src) {
     priceSpan: num(src.day, 'PriceSpan', SRC.day),
     priceMax: num(src.day, 'PriceMax', SRC.day),
     partyFullAt: num(src.day, 'PartyPriceFullAt', SRC.day),
+    residentCap: num(src.day, 'ResidentCap', SRC.day),
+    parAttraction: num(src.worth, 'ParAttraction', SRC.worth),
+    maxAttraction: num(src.worth, 'MaxAttraction', SRC.worth),
+    judgedAtPar: num(src.worth, 'JudgedTicketAtPar', SRC.worth),
     ticketDefault: num(src.money, 'TicketPriceDefault', SRC.money),
     ticketMax: num(src.money, 'TicketPriceMax', SRC.money),
     passFullAt: num(src.money, 'PassFullAt', SRC.money),
@@ -79,8 +84,12 @@ function readConstants(src) {
 
 // The formulas below mirror the C#. These pins fail when the C# text no longer has the shape computed here.
 const PINS = [
-  ['day', 'PriceFactor', 'Unit01((PriceFullAt + math.clamp(tolerance, 0, PriceMax) - math.clamp(ticketPrice, 0, PriceMax)) / (double)PriceSpan)'],
-  ['day', 'PartyPriceFactor', 'Unit01((PartyPriceFullAt + math.clamp(tolerance, 0, PriceMax) - math.clamp(ticketPrice, 0, PriceMax)) / (double)PriceSpan)'],
+  ['day', 'PriceFactor', 'PriceFactor(int ticketPrice, int tolerance, double worth) => PriceCurve(PriceFullAt, ticketPrice, tolerance, worth);'],
+  ['day', 'PartyPriceFactor', 'PartyPriceFactor(int ticketPrice, int tolerance, double worth) => PriceCurve(PartyPriceFullAt, ticketPrice, tolerance, worth);'],
+  ['day', 'PriceCurve', 'Unit01((fullAt * q + math.clamp(tolerance, 0, PriceMax) - math.clamp(ticketPrice, 0, PriceMax)) / (PriceSpan * q))'],
+  ['day', 'ResidentCap', 'math.min(ResidentCap * SkiWorthRules.Clean(worth), '],
+  ['worth', 'DayWorth', 'math.clamp(attraction, ParAttraction, MaxAttraction) / (double)ParAttraction'],
+  ['worth', 'JudgedTicket', 'math.min(ticket, (int)math.floor(JudgedTicketAtPar * Clean(worth) + 0.5))'],
   ['money', 'PassFactor', 'long num = (long)(PassFullAt + PassSpan) * ticketPrice - passPrice; long den = (long)PassSpan * ticketPrice; return num >= den ? 1.0 : num <= 0 ? 0.0 : num / (double)den;'],
   ['money', 'LessonFactor', 'long num = (long)LessonCurveAt0 * defaultPrice - (long)LessonCurveSlope * lessonPrice; long den = (long)LessonCurveUnit * defaultPrice; return num <= 0 ? 0.0 : math.min(LessonFactorMax, num / (double)den);'],
   ['money', 'LodgeSpend', 'double v = (double)setting * multiplier * math.sqrt((double)ClampTicketPrice(ticketPrice) / TicketPriceDefault); return (int)math.floor(v + 0.5);'],
@@ -102,9 +111,12 @@ const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const unit01 = (v) => clamp(v, 0, 1);
 
 function curves(c) {
+  const curve = (fullAt, price, tol, q) => unit01((fullAt * q + clamp(tol, 0, c.priceMax) - clamp(price, 0, c.priceMax)) / (c.priceSpan * q));
   return {
-    priceFactor: (price, tol) => unit01((c.priceFullAt + clamp(tol, 0, c.priceMax) - clamp(price, 0, c.priceMax)) / c.priceSpan),
-    partyFactor: (price, tol) => unit01((c.partyFullAt + clamp(tol, 0, c.priceMax) - clamp(price, 0, c.priceMax)) / c.priceSpan),
+    // the worth of a day: 1 at an attraction of 100 or less, 2 at 200
+    worth: (attraction) => clamp(attraction, c.parAttraction, c.maxAttraction) / c.parAttraction,
+    priceFactor: (price, tol, q = 1) => curve(c.priceFullAt, price, tol, q),
+    partyFactor: (price, tol, q = 1) => curve(c.partyFullAt, price, tol, q),
     passFactor: (pass, ticket) => {
       if (ticket <= 0 || pass <= 0) return 0;
       const num = (c.passFullAt + c.passSpan) * ticket - pass, den = c.passSpan * ticket;
@@ -138,8 +150,8 @@ const SPEND_NAMES = { 1: 'Hut or A-frame', 1.25: 'Chalet Lodge', 1.75: 'Swanky S
 const CLASSES = ['s1', 's2', 's3'];
 
 // ---- SVG ----------------------------------------------------------------------------------------------------------------------
-const W = 640, H = 360, ML = 58, MR = 20, MT = 58, MB = 54;
-const PW = W - ML - MR, PH = H - MT - MB;
+const W = 640, H = 360, ML = 58, MR = 20, MB = 54;
+const PW = W - ML - MR;
 const f1 = (v) => (Math.round(v * 10) / 10).toFixed(1).replace(/\.0$/, '');
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
@@ -157,6 +169,7 @@ const STYLE = `
 
 // chart: { name, title, desc, xlabel, ylabel, xmax, ymax, xticks, yticks, xfmt, yfmt, series:[{label, pts, cls, dash}], refs:[{x,label}] }
 function svgChart(ch) {
+  const MT = 10 + 16 * Math.max(3, ch.series.length), PH = H - MT - MB;
   const X = (v) => ML + (v / ch.xmax) * PW, Y = (v) => MT + PH - (v / ch.ymax) * PH;
   const o = [];
   o.push(`<svg xmlns="http://www.w3.org/2000/svg" class="dc" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-labelledby="dc-${ch.name}-t dc-${ch.name}-d" style="width:100%;height:auto;max-width:${W}px">`);
@@ -189,14 +202,27 @@ function buildCharts(c, f) {
   const charts = {};
   const T = c.tolerances;
   const maxT = c.ticketMax;
+  const topTol = T[T.length - 1], noneAt = c.priceFullAt + topTol;   // nobody accepts a ticket from here on at an attraction of 100
+  const partyMax = Math.ceil((c.partyFullAt + topTol) / 40) * 40;
 
   charts['ticket-demand'] = {
     name: 'ticket-demand',
-    title: 'Ski-day guests who still come, by lift ticket price',
-    desc: `Three falling lines, one per lodge tier. Each is 100 percent up to a ticket price of ${c.priceFullAt - c.priceSpan} plus the tier's tolerance, then falls by ${f1(100 / c.priceSpan)} percentage points per ticket point. At the maximum ticket of ${maxT} the shares are ${T.map((t) => pctFmt(f.priceFactor(maxT, t))).join(', ')}.`,
+    title: `Ski-day guests who still come, by lift ticket price (attraction ${c.parAttraction} or less)`,
+    desc: `Three falling lines, one per lodge tier. Each is 100 percent up to a ticket price of ${c.priceFullAt - c.priceSpan} plus the tier's tolerance, then falls by ${f1(100 / c.priceSpan)} percentage points per ticket point. At a ticket of 200 the shares are ${T.map((t) => pctFmt(f.priceFactor(200, t))).join(', ')}.`,
+    xlabel: 'Lift ticket price', ylabel: 'Ski-day guests who come',
+    xmax: noneAt, ymax: 1, xticks: range(0, noneAt, 40), yticks: range(0, 1, 0.25), xfmt: (v) => String(v), yfmt: pctFmt,
+    series: T.map((t, i) => ({ label: `${TIER_NAMES[t] ?? 'Lodge tier'} (tolerance ${t})`, cls: CLASSES[i], dash: ['', 'd2', 'd3'][i], pts: range(0, noneAt, 5).map((p) => [p, f.priceFactor(p, t)]) })),
+    refs: [{ x: c.ticketDefault, label: `default ${c.ticketDefault}` }],
+  };
+
+  const worthAt = [c.parAttraction, (c.parAttraction + c.maxAttraction) / 2, c.maxAttraction];
+  charts['resort-worth'] = {
+    name: 'resort-worth',
+    title: 'Ski-day guests who still come, by lift ticket price and attraction',
+    desc: `Three falling lines for a ski area with a ${TIER_NAMES[topTol]}, one per attraction. ${worthAt.map((a) => `At attraction ${a}, ${pctFmt(f.priceFactor(200, topTol, f.worth(a)))} still come at a ticket of 200 and ${pctFmt(f.priceFactor(maxT, topTol, f.worth(a)))} at ${maxT}.`).join(' ')}`,
     xlabel: 'Lift ticket price', ylabel: 'Ski-day guests who come',
     xmax: maxT, ymax: 1, xticks: range(0, maxT, 40), yticks: range(0, 1, 0.25), xfmt: (v) => String(v), yfmt: pctFmt,
-    series: T.map((t, i) => ({ label: `${TIER_NAMES[t] ?? 'Lodge tier'} (tolerance ${t})`, cls: CLASSES[i], dash: ['', 'd2', 'd3'][i], pts: range(0, maxT, 5).map((p) => [p, f.priceFactor(p, t)]) })),
+    series: worthAt.map((a, i) => ({ label: i === 0 ? `Attraction ${a} or less` : `Attraction ${a}`, cls: CLASSES[i], dash: ['', 'd2', 'd3'][i], pts: range(0, maxT, 5).map((p) => [p, f.priceFactor(p, topTol, f.worth(a))]) })),
     refs: [{ x: c.ticketDefault, label: `default ${c.ticketDefault}` }],
   };
 
@@ -228,14 +254,14 @@ function buildCharts(c, f) {
 
   charts['tourist-party'] = {
     name: 'tourist-party',
-    title: 'Game-sent tourist parties that pay, against ski-day guests, by lift ticket price',
-    desc: `The ski-day curve at tolerance ${T[0]} falls from a ticket of ${c.priceFullAt - c.priceSpan}. The tourist party curve stays at 100 percent up to the default ticket ${c.ticketDefault} and falls at the same slope, to ${pctFmt(f.partyFactor(maxT, T[0]))} at ${maxT}. A lodge tolerance shifts it right.`,
+    title: `Game-sent tourist parties that pay, against ski-day guests, by lift ticket price (attraction ${c.parAttraction} or less)`,
+    desc: `The ski-day curve at tolerance ${T[0]} falls from a ticket of ${c.priceFullAt - c.priceSpan}. The tourist party curve stays at 100 percent up to the default ticket ${c.ticketDefault} and falls at the same slope, to ${pctFmt(f.partyFactor(200, T[0]))} at 200. A lodge tolerance shifts it right.`,
     xlabel: 'Lift ticket price', ylabel: 'Share who pay',
-    xmax: maxT, ymax: 1, xticks: range(0, maxT, 40), yticks: range(0, 1, 0.25), xfmt: (v) => String(v), yfmt: pctFmt,
+    xmax: partyMax, ymax: 1, xticks: range(0, partyMax, 40), yticks: range(0, 1, 0.25), xfmt: (v) => String(v), yfmt: pctFmt,
     series: [
-      { label: `Ski-day guests (tolerance ${T[0]})`, cls: 's1', dash: 'd2', pts: range(0, maxT, 5).map((p) => [p, f.priceFactor(p, T[0])]) },
-      { label: `Game-sent tourist parties (tolerance ${T[0]})`, cls: 's2', dash: '', pts: range(0, maxT, 5).map((p) => [p, f.partyFactor(p, T[0])]) },
-      { label: `Game-sent tourist parties (tolerance ${tolHi})`, cls: 's3', dash: 'd3', pts: range(0, maxT, 5).map((p) => [p, f.partyFactor(p, tolHi)]) },
+      { label: `Ski-day guests (tolerance ${T[0]})`, cls: 's1', dash: 'd2', pts: range(0, partyMax, 5).map((p) => [p, f.priceFactor(p, T[0])]) },
+      { label: `Game-sent tourist parties (tolerance ${T[0]})`, cls: 's2', dash: '', pts: range(0, partyMax, 5).map((p) => [p, f.partyFactor(p, T[0])]) },
+      { label: `Game-sent tourist parties (tolerance ${tolHi})`, cls: 's3', dash: 'd3', pts: range(0, partyMax, 5).map((p) => [p, f.partyFactor(p, tolHi)]) },
     ],
     refs: [{ x: c.ticketDefault, label: `default ${c.ticketDefault}` }],
   };
@@ -280,12 +306,27 @@ function buildBlocks(c, f) {
   const full0 = c.priceFullAt - c.priceSpan;
 
   B['ticket-demand'] = [
-    `**Equation:** the share of ski-day guests who still come is (${c.priceFullAt} + tolerance - ticket price) / ${c.priceSpan}, held between 0 and 1.`,
+    `**Equation:** at an attraction of ${c.parAttraction} or less, the share of ski-day guests who still come is (${c.priceFullAt} + tolerance - ticket price) / ${c.priceSpan}, held between 0 and 1.`,
     `The tolerance comes from the best lodge in the ski area. It is ${T.map((t) => `**${t}** for ${TIER_NAMES[t] ?? 'a lodge tier'}`).join(', ')}.`,
     '',
-    `Up to a ticket of **${full0}** plus the tolerance, everyone comes. Above that, each ticket point costs **${f1(100 / c.priceSpan)} %** of the guests. The price counts up to **${c.priceMax}**.`,
+    `Up to a ticket of **${full0}** plus the tolerance, everyone comes. Above that, each ticket point costs **${f1(100 / c.priceSpan)} %** of the guests. Nobody pays **${c.priceFullAt}** plus the tolerance.`,
     '',
-    tableMd(['Ticket price', ...T.map(tn)], [40, 60, 80, 100, 120, 140, 160, 180, 200].filter((p) => p <= c.priceMax).map((p) => [String(p), ...T.map((t) => pctFmt(f.priceFactor(p, t)))])),
+    tableMd(['Ticket price', ...T.map(tn)], [40, 60, 80, 100, 120, 140, 160, 180, 200, 220, 240].filter((p) => p <= c.priceMax).map((p) => [String(p), ...T.map((t) => pctFmt(f.priceFactor(p, t)))])),
+  ].join('\n');
+
+  const at = [c.parAttraction, 125, 150, 175, c.maxAttraction], top = T[T.length - 1];
+  const best = (a) => range(0, c.priceMax, 5).reduce((m, p) => (p * f.priceFactor(p, top, f.worth(a)) > m * f.priceFactor(m, top, f.worth(a)) ? p : m), 0);
+  B['resort-worth'] = [
+    `**Equation:** the worth of a day is the attraction / ${c.parAttraction}, held between 1 and ${c.maxAttraction / c.parAttraction}. The share of ski-day guests who still come is (${c.priceFullAt} × worth + tolerance - ticket price) / (${c.priceSpan} × worth), held between 0 and 1.`,
+    '',
+    `The table is for a ski area with a **${TIER_NAMES[top]}**.`,
+    '',
+    tableMd(['Ticket price', ...at.map((a, i) => (i === 0 ? `Attraction ${a} or less` : `Attraction ${a}`))], [
+      ...[100, 150, 200, 250, 300, 350, 400].filter((p) => p <= c.priceMax).map((p) => [String(p), ...at.map((a) => pctFmt(f.priceFactor(p, top, f.worth(a))))]),
+      ['**Best price for ticket income**', ...at.map((a) => `**${best(a)}**`)],
+    ]),
+    '',
+    `Of the residents close by, at most **${pctFmt(c.residentCap)}** ski on a normal day at an attraction of ${c.parAttraction}, **${pctFmt(c.residentCap * f.worth(150))}** at 150 and **${pctFmt(c.residentCap * f.worth(200))}** at 200.`,
   ].join('\n');
 
   B['season-pass'] = [
@@ -308,9 +349,9 @@ function buildBlocks(c, f) {
   ].join('\n');
 
   B['tourist-party'] = [
-    `**Equation:** the share of game-sent tourist parties that pay at the gate is (${c.partyFullAt} + tolerance - ticket price) / ${c.priceSpan}, held between 0 and 1. It is the ski-day curve moved **${c.partyFullAt - c.priceFullAt}** to the right, with the same slope.`,
+    `**Equation:** the share of game-sent tourist parties that pay at the gate is (${c.partyFullAt} × worth + tolerance - ticket price) / (${c.priceSpan} × worth), held between 0 and 1. The numbers below are for an attraction of ${c.parAttraction} or less, where the worth is 1. There it is the ski-day curve moved **${c.partyFullAt - c.priceFullAt}** to the right, with the same slope.`,
     '',
-    `Up to a ticket of **${c.partyFullAt - c.priceSpan}** plus the tolerance, every party pays (the default ticket is **${c.ticketDefault}**). At **${c.priceMax}** it is **${pctFmt(f.partyFactor(c.priceMax, T[0]))}**, or **${pctFmt(f.partyFactor(c.priceMax, tolHi))}** with a ${TIER_NAMES[tolHi] ?? 'top-tier lodge'}. A party that does not pay walks away: no ticket, no lesson, no lodge spend. Holders of a destination pass never walk away.`,
+    `Up to a ticket of **${c.partyFullAt - c.priceSpan}** plus the tolerance, every party pays (the default ticket is **${c.ticketDefault}**). At **200** it is **${pctFmt(f.partyFactor(200, T[0]))}**, or **${pctFmt(f.partyFactor(200, tolHi))}** with a ${TIER_NAMES[tolHi] ?? 'top-tier lodge'}. At an attraction of **${c.maxAttraction}**, a party puts up with twice as much: everyone pays up to **${c.partyFullAt * 2 - c.priceSpan * 2}** plus the tolerance. A party that does not pay walks away: no ticket, no lesson, no lodge spend. Holders of a destination pass never walk away.`,
     '',
     tableMd(['Ticket price', `Ski-day guests, ${tn(T[0])}`, ...T.map((t) => `Tourist parties, ${tn(t)}`)], [100, 120, 140, 160, 180, 200].filter((p) => p <= c.priceMax).map((p) => [String(p), pctFmt(f.priceFactor(p, T[0])), ...T.map((t) => pctFmt(f.partyFactor(p, t)))])),
   ].join('\n');
@@ -329,11 +370,11 @@ function buildBlocks(c, f) {
 
   const s = c.lodgeSpendDefault;
   B['lodge-spend'] = [
-    `**Equation:** spend per paying guest = *Lodge spend* setting × tier multiplier × square root of (ticket price / ${c.ticketDefault}), rounded to a whole number. The multiplier is ${M.map((m) => `**${m}** for ${SPEND_NAMES[m] ?? 'a lodge tier'}`).join(', ')}. At a ticket of **${c.ticketDefault}** the root is 1, so the table reads as the setting alone.`,
+    `**Equation:** spend per paying guest = *Lodge spend* setting × tier multiplier × square root of (ticket price / ${c.ticketDefault}), rounded to a whole number. The multiplier is ${M.map((m) => `**${m}** for ${SPEND_NAMES[m] ?? 'a lodge tier'}`).join(', ')}. At a ticket of **${c.ticketDefault}** the root is 1, so the table reads as the setting alone. The ticket counts up to **${c.judgedAtPar} × worth**: ${c.judgedAtPar} at an attraction of ${c.parAttraction} or less, ${c.judgedAtPar * 2} at ${c.maxAttraction}.`,
     '',
     `The table is for the default setting of **${s}**. With tickets off there is no gate and no spend.`,
     '',
-    tableMd(['Ticket price', ...M.map((m) => SPEND_NAMES[m] ?? `× ${m}`)], [25, 50, 80, 100, 150, 200].filter((p) => p <= c.ticketMax).map((p) => [String(p), ...M.map((m) => String(f.spend(s, m, p)))])),
+    tableMd(['Ticket price', ...M.map((m) => SPEND_NAMES[m] ?? `× ${m}`)], [25, 50, 80, 100, 150, 200, 300, 400].filter((p) => p <= c.ticketMax).map((p) => [String(p), ...M.map((m) => String(f.spend(s, m, p)))])),
   ].join('\n');
   return B;
 }
@@ -424,7 +465,7 @@ function run(mode, overrides = {}, files = null) {
 function selfTest() {
   const real = readSources();
   const files = {};
-  for (const rel of [PAGE, OLD_PAGE, ...['ticket-demand', 'season-pass', 'destination-pass', 'tourist-party', 'lesson-demand', 'lodge-spend'].map((n) => `${OUT_DIR}/${n}.svg`)]) {
+  for (const rel of [PAGE, OLD_PAGE, ...['ticket-demand', 'resort-worth', 'season-pass', 'destination-pass', 'tourist-party', 'lesson-demand', 'lodge-spend'].map((n) => `${OUT_DIR}/${n}.svg`)]) {
     const p = path.join(siteRoot, rel);
     files[rel] = fs.existsSync(p) ? nl(fs.readFileSync(p, 'utf8')) : null;
   }
@@ -437,6 +478,8 @@ function selfTest() {
   expectFail('constant change (PartyPriceFullAt 300 -> 310)', { day: real.day.replace('PartyPriceFullAt = 300', 'PartyPriceFullAt = 310') }, 'differs from the code constants');
   expectFail('constant change (PassSpan 8 -> 6)', { money: real.money.replace('PassSpan = 8', 'PassSpan = 6') }, 'differs from the code constants');
   expectFail('constant change (LessonCurveSlope 4 -> 3)', { money: real.money.replace('LessonCurveSlope = 4', 'LessonCurveSlope = 3') }, 'differs from the code constants');
+  expectFail('constant change (ResidentCap 0.20 -> 0.25)', { day: real.day.replace('ResidentCap = 0.20', 'ResidentCap = 0.25') }, 'differs from the code constants');
+  expectFail('formula change (worth taken from half the attraction)', { worth: real.worth.replace('/ (double)ParAttraction', '/ (2.0 * ParAttraction)') }, 'FORMULA DayWorth');
   expectFail('tolerance change (summit 40 -> 50)', { catalog: real.catalog.replace(/(\"summit\"[\s\S]*?priceTolerance: )40/, '$150') }, 'TIER_NAMES');
   expectFail('formula change (sqrt dropped)', { money: real.money.replace('math.sqrt((double)ClampTicketPrice(ticketPrice) / TicketPriceDefault)', '((double)ClampTicketPrice(ticketPrice) / TicketPriceDefault)') }, 'FORMULA LodgeSpend');
   const clean = run('check', {}, files);
@@ -457,7 +500,7 @@ try {
     console.log(`demand-curves: FAIL (${problems.length} problem${problems.length === 1 ? '' : 's'})`);
     process.exit(1);
   }
-  console.log(arg === '--write' ? 'demand-curves: written (6 SVGs, page regions)' : 'demand-curves: PASS (6 SVGs, 6 page regions and the older tables match the code)');
+  console.log(arg === '--write' ? 'demand-curves: written (7 SVGs, page regions)' : 'demand-curves: PASS (7 SVGs, 7 page regions and the older tables match the code)');
 } catch (e) {
   console.error('FAIL ' + e.message);
   console.log('demand-curves: FAIL (' + e.message + ')');

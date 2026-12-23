@@ -33,8 +33,12 @@ Two viable anchors:
 Attraction, and the lodge prefab's Attraction is 0. So no sign gets a provider, and vanilla writes nothing that could stack (the (20·N)²
 exploit). The model's lodge base (the ladder by tier, extras at most +24) lives in `SkiResortScore`.
 
-Each ACTIVE member lodge carries PerLodge = round(A / √N) (added on first contact, then written every tick after vanilla). So the
-game's Σ a² sees N·PerLodge² ≈ A² (exact up to rounding). A lodge that is switched off or listed by no live sign carries NO provider
+One ACTIVE member lodge of an area carries the whole A (`slot.DrawLodge`), the others carry 0 (added on first contact, then written every
+tick after vanilla). So the game's Σ a² sees exactly A². The lodge is the first one by `SkiWorthRules.CarriesBefore`: a lodge that takes
+arrivals by road, then one of our own before a merged building, then the bigger one, then the lower entity index. Until 1.2 every lodge
+carried A / √N. Vanilla sends an outing tourist to a building with the cost -100 x a x random (CitizenPathfindSetup.cs, SetupAttractionJob).
+So five lodges with 84 each lost against one landmark with 120, although the resort was worth 188. The city's tourism does not change. The
+land value and leisure effects that read the provider near the other lodges get slightly smaller. A lodge that is switched off or listed by no live sign carries NO provider
 (removed once). An upgrade has none in vanilla (Attraction.cs:24), and a provider at 0 would still make it a tourist target
 candidate (CitizenPathfindSetup.cs:836-853). A sign that still carries a provider (a save from an older version, or another mod) is
 held at 0 after the game's write each tick. This system does not remove it.

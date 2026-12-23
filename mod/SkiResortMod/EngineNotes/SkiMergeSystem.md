@@ -41,7 +41,7 @@ Gate LODGEID (`tools/check-lodge-identity.js`, CI and preflight) counts every pr
   building Updated or Deleted: moved, relocated, bulldozed).
 
 ## Attraction write
-Tourism sums a² (TourismSystem.cs:95-107), so the write is round(sqrt(V² + P²)). V = the building's own vanilla value. P = PerLodge.
+Tourism sums a² (TourismSystem.cs:95-107), so the write is round(sqrt(V² + P²)). V = the building's own vanilla value. P = the area's attraction when this building carries it (`slot.DrawLodge`), else 0.
 Vanilla AttractionSystem writes every provider on its update slice (frame slice 16 of 16: once per 256 frames). It writes 0 without
 AttractionData (AttractionSystem.cs:79-121).
 - On the tick of the building's own slice, the job reads V from the provider (vanilla wrote it this frame) into the runtime

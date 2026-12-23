@@ -18,16 +18,16 @@ Ski days are the mod's own visitors: residents and hotel tourists on a day out s
 | Longest ski-day trip | 7 km | No trips from farther than this to a lodge. Fewer trips with distance. |
 
 - **Increases trips:** attraction, fresh snow, shorter distance. A powder day is heavy snowfall in the last 24 hours. A full one doubles the residents who go.
-- **Decreases trips:** lift ticket price above **40**, or above **60** / **80** with a better lodge (see Lift Ticket).
+- **Decreases trips:** lift ticket price above **40**, or above **60** / **80** with a better lodge, and higher at an attraction above 100 (see Lift Ticket).
 
 ## Lift Ticket
 
 Paid on arrival, from household to city balance. Each ski area has its own ticket price.
 
-- **Default price:** *Default lift ticket price* in Options > Modular Ski Resort > Guests. **Default:** **100**. **Maximum:** **200**, in steps of **5**. **0:** tickets off. A ski area with no price of its own uses it.
+- **Default price:** *Default lift ticket price* in Options > Modular Ski Resort > Guests. **Default:** **100**. **Maximum:** **400**, in steps of **5**. **0:** tickets off. A ski area with no price of its own uses it.
 - **Own price:** the Finances view of a ski area has a ticket slider. It sets the price of that area only, and it applies at once. The button *Use the default ticket price* goes back to the Options price. See [Hub Panel](/guides/hub-panel/#finances).
 - **Tickets off:** at that area there are no ticket money, no pass sales, no lessons and no lodge spend.
-- **Ski-day demand:** ski days thin out above a price that depends on the ski area's best lodge. A Chalet Lodge raises it from **40** to **60**, a Swanky Summit or Grand Lodge to **80**. A merged lodge counts as its tier. Share of the ski-day guests who still come:
+- **Ski-day demand:** ski days thin out above a price that depends on the ski area's best lodge. A Chalet Lodge raises it from **40** to **60**, a Swanky Summit or Grand Lodge to **80**. A merged lodge counts as its tier. Share of the ski-day guests who still come at an attraction of 100 or less:
 
   | Ticket price | Hut or A-frame only | Chalet Lodge | Swanky Summit or Grand Lodge |
   |---|---|---|---|
@@ -40,6 +40,9 @@ Paid on arrival, from household to city balance. Each ski area has its own ticke
   | 160 | 40 % | 50 % | 60 % |
   | 180 | 30 % | 40 % | 50 % |
   | 200 | 20 % | 30 % | 40 % |
+  | 240 | 0 % | 10 % | 20 % |
+
+- **Better resorts charge more:** from an attraction of **100** up, guests accept higher prices, twice as high at **200**. With a Grand Lodge at an attraction of 190, **78 %** of the guests still come at a ticket of 200, and **51 %** at 300. Table: [How Demand Works](/guides/how-demand-works/#what-a-better-resort-can-charge).
 
 - **Hub words:** the line of the ticket slider gives one phrase for the demand at the price shown:
   - *no guests turned away:* 100 %.
@@ -48,8 +51,8 @@ Paid on arrival, from household to city balance. Each ski area has its own ticke
   - *many guests turned away:* 40 % or more.
   - *most guests turned away:* below 40 %.
 
-  The slider track turns from green to red with the demand.
-- **Game-sent tourists:** tourist groups that the game sends on outings pay the ticket at the gate. Up to **100** plus the lodge tolerance they all pay. Above it some walk away, about half at **200**. A group that walks away pays nothing. Table: [How Demand Works](/guides/how-demand-works/#game-sent-tourist-parties).
+  The slider track turns from green to red with the demand of this ski area.
+- **Game-sent tourists:** tourist groups that the game sends on outings pay the ticket at the gate. At an attraction of 100 or less they all pay up to **100** plus the lodge tolerance. Above it some walk away, about half at **200**. A better resort can ask more of them too. A group that walks away pays nothing. Table: [How Demand Works](/guides/how-demand-works/#game-sent-tourist-parties).
 - **Pass holders:** come at any price.
 - **Sightseeing:** while no trail is open, a running tram sells rides at half the ticket price.
 
@@ -59,7 +62,7 @@ Paid by each paying ski guest at the lodges. Scales with lodge tier and with the
 
 - **Setting:** *Lodge spend per guest* (advanced), default **80** per guest, at a ticket of **100**.
 - **Hut, A-frame:** **80**. **Chalet:** **100**. **Summit, Grand:** **140**. All at a ticket of 100.
-- **Ticket price:** the spend follows it, but slower than the ticket. At a ticket of 50 it is about 30 % less (Grand **99**). At 200 it is about 40 % more (Grand **198**).
+- **Ticket price:** the spend follows it, but slower than the ticket. At a ticket of 50 it is about 30 % less (Grand **99**). At 200 it is about 40 % more (Grand **198**). A ticket above **200** raises it further only at an attraction above 100.
 - **Where:** **40 %** is lunch, paid at the lodge where the guest eats lunch on the hill, at that lodge's tier. The rest is paid at the arrival lodge. A guest who does not eat on the hill pays the lunch there too.
 - **Source:** household funds left after the lift ticket and any lesson. Tickets off: spend **0**.
 - **Setting 0:** spend off.
@@ -85,7 +88,7 @@ Rules for a change:
 
 - **Next season:** the plan of a season is fixed when its sale starts. A change after that, in the hub or in Options, applies from the next season. A change before the sale starts applies to this season. The hub shows it as a *Next season* line.
 - **Where a pass is good:** a pass from an area on the default plan is good at every area on the default plan that season. A pass from an area with its own plan is good only there. At another area its holder pays the day ticket. A pass from before the per-area prices is good at every area.
-- **Words:** the pass slider says how many buyers a price puts off. It goes from *no buyers put off* to *most buyers put off*.
+- **Words:** the pass slider says how many buyers a price puts off. It goes from *no buyers put off* to *most buyers put off*. When the limit of the sale is reached, the slider says *sold out*.
 
 ### Pass Demand
 
@@ -106,6 +109,9 @@ The pass price is judged against the ticket price of the same ski area. Every wo
 
 - **Buy time:** each household has its own time in the months on sale, and most buy early. With the default plan, **44 %** of them buy in the first month.
 - **Pre-season sale:** from the first month on sale, once per game hour per ski area. Nothing needs to be open: households judge the resort as if every run, lodge and the Ski School were open. They need a lodge with a road near the runs, open or closed. A household belongs to the ski area with the nearest lodge. Hub row: *Pre-season passes*.
+- **Limit:** a ski area sells at most as many season passes as guests can ski there on one full day, with every trail and lodge open. A pass price that puts buyers off lowers the limit by the same share. The Finances view shows the passes sold and the limit.
+- **Sold out:** the sale stops at the limit. Households then pay day tickets, and they can still buy when the limit rises. Passes that are already sold stay good until the end of their season.
+- **To raise the limit:** add trails, lifts or lodges.
 - **Later buyers:** a household that moved in, or lived out of reach, decides on its first ski day while the sale is open. After the last month on sale, first arrivals pay day tickets.
 
 ### Destination Pass

@@ -71,6 +71,14 @@ Notes...
 - Guests without a family ski one last run at the end of their day, also from the last chair. Before, they disappeared at the top.
 - Skiers go around park features, halfpipe walls, signs and trees.
 
+**Prices and passes:**
+- A better resort can now charge more. From an attraction of 100 up, guests accept higher ticket prices, twice as high at 200. The lift ticket now goes up to 400, before it was 200.
+- More of the people who live close by go skiing at a resort with an attraction above 100.
+- At an attraction of 100 or less, guests react to prices up to 200 as before. Your own prices stay as you set them.
+- A ski area now sells only as many season passes as it has room for on one full day. The Finances view shows the passes sold and the limit. When they are sold out, guests pay day tickets.
+- Passes you already sold stay good until the end of their season, even if they are above the new limit.
+- Tourists on an outing now see the whole ski area when they choose where to go, not one small lodge of it. More of them visit a large resort. The city does not get more tourists from this.
+
 **Closed months cost less:**
 - The Ski Bus Depot, grooming sheds and pump houses now close with the lodges and cost a tenth of their upkeep. They open again by themselves. A building you switch on or off yourself stays that way.
 - Ski patrol buildings close in summer too, also where a tram runs. They open again when snow lies on a trail or when the avalanche danger rises.
