@@ -1963,6 +1963,9 @@ namespace ResortBatch
             for (int i = 0; i < 40; i++)
                 Rules.LearnTrip(ref t, 1700, Now, At(12.0));
             Check(!Rules.EndTripDay(ref t, TC.Car, true, k), w + " W11", "a day with 40 lessons is no day without guests");
+            Check(Rules.LearnDayKey(100, 4.99) == 99 && Rules.LearnDayKey(100, 5.0) == 100 && Rules.LearnDayKey(99, 23.9) == 99 && Rules.LearnDayKey(100, 0.0) == 99, w + " W11",
+                  "a learning day runs from 05:00 to 05:00, so guests of a night hill still teach after midnight");
+            Check(Rules.NightCloseHour + SkiDayTiming.LateWatchFrames / Rules.FramesPerHour <= 24.0 + Rules.ClaimStartHour, w + " W11", "the last guest of a night hill teaches before the day ends");
             double before = Rules.TripHours(1700, t);
             Check(!Rules.EndTripDay(ref t, TC.Car, false, k) && Rules.TripHours(1700, t) == before, w + " W11", "nobody refused (closed, summer): the trip time stays");
             bool one = Rules.EndTripDay(ref t, TC.Car, true, k);
@@ -1995,6 +1998,21 @@ namespace ResortBatch
                     Check(fail == null, w + " W12", $"{q.name}, {perDay} a day: {line}{(fail != null ? "; first: " + fail : "")}");
                 }
             }
+            // A small hill: 8 guests a day, 1 in 20 never arrives. And a village at the lodge with a suburb 2.5 to 3.1 km away (1 guest in 5):
+            // the many near trips must not shut out the suburb.
+            for (int i = 0; i < cases.Length; i += 2)
+            {
+                var q = cases[i];
+                if (q.stops)
+                    continue;
+                string few = TenDaysOf(q.c, q.part, q.perKm, q.badPart, q.badPerKm, false, 8, false, false, k, out string fewLine, lost: 0.05, runs: 40);
+                Check(few == null, w + " W14", $"{q.name}, 8 a day, 5 percent lost: {fewLine}{(few != null ? "; first: " + few : "")}");
+                foreach (int perDay in new[] { 400, 40 })
+                {
+                    string fail = TenDaysOf(q.c, q.part, q.perKm, q.badPart, q.badPerKm, false, perDay, false, false, k, out string line, suburb: true);
+                    Check(fail == null, w + " W14", $"{q.name}, village and suburb, {perDay} a day: {line}{(fail != null ? "; first: " + fail : "")}");
+                }
+            }
             string zero = TenDaysOf(TC.NoCarFar, 4.5, 1.2, 5.5, 2.0, false, 400, true, false, k, out string zeroLine);
             Check(zero != null, w + " W13", $"a line through zero must fail the limits (guests closest to the hill make the others look too slow): {zeroLine}");
             string stuck = TenDaysOf(TC.NoCarFar, 4.5, 1.2, 14.0, 3.0, true, 400, false, true, k, out string stuckLine);
@@ -2003,17 +2021,20 @@ namespace ResortBatch
 
         private struct RoadGuest { public uint Claim, Due; public double M; public bool TurnsHome; }
 
-        /// <summary>One case of TenDays, ten runs added up. Returns the first limit missed or null. <paramref name="line"/> = arrived / could
+        /// <summary>One case of TenDays, <paramref name="runs"/> runs added up. Returns the first limit missed or null. <paramref name="line"/> = arrived / could
         /// arrive / sent for each day.</summary>
         private static string TenDaysOf(TC c, double part, double perKm, double badPart, double badPerKm, bool stops, int perDay, bool throughZero, bool noWayBack,
-                                        in Rules.TripKnobs k, out string line)
+                                        in Rules.TripKnobs k, out string line, double lost = 0.0, bool suburb = false, int runs = 10)
         {
-            const int Days = 10, Runs = 10;
+            const int Days = 10;
+            const double Far = 1500.0;
             const double Close = 16.78, Step = 0.1, Watch = 6.0, Spread = 0.3;
             var sent = new int[Days];
             var arrived = new int[Days];
             var could = new int[Days];
-            for (int run = 1; run <= Runs; run++)
+            var farArrived = new int[Days];
+            var farCould = new int[Days];
+            for (int run = 1; run <= runs; run++)
             {
                 var rng = new System.Random(7919 * run);
                 Rules.ClassTrack t = Rules.NewTrack(c);
@@ -2047,7 +2068,10 @@ namespace ResortBatch
                             {
                                 Rules.LearnTrip(ref t, r.M, r.Claim, r.Due);
                                 if (r.Due <= close)
+                                {
                                     arrived[day]++;
+                                    farArrived[day] += r.M > Far ? 1 : 0;
+                                }
                                 road.RemoveAt(g);
                             }
                             else if (clock > Close + Watch)
@@ -2061,13 +2085,19 @@ namespace ResortBatch
                         Fit(ref t, c, onRoad, throughZero, k);
                         for (; next < hours.Count && hours[next] < clock + Step; next++)
                         {
-                            double m = 900.0 + 2000.0 * rng.NextDouble();
+                            double m = !suburb ? 900.0 + 2000.0 * rng.NextDouble()
+                                : rng.NextDouble() < 0.8 ? 400.0 + 500.0 * rng.NextDouble() : 2500.0 + 600.0 * rng.NextDouble();
                             double typical = f + s * m / 1000.0 * Rules.DetourFactor;
                             double z = Math.Sqrt(-2.0 * Math.Log(1.0 - rng.NextDouble())) * Math.Cos(2.0 * Math.PI * rng.NextDouble());
                             uint claim = At2(hours[next]);
                             uint due = claim + (uint)(typical * Math.Exp(z * Spread - Spread * Spread / 2.0) * Rules.FramesPerHour);
+                            if (lost > 0.0 && rng.NextDouble() < lost)
+                                due = uint.MaxValue;   // never arrives
                             if (Rules.ClaimFits(claim, close + 1u, close, typical, k.StayHours) && due <= close)
+                            {
                                 could[day]++;
+                                farCould[day] += m > Far ? 1 : 0;
+                            }
                             if (Rules.ClaimFits(claim, close + 1u, close, Rules.TripHours(m, t), k.StayHours))
                             {
                                 sent[day]++;
@@ -2085,15 +2115,20 @@ namespace ResortBatch
             var sb = new System.Text.StringBuilder("arrived/could arrive/sent");
             for (int d = 0; d < Days; d++)
             {
-                sb.Append(' ').Append(arrived[d] / Runs).Append('/').Append(could[d] / Runs).Append('/').Append(sent[d] / Runs);
+                sb.Append(' ').Append(arrived[d] / runs).Append('/').Append(could[d] / runs).Append('/').Append(sent[d] / runs);
                 // Days 3, 9 and 10 have known traffic. Day 8 is the second one after it got better. No day falls near zero when guests could come.
                 bool settled = d == 2 || d >= 8;
                 double least = settled ? 0.85 : d == 7 ? (stops ? 0.5 : 0.75) : d == 6 ? (stops ? 0.0 : 0.2) : stops && d >= 3 ? 0.0 : 0.85;
                 if (first == null && arrived[d] < least * could[d])
                     first = $"day {d + 1}: {arrived[d]} arrive, {could[d]} could, least {least}";
-                double share = settled || d == 7 ? 0.8 : stops ? 0.0 : 0.5;
+                double share = settled || d == 7 ? (perDay < 10 ? 0.65 : 0.8) : stops ? 0.0 : perDay < 10 ? 0.35 : 0.5;
                 if (first == null && arrived[d] < share * sent[d])
                     first = $"day {d + 1}: {arrived[d]} of {sent[d]} sent arrive, least {share}";
+            }
+            for (int d = 2; d < Days && suburb; d += d == 2 ? 6 : 1)
+            {
+                if (first == null && farArrived[d] < 0.8 * farCould[d])
+                    first = $"day {d + 1}: from the suburb {farArrived[d]} arrive, {farCould[d]} could";
             }
             if (first == null && Math.Max(arrived[8], arrived[9]) > 1.25 * Math.Min(arrived[8], arrived[9]))
                 first = $"it swings: {arrived[8]} and {arrived[9]} on days 9 and 10";
