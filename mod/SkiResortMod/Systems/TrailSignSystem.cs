@@ -129,6 +129,25 @@ namespace SkiResortMod.Systems
         /// <summary>Re-plans this load (dev / bridge).</summary>
         public int Plans { get; private set; }
 
+        /// <summary>The first plan after a load stands, and nothing is on its way.</summary>
+        internal bool Settled => !m_Armed || m_Failed || m_SignsOff ||
+                                 (Plans > 0 && m_Task == null && !m_ObstaclesPending && m_Deletes.Count == 0 && m_Queue.Count == 0 && !JunctionBusy);
+
+        /// <summary>Adds every sign, gantry, board and rope that stands (never saved, so in no search tree).</summary>
+        internal void StandingProps(List<Entity> into)
+        {
+            foreach (Standing s in m_Standing.Values)
+            {
+                into.AddRange(s.Signs);
+                into.AddRange(s.ClosureSigns);
+                into.AddRange(s.SeasonalSigns);
+            }
+            foreach (GantryStanding g in m_Gantries.Values)
+                into.AddRange(g.Parts);
+            foreach (BoardStanding b in m_Boards.Values)
+                into.Add(b.Board);   // its lamp hangs on it
+        }
+
         protected override void OnCreate()
         {
             base.OnCreate();

@@ -61,15 +61,27 @@ namespace SkiResortMod.Systems
             public EntityArchetype Live;   // PrefabLookup.LivePropArchetype (default: Spawn takes five structural changes)
         }
 
+        /// <summary>One feature that stands: where on its trail (the arc of its top end, the place beside the feature lane), and its pose
+        /// (origin = the top end, Axis = downhill).</summary>
+        internal struct Stood
+        {
+            public Entity Trail;
+            public byte Kind, Size;
+            public float AtM, LateralM, LengthM, WidthM;
+            public ParkPose Pose;
+        }
+
         /// <summary>What stands for one park trail.</summary>
         private sealed class Standing
         {
             public ulong Key;
             public readonly List<Entity> Props = new List<Entity>();
+            public readonly List<Entity> Dress = new List<Entity>();   // of Props: a halfpipe's masts and flags
+            public readonly List<Stood> Features = new List<Stood>();
             public readonly List<Entity> Masts = new List<Entity>();
             public readonly List<float2> AnchorXZ = new List<float2>();
             public readonly List<float> AnchorY = new List<float>();
-            public int Size, Upkeep, Features, Stood;
+            public int Size, Upkeep, Planned, Count;
             public float GateAtM = -1f;
             public readonly List<bool> SnowHeld = new List<bool>();          // per item: the snow held it on the last pass (SnowHolds' hysteresis)
             public readonly List<ParkWaitInfo> Waits = new List<ParkWaitInfo>();   // per item, every pass
@@ -82,6 +94,7 @@ namespace SkiResortMod.Systems
         private PrefabSystem m_Prefabs;
         private SkiDarkSignalSystem m_Dark;
 
+        private bool m_Settled;
         private bool m_Game, m_Armed, m_Failed, m_Resolved, m_HaveNight, m_LastNight;
         private ErrorLatch m_Error;
         private readonly Dictionary<string, PrefabInfo> m_PrefabByName = new Dictionary<string, PrefabInfo>();
@@ -148,7 +161,7 @@ namespace SkiResortMod.Systems
             base.OnGameLoadingComplete(purpose, mode);
             m_Game = mode.IsGame();
             m_Standing.Clear();   // ClearSystem destroyed every PrefabRef entity: nothing of ours stands after a load
-            m_Armed = m_Failed = m_Resolved = m_HaveNight = false;
+            m_Armed = m_Failed = m_Resolved = m_HaveNight = m_Settled = false;
             m_Frame = 0;
             m_NextHeightS = 0.0;
             ParksStanding = FeaturesStanding = PropsStanding = Stands = TreesFelled = 0;
@@ -164,7 +177,24 @@ namespace SkiResortMod.Systems
         public int MonthlyUpkeep(Entity trail) => m_Standing.TryGetValue(trail, out Standing s) ? s.Upkeep : 0;
 
         /// <summary>The features standing on <paramref name="trail"/> now.</summary>
-        public int StandingFeatures(Entity trail) => m_Standing.TryGetValue(trail, out Standing s) ? s.Stood : 0;
+        public int StandingFeatures(Entity trail) => m_Standing.TryGetValue(trail, out Standing s) ? s.Count : 0;
+
+        /// <summary>The first look after a load is over, and nothing waits for the ground.</summary>
+        internal bool Settled => !m_Game || m_Failed || m_Settled;
+
+        /// <summary>Adds every feature whose prop stands.</summary>
+        internal void StandingFeatures(List<Stood> into)
+        {
+            foreach (Standing s in m_Standing.Values)
+                into.AddRange(s.Features);
+        }
+
+        /// <summary>Adds the masts and flags of the halfpipes (never saved, so in no search tree).</summary>
+        internal void StandingProps(List<Entity> into)
+        {
+            foreach (Standing s in m_Standing.Values)
+                into.AddRange(s.Dress);
+        }
 
         /// <summary>The entrance gate of a park whose features stand: its arc on the trail and the size letter (1 S, 2 M, 3 L).</summary>
         public bool GateSlot(Entity trail, out float atM, out int size)
@@ -340,6 +370,7 @@ namespace SkiResortMod.Systems
             m_Seen.Clear();
             Func<float2, float> height = null;
             int parks = 0, features = 0, props = 0;
+            bool waits = false;
             m_BlockersRead = false;
             for (int i = 0; i < trails.Count; i++)
             {
@@ -375,6 +406,7 @@ namespace SkiResortMod.Systems
                 if (st == null || st.Key != key || drift)
                 {
                     height = height ?? m_Trails.HeightFunc();
+                    waits |= height == null || m_Trails.BedWaits(e.Entity, height);
                     if (height == null)
                         continue;   // no terrain yet: the next pass
                     if (m_Trails.BedWaits(e.Entity, height))
@@ -387,9 +419,9 @@ namespace SkiResortMod.Systems
                 st.SnowHeld.AddRange(m_SnowOk);
                 st.Waits.Clear();
                 st.Waits.AddRange(m_WaitNow);
-                if (st.Stood > 0)
+                if (st.Count > 0)
                     parks++;
-                features += st.Stood;
+                features += st.Count;
                 props += st.Props.Count;
             }
             m_Gone.Clear();
@@ -406,6 +438,7 @@ namespace SkiResortMod.Systems
                 m_Standing.Remove(g);
                 Mod.Log.Info($"{Tag} [plan] {SkiLog.Ent(g)}: no longer a terrain park with features (off, natural or gone): {n} prop(s) removed");
             }
+            m_Settled = !waits;
             ParksStanding = parks;
             FeaturesStanding = features;
             PropsStanding = props;
@@ -435,6 +468,7 @@ namespace SkiResortMod.Systems
                     continue;   // no art: no dressing either (on purpose)
                 }
                 st.Props.Add(Spawn(info, pose.Pos, pose.Rot, Seed(pose.Pos, it.Kind)));
+                st.Features.Add(new Stood { Trail = e.Entity, Kind = it.Kind, Size = it.Size, AtM = it.AtM, LateralM = it.LateralM, LengthM = spec.LengthM, WidthM = spec.WidthM, Pose = pose });
                 m_TreeBoxes.Add(TerrainParkRules.TreeBox(pose, spec));   // its trees fall (only where the art stands)
                 m_Anchors.Clear();
                 TerrainParkRules.Anchors(pose, spec.LengthM, m_Anchors);
@@ -461,6 +495,7 @@ namespace SkiResortMod.Systems
                     quaternion rot = quaternion.LookRotationSafe(new float3(d.Fwd.x, 0f, d.Fwd.y), math.up());
                     Entity prop = Spawn(di, p, rot, Seed(p, d.Mast ? 101 : 102));
                     st.Props.Add(prop);
+                    st.Dress.Add(prop);
                     m_TreeDress.Add(d.Pos);
                     Anchor(d.Pos, height);
                     if (d.Mast)
@@ -474,8 +509,8 @@ namespace SkiResortMod.Systems
             }
             int felled = FellTrees(out int fellCapped);
             TreesFelled += felled;
-            st.Features = items.Count;
-            st.Stood = stood.Count;
+            st.Planned = items.Count;
+            st.Count = stood.Count;
             st.Size = TerrainParkRules.SizeOf(stood);
             st.Upkeep = TerrainParkRules.UpkeepOf(stood);
             st.GateAtM = st.Size > 0 ? TerrainParkRules.GateAtM(stood) : -1f;
@@ -551,9 +586,11 @@ namespace SkiResortMod.Systems
                     EntityManager.AddComponent<Deleted>(p);
             st.Props.Clear();
             st.Masts.Clear();
+            st.Dress.Clear();
+            st.Features.Clear();
             st.AnchorXZ.Clear();
             st.AnchorY.Clear();
-            st.Stood = st.Size = st.Upkeep = 0;
+            st.Count = st.Size = st.Upkeep = 0;
             st.GateAtM = -1f;
         }
 

@@ -1,7 +1,7 @@
 // The snowcats of the grooming sheds: one prop per bought groomer, parked on the apron at its bay with a lit lamp above, and out on the
 // trails of its ski area at night (SnowcatNight draws the drives, this file shows them). While the limits rest (an older city's grace)
 // they only stand there. Trails without a way over the snow keep the machine of SkiGroomerSystem.cs, which appears on them.
-// The night is made ahead of its window, spread over frames: the buildings and towers tile by tile, then the drives (StepBudgetMs a frame).
+// The night is made ahead of its window, spread over frames: what stands there tile by tile (SkiGroomerSystem.Things.cs), then the drives.
 // After a load in the night nothing shows before that is done, so no snowcat jumps from its bay to its place.
 // Nothing is saved: a drive is a function of the city and the clock. Logs: [sheds] per change, [night] per ski area and night.
 // Engine notes: EngineNotes/SnowcatNight.md
@@ -61,7 +61,7 @@ namespace SkiResortMod.Systems
             public SnowcatDrive Drive;
         }
 
-        private enum NightStage : byte { Hour, Snow, Boxes, Drives, Done }
+        private enum NightStage : byte { Hour, Snow, Things, Drives, Done }
 
         /// <summary>One ski area's night.</summary>
         private sealed class ShedNight
@@ -76,6 +76,8 @@ namespace SkiResortMod.Systems
             public SnowcatNightInput Input;
             public SkiOperationsSystem.NightTours Tours;
             public readonly List<int2> Tiles = new List<int2>();
+            public readonly List<float3> Marks = new List<float3>();     // where the machines may drive (x, z, radius)
+            public bool BuildingsRead;                                   // of the last tile
             public readonly HashSet<Entity> Seen = new HashSet<Entity>();
             public SnowcatNight Night;
             public IEnumerator<int> Steps;
@@ -121,6 +123,7 @@ namespace SkiResortMod.Systems
             m_LampPasses = 0;
             m_CatsShown = 0;
             m_LampPrefab = Entity.Null;
+            ForgetThings();
         }
 
         private void ResolveLamp()
@@ -299,16 +302,27 @@ namespace SkiResortMod.Systems
                     if (!ReadSnow(n))
                         break;
                     TilesOf(n);
-                    n.Stage = NightStage.Boxes;
+                    MarksOf(n);
+                    n.Stage = NightStage.Things;
                     break;
-                case NightStage.Boxes:
+                case NightStage.Things:
+                    if (!OwnReady(timeS, t0))
+                        break;
                     if (n.Tiles.Count > 0)
                     {
-                        float2 lo = (float2)n.Tiles[n.Tiles.Count - 1] * TileM;
-                        n.Tiles.RemoveAt(n.Tiles.Count - 1);
-                        m_Carrier.StandingBoxes(new Bounds2(lo, lo + TileM), n.Seen, n.Input.Boxes);
+                        int2 tile = n.Tiles[n.Tiles.Count - 1];
+                        if (!n.BuildingsRead)
+                            m_Carrier.StandingBoxes(new Bounds2((float2)tile * TileM, (float2)tile * TileM + TileM), n.Seen, n.Input.Boxes);
+                        else
+                        {
+                            ReadTile(tile, n.Marks, n.Input.Boxes);
+                            n.Tiles.RemoveAt(n.Tiles.Count - 1);
+                        }
+                        n.BuildingsRead = !n.BuildingsRead;
                         break;
                     }
+                    n.Input.Boxes.AddRange(m_OwnBoxes);
+                    n.Input.Pipes.AddRange(m_OwnPipes);
                     n.Night = new SnowcatNight(n.Input);
                     n.Steps = n.Night.Steps().GetEnumerator();
                     n.Stage = NightStage.Drives;
@@ -353,7 +367,7 @@ namespace SkiResortMod.Systems
                 start = Math.Max(start, x);   // late (the area gave up its night skiing this evening): they leave now, not in the middle
             n.Waited = 0;
             n.AnchorS = timeS - (x - start) * SnowcatWindow.HourS;
-            n.Input = new SnowcatNightInput { Boxes = new List<SnowcatBox>(), Lifts = new List<GroomerCenterline.LiftPiece>(m_LiftPieces), WindowS = SnowcatWindow.LengthS(start) };
+            n.Input = new SnowcatNightInput { Boxes = new List<SnowcatBox>(), Pipes = new List<SnowcatPipe>(), Lifts = new List<GroomerCenterline.LiftPiece>(m_LiftPieces), WindowS = SnowcatWindow.LengthS(start) };
             n.Stage = m_Operations.TryNightInput(n.Gate, n.Input, out n.Tours) ? NightStage.Snow : NightStage.Done;
         }
 
@@ -440,7 +454,7 @@ namespace SkiResortMod.Systems
         private void LogNight(ShedNight n)
         {
             int drives = 0, stops = 0, dropped = 0, meets = 0;
-            float slow = float.MaxValue, fast = 0f, last = 0f, km = 0f;
+            float slow = float.MaxValue, fast = 0f, last = 0f, km = 0f, touch = 0f;
             foreach (SnowcatDrive d in n.Night.Drives)
             {
                 dropped += d.Dropped;
@@ -453,12 +467,14 @@ namespace SkiResortMod.Systems
                 fast = math.max(fast, d.Route.CruiseMps);
                 last = math.max(last, d.EndS);
                 km += d.Route.LengthM / 1000f;
+                touch += d.TouchM;
             }
             Mod.Log.Info(string.Format(CultureInfo.InvariantCulture,
                 "Groomers [night]: ski area {0}: {1} of {2} snowcat(s) out to {3} trail stop(s), {4:0.0} km at {5:0.0} to {6:0.0} m/s, the last one home after {7:0.0} of {8:0.0} h{9}; " +
-                "{10} left out for time, {11} meeting(s) left; {12} building(s) and tower(s) looked at; made in {13} frame(s), {14:0.0} ms, at most {15:0.00} ms in one",
+                "{10} left out for time, {11} meeting(s) left; {12} thing(s) and {16} halfpipe(s) kept clear of, {17} trail(s) too narrow in a place, {18} place(s) with a new piece of way and {19} without, {20:0} m in touch; made in {13} frame(s), {14:0.0} ms, at most {15:0.00} ms in one",
                 SkiLog.Ent(n.Gate), drives, n.Night.Drives.Count, stops, km, drives > 0 ? slow : 0f, fast, last / SnowcatWindow.HourS, n.Input.WindowS / SnowcatWindow.HourS,
-                n.FromLoad ? " (loaded in the night)" : "", dropped, meets, n.Input.Boxes.Count, n.Frames, n.Ms, n.MostMs));
+                n.FromLoad ? " (loaded in the night)" : "", dropped, meets, n.Input.Boxes.Count, n.Frames, n.Ms, n.MostMs, n.Input.Pipes.Count, n.Night.NarrowTrails, n.Night.Mended,
+                n.Night.Unmended, touch));
         }
 
         // ---- the props ----------------------------------------------------------------------------------------------------------------
