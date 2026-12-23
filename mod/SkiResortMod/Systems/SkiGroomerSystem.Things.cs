@@ -29,7 +29,7 @@ namespace SkiResortMod.Systems
     public sealed partial class SkiGroomerSystem
     {
         /// <summary>A square of the marks: the ways of the machines, wide enough for a way around something.</summary>
-        private const float MarkCellM = 16f;
+        internal const float MarkCellM = 16f;
         private const int MarkCells = (int)(TileM / MarkCellM);
 
         /// <summary>Things count this far beside a trail, and around a way off the trails (m).</summary>
@@ -42,7 +42,7 @@ namespace SkiResortMod.Systems
         private const float FencePieceM = 8f, CrownShare = 0.9f;
 
         /// <summary>The solid part of a prefab, read once a load.</summary>
-        private struct ThingShape
+        internal struct ThingShape
         {
             public bool Skip;
             public float3 Min, Max, Leg;
@@ -50,7 +50,7 @@ namespace SkiResortMod.Systems
             public float RopeHalfM;      // a closure rope: only its two poles, this far beside the middle
         }
 
-        private struct FoundThing
+        internal struct FoundThing
         {
             public Entity Prefab;
             public Transform At;
@@ -59,7 +59,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The trees, props and fences near the marks of one square.</summary>
         [BurstCompile]
-        private struct ThingsJob : IJob
+        internal struct ThingsJob : IJob
         {
             [ReadOnly] public NativeQuadTree<Entity, QuadTreeBoundsXZ> Objects, Nets;
             [ReadOnly] public NativeArray<float3> Marks;
@@ -77,6 +77,7 @@ namespace SkiResortMod.Systems
             [ReadOnly] public ComponentLookup<FenceData> Fences;
             [ReadOnly] public ComponentLookup<NetData> NetDatas;
             [ReadOnly] public ComponentLookup<NetGeometryData> NetGeometry;
+            [ReadOnly] public NativeArray<Entity> Own;   // never-saved props, in no search tree: read wherever they stand
             public float2 Origin;
             public NativeArray<byte> Mask;
             public NativeList<float3> Trees;       // the trunk, the crown's radius
@@ -84,8 +85,91 @@ namespace SkiResortMod.Systems
             public NativeList<float4> Fence;       // from, to
             public NativeList<float> FenceHalf;
 
+            /// <summary>The job with its lookups, for OnCreate (SkierClearSystem runs it too).</summary>
+            public static ThingsJob Of(ref SystemState state) => new ThingsJob
+            {
+                Transforms = state.GetComponentLookup<Transform>(isReadOnly: true),
+                Prefabs = state.GetComponentLookup<PrefabRef>(isReadOnly: true),
+                Deleteds = state.GetComponentLookup<Deleted>(isReadOnly: true),
+                Temps = state.GetComponentLookup<Temp>(isReadOnly: true),
+                Buildings = state.GetComponentLookup<Game.Buildings.Building>(isReadOnly: true),
+                Extensions = state.GetComponentLookup<Game.Buildings.Extension>(isReadOnly: true),
+                Vehicles = state.GetComponentLookup<Game.Vehicles.Vehicle>(isReadOnly: true),
+                Edges = state.GetComponentLookup<Game.Net.Edge>(isReadOnly: true),
+                Curves = state.GetComponentLookup<Game.Net.Curve>(isReadOnly: true),
+                NetFences = state.GetComponentLookup<NetFenceData>(isReadOnly: true),
+                Fences = state.GetComponentLookup<FenceData>(isReadOnly: true),
+                NetDatas = state.GetComponentLookup<NetData>(isReadOnly: true),
+                NetGeometry = state.GetComponentLookup<NetGeometryData>(isReadOnly: true),
+            };
+
+            public void Update(SystemBase system)
+            {
+                Transforms.Update(system);
+                Prefabs.Update(system);
+                Deleteds.Update(system);
+                Temps.Update(system);
+                Buildings.Update(system);
+                Extensions.Update(system);
+                Vehicles.Update(system);
+                Edges.Update(system);
+                Curves.Update(system);
+                NetFences.Update(system);
+                Fences.Update(system);
+                NetDatas.Update(system);
+                NetGeometry.Update(system);
+            }
+
+            /// <summary>Its lists for one square; false: no mark reaches it.</summary>
+            public bool Open(int2 tile, List<float3> marks, List<float3> scratch, List<Entity> own = null)
+            {
+                Origin = (float2)tile * TileM;
+                scratch.Clear();
+                foreach (float3 m in marks)
+                    if (math.all(m.xy + m.z > Origin) && math.all(m.xy - m.z < Origin + TileM))
+                        scratch.Add(m);
+                if (scratch.Count == 0)
+                    return false;
+                var near = new NativeArray<float3>(scratch.Count, Allocator.Persistent);
+                for (int i = 0; i < near.Length; i++)
+                    near[i] = scratch[i];
+                Marks = near;
+                var props = new NativeArray<Entity>(own == null ? 0 : own.Count, Allocator.Persistent);
+                for (int i = 0; i < props.Length; i++)
+                    props[i] = own[i];
+                Own = props;
+                Mask = new NativeArray<byte>(MarkCells * MarkCells, Allocator.Persistent);
+                Trees = new NativeList<float3>(1024, Allocator.Persistent);
+                Things = new NativeList<FoundThing>(256, Allocator.Persistent);
+                Fence = new NativeList<float4>(64, Allocator.Persistent);
+                FenceHalf = new NativeList<float>(64, Allocator.Persistent);
+                return true;
+            }
+
+            public void Close()
+            {
+                Marks.Dispose();
+                Own.Dispose();
+                Mask.Dispose();
+                Trees.Dispose();
+                Things.Dispose();
+                Fence.Dispose();
+                FenceHalf.Dispose();
+            }
+
+            public static void AddFence(float4 piece, float half, List<SnowcatBox> into)
+            {
+                float2 d = piece.zw - piece.xy;
+                float len = math.length(d);
+                if (len > 1e-3f)
+                    into.Add(new SnowcatBox { Center = piece.xy + 0.5f * d, Axis = d / len, Half = new float2(0.5f * len, half) });
+            }
+
             public void Execute()
             {
+                for (int i = 0; i < Own.Length; i++)
+                    if (!Deleteds.HasComponent(Own[i]) && Transforms.TryGetComponent(Own[i], out Transform at) && Prefabs.TryGetComponent(Own[i], out PrefabRef prefab))
+                        Things.Add(new FoundThing { Prefab = prefab.m_Prefab, At = at, OverGroundM = at.m_Position.y - TerrainUtils.SampleHeight(ref Heights, at.m_Position) });
                 for (int i = 0; i < Marks.Length; i++)
                 {
                     float3 m = Marks[i];
@@ -220,22 +304,7 @@ namespace SkiResortMod.Systems
             m_TrailSigns = World.GetOrCreateSystemManaged<TrailSignSystem>();
             m_ParkFeatures = World.GetOrCreateSystemManaged<ParkFeatureSystem>();
             m_GeometryLookup = GetComponentLookup<ObjectGeometryData>(isReadOnly: true);
-            m_ThingsJob = new ThingsJob
-            {
-                Transforms = GetComponentLookup<Transform>(isReadOnly: true),
-                Prefabs = GetComponentLookup<PrefabRef>(isReadOnly: true),
-                Deleteds = GetComponentLookup<Deleted>(isReadOnly: true),
-                Temps = GetComponentLookup<Temp>(isReadOnly: true),
-                Buildings = GetComponentLookup<Game.Buildings.Building>(isReadOnly: true),
-                Extensions = GetComponentLookup<Game.Buildings.Extension>(isReadOnly: true),
-                Vehicles = GetComponentLookup<Game.Vehicles.Vehicle>(isReadOnly: true),
-                Edges = GetComponentLookup<Game.Net.Edge>(isReadOnly: true),
-                Curves = GetComponentLookup<Game.Net.Curve>(isReadOnly: true),
-                NetFences = GetComponentLookup<NetFenceData>(isReadOnly: true),
-                Fences = GetComponentLookup<FenceData>(isReadOnly: true),
-                NetDatas = GetComponentLookup<NetData>(isReadOnly: true),
-                NetGeometry = GetComponentLookup<NetGeometryData>(isReadOnly: true),
-            };
+            m_ThingsJob = ThingsJob.Of(ref CheckedStateRef);
         }
 
         private void ForgetThings()
@@ -301,12 +370,7 @@ namespace SkiResortMod.Systems
                 m_ParkFeatures.StandingProps(m_OwnProps);
                 m_ParkFeatures.StandingFeatures(m_OwnFeatures);
                 foreach (ParkFeatureSystem.Stood f in m_OwnFeatures)
-                {
-                    if (f.Kind == TerrainParkRules.KindPipe)
-                        m_OwnPipes.Add(new SnowcatPipe { Origin = f.Pose.Pos.xz, Axis = f.Pose.Axis, LengthM = f.LengthM, WidthM = f.WidthM });
-                    else
-                        m_OwnBoxes.Add(new SnowcatBox { Center = f.Pose.Pos.xz + 0.5f * f.LengthM * f.Pose.Axis, Axis = f.Pose.Axis, Half = 0.5f * new float2(f.LengthM, f.WidthM) });
-                }
+                    f.AddTo(m_OwnBoxes, m_OwnPipes);
                 return false;
             }
             TerrainHeightData heights = m_Terrain.GetHeightData();
@@ -332,10 +396,21 @@ namespace SkiResortMod.Systems
         private void AddThing(in FoundThing t, List<SnowcatBox> into)
         {
             if (!m_ThingShapes.TryGetValue(t.Prefab, out ThingShape s))
-                m_ThingShapes[t.Prefab] = s = ShapeOf(t.Prefab);
+                m_ThingShapes[t.Prefab] = s = ShapeOf(t.Prefab, ref m_GeometryLookup, m_PrefabSystem);
+            BoxesOf(s, t, into);
+        }
+
+        /// <summary><paramref name="ropes"/>: the rope between its poles counts too (a skier).</summary>
+        internal static void BoxesOf(in ThingShape s, in FoundThing t, List<SnowcatBox> into, bool ropes = false)
+        {
             if (s.Skip)
                 return;
             float2 right = math.normalizesafe(math.mul(t.At.m_Rotation, new float3(1f, 0f, 0f)).xz, new float2(1f, 0f));
+            if (s.RopeHalfM > 0f && ropes)
+            {
+                into.Add(new SnowcatBox { Center = t.At.m_Position.xz, Axis = right, Half = new float2(s.RopeHalfM, 0.08f) });
+                return;
+            }
             if (s.RopeHalfM > 0f)
             {
                 // the rope hangs between two thin poles: a snowcat drives through it, as the crew takes it down for the machine
@@ -350,9 +425,9 @@ namespace SkiResortMod.Systems
                 into.Add(b);
         }
 
-        private ThingShape ShapeOf(Entity prefab)
+        internal static ThingShape ShapeOf(Entity prefab, ref ComponentLookup<ObjectGeometryData> geometry, PrefabSystem prefabs)
         {
-            if (!m_GeometryLookup.TryGetComponent(prefab, out ObjectGeometryData g) || (g.m_Flags & (Game.Objects.GeometryFlags.WalkThrough | Game.Objects.GeometryFlags.Marker)) != 0)
+            if (!geometry.TryGetComponent(prefab, out ObjectGeometryData g) || (g.m_Flags & (Game.Objects.GeometryFlags.WalkThrough | Game.Objects.GeometryFlags.Marker)) != 0)
                 return new ThingShape { Skip = true };   // a decal, a marker: nothing solid
             var s = new ThingShape { Min = g.m_Bounds.min, Max = g.m_Bounds.max };
             // legs on two axes (four of them): the whole outline
@@ -361,7 +436,7 @@ namespace SkiResortMod.Systems
                 s.Leg = g.m_LegSize;
                 s.LegAt = g.m_LegOffset;
             }
-            string name = m_PrefabSystem.GetPrefabName(prefab);
+            string name = prefabs.GetPrefabName(prefab);
             s.RopeHalfM = TrailSignRules.RopeHalfM(name);
             s.Skip = name == TrailSignRules.ClosedPlateNa || name == TrailSignRules.ClosedPlateEu;   // hangs on the rope
             return s;
@@ -412,46 +487,20 @@ namespace SkiResortMod.Systems
         /// <summary>What stands near the marks in one square of TileM.</summary>
         private void ReadTile(int2 tile, List<float3> marks, List<SnowcatBox> into)
         {
-            float2 lo = (float2)tile * TileM, hi = lo + TileM;
-            m_TileMarks.Clear();
-            foreach (float3 m in marks)
-                if (math.all(m.xy + m.z > lo) && math.all(m.xy - m.z < hi))
-                    m_TileMarks.Add(m);
             TerrainHeightData heights = m_Terrain.GetHeightData();
-            if (m_TileMarks.Count == 0 || !heights.isCreated)
-                return;
             ThingsJob job = m_ThingsJob;
-            job.Marks = new NativeArray<float3>(m_TileMarks.Count, Allocator.TempJob);
-            job.Mask = new NativeArray<byte>(MarkCells * MarkCells, Allocator.TempJob);
-            job.Trees = new NativeList<float3>(1024, Allocator.TempJob);
-            job.Things = new NativeList<FoundThing>(256, Allocator.TempJob);
-            job.Fence = new NativeList<float4>(64, Allocator.TempJob);
-            job.FenceHalf = new NativeList<float>(64, Allocator.TempJob);
+            if (!heights.isCreated || !job.Open(tile, marks, m_TileMarks))
+                return;
             try
             {
-                for (int i = 0; i < m_TileMarks.Count; i++)
-                    job.Marks[i] = m_TileMarks[i];
                 job.Objects = m_ObjectSearch.GetStaticSearchTree(readOnly: true, out JobHandle objects);
                 job.Nets = m_NetSearch.GetNetSearchTree(readOnly: true, out JobHandle nets);
                 JobHandle.CombineDependencies(objects, nets).Complete();
                 // the job reads these on the main thread; vanilla jobs that write them finish first
                 EntityManager.CompleteDependencyBeforeRO<PrefabRef>();
                 EntityManager.CompleteDependencyBeforeRO<Game.Net.Curve>();
-                job.Origin = lo;
                 job.Heights = heights;
-                job.Transforms.Update(this);
-                job.Prefabs.Update(this);
-                job.Deleteds.Update(this);
-                job.Temps.Update(this);
-                job.Buildings.Update(this);
-                job.Extensions.Update(this);
-                job.Vehicles.Update(this);
-                job.Edges.Update(this);
-                job.Curves.Update(this);
-                job.NetFences.Update(this);
-                job.Fences.Update(this);
-                job.NetDatas.Update(this);
-                job.NetGeometry.Update(this);
+                job.Update(this);
                 m_GeometryLookup.Update(this);
                 job.Run();
                 foreach (float3 t in job.Trees.AsArray())
@@ -459,21 +508,11 @@ namespace SkiResortMod.Systems
                 foreach (FoundThing t in job.Things.AsArray())
                     AddThing(t, into);
                 for (int i = 0; i < job.Fence.Length; i++)
-                {
-                    float2 a = job.Fence[i].xy, d = job.Fence[i].zw - a;
-                    float len = math.length(d);
-                    if (len > 1e-3f)
-                        into.Add(new SnowcatBox { Center = a + 0.5f * d, Axis = d / len, Half = new float2(0.5f * len, job.FenceHalf[i]) });
-                }
+                    ThingsJob.AddFence(job.Fence[i], job.FenceHalf[i], into);
             }
             finally
             {
-                job.Marks.Dispose();
-                job.Mask.Dispose();
-                job.Trees.Dispose();
-                job.Things.Dispose();
-                job.Fence.Dispose();
-                job.FenceHalf.Dispose();
+                job.Close();
             }
         }
 

@@ -37,7 +37,7 @@ The custody rules (the custody section of the pipeline doc) hold here without ex
 - The decision matrix is `SkiCustodyRules.DecideSki`:
   - A carrier deleted while its run stands gets a new carrier at the same arc, with one Set (Hold). With Delete all: release.
   - The run is gone: the skier goes into the line of the bottom lift (Hold), or is released with `Delete all`.
-  - A run edit: the skier is re-projected on the new spine.
+  - A run edit: the skier is re-projected on the new spine. It eases over from its place to its line (`SkierClear.md`).
   - A lift gone, closed or out of power: nothing on the run. At the end the lift takes no riders and the skier goes home.
 - Save and load: vanilla saves carrier and rider. Adoption rebuilds the state from the `Transform` of the carrier and `m_Host`.
 
