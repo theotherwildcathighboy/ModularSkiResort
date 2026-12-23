@@ -88,7 +88,7 @@ namespace SkiResortMod.Systems
             public byte Flags, Phase, Decided;
             public float3 LastPos, LastUp;
             public float2 Prev1, Prev2;  // the two positions written before LastPos (dev lean check)
-            // PhaseWalk (SkiCarrierSystem.BootWalk.cs): the walk path (S = meters walked), to the line or home, the frame a home walker is
+            // PhaseWalk (SkiCarrierSystem.BootWalk.cs): the walk path (S = meters walked), to the line, home or to lunch (BootWalkGoal), the frame a home walker is
             // released at its lodge (From) and the carry height scale (a child's shoulder)
             public WalkPath Walk;
             public byte WalkKind;
@@ -1883,7 +1883,7 @@ namespace SkiResortMod.Systems
             bool seated = SeatedOn(c.Body, c.Carrier);   // a carrier already destroyed still names the rider's CurrentVehicle: release it
             if (!seated)
                 return false;   // the rider went with it (citizen gone) or was taken: nothing to hold
-            // a transfer's carrier is hosted by the target base; a boot walk's by its base (to the line) or its lodge (home)
+            // a transfer's carrier is hosted by the target base; a boot walk's by its base (to the line, to lunch) or its lodge (home)
             Entity host = c.Phase == PhaseTransfer ? c.Base : c.Phase == PhaseWalk ? (c.WalkKind == WalkHome ? c.From : c.Base) : c.Run;
             bool walk = c.Phase == PhaseWalk;
             CustodyOutcome o = SkiCustodyRules.Decide(CustodyState.SkiCarrier, CustodyEvent.CarrierDeleted, Live(host), deleteAll);

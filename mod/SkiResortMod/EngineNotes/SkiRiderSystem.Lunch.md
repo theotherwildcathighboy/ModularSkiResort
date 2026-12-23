@@ -23,6 +23,19 @@ and the lift day (`SkiRiderSystem.Day.cs`).
   hidden. State `DeckSeat`, Host = the lodge. `m_LunchBodies` holds them. At `ArriveAt` the luncher sits visibly on a free seat of the own
   seat props of the lodge (`SkiRiderSystem.DeckSeats.cs`). A full deck, a lodge with no seats or a creature with no sitting clip stays
   hidden inside. `LunchEnd` hides it again (`EndLunch`).
+- **walk**: a guest from the line of a base walks to the lodge in sight (`SkiRiderSystem.LunchWalk.cs`, rules `LunchWalkRules.cs`).
+  `SeatLunch` asks `WalkToLunch` first. A top lunch has no such walk.
+  - The walk is the walk home with the lunch lodge as its end: the same route, caps, camera distance and lanes. A refusal is the hidden
+    walk, with the same times.
+  - The guest leaves the rider table onto a walk carrier (`CarrierDay.Lunch`). `m_LunchWalks` holds its seat, and every lunch decision
+    counts that seat (`LunchSeatsTaken`). The count per lodge is kept, not scanned.
+  - The lunch keeps its end. A route longer than the straight walk makes the time at the table shorter, by the difference. No walk starts
+    that leaves less than `MinJoinFrames`.
+  - At the door, `LunchWalkDone` seats the guest (`SitAtLunch`). The lunch counts and its spend books at that point. It gives up when the
+    lunch break is off, the lodge is gone, or the lunch or the day is over (`AtDoor`). Then the seat is free, the guest may lunch later
+    that day, and `EndLunch` sends it on. Its end counts as an ended lunch.
+  - A lift base that goes away does not stop the lunch. The guest is seated at once.
+  - `WarmLunchRoutes` asks for one linked pair per line pass from 30 minutes before the first lunch. So the routes are ready.
 - **present**: from `ArriveAt` (the end of the hidden walk), `CopyLunching` hands the citizen to the lunch job. The job
   (`SkiDayLunchShareSystem`, the only writer) lists it in the `LocationVisitor` buffer of the lodge once per stay. It removes the entry
   after the lunch. An ended lunch is handed over as "ended" for `LunchEndedFrames`. So the job removes the own entry of the mod, also after
@@ -52,6 +65,8 @@ and the lift day (`SkiRiderSystem.Day.cs`).
 
 ## Memory and log
 
+- A save made during a walk to lunch loads as a walk to the line the guest came from. The mark of the carrier names the lift base. The guest
+  turns back to the line (or joins it at once without a route) and is asked for lunch again there.
 - Memory only: a load adopts a rider on a lunch seat with its lunch over (`AdoptLunch`). Empty seats are adopted too (no new seat per load).
 - No log line inside a decision or an end (they run inside timed sections). The hourly `Riders [day]` line carries the lunch phrase. An
   exception logs one `!!!` line and turns the lunch break off for the load. A lodge removed with lunchers on its seat gives one `Riders
