@@ -28,7 +28,7 @@ namespace TrailBatch
         }
 
         private static SnowcatNight Night(List<GroomTrail> trails, List<SnowcatShed> sheds, float windowS, List<SnowcatBox> boxes = null,
-            List<GroomerCenterline.LiftPiece> lifts = null, int night = 5, Func<int, bool> works = null)
+            List<GroomerCenterline.LiftPiece> lifts = null, int night = 5, Func<int, bool> works = null, List<SnowcatPipe> pipes = null)
         {
             GroomNetwork net = GroomNetwork.Build(trails);
             List<GroomShed> doors = sheds.Select(s => new GroomShed { Door = s.Door, Groomers = s.Groomers }).ToList();
@@ -36,7 +36,7 @@ namespace TrailBatch
             GroomPlan plan = GroomCapacityRules.Assign(net, doors);
             return new SnowcatNight(new SnowcatNightInput
             {
-                Net = net, Plan = plan, Tours = GroomCapacityRules.Tours(net, doors, plan, night), Sheds = sheds, Boxes = boxes ?? new List<SnowcatBox>(),
+                Net = net, Plan = plan, Tours = GroomCapacityRules.Tours(net, doors, plan, night), Sheds = sheds, Boxes = boxes ?? new List<SnowcatBox>(), Pipes = pipes ?? new List<SnowcatPipe>(),
                 Lifts = lifts ?? new List<GroomerCenterline.LiftPiece>(), Works = works ?? (_ => true), WindowS = windowS,
             });
         }
@@ -139,6 +139,7 @@ namespace TrailBatch
             SnowcatWork();
             SnowcatLoad();
             SnowcatOdd();
+            SnowcatClearTests();
         }
 
         // TB-SN4: a lift along the middle of a trail, a tower in it, a lodge between the shed and the snow
@@ -337,7 +338,7 @@ namespace TrailBatch
             Check(none == 0 && worst < 0.05f, "TB-SR1", $"2000 poses: {none} without a way, {worst:F3} m off at the end");
         }
 
-        private static void Draw(SnowcatNight n, List<GroomTrail> trails, List<SnowcatBox> boxes, List<SnowcatShed> sheds, string file)
+        private static void Draw(SnowcatNight n, List<GroomTrail> trails, List<SnowcatBox> boxes, List<SnowcatShed> sheds, string file, List<SnowcatBox> marks = null)
         {
             string dir = Environment.GetEnvironmentVariable("SNOWCAT_SVG");
             if (string.IsNullOrEmpty(dir))
@@ -352,6 +353,8 @@ namespace TrailBatch
             for (int i = 0; i < n.Drives.Count; i++)
                 if (n.Drives[i].Route != null)
                     sb.AppendLine($"<polyline fill='none' stroke-width='0.8' stroke='{colors[i % 8]}' points='{string.Join(" ", Enumerable.Range(0, n.Drives[i].Route.Count).Select(k => n.Drives[i].Route.PointOf(k)).Select(p => $"{p.x:F1},{-p.y:F1}"))}'/>");
+            foreach (SnowcatBox b in marks ?? new List<SnowcatBox>())
+                sb.AppendLine($"<polygon fill='none' stroke='magenta' stroke-width='0.3' points='{string.Join(" ", new[] { 0, 1, 3, 2 }.Select(k => b.Corner(k, 0f)).Select(p => $"{p.x},{-p.y}"))}'/>");
             sb.Append("</svg>");
             File.WriteAllText(Path.Combine(dir, file), sb.ToString());
         }
