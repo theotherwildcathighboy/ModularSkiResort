@@ -124,11 +124,14 @@ namespace EconomyModel
 #if RULES_113
             return SkiDayRules.Chance(who, s.Attraction, c.DistanceKm, share, 0.0, c.Ticket, s.PriceTolerance, 1.0, 1.0, knobs);
 #else
+            // as SkiLiftTicketSystem.Compose: what a day is worth comes from the attraction of the fully open area
+            area.Settings.SnowGating = false;
+            double worth = SkiWorthRules.DayWorth(SkiResortScore.Compute(area, runs, lifts, new List<SkiResortScore.RunPart>()).Attraction);
             // as SkiOperationsSystem.GroomDemandOf
             var mean = new GroomDemandRules.Mean();
             for (int i = 0; i < parts.Count && judged != null; i++)
                 mean.Add(parts[i].Value, GroomDemandRules.TrailFactor(r.Trails[i].Groomed, judged.Nights, judged.TrailShare[i]));
-            return SkiDayRules.Chance(who, s.Attraction, c.DistanceKm, share, 0.0, c.Ticket, s.PriceTolerance, 1.0, 1.0, knobs, false, mean.Factor);
+            return SkiDayRules.Chance(who, s.Attraction, c.DistanceKm, share, 0.0, c.Ticket, s.PriceTolerance, 1.0, 1.0, knobs, false, mean.Factor, worth);
 #endif
         }
 

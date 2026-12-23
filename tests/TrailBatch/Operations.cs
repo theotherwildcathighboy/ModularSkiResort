@@ -103,18 +103,18 @@ namespace TrailBatch
                 foreach (int attraction in new[] { 40, 200 })   // 200 is over the residents' cap
                 {
                     double all = SkiDayRules.Chance(who, attraction, 1.0, 0.9, 0.2, 60, 0, 1.2, 1.0, k, false);
-                    double judged = SkiDayRules.Chance(who, attraction, 1.0, 0.9, 0.2, 60, 0, 1.2, 1.0, k, false, 0.75);
+                    double judged = SkiDayRules.Chance(who, attraction, 1.0, 0.9, 0.2, 60, 0, 1.2, 1.0, k, false, 0.75, 1.0);
                     Check(all > 0.0 && Math.Abs(judged - 0.75 * all) < 1e-12, "TB-GD4", who + " at " + attraction + ": " + judged + " of " + all);
                     bool same = true;
                     foreach (double f in new[] { 1.0, 1.5, -1.0, double.NaN })
-                        same &= BitConverter.DoubleToInt64Bits(SkiDayRules.Chance(who, attraction, 1.0, 0.9, 0.2, 60, 0, 1.2, 1.0, k, false, f)) == BitConverter.DoubleToInt64Bits(all);
+                        same &= BitConverter.DoubleToInt64Bits(SkiDayRules.Chance(who, attraction, 1.0, 0.9, 0.2, 60, 0, 1.2, 1.0, k, false, f, 1.0)) == BitConverter.DoubleToInt64Bits(all);
                     Check(same, "TB-GD4", "a factor of 1, or one that is no share, moves the chance");
                 }
             Check(GroomDemandRules.LossPct(1.0) == 0 && GroomDemandRules.LossPct(0.999) == 1 && GroomDemandRules.LossPct(0.75) == 25 && GroomDemandRules.LossPct(0.8125) == 19 &&
                   GroomDemandRules.LossPct(double.NaN) == 0, "TB-GD5", "the percent the hub shows");
             string dir = System.IO.Path.Combine("mod", "SkiResortMod", "Systems");
             string jobs = System.IO.File.ReadAllText(System.IO.Path.Combine(dir, "SkiDaySystem.Jobs.cs"));
-            Check(jobs.Split(new[] { "aj.GroomFactor)" }, StringSplitOptions.None).Length == 3, "TB-GD4", "the claim and its measure do not both take the area's factor");
+            Check(jobs.Split(new[] { "aj.GroomFactor, aj.Worth)" }, StringSplitOptions.None).Length == 3, "TB-GD4", "the claim and its measure do not both take the area's factor");
             string answers = System.IO.File.ReadAllText(System.IO.Path.Combine(dir, "SkiOperationsSystem.Answers.cs"));
             string demand = answers.Substring(answers.IndexOf("internal double GroomDemandOf", StringComparison.Ordinal), 700);
             Check(demand.Contains("if (!InForce || !m_Rated ||") && !demand.Contains("Ready()"), "TB-GD6", "the free season is judged, or the claim pass reads the buildings");
