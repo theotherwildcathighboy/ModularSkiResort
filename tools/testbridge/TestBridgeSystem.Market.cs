@@ -50,7 +50,7 @@ namespace SkiTestBridge
 
         private struct MarketGuest
         {
-            public bool Tourist;
+            public bool Tourist, OnPass;   // OnPass: the household holds a pass of this season
             public double Km;
             public int Income, Money;
         }
@@ -70,6 +70,8 @@ namespace SkiTestBridge
                     m_MarketGuests.Clear();
                     m_MarketOutings.Clear();
                     m_MarketSamples = 0;
+                    m_MarketDecisionPasses = 0;
+                    m_MarketDecisions = null;
                     m_MarketStart = TimeState();
                     m_MarketOn = true;
                     MarketSample();
@@ -108,7 +110,7 @@ namespace SkiTestBridge
         private JObject MarketSnapshot(double km)
         {
             object days = MarketSystem("SkiDaySystem"), tickets = MarketSystem("SkiLiftTicketSystem"), score = MarketSystem("SkiResortAttractivenessSystem");
-            var o = new JObject { ["frame"] = m_Simulation.frameIndex, ["time"] = TimeState(), ["money"] = MarketEconomy() };
+            var o = new JObject { ["frame"] = m_Simulation.frameIndex, ["time"] = TimeState(), ["city"] = MarketCity(), ["money"] = MarketEconomy() };
             o["daysToMidnight"] = Math.Round(1.0 - m_Time.normalizedTime + 0.01, 4);   // plus 14 minutes: the month has then rolled over
             JObject hub = MarketHubRows();
             var areas = new JArray();
@@ -202,6 +204,7 @@ namespace SkiTestBridge
             o["acceptPct"] = MarketAccept(tolerance, worth);
             o["passes"] = MarketPasses(tickets, price, sign);
             o["households"] = MarketHouseholds(targets, km, Convert.ToInt32(MarketField(full, "Attraction") ?? 0), knobs, worth);
+            o["skiDays"] = MarketSkiDays(days, sign);
             o["hub"] = hub[$"{sign.Index}:{sign.Version}"];
             return o;
         }
@@ -239,7 +242,7 @@ namespace SkiTestBridge
         private JObject MarketPasses(object tickets, object price, Entity sign)
         {
             Type pass = FindTypeByName("SkiResortMod.Systems.SkiSeasonPass"), area = FindTypeByName("SkiResortMod.Systems.SkiSeasonPassArea");
-            int season = Convert.ToInt32(MarketField(price, "Season")), here = 0, elsewhere = 0, declined = 0;
+            int season = Convert.ToInt32(MarketField(price, "Season")), here = 0, people = 0, elsewhere = 0, declined = 0;
             var paid = new List<double>();
             EntityQuery q = EntityManager.CreateEntityQuery(new EntityQueryDesc
             {
@@ -263,12 +266,13 @@ namespace SkiTestBridge
                     else
                     {
                         here++;
+                        people += EntityManager.HasBuffer<HouseholdCitizen>(e) ? EntityManager.GetBuffer<HouseholdCitizen>(e, true).Length : 0;
                         paid.Add(Convert.ToInt32(MarketField(p, "m_PricePaid")));
                     }
                 }
             }
             q.Dispose();
-            var o = new JObject { ["season"] = season, ["inForce"] = here, ["ofOtherAreas"] = elsewhere, ["declinedHouseholds"] = declined, ["paid"] = MarketSpread(paid) };
+            var o = new JObject { ["season"] = season, ["inForce"] = here, ["people"] = people, ["ofOtherAreas"] = elsewhere, ["declinedHouseholds"] = declined, ["paid"] = MarketSpread(paid) };
             MethodInfo limit = tickets.GetType().GetMethod("PassLimitOf", MarketAny);
             if (limit != null)
             {
@@ -476,8 +480,10 @@ namespace SkiTestBridge
             }
             object days = MarketSystem("SkiDaySystem");
             ((JobHandle)MarketField(days, "m_PassHandle")).Complete();   // the mod's own readers of the list do the same
+            MarketSampleDecisions(days);
             object claims = MarketField(days, "m_Claims");
             int count = Convert.ToInt32(claims.GetType().GetProperty("Length").GetValue(claims));
+            object tickets = MarketSystem("SkiLiftTicketSystem");
             for (int i = 0; i < count; i++)
             {
                 object c = MarketItem(claims, i);
@@ -492,10 +498,22 @@ namespace SkiTestBridge
                     {
                         g.Income = EntityManager.GetComponentData<Household>(h).m_Income;
                         g.Money = EconomyUtils.GetResources(Resource.Money, EntityManager.GetBuffer<Resources>(h, true));
+                        g.OnPass = !g.Tourist && MarketHoldsPass(tickets, (Entity)MarketField(c, "Sign"), h);
                     }
                 }
                 m_MarketGuests.Add(g);
             }
+        }
+
+        /// <summary>The household holds a pass of the season this ski area is in.</summary>
+        private bool MarketHoldsPass(object tickets, Entity sign, Entity household)
+        {
+            Type pass = FindTypeByName("SkiResortMod.Systems.SkiSeasonPass");
+            if (!EntityManager.HasComponent(household, ComponentType.ReadOnly(pass)))
+                return false;
+            object p = s_GetComponent.MakeGenericMethod(pass).Invoke(EntityManager, new object[] { household });
+            object price = tickets.GetType().GetMethod("AreaPriceOf", MarketAny).Invoke(tickets, new object[] { sign });
+            return Convert.ToInt32(MarketField(p, "m_Flags")) == 0 && Convert.ToInt32(MarketField(p, "m_SeasonKey")) == Convert.ToInt32(MarketField(price, "Season"));
         }
 
         private JObject MarketWatch()
@@ -508,13 +526,13 @@ namespace SkiTestBridge
                     byKm[MarketBand(i)] = side.Count(g => g.Km <= (i < MarketBandsKm.Length ? MarketBandsKm[i] : double.MaxValue) && (i == 0 || g.Km > MarketBandsKm[i - 1]));
                 return new JObject
                 {
-                    ["sent"] = side.Count, ["byDistance"] = byKm, ["km"] = MarketSpread(side.Select(g => g.Km).ToList()),
+                    ["sent"] = side.Count, ["onPass"] = side.Count(g => g.OnPass), ["byDistance"] = byKm, ["km"] = MarketSpread(side.Select(g => g.Km).ToList()),
                     ["income"] = tourist ? null : MarketSpread(side.Select(g => (double)g.Income).ToList()), ["money"] = MarketSpread(side.Select(g => (double)g.Money).ToList()),
                 };
             }
             return new JObject
             {
-                ["on"] = m_MarketOn, ["from"] = m_MarketStart, ["samples"] = m_MarketSamples, ["residents"] = Side(false), ["tourists"] = Side(true),
+                ["on"] = m_MarketOn, ["from"] = m_MarketStart, ["samples"] = m_MarketSamples, ["decisions"] = m_MarketDecisions, ["residents"] = Side(false), ["tourists"] = Side(true),
                 ["outings"] = MarketOutingRows(m_MarketOutings),
             };
         }
