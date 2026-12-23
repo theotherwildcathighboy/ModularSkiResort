@@ -422,8 +422,8 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>Close lift: the lift a party member is rerouted to, one per party and station per pass (members at one station go to
-        /// one lift). The party stamp is NoteReroute.</summary>
-        private Entity RerouteTarget(Rider r, Entity from)
+        /// one lift). The party stamp is NoteReroute. <paramref name="openOnly"/>: no lift that only waits for its own opening.</summary>
+        private Entity RerouteTarget(Rider r, Entity from, bool openOnly)
         {
             Party p = PartyOfRider(r.Body);
             if (p != null && m_RerouteMemo.TryGetValue((p.Id, from), out Entity memo))
@@ -440,7 +440,8 @@ namespace SkiResortMod.Systems
                 m_RerouteMemo[(p.Id, from)] = p.RerouteTo;
                 return p.RerouteTo;
             }
-            Entity to = NearestOpenLift(Live(r.Lodge) ? r.Lodge : from, from);
+            Entity near = Live(r.Lodge) ? r.Lodge : from;
+            Entity to = openOnly ? NearestLift(near, from, false) : NearestOpenLift(near, from);
             if (p != null)
                 m_RerouteMemo[(p.Id, from)] = to;
             return to;

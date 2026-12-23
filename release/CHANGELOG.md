@@ -55,6 +55,7 @@ Notes...
 - Guests walk to the lodge door before they turn into skiers. They no longer vanish on the way.
 - Guests also walk between a lodge and its lift when the lift base stands right in the way. They turn around its corner.
 - Guests walk from the lift line to the lodge for lunch and sit down there. They no longer vanish from the line.
+- Guests no longer stand in line all morning at a lift that waits for avalanche control. After about an hour they go to another open lift, to lunch or home. They stay when the lift opens within the next hour.
 - Guests without a family ride the gondola and the tram back down when no trail is open at the top. The lift runs until the last of them is down. Chairlifts carry nobody down.
 - Each trail is groomed after it closes, never while it is open. In long winter nights trails were groomed twice. Now it is once.
 - Guests notice missed grooming. A trail groomed every 2nd night draws 5 % fewer guests, every 4th night 15 %, and one that is never groomed 25 %. The hub shows how many guests this costs and on which trails. Natural trails do not count.

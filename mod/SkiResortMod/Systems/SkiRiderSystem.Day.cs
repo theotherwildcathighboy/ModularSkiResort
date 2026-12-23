@@ -69,6 +69,7 @@ namespace SkiResortMod.Systems
             m_TopBlocked.Clear();   // entity indices are reused across loads (the graph publishes again after the load)
             m_TopWaits.Clear();
             m_TopBlockedSince.Clear();
+            ForgetWaits();   // SkiRiderSystem.WaitOut.cs
             m_OutageSince.Clear();
             m_Downloaded = 0;
             m_Intercepted =m_Boarded = m_Laps = m_Leaving = m_LeftDay = m_VisitsEnded = m_Rerouted = m_CloseApplied = m_OpenApplied = 0;
@@ -493,8 +494,8 @@ namespace SkiResortMod.Systems
             m_Time != null && !DarkNow(loop.Base) && SkiLiftDayRules.BoardingOpen(false, false, AreaClosed(loop),
                                                             SkiDayRules.HourOf(m_Time.normalizedTime) >= SkiDayRules.LiftsOpenHour);
 
-        /// <summary>The lift at this base waits for a timed Control opening (its line stays, nobody is rerouted
-        /// or sent home for it; the deadline still sends a rider home), and its area is open. A storm hold is no line wait: the lift stops
+        /// <summary>The lift at this base waits for a timed Control opening, and its area is open. Its line stays: the close sends nobody
+        /// away. A guest leaves at its deadline, or after a long wait (LeavesTheWait). A storm hold is no line wait: the lift stops
         /// with nobody knowing for how long, so its line goes to another lift or home like at any close (HazardRules.LineWaitsOut; the
         /// ski day still counts the lift through WaitsForOpening).</summary>
         private bool WaitsAt(Entity baseStation)
@@ -657,6 +658,8 @@ namespace SkiResortMod.Systems
                     }
                     continue;
                 }
+                if (!closed && m_TopBlocked.Contains(r.Host) && LeavesTheWait(r, now))
+                    continue;   // a long wait for avalanche control (SkiRiderSystem.WaitOut.cs)
                 if (r.Day && r.State == CustodyState.Line &&
                     SkiLiftDayRules.InLine(now, r.Deadline, r.ReadyAt, RideFramesAt(r.Host)) == LineExit.Leave)
                 {
@@ -694,7 +697,7 @@ namespace SkiResortMod.Systems
                               $"{m_Boarded} boardings, {m_Laps} laps ({m_SkiLaps} skied down), {m_Leaving} leaving, {m_LeftDay} released at the end of their day " +
                               $"({m_SkiHome} at a run's end, {m_VisitsEnded} visits ended at the deadline)";
                 if (SkiResortMod.Settings.SkiResortSettings.DiagnosticsOn)
-                    LogAfterFrame(SkiLogLine.Compact(head, $", {m_Rerouted} rerouted, " +
+                    LogAfterFrame(SkiLogLine.Compact(head, $", {m_Rerouted} rerouted{WaitText()}, " +
                                  $"{m_LateRideRefused} sent home from a line whose ride would end past closing + grace, {m_RodeDown} rode down, {m_DownEnded} at a top sent home the hidden way, {m_OffAtBase} off at the base (coming down), {m_CloseOffAtBase} off a closed tram at its base; latest deadline " +
                                  $"{LatestDeadlineText(now)}; walking groups: {m_GroupSkipped} passed over at the intercept (per pass; census: {CensusText()}), {m_GroupReleased} released " +
                                  $"from custody; {m_DisembarkHealed} riders healed of Disembarking, {m_AssertBreaches} custody breaches; " +
@@ -722,6 +725,7 @@ namespace SkiResortMod.Systems
             var sb = new System.Text.StringBuilder(head, 512);
             if (m_Rerouted > 0)
                 sb.Append(", ").Append(m_Rerouted).Append(" rerouted");
+            sb.Append(WaitText());
             if (m_LateRideRefused > 0)
                 sb.Append(", ").Append(m_LateRideRefused).Append(" sent home from a line whose ride would end past closing + grace");
             if (m_OffAtBase > 0)
@@ -1068,10 +1072,12 @@ namespace SkiResortMod.Systems
         /// <summary>Close lift on a line or holding rider: to the line of another lift in reach of its lodge (its station when it has no
         /// lodge) that takes riders, after the walk there; with none, a day skier leaves for its lodge and any other rider is released at
         /// its station.</summary>
-        private void Reroute(Rider r, uint now)
+        private void Reroute(Rider r, uint now) =>
+            RerouteTo(r, RerouteTarget(r, r.Host, false), now);   // one lift per party (members at one station go together)
+
+        private void RerouteTo(Rider r, Entity to, uint now)
         {
             Entity from = r.Host;
-            Entity to = RerouteTarget(r, from);   // one lift per party (members at one station go together)
             Anchor line = to != Entity.Null ? AnchorAt(to, SkiCustodyRules.KindLineAnchor) : null;
             if (line != null)
             {
@@ -1585,7 +1591,7 @@ namespace SkiResortMod.Systems
         private OutingSkip TakeSolo(Entity creature, Entity citizen, Entity lodge, float3 at, float toLodge, uint deadline, bool outing, uint now)
         {
             EntityManager em = EntityManager;
-            Entity nearest = NearestLiftOf(lodge);
+            Entity nearest = EntryLiftOf(lodge, citizen);
             if (!SkiLiftDayRules.Intercept(toLodge, nearest != Entity.Null, true, now, deadline))
                 return SkiOutingRules.SoloSkip(true, nearest != Entity.Null, false, true, false);
             // the lodge feeds its nearest lift and the open lifts a short walk farther (SkiLiftSpreadRules.EntryWeight)
@@ -1790,7 +1796,7 @@ namespace SkiResortMod.Systems
 
         private string DevDayJson() =>
             $"\"intercepted\":{m_Intercepted},\"boarded\":{m_Boarded},\"laps\":{m_Laps},\"leaving\":{m_Leaving},\"leftDay\":{m_LeftDay}," +
-            $"\"visitsEnded\":{m_VisitsEnded},\"rerouted\":{m_Rerouted},\"lateRideRefused\":{m_LateRideRefused}," +
+            $"\"visitsEnded\":{m_VisitsEnded},\"rerouted\":{m_Rerouted},\"waitToLift\":{m_WaitToLift},\"waitToLunch\":{m_WaitToLunch},\"waitHome\":{m_WaitHome},\"lateRideRefused\":{m_LateRideRefused}," +
             $"\"closeApplied\":{m_CloseApplied},\"openApplied\":{m_OpenApplied}," +
             $"\"dayRiders\":{CountDay()},\"skiLaps\":{m_SkiLaps},\"skiing\":{m_OnCarrier.Count},\"skiHome\":{m_SkiHome},\"groupSkipped\":{m_GroupSkipped}," +
             $"\"groupReleased\":{m_GroupReleased},\"disembarkHealed\":{m_DisembarkHealed},\"custodyBreaches\":{m_AssertBreaches}," +

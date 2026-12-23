@@ -33,6 +33,20 @@ the load point and boards from there.
 The pass is budgeted: at most `LinePassReleases` releases and `LinePassVisibility` hide or show changes per pass. The rest carries over,
 and the pass runs again the next frame.
 
+### A closed lift and its line
+
+- **closed** (the player, no open trail, debris, a ruin, a storm hold, no power, the dark, the season): the next pass sends the line away.
+  Each guest goes to another lift in reach, else home (`Reroute`).
+- **avalanche control** (every trail in reach of the top is closed only by the timed control): the line waits (`WaitsAt`). Control starts
+  at danger 0.4. So the trails open between 10:48 and 12:00. The experts' hold adds two hours or lasts all day.
+- **a long wait** (`SkiRiderSystem.WaitOut.cs`, rules `LineWaitRules.cs`): a guest waits one game hour and up to 20 minutes more. The clock
+  starts at its arrival, at the start of the block or at 09:00, whichever is last. Then it takes the first of these: an open lift in
+  reach, lunch in the lunch hours, home. Before it goes home it checks the end of the control. It stays when that is within an hour.
+- **families**: the patience is drawn once per family. A family goes to one lift, to one lunch or home together.
+- **no way back**: a guest that went home stands at its lodge and is still a claimed skier. `EntryLiftOf` gives it no waiting lift that
+  day. An open lift takes it as before.
+- **memory only**: the start of the block, the arrival and the guests that gave up are not saved. After a load the wait starts again.
+
 ## Top
 
 A day rider who reached the top skis down as the lap's way down. The lap bookkeeping comes first (`SkiPaceRules.AtTop`). Only the deadline
