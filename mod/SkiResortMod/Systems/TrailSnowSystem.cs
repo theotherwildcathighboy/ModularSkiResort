@@ -45,8 +45,8 @@ namespace SkiResortMod.Systems
 
         /// <summary>Moves each time a trail's snow-open bit (SkiTrail TrailRules.FlagOpen) flips, any trail, any load. The flip is a
         /// component write with no edit, so TrailSystem.Version does not move; the skier graph (SkiCarrierSystem.SyncSpines) watches this.
-        /// The bit has the snow model's hysteresis (RunSnowRules.NextState; open at 3 ft, kept on 1 ft with snowmaking on, 20 in / 6 in
-        /// without: TrailSnowModel.OpenBarM), so it moves rarely.</summary>
+        /// The bit has the snow model's hysteresis (RunSnowRules.NextState; open at 20 in, kept on 1 ft with snowmaking on and 6 in
+        /// without: TrailSnowModel.OpenBarM / KeepBarM), so it moves rarely.</summary>
         internal static int OpenVersion => s_OpenVersion;
         private SkiSnowInjectionSystem m_Injection;
         private SnowLineSystem m_SnowLine;
@@ -54,6 +54,7 @@ namespace SkiResortMod.Systems
         private SkiDarkSignalSystem m_Dark;
         private TerrainSystem m_Terrain;
         private TimeSystem m_Time;            // the morning check
+        private SkiOperationsSystem m_Operations;   // the limits of grooming and snowmaking
         private SkiDaySystem m_SkiDays;       // the live precipitation (lazily: no update order between the two)
         private double m_LastHour = double.NaN;
         private int m_MorningChecks;
@@ -98,6 +99,7 @@ namespace SkiResortMod.Systems
             m_Dark = World.GetOrCreateSystemManaged<SkiDarkSignalSystem>();
             m_Terrain = World.GetOrCreateSystemManaged<TerrainSystem>();
             m_Time = World.GetOrCreateSystemManaged<TimeSystem>();
+            m_Operations = World.GetOrCreateSystemManaged<SkiOperationsSystem>();
             Mod.Log.Info($"{nameof(TrailSnowSystem)} created (per-segment trail snow: 1-D model, open state, bill, row 19)");
         }
 
@@ -197,6 +199,8 @@ namespace SkiResortMod.Systems
                 OpenSeason = OpenSeason,
                 Raining = precip >= SkiDayRules.SnowPrecipMin,   // NaN (no ring yet) reads dry
             };
+            // Who grooms tonight and which guns have water (grooming sheds, pump houses): the models' limits for this pass
+            m_Operations.Feed(m_Models, env);
             bool relayout = m_Passes % RelayoutPasses == RelayoutPasses - 1;
             bool generation = false;
             // The cat tracks step after every other trail, so one out of season closes at the same morning check as the last
@@ -479,7 +483,7 @@ namespace SkiResortMod.Systems
             }
             int n = m_Models.Count;
             Mod.Log.Info($"{Tag} [status] {n} trail(s), {segs} segment(s), {open} open ({noGunOpen} of {noGun} without guns, " +
-                         $"bars {RunSnowRules.SkiableDepthM:F2} / {RunSnowRules.KeepDepthM:F2} m with guns, {RunSnowRules.NaturalSkiableDepthM:F2} / " +
+                         $"open bar {RunSnowRules.NaturalSkiableDepthM:F2} m, keep {RunSnowRules.KeepDepthM:F2} m with guns, " +
                          $"{RunSnowRules.NaturalKeepDepthM:F2} m without); mean icy {icy / n:P0}, bare {bare / n:P0}; " +
                          $"gun season {GunSeason}; pass mean {m_PassMsSum / Math.Max(1, m_Passes):F3} ms, max {m_PassMsMax:F3} ms; " +
                          $"{m_Resampled} resample(s) since the load; natural snow deepest {natMax:F2} m settled ({rawMax:F2} m as fallen); " +

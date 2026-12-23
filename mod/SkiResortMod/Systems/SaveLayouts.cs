@@ -165,6 +165,17 @@ namespace SkiResortMod.Systems
             // waits for one built in the same place. Spare rule of both: MapAreaRows.Write.
             new Layout("SkiMapLift", "MapLift", KindBuffer,
                 new LayoutVersion(1, 37, "m_Lift:entity m_BaseArea:i32 m_TopArea:i32 m_BaseX:i32 m_BaseZ:i32 m_TopX:i32 m_TopZ:i32 m_Flags:i32 m_Spare:i32")),
+            // 1.2 (operations): the snowcats of a grooming shed, on the building, a NEW type. Absent = 1, the one that comes with it.
+            // Spare rule: SkiGroomingShed.WithGroomers. Row order: after SkiLiftNumber.
+            new Layout("SkiGroomingShed", "GroomingShed", KindComponent,
+                new LayoutVersion(1, 6, "m_Groomers:u8 m_Spare:i32")),
+            // 1.2 (operations): the pumps of a pump house, on the building, a NEW type. Absent = 1. Spare rule: SkiPumpHouse.WithPumps.
+            new Layout("SkiPumpHouse", "PumpHouse", KindComponent,
+                new LayoutVersion(1, 6, "m_Pumps:u8 m_Spare:i32")),
+            // 1.2 (operations): the last open season in which a city needs neither building, on the CITY entity, a NEW type. Absent = an
+            // older save (SkiOperationsSystem stores the season of its first load). LeftoverRecords.Query leaves the city entity out.
+            new Layout("SkiOperationsGrace", "OperationsGrace", KindComponent,
+                new LayoutVersion(1, 5, "m_LastFreeKey:i32")),
         };
         // FROZEN-END
 

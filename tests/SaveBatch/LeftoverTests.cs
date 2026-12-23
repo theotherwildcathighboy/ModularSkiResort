@@ -33,7 +33,7 @@ namespace SaveBatch
                 check(listed, "SL-LR", row.TypeName + " is saved but not in LeftoverRecords.Query: a record without its object would multiply");
                 n++;
             }
-            foreach (string keep in new[] { "PrefabRef", "PrefabData", "SkiTrail" })
+            foreach (string keep in new[] { "PrefabRef", "PrefabData", "SkiTrail", "Game.City.City" })
                 check(none.Groups[1].Value.Contains("<" + keep + ">()"), "SL-LR", keep + " is not in the None list: live entities would be destroyed");
             string mod = File.ReadAllText(Path.Combine(dir, "Mod.cs"));
             check(mod.Contains("UpdateBefore<LeftoverClearSystem, Game.Serialization.ClearSystem>") &&

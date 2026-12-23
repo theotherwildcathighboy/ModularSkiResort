@@ -19,7 +19,7 @@
 // - NightWash.cs (TB-L1..L2): the night wash of the trail masts (40 m, alternating walls, fanned spots), the brighter corduroy
 // - BaseApron.cs (TB-BA1..BA11, TB-GP1, TB-SN1): the base apron (a trail end near a lift station runs out to it as a flat groomed
 //   ribbon), the snow guns' reach, the seasonal signs
-// - NaturalBar.cs (TB-NB1..NB4): the natural open bar (20 in / 6 in without snow guns, 3 ft / 1 ft with them), a mild-map year, Corwen
+// - NaturalBar.cs (TB-NB1..NB4): the open bar (20 in for every trail; keep 6 in without snow guns, 1 ft with them), a mild-map year, Corwen
 // - T4 (Bowl.cs, TB-B1..TB-B12): the bowl mask rules (CoverageRules.cs): brush, area, pieces, holes, outline, rows, fall lines, money
 // - T6 (TrailMap.cs, TB-M1..TB-M6): the hub's trail map (box, map units, simplify, hillshade) and the snow marks (thin, icy stretches)
 // - T328 (Relief.cs, TB-M8, TB-M9): the map relief texture per pixel (relief, snow tint, forest, water) and the harness picture
@@ -116,6 +116,10 @@ namespace TrailBatch
             ProbeGateTests();   // TB-R146: one lightProbeUsage write, in SetupSnowRenderer (ProbeGate.cs)
             RatingShownTests();   // TB-R151: the draw tooltip and the built trail show one rating (RatingShown.cs)
             SummerClearTests();   // TB-R155: the bridge summer op clears the trails' snow (SummerClear.cs)
+            GroomCapacityTests();   // TB-GN, TB-GC: the grooming sheds' night, the tours, the coverage colors (GroomCapacity.cs)
+            PumpCapacityTests();   // TB-PU: the pump houses' queue (PumpCapacity.cs)
+            OperationsTests();   // TB-OP: when the buildings are needed (Operations.cs)
+            CapacitySnowTests();   // TB-CS: the limits of the grooming sheds and pump houses on one trail's snow (CapacitySnow.cs)
             GroomerTopUpTests();   // TB-GT: a groomed trail without guns has no gun state (GroomerTopUp.cs)
             RingCostTests();   // TB-R155e-g: the draw readout rates the ring on a settled stroke (SummerClear.cs)
             PlannedOutlineTests();   // TB-R155h: an old run with a plan draws as its trails on the piste map (SummerClear.cs)

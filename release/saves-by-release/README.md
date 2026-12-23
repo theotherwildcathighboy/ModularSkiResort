@@ -26,6 +26,8 @@ The save must exercise every persisted thing:
 - one of every lift type with chairs moving, a hosted tram
 - a lodge of each tier, a painted run of each surface, one run and one lift built by the Resort Planner
 - the ski bus depot with a working route
+- a grooming shed with more than one snowcat (SkiGroomingShed) and a pump house with more than one pump (SkiPumpHouse); the city itself
+  holds SkiOperationsGrace
 
 Every row of `mod/SkiResortMod/Systems/SaveLayouts.cs` must appear in the save: a new persisted type means a new item here.
 

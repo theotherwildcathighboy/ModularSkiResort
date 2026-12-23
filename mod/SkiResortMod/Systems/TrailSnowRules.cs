@@ -67,6 +67,12 @@ namespace SkiResortMod.Systems
         public float OpenHeldHours;        // runtime only: game hours a closed trail has held the open bar (TrailSnowRules.GatedState)
         public float ThinBandDepthM = float.NaN;   // runtime only: the mean depth of the thinnest arc band (the melt look reads it)
         public float UnknownHours;         // runtime only: game hours a trail has held its state, new or loaded, for its first natural read
+        // the limits of the grooming sheds and pump houses (SkiOperationsSystem sets them before each pass; the defaults limit nothing)
+        public bool FreeTopUp = true;      // the groomer still makes snow up to GroomedTargetDepthM on a groomed trail without guns (the grace)
+        public bool GroomLimited;          // only the part [GroomFromM, GroomToM) of the arc gets tonight's pass; false = the whole trail
+        public float GroomFromM, GroomToM;
+        public float GunShare = 1f;        // the share of its guns the pump houses feed (0..1): scales the build and the making area
+        public float WantAreaM2;           // the area the guns would have made snow on in the last pass with full pumps (the pump queue reads it)
 
         public TrailSnowModel(int n)
         {
@@ -87,10 +93,8 @@ namespace SkiResortMod.Systems
 
         /// <summary>The natural snow of segment i as the gun stop reads it: as fallen (the grid's depth, the 1.0.x stop) once the settled
         /// natural snow alone holds the trail's open bar (OpenBarM), else the settled depth. So the guns stop on natural snow where they did
-        /// before (2.0 m as fallen) only when that snow also opens the trail: a trail with a thin made pack never sits closed with its guns
-        /// off on 2.0-2.9 m as fallen (0.72-0.91 m settled); there the guns run on. A gun trail's bar is the 3 ft gun bar, so its stop is
-        /// unchanged by the natural bar; a groomed trail without guns stops its groomer ramp once its natural snow opens it (20 in).
-        /// The settled depth when never read.</summary>
+        /// before (2.0 m as fallen, 0.66 m settled) only when that snow also opens the trail: a trail with a thin made pack never sits
+        /// closed with its guns off. The settled depth when never read.</summary>
         public float GunNatural(int i)
         {
             float settled = Natural[i] > 0f ? Natural[i] : 0f;
@@ -99,7 +103,7 @@ namespace SkiResortMod.Systems
             return math.max(settled, RawNatural[i]);
         }
 
-        /// <summary>The trail's open bar (m): RunSnowRules.TrailOpenBarM of its features (3 ft with snowmaking on, 20 in without).</summary>
+        /// <summary>The trail's open bar (m): RunSnowRules.TrailOpenBarM (20 in, snow guns or not).</summary>
         public float OpenBarM => RunSnowRules.TrailOpenBarM(Features);
 
         /// <summary>The trail's keep bar (m): RunSnowRules.TrailKeepBarM of its features (1 ft with snowmaking on, 6 in without).</summary>
@@ -141,6 +145,9 @@ namespace SkiResortMod.Systems
         /// <summary>The direction a sun-facing slope falls toward, in plan (x, z). UNVERIFIED: CS2's map north is taken as +z, so the sun
         /// at noon stands in -z (northern hemisphere). The bridge's sun direction check confirms or flips it.</summary>
         public static readonly float2 SunFacing = new float2(0f, -1f);
+
+        /// <summary>Frames that part two nights: half a game day (a pass of last night never blocks tonight's).</summary>
+        public const uint NightGap = (uint)(RunSnowRules.TicksPerDay / 2f);
 
         /// <summary>Grooming interval in game days by plan (TrailRules.GroomingPlanMask >> 4): 0 nightly, 1 every second night, 2 every
         /// fourth night, 3 never. 0 = never.</summary>
@@ -305,9 +312,10 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The pack parameters of a trail's features: snowmaking (a piste or a cat track with guns) builds to the 2.0 m base at
-        /// the gun margin; a groomed piste without guns ramps to GroomedTargetDepthM at freezing (the 1.0.x groomed gate). Others build nothing
-        /// (<paramref name="builds"/> false).</summary>
-        public static RunSnowRules.PackParams PackFor(RunFeatures f, float freezingC, float marginC, out bool builds)
+        /// the gun margin; a groomed piste without guns ramps to GroomedTargetDepthM at freezing (the 1.0.x groomed gate) while
+        /// <paramref name="freeTopUp"/> is on, else its groomer only packs what fell. Others build nothing (<paramref name="builds"/>
+        /// false). The parameters are the same with and without the top-up: only the build goes.</summary>
+        public static RunSnowRules.PackParams PackFor(RunFeatures f, float freezingC, float marginC, out bool builds, bool freeTopUp = true)
         {
             if (f.Snowmaking)
             {
@@ -316,7 +324,7 @@ namespace SkiResortMod.Systems
             }
             if (f.IsPiste && f.Groomed)
             {
-                builds = true;
+                builds = freeTopUp;
                 RunSnowRules.PackParams p = RunSnowRules.PackParams.With(RunSnowRules.GroomedTargetDepthM, RunSnowRules.GroomedMarginC);
                 p.FreezingC = float.IsNaN(freezingC) ? 0f : freezingC;
                 return p;
@@ -336,11 +344,13 @@ namespace SkiResortMod.Systems
         public static void Step(TrailSnowModel m, in TrailSnowEnv e, float[] natural, float[] traffic)
         {
             RunFeatures f = m.Features;
-            RunSnowRules.PackParams p = PackFor(f, e.FreezingC, e.MarginC, out bool builds);
+            RunSnowRules.PackParams p = PackFor(f, e.FreezingC, e.MarginC, out bool builds, m.FreeTopUp);
             float dt = e.DtHours > 0f ? math.min(e.DtHours, RunSnowRules.MaxPackStepHours) : 0f;
             float threshold = p.FreezingC + p.MarginC;
             bool gunKind = f.Snowmaking;
             bool available = builds && e.GunSeason;
+            bool coldSeason = (builds || (f.IsPiste && f.Groomed)) && e.GunSeason;   // ColdAreaM2 feeds the bill: the lost top-up leaves it alone
+            float gunShare = gunKind ? math.saturate(m.GunShare) : 1f;   // NaN reads 0
             bool groomed = f.Groomed;
             int interval = groomed ? GroomIntervalDays(PlanOf(m.TrailFlags)) : 0;
             uint groomGap = interval > 0 ? (uint)(interval * RunSnowRules.TicksPerDay - RunSnowRules.TicksPerDay / 2f) : uint.MaxValue;
@@ -348,6 +358,7 @@ namespace SkiResortMod.Systems
             int lookBefore = LookKey(m);
             m.MakingAreaM2 = 0f;
             m.ColdAreaM2 = 0f;
+            m.WantAreaM2 = 0f;
             // Pass 1: the made pack melts at each segment's air, the natural read lands; the trail's gun state steps on the mean pack of
             // its cold segments (min(max(made, natural), stop), area weighted), as a 1.0.x run's does (one state per run). Per-segment restarts kept
             // the guns running on every segment that dipped under the restart line and billed 19-34 % more per open run-hour; one state per trail
@@ -423,22 +434,31 @@ namespace SkiResortMod.Systems
                 // A segment whose own pack (natural snow included) is at the stop depth stops at once, whatever the trail's state
                 m.Gun[i] = building && math.max(made, m.GunNatural(i)) < p.StopDepthM - RunSnowRules.HalfQuantum * RunSnowRules.SnowHeightScaleM
                     ? RunSnowRules.PackGun.Running : RunSnowRules.PackGun.Stopped;
-                if (available && cold)
+                if (coldSeason && cold)
                     m.ColdAreaM2 += m.AreaM2[i];
                 if (RunSnowRules.PackGunsMaking(p, m.Gun[i], air, available) && (!e.Seasons || GunWeatherOk(air, p.FreezingC, e.Day, e.Raining)))
                 {
-                    // with the season rules the guns build at SeasonBuildScale of the 1.0.x ramp (a cold game night lays the opening base)
-                    float rate = e.Seasons ? RunSnowRules.MeanRampRate * SeasonBuildScale : RunSnowRules.MeanRampRate;
-                    RunSnowRules.PackResult r = RunSnowRules.PackStep(p, made, air, true, m.Gun[i], dt, rate, applyMelt: false);
-                    made = r.DepthM;
-                    flags |= SegMaking;
-                    m.MakingAreaM2 += m.AreaM2[i];
+                    if (gunKind)
+                        m.WantAreaM2 += m.AreaM2[i];
+                    if (gunShare > 0f)
+                    {
+                        // with the season rules the guns build at SeasonBuildScale of the 1.0.x ramp (a cold game night lays the opening
+                        // base); pumps that feed a part of the guns build that part of it, over the whole trail
+                        float rate = (e.Seasons ? RunSnowRules.MeanRampRate * SeasonBuildScale : RunSnowRules.MeanRampRate) * gunShare;
+                        RunSnowRules.PackResult r = RunSnowRules.PackStep(p, made, air, true, m.Gun[i], dt, rate, applyMelt: false);
+                        made = r.DepthM;
+                        flags |= SegMaking;
+                        m.MakingAreaM2 += m.AreaM2[i] * gunShare;
+                    }
                 }
                 m.Made[i] = made;
                 float depth = math.max(made, m.Natural[i]);
                 uint gf = unchecked((uint)m.GroomFrame[i]);
-                // grooming: once per night per plan interval, on a segment with enough snow to work
-                if (groomed && interval > 0 && e.Night && depth >= GroomMinDepthM && (gf == 0u || e.Frame - gf >= groomGap))
+                // grooming: once per night per plan interval, on a segment with enough snow to work. With the capacity rules the window
+                // holds the plan (SkiOperationsSystem gives one only on the trail's nights), and only the one pass a night is checked here
+                bool due = m.GroomLimited ? m.AtM[i] >= m.GroomFromM && m.AtM[i] < m.GroomToM && (gf == 0u || e.Frame - gf >= NightGap)
+                                          : gf == 0u || e.Frame - gf >= groomGap;
+                if (groomed && interval > 0 && e.Night && depth >= GroomMinDepthM && due)
                 {
                     m.GroomFrame[i] = unchecked((int)(e.Frame == 0u ? 1u : e.Frame));
                     gf = unchecked((uint)m.GroomFrame[i]);
@@ -608,7 +628,7 @@ namespace SkiResortMod.Systems
             double foot = 0, open = 0, keep = 0, depthW = 0, icy = 0, bare = 0;
             var footB = new double[RunSnowRules.ContinuityBands];
             var skiB = new double[RunSnowRules.ContinuityBands];
-            // the trail's own bars: 3 ft / 1 ft with snowmaking on, 20 in / 6 in without (RunSnowRules.TrailOpenBarM / TrailKeepBarM)
+            // the trail's bars: open on 20 in, keep on 1 ft with snowmaking on and 6 in without (RunSnowRules.TrailOpenBarM / TrailKeepBarM)
             float openBar = m.OpenBarM, keepBar = m.KeepBarM;
             var depthB = new double[RunSnowRules.ContinuityBands];
             for (int i = 0; i < m.Count; i++)

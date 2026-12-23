@@ -20,6 +20,7 @@ Long engine and design explanations moved out of the source headers. Each note s
 - [`ConvertCard.tsx.md`](ConvertCard.tsx.md) -> ConvertCard.tsx: the conversion card's phases and the notice line
 - [`CursorAimSystem.md`](CursorAimSystem.md) -> CursorAimSystem: why the net tool's aim plane needs NetGeometryData.m_DefaultSurfaceHeight rewritten
 - [`GladeBatch.ApplySim.md`](GladeBatch.ApplySim.md) -> GladeBatch.ApplySim: how the glade apply harness works and what it asserts
+- [`GroomCapacityRules.md`](GroomCapacityRules.md) -> GroomCapacityRules and GroomNetwork: the snow routes, a groomer's night in meters, who is served first, and what each reader calls
 - [`GroomerCenterline.md`](GroomerCenterline.md) -> GroomerCenterline: how a groomer's drive path comes out of a ribbon outline, and what makes a ring refused
 - [`GuestsView.tsx.md`](GuestsView.tsx.md) -> GuestsView.tsx: the arrival bars, the three folds and the area totals
 - [`HazardWorldRules.md`](HazardWorldRules.md) -> HazardWorldRules: the rules of daytime slides, road and track debris, forest anchor and resort cut-off
@@ -132,6 +133,7 @@ Long engine and design explanations moved out of the source headers. Each note s
 - [`SkiLunchRules.md`](SkiLunchRules.md) -> SkiLunchRules: the pure rules of the skier lunch break
 - [`SkiMoneyRules.md`](SkiMoneyRules.md) -> SkiMoneyRules: the money rules (lift charge, tickets, passes, lessons, guest days)
 - [`SkiNightLightSystem.md`](SkiNightLightSystem.md) -> SkiNightLightSystem: why Night-gated lights on run props need a re-evaluation stamp
+- [`SkiOperationsSystem.md`](SkiOperationsSystem.md) -> SkiOperationsSystem: how sheds and pump houses limit the snow model, the free season of an older city and the city-entity trap
 - [`SkiOutfitRules.md`](SkiOutfitRules.md) -> SkiOutfitRules: how vanilla picks a citizen's outfit (MeshGroup blocks, one random stream, Cold flag) and how the classifier picks warm and ski-ready characters
 - [`SkiPaceRules.md`](SkiPaceRules.md) -> SkiPaceRules: the mover clock vs the day clock, visible vs hidden pace, and the speed research behind the numbers
 - [`SkiPatrolSweepSystem.md`](SkiPatrolSweepSystem.md) -> SkiPatrolSweepSystem: the patrol sweep at closing, step by step

@@ -13,6 +13,10 @@ A trail is cut into segments of `SkiTrail.m_StepCm` (10 m) of arc, in skiing dir
 - A groomed trail without guns has no gun state. Its `TrailGun` stays Stopped. While cold, its groomer tops the pack up to
   `GroomedTargetDepthM` (0.96 m). The grooming pass packs the natural snow into it (`GroomedPackM`). The top-up flags the segments
   as building (`SegMaking`, the ribbon's build look). It bills no snowmaking. TrailBatch TB-GT1.
+  This free snow ends with the grace of the grooming sheds (`FreeTopUp` false): the groomer then only packs what fell.
+- **The limits** of the grooming sheds and pump houses. `SkiOperationsSystem` sets them before each pass. The defaults limit nothing.
+  With `GroomLimited`, tonight's pass covers the window `GroomFromM` to `GroomToM` only. `GunShare` is the part of the guns that has
+  water. It scales the build and the making area. `WantAreaM2` is the area the guns want with full pumps. TrailBatch TB-CS.
 - **Natural** snow is not ours. The vanilla grid holds it as fallen snow, read per segment (`RawNatural`, runtime only). `Natural` is that
   snow settled (`RunSnowRules.SettleStepM`). It is runtime only and never saved. See `RunSnowRules`.
 - **The effective depth** is max(natural, made). This is the cat-track precedent (`TrackMadeSnow`). Made snow on top of natural snow is not
@@ -23,8 +27,8 @@ A trail is cut into segments of `SkiTrail.m_StepCm` (10 m) of arc, in skiing dir
 
 ## Open state
 
-The trail's open state uses the same rule as the run areas, on segment weights. A closed trail needs its area at the open bar. That is 3
-ft with snowmaking on, or 20 in without (`TrailSnowModel.OpenBarM`). An open trail needs its area at the keep bar. That is 1 ft, or 6 in
+The trail's open state uses the same rule as the run areas, on segment weights. A closed trail needs its area at the open bar. That is 20
+in, with or without snow guns (`TrailSnowModel.OpenBarM`). An open trail needs its area at the keep bar. That is 1 ft, or 6 in
 without snowmaking (`MeasuredShare`). The continuity walk runs over `ContinuityBands` bands of arc, not elevation. A trail has a skiing
 direction, so a bare run-out is a band at the end. The worst merged band is mapped onto the run scale (`OpenShare`). `NextState` adds the
 hysteresis.
