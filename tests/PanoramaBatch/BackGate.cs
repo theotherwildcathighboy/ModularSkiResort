@@ -182,7 +182,7 @@ namespace PanoramaBatch
         private static float Scan(Scene s, float prev, bool hasPrev, out float score)
         {
             var wk = Parity.Work(s);
-            var st = new PanoramaState { Framing = Renderer.Framing, AzAuto = 1, Width = PanoramaPasses.ScanPx, Height = PanoramaPasses.ScanPx, PrevAz = prev, HasPrev = hasPrev ? 1 : 0 };
+            var st = new PanoramaState { Framing = Renderer.Framing, Style = Renderer.Look, AzAuto = 1, Width = PanoramaPasses.ScanPx, Height = PanoramaPasses.ScanPx, PrevAz = prev, HasPrev = hasPrev ? 1 : 0 };
             wk.Prepare(ref st);
             wk.ScanAzimuth(ref st);
             score = st.AzScore;

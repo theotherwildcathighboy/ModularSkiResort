@@ -584,8 +584,10 @@ Appended fields and bindings by contract:
 - 126 (worth of a day, pass limit): `ResortLive` has `dayWorthPct`, `passLimit` and `passesInForce` after `openSeason`. `dayWorthPct` is
   `AreaPrice.Worth` x 100 (100 to 200), -1 before the first score of the area. The hub's words and slider colors read it, so they follow
   the area's own curve. `passLimit` is the most season passes the area sells at the price now, -1 = no limit known. `passesInForce` is
-  how many households hold one of its passes this season, -1 before the first sale run. Every path writes all three. 125 is the art
-  style of the trail map.
+  how many households hold one of its passes this season, -1 before the first sale run. Every path writes all three.
+- 125 (art style of the trail map): `TrailMapState` has `panoStyle` after `panoEdited` (`PanoramaStyle`: 0 Classic, 1 Alpine, 2
+  Watercolor), new trigger `trailMapStyle(int)`. The number is saved per ski area (`SkiMapStyle` on the Welcome Sign). The map's pen now also
+  shows for a ski area painted as one mountain, because the style row is there.
 - 124 (lesson demand): `ResortLive` has `lessonDefault` after `areaLesson`: the lesson price without an own one, and demand is judged
   against it. 0 = no lessons, -1 unknown. Every path writes it.
 - 123 (lesson price of a ski area): `ResortLive` has `areaLesson` and `lessonOwn` after `ticketOwn`. `areaLesson` is what a lesson costs

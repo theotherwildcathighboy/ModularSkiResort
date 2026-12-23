@@ -136,6 +136,7 @@ trigger trailMapExport (number, boolean)
 trigger trailMapOpen (boolean)
 trigger trailMapPanoFailed ()
 trigger trailMapReliefFailed ()
+trigger trailMapStyle (number)
 trigger trailMapView (number)
 trigger uiError (string)
 trigger uiHello (number, string)
@@ -992,6 +993,7 @@ shape TrailMapState.panoEdited : boolean
 shape TrailMapState.panoMask : number
 shape TrailMapState.panoNames : TrailMapPanoName[]
 shape TrailMapState.panoState : number
+shape TrailMapState.panoStyle : number
 shape TrailMapState.panoWanted : number
 shape TrailMapState.places : TrailMapPlace[]
 shape TrailMapState.ready : boolean

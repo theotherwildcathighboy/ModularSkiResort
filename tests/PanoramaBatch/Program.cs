@@ -185,6 +185,8 @@ namespace PanoramaBatch
                 float[] v = Array.ConvertAll(reach.Split(','), x => float.Parse(x, CultureInfo.InvariantCulture));
                 Scene.Reach = new float4(v[0], v[1], v[2], v[3]);
             }
+            if (Arg(args, "--style") is string style)
+                Renderer.Look = PanoramaStyle.Of(int.Parse(style, CultureInfo.InvariantCulture));
             string outDir = Arg(args, "--out") ?? Path.Combine(Path.GetTempPath(), "panorama-p0");
             bool full = Array.IndexOf(args, "--full") >= 0, labels = Array.IndexOf(args, "--no-labels") < 0;
             string iter = Arg(args, "--iter"), sceneDir = Arg(args, "--scene");
@@ -441,6 +443,11 @@ namespace PanoramaBatch
         private static void ReferencePicture(Prepared p, float az, bool write)
         {
             const string W = "PR-9";
+            if (Renderer.Look.Rock != PanoramaStyle.RockBands)
+            {
+                Info(W + ": the committed picture is Classic's, not compared in another style");
+                return;
+            }
             ViewResult r = Renderer.Render(p, az, 384, 384);
             byte[] fresh = Renderer.ToRgb(r.Img);
             if (write)
@@ -591,17 +598,17 @@ namespace PanoramaBatch
             const string W = "PR-2";
             bool mono = true;
             for (int i = 1; i <= 200; i++)
-                mono &= PanoramaRules.Wash(i / 200f) >= PanoramaRules.Wash((i - 1) / 200f) - 1e-6f;
-            Check(PanoramaRules.Wash(0f) == 0f && Near(PanoramaRules.Wash(1f), 1f, 1e-6f) && mono, W, "Wash runs 0..1 and never falls");
-            float3 lit = PanoramaRules.SnowColor(1f, 0f), core = PanoramaRules.SnowColor(0f, 0f), refl = PanoramaRules.SnowColor(0f, 1f);
+                mono &= PanoramaRules.Wash(i / 200f, Renderer.Look) >= PanoramaRules.Wash((i - 1) / 200f, Renderer.Look) - 1e-6f;
+            Check(PanoramaRules.Wash(0f, Renderer.Look) == 0f && Near(PanoramaRules.Wash(1f, Renderer.Look), 1f, 1e-6f) && mono, W, "Wash runs 0..1 and never falls");
+            float3 lit = PanoramaRules.SnowColor(1f, 0f, Renderer.Look), core = PanoramaRules.SnowColor(0f, 0f, Renderer.Look), refl = PanoramaRules.SnowColor(0f, 1f, Renderer.Look);
             Check(lit.x > lit.z && core.z > core.x + 40f, W, $"lit snow is warm ({lit}), shadow snow is blue ({core})");
             Check(Luma(refl) > Luma(core) + 20f && refl.z > refl.x, W, $"reflected light lifts the shadow but keeps it cool ({refl})");
-            float flatL = Luma(PanoramaRules.SnowColor(PanoramaRules.Wash(PanoramaRules.ToneFlat), 0.5f));
+            float flatL = Luma(PanoramaRules.SnowColor(PanoramaRules.Wash(PanoramaRules.ToneFlat, Renderer.Look), 0.5f, Renderer.Look));
             Check(flatL > 215f && flatL < 238f, W, $"flat open snow is a toned white, not paper ({flatL:F0})");
             var open = new PanoramaRules.Surface { Tone = PanoramaRules.ToneFlat, Lit = 1f, Open = 1f, Bounce = 0.5f, Brush = 0.5f, Streak = 0.5f, Fine = 0.5f, PxPerM = 0.6f };
             var groomed = open;
             groomed.Groomed = 1f;
-            float gOpen = Luma(PanoramaRules.GroundColor(open)), gGroomed = Luma(PanoramaRules.GroundColor(groomed));
+            float gOpen = Luma(PanoramaRules.GroundColor(open, Renderer.Look)), gGroomed = Luma(PanoramaRules.GroundColor(groomed, Renderer.Look));
             Check(gGroomed >= gOpen + 12f, W, $"flat sunlit groomed snow at least 12 luma over open snow ({gGroomed:F0} vs {gOpen:F0})");
             float3 sun = PanoramaRules.SunDir(0f, -1f);
             Check(sun.x < 0f && sun.z < 0f && sun.y > 0.4f, W, $"looking north, side -1: the sun behind the left shoulder (southwest), {PanoramaRules.SunAltDeg} deg up");
@@ -1038,6 +1045,7 @@ namespace PanoramaBatch
             var ft = new FloatBuf { A = r.FTab };
             var ct = new FloatBuf { A = r.CTab };
             int wooded = 0, dark = 0;
+            float darkUnder = 120f + Luma(Renderer.Look.MassSun) - Luma(PanoramaRules.MassSun);   // a style's timber may be lighter
             foreach (TrailIn tr in p.S.Trails)
             {
                 if (tr.Loop || tr.Kind == PanoramaRules.SwathBowl)
@@ -1062,7 +1070,7 @@ namespace PanoramaBatch
                                 continue;
                             wooded++;
                             int pi = (int)sp.y * w + (int)sp.x;
-                            if (GLuma(r.Img, pi) < 120f)
+                            if (GLuma(r.Img, pi) < darkUnder)
                                 dark++;
                         }
                 }

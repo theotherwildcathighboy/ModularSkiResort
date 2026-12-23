@@ -197,6 +197,10 @@ namespace SkiResortMod.Systems
             // m_Flags bit 0 = m_Price is the area's own; the other bits reserved. Spare rule: SkiLessonPrice.Own and Default.
             new Layout("SkiLessonPrice", "LessonPrice", KindComponent,
                 new LayoutVersion(1, 13, "m_Flags:i32 m_Price:i32 m_Spare:i32")),
+            // 1.2 (trail map): the art style of a ski area's painted map, on the Welcome Sign, a NEW type. Absent = Classic.
+            // Spare rule: SkiMapStyle.WithStyle.
+            new Layout("SkiMapStyle", "MapStyle", KindComponent,
+                new LayoutVersion(1, 9, "m_Style:i32 m_Spare:i32")),
         };
         // FROZEN-END
 

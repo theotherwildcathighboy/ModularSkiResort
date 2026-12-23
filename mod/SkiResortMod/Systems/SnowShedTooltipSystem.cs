@@ -47,6 +47,7 @@ namespace SkiResortMod.Systems
         private string m_LineKey;
         private readonly List<float3[]> m_Hosts = new List<float3[]>(8);
         private readonly List<int> m_HostKinds = new List<int>(8);
+        private readonly List<ShedHost> m_Found = new List<ShedHost>(8);
         private readonly List<float3> m_Spine = new List<float3>(64);
 
         protected override void OnCreate()
@@ -176,55 +177,16 @@ namespace SkiResortMod.Systems
             m_LineKey = KeyPrefix + (offset > 0f ? "ABOVE" : "BELOW") + "[" + SnowShedRules.HostKindNames[kind] + "]";
         }
 
-        /// <summary>The road, track and path edges near the preview (the net search tree; no Temp, no Deleted, no shed, no tunnel), each as a
-        /// polyline every SpineStepM with its kind. Main thread; the tree's writers are completed first.</summary>
+        /// <summary>The road, track and path edges near the preview (ShedHostFinder), each with its kind. Main thread; the tree's writers are
+        /// completed first.</summary>
         private void FindHosts(Bounds2 area)
         {
             NativeQuadTree<Entity, QuadTreeBoundsXZ> tree = m_NetSearch.GetNetSearchTree(readOnly: true, out JobHandle deps);
             deps.Complete();
-            var found = new NativeList<Entity>(16, Allocator.Temp);
-            try
-            {
-                var it = new XzBoxCollector(area, found);
-                tree.Iterate(ref it);
-                for (int k = 0; k < found.Length; k++)
-                {
-                    Entity e = found[k];
-                    if (!EntityManager.HasComponent<Edge>(e) || EntityManager.HasComponent<Temp>(e) || EntityManager.HasComponent<Deleted>(e) ||
-                        !EntityManager.TryGetComponent(e, out PrefabRef pr) || SnowShedSystem.IsShedPrefab(EntityManager, pr.m_Prefab) ||
-                        !EntityManager.TryGetComponent(e, out Curve c) || !EntityManager.TryGetComponent(e, out Composition comp))
-                        continue;
-                    int kind = HostKind(e, comp);
-                    if (kind < 0)
-                        continue;
-                    int n = SnowShedRules.SpineSamples(c.m_Length);
-                    var line = new float3[n];
-                    for (int j = 0; j < n; j++)
-                        line[j] = MathUtils.Position(c.m_Bezier, j / (float)(n - 1));
-                    m_Hosts.Add(line);
-                    m_HostKinds.Add(kind);
-                }
-            }
-            finally
-            {
-                found.Dispose();
-            }
-        }
-
-        /// <summary>The host kind of an edge (the debris test's hosts): a road, a train or tram track, a pedestrian path; -1 for anything else
-        /// and for a tunnel (its composition's Tunnel flag).</summary>
-        private int HostKind(Entity e, Composition comp)
-        {
-            if (comp.m_Edge == Entity.Null || !EntityManager.TryGetComponent(comp.m_Edge, out NetCompositionData data) ||
-                (data.m_Flags.m_General & CompositionFlags.General.Tunnel) != 0)
-                return -1;
-            if (EntityManager.HasComponent<Road>(e))
-                return SnowShedRules.HostRoad;
-            if (EntityManager.HasComponent<TrainTrack>(e) || EntityManager.HasComponent<TramTrack>(e))
-                return SnowShedRules.HostTrack;
-            if (EntityManager.HasComponent<PathwayComposition>(comp.m_Edge))
-                return SnowShedRules.HostPath;
-            return -1;
+            m_Found.Clear();
+            ShedHostFinder.Find(EntityManager, tree, area, m_Found, m_HostKinds);
+            foreach (ShedHost h in m_Found)
+                m_Hosts.Add(h.Line);
         }
     }
 }

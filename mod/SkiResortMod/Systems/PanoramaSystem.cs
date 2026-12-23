@@ -804,7 +804,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The input lists, the grids and the state of one picture (no job holds them yet).</summary>
-        private static void FillFront(ref LWork l, NativeArray<PanoramaState> state, Input inp, int w, int ht)
+        private static void FillFront(ref LWork l, NativeArray<PanoramaState> state, Input inp, in PanoramaStyle look, int w, int ht)
         {
             l.Trails.L.Clear();
             l.Pts.L.Clear();
@@ -832,7 +832,7 @@ namespace SkiResortMod.Systems
             l.F.HasM = 1;
             l.F.HasB = 1;
             l.F.FadeM = 200f;
-            state[0] = new PanoramaState { Framing = PanoramaFraming.Fitted, Print = 1, Width = w, Height = ht, AreaGiven = inp.AreaGiven ? 1 : 0, AreaSummit = inp.AreaSummit,
+            state[0] = new PanoramaState { Framing = PanoramaFraming.Fitted, Print = 1, Style = look, Width = w, Height = ht, AreaGiven = inp.AreaGiven ? 1 : 0, AreaSummit = inp.AreaSummit,
                 AreaBase = inp.AreaBase, AreaLow = inp.AreaLow, AreaPeakA = inp.AreaPeakA, AreaPeakB = inp.AreaPeakB };
         }
 

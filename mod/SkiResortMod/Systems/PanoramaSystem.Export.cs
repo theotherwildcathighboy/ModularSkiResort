@@ -299,7 +299,7 @@ namespace SkiResortMod.Systems
                 m_XStep = XStep.Front;
                 return;
             }
-            var all = new XWork { What = "sheet", W = sheet.Size.W, H = sheet.Size.H, PaintH = sheet.Size.PaintH, Fonts = Fonts(m_XInput), Labels = sheet.Order.Labels, StartFrame = m_XStartFrame };
+            var all = new XWork { What = "sheet", W = sheet.Size.W, H = sheet.Size.H, PaintH = sheet.Size.PaintH, Look = x.Look, Fonts = Fonts(m_XInput), Labels = sheet.Order.Labels, StartFrame = m_XStartFrame };
             all.Managed = new NativeArray<int>(XJobCount, Allocator.Persistent);
             all.Direct = x.Direct;
             all.Refusal = x.Refusal;
@@ -464,7 +464,7 @@ namespace SkiResortMod.Systems
         private static void Compose(XWork x, SheetJob s)
         {
             XWork main = x.Parts[0];
-            uint paper = TrailMapRules.PackRgba(PosterRules.PanoPaper);
+            uint paper = TrailMapRules.PackRgba(x.Look.Paper);
             x.Canvas = new NativeArray<uint>(x.W * x.H, Allocator.Persistent, NativeArrayOptions.UninitializedMemory);
             for (int i = 0; i < x.W; i++)
                 x.Canvas[i] = paper;
@@ -509,7 +509,7 @@ namespace SkiResortMod.Systems
             x.Lists = new ListSet();
             LetterWork t = LettersOf(x, fonts, strings, cmd, new List<float>(), PosterRules.LetteringOf(paintH), paintH);
             t.DrawnBefore = drawn;
-            Go(x, new LetterJob { P = t, Paper = TrailMapRules.PackRgba(PosterRules.PanoPaper), Managed = x.Managed });
+            Go(x, new LetterJob { P = t, Paper = TrailMapRules.PackRgba(x.Look.Paper), Managed = x.Managed });
             x.FontsFailed |= t.Out.L.Length < 4 || t.Out.L[3] == 0;
             x.Note("sheet type");
             x.FreeLettering();

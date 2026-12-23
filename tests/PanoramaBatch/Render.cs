@@ -559,7 +559,7 @@ namespace PanoramaBatch
                     float cov = Cover[i];
                     if (cov < PanoramaRules.FillerFromCover)
                         continue;
-                    float deficit = PanoramaRules.FillerPerHa * cov * cellHa - RawConifers[i];
+                    float deficit = Renderer.Look.FillerPerHa * cov * cellHa - RawConifers[i];
                     int n = (int)math.floor(deficit + PanoramaRules.Hash01((uint)i * 977u + 31u));
                     for (int k = 0; k < n; k++)
                     {
@@ -640,6 +640,8 @@ namespace PanoramaBatch
 
     internal static class Renderer
     {
+        /// <summary>The art style every picture of this run is painted in (--style).</summary>
+        public static PanoramaStyle Look = PanoramaStyle.Of(PanoramaStyle.Classic);
         public const float TopShare = 0.10f, BottomShare = 0.93f, SideShare = 0.045f;
         /// <summary>The summit scan reaches this far (m) to each side of the content: a peak just beside the ski area is the map's
         /// silhouette hero and stays in the frame.</summary>
@@ -1349,9 +1351,9 @@ namespace PanoramaBatch
                                   PanoramaRules.Noise(c / (30f * k), row / (14f * k), 6u) * 0.12f;
                         float above = (skyS[c] - row) / (0.16f * h);   // 0 at the skyline .. 1 a sixth of the frame up
                         float band = math.smoothstep(-0.1f, 0.2f, above) * (1f - math.smoothstep(0.4f, 0.85f, above));
-                        float cloud = math.smoothstep(0.52f, 0.62f, n * band + 0.08f) * 0.9f;
+                        float cloud = math.smoothstep(0.52f, 0.62f, n * band + 0.08f) * Look.Clouds;
                         float baseShade = (1f - math.smoothstep(0.1f, 0.7f, above)) * 0.75f + (0.62f - math.min(n, 0.62f)) * 0.9f;
-                        img.Set(i, PanoramaRules.SkyColor(r01, above, cloud, baseShade));
+                        img.Set(i, PanoramaRules.SkyColor(r01, above, cloud, baseShade, n, Look));
                         continue;
                     }
                     float x = r.Wx[i], z = r.Wz[i], hh = r.Wh[i];
@@ -1423,7 +1425,7 @@ namespace PanoramaBatch
                         StandShadow = standShadow,
                         Sparse = sparse,
                         Fine = PanoramaRules.Noise(x / 4f, z / 7f, 4u),
-                        Rock = PanoramaRocks.At(ref field, ref depth, ref wx, ref wz, ref wh, i, v, L, toSun, math.max(far, water)),
+                        Rock = PanoramaRocks.At(ref field, ref depth, ref wx, ref wz, ref wh, i, v, L, toSun, math.max(far, water), Look.Rock),
                         Water = water,
                         WaterOpen = water > 0f ? PanoramaRules.WaterOpenShare(wat) : 0f,
                         WaterDeep = water > 0f ? PanoramaRules.WaterDeepShare(wat.x) : 0f,
@@ -1433,7 +1435,7 @@ namespace PanoramaBatch
                     };
                     if (r.WaterPx != null)
                         r.WaterPx[i] = water;
-                    img.Set(i, PanoramaRules.GroundColor(s));
+                    img.Set(i, PanoramaRules.GroundColor(s, Look));
                 }
         }
 
@@ -1485,10 +1487,10 @@ namespace PanoramaBatch
                         continue;
                     float cs = p.CoverAt(r.Wx[j], r.Wz[j]) * (1f - r.GPx[j]) * (1f - p.F.WaterCoverAt(r.Wx[j], r.Wz[j]));   // T352c: none on water
                     cs += (PanoramaRules.Noise(x / 2.3f, y / 1.7f, 17u) - 0.5f) * 0.45f;
-                    float a = math.smoothstep(0.50f, 0.55f, cs) * PanoramaRules.FloorAlpha * (1f - PanoramaRules.SparseFloor * r.SparsePx[j]);
+                    float a = math.smoothstep(0.50f - Look.StandSoft, 0.55f + Look.StandSoft, cs) * PanoramaRules.FloorAlpha * (1f - PanoramaRules.SparseFloor * r.SparsePx[j]);
                     if (a <= 0f)
                         continue;
-                    float3 m = math.lerp(PanoramaRules.ForestMass(r.CanopyPx[j]), PanoramaRules.Haze, FogOf(v, ds));
+                    float3 m = math.lerp(PanoramaRules.ForestMass(r.CanopyPx[j], Look), Look.Haze, FogOf(v, ds));
                     img.Set(i, math.lerp(img.Get(i), m, a));
                 }
         }
@@ -1500,7 +1502,7 @@ namespace PanoramaBatch
             int y0 = (int)(h * 0.6f);
             for (int y = y0; y < h; y++)
                 for (int x = 0; x < w; x++)
-                    img.Set(y * w + x, PanoramaRules.Foreground(img.Get(y * w + x), x / (float)w, y / (float)h, PanoramaRules.Noise(x / (160f * w / 1024f), 0.5f, 23u)));
+                    img.Set(y * w + x, PanoramaRules.Foreground(img.Get(y * w + x), x / (float)w, y / (float)h, PanoramaRules.Noise(x / (160f * w / 1024f), 0.5f, 23u), Look));
         }
 
         /// <summary>Distant ranges in every view: where fewer than SynthNeedShare of the columns show real terrain beyond the resort
@@ -1559,7 +1561,7 @@ namespace PanoramaBatch
                         float below = (y - top) / range;   // 0 crest .. 1 foot
                         float dw = PanoramaRules.SynthFlankWindow.x + PanoramaRules.SynthFlankWindow.y * below;
                         float slope = (PanoramaRules.SynthRidgeProfile(fx + dw, layer, seed) - PanoramaRules.SynthRidgeProfile(fx - dw, layer, seed)) / (2f * dw) * 0.01f;
-                        float3 c = PanoramaRules.SynthRidgeColor(layer, fx, below, -slope * sunSide, seed, Framing == PanoramaFraming.Fitted);
+                        float3 c = PanoramaRules.SynthRidgeColor(layer, fx, below, -slope * sunSide, seed, Framing == PanoramaFraming.Fitted, Look);
                         img.Set(i, math.lerp(img.Get(i), c, cover));
                     }
                 }
@@ -1631,7 +1633,7 @@ namespace PanoramaBatch
                     float below = (y - crest) / range * 0.6f;   // the band stays above the foot haze: it must stay darker than the resort snow (LG-4)
                     float dw = PanoramaRules.SynthFlankWindow.x + PanoramaRules.SynthFlankWindow.y * below;
                     float slope = (PanoramaRules.SynthRidgeProfile(fx + dw, layer, seed) - PanoramaRules.SynthRidgeProfile(fx - dw, layer, seed)) / (2f * dw) * 0.01f;
-                    float3 c = PanoramaRules.SynthRidgeColor(layer, fx, below, -slope * sunSide, seed, joined);
+                    float3 c = PanoramaRules.SynthRidgeColor(layer, fx, below, -slope * sunSide, seed, joined, Look);
                     float a = sky ? math.saturate(y + 1f - crest) : 0.85f * wgt[x];
                     img.Set(i, math.lerp(img.Get(i), c, a));
                 }
@@ -1647,7 +1649,7 @@ namespace PanoramaBatch
             float k = w / 1024f;
             for (int y = 0; y < h; y++)
                 for (int x = 0; x < w; x++)
-                    img.Set(y * w + x, math.min(img.Get(y * w + x) * PanoramaRules.PaperGrain(x, y, k), 255f));
+                    img.Set(y * w + x, PanoramaRules.OnPaper(img.Get(y * w + x), x, y, w, h, k, Look));
         }
 
         /// <summary>The swath edges (PanoramaRules.SwathEdge) in screen space: the sun's direction on the screen, the coverage toward it.</summary>
@@ -1673,7 +1675,7 @@ namespace PanoramaBatch
                     float g1 = G((int)math.round(x + sd.x), (int)math.round(y + sd.y));
                     if (toward <= 0.01f && gHere <= 0.01f)
                         continue;
-                    img.Set(i, PanoramaRules.SwathEdge(img.Get(i), gHere, toward, g1, r.LitPx[i]));
+                    img.Set(i, PanoramaRules.SwathEdge(img.Get(i), gHere, toward, g1, r.LitPx[i], Look));
                 }
         }
 
@@ -2134,7 +2136,7 @@ namespace PanoramaBatch
                 if (t.Broadleaf && (p.StandAt(t.X, t.Z) >= PanoramaRules.StandWashFrom || !BroadleafDrawn(p, t, it.Index)))
                     continue;   // a stand's trees share the wash (no per-tree shadows); an undrawn lone tree casts none
                 float sw = t.Broadleaf ? 1.2f : math.max(hp * 0.45f, 3f);
-                PanoramaRules.PaintTreeShadow(ref img, w, h, it.S.x, it.S.y, st.x, st.y, sw, (t.Broadleaf ? 0.3f : 0.85f) * (1f - fog));
+                PanoramaRules.PaintTreeShadow(ref img, w, h, it.S.x, it.S.y, st.x, st.y, sw, (t.Broadleaf ? 0.3f : 0.85f) * (1f - fog), Look);
             }
             // pass 2: trees and buildings, back to front
             int drawn = 0;
@@ -2149,7 +2151,7 @@ namespace PanoramaBatch
                     float share = math.saturate((t.Y - p.HLo) / range);
                     float cT = p.CoverAt(t.X, t.Z);
                     float interior = cT > PanoramaRules.InteriorCover ? 1f : 0f;
-                    float skip = PanoramaRules.InteriorSkip + PanoramaRules.SparseSkip * PanoramaRules.Sparse(PanoramaRules.Noise(t.X / 70f, t.Z / 70f, 19u));
+                    float skip = Look.Skip + PanoramaRules.SparseSkip * PanoramaRules.Sparse(PanoramaRules.Noise(t.X / 70f, t.Z / 70f, 19u));
                     if (interior > 0f && PanoramaRules.Hash01((uint)it.Index * 71u + 9u) < skip)
                     {
                         r.TreesSkipped++;
@@ -2163,7 +2165,7 @@ namespace PanoramaBatch
                     if (t.State == PanoramaRules.DeadState)
                     {
                         if (stand >= PanoramaRules.SnagFromStand && PanoramaRules.Hash01((uint)it.Index * 37u + 5u) < PanoramaRules.DeadKeep)
-                            PanoramaRules.PaintSnag(ref img, w, h, it.S.x, it.S.y + 0.5f, hp, sunSide, fog, PanoramaRules.Haze, (uint)it.Index);
+                            PanoramaRules.PaintSnag(ref img, w, h, it.S.x, it.S.y + 0.5f, hp, sunSide, fog, Look.Haze, (uint)it.Index);
                         continue;
                     }
                     if (t.Fg)
@@ -2172,20 +2174,18 @@ namespace PanoramaBatch
                         if (t.Broadleaf)
                             PanoramaRules.PaintBareTree(ref img, w, h, it.S.x, it.S.y + 0.5f, fgHp, (uint)it.Index);
                         else
-                            PanoramaRules.PaintConifer(ref img, w, h, it.S.x, it.S.y + 0.5f, fgHp, sunSide, 0f, PanoramaRules.FgLight, 0f, 0f,
-                                PanoramaRules.Haze, (uint)it.Index);
-                        PanoramaRules.PaintSnowBank(ref img, w, h, it.S.x, it.S.y + 0.5f, fgHp * (t.Broadleaf ? 0.3f : 0.85f), sunSide, (uint)it.Index);
+                            PanoramaRules.PaintConifer(ref img, w, h, it.S.x, it.S.y + 0.5f, fgHp, sunSide, 0f, PanoramaRules.FgLight, 0f, 0f, (uint)it.Index, Look);
+                        PanoramaRules.PaintSnowBank(ref img, w, h, it.S.x, it.S.y + 0.5f, fgHp * (t.Broadleaf ? 0.3f : 0.85f), sunSide, (uint)it.Index, Look);
                     }
                     else if (t.Broadleaf)
                     {
                         if (!BroadleafDrawn(p, t, it.Index))
                             continue;
-                        PanoramaRules.PaintFan(ref img, w, h, it.S.x, it.S.y + 0.5f, hp * (stand < PanoramaRules.LoneStand ? PanoramaRules.LoneScale : 1f), fog, PanoramaRules.Haze, (uint)it.Index);
+                        PanoramaRules.PaintFan(ref img, w, h, it.S.x, it.S.y + 0.5f, hp * (stand < PanoramaRules.LoneStand ? PanoramaRules.LoneScale : 1f), fog, Look.Haze, (uint)it.Index);
                         r.BroadleafPts.Add(TreePos(t, it.Index));
                     }
                     else
-                        PanoramaRules.PaintConifer(ref img, w, h, it.S.x, it.S.y + 0.5f, hp, sunSide, share, Canopy(p, light, t.X, t.Z, toSun), interior, fog,
-                            PanoramaRules.Haze, (uint)it.Index);
+                        PanoramaRules.PaintConifer(ref img, w, h, it.S.x, it.S.y + 0.5f, hp, sunSide, share, Canopy(p, light, t.X, t.Z, toSun), interior, fog, (uint)it.Index, Look);
                     drawn++;
                 }
                 else if (-1 - it.Index < p.S.Buildings.Count)
@@ -2193,7 +2193,7 @@ namespace PanoramaBatch
                     BuildingIn b = p.S.Buildings[-1 - it.Index];
                     float3 dm = Dims(p, -1 - it.Index);
                     if (b.Shape != PanoramaShapes.House)
-                        PanoramaShapes.Paint(ref img, ref ft, ref ct, v, b.Shape, b.X, b.Z, f.Height(b.X, b.Z), dm.z, fog, (uint)(-it.Index));
+                        PanoramaShapes.Paint(ref img, ref ft, ref ct, v, b.Shape, b.X, b.Z, f.Height(b.X, b.Z), dm.z, fog, (uint)(-it.Index), Look);
                     else
                         PanoramaRules.PaintBuilding(ref img, ref ft, ref ct, v, b.X, b.Z, f.Height(b.X, b.Z), dm.x, dm.y, dm.z, b.AngleDeg, sun, fog, (uint)(-it.Index));
                 }
@@ -2262,7 +2262,7 @@ namespace PanoramaBatch
                     float3 b0 = PanoramaRules.Project(ref ft, ref ct, v, sp.P.x, sp.P.y, sp.G), b1 = PanoramaRules.Project(ref ft, ref ct, v, sp.P.x, sp.P.y, sp.Top);
                     if (!PointVisible(r, b0))
                         continue;
-                    float3 col = math.lerp(PanoramaRules.LiftSteel, PanoramaRules.Haze, FogOf(v, b0.z));
+                    float3 col = math.lerp(PanoramaRules.LiftSteel, Look.Haze, FogOf(v, b0.z));
                     PanoramaRules.PaintLine(ref img, v.Width, v.Height, b0.xy, b1.xy, col, 1.2f, 0.9f);
                 }
         }

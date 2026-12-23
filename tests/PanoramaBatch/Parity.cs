@@ -244,7 +244,7 @@ namespace PanoramaBatch
                 ms.Add(now - last);
                 last = now;
             }
-            var st = new PanoramaState { Framing = Renderer.Framing, Part = Part ? 1 : 0, Print = Print ? 1 : 0, AzDeg = az, Width = w, Height = h, AreaGiven = areaGiven, AreaSummit = areaSummit, AreaBase = areaBase, AreaLow = areaLow, AreaPeakA = peakA, AreaPeakB = peakB };
+            var st = new PanoramaState { Framing = Renderer.Framing, Style = Renderer.Look, Part = Part ? 1 : 0, Print = Print ? 1 : 0, AzDeg = az, Width = w, Height = h, AreaGiven = areaGiven, AreaSummit = areaSummit, AreaBase = areaBase, AreaLow = areaLow, AreaPeakA = peakA, AreaPeakB = peakB };
             if (float.IsNaN(az))
             {
                 st.AzDeg = 0f;   // T352f step 1: NaN = the game's pick (PanoramaWork.ScanAzimuth in the frame step)

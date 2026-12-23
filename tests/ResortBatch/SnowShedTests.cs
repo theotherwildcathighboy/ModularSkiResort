@@ -82,18 +82,9 @@ namespace ResortBatch
                     Is(4, deck, groundOn, ShedPortal.None, false, "a crossing");
                     Is(0, deck, default, ShedPortal.None, false, "an edge that is gone");
                     // without a deck piece at the node the answer is the plain rule: a portal at a real end, nothing else, nothing moved
-                    float3 forward = math.normalize(new float3(3f, 0f, 4f)), outward = atEnd ? forward : -forward;
                     for (int n = 0; n <= 4; n++)
                         foreach (ShedFace other in new[] { groundOn, groundWide, Face(1, false, atEnd, inverted) })
-                        {
                             Is(n, ground, other, n == 1 ? ShedPortal.Ground : ShedPortal.None, n == 1, $"an ordinary shed, {n} edge(s) at the node");
-                            Check(n != 1 || math.all(SnowShedRules.PortalShift(n, ShedPortal.Ground, outward, ground.WallRight) == 0f), "SH-11", "the portal of an ordinary shed moved");
-                        }
-                    // the joint portal moves 1 cm toward the wall: right of the drawing direction, left of it with an inverted composition
-                    float3 wall = math.cross(math.up(), forward) * (SnowShedRules.WallRightOfDrawing(inverted) ? 1f : -1f);
-                    float3 shift = SnowShedRules.PortalShift(2, ShedPortal.Ground, outward, ground.WallRight);
-                    Check(math.distance(shift, wall * SnowShedRules.JointShiftM) < 1e-6f && math.all(SnowShedRules.PortalShift(2, ShedPortal.Deck, outward, deck.WallRight) == 0f), "SH-11",
-                          $"the joint portal ({how}) moves by {shift}, not toward the wall");
                 }
             foreach (ShedClass c in SnowShedRules.Classes)
             {

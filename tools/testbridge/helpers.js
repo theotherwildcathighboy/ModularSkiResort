@@ -85,6 +85,7 @@ window.__TRIG_TABLE = {
   "skiResort.trailMapOpen": ["bool"],
   "skiResort.trailMapPanoFailed": [],
   "skiResort.trailMapReliefFailed": [],
+  "skiResort.trailMapStyle": ["int"],
   "skiResort.trailMapView": ["int"],
   "skiResort.uiError": ["string"],
   "skiResort.uiHello": ["int","string"],

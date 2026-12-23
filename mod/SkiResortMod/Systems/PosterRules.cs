@@ -318,6 +318,23 @@ namespace SkiResortMod.Systems
         public static void Tri(List<float> c, float2 a, float2 b, float2 d, float3 rgb) =>
             Cmd(c, OpTri, a.x, a.y, b.x, b.y, d.x, d.y, rgb.x, rgb.y, rgb.z);
 
+        /// <summary>The sheet's paper colors as the art style has them. The layouts are written in Classic's; the names on the painting, the trail
+        /// inks and the marks keep theirs.</summary>
+        public static void Dress(List<float> c, in PanoramaStyle look)
+        {
+            for (int at = 0; at + Stride <= c.Count; at += Stride)
+            {
+                int rgb = (int)c[at] switch { OpRect => 5, OpText => 8, OpLine => 6, OpDisc => 4, OpTri => 7, _ => 0 };
+                if (rgb == 0)
+                    continue;
+                var was = new float3(c[at + rgb], c[at + rgb + 1], c[at + rgb + 2]);
+                float3 now = was.Equals(PanoPaper) ? look.Paper : was.Equals(BandRule) ? look.Rule : was.Equals(BandTrack) ? look.Track : was.Equals(BandDim) ? look.Dim : was;
+                c[at + rgb] = now.x;
+                c[at + rgb + 1] = now.y;
+                c[at + rgb + 2] = now.z;
+            }
+        }
+
         /// <summary>A place badge (Pictos id) with its top-left corner at x, y and side px.</summary>
         public static void Picto(List<float> c, int id, float x, float y, float side) => Cmd(c, OpPicto, x, y, side, id);
 
