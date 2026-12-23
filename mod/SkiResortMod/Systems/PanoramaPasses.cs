@@ -972,11 +972,12 @@ namespace SkiResortMod.Systems
         public int Shows;
     }
 
-    /// <summary>A building: footprint center, size w x d and height (m), yaw (degrees, the renderer's convention), lodge 0/1.</summary>
+    /// <summary>A building: footprint center, size w x d and height (m), yaw (degrees, the renderer's convention), lodge 0/1, what is
+    /// painted (PanoramaShapes; its size is the painted one).</summary>
     public struct PanoBuilding
     {
         public float X, Z, W, D, H, AngleDeg;
-        public int Lodge;
+        public int Lodge, Shape;
     }
 
     /// <summary>A content point (Render.cs ContentPt): framing and visibility. Trail -1 = not a trail spine sample.</summary>
@@ -997,7 +998,8 @@ namespace SkiResortMod.Systems
         public int Lift, Top;
     }
 
-    /// <summary>A stroke item: depth, index (>= 0 tree, -1 - k building k, -1000 - k station k), its screen point.</summary>
+    /// <summary>A stroke item: depth, index (>= 0 a tree, -1 - k the building k, then the stations after the last building: any number of
+    /// buildings), its screen point.</summary>
     public struct PanoItem
     {
         public float D;
@@ -1077,8 +1079,8 @@ namespace SkiResortMod.Systems
 
         private static float Bilin(ref TF a, int cols, int rows, float gx, float gz)
         {
-            gx = gx < 0f ? 0f : gx > cols - 1.001f ? cols - 1.001f : gx;
-            gz = gz < 0f ? 0f : gz > rows - 1.001f ? rows - 1.001f : gz;
+            gx = gx > 0f ? math.min(gx, cols - 1.001f) : 0f;   // a NaN reads the edge, not outside the grid
+            gz = gz > 0f ? math.min(gz, rows - 1.001f) : 0f;
             int x0 = (int)gx, z0 = (int)gz;
             float tx = gx - x0, tz = gz - z0;
             int i = z0 * cols + x0;
@@ -1120,8 +1122,8 @@ namespace SkiResortMod.Systems
 
         private static float2 WaterBilin(ref TF a, int cols, int rows, float gx, float gz)
         {
-            gx = gx < 0f ? 0f : gx > cols - 1.001f ? cols - 1.001f : gx;
-            gz = gz < 0f ? 0f : gz > rows - 1.001f ? rows - 1.001f : gz;
+            gx = gx > 0f ? math.min(gx, cols - 1.001f) : 0f;   // a NaN reads the edge, not outside the grid
+            gz = gz > 0f ? math.min(gz, rows - 1.001f) : 0f;
             int x0 = (int)gx, z0 = (int)gz;
             int i = z0 * cols + x0;
             return PanoramaRules.WaterBilin(a.Get(i), a.Get(i + 1), a.Get(i + cols), a.Get(i + cols + 1), gx - x0, gz - z0);
@@ -1306,6 +1308,8 @@ namespace SkiResortMod.Systems
             for (int bi = 0; bi < Buildings.Count; bi++)
             {
                 PanoBuilding b = Buildings.Get(bi);
+                if (b.Shape != PanoramaShapes.House)
+                    continue;   // a landmark beside the trails does not move the frame
                 float2 bp = new float2(b.X, b.Z);
                 bool near = false;
                 for (int l = 0; l < Lifts.Count; l++)
@@ -1641,7 +1645,7 @@ namespace SkiResortMod.Systems
             for (int i = 0; i < n; i++)
             {
                 PanoBuilding b = Buildings.Get(i);
-                BlurF.Set(i, PanoramaRules.BuildingExaggeration(math.max(b.W, b.D), b.Lodge != 0));
+                BlurF.Set(i, b.Shape != PanoramaShapes.House ? 1f : PanoramaRules.BuildingExaggeration(math.max(b.W, b.D), b.Lodge != 0));
             }
             float stK = PanoramaRules.BuildingExaggeration(17f, false), stArea = 17f * 11f * stK * stK;
             for (int i = 0; i < n; i++)
@@ -1652,7 +1656,7 @@ namespace SkiResortMod.Systems
                 for (int j = 0; j < n; j++)
                 {
                     PanoBuilding o = Buildings.Get(j);
-                    if (j != i && math.distance(bp, new float2(o.X, o.Z)) < PanoramaRules.NeighborM)
+                    if (j != i && o.Shape == PanoramaShapes.House && math.distance(bp, new float2(o.X, o.Z)) < PanoramaRules.NeighborM)
                         Scratch.Add(o.W * o.D * BlurF.Get(j) * BlurF.Get(j));
                 }
                 for (int s = 0; s < Stations.Count; s++)
@@ -3233,7 +3237,7 @@ namespace SkiResortMod.Systems
                 PanoStation sn = Stations.Get(k);
                 float3 s = PanoramaRules.Project(ref FTab, ref CTab, v, sn.P.x, sn.P.y, F.Height(sn.P.x, sn.P.y));
                 if (PointVisible(v, s))
-                    Items.Add(new PanoItem { D = s.z, Index = -1000 - k, S = s });
+                    Items.Add(new PanoItem { D = s.z, Index = -1 - Buildings.Count - k, S = s });
             }
             SortItems();
             st.Items = Items.Count;
@@ -3250,20 +3254,23 @@ namespace SkiResortMod.Systems
                     PanoItem it = Items.Get(n);
                     if (it.Index >= 0)
                         continue;
-                    bool isB = it.Index > -1000;
+                    int bi = -1 - it.Index, sk = bi - Buildings.Count;
+                    bool isB = sk < 0;
+                    if (isB && Buildings.Get(bi).Shape != PanoramaShapes.House)
+                        continue;
                     float2 c;
                     float ang;
                     float3 dm;
                     if (isB)
                     {
-                        PanoBuilding b = Buildings.Get(-1 - it.Index);
+                        PanoBuilding b = Buildings.Get(bi);
                         c = new float2(b.X, b.Z);
                         ang = b.AngleDeg;
-                        dm = BuildingDims(-1 - it.Index);
+                        dm = BuildingDims(bi);
                     }
                     else
                     {
-                        PanoStation sn = Stations.Get(-1000 - it.Index);
+                        PanoStation sn = Stations.Get(sk);
                         c = sn.P;
                         ang = sn.AngDeg;
                         dm = StationDims;
@@ -3368,17 +3375,21 @@ namespace SkiResortMod.Systems
                             PanoramaRules.Haze, (uint)it.Index);
                     drawn++;
                 }
-                else if (it.Index > -1000)
+                else if (-1 - it.Index < Buildings.Count)
                 {
                     PanoBuilding b = Buildings.Get(-1 - it.Index);
                     float3 dm = BuildingDims(-1 - it.Index);
-                    PanoramaRules.PaintBuilding(ref Img, ref FTab, ref CTab, v, b.X, b.Z, F.Height(b.X, b.Z), dm.x, dm.y, dm.z, b.AngleDeg, sun, fog, (uint)(-it.Index));
+                    if (b.Shape != PanoramaShapes.House)
+                        PanoramaShapes.Paint(ref Img, ref FTab, ref CTab, v, b.Shape, b.X, b.Z, F.Height(b.X, b.Z), dm.z, fog, (uint)(-it.Index));
+                    else
+                        PanoramaRules.PaintBuilding(ref Img, ref FTab, ref CTab, v, b.X, b.Z, F.Height(b.X, b.Z), dm.x, dm.y, dm.z, b.AngleDeg, sun, fog, (uint)(-it.Index));
                 }
                 else
                 {
-                    PanoStation sn = Stations.Get(-1000 - it.Index);
+                    int k = -1 - it.Index - Buildings.Count;
+                    PanoStation sn = Stations.Get(k);
                     float3 dm = StationDims;
-                    PanoramaRules.PaintBuilding(ref Img, ref FTab, ref CTab, v, sn.P.x, sn.P.y, F.Height(sn.P.x, sn.P.y), dm.x, dm.y, dm.z, sn.AngDeg, sun, fog, (uint)(-it.Index));
+                    PanoramaRules.PaintBuilding(ref Img, ref FTab, ref CTab, v, sn.P.x, sn.P.y, F.Height(sn.P.x, sn.P.y), dm.x, dm.y, dm.z, sn.AngDeg, sun, fog, (uint)(1000 + k));
                 }
             }
             st.TreesDrawn = drawn;

@@ -150,7 +150,7 @@ type Game.City.Population struct 44f43669fb burst:r:SkiDaySystem m_Population:in
 type Game.City.StatisticType enum 9e2d610c2b Invalid=-1 Population=0 Money=1 Income=2 Expense=3 Trade=4 HouseholdWealth=5 HouseholdCount=6 ServiceWealth=7 ServiceCount=8 ServiceWorkers=9 ServiceMaxWorkers=10 ProcessingWealth=11 ProcessingCount=12 ProcessingWorkers=13 ProcessingMaxWorkers=14 Wellbeing=15 Health=16 WorkerCount=17 Unemployed=18 EducationCount=19 TouristCount=20 TouristIncome=21 LodgingUsed=22 LodgingTotal=23 DeathRate=24 CollectedMail=25 DeliveredMail=26 BirthRate=27 CitizensMovedIn=28 CitizensMovedAway=29 PassengerCountBus=30 PassengerCountSubway=31 PassengerCountTram=32 PassengerCountTrain=33 PassengerCountTaxi=34 PassengerCountAirplane=35 PassengerCountShip=36 CrimeRate=37 CityServiceWorkers=38 CityServiceMaxWorkers=39 OfficeWealth=40 OfficeCount=41 OfficeWorkers=42 OfficeMaxWorkers=43 ResidentialTaxableIncome=44 CommercialTaxableIncome=45 IndustrialTaxableIncome=46 OfficeTaxableIncome=47 CargoCountTruck=48 CargoCountTrain=49 CargoCountShip=50 CargoCountAirplane=51 SeniorWorkerInDemandPercentage=52 CrimeCount=53 EscapedArrestCount=54 AdultsCount=55 Age=56 WellbeingLevel=57 HealthLevel=58 HomelessCount=59 PassengerCountFerry=60 MovedAwayReason=61 Count=62
 type Game.Common.Applied struct eca5a7bf6d
 type Game.Common.BatchesUpdated struct b39801ce7b burst:w:SkiCustodyHeal
-type Game.Common.BoundsMask enum 47a3db94e4 burst:r:TrailSignSystem Debug=1 NormalLayers=2 PipelineLayer=4 SubPipelineLayer=8 WaterwayLayer=16 IsTree=32 OccupyZone=64 NotOverridden=128 NotWalkThrough=256 HasLot=512 AllLayers=30
+type Game.Common.BoundsMask enum 47a3db94e4 burst:r:PanoramaSystem,TrailSignSystem Debug=1 NormalLayers=2 PipelineLayer=4 SubPipelineLayer=8 WaterwayLayer=16 IsTree=32 OccupyZone=64 NotOverridden=128 NotWalkThrough=256 HasLot=512 AllLayers=30
 type Game.Common.CleanUpSystem class 22bcb5d99d
 type Game.Common.CollisionMask enum 2f5b69e20a OnGround=1 Overground=2 Underground=4 ExclusiveGround=8
 type Game.Common.Created struct f870e42a25
@@ -395,6 +395,7 @@ type Game.Prefabs.ActivityLocation class 0d0fe174db
 type Game.Prefabs.ActivityLocationElement struct c9649fec2a m_Prefab:Entity m_ActivityMask:ActivityMask m_ActivityFlags:ActivityFlags m_Position:float3 m_Rotation:quaternion m_PropID:AnimatedPropID
 type Game.Prefabs.ActivityMask struct f186f0acbd m_Mask:uint
 type Game.Prefabs.ActivityType enum 6b26f04cbc None=0 Standing=1 Walking=2 Running=3 BenchSitting=4 GroundSitting=5 GroundLaying=6 Selfies=7 Swimming=8 Flying=9 Enter=10 Exit=11 GarageSpot=12 Producing=13 Driving=14 PushUps=15 PullUps=16 SitUps=17 JumpingJacks=18 JumpingLunges=19 Squats=20 Mood=21 Yoga=22 Reading=23 Fishing=24 Biking=25 JoyRide=26 JoyRideSitting=27 WaitingAccess=28 ActivityExit=29
+type Game.Prefabs.AllowedWaterTypes enum df31d3461d None=0 Groundwater=1 SurfaceWater=2
 type Game.Prefabs.AmusementRideData struct 0596b3f17c burst:r:SkiDayLunchShareSystem m_RideDuration:float m_BoardingTime:float m_MinTimeBetweenStops:float m_RandomSeatsPerStop:int m_WalkInTime:float m_MaxQueueTime:float m_MinPassengers:int m_QueueCapacity:int m_SeatSource:AmusementRideSeatSource
 type Game.Prefabs.AmusementRideSeatSource enum d9f920adea burst:r:SkiDayLunchShareSystem Unset=0 PlacedCarts=1 GeneratedCart=2
 type Game.Prefabs.AnimatedPrefabSystem class f9794bd343
@@ -410,8 +411,10 @@ type Game.Prefabs.AreaInitializeSystem class 6ddf022b65
 type Game.Prefabs.AreaOutlineSettingsData struct 2acdaefb9c m_OutlineWidth:float m_OutlineHeightFalloff:float m_BorderLineWidth:float m_BorderDashedLineWidth:float m_NodeCircleRadius:float m_LineScaleCurve:AnimationCurve1 m_NodeCircleBaseScale:float m_NodeCircleGrowth:float
 type Game.Prefabs.AreaPrefab class 4e1984dcc4
 type Game.Prefabs.Attraction class ff41a5a3bf
+type Game.Prefabs.AttractionData struct 040b2ac461 m_Attractiveness:int
 type Game.Prefabs.AttractivenessParameterData struct c5ec827f70 m_ForestEffect:float m_ForestDistance:float m_ShoreEffect:float m_ShoreDistance:float m_HeightBonus:float3 m_AttractiveTemperature:float2 m_ExtremeTemperature:float2 m_TemperatureAffect:float2 m_RainEffectRange:float2 m_SnowEffectRange:float2 m_SnowRainExtremeAffect:float3
 type Game.Prefabs.AttractivenessParametersPrefab class 876b6a8906
+type Game.Prefabs.BatteryData struct 0b2605d5a8 m_Capacity:int m_PowerOutput:int
 type Game.Prefabs.BoneType enum 690e486481 None=0 LookAtDirection=1 WindTurbineRotation=2 WindSpeedRotation=3 RollingTire=4 SteeringTire=5 PoweredRotation=6 TrafficBarrierDirection=7 SuspensionMovement=8 SteeringRotation=9 SuspensionRotation=10 FixedRotation=11 FixedTire=12 DebugMovement=13 VehicleConnection=14 TrainBogie=15 RollingRotation=16 PropellerRotation=17 LookAtRotation=18 LookAtAim=19 PropellerAngle=20 PantographRotation=21 SteeringSuspension=22 LengthwiseLookAtRotation=23 WorkingRotation=24 OperatingRotation=25 TimeRotation=26 LookAtMovementX=27 LookAtMovementY=28 LookAtMovementZ=29 LookAtRotationSide=30 RotationXFromMovementY=31 ScaledMovement=32 LookAtAimForward=33 ScaledRotation=34 PlaybackLayer0=35 PlaybackLayer1=36 PlaybackLayer2=37 PlaybackLayer3=38 PlaybackLayer4=39 PlaybackLayer5=40 PlaybackLayer6=41 PlaybackLayer7=42 LengthwiseWorkingRotation=43
 type Game.Prefabs.BuildingConfigurationData struct fa10c776ef m_BuildingConditionIncrement:int3 m_BuildingConditionDecrement:int m_AbandonedBuildingLocalEffects:Entity m_AbandonedCollapsedBuildingLocalEffects:Entity m_AbandonedCollapsedNotification:Entity m_AbandonedNotification:Entity m_CondemnedNotification:Entity m_LevelUpNotification:Entity m_TurnedOffNotification:Entity m_ElectricityConnectionLane:Entity m_SewageConnectionLane:Entity m_WaterConnectionLane:Entity m_AbandonedDestroyDelay:uint m_HighRentNotification:Entity m_DefaultRenterBrand:Entity m_ConstructionSurface:Entity m_ConstructionBorder:Entity m_ConstructionObject:Entity m_CollapsedObject:Entity m_CollapseVFX:Entity m_CollapseSFX:Entity m_CollapseSFXDensity:float m_CollapsedSurface:Entity m_FireLoopSFX:Entity m_FireSpotSFX:Entity m_LevelingBuildingNotificationPrefab:Entity
 type Game.Prefabs.BuildingData struct 4dc7a131fc burst:r:TrailRibbonSystem m_LotSize:int2 m_Flags:BuildingFlags
@@ -441,6 +444,7 @@ type Game.Prefabs.ConsumptionData struct ec7135f74c m_Upkeep:int m_ElectricityCo
 type Game.Prefabs.CreatureData struct a173d7041c m_SupportedActivities:ActivityMask m_Gender:GenderMask
 type Game.Prefabs.DestructibleObjectData struct 191037be58 m_FireHazard:float m_StructuralIntegrity:float
 type Game.Prefabs.DisasterConfigurationData struct d8fad126d6 m_WeatherDamageNotificationPrefab:Entity m_WeatherDestroyedNotificationPrefab:Entity m_WaterDamageNotificationPrefab:Entity m_WaterDestroyedNotificationPrefab:Entity m_DestroyedNotificationPrefab:Entity m_FloodDamageRate:float m_EmergencyShelterDangerLevelExitProbability:AnimationCurve1 m_InoperableEmergencyShelterExitProbability:float
+type Game.Prefabs.DisasterFacilityData struct 74aa0d9e6d
 type Game.Prefabs.DistanceToleranceMultipliers struct 3a2b1c6dbb m_Short:float m_Normal:float m_Long:float
 type Game.Prefabs.DistrictPrefab class 673e80ceda
 type Game.Prefabs.EconomyParameterData struct 5bfb84efd5 burst:r:SkiDaySystem m_ExtractorCompanyExportMultiplier:float m_ProductionStatisticsLerpFactor:float m_Wage0:int m_Wage1:int m_Wage2:int m_Wage3:int m_Wage4:int m_CommuterWageMultiplier:float m_CompanyBankruptcyLimit:int m_ResidentialMinimumEarnings:int m_UnemploymentBenefit:int m_Pension:int m_FamilyAllowance:int m_NewHouseholdStartMoney:int m_MoveOutIncomeToRentRatio:float m_MinFreeResidentialProperties:int m_ResourceConsumptionMultiplier:float2 m_ResourceConsumptionPerCitizen:float m_TouristConsumptionMultiplier:float m_TouristInitialWealthRange:int m_TouristInitialWealthOffset:int m_WorkDayStart:float m_WorkDayEnd:float m_IndustrialEfficiency:float m_CommercialEfficiency:float m_ExtractorProductionEfficiency:float m_OfficeResourceConsumedPerIndustrialUnit:int m_TrafficReduction:float m_InPersonShoppingScale:float m_InPersonShoppingOffset:float m_OnlineShoppingAvailabilitySpread:float m_MaxCitySpecializationBonus:float m_ResourceProductionCoefficient:int m_LandValueModifier:float3 m_RentPriceBuildingZoneTypeBase:float3 m_MixedBuildingCompanyRentPercentage:float m_ResidentialUpkeepLevelExponent:float m_CommercialUpkeepLevelExponent:float m_IndustrialUpkeepLevelExponent:float m_PerOfficeResourceNeededForIndustrial:int m_UnemploymentAllowanceMaxDays:float m_ShopPossibilityIncreaseDivider:int m_CityServiceWageAdjustment:float m_TouristTravelSpendMultiplier:float m_PlayerStartMoney:int m_BuildRefundPercentage:float3 m_BuildRefundTimeRange:float3 m_RelocationCostMultiplier:float m_RoadRefundPercentage:float3 m_RoadRefundTimeRange:float3 m_TreeCostMultipliers:int3 m_MapTileUpkeepCostMultiplier:AnimationCurve1 m_LoanMinMaxInterestRate:float2 m_ProfitabilityRange:int2
@@ -455,6 +459,8 @@ type Game.Prefabs.Effects.SFX class afd0032fa5
 type Game.Prefabs.ElectricityConnection class db853f4bce
 type Game.Prefabs.ElectricityConnectionData struct 0c5e470775 m_Capacity:int m_Direction:FlowDirection m_Voltage:ElectricityConnection.Voltage m_CompositionAll:CompositionFlags m_CompositionAny:CompositionFlags m_CompositionNone:CompositionFlags
 type Game.Prefabs.ElectricityParameterData struct 44301c37e3 m_InitialBatteryCharge:float m_TemperatureConsumptionMultiplier:AnimationCurve1 m_CloudinessSolarPenalty:float m_ElectricityServicePrefab:Entity m_ElectricityNotificationPrefab:Entity m_LowVoltageNotConnectedPrefab:Entity m_HighVoltageNotConnectedPrefab:Entity m_BottleneckNotificationPrefab:Entity m_BuildingBottleneckNotificationPrefab:Entity m_NotEnoughProductionNotificationPrefab:Entity m_TransformerNotificationPrefab:Entity m_NotEnoughConnectedNotificationPrefab:Entity m_BatteryEmptyNotificationPrefab:Entity m_ElectricityAssetMenuPrefab:Entity
+type Game.Prefabs.ExtractorFacilityData struct 12ddda0960 m_RotationRange:Bounds1 m_HeightOffset:Bounds1 m_Requirements:ExtractorRequirementFlags
+type Game.Prefabs.ExtractorRequirementFlags enum 5956b384de None=0 RouteConnect=1 NetConnect=2
 type Game.Prefabs.FencePrefab class 9879a86417
 type Game.Prefabs.FireConfigurationData struct 7e8848c87c m_FireNotificationPrefab:Entity m_BurnedDownNotificationPrefab:Entity m_DefaultStructuralIntegrity:float m_BuildingStructuralIntegrity:float m_StructuralIntegrityLevel1:float m_StructuralIntegrityLevel2:float m_StructuralIntegrityLevel3:float m_StructuralIntegrityLevel4:float m_StructuralIntegrityLevel5:float m_ResponseTimeRange:Bounds1 m_TelecomResponseTimeModifier:float m_DarknessResponseTimeModifier:float m_DeathRateOfFireAccident:float
 type Game.Prefabs.GarbageParameterData struct 7e7f6bfdc4 m_GarbageServicePrefab:Entity m_GarbageNotificationPrefab:Entity m_FacilityFullNotificationPrefab:Entity m_HomelessGarbageProduce:int m_CollectionGarbageLimit:int m_RequestGarbageLimit:int m_WarningGarbageLimit:int m_MaxGarbageAccumulation:int m_BuildingLevelBalance:float m_EducationBalance:float m_HappinessEffectBaseline:int m_HappinessEffectStep:int m_AdaptiveCollectionMargin:float
@@ -524,6 +530,7 @@ type Game.Prefabs.PlaceholderObjectElement struct 6e29bfe4f0 m_Object:Entity
 type Game.Prefabs.PolicyData struct 5c816eb40c m_Visibility:int
 type Game.Prefabs.PowerLineData struct d0f2125324 burst:r:TrailSignSystem
 type Game.Prefabs.PowerLinePrefab class dc12fe4361
+type Game.Prefabs.PowerPlantData struct 877ccc2fa8 m_ElectricityProduction:int
 type Game.Prefabs.PrefabBase class 5e8b147f2a
 type Game.Prefabs.PrefabData struct d85a0fd8be burst:r:SkiCustodyHeal m_Index:int
 type Game.Prefabs.PrefabID struct d53d67aee4 m_Type:string m_Name:string m_Hash:Hash128
@@ -554,6 +561,7 @@ type Game.Prefabs.ServiceObject class 2600f3c72c
 type Game.Prefabs.ServiceObjectData struct 5c3d284c9a m_Service:Entity
 type Game.Prefabs.ServiceUpgradeData struct 947a9de965 m_UpgradeCost:uint m_XPReward:int m_MaxPlacementOffset:int m_MaxPlacementDistance:float m_ForbidMultiple:bool
 type Game.Prefabs.ServiceUpkeepData struct 2cd3472c41 m_Upkeep:ResourceStack m_ScaleWithUsage:bool
+type Game.Prefabs.SewageOutletData struct f2ad9bd252 m_Capacity:int m_Purification:float
 type Game.Prefabs.SignatureBuildingData struct 3bd555fe16
 type Game.Prefabs.SpawnLocationData struct b2ae49b244 m_ConnectionType:RouteConnectionType m_ActivityMask:ActivityMask m_TrackTypes:TrackTypes m_RoadTypes:RoadTypes m_RequireAuthorization:bool m_HangaroundOnLane:bool
 type Game.Prefabs.SpawnableBuildingData struct b11ef6bba0 m_ZonePrefab:Entity m_Level:byte
@@ -571,6 +579,7 @@ type Game.Prefabs.SurfaceData struct ecdda11976
 type Game.Prefabs.SurfacePrefab class cd5a3227a6
 type Game.Prefabs.TaxiwayData struct d29fe60af9 m_SpeedLimit:float m_Flags:TaxiwayFlags
 type Game.Prefabs.TaxiwayFlags enum b940614bbc Runway=1 Airspace=2
+type Game.Prefabs.TelecomFacilityData struct 4489e655c8 m_Range:float m_NetworkCapacity:float m_PenetrateTerrain:bool
 type Game.Prefabs.TerrainComposition struct cdaa4110fe m_WidthOffset:float2 m_ClipHeightOffset:float2 m_MinHeightOffset:float3 m_MaxHeightOffset:float3
 type Game.Prefabs.ThemePrefab class c18c0532da
 type Game.Prefabs.ToolErrorData struct 3488cdeabc m_Error:ErrorType m_Flags:ToolErrorFlags
@@ -583,6 +592,7 @@ type Game.Prefabs.TrafficConfigurationData struct 0cfa665f20 m_BottleneckNotific
 type Game.Prefabs.TrainData struct 0ad4a6b307 m_TrackType:TrackTypes m_EnergyType:EnergyTypes m_TrainFlags:TrainFlags m_MaxSpeed:float m_Acceleration:float m_Braking:float m_Turning:float2 m_BogieOffsets:float2 m_AttachOffsets:float2
 type Game.Prefabs.TrainFlags enum 490ac735a7 MultiUnit=1 Pantograph=2
 type Game.Prefabs.TransformPrefab class 7cfaf70756
+type Game.Prefabs.TransformerData struct 0897600fda
 type Game.Prefabs.TransportStopData struct 85e55eedc1 burst:r:PanoramaSystem m_ComfortFactor:float m_LoadingFactor:float m_AccessDistance:float m_BoardingTime:float m_TransportType:TransportType m_PassengerTransport:bool m_CargoTransport:bool
 type Game.Prefabs.TransportType enum efcb4a1e1f burst:r:SkiCoachSystem None=-1 Bus=0 Train=1 Taxi=2 Tram=3 Ship=4 Post=5 Helicopter=6 Airplane=7 Subway=8 Rocket=9 Work=10 Ferry=11 Bicycle=12 Car=13 Count=14
 type Game.Prefabs.TransportVehicleSelectData struct df21f57855 m_PrefabChunks:NativeList<ArchetypeChunk> m_RequirementData:VehicleSelectRequirementData m_EntityType:EntityTypeHandle m_PublicTransportVehicleType:ComponentTypeHandle<PublicTransportVehicleData> m_CargoTransportVehicleType:ComponentTypeHandle<CargoTransportVehicleData> m_TrainType:ComponentTypeHandle<TrainData> m_TrainEngineType:ComponentTypeHandle<TrainEngineData> m_TrainCarriageType:ComponentTypeHandle<TrainCarriageData> m_MultipleUnitTrainType:ComponentTypeHandle<MultipleUnitTrainData> m_TaxiType:ComponentTypeHandle<TaxiData> m_CarType:ComponentTypeHandle<CarData> m_AircraftType:ComponentTypeHandle<AircraftData> m_AirplaneType:ComponentTypeHandle<AirplaneData> m_HelicopterType:ComponentTypeHandle<HelicopterData> m_WatercraftType:ComponentTypeHandle<WatercraftData> m_ObjectData:ComponentLookup<ObjectData> m_MovingObjectData:ComponentLookup<MovingObjectData> m_TrainObjectData:ComponentLookup<TrainObjectData> m_PublicTransportVehicleData:ComponentLookup<PublicTransportVehicleData> m_CargoTransportVehicleData:ComponentLookup<CargoTransportVehicleData> m_VehicleCarriages:BufferLookup<VehicleCarriageElement>
@@ -602,7 +612,10 @@ type Game.Prefabs.VehicleSelectRequirementData struct e40ea4c8a4 m_LockedType:Co
 type Game.Prefabs.VisitLocationData struct 5da0be0b85 burst:r:SkiDayLunchShareSystem m_Capacity:int
 type Game.Prefabs.VisitorNotificationParameterData struct 4372e115b6 m_CrowdedNotificationPrefab:Entity m_NoVisitorsNotificationPrefab:Entity m_CrowdedLimit:float m_CrowdedClearLimit:float m_OccupancySmoothing:float m_NoVisitorsDelayDays:float m_ActiveHoursStart:float m_ActiveHoursEnd:float
 type Game.Prefabs.WaterPipeParameterData struct d0a43c284d m_WaterService:Entity m_WaterNotification:Entity m_DirtyWaterNotification:Entity m_SewageNotification:Entity m_WaterPipeNotConnectedNotification:Entity m_SewagePipeNotConnectedNotification:Entity m_NotEnoughWaterCapacityNotification:Entity m_NotEnoughSewageCapacityNotification:Entity m_NotEnoughGroundwaterNotification:Entity m_NotEnoughSurfaceWaterNotification:Entity m_DirtyWaterPumpNotification:Entity m_WaterAndSewageAssetMenuPrefab:Entity m_GroundwaterReplenish:float m_GroundwaterPurification:int m_GroundwaterUsageMultiplier:float m_GroundwaterPumpEffectiveAmount:float m_SurfaceWaterUsageMultiplier:float m_SurfaceWaterPumpEffectiveDepth:float m_MaxToleratedPollution:float m_WaterPipePollutionSpreadInterval:int m_StaleWaterPipePurification:float
+type Game.Prefabs.WaterPumpingStationData struct cdf1ab9ddb m_Types:AllowedWaterTypes m_Capacity:int m_Purification:float
+type Game.Prefabs.WaterTowerData struct 940f24971b
 type Game.Prefabs.WeatherObject class 63b7222be1
+type Game.Prefabs.WindPoweredData struct 75c7437ffd m_MaximumWind:float m_Production:int
 type Game.Prefabs.WorkProviderParameterData struct e4280ec99a m_UneducatedNotificationPrefab:Entity m_EducatedNotificationPrefab:Entity m_UneducatedNotificationDelay:short m_EducatedNotificationDelay:short m_UneducatedNotificationLimit:float m_EducatedNotificationLimit:float m_SeniorEmployeeLevel:int
 type Game.Prefabs.Workplace class 0d036f0337
 type Game.Prefabs.WorkplaceComplexity enum 12425ebea9 Manual=0 Simple=1 Complex=2 Hitech=3

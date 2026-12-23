@@ -43,7 +43,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The contract number (bindings.ts HUB_CONTRACT). Bump both together whenever a binding, trigger, field or meaning
         /// changes (Engine notes: Near HubContract lists what each number appended).</summary>
-        public const int HubContract = 111;   // Engine notes: EngineNotes/SkiResortHubUISystem.md (Near HubContract) lists what each number appended
+        public const int HubContract = 112;   // Engine notes: EngineNotes/SkiResortHubUISystem.md (Near HubContract) lists what each number appended
 
         /// <summary>The `contract` value the UI reads as "C# absent" (bindings.ts CONTRACT_ABSENT). Pushed after the one-shot "!!!"
         /// until the next load: the UI then shows its "not connected" notice instead of launchers that do nothing.</summary>
@@ -1074,7 +1074,7 @@ namespace SkiResortMod.Systems
                 m_ActiveItem = -1;
                 m_SelectedResort = Entity.Null;   // rule 1: Null at load
                 m_TrailMapOpen = false;           // the trail map starts closed
-                m_MapSignature = long.MinValue;
+                ResetMap();                       // no row of the last city under this one's name
                 m_ShadeSize = float.NaN;
                 m_SelectedBinding.Update(Entity.Null);
                 m_SignBaselineSet = false;
@@ -3354,6 +3354,8 @@ namespace SkiResortMod.Systems
                           MergeCardNeedsStats() ||                           // a merged building's card names its area
                           TrailMapNeedsStats;                                // the open trail map draws the stats rows
             m_Catalog.Demand = demand;   // catalog and stats follow every panel binding
+            if (demand)
+                m_Attractiveness?.AskLinksForHub();
             m_Stats.Demand = demand;
 
             PushArray(m_ResortsPush, resortsActive, m_Stats.ResortsRevision, m_Stats.ResortCount);
@@ -3885,6 +3887,8 @@ namespace SkiResortMod.Systems
                 writer.Write(Fin(r.LiftLengthM));
                 writer.PropertyName("capacityPerHour");
                 writer.Write(Fin(r.CapacityPerHour));
+                writer.PropertyName("ratedPerHour");
+                writer.Write(Fin(r.RatedPerHour));
                 writer.TypeEnd();
             }
             writer.ArrayEnd();

@@ -849,6 +849,15 @@ namespace PanoramaBatch
         /// rounding (half a unit per row), a lift without a rider shows a dash, and the type text carries the seat count.</summary>
         public static void CapTests(Scene scene, Action<bool, string, string> check)
         {
+            // the poster's stats and its trail table: length, top, bottom. The second row is a cat track: longer and higher than any piste.
+            var rows = new List<float3> { new float3(1290f, 905.9f, 560f), new float3(2250f, 907.1f, 536.8f), new float3(float.NaN) };
+            const float ft = DisplayUnits.FeetPerMeter;
+            float summit = PosterRules.SummitOf(905.9f, rows), vertical = PosterRules.VerticalOf(summit, 536.767f, ft);
+            string F(float m) => DisplayUnits.HeightText(m, true);
+            check(summit == 907.1f && PosterRules.LongestOf(rows) == 2250f && float.IsNaN(PosterRules.SummitOf(float.NaN, rows)) && PosterRules.LongestOf(new List<float3>()) == -1f,
+                "PT-facts", $"the summit is no lower than a listed trail's top and the longest trail is the table's ({F(summit)}, {PosterRules.LongestOf(rows)} m)");
+            check(math.round(vertical * ft) == math.round(summit * ft) - math.round(536.767f * ft) && PosterRules.VerticalOf(float.NaN, 500f, ft) == -1f, "PT-facts",
+                $"the printed vertical is the printed summit minus the printed base ({F(summit)} - {F(536.767f)} = {F(vertical)})");
             PosterRules.Facts fx = FactsOf(scene, Field.Of(scene.Main, scene.Back), out _, out _);
             PosterRules.BandLayout b = PosterRules.PlanBand(fx, PosterRules.PosterW);
             double sum = 0;

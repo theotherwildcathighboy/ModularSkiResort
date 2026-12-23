@@ -93,12 +93,14 @@ namespace SkiResortMod.Systems
         private readonly double[] m_XWorstMs = new double[3];
         private readonly string[] m_XWorstAt = new string[3];
         private long m_XManaged0, m_XReserved0, m_XMonoHeap0;
-        /// <summary>Exports saved in this process. The first may grow the Unity reserve once. A later export that grows it by more than
+        /// <summary>Exports saved in this process (the log's number).</summary>
+        private static int s_XSaved;
+        /// <summary>Exports saved in this city. The first may grow the Unity reserve once. A later export that grows it by more than
         /// ExportReserveGrowthMb warns only when the export before it grew it too (PosterRules.ReserveStreak).</summary>
-        private static int s_XSaved, s_XGrowStreak;
-        /// <summary>The highest reserve any earlier export ended with. The guard measures a rise above it (PosterRules.ReserveRiseMb): a leak
-        /// climbs on every export, a trim and re-reserve does not.</summary>
-        private static long s_XReserveHigh;
+        private int m_XSavedHere, m_XGrowStreak;
+        /// <summary>The highest reserve an earlier export of this city ended with. The guard measures a rise above it (PosterRules.ReserveRiseMb):
+        /// a leak climbs on every export, a trim and re-reserve does not. A load starts again: a larger city reserves more on its own.</summary>
+        private long m_XReserveHigh;
         internal const int ExportReserveGrowthMb = 8;
 
         internal bool ExportBusyNow => m_XStep != XStep.Idle;
@@ -330,13 +332,14 @@ namespace SkiResortMod.Systems
             m_XSplit = null;
             long reserved = UnityEngine.Profiling.Profiler.GetTotalReservedMemoryLong(), monoHeap = UnityEngine.Profiling.Profiler.GetMonoHeapSizeLong();
             s_XSaved++;
+            m_XSavedHere++;
             Mod.Log.Info(CostLine(x, s, reserved, monoHeap));
-            double grewMb = PosterRules.ReserveRiseMb(reserved, s_XReserveHigh);
-            s_XReserveHigh = math.max(s_XReserveHigh, reserved);
-            s_XGrowStreak = PosterRules.ReserveStreak(s_XSaved, grewMb, s_XGrowStreak, ExportReserveGrowthMb);
-            if (PosterRules.ReserveWarn(s_XGrowStreak))
+            double grewMb = PosterRules.ReserveRiseMb(reserved, m_XReserveHigh);
+            m_XReserveHigh = math.max(m_XReserveHigh, reserved);
+            m_XGrowStreak = PosterRules.ReserveStreak(m_XSavedHere, grewMb, m_XGrowStreak, ExportReserveGrowthMb);
+            if (PosterRules.ReserveWarn(m_XGrowStreak))
                 Mod.Log.Warn(FormattableString.Invariant(
-                    $"{Tag} [export] Unity reserved memory ended {grewMb:F0} MB above the highest end of the exports before (export {s_XSaved} of this game), {s_XGrowStreak} exports in a row (a leak climbs on every export; limit {ExportReserveGrowthMb} MB). Native buffers left: {x.Held}"));
+                    $"{Tag} [export] Unity reserved memory ended {grewMb:F0} MB above the highest end of this city's exports before (export {m_XSavedHere} of this load), {m_XGrowStreak} exports in a row (a leak climbs on every export; limit {ExportReserveGrowthMb} MB). Native buffers left: {x.Held}"));
         }
 
         /// <summary>The [cost] [export] line: the file, the sheet's thread, the export's three worst frames with what ran then, the GC and the buffers

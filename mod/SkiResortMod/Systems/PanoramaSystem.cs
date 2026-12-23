@@ -214,6 +214,36 @@ namespace SkiResortMod.Systems
             }
         }
 
+        /// <summary>The trees of the box and the buildings the map reads (PanoramaReach), told apart by the search tree's own mask
+        /// (SearchSystem.cs:121-135; every building prefab has HasLot, BuildingInitializeSystem.cs:875): no component of a street lamp, a
+        /// parked car or a far house is read.</summary>
+        private struct ObjectCollector : INativeQuadTreeIterator<Entity, QuadTreeBoundsXZ>, IUnsafeQuadTreeIterator<Entity, QuadTreeBoundsXZ>
+        {
+            public Bounds2 Box;
+            public PanoGrid Main;
+            public int2 Cells;
+            public PanoLF Grid, LotM;   // the resort's distance grid; the distance of each entry of Lots
+            public NativeList<Entity> Trees, Lots;
+
+            public bool Intersect(QuadTreeBoundsXZ bounds) => MathUtils.Intersect(bounds.m_Bounds.xz, Box);
+
+            public void Iterate(QuadTreeBoundsXZ bounds, Entity entity)
+            {
+                if ((bounds.m_Mask & (BoundsMask.IsTree | BoundsMask.HasLot)) == 0 || !MathUtils.Intersect(bounds.m_Bounds.xz, Box))
+                    return;
+                if ((bounds.m_Mask & BoundsMask.IsTree) != 0)
+                {
+                    Trees.Add(entity);
+                    return;
+                }
+                float far = PanoramaReach.Distance(ref Grid, Main, Cells, MathUtils.Center(bounds.m_Bounds.xz));
+                if (!PanoramaReach.Reads(far, math.cmax(MathUtils.Size(bounds.m_Bounds.xz))))
+                    return;
+                Lots.Add(entity);
+                LotM.Add(far);
+            }
+        }
+
         /// <summary>Collects the static objects in the box (the static tree holds no Temp, SearchSystem.cs:344-358).</summary>
         [BurstCompile]
         private struct SnapshotJob : IJob
@@ -224,6 +254,7 @@ namespace SkiResortMod.Systems
             [ReadOnly] public ComponentLookup<PrefabRef> Prefabs;
             [ReadOnly] public ComponentLookup<Game.Buildings.Building> Buildings;
             [ReadOnly] public ComponentLookup<ObjectGeometryData> Geometry;
+            [ReadOnly] public NativeParallelHashMap<Entity, int> Traits;
             [ReadOnly] public NativeParallelHashMap<Entity, PanoTreePrefab> TreePrefabs;
             [ReadOnly] public NativeParallelHashSet<Entity> Lodges;
             // The major roads (the net search tree holds no Temp either, Game.Net.SearchSystem queries)
@@ -236,18 +267,47 @@ namespace SkiResortMod.Systems
             [ReadOnly] public ComponentLookup<Game.Net.Aggregated> Aggregated;
             [ReadOnly] public NativeArray<PanoLift> Lifts;
             public NativeList<float> OutRoadAggs;
+            // The trails (their points) and the resort's places: the anchors of the building search (PanoramaReach)
+            [ReadOnly] public NativeArray<PanoTrail> Trails;
+            [ReadOnly] public NativeArray<float2> Pts;
+            [ReadOnly] public NativeArray<float> Places;
             public PanoGrid Main;
             public NativeList<PanoTree> OutTrees;
             public NativeList<PanoBuilding> OutBuildings;
             public NativeList<float> OutRoads;
+
+            /// <summary>The trees of the box and the nearest buildings of the resort.</summary>
+            private void CollectBuildings(ref PanoAI<PanoLift> lifts, out ObjectCollector c)
+            {
+                var trails = new PanoAI<PanoTrail> { A = Trails };
+                var pts = new PanoAI<float2> { A = Pts };
+                var places = new PanoLF { L = new NativeList<float>(Places.Length + 1, Allocator.Temp) };
+                places.L.AddRange(Places);
+                c = new ObjectCollector
+                {
+                    Box = new Bounds2(new float2(Main.MinX, Main.MinZ), new float2(Main.MaxX, Main.MaxZ)), Main = Main, Cells = PanoramaReach.Size(Main),
+                    Grid = new PanoLF { L = new NativeList<float>(4096, Allocator.Temp) }, LotM = new PanoLF { L = new NativeList<float>(1024, Allocator.Temp) },
+                    Trees = new NativeList<Entity>(8192, Allocator.Temp), Lots = new NativeList<Entity>(1024, Allocator.Temp),
+                };
+                PanoramaReach.Fill(ref c.Grid, Main, ref trails, ref pts, ref lifts, ref places);
+                Search.Iterate(ref c);
+                PanoramaReach.Nearest(ref c.LotM, PanoramaReach.MostBuildings);
+                int kept = 0;
+                for (int i = 0; i < c.Lots.Length; i++)
+                    if (c.LotM.Get(i) > 0.5f)
+                        c.Lots[kept++] = c.Lots[i];
+                c.Lots.ResizeUninitialized(kept);
+            }
 
             public void Execute()
             {
                 OutTrees.Clear();
                 OutBuildings.Clear();
                 var found = new NativeList<Entity>(1024, Allocator.Temp);
-                var it = new XzBoxCollector(new Bounds2(new float2(Main.MinX, Main.MinZ), new float2(Main.MaxX, Main.MaxZ)), found);
-                Search.Iterate(ref it);
+                var lifts = new PanoAI<PanoLift> { A = Lifts };
+                CollectBuildings(ref lifts, out ObjectCollector objects);
+                found.AddRange(objects.Trees.AsArray());
+                found.AddRange(objects.Lots.AsArray());
                 for (int i = 0; i < found.Length; i++)
                 {
                     Entity e = found[i];
@@ -275,18 +335,22 @@ namespace SkiResortMod.Systems
                     float w = g.m_Bounds.max.x - g.m_Bounds.min.x, d = g.m_Bounds.max.z - g.m_Bounds.min.z, h = g.m_Size.y;
                     if (h < 2f || !(w > 0f) || !(d > 0f))
                         continue;   // flat items (parking lots, placeholders) are not buildings in the painting
-                    float3 c = p + math.rotate(tf.m_Rotation, new float3(MathUtils.Center(g.m_Bounds).x, 0f, MathUtils.Center(g.m_Bounds).z));
+                    int shape = PanoramaShapes.Of(Traits.TryGetValue(pr.m_Prefab, out int traits) ? traits : 0, w, d, h);
+                    if (shape == PanoramaShapes.None)
+                        continue;
+                    PanoramaShapes.Size(shape, ref w, ref d, ref h);
+                    float3 c = shape != PanoramaShapes.House ? p : p + math.rotate(tf.m_Rotation, new float3(MathUtils.Center(g.m_Bounds).x, 0f, MathUtils.Center(g.m_Bounds).z));
                     float ang = math.degrees(2f * math.atan2(tf.m_Rotation.value.y, tf.m_Rotation.value.w));
-                    OutBuildings.Add(new PanoBuilding { X = c.x, Z = c.z, W = w, D = d, H = h, AngleDeg = ang, Lodge = Lodges.Contains(pr.m_Prefab) ? 1 : 0 });
+                    OutBuildings.Add(new PanoBuilding { X = c.x, Z = c.z, W = w, D = d, H = h, AngleDeg = ang, Lodge = Lodges.Contains(pr.m_Prefab) ? 1 : 0, Shape = shape });
                 }
                 found.Clear();
+                var it = new XzBoxCollector(new Bounds2(new float2(Main.MinX, Main.MinZ), new float2(Main.MaxX, Main.MaxZ)), found);
                 // Every road edge of the box is a candidate (a small one only within PanoramaRoads.AccessReachM of the base anchor);
                 // PanoramaRoads.SelectRoads keeps the major roads and highways, the small roads near the resort and the access road, and joins
                 // the edges of one named road into one record (the host runs the same function on its scene)
                 OutRoads.Clear();
                 OutRoadAggs.Clear();
                 var anchors = new PanoLF { L = new NativeList<float>(64, Allocator.Temp) };
-                var lifts = new PanoAI<PanoLift> { A = Lifts };
                 var buildings = new PanoLI<PanoBuilding> { L = OutBuildings };
                 PanoramaRoads.Anchors(ref lifts, ref buildings, ref anchors);
                 bool hasBase = PanoramaRoads.BaseAnchor(ref lifts, ref buildings, out float2 baseAt);
@@ -409,6 +473,8 @@ namespace SkiResortMod.Systems
 
         private NativeParallelHashMap<Entity, PanoTreePrefab> m_TreePrefabs;
         private NativeParallelHashSet<Entity> m_Lodges;
+        private NativeParallelHashMap<Entity, int> m_Traits;   // PanoramaShapes bits of the building prefabs that may be no houses
+        private EntityQuery m_TraitQuery;
         private bool m_PrefabsRead;
         private readonly ViewMemory m_Views = new ViewMemory();
 
@@ -565,6 +631,17 @@ namespace SkiResortMod.Systems
             m_PrefabSystem = World.GetOrCreateSystemManaged<PrefabSystem>();
             m_NameSystem = World.GetOrCreateSystemManaged<Game.UI.NameSystem>();
             m_TreePrefabQuery = GetEntityQuery(ComponentType.ReadOnly<TreeData>(), ComponentType.ReadOnly<PrefabData>());
+            m_TraitQuery = GetEntityQuery(new EntityQueryDesc
+            {
+                All = new[] { ComponentType.ReadOnly<BuildingData>(), ComponentType.ReadOnly<PrefabData>() },
+                Any = new[]
+                {
+                    ComponentType.ReadOnly<WindPoweredData>(), ComponentType.ReadOnly<WaterTowerData>(), ComponentType.ReadOnly<TelecomFacilityData>(), ComponentType.ReadOnly<DisasterFacilityData>(),
+                    ComponentType.ReadOnly<PowerPlantData>(), ComponentType.ReadOnly<Game.Prefabs.TransformerData>(), ComponentType.ReadOnly<BatteryData>(), ComponentType.ReadOnly<ExtractorFacilityData>(),
+                    ComponentType.ReadOnly<WaterPumpingStationData>(), ComponentType.ReadOnly<SewageOutletData>(), ComponentType.ReadOnly<PlaceholderBuildingData>(), ComponentType.ReadOnly<ParkData>(),
+                    ComponentType.ReadOnly<AttractionData>(),
+                },
+            });
             // Job reflection data and JIT before the first Schedule (the SkiLodgeParkingSystem precedent). Schedules nothing.
             IJobParallelForExtensions.EarlyJobInit<HeightsJob>();
             IJobExtensions.EarlyJobInit<SnapshotJob>();
@@ -586,6 +663,8 @@ namespace SkiResortMod.Systems
             Sweep(wait: true);
             ResetHub();
             CancelExport();   // an export of the last city stops with it
+            m_XSavedHere = m_XGrowStreak = 0;
+            m_XReserveHigh = 0;
             ExportStatus = ExportIdle;
             ExportFile = ExportTrails = "";
             ExportRevision++;
@@ -599,8 +678,10 @@ namespace SkiResortMod.Systems
         protected override void OnGameLoadingComplete(Purpose purpose, GameMode mode)
         {
             base.OnGameLoadingComplete(purpose, mode);
-            if (mode.IsGame())
-                ResolveRestroomPrefabs();   // The restroom line at every load, map opened or not
+            if (!mode.IsGame())
+                return;
+            ResolveRestroomPrefabs();   // The restroom line at every load, map opened or not
+            Rehearse();
         }
 
         protected override void OnDestroy()
@@ -612,6 +693,7 @@ namespace SkiResortMod.Systems
             DestroyHub();
             if (m_TreePrefabs.IsCreated) m_TreePrefabs.Dispose();
             if (m_Lodges.IsCreated) m_Lodges.Dispose();
+            if (m_Traits.IsCreated) m_Traits.Dispose();
             DisposePlaces();
             base.OnDestroy();
         }
@@ -800,6 +882,7 @@ namespace SkiResortMod.Systems
                 Prefabs = GetComponentLookup<PrefabRef>(true),
                 Buildings = GetComponentLookup<Game.Buildings.Building>(true),
                 Geometry = GetComponentLookup<ObjectGeometryData>(true),
+                Traits = m_Traits,
                 TreePrefabs = m_TreePrefabs,
                 Lodges = m_Lodges,
                 NetSearch = netSearch,
@@ -809,6 +892,9 @@ namespace SkiResortMod.Systems
                 NetGeometry = GetComponentLookup<NetGeometryData>(true),
                 Aggregated = GetComponentLookup<Game.Net.Aggregated>(true),
                 Lifts = l.Lifts.L.AsArray(),
+                Trails = l.Trails.L.AsArray(),
+                Pts = l.Pts.L.AsArray(),
+                Places = l.Places.L.AsArray(),
                 OutRoadAggs = l.RoadAggs.L,
                 Main = l.F.MG,
                 OutTrees = l.InTrees.L,
@@ -1017,7 +1103,37 @@ namespace SkiResortMod.Systems
                     m_Lodges.Add(e);
             }
             ReadPlacePrefabs(catalog);
-            Mod.Log.Info($"{Tag} prefabs: {m_TreePrefabs.Count()} tree kinds ({conifers} conifer), {m_Lodges.Count()} lodge kinds");
+            ReadTraits(catalog);
+            Mod.Log.Info($"{Tag} prefabs: {m_TreePrefabs.Count()} tree kinds ({conifers} conifer), {m_Lodges.Count()} lodge kinds, {m_Traits.Count()} building kinds that may be no houses");
+        }
+
+        /// <summary>The bits of PanoramaShapes per building prefab, from the prefab's archetype. The mod's own buildings are always houses (most are
+        /// parks to the game).</summary>
+        private void ReadTraits(SkiPrefabCatalogSystem catalog)
+        {
+            if (!m_Traits.IsCreated)
+                m_Traits = new NativeParallelHashMap<Entity, int>(256, Allocator.Persistent);
+            m_Traits.Clear();
+            EntityTypeHandle entities = GetEntityTypeHandle();
+            ComponentTypeHandle<BuildingData> data = GetComponentTypeHandle<BuildingData>(true);
+            using (NativeArray<ArchetypeChunk> chunks = m_TraitQuery.ToArchetypeChunkArray(Allocator.Temp))
+                foreach (ArchetypeChunk chunk in chunks)
+                {
+                    int traits = (chunk.Has<WindPoweredData>() ? PanoramaShapes.Wind : 0) | (chunk.Has<WaterTowerData>() ? PanoramaShapes.Tower : 0) |
+                        (chunk.Has<TelecomFacilityData>() || chunk.Has<DisasterFacilityData>() ? PanoramaShapes.Antenna : 0) |
+                        (chunk.Has<PowerPlantData>() || chunk.Has<Game.Prefabs.TransformerData>() || chunk.Has<BatteryData>() || chunk.Has<ExtractorFacilityData>() ||
+                         chunk.Has<WaterPumpingStationData>() || chunk.Has<SewageOutletData>() ? PanoramaShapes.Works : 0) |
+                        (chunk.Has<PlaceholderBuildingData>() ? PanoramaShapes.Placeholder : 0) | (chunk.Has<ParkData>() || chunk.Has<AttractionData>() ? PanoramaShapes.Grounds : 0);
+                    NativeArray<Entity> found = chunk.GetNativeArray(entities);
+                    NativeArray<BuildingData> rows = chunk.GetNativeArray(ref data);
+                    for (int i = 0; i < found.Length; i++)
+                        m_Traits[found[i]] = traits | ((rows[i].m_Flags & BuildingFlags.HasInsideRoom) != 0 ? PanoramaShapes.Room : 0);
+                }
+            if (catalog == null)
+                return;
+            foreach (HashSet<Entity> own in new[] { catalog.LodgePrefabSet, catalog.SchoolPrefabSet, catalog.SignPrefabSet, catalog.PatrolPrefabSet, catalog.DepotPrefabSet, catalog.OperationsPrefabSet })
+                foreach (Entity e in own)
+                    m_Traits.Remove(e);
         }
 
         /// <summary>The road edges a snapshot kept (RoadPts records).</summary>

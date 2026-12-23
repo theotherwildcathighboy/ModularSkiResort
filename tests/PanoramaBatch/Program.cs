@@ -180,6 +180,11 @@ namespace PanoramaBatch
         {
             CultureInfo.DefaultThreadCurrentCulture = CultureInfo.InvariantCulture;
             CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+            if (Arg(args, "--reach") is string reach)   // near,town,side,most
+            {
+                float[] v = Array.ConvertAll(reach.Split(','), x => float.Parse(x, CultureInfo.InvariantCulture));
+                Scene.Reach = new float4(v[0], v[1], v[2], v[3]);
+            }
             string outDir = Arg(args, "--out") ?? Path.Combine(Path.GetTempPath(), "panorama-p0");
             bool full = Array.IndexOf(args, "--full") >= 0, labels = Array.IndexOf(args, "--no-labels") < 0;
             string iter = Arg(args, "--iter"), sceneDir = Arg(args, "--scene");
@@ -256,6 +261,11 @@ namespace PanoramaBatch
                         Poster.Japanese(scene);
                         tag += "-ja";
                     }
+                    if (Array.IndexOf(args, "--old-runs") >= 0)
+                    {
+                        Poster.Outlines(scene);
+                        tag += "-old";
+                    }
                     if (s_HarnessDir != null)
                         Poster.Harness(scene, tag.Replace("fixture-", ""), s_HarnessDir, Check, Info);
                     else
@@ -269,6 +279,18 @@ namespace PanoramaBatch
                 if (Array.IndexOf(args, "--poster") >= 0)
                     Poster.PartsPoster(scene, tag, outDir, Check, Info);
                 Console.WriteLine($"SUMMARY PanoramaBatch (parts): {s_Checks} checks, {s_Failures} failure(s)");
+                return Environment.ExitCode = s_Failures;
+            }
+            ShapeGate.Run(sceneDir, Check, Info, Array.IndexOf(args, "--city-only") >= 0 && Array.IndexOf(args, "--pictures") >= 0 ? Path.Combine(outDir, "shapes.png") : null);
+            if (Array.IndexOf(args, "--reach-table") >= 0)
+            {
+                CityGate.ReachTable(sceneDir, Array.IndexOf(args, "--old-runs") >= 0, Info);
+                return 0;
+            }
+            CityGate.Run(sceneDir, Check, Info);                     // PB-city: more buildings than any test scene has
+            if (Array.IndexOf(args, "--city-only") >= 0)
+            {
+                Console.WriteLine($"SUMMARY PanoramaBatch (city only): {s_Checks} checks, {s_Failures} failure(s)");
                 return Environment.ExitCode = s_Failures;
             }
             FormatTests(scene, sceneDir);

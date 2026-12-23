@@ -49,6 +49,7 @@ namespace SkiResortMod.Systems
         public bool VerticalApprox;
         public int Lodges, FreeLodges;
         public int LiftRows; public float LiftLengthM, CapacityPerHour;   // CapacityPerHour −1 = none
+        public float RatedPerHour;             // every complete lift's rated capacity, running or not. −1 = none
     }
 
     /// <summary>bindings.ts ResortLive: per-area values that move. Same order and count as the resorts rows.</summary>
@@ -248,6 +249,7 @@ namespace SkiResortMod.Systems
         public int Sections, Towers, Chairs, ChairsRiding, Gaps, TowersRemoved;
         public float LengthM, RiseM, HorizontalM; public bool AlignKnown; public float AlignOffsetM, AlignYawDeg;
         public float CapacityPerHour;        // −1 when no chair rides
+        public float RatedPerHour;           // LiftPitchRules.RatedPerHour: closed or not, powered or not. −1 = not complete
         public bool HasBase, HasTop, Powered, Counted; public int Status;
         // RunsServed = run tops within the lift's reach, power ignored (LiftServedRule.CountInReach): an unpowered or pending lift still
         // reads its runs. Service and scoring keep the power-gated count (m_ServedCount)
@@ -631,6 +633,7 @@ namespace SkiResortMod.Systems
             public float CostGrooming, CostSnowmaking, CostLights, CostCatTracks; // per month, float sums
             public float HaNatural, HaGroomed, HaSnowmaking, HaLit, HaCatTracks;
             public float Capacity; public bool AnyCapacity;
+            public float Rated; public bool AnyRated;
             // Building.m_RoadEdge Null on the sign. The area's lodges with a Null edge and the one with the lowest (Index, Version):
             // LodgeNoRoad's subject, stable across chunk order.
             public bool SignNoRoad; public int LodgesNoRoad; public Entity LodgeNoRoad;
@@ -1366,7 +1369,7 @@ namespace SkiResortMod.Systems
                 // Pre-import: one empty Not linked row of each kind, so "always last; always sent" holds.
                 m_ResortsNext.Add(new ResortStats
                 {
-                    Sign = Entity.Null, Kind = 1, Name = m_UnlinkedName, VerticalM = -1f, CapacityPerHour = -1f,
+                    Sign = Entity.Null, Kind = 1, Name = m_UnlinkedName, VerticalM = -1f, CapacityPerHour = -1f, RatedPerHour = -1f,
                 });
                 m_ResortLiveNext.Add(NotLinkedLive());
                 City = ReadCity();
@@ -2626,6 +2629,8 @@ namespace SkiResortMod.Systems
                     chairs = m_Tram != null && baseStation != Entity.Null ? m_Tram.CabinsHostedBy(baseStation) : 0;
                 }
 
+                float rated = complete ? LiftPitchRules.RatedPerHour(typeDef, capacity, c.LengthM) : -1f;   // before the gates below
+
                 // Power and counted: the score's view keyed by (row id, row top). A Complete row with no view uses the hub's own CopyServeLifts
                 // read. Not Complete is powered (not read).
                 bool powered = true, counted = false;
@@ -2666,6 +2671,11 @@ namespace SkiResortMod.Systems
                 int lineN = 0;
                 // Per area (Not linked = the last work row).
                 ref AreaWork work = ref m_Work[resort >= 0 ? resort : resorts];
+                if (rated > 0f)
+                {
+                    work.Rated += rated;
+                    work.AnyRated = true;
+                }
                 if (state == 0 || state == 1)
                 {
                     work.CompleteLifts++;
@@ -2716,6 +2726,7 @@ namespace SkiResortMod.Systems
                     AlignOffsetM = c.AlignOffsetM,
                     AlignYawDeg = c.AlignYawDeg,
                     CapacityPerHour = capacity,
+                    RatedPerHour = rated,
                     HasBase = IsLive(baseStation),
                     HasTop = IsLive(topStation),
                     Powered = powered,
@@ -3091,6 +3102,7 @@ namespace SkiResortMod.Systems
                     LiftRows = a.Lifts,
                     LiftLengthM = a.LiftLengthM,
                     CapacityPerHour = work.AnyCapacity ? work.Capacity : -1f,
+                    RatedPerHour = work.AnyRated ? work.Rated : -1f,
                 };
 
                 // Name: the sign's custom name, else its smallest free "Ski area N" (above).
@@ -4264,6 +4276,7 @@ namespace SkiResortMod.Systems
                 h = Mix(h, (uint)r.LiftRows);
                 h = MixF(h, r.LiftLengthM);
                 h = MixF(h, r.CapacityPerHour);
+                h = MixF(h, r.RatedPerHour);
             }
             return Mix(h, (uint)rows.Count);
         }
@@ -4546,6 +4559,7 @@ namespace SkiResortMod.Systems
                 h = MixF(h, r.AlignOffsetM);
                 h = MixF(h, r.AlignYawDeg);
                 h = MixF(h, r.CapacityPerHour);
+                h = MixF(h, r.RatedPerHour);
                 h = Mix(h, (uint)r.Status);
                 h = MixF(h, r.RideTimeS);
                 h = Mix(h, (uint)r.LastRideMin);

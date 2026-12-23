@@ -339,7 +339,7 @@ namespace SkiResortMod.Systems
             public string Word;
         }
 
-        /// <summary>One lift table row: the texts of its five columns (Capacity, "–" when no chair rides).</summary>
+        /// <summary>One lift table row: the texts of its five columns (Capacity: the rated one, "–" for an unfinished lift).</summary>
         public struct LiftRow
         {
             public string Name, Type, Length, Ride, Capacity;
@@ -351,7 +351,32 @@ namespace SkiResortMod.Systems
             seats > 0 ? fmt.Replace("{SEATS}", seats.ToString("0", System.Globalization.CultureInfo.InvariantCulture))
                 .Replace("{TYPE}", (typeWord ?? "").ToLower(System.Globalization.CultureInfo.CurrentCulture)) : typeWord ?? "";
 
-        /// <summary>A lift's capacity cell: fmt has {CAP}; a value under 0 (no chair rides) gives the dash.</summary>
+        /// <summary>The map's summit: the highest top of any trail it lists. <paramref name="runSummitM"/> (the area's Vertical drop starts there)
+        /// leaves the cat tracks out, and the trail table does not. NaN stays NaN: an area without a rated trail has no heights.</summary>
+        public static float SummitOf(float runSummitM, IReadOnlyList<float3> lengthTopBottom)
+        {
+            float top = runSummitM;
+            for (int i = 0; !float.IsNaN(runSummitM) && i < lengthTopBottom.Count; i++)
+                if (math.isfinite(lengthTopBottom[i].y))
+                    top = math.max(top, lengthTopBottom[i].y);
+            return top;
+        }
+
+        /// <summary>The longest trail of the trail table (hubRules.ts mountainFacts counts the same rows: cat tracks too), -1 = none.</summary>
+        public static float LongestOf(IReadOnlyList<float3> lengthTopBottom)
+        {
+            float longest = -1f;
+            for (int i = 0; i < lengthTopBottom.Count; i++)
+                if (lengthTopBottom[i].x > longest)
+                    longest = lengthTopBottom[i].x;
+            return longest;
+        }
+
+        /// <summary>Summit minus base as both print (trailMapRules.ts frameVerticalM), -1 without them.</summary>
+        public static float VerticalOf(float summitM, float baseM, float unitsPerMeter) =>
+            math.isfinite(summitM) && math.isfinite(baseM) && summitM >= baseM ? PrintSheet.Drop(summitM, baseM, unitsPerMeter) : -1f;
+
+        /// <summary>A lift's capacity cell: fmt has {CAP}; a value under 0 (no complete lift) gives the dash.</summary>
         public static string CapacityText(string fmt, float perHour, System.Globalization.CultureInfo inv, string dash) =>
             perHour >= 0f ? fmt.Replace("{CAP}", math.round(perHour).ToString("#,0", inv)) : dash;
 

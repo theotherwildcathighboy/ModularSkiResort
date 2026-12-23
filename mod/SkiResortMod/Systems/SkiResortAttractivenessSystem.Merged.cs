@@ -90,6 +90,25 @@ namespace SkiResortMod.Systems
         /// <summary>SkiMergeOverlaySystem: publish the slopeside geometry now if the game is paused (see ReasonOverlay).</summary>
         internal void AskSlopesideForOverlay() => m_OverlayAsk = true;
 
+        internal const string ReasonHub = "hub opened before the first links";
+        private bool m_HubAsk;
+
+        /// <summary>The hub opened. A city loaded paused has no links yet, so no lodge is the ski area's, there are no base names and no service
+        /// on the trail map: the watcher derives them now instead of at the first simulation tick.</summary>
+        internal void AskLinksForHub()
+        {
+            if (m_Recomputes == 0)
+                m_HubAsk = true;
+        }
+
+        /// <summary>The watcher: true once per ask, while there are still no links.</summary>
+        internal bool TakeHubAsk()
+        {
+            bool ask = m_HubAsk && m_Recomputes == 0;
+            m_HubAsk = false;
+            return ask;
+        }
+
         /// <summary>The watcher: true once per ask (the flag is cleared).</summary>
         internal bool TakeOverlayAsk()
         {

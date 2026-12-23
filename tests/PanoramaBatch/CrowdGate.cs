@@ -105,6 +105,18 @@ namespace PanoramaBatch
                 return;
             }
             var fx = new PosterRules.Facts { Area = "Made-up", Season = "" };
+            foreach (int n in new[] { 5, 11, 20 })
+            {
+                if (only != null && only != "old")
+                    continue;
+                Scene s = MadeUp(n, 1000f * math.pow(n, 0.45f), (uint)(n * 2));
+                Outlines(s);
+                Printed p = Print(s, GameAzimuth(s), 1040, 1040, true, PrintRules.HubShare, fx, null, font, false);
+                info($"{n} old runs: {p.Along + p.Beside} names, {p.Numbers} numbers");
+                CheckLabels(p, $"{n} old runs", check);
+                if (outDir != null)
+                    Save(p, outDir, $"crowd-{n}-old-runs-hub");
+            }
             foreach (int n in new[] { 5, 20, 60, 120 })
                 foreach (string shape in new[] { "dense", "spread", "three bases" })
                 {
@@ -189,8 +201,85 @@ namespace PanoramaBatch
             check(shown.Contains("Main base") && shown.Contains("East") && !shown.Contains("North"), "CR-bases", $"of two bases side by side the main one has the marker (shown: {string.Join(", ", shown)})");
         }
 
+        /// <summary>The trails as the run areas of an old save: each one the outline of its strip.</summary>
+        internal static void Outlines(Scene s)
+        {
+            foreach (TrailIn t in s.Trails)
+            {
+                if (t.Loop)
+                    continue;
+                float2[] p = t.Pts;
+                float half = 0.5f * math.max(t.WidthM, 24f);
+                float2 Side(int i)
+                {
+                    float2 u = math.normalizesafe(p[math.min(i + 1, p.Length - 1)] - p[math.max(i - 1, 0)]);
+                    return half * new float2(-u.y, u.x);
+                }
+                t.Pts = Enumerable.Range(0, p.Length).Select(i => p[i] + Side(i)).Concat(Enumerable.Range(0, p.Length).Reverse().Select(i => p[i] - Side(i))).ToArray();
+                t.Loop = true;
+                t.WidthM = 0f;
+            }
+            s.RawTrailPts = null;
+        }
+
+        /// <summary>The names that stand off their own area: nearer to another trail, or in another area, without a line to their own; and the lift
+        /// names with a letter on a station's dot, or nearer to another lift.</summary>
+        private static List<string> Strays(Printed p)
+        {
+            const int RecStride = 11, PolyStride = 3, DotStride = 4;
+            HFloats recs = p.Work.Recs, poly = p.Work.Poly, dots = p.Work.Dots, names = p.Work.OutNames, boxes = p.Work.OutBoxes;
+            int n = recs.Count / RecStride;
+            // the drawn line in steps of about a pixel
+            IEnumerable<float2> Line(int r)
+            {
+                int first = (int)recs.Get(r * RecStride + 2), m = (int)recs.Get(r * RecStride + 3);
+                for (int i = first; i + 1 < first + m; i++)
+                {
+                    if ((int)recs.Get(r * RecStride) != PrintRules.KindLift && (poly.Get(i * PolyStride + 2) < 0.5f || poly.Get((i + 1) * PolyStride + 2) < 0.5f))
+                        continue;
+                    float2 a = new float2(poly.Get(i * PolyStride), poly.Get(i * PolyStride + 1)), b = new float2(poly.Get((i + 1) * PolyStride), poly.Get((i + 1) * PolyStride + 1));
+                    int steps = math.clamp((int)math.distance(a, b), 1, 4000);
+                    for (int q = 0; q <= steps; q++)
+                        yield return math.lerp(a, b, (float)q / steps);
+                }
+            }
+            bool Inside(int r, float2 c)
+            {
+                float2[] a = Enumerable.Range((int)recs.Get(r * RecStride + 2), (int)recs.Get(r * RecStride + 3)).Select(i => new float2(poly.Get(i * PolyStride), poly.Get(i * PolyStride + 1))).ToArray();
+                bool odd = false;
+                for (int i = 0, j = a.Length - 1; i < a.Length; j = i++)
+                    odd ^= a[i].y > c.y != a[j].y > c.y && c.x < (a[j].x - a[i].x) * (c.y - a[i].y) / (a[j].y - a[i].y) + a[i].x;
+                return odd;
+            }
+            var strays = new List<string>();
+            for (int k = 0; k + Printer.BoxStride <= boxes.Count; k += Printer.BoxStride)
+            {
+                int owner = (int)boxes.Get(k + 6);
+                if (owner < 0 || k > 0 && (int)boxes.Get(k - Printer.BoxStride + 6) == owner || (int)names.Get(owner * Printer.NameStride + 2) != PrintRules.SetBeside)
+                    continue;
+                int kind = (int)names.Get(owner * Printer.NameStride), index = (int)names.Get(owner * Printer.NameStride + 1);
+                float2 c = new float2(boxes.Get(k), boxes.Get(k + 1)), half = new float2(boxes.Get(k + 2), boxes.Get(k + 3)) - 0.12f * p.Work.L.TrailPx;
+                float Near(int r) => Line(r).Select(q => math.length(math.max(0f, math.abs(q - c) - half))).DefaultIfEmpty(float.MaxValue).Min();
+                int own = Enumerable.Range(0, n).First(r => (int)recs.Get(r * RecStride) == kind && (int)recs.Get(r * RecStride + 1) == index);
+                bool lead = k + Printer.BoxStride < boxes.Count && (int)boxes.Get(k + Printer.BoxStride + 6) == owner;
+                string name = kind + ":" + index;
+                if (kind == PrintRules.KindArea && !lead && !Inside(own, c) && Enumerable.Range(0, n).Any(r => r != own && ((int)recs.Get(r * RecStride) == PrintRules.KindArea && Inside(r, c) || Near(r) < Near(own) - 1f)))
+                    strays.Add("trail " + name);
+                if (kind == PrintRules.KindLift && Enumerable.Range(0, dots.Count / DotStride).Any(d => math.all(math.abs(new float2(dots.Get(d * DotStride), dots.Get(d * DotStride + 1)) - c) < half + p.Work.L.DotR)))
+                    strays.Add("lift on a station " + name);
+                if (kind == PrintRules.KindLift && Enumerable.Range(0, n).Any(r => r != own && (int)recs.Get(r * RecStride) == PrintRules.KindLift && Near(r) < Near(own) - 1f))
+                    strays.Add("lift " + name);
+            }
+            return strays;
+        }
+
         internal static void CheckLabels(Printed p, string what, Action<bool, string, string> check)
         {
+            // a lift has no number to fall back on: a real mountain has a clear place for each, a made-up crowd not for all
+            List<string> strays = Strays(p);
+            int lifts = Enumerable.Range(0, p.Work.OutNames.Count / Printer.NameStride).Count(n => (int)p.Work.OutNames.Get(n * Printer.NameStride) == PrintRules.KindLift);
+            check(strays.All(s => s.StartsWith("lift")) && strays.Count <= (p.Work.OutNames.Count / Printer.NameStride > PrintRules.CrowdNames ? lifts : p.Work.OutNames.Count / Printer.NameStride > 40 ? lifts / 4 : 0), "PR-near",
+                $"{what}: a name off its own trail stands nearest to it or on a line to it, a lift's name on no station and nearest to its own lift ({strays.Count} of {lifts} lifts: {string.Join(", ", strays)})");
             check(p.Lost.Count == 0, "PR-names", $"{what}: every lift and trail is named or numbered (without: {string.Join(", ", p.Lost)})");
             check(p.Overlaps.Count == 0, "PR-overlap", $"{what}: no label lies on another ({string.Join(", ", p.Overlaps)})");
             var clicks = p.Clicks.Where(c => c.Owner >= 0).GroupBy(c => c.Owner).ToDictionary(g => g.Key, g => g.ToList());

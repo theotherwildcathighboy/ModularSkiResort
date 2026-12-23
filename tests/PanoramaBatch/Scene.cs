@@ -26,6 +26,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Text.Json;
 using SkiResortMod.Systems;
 using Unity.Mathematics;
@@ -90,6 +91,7 @@ namespace PanoramaBatch
     {
         public string Name, Kind;
         public float X, Z, W, D, H, AngleDeg;
+        public int Shape;   // PanoramaShapes
     }
 
     /// <summary>Heights for the rules: the main grid (bilinear), the backdrop outside it, a blend over FadeM at the main grid's edge.</summary>
@@ -366,8 +368,61 @@ namespace PanoramaBatch
                     dense[i] = new float3(dense[i].x, f.Height(dense[i].x, dense[i].z), dense[i].z);
                 rd.Pts = dense.ToArray();
             }
+            ReadBuildings(s, Reach);
             SelectRoads(s);
             return s;
+        }
+
+        /// <summary>How far the buildings are read: x = every one (m), y = the bigger ones (m), z = their side (m), w = at most this many.</summary>
+        internal static float4 Reach = new float4(PanoramaReach.NearM, PanoramaReach.TownM, PanoramaReach.TownSideM, PanoramaReach.MostBuildings);
+        public int BuildingsIn;
+
+        /// <summary>The game snapshot's choice of buildings (PanoramaSystem.ObjectCollector) on the scene's.</summary>
+        internal static void ReadBuildings(Scene s, float4 reach)
+        {
+            s.BuildingsIn = s.Buildings.Count;
+            float[] all = Distances(s);
+            HFloats far = HFloats.New();
+            var found = new List<BuildingIn>();
+            for (int i = 0; i < all.Length; i++)
+            {
+                BuildingIn b = s.Buildings[i];
+                math.sincos(math.radians(b.AngleDeg), out float sin, out float cos);
+                float side = math.max(math.abs(cos) * b.W + math.abs(sin) * b.D, math.abs(sin) * b.W + math.abs(cos) * b.D);
+                if (!PanoramaReach.Reads(all[i], side, reach.x, reach.y, reach.z))
+                    continue;
+                found.Add(b);
+                far.Add(all[i]);
+            }
+            PanoramaReach.Nearest(ref far, (int)reach.w);
+            s.Buildings.Clear();
+            for (int i = 0; i < found.Count; i++)
+                if (far.Get(i) > 0.5f)
+                    s.Buildings.Add(found[i]);
+        }
+
+        /// <summary>The distance (m) of each building to the resort, from the grid of the game's search.</summary>
+        internal static float[] Distances(Scene s) => Distances(s, s.Buildings.Select(b => new float2(b.X, b.Z)));
+
+        internal static float[] Distances(Scene s, IEnumerable<float2> at)
+        {
+            var main = new PanoGrid { MinX = s.Main.MinX, MinZ = s.Main.MinZ, Cell = s.Main.CellM, Cols = s.Main.Cols, Rows = s.Main.Rows };
+            HItems<PanoTrail> trails = HItems<PanoTrail>.New();
+            HItems<float2> pts = HItems<float2>.New();
+            HItems<PanoLift> lifts = HItems<PanoLift>.New();
+            HFloats places = HFloats.New(), grid = HFloats.New();
+            foreach (TrailIn t in s.Trails)
+            {
+                trails.Add(new PanoTrail { First = pts.Count, Count = t.Pts.Length, Loop = t.Loop ? 1 : 0 });
+                foreach (float2 p in t.Pts)
+                    pts.Add(p);
+            }
+            foreach (LiftIn l in s.Lifts)
+                lifts.Add(new PanoLift { Base = l.Base, Top = l.Top });
+            foreach (float v in s.Places)
+                places.Add(v);
+            PanoramaReach.Fill(ref grid, main, ref trails, ref pts, ref lifts, ref places);
+            return at.Select(p => PanoramaReach.Distance(ref grid, main, PanoramaReach.Size(main), p)).ToArray();
         }
 
         /// <summary>T352d: the game snapshot's road step on the scene's roads: each road of the file is one edge candidate (a small one only
@@ -619,6 +674,7 @@ namespace PanoramaBatch
                         D = b.GetProperty("d").GetSingle(),
                         H = b.GetProperty("h").GetSingle(),
                         AngleDeg = b.TryGetProperty("angleDeg", out JsonElement a) ? a.GetSingle() : 0f,
+                        Shape = b.TryGetProperty("shape", out JsonElement sh) ? sh.GetInt32() : 0,
                     });
             if (r.TryGetProperty("roads", out JsonElement rs))
                 foreach (JsonElement rd in rs.EnumerateArray())

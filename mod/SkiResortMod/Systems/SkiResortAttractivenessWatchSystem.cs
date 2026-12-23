@@ -171,6 +171,12 @@ namespace SkiResortMod.Systems
                     Mod.Log.Info($"Merge [overlay] slopeside geometry asked: {(paused && !loading && m_Attractiveness.IsActive ? "recomputed while paused" : $"left to the next tick (paused {paused}, loading {loading}, active {m_Attractiveness.IsActive})")}; " +
                                  $"published now: {(m_Attractiveness.TryGetSlopesideBounds(out _, out _) ? "yes" : "no")} (revision {m_Attractiveness.SlopesideRevision})");
                 }
+                if (m_Attractiveness.TakeHubAsk() && m_Simulation.selectedSpeed == 0f && m_Attractiveness.IsActive &&
+                    GameManager.instance != null && !GameManager.instance.isGameLoading)
+                {
+                    m_Attractiveness.RequestRecompute(SkiResortAttractivenessSystem.ReasonHub);
+                    m_Attractiveness.RecomputeWhilePaused();
+                }
                 // Cheapest first: field reads, then IsEmptyIgnoreFilter (syncs nothing). A pending soft recompute does not stop a placement.
                 if (!m_Attractiveness.IsActive || m_Attractiveness.RecomputePending)
                     return;

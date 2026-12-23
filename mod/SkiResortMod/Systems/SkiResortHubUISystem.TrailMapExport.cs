@@ -40,7 +40,7 @@ namespace SkiResortMod.Systems
         {
             PanoramaSystem pano = Panorama;
             if (pano == null || !m_TrailMapOpen || !m_TrailMapReady || m_MapSize <= 0f || m_MapGeom.Count != m_MapTrails.Count
-                || m_MapLiftEnds.Count != m_MapLifts.Count || (m_MapTrails.Count == 0 && m_MapLifts.Count == 0))
+                || m_MapLiftEnds.Count != m_MapLifts.Count || m_MapArea != m_SelectedResort || (m_MapTrails.Count == 0 && m_MapLifts.Count == 0))
             {
                 LastTriggerText = $"trailMapExport({size}, {labels}): no map to save";
                 return;
@@ -136,10 +136,10 @@ namespace SkiResortMod.Systems
             f.Season = SeasonLine();
             string moreFmt = Hub("TRAIL_MAP_EXPORT_FMT[MoreLifts]", "{N} more lifts");
             f.MoreLifts = n => moreFmt.Replace("{N}", n.ToString("#,0", System.Globalization.CultureInfo.InvariantCulture));
-            // the trails and lifts of the area (mountainFacts: the longest, the lit trails and the snowmaking share are the pistes'; the
-            // Trails and Lifts cells are the hub's totals: every trail the hub counts, cat tracks too, and every lift row)
+            // the trails and lifts of the area (mountainFacts: the lit trails and the snowmaking share are the pistes'; the Trails and Lifts
+            // cells are the hub's totals: every trail the hub counts, cat tracks too, and every lift row)
             int pistes = 0, lit = 0;
-            float longest = -1f, areaM2 = 0f, gunM2 = 0f;
+            float areaM2 = 0f, gunM2 = 0f;
             for (int i = 0; i < m_Stats.RunCount; i++)
             {
                 RunStats r = m_Stats.GetRun(i);
@@ -150,7 +150,6 @@ namespace SkiResortMod.Systems
                 areaM2 += a;
                 if (r.GunSpacingM > 0) gunM2 += a;
                 if (r.LightSpacingM > 0) lit++;
-                longest = math.max(longest, r.LengthM);
             }
             bool hasRow = m_Stats.TryGetResort(area, out ResortStats row, out int ri);
             int liftsComplete = hasRow && ri < m_Stats.ResortLiveCount ? m_Stats.GetResortLive(ri).LiftsComplete : -1;
@@ -159,15 +158,17 @@ namespace SkiResortMod.Systems
             int liftsTotal = hasRow ? math.max(row.LiftRows, math.max(0, liftsComplete)) : 0;
             const string dash = "–";
             var inv = System.Globalization.CultureInfo.InvariantCulture;
+            float longest = PosterRules.LongestOf(m_MapTrailFacts);
+            float vertical = PosterRules.VerticalOf(m_MapTopM, m_MapBaseM, imperial ? DisplayUnits.FeetPerMeter : 1f);
             string[] values =
             {
                 !float.IsNaN(m_MapTopM) ? DisplayUnits.HeightText(m_MapTopM, imperial) : dash,
                 !float.IsNaN(m_MapBaseM) ? DisplayUnits.HeightText(m_MapBaseM, imperial) : dash,   // the base area
-                hasRow && row.VerticalM >= 0f ? DisplayUnits.HeightText(row.VerticalM, imperial) : dash,   // the hub's Vertical drop itself
+                vertical >= 0f ? DisplayUnits.HeightText(vertical, imperial) : dash,   // summit - base, as the hub's frame
                 longest >= 0f ? DisplayUnits.LengthText(longest, imperial) : dash,
                 trailsTotal.ToString("#,0", inv),
                 liftsTotal.ToString("#,0", inv),
-                hasRow && row.CapacityPerHour >= 0f ? Hub("TRAIL_MAP_FMT[Capacity]", "{CAP}/h").Replace("{CAP}", math.round(row.CapacityPerHour).ToString("#,0", inv)) : dash,
+                PosterRules.CapacityText(Hub("TRAIL_MAP_FMT[Capacity]", "{CAP}/h"), hasRow ? row.RatedPerHour : -1f, inv, dash),   // every lift, running or not
                 areaM2 > 0f ? math.round(100f * gunM2 / areaM2).ToString("0", inv) + "%" : dash,
             };
             string[] labels =
@@ -277,8 +278,7 @@ namespace SkiResortMod.Systems
                     Type = found && !string.IsNullOrEmpty(l.Type) ? PosterRules.TypeText(seatsFmt, Hub($"LIFT_TYPE[{l.Type}]", l.Type), l.Seats) : dash,
                     Length = found && l.LengthM > 0f ? DisplayUnits.LengthText(l.LengthM, imperial) : dash,
                     Ride = found && l.RideTimeS > 0f ? rideFmt.Replace("{M}", math.max(1f, math.round(l.RideTimeS / 60f)).ToString("0", inv)) : dash,
-                    // the hub's capacity (-1 = no chair rides or no power: a dash, HubRules.LiftCapacityShown)
-                    Capacity = PosterRules.CapacityText(capFmt, found ? l.CapacityPerHour : -1f, inv, dash),
+                    Capacity = PosterRules.CapacityText(capFmt, found ? l.RatedPerHour : -1f, inv, dash),   // rated: a print is read at any hour
                 });
             }
             return f;
@@ -299,20 +299,22 @@ namespace SkiResortMod.Systems
                 OtherSheet = Hub("TRAIL_MAP_EXPORT_HEAD[OtherSheet]", "The trail list is a picture of its own."),
             };
             const string dash = "–";
-            foreach (MapTrail mt in m_MapTrails)
+            for (int i = 0; i < m_MapTrails.Count; i++)
             {
+                MapTrail mt = m_MapTrails[i];
+                float3 fact = m_MapTrailFacts[i];
                 TrailMarkAndInk(mt, eu, out int shape, out float3 color, out _);
-                bool known = ((IRunSource)m_Catalog).TryGet(mt.Entity, out RunSourceView v) && v.LengthM > 0f && math.isfinite(v.TopM) && math.isfinite(v.BottomM);
+                bool known = !float.IsNaN(fact.x);
                 p.Trails.Add(new PrintSheet.TrailRow
                 {
                     Number = math.max(0, mt.Number),
                     Name = mt.Name ?? "",
                     Shape = shape,
                     Color = color,
-                    Length = known ? DisplayUnits.LengthText(v.LengthM, imperial) : dash,
-                    Top = known ? DisplayUnits.HeightText(v.TopM, imperial) : dash,
-                    Bottom = known ? DisplayUnits.HeightText(v.BottomM, imperial) : dash,
-                    Drop = known ? DisplayUnits.HeightText(PrintSheet.Drop(v.TopM, v.BottomM, imperial ? DisplayUnits.FeetPerMeter : 1f), imperial) : dash,
+                    Length = known ? DisplayUnits.LengthText(fact.x, imperial) : dash,
+                    Top = known ? DisplayUnits.HeightText(fact.y, imperial) : dash,
+                    Bottom = known ? DisplayUnits.HeightText(fact.z, imperial) : dash,
+                    Drop = known ? DisplayUnits.HeightText(PrintSheet.Drop(fact.y, fact.z, imperial ? DisplayUnits.FeetPerMeter : 1f), imperial) : dash,
                 });
             }
             PrintSheet.Sort(p.Trails);

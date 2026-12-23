@@ -317,7 +317,7 @@ namespace PanoramaBatch
             for (int t = 0; t < p.S.Trails.Count; t++)
                 if (!p.S.Trails[t].Loop && p.S.Trails[t].Pale)
                     AppendInk(p, r, t, kl, ref raw, ref line);
-            mask.Resize(w * h);
+            mask.Zero(w * h);
             if (line.Count > 0)
             {
                 int4 pale = PanoramaRules.InkBoxEmpty;
@@ -326,7 +326,7 @@ namespace PanoramaBatch
                 PanoramaRules.InkBlend(ref img, ref mask, w, h, pale, PanoramaParts.PaleInk);
                 line.Clear();
                 mask.Clear();
-                mask.Resize(w * h);
+                mask.Zero(w * h);
             }
             for (int t = 0; t < p.S.Trails.Count; t++)
                 if (!p.S.Trails[t].Loop && !p.S.Trails[t].Pale)

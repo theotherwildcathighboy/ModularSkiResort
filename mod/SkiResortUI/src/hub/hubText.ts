@@ -350,6 +350,7 @@ export const HUB_LOC = {
   mountainLifts: ["SkiResort.Hub.MOUNTAIN[Lifts]", "Lifts"],
   mountainTipLifts: ["SkiResort.Hub.MOUNTAIN_TIP[Lifts]", "Complete lifts, by type."],
   mountainCapacity: ["SkiResort.Hub.MOUNTAIN[Capacity]", "Uphill capacity"],
+  mountainTipCapacity: ["SkiResort.Hub.MOUNTAIN_TIP[Capacity]", "All complete lifts together, open or closed."],
   mountainSnowmaking: ["SkiResort.Hub.MOUNTAIN[Snowmaking]", "Snowmaking"],
   mountainNight: ["SkiResort.Hub.MOUNTAIN[Night]", "Lit trails"],
   mountainTipSnow: ["SkiResort.Hub.MOUNTAIN_TIP[Snow]", "Share of the trail area with enough snow to ski. Opening a trail takes deeper snow than keeping it open."],
