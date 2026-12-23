@@ -4,8 +4,7 @@
 //          frames (60 a second); a set lives at most 25 s.
 //   AV-C3  The points run downhill: the first at the path's start (the start zone), the last at its end (the runout end), evenly spaced by
 //          plan length, delays rising from 0 to the stagger; each faces down its segment.
-//   AV-C4  One rumble, on the middle point.
-//   AV-C5  Admit order: options, readiness, path, the trail's live set, the frame cap, the live cap.
+//   AV-C4  One rumble, on the middle point.  AV-C5  Admit order: options, readiness, path, the trail's live set, the frame cap, the live cap.
 //   AV-C6  Options off: either "Mountain hazards" or "Avalanches" off = no cloud, whatever else holds.
 //   AV-C7  The budget: MaxLiveSets x MaxPoints fits the cloud prefab's own VFX cap (CloudMaxCount): no instance is dropped silently.
 //   AV-C8  Source gate: the owner archetype carries EffectInstance (never saved) and none of Object / Static / EditorContainer / CullingInfo
