@@ -56,6 +56,11 @@ Families and leaving riders with an open way keep the hidden trip (`DayAtTop`).
   way. So every exit of the custody core (Delete all, power cut, custody off) releases the rider at the base. A top can have no road.
 - **save**: the anchor's `m_Host` is the top station. `NoteTopLine` reads the ride down back from it, at the adoption and at each loop
   change. A cabin rider is adopted as before and gets off at the base. A rider who was leaving is sent home there by its deadline.
+  A guest saved in a cabin on its way down is an ordinary rider after the load and may ride once more. That is accepted: no save data for it.
+- **a lift that started at the top is gone**: `NoteTopLine` turns its line into the line for the ride down, and the wait starts then
+  (`RideDownRules.WaitsForRide`). A leaving rider goes to its lodge when its time is up. A rider who waits for its family goes home with it.
+  Another family member stands there until the hold window ends, then it is released at its lodge.
+- **custody off**: `ForgetOccupied` clears the counts, so no lift runs on for riders that are gone.
 - **place**: at a gondola the point of the down lane nearest the top station (`LoadPointMemo.FindAtTop`, the base's search with the
   stations swapped). At a tram behind the top hall (`TramTopCorralLocal`). There is no load gate. A rider boards after `LineStandFrames`.
 - **boarding**: `BoardDown` asks the lift's own gate only. Hours, deadline, dark, a closed area and Close lift do not stop it.
@@ -64,7 +69,8 @@ Families and leaving riders with an open way keep the hidden trip (`DayAtTop`).
 - **stops** (`DownStop`): station gone, no lift, ruin, debris, storm hold or no power. Also when nobody boarded for `WaitFrames`. That is
   one game hour, and at a tram one trip up and down more. `EndRideDown` then starts the hidden trip, or releases at the lodge without a base station. The
   stations are checked every frame, the rest in the line pass and its budgets.
-- **top block**: `TopBlockPass` leaves the riders of such a lift in their cabins. They ride up and back down.
+- **top block**: `TopBlockPass` leaves the day riders outside a family in their cabins. They ride up and back down. The others get off at
+  the base, as on a chair.
 - A top that is also the base of another lift has no ride down: its line anchor belongs to that lift's line.
 
 ## Closing

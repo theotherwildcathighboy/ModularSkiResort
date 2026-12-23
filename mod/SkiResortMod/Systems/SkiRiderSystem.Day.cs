@@ -422,6 +422,7 @@ namespace SkiResortMod.Systems
             m_CarrierCount.Clear();
             m_TopWaiting.Clear();
             m_DownAboard = 0;
+            m_DownCabins.Clear();
             foreach (Rider r in m_Riders.Values)
             {
                 if (r.Down)

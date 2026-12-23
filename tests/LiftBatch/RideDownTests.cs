@@ -3,6 +3,7 @@
 // - RD-3  the lift runs while its top line waits, also closed, dark, at night and with every trail closed; RD-4 the wait's end
 // - RD-5  the boarding place: the mirror of the base's load point; the lines stand clear of the shipped top halls
 // - RD-6  a day in a model: every stop, a load in the middle and a top nobody serves end every rider's custody
+// - RD-7  a line left at a top when its own lift goes, who leaves a blocked cabin, custody switched off
 // - RD-SRC the wiring of the custody core, the movers and the graph
 
 using System;
@@ -27,6 +28,7 @@ namespace LiftBatch
             Waits(check);
             Place(check);
             Model(check);
+            Review(check);
             Sources(check);
         }
 
@@ -317,6 +319,37 @@ namespace LiftBatch
             check(r1 == 0 && h1 == 20, W, "a top that boards nobody sends the line the hidden way after the wait");
         }
 
+        // ================================================================ the review of the ride down
+
+        private static void Review(Func<bool, string, string, bool> check)
+        {
+            const string W = "down/RD-7";
+            check(RideDownRules.WaitsForRide(false, false, true), W, "a single rider in the line at a top waits for the ride down");
+            check(!RideDownRules.WaitsForRide(true, false, true) && !RideDownRules.WaitsForRide(false, true, true) && !RideDownRules.WaitsForRide(false, false, false), W,
+                  "a rider on its way home, one waiting for its family and a family member do not");
+            check(RideDownRules.Fits(true, true) && !RideDownRules.Fits(false, true) && !RideDownRules.Fits(true, false), W,
+                  "a day rider alone stays in the cabin of a blocked top; a family and any other rider get off at the base");
+            // the wait of the old lift's line does not count: with it, the line would time out at once
+            uint now = 900000u, wait = RideDownRules.WaitFrames(false, 0u);
+            check(RideDownRules.TimedOut(now - wait - 1u, 0u, wait, now) && !RideDownRules.TimedOut(now, 0u, wait, now), W, "the wait starts when the ride down starts");
+
+            string core = Read("SkiRiderSystem.cs"), down = Read("SkiRiderSystem.Down.cs"), party = Read("SkiRiderSystem.PartyLine.cs"), day = Read("SkiRiderSystem.Day.cs");
+            string note = Body(down, "private void NoteTopLine(");
+            check(Order(note, "RideDownRules.WaitsForRide(r.Leaving, r.HomeWait, PartyOfRider(r.Body) == null)", "return;", "r.Down = true;", "r.HeldSince = m_Simulation.frameIndex;"), W,
+                  "the mark asks the rule and starts the wait");
+            check(party.Contains("bool here = mr.Host == baseStation && !mr.Down &&") && party.Contains("mr.Host == p.HomeBase && !mr.Down &&"), W,
+                  "a rider at a top does not stand at the base for its family");
+            check(Body(core, "private void Sweep()").Contains("(!m_Bases.Contains(r.Host) || m_TopLoop.ContainsKey(r.Host))"), W,
+                  "a family left in line at a top ends at its lodge, not at a top without a road");
+            string off = Body(core, "private void ReleaseAllOnDisable()"), forget = Body(down, "private void ForgetOccupied()");
+            check(Order(off, "ReleaseRider(r, null);", "ForgetOccupied();") && forget.Contains("m_CarrierCount.Clear();") && forget.Contains("m_TopWaiting.Clear();") &&
+                  forget.Contains("m_DownCabins.Clear();"), W, "custody off: no count keeps a lift running");
+            check(!down.Contains("private bool DownAboard(Entity v)\n        {") && down.Contains("private bool DownAboard(Entity v) => m_DownCabins.Contains(v);") &&
+                  Body(down, "private void CountDown(").Contains("m_DownCabins.Add(r.Vehicle);") && Body(day, "private void CountCarrierRiders()").Contains("m_DownCabins.Clear();"), W,
+                  "a carrier near a base asks a set, never the whole table");
+            check(Order(Body(core, "private bool BoardFrom("), "r.Vehicle == line.Entity", "if (r.Down)", "lineSeen++;"), W, "nobody who waits for the ride down is seated going up");
+        }
+
         // ================================================================ the wiring
 
         private static string Read(string f) => File.ReadAllText(Path.Combine(Dir, f)).Replace("\r\n", "\n");
@@ -370,7 +403,8 @@ namespace LiftBatch
             check(Body(day, "internal bool LineWaitingAt(").Contains("!r.Down"), W, "the top line is no line of the base");
             check(Read("ChairPinSystem.cs").Contains("m_HoldRiders.OccupiedLift(hold.Base)") && Read("TramShuttleSystem.cs").Contains("m_Riders.OccupiedLift(run.Base)") &&
                   day.Contains("CarrierRiders(baseStation) + TopWaiting(baseStation)"), W, "both movers and the service word count the top line");
-            check(Order(Body(core, "private void TopBlockPass("), "HazardRules.DownloadsRiders(", "if (RidesDown(loop))"), W, "a gondola's riders are not taken out of their cabins");
+            check(Order(Body(core, "private void TopBlockPass("), "HazardRules.DownloadsRiders(", "bool ridesDown = RidesDown(loop);", "!(ridesDown && (r.Down || RideDownRules.Fits(r.Day, PartyOfRider(r.Body) == null)))"), W,
+                  "a gondola's riders who can ride down are not taken out of their cabins");
             check(Order(Body(core, "private void Sweep()"), "!m_Bases.Contains(r.Host)", "LeaveNow(r, now);"), W, "a line at a station of no known lift ends at the lodge");
             check(Body(down, "private bool RideDown(").Contains("PartyOfRider(r.Body) == null") && Read("SkiRiderSystem.PartyLine.cs").Contains("|| o.Down)") &&
                   Read("SkiRiderSystem.PartyLine.cs").Contains("if (!r.Day || r.Down || PartyOf(r.Body) != 0)"), W, "nobody on its way down is in a family's line");
