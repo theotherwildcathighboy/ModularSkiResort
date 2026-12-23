@@ -362,7 +362,6 @@ namespace SkiResortMod.Systems
             {
                 if (t.Trail.m_Kind == TrailRules.TrailBowl)
                     continue;   // no guns, no groomer, no machine
-                RunFeatures f = TrailRules.FeaturesOf(t.Trail.m_Kind, t.Trail.m_Flags);
                 bool rated = m_Catalog.TryGetRating(t.Entity, out _, out sbyte band, out _, out _);
                 float grade = rated && m_Catalog.TryGetRow(t.Entity, out SkiRunCatalogSystem.RunRow row) ? row.GradePct : 0f;
                 if (!rated || band < 0)
@@ -375,7 +374,7 @@ namespace SkiResortMod.Systems
                 float2 start = t.Shape.Pos[0];
                 var facts = new TrailFacts { Area = a, Band = (byte)band, Grade = grade, Start = start, Lift = NearAny(m_Tops, start) || NearAny(m_Tops, t.Shape.Pos[t.Shape.Count - 1]) };
                 m_Facts[t.Entity] = facts;
-                bool needs = f.Groomed && f.IsPiste;
+                bool needs = OperationsRules.AsksForGroomer(t.Trail.m_Kind, t.Trail.m_Flags);
                 if (!needs && m_Trails.IsGladeTrail(t.Entity))
                     continue;   // trees stand on it
                 facts.Index = a.Trails.Count;

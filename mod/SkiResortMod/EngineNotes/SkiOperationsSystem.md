@@ -5,7 +5,8 @@
 1. `ReadBuildings`: every `SkiGroomingShed` and `SkiPumpHouse` building that is placed (no Deleted, Temp, Destroyed or Owner). The count
    comes from the saved component of the same name. Absent = 1. The ski area is the nearest Welcome Sign within the ski area radius.
 2. `ReadTrails`: the trails of `TrailSystem.Trails()` with the band and grade of the run catalog. A trail belongs to its bound sign.
-   Trails and buildings without a sign form a group of their own.
+   Trails and buildings without a sign form a group of their own. A trail that the player closed asks for no groomer
+   (`OperationsRules.AsksForGroomer`). The machines still drive over it.
 3. `Plan`: the network when a trail changed, the plan when a trail or a shed changed. Signatures decide, so a quiet city pays for the scan
    only.
 4. `Feed`: `TrailSnowSystem` calls it before each pass. It sets the runtime limits of each `TrailSnowModel`: `FreeTopUp`, `GroomLimited`,

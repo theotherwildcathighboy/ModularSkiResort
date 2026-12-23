@@ -2,6 +2,7 @@
 //   TB-OP1 an older city is free in the season it is loaded in, loaded on any date, and needs the buildings from the next open season on,
 //          for good; saved and loaded again in between changes nothing. TB-OP2 a new city needs them from its first day.
 //   TB-OP3 one night has one number from noon to noon, over midnight and the New Year, and the next night the next number.
+//   TB-OP5 a trail the player closed asks for no groomer; opened again it does. A natural trail and a cat track never do.
 //   TB-OP4 a trail is under its bar while it is closed and too little of it is covered; an unknown share counts as not covered.
 
 using System;
@@ -56,6 +57,11 @@ namespace TrailBatch
                 last = night;
             }
             Check(steps && nights == 5, "TB-OP3", "the night's number turned " + nights + " times in five days, or not at noon by one");
+            Check(OperationsRules.AsksForGroomer(TrailRules.TrailGroomed, 0) && OperationsRules.AsksForGroomer(TrailRules.TrailGroomed, TrailRules.FlagSnowmaking) &&
+                  !OperationsRules.AsksForGroomer(TrailRules.TrailGroomed, TrailRules.FlagClosed) &&
+                  !OperationsRules.AsksForGroomer(TrailRules.TrailGroomed, TrailRules.FlagClosed | TrailRules.FlagSnowmaking) &&
+                  !OperationsRules.AsksForGroomer(TrailRules.TrailNatural, 0) && !OperationsRules.AsksForGroomer(TrailRules.TrailCatTrack, 0),
+                  "TB-OP5", "a closed trail takes a groomer's time, or an open groomed one does not");
             Check(OperationsRules.NightOf(100, 23.9) == OperationsRules.NightOf(101, 0.1), "TB-OP3", "midnight splits a night");
 
             Check(OperationsRules.UnderBar(false, 0.2f, 0.95f) && OperationsRules.UnderBar(false, float.NaN, 0.95f) && !OperationsRules.UnderBar(true, 0.2f, 0.95f) &&

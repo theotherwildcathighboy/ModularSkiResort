@@ -106,7 +106,7 @@ namespace SkiResortMod.Systems
         /// <summary>The trail's open bar (m): RunSnowRules.TrailOpenBarM (20 in, snow guns or not).</summary>
         public float OpenBarM => RunSnowRules.TrailOpenBarM(Features);
 
-        /// <summary>The trail's keep bar (m): RunSnowRules.TrailKeepBarM of its features (1 ft with snowmaking on, 6 in without).</summary>
+        /// <summary>The trail's keep bar (m): RunSnowRules.TrailKeepBarM of its features (6 in for every trail).</summary>
         public float KeepBarM => RunSnowRules.TrailKeepBarM(Features);
 
         /// <summary>The snow on segment i there is to work with: the made pack or the natural snow as the gun stop reads it (GunNatural).
@@ -628,7 +628,7 @@ namespace SkiResortMod.Systems
             double foot = 0, open = 0, keep = 0, depthW = 0, icy = 0, bare = 0;
             var footB = new double[RunSnowRules.ContinuityBands];
             var skiB = new double[RunSnowRules.ContinuityBands];
-            // the trail's bars: open on 20 in, keep on 1 ft with snowmaking on and 6 in without (RunSnowRules.TrailOpenBarM / TrailKeepBarM)
+            // the trail's bars: open on 20 in, keep on 6 in (RunSnowRules.TrailOpenBarM / TrailKeepBarM)
             float openBar = m.OpenBarM, keepBar = m.KeepBarM;
             var depthB = new double[RunSnowRules.ContinuityBands];
             for (int i = 0; i < m.Count; i++)

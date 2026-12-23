@@ -1,6 +1,5 @@
-// The open bar: every trail opens on 20 in (0.50 m) of settled snow, snow guns or not; it keeps 6 in (0.16 m) without guns and 1 ft with
-// them (RunSnowRules.TrailOpenBarM / TrailKeepBarM, TrailSnowModel.OpenBarM / KeepBarM, the gun stop's TrailSnowModel.GunNatural).
-//   TB-NB1a..f  the pure rules: one open bar for every trail kind and feature; the keep bars by snowmaking, under the open bar; the gun
+// The open bar: every trail opens on 20 in (0.50 m) of settled snow and closes under 6 in (0.16 m), snow guns or not (RunSnowRules.TrailOpenBarM / TrailKeepBarM, TrailSnowModel.OpenBarM / KeepBarM, the gun stop's TrailSnowModel.GunNatural).
+//   TB-NB1a..f  the pure rules: one open bar and one keep bar for every trail kind and feature, the keep bar under the open bar; the gun
 //               stop reads the natural snow as fallen once it holds the open bar; a gun trail with its guns out of season and a natural
 //               trail open on the same 0.6 m
 //   TB-NB2a..d  a mild map (fixtures/climate/ContinentalMountainVillageClimate.csv, the season rules, two snow-map add rates): a natural
@@ -42,13 +41,14 @@ namespace TrailBatch
                 "TB-NB1a", "no snow guns (natural, bowl, groomed, cat track, lit only, a natural trail's stale gun bit, an unknown kind): the 20 in bar");
             Check(Open(TrailRules.TrailGroomed, TrailRules.FlagSnowmaking) == nat && Open(TrailRules.TrailCatTrack, TrailRules.FlagSnowmaking) == nat &&
                   Open(TrailRules.TrailGroomed, TrailRules.FlagSnowmaking | TrailRules.FlagLights) == nat &&
-                  Keep(TrailRules.TrailGroomed, TrailRules.FlagSnowmaking) == RunSnowRules.KeepDepthM && gun == 0.91f && RunSnowRules.KeepDepthM == 0.30f,
-                "TB-NB1b", "snowmaking on (groomed, cat track, night): the same 20 in open bar, the 1 ft keep bar unchanged; a run area's 3 ft bar unchanged");
+                  Keep(TrailRules.TrailGroomed, TrailRules.FlagSnowmaking) == RunSnowRules.NaturalKeepDepthM &&
+                  Keep(TrailRules.TrailCatTrack, TrailRules.FlagSnowmaking) == Keep(TrailRules.TrailNatural, 0) && gun == 0.91f && RunSnowRules.KeepDepthM == 0.30f,
+                "TB-NB1b", "snowmaking on (groomed, cat track, night): the same 20 in open bar and 6 in keep bar; a run area's 3 ft and 1 ft unchanged");
             float ratioGun = RunSnowRules.KeepDepthM / gun, ratioNat = RunSnowRules.NaturalKeepDepthM / nat;
             Check(Near(nat, 0.508f, 0.01f) && RunSnowRules.NaturalKeepDepthM < nat && math.abs(ratioNat / ratioGun - 1f) < 0.05f &&
                   RunSnowRules.NaturalKeepDepthM > TrailSnowRules.BareDepthM, "TB-NB1c",
-                $"the natural bars: open {nat:F2} m ({nat / 0.0254f:F0} in), keep {RunSnowRules.NaturalKeepDepthM:F2} m ({RunSnowRules.NaturalKeepDepthM / 0.0254f:F0} in); " +
-                $"keep / open {ratioNat:F3} vs the gun bars' {ratioGun:F3}; over the bare depth");
+                $"a trail's bars: open {nat:F2} m ({nat / 0.0254f:F0} in), keep {RunSnowRules.NaturalKeepDepthM:F2} m ({RunSnowRules.NaturalKeepDepthM / 0.0254f:F0} in); " +
+                $"keep / open {ratioNat:F3} vs a run area's {ratioGun:F3}; over the bare depth");
             // the gun stop: a trail reads its natural snow as fallen only once the settled snow holds the open bar (its guns stop where
             // its natural snow opens it)
             TrailSnowModel g = SnowLine(400f, 30f, TrailRules.TrailGroomed, TrailRules.FlagSnowmaking, 1000f, 100f);

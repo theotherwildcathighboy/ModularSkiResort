@@ -25,6 +25,13 @@ namespace SkiResortMod.Systems
         /// too, and is the same before and after a load.</summary>
         public static int NightOf(int dayKey, double hour) => hour < NightTurnsHour ? dayKey - 1 : dayKey;
 
+        /// <summary>A trail takes a groomer's time: a groomed piste the player has not closed. A closed one is still driven over.</summary>
+        public static bool AsksForGroomer(byte kind, int flags)
+        {
+            RunFeatures f = TrailRules.FeaturesOf(kind, flags);
+            return f.Groomed && f.IsPiste && !TrailRules.PlayerClosed(flags);
+        }
+
         /// <summary>A trail still under its opening bar: not open, and not enough of it covered to open at the next morning check.</summary>
         public static bool UnderBar(bool open, float openShare, float openAtShare) => !open && !(openShare >= openAtShare);
     }
