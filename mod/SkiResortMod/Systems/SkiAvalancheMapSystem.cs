@@ -1,9 +1,9 @@
-// The avalanche paths of the whole map (option "Avalanches across the whole map", off by default): where a slide can start, how far it can
-// run, and what stands in its path. No slide and no damage here. The rules are pure (AvalancheZoneRules); this system runs them and draws.
+// The avalanche hazard of the whole map (option "Avalanches across the whole map", off by default): where a slide can start, how far it can
+// run, and what of the city it reaches. No slide and no damage here. The rules are pure (AvalancheZoneRules, AvalancheAreaRules).
 //   Scan    after a load, once a game day and every ViewRefreshS while the view is open: the heights and the water copied in strips, one a
-//           frame (the terrain system waits for its readers every frame), then the paths, then the buildings, roads and tracks in them (the
-//           game's search trees). One short job a frame, so none holds up a frame; no wait. The old result stays until the new one is ready.
-//   View    the game's own Disaster Control info view: the paths in the colors of AvalancheZoneColors.
+//           frame (the terrain system waits for its readers every frame), then the paths, the buildings, roads and tracks in them (the game's
+//           search trees), and the areas to draw. One short job a frame, so none holds up a frame; no wait. The old result stays until the new one is ready.
+//   View    the game's own Disaster Control info view: the areas of the paths that reach something (AvalancheZoneColors).
 // Option off: nothing allocated, no job, nothing drawn. Never saved. Phase Rendering, before OverlayRenderSystem. EngineNotes/SkiAvalancheMapSystem.md
 
 using System;
@@ -33,7 +33,7 @@ namespace SkiResortMod.Systems
         public const int WalksPerJob = 128, ZonesPerJob = 256;   // a few ms of a worker thread each
         public const float ViewRefreshS = 15f;     // the view follows terrain and road edits this often
 
-        private enum Step : byte { Idle, Copy, Mark, Find, Expose }
+        private enum Step : byte { Idle, Copy, Mark, Find, Expose, Paint, Close, Shape }
 
         internal static SkiAvalancheMapSystem Current { get; private set; }
 
@@ -52,14 +52,16 @@ namespace SkiResortMod.Systems
         // the scan in flight
         private Step m_Step;
         private JobHandle m_Handle;
-        private int m_At;                          // the next row (Copy, Mark) or path (Expose)
+        private int m_At;                          // the next row (Copy, Mark, Shape), path (Expose, Paint) or pass (Close)
         private NativeArray<float> m_Heights;
         private NativeArray<byte> m_Flags;
         private NativeArray<int> m_Order;
         private NativeList<AvalancheZone> m_NewZones;
         private NativeList<float3> m_NewPoints;
         private NativeArray<ZoneCounts> m_NewCounts;
-        private NativeArray<int> m_NewExposed;     // buildings, roads, tracks: the paths that have one
+        private NativeArray<int> m_NewExposed;     // the paths that reach a building, a road, a track; those of class 1, 2, 3 (any of them)
+        private NativeArray<byte> m_Classes;
+        private NativeList<AreaLine> m_NewLines;
         private double m_MainMs;
         private long m_ScanAt;
         private int m_Jobs;
@@ -67,10 +69,11 @@ namespace SkiResortMod.Systems
         // the shown result
         private NativeList<AvalancheZone> m_Zones;
         private NativeList<float3> m_Points;
+        private NativeList<AreaLine> m_Lines;
         private JobHandle m_DrawJob;
         private ZoneCounts m_Counts;
-        private int3 m_Exposed;
-        private int m_ExposedZones, m_Scans, m_Day;
+        private int3 m_Exposed, m_ByClass;
+        private int m_Scans, m_Day;
         private int m_LastJobs;
         private double m_LastMainMs, m_LastTotalMs;
         private float m_NextViewScan;
@@ -124,7 +127,7 @@ namespace SkiResortMod.Systems
             m_LastView = null;
             m_LastIsOurs = false;
             if (m_Game && SkiResortSettings.AvalanchesWholeMapOn)
-                SkiLog.Armed("AvalancheMap", "Avalanche map: ARMED, looks for the avalanche paths of the whole map");
+                SkiLog.Armed("AvalancheMap", "Avalanche map: ARMED, looks for the avalanche paths of the whole map (tight draw boxes " + (SkiSlopeOverlaySystem.TightBoxesSupported ? "on" : "OFF, the view is slow") + ")");
         }
 
         private int m_PerfSlot;   // SkiPerfMeter: this system's slot in the perf self-report (0 until its first update)
@@ -147,7 +150,7 @@ namespace SkiResortMod.Systems
             {
                 bool view = !m_Rendering.hideOverlay && ViewOpen();
                 StepScan(view);
-                m_Shown = view && m_Has && m_Zones.Length > 0;
+                m_Shown = view && m_Has && m_Lines.Length > 0;
                 if (m_Shown)
                     Draw();
             }
@@ -218,12 +221,32 @@ namespace SkiResortMod.Systems
             }
             if (m_Step == Step.Find && m_NewCounts[0].Done)
             {
-                FreeGrid();
-                m_NewExposed = new NativeArray<int>(4, Allocator.Persistent);
+                m_Order.Dispose();
+                m_Order = default;
+                m_NewLines = new NativeList<AreaLine>(4096, Allocator.Persistent);
+                m_NewExposed = new NativeArray<int>(6, Allocator.Persistent);
                 m_At = 0;
                 m_Step = Step.Expose;
             }
             if (m_Step == Step.Expose && m_At == m_NewZones.Length)
+            {
+                if (m_NewExposed[3] + m_NewExposed[4] + m_NewExposed[5] == 0)
+                    return false;   // nothing to draw
+                m_Classes = new NativeArray<byte>(AvalancheZoneRules.Cells * AvalancheZoneRules.Cells, Allocator.Persistent);
+                m_At = 0;
+                m_Step = Step.Paint;
+            }
+            if (m_Step == Step.Paint && m_At == m_NewZones.Length)
+            {
+                m_At = 0;
+                m_Step = Step.Close;
+            }
+            if (m_Step == Step.Close && m_At == AvalancheAreaRules.ClosePasses)
+            {
+                m_At = 0;
+                m_Step = Step.Shape;
+            }
+            if (m_Step == Step.Shape && m_At == AvalancheZoneRules.Cells)
                 return false;
             switch (m_Step)
             {
@@ -241,6 +264,15 @@ namespace SkiResortMod.Systems
                     break;
                 case Step.Expose:
                     Expose();
+                    break;
+                case Step.Paint:
+                    AreaWork(math.min(m_NewZones.Length, m_At + ZonesPerJob));
+                    break;
+                case Step.Close:
+                    AreaWork(m_At + 1);
+                    break;
+                case Step.Shape:
+                    AreaWork(m_At + 2 * StripRows);
                     break;
             }
             m_Jobs++;
@@ -296,11 +328,22 @@ namespace SkiResortMod.Systems
             Dependency = m_Handle;
         }
 
+        private void AreaWork(int to)
+        {
+            m_Handle = new AreaJob
+            {
+                Do = m_Step, From = m_At, To = to, Heights = m_Heights, Zones = m_NewZones.AsArray(), Points = m_NewPoints.AsArray(), Classes = m_Classes, Spare = m_Flags, Lines = m_NewLines,
+            }.Schedule();
+            m_At = to;
+        }
+
         private void FreeGrid()
         {
             if (m_Heights.IsCreated) m_Heights.Dispose();
             if (m_Flags.IsCreated) m_Flags.Dispose();
             if (m_Order.IsCreated) m_Order.Dispose();
+            if (m_Classes.IsCreated) m_Classes.Dispose();
+            m_Classes = default;
             m_Heights = default;
             m_Flags = default;
             m_Order = default;
@@ -309,20 +352,24 @@ namespace SkiResortMod.Systems
         /// <summary>The finished scan becomes the shown one.</summary>
         private void Take(long t0)
         {
+            FreeGrid();
             m_LastJobs = m_Jobs;
             m_LastTotalMs = SkiFrameCost.Ms(m_ScanAt);
             m_DrawJob.Complete();   // last frame's: the renderer waited for it
             if (m_Zones.IsCreated) m_Zones.Dispose();
             if (m_Points.IsCreated) m_Points.Dispose();
+            if (m_Lines.IsCreated) m_Lines.Dispose();
             m_Zones = m_NewZones;
             m_Points = m_NewPoints;
+            m_Lines = m_NewLines;
+            m_NewLines = default;
             m_NewZones = default;
             m_NewPoints = default;
             ZoneCounts was = m_Counts;
-            int3 before = m_Exposed;
+            int3 before = m_Exposed, classes = m_ByClass;
             m_Counts = m_NewCounts[0];
             m_Exposed = new int3(m_NewExposed[0], m_NewExposed[1], m_NewExposed[2]);
-            m_ExposedZones = m_NewExposed[3];
+            m_ByClass = new int3(m_NewExposed[3], m_NewExposed[4], m_NewExposed[5]);
             m_NewCounts.Dispose();
             m_NewExposed.Dispose();
             m_Step = Step.Idle;
@@ -330,23 +377,27 @@ namespace SkiResortMod.Systems
             m_LastMainMs = m_MainMs + SkiFrameCost.Ms(t0);
             bool first = !m_Has;
             m_Has = true;
-            if (first || !was.Equals(m_Counts) || !before.Equals(m_Exposed))
+            if (first || !was.Equals(m_Counts) || !before.Equals(m_Exposed) || !classes.Equals(m_ByClass))
                 Mod.Log.Info(FormattableString.Invariant(
                     $"Avalanche map: {m_Counts.Zones} paths ({m_Counts.Size2} / {m_Counts.Size3} / {m_Counts.Size4} / {m_Counts.Size5} of size 2 / 3 / 4 / 5){(m_Counts.Full ? ", the list is FULL" : "")}, ") + FormattableString.Invariant(
-                    $"{m_ExposedZones} with something in them ({m_Exposed.x} a building, {m_Exposed.y} a road, {m_Exposed.z} a track); {m_Counts.StartCells} start cells; ") + FormattableString.Invariant(
+                    $"{math.csum(m_ByClass)} reach something ({m_Exposed.x} a building, {m_Exposed.y} a road, {m_Exposed.z} a track): {m_ByClass.x} small, {m_ByClass.y} large, {m_ByClass.z} very large; {m_Lines.Length} lines to draw; {m_Counts.StartCells} start cells; ") + FormattableString.Invariant(
                     $"[cost] scan {m_Scans}: main thread {m_LastMainMs:F2} ms in all, {m_LastJobs} short jobs over {m_LastTotalMs:F0} ms; kept {KeptBytes() / 1024} KB"));
         }
 
         private int KeptBytes() =>
             (m_Zones.IsCreated ? m_Zones.Capacity * Unity.Collections.LowLevel.Unsafe.UnsafeUtility.SizeOf<AvalancheZone>() : 0) +
-            (m_Points.IsCreated ? m_Points.Capacity * Unity.Collections.LowLevel.Unsafe.UnsafeUtility.SizeOf<float3>() : 0);
+            (m_Points.IsCreated ? m_Points.Capacity * Unity.Collections.LowLevel.Unsafe.UnsafeUtility.SizeOf<float3>() : 0) +
+            (m_Lines.IsCreated ? m_Lines.Capacity * Unity.Collections.LowLevel.Unsafe.UnsafeUtility.SizeOf<AreaLine>() : 0);
 
         private void Draw()
         {
             float zoom = m_Camera.activeCameraController != null ? m_Camera.activeCameraController.zoom : 0f;
             m_DrawJob.Complete();   // last frame's: the renderer waited for it
             OverlayRenderSystem.Buffer buffer = m_Overlay.GetBuffer(out JobHandle deps);
-            m_DrawJob = new DrawJob { Zones = m_Zones.AsArray(), Points = m_Points.AsArray(), LineScale = VanillaOutline.Read(m_OutlineQuery).LineScaleAt(zoom), Overlay = buffer }.Schedule(deps);
+            m_DrawJob = new DrawJob
+            {
+                Lines = m_Lines.AsArray(), LineScale = VanillaOutline.Read(m_OutlineQuery).LineScaleAt(zoom), TightBoxes = SkiSlopeOverlaySystem.TightBoxesSupported, Overlay = buffer,
+            }.Schedule(deps);
             m_Overlay.AddBufferWriter(m_DrawJob);
         }
 
@@ -359,6 +410,9 @@ namespace SkiResortMod.Systems
             FreeGrid();
             if (m_NewZones.IsCreated) m_NewZones.Dispose();
             if (m_NewPoints.IsCreated) m_NewPoints.Dispose();
+            if (m_NewLines.IsCreated) m_NewLines.Dispose();
+            if (m_Lines.IsCreated) m_Lines.Dispose();
+            m_NewLines = m_Lines = default;
             if (m_NewCounts.IsCreated) m_NewCounts.Dispose();
             if (m_NewExposed.IsCreated) m_NewExposed.Dispose();
             if (m_Zones.IsCreated) m_Zones.Dispose();
@@ -372,7 +426,7 @@ namespace SkiResortMod.Systems
             m_Step = Step.Idle;
             m_Counts = default;
             m_Exposed = default;
-            m_ExposedZones = 0;
+            m_ByClass = default;
             m_Has = m_Due = m_Shown = m_WasView = false;
         }
 
@@ -382,24 +436,24 @@ namespace SkiResortMod.Systems
             ["option"] = SkiResortSettings.AvalanchesWholeMapOn ? 1 : 0, ["ready"] = m_Has ? 1 : 0, ["step"] = (int)m_Step, ["scans"] = m_Scans,
             ["disabled"] = m_Disabled ? 1 : 0, ["viewOpen"] = m_LastIsOurs ? 1 : 0, ["overlayShown"] = m_Shown ? 1 : 0,
             ["zones"] = m_Counts.Zones, ["size2"] = m_Counts.Size2, ["size3"] = m_Counts.Size3, ["size4"] = m_Counts.Size4, ["size5"] = m_Counts.Size5,
-            ["full"] = m_Counts.Full ? 1 : 0, ["startCells"] = m_Counts.StartCells, ["small"] = m_Counts.Small, ["points"] = m_Counts.Points,
-            ["exposed"] = m_ExposedZones, ["withBuilding"] = m_Exposed.x, ["withRoad"] = m_Exposed.y, ["withTrack"] = m_Exposed.z,
+            ["full"] = m_Counts.Full ? 1 : 0, ["startCells"] = m_Counts.StartCells, ["droppedSize1"] = m_Counts.Small, ["points"] = m_Counts.Points,
+            ["exposed"] = math.csum(m_ByClass), ["small12"] = m_ByClass.x, ["large3"] = m_ByClass.y, ["veryLarge45"] = m_ByClass.z, ["lines"] = m_Lines.IsCreated ? m_Lines.Length : 0, ["withBuilding"] = m_Exposed.x, ["withRoad"] = m_Exposed.y, ["withTrack"] = m_Exposed.z,
             ["mainMs"] = m_LastMainMs, ["jobs"] = m_LastJobs, ["totalMs"] = m_LastTotalMs, ["keptBytes"] = KeptBytes(),
         };
 
-        /// <summary>For the test bridge: the first <paramref name="max"/> paths with something in them, largest size first: release x, z, size,
-        /// Exposed bits, length, drop, and the end's x, z.</summary>
+        /// <summary>For the test bridge: the first <paramref name="max"/> paths that reach something, the largest arriving size first: release x, z,
+        /// the arriving size, Exposed bits, length, drop, the end's x, z, and the path's largest size.</summary>
         internal List<float[]> ExposedList(int max)
         {
             var list = new List<float[]>();
-            for (int size = AvalancheSizeRules.Max; size >= 2 && m_Has; size--)
+            for (int size = AvalancheSizeRules.Max; size >= 1 && m_Has; size--)
                 for (int i = 0; i < m_Zones.Length && list.Count < max; i++)
                 {
                     AvalancheZone z = m_Zones[i];
-                    if (z.Size != size || z.Exposed == 0)
+                    if (z.Arrives != size)
                         continue;
                     float3 end = m_Points[z.From + z.Count - 1];
-                    list.Add(new[] { z.Release.x, z.Release.y, z.Size, z.Exposed, z.LengthM, z.DropM, end.x, end.z });
+                    list.Add(new[] { z.Release.x, z.Release.y, z.Arrives, z.Exposed, z.LengthM, z.DropM, end.x, end.z, z.Size });
                 }
             return list;
         }

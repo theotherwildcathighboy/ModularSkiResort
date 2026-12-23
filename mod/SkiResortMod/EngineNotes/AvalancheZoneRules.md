@@ -36,4 +36,4 @@ The kept points hold the line within a tenth of the half width. A path has 6 poi
 `MaxZones` is 8,192. A lower cap is wrong, not only incomplete. The scan goes from the top down, so a full list loses the lowest slopes,
 and those are next to the town. With 2,048 Old Tappan lost 1,678 paths.
 
-Tests: TrailBatch AV-M1 to AV-M8, on a 7 km square of each map.
+What the view draws: EngineNotes/AvalancheAreaRules.md. Tests: TrailBatch AV-M1 to AV-M8, on a 7 km square of each map.

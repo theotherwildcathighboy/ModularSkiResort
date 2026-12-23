@@ -104,6 +104,7 @@
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiParkingRules.cs" Link="SkiParkingRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\AvalancheZoneRules.cs" Link="AvalancheZoneRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\AvalancheZoneColors.cs" Link="AvalancheZoneColors.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\AvalancheAreaRules.cs" Link="AvalancheAreaRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SlidePathRules.cs" Link="SlidePathRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\HazardSlideRules.cs" Link="HazardSlideRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\AvalancheSizeRules.cs" Link="AvalancheSizeRules.cs" />

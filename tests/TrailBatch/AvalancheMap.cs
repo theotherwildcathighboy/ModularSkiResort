@@ -2,9 +2,9 @@
 // of each at the scan's 14 m) and on made slopes.
 //   AV-M1 both cities: every path starts on a start cell, runs down the fall line, and its size is the one its length and drop allow;
 //   AV-M2 the path is SlidePathRules.Path, the code of a trail's slide; AV-M3 the paths cover the start cells and lie beside each other;
-//   AV-M4 plains, gentle slopes, cut banks, water and the map's edge; AV-M5 what stands in a path; AV-M6 the colors; AV-M7 the time;
-//   AV-M8 the option in the source.
-// TB_AVMAP_DIR=<dir with corwen.f32 and tappan.f32, 1024 x 1024 floats>: scans the whole maps and writes the paths for the pictures.
+//   AV-M4 plains, gentle slopes, cut banks, water and the map's edge; AV-M6 the colors; AV-M7 the time; AV-M8 the option in the
+//   source; AV-A1 to A4 what arrives at a building or a road, and the drawn areas (AvalancheAreaRules).
+// TB_AVMAP_DIR=<dir with corwen and tappan .f32 (1024 x 1024 floats) and .objects.json>: scans the whole maps, writes the areas for pictures.
 
 using System;
 using System.Collections.Generic;
@@ -79,27 +79,47 @@ namespace TrailBatch
             public int this[int i] { get => A[i]; set => A[i] = value; }
         }
 
-        private struct HostZones : IZoneList
+        private struct HostPoints : IZonePoints
         {
-            public List<AvalancheZone> Zones;
-            public List<float3> Points;
-            public int Count => Zones.Count;
-            public AvalancheZone Zone(int i) => Zones[i];
-            public float3 Point(int i) => Points[i];
+            public float3[] A;
+            public float3 this[int i] => A[i];
         }
 
-        private struct HostLines : ITrailOverlaySink
+        private struct HostArea : IAreaGrid
         {
-            public List<TrailOverlayCmd> Into;
-            public void Draw(in TrailOverlayCmd c) => Into.Add(c);
+            public float[] H;
+            public byte[] C, S;
+            public List<AreaLine> Lines;
+
+            public static HostArea Make(float[] h) => new HostArea { H = h, C = new byte[h.Length], S = new byte[h.Length], Lines = new List<AreaLine>() };
+            public float Height(int c) => H[c];
+            public byte Class(int c) => C[c];
+            public void SetClass(int c, byte v) => C[c] = v;
+            public byte Spare(int c) => S[c];
+            public void SetSpare(int c, byte v) => S[c] = v;
+            public void AddLine(in AreaLine l) => Lines.Add(l);
         }
 
-        private static List<TrailOverlayCmd> DrawZones(List<AvalancheZone> zones, List<float3> points)
+        private struct HostRow : IAreaRow
         {
-            var z = new HostZones { Zones = zones, Points = points };
-            var to = new HostLines { Into = new List<TrailOverlayCmd>() };
-            AvalancheZoneColors.Draw(ref z, 1f, ref to);
-            return to.Into;
+            public float[] A;
+            public float this[int i] { get => A[i]; set => A[i] = value; }
+        }
+
+        /// <summary>The areas of the paths that something stands in, as the scan's jobs make them.</summary>
+        private static HostArea Areas(HostGrid g)
+        {
+            HostArea a = HostArea.Make(g.H);
+            var pts = new HostPoints { A = g.Points.ToArray() };
+            foreach (AvalancheZone z in g.Zones)
+                if (z.Arrives != 0)
+                    AvalancheAreaRules.Paint(ref a, ref pts, z);
+            for (int pass = 0; pass < AvalancheAreaRules.ClosePasses; pass++)
+                AvalancheAreaRules.Close(ref a, pass);
+            HostRow low = new HostRow { A = new float[AvalancheZoneRules.Cells] }, high = new HostRow { A = new float[AvalancheZoneRules.Cells] };
+            for (int z = 0; z < AvalancheZoneRules.Cells; z += 128)
+                AvalancheAreaRules.Shape(ref a, z, z + 128, ref low, ref high);
+            return a;
         }
 
         private static ZoneCounts Scan(ref HostGrid g)
@@ -229,50 +249,96 @@ namespace TrailBatch
             float half = 0.5f * AvalancheZoneRules.MapM;
             Check(edge.Zones.Count > 0 && edge.Zones.All(z => math.all(math.abs(z.Release) < half - 40f)), "AV-M4", "an avalanche starts at the map's edge");
 
-            // what stands in a path
-            AvalancheZone zone = steep.Zones[0];
-            var pts = new SlideArray { A = steep.Points.Select(p => p.xz).ToArray() };
-            float2 down = math.normalize(pts.A[zone.From + 1] - pts.A[zone.From]), mid = pts.A[zone.From] + 200f * down, side = down.yx * new float2(-1f, 1f);
-            bool House(float off, float size)
-            {
-                float2 m = mid + off * side, e = 0.5f * size;
-                return AvalancheZoneRules.Reaches(ref pts, zone, m + new float2(-e.x, -e.y), m + new float2(e.x, -e.y), m + new float2(e.x, e.y), m + new float2(-e.x, e.y));
-            }
-            float reach = zone.ReachM;
-            Check(House(0f, 10f) && House(0f, 400f) && House(reach + 4f, 10f) && !House(reach + 10f, 10f), "AV-M5", $"a building counts when its footprint reaches into the {reach:F0} m corridor");
-            Check(AvalancheZoneRules.Dist2(ref pts, zone, mid + 30f * side) < 31f * 31f && AvalancheZoneRules.Dist2(ref pts, zone, mid + 30f * side) > 29f * 29f, "AV-M5", "the distance of a road point");
-
+            AvalancheAreas(steep);
             AvalancheMapColors();
             AvalancheMapSource();
             WholeMaps();
         }
 
-        // AV-M6: four sizes apart in brightness and in width, readable on snow and on grass
+        // AV-A: what arrives at a building or a road, the areas, and the lines that draw them
+        private static void AvalancheAreas(HostGrid steep)
+        {
+            AvalancheZone zone = steep.Zones[0];
+            var pts = new HostPoints { A = steep.Points.ToArray() };
+            float2 a = pts.A[zone.From].xz, down = math.normalize(pts.A[zone.From + 1].xz - a), side = down.yx * new float2(-1f, 1f);
+            byte House(float along, float off, float size)
+            {
+                float2 m = a + along * down + off * side, e = 0.5f * size;
+                return AvalancheAreaRules.Arrives(ref pts, zone, m + new float2(-e.x, -e.y), m + new float2(e.x, -e.y), m + new float2(e.x, e.y), m + new float2(-e.x, e.y));
+            }
+            float reach = zone.ReachM, len = zone.LengthM;
+            Check(House(200f, 0f, 10f) > 0 && House(200f, 0f, 400f) > 0 && House(200f, reach + 4f, 10f) > 0 && House(200f, reach + 10f, 10f) == 0, "AV-A1",
+                $"a building counts when its footprint reaches into the {reach:F0} m corridor");
+            Check(AvalancheAreaRules.Arrives(ref pts, zone, a + 200f * down + (reach - 2f) * side) > 0 && AvalancheAreaRules.Arrives(ref pts, zone, a + 200f * down + (reach + 2f) * side) == 0,
+                "AV-A1", "a road counts inside the corridor only");
+            Check(zone.Size == 5 && House(20f, 0f, 1f) == 1 && House(0.5f * len, 0f, 1f) >= 3 && House(len - 90f, 0f, 1f) == 2 && House(len - 10f, 0f, 1f) == 1, "AV-A2",
+                $"a slide grows and dies out: size {House(20f, 0f, 1f)} at the top, {House(0.5f * len, 0f, 1f)} halfway, {House(len - 90f, 0f, 1f)} and {House(len - 10f, 0f, 1f)} near the end of {len:F0} m");
+            int top = 0;
+            for (byte s = 1; s <= 5; s++)
+            {
+                Check(AvalancheAreaRules.ClassOf(s) >= top && AvalancheAreaRules.ClassOf(s) <= AvalancheAreaRules.Classes, "AV-A2", "the classes follow the sizes");
+                top = AvalancheAreaRules.ClassOf(s);
+            }
+
+            HostArea none = Areas(steep);
+            Check(none.Lines.Count == 0, "AV-A3", "a map with nothing in its paths draws something");
+            for (int i = 0; i < steep.Zones.Count; i++)
+            {
+                AvalancheZone z = steep.Zones[i];
+                z.Arrives = 3;
+                steep.Zones[i] = z;
+            }
+            HostArea area = Areas(steep);
+            int Runs(int x)
+            {
+                int runs = 0;
+                for (int z = 1; z < AvalancheZoneRules.Cells; z++)
+                    runs += area.C[z * AvalancheZoneRules.Cells + x] != 0 && area.C[(z - 1) * AvalancheZoneRules.Cells + x] == 0 ? 1 : 0;
+                return runs;
+            }
+            Check(steep.Zones.Count > 50 && Runs(315) <= 2, "AV-A3", $"{steep.Zones.Count} paths side by side on one slope are {Runs(315)} areas");
+            Check(area.C.Max() == AvalancheAreaRules.VeryLarge, "AV-A3", "the slope has no very large class");
+            CheckLines("the slope", area);
+        }
+
+        /// <summary>The strips cover each place once and as much as the raster does; each box holds the ground under its line.</summary>
+        private static void CheckLines(string what, HostArea area)
+        {
+            const float cell = AvalancheZoneRules.CellM;
+            double strips = 0, raster = area.C.Count(c => c != 0) * (double)(cell * cell);
+            bool apart = true, low = true;
+            var at = new Dictionary<float, float>();
+            foreach (AreaLine l in area.Lines)
+            {
+                float2 mid = 0.5f * (l.A + l.B);
+                float y = new HostGrid { H = area.H }.At(mid);
+                low &= y >= l.YLo && y <= l.YHi && l.YHi - l.YLo < 130f;
+                if (l.Class == 0)
+                    continue;
+                strips += (l.B.x - l.A.x) * l.Width;
+                apart &= !at.TryGetValue(l.A.y, out float end) || l.A.x >= end - 0.01f;
+                at[l.A.y] = l.B.x;
+            }
+            Check(apart, "AV-A4", $"{what}: two strips cover the same ground, so their colors add up");
+            Check(low, "AV-A4", $"{what}: a line's box misses its ground or is a tower");
+            Check(math.abs(strips / raster - 1.0) < 0.1, "AV-A4", $"{what}: the strips cover {strips / 1e6:F2} km2, the areas {raster / 1e6:F2} km2");
+        }
+
+        // AV-M6: three classes apart in brightness, readable on snow, on grass and on gray
         private static void AvalancheMapColors()
         {
             float Linear(float c) => c <= 0.04045f ? c / 12.92f : math.pow((c + 0.055f) / 1.055f, 2.4f);
-            float Luminance(float4 c) => 0.2126f * Linear(c.x) + 0.7152f * Linear(c.y) + 0.0722f * Linear(c.z);
-            float Lightness(float4 c) => 116f * math.pow(Luminance(c), 1f / 3f) - 16f;
-            float Contrast(float4 a, float4 b) => (math.max(Luminance(a), Luminance(b)) + 0.05f) / (math.min(Luminance(a), Luminance(b)) + 0.05f);
-            for (byte s = 3; s <= 5; s++)
-                Check(Lightness(AvalancheZoneColors.Fill((byte)(s - 1))) - Lightness(AvalancheZoneColors.Fill(s)) >= 15f, "AV-M6",
-                    $"sizes {s - 1} ({Lightness(AvalancheZoneColors.Fill((byte)(s - 1))):F0}) and {s} ({Lightness(AvalancheZoneColors.Fill(s)):F0}) are too alike in brightness");
-            var grounds = new[] { new float4(0.93f, 0.95f, 0.98f, 1f), new float4(0.33f, 0.40f, 0.20f, 1f), new float4(0.55f, 0.55f, 0.55f, 1f) };   // snow, grass, the info view's gray
-            for (byte s = 2; s <= 5; s++)
-                foreach (float4 ground in grounds)
-                    Check(math.max(Contrast(AvalancheZoneColors.Fill(s), ground), Contrast(AvalancheZoneColors.Edge(s), ground)) >= 2.5f &&
-                          Contrast(AvalancheZoneColors.Fill(s), AvalancheZoneColors.Edge(s)) >= 2.5f, "AV-M6", $"size {s} is hard to see on {ground.xyz}");
-            var pts = new List<float3> { new float3(0f, 500f, 0f), new float3(400f, 400f, 0f), new float3(800f, 300f, 100f) };
-            var zones = new List<AvalancheZone>
+            float Luminance(float3 c) => 0.2126f * Linear(c.x) + 0.7152f * Linear(c.y) + 0.0722f * Linear(c.z);
+            float Lightness(float3 c) => 116f * math.pow(Luminance(c), 1f / 3f) - 16f;
+            float Contrast(float3 a, float3 b) => (math.max(Luminance(a), Luminance(b)) + 0.05f) / (math.min(Luminance(a), Luminance(b)) + 0.05f);
+            foreach (float3 ground in new[] { new float3(0.93f, 0.95f, 0.98f), new float3(0.33f, 0.40f, 0.20f), new float3(0.55f, 0.55f, 0.55f) })
             {
-                new AvalancheZone { Size = 5, HalfM = 45f, From = 0, Count = 3 },
-                new AvalancheZone { Size = 2, HalfM = 12.5f, From = 0, Count = 2, Exposed = AvalancheZone.Road },
-                new AvalancheZone { Size = 2, HalfM = 12.5f, From = 0, Count = 2 },
-            };
-            List<TrailOverlayCmd> l = DrawZones(zones, pts);
-            Check(l.Count == 8 && l[0].Fill.Equals(AvalancheZoneColors.Edge(2)) && l[2].Fill.Equals(AvalancheZoneColors.Fill(2)) && l[4].Fill.Equals(AvalancheZoneColors.Edge(5)) &&
-                  l[7].Fill.Equals(AvalancheZoneColors.Fill(5)) && l[7].Width == 90f && l[0].Width > l[1].Width && l[1].Width > l[2].Width, "AV-M6",
-                "edges under bands, the largest size on top, a band as wide as the slide, a wider edge with something in the path");
+                float3 On(byte cls) => math.lerp(ground, AvalancheZoneColors.Of(cls).xyz, AvalancheZoneColors.Of(cls).w);
+                for (byte c = 2; c <= AvalancheAreaRules.Classes; c++)
+                    Check(Lightness(On((byte)(c - 1))) - Lightness(On(c)) >= 15f, "AV-M6", $"classes {c - 1} ({Lightness(On((byte)(c - 1))):F0}) and {c} ({Lightness(On(c)):F0}) are too alike in brightness on {ground}");
+                for (byte c = 1; c <= AvalancheAreaRules.Classes; c++)
+                    Check(math.max(Contrast(On(c), ground), Contrast(On(0), ground)) >= 2f, "AV-M6", $"class {c} is hard to see on {ground}");
+            }
         }
 
         // AV-M8: the option is off by default and off means nothing runs; the jobs never hold the terrain for long
@@ -310,14 +376,77 @@ namespace TrailBatch
                 }
                 ms.Sort();
                 Console.WriteLine($"MAP {map}: {ms[3]:F0} ms (median of 7, {ms[0]:F0} to {ms[6]:F0}), {c.StartCells} start cells, {c.Zones} paths ({c.Size2} / {c.Size3} / {c.Size4} / {c.Size5}), {c.Points} points, {c.Small} small, full {c.Full}");
-                List<TrailOverlayCmd> lines = DrawZones(g.Zones, g.Points);
-                Console.WriteLine($"MAP {map}: {lines.Count} lines to draw");
-                File.WriteAllText(Path.Combine(dir, map + ".zones.json"), JsonSerializer.Serialize(new
-                {
-                    zones = g.Zones.Select(z => new { size = z.Size, half = z.HalfM, len = z.LengthM, drop = z.DropM, pts = g.Points.Skip(z.From).Take(z.Count).SelectMany(p => new[] { p.x, p.y, p.z }) }),
-                    lines = lines.Select(x => new[] { x.A.x, x.A.z, x.B.x, x.B.z, x.Width, x.Fill.x, x.Fill.y, x.Fill.z }),
-                }));
+                Exposed(dir, map, g);
             }
+        }
+
+        /// <summary>The recorded buildings and main roads of the city in the paths, and the areas for the pictures.</summary>
+        private static void Exposed(string dir, string map, HostGrid g)
+        {
+            using JsonDocument doc = JsonDocument.Parse(File.ReadAllText(Path.Combine(dir, map + ".objects.json")));
+            var pts = new HostPoints { A = g.Points.ToArray() };
+            var houses = new List<(string name, float2[] c)>();
+            foreach (JsonElement e in doc.RootElement.GetProperty("buildings").EnumerateArray())
+            {
+                float[] p = e.GetProperty("p").EnumerateArray().Select(v => v.GetSingle()).ToArray(), q = e.GetProperty("q").EnumerateArray().Select(v => v.GetSingle()).ToArray();
+                var half = 0.5f * new float2(e.GetProperty("w").GetSingle(), e.GetProperty("d").GetSingle());
+                HazardSlideRules.Footprint(new float3(p[0], p[1], p[2]), new quaternion(q[0], q[1], q[2], q[3]), -half, half, out float2 c0, out float2 c1, out float2 c2, out float2 c3);
+                houses.Add((e.GetProperty("name").GetString(), new[] { c0, c1, c2, c3 }));
+            }
+            var road = new List<float2>();
+            foreach (JsonElement e in doc.RootElement.GetProperty("roads").EnumerateArray())
+            {
+                float[] p = e.GetProperty("pts").EnumerateArray().Select(v => v.GetSingle()).ToArray();
+                for (int i = 0; i + 1 < p.Length; i += 2)
+                    road.Add(new float2(p[i], p[i + 1]));
+            }
+            var byHouse = new int[houses.Count];
+            int[] zones = new int[4], top = new int[6], hit = new int[4];
+            int withHouse = 0, withRoad = 0;
+            for (int k = 0; k < g.Zones.Count; k++)
+            {
+                AvalancheZone z = g.Zones[k];
+                int h = 0, r = 0;
+                for (int i = 0; i < houses.Count; i++)
+                {
+                    float2[] c = houses[i].c;
+                    if (math.distance(c[0], z.Release) > 1100f)
+                        continue;
+                    int s = AvalancheAreaRules.Arrives(ref pts, z, c[0], c[1], c[2], c[3]);
+                    h = math.max(h, s);
+                    byHouse[i] = math.max(byHouse[i], s);
+                }
+                foreach (float2 p in road)
+                    if (math.distance(p, z.Release) < 1100f)
+                        r = math.max(r, AvalancheAreaRules.Arrives(ref pts, z, p));
+                z.Arrives = (byte)math.max(h, r);
+                g.Zones[k] = z;
+                withHouse += h > 0 ? 1 : 0;
+                withRoad += r > 0 ? 1 : 0;
+                zones[AvalancheAreaRules.ClassOf(z.Arrives)]++;
+                top[z.Arrives != 0 ? z.Size : 0]++;
+            }
+            foreach (int s in byHouse)
+                hit[AvalancheAreaRules.ClassOf((byte)s)]++;
+            var t = Stopwatch.StartNew();
+            HostArea a = Areas(g);
+            double ms = t.Elapsed.TotalMilliseconds;
+            CheckLines(map, a);
+            Console.WriteLine($"MAP {map}: {g.Zones.Count} paths, {g.Zones.Count - zones[0]} exposed ({withHouse} a building, {withRoad} a road): {zones[1]} small, {zones[2]} large, {zones[3]} very large by what arrives; " +
+                              $"by the largest size of the path {top[2]} small, {top[3]} large, {top[4] + top[5]} very large");
+            Console.WriteLine($"MAP {map}: exposed paths by the arriving size 1 to 5: " + string.Join(" / ", Enumerable.Range(1, 5).Select(s => g.Zones.Count(z => z.Arrives == s))));
+            Console.WriteLine($"MAP {map}: {houses.Count - hit[0]} of {houses.Count} buildings: {hit[1]} small, {hit[2]} large, {hit[3]} very large; " +
+                              string.Join(", ", houses.Select((x, i) => (x.name, s: byHouse[i])).Where(x => x.s > 0).GroupBy(x => x.name).OrderByDescending(x => x.Count()).Take(14).Select(x => $"{x.Count()} {x.Key}")));
+            Console.WriteLine($"MAP {map}: areas {a.C.Count(c => c != 0) * 0.000196:F2} km2, {a.Lines.Count(l => l.Class != 0)} strips, {a.Lines.Count(l => l.Class == 0)} edges, {ms:F0} ms");
+            float[] Rgb(AreaLine l)
+            {
+                float4 c = AvalancheZoneColors.Of(l.Class);
+                return new[] { l.A.x, l.A.y, l.B.x, l.B.y, AvalancheZoneColors.Width(l, 1f), c.x, c.y, c.z, c.w, l.Class };
+            }
+            File.WriteAllText(Path.Combine(dir, map + ".areas.json"), JsonSerializer.Serialize(new
+            {
+                lines = a.Lines.Select(Rgb), houses = houses.Select((h, i) => h.c.SelectMany(p => new[] { p.x, p.y }).Append(byHouse[i])),
+            }));
         }
     }
 }

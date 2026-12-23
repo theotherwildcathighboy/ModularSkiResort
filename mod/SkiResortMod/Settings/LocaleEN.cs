@@ -146,7 +146,7 @@ namespace SkiResortMod.Settings
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.AvalanchesWholeMap)),
-                    "The game's Disaster Control view shows where an avalanche can run on any steep slope of the map. A darker and wider path can carry a larger avalanche. A thick edge marks a path with a building, a road or a track in it. Snow and forest do not change the paths. Avalanches still start only on trails. Needs Mountain hazards and Avalanches on. Off by default."
+                    "The game's Disaster Control view shows every slope of the map where an avalanche can reach a building, a road or a track. The color is the largest avalanche that can arrive there: yellow is small, red is large, purple is very large. Snow and forest do not change the areas. Avalanches still start only on trails. Needs Mountain hazards and Avalanches on. Off by default."
                 },
                 {
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.StormHolds)),

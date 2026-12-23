@@ -58,6 +58,9 @@ namespace SkiResortMod.Systems
         /// <summary>The corridor for buildings, lifts and roads reaches this far past the deposit's side (m).</summary>
         public static float MarginM(byte size) => Of(size).MarginM;
 
+        /// <summary>The least height drop (m) of a slide this large.</summary>
+        public static float DropM(byte size) => Of(size).DropM;
+
         /// <summary>The buildings a slide destroys at most.</summary>
         public static int Buildings(byte size) => Of(size).Buildings;
 

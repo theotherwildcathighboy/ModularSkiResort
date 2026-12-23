@@ -8,7 +8,7 @@ Engine citations are `Game.X/File.cs:line` in the decompile 1.7.0f1.
 heights for 100 ms would hold up the next frame for 100 ms. So only the copy reads them. It takes 64 of the 1024 rows each frame, and it is
 done after 16 frames. The water depth of each cell comes in the same job.
 
-All later jobs read the copy. They are short too: 128 paths or 256 corridors a job. The main thread can pick up a waiting job while it
+All later jobs read the copy. They are short too: 128 paths, 256 corridors or one pass over the raster a job. The main thread can pick up a waiting job while it
 waits for another one, and a long job would then be a hitch.
 
 ## When it scans
@@ -25,7 +25,7 @@ new one is ready.
 ## What stands in a path
 
 - Buildings: the static object tree, only branches with `BoundsMask.HasLot`. The footprint must touch the corridor (the slide's half width
-  and the size's margin).
+  and the size's margin). Ruins that belong to the map count too, because the game gives them the same component.
 - Roads, train and tram tracks: the net tree, 9 points on each edge. An edge with the composition flag Tunnel or Elevated does not count.
   A trail's slide uses the measured height over the ground for that (`HazardWorldRules.Bridged`). The flag is enough for a map view.
 - A road under a snow shed still counts. The shed saves the road, and the path is still there.
@@ -35,10 +35,10 @@ new one is ready.
 The paths show in the game's Disaster Control info view (prefab name `DisasterControl`, the name in the game's own UI). The hub has no
 hazard view, and a new one would need a new binding. The name of the open view is read only when the view changes.
 
-One Burst job a frame draws the bands. Old Tappan needs 39,800 lines, the slope overlay's limit is 40,000. The colors are in
-`AvalancheZoneColors`: four steps of brightness, at least 15 apart in CIE lightness, and the width is the slide's width.
+One Burst job a frame draws the lines. They are ready since the scan (`AvalancheAreaRules`). The colors are in `AvalancheZoneColors`: three
+steps of brightness, at least 15 apart in CIE lightness on snow, on grass and on gray.
 
 ## Memory
 
-During a scan: 9 MB (heights 4 MB, flags 1 MB, order 4 MB). Kept: under 1 MB. With the option off nothing is allocated, and a result that
+During a scan: 9 MB (heights 4 MB, flags 1 MB, order 4 MB; later the raster 1 MB in place of the order). Kept: about 1 MB. With the option off nothing is allocated, and a result that
 is there goes at once.

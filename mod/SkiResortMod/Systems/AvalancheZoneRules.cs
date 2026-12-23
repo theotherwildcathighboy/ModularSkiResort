@@ -19,6 +19,7 @@ namespace SkiResortMod.Systems
         public float TopY, LengthM, DropM, HalfM;   // HalfM: the deposit's half width (m)
         public int From, Count;                     // its points in the scan's point list
         public byte Size, Exposed;
+        public byte Arrives;                        // the largest size that reaches a building, a road or a track (AvalancheAreaRules)
 
         /// <summary>The corridor's half width (m): what a slide of this size reaches.</summary>
         public float ReachM => HalfM + AvalancheSizeRules.MarginM(Size);
@@ -36,12 +37,10 @@ namespace SkiResortMod.Systems
         void AddPoint(float3 p);
     }
 
-    /// <summary>A finished scan's paths and their points (lists in the test host, native memory in the jobs).</summary>
-    internal interface IZoneList
+    /// <summary>A finished scan's path points (a list in the test host, native memory in the jobs).</summary>
+    internal interface IZonePoints
     {
-        int Count { get; }
-        AvalancheZone Zone(int i);
-        float3 Point(int i);
+        float3 this[int i] { get; }
     }
 
     /// <summary>Counters for the sort by height.</summary>
@@ -277,31 +276,6 @@ namespace SkiResortMod.Systems
                 if (i == last)
                     break;
             }
-        }
-
-        // ---- what stands in a path ----------------------------------------------------------------------------------------------------
-
-        /// <summary>The squared distance from <paramref name="p"/> to a path (its points From..From + Count).</summary>
-        public static float Dist2<P>(ref P pts, in AvalancheZone z, float2 p) where P : struct, ISlidePoints
-        {
-            float best = float.PositiveInfinity;
-            for (int i = z.From; i + 1 < z.From + z.Count; i++)
-                best = math.min(best, HazardSlideRules.PointSegDist2(p, pts[i], pts[i + 1]));
-            return best;
-        }
-
-        /// <summary>A building's footprint (its plan corners in order) touches the path's corridor.</summary>
-        public static bool Reaches<P>(ref P pts, in AvalancheZone z, float2 c0, float2 c1, float2 c2, float2 c3) where P : struct, ISlidePoints
-        {
-            float r2 = z.ReachM * z.ReachM;
-            for (int i = z.From; i + 1 < z.From + z.Count; i++)
-            {
-                float2 a = pts[i], b = pts[i + 1];
-                if (HazardSlideRules.InQuad(a, c0, c1, c2, c3) || HazardSlideRules.SegSegDist2(a, b, c0, c1) <= r2 || HazardSlideRules.SegSegDist2(a, b, c1, c2) <= r2 ||
-                    HazardSlideRules.SegSegDist2(a, b, c2, c3) <= r2 || HazardSlideRules.SegSegDist2(a, b, c3, c0) <= r2)
-                    return true;
-            }
-            return false;
         }
     }
 }

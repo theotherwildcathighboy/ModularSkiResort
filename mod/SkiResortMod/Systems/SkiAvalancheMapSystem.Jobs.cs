@@ -1,5 +1,5 @@
 // SkiAvalancheMapSystem's Burst jobs: the copy of one strip of heights and water, the paths (AvalancheZoneRules.Find), what stands in them,
-// and the drawing (AvalancheZoneColors.Draw). The rules are the pure files'; the structs here only hand them the native memory.
+// the areas (AvalancheAreaRules) and the drawing. The rules are the pure files'; the structs here only hand them the native memory.
 
 using Colossal.Collections;
 using Colossal.Mathematics;
@@ -11,6 +11,7 @@ using Game.Rendering;
 using Game.Simulation;
 using Unity.Burst;
 using Unity.Collections;
+using Unity.Collections.LowLevel.Unsafe;
 using Unity.Entities;
 using Unity.Jobs;
 using Unity.Mathematics;
@@ -139,13 +140,13 @@ namespace SkiResortMod.Systems
             }
         }
 
-        private struct PathPoints : ISlidePoints
+        private struct PathPoints : IZonePoints
         {
             [ReadOnly] public NativeArray<float3> A;
-            public float2 this[int i] { get => A[i].xz; set { } }
+            public float3 this[int i] => A[i];
         }
 
-        /// <summary>Marks the paths From..To with a building's footprint, a road or a rail line in the corridor. A tunnel and a bridge on pillars do not
+        /// <summary>Marks the paths From..To with a building's footprint, a road or a rail line in the corridor, and the size that arrives there. A tunnel and a bridge on pillars do not
         /// count: a slide passes over or under them.</summary>
         [BurstCompile]
         private struct ExposeJob : IJob
@@ -208,12 +209,11 @@ namespace SkiResortMod.Systems
                         hi = math.max(hi, Points[i].xz);
                     }
                     var search = new BoxSearch { Box = new Bounds2(lo - z.ReachM, hi + z.ReachM), Only = BoundsMask.HasLot, Found = found };
-                    byte bits = 0;
+                    byte bits = 0, size = 0;
                     found.Clear();
                     Objects.Iterate(ref search);
-                    for (int i = 0; i < found.Length && bits == 0; i++)
-                        if (BuildingIn(ref pts, z, found[i]))
-                            bits = AvalancheZone.Building;
+                    for (int i = 0; i < found.Length; i++)
+                        Add(AvalancheZone.Building, AtBuilding(ref pts, z, found[i]), ref bits, ref size);
                     found.Clear();
                     search.Only = 0;
                     Nets.Iterate(ref search);
@@ -221,75 +221,142 @@ namespace SkiResortMod.Systems
                     {
                         Entity e = found[i];
                         byte kind = Roads.HasComponent(e) ? AvalancheZone.Road : Trains.HasComponent(e) || Trams.HasComponent(e) ? AvalancheZone.Track : (byte)0;
-                        if (kind != 0 && (bits & kind) == 0 && NetIn(ref pts, z, e))
-                            bits |= kind;
+                        if (kind != 0)
+                            Add(kind, AtNet(ref pts, z, e), ref bits, ref size);
                     }
                     z.Exposed = bits;
+                    z.Arrives = size;
                     Zones[k] = z;
                     Exposed[0] += (bits & AvalancheZone.Building) != 0 ? 1 : 0;
                     Exposed[1] += (bits & AvalancheZone.Road) != 0 ? 1 : 0;
                     Exposed[2] += (bits & AvalancheZone.Track) != 0 ? 1 : 0;
-                    Exposed[3] += bits != 0 ? 1 : 0;
+                    Exposed[2 + AvalancheAreaRules.ClassOf(size)] += bits != 0 ? 1 : 0;
                 }
             }
 
-            private bool BuildingIn(ref PathPoints pts, in AvalancheZone z, Entity e)
+            private static void Add(byte kind, byte arrives, ref byte bits, ref byte size)
+            {
+                if (arrives != 0)
+                    bits |= kind;
+                size = (byte)math.max((int)size, arrives);
+            }
+
+            private byte AtBuilding(ref PathPoints pts, in AvalancheZone z, Entity e)
             {
                 if (!Buildings.HasComponent(e) || !Transforms.TryGetComponent(e, out Transform t) || !Prefabs.TryGetComponent(e, out PrefabRef p) ||
                     !Geometry.TryGetComponent(p.m_Prefab, out ObjectGeometryData g))
-                    return false;
+                    return 0;
                 HazardSlideRules.Footprint(t.m_Position, t.m_Rotation, g.m_Bounds.min.xz, g.m_Bounds.max.xz, out float2 c0, out float2 c1, out float2 c2, out float2 c3);
-                return AvalancheZoneRules.Reaches(ref pts, z, c0, c1, c2, c3);
+                return AvalancheAreaRules.Arrives(ref pts, z, c0, c1, c2, c3);
             }
 
-            private bool NetIn(ref PathPoints pts, in AvalancheZone z, Entity e)
+            private byte AtNet(ref PathPoints pts, in AvalancheZone z, Entity e)
             {
                 if (!Curves.TryGetComponent(e, out Curve c))
-                    return false;   // a node: its edges count
+                    return 0;   // a node: its edges count
                 if (Compositions.TryGetComponent(e, out Composition comp) && CompositionData.TryGetComponent(comp.m_Edge, out NetCompositionData data) &&
                     (data.m_Flags.m_General & (CompositionFlags.General.Tunnel | CompositionFlags.General.Elevated)) != 0)
-                    return false;
-                float r2 = z.ReachM * z.ReachM;
+                    return 0;
+                byte size = 0;
                 for (int i = 0; i < HazardWorldRules.EdgeSamples; i++)
-                    if (AvalancheZoneRules.Dist2(ref pts, z, MathUtils.Position(c.m_Bezier, i / (float)(HazardWorldRules.EdgeSamples - 1)).xz) <= r2)
-                        return true;
-                return false;
+                    size = (byte)math.max((int)size, AvalancheAreaRules.Arrives(ref pts, z, MathUtils.Position(c.m_Bezier, i / (float)(HazardWorldRules.EdgeSamples - 1)).xz));
+                return size;
             }
         }
 
-        private struct ShownZones : IZoneList
+        private struct AreaGrid : IAreaGrid
         {
+            [ReadOnly] public NativeArray<float> H;
+            public NativeArray<byte> C, S;
+            public NativeList<AreaLine> Lines;
+
+            public float Height(int cell) => H[cell];
+            public byte Class(int cell) => C[cell];
+            public void SetClass(int cell, byte c) => C[cell] = c;
+            public byte Spare(int cell) => S[cell];
+            public void SetSpare(int cell, byte c) => S[cell] = c;
+            public void AddLine(in AreaLine line) => Lines.Add(line);
+        }
+
+        private struct AreaRow : IAreaRow
+        {
+            public NativeArray<float> A;
+            public float this[int x] { get => A[x]; set => A[x] = value; }
+        }
+
+        /// <summary>One piece of the areas' work: exposed paths From..To into the raster, or closing pass From, or the lines of the rows From..To.</summary>
+        [BurstCompile]
+        private struct AreaJob : IJob
+        {
+            public Step Do;
+            public int From, To;
+            [ReadOnly] public NativeArray<float> Heights;
             [ReadOnly] public NativeArray<AvalancheZone> Zones;
             [ReadOnly] public NativeArray<float3> Points;
-            public int Count => Zones.Length;
-            public AvalancheZone Zone(int i) => Zones[i];
-            public float3 Point(int i) => Points[i];
-        }
+            public NativeArray<byte> Classes, Spare;
+            public NativeList<AreaLine> Lines;
 
-        private struct Sink : ITrailOverlaySink
-        {
-            public OverlayRenderSystem.Buffer Overlay;
-
-            public void Draw(in TrailOverlayCmd c)
+            public void Execute()
             {
-                var color = new Color(c.Fill.x, c.Fill.y, c.Fill.z, c.Fill.w);
-                Overlay.DrawLine(color, color, 0f, (OverlayRenderSystem.StyleFlags)c.Style, new Line3.Segment(c.A, c.B), c.Width, c.Round);
+                var grid = new AreaGrid { H = Heights, C = Classes, S = Spare, Lines = Lines };
+                switch (Do)
+                {
+                    case Step.Paint:
+                        var pts = new PathPoints { A = Points };
+                        for (int k = From; k < To; k++)
+                            if (Zones[k].Arrives != 0)
+                                AvalancheAreaRules.Paint(ref grid, ref pts, Zones[k]);
+                        break;
+                    case Step.Close:
+                        AvalancheAreaRules.Close(ref grid, From);
+                        break;
+                    case Step.Shape:
+                        var low = new AreaRow { A = new NativeArray<float>(AvalancheZoneRules.Cells, Allocator.Temp) };
+                        var high = new AreaRow { A = new NativeArray<float>(AvalancheZoneRules.Cells, Allocator.Temp) };
+                        AvalancheAreaRules.Shape(ref grid, From, To, ref low, ref high);
+                        break;
+                }
             }
         }
 
+        /// <summary>Draws the areas. Each line gets a box as high as its ground (SkiSlopeOverlaySystem.BufferView): the vanilla boxes are as high
+        /// as the whole terrain, and thousands of them cost many ms of GPU time.</summary>
         [BurstCompile]
         private struct DrawJob : IJob
         {
-            [ReadOnly] public NativeArray<AvalancheZone> Zones;
-            [ReadOnly] public NativeArray<float3> Points;
+            [ReadOnly] public NativeArray<AreaLine> Lines;
             public float LineScale;
+            public bool TightBoxes;
             public OverlayRenderSystem.Buffer Overlay;
 
             public void Execute()
             {
-                var zones = new ShownZones { Zones = Zones, Points = Points };
-                var sink = new Sink { Overlay = Overlay };
-                AvalancheZoneColors.Draw(ref zones, LineScale, ref sink);
+                SkiSlopeOverlaySystem.BufferView view = TightBoxes ? UnsafeUtility.As<OverlayRenderSystem.Buffer, SkiSlopeOverlaySystem.BufferView>(ref Overlay) : default;
+                float lo = float.PositiveInfinity, hi = float.NegativeInfinity;
+                for (int pass = 0; pass < 2; pass++)   // the edge over the fill
+                    for (int i = 0; i < Lines.Length; i++)
+                    {
+                        AreaLine l = Lines[i];
+                        if (l.Class == 0 != (pass == 1))
+                            continue;
+                        float4 c = AvalancheZoneColors.Of(l.Class);
+                        var color = new Color(c.x, c.y, c.z, c.w);
+                        float y = 0.5f * (l.YLo + l.YHi);
+                        var line = new Line3.Segment(new float3(l.A.x, y, l.A.y), new float3(l.B.x, y, l.B.y));
+                        float2 round = l.Class == 0 ? 1f : 0f;
+                        OverlayRenderSystem.Buffer to = TightBoxes
+                            ? new OverlayRenderSystem.Buffer(view.ProjectedCurves, view.AbsoluteCurves, view.CustomMeshes, view.TextMeshes, view.Bounds, l.YLo, l.YHi - l.YLo)
+                            : Overlay;
+                        to.DrawLine(color, color, 0f, OverlayRenderSystem.StyleFlags.Projected, line, AvalancheZoneColors.Width(l, LineScale), round);
+                        lo = math.min(lo, l.YLo);
+                        hi = math.max(hi, l.YHi);
+                    }
+                if (!TightBoxes || hi < lo)
+                    return;
+                OverlayRenderSystem.BoundsData bounds = view.Bounds.value;   // the buffer writes a box's height as its top: the real top
+                bounds.m_CurveBounds.min.y = math.min(bounds.m_CurveBounds.min.y, lo);
+                bounds.m_CurveBounds.max.y = math.max(bounds.m_CurveBounds.max.y, hi);
+                view.Bounds.value = bounds;
             }
         }
     }

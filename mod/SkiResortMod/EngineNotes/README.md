@@ -4,6 +4,7 @@ Long engine and design explanations moved out of the source headers. Each note s
 (`// Engine notes: EngineNotes/<name>.md` in that file). Citations are `File.cs:line` against the decompile baseline 1.6.0f1.
 
 - [`AvalancheRules.md`](AvalancheRules.md) -> AvalancheRules: the avalanche danger terms (terrain, load, warm, storm scale, second-storm guard), patrol control, closing hysteresis and the experts' hold
+- [`AvalancheAreaRules.md`](AvalancheAreaRules.md) -> AvalancheAreaRules: which avalanche paths the view draws, the size that arrives at a building, and the areas
 - [`AvalancheZoneRules.md`](AvalancheZoneRules.md) -> AvalancheZoneRules: the start cells and the paths of a whole map, with the numbers of two maps
 - [`BaseApronRules.md`](BaseApronRules.md) -> BaseApronRules: how the groomed runout from a trail end to a lift station is picked, shaped, drawn and clipped
 - [`bindings.ts.md`](bindings.ts.md) -> bindings.ts: the C# <-> UI binding contract, what the build gate reads, and the UI bundle rules consumers rely on

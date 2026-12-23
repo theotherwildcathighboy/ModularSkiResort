@@ -1,9 +1,9 @@
 // TestBridgeSystem.HazardMap.cs - the avalanche paths of the whole map (SkiAvalancheMapSystem, by reflection). Dev bridge code, never
 // player code. Op {op:"hazard", action:"map"}, writes nothing to the city. It replies the numbers of the last scan (SkiAvalancheMapSystem.Report:
-// the paths by size, how many have a building, a road or a track in them, main thread ms, jobs, total ms, memory, overlayShown).
+// the paths by size; how many reach a building, a road or a track, by the size that arrives; main thread ms, jobs, memory, overlayShown).
 //   view: bool     opens the game's Disaster Control info view, or closes the open one. The option itself: op modsetting, AvalanchesWholeMap.
 //   scan: true     a scan starts at the next frame (then ask again: scans moves when it is done).
-//   list: N        the first N paths with something in them, largest size first (release, end, size, what is in them): places for the camera.
+//   list: N        the first N paths that reach something, the largest arriving size first (release, end, what is in them): places for the camera.
 using System;
 using System.Collections.Generic;
 using Game.Prefabs;
@@ -46,7 +46,7 @@ namespace SkiTestBridge
                 foreach (float[] z in (List<float[]>)t.GetMethod("ExposedList", kAny).Invoke(map, new object[] { (int)args["list"] }))
                     list.Add(new JObject
                     {
-                        ["x"] = Math.Round(z[0], 1), ["z"] = Math.Round(z[1], 1), ["size"] = (int)z[2], ["building"] = ((int)z[3] & 1) != 0, ["road"] = ((int)z[3] & 2) != 0,
+                        ["x"] = Math.Round(z[0], 1), ["z"] = Math.Round(z[1], 1), ["arrives"] = (int)z[2], ["size"] = (int)z[8], ["building"] = ((int)z[3] & 1) != 0, ["road"] = ((int)z[3] & 2) != 0,
                         ["track"] = ((int)z[3] & 4) != 0, ["lengthM"] = Math.Round(z[4]), ["dropM"] = Math.Round(z[5]), ["endX"] = Math.Round(z[6], 1), ["endZ"] = Math.Round(z[7], 1),
                     });
                 reply["list"] = list;

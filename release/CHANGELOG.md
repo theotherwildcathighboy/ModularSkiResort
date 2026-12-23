@@ -42,7 +42,7 @@ Notes...
 - An avalanche no longer destroys houses or city buildings.
 - With "Avalanches can injure people" off, resort buildings with people inside stay standing.
 - Avalanche danger and the snow report now use the same amount of new snow.
-- New option "Avalanches across the whole map", off by default. The game's Disaster Control view then shows where an avalanche can run on any steep slope.
+- New option "Avalanches across the whole map", off by default. The game's Disaster Control view then shows every slope where an avalanche can reach a building, a road or a track.
 - The snow cloud no longer stops at a small bump in the slope.
 
 ## 1.1.3 (PDX version 10, 2026-12-22)
