@@ -19,6 +19,7 @@ namespace SkiResortMod.Systems
         private RawValueBinding m_OpsBinding;
         private OperationsRowRules.State m_OpsState = new OperationsRowRules.State(), m_OpsScratch = new OperationsRowRules.State();
         private readonly List<Entity> m_OpsSigns = new List<Entity>(4), m_OpsOrder = new List<Entity>(16);
+        private readonly List<Entity> m_OpsRuns = new List<Entity>(32), m_OpsStations = new List<Entity>(16), m_OpsCosting = new List<Entity>(16);
         private readonly List<SkiOperationsSystem.UnitAnswer> m_OpsUnits = new List<SkiOperationsSystem.UnitAnswer>(4);
         private int m_OpsTicks;
         private bool m_OpsWasActive;
@@ -90,9 +91,14 @@ namespace SkiResortMod.Systems
                 if (!m_Operations.TryArea(sign, out SkiOperationsSystem.AreaAnswer a))
                     continue;
                 m_Operations.SnowOrder(sign, m_OpsOrder);
-                var order = new EntityRef[m_OpsOrder.Count];
-                for (int i = 0; i < order.Length; i++)
-                    order[i] = LiftCensusSystem.Ref(m_OpsOrder[i]);
+                EntityRef[] order = RefsOf(m_OpsOrder);
+                m_OpsCosting.Clear();
+                double demand = 1.0;
+                if (sign != Entity.Null)
+                {
+                    m_Attractiveness.CopySiteMembers(sign, m_OpsRuns, m_OpsStations);
+                    demand = m_Operations.GroomDemandOf(sign, m_OpsRuns, m_OpsCosting);
+                }
                 bool air = !float.IsNaN(a.PumpAirC) && s.Needed && order.Length > 0;
                 s.Areas.Add(new OperationsRowRules.Area
                 {
@@ -103,8 +109,17 @@ namespace SkiResortMod.Systems
                     PumpHa = OperationsRowRules.Tenth(a.PumpFedHa),
                     PumpEachHa = air ? OperationsRowRules.Tenth(SnowCapacityRules.CapacityM2(1, a.PumpAirC) / 10000f) : 0f,
                     AirC = air ? OperationsRowRules.Tenth(a.PumpAirC) : 0f, Order = order,
+                    GuestLossPct = GroomDemandRules.LossPct(demand), Costing = RefsOf(m_OpsCosting),
                 });
             }
+        }
+
+        private static EntityRef[] RefsOf(List<Entity> list)
+        {
+            var refs = new EntityRef[list.Count];
+            for (int i = 0; i < refs.Length; i++)
+                refs[i] = LiftCensusSystem.Ref(list[i]);
+            return refs;
         }
 
         private void WriteOperations(IJsonWriter writer) => OperationsRowRules.Write(writer, m_OpsState, s_WriteEntityRef);
@@ -129,7 +144,7 @@ namespace SkiResortMod.Systems
                     Item = item,
                     RawName = raw,
                     Name = LodgeNumberRule.DisplayName(raw),
-                    State = BuildingRowRules.OwnState(true, u.On, u.Destroyed, false),
+                    State = BuildingRowRules.OwnState(true, u.On, u.Destroyed, u.Resting),
                     Tier = -1,
                     Merge = -1,
                     Monthly = u.Destroyed ? 0 : (int)System.Math.Round(upkeep * (u.On ? 1f : OperationsPrices.OffShare) + OperationsPrices.UnitUpkeep(u.Shed, u.Count, u.On)),

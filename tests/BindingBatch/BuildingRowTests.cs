@@ -197,9 +197,9 @@ namespace BindingBatch
             OperationsRowRules.Area A(int sign, params int[] order)
             {
                 var a = new OperationsRowRules.Area { Sign = E(sign), Sheds = 1, Groomers = 3, GroomCanHa = 18f, GroomHa = 12.34f, Trails = 4, Missed = 1, PumpHouses = 1, Pumps = 2, PumpCanHa = 15f, PumpWantHa = 21f,
-                    PumpHa = 15f, PumpEachHa = 7.5f, AirC = -6.04f, Order = new EntityRef[order.Length] };
+                    PumpHa = 15f, PumpEachHa = 7.5f, AirC = -6.04f, Order = new EntityRef[order.Length], GuestLossPct = order.Length, Costing = new EntityRef[order.Length] };
                 for (int i = 0; i < order.Length; i++)
-                    a.Order[i] = E(order[i]);
+                    a.Costing[order.Length - 1 - i] = a.Order[i] = E(order[i]);
                 return a;
             }
             var s = new OperationsRowRules.State { Needed = true, StartMonth = 9, Open = true, GunSeason = true, CanBuyPump = true };
@@ -210,6 +210,7 @@ namespace BindingBatch
             string text = wire.Wire.ToString();
             check(text.Contains(".groomerBuy=i" + OperationsPrices.GroomerBuy + ";") && text.Contains(".pumpUpkeep=i" + OperationsPrices.PumpUpkeep + ";"), W, "the prices are OperationsPrices' own");
             check(text.Contains("12.3") && !text.Contains("12.34") && !text.Contains("6.04"), W, "hectares and degrees go out in tenths: " + text);
+            check(text.Contains(".guestLossPct=i2;") && text.Contains(".guestLossPct=i0;") && text.Contains(".costing"), W, "the guests that missed grooming costs, and its trails: " + text);
             var slot = new HubWriterSlot();
             var seen = new Dictionary<string, ulong>();
             bool ok = slot.Write(new WireWriter(), w => OperationsRowRules.Write(w, s, WriteEntity), seen, out string problem, out _);
@@ -222,7 +223,7 @@ namespace BindingBatch
             object Bump(object boxed, System.Reflection.FieldInfo f)
             {
                 object v = f.GetValue(boxed);
-                f.SetValue(boxed, v is int i ? i + 1 : v is float x ? x + 1f : v is bool b ? !b : v is EntityRef ? E(999) : (object)new[] { E(201), E(205) });
+                f.SetValue(boxed, v is int i ? i + 1 : v is float x ? x + 1f : v is bool b ? !b : v is EntityRef ? E(999) : (object)new[] { E(201), E(207) });
                 return boxed;
             }
             foreach (System.Reflection.FieldInfo f in typeof(OperationsRowRules.Area).GetFields())

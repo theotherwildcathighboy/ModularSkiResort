@@ -1,5 +1,5 @@
 /*
- * src/hub/Operations.tsx - the grooming sheds and pump houses in the Buildings view (OperationsFold, SnowOrderFold) and the notice line of
+ * src/hub/Operations.tsx - the grooming sheds and pump houses in the Buildings view (OperationsFold, GuestLossLine, SnowOrderFold) and the notice line of
  * the season a city from an older version gets without them (OperationsNotice, at the top of the panel body).
  * A building's fold is its panel: how many groomers or pumps it has, buy and sell one, what they do tonight or now, its upkeep. The work
  * lines are the ski area's (its buildings of one kind work together); with two or more the tooltip says so.
@@ -16,7 +16,7 @@ import type { BuildingRow, OperationsArea, OperationsState, RunLive, RunRow } fr
 import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
 import {
-  GROOMER_HA, ORDER_WORDS, PUMP_COLD, PUMP_HA, PUMP_TEMP_C, PUMP_WARM, OPS_UNITS_MAX, orderWord, pumpHaAt,
+  GROOMER_HA, LOSS_NAMES_MAX, ORDER_WORDS, PUMP_COLD, PUMP_HA, PUMP_TEMP_C, PUMP_WARM, OPS_UNITS_MAX, orderWord, pumpHaAt,
 } from "./buildingRules";
 import type { OrderWord } from "./buildingRules";
 import { GLYPH_FOLD_CLOSED, GLYPH_FOLD_OPEN } from "./fit";
@@ -111,6 +111,22 @@ function PumpWork({ area, season, units, t }: { area: OperationsArea; season: bo
         tip={<LocText entry={HUB_FMT.opsColdTip} args={{ WARM: areaArg(pumpHaAt(PUMP_WARM), imperial), WARMTEMP: temp(PUMP_WARM),
           COLD: areaArg(pumpHaAt(PUMP_COLD), imperial), COLDTEMP: temp(PUMP_COLD) }} />} />
     </>
+  );
+}
+
+/** What missed grooming costs the area in guests. It stands under the building rows, so a ski area without a shed shows it too; the
+ *  tooltip names the trails, the dearest first. */
+export function GuestLossLine({ area, runs, t }: { area: OperationsArea; runs: readonly RunRow[]; t: Translate }): JSX.Element {
+  const byId = new Map(runs.map((r) => [entityId(r.entity), r]));
+  const names = area.costing.map((e) => byId.get(entityId(e))).filter((r): r is RunRow => !!r).map((r) => runTitle(r, t));
+  const more = names.length - LOSS_NAMES_MAX;
+  return (
+    <InfoLine label={t(HUB_LOC.opsGuestLoss)} value={numArg(area.guestLossPct, Unit.Percentage)}
+      tip={<TipLines lines={[
+        t(HUB_LOC.opsGuestLossTip),
+        ...names.slice(0, LOSS_NAMES_MAX),
+        more > 0 && <LocText key="more" entry={HUB_FMT.opsGuestLossMore} args={{ N: numArg(more, Unit.Integer) }} />,
+      ]} />} />
   );
 }
 

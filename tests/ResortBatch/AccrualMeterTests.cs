@@ -33,7 +33,7 @@ namespace ResortBatch
         }
 
         // The year totals of the golden (credits debited from the City), first measured on the legacy code paths.
-        private const long PinLift12 = 219650, PinUpkeep12 = 63203, PinLift4 = 219438, PinUpkeep4 = 62372;
+        private const long PinLift12 = 204920, PinUpkeep12 = 63203, PinLift4 = 204738, PinUpkeep4 = 62372;
         private const long PinBus12 = 98992, PinBus4 = 98968;
 
         // ── pure rules ────────────────────────────────────────────────────────────────────────────────────────────────────────

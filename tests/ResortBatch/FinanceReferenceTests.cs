@@ -403,27 +403,29 @@ namespace ResortBatch
             return s;
         }
 
-        /// <summary>No counted run: stopped lifts bill their reduced share (a shuttle half), lodges and the school close (a tenth of the
-        /// upkeep, no wages, a closed hut's carried jobs leave the sign), patrols keep their staff, the depot and the coach still bill, and
-        /// unsnowed runs bill nothing.</summary>
+        /// <summary>No counted run: stopped lifts bill a tenth, lodges and the school close (a tenth of the upkeep, no wages, a closed hut's
+        /// carried jobs leave the sign), patrols keep their staff, and unsnowed runs bill nothing. The bus depot closes too and its coach does
+        /// not drive, except in a resort whose tram runs in summer.</summary>
         private static Month Summer(Resort r)
         {
             var m = new Month();
+            bool tram = false;
             foreach ((string type, double km) in r.Lifts)
             {
                 LiftTypeDef d = LiftType(type);
-                // The summer tram runs for sightseers and bills in full; the held lifts a quarter
+                tram |= d.Mover == MoverKind.Shuttle;
+                // The summer tram runs for sightseers and bills in full; the held lifts a tenth
                 SkiMoneyRules.LiftBilling billing = d.Mover == MoverKind.Shuttle ? SkiMoneyRules.LiftBilling.Full : SkiMoneyRules.LiftBilling.NoOpenRun;
                 m.LiftJobs += d.Mover == MoverKind.Shuttle ? d.Jobs : 0;
-                m.Lifts += SkiMoneyRules.LiftRate(billing, (float)(km * 1000.0), d.FixedPerMonth, d.PerKmPerMonth, SkiMoneyRules.LiftReducedShare);
+                m.Lifts += SkiMoneyRules.LiftRate(billing, (float)(km * 1000.0), d.FixedPerMonth, d.PerKmPerMonth, LiftClosedRule.NoOpenRunShare(d));
             }
             foreach (string id in r.Lodges)
                 m.Upkeep += 0.1 * Lodge(id).Upkeep;
-            m.Upkeep += r.Schools * 0.1 * SkiCatalog.Schools[0].Upkeep + r.Patrols * SkiCatalog.Patrols[0].Upkeep + r.Depots * SkiCatalog.Depots[0].Upkeep;
+            m.Upkeep += r.Schools * 0.1 * SkiCatalog.Schools[0].Upkeep + r.Patrols * SkiCatalog.Patrols[0].Upkeep + r.Depots * (tram ? 1.0 : 0.1) * SkiCatalog.Depots[0].Upkeep;
             m.Jobs = m.LiftJobs + r.Patrols * (SkiCatalog.Patrols[0].Jobs + SkiCatalog.Patrols[0].SignJobs);
             m.JobsBefore = r.Patrols * 2;
             m.Wages = m.Jobs * WagePerJob;
-            m.Bus = r.Depots * SkiBusRules.MonthlyBill((float)(r.BusKm * 1000.0));
+            m.Bus = tram ? r.Depots * SkiBusRules.MonthlyBill((float)(r.BusKm * 1000.0)) : 0.0;
             m.Cost = m.Lifts + m.Upkeep + m.Wages + m.Bus;
             m.Net = -m.Cost;
             m.CostBefore = m.Cost - (m.Jobs - m.JobsBefore) * WagePerJob;

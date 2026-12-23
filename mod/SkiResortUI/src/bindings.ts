@@ -22,7 +22,7 @@ export const GROUP = "skiResort";
  * only when C#'s `contract` equals this. On a mismatch, the panel shows the Build strip and the tree controls (CORE only) and
  * says why.
  */
-export const HUB_CONTRACT = 114;
+export const HUB_CONTRACT = 115;
 
 /** The `contract` value while the C# binding is absent (the fallback). Real contracts start at 1. */
 export const CONTRACT_ABSENT = 0;
@@ -1969,6 +1969,10 @@ export interface OperationsArea {
   airC: number;
   /** The trails with snow guns in the player's order. */
   order: readonly Entity[];
+  /** The guests missed grooming costs now, in percent (C# GroomDemandRules). 0 = none, or nothing is judged (the free season, no open trail). */
+  guestLossPct: number;
+  /** The open trails it comes from, the dearest first. */
+  costing: readonly Entity[];
 }
 
 /** The grooming sheds and pump houses (C# OperationsRowRules.State). */

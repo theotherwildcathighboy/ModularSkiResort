@@ -495,11 +495,11 @@ export const HUB_LOC = {
   liftCost: ["SkiResort.Hub.LIFT_COST", "Upkeep"],
   // Power does not lower the bill, so a reduced row whose status is No power is billed reduced only for NoOpenRun.
   // hubRules.liftCostReason picks this key for it, so the text names that reason.
-  liftCostReducedNoPower: ["SkiResort.Hub.LIFT_COST_REDUCED[NoPower]", "Quarter upkeep: no open trail"],
+  liftCostReducedNoPower: ["SkiResort.Hub.LIFT_COST_REDUCED[NoPower]", "Lower upkeep: no power"],
   liftCostReducedUnfinished: ["SkiResort.Hub.LIFT_COST_REDUCED[Unfinished]", "Upkeep at a quarter while unfinished"],
   liftCostReducedSectionMissing: ["SkiResort.Hub.LIFT_COST_REDUCED[SectionMissing]", "Upkeep at a quarter while a section is missing"],
   // a complete, powered lift in a ski area with no counted run
-  liftCostReducedNoOpenRun: ["SkiResort.Hub.LIFT_COST_REDUCED[NoOpenRun]", "Quarter upkeep: no open trail"],
+  liftCostReducedNoOpenRun: ["SkiResort.Hub.LIFT_COST_REDUCED[NoOpenRun]", "A tenth of its upkeep: no open trail"],
   liftsTotalLength: ["SkiResort.Hub.LIFTS_TOTAL_LENGTH", "Total lift length"],
   liftsTotalCapacity: ["SkiResort.Hub.LIFTS_TOTAL_CAPACITY", "Capacity, running lifts"],
   liftsRatedCapacity: ["SkiResort.Hub.LIFTS_TOTAL_CAPACITY_RATED", "All complete lifts"],
@@ -643,8 +643,8 @@ export const HUB_LOC = {
   moneyTipRunsBooked: ["SkiResort.Hub.MONEY_TIP[RunsBooked]", "Trail upkeep. Today's rate per month, by kind:"],
   moneyRowBuildings: ["SkiResort.Hub.MONEY_ROW[Buildings]", "Building upkeep"],
   moneyRowWages: ["SkiResort.Hub.MONEY_ROW[Wages]", "Staff wages"],
-  /* the Staff wages tooltip's last line (OffSeasonRules, the Options setting Half staff off-season, default on) */
-  moneyTipOffSeason: ["SkiResort.Hub.MONEY_TIP[OffSeason]", "In the off-season, lodges and the ski school keep half their staff (Options). Lifts need no staff then, except a tram that runs."],
+  /* the Staff wages tooltip's last line (OffSeasonRules, the Options setting Half staff with no open trail, default on) */
+  moneyTipOffSeason: ["SkiResort.Hub.MONEY_TIP[OffSeason]", "After half a day with no open trail, lodges and the school keep half their staff (Options). Off-season lifts need none, except a running tram."],
   moneyNet: ["SkiResort.Hub.MONEY_NET", "Net so far"],
   moneyTipNet: ["SkiResort.Hub.MONEY_TIP[Net]", "Income minus all costs: the rows above add up to it."],
   sectionAlso: ["SkiResort.Hub.SECTION[Also]", "Other figures"],
@@ -714,11 +714,13 @@ export const HUB_LOC = {
   opsTonight: ["SkiResort.Hub.OPERATIONS[Tonight]", "Grooming tonight"],
   opsTrails: ["SkiResort.Hub.OPERATIONS[Trails]", "Trails groomed tonight"],
   opsMissed: ["SkiResort.Hub.OPERATIONS[Missed]", "Trails missed tonight"],
+  opsGuestLoss: ["SkiResort.Hub.OPERATIONS[GuestLoss]", "Guests lost to missed grooming"],
   opsSnowNow: ["SkiResort.Hub.OPERATIONS[SnowNow]", "Making snow now"],
   opsNeeded: ["SkiResort.Hub.OPERATIONS[Needed]", "Needed from"],
   opsAreaTip: ["SkiResort.Hub.OPERATIONS_TIP[Area]", "All working grooming sheds of this ski area together."],
   opsAreaPumpTip: ["SkiResort.Hub.OPERATIONS_TIP[AreaPumps]", "All working pump houses of this ski area together."],
   opsMissedLever: ["SkiResort.Hub.OPERATIONS_TIP[Missed]", "To groom every trail, add a groomer."],
+  opsGuestLossTip: ["SkiResort.Hub.OPERATIONS_TIP[GuestLoss]", "A trail groomed every 2nd night draws 5% fewer guests, every 4th 15%, never 25%."],
   opsPumpLever: ["SkiResort.Hub.OPERATIONS_TIP[Pumps]", "To open sooner, add a pump."],
   opsOrder: ["SkiResort.Hub.OPERATIONS[Order]", "Snowmaking order"],
   opsOrderNote: ["SkiResort.Hub.OPERATIONS[OrderNote]", "A trail short of its opening depth gets snow before every other trail."],
@@ -1517,12 +1519,12 @@ export const HUB_FMT = {
   moneyRowLifts: ["SkiResort.Hub.MONEY_ROW[Lifts]", "Lifts · {N} · {LEN}"],
   // an unpowered lift still pays in full. The two remaining reductions are unfinished and no open run
   // (SkiMoneyRules.LiftUpkeepBillingOf)
-  moneyTipLifts: ["SkiResort.Hub.MONEY_TIP[Lifts]", "{BASE} a month + {PERKM} per km per lift, in full even without power. A quarter while unfinished or no trail is open. A running tram pays in full. Full {FULL}, reduced {REDUCED}."],
+  moneyTipLifts: ["SkiResort.Hub.MONEY_TIP[Lifts]", "{BASE} a month + {PERKM} per km per lift. A quarter while unfinished or without power, a tenth while no trail is open. A running tram pays in full. Full {FULL}, reduced {REDUCED}."],
   /*
    * MONEY_TIP[Lifts] when two or more lift types are offered (each has its own rates, and one MONEY_TIP_LIFT_RATE line per type
    * follows)
    */
-  moneyTipLiftsTypes: ["SkiResort.Hub.MONEY_TIP[LiftsTypes]", "Each lift: its type's base a month + a rate per km, in full even without power. A quarter while unfinished or no trail is open. A running tram pays in full. Full {FULL}, reduced {REDUCED}."],
+  moneyTipLiftsTypes: ["SkiResort.Hub.MONEY_TIP[LiftsTypes]", "Each lift: its type's base a month + a rate per km. A quarter while unfinished or without power, a tenth while no trail is open. A running tram pays in full. Full {FULL}, reduced {REDUCED}."],
   moneyTipLiftRate: ["SkiResort.Hub.MONEY_TIP_LIFT_RATE", "{TYPE}: {BASE} per month + {PERKM} per km"],
   moneyTipBuildings: ["SkiResort.Hub.MONEY_TIP[Buildings]", "Upkeep {UPKEEP} · wages {WAGES} for {FILLED} of {JOBS} staff, at the Parks & Recreation budget."],
   buildLineRun: ["SkiResort.Hub.BUILD_LINE_RUN", "{NAME} · {FEE} + {PERHA} / ha"],
@@ -1706,6 +1708,7 @@ export const HUB_FMT = {
   /* a merged building out of its area's reach (buildingRules.buildingStateTip "tooFar"); {DIST} = hubRules.SLOPESIDE_M in the player's unit */
   buildingsTipTooFar: ["SkiResort.Hub.BUILDINGS_TIP[TooFar]", "It counts only within {DIST} of the trails and lifts."],
   /* the grooming shed and pump house folds; the notice at the top of the panel ({MONTH} = monthName(operations.startMonth)) */
+  opsGuestLossMore: ["SkiResort.Hub.OPERATIONS_FMT[GuestLossMore]", "{N} more trails"],
   opsCount: ["SkiResort.Hub.OPERATIONS_FMT[Count]", "{N} of {MAX}"],
   opsBuy: ["SkiResort.Hub.OPERATIONS_FMT[Buy]", "Buy one: {COST}"],
   opsSell: ["SkiResort.Hub.OPERATIONS_FMT[Sell]", "Sell one: {COST}"],

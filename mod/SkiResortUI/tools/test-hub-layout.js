@@ -1222,7 +1222,7 @@ const HUBFIX = [];
 // r47 (r45 check: an unfolded lift row would not collapse): a pick, a second click on the same row (folds), a pick then a view switch and
 // back (folded), a pick of another row (it moves). "clickLifts" prints the open block after each step. `--list=r47`.
 const R277 = [];
-// The grooming shed and the pump house: their folds, the snowmaking order, the reasons in the Trails view, the notice of
+// The grooming shed and the pump house: their folds, the snowmaking order, the guests lost to missed grooming, the reasons in the Trails view, the notice of
 // the season without them, the one capacity line of the Overview and the Lifts view; at the normal and the largest text. `--list=r277`.
 for (const fs of [1, 1.5]) {
   const O = `${ASH}, shed and pump house`, ft = fs > 1 ? "-largest" : "";
@@ -1235,6 +1235,8 @@ for (const fs of [1, 1.5]) {
     [`r277-06-off${ft}`, 1080, { scenario: `${O}, off`, view: 3, foldText: "Pump house", fs }],
     [`r277-07-season-notice${ft}`, 1080, { scenario: `${O}, season without them`, view: 3, foldText: "Grooming shed 1", fs }],
     [`r277-08-summer${ft}`, 1080, { scenario: `${O}, summer`, view: 3, foldText: "Pump house", fs }],
+    [`r277-15-guest-loss${ft}`, 1080, { scenario: O, view: 3, hover: "Guests lost to missed grooming", fs }],
+    [`r277-16-guest-loss-no-shed${ft}`, 1080, { scenario: `${ASH}, no shed, no pump house`, view: 3, hover: "Guests lost to missed grooming", fs }],
     [`r277-09-trail-no-groomer${ft}`, 1080, { scenario: O, view: 1, hover: "Trail 2", fs }],
     [`r277-10-trail-part${ft}`, 1080, { scenario: O, view: 1, hover: "1 Ash Flat Meadow", fs }],
     [`r277-11-trail-no-buildings${ft}`, 1080, { scenario: `${ASH}, no shed, no pump house`, view: 1, hover: "Trail 2", fs }],

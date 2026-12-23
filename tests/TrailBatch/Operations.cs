@@ -1,3 +1,4 @@
+// TB-GD: what missed grooming costs in guests (GroomDemandRules.cs, SkiDayRules.Chance).
 // TB-OP: when the grooming shed and the pump house are needed, and the number of a night (OperationsRules.cs).
 //   TB-OP1 an older city is free in the season it is loaded in, loaded on any date, and needs the buildings from the next open season on,
 //          for good; saved and loaded again in between changes nothing. TB-OP2 a new city needs them from its first day.
@@ -68,6 +69,59 @@ namespace TrailBatch
             Check(OperationsRules.UnderBar(false, 0.2f, 0.95f) && OperationsRules.UnderBar(false, float.NaN, 0.95f) && !OperationsRules.UnderBar(true, 0.2f, 0.95f) &&
                   !OperationsRules.UnderBar(false, 0.95f, 0.95f), "TB-OP4", "under the bar = closed and not covered");
             OperationsBill();
+            GroomDemand();
+        }
+
+        /// <summary>TB-GD1, the four plans. TB-GD2, a trail groomed in part lies between its plan and never. TB-GD3, the area's mean: by
+        /// each open trail's worth, a natural trail as a whole one, closed and snowless trails left out. TB-GD4, the factor in the ski-day
+        /// chance: once, for residents and tourists, also over the caps, and nothing at 1. TB-GD5, the percent the hub shows.</summary>
+        private static void GroomDemand()
+        {
+            float F(int days, float share) => GroomDemandRules.TrailFactor(true, days, share);
+            Check(F(1, 1f) == 1f && Near(F(2, 1f), 0.95f, 1e-6f) && Near(F(4, 1f), 0.85f, 1e-6f) && F(0, 1f) == 0.75f, "TB-GD1", "the plans' factors are not 1.00, 0.95, 0.85, 0.75");
+            bool order = true;
+            foreach (byte plan in new byte[] { 0, 1, 2, 3 })
+                order &= F(TrailSnowRules.GroomIntervalDays(plan), 1f) >= 0.75f && F(TrailSnowRules.GroomIntervalDays(plan), 1f) <= 1f;
+            Check(order, "TB-GD1", "a plan of the game is outside 0.75 to 1");
+            Check(F(1, 0f) == 0.75f && Near(F(1, 0.5f), 0.875f, 1e-6f) && Near(F(4, 0.5f), 0.8f, 1e-6f) && F(1, float.NaN) == 0.75f && F(1, 7f) == 1f && F(0, 0.5f) == 0.75f,
+                  "TB-GD2", "a trail groomed in part");
+            Check(GroomDemandRules.TrailFactor(false, 0, 0f) == 1f, "TB-GD3", "a trail that asks for no groomer is judged");
+
+            var mean = new GroomDemandRules.Mean();
+            Check(mean.Factor == 1.0, "TB-GD3", "no open trail costs guests");
+            mean.Add(0.0, 0.75f);
+            mean.Add(-3.0, 0.75f);
+            mean.Add(double.NaN, 0.75f);
+            Check(mean.Factor == 1.0, "TB-GD3", "a closed trail costs guests");
+            mean.Add(30.0, 0.75f);
+            Check(Math.Abs(mean.Factor - 0.75) < 1e-9, "TB-GD3", "one ungroomed trail alone gives " + mean.Factor);
+            mean.Add(10.0, GroomDemandRules.TrailFactor(false, 0, 0f));
+            Check(Math.Abs(mean.Factor - 0.8125) < 1e-9, "TB-GD3", "with a natural trail of a quarter of the worth " + mean.Factor);
+
+            SkiDayRules.Knobs k = SkiDayRules.DefaultKnobs();
+            foreach (SkiDayRules.GuestKind who in new[] { SkiDayRules.GuestKind.Resident, SkiDayRules.GuestKind.Tourist })
+                foreach (int attraction in new[] { 40, 200 })   // 200 is over the residents' cap
+                {
+                    double all = SkiDayRules.Chance(who, attraction, 1.0, 0.9, 0.2, 60, 0, 1.2, 1.0, k, false);
+                    double judged = SkiDayRules.Chance(who, attraction, 1.0, 0.9, 0.2, 60, 0, 1.2, 1.0, k, false, 0.75);
+                    Check(all > 0.0 && Math.Abs(judged - 0.75 * all) < 1e-12, "TB-GD4", who + " at " + attraction + ": " + judged + " of " + all);
+                    bool same = true;
+                    foreach (double f in new[] { 1.0, 1.5, -1.0, double.NaN })
+                        same &= BitConverter.DoubleToInt64Bits(SkiDayRules.Chance(who, attraction, 1.0, 0.9, 0.2, 60, 0, 1.2, 1.0, k, false, f)) == BitConverter.DoubleToInt64Bits(all);
+                    Check(same, "TB-GD4", "a factor of 1, or one that is no share, moves the chance");
+                }
+            Check(GroomDemandRules.LossPct(1.0) == 0 && GroomDemandRules.LossPct(0.999) == 1 && GroomDemandRules.LossPct(0.75) == 25 && GroomDemandRules.LossPct(0.8125) == 19 &&
+                  GroomDemandRules.LossPct(double.NaN) == 0, "TB-GD5", "the percent the hub shows");
+            string dir = System.IO.Path.Combine("mod", "SkiResortMod", "Systems");
+            string jobs = System.IO.File.ReadAllText(System.IO.Path.Combine(dir, "SkiDaySystem.Jobs.cs"));
+            Check(jobs.Split(new[] { "aj.GroomFactor)" }, StringSplitOptions.None).Length == 3, "TB-GD4", "the claim and its measure do not both take the area's factor");
+            string answers = System.IO.File.ReadAllText(System.IO.Path.Combine(dir, "SkiOperationsSystem.Answers.cs"));
+            string demand = answers.Substring(answers.IndexOf("internal double GroomDemandOf", StringComparison.Ordinal), 700);
+            Check(demand.Contains("if (!InForce || !m_Rated ||") && !demand.Contains("Ready()"), "TB-GD6", "the free season is judged, or the claim pass reads the buildings");
+            string text = System.IO.File.ReadAllText(System.IO.Path.Combine("mod", "SkiResortMod", "LocaleEN.cs"));
+            Check(text.Contains($"every 2nd night draws {100 - (int)Math.Round(100 * GroomDemandRules.EverySecond)}% fewer guests, every 4th {100 - (int)Math.Round(100 * GroomDemandRules.EveryFourth)}%, " +
+                                $"never {100 - (int)Math.Round(100 * GroomDemandRules.Never)}%."), "TB-GD5", "the tooltip names other numbers than the rule");
+            Check(SkiMoneyRules.LiftClosedShare == OperationsPrices.OffShare, "TB-OP7", "a closed lift and a closed building pay different parts");
         }
 
         /// <summary>TB-OP6, the trail's bill: during the free season as in 1.1. With the buildings needed, grooming follows the part really

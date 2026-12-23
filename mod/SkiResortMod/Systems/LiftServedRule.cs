@@ -1724,12 +1724,12 @@ namespace SkiResortMod.Systems
             return areaRunOpen || !liftHeld;
         }
 
-        /// <summary>The share of the full rate a held lift bills while its area has no counted run: SkiMoneyRules.LiftReducedShare (25 %)
+        /// <summary>The share of the full rate a held lift bills while its area has no counted run: SkiMoneyRules.LiftClosedShare (10 %)
         /// for every type. A running tram bills in full (AreaOpenForBilling). The type
         /// argument stays for the callers.</summary>
         public static float NoOpenRunShare(LiftTypeDef type)
         {
-            return SkiMoneyRules.LiftReducedShare;
+            return SkiMoneyRules.LiftClosedShare;
         }
     }
 }

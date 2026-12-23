@@ -4,18 +4,16 @@ The rules `SkiMoneyRules` implements, by topic. All of it is pure static code. T
 
 ## Lift charge and billing reductions
 
-- Lift charge: Full = `LiftFixedPerMonth` + `LiftPerKmPerMonth` x km. A lift bills `LiftReducedShare` of the Full charge in either of these cases:
-  - The lift is not complete.
-  - The lift is complete, and its ski area has no counted run (`LiftAreaRunOpen` false: the area's released score counts 0 runs).
-- The charge bills through `LiftUpkeepBillingOf`, so a missing power connection does not reduce it (an unpowered lift still costs
-  its maintenance). `LiftOperating(complete, powered)` is the charge's operating count (logs and the hub only).
-- Billing reductions (each `LiftReducedShare`, 25 %): `Unfinished` (any census state but Complete) and `NoOpenRun` (complete, its
-  ski area counts no run). A run counts only when its value, the snow open factor included, is > 0 (SkiResortScore.cs:326-338,
+- Lift charge: Full = `LiftFixedPerMonth` + `LiftPerKmPerMonth` x km. A lift bills a part of the Full charge in these cases:
+  - The lift is not complete (`Unfinished`): `LiftReducedShare`, 25 %.
+  - The lift is complete, and its ski area has no counted run (`NoOpenRun`, `LiftAreaRunOpen` false: the area's released score counts 0
+    runs): `LiftClosedShare`, 10 %, as a closed building.
+  - The lift is complete, its ski area has a counted run, and the lift has had no power for a while (`NoPower`): `LiftReducedShare`.
+- The charge bills through `LiftChargeBillingOf`. `LiftOperating(complete, powered)` is the charge's operating count (logs and the hub only).
+- A run counts only when its value, the snow open factor included, is > 0 (SkiResortScore.cs:326-338,
   :369-380). So NoOpenRun applies in every period without snow at any backcountry share. With backcountry 0, it also applies to an
   area whose only serving lift is unpowered.
-- An unpowered complete lift is billed like every complete lift of its area. That is in full while the area counts a run, and 25 % while it
-  counts none. `LiftOperating` and the charge's Operating count keep the real power. The `NoPower` billing stays bound but is
-  unreachable from the charge. `NoOpenRun` is not bound to the UI (no gate-rule R17 entry).
+- `LiftOperating` and the charge's Operating count keep the real power. `NoOpenRun` is not bound to the UI (no gate-rule R17 entry).
 - The caller supplies the rate numbers (`LiftFullRate(lengthM, fixedPerMonth, perKmPerMonth)`, `LiftRate(billing, lengthM,
   fixed, perKm)`). Nothing here reads a `SkiCatalog` row. The one-length overloads are the fixed-grip consts.
 
