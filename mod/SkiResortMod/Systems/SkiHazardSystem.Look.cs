@@ -310,8 +310,8 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The cloud's path in 3D on the slide's course (AvalancheSlabRules.CloudCourse): from the crown down the slide's center
-        /// line (Course: the fall line inside the walls) to the toe, every CloudStepM, at terrain height, kept while it runs downhill. The cloud
-        /// and the slide share one course, for a natural slide and a controlled release alike.</summary>
+        /// line (Course: the fall line inside the walls) to the toe, or on to CloudPathM where the trail goes on, every CloudStepM, at terrain
+        /// height, kept while it runs downhill (small bumps pass). Natural slides and controlled releases share it.</summary>
         private float3[] CoursePath(Entity trail, SlideLook look)
         {
             TrailShape shape = m_Trails.ShapeOf(trail);
@@ -319,12 +319,12 @@ namespace SkiResortMod.Systems
                 return Array.Empty<float3>();
             Course(trail, ref look);
             var f = new SpineFrame(shape);
-            float2[] course = AvalancheSlabRules.CloudCourse(look.CrownM, look.ToM, AvalancheSlabRules.CloudStepM, look.Center, look.CenterFromM, look.CenterStepM);
+            float2[] course = AvalancheSlabRules.CloudCourse(look.CrownM, AvalancheCloudRules.CloudToM(look.CrownM, look.ToM, f.LengthM), AvalancheSlabRules.CloudStepM, look.Center, look.CenterFromM, look.CenterStepM);
             var pts = new float2[course.Length];
             for (int i = 0; i < course.Length; i++)
                 pts[i] = f.Point(course[i].x, course[i].y);
             float[] y = m_Trails.HeightsAt(pts);
-            int n = AvalancheCloudRules.KeepWhileDownhill(y, AvalancheCloudRules.ControlRiseToleranceM);
+            int n = AvalancheCloudRules.KeepWhileDownhill(y, AvalancheCloudRules.ControlRiseToleranceM, AvalancheSlabRules.CloudStepM);
             var path = new float3[n];
             for (int i = 0; i < n; i++)
                 path[i] = new float3(pts[i].x, y[i], pts[i].y);

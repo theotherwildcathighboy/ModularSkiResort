@@ -290,6 +290,14 @@ namespace ResortBatch
             // A path that climbs is cut before the rise; a zone below the stretch starts at the stretch.
             Check(AvalancheCloudRules.KeepWhileDownhill(new[] { 10f, 9f, 8f, 12f, 7f }, 1f) == 3 && AvalancheCloudRules.KeepWhileDownhill(new[] { 10f, 14f, 8f }, 1f) == 2
                   && AvalancheCloudRules.KeepWhileDownhill(new[] { 10f, 9.5f, 9.8f }, 1f) == 3, W, "a rising point ends the path (at least 2 points); noise under 1 m stays");
+            Check(AvalancheCloudRules.KeepWhileDownhill(new[] { 30f, 20f, 23f, 18f, 8f }, 1f, 20f) == 5, W, "a 3 m rise with lower ground 20 m on ends the path (the cloud must pass a small bump)");
+            Check(AvalancheCloudRules.KeepWhileDownhill(new[] { 30f, 20f, 22f, 21f, 19f, 5f }, 1f, 20f) == 2, W, "a bump whose lower ground lies 40 m past its top does not end the path");
+            Check(AvalancheCloudRules.KeepWhileDownhill(new[] { 30f, 20f, 25f, 18f, 8f }, 1f, 20f) == 2, W, "a 5 m rise passes as a bump");
+            Check(AvalancheCloudRules.KeepWhileDownhill(new[] { 30f, 20f, 23f, 18f, 21f, 16f, 10f }, 1f, 20f) == 7, W, "a second small bump ends the path");
+            Check(AvalancheCloudRules.KeepWhileDownhill(new[] { 30f, 20f, 10f, 13f }, 1f, 20f) == 3, W, "a path ends on top of a bump with no lower ground after it");
+            Check(AvalancheCloudRules.CloudToM(100f, 160f, 900f) == 250f && AvalancheCloudRules.CloudToM(100f, 160f, 210f) == 210f && AvalancheCloudRules.CloudToM(100f, 400f, 900f) == 400f
+                  && AvalancheCloudRules.CloudToM(100f, 160f, 150f) == 160f, W, "a short path is not extended to CloudPathM (or past the trail's end), or a long one changes");
+            Check(A(l: AvalancheCloudRules.MinCloudM - 0.1f) == CloudAdmit.NoPath && A(l: AvalancheCloudRules.MinCloudM) == CloudAdmit.Yes, W, "a path under MinCloudM still gets a cloud");
             float[] below = AvalancheCloudRules.ControlPathArcs(300f, 282f, 297f, 20f);
             Check(below.Length == 2 && below[0] == 282f && below[1] == 297f && AvalancheCloudRules.ControlPathArcs(100f, 50f, 50f, 20f).Length == 0, W,
                 "a zone top below the stretch starts at the stretch; an empty run gives no path");
