@@ -118,7 +118,10 @@ namespace EconomyModel
             one = Policy.Before("demand");
             one.GroomDemand = true;
             yield return one;
-            yield return new Policy { Id = "and patrol", PatrolSeasonal = true };   // not shipped
+            one = Policy.Before("patrol");
+            one.PatrolRests = true;
+            yield return one;
+            yield return new Policy { Id = "no tram patrol", PatrolWithTram = false };   // not shipped: the patrols close in a summer tram's area too
 #endif
         }
 

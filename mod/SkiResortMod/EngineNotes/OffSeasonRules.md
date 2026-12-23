@@ -43,9 +43,19 @@ except when the saved staff reads half (`ReadsHalf`, `WaitingAtLoad`). So a load
 | Bus depot | As a lodge | As a lodge. It stays open in an area whose tram runs in summer |
 | Grooming shed | Off-season, outside the guns' season and the open season | There is snow to groom, or the area is back in season |
 | Pump house | Off-season, outside the guns' season | Its guns want water, or the area is back in season |
-| Ski Patrol | Never (`IsSeasonal`) | |
+| Ski Patrol | Off-season, outside the guns' season and the open season. It stays open in an area whose tram runs in summer | `PatrolWork`, or the area is back in season |
 
 - The pump house must open before the trails do: without its water no trail would reach its bar.
+- The patrol must be there for the season's first avalanche control at 05:00. Coverage reads one thing: the building is not Inactive
+  (`SkiResortAttractivenessSystem.CopyActivePatrols`). Staff and efficiency do not count. So an opened patrol covers within seconds.
+- `PatrolWork` has three signals, and none of them needs a patrol. So a closed patrol cannot keep itself closed (ResortBatch PC-1, PC-2).
+  - The area's danger word is Moderate or higher, in any month. The danger is computed for closed trails too. Control starts at
+    Considerable, hours later (PC-3, every fixture climate).
+  - A trail is open now. The area itself waits one hour more.
+  - In the work season a trail has snow enough for a groomer.
+- A patrol close waits while the danger lasts (`PatrolCloseDue`). A storm in the rest months opens the patrol for the time of the danger.
+  Which patrols wait is not saved. After a load such a patrol stays open until the next season is over.
+- Trails open on snow alone. The score and the season never read a closure for avalanche danger (gate HZ-SEASON).
 - A close happens on the edge only (`RestDue`). So a building that the player switched on in summer stays on, and one that the player
   switched off is never opened: it has no `CloseMarker`.
 - After a load the edge is unknown. The buildings close only when no building of the area carries the marker (a save from before the

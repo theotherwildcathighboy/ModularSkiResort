@@ -15,11 +15,12 @@ namespace EconomyModel
         public bool DepotRests = true;       // the bus depot closes off-season
         public bool WaitingHalf = true;      // in season with no open trail for 12 hours: lodges and school stay open on half staff
         public bool GroomDemand = true;      // guests answer to missed grooming
-        public bool PatrolSeasonal;          // not shipped: the patrol huts close off-season like a lodge
+        public bool PatrolRests = true;      // the patrols close off-season
+        public bool PatrolWithTram = true;   // ... but not in an area whose tram runs in summer
 
         /// <summary>None of them.</summary>
         public static Policy Before(string id) =>
-            new Policy { Id = id, UnitsRest = false, LiftTenth = false, DepotRests = false, WaitingHalf = false, GroomDemand = false, PatrolSeasonal = false };
+            new Policy { Id = id, UnitsRest = false, LiftTenth = false, DepotRests = false, WaitingHalf = false, GroomDemand = false, PatrolRests = false };
     }
 
     /// <summary>The inputs the city decides, and the player's prices.</summary>
@@ -169,6 +170,7 @@ namespace EconomyModel
             var shed = new Rest();
             var pump = new Rest();
             var depot = new Rest();
+            var patrol = new Rest();
             int openedKey = OffSeasonRules.NeverOpened;
             const uint step = (uint)(SkiDayRules.TicksPerDay / 24 / SnowYear.Sub);
             uint frame = 1;
@@ -191,11 +193,14 @@ namespace EconomyModel
                     if (OffSeasonRules.MarksOpened(off, !any, calendar))
                         openedKey = key;
                     bool half = OffSeasonRules.Step(ref noSnow, !any, frame, false) && p.WaitingHalf || isOff;
-                    bool shedOff = false, pumpOff = false, depotOff = false;
+                    bool shedOff = false, pumpOff = false, depotOff = false, patrolOff = false;
 #if !RULES_113
                     shedOff = p.UnitsRest && shed.Step(OffSeasonRules.CloseKind.GroomingShed, isOff, guns, calendar, snow.SnowToGroom[pass], false);
                     pumpOff = p.UnitsRest && pump.Step(OffSeasonRules.CloseKind.PumpHouse, isOff, guns, calendar, snow.GunsWant[pass], false);
                     depotOff = p.DepotRests && depot.Step(OffSeasonRules.CloseKind.Depot, isOff, guns, calendar, false, intake);
+                    bool patrolSeason = OffSeasonRules.WorkSeason(OffSeasonRules.CloseKind.Patrol, guns, calendar);
+                    patrolOff = p.PatrolRests && patrol.Step(OffSeasonRules.CloseKind.Patrol, isOff, guns, calendar,
+                        OffSeasonRules.PatrolWork(patrolSeason, -1, any, snow.SnowOnTrail[pass]), intake && p.PatrolWithTram);   // the danger is not modeled
 #endif
                     if (round == 0)
                         continue;
@@ -226,9 +231,8 @@ namespace EconomyModel
                     }
                     upkeep += r.Schools * SkiCatalog.Schools[0].Upkeep * (isOff ? VanillaInactive : 1.0);
                     jobs += isOff ? 0 : r.Schools * OffSeasonRules.Target(SkiCatalog.Schools[0].Jobs, half, true);
-                    bool noPatrol = isOff && p.PatrolSeasonal;
-                    upkeep += r.Patrols * SkiCatalog.Patrols[0].Upkeep * (noPatrol ? VanillaInactive : 1.0);
-                    jobs += noPatrol ? 0 : r.Patrols * (SkiCatalog.Patrols[0].Jobs + SkiCatalog.Patrols[0].SignJobs);
+                    upkeep += r.Patrols * SkiCatalog.Patrols[0].Upkeep * (patrolOff ? VanillaInactive : 1.0);
+                    jobs += patrolOff ? 0 : r.Patrols * (SkiCatalog.Patrols[0].Jobs + SkiCatalog.Patrols[0].SignJobs);
                     upkeep += r.Depots * SkiCatalog.Depots[0].Upkeep * (depotOff ? VanillaInactive : 1.0);
                     // the coach does not drive while every lodge is closed (SkiDayRules.CheckDepot: no hill lodge)
                     y.Bus[month] += isOff && !intake ? 0.0 : part * r.Depots * SkiBusRules.MonthlyBill((float)(r.BusKm * 1000.0));

@@ -40,7 +40,8 @@ namespace EconomyModel
 
         public float[][] Open;                             // [pass][trail] the open factor, 0 = closed
         public float[] RunRate;                            // [pass] run upkeep, money a month
-        public bool[] GunsWant = new bool[Hours * Sub], SnowToGroom = new bool[Hours * Sub];   // [pass] work for a pump house and for a shed
+        public bool[] GunsWant = new bool[Hours * Sub], SnowToGroom = new bool[Hours * Sub],   // [pass] work for a pump house and for a shed
+            SnowOnTrail = new bool[Hours * Sub];           // [pass] a trail has snow enough for a groomer: a patrol opens
         public Daylight[] Sun = new Daylight[12];
         public float PlanDoneHa, PlanNeedHa;               // the groomers' night
         public float[] TrailShare;                         // per trail: the part groomed on each of its nights, 1 without limits
@@ -171,6 +172,7 @@ namespace EconomyModel
 #if !RULES_113
                         y.GunsWant[pass] |= m.Features.Snowmaking && m.WantAreaM2 > 0f;
                         y.SnowToGroom[pass] |= r.Trails[i].Groomed && m.MeanDepthM >= TrailSnowRules.GroomMinDepthM;
+                        y.SnowOnTrail[pass] |= m.MeanDepthM >= TrailSnowRules.GroomMinDepthM;
 #endif
                         y.RunRate[pass] += TrailSnowRules.Upkeep(m, e.GunSeason).Total;
                     }

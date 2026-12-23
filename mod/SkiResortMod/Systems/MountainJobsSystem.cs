@@ -415,7 +415,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>SignJobsOf through MountainJobsRules.SignJobsFor: 0 for an Inactive building, halved for a LODGE row while its sign's
-        /// area is off-season or waits for snow, and the setting is on (OffSeasonStaffSystem.IsHalf). Patrol rows stay full.</summary>
+        /// area is off-season or waits for snow, and the setting is on (OffSeasonStaffSystem.IsHalf). The rows of an open patrol stay full.</summary>
         private int SeasonalSignJobsOf(Entity building, Entity sign, out string name)
         {
             int full = SignJobsOf(building, out name);
