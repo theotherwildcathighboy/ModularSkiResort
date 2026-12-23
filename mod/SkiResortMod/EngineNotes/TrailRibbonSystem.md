@@ -34,6 +34,17 @@ bed and the relief as on any trail.
 meshes) are separate objects per slide trail. They are built behind the ribbon's stage 4 in their own stages (5 curb, 6 pile, 7 pile LOD 1).
 A Burst job drapes them as CPU height readers too. The pile only moves (rise, sink, LOD swap). It needs no rebuild.
 
+A bowl never has a ribbon (`TrailRibbonRules.NoRibbon`). It has a record like a natural trail, so the same poll finds its slide. A build
+for it skips the ribbon's layout and mesh. Stage 3 reads the signature heights and hands over to the relief stages. The curb's bed grid
+then draws the whole bed, because no ribbon draws a part of it (`SlideLook.Over` is empty).
+- Its wedge uses the natural snow material.
+- Its vertices stand on `PileGround` with a chord of `BedCellM`. On the plain drape, 0.2 % of the bed of a 693 m slide lay under the ground.
+  It showed as white flecks. Vertices that end in the ground (a lift under 0) stay on the plain terrain.
+- The bed grid ends in a hem (`BedHemM`) that goes into the ground, so its edge never floats. The part of a trail's slide outside the
+  trail has the hem too.
+- A slide that came into the bowl from another trail is drawn whole by that trail.
+- TrailBatch AV-BS1..BS4.
+
 ## Surfaces
 Four shared opaque materials: groomed corduroy, packed, icy, and the slide's bed. They use HDRP/Lit through `Shader.Find`. The material
 library's "Default" template is the fallback. Base color and normal map use UV0 only. A detail map on UV1 never rendered. A stripped

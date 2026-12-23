@@ -38,6 +38,7 @@ Notes...
 
 **Avalanches:**
 - An avalanche runs down the slope instead of along the trail. It can leave the trail and reach another one. Every trail it reaches closes.
+- An avalanche in a bowl now leaves its marks on the snow too.
 - Avalanches have sizes 1 to 5. Most are small and cleared within hours. Large ones are rare. They run farther, stay longer and can destroy up to 5 buildings of the resort.
 - An avalanche no longer destroys houses or city buildings.
 - With "Avalanches can injure people" off, resort buildings with people inside stay standing.

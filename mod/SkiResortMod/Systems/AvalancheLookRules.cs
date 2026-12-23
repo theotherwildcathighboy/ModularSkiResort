@@ -206,6 +206,7 @@ namespace SkiResortMod.Systems
         public float TopM;         // the highest lift (the pile's rise and sink travel)
         public int BaseVertices;   // the pile's base grid: its first vertices (0 for the curb)
         public float GroundChordM; // the drape's chord (AvalancheLookRules.PileGround; 0: the plain terrain)
+        public float ChordFromM = float.MinValue;   // a vertex with a lift under this stands on the plain terrain all the same (Curb: what ends in the ground)
         public int Vertices => Xz == null ? 0 : Xz.Length;
         public int Triangles => Tri == null ? 0 : (Tri[0].Length + Tri[1].Length + Tri[2].Length + Tri[3].Length) / 3;
     }
@@ -230,6 +231,7 @@ namespace SkiResortMod.Systems
         // ---- the ribbon's part
         public const float BedLiftM = 0.07f;           // the scoured bed and track over the terrain
         public const float BedOutLiftM = 0.12f, BedCellM = 2f, BedUnderM = 2.5f;   // the bed outside the trails (Bed): its lift, its grid, how far into a trail it dives under the ribbon
+        public const float BedHemM = 0.6f;             // its hem: from the slide's line it goes this far out into the ground, so its edge never floats
         public const float BedBlendM = 2f;             // the ribbon's lift turns from snow to bed over this across the line
         // ---- the curb
         public const float RimMinM = 0.6f, RimMaxM = 1.2f, RimControlledM = 0.6f;   // the crown face's height by the slide's size (a thinner face read as a drawn line)
@@ -600,8 +602,20 @@ namespace SkiResortMod.Systems
         /// <summary>The crown and flank curb of slide <paramref name="k"/> on <paramref name="shape"/>: the wedge (ReliefSlab) and the
         /// crown face (ReliefFace). With ShownToM the flanks end there. About 6 vertices per CurbStepM of line.
         /// <paramref name="covered"/>: how far (m) a plan point lies inside a trail's ribbon, which draws the bed there; given, the bed
-        /// outside the trails joins the plan (Bed).</summary>
+        /// outside the trails joins the plan (Bed). A slide with no ribbon under it (Over empty: a bowl) stands on PileGround, as nothing
+        /// else hides the ground's bulges between the bed's vertices.</summary>
         public static ReliefPlan Curb(TrailShape shape, in SlideLook k, uint seed, Func<float2, float> covered = null)
+        {
+            ReliefPlan plan = Lines(shape, k, seed, covered);
+            if (covered != null && (k.Over == null || k.Over.Length == 0))
+            {
+                plan.GroundChordM = BedCellM;
+                plan.ChordFromM = 0f;
+            }
+            return plan;
+        }
+
+        private static ReliefPlan Lines(TrailShape shape, in SlideLook k, uint seed, Func<float2, float> covered)
         {
             var b = new Builder();
             if (shape == null || shape.Count < 2 || !k.Any)
@@ -684,7 +698,8 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The bed outside the trails (ReliefBed): a grid from the crown to the toe between the slide's edges, over the ground.
-        /// Inside a trail it dives under the ribbon, whose own bed draws there (TrailRibbonRules.Lay).</summary>
+        /// Inside a trail it dives under the ribbon, whose own bed draws there (TrailRibbonRules.Lay). The outermost rows and columns are
+        /// the hem (BedHemM).</summary>
         private static void Bed(Builder b, SpineFrame f, in SlideLook k, uint seed, Func<float2, float> covered)
         {
             SlideLook w = Whole(k);
@@ -692,22 +707,28 @@ namespace SkiResortMod.Systems
             if (!(len > 1f))
                 return;
             float cell = math.max(BedCellM, len / 400f);
-            int rows = math.max(2, (int)math.ceil(len / cell) + 1), cols = math.max(3, (int)math.ceil(2f * AvalancheSlabRules.DepositFan * k.HalfCap / cell) + 1);
+            int inRows = math.max(2, (int)math.ceil(len / cell) + 1), inCols = math.max(3, (int)math.ceil(2f * AvalancheSlabRules.DepositFan * k.HalfCap / cell) + 1);
+            int rows = inRows + 2, cols = inCols + 2;
             var xz = new float2[rows * cols];
             var lift = new float[rows * cols];
             var uv = new float2[rows * cols];
             for (int r = 0; r < rows; r++)
             {
-                float t = (float)r / (rows - 1), s0 = k.CrownM + len * t, half = f.Half(s0);
+                int hemS = r == 0 ? -1 : r == rows - 1 ? 1 : 0;
+                float t = math.saturate((r - 1f) / (inRows - 1)), s0 = k.CrownM + len * t, half = f.Half(s0);
                 float eL = Edge(s0, 0, half, w, seed), eR = Edge(s0, 1, half, w, seed);
                 for (int c = 0; c < cols; c++)
                 {
-                    float o = math.lerp(-eL, eR, (float)c / (cols - 1));
+                    int hemO = c == 0 ? -1 : c == cols - 1 ? 1 : 0;
+                    float u = math.saturate((c - 1f) / (inCols - 1)), o = math.lerp(-eL, eR, u);
                     float s = math.lerp(CrownAt(o, half, w, seed), math.min(end, ToeAt(o, half, w, seed)), t);
+                    // the crown's arch and the toe's lobes moved the vertex along the slide: the edge at its real place
+                    o = math.lerp(-Edge(s, 0, f.Half(s), w, seed), Edge(s, 1, f.Half(s), w, seed), u) + BedHemM * hemO;
+                    s += BedHemM * hemS;
                     int i = r * cols + c;
                     xz[i] = f.Point(s, o);
                     uv[i] = new float2(o, s) / TrailRibbonRules.TileM;
-                    lift[i] = math.lerp(BedOutLiftM, HideLiftM, math.saturate(covered(xz[i]) / BedUnderM));
+                    lift[i] = hemS != 0 || hemO != 0 ? HideLiftM : math.lerp(BedOutLiftM, HideLiftM, math.saturate(covered(xz[i]) / BedUnderM));
                 }
             }
             b.Grid(rows, cols, xz, lift, uv, ReliefBed);

@@ -102,6 +102,7 @@
     <Compile Include="AvaSolid.cs" />
     <!-- SlidePath.cs (AV-P1..P6): the slide's path down the slope on real ground -->
     <Compile Include="SlidePath.cs" />
+    <Compile Include="BowlSlide.cs" />
     <!-- AvalancheMap.cs (AV-M1..M7): the avalanche paths of a whole map -->
     <Compile Include="AvalancheMap.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\AvalancheRules.cs" Link="AvalancheRules.cs" />

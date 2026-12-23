@@ -1,14 +1,14 @@
 // The slide look's objects (rules: AvalancheLookRules.cs; the ribbon itself draws the scoured bed, TrailRibbonSystem.cs).
 // Per trail with a slide (SkiHazardSystem.TrySlideLook: natural debris, or the patrol's controlled release):
-//   * the curb  the crown step and the flanks (AvalancheLookRules.Curb): one mesh, three submeshes (the wedge in the trail's own surface
-//               at the crown, groomed or packed; the face in the icy material; the bed where the slide left the trails).
+//   * the curb  the crown step and the flanks (AvalancheLookRules.Curb): one mesh, three submeshes (the wedge in the snow at the crown,
+//               groomed, packed or natural; the face in the icy material; the bed where the slide left the trails).
 //   * the pile  the debris (AvalancheLookRules.Pile): one object, two meshes (LOD 0 and LOD 1) swapped by the camera's distance
 //               (AvalancheLookRules.Lod: 150 m with hysteresis), one of two materials (blocks, blocks with the dirt accent).
 // Both are runtime GameObjects like the ribbon (no entity, nothing saved; a load builds them again) and cast shadows (the ribbon does
 // not). UNVERIFIED until a test slot: a runtime mesh that casts shadows in the game's HDRP setup; without it the blocks still shade by
 // their normals.
-// Build: with the ribbon's own build, never alone. The layout runs on the ribbon's worker (LayRelief). At the ribbon's stage 2 the
-// drape (ReliefDrapeJob: one terrain sample per vertex at its ANCHOR, so a block stands on the ground's plane at its center) and
+// Build: with the ribbon's own build, LayRelief on its worker (a bowl has no ribbon: its stage 3 hands straight over). At stage 2 the drape
+// (ReliefDrapeJob: one terrain sample per vertex at its ANCHOR, so a block stands on the ground's plane at its center) and
 // MeshFrameJob (tangents, bounds) are scheduled as CPU height readers on Persistent arrays (they outlive the ribbon's own 4 frames).
 // After the ribbon's stage 4, one stage per frame: 5 the curb (upload + attach), 6 the pile's LOD 0 (upload), 7 the pile's LOD 1 (upload)
 // and the pile attached. Parts a build did not make are destroyed at the end (a slide's first stage has no pile; a trail without a
@@ -36,7 +36,7 @@ namespace SkiResortMod.Systems
     {
         /// <summary>The relief's drape: the terrain at each vertex's anchor (height and world normal), the vertex on that plane plus its
         /// lift, its normal the terrain's slope plus the relief's own (TrailRibbonRules.DrapedHeight / DrapedNormal). The pile's anchor
-        /// height is AvalancheLookRules.PileGround (Chord: ReliefPlan.GroundChordM; 0 for the curb: the plain terrain).</summary>
+        /// height is AvalancheLookRules.PileGround (Chord: ReliefPlan.GroundChordM; 0 for a trail's curb: the plain terrain).</summary>
         [BurstCompile]
         private struct ReliefDrapeJob : IJobParallelFor
         {
@@ -46,13 +46,13 @@ namespace SkiResortMod.Systems
             [ReadOnly] public NativeArray<float3> Rel;
             [WriteOnly] public NativeArray<float3> Pos;
             [WriteOnly] public NativeArray<float3> Normal;
-            public float Chord;
+            public float Chord, ChordFrom;
 
             public void Execute(int i)
             {
                 float2 a = Anchor[i], q = Xz[i];
                 float h = TerrainUtils.SampleHeight(ref Height, new float3(a.x, 0f, a.y), out float3 n);
-                if (Chord > 0f)
+                if (Chord > 0f && Lift[i] >= ChordFrom)
                 {
                     var th = new TerrainHeight { Data = Height };
                     h = AvalancheLookRules.PileGround(ref th, a, Chord);
@@ -98,7 +98,7 @@ namespace SkiResortMod.Systems
             public Entity Trail;
             public Ribbon R;
             public SlideLook Look;
-            public bool GroomedCrown;
+            public byte CrownSurface;
             public ReliefMesh Curb, Pile0, Pile1;
             public Mesh Pile0Mesh;      // uploaded at stage 6, attached at stage 7
             public int Stage;
@@ -215,7 +215,7 @@ namespace SkiResortMod.Systems
         {
             if (lo.Curb == null && lo.Pile0 == null)
                 return null;
-            var b = new ReliefBuild { Trail = p.Trail, R = p.R, Look = p.Look, GroomedCrown = p.GroomedCrown, LayMs = lo.ReliefMs };
+            var b = new ReliefBuild { Trail = p.Trail, R = p.R, Look = p.Look, CrownSurface = p.CrownSurface, LayMs = lo.ReliefMs };
             b.Curb = ScheduleReliefMesh(lo.Curb, lo.CurbIdx, hd, ref readers);
             b.Pile0 = ScheduleReliefMesh(lo.Pile0, lo.Pile0Idx, hd, ref readers);
             b.Pile1 = b.Pile0 != null ? ScheduleReliefMesh(lo.Pile1, lo.Pile1Idx, hd, ref readers) : null;
@@ -243,7 +243,7 @@ namespace SkiResortMod.Systems
                 Tan = new NativeArray<float4>(n, Allocator.Persistent, NativeArrayOptions.UninitializedMemory),
                 Bounds = new NativeArray<float3>(2, Allocator.Persistent),
             };
-            JobHandle drape = new ReliefDrapeJob { Height = hd, Xz = m.Xz, Anchor = m.Anchor, Lift = m.Lift, Rel = m.Rel, Pos = m.Pos, Normal = m.Nrm, Chord = plan.GroundChordM }.Schedule(n, 256);
+            JobHandle drape = new ReliefDrapeJob { Height = hd, Xz = m.Xz, Anchor = m.Anchor, Lift = m.Lift, Rel = m.Rel, Pos = m.Pos, Normal = m.Nrm, Chord = plan.GroundChordM, ChordFrom = plan.ChordFromM }.Schedule(n, 256);
             m.Job = new MeshFrameJob { Pos = m.Pos, Nrm = m.Nrm, Uv = m.Uv, Tri = m.Idx, S = m.TanS, T = m.TanT, Tan = m.Tan, Bounds = m.Bounds, Vertices = n }.Schedule(drape);
             readers = JobHandle.CombineDependencies(readers, m.Job);
             return m;
@@ -297,7 +297,7 @@ namespace SkiResortMod.Systems
                     s.Curb.GetComponent<MeshFilter>().sharedMesh = mesh;
                     s.Curb.GetComponent<MeshRenderer>().sharedMaterials = new[]
                     {
-                        m_Materials[b.GroomedCrown ? TrailRibbonRules.SurfaceGroomed : TrailRibbonRules.SurfacePacked], m_Materials[TrailRibbonRules.SurfaceIcy], m_Materials[TrailRibbonRules.SurfaceDebris],
+                        m_Materials[b.CrownSurface], m_Materials[TrailRibbonRules.SurfaceIcy], m_Materials[TrailRibbonRules.SurfaceDebris],
                     };
                     s.Curb.SetActive(m_Visible);
                     if (s.CurbMesh != null)

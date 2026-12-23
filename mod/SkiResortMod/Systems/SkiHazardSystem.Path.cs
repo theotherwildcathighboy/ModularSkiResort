@@ -203,13 +203,15 @@ namespace SkiResortMod.Systems
             var over = new List<TrailShape>();
             foreach (TrailSystem.Entry e in m_Trails.Trails())
             {
-                if (e.Trail.m_Kind == TrailRules.TrailBowl || !SlidePathRules.Span(e.Shape, path, s.HalfWidthM, out float fromM, out float toM))
-                    continue;   // a bowl has no ribbon that could draw the bed
+                if (!SlidePathRules.Span(e.Shape, path, s.HalfWidthM, out float fromM, out float toM))
+                    continue;
                 if (e.Entity == trail)
                 {
                     look.TrailFromM = fromM;
                     look.TrailToM = toM;
                 }
+                if (TrailRibbonRules.NoRibbon(e.Trail.m_Kind))
+                    continue;   // a bowl has no ribbon that could draw the bed: the slide's own relief does
                 // a trail without this debris (the slide's look only: a controlled release) draws no bed of its own
                 if (e.Entity == trail || (kind == AvalancheLookRules.SlideNatural && EntityManager.TryGetComponent(e.Entity, out SkiTrailSlide o) && o.Same(s)))
                     over.Add(e.Shape);

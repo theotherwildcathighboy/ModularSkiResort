@@ -120,6 +120,10 @@ namespace SkiResortMod.Systems
         /// <summary>True when a ribbon in this natural look has nothing to draw: None with no slide on the trail.</summary>
         public static bool DrawsNothing(byte natural, bool slide) => natural == NaturalNone && !slide;
 
+        /// <summary>True for a kind that never has a ribbon: a bowl shows the game's own snow, and its slide draws every part itself
+        /// (AvalancheLookRules.Curb with no trail under the bed, and Pile).</summary>
+        public static bool NoRibbon(byte kind) => kind == TrailRules.TrailBowl;
+
         /// <summary>The drawn area of a ribbon in None (m inside, positive draws): a slide's bed (<paramref name="debrisM"/>,
         /// AvalancheLookRules.Distance), else nothing.</summary>
         public static float BareField(float debrisM) => math.max(-FarM, debrisM);
