@@ -4,8 +4,7 @@
 // Absent = a save of 1.0.0 to 1.1.2: SkiOperationsSystem adds it at the first load, with the season of that moment.
 // An older build skips this unknown type. Loaded here again, the city starts the grace once more.
 // The city entity has no PrefabRef: LeftoverRecords.Query leaves entities with Game.City.City out, or a load would destroy the city.
-// Layout v1 (5 bytes): it never changes once released. A new field goes in a new type. Never rename the type or move its namespace
-// without [FormerlySerializedAs].
+// Layout v1 (5 bytes): frozen once released; a new field goes in a new type. Never rename or move the type without [FormerlySerializedAs].
 
 using Colossal.Serialization.Entities;
 using Unity.Entities;

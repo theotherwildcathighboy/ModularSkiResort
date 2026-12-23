@@ -14,9 +14,9 @@ A trail is cut into segments of `SkiTrail.m_StepCm` (10 m) of arc, in skiing dir
   `GroomedTargetDepthM` (0.96 m). The grooming pass packs the natural snow into it (`GroomedPackM`). The top-up flags the segments
   as building (`SegMaking`, the ribbon's build look). It bills no snowmaking. TrailBatch TB-GT1.
   This free snow ends with the grace of the grooming sheds (`FreeTopUp` false): the groomer then only packs what fell.
-- **The limits** of the grooming sheds and pump houses (`SkiOperationsSystem` sets them before each pass; the defaults limit nothing):
-  `GroomLimited` with the window `GroomFromM` to `GroomToM` (tonight's pass), and `GunShare` (the part of the guns that has water: it
-  scales the build and the making area). `WantAreaM2` is what the guns would have worked on with full pumps. TrailBatch TB-CS.
+- **The limits** of the grooming sheds and pump houses. `SkiOperationsSystem` sets them before each pass. The defaults limit nothing.
+  With `GroomLimited`, tonight's pass covers the window `GroomFromM` to `GroomToM` only. `GunShare` is the part of the guns that has
+  water. It scales the build and the making area. `WantAreaM2` is the area the guns want with full pumps. TrailBatch TB-CS.
 - **Natural** snow is not ours. The vanilla grid holds it as fallen snow, read per segment (`RawNatural`, runtime only). `Natural` is that
   snow settled (`RunSnowRules.SettleStepM`). It is runtime only and never saved. See `RunSnowRules`.
 - **The effective depth** is max(natural, made). This is the cat-track precedent (`TrackMadeSnow`). Made snow on top of natural snow is not

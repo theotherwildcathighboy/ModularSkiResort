@@ -80,6 +80,8 @@ namespace SkiResortMod.Systems
         private TimeSystem m_Time;
         private SimulationSystem m_Simulation;
         private EntityQuery m_ServiceBuildings;
+        private ComponentLookup<PrefabRef> m_PrefabRO;
+        private ComponentLookup<Game.Objects.Transform> m_TransformRO;   // no wait on the move jobs: a building's pose is not theirs
 
         private readonly Dictionary<Entity, Area> m_Areas = new Dictionary<Entity, Area>();
         private readonly Dictionary<Entity, TrailFacts> m_Facts = new Dictionary<Entity, TrailFacts>();
@@ -120,6 +122,8 @@ namespace SkiResortMod.Systems
                     ComponentType.ReadOnly<Deleted>(), ComponentType.ReadOnly<Temp>(), ComponentType.ReadOnly<Destroyed>(), ComponentType.ReadOnly<Owner>(),
                 },
             });
+            m_PrefabRO = GetComponentLookup<PrefabRef>(isReadOnly: true);
+            m_TransformRO = GetComponentLookup<Game.Objects.Transform>(isReadOnly: true);
             Mod.Log.Info($"{nameof(SkiOperationsSystem)} created (grooming sheds and pump houses: who is groomed tonight, whose guns run)");
         }
 
@@ -177,9 +181,9 @@ namespace SkiResortMod.Systems
                 return;
             var v = new SkiOperationsGrace(lastFreeKey);
             if (EntityManager.HasComponent<SkiOperationsGrace>(city))
-                EntityManager.SetComponentData(city, v);
+                EntityManager.SetComponentData(city, v);   // perf-sync-ok: once per city
             else
-                EntityManager.AddComponentData(city, v);
+                EntityManager.AddComponentData(city, v);   // perf-sync-ok: once per city
             m_HasGrace = true;
             m_LastFreeKey = lastFreeKey;
         }
@@ -291,11 +295,15 @@ namespace SkiResortMod.Systems
             ulong sig = SkiRunRatingRules.FnvOffset;
             if (prefabs.Count > 0 && !m_ServiceBuildings.IsEmptyIgnoreFilter)
             {
+                m_PrefabRO.Update(this);
+                m_TransformRO.Update(this);
                 using (NativeArray<Entity> found = m_ServiceBuildings.ToEntityArray(Allocator.Temp))   // perf-sync-ok: no enableable type, no change filter: no wait
                     for (int i = 0; i < found.Length; i++)
                     {
                         Entity b = found[i];
-                        Entity prefab = EntityManager.GetComponentData<PrefabRef>(b).m_Prefab;
+                        if (!m_PrefabRO.TryGetComponent(b, out PrefabRef pr))
+                            continue;
+                        Entity prefab = pr.m_Prefab;
                         if (!prefabs.Contains(prefab) || !TryDoor(b, prefab, out float2 door))
                             continue;
                         bool shed = m_Prefabs.GetPrefabName(prefab) == SkiCatalog.Names.GroomingShed;
@@ -326,7 +334,7 @@ namespace SkiResortMod.Systems
         private bool TryDoor(Entity building, Entity prefab, out float2 door)
         {
             door = default;
-            if (!EntityManager.TryGetComponent(building, out Game.Objects.Transform t))
+            if (!m_TransformRO.TryGetComponent(building, out Game.Objects.Transform t))
                 return false;
             door = EntityManager.TryGetComponent(prefab, out BuildingData data) ? BuildingUtils.CalculateFrontPosition(t, data.m_LotSize.y).xz : t.m_Position.xz;
             return true;

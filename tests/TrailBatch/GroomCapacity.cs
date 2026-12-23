@@ -1,18 +1,5 @@
 // The grooming sheds' night: the snow network (GroomNetwork) and the assignment (GroomCapacityRules).
-//   TB-GN1..4   the network: trails that touch or cross are joined, others are not; ways over snow; the same network from any input order
-//   TB-GC1      one groomer near its trails grooms about 6 ha
-//   TB-GC2      a shuffled input gives the same shares, windows and tours
-//   TB-GC3      a shed moved farther away grooms less and never more (along snow, off snow, and on random hills while the served order
-//               stays); one more groomer never less
-//   TB-GC4      two sheds: together at least what each does alone; the far half is served from its own shed
-//   TB-GC5      no snow route: still groomed, at the fallback distance, and the stop says so
-//   TB-GC6      an over-full night: the served order is filled from the front, one trail in part, the same every night
-//   TB-GC7      plan intervals: two trails on every second night cost one groomer what one nightly trail costs; never = nothing asked
-//   TB-GC8      the tours: every stop of the plan once, every machine home inside its budget, the drives join up on the snow
-//   TB-GC9      the coverage colors: covered, by the first, by all four, not; selecting an existing shed
-//   TB-GC10     the cost of the colors on 60 trails (INFO; a loose ceiling)
-//   TB-GC11     the size table (INFO): groomers needed near and 0.5, 1 and 2 km from the trails
-//   TB-GC12     odd input: no trails, no shed, NaN doors, broken shapes, more sheds than are combined
+// The list of the checks stands above GroomCapacityTests.
 
 using System;
 using System.Collections.Generic;
@@ -65,6 +52,20 @@ namespace TrailBatch
 
         private static GroomShed Shed(float x, float z, int groomers) => new GroomShed { Door = new float2(x, z), Groomers = groomers };
 
+        //   TB-GN1..4   the network: trails that touch or cross are joined, others are not; ways over snow; the same network from any input order
+        //   TB-GC1      one groomer near its trails grooms about 6 ha
+        //   TB-GC2      a shuffled input gives the same shares, windows and tours
+        //   TB-GC3      a shed moved farther away grooms less and never more (along snow, off snow, and on random hills while the served order
+        //               stays); one more groomer never less
+        //   TB-GC4      two sheds: together at least what each does alone; the far half is served from its own shed
+        //   TB-GC5      no snow route: still groomed, at the fallback distance, and the stop says so
+        //   TB-GC6      an over-full night: the served order is filled from the front, one trail in part, the same every night
+        //   TB-GC7      plan intervals: two trails on every second night cost one groomer what one nightly trail costs; never = nothing asked
+        //   TB-GC8      the tours: every stop of the plan once, every machine home inside its budget, the drives join up on the snow
+        //   TB-GC9      the coverage colors: covered, by the first, by all four, not; selecting an existing shed
+        //   TB-GC10     the cost of the colors on 60 trails (INFO; a loose ceiling)
+        //   TB-GC11     the size table (INFO): groomers needed near and 0.5, 1 and 2 km from the trails
+        //   TB-GC12     odd input: no trails, no shed, NaN doors, broken shapes, more sheds than are combined
         private static void GroomCapacityTests()
         {
             GroomNetworkTests();

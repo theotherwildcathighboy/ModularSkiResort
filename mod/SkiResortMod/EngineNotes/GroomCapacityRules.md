@@ -32,7 +32,7 @@ Pure rules (no engine types). `tests/TrailBatch/GroomCapacity.cs` runs them (TB-
 
 1. The plan: every night before every 2nd night before every 4th.
 2. The way from the shed in rings of 250 m, counted from the nearest trail on. Without the rings, a few easy trails far away used up the
-   night of all groomers (measured on a real 19-trail resort: 4 groomers did 11 ha instead of 18).
+   night of all groomers. On a real 19-trail resort, 4 groomers then did 11 ha instead of 18.
 3. The easier trail, then the gentler one, the smaller one and the start point. No entity index is in the order: it changes at a load.
 
 The last trail that fits gets a part. A trail gets the same share on each of its nights, so nothing flickers from night to night.
@@ -44,5 +44,5 @@ The last trail that fits gets a part. A trail gets the same share on each of its
 - The coverage colors read `Look`: a plan with one more shed at a position, once with 1 and once with 4 groomers. `Keep` holds the ways of
   the standing sheds, so a moved ghost pays only for its own.
 
-A longer way never gives more while the served order stays the same. When a move turns the order of two trails, the sum can rise by a
-little (TB-GC3d holds it under 1.5 ha and in under 0.5 % of the steps).
+A longer way never gives more while the served order stays the same. When a move turns the order of two trails, the sum can rise a
+little. TB-GC3d holds it under 1.5 ha, and under 0.5 % of the steps.
