@@ -189,6 +189,10 @@ namespace SkiResortMod.Systems
             // free season of the operations buildings; the other bits reserved. Spare rule: SkiNoticesClosed.With.
             new Layout("SkiNoticesClosed", "NoticesClosed", KindComponent,
                 new LayoutVersion(1, 9, "m_Flags:i32 m_Spare:i32")),
+            // 1.2 (trail map): the art style of a ski area's painted map, on the Welcome Sign, a NEW type. Absent = Classic.
+            // Spare rule: SkiMapStyle.WithStyle.
+            new Layout("SkiMapStyle", "MapStyle", KindComponent,
+                new LayoutVersion(1, 9, "m_Style:i32 m_Spare:i32")),
         };
         // FROZEN-END
 

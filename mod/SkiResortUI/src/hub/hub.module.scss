@@ -6260,6 +6260,11 @@ $tabH: calc(24rem * var(--fontScale));
   color: var(--hubTextDim);
 }
 
+.mapStyleLabel {
+  width: auto;
+  margin-right: 10rem;
+}
+
 .mapAreaText {
   min-width: 0rem;
   white-space: nowrap;

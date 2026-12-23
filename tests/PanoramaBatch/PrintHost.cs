@@ -382,7 +382,7 @@ namespace PanoramaBatch
                 boxes[k] = PrintSheet.Column(W, paintH, n, k);
             var canvas = HItems<uint>.New();
             canvas.Resize(W * H);
-            uint paper = TrailMapRules.PackRgba(PosterRules.PanoPaper);
+            uint paper = TrailMapRules.PackRgba(Renderer.Look.Paper);
             for (int i = 0; i < W * H; i++)
                 canvas.Set(i, paper);
             Copy(main.Canvas, main.W, main.H, canvas, W, 0, 0);

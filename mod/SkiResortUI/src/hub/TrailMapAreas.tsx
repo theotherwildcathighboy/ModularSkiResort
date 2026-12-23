@@ -1,6 +1,6 @@
 /*
  * src/hub/TrailMapAreas.tsx - the painted trail map's controls: the view buttons (Plan, the whole mountain, its areas), the card that changes
- * an area (name, view, poster, lifts), and the click boxes over the names printed in the picture (TrailMapPanoName).
+ * the map (its art style) or an area (name, view, poster, lifts), and the click boxes over the names printed in the picture (TrailMapPanoName).
  * C# owns the areas: every control sends its trigger and shows what comes back (SkiResortHubUISystem.TrailMapAreas.cs).
  */
 import { useState } from "react";
@@ -22,6 +22,18 @@ export interface ViewChip { area: number | null; label: string }
 export function paintedAreas(map: TrailMapState): TrailMapArea[] {
   const areas = (map.panoAreas ?? []).filter((a) => a.picture);
   return areas.length > 1 ? areas : [];
+}
+
+/** One of a row of choices; `next`: not the first, `cut`: a player's name that may be too long. */
+function Chip({ label, tip, cut, next, on, disabled, onSelect }: { label: string; tip?: string; cut?: boolean; next: boolean; on: boolean; disabled?: boolean;
+  onSelect: () => void }): JSX.Element {
+  return (
+    <Tip tip={tip}>
+      <Button focusKey={FOCUS_DISABLED} disabled={!!disabled} theme={{ button: cx(styles.pickerChip, styles.mapViewChip, next && styles.mapViewChipNext, on && styles.pickerChipOn) }} onSelect={onSelect}>
+        <div className={cx(cut && styles.mapViewName, styles.pickerLabel)}>{label}</div>
+      </Button>
+    </Tip>
+  );
 }
 
 /** The view buttons of the map. A ski area painted as one mountain has Plan and Panorama; one in areas has the whole mountain and each area with
@@ -47,13 +59,9 @@ export function ViewBar({ t, map, chips, rows, off, pen, editing, onPen }: { t: 
             {row.map((c, i) => {
               const on = c.area === null ? !painted : painted && map.panoWanted === c.area;
               return (
-                <Tip key={c.area ?? "plan"} tip={c.area !== null && off ? t(HUB_LOC.mapViewOff) : c.label.length > VIEW_NAME_CHARS - 4 ? c.label : undefined}>
-                  <Button focusKey={FOCUS_DISABLED} disabled={c.area !== null && off}
-                    theme={{ button: cx(styles.pickerChip, styles.mapViewChip, i > 0 && styles.mapViewChipNext, on && styles.pickerChipOn) }}
-                    onSelect={() => (c.area === null ? hubTriggers.trailMapView(TRAIL_MAP_VIEW.Plan) : hubTriggers.trailMapArea(c.area))}>
-                    <div className={cx(c.area ? styles.mapViewName : undefined, styles.pickerLabel)}>{c.label}</div>
-                  </Button>
-                </Tip>
+                <Chip key={c.area ?? "plan"} label={c.label} tip={c.area !== null && off ? t(HUB_LOC.mapViewOff) : c.label.length > VIEW_NAME_CHARS - 4 ? c.label : undefined}
+                  cut={!!c.area} next={i > 0} on={on} disabled={c.area !== null && off}
+                  onSelect={() => (c.area === null ? hubTriggers.trailMapView(TRAIL_MAP_VIEW.Plan) : hubTriggers.trailMapArea(c.area))} />
               );
             })}
             {r === 0 && pen && (
@@ -84,8 +92,12 @@ const LOOK: readonly LocEntry[] = [HUB_LOC.mapAreaLook0, HUB_LOC.mapAreaLook1, H
 /** The word for a view in steps of 15 degrees (TrailMapArea.view): the nearest of the eight directions. */
 function lookEntry(view: number): LocEntry { return LOOK[Math.floor((view * 15 + 22.5) / 45) % 8]; }
 
+/** The names of C# PanoramaStyle, by its number. */
+const STYLE_NAMES: readonly LocEntry[] = [HUB_LOC.mapStyle0, HUB_LOC.mapStyle1, HUB_LOC.mapStyle2];
+
 /** The card in the place of the facts: the area's own rows, and its lifts with the area of their trails; without an area (the whole mountain on
- *  screen) every lift. A click on a lift lists the areas in the same place. Lists longer than `rows` turn pages. `sbs`: one column. */
+ *  screen) the map's art style and every lift, or the style alone for a mountain painted as one. A click on a lift lists the areas in the same
+ *  place. Lists longer than `rows` turn pages. `sbs`: one column. */
 export function AreaCard({ t, map, area, heightRem, rows, sbs, onDone }: { t: Translate; map: TrailMapState; area: TrailMapArea | undefined; heightRem: number; rows: number;
   sbs: boolean; onDone: () => void }): JSX.Element {
   const [renaming, setRenaming] = useState(false);
@@ -138,11 +150,23 @@ export function AreaCard({ t, map, area, heightRem, rows, sbs, onDone }: { t: Tr
         </div>
       </>
   );
+  const style = STYLE_NAMES[map.panoStyle] ? map.panoStyle : 0;
+  const look = !area && (
+    <div className={styles.mapAreaRow}>
+      <div className={cx(styles.mapAreaLabel, styles.mapStyleLabel)}>{t(HUB_LOC.mapStyle)}</div>
+      {STYLE_NAMES.map((name, i) => (
+        <Chip key={i} label={t(name)} next={i > 0} on={i === style} onSelect={() => { if (i !== style) hubTriggers.trailMapStyle(i); }} />
+      ))}
+    </div>
+  );
+  const split = map.panoAreas.length > 0;
   const buttons = (
     <div className={styles.mapAreaButtons}>
-      <Button focusKey={FOCUS_DISABLED} theme={{ button: cx(styles.actionButton, styles.mapExportButton) }} disabled={!can || !map.panoEdited} onSelect={() => hubTriggers.trailMapAreaReset()}>
-        {t(HUB_LOC.mapAreaReset)}
-      </Button>
+      {split ? (
+        <Button focusKey={FOCUS_DISABLED} theme={{ button: cx(styles.actionButton, styles.mapExportButton) }} disabled={!can || !map.panoEdited} onSelect={() => hubTriggers.trailMapAreaReset()}>
+          {t(HUB_LOC.mapAreaReset)}
+        </Button>
+      ) : <div />}
       <Button focusKey={FOCUS_DISABLED} theme={{ button: cx(styles.actionButton, styles.mapExportButton) }} onSelect={onDone}>{t(HUB_LOC.mapAreaDone)}</Button>
     </div>
   );
@@ -163,7 +187,7 @@ export function AreaCard({ t, map, area, heightRem, rows, sbs, onDone }: { t: Tr
       </div>
   );
   return sbs || !area ? (
-    <div className={cx(styles.mapAreaCard, styles.mapAreaCardColumn)} style={{ height: `${heightRem}rem` }}>{own}{list}{buttons}</div>
+    <div className={cx(styles.mapAreaCard, styles.mapAreaCardColumn)} style={{ height: `${heightRem}rem` }}>{own}{look}{split ? list : <div className={styles.mapAreaSpace} />}{buttons}</div>
   ) : (
     <div className={styles.mapAreaCard} style={{ height: `${heightRem}rem` }}>
       <div className={styles.mapAreaOwn}>{own}<div className={styles.mapAreaSpace} />{buttons}</div>

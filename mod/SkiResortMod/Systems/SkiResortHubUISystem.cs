@@ -43,7 +43,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The contract number (bindings.ts HUB_CONTRACT). Bump both together whenever a binding, trigger, field or meaning
         /// changes (Engine notes: Near HubContract lists what each number appended).</summary>
-        public const int HubContract = 118;   // Engine notes: EngineNotes/SkiResortHubUISystem.md (Near HubContract) lists what each number appended
+        public const int HubContract = 119;   // Engine notes: EngineNotes/SkiResortHubUISystem.md (Near HubContract) lists what each number appended
 
         /// <summary>The `contract` value the UI reads as "C# absent" (bindings.ts CONTRACT_ABSENT). Pushed after the one-shot "!!!"
         /// until the next load: the UI then shows its "not connected" notice instead of launchers that do nothing.</summary>
@@ -579,7 +579,7 @@ namespace SkiResortMod.Systems
             SetTrailSigns,                   // a trail's generated signs on / off (Bool = on)
             TrailMapReliefFailed,            // the map's relief image failed in the UI (SkiResortHubUISystem.TrailMap.cs)
             TrailMapView, TrailMapPanoFailed,   // Plan / painted (Int = view), the painted image failed in the UI
-            TrailMapArea, TrailMapAreaName, TrailMapAreaPoster, TrailMapAreaTurn, TrailMapAreaLift, TrailMapAreaReset,   // SkiResortHubUISystem.TrailMapAreas.cs (Int = area)
+            TrailMapArea, TrailMapAreaName, TrailMapAreaPoster, TrailMapAreaTurn, TrailMapAreaLift, TrailMapAreaReset, TrailMapStyle,   // SkiResortHubUISystem.TrailMapAreas.cs (Int = area, style)
             TrailMapExport,                  // save the map as a picture (Int = size, Bool = names; SkiResortHubUISystem.TrailMapExport.cs)
             SetTrailPark, EditParkFeatures, ParkAutoLine, ParkClear,   // the terrain park rows (SkiResortHubUISystem.Trails.cs; Bool = on)
             EditLift, SetTrailClosed,        // the lift row's Edit (Entity2 = the top, may be Null), the trail's Closed (Bool)
@@ -1016,6 +1016,7 @@ namespace SkiResortMod.Systems
             AddBinding(new TriggerBinding<int, bool>(Group, "trailMapAreaTurn", OnTrailMapAreaTurn));
             AddBinding(new TriggerBinding<Entity, int>(Group, "trailMapAreaLift", OnTrailMapAreaLift));
             AddBinding(new TriggerBinding(Group, "trailMapAreaReset", OnTrailMapAreaReset));
+            AddBinding(new TriggerBinding<int>(Group, "trailMapStyle", OnTrailMapStyle));
             // The lift row's Edit (the lift tool on that lift, the camera flies there) and the
             // trail row's Closed check (TrailSystem.RequestClosed: FlagClosed). SkiResortHubUISystem.Trails.cs.
             AddBinding(new TriggerBinding<Entity, Entity>(Group, "editLift", OnEditLift));
@@ -1692,6 +1693,9 @@ namespace SkiResortMod.Systems
                 case RequestKind.TrailMapAreaLift:
                 case RequestKind.TrailMapAreaReset:
                     ApplyTrailMapAreaEdit(in r, "hub" + SourceSuffix(r.Source));
+                    break;
+                case RequestKind.TrailMapStyle:
+                    ApplyTrailMapStyle(r.Int, "hub" + SourceSuffix(r.Source));
                     break;
                 case RequestKind.TrailMapReliefFailed:
                     ApplyTrailMapReliefFailed("ui" + SourceSuffix(r.Source));

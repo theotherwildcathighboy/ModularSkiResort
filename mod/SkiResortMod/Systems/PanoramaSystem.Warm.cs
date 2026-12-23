@@ -67,7 +67,7 @@ namespace SkiResortMod.Systems
                     const BindingFlags own = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
                     // the system's own methods and its Input record (not the job structs: their Execute runs under Burst)
                     // the main-thread rules (the band's commands, the strings, the areas) and the poster's order
-                    foreach (Type t in new[] { typeof(PanoramaSystem), typeof(Input), typeof(ExportOrder), typeof(PosterRules), typeof(PrintSheet), typeof(PanoramaAreaMap), typeof(PanoramaAreaEdits) })
+                    foreach (Type t in new[] { typeof(PanoramaSystem), typeof(Input), typeof(ExportOrder), typeof(PosterRules), typeof(PrintSheet), typeof(PanoramaAreaMap), typeof(PanoramaAreaEdits), typeof(PanoramaStyle) })
                         foreach (MethodInfo m in t.GetMethods(own))
                             if (!m.IsAbstract && !m.ContainsGenericParameters)
                                 WarmCompile(m, ref n, ref failed);
@@ -115,7 +115,7 @@ namespace SkiResortMod.Systems
         private static readonly Type[] ExportWarmTypes =
         {
             typeof(ExportOrder), typeof(PosterRules), typeof(PosterRules.Facts), typeof(PrintSheet), typeof(PrintSheet.Facts), typeof(PosterPng), typeof(PanoramaPlan),
-            typeof(PanoramaAreaMap), typeof(PanoramaAreaEdits), typeof(PrintScene), typeof(ViewMemory),
+            typeof(PanoramaAreaMap), typeof(PanoramaAreaEdits), typeof(PanoramaStyle), typeof(PrintScene), typeof(ViewMemory),
             typeof(XWork), typeof(Crew), typeof(NativeSource), typeof(NativeSink),   // the paint threads
         };
 

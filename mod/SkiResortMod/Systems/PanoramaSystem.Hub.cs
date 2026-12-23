@@ -165,7 +165,7 @@ namespace SkiResortMod.Systems
             if (h == m_EditsHash && m_Map != null)
                 return;
             m_EditsHash = h;
-            m_Edits = edits != null && edits.Any ? edits : null;
+            m_Edits = edits != null && (edits.Any || edits.Style != 0) ? edits : null;
             m_NowFrame = UnityEngine.Time.frameCount + EditFrames;
             MapAreas();
         }
@@ -174,7 +174,7 @@ namespace SkiResortMod.Systems
 
         private static long HashOf(PanoramaAreaEdits e)
         {
-            long h = 0;
+            long h = e?.Style ?? 0;
             foreach (PanoramaAreaEdits.AreaRow a in e?.Areas ?? new List<PanoramaAreaEdits.AreaRow>())
                 h = unchecked((((h * 31L + a.Id) * 31L + (a.Name ?? "").GetHashCode()) * 31L + (a.PictureOff ? 1 : 0)) * 31L + a.View);
             foreach (PanoramaAreaEdits.LiftRow l in e?.Lifts ?? new List<PanoramaAreaEdits.LiftRow>())
@@ -196,7 +196,7 @@ namespace SkiResortMod.Systems
         {
             if (e == null)
                 return null;
-            var c = new PanoramaAreaEdits();
+            var c = new PanoramaAreaEdits { Style = e.Style };
             c.Lifts.AddRange(e.Lifts);
             foreach (PanoramaAreaEdits.AreaRow a in e.Areas)
                 c.Areas.Add(new PanoramaAreaEdits.AreaRow { Id = a.Id, Name = a.Name, PictureOff = a.PictureOff, View = a.View });
@@ -287,10 +287,10 @@ namespace SkiResortMod.Systems
             return null;
         }
 
-        /// <summary>What a picture is painted from: the input and, for an area, its trails, lift ends and the player's view.</summary>
+        /// <summary>What a picture is painted from: the input, the art style and, for an area, its trails, lift ends and the player's view.</summary>
         private long PictureHash(long input, PanoramaAreaMap map, int area)
         {
-            long h = unchecked(input * 31L + m_Epoch);
+            long h = unchecked((input * 31L + m_Epoch) * 31L + (m_Edits?.Style ?? 0));
             int at = area == WholeId || map == null ? -1 : map.PictureOf(area);
             return at < 0 ? h : unchecked((h * 31L + map.KeyOf(at)) * 31L + map.Areas[at].View + 2);
         }

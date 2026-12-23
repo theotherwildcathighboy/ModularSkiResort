@@ -30,6 +30,7 @@ The save must exercise every persisted thing:
   holds SkiOperationsGrace
 - a trail moved in the snowmaking order (SkiSnowOrder)
 - a city that had its season without the two buildings, its notice closed (SkiNoticesClosed): load a save of 1.1 for it
+- a trail map in another style than Classic (SkiMapStyle)
 
 Every row of `mod/SkiResortMod/Systems/SaveLayouts.cs` must appear in the save: a new persisted type means a new item here.
 

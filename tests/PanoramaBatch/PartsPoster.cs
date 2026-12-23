@@ -129,6 +129,7 @@ namespace PanoramaBatch
         private static PosterWork<HItems<byte>, HItems<int>, HFloats, HItems<uint>> Writer(HItems<uint> canvas, int w, int h, int paintH, List<string> strings, List<float> cmd,
             List<float> reserved, HItems<byte> font, PosterRules.Lettering lt, HFloats glyphs)
         {
+            PosterRules.Dress(cmd, Renderer.Look);
             int[] bases = FontBases();
             var text = HItems<int>.New();
             var str = HItems<int>.New();
@@ -192,7 +193,7 @@ namespace PanoramaBatch
             Lettered main = Letter(scene, GameAzimuth(scene), mainW, size.PaintH, true, fx, edges.ToArray(), font, lt, eu, out bool cart);
             var canvas = HItems<uint>.New();
             canvas.Resize(size.W * size.H);
-            uint paper = TrailMapRules.PackRgba(PosterRules.PanoPaper);
+            uint paper = TrailMapRules.PackRgba(Renderer.Look.Paper);
             for (int i = 0; i < size.W * size.H; i++)
                 canvas.Set(i, paper);
             Copy(main.Canvas, mainW, size.PaintH, canvas, size.W, 0, 0);

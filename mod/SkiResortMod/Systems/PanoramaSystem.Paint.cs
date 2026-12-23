@@ -284,6 +284,8 @@ namespace SkiResortMod.Systems
             public long Geo;
             /// <summary>The player's area changes (an own copy: PanoramaAreaMap.Of brings it up to date), null = none.</summary>
             public PanoramaAreaEdits Edits;
+            /// <summary>The art style's record (PanoramaStyle.Of the edits' style).</summary>
+            public PanoramaStyle Look;
             /// <summary>In: the ski area's last split, of this geometry or an older one, or null. Out: the split of this geometry.</summary>
             public PanoramaSplit Split;
             public int AreaId = WholeId;
@@ -465,7 +467,7 @@ namespace SkiResortMod.Systems
         /// <summary>A picture's work with its (still empty) buffers.</summary>
         private XWork NewPicture(string what, Input input, long geo, PanoramaAreaEdits edits, PanoramaSplit kept, int areaId, int w, int h, bool fonts = true) => new XWork
         {
-            What = what, In = input, Geo = geo, Edits = edits, Split = kept, AreaId = areaId, Views = m_Views, Fonts = fonts ? Fonts(input) : null, W = w, H = h, PaintH = h,
+            What = what, In = input, Geo = geo, Edits = edits, Look = PanoramaStyle.Of(edits?.Style ?? PanoramaStyle.Classic), Split = kept, AreaId = areaId, Views = m_Views, Fonts = fonts ? Fonts(input) : null, W = w, H = h, PaintH = h,
             StartFrame = UnityEngine.Time.frameCount,
             L = NewWork(), LAllocated = true,
             State = new NativeArray<PanoramaState>(1, Allocator.Persistent), Stamps = new NativeArray<long>(3, Allocator.Persistent),
@@ -504,7 +506,7 @@ namespace SkiResortMod.Systems
             switch (x.FrontAt)
             {
                 case 0:
-                    FillFront(ref x.L, x.State, x.In, x.W, x.PaintH);
+                    FillFront(ref x.L, x.State, x.In, x.Look, x.W, x.PaintH);
                     x.FrontAt = 1;
                     x.Main("lists", t0);
                     return false;
@@ -965,6 +967,7 @@ namespace SkiResortMod.Systems
         {
             if (!x.Font.IsCreated)
                 x.Font = new NativeArray<byte>(fonts != null ? fonts.Data : new byte[0], Allocator.Persistent);
+            PosterRules.Dress(cmd, x.Look);
             ListSet s = x.Lists;
             var w = new LetterWork
             {

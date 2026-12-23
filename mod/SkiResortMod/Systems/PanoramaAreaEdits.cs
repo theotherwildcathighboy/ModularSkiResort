@@ -70,6 +70,9 @@ namespace SkiResortMod.Systems
         public readonly List<LiftRow> Lifts = new List<LiftRow>();
         public readonly List<AreaRow> Areas = new List<AreaRow>();
 
+        /// <summary>The art style of the ski area's map (PanoramaStyle). It has nothing to do with the areas: Any and Reset leave it out.</summary>
+        public int Style;
+
         public bool Any => Areas.Count > 0;
 
         // ---- what the player does (area: its Id; false when the area or the lift is not there) ---------------------------------------------

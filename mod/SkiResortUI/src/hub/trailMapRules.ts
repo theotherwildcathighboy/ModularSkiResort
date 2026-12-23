@@ -1212,8 +1212,8 @@ export function mapInitialY(viewRem: number, panelHeightRem: number): number {
 export function mapPanelHeightRem(fs: number, parts: MapParts, sideRem: number): number { return mapHeaderRem(fs) + partsRem(parts, fs) + sideRem; }
 
 /** The card that changes the areas takes the place of the frame and the legend, so the panel keeps its size: its height in rem, and the
- *  number of list rows (a lift and its area). sbs: one column, the list between the area's own three rows (own: the whole mountain has none) and
- *  the buttons; else the list stands beside them. */
+ *  number of list rows (a lift and its area). sbs: one column, the list between the area's own three rows and the buttons; else the
+ *  list stands beside them. The whole mountain (own false) has one row, the art style, over its list. */
 export const AREA_ROW_REM = 28;          // .mapAreaRow, at text scale 1
 export const AREA_LINE_REM = 22;         // .mapAreaLine, a list row, at text scale 1
 export const AREA_PAD_REM = 14;          // .mapAreaCard, top and bottom
@@ -1224,7 +1224,7 @@ export function areaCardRem(fs: number, lay: MapLayout, sbs: boolean): number {
   return partsRem({ rem: 17 + 7, em: SHARE_ROW_EM + mapStatRows(s) * mapStatRowEm(s) + lay.legendRows * LEGEND_ROW_EM, fsRem: 0 }, s);
 }
 export function areaListRows(fs: number, lay: MapLayout, sbs: boolean, own: boolean): number {
-  const s = fs > 0 ? fs : 1, over = own && !sbs ? 0 : ((own ? 3 * AREA_ROW_REM : 0) + AREA_BUTTONS_REM) * s;
+  const s = fs > 0 ? fs : 1, over = own && !sbs ? 0 : ((own ? 3 : 1) * AREA_ROW_REM + AREA_BUTTONS_REM) * s;
   return Math.max(1, Math.floor((areaCardRem(s, lay, sbs) - AREA_PAD_REM - over) / (AREA_LINE_REM * s)) - 1);
 }
 
