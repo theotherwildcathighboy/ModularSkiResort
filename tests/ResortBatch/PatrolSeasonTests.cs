@@ -38,14 +38,14 @@ namespace ResortBatch
             private OffSeasonRules.RestState m_Rest;
             private bool m_Held;   // the close waits for the end of the danger
 
-            public void Step(bool off, bool guns, bool openSeason, int danger, bool openTrail, bool snow, bool tram = false)
+            public void Step(bool off, bool guns, bool openSeason, int danger, bool openTrail, bool snow)
             {
                 bool season = OffSeasonRules.WorkSeason(Patrol, guns, openSeason);
                 bool due = OffSeasonRules.RestDue(ref m_Rest, off && !season, false), now = off && openTrail;
                 bool work = Ours && OffSeasonRules.PatrolWork(season, off ? danger : -1, now, snow), urgent = off && OffSeasonRules.PatrolDanger(danger) || now;
                 m_Held &= !Inactive;
                 due = OffSeasonRules.PatrolCloseDue(due, urgent, ref m_Held);
-                switch (OffSeasonRules.ServiceActionOf(true, true, true, off, season || urgent, work, due, Inactive, Ours, tram))
+                switch (OffSeasonRules.ServiceActionOf(true, true, true, off, season || urgent, work, due, Inactive, Ours, false))
                 {
                     case OffSeasonRules.CloseAction.Close: Inactive = Ours = true; Closes++; break;
                     case OffSeasonRules.CloseAction.Open: Inactive = Ours = false; Opens++; m_Held = off && !season; break;
@@ -197,16 +197,10 @@ namespace ResortBatch
             hut.Step(true, false, false, 1, false, false);
             hut.Step(true, false, false, 0, false, false);
             Check(!hut.Ours && hut.Closes == 2, "PC-4", "a patrol the player switched off in that storm got the resort's marker");
-            // a tram that takes summer sightseers keeps it open, and brings it back
-            hut = new Hut();
-            hut.Step(true, false, false, -1, false, false, tram: true);
-            bool stays = !hut.Inactive;
-            hut.Inactive = hut.Ours = true;
-            hut.Step(true, false, false, -1, false, false, tram: true);
-            Check(stays && !hut.Inactive, "PC-4", "the patrol of a summer tram's area closed");
             string src = File.ReadAllText("mod/SkiResortMod/Systems/OffSeasonStaffSystem.cs");
             Check(src.Contains("OffSeasonRules.PatrolWork(workSeason, danger, openTrail,") && src.Contains("OffSeasonRules.PatrolCloseDue(due, urgent, ref held)") &&
-                  src.Contains("m_ServiceDue.UnionWith(m_ServiceHeld)"), "PC-4", "OffSeasonStaffSystem asks PatrolWork and holds the close");
+                  src.Contains("kind == OffSeasonRules.CloseKind.Lodge ? TramLodge(b) : kind == OffSeasonRules.CloseKind.Depot && m_TramAreas"), "PC-4",
+                  "OffSeasonStaffSystem asks PatrolWork, holds the close, and keeps no patrol open for a tram");
         }
     }
 }

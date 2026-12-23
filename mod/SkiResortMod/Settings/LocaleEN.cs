@@ -352,7 +352,7 @@ namespace SkiResortMod.Settings
                     "and patrol buildings close. They cost a tenth of their upkeep and pay no wages. They open again an hour " +
                     "after the first trail opens. A pump house opens when its snow guns start, and a grooming shed when there is " +
                     "snow to groom. The patrol opens when snow lies on a trail or the avalanche danger rises. A lodge that serves " +
-                    "a tram stays open, and so do the bus depot and the patrol of that ski area. A building you switch on or off " +
+                    "a tram stays open, and so does the bus depot of that ski area. A building you switch on or off " +
                     "yourself stays that way. Default on."
                 },
                 {

@@ -43,7 +43,7 @@ except when the saved staff reads half (`ReadsHalf`, `WaitingAtLoad`). So a load
 | Bus depot | As a lodge | As a lodge. It stays open in an area whose tram runs in summer |
 | Grooming shed | Off-season, outside the guns' season and the open season | There is snow to groom, or the area is back in season |
 | Pump house | Off-season, outside the guns' season | Its guns want water, or the area is back in season |
-| Ski Patrol | Off-season, outside the guns' season and the open season. It stays open in an area whose tram runs in summer | `PatrolWork`, or the area is back in season |
+| Ski Patrol | Off-season, outside the guns' season and the open season, also in an area whose tram runs in summer: it has no work there | `PatrolWork`, or the area is back in season |
 
 - The pump house must open before the trails do: without its water no trail would reach its bar.
 - The patrol must be there for the season's first avalanche control at 05:00. Coverage reads one thing: the building is not Inactive

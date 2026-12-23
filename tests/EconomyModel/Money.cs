@@ -16,7 +16,6 @@ namespace EconomyModel
         public bool WaitingHalf = true;      // in season with no open trail for 12 hours: lodges and school stay open on half staff
         public bool GroomDemand = true;      // guests answer to missed grooming
         public bool PatrolRests = true;      // the patrols close off-season
-        public bool PatrolWithTram = true;   // ... but not in an area whose tram runs in summer
 
         /// <summary>None of them.</summary>
         public static Policy Before(string id) =>
@@ -200,7 +199,7 @@ namespace EconomyModel
                     depotOff = p.DepotRests && depot.Step(OffSeasonRules.CloseKind.Depot, isOff, guns, calendar, false, intake);
                     bool patrolSeason = OffSeasonRules.WorkSeason(OffSeasonRules.CloseKind.Patrol, guns, calendar);
                     patrolOff = p.PatrolRests && patrol.Step(OffSeasonRules.CloseKind.Patrol, isOff, guns, calendar,
-                        OffSeasonRules.PatrolWork(patrolSeason, -1, any, snow.SnowOnTrail[pass]), intake && p.PatrolWithTram);   // the danger is not modeled
+                        OffSeasonRules.PatrolWork(patrolSeason, -1, any, snow.SnowOnTrail[pass]), false);   // the danger is not modeled
 #endif
                     if (round == 0)
                         continue;

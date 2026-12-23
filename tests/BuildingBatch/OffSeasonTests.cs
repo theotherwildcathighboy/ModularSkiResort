@@ -288,13 +288,13 @@ namespace BuildingBatch
                         bool season = OffSeasonRules.WorkSeason(kind, guns, open);
                         bool work = kind == Pump ? month >= 10 || month < 2 : month >= 10 || month < 4;   // the first cold nights and the first snow in November
                         bool due = OffSeasonRules.RestDue(ref rest, off && !season, false);
-                        OffSeasonRules.CloseAction a = OffSeasonRules.ServiceActionOf(true, true, true, off, season, work && season, due, inactive, ours, tram && (kind == Depot || kind == Patrol));
+                        OffSeasonRules.CloseAction a = OffSeasonRules.ServiceActionOf(true, true, true, off, season, work && season, due, inactive, ours, tram && kind == Depot);
                         if (a == None)
                             continue;
                         inactive = ours = a == Close;
                         log += (a == Close ? "close " : "open ") + (month + 1) + ";";
                     }
-                    string want = tram && (kind == Depot || kind == Patrol) ? "" : kind == Depot ? "close 6;open 12;" : "close 6;open 11;";
+                    string want = kind == Depot ? tram ? "" : "close 6;open 12;" : "close 6;open 11;";
                     check(log == want, "OS13b", $"{kind}, tram {tram}: {log} (want {want})");
                 }
             }

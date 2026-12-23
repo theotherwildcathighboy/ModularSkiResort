@@ -404,7 +404,7 @@ namespace ResortBatch
         }
 
         /// <summary>No counted run: stopped lifts bill a tenth, lodges and the school close (a tenth of the upkeep, no wages, a closed hut's
-        /// carried jobs leave the sign), and unsnowed runs bill nothing. The patrols and the bus depot close too and the coach does not drive,
+        /// carried jobs leave the sign), the patrols close too, and unsnowed runs bill nothing. The bus depot closes and its coach does not drive,
         /// except in a resort whose tram runs in summer.</summary>
         private static Month Summer(Resort r)
         {
@@ -421,9 +421,9 @@ namespace ResortBatch
             }
             foreach (string id in r.Lodges)
                 m.Upkeep += 0.1 * Lodge(id).Upkeep;
-            m.Upkeep += r.Schools * 0.1 * SkiCatalog.Schools[0].Upkeep + (tram ? 1.0 : 0.1) * (r.Patrols * SkiCatalog.Patrols[0].Upkeep + r.Depots * SkiCatalog.Depots[0].Upkeep);
-            m.Jobs = m.LiftJobs + (tram ? r.Patrols * (SkiCatalog.Patrols[0].Jobs + SkiCatalog.Patrols[0].SignJobs) : 0);
-            m.JobsBefore = tram ? r.Patrols * 2 : 0;
+            m.Upkeep += 0.1 * (r.Schools * SkiCatalog.Schools[0].Upkeep + r.Patrols * SkiCatalog.Patrols[0].Upkeep) + r.Depots * (tram ? 1.0 : 0.1) * SkiCatalog.Depots[0].Upkeep;
+            m.Jobs = m.LiftJobs;
+            m.JobsBefore = 0;
             m.Wages = m.Jobs * WagePerJob;
             m.Bus = tram ? r.Depots * SkiBusRules.MonthlyBill((float)(r.BusKm * 1000.0)) : 0.0;
             m.Cost = m.Lifts + m.Upkeep + m.Wages + m.Bus;

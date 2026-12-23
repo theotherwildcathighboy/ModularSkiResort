@@ -234,7 +234,7 @@ namespace SkiResortMod.Systems
         /// in which nothing closes (for a patrol also while the danger asks for it: PatrolDanger). <paramref name="work"/>: there is
         /// something to do now (snow guns want water, a trail has snow to groom, PatrolWork): in the work season it opens a building the
         /// resort closed, before the first trail opens. It stays open until the next rest begins. <paramref name="servesTram"/>: the coach
-        /// or the patrol of an area whose tram takes summer sightseers.</summary>
+        /// of an area whose tram takes summer sightseers.</summary>
         public static CloseAction ServiceActionOf(bool enabled, bool linked, bool areaKnown, bool areaOff, bool workSeason, bool work, bool closeDue,
             bool inactive, bool closedByResort, bool servesTram)
         {
@@ -242,7 +242,7 @@ namespace SkiResortMod.Systems
             return CloseActionOf(enabled, linked, areaKnown, off, closeDue, inactive, closedByResort, servesTram);
         }
 
-        /// <summary>A Close of a building that may serve a tram (<paramref name="mayServeTram"/>: a lodge, the bus depot or a patrol) waits while the
+        /// <summary>A Close of a building that may serve a tram (<paramref name="mayServeTram"/>: a lodge or the bus depot) waits while the
         /// tram lodges are not known yet (<paramref name="tramKnown"/>: the lift charge's first snapshot of the load with the lift census
         /// built and the resort links ready, SkiLiftChargeSystem.TramLodgesKnown). Before that servesTram reads false for every lodge, so
         /// the first poll after a load would close the tram's own lodges and the next snapshot would open them again (the attraction

@@ -78,8 +78,7 @@ namespace SkiResortMod.Systems
         private readonly Dictionary<(Entity sign, OffSeasonRules.CloseKind kind), OffSeasonRules.RestState> m_Rests =
             new Dictionary<(Entity, OffSeasonRules.CloseKind), OffSeasonRules.RestState>();
         private readonly HashSet<(Entity sign, OffSeasonRules.CloseKind kind)> m_ServiceDue = new HashSet<(Entity, OffSeasonRules.CloseKind)>();
-        // ... whose close is held for the tram lodges (next poll): the depot and the patrols
-        private readonly HashSet<(Entity sign, OffSeasonRules.CloseKind kind)> m_ServiceHeld = new HashSet<(Entity, OffSeasonRules.CloseKind)>();
+        private readonly HashSet<Entity> m_DepotHeld = new HashSet<Entity>();   // ... whose depot close is held for the tram lodges
         private readonly HashSet<Entity> m_DangerHeld = new HashSet<Entity>();   // patrols that close when the avalanche danger is over
         private readonly HashSet<Entity> m_TramAreas = new HashSet<Entity>();   // areas with a lodge that serves a tram (each SyncClosing)
         private static readonly OffSeasonRules.CloseKind[] s_ServiceKinds =
@@ -205,7 +204,7 @@ namespace SkiResortMod.Systems
             m_Waiting.Clear();
             m_Rests.Clear();
             m_ServiceDue.Clear();
-            m_ServiceHeld.Clear();
+            m_DepotHeld.Clear();
             m_DangerHeld.Clear();
             m_StaffOf.Clear();
             m_CloseDue.Clear();
@@ -397,8 +396,9 @@ namespace SkiResortMod.Systems
             // A close held for the tram lodges stays due for the next poll (the area's off-season edge is not taken twice)
             foreach (Entity held in m_CloseHeld)
                 m_CloseDue.Add(held);
-            m_ServiceDue.UnionWith(m_ServiceHeld);
-            m_ServiceHeld.Clear();
+            foreach (Entity held in m_DepotHeld)
+                m_ServiceDue.Add((held, OffSeasonRules.CloseKind.Depot));
+            m_DepotHeld.Clear();
             m_CloseHeld.Clear();
 
             if (!m_MountainJobs.TargetsReady)
@@ -474,7 +474,7 @@ namespace SkiResortMod.Systems
             m_TramAreas.Clear();
             for (int i = 0; i < m_FirstUnit && i < m_Buildings.Count; i++)
                 if (m_Signs[i] != Entity.Null && TramLodge(m_Buildings[i]))
-                    m_TramAreas.Add(m_Signs[i]);   // the coach of these areas brings the tram's summer guests, their patrol stays too
+                    m_TramAreas.Add(m_Signs[i]);   // the coach of these areas brings the tram's summer guests
             for (int i = 0; i < m_Buildings.Count && i < m_Rows.Count; i++)
             {
                 Entity b = m_Buildings[i];
@@ -514,20 +514,19 @@ namespace SkiResortMod.Systems
                 else
                     work = workSeason && m_Operations != null && m_Operations.HasWork(sign, kind);
                 // a lodge in reach of a tram base stays open for the summer sightseers (SkiLiftChargeSystem.ServesTram)
-                bool withTram = kind == OffSeasonRules.CloseKind.Depot || kind == OffSeasonRules.CloseKind.Patrol;
-                bool tram = kind == OffSeasonRules.CloseKind.Lodge ? TramLodge(b) : withTram && m_TramAreas.Contains(sign);
+                bool tram = kind == OffSeasonRules.CloseKind.Lodge ? TramLodge(b) : kind == OffSeasonRules.CloseKind.Depot && m_TramAreas.Contains(sign);
                 OffSeasonRules.CloseAction ActionOf(bool isInactive, bool isOurs) => service
                     ? OffSeasonRules.ServiceActionOf(enabled, linked, known, off, workSeason, work, due, isInactive, isOurs, tram)
                     : OffSeasonRules.CloseActionOf(enabled, linked, known, off, due, isInactive, isOurs, tram);
                 OffSeasonRules.CloseAction action = ActionOf(inactive, ours);
-                // The close of a lodge, the depot or a patrol waits for the lift charge's tram lodges: before them every lodge reads "no tram", and the tram's own
+                // A lodge's close, and the depot's, waits for the lift charge's tram lodges: before them every lodge reads "no tram", and the tram's own
                 // lodges would close at load and open again seconds later
                 bool tramKnown = TramLodgesKnown();
-                bool mayServeTram = kind == OffSeasonRules.CloseKind.Lodge || withTram;
+                bool mayServeTram = kind == OffSeasonRules.CloseKind.Lodge || kind == OffSeasonRules.CloseKind.Depot;
                 if (OffSeasonRules.HoldsCloseForTram(action, mayServeTram, tramKnown, m_TramHoldPolls))
                 {
                     heldThisPoll = true;
-                    if ((withTram ? m_ServiceHeld.Add((sign, kind)) : m_CloseHeld.Add(sign)) && m_TramHolds++ == 0)
+                    if ((kind == OffSeasonRules.CloseKind.Depot ? m_DepotHeld : m_CloseHeld).Add(sign) && m_TramHolds++ == 0)
                         Mod.Log.Info($"OffSeason [close] ski area {SkiLog.Ent(sign)}: lodge closes held, the lodges a tram serves are not " +
                                      "known yet this load (the lift charge's first snapshot with the lift census and the resort links); a " +
                                      $"later poll closes them (at most {OffSeasonRules.TramHoldMaxPolls} polls)");
