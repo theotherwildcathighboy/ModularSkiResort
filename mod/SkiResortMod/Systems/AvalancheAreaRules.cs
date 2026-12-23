@@ -63,11 +63,12 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The size that arrives at a building (its plan corners in order), 0 when the path does not reach it. Taken where the path
-        /// comes closest; on the building itself, the largest.</summary>
+        /// comes closest; on the building itself, the largest. 0 also where only a size 1 slide arrives, which hurts nothing: at the
+        /// start of a path (a building on the ridge above the slide) and at its very end.</summary>
         public static byte Arrives<P>(ref P pts, in AvalancheZone z, float2 c0, float2 c1, float2 c2, float2 c3) where P : struct, IZonePoints =>
             Arrives(ref pts, z, c0, c1, c2, c3, false);
 
-        /// <summary>The size that arrives at a point of a road or a track, 0 when the path does not reach it.</summary>
+        /// <summary>The same for a point of a road or a track.</summary>
         public static byte Arrives<P>(ref P pts, in AvalancheZone z, float2 p) where P : struct, IZonePoints => Arrives(ref pts, z, p, p, p, p, true);
 
         private static byte Arrives<P>(ref P pts, in AvalancheZone z, float2 c0, float2 c1, float2 c2, float2 c3, bool point) where P : struct, IZonePoints
@@ -93,7 +94,7 @@ namespace SkiResortMod.Systems
                 }
                 arc += len;
             }
-            return size;
+            return AvalancheSizeRules.Harms(size) ? size : (byte)0;
         }
 
         /// <summary>Puts an exposed path into the raster: each cell of its corridor gets the class the slide has there, the highest one wins.</summary>

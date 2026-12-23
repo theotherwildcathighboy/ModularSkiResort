@@ -3,7 +3,7 @@
 //   AV-M1 both cities: every path starts on a start cell, runs down the fall line, and its size is the one its length and drop allow;
 //   AV-M2 the path is SlidePathRules.Path, the code of a trail's slide; AV-M3 the paths cover the start cells and lie beside each other;
 //   AV-M4 plains, gentle slopes, cut banks, water and the map's edge; AV-M6 the colors; AV-M7 the time; AV-M8 the option in the
-//   source; AV-A1 to A4 what arrives at a building or a road, and the drawn areas (AvalancheAreaRules).
+//   source; AV-A1 to A5 what arrives at a building or a road, and the drawn areas (AvalancheAreaRules).
 // TB_AVMAP_DIR=<dir with corwen and tappan .f32 (1024 x 1024 floats) and .objects.json>: scans the whole maps, writes the areas for pictures.
 
 using System;
@@ -271,8 +271,12 @@ namespace TrailBatch
                 $"a building counts when its footprint reaches into the {reach:F0} m corridor");
             Check(AvalancheAreaRules.Arrives(ref pts, zone, a + 200f * down + (reach - 2f) * side) > 0 && AvalancheAreaRules.Arrives(ref pts, zone, a + 200f * down + (reach + 2f) * side) == 0,
                 "AV-A1", "a road counts inside the corridor only");
-            Check(zone.Size == 5 && House(20f, 0f, 1f) == 1 && House(0.5f * len, 0f, 1f) >= 3 && House(len - 90f, 0f, 1f) == 2 && House(len - 10f, 0f, 1f) == 1, "AV-A2",
-                $"a slide grows and dies out: size {House(20f, 0f, 1f)} at the top, {House(0.5f * len, 0f, 1f)} halfway, {House(len - 90f, 0f, 1f)} and {House(len - 10f, 0f, 1f)} near the end of {len:F0} m");
+            Check(zone.Size == 5 && House(0.5f * len, 0f, 1f) >= 3 && House(len - 90f, 0f, 1f) == 2, "AV-A2",
+                $"a slide grows and dies out: size {House(0.5f * len, 0f, 1f)} halfway and {House(len - 90f, 0f, 1f)} near the end of {len:F0} m");
+            float sluff = AvalancheSizeRules.PathM(1);
+            Check(House(-30f, 0f, 20f) == 0 && House(0f, 0f, 20f) == 0 && House(0f, 40f, 20f) == 0 && House(sluff - 5f, 0f, 1f) == 0 && House(sluff + 5f, 0f, 1f) == 2, "AV-A5",
+                $"a building on the ridge at the start of a path is in danger: size {House(-30f, 0f, 20f)} above it, {House(0f, 0f, 20f)} on it, {House(sluff - 5f, 0f, 1f)} and {House(sluff + 5f, 0f, 1f)} around {sluff:F0} m below it");
+            Check(House(len - 10f, 0f, 1f) == 0 && AvalancheAreaRules.Arrives(ref pts, zone, a + 20f * down) == 0, "AV-A5", "a building or a road that only a size 1 slide reaches counts");
             int top = 0;
             for (byte s = 1; s <= 5; s++)
             {
@@ -298,6 +302,8 @@ namespace TrailBatch
             }
             Check(steep.Zones.Count > 50 && Runs(315) <= 2, "AV-A3", $"{steep.Zones.Count} paths side by side on one slope are {Runs(315)} areas");
             Check(area.C.Max() == AvalancheAreaRules.VeryLarge, "AV-A3", "the slope has no very large class");
+            int2 at = (int2)math.round((a + (len - 10f) * down - AvalancheZoneRules.FirstM) / AvalancheZoneRules.CellM);
+            Check(area.C[at.y * AvalancheZoneRules.Cells + at.x] == AvalancheAreaRules.Small, "AV-A3", "the end of a drawn path is not yellow");
             CheckLines("the slope", area);
         }
 
@@ -321,7 +327,7 @@ namespace TrailBatch
             }
             Check(apart, "AV-A4", $"{what}: two strips cover the same ground, so their colors add up");
             Check(low, "AV-A4", $"{what}: a line's box misses its ground or is a tower");
-            Check(math.abs(strips / raster - 1.0) < 0.1, "AV-A4", $"{what}: the strips cover {strips / 1e6:F2} km2, the areas {raster / 1e6:F2} km2");
+            Check(math.abs(strips - raster) <= 0.1 * raster, "AV-A4", $"{what}: the strips cover {strips / 1e6:F2} km2, the areas {raster / 1e6:F2} km2");
         }
 
         // AV-M6: three classes apart in brightness, readable on snow, on grass and on gray
