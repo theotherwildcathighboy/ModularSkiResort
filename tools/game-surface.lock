@@ -981,6 +981,7 @@ anchor SkiBuildingLightsSystem after Game.Simulation.CitizenPresenceSystem GameS
 anchor SkiCatTrackDeleteSystem before Game.Objects.SubElementDeleteSystem PostTool
 anchor SkiCoachLiverySystem after Game.Serialization.RequiredComponentSystem Deserialize
 anchor SkiCoachSystem before Game.Simulation.TransportCarAISystem GameSimulation interval{return 16;} offset{return 1;}
+anchor SkiCoverageOverlaySystem before Game.Rendering.OverlayRenderSystem Rendering
 anchor SkiCustodyHeal before Game.Simulation.AmusementRideDeletedBuildingCleanupSystem Modification4B
 anchor SkiDaySystem after Game.Simulation.LeisureSystem GameSimulation interval{return 262144 / kUpdatePerDay;}
 anchor SkiDeleteAllSystem before Game.Objects.SubElementDeleteSystem PostTool

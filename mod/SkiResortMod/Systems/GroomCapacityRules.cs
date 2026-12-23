@@ -69,7 +69,7 @@ namespace SkiResortMod.Systems
     internal static class GroomCapacityRules
     {
         /// <summary>What one snowcat drives in a night (m), work and ways together. At GroomerRules.SpeedMps (3.33 m/s, 606 m a game hour) that
-        /// is 13.2 game hours, inside the 14 hours from half an hour after the lifts stop (17:00) to an hour before the first chair (07:00).</summary>
+        /// is 13.2 game hours, inside the 15 hours from half an hour after the lifts stop (17:00) to an hour before the first chair (08:00).</summary>
         public const float NightBudgetM = 8000f;
 
         /// <summary>The trail width one lane finishes (m): the 4 m blade with its overlap, once up and once down. 6 ha are 7,500 m of work, so

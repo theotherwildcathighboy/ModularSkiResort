@@ -36,8 +36,8 @@ PrefabRef, so `Game.City.City` stands in its None list. Without it a load would 
 | --- | --- |
 | Snow model | `Feed` |
 | `SkiGroomerSystem` | `GetsMachine`, `Revision` |
-| Driving snowcats (later) | `ToursTonight(gate)`, `Drive(gate, tour, stop, legs)`, `Revision` |
-| Coverage colors (later) | `Coverage(shed, door, selected)` |
+| Driving snowcats (`SkiGroomerSystem.Shed.cs`) | `Sheds`, `Rated`, `TryNightInput(gate, input, tours)` |
+| `SkiCoverageOverlaySystem` | `Coverage(shed, door, selected)` every frame, `LookVersion`, `CoverageOff` |
 | Hub (later) | `InForce`, `InGrace`, `TryGroom`, `TryPump`, `TryArea` |
 
 The coverage colors use the new rules during the grace too: the player sees what the building will do.

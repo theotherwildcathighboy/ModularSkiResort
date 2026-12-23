@@ -104,6 +104,7 @@ Long engine and design explanations moved out of the source headers. Each note s
 - [`SkiCatalog.md`](SkiCatalog.md) -> SkiCatalog: the prefab catalog's contract (save-identity names, pending flags, text-parsed blocks, readers) and the tram frames
 - [`SkiCustodyHeal.md`](SkiCustodyHeal.md) -> SkiCustodyHeal: the custody heal pass
 - [`SkiDarkSignalSystem.md`](SkiDarkSignalSystem.md) -> SkiDarkSignalSystem: the shared dark signal from the sun, and how our Night-gated lights follow it without Harmony
+- [`SkiCoverageOverlaySystem.md`](SkiCoverageOverlaySystem.md) -> SkiCoverageOverlaySystem: the trail colors while a grooming shed or pump house is placed, and what they take from vanilla's coverage preview
 - [`SkiDayLunchShareSystem.md`](SkiDayLunchShareSystem.md) -> SkiDayLunchShareSystem: the lunch share of the lodges
 - [`SkiDayRules.md`](SkiDayRules.md) -> SkiDayRules: Burst-callable pure rules, overload families and the trip model
 - [`SkiDaySystem.Jobs.md`](SkiDaySystem.Jobs.md) -> SkiDaySystem.Jobs: what each Burst job reads and writes, the measure-only parts, and the deadline pull
@@ -190,6 +191,7 @@ Long engine and design explanations moved out of the source headers. Each note s
 - [`SkiStationAlignSystem.md`](SkiStationAlignSystem.md) -> SkiStationAlignSystem: how the station alignment aid picks subject and partner, draws guides and logs placements
 - [`Slider.tsx.md`](Slider.tsx.md) -> Slider.tsx: the stops, the input rules, how the slider holds the asked value until C# echoes it, and the Gameface layout
 - [`SlopeBatch.Program.md`](SlopeBatch.Program.md) -> SlopeBatch: terrain stand-in, oracle design and run-length checks for the slope classifier tests
+- [`SnowcatNight.md`](SnowcatNight.md) -> SnowcatNight, SnowcatRoute, SkiGroomerSystem.Shed: how a shed's snowcats drive out, groom, pass each other and come home
 - [`SnowGunPlumeRules.md`](SnowGunPlumeRules.md) -> SnowGunPlumeRules: when a run's snow guns count as running, how the pack is measured, and the plume lease
 - [`SnowLineSystem.md`](SnowLineSystem.md) -> SnowLineSystem: the shared climate oracle (ambient temperature, snow line, day mean) and why it samples the climate curve
 - [`SnowShedTooltipSystem.md`](SnowShedTooltipSystem.md) -> SnowShedTooltipSystem: the height line while a snow shed is drawn (a road, track or path out of the shed's height band)

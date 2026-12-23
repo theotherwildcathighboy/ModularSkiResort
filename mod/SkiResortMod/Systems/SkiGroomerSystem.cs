@@ -5,7 +5,7 @@
 // No search tree (not clickable, no bulldoze, no overlap) and never saved: the system respawns the machines from the catalog after a load.
 // Logs: ARMED, [prefab] (or one WARN and off) and [cost] once per load; [no path] once per track and outline; [state] per pass that changed
 // anything; [lights] and [work] at dusk and dawn; a one-shot "!!!" catch. The Editor never arms it.
-// Engine notes: EngineNotes/SkiGroomerSystem.md
+// The snowcats of the grooming sheds: SkiGroomerSystem.Shed.cs. Engine notes: EngineNotes/SkiGroomerSystem.md
 
 using System;
 using System.Collections.Generic;
