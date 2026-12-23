@@ -57,6 +57,7 @@ Notes...
 - Resort buildings with people inside stay standing when the option "Avalanches can injure people" is off.
 - The avalanche danger now follows the new snow that the snow report shows.
 - The ski patrol now closes a trail in the morning only when its avalanche danger is Considerable or higher. Trails open late less often.
+- The Today page names the cause of the avalanche danger: new snow or a warm spell.
 - You can see the snow cloud of a large avalanche from farther away.
 - New option "Avalanches across the whole map", off by default. The game's Disaster Control view then shows every slope where an avalanche can reach a building, a road or a track.
 
@@ -80,6 +81,10 @@ Notes...
 - A lodge without a road or a cat track shows one icon, "Lodge not connected". Until now it showed several.
 - Arrows on the ground show which way a lift station faces while you place it. They turn red when the station faces the wrong way.
 - Undo brings a deleted trail back with its snow and grooming. Splitting, cutting and joining trails keeps the snow where it lies.
+
+**Hub:**
+- The snow report shows how hard it snows right now.
+- The Today page keeps the same rows all day. Until now, lessons and lunches appeared only after the first one.
 
 **Fixes:**
 - The snow cloud of an avalanche no longer stops at a small bump in the slope.
