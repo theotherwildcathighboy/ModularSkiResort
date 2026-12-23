@@ -88,6 +88,7 @@ Add-Gate 'ui-typecheck' 'heavy' $Ui 'npm run typecheck' '' $nm
 Add-Gate 'ui-contract' 'node' $Ui 'node tools\check-bundle.js --contract-only' '' $nm   # local only
 Add-Gate 'ui-build' 'heavy' $Ui 'npm run build' 'ui-typecheck' $nm
 Add-Gate 'ui-hub-layout' 'heavy' $Ui 'node tools\test-hub-layout.js --quick' 'ui-build' $nm
+Add-Gate 'ui-hub-look' 'heavy' $Ui 'node tools\test-hub-look.js' 'ui-build' $nm
 # Every test host under tests\ (2026-12-11: TrailBatch, MigrationBatch and PanoramaBatch were missing, so a merge broke TrailBatch unseen).
 foreach ($h in 'LiftBatch', 'ResortBatch', 'SlopeBatch', 'GladeBatch', 'GradeBatch', 'BuildingBatch', 'BindingBatch', 'AutoGenBatch', 'TrailBatch', 'MigrationBatch', 'PanoramaBatch') {
     $proj = "tests\$h\$h.csproj"

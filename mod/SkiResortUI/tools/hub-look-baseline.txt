@@ -2536,6 +2536,7 @@ a22-trail-map-panorama-1080 | control | famButton "Safety" | h=24; pad=0 5 0 5; 
 a22-trail-map-panorama-1080 | control | h-panel-close "×" #2 | h=22; pad=0 4 0 4; font=22; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a22-trail-map-panorama-1080 | control | pickerChip.mapViewChip "Plan" | h=22; pad=0 10 0 10; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
 a22-trail-map-panorama-1080 | control | pickerChip.mapViewChip.mapViewChipNext.pickerChipOn "Panorama" | h=22; pad=0 10 0 10; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=1 rgba(0, 0, 0, 0)
+a22-trail-map-panorama-1080 | control | mapIconAct | h=22; pad=1 6 1 6; font=12; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(0, 0, 0); border=-
 a22-trail-map-panorama-1080 | control | panoHit | h=44.1; pad=1 6 1 6; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(0, 0, 0); border=-
 a22-trail-map-panorama-1080 | control | panoHit #2 | h=18.5; pad=1 6 1 6; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(0, 0, 0); border=-
 a22-trail-map-panorama-1080 | control | panoHit #3 | h=34.4; pad=1 6 1 6; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(0, 0, 0); border=-
@@ -2627,6 +2628,7 @@ a22-trail-map-panorama-2160 | control | famButton "Safety" | h=24; pad=0 5 0 5; 
 a22-trail-map-panorama-2160 | control | h-panel-close "×" #2 | h=22; pad=0 4 0 4; font=22; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a22-trail-map-panorama-2160 | control | pickerChip.mapViewChip "Plan" | h=22; pad=0 10 0 10; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
 a22-trail-map-panorama-2160 | control | pickerChip.mapViewChip.mapViewChipNext.pickerChipOn "Panorama" | h=22; pad=0 10 0 10; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=0.5 rgba(0, 0, 0, 0)
+a22-trail-map-panorama-2160 | control | mapIconAct | h=22; pad=0.5 3 0.5 3; font=12; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(0, 0, 0); border=-
 a22-trail-map-panorama-2160 | control | panoHit | h=44.1; pad=0.5 3 0.5 3; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(0, 0, 0); border=-
 a22-trail-map-panorama-2160 | control | panoHit #2 | h=18.5; pad=0.5 3 0.5 3; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(0, 0, 0); border=-
 a22-trail-map-panorama-2160 | control | panoHit #3 | h=34.4; pad=0.5 3 0.5 3; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(0, 0, 0); border=-
