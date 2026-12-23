@@ -62,6 +62,10 @@ namespace SkiResortMod.Systems
 
         /// <summary>Slows the roads and tracks among <paramref name="edges"/> and lets them be cleared, as after a slide on a trail.</summary>
         void LayDebris(in MapSlideView slide, double hours, List<Entity> edges);
+
+        /// <summary>The slide is down and hit buildings: tells the player. <paramref name="building"/> is the first one it destroyed, else the
+        /// first one it damaged.</summary>
+        void Tell(in MapSlideView slide, Entity building, int destroyed, int damaged);
     }
 
     internal static class MapSlideHost

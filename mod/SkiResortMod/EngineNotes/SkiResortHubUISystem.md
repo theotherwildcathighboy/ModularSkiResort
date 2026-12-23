@@ -589,6 +589,7 @@ Appended fields and bindings by contract:
 - 123 (lesson price of a ski area): `ResortLive` has `areaLesson` and `lessonOwn` after `ticketOwn`. `areaLesson` is what a lesson costs
   there, in money: 0 = no lessons (tickets off, or the Options share is 0), -1 unknown. `lessonOwn` = the area's own price. New trigger
   `setAreaLesson(sign, price)`, and `setAreaUseDefault` takes part 3. Every path writes both fields.
+- 122 (map slide line): event kind 24 (MapSlide) in `skiDay`: `count` buildings destroyed, `total` damaged, `subject` and `name` the district or street.
 - 120 (Even slope): `DrawRun.evenSlope` after `skiWay`, and the `setDrawRun` key "evenSlope". It is the option `CatTrackGradeConstant`, which the
   options page hides. The check writes and saves it.
 - 118 (legend of the avalanche areas): new binding `avalancheLegend` (`AvalancheLegendState`): `shown`, `computing` and the three area

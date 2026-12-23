@@ -460,7 +460,7 @@ namespace ResortBatch
             C(Near(R.FramesPerHour, SkiDayRules.FramesPerHour, 1e-9), W, "frames per hour agree");
             // 1.1 T354c (contract 88): the hub's hazard facts. Enum values never renumber (bindings.ts SKI_DAY_EVENT / LIFT_CLOSED_WHY).
             C((int)SkiDayEventKind.PowderRush == 10 && (int)SkiDayEventKind.BuildingsLost == 15 && (int)SkiDayEventKind.StormStop == 16 &&
-              (int)SkiDayEventKind.StormOver == 17, W, "ledger kinds 10..17 keep their numbers");
+              (int)SkiDayEventKind.StormOver == 17 && (int)SkiDayEventKind.MapSlide == 24, W, "ledger kinds 10..17 and 24 keep their numbers");
             C(default(SkiDayEvent).Count == 0, W, "an event with no number reads Count 0");
             C(HubRules.LiftClosedWhyOf(false, false, false, false, false) == LiftClosedWhy.None, W, "a lift that takes riders has no reason");
             C(HubRules.LiftClosedWhyOf(true, true, true, true, true, true) == LiftClosedWhy.Destroyed, W, "a ruin first");

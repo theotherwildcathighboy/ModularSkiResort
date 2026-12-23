@@ -41,6 +41,7 @@ namespace SkiResortMod.Systems
             public readonly List<Entity> Edges = new List<Entity>();
             public HashSet<Entity> Inside;
             public int Next, Damaged, Destroyed, Spared;
+            public Entity Struck;               // the first building it destroyed, else the first one it damaged
             public float Pace = 1f;
         }
 
@@ -323,8 +324,14 @@ namespace SkiResortMod.Systems
                 left--;
                 switch (Hit(h, r.m_Size, live, city, host, true, out _, out _))
                 {
-                    case MapSlideFate.Damage: live.Damaged++; break;
-                    case MapSlideFate.Destroy: live.Destroyed++; break;
+                    case MapSlideFate.Damage:
+                        if (live.Damaged++ == 0 && live.Destroyed == 0)
+                            live.Struck = h.Entity;
+                        break;
+                    case MapSlideFate.Destroy:
+                        if (live.Destroyed++ == 0)
+                            live.Struck = h.Entity;
+                        break;
                     case MapSlideFate.People:
                     case MapSlideFate.Busy: live.Spared++; break;
                 }
@@ -339,6 +346,8 @@ namespace SkiResortMod.Systems
             EndWarning(city);
             if (AvalancheSizeRules.Harms(r.m_Size))
                 host.LayDebris(ViewOf(r, live), AvalancheSizeRules.ClearHours(r.m_Size, false), live.Edges);
+            if (live.Destroyed + live.Damaged > 0)
+                host.Tell(ViewOf(r, live), live.Struck, live.Destroyed, live.Damaged);
             Mod.Log.Info($"Map slide {Id(live)}: down; {live.Destroyed} building(s) destroyed, {live.Damaged} damaged, {live.Spared} spared (people in them, or the ski area's)");
             live.Hits.Clear();
             live.Edges.Clear();

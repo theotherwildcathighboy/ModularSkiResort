@@ -1341,6 +1341,12 @@
       { kind: 12, minute: 601, count: 0, total: 0, subject: E(202), name: cn("Trail 2") },
     ]);
     const cutOffLive = { hazardsOn: true, dangerLevel: 3, dangerCause: 1, patrolCoveragePct: 58, skiDaysState: 8, cutOffRoad: "Maple Road" };
+    // An avalanche outside the ski areas: buildings of a district destroyed, one of a street damaged
+    S["Ash Flat (runs, lifts, problems), map slide"] = ashWith(hazardDay([
+      { kind: 24, minute: 702, count: 2, total: 1, subject: E(961), name: cn("River District") },
+      { kind: 18, minute: 701, count: 1, total: 0, subject: ROAD, name: cn("Maple Road") },
+      { kind: 24, minute: 412, count: 0, total: 1, subject: ROAD, name: cn("Maple Road") },
+    ]), { hazardsOn: true, dangerLevel: 3, dangerCause: 1, patrolCoveragePct: 58 });
     S["Ash Flat (runs, lifts, problems), cut off"] = ashWith(cutOffDay, cutOffLive);
     S["Ash Flat (runs, lifts, problems), cut off no road"] = ashWith(cutOffDay, Object.assign({}, cutOffLive, { cutOffRoad: "" }));
     S["Ash Flat (runs, lifts, problems), road cleared"] = ashWith(hazardDay([

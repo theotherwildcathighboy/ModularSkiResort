@@ -1,24 +1,10 @@
 /*
- * tools/check-cok.js - the packaging check of docs/RELEASE-CHECKLIST.md section 7 (release-prep). Written for this repo (all rights reserved, see LICENSE). Reads only.
- *
- * Opens a Paradox Mods .cok (a plain ZIP: the game's own container, entries "<Name>.Prefab" and "<Name>.Prefab.cid" side by side) and checks it
- * against tools/shipped-prefabs.json, the frozen list of our hand-made prefabs:
- *   MISSING   a shipped prefab with no "<name>.Prefab" entry in the .cok. This is the exact failure the checklist fears: the Editor package
- *             step left a hand-made prefab out, so players would see "Unknown prefab ID".
- *   CID       the entry is there, but its .cid content id differs from the frozen "cid"
- *   ICON      a hub icon id that no ".cid" entry of the .cok carries: every gamedata-mirror/ImportedData/SkiResortIcons/*Card.png.cid and every
- *             assetdb://global/<id> of mod/SkiResortUI/src/hub/buildItems.ts. No prefab references the Card PNGs, so the package step may leave
- *             them out (blank hub tiles; 1.0.1 shipped without them).
- *   EXTRA     a .Prefab entry in the .cok that is not in the frozen list (information only). The list does not track generated prefabs.
- *   RENDER    a .Prefab entry's m_GeometryAsset or m_SurfaceAssets id that no ".cid" entry of the .cok carries: the game would draw a mesh it
- *             does not have (MeshSystem.GetMaterialIndex NullReferenceException, then a crash on load; test slot 15 candidate 1).
- *   CONTENT   a packed prefab lacks a value of the same prefab (by cid) in gamedata-mirror/ImportedData: the Editor packed another copy, such as
- *             an old .cok in Mods/SkiResortMod (the shed nets of 2026-12-23). Values that only the .cok has are the game's own defaults.
- *             --no-content skips it, for a released .cok that is older than the mirror.
- * Exit 0 when nothing is MISSING, no CID and no CONTENT differs, no ICON and no RENDER reference is missing. Exit 1 otherwise. Exit 2 on a usage or read error.
- * Usage: node tools/check-cok.js "<path to the .cok>" [--no-content]
- *   The unlisted upload's file after you subscribe in game: %CSII_PDXMODSPATH%\pdx_mods\<ModId>_<version>\*.cok
- * Reader: minimal ZIP central-directory parser with zlib. It reads stored and deflate entries only. It has no dependencies.
+ * tools/check-cok.js - the packaging check of docs/RELEASE-CHECKLIST.md section 7. Written for this repo (all rights reserved, see LICENSE). Reads only.
+ * Opens a .cok (a plain ZIP, "<Name>.Prefab" beside "<Name>.Prefab.cid") and fails on: MISSING a prefab of tools/shipped-prefabs.json; CID another
+ * content id than the frozen one; ICON a hub icon id without a ".cid" entry; RENDER a mesh or surface id without one (a crash on load); CONTENT a
+ * prefab that lacks a value of our file with the same cid (the Editor packed an old copy). EXTRA only informs. Exit 0 pass, 1 fail, 2 usage or read error.
+ * Usage: node tools/check-cok.js "<path to the .cok>" [--no-content]     --no-content: a released .cok older than the mirror
+ * The unlisted upload's file after you subscribe in game: %CSII_PDXMODSPATH%\pdx_mods\<ModId>_<version>\*.cok
  */
 "use strict";
 const fs = require("fs");

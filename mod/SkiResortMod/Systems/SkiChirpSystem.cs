@@ -165,8 +165,8 @@ namespace SkiResortMod.Systems
                     return;
                 }
                 SkiChirpEvent e = SkiChirpRules.EventOf(kind, count, flag);
-                if (e == SkiChirpEvent.None || !On)
-                    return;
+                if (e == SkiChirpEvent.None || !On || (kind == SkiDayEventKind.RoadDebris && slide == 0L))
+                    return;   // no slide: OfferMapSlide speaks for it
                 if (e == SkiChirpEvent.Slide && kind == SkiDayEventKind.RoadDebris)
                     subject = slide;   // the book keys a slide by its trail (the Avalanche event's own subject)
                 uint frame = m_Simulation.frameIndex;
@@ -194,6 +194,29 @@ namespace SkiResortMod.Systems
             catch (Exception ex)
             {
                 Fail(ex, nameof(OfferFromLedger));
+            }
+        }
+
+        /// <summary>SkiHazardSystem: an avalanche outside the ski areas (<paramref name="slide"/>, a key of its own) hit buildings or a road at
+        /// <paramref name="place"/>, which the chirp links. The slide rules of the book apply: one chirp per slide, SlidesPerDay.</summary>
+        internal void OfferMapSlide(Entity slide, Entity place, int detail)
+        {
+            if (!m_Armed || m_Disabled || !On || place == Entity.Null)
+                return;
+            try
+            {
+                uint frame = m_Simulation.frameIndex;
+                EnsureDay(frame);
+                SkiChirpOffer r = m_Book.Offer(new SkiChirpCandidate
+                {
+                    Event = SkiChirpEvent.Slide, Sign = KeyOf(place), Subject = KeyOf(slide), Detail = detail, Frame = frame, Season = SeasonNow(),
+                });
+                m_OffersLoad++;
+                Line($"Chirp [offer] map slide {-1 - slide.Index} at {SkiLog.Ent(place)}, detail {detail}: {r} (queue {m_Book.Queue.Count}, sent today {m_Book.SentToday} of {SkiChirpRules.DayCap})");
+            }
+            catch (Exception ex)
+            {
+                Fail(ex, nameof(OfferMapSlide));
             }
         }
 

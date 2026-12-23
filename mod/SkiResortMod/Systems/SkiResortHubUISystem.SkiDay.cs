@@ -331,8 +331,8 @@ namespace SkiResortMod.Systems
             foreach (SkiDayEvent ev in a.Events)
             {
                 Entity subject = SkiResortDaySystem.EntityOf(ev.Subject);
-                // a street that is gone writes a null subject, so the UI says "a road" (never the sign's name as a street's)
-                bool road = ev.Kind == SkiDayEventKind.RoadDebris || ev.Kind == SkiDayEventKind.RoadClear;
+                // a street or district that is gone writes a null subject, so the UI says "a road" (never the sign's name as a street's)
+                bool road = ev.Kind == SkiDayEventKind.RoadDebris || ev.Kind == SkiDayEventKind.RoadClear || ev.Kind == SkiDayEventKind.MapSlide;
                 if (road && (subject == Entity.Null || !EntityManager.Exists(subject)))
                     subject = Entity.Null;
                 writer.TypeBegin("SkiResortMod.SkiDayEvent");
@@ -342,7 +342,7 @@ namespace SkiResortMod.Systems
                 writer.Write(ev.Minute);
                 writer.PropertyName("count");   // the event's number N, 0 for the older kinds
                 writer.Write(ev.Count);
-                writer.PropertyName("total");   // the second number M (PatrolSweep: open trails), 0 for the other kinds
+                writer.PropertyName("total");   // the second number M (PatrolSweep: open trails, MapSlide: buildings damaged), 0 for the other kinds
                 writer.Write(ev.Total);
                 writer.PropertyName("extra");   // the third number (PatrolSweep: patrol staff called in from home), 0 for the other kinds
                 writer.Write(ev.Extra);

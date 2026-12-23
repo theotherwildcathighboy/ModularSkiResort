@@ -74,6 +74,20 @@ The people stay away for 30 seconds after the start at the latest, and come back
 - A building that needs a road waits for a fire engine that clears the ruin (`CollapsedBuildingSystem`).
 - A zoned building then disappears and the lot builds again. A placed building stays as a ruin with the game's own rebuild button.
 
+## What the player is told
+
+| Where | What | When |
+|---|---|---|
+| Today of the nearest ski area | "Avalanche above <district or street> destroyed 2 buildings" (ledger kind `MapSlide`) | it destroyed or damaged a building |
+| Today of the nearest ski area | the line of road debris, and later that the road is clear | it left debris on a road |
+| Chirper | `AvalancheBuildings`, with the district or street as its link | it destroyed or damaged a building |
+| Chirper | `AvalancheStreet`, with the street as its link | road debris farther than `NewsReachM` (3 km) from every ski area |
+| Chirper | `AvalancheRoad` or `AvalancheCutOff`, with the ski area as its link | road debris near a ski area, or on its only road |
+
+A slide gets one chirp, the most serious one, and counts for the two slide chirps a day. A city without a ski area has no Today page and
+gets the chirp alone. The place is the one of the first building destroyed, else of the first one damaged. The day ledger is kept in memory
+only, so a load empties Today. A slide that a load interrupts counts the buildings after the load.
+
 ## What is spared
 
 A path that touches a ski area carries no map slide. A ski area is its trails, its lift lines, the buildings of the mod and each building
