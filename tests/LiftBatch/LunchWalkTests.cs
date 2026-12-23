@@ -1,15 +1,16 @@
 // LunchWalkTests: the visible walk to lunch (LunchWalkRules.cs). Where-tags `lunchwalk/...`.
-// - LK-1 the start gate: every refusal by its reason; a route around a corner walks (the way home's gate alone calls it too long); a walk
-//        that leaves less than MinJoinFrames at the table does not start.
-// - LK-2 the door: a seat only with the lunch break on, the lodge standing, the lunch and the day not over (wrap-safe).
+// - LK-1 the start gate, every refusal by its reason; LK-2 the door: a seat only while the lunch, the lodge and the day last.
 // - LK-3 the book: one seat per walker from the start to the end, free when it gives up or is lost; the counters add up; the log phrase.
 // - LK-4 a full lunch hour with more guests than seats: walkers plus seated guests never exceed the seats, a seat given back is used again.
 // - LK-5 the systems (source): reserved, seated, given back, never released on the way, and saved as a walk to the line.
+// - LK-6 a walk in a save goes on along the route the guest stands on, never across to its home lodge's route through a building.
+// - LK-7 a start that fails after the handover (source): the guest is released, and no caller goes on with it.
 
 using System;
 using System.Collections.Generic;
 using System.IO;
 using SkiResortMod.Systems;
+using Unity.Mathematics;
 
 namespace LiftBatch
 {
@@ -26,6 +27,8 @@ namespace LiftBatch
             Lk3Book();
             Lk4FullHour();
             Lk5Systems();
+            Lk6Resume();
+            Lk7FailedStart();
         }
 
         private const uint Stay = 9000u;
@@ -238,6 +241,56 @@ namespace LiftBatch
             Report.Add($"LK-4 160 guests, 32 seats, one hour: {h.Lunched} lunches, {h.NoSeat} without a seat; {b.Text()}; control overbooked by {control.MaxOver}");
         }
 
+        private static void Lk6Resume()
+        {
+            const string W = "lunchwalk/LK-6";
+            // the lift base at (0, 0) with its tail at (0, 4); home lodge to the north, lunch lodge to the east, a building between the routes
+            var tail = new float2(0f, 4f);
+            float2[] home = { new float2(0f, 100f), new float2(0f, 10f) };
+            float2[] lunch = { new float2(90f, 40f), new float2(60f, 34f), new float2(6f, 34f), new float2(0f, 10f) };
+            var hall = new WalkBox(new float2(32f, 21f), new float2(1f, 0f), new float2(0f, 1f), new float2(14f, 8f));
+            var guest = new float2(62f, 35f);
+            s_Check(BootWalkRules.SegmentHitsBox(guest, home[1], hall), W, "the straight way to the home route's next point goes through the building");
+            s_Check(BootWalkRules.ResumeLeg(home, 2, tail, guest) == -1, W, "the home route is refused");
+            int leg = BootWalkRules.ResumeLeg(lunch, 4, tail, guest);
+            s_Check(leg == 1, W, $"the lunch route is taken, on to its next point ({leg})");
+            float2 at = guest;
+            bool clear = leg > 0;
+            for (int i = Math.Max(leg, 0); i <= 4; i++)
+            {
+                float2 to = i < 4 ? lunch[i] : tail;
+                clear &= !BootWalkRules.SegmentHitsBox(at, to, hall);
+                at = to;
+            }
+            s_Check(clear, W, "the rest of the way is clear");
+            foreach (float lane in BootWalkRules.LaneOffsetsM)
+                s_Check(BootWalkRules.ResumeLeg(home, 2, tail, new float2(lane, 55f)) == 1, W, $"a walker in lane {lane} is on its route");
+            s_Check(BootWalkRules.ResumeLeg(home, 2, tail, new float2(1f, 7f)) == 2, W, "past the last route point: on to the tail");
+            s_Check(BootWalkRules.ResumeLeg(home, 2, tail, new float2(2.9f, 50f)) == 1 && BootWalkRules.ResumeLeg(home, 2, tail, new float2(3.1f, 50f)) == -1, W, "the limit is 3 m");
+            string adopt = Method(Read("SkiCarrierSystem.BootWalk.cs"), "private bool AdoptWalker(");
+            s_Check(Order(adopt, "m_AdoptLodges.Add(lodge);", "BootWalkRules.ResumeLeg(", "m_Riders.CopyLunchLodgesOf(host, m_AdoptLodges)", "if (leg < 0)", "m_Riders.WalkIntoLine(body, carrier, host)"), W,
+                    "a load tries the home lodge, then the lunch lodges, else the line at once");
+        }
+
+        private static void Lk7FailedStart()
+        {
+            const string W = "lunchwalk/LK-7";
+            string carrier = Read("SkiCarrierSystem.BootWalk.cs"), boot = Read("SkiRiderSystem.BootWalk.cs"), walk = Read("SkiRiderSystem.LunchWalk.cs"),
+                   lunch = Read("SkiRiderSystem.Lunch.cs");
+            string start = Method(carrier, "private WalkRefuse StartBootWalk(");
+            s_Check(Order(start, "m_Riders.HandOff(", "handed = true;", "CreateWalkGear(", "m_States.Add(", "catch (Exception e)", "if (!handed)", "return WalkRefuse.Off;",
+                          "ReleaseHanded(creature, carrier, gear, baseStation);", "return WalkRefuse.Lost;"), W, "after the handover a failure releases the guest and says so");
+            string release = Method(carrier, "private void ReleaseHanded(");
+            s_Check(Order(release, "m_Retire.Add((carrier, creature, gear,", "try", "m_Riders.ReleaseFromCarrier(creature, carrier, baseStation)", "catch"), W, "the empty carrier goes, also when the release fails");
+            foreach (string m in new[] { "private bool TryBootWalk(", "private bool TryHomeWalk(" })
+                s_Check(Order(Method(boot, m), "WalkRefuse refuse = start(", "if (refuse == WalkRefuse.Lost)", "return true;", "if (refuse != WalkRefuse.None)", "m_OnCarrier[body] = day;"), W,
+                        "no hidden walk for a guest that is gone: " + m);
+            s_Check(Method(walk, "private bool WalkToLunch(").Contains("return refuse == WalkRefuse.Lost;"), W, "no lunch seat for a guest that is gone");
+            s_Check(Order(Method(lunch, "private bool SitAtLunch("), "!m_Riders.ContainsKey(r.Body)", "return false;", "Hand(r, seat.Entity"), W, "only a rider in the table sits down");
+        }
+
+        private static string Read(string f) => File.ReadAllText(CatalogTests.RepoFile("mod/SkiResortMod/Systems/" + f)).Replace("\r\n", "\n");
+
         private static string Method(string text, string signature)
         {
             int at = text.IndexOf(signature, StringComparison.Ordinal);
@@ -269,7 +322,6 @@ namespace LiftBatch
         private static void Lk5Systems()
         {
             const string W = "lunchwalk/LK-5";
-            string Read(string f) => File.ReadAllText(CatalogTests.RepoFile("mod/SkiResortMod/Systems/" + f)).Replace("\r\n", "\n");
             string lunch = Read("SkiRiderSystem.Lunch.cs"), walk = Read("SkiRiderSystem.LunchWalk.cs"), carrier = Read("SkiCarrierSystem.BootWalk.cs"),
                    party = Read("SkiRiderSystem.PartyLine.cs"), boot = Read("SkiRiderSystem.BootWalk.cs"), day = Read("SkiRiderSystem.Day.cs");
             s_Check(Order(lunch, "private bool SeatLunch(", "!top && WalkToLunch(", "SitAtLunch(", "private bool SitAtLunch("), W, "the walk first, else the hidden walk");

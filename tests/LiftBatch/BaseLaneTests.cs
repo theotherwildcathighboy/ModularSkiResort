@@ -172,7 +172,7 @@ namespace LiftBatch
                   pick.Contains("PickReleaseSpot(composed, station, null, out point)"), W,
                   "PickSpot reads the base lanes only when the station and near lanes give no spot");
             Check(w.Contains("RollSpotCaches();") && w.Contains("List<SkiCustodyRules.WalkLane> own = StationLanes(b);"), W, "the warm prefers a base with station lanes");
-            Check(b.Contains("switch (BootWalkRules.AskRoute(") && b.Contains("m_RouteBuildsThisFrame++;") && b.Contains("RouteOf(lodge, host, true)") &&
+            Check(b.Contains("switch (BootWalkRules.AskRoute(") && b.Contains("m_RouteBuildsThisFrame++;") && b.Contains("RouteOf(m_AdoptLodges[k], host, true)") &&
                   b.Contains("SkiWaitProbe.Routes++;"), W, "RouteOf keeps the budget; the walker adoption forces; the cost probe counts builds");
             Check(k.Contains("boot routes built {Routes} ({RouteMs:F2} ms, {RoutesDeferred} asks left to a later frame)") &&
                   k.Contains("boot walk starts {WalkStarts} of {WalkStartAsks} asks ({WalkStartMs:F2} ms, of it the carrier job wait {CarrierJobWaitMs:F2} ms)") &&

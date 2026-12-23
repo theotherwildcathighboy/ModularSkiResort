@@ -980,6 +980,8 @@ namespace SkiResortMod.Systems
             bool toDoor = goal != BootWalkGoal.ToLine;   // from the corral to the door of the lodge (home, or its lunch)
             long t0 = System.Diagnostics.Stopwatch.GetTimestamp();   // the rider system's cost line names this hook's share
             SkiWaitProbe.WalkStartAsks++;
+            Entity carrier = Entity.Null, gear = Entity.Null;
+            bool handed = false;   // the guest left the rider table: from here a failure must not answer "nothing changed"
             try
             {
                 m_Job.Complete();
@@ -1045,17 +1047,19 @@ namespace SkiResortMod.Systems
                 float3 at = new float3(p0.x, HeightAt(p0), p0.y);
                 var pose = new Transform(at, quaternion.LookRotationSafe(new float3(h0.x, 0f, h0.y), math.up()));
                 // the mark's host names the walk in a save: a walk to lunch loads as a walk to the line it came from (AdoptWalker)
-                Entity carrier = CreateCarrier(goal == BootWalkGoal.Home ? lodge : baseStation, pose, skill);
+                carrier = CreateCarrier(goal == BootWalkGoal.Home ? lodge : baseStation, pose, skill);
                 if (!m_Riders.HandOff(creature, carrier, float3.zero, ActivityType.Standing))
                 {
                     em.AddComponent<Deleted>(carrier);   // empty: HandOff seated nobody on it
                     return WalkRefuse.Off;
                 }
+                handed = true;
+                gear = CreateWalkGear(pose, line, baseStation);
                 float pace = BootWalkRules.PaceFor(path.Length, SkiLiftDayRules.AtOrAfter(startAt, arriveAt) ? 0u : arriveAt - startAt);
                 m_States.Add(new CarrierState
                 {
                     Carrier = carrier, Body = creature, Run = Entity.Null, Base = baseStation, From = lodge,
-                    Gear = CreateWalkGear(pose, line, baseStation), Poles = Entity.Null, Slice = -1, SpineId = 0, Skill = skill,
+                    Gear = gear, Poles = Entity.Null, Slice = -1, SpineId = 0, Skill = skill,
                     Phase = PhaseWalk, Decided = 1, S = BootWalkRules.StartS(delay, pace), Walk = path, WalkKind = (byte)goal,
                     HomeAt = arriveAt, Pace = pace, CarryScale = BootWalkRules.CarryScale(AgeOf(creature)),
                     Line = line, LastPos = at, LastUp = math.up(), Prev1 = at.xz, Prev2 = at.xz,
@@ -1071,11 +1075,30 @@ namespace SkiResortMod.Systems
             {
                 m_WalkOn = false;
                 Mod.Log.Error($"Skiers [walk]: start EXCEPTION — boot walks off until the next load (the hidden walk runs):\n{e}");
-                return WalkRefuse.Off;
+                if (!handed)
+                    return WalkRefuse.Off;
+                ReleaseHanded(creature, carrier, gear, baseStation);
+                return WalkRefuse.Lost;
             }
             finally
             {
                 SkiWaitProbe.WalkStartMs += SkiFrameCost.Ms(t0);
+            }
+        }
+
+        /// <summary>A start that failed after the handover: no walk state holds the guest, so it is released at the lift base, and the carrier
+        /// and its gear go once it is empty (RetireCarriers).</summary>
+        private void ReleaseHanded(Entity creature, Entity carrier, Entity gear, Entity baseStation)
+        {
+            m_Retire.Add((carrier, creature, gear, Entity.Null));
+            try
+            {
+                m_Riders.ReleaseFromCarrier(creature, carrier, baseStation);
+                m_WalkReleased++;
+            }
+            catch (Exception e)
+            {
+                Mod.Log.Error($"Skiers [walk]: release after a failed start EXCEPTION:\n{e}");
             }
         }
 
@@ -1196,8 +1219,11 @@ namespace SkiResortMod.Systems
 
         // ================================================================ load
 
-        /// <summary>A saved walker (Standing on a kind-6 carrier whose m_Host is no run): to its line = the walk resumes from the route
-        /// point nearest it (else it joins the line now); home = released at its lodge now. False when it is no walker.</summary>
+        private readonly List<Entity> m_AdoptLodges = new List<Entity>();
+
+        /// <summary>A saved walker (Standing on a kind-6 carrier whose m_Host is no run): to its line = the walk resumes along the route it stands
+        /// on (its lodge's, else that of a lunch lodge of this lift; on none it joins the line now); home = released at its lodge now.
+        /// False when it is no walker.</summary>
         private bool AdoptWalker(Entity carrier, SkiCustodyVehicle mark, Entity body, Transform at)
         {
             EntityManager em = EntityManager;
@@ -1219,8 +1245,26 @@ namespace SkiResortMod.Systems
                 return true;
             }
             m_Riders.NoteAdoptedWalker(body, host);
-            BootRoute route = Live(lodge) ? RouteOf(lodge, host, true) : null;   // once per walker at the load, never deferred
-            if (route == null || !route.Ok || !m_Riders.CorralOf(host, out Transform corral, out float sideM))
+            float2 p = at.m_Position.xz, tail = default;
+            BootRoute route = null;
+            int leg = -1;
+            if (m_Riders.CorralOf(host, out Transform corral, out float sideM))
+            {
+                tail = TailPoint(host, corral, sideM);
+                m_AdoptLodges.Clear();
+                m_AdoptLodges.Add(lodge);
+                for (int k = 0; k < m_AdoptLodges.Count && leg < 0; k++)
+                {
+                    if (Live(m_AdoptLodges[k]))
+                    {
+                        route = RouteOf(m_AdoptLodges[k], host, true);   // at the load, never deferred
+                        leg = route != null && route.Ok ? BootWalkRules.ResumeLeg(route.Pts, route.Count, tail, p) : -1;
+                    }
+                    if (k == 0 && leg < 0)
+                        m_Riders.CopyLunchLodgesOf(host, m_AdoptLodges);   // it walked to or from a lunch
+                }
+            }
+            if (leg < 0)
             {
                 if (!m_Riders.WalkIntoLine(body, carrier, host))
                     m_Riders.ReleaseFromCarrier(body, carrier, host);
@@ -1228,23 +1272,11 @@ namespace SkiResortMod.Systems
                 return true;
             }
             // the rest of the route from its nearest leg
-            float2 p = at.m_Position.xz;
-            int seg = 0;
-            float best = float.MaxValue;
-            for (int i = 1; i < route.Count; i++)
-            {
-                float d = BootWalkRules.DistanceToSegment(p, route.Pts[i - 1], route.Pts[i]);
-                if (d < best)
-                {
-                    best = d;
-                    seg = i;
-                }
-            }
             int n = 0;
             m_WalkPts[n++] = p;
-            for (int i = math.max(1, seg); i < route.Count; i++)
+            for (int i = leg; i < route.Count; i++)
                 m_WalkPts[n++] = route.Pts[i];
-            m_WalkPts[n++] = TailPoint(host, corral, sideM);
+            m_WalkPts[n++] = tail;
             int skill = AdoptSkill(carrier, mark, body, out uint hash);
             SkiLine line = SkiAbilityRules.LineOf(skill, hash);
             m_States.Add(new CarrierState

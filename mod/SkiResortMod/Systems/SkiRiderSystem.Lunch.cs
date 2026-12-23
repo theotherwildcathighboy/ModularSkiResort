@@ -704,8 +704,8 @@ namespace SkiResortMod.Systems
         /// <summary>Hands the rider (one Set) onto the lodge's lunch seat, hidden: the DeckSeat state with its lunch fields.</summary>
         private bool SitAtLunch(Rider r, Entity lodge, Entity station, Entity baseStation, bool top, uint now, uint walk, uint end)
         {
-            if (!RiderLive(r))
-                return false;
+            if (!m_Riders.ContainsKey(r.Body) || !RiderLive(r))
+                return false;   // a guest outside the table would sit there with nobody to end its lunch
             Anchor seat = AnchorAt(lodge, SkiCustodyRules.KindDeckSeat);
             if (seat == null)
                 return false;
