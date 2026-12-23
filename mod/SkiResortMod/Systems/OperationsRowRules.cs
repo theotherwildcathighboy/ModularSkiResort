@@ -24,16 +24,25 @@ namespace SkiResortMod.Systems
             public float PumpEachHa;      // one pump in this air; 0 = the air is not known
             public float AirC;            // 0 while PumpEachHa is 0
             public EntityRef[] Order;     // the trails with snow guns in the player's order
+            public int GuestLossPct;      // the guests missed grooming costs now, in percent (GroomDemandRules.LossPct); 0 = none
+            public EntityRef[] Costing;   // the open trails it comes from, the dearest first
 
             public bool SameAs(in Area o)
             {
                 if (!Sign.Equals(o.Sign) || Sheds != o.Sheds || ShedsOff != o.ShedsOff || Groomers != o.Groomers || PumpHouses != o.PumpHouses ||
                     PumpHousesOff != o.PumpHousesOff || Pumps != o.Pumps || GroomCanHa != o.GroomCanHa || GroomHa != o.GroomHa || Trails != o.Trails ||
                     Missed != o.Missed || PumpCanHa != o.PumpCanHa || PumpWantHa != o.PumpWantHa || PumpHa != o.PumpHa || PumpEachHa != o.PumpEachHa ||
-                    AirC != o.AirC || Order.Length != o.Order.Length)
+                    AirC != o.AirC || GuestLossPct != o.GuestLossPct)
                     return false;
-                for (int i = 0; i < Order.Length; i++)
-                    if (!Order[i].Equals(o.Order[i]))
+                return Same(Order, o.Order) && Same(Costing, o.Costing);
+            }
+
+            private static bool Same(EntityRef[] a, EntityRef[] b)
+            {
+                if (a.Length != b.Length)
+                    return false;
+                for (int i = 0; i < a.Length; i++)
+                    if (!a[i].Equals(b[i]))
                         return false;
                 return true;
             }
@@ -133,6 +142,13 @@ namespace SkiResortMod.Systems
                 writer.PropertyName("order");
                 writer.ArrayBegin((uint)a.Order.Length);
                 foreach (EntityRef trail in a.Order)
+                    entity(writer, trail);
+                writer.ArrayEnd();
+                writer.PropertyName("guestLossPct");
+                writer.Write(a.GuestLossPct);
+                writer.PropertyName("costing");
+                writer.ArrayBegin((uint)a.Costing.Length);
+                foreach (EntityRef trail in a.Costing)
                     entity(writer, trail);
                 writer.ArrayEnd();
                 writer.TypeEnd();

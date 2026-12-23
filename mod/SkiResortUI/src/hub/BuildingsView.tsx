@@ -3,7 +3,7 @@
  * view), in C#'s order (BuildingRow, buildings$).
  * A row is the building's card, its name and one state word (buildingRules.buildingWord) in a fixed-width cell; a click flies there.
  * A row with facts is a fold (folds$ "buildings", one id per building); the click that opens it also flies.
- * A grooming shed or pump house folds into its panel, and the snowmaking order folds below the rows (Operations.tsx).
+ * A grooming shed or pump house folds into its panel. Below the rows: the guest loss and the snowmaking order (Operations.tsx).
  * Panel file (gate R11): subscribes resorts$, selectedResort$, buildings$, lodgeSeats$, lodgeParking$, operations$ (no Demand: the joins are by
  * entity), runs$ and runLive$ (the trails of the snowmaking order).
  * Engine notes: EngineNotes/BuildingsView.tsx.md
@@ -17,7 +17,7 @@ import { BUILDING_KIND, NULL_ENTITY, buildings$, hubTriggers, lodgeParking$, lod
 import type { BuildItemId, BuildingRow, LodgeParkingRow, LodgeSeatRow, OperationsArea, OperationsState } from "../bindings";
 import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
-import { BUILDING_WORDS, buildingFold, buildingFoldId, buildingStateTip, buildingWord, buildingsOf, byEntity, operationsAreaOf, snowOrderShown } from "./buildingRules";
+import { BUILDING_WORDS, buildingFold, buildingFoldId, buildingStateTip, buildingWord, buildingsOf, byEntity, guestLossShown, operationsAreaOf, snowOrderShown } from "./buildingRules";
 import { BUILD_ITEM_ICON } from "./buildItems";
 import { GlyphCard } from "./buildTiles";
 import { GLYPH_FOLD_CLOSED, GLYPH_FOLD_OPEN } from "./fit";
@@ -25,7 +25,7 @@ import { RULE_DIST_M, SLOPESIDE_M, runLiveMap } from "./hubRules";
 import { foldLast$, folds$, isFoldOpen, toggleFold } from "./hubState";
 import { BUILDING_WORD, BUILD_LABEL, HUB_FMT, HUB_LOC, LODGE_BUILDING, LODGE_TIER } from "./hubText";
 import { SeatLine } from "./LodgeSeats";
-import { OperationsFold, SnowOrderFold } from "./Operations";
+import { GuestLossLine, OperationsFold, SnowOrderFold } from "./Operations";
 import { staffOf } from "./StaffCard";
 import { MERGE_STATE, MERGE_TIER_ITEM } from "./MergeCard";
 import { AssetIcon, Divider, Glyph, InfoLine, LocText, Num, StableWidth, Tip, TipLines, cx, numArg } from "./parts";
@@ -160,6 +160,7 @@ export function BuildingsView(): JSX.Element {
         const key = `${r.building.index}:${r.building.version}`;
         return <BuildingLine key={key} r={r} seat={seats.get(key)} parking={parking.get(key)} ops={ops} area={area} words={words} t={t} />;
       })}
+      {guestLossShown(area) && <GuestLossLine area={area} runs={runs} t={t} />}
       {snowOrderShown(area) && <SnowOrderFold area={area} runs={runs} live={live} t={t} />}
       {unlinked && (
         <>

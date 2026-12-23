@@ -6,12 +6,17 @@ Decompile baseline `Game.dll` 1.6.0f1. The pure rules and the wage/upkeep reason
 
 - Per Welcome Sign: the system runs `OffSeasonRules.Step` on the sign's released score. The score is released when `SkiResortAttractivenessSystem.TryGetAreaScore`
   knows it and it is not `WriteHeld`. noOpenRun = `Result.SeasonRuns == 0`. An area with no released score is not stepped and reads in season.
+- The same poll steps the waiting clock (`StepWaiting`): 12 hours without an open run in season. `IsHalf` and the staff target ask
+  `IsQuiet` = off-season or waiting. `IsOff`, which closes buildings, asks the season alone.
 - An area that has opened stays in season until the calendar's open season ends (`OffSeasonRules.StaysInSeason`). The sign keeps the
   season it opened in as `SkiSeasonOpened` (saved), so a save made while every trail is closed by a thaw loads in season.
   - A sign from an older save has no `SkiSeasonOpened`. Its first look reads the saved buildings (`OffSeasonRules.OpenedBySavedBuildings`):
     the older builds closed the lodges on the off-season edge. No lodge closed by the resort and one switched on means it was in season.
   - Two cases give no answer or a wrong one. With closing turned off, the 12-hour rule's first look stands. An area whose only lodges serve
     a tram (never closed) reads as opened, and keeps its staff until that open season ends.
+- `SyncClosing` runs for each top-level lodge, school and bus depot, and for each grooming shed and pump house. The last two come from
+  `SkiOperationsSystem.AppendUnits`: its last list, no scan. The building's kind gives the action. It is the same policy event with the same `CloseMarker` and the same
+  option for all of them. Vanilla then bills a tenth of the building's upkeep, and `SkiOperationsSystem` a tenth of its bought units.
 - Per top-level lodge / school with its own `WorkProvider`: `m_MaxWorkers = OffSeasonRules.Target(prefab WorkplaceData.m_MaxWorkers,
   area off, setting)`.
   - Lowering `m_MaxWorkers` lets the game's tick lay the surplus off (`WorkProviderSystem.cs:199-230`).

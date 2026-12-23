@@ -1270,7 +1270,8 @@ function run(srcDir) {
     // build 3400 -> 3480: the one fact line of the grooming shed tile and of the pump house tile (67 characters, 63 over), plus a small margin.
     // Contract 113: trails 10500 -> 10560 (why a trail is not groomed or its guns stand still, 36 over), lifts 2790 -> 2820 (the rated sum in the
     // capacity tooltip, 2 over), buildings 355 -> 1240 (the grooming shed and pump house folds, the snowmaking order, the season's notice).
-    const HUB_TEXT_BUDGET = { overview: 19600, trails: 10560, lifts: 2820, guests: 5650, buildings: 1240, money: 5300, history: 2250, build: 3480, tools: 13400 };
+    // buildings 1240 -> 1320: what missed grooming costs in guests, with the rule in its tooltip (76 over).
+    const HUB_TEXT_BUDGET = { overview: 19600, trails: 10560, lifts: 2820, guests: 5650, buildings: 1320, money: 5300, history: 2250, build: 3480, tools: 13400 };
     const VIEW_FILES = {
       overview: ["OverviewView", "StatusBlock", "ViewTiles", "SyncCard", "MergeCard", "MergedFold", "SnowReport", "TodayCard", "HubHeader", "StartCard", "BusCard"],
       trails: ["RunsView", "RunList", "RunPropControls", "QuickRunsControls", "ConvertCard", "TrailMap", "TreeControls"],
@@ -3508,9 +3509,9 @@ function run(srcDir) {
       [seatsTsx.includes("seatBarParts(r.inside, r.seats)"), seatsTsx.includes("HUB_FMT.seatsOf"), /opacity/.test(seatsTsx), bldTsx.includes("hubTriggers.focusBuilding(r.building)")],
       [true, true, false, true]);
     const seatsCs = fs.readFileSync(path.join(csDir, "Systems", "SeatRules.cs"), "utf8");
-    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88; r15 hazfix: 89; T355c: 90; T352f: 91; r23 hub: 92; r25 hubbuild: 93; r29 objectactions: 94; r30 buildings: 95; r65 liftfeed: 96; r70 fixes: 97; r112 picking: 98; r113 drawconfirm: 99; r114 signs: 100; r143 people in line: 101; r152 season hold: 102; r154 lodge season: 103; r206 loose ends: 104; r228 park wait: 105; r229 night hours: 106; r247 cat track mode: 107; r254 open season + r257 lodge jobs + r255 trail tool checks: 108; r264 base areas: 109; r268 connect refused: 110; trail map areas: 111; r277 grooming sheds and pump houses: 113; r279 sunset: 114)",
+    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88; r15 hazfix: 89; T355c: 90; T352f: 91; r23 hub: 92; r25 hubbuild: 93; r29 objectactions: 94; r30 buildings: 95; r65 liftfeed: 96; r70 fixes: 97; r112 picking: 98; r113 drawconfirm: 99; r114 signs: 100; r143 people in line: 101; r152 season hold: 102; r154 lodge season: 103; r206 loose ends: 104; r228 park wait: 105; r229 night hours: 106; r247 cat track mode: 107; r254 open season + r257 lodge jobs + r255 trail tool checks: 108; r264 base areas: 109; r268 connect refused: 110; trail map areas: 111; r277 grooming sheds and pump houses: 113; r279 sunset: 114; r286 grooming demand: 115)",
       [/MonthFrames = 262144\.0/.test(seatsCs), BIND.HUB_CONTRACT, new RegExp("HubContract = " + BIND.HUB_CONTRACT + ";").test(fs.readFileSync(path.join(csDir, "Systems", "SkiResortHubUISystem.cs"), "utf8"))],
-      [true, 114, true]);
+      [true, 115, true]);
     // 1.1 T351b: the harness scenarios of the lunch break: a roadless linked row, a roadless unlinked row, the break off (header tip), the Today row
     const lunchSc = (n) => sc["Ash Flat (runs, lifts, problems), " + n];
     eq("T-seats.15 harness (T351b): roadless linked and roadless unlinked rows exist in the scenarios; the lunch off scenario turns every row off and has no lunches",

@@ -82,6 +82,7 @@ namespace SkiResortMod.Systems
         private CitizenBehaviorSystem m_Behavior;
         private Game.UI.NameSystem m_NameSystem;
         private SkiResortAttractivenessSystem m_Attraction;
+        private SkiOperationsSystem m_Operations;   // what missed grooming costs in guests
         private SkiLiftTicketSystem m_Ticket;
         private SnowLineSystem m_SnowLine;
         private LiftCensusSystem m_LiftCensus;
@@ -765,6 +766,7 @@ namespace SkiResortMod.Systems
             m_ResourceBuyer = World.GetExistingSystemManaged<ResourceBuyerSystem>();
             m_NameSystem = World.GetOrCreateSystemManaged<Game.UI.NameSystem>();
             m_Attraction = World.GetOrCreateSystemManaged<SkiResortAttractivenessSystem>();
+            m_Operations = World.GetOrCreateSystemManaged<SkiOperationsSystem>();
             m_Catalog = World.GetOrCreateSystemManaged<SkiRunCatalogSystem>();
             m_ChairPin = World.GetOrCreateSystemManaged<ChairPinSystem>();
             m_Ticket = World.GetOrCreateSystemManaged<SkiLiftTicketSystem>();
@@ -1634,6 +1636,7 @@ namespace SkiResortMod.Systems
                 mem.LodgeCapacity = co.LodgeCapacity;
                 mem.PriceTolerance = co.PriceTolerance;
                 mem.SchoolFactor = aj.SchoolFactor;
+                mem.GroomFactor = aj.GroomFactor;
                 mem.Attraction = aj.Attraction;
                 mem.OpenShare = aj.OpenShare;
                 mem.Powder = aj.Powder;
@@ -3675,6 +3678,7 @@ namespace SkiResortMod.Systems
                     Powder = powder,
                     // Locals × 1.2 while the school is active and a green run counts.
                     SchoolFactor = known ? SchoolRule.DemandFactorOf(r.SchoolActive, r.SchoolRunCounted) : 1.0,
+                    GroomFactor = known ? m_Operations.GroomDemandOf(sign, m_RunScratch) : 1.0,
                     Ticket = areaPrice.R.Ticket,
                     PassEarly = areaPrice.R.Plan.Early,
                     OnDefault = areaPrice.R.OnDefault,
@@ -4688,6 +4692,7 @@ namespace SkiResortMod.Systems
                   .Append(mem.RunsCapacity.ToString("F0", ic)).Append(", lodges ").Append(mem.TargetLodges).Append(" ski-day, ")
                   .Append(mem.LodgeCapacity).Append(" skiers a day by tier (A-frame ").Append(SkiDayRules.LodgeSkiersPerDay.ToString("F0", ic))
                   .Append(")), price tolerance ").Append(mem.PriceTolerance).Append(", school x").Append(mem.SchoolFactor.ToString("0.##", ic))
+                  .Append(", grooming x").Append(mem.GroomFactor.ToString("0.###", ic))
                   .Append(", on the way ").Append(mem.OnTheWay)
                   .Append(" (not left home ").Append(mem.NotLeft).Append(", at the door ").Append(mem.AtDoor).Append(", riding ").Append(mem.Riding)
                   .Append("), on site ").Append(mem.OnSite)
@@ -5161,6 +5166,7 @@ namespace SkiResortMod.Systems
             public int Attraction, Capacity, TargetLodges, OnTheWay, OnSite, SnowHours = -1;
             public int LodgeCapacity, PriceTolerance; // step A's lodge side and price tolerance (DUMP)
             public double SchoolFactor = 1.0; // the area's school factor at the last pass (DUMP)
+            public double GroomFactor = 1.0;  // ... and its grooming factor
             public int NotLeft, Riding, Leaving, Watching; // per-pass snapshots
             public int AtDoor, Following; // per-pass snapshots
             public double OpenShare, Powder = double.NaN, RunsCapacity, TopM;

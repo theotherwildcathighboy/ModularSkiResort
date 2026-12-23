@@ -266,15 +266,15 @@ namespace SkiResortMod.Settings
         [SettingsUISection(SectionMain, GroupBalance)]
         public float LessonMultiplier { get; set; }
 
-        /// <summary>On = lodges and the ski school keep half their workplaces while their ski area has had no open run for 12 game hours
-        /// (OffSeasonStaffSystem, OffSeasonRules). Read live (on when settings are not loaded). Turning it off restores full staff on the
+        /// <summary>On = lodges and the ski school keep half their workplaces while their ski area has had no open run for 12 game hours,
+        /// off-season or in season (OffSeasonStaffSystem, OffSeasonRules). Read live (on when settings are not loaded). Turning it off restores full staff on the
         /// next poll. Default on.</summary>
         [SettingsUISection(SectionMain, GroupBalance)]
         public bool OffSeasonHalfStaff { get; set; }
 
-        /// <summary>On = when a ski area turns off-season, its lodges and ski school are deactivated through vanilla's own Inactive option
+        /// <summary>On = when a ski area turns off-season, its lodges, ski school, bus depot, grooming sheds and pump houses are deactivated through vanilla's own Inactive option
         /// (a tenth of the upkeep, no wages), and the ones it deactivated are activated again when the area is in season (OffSeasonStaffSystem,
-        /// OffSeasonRules.CloseActionOf). A building the player deactivated or activated by hand is left alone. Read live (on when settings
+        /// OffSeasonRules.CloseActionOf, ServiceActionOf). A building the player deactivated or activated by hand is left alone. Read live (on when settings
         /// are not loaded). Default on.</summary>
         [SettingsUISection(SectionMain, GroupBalance)]
         public bool OffSeasonCloseLodges { get; set; }

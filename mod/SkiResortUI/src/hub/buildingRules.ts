@@ -104,6 +104,14 @@ export function snowOrderShown(area: OperationsArea | null): area is OperationsA
   return !!area && area.pumpHouses + area.pumpHousesOff > 0 && area.order.length > 1;
 }
 
+/** The most trails the guest loss names in its tooltip. */
+export const LOSS_NAMES_MAX = 6;
+
+/** What missed grooming costs an area in guests shows: a loss and the trails it comes from (with or without a shed). */
+export function guestLossShown(area: OperationsArea | null): area is OperationsArea {
+  return !!area && area.guestLossPct > 0;
+}
+
 /** The word of a trail in the snowmaking order. The tooltip has the whole reason (RunList gunLineOf). */
 export type OrderWord = "making" | "waiting" | "done" | "warm" | "off";
 export const ORDER_WORDS: readonly OrderWord[] = ["making", "waiting", "done", "warm", "off"];

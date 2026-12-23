@@ -116,9 +116,9 @@ namespace LiftBatch
                 bool held = LiftClosedRule.ClosedForLift(true, def);
                 Eq(shuttle, LiftClosedRule.AreaOpenForBilling(false, held), W, def.Id + (shuttle ? " runs with no counted run: billed in full (r117)" : " held: billed NoOpenRun with no counted run"));
                 Eq(true, LiftClosedRule.AreaOpenForBilling(true, LiftClosedRule.ClosedForLift(false, def)), W, def.Id + " billed as open with an open run");
-                Eq(0.25f, LiftClosedRule.NoOpenRunShare(def), W, def.Id + " held share 25 % (r117: the tram's half share is gone)");
+                Eq(0.1f, LiftClosedRule.NoOpenRunShare(def), W, def.Id + " held share 10 %");
             }
-            Eq(0.25f, LiftClosedRule.NoOpenRunShare(null), W, "an untyped row's no-open-run share is 25 %");
+            Eq(0.1f, LiftClosedRule.NoOpenRunShare(null), W, "an untyped row's no-open-run share is 10 %");
             if (tram != null)
             {
                 // A 2,233 m tram: 5,500 + 2,250/km = 10,524.25 full. off-season it runs for sightseers, so the bill stays full
@@ -128,11 +128,11 @@ namespace LiftBatch
                 Check(Math.Abs(off - 10524.25f) < 0.01f, W, "tram 2,233 m off-season bill " + off + " (in full: it runs, r117)");
                 // The night hold (LiftHoursRules.OutOfHours) is no billing input: a season day with a counted run bills in full by night
                 Check(LiftClosedRule.AreaOpenForBilling(true, false), W, "a lift held for the night in a season day bills in full (unchanged)");
-                // The control: a held Loop lift of the same rates and length bills a quarter
+                // The control: a held Loop lift of the same rates and length bills a tenth
                 LiftTypeDef loop0 = SkiCatalog.LiftByIndex(0);
                 float held0 = SkiMoneyRules.LiftRate(SkiMoneyRules.LiftUpkeepBillingOf(true, LiftClosedRule.AreaOpenForBilling(false, LiftClosedRule.ClosedForLift(true, loop0))),
                                                      2233f, tram.FixedPerMonth, tram.PerKmPerMonth, LiftClosedRule.NoOpenRunShare(loop0));
-                Check(Math.Abs(held0 - 2631.0625f) < 0.01f, W, "a held lift at the tram's rates bills a quarter: " + held0);
+                Check(Math.Abs(held0 - 1052.425f) < 0.01f, W, "a held lift at the tram's rates bills a tenth: " + held0);
             }
             Check(LiftClosedRule.HoldsWhenClosed(null) && LiftClosedRule.ClosedForLift(true, null), W,
                   "an untyped row keeps the hold (as before)");

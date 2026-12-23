@@ -25,7 +25,7 @@ namespace SkiResortMod.Systems
         internal struct AreaAnswer
         {
             public int Sheds, Groomers, PumpHouses, Pumps;         // the working ones
-            public int ShedsOff, PumpHousesOff;                    // switched off or without power
+            public int ShedsOff, PumpHousesOff;                    // switched off or without power (not the ones the resort closed)
             public float GroomNeedHa, GroomDoneHa;                 // per night, a trail that skips nights counted at its share of nights
             public float TonightHa;                                // what the groomers do tonight
             public int TonightTrails, TonightMissed;               // tonight's trails groomed in full, and the others whose turn it is
@@ -117,6 +117,7 @@ namespace SkiResortMod.Systems
         {
             public Entity Building, Gate;
             public bool Shed, On, Destroyed;
+            public bool Resting;          // closed by the resort off-season
             public int Count;
         }
 
@@ -136,11 +137,73 @@ namespace SkiResortMod.Systems
                 return m_UnitVersion;
             }
             foreach (Unit u in m_Units)
-                into.Add(new UnitAnswer { Building = u.Building, Gate = u.Gate, Shed = u.Shed, On = u.On, Count = u.Count });
+                into.Add(new UnitAnswer { Building = u.Building, Gate = u.Gate, Shed = u.Shed, On = u.On, Resting = u.Resting, Count = u.Count });
             foreach (Unit u in m_Ruins)
                 into.Add(new UnitAnswer { Building = u.Building, Gate = u.Gate, Shed = u.Shed, Destroyed = true, Count = u.Count });
             return m_UnitVersion;
         }
+
+        /// <summary>The standing sheds and pump houses with their ski area, appended to the caller's lists. No building is read again: the
+        /// list is the last poll's.</summary>
+        internal void AppendUnits(List<Entity> buildings, List<Entity> gates, List<OffSeasonRules.CloseKind> kinds)
+        {
+            if (!m_Game || m_Disabled)
+                return;
+            foreach (Unit u in m_Units)
+            {
+                buildings.Add(u.Building);
+                gates.Add(u.Gate);
+                kinds.Add(u.Shed ? OffSeasonRules.CloseKind.GroomingShed : OffSeasonRules.CloseKind.PumpHouse);
+            }
+        }
+
+        /// <summary>There is work for an area's buildings of one kind, from the last snow pass: snow guns that want water, or a trail that
+        /// asks for a groomer with snow enough for one. The caller adds the calendar (OffSeasonRules.WorkSeason). During the free season
+        /// of an older city the guns need no pump house, so nothing is measured and the calendar alone decides.</summary>
+        internal bool HasWork(Entity gate, OffSeasonRules.CloseKind kind)
+        {
+            if (!m_Game || m_Disabled || !m_InForce)
+                return true;
+            return m_Areas.TryGetValue(gate, out Area a) && (kind == OffSeasonRules.CloseKind.PumpHouse ? a.WantM2 > 0f : a.SnowToGroom);
+        }
+
+        /// <summary>What missed grooming costs a ski area in guests (GroomDemandRules), as the ski-day chance takes it. <paramref name="runs"/>:
+        /// its trails. 1 while nothing is judged: the free season, before the trails have their ratings, and until a shed that the resort closed
+        /// off-season is open again. <paramref name="costs"/>, when given, gets the open trails that cost guests, the dearest first. Reads
+        /// the last poll's plan, never the buildings.</summary>
+        internal double GroomDemandOf(Entity gate, List<Entity> runs, List<Entity> costs = null)
+        {
+            costs?.Clear();
+            if (!InForce || !m_Rated || !m_Areas.TryGetValue(gate, out Area a) || a.Plan == null || (a.Sheds.Count == 0 && a.ShedsResting > 0))
+                return 1.0;
+            var mean = new GroomDemandRules.Mean();
+            m_CostOf.Clear();
+            foreach (Entity run in runs)
+            {
+                if (!m_Attractiveness.TryGetRunScore(run, out SkiResortAttractivenessSystem.RunScoreView view) || !view.Part.Counted)
+                    continue;
+                float factor = 1f;
+                if (m_Facts.TryGetValue(run, out TrailFacts t) && t.Index >= 0 && t.Area == a && t.Index < a.Plan.Share.Length)
+                {
+                    GroomTrail g = a.Facts[t.Index];
+                    factor = GroomDemandRules.TrailFactor(g.NeedsGroomer, g.IntervalDays, a.Plan.Share[t.Index]);
+                }
+                mean.Add(view.Part.Value, factor);
+                if (costs != null && factor < 1f && view.Part.Value > 0.0)
+                    m_CostOf.Add((run, view.Part.Value * (1f - factor)));
+            }
+            if (costs != null)
+            {
+                m_CostOf.Sort(s_Dearest);
+                foreach ((Entity run, double _) in m_CostOf)
+                    costs.Add(run);
+            }
+            return mean.Factor;
+        }
+
+        private readonly List<(Entity run, double cost)> m_CostOf = new List<(Entity, double)>();
+        private static readonly Comparison<(Entity run, double cost)> s_Dearest = (x, y) =>
+            x.cost != y.cost ? y.cost.CompareTo(x.cost) : x.run.Index.CompareTo(y.run.Index);
 
         /// <summary>Every trail has its rating: a plan is tonight's plan. False just after a load.</summary>
         internal bool Rated => m_Rated;
@@ -187,7 +250,7 @@ namespace SkiResortMod.Systems
             if (!m_Rated || !TryGroom(trail, out GroomAnswer g) || !g.Limited || g.IntervalDays <= 0)
                 return RunGroomWhy.None;
             Area a = m_Facts[trail].Area;
-            RunGroomWhy why = HubRules.GroomWhyOf(a.Sheds.Count, a.ShedsOff, g.Share);
+            RunGroomWhy why = HubRules.GroomWhyOf(a.Sheds.Count, a.ShedsOff, g.Share, a.ShedsResting);
             pct = why == RunGroomWhy.None ? 100 : why == RunGroomWhy.Partly ? math.clamp((int)math.round(g.Share * 100f), 1, 99) : 0;
             return why;
         }
@@ -200,7 +263,7 @@ namespace SkiResortMod.Systems
             if (!InForce || !m_Facts.TryGetValue(trail, out TrailFacts t))
                 return PumpSupply.Enough;
             Area a = t.Area;
-            PumpSupply supply = HubRules.PumpSupplyOf(a.PumpHouses, a.PumpHousesOff, model.WantAreaM2 > 0f, model.GunShare);
+            PumpSupply supply = HubRules.PumpSupplyOf(a.PumpHouses, a.PumpHousesOff, model.WantAreaM2 > 0f, model.GunShare, a.PumpHousesResting);
             int i = supply == PumpSupply.Short ? a.GunTrails.IndexOf(trail) : -1;
             if (i >= 0)
                 place = a.Waits[i];

@@ -576,7 +576,7 @@ namespace ResortBatch
             check(SkiMoneyRules.LiftFullRate(3000f, 11000f, 4500f) == 24500f, w,
                   "LiftFullRate(3000, 11000, 4500) " + SkiMoneyRules.LiftFullRate(3000f, 11000f, 4500f));
             check(SkiMoneyRules.LiftRate(Billing.Full, 3000f, 11000f, 4500f) == 24500f, w, "LiftRate(Full, 3000, 11000, 4500)");
-            check(SkiMoneyRules.LiftRate(Billing.NoOpenRun, 2000f, 8000f, 3000f) == 3500f, w, "LiftRate(NoOpenRun, 2000, 8000, 3000)");
+            check(SkiMoneyRules.LiftRate(Billing.NoOpenRun, 2000f, 8000f, 3000f) == 1400f, w, "LiftRate(NoOpenRun, 2000, 8000, 3000)");
             // The share argument. Unfinished keeps 25 %. A bad share reads 25 %.
             check(SkiMoneyRules.LiftRate(Billing.NoOpenRun, 2233f, 11000f, 4500f, 0.5f) == 10524.25f, w,
                   "a share of 0.5 at 2,233 m: 10,524.25 (half of 21,048.5) " +
@@ -586,8 +586,8 @@ namespace ResortBatch
             check(SkiMoneyRules.LiftRate(Billing.Full, 2233f, 11000f, 4500f, 0.5f) == 21048.5f, w, "Full ignores the share");
             check(SkiMoneyRules.LiftRate(Billing.NoOpenRun, 2000f, 8000f, 3000f, float.NaN) == 3500f &&
                   SkiMoneyRules.LiftRate(Billing.NoOpenRun, 2000f, 8000f, 3000f, 1.5f) == 3500f &&
-                  SkiMoneyRules.LiftRate(Billing.NoOpenRun, 2000f, 8000f, 3000f, 0.25f) == SkiMoneyRules.LiftRate(Billing.NoOpenRun, 2000f, 8000f, 3000f),
-                  w, "a share that is NaN or outside 0..1 reads 25 %; 0.25 = the four-argument overload");
+                  SkiMoneyRules.LiftRate(Billing.NoOpenRun, 2000f, 8000f, 3000f, 0.1f) == SkiMoneyRules.LiftRate(Billing.NoOpenRun, 2000f, 8000f, 3000f),
+                  w, "a share that is NaN or outside 0..1 reads 25 %; 0.1 = the four-argument overload");
             check(SkiMoneyRules.LiftFullRate(float.NaN, 5000f, 2000f) == 5000f && SkiMoneyRules.LiftFullRate(-5f, 5000f, 2000f) == 5000f,
                   w, "a non-finite or negative length counts as 0 m");
             check(SkiMoneyRules.LiftFullRate(1000f, float.NaN, -2000f) == 0f, w, "non-finite / negative rate parts read 0");
@@ -765,6 +765,7 @@ namespace ResortBatch
             check(SkiMoneyRules.LiftFixedPerMonth == 1250f, w, "LiftFixedPerMonth " + SkiMoneyRules.LiftFixedPerMonth);
             check(SkiMoneyRules.LiftPerKmPerMonth == 500f, w, "LiftPerKmPerMonth " + SkiMoneyRules.LiftPerKmPerMonth);
             check(SkiMoneyRules.LiftReducedShare == 0.25f, w, "LiftReducedShare " + SkiMoneyRules.LiftReducedShare);
+            check(SkiMoneyRules.LiftClosedShare == 0.1f, w, "LiftClosedShare " + SkiMoneyRules.LiftClosedShare);
             check(SkiMoneyRules.TicketPriceDefault == 100, w, "TicketPriceDefault " + SkiMoneyRules.TicketPriceDefault + " (100 since post-release round 1; 80 before, 60 before that)");
             check(SkiMoneyRules.TicketPriceMax == 200, w, "TicketPriceMax " + SkiMoneyRules.TicketPriceMax);
             check(SkiMoneyRules.TicketPriceStep == 5, w, "TicketPriceStep " + SkiMoneyRules.TicketPriceStep);
@@ -803,12 +804,12 @@ namespace ResortBatch
                   "LiftRate(Unfinished, 991) " + SkiMoneyRules.LiftRate(Billing.Unfinished, 991f));
             check(SkiMoneyRules.LiftRate(Billing.NoPower, 2281f) == 597.625f, w,
                   "LiftRate(NoPower, 2281) " + SkiMoneyRules.LiftRate(Billing.NoPower, 2281f));
-            // NoOpenRun bills the reduced share like the other non-Full billings.
-            check(SkiMoneyRules.LiftRate(Billing.NoOpenRun, 1000f) == 437.5f, w,
+            // NoOpenRun bills a tenth, as a closed building.
+            check(SkiMoneyRules.LiftRate(Billing.NoOpenRun, 1000f) == 175f, w,
                   "LiftRate(NoOpenRun, 1000) " + SkiMoneyRules.LiftRate(Billing.NoOpenRun, 1000f));
-            check(SkiMoneyRules.LiftRate(Billing.NoOpenRun, 2281f) == 597.625f, w,
+            check(SkiMoneyRules.LiftRate(Billing.NoOpenRun, 2281f) == 239.05f, w,
                   "LiftRate(NoOpenRun, 2281) " + SkiMoneyRules.LiftRate(Billing.NoOpenRun, 2281f));
-            check(SkiMoneyRules.LiftRate(Billing.NoOpenRun, 0f) == 312.5f, w,
+            check(SkiMoneyRules.LiftRate(Billing.NoOpenRun, 0f) == 125f, w,
                   "LiftRate(NoOpenRun, 0) " + SkiMoneyRules.LiftRate(Billing.NoOpenRun, 0f));
 
             check(SkiMoneyRules.LiftOperating(true, true), w, "LiftOperating(complete, powered)");

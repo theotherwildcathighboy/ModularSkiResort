@@ -34,7 +34,7 @@ namespace EconomyModel
             Resort large = Resort.All.First(r => r.Id == "large"), medium = Resort.All.First(r => r.Id == "medium");
 #if RULES_113
             SnowYear s = SnowYear.Run(large, normal, 47.26, 0, 0, true);
-            Year y = Money.Of(large, s, TestCity, new Policy(), 0, 0);
+            Year y = Money.Of(large, s, TestCity, Policy.Before("1.1.3"), 0, 0);
             foreach ((int month, int open, double lift, double run, double buildings, double wages) in City)
             {
                 int m = month - 1;
@@ -43,7 +43,7 @@ namespace EconomyModel
             // December 57 and January 217 guests, income 18,855 and 73,046 (winter-run-fixed, the lodge road repaired)
             Row("CHECK-GUESTS", "city", "57", "217", F(y.Guests[11]), F(y.Guests[0]), F(73046.0 / 217.0), F(y.Income(0) / y.Guests[0]), F(18855.0 / 57.0), F(y.Income(11) / y.Guests[11]));
             SnowYear c = SnowYear.Run(medium, corwen, 47.0, 0, 0, true);
-            Year cy = Money.Of(medium, c, new City { Residents = 0.25, Ticket = 80 }, new Policy(), 0, 0);
+            Year cy = Money.Of(medium, c, new City { Residents = 0.25, Ticket = 80 }, Policy.Before("1.1.3"), 0, 0);
             for (int k = 0; k < 12; k++)
             {
                 int m = (7 + k) % 12;

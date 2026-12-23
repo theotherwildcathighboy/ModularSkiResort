@@ -17,4 +17,38 @@ The upkeep part cannot be halved honestly, for two reasons:
 - The selected building's Upkeep section applies usage only to non-money resources (`UpkeepSection.cs:183-198` vs :206-211).
   A halved budget line would therefore show the full amount.
 
-Upkeep stays full. Vanilla's Inactive (upkeep x0.1 and no wage: `CityServiceBudgetSystem.cs:396-411`) remains the player's deep cut.
+Upkeep stays full. Vanilla's Inactive (upkeep x0.1 and no wage: `CityServiceBudgetSystem.cs:396-411`) is the deep cut: the resort uses it
+for the closed months, the player whenever he likes.
+
+## Two clocks
+
+| Clock | True when | Effect |
+| --- | --- | --- |
+| Season (`Step` with `StaysInSeason`) | 12 hours without an open run, but not while the season it opened in still runs | Half staff, and the buildings close |
+| Waiting (`Step` alone) | 12 hours without an open run | Half staff only |
+
+Both go back one hour after a run opens. So a thaw in January halves the staff and closes nothing. A trail that opens and closes with
+the weather moves nothing: every open hour starts the 12 hours again.
+
+After a load the season clock takes the saved state. The waiting clock cannot know how long the runs were closed: it starts at the load,
+except when the saved staff reads half (`ReadsHalf`, `WaitingAtLoad`). So a load neither lays off nor hires.
+
+## Which building rests when
+
+`ServiceActionOf` decides for the buildings that serve only skiing. Lodges and the school keep `CloseActionOf`.
+
+| Building | Closes | Opens |
+| --- | --- | --- |
+| Lodge, Ski School | The area turns off-season | The area is back in season |
+| Bus depot | As a lodge | As a lodge. It stays open in an area whose tram runs in summer |
+| Grooming shed | Off-season, outside the guns' season and the open season | There is snow to groom, or the area is back in season |
+| Pump house | Off-season, outside the guns' season | Its guns want water, or the area is back in season |
+| Ski Patrol | Never (`IsSeasonal`) | |
+
+- The pump house must open before the trails do: without its water no trail would reach its bar.
+- A close happens on the edge only (`RestDue`). So a building that the player switched on in summer stays on, and one that the player
+  switched off is never opened: it has no `CloseMarker`.
+- After a load the edge is unknown. The buildings close only when no building of the area carries the marker (a save from before the
+  rule). Otherwise the open ones are the player's. One case stays open. When the player
+  switches on the only closed building of an area, no marker is left there. That building closes once more after a load.
+- A shed or a depot built off-season stays on until the next close.

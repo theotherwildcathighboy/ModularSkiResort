@@ -16,6 +16,8 @@ namespace SkiResortMod.Systems
         public const float LiftFixedPerMonth = SkiCatalog.FixedGrip.FixedPerMonth;
         public const float LiftPerKmPerMonth = SkiCatalog.FixedGrip.PerKmPerMonth;
         public const float LiftReducedShare = 0.25f;
+        /// <summary>A held lift whose ski area has no open trail pays this part of its rate: a tenth, as a closed building does.</summary>
+        public const float LiftClosedShare = 0.1f;
         public const int TicketPriceDefault = 100; // the ski-day price factor at 100 is 0.7 (residents and tourists alike; only a season pass holder skips it)
         public const int TicketPriceMax = 200;
         public const int TicketPriceStep = 5;
@@ -30,7 +32,7 @@ namespace SkiResortMod.Systems
         public static bool LiftOperating(bool complete, bool powered) => complete && powered;
 
         /// <summary>Precedence: unfinished, then no power, then no counted run in the lift's ski area (areaRunOpen from LiftAreaRunOpen).
-        /// Any billing but Full bills LiftReducedShare.</summary>
+        /// Any billing but Full bills LiftReducedShare, NoOpenRun LiftClosedShare.</summary>
         public static LiftBilling LiftBillingOf(bool complete, bool powered, bool areaRunOpen)
             => !complete ? LiftBilling.Unfinished : !powered ? LiftBilling.NoPower
                : areaRunOpen ? LiftBilling.Full : LiftBilling.NoOpenRun;
@@ -40,12 +42,13 @@ namespace SkiResortMod.Systems
         public static LiftBilling LiftUpkeepBillingOf(bool complete, bool areaRunOpen)
             => LiftBillingOf(complete, true, areaRunOpen);
 
-        /// <summary>The lift charge's billing: a lift bills in full only while it can run. Unfinished; else NoPower once it has had no power
-        /// past the debounce (<paramref name="noPowerHeld"/>, LiftClosedRule.NoPowerHeld); else NoOpenRun while held for the season
-        /// (<paramref name="areaOpenForBilling"/> false, LiftClosedRule.AreaOpenForBilling); else Full. Every reduced billing bills
-        /// LiftReducedShare (25 %). A power blip shorter than the debounce keeps the full rate.</summary>
+        /// <summary>The lift charge's billing: a lift bills in full only while it can run. Unfinished; else NoOpenRun while held for its
+        /// closed ski area (<paramref name="areaOpenForBilling"/> false, LiftClosedRule.AreaOpenForBilling: the lowest rate, so a missing
+        /// power line never makes a closed lift dearer); else NoPower once it has had no power past the debounce
+        /// (<paramref name="noPowerHeld"/>, LiftClosedRule.NoPowerHeld); else Full. A power blip shorter than the debounce keeps the full
+        /// rate.</summary>
         public static LiftBilling LiftChargeBillingOf(bool complete, bool noPowerHeld, bool areaOpenForBilling)
-            => LiftBillingOf(complete, !noPowerHeld, areaOpenForBilling);
+            => complete && !areaOpenForBilling ? LiftBilling.NoOpenRun : LiftBillingOf(complete, !noPowerHeld, true);
 
         /// <summary>The lift's ski area has a counted run, for billing. Unknown reads true (full rate): not linked, no score yet, or the
         /// area's first score after a load still held.</summary>
@@ -70,10 +73,10 @@ namespace SkiResortMod.Systems
             return fixedPart + perKm * m / 1000f;
         }
 
-        /// <summary>LiftRate with the lift type's two rate numbers. Any billing but Full bills LiftReducedShare (global policy) of the
-        /// full rate.</summary>
+        /// <summary>LiftRate with the lift type's two rate numbers. NoOpenRun bills LiftClosedShare of the full rate, every other
+        /// billing but Full LiftReducedShare.</summary>
         public static float LiftRate(LiftBilling billing, float lengthM, float fixedPerMonth, float perKmPerMonth)
-            => LiftRate(billing, lengthM, fixedPerMonth, perKmPerMonth, LiftReducedShare);
+            => LiftRate(billing, lengthM, fixedPerMonth, perKmPerMonth, LiftClosedShare);
 
         /// <summary>LiftRate with the type's share for NoOpenRun (<paramref name="noOpenRunShare"/>, LiftClosedRule.NoOpenRunShare).
         /// Unfinished and NoPower keep LiftReducedShare. A share that is not finite or not in 0..1 reads LiftReducedShare.</summary>

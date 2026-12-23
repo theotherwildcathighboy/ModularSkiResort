@@ -1,10 +1,10 @@
-// OffSeasonRules - the pure rules of the off-season half staffing. Linked into tests/BuildingBatch and TrailBatch.
-// A ski area is off-season once its released score has counted no open run for HoldToOffFrames (12 game hours), in season again once a run
-// has counted for HoldToOnFrames (one game hour). One that has opened this season (SkiSeasonOpened) stays in season until the calendar's
-// open season ends (SnowGunPlumeRules.InOpenSeason): a thaw closes the trails, never the resort. While off-season and the setting is on,
-// each lodge and the ski school keeps HalfJobs(full) workplaces, plus the hut's and the summit lodge's on the Welcome Sign. Patrol stays
-// full (rescue is a year-round job). Not linked / no score yet / score held: in season. Staff is halved, upkeep is not. With OffSeasonCloseLodges on, the same buildings are deactivated when the area
-// turns off-season (vanilla's Inactive: upkeep x0.1, no wages) and the ones this mod deactivated are activated in season (CloseActionOf).
+// OffSeasonRules - the pure rules of the off-season: half staff, and which buildings close. Linked into tests/BuildingBatch and TrailBatch.
+// Off-season (Step): no open run counted for HoldToOffFrames, back one HoldToOnFrames after a run counts. An area that has opened stays in
+// season until the calendar's open season ends (StaysInSeason): a thaw closes the trails, never the resort. No score yet: in season.
+// Half staff (HalfJobs) for lodges and the school while off-season, and while an area in season waits for snow for HoldToOffFrames.
+// Patrol stays full (rescue is a year-round job). Staff is halved, upkeep is not.
+// Closing: vanilla's Inactive (upkeep x0.1, no wages). CloseActionOf for lodges and the school, ServiceActionOf for the bus depot, the
+// grooming sheds and the pump houses.
 // Engine notes: EngineNotes/OffSeasonRules.md
 
 using System;
@@ -61,6 +61,18 @@ namespace SkiResortMod.Systems
             }
             return s.Off;
         }
+
+        /// <summary>The first look of a load at an area's waiting state (no open run for HoldToOffFrames, whatever the season: Step without
+        /// staysInSeason keeps it from then on). The hours it had waited are not saved, but its staff is: with
+        /// <paramref name="savedHalf"/> (ReadsHalf on one of its buildings) it was waiting already, else the 12 hours start now. So a
+        /// load in a short thaw lays nobody off.</summary>
+        public static OffSeasonState WaitingAtLoad(bool noOpenRun, bool savedHalf, uint nowFrame) => new OffSeasonState
+        {
+            Known = true, Off = noOpenRun && savedHalf, Pending = noOpenRun && !savedHalf, PendingSince = nowFrame,
+        };
+
+        /// <summary>A saved building runs on part of its workplaces (0 = its jobs ride on the carrier: that tells nothing).</summary>
+        public static bool ReadsHalf(int workplaces, int full) => workplaces > 0 && workplaces < full;
 
         /// <summary>SkiSeasonOpened.m_OpenKey of an area that has not opened in any season this mod saw.</summary>
         public const int NeverOpened = int.MinValue;
@@ -166,7 +178,44 @@ namespace SkiResortMod.Systems
             return CloseActionOf(enabled, linked, areaKnown, areaOff, closeDue, inactive, closedByResort);
         }
 
-        /// <summary>A Close of a building that may serve a tram (<paramref name="mayServeTram"/>: a lodge, not the school) waits while the
+        /// <summary>The resort's buildings that close off-season. A ski patrol keeps its staff all year and is none of them (None).</summary>
+        public enum CloseKind : byte { None = 0, Lodge = 1, School = 2, Depot = 3, GroomingShed = 4, PumpHouse = 5 }
+
+        /// <summary>The calendar months in which a building may have work with no trail open: the snow guns' season for a pump house, that
+        /// one or the open season for a grooming shed (it grooms the snow before the first trail opens). Never for the others.</summary>
+        public static bool WorkSeason(CloseKind kind, bool gunSeason, bool openSeason) =>
+            kind == CloseKind.PumpHouse ? gunSeason : kind == CloseKind.GroomingShed && (gunSeason || openSeason);
+
+        /// <summary>Whether one kind of building of an area rests (RestDue).</summary>
+        public struct RestState
+        {
+            public bool Known, Rests;
+        }
+
+        /// <summary>A close is due for the depot, the sheds or the pump houses of an area: they just began to rest (the area is off-season
+        /// outside WorkSeason). At the first look of a load it is due only if the save holds no building of the area that the resort closed
+        /// (<paramref name="closedInSave"/>). If it holds one, this rest began before the save, and a building that is on was switched on by
+        /// the player (or built since).</summary>
+        public static bool RestDue(ref RestState s, bool rests, bool closedInSave)
+        {
+            bool due = rests && (s.Known ? !s.Rests : !closedInSave);
+            s.Known = true;
+            s.Rests = rests;
+            return due;
+        }
+
+        /// <summary>CloseActionOf for the depot, a grooming shed and a pump house. <paramref name="workSeason"/>: WorkSeason, in which
+        /// nothing closes. <paramref name="work"/>: there is something to do now (snow guns want water, a trail has snow to groom): in
+        /// the work season it opens a building the resort closed, before the first trail opens. It stays open until the next rest
+        /// begins. <paramref name="servesTram"/>: the coach of an area whose tram takes summer sightseers.</summary>
+        public static CloseAction ServiceActionOf(bool enabled, bool linked, bool areaKnown, bool areaOff, bool workSeason, bool work, bool closeDue,
+            bool inactive, bool closedByResort, bool servesTram)
+        {
+            bool off = areaOff && !(closedByResort ? workSeason && work : workSeason);
+            return CloseActionOf(enabled, linked, areaKnown, off, closeDue, inactive, closedByResort, servesTram);
+        }
+
+        /// <summary>A Close of a building that may serve a tram (<paramref name="mayServeTram"/>: a lodge or the bus depot) waits while the
         /// tram lodges are not known yet (<paramref name="tramKnown"/>: the lift charge's first snapshot of the load with the lift census
         /// built and the resort links ready, SkiLiftChargeSystem.TramLodgesKnown). Before that servesTram reads false for every lodge, so
         /// the first poll after a load would close the tram's own lodges and the next snapshot would open them again (the attraction

@@ -196,8 +196,8 @@ namespace ResortBatch
                "OFF rate = LiftFullRate(1000, the type's FixedPerMonth, PerKmPerMonth), not 25 %");
             Eq(def.FixedPerMonth + def.PerKmPerMonth, full, w4, "the full rate at 1 km = fixed + per km");
             Eq(SkiMoneyRules.LiftBilling.NoOpenRun, bOff0, w4, "OFF, its area with no counted run: NoOpenRun (kept reduction)");
-            Eq(SkiMoneyRules.LiftReducedShare * full, SkiMoneyRules.LiftRate(bOff0, LineLengthM, def.FixedPerMonth, def.PerKmPerMonth),
-               w4, "NoOpenRun bills 25 %");
+            Eq(SkiMoneyRules.LiftClosedShare * full, SkiMoneyRules.LiftRate(bOff0, LineLengthM, def.FixedPerMonth, def.PerKmPerMonth),
+               w4, "NoOpenRun bills 10 %");
             Check(!SkiMoneyRules.LiftOperating(true, LiftServedRule.IsPowered(LiftPower.NoPower)), w4, "OFF: not operating (Operating count keeps power)");
 
             // UP-5 tickets

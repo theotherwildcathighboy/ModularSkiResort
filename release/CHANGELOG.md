@@ -52,6 +52,12 @@ Notes...
 - Guests walk to the lodge door before they turn into skiers. They no longer vanish on the way.
 - Guests without a family ride the gondola and the tram back down when no trail is open at the top. The lift runs until the last of them is down. Chairlifts carry nobody down.
 - Each trail is groomed after it closes, never while it is open. In long winter nights trails were groomed twice. Now it is once.
+- Guests notice missed grooming. A trail groomed every 2nd night draws 5 % fewer guests, every 4th night 15 %, and one that is never groomed 25 %. The hub shows how many guests this costs and on which trails. Natural trails do not count.
+
+**Costs with no open trail:**
+- Closed months cost less. The Ski Bus Depot, grooming sheds and pump houses now close with the lodges and cost a tenth of their upkeep. They open again by themselves. A building you switch on or off yourself stays that way.
+- A lift with no open trail in its ski area costs a tenth of its upkeep, not a quarter.
+- When a long thaw closes every trail, lodges stay open with half their staff. All staff return an hour after a trail opens.
 
 ## 1.1.3 (PDX version 10, 2026-12-22)
 

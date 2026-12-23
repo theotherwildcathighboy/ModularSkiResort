@@ -345,8 +345,8 @@ namespace ResortBatch
             }
         }
 
-        /// <summary>CG-T8: an unpowered lift of every type stops, has no capacity and serves no run. Power never lowers its upkeep. Its
-        /// power is its base station's. The four tooltips keep the 25-word rule. The two money tips may not grow.</summary>
+        /// <summary>CG-T8: an unpowered lift of every type stops, has no capacity and serves no run. It pays a quarter, or a tenth
+        /// while its ski area has no open trail (SkiMoneyRules.LiftChargeBillingOf). Its power is its base station's. The four tooltips keep the 25-word rule. The two money tips may not grow.</summary>
         private static void UnpoweredTexts(Dictionary<string, string> loc, string w, string capKey, string totalKey)
         {
             const string tileKey = "SkiResort.Hub.TILE_TIP[Lifts]";
@@ -385,7 +385,7 @@ namespace ResortBatch
                 int words = Words(text);
                 Check(words <= 25, w, key + " has " + words + " words (25 or fewer: skeptic MUST-3, LocaleEN.cs:26-31)");
             }
-            // (e) the money tips: power is not a reduction any more.
+            // (e) the money tips: a quarter unfinished or without power, a tenth with no open trail.
             foreach (string key in moneyKeys)
             {
                 if (!Check(loc.TryGetValue(key, out string money), w, key + " not found as a single-line entry"))
@@ -395,14 +395,14 @@ namespace ResortBatch
                 {
                     int end = money.IndexOf('.', q);
                     string clause = end < 0 ? money.Substring(q) : money.Substring(q, end - q);
-                    Check(!Has(clause, "power"), w, key + ": the reduced clause \"" + clause + "\" names power (ruling 2: full upkeep regardless of power)");
+                    Check(Has(clause, "without power") && Has(clause, "a tenth while no trail is open"), w,
+                          key + ": the reduced clause \"" + clause + "\" is not what LiftChargeBillingOf bills");
                 }
-                Check(Has(money, "in full") && Has(money, "power"), w,
-                      key + " = \"" + money + "\" does not say a lift without power pays in full (ruling 2)");
+                Check(!Has(money, "even without power"), w, key + " = \"" + money + "\" says a lift without power pays in full");
             }
-            // (f) the NoPower reason line: never power
+            // (f) the NoPower reason line: its cause, and no share (it can be either one)
             if (Check(loc.TryGetValue(reducedKey, out string reduced), w, reducedKey + " not found as a single-line entry"))
-                Check(!Has(reduced, "power"), w, reducedKey + " = \"" + reduced + "\" blames power: a No power row is billed reduced only for NoOpenRun now");
+                Check(Has(reduced, "power") && !Has(reduced, "quarter") && !Has(reduced, "tenth"), w, reducedKey + " = \"" + reduced + "\" must name the power and no share");
             // (g) the two money tips are exempt from the 25-word rule (live figures) but may not grow
             int[] moneyCaps = { 42, 44 };
             for (int i = 0; i < moneyKeys.Length; i++)

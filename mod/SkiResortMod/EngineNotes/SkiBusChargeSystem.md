@@ -50,6 +50,10 @@ An exception disables the bill until the next load and clears the per-sign rates
 Ski days off or disarmed: `CopyDepots` is empty, so there is no bill. A depot with `NoHillLodge` or `NoRoad` bills nothing and raises
 the hub's own rows (`DepotNoHillLodge`, `DepotNoRoad`).
 
+Off-season the depot closes with the lodges (`OffSeasonRules.ServiceActionOf`): a tenth of its upkeep, and no coach drives, so no bill.
+The coach had no bill in those months before either, because the hill lodges were closed. An area whose tram runs in summer keeps its
+lodge, its depot and its coach at the full rate.
+
 ## Save
 
 `SkiResortLedger.Month.BusCharged` is in the month in progress (`SkiResortMonthInProgress` v2, 150 bytes, SaveLayouts). A closed

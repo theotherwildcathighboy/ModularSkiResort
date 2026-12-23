@@ -111,7 +111,7 @@ namespace LiftBatch
             }
             float with = Bill(true), without = Bill(false);
             check(Math.Abs(with - 10524.25f) < 0.01f, W, "a summer tram with its lodge bills " + with + ", not in full");
-            check(Math.Abs(without - 0.25f * 10524.25f) < 0.01f, W, "a summer tram with no lodge bills " + without + ", not 25 %");
+            check(Math.Abs(without - 0.1f * 10524.25f) < 0.01f, W, "a summer tram with no lodge bills " + without + ", not 10 %");
             check(LiftServedRule.Carries(true, LiftPower.Powered, LiftClosedRule.ClosedForLift(true, tram, true)) &&
                   !LiftServedRule.Carries(true, LiftPower.Powered, LiftClosedRule.ClosedForLift(true, tram, false)), W,
                   "the summer tram's loop gate does not follow its intake");
@@ -129,8 +129,8 @@ namespace LiftBatch
             const SkiMoneyRules.LiftBilling Full = SkiMoneyRules.LiftBilling.Full, NoPower = SkiMoneyRules.LiftBilling.NoPower,
                 NoOpenRun = SkiMoneyRules.LiftBilling.NoOpenRun, Unfinished = SkiMoneyRules.LiftBilling.Unfinished;
             check(SkiMoneyRules.LiftChargeBillingOf(true, false, true) == Full, W, "a running lift does not bill in full");
-            check(SkiMoneyRules.LiftChargeBillingOf(true, true, true) == NoPower && SkiMoneyRules.LiftChargeBillingOf(true, true, false) == NoPower, W,
-                  "a lift without power does not bill NoPower");
+            check(SkiMoneyRules.LiftChargeBillingOf(true, true, true) == NoPower && SkiMoneyRules.LiftChargeBillingOf(true, true, false) == NoOpenRun, W,
+                  "a lift without power does not bill NoPower, or pays more than its neighbors while the ski area is closed");
             check(SkiMoneyRules.LiftChargeBillingOf(true, false, false) == NoOpenRun, W, "a season-held lift does not bill NoOpenRun");
             check(SkiMoneyRules.LiftChargeBillingOf(false, true, true) == Unfinished && SkiMoneyRules.LiftChargeBillingOf(false, false, false) == Unfinished, W,
                   "an unfinished lift does not bill Unfinished");
@@ -173,7 +173,7 @@ namespace LiftBatch
             check(charge.Contains("SkiMoneyRules.LiftChargeBillingOf(complete, noPowerHeld, areaOpen)") &&
                   charge.Contains("LiftClosedRule.ClosedForLift(areaClosed, def, tramIntake)") && !charge.Contains("LiftUpkeepBillingOf(complete, areaOpen)"), W,
                   "the lift charge does not bill a lift that cannot run at the held share");
-            check(off.Contains("CloseActionOf(enabled, linked, known, off, linked && m_CloseDue.Contains(sign),\n                    inactive, ours, tram)"), W,
+            check(off.Contains("CloseActionOf(enabled, linked, known, off, due, isInactive, isOurs, tram)"), W,
                   "the off-season closes the tram's lodge");
         }
     }

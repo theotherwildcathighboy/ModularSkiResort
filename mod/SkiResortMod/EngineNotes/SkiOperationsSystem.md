@@ -55,6 +55,29 @@ prefabs (`SkiCatalog.Operations`).
 - During the free season the trails pay as in 1.1. A bought unit pays its upkeep then too.
 - Selling pays `SellPercent` of the price. Bulldozing a building pays nothing back for its bought units.
 
+- A building that the resort closed for the off-season (`Unit.Resting`, `OffSeasonStaffSystem.IsClosedByResort`) bills a tenth, as
+  any building that is off. Vanilla bills the building, this system its bought units (`OperationsPrices.OffShare`). The hub counts it
+  apart from one that the player switched off: its row reads Closed, and no trail blames it.
+
+## Guests
+
+Missed grooming costs guests once the buildings are needed (`GroomDemandRules`). `GroomDemandOf` gives the ski area's factor:
+
+| The trail's plan | Factor |
+| --- | --- |
+| Every night | 1.00 |
+| Every 2nd night | 0.95 |
+| Every 4th night | 0.85 |
+| Never | 0.75 |
+
+- A trail that the groomers reach only in part (`GroomShare`) lies between its plan's factor and 0.75.
+- The area's factor is the mean of its open trails, weighted by their value for the attraction (`RunPart.Value`). A closed trail and one
+  without enough snow have no value there, so they do not count. A trail that never asks for a groomer counts with 1.00.
+- The factor is 1 during the free season, before the trails have their ratings, and while the resort itself rests the sheds.
+- `SkiDaySystem` takes it once per area and hands it to `SkiDayRules.Chance`. That is the only place where it enters: after the caps, for
+  residents and tourists alike. The attraction score does not know it.
+- The hub shows the loss and the trails it comes from in the Buildings view, also for a ski area without a shed.
+
 ## The notice of the free season
 
 `GraceNotice` is on from the load until the player closes it (`SkiNoticesClosed` on the city, saved) or the buildings are needed. The
@@ -68,7 +91,9 @@ month it names is `SnowGunPlumeRules.OpenSeasonStartMonth` of the climate's wint
 | `SkiGroomerSystem` | `GetsMachine`, `Revision` |
 | Driving snowcats (`SkiGroomerSystem.Shed.cs`) | `Sheds`, `Rated`, `TryNightInput(gate, input, tours)` |
 | `SkiCoverageOverlaySystem` | `Coverage(shed, door, selected)` every frame, `LookVersion`, `CoverageOff` |
-| Hub (`SkiResortHubUISystem.Operations.cs`) | `InForce`, `GraceNotice`, `SeasonStartMonth`, `OpenSeason`, `GunSeason`, `TryArea`, `SnowOrder`, `Units`, and the player's `ChangeUnits`, `MoveSnow`, `CloseGraceNotice` |
+| Hub (`SkiResortHubUISystem.Operations.cs`) | `InForce`, `GraceNotice`, `SeasonStartMonth`, `OpenSeason`, `GunSeason`, `TryArea`, `SnowOrder`, `Units`, and the player's `ChangeUnits`, `MoveSnow`, `CloseGraceNotice`, `GroomDemandOf` |
 | `SkiResortStatsSystem` | `GroomWhyOf`, `PumpSupplyOf` (why a trail is not groomed, why its guns stand still), `Units`, `UnitUpkeepOf` |
+| `OffSeasonStaffSystem` | `AppendUnits`, `HasWork` (is there snow to groom, do the guns want water) |
+| `SkiDaySystem` | `GroomDemandOf` |
 
 The coverage colors use the new rules during the grace too: the player sees what the building will do.

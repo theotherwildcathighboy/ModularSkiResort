@@ -758,6 +758,18 @@ namespace SkiResortMod.Systems
             return Unit01(p);
         }
 
+        /// <summary>As the 11-argument Chance, times <paramref name="groomFactor"/>: what missed grooming costs
+        /// (GroomDemandRules, the area's mean over its open trails). It applies to residents and tourists, outside the caps like W and P. This
+        /// is the only place it enters. With 1 (every trail groomed as guests expect, or a city that needs no groomers yet) or a value that is
+        /// not a number in 0 to 1 it is the 11-argument Chance bit for bit.</summary>
+        public static double Chance(GuestKind who, int attraction, double distanceKm, double openShare, double powder,
+                                    int ticketPrice, int priceTolerance, double schoolFactor, double confidence, in Knobs knobs,
+                                    bool passHolder, double groomFactor)
+        {
+            double p = Chance(who, attraction, distanceKm, openShare, powder, ticketPrice, priceTolerance, schoolFactor, confidence, knobs, passHolder);
+            return groomFactor >= 0.0 && groomFactor < 1.0 ? p * groomFactor : p;
+        }
+
         /// <summary>Best area: false unless p &gt; 0. Higher p wins (no best yet = 0). A tie goes to the shorter distance, then the lower
         /// sign (EntityRef.CompareTo: Index, then Version).</summary>
         public static bool IsBetter(double p, double distanceM, EntityRef sign, double bestP, double bestDistanceM, EntityRef bestSign)

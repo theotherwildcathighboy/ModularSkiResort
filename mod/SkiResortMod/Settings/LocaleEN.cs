@@ -334,22 +334,25 @@ namespace SkiResortMod.Settings
                 // Off-season half staffing
                 {
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.OffSeasonHalfStaff)),
-                    "Half staff off-season"
+                    "Half staff with no open trail"
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.OffSeasonHalfStaff)),
-                    "Lodges and ski schools that stay open off-season keep half their staff and pay half the wages. Upkeep " +
-                    "stays. A deactivated lodge costs a tenth of its upkeep and no wages. Default on."
+                    "After half a day with no open trail in a ski area, its lodges and ski school keep half their staff. They " +
+                    "pay half the wages, also in winter. All staff return an hour after a trail opens. Upkeep stays. " +
+                    "A deactivated lodge costs a tenth of its upkeep and no wages. Default on."
                 },
                 {
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.OffSeasonCloseLodges)),
-                    "Close lodges off-season"
+                    "Close buildings off-season"
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.OffSeasonCloseLodges)),
-                    "When a ski area has had no open trail for half a day, its lodges and ski school close. They cost a tenth of " +
-                    "their upkeep and pay no wages. They open again an hour after a trail opens. A lodge that serves a tram " +
-                    "stays open. A building you switch on or off yourself stays that way. Default on."
+                    "When the season of a ski area is over, its lodges, ski school, bus depot, grooming sheds and pump houses " +
+                    "close. They cost a tenth of their upkeep and pay no wages. They open again an hour after the first trail " +
+                    "opens. A pump house opens when its snow guns start, and a grooming shed when there is snow to groom. A " +
+                    "lodge that serves a tram stays open, and so does the bus depot of that ski area. A building you switch " +
+                    "on or off yourself stays that way. Default on."
                 },
                 {
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.SeasonPassShare)),

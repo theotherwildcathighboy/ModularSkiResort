@@ -29,7 +29,7 @@ namespace EconomyModel
         {
             Row(table, Rules, r.Id, c.Id, F(lat), setup, F(g), F(p), pol.Id, F(Enumerable.Range(0, 12).Sum(m => s.OpenHours(m)) / 24.0, "0.0"), F(y.Guests.Sum()),
                 F(y.IncomeYear), F(y.Lift.Sum()), F(y.Run.Sum()), F(y.Buildings.Sum()), F(y.Ops.Sum()), F(y.Wages.Sum()), F(y.Bus.Sum()), F(y.CostYear), F(y.Net),
-                F(Money.OpsBuild(pol, g, p)), F(y.ClosedMonths), F(y.ClosedCost), F(s.GroomedShare, "0.00"), F(s.FedShare, "0.00"), F(Money.Presale(r, City)));
+                F(Money.OpsBuild(g, p)), F(y.ClosedMonths), F(y.ClosedCost), F(s.GroomedShare, "0.00"), F(s.FedShare, "0.00"), F(Money.Presale(r, City)));
         }
 
         private static void Main(string[] args)
@@ -53,7 +53,7 @@ namespace EconomyModel
                             {
                                 Year y = Money.Of(r, s, City, pol, g, p);
                                 YearRow("YEAR", r, c, lat, setup, g, p, s, y, pol);
-                                if (lat == 47.0 && (setup == "enough" || setup == "all" || setup == "none") && (pol.Id == "today" || pol.Id == "proposal"))
+                                if (lat == 47.0 && (setup == "enough" || setup == "all" || setup == "none") && (pol.Id == "before" || pol.Id == "shipped"))
                                     for (int m = 0; m < 12; m++)
                                         Row("MONTH", Rules, r.Id, c.Id, setup, pol.Id, F(m + 1), F(s.OpenHours(m)), F(y.Guests[m]), F(y.Income(m)), F(y.Lift[m]), F(y.Run[m]),
                                             F(y.Buildings[m]), F(y.Ops[m]), F(y.Wages[m]), F(y.Bus[m]), F(y.Income(m) - y.Cost(m)), F(s.Sun[m].Sunset, "0.0"));
@@ -63,11 +63,11 @@ namespace EconomyModel
                                 continue;
                             foreach (double scale in new[] { 0.5, 1.0, 1.5, 2.0 })
                                 foreach (double residents in new[] { 0.25, 0.96 })
-                                    foreach (Policy pol in Policies().Where(q => q.Id == "today" || q.Id == "proposal"))
+                                    foreach (Policy pol in Policies().Where(q => q.Id == "before" || q.Id == "shipped"))
                                     {
                                         var city = new City { GuestScale = scale, Residents = residents };
                                         Year y = Money.Of(r, s, city, pol, g, p);
-                                        Row("SENS", Rules, r.Id, c.Id, F(lat), setup, pol.Id, F(scale, "0.0"), F(residents, "0.00"), F(y.Guests.Sum()), F(y.IncomeYear), F(y.Net), F(Money.OpsBuild(pol, g, p)));
+                                        Row("SENS", Rules, r.Id, c.Id, F(lat), setup, pol.Id, F(scale, "0.0"), F(residents, "0.00"), F(y.Guests.Sum()), F(y.IncomeYear), F(y.Net), F(Money.OpsBuild(g, p)));
                                     }
                         }
             // the hours guests set out in, against a 16:30 close
@@ -97,32 +97,28 @@ namespace EconomyModel
 
         private static IEnumerable<Policy> Policies()
         {
+#if RULES_113
+            yield return Policy.Before("1.1.3");
+#else
             yield return new Policy();
-#if !RULES_113
-            double[] demand = { 1.00, 0.95, 0.85, 0.75 };   // docs OPERATIONS section 3
-            yield return new Policy { Id = "ops off", OpsClosedShare = Money.VanillaInactive };
-            yield return new Policy { Id = "demand", Demand = demand };
-            yield return new Policy { Id = "patrol off", PatrolSeasonal = true };
-            yield return new Policy { Id = "lift off", LiftClosedShare = Money.VanillaInactive };
-            yield return new Policy { Id = "bus off", BusClosedShare = Money.VanillaInactive };
-            yield return new Policy { Id = "spring", SpringEnds = true };
-            yield return new Policy { Id = "waiting", WaitingHalf = true };
-            yield return new Policy { Id = "units", GroomerBuy = 30000, GroomerUpkeep = 500, PumpBuy = 30000, PumpUpkeep = 500 };
-            yield return new Policy
-            {
-                Id = "proposal", Demand = demand, OpsClosedShare = Money.VanillaInactive, PatrolSeasonal = true, LiftClosedShare = Money.VanillaInactive,
-                BusClosedShare = Money.VanillaInactive, WaitingHalf = true,
-            };
-            yield return new Policy
-            {
-                Id = "with units", Demand = demand, OpsClosedShare = Money.VanillaInactive, PatrolSeasonal = true, LiftClosedShare = Money.VanillaInactive,
-                BusClosedShare = Money.VanillaInactive, WaitingHalf = true, GroomerBuy = 30000, GroomerUpkeep = 500, PumpBuy = 30000, PumpUpkeep = 500,
-            };
-            yield return new Policy
-            {
-                Id = "with spring", Demand = demand, OpsClosedShare = Money.VanillaInactive, PatrolSeasonal = true, LiftClosedShare = Money.VanillaInactive,
-                BusClosedShare = Money.VanillaInactive, WaitingHalf = true, SpringEnds = true,
-            };
+            // none of the rules for closed months and grooming, then each of them alone
+            yield return Policy.Before("before");
+            Policy one = Policy.Before("units rest");
+            one.UnitsRest = true;
+            yield return one;
+            one = Policy.Before("lift tenth");
+            one.LiftTenth = true;
+            yield return one;
+            one = Policy.Before("depot rests");
+            one.DepotRests = true;
+            yield return one;
+            one = Policy.Before("waiting");
+            one.WaitingHalf = true;
+            yield return one;
+            one = Policy.Before("demand");
+            one.GroomDemand = true;
+            yield return one;
+            yield return new Policy { Id = "and patrol", PatrolSeasonal = true };   // not shipped
 #endif
         }
 
