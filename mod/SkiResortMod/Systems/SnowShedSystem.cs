@@ -521,6 +521,12 @@ namespace SkiResortMod.Systems
                 float depth = m_Snow != null && m_Snow.TrySampleDepthM(mid.xz, out float d) ? d : float.NaN;
                 float thick = SnowShedRules.RoofSnowM(depth);
                 m_Strips.TryGetValue(e.Edge, out Strip s);
+                if (float.IsNaN(depth) && s != null && s.Go != null)
+                {
+                    if (s.Go.activeSelf)
+                        shown++;
+                    continue;   // no snow reading at this moment: the roof keeps what it has
+                }
                 if (thick <= 0f)
                 {
                     if (s != null && s.Go != null && s.Go.activeSelf)
