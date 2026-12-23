@@ -47,6 +47,8 @@ namespace SkiResortMod.Systems
                     ComponentType.ReadOnly<SkiTrailFeature>(),
                     ComponentType.ReadOnly<SkiSeasonOpened>(),
                     ComponentType.ReadOnly<SkiLiftNumber>(),
+                    ComponentType.ReadOnly<SkiMapArea>(),
+                    ComponentType.ReadOnly<SkiMapLift>(),
                 },
                 None = new[]
                 {

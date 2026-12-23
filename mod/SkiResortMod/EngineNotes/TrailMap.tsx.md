@@ -23,14 +23,17 @@
 - Names rank lifts first, then trails by map length. They keep off station and summit marks.
 - When every near spot is taken (a crowded summit), a name takes a leader line to a spot farther out.
 
-## Panorama (contract 78)
+## Panorama (contract 78, areas since 111)
 
-- A row of view chips sits above the picture: Plan, Panorama and, when the build found a back side, Back (contract 91). Plan is the default on each load (trigger trailMapView).
-- The panorama is a painted view of the same area from the valley, looking uphill. C# paints one image off the main thread (PanoramaSystem, a second live:// texture) with the trail and lift lines baked in.
-- The UI places only text over it (trailMapRules panoLabels). Trail names run along a visible open stretch as rotated straight text, never steeper than 40 degrees. Otherwise they sit flat beside the trail. Lift names sit flat beside the line. The summit and base elevations are shown. The text has a fixed size.
-- A name flies the camera there, as in Plan.
-- There is no scale bar and no north mark: a perspective view has neither. The compass (see Panel layout) stands in for the north mark.
-- An image that errors, or does not load in RELIEF_LOAD_MS, tells C# (trailMapPanoFailed). C# then turns the panorama off for the load and shows Plan. The Panorama button is disabled with its reason.
+- View chips above the picture: Plan and Panorama. A resort that C# splits into areas gets Plan, Whole mountain and one chip for each area that has a lift. Long names take more chip rows (viewRows).
+- Plan is the default on each load. A chip asks C# for its picture (trailMapView, trailMapArea). C# paints one picture at a time and keeps the last ones.
+- While a picture is painted, the old one stays dimmed under a "Painting the map" plate (panoBusy).
+- C# prints the names, marks and pictograms into the picture (PrintMap). It places them again for each picture, so a closer picture shows more names.
+- The UI draws one clear click box over each printed name (panoNames). A click flies the camera there, as in Plan. The box of a trail that shows only its number has the trail's name as its tooltip.
+- There is no scale bar and no north mark: a perspective view has neither. The compass (see Panel layout) stands in for the north mark. C# keeps its corner free of names (PanoCompassShare).
+- The pen at the right end of the chips opens the area card in the place of the facts. For an area it has the name, the view and the poster picture. The lift list moves a lift with its trails to a different area. On the whole mountain the card lists every lift.
+- Each change goes to C# at once (trailMapAreaName and the other area triggers). C# paints the pictures that the change touches again.
+- An image that errors, or does not load in RELIEF_LOAD_MS, tells C# (trailMapPanoFailed). C# then turns the painted view off for the load and shows Plan. Its chips are disabled with the reason.
 
 ## Panel layout
 
@@ -38,4 +41,4 @@
 - Then come the legend in map words (Easy, More difficult, Most difficult, Experts only).
 - A services row follows (lodges, lit trails), only when there are any.
 - The Plan / Panorama choice is a row of the hub's flat chips above the picture (pickerChip, the chosen one pickerChipOn: the hub's one chosen look).
-- The panorama has a small compass top right. The view turns with the lifts, so north needs a mark (contract 79 panoAzDeg). Its lettering is small and keeps off the lift lines.
+- The panorama has a small compass top right. The view turns with the lifts, so north needs a mark (contract 79 panoAzDeg).

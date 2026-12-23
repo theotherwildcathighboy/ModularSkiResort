@@ -25,6 +25,26 @@ namespace SkiResortMod.Systems
         /// <summary>Regular, bold, then their fallbacks (PosterFaces order).</summary>
         public static readonly string[] FontFiles = { "Overpass-Regular.ttf", "Overpass-Bold.ttf", "NotoSans-Regular.ttf", "NotoSans-Bold.ttf" };
 
+        /// <summary>The game's face for Chinese, Japanese or Korean, "" when a picture needs none (the files are 2 to 9 MB): the one of the player's
+        /// language, else the one of the first such letters in <paramref name="texts"/> (Han letters alone say Simplified Chinese).</summary>
+        public static string ScriptFont(string locale, System.Collections.Generic.IEnumerable<string> texts)
+        {
+            string l = locale ?? "";
+            string script = l.StartsWith("ja") ? "JP" : l.StartsWith("ko") ? "KR" : l == "zh-HANT" ? "TC" : l.StartsWith("zh") ? "SC" : "";
+            if (script == "")
+                foreach (string s in texts)
+                    foreach (char c in s ?? "")
+                        if (c >= 0x3040 && c <= 0x30FF)
+                            return FontOf("JP");
+                        else if (c >= 0x1100 && c <= 0x11FF || c >= 0x3130 && c <= 0x318F || c >= 0xAC00 && c <= 0xD7A3)
+                            return FontOf("KR");
+                        else if (c >= 0x3400 && c <= 0x9FFF || c >= 0xF900 && c <= 0xFAFF)
+                            script = "SC";
+            return script == "" ? "" : FontOf(script);
+        }
+
+        private static string FontOf(string script) => "NotoSans" + script + "-Bold.ttf";
+
         /// <summary>The one font switch of the hand lettering (the road names, DisplayWeight): a static TrueType file (glyf outlines,
         /// cmap 4 or 12; the reader uses no GSUB feature) under the mod's HandFontFolder, with the family's OFL.txt beside it. "" = option C:
         /// the game's Overpass bold in capitals with the sketch treatment (PanoramaRoads.Sketch*). Patrick Hand
@@ -1187,7 +1207,7 @@ namespace SkiResortMod.Systems
             return new float4(x0, y0, w, h);
         }
 
-        // ---- label placement (PosterPaint.PlaceLabels; the shares and limits of trailMapRules panoLabels, in px) ------------------------------------
+        // ---- label placement (PosterPaint.PlaceLabels) ------------------------------------
 
         /// <summary>A name never turns steeper than this (degrees from horizontal); a steeper stretch takes the name flat beside it.</summary>
         public const float MaxAngle = 40f;
@@ -1252,6 +1272,48 @@ namespace SkiResortMod.Systems
             }
             lay = default;
             return false;
+        }
+
+        // ---- The part pictures beside the whole mountain (PanoramaParts) -------------------------------------------------------------
+
+        /// <summary>The whole mountain's share of the painting's width beside the part pictures.</summary>
+        public const float PartsMainShare = 0.56f;
+
+        /// <summary>The part pictures' lettering against the whole mountain's.</summary>
+        public const float PartsLetterShare = 0.86f;
+
+        public static int PartsMainW(int w) => (int)math.floor(w * PartsMainShare) & ~1;
+
+        /// <summary>Part picture <paramref name="i"/> of <paramref name="n"/> (2 to PanoramaParts.MaxParts) in the column right of the whole
+        /// mountain: two share the column's height; of three the one with the most names takes its upper half and the others share the lower one;
+        /// four stand two by two. Two side by side share the width by what they name
+        /// (<paramref name="names"/>: each part's trails and lifts), so the fuller one keeps room for its names.</summary>
+        public static InsetLayout PartLayoutOf(int w, int paintH, int n, int i, int[] names)
+        {
+            if (n == 3)
+            {
+                int top = names[1] > names[0] && names[1] >= names[2] ? 1 : names[2] > names[0] ? 2 : 0;
+                names = top == 0 ? names : top == 1 ? new[] { names[1], names[0], names[2] } : new[] { names[2], names[0], names[1] };
+                i = i == top ? 0 : i < top ? i + 1 : i;
+            }
+            float k = paintH / 1900f, gap = math.max(6f, 14f * k), edge = NeatlineReserve * k + gap;
+            float x0 = PartsMainW(w) + gap, y0 = edge, cw = w - edge - x0, ch = paintH - 2f * edge;
+            bool pair = n >= 4 || n == 3 && i > 0;
+            int row = n == 2 ? i : n == 3 ? math.min(i, 1) : i / 2, col = !pair ? 0 : n == 3 ? i - 1 : i % 2;
+            float h = math.floor((ch - gap) * 0.5f), bw = math.floor(cw), left = 0f;
+            if (pair)
+            {
+                int a = i - col;
+                left = math.floor((cw - gap) * math.clamp(names[a] / (float)math.max(1, names[a] + names[a + 1]), 0.38f, 0.62f));
+                bw = col == 0 ? left : math.floor(cw - gap - left);
+            }
+            float pad = math.max(6f, 12f * k), head = math.max(14f, paintH * 0.02f);
+            var lay = new InsetLayout { X = math.floor(x0 + col * (left + gap)), Y = math.floor(y0 + row * (h + gap)), W = bw, H = h, Pad = pad, HeadPx = head, K = k };
+            lay.PicX = math.floor(lay.X + pad);
+            lay.PicY = math.floor(lay.Y + pad + head * 1.6f);
+            lay.PicW = (int)math.floor(lay.X + lay.W - pad - lay.PicX) & ~1;
+            lay.PicH = (int)math.floor(lay.Y + lay.H - pad - lay.PicY) & ~1;
+            return lay;
         }
 
         /// <summary>The side of the mountain a view at <paramref name="azDeg"/> shows (the face turned toward the viewer, opposite the view's

@@ -207,13 +207,17 @@
     }
     return out;
   }
-  async function applyScenario(name) {
+  /** "name >card": the scenario with the trail map's card that changes the areas open. */
+  async function applyScenario(fullName) {
+    const name = fullName.replace(/ >card$/, "");
     const sel = document.getElementById("scenario");
     if (!window.SkiScenarios[name]) throw new Error("no scenario " + name);
     scenarioNames = [...namesOf(window.SkiScenarios[name], new Set(), 0)];
     sel.value = name; sel.onchange();
     H().set("hubOpen", true);
     await settle();
+    const pen = q(`${cls("mapBar")} ${cls("mapIconAct")}`);
+    if (pen && !!q(cls("mapAreaCard")) !== (name !== fullName)) { pen.click(); await settle(); }   // the panel keeps its state between scenarios
   }
 
   // T283 (1.0.4): the pager draws dots, not "N / COUNT": its row carries the position (data-page / data-pages) and its two sides
@@ -821,6 +825,7 @@
    * height as none, so a plain overflow read never sees it. The pass models what Gameface did instead (GF_SNAP below) and also fails on
    * a cut legend or count row. MAP_SCENARIOS run at every size and at text scale 1 and 1.25.
    */
+  const MAP_AREA_SCENARIOS = ["whole mountain", "one area", "one area painting", "long names"].map((x) => `Trail map open, panorama, ${x}, areas (runs, lifts, problems)`);
   const MAP_SCENARIOS = ["Trail map open, Ash Flat (runs, lifts, problems)", "Trail map open, European grading, Ash Flat (runs, lifts, problems)",
     // contract 78: the toggle on Panorama (the painted view, then its first build)
     "Trail map open, panorama, Ash Flat (runs, lifts, problems)", "Trail map open, panorama painting, Ash Flat (runs, lifts, problems)",
@@ -830,7 +835,8 @@
     "Trail map open, Ash Flat (runs, lifts, problems), terrain parks",
     // r16 (test slot 10 FAIL 2): the disc check needs key row discs at text scale 1 (the crowded summit) and the panorama number plates
     "Trail map open, crowded summit, Ash Flat (runs, lifts, problems)", "Trail map open, panorama, Corwen roads (runs, lifts, problems)",
-    "Trail map open, panorama, long name, Ash Flat (runs, lifts, problems)",
+    // a resort painted in areas: five view buttons, the painting plate, the longest names
+    ...MAP_AREA_SCENARIOS, ...MAP_AREA_SCENARIOS.filter((x) => !/painting/.test(x)).map((x) => x + " >card"),
     // r17 (test slot 11, Plan at text scale 1.5: discs 2 and 4 drawn over each other, disc 6 under a name): seven close parallel trails
     "Trail map open, parallel trails, Ash Flat (runs, lifts, problems)"];
   /**
@@ -878,9 +884,10 @@
     discOval(p) { for (const d of qa(cls("mapDiscSwatch"), p)) { d.style.width = "auto"; d.style.paddingLeft = "0.15em"; d.style.paddingRight = "0.15em"; } },
   };
   /** r16: the classes drawn as a disc (a circle for one character) and the aspect band the disc check allows. */
-  const DISC_CLASSES = ["mapDiscSwatch", "mapLabelDisc", "panoDisc", "bandShape"];
+  const DISC_CLASSES = ["mapDiscSwatch", "mapLabelDisc", "bandShape"];
   const DISC_ASPECT = [0.95, 1.05];
   async function mapPass(name, fs, out, fault) {
+    const card = / >card$/.test(name);   // the card stands in the place of the facts
     await applyScenario(name);
     setScale(fs);
     await settle();
@@ -936,20 +943,34 @@
     else if (!fixed) fail(`the box under the Scrollable has no fixed height with overflow hidden (height ${cs.height}, overflow-y ${cs.overflowY})`);
     if (gfOver > 1) fail(`Gameface pixel snap: ${snapped} px of content in ${client} px (a scroll track)`);
     for (const c of cut) fail(`cut row: ${c}`);
-    // P3a (T348): the Plan / Panorama chips sit in their own row above the map box (both views), whole and inside the panel, with the
-    // chips' text inside each chip. T347: the panorama's compass sits inside the map box and no name or elevation covers it. The
-    // panorama view places its text (at least one name) and draws no plan chips.
+    // P3a (T348): the view chips sit in their own row(s) above the map box (both views), whole and inside the panel, with the
+    // chips' text inside each chip. T347: the panorama's compass sits inside the map box and no printed name lies under it. The
+    // panorama view has the click boxes of its printed names, inside the picture, and draws no plan chips.
     const bar = q(cls("mapBar"), p);
     const mapBox = q(cls("mapBox"), p);
     if (!bar || !mapBox) { fail("no view chips row or no map box"); return; }
     const br = bar.getBoundingClientRect(), mb = mapBox.getBoundingClientRect();
-    if (br.bottom > mb.top + 0.5) fail("the view chips row overlaps the map box");
-    const chips = qa(cls("mapViewChip"), bar);
-    if (chips.length !== 2) fail(`${chips.length} view chips (want Plan and Panorama)`);
+    for (const row of qa(cls("mapBar"), p)) if (row.getBoundingClientRect().bottom > mb.top + 0.5) fail("a view chips row overlaps the map box");
+    const chips = qa(cls("mapViewChip"), p);
+    const wantChips = /, areas \(/.test(name) ? 5 : 2;
+    if (chips.length !== wantChips) fail(`${chips.length} view chips (want ${wantChips})`);
     for (const c of chips) {
-      const cr = c.getBoundingClientRect();
-      if (cr.top < br.top - 0.5 || cr.bottom > br.bottom + 0.5) fail(`the view chip "${c.textContent.trim()}" reaches past its row`);
-      if (c.scrollWidth > c.clientWidth + 1) fail(`the view chip "${c.textContent.trim()}" cuts its word`);
+      const cr = c.getBoundingClientRect(), rr = c.closest(cls("mapBar")).getBoundingClientRect();
+      if (cr.top < rr.top - 0.5 || cr.bottom > rr.bottom + 0.5 || cr.right > rr.right + 0.5) fail(`the view chip "${c.textContent.trim()}" reaches past its row`);
+      if (c.scrollWidth > c.clientWidth + 1 && !/long names/.test(name)) fail(`the view chip "${c.textContent.trim()}" cuts its word`);
+    }
+    // the card that changes the areas: every row, line and button inside it, and it takes exactly the facts' place
+    if (card) {
+      const box = q(cls("mapAreaCard"), p);
+      if (!box) fail("the area card did not open");
+      else {
+        const b = box.getBoundingClientRect();
+        for (const e of qa(`${cls("mapAreaRow")}, ${cls("mapAreaLine")}, ${cls("mapAreaButtons")} button`, box)) {
+          const r = e.getBoundingClientRect();
+          if (r.right > b.right + 0.5 || r.left < b.left - 0.5 || r.bottom > b.bottom + 0.5 || r.top < b.top - 0.5) fail(`the area card cuts "${e.textContent.trim()}"`);
+        }
+        if (qa(`${cls("mapAreaList")} button`, box).length === 0) fail("the area card lists no lift");
+      }
     }
     // P3a: every legend item whole inside its row (a row never wraps, so a long map word pushes the last item out of sight)
     for (const row of qa(cls("mapLegendRow"), p)) {
@@ -984,10 +1005,14 @@
       if (tr.left < mb.left - 0.5 || tr.top < mb.top - 0.5 || tr.right > mb.right + 0.5 || tr.bottom > mb.bottom + 0.5) fail("the compass reaches past the map box");
       for (const e of qa(`${cls("mapSpot")}, ${cls("panoSlot")}`, p)) {
         const r = e.getBoundingClientRect();
-        if (r.left < tr.right && tr.left < r.right && r.top < tr.bottom && tr.top < r.bottom) fail(`"${e.textContent.trim()}" covers the compass`);
+        if (r.left < tr.right && tr.left < r.right && r.top < tr.bottom && tr.top < r.bottom) fail(`${e.textContent.trim() ? `"${e.textContent.trim()}"` : "a printed name"} lies under the compass`);
       }
     }
-    if (pano && qa(cls("panoSlot"), p).length === 0) fail("the panorama view placed no text");
+    if (pano && qa(cls("panoSlot"), p).length === 0) fail("the panorama view has no name to click");
+    for (const e of qa(cls("panoSlot"), p)) {
+      const r = e.getBoundingClientRect();
+      if (r.right > mb.right + 1 || r.left < mb.left - 1 || r.bottom > mb.bottom + 1 || r.top < mb.top - 1) fail("a printed name's click box reaches past the picture");
+    }
     // 1.1 T355c (critique v1 M5): no Plan name covers a terrain park's badge (placeLabels keeps parkBadgeRect free)
     for (const bd of qa(cls("mapParkBadge"), p)) {
       const b = bd.getBoundingClientRect();
@@ -1047,7 +1072,7 @@
     // r17 (test slot 11: a key row name past about 33 characters cut at text scale 1.5): a number key row's trail name is a name the player
     // chose, one fixed line with an ellipsis and the whole name in the row's tooltip (DESIGN-SYSTEM 2; test-hub-layout PLAYER_NAMES). Its box,
     // not its text, must stay inside the row (checked below with the rows).
-    const NAME_CUT_OK = ["mapMoreDiscName"];
+    const NAME_CUT_OK = ["mapMoreDiscName", "mapViewName", "mapAreaText"];
     const nameCut = (e) => NAME_CUT_OK.some((c) => e.matches(cls(c)));
     for (const e of qa(cls("mapMoreDiscName"), stackEl)) {
       const er = e.getBoundingClientRect(), row = e.closest(cls("mapMoreItem")), rr = row ? row.getBoundingClientRect() : er;
@@ -1214,7 +1239,7 @@
       return null;
     };
     const num = (s) => { const m = String(s || "").replace(/,/g, "").match(/-?[0-9]+([.][0-9]+)?/); return m ? parseFloat(m[0]) : NaN; };
-    if (row && row.runs > 0) {
+    if (!card && row && row.runs > 0) {
       const tr = cellOf("trails"), lf = cellOf("lifts");
       if (tr === null || num(tr) !== row.runs) fail(`the Trails cell reads "${tr}", the hub's Runs total is ${row.runs}`);
       const lifts = Math.max(row.liftRows | 0, lv && lv.liftsComplete >= 0 ? lv.liftsComplete : 0);
@@ -1223,12 +1248,6 @@
       if (![s, b, v].every(Number.isFinite)) fail(`the Summit, Base and Vertical cells are not all numbers (${cellOf("summit")}, ${cellOf("base")}, ${cellOf("vertical")})`);
       else {
         if (Math.abs(s - b - v) > 1.5) fail(`Summit ${s} - Base ${b} is not Vertical ${v}`);
-        for (const e of qa(cls("panoSlot"), p)) {
-          const t = e.textContent.trim();
-          const n = num(t);
-          if (/^summit /i.test(t) && Math.abs(n - s) > 0.5) fail(`the picture's label "${t}" is not the frame's Summit ${s}`);
-          if (/^base /i.test(t) && Math.abs(n - b) > 0.5) fail(`the picture's label "${t}" is not the frame's Base ${b}`);
-        }
       }
     }
   }
@@ -1424,6 +1443,10 @@
     if (p.get("page")) { for (let i = 1; i < Number(p.get("page")); i++) { const b = pagerButton("next"); if (b) { b.click(); await settle(); } } }
     if (p.get("areas")) { const b = q(cls("areaName")); if (b) { b.click(); await settle(); } }
     if (p.get("problems")) { const b = q(cls("problemMoreButton")); if (b) { b.click(); await settle(); } }
+    if (p.get("mapEdit")) {   // the trail map's area card (the pen); 2 = also the areas of its first lift
+      const b = q(cls("mapIconAct")); if (b) { b.click(); await settle(); }
+      if (Number(p.get("mapEdit")) > 1) { const l = q(`${cls("mapAreaList")} ${cls("mapAreaPick")}`); if (l) { l.click(); await settle(); } }
+    }
     if (p.get("free")) {   // debug aid, never in the check: let the panel grow to show what the Scrollable hid
       const pn = panel(); pn.style.maxHeight = "none"; pn.style.height = "auto";
     }

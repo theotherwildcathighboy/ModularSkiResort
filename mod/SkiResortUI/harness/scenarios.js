@@ -450,8 +450,8 @@
     ] };
   // Contract 70 (1.1 T6): the trail map, closed in every scenario but the trail map ones at the end of this file.
   const trailMapClosed = { open: false, ready: false, minX: 0, minZ: 0, sizeM: 0, grid: 96, shade: "", relief: "", reliefMinX: 0, reliefMinZ: 0, reliefSizeM: 0,
-    reliefLayers: 0, view: 0, pano: "", panoState: 0, panoAzDeg: 0, panoBack: false, summitM: -1, baseM: -1, panoLines: [], panoSpots: [], numbersOn: true, exportState: 0, exportFile: "",
-    exportFail: 0, trails: [], lifts: [], spots: [], more: 0, bases: [], places: [], panoPlaces: [], lotSpaces: 0, streetSpaces: 0 };
+    reliefLayers: 0, view: 0, pano: "", panoState: 0, panoAzDeg: 0, panoBusy: false, panoArea: 0, panoWanted: 0, panoMask: 0, panoCanEdit: false, panoEdited: false, panoAreas: [], panoNames: [], summitM: -1, baseM: -1, numbersOn: true, exportState: 0, exportFile: "", exportList: "",
+    exportFail: 0, trails: [], lifts: [], spots: [], more: 0, bases: [], places: [], lotSpaces: 0, streetSpaces: 0 };
   // Contract 66 (1.1 T5): the old-run conversion card. Hidden (phase 0) in every scenario but the three at the end of this file.
   const convertNone = { phase: 0, open: false, runs: 0, done: 0, total: 0, corridors: 0, networks: 0, bowls: 0, lost: 0, trails: 0, refund: 0,
     bandsKept: 0, featuresDropped: 0, backupFailed: false, backupName: "", undone: false, trailsLost: 0, refused: false, rows: [], more: 0 };
@@ -479,7 +479,7 @@
   const SIGNS_NA = ["naGreen", "naBlue", "naBlack", "naDouble", "caution", "slow", "merge", "rope"];
   const SIGNS_EU = ["euGreen", "euBlue", "euRed", "euBlack", "euRoute", "caution", "slow", "merge", "rope"];
   const signTool = (kinds, active) => ({ active: active || "", kinds, costs: kinds.map((k) => (k === "rope" ? 100 : 50)) });
-  const base = { hubOpen: false, contract: 110, skiDay, residentSkiers, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
+  const base = { hubOpen: false, contract: 111, skiDay, residentSkiers, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
     resorts: [], resortLive: [], selectedResort: NULL, runs: [], runLive: [], lifts: [], problems: [], city, pisteMap: true, follow: 0, history: [],
     liftLine: { available: true, active: false, state: "PickBase", type: "" }, quickRuns, lodgeParking, lodgeSeats, buildings,
     joinRefused: { trail: { index: 0, version: 0 }, partly: false, why: "", shortM: 0 },
@@ -959,11 +959,9 @@
     // Contract 75 (T337): the box the image was built for, and its layers (forest 1, water 2) for the legend.
     reliefMinX: -800, reliefMinZ: -800, reliefSizeM: BOX_M, reliefLayers: 3,
     // Contract 78 (1.1 panorama P1): Plan, the default view (C# sends the panorama fields empty then)
-    view: 0, pano: "", panoState: 0, panoAzDeg: 0, panoBack: false, panoLines: [], panoSpots: [], numbersOn: true,
-    // Contract 85 (T353b): the Plan shows no panorama rows (the Plan's own place rows and the area's parking follow below)
-    panoPlaces: [],
+    view: 0, pano: "", panoState: 0, panoAzDeg: 0, panoBusy: false, panoArea: 0, panoWanted: 0, panoMask: 0, panoCanEdit: false, panoEdited: false, panoAreas: [], panoNames: [], numbersOn: true,
     // Contract 81 (1.1 T346): no picture saved yet in this load
-    exportState: 0, exportFile: "", exportFail: 0,
+    exportState: 0, exportFile: "", exportList: "", exportFail: 0,
     // Contract 79 (P3a), r9: the area's summit and base (C#: the hub's Mountain values, summit - base = the area row's verticalM)
     summitM: AREA_SUMMIT_M, baseM: AREA_BASE_M,
     spots: mapSpots,
@@ -1075,44 +1073,44 @@
   window.SkiScenarios["Trail map open, crowded summit, numbers off, Ash Flat (runs, lifts, problems)"] = Object.assign({}, base, { hubOpen: true, resorts,
     resortLive: [live, live2], selectedResort: SIGN, runs, runLive, lifts, problems, history, build: buildItems({ built: ["school"] }),
     mergeCard: Object.assign({}, mergeCard, { shown: false }), trailMap: Object.assign({}, trailMapCrowd, { numbersOn: false }) });
-  // Contract 78 (1.1 panorama P1): the painted panorama. The harness shows a PanoramaBatch build of the Ash Flat fixture (half size) and
-  // its overlay (panorama-ashflat.js, written by tests/PanoramaBatch --harness); the elevations sit on this box's 1,400 m ground.
-  window.SkiPanoramaView = () => {
-    const p = (window.SkiPanorama || {}).ashflat || { panoLines: [], panoSpots: [], panoPlaces: [] };
-    return { pano: "/harness/panorama-ashflat.png", panoState: 2, panoAzDeg: p.azDeg || 0, panoLines: p.panoLines, panoPlaces: p.panoPlaces || [],
-      panoSpots: p.panoSpots.map((s) => Object.assign({}, s, { m: s.kind === 0 ? AREA_SUMMIT_M : s.kind === 1 ? AREA_BASE_M : s.m })) };   // T353a: a peak and the lowest point keep the build's own height
+  // The painted view: pictures, click boxes and areas as tests/PanoramaBatch --parts --print --harness writes them (panorama-<scene>.js and its PNGs)
+  window.SkiPanoramaView = (scene, id) => {
+    const p = (window.SkiPanorama || {})[scene] || { views: [{ pano: "", panoAzDeg: 0, panoMask: 0, panoNames: [] }], areas: [] };
+    return Object.assign({ view: 1, panoState: 2, panoArea: id, panoWanted: id, panoBusy: false, panoCanEdit: true }, p.views[id] || p.views[0]);
   };
-  const trailMapPano = Object.assign({}, trailMapOpen, { view: 1 }, window.SkiPanoramaView());
+  const trailMapPano = Object.assign({}, trailMapOpen, window.SkiPanoramaView("ashflat", 0));
   window.SkiScenarios["Trail map open, panorama, Ash Flat (runs, lifts, problems)"] = Object.assign({}, base, { hubOpen: true, resorts,
     resortLive: [live, live2], selectedResort: SIGN, runs, runLive, lifts, problems, history, build: buildItems({ built: ["school"] }),
     mergeCard: Object.assign({}, mergeCard, { shown: false }), trailMap: trailMapPano });
-  // r16 (test slot 10 FAIL 2): the Ash Flat panorama with North Face renamed to a long name of narrow letters: too long for a spot on its
-  // line by the width estimate (characters), short on screen, so it gets a number plate (.panoDisc) and its key row still fits at text scale
-  // 1.5. The disc check (harness/layout-check.js DISC_CLASSES) needs a plate at text scale 1 and 1.5.
-  const longPano = window.SkiPanoramaView();
-  longPano.panoLines = longPano.panoLines.map((l) => (l.kind === 0 && l.number === 3 ? Object.assign({}, l, { name: "North Face of Ill Hill Little Lift I" }) : l));
-  window.SkiScenarios["Trail map open, panorama, long name, Ash Flat (runs, lifts, problems)"] = Object.assign({}, base, { hubOpen: true, resorts,
-    resortLive: [live, live2], selectedResort: SIGN, runs, runLive, lifts, problems, history, build: buildItems({ built: ["school"] }),
-    mergeCard: Object.assign({}, mergeCard, { shown: false }), trailMap: Object.assign({}, trailMapOpen, { view: 1 }, longPano) });
   window.SkiScenarios["Trail map open, panorama, European grading, Ash Flat (runs, lifts, problems)"] = Object.assign({}, base, { hubOpen: true,
     resorts, resortLive: [live, live2], selectedResort: SIGN, runs, runLive, lifts, problems, history, gradeScheme: 1, build: buildItems({ built: ["school"] }),
     mergeCard: Object.assign({}, mergeCard, { shown: false }), trailMap: trailMapPano });
-  // T352f (test slot 9 FAIL 4): the Corwen roads build (panorama-corwen-roads.png / .js, PanoramaBatch --harness of
-  // docs/research/1.1/panorama-corwen-roads) on the Ash Flat rows: the panel names the access road, Lafayette Street, by the base village
-  const corwenRoads = (window.SkiPanorama || {})["corwen-roads"] || { panoLines: [], panoSpots: [], panoPlaces: [] };
+  // a resort with roads, a lake, a village and services
   window.SkiScenarios["Trail map open, panorama, Corwen roads (runs, lifts, problems)"] = Object.assign({}, base, { hubOpen: true, resorts,
     resortLive: [live, live2], selectedResort: SIGN, runs, runLive, lifts, problems, history, build: buildItems({ built: ["school"] }),
-    mergeCard: Object.assign({}, mergeCard, { shown: false }), trailMap: Object.assign({}, trailMapOpen, { view: 1, pano: "/harness/panorama-corwen-roads.png",
-      panoState: 2, panoAzDeg: corwenRoads.azDeg || 0, panoLines: corwenRoads.panoLines, panoPlaces: corwenRoads.panoPlaces || [], panoSpots: corwenRoads.panoSpots }) });
-  // T352f (contract 91): the view hides a back side (panoBack): the toggle offers the "Back side" chip beside Plan and Panorama
-  window.SkiScenarios["Trail map open, panorama with a back side, Ash Flat (runs, lifts, problems)"] = Object.assign({}, base, { hubOpen: true, resorts,
+    mergeCard: Object.assign({}, mergeCard, { shown: false }), trailMap: Object.assign({}, trailMapOpen, window.SkiPanoramaView("corwen-roads", 0)) });
+  // a resort painted in areas: the whole mountain, one area, an area being painted, and the longest names the buttons and the card must hold
+  const large = (window.SkiPanorama || {}).large || { views: [], areas: [], lifts: [] };
+  const trailMapAreas = Object.assign({}, trailMapOpen, { panoAreas: large.areas,
+    lifts: large.lifts.map((l, i) => Object.assign({ entity: E(301 + i), top: E(331 + i), x0: 100 + 40 * (i % 20), y0: 900, x1: 120 + 40 * (i % 20), y1: 150, status: 0 }, l)) });
+  window.SkiScenarios["Trail map open, panorama, whole mountain, areas (runs, lifts, problems)"] = Object.assign({}, base, { hubOpen: true, resorts,
     resortLive: [live, live2], selectedResort: SIGN, runs, runLive, lifts, problems, history, build: buildItems({ built: ["school"] }),
-    mergeCard: Object.assign({}, mergeCard, { shown: false }), trailMap: Object.assign({}, trailMapPano, { panoBack: true }) });
+    mergeCard: Object.assign({}, mergeCard, { shown: false }), trailMap: Object.assign({}, trailMapAreas, window.SkiPanoramaView("large", 0)) });
+  window.SkiScenarios["Trail map open, panorama, one area, areas (runs, lifts, problems)"] = Object.assign({}, base, { hubOpen: true, resorts,
+    resortLive: [live, live2], selectedResort: SIGN, runs, runLive, lifts, problems, history, build: buildItems({ built: ["school"] }),
+    mergeCard: Object.assign({}, mergeCard, { shown: false }), trailMap: Object.assign({}, trailMapAreas, window.SkiPanoramaView("large", 2)) });
+  window.SkiScenarios["Trail map open, panorama, one area painting, areas (runs, lifts, problems)"] = Object.assign({}, base, { hubOpen: true, resorts,
+    resortLive: [live, live2], selectedResort: SIGN, runs, runLive, lifts, problems, history, build: buildItems({ built: ["school"] }),
+    mergeCard: Object.assign({}, mergeCard, { shown: false }), trailMap: Object.assign({}, trailMapAreas, window.SkiPanoramaView("large", 1), { panoWanted: 2, panoBusy: true, panoCanEdit: false }) });
+  window.SkiScenarios["Trail map open, panorama, long names, areas (runs, lifts, problems)"] = Object.assign({}, base, { hubOpen: true, resorts,
+    resortLive: [live, live2], selectedResort: SIGN, runs, runLive, lifts, problems, history, build: buildItems({ built: ["school"] }),
+    mergeCard: Object.assign({}, mergeCard, { shown: false }), trailMap: Object.assign({}, trailMapAreas, window.SkiPanoramaView("large", 1), { panoEdited: true,
+      panoAreas: large.areas.map((a, i) => Object.assign({}, a, { name: ["Maximilianenhöhe Nordseite und Umgebung", "Old Sawmill and the Upper Meadows", "Skischaukel West"][i], poster: i !== 0 })) }) });
   // the first build is being painted: the note on plain paper, the toggle on Panorama
   window.SkiScenarios["Trail map open, panorama painting, Ash Flat (runs, lifts, problems)"] = Object.assign({}, base, { hubOpen: true, resorts,
     resortLive: [live, live2], selectedResort: SIGN, runs, runLive, lifts, problems, history, build: buildItems({ built: ["school"] }),
     mergeCard: Object.assign({}, mergeCard, { shown: false }), trailMap: Object.assign({}, trailMapOpen, { view: 1, panoState: 1 }) });
-  // the panorama failed in this session: Plan, the Panorama button disabled with its reason
+  // the painted view failed in this session: Plan, the Panorama button disabled with its reason
   window.SkiScenarios["Trail map open, panorama off, Ash Flat (runs, lifts, problems)"] = Object.assign({}, base, { hubOpen: true, resorts,
     resortLive: [live, live2], selectedResort: SIGN, runs, runLive, lifts, problems, history, build: buildItems({ built: ["school"] }),
     mergeCard: Object.assign({}, mergeCard, { shown: false }), trailMap: Object.assign({}, trailMapOpen, { panoState: 3 }) });
@@ -1123,7 +1121,8 @@
   window.SkiScenarios["Trail map open, picture saved, Ash Flat (runs, lifts, problems)"] = Object.assign({}, base, { hubOpen: true, resorts,
     resortLive: [live, live2], selectedResort: SIGN, runs, runLive, lifts, problems, history, build: buildItems({ built: ["school"] }),
     mergeCard: Object.assign({}, mergeCard, { shown: false }),
-    trailMap: Object.assign({}, trailMapOpen, { exportState: 2, exportFile: "Ash Flat Mountain Resort and Spa trail map 2026-12-05 (12).png" }) });
+    trailMap: Object.assign({}, trailMapOpen, { exportState: 2, exportFile: "Ash Flat Mountain Resort and Spa trail map 2026-12-05 (12).png",
+      exportList: "Ash Flat Mountain Resort and Spa trail list 2026-12-05 (12).png" }) });
   window.SkiScenarios["Trail map open, picture failed, Ash Flat (runs, lifts, problems)"] = Object.assign({}, base, { hubOpen: true, resorts,
     resortLive: [live, live2], selectedResort: SIGN, runs, runLive, lifts, problems, history, build: buildItems({ built: ["school"] }),
     mergeCard: Object.assign({}, mergeCard, { shown: false }), trailMap: Object.assign({}, trailMapOpen, { exportState: 3, exportFail: 1 }) });

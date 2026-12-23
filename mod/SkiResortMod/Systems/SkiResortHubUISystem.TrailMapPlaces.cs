@@ -4,8 +4,8 @@
 //     the Ski School, the patrol huts and the bus depot linked to the area (CopyTopLevelLinks + the catalog's sets),
 //   - the lot and garage groups of the parking census with MinLotSpaces or more spaces (P, P$ when half or more charge a fee),
 //   - the vanilla hotels, clinics, restrooms and transit stops of PanoramaSystem's places scan (asked here with our places and the base).
-// Bindings: places (the Plan's merged rows, map units of the box, PanoramaPlaces.PlanMergeUnits), panoPlaces (the shown panorama's visible
-// rows, PanelMergeUnits), lotSpaces / streetSpaces (the area's totals). The panorama and the picture export get the same world records.
+// Bindings: places (the Plan's merged rows, map units of the box, PanoramaPlaces.PlanMergeUnits), lotSpaces / streetSpaces (the area's totals).
+// The painted map and its saved picture get the same world records and draw their own pictograms.
 // Main thread at UIUpdate, managed copies only (the census and the scan run in their own jobs); writes nothing.
 
 using System.Collections.Generic;
@@ -23,13 +23,12 @@ namespace SkiResortMod.Systems
         private readonly List<float> m_MapResortRecs = new List<float>();
         /// <summary>Every world record of the area: ours, the lot groups, the scanned vanilla places (the panorama's and the export's input).</summary>
         private readonly List<float> m_MapPlaceRecs = new List<float>();
-        /// <summary>The Plan's rows (PanoramaPlaces.RowStride) and the panel's rows of the shown build.</summary>
-        private readonly List<float> m_MapPlaceRows = new List<float>(), m_PanoPlaceRows = new List<float>();
+        /// <summary>The Plan's rows (PanoramaPlaces.RowStride).</summary>
+        private readonly List<float> m_MapPlaceRows = new List<float>();
         private readonly List<float> m_PlaceOv = new List<float>(), m_PlaceScratch = new List<float>();
         private readonly List<SkiResortAttractivenessSystem.LodgeInfo> m_PlaceLodges = new List<SkiResortAttractivenessSystem.LodgeInfo>();
         private readonly List<Entity> m_PlaceTop = new List<Entity>(), m_PlaceTopSigns = new List<Entity>();
         private readonly List<ParkingGroup> m_PlaceLots = new List<ParkingGroup>();
-        private float[] m_PanoPlacesFrom;
         private int m_MapLotSpaces, m_MapStreetSpaces;
 
         /// <summary>The trail map signature's places inputs (PanoramaPlaces.MapSignature).</summary>
@@ -162,28 +161,6 @@ namespace SkiResortMod.Systems
                 pano.AddPlace((int)m_MapPlaceRecs[at], new float2(m_MapPlaceRecs[at + 1], m_MapPlaceRecs[at + 2]), (int)m_MapPlaceRecs[at + 3],
                     (int)m_MapPlaceRecs[at + 4], m_MapPlaceRecs[at + 5]);
             pano.SetParkingTotals(m_MapLotSpaces, m_MapStreetSpaces);
-        }
-
-        /// <summary>The panel's rows of the shown build (merged once per shown overlay).</summary>
-        private List<float> PanoPlaceRows(PanoramaSystem pano)
-        {
-            float[] shown = pano?.ShownPlaces;
-            if (shown == null)
-            {
-                m_PanoPlaceRows.Clear();
-                m_PanoPlacesFrom = null;
-                return m_PanoPlaceRows;
-            }
-            if (ReferenceEquals(shown, m_PanoPlacesFrom))
-                return m_PanoPlaceRows;
-            m_PanoPlacesFrom = shown;
-            m_PlaceOv.Clear();
-            m_PlaceOv.AddRange(shown);
-            var ov = new PlaceFloats { L = m_PlaceOv };
-            var rows = new PlaceFloats { L = m_PanoPlaceRows };
-            var scratch = new PlaceFloats { L = m_PlaceScratch };
-            PanoramaPlaces.MergeRows(ref ov, 1f, 1f, PanoramaPlaces.PanelMergeUnits, ref rows, ref scratch);
-            return m_PanoPlaceRows;
         }
 
         /// <summary>bindings.ts TrailMapPlace rows (one shape: every field, every time).</summary>

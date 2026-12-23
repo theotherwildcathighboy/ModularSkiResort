@@ -20,12 +20,12 @@ function Check($stem, [string[]]$want, $wantRelease) {
     if (-not $ok) { $script:fail++ }
     Write-Output ("{0} {1}: release={2} newer=[{3}] note={4}" -f $(if ($ok) { 'PASS' } else { 'FAIL' }), $stem, $r.release, $got, $r.note)
 }
-Check '1.0.3_pdx4_2026-11-19_ashflat' @('SkiAbility', 'SkiConverted', 'SkiCoverageRow', 'SkiCustodyVehicle', 'SkiLiftNumber', 'SkiLiftService', 'SkiPassPlan', 'SkiSeasonOpened', 'SkiSeasonPassArea', 'SkiTrail', 'SkiTrailFeature', 'SkiTrailHazard', 'SkiTrailNumber', 'SkiTrailPoint', 'SkiTrailSnow') '1.0.3'
-Check 'loadcheck_1.0.3_pdx4_2026-11-19_ashflat' @('SkiAbility', 'SkiConverted', 'SkiCoverageRow', 'SkiCustodyVehicle', 'SkiLiftNumber', 'SkiLiftService', 'SkiPassPlan', 'SkiSeasonOpened', 'SkiSeasonPassArea', 'SkiTrail', 'SkiTrailFeature', 'SkiTrailHazard', 'SkiTrailNumber', 'SkiTrailPoint', 'SkiTrailSnow') '1.0.3'
-Check '1.0.0_pdx1_2026-11-12_ashflat' @('SkiAbility', 'SkiConverted', 'SkiCoverageRow', 'SkiCustodyVehicle', 'SkiLiftNumber', 'SkiLiftService', 'SkiPassPlan', 'SkiRulesStamp', 'SkiSeasonOpened', 'SkiSeasonPassArea', 'SkiTrackPack', 'SkiTrail', 'SkiTrailFeature', 'SkiTrailHazard', 'SkiTrailNumber', 'SkiTrailPoint', 'SkiTrailSnow') '1.0.0'
-Check '1.0.1_pdx2_x' @('SkiAbility', 'SkiConverted', 'SkiCoverageRow', 'SkiCustodyVehicle', 'SkiLiftNumber', 'SkiLiftService', 'SkiPassPlan', 'SkiRulesStamp', 'SkiSeasonOpened', 'SkiSeasonPassArea', 'SkiTrail', 'SkiTrailFeature', 'SkiTrailHazard', 'SkiTrailNumber', 'SkiTrailPoint', 'SkiTrailSnow') '1.0.1'
-Check '1.0.5_pdx6_2026-12-03_corwen' @('SkiAbility', 'SkiConverted', 'SkiCoverageRow', 'SkiCustodyVehicle', 'SkiLiftNumber', 'SkiLiftService', 'SkiSeasonOpened', 'SkiTrail', 'SkiTrailFeature', 'SkiTrailHazard', 'SkiTrailNumber', 'SkiTrailPoint', 'SkiTrailSnow') '1.0.5'
-Check '1.1.0_pdx7_x' @('SkiLiftNumber', 'SkiSeasonOpened') '1.1.0'
+Check '1.0.3_pdx4_2026-11-19_ashflat' @('SkiAbility', 'SkiConverted', 'SkiCoverageRow', 'SkiCustodyVehicle', 'SkiLiftNumber', 'SkiLiftService', 'SkiMapArea', 'SkiMapLift', 'SkiPassPlan', 'SkiSeasonOpened', 'SkiSeasonPassArea', 'SkiTrail', 'SkiTrailFeature', 'SkiTrailHazard', 'SkiTrailNumber', 'SkiTrailPoint', 'SkiTrailSnow') '1.0.3'
+Check 'loadcheck_1.0.3_pdx4_2026-11-19_ashflat' @('SkiAbility', 'SkiConverted', 'SkiCoverageRow', 'SkiCustodyVehicle', 'SkiLiftNumber', 'SkiLiftService', 'SkiMapArea', 'SkiMapLift', 'SkiPassPlan', 'SkiSeasonOpened', 'SkiSeasonPassArea', 'SkiTrail', 'SkiTrailFeature', 'SkiTrailHazard', 'SkiTrailNumber', 'SkiTrailPoint', 'SkiTrailSnow') '1.0.3'
+Check '1.0.0_pdx1_2026-11-12_ashflat' @('SkiAbility', 'SkiConverted', 'SkiCoverageRow', 'SkiCustodyVehicle', 'SkiLiftNumber', 'SkiLiftService', 'SkiMapArea', 'SkiMapLift', 'SkiPassPlan', 'SkiRulesStamp', 'SkiSeasonOpened', 'SkiSeasonPassArea', 'SkiTrackPack', 'SkiTrail', 'SkiTrailFeature', 'SkiTrailHazard', 'SkiTrailNumber', 'SkiTrailPoint', 'SkiTrailSnow') '1.0.0'
+Check '1.0.1_pdx2_x' @('SkiAbility', 'SkiConverted', 'SkiCoverageRow', 'SkiCustodyVehicle', 'SkiLiftNumber', 'SkiLiftService', 'SkiMapArea', 'SkiMapLift', 'SkiPassPlan', 'SkiRulesStamp', 'SkiSeasonOpened', 'SkiSeasonPassArea', 'SkiTrail', 'SkiTrailFeature', 'SkiTrailHazard', 'SkiTrailNumber', 'SkiTrailPoint', 'SkiTrailSnow') '1.0.1'
+Check '1.0.5_pdx6_2026-12-03_corwen' @('SkiAbility', 'SkiConverted', 'SkiCoverageRow', 'SkiCustodyVehicle', 'SkiLiftNumber', 'SkiLiftService', 'SkiMapArea', 'SkiMapLift', 'SkiSeasonOpened', 'SkiTrail', 'SkiTrailFeature', 'SkiTrailHazard', 'SkiTrailNumber', 'SkiTrailPoint', 'SkiTrailSnow') '1.0.5'
+Check '1.1.0_pdx7_x' @('SkiLiftNumber', 'SkiMapArea', 'SkiMapLift', 'SkiSeasonOpened') '1.1.0'
 Check '1.0.6_dev_x' @() ''
 Check 'loaded-city' @() ''
 Check '0.9.0_beta' @() ''

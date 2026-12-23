@@ -43,7 +43,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The contract number (bindings.ts HUB_CONTRACT). Bump both together whenever a binding, trigger, field or meaning
         /// changes (Engine notes: Near HubContract lists what each number appended).</summary>
-        public const int HubContract = 110;   // Engine notes: EngineNotes/SkiResortHubUISystem.md (Near HubContract) lists what each number appended
+        public const int HubContract = 111;   // Engine notes: EngineNotes/SkiResortHubUISystem.md (Near HubContract) lists what each number appended
 
         /// <summary>The `contract` value the UI reads as "C# absent" (bindings.ts CONTRACT_ABSENT). Pushed after the one-shot "!!!"
         /// until the next load: the UI then shows its "not connected" notice instead of launchers that do nothing.</summary>
@@ -578,7 +578,8 @@ namespace SkiResortMod.Systems
             TrailMapOpen,                    // the trail map (SkiResortHubUISystem.TrailMap.cs)
             SetTrailSigns,                   // a trail's generated signs on / off (Bool = on)
             TrailMapReliefFailed,            // the map's relief image failed in the UI (SkiResortHubUISystem.TrailMap.cs)
-            TrailMapView, TrailMapPanoFailed,   // Plan / Panorama (Int = view), the panorama image failed in the UI
+            TrailMapView, TrailMapPanoFailed,   // Plan / painted (Int = view), the painted image failed in the UI
+            TrailMapArea, TrailMapAreaName, TrailMapAreaPoster, TrailMapAreaTurn, TrailMapAreaLift, TrailMapAreaReset,   // SkiResortHubUISystem.TrailMapAreas.cs (Int = area)
             TrailMapExport,                  // save the map as a picture (Int = size, Bool = names; SkiResortHubUISystem.TrailMapExport.cs)
             SetTrailPark, EditParkFeatures, ParkAutoLine, ParkClear,   // the terrain park rows (SkiResortHubUISystem.Trails.cs; Bool = on)
             EditLift, SetTrailClosed,        // the lift row's Edit (Entity2 = the top, may be Null), the trail's Closed (Bool)
@@ -1001,6 +1002,13 @@ namespace SkiResortMod.Systems
             AddBinding(new TriggerBinding<int>(Group, "trailMapView", OnTrailMapView));
             AddBinding(new TriggerBinding(Group, "trailMapPanoFailed", OnTrailMapPanoFailed));
             AddBinding(new TriggerBinding<int, bool>(Group, "trailMapExport", OnTrailMapExport));
+            // The areas of the painted map (SkiResortHubUISystem.TrailMapAreas.cs).
+            AddBinding(new TriggerBinding<int>(Group, "trailMapArea", OnTrailMapArea));
+            AddBinding(new TriggerBinding<int, string>(Group, "trailMapAreaName", OnTrailMapAreaName));
+            AddBinding(new TriggerBinding<int, bool>(Group, "trailMapAreaPoster", OnTrailMapAreaPoster));
+            AddBinding(new TriggerBinding<int, bool>(Group, "trailMapAreaTurn", OnTrailMapAreaTurn));
+            AddBinding(new TriggerBinding<Entity, int>(Group, "trailMapAreaLift", OnTrailMapAreaLift));
+            AddBinding(new TriggerBinding(Group, "trailMapAreaReset", OnTrailMapAreaReset));
             // The lift row's Edit (the lift tool on that lift, the camera flies there) and the
             // trail row's Closed check (TrailSystem.RequestClosed: FlagClosed). SkiResortHubUISystem.Trails.cs.
             AddBinding(new TriggerBinding<Entity, Entity>(Group, "editLift", OnEditLift));
@@ -1659,6 +1667,16 @@ namespace SkiResortMod.Systems
                     break;
                 case RequestKind.TrailMapExport:
                     ApplyTrailMapExport(r.Int, r.Bool, "hub" + SourceSuffix(r.Source));
+                    break;
+                case RequestKind.TrailMapArea:
+                    ApplyTrailMapArea(r.Int, "hub" + SourceSuffix(r.Source));
+                    break;
+                case RequestKind.TrailMapAreaName:
+                case RequestKind.TrailMapAreaPoster:
+                case RequestKind.TrailMapAreaTurn:
+                case RequestKind.TrailMapAreaLift:
+                case RequestKind.TrailMapAreaReset:
+                    ApplyTrailMapAreaEdit(in r, "hub" + SourceSuffix(r.Source));
                     break;
                 case RequestKind.TrailMapReliefFailed:
                     ApplyTrailMapReliefFailed("ui" + SourceSuffix(r.Source));

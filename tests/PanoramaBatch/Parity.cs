@@ -102,6 +102,7 @@ namespace PanoramaBatch
         /// <summary>The port's work for a scene: inputs from the scene (the game's snapshot job fills the same records).</summary>
         public static PanoramaWork<HFloats, HColors, HItems<PanoTree>, HItems<PanoItem>, HItems<PanoContent>, HItems<PanoTrail>, HItems<PanoLift>, HItems<PanoBuilding>, HItems<PanoStation>, HItems<float2>> Work(Scene s)
         {
+            Part = s.Part;
             var w = new PanoramaWork<HFloats, HColors, HItems<PanoTree>, HItems<PanoItem>, HItems<PanoContent>, HItems<PanoTrail>, HItems<PanoLift>, HItems<PanoBuilding>, HItems<PanoStation>, HItems<float2>>();
             object boxed = w;
             // every buffer field gets its own backing store
@@ -153,13 +154,13 @@ namespace PanoramaBatch
                 w.InTrees.Add(new PanoTree { X = t.X, Z = t.Z, Y = t.Y, CrownW = t.CrownW, HeightM = t.HeightM, State = t.State, Broadleaf = t.Broadleaf ? 1 : 0 });
             foreach (TrailIn tr in s.Trails)
             {
-                w.Trails.Add(new PanoTrail { First = w.Pts.Count, Count = tr.Pts.Length, Kind = tr.Kind, Band = tr.Band, Loop = tr.Loop ? 1 : 0, WidthM = tr.WidthM, Ink = tr.Ink });
+                w.Trails.Add(new PanoTrail { First = w.Pts.Count, Count = tr.Pts.Length, Kind = tr.Kind, Band = tr.Band, Loop = tr.Loop ? 1 : 0, WidthM = tr.WidthM, Ink = tr.Ink, Pale = tr.Pale ? 1 : 0 });
                 foreach (float2 q in tr.Pts)
                     w.Pts.Add(q);
             }
             foreach (LiftIn l in s.Lifts)
             {
-                var pl = new PanoLift { Base = l.Base, Top = l.Top, TowerFirst = w.Pts.Count, TowerCount = l.Towers == null ? -1 : l.Towers.Length };
+                var pl = new PanoLift { Shows = l.Shows, Base = l.Base, Top = l.Top, TowerFirst = w.Pts.Count, TowerCount = l.Towers == null ? -1 : l.Towers.Length };
                 if (l.Towers != null)
                     foreach (float2 q in l.Towers)
                         w.Pts.Add(q);
@@ -187,6 +188,12 @@ namespace PanoramaBatch
             return w;
         }
 
+        /// <summary>The next Run paints the picture of one part (PanoramaState.Part): the last Work's scene is one (Scene.Part).</summary>
+        private static bool Part;
+
+        /// <summary>The next Run leaves the lines to PrintWork (PanoramaState.Print).</summary>
+        public static bool Print;
+
         /// <summary>Runs the port's job chain in order (one thread) for <paramref name="az"/> at w x h; LastMs gets the stage times.</summary>
         public static PanoramaState Run(ref PanoramaWork<HFloats, HColors, HItems<PanoTree>, HItems<PanoItem>, HItems<PanoContent>, HItems<PanoTrail>, HItems<PanoLift>, HItems<PanoBuilding>, HItems<PanoStation>, HItems<float2>> wk,
             float az, int w, int h, int areaGiven = 0, float4 areaSummit = default, float4 areaBase = default, float4 areaLow = default, float4 peakA = default, float4 peakB = default)
@@ -200,7 +207,7 @@ namespace PanoramaBatch
                 ms.Add(now - last);
                 last = now;
             }
-            var st = new PanoramaState { AzDeg = az, Width = w, Height = h, AreaGiven = areaGiven, AreaSummit = areaSummit, AreaBase = areaBase, AreaLow = areaLow, AreaPeakA = peakA, AreaPeakB = peakB };
+            var st = new PanoramaState { Framing = Renderer.Framing, Part = Part ? 1 : 0, Print = Print ? 1 : 0, AzDeg = az, Width = w, Height = h, AreaGiven = areaGiven, AreaSummit = areaSummit, AreaBase = areaBase, AreaLow = areaLow, AreaPeakA = peakA, AreaPeakB = peakB };
             if (float.IsNaN(az))
             {
                 st.AzDeg = 0f;   // T352f step 1: NaN = the game's pick (PanoramaWork.ScanAzimuth in the frame step)
@@ -240,6 +247,7 @@ namespace PanoramaBatch
             Stamp();
             wk.Roads(st);
             wk.Strokes(ref st);
+            wk.GroundMap(st);
             Stamp();
             for (int y = 0; y < h; y++)
                 wk.ForegroundRow(st, y);

@@ -2,7 +2,7 @@
 # Written by `npm run contract:lock` (tools/check-bundle.js --write-lock); checked on every build
 # (rule R3, docs/research/hub-u2-spec.md section 4.7). Do not edit by hand: change src/bindings.ts,
 # bump HUB_CONTRACT (and C#'s HubContract), run `npm run contract:lock`, review this file's diff.
-contract 110
+contract 111
 core build
 core buildStamp
 core contract
@@ -120,6 +120,12 @@ trigger syncInclude (Entity, boolean)
 trigger syncKeep (Entity)
 trigger syncRun (Entity)
 trigger toggleHub ()
+trigger trailMapArea (number)
+trigger trailMapAreaLift (Entity, number)
+trigger trailMapAreaName (number, string)
+trigger trailMapAreaPoster (number, boolean)
+trigger trailMapAreaReset ()
+trigger trailMapAreaTurn (number, boolean)
 trigger trailMapExport (number, boolean)
 trigger trailMapOpen (boolean)
 trigger trailMapPanoFailed ()
@@ -860,9 +866,16 @@ shape SyncState.rows : readonly SyncRow[]
 shape SyncState.running : boolean
 shape SyncState.sign : Entity
 shape SyncState.total : number
+shape TrailMapArea.id : number
+shape TrailMapArea.name : string
+shape TrailMapArea.picture : boolean
+shape TrailMapArea.poster : boolean
+shape TrailMapArea.view : number
 shape TrailMapBase.entity : Entity
 shape TrailMapBase.lines : number[][]
 shape TrailMapBase.name : string
+shape TrailMapLift.area : number
+shape TrailMapLift.areaTop : number
 shape TrailMapLift.entity : Entity
 shape TrailMapLift.name : string
 shape TrailMapLift.status : number
@@ -871,18 +884,15 @@ shape TrailMapLift.x0 : number
 shape TrailMapLift.x1 : number
 shape TrailMapLift.y0 : number
 shape TrailMapLift.y1 : number
-shape TrailMapPanoLine.band : number
-shape TrailMapPanoLine.entity : Entity
-shape TrailMapPanoLine.index : number
-shape TrailMapPanoLine.kind : number
-shape TrailMapPanoLine.name : string
-shape TrailMapPanoLine.number : number
-shape TrailMapPanoLine.pts : number[]
-shape TrailMapPanoSpot.kind : number
-shape TrailMapPanoSpot.m : number
-shape TrailMapPanoSpot.visible : boolean
-shape TrailMapPanoSpot.x : number
-shape TrailMapPanoSpot.y : number
+shape TrailMapPanoName.angle : number
+shape TrailMapPanoName.entity : Entity
+shape TrailMapPanoName.h : number
+shape TrailMapPanoName.kind : number
+shape TrailMapPanoName.name : string
+shape TrailMapPanoName.number : boolean
+shape TrailMapPanoName.w : number
+shape TrailMapPanoName.x : number
+shape TrailMapPanoName.y : number
 shape TrailMapPlace.facts : number
 shape TrailMapPlace.kind : number
 shape TrailMapPlace.members : number
@@ -898,6 +908,7 @@ shape TrailMapState.baseM : number
 shape TrailMapState.bases : TrailMapBase[]
 shape TrailMapState.exportFail : number
 shape TrailMapState.exportFile : string
+shape TrailMapState.exportList : string
 shape TrailMapState.exportState : number
 shape TrailMapState.grid : number
 shape TrailMapState.lifts : TrailMapLift[]
@@ -908,12 +919,16 @@ shape TrailMapState.more : number
 shape TrailMapState.numbersOn : boolean
 shape TrailMapState.open : boolean
 shape TrailMapState.pano : string
+shape TrailMapState.panoArea : number
+shape TrailMapState.panoAreas : TrailMapArea[]
 shape TrailMapState.panoAzDeg : number
-shape TrailMapState.panoBack : boolean
-shape TrailMapState.panoLines : TrailMapPanoLine[]
-shape TrailMapState.panoPlaces : TrailMapPlace[]
-shape TrailMapState.panoSpots : TrailMapPanoSpot[]
+shape TrailMapState.panoBusy : boolean
+shape TrailMapState.panoCanEdit : boolean
+shape TrailMapState.panoEdited : boolean
+shape TrailMapState.panoMask : number
+shape TrailMapState.panoNames : TrailMapPanoName[]
 shape TrailMapState.panoState : number
+shape TrailMapState.panoWanted : number
 shape TrailMapState.places : TrailMapPlace[]
 shape TrailMapState.ready : boolean
 shape TrailMapState.relief : string

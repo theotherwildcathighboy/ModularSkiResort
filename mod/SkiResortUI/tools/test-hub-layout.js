@@ -39,7 +39,7 @@
 *            --fixed-settle   the old fixed waits in settle(), to cross-check a doubt about the quiet condition
 *            --scales=1,1.25,1.5   the check's text scales (default 1,1.25)
 *            --map-fixtures   only the trail map pass's own fault fixtures (r11: each slot 5 defect rebuilt in the page must FAIL mapPass)
-*          node tools/test-hub-layout.js --shots=<dir> [--before | --list=t142 | --list=intuitive | --list=merge | --list=merge2 | --list=tips | --list=icons | --list=icons2 | --list=tiers | --list=polish | --list=r1f | --list=r2b | --list=plantext | --list=r2hub | --list=r2fix | --list=r2views | --list=r3sliders | --list=r3price | --list=l3 | --list=t6map | --list=wave4map | --list=t328map | --list=t337map | --list=hubui | --list=hubui2 | --list=hublife | --list=hubfix | --list=pano | --list=seats | --list=export | --list=s3map | --list=t353c | --list=r12s7 | --list=t355a | --list=r14 | --list=r15hz | --list=r23hub | --list=r25dock | --list=t355c | --list=t352f | --list=r15b7 | --list=r17 | --list=r29 | --list=r30 | --list=r31 | --list=r32 | --list=r33 | --list=r34 | --list=r36 | --list=r37 | --list=r47 | --list=r65 | --list=r103 | --list=r111 | --list=r114 | --list=r122 | --list=r126 | --list=r133 | --list=r141 | --list=r143 | --list=r146 | --list=r210 | --list=r214 | --list=r219]   # the harness screenshots listed in SHOTS / BEFORE / T142
+*          node tools/test-hub-layout.js --shots=<dir> [--before | --list=t142 | --list=intuitive | --list=merge | --list=merge2 | --list=tips | --list=icons | --list=icons2 | --list=tiers | --list=polish | --list=r1f | --list=r2b | --list=plantext | --list=r2hub | --list=r2fix | --list=r2views | --list=r3sliders | --list=r3price | --list=l3 | --list=t6map | --list=wave4map | --list=t328map | --list=t337map | --list=hubui | --list=hubui2 | --list=hublife | --list=hubfix | --list=pano | --list=seats | --list=export | --list=s3map | --list=t353c | --list=r12s7 | --list=t355a | --list=r14 | --list=r15hz | --list=r23hub | --list=r25dock | --list=t355c | --list=t352f | --list=r15b7 | --list=r17 | --list=r29 | --list=r30 | --list=r31 | --list=r32 | --list=r33 | --list=r34 | --list=r36 | --list=r37 | --list=r47 | --list=r65 | --list=r103 | --list=r111 | --list=r114 | --list=r122 | --list=r126 | --list=r133 | --list=r141 | --list=r143 | --list=r146 | --list=r210 | --list=r214 | --list=r219 | --list=areas]   # the harness screenshots listed in SHOTS / BEFORE / T142
 * The harness is not the game's chrome (harness/README.md). The panel frame is a stand-in. So the report prints the smallest slack
 * (rem of content height left) next to the verdict.
 */
@@ -73,7 +73,7 @@ function defaultWorkers() {
   const n = Math.max(1, Math.min(DEFAULT_WORKERS, Math.floor((freeGb - FREE_GB_KEEP) / WORKER_GB)));
   return { n, why: n < DEFAULT_WORKERS ? `${freeGb.toFixed(1)} GB free RAM: ${n} workers (--workers=<n> overrides)` : "" };
 }
-const PLAYER_NAMES = new Set(["infoValueName", "areaNameText", "rowName", "overlayItemName", "lodgeNameLabel", "todayName", "mapMoreDiscName"]);   // todayName: 1.1 Today card, a lift name; mapMoreDiscName: r17, a trail map number key row's trail name (one fixed line, the whole name in the row's tooltip)
+const PLAYER_NAMES = new Set(["infoValueName", "areaNameText", "rowName", "overlayItemName", "lodgeNameLabel", "todayName", "mapMoreDiscName", "mapAreaText", "mapViewName"]);   // todayName: 1.1 Today card, a lift name; mapMoreDiscName: r17, a trail map number key row's trail name (one fixed line, the whole name in the row's tooltip)
 // Decided ellipsis classes whose line may hold a name the player chose (a lift or run name in a problem line). Its cut is allowed only
 // when the cut line holds a name of the scenario: the name's length is the player's, and the tooltip has the whole text. Round 624: the
 // harness used to wrap every LocText in a <span> (the game renders a bare text node, index.js@434221), and the span hid every cut of a
@@ -99,6 +99,7 @@ const CUT_DECIDED = {
   liftLine2: "a lift row's second line (names, state) in a list of fixed rows",
   liftLine2Main: "the left part of a lift row's second line (liftLine2's text) beside the right-aligned last ride time, fixed rows (T6)",
   mapTitle: "the trail map panel's one-line title, \"Trail map: \" and an area name the player chose (T6)",
+  mapAreaLabel: "a row label of the card that changes a trail map area; over the list it is the picked lift's name, which the player chose",
   startText: "a numbered start step beside its button",
   buildStatusLine: "the build footer's one status line; every tile is hovered in turn and the fullest line is reported",
   quickLineText: "the picked run's name above its feature rows, a name the player chose (whole in the run row's tooltip)",
@@ -1467,6 +1468,29 @@ const R214 = [];
   }
 }
 
+// The trail map of a resort painted in areas: the buttons, one area, an area being painted, the card that changes the areas (2: the areas of
+// a lift), the longest names, the saved note with the trail list. `--list=areas` picks this list.
+const AREAS = [];
+{
+  const S = (what) => `Trail map open, panorama${what} (runs, lifts, problems)`;
+  for (const fs of [1, 1.25, 1.5]) {
+    const t = `fs${String(fs).replace(".", "")}`, at = (what, more) => Object.assign({ scenario: S(what), view: 1, tab: "runs", whole: 1, fs }, more);
+    AREAS.push(
+      [`areas-01-whole-${t}`, 1080, at(", whole mountain, areas")],
+      [`areas-02-one-${t}`, 1080, at(", one area, areas")],
+      [`areas-03-painting-${t}`, 1080, at(", one area painting, areas")],
+      [`areas-04-card-${t}`, 1080, at(", one area, areas", { mapEdit: 1 })],
+      [`areas-05-card-pick-${t}`, 1080, at(", one area, areas", { mapEdit: 2 })],
+      [`areas-06-card-whole-${t}`, 1080, at(", whole mountain, areas", { mapEdit: 1 })],
+      [`areas-07-long-names-${t}`, 1080, at(", long names, areas", { mapEdit: 1 })],
+      [`areas-08-one-mountain-${t}`, 1080, at(", Ash Flat")],
+      [`areas-09-roads-${t}`, 1080, at(", Corwen roads")],
+      [`areas-11-eu-${t}`, 1080, at(", European grading, Ash Flat")],
+      [`areas-10-saved-${t}`, 1080, { scenario: "Trail map open, picture saved, Ash Flat (runs, lifts, problems)", view: 1, tab: "runs", whole: 1, fs }],
+    );
+  }
+}
+
 // The Trails list with the Build panel open and Today's snow block at text scale 1 / 1.5. `--list=r219` picks this list.
 const R219 = [];
 {
@@ -1793,7 +1817,7 @@ async function runMapFixtures(b, base, w, h) {
 }
 
 /** r16: the disc classes the map pass must measure at text scale 1 and 1.5 on every size (harness/layout-check.js DISC_CLASSES). */
-const DISC_CLASSES_SEEN = ["mapDiscSwatch", "mapLabelDisc", "panoDisc", "bandShape"];
+const DISC_CLASSES_SEEN = ["mapDiscSwatch", "mapLabelDisc", "bandShape"];
 
 /** --name=value */
 const arg = (name) => { const a = process.argv.find((x) => x.startsWith(`--${name}=`)); return a ? a.slice(name.length + 3) : undefined; };
@@ -1821,6 +1845,7 @@ async function main() {
     const b = browsers[0];
     // r33: its own line, so the long list chain below stays as it was (a sibling round adds its list there)
     if (shotsArg && process.argv.includes("--list=r214")) { await shots(b, base, path.resolve(shotsArg), R214); return 0; }
+    if (shotsArg && process.argv.includes("--list=areas")) { await shots(b, base, path.resolve(shotsArg), AREAS); return 0; }
     if (shotsArg && process.argv.includes("--list=r219")) { await shots(b, base, path.resolve(shotsArg), R219); return 0; }
     if (shotsArg && process.argv.includes("--list=joins")) { await shots(b, base, path.resolve(shotsArg), JOINS); return 0; }
     if (shotsArg && process.argv.includes("--list=r201")) { await shots(b, arg("base") || base, path.resolve(shotsArg), R201); return 0; }

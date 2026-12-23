@@ -22,7 +22,7 @@ export const GROUP = "skiResort";
  * only when C#'s `contract` equals this. On a mismatch, the panel shows the Build strip and the tree controls (CORE only) and
  * says why.
  */
-export const HUB_CONTRACT = 110;
+export const HUB_CONTRACT = 111;
 
 /** The `contract` value while the C# binding is absent (the fallback). Real contracts start at 1. */
 export const CONTRACT_ABSENT = 0;
@@ -507,6 +507,9 @@ export interface TrailMapLift {
   y1: number;
   /** LIFT_STATUS. */
   status: number;
+  /** The areas (TrailMapArea.id) of its base and top station, 0 without areas. */
+  area: number;
+  areaTop: number;
 }
 
 /** TrailMapSpot.kind, what a spot height marks (C# SkiResortHubUISystem SpotSummit / SpotBase / SpotLiftTop).
@@ -516,23 +519,15 @@ export const TRAIL_MAP_SPOT = { Summit: 0, Base: 1, LiftTop: 2, Low: 3 } as cons
 /** TrailMapState.reliefLayers bits, what the relief image draws (C# TrailMapReliefSystem.LayerForest / LayerWater). */
 export const TRAIL_MAP_LAYER = { Forest: 1, Water: 2 } as const;
 
-/** TrailMapState.view, Plan (the default each load) or the painted Panorama (trigger trailMapView). Back = the
- *  "Back side" view: the panorama of the trails and lifts the last Panorama build hid (C# PanoramaSystem back set), offered while
- *  TrailMapState.panoBack is set. */
-export const TRAIL_MAP_VIEW = { Plan: 0, Panorama: 1, Back: 2 } as const;
+/** TrailMapState.view, Plan (the default each load) or the painted map (trigger trailMapView). */
+export const TRAIL_MAP_VIEW = { Plan: 0, Painted: 1 } as const;
 
 /** TrailMapState.panoState (C# PanoramaSystem.State*): none asked for, being painted (none shown yet), shown, off for this
- *  load (the map shows Plan; the Panorama button is disabled). */
+ *  load (the map shows Plan; the painted view's buttons are disabled). */
 export const TRAIL_MAP_PANO_STATE = { Off: 0, Building: 1, Shown: 2, Failed: 3 } as const;
 
-/** TrailMapPanoLine.kind and TrailMapPanoSpot.kind (C# PanoramaPasses.LineTrail / LineLift, SpotSummit / SpotBase).
- *  Road (LineRoad, a named road: band = TRAIL_MAP_ROAD_KIND) and Box (LineBox, a painted building near the resort:
- *  four corners, no name). */
-export const TRAIL_MAP_PANO_LINE = { Trail: 0, Lift: 1, Road: 2, Box: 3 } as const;
-/** A Road line's band (C# PanoramaRoads.Kind*). A small road carries no name, so no line has band Small. */
-export const TRAIL_MAP_ROAD_KIND = { Small: 0, Major: 1, Highway: 2, Access: 3 } as const;
-/** Peak = a secondary peak (its height alone), Low = the lowest trail point's quiet height (height alone). */
-export const TRAIL_MAP_PANO_SPOT = { Summit: 0, Base: 1, Peak: 2, Low: 3 } as const;
+/** TrailMapPanoName.kind (C# PrintRules.KindTrail / KindLift, PanoramaSystem.KindBase). */
+export const TRAIL_MAP_PANO_NAME = { Trail: 0, Lift: 1, Base: 2 } as const;
 
 /** TrailMapState.exportState (C# PanoramaSystem.Export*): none this load, saving, saved (exportFile), failed
  *  (exportFail). */
@@ -545,33 +540,34 @@ export const TRAIL_MAP_EXPORT_FAIL = { None: 0, Folder: 1, Other: 2 } as const;
 /** TrailMapExport's size (C# SkiResortHubUISystem.ExportSize*): the game window's size, or the 4096 x 2560 poster. */
 export const TRAIL_MAP_EXPORT_SIZE = { Screen: 0, Poster: 1 } as const;
 
-/** TrailMapPanoLine.pts flag bits per point: the point shows in the painting, and it is on open snow (not in timber). */
-export const TRAIL_MAP_PANO_FLAG = { Visible: 1, Open: 2 } as const;
-
-/** One trail's spine or one lift's support tops in the shown panorama (C# PanoramaPasses.Overlay), from the build's own
- *  snapshot (names may lag the trail list by one build). `pts` = x, y, flags triples in map units over the image (0..MAP_UNITS, y down).
- *  The lines themselves are baked into the image; the UI places only the text on them. */
-export interface TrailMapPanoLine {
-  /** TRAIL_MAP_PANO_LINE. */
+/** One name printed in the shown painted picture, as the box a click hits (C# PanoramaSystem.NameBox): its center and size in map units over
+ *  the image (0..MAP_UNITS, y down), turned by `angle` degrees about the center. The text itself is part of the image. */
+export interface TrailMapPanoName {
+  /** TRAIL_MAP_PANO_NAME. */
   kind: number;
-  index: number;
-  name: string;
-  /** The rating band (trails; 0 for a lift). */
-  band: number;
-  /** A trail line's saved number, 0 = none (lifts, roads, boxes). Always the saved number (see TrailMapTrail.number). */
-  number: number;
+  /** The trail, the lift, or a base's building (hubTriggers.focusBuilding). */
   entity: Entity;
-  pts: number[];
-}
-
-/** The summit and base elevation points of the shown panorama (map units over the image, height in whole meters). */
-export interface TrailMapPanoSpot {
-  /** TRAIL_MAP_PANO_SPOT. */
-  kind: number;
+  name: string;
+  /** The picture had no room for the name and shows the trail's number only. */
+  number: boolean;
   x: number;
   y: number;
-  m: number;
-  visible: boolean;
+  w: number;
+  h: number;
+  angle: number;
+}
+
+/** One area of a ski area that is painted in parts (C# PanoramaAreaMap.Area, the player's changes applied). */
+export interface TrailMapArea {
+  /** Stays the same while the area exists; 0 is the whole mountain (trailMapArea). */
+  id: number;
+  name: string;
+  /** It has a lift, so it has a picture and a button. */
+  picture: boolean;
+  /** Its picture is on the poster. */
+  poster: boolean;
+  /** The direction its picture looks, in steps of 15 degrees from north by east (0..23), -1 before it is known. */
+  view: number;
 }
 
 /** A place's fact bits (C# PanoramaPlaces.Fact*). One icon each, the bit order is the icon order (low bit first);
@@ -583,7 +579,7 @@ export const TRAIL_MAP_PLACE_KIND = { Resort: 0, Vanilla: 1, Transit: 2, Parking
 export const TRAIL_MAP_PLACE_RANK = { Base: 0, ParkingTop: 1, Food: 2, FirstAid: 3, Transit: 4, LodgingMedical: 5, ParkingOther: 6, Other: 7 } as const;
 
 /** One merged row of places (C# PanoramaPlaces rows). x, y in the
- *  map's units (Plan: the box, y down from the north edge; panel: over the image), the anchor = the member highest on the picture; facts =
+ *  map's units (the box, y down from the north edge), the anchor = the member highest on the picture; facts =
  *  TRAIL_MAP_FACT bits; spaces = car spaces (a P badge only); members = places merged into it; kind = TRAIL_MAP_PLACE_KIND; rank =
  *  TRAIL_MAP_PLACE_RANK. */
 export interface TrailMapPlace {
@@ -639,29 +635,36 @@ export interface TrailMapState {
   reliefLayers: number;
   /** TRAIL_MAP_VIEW. */
   view: number;
-  /** The panorama image's URL (live://) while one is shown in the Panorama view, "" otherwise (the map shows Plan). */
+  /** The painted picture's URL (live://) while one is shown in the painted view, "" otherwise (the map shows Plan). */
   pano: string;
   /** TRAIL_MAP_PANO_STATE. */
   panoState: number;
   /** The shown panorama's view direction in degrees (0 = looking north, 90 = east; C# PanoramaRules.MakeView), 0
    *  without one. The compass turns its needle by minus this. */
   panoAzDeg: number;
-  /** The last Panorama build hides enough of the trails to have a back side (over 15 % of the trail length, or
-   *  2 or more trails each under 30 % visible): the "Back side" view chip shows. */
-  panoBack: boolean;
+  /** The picture asked for is being painted; `pano` keeps the one before it until then. */
+  panoBusy: boolean;
+  /** The area on the shown picture and the one asked for (TrailMapArea.id), 0 = the whole mountain. */
+  panoArea: number;
+  panoWanted: number;
+  /** The place pictograms the shown picture draws, one bit each (trailMapRules PICTO). */
+  panoMask: number;
+  /** The areas can be changed now; not while a changed resort is measured again. */
+  panoCanEdit: boolean;
+  /** The player changed the areas (trailMapAreaReset has something to undo). */
+  panoEdited: boolean;
+  /** Empty for a ski area that is painted as one mountain, unless the player made it one. */
+  panoAreas: TrailMapArea[];
+  panoNames: TrailMapPanoName[];
   /** The area's summit and base for the stats line (whole meters: the highest and lowest point of its trails and lift
    *  stations), -1 = none. baseM is the base area (the lowest lift bottom of the cluster where most lifts start:
    *  the lodges, the Welcome Sign), not the lowest trail point; the hub's vertical drop stays summit to lowest trail point. */
   summitM: number;
   baseM: number;
-  panoLines: TrailMapPanoLine[];
-  panoSpots: TrailMapPanoSpot[];
-  /** Options "Trail numbers" is on: the Plan and panorama labels put TrailMapTrail.number before the name. */
+  /** Options "Trail numbers" is on: the labels put TrailMapTrail.number before the name. */
   numbersOn: boolean;
   /** The Plan's place rows (merged in C# at PanoramaPlaces.PlanMergeUnits, priority order). */
   places: TrailMapPlace[];
-  /** The shown panorama's visible place rows (merged at PanoramaPlaces.PanelMergeUnits), empty without a shown build. */
-  panoPlaces: TrailMapPlace[];
   /** The area's car spaces in lots and garages (each lane once), and on the street; 0 = none. */
   lotSpaces: number;
   streetSpaces: number;
@@ -669,6 +672,8 @@ export interface TrailMapState {
    *  and why it failed (TRAIL_MAP_EXPORT_FAIL). */
   exportState: number;
   exportFile: string;
+  /** The poster's trail list when it is a picture of its own ("" = none). */
+  exportList: string;
   exportFail: number;
   trails: TrailMapTrail[];
   lifts: TrailMapLift[];
@@ -2144,6 +2149,12 @@ export const TRIGGER = {
   trailMapView: "trailMapView",  // the map's view (TRAIL_MAP_VIEW)
   trailMapPanoFailed: "trailMapPanoFailed",  // the panorama image failed (error, or no load in time)
   trailMapExport: "trailMapExport",  // save the map as a picture (TRAIL_MAP_EXPORT_SIZE, names on or off)
+  trailMapArea: "trailMapArea",  // paint an area of the map (TrailMapArea.id, 0 = the whole mountain)
+  trailMapAreaName: "trailMapAreaName",  // rename an area (id, name; "" = its automatic name)
+  trailMapAreaPoster: "trailMapAreaPoster",  // an area's picture on the poster on / off (id, on)
+  trailMapAreaTurn: "trailMapAreaTurn",  // turn an area's view one step (id, right)
+  trailMapAreaLift: "trailMapAreaLift",  // put a lift and its trails into an area (lift, id)
+  trailMapAreaReset: "trailMapAreaReset",  // undo every change of the areas
   editLift: "editLift",  // a lift row's Edit (lift, top): the lift tool on that lift, the camera flies there
   setTrailClosed: "setTrailClosed",  // a trail row's Closed check (trail, closed)
   joinLooseEnd: "joinLooseEnd",  // a trail row's Join loose end (trail): its loose ends bend onto the trails they stop short of
@@ -2238,7 +2249,7 @@ export const FALLBACK = {
   staffCard: { shown: false, jobs: 0, staff: 0, carried: 0 } as StaffCardState,
   liftRiders: { ready: false, sign: { index: 0, version: 0 }, lifts: [], open: { index: 0, version: 0 }, riders: [], more: 0 } as LiftRidersState,
   convert: { phase: 0, open: false, runs: 0, done: 0, total: 0, corridors: 0, networks: 0, bowls: 0, lost: 0, trails: 0, refund: 0, bandsKept: 0, featuresDropped: 0, backupFailed: false, backupName: "", undone: false, trailsLost: 0, refused: false, rows: [], more: 0 } as ConvertState,
-  trailMap: { open: false, ready: false, minX: 0, minZ: 0, sizeM: 0, grid: 48, shade: "", relief: "", reliefMinX: 0, reliefMinZ: 0, reliefSizeM: 0, reliefLayers: 0, view: 0, pano: "", panoState: 0, panoAzDeg: 0, panoBack: false, panoLines: [], panoSpots: [], numbersOn: false, places: [], panoPlaces: [], lotSpaces: 0, streetSpaces: 0, exportState: 0, exportFile: "", exportFail: 0, trails: [], lifts: [], spots: [], more: 0, bases: [], summitM: -1, baseM: -1 } as TrailMapState,
+  trailMap: { open: false, ready: false, minX: 0, minZ: 0, sizeM: 0, grid: 48, shade: "", relief: "", reliefMinX: 0, reliefMinZ: 0, reliefSizeM: 0, reliefLayers: 0, view: 0, pano: "", panoState: 0, panoAzDeg: 0, panoBusy: false, panoArea: 0, panoWanted: 0, panoMask: 0, panoCanEdit: false, panoEdited: false, panoAreas: [], panoNames: [], numbersOn: false, places: [], lotSpaces: 0, streetSpaces: 0, exportState: 0, exportFile: "", exportList: "", exportFail: 0, trails: [], lifts: [], spots: [], more: 0, bases: [], summitM: -1, baseM: -1 } as TrailMapState,
   skiDay: { ready: false, areas: [] } as SkiDayState,
   residentSkiers: { known: false, seasonKnown: false, rows: -1, onSkis: -1, skiedThisSeason: -1, lessonThisSeason: -1, movedUp: -1, grewUp: -1, advancedPlus: -1, localAdvanced: -1 } as ResidentSkiersState,
 } as const;
@@ -2487,4 +2498,16 @@ export const hubTriggers = {
   /** Save the map as a PNG in the game's Screenshots folder (TRAIL_MAP_EXPORT_SIZE; labels false = the painting only).
    *  C# reports through trailMap$.exportState / exportFile / exportFail; a second press while one is saving does nothing. */
   trailMapExport: (size: number, labels: boolean): void => fire(TRIGGER.trailMapExport, size, labels),
+  /** Paint one area (TrailMapArea.id), 0 = the whole mountain; switches to the painted view. */
+  trailMapArea: (id: number): void => fire(TRIGGER.trailMapArea, id),
+  /** Rename an area; "" gives it its automatic name back. C# saves this and the changes below with the city. */
+  trailMapAreaName: (id: number, name: string): void => fire(TRIGGER.trailMapAreaName, id, name),
+  /** Put an area's picture on the poster or leave it out. */
+  trailMapAreaPoster: (id: number, on: boolean): void => fire(TRIGGER.trailMapAreaPoster, id, on),
+  /** Turn an area's view by one step of TrailMapArea.view. */
+  trailMapAreaTurn: (id: number, right: boolean): void => fire(TRIGGER.trailMapAreaTurn, id, right),
+  /** Move a lift with its trails into an area. */
+  trailMapAreaLift: (lift: Entity, id: number): void => fire(TRIGGER.trailMapAreaLift, wire(lift), id),
+  /** Undo every change of the areas. */
+  trailMapAreaReset: (): void => fire(TRIGGER.trailMapAreaReset),
 } as const;

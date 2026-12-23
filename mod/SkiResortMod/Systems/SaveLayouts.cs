@@ -157,6 +157,14 @@ namespace SkiResortMod.Systems
             // Spare rule: SkiLiftNumber.WithNumber. Row order: after SkiTrailFeature.
             new Layout("SkiLiftNumber", "LiftNumber", KindComponent,
                 new LayoutVersion(1, 21, "m_Sign:entity m_Number:i32 m_Partner:entity m_Flags:i32 m_Spare:i32")),
+            // 1.2 (trail map areas): the player's changes to the areas of the trail map, on the Welcome Sign, two NEW buffer types. Absent = the
+            // automatic areas. m_N0 .. m_N7 = the name, 64 bytes of UTF-8; m_Flags bit 0 = not on the poster, bit 1 = m_View is the player's.
+            new Layout("SkiMapArea", "MapArea", KindBuffer,
+                new LayoutVersion(1, 81, "m_Id:i32 m_Flags:i32 m_View:i32 m_N0:i64 m_N1:i64 m_N2:i64 m_N3:i64 m_N4:i64 m_N5:i64 m_N6:i64 m_N7:i64 m_Spare:i32")),
+            // The areas of a lift's two ends, one row per lift (m_Lift = its bottom station); m_Flags bit 0 = the lift is gone and the row
+            // waits for one built in the same place. Spare rule of both: MapAreaRows.Write.
+            new Layout("SkiMapLift", "MapLift", KindBuffer,
+                new LayoutVersion(1, 37, "m_Lift:entity m_BaseArea:i32 m_TopArea:i32 m_BaseX:i32 m_BaseZ:i32 m_TopX:i32 m_TopZ:i32 m_Flags:i32 m_Spare:i32")),
         };
         // FROZEN-END
 

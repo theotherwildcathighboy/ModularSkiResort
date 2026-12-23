@@ -84,6 +84,7 @@ namespace SkiResortMod.Systems
                 case 3:
                     w.Roads(st);   // under the trees
                     w.Strokes(ref st);
+                    w.GroundMap(st);   // before the water is given back
                     break;
                 case 4:
                     w.LiftLines(st);

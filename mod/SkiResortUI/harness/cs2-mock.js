@@ -95,6 +95,14 @@
   function get(name) { const b = bindings.get(key("skiResort", name)); return b ? b.value : undefined; }
   function set(name, value) { bindValue("skiResort", name, value).update(value); }
   function sameEntity(a, b) { return (a ? a.index : 0) === (b ? b.index : 0) && (a ? a.version : 0) === (b ? b.version : 0); }
+  function showArea(id) {
+    const g = get("trailMap");
+    if (g && g.panoState !== 3 && window.SkiPanoramaView) set("trailMap", Object.assign({}, g, window.SkiPanoramaView((g.panoAreas || []).length > 0 ? "large" : "ashflat", id || 0)));
+  }
+  function editArea(id, change) {
+    const g = get("trailMap");
+    if (g) set("trailMap", Object.assign({}, g, { panoEdited: true, panoAreas: g.panoAreas.map((a) => { const b = Object.assign({}, a); if (b.id === id) change(b); return b; }) }));
+  }
   // contract 62 (T284): edit one area's live row
   function editLive(sign, f) { set("resortLive", (get("resortLive") || []).map((l) => (sameEntity(l.sign, sign) ? Object.assign({}, l, f(l)) : l))); }
   // the next plan takes the edit; while the season is not locked, the plan in force follows it
@@ -145,13 +153,15 @@
     parkAutoLine: (run) => set("runs", (get("runs") || []).map((r) => (r.entity && run && r.entity.index === run.index ? Object.assign({}, r, { park: true, parkSize: Math.max(r.parkSize, 2), parkFeatures: r.parkFeatures + 4, parkStanding: r.parkStanding + 4, parkUpkeep: r.parkUpkeep + 280 }) : r))),
     parkClear: (run) => set("runs", (get("runs") || []).map((r) => (r.entity && run && r.entity.index === run.index ? Object.assign({}, r, { parkSize: 0, parkFeatures: 0, parkStanding: 0, parkUpkeep: 0 }) : r))),
     trailMapOpen: (open) => { const g = get("trailMap"); if (g) set("trailMap", Object.assign({}, g, { open: !!open })); },
-    // contract 78: the view toggle shows the harness panorama (panorama-ashflat.png / .js, a PanoramaBatch build) or Plan; a failed image
-    // turns the panorama off for the session (Plan, the button disabled), as C# does
-    trailMapView: (view) => {
-      const g = get("trailMap"); if (!g) return;
-      const p = view === 1 && window.SkiPanoramaView ? window.SkiPanoramaView() : { pano: "", panoState: 0, panoAzDeg: 0, panoLines: [], panoSpots: [] };
-      set("trailMap", Object.assign({}, g, { view: view === 1 ? 1 : 0 }, g.panoState === 3 ? {} : p));
-    },
+    // The painted view of the harness (scenarios.js SkiPanoramaView): the large resort for a map with areas, else Ash Flat. A failed image turns
+    // the painted view off for the session, as C# does.
+    trailMapView: (view) => { const g = get("trailMap"); if (g) (view === 1 ? showArea(g.panoWanted) : set("trailMap", Object.assign({}, g, { view: 0, pano: "" }))); },
+    trailMapArea: (id) => showArea(id),
+    trailMapAreaName: (id, name) => editArea(id, (a) => { a.name = name || `Area ${id}`; }),
+    trailMapAreaPoster: (id, on) => editArea(id, (a) => { a.poster = !!on; }),
+    trailMapAreaTurn: (id, right) => editArea(id, (a) => { a.view = (a.view + (right ? 1 : 23)) % 24; }),
+    trailMapAreaLift: (lift, id) => { const g = get("trailMap"); if (g) set("trailMap", Object.assign({}, g, { panoEdited: true, lifts: g.lifts.map((l) => (l.entity.index === lift.index ? Object.assign({}, l, { area: id, areaTop: id }) : l)) })); },
+    trailMapAreaReset: () => { const g = get("trailMap"), p = window.SkiPanorama.large; if (g) set("trailMap", Object.assign({}, g, { panoEdited: false, panoAreas: p.areas, lifts: g.lifts.map((l, i) => Object.assign({}, l, { area: p.lifts[i].area, areaTop: p.lifts[i].areaTop })) })); },
     // contract 81 (1.1 T346): Save as picture: saving, then saved after a short wait (the harness writes no file)
     trailMapExport: (size, labels) => {
       const g = get("trailMap"); if (!g || g.exportState === 1) return;
@@ -159,7 +169,7 @@
       setTimeout(() => { const h = get("trailMap"); if (h) set("trailMap", Object.assign({}, h, { exportState: 2,
         exportFile: `Ash Flat trail map 2026-12-05${size === 1 ? "" : " (2)"}${labels ? "" : " (3)"}.png` })); }, 1500);
     },
-    trailMapPanoFailed: () => { const g = get("trailMap"); if (g) set("trailMap", Object.assign({}, g, { view: 0, pano: "", panoState: 3, panoAzDeg: 0, panoLines: [], panoSpots: [] })); },
+    trailMapPanoFailed: () => { const g = get("trailMap"); if (g) set("trailMap", Object.assign({}, g, { view: 0, pano: "", panoState: 3 })); },
     quickRunsSet: (k, v) => { const g = get("quickRuns"); if (g && ["density", "trees", "group", "species", "level"].includes(k)) set("quickRuns", Object.assign({}, g, { [k === "level" ? "treeLevel" : k]: k === "trees" ? !!v : v })); },
     deleteCatTrack: (run) => { const k = (e) => e && run && e.index === run.index && e.version === run.version; set("runs", (get("runs") || []).filter((r) => !k(r.entity))); set("runLive", (get("runLive") || []).filter((r) => !k(r.entity))); },
     gladeToggle: () => { const g = get("glade"); if (g) set("glade", Object.assign({}, g, { active: !g.active })); },

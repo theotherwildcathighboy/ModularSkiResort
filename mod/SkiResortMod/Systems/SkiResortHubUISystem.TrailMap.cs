@@ -13,13 +13,10 @@
 // reliefSizeM = the box the texture holds (size 0 before the first build: the UI draws plain paper), so the UI places the image by its own
 // box and a box change shows the old image in place until the new one lands (no flash of the cells fallback); reliefLayers = what it draws
 // for the legend (1 forest, 2 water). The hub polls the relief system before it writes, so the upload and its box reach the UI together.
-// View (0 Plan, the default each load; 1 Panorama, trigger trailMapView), pano = the live:// URL of
-// PanoramaSystem's painted view while one is shown ("" otherwise: the UI shows Plan), panoState (bindings.ts TRAIL_MAP_PANO_STATE),
-// panoLines (per trail and lift of the shown build: kind, index, name, band, entity, pts = x, y, flags triples in map units over the
-// image) and panoSpots (summit and base: kind, x, y, m, visible). The UI places the text on them (the lines are baked into the image).
-// Trigger trailMapPanoFailed: the UI could not show the image; the panorama turns off for this load and the map shows Plan.
-// Places (the Plan's merged place rows), panoPlaces (the panel's rows of the
-// shown build), lotSpaces / streetSpaces (the area's parking). The map signature holds the grading scheme and the unit setting.
+// View (0 Plan, the default each load; 1 painted, trigger trailMapView), pano = the live:// URL of PanoramaSystem's picture while one is shown
+// ("" otherwise: the UI shows Plan), panoState (bindings.ts TRAIL_MAP_PANO_STATE). The picture holds its names; the fields that belong to it are in
+// SkiResortHubUISystem.TrailMapAreas.cs. Trigger trailMapPanoFailed: the UI could not show the image; the painted map turns off for this load.
+// Places (the Plan's merged place rows), lotSpaces / streetSpaces (the area's parking). The map signature holds the grading scheme and the unit setting.
 // Trigger trailMapOpen(bool). Labels on the map send the existing focusRun / focusLift. The map closes with the hub.
 // Built only while open and observed: on a stats or trail change, at most every RebuildFrames; the hillshade only when the box moved.
 // Reads on the main thread at UIUpdate (stats rows, TrailSystem's cache, the catalog's outlines, the terrain heights); writes nothing.
@@ -124,11 +121,8 @@ namespace SkiResortMod.Systems
 
         private TrailMapReliefSystem Relief => m_Relief ?? (m_Relief = World.GetExistingSystemManaged<TrailMapReliefSystem>());
 
-        /// <summary>The map view (bindings.ts TRAIL_MAP_VIEW): Plan (the default each load) or Panorama. Never saved.
-        /// Back side: the panorama of the area's back set only (BackSideKeeper: tied to the area, dropped on another area or a
-        /// free, refreshed on new geometry), offered while this area's last Panorama build found a back side (panoBack). The written view is
-        /// the drawn one: Back only while the Back side of this area is on screen.</summary>
-        private const int MapViewPlan = 0, MapViewPanorama = 1, MapViewBack = 2;
+        /// <summary>The map view (bindings.ts TRAIL_MAP_VIEW): Plan (the default each load) or painted. Never saved.</summary>
+        private const int MapViewPlan = 0, MapViewPanorama = 1;
         private int m_MapView;
         private bool m_MapPanoForce;
         private int m_MapPanoRevision = int.MinValue;
@@ -142,7 +136,7 @@ namespace SkiResortMod.Systems
 
         private void ApplyTrailMapView(int view, string source)
         {
-            view = view == MapViewPanorama ? MapViewPanorama : view == MapViewBack ? MapViewBack : MapViewPlan;
+            view = view == MapViewPanorama ? MapViewPanorama : MapViewPlan;
             if (view == m_MapView)
             {
                 LastTriggerText = $"trailMapView({view}): no change";
@@ -153,7 +147,7 @@ namespace SkiResortMod.Systems
             m_MapPanoForce |= view != MapViewPlan;
             if (view == MapViewPlan)
                 Panorama?.Release();
-            Mod.Log.Info($"Hub [trail map] view {(view == MapViewPanorama ? "Panorama" : view == MapViewBack ? "Back side" : "Plan")} ({source})");
+            Mod.Log.Info($"Hub [trail map] view {(view == MapViewPanorama ? "painted" : "Plan")} ({source})");
             LastTriggerText = $"trailMapView({view})";
             m_TrailMapBinding?.Update();
         }
@@ -248,20 +242,12 @@ namespace SkiResortMod.Systems
             }
             // the panorama the same way (a build shown, being painted, or off for this load)
             PanoramaSystem pano = Panorama;
-            pano?.Poll();
             pano?.KeepPlaces();   // the places scan refreshes while the map is open
             if (pano != null && pano.Revision != m_MapPanoRevision)
             {
                 m_MapPanoRevision = pano.Revision;
                 if (pano.State == PanoramaSystem.StateFailed)
                     m_MapView = MapViewPlan;
-                else if (m_MapView == MapViewBack && pano.NoBackSide(PanoramaSystem.KeyOf(m_SelectedResort)))
-                {
-                    // the area's fresh set has no back side any more: the Back side view turns to Panorama
-                    m_MapView = MapViewPanorama;
-                    m_MapSignature = long.MinValue;
-                    Mod.Log.Info("Hub [trail map] view Panorama (the area has no back side now)");
-                }
                 if (m_MapWasActive)
                     m_TrailMapBinding.Update();
             }
@@ -350,7 +336,8 @@ namespace SkiResortMod.Systems
             // 2) the area's lifts with both stations
             List<float4> liftEnds = m_MapLiftEnds;   // kept for the export
             liftEnds.Clear();
-            var liftHeights = new List<float2>();   // base, top station height (m)
+            List<float2> liftHeights = m_MapLiftHeights;   // base, top station height (m)
+            liftHeights.Clear();
             for (int i = 0; i < m_Stats.LiftCount; i++)
             {
                 LiftStats l = m_Stats.GetLift(i);
@@ -510,32 +497,12 @@ namespace SkiResortMod.Systems
             // 4b) the relief texture of this box: built off the main frame by TrailMapReliefSystem; the cells stay the fallback
             Relief?.Request(m_MapMin, m_MapSize, m_MapRange.x, m_MapRange.y, m_MapReliefForce);
             m_MapReliefForce = false;
-            // 4c) the painted panorama of the same trails and lifts (PanoramaSystem; rebuilt only when they or the box changed)
+            // 4c) the painted panorama of the same trails and lifts (PanoramaSystem; painted again only when they or the box changed)
             if (m_MapView != MapViewPlan && Panorama != null)
             {
-                PanoramaSystem pano = Panorama;
-                pano.BeginInput();
-                bool eu = DisplayState.Scheme == GradeScheme.European;   // the line ink follows the marks' grading scheme
-                // the whole area goes in; the Back side view paints the area's back set (the
-                // panorama keeps it per area and refreshes it on new geometry). Another area drops the last one's set: the Back side view
-                // turns to Panorama (the new area's own set comes with its main build).
-                long areaKey = PanoramaSystem.KeyOf(area);
-                if (pano.AreaIs(areaKey) && m_MapView == MapViewBack)
-                {
-                    m_MapView = MapViewPanorama;
-                    Mod.Log.Info("Hub [trail map] view Panorama (another area: the back set was the last area's)");
-                }
-                for (int t = 0; t < m_MapTrails.Count; t++)
-                {
-                    MapTrail mt = m_MapTrails[t];
-                    TrailMarkAndInk(mt, eu, out _, out _, out int ink);
-                    pano.AddTrail(m_MapGeom[t], mt.Loop, mt.TrailKind, mt.Band, mt.WidthM, mt.Name, mt.Entity, ink);
-                }
-                for (int i = 0; i < m_MapLifts.Count; i++)
-                    pano.AddLift(liftEnds[i].xy, liftEnds[i].zw, m_MapLifts[i].Name, m_MapLifts[i].Entity);
-                PushAreaPoints(pano);
-                PushPlaces(pano);   // 
-                pano.Commit(m_MapMin, m_MapSize, m_MapPanoForce, m_MapView == MapViewBack, areaKey);
+                PushArea(Panorama);
+                Panorama.Commit(m_MapMin, m_MapSize, m_MapPanoForce);
+                Panorama.SetEdits(AreaEditsOf(area));
                 m_MapPanoForce = false;
             }
             // 5) spot heights: the summit, the base (the base area), the lowest trail point's quiet height when it lies 100 ft or more
@@ -665,35 +632,42 @@ namespace SkiResortMod.Systems
             writer.Write(reliefOn ? reliefSys.Layers : 0);
             // the panorama view (one shape: every field, every time; empty arrays and "" in Plan or before the first build)
             PanoramaSystem panoShown = ShownPanorama(ready);
-            // the drawn view: Back only while the shown build is the Back side of this area (the chip never says
-            // "Back side" over the whole panorama or another area's)
-            long areaKey = PanoramaSystem.KeyOf(m_SelectedResort);
             writer.PropertyName("view");
-            writer.Write(m_MapView == MapViewBack ? (Panorama != null && Panorama.DrawnView(areaKey) == BackSideKeeper.ViewBack ? MapViewBack : MapViewPanorama) : m_MapView);
+            writer.Write(m_MapView);
             writer.PropertyName("pano");
             writer.Write(panoShown != null ? panoShown.Url : "");
             writer.PropertyName("panoState");
             writer.Write(PanoramaStateOf(ready));
             writer.PropertyName("panoAzDeg");   // the compass
             writer.Write(Fin(panoShown != null ? panoShown.ShownAzDeg : 0f));
-            writer.PropertyName("panoBack");   // this area's last Panorama build found a back side (the Back side chip shows)
-            writer.Write(ready && m_MapSize > 0f && Panorama != null && Panorama.HasBackSide(areaKey));
+            PanoramaSystem painter = ready && m_MapSize > 0f ? Panorama : null;
+            bool painted = m_MapView != MapViewPlan;
+            writer.PropertyName("panoBusy");
+            writer.Write(painted && painter != null && painter.Waiting);
+            writer.PropertyName("panoArea");
+            writer.Write(panoShown != null ? panoShown.ShownArea : 0);
+            writer.PropertyName("panoWanted");
+            writer.Write(painter != null ? painter.WantedArea : 0);
+            writer.PropertyName("panoMask");
+            writer.Write(panoShown != null ? panoShown.ShownMask : 0);
+            writer.PropertyName("panoCanEdit");
+            writer.Write(painted && painter?.Areas != null && painter.CurrentSplit != null && m_SelectedResort != Entity.Null);
+            writer.PropertyName("panoEdited");
+            writer.Write(painter?.Areas != null && painter.Areas.Edited);
+            writer.PropertyName("panoAreas");
+            WritePanoAreas(writer, painter);
+            writer.PropertyName("panoNames");
+            WritePanoNames(writer, panoShown);
             writer.PropertyName("summitM");   // the area's summit, the hub's Mountain value (one definition, meters, -1 = none)
             writer.Write(ready && !float.IsNaN(m_MapTopM) ? Fin(m_MapTopM) : -1f);
             writer.PropertyName("baseM");
             writer.Write(ready && !float.IsNaN(m_MapBaseM) ? Fin(m_MapBaseM) : -1f);   // the base area (not the lowest trail point)
-            writer.PropertyName("panoLines");
-            WritePanoLines(writer, panoShown);
-            writer.PropertyName("panoSpots");
-            WritePanoSpots(writer, panoShown);
-            // Options "Trail numbers" (the Plan and panorama labels put the number before the name while it is on)
+            // Options "Trail numbers" (the Plan labels put the number before the name while it is on)
             writer.PropertyName("numbersOn");
             writer.Write(Mod.Settings == null || Mod.Settings.ShowTrailNumbers);
-            // the places rows (Plan: the box's map units; panel: the shown build's visible rows) and the parking totals
+            // the places rows (the box's map units) and the parking totals
             writer.PropertyName("places");
             WritePlaceRows(writer, ready ? m_MapPlaceRows : null);
-            writer.PropertyName("panoPlaces");
-            WritePlaceRows(writer, panoShown != null ? PanoPlaceRows(panoShown) : null);
             writer.PropertyName("lotSpaces");
             writer.Write(ready ? m_MapLotSpaces : 0);
             writer.PropertyName("streetSpaces");
@@ -704,6 +678,8 @@ namespace SkiResortMod.Systems
             writer.Write(panoExport != null ? panoExport.ExportStatus : PanoramaSystem.ExportIdle);
             writer.PropertyName("exportFile");
             writer.Write(panoExport != null ? panoExport.ExportFile ?? "" : "");
+            writer.PropertyName("exportList");   // the trail list's own file, "" = none
+            writer.Write(panoExport != null ? panoExport.ExportTrails ?? "" : "");
             writer.PropertyName("exportFail");
             writer.Write(panoExport != null ? panoExport.ExportFail : 0);
             writer.PropertyName("trails");
@@ -769,6 +745,11 @@ namespace SkiResortMod.Systems
                 writer.Write(l.Pts.w);
                 writer.PropertyName("status");
                 writer.Write(l.Status);
+                int2 areas = AreasOf(l.Entity);
+                writer.PropertyName("area");
+                writer.Write(areas.x);
+                writer.PropertyName("areaTop");
+                writer.Write(areas.y);
                 writer.TypeEnd();
             }
             writer.ArrayEnd();
@@ -829,66 +810,6 @@ namespace SkiResortMod.Systems
             if (pano == null)
                 return PanoramaSystem.StateOff;
             return m_MapView != MapViewPlan || pano.State == PanoramaSystem.StateFailed ? pano.State : PanoramaSystem.StateOff;
-        }
-
-        /// <summary>TrailMapState.panoLines (the shown build's overlay; empty without one). A road line (kind 2) carries
-        /// the road's name and its kind as the band (PanoramaRoads.Kind*); a building box (kind 3) no name; both no entity.</summary>
-        private static void WritePanoLines(IJsonWriter writer, PanoramaSystem pano)
-        {
-            float[] lines = pano?.ShownLines;
-            int nLines = 0;
-            for (int at = 0; lines != null && at + 2 < lines.Length; at += 3 + 3 * (int)lines[at + 2])
-                nLines++;
-            writer.ArrayBegin((uint)nLines);
-            for (int at = 0; lines != null && at + 2 < lines.Length; at += 3 + 3 * (int)lines[at + 2])
-            {
-                int kind = (int)lines[at], index = (int)lines[at + 1], count = (int)lines[at + 2];
-                bool lift = kind == PanoramaPasses.LineLift, road = kind == PanoramaPasses.LineRoad, other = road || kind == PanoramaPasses.LineBox;
-                writer.TypeBegin("SkiResortMod.TrailMapPanoLine");
-                writer.PropertyName("kind");
-                writer.Write(kind);
-                writer.PropertyName("index");
-                writer.Write(index);
-                writer.PropertyName("name");
-                writer.Write(road ? pano.RoadName(index) : other ? "" : lift ? pano.LiftName(index) : pano.TrailName(index));
-                writer.PropertyName("band");
-                writer.Write(road ? PanoramaRoads.LineKind(index) : other || lift ? 0 : pano.TrailBand(index));
-                writer.PropertyName("number");   // the saved piste number of a trail line, 0 = none
-                writer.Write(other || lift ? 0 : TrailNumberSystem.Current?.ShownNumberOf(pano.TrailEntity(index)) ?? 0);
-                writer.PropertyName("entity");
-                UnityWriters.Write(writer, other ? Entity.Null : lift ? pano.LiftEntity(index) : pano.TrailEntity(index));
-                writer.PropertyName("pts");
-                writer.ArrayBegin((uint)(count * 3));
-                for (int k = 0; k < count * 3; k++)
-                    writer.Write((int)lines[at + 3 + k]);
-                writer.ArrayEnd();
-                writer.TypeEnd();
-            }
-            writer.ArrayEnd();
-        }
-
-        /// <summary>TrailMapState.panoSpots (the shown build's summit and base; empty without one).</summary>
-        private static void WritePanoSpots(IJsonWriter writer, PanoramaSystem pano)
-        {
-            float[] spots = pano?.ShownSpots;
-            int nSpots = spots != null ? spots.Length / 5 : 0;
-            writer.ArrayBegin((uint)nSpots);
-            for (int i = 0; i < nSpots; i++)
-            {
-                writer.TypeBegin("SkiResortMod.TrailMapPanoSpot");
-                writer.PropertyName("kind");
-                writer.Write((int)spots[i * 5]);
-                writer.PropertyName("x");
-                writer.Write((int)spots[i * 5 + 1]);
-                writer.PropertyName("y");
-                writer.Write((int)spots[i * 5 + 2]);
-                writer.PropertyName("m");
-                writer.Write((int)spots[i * 5 + 3]);
-                writer.PropertyName("visible");
-                writer.Write(spots[i * 5 + 4] > 0.5f);
-                writer.TypeEnd();
-            }
-            writer.ArrayEnd();
         }
 
         private static void WriteInts(IJsonWriter writer, List<int> values)

@@ -71,7 +71,7 @@ namespace SkiResortMod.Systems
         /// <summary>The scene has a back side when the view hides over BackHiddenShare of the trail length, or BackLowCount trails
         /// or more each show under BackLowShare of their length. A trail under BackSetShare visible that falls away from the view (its bottom
         /// farther along the view's heading than its top: the other face, not a trail hidden in its own gully on this one) belongs to the back
-        /// set (the "Back side" view and the poster inset); so does a lift whose line the view hides over half of, or whose base station it
+        /// set; so does a lift whose line the view hides over half of, or whose base station it
         /// hides, and the lift whose top is nearest a back trail's top (its way up: an inset of trails with no lift is no trail map).</summary>
         public const float BackHiddenShare = 0.15f, BackLowShare = 0.30f, BackSetShare = 0.50f;
         public const int BackLowCount = 2;
@@ -82,7 +82,7 @@ namespace SkiResortMod.Systems
         public const int HiddenHead = 7;
         public const float TrailFacing = 2f, LiftHiddenFlag = 1f, LiftServesFlag = 0.75f;
 
-        /// <summary>Is trail t in the back set of an OvHidden copy (h)? The hub's "Back side" view, the export's inset and the host read it.</summary>
+        /// <summary>Is trail t in the back set of an OvHidden copy (h)?</summary>
         public static bool BackTrail(float[] h, int t) => h != null && h.Length >= HiddenHead && t >= 0 && t < (int)h[5] && HiddenHead + t < h.Length
                                                            && h[HiddenHead + t] < BackSetShare;
 
@@ -112,6 +112,10 @@ namespace SkiResortMod.Systems
         /// with a leader to a trail the inset cannot show).</summary>
         public const float InsetNameShare = 0.50f;
 
+        /// <summary>The cells of a picture's ground map (PanoramaWork.GroundMap): what of the background is worth seeing.</summary>
+        public const int GroundCols = 96, GroundRows = 64;
+        public const float GroundWater = 0.4f;
+
         public const float StationRopeM = 9f;
         public const int LightStride = 7;
         /// <summary>The light grids' cells per side at most (LightGrid.Build: extent / 640 main, / 320 backdrop): the parallel jobs are
@@ -119,6 +123,8 @@ namespace SkiResortMod.Systems
         public const int LightMainMaxRows = 642, LightBackMaxRows = 322, RasterMaxRows = RasterMaxCells + 2;
         /// <summary>Overlay line kinds and point flags (OvLines records; bindings.ts TrailMapPanoLine).</summary>
         public const int LineTrail = 0, LineLift = 1, FlagVisible = 1, FlagOpen = 2;
+        /// <summary>A printed lift line stops at this point without a station (PanoramaState.Print): the lift runs on.</summary>
+        public const int FlagCut = 4;
         /// <summary>A named road (index PanoramaRoads.LineIndex: name x 4 + road kind; flags: visible) and a painted building's screen box
         /// (index the building, four corners, flags: visible). The poster and the panel set road names on LineRoad and keep callouts off LineBox.</summary>
         public const int LineRoad = 2, LineBox = 3;
@@ -952,6 +958,8 @@ namespace SkiResortMod.Systems
         public float WidthM;
         /// <summary>The line's ink in the grading scheme in use (PanoramaPasses.TrailInkOf); 0 = the band's North American ink.</summary>
         public int Ink;
+        /// <summary>1 = a trail of another part of the area (PanoramaParts): drawn pale, not framed, not named.</summary>
+        public int Pale;
     }
 
     /// <summary>A lift: base and top (plan), its tower points in Pts (TowerCount -1 = none: synthesized), and the prepared towers
@@ -960,6 +968,8 @@ namespace SkiResortMod.Systems
     {
         public float2 Base, Top;
         public int TowerFirst, TowerCount, TwFirst, TwCount;
+        /// <summary>PanoramaParts.LiftWhole / LiftBase / LiftTop / LiftPale.</summary>
+        public int Shows;
     }
 
     /// <summary>A building: footprint center, size w x d and height (m), yaw (degrees, the renderer's convention), lodge 0/1.</summary>
@@ -975,6 +985,9 @@ namespace SkiResortMod.Systems
         public float2 P;
         public float H, LenM;
         public int Trail, Edge;
+        /// <summary>The point's weight for the framing (PanoramaFraming.Squeeze), 0 for edges and buildings. A point with a weight and
+        /// H 0 lies on a trail or on a bowl's outline.</summary>
+        public float W;
     }
 
     public struct PanoStation
@@ -1044,6 +1057,13 @@ namespace SkiResortMod.Systems
         /// LowTrails = trails under BackLowShare visible, Back = 1 when the scene has a back side (BackSideOf).</summary>
         public float HiddenShare;
         public int LowTrails, Back;
+        /// <summary>PanoramaFraming.Plain (0) or Fitted (1).</summary>
+        public int Framing;
+        /// <summary>1 = the picture of one part (PanoramaParts): the ground above and beside the part does not widen the frame.</summary>
+        public int Part;
+        /// <summary>1 = the lines and names are drawn afterwards (PrintWork): the painting leaves out this picture's own trail and lift lines, and
+        /// the overlay's trail and lift points keep their fractions and the parts outside the picture.</summary>
+        public int Print;
     }
 
     /// <summary>Heights for the rules (Scene.cs Field): the main grid bilinear, the backdrop outside it, a blend over FadeM at the main
@@ -1180,6 +1200,8 @@ namespace SkiResortMod.Systems
         public TF RoadPts, RoadAggs;
         // the places (PanoramaPlaces: world records in, PlaceStride; overlay records out, OvStride, one per world record)
         public TF Places, OvPlaces;
+        /// <summary>The picture's ground map (GroundMap; empty without PanoramaState.Print): GroundCols x GroundRows cells.</summary>
+        public TF OvGround;
         /// <summary>1 while GPx holds the road corridor (Roads sets it, Strokes reads and clears it in the same step).</summary>
         public int RoadKeepOn;
 
@@ -1216,13 +1238,26 @@ namespace SkiResortMod.Systems
             for (int t = 0; t < nt; t++)
                 TrailLenM.Set(t, 0f);
             float lo = float.MaxValue, hi = float.MinValue;
-            float2 cmin = new float2(float.MaxValue), cmax = new float2(float.MinValue);
+            float2 cmin = new float2(float.MaxValue), cmax = new float2(float.MinValue), pmin = cmin, pmax = cmax;
             for (int t = 0; t < nt; t++)
             {
                 PanoTrail tr = Trails.Get(t);
                 int n = tr.Count;
+                if (tr.Pale != 0)
+                {
+                    for (int i = 0; i < n; i++)
+                    {
+                        pmin = math.min(pmin, Pts.Get(tr.First + i));
+                        pmax = math.max(pmax, Pts.Get(tr.First + i));
+                    }
+                    continue;
+                }
                 bool loop = tr.Loop != 0;
                 int segs = loop ? n : n - 1;
+                float whole = 0f;
+                for (int i = 0; i < segs; i++)
+                    whole += math.distance(Pts.Get(tr.First + i), Pts.Get(tr.First + (i + 1) % n));
+                float perM = whole > 0f ? PanoramaFraming.TrailWeight(whole, loop) / whole : 0f;
                 for (int i = 0; i < segs; i++)
                 {
                     float2 a = Pts.Get(tr.First + i), b = Pts.Get(tr.First + (i + 1) % n);
@@ -1232,7 +1267,7 @@ namespace SkiResortMod.Systems
                     for (int j = 0; j < k; j++)
                     {
                         float2 q = math.lerp(a, b, (j + 0.5f) / k);
-                        AddContent(new PanoContent { P = q, Trail = loop ? -1 : t, LenM = loop ? 0f : len / k }, ref lo, ref hi, ref cmin, ref cmax);
+                        AddContent(new PanoContent { P = q, Trail = loop ? -1 : t, LenM = loop ? 0f : len / k, W = perM * len / k }, ref lo, ref hi, ref cmin, ref cmax);
                         if (!loop)
                         {
                             TrailLenM.Set(t, TrailLenM.Get(t) + len / k);
@@ -1249,8 +1284,10 @@ namespace SkiResortMod.Systems
                 float ang = math.degrees(math.atan2(-dir.y, dir.x));
                 Stations.Add(new PanoStation { P = lift.Base - dir * PanoramaPasses.StationOffsetM, AngDeg = ang, Lift = l, Top = 0 });
                 Stations.Add(new PanoStation { P = lift.Top + dir * PanoramaPasses.StationOffsetM, AngDeg = ang, Lift = l, Top = 1 });
-                AddContent(new PanoContent { P = lift.Base - dir * PanoramaPasses.StationOffsetM, H = 14f, Trail = -1 }, ref lo, ref hi, ref cmin, ref cmax);
-                AddContent(new PanoContent { P = lift.Top + dir * PanoramaPasses.StationOffsetM, H = 14f, Trail = -1 }, ref lo, ref hi, ref cmin, ref cmax);
+                if (PanoramaParts.BaseShown(lift.Shows))
+                    AddContent(new PanoContent { P = lift.Base - dir * PanoramaPasses.StationOffsetM, H = 14f, Trail = -1, W = PanoramaFraming.StationWeight }, ref lo, ref hi, ref cmin, ref cmax);
+                if (PanoramaParts.TopShown(lift.Shows))
+                    AddContent(new PanoContent { P = lift.Top + dir * PanoramaPasses.StationOffsetM, H = 14f, Trail = -1, W = PanoramaFraming.StationWeight }, ref lo, ref hi, ref cmin, ref cmax);
                 float len = math.distance(lift.Base, lift.Top);
                 lift.TwFirst = Towers.Count;
                 if (lift.TowerCount < 0)
@@ -1272,11 +1309,11 @@ namespace SkiResortMod.Systems
                 float2 bp = new float2(b.X, b.Z);
                 bool near = false;
                 for (int l = 0; l < Lifts.Count; l++)
-                    near |= TrailMapRules.DistanceToSegment(bp, Lifts.Get(l).Base, Lifts.Get(l).Top) < PanoramaPasses.ContentNearM;
+                    near |= NearLift(Lifts.Get(l), bp);
                 for (int t = 0; t < nt; t++)
                 {
                     PanoTrail tr = Trails.Get(t);
-                    for (int i = 0; !near && i < tr.Count - (tr.Loop != 0 ? 0 : 1); i++)
+                    for (int i = 0; !near && tr.Pale == 0 && i < tr.Count - (tr.Loop != 0 ? 0 : 1); i++)
                         near = TrailMapRules.DistanceToSegment(bp, Pts.Get(tr.First + i), Pts.Get(tr.First + (i + 1) % tr.Count)) < PanoramaPasses.ContentNearM + tr.WidthM * 0.5f;
                 }
                 if (!near)
@@ -1297,7 +1334,9 @@ namespace SkiResortMod.Systems
             st.HHi = math.max(hi, lo + 100f);
             st.ContentMin = cmin;
             st.ContentMax = cmax;
-            // the raster frame (BuildRaster's first lines) and each trail's cell box
+            // the raster frame (BuildRaster's first lines) and each trail's cell box; the pale trails are cut and groomed too
+            cmin = math.min(cmin, pmin);
+            cmax = math.max(cmax, pmax);
             float pad = PanoramaPasses.RasterPadM;
             st.RCell = math.max(PanoramaPasses.RasterCellM, (math.max(cmax.x - cmin.x, cmax.y - cmin.y) + 2f * pad) / PanoramaPasses.RasterMaxCells);
             st.RMinX = cmin.x - pad;
@@ -1854,9 +1893,22 @@ namespace SkiResortMod.Systems
             int w0 = st.Width, h0 = st.Height, n = PanoramaPasses.ScanPx;
             st.Width = n;
             st.Height = n;
+            if (st.Framing == PanoramaFraming.Fitted)
+            {
+                // the picture's own shape: the best view of a wide picture is not always the best view of a square one
+                float k = n / (float)math.max(w0, h0);
+                st.Width = math.max(16, (int)math.round(w0 * k));
+                st.Height = math.max(16, (int)math.round(h0 * k));
+            }
             float2 up = float2.zero;
+            int shown = 0;
             for (int l = 0; l < Lifts.Count; l++)
-                up += math.normalizesafe(Lifts.Get(l).Top - Lifts.Get(l).Base);
+                if (Lifts.Get(l).Shows != PanoramaParts.LiftPale)
+                {
+                    up += math.normalizesafe(Lifts.Get(l).Top - Lifts.Get(l).Base);
+                    shown++;
+                }
+            float agree = math.length(up) / math.max(1, shown);
             float upAz = math.lengthsq(up) < 1e-6f ? 0f : math.degrees(math.atan2(up.x, up.y));
             Depth.Resize(n * n);
             Wx.Resize(n * n);
@@ -1870,7 +1922,7 @@ namespace SkiResortMod.Systems
                 float az = i * 360f / steps;
                 st.AzDeg = az;
                 FrameView(ref st);
-                float score = ScanScore(st.V, math.cos(math.radians(az - upAz)));
+                float score = ScanScore(st.V, math.cos(math.radians(az - upAz)), agree, st.Framing == PanoramaFraming.Fitted);
                 if (i == prevStep)
                     prevScore = score;
                 if (i == 0 || score > best)
@@ -1892,8 +1944,35 @@ namespace SkiResortMod.Systems
             st.Height = h0;
         }
 
+        /// <summary>The picture cells (PanoramaFraming.Cells) a visible trail crosses in the marched view; a bowl's outline (long, but no line in
+        /// the picture) only where the picture holds no other trail.</summary>
+        private int Cells(in PanoramaRules.View v)
+        {
+            bool open = false;
+            for (int t = 0; t < TrailLenM.Count; t++)
+                open |= TrailLenM.Get(t) > 0f;
+            const int n = PanoramaFraming.Cells;
+            Scratch.Resize(n * n);
+            for (int i = 0; i < n * n; i++)
+                Scratch.Set(i, 0f);
+            int hit = 0;
+            for (int i = 0; i < Content.Count; i++)
+            {
+                PanoContent c = Content.Get(i);
+                if (c.W <= 0f || c.H > 0f || open && c.Trail < 0)
+                    continue;
+                float3 s = PanoramaRules.Project(ref FTab, ref CTab, v, c.P.x, c.P.y, F.Height(c.P.x, c.P.y) + 0.5f);
+                int cell = (int)math.clamp(s.y * n / v.Height, 0f, n - 1f) * n + (int)math.clamp(s.x * n / v.Width, 0f, n - 1f);
+                if (Scratch.Get(cell) > 0f || !PointVisible(v, s))
+                    continue;
+                Scratch.Set(cell, 1f);
+                hit++;
+            }
+            return hit;
+        }
+
         /// <summary>One scan view's score (Renderer.March + Visibility + AzimuthScore, the scan's part only).</summary>
-        private float ScanScore(in PanoramaRules.View v, float uphillCos)
+        private float ScanScore(in PanoramaRules.View v, float uphillCos, float agree, bool fitted)
         {
             float dMax = v.DMin + (v.TableCount - 1) * PanoramaRules.TableStepM;
             for (int c = 0; c < v.Width; c++)
@@ -1923,11 +2002,39 @@ namespace SkiResortMod.Systems
             for (int i = 0; i < Stations.Count; i++)
             {
                 PanoStation sn = Stations.Get(i);
+                int shows = Lifts.Get(sn.Lift).Shows;
                 float3 s = PanoramaRules.Project(ref FTab, ref CTab, v, sn.P.x, sn.P.y, F.Height(sn.P.x, sn.P.y) + 6f);
-                if (!PointVisible(v, s))
+                if ((sn.Top != 0 ? PanoramaParts.TopShown(shows) : PanoramaParts.BaseShown(shows)) && !PointVisible(v, s))
                     hidden++;
             }
-            return PanoramaRules.AzimuthScore(weighted, uphillCos, hidden);
+            // a bowl's outline counts as a trail does: a part may hold nothing else
+            for (int i = 0; fitted && i < Content.Count; i++)
+            {
+                PanoContent c = Content.Get(i);
+                if (c.Trail < 0 && c.W > 0f && c.H == 0f && PointVisible(v, PanoramaRules.Project(ref FTab, ref CTab, v, c.P.x, c.P.y, F.Height(c.P.x, c.P.y) + 0.5f)))
+                    weighted += c.W;
+            }
+            float score = PanoramaRules.AzimuthScore(weighted, uphillCos, hidden);
+            if (!fitted)
+                return score;
+            float trailM = 0f;
+            for (int t = 0; t < nt; t++)
+                trailM += TrailLenM.Get(t);
+            return PanoramaFraming.ViewScore(score, Cells(v), trailM, uphillCos, agree, v) * PanoramaFraming.WaterWorth(WaterShare(v));
+        }
+
+        /// <summary>The share of the marched view that shows water (a coarse sample).</summary>
+        private float WaterShare(in PanoramaRules.View v)
+        {
+            const int n = 48;
+            int wet = 0;
+            for (int i = 0; F.HasW != 0 && i < n * n; i++)
+            {
+                int at = (int)((i / n + 0.5f) * v.Height / n) * v.Width + (int)((i % n + 0.5f) * v.Width / n);
+                if (!PanoramaRules.IsSky(Depth.Get(at)) && F.WaterCoverAt(Wx.Get(at), Wz.Get(at)) > 0.5f)
+                    wet++;
+            }
+            return wet / (float)(n * n);
         }
 
         /// <summary>The view only (Frame's first part; the scan's frame): the foreground band, the best of five pitches, the winner's tables.</summary>
@@ -1998,7 +2105,7 @@ namespace SkiResortMod.Systems
                 uMax = math.max(uMax, PanoramaRules.UpOf(ref FTab, ref CTab, v, d, g + c.H));
             }
             float l0 = lMin, l1 = lMax, hTop = st.HHi, hSum = float.MinValue, lSum = 0f;
-            for (int i = 0; i <= 64; i++)
+            for (int i = 0; i <= 64 && st.Part == 0; i++)
                 for (int j = 0; j <= 48; j++)
                 {
                     float l = math.lerp(l0 - PanoramaPasses.SummitSideM, l1 + PanoramaPasses.SummitSideM, i / 64f), d = math.lerp(dA, dB + PanoramaRules.KeepM, j / 48f);
@@ -2029,11 +2136,30 @@ namespace SkiResortMod.Systems
                 }
             if (st.RoadBand != 0)
                 uMin = PanoramaRoads.BandUMin(uMin, uMax, PanoramaRoads.BandRoadUp(ref RoadPts, ref F, ref FTab, ref CTab, v, st.BaseAt));
+            if (st.Framing == PanoramaFraming.Fitted)
+            {
+                Scratch.Clear();
+                int samples = 0;
+                for (int i = 0; i < Content.Count; i++)
+                {
+                    PanoContent c = Content.Get(i);
+                    if (c.W <= 0f)
+                        continue;
+                    Scratch.Add(PanoramaRules.LateralOf(v, c.P.x, c.P.y));
+                    Scratch.Add(PanoramaRules.RawUpOf(ref FTab, ref CTab, v, PanoramaRules.DepthOf(v, c.P.x, c.P.y), F.Height(c.P.x, c.P.y)));
+                    Scratch.Add(c.W);
+                    samples++;
+                }
+                float band = h * (PanoramaPasses.BottomShareOf(st.RoadBand) - PanoramaPasses.TopShare) / (w * (1f - 2f * PanoramaPasses.SideShare));
+                PanoramaFraming.Squeeze(ref v, ref Scratch, samples, ref BlurC, band, ref lMin, ref lMax, ref uMin, ref uMax);
+            }
             float span = uMax - uMin;
             uMin -= 0.02f * span;
             float lPad = 0.04f * (lMax - lMin);
             aspect = (uMax - uMin) / (lMax - lMin + 2f * lPad);
             PanoramaRules.Fit(ref v, lMin - lPad, lMax + lPad, uMin, uMax, w, h, PanoramaPasses.TopShare, PanoramaPasses.BottomShareOf(st.RoadBand), PanoramaPasses.SideShare);
+            if (st.Framing == PanoramaFraming.Fitted && (v.FrontDrop = PanoramaFraming.FrontShort(ref F, ref FTab, ref CTab, v)) > 0f)
+                PanoramaRules.BuildTables(v, ref FTab, ref CTab);
             st.ContentTopShare = (v.RowBase - uMax * v.Scale) / h;
             if (FarTooBig(v, dB, dMax, w, h))
             {
@@ -2057,7 +2183,7 @@ namespace SkiResortMod.Systems
         /// percentile of 65 columns) or its peak inside the sky margin.</summary>
         private bool FarTooBig(in PanoramaRules.View v, float dB, float dMax, int w, int h)
         {
-            float l0 = (0f - v.ColCenter) / v.Scale, l1 = (w - v.ColCenter) / v.Scale;
+            float l0 = PanoramaRules.LateralAt(v, 0f), l1 = PanoramaRules.LateralAt(v, w);
             Scratch.Resize(65);
             float top = float.MaxValue;
             for (int i = 0; i <= 64; i++)
@@ -2132,7 +2258,7 @@ namespace SkiResortMod.Systems
             PanoramaRules.View v = st.V;
             float3 sun = PanoramaRules.SunDir(v.AzDeg, v.SunSign);
             float span = math.max(lg.Cell, main ? 6f : 24f);
-            float lMin = (0f - v.ColCenter) / v.Scale - 80f, lMax = (v.Width - v.ColCenter) / v.Scale + 80f;
+            float lMin = PanoramaRules.LateralAt(v, 0f) - 80f, lMax = PanoramaRules.LateralAt(v, v.Width) + 80f;
             for (int c = 0; c < lg.Cols; c++)
             {
                 int i = (rr * lg.Cols + c) * PanoramaPasses.LightStride;
@@ -2416,7 +2542,7 @@ namespace SkiResortMod.Systems
                         float below = (y - top) / range;
                         float dw = PanoramaRules.SynthFlankWindow.x + PanoramaRules.SynthFlankWindow.y * below;
                         float slope = (PanoramaRules.SynthRidgeProfile(fx + dw, layer, seed) - PanoramaRules.SynthRidgeProfile(fx - dw, layer, seed)) / (2f * dw) * 0.01f;
-                        float3 c = PanoramaRules.SynthRidgeColor(layer, fx, below, -slope * sunSide, seed);
+                        float3 c = PanoramaRules.SynthRidgeColor(layer, fx, below, -slope * sunSide, seed, st.Framing == PanoramaFraming.Fitted);
                         Img.Set(i, math.lerp(Img.Get(i), c, cover));
                     }
                 }
@@ -2466,11 +2592,13 @@ namespace SkiResortMod.Systems
             float sunSide = v.SunSign;
             const int layer = 1;   // the mid layer (the near one walls the summit in)
             const uint seed = 71u;
+            // the crest runs on over columns whose far terrain is just hidden: without them the crest stands there as pillars
+            bool joined = st.Framing == PanoramaFraming.Fitted;
             for (int x = 0; x < w; x++)
             {
                 float wgt = BlurD.Get(x);
                 int first = (int)BlurA.Get(x), end = (int)BlurB.Get(x);
-                if (wgt <= 0.01f || end <= first)
+                if (wgt <= 0.01f || end <= first && !joined)
                     continue;
                 float fx = x / (float)w;
                 float crest = first - h * PanoramaPasses.FarBandPeak * wgt * PanoramaRules.SynthRidgeProfile(fx, layer, seed);
@@ -2484,7 +2612,7 @@ namespace SkiResortMod.Systems
                     float below = (y - crest) / range * 0.6f;
                     float dw = PanoramaRules.SynthFlankWindow.x + PanoramaRules.SynthFlankWindow.y * below;
                     float slope = (PanoramaRules.SynthRidgeProfile(fx + dw, layer, seed) - PanoramaRules.SynthRidgeProfile(fx - dw, layer, seed)) / (2f * dw) * 0.01f;
-                    float3 c = PanoramaRules.SynthRidgeColor(layer, fx, below, -slope * sunSide, seed);
+                    float3 c = PanoramaRules.SynthRidgeColor(layer, fx, below, -slope * sunSide, seed, joined);
                     float a = sky ? math.saturate(y + 1f - crest) : 0.85f * wgt;
                     Img.Set(i, math.lerp(Img.Get(i), c, a));
                 }
@@ -2554,6 +2682,15 @@ namespace SkiResortMod.Systems
         }
 
         // ==== strokes (Renderer.ForegroundGroups + Strokes, one job) ======================================================================
+
+        /// <summary>Where a point of the ground stands in the picture: x, y (px), 1 = inside it, 1 = in sight. After the frame step, while the
+        /// heights and the depth are held.</summary>
+        public float4 PlaceOf(in PanoramaState st, float2 at)
+        {
+            float3 p = PanoramaRules.Project(ref FTab, ref CTab, st.V, at.x, at.y, F.Height(at.x, at.y));
+            bool inside = p.x >= 0f && p.y >= 0f && p.x < st.V.Width && p.y < st.V.Height;
+            return new float4(p.x, p.y, inside ? 1f : 0f, inside && PointVisible(st.V, p) ? 1f : 0f);
+        }
 
         public bool PointVisible(in PanoramaRules.View v, float3 s)
         {
@@ -3249,6 +3386,31 @@ namespace SkiResortMod.Systems
             Trees.Resize(keep);
         }
 
+        /// <summary>What of the background a label or a small picture would hide, per cell of the picture: 1 = a shore, GroundWater = open water, 0 =
+        /// plain ground or sky. After the strokes, while the water is still held.</summary>
+        public void GroundMap(in PanoramaState st)
+        {
+            OvGround.Clear();
+            if (st.Print == 0)
+                return;
+            int w = st.Width, h = st.Height;
+            const int n = 4;
+            for (int r = 0; r < PanoramaPasses.GroundRows; r++)
+                for (int c = 0; c < PanoramaPasses.GroundCols; c++)
+                {
+                    int wet = 0, all = 0;
+                    for (int k = 0; F.HasW != 0 && k < n * n; k++)
+                    {
+                        int x = math.min(w - 1, (int)((c - 0.5f + 2f * (k % n + 0.5f) / n) * w / PanoramaPasses.GroundCols)), y = math.min(h - 1, (int)((r - 0.5f + 2f * (k / n + 0.5f) / n) * h / PanoramaPasses.GroundRows));
+                        if (x < 0 || y < 0 || PanoramaRules.IsSky(Depth.Get(y * w + x)))
+                            continue;
+                        all++;
+                        wet += F.WaterCoverAt(Wx.Get(y * w + x), Wz.Get(y * w + x)) > 0.5f ? 1 : 0;
+                    }
+                    OvGround.Add(wet == 0 ? 0f : wet == all ? PanoramaPasses.GroundWater : 1f);
+                }
+        }
+
         /// <summary>One row of the foreground wash (Renderer.ForegroundWash: the bottom 40 % of the frame).</summary>
         public void ForegroundRow(in PanoramaState st, int y)
         {
@@ -3331,11 +3493,13 @@ namespace SkiResortMod.Systems
         /// <summary>Lift towers in the painting (Renderer.LiftLines): a steel stub per visible tower.</summary>
         public void LiftLines(in PanoramaState st)
         {
-            if (st.Ok == 0)
+            if (st.Ok == 0 || st.Print != 0)
                 return;
             PanoramaRules.View v = st.V;
             for (int l = 0; l < Lifts.Count; l++)
             {
+                if (Lifts.Get(l).Shows == PanoramaParts.LiftPale)
+                    continue;
                 int n = Supports(st, l);
                 for (int k = 0; k < n; k++)
                 {
@@ -3421,6 +3585,7 @@ namespace SkiResortMod.Systems
             for (int l = 0; l < Lifts.Count; l++)
             {
                 int n = Supports(st, l);
+                bool link = Lifts.Get(l).Shows == PanoramaParts.LiftBase || Lifts.Get(l).Shows == PanoramaParts.LiftTop;
                 GeoIdx.Add(Geo.Count / GeoStride);
                 GeoIdx.Add(n);
                 for (int k = 0; k < n; k++)
@@ -3433,7 +3598,9 @@ namespace SkiResortMod.Systems
                     Geo.Add(s.x);
                     Geo.Add(s.y);
                     Geo.Add(s.z);
-                    Geo.Add(PointVisible(v, PanoramaRules.Project(ref FTab, ref CTab, v, p.x, p.y, g)) ? 1f : 0f);
+                    // a link lift's line runs on out of the picture
+                    float3 foot = PanoramaRules.Project(ref FTab, ref CTab, v, p.x, p.y, g);
+                    Geo.Add(PointVisible(v, foot) || link && !InFrame(v, foot.xy) ? 1f : 0f);
                     Geo.Add(Scratch.Get(k * 6 + 5));
                     Geo.Add(sh.x);
                     Geo.Add(sh.y);
@@ -3443,7 +3610,7 @@ namespace SkiResortMod.Systems
             int nl = Lifts.Count;
             for (int l1 = 0; l1 < nl; l1++)
                 for (int l2 = l1 + 1; l2 < nl; l2++)
-                    for (int i = 0; i + 1 < GeoCount(l1); i++)
+                    for (int i = 0; i + 1 < GeoCount(l1) && Lifts.Get(l1).Shows != PanoramaParts.LiftPale && Lifts.Get(l2).Shows != PanoramaParts.LiftPale; i++)
                         for (int j = 0; j + 1 < GeoCount(l2); j++)
                         {
                             if (!SegHit(GeoS(l1, i), GeoS(l1, i + 1), GeoS(l2, j), GeoS(l2, j + 1), out float ta, out float tb))
@@ -3454,6 +3621,13 @@ namespace SkiResortMod.Systems
                             Cuts.Add(za > zb ? ta : tb);
                         }
         }
+
+        private static bool InFrame(in PanoramaRules.View v, float2 s) => s.x >= 0f && s.y >= 0f && s.x < v.Width && s.y < v.Height;
+
+        /// <summary>Does a building stand by the part of the lift this picture shows?</summary>
+        private static bool NearLift(in PanoLift lift, float2 p) =>
+            lift.Shows == PanoramaParts.LiftWhole ? TrailMapRules.DistanceToSegment(p, lift.Base, lift.Top) < PanoramaPasses.ContentNearM
+            : lift.Shows != PanoramaParts.LiftPale && math.distance(p, lift.Shows == PanoramaParts.LiftBase ? lift.Base : lift.Top) < PanoramaPasses.ContentNearM;
 
         private int GeoCount(int l) => (int)GeoIdx.Get(l * 2 + 1);
 
@@ -3497,13 +3671,26 @@ namespace SkiResortMod.Systems
             int w = v.Width, h = v.Height;
             float kl = (1f + w / 1024f) * 0.5f;
             float3 halo = PanoramaPasses.TrailHalo;
+            // the other parts' trails first: one thin pale stroke, under everything of this part
+            Line.Clear();
+            for (int t = 0; t < Trails.Count; t++)
+                if (Trails.Get(t).Loop == 0 && Trails.Get(t).Pale != 0)
+                    AppendInk(st, t, kl);
+            if (Line.Count > 0)
+            {
+                InkMaskClear(w * h);
+                int4 pale = PanoramaRules.InkBoxEmpty;
+                for (int at = 0; at + 1 < Line.Count; at += 2 + PanoramaRules.InkStride * (int)Line.Get(at + 1))
+                    PanoramaRules.InkCoverScaled(ref GPx, w, h, ref Line, at + 2, (int)Line.Get(at + 1), PanoramaParts.PaleAlpha, PanoramaParts.PaleAlpha, PanoramaParts.PaleWidth, 0f, 0f, 0f, ref pale);
+                PanoramaRules.InkBlend(ref Img, ref GPx, w, h, pale, PanoramaParts.PaleInk);
+            }
             // each open trail one smooth inked line (Line records), painted as one stroke per color: every casing first (so a
             // joining trail's casing never notches the trail it joins), then the green, blue and black inks. The coverage goes into the
             // mask (max per pixel) and blends once: no beads at joints, at junctions or where a line meets itself. The ink runs wherever
             // the terrain shows the trail, forest included (TrailSpine).
             Line.Clear();
             for (int t = 0; t < Trails.Count; t++)
-                if (Trails.Get(t).Loop == 0)
+                if (Trails.Get(t).Loop == 0 && Trails.Get(t).Pale == 0 && st.Print == 0)
                     AppendInk(st, t, kl);
             InkMaskClear(w * h);
             // the ink follows the grading scheme of the label marks (PanoTrail.Ink, PanoramaPasses.TrailInkOf): passes 1..InkCount
@@ -3529,7 +3716,23 @@ namespace SkiResortMod.Systems
             float3 ink = new float3(34f, 32f, 40f), red = new float3(142f, 27f, 36f), shadow = new float3(70f, 82f, 124f);
             int nl = Lifts.Count;
             for (int l = 0; l < nl; l++)
+            {
+                if (Lifts.Get(l).Shows != PanoramaParts.LiftPale)
+                    continue;
                 for (int i = 0; i + 1 < GeoCount(l); i++)
+                    if (GeoVis(l, i) && GeoVis(l, i + 1))
+                        PanoramaRules.PaintLine(ref Img, w, h, GeoS(l, i), GeoS(l, i + 1), PanoramaParts.PaleInk, LiftLinePx * PanoramaParts.PaleWidth * kl, PanoramaParts.PaleAlpha);
+                for (int i = 0; i < GeoCount(l); i++)
+                    if (GeoVis(l, i) && GeoF(l, i, 4) < 0.5f)
+                    {
+                        float2 s = GeoS(l, i), half = new float2(PanoramaParts.PaleStationPx * kl, 0f);
+                        PanoramaRules.PaintLine(ref Img, w, h, s - half, s + half, PanoramaParts.PaleInk, 2f * half.x, 1f);
+                    }
+            }
+            if (st.Print != 0)
+                return;
+            for (int l = 0; l < nl; l++)
+                for (int i = 0; i + 1 < GeoCount(l) && Lifts.Get(l).Shows != PanoramaParts.LiftPale; i++)
                     if (GeoF(l, i, 7) > 0.5f && GeoF(l, i + 1, 7) > 0.5f)
                         PanoramaRules.PaintLine(ref Img, w, h, new float2(GeoF(l, i, 5), GeoF(l, i, 6)), new float2(GeoF(l, i + 1, 5), GeoF(l, i + 1, 6)), shadow, LiftLinePx * kl, 0.3f);
             // far lifts first (a stable insertion sort by mean depth, far to near), so a near lift's casing crosses over a far one
@@ -3547,6 +3750,8 @@ namespace SkiResortMod.Systems
             for (int o = 0; o < nl; o++)
             {
                 int l = (int)Line.Get(o), n = GeoCount(l);
+                if (Lifts.Get(l).Shows == PanoramaParts.LiftPale)
+                    continue;
                 for (int pass = 0; pass < 2; pass++)
                     for (int i = 0; i + 1 < n; i++)
                     {
@@ -3599,6 +3804,30 @@ namespace SkiResortMod.Systems
         private static int2 MapUnits(in PanoramaRules.View v, float2 s) =>
             new int2((int)math.round(math.clamp(s.x / v.Width, 0f, 1f) * TrailMapRules.MapUnits), (int)math.round(math.clamp(s.y / v.Height, 0f, 1f) * TrailMapRules.MapUnits));
 
+        private bool RopeShown(in PanoramaRules.View v, int l, int i) => !InFrame(v, GeoS(l, i)) || PointVisible(v, new float3(GeoS(l, i), GeoF(l, i, 2)));
+
+        /// <summary>The supports a printed picture draws of a lift that runs on into another part: from the station it shows until the line leaves
+        /// the picture or turns back on the screen (over a ridge and down its far side). Two supports at least.</summary>
+        private void PrintedStretch(in PanoramaState st, int l, ref int from, ref int to)
+        {
+            int shows = Lifts.Get(l).Shows, n = to;
+            if (n < 3)
+                return;
+            if (shows == PanoramaParts.LiftBase)
+                for (to = 2; to < n && RunsOn(st.V, l, 0, to - 1, to); to++) { }
+            else if (shows == PanoramaParts.LiftTop)
+                for (from = n - 2; from > 0 && RunsOn(st.V, l, n - 1, from, from - 1); from--) { }
+        }
+
+        private bool RunsOn(in PanoramaRules.View v, int l, int station, int at, int next)
+        {
+            float2 far = GeoS(l, at), step = GeoS(l, next) - far;
+            return InFrame(v, far) && math.dot(math.normalizesafe(far - GeoS(l, station)), math.normalizesafe(step)) > 0.35f;
+        }
+
+        private static float2 LineUnits(in PanoramaState st, float2 s) =>
+            st.Print != 0 ? s / new float2(st.V.Width, st.V.Height) * TrailMapRules.MapUnits : (float2)MapUnits(st.V, s);
+
         /// <summary>The overlay the hub places its text on (one job after the march; the lines themselves are baked): every trail's spine
         /// and every lift's support tops as map-unit points (0 .. MapUnits over the image) with visible / open-snow flags (OvLines records:
         /// kind, index, count, then count x (x, y, flags)), and the summit and base elevation points (OvSpots: kind, x, y, m, visible;
@@ -3616,6 +3845,8 @@ namespace SkiResortMod.Systems
             for (int t = 0; t < Trails.Count; t++)
             {
                 PanoTrail tr = Trails.Get(t);
+                if (tr.Pale != 0)
+                    continue;
                 bool loop = tr.Loop != 0;
                 int n = tr.Count, segs = loop ? n : n - 1;
                 float total = 0f;
@@ -3637,7 +3868,7 @@ namespace SkiResortMod.Systems
                         float3 s = PanoramaRules.Project(ref FTab, ref CTab, v, q.x, q.y, F.Height(q.x, q.y) + 0.5f);
                         bool vis = PointVisible(v, s);
                         bool open = vis && CoverAt(st, q.x, q.y) < 0.3f;
-                        int2 m = MapUnits(v, s.xy);
+                        float2 m = LineUnits(st, s.xy);
                         OvLines.Add(m.x);
                         OvLines.Add(m.y);
                         OvLines.Add((vis ? PanoramaPasses.FlagVisible : 0) | (open ? PanoramaPasses.FlagOpen : 0));
@@ -3650,15 +3881,22 @@ namespace SkiResortMod.Systems
             for (int l = 0; l < Lifts.Count; l++)
             {
                 int n = GeoCount(l);
+                if (Lifts.Get(l).Shows == PanoramaParts.LiftPale)
+                    continue;
+                int from = 0, to = n;
+                if (st.Print != 0)
+                    PrintedStretch(st, l, ref from, ref to);
                 OvLines.Add(PanoramaPasses.LineLift);
                 OvLines.Add(l);
-                OvLines.Add(n);
-                for (int i = 0; i < n; i++)
+                OvLines.Add(to - from);
+                for (int i = from; i < to; i++)
                 {
-                    int2 m = MapUnits(v, GeoS(l, i));
+                    float2 m = LineUnits(st, GeoS(l, i));
                     OvLines.Add(m.x);
                     OvLines.Add(m.y);
-                    OvLines.Add(GeoVis(l, i) ? PanoramaPasses.FlagVisible : 0);
+                    // a printed lift is hidden only where the rope itself is: a dip in front of the tower's foot does not break the line
+                    bool shown = st.Print != 0 ? RopeShown(v, l, i) : GeoVis(l, i) && InFrame(v, GeoS(l, i));
+                    OvLines.Add((shown ? PanoramaPasses.FlagVisible : 0) | (i == from && from > 0 || i == to - 1 && to < n ? PanoramaPasses.FlagCut : 0));
                 }
             }
             OverlayRoads(st);
@@ -3797,7 +4035,7 @@ namespace SkiResortMod.Systems
             // Each back trail's way up, the lift whose top is nearest the trail's top
             for (int t = 0; t < nt && nl > 0; t++)
             {
-                if (OvHidden.Get(PanoramaPasses.HiddenHead + t) >= PanoramaPasses.BackSetShare)
+                if (OvHidden.Get(PanoramaPasses.HiddenHead + t) >= PanoramaPasses.BackSetShare || Trails.Get(t).Pale != 0)
                     continue;
                 float2 top = TopOf(Trails.Get(t));
                 int bestL = -1;

@@ -14,7 +14,7 @@ using Unity.Mathematics;
 
 namespace PanoramaBatch
 {
-    internal static class Poster
+    internal static partial class Poster
     {
         /// <summary>The game's UI font folder, null when no install is found.</summary>
         public static string FontDir()
@@ -49,14 +49,15 @@ namespace PanoramaBatch
 
         /// <summary>The four face files in one buffer (PosterRules.FontFiles order) and their faces; T352d: the hand face (HandFontPath) as the
         /// fifth when it opens.</summary>
-        public static bool LoadFonts(string dir, out HItems<byte> data, out PosterFaces faces)
+        public static bool LoadFonts(string dir, out HItems<byte> data, out PosterFaces faces, string script = null)
         {
+            script = script ?? ScriptFile;
             data = HItems<byte>.New();
-            var bases = new int[PosterRules.FontFiles.Length + 1];
+            var bases = new int[PosterRules.FontFiles.Length + 2];
             string hand = HandFontPath();
             for (int i = 0; i < bases.Length; i++)
             {
-                string path = i < PosterRules.FontFiles.Length ? Path.Combine(dir, PosterRules.FontFiles[i]) : hand;
+                string path = i < PosterRules.FontFiles.Length ? Path.Combine(dir, PosterRules.FontFiles[i]) : i == PosterRules.FontFiles.Length ? hand : script == "" ? "" : Path.Combine(dir, script);
                 if (string.IsNullOrEmpty(path) || !File.Exists(path))
                 {
                     bases[i] = -1;
@@ -75,6 +76,7 @@ namespace PanoramaBatch
                 RegularFallback = PosterText.Open(ref data, bases[2]),
                 BoldFallback = PosterText.Open(ref data, bases[3]),
                 Hand = PosterText.Open(ref data, bases[4]),
+                Script = PosterText.Open(ref data, bases[5]),
             };
             if (faces.Hand.Ok == 0)
                 bases[4] = -1;
@@ -132,7 +134,7 @@ namespace PanoramaBatch
                 if (s_Az.TryGetValue(s, out object hit) && ((double[])hit)[0] == key)
                     return (float)((double[])hit)[1];
             var wk = Parity.Work(s);
-            var st = new PanoramaState { AzAuto = 1, Width = PanoramaPasses.ScanPx, Height = PanoramaPasses.ScanPx };
+            var st = new PanoramaState { Framing = Renderer.Framing, AzAuto = 1, Width = PanoramaPasses.ScanPx, Height = PanoramaPasses.ScanPx };
             wk.Prepare(ref st);
             wk.ScanAzimuth(ref st);
             float az = st.AzDeg;
@@ -225,10 +227,10 @@ namespace PanoramaBatch
                 summit = math.max(summit, math.max(hb, ht));
                 base_ = math.min(base_, math.min(hb, ht));
                 float len = math.length(new float3(l.Top.x - l.Base.x, ht - hb, l.Top.y - l.Base.y));
-                fx.Lifts.Add(new PosterRules.LiftRow { Name = l.Name ?? "", Type = l.Type != null && TypeWords.TryGetValue(l.Type, out string tw) ? (TypeSeats.TryGetValue(l.Type, out var ts) ? PosterRules.TypeText("{SEATS}-seat {TYPE}", tw, ts.Seats) : tw) : "–", Length = len < 1000f ? $"{len:#,0} m" : $"{len / 1000f:0.0} km", Ride = $"{Math.Max(1, Math.Round(len / 5f / 60f))} min",
+                fx.Lifts.Add(new PosterRules.LiftRow { Name = l.Name ?? "", Type = l.Type != null && TypeWords.TryGetValue(l.Type, out string tw) ? (TypeSeats.TryGetValue(l.Type, out var ts) ? PosterRules.TypeText("{SEATS}-seat {TYPE}", tw, ts.Seats) : tw) : "–", Length = LengthText(len), Ride = $"{Math.Max(1, Math.Round(len / 5f / 60f))} min",
                     Capacity = PosterRules.CapacityText("{CAP}/h", caps[liftNo++], CultureInfo.InvariantCulture, "–") });
             }
-            string[] values = { Height(summit), Height(base_), Height(summit - base_), longest < 1000f ? $"{longest:#,0} m" : $"{longest / 1000f:0.0} km",
+            string[] values = { Height(summit), Height(base_), Height(summit - base_), LengthText(longest),
                 s.Trails.Count.ToString(), s.Lifts.Count.ToString(),
                 s.CapacityPerHour >= 0f ? $"{Math.Round(s.CapacityPerHour):#,0}/h" : "–", s.SnowmakingPct >= 0f ? $"{Math.Round(s.SnowmakingPct):0}%" : "–" };
             string[] labels = { "Summit", "Base", "Vertical", "Longest trail", "Trails", "Lifts", "Uphill capacity", "Snowmaking" };
@@ -312,10 +314,10 @@ namespace PanoramaBatch
             public readonly List<string> TrailNames = new List<string>(), LiftNames = new List<string>();
         }
 
-        /// <summary>The host's numbers (the game's ExportOrder.Numbers): trail i carries i + 1 (PT_NUMBERS=0: none, Options "Trail numbers" off).</summary>
         /// <summary>T352f: the last "poster" case ExportTests rendered (BackGate PB-back).</summary>
         public static Result LastPoster;
 
+        /// <summary>Numbers on the pictures at all (PT_NUMBERS=0: none, Options "Trail numbers" off); NumberText reads each trail's own.</summary>
         public static bool NumbersOn => Environment.GetEnvironmentVariable("PT_NUMBERS") != "0";
 
         /// <summary>T352f step 3: the inset (the game's StepInset, InsetLetters and InsetPicture): the back set's scene (OvHidden of the main
@@ -415,7 +417,7 @@ namespace PanoramaBatch
         public static string NumberText(Scene s, int i)
         {
             TrailIn t = s.Trails[i];
-            if (!NumbersOn || string.IsNullOrEmpty(t.Name))
+            if (!NumbersOn || string.IsNullOrEmpty(t.Name) || t.Number == 0)
                 return "";
             return (t.Number > 0 ? t.Number : i + 1).ToString(CultureInfo.InvariantCulture);
         }
@@ -429,7 +431,7 @@ namespace PanoramaBatch
         /// <summary>LocaleEN SkiResort.Hub.TRAIL_MAP_SIDE[*] (the host has no localization manager).</summary>
         public static readonly string[] SideNames = { "North side", "Northeast side", "East side", "Southeast side", "South side", "Southwest side", "West side", "Northwest side" };
 
-        private static long WorkBytes(object wk)
+        internal static long WorkBytes(object wk)
         {
             long bytes = 0;
             foreach (var fld in wk.GetType().GetFields())
@@ -710,6 +712,8 @@ namespace PanoramaBatch
         private const int PartBytes = 2 << 20;
 
         private static int[] s_Bases;
+        /// <summary>The Chinese, Japanese or Korean face of the pictures (PosterRules.ScriptFont), "" = none.</summary>
+        public static string ScriptFile = "";
 
         /// <summary>PT-cart: the placed cartouche's own checks (sky under it, off the compass, the names, the lines and the spots).</summary>
         private static void CartPlaced(string tag, Result r, Action<bool, string, string> check)
@@ -2007,7 +2011,47 @@ namespace PanoramaBatch
                 check(miss == 0, "FT-4", $"accented Latin draws from the game's faces ({miss} missing)");
                 HItems<int> cjk = Cps("雪山");
                 PosterText.Measure(ref font, faces, PosterText.WeightRegular, ref cjk, 0, cjk.Count, 30f, 0f, out int missCjk);
-                info($"FT-4 CJK in the TrueType faces: {missCjk} of 2 missing (the game's CJK faces are CFF: not read)");
+                check(missCjk == 2, "FT-4", $"no other face claims the Chinese letters ({missCjk} of 2 missing)");
+            }
+            // FT-6: the CFF faces draw names in the game's Chinese, Japanese and Korean: every letter there, its ink inside the em box
+            {
+                int cw = 1100, ch = 560, row = 0;
+                HFloats segs = HFloats.New(), pts = HFloats.New(), cov = HFloats.New(), hal = HFloats.New();
+                HItems<uint> canvas = HItems<uint>.New();
+                for (int i = 0; i < cw * ch; i++)
+                    canvas.Add(0xFFFFFFFF);
+                foreach ((string locale, string text) in new[] { ("ja-JP", "白銀の森ゲレンデ 上級コース"), ("ko-KR", "눈꽃 슬로프 중급자 코스"), ("zh-HANS", "雪山滑雪场 高级雪道"), ("zh-HANT", "雪山滑雪場 高級雪道") })
+                {
+                    string file = PosterRules.ScriptFont(locale, new string[0]);
+                    LoadFonts(dir, out HItems<byte> cf, out PosterFaces cfaces, file);
+                    HItems<int> cps = Cps(text);
+                    PosterText.Measure(ref cf, cfaces, PosterText.WeightBold, ref cps, 0, cps.Count, 60f, 0f, out int miss);
+                    check(cfaces.Script.Ok != 0 && miss == 0, "FT-6", $"{file} opens and has every letter of its name ({miss} missing)");
+                    int inked = 0, bad = 0;
+                    for (int i = 0; i < cps.Count; i++)
+                    {
+                        int g = PosterText.Resolve(ref cf, cfaces, PosterText.WeightBold, cps.Get(i), out FontFace face);
+                        if (g <= 0 || face.Cff <= 0)
+                            continue;
+                        HFloats sg = HFloats.New(), pt = HFloats.New();
+                        PosterText.Outline(ref cf, face, g, PosterText.Upright(1f, default), ref sg, ref pt);
+                        float area = 0f, over = 0f;
+                        for (int k = 0; k + 4 <= sg.Count; k += 4)
+                        {
+                            area += 0.5f * (sg.Get(k) * sg.Get(k + 3) - sg.Get(k + 2) * sg.Get(k + 1));
+                            over = math.max(over, math.max(math.max(-sg.Get(k), sg.Get(k) - 1000f), math.max(sg.Get(k + 1) - 200f, -sg.Get(k + 1) - 950f)));
+                        }
+                        inked++;
+                        if (math.abs(area) < 20000f || math.abs(area) > 800000f || over > 60f)
+                            bad++;
+                    }
+                    check(inked >= 7 && bad == 0, "FT-6", $"{file}: {inked} letters drawn, {bad} with too little or too much ink or outside their box");
+                    DrawLabel(ref canvas, cw, ch, ref cf, cfaces, text, PosterText.WeightBold, 60f, new float2(550f, 80f + 130f * row++), row == 2 ? -4f : 0f,
+                        new float3(20, 30, 50), new float3(200, 225, 245), 4f, ref segs, ref pts, ref cov, ref hal);
+                }
+                File.WriteAllBytes(Path.Combine(outDir, "ft-cjk.png"), Png.EncodeRgb(Rgb(canvas, cw * ch), cw, ch));
+                check(PosterRules.ScriptFont("en-US", new[] { "Main Street", "눈꽃" }).Contains("KR") && PosterRules.ScriptFont("de-DE", new[] { "雪山", "ゲレンデ" }).Contains("JP") &&
+                      PosterRules.ScriptFont("fr-FR", new[] { "雪山" }).Contains("SC") && PosterRules.ScriptFont("en-US", new[] { "Éclair" }) == "", "FT-6", "a city's own names pick the face in any language");
             }
             // FT-5: the cost of a label (outline + fill + halo + blit), managed one thread; Burst in the game is faster
             {

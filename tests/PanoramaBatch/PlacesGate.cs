@@ -121,7 +121,7 @@ namespace PanoramaBatch
             int at1 = rows.Count / PanoramaPlaces.RowStride;
             PanoramaPlaces.MergeRows(ref o, 2f, 2f, 40f, ref r, ref s);
             int at2 = rows.Count / PanoramaPlaces.RowStride;
-            check(at1 == 1 && at2 == 2 && math.abs(PanoramaPlaces.PanelMergeUnits - 2.5f * 16f / 520f * 1000f) < 0.01f, W, $"the radius is in px after sx, sy (30 units apart: one row at 1x, two at 2x; got {at1}, {at2}); panel radius {PanoramaPlaces.PanelMergeUnits:F1} units (2.5 x 16 rem)");
+            check(at1 == 1 && at2 == 2, W, $"the radius is in px after sx, sy (30 units apart: one row at 1x, two at 2x; got {at1}, {at2})");
         }
 
         private static void Signatures(Action<bool, string, string> check)
@@ -150,26 +150,8 @@ namespace PanoramaBatch
                   W, "the T353a gap: the panorama's input hash changes with a road-lodge change alone, a moved place, a moved base area, the parking total");
         }
 
-        /// <summary>The panel's rows of a painted work (the shown build): the overlay places with the base distance from the scene's base area.</summary>
-        public static List<float> PanelRows(HWork wk, Scene scene)
-        {
-            AreaPoints ap = AreaPoints.Of(scene);
-            var ov = new List<float>();
-            for (int i = 0; i < wk.OvPlaces.Count; i++)
-                ov.Add(wk.OvPlaces.Get(i));
-            for (int i = 0; i * PanoramaPlaces.OvStride < ov.Count && (i + 1) * PanoramaPlaces.PlaceStride <= scene.Places.Count; i++)
-            {
-                float2 p = new float2(scene.Places[i * PanoramaPlaces.PlaceStride + 1], scene.Places[i * PanoramaPlaces.PlaceStride + 2]);
-                ov[i * PanoramaPlaces.OvStride + 6] = ap.Base.w > 0f ? math.distance(p, ap.Base.xy) : -1f;
-            }
-            var rows = new List<float>();
-            var scratch = new List<float>();
-            var o = new PlaceFloats { L = ov };
-            var r = new PlaceFloats { L = rows };
-            var s = new PlaceFloats { L = scratch };
-            PanoramaPlaces.MergeRows(ref o, 1f, 1f, PanoramaPlaces.PanelMergeUnits, ref r, ref s);
-            return rows;
-        }
+        /// <summary>The merge radius of a 520 px picture with 16 px pictograms, in map units.</summary>
+        private const float MergeUnits = PanoramaPlaces.MergeShare * 16f / 520f * TrailMapRules.MapUnits;
 
         public static void SceneChecks(Scene scene, string tag, Action<bool, string, string> check, Action<string> info)
         {
@@ -191,7 +173,7 @@ namespace PanoramaBatch
             var o = new PlaceFloats { L = ov };
             var r = new PlaceFloats { L = rows };
             var s = new PlaceFloats { L = scratch };
-            PanoramaPlaces.MergeRows(ref o, 1f, 1f, PanoramaPlaces.PanelMergeUnits, ref r, ref s);
+            PanoramaPlaces.MergeRows(ref o, 1f, 1f, MergeUnits, ref r, ref s);
             int nr = rows.Count / PanoramaPlaces.RowStride;
             var line = new System.Text.StringBuilder();
             for (int i = 0; i < nr; i++)
