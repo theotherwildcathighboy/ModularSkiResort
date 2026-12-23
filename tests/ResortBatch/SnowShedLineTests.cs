@@ -20,6 +20,7 @@ namespace ResortBatch
         {
             Check = check;
             Heights();
+            LowDeck();
             OldSheds();
             Bends();
             JointPortal();
@@ -50,7 +51,7 @@ namespace ResortBatch
                 endOn = SnowShedLineRules.NodeHeight(c.D, c.Tangent(1f).xz, hosts, out float y);
                 c.D.y = y;
             }
-            return SnowShedLineRules.Follow(c, startOn, endOn, hosts, pieces);
+            return SnowShedLineRules.Follow(c, startOn, endOn, fixedStart && fixedEnd, hosts, pieces);
         }
 
         private static float Worst(List<ShedCubic> pieces, Func<float, float> want)
@@ -99,7 +100,7 @@ namespace ResortBatch
             var slight = new List<ShedHost> { Host(new float3(-60f, 20f, 0f), new float3(25f, 20f, 0f)), Host(new float3(25f, 20f, 0f), new float3(125f, 19f, 0f)) };
             Check(Lay(Line(0f, 0f, 60f, 0f), slight, pieces) && pieces.Count == 1 && Worst(pieces, x => x < 25f ? 20f : 20f - (x - 25f) * 0.01f) <= SnowShedLineRules.FitM,
                   "SH-12", $"a break of 1 %: {pieces.Count} piece(s)");
-            Check(Lay(Line(20f, 0f, 60f, 0f), bent, pieces) && pieces.Count == 1 && Worst(pieces, Kink) < 0.3f, "SH-12",
+            Check(Lay(Line(20f, 0f, 60f, 0f), bent, pieces) && pieces.Count <= 2 && Worst(pieces, Kink) < 0.2f, "SH-12",
                   $"a host node 5 m from the end: {pieces.Count} piece(s), {Worst(pieces, Kink)} m off");
 
             // the places measured on the test bridge: x 138 at 604.5, x 277 at 602.6, the tool 6.2 and 3.8 m too high
@@ -136,13 +137,88 @@ namespace ResortBatch
                   "the shed goes on from a standing node: that node must keep its height");
         }
 
+        /// <summary>What GenerateEdgesSystem does with a course (NetUtils.AdjustPosition): with elevation 0 in its middle it lays the curve
+        /// on the terrain, straight when an end has an elevation.</summary>
+        private static ShedCubic Generated(ShedCubic c, float2 start, float2 middle, float2 end, Func<float, float> terrain)
+        {
+            if (math.any(middle != 0f))
+                return c;
+            bool startFixed = math.any(start != 0f), endFixed = math.any(end != 0f);
+            if (!startFixed)
+                c.A.y = terrain(c.A.x);
+            if (!endFixed)
+                c.D.y = terrain(c.D.x);
+            if (startFixed || endFixed)
+            {
+                c.B.y = math.lerp(c.A.y, c.D.y, 1f / 3f);
+                c.C.y = math.lerp(c.A.y, c.D.y, 2f / 3f);
+                return c;
+            }
+            c.B.y = terrain(c.B.x);
+            c.C.y = terrain(c.C.x);
+            float n1 = c.B.y - c.At(1f / 3f).y, n2 = c.C.y - c.At(2f / 3f).y;
+            c.B.y += n1 * 3f - n2 * 1.5f;
+            c.C.y += n2 * 3f - n1 * 1.5f;
+            return c;
+        }
+
+        /// <summary>A bridge that rises out of the ground: the shed is less than 4 m over the terrain, where the game stores no elevation.
+        /// The numbers are measured in the game.</summary>
+        private static void LowDeck()
+        {
+            const float limit = 4f;
+            var pieces = new List<ShedCubic>();
+            float2[] road = { new float2(382f, 603.77f), new float2(318f, 598.29f), new float2(314f, 598.74f), new float2(305f, 599.74f), new float2(297f, 600.63f),
+                              new float2(288f, 601.63f), new float2(280f, 602.29f), new float2(246f, 606.29f) };
+            float Road(float x)
+            {
+                for (int i = 0; i + 1 < road.Length; i++)
+                    if (x >= road[i + 1].x)
+                        return math.lerp(road[i + 1].y, road[i].y, (x - road[i + 1].x) / (road[i].x - road[i + 1].x));
+                return road[road.Length - 1].y;
+            }
+            float Ground(float x) => x >= 302.67f ? math.lerp(598.74f, 600.51f, (314f - x) / 11.33f)
+                                   : x >= 291.33f ? math.lerp(600.51f, 601.31f, (302.67f - x) / 11.33f) : math.lerp(601.31f, 602.51f, (291.33f - x) / 11.33f);
+            var deck = new List<float3>();
+            for (int i = 1; i < road.Length; i++)
+                deck.Add(new float3(road[i].x, road[i].y, 0f));
+            var hosts = new List<ShedHost> { Host(new float3(382f, 603.77f, 0f), new float3(318f, 598.29f, 0f)), new ShedHost { Line = deck.ToArray(), Half = 8f } };
+            float2 High(ShedCubic c, float t) => c.At(t).y - Ground(c.At(t).x);
+
+            // from the standing node at 314, the tool 0 to 10 m up
+            ShedCubic drawn = ShedCubic.Straight(new float3(314f, 598.74f, 0f), new float3(280f, 607.5f, 0f));
+            Check(Lay(drawn, hosts, pieces, fixedStart: true) && pieces.Count == 1 && pieces[0].A.y == 598.74f && Worst(pieces, Road) < 0.15f, "SH-12",
+                  $"a shed from a standing node beside a sag: {pieces.Count} piece(s), {Worst(pieces, Road)} m off the road");
+            ShedCubic laid = pieces[0];
+            // the cause: with the game's own elevation of 0 the curve goes back to the terrain, which is what stood in the game
+            ShedCubic hump = Generated(laid, default, SnowShedLineRules.Elevation(High(laid, 0.5f), limit, false), default, Ground);
+            foreach (float2 m in new[] { new float2(305f, 600.21f), new float2(297f, 600.95f), new float2(288f, 601.53f), new float2(280f, 602.51f) })
+                Check(math.abs(hump.At((314f - m.x) / 34f).y - m.y) < 0.08f, "SH-12", $"the model of the game gives {hump.At((314f - m.x) / 34f).y} at {m.x}, measured {m.y}");
+            ShedCubic kept = Generated(laid, default, SnowShedLineRules.Elevation(High(laid, 0.5f), limit, true), SnowShedLineRules.Elevation(High(laid, 1f), limit, true), Ground);
+            Check(Same(kept.A, laid.A) && Same(kept.B, laid.B) && Same(kept.C, laid.C) && Same(kept.D, laid.D), "SH-12", "the game lays a shed on a low deck on the terrain again");
+
+            // the shed's own node 4 m from the sag, on either side of it, and an edge between two standing nodes
+            foreach (float x in new[] { 314f, 322f })
+                Check(Lay(ShedCubic.Straight(new float3(x, 601f, 0f), new float3(280f, 607f, 0f)), hosts, pieces) && pieces.Count == (x > 318f ? 2 : 1) && Worst(pieces, Road) < 0.2f, "SH-12",
+                      $"a shed node at {x}, the sag at 318: {pieces.Count} piece(s), {Worst(pieces, Road)} m off the road");
+            Check(Lay(ShedCubic.Straight(new float3(350f, 601.03f, 0f), new float3(280f, 602.29f, 0f)), hosts, pieces, fixedStart: true, fixedEnd: true) && pieces.Count == 1 &&
+                  pieces[0].A.y == 601.03f && pieces[0].D.y == 602.29f && pieces[0].At(0.5f).y < 600.5f, "SH-12", "an edge between two standing nodes must dip with the road, in one piece");
+
+            // the elevation chooses the same piece as the game's own, and is never 0 on a host
+            foreach (float a in new[] { -9f, -1f, 0f, 0.5f, 3.99f, 4f, 7.9f, 8f, 20f })
+            {
+                float2 own = SnowShedLineRules.Elevation(a, limit, false), on = SnowShedLineRules.Elevation(a, limit, true);
+                Check(math.all(on > 0f) && math.all((own >= limit) == (on >= limit)) && math.all((own >= 2f * limit) == (on >= 2f * limit)), "SH-12", $"the elevation at {a} m: {on}, the game's {own}");
+            }
+        }
+
         private static void OldSheds()
         {
             string dir = "mod/SkiResortMod/Systems/";
             string course = File.ReadAllText(dir + "SnowShedCourseSystem.cs"), miter = File.ReadAllText(dir + "SnowShedMiterSystem.cs"), mod = File.ReadAllText("mod/SkiResortMod/Mod.cs");
             Check(course.Contains("d.m_Original == Entity.Null && d.m_Owner == Entity.Null && (d.m_Flags & NotDrawing) == 0") &&
-                  course.Contains("SnowShedSystem.IsShedPrefab(EntityManager, d.m_Prefab)") && course.Contains("if (fixedStart && fixedEnd ||"), "SH-12",
-                  "the height rule must take new shed courses only");
+                  course.Contains("SnowShedSystem.IsShedPrefab(EntityManager, d.m_Prefab)") && course.Contains("SnowShedLineRules.Elevation(high, geo.m_ElevationLimit, laid)") && course.Contains("Elevation(part.m_Curve, 0.5f, true, geo"), "SH-12",
+                  "the height rule must take new shed courses only, and give an edge on a host an elevation");
             foreach (string s in new[] { course, miter })
                 Check(!s.Contains("ReadWrite<Curve>") && !s.Contains("ReadWrite<Node>") && !s.Contains("new Curve") && !s.Contains("new Node") && !s.Contains("ISerializable"), "SH-12",
                       "a system of the shed's line writes a standing curve or node, or saves something");

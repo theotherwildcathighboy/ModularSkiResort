@@ -45,10 +45,15 @@ road nodes it snaps in plan only. `CourseSplitSystem` then cuts the drawing into
 - **Host:** a road, track or path that runs along the shed (under 35 degrees) and lies under its line. Tunnels do not count.
 - **Several levels:** the one nearest to the height the player set. A road that crosses under the shed does not count.
 - **Whole edge:** the curve goes through the host's height at one and two thirds. Where it would still leave the host by more than 15 cm, the
-  edge is cut at the host's node.
-- **Unchanged:** a shed with no host, an edge between two standing nodes, and the height of a standing node.
+  edge is cut at the host's node, or 8 m from the end when that node is closer to it.
+- **Unchanged:** a shed with no host, and the height of a standing node. An edge between two standing nodes follows the host in one piece.
 - **Same node, same bits:** `GenerateNodesSystem` joins two courses only at an equal position. The height of a node is found once per place.
-- **Elevation:** computed again as `CourseSplitSystem.CalculateElevation` does. It chooses the ground or the deck piece.
+- **Elevation:** computed again as `CourseSplitSystem.CalculateElevation` does, but a part on a host keeps its value under 4 m, at least 1 cm.
+  The game stores 0 there. `GenerateEdgesSystem` then lays an edge with elevation 0 on the terrain again (`NetUtils.AdjustPosition`), and
+  `GroundHeightSystem` repeats it after each change of the terrain. Both leave a part alone that has an elevation.
+- **Same piece:** `GetElevationFlags` compares with 4 and 8 m only, so a value under 4 m chooses the same piece as 0. It adds no cost.
+- **Left over:** a standing node on open ground keeps elevation 0. When the terrain near it changes, the game draws the edge from it to the
+  next node straight.
 
 The tool's pointer never hits a road or a bridge, because the shed's net layers hold the shed bit alone. Over a bridge it gives the ground
 behind the deck. At elevation 0 the shed goes up to the deck only when that ground point lies under the deck.

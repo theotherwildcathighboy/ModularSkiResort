@@ -85,6 +85,14 @@ namespace SkiResortMod.Systems
         public const float FitM = 0.15f;
         public const float PieceMinM = 8f;
         private const int PiecesMax = 8;
+        /// <summary>The least elevation of a shed laid on a host.</summary>
+        public const float LaidM = 0.01f;
+
+        /// <summary>The elevation the game stores for a node or an edge, from its height over the terrain on both sides. The game drops
+        /// everything under <paramref name="limit"/>, and lays an edge or a node with elevation 0 on the terrain again. So a part on a host
+        /// (<paramref name="laid"/>) keeps its real height, at least LaidM. Under the limit it chooses the same piece as 0.</summary>
+        public static float2 Elevation(float2 height, float limit, bool laid) =>
+            laid ? math.max(height, LaidM) : math.select(default, height, height >= limit);
 
         /// <summary>The surface of the host under a point: of all hosts that run along <paramref name="dir"/> there, the level nearest to the
         /// height the player set (<paramref name="p"/>.y), whatever the distance.</summary>
@@ -150,8 +158,9 @@ namespace SkiResortMod.Systems
 
         /// <summary>One shed edge laid on its host. <paramref name="pieces"/> gets the edge, cut at host nodes where one curve cannot follow
         /// the host. False (and no piece) with no host under it: the edge stays as the game made it. The heights of the two ends must be
-        /// set already (NodeHeight), <paramref name="startOn"/> and <paramref name="endOn"/> say whether a host gave them.</summary>
-        public static bool Follow(ShedCubic c, bool startOn, bool endOn, IReadOnlyList<ShedHost> hosts, List<ShedCubic> pieces)
+        /// set already (NodeHeight), <paramref name="startOn"/> and <paramref name="endOn"/> say whether a host gave them.
+        /// <paramref name="standing"/>: both ends are standing nodes, the edge stays one piece.</summary>
+        public static bool Follow(ShedCubic c, bool startOn, bool endOn, bool standing, IReadOnlyList<ShedHost> hosts, List<ShedCubic> pieces)
         {
             pieces.Clear();
             if (hosts == null || hosts.Count == 0)
@@ -169,7 +178,7 @@ namespace SkiResortMod.Systems
             {
                 float t = i / (float)(n - 1);
                 float3 p = c.At(t);
-                p.y = startOn || endOn ? math.lerp(c.A.y, c.D.y, t) : p.y;
+                p.y = startOn || endOn || standing ? math.lerp(c.A.y, c.D.y, t) : p.y;
                 on[i] = HostAt(p, c.Tangent(t).xz, hosts, out y[i], out int h);
                 if (!on[i])
                     continue;
@@ -192,6 +201,8 @@ namespace SkiResortMod.Systems
             var cuts = new List<float2>();   // host nodes under the edge: (t, height)
             foreach (int h in used)
             {
+                if (standing)
+                    break;   // the game refuses a second edge between two nodes: it compares whole courses
                 float3[] line = hosts[h].Line;
                 AddCut(c, line[0], hosts[h].Half, cuts);
                 AddCut(c, line[line.Length - 1], hosts[h].Half, cuts);
@@ -252,7 +263,8 @@ namespace SkiResortMod.Systems
             return math.lerp(y[i], y[i + 1], f - i);
         }
 
-        /// <summary>One curve over t0..t1, or two at the host node nearest to its worst point.</summary>
+        /// <summary>One curve over t0..t1, or two at the host node nearest to its worst point. A host node close to an end is cut PieceMinM from
+        /// that end: the bend then lies in a short piece, whose curve can follow it.</summary>
         private static void Fit(ShedCubic c, float t0, float t1, float len, float[] y, List<float2> cuts, List<ShedCubic> pieces)
         {
             ShedCubic part = c.Cut(t0, t1);
@@ -274,12 +286,13 @@ namespace SkiResortMod.Systems
                 }
             }
             float cut = -1f, near = float.PositiveInfinity;
-            if (worst > FitM && pieces.Count < PiecesMax)
+            float least = PieceMinM / len;
+            if (worst > FitM && pieces.Count < PiecesMax && t1 - t0 >= 2f * least)
                 foreach (float2 q in cuts)
-                    if ((q.x - t0) * len >= PieceMinM && (t1 - q.x) * len >= PieceMinM && math.abs(q.x - at) < near)
+                    if (q.x > t0 && q.x < t1 && math.abs(q.x - at) < near)
                     {
                         near = math.abs(q.x - at);
-                        cut = q.x;
+                        cut = math.clamp(q.x, t0 + least, t1 - least);
                     }
             if (cut < 0f)
             {

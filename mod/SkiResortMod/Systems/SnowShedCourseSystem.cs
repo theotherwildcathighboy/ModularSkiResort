@@ -1,7 +1,7 @@
 // A snow shed being drawn takes its height from the road, track or path under it. The vanilla net tool gives every point "terrain plus the
 // elevation of the tool" and takes a road's own height only at the road's nodes. This system rewrites the finished definitions, so the
 // preview and the built shed are the same: SnowShedLineRules.NodeHeight for the ends, Follow for the edge between them.
-// Untouched: a shed with nothing under it, a standing shed (m_Original, or both ends on standing nodes), anything that is no shed.
+// Untouched: a shed with nothing under it, a standing shed (m_Original), a standing node, anything that is no shed.
 // Phase: after ToolReadyBarrier at PostTool (Mod.cs), so it sees what CourseSplitSystem made. A "!!!" turns it off until the next load.
 // Engine notes: EngineNotes/SnowShedSystem.md
 
@@ -139,12 +139,12 @@ namespace SkiResortMod.Systems
         private bool Lay(Entity e, CreationDefinition def, NetCourse course, ref TerrainHeightData terrain)
         {
             bool fixedStart = course.m_StartPosition.m_Entity != Entity.Null, fixedEnd = course.m_EndPosition.m_Entity != Entity.Null;
-            if (fixedStart && fixedEnd || course.m_StartPosition.m_Position.Equals(course.m_EndPosition.m_Position))
+            if (course.m_StartPosition.m_Position.Equals(course.m_EndPosition.m_Position))
                 return false;
             Bezier4x3 b = MathUtils.Cut(course.m_Curve, new float2(course.m_StartPosition.m_CourseDelta, course.m_EndPosition.m_CourseDelta));
             var c = new ShedCubic(course.m_StartPosition.m_Position, b.b, b.c, course.m_EndPosition.m_Position);
             bool startOn = Node(ref c.A, c.Tangent(0f).xz, fixedStart), endOn = Node(ref c.D, c.Tangent(1f).xz, fixedEnd);
-            if (!SnowShedLineRules.Follow(c, startOn, endOn, m_Hosts, m_Pieces))
+            if (!SnowShedLineRules.Follow(c, startOn, endOn, fixedStart && fixedEnd, m_Hosts, m_Pieces))
                 return false;
             NetGeometryData geo = EntityManager.GetComponentData<NetGeometryData>(def.m_Prefab);
             CoursePos start = course.m_StartPosition;
@@ -160,9 +160,9 @@ namespace SkiResortMod.Systems
                 part.m_StartPosition.m_CourseDelta = 0f;
                 part.m_EndPosition.m_CourseDelta = 1f;
                 part.m_Length = MathUtils.Length(part.m_Curve);
-                part.m_StartPosition.m_Elevation = Elevation(part.m_Curve, 0f, geo, ref terrain);
-                part.m_Elevation = Elevation(part.m_Curve, 0.5f, geo, ref terrain);
-                part.m_EndPosition.m_Elevation = Elevation(part.m_Curve, 1f, geo, ref terrain);
+                part.m_StartPosition.m_Elevation = Elevation(part.m_Curve, 0f, i > 0 || startOn || fixedStart, geo, ref terrain);
+                part.m_Elevation = Elevation(part.m_Curve, 0.5f, true, geo, ref terrain);
+                part.m_EndPosition.m_Elevation = Elevation(part.m_Curve, 1f, i < m_Pieces.Count - 1 || endOn || fixedEnd, geo, ref terrain);
                 start = part.m_EndPosition;
                 if (i == 0)
                 {
@@ -205,14 +205,14 @@ namespace SkiResortMod.Systems
         };
 
         /// <summary>The height over the terrain on both sides (CourseSplitSystem.CalculateElevation): it decides between the ground and the
-        /// deck piece. Under the net's limit it is 0. A shed cut into the ground counts as standing on it.</summary>
-        private static float2 Elevation(Bezier4x3 curve, float t, NetGeometryData geo, ref TerrainHeightData terrain)
+        /// deck piece, and whether the game lays the part on the terrain (SnowShedLineRules.Elevation).</summary>
+        private static float2 Elevation(Bezier4x3 curve, float t, bool laid, NetGeometryData geo, ref TerrainHeightData terrain)
         {
             float3 p = MathUtils.Position(curve, t);
             float3 side = default;
             side.xz = math.normalizesafe(MathUtils.Right(MathUtils.Tangent(curve, t).xz)) * (geo.m_DefaultWidth * 0.5f);
             var high = new float2(p.y - TerrainUtils.SampleHeight(ref terrain, p - side), p.y - TerrainUtils.SampleHeight(ref terrain, p + side));
-            return math.select(default, high, high >= geo.m_ElevationLimit);
+            return SnowShedLineRules.Elevation(high, geo.m_ElevationLimit, laid);
         }
     }
 
