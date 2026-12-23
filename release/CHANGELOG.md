@@ -66,7 +66,7 @@ Notes...
 - A lift that only leads to trails without lights closes at sunset. Skiers who are already on it ride up and ski down.
 - Guests now walk to the lodge door before they put on their skis. They no longer disappear on the way.
 - Guests walk from the lift line to the lodge for lunch and sit down there.
-- Guests no longer stand in line all morning at a lift that waits for avalanche control. After about an hour they go to another lift, to lunch or home.
+- Guests no longer stand in line all morning at a lift that waits for avalanche control. After about an hour they go to another lift, to lunch or home. They stay when the lift opens within the next hour.
 - Guests without a family ride the gondola or the tram back down when no trail is open at the top. Chairlifts carry nobody down.
 - Skiers go around park features, halfpipe walls, signs and trees.
 

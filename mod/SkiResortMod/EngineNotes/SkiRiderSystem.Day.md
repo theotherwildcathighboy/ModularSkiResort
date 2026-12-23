@@ -44,7 +44,7 @@ and the pass runs again the next frame.
   reach, lunch in the lunch hours, home. Before it goes home it checks the end of the control. It stays when that is within an hour.
 - **families**: the patience is drawn once per family. A family goes to one lift, to one lunch or home together.
 - **no way back**: a guest that went home stands at its lodge and is still a claimed skier. `EntryLiftOf` gives it no waiting lift that
-  day. An open lift takes it as before.
+  day, alone or as the leader of a group. An open lift takes it as before, until it walks into the lodge.
 - **memory only**: the start of the block, the arrival and the guests that gave up are not saved. After a load the wait starts again.
 
 ## Top
