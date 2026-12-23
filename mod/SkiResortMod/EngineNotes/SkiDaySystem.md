@@ -56,8 +56,12 @@ None of these states is ever on the way, on site, in `ActiveNow` or in a view. A
 ## The draw
 
 `RoomPass` works out the free room on the main thread, once per snapshot. It reads `TryCopyPresaleInputs` (the room behind the season pass
-limit) and the area's saved history. It also counts the residents sent since midnight. Both go into `AreaJob`. `ClaimJob` reads the population
-once per pass and works out the draw per area in step A. Nothing is read per citizen for it. A load starts the count of the day at 0.
+limit), the area's saved history and the tourists of the guest ledger. `ClaimJob` reads the population once per pass and works out the draw per
+area in step A. The residents on the way or at the hill come from `ResolveJob` of the same pass. Nothing is read per citizen for it.
+
+The claims are memory only. So `BeforeLoadJob` runs once per load, before the first claims. It counts the residents whose leisure trip aims at a
+lodge or a depot. They keep their places until midnight, because nothing tells when they leave. The tourists of the day come from the ledger, which a save
+keeps. In a longer month the day starts at the first look after the load.
 
 ## Month and views
 

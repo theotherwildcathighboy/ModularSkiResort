@@ -82,7 +82,7 @@ namespace SkiResortMod.Systems
         public const double LodgeSkiersPerDay = SkiCatalog.AFrameLodge.SkiersPerDay, PowderCapacityBoost = 0.25;   // Catalog const alias of the A-frame lodge's capacity
         public const int MaxCapacityPeople = 1000000;                // guard
         public const float SlopesideMaxM = 800f;
-        // The draw (Draw, WithDraw, ResidentsLeft): how much more often residents of a large city choose a ski day at a hill with room.
+        // The draw (Draw, WithDraw, DrawPlaces): how much more often residents of a large city choose a ski day at a hill with room.
         public const int DrawLetThroughMax = 80;       // CitizenBehaviorSystem.kMinLeisurePossibility: percent of leisure tries a small town keeps
         public const int DrawRoomStep = 300;           // guests of free room per x1 of draw
         public const int DrawMinRoom = 360;            // up to this much room (one lift and an A-frame) the draw stays 1
@@ -817,8 +817,8 @@ namespace SkiResortMod.Systems
 
         /// <summary>The draw: min(80 / let through, free room / DrawRoomStep), at least 1. The first part gives back what the game thins out in a
         /// large city, the second lets a hill have it only as far as it has room. Exactly 1 in a town that keeps its 80 percent, and at a hill
-        /// with room for DrawMinRoom guests or fewer. <paramref name="freeRoom"/> = the room of a full day with everything open
-        /// (FullDayRoom) minus last month's tourist guests, 0 = not known.</summary>
+        /// with room for DrawMinRoom guests or fewer. <paramref name="freeRoom"/> = FreeRoom, 0 = not
+        /// known.</summary>
         public static double Draw(int letThroughPct, int freeRoom)
         {
             if (freeRoom <= DrawMinRoom || letThroughPct <= 0 || letThroughPct >= DrawLetThroughMax)
@@ -831,10 +831,26 @@ namespace SkiResortMod.Systems
         public static double WithDraw(double chance, double draw)
             => draw > 1.0 ? math.max(chance, math.min(DrawChanceTop, chance * draw)) : chance;
 
-        /// <summary>How many more residents may be sent today where the draw is above 1: the free room minus those sent since midnight. So one
-        /// city never sends more than the hill's free room in a day. int.MaxValue at a draw of 1 (no top, as before).</summary>
-        public static int ResidentsLeft(double draw, int freeRoom, int residentsSentToday)
-            => draw > 1.0 ? math.max(0, freeRoom - math.max(0, residentsSentToday)) : int.MaxValue;
+        /// <summary>The room the draw may fill: a full day with everything open (<paramref name="fullDayRoom"/>) minus the tourist guests of a day.
+        /// That is an average day of last month (<paramref name="touristsLastMonth"/> over <paramref name="daysPerMonth"/>), or today's so far when
+        /// they are more already.</summary>
+        public static int FreeRoom(int fullDayRoom, int touristsLastMonth, int daysPerMonth, int touristsToday)
+        {
+            int perDay = (int)math.ceil(math.max(0, touristsLastMonth) / (double)math.max(1, daysPerMonth));
+            return math.max(0, fullDayRoom - math.max(perDay, math.max(0, touristsToday)));
+        }
+
+        /// <summary>The game days of one month (1 in the base game, more with a mod for longer months).</summary>
+        public static int DaysPerMonth(int daysPerYear) => math.max(1, (int)math.round(daysPerYear / 12.0));
+
+        /// <summary>The top of the draw: how many more residents may come with it now, the free room minus the residents on the way or at the
+        /// hill. A failed trip and a guest who went home give their place back. At 0 the draw is off and the chance without it stays
+        /// (DrawNow), so no city sends fewer guests than before. int.MaxValue at a draw of 1.</summary>
+        public static int DrawPlaces(double draw, int freeRoom, int residentsNow)
+            => draw > 1.0 ? math.max(0, freeRoom - math.max(0, residentsNow)) : int.MaxValue;
+
+        /// <summary>The draw for one decision: 1 (no draw) once no place is left for it.</summary>
+        public static double DrawNow(double draw, int places) => places > 0 ? draw : 1.0;
 
         /// <summary>Best area: false unless p &gt; 0. Higher p wins (no best yet = 0). A tie goes to the shorter distance, then the lower
         /// sign (EntityRef.CompareTo: Index, then Version).</summary>
@@ -851,6 +867,12 @@ namespace SkiResortMod.Systems
             return sign.CompareTo(bestSign) < 0;
         }
 
+        /// <summary>IsBetter with the attraction: two areas that both stand at DrawChanceTop would else tie by distance alone. There the higher
+        /// attraction wins. Every other case is the rule above.</summary>
+        public static bool IsBetter(double p, double distanceM, EntityRef sign, int attraction, double bestP, double bestDistanceM, EntityRef bestSign, int bestAttraction)
+            => p == DrawChanceTop && bestP == DrawChanceTop && attraction != bestAttraction
+                ? attraction > bestAttraction
+                : IsBetter(p, distanceM, sign, bestP, bestDistanceM, bestSign);
 
         /// <summary>splitmix64 finalizer, the constants of RunSnowRules.Mix64 (re-stated: this file links alone).</summary>
         public static ulong Mix64(ulong x)

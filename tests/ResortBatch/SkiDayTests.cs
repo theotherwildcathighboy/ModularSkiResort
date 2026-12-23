@@ -2152,13 +2152,50 @@ namespace ResortBatch
             Check(Near(Rules.WithDraw(0.1, 3.7), 0.37, 1e-12) && Rules.WithDraw(0.3, 3.7) == 0.8 && Rules.WithDraw(0.9, 3.7) == 0.9 && Rules.WithDraw(0.0, 3.7) == 0.0 &&
                   Rules.WithDraw(0.2, 0.0) == 0.2 && Rules.WithDraw(0.2, double.NaN) == 0.2, w, "0.1 to 0.37, 0.3 to 0.8, 0.9 stays, a draw that is no number does nothing");
 
-            // The top: a million decisions, all of them hits, send no more residents than the free room.
-            int sent = 0;
-            for (int n = 0; n < 1000000; n++)
-                if (Rules.ResidentsLeft(3.7, 1123, sent) > 0)
-                    sent++;
-            Check(sent == 1123, w, $"residents sent in one day at the top: {sent}, expected the free room 1,123");
-            Check(Rules.ResidentsLeft(1.0, 0, 5000) == int.MaxValue && Rules.ResidentsLeft(3.7, 1123, 2000) == 0, w, "no top at a draw of 1, none left past it");
+            // The free room: the tourists of one day, an average day of last month or today's.
+            Check(Rules.FreeRoom(1200, 77, 1, 0) == 1123 && Rules.FreeRoom(1200, 77, 1, 200) == 1000 && Rules.FreeRoom(1200, 3000, 30, 0) == 1100 &&
+                  Rules.FreeRoom(1200, 3000, 30, 250) == 950 && Rules.FreeRoom(100, 500, 1, 0) == 0 && Rules.FreeRoom(100, -5, 0, -5) == 100, w,
+                  $"free room: 77 tourists last month {Rules.FreeRoom(1200, 77, 1, 0)}, 200 today {Rules.FreeRoom(1200, 77, 1, 200)}, 3,000 in 30 days {Rules.FreeRoom(1200, 3000, 30, 0)}");
+            Check(Rules.DaysPerMonth(12) == 1 && Rules.DaysPerMonth(360) == 30 && Rules.DaysPerMonth(1) == 1 && Rules.DaysPerMonth(0) == 1 && Rules.DaysPerMonth(365) == 30, w,
+                  "days per month: 12 days a year 1, 360 and 365 days 30, never 0");
+
+            // The top holds the extra guests only. A day of one shift, then a second: 3 of 4 morning guests go home or fail and give their place back.
+            const int Free = 1123;
+            int here = 0, extra = 0, plain = 0, second = 0;
+            for (int n = 0; n < 20000; n++)
+            {
+                if (n == 10000)
+                    here /= 4;
+                double draw = Rules.DrawNow(3.7, Rules.DrawPlaces(3.7, Free, here));
+                bool withDraw = Rules.ResidentRoll(n, 1, 77u) < Rules.WithDraw(0.1, draw);
+                plain += Rules.ResidentRoll(n, 1, 77u) < 0.1 ? 1 : 0;
+                if (!withDraw)
+                    continue;
+                here++;
+                extra++;
+                second += n >= 10000 ? 1 : 0;
+                if (draw > 1.0 && here > Free)
+                    second = int.MinValue;   // the draw went past the room
+            }
+            Check(extra >= plain && second > 0, w, $"20,000 decisions at 10 percent: {extra} guests with the draw, {plain} without; {second} of them in the second shift");
+            // Never fewer than without the draw, decision by decision, however full the hill is.
+            int fewer = 0;
+            for (int n = 0; n < 5000; n++)
+            {
+                double c = n / 5000.0;
+                fewer += Rules.WithDraw(c, Rules.DrawNow(1.01, Rules.DrawPlaces(1.01, 361, n))) < c ? 1 : 0;
+            }
+            Check(fewer == 0, w, $"a city just above 15,600 people, a small room: {fewer} chances are lower than without the draw");
+            Check(Rules.DrawPlaces(1.0, 0, 5000) == int.MaxValue && Rules.DrawPlaces(3.7, 1123, 2000) == 0 && Rules.DrawPlaces(3.7, 1123, 1000) == 123 &&
+                  Rules.DrawNow(3.7, 0) == 1.0 && Rules.DrawNow(3.7, 1) == 3.7 && Rules.DrawNow(1.0, int.MaxValue) == 1.0, w, "no top at a draw of 1, the draw is off without a place");
+
+            // Two areas at 80 percent: the better one, not the nearer one. Everything else as before.
+            var one = new EntityRef(1, 1);
+            var two = new EntityRef(2, 1);
+            Check(Rules.IsBetter(0.8, 3000, two, 180, 0.8, 900, one, 90) && !Rules.IsBetter(0.8, 900, one, 90, 0.8, 3000, two, 180) &&
+                  Rules.IsBetter(0.8, 900, one, 90, 0.8, 3000, two, 90) && Rules.IsBetter(0.3, 900, one, 90, 0.3, 3000, two, 180) &&
+                  Rules.IsBetter(0.4, 3000, two, 90, 0.3, 900, one, 180) && !Rules.IsBetter(0.0, 900, one, 180, 0.0, 0, default, 0), w,
+                  "both at the top: the higher attraction, then the distance; below the top the distance");
         }
 
         /// <summary>SkiTripSystems rows (literal oracles).</summary>

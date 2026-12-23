@@ -34,10 +34,14 @@ the hill: room only stops guests.
 
 `Draw` = min(80 / let through, free room / 300), at least 1. It multiplies a resident's chance, after every other factor (`WithDraw`).
 
-- Free room = `FullDayRoom` (everything open, no parking) minus the tourist guests of last month.
+- Free room (`FreeRoom`) = `FullDayRoom` (everything open, no parking) minus the tourist guests of one day. That is an average day of last month,
+  or today when it has more already. A mod for longer months has several days in a month (`DaysPerMonth`).
 - Exactly 1 in a town that keeps its 80 percent. Also at a hill with room for 360 guests or fewer (one lift and an A-frame).
 - A chance it raises ends at 80 percent. A draw of 1 returns the same double.
-- Above 1, `ResidentsLeft` stops the residents of a day at the free room. The room at once (`HasRoom`) still counts on top.
+- Above 1, `DrawPlaces` is the top: the free room minus the residents on the way or at the hill now. A failed trip and a guest who went home
+  give their place back, so a second shift can come. At 0 the draw is 1 (`DrawNow`), and the chance without it stays. So a city never gets fewer guests
+  than without the draw. The room at once (`HasRoom`) still counts on top.
+- Two areas that both stand at 80 percent: the higher attraction wins, not the shorter way. All other ties stay as they were (`IsBetter`).
 - Tourists have no draw. The game does not thin them out.
 - The constants are `DrawLetThroughMax`, `DrawRoomStep`, `DrawMinRoom` and `DrawChanceTop`, all in `SkiDayRules`.
 

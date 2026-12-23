@@ -52,6 +52,8 @@ namespace SkiTestBridge
                 ["trips"] = trips,
                 ["draw"] = MarketToken(MarketField(mem, "Draw")),           // the factor on the residents' chance, null on a build without it
                 ["freeRoom"] = MarketToken(MarketField(mem, "FreeRoom")),
+                ["drawPlaces"] = MarketToken(MarketField(mem, "DrawPlaces")),     // residents who may still come with the draw, 2147483647 = no top
+                ["beforeLoad"] = MarketToken(MarketField(mem, "BeforeLoad")),     // residents already there or on the way at the load, today
                 ["ledgerCheck"] = MarketToken(MarketField(days, "m_LastLedgerCheck")),   // arrivals against counted guests, about 15 minutes after the roll
             };
         }

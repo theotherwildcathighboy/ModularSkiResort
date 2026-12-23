@@ -269,8 +269,8 @@ namespace SkiResortMod.Systems
             public byte OnDefault;
             public int LiftPeople;   // the lift term in skiers a day (SkiDaySystem.LiftPeopleOf), -1 = ungated
             public double RushPowder;   // Powder when it is at the powder mark, else 0 (RushFactor reads it: 0 = no rush)
-            public int FreeRoom;        // the full-day room minus last month's tourist guests, 0 = not known yet (SkiDayRules.Draw)
-            public int ResidentsSent;   // residents sent here since midnight (SkiDayRules.ResidentsLeft)
+            public int FreeRoom;        // the full-day room minus a day's tourist guests, 0 = not known yet (SkiDayRules.FreeRoom)
+            public int BeforeLoad;      // residents already on the way or here at the load, for the rest of that day (BeforeLoadJob)
             public byte CutOff;         // 1 = avalanche debris on the sign's or a base station's road (SkiHazardSystem.CutOffArea)
         }
 
@@ -322,15 +322,16 @@ namespace SkiResortMod.Systems
             // among them, and their chances with the rush and without it (the rush's share of the claims: SkiDays [rush]).
             public int RushDecisions, RushClaims;
             public double RushChanceSum, RushBaseSum;
-            // The draw of this pass (SkiDayRules.Draw) and how many more residents it may send today (int.MaxValue without a draw).
+            // The draw of this pass (SkiDayRules.Draw) and how many more residents may come with it (DrawPlaces, int.MaxValue without a draw).
             public double Draw;
-            public int ResidentsLeft;
+            public int DrawPlaces;
         }
 
         /// <summary>ResolveJob's per-area outcome counters (one extra row for orphans).</summary>
         private struct ResolveOut
         {
             public int ArrivedDepot;   // of the arrivals, those whose claim target was a bus depot
+            public int Residents;      // per-pass snapshot: of OnTheWay + OnSite, the residents (SkiDayRules.DrawPlaces)
             public int OnTheWay, OnSite, ArrivedWalk, ArrivedCar, ArrivedNoCar, ArrivedTourists, Gone,
                        Retargeted, RetargetedAtOrigin, Expired, Left, ArrivedNoLeisure;
             public double HoursWalk, HoursCar, HoursNoCar, FirstHours;
@@ -720,6 +721,7 @@ namespace SkiResortMod.Systems
                         case SkiDayTiming.ClaimOutcome.OnTheWay:
                             keep = true;
                             ro.OnTheWay++;
+                            ro.Residents += kind == (int)SkiDayRules.GuestKind.Resident ? 1 : 0;
                             if ((c.Flags & ClaimFlag.Departed) == 0)
                                 ro.NotLeft++;
                             if (riding)
@@ -734,6 +736,7 @@ namespace SkiResortMod.Systems
                             keep = true;
                             c.State = 1;
                             ro.OnSite++;
+                            ro.Residents += kind == (int)SkiDayRules.GuestKind.Resident ? 1 : 0;
                             BookArrival(ref c, ref ro, ti, mb, hb, cls);
                             c.ArrivalCounter = (byte)(Citizens.TryGetComponent(c.Citizen, out Citizen za) ? za.GetLeisureCounter() : 0);
                             c.Flags2 = SkiDayTiming.ShiftNeed(c.Flags2, NeedOpenNow(c.Citizen));   // need register
@@ -741,6 +744,7 @@ namespace SkiResortMod.Systems
                         case SkiDayTiming.ClaimOutcome.OnSite:
                             keep = true;
                             ro.OnSite++;
+                            ro.Residents += kind == (int)SkiDayRules.GuestKind.Resident ? 1 : 0;
                             c.Flags2 = SkiDayTiming.ShiftNeed(c.Flags2, NeedOpenNow(c.Citizen));   // need register
                             break;
                         case SkiDayTiming.ClaimOutcome.Left:
@@ -1748,6 +1752,7 @@ namespace SkiResortMod.Systems
             [ReadOnly] public NativeArray<SiteOut> Sites;   // SiteJob's result, aligned with Lodges
             [ReadOnly] public NativeArray<SkiDayRules.ClassTrack> Tracks;
             [ReadOnly] public NativeArray<int> ActiveNow;
+            [ReadOnly] public NativeArray<ResolveOut> Resolved;   // areas + 1, this pass's ResolveJob
             public NativeArray<byte> LodgeReject;   // SkiDayRules.LodgeReject, aligned with Lodges
             public NativeArray<byte> LodgePresale;  // 1 = passes, or would pass if it were active: the pre-season pass sale's lodges
             public NativeArray<ClaimOut> Out;       // areas
@@ -1947,7 +1952,7 @@ namespace SkiResortMod.Systems
                         LiftPeople = aj.LiftPeople,
                         ParkingFull = (byte)(parkingPeople >= 0 && parkingPeople <= act ? 1 : 0),
                         Draw = draw,
-                        ResidentsLeft = SkiDayRules.ResidentsLeft(draw, aj.FreeRoom, aj.ResidentsSent),
+                        DrawPlaces = SkiDayRules.DrawPlaces(draw, aj.FreeRoom, aj.BeforeLoad + (a < Resolved.Length ? Resolved[a].Residents : 0)),
                     };
                     if (state == SkiDayRules.AreaState.Open)
                         anyOpen = true;
@@ -2135,6 +2140,7 @@ namespace SkiResortMod.Systems
                 byte bestCls = 0;
                 double bestP = 0.0, bestD = double.PositiveInfinity, bestP0 = 0.0;   // bestP0: the winner's chance without the rush
                 EntityRef bestSign = default;
+                int bestAttraction = 0;
                 bool bestOffDayOnly = false;   // the winner fits only with the off-day deadline (the measure)
                 bool bestCarlessDepot = false;   // the winner is a depot picked by the carless rule (the measure)
                 bool bestRedirected = false;     // 1.0.5: the winner's nearest lot was full, this lodge has room
@@ -2147,8 +2153,6 @@ namespace SkiResortMod.Systems
                         continue;
                     if ((who == SkiDayRules.GuestKind.Resident ? Knobs.LocalsPct : Knobs.TouristsPct) <= 0)
                         continue;   // a knob at 0 turns its kind off
-                    if (who == SkiDayRules.GuestKind.Resident && co.ResidentsLeft <= 0)
-                        continue;   // the draw has sent as many residents as the hill has room for today
                     if (tourist && th.m_LeavingTime != 0 && th.m_LeavingTime <= co.ClosingFrame)
                     {
                         leaving = true;   // a Tourism Overhaul stay that ends before closing
@@ -2227,10 +2231,11 @@ namespace SkiResortMod.Systems
                     p = SkiDayRules.WithRush(p, RushOf(who, aj));   // exactly p with the rush off
                     if (who == SkiDayRules.GuestKind.Resident)
                     {
-                        p = SkiDayRules.WithDraw(p, co.Draw);   // last of all: exactly p with a draw of 1
-                        p0 = SkiDayRules.WithDraw(p0, co.Draw);
+                        double draw = SkiDayRules.DrawNow(co.Draw, co.DrawPlaces);   // 1 once the hill has no place left for it
+                        p = SkiDayRules.WithDraw(p, draw);   // last of all: exactly p with a draw of 1
+                        p0 = SkiDayRules.WithDraw(p0, draw);
                     }
-                    if (!SkiDayRules.IsBetter(p, d, aj.SignRef, bestP, bestD, bestSign))
+                    if (!SkiDayRules.IsBetter(p, d, aj.SignRef, aj.Attraction, bestP, bestD, bestSign, bestAttraction))
                         continue;
                     bestP0 = p0;
                     bestA = a;
@@ -2242,6 +2247,7 @@ namespace SkiResortMod.Systems
                     bestP = p;
                     bestD = d;
                     bestSign = aj.SignRef;
+                    bestAttraction = aj.Attraction;
                     bestOffDayOnly = !SkiDayRules.ClaimFits(Now, leisure.m_LastPossibleFrame, co.ClosingFrame, hours, TripKnobs.StayHours);
                 }
                 if (leaving && last)
@@ -2354,7 +2360,7 @@ namespace SkiResortMod.Systems
                 }
                 else
                 {
-                    won.ResidentsLeft--;
+                    won.DrawPlaces--;
                 }
                 won.Sent++;
                 if (bestCls == (byte)SkiDayRules.TravelClass.Walk)
@@ -2432,7 +2438,7 @@ namespace SkiResortMod.Systems
                     SkiDayRules.Chance(who, aj.Attraction, d / 1000.0, aj.OpenShare, aj.Powder, aj.Ticket,
                                        co.PriceTolerance, aj.SchoolFactor, SkiDayRules.Confidence(cls, t), Knobs, passHolder, aj.GroomFactor, aj.Worth), TiltOf(who, aj)),
                     RushOf(who, aj));
-                co.TooLateChanceSum += who == SkiDayRules.GuestKind.Resident ? SkiDayRules.WithDraw(p, co.Draw) : p;
+                co.TooLateChanceSum += who == SkiDayRules.GuestKind.Resident ? SkiDayRules.WithDraw(p, SkiDayRules.DrawNow(co.Draw, co.DrawPlaces)) : p;
                 Out[a] = co;
             }
 
@@ -2538,6 +2544,43 @@ namespace SkiResortMod.Systems
                     return depot;
                 }
                 return best;
+            }
+        }
+
+        /// <summary>Once per load, before the first claims: the claims are memory only, so the residents who were on the way or at a lodge when the
+        /// game was saved are counted here (Leisure aimed at a lodge or depot of the snapshot). DrawPlaces keeps their places until midnight.
+        /// Writes AreaJob.BeforeLoad and nothing else.</summary>
+        [BurstCompile]
+        private struct BeforeLoadJob : IJob
+        {
+            [ReadOnly] public NativeList<ArchetypeChunk> Chunks;
+            [ReadOnly] public EntityTypeHandle EntityType;
+            [ReadOnly] public ComponentLookup<Leisure> Leisures;
+            [ReadOnly] public ComponentLookup<HouseholdMember> HouseholdMembers;
+            [ReadOnly] public ComponentLookup<TouristHousehold> TouristHouseholds;
+            [ReadOnly] public NativeArray<LodgeJob> Lodges;
+            [ReadOnly] public NativeParallelHashMap<Entity, int> LodgeIndex;
+            public NativeArray<AreaJob> Areas;
+
+            public void Execute()
+            {
+                for (int c = 0; c < Chunks.Length; c++)
+                {
+                    NativeArray<Entity> citizens = Chunks[c].GetNativeArray(EntityType);
+                    for (int i = 0; i < citizens.Length; i++)
+                    {
+                        if (!Leisures.TryGetComponent(citizens[i], out Leisure l) || !LodgeIndex.TryGetValue(l.m_TargetAgent, out int li) ||
+                            li < 0 || li >= Lodges.Length)
+                            continue;
+                        int a = Lodges[li].Area;
+                        if (a < 0 || a >= Areas.Length || !HouseholdMembers.TryGetComponent(citizens[i], out HouseholdMember hm) ||
+                            TouristHouseholds.HasComponent(hm.m_Household))
+                            continue;
+                        AreaJob aj = Areas[a];
+                        aj.BeforeLoad++;
+                        Areas[a] = aj;
+                    }
+                }
             }
         }
 
