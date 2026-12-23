@@ -4,7 +4,7 @@
 // - PS-3 a marker kind places the same prefab and color row as the automatic marker of that look (TrailSignRules.PrefabOf); the hazard
 //        kinds the derived signs' prefabs; the rope is the 12 m rope line
 // - PS-4 Prefabs: distinct, in Kinds order, the disc once
-// - PS-5 Offered: North American grading offers the four NA markers and the hazards, European the five discs and the hazards
+// - PS-5 Offered: North American grading offers the four NA markers and the hazards, European the five discs and the hazards; neither the 12 m rope
 // - PS-6 OfferedKinds drops a kind whose prefab is not loaded (a missing disc drops all five discs), keeps the order; null = all loaded
 // - PS-7 IndexOf: known ids, unknown and empty = -1
 // - PS-8 ColorNumberOf (the object tool's color pick) = the row + 1 for a disc, 0 for a one-look kind; ActiveKind maps back (prefab +
@@ -55,8 +55,8 @@ namespace TrailBatch
             Check(kinds[PlacedSignRules.IndexOf("caution")].Prefab == TrailSignRules.PrefabOf(SignKind.Caution, default, out _, out _), "PS-3", "caution");
             Check(kinds[PlacedSignRules.IndexOf("slow")].Prefab == TrailSignRules.PrefabOf(SignKind.Slow, default, out _, out _), "PS-3", "slow");
             Check(kinds[PlacedSignRules.IndexOf("merge")].Prefab == TrailSignRules.PrefabOf(SignKind.Merge, default, out _, out _), "PS-3", "merge");
-            Check(kinds[PlacedSignRules.IndexOf("rope")].Prefab == TrailSignRules.Rope12, "PS-3", "the rope line is the 12 m rope");
-            Check(kinds[PlacedSignRules.IndexOf("rope")].Cost > PlacedSignRules.SignCost, "PS-3", "the rope line costs more than a sign");
+            Check(kinds[PlacedSignRules.IndexOf("rope")].Prefab == TrailSignRules.Rope12, "PS-3", "the rope kind is the 12 m rope (it stands in saves)");
+            Check(kinds[PlacedSignRules.IndexOf("rope")].Cost > PlacedSignRules.SignCost, "PS-3", "the 12 m rope costs more than a sign");
 
             // PS-4
             string[] prefabs = PlacedSignRules.Prefabs;
@@ -69,14 +69,14 @@ namespace TrailBatch
             string Ids(List<int> idx) => string.Join(",", idx.Select(i => kinds[i].Id));
             string na = Ids(PlacedSignRules.OfferedKinds(GradeScheme.NorthAmerican, null));
             string eu = Ids(PlacedSignRules.OfferedKinds(GradeScheme.European, null));
-            Check(na == "naGreen,naBlue,naBlack,naDouble,caution,slow,merge,rope", "PS-5", $"North American offer, got {na}");
-            Check(eu == "euGreen,euBlue,euRed,euBlack,euRoute,caution,slow,merge,rope", "PS-5", $"European offer, got {eu}");
+            Check(na == "naGreen,naBlue,naBlack,naDouble,caution,slow,merge", "PS-5", $"North American offer, got {na}");
+            Check(eu == "euGreen,euBlue,euRed,euBlack,euRoute,caution,slow,merge", "PS-5", $"European offer, got {eu}");
 
             // PS-6
             string noDisc = Ids(PlacedSignRules.OfferedKinds(GradeScheme.European, p => p != TrailSignRules.MarkerDisc));
-            Check(noDisc == "caution,slow,merge,rope", "PS-6", $"no disc prefab drops all five discs, got {noDisc}");
+            Check(noDisc == "caution,slow,merge", "PS-6", $"no disc prefab drops all five discs, got {noDisc}");
             string noSlow = Ids(PlacedSignRules.OfferedKinds(GradeScheme.NorthAmerican, p => p != TrailSignRules.SlowPrefab));
-            Check(noSlow == "naGreen,naBlue,naBlack,naDouble,caution,merge,rope", "PS-6", $"no slow banner, got {noSlow}");
+            Check(noSlow == "naGreen,naBlue,naBlack,naDouble,caution,merge", "PS-6", $"no slow banner, got {noSlow}");
             Check(PlacedSignRules.OfferedKinds(GradeScheme.NorthAmerican, p => false).Count == 0, "PS-6", "nothing loaded, nothing offered");
 
             // PS-7

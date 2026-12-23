@@ -30,6 +30,7 @@ namespace ResortBatch
             TargetSet();
             OursOnly();
             PlaceablesCovered();
+            FencesAlike();
             NodeVerdicts();
             ButtonGate();
             KindMaps();
@@ -74,7 +75,7 @@ namespace ResortBatch
             // Literal oracles: one of each kind
             string[] must = { "SkiChairliftHV", "SkiTramHV", "SkiLiftMarker", "SkiBaseStationBuilding", "SkiTramTopStationBuilding",
                               "SkiLodgeGrand", "SkiSchool", "SkiPatrolHQ", "SkiResortGate", "SkiRunCatTrackA",
-                              "SkiRunNightA", "SkiSafetyFence", "SkiSnowShed08", "SkiSnowShed24" };
+                              "SkiRunNightA", "SkiSafetyFence", "SkiRopeLine", "SkiSnowShed08", "SkiSnowShed24" };
             foreach (string m in must)
                 s_Check(map.ContainsKey(m), "DA-1e", "target " + m);
             s_Check(!map.ContainsKey("SkiLiftChair4") && !map.ContainsKey("SkiTramCabin"), "DA-1f", "carriers SkiLiftChair4 / SkiTramCabin are not targets");
@@ -92,7 +93,7 @@ namespace ResortBatch
                 shipped[m.Groups[1].Value] = m.Groups[2].Value;
             s_Check(shipped.Count > 100, "DA-2b", $"shipped list parsed ({shipped.Count} prefabs)");
             // In the catalog, not frozen in the shipped list yet. A name leaves this set when tools/freeze-shipped.ps1 adds it (DA-2d fails then).
-            var unshipped = new HashSet<string>(StringComparer.Ordinal) { "SkiGroomingShed", "SkiPumpHouse" };
+            var unshipped = new HashSet<string>(StringComparer.Ordinal) { "SkiGroomingShed", "SkiPumpHouse", "SkiRopeLine" };
             foreach (KeyValuePair<string, string> t in TargetTypes())
             {
                 if (unshipped.Contains(t.Key))
@@ -136,8 +137,34 @@ namespace ResortBatch
                     s_Check(!placeable.Contains(t.Key), "DA-3e", $"snow shed {t.Key} has no UIObject (placed from the hub only)");
                     continue;
                 }
+                if (!placeable.Contains(t.Key) && SkiCatalog.TryGetName(t.Key, out CatalogName pending) && !pending.Expected)
+                    continue;   // not imported yet
                 s_Check(placeable.Contains(t.Key), "DA-3d", $"target {t.Key} is placeable (else it is a sub-element vanilla deletes)");
             }
+        }
+
+        /// <summary>The fences (the safety net, the rope line) go through the same code by their kind: no menu group of their own in vanilla,
+        /// the terrain and placement patch over every fence name, no name in the code but the catalog's.</summary>
+        private static void FencesAlike()
+        {
+            var fences = new List<string>();
+            foreach (CatalogName n in SkiCatalog.AllPrefabNames())
+                if (n.Kind == CatalogKind.Fence)
+                    fences.Add(n.Name);
+            s_Check(string.Join(",", fences) == "SkiSafetyFence,SkiRopeLine", "DA-7a", "the fences: " + string.Join(",", fences));
+            foreach (string f in fences)
+            {
+                s_Check(DeleteAllRules.IsNetKind(CatalogKind.Fence) && TargetTypes().TryGetValue(f, out string type) && type == SkiCatalog.TypeFence, "DA-7b",
+                        f + " is a NetFencePrefab target, its edges and nodes go");
+                string file = Path.Combine("gamedata-mirror", "ImportedData", f, f + ".Prefab");
+                bool there = File.Exists(file);
+                s_Check(there || (SkiCatalog.TryGetName(f, out CatalogName n) && !n.Expected), "DA-7c", f + " is in the mirror, or pending");
+                if (there)
+                    s_Check(Regex.IsMatch(File.ReadAllText(file), "\"m_Group\": null"), "DA-7d", f + " is in no vanilla menu (UIObject.m_Group null)");
+            }
+            string aim = File.ReadAllText(Path.Combine("mod", "SkiResortMod", "Systems", "CursorAimSystem.cs"));
+            s_Check(Regex.IsMatch(aim, "foreach \\(CatalogName name in SkiCatalog\\.AllPrefabNames\\(\\)\\)\\s+if \\(name\\.Kind == CatalogKind\\.Fence\\)\\s+PatchFenceTerrain\\(name\\);") &&
+                    !aim.Contains("Names.SafetyFence"), "DA-7e", "the terrain and placement patch runs over every fence of the catalog");
         }
 
         private static void NodeVerdicts()

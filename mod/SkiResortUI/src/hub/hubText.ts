@@ -1937,6 +1937,7 @@ export const NEXT_LINE1: Readonly<Record<Exclude<NextVariant, "lodge">, LocEntry
 export const ASSET_NAME: Readonly<Partial<Record<BuildItemId, LocEntry>>> = {
   sign: ["Assets.NAME[SkiResortGate]", "Ski Area Welcome Sign"],
   safetyFence: ["Assets.NAME[SkiSafetyFence]", "Safety Net Fence"],
+  ropeLine: ["Assets.NAME[SkiRopeLine]", "Rope Line"],
   snowShed08: ["Assets.NAME[SkiSnowShed08]", "Snow Shed: Path or Track (8 m)"],
   snowShed16: ["Assets.NAME[SkiSnowShed16]", "Snow Shed: Small Road (16 m)"],
   snowShed24: ["Assets.NAME[SkiSnowShed24]", "Snow Shed: Medium Road (24 m)"],
@@ -2052,7 +2053,9 @@ export const BUILD_LABEL: Readonly<Record<string, LocEntry>> = {
   base: ["SkiResort.Hub.BUILD_LABEL[Base]", "Base"],
   top: ["SkiResort.Hub.BUILD_LABEL[Top]", "Top"],
   line: ["SkiResort.Hub.BUILD_LABEL[Line]", "Lift line"],
-  fence: ["SkiResort.Hub.BUILD_LABEL[Fence]", "Fence"],
+  fence: ["SkiResort.Hub.BUILD_LABEL[Fence]", "Fence"],   // the Safety family's ONE fence tile
+  safetyFence: ["SkiResort.Hub.BUILD_LABEL[SafetyNet]", "Safety net"],   // the dock's Type chips of the fence
+  ropeLine: ["SkiResort.Hub.BUILD_LABEL[RopeLine]", "Rope line"],
   lodge: ["SkiResort.Hub.BUILD_LABEL[Lodge]", "Lodge"],
   depot: ["SkiResort.Hub.BUILD_LABEL[Depot]", "Bus depot"],
   school: ["SkiResort.Hub.BUILD_LABEL[School]", "School"],

@@ -24,11 +24,11 @@ import { BUILD_ITEMS, FAMILY_GLYPH, FAMILY_ICON, TOOL_TILE_GLYPH, TRAILS_ORDER, 
 import type { OrderedBuildItem, ToolTileId } from "./buildItems";
 import {
   BUILD_FAMILIES, closeCancel, dockFamily, dockTool, dotFamily, dotItem, effectiveFamily, familiesWithTiles, familyClick,
-  familyOfItem, familyOfNext, footerOpen, liftItemOfType, liftTileType, liveOf, nextVariant, shedTileId, stripSlots, toolKeyHints, visibleIds,
+  familyOfItem, familyOfNext, footerOpen, liftItemOfType, liftTileType, liveOf, nextVariant, shedTileId, fenceTileId, stripSlots, toolKeyHints, visibleIds,
   SLOPESIDE_M,
 } from "./hubRules";
 import type { BuildFamily, DockTool, KeyHint, NextVariant } from "./hubRules";
-import { buildOpen$, buildShown$, dockMore$, footerShape$, liftTypeLast$, shedLast$, signLast$ } from "./hubState";
+import { buildOpen$, buildShown$, dockMore$, fenceLast$, footerShape$, liftTypeLast$, shedLast$, signLast$ } from "./hubState";
 import { BUILD_FAMILY_NAME, BUILD_LABEL, HUB_FMT, HUB_LOC, NEXT_LINE1, sentKeyEntry } from "./hubText";
 import { AssetIcon, LocText, Tip, TipLines, cx, numArg, useResetAfter } from "./parts";
 import { MergeLegend } from "./MergedFold";
@@ -114,6 +114,7 @@ export function BuildStrip({ info }: { info: FooterInfo }): JSX.Element {
   const storedOpen = useValue(buildOpen$);
   const more = useValue(dockMore$);
   const shedLast = useValue(shedLast$);
+  const fenceLast = useValue(fenceLast$);
   const liftLast = useValue(liftTypeLast$);
   const signLast = useValue(signLast$);
   const [lockedClick, setLockedClick] = useState<BuildItemId | null>(null);
@@ -156,12 +157,14 @@ export function BuildStrip({ info }: { info: FooterInfo }): JSX.Element {
     return out;
   };
 
-  // Each family's tiles: build items in build order (the snow sheds as ONE tile: hubRules.shedTileId); Trails in TRAILS_ORDER with the
+  // Each family's tiles: build items in build order (the snow sheds as ONE tile, the fences as one: hubRules.shedTileId, fenceTileId); Trails in TRAILS_ORDER with the
   // tool tiles (ok panel, with the Trail tile)
   const shedIds = entries.filter((e) => kindOf(e.id) === "shed").map((e) => e.id);
   const shedTile = shedTileId(shedIds, activeId, shedLast);
+  const fenceTile = fenceTileId(entries.filter((e) => kindOf(e.id) === "fence").map((e) => e.id), activeId, fenceLast);
   const tilesOf = (f: BuildFamily): Tile[] => {
     const mine = entries.filter((e) => familyOfItem(e.id, BUILD_ITEMS) === f && (kindOf(e.id) !== "shed" || e.id === shedTile) &&
+      (kindOf(e.id) !== "fence" || e.id === fenceTile) &&
       (!isLiftItem(e.id) || liftTypeOf(e.id) === liftType));
     if (f === "lodges") return d && (d.mergeTile || mergeOn) ? [...mine, "merge"] : mine;   // the Merge tool tile (ok panel, a sign exists)
     if (f === "safety") return signTile ? [...mine, "signs"] : mine;   // the Signs tool tile
@@ -201,6 +204,7 @@ export function BuildStrip({ info }: { info: FooterInfo }): JSX.Element {
     if (info.collapsible && !buildOpen$.value) buildOpen$.update(true);
     if (dockMore$.value) dockMore$.update(false);
     if (activeId && kindOf(activeId) === "shed" && shedLast$.value !== activeId) shedLast$.update(activeId);
+    if (activeId && kindOf(activeId) === "fence" && fenceLast$.value !== activeId) fenceLast$.update(activeId);
     if (activeLiftType && liftTypeLast$.value !== activeLiftType) liftTypeLast$.update(activeLiftType);   // the remembered lift type
     if (signs?.active && signLast$.value !== signs.active) signLast$.update(signs.active);   // the remembered sign kind
   }, [toolKey]);
@@ -377,7 +381,7 @@ export function BuildStrip({ info }: { info: FooterInfo }): JSX.Element {
 
   let row: JSX.Element | null = null;
   if (open && dockOn && tool) {
-    // The active item's alternatives: the shed widths (the Width row), from every sent item, not the ONE drawn tile; a lift item's role
+    // The active item's alternatives: the shed widths (the Width row) or the fences (the Type row), from every sent item, not the ONE drawn tile; a lift item's role
     // in each complete lift type (the Type row), the line of each type for the lift tool without a lit tile
     const siblings = tool === "liftLine" && !activeEntry ? liftRoleItems("line")
       : activeEntry && isLiftItem(activeEntry.id) ? liftRoleItems(kindOf(activeEntry.id) === "line" ? "line" : stationRole(activeEntry.id) === "top" ? "top" : "base")

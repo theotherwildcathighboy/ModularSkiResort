@@ -827,6 +827,10 @@ CatalogKind.Fence). Both enums are append-only. It launches through the generic 
 (the prefab has no PlaceableObject cost): line 1 is the name alone. Its tile icon is the prefab's own vanilla
 Media/Game/Icons/Fences path (tools/preflight.ps1 accepts Media/ as well as assetdb://).
 
+The rope line (`ropeLine`, prefab SkiRopeLine) is the second item of kind Fence. Both draw as ONE tile in the Safety family
+(`hubRules.fenceTileId`: the running fence, else the last one started, else the safety net), and the dock's Type row switches between
+them. While its prefab is not loaded, C# does not send `ropeLine`: the tile stands for the net alone and has no Type row.
+
 ## Snow shed tiles (r24, no contract change)
 Three tiles `snowShed08` / `snowShed16` / `snowShed24` after `safetyFence` (SkiCatalog item kind Shed = 9, prefabs SkiSnowShed08 /
 16 / 24, PrefabID type FencePrefab (Game.Prefabs.FencePrefab, not NetFencePrefab: TypeShed), CatalogKind.Shed = 12). They sit on

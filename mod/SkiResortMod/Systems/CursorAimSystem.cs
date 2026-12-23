@@ -1,6 +1,6 @@
 // Puts the net tool's aim plane at the tower head for our lift lines (prefab data alone cannot provide this). After prefab init it rewrites
 // NetGeometryData.m_DefaultSurfaceHeight on the line prefabs to the lift's AimHeightM (NetToolSystem line 5893 reads it).
-// Also clears GeometryFlags.FlattenTerrain on the safety net fence's NetGeometryData (PatchFenceTerrain: the fence must not grade the terrain).
+// Also clears GeometryFlags.FlattenTerrain on the fences' NetGeometryData (PatchFenceTerrain: a fence must not grade the terrain).
 // Idempotent, once per load. Pure data write on the prefab entity. No per-frame work (Enabled = false, empty OnUpdate).
 // Line names and aim heights come from SkiCatalog.Lifts (LiftTypeDef.AimHeightM per row), the prefab entity from SkiPrefabCatalogSystem.
 // A mid-session prefab replacement loses the patch until the next load (the catalog's [re-resolve] WARN shows it).
@@ -43,7 +43,9 @@ namespace SkiResortMod.Systems
             try
             {
                 PatchAimPlanes();
-                PatchFenceTerrain();
+                foreach (CatalogName name in SkiCatalog.AllPrefabNames())
+                    if (name.Kind == CatalogKind.Fence)
+                        PatchFenceTerrain(name);
             }
             catch (Exception e)
             {
@@ -64,25 +66,27 @@ namespace SkiResortMod.Systems
         {
         }
 
-        /// <summary>The safety net fence must not grade the terrain. NetInitializeSystem sets GeometryFlags.FlattenTerrain on EVERY
+        /// <summary>A fence (safety net, rope line) must not grade the terrain. NetInitializeSystem sets GeometryFlags.FlattenTerrain on EVERY
         /// NetFencePrefab (NetInitializeSystem.cs:2244, vanilla fences stand on flat lots), so a fence drawn up a slope cut a bench into it.
-        /// The flag is cleared on SkiSafetyFence's NetGeometryData at every load. It is idempotent and writes one log line.
+        /// The flag is cleared on its NetGeometryData at every load. It is idempotent and writes one log line.
         /// With no grading a long span cuts through the hill, so m_EdgeLengthRange.max (200 m, NetInitializeSystem.cs:871) is lowered to
         /// FenceMaxEdgeM. The tool then splits the drawn course and samples the terrain for each piece
-        /// (CourseSplitSystem.cs:3487-3512).</summary>
-        private void PatchFenceTerrain()
+        /// (CourseSplitSystem.cs:3487-3512). A pending name that is not loaded is skipped: the catalog logs it.</summary>
+        private void PatchFenceTerrain(CatalogName name)
         {
-            Entity fence = m_PrefabCatalog.EntityOf(SkiCatalog.Names.SafetyFence);
+            Entity fence = m_PrefabCatalog.EntityOf(name.Name);
+            if (fence == Entity.Null && !name.Expected)
+                return;
             if (fence == Entity.Null || !EntityManager.TryGetComponent(fence, out NetGeometryData geo))
             {
-                Mod.Log.Warn($"CursorAim: fence prefab '{SkiCatalog.Names.SafetyFence}' not found or has no NetGeometryData — its " +
+                Mod.Log.Warn($"CursorAim: fence prefab '{name.Name}' not found or has no NetGeometryData — its " +
                              "FlattenTerrain stays (the fence grades the terrain it crosses)");
                 return;
             }
-            PatchFencePlacement(fence);
+            PatchFencePlacement(fence, name.Name);
             if ((geo.m_Flags & Game.Net.GeometryFlags.FlattenTerrain) == 0 && geo.m_EdgeLengthRange.max == FenceMaxEdgeM)
             {
-                Mod.Log.Info($"CursorAim: fence '{SkiCatalog.Names.SafetyFence}' already has FlattenTerrain cleared and {FenceMaxEdgeM:0} m spans");
+                Mod.Log.Info($"CursorAim: fence '{name.Name}' already has FlattenTerrain cleared and {FenceMaxEdgeM:0} m spans");
                 return;
             }
             float oldMax = geo.m_EdgeLengthRange.max;
@@ -90,7 +94,7 @@ namespace SkiResortMod.Systems
             geo.m_EdgeLengthRange.max = FenceMaxEdgeM;
             geo.m_ElevatedLength = FenceMaxEdgeM;
             EntityManager.SetComponentData(fence, geo);
-            Mod.Log.Info($"CursorAim: fence '{SkiCatalog.Names.SafetyFence}' FlattenTerrain cleared (flags now {geo.m_Flags}), span max " +
+            Mod.Log.Info($"CursorAim: fence '{name.Name}' FlattenTerrain cleared (flags now {geo.m_Flags}), span max " +
                          $"{oldMax:0} -> {FenceMaxEdgeM:0} m (min {geo.m_EdgeLengthRange.min:0.#} m): the fence follows the ground without grading it " +
                          "(UNVERIFIED in game until drawn up a slope; fences drawn before this keep their long spans)");
         }
@@ -100,27 +104,27 @@ namespace SkiResortMod.Systems
         /// <summary>Placement flags game 1.7 adds to every NetFencePrefab (NetInitializeSystem.cs:2334, decompile 1.7.0f1; 1.6.4f1 :2267 set
         /// only OnGround | DisallowPlacementOverride). RequireGroundContact fails a fence piece that runs more than 0.5 m above the terrain
         /// at any sample (ValidationHelpers.cs:1672, :1704-1712, SteepSlope): our fence spans a ridge or a gully in 16 m straight pieces.
-        /// DisallowOnWater fails it over any water 0.2 m deep, whatever its height (:1671, :1692-1698). Cleared on SkiSafetyFence at
+        /// DisallowOnWater fails it over any water 0.2 m deep, whatever its height (:1671, :1692-1698). Cleared on each fence at
         /// every load: the 1.6.4 placement. SnapNetSide and the new default-off snaps are tool aids, not blocks: kept.</summary>
         private const Game.Net.PlacementFlags Fence17Blocks =
             Game.Net.PlacementFlags.RequireGroundContact | Game.Net.PlacementFlags.DisallowOnWater;
 
-        private void PatchFencePlacement(Entity fence)
+        private void PatchFencePlacement(Entity fence, string name)
         {
             if (!EntityManager.TryGetComponent(fence, out PlaceableNetData place))
             {
-                Mod.Log.Warn($"CursorAim: fence '{SkiCatalog.Names.SafetyFence}' has no PlaceableNetData — its placement flags stay as the game set them");
+                Mod.Log.Warn($"CursorAim: fence '{name}' has no PlaceableNetData — its placement flags stay as the game set them");
                 return;
             }
             Game.Net.PlacementFlags old = place.m_PlacementFlags;
             if ((old & Fence17Blocks) == 0)
             {
-                Mod.Log.Info($"CursorAim: fence '{SkiCatalog.Names.SafetyFence}' placement flags already without {Fence17Blocks} ({old})");
+                Mod.Log.Info($"CursorAim: fence '{name}' placement flags already without {Fence17Blocks} ({old})");
                 return;
             }
             place.m_PlacementFlags &= ~Fence17Blocks;
             EntityManager.SetComponentData(fence, place);
-            Mod.Log.Info($"CursorAim: fence '{SkiCatalog.Names.SafetyFence}' placement flags {old} -> {place.m_PlacementFlags}: the fence " +
+            Mod.Log.Info($"CursorAim: fence '{name}' placement flags {old} -> {place.m_PlacementFlags}: the fence " +
                          "may span a ridge, a gully or a creek as on game 1.6.4");
         }
 

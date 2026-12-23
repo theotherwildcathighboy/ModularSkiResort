@@ -101,7 +101,11 @@ namespace SkiResortMod.Systems
         /// <summary>Does the hub offer this kind under the grading scheme in use? A marker of the other scheme would read wrong next to the
         /// trail's own signs; the hazard signs read the same in both.</summary>
         public static bool Offered(PlacedSignKind k, GradeScheme scheme) =>
-            k.Scheme == PlacedSignScheme.Any || (k.Scheme == PlacedSignScheme.European) == (scheme == GradeScheme.European);
+            !Retired(k) && (k.Scheme == PlacedSignScheme.Any || (k.Scheme == PlacedSignScheme.European) == (scheme == GradeScheme.European));
+
+        /// <summary>Not offered any more: the 12 m rope, since the rope line is drawn (SkiCatalog.Names.RopeLine). The kind and its prefab
+        /// stay, for the ropes that stand in saves.</summary>
+        public static bool Retired(PlacedSignKind k) => string.Equals(k.Prefab, TrailSignRules.Rope12, StringComparison.Ordinal);
 
         /// <summary>The kinds the hub offers (Kinds order): offered under the scheme and with the prefab loaded.</summary>
         public static List<int> OfferedKinds(GradeScheme scheme, Func<string, bool> loaded)

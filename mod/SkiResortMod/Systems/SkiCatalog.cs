@@ -714,6 +714,7 @@ namespace SkiResortMod.Systems
             public const string RunNight = "SkiRunNightA"; // SurfacePrefab, item runNight
             public const string RunCatTrack = "SkiRunCatTrackA"; // SurfacePrefab, item runCatTrack
             public const string SafetyFence = "SkiSafetyFence"; // NetFencePrefab, item safetyFence
+            public const string RopeLine = "SkiRopeLine"; // NetFencePrefab, item ropeLine, pending
             public const string SnowShed08 = "SkiSnowShed08"; // FencePrefab, item snowShed08
             public const string SnowShed16 = "SkiSnowShed16"; // FencePrefab, item snowShed16
             public const string SnowShed24 = "SkiSnowShed24"; // FencePrefab, item snowShed24
@@ -881,6 +882,7 @@ namespace SkiResortMod.Systems
             new BuildItemDef("runNight", Names.RunNight, BuildItemKind.Run, "", 2),
             new BuildItemDef("runCatTrack", Names.RunCatTrack, BuildItemKind.Run, "", 4),
             new BuildItemDef("safetyFence", Names.SafetyFence, BuildItemKind.Fence, "", -1),
+            new BuildItemDef("ropeLine", Names.RopeLine, BuildItemKind.Fence, "", -1),
             new BuildItemDef("snowShed08", Names.SnowShed08, BuildItemKind.Shed, "", -1),
             new BuildItemDef("snowShed16", Names.SnowShed16, BuildItemKind.Shed, "", -1),
             new BuildItemDef("snowShed24", Names.SnowShed24, BuildItemKind.Shed, "", -1),
@@ -1170,7 +1172,12 @@ namespace SkiResortMod.Systems
                     new RunDef(RunKind.CatTrack, Names.RunCatTrack, "runCatTrack"),
                 };
 
-                all = NameList(lifts, MarkerPrefab, stations, lodges, schools, patrols, signs, runs, new[] { Names.SafetyFence }, depots,
+                all = NameList(lifts, MarkerPrefab, stations, lodges, schools, patrols, signs, runs,
+                               new[]
+                               {
+                                   new CatalogName(Names.SafetyFence, TypeFence, CatalogKind.Fence, "safetyFence", true),
+                                   new CatalogName(Names.RopeLine, TypeFence, CatalogKind.Fence, "ropeLine", false),
+                               }, depots,
                                new[]
                                {
                                    new KeyValuePair<string, string>(Names.SnowShed08, "snowShed08"),
@@ -1294,12 +1301,12 @@ namespace SkiResortMod.Systems
 
         /// <summary>The name list in NAMES-block order. The order is: each lift type's line, then its carriers and its grip, the marker,
         /// the stations, the lodges, the bus depot, the school, the patrol huts (School and Patrol rows sit between the lodges and the
-        /// sign), the sign, the runs, the fence, the snow sheds, the operations buildings. Internal: LiftBatch CT-16 builds its twin's names
+        /// sign), the sign, the runs, the fences, the snow sheds, the operations buildings. Internal: LiftBatch CT-16 builds its twin's names
         /// with it.</summary>
         internal static List<CatalogName> NameList(IReadOnlyList<LiftTypeDef> lifts, string marker, IReadOnlyList<StationDef> stations,
                                                    IReadOnlyList<LodgeDef> lodges, IReadOnlyList<SchoolDef> schools,
                                                    IReadOnlyList<PatrolDef> patrols, IReadOnlyList<SignDef> signs,
-                                                   IReadOnlyList<RunDef> runs, IReadOnlyList<string> fences = null,
+                                                   IReadOnlyList<RunDef> runs, IReadOnlyList<CatalogName> fences = null,
                                                    IReadOnlyList<DepotDef> depots = null,
                                                    IReadOnlyList<KeyValuePair<string, string>> sheds = null,
                                                    IReadOnlyList<OperationsDef> operations = null)
@@ -1330,9 +1337,9 @@ namespace SkiResortMod.Systems
                 all.Add(new CatalogName(signs[i].Prefab, TypeBuilding, CatalogKind.Sign, signs[i].BuildItemId, signs[i].Expected));
             for (int i = 0; i < runs.Count; i++)
                 all.Add(new CatalogName(runs[i].Prefab, TypeSurface, CatalogKind.Run, runs[i].BuildItemId, true));
-            // Decor: the safety net fence is a net prefab (drawn like a path) with a hub tile of its own. The item id is "safetyFence"
+            // Decor: the safety net and the rope line are net prefabs (drawn like a path), one hub tile for both
             for (int i = 0; fences != null && i < fences.Count; i++)
-                all.Add(new CatalogName(fences[i], TypeFence, CatalogKind.Fence, "safetyFence", true));
+                all.Add(fences[i]);
             // Snow sheds: one net per width class (Key = prefab, Value = item id), placed from the hub only (no vanilla menu entry)
             for (int i = 0; sheds != null && i < sheds.Count; i++)
                 all.Add(new CatalogName(sheds[i].Key, TypeShed, CatalogKind.Shed, sheds[i].Value, true));
