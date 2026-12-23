@@ -161,6 +161,7 @@ namespace SkiResortMod.Systems
             m_CityConfig = World.GetOrCreateSystemManaged<CityConfigurationSystem>();
             m_Prefabs = World.GetOrCreateSystemManaged<PrefabSystem>();
             m_TreeTransformRO = GetComponentLookup<Game.Objects.Transform>(isReadOnly: true);   // RefreshAnchors (SkiHazardSystem.Forest.cs)
+            m_PieceDataRO = GetComponentLookup<NetPieceData>(isReadOnly: true);   // StripOf (SkiHazardSystem.Deck.cs)
             CreateSlides();
             Current = this;
             Mod.Log.Info($"{nameof(SkiHazardSystem)} created — mountain hazards: avalanche danger, patrol coverage, morning control and " +
@@ -262,6 +263,8 @@ namespace SkiResortMod.Systems
                         m_Reason.Clear();        // no stale reason when it comes back on before the next pass
                     Mod.Log.Info($"Hazard [switch] mountain hazards {(on ? "on" : "off (every trail reads the player's Close only)")}");
                     NoteDebrisLifts(on ? "debris close back (Mountain hazards on)" : "debris close off (Mountain hazards off)");
+                    if (!on)
+                        ClearDecks();   // no slide shows with the hazards off
                     if (!on && m_StormHeld.Count > 0)
                         DropStormHolds("Mountain hazards off");
                 }
@@ -389,6 +392,7 @@ namespace SkiResortMod.Systems
                 }
                 long tst = Stopwatch.GetTimestamp();
                 StormTick(hourNow, frequency, precip);   // Storm holds (SkiHazardSystem.Storm.cs)
+                DeckTick(now);                           // the snow on hit bridge decks (SkiHazardSystem.Deck.cs)
                 if (clock)
                 {
                     long tEnd = Stopwatch.GetTimestamp();

@@ -40,6 +40,7 @@ Notes...
 - An avalanche runs down the slope instead of along the trail. It can leave the trail and reach another one. Every trail it reaches closes.
 - An avalanche in a bowl now leaves its marks on the snow too.
 - Avalanches have sizes 1 to 5. Most are small and cleared within hours. Large ones are rare. They run farther, stay longer and can destroy up to 5 buildings of the resort.
+- Large avalanches (sizes 4 and 5) now hit low bridges too: decks up to 12 m above the ground for size 4 and 22 m for size 5. The snow covers the deck, and traffic slows there until the road is cleared. The bridge itself is never destroyed. Smaller avalanches pass below.
 - An avalanche no longer destroys houses or city buildings.
 - With "Avalanches can injure people" off, resort buildings with people inside stay standing.
 - Avalanche danger and the snow report now use the same amount of new snow.

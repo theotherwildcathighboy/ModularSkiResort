@@ -265,6 +265,8 @@ namespace ResortBatch
                 string code = Code(File.ReadAllText(file)), name = Path.GetFileName(file);
                 if (code.Contains("m_LookPace") || code.Contains("PaceOf()") || code.Contains("SlidePace") || code.Contains("GraphPace") || code.Contains("StoryS("))
                     Check(may.Contains(name), "AV-C15", name + " reads a slide's pace: closures, damage and debris keep the simulation clock");
+                if (code.Contains("FrontAt("))
+                    Check(name == "SkiHazardSystem.Look.cs" || name == "TrailRibbonSystem.Deck.cs", "AV-C15", name + " waits for the slide's front: only the drawn snow on a bridge deck may");
             }
             string slide = Code(File.ReadAllText(Path.Combine(SystemsDir, "SkiHazardSystem.Slide.cs"))), path = Code(File.ReadAllText(Path.Combine(SystemsDir, "SkiHazardSystem.Path.cs"))),
                    look = Code(File.ReadAllText(Path.Combine(SystemsDir, "SkiHazardSystem.Look.cs"))), wind = Code(File.ReadAllText(Path.Combine(SystemsDir, "SkiAvalancheCloudWindSystem.cs"))),
@@ -272,7 +274,7 @@ namespace ResortBatch
             Check(Count(slide, "m_LookPace") == 2 && slide.Contains("m_LookPace[trail] = PaceOf();") && (Body(slide, "private void Cloud(") ?? "").Contains("m_LookPace[trail]"),
                   "AV-C15", "the slide file uses the pace for more than its note and the cloud");
             Check(Count(path, "m_LookPace") == 1 && path.Contains("m_LookPace[c.Trail] = PaceOf();"), "AV-C15", "the path file uses the pace for more than its note");
-            Check(Count(look, "StoryS(") == 1 && (Body(look, "private static void Stage(") ?? "").Contains("StoryS(frames, pace)") && (Body(look, "private void ResetLook(") ?? "").Contains("m_LookPace.Clear()"),
+            Check(Count(look, "StoryS(") == 2 && (Body(look, "private static void Stage(") ?? "").Contains("StoryS(frames, pace)") && (Body(look, "internal static bool FrontAt(") ?? "").Contains("StoryS(frames, ") && (Body(look, "private void ResetLook(") ?? "").Contains("m_LookPace.Clear()"),
                   "AV-C15", "the pace is read outside the look's stage, or a load keeps it (a loaded slide shows its final state)");
             Check(wind.Contains("m_Vfx.playRate /= cloud.GraphPace"), "AV-C15", "the graph does not take the clouds' pace: in a slow city the puffs end before they grow");
             Check(Count(sys, "GraphPace = ") == 2 && sys.Contains("m_Sets.Count > 0 ? GraphPace : AvalancheCloudRules.Pace(") && sys.Contains("m_Sets.Count > 0 ? GraphPace : pace"),
