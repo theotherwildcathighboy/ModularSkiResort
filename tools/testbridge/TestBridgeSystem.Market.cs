@@ -187,6 +187,7 @@ namespace SkiTestBridge
                 ["destinationFee"] = MarketToken(MarketField(price, "DestFee")),
                 ["lesson"] = MarketToken(MarketField(price, "LessonPrice")),
                 ["judgedTicket"] = MarketToken(MarketField(price, "Judged")),
+                ["passTicket"] = MarketToken(MarketField(price, "PassTicket")),
                 ["worth"] = MarketToken(worthField),
                 ["tolerance"] = tolerance,
             };
@@ -271,10 +272,14 @@ namespace SkiTestBridge
             MethodInfo limit = tickets.GetType().GetMethod("PassLimitOf", MarketAny);
             if (limit != null)
             {
-                object[] a = { sign, price, 0, 0 };
+                var a = new object[limit.GetParameters().Length];   // 4 before the limit said what sets it, 5 since
+                a[0] = sign;
+                a[1] = price;
                 limit.Invoke(tickets, a);
                 o["limit"] = (int)a[2];              // -1 = no sale run since the load, or no limit known
                 o["countedBySale"] = (int)a[3];
+                if (a.Length > 4)
+                    o["limitBy"] = a[4].ToString();
             }
             return o;
         }

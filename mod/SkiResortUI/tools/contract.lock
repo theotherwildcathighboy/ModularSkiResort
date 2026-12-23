@@ -660,6 +660,7 @@ shape ResortLive.passIncomePreMonth : number
 shape ResortLive.passIncomePreSeason : number
 shape ResortLive.passIncomeSeason : number
 shape ResortLive.passLimit : number
+shape ResortLive.passLimitBy : number
 shape ResortLive.passNextEarly : number
 shape ResortLive.passNextRiseMask : number
 shape ResortLive.passNextRisePct : number
@@ -668,6 +669,7 @@ shape ResortLive.passNow : number
 shape ResortLive.passRiseMask : number
 shape ResortLive.passRisePct : number
 shape ResortLive.passSaleMask : number
+shape ResortLive.passTicket : number
 shape ResortLive.passesInForce : number
 shape ResortLive.passesPreSeason : number
 shape ResortLive.passesSoldMonth : number
