@@ -225,7 +225,7 @@ function ParkingProblemText({ p, t }: { p: ProblemRow; t: Translate }): JSX.Elem
     : <LocText entry={HUB_FMT.problemNoParkingAt} args={{ NAME }} />;
 }
 
-/** The road row names its building the same way, a ski school too (C#'s subject, found in the buildings rows): "Road required: Chalet 2". */
+/** The road row names its building the same way, a ski school too (C#'s subject, found in the buildings rows): "Not connected: Chalet 2". */
 function NoRoadProblemText({ p, t }: { p: ProblemRow; t: Translate }): JSX.Element {
   const rows = useValue(buildings$);
   const r = (rows ?? []).find((x) => x && sameEntity(x.building, p.subject));
