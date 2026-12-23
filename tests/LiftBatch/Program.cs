@@ -251,6 +251,7 @@ namespace LiftBatch
             PatrolClosedTrailTests.Run(Check);   // r79: closed since the call (snow, hill), no chirp after a hill closing, the caller's own path
             PatrolSendTests.Run(Check);   // r83: the call for the walk, the car at the send, the driver check, night 2, the route step stop
             DarkLiftTests.Run(Check);   // the sunset rule at the lifts (DK-*)
+            RideDownTests.Run(Check);   // the ride down from a gondola or tram top (RD-*)
             DoorTests.Run(Check);   // guests walk to the lodge door before they are taken in (DR-*)
             InterceptBudgetTests.Run(Check);   // r86: the intercept under a frame budget, the walk forecast, night 01-03, the unload skip
             foreach (string line in InterceptBudgetTests.Report)

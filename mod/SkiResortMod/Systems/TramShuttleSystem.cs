@@ -997,7 +997,7 @@ namespace SkiResortMod.Systems
             // The player's Close lift closes it too, and a closed tram runs until no rider of ours is in a cabin
             bool area = m_Charge != null && m_Charge.IsLiftClosed(run.Base, run.Top);
             bool player = m_Riders != null && m_Riders.IsLiftClosedForLoop(run.Base, run.Top);   // The player's Close only
-            bool occupied = m_Riders != null && m_Riders.CarrierRiders(run.Base) > 0;
+            bool occupied = m_Riders != null && m_Riders.OccupiedLift(run.Base);   // in a cabin, or at the top for the ride down
             // Outside the carriers' hours with an empty line the tram rests too. A tram is never
             // top-blocked, so its idle input is the hours alone
             bool rests = m_Charge != null && m_Charge.RestsOutOfHours(run.Base, run.Top);

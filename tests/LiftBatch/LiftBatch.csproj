@@ -108,6 +108,8 @@
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiLiftSpreadRules.cs" Link="SkiLiftSpreadRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiDayRules.cs" Link="SkiDayRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\DaylightRules.cs" Link="DaylightRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\RideDownRules.cs" Link="RideDownRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\DoorStallNote.cs" Link="DoorStallNote.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiParkingRules.cs" Link="SkiParkingRules.cs" />
     <Compile Include="LiftSpreadTests.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\RideRevisionRules.cs" Link="RideRevisionRules.cs" />
@@ -141,6 +143,7 @@
     <Compile Include="InterceptBudgetTests.cs" />
     <Compile Include="DoorTests.cs" />
     <Compile Include="DarkLiftTests.cs" />
+    <Compile Include="RideDownTests.cs" />
     <!-- r104: the walker roster at 13:00, the r85 / r100 nights replayed at the 14:45 and the 13:00 roster (PS104-*). -->
     <Compile Include="PatrolRosterTests.cs" />
     <!-- r106: the patrol call after a load (PS106-*), the lunch seats re-read when vanilla re-creates the deck props. -->

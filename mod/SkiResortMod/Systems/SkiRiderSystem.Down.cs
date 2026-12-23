@@ -1,0 +1,316 @@
+// The ride down (RideDownRules): the line at the top station of a gondola or tram, its boarding and its fallbacks.
+// A rider on its way down is Rider.Down: State Line on the top station's line anchor, then State Chair in a cabin. Its Host is the lift's
+// BASE all the way, so every exit of the custody core (a deleted cabin, Delete all, a power cut, custody off) releases it at the base,
+// never at a top without a road. Saved as before: a line anchor whose m_Host is a top station (read back by NoteTopLine), or an ordinary
+// cabin rider (it gets off at the base). No new save data.
+// Every lift that stops sends its top line on the hidden trip home (EndRideDown): checked each frame for the stations, each line pass for
+// the rest. Main thread. One "Riders [down]" line per fallback.
+
+using System.Collections.Generic;
+using Game.Prefabs;
+using Unity.Entities;
+using Unity.Mathematics;
+using Transform = Game.Objects.Transform;
+
+namespace SkiResortMod.Systems
+{
+    public sealed partial class SkiRiderSystem
+    {
+        private readonly Dictionary<Entity, int> m_TopLoop = new Dictionary<Entity, int>();   // top station -> m_Loops index, lifts that carry down only
+        private readonly HashSet<Entity> m_TopOpen = new HashSet<Entity>();   // base stations whose top has an open way to ski (the carrier graph)
+        private readonly Dictionary<Entity, int> m_TopWaiting = new Dictionary<Entity, int>();   // base or top station -> riders in the top line
+        private readonly Dictionary<Entity, uint> m_DownBoardedAt = new Dictionary<Entity, uint>();   // base -> the last boarding at its top
+        private readonly Dictionary<Entity, DownStop> m_DownStops = new Dictionary<Entity, DownStop>();   // per pass: base -> StopOf
+        private readonly List<Rider> m_DownScratch = new List<Rider>();
+        private int m_DownAboard;   // riders in a cabin on their way down (CountCarrierRiders)
+        private int m_DownBoarded, m_RodeDown, m_DownEnded;   // this load: boardings at a top, riders off at a base, fallbacks
+
+        private void ForgetDown()
+        {
+            m_TopLoop.Clear();
+            m_TopOpen.Clear();
+            m_TopWaiting.Clear();
+            m_DownBoardedAt.Clear();
+            m_DownAboard = m_DownBoarded = m_RodeDown = m_DownEnded = 0;
+        }
+
+        /// <summary>The lifts whose top reaches an open trail, from each carrier graph build. Null = no graph, no way to ski.</summary>
+        internal void SetTopOpen(HashSet<Entity> bases)
+        {
+            m_TopOpen.Clear();
+            if (bases != null)
+                m_TopOpen.UnionWith(bases);
+        }
+
+        /// <summary>Riders in the line at the top of the lift at this station (its base or its top). The last update's count.</summary>
+        internal int TopWaiting(Entity station) => m_TopWaiting.TryGetValue(station, out int n) ? n : 0;
+
+        /// <summary>The lift at this station must run (RideDownRules.Occupied): the loop gates of ChairPinSystem and TramShuttleSystem.</summary>
+        internal bool OccupiedLift(Entity station) => RideDownRules.Occupied(CarrierRiders(station), TopWaiting(station));
+
+        // ================================================================ the loops
+
+        /// <summary>RefreshLoops: the tops of the lifts that carry riders down. A top that is also the base of a lift, or the top of a second
+        /// one, is left out: its line anchor belongs to that lift's line.</summary>
+        private void MapTops()
+        {
+            m_TopLoop.Clear();
+            for (int l = 0; l < m_Loops.Count; l++)
+            {
+                RideLoop loop = m_Loops[l];
+                if (loop.Top == Entity.Null || loop.Base == Entity.Null || !RideDownRules.Carries(KindOf(loop)) || m_BaseLoop.ContainsKey(loop.Top) ||
+                    m_TopLoop.ContainsKey(loop.Top) || !m_BaseLoop.TryGetValue(loop.Base, out int first) || first != l)
+                    continue;
+                m_TopLoop[loop.Top] = l;
+            }
+            // a rider the load put on a top's line before this lift was known
+            foreach (Rider r in m_Riders.Values)
+                NoteTopLine(r);
+        }
+
+        /// <summary>A line rider whose anchor stands at a top station is on its way down (a load: nothing is saved but the anchor's host).</summary>
+        private void NoteTopLine(Rider r)
+        {
+            if (r.State != CustodyState.Line || r.Down || !m_Anchors.TryGetValue(r.Vehicle, out Anchor a) || !m_TopLoop.TryGetValue(a.Host, out int l))
+                return;
+            r.Down = true;
+            r.Host = m_Loops[l].Base;
+            m_DirtyLines.Add(a.Host);
+        }
+
+        /// <summary>The loop whose line stands at this station: the base's, else the one that rides down from this top.</summary>
+        private bool LoopOfLine(Entity station, out int l) => m_BaseLoop.TryGetValue(station, out l) || m_TopLoop.TryGetValue(station, out l);
+
+        /// <summary>The top line's pose at a gondola: the point of the down lane nearest the top station, facing the cabins' travel, on the
+        /// terrain. The mirror of the base's (LinePose), and the top station's hall is as wide as the base's.</summary>
+        private bool TopLinePose(Entity station, out Transform pose)
+        {
+            pose = default;
+            if (!m_TopLoop.TryGetValue(station, out int l) || !m_Loops[l].TopLoadKnown)
+                return false;
+            pose = PoseAt(m_Loops[l].TopLoadPoint, m_Loops[l].TopLoadDir);
+            return true;
+        }
+
+        // ================================================================ joining the top line
+
+        /// <summary>What stops the lift of this rider or loop now (RideDownRules.StopOf).</summary>
+        private DownStop DownStopOf(Entity baseStation, Entity top)
+        {
+            bool baseStands = Live(baseStation), topStands = Live(top);
+            if (!baseStands || !topStands)
+                return DownStop.StationGone;
+            ReadClose(baseStation, top, out _, out bool debris, out bool storm, out bool baseDestroyed, out bool topDestroyed);
+            bool known = m_TopLoop.TryGetValue(top, out int l) && m_Loops[l].Base == baseStation && m_Loops[l].Vehicles.Length > 0;
+            return RideDownRules.StopOf(true, true, known, baseDestroyed || topDestroyed, debris, storm,
+                                        m_Charge != null && m_Charge.IsNoPowerHeld(baseStation, top));
+        }
+
+        /// <summary>The lift brings riders down now: its top block takes nobody out of a cabin (they ride up and back down).</summary>
+        private bool RidesDown(in RideLoop loop) => m_TopLoop.ContainsKey(loop.Top) && DownStopOf(loop.Base, loop.Top) == DownStop.None;
+
+        /// <summary>A day rider at the top that no ski carrier took goes into the top line (RideDownRules.Rides). False: the caller goes on
+        /// with the hidden trip (DayAtTop).</summary>
+        private bool RideDown(in RideLoop loop, Rider r, TopExit exit)
+        {
+            if (!r.Day || !m_TopLoop.TryGetValue(loop.Top, out int l) || m_Loops[l].Base != loop.Base)
+                return false;
+            bool openWay = m_TopOpen.Contains(loop.Base) && !SeasonClosedAt(loop);
+            if (!RideDownRules.Rides(RideDownRules.Carries(KindOf(loop)), loop.Shuttle || loop.TopLoadKnown, DownStopOf(loop.Base, loop.Top),
+                                     PartyOfRider(r.Body) == null, exit, openWay))
+                return false;
+            Anchor line = AnchorAt(loop.Top, SkiCustodyRules.KindLineAnchor);
+            if (line == null)
+                return false;
+            uint now = m_Simulation.frameIndex;
+            if (LoadOf(line.Entity) == 0)
+                PauseLoadPointWatch(loop.Top, now);   // the watch starts with the line
+            Hand(r, line.Entity, float3.zero, ActivityType.Standing);
+            r.State = CustodyState.Line;
+            r.Host = loop.Base;
+            r.Down = true;
+            r.DownHome = exit == TopExit.Leave;
+            r.HeldSince = r.ReadyAt = now;
+            Hide(r);   // LayOutLine places and shows it
+            m_DirtyLines.Add(loop.Top);
+            return true;
+        }
+
+        // ================================================================ boarding (Proximity)
+
+        /// <summary>The line at this loop's top when somebody stands in it.</summary>
+        private bool TopLineOf(in RideLoop loop, out Anchor line)
+        {
+            line = null;
+            return m_TopLoop.Count > 0 && loop.Top != Entity.Null && m_TopLoop.ContainsKey(loop.Top) && m_LineAnchors.TryGetValue(loop.Top, out line) &&
+                   LoadOf(line.Entity) > 0;
+        }
+
+        /// <summary>The cabin stands where the top line boards: a tram cabin anywhere in its hall, a gondola cabin at the top load point (or in
+        /// the hall when none passed that point for LineFallbackFrames, as at the base).</summary>
+        private bool AtTopLoadPoint(in RideLoop loop, float3 position, uint now)
+        {
+            if (loop.Shuttle)
+                return true;
+            if (!loop.TopLoadKnown || !SkiLiftDayRules.AtLoadPoint(LoadLocal(loop.TopLoadPoint, loop.TopLoadDir, position)))
+                return LoadPointLost(loop.Top, now);
+            m_LoadPointSeen[loop.Top] = now;
+            return true;
+        }
+
+        /// <summary>Fills the free seats of cabin v from the top line, in line order. No hour, deadline or close stops it.</summary>
+        private void BoardDown(in RideLoop loop, Entity v, int seats, Anchor line, bool liftHeld, uint now)
+        {
+            int used = LoadOf(v);
+            if (used >= seats)
+                return;
+            m_Scratch.Clear();
+            foreach (Rider r in m_Riders.Values)
+                if (r.Down && r.State == CustodyState.Line && r.Vehicle == line.Entity && RideDownRules.MayBoard(liftHeld, GateAtOf(r, true), r.ReadyAt, now))
+                    m_Scratch.Add(r);
+            if (m_Scratch.Count == 0)
+                return;
+            m_Scratch.Sort((a, b) => a.ReadyAt != b.ReadyAt ? (SkiLiftDayRules.AtOrAfter(a.ReadyAt, b.ReadyAt) ? 1 : -1) : a.Body.Index.CompareTo(b.Body.Index));
+            EnsureTagged(v, KindOf(loop));
+            ulong taken = SeatsTaken(loop, v, seats);
+            foreach (Rider r in m_Scratch)
+            {
+                if (used >= seats)
+                    break;
+                if (!RiderLive(r))
+                    continue;
+                int seat = SkiCustodyRules.FreeSeat(taken, seats);
+                if (seat < 0)
+                    break;
+                taken = SkiCustodyRules.Take(taken, seat);
+                Hand(r, v, SeatAt(loop, seat), ActivityOf(loop));
+                Show(r);
+                r.State = CustodyState.Chair;
+                r.BoardedAt = now;
+                used++;
+                m_DownBoarded++;
+                m_DownBoardedAt[loop.Base] = now;
+            }
+            m_DirtyLines.Add(loop.Top);
+        }
+
+        /// <summary>A rider on its way down sits in this cabin.</summary>
+        private bool DownAboard(Entity v)
+        {
+            if (m_DownAboard == 0)
+                return false;
+            foreach (Rider r in m_Riders.Values)
+                if (r.Down && r.Vehicle == v)
+                    return true;
+            return false;
+        }
+
+        /// <summary>Off at the base after the ride down (OffAtBase put the rider on the base's line): one that was leaving at the top walks home
+        /// from here, the others stand in the line, where the line pass decides (another ride, another lift, the way home).</summary>
+        private void HomeAfterRide(Rider r, uint now)
+        {
+            r.Leaving = true;
+            r.ReadyAt = SkiLiftDayRules.HomeReadyAt(now, SkiLiftDayRules.WalkFrames(DistanceTo(r.Host, r.Lodge)), r.Deadline);
+            m_Leaving++;
+            PlanHomeWalk(r, now, HomeExit.Top);
+        }
+
+        // ================================================================ the fallbacks
+
+        /// <summary>Every frame, before the sweep and the heal: a top or base station removed or destroyed in this frame ends its top line.</summary>
+        private void DownHostCheck()
+        {
+            bool gone = false;
+            foreach (Entity station in m_TopWaiting.Keys)
+                gone |= !LodgeStands(station);   // any building: live and no ruin
+            if (gone)
+                EndStoppedLines(false);
+        }
+
+        /// <summary>The line pass: a lift that stopped, or a line nobody took for RideDownRules.WaitFrames.</summary>
+        private void DownPass()
+        {
+            if (m_TopWaiting.Count > 0)
+                EndStoppedLines(true);
+        }
+
+        private void EndStoppedLines(bool all)
+        {
+            uint now = m_Simulation.frameIndex;
+            m_DownStops.Clear();
+            m_DownScratch.Clear();
+            foreach (Rider r in m_Riders.Values)
+                if (r.Down && r.State == CustodyState.Line)
+                    m_DownScratch.Add(r);
+            int ended = 0;
+            DownStop why = DownStop.None;
+            foreach (Rider r in m_DownScratch)
+            {
+                if (!RiderLive(r) || !m_Anchors.TryGetValue(r.Vehicle, out Anchor a))
+                    continue;
+                if (!m_DownStops.TryGetValue(a.Host, out DownStop stop))
+                {
+                    if (all)
+                    {
+                        stop = DownStopOf(r.Host, a.Host);
+                        m_DirtyLines.Add(a.Host);
+                    }
+                    else
+                        stop = LodgeStands(r.Host) && LodgeStands(a.Host) ? DownStop.None : DownStop.StationGone;
+                    m_DownStops[a.Host] = stop;
+                }
+                if (stop == DownStop.None && all &&
+                    RideDownRules.TimedOut(r.HeldSince, m_DownBoardedAt.TryGetValue(r.Host, out uint last) ? last : 0u,
+                                           RideDownRules.WaitFrames(m_Loops[m_TopLoop[a.Host]].Shuttle, RideFramesAt(r.Host)), now))
+                    stop = DownStop.TimedOut;
+                if (stop == DownStop.None)
+                    continue;
+                if (m_VisBudget <= 0 || m_ReleaseBudget <= 0)
+                {
+                    m_LineBacklog = true;   // hidden and moved (or released) whole or not at all in this pass
+                    break;
+                }
+                if (m_ReleaseBudget != int.MaxValue)
+                    m_ReleaseBudget--;
+                why = stop;
+                EndRideDown(r, a.Host);
+                ended++;
+            }
+            if (ended > 0)
+                LogAfterFrame($"Riders [down]: {ended} rider(s) waiting at a top went home the hidden way ({why}), at frame {now}");
+        }
+
+        /// <summary>The ride down ends without a cabin: today's hidden trip from the top (DayAtTop, on the base's line anchor), and without a
+        /// base station the release at the lodge. Nobody stays at the top and nobody is released there.</summary>
+        private void EndRideDown(Rider r, Entity top)
+        {
+            uint now = m_Simulation.frameIndex;
+            bool leaving = r.DownHome;
+            r.Down = r.DownHome = false;
+            r.BoardedAt = 0;
+            m_DownEnded++;
+            if (!r.Day)
+            {
+                ReleaseRider(r, null, r.Host);
+                return;
+            }
+            RideLoop loop = m_BaseLoop.TryGetValue(r.Host, out int l) ? m_Loops[l] : new RideLoop { Base = r.Host, Top = top, TypeIndex = -1 };
+            if (DayAtTop(loop, r, RideDownRules.FallbackExit(leaving, DayExitAtTop(loop, r))))
+                return;
+            LeaveNow(r, now);
+        }
+
+        /// <summary>CountCarrierRiders' walk over the table: a rider on its way down, at the top or in a cabin.</summary>
+        private void CountDown(Rider r)
+        {
+            if (r.State == CustodyState.Chair)
+            {
+                m_DownAboard++;
+                return;
+            }
+            m_TopWaiting[r.Host] = TopWaiting(r.Host) + 1;
+            if (m_Anchors.TryGetValue(r.Vehicle, out Anchor a) && a.Host != r.Host)
+                m_TopWaiting[a.Host] = TopWaiting(a.Host) + 1;
+        }
+    }
+}

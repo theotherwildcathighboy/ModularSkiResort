@@ -33,9 +33,11 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>FindLoadPoint's result for this loop: kept when the geometry is unchanged, else searched and kept.</summary>
-        public bool Find(LiftLoopCache.Loop loop, float3 basePosition, float3 topPosition, int samples, out float3 point, out float3 dir)
+        public bool Find(LiftLoopCache.Loop loop, float3 basePosition, float3 topPosition, int samples, out float3 point, out float3 dir) =>
+            Find((loop.m_BaseStation, loop.m_TopStation), loop, basePosition, topPosition, samples, out point, out dir);
+
+        private bool Find((Entity, Entity) key, LiftLoopCache.Loop loop, float3 basePosition, float3 topPosition, int samples, out float3 point, out float3 dir)
         {
-            var key = (loop.m_BaseStation, loop.m_TopStation);
             if (m_Entries.TryGetValue(key, out Entry entry) && Same(entry, loop, basePosition, topPosition))
             {
                 Hits++;
@@ -57,6 +59,11 @@ namespace SkiResortMod.Systems
             };
             return known;
         }
+
+        /// <summary>The mirror at the top: the point of the straight down lane nearest the top station, for the ride down. The same search
+        /// with the two stations swapped, kept under the swapped key.</summary>
+        public bool FindAtTop(LiftLoopCache.Loop loop, float3 basePosition, float3 topPosition, int samples, out float3 point, out float3 dir) =>
+            Find((loop.m_TopStation, loop.m_BaseStation), loop, topPosition, basePosition, samples, out point, out dir);
 
         /// <summary>The search itself (the point of the straight up lane nearest the base station in plan).</summary>
         public static bool Search(LiftLoopCache.Loop loop, float3 basePosition, float3 topPosition, int samples, out float3 point, out float3 dir)

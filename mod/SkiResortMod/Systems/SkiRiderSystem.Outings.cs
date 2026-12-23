@@ -11,7 +11,7 @@
 //              ends the vanilla way (MeetingSystem). The watch follows each released outing until its meeting moved on or ended, and counts
 //              the overdue ones. An arrival by vanilla's rule while the creature stands outside (a hangaround spot) ends the watch
 //              (OutingPlace.AtLodge), and the overdue allowance adds the walk from the release spot (SkiOutingRules.OverdueFrames).
-//   load       nothing is saved: Adopt / NoteAdoptedSkier read an outing rider back from its meeting (SkiOutingRules.AdoptsAsOuting).
+//   load       nothing is saved: Adopt / NoteAdoptedSkier read an outing rider back from its meeting or its arrival (AdoptsAsOuting).
 //   log        `Riders [outings] DAY ...` once per game day at the day roll (SkiOutingDay.Line), with zeros and the option's state.
 //   targets    `Riders [outings] targets HH ...` once per hour band at the band's end (SkiOutingTargets.Line): our written lodges' values
 //              read back (the snapshot's probe rows, folded at every intercept tick) and the band's top targets of the outing tourists
@@ -349,7 +349,9 @@ namespace SkiResortMod.Systems
         private bool AdoptsOuting(Entity citizen, Entity lodge)
         {
             bool has = MeetingOf(citizen, out OutingMeetingRow row);
-            return SkiOutingRules.AdoptsAsOuting(false, has, has ? row.Status : -1, has && row.Target == lodge && IsOutingLodge(lodge));
+            bool ours = IsOutingLodge(lodge);
+            bool inLodge = ours && EntityManager.TryGetComponent(citizen, out Citizen c) && (c.m_State & CitizenFlags.Tourist) != 0 && ArrivedAt(citizen, lodge);
+            return SkiOutingRules.AdoptsAsOuting(false, has, has ? row.Status : -1, has && row.Target == lodge && ours, inLodge);
         }
 
         /// <summary>An outing skier's deadline from now: its stay (one draw per citizen and day), never past its area's closing (sunset, 22:00

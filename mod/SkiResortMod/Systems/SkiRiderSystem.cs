@@ -50,6 +50,8 @@ namespace SkiResortMod.Systems
         public Entity[] Vehicles;
         public float3 LoadPoint, LoadDir;   // the carriers' rope point nearest the base on the up side and the travel there
         public bool LoadKnown;
+        public float3 TopLoadPoint, TopLoadDir;   // a gondola's mirror of it: nearest the top on the down side (SkiRiderSystem.Down.cs)
+        public bool TopLoadKnown;
         public float LengthM;               // one way, base to top (0 = unknown: the station distance)
     }
 
@@ -72,6 +74,8 @@ namespace SkiResortMod.Systems
                     keys[v] = RideRevisionRules.CarrierKey(r.Vehicles[v].Index, r.Vehicles[v].Version);
                 sigs[l] = RideRevisionRules.LoopSignature(r.Base.Index, r.Base.Version, r.Top.Index, r.Top.Version, r.TypeIndex, r.Shuttle, r.LengthM,
                                                           r.LoadKnown, r.LoadPoint.x, r.LoadPoint.y, r.LoadPoint.z, r.LoadDir.x, r.LoadDir.y, r.LoadDir.z, keys, n);
+                if (r.TopLoadKnown)
+                    sigs[l] = RideRevisionRules.MixTopLoad(sigs[l], r.TopLoadPoint.x, r.TopLoadPoint.y, r.TopLoadPoint.z, r.TopLoadDir.x, r.TopLoadDir.y, r.TopLoadDir.z);
             }
             return RideRevisionRules.Combine(sigs, loops.Count);
         }
@@ -122,6 +126,9 @@ namespace SkiResortMod.Systems
             // (the meeting finishes when it walks into the lodge), no lunch. Memory only: AdoptDay reads it back from the meeting.
             public bool Outing;
             public bool Patrol;       // a sweep patroller in custody: it boards ahead of the line (BoardFrom). Memory only
+            // Down: on its way down (SkiRiderSystem.Down.cs): in the line at the top station (Line) or in a cabin (Chair), Host = the base.
+            // DownHome: it was leaving for the day at the top. Memory only: a load reads Down back from the line anchor's host.
+            public bool Down, DownHome;
             public uint ReadyAt, Deadline;
             public uint BoardedAt;    // the frame it boarded its current lift carrier, 0 = unknown (adopted, or not on a carrier)
             public bool HomeWait;     // a family member going home: it stands in the corral until its party is complete, never boards
@@ -454,6 +461,7 @@ namespace SkiResortMod.Systems
                 OnCarriersDeleted();
             if (m_LunchSeats.Count > 0)
                 LunchHostCheck();   // a lodge removed this frame ends its lunches before the heal sees the seat (SkiRiderSystem.Lunch.cs)
+            DownHostCheck();   // a top or base station removed this frame ends its top line the same way (SkiRiderSystem.Down.cs)
             m_Sections.Lap(SecDeleted);
             if (m_Riders.Count > 0 || m_Anchors.Count > 0)
             {
@@ -619,8 +627,8 @@ namespace SkiResortMod.Systems
             int n = 0;
             foreach (Rider r in m_Riders.Values)
             {
-                if (r.Host != baseStation || r.State != state)
-                    continue;
+                if (r.Host != baseStation || r.State != state || (r.Down && state == CustodyState.Line))
+                    continue;   // the line at the top is not this line
                 n++;
                 into?.Add(r.Body);
             }
@@ -675,7 +683,7 @@ namespace SkiResortMod.Systems
             World.GetExistingSystemManaged<SkiRiderComposeSystem>()?.DevDiag(out composeMax, out composeFrames, out composeCorrected);
             return
                 $"{{\"riders\":{m_Riders.Count},\"line\":{line},\"chair\":{chair},\"holding\":{hold},\"anchors\":{m_Anchors.Count},\"loops\":{m_Loops.Count}," +
-                $"\"seated\":{m_Seated_},\"handoffs\":{m_Handoffs},\"reboarded\":{m_Reboarded},\"releasedEvent\":{m_ReleasedEvent},\"releasedTop\":{m_ReleasedTop},\"offAtBase\":{m_OffAtBase},\"downloaded\":{m_Downloaded}," +
+                $"\"seated\":{m_Seated_},\"handoffs\":{m_Handoffs},\"reboarded\":{m_Reboarded},\"releasedEvent\":{m_ReleasedEvent},\"releasedTop\":{m_ReleasedTop},\"offAtBase\":{m_OffAtBase},\"downBoarded\":{m_DownBoarded},\"rodeDown\":{m_RodeDown},\"downEnded\":{m_DownEnded},\"downAboard\":{m_DownAboard},\"downloaded\":{m_Downloaded}," +
                 $"\"releasedPower\":{m_ReleasedPower},\"releasedHold\":{m_ReleasedHold},\"releasedHost\":{m_ReleasedHost},\"vanished\":{m_Vanished},\"lost\":{m_Lost}," +
                 $"\"events\":{m_Events},\"adopted\":{m_Adopted},\"tagged\":{m_Tagged},\"anchorsMade\":{m_AnchorsMade},\"anchorsDeleted\":{m_AnchorsDeleted}," +
                 $"\"spotStation\":{m_SpotStation},\"spotNear\":{m_SpotNear},\"spotComposed\":{m_SpotComposed},\"spotBase\":{m_SpotBase},\"pathResets\":{m_PathResets},\"baseSearches\":{m_BaseSearches},\"ringWarmed\":{m_RingWarmed},\"ringFrames\":{m_RingFrames},\"ringStepMaxUs\":{(int)(m_RingStepMaxMs * 1000.0)},\"baseDropped\":{m_BaseDropped},\"stationSearches\":{m_StationSearches},\"stationDropped\":{m_StationDropped},\"resetPath\":{(m_ResetPathOnRelease ? "true" : "false")}," +
@@ -800,6 +808,7 @@ namespace SkiResortMod.Systems
                 }
             }
             m_Tagged += tagged;
+            MapTops();   // the tops that carry riders down, and their lines (SkiRiderSystem.Down.cs)
             ReposeLineAnchors();
             // Chair riders take their lift's base station as host (adoption leaves it Null until the loops are known).
             foreach (Rider r in m_Riders.Values)
@@ -927,6 +936,7 @@ namespace SkiResortMod.Systems
                         ReadyAt = m_Simulation.frameIndex,
                     };
                     AdoptDay(r);
+                    NoteTopLine(r);   // its anchor stands at a top: on its way down (SkiRiderSystem.Down.cs)
                     QueueDress(c);   // a save from before the winter outfits (SkiRiderSystem.Outfits.cs)
                     if (state == CustodyState.DeckSeat)
                         AdoptLunch(r);   // lunch over at a load; the first line pass takes it to a line or home
@@ -1019,6 +1029,12 @@ namespace SkiResortMod.Systems
                     gone++;
                     continue;
                 }
+                if (r.Down && !deleteAll)
+                {
+                    EndRideDown(r, Entity.Null);   // its cabin or its line at the top is gone: the hidden trip home, no hold at the base
+                    released++;
+                    continue;
+                }
                 bool hostStands = Live(r.Host);
                 CustodyOutcome o = SkiCustodyRules.Decide(r.State, CustodyEvent.CarrierDeleted, hostStands, deleteAll);
                 if (r.State == CustodyState.DeckSeat)
@@ -1065,7 +1081,8 @@ namespace SkiResortMod.Systems
                     continue;
                 bool waiting = (m_LineAnchors.TryGetValue(loop.Base, out Anchor line) && LoadOf(line.Entity) > 0) |
                                (m_HoldAnchors.TryGetValue(loop.Base, out Anchor hold) && LoadOf(hold.Entity) > 0);
-                bool held = (TryGate(loop, out bool h, out _) && h) || IsLiftClosedForRiders(loop.Base, loop.Top);
+                bool h = TryGate(loop, out bool gateHeld, out _) && gateHeld;
+                bool held = h || IsLiftClosedForRiders(loop.Base, loop.Top);
                 bool dayOpen = DayBoardingOpen(loop);
                 // a closed tram (the player's Close, a debris or storm close, its area closed) unloads a cabin docked at its base
                 bool closeOff = loop.Shuttle && (IsLiftClosedForLoop(loop.Base, loop.Top) || (m_Charge != null && m_Charge.IsLiftClosed(loop.Base, loop.Top)));
@@ -1083,6 +1100,9 @@ namespace SkiResortMod.Systems
                 uint ride = 0u;
                 if (held)
                     PauseLoadPointWatch(loop.Base, now);
+                bool downWaits = TopLineOf(loop, out Anchor downLine);   // the ride down asks the lift itself, never the hours or a close
+                if (downWaits && h)
+                    PauseLoadPointWatch(loop.Top, now);
                 foreach (Entity v in loop.Vehicles)
                 {
                     if (!Live(v))
@@ -1093,12 +1113,12 @@ namespace SkiResortMod.Systems
                     bool comingDown = m_BaseDistSq.TryGetValue(v, out float lastD2) && baseD2 < lastD2 - 0.01f;
                     m_BaseDistSq[v] = baseD2;
                     bool atBase = baseD2 < StationRadiusM * StationRadiusM;
-                    if (atBase && comingDown && LoadOf(v) > 0)
+                    if (atBase && LoadOf(v) > 0 && (comingDown || DownAboard(v)))
                     {
                         if (ride == 0u)
                             ride = RideFramesOf(loop);
                         long u0 = System.Diagnostics.Stopwatch.GetTimestamp();
-                        UnloadAtBase(loop, v, ride);
+                        UnloadAtBase(loop, v, ride, comingDown);
                         SkiWaitProbe.ProximityUnloadMs += SkiFrameCost.Ms(u0);
                         SkiWaitProbe.ProximityUnloads++;
                     }
@@ -1127,6 +1147,8 @@ namespace SkiResortMod.Systems
                         SkiWaitProbe.ProximityUnloadMs += SkiFrameCost.Ms(u0);
                         SkiWaitProbe.ProximityUnloads++;
                     }
+                    if (downWaits && !math.isnan(topPos.x) && math.distancesq(p.xz, topPos.xz) < StationRadiusM * StationRadiusM && AtTopLoadPoint(loop, p, now))
+                        BoardDown(loop, v, seats, downLine, h, now);
                 }
             }
         }
@@ -1238,12 +1260,12 @@ namespace SkiResortMod.Systems
         /// side (the even-spacing restart at a load moves the chairs, OD-7) or past an unreached top, they do not ride the whole loop
         /// again. A day rider takes its line at the base (ready now: it boards again, or the line pass reroutes it from a closed lift or
         /// sends it home at its deadline); any other rider is released at the base. A rider who just boarded (on its way up) stays on.</summary>
-        private void UnloadAtBase(in RideLoop loop, Entity v, uint rideFrames)
+        private void UnloadAtBase(in RideLoop loop, Entity v, uint rideFrames, bool comingDown)
         {
             uint now = m_Simulation.frameIndex;
             m_Scratch.Clear();
             foreach (Rider r in m_Riders.Values)
-                if (r.Vehicle == v && r.State == CustodyState.Chair && !r.RideOn && SkiLiftDayRules.OffAtBase(true, r.BoardedAt, now, rideFrames))
+                if (r.Vehicle == v && r.State == CustodyState.Chair && !r.RideOn && RideDownRules.OffAtBase(r.Down, comingDown, r.BoardedAt, now, rideFrames))
                     m_Scratch.Add(r);
             if (m_Scratch.Count == 0)
                 return;
@@ -1294,6 +1316,10 @@ namespace SkiResortMod.Systems
         private void OffAtBase(in RideLoop loop, Rider r, Anchor line, uint now)
         {
             r.BoardedAt = 0;
+            bool goesHome = r.Down && r.DownHome;
+            if (r.Down)
+                m_RodeDown++;
+            r.Down = r.DownHome = false;
             if (r.Day && line != null)
             {
                 Hand(r, line.Entity, float3.zero, ActivityType.Standing);
@@ -1302,6 +1328,8 @@ namespace SkiResortMod.Systems
                 r.HeldSince = now;
                 r.ReadyAt = now;
                 Hide(r);   // LayOutLine places and shows it
+                if (goesHome)
+                    HomeAfterRide(r, now);
                 m_DirtyLines.Add(loop.Base);
                 return;
             }
@@ -1322,6 +1350,8 @@ namespace SkiResortMod.Systems
                 if (!m_TopBlockedSince.TryGetValue(loop.Base, out uint since) ||
                     !HazardRules.DownloadsRiders(m_TopBlocked.Contains(loop.Base), m_TopWaits.Contains(loop.Base), since, now))
                     continue;
+                if (RidesDown(loop))
+                    continue;   // a gondola or tram: its riders ride up and back down where the player sees them (SkiRiderSystem.Down.cs)
                 m_Scratch.Clear();
                 foreach (Rider r in m_Riders.Values)
                     if (r.State == CustodyState.Chair && !r.RideOn && m_VehicleLoop.TryGetValue(r.Vehicle, out int vl) && vl == l)
@@ -1350,7 +1380,7 @@ namespace SkiResortMod.Systems
         {
             m_Scratch.Clear();
             foreach (Rider r in m_Riders.Values)
-                if (r.Vehicle == v && r.State == CustodyState.Chair && !r.RideOn)
+                if (r.Vehicle == v && r.State == CustodyState.Chair && !r.RideOn && !r.Down)
                     m_Scratch.Add(r);
             foreach (Rider r in m_Scratch)
             {
@@ -1378,6 +1408,8 @@ namespace SkiResortMod.Systems
                         m_SkiLaps++;
                         continue;
                     }
+                    if (RideDown(loop, r, exit))
+                        continue;   // no way to ski from a gondola or tram top: the line for the ride down (SkiRiderSystem.Down.cs)
                     if (DayAtTop(loop, r, exit))
                         continue;   // a hidden lap or the way home on the line anchor
                 }
@@ -1428,7 +1460,11 @@ namespace SkiResortMod.Systems
                 if ((r.State == CustodyState.Holding || (r.State == CustodyState.Line && !m_BaseLoop.ContainsKey(r.Host))) &&
                     SkiCustodyRules.HoldExpired(r.HeldSince, now))
                 {
-                    ReleaseRider(r, null);
+                    // a station no lift of this session had as its base may be a top without a road (a load without that lift): the lodge
+                    if (r.State == CustodyState.Line && !m_Bases.Contains(r.Host) && r.Day && LodgeStands(r.Lodge))
+                        LeaveNow(r, now);
+                    else
+                        ReleaseRider(r, null);
                     timedOut++;
                     continue;
                 }
@@ -2154,10 +2190,10 @@ namespace SkiResortMod.Systems
         private bool TramLinePose(Entity station, out Transform pose)
         {
             pose = default;
-            if (!m_BaseLoop.TryGetValue(station, out int l) || !m_Loops[l].Shuttle || !EntityManager.HasComponent<Transform>(station))
+            if (!LoopOfLine(station, out int l) || !m_Loops[l].Shuttle || !EntityManager.HasComponent<Transform>(station))
                 return false;
             Transform st = EntityManager.GetComponentData<Transform>(station);
-            float3 p = st.m_Position + math.mul(st.m_Rotation, SkiLiftDayRules.TramCorralLocal);
+            float3 p = st.m_Position + math.mul(st.m_Rotation, m_Loops[l].Top == station ? SkiLiftDayRules.TramTopCorralLocal : SkiLiftDayRules.TramCorralLocal);
             TerrainHeightData heights = m_Terrain.GetHeightData();
             if (heights.isCreated)
                 p.y = TerrainUtils.SampleHeight(ref heights, p);
