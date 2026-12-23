@@ -47,7 +47,8 @@ namespace SkiResortMod.Systems
 
         // ---- out ----------------------------------------------------------------------------------------------------------------------
         public TP Canvas;
-        /// <summary>The placed names' boxes (cx, cy, half w, half h, cos, sin, owner), OutBox floats each: the poster's other type keeps off them.</summary>
+        /// <summary>The placed names' boxes (cx, cy, half w, half h, cos, sin, owner), BoxStride floats each: the poster's other type keeps off them.
+        /// The owner is the name's place in OutNames, or -1 - k for point k.</summary>
         public TF OutBoxes;
         public const int BoxStride = 7;
         /// <summary>Per name: PrintRules.Kind*, overlay index, PrintRules.Set*, price, where along its line (0 .. 1).</summary>
@@ -1352,8 +1353,17 @@ namespace SkiResortMod.Systems
                     OutNames.Add(Best.Get(o + PlaceStride - 1));
                     OutNames.Add((int)Rec(r, 0) == PrintRules.KindArea ? 0.5f : ((int)Best.Get(o) == PrintRules.SetAlong ? 0.5f * (Best.Get(o + 2) + Best.Get(o + 3)) : Best.Get(o + 2)) / math.max(Rec(r, 4), 1f));
                 }
-                for (int i = 0; i < Boxes.Count; i++)
-                    OutBoxes.Add(Boxes.Get(i));
+                for (int k = 0, was = -1, name = -1; k + BoxStride <= Boxes.Count; k += BoxStride)
+                {
+                    int owner = (int)Boxes.Get(k + 6);
+                    for (int o = m_Places, i = 0; owner >= 0 && owner != was && o + PlaceStride <= Best.Count; o += PlaceStride, i++)
+                        if ((int)Best.Get(o + 1) == owner)
+                            name = i;
+                    was = owner;
+                    for (int f = 0; f < BoxStride - 1; f++)
+                        OutBoxes.Add(Boxes.Get(k + f));
+                    OutBoxes.Add(owner >= 0 ? name : owner);
+                }
             }
             else
                 m_Places = 0;

@@ -59,6 +59,7 @@ namespace SaveBatch
             LiftNumberLayoutTests.Run(Check, root);   // 1.1.1: SL-LN
             TrailFeatureLayoutTests.Run(Check, root);   // 1.1 T355c: SL-TF
             SeasonOpenedLayoutTests.Run(Check);   // SL-SO
+            MapAreaLayoutTests.Run(Check, root);   // SL-MA
             TrailSnowLayoutTests.Run(Check, root);
             CoverageLayoutTests.Run(Check, root);
             ConvertedLayoutTests.Run(Check);

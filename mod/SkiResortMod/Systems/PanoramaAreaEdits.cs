@@ -1,5 +1,5 @@
 // PanoramaAreaEdits.cs - the player's changes to the areas of the trail map, and how they live on while lifts and trails come and go. Pure
-// (System and Unity.Mathematics only); nothing here is saved yet.
+// (System and Unity.Mathematics only); MapAreaRows (SkiMapArea.cs) saves it.
 // Without an edit the areas are PanoramaParts' split. The first edit writes down which area each lift belongs to (both ends: a lift can link
 // two areas); from then on that list decides, so a new trail cannot reshuffle areas the player has named. Trails are never written down: a
 // trail goes with the nearest lift of its automatic part. Resolve brings the list up to date and gives the areas to draw.
@@ -23,7 +23,7 @@ namespace SkiResortMod.Systems
             public bool Gone;
         }
 
-        /// <summary>One area: Name null = the automatic name; View -1 = the automatic view, else a step of PanoramaParts.Views.</summary>
+        /// <summary>One area: Name null = the automatic name; View -1 = the automatic view, else a step of Views.</summary>
         public sealed class AreaRow
         {
             public int Id;
@@ -64,6 +64,9 @@ namespace SkiResortMod.Systems
         /// <summary>A name's length in UTF-8 bytes (the saved field's size).</summary>
         public const int NameBytes = 64;
 
+        /// <summary>At most this many areas with a lift, and the directions a view may look (15 degree steps).</summary>
+        public const int MaxParts = 4, Views = 24;
+
         public readonly List<LiftRow> Lifts = new List<LiftRow>();
         public readonly List<AreaRow> Areas = new List<AreaRow>();
 
@@ -101,7 +104,7 @@ namespace SkiResortMod.Systems
             AreaRow row = Areas.Find(a => a.Id == area);
             if (row == null)
                 return false;
-            row.View = ((viewNow + steps) % PanoramaParts.Views + PanoramaParts.Views) % PanoramaParts.Views;
+            row.View = ((viewNow + steps) % Views + Views) % Views;
             return true;
         }
 
@@ -207,7 +210,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>A new lift: where the automatic split finds a part that holds new lifts only, that part is a new area (while there are fewer than
-        /// PanoramaParts.MaxParts with a lift). Every other end joins the area of the nearest station.</summary>
+        /// MaxParts with a lift). Every other end joins the area of the nearest station.</summary>
         private void Join(IReadOnlyList<LiftNow> lifts, int parts, List<int> fresh)
         {
             if (fresh.Count == 0)
@@ -231,7 +234,7 @@ namespace SkiResortMod.Systems
             {
                 int End(int part, float2 at)
                 {
-                    if (!old[part] && made[part] == 0 && live.Count < PanoramaParts.MaxParts)
+                    if (!old[part] && made[part] == 0 && live.Count < MaxParts)
                     {
                         made[part] = next++;
                         live.Add(made[part]);

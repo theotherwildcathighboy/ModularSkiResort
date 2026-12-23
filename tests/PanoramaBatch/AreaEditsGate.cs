@@ -12,7 +12,7 @@ namespace PanoramaBatch
 {
     internal static class AreaEditsGate
     {
-        private sealed class Hill
+        internal sealed class Hill
         {
             public Scene S;
             public Parts.Split Auto;
@@ -51,11 +51,57 @@ namespace PanoramaBatch
             return r;
         }
 
+        /// <summary>PanoramaAreaMap over a scene, as the painting's thread builds it.</summary>
+        internal static PanoramaAreaMap MapOf(Hill h, PanoramaAreaEdits e)
+        {
+            var s = new PanoramaSplit { Parts = h.Auto.Count, Own = h.Auto.Own, Names = h.Auto.NameRows };
+            Field f = h.S.Field();
+            var pts = new List<float2>();
+            var trails = new List<PanoTrail>();
+            foreach (TrailIn t in h.S.Trails)
+            {
+                trails.Add(new PanoTrail { First = pts.Count, Count = t.Pts.Length });
+                pts.AddRange(t.Pts);
+            }
+            var lifts = new List<PanoramaAreaEdits.LiftNow>();
+            var rows = new List<PanoramaAreaEdits.TrailNow>();
+            PanoramaAreaMap.Rows(s, h.Lifts.Select(l => l.Key).ToList(), h.S.Lifts.Select(l => new PanoLift { Base = l.Base, Top = l.Top }).ToList(), trails, pts, p => f.Height(p.x, p.y), lifts, rows);
+            return PanoramaAreaMap.Of(s, e, lifts, rows, (own, n) => Parts.NameAgain(h.S, own, n));
+        }
+
+        private static string NamesOf(PanoramaAreaMap m) => string.Join(", ", m.Areas.Select(a => (a.Name ?? Parts.NameText(a.Auto, a.Number)) + " " + a.Ends));
+
+        private static void Map(Hill h, Action<bool, string, string> check, Action<string> info)
+        {
+            var e = new PanoramaAreaEdits();
+            PanoramaAreaMap auto = MapOf(h, e);
+            check(auto.Areas.Select(a => Parts.NameText(a.Auto, a.Number)).SequenceEqual(h.Auto.Names) && auto.Trail.SequenceEqual(h.Auto.Trail) && auto.Shown == h.Auto.Count && !auto.Edited && auto.PictureOf(2) == 1 && auto.PictureOf(9) == -1,
+                "AE-map", "without an edit the pictures are the split's: " + NamesOf(auto));
+            // the second area's lifts all go to the first: the area stays, without a picture
+            int second = auto.Areas[1].Id;
+            e.Rename(h.Lifts, h.Auto.Count, second, "Pine Ridge");
+            e.SetPicture(h.Lifts, h.Auto.Count, second, false);
+            for (int l = 0; l < h.Lifts.Count; l++)
+                if (auto.LiftBase[l] == 1 || auto.LiftTop[l] == 1)
+                    e.Move(h.Lifts, h.Auto.Count, h.Lifts[l].Key, auto.Areas[0].Id);
+            PanoramaAreaMap one = MapOf(h, e);
+            check(one.Edited && one.Areas.Count == h.Auto.Count && one.Areas[1].Name == "Pine Ridge" && one.Areas[1].PictureOff && one.Areas[1].Ends == 0 && one.PictureOf(second) == -1 && one.Shown == h.Auto.Count - 1 && one.KeyOf(0) != auto.KeyOf(0),
+                "AE-map", "an emptied area keeps its row and has no picture: " + NamesOf(one));
+            // the names go by what is in the areas now, one main area always
+            var none = new PanoramaAreaEdits();
+            none.Move(h.Lifts, h.Auto.Count, h.Lifts[0].Key, auto.Areas[auto.LiftBase[0] == 0 ? 1 : 0].Id);
+            PanoramaAreaMap moved = MapOf(h, none);
+            check(moved.Areas.Count(a => a.Auto == PartName.Main) == 1 && moved.Areas.Select(a => (a.Auto, a.Number)).Distinct().Count() == moved.Areas.Count, "AE-map", "after a moved lift every area has its own name: " + NamesOf(moved));
+            var kept = new PanoramaSplit { Trails = new long[] { 5, 6 }, Lifts = new long[] { 8 }, Own = new float[] { 1, 0, 1, 2 } };
+            check(kept.KeptFor(new long[] { 6, 7, 5 }, new long[] { 9, 8 }).SequenceEqual(new float[] { 0, -1, 1, -1, -1, 1, 2 }), "AE-map", "an earlier split is found again by the keys of its trails and lifts");
+        }
+
         public static void Run(string dataDir, Action<bool, string, string> check, Action<string> info)
         {
             Scene tappan = PartsGate.ReadLines(Path.Combine(dataDir, "parts-tappan.txt"));
             var keys = new Dictionary<LiftIn, long>();
             Hill h = Now(tappan, keys);
+            Map(h, check, info);
             var e = new PanoramaAreaEdits();
             PanoramaAreaEdits.Resolved r = e.Resolve(h.Lifts, h.Trails, h.Auto.Count);
             check(!e.Any && r.Areas.Count == h.Auto.Count && r.Trail.SequenceEqual(h.Auto.Trail) && r.LiftBase.SequenceEqual(h.Auto.LiftBase) && r.LiftTop.SequenceEqual(h.Auto.LiftTop),

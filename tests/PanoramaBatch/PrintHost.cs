@@ -32,6 +32,7 @@ namespace PanoramaBatch
             public float4[] Kept;
             public float[] Ground;
             public List<float2> Icons;
+            public List<PrintClicks.Box> Clicks;
         }
 
         /// <summary>The Old Tappan capture has no buildings: its lodges and its gate, from the city's positions (tests/TrailBatch BaseAreas).</summary>
@@ -211,6 +212,7 @@ namespace PanoramaBatch
                 owners.Add((int)print.OutNames.Get(o) == PrintRules.KindLift ? s.Lifts[(int)print.OutNames.Get(o + 1)].Name : s.Trails[(int)print.OutNames.Get(o + 1)].Name);
             r.Overlaps = PrintGate.Overlaps(print.OutBoxes, Printer.BoxStride, k => k < 0 ? "a base or peak" : owners[k]);
             r.Lines = wk.OvLines;
+            r.Clicks = PrintClicks.Of(Arr(print.OutBoxes), Printer.BoxStride);
             return r;
         }
 

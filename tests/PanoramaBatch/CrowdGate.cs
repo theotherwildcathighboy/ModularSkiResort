@@ -170,6 +170,23 @@ namespace PanoramaBatch
         {
             check(p.Lost.Count == 0, "PR-names", $"{what}: every lift and trail is named or numbered (without: {string.Join(", ", p.Lost)})");
             check(p.Overlaps.Count == 0, "PR-overlap", $"{what}: no label lies on another ({string.Join(", ", p.Overlaps)})");
+            var clicks = p.Clicks.Where(c => c.Owner >= 0).GroupBy(c => c.Owner).ToDictionary(g => g.Key, g => g.ToList());
+            int names = p.Work.OutNames.Count / Printer.NameStride, dead = 0;
+            for (int n = 0; n < names; n++)
+                dead += (int)p.Work.OutNames.Get(n * Printer.NameStride + 2) != PrintRules.SetLost && !clicks.ContainsKey(n) ? 1 : 0;
+            for (int k = 0; k + Printer.BoxStride <= p.Work.OutBoxes.Count; k += Printer.BoxStride)
+            {
+                float2 c = new float2(p.Work.OutBoxes.Get(k), p.Work.OutBoxes.Get(k + 1));
+                int owner = (int)p.Work.OutBoxes.Get(k + 6);
+                if (owner >= 0 && (owner >= names || !clicks[owner].Any(b =>
+                {
+                    math.sincos(math.radians(b.AngleDeg), out float sin, out float cos);
+                    float2 d = c - b.Center;
+                    return math.abs(d.x * cos + d.y * sin) <= b.Half.x + 1f && math.abs(d.y * cos - d.x * sin) <= b.Half.y + 1f;
+                })))
+                    dead++;
+            }
+            check(dead == 0 && clicks.All(g => g.Value.Count <= PrintClicks.ClickParts), "PR-click", $"{what}: every label is clicked where its letters are ({p.Clicks.Count} boxes, {dead} letters outside)");
         }
     }
 }

@@ -10,16 +10,16 @@ using Unity.Mathematics;
 
 namespace SkiResortMod.Systems
 {
-    /// <summary>The automatic part names. The compass ones go by the direction from the main base (the order of BaseName's).</summary>
-    public enum PartName : byte { Main = 0, Upper = 1, Summit = 2, North = 3, Northeast, East, Southeast, South, Southwest, West, Northwest }
+    /// <summary>The automatic part names. The compass ones go by the direction from the main base (the order of BaseName's); Empty: an area whose lifts were all moved out.</summary>
+    public enum PartName : byte { Main = 0, Upper = 1, Summit = 2, North = 3, Northeast, East, Southeast, South, Southwest, West, Northwest, Empty }
 
     public static class PanoramaParts
     {
         /// <summary>At most this many parts; more trails and stations than MaxElements are not split.</summary>
-        public const int MaxParts = 4, MaxElements = 384;
+        public const int MaxParts = PanoramaAreaEdits.MaxParts, MaxElements = 384;
 
         /// <summary>The azimuths a part's view can take (the panorama's own scan steps).</summary>
-        public const int Views = 24;
+        public const int Views = PanoramaAreaEdits.Views;
 
         /// <summary>The drawn scale (px/m in a FramePx square picture) from which a trail reads well: larger is worth nothing more.</summary>
         public const float ReadableScale = 0.55f, FramePx = 1024f;
