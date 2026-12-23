@@ -71,6 +71,8 @@ namespace SkiResortMod.Systems
         public bool FreeTopUp = true;      // the groomer still makes snow up to GroomedTargetDepthM on a groomed trail without guns (the grace)
         public bool GroomLimited;          // only the part [GroomFromM, GroomToM) of the arc gets tonight's pass; false = the whole trail
         public float GroomFromM, GroomToM;
+        public float GroomShare = 1f;      // the part a groomer gets to on each of its nights (0..1): the grooming bill follows it
+        public bool BilledAtBuildings;     // the shed and the pump house carry most of the cost: OperationsPrices.PerHaShare of the charge per hectare is left
         public float GunShare = 1f;        // the share of its guns the pump houses feed (0..1): scales the build and the making area
         public float WantAreaM2;           // the area the guns would have made snow on in the last pass with full pumps (the pump queue reads it)
 
@@ -868,7 +870,9 @@ namespace SkiResortMod.Systems
         /// <summary>The trail's monthly upkeep by feature, the 1.0.x rules on the segment areas (sum of segment area x rate): a piste
         /// through PisteUpkeep (snowmaking on the area its guns make snow on now, grooming and lights on the cold area in the gun season,
         /// the grooming step scaled by the plan), a cat track through TrackUpkeep (its plan area while its guns can run and are on, the
-        /// making share of it). Natural and unknown: zero.</summary>
+        /// making share of it). Natural and unknown: zero. Grooming follows the part really groomed (GroomShare) and snowmaking the part
+        /// really fed (MakingAreaM2 holds GunShare). Once the shed and the pump house are needed, they carry most of both; a cat track is
+        /// groomed without a shed and pays its grooming in full.</summary>
         public static RunUpkeep Upkeep(TrailSnowModel m, bool gunSeason)
         {
             RunFeatures f = m.Features;
@@ -880,21 +884,25 @@ namespace SkiResortMod.Systems
                 bool canRun = gunSeason && m.ColdAreaM2 > 0f;
                 float share = plan > 0f ? m.MakingAreaM2 / plan : 0f;
                 RunUpkeep t = SkiRunUpkeepRates.TrackUpkeep(f, plan, canRun, f.Snowmaking, share);
-                return ScaleGrooming(t, GroomBillFactor(PlanOf(m.TrailFlags)));
+                return Scale(t, GroomBillFactor(PlanOf(m.TrailFlags)), 1f, SnowRate(m));
             }
             float making = math.min(m.MakingAreaM2, plan) / 10000f;
             float cold = math.min(m.ColdAreaM2, plan) / 10000f;
             float snowHa = f.Snowmaking ? making * SnowmakingBilledShare : cold;
             RunUpkeep u = SkiRunUpkeepRates.PisteUpkeep(f, snowHa, cold);
-            return ScaleGrooming(u, GroomBillFactor(PlanOf(m.TrailFlags)));
+            float groomed = m.GroomShare > 0f ? math.min(m.GroomShare, 1f) : 0f;   // NaN bills nothing (math.saturate makes it 1)
+            return Scale(u, GroomBillFactor(PlanOf(m.TrailFlags)) * groomed, SnowRate(m), SnowRate(m));
         }
 
-        private static RunUpkeep ScaleGrooming(RunUpkeep u, float factor)
+        /// <summary>The part of the charge per hectare the trail still pays.</summary>
+        private static float SnowRate(TrailSnowModel m) => m.BilledAtBuildings ? OperationsPrices.PerHaShare : 1f;
+
+        /// <summary><paramref name="groomed"/> scales the groomed hectares, the two rates only the money.</summary>
+        private static RunUpkeep Scale(RunUpkeep u, float groomed, float groomRate, float snowRate)
         {
-            if (factor >= 1f)
-                return u;
-            u.GroomedHa *= factor;
-            u.Grooming *= factor;
+            u.GroomedHa *= groomed;
+            u.Grooming *= groomed * groomRate;
+            u.Snowmaking *= snowRate;
             return u;
         }
 

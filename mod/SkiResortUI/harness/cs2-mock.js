@@ -152,6 +152,15 @@
     editParkFeatures: () => { const d = get("drawRun"); if (d) set("drawRun", Object.assign({}, d, { active: !(d.active && d.park), park: !(d.active && d.park) })); },
     parkAutoLine: (run) => set("runs", (get("runs") || []).map((r) => (r.entity && run && r.entity.index === run.index ? Object.assign({}, r, { park: true, parkSize: Math.max(r.parkSize, 2), parkFeatures: r.parkFeatures + 4, parkStanding: r.parkStanding + 4, parkUpkeep: r.parkUpkeep + 280 }) : r))),
     parkClear: (run) => set("runs", (get("runs") || []).map((r) => (r.entity && run && r.entity.index === run.index ? Object.assign({}, r, { parkSize: 0, parkFeatures: 0, parkStanding: 0, parkUpkeep: 0 }) : r))),
+    // contract 113: a groomer or a pump more or less (the price stays C#'s), a trail moved in the snowmaking order, the notice closed
+    operationsUnits: (b, buy) => set("buildings", (get("buildings") || []).map((r) => (r.building.index === b.index ? Object.assign({}, r, { units: Math.min(4, Math.max(1, r.units + (buy ? 1 : -1))) }) : r))),
+    snowOrderMove: (trail, up) => { const o = get("operations"); if (o) set("operations", Object.assign({}, o, { areas: o.areas.map((a) => {
+      const i = a.order.findIndex((e) => e.index === trail.index), j = i + (up ? -1 : 1);
+      if (i < 0 || j < 0 || j >= a.order.length) return a;
+      const order = a.order.slice(); order[i] = a.order[j]; order[j] = a.order[i];
+      return Object.assign({}, a, { order });
+    }) })); },
+    operationsNoticeClose: () => { const o = get("operations"); if (o) set("operations", Object.assign({}, o, { notice: false })); },
     trailMapOpen: (open) => { const g = get("trailMap"); if (g) set("trailMap", Object.assign({}, g, { open: !!open })); },
     // The painted view of the harness (scenarios.js SkiPanoramaView): the large resort for a map with areas, else Ash Flat. A failed image turns
     // the painted view off for the session, as C# does.

@@ -24,8 +24,11 @@ namespace SkiResortMod.Systems
         /// <summary>One ski area's sheds and pump houses.</summary>
         internal struct AreaAnswer
         {
-            public int Sheds, Groomers, PumpHouses, Pumps;
-            public float GroomNeedHa, GroomDoneHa;                 // per night
+            public int Sheds, Groomers, PumpHouses, Pumps;         // the working ones
+            public int ShedsOff, PumpHousesOff;                    // switched off or without power
+            public float GroomNeedHa, GroomDoneHa;                 // per night, a trail that skips nights counted at its share of nights
+            public float TonightHa;                                // what the groomers do tonight
+            public int TonightTrails, TonightMissed;               // tonight's trails groomed in full, and the others whose turn it is
             public float PumpCapacityHa, PumpWantHa, PumpFedHa;    // at the last pass (0 during the grace: nothing is measured then)
             public float PumpAirC;                                 // the air the pumps work in (NaN = no gun trail; 0 during the grace)
         }
@@ -109,6 +112,36 @@ namespace SkiResortMod.Systems
             return m_UnitVersion;
         }
 
+        /// <summary>One placed shed or pump house, for the hub's rows and the Buildings cost.</summary>
+        internal struct UnitAnswer
+        {
+            public Entity Building, Gate;
+            public bool Shed, On, Destroyed;
+            public int Count;
+        }
+
+        /// <summary>Every placed shed and pump house, the destroyed ones too (also during the grace). Reads the buildings again: poll it.</summary>
+        internal int Units(List<UnitAnswer> into)
+        {
+            into.Clear();
+            if (!m_Game || m_Disabled)
+                return m_UnitVersion;
+            try
+            {
+                ReadBuildings();
+            }
+            catch (Exception ex)
+            {
+                Fail(ex);
+                return m_UnitVersion;
+            }
+            foreach (Unit u in m_Units)
+                into.Add(new UnitAnswer { Building = u.Building, Gate = u.Gate, Shed = u.Shed, On = u.On, Count = u.Count });
+            foreach (Unit u in m_Ruins)
+                into.Add(new UnitAnswer { Building = u.Building, Gate = u.Gate, Shed = u.Shed, Destroyed = true, Count = u.Count });
+            return m_UnitVersion;
+        }
+
         /// <summary>Every trail has its rating: a plan is tonight's plan. False just after a load.</summary>
         internal bool Rated => m_Rated;
 
@@ -146,22 +179,62 @@ namespace SkiResortMod.Systems
             return true;
         }
 
-        /// <summary>A gun trail's water at the last pass: the part of its guns that has it, and its place in the queue (0 = first). False
-        /// during the grace and for a trail without guns.</summary>
-        internal bool TryPump(Entity trail, out float share, out int place)
+        /// <summary>Why a trail that is due is not groomed in full, and the part that is (percent). None: it is, or nothing limits it, or no
+        /// plan holds it yet.</summary>
+        internal RunGroomWhy GroomWhyOf(Entity trail, out int pct)
         {
-            share = 1f;
-            place = -1;
+            pct = 100;
+            if (!m_Rated || !TryGroom(trail, out GroomAnswer g) || !g.Limited || g.IntervalDays <= 0)
+                return RunGroomWhy.None;
+            Area a = m_Facts[trail].Area;
+            RunGroomWhy why = HubRules.GroomWhyOf(a.Sheds.Count, a.ShedsOff, g.Share);
+            pct = why == RunGroomWhy.None ? 100 : why == RunGroomWhy.Partly ? math.clamp((int)math.round(g.Share * 100f), 1, 99) : 0;
+            return why;
+        }
+
+        /// <summary>What the pump houses do for a trail with snow guns, from its model's last pass. <paramref name="place"/>: 1 = the next one
+        /// to get a pump, 0 = it does not wait.</summary>
+        internal PumpSupply PumpSupplyOf(Entity trail, TrailSnowModel model, out int place)
+        {
+            place = 0;
             if (!InForce || !m_Facts.TryGetValue(trail, out TrailFacts t))
-                return false;
-            int i = t.Area.GunTrails.IndexOf(trail);
-            if (i < 0)
-                return false;
-            var shares = new float[t.Area.Queue.Count];
-            SnowCapacityRules.Assign(t.Area.Queue, t.Area.CapacityM2, shares);
-            share = shares[i];
-            place = Array.IndexOf(SnowCapacityRules.QueueOf(t.Area.Queue), i);
-            return true;
+                return PumpSupply.Enough;
+            Area a = t.Area;
+            PumpSupply supply = HubRules.PumpSupplyOf(a.PumpHouses, a.PumpHousesOff, model.WantAreaM2 > 0f, model.GunShare);
+            int i = supply == PumpSupply.Short ? a.GunTrails.IndexOf(trail) : -1;
+            if (i >= 0)
+                place = a.Waits[i];
+            return supply;
+        }
+
+        /// <summary>The trails with snow guns of a ski area in the player's order (also during the grace).</summary>
+        internal void SnowOrder(Entity gate, List<Entity> into)
+        {
+            into.Clear();
+            if (!Ready() || !m_Areas.TryGetValue(gate, out Area a))
+                return;
+            List<PumpTrail> guns = GunTrailsOf(a, out List<Entity> of);
+            foreach (int i in SnowCapacityRules.OrderOf(guns))
+                into.Add(of[i]);
+        }
+
+        /// <summary>An area's trails with snow guns, by its facts alone (no snow model).</summary>
+        private List<PumpTrail> GunTrailsOf(Area a, out List<Entity> of)
+        {
+            var guns = new List<PumpTrail>();
+            of = new List<Entity>();
+            foreach (KeyValuePair<Entity, TrailFacts> kv in m_Facts)
+            {
+                TrailFacts t = kv.Value;
+                if (!t.Guns || t.Area != a)
+                    continue;
+                of.Add(kv.Key);
+                guns.Add(new PumpTrail
+                {
+                    Id = kv.Key.Index, AreaM2 = t.AreaM2, CatTrack = t.CatTrack, Lift = t.Lift, Band = t.Band, Grade = t.Grade, Start = t.Start, Rank = t.Rank,
+                });
+            }
+            return guns;
         }
 
         /// <summary>A ski area's numbers (its Welcome Sign; Null = what belongs to none). Also during the grace: what the buildings would do.</summary>
@@ -175,6 +248,20 @@ namespace SkiResortMod.Systems
                 answer.Groomers += u.Count;
             answer.PumpHouses = a.PumpHouses;
             answer.Pumps = a.Pumps;
+            answer.ShedsOff = a.ShedsOff;
+            answer.PumpHousesOff = a.PumpHousesOff;
+            int night = Tonight();
+            foreach (int t in a.Net.Order)
+            {
+                if (!a.Net.DueOn(t, night))
+                    continue;
+                float share = a.Plan.Share[a.Net.InputOf[t]];
+                answer.TonightHa += share * a.Net.Trails[t].AreaM2 / 10000f;
+                if (HubRules.GroomedInFull(share))
+                    answer.TonightTrails++;
+                else
+                    answer.TonightMissed++;
+            }
             answer.GroomNeedHa = a.Plan.NeedHa;
             answer.GroomDoneHa = a.Plan.DoneHa;
             answer.PumpCapacityHa = a.CapacityM2 / 10000f;
@@ -233,20 +320,8 @@ namespace SkiResortMod.Systems
                 return m_Look;
             }
             Show(key);
-            var guns = new List<PumpTrail>();
-            var of = new List<Entity>();
-            foreach (TrailSystem.Entry t in m_Trails.Trails())
-            {
-                RunFeatures f = TrailRules.FeaturesOf(t.Trail.m_Kind, t.Trail.m_Flags);
-                if (!f.Snowmaking || !m_Facts.TryGetValue(t.Entity, out TrailFacts facts) || facts.Area != a)
-                    continue;
-                of.Add(t.Entity);
-                guns.Add(new PumpTrail
-                {
-                    Id = t.Entity.Index, AreaM2 = TrailRules.AreaM2(t.Shape), CatTrack = f.IsCatTrack, Lift = facts.Lift, Band = facts.Band, Grade = facts.Grade, Start = facts.Start,
-                });
-            }
-            CoverageLook[] water = SnowCapacityRules.Look(guns, a.Pumps, own >= 0 ? m_Units[own].Count : 0);
+            List<PumpTrail> guns = GunTrailsOf(a, out List<Entity> of);
+            CoverageLook[] water = SnowCapacityRules.Look(guns, a.Pumps, own >= 0 && m_Units[own].On ? m_Units[own].Count : 0);   // a.Pumps holds the working ones
             for (int i = 0; i < water.Length; i++)
                 m_Look[of[i]] = water[i];
             return m_Look;

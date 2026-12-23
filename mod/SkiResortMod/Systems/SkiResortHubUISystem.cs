@@ -43,7 +43,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The contract number (bindings.ts HUB_CONTRACT). Bump both together whenever a binding, trigger, field or meaning
         /// changes (Engine notes: Near HubContract lists what each number appended).</summary>
-        public const int HubContract = 112;   // Engine notes: EngineNotes/SkiResortHubUISystem.md (Near HubContract) lists what each number appended
+        public const int HubContract = 113;   // Engine notes: EngineNotes/SkiResortHubUISystem.md (Near HubContract) lists what each number appended
 
         /// <summary>The `contract` value the UI reads as "C# absent" (bindings.ts CONTRACT_ABSENT). Pushed after the one-shot "!!!"
         /// until the next load: the UI then shows its "not connected" notice instead of launchers that do nothing.</summary>
@@ -585,6 +585,7 @@ namespace SkiResortMod.Systems
             EditLift, SetTrailClosed,        // the lift row's Edit (Entity2 = the top, may be Null), the trail's Closed (Bool)
             PlaceSign,                       // the Signs dock (Text = the kind id, "" = stop; SkiResortHubUISystem.Signs.cs)
             JoinLooseEnd,                    // the trail row's Connect button (TrailSystem.RequestJoinLooseEnds)
+            OperationsUnits, SnowOrderMove, OperationsNoticeClose,   // SkiResortHubUISystem.Operations.cs (Bool = buy, up)
         }
 
         private struct Request
@@ -930,6 +931,8 @@ namespace SkiResortMod.Systems
             InitBuildings();
             AddBinding(m_WorldPickBinding = new ValueBinding<HubWorldPick>(Group, "worldPick", default));   // not a panel binding (HubRoot, .WorldPick.cs)
             AddBinding(m_SignToolBinding = new ValueBinding<HubSignTool>(Group, "signTool", default));   // panel binding, no Demand (.Signs.cs)
+            m_Operations = World.GetOrCreateSystemManaged<SkiOperationsSystem>();
+            AddBinding(m_OpsBinding = new RawValueBinding(Group, "operations", GuardWriter("operations", WriteOperations)));   // panel binding, no Demand (.Operations.cs)
 
             // Triggers (UI → C#): bindings.ts TRIGGER.
             AddBinding(new TriggerBinding(Group, "toggleHub", OnToggleHub));
@@ -950,6 +953,9 @@ namespace SkiResortMod.Systems
             AddBinding(new TriggerBinding(Group, "convertRun", OnConvertRun));
             AddBinding(new TriggerBinding(Group, "convertKeep", OnConvertKeep));
             AddBinding(new TriggerBinding(Group, "convertUndo", OnConvertUndo));
+            AddBinding(new TriggerBinding<Entity, bool>(Group, "operationsUnits", OnOperationsUnits));   // grooming sheds and pump houses
+            AddBinding(new TriggerBinding<Entity, bool>(Group, "snowOrderMove", OnSnowOrderMove));
+            AddBinding(new TriggerBinding(Group, "operationsNoticeClose", OnOperationsNoticeClose));
             AddBinding(new TriggerBinding(Group, "gladeToggle", OnGladeToggle));
             AddBinding(new TriggerBinding<int>(Group, "gladeSetLevel", OnGladeSetLevel));
             AddBinding(new TriggerBinding<bool>(Group, "gladeSetTreeLine", OnGladeSetTreeLine));
@@ -1052,6 +1058,7 @@ namespace SkiResortMod.Systems
                 m_LodgeParkingPush.Reset();
                 ResetLodgeSeats();
                 ResetBuildings();
+                m_OpsWasActive = false;
                 m_MergedPush.Reset();
                 ResetMergeCard();
                 ResetSnowCard();
@@ -1451,6 +1458,8 @@ namespace SkiResortMod.Systems
                 case RequestKind.EditLift:        // the row id (its second argument may be Null, checked in Apply)
                 case RequestKind.SetTrailClosed:
                 case RequestKind.JoinLooseEnd:
+                case RequestKind.OperationsUnits:
+                case RequestKind.SnowOrderMove:
                     return true;
                 case RequestKind.SelectResort:
                     return entity != Entity.Null;
@@ -1625,6 +1634,11 @@ namespace SkiResortMod.Systems
                 case RequestKind.ConvertKeep:
                 case RequestKind.ConvertUndo:
                     ApplyConvert(r);
+                    break;
+                case RequestKind.OperationsUnits:
+                case RequestKind.SnowOrderMove:
+                case RequestKind.OperationsNoticeClose:
+                    ApplyOperations(r);
                     break;
                 case RequestKind.SetTicketPrice:
                     ApplyTicketPrice(r.Int, r.Source);
@@ -2630,6 +2644,7 @@ namespace SkiResortMod.Systems
                 case "sync": return m_SyncBinding;
                 case "liftRiders": return m_LiftRidersBinding;
                 case "convert": return m_ConvertBinding;
+                case "operations": return m_OpsBinding;
                 case "trailMap": return m_TrailMapBinding;
                 case "skiDay": return m_SkiDayBinding;
                 case "residentSkiers": return m_ResidentSkiersBinding;
@@ -2959,6 +2974,8 @@ namespace SkiResortMod.Systems
                     what = "station";
                 else if (m_PrefabCatalog.IsUpgradeBuilding(prefabRef.m_Prefab))   // The school, a patrol hut
                     what = "upgrade building";
+                else if (m_PrefabCatalog.OperationsPrefabSet.Contains(prefabRef.m_Prefab))
+                    what = "grooming shed or pump house";
                 else if (EntityManager.HasComponent<SkiMergedLodge>(building))   // the Merged buildings fold
                     what = "merged building";
             }
@@ -3380,6 +3397,7 @@ namespace SkiResortMod.Systems
             PushMergeOverlay();
             PushSync();
             PushConvert();   // also opens the hub once at a load with old runs waiting
+            PushOperations();
             PushLiftRiders();   // after the lifts push (it reads the same stats rows)
             PushTrailMap();     // while open and observed
             PushSkiDay();       // the day ledger and the resident scan, while observed
@@ -4419,6 +4437,14 @@ namespace SkiResortMod.Systems
                 writer.Write(r.SnowDepthCm);
                 writer.PropertyName("gunWhy");        // HubRules RunGunWhy
                 writer.Write(r.GunWhy);
+                writer.PropertyName("gunPct");        // the part of its guns that has water while they make snow, else 0
+                writer.Write(r.GunPct);
+                writer.PropertyName("gunPlace");      // its place among the trails that wait for a pump, 0 = it does not wait
+                writer.Write(r.GunPlace);
+                writer.PropertyName("groomWhy");      // HubRules RunGroomWhy
+                writer.Write(r.GroomWhy);
+                writer.PropertyName("groomPct");      // the part of it a groomer gets to on its nights
+                writer.Write(r.GroomPct);
                 writer.PropertyName("snowGap");       // RunSnowGap
                 writer.Write(r.SnowGap);
                 writer.PropertyName("runEnd");        // RunEnd, where the skiers' run graph says its end leads

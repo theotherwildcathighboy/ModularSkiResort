@@ -3,7 +3,7 @@
 ## Order and rows
 
 The list holds every building of the shown ski area, or of no area in the Not linked view. C# sends the order: our lodges, merged
-lodges, the school, patrol huts and HQs, and the bus depot (`BuildingRow`, buildings$).
+lodges, the school, patrol huts and HQs, the bus depot, grooming sheds and pump houses (`BuildingRow`, buildings$).
 
 A row shows the building's card (a merged building has the merge glyph card), its name and one state word in a fixed-width cell. The
 name is the player's name, else the building word, numbered while the area has two of that building. A merged building keeps its own
@@ -19,3 +19,15 @@ A row with facts is a fold (folds$ "buildings", one id per building, independent
 - Merged building: Lodge tier, Status (MERGE_STATE) and Monthly fee.
 - School, patrol and depot: no fold. Their numbers are in vanilla's info panel. The area's patrol share is on the Attraction view's
   Mountain fold.
+- Grooming shed and pump house (Operations.tsx `OperationsFold`): the fold is the building's panel. How many groomers or pumps it has, buy
+  and sell one with the price on the button, its work, its upkeep. The work lines are the ski area's, because its buildings of one kind work
+  together; with two or more the tooltip says so. During the free season the work lines give way to "Needed from <month>". A destroyed
+  building has no fold.
+
+During the free season the panel shows its notice line above the Attraction, Trails and Buildings views (HubPanel `noticeShown`).
+
+## The snowmaking order
+
+The last fold (`SnowOrderFold`) lists the trails with snow guns of the ski area in the player's order, each with one word for its guns now
+and two buttons that move it. It shows while the area has a pump house (on or off) and two or more such trails. Its rows are flat, so the
+view pager splits a long list. The whole reason is in the row's tooltip, the same line as in the Trails view (`RunList.gunLineOf`).

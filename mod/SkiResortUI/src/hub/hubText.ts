@@ -350,7 +350,6 @@ export const HUB_LOC = {
   mountainLifts: ["SkiResort.Hub.MOUNTAIN[Lifts]", "Lifts"],
   mountainTipLifts: ["SkiResort.Hub.MOUNTAIN_TIP[Lifts]", "Complete lifts, by type."],
   mountainCapacity: ["SkiResort.Hub.MOUNTAIN[Capacity]", "Uphill capacity"],
-  mountainTipCapacity: ["SkiResort.Hub.MOUNTAIN_TIP[Capacity]", "All complete lifts together, open or closed."],
   mountainSnowmaking: ["SkiResort.Hub.MOUNTAIN[Snowmaking]", "Snowmaking"],
   mountainNight: ["SkiResort.Hub.MOUNTAIN[Night]", "Lit trails"],
   mountainTipSnow: ["SkiResort.Hub.MOUNTAIN_TIP[Snow]", "Share of the trail area with enough snow to ski. Opening a trail takes deeper snow than keeping it open."],
@@ -389,9 +388,15 @@ export const HUB_LOC = {
   runGunsSeason: ["SkiResort.Hub.RUN_GUNS[OutOfSeason]", "Snow guns off: out of season"],
   runGunsWaiting: ["SkiResort.Hub.RUN_GUNS[Waiting]", "Snow guns: off until the trail's snow is first read"],
   runGunsHeld: ["SkiResort.Hub.RUN_GUNS[Held]", "Snow guns off: too warm, but the made snow still holds"],
+  runGunsNoHouse: ["SkiResort.Hub.RUN_GUNS[NoPumpHouse]", "Snow guns off: no pump house in this ski area"],
+  runGunsHouseOff: ["SkiResort.Hub.RUN_GUNS[PumpHouseOff]", "Snow guns off: the pump house is deactivated"],
   /* a row toggle that is on but idle off-season (RunList rowToggles) */
   runLightsSeason: ["SkiResort.Hub.RUN_LIGHTS[OutOfSeason]", "Lights off: out of season"],
   runGroomedSeason: ["SkiResort.Hub.RUN_GROOMED[OutOfSeason]", "No grooming: out of season"],
+  /* the trail's groomer line by RUN_GROOM_WHY (the partly line is in HUB_FMT) */
+  runGroomNoShed: ["SkiResort.Hub.RUN_GROOMED[NoShed]", "Not groomed: no grooming shed in this ski area"],
+  runGroomShedOff: ["SkiResort.Hub.RUN_GROOMED[ShedOff]", "Not groomed: the grooming shed is deactivated"],
+  runGroomNoGroomer: ["SkiResort.Hub.RUN_GROOMED[NoGroomer]", "Not groomed: no groomer free"],
   runOpenGating: ["SkiResort.Hub.RUN_OPEN_GATING", "Counts as open: Snow & season gating is off in Options."],
   runOpenNone: ["SkiResort.Hub.RUN_OPEN_NONE", "Not linked: no open or closed state."],
   /* a closed trail in the calendar's closed season (seasonHint ClosedForSummer): no share or morning check applies (RunList trailState) */
@@ -494,7 +499,8 @@ export const HUB_LOC = {
   // a complete, powered lift in a ski area with no counted run
   liftCostReducedNoOpenRun: ["SkiResort.Hub.LIFT_COST_REDUCED[NoOpenRun]", "Quarter upkeep: no open trail"],
   liftsTotalLength: ["SkiResort.Hub.LIFTS_TOTAL_LENGTH", "Total lift length"],
-  liftsTotalCapacity: ["SkiResort.Hub.LIFTS_TOTAL_CAPACITY", "Capacity, all lifts"],
+  liftsTotalCapacity: ["SkiResort.Hub.LIFTS_TOTAL_CAPACITY", "Capacity, running lifts"],
+  liftsRatedCapacity: ["SkiResort.Hub.LIFTS_TOTAL_CAPACITY_RATED", "All complete lifts"],
   liftSections: ["SkiResort.Hub.LIFT_SECTIONS", "Sections"],
   liftTowers: ["SkiResort.Hub.LIFT_TOWERS", "Towers"],
   liftChairs: ["SkiResort.Hub.LIFT_CHAIRS", "Chairs"],
@@ -700,6 +706,28 @@ export const HUB_LOC = {
   buildingsRowSeats: ["SkiResort.Hub.BUILDINGS_ROW[Seats]", "Seats"],
   buildingsTipClosed: ["SkiResort.Hub.BUILDINGS_TIP[Closed]", "The resort closes it in the off-season."],
   buildingsUnlinked: ["SkiResort.Hub.BUILDINGS_UNLINKED", "These buildings belong to no ski area and count for none."],
+  /* the grooming shed and pump house folds and the snowmaking order (BuildingsView) */
+  opsGroomers: ["SkiResort.Hub.OPERATIONS[Groomers]", "Groomers"],
+  opsPumps: ["SkiResort.Hub.OPERATIONS[Pumps]", "Pumps"],
+  opsTonight: ["SkiResort.Hub.OPERATIONS[Tonight]", "Grooming tonight"],
+  opsTrails: ["SkiResort.Hub.OPERATIONS[Trails]", "Trails groomed tonight"],
+  opsMissed: ["SkiResort.Hub.OPERATIONS[Missed]", "Trails missed tonight"],
+  opsSnowNow: ["SkiResort.Hub.OPERATIONS[SnowNow]", "Making snow now"],
+  opsNeeded: ["SkiResort.Hub.OPERATIONS[Needed]", "Needed from"],
+  opsAreaTip: ["SkiResort.Hub.OPERATIONS_TIP[Area]", "All working grooming sheds of this ski area together."],
+  opsAreaPumpTip: ["SkiResort.Hub.OPERATIONS_TIP[AreaPumps]", "All working pump houses of this ski area together."],
+  opsMissedLever: ["SkiResort.Hub.OPERATIONS_TIP[Missed]", "To groom every trail, add a groomer."],
+  opsPumpLever: ["SkiResort.Hub.OPERATIONS_TIP[Pumps]", "To open sooner, add a pump."],
+  opsOrder: ["SkiResort.Hub.OPERATIONS[Order]", "Snowmaking order"],
+  opsOrderNote: ["SkiResort.Hub.OPERATIONS[OrderNote]", "A trail short of its opening depth gets snow before every other trail."],
+  opsUp: ["SkiResort.Hub.OPERATIONS[Up]", "Earlier"],
+  opsDown: ["SkiResort.Hub.OPERATIONS[Down]", "Later"],
+  opsWordMaking: ["SkiResort.Hub.OPERATIONS_WORD[Making]", "Making snow"],
+  opsWordWaiting: ["SkiResort.Hub.OPERATIONS_WORD[Waiting]", "Waiting"],
+  opsWordDone: ["SkiResort.Hub.OPERATIONS_WORD[Done]", "Deep enough"],
+  opsWordWarm: ["SkiResort.Hub.OPERATIONS_WORD[Warm]", "Too warm"],
+  opsWordOff: ["SkiResort.Hub.OPERATIONS_WORD[Off]", "Off"],
+  opsNoticeClose: ["SkiResort.Hub.OPERATIONS_NOTICE[Close]", "Dismiss"],
   historyScopeArea: ["SkiResort.Hub.HISTORY[ScopeArea]", "This ski area"],
   historyScopeCity: ["SkiResort.Hub.HISTORY[ScopeCity]", "Whole city"],
   historyTipScope: ["SkiResort.Hub.HISTORY_TIP[Scope]", "Whole city adds every ski area that exists now. A deleted one takes its history with it. No attraction line: each area has its own."],
@@ -1613,6 +1641,9 @@ export const HUB_FMT = {
   runThin: ["SkiResort.Hub.RUN_SNOW_FMT[Thin]", "Too thin to ski: {M} in {N} stretches"],
   runThinOne: ["SkiResort.Hub.RUN_SNOW_FMT[ThinOne]", "Too thin to ski: {M} in one stretch"],
   runIcy: ["SkiResort.Hub.RUN_SNOW_FMT[Icy]", "Icy: {M}"],
+  runGunsNoPump: ["SkiResort.Hub.RUN_GUNS[NoPump]", "Snow guns off: no pump free, number {N} in line"],
+  runGunsPart: ["SkiResort.Hub.RUN_GUNS[Part]", "Snow guns: making snow on {PCT} of the trail"],
+  runGroomPart: ["SkiResort.Hub.RUN_GROOMED[Part]", "{PCT} of the trail groomed: no groomer free for the rest"],
   liftLastRide: ["SkiResort.Hub.LIFT_FMT[LastRide]", "Last ride {TIME}"],
   /* The lift row's clock while it takes riders (its posted last ride) and while it is closed for the night before any ride */
   liftOpens: ["SkiResort.Hub.LIFT_FMT[Opens]", "Opens {TIME}"],
@@ -1668,6 +1699,15 @@ export const HUB_FMT = {
   nextLodge: ["SkiResort.Hub.NEXT[Lodge]", "To get ski-day guests, build a lodge within {DIST} of the trails."],
   /* a merged building out of its area's reach (buildingRules.buildingStateTip "tooFar"); {DIST} = hubRules.SLOPESIDE_M in the player's unit */
   buildingsTipTooFar: ["SkiResort.Hub.BUILDINGS_TIP[TooFar]", "It counts only within {DIST} of the trails and lifts."],
+  /* the grooming shed and pump house folds; the notice at the top of the panel ({MONTH} = monthName(operations.startMonth)) */
+  opsCount: ["SkiResort.Hub.OPERATIONS_FMT[Count]", "{N} of {MAX}"],
+  opsBuy: ["SkiResort.Hub.OPERATIONS_FMT[Buy]", "Buy one: {COST}"],
+  opsSell: ["SkiResort.Hub.OPERATIONS_FMT[Sell]", "Sell one: {COST}"],
+  opsGroomerTip: ["SkiResort.Hub.OPERATIONS_FMT[GroomerTip]", "A groomer does about {AREA} a night, less on trails far from the shed. Upkeep {COST}."],
+  opsPumpTip: ["SkiResort.Hub.OPERATIONS_FMT[PumpTip]", "A pump feeds the guns of {AREA} at {TEMP}. Upkeep {COST}."],
+  opsPumpEach: ["SkiResort.Hub.OPERATIONS_FMT[PumpEach]", "One pump at {TEMP}"],
+  opsColdTip: ["SkiResort.Hub.OPERATIONS_FMT[ColdTip]", "Colder air makes more snow: {WARM} a pump at {WARMTEMP}, {COLD} at {COLDTEMP} and colder."],
+  opsNotice: ["SkiResort.Hub.OPERATIONS_NOTICE[Text]", "From next season ({MONTH}), grooming needs a grooming shed and snowmaking a pump house."],
   /* the rule distances in the player's length unit (hubRules SLOPESIDE_M, RULE_DIST_M; test-hub-rules T-units.3 / .4). {DIST} = the
    * one distance; {PARK} / {WALK}, {LIFT} / {TRAIL} where a text names two. Moved here from HUB_LOC (an entry with a placeholder lives in
    * HUB_FMT only). */

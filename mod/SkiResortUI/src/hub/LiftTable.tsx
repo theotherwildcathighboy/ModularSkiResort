@@ -11,14 +11,15 @@ import { memo } from "react";
 import { Unit } from "cs2/l10n";
 import { LocalizedFraction } from "../cs2shim";
 import { LIFT_FEED, LIFT_STATE, LIFT_STATUS } from "../bindings";
-import type { LiftRow, ProblemRow } from "../bindings";
+import type { LiftRow, ProblemRow, ResortRow } from "../bindings";
 import type { LocEntry, Translate } from "../l10n";
-import { liftClock, liftCostReason, liftKey, liftLine2Shown, liftRowClosing, liftRowMark, liftRowShown, sameFields } from "./hubRules";
+import { areaCapacityShown, capacityInRiders, liftClock, liftCostReason, liftKey, liftLine2Shown, liftRowClosing, liftRowMark, liftRowShown, sameFields } from "./hubRules";
 import type { LiftCostReason } from "./hubRules";
 import { ProblemText as LiftFactText } from "./StatusBlock";
 import { HUB_FMT, HUB_LOC, LIFT_ROW_DEBRIS, LIFT_ROW_STORM, LIFT_TYPE, liftStatusEntry } from "./hubText";
 import { clockText } from "./trailMapRules";
-import { HalfDot, LocText, Num, RowShell, StableWidth, TipLines, cx, numArg, speedArg, useTwelveHour, useUnits } from "./parts";
+import { HalfDot, InfoLine, LocText, Num, RowShell, StableWidth, TipLines, cx, numArg, speedArg, useTwelveHour, useUnits } from "./parts";
+import type { TipLine } from "./parts";
 import { RenameField } from "./RenameField";
 import styles from "./hub.module.scss";
 
@@ -29,6 +30,23 @@ export const ALIGN_TOLERANCE_DEG = 0.5;
 /** Row identity of a lift: (entity, top), the key focusLift sends */
 export function liftId(row: LiftRow): string {
   return liftKey(row.entity, row.top);
+}
+
+/** The uphill capacity of an area: the lifts that take riders. One line for the Overview's Mountain facts and the Lifts view, so both say the same number. The
+ *  rated sum of every complete lift is a row of its tooltip. */
+export function CapacityLine({ row, lifts, summer, t, more }: {
+  row: ResortRow | null | undefined; lifts: readonly LiftRow[]; summer: boolean; t: Translate; more?: TipLine;
+}): JSX.Element {
+  const capacity = areaCapacityShown(row ? row.capacityPerHour : null, lifts);
+  const rated = row && Number.isFinite(row.ratedPerHour) && row.ratedPerHour >= 0 ? Math.round(row.ratedPerHour) : -1;
+  const riders = capacityInRiders(lifts, summer);   // a summer total of trams only reads riders/h
+  const value = (n: number): JSX.Element | string => (n < 0 ? "–"
+    : riders ? <LocText entry={HUB_FMT.capacityValueRiders} args={{ CAP: numArg(n, Unit.Integer) }} />
+      : <LocText entry={HUB_FMT.capacityValue} args={{ CAP: numArg(n, Unit.Integer) }} />);
+  return (
+    <InfoLine label={t(HUB_LOC.liftsTotalCapacity)} value={value(capacity)}
+      tip={<TipLines lines={[t(HUB_LOC.liftsTotalCapacityTip), { label: t(HUB_LOC.liftsRatedCapacity), value: value(rated) }, more]} />} />
+  );
 }
 
 /** Line 2 as ONE text node (one <LocText> per variant: gate R13) */

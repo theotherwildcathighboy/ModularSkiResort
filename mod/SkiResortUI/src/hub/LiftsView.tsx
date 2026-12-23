@@ -15,15 +15,15 @@ import { LIFT_FEED, LIFT_STATUS, NULL_ENTITY, SEASON_HINT, entityId, hubTriggers
 import type { LiftRiderCount, LiftRidersState, LiftRow, ProblemRow } from "../bindings";
 import { useT } from "../l10n";
 import {
-  capacityInRiders, liftFactsOf, liftKey, liftRowShown, liftTypesOf, liftLineRowShown, areaCapacityShown, liveOf, loneStations, partnerPlaced, pickFolds, rodeToday,
+  liftFactsOf, liftKey, liftRowShown, liftTypesOf, liftLineRowShown, liveOf, loneStations, partnerPlaced, pickFolds, rodeToday,
   skiDayOf, todaySummer,
 } from "./hubRules";
 import { NO_FOCUS, editLift$, focused$ } from "./hubState";
-import { HUB_FMT, HUB_LOC, LIFT_ROW_DEBRIS, LIFT_ROW_STORM, LIFT_STATUS_TEXT, LIFT_TYPE } from "./hubText";
-import { LiftLine2, liftId } from "./LiftTable";
+import { HUB_LOC, LIFT_ROW_DEBRIS, LIFT_ROW_STORM, LIFT_STATUS_TEXT, LIFT_TYPE } from "./hubText";
+import { CapacityLine, LiftLine2, liftId } from "./LiftTable";
 import { LiftEditRow, LiftRiderRows, riderCountOf } from "./LiftRiders";
 import type { LiftEdit } from "./LiftRiders";
-import { Divider, InfoLine, LocText, Num, TipLines, cx, numArg, useFalling, useRowRename } from "./parts";
+import { Divider, Num, cx, useFalling, useRowRename } from "./parts";
 import { LiftSheetAside } from "./QuickRunsControls";
 import { currentResort, liftsOf, resortEntries } from "./resortData";
 import styles from "./hub.module.scss";
@@ -96,8 +96,6 @@ export function LiftsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): 
     }
     return m;
   }, [problems, liftRows, selected]);
-  const capacity = areaCapacityShown(row ? row.capacityPerHour : null, lifts);
-  const capacityRiders = capacityInRiders(lifts, summer);   // a summer total of trams only reads riders/h
   // each running lift's people in line while the line is long (0 = not shown). A lift that takes no riders shows none.
   const lineNOf = new Map<string, number>();
   const shownBefore = lineShown.current;
@@ -196,14 +194,8 @@ export function LiftsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): 
       )}
       <Divider />
       {/* One total on the surface. The total length is a row of its tooltip (Finances' Lifts row names it too). */}
-      <InfoLine
-        label={t(HUB_LOC.liftsTotalCapacity)}
-        value={capacity >= 0 ? (capacityRiders ? <LocText entry={HUB_FMT.capacityValueRiders} args={{ CAP: numArg(capacity, Unit.Integer) }} /> : <LocText entry={HUB_FMT.capacityValue} args={{ CAP: numArg(capacity, Unit.Integer) }} />) : "–"}
-        tip={<TipLines lines={[
-          t(HUB_LOC.liftsTotalCapacityTip),
-          { label: t(HUB_LOC.liftsTotalLength), value: row ? <Num value={row.liftLengthM} unit={Unit.Length} /> : "–" },
-        ]} />}
-      />
+      <CapacityLine row={row} lifts={lifts} summer={summer} t={t}
+        more={{ label: t(HUB_LOC.liftsTotalLength), value: row ? <Num value={row.liftLengthM} unit={Unit.Length} /> : "–" }} />
     </>
   );
 }

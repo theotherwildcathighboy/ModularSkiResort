@@ -1,7 +1,8 @@
 // BuildingRowTests (r30 buildings, contract 95): BuildingRowRules, the hub's `buildings` rows.
-//   * Shape: every row kind (own lodge, school, patrol, depot, merged; linked and Not linked) writes the same ten properties in the same
+//   * Shape: every row kind (own lodge, school, patrol, depot, merged; linked and Not linked) writes the same fourteen properties in the same
 //     order under one TypeBegin name (the Gameface one-shape rule, DECISIONS 578), and the payload passes HubWriterSlot's shape check.
 //   * State: OwnState and MergedState against literal tables (every MergeRules.State, an unknown number).
+//   * Operations (contract 113): the `operations` payload, one shape per type, a tenth per hectare number, SameAs per field.
 //   * Order and numbers: Compare (area rank, kind order, merged by name, entity) and NumberServices (per area and item, two or more).
 
 using System;
@@ -13,7 +14,7 @@ namespace BindingBatch
 {
     internal static class BuildingRowTests
     {
-        private const string Shape = ".sign=.building=.kind=.item=.number=.name=.state=.tier=.merge=.monthly=.jobs=.staff=.carried=";
+        private const string Shape = ".sign=.building=.kind=.item=.number=.name=.state=.tier=.merge=.monthly=.jobs=.staff=.carried=.units=";
 
         private static EntityRef E(int i) => new EntityRef(i, 1);
 
@@ -34,6 +35,12 @@ namespace BindingBatch
                 Sign = sign, Building = E(building), Kind = BuildingKind.Merged, Item = "", Number = 0, Name = name,
                 State = BuildingRowRules.MergedState((int)merge, false), Tier = tier, Merge = (int)merge, Monthly = monthly, Jobs = -1, Staff = -1, Rank = rank,
             };
+        }
+
+        private static BuildingRowRules.Row Units(BuildingRowRules.Row r, int units)
+        {
+            r.Units = units;
+            return r;
         }
 
         private static void WriteEntity(IJsonWriter w, EntityRef e)
@@ -117,6 +124,9 @@ namespace BindingBatch
                 Own(ash, 401, BuildingKind.Lodge, "lodgeMid", 0),
                 Merged(none, 434, "Botanical Garden", 1, MergeRules.State.NoArea, 0, int.MaxValue),
                 Own(big, 451, BuildingKind.School, "school", 1),
+                Units(Own(ash, 448, BuildingKind.PumpHouse, "pumpHouse", 0), 2),
+                Units(Own(ash, 447, BuildingKind.GroomingShed, "groomingShed", 0, BuildingState.Off), 4),
+                Units(Own(ash, 446, BuildingKind.GroomingShed, "groomingShed", 0), 1),
             };
             rows.Sort(BuildingRowRules.Compare);
             BuildingRowRules.NumberServices(rows);
@@ -124,14 +134,14 @@ namespace BindingBatch
             foreach (var r in rows)
                 order.Add(r.Building.Index);
             string got = string.Join(",", order);
-            check(got == "401,402,432,431,441,442,443,444,445,412,451,452,434,461", W,
-                "order: rank, then lodges, merged by name, school, patrol (huts and HQ by entity), depot; Not linked last: " + got);
+            check(got == "401,402,432,431,441,442,443,444,445,446,447,448,412,451,452,434,461", W,
+                "order: rank, then lodges, merged by name, school, patrol (huts and HQ by entity), depot, grooming sheds, pump house; Not linked last: " + got);
             var numbers = new List<string>();
             foreach (var r in rows)
                 numbers.Add(r.Building.Index + ":" + r.Number);
             got = string.Join(",", numbers);
-            check(got == "401:0,402:0,432:0,431:0,441:0,442:1,443:2,444:0,445:0,412:1,451:0,452:0,434:0,461:0", W,
-                "numbers: two Ash Flat huts 1 and 2, the HQ and the lone school / depot / big hut none, the saved lodge number kept: " + got);
+            check(got == "401:0,402:0,432:0,431:0,441:0,442:1,443:2,444:0,445:0,446:1,447:2,448:0,412:1,451:0,452:0,434:0,461:0", W,
+                "numbers: two Ash Flat huts and two sheds 1 and 2, the HQ and the lone school / depot / big hut none, the saved lodge number kept: " + got);
             var twice = new List<BuildingRowRules.Row>(rows);
             BuildingRowRules.NumberServices(twice);
             bool same = true;
@@ -148,6 +158,8 @@ namespace BindingBatch
             var hired = rows[0];
             hired.Staff++;
             check(!hired.SameAs(rows[0]), W, "SameAs sees a hire");
+            check(!Units(rows[0], 3).SameAs(rows[0]), W, "SameAs sees a bought groomer or pump");
+            check((int)BuildingKind.GroomingShed == 5 && (int)BuildingKind.PumpHouse == 6, W, "enum literals of the grooming shed and the pump house");
 
             // ---- shape: every kind, one shape, the guard's shape check passes
             var wire = new WireWriter();
@@ -158,9 +170,9 @@ namespace BindingBatch
             bool oneShape = true;
             foreach (string s in shapes)
                 oneShape &= s == Shape;
-            check(oneShape, W, "every row kind writes the thirteen properties in order: " + string.Join(" | ", new HashSet<string>(shapes)));
+            check(oneShape, W, "every row kind writes the fourteen properties in order: " + string.Join(" | ", new HashSet<string>(shapes)));
             check(text.StartsWith("A" + rows.Count + "(", StringComparison.Ordinal) && text.EndsWith("a;", StringComparison.Ordinal), W, "one array of the rows");
-            check(text.Contains(".item=s\"\";.number=i0;.name=s\"City Park\";.state=i4;.tier=i0;.merge=i2;.monthly=i0;.jobs=i-1;.staff=i-1;.carried=i0;"), W,
+            check(text.Contains(".item=s\"\";.number=i0;.name=s\"City Park\";.state=i4;.tier=i0;.merge=i2;.monthly=i0;.jobs=i-1;.staff=i-1;.carried=i0;.units=i0;"), W,
                 "a merged row writes item \"\", its name, NotCounted, its tier and merge state");
             check(text.Contains(".kind=i0;.item=s\"lodgeMid\";.number=i0;.name=s\"\";.state=i0;.tier=i-1;.merge=i-1;.monthly=i0;.jobs=i9;.staff=i7;.carried=i5;"), W,
                 "an own lodge with no custom name writes name \"\" (never null), tier and merge -1");
@@ -176,6 +188,52 @@ namespace BindingBatch
             var nw = new WireWriter();
             BuildingRowRules.Write(nw, nullName, WriteEntity);
             check(nw.Wire.ToString().Contains(".item=s\"\";") && !nw.Wire.ToString().Contains("null;"), W, "a null item or name writes \"\", never null");
+            Operations(check);
+        }
+
+        private static void Operations(Func<bool, string, string, bool> check)
+        {
+            const string W = "operations";
+            OperationsRowRules.Area A(int sign, params int[] order)
+            {
+                var a = new OperationsRowRules.Area { Sign = E(sign), Sheds = 1, Groomers = 3, GroomCanHa = 18f, GroomHa = 12.34f, Trails = 4, Missed = 1, PumpHouses = 1, Pumps = 2, PumpCanHa = 15f, PumpWantHa = 21f,
+                    PumpHa = 15f, PumpEachHa = 7.5f, AirC = -6.04f, Order = new EntityRef[order.Length] };
+                for (int i = 0; i < order.Length; i++)
+                    a.Order[i] = E(order[i]);
+                return a;
+            }
+            var s = new OperationsRowRules.State { Needed = true, StartMonth = 9, Open = true, GunSeason = true, CanBuyPump = true };
+            s.Areas.Add(A(101, 205, 201));
+            s.Areas.Add(A(105));
+            var wire = new WireWriter();
+            OperationsRowRules.Write(wire, s, WriteEntity);
+            string text = wire.Wire.ToString();
+            check(text.Contains(".groomerBuy=i" + OperationsPrices.GroomerBuy + ";") && text.Contains(".pumpUpkeep=i" + OperationsPrices.PumpUpkeep + ";"), W, "the prices are OperationsPrices' own");
+            check(text.Contains("12.3") && !text.Contains("12.34") && !text.Contains("6.04"), W, "hectares and degrees go out in tenths: " + text);
+            var slot = new HubWriterSlot();
+            var seen = new Dictionary<string, ulong>();
+            bool ok = slot.Write(new WireWriter(), w => OperationsRowRules.Write(w, s, WriteEntity), seen, out string problem, out _);
+            check(ok && problem == null, W, "HubWriterSlot passes an area with and without an order (" + problem + ")");
+            ok = slot.Write(new WireWriter(), w => OperationsRowRules.Write(w, new OperationsRowRules.State(), WriteEntity), seen, out problem, out _);
+            check(ok && problem == null, W, "no area passes (" + problem + ")");
+            check(OperationsRowRules.Tenth(float.NaN) == 0f && OperationsRowRules.Tenth(float.PositiveInfinity) == 0f, W, "NaN and infinity read 0 (JSON has neither)");
+
+            // every field of an area and of the state moves SameAs
+            object Bump(object boxed, System.Reflection.FieldInfo f)
+            {
+                object v = f.GetValue(boxed);
+                f.SetValue(boxed, v is int i ? i + 1 : v is float x ? x + 1f : v is bool b ? !b : v is EntityRef ? E(999) : (object)new[] { E(201), E(205) });
+                return boxed;
+            }
+            foreach (System.Reflection.FieldInfo f in typeof(OperationsRowRules.Area).GetFields())
+            {
+                object boxed = Bump(A(101, 205, 201), f);
+                check(A(101, 205, 201).SameAs(A(101, 205, 201)) && !A(101, 205, 201).SameAs((OperationsRowRules.Area)boxed), W, "SameAs of an area does not see " + f.Name);
+            }
+            foreach (System.Reflection.FieldInfo f in typeof(OperationsRowRules.State).GetFields())
+                if (f.Name != "Areas")
+                    check(!new OperationsRowRules.State().SameAs((OperationsRowRules.State)Bump(new OperationsRowRules.State(), f)), W, "SameAs of the state does not see " + f.Name);
+            check(!s.SameAs(new OperationsRowRules.State { Needed = true, StartMonth = 9, Open = true, GunSeason = true, CanBuyPump = true }), W, "SameAs sees an area that went");
         }
     }
 }

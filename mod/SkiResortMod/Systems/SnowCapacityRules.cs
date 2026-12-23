@@ -15,6 +15,7 @@ namespace SkiResortMod.Systems
         public float AreaM2;         // the plan area
         public float WantM2;         // the area its guns would make snow on now (TrailSnowModel.WantAreaM2)
         public bool UnderBar;        // it does not hold the opening bar yet
+        public int Rank;             // its place in the player's order (SkiSnowOrder), 1 and up; 0 = not ordered
         public bool CatTrack;
         public bool Lift;            // a lift serves it
         public byte Band;            // SlopeBand
@@ -41,11 +42,19 @@ namespace SkiResortMod.Systems
         /// <summary>The queue's class: green (and flat), cat tracks, blue, black, double black.</summary>
         private static int Class(in PumpTrail t) => t.CatTrack ? 1 : t.Band <= 1 ? 0 : t.Band;
 
-        /// <summary>The default queue: under the opening bar before building depth; then green, cat tracks, blue, black, double black; then
-        /// trails a lift serves; then the smaller one (more trails open per night); then grade and start point, which survive a load.</summary>
+        /// <summary>The queue: under the opening bar before building depth, whatever the player ordered; then <see cref="Order"/>.</summary>
         public static int Queue(in PumpTrail a, in PumpTrail b)
         {
             int c = b.UnderBar.CompareTo(a.UnderBar);
+            return c != 0 ? c : Order(a, b);
+        }
+
+        /// <summary>The order the player sees and moves trails in: the player's own first, then the default for the trails never moved:
+        /// green, cat tracks, blue, black, double black; then trails a lift serves; then the smaller one (more trails open per night); then
+        /// grade and start point, which survive a load.</summary>
+        public static int Order(in PumpTrail a, in PumpTrail b)
+        {
+            int c = (a.Rank > 0 ? a.Rank : int.MaxValue).CompareTo(b.Rank > 0 ? b.Rank : int.MaxValue);
             if (c == 0) c = Class(a).CompareTo(Class(b));
             if (c == 0) c = b.Lift.CompareTo(a.Lift);
             if (c == 0) c = a.AreaM2.CompareTo(b.AreaM2);
@@ -56,14 +65,33 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The trails (indexes into the list) in queue order.</summary>
-        public static int[] QueueOf(IReadOnlyList<PumpTrail> trails)
+        public static int[] QueueOf(IReadOnlyList<PumpTrail> trails) => Sorted(trails, Queue);
+
+        /// <summary>The trails (indexes into the list) in the player's order.</summary>
+        public static int[] OrderOf(IReadOnlyList<PumpTrail> trails) => Sorted(trails, Order);
+
+        /// <summary>The player moves a trail one place (<paramref name="up"/>: earlier). <paramref name="order"/> = OrderOf, changed in place:
+        /// the caller then ranks the trails 1..n in it. False at the end of the list or for a trail that is not in it.</summary>
+        public static bool Move(int[] order, int trail, bool up)
+        {
+            int at = Array.IndexOf(order, trail), to = up ? at - 1 : at + 1;
+            if (at < 0 || to < 0 || to >= order.Length)
+                return false;
+            order[at] = order[to];
+            order[to] = trail;
+            return true;
+        }
+
+        private delegate int Compare(in PumpTrail a, in PumpTrail b);
+
+        private static int[] Sorted(IReadOnlyList<PumpTrail> trails, Compare compare)
         {
             var order = new int[trails?.Count ?? 0];
             for (int i = 0; i < order.Length; i++)
                 order[i] = i;
             Array.Sort(order, (a, b) =>
             {
-                int c = Queue(trails[a], trails[b]);
+                int c = compare(trails[a], trails[b]);
                 return c != 0 ? c : a.CompareTo(b);
             });
             return order;
@@ -89,6 +117,14 @@ namespace SkiResortMod.Systems
                 fed += got;
             }
             return fed;
+        }
+
+        /// <summary>The place of every trail that waits for a pump (1 = the next one): it wants snow and got no water. 0 = it does not wait.</summary>
+        public static void Waiting(IReadOnlyList<PumpTrail> trails, float[] share, int[] place)
+        {
+            int next = 0;
+            foreach (int i in QueueOf(trails))
+                place[i] = trails[i].WantM2 > 0f && !(share[i] > 0f) ? ++next : 0;
         }
 
         /// <summary>The colors while a pump house is placed (<paramref name="own"/> = 0) or selected (its pumps): who gets water at once on a

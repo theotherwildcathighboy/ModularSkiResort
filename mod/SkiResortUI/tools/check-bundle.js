@@ -183,6 +183,7 @@ const PANEL_BINDINGS = new Set([
   "history$",
   "liftLine$",
   "liftRiders$",
+  "operations$",   // contract 113: the grooming sheds and pump houses
   "trailMap$",   // 1.1 T6 (contract 70): C# builds the map only while it is open
   "skiDay$", "residentSkiers$",   // 1.1 hub life (contract 76): the resident scan job runs only while residentSkiers is observed
 ]);
@@ -206,6 +207,7 @@ const PANEL_FILES = new Set([
   "hub/SkierFolds.tsx", "hub/TodayCard.tsx",   // 1.1 hub life (H-B, H-C)
   "hub/LodgeSeats.tsx",   // 1.1 T345b
   "hub/BuildingsView.tsx",   // r30 buildings (contract 95)
+  "hub/Operations.tsx",   // contract 113
 ]);
 /** Rule R16: the TS file that holds BUILD_GROUPS */
 const BUILD_ITEMS_TS = path.join("hub", "buildItems.ts");
@@ -223,6 +225,7 @@ const ENUM_PAIRS = [
   ["NEXT_STEP", "Systems/HubRules.cs", "NextStepKind"],
   ["LIFT_STATUS", "Systems/HubRules.cs", "HubLiftStatus"],
   ["RUN_GUN_WHY", "Systems/HubRules.cs", "RunGunWhy"],
+  ["RUN_GROOM_WHY", "Systems/HubRules.cs", "RunGroomWhy"],  // contract 113
   ["PROBLEM", "Systems/HubRules.cs", "HubProblemCode"],
   ["TICKET_GATE", "Systems/SkiMoneyRules.cs", "TicketGate"],
   ["SKI_DAY_STATE", "Systems/HubRules.cs", "HubSkiDayState"],
