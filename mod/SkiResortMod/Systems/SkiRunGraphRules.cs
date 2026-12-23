@@ -379,9 +379,9 @@ namespace SkiResortMod.Systems
         /// <summary>A lift base within this of a run's end takes its skiers straight into the line (SkiCarrierRules.BottomReachM).</summary>
         public const float BottomReachM = SkiCarrierRules.BottomReachM;
         /// <summary>A run-out: a base this far from the end at most (no base within BottomReachM)...</summary>
-        public const float RunOutM = 300f;
+        public const float RunOutM = SkiCarrierRules.RunOutM;
         /// <summary>...and at most this much higher than the end (a skier skates a few meters up, never climbs).</summary>
-        public const float RunOutClimbM = 5f;
+        public const float RunOutClimbM = SkiCarrierRules.RunOutClimbM;
         /// <summary>A run end joins another run whose spine passes within its half width plus this (m).</summary>
         public const float JoinMarginM = 12f;
         /// <summary>The same for a bowl's fall line: the bowl is wide and its lines sit inside it.</summary>

@@ -34,7 +34,7 @@ namespace SkiResortMod.Systems
         private const float LookRebuildS = 20f;      // a look-only change (snow depth, ice, grooming)
         private const float TerrainCheckS = 5f;      // the height signature check, real time, never while paused
         private const float TerrainLogS = 60f;
-        internal const float StationClearM = 14f;   // a lift station's footprint radius in plan (UNVERIFIED per lift type)
+        internal const float StationClearM = 14f;   // a lift station's rough radius: a runout's reach and flare (the holes: StationGround)
         private const float PropClearM = 1.5f;     // a gun or mast base
         private const int TextureSize = 256;
 
@@ -186,7 +186,7 @@ namespace SkiResortMod.Systems
         {
             public GameObject Go;
             public Mesh Mesh;
-            public int ShapeKey, LookKey, KeepKey;   // of the state last built (or being built)
+            public int ShapeKey, LookKey, KeepKey, GroundKey;   // of the state last built (or being built)
             public int JoinKey;                      // its joined ends (TrailRibbonSystem.Joins.cs; 0 = none)
             public int ShowKey;                      // its shown share's step (TrailRibbonSystem.Show.cs)
             public int DebrisKey;                    // the slide look (SlideLook.Key) of the state last built (0 = none)
@@ -258,7 +258,7 @@ namespace SkiResortMod.Systems
         private readonly Dictionary<Entity, Ribbon> m_Ribbons = new Dictionary<Entity, Ribbon>();
         private readonly Queue<Entity> m_Queue = new Queue<Entity>();
         private readonly HashSet<Entity> m_Queued = new HashSet<Entity>();
-        private readonly List<float2> m_Tops = new List<float2>(), m_Bottoms = new List<float2>();
+        private readonly List<StationGround> m_Grounds = new List<StationGround>(32), m_Near = new List<StationGround>(8);
         private readonly List<float2> m_SigScratch = new List<float2>();
         private readonly List<Entity> m_SigOrder = new List<Entity>();
         private PendingBuild m_Pending;
@@ -447,6 +447,7 @@ namespace SkiResortMod.Systems
             m_SeenProps = m_Placer.TrailPropsChanged;
             IReadOnlyList<TrailSystem.Entry> trails = m_Trails.Trails();
             RefreshJoins(trails);   // the join geometry once per trails version
+            m_Trails.LiftStationGrounds(m_Grounds);
             var live = new HashSet<Entity>();
             foreach (TrailSystem.Entry t in trails)
             {
@@ -459,7 +460,7 @@ namespace SkiResortMod.Systems
                     Enqueue(t.Entity, null, true);
                     continue;
                 }
-                if (r.ShapeKey != ShapeKey(t) || r.KeepKey != m_Placer.TrailPropStamp(t.Entity) || r.JoinKey != JoinKeyOf(t.Entity, LengthOf(t.Shape)))
+                if (r.ShapeKey != ShapeKey(t) || r.KeepKey != m_Placer.TrailPropStamp(t.Entity) || r.GroundKey != GroundsAt(t.Shape) || r.JoinKey != JoinKeyOf(t.Entity, LengthOf(t.Shape)))
                     Enqueue(t.Entity, r, true);
                 else if (r.LookKey != TrailRibbonRules.DrawKey(m_Snow.ModelOf(t.Entity)))
                 {
@@ -670,6 +671,8 @@ namespace SkiResortMod.Systems
             r.ShowKey = TrailRibbonRules.ShowKey(show);
             r.LookKey = TrailRibbonRules.DrawKey(model);
             r.KeepKey = m_Placer.TrailPropStamp(e);
+            m_Trails.LiftStationGrounds(m_Grounds);
+            r.GroundKey = GroundsAt(shape);
             r.DebrisKey = SlideKeyOf(e, r, out SlideLook look, out float pileShare, out bool moving, segs, stepM);
             r.PileShare = pileShare;
             r.Moving = moving;
@@ -691,7 +694,8 @@ namespace SkiResortMod.Systems
                 m_Bare++;
                 return;
             }
-            float3[] keep = noRibbon ? Array.Empty<float3>() : KeepClear(e, shape);
+            float3[] keep = noRibbon ? Array.Empty<float3>() : KeepClear(e);
+            Func<float2, float> stations = StationClip(m_Near.ToArray());   // GroundsAt(shape) above filled m_Near
             m_SigScratch.Clear();
             TrailRibbonRules.SignaturePoints(noRibbon && look.Shape != null ? look.Shape : shape, m_SigScratch);
             float2[] sig = m_SigScratch.ToArray();
@@ -710,7 +714,7 @@ namespace SkiResortMod.Systems
                         LayRelief(own, look.Shape ?? shape, look, look.Shape != null ? look.Seed : seed);
                         return own;
                     }
-                    RibbonPlan plan = TrailRibbonRules.Lay(shape, at => TrailRibbonRules.SegmentAt(segs, stepM, at, groomedDefault), keep, seed, true, look, end0, end1, show, melt, natural: natural);
+                    RibbonPlan plan = TrailRibbonRules.Lay(shape, at => TrailRibbonRules.SegmentAt(segs, stepM, at, groomedDefault), keep, seed, true, look, end0, end1, show, melt, clip: stations, natural: natural);
                     int[][] tris = null;
                     int[] top = null;
                     if (plan.Rows >= 2)
@@ -985,15 +989,39 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>The points the ribbon stays off near this trail: lift stations within the trail's reach and its own props.</summary>
-        private float3[] KeepClear(Entity trail, TrailShape shape)
+        /// <summary>The stations whose solid ground the trail reaches (into m_Near, from m_Grounds) and their stamp: the ribbon is laid
+        /// again when a station there comes, goes or moves.</summary>
+        private int GroundsAt(TrailShape shape)
+        {
+            m_Near.Clear();
+            int key = 0;
+            foreach (StationGround g in m_Grounds)
+                if (TrailRules.Hits(shape, g.Center, g.Radius, out _))
+                {
+                    m_Near.Add(g);
+                    unchecked { key = key * 31 + g.Center.GetHashCode() * 7 + g.AxisX.GetHashCode() + 1; }
+                }
+            return key;
+        }
+
+        /// <summary>The ribbon's holes at the stations: the signed distance to their solid ground; null with none.</summary>
+        private static Func<float2, float> StationClip(StationGround[] near)
+        {
+            if (near.Length == 0)
+                return null;
+            return q =>
+            {
+                float d = float.MaxValue;
+                for (int i = 0; i < near.Length; i++)
+                    d = math.min(d, near[i].Distance(q));
+                return d;
+            };
+        }
+
+        /// <summary>The points the ribbon stays off: the trail's own props.</summary>
+        private float3[] KeepClear(Entity trail)
         {
             var keep = new List<float3>();
-            m_Trails.LiftStations(m_Tops, m_Bottoms);
-            foreach (List<float2> list in new[] { m_Tops, m_Bottoms })
-                foreach (float2 p in list)
-                    if (TrailRules.Hits(shape, p, StationClearM, out _))
-                        keep.Add(new float3(p, StationClearM));
             using (NativeArray<Entity> props = m_Props.ToEntityArray(Allocator.Temp))
             {
                 for (int i = 0; i < props.Length; i++)

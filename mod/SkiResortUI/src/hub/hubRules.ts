@@ -1745,9 +1745,10 @@ export function liftWhyIndex(closedWhy: number): number {
     : closedWhy === LIFT_CLOSED_WHY.Opening ? 3 : closedWhy === LIFT_CLOSED_WHY.Storm ? 4 : -1;
 }
 
-/** The Mountain section's coverage row: shown while the switch is on and the system has a share (0..100). -1 = no row. */
-export function patrolShown(l: { hazardsOn: boolean; patrolCoveragePct: number } | null | undefined): number {
-  return l && l.hazardsOn && l.patrolCoveragePct >= 0 ? Math.min(100, l.patrolCoveragePct) : -1;
+/** The Mountain section's coverage row: shown while the switch is on and the system has a share (0..100). -1 = no row. In summer the patrol
+ *  buildings are closed: a share of 0 is no gap to fill then, so there is no row. */
+export function patrolShown(l: { hazardsOn: boolean; patrolCoveragePct: number } | null | undefined, summer: boolean): number {
+  return l && l.hazardsOn && l.patrolCoveragePct >= (summer ? 1 : 0) ? Math.min(100, l.patrolCoveragePct) : -1;
 }
 
 // ---- The Lodge seats fold ---------------------------------------------------------------------------------------------------

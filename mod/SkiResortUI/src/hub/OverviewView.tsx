@@ -143,7 +143,7 @@ function MountainSection({ row, live, city, unrateable, areaRuns, areaLifts, t, 
   const vertical = row.verticalM >= 0
     ? <><span className={styles.valueLead}>{t(HUB_LOC.mountainVerticalLabel)}</span><Num value={row.verticalM} unit={Unit.Height} /></> : DASH;
   const f = mountainFacts(areaRuns, areaLifts, LIFT_TYPE_IDS);
-  const patrolPct = patrolShown(live);   // -1 = the Mountain hazards switch is off
+  const patrolPct = patrolShown(live, todaySummer(live));   // -1 = the Mountain hazards switch is off, or closed for the summer
   const rows = (
     <>
       <DifficultyBar row={row} unrateable={unrateable} tip={diffTip} />

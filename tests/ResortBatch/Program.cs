@@ -104,6 +104,7 @@ namespace ResortBatch
             foreach (string line in OutingStartTests.Report)
                 Console.WriteLine("OUTING  " + line);
             HazardStormTests.Run(Check);   // 1.1 T354e: storm holds (AV-W)
+            PatrolSeasonTests.Run(Check);   // the ski patrol closed off-season opens for the first control (PC)
             HazardSlideTests.Run(Check);   // 1.1 T354b: avalanche slides, the storm normalization, the destroy order (AV-S)
             HazardCloudTests.Run(Check);   // 1.1 T357: the avalanche powder cloud (AV-C)
             AvalancheSlabTests.Run(Check);   // a slide reads as a slide: proportions, one path (AV-L)

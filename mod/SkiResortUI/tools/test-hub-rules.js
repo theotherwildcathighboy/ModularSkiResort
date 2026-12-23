@@ -3315,8 +3315,9 @@ function run(srcDir) {
       eq("T-haz.2 the Today danger row and the coverage row show only with the switch on and a known value",
         [R.dangerShown(null), R.dangerShown({ hazardsOn: false, dangerLevel: 2 }), R.dangerShown({ hazardsOn: true, dangerLevel: -1 }), R.dangerShown({ hazardsOn: true, dangerLevel: 4 }),
           R.dangerShown({ hazardsOn: true, dangerLevel: 5 }), R.patrolShown({ hazardsOn: true, patrolCoveragePct: 100 }), R.patrolShown({ hazardsOn: true, patrolCoveragePct: -1 }),
-          R.patrolShown({ hazardsOn: false, patrolCoveragePct: 50 })],
-        [-1, -1, -1, 4, -1, 100, -1, -1]);
+          R.patrolShown({ hazardsOn: false, patrolCoveragePct: 50 }), R.patrolShown({ hazardsOn: true, patrolCoveragePct: 0 }, false),
+          R.patrolShown({ hazardsOn: true, patrolCoveragePct: 0 }, true), R.patrolShown({ hazardsOn: true, patrolCoveragePct: 40 }, true)],
+        [-1, -1, -1, 4, -1, 100, -1, -1, 0, -1, 40]);
       const cause = (o) => R.dangerCause(Object.assign({ hazardsOn: true, dangerLevel: 2, dangerCause: 1 }, o));
       const av = fs.readFileSync(path.join(csDir, "Systems", "AvalancheRules.cs"), "utf8"), sr = fs.readFileSync(path.join(csDir, "Systems", "SnowReportRules.cs"), "utf8");
       eq("T-haz.2b the danger's cause: new snow, a warm spell, none; none without a danger word; the numbers are C#'s",

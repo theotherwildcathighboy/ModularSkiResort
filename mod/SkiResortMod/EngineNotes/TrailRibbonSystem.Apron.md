@@ -2,7 +2,9 @@
 
 The base aprons follow `BaseApronRules`. An unjoined trail end near a lift station runs out to the station as a flat groomed ribbon. So
 the base reads as one groomed area around the lift instead of round tongues that stop short of it. A natural trail gets none: it shows
-the game's snow down to the station. See TrailRibbonSystem.md for the ribbon itself.
+the game's snow down to the station. A station with no runout that a groomed trail connects to (the riders' reach,
+`StationGroundRules.Links`) gets one patch from that trail. A patch is not laid where its way is steeper than `PatchMaxGrade`.
+See TrailRibbonSystem.md for the ribbon itself.
 
 ## The mesh
 

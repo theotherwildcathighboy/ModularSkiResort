@@ -112,6 +112,10 @@ namespace SkiResortMod.Systems
         public const float GlideMaxM = 150f;
         /// <summary>A lift base within this distance of a spine's end (plan, m) takes its skiers into the line.</summary>
         public const float BottomReachM = 150f;
+        /// <summary>With no base that near: a run-out to a base this far at most, at most RunOutClimbM above the end.</summary>
+        public const float RunOutM = 300f, RunOutClimbM = 5f;
+        /// <summary>A run start higher than the top station plus this is not reachable from it.</summary>
+        public const float EntryAboveStationM = 15f;
 
         // the glide in from the unload point and the top transfer are straight lines in plan over whatever ground
         // lies between (up to GlideMaxM). Only a short one over gentle ground reads as skiing (GlideVisible); a longer one or one over a
