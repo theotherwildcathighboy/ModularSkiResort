@@ -377,8 +377,8 @@ namespace SkiResortMod.Settings
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.EnableSnowGating)),
-                    "On: a trail adds to the score only while snow lies on it. It opens when 60% of it has 91 cm (3 ft) of snow and stays " +
-                    "open while 40% has 30 cm (1 ft). Without snow guns it opens at 50 cm (20 in) and stays open on 16 cm (6 in). " +
+                    "On: a trail adds to the score only while snow lies on it. It opens when 60% of it has 50 cm (20 in) of snow and stays " +
+                    "open while 40% has 16 cm (6 in). Run areas from 1.0 that are not converted still need 91 cm (3 ft). " +
                     "Off: every trail counts as open all year, for maps without winter. Trails pay upkeep " +
                     "only while grooming or snow guns run, so with gating off on a warm map they cost none. Default on."
                 },
