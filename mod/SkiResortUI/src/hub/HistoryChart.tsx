@@ -10,6 +10,8 @@ import type { ReactNode } from "react";
 import { Tip, cx } from "./parts";
 import styles from "./hub.module.scss";
 import { bucketAt } from "./historyRules";
+import { textScale } from "./iconKey";
+import { xsFontRem } from "./trailMapRules";
 
 /** viewBox width (rem at 100 %, about the chart column's width). */
 export const VIEW_W = 400;
@@ -29,8 +31,10 @@ export const HISTORY_COLOR = {
 /** The income and costs colors as "r, g, b": the revenue chart shades them per part (HISTORY_COLOR above has one fixed alpha). */
 export const HISTORY_RGB = { income: "65, 216, 128", costs: "223, 95, 127" } as const;
 
-/** Rem a top / bottom scale value needs from the zero line to stay legible (one XS line). */
-const LABEL_ROOM = 14;
+/** The height of a scale label (one XS line at the player's text scale) in rem. */
+const labelH = (): number => xsFontRem(textScale());
+/** The least plot height (rem) that shows its top value and its "0" without one lying on the other. */
+export const plotFor2Labels = (height: number): number => Math.max(height, Math.ceil(2 * labelH()));
 
 export interface ChartSeries {
   key: string;
@@ -136,13 +140,16 @@ function Gutter({ sizers, height, labels }: {
   );
 }
 
-/** The scale labels of a plot with its zero line at zeroY: top value, "0", bottom value, none closer than LABEL_ROOM. */
+/** The scale labels of a plot with its zero line at zeroY: top value, "0", bottom value. The "0" stands on its line, above it when the bottom
+ *  value needs the room below. A value that would still lie on the "0" is left out (digits have a quarter line of air, so they may share that). */
 function scaleLabels(scale: ChartScale, height: number, zeroY: number, topLabel: ReactNode, bottomLabel: ReactNode) {
-  const zeroAlign: "top" | "middle" | "bottom" = zeroY >= height - LABEL_ROOM / 2 ? "bottom" : zeroY <= LABEL_ROOM / 2 ? "top" : "middle";
+  const h = labelH(), under = height - zeroY, need = 0.75 * h;
+  const zeroAlign: "top" | "middle" | "bottom" = zeroY <= h / 2 ? "top" : under <= h / 2 || (scale.bottom > 0 && under - h / 2 < need && under >= need) ? "bottom" : "middle";
+  const zeroTop = zeroAlign === "top" ? zeroY : zeroAlign === "middle" ? zeroY - h / 2 : zeroY - h;
   const out: Array<{ key: string; y: number; align: "top" | "middle" | "bottom"; node: ReactNode }> = [];
-  if (scale.top > 0 && zeroY >= LABEL_ROOM) out.push({ key: "t", y: 0, align: "top", node: topLabel });
+  if (scale.top > 0 && zeroTop >= need) out.push({ key: "t", y: 0, align: "top", node: topLabel });
   out.push({ key: "z", y: zeroY, align: zeroAlign, node: "0" });
-  if (scale.bottom > 0 && height - zeroY >= LABEL_ROOM) out.push({ key: "b", y: height, align: "bottom", node: bottomLabel });
+  if (scale.bottom > 0 && height - (zeroTop + h) >= need) out.push({ key: "b", y: height, align: "bottom", node: bottomLabel });
   return out;
 }
 

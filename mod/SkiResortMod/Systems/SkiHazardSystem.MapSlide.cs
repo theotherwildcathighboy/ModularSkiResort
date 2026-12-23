@@ -19,6 +19,7 @@ namespace SkiResortMod.Systems
         private readonly List<Entity> m_OwnBases = new List<Entity>(), m_OwnTops = new List<Entity>();
         private readonly List<float4> m_OwnChords = new List<float4>();
         private HashSet<Entity> m_OnlyEdges;     // a map slide's roads and tracks: the debris scan reads these alone
+        private bool m_FarSlide;                 // that slide ended farther than NewsReachM from every ski area
 
         private static bool IsMapSlide(Entity key) => key.Index < -1;
 
@@ -116,8 +117,9 @@ namespace SkiResortMod.Systems
             var m = new TrailMemo
             {
                 Path = path, Runout = SlidePathRules.Runout(path), HalfWidthM = v.HalfM + AvalancheSizeRules.MarginM(v.Size), Slide = RecordOf(v), Anchor = 1f,
-                Gate = AreaNear(path[path.Length - 1]),
+                Gate = AreaNear(path[path.Length - 1], out float away),
             };
+            m_FarSlide = away >= MapSlideRules.NewsReachM;
             m_OnlyEdges = new HashSet<Entity>(edges);
             try
             {
@@ -126,14 +128,35 @@ namespace SkiResortMod.Systems
             finally
             {
                 m_OnlyEdges = null;
+                m_FarSlide = false;
             }
         }
 
-        /// <summary>The ski area whose nearest trail top lies within NewsReachM: the debris on a road shows there in Today and as a chirp.</summary>
-        private Entity AreaNear(float2 p)
+        /// <summary>One line in Today of the nearest ski area and one chirp. A city without a ski area gets the chirp alone.</summary>
+        void IMapSlideHost.Tell(in MapSlideView v, Entity building, int destroyed, int damaged)
+        {
+            Entity place = PlaceOf(building);
+            float2[] path = SlidePathRules.Cut(v.Walk, v.LengthM);
+            Entity gate = AreaNear(path[path.Length - 1], out _);
+            if (gate != Entity.Null)
+                SkiResortDaySystem.Current?.NoteHazardEvent(gate, SkiDayEventKind.MapSlide, place, destroyed, total: damaged);
+            SkiChirpSystem.Current?.OfferMapSlide(v.Key, place, SkiChirpRules.SlideBuildings);
+        }
+
+        /// <summary>What the player calls the place of a building: its district, else its street, else the building.</summary>
+        private Entity PlaceOf(Entity building)
+        {
+            if (EntityManager.TryGetComponent(building, out Game.Areas.CurrentDistrict d) && d.m_District != Entity.Null && EntityManager.Exists(d.m_District))   // perf-sync-ok: once per map slide that hit a building (a few a year)
+                return d.m_District;
+            return EntityManager.TryGetComponent(building, out Game.Buildings.Building b) && b.m_RoadEdge != Entity.Null && EntityManager.Exists(b.m_RoadEdge)   // perf-sync-ok: once per map slide that hit a building (a few a year)
+                ? StreetOf(b.m_RoadEdge) : building;
+        }
+
+        /// <summary>The ski area with the nearest trail top, and how far away that is. Null without a trail in a ski area.</summary>
+        private Entity AreaNear(float2 p, out float near)
         {
             Entity gate = Entity.Null;
-            float near = MapSlideRules.NewsReachM;
+            near = float.MaxValue;
             foreach (TrailMemo m in m_Memo.Values)
             {
                 float d = math.distance(m.Top, p);

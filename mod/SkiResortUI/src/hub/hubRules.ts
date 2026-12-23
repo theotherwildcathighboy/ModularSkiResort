@@ -2708,9 +2708,11 @@ export function nextPageTitleRow(pageOf: readonly number[], titled: readonly boo
 /** Where the next page starts when the view pager breaks before row `i` (the first row that does not fit; `start` = the first row of the page
  *  being filled). A section heading is never the last thing of a page: when row i-1 is a heading (`heading[k]`), the break moves up to it, and
  *  past the headings that stand right before it and the markers that open its part (`marker[k]`: the divider and the PagePart row), so the part starts a page whole.
+ *  Row i itself may be the heading or a marker of the part: then the markers before it move too.
  *  `heights` guards the page left behind: with no drawn row left on it (everything above was markers) the heading stays where it fell. */
 export function breakBeforeHeading(i: number, start: number, heading: readonly boolean[], marker: readonly boolean[], heights: readonly number[]): number {
-  if (!(i - 1 > start) || !heading[i - 1]) return i;
+  const opens = heading[i] || marker[i];
+  if (!(i - 1 > start) || !(heading[i - 1] || (opens && marker[i - 1]))) return i;
   let from = i - 1;
   while (from - 1 > start && (marker[from - 1] || heading[from - 1])) from--;
   for (let k = start; k < from; k++) if (heights[k] > 0) return from;

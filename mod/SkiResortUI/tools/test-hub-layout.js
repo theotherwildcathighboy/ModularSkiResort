@@ -28,18 +28,18 @@
 * The test needs `npm run build` first (it mounts build/SkiResortMod.mjs). It also needs network access for the React UMD scripts
 * that the harness loads from cdnjs.
 *
-* Speed (2026-11-09: 1591 s serial before, about 65 s now, same report): the check and the tooltip pass run in units of one size x
+* Speed (4 workers beside the running game: 1080 alone 108 to 269 s, the full check 350 to 674 s): the check and the tooltip pass run in units of one size x
 * scenario x text scale, spread over --workers headless browsers (DEFAULT_WORKERS), and the report merges them in the serial order
-* (runSharded). layout-check.js settle() waits for a quiet page instead of fixed timers. Only one run at a time on this machine (the
+* (runSharded). layout-check.js settle() waits for a quiet page instead of fixed timers, and FAST_FRAMES gives it frames without the 60 Hz wait. Only one run at a time on this machine (the
 * LOCK file in %TEMP%): a second run waits for it.
 * Usage:   node tools/test-hub-layout.js [--verbose]                    # the full check: 3 sizes, the gate before a release / merge
 *          node tools/test-hub-layout.js --quick [--scenario=<regex>]   # 1080 only (the tightest window), for iteration in a round
 *            --height=1080|1440|2160   one size     --scenario=<regex>   only the scenarios it matches (case-insensitive; a partial run)
 *            --workers=<n>   browsers in parallel  --no-wait   fail (exit 3) when another run holds the lock, instead of waiting
-*            --fixed-settle   the old fixed waits in settle(), to cross-check a doubt about the quiet condition
+*            --fixed-settle, --real-frames   to cross-check: fixed waits in settle(), the browser's own 60 Hz frames (20 times slower)
 *            --scales=1,1.25,1.5   the check's text scales (default 1,1.25)
 *            --map-fixtures   only the trail map pass's own fault fixtures (r11: each slot 5 defect rebuilt in the page must FAIL mapPass)
-*          node tools/test-hub-layout.js --shots=<dir> [--before | --list=t142 | --list=intuitive | --list=merge | --list=merge2 | --list=tips | --list=icons | --list=icons2 | --list=tiers | --list=polish | --list=r1f | --list=r2b | --list=plantext | --list=r2hub | --list=r2fix | --list=r2views | --list=r3sliders | --list=r3price | --list=l3 | --list=t6map | --list=wave4map | --list=t328map | --list=r304 | --list=t337map | --list=hubui | --list=hubui2 | --list=hublife | --list=hubfix | --list=pano | --list=seats | --list=export | --list=s3map | --list=t353c | --list=r12s7 | --list=t355a | --list=r14 | --list=r15hz | --list=r23hub | --list=r25dock | --list=t355c | --list=t352f | --list=r15b7 | --list=r17 | --list=r29 | --list=r30 | --list=r31 | --list=r32 | --list=r33 | --list=r34 | --list=r36 | --list=r37 | --list=r47 | --list=r65 | --list=r103 | --list=r111 | --list=r114 | --list=r122 | --list=r126 | --list=r133 | --list=r141 | --list=r143 | --list=r146 | --list=r210 | --list=r214 | --list=r219 | --list=r277 | --list=legend | --list=areas]   # the harness screenshots listed in SHOTS / BEFORE / T142
+*          node tools/test-hub-layout.js --shots=<dir> [--before | --list=t142 | --list=intuitive | --list=merge | --list=merge2 | --list=tips | --list=icons | --list=icons2 | --list=tiers | --list=polish | --list=r1f | --list=r2b | --list=plantext | --list=r2hub | --list=r2fix | --list=r2views | --list=r3sliders | --list=r3price | --list=l3 | --list=t6map | --list=wave4map | --list=t328map | --list=r304 | --list=t337map | --list=hubui | --list=hubui2 | --list=hublife | --list=hubfix | --list=pano | --list=seats | --list=export | --list=s3map | --list=t353c | --list=r12s7 | --list=t355a | --list=r14 | --list=r15hz | --list=r23hub | --list=r25dock | --list=t355c | --list=t352f | --list=r15b7 | --list=r17 | --list=r29 | --list=r30 | --list=r31 | --list=r32 | --list=r33 | --list=r34 | --list=r36 | --list=r37 | --list=r47 | --list=r65 | --list=r103 | --list=r111 | --list=r114 | --list=r122 | --list=r126 | --list=r133 | --list=r141 | --list=r143 | --list=r146 | --list=r210 | --list=r214 | --list=r219 | --list=r277 | --list=legend | --list=areas | --list=largest [--only=<regex>] [--probe]]   # the harness screenshots listed in SHOTS / BEFORE / T142
 * The harness is not the game's chrome (harness/README.md). The panel frame is a stand-in. So the report prints the smallest slack
 * (rem of content height left) next to the verdict.
 */
@@ -53,9 +53,8 @@ const http = require("http");
 
 const ROOT = path.resolve(__dirname, "..");
 const SIZES = [[1920, 1080], [2560, 1440], [3840, 2160]];
-// Workers (measured 2026-11-09, 8 cores / 16 threads, full run of 141 units): 4 -> 181 s, 6 -> 124 s, 8 -> 93 s, 12 -> 63 s,
-// 16 -> 51 s, 24 -> 38 s. A page mostly waits for drawn frames, so more pages keep paying; RAM is the limit: 12 workers take about
-// 5 GB, 16 about 7 GB. The default keeps 12 and fewer when free RAM is short (WORKER_GB each, FREE_GB_KEEP left over) or a game runs
+// Workers: with FAST_FRAMES a page computes and no longer waits, so the threads (16 on the build machine) are the limit, then RAM: 12
+// workers take about 5 GB. The default keeps 12 and fewer when free RAM is short (WORKER_GB each, FREE_GB_KEEP left over) or a game runs
 // (the machine rule in CLAUDE.md: one light background job while a game runs). --workers=<n> overrides both.
 const DEFAULT_WORKERS = 12, WORKER_GB = 0.45, FREE_GB_KEEP = 6, GAME_WORKERS = 2;
 function gameRunning() {
@@ -245,6 +244,24 @@ async function startBrowser() {
   await send("Runtime.enable");
   return { send, close, events };
 }
+
+// Frames for the check: a page waits for the next drawn frame 1300 to 1900 times per unit, and 25 of a unit's 27 s were that wait (the headless
+// browser draws at 60 Hz whatever its flags say). So the check's pages get their frame callbacks as the next task, after a layout. The order of
+// callbacks, tasks and layouts is the same, and so is the report. Screenshots and --pager-trace keep the browser's own frames, and so does
+// --real-frames, to cross-check a doubt.
+const FAST_FRAMES = `(() => {
+  let queue = [], id = 0, asked = false;
+  const next = new MessageChannel();
+  next.port1.onmessage = () => {
+    asked = false;
+    const batch = queue; queue = [];
+    if (document.body) void document.body.offsetHeight;
+    const now = performance.now();
+    for (const x of batch) if (!x.off) { try { x.f(now); } catch (e) { setTimeout(() => { throw e; }); } }
+  };
+  window.requestAnimationFrame = (f) => { queue.push({ id: ++id, f }); if (!asked) { asked = true; next.port2.postMessage(0); } return id; };
+  window.cancelAnimationFrame = (i) => { for (const x of queue) if (x.id === i) x.off = true; };
+})()`;
 
 async function open(b, url, w, h) {
   await b.send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: false });
@@ -1243,6 +1260,22 @@ for (const [h, fs] of [[1080, 1], [720, 1], [1080, 1.5], [720, 1.5]]) {
   R304.push([`r304-01-page1-${ft}`, h, at("", { clickRange: undefined })], [`r304-02-fold-${ft}`, h, at("", {})], [`r304-03-fold-on-${ft}`, h, at(", ski way", {})],
     [`r304-04-fold-pending-${ft}`, h, at(", pending", {})], [`r304-05-tip-${ft}`, h, at("", { hoverSel: '.h-panel [data-cell="evenSlope"] button' })]);
 }
+// Every view, dock, overlay and card at the largest text, and at 1.3 (the legacy interface's own step). `--list=largest [--only=<regex>]
+// [--probe]` (the probe prints the faults).
+const LARGEST = [], LARGEST_SIZES = [[1080, 1.5], [720, 1.5], [2160, 1.5], [1080, 1.3], [1080, 1]];
+for (const [h, fs] of LARGEST_SIZES) {
+  const at = (o) => Object.assign({ scenario: ASH, view: 0, fs }, o), ft = `${h}-${Math.round(fs * 100)}`;
+  LARGEST.push([`01-attraction-${ft}`, h, at({ allFolds: 1 })], [`02-trails-${ft}`, h, at({ view: 1 })], [`03-lifts-${ft}`, h, at({ view: 2 })],
+    [`04-buildings-${ft}`, h, at({ view: 3, allFolds: 1 })], [`05-guests-${ft}`, h, at({ view: 4, allFolds: 1 })], [`06-finances-${ft}`, h, at({ view: 5 })],
+    [`07-history-${ft}`, h, at({ view: 6 })], [`08-history-2-${ft}`, h, at({ view: 6, page: 2 })], [`09-history-3-${ft}`, h, at({ view: 6, page: 3 })],
+    [`10-today-${ft}`, h, at({ today: 1 })], [`11-problems-${ft}`, h, at({ scenario: BIG, problems: 1 })], [`12-areas-${ft}`, h, at({ areas: 1 })],
+    [`13-big-trails-${ft}`, h, at({ scenario: BIG, view: 1 })], [`14-big-lifts-${ft}`, h, at({ scenario: BIG, view: 2 })], [`15-big-finances-${ft}`, h, at({ scenario: BIG, view: 5 })],
+    [`16-tab-lodges-${ft}`, h, at({ tab: "lodges" })], [`17-tab-services-${ft}`, h, at({ tab: "services" })], [`18-tab-safety-${ft}`, h, at({ tab: "safety" })],
+    [`19-tab-trails-${ft}`, h, at({ tab: "trails" })], [`20-start-${ft}`, h, { scenario: "connected, empty city", fs }],
+    [`21-merge-${ft}`, h, at({ scenario: "Ash Flat, merge card every tier", tab: "lodges", whole: 1 })],
+    [`22-planner-${ft}`, h, at({ scenario: "Resort Planner plan, Ash Flat (runs, lifts, problems)", view: 1, tab: "trails" })],
+    [`23-legend-${ft}`, h, { scenario: "Avalanche legend", hub: 0, whole: 1, fs }], [`24-map-${ft}`, h, at({ scenario: "Trail map open, Ash Flat (runs, lifts, problems)", view: 1, whole: 1 })]);
+}
 const R277 = [];
 // The grooming shed and the pump house: their folds, the snowmaking order, the guests lost to missed grooming, the reasons in the Trails view, the notice of
 // the season without them, the one capacity line of the Overview and the Lifts view; at the normal and the largest text. `--list=r277`.
@@ -1647,6 +1680,7 @@ async function shots(b, base, dir, list) {
         if (!el) return false; el.click(); await new Promise((r) => setTimeout(r, 300)); return true; })()`, 10000);
       if (!ok) console.log(`shot ${file}: button "${want}" not found`);
     }
+    if (p.dockMore) await evalAsync(b, `(async () => { const el = document.querySelector('.h-panel button[class*="sr-dockMore_"]'); if (el) { el.click(); await new Promise((r) => setTimeout(r, 300)); } return !!el; })()`, 10000);   // the dock's second page
     if (chevron) {   // hubui: close the build strip with its chevron
       const ok = await evalAsync(b, `(async () => { const el = document.querySelector('.h-panel button[class*="sr-tabChevron_"]');
         if (!el) return false; el.click(); await new Promise((r) => setTimeout(r, 400)); return true; })()`, 10000);
@@ -1746,6 +1780,13 @@ async function shots(b, base, dir, list) {
         await sleep(400);
       } else console.log(`shot ${file}: hover target "${hover}" not found`);
     }
+    if (process.argv.includes("--probe")) {   // before the shrink: what lies on each other, which tile texts are too wide, how far the page runs over
+      const found = await evalAsync(b, "({ hits: window.SkiLayout.collisions(), cuts: window.SkiLayout.tileCuts(), over: (window.SkiLayout.measure() || {}).overPx })", 20000);
+      for (const x of found.hits) console.log(`  on each other: "${x.a}" and "${x.b}", ${x.px} px`);
+      for (const x of found.cuts) console.log(`  tile ${x}`);
+      if (found.over > 1) console.log(`  the page runs over by ${found.over} px`);
+    }
+    await evalAsync(b, "window.SkiLayout.shrinkTexts().then(() => true)", 20000);
     // Crop to the panel (+ margin), grown to hold an open tooltip
     const rect = whole ? { x: 0, y: 0, width: w, height: h } : await evalAsync(b, `(() => { const r = document.querySelector(${JSON.stringify(crop ? `.h-panel [class*="sr-${crop}_"]` : ".h-panel")}).getBoundingClientRect();
       const t = document.querySelector('.h-tip'); const tr = t ? t.getBoundingClientRect() : null;
@@ -1875,6 +1916,9 @@ const DISC_CLASSES_SEEN = ["mapDiscSwatch", "mapLabelDisc", "bandShape"];
 /** --name=value */
 const arg = (name) => { const a = process.argv.find((x) => x.startsWith(`--${name}=`)); return a ? a.slice(name.length + 3) : undefined; };
 
+// The check runs these at the game's top text scale too: every view, and the two docks with a long name beside a check box.
+const LARGE_CHECK = ["Ash Flat (runs, lifts, problems)", "r25 dock: trail", "r25 dock: cat track"];
+
 async function main() {
   const shotsArg = arg("shots");
   if (!fs.existsSync(path.join(ROOT, "build", "SkiResortMod.mjs"))) throw new Error("build/SkiResortMod.mjs missing: run npm run build first");
@@ -1897,6 +1941,14 @@ async function main() {
     browsers.push(await startBrowser());
     const b = browsers[0];
     // r33: its own line, so the long list chain below stays as it was (a sibling round adds its list there)
+    if (shotsArg && process.argv.includes("--list=largest")) {
+      await open(b, base, 1920, 1080);
+      const docks = await evalAsync(b, "Object.keys(window.SkiScenarios).filter((n) => /^r25 dock/.test(n))", 10000);
+      const list = LARGEST.concat(...LARGEST_SIZES.map(([h, fs]) => docks.flatMap((n, i) => ["", "-more"].map((more) =>
+        [`${30 + i}-${n.replace(/^r25 /, "").replace(/[^a-z0-9]+/gi, "-")}${more}-${h}-${Math.round(fs * 100)}`, h, { scenario: n, view: 0, fs, dockMore: more ? 1 : "" }]))));
+      await shots(b, base, path.resolve(shotsArg), arg("only") ? list.filter(([f]) => new RegExp(arg("only")).test(f)) : list);
+      return 0;
+    }
     if (shotsArg && process.argv.includes("--list=r214")) { await shots(b, base, path.resolve(shotsArg), R214); return 0; }
     if (shotsArg && process.argv.includes("--list=areas")) { await shots(b, base, path.resolve(shotsArg), AREAS); return 0; }
     if (shotsArg && process.argv.includes("--list=r219")) { await shots(b, base, path.resolve(shotsArg), R219); return 0; }
@@ -1960,6 +2012,8 @@ async function main() {
       console.log(`test-hub-layout: map fixtures ${bad === 0 ? "PASS" : "FAIL"} (${MAP_FIXTURES.length - bad} of ${MAP_FIXTURES.length} fail as they must)`);
       return bad === 0 ? 0 : 1;
     }
+    const fast = async (w) => { if (!process.argv.includes("--real-frames")) await w.send("Page.addScriptToEvaluateOnNewDocument", { source: FAST_FRAMES }); return w; };
+    await fast(b);
     const styleFails = styleFailures();
     console.log(`test-hub-layout: stylesheet: ${NOTE_CLASSES.length} note class(es) wrap, ${Object.keys(CUT_DECIDED).length} decided ellipsis class(es), ` +
       `${styleFails.length} failure(s)`);
@@ -1983,14 +2037,14 @@ async function main() {
     }
     // --scales=1,1.25,1.5: the check's text scales (default 1 and 1.25). The tooltip pass keeps TIP_SCALES.
     const scales = arg("scales") ? String(arg("scales")).split(",").map(Number).filter((x) => x > 0) : [1, 1.25];
-    const units = [...names.flatMap((name) => scales.map((fs) => ({ kind: "check", name, fs }))),
+    const units = [...names.flatMap((name) => [...new Set([...scales, ...(LARGE_CHECK.includes(name) ? [1.5] : [])])].map((fs) => ({ kind: "check", name, fs }))),
       ...tipNames.flatMap((name) => lists.tipScales.map((fs) => ({ kind: "tip", name, fs }))),
       ...edgeNames.flatMap((name) => scales.map((fs) => ({ kind: "edge", name, fs }))),
       // r9/slot3-map: the trail map always runs at the game's top text scale 1.5 too (the 2026-12-05 slot: the panel ran off the screen there)
       ...mapNames.flatMap((name) => [...new Set([...scales, 1.5])].map((fs) => ({ kind: "map", name, fs })))];
     const nUnits = sizes.length * units.length;
     const workers = Math.min(nWorkers, nUnits);
-    browsers.push(...await Promise.all(Array.from({ length: workers - 1 }, () => startBrowser())));
+    browsers.push(...await Promise.all(Array.from({ length: workers - 1 }, async () => fast(await startBrowser()))));
     console.log(`test-hub-layout: ${sizes.length} size(s) x (${names.length} scenario(s) x ${scales.length} text scale(s) + tooltip pass ${tipNames.length} x ` +
       `${lists.tipScales.length}) = ${nUnits} unit(s) on ${workers} worker(s)` + (filter ? ` (scenario filter /${filter}/i: a partial run)` : ""));
     let finished = 0, lastTick = Date.now();

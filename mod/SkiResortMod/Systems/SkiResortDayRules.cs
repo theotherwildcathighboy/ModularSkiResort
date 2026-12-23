@@ -53,6 +53,8 @@ namespace SkiResortMod.Systems
         // The stopped lift's riders and the start of the evening sweep.
         RidersReleased = 22,    // a lift held (no power or closed) past the custody hold let Count riders off its carriers (Subject = the lift's base station)
         PatrolSweepStart = 23,  // the evening sweep began: Count open trails to sweep (Subject = the sign)
+        MapSlide = 24,          // an avalanche outside the ski areas destroyed Count buildings and damaged Total (Subject = the district, the
+                                // street or the building; in the nearest ski area's ledger)
     }
 
     /// <summary>The roll between two day starts.</summary>

@@ -979,6 +979,15 @@ function collectCsMemberKinds(src, map) {
     if (!map.has(m[3])) map.set(m[3], new Set());
     map.get(m[3]).add(k);
   }
+  // The other names of a field list (`public int Groomed = -1, Groomable, OpenTrails;`) have the kind of the first
+  const list = /\b(?:public|internal|private|protected)\s+(?:(?:static|readonly|const)\s+)*(bool|byte|sbyte|short|ushort|int|uint|long|ulong|float|double|string|Entity)(\[\])?\s+([A-Za-z_]\w*\s*(?:=[^;(){}]*)?,[^;(){}]*);/g;
+  for (const m of src.matchAll(list))
+    for (const part of m[3].split(",").slice(1)) {
+      const name = /^\s*([A-Za-z_]\w*)\s*(?:=|$)/.exec(part);
+      if (!name) continue;
+      if (!map.has(name[1])) map.set(name[1], new Set());
+      map.get(name[1]).add(csKind(m[1]) + (m[2] || ""));
+    }
 }
 
 /** The argument text of the `.Write(...)` statement that directly follows a PropertyName call ending at `pos`, or null */

@@ -1649,11 +1649,11 @@ function run(srcDir) {
     // The pager moves a section heading (with its divider and PagePart) to the next page with its board
     // rows: 0 PagePart, 1 content, 2 PagePart, 3 divider, 4 heading, 5 board (does not fit). A heading at a page start stays.
     const h = [false, false, false, false, true, false], m = [true, false, true, true, false, false], ht = [0, 40, 0, 9, 30, 200];
-    eq("T39.5 breakBeforeHeading: board over -> the break moves up to the part's first marker / not when row i-1 is no heading / not when the page would hold only markers / heading at the page start stays / two headings in a row move together",
+    eq("T39.5 breakBeforeHeading: board over -> the break moves up to the part's first marker / the heading itself over -> the same / not when the page would hold only markers / heading at the page start stays / two headings in a row move together",
       [R.breakBeforeHeading(5, 0, h, m, ht), R.breakBeforeHeading(4, 0, h, m, ht), R.breakBeforeHeading(5, 2, h, m, ht), R.breakBeforeHeading(5, 4, h, m, ht),
         R.breakBeforeHeading(5, 0, h, m, [0, 0, 0, 0, 30, 200]), R.breakBeforeHeading(5, 1, h, m, ht),
         R.breakBeforeHeading(6, 0, [false, false, false, false, true, true, false], [true, false, true, true, false, false, false], [0, 40, 0, 9, 30, 30, 200])],
-      [2, 4, 5, 5, 5, 2, 2]);
+      [2, 2, 5, 5, 5, 2, 2]);
   }
   {
     // 2026-11-02 small calls: a band row whose tooltip only repeated it has none. The CAR SPACES header names every lodge, its rows
@@ -1740,7 +1740,7 @@ function run(srcDir) {
       "problemClickable", "problemDim", "problemMoreButton", "problemMoreOn", "rowTrashArmed", "segButtonNext", "tileOn",
       // r25 hubbuild: state and spacing modifiers of the family and dock buttons
       "famButtonOn", "famButtonEmpty", "rowToggleOn", "rowToggleIdle", "dockChipOn", "dockChipNext", "dockGlyphButtonOn", "dockMoreOn",
-      "mapLabel", "mapLabelDisc", "mapLabelBase", "toolButtonOn", "tileWide",
+      "mapLabel", "mapLabelDisc", "mapLabelBase", "toolButtonOn", "tileWide", "tileLong",
       // r31: the History header button while its view shows (a headerButton modifier)
       "headerButtonOn",
       // r28: the area list's New ski area row (an overlayItem with a top hairline)
@@ -3607,7 +3607,7 @@ function run(srcDir) {
       [seatsTsx.includes("seatBarParts(r.inside, r.seats)"), seatsTsx.includes("HUB_FMT.seatsOf"), /opacity/.test(seatsTsx), bldTsx.includes("hubTriggers.focusBuilding(r.building)")],
       [true, true, false, true]);
     const seatsCs = fs.readFileSync(path.join(csDir, "Systems", "SeatRules.cs"), "utf8");
-    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88; r15 hazfix: 89; T355c: 90; T352f: 91; r23 hub: 92; r25 hubbuild: 93; r29 objectactions: 94; r30 buildings: 95; r65 liftfeed: 96; r70 fixes: 97; r112 picking: 98; r113 drawconfirm: 99; r114 signs: 100; r143 people in line: 101; r152 season hold: 102; r154 lodge season: 103; r206 loose ends: 104; r228 park wait: 105; r229 night hours: 106; r247 cat track mode: 107; r254 open season + r257 lodge jobs + r255 trail tool checks: 108; r264 base areas: 109; r268 connect refused: 110; trail map areas: 111; r277 grooming sheds and pump houses: 113; r279 sunset: 114; r286 grooming demand: 115; r293 snowfall now and danger cause: 116; r295 lift reason: 117; r296 avalanche legend: 118; r304 even slope: 120; r310 lesson price: 123; r311 lesson demand: 124)",
+    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88; r15 hazfix: 89; T355c: 90; T352f: 91; r23 hub: 92; r25 hubbuild: 93; r29 objectactions: 94; r30 buildings: 95; r65 liftfeed: 96; r70 fixes: 97; r112 picking: 98; r113 drawconfirm: 99; r114 signs: 100; r143 people in line: 101; r152 season hold: 102; r154 lodge season: 103; r206 loose ends: 104; r228 park wait: 105; r229 night hours: 106; r247 cat track mode: 107; r254 open season + r257 lodge jobs + r255 trail tool checks: 108; r264 base areas: 109; r268 connect refused: 110; trail map areas: 111; r277 grooming sheds and pump houses: 113; r279 sunset: 114; r286 grooming demand: 115; r293 snowfall now and danger cause: 116; r295 lift reason: 117; r296 avalanche legend: 118; r304 even slope: 120; r307 map slide line: 122; r310 lesson price: 123; r311 lesson demand: 124)",
       [/MonthFrames = 262144\.0/.test(seatsCs), BIND.HUB_CONTRACT, new RegExp("HubContract = " + BIND.HUB_CONTRACT + ";").test(fs.readFileSync(path.join(csDir, "Systems", "SkiResortHubUISystem.cs"), "utf8"))],
       [true, 124, true]);
     // 1.1 T351b: the harness scenarios of the lunch break: a roadless linked row, a roadless unlinked row, the break off (header tip), the Today row
