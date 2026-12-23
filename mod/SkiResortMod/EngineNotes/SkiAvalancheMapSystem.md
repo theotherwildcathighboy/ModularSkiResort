@@ -40,5 +40,5 @@ steps of brightness, at least 15 apart in CIE lightness on snow, on grass and on
 
 ## Memory
 
-During a scan: 9 MB (heights 4 MB, flags 1 MB, order 4 MB; later the raster 1 MB in place of the order). Kept: about 1 MB. With the option off nothing is allocated, and a result that
+During a scan: 9 MB (heights 4 MB, flags 1 MB, order 4 MB). The raster (1 MB) takes the place of the order later. Kept: about 1 MB. With the option off nothing is allocated, and a result that
 is there goes at once.
