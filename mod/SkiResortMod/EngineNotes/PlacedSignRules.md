@@ -13,7 +13,8 @@ its prefab (StaticObjectPrefab + name), so the prefab names in this file are sav
 
 The kinds are the difficulty markers of the grading in use and the scheme-free hazard signs. North American markers are the green
 circle, blue square, black diamond and double black. The European marker is the disc in five class colors. The hazard signs are the
-caution cross, the slow banner, the merge diamond and the rope line. Each kind has one prefab, except the European disc: it is ONE prefab
+caution cross, the slow banner, the merge diamond and the 12 m rope. The hub does not offer the rope any more (`Retired`): the rope line is
+drawn as a net (`SkiCatalog.Names.RopeLine`). Its kind and prefab stay, for the ropes that stand in saves. Each kind has one prefab, except the European disc: it is ONE prefab
 whose class color is a color variation (`TrailSignRules.EuDiscColors`).
 
 ## The disc's color
@@ -31,5 +32,5 @@ holds only the blades, the lift board and the trailhead name strip. So no trail 
 ## Cost
 
 Vanilla's small placeable street objects cost 50 (the `PlaceableObject` `m_ConstructionCost` of EU_BusStop01 and EU_TaxiStop01 in the
-1.7.0f1 prefab dump). A sign costs the same, and the 12 m rope line costs twice that. `PlacedSignSystem` writes the cost into the
+1.7.0f1 prefab dump). A sign costs the same, and the 12 m rope costs twice that. `PlacedSignSystem` writes the cost into the
 prefab's `PlaceableObjectData` at each load. It is prefab data and never saved.

@@ -79,6 +79,12 @@ if (-not $LiveReload) {
     Write-Output "start-game: $(($lr | ForEach-Object { "$_" }) -join ' ')"
 }
 
+# The Editor loads a .cok in Mods\SkiResortMod before ImportedData, so it would show and pack the OLD prefabs (2026-12-23, the shed nets).
+if ($Editor) {
+    $oldCok = @(Get-ChildItem -Path (Join-Path $env:USERPROFILE 'AppData\LocalLow\Colossal Order\Cities Skylines II\Mods\SkiResortMod') -Filter *.cok -ErrorAction SilentlyContinue)
+    if ($oldCok.Count -gt 0) { Write-Output "start-game: REFUSED, $($oldCok[0].FullName) hides the prefabs of ImportedData in the Editor. Remove that copy first."; exit 3 }
+}
+
 $env:SteamAppId = '949230'; $env:SteamGameId = '949230'; $env:SteamOverlayGameId = '949230'
 $g = 'C:\Program Files (x86)\Steam\steamapps\common\Cities Skylines II'
 $gameArgs = @('--developerMode', '--uiDeveloperMode')

@@ -475,6 +475,13 @@ export const HUB_LOC = {
   moneyPriceTipDefault: ["SkiResort.Hub.MONEY_PRICE_TIP[Default]", "This area uses the default ticket price from the Options."],
   moneyUseDefaultTicket: ["SkiResort.Hub.MONEY_USE_DEFAULT[Ticket]", "Use the default ticket price"],
   moneyUseDefaultPass: ["SkiResort.Hub.MONEY_USE_DEFAULT[Pass]", "Use the default pass plan"],
+  // the area's lesson price (LessonPrice.tsx)
+  moneyUseDefaultLesson: ["SkiResort.Hub.MONEY_USE_DEFAULT[Lesson]", "Use the default lesson price"],
+  moneyLessonLineOff: ["SkiResort.Hub.MONEY_LESSON_LINE[Off]", "Lessons off"],
+  moneyLessonMore: ["SkiResort.Hub.MONEY_LESSON_LINE[More]", "more buyers than usual"],
+  moneyLessonTipOwn: ["SkiResort.Hub.MONEY_LESSON_TIP[Own]", "This area has its own lesson price."],
+  moneyLessonTipDefault: ["SkiResort.Hub.MONEY_LESSON_TIP[Default]", "The default lesson price follows the lift ticket price."],
+  moneyLessonTipOff: ["SkiResort.Hub.MONEY_LESSON_TIP[Off]", "Lessons need lift tickets, and a lesson share above 0 (advanced Options)."],
   moneyPassTipSeason: ["SkiResort.Hub.MONEY_PASS_TIP[Season]", "Changes apply from the next season."],
   moneyPassTipPool: ["SkiResort.Hub.MONEY_PASS_TIP[Pool]", "Passes of areas on the default plan are good at every such area."],
   moneyPassTipOwnPlan: ["SkiResort.Hub.MONEY_PASS_TIP[OwnPlan]", "This area's passes are good only here."],
@@ -1498,6 +1505,9 @@ export const HUB_FMT = {
   moneyPriceLineOffSeason: ["SkiResort.Hub.MONEY_PRICE_LINE[OffSeason]", "Ticket {PRICE} · off-season"],
   /* the open season with no open trail and no tram running */
   moneyPriceLineSnow: ["SkiResort.Hub.MONEY_PRICE_LINE[Snow]", "Ticket {PRICE} · waiting for snow"],
+  /* the lesson slider's line ({WORD} = BUYERS_WORD, or MONEY_LESSON_LINE[More] below the default price) and its example ({FULL} = the default price) */
+  moneyLessonLine: ["SkiResort.Hub.MONEY_LESSON_LINE", "Ski lesson {PRICE} · {WORD}"],
+  moneyLessonTipExample: ["SkiResort.Hub.MONEY_LESSON_TIP[Example]", "At {PRICE}, about {PCT} fewer guests take a lesson than at {FULL}."],
   /* the slider's line ({PRICE} = the early price, the slider's) and, while the sale months are not known, the same with the Demand word */
   moneyPassLine: ["SkiResort.Hub.MONEY_PASS_LINE", "Season pass, early price {PRICE}"],
   /* the Net's pass row with its count: {N} = ResortLive.passesSoldMonth (Integer). The plain row above while the count is unknown. */
@@ -1942,6 +1952,7 @@ export const NEXT_LINE1: Readonly<Record<Exclude<NextVariant, "lodge">, LocEntry
 export const ASSET_NAME: Readonly<Partial<Record<BuildItemId, LocEntry>>> = {
   sign: ["Assets.NAME[SkiResortGate]", "Ski Area Welcome Sign"],
   safetyFence: ["Assets.NAME[SkiSafetyFence]", "Safety Net Fence"],
+  ropeLine: ["Assets.NAME[SkiRopeLine]", "Rope Line"],
   snowShed08: ["Assets.NAME[SkiSnowShed08]", "Snow Shed: Path or Track (8 m)"],
   snowShed16: ["Assets.NAME[SkiSnowShed16]", "Snow Shed: Small Road (16 m)"],
   snowShed24: ["Assets.NAME[SkiSnowShed24]", "Snow Shed: Medium Road (24 m)"],
@@ -2057,7 +2068,9 @@ export const BUILD_LABEL: Readonly<Record<string, LocEntry>> = {
   base: ["SkiResort.Hub.BUILD_LABEL[Base]", "Base"],
   top: ["SkiResort.Hub.BUILD_LABEL[Top]", "Top"],
   line: ["SkiResort.Hub.BUILD_LABEL[Line]", "Lift line"],
-  fence: ["SkiResort.Hub.BUILD_LABEL[Fence]", "Fence"],
+  fence: ["SkiResort.Hub.BUILD_LABEL[Fence]", "Fence"],   // the Safety family's ONE fence tile
+  safetyFence: ["SkiResort.Hub.BUILD_LABEL[SafetyNet]", "Safety net"],   // the dock's Type chips of the fence
+  ropeLine: ["SkiResort.Hub.BUILD_LABEL[RopeLine]", "Rope line"],
   lodge: ["SkiResort.Hub.BUILD_LABEL[Lodge]", "Lodge"],
   depot: ["SkiResort.Hub.BUILD_LABEL[Depot]", "Bus depot"],
   school: ["SkiResort.Hub.BUILD_LABEL[School]", "School"],

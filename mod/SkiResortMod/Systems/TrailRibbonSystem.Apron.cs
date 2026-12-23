@@ -359,7 +359,7 @@ namespace SkiResortMod.Systems
                 if (served)
                     continue;
                 float best = float.MaxValue, bestArc = 0f;
-                TrailSystem.Entry trail = default;
+                TrailSystem.Entry trail = null;
                 foreach (var s in shapes)
                 {
                     bool noNearerBase = true;
@@ -373,7 +373,7 @@ namespace SkiResortMod.Systems
                         trail = s.t;
                     }
                 }
-                if (trail.Shape == null || StationGroundRules.Covered(st, trail.Shape, bestArc, best))
+                if (trail == null || StationGroundRules.Covered(st, trail.Shape, bestArc, best))
                     continue;
                 TrailShape way = StationGroundRules.Patch(trail.Shape, bestArc, st);
                 if (!StationGroundRules.GentleEnough(way, m_Trails.HeightsAt(way.Pos)))
@@ -582,7 +582,12 @@ namespace SkiResortMod.Systems
             float show = w.Show, melt = w.Melt;
             uint seed = BaseApronRules.SeedOf(w.Cand.Trail.Index, w.Cand.End);
             RibbonEnd far = BaseApronRules.FarEnd(cut);
-            Func<float2, float> clipAt = clip.Count > 0 ? (Func<float2, float>)clip.Distance : null;
+            var near = new List<StationGround>(4);
+            foreach (StationGround g in m_ApronGrounds)
+                if (TrailRules.Hits(runout, g.Center, g.Radius + StationBank.BankReachM, out _))
+                    near.Add(g);
+            Func<float2, float> banks = StationGroundRules.Clip(near.ToArray(), runout, at => m_Trails.HeightsAt(at, false));
+            Func<float2, float> clipAt = clip.Count == 0 ? banks : banks == null ? (Func<float2, float>)clip.Distance : q => math.min(clip.Distance(q), banks(q));
             w.Build = new PendingBuild
             {
                 Trail = w.Cand.Trail, Generation = w.Generation, KeepCount = keep.Length, SigCount = 0,

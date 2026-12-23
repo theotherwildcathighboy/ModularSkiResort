@@ -28,11 +28,11 @@ namespace SkiResortMod.Settings
 
                 // Tabs and groups, in page order. A hidden option has no text (tests/ResortBatch SettingsPageTests).
                 { m_Setting.GetOptionTabLocaleID(SkiResortSettings.TabGeneral), "General" },
-                { m_Setting.GetOptionTabLocaleID(SkiResortSettings.TabGuests), "Guests and money" },
+                { m_Setting.GetOptionTabLocaleID(SkiResortSettings.TabGuests), "Guests" },
                 { m_Setting.GetOptionTabLocaleID(SkiResortSettings.TabMountain), "Mountain" },
                 { m_Setting.GetOptionTabLocaleID(SkiResortSettings.TabAppearance), "Appearance" },
                 { m_Setting.GetOptionTabLocaleID(SkiResortSettings.TabBuilding), "Building" },
-                { m_Setting.GetOptionTabLocaleID(SkiResortSettings.TabSupport), "Keys and support" },
+                { m_Setting.GetOptionTabLocaleID(SkiResortSettings.TabSupport), "Controls" },
                 { m_Setting.GetOptionGroupLocaleID(SkiResortSettings.GroupHub), "Ski Resort hub" },
                 { m_Setting.GetOptionGroupLocaleID(SkiResortSettings.GroupUnits), "Units" },
                 { m_Setting.GetOptionGroupLocaleID(SkiResortSettings.GroupGuests), "Guests" },
@@ -117,7 +117,7 @@ namespace SkiResortMod.Settings
                 { m_Setting.GetEnumValueLocaleID(SlopeOption.Degrees), "Degrees" },
                 { m_Setting.GetEnumValueLocaleID(SlopeOption.Percent), "Percent grade" },
 
-                // --- Guests and money ---
+                // --- Guests ---
                 // No claim that a lower price brings more guests: at or below 40 plus the best lodge's tolerance the price factor is 1 (SkiDayRules)
                 {
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.SkiDayLocalsPct)),
@@ -164,6 +164,51 @@ namespace SkiResortMod.Settings
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.LunchBreak)),
                     "Around midday, some skiers stop for lunch in a lodge near a lift station, then ski on. Seats limit how many eat " +
                     "at once. Default on."
+                },
+                {
+                    m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.SkiDayPowderPct)),
+                    "Powder pull"
+                },
+                {
+                    m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.SkiDayPowderPct)),
+                    "How much a fresh-snow day adds. At 100%, a full powder day doubles the residents who go. At 0%, only the " +
+                    "Powder-day rush adds skiers. Default 100%."
+                },
+                {
+                    m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.PowderRush)),
+                    "Powder-day rush"
+                },
+                {
+                    m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.PowderRush)),
+                    "On a powder day, more skiers come in the early morning for the fresh snow. Lift lines grow."
+                },
+                {
+                    m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.MorningTilt)),
+                    "Early skiers"
+                },
+                {
+                    m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.MorningTilt)),
+                    "Residents decide on a ski day mostly in the early morning, as at a real ski area. Fewer decide after late morning. " +
+                    "The number of skiers a day stays about the same."
+                },
+                {
+                    m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.SightseeingSki)),
+                    "Sightseeing tourists ski"
+                },
+                {
+                    m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.SightseeingSki)),
+                    "Tourists on a sightseeing trip to a lodge go skiing when they arrive during lift hours. They ride the lifts for a few hours, " +
+                    "then return to the lodge and continue their trip. Off: they only visit the lodge."
+                },
+                {
+                    m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.ColdTourismThresholdC)),
+                    "Cold tourism threshold (°C)"
+                },
+                {
+                    m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.ColdTourismThresholdC)),
+                    "The game normally sends fewer new tourists when it is colder than -10 °C (14 °F), up to 30% fewer at 10 °C colder. " +
+                    "While at least one ski area has an open trail, this cut starts only below the temperature set here. -10 °C is the " +
+                    "game's own rule. Hot weather still keeps tourists away as before. Default -30 °C (-22 °F)."
                 },
                 // "About 30% fewer at 100, 80% fewer at 200" = 1 - PriceFactor. 40 and 200 are SkiDayRules' price edge and SkiMoneyRules.TicketPriceMax
                 // (HubRulesTests H17 holds them). The gate (Welcome Sign working, an open run) and the household with no money are in the hub's ticket notes.
@@ -259,6 +304,15 @@ namespace SkiResortMod.Settings
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.AttractivenessScaleK)),
                     "How much trails and lifts add to a ski area's attraction score. The score is at most 200. Default 4: a small " +
                     "ski area scores about 50 in winter, a medium one 95, a large one 160."
+                },
+                {
+                    m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.BackcountryValuePercent)),
+                    "Backcountry trail value"
+                },
+                {
+                    m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.BackcountryValuePercent)),
+                    "What a trail that no running lift serves is worth, as a percentage of a lift-served " +
+                    "trail. A trail is lift-served when a complete, powered lift reaches its top. Default 40%."
                 },
                 {
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.EnableSnowGating)),
@@ -403,6 +457,23 @@ namespace SkiResortMod.Settings
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.SnowGunPlumes)),
                     "Snow guns show a plume while they run. Default on."
                 },
+                {
+                    m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.AnimatedLiftCarriers)),
+                    "Animated lift carriers"
+                },
+                {
+                    m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.AnimatedLiftCarriers)),
+                    "Grips follow the slope of the rope, and chairs and cabins swing in the wind. Off: they hang level and still. Default on."
+                },
+                {
+                    m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.RunOutlineSize)),
+                    "Outline width of 1.0 runs"
+                },
+                {
+                    m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.RunOutlineSize)),
+                    "Outline width of runs from version 1.0 that are not yet converted to trails. They show under the bulldozer. " +
+                    "Each step adds 0.3 m (1 ft). 0 keeps the game's thin outline. Default 8: 2.4 m (8 ft)."
+                },
 
                 // --- Building ---
                 {
@@ -452,8 +523,35 @@ namespace SkiResortMod.Settings
                     "cabins then stay at least 3 m (10 ft) above the ground (trams 5 m, 16 ft). Off: the towers stay where the game " +
                     "puts them. Default on."
                 },
+                {
+                    m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.CatTrackGradeMaxDeg)),
+                    "Cat track: max slope"
+                },
+                {
+                    m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.CatTrackGradeMaxDeg)),
+                    "The steepest a cat track may climb, in degrees. A track that cannot stay under it turns red and asks for " +
+                    "more length (a switchback). Default 14°."
+                },
+                {
+                    m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.CatTrackGradeCutRun)),
+                    "Cat track: cut slope (out : down)"
+                },
+                {
+                    m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.CatTrackGradeCutRun)),
+                    "How far the cut bank extends for each meter (foot) it drops, where the track cuts into the hill. " +
+                    "Lower is steeper. Default 1.5: 1.5 m out per 1 m down."
+                },
+                {
+                    m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.CatTrackGradeFillRun)),
+                    "Cat track: fill slope (out : up)"
+                },
+                {
+                    m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.CatTrackGradeFillRun)),
+                    "How far the fill bank extends for each meter (foot) it rises, where the track is built up. " +
+                    "Lower is steeper. Default 2: 2 m out per 1 m up."
+                },
 
-                // --- Keys and support ---
+                // --- Controls ---
                 {
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.DiagnosticMeasurements)),
                     "Measurement diagnostics"

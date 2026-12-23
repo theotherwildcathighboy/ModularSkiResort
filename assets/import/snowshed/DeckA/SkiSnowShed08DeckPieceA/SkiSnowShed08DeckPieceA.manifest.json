@@ -1,0 +1,65 @@
+{
+  "name": "SkiSnowShed08DeckPieceA",
+  "written_utc": "2026-12-23T18:12:29Z",
+  "blender": "5.3.1",
+  "files": {
+    "SkiSnowShed08DeckPieceA.fbx": {
+      "bytes": 55964,
+      "sha1": "08f034a5b0dcf8be21065feb3a89a3c0976137e5"
+    },
+    "SkiSnowShed08DeckPieceA_LOD1.fbx": {
+      "bytes": 36188,
+      "sha1": "2bc20d3121aea347ee27a1a41299479ee741a81a"
+    },
+    "SkiSnowShed08DeckPieceA_LOD2.fbx": {
+      "bytes": 26940,
+      "sha1": "78091a55dd534724f83f39ab8709cafbc55d905d"
+    },
+    "settings.json": {
+      "bytes": 1568,
+      "sha1": "f479c8e1bcac4c8116778942770505d70131af7a"
+    }
+  },
+  "generator": "assets/blender/snow_shed_net.py",
+  "args": [
+    "--deck",
+    "--export",
+    "../import/snowshed/DeckA"
+  ],
+  "maps": "placeholders (512 px) of SkiSnowShed16DeckPieceA; the game draws SkiSnowShed16PieceC",
+  "class": "08",
+  "part": "DeckPiece",
+  "tris": [
+    1248,
+    624,
+    312
+  ],
+  "cap": 1300,
+  "parts_faces": {
+    "roof_top": 96,
+    "fascia": 16,
+    "edge_bottom": 16,
+    "edge_inner": 16,
+    "soffit": 96,
+    "wall_inner": 96,
+    "wall_back": 112,
+    "parapet": 80,
+    "trough": 96
+  },
+  "game_bounds_m": {
+    "x": [
+      -5.6,
+      5.3
+    ],
+    "y": [
+      -2.7,
+      10.62
+    ],
+    "z": [
+      -32.0,
+      32.0
+    ]
+  },
+  "tiling_ratio_per_m": 0.125,
+  "net_width_m": 11.2
+}

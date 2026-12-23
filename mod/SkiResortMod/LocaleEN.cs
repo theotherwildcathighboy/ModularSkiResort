@@ -309,6 +309,13 @@ namespace SkiResortMod
                 { "Assets.DESCRIPTION[SkiNetPost]", "The safety net fence's end post. The fence places it by itself." },
                 { "Assets.NAME[SkiSafetyFenceLane]", "Safety Net Fence Lane (part of the fence)" },
                 { "Assets.DESCRIPTION[SkiSafetyFenceLane]", "The netting the safety net fence draws between its posts." },
+                // NAME / DESCRIPTION of SkiRopeLine equal the staged SkiRopeLine_en-US.loc the same way
+                { "Assets.NAME[SkiRopeLine]", "Rope Line" },
+                { "Assets.DESCRIPTION[SkiRopeLine]", "Orange rope with pennants on bamboo poles. Purely decorative." },
+                { "Assets.NAME[SkiRopePost]", "Rope Line Pole" },
+                { "Assets.DESCRIPTION[SkiRopePost]", "The rope line's end pole. The line places it by itself." },
+                { "Assets.NAME[SkiRopeLineLane]", "Rope Line Lane (part of the line)" },
+                { "Assets.DESCRIPTION[SkiRopeLineLane]", "The rope and pennants the line draws between its poles." },
 
                 // --- Snow sheds (one net per width class; the hub's Build strip is their only menu) --------------------------------
                 { "Assets.NAME[SkiSnowShed08]", "Snow Shed: Path or Track (8 m)" },
@@ -1906,6 +1913,12 @@ namespace SkiResortMod
                 { "SkiResort.Hub.MONEY_PRICE_TIP[Default]", "This area uses the default ticket price from the Options." },
                 { "SkiResort.Hub.MONEY_USE_DEFAULT[Ticket]", "Use the default ticket price" },
                 { "SkiResort.Hub.MONEY_USE_DEFAULT[Pass]", "Use the default pass plan" },
+                { "SkiResort.Hub.MONEY_USE_DEFAULT[Lesson]", "Use the default lesson price" },
+                { "SkiResort.Hub.MONEY_LESSON_LINE[Off]", "Lessons off" },
+                { "SkiResort.Hub.MONEY_LESSON_LINE[More]", "more buyers than usual" },
+                { "SkiResort.Hub.MONEY_LESSON_TIP[Own]", "This area has its own lesson price." },
+                { "SkiResort.Hub.MONEY_LESSON_TIP[Default]", "The default lesson price follows the lift ticket price." },
+                { "SkiResort.Hub.MONEY_LESSON_TIP[Off]", "Lessons need lift tickets, and a lesson share above 0 (advanced Options)." },
                 { "SkiResort.Hub.MONEY_PASS_TIP[Season]", "Changes apply from the next season." },
                 { "SkiResort.Hub.MONEY_PASS_TIP[Pool]", "Passes of areas on the default plan are good at every such area." },
                 { "SkiResort.Hub.MONEY_PASS_TIP[OwnPlan]", "This area's passes are good only here." },
@@ -2206,6 +2219,8 @@ namespace SkiResortMod
                 { "SkiResort.Hub.BUILD_LABEL[Lodge]", "Lodge" },
                 { "SkiResort.Hub.BUILD_LABEL[School]", "School" },
                 { "SkiResort.Hub.BUILD_LABEL[Depot]", "Bus depot" },
+                { "SkiResort.Hub.BUILD_LABEL[SafetyNet]", "Safety net" },
+                { "SkiResort.Hub.BUILD_LABEL[RopeLine]", "Rope line" },
                 { "SkiResort.Hub.BUILD_LABEL[PatrolHut]", "Patrol hut" },
                 { "SkiResort.Hub.BUILD_LABEL[PatrolHQ]", "Patrol HQ" },
                 { "SkiResort.Hub.BUILD_LABEL[GroomingShed]", "Grooming shed" },
@@ -2614,6 +2629,8 @@ namespace SkiResortMod
                 { "SkiResort.Hub.MONEY_PRICE_LINE[Tram]", "Ticket {PRICE} · tram rides {FARE}" },   // summer with a tram running: the sightseeing fare, half the ticket (hubRules.sightseeingFare)
                 { "SkiResort.Hub.MONEY_PRICE_LINE[OffSeason]", "Ticket {PRICE} · off-season" },   // summer without a tram: nothing sells rides
                 { "SkiResort.Hub.MONEY_PRICE_LINE[Snow]", "Ticket {PRICE} · waiting for snow" },
+                { "SkiResort.Hub.MONEY_LESSON_LINE", "Ski lesson {PRICE} · {WORD}" },
+                { "SkiResort.Hub.MONEY_LESSON_TIP[Example]", "At {PRICE}, about {PCT} fewer guests take a lesson than at {FULL}." },
                 // The season pass line (PRICE = the pass price) and the price / pass tooltip lines (N = 4, the pass limit in tickets).
                 // PRICE = the early price (the slider's). The [Demand] variant is drawn while the sale months are not known.
                 { "SkiResort.Hub.MONEY_PASS_LINE", "Season pass, early price {PRICE}" },
@@ -2979,8 +2996,8 @@ namespace SkiResortMod
                 { "SkiResort.CatTrack.JOIN_SHAPE", "The track cannot take the longer shape." },
                 { "SkiResort.CatTrack.WRITE_FAILED", "The terrain could not be changed, so nothing was graded. Try again." },
                 // SkiRunGateCascadeSystem.Confirm, the dialog before a Welcome Sign with bound runs is bulldozed. {COUNT} is an integer.
-                { "SkiResort.SignDelete.CONFIRM_ONE", "Bulldozing this Welcome Sign also deletes the 1 ski trail linked to it, with its glade trees and border props. There is no refund and no undo. Lifts and buildings stay. To move the sign, use Relocate in its info panel. To remove everything this mod placed in the city, use Delete all ski resort content in Options > Modular Ski Resort > Keys and support. Bulldoze it?" },
-                { "SkiResort.SignDelete.CONFIRM_MANY", "Bulldozing this Welcome Sign also deletes the {COUNT} ski trails linked to it, with their glade trees and border props. There is no refund and no undo. Lifts and buildings stay. To move the sign, use Relocate in its info panel. To remove everything this mod placed in the city, use Delete all ski resort content in Options > Modular Ski Resort > Keys and support. Bulldoze it?" },
+                { "SkiResort.SignDelete.CONFIRM_ONE", "Bulldozing this Welcome Sign also deletes the 1 ski trail linked to it, with its glade trees and border props. There is no refund and no undo. Lifts and buildings stay. To move the sign, use Relocate in its info panel. To remove everything this mod placed in the city, use Delete all ski resort content in Options > Modular Ski Resort > Controls. Bulldoze it?" },
+                { "SkiResort.SignDelete.CONFIRM_MANY", "Bulldozing this Welcome Sign also deletes the {COUNT} ski trails linked to it, with their glade trees and border props. There is no refund and no undo. Lifts and buildings stay. To move the sign, use Relocate in its info panel. To remove everything this mod placed in the city, use Delete all ski resort content in Options > Modular Ski Resort > Controls. Bulldoze it?" },
                 // SkiSnowLineTooltipSystem, the one line under the cursor while a run or the Welcome Sign is
                 // placed. {SNOW_LINE} and {GUN_LINE} are integer elevations in world meters (LocalizedNumber<int>, unit "integer");
                 // "≈" and "·" are on the UI glyph allowlist.

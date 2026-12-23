@@ -26,8 +26,6 @@ namespace SkiResortMod.Systems
                 return "no avalanche paths yet (the option is off, or the first scan runs)";
             if (m_Ask != Ask.None)
                 return "another question to the map runs";
-            if (!dry && !AllLying(m_City.City))
-                return "a slide is due or runs";
             int best = -1;
             float near = float.PositiveInfinity;
             for (int i = 0; i < map.ZoneCount; i++)
@@ -47,8 +45,11 @@ namespace SkiResortMod.Systems
             m_Slides.Clear();
             m_Points.Clear();
             AvalancheZone s = MapSlideRules.SlideOn(path, (byte)size);
-            if (MapSlideRules.Lay(map.Ground(), ref s, m_Points) == null)
+            float2[] line = MapSlideRules.Lay(map.Ground(), ref s, m_Points);
+            if (line == null)
                 return "no slope there";
+            if (!dry && Taken(m_City.City, line, s.HalfM, false))
+                return "a slide is due or runs there";
             m_Slides.Add(s);
             if (!map.AskReach(m_Slides, m_Points))
                 return "the map is busy";
@@ -99,7 +100,7 @@ namespace SkiResortMod.Systems
             if (MapSlideHost.Current != null && MapSlideHost.Current.TryClimate(out MapSlideClimate c) && m_Year != null && c.Hour < m_Year.Length)
             {
                 d["dangerNow"] = m_Year[c.Hour];
-                d["chanceNow"] = Away(m_City.City, m_Simulation.frameIndex) ? 0.0 : ChanceAt(c.Hour, Settings.SkiResortSettings.HazardFrequencyPctOf(Mod.Settings));
+                d["chanceNow"] = MapSlideRules.HourChance(m_Year[c.Hour], m_YearSum, MapSlideRules.SlidesPerYear, Settings.SkiResortSettings.HazardFrequencyPctOf(Mod.Settings));
             }
             if (m_City.City != Entity.Null && EntityManager.HasBuffer<SkiMapSlide>(m_City.City))
             {

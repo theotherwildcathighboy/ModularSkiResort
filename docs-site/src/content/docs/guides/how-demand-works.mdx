@@ -1,11 +1,11 @@
 ---
 title: How Demand Works
-description: The curves behind ticket price, season pass, destination pass, tourist parties and lodge spend, drawn from the mod's own numbers.
+description: The curves behind ticket price, season pass, destination pass, tourist parties, ski lessons and lodge spend, drawn from the mod's own numbers.
 ---
 
 import DemandChart from '../../../components/DemandChart.astro'
 
-Every price in the mod answers to one of five curves. The graphs and tables here are generated from the mod's code, so they
+Every price in the mod answers to one of six curves. The graphs and tables here are generated from the mod's code, so they
 show the numbers of the version you run. Where the options live: [Passes and Lessons](/guides/passes-and-lessons/). Where the
 money lands: [Economy](/guides/economy-panel/).
 
@@ -123,6 +123,37 @@ Up to a ticket of **100** plus the tolerance, every party pays (the default tick
 
 - At the default ticket, nothing changes for these parties.
 - To keep every game-sent party, keep the ticket at or below the default, plus the lodge tier's tolerance.
+
+## Ski Lessons
+
+The default lesson price of a ski area is 1.5 times its lift ticket price. At that price, the *Lesson share* option is the share of
+guests who take a lesson. A higher price loses some of them. A lower price brings a few more.
+
+<DemandChart name="lesson-demand" caption="Lessons taken and lesson income, by lesson price, against the default price. The dotted line marks the default." />
+
+{/* DEMAND:begin lesson-demand */}
+**Equation:** lessons against the default price = (9 × default price - 4 × lesson price) / (5 × default price), held between 0 and 1.2.
+
+At the default price it is **100 %**. From **0.75 ×** the default down it stays at **120 %**. At **2 ×** the default, the end of the slider, it is **20 %**. Lesson income is highest at **1.125 ×** the default price.
+
+The table is for a lift ticket of **100**, where the default lesson price is **150**.
+
+| Lesson price | Lessons | Lesson income |
+| --- | ---: | ---: |
+| 50 | 120 % | 40 % |
+| 75 | 120 % | 60 % |
+| 100 | 120 % | 80 % |
+| 125 | 113 % | 94 % |
+| 150 | 100 % | 100 % |
+| 170 | 89 % | 101 % |
+| 200 | 73 % | 98 % |
+| 250 | 47 % | 78 % |
+| 300 | 20 % | 40 % |
+{/* DEMAND:end lesson-demand */}
+
+- A cheap lesson earns less money, but more residents learn and ski harder trails over the seasons.
+- A ski area without its own lesson price is always at **100 %**.
+- A household that cannot pay takes no lesson at any price.
 
 ## Lodge Spend
 

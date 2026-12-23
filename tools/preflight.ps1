@@ -629,7 +629,7 @@ if ($lib -and (Test-Path $lib)) {
     }
     # SHEDTILING (r24 art pass 3, PIPELINE "Turn net texture tiling off"): with the game's net texture tiling on, the snow shed's
     # grass and concrete smear along every edge. Each SkiSnowShed piece mesh carries NetPieceTiling m_DisableTextureTiling: true.
-    $shedPieces = @(Get-ChildItem $lib -Directory -Filter "SkiSnowShed*PieceB" -ErrorAction SilentlyContinue)
+    $shedPieces = @(Get-ChildItem $lib -Directory -Filter "SkiSnowShed*Piece?" -ErrorAction SilentlyContinue)
     $stBad = @()
     foreach ($d in $shedPieces) {
         $f = @(Get-ChildItem $d.FullName -Filter "$($d.Name) Mesh_*.Prefab" -File -ErrorAction SilentlyContinue)

@@ -1,5 +1,6 @@
 // The options page (mod/SkiResortMod/Settings), read by reflection from the real class and the real English text.
-// OP-1: every property is a row of the table below (tab, group, shown or advanced) or on the hidden list with a reason.
+// OP-1: every property is a row of the table below (tab, group, shown or advanced) or on the hidden list with a reason. A hidden option
+//       that still acts has its control in the hub or a tool.
 // OP-2: every row, tab and group has its text, and a hidden option has none.
 // OP-3: an options file of 1.1.3 loads with every value unchanged, inside the slider's range, and starts no migration.
 // OP-4: the reset button also resets the hidden options, and its two texts say so.
@@ -29,42 +30,31 @@ namespace ResortBatch
             ("General", "Hub", A, "OpenHubOnSignSelect"),
             ("General", "Units", S, "UnitLengths UnitWeather SlopeUnit"),
             ("Guests", "Guests", S, "SkiDayLocalsPct SkiDayTouristsPct SkiDayReachKm ResortTourismBonusPct"),
-            ("Guests", "Guests", A, "LunchBreak"),
+            ("Guests", "Guests", A, "LunchBreak SkiDayPowderPct PowderRush MorningTilt SightseeingSki ColdTourismThresholdC"),
             ("Guests", "Money", S, "LiftTicketPrice OffSeasonCloseLodges"),
             ("Guests", "Money", A, "LodgeSpendPerGuest SeasonPassShare SeasonPassPrice LessonShare OffSeasonHalfStaff"),
             ("Mountain", "Area", S, "SkiAreaRadiusKm"),
-            ("Mountain", "Area", A, "AttractivenessScaleK"),
+            ("Mountain", "Area", A, "AttractivenessScaleK BackcountryValuePercent"),
             ("Mountain", "Snow", S, "EnableSnowGating SnowmakingBonusCelsius"),
             ("Mountain", "Hazards", S, "MountainHazards HazardFrequencyPct Avalanches AvalancheInjuries AvalanchesWholeMap"),
             ("Mountain", "Hazards", A, "StormHolds"),
             ("Appearance", "Look", S, "ShowTrailRibbons ShowTrailSigns ShowRunNamesOnTheHill TrailPropDensityPct Groomers"),
-            ("Appearance", "Look", A, "ShowTrailNumbers SnowGunPlumes"),
+            ("Appearance", "Look", A, "ShowTrailNumbers SnowGunPlumes AnimatedLiftCarriers RunOutlineSize"),
             ("Building", "Tools", S, "QuickRunsEnabled ShowSnowLineWhilePlacing ShowSkiAreaRadius LiftBuildAids"),
-            ("Building", "Tools", A, "LiftTowerPlanner"),
+            ("Building", "Tools", A, "LiftTowerPlanner CatTrackGradeMaxDeg CatTrackGradeCutRun CatTrackGradeFillRun"),
             ("Support", "Keybindings", S, "ToggleTrailToolBinding ToggleLiftLineToolBinding BuildLiftLineBinding ToggleQuickRunsToolBinding " +
                 "ToggleGladeToolBinding GladeNextVariantBinding GladeNextModeBinding ToggleSlopeOverlayBinding DumpDiagnosticsBinding"),
             ("Support", "Diagnostics", S, "DiagnosticMeasurements CopyDiagnostics ShowTestAvalanche"),
             ("Support", "Reset", S, "ResetToDefaults DeleteAllResortContent"),
         };
 
-        // hidden option: the reason
+        // hidden option: the control elsewhere, or what is left of it. A value that a player can still use never goes here without one.
         private static readonly Dictionary<string, string> Hidden = new Dictionary<string, string>
         {
             ["ShowSlopeOverlay"] = "the hub button and the key write the same value",
-            ["CatTrackGradeMaxDeg"] = "the default is the highest value, a lower one only refuses more tracks",
             ["CatTrackGradeConstant"] = "the Even slope check in the trail dock writes the same value",
             ["CatTrackWidthM"] = "Ctrl + mouse wheel sets the width in the tool",
-            ["RunOutlineSize"] = "only the run areas of 1.0 that are not converted",
-            ["SkiDayPowderPct"] = "a balance number",
-            ["PowderRush"] = "the default is right for nearly everyone",
-            ["MorningTilt"] = "the default is right for nearly everyone",
-            ["SightseeingSki"] = "the default is right for nearly everyone",
-            ["LessonMultiplier"] = "a balance number",
-            ["ColdTourismThresholdC"] = "a balance number",
-            ["BackcountryValuePercent"] = "a balance number",
-            ["AnimatedLiftCarriers"] = "the default is right for nearly everyone",
-            ["CatTrackGradeCutRun"] = "the default is right for nearly everyone",
-            ["CatTrackGradeFillRun"] = "the default is right for nearly everyone",
+            ["LessonMultiplier"] = "the Finances view sets the lesson price of a ski area, this is its default",
             ["ColdWeatherTourism"] = "legacy, read once by the migration",
             ["ColdThresholdMigrated"] = "migration flag",
             ["LodgeSpendMigrated"] = "migration flag",
@@ -76,6 +66,15 @@ namespace ResortBatch
             ["ShowRunGradeWhileDrawing"] = "legacy, no reader",
             ["ContourLinesWhileDrawingRuns"] = "legacy, no reader",
             ["LiftStationRetrofit"] = "legacy, no reader",
+        };
+
+        // hidden option that still acts: the code that is its control (file, text)
+        private static readonly (string Option, string File, string Code)[] Controls =
+        {
+            ("ShowSlopeOverlay", "mod/SkiResortMod/Systems/SkiSlopeOverlaySystem.cs", "s.ShowSlopeOverlay = want;"),
+            ("CatTrackGradeConstant", "mod/SkiResortUI/src/hub/BuildDock.tsx", "evenSlope"),
+            ("CatTrackWidthM", "mod/SkiResortMod/Systems/TrailStrokeToolSystem.Grade.cs", "Mod.Settings?.CatTrackWidthM"),
+            ("LessonMultiplier", "mod/SkiResortUI/src/hub/LessonPrice.tsx", "hubTriggers.setAreaLesson(sign, v)"),
         };
 
         private static Func<bool, string, string, bool> s_Check;
@@ -126,6 +125,11 @@ namespace ResortBatch
                     Check(string.Join(" ", declared) == level.Rows, "OP-1", $"{g.Key} {level.Level} order: {string.Join(" ", declared)}");
                 }
 
+            Check(Hidden.Where(h => !h.Value.StartsWith("legacy") && h.Value != "migration flag").Select(h => h.Key).OrderBy(x => x).SequenceEqual(Controls.Select(c => c.Option).OrderBy(x => x)),
+                "OP-1", "a hidden option that still acts has no control elsewhere");
+            foreach (var c in Controls)
+                Check(File.Exists(c.File) && File.ReadAllText(c.File).Contains(c.Code), "OP-1", $"{c.Option}: its control is gone from {c.File}");
+
             string[] tabs = typeof(SkiResortSettings).GetCustomAttribute<SettingsUITabOrderAttribute>().tabs;
             string[] groups = typeof(SkiResortSettings).GetCustomAttribute<SettingsUIGroupOrderAttribute>().groups;
             string[] named = typeof(SkiResortSettings).GetCustomAttribute<SettingsUIShowGroupNameAttribute>().groups;
@@ -134,7 +138,7 @@ namespace ResortBatch
             Check(Page.GroupBy(x => x.Group).All(g => g.Select(x => x.Tab).Distinct().Count() == 1), "OP-1", "one group name is on two tabs");
 
             int Values(string level) => props.Count(p => want.TryGetValue(p.Name, out var w) && w.Level == level && p.PropertyType != typeof(ProxyBinding) && !Has<SettingsUIButtonAttribute>(p));
-            Check(Values(S) == 30 && Values(A) == 12, "OP-1", $"{Values(S)} values shown and {Values(A)} advanced, want 30 and 12 (the owner asked for few: think twice before one more)");
+            Check(Values(S) == 30 && Values(A) == 23, "OP-1", $"{Values(S)} values shown and {Values(A)} advanced, want 30 and 23 (the owner asked for few: think twice before one more)");
         }
 
         private static void Texts(PropertyInfo[] props)
@@ -163,6 +167,8 @@ namespace ResortBatch
                 Check(Text(settings.GetOptionTabLocaleID(g.Tab)) && Text(settings.GetOptionGroupLocaleID(g.Group)), "OP-2", $"no name for {g.Tab} / {g.Group}");
             Check(text.Keys.Count(k => k.StartsWith("Options.TAB[")) == 6 && text.Keys.Count(k => k.StartsWith("Options.GROUP[")) == Page.Select(x => x.Group).Distinct().Count(),
                 "OP-2", "a tab or group name without rows is left");
+            // the game wraps a two-word tab name and shrinks its neighbors to tiny print
+            Check(text.Where(t => t.Key.StartsWith("Options.TAB[")).All(t => !t.Value.Contains(" ")), "OP-2", "a tab name is more than one word");
             foreach (string id in new[] { "ResetToDefaults" })
                 Check(text[settings.GetOptionDescLocaleID(id)].Contains("no longer on this page") && text[settings.GetOptionWarningLocaleID(id)].Contains("not on this page"), "OP-4",
                     "the reset texts do not say that the hidden options are reset too");

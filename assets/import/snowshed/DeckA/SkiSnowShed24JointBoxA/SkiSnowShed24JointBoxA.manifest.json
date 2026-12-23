@@ -1,0 +1,45 @@
+{
+  "name": "SkiSnowShed24JointBoxA",
+  "written_utc": "2026-12-23T18:12:29Z",
+  "blender": "5.3.1",
+  "files": {
+    "SkiSnowShed24JointBoxA.fbx": {
+      "bytes": 13164,
+      "sha1": "a3e1748b945da663839aee237966ac7161978ba3"
+    },
+    "settings.json": {
+      "bytes": 475,
+      "sha1": "6fdec020f93f74dc24802e45d757d4ed2961463d"
+    }
+  },
+  "generator": "assets/blender/snow_shed_net.py",
+  "args": [
+    "--deck",
+    "--export",
+    "../import/snowshed/DeckA"
+  ],
+  "maps": "placeholders (512 px) of SkiSnowShed16DeckPieceA; the game draws SkiSnowShed16PieceC",
+  "class": "24",
+  "part": "JointBox",
+  "tris": [
+    12
+  ],
+  "cap": 12,
+  "parts_faces": {
+    "box": 6
+  },
+  "game_bounds_m": {
+    "x": [
+      -4.81,
+      4.81
+    ],
+    "y": [
+      -6.0,
+      -2.0
+    ],
+    "z": [
+      -0.55,
+      0.55
+    ]
+  }
+}

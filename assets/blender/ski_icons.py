@@ -1192,6 +1192,37 @@ def icon_safety_fence():
     return ly
 
 
+# Rope line (the Safety fence tile's second type, prefab SkiRopeLine, asset fences/A/SkiRopeLineA): bamboo poles with an
+# orange top on the same line as the fence, one sagging orange rope with pennants. The orange is the net's, darker than the paint,
+# so it holds on the snow at 28 px.
+ROPE_POSTS = (44.0, 116.0, 188.0)
+ROPE_H, ROPE_SAG_PX = 58.0, 9.0
+CANE_LIT, CANE_SHADE = (206, 160, 92), (150, 108, 56)
+
+
+def icon_rope_line():
+    sc = RunScene()
+    ly = list(sc.layers)
+    x0, x1 = ROPE_POSTS[0], ROPE_POSTS[-1]
+    base = [(x, ry(x) + FENCE_DROP) for x in np.linspace(x0, x1, 40).tolist()]
+    ly.append(L(sd_polyline([(x + 9.0, y + 3.0) for x, y in base], 6.0), SHADOW, 0.30))
+    for a, b in zip(ROPE_POSTS, ROPE_POSTS[1:]):
+        ya, yb = (ry(p) + FENCE_DROP - ROPE_H for p in (a, b))
+        rope = [(a + (b - a) * t, ya + (yb - ya) * t + ROPE_SAG_PX * 4.0 * t * (1.0 - t)) for t in np.linspace(0.0, 1.0, 17).tolist()]
+        for k in range(3):
+            t = (k + 0.5) / 3.0
+            x = a + (b - a) * t
+            y = float(np.interp(x, [p[0] for p in rope], [p[1] for p in rope]))
+            flag = sd_polygon([(x - 9.0, y), (x + 9.0, y), (x, y + 27.0)])
+            ly += two_tone(flag, left_of(x), NET_LIT, NET_SHADE)
+        ly.append(L(sd_polyline(rope, 5.0), NET_CORD))
+    for px in ROPE_POSTS:
+        by = ry(px) + FENCE_DROP
+        ly += two_tone(sd_segment(px, by + 4.0, px, by - ROPE_H - 12.0, 7.5), left_of(px), CANE_LIT, CANE_SHADE)
+        ly += two_tone(sd_segment(px, by - ROPE_H + 8.0, px, by - ROPE_H - 12.0, 7.5), left_of(px), NET_LIT, NET_SHADE)
+    return ly
+
+
 # Snow sheds (r24, the Buildings tab's safety family, prefabs SkiSnowShed08 / 16 / 24). The sheds have no UIObject (the hub is
 # their only menu), so each has a Card tile and no bare twin (HUB_ONLY). A concrete gallery seen from its downhill portal on the
 # family slope: the portal face toward the viewer, the gallery running back up to the right, its valley side (right) open between
@@ -2356,6 +2387,7 @@ ICONS = {
     "SkiRunNightA": icon_run_night,                     # runNight
     "SkiRunCatTrackA": icon_run_cattrack,               # runCatTrack     (T38, was the groomed tile's icon)
     "SkiSafetyFence": icon_safety_fence,                # safetyFence     (2026-10-26, was the vanilla chain-link SVG)
+    "SkiRopeLine": icon_rope_line,                      # ropeLine
     "SkiBusDepot": icon_bus_depot,                      # busDepot        (2026-11-01, was the Chalet's tile)
     "SkiSnowShed08": lambda: icon_snow_shed("SkiSnowShed08"),   # snowShed08  (r24, Card only)
     "SkiSnowShed16": lambda: icon_snow_shed("SkiSnowShed16"),   # snowShed16  (r24, Card only)
@@ -2365,11 +2397,12 @@ ICONS = {
 # sheets and ROUND2 keep their meaning, so it is listed apart.
 T38_NEW = ["SkiRunCatTrackA"]
 FENCE_NEW = ["SkiSafetyFence"]      # 2026-10-26, listed apart for the same reason
+ROPE_NEW = ["SkiRopeLine"]          # listed apart for the same reason
 DEPOT_NEW = ["SkiBusDepot"]         # 2026-11-01, listed apart for the same reason
 SHED_NEW = ["SkiSnowShed08", "SkiSnowShed16", "SkiSnowShed24"]   # r24, listed apart for the same reason
 # Hub-only tiles: no UIObject, so no prefab icon. Written as <name>Card.png with cid_for("<name>Card.png"); --bare skips them.
 HUB_ONLY = set(SHED_NEW)
-STRIP_ORDER = [n for n in ICONS if n not in T38_NEW + FENCE_NEW + DEPOT_NEW + SHED_NEW]
+STRIP_ORDER = [n for n in ICONS if n not in T38_NEW + FENCE_NEW + ROPE_NEW + DEPOT_NEW + SHED_NEW]
 # the nine tiles of the 2026-10-04 style-E round (reproduced byte for byte). The default sheet of
 # ski_icons_sheet.py shows these.
 E1_NINE = ["SkiResortGate", "SkiAFrameDayLodge", "SkiBaseStationBuilding", "SkiTopStationBuilding",

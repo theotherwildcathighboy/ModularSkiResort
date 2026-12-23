@@ -12,8 +12,11 @@
  *   EXTRA     a .Prefab entry in the .cok that is not in the frozen list (information only). The list does not track generated prefabs.
  *   RENDER    a .Prefab entry's m_GeometryAsset or m_SurfaceAssets id that no ".cid" entry of the .cok carries: the game would draw a mesh it
  *             does not have (MeshSystem.GetMaterialIndex NullReferenceException, then a crash on load; test slot 15 candidate 1).
- * Exit 0 when nothing is MISSING, no CID differs, no ICON and no RENDER reference is missing. Exit 1 otherwise. Exit 2 on a usage or read error.
- * Usage: node tools/check-cok.js "<path to the .cok>"
+ *   CONTENT   a packed prefab lacks a value of the same prefab (by cid) in gamedata-mirror/ImportedData: the Editor packed another copy, such as
+ *             an old .cok in Mods/SkiResortMod (the shed nets of 2026-12-23). Values that only the .cok has are the game's own defaults.
+ *             --no-content skips it, for a released .cok that is older than the mirror.
+ * Exit 0 when nothing is MISSING, no CID and no CONTENT differs, no ICON and no RENDER reference is missing. Exit 1 otherwise. Exit 2 on a usage or read error.
+ * Usage: node tools/check-cok.js "<path to the .cok>" [--no-content]
  *   The unlisted upload's file after you subscribe in game: %CSII_PDXMODSPATH%\pdx_mods\<ModId>_<version>\*.cok
  * Reader: minimal ZIP central-directory parser with zlib. It reads stored and deflate entries only. It has no dependencies.
  */
@@ -54,6 +57,42 @@ function readZip(file) {
     throw new Error("unsupported compression method " + e.method + " for " + name);
   };
   return { names: [...entries.keys()], read };
+}
+
+/** The scalar values and asset ids of a prefab file, with their counts. Numbers as floats, so a resave does not count as a change. */
+function valuesOf(text) {
+  const out = new Map();
+  const add = (k) => out.set(k, (out.get(k) || 0) + 1);
+  for (const m of text.matchAll(/"(?!\$)(\w+)":\s*(-?[\d.][\d.eE+-]*|true|false|"[^"\r\n]*")/g)) {
+    add(m[1] + " = " + (/^-?[\d.]/.test(m[2]) ? String(Math.fround(Number(m[2]))) : m[2]));
+  }
+  for (const m of text.matchAll(/CID:([0-9a-f]{32})/gi)) if (!/^0+$/.test(m[1])) add("asset " + m[1].toLowerCase());
+  return out;
+}
+
+/** Packed prefabs that lack a value of our own file with the same cid. */
+function contentDiffs(zip, prefabEntries, mirror) {
+  const ours = new Map();
+  const walk = (dir) => {
+    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+      const f = path.join(dir, e.name);
+      if (e.isDirectory()) walk(f);
+      else if (/\.Prefab$/i.test(e.name) && fs.existsSync(f + ".cid")) ours.set(fs.readFileSync(f + ".cid", "utf8").trim().toLowerCase(), f);
+    }
+  };
+  walk(mirror);
+  let compared = 0;
+  const bad = [];
+  for (const n of prefabEntries) {
+    const cid = zip.read(n + ".cid");
+    const file = cid && ours.get(cid.toString("utf8").trim().toLowerCase());
+    if (!file) continue;
+    compared++;
+    const packed = valuesOf(zip.read(n).toString("utf8"));
+    const lost = [...valuesOf(fs.readFileSync(file, "utf8"))].filter(([k, c]) => (packed.get(k) || 0) < c).map(([k]) => k);
+    if (lost.length) bad.push(n + ": " + lost.slice(0, 3).join(", ") + (lost.length > 3 ? ", ..." : ""));
+  }
+  return { compared, bad };
 }
 
 function main() {
@@ -159,7 +198,16 @@ function main() {
   console.log("render prefabs " + renderPrefabs + ", mesh / surface refs " + renderRefs + " (" + renderVanilla + " vanilla), missing " + renderMissing);
 
   console.log("shipped " + shipped.length + ", .Prefab entries in the .cok " + prefabEntries.length + ", missing " + missing + ", cid differs " + cidDiff + ", extra " + extra.length);
-  const ok = missing === 0 && cidDiff === 0 && iconMissing === 0 && renderMissing === 0;
+  const mirror = path.join(root, "gamedata-mirror", "ImportedData");
+  let contentBad = 0;
+  if (process.argv.includes("--no-content")) console.log("content not compared (--no-content)");
+  else {
+    const c = contentDiffs(zip, prefabEntries, mirror);
+    contentBad = c.bad.length;
+    for (const line of c.bad.slice(0, 20)) console.log("CONTENT " + line);
+    console.log("content " + c.compared + " prefab(s) compared with the mirror, " + contentBad + " with other values");
+  }
+  const ok = missing === 0 && cidDiff === 0 && iconMissing === 0 && renderMissing === 0 && contentBad === 0;
   console.log(ok ? "PASS" : "FAIL");
   process.exit(ok ? 0 : 1);
 }

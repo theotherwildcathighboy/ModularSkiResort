@@ -28,7 +28,7 @@
 * The test needs `npm run build` first (it mounts build/SkiResortMod.mjs). It also needs network access for the React UMD scripts
 * that the harness loads from cdnjs.
 *
-* Speed (4 workers beside the running game: 1080 alone 108 s, the full check 350 s): the check and the tooltip pass run in units of one size x
+* Speed (4 workers beside the running game: 1080 alone 108 to 269 s, the full check 350 to 674 s): the check and the tooltip pass run in units of one size x
 * scenario x text scale, spread over --workers headless browsers (DEFAULT_WORKERS), and the report merges them in the serial order
 * (runSharded). layout-check.js settle() waits for a quiet page instead of fixed timers, and FAST_FRAMES gives it frames without the 60 Hz wait. Only one run at a time on this machine (the
 * LOCK file in %TEMP%): a second run waits for it.
@@ -616,6 +616,8 @@ const R3PRICE = [
   ["p09-pass-260-tip-1080", 1080, { scenario: ASH, view: 5, fold: 0, hoverSel: PRICE_TEXT, hoverIdx: 1 }],
   ["p11-price-120-tip-maxed-1080", 1080, { scenario: "Ash Flat, luxury lodge (price tolerance at its maximum)", view: 5, fold: 0, drag: [0, 0.5, 0.6, true], hoverSel: PRICE_TEXT }],
   ["p12-pass-drag-held-1200-1080", 1080, { scenario: ASH, view: 5, fold: 0, drag: [1, PASS_AT(260), PASS_AT(1200), false] }],
+  ["p13-lesson-tip-1080", 1080, { scenario: ASH, view: 5, fold: 0, hoverSel: PRICE_TEXT, hoverIdx: 2 }],
+  ["p14-lesson-130-tip-1080", 1080, { scenario: ASH, view: 5, fold: 0, drag: [3, 0.5, 0.66, true], hoverSel: PRICE_TEXT, hoverIdx: 2 }],
   ["p10-money-price-pass-2160", 2160, { scenario: ASH, view: 5, fold: 0 }],
 ];
 const R2VIEWS = [];
@@ -1352,7 +1354,7 @@ for (const [h, tag, fs] of [[1080, "1080", 1], [2160, "2160", 1], [1080, "1080-f
     [`r114-02-signs-tile-tip-${tag}`, h, { scenario: ASH, view: 0, tab: "safety", hover: "Signs", fs }],
     [`r114-03-dock-north-american-${tag}`, h, { scenario: "r114 dock: signs, North American", view: 0, fs }],
     [`r114-04-dock-european-${tag}`, h, { scenario: "r114 dock: signs, European", view: 0, fs }],
-    [`r114-05-dock-rope-${tag}`, h, { scenario: "r114 dock: signs, rope line", view: 0, fs }],
+    [`r114-05-dock-rope-${tag}`, h, { scenario: "r25 dock: rope line", view: 0, fs }],
     [`r114-06-safety-no-signs-${tag}`, h, { scenario: "r114: signs not offered", view: 0, tab: "safety", fs }],
   );
 }

@@ -1394,6 +1394,7 @@
       setLive({ planLocked: locked });
       api.trigger("skiResort", "setAreaUseDefault", sign, 1);
       api.trigger("skiResort", "setAreaUseDefault", sign, 2);
+      api.trigger("skiResort", "setAreaUseDefault", sign, 3);
       await settle();
       const pages = pagerNow()[1];
       for (let p = 1; p <= pages; p++) {
@@ -1402,7 +1403,7 @@
         const { sl, chips, defs } = controls();
         if (!sl.length && !chips.length) continue;
         out.edges.push({ scenario: name, fs, state, sliders: sl.length, chips: chips.length, defaults: defs.length });
-        // sliders: in screen order (the ticket, then the early pass price, then the rise): min, max, then a middle stop
+        // sliders: in screen order (the ticket, the early pass price, the rise, then the lesson price): min, max, then a middle stop
         for (let k = 0; k < sl.length; k++) {
           const el = controls().sl[k];
           if (!el) { fail(`slider ${k + 1} is gone (${state})`); break; }
@@ -1423,6 +1424,7 @@
         // the "Use the default" buttons, after an edit made each value the area's own
         api.trigger("skiResort", "setAreaTicket", sign, 85);
         api.trigger("skiResort", "setAreaPassRise", sign, 20);
+        api.trigger("skiResort", "setAreaLesson", sign, 100);
         await settle();
         for (let k = 0; k < controls().defs.length; k++) {
           const el = controls().defs[k];
@@ -1433,6 +1435,7 @@
     setLive({ planLocked: true });
     api.trigger("skiResort", "setAreaUseDefault", sign, 1);
     api.trigger("skiResort", "setAreaUseDefault", sign, 2);
+    api.trigger("skiResort", "setAreaUseDefault", sign, 3);
     await settle();
     if (steps === 0) fail("no price control found on any page");
     await closeFolds();

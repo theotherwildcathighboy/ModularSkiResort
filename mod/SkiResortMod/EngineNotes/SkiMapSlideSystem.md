@@ -36,12 +36,23 @@ The danger is the one of a trail: new snow of the last 24 hours, warm hours, the
 height for all 288 hours of the climate year. `SlidesPerYear` (1.5) and `SmallPerYear` (3) are shared out by the danger of the hours. A
 year with less than 4 hours of full danger has fewer slides. The option "Hazard frequency" scales both.
 
-Two slides that reach something start at least 24 game hours apart (`SpacingHours`). The year's number stays the same: `SpacedChances`
-raises the chance of an hour by the share that the pause takes away. A year whose danger lies in a day or two can fall short. The row of
-a slide stays saved for these 24 hours, also when its snow is gone, so a load does not end the pause.
+Each hour rolls once, for itself, so one storm can bring several slides. An hour brings one slide at most.
 
 The dice comes from the hour and the map. The first hour after a load brings none, so a player cannot get a slide by loading again and
 again.
+
+## Several slides at once
+
+| Part | With several |
+|---|---|
+| Rows | `MaxLying` (8) at most, counting those that are due, run and lie. With 8 an hour brings none |
+| Ground | two slides never share ground. Where the snow of one lies, the hour takes another path (`PathTries`). The path is free again when the snow has melted, 2 to 72 hours after the slide by its size |
+| Running together | a slide runs 2 to 10 s and a game hour lasts about 3 minutes. So two run together only when a slide with a warning starts as the next hour brings one |
+| Question to the map | one at a time. The slide that asked gets the answer (`m_Asked`), the others ask after it |
+| Warning | one `Duration` for all. It lasts from the first start to the last end, and goes away with the last slide that is due or runs |
+| Buildings | a second slide adds to `Damaged`. A destroyed building is not hit again |
+| Roads | a second slide on a road with debris keeps the wear from before the first one, and moves the cleanup to its own time |
+| Cloud | `AvalancheCloudRules`: 4 clouds at once, one of them with the points of a large slide. A slide beyond that has no cloud |
 
 ## The warning
 
@@ -55,7 +66,7 @@ again.
 The game drops `InDanger` when its event has no `Duration` that still runs. So the city entity carries a `Duration` while a slide is due or
 runs. It is a component of the game with plain numbers. A save without the mod loads it, and nothing reads it there.
 
-The people stay away for 30 seconds after the start at the latest, and come back when the slide is down.
+The people stay away for 30 seconds after the start at the latest, and come back when no other slide is due or runs.
 
 ## After a collapse
 

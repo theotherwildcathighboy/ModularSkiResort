@@ -278,6 +278,105 @@ namespace ResortBatch
                         atLeastTicket = false;
             check(atLeastTicket, w, "LessonPrice is never below the ticket price (multiplier >= 1) at any slider position");
 
+            // An area's own lesson price: money in steps of 5, at most twice the default. Without one the area pays what it always paid.
+            // Lesson demand, at every ticket and default multiplier: exactly 1 at the default price, falling with the price, 0.2 at the slider's
+            // end, never above 1.2, and the income peak near the default price, not at an end of the slider.
+            bool asBefore = true, held = true, one = true, falls = true, peakIn = true;
+            string peakText = "";
+            for (int p = 0; p <= SkiMoneyRules.TicketPriceMax; p += SkiMoneyRules.TicketPriceStep)
+                for (float m = SkiMoneyRules.LessonMultiplierMin; m <= SkiMoneyRules.LessonMultiplierMax; m += SkiMoneyRules.LessonMultiplierStep)
+                {
+                    int normal = SkiMoneyRules.LessonPrice(m, p), most = SkiMoneyRules.LessonPriceMax(normal);
+                    asBefore &= SkiMoneyRules.AreaLessonPrice(false, 777, m, p) == normal;
+                    for (int sent = -10; sent <= 1300; sent += 7)
+                    {
+                        int own = SkiMoneyRules.SnapLessonPrice(sent, normal), pays = SkiMoneyRules.AreaLessonPrice(true, own, m, p);
+                        held &= p == 0 ? pays == 0 : own % 5 == 0 && own >= 5 && own <= most && pays == own;
+                    }
+                    if (p == 0)
+                        continue;
+                    one &= SkiMoneyRules.LessonFactor(normal, normal) == 1.0 && Math.Abs(SkiMoneyRules.LessonFactor(most, normal) - 0.2) < 1e-9 &&
+                           SkiMoneyRules.LessonFactor(1, normal) <= SkiMoneyRules.LessonFactorMax;
+                    int best = 0;
+                    double top = -1.0;
+                    for (int q = 1; q <= most; q++)
+                    {
+                        falls &= SkiMoneyRules.LessonFactor(q + 1, normal) <= SkiMoneyRules.LessonFactor(q, normal);
+                        double income = q * SkiMoneyRules.LessonFactor(q, normal);
+                        if (income > top + 1e-9) { top = income; best = q; }
+                    }
+                    // the exact peak is 1.125 default prices; half a unit of money for the rounding
+                    if (Math.Abs(best - 1.125 * normal) > 0.5 + 1e-9 || best >= most || best <= 5 && normal > 5)
+                    {
+                        peakIn = false;
+                        peakText += $" ticket {p} x {m}: {best} of {most};";
+                    }
+                }
+            check(asBefore, w, "an area without its own lesson price does not pay multiplier x ticket any more (an older save changes)");
+            check(held, w, "an own lesson price is off the 5 step, outside 5 .. twice the default, or not what a lesson costs");
+            check(one, w, "lesson demand is not exactly 1 at the default price, 0.2 at twice it and at most 1.2");
+            check(falls, w, "lesson demand rises with the price somewhere");
+            check(peakIn, w, "the lesson income peak is not at 1.125 default prices inside the slider:" + peakText);
+            check(SkiMoneyRules.LessonFactor(0, 150) == 0.0 && SkiMoneyRules.LessonFactor(150, 0) == 0.0 && SkiMoneyRules.LessonFactor(int.MaxValue, 5) == 0.0, w,
+                  "no price or no default price = no demand, and an absurd price none either");
+            check(SkiMoneyRules.SnapLessonPrice(152, 150) == 150 && SkiMoneyRules.SnapLessonPrice(153, 150) == 155 && SkiMoneyRules.SnapLessonPrice(999, 150) == 300 &&
+                  SkiMoneyRules.AreaLessonPrice(true, 300, 1.5f, 40) == 120 && SkiMoneyRules.AreaLessonPrice(true, 300, 1.5f, 200) == 300, w,
+                  "SnapLessonPrice(152, 153, 999 at a default of 150) = 150, 155, 300; an own 300 pays 120 at a ticket of 40 and 300 again at 200");
+
+            // The roll at a demand: the same people as before at demand 1 (the hash is spelled out here), more or fewer in one direction, and
+            // what the parties really book follows the curve. A lesson per person at most, whatever the demand.
+            bool sameRoll = true, nested = true, capped = true;
+            foreach (int s in new[] { 5, 30, 50, 100 })
+                for (int hh = 0; hh < 4000; hh++)
+                {
+                    uint h;
+                    unchecked
+                    {
+                        h = (uint)hh * 0x9E3779B1u + 6300u * 0x7FEB352Du + (uint)(hh % 4) * 0x846CA68Bu + 0x165667B1u;
+                        h ^= h >> 16; h *= 0x85EBCA6Bu; h ^= h >> 13; h *= 0xC2B2AE35u; h ^= h >> 16;
+                    }
+                    sameRoll &= SkiMoneyRules.LessonRoll(hh, 6300, hh % 4, s, 1.0) == (h % 100u < (uint)s) && SkiMoneyRules.LessonRoll(hh, 6300, hh % 4, s) == (h % 100u < (uint)s);
+                    bool last = false;
+                    for (double d = 0.0; d <= 1.2001; d += 0.1)
+                    {
+                        bool now = SkiMoneyRules.LessonRoll(hh, 6300, hh % 4, s, d);
+                        nested &= !last || now;
+                        last = now;
+                    }
+                    capped &= SkiMoneyRules.LessonsTaken(3, hh, 6300, s, 99.0) <= 3 &&
+                              SkiMoneyRules.LessonsTaken(3, hh, 6300, s, 99.0) == SkiMoneyRules.LessonsTaken(3, hh, 6300, s, SkiMoneyRules.LessonFactorMax);
+                }
+            check(sameRoll, w, "at demand 1 somebody else takes a lesson than before the curve (an older save changes)");
+            check(nested, w, "a lower lesson price loses a guest who takes one at a higher price");
+            check(capped, w, "a party takes more than one lesson a person, or the demand passes its limit of 1.2");
+            var booked = new System.Collections.Generic.Dictionary<int, long>();
+            foreach (int q in new[] { 75, 150, 170, 225, 300 })
+            {
+                double d = SkiMoneyRules.LessonFactor(q, 150);
+                long n = 0;
+                for (int hh = 0; hh < 40000; hh++)
+                    n += SkiMoneyRules.LessonsTaken(3, hh, 6400, 30, d);
+                booked[q] = n * q;
+                check(Math.Abs(n / 120000.0 - 0.30 * d) < 0.006, w, $"a lesson at {q} (default 150): {n / 120000.0:F3} per person, want {0.30 * d:F3}");
+            }
+            check(booked[170] > booked[75] && booked[170] > booked[225] && booked[150] > booked[225] && booked[225] > booked[300] && booked[150] > booked[75], w,
+                  "the booked lesson income does not peak near the default price");
+            string job = System.IO.File.ReadAllText("mod/SkiResortMod/Systems/SkiLiftTicketSystem.cs");
+            check(job.Contains("SkiMoneyRules.LessonsTaken(people, household.Index, LessonDay, LessonShare, slot.LessonDemand)") && job.Contains("LessonDemand = ap.LessonDemand,"), w,
+                  "the ticket job does not roll lessons at the area's demand");
+            string prices = System.IO.File.ReadAllText("mod/SkiResortMod/Systems/SkiLiftTicketSystem.Prices.cs");
+            check(prices.Contains("LessonShare > 0 ? SkiMoneyRules.AreaLessonPrice(lesson.IsOwn, lesson.m_Price, LessonMultiplier, r.Ticket) : 0"), w,
+                  "the area's prices do not read its own lesson price");
+            int editLesson = prices.IndexOf("private string EditLesson(", StringComparison.Ordinal);
+            check(prices.Contains("return EditLesson(sign, edit == AreaEdit.Lesson, value);") && editLesson > 0 && prices.IndexOf("AreaEditCount++;", editLesson, StringComparison.Ordinal) > 0 &&
+                  prices.Contains("own ? c.Own(price) : c.Default()"), w, "a lesson price edit is not stored, or a paused hub does not show it");
+            check(prices.Contains("h = HashMix(h, (ulong)(uint)ap.LessonPrice);") && prices.Contains("h = HashMix(h, (ulong)(uint)ap.LessonDefault);"), w, "PriceRevision misses the lesson price or its default");
+            check(prices.Contains("ap.LessonDemand = SkiMoneyRules.LessonFactor(ap.LessonPrice, ap.LessonDefault);"), w, "the area's lesson demand is not the curve's");
+            string hub = System.IO.File.ReadAllText("mod/SkiResortMod/Systems/SkiResortHubUISystem.cs");
+            check(hub.Contains("Group, \"setAreaLesson\", OnSetAreaLesson") && hub.Contains("nameof(SkiLiftTicketSystem.AreaEdit.Lesson) });") &&
+                  hub.Contains("part == 3 ? nameof(SkiLiftTicketSystem.AreaEdit.LessonDefault)") && hub.Contains("writer.Write(Fin(r.AreaLesson));") && hub.Contains("writer.Write(Fin(r.LessonDefault));"), w,
+                  "the hub does not send or take the lesson price");
+
             // The roll: share 0 never, >= 100 always, deterministic, monotone in the share, sensitive to day and person.
             bool never = true, always = true, same = true, monotone = true, dayMatters = false, personMatters = false;
             for (int hh = 1; hh <= 400; hh++)

@@ -165,7 +165,7 @@ namespace SkiResortMod.Settings
         [SettingsUISection(TabGeneral, GroupUnits)]
         public SlopeOption SlopeUnit { get; set; }
 
-        // ==== Guests and money ====
+        // ==== Guests ====
 
         /// <summary>Residents' share in percent (0 = no ski days for residents). Read by SkiDaySystem (and the hub's "off" test) through
         /// SkiDayLocalsPctOf.</summary>
@@ -200,6 +200,41 @@ namespace SkiResortMod.Settings
 
         /// <summary>Null-tolerant read (Mod.Settings is null before OnLoad and after OnDispose). Main thread only.</summary>
         public static bool LunchBreakOn => Mod.Settings?.LunchBreak ?? DefaultLunchBreak;
+
+        /// <summary>What a full powder day adds, in percent (100 doubles the residents who go). Read by SkiDaySystem through
+        /// SkiDayPowderPctOf.</summary>
+        [SettingsUISlider(min = 0f, max = SkiDayPowderPctMax, step = 10f, unit = "percentage")]
+        [SettingsUIAdvanced]
+        [SettingsUISection(TabGuests, GroupGuests)]
+        public int SkiDayPowderPct { get; set; }
+
+        /// <summary>The powder-day rush (SkiDayRules.RushFactor). Off = the ski-day chance has no rush factor (RU-OFF). Read every
+        /// pass through PowderRushOn.</summary>
+        [SettingsUIAdvanced]
+        [SettingsUISection(TabGuests, GroupGuests)]
+        public bool PowderRush { get; set; }
+
+        /// <summary>The morning tilt (SkiDayRules.MorningTilt). Off = the ski-day chance has no morning tilt (TL-OFF).
+        /// Read every pass through MorningTiltOn.</summary>
+        [SettingsUIAdvanced]
+        [SettingsUISection(TabGuests, GroupGuests)]
+        public bool MorningTilt { get; set; }
+
+        /// <summary>Sightseeing tourists ski (SkiOutingRules, SkiRiderSystem.Outings.cs). Off = no outing tourist is taken into
+        /// custody (the ski day as without outings); outing skiers already in custody ride on to their deadline. Read every intercept
+        /// pass through SightseeingSkiOn.</summary>
+        [SettingsUIAdvanced]
+        [SettingsUISection(TabGuests, GroupGuests)]
+        public bool SightseeingSki { get; set; }
+
+        /// <summary>While at least one ski area is open, vanilla's cold cut on tourist
+        /// arrivals starts at this temperature, Celsius, instead of the prefab's -10 C. -40 ... -10 in steps of 5, default -30. -10 is the
+        /// game's own rule. Read live by ResortTourismBonusSystem through ColdThresholdCOf. A 1.0.4 / 1.0.5 options file holds the old bool
+        /// (ColdWeatherTourism) and no key for this: Mod.MigrateSettings maps it once (on = -30, off = -10).</summary>
+        [SettingsUISlider(min = ColdTourismRules.MinThresholdC, max = ColdTourismRules.OffThresholdC, step = ColdTourismRules.StepC, unit = "integer")]
+        [SettingsUIAdvanced]
+        [SettingsUISection(TabGuests, GroupGuests)]
+        public int ColdTourismThresholdC { get; set; }
 
         /// <summary>The cap, clamped. Null settings give the default. Main thread only.</summary>
         public static int CapPctOf(SkiResortSettings s)
@@ -294,6 +329,13 @@ namespace SkiResortMod.Settings
         [SettingsUIAdvanced]
         [SettingsUISection(TabMountain, GroupArea)]
         public int AttractivenessScaleK { get; set; }
+
+        /// <summary>Backcountry run value: what a run no complete, powered lift serves is worth, in percent of a lift-served run
+        /// (default 40). Read by SkiResortAttractivenessSystem with the DefaultBackcountryValuePercent fallback.</summary>
+        [SettingsUISlider(min = 0f, max = 100f, step = 5f, unit = "percentage")]
+        [SettingsUIAdvanced]
+        [SettingsUISection(TabMountain, GroupArea)]
+        public int BackcountryValuePercent { get; set; }
 
         /// <summary>On = a run counts toward attraction by its measured snow (open at 60 %, closed below 40 %). Off = every run counts as
         /// open all year. Read by SkiSnowInjectionSystem.GetRunSnow, through SnowLineSystem.IsSnowGatingEnabled() (the one read). It
@@ -423,6 +465,23 @@ namespace SkiResortMod.Settings
         [SettingsUISection(TabAppearance, GroupLook)]
         public bool SnowGunPlumes { get; set; }
 
+        /// <summary>The carrier grip round. On: each split carrier's grip pitches with the rope and its body (chair or cabin) swings in the
+        /// wind (CarrierPose). Off: the grip keeps the level yaw-only pose and the body hangs rigid (nothing else changes). Lift types
+        /// whose grip prefab is not in the game are rigid either way. Read live by ChairPinSystem and TramShuttleSystem (one read per
+        /// pass).</summary>
+        [SettingsUIAdvanced]
+        [SettingsUISection(TabAppearance, GroupLook)]
+        public bool AnimatedLiftCarriers { get; set; }
+
+        /// <summary>The thickness of SkiRunOutlineSystem's overlay (line width and corner-dot diameter 0.3 x this many meters). The overlay
+        /// is on the run areas the game outlines while the area tool or the bulldozer works on them. 0 = none (the game's thin outline
+        /// only). Read every frame. Snapping and the corner rule stay the game's (0.75 m / 0.375 m for a Surface area, AreaUtils.cs:55-58,
+        /// :410-421).</summary>
+        [SettingsUISlider(min = 0f, max = 16f, step = 1f, unit = "integer")]
+        [SettingsUIAdvanced]
+        [SettingsUISection(TabAppearance, GroupLook)]
+        public int RunOutlineSize { get; set; }
+
         // ==== Building ====
 
         /// <summary>The Resort Planner tool (code name Quick runs). Outline a region. The planner proposes runs, cat tracks
@@ -461,7 +520,26 @@ namespace SkiResortMod.Settings
         [SettingsUISection(TabBuilding, GroupTools)]
         public bool LiftTowerPlanner { get; set; }
 
-        // ==== Keys and support ====
+        /// <summary>The steepest slope a graded cat track may climb, degrees (3-14, step 0.5, default 14). The top of the range is
+        /// the blue-run crux: 14 reads as exactly 25 % grade (TrailStrokeToolSystem.GradeParamsNow, DisplayUnits.CatTrackMaxGrade).</summary>
+        [SettingsUISlider(min = DisplayUnits.CatTrackDegMin, max = DisplayUnits.CatTrackDegMax, step = 0.5f, unit = "angle")]
+        [SettingsUIAdvanced]
+        [SettingsUISection(TabBuilding, GroupTools)]
+        public float CatTrackGradeMaxDeg { get; set; }
+
+        /// <summary>Cut side slope, meters out per meter down (1.0-3.0, default 1.5 = 1:1.5)</summary>
+        [SettingsUISlider(min = 1f, max = 3f, step = 0.5f, unit = "floatSingleFraction")]
+        [SettingsUIAdvanced]
+        [SettingsUISection(TabBuilding, GroupTools)]
+        public float CatTrackGradeCutRun { get; set; }
+
+        /// <summary>Fill side slope, meters out per meter up (1.0-4.0, default 2 = 1:2)</summary>
+        [SettingsUISlider(min = 1f, max = 4f, step = 0.5f, unit = "floatSingleFraction")]
+        [SettingsUIAdvanced]
+        [SettingsUISection(TabBuilding, GroupTools)]
+        public float CatTrackGradeFillRun { get; set; }
+
+        // ==== Controls ====
 
         // Key bindings must stay public get+set ProxyBinding (ModSetting.cs:32-34). Defaults come from the attribute via the base
         // constructor: never assign these in SetDefaults.
@@ -608,12 +686,6 @@ namespace SkiResortMod.Settings
         // The trail tool's Cat track mode (grades the corridor on Create). Read live by TrailStrokeToolSystem.GradeParamsNow (Grade.cs).
         // Values are clamped there. A change re-solves the pending pieces.
 
-        /// <summary>The steepest slope a graded cat track may climb, degrees (3-14, step 0.5, default 14). The top of the range is
-        /// the blue-run crux: 14 reads as exactly 25 % grade (TrailStrokeToolSystem.GradeParamsNow, DisplayUnits.CatTrackMaxGrade).</summary>
-        [SettingsUISlider(min = DisplayUnits.CatTrackDegMin, max = DisplayUnits.CatTrackDegMax, step = 0.5f, unit = "angle")]
-        [SettingsUIHidden]
-        public float CatTrackGradeMaxDeg { get; set; }
-
         /// <summary>Off (default) = Follow ground, the least earthwork under the grade limit. On = Constant grade, one straight ramp
         /// between the two ends. The trail dock's Even slope check writes it (setDrawRun "evenSlope").</summary>
         [SettingsUIHidden]
@@ -626,72 +698,11 @@ namespace SkiResortMod.Settings
         [SettingsUIHidden]
         public int CatTrackWidthM { get; set; }
 
-        /// <summary>The thickness of SkiRunOutlineSystem's overlay (line width and corner-dot diameter 0.3 x this many meters). The overlay
-        /// is on the run areas the game outlines while the area tool or the bulldozer works on them. 0 = none (the game's thin outline
-        /// only). Read every frame. Snapping and the corner rule stay the game's (0.75 m / 0.375 m for a Surface area, AreaUtils.cs:55-58,
-        /// :410-421).</summary>
-        [SettingsUISlider(min = 0f, max = 16f, step = 1f, unit = "integer")]
-        [SettingsUIHidden]
-        public int RunOutlineSize { get; set; }
-
-        /// <summary>What a full powder day adds, in percent (100 doubles the residents who go). Read by SkiDaySystem through
-        /// SkiDayPowderPctOf.</summary>
-        [SettingsUISlider(min = 0f, max = SkiDayPowderPctMax, step = 10f, unit = "percentage")]
-        [SettingsUIHidden]
-        public int SkiDayPowderPct { get; set; }
-
-        /// <summary>The powder-day rush (SkiDayRules.RushFactor). Off = the ski-day chance has no rush factor (RU-OFF). Read every
-        /// pass through PowderRushOn.</summary>
-        [SettingsUIHidden]
-        public bool PowderRush { get; set; }
-
-        /// <summary>The morning tilt (SkiDayRules.MorningTilt). Off = the ski-day chance has no morning tilt (TL-OFF).
-        /// Read every pass through MorningTiltOn.</summary>
-        [SettingsUIHidden]
-        public bool MorningTilt { get; set; }
-
-        /// <summary>Sightseeing tourists ski (SkiOutingRules, SkiRiderSystem.Outings.cs). Off = no outing tourist is taken into
-        /// custody (the ski day as without outings); outing skiers already in custody ride on to their deadline. Read every intercept
-        /// pass through SightseeingSkiOn.</summary>
-        [SettingsUIHidden]
-        public bool SightseeingSki { get; set; }
-
         /// <summary>A lesson costs this many lift tickets at the ticket price now (1.0-3.0 step 0.5). Read live through
         /// SkiMoneyRules.ClampLessonMultiplier.</summary>
         [SettingsUISlider(min = SkiMoneyRules.LessonMultiplierMin, max = SkiMoneyRules.LessonMultiplierMax, step = SkiMoneyRules.LessonMultiplierStep, unit = "floatSingleFraction")]
         [SettingsUIHidden]
         public float LessonMultiplier { get; set; }
-
-        /// <summary>While at least one ski area is open, vanilla's cold cut on tourist
-        /// arrivals starts at this temperature, Celsius, instead of the prefab's -10 C. -40 ... -10 in steps of 5, default -30. -10 is the
-        /// game's own rule. Read live by ResortTourismBonusSystem through ColdThresholdCOf. A 1.0.4 / 1.0.5 options file holds the old bool
-        /// (ColdWeatherTourism) and no key for this: Mod.MigrateSettings maps it once (on = -30, off = -10).</summary>
-        [SettingsUISlider(min = ColdTourismRules.MinThresholdC, max = ColdTourismRules.OffThresholdC, step = ColdTourismRules.StepC, unit = "integer")]
-        [SettingsUIHidden]
-        public int ColdTourismThresholdC { get; set; }
-
-        /// <summary>Backcountry run value: what a run no complete, powered lift serves is worth, in percent of a lift-served run
-        /// (default 40). Read by SkiResortAttractivenessSystem with the DefaultBackcountryValuePercent fallback.</summary>
-        [SettingsUISlider(min = 0f, max = 100f, step = 5f, unit = "percentage")]
-        [SettingsUIHidden]
-        public int BackcountryValuePercent { get; set; }
-
-        /// <summary>The carrier grip round. On: each split carrier's grip pitches with the rope and its body (chair or cabin) swings in the
-        /// wind (CarrierPose). Off: the grip keeps the level yaw-only pose and the body hangs rigid (nothing else changes). Lift types
-        /// whose grip prefab is not in the game are rigid either way. Read live by ChairPinSystem and TramShuttleSystem (one read per
-        /// pass).</summary>
-        [SettingsUIHidden]
-        public bool AnimatedLiftCarriers { get; set; }
-
-        /// <summary>Cut side slope, meters out per meter down (1.0-3.0, default 1.5 = 1:1.5)</summary>
-        [SettingsUISlider(min = 1f, max = 3f, step = 0.5f, unit = "floatSingleFraction")]
-        [SettingsUIHidden]
-        public float CatTrackGradeCutRun { get; set; }
-
-        /// <summary>Fill side slope, meters out per meter up (1.0-4.0, default 2 = 1:2)</summary>
-        [SettingsUISlider(min = 1f, max = 4f, step = 0.5f, unit = "floatSingleFraction")]
-        [SettingsUIHidden]
-        public float CatTrackGradeFillRun { get; set; }
 
         /// <summary>Clamped read. Null settings give the default. Main thread only.</summary>
         public static int SkiDayPowderPctOf(SkiResortSettings s)

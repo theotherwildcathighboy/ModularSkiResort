@@ -56,6 +56,7 @@ export const BUILD_ITEMS: readonly BuildItemMeta[] = [
   { id: "runNight", kind: "run", liftType: "", runKind: 2 },
   { id: "runCatTrack", kind: "run", liftType: "", runKind: 4 },
   { id: "safetyFence", kind: "fence", liftType: "", runKind: -1 },
+  { id: "ropeLine", kind: "fence", liftType: "", runKind: -1 },
   { id: "snowShed08", kind: "shed", liftType: "", runKind: -1 },
   { id: "snowShed16", kind: "shed", liftType: "", runKind: -1 },
   { id: "snowShed24", kind: "shed", liftType: "", runKind: -1 },
@@ -99,6 +100,7 @@ export const BUILD_ITEM_ICON: Readonly<Record<BuildItemId, string>> = {
   runNight: "assetdb://global/acbe49545a195c954b5d2d3cbe8e68b0", // SkiRunNightACard.png
   runCatTrack: "assetdb://global/731f946165b587fbc604cabe42137d25", // SkiRunCatTrackACard.png
   safetyFence: "assetdb://global/0e897d5b08f9709ec85c012e572319b5", // SkiSafetyFenceCard.png
+  ropeLine: "assetdb://global/96577448dba83f496beed556b4be010d", // SkiRopeLineCard.png
   // The snow sheds have no prefab icon (no UIObject: the hub is their only menu), only the Card
   snowShed08: "assetdb://global/b5af650972607f61e9710f6267f11c6d", // SkiSnowShed08Card.png
   snowShed16: "assetdb://global/b4d29d968c8c8505ecd320aab619a5c7", // SkiSnowShed16Card.png
@@ -121,7 +123,7 @@ export const BUILD_GROUPS: ReadonlyArray<readonly BuildItemId[]> = [
     "baseStationTram", "topStationTram", "liftTram",
   ],
   ["runNatural", "runGroomed", "runSnowmaking", "runNight", "runCatTrack"],
-  ["safetyFence"],   // the Safety family: the safety net fence (a net prefab drawn like a path)
+  ["safetyFence", "ropeLine"],   // the Safety family: the safety net and the rope line (net prefabs drawn like a path), ONE tile (hubRules.fenceTileId)
 ];
 
 /** The icon of each family in the grid (hubRules.BUILD_FAMILIES), a card of its own items each: Lifts the chairlift
