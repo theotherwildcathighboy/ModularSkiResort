@@ -1998,7 +1998,7 @@ namespace ResortBatch
                     Check(fail == null, w + " W12", $"{q.name}, {perDay} a day: {line}{(fail != null ? "; first: " + fail : "")}");
                 }
             }
-            // A small hill: 8 guests a day, 1 in 20 never arrives. And a village at the lodge with a suburb 2.5 to 3.1 km away (1 guest in 5):
+            // A small hill: 8 guests a day, 1 in 20 never arrives. And a village just past the walking distance with a suburb 2.5 to 3.1 km away (1 guest in 5):
             // the many near trips must not shut out the suburb.
             for (int i = 0; i < cases.Length; i += 2)
             {
@@ -2086,7 +2086,7 @@ namespace ResortBatch
                         for (; next < hours.Count && hours[next] < clock + Step; next++)
                         {
                             double m = !suburb ? 900.0 + 2000.0 * rng.NextDouble()
-                                : rng.NextDouble() < 0.8 ? 400.0 + 500.0 * rng.NextDouble() : 2500.0 + 600.0 * rng.NextDouble();
+                                : rng.NextDouble() < 0.8 ? 950.0 + 450.0 * rng.NextDouble() : 2500.0 + 600.0 * rng.NextDouble();
                             double typical = f + s * m / 1000.0 * Rules.DetourFactor;
                             double z = Math.Sqrt(-2.0 * Math.Log(1.0 - rng.NextDouble())) * Math.Cos(2.0 * Math.PI * rng.NextDouble());
                             uint claim = At2(hours[next]);

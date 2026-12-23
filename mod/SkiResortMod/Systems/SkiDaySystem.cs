@@ -1776,7 +1776,7 @@ namespace SkiResortMod.Systems
         private void TripDay(AreaMemory mem, int a, Entity sign)
         {
             int day = SkiDayRules.LearnDayKey(m_PassDay, m_PassClock * 24.0);
-            if (mem.TripDay != day)
+            if (mem.TripDay == SkiDayRules.NoMonth || day > mem.TripDay)   // the game's date can round down at midnight for a moment
             {
                 bool first = mem.TripDay == SkiDayRules.NoMonth;
                 mem.TripDay = day;
