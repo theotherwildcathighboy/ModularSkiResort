@@ -52,6 +52,7 @@ namespace SkiResortMod.Systems
                     ComponentType.ReadOnly<SkiGroomingShed>(),
                     ComponentType.ReadOnly<SkiPumpHouse>(),
                     ComponentType.ReadOnly<SkiOperationsGrace>(),
+                    ComponentType.ReadOnly<SkiTrailSlide>(),
                 },
                 None = new[]
                 {

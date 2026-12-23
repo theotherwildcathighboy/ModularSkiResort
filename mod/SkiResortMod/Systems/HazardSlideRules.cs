@@ -12,9 +12,9 @@
 //               touched, the slide waits for it (the order, gate HAZARDCUSTODY and AV-S7).
 //   Chance      a day: SlideDayShare 0.5 x (H - 0.40) / 0.60, clamped to [0, 1] (the frequency option is in H only).
 //               Seed: Fmix32(hash(top x cm, top z cm, day key)) (PIPELINE: math.hash alone is linear). Saved facts only, so a reload rolls the same answer.
-//   Runout      the spine below the start zone (SteepToM) down to the first 30 m window under grade 0.18, at most 300 m (at least 30 m,
-//               never past the trail's end). Debris span = that stretch along the spine (cm, SkiTrailHazard m_DebrisFromCm..m_DebrisToCm).
-//   Corridor    the runout polyline widened by the trail's half width + 20 m. A lift whose line chord crosses it closes (debris close:
+//   Runout      the slide's path down the slope (SlidePathRules) below its start zone, at most 300 m, to the first 30 m window under
+//               grade 0.18. The debris span saved on a trail = the stretch of its spine the slide covers (SkiTrailHazard).
+//   Corridor    the path widened by the slide's half width + 20 m. A lift whose line chord crosses it closes (debris close:
 //               SkiLiftService bit 1, the Close lift path) once its carriers are empty; a building whose oriented plan footprint touches
 //               it is destroyed through vanilla Destruction (Damage + Destroy events, the DestroyAbandonedSystem / DebugSystem path, plus
 //               vanilla's destroyed icon), except the Welcome Sign (the ski area's anchor), sub-buildings (Owner; vanilla keeps them with
@@ -53,8 +53,7 @@ namespace SkiResortMod.Systems
         public const double SlideFrom = 0.40, SlideSpan = 0.60, SlideDayShare = 0.5;
         public const double RollFromHour = 5.0, RollLastHour = 7.0;   // the passes at 05:00, 06:00 and 07:00 (the 07:00 pass is the last)
         public const double ClearHoursPatrol = 12.0, ClearHoursNoPatrol = 36.0;
-        public const float RunoutMaxM = 300f, RunoutFlatGrade = 0.18f, RunoutWindowM = TrailRulesMirror.GradeWindowM, RunoutStepM = 5f;
-        public const float RunoutMinM = 30f;
+        public const float RunoutMaxM = 300f, RunoutFlatGrade = 0.18f, RunoutWindowM = TrailRulesMirror.GradeWindowM;
         public const float CorridorMarginM = 20f;
         public const int MaxBuildingsPerSlide = 3;
         public const float ReachCapM = 150f;                  // the scan reads no building whose center lies farther out than this
@@ -128,45 +127,6 @@ namespace SkiResortMod.Systems
         /// <summary>Hours the debris lies: 12 with an active patrol building in the ski area at the slide, 36 without.</summary>
         public static double ClearHours(bool patrolActive) => patrolActive ? ClearHoursPatrol : ClearHoursNoPatrol;
 
-        /// <summary>The arc lengths (m) where the runout is sampled: from <paramref name="steepToM"/> every RunoutStepM up to the runout's
-        /// maximum plus one window, never past <paramref name="lengthM"/>. Empty when the start zone ends at the trail's end.</summary>
-        public static float[] RunoutSamples(float steepToM, float lengthM)
-        {
-            if (!(lengthM > steepToM) || !(steepToM >= 0f))
-                return new float[0];
-            float to = math.min(lengthM, steepToM + RunoutMaxM + RunoutWindowM);
-            int n = (int)math.floor((to - steepToM) / RunoutStepM) + 1;
-            var s = new float[n];
-            for (int i = 0; i < n; i++)
-                s[i] = steepToM + i * RunoutStepM;
-            return s;
-        }
-
-        /// <summary>The runout's end (arc m): the first RunoutWindowM window below the start zone whose grade is under RunoutFlatGrade ends
-        /// it (the debris fills that window); at most RunoutMaxM below <paramref name="steepToM"/>, at least RunoutMinM where the trail is
-        /// long enough, never past <paramref name="lengthM"/>. <paramref name="sampleY"/> = terrain heights at RunoutSamples.</summary>
-        public static float RunoutEnd(float steepToM, float lengthM, float[] sampleY)
-        {
-            if (!(lengthM > steepToM))
-                return lengthM;
-            float max = math.min(lengthM, steepToM + RunoutMaxM);
-            float min = math.min(lengthM, steepToM + RunoutMinM);
-            int w = (int)math.round(RunoutWindowM / RunoutStepM);
-            if (sampleY != null)
-            {
-                for (int i = 0; i + w < sampleY.Length; i++)
-                {
-                    float s = steepToM + i * RunoutStepM;
-                    if (s + RunoutWindowM > max)
-                        break;
-                    float grade = (sampleY[i] - sampleY[i + w]) / RunoutWindowM;
-                    if (math.isfinite(grade) && grade < RunoutFlatGrade)
-                        return math.clamp(s + RunoutWindowM, min, max);
-                }
-            }
-            return max;
-        }
-
         /// <summary>Squared distance from <paramref name="p"/> to segment a-b.</summary>
         public static float PointSegDist2(float2 p, float2 a, float2 b)
         {
@@ -221,10 +181,6 @@ namespace SkiResortMod.Systems
                     return true;
             return false;
         }
-
-        /// <summary>The corridor's half width: half the trail's widest point along the runout + CorridorMarginM.</summary>
-        public static float CorridorHalfWidth(float maxTrailWidthM) =>
-            (math.isfinite(maxTrailWidthM) ? math.max(0f, maxTrailWidthM) : 0f) * 0.5f + CorridorMarginM;
 
         /// <summary>A building in the corridor: the Welcome Sign, sub-buildings and buildings vanilla treats as indestructible are spared;
         /// one with a rider of ours in custody at it (or on its lift's carriers) is Occupied (the slide waits, AV-S7); any other is a
@@ -331,14 +287,6 @@ namespace SkiResortMod.Systems
             float d0 = Cross(c0, c1, p), d1 = Cross(c1, c2, p), d2 = Cross(c2, c3, p), d3 = Cross(c3, c0, p);
             bool neg = d0 < 0f || d1 < 0f || d2 < 0f || d3 < 0f, pos = d0 > 0f || d1 > 0f || d2 > 0f || d3 > 0f;
             return !(neg && pos);
-        }
-
-        /// <summary>The debris span in cm along the spine (from the start zone's end to the runout's end), clamped to [0, length].</summary>
-        public static void SpanCm(float steepToM, float runoutEndM, float lengthM, out int fromCm, out int toCm)
-        {
-            float a = math.clamp(steepToM, 0f, math.max(0f, lengthM)), b = math.clamp(runoutEndM, a, math.max(0f, lengthM));
-            fromCm = (int)math.round(a * 100f);
-            toCm = (int)math.round(b * 100f);
         }
     }
 

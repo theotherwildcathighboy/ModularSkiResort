@@ -351,9 +351,9 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The terrain height at a plan point (null without height data).</summary>
-        internal Func<float2, float> HeightFunc()   // ParkFeatureSystem and the park mode read it too
+        internal Func<float2, float> HeightFunc(bool waitForPending = true)   // ParkFeatureSystem and the park mode read it too
         {
-            TerrainHeightData hd = m_Terrain.GetHeightData(true);
+            TerrainHeightData hd = m_Terrain.GetHeightData(waitForPending);
             if (!hd.isCreated)
                 return null;
             return p =>

@@ -46,10 +46,8 @@ namespace ResortBatch
             Gate();
             Chance();
             Dice();
-            Runout();
             Fate();
             Corridor();
-            Span();
             Normalization();
             Mirror();
             DestroyOrder();
@@ -168,31 +166,7 @@ namespace ResortBatch
 
         // ------------------------------------------------------------------------------------------------------------------------ AV-S6
 
-        private static float[] Heights(float[] s, Func<float, float> y)
-        {
-            var h = new float[s.Length];
-            for (int i = 0; i < s.Length; i++)
-                h[i] = y(s[i]);
-            return h;
-        }
-
-        private static void Runout()
-        {
-            float[] s = HazardSlideRules.RunoutSamples(100f, 500f);
-            Check(s.Length == 67 && s[0] == 100f && s[66] == 430f, "AV-S6", "samples 100..430 m every 5 m != 67 (got " + s.Length + ")");
-            Check(HazardSlideRules.RunoutSamples(100f, 100f).Length == 0 && HazardSlideRules.RunoutSamples(-1f, 100f).Length == 0, "AV-S6",
-                  "a start zone at the trail's end (or a bad one) has samples");
-            // steep (grade 0.5) to 200 m, then 0.1: the first 30 m window under 0.18 starts at 195 m, so the runout ends at 225 m
-            float end = HazardSlideRules.RunoutEnd(100f, 500f, Heights(s, x => x < 200f ? -0.5f * (x - 100f) : -50f - 0.1f * (x - 200f)));
-            Check(Near(end, 225.0, 1e-3), "AV-S6", "steep then flat: end " + end + " != 225 m");
-            Check(HazardSlideRules.RunoutEnd(100f, 500f, Heights(s, x => -0.5f * x)) == 400f, "AV-S6", "all steep: end != 300 m below (400 m)");
-            Check(HazardSlideRules.RunoutEnd(100f, 500f, Heights(s, x => 0f)) == 130f, "AV-S6", "flat at once: end != the 30 m minimum (130 m)");
-            Check(HazardSlideRules.RunoutEnd(100f, 500f, Heights(s, x => float.NaN)) == 400f, "AV-S6", "NaN heights: end != the maximum");
-            Check(HazardSlideRules.RunoutEnd(100f, 110f, Heights(HazardSlideRules.RunoutSamples(100f, 110f), x => 0f)) == 110f &&
-                  HazardSlideRules.RunoutEnd(100f, 100f, null) == 100f, "AV-S6", "a short trail: the runout passes its end");
-        }
-
-        // ------------------------------------------------------------------------------------------------------------------------ AV-S7, S8, S9
+        // ------------------------------------------------------------------------------------------------------------------------ AV-S7, S8
 
         private static void Fate()
         {
@@ -220,18 +194,6 @@ namespace ResortBatch
             Check(!HazardSlideRules.ChordInCorridor(line, 30f, new float2(35f, 0f), new float2(35f, 100f)) &&
                   HazardSlideRules.ChordInCorridor(line, 30f, new float2(25f, 0f), new float2(25f, 100f)), "AV-S8", "a parallel chord");
             Check(!HazardSlideRules.ChordInCorridor(line, 30f, new float2(40f, -100f), new float2(100f, -100f)), "AV-S8", "a far chord");
-            Check(HazardSlideRules.CorridorHalfWidth(40f) == 40f && HazardSlideRules.CorridorHalfWidth(float.NaN) == 20f &&
-                  HazardSlideRules.CorridorHalfWidth(-5f) == 20f, "AV-S8", "half width != width / 2 + 20 m");
-        }
-
-        private static void Span()
-        {
-            HazardSlideRules.SpanCm(100f, 225f, 500f, out int a, out int b);
-            Check(a == 10000 && b == 22500, "AV-S9", "span 100..225 m != 10000..22500 cm");
-            HazardSlideRules.SpanCm(-5f, 600f, 500f, out a, out b);
-            Check(a == 0 && b == 50000, "AV-S9", "the span is not clamped to the trail");
-            HazardSlideRules.SpanCm(200f, 150f, 500f, out a, out b);
-            Check(a == 20000 && b == 20000, "AV-S9", "an end above the start is not an empty span");
         }
 
         // ------------------------------------------------------------------------------------------------------------------------ AV-S10

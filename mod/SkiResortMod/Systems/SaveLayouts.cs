@@ -176,6 +176,11 @@ namespace SkiResortMod.Systems
             // older save (SkiOperationsSystem stores the season of its first load). LeftoverRecords.Query leaves the city entity out.
             new Layout("SkiOperationsGrace", "OperationsGrace", KindComponent,
                 new LayoutVersion(1, 5, "m_LastFreeKey:i32")),
+            // 1.2 (avalanche sizes): the slide whose debris lies on a trail (its size, release point, length, width), on the trail beside
+            // SkiTrailHazard, a NEW type. Absent or with another until frame = a slide of 1.0.0 to 1.1.3, read as size 3.
+            // Spare rule: SkiTrailSlide.Until and As. Row order: after SkiOperationsGrace.
+            new Layout("SkiTrailSlide", "TrailSlide", KindComponent,
+                new LayoutVersion(1, 27, "m_Size:u8 m_Flags:u8 m_ReleaseXCm:i32 m_ReleaseZCm:i32 m_LengthCm:i32 m_HalfWidthCm:i32 m_UntilFrame:i32 m_Spare:i32")),
         };
         // FROZEN-END
 

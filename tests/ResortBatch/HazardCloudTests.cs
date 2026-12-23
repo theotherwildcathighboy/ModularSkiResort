@@ -301,11 +301,11 @@ namespace ResortBatch
             float[] below = AvalancheCloudRules.ControlPathArcs(300f, 282f, 297f, 20f);
             Check(below.Length == 2 && below[0] == 282f && below[1] == 297f && AvalancheCloudRules.ControlPathArcs(100f, 50f, 50f, 20f).Length == 0, W,
                 "a zone top below the stretch starts at the stretch; an empty run gives no path");
-            // Source gate: the cloud's path never reads m.Release (it is the slide's own course: AvalancheSlabTests AV-L5)
-            string look = File.ReadAllText(Path.Combine(SystemsDir, "SkiHazardSystem.Look.cs"));
-            int at = look.IndexOf("private float3[] CoursePath(", StringComparison.Ordinal);
-            string body = at < 0 ? "" : look.Substring(at, Math.Min(1500, look.Length - at));
-            Check(at >= 0 && body.Contains("KeepWhileDownhill") && !body.Contains("m.Release"), W, "source: CoursePath runs downhill on the slide's course, never from m.Release");
+            // Source gate: the cloud runs on the slide's own path (AvalancheSlabTests AV-L5)
+            string look = File.ReadAllText(Path.Combine(SystemsDir, "SkiHazardSystem.Path.cs"));
+            int at = look.IndexOf("private float3[] CloudPath(", StringComparison.Ordinal);
+            string body = at < 0 ? "" : look.Substring(at, Math.Min(1900, look.Length - at));
+            Check(at >= 0 && body.Contains("KeepWhileDownhill") && body.Contains("SlidePathRules.Walk(h, s.Release"), W, "source: CloudPath runs downhill on the slide's own path");
         }
 
         /// <summary>AV-C12: the cloud follows the terrain's fall line, not a traversing trail.</summary>

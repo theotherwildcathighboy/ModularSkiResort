@@ -148,7 +148,8 @@ namespace SkiResortMod.Systems
         public const float OverlapBiasM = 0.015f;      // up to this much more lift inside a trail, by its seed: two trails on one path do not z-fight
         public const float DiagonalErrorM = 0.25f;     // a cell takes its other diagonal when the default misses a round hole's center by more
         public const float CornerRoundM = 3f;          // where a wall meets an end the outline rounds over about this
-        private const float FarM = 1e6f, FieldSnapM = 0.01f, DebrisSnapM = 0.02f;
+        internal const float FarM = 1e6f;
+        private const float FieldSnapM = 0.01f, DebrisSnapM = 0.02f;
         public const float PatchyFullM = 0.30f;        // the 1.0.x keep bar: full cover from here
         public const float PatchyNoneM = 0.03f;        // nothing under this
         // ---- the surface state field: wear and ice draw as patches with wavy edges, never per 10 m segment across the trail
@@ -321,6 +322,7 @@ namespace SkiResortMod.Systems
                 iceS[k] = ic / 9f;
             }
             bool hasDebris = slide.Any;
+            SlideField slideField = hasDebris && slide.Shape != null ? new SlideField(slide) : null;   // the slide runs its own way
             bool bare = natural != NaturalSheet;
             // the keep-clear points that can reach each row (rows x points, not vertices x points); null = test them all
             int[] candStart = null, cand = null;
@@ -347,14 +349,14 @@ namespace SkiResortMod.Systems
                     float off = math.lerp(-half[k], half[k], u);
                     float atV = at[k], offV = off, atTV = atT[k];
                     float fDeb = -FarM, bed = 0f;
+                    float2 q = center[k] + right[k] * offV + fwd[k] * (atV - at[k]);
                     if (hasDebris)
                     {
                         // the slid area (start zone, track, deposit) is one flat bed in the ribbon; the crown, the flanks and the
                         // debris itself are relief over it (AvalancheLookRules). No jitter, no lumps and no gaps here.
-                        fDeb = AvalancheLookRules.Distance(atTV, offV, half[k], slide, seed);
+                        fDeb = slideField != null ? slideField.At(q) : AvalancheLookRules.Distance(atTV, offV, half[k], slide, seed);
                         bed = Smooth(math.saturate(0.5f + fDeb / AvalancheLookRules.BedBlendM));
                     }
-                    float2 q = center[k] + right[k] * offV + fwd[k] * (atV - at[k]);
                     // over the game's snow the marks lie at the edge lift: no wall where they end
                     float snowTop = bare ? EdgeLiftM : BaseLiftM + depthLift;
                     float top = (flatTopM > 0f ? flatTopM : math.lerp(snowTop, AvalancheLookRules.BedLiftM, bed)) + bias;

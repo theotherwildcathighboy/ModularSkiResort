@@ -1,7 +1,7 @@
 // tools/testbridge/TestBridgeSystem.HazardWorld.cs - avalanches in the world. Dev bridge code, never player code. Two actions of
 // the op {op:"hazard"} (the switch in TestBridgeSystem.Hazard.cs). Every write action is a FORCED state: never save the city after one.
 //
-//   dayslide {trail (a name substring or "index:version"), dry false}: the DAYTIME slide on that trail now (SkiHazardSystem.DaySlide with
+//   dayslide {trail (a name substring or "index:version"), size 3 (1..5), dry false}: the DAYTIME slide on that trail now (SkiHazardSystem.DaySlide with
 //        forced = true, chance 1, dice 0): past the dice and the DayGate (the bridge skips the lift hours, coverage, the injury option and
 //        the city's Natural disasters), but NOT past custody: the occupancy check without the trail's skiers runs first, and an occupied
 //        trail does not slide (the reply says why). Then Slide (debris, lifts, buildings, roads) and the catch request (at most 2 skiers, 1
@@ -42,11 +42,10 @@ namespace SkiTestBridge
         {
             HazardSystem();
             Entity trail = HazardFindTrail((string)args["trail"] ?? throw new ArgumentException("hazard dayslide: trail"));
-            var memo = (IDictionary)HzField("m_Memo");
-            object m = memo[trail];
+            object m = HazardAimed(trail, args);
             var runout = (float2[])F(m, "Runout");
             if (runout == null || runout.Length == 0)
-                throw new InvalidOperationException($"trail {HazardTrailName(trail)} has no runout (no start zone)");
+                throw new InvalidOperationException($"trail {HazardTrailName(trail)} has no slide path (no start zone, no slope or no height data yet)");
             object hz = HazardComp(trail) ?? throw new InvalidOperationException("the trail has no SkiTrailHazard yet (wait for the first pass)");
             object carriers = HzField("m_Carriers");
             int onRunout = (int)carriers.GetType().GetMethod("SkiersInCorridor", kAny).Invoke(carriers, new object[] { trail, runout, (float)F(m, "HalfWidthM") });

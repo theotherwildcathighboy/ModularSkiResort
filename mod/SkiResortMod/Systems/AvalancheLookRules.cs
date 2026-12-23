@@ -11,7 +11,7 @@
 //   Track       [FromM, HeadM]: narrower (TrackShare of the room between the walls), its sides wander (two seeded waves).
 //   Deposit     [HeadM, toe]: the debris fans out to the debris blob (1.5-4.5 m inside the walls, TrailRibbonRules.DebrisSide) and ends
 //               on the toe lobe (TrailRibbonRules.DebrisSpan). HeadM = ToM less DepositShare of the span (DepositMinM..MaxM).
-//   Everything stays inside the walls; AvalancheSlabRules caps every width; offsets count from SlideLook.Center (the fall-line course).
+//   AvalancheSlabRules caps every width. In the game the spine is the slide's own (SlideLook.Shape: SlidePathRules' line down the slope).
 // Who draws what:
 //   The ribbon  (TrailRibbonRules.Lay) splits its triangles on Distance's zero as before. Inside, it draws ONE flat surface at
 //               BedLiftM: the scoured bed and track (ScourAlbedo / ScourNormal: hard, a little darker and bluer, fall-line streaks). It is
@@ -52,18 +52,22 @@ namespace SkiResortMod.Systems
         public float ShownToM;       // motion: drawn only down to here; AvalancheLookRules.ShownAll = all of it
         public byte Kind;            // AvalancheLookRules.SlideNatural / SlideControlled
         public bool Dirty;           // the slide ran over thin snow or bare ground: the dirt accent
-        // the slide's course across the trail (AvalancheSlabRules.CenterLine): the center's offset from the spine every CenterStepM
-        // from CenterFromM (null: on the spine). Derived from the terrain, never saved; the array is never written after it is set.
-        public float[] Center;
-        public float CenterFromM, CenterStepM;
+        // the slide's own frame (SlidePathRules.Frame): the arcs above run along it, off the trail where the slope goes. Null (the
+        // tests): the arcs run along the trail's spine. Derived from the terrain, never written after it is set.
+        public TrailShape Shape;
+        public float HalfCapM;                  // the track's half width cap (0: AvalancheSlabRules.HalfCap of the length)
+        public float TrailFromM, TrailToM;      // the stretch of the trail's own spine it covers (with Shape: the snow under it)
+        public uint Seed;                       // with Shape: the slide's seed (its release point), the same on every trail it crosses
+        public TrailShape[] Over;               // with Shape: the trails whose ribbon draws the bed (Curb draws the rest)
+        public bool Crossed;                    // the slide came from another trail: this one draws the bed only
 
         public bool Any => ToM > FromM;
 
         /// <summary>The slide's length crown to toe (m along the spine): its width caps read it (AvalancheSlabRules).</summary>
         public float LengthM => math.max(0f, ToM - CrownM);
 
-        /// <summary>The center line's offset from the spine at arc <paramref name="atM"/> (0 without one; held at its ends).</summary>
-        public float CenterAt(float atM) => AvalancheSlabRules.CenterAt(Center, CenterFromM, CenterStepM, atM);
+        /// <summary>The track's half width cap (m).</summary>
+        public float HalfCap => HalfCapM > 0f ? math.min(HalfCapM, AvalancheSlabRules.HalfCap(LengthM, 2f * HalfCapM)) : AvalancheSlabRules.HalfCap(LengthM);
 
         /// <summary>The slide of a saved debris span.</summary>
         public static SlideLook Of(float fromM, float toM, byte kind = AvalancheLookRules.SlideNatural)
@@ -89,9 +93,11 @@ namespace SkiResortMod.Systems
                 int h = (int)math.round(FromM * 100f) * 31 + (int)math.round(ToM * 100f);
                 h = h * 31 + (ShownToM >= AvalancheLookRules.ShownAll ? -1 : (int)math.round(ShownToM * 100f));
                 h = h * 31 + Kind * 2 + (Dirty ? 1 : 0);
-                if (Center != null && Center.Length > 0)
-                    h = (h * 31 + Center.Length) * 31 + (int)math.round(Center[0] * 10f) * 7 + (int)math.round(Center[Center.Length / 2] * 10f) * 3 +
-                        (int)math.round(Center[Center.Length - 1] * 10f);
+                if (Shape != null)
+                {
+                    float2 a = Shape.Pos[0], b = Shape.Pos[Shape.Count / 2], c = Shape.Pos[Shape.Count - 1];
+                    h = ((h * 31 + (int)math.round(HalfCapM * 10f)) * 31 + (int)math.hash(new float4(a, b))) * 31 + (int)math.hash(c) + (Crossed ? 1 : 0) + (Over != null ? 2 * Over.Length : 0);
+                }
                 return h == 0 ? 1 : h;
             }
         }
@@ -141,6 +147,50 @@ namespace SkiResortMod.Systems
         }
     }
 
+    /// <summary>A slide with a frame of its own (SlideLook.Shape) as a field over the plan: a ribbon that runs another way asks it per
+    /// vertex (worker thread; TrailRibbonRules.Lay).</summary>
+    internal sealed class SlideField
+    {
+        private readonly SlideLook m_Look;
+        private readonly SpineFrame m_Frame;
+        private readonly float2 m_Lo, m_Hi;
+        private readonly float m_Reach;
+
+        public SlideField(in SlideLook k)
+        {
+            m_Look = k;
+            m_Frame = new SpineFrame(k.Shape);
+            m_Reach = AvalancheSlabRules.DepositFan * k.HalfCap + 10f;
+            HazardSlideRules.CorridorBounds(k.Shape.Pos, m_Reach, out m_Lo, out m_Hi);
+        }
+
+        /// <summary>(arc, offset) of a plan point in the slide's frame: SpineFrame.Point turned around, exact where the frame does not fold.</summary>
+        public float2 Locate(float2 q)
+        {
+            TrailRules.DistanceToSpine(m_Look.Shape, q, out float s, out _);
+            float o = 0f;
+            for (int i = 0; i < 4; i++)
+            {
+                float2 t = m_Frame.Tangent(s), e = q - m_Frame.Point(s, o);
+                s = math.clamp(s + math.dot(e, t), 0f, m_Frame.LengthM);
+                o += math.dot(e, new float2(t.y, -t.x));
+            }
+            return new float2(s, o);
+        }
+
+        /// <summary>AvalancheLookRules.Distance at a plan point: m inside the slide, negative outside.</summary>
+        public float At(float2 q)
+        {
+            if (math.any(q < m_Lo) || math.any(q > m_Hi))
+                return -TrailRibbonRules.FarM;
+            float far = TrailRules.DistanceToSpine(m_Look.Shape, q, out _, out _);
+            if (far > m_Reach)
+                return m_Reach - far - 1f;
+            float2 p = Locate(q);
+            return AvalancheLookRules.Distance(p.x, p.y, m_Frame.Half(p.x), m_Look, m_Look.Seed);
+        }
+    }
+
     /// <summary>Relief over the ribbon: vertices in plan with a lift over the terrain, UVs, the normal relative to flat ground, and the
     /// triangles per relief surface (final winding: the faces look up).</summary>
     internal sealed class ReliefPlan
@@ -150,20 +200,20 @@ namespace SkiResortMod.Systems
         public float2[] Uv;
         public float3[] Rel;
         public float2[] Anchor;    // the plan point whose ground plane the vertex stands on (its own point, or its block's center)
-        public int[][] Tri;        // AvalancheLookRules.ReliefSlab / ReliefFace / ReliefBlocks
+        public int[][] Tri;        // AvalancheLookRules.ReliefSlab / ReliefFace / ReliefBlocks / ReliefBed
         public float CellM;        // the pile's cell (0 for the curb)
         public float TopM;         // the highest lift (the pile's rise and sink travel)
         public int BaseVertices;   // the pile's base grid: its first vertices (0 for the curb)
         public float GroundChordM; // the drape's chord (AvalancheLookRules.PileGround; 0: the plain terrain)
         public int Vertices => Xz == null ? 0 : Xz.Length;
-        public int Triangles => Tri == null ? 0 : (Tri[0].Length + Tri[1].Length + Tri[2].Length) / 3;
+        public int Triangles => Tri == null ? 0 : (Tri[0].Length + Tri[1].Length + Tri[2].Length + Tri[3].Length) / 3;
     }
 
     internal static class AvalancheLookRules
     {
         public const byte SlideNatural = 0, SlideControlled = 1;
         public const float ShownAll = 1e9f;
-        public const int ReliefSlab = 0, ReliefFace = 1, ReliefBlocks = 2, ReliefSurfaces = 3;
+        public const int ReliefSlab = 0, ReliefFace = 1, ReliefBlocks = 2, ReliefBed = 3, ReliefSurfaces = 4;
 
         // ---- zones
         public const float StartZoneM = 30f;           // = HazardSlideRules' steepest window (TrailRules.GradeWindowM): the start zone above the span
@@ -178,6 +228,7 @@ namespace SkiResortMod.Systems
         public const float ShownRoundM = 3f;
         // ---- the ribbon's part
         public const float BedLiftM = 0.07f;           // the scoured bed and track over the terrain
+        public const float BedOutLiftM = 0.12f, BedCellM = 2f, BedUnderM = 2.5f;   // the bed outside the trails (Bed): its lift, its grid, how far into a trail it dives under the ribbon
         public const float BedBlendM = 2f;             // the ribbon's lift turns from snow to bed over this across the line
         // ---- the curb
         public const float RimMinM = 0.6f, RimMaxM = 1.2f, RimControlledM = 0.6f;   // the crown face's height by the slide's size (a thinner face read as a drawn line)
@@ -241,11 +292,11 @@ namespace SkiResortMod.Systems
         // AvalancheSlabRules.ControlLengthM (the median overall length of human-triggered slabs)
         public const float ControlRunMinM = 110f, ControlRunMaxM = 200f;
 
-        /// <summary>0 for the smallest slide (60 m crown to toe) to 1 from 300 m.</summary>
         /// <summary>The start zone's length above a saved span of <paramref name="spanM"/>: the hazard rules' steepest window plus
         /// StartZoneSpanShare of the span (nothing saved: the crown derives from the span).</summary>
         public static float StartZone(float spanM) => StartZoneM + StartZoneSpanShare * math.max(0f, spanM);
 
+        /// <summary>0 for the smallest slide (60 m crown to toe) to 1 from 300 m.</summary>
         public static float Size(in SlideLook k) => math.saturate((k.ToM - k.CrownM - 60f) / 240f);
 
         /// <summary>The mound's height at the toe's middle (m): PileMinM..PileMaxM by size, a controlled release PileControlledM..MaxM.</summary>
@@ -296,10 +347,8 @@ namespace SkiResortMod.Systems
         /// (wandering), the deposit all of it.</summary>
         public static float Edge(float atM, int side, float halfM, in SlideLook k, uint seed)
         {
-            // m from the slide's center line (k.CenterAt), not the spine; the room is the wall on that side from the center
-            float c = k.CenterAt(atM);
             float wall = halfM - TrailRibbonRules.DebrisSide(atM, side, seed, halfM);
-            float room = math.max(0.5f, side == 0 ? wall + c : wall - c);
+            float room = math.max(0.5f, wall);
             float tStart = math.saturate((atM - k.CrownM) / math.max(1f, k.FromM - k.CrownM));
             float share = math.lerp(StartShareTop, StartShareLow, tStart);
             float toTrack = Smooth(math.saturate((atM - (k.FromM - 8f)) / 18f));
@@ -313,7 +362,7 @@ namespace SkiResortMod.Systems
             // a slide is long and narrow (AvalancheSlabRules: at most 50 m and a third of its length wide, the deposit fanned 1.2 x)
             // the cap wobbles with the side insets (CapWobble at the deepest inset), so a capped side is never a straight line
             float ds = TrailRibbonRules.DebrisSide(atM, side, seed, halfM), dsMax = TrailRibbonRules.DebrisSideMaxInsetM * TrailRibbonRules.DebrisSideScale(halfM);
-            float cap = AvalancheSlabRules.HalfCap(k.LengthM) * math.lerp(1f, AvalancheSlabRules.DepositFan, toDeposit) *
+            float cap = k.HalfCap * math.lerp(1f, AvalancheSlabRules.DepositFan, toDeposit) *
                         (1f - AvalancheSlabRules.CapWobble * math.saturate(ds / math.max(0.01f, dsMax)));
             // the deposit's sides in lobes: the cap pulls in by up to LobeShare between them (never out: the caps hold)
             float lobe = 1f - LobeShare * toDeposit * TrailRibbonRules.Noise1(atM / LobeWaveM + (side == 0 ? 3.1f : 7.9f), seed ^ 0x10BEu);
@@ -323,13 +372,13 @@ namespace SkiResortMod.Systems
         /// <summary>The half width (m) the slide's shares are read against: the trail's, or less on a wide trail (the slab's cap over
         /// StartShareTop), so the crown's arch and the toe's lobe scale with the slide, not the trail.</summary>
         private static float SlideHalf(float halfM, in SlideLook k, float fan) =>
-            math.min(halfM, fan * AvalancheSlabRules.HalfCap(k.LengthM) / StartShareTop);
+            math.min(halfM, fan * k.HalfCap / StartShareTop);
 
         /// <summary>The crown's arc at offset <paramref name="offM"/>: an arch (the middle highest up the trail) with small jags.</summary>
         public static float CrownAt(float offM, float halfM, in SlideLook k, uint seed)
         {
             float e = math.max(1f, StartShareTop * SlideHalf(halfM, k, 1f));
-            float x = math.clamp((offM - k.CenterAt(k.CrownM)) / e, -1.2f, 1.2f);
+            float x = math.clamp(offM / e, -1.2f, 1.2f);
             float arch = math.min(CrownArchShare * e, CrownArchMaxM);
             float jag = CrownJagM * (2f * TrailRibbonRules.Noise1(offM / CrownJagWaveM + 9.1f, seed ^ 0xC2A9u) - 1f);
             return k.CrownM + arch * x * x + jag;
@@ -338,7 +387,7 @@ namespace SkiResortMod.Systems
         /// <summary>The toe's arc at offset <paramref name="offM"/> (the toe lobe).</summary>
         public static float ToeAt(float offM, float halfM, in SlideLook k, uint seed)
         {
-            TrailRibbonRules.DebrisSpan(offM - k.CenterAt(k.ToM), SlideHalf(halfM, k, AvalancheSlabRules.DepositFan), new float2(k.FromM, k.ToM), seed,
+            TrailRibbonRules.DebrisSpan(offM, SlideHalf(halfM, k, AvalancheSlabRules.DepositFan), new float2(k.FromM, k.ToM), seed,
                 out _, out float to);
             // the toe's lobes: stretches of the front lie back from the line by up to ToeLobeM (never past it)
             float lobe = math.min(ToeLobeM, 0.1f * math.max(0f, k.ToM - k.HeadM));
@@ -349,8 +398,7 @@ namespace SkiResortMod.Systems
         /// splits on: crown, flanks, the track's sides, the deposit's blob and toe; with ShownToM, only down to that line.</summary>
         public static float Distance(float atM, float offM, float halfM, in SlideLook k, uint seed)
         {
-            float u = offM - k.CenterAt(atM);   // across from the slide's center line
-            float side = Edge(atM, u < 0f ? 0 : 1, halfM, k, seed) - math.abs(u);
+            float side = Edge(atM, offM < 0f ? 0 : 1, halfM, k, seed) - math.abs(offM);
             float up = atM - CrownAt(offM, halfM, k, seed);
             float toe = ToeAt(offM, halfM, k, seed) - atM;
             float d = TrailRibbonRules.SmoothMin(TrailRibbonRules.SmoothMin(up, side, CrownRoundM), toe, TrailRibbonRules.DebrisRoundM);
@@ -381,7 +429,7 @@ namespace SkiResortMod.Systems
             public readonly List<float2> Xz = new List<float2>(), Uv = new List<float2>(), Anchor = new List<float2>();
             public readonly List<float> Lift = new List<float>();
             public readonly List<float3> Rel = new List<float3>();
-            public readonly List<int>[] Tri = { new List<int>(), new List<int>(), new List<int>() };
+            public readonly List<int>[] Tri = { new List<int>(), new List<int>(), new List<int>(), new List<int>() };
             public float Top;
 
             /// <summary>A rows x cols grid (row-major arrays). Normals: central differences over the grid in flat space (x, lift, z).
@@ -534,7 +582,7 @@ namespace SkiResortMod.Systems
             public ReliefPlan Finish(float cellM) => new ReliefPlan
             {
                 Xz = Xz.ToArray(), Lift = Lift.ToArray(), Uv = Uv.ToArray(), Rel = Rel.ToArray(), Anchor = Anchor.ToArray(),
-                Tri = new[] { Tri[0].ToArray(), Tri[1].ToArray(), Tri[2].ToArray() }, CellM = cellM, TopM = Top,
+                Tri = new[] { Tri[0].ToArray(), Tri[1].ToArray(), Tri[2].ToArray(), Tri[3].ToArray() }, CellM = cellM, TopM = Top,
             };
         }
 
@@ -546,27 +594,30 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The crown and flank curb of slide <paramref name="k"/> on <paramref name="shape"/>: the wedge (ReliefSlab) and the
-        /// crown face (ReliefFace). With ShownToM the flanks end there. About 6 vertices per CurbStepM of line.</summary>
-        public static ReliefPlan Curb(TrailShape shape, in SlideLook k, uint seed)
+        /// crown face (ReliefFace). With ShownToM the flanks end there. About 6 vertices per CurbStepM of line.
+        /// <paramref name="covered"/>: how far (m) a plan point lies inside a trail's ribbon, which draws the bed there; given, the bed
+        /// outside the trails joins the plan (Bed).</summary>
+        public static ReliefPlan Curb(TrailShape shape, in SlideLook k, uint seed, Func<float2, float> covered = null)
         {
             var b = new Builder();
             if (shape == null || shape.Count < 2 || !k.Any)
                 return b.Finish(0f);
             var f = new SpineFrame(shape);
             SlideLook w = Whole(k);
+            if (covered != null)
+                Bed(b, f, k, seed, covered);
             float sEnd = math.min(math.min(k.FromM + RimTail(k), f.LengthM - 1f), k.ShownToM);
             float halfC = f.Half(k.CrownM);
             float eL = Edge(k.CrownM, 0, halfC, w, seed), eR = Edge(k.CrownM, 1, halfC, w, seed);
             // the line, unrounded: up the left flank, across the crown, down the right flank
             var line = new List<float2>();   // (arc, offset)
-            float cC = w.CenterAt(k.CrownM);   // the flanks and the crown around the slide's center line
-            float cornerL = CrownAt(cC - eL, halfC, w, seed), cornerR = CrownAt(cC + eR, halfC, w, seed);
+            float cornerL = CrownAt(-eL, halfC, w, seed), cornerR = CrownAt(eR, halfC, w, seed);
             for (float s = sEnd; s > cornerL; s -= CurbStepM)
-                line.Add(new float2(s, w.CenterAt(s) - Edge(s, 0, f.Half(s), w, seed)));
-            for (float o = cC - eL; o < cC + eR; o += CurbStepM)
+                line.Add(new float2(s, -Edge(s, 0, f.Half(s), w, seed)));
+            for (float o = -eL; o < eR; o += CurbStepM)
                 line.Add(new float2(CrownAt(o, halfC, w, seed), o));
             for (float s = cornerR; s <= sEnd; s += CurbStepM)
-                line.Add(new float2(s, w.CenterAt(s) + Edge(s, 1, f.Half(s), w, seed)));
+                line.Add(new float2(s, Edge(s, 1, f.Half(s), w, seed)));
             // onto the field's zero (the rounded corners), with the outward direction
             var pts = new List<float2>();
             var outs = new List<float2>();
@@ -628,6 +679,49 @@ namespace SkiResortMod.Systems
             return b.Finish(0f);
         }
 
+        /// <summary>The bed outside the trails (ReliefBed): a grid from the crown to the toe between the slide's edges, over the ground.
+        /// Inside a trail it dives under the ribbon, whose own bed draws there (TrailRibbonRules.Lay).</summary>
+        private static void Bed(Builder b, SpineFrame f, in SlideLook k, uint seed, Func<float2, float> covered)
+        {
+            SlideLook w = Whole(k);
+            float end = math.min(k.ToM, k.ShownToM), len = end - k.CrownM;
+            if (!(len > 1f))
+                return;
+            float cell = math.max(BedCellM, len / 400f);
+            int rows = math.max(2, (int)math.ceil(len / cell) + 1), cols = math.max(3, (int)math.ceil(2f * AvalancheSlabRules.DepositFan * k.HalfCap / cell) + 1);
+            var xz = new float2[rows * cols];
+            var lift = new float[rows * cols];
+            var uv = new float2[rows * cols];
+            for (int r = 0; r < rows; r++)
+            {
+                float t = (float)r / (rows - 1), s0 = k.CrownM + len * t, half = f.Half(s0);
+                float eL = Edge(s0, 0, half, w, seed), eR = Edge(s0, 1, half, w, seed);
+                for (int c = 0; c < cols; c++)
+                {
+                    float o = math.lerp(-eL, eR, (float)c / (cols - 1));
+                    float s = math.lerp(CrownAt(o, half, w, seed), math.min(end, ToeAt(o, half, w, seed)), t);
+                    int i = r * cols + c;
+                    xz[i] = f.Point(s, o);
+                    uv[i] = new float2(o, s) / TrailRibbonRules.TileM;
+                    lift[i] = math.lerp(BedOutLiftM, HideLiftM, math.saturate(covered(xz[i]) / BedUnderM));
+                }
+            }
+            b.Grid(rows, cols, xz, lift, uv, ReliefBed);
+        }
+
+        /// <summary>How far (m) <paramref name="q"/> lies inside the ribbon of the nearest one of <paramref name="trails"/> (negative outside all).</summary>
+        public static float Covered(TrailShape[] trails, float2 q)
+        {
+            float best = float.NegativeInfinity;
+            if (trails != null)
+                foreach (TrailShape s in trails)
+                {
+                    float d = TrailRules.DistanceToSpine(s, q, out _, out float width);
+                    best = math.max(best, 0.5f * width - 0.5f - d);   // the ribbon's outline wobbles about half a meter in from the wall
+                }
+            return best;
+        }
+
         private static float2 Gradient(float2 p, SpineFrame f, in SlideLook k, uint seed)
         {
             const float e = 0.1f;
@@ -666,7 +760,7 @@ namespace SkiResortMod.Systems
             float up = Smooth(math.saturate((s - sTop) / math.max(1f, w.HeadM - sTop)));
             float toe = ToeAt(o, half, w, seed);
             float tToe = math.saturate((s - w.HeadM) / math.max(1f, toe - w.HeadM));
-            float xn = math.abs(2f * (o - w.CenterAt(s) + eL) / math.max(1f, eL + eR) - 1f);   // across the slide (its center line)
+            float xn = math.abs(2f * (o + eL) / math.max(1f, eL + eR) - 1f);   // across the slide
             xn = math.saturate(xn);
             float levee = (xn - LeveeAt) / LeveeWide;
             float across = 1f - PileSideDrop * xn * xn + LeveeShare * math.exp(-levee * levee);   // a dip inside each levee
@@ -737,7 +831,7 @@ namespace SkiResortMod.Systems
                 float eL = Edge(s, 0, half, w, seed), eR = Edge(s, 1, half, w, seed);
                 for (int c = 0; c < cols; c++)
                 {
-                    float o = w.CenterAt(s) + math.lerp(-eL, eR, (float)c / (cols - 1));
+                    float o = math.lerp(-eL, eR, (float)c / (cols - 1));
                     int i = r * cols + c;
                     xz[i] = f.Point(s, o);
                     uv[i] = new float2(o, s) / BlockTileM + shift;
@@ -758,7 +852,7 @@ namespace SkiResortMod.Systems
                 {
                     uint id = (uint)(si * 4099 + (oi + 2048));
                     float R(uint salt) => TrailRibbonRules.Hash01(id, salt, seed ^ 0xB0C5u);
-                    float s = sTop + (si + 0.15f + 0.7f * R(1u)) * lat, o = w.CenterAt(s) + (oi + 0.15f + 0.7f * R(2u)) * lat;
+                    float s = sTop + (si + 0.15f + 0.7f * R(1u)) * lat, o = (oi + 0.15f + 0.7f * R(2u)) * lat;
                     if (s >= sEnd)
                         continue;
                     float half = f.Half(s);
@@ -793,7 +887,7 @@ namespace SkiResortMod.Systems
                             float e = Edge(s, side, half, w, seed);
                             float wide = math.min(LeveeWidthM, 0.45f * e);
                             float t = (lane + R(2u)) / LeveeLanes;
-                            float o = w.CenterAt(s) + (side == 0 ? -1f : 1f) * (e - 0.5f - t * (wide - 0.5f));
+                            float o = (side == 0 ? -1f : 1f) * (e - 0.5f - t * (wide - 0.5f));
                             float ends = Smooth(math.saturate((s - lFrom) / 6f)) * Smooth(math.saturate((lTo - s) / 6f));
                             // clumps: stretches with many blocks and stretches with none
                             float clump = Smooth(math.saturate((TrailRibbonRules.Noise1(s / 9f, seed ^ (side == 0 ? 0x1E7u : 0x1E8u)) - 0.42f) / 0.2f));

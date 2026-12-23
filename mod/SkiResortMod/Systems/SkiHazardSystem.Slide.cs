@@ -111,6 +111,7 @@ namespace SkiResortMod.Systems
             m_ScanMaxMs = 0;
             ResetDay();     // SkiHazardSystem.Daytime.cs
             ResetRoads();   // SkiHazardSystem.Roads.cs
+            ResetPaths();   // SkiHazardSystem.Path.cs
         }
 
         // ------------------------------------------------------------------------------------------------ load (fix-check N4)
@@ -127,7 +128,10 @@ namespace SkiResortMod.Systems
             {
                 foreach (Entity t in trails)
                 {
-                    HazardReason r = AvalancheRules.ReasonOf(EntityManager.GetComponentData<SkiTrailHazard>(t).State, now);
+                    SkiTrailHazard hz = EntityManager.GetComponentData<SkiTrailHazard>(t);
+                    HazardReason r = AvalancheRules.ReasonOf(hz.State, now);
+                    if (r == HazardReason.Debris && TryGetSlide(t, hz.m_DebrisUntilFrame, out SkiTrailSlide s) && !m_SlideBook.Exists(o => o.Same(s)))
+                        m_SlideBook.Add(s);
                     if (r == HazardReason.None)
                         continue;
                     m_Reason[t] = r;
@@ -190,6 +194,7 @@ namespace SkiResortMod.Systems
             if (changed)
                 Published();
             NoteDebrisExpiry(trail, m_Simulation.frameIndex);
+            AdoptSlide(trail, hz);   // the slide's record follows the debris onto this trail (SkiHazardSystem.Path.cs)
         }
 
         private bool SetReasonNoMemo(Entity trail, HazardReason r)
@@ -229,16 +234,17 @@ namespace SkiResortMod.Systems
                     EntityManager.SetComponentData(trail, hz.WithSlideDecision(dayKey));
                 return changed;
             }
-            if (m.Runout == null || m.Runout.Length == 0)
+            TrailMemo aimed = m.HasRelease ? Aimed(trail, m, 3) : m;
+            if (aimed.Runout == null)
             {
-                EntityManager.SetComponentData(trail, hz.WithSlideDecision(dayKey));   // no start zone or no runout: no slide path
+                EntityManager.SetComponentData(trail, hz.WithSlideDecision(dayKey));   // no start zone or no way down: no slide path
                 return changed;
             }
 
             // Occupancy: the slide waits for every skier and rider (the order: custody first)
             var hits = new List<PathBuilding>();
             var lifts = new List<Entity>();
-            bool occupied = Occupancy(trail, m, hits, lifts, out string why, out int capped);
+            bool occupied = Occupancy(trail, aimed, hits, lifts, out string why, out int capped);
             g = HazardSlideRules.Gate(true, true, true, false, hourOfDay, false, false, m.H, occupied);
             if (g == SlideGate.Wait)
             {
@@ -266,7 +272,7 @@ namespace SkiResortMod.Systems
                              $"frequency {frequency} % is in the danger)");
                 return changed;
             }
-            return Slide(trail, m, hz, now, hits, lifts, chance, dice, capped) | changed;
+            return Slide(trail, aimed, hz, now, hits, lifts, chance, dice, capped) | changed;
         }
 
         /// <summary>Who keeps the slide from firing now: skiers on the trail, riders at a building in the path. Fills the buildings it
@@ -276,8 +282,11 @@ namespace SkiResortMod.Systems
             why = null;
             capped = 0;
             int skiers = m_DayOccupancy ? 0 : m_Carriers.CarriersOn(trail);   // a daytime slide catches them (SkiHazardSystem.Daytime.cs)
+            if (!m_DayOccupancy && m.Crossed != null)
+                foreach (CrossedTrail c in m.Crossed)
+                    skiers += m_Carriers.CarriersOn(c.Trail);
             if (skiers > 0)
-                why = $"{skiers} skier(s) on the trail";
+                why = $"{skiers} skier(s) on the trail or on one the slide crosses";
             if ((int)(m_Simulation.frameIndex - m_LoadFrame) < (int)AvalancheRules.FramesPerHour)
                 why = (why == null ? "" : why + "; ") + "the first game hour after the load (the rider tables settle first)";
             if (why != null)
@@ -422,6 +431,7 @@ namespace SkiResortMod.Systems
             int until = AvalancheRules.FrameIn(now, hours);
             // (1) debris on the runout: the trail closes (entry-only, as every hazard closure)
             EntityManager.SetComponentData(trail, hz.WithDebris(m.DebrisFromCm, m.DebrisToCm, until));
+            WriteSlide(trail, m, until, now);   // the record of its path, and the trails it crosses (SkiHazardSystem.Path.cs)
             m_Slides++;
             Mod.Log.Info($"Hazard [event] Avalanche on \"{NameOf(trail)}\" (ledger kind 13): debris {m.DebrisFromCm / 100.0:F0}-{m.DebrisToCm / 100.0:F0} m " +
                          $"along the trail, cleared in {hours:F0} h ({(patrol ? "a patrol building in the area" : "no patrol building in the area")}); " +
@@ -446,13 +456,13 @@ namespace SkiResortMod.Systems
             return changed;
         }
 
-        /// <summary>Asks SkiAvalancheCloudSystem for this slide's powder cloud on the slide's own course (CoursePath: from the crown down
-        /// its center line to the toe). A look only: an error here is logged and the slide goes on.</summary>
+        /// <summary>Asks SkiAvalancheCloudSystem for this slide's powder cloud on the slide's own path (CloudPath). A look only: an error
+        /// here is logged and the slide goes on.</summary>
         private void Cloud(Entity trail, in TrailMemo m)
         {
             try
             {
-                SkiAvalancheCloudSystem.Current?.Request(trail, NameOf(trail), CoursePath(trail, SlideLook.Of(m.DebrisFromCm / 100f, m.DebrisToCm / 100f)));
+                SkiAvalancheCloudSystem.Current?.Request(trail, NameOf(trail), CloudPath(m.Slide));
             }
             catch (Exception ex)
             {
@@ -460,8 +470,7 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>The slide cloud path in 3D: the terrain's fall line from the release point (or the runout's start) for the slide's length;
-        /// the old release-to-runout polyline when the fall line is flat. Empty when the trail has no runout.</summary>
+        /// <summary>A lift under the debris closes through the Close lift path until <paramref name="until"/>; a later debris close stays.</summary>
         private void CloseLiftForDebris(Entity baseStation, int until, double hours, Entity trail)
         {
             if (!EntityManager.Exists(baseStation) || EntityManager.HasComponent<Deleted>(baseStation))
@@ -563,6 +572,7 @@ namespace SkiResortMod.Systems
                 return false;
             hz = hz.WithoutDebris();
             EntityManager.SetComponentData(trail, hz);
+            m_Looks.Remove(trail);
             Mod.Log.Info($"Hazard [trail] \"{NameOf(trail)}\" avalanche debris cleared");
             return false;
         }
@@ -614,33 +624,6 @@ namespace SkiResortMod.Systems
         }
 
         // ------------------------------------------------------------------------------------------------ facts and names
-
-        /// <summary>The trail's runout as a plan polyline (HazardSlideRules.RunoutSamples up to RunoutEnd, the end point last) and the
-        /// debris span in cm. Null without a start zone (a 1.0.x area, a flat trail).</summary>
-        private float2[] RunoutOf(TrailShape shape, in TrailProfile p, out int fromCm, out int toCm)
-        {
-            fromCm = toCm = 0;
-            if (shape == null || shape.Count < 2 || !(p.SteepToM > p.SteepFromM) || !(p.LengthM > 0f))
-                return null;
-            float[] arc = TrailRules.Arc(shape.Pos);
-            float[] s = HazardSlideRules.RunoutSamples(p.SteepToM, p.LengthM);
-            if (s.Length == 0)
-            {
-                HazardSlideRules.SpanCm(p.SteepFromM, p.LengthM, p.LengthM, out fromCm, out toCm);
-                return new[] { TrailRules.PointAt(shape.Pos, arc, p.LengthM) };
-            }
-            var pts = new float2[s.Length];
-            for (int i = 0; i < s.Length; i++)
-                pts[i] = TrailRules.PointAt(shape.Pos, arc, s[i]);
-            // No wait: RebuildFacts is the only caller (see its summary). The wait cost about 100 ms in the first pass after a load.
-            float end = HazardSlideRules.RunoutEnd(p.SteepToM, p.LengthM, m_Trails.HeightsAt(pts, waitForPending: false));
-            var line = new List<float2>(s.Length + 1);
-            for (int i = 0; i < s.Length && s[i] < end; i++)
-                line.Add(pts[i]);
-            line.Add(TrailRules.PointAt(shape.Pos, arc, end));
-            HazardSlideRules.SpanCm(p.SteepToM, end, p.LengthM, out fromCm, out toCm);
-            return line.ToArray();
-        }
 
         private string NameOf(Entity trail) =>
             m_Catalog.TryGetRow(trail, out SkiRunCatalogSystem.RunRow row) && row.Name != null ? row.Name : $"trail {trail.Index}";

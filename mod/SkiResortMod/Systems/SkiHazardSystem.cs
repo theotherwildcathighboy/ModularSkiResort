@@ -85,14 +85,16 @@ namespace SkiResortMod.Systems
             public float2 Top;
             public double H, PrevH, StormScale;
             public bool Covered;
-            // The slide path (facts): the runout polyline (the spine from SteepToM to the runout end, every RunoutStepM), the
-            // debris span (cm), the corridor half width, the top in cm (the dice seed)
-            public float2[] Runout;
-            public int DebrisFromCm, DebrisToCm, TopXCm, TopZCm;
+            // The slide this memo was aimed for (SkiHazardSystem.Path.cs Aimed; empty in the facts): its path down the slope, the
+            // corridor's line and half width, the debris span on this trail's spine (cm), the other trails it reaches, its record
+            public float2[] Path, Runout;
+            public int DebrisFromCm, DebrisToCm;
+            public List<CrossedTrail> Crossed;
+            public SkiTrailSlide Slide;
+            public int TopXCm, TopZCm;    // the top in cm (the dice seed)
             public float TopM, BottomM;   // The trail's highest and lowest height (the storm holds' area vertical)
             public float HalfWidthM;
-            public float2 Release;     // The start zone's top on the spine (SteepFromM), where the powder cloud starts
-            public float ZoneFromM;    // The start zone's top as arc length (SteepFromM): the controlled cloud's path starts on the spine here
+            public float2 Release;     // The start zone's first end on the spine (SteepFromM); the slide starts at the higher end
             public bool HasRelease;
             // The start zone's lower end on the spine (SteepToM) and its height (the skier trigger), the forest anchor zone's
             // half width, and the anchor factor on the terrain term (SkiHazardSystem.Forest.cs; memory only, 1 = no anchor)
@@ -444,7 +446,6 @@ namespace SkiResortMod.Systems
                     zoneBottomY = math.min(y[0], y[1]);
                 }
                 bool known = m_Memo.TryGetValue(e.Entity, out TrailMemo old);
-                float2[] runout = RunoutOf(e.Shape, p, out int debrisFrom, out int debrisTo);
                 m_Memo[e.Entity] = new TrailMemo
                 {
                     Gate = e.Gate,
@@ -460,15 +461,10 @@ namespace SkiResortMod.Systems
                     PrevH = known ? old.PrevH : double.NaN,
                     StormScale = old.StormScale,
                     Covered = old.Covered,
-                    Runout = runout,
-                    DebrisFromCm = debrisFrom,
-                    DebrisToCm = debrisTo,
                     TopXCm = (int)math.round(e.Shape.Pos[0].x * 100f),
                     TopZCm = (int)math.round(e.Shape.Pos[0].y * 100f),
-                    HalfWidthM = HazardSlideRules.CorridorHalfWidth(p.MaxWidthM),
                     Release = release,
                     HasRelease = hasRelease,
-                    ZoneFromM = hasRelease ? p.SteepFromM : 0f,
                     ZoneEnd = zoneEnd,
                     ZoneBottomY = zoneBottomY,
                     ZoneHalfWidthM = 0.5f * p.MaxWidthM + HazardWorldRules.AnchorEdgeM,
