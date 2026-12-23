@@ -372,6 +372,11 @@ namespace SkiResortMod.Systems
         public static uint DayDeadline(uint leisureDeadline, bool inHours, uint closingFrame, uint now) =>
             !inHours ? now : AtOrAfter(leisureDeadline, closingFrame) ? closingFrame : leisureDeadline;
 
+        /// <summary>The deadline a day rider boards by at a lift: its own, never past the lift's closing (<paramref name="closing"/>: sunset,
+        /// 22:00 with the area's night run). A guest's own deadline can be later: a visit no claim capped, or a night run that closed after
+        /// the guest came. With it MayBoard keeps the hub's "Last ride" for every guest.</summary>
+        public static uint LiftDeadline(uint deadline, uint closing) => AtOrAfter(deadline, closing) ? closing : deadline;
+
         /// <summary>A rider in line: stays until boarded while it may still board (up to its deadline); after the deadline it leaves
         /// (the last boarding is never after closing).
         /// One that reached the line after its deadline leaves.</summary>

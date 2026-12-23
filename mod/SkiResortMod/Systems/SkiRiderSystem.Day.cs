@@ -661,14 +661,14 @@ namespace SkiResortMod.Systems
                 if (!closed && m_TopBlocked.Contains(r.Host) && LeavesTheWait(r, now))
                     continue;   // a long wait for avalanche control (SkiRiderSystem.WaitOut.cs)
                 if (r.Day && r.State == CustodyState.Line &&
-                    SkiLiftDayRules.InLine(now, r.Deadline, r.ReadyAt, RideFramesAt(r.Host)) == LineExit.Leave)
+                    SkiLiftDayRules.InLine(now, LiftDeadlineOf(r), r.ReadyAt, RideFramesAt(r.Host)) == LineExit.Leave)
                 {
                     if (m_VisBudget <= 0)
                     {
                         m_LineBacklog = true;   // still in line: InLine says Leave again next pass
                         continue;
                     }
-                    if (!SkiLiftDayRules.RideEndsInTime(now, r.Deadline, RideFramesAt(r.Host)))
+                    if (!SkiLiftDayRules.RideEndsInTime(now, LiftDeadlineOf(r), RideFramesAt(r.Host)))
                         m_LateRideRefused++;
                     StartLeaving(r, now, r.Host);
                     PartyFollowsHome(r, now);   // the whole party leaves (PT-7)
@@ -1681,6 +1681,37 @@ namespace SkiResortMod.Systems
                 m_Time = World.GetOrCreateSystemManaged<TimeSystem>();
             bool inHours = SkiDayRules.TryClosingFrame(now, m_Time.normalizedTime, true, out uint closing, DaylightSystem.DayClose);
             return SkiLiftDayRules.DayDeadline(leisureDeadline, inHours, closing, now);
+        }
+
+        private readonly Dictionary<Entity, uint?> m_LiftClosing = new Dictionary<Entity, uint?>();   // base station -> LiftClosingAt, one frame
+        private uint m_LiftClosingFrame = uint.MaxValue;
+
+        /// <summary>The deadline this rider boards by at the lift of its line (SkiLiftDayRules.LiftDeadline).</summary>
+        private uint LiftDeadlineOf(Rider r)
+        {
+            uint now = m_Simulation.frameIndex;
+            if (now != m_LiftClosingFrame)
+            {
+                m_LiftClosingFrame = now;
+                m_LiftClosing.Clear();
+            }
+            if (!m_LiftClosing.TryGetValue(r.Host, out uint? closing))
+                m_LiftClosing[r.Host] = closing = LiftClosingAt(r.Host, now);
+            return closing.HasValue ? SkiLiftDayRules.LiftDeadline(r.Deadline, closing.Value) : r.Deadline;
+        }
+
+        /// <summary>Today's closing frame of the lift at this base station, by its area as the hub's "Last ride" reads it; the frame before
+        /// <paramref name="now"/> outside the lift day. Null (no cap) for a lift in no area, and until the area's night run is known: after
+        /// a load nobody is sent home for a night run that only waits for its score.</summary>
+        private uint? LiftClosingAt(Entity baseStation, uint now)
+        {
+            m_Time ??= World.GetOrCreateSystemManaged<TimeSystem>();
+            m_SkiDays ??= World.GetExistingSystemManaged<SkiDaySystem>();
+            if (m_Charge == null || m_SkiDays == null || !TopOf(baseStation, out Entity top) ||
+                !m_Charge.TryGetLift(baseStation, top, out SkiLiftChargeSystem.LiftCharge lift) || lift.Sign == Entity.Null ||
+                !m_SkiDays.TryNightRunKnown(lift.Sign, out bool night))
+                return null;
+            return SkiDayRules.TryClosingFrame(now, m_Time.normalizedTime, night, out uint closing, DaylightSystem.DayClose) ? closing : now - 1u;
         }
 
         // ================================================================ helpers
