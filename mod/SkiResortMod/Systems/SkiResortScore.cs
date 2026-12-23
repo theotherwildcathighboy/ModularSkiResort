@@ -172,6 +172,22 @@ namespace SkiResortMod.Systems
         /// hold's hysteresis hour after an opening reads open; a lift closed for a day keeps the area's value).</summary>
         public static bool LiftAdds(in LiftInput lift, bool summer) => !(summer && (lift.SeasonHeld || lift.PlayerClosed));
 
+        /// <summary>A lift in the as-if-open score: a finished one runs, with power, and neither the season nor the player holds it.</summary>
+        public static LiftInput AsIfOpen(LiftInput lift)
+        {
+            lift.Powered = true;
+            lift.SeasonHeld = lift.PlayerClosed = false;
+            return lift;
+        }
+
+        /// <summary>A run in the as-if-open score: served and patrolled as with every lift powered and every patrol hut open.</summary>
+        public static RunInput AsIfOpen(RunInput run, bool served, bool patrolled)
+        {
+            run.Served |= served;
+            run.Patrolled |= patrolled;
+            return run;
+        }
+
         /// <summary>One active lodge of the area. LodgeIndex = SkiCatalog.Lodges index (out of range reads the A-frame row 0).
         /// SummitServed = within Ladder.SummitServedRadiusM of a complete, powered lift's top stub tip of the same area
         /// (LiftServedRule.SummitServed, only rows with mu summit &gt; mu read it).</summary>

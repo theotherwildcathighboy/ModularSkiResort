@@ -197,13 +197,18 @@ ahead. The winter start is never earlier than position 5, so the default calenda
 clamp01((12 t s - p) / (8 t s))`, and at s = 1 this is exactly PassFactor. There is no hard cap on late sales.
 
 **Worth of a day (1.2, `SkiWorthRules.cs`).** `Compose` works out `AreaPrice.Worth` = Q = clamp(attraction, 100, 200) / 100, in this one
-place. The attraction is the one of the fully open area (`PresaleResult`), so it does not move with thaw, closed trails or staffing.
-Nothing is smoothed or saved. While the area has no score, Q is 1 and `WorthKnown` is false.
+place. The attraction is the one of the fully open area (`PresaleResult`), so it does not move with thaw, closed trails, staffing or a
+power cut. Nothing is smoothed or saved. While the area has no score (the first ticks after a load), `WorthKnown` is false and Q is
+`UnknownWorth(ticket)`, so the ticket reads as accepted. The gate, the outing check and the ski days wait for `WorthKnown`. The hub shows
+"–" and a green track until then.
 - The price curves stretch with it: `(240 Q + tolerance - price) / 200 Q` and `(300 Q + tolerance - price) / 200 Q` (`SkiDayRules`). At Q = 1
   they are the old ones for every price up to 200. The slider goes to 400, where the price is held.
 - The residents' cap is 0.20 Q (`Chance`). The tourists' cap stays 0.30.
-- `Judged` = min(ticket, 200 Q) is the ticket that pass demand, destination pass, lesson demand and lodge spend are judged against. Without it, a
-  ticket of 400 at a small hill would sell dear passes to people who never pay the ticket.
+- `Judged` = min(ticket, 200 Q) is the ticket that lesson demand and lodge spend are judged against.
+- `PassTicket` = min(ticket, `BestTicket`) is the ticket that the season pass and the destination pass are judged against. `BestTicket` =
+  (240 Q + tolerance) / 2 earns the most from the ski-day curve. The pass plan locks when the sale starts, the ticket does not. Without this
+  bound a player sets a ticket nobody pays, sells dear passes and lowers the ticket (+52 % in Old Tappan). The tolerance is the best one of
+  the lodges near the runs, open or closed (`PresaleTolerance`), so a lodge closed for the summer moves nothing.
 - A guest's own factor (income) would multiply Q in the readers of `AreaPrice.Worth`.
 
 ## Ski lessons

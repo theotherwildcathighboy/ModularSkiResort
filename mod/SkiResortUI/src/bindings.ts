@@ -1437,11 +1437,16 @@ export interface ResortLive {
   /** What a day at the area is worth to a guest in percent, 100..200 (C# SkiWorthRules.DayWorth: its attraction when fully open, 100 at
    *  least). The price curves stretch by it (hubRules.priceFactor and the others take it as a factor). -1 unknown. */
   dayWorthPct: number;
-  /** The most season passes the area can have in force at the pass price now: its room for guests on one full day x the pass demand. The
-   *  sale stops there. -1 unknown (before its first hourly sale run of the season). */
+  /** The most season passes the area can have in force this season: its room for guests on one full day x the pass demand at the early
+   *  price. The sale stops there. It moves only when the area changes, not with the price steps. -1 unknown (before its first hourly sale run of the season). */
   passLimit: number;
   /** The households that hold one of this season's passes from this area. -1 unknown. */
   passesInForce: number;
+  /** What sets the limit (C# SkiDayLimit): 1 the trails, 2 the lodges, 4 the lifts. 0 unknown. */
+  passLimitBy: number;
+  /** The lift ticket a pass and a destination pass are judged against (C# SkiWorthRules.PassTicket): the area's ticket, at most the one
+   *  that earns the most from ski days there. -1 unknown. */
+  passTicket: number;
 }
 
 /** One factor row of the Welcome Sign's own efficiency, as the game's Efficiency section lists it. `factor` is the

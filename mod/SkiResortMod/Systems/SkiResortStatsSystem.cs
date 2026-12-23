@@ -166,9 +166,10 @@ namespace SkiResortMod.Systems
         public int PassNow, PassDemandPct, ValueLeftPct, SeasonMonth, SeasonFirstMonth;
         public float WinterStart, WinterEnd;
         // DayWorthPct = what a day at the area is worth to a guest, 100..200 (SkiWorthRules.DayWorth in percent): the price curves stretch
-        // by it. PassLimit = the most season passes the area can have in force at the price now, PassesInForce = how many it has (both from
-        // its last hourly sale run; the sale stops at the limit). -1 unknown.
-        public int DayWorthPct, PassLimit, PassesInForce;
+        // by it. PassLimit = the most season passes the area can have in force this season, PassesInForce = how many it has (both from
+        // its last hourly sale run; the sale stops at the limit). -1 unknown. PassLimitBy = what sets the limit (SkiDayLimit: 1 trails,
+        // 2 lodges, 4 lifts, 0 unknown). PassTicket = the ticket a pass is judged against (SkiWorthRules.PassTicket), -1 unknown.
+        public int DayWorthPct, PassLimit, PassesInForce, PassLimitBy, PassTicket;
         // The sign alone, as its vanilla info panel shows it (HubSignPanel). Unknown on the
         // Not linked row.
         public HubSignPanel SignPanel;
@@ -3555,7 +3556,8 @@ namespace SkiResortMod.Systems
                 live.PassIncomePreMonth = counterArmed ? ClampToInt(Math.Max(0L, booked.PassIncomePre)) : -1;
                 live.PassesSoldMonth = counterArmed ? ClampToInt(Math.Max(0L, booked.PassesSold)) : -1;
                 SetPriceFields(ref live, in areaPrice);
-                m_LiftTicket.PassLimitOf(sign, in areaPrice, out live.PassLimit, out live.PassesInForce);
+                m_LiftTicket.PassLimitOf(sign, in areaPrice, out live.PassLimit, out live.PassesInForce, out SkiDayLimit passBy);
+                live.PassLimitBy = (int)passBy;
                 live.NetMonth = HubRules.NetMonth(money, out bool netEstimated);
                 live.NetEstimated = netEstimated;
                 m_ResortLiveNext.Add(live);
@@ -3606,7 +3608,7 @@ namespace SkiResortMod.Systems
                 AreaTicket = -1, AreaLesson = -1, LessonDefault = -1, PassEarly = -1, PassRisePct = -1, PassSaleMask = -1, PassRiseMask = -1,
                 PassNextEarly = -1, PassNextRisePct = -1, PassNextSaleMask = -1, PassNextRiseMask = -1,
                 PassNow = -1, PassDemandPct = -1, ValueLeftPct = -1, SeasonMonth = -1, SeasonFirstMonth = -1,
-                WinterStart = -1f, WinterEnd = -1f, DayWorthPct = -1, PassLimit = -1, PassesInForce = -1,
+                WinterStart = -1f, WinterEnd = -1f, DayWorthPct = -1, PassLimit = -1, PassesInForce = -1, PassTicket = -1,
             };
             if (m_LiftCharge.TryGetResort(Entity.Null, out SkiLiftChargeSystem.ResortLiftCharge charge))
             {
@@ -3667,6 +3669,7 @@ namespace SkiResortMod.Systems
             live.WinterStart = (float)ap.WinterStart;
             live.WinterEnd = (float)ap.WinterEnd;
             live.DayWorthPct = ap.WorthKnown ? HubRules.Percent(ap.Worth) : -1;
+            live.PassTicket = ap.PassTicket;
         }
 
         /// <summary>The Net rows (and the two earlier rows that are Net terms: TicketsThisMonth, LessonIncomeMonth) from the terms
@@ -4525,6 +4528,8 @@ namespace SkiResortMod.Systems
                 h = Mix(h, r.OpenSeason ? 1u : 0u);
                 h = Mix(h, (uint)(r.DayWorthPct + 1));
                 h = Mix(h, (uint)r.PassLimit);
+                h = Mix(h, (uint)r.PassLimitBy);
+                h = Mix(h, (uint)r.PassTicket);
                 h = Mix(h, (uint)r.PassesInForce);
             }
             return Mix(h, (uint)rows.Count);

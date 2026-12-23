@@ -597,7 +597,8 @@ namespace SkiResortMod.Systems
             m_Slots.Add(new TicketSlot
             {
                 Sign = sign,
-                RunStateKnown = (byte)(known ? 1 : 0),
+                // A gate that opened on the score waits for the worth of a day as well: nobody is priced without it
+                RunStateKnown = (byte)(known && ap.WorthKnown ? 1 : 0),
                 OpenRuns = known ? view.Result.SeasonRuns : 0,   // Closed for the season sells no ticket, lesson or pass
                 // The area's ski school is installed and not Inactive (the attraction snapshot's slot.SchoolActive, echoed in
                 // Result.SchoolActive). It is only meaningful once the score is known.
@@ -648,7 +649,7 @@ namespace SkiResortMod.Systems
             if (sign == Entity.Null || household == Entity.Null || m_TimeSystem == null || m_Attractiveness == null)
                 return false;
             AreaPrice ap = AreaPriceOf(sign);
-            bool open = AreaGateNow(sign, ap.R.Ticket, out _, out _, out _) == SkiMoneyRules.TicketGate.Open;
+            bool open = ap.WorthKnown && AreaGateNow(sign, ap.R.Ticket, out _, out _, out _) == SkiMoneyRules.TicketGate.Open;
             bool onDest = ap.DestFee > 0 && SkiPassRules.OnDestPass(household.Index, household.Version, JobSeasonKeyNow(), DestShareAt(sign, ap));
             int tolerance = m_SkiDay != null ? m_SkiDay.PriceToleranceOf(sign) : 0;
             return SkiOutingRules.TurnedAwayByPrice(open, onDest, ap.R.Ticket, tolerance, ap.Worth, household.Index, household.Version, JobDayKeyNow());
@@ -980,7 +981,7 @@ namespace SkiResortMod.Systems
             if (fee <= 0 || PassShare <= 0)
                 return 0.0;
             int tolerance = m_SkiDay != null ? m_SkiDay.PriceToleranceOf(sign) : 0;
-            return SkiPassRules.DestShare(PassShare, ap.R.Plan.Early, ap.Judged, SkiDayRules.PriceFactor(fee, tolerance, ap.Worth));
+            return SkiPassRules.DestShare(PassShare, ap.R.Plan.Early, ap.PassTicket, SkiDayRules.PriceFactor(fee, tolerance, ap.Worth));
         }
 
         /// <summary>One standing as components on the main thread: SkiSeasonPass and SkiSeasonPassArea, added in one archetype move

@@ -4299,6 +4299,11 @@ namespace SkiResortMod.Systems
                 writer.Write(r.PassLimit);
                 writer.PropertyName("passesInForce");
                 writer.Write(r.PassesInForce);
+                // What sets the limit, and the ticket a pass is judged against. Every path writes both.
+                writer.PropertyName("passLimitBy");
+                writer.Write(r.PassLimitBy);
+                writer.PropertyName("passTicket");
+                writer.Write(r.PassTicket);
                 writer.TypeEnd();
             }
             writer.ArrayEnd();

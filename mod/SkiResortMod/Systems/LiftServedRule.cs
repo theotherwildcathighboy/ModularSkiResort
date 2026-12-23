@@ -241,6 +241,25 @@ namespace SkiResortMod.Systems
             return complete && (!PowerGatesService || shownPowered) && !closed;
         }
 
+        /// <summary><paramref name="lifts"/> with every finished lift powered, into <paramref name="into"/> (cleared first). True when one of them
+        /// was not: only then can a rule answer differ. The as-if-open score reads it, so a power cut moves no price.</summary>
+        public static bool AllPowered(List<Lift> lifts, List<Lift> into)
+        {
+            into.Clear();
+            bool any = false;
+            for (int l = 0; l < lifts.Count; l++)
+            {
+                Lift lift = lifts[l];
+                if (lift.Complete && !IsPowered(lift.Power))
+                {
+                    lift.Power = LiftPower.Powered;
+                    any = true;
+                }
+                into.Add(lift);
+            }
+            return any;
+        }
+
         /// <summary>Squared xz distance from p to segment ab (a degenerate segment is the point a).</summary>
         public static float DistanceSqXZ(float2 p, float2 a, float2 b)
         {

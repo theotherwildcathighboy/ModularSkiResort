@@ -135,6 +135,13 @@ namespace SkiResortMod.Systems
             // The pre-season pass sale's view of the area: the score as if fully open (every run open, every installed lodge and the school
             // active, full efficiency). Never written to a lodge, never shown as the attraction.
             public SkiResortScore.Result PresaleResult;
+            // What the as-if-open score needs beside the live lists: whether a run is served and patrolled with every lift powered and every
+            // hut open (per run), the lodges with their summit share on powered lifts, and the closed huts.
+            public readonly List<bool> ServedFull = new List<bool>(16), PatrolledFull = new List<bool>(16);
+            public readonly List<SkiResortScore.LodgeInput> LodgesFull = new List<SkiResortScore.LodgeInput>(4);
+            public readonly List<Entity> PatrolClosed = new List<Entity>(2);
+            public readonly List<float2> PatrolFullXz = new List<float2>(2);
+            public int PresaleTolerance;   // the best price tolerance of the lodges near the runs, open or closed
             public readonly List<Entity> PatrolEntities = new List<Entity>(2);
             public readonly List<Entity> DepotActive = new List<Entity>(1);   // bus depots: never in Active / ActiveInfo, no score, no capacity
             public readonly List<float2> PatrolXz = new List<float2>(2);
@@ -187,6 +194,12 @@ namespace SkiResortMod.Systems
                 InactiveLodges.Clear();
                 InactiveInfo.Clear();
                 PresaleResult = default;
+                PresaleTolerance = 0;
+                ServedFull.Clear();
+                PatrolledFull.Clear();
+                LodgesFull.Clear();
+                PatrolClosed.Clear();
+                PatrolFullXz.Clear();
                 PatrolEntities.Clear();
                 DepotActive.Clear();
                 PatrolXz.Clear();
@@ -427,6 +440,9 @@ namespace SkiResortMod.Systems
         internal LiftServedRule.RunLinks RunLinks => m_RunLinks;
         private readonly List<int> m_ServedRoot = new List<int>(32);
         private readonly List<int> m_ServedVia = new List<int>(32);
+        private readonly List<bool> m_ServedFull = new List<bool>(32);                              // served with every lift powered, empty = as live
+        private readonly List<LiftServedRule.Lift> m_FullLifts = new List<LiftServedRule.Lift>(16);  // m_ServeLifts, every one powered
+        private readonly List<LiftServedRule.Lift> m_AreaFullLifts = new List<LiftServedRule.Lift>(8);
         private readonly List<RunRef> m_RunRefs = new List<RunRef>(32);
         private readonly List<bool> m_TrackRuns = new List<bool>(32);  // per run ref, RunKindRules.IsCatTrackLink (the cat track mask)
         // LodgeSupplyRule state:
@@ -629,6 +645,7 @@ namespace SkiResortMod.Systems
             public SkiResortScore.Result Result;
             public bool WriteHeld;  // the first write after a load still waits for run ratings
             public SkiResortScore.Result PresaleResult;  // the score as if fully open (ComputePresale), for the pre-season pass sale
+            public int PresaleTolerance;    // the best price tolerance of its lodges near the runs, open or closed (PresaleToleranceOf)
             public int HoldTicks;           // ticks held so far (0 once written)
             public int EfficiencyPct;       // the sign's live efficiency, round(100 × raw): the problem row reads this
             public int EfficiencyUsedPct;  // round(100 × Result.Efficiency), the smoothed factor the score used (the receipt and tile read this)
@@ -657,6 +674,7 @@ namespace SkiResortMod.Systems
                 Result = slot.Result,
                 WriteHeld = slot.Held,
                 PresaleResult = slot.PresaleResult,
+                PresaleTolerance = slot.PresaleTolerance,
                 HoldTicks = slot.Held && m_AreaStates.TryGetValue(slot.Sign, out AreaState state) ? state.HoldTicks : 0,
                 EfficiencyPct = slot.EfficiencyPct,
                 EfficiencyUsedPct = slot.StaffingUsedPct,
@@ -1438,6 +1456,16 @@ namespace SkiResortMod.Systems
                     m_TrackRuns.Add(track);
                     anyTrack |= track;
                 }
+                // The same rule with every finished lift powered, for the as-if-open score (ComputePresale). Only while a lift has no power:
+                // the answer is the live one otherwise. It runs first, because the live pass below leaves its answer in the shared lists.
+                m_ServedFull.Clear();
+                if (LiftServedRule.AllPowered(m_ServeLifts, m_FullLifts))
+                {
+                    LiftServedRule.AssignLinked(m_RunTops, m_RunLinks, m_FullLifts, m_Chords, m_ServingLift, m_ServingDistance,
+                                                m_ServedCount, m_ServedRoot, m_ServedVia, anyTrack ? m_TrackRuns : null);
+                    for (int i = 0; i < m_ServedRoot.Count; i++)
+                        m_ServedFull.Add(m_ServedRoot[i] >= 0);
+                }
                 LiftServedRule.AssignLinked(m_RunTops, m_RunLinks, m_ServeLifts, m_Chords, m_ServingLift, m_ServingDistance,
                                             m_ServedCount, m_ServedRoot, m_ServedVia, anyTrack ? m_TrackRuns : null);
             }
@@ -1466,6 +1494,13 @@ namespace SkiResortMod.Systems
                     input.Patrolled = PatrolRule.Patrolled(new float2(top.x, top.z), slot.PatrolXz);
                 }
                 slot.Runs[rr.Index] = input;
+                while (slot.ServedFull.Count <= rr.Index)
+                {
+                    slot.ServedFull.Add(false);
+                    slot.PatrolledFull.Add(false);
+                }
+                slot.ServedFull[rr.Index] = input.Served || (censusArmed && i < m_ServedFull.Count && m_ServedFull[i]);
+                slot.PatrolledFull[rr.Index] = PatrolRule.Patrolled(new float2(m_RunTops[i].x, m_RunTops[i].z), slot.PatrolFullXz);
             }
             next.Chords = m_Chords.Count;
             UpdateSupply(next, censusArmed);
@@ -1970,6 +2005,8 @@ namespace SkiResortMod.Systems
                 {
                     if (active)
                         slot.PatrolEntities.Add(building);
+                    else if (live && !destroyed)
+                        slot.PatrolClosed.Add(building);   // the as-if-open score counts it
                 }
                 else if (kind == SchoolLinkRules.KindDepot)
                 {
@@ -2477,6 +2514,12 @@ namespace SkiResortMod.Systems
                     if (TryCachedXz(m_PatrolXz, slot.PatrolEntities[i], out float2 xz))
                         slot.PatrolXz.Add(xz);
                 }
+                slot.PatrolFullXz.AddRange(slot.PatrolXz);
+                for (int i = 0; i < slot.PatrolClosed.Count; i++)
+                {
+                    if (TryCachedXz(m_PatrolXz, slot.PatrolClosed[i], out float2 xz))
+                        slot.PatrolFullXz.Add(xz);
+                }
             }
         }
 
@@ -2832,6 +2875,7 @@ namespace SkiResortMod.Systems
                 };
                 slot.Result = SkiResortScore.Compute(input, slot.Runs, slot.Lifts, slot.Parts);
                 slot.PresaleResult = ComputePresale(slot, settings);
+                slot.PresaleTolerance = PresaleToleranceOf(slot, s);
 
                 // The first write of this load waits for ratings and snow, at most 1,024 ticks.
                 bool firstWrite = false, expired = false;
@@ -2851,7 +2895,7 @@ namespace SkiResortMod.Systems
 
                 // One active lodge carries the area's attraction, the others 0 (SkiWorthRules.CarriesBefore) — or, while held, each keeps the
                 // value saved in the city.
-                slot.DrawLodge = DrawLodgeOf(slot);
+                slot.DrawLodge = DrawLodgeOf(slot, s);
                 for (int i = 0; i < slot.Active.Count; i++)
                 {
                     Entity lodge = slot.Active[i];
@@ -2903,7 +2947,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The active lodge that carries the area's attraction (SkiWorthRules.CarriesBefore). Entity.Null without an active lodge.</summary>
-        private static Entity DrawLodgeOf(AreaSlot slot)
+        private Entity DrawLodgeOf(AreaSlot slot, int slotIndex)
         {
             Entity best = Entity.Null;
             SkiWorthRules.Carrier bestAs = default;
@@ -2913,7 +2957,10 @@ namespace SkiResortMod.Systems
                 LodgeDef def = info.LodgeIndex >= 0 && info.LodgeIndex < SkiCatalog.Lodges.Count ? SkiCatalog.Lodges[info.LodgeIndex] : null;
                 var c = new SkiWorthRules.Carrier
                 {
-                    Road = info.HasRoad && !info.Merged && (def == null || !LodgeSupplyRule.NoRoadNeeded(def.RoadRule, info.HasRoad, info.Supplied)),
+                    // The ski days' test of a target (CheckLodge): a lodge that takes arrivals by road, near the runs. A merged building takes
+                    // visitors of the game by its own road, whatever its tier's road rule says.
+                    Reachable = info.HasRoad && (info.Merged || def == null || !LodgeSupplyRule.NoRoadNeeded(def.RoadRule, info.HasRoad, info.Supplied)) &&
+                                Slopeside(info.Lodge, slotIndex, slot),
                     Merged = info.Merged,
                     Capacity = def != null ? def.Capacity : 0,
                     Index = info.Lodge.Index,
@@ -2934,7 +2981,7 @@ namespace SkiResortMod.Systems
         /// Allocation-free once grown.</summary>
         /// <summary>The area's score as if fully open, for the pre-season pass sale (a household buys a pass for the coming season, not for
         /// today's snow): snow gating off (every run fully open), every installed lodge active (the inactive ones by tier, not summit-served),
-        /// the school active when one is listed, efficiency 1. Runs and lifts as counted now. Pure on the slot's lists.</summary>
+        /// the school active when one is listed, every patrol hut open, every finished lift with power and not closed, efficiency 1. Pure on the slot's lists.</summary>
         /// <summary>The climate's season now for the lodge base of a closed resort (SkiResortScore.CalendarSeasonOf over the climate's own
         /// winter, SkiClimateCalendar.WinterWindow). Unknown without a clock or a climate.</summary>
         private SkiResortScore.CalendarSeason CalendarNow()
@@ -2951,7 +2998,7 @@ namespace SkiResortMod.Systems
         private SkiResortScore.Result ComputePresale(AreaSlot slot, SkiResortScore.ScoreSettings settings)
         {
             m_PresaleLodges.Clear();
-            m_PresaleLodges.AddRange(slot.Lodges);
+            m_PresaleLodges.AddRange(slot.LodgesFull);
             m_PresaleLodges.AddRange(slot.InactiveLodges);
             var open = settings;
             open.SnowGating = false;
@@ -2964,10 +3011,33 @@ namespace SkiResortMod.Systems
                 Lodges = m_PresaleLodges,
                 SchoolActive = slot.SchoolActive || slot.Schools > 0,
             };
-            return SkiResortScore.Compute(input, slot.Runs, slot.Lifts, null);
+            m_PresaleRuns.Clear();
+            for (int i = 0; i < slot.Runs.Count; i++)
+                m_PresaleRuns.Add(SkiResortScore.AsIfOpen(slot.Runs[i], i < slot.ServedFull.Count && slot.ServedFull[i], i < slot.PatrolledFull.Count && slot.PatrolledFull[i]));
+            m_PresaleLifts.Clear();
+            for (int i = 0; i < slot.Lifts.Count; i++)
+                m_PresaleLifts.Add(SkiResortScore.AsIfOpen(slot.Lifts[i]));
+            return SkiResortScore.Compute(input, m_PresaleRuns, m_PresaleLifts, null);
+        }
+
+        /// <summary>The best price tolerance of the area's lodges near its runs, open or closed: the ski days' tolerance with every lodge open.
+        /// The pass is judged with it (SkiWorthRules.PassTicket), so a lodge closed for the summer moves no pass demand.</summary>
+        private int PresaleToleranceOf(AreaSlot slot, int slotIndex)
+        {
+            int best = 0;
+            for (int k = 0; k < slot.ActiveInfo.Count + slot.InactiveInfo.Count; k++)
+            {
+                LodgeInfo info = k < slot.ActiveInfo.Count ? slot.ActiveInfo[k] : slot.InactiveInfo[k - slot.ActiveInfo.Count];
+                LodgeDef def = info.LodgeIndex >= 0 && info.LodgeIndex < SkiCatalog.Lodges.Count ? SkiCatalog.Lodges[info.LodgeIndex] : null;
+                if (def != null && def.PriceTolerance > best && Slopeside(info.Lodge, slotIndex, slot))
+                    best = def.PriceTolerance;
+            }
+            return best;
         }
 
         private readonly List<SkiResortScore.LodgeInput> m_PresaleLodges = new List<SkiResortScore.LodgeInput>(6);
+        private readonly List<SkiResortScore.RunInput> m_PresaleRuns = new List<SkiResortScore.RunInput>(32);
+        private readonly List<SkiResortScore.LiftInput> m_PresaleLifts = new List<SkiResortScore.LiftInput>(8);
 
         /// <summary>Per lift, whether its top stands in the lodge's base area. Null without bases.</summary>
         private List<bool> TopsInBaseOf(Entity lodge, List<LiftServedRule.Lift> lifts)
@@ -2981,11 +3051,12 @@ namespace SkiResortMod.Systems
         private void BuildLodgeInputs(int slotIndex, AreaSlot slot)
         {
             slot.Lodges.Clear();
-            bool liftsCopied = false;
+            slot.LodgesFull.Clear();
+            bool liftsCopied = false, cut = false;
             for (int i = 0; i < slot.ActiveInfo.Count; i++)
             {
                 LodgeInfo info = slot.ActiveInfo[i];
-                bool served = false;
+                bool served = false, servedFull = false;
                 if (info.LodgeIndex >= 0 && info.LodgeIndex < SkiCatalog.Lodges.Count)
                 {
                     LodgeDef def = SkiCatalog.Lodges[info.LodgeIndex];
@@ -3000,6 +3071,7 @@ namespace SkiResortMod.Systems
                                 if (idx >= 0 && idx < m_ServeLifts.Count)
                                     m_AreaServeLifts.Add(m_ServeLifts[idx]);
                             }
+                            cut = LiftServedRule.AllPowered(m_AreaServeLifts, m_AreaFullLifts);
                             liftsCopied = true;
                         }
                         served = LiftServedRule.SummitServed(xz, m_AreaServeLifts, SkiCatalog.Ladder.SummitServedRadiusM, TopsInBaseOf(info.Lodge, m_AreaServeLifts));
@@ -3009,11 +3081,20 @@ namespace SkiResortMod.Systems
                             served = rr.Slot == slotIndex && slot.Runs[rr.Index].Served &&
                                      LiftServedRule.OutlineWithin(xz, m_RunOutlines[r], SkiCatalog.Ladder.SummitRunRadiusM);
                         }
+                        // the as-if-open score: the same test with every lift powered
+                        servedFull = served || (cut && LiftServedRule.SummitServed(xz, m_AreaFullLifts, SkiCatalog.Ladder.SummitServedRadiusM, TopsInBaseOf(info.Lodge, m_AreaFullLifts)));
+                        for (int r = 0; cut && !servedFull && r < m_RunRefs.Count && r < m_RunOutlines.Count; r++)
+                        {
+                            RunRef rr = m_RunRefs[r];
+                            servedFull = rr.Slot == slotIndex && rr.Index < slot.ServedFull.Count && slot.ServedFull[rr.Index] &&
+                                         LiftServedRule.OutlineWithin(xz, m_RunOutlines[r], SkiCatalog.Ladder.SummitRunRadiusM);
+                        }
                     }
                 }
                 info.SummitServed = served;
                 slot.ActiveInfo[i] = info;
                 slot.Lodges.Add(new SkiResortScore.LodgeInput { LodgeIndex = info.LodgeIndex, SummitServed = served });
+                slot.LodgesFull.Add(new SkiResortScore.LodgeInput { LodgeIndex = info.LodgeIndex, SummitServed = servedFull });
             }
         }
 

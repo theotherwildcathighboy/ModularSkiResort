@@ -73,10 +73,11 @@ Notes...
 - Skiers go around park features, halfpipe walls, signs and trees.
 
 **Prices and passes:**
-- A better resort can now charge more. From an attraction of 100 up, guests accept higher ticket prices, twice as high at 200. The lift ticket now goes up to 400, before it was 200.
+- A better resort can now charge more. From an attraction of 100 up, guests accept higher ticket prices, the highest at 200. The lift ticket now goes up to 400, before it was 200.
 - More of the people who live close by go skiing at a resort with an attraction above 100.
-- At an attraction of 100 or less, guests react to prices up to 200 as before. Your own prices stay as you set them.
-- A ski area now sells only as many season passes as it has room for on one full day. The Finances view shows the passes sold and the limit. When they are sold out, guests pay day tickets.
+- At an attraction of 100 or less, guests react to ticket prices up to 200 as before. Your own prices stay as you set them.
+- A very high ticket no longer sells extra season passes. Guests compare a pass with the ticket price that earns your ski area the most, 120 to 260. So a ski area with a ticket above that sells somewhat fewer passes than before.
+- A ski area now sells only as many season passes as it has room for guests on one full day. While passes are on sale, the Finances view shows how many are sold, the limit and what sets it. When they are sold out, guests pay day tickets.
 - Passes you already sold stay good until the end of their season, even if they are above the new limit.
 - Tourists on an outing now see the whole ski area when they choose where to go, not one small lodge of it. More of them visit a large resort. The city does not get more tourists from this.
 

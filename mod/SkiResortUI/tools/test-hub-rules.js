@@ -1328,7 +1328,8 @@ function run(srcDir) {
     // capacity tooltip, 2 over), buildings 355 -> 1240 (the grooming shed and pump house folds, the snowmaking order, the season's notice).
     // buildings 1240 -> 1320: what missed grooming costs in guests, with the rule in its tooltip (76 over).
     // money 5300 -> 5620: the lesson price of a ski area (its line, four tooltip lines and the button; 304 over), plus a small margin.
-    const HUB_TEXT_BUDGET = { overview: 19600, trails: 10560, lifts: 2820, guests: 5650, buildings: 1320, money: 5620, history: 2250, build: 3480, tools: 13400 };
+    // money 5620 -> 5800: what sets the pass limit (three lines, one shows), the two ways to charge more on their own lines (159 over).
+    const HUB_TEXT_BUDGET = { overview: 19600, trails: 10560, lifts: 2820, guests: 5650, buildings: 1320, money: 5800, history: 2250, build: 3480, tools: 13400 };
     const VIEW_FILES = {
       overview: ["OverviewView", "StatusBlock", "ViewTiles", "SyncCard", "MergeCard", "MergedFold", "SnowReport", "TodayCard", "HubHeader", "StartCard", "BusCard"],
       trails: ["RunsView", "RunList", "RunPropControls", "QuickRunsControls", "ConvertCard", "TrailMap", "TreeControls"],
@@ -2512,7 +2513,19 @@ function run(srcDir) {
     eq("T314.2 the ticket curve at attraction 188 with a luxury lodge", [100, 130, 200, 220, 300, 400].map((p) => R.priceFactorPct(p, 40, q)), [100, 96, 77, 72, 51, 24]);
     eq("T314.3 the same prices at attraction 100", [100, 130, 200, 220, 300, 400].map((p) => R.priceFactorPct(p, 40, 1)), [90, 75, 40, 30, 0, 0]);
     eq("T314.4 full-demand prices: ski days and tourist groups", [R.priceFullWith(40, q), R.priceFullWith(40, 2), R.priceFullWith(0, 1), R.partyPriceFullWith(40, q), R.partyPriceFullWith(0, 1)], [115, 120, 40, 228, 100]);
-    eq("T314.5 the ticket a pass and a lesson are judged against", [R.judgedTicket(130, 1), R.judgedTicket(400, 1), R.judgedTicket(400, 1.5), R.judgedTicket(400, 2), R.judgedTicket(0, 2)], [130, 200, 300, 400, 0]);
+    eq("T314.5 the ticket a lesson is judged against", [R.judgedTicket(130, 1), R.judgedTicket(400, 1), R.judgedTicket(400, 1.5), R.judgedTicket(400, 2), R.judgedTicket(0, 2)], [130, 200, 300, 400, 0]);
+    eq("T314.8 a lesson is judged against the whole ticket while the worth is not known", [R.judgedShare({ areaTicket: 246, dayWorthPct: -1 }), R.judgedShare({ areaTicket: 400, dayWorthPct: 100 }), R.judgedShare({ areaTicket: 0, dayWorthPct: 100 })], [1, 0.5, 1]);
+    // C# SkiWorthRules.BestTicket / PassTicket (WorthTests W-12 holds the same rows)
+    eq("T314.9 the ticket that earns the most", [[0, 1], [40, 1], [20, 1.5], [40, 1.88], [40, 2]].map(([tol, w]) => R.bestTicket(tol, w)), [120, 140, 190, 246, 260]);
+    eq("T314.10 a pass counts the ticket only up to there", [[100, 0, 1], [200, 0, 1], [400, 0, 1], [246, 40, q], [400, 40, q], [0, 40, q]].map(([p, tol, w]) => R.passTicket(p, tol, w)), [100, 120, 120, 246, 246, 0]);
+    eq("T314.11 the live row's pass ticket wins, the ticket stands in before it", [R.passTicketOf({ passTicket: 120 }, 200), R.passTicketOf({ passTicket: -1 }, 200), R.passTicketOf(null, 90)], [120, 200, 90]);
+    eq("T314.12 a ticket above the best one sells no destination pass more", [R.destSharePct(50, 700, 400, 0, 1), R.destSharePct(50, 700, 400, 0, 1, 120), R.destSharePct(50, 700, 400, 0, 1, 200)], [13, 13, 16]);
+    // The Money view: a price that cannot change now gives no advice, and an unknown worth draws no red track
+    const money = fs.readFileSync(path.join(srcDir, "hub", "MoneyView.tsx"), "utf8");
+    const saleLine = money.slice(money.indexOf("function SaleLine("), money.indexOf("function DestLine("));
+    eq("T314.13 the sale line names what limits the room and says nothing about the locked price", [saleLine.includes("LIMIT_BY[limitBy]"), saleLine.includes("moneyPassTipLower"), money.includes("locked && open ? null : judged > full")], [true, false, true]);
+    eq("T314.14 the ticket track stays green until the worth of a day is known", [money.includes("const known = tolerance >= 0 && worth > 0;"), money.includes("demandHeat(known ? priceFactorPct(v, tol, worth) : 100)"), money.includes("worth={l && l.dayWorthPct > 0 ? dayWorth(l) : 0} passPrice")], [true, true, true]);
+    eq("T314.15 each lever line shows only while it still raises something", [money.includes("known && worth < 2 && t(HUB_LOC.moneyPriceTipAttraction)"), money.includes("known && tol < LUXURY_PRICE_TOLERANCE && t(HUB_LOC.moneyPriceTipLodges)"), money.includes("known && worth >= 2 && tol >= LUXURY_PRICE_TOLERANCE && t(HUB_LOC.moneyPriceTipMax)")], [true, true, true]);
     const sold = (passLimit, passesInForce) => R.passesSoldOut({ passLimit, passesInForce });
     eq("T314.6 sold out: at the limit, above it, not below, not at limit 0 or unknown", [sold(400, 400), sold(400, 1319), sold(400, 399), sold(0, 5), sold(-1, 5), sold(400, -1)], [true, true, false, false, false, false]);
     eq("T314.7 a dearer fee keeps more tourists on a pass where a day is worth more", [R.destSharePct(50, 1200, 200, 40, q) > R.destSharePct(50, 1200, 200, 40, 1), R.destSharePct(50, 400, 100, 0, 1) === R.destSharePct(50, 400, 100)], [true, true]);

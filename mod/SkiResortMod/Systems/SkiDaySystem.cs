@@ -718,7 +718,8 @@ namespace SkiResortMod.Systems
                 ConfidenceNoCar = conf[(int)SkiDayRules.TravelClass.NoCarFar],
                 Knobs = m_Knobs,
                 Room = SkiDayRules.FullDayRoom(view.PresaleResult.RunsCapacity, lodgeRoom, targetXz.Length,
-                                               LiftPeopleOf(aj.StationStart, aj.StationStart + aj.StationCount, evenClosed: true)),
+                                               LiftPeopleOf(aj.StationStart, aj.StationStart + aj.StationCount, evenClosed: true), out SkiDayLimit roomBy),
+                RoomBy = roomBy,
             };
             return PresaleCopy.Ready;
         }
@@ -3674,7 +3675,7 @@ namespace SkiResortMod.Systems
                     Attraction = known ? r.Attraction : 0,
                     RunsCounted = known ? r.SeasonRuns : 0,   // The area-season state (SkiResortScore.SeasonRunsOf)
                     ScoreKnown = (byte)(known ? 1 : 0),
-                    WriteHeld = (byte)(known && v.WriteHeld ? 1 : 0),
+                    WriteHeld = (byte)(known && (v.WriteHeld || !areaPrice.WorthKnown) ? 1 : 0),   // no day is priced before the worth of one is known
                     NightRunOpen = (byte)(known && r.NightRunsCounted > 0 ? 1 : 0),
                     Efficiency = known ? r.Efficiency : 0.0,
                     RunsCapacity = known ? DaylightRules.RunsCapacityNow(r.RunsCapacity, r.NightRunsCapacity, hourNow, dayClose) : 0.0,   // after sunset the lit trails
@@ -3686,7 +3687,7 @@ namespace SkiResortMod.Systems
                     GroomFactor = known ? m_Operations.GroomDemandOf(sign, m_RunScratch) : 1.0,
                     Ticket = areaPrice.R.Ticket,
                     Worth = areaPrice.Worth,
-                    JudgedTicket = areaPrice.Judged,
+                    PassTicket = areaPrice.PassTicket,
                     PassEarly = areaPrice.R.Plan.Early,
                     OnDefault = areaPrice.R.OnDefault,
                     LiftPeople = LiftPeopleOf(stationStart, m_SiteStations.Length, evenClosed: false),
@@ -5416,6 +5417,7 @@ namespace SkiResortMod.Systems
         public double ConfidenceWalk, ConfidenceCar, ConfidenceNoCar;
         public SkiDayRules.Knobs Knobs;
         public int Room;   // SkiDayRules.FullDayRoom: guests on one full day with everything open (the pass limit)
+        public SkiDayLimit RoomBy;   // what sets it: the trails, the lodges or the lifts
     }
 
     /// <summary>One ski area's ski-day state for the hub. Published every armed pass while the area exists. Revision moves only when

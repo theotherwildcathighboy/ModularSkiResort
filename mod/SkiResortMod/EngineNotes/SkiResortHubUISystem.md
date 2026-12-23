@@ -581,10 +581,11 @@ Appended fields and bindings by contract:
   The census lot groups of 10 or more spaces are places too. So are the vanilla hotels, clinics, restrooms and stops of the places scan.
   The map signature now holds the grading scheme and the unit setting. A switch with the map open rebuilds the map. Every path
   writes every field.
-- 126 (worth of a day, pass limit): `ResortLive` has `dayWorthPct`, `passLimit` and `passesInForce` after `openSeason`. `dayWorthPct` is
+- 126 (worth of a day, pass limit): `ResortLive` has `dayWorthPct`, `passLimit`, `passesInForce`, `passLimitBy` and `passTicket` after `openSeason`. `dayWorthPct` is
   `AreaPrice.Worth` x 100 (100 to 200), -1 before the first score of the area. The hub's words and slider colors read it, so they follow
-  the area's own curve. `passLimit` is the most season passes the area sells at the price now, -1 = no limit known. `passesInForce` is
-  how many households hold one of its passes this season, -1 before the first sale run. Every path writes all three.
+  the area's own curve. `passLimit` is the most season passes the area sells this season, -1 = no limit known. `passesInForce` is
+  how many households hold one of its passes this season, -1 before the first sale run. `passLimitBy` says what sets the limit
+  (`SkiDayLimit`: 1 trails, 2 lodges, 4 lifts, 0 unknown). `passTicket` is `AreaPrice.PassTicket`, -1 unknown. Every path writes all five.
 - 125 (art style of the trail map): `TrailMapState` has `panoStyle` after `panoEdited` (`PanoramaStyle`: 0 Classic, 1 Alpine, 2
   Watercolor), new trigger `trailMapStyle(int)`. The number is saved per ski area (`SkiMapStyle` on the Welcome Sign). The map's pen now also
   shows for a ski area painted as one mountain, because the style row is there.

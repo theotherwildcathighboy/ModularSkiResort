@@ -32,7 +32,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The share of tourist parties on a destination pass, in [0, 1]: share/100 × PassFactor(pass, ticket) × feePriceFactor.
         /// feePriceFactor is SkiDayRules.PriceFactor(DestFee, the area's tolerance), supplied by the caller (this file does not link SkiDayRules).
-        /// <paramref name="ticketPrice"/> = the ticket the pass is judged against (SkiWorthRules.JudgedTicket).
+        /// <paramref name="ticketPrice"/> = the ticket the pass is judged against (SkiWorthRules.PassTicket).
         /// 0 with the share at 0 (passes off), tickets off, or a factor that is not &gt; 0 (NaN included).</summary>
         public static double DestShare(int sharePct, int passPriceSetting, int ticketPrice, double feePriceFactor)
         {
@@ -66,11 +66,18 @@ namespace SkiResortMod.Systems
 
         // ---- The pass limit ----
         // An area has at most as many residents' passes in force as it has room for guests on one full day with everything open
-        // (SkiDayRules.FullDayRoom), times the pass demand at the price: a dear pass sells fewer of them, however large the city is. Passes in
+        // (SkiDayRules.FullDayRoom), times LimitDemand: a dear pass sells fewer of them, however large the city is. Within one sale the limit
+        // moves only when the area itself changes: not with the price steps, the ticket or the winter left. Passes in
         // force = the households that hold one of this season from this area. They are counted from their saved standing by every hourly run, so
         // the limit needs no saved number of its own and survives a load in mid-sale. Sold passes stay good when the limit falls below them.
 
-        /// <summary>The most passes the area can have in force now: floor(room x demand). -1 (no limit) while the room is not known.</summary>
+        /// <summary>The share of the room the season's sale can fill: the pass demand at the plan's early price, judged against the area's own
+        /// BestTicket, for a full winter. Not the ticket set now: a ticket cut in mid-sale puts off buyers (SkiPassPlanRules.Demand), but it
+        /// takes no room away. 0 with tickets off.</summary>
+        public static double LimitDemand(int earlyPrice, int ticketPrice, int bestTicket)
+            => ticketPrice <= 0 ? 0.0 : SkiMoneyRules.PassFactor(SkiMoneyRules.ClampPassPrice(earlyPrice), bestTicket);
+
+        /// <summary>The most passes the area can have in force: floor(room x LimitDemand). -1 (no limit) while the room is not known.</summary>
         public static int PassLimit(int room, double demand)
             => room < 0 ? -1 : demand > 0.0 ? (int)math.floor(room * math.min(1.0, demand)) : 0;
 

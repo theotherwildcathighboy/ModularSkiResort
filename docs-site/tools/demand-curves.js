@@ -90,6 +90,8 @@ const PINS = [
   ['day', 'ResidentCap', 'math.min(ResidentCap * SkiWorthRules.Clean(worth), '],
   ['worth', 'DayWorth', 'math.clamp(attraction, ParAttraction, MaxAttraction) / (double)ParAttraction'],
   ['worth', 'JudgedTicket', 'math.min(ticket, (int)math.floor(JudgedTicketAtPar * Clean(worth) + 0.5))'],
+  ['worth', 'BestTicket', 'math.min(SkiDayRules.PriceMax, (int)math.floor((SkiDayRules.PriceFullAt * Clean(worth) + math.max(0, tolerance)) / 2.0 + 0.5))'],
+  ['worth', 'PassTicket', 'ticket <= 0 ? 0 : math.min(ticket, BestTicket(tolerance, worth))'],
   ['money', 'PassFactor', 'long num = (long)(PassFullAt + PassSpan) * ticketPrice - passPrice; long den = (long)PassSpan * ticketPrice; return num >= den ? 1.0 : num <= 0 ? 0.0 : num / (double)den;'],
   ['money', 'LessonFactor', 'long num = (long)LessonCurveAt0 * defaultPrice - (long)LessonCurveSlope * lessonPrice; long den = (long)LessonCurveUnit * defaultPrice; return num <= 0 ? 0.0 : math.min(LessonFactorMax, num / (double)den);'],
   ['money', 'LodgeSpend', 'double v = (double)setting * multiplier * math.sqrt((double)ClampTicketPrice(ticketPrice) / TicketPriceDefault); return (int)math.floor(v + 0.5);'],
@@ -330,7 +332,7 @@ function buildBlocks(c, f) {
   ].join('\n');
 
   B['season-pass'] = [
-    `**Equation:** the share of would-be buyers who buy is (${c.passFullAt + c.passSpan} × ticket - pass price) / (${c.passSpan} × ticket), held between 0 and 1. Everyone buys up to **${c.passFullAt} ×** the ticket price. Nobody buys from **${c.passFullAt + c.passSpan} ×**. The pass price is judged against the ticket price, so raising the ticket moves the whole curve right.`,
+    `**Equation:** the share of would-be buyers who buy is (${c.passFullAt + c.passSpan} × ticket - pass price) / (${c.passSpan} × ticket), held between 0 and 1. Everyone buys up to **${c.passFullAt} ×** the ticket price. Nobody buys from **${c.passFullAt + c.passSpan} ×**. The pass price is judged against the ticket price, so raising the ticket moves the whole curve right. The ticket counts up to the best price for ticket income. That is **${c.priceFullAt / 2}** at an attraction of ${c.parAttraction} or less, and more at a [better resort](#what-a-better-resort-can-charge).`,
     '',
     tableMd(['Pass price', 'Households that still buy'], range(c.passFullAt, c.passFullAt + c.passSpan, 2).map((m) => [`${m} × the ticket`, pctFmt(f.passFactor(m * 100, 100))])),
   ].join('\n');
@@ -480,6 +482,7 @@ function selfTest() {
   expectFail('constant change (LessonCurveSlope 4 -> 3)', { money: real.money.replace('LessonCurveSlope = 4', 'LessonCurveSlope = 3') }, 'differs from the code constants');
   expectFail('constant change (ResidentCap 0.20 -> 0.25)', { day: real.day.replace('ResidentCap = 0.20', 'ResidentCap = 0.25') }, 'differs from the code constants');
   expectFail('formula change (worth taken from half the attraction)', { worth: real.worth.replace('/ (double)ParAttraction', '/ (2.0 * ParAttraction)') }, 'FORMULA DayWorth');
+  expectFail('formula change (a pass counts the whole ticket)', { worth: real.worth.replace('math.min(ticket, BestTicket(tolerance, worth))', 'ticket') }, 'FORMULA PassTicket');
   expectFail('tolerance change (summit 40 -> 50)', { catalog: real.catalog.replace(/(\"summit\"[\s\S]*?priceTolerance: )40/, '$150') }, 'TIER_NAMES');
   expectFail('formula change (sqrt dropped)', { money: real.money.replace('math.sqrt((double)ClampTicketPrice(ticketPrice) / TicketPriceDefault)', '((double)ClampTicketPrice(ticketPrice) / TicketPriceDefault)') }, 'FORMULA LodgeSpend');
   const clean = run('check', {}, files);

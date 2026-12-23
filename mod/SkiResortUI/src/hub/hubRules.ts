@@ -943,10 +943,28 @@ function worthOf(worth: number): number {
   return Number.isFinite(worth) && worth > 0 ? worth : 1;
 }
 
-/** The ticket a pass and a lesson are judged against (C# SkiWorthRules.JudgedTicket): the ticket, at most 200 x the worth. */
+/** The ticket a lesson is judged against (C# SkiWorthRules.JudgedTicket): the ticket, at most 200 x the worth. */
 export const JUDGED_TICKET_AT_PAR = 200;
 export function judgedTicket(ticket: number, worth: number): number {
   return ticket > 0 ? Math.min(ticket, Math.floor(JUDGED_TICKET_AT_PAR * worthOf(worth) + 0.5)) : ticket;
+}
+
+/** The part of the area's ticket a lesson is judged against, 0..1 (C# AreaPrice.Judged / Ticket). 1 while the worth of a day is not known. */
+export function judgedShare(l: { areaTicket: number; dayWorthPct: number }): number {
+  return l.areaTicket > 0 && l.dayWorthPct > 0 ? judgedTicket(l.areaTicket, dayWorth(l)) / l.areaTicket : 1;
+}
+
+/** The ticket that earns the most from ski days (C# SkiWorthRules.BestTicket): half of the price that leaves no guest. */
+export function bestTicket(tolerance: number, worth: number): number {
+  return Math.min(PRICE_MAX, Math.floor((PRICE_FULL_AT * worthOf(worth) + toleranceOf(tolerance)) / 2 + 0.5));
+}
+/** The ticket a season pass and a destination pass are judged against (C# SkiWorthRules.PassTicket): the ticket, at most bestTicket. */
+export function passTicket(ticket: number, tolerance = 0, worth = 1): number {
+  return ticket > 0 ? Math.min(ticket, bestTicket(tolerance, worth)) : 0;
+}
+/** The same from the live row, which counts closed lodges too. Without a row, the ticket itself. */
+export function passTicketOf(l: { passTicket: number } | null | undefined, ticket: number): number {
+  return l && l.passTicket >= 0 ? l.passTicket : ticket;
 }
 
 /** The price the hub shows: city.ticketPrice once C# has sent the city (known), else -1 (unknown, "–").
@@ -1174,19 +1192,19 @@ export function destFee(passPrice: number, ticketPrice: number): number {
 }
 
 /** The share of tourist parties on a destination pass, 0..1 (C# SkiPassRules.DestShare with SkiDayRules.PriceFactor(fee, tolerance, worth)):
- *  share/100 × passFactor(pass, judged ticket) × priceFactor(fee, tolerance, worth). 0 with passes off, tickets off or no demand. -1 unknown input. */
-export function destShare(sharePct: number, passPrice: number, ticketPrice: number, tolerance = 0, worth = 1): number {
+ *  share/100 × passFactor(pass, pass ticket) × priceFactor(fee, tolerance, worth). `counted` = the live row's pass ticket (passTicketOf). 0 with passes off, tickets off or no demand. -1 unknown input. */
+export function destShare(sharePct: number, passPrice: number, ticketPrice: number, tolerance = 0, worth = 1, counted = passTicket(ticketPrice, tolerance, worth)): number {
   if (!Number.isFinite(sharePct) || !Number.isFinite(passPrice) || !Number.isFinite(ticketPrice)) return -1;
   const share = Math.min(100, Math.max(0, Math.round(sharePct)));
   if (share <= 0 || ticketPrice <= 0) return 0;
   const fee = priceFactor(destFee(passPrice, ticketPrice), tolerance, worth);
-  const demand = passFactor(clampPassPrice(passPrice), judgedTicket(ticketPrice, worth));
+  const demand = passFactor(clampPassPrice(passPrice), counted);
   if (!(fee > 0) || !(demand > 0)) return 0;
   return Math.min(1, share / 100 * demand * Math.min(1, fee));
 }
 /** destShare as a whole percent for the hub, -1 unknown. */
-export function destSharePct(sharePct: number, passPrice: number, ticketPrice: number, tolerance = 0, worth = 1): number {
-  const s = destShare(sharePct, passPrice, ticketPrice, tolerance, worth);
+export function destSharePct(sharePct: number, passPrice: number, ticketPrice: number, tolerance = 0, worth = 1, counted = passTicket(ticketPrice, tolerance, worth)): number {
+  const s = destShare(sharePct, passPrice, ticketPrice, tolerance, worth, counted);
   return s < 0 ? -1 : Math.round(s * 100);
 }
 

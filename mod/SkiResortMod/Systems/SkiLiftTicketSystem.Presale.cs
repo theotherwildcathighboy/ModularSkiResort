@@ -60,9 +60,10 @@ namespace SkiResortMod.Systems
             new System.Collections.Generic.Dictionary<Entity, (int Season, double Pos)>();
         // Each area's passes in force and its room for guests on one full day, from its last hourly run of the season. Memory only: the first
         // run after a load counts the households again (SkiPassRules, the pass limit).
-        private readonly System.Collections.Generic.Dictionary<Entity, (int Season, int Held, int Room)> m_PassHeld =
+        private readonly System.Collections.Generic.Dictionary<Entity, (int Season, int Held, int Room, SkiDayLimit By)> m_PassHeld =
             new System.Collections.Generic.Dictionary<Entity, (int Season, int Held, int Room)>();
         private int m_SaleRoom, m_SaleLimit;   // the scheduled run's
+        private SkiDayLimit m_SaleRoomBy;      // what sets its room
         private long m_SaleSoldOutTotal;
         private byte m_SalePool;   // the scheduled run's area sells pool passes (SkiPassPlanRules.AreaFlagPool)
         private NativeArray<SaleResult> m_SaleResult; 
@@ -224,22 +225,24 @@ namespace SkiResortMod.Systems
         private double AppliedSalePos(Entity sign, int season)
             => m_SaleApplied.TryGetValue(sign, out var a) && a.Season == season ? a.Pos : -1.0;
 
-        /// <summary>The area's passes in force and its pass limit now (SkiPassRules.PassLimit at the demand of <paramref name="ap"/>, so a new
-        /// price moves it at once). Both -1 before the area's first hourly run of this season (and in an area whose sale has no lodge with a
+        /// <summary>The area's passes in force, its pass limit (SkiPassRules.PassLimit) and what sets the room behind it. Both numbers
+        /// -1 before the area's first hourly run of this season (and in an area whose sale has no lodge with a
         /// road). Main thread.</summary>
-        internal void PassLimitOf(Entity sign, in AreaPrice ap, out int limit, out int held)
+        internal void PassLimitOf(Entity sign, in AreaPrice ap, out int limit, out int held, out SkiDayLimit by)
         {
             limit = held = -1;
+            by = SkiDayLimit.None;
             if (!m_PassHeld.TryGetValue(sign, out var h) || h.Season != ap.Season)
                 return;
-            limit = SkiPassRules.PassLimit(h.Room, ap.Demand);
+            limit = SkiPassRules.PassLimit(h.Room, ap.LimitDemand);
             held = h.Held;
+            by = h.By;
         }
 
         /// <summary>How many passes the area can still sell (the first-arrival sale's cap, per ticket job).</summary>
         private int PassesLeftAt(Entity sign, in AreaPrice ap)
         {
-            PassLimitOf(sign, ap, out int limit, out int held);
+            PassLimitOf(sign, ap, out int limit, out int held, out _);
             return SkiPassRules.PassesLeft(limit, held);
         }
 
@@ -247,7 +250,7 @@ namespace SkiResortMod.Systems
         private void CountHeld(Entity sign, int season, int sold)
         {
             if (m_PassHeld.TryGetValue(sign, out var h) && h.Season == season)
-                m_PassHeld[sign] = (h.Season, h.Held + sold, h.Room);
+                m_PassHeld[sign] = (h.Season, h.Held + sold, h.Room, h.By);
         }
 
         /// <summary>Every live area's target lodges with their sign, once per game hour (TryCopyPresaleInputs, a sync point per area).
@@ -289,7 +292,8 @@ namespace SkiResortMod.Systems
         {
             int passPrice = ap.SalePrice;
             m_SaleRoom = inputs.Room;
-            m_SaleLimit = SkiPassRules.PassLimit(inputs.Room, ap.Demand);
+            m_SaleRoomBy = inputs.RoomBy;
+            m_SaleLimit = SkiPassRules.PassLimit(inputs.Room, ap.LimitDemand);
             m_PassAreaLookup.Update(this);
             m_PlayerMoneyLookup.Update(this);
             m_PassLookup.Update(this);
@@ -441,7 +445,7 @@ namespace SkiResortMod.Systems
             m_SaleLastApplyMs = m_SaleApplyMsSum;
             m_SaleLastWaitMs = m_SaleCurWaitMs;
             m_SaleApplied[m_SaleSign] = (m_SaleSeasonKey, m_SaleWindowPos);
-            m_PassHeld[m_SaleSign] = (m_SaleSeasonKey, m_SaleCur.Held + m_SaleCur.Bought, m_SaleRoom);
+            m_PassHeld[m_SaleSign] = (m_SaleSeasonKey, m_SaleCur.Held + m_SaleCur.Bought, m_SaleRoom, m_SaleRoomBy);
             SaleLines(m_SaleCur, m_SaleCurDeclined, m_SaleApplyMsSum, m_SaleCurWaitMs);
             return true;
         }
@@ -542,7 +546,7 @@ namespace SkiResortMod.Systems
                          $"ski-day chance as pass holders, mean p {meanP}), bought {r.Bought} +{r.Income} ({m_SalePassPrice} each at the area's lift ticket {AreaPriceOf(m_SaleSign).R.Ticket}, " +
                          $"demand x{AreaPriceOf(m_SaleSign).Demand:0.###}, " + (m_SalePool != 0 ? "pool passes of the default plan" : "the area's own plan, good there only") +
                          $", booked as public transportation fees), could not pay {r.CannotPay}, " +
-                         $"rolled out {declined}; passes in force here {r.Held + r.Bought} of at most {m_SaleLimit} (a full day's room {m_SaleRoom} x the demand at this price), " +
+                         $"rolled out {declined}; passes in force here {r.Held + r.Bought} of at most {m_SaleLimit} (a full day's room {m_SaleRoom} x the demand at the early price, set by {m_SaleRoomBy}), " +
                          $"{r.SoldOut} buyer(s) found them sold out; cost: scheduled in {m_SaleScheduleMs:F2} ms (all areas' targets {m_AllTargetsMs:F2} ms, once per game hour), applied in {applyMs:F2} ms, waited {waitMs:F2} ms for the job " +
                          "(once per ski area per game hour while its sale run is open; each household in the pool of its nearest area only; then one line per game day)");
         }

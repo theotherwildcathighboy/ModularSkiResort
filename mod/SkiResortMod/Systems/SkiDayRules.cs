@@ -1244,11 +1244,26 @@ namespace SkiResortMod.Systems
 
         /// <summary>The room for guests on one full day with everything open: runs (every trail open), lodges (every installed one), lifts
         /// (every finished one), no powder. Parking is left out: it changes by the hour with the city's cars, and guests also walk or ride in.
-        /// The season passes are limited by it (SkiPassRules.PassLimit).</summary>
-        public static int FullDayRoom(double runsCapacity, double lodgeCapacity, int targetLodges, int liftPeople)
+        /// The season passes are limited by it (SkiPassRules.PassLimit). It is the least of the rooms the area has: without a trail (a
+        /// sightseeing tram) the lifts and the lodges set it. <paramref name="limit"/> = the side that sets it (a tie names the earlier of
+        /// trails, lodges, lifts). 0 without a lodge guests can reach.</summary>
+        public static int FullDayRoom(double runsCapacity, double lodgeCapacity, int targetLodges, int liftPeople, out SkiDayLimit limit)
         {
-            double c = Capacity(runsCapacity, lodgeCapacity, targetLodges, 0.0, out SkiDayLimit limit);
-            return CapacityPeople(CapacityWithLifts(c, liftPeople, ref limit));
+            limit = SkiDayLimit.Lodges;
+            if (targetLodges <= 0 || !(lodgeCapacity > 0.0))
+                return 0;
+            double room = lodgeCapacity;
+            if (runsCapacity > 0.0 && runsCapacity <= room)
+            {
+                room = runsCapacity;
+                limit = SkiDayLimit.Runs;
+            }
+            if (liftPeople > 0 && liftPeople < room)
+            {
+                room = liftPeople;
+                limit = SkiDayLimit.Lifts;
+            }
+            return CapacityPeople(room);
         }
 
         /// <summary>Capacity in whole people, rounded half up and capped at 1e6. The result is 0 unless the capacity is &gt; 0 (NaN too). 0

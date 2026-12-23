@@ -263,7 +263,7 @@ namespace SkiResortMod.Systems
             // destination fee's base), and OnDefault = its plan in force is the Options default (it honors pool passes).
             public int Ticket, PassEarly;
             public double Worth;       // what a day here is worth (AreaPrice.Worth): it stretches the price curve and the residents' cap
-            public int JudgedTicket;   // the ticket the destination pass is judged against (AreaPrice.Judged)
+            public int PassTicket;     // the ticket the destination pass is judged against (AreaPrice.PassTicket)
             public byte OnDefault;
             public int LiftPeople;   // the lift term in skiers a day (SkiDaySystem.LiftPeopleOf), -1 = ungated
             public double RushPowder;   // Powder when it is at the powder mark, else 0 (RushFactor reads it: 0 = no rush)
@@ -2359,7 +2359,7 @@ namespace SkiResortMod.Systems
             private bool DestPassAt(Entity hh, in AreaJob aj, int tolerance)
             {
                 int fee = SkiPassRules.DestFee(aj.PassEarly, aj.Ticket);
-                double share = SkiPassRules.DestShare(PassShare, aj.PassEarly, aj.JudgedTicket, SkiDayRules.PriceFactor(fee, tolerance, aj.Worth));
+                double share = SkiPassRules.DestShare(PassShare, aj.PassEarly, aj.PassTicket, SkiDayRules.PriceFactor(fee, tolerance, aj.Worth));
                 return SkiPassRules.OnDestPass(hh.Index, hh.Version, SeasonKey, share);
             }
 

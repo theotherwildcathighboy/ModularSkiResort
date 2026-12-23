@@ -44,7 +44,7 @@ Up to a ticket of **40** plus the tolerance, everyone comes. Above that, each ti
 ## What a Better Resort Can Charge
 
 A day at a large resort is worth more to a guest than a day at a small hill. From an [attraction](/reference/attraction/) of **100** up,
-guests accept higher prices, twice as high at **200**. The lift ticket goes up to **400**.
+guests accept higher prices, the highest at **200**. The lift ticket goes up to **400**.
 
 <DemandChart name="resort-worth" caption="Ski-day guests who still come, by lift ticket price, for three attractions. The dotted line marks the default ticket." />
 
@@ -67,9 +67,10 @@ The table is for a ski area with a **Swanky Summit or Grand Lodge**.
 Of the residents close by, at most **20 %** ski on a normal day at an attraction of 100, **30 %** at 150 and **40 %** at 200.
 {/* DEMAND:end resort-worth */}
 
-- **Which attraction:** the one the ski area has with every trail, lift and lodge open and fully staffed. A thaw or a closed trail does not change the price guests accept. It still brings fewer guests that day.
+- **Which attraction:** the one the ski area has with every trail, lift and lodge open, powered and fully staffed. A thaw, a closed trail or a power cut does not change the price guests accept. It still brings fewer guests that day.
 - **Which guests:** residents, hotel tourists and game-sent tourist parties.
-- **Lessons, season passes and lodge spend:** follow the ticket, but only up to **200** × the worth of a day. A ticket above that sells no extra passes.
+- **Lessons and lodge spend:** follow the ticket, but only up to **200** × the worth of a day.
+- **Season passes and destination passes:** follow the ticket, but only up to the best price for ticket income in the table. A ticket above that sells no extra passes.
 - To charge more, build trails, lifts and lodges until the attraction is above 100.
 
 ## Grooming
@@ -93,7 +94,7 @@ price is judged against the lift ticket of the same ski area, so the same pass p
 <DemandChart name="season-pass" caption="Would-be buyers who buy a season pass, by pass price as a multiple of the lift ticket." />
 
 {/* DEMAND:begin season-pass */}
-**Equation:** the share of would-be buyers who buy is (12 × ticket - pass price) / (8 × ticket), held between 0 and 1. Everyone buys up to **4 ×** the ticket price. Nobody buys from **12 ×**. The pass price is judged against the ticket price, so raising the ticket moves the whole curve right.
+**Equation:** the share of would-be buyers who buy is (12 × ticket - pass price) / (8 × ticket), held between 0 and 1. Everyone buys up to **4 ×** the ticket price. Nobody buys from **12 ×**. The pass price is judged against the ticket price, so raising the ticket moves the whole curve right. The ticket counts up to the best price for ticket income. That is **120** at an attraction of 100 or less, and more at a [better resort](#what-a-better-resort-can-charge).
 
 | Pass price | Households that still buy |
 | --- | ---: |

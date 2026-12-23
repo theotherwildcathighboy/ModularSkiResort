@@ -1,12 +1,14 @@
 // WorthTests - tests for tests/ResortBatch: what a day at a ski area is worth (SkiWorthRules: the price curves, the residents' cap, the ticket a
-// pass and a lesson are judged against, the lodge that carries the attraction) and the pass limit (SkiPassRules.PassLimit,
-// SkiDayRules.FullDayRoom). A `public static class WorthTests` with `Run(check)`. Program.Main calls it. W-1..W-11.
+// pass, a lesson and a pass limit are judged against, the lodge that carries the attraction) and the pass limit (SkiPassRules.PassLimit,
+// SkiDayRules.FullDayRoom). A `public static class WorthTests` with `Run(check)`. Program.Main calls it. W-1..W-16.
 
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
 using SkiResortMod.Systems;
+using Unity.Mathematics;
 using D = SkiResortMod.Systems.SkiDayRules;
 using W = SkiResortMod.Systems.SkiWorthRules;
 
@@ -30,6 +32,10 @@ namespace ResortBatch
             SaleWithReload(check);
             Carrier(check);
             OnePlace(check);
+            PassTicketRule(check);
+            OneSale(check);
+            PowerCut(check);
+            NotReadyYet(check);
         }
 
         private static void Worth(Func<bool, string, string, bool> check)
@@ -101,8 +107,6 @@ namespace ResortBatch
             check(same, "W-4 a ticket up to 200 is judged as itself", "");
             check(W.JudgedTicket(400, 1.0) == 200 && W.JudgedTicket(400, 1.5) == 300 && W.JudgedTicket(400, 2.0) == 400 && W.JudgedTicket(-5, 2.0) == 0 &&
                   W.JudgedTicket(400, double.NaN) == 200, "W-4 above that no more than 200 x the worth", "");
-            check(SkiMoneyRules.PassFactor(1600, W.JudgedTicket(400, 1.0)) == SkiMoneyRules.PassFactor(1600, 200),
-                  "W-4 a small hill sells no more passes behind a ticket nobody pays", "");
             check(4 * SkiMoneyRules.TicketPriceMax <= SkiMoneyRules.PassPriceMax, "W-4 the pass slider still reaches 4 x the dearest ticket", "");
         }
 
@@ -118,10 +122,19 @@ namespace ResortBatch
 
         private static void Room(Func<bool, string, string, bool> check)
         {
-            check(D.FullDayRoom(634, 3920, 2, 5000) == 634, "W-6 the runs limit the room", "");
-            check(D.FullDayRoom(5000, 720, 2, 900) == 720 && D.FullDayRoom(5000, 1080, 1, 700) == 700, "W-6 the lodges and the lifts do", "");
-            check(D.FullDayRoom(634, 0, 0, 900) == 0 && D.FullDayRoom(double.NaN, 720, 1, 900) == 0, "W-6 no lodge or no trail: no room", "");
-            check(D.FullDayRoom(634, 720, 1, -1) == 634, "W-6 an area without lifts is not limited by them", "");
+            void Row(double runs, double lodges, int targets, int lifts, int want, SkiDayLimit by, string name)
+            {
+                int got = D.FullDayRoom(runs, lodges, targets, lifts, out SkiDayLimit limit);
+                check(got == want && limit == by, "W-6 " + name, "got " + got + " by " + limit);
+            }
+            Row(634, 3920, 2, 5000, 634, SkiDayLimit.Runs, "the trails limit the room");
+            Row(5000, 720, 2, 900, 720, SkiDayLimit.Lodges, "the lodges do");
+            Row(5000, 1080, 1, 700, 700, SkiDayLimit.Lifts, "the lifts do");
+            Row(634, 720, 1, -1, 634, SkiDayLimit.Runs, "an area without lifts is not limited by them");
+            Row(0, 720, 1, 900, 720, SkiDayLimit.Lodges, "a tram without trails: the least of its lodges and lifts");
+            Row(double.NaN, 1080, 1, 500, 500, SkiDayLimit.Lifts, "a tram without trails, its cabins smaller");
+            Row(634, 0, 0, 900, 0, SkiDayLimit.Lodges, "no lodge: no room");
+            Row(634, 720, 0, 900, 0, SkiDayLimit.Lodges, "no lodge a guest can reach: no room");
         }
 
         private static void Limit(Func<bool, string, string, bool> check)
@@ -131,7 +144,7 @@ namespace ResortBatch
             check(SkiPassRules.PassLimit(-1, 1.0) == -1 && SkiPassRules.PassesLeft(-1, 5000) == int.MaxValue, "W-7 no room known: no limit", "");
             check(SkiPassRules.PassesLeft(634, 600) == 34 && SkiPassRules.PassesLeft(634, 1319) == 0 && SkiPassRules.PassesLeft(634, -1) == 634,
                   "W-7 sold passes above a new limit stay, and no more are sold", "");
-            // Income of a sold-out hill = price x limit(price). With the limit x the demand it has its best price at 6 x the ticket, not at the
+            // Income of a sold-out hill = price x limit(price). With the limit x the demand it has its best price at 6 x the best ticket, not at the
             // slider's end (a fixed limit would earn most at 11 x).
             foreach (int ticket in new[] { 60, 100, 200, 300 })
             {
@@ -159,12 +172,15 @@ namespace ResortBatch
 
         private static void Carrier(Func<bool, string, string, bool> check)
         {
-            var grand = new W.Carrier { Road = true, Capacity = 1080, Index = 9 };
-            var frame = new W.Carrier { Road = true, Capacity = 360, Index = 1 };
-            var summit = new W.Carrier { Road = false, Capacity = 1800, Index = 2 };
-            var hotel = new W.Carrier { Road = false, Merged = true, Capacity = 5000, Index = 3 };
-            var frame2 = new W.Carrier { Road = true, Capacity = 360, Index = 4 };
-            var want = new[] { grand, frame, frame2, summit, hotel };
+            var grand = new W.Carrier { Reachable = true, Capacity = 1080, Index = 9 };
+            var frame = new W.Carrier { Reachable = true, Capacity = 360, Index = 1 };
+            var frame2 = new W.Carrier { Reachable = true, Capacity = 360, Index = 4 };
+            var hotel = new W.Carrier { Reachable = true, Merged = true, Capacity = 5000, Index = 3 };
+            var summit = new W.Carrier { Capacity = 1800, Index = 2 };   // no road
+            var far = new W.Carrier { Capacity = 1080, Index = 5 };      // a road, but too far from the runs
+            var lost = new W.Carrier { Merged = true, Capacity = 9000, Index = 1 };
+            // a merged hotel at a road comes before a mountain lodge without one
+            var want = new[] { grand, frame, frame2, hotel, summit, far, lost };
             for (int i = 0; i < want.Length; i++)
                 for (int j = 0; j < want.Length; j++)
                     check(W.CarriesBefore(want[i], want[j]) == i < j, "W-9 the lodge that carries the attraction: " + i + " before " + j, "");
@@ -188,6 +204,102 @@ namespace ResortBatch
             int held = sale.IndexOf("res.Held++", StringComparison.Ordinal), hour = sale.IndexOf("SkiPassRules.HourCome(hh.Index", StringComparison.Ordinal);
             check(held > 0 && hour > held && sale.Contains("sold.m_Sign == Sign"), "W-11 every run counts all of the area's passes in force, whatever their buy hour", "");
             check(!File.ReadAllText(Path.Combine(dir, "SaveLayouts.cs")).Contains("Worth"), "W-11 nothing new in a save", "");
+            string score = File.ReadAllText(Path.Combine(dir, "SkiResortAttractivenessSystem.cs"));
+            check(score.Contains("Reachable = info.HasRoad && (info.Merged || def == null || ") && score.Contains("                                Slopeside(info.Lodge, slotIndex, slot),"), "W-9 the carrying lodge has a road of its own, merged or not, and stands near the runs", "");
+            check(score.Contains("SkiResortScore.Compute(input, m_PresaleRuns, m_PresaleLifts, null)"), "W-14 the fully open score reads the lifts as powered", "");
+            string gate = File.ReadAllText(Path.Combine(dir, "SkiLiftTicketSystem.cs")), days = File.ReadAllText(Path.Combine(dir, "SkiDaySystem.cs"));
+            check(gate.Contains("RunStateKnown = (byte)(known && ap.WorthKnown ? 1 : 0)") && gate.Contains("bool open = ap.WorthKnown && AreaGateNow(") &&
+                  days.Contains("(v.WriteHeld || !areaPrice.WorthKnown)"), "W-15 no guest meets the price before the worth is known", "");
+            check(prices.Contains("Demand(ap.SalePrice, ap.PassTicket, ap.ValueLeft)") && gate.Contains("DestShare(PassShare, ap.R.Plan.Early, ap.PassTicket,") &&
+                  sale.Contains("PassLimit(h.Room, ap.LimitDemand)") && sale.Contains("PassLimit(inputs.Room, ap.LimitDemand)") && !sale.Contains(".Room, ap.Demand)"),
+                  "W-12 the sale, the limit and the destination pass read the counted ticket", "");
+        }
+
+        /// <summary>A pass counts the ticket only up to the one that earns the most from ski days, so a ticket nobody pays sells no pass more.</summary>
+        private static void PassTicketRule(Func<bool, string, string, bool> check)
+        {
+            foreach (var (tol, worth, want) in new[] { (0, 1.0, 120), (40, 1.0, 140), (20, 1.5, 190), (40, 1.88, 246), (40, 2.0, 260) })
+            {
+                check(W.BestTicket(tol, worth) == want, "W-12 the best ticket at a worth of " + S(worth) + ", tolerance " + tol, "got " + W.BestTicket(tol, worth));
+                double top = Enumerable.Range(0, D.PriceMax + 1).Max(p => p * D.PriceFactor(p, tol, worth));
+                check(want * D.PriceFactor(want, tol, worth) >= top - 0.5, "W-12 no ticket earns more than " + want, S(top));
+                check(W.PassTicket(want, tol, worth) == want && W.PassTicket(want - 25, tol, worth) == want - 25 && W.PassTicket(400, tol, worth) == want && W.PassTicket(0, tol, worth) == 0,
+                      "W-12 a ticket counts up to " + want, "");
+                // The trick: a ticket of 400 for the sale, lowered to the best one for the winter
+                long Sold(int judged) => Enumerable.Range(1, SkiMoneyRules.PassPriceMax / 20).Select(i => i * 20).Max(p => (long)(p * 6300.0 * SkiMoneyRules.PassFactor(p, judged)));
+                check(Sold(W.PassTicket(400, tol, worth)) == Sold(W.PassTicket(want, tol, worth)), "W-12 a dear ticket for the sale earns nothing more at a worth of " + S(worth), "");
+                check(Sold(W.JudgedTicket(400, worth)) > Sold(want) * 1.3, "W-12 (the rule before paid it more than 30 %)", "");
+                double fee = D.PriceFactor(100, tol, worth);
+                check(SkiPassRules.DestShare(100, 1600, W.PassTicket(400, tol, worth), fee) == SkiPassRules.DestShare(100, 1600, want, fee), "W-12 the same for the destination pass", "");
+            }
+        }
+
+        /// <summary>Within one sale the limit moves only when the area changes. A price step, a ticket cut or a shorter winter puts off buyers,
+        /// and it closes no sale that has room.</summary>
+        private static void OneSale(Func<bool, string, string, bool> check)
+        {
+            const int room = 634, early = 400;
+            int best = W.BestTicket(0, 1.0);
+            int LimitAt(int ticket) => SkiPassRules.PassLimit(room, SkiPassRules.LimitDemand(early, ticket, best));
+            check(LimitAt(100) == room && LimitAt(60) == room && LimitAt(200) == room, "W-13 the ticket does not move the limit", "got " + LimitAt(60));
+            check(LimitAt(0) == 0, "W-13 no limit to sell with lift tickets off", "");
+            int stepped = SkiPassRules.SteppedPrice(early);
+            int before = SkiPassRules.PassLimit(room, SkiPassPlanRules.Demand(stepped, 100, 0.6));
+            check(before < 500 && SkiPassRules.PassesLeft(before, 500) == 0 && SkiPassRules.PassesLeft(LimitAt(100), 500) == 134,
+                  "W-13 the default +15 % step in the winter: 134 left to sell (the rule before had closed the sale)", "before " + before);
+            check(SkiPassPlanRules.Demand(stepped, 100, 0.6) < SkiPassPlanRules.Demand(early, 100, 1.0), "W-13 the step still puts buyers off", "");
+            check(SkiPassRules.PassLimit(room, SkiPassRules.LimitDemand(960, 120, 120)) == room / 2, "W-13 a dear early price still lowers the limit", "");
+        }
+
+        /// <summary>A lift without power counts as standing in the fully open score.</summary>
+        private static void PowerCut(Func<bool, string, string, bool> check)
+        {
+            LiftServedRule.Lift At(LiftPower power) => new LiftServedRule.Lift
+            {
+                Id = new EntityRef { Index = 7, Version = 1 }, Complete = true, Power = power, TopY = 900f, FirstChord = 0, ChordCount = 1, TopXZ = new float2(0f, 1000f),
+            };
+            var chords = new List<LiftServedRule.Chord> { new LiftServedRule.Chord { A = new float2(0f, 0f), B = new float2(0f, 1000f) } };
+            var tops = new List<float3> { new float3(20f, 880f, 990f) };
+            bool Served(List<LiftServedRule.Lift> lifts) => LiftServedRule.ServingLift(tops[0], lifts, chords, out _) >= 0;
+            var full = new List<LiftServedRule.Lift>();
+            foreach (LiftPower cut in new[] { LiftPower.NoPower, LiftPower.Pending })
+            {
+                var live = new List<LiftServedRule.Lift> { At(cut) };
+                check(!Served(live) && LiftServedRule.AllPowered(live, full) && Served(full) && live[0].Power == cut, "W-14 a lift with " + cut + " still serves its trail in the fully open score", "");
+            }
+            check(!LiftServedRule.AllPowered(new List<LiftServedRule.Lift> { At(LiftPower.Powered) }, full) && full.Count == 1, "W-14 nothing to work out with power everywhere", "");
+            var half = At(LiftPower.NoPower);
+            half.Complete = false;
+            check(!LiftServedRule.AllPowered(new List<LiftServedRule.Lift> { half }, full) && !Served(full), "W-14 an unfinished lift stays out", "");
+
+            var settings = new SkiResortScore.ScoreSettings { K = 60, BackcountryPercent = 50, SnowGating = false };
+            int Attraction(List<SkiResortScore.RunInput> runs, List<SkiResortScore.LiftInput> lifts) => SkiResortScore.Compute(new SkiResortScore.AreaInput
+            {
+                ActiveLodges = 1, Efficiency = 1.0, Settings = settings, Lodges = new List<SkiResortScore.LodgeInput> { new SkiResortScore.LodgeInput { LodgeIndex = 0 } },
+            }, runs, lifts, null).Attraction;
+            var run = new SkiResortScore.RunInput { State = SkiResortScore.BandState.Rated, Band = 2, AreaM2 = 60000, Served = true, OpenFactor = 1, TopM = 900, BottomM = 500, Patrolled = true };
+            var lift = new SkiResortScore.LiftInput { Complete = true, Powered = true };
+            var cutRun = run;
+            cutRun.Served = cutRun.Patrolled = false;
+            var cutLift = new SkiResortScore.LiftInput { Complete = true, Powered = false, SeasonHeld = true, PlayerClosed = true };
+            int whole = Attraction(new List<SkiResortScore.RunInput> { run }, new List<SkiResortScore.LiftInput> { lift });
+            int dark = Attraction(new List<SkiResortScore.RunInput> { cutRun }, new List<SkiResortScore.LiftInput> { cutLift });
+            int asOpen = Attraction(new List<SkiResortScore.RunInput> { SkiResortScore.AsIfOpen(cutRun, true, true) }, new List<SkiResortScore.LiftInput> { SkiResortScore.AsIfOpen(cutLift) });
+            check(whole > dark && asOpen == whole, "W-14 a power cut and a closed patrol hut leave the fully open attraction where it was", whole + ", cut " + dark + ", as if open " + asOpen);
+            check(Attraction(new List<SkiResortScore.RunInput> { SkiResortScore.AsIfOpen(cutRun, false, false) }, new List<SkiResortScore.LiftInput> { SkiResortScore.AsIfOpen(cutLift) }) < whole,
+                  "W-14 a trail no lift reaches stays out", "");
+            check(!SkiResortScore.AsIfOpen(new SkiResortScore.LiftInput { Complete = false }).Complete, "W-14 an unfinished lift stays unfinished", "");
+        }
+
+        /// <summary>Until the score is ready after a load, the ticket reads as accepted as 200 is at a worth of 1.</summary>
+        private static void NotReadyYet(Func<bool, string, string, bool> check)
+        {
+            check(W.UnknownWorth(100) == 1.0 && W.UnknownWorth(200) == 1.0 && Near(W.UnknownWorth(246), 1.23) && W.UnknownWorth(400) == 2.0 && W.UnknownWorth(0) == 1.0, "W-15 the worth before the first score", "");
+            bool judged = true;
+            for (int t = 0; t <= D.PriceMax; t += 5)
+                judged &= W.JudgedTicket(t, W.UnknownWorth(t)) == t;
+            check(judged, "W-15 the whole ticket counts until then", "");
+            check(SkiMoneyRules.TicketGateOf(246, 1f, false, 5) == SkiMoneyRules.TicketGate.NotKnownYet, "W-15 the gate sells and turns away nobody until then", "");
         }
     }
 }
