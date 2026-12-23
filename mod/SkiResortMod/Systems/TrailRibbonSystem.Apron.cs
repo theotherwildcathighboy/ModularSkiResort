@@ -147,6 +147,7 @@ namespace SkiResortMod.Systems
         private sealed class Apron
         {
             public Entity Trail;
+            public long Id;
             public int End;
             public GameObject Go;
             public Mesh Mesh;
@@ -156,12 +157,16 @@ namespace SkiResortMod.Systems
             public int Triangles;
         }
 
-        /// <summary>A trail end that runs out: the trail, the end (0 its first point), the station and the end's base key.</summary>
+        /// <summary>A groomed sheet from a trail to a station: a trail end that runs out (End 0 or 1), or a station's patch from the
+        /// trail's spine at Arc (End PatchEnd).</summary>
         private struct ApronCand
         {
             public Entity Trail;
+            public long Id;
             public int End;
             public float2 Station;
+            public float Arc;
+            public StationGround Ground;
         }
 
         /// <summary>An apron check in flight: the gather job, then (the key moved) the layout and the drape.</summary>
@@ -208,7 +213,10 @@ namespace SkiResortMod.Systems
         private string ApronStatus => $"{m_Aprons.Count} base runout(s) of {m_ApronCands.Count} trail end(s) near a station, {m_ApronBuilt} build(s), " +
                                       $"{m_ApronSkipped} check(s) unchanged, slowest runout stage {m_ApronStageMax:F1} ms";
 
+        private const int PatchEnd = 2;
         private static long ApronId(Entity e, int end) => (long)e.Index * 2 + end;
+        private static long PatchId(float2 station) => -1L - (((long)math.round(station.x * 2f) << 32) + (uint)(int)math.round(station.y * 2f) & long.MaxValue);
+        private readonly List<StationGround> m_ApronGrounds = new List<StationGround>(32);
 
         private bool m_ApronsOff;
 
@@ -300,10 +308,12 @@ namespace SkiResortMod.Systems
                         int pick = BaseApronRules.PickStation(ends[end], outward, st, isBottom ? BaseApronRules.BaseReachM : BaseApronRules.TopReachM, StationClearM);
                         if (pick < 0)
                             continue;
-                        m_ApronCands.Add(new ApronCand { Trail = t.Entity, End = end, Station = st[pick] });
-                        keep[ApronId(t.Entity, end)] = t.Entity;
+                        long id = ApronId(t.Entity, end);
+                        m_ApronCands.Add(new ApronCand { Trail = t.Entity, Id = id, End = end, Station = st[pick] });
+                        keep[id] = t.Entity;
                     }
                 }
+                AddStationPatches(trails, keep);
             }
             var gone = new List<long>();
             foreach (KeyValuePair<long, Apron> kv in m_Aprons)
@@ -315,6 +325,63 @@ namespace SkiResortMod.Systems
                 m_Aprons.Remove(id);
             }
             LogAprons();
+        }
+
+        /// <summary>Each station with no runout of its own that a groomed trail connects to (StationGroundRules.Links, the riders'
+        /// reach) takes one patch from the nearest such trail. A station with no groomed trail stays as the game shows it.</summary>
+        private void AddStationPatches(IReadOnlyList<TrailSystem.Entry> trails, Dictionary<long, Entity> keep)
+        {
+            m_Trails.LiftStationGrounds(m_ApronGrounds);
+            var shapes = new List<(TrailSystem.Entry t, int bottom, float bottomY)>();
+            var ends = new float2[2];
+            foreach (TrailSystem.Entry t in trails)
+            {
+                if (t.Trail.m_Kind == TrailRules.TrailBowl || t.Shape == null || t.Shape.Count < 2 || !m_Ribbons.TryGetValue(t.Entity, out Ribbon r) || r.Mesh == null
+                    || NaturalLook(t.Entity, t.Trail.m_Kind) != TrailRibbonRules.NaturalSheet)
+                    continue;
+                ends[0] = t.Shape.Pos[0];
+                ends[1] = t.Shape.Pos[t.Shape.Count - 1];
+                float[] h = m_Trails.HeightsAt(ends);
+                BaseApronRules.Ends(h[0], h[1], out int bottom, out _);
+                shapes.Add((t, bottom, h[bottom]));
+            }
+            var one = new float2[1];
+            Func<float2, float> heightAt = q =>
+            {
+                one[0] = q;
+                return m_Trails.HeightsAt(one)[0];
+            };
+            foreach (StationGround st in m_ApronGrounds)
+            {
+                bool served = false;
+                foreach (ApronCand c in m_ApronCands)
+                    served |= math.distancesq(c.Station, st.Origin) < 1f;
+                if (served)
+                    continue;
+                float best = float.MaxValue, bestArc = 0f;
+                TrailSystem.Entry trail = default;
+                foreach (var s in shapes)
+                {
+                    bool noNearerBase = true;
+                    float2 low = s.t.Shape.Pos[s.bottom == 1 ? s.t.Shape.Count - 1 : 0];
+                    foreach (float2 b in m_ApronBottoms)
+                        noNearerBase &= math.distance(low, b) > SkiCarrierRules.BottomReachM;
+                    if (StationGroundRules.Links(st, s.t.Shape, s.t.Trail.m_Kind, s.bottom, s.bottomY, noNearerBase, heightAt, out float arc, out float d) && d < best)
+                    {
+                        best = d;
+                        bestArc = arc;
+                        trail = s.t;
+                    }
+                }
+                if (trail.Shape == null || StationGroundRules.Covered(st, trail.Shape, bestArc, best))
+                    continue;
+                TrailShape way = StationGroundRules.Patch(trail.Shape, bestArc, st);
+                if (!StationGroundRules.Groomable(way, m_Trails.HeightsAt(way.Pos)))
+                    continue;
+                long id = PatchId(st.Origin);
+                m_ApronCands.Add(new ApronCand { Trail = trail.Entity, Id = id, End = PatchEnd, Station = st.Origin, Arc = bestArc, Ground = st });
+                keep[id] = trail.Entity;
+            }
         }
 
         /// <summary>The base key of a runout: what it is laid from besides the obstacles (its trail's shape, look, shown share, melt and
@@ -329,6 +396,7 @@ namespace SkiResortMod.Systems
                 h = h * 31 + (int)math.round(r.Melt * 1000f);
                 h = h * 31 + (int)r.TerrainSig;
                 h = h * 31 + c.End;
+                h = h * 31 + (int)math.round(c.Arc);
                 h = h * 31 + (int)math.round(c.Station.x * 4f);
                 h = h * 31 + (int)math.round(c.Station.y * 4f);
                 return h;
@@ -348,7 +416,7 @@ namespace SkiResortMod.Systems
                 if (!m_Ribbons.TryGetValue(c.Trail, out Ribbon r) || r.Mesh == null)
                     continue;
                 int k = ApronBaseKey(c, r);
-                if (!m_Aprons.TryGetValue(ApronId(c.Trail, c.End), out Apron a) || a.BaseKey != k)
+                if (!m_Aprons.TryGetValue(c.Id, out Apron a) || a.BaseKey != k)
                 {
                     pick = i;
                     baseKey = k;
@@ -374,7 +442,8 @@ namespace SkiResortMod.Systems
                 return;
             long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
             TrailShape shape = m_Trails.ShapeOf(cand.Trail);
-            TrailShape runout = BaseApronRules.Runout(shape, cand.End, cand.Station, StationClearM, out _);
+            TrailShape runout = cand.End == PatchEnd ? StationGroundRules.Patch(shape, cand.Arc, cand.Ground)
+                : BaseApronRules.Runout(shape, cand.End, cand.Station, StationClearM, out _);
             if (runout == null)
                 return;
             Ribbon rib = m_Ribbons[cand.Trail];
@@ -382,7 +451,7 @@ namespace SkiResortMod.Systems
             SkiTrail trail = EntityManager.GetComponentData<SkiTrail>(cand.Trail);
             float len = LengthOf(shape);
             RibbonSegment seg = TrailRibbonRules.SegmentAt(TrailRibbonRules.SegmentTable(model), model != null ? model.StepM : 0f,
-                                                           cand.End == 1 ? len : 0f, GroomedDefault(trail.m_Kind));
+                                                           cand.End == PatchEnd ? cand.Arc : cand.End == 1 ? len : 0f, GroomedDefault(trail.m_Kind));
             m_SigScratch.Clear();
             TrailRibbonRules.SignaturePoints(runout, m_SigScratch);
             float2 lo = new float2(float.MaxValue), hi = new float2(float.MinValue);
@@ -402,7 +471,7 @@ namespace SkiResortMod.Systems
                 Cand = cand, BaseKey = baseKey, Generation = m_Generation, Runout = runout, SigXz = m_SigScratch.ToArray(),
                 Seg = BaseApronRules.SegmentOf(seg), Show = ShowOf(cand.Trail), Melt = rib.Melt, T0 = t0,
             };
-            m_Aprons.TryGetValue(ApronId(cand.Trail, cand.End), out w.A);
+            m_Aprons.TryGetValue(cand.Id, out w.A);
             w.GXz = new NativeArray<float2>(w.SigXz, Allocator.TempJob);
             w.GY = new NativeArray<float>(w.SigXz.Length, Allocator.TempJob);
             w.Boxes = new NativeList<float4>(64, Allocator.TempJob);
@@ -463,6 +532,9 @@ namespace SkiResortMod.Systems
                 }
                 for (int i = 0; i < w.Circles.Length; i++)
                     clip.AddCircle(w.Circles[i].xy, w.Circles[i].z, w.Circles[i].w > 0.5f);
+                m_Trails.LiftStationGrounds(m_ApronGrounds);
+                foreach (StationGround g in m_ApronGrounds)
+                    clip.AddBox(g.Center, g.AxisX, g.Half, 0f, false);   // floors, pads and walls stay free
                 sigCount = w.GY.Length;
                 sig = TrailRibbonRules.TerrainSignature(w.GY.ToArray(), 0, sigCount);
             }
@@ -486,11 +558,13 @@ namespace SkiResortMod.Systems
                 return;
             }
             TrailShape shape = m_Trails.ShapeOf(w.Cand.Trail);
-            TrailShape runout = BaseApronRules.Plan(shape, w.Cand.End, w.Cand.Station, StationClearM, clip, out _, out bool cut);
+            bool cut;
+            TrailShape runout = w.Cand.End == PatchEnd ? StationGroundRules.PlanPatch(shape, w.Cand.Arc, w.Cand.Ground, clip, out cut)
+                : BaseApronRules.Plan(shape, w.Cand.End, w.Cand.Station, StationClearM, clip, out _, out cut);
             if (a == null)
             {
-                a = new Apron { Trail = w.Cand.Trail, End = w.Cand.End };
-                m_Aprons[ApronId(w.Cand.Trail, w.Cand.End)] = a;
+                a = new Apron { Trail = w.Cand.Trail, Id = w.Cand.Id, End = w.Cand.End };
+                m_Aprons[w.Cand.Id] = a;
                 w.A = a;
             }
             a.BaseKey = w.BaseKey;
@@ -503,7 +577,7 @@ namespace SkiResortMod.Systems
                 m_ApronWork = null;
                 return;
             }
-            float3[] keep = ApronKeepClear(runout);
+            float3[] keep = Array.Empty<float3>();
             RibbonSegment seg = w.Seg;
             float show = w.Show, melt = w.Melt;
             uint seed = BaseApronRules.SeedOf(w.Cand.Trail.Index, w.Cand.End);
@@ -529,17 +603,6 @@ namespace SkiResortMod.Systems
                 }),
             };
             w.KeyMs = SkiFrameCost.Ms(t0);
-        }
-
-        /// <summary>The station rings the runout passes (TrailRules.Hits, as a trail's own ribbon).</summary>
-        private float3[] ApronKeepClear(TrailShape runout)
-        {
-            var keep = new List<float3>();
-            foreach (List<float2> list in new[] { m_ApronTops, m_ApronBottoms })
-                foreach (float2 p in list)
-                    if (TrailRules.Hits(runout, p, StationClearM, out _))
-                        keep.Add(new float3(p, StationClearM));
-            return keep.ToArray();
         }
 
         /// <summary>The layout is done: the drape jobs, registered as a CPU height reader.</summary>
@@ -579,7 +642,7 @@ namespace SkiResortMod.Systems
             {
                 p.Job.Complete();
                 Apron a = w.A;
-                if (p.Generation != m_Generation || a == null || !m_Trails.IsLiveTrail(a.Trail) || !m_Aprons.TryGetValue(ApronId(a.Trail, a.End), out Apron now) || now != a)
+                if (p.Generation != m_Generation || a == null || !m_Trails.IsLiveTrail(a.Trail) || !m_Aprons.TryGetValue(a.Id, out Apron now) || now != a)
                     return;
                 Mesh mesh = UploadMesh(p, "SkiTrailApron " + SkiLog.Ent(a.Trail) + " end " + a.End, out int triCount);
                 EnsureMaterials();
@@ -629,7 +692,7 @@ namespace SkiResortMod.Systems
                 return;
             m_ApronsLogged = drawn;
             m_LastApronLog = now;
-            Mod.Log.Info($"{Tag} [apron] {drawn} base runout(s) drawn, {m_ApronCands.Count} trail end(s) within reach of {m_ApronStations} lift station(s) " +
+            Mod.Log.Info($"{Tag} [apron] {drawn} base runout(s) and station patch(es) drawn, {m_ApronCands.Count} within reach of {m_ApronStations} lift station(s) " +
                          $"(base {BaseApronRules.BaseReachM:F0} m, top {BaseApronRules.TopReachM:F0} m); runtime meshes, never saved");
         }
 

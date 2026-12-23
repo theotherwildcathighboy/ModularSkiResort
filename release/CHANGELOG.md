@@ -77,6 +77,7 @@ Notes...
 - When a long thaw closes every trail, lodges stay open with half their staff. All staff return an hour after a trail opens.
 
 **Trails and lifts:**
+- The groomed snow of a trail now runs on to the lift stations it connects to, right up to their walls, as if a snowcat had groomed the loading and unloading areas.
 - Every trail opens with 50 cm of snow. Until now a trail with snow guns needed 91 cm.
 - The Connect button now works on cat tracks. It joins the end of a cat track to a trail or another cat track nearby and levels the ground between them.
 - A cat track supplies every lodge of the base area it reaches. It no longer has to end right beside the lodge.

@@ -46,7 +46,6 @@ namespace SkiResortMod.Systems
         internal const string SkisPrefabName = "SkiSkierSkis", SkisCarryPrefabName = "SkiSkierSkisCarry", BoardPrefabName = "SkiSkierBoard", PolesPrefabName = "SkiSkierPoles";
 
         private const float NearEndM = 45f;           // decide the bottom this far before the run's end (the slow-down ramp is RampM)
-        private const float EntryAboveStationM = 15f; // a run start higher than the top station plus this is not reachable from it
         private const int AdoptWaitFrames = 1800;     // the catalog's first rebuild and the spines of a load: thirty seconds at most
         private const int CostSamples = 600;
         private const int SummaryEveryFrames = 4096;
@@ -140,7 +139,7 @@ namespace SkiResortMod.Systems
             [ReadOnly] public NativeArray<float> RibbonDepth;         // per spine sample: the trail's snow depth, m (SkiCarrierSystem.Ribbon.cs)
             [ReadOnly] public NativeArray<RibbonSlice> RibbonSlices;  // per slice
             public float RibbonStep;                                  // SkierRibbonRules.MaxRateMps x DtS
-            [ReadOnly] public NativeArray<float2> KeepStations;       // the lift stations in plan: the ribbon's keep-clear holes
+            [ReadOnly] public NativeArray<StationGround> KeepStations;   // the stations' solid ground: the ribbon's holes
             [ReadOnly] public TerrainHeightData Heights;
             [ReadOnly] public EntityStorageInfoLookup Exists;
             [ReadOnly] public ComponentLookup<Deleted> Deleteds;
@@ -355,13 +354,13 @@ namespace SkiResortMod.Systems
                 return math.max(lane, glide);
             }
 
-            /// <summary>The distance from plan point <paramref name="at"/> to the nearest lift station's keep-clear rim
-            /// (TrailRibbonSystem.StationClearM), m; negative inside, a large value with no station.</summary>
+            /// <summary>The distance from plan point <paramref name="at"/> to the nearest lift station's solid ground (StationGround),
+            /// m; negative inside, a large value with no station.</summary>
             private float KeepDistance(float2 at)
             {
                 float d = 1e6f;
                 for (int i = 0; i < KeepStations.Length; i++)
-                    d = math.min(d, math.distance(at, KeepStations[i]) - TrailRibbonSystem.StationClearM);
+                    d = math.min(d, KeepStations[i].Distance(at));
                 return d;
             }
 
@@ -533,7 +532,7 @@ namespace SkiResortMod.Systems
             CreateClear();
             m_RibbonDepth = new NativeList<float>(4096, Allocator.Persistent);
             m_RibbonSlices = new NativeList<RibbonSlice>(64, Allocator.Persistent);
-            m_KeepStations = new NativeList<float2>(32, Allocator.Persistent);
+            m_KeepStations = new NativeList<StationGround>(32, Allocator.Persistent);
             m_Allocated = true;
             Mod.Log.Info($"{nameof(SkiCarrierSystem)} created");
         }
@@ -1586,7 +1585,7 @@ namespace SkiResortMod.Systems
             if (heights.isCreated)
             {
                 sp.U.Sample(s, out float2 p, out _, out _);
-                if (TerrainUtils.SampleHeight(ref heights, new float3(p.x, 0f, p.y)) > top.y + EntryAboveStationM)
+                if (TerrainUtils.SampleHeight(ref heights, new float3(p.x, 0f, p.y)) > top.y + SkiCarrierRules.EntryAboveStationM)
                     return false;
             }
             return true;
