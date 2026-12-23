@@ -126,23 +126,22 @@ namespace SkiResortMod.Systems
             m_Next.BoxSize = boxSize;
             m_Next.Hash = HashOf(m_Next);
             m_Open = true;
-            if (!m_HasNow || m_Now.Area != m_Next.Area)
-            {
-                // another ski area: its pictures are painted anew, and none of the last one's is shown for it
-                m_WantArea = WholeId;
-                m_Shown = null;
-                m_Map = null;
-                force = true;
-                Revision++;
-            }
-            else if (!force && m_Now.Hash == m_Next.Hash)
+            bool other = !m_HasNow || m_Now.Area != m_Next.Area;
+            if (!other && !force && m_Now.Hash == m_Next.Hash)
                 return;
             m_Epoch += force ? 1 : 0;
-            m_AtOnce |= force || m_Now.BoxSize != boxSize || !m_Now.BoxMin.Equals(boxMin);
+            m_AtOnce |= other || force || m_Now.BoxSize != boxSize || !m_Now.BoxMin.Equals(boxMin);
             m_NowFrame = UnityEngine.Time.frameCount + DebounceFrames;
             m_Now.CopyFrom(m_Next);
             m_NowGeo = GeoKey(m_Now);
             m_HasNow = true;
+            if (!other)
+                return;
+            // another ski area: its own picture from before, else none (never the last area's)
+            m_WantArea = WholeId;
+            m_Map = null;
+            m_Shown = SlotOf(WholeId);
+            Revision++;
         }
 
         /// <summary>Shows an area, or the whole mountain (WholeId); painted when there is no picture of it yet.</summary>
@@ -341,6 +340,7 @@ namespace SkiResortMod.Systems
         private void Begin(long hash)
         {
             m_AtOnce = false;
+            long t0 = Stopwatch.GetTimestamp();
             var input = new Input();
             input.CopyFrom(m_Now);
             m_Splits.TryGetValue(m_Now.Area, out PanoramaSplit kept);
@@ -357,6 +357,7 @@ namespace SkiResortMod.Systems
             m_HRow = 0;
             m_HUploadMs = 0.0;
             m_HStep = HStep.Texture;
+            x.Main("buffers", t0);
             Revision++;
         }
 
@@ -396,6 +397,7 @@ namespace SkiResortMod.Systems
                 case HStep.Prefabs:
                     if (!m_PrefabsRead)
                         ReadPrefabs();   // once per load
+                    x.Main("prefabs", t0);
                     m_HStep = HStep.Front;
                     return;
                 case HStep.Front:

@@ -210,6 +210,7 @@ namespace SkiResortMod.Systems
             SheetJob sheet = m_XSheet;
             ExportOrder o = sheet.Order;
             bool band = sheet.Size.Band;
+            long t0 = Stopwatch.GetTimestamp();
             int w = PrintSheet.MainW(sheet.Layout, sheet.Areas.Count, sheet.Size.W);
             XWork x = NewPicture(band ? "poster" : o.Choice == PosterRules.SizePoster ? "large picture" : "screen picture", m_XInput, GeoKey(m_XInput), m_XEdits, m_XSplit, WholeId, w, sheet.Size.PaintH);
             x.Labels = o.Labels;
@@ -217,6 +218,7 @@ namespace SkiResortMod.Systems
             x.PlateAlways = !band;
             if (band)
                 x.Keep = (work, taken) => KeepOnSheet(work, taken, sheet);
+            x.Main("buffers", t0);
             m_XW = x;
             m_XStep = XStep.Front;
         }
