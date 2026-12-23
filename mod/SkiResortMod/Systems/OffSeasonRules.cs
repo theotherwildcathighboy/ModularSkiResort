@@ -2,7 +2,7 @@
 // Off-season (Step): no open run counted for HoldToOffFrames, back one HoldToOnFrames after a run counts. An area that has opened stays in
 // season until the calendar's open season ends (StaysInSeason): a thaw closes the trails, never the resort. No score yet: in season.
 // Half staff (HalfJobs) for lodges and the school while off-season, and while an area in season waits for snow for HoldToOffFrames.
-// Patrol stays full (rescue is a year-round job). Staff is halved, upkeep is not.
+// Staff is halved, upkeep is not. An open ski patrol keeps all its staff.
 // Closing: vanilla's Inactive (upkeep x0.1, no wages). CloseActionOf for lodges and the school, ServiceActionOf for the bus depot, the
 // grooming sheds and the pump houses.
 // Engine notes: EngineNotes/OffSeasonRules.md
@@ -123,7 +123,7 @@ namespace SkiResortMod.Systems
             return awaitsFirstObservation || observedThisPoll;
         }
 
-        /// <summary>Lodges and the ski school are seasonal. Patrol and everything else keep their staff all year</summary>
+        /// <summary>Lodges and the ski school go to half staff. A ski patrol has all its staff while it is open.</summary>
         public static bool IsSeasonal(bool lodge, bool school)
         {
             return lodge || school;
@@ -178,13 +178,39 @@ namespace SkiResortMod.Systems
             return CloseActionOf(enabled, linked, areaKnown, areaOff, closeDue, inactive, closedByResort);
         }
 
-        /// <summary>The resort's buildings that close off-season. A ski patrol keeps its staff all year and is none of them (None).</summary>
-        public enum CloseKind : byte { None = 0, Lodge = 1, School = 2, Depot = 3, GroomingShed = 4, PumpHouse = 5 }
+        /// <summary>The resort's buildings that close off-season.</summary>
+        public enum CloseKind : byte { None = 0, Lodge = 1, School = 2, Depot = 3, GroomingShed = 4, PumpHouse = 5, Patrol = 6 }
 
         /// <summary>The calendar months in which a building may have work with no trail open: the snow guns' season for a pump house, that
-        /// one or the open season for a grooming shed (it grooms the snow before the first trail opens). Never for the others.</summary>
+        /// one or the open season for a grooming shed (it grooms the snow before the first trail opens) and for a ski patrol. Never for
+        /// the others.</summary>
         public static bool WorkSeason(CloseKind kind, bool gunSeason, bool openSeason) =>
-            kind == CloseKind.PumpHouse ? gunSeason : kind == CloseKind.GroomingShed && (gunSeason || openSeason);
+            kind == CloseKind.PumpHouse ? gunSeason : (kind == CloseKind.GroomingShed || kind == CloseKind.Patrol) && (gunSeason || openSeason);
+
+        /// <summary>The avalanche danger that opens a ski patrol: Moderate, one word under the danger of the morning control
+        /// (AvalancheRules.ControlAt). The danger needs hours from one to the other, so the patrol covers the trails in time.</summary>
+        public const int PatrolDangerWord = 1;
+
+        /// <summary>The avalanche danger alone asks for the patrol, in any month. <paramref name="dangerWord"/>: DangerLevel, -1 = not known
+        /// or hazards off.</summary>
+        public static bool PatrolDanger(int dangerWord) => dangerWord >= PatrolDangerWord;
+
+        /// <summary>A ski patrol that the resort closed has work before its area is back in season: the danger, a trail that is open now, or
+        /// in the work season a trail with snow enough for a groomer. No part of it waits for the patrol, so a closed patrol never keeps
+        /// itself closed.</summary>
+        public static bool PatrolWork(bool workSeason, int dangerWord, bool openTrail, bool snowOnTrail) =>
+            PatrolDanger(dangerWord) || openTrail || (workSeason && snowOnTrail);
+
+        /// <summary>The close of one ski patrol waits while the danger or an open trail asks for it (<paramref name="urgent"/>), then comes
+        /// once. <paramref name="held"/>: this patrol has such a close. The caller also sets it for a patrol that opens outside the work
+        /// season: a storm in summer opens it for the time of the danger only.</summary>
+        /// <returns>The close is due now.</returns>
+        public static bool PatrolCloseDue(bool due, bool urgent, ref bool held)
+        {
+            due |= held;
+            held = due && urgent;
+            return due && !urgent;
+        }
 
         /// <summary>Whether one kind of building of an area rests (RestDue).</summary>
         public struct RestState
@@ -192,7 +218,7 @@ namespace SkiResortMod.Systems
             public bool Known, Rests;
         }
 
-        /// <summary>A close is due for the depot, the sheds or the pump houses of an area: they just began to rest (the area is off-season
+        /// <summary>A close is due for the depot, the sheds, the pump houses or the patrols of an area: they just began to rest (the area is off-season
         /// outside WorkSeason). At the first look of a load it is due only if the save holds no building of the area that the resort closed
         /// (<paramref name="closedInSave"/>). If it holds one, this rest began before the save, and a building that is on was switched on by
         /// the player (or built since).</summary>
@@ -204,10 +230,11 @@ namespace SkiResortMod.Systems
             return due;
         }
 
-        /// <summary>CloseActionOf for the depot, a grooming shed and a pump house. <paramref name="workSeason"/>: WorkSeason, in which
-        /// nothing closes. <paramref name="work"/>: there is something to do now (snow guns want water, a trail has snow to groom): in
-        /// the work season it opens a building the resort closed, before the first trail opens. It stays open until the next rest
-        /// begins. <paramref name="servesTram"/>: the coach of an area whose tram takes summer sightseers.</summary>
+        /// <summary>CloseActionOf for the depot, a grooming shed, a pump house and a ski patrol. <paramref name="workSeason"/>: WorkSeason,
+        /// in which nothing closes (for a patrol also while the danger asks for it: PatrolDanger). <paramref name="work"/>: there is
+        /// something to do now (snow guns want water, a trail has snow to groom, PatrolWork): in the work season it opens a building the
+        /// resort closed, before the first trail opens. It stays open until the next rest begins. <paramref name="servesTram"/>: the coach
+        /// of an area whose tram takes summer sightseers.</summary>
         public static CloseAction ServiceActionOf(bool enabled, bool linked, bool areaKnown, bool areaOff, bool workSeason, bool work, bool closeDue,
             bool inactive, bool closedByResort, bool servesTram)
         {

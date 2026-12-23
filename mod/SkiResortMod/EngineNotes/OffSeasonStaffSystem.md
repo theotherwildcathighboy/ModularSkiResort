@@ -14,7 +14,7 @@ Decompile baseline `Game.dll` 1.6.0f1. The pure rules and the wage/upkeep reason
     the older builds closed the lodges on the off-season edge. No lodge closed by the resort and one switched on means it was in season.
   - Two cases give no answer or a wrong one. With closing turned off, the 12-hour rule's first look stands. An area whose only lodges serve
     a tram (never closed) reads as opened, and keeps its staff until that open season ends.
-- `SyncClosing` runs for each top-level lodge, school and bus depot, and for each grooming shed and pump house. The last two come from
+- `SyncClosing` runs for each top-level lodge, school, bus depot and patrol building, and for each grooming shed and pump house. The last two come from
   `SkiOperationsSystem.AppendUnits`: its last list, no scan. The building's kind gives the action. It is the same policy event with the same `CloseMarker` and the same
   option for all of them. Vanilla then bills a tenth of the building's upkeep, and `SkiOperationsSystem` a tenth of its bought units.
 - Per top-level lodge / school with its own `WorkProvider`: `m_MaxWorkers = OffSeasonRules.Target(prefab WorkplaceData.m_MaxWorkers,

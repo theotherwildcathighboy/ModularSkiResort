@@ -16,8 +16,8 @@
 //      (added at the first pass with the arm = that frame: old saves and new trails start at 0; the only structural change here).
 //   4. The reason a trail takes no skiers (AvalancheRules.ReasonOf) per trail in memory. Version moves when any reason changes or the
 //      switch flips. Readers: TrailRunSource (the catalog row's Open -> the carrier graph -> TopBlocksBoarding) and the catalog's rebuild
-//      signature. Nothing else: the score, the off-season, the staff and the billing never read a hazard (gate HZ-SEASON), so
-//      no recompute is ever requested here.
+//      signature. Nothing else: the score, the off-season, the staff and the billing never read a closure (gate HZ-SEASON), so
+//      no recompute is ever requested here. A patrol closed off-season opens on the danger word (DangerWordOf).
 //   Between hourly passes a cheap check reopens a controlled trail at its until frame (minute resolution: "open at about 09:20").
 //   5. Slides (SkiHazardSystem.Slide.cs): the roll window 05:00-07:00, the gates, the occupancy wait, debris on the runout, the
 //      lift debris close, vanilla Destruction of the buildings in the path (Natural disasters on, "Avalanches" on), the clear times.
@@ -898,6 +898,15 @@ namespace SkiResortMod.Systems
                 dangerCause = cause;
             if (m_AreaCoverage.TryGetValue(sign, out double c))
                 coveragePct = PatrolCoverageRules.Pct(c);
+        }
+
+        /// <summary>The area's danger word (DangerLevel) at the last hourly pass, -1 as AreaHub gives it. A ski patrol that the resort closed
+        /// off-season opens on it (OffSeasonRules.PatrolWork): the danger is known whether a patrol is there or not.</summary>
+        internal static int DangerWordOf(Entity sign)
+        {
+            int word = -1;
+            Current?.AreaHub(sign, out word, out _, out _);
+            return word;
         }
 
         /// <summary>The hub's read of one trail: its reason, the clock minute (0..1439) the closure ends (-1 none or unknown) and the danger

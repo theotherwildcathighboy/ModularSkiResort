@@ -16,7 +16,8 @@
 //                tie-break across a load (critique M6).
 //   HZ-OFF       "Mountain hazards" off reads the player's Close only, for every flag and reason.
 //   HZ-GATE      HazardRules.ReadyToPass (critique M1) and the boarding / loop inputs (critique M4).
-//   HZ-SEASON    the score, the off-season, the staff and the billing never read a hazard (critique M3): a source gate.
+//   HZ-SEASON    the score, the off-season, the staff and the billing never read a hazard (critique M3): a source gate. One read is
+//                allowed: the danger word that opens a closed patrol (PatrolSeasonTests).
 //   HZ-MONEY     r15: the hazard files never reach the feature editor or the money API (a hazard close never charges): a source gate.
 //   DB-1..DB-6   DestroyedRules. DB-SRC: every reader of our buildings still calls its rule (a source gate, so a refactor cannot drop one).
 // Not covered headless: SkiHazardSystem (ECS), the readers' ECS side (test slot 8 in T354A-REPORT).
@@ -813,6 +814,12 @@ namespace ResortBatch
                     int area = Count(code, "SkiHazardSystem.CutOffArea("), rev = Count(code, "SkiHazardSystem.CutOffRevision");
                     Check(area <= 1 && rev <= 1, "HZ-SEASON", $"SkiDaySystem.cs reads the cut-off at more than one site ({area} CutOffArea, {rev} CutOffRevision)");
                     code = code.Replace("SkiHazardSystem.CutOffArea(", "CUTOFF(").Replace("SkiHazardSystem.CutOffRevision", "CUTOFFREV");
+                }
+                if (file == "OffSeasonStaffSystem.cs")
+                {
+                    // the danger word opens a patrol that the resort closed: never a closure, and nothing but the patrol reads it
+                    Check(Count(code, "SkiHazardSystem.DangerWordOf(") == 1, "HZ-SEASON", "OffSeasonStaffSystem.cs reads the danger word at more or less than one site");
+                    code = code.Replace("SkiHazardSystem.DangerWordOf(", "DANGERWORD(");
                 }
                 foreach (string sym in s_HazardSymbols)
                     Check(Count(code, sym) == 0, "HZ-SEASON", file + " reads " + sym + ": a hazard closure must not reach the score, season, staff or billing");
