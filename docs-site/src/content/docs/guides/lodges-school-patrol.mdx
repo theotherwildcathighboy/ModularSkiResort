@@ -1,6 +1,6 @@
 ---
 title: Lodges, Ski School and Patrol
-description: Five lodge tiers, Ski School and ski patrol effects, and the road, parking and distance requirements for guest arrival.
+description: Five lodge tiers, base areas, Ski School and ski patrol effects, and the road, parking and distance requirements for guest arrival.
 ---
 
 import { Aside } from '@astrojs/starlight/components';
@@ -35,6 +35,15 @@ Guest entry point and skier room source. No lodge: attraction score **0**.
 
 <Shot src="base-area.jpg" label="A base area: a fixed-grip chairlift, the Ski School on graded terrain, and the Swanky Grand Lodge behind them." />
 
+## Base Areas
+
+Lodges, lift stations, the Welcome Sign and merged buildings of one ski area that stand within **250 m** of each other form a **base area**.
+
+- **Outline:** **125 m** around each of them. While the hub is open, the base areas of the ski area show on the ground with their names. The trail map shows the names too.
+- **Names:** *Main base*, *Summit* (at the top of the highest lift), *Mid-mountain* (**50 m** or more above the main base, no lift starts there), else by direction from the main base (*North base*). A second one of the same name gets a number. A single base station without a lodge has no name.
+- **Connected inside a base area:** a cat track that enters the outline reaches every lodge in it. Skiers walk to lunch between a lift station and a lodge up to **350 m** apart. A Mountain Hut or Swanky Summit Lodge counts as reached by a lift with its top station there.
+- **Not part of one:** the Ski Bus Depot, the Ski School, patrol buildings, grooming sheds and pump houses.
+
 ## Merged Buildings
 
 A park, landmark, signature or decor building of the city can be merged into the nearest ski area as a lodge tier,
@@ -60,8 +69,8 @@ without being rebuilt.
 
 Ski days send skiers to a lodge, so they need one. Any tier works if it meets the rules below. A lodge too far from the trails still counts toward attraction and gets tourists and residents on leisure, but no ski-day guests.
 
-- **Road access:** needs a road. Hub line: *Lodge or school: road required*. Exempt: Mountain Hut and Swanky Summit Lodge.
-- **Off-road A-Frame, Chalet or Grand:** a cat track that enters the lodge's base area (**125 m** around the lodge and around every lodge, station and Welcome Sign of that base) or comes within **25 m** of its lot. Its chain of cat tracks must reach a lodge with a road the same way, or the Ski Bus Depot of the same ski area. That replaces the road and city power, water, garbage and mail: no warnings, no utility fees. Its staff move to the job host (below). It gets no guests by road and no parking count. A broken chain keeps it supplied for one game hour, so a section can be redrawn. Off-road with no chain, it gets the game's power and water warnings. When its cat track stops short, the hub line reads *cat track stops short* and its tip gives the distance. The tip of the hub line *Lodge or school: road required* says which buildings a cat track can supply.
+- **Road access:** needs a road. Hub line: *Not connected: Chalet*. Exempt: Mountain Hut and Swanky Summit Lodge.
+- **Off-road A-Frame, Chalet or Grand:** a cat track that enters the lodge's [base area](#base-areas) or comes within **25 m** of its lot. Its chain of cat tracks must reach a lodge with a road the same way, or the Ski Bus Depot of the same ski area. That replaces the road and city power, water, garbage and mail: no warnings, no utility fees. Its staff move to the job host (below). It gets no guests by road and no parking count. A broken chain keeps it supplied for one game hour, so a section can be redrawn. Off-road with no chain, it has no power, water, sewage or garbage service, and one icon, *Lodge not connected*, stands above it. When its cat track stops short, the hub line reads *cat track stops short* and its tip gives the distance. The tip of the hub line *Not connected* says which buildings a cat track can supply.
 - **Services:** missing staff, power or water lower sign efficiency, and attraction with it. A lodge deactivated in its info panel counts **0**.
 - **Steep ground:** the A-Frame Day Lodge and the Swanky Grand Lodge level their lots. The other lodges, the Ski School and both patrol buildings keep the slope they stand on and are meant to be built into the hillside with the terrain tools or Move It. On very steep ground they sink, and the game can flag No Pedestrian Access. See [Ground and Slopes](/reference/buildings/#ground-and-slopes).
 - **Distance to trails:** ski-day guests only target a lodge within **800 m** of the ski area's trails or lift stations.
@@ -99,7 +108,7 @@ Two buildings: <Icon name="building-patrol-hut" alt="Ski Patrol Hut icon" /> **S
 - **Placement:** within the ski area radius of the Welcome Sign, near steep trails.
 - **Effect:** black and double-black trails within **1 km** score **15 %** more.
 - **Unserved trails:** within **1 km**, count at least **70 %** instead of **40 %**.
-- **Avalanche cover:** a Hut looks after **12 ha** of trail within **1 km**, an HQ **24 ha**. A covered trail opens late after morning avalanche control. An uncovered one closes while its danger is high and can slide. With any patrol building in the ski area, a slide's debris is cleared in **12** hours instead of **36**. Patrol also skis the open trails after closing. See [Hazards, Avalanches and Patrol](/guides/hazards/).
+- **Avalanche cover:** a Hut looks after **12 ha** of trail within **1 km**, an HQ **24 ha**. A covered trail opens late after morning avalanche control. An uncovered one closes while its danger is high and can slide. With any active patrol building in the ski area, a slide's debris is cleared sooner ([Sizes](/guides/hazards/#sizes)). Patrol also skis the open trails after closing. See [Hazards, Avalanches and Patrol](/guides/hazards/).
 
 ## Ski Bus Depot
 
