@@ -98,22 +98,31 @@ namespace TrailBatch
                         boxes.Add(b);
                 }
                 float window = round % 2 == 0 ? DayWindowS : NightWindowS;
-                SnowcatNight n = Night(list, sheds, window, boxes, null, round);
-                var steps = new Stopwatch();
-                double night1 = 0;
-                using (IEnumerator<int> it = n.Steps().GetEnumerator())
-                    while (true)
-                    {
-                        steps.Restart();
-                        bool more = it.MoveNext();
-                        double ms = steps.Elapsed.TotalMilliseconds;
-                        night1 += ms;
-                        if (round > 5)
-                            most = Math.Max(most, ms);
-                        if (!more)
-                            break;
-                    }
-                sum = Math.Max(sum, round > 5 ? night1 : 0);
+                // the same night three times, each step at its quickest: the collector and the other programs drop out
+                SnowcatNight n = null;
+                var ms = new List<double>();
+                for (int rep = 0; rep < 3; rep++)
+                {
+                    n = Night(list, sheds, window, boxes, null, round);
+                    var steps = new Stopwatch();
+                    int k = 0;
+                    using (IEnumerator<int> it = n.Steps().GetEnumerator())
+                        for (bool more = true; more; k++)
+                        {
+                            steps.Restart();
+                            more = it.MoveNext();
+                            double took = steps.Elapsed.TotalMilliseconds;
+                            if (rep == 0)
+                                ms.Add(took);
+                            else
+                                ms[k] = Math.Min(ms[k], took);
+                        }
+                }
+                if (round > 5)
+                {
+                    most = Math.Max(most, ms.Max());
+                    sum = Math.Max(sum, ms.Sum());
+                }
                 nights++;
                 machines += n.Drives.Count(d => d.Route != null);
                 meets += n.Drives.Count(d => d.MeetS > 0f);

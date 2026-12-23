@@ -229,6 +229,7 @@ namespace SkiResortMod.Systems
         }
 
         private readonly HashSet<int> m_Over = new HashSet<int>();
+        private readonly List<SnowcatBox> m_Door = new List<SnowcatBox>();   // what stands around the shed that a machine comes home to
 
         private IEnumerable<int> Trace(SnowcatRoute route, SnowcatDrive drive, GroomTour tour, bool allLanes, float reach)
         {
@@ -266,7 +267,8 @@ namespace SkiResortMod.Systems
             float CapAt(float2 p) => math.distancesq(p, front) < NearShedM * NearShedM ? NearShedMps : float.MaxValue;
             foreach (int s in trace.Follow(line, CapAt, Slice))
                 yield return s;
-            LineUp(trace, shed, x);
+            foreach (int s in LineUp(trace, shed, x))
+                yield return s;
             trace.Stand(1.5f);
             float2 bay = drive.Bay2;
             trace.Straight(-math.dot(trace.At - bay, SnowcatTrace.Dir(shed.YawRad)), BackMps);
@@ -275,8 +277,15 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The way from where it is to the line in front of its bay, nose to the road, clear of the parked machines.</summary>
-        private void LineUp(SnowcatTrace trace, SnowcatShed shed, float x)
+        private IEnumerable<int> LineUp(SnowcatTrace trace, SnowcatShed shed, float x)
         {
+            m_Door.Clear();
+            foreach (SnowcatBox b in m_In.Boxes)
+                if (Meets(b, shed.Origin - 70f, shed.Origin + 70f))
+                    m_Door.Add(b);
+            foreach (SnowcatBox z in m_Zones)
+                if (Meets(z, shed.Origin - 70f, shed.Origin + 70f))
+                    m_Door.Add(z);
             SnowcatTurn.Way best = default;
             float least = float.PositiveInfinity, yaw = shed.YawRad;
             for (int far = 0; far < 5; far++)
@@ -291,6 +300,7 @@ namespace SkiResortMod.Systems
                         least = cost;
                         best = m_Ways[i];
                     }
+                    yield return i;
                 }
             }
             for (int k = 0; k < 3; k++)
@@ -320,10 +330,7 @@ namespace SkiResortMod.Systems
             for (int k = 0; k < 6; k++)
             {
                 float2 p = at + (k % 3 - 1) * HalfLengthM * nose + (k < 3 ? -HalfWidthM : HalfWidthM) * right;
-                foreach (SnowcatBox z in m_Zones)
-                    if (z.Holds(p, 0.4f))
-                        return true;
-                foreach (SnowcatBox b in m_In.Boxes)
+                foreach (SnowcatBox b in m_Door)
                     if (b.Holds(p, 0.4f))
                         return true;
             }
@@ -698,18 +705,14 @@ namespace SkiResortMod.Systems
             cruise = bestCruise;
             me.Route.Drive(cruise);
             // still one: it waits on its way, a little before the place, as long as that puts the meeting off
-            float First()
-            {
-                float first1 = float.PositiveInfinity;
-                for (int j = 0; j < Drives.Count; j++)
-                    if (j != i)
-                    {
-                        Meet(me, Drives[j], j > i, out float t);
-                        first1 = math.min(first1, t);
-                    }
-                return first1;
-            }
-            float met = best > 0f ? First() : float.PositiveInfinity;
+            float met = float.PositiveInfinity;
+            for (int j = 0; j < Drives.Count && best > 0f; j++)
+                if (j != i)
+                {
+                    Meet(me, Drives[j], j > i, out float t);
+                    met = math.min(met, t);
+                    yield return j;
+                }
             for (int round = 0; round < 8 && met < float.PositiveInfinity; round++)
             {
                 float late = met, holdAt = 0f, holdS = 0f;
@@ -721,7 +724,14 @@ namespace SkiResortMod.Systems
                             continue;
                         int p = me.Route.Hold(t, 9f * wait, out float cap);
                         me.Route.Drive(cruise);
-                        float then = me.EndS <= m_In.WindowS ? First() : 0f;
+                        float then = me.EndS <= m_In.WindowS ? float.PositiveInfinity : 0f;
+                        for (int j = 0; j < Drives.Count && then > late + 1f; j++)
+                            if (j != i)
+                            {
+                                Meet(me, Drives[j], j > i, out float first1);
+                                then = math.min(then, first1);
+                                yield return j;
+                            }
                         me.Route.Unhold(p, cap);
                         me.Route.Drive(cruise);
                         if (then > late + 1f)
@@ -741,7 +751,10 @@ namespace SkiResortMod.Systems
             me.MeetS = 0f;
             for (int j = 0; j < Drives.Count && met < float.PositiveInfinity; j++)
                 if (j != i)
+                {
                     me.MeetS += Meet(me, Drives[j], j > i, out _);
+                    yield return j;
+                }
         }
 
         /// <summary>The seconds two machines overlap, and when that begins (after the window's begin).</summary>
