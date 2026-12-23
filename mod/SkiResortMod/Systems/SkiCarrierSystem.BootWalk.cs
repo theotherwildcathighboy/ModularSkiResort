@@ -678,6 +678,53 @@ namespace SkiResortMod.Systems
             }
         }
 
+        /// <summary>What stands on the ground in an area, as boxes in plan, for the driving snowcats (SkiGroomerSystem.Shed.cs): the obstacles
+        /// of the boot walk, the towers with their real outline. <paramref name="seen"/> holds what is known already (an object on the edge of
+        /// two areas is found twice) and what to leave out.</summary>
+        internal void StandingBoxes(Bounds2 area, HashSet<Entity> seen, List<SnowcatBox> into)
+        {
+            EntityManager em = EntityManager;
+            var found = new NativeList<Entity>(128, Allocator.TempJob);
+            var kinds = new NativeList<byte>(128, Allocator.TempJob);
+            try
+            {
+                NativeQuadTree<Entity, QuadTreeBoundsXZ> tree = m_ObjectSearch.GetStaticSearchTree(readOnly: true, out JobHandle deps);
+                deps.Complete();
+                em.CompleteDependencyBeforeRO<PrefabRef>();
+                em.CompleteDependencyBeforeRO<Owner>();
+                em.CompleteDependencyBeforeRO<ObjectGeometryData>();
+                RouteLookups();
+                new RouteCandidatesJob
+                {
+                    Tree = tree, Area = area, TowerMinHeight = BootWalkRules.TowerMinHeightM, Found = found, Kinds = kinds,
+                    Deleteds = m_RouteDeleted, Temps = m_RouteTemp, Prefabs = m_RoutePrefab, Buildings = m_RouteBuilding,
+                    Extensions = m_RouteExtension, Owners = m_RouteOwner, Nodes = m_RouteNode, Geometry = m_RouteGeometry,
+                    Transforms = m_RouteTransform, Storage = m_RouteStorage,
+                }.Run();
+                for (int k = 0; k < found.Length; k++)
+                {
+                    Entity e = found[k];
+                    if (!seen.Add(e))
+                        continue;
+                    WalkBox b;
+                    if (kinds[k] == RouteCandidateBuilding)
+                    {
+                        if (!BuildingOf(e, out b, out bool meshKnown, out float top) ||
+                            BootWalkRules.WalkableBuilding(em.HasComponent<Game.Buildings.CarParkingFacility>(e), meshKnown, top))
+                            continue;
+                    }
+                    else if (!FootprintOf(e, out b))
+                        continue;
+                    into.Add(new SnowcatBox { Center = b.Center, Axis = b.Right, Half = b.Half });
+                }
+            }
+            finally
+            {
+                found.Dispose();
+                kinds.Dispose();
+            }
+        }
+
         private const byte RouteCandidateBuilding = 1, RouteCandidateTower = 2;
 
         /// <summary>The route's lookups, made once and brought up to date before each job.</summary>

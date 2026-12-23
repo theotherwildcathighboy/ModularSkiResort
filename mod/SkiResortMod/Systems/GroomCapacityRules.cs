@@ -175,6 +175,21 @@ namespace SkiResortMod.Systems
             }
         }
 
+        /// <summary>Per trail of the caller: some shed has a way to it over the snow (a snowcat can drive there).</summary>
+        public static bool[] Routed(GroomNetwork net, IReadOnlyList<GroomShed> sheds)
+        {
+            var routed = new bool[net.OfInput.Length];
+            for (int s = 0; s < sheds.Count; s++)
+            {
+                if (!math.all(math.isfinite(sheds[s].Door)))
+                    continue;
+                bool[] by = WaysFrom(net, sheds[s].Door).ByRoute;
+                for (int i = 0; i < routed.Length; i++)
+                    routed[i] |= net.OfInput[i] >= 0 && by[net.Component[net.FirstNode[net.OfInput[i]]]];
+            }
+            return routed;
+        }
+
         // ---- the assignment
 
         private sealed class Crew

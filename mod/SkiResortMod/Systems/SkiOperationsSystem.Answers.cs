@@ -58,11 +58,65 @@ namespace SkiResortMod.Systems
         /// <summary>An older city in its free season: the hub's notice.</summary>
         internal bool InGrace => m_Game && !m_Disabled && !InForce;
 
-        /// <summary>The trail gets a machine (SkiGroomerSystem): always without the limits and on a cat track, else when a groomer gets to
-        /// it. A trail that no plan holds yet waits: Revision moves with its plan.</summary>
+        /// <summary>The trail gets a machine of its own (SkiGroomerSystem): always without the limits and on a cat track, else when a groomer
+        /// gets to it but has no way there over the snow. The others are driven by the snowcats of the sheds (TryNightInput). A trail that
+        /// no plan holds yet waits: Revision moves with its plan.</summary>
         internal bool GetsMachine(Entity trail, bool catTrack) =>
             catTrack || !InForce ||
-            (m_Rated && m_Facts.TryGetValue(trail, out TrailFacts t) && t.Index >= 0 && t.Area.Plan != null && t.Area.Plan.Share[t.Index] > 0f);
+            (m_Rated && m_Facts.TryGetValue(trail, out TrailFacts t) && t.Index >= 0 && t.Area.Plan != null && t.Area.Plan.Share[t.Index] > 0f &&
+             !t.Area.Routed[t.Index]);
+
+        /// <summary>One standing shed.</summary>
+        internal struct ShedAnswer
+        {
+            public Entity Building, Gate;
+            public Game.Objects.Transform At;
+            public int Groomers;
+        }
+
+        /// <summary>The standing sheds (also during the grace), and a number that moves with them. Reads the buildings again: poll it, do not
+        /// call it every frame.</summary>
+        internal int Sheds(List<ShedAnswer> into)
+        {
+            into.Clear();
+            if (!m_Game || m_Disabled)
+                return m_UnitVersion;
+            try
+            {
+                ReadBuildings();
+            }
+            catch (Exception ex)
+            {
+                Fail(ex);
+                return m_UnitVersion;
+            }
+            foreach (Unit u in m_Units)
+                if (u.Shed)
+                    into.Add(new ShedAnswer { Building = u.Building, Gate = u.Gate, At = u.At, Groomers = u.Count });
+            return m_UnitVersion;
+        }
+
+        /// <summary>Every trail has its rating: a plan is tonight's plan. False just after a load.</summary>
+        internal bool Rated => m_Rated;
+
+        /// <summary>What tonight's drives of a ski area are made from (Net, Plan, Tours, Sheds of the input). The tours' lists name its trails
+        /// and sheds. False with nothing to drive: the grace, no shed, no plan.</summary>
+        internal bool TryNightInput(Entity gate, SnowcatNightInput into, out NightTours tours)
+        {
+            tours = InForce && m_Rated ? ToursTonight(gate) : null;
+            if (tours == null || tours.Tours.Count == 0 || !m_Areas.TryGetValue(gate, out Area a))
+                return false;
+            into.Net = a.Net;
+            into.Plan = a.Plan;
+            into.Tours = tours.Tours;
+            into.Sheds = new List<SnowcatShed>();
+            foreach (Unit u in a.Sheds)
+            {
+                float3 nose = math.mul(u.At.m_Rotation, new float3(0f, 0f, 1f));
+                into.Sheds.Add(new SnowcatShed { Origin = u.At.m_Position.xz, YawRad = math.atan2(nose.x, nose.z), Door = u.Door, Groomers = u.Count });
+            }
+            return true;
+        }
 
         /// <summary>A trail's grooming; false for a trail this system does not know (a bowl, a run area, no plan yet).</summary>
         internal bool TryGroom(Entity trail, out GroomAnswer answer)
@@ -177,7 +231,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>Tonight's tours of a ski area (made once a night and per change), or null. During the grace the tours the sheds would
         /// drive.</summary>
-        internal NightTours ToursTonight(Entity gate)
+        private NightTours ToursTonight(Entity gate)
         {
             if (!Ready() || !m_Areas.TryGetValue(gate, out Area a) || a.Plan == null)
                 return null;
@@ -188,14 +242,6 @@ namespace SkiResortMod.Systems
             foreach (Unit u in a.Sheds)
                 a.Tours.Sheds.Add(u.Building);
             return a.Tours;
-        }
-
-        /// <summary>The drive to stop <paramref name="stop"/> of a tour (the stop count = the way home): GroomCapacityRules.Drive.</summary>
-        internal bool Drive(Entity gate, GroomTour tour, int stop, List<GroomLeg> legs)
-        {
-            legs.Clear();
-            return m_Areas.TryGetValue(gate, out Area a) && a.Net != null && tour.Shed < a.Doors.Count &&
-                   GroomCapacityRules.Drive(a.Net, a.Doors[tour.Shed].Door, tour, stop, legs);
         }
 
         /// <summary>The answers are current (also while paused and during the grace); false outside a game or after a failure.</summary>

@@ -134,6 +134,7 @@ namespace TrailBatch
                     Draw(n, list, boxes, sheds, $"r{round}.svg");
                 }
             }
+            Check(most < 1.0, "TB-SN7", $"one step of a night takes {most:F2} ms: too much for one frame");
             Console.WriteLine($"INFO  TB-SN7 {nights} random nights, {machines} machines, {stops} trails: {meets} still meet, {left} trail(s) left out; a night costs at most {sum:F1} ms, one step at most {most:F2} ms");
             Check(meets == 0 && left == 0, "TB-SN3", $"{nights} random nights: {meets} machine(s) meet another in one place, {left} trail(s) left out for time");
             Check(touching == 0, "TB-SN3", $"{cases} nights, {touching} machine(s) that share a place with another");
