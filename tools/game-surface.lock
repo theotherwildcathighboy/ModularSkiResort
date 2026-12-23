@@ -14,6 +14,7 @@ type Game.Areas.AreaType enum 0bed7807c1 burst:r:SkiRunOutlineSystem None=-1 Lot
 type Game.Areas.AreaTypeMask enum a5df155c67 None=0 Lots=1 Districts=2 MapTiles=4 Spaces=8 Surfaces=16 OverlayDistricts=32
 type Game.Areas.AreaUtils class c66b172ed0
 type Game.Areas.Clear struct 9768c602ec
+type Game.Areas.CurrentDistrict struct 27e654c26a m_District:Entity
 type Game.Areas.CurrentOverlayDistrict struct bb565b984b burst:r:LeisureDistrictCheckSystem m_District:Entity
 type Game.Areas.DistrictVisibilityMode enum edb4741f08 NameAndMarker=0 NameOnly=1 MarkerOnly=2
 type Game.Areas.DistrictVisibilityType enum 774494cc7d CityDistrict=0 LeisureDistrict=1

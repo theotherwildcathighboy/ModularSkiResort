@@ -146,9 +146,9 @@ namespace SkiResortMod.Systems
         /// <summary>What the player calls the place of a building: its district, else its street, else the building.</summary>
         private Entity PlaceOf(Entity building)
         {
-            if (EntityManager.TryGetComponent(building, out Game.Areas.CurrentDistrict d) && d.m_District != Entity.Null && EntityManager.Exists(d.m_District))
+            if (EntityManager.TryGetComponent(building, out Game.Areas.CurrentDistrict d) && d.m_District != Entity.Null && EntityManager.Exists(d.m_District))   // perf-sync-ok: once per map slide that hit a building (a few a year)
                 return d.m_District;
-            return EntityManager.TryGetComponent(building, out Game.Buildings.Building b) && b.m_RoadEdge != Entity.Null && EntityManager.Exists(b.m_RoadEdge)
+            return EntityManager.TryGetComponent(building, out Game.Buildings.Building b) && b.m_RoadEdge != Entity.Null && EntityManager.Exists(b.m_RoadEdge)   // perf-sync-ok: once per map slide that hit a building (a few a year)
                 ? StreetOf(b.m_RoadEdge) : building;
         }
 
