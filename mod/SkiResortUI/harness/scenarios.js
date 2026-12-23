@@ -488,7 +488,7 @@
   // contract 113: grooming sheds and pump houses. No area has one in the base; the "shed and pump house" scenarios below do.
   const operations = { needed: true, notice: false, startMonth: 9, open: true, gunSeason: true, groomerBuy: 45000, groomerSell: 22500, groomerUpkeep: 750,
     pumpBuy: 40000, pumpSell: 20000, pumpUpkeep: 1000, canBuyGroomer: true, canBuyPump: true, areas: [] };
-  const base = { hubOpen: false, contract: 120, operations, skiDay, residentSkiers, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
+  const base = { hubOpen: false, contract: 122, operations, skiDay, residentSkiers, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
     resorts: [], resortLive: [], selectedResort: NULL, runs: [], runLive: [], lifts: [], problems: [], city, pisteMap: true, follow: 0, history: [],
     liftLine: { available: true, active: false, state: "PickBase", type: "" }, quickRuns, lodgeParking, lodgeSeats, buildings,
     joinRefused: { trail: { index: 0, version: 0 }, partly: false, why: "", shortM: 0 },
@@ -1341,6 +1341,12 @@
       { kind: 12, minute: 601, count: 0, total: 0, subject: E(202), name: cn("Trail 2") },
     ]);
     const cutOffLive = { hazardsOn: true, dangerLevel: 3, dangerCause: 1, patrolCoveragePct: 58, skiDaysState: 8, cutOffRoad: "Maple Road" };
+    // An avalanche outside the ski areas (contract 122): buildings of a district destroyed, one of a street damaged
+    S["Ash Flat (runs, lifts, problems), map slide"] = ashWith(hazardDay([
+      { kind: 24, minute: 702, count: 2, total: 1, subject: E(961), name: cn("River District") },
+      { kind: 18, minute: 701, count: 1, total: 0, subject: ROAD, name: cn("Maple Road") },
+      { kind: 24, minute: 412, count: 0, total: 1, subject: ROAD, name: cn("Maple Road") },
+    ]), { hazardsOn: true, dangerLevel: 3, dangerCause: 1, patrolCoveragePct: 58 });
     S["Ash Flat (runs, lifts, problems), cut off"] = ashWith(cutOffDay, cutOffLive);
     S["Ash Flat (runs, lifts, problems), cut off no road"] = ashWith(cutOffDay, Object.assign({}, cutOffLive, { cutOffRoad: "" }));
     S["Ash Flat (runs, lifts, problems), road cleared"] = ashWith(hazardDay([

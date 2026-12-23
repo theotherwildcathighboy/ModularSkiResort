@@ -88,6 +88,10 @@ function EventText({ e, lifts, runs, t, translate }: {
     case SKI_DAY_EVENT.BuildingsLost: return e.count === 1
       ? <LocText entry={HUB_FMT.todayEventBuildingsLostOne} args={{ NAME: trail() }} />
       : <LocText entry={HUB_FMT.todayEventBuildingsLost} args={{ NAME: trail(), N: numArg(e.count, Unit.Integer) }} />;
+    // An avalanche outside the ski areas (count destroyed, total damaged). The name is the district or the street, in the vanilla's text
+    case SKI_DAY_EVENT.MapSlide: return e.count <= 0 ? <LocText entry={HUB_FMT.todayEventMapSlideDamage} args={{ NAME: road() }} />
+      : e.count === 1 ? <LocText entry={HUB_FMT.todayEventMapSlideOne} args={{ NAME: road() }} />
+      : <LocText entry={HUB_FMT.todayEventMapSlide} args={{ NAME: road(), N: numArg(e.count, Unit.Integer) }} />;
     // The slide's roads (one street: its name; more: the count of streets) and the evening sweep (count of total)
     case SKI_DAY_EVENT.RoadDebris: return e.count > 1 ? <LocText entry={HUB_FMT.todayEventRoadDebrisMore} args={{ N: numArg(e.count, Unit.Integer) }} />
       : <LocText entry={HUB_FMT.todayEventRoadDebris} args={{ NAME: road() }} />;

@@ -367,7 +367,11 @@ namespace SkiResortMod.Systems
             bool cutOff = gate != Entity.Null && m_CutOff.Contains(gate);
             Mod.Log.Info($"Hazard [road] the avalanche on \"{NameOf(trail)}\" left debris on {hit.Count} edge(s) of {streets.Count} street(s), the first " +
                          $"{lead.Index}:{lead.Version}{(cutOff ? "; its ski area is cut off" : "")} (hub: a Today line)");
-            SkiResortDaySystem.Current?.NoteHazardEvent(gate, SkiDayEventKind.RoadDebris, lead, streets.Count, trail, cutOff);
+            bool far = m_FarSlide && !cutOff;   // a map slide away from every ski area: its chirp names the street, not the area
+            if (far)
+                SkiChirpSystem.Current?.OfferMapSlide(trail, lead, SkiChirpRules.SlideStreet);
+            if (!far || gate != Entity.Null)
+                SkiResortDaySystem.Current?.NoteHazardEvent(gate, SkiDayEventKind.RoadDebris, lead, streets.Count, far ? Entity.Null : trail, cutOff);
         }
 
         /// <summary>an edge left the list cleared (by a crew or the fallback): the slide's RoadClear event when no edge of that slide

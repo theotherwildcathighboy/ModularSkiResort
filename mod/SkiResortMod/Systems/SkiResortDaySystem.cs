@@ -447,8 +447,9 @@ namespace SkiResortMod.Systems
         /// station or the sign by kind (SkiDayEventKind), <paramref name="count"/> the event's number. A slide on a trail also marks the trail
         /// stopped, so its reopening reads "open again". <paramref name="sign"/> Null on a lift reads the station's area. Fields only.
         /// <paramref name="slide"/> is the trail of a RoadDebris / RoadClear event and <paramref name="cutOff"/> whether that debris cut
-        /// the area off (both for the chirp offer only: one chirp per slide, SkiChirpBook).</summary>
-        internal void NoteHazardEvent(Entity sign, SkiDayEventKind kind, Entity subject, int count, Entity slide = default, bool cutOff = false)
+        /// the area off (both for the chirp offer only: one chirp per slide, SkiChirpBook). A RoadDebris event without a slide makes no chirp.
+        /// <paramref name="total"/> is the event's second number (MapSlide).</summary>
+        internal void NoteHazardEvent(Entity sign, SkiDayEventKind kind, Entity subject, int count, Entity slide = default, bool cutOff = false, int total = 0)
         {
             if (!m_Armed || m_Disabled || !m_DayKnown || subject == Entity.Null)
                 return;
@@ -478,7 +479,7 @@ namespace SkiResortMod.Systems
                     else
                         area.StoppedToday.Remove(key);
                 }
-                AddEvent(sign, area, kind, MinuteNow, key, count, 0, KeyOf(slide), cutOff ? 1 : 0);
+                AddEvent(sign, area, kind, MinuteNow, key, count, total, KeyOf(slide), cutOff ? 1 : 0);
                 if (kind == SkiDayEventKind.Avalanche)
                     area.StoppedToday.Add(key);
             }

@@ -4,7 +4,7 @@
 // Keys: "SkiResort.Chirp[<Kind>]:0..n-1" (SkiChirpRules.LocaleId; the game rolls one variant per chirp) and "SkiResort.ChirpAccount[<Account>]"
 // (the account's name). ReadEntries also writes indexCounts[id] = n, derived from the keys (SkiChirpRules.IndexCounts): RandomLocalization
 // reads the count once, when the prefab initializes (RandomLocalization.cs:24-51, 1.7.0f1). {LINK_1} is the chirp's one target (a lift, a
-// ski area's Welcome Sign or a citizen), drawn as a link; index 0 is the sender.
+// ski area's Welcome Sign, a district, a street or a citizen), drawn as a link; index 0 is the sender.
 // Rules (tools/check-chirps.js, preflight CHIRPS): 2-3 variants per kind and exactly SkiChirpRules.Variants of them; no digit outside
 // {LINK_1}; no em dash; at most 140 characters; "trail", never "run" as a noun; plain sentences in US English; no phrasal verbs and no
 // marketing words (check-ste). tools/export-locale.js reads the initializer in Entries() as text: literals only.
@@ -81,6 +81,12 @@ namespace SkiResortMod
                 // Debris on another road (Mountain Report): cars slowed until cleared.
                 { "SkiResort.Chirp[AvalancheRoad]:0", "An avalanche near {LINK_1} left debris on a road. Cars drive slowly there until the plows clear it." },
                 { "SkiResort.Chirp[AvalancheRoad]:1", "Drive with care near {LINK_1}: avalanche debris on the road slows the cars until it is plowed." },
+
+                // Outside the ski areas (Mountain Report). {LINK_1} = the district or the street. Buildings: destroyed or damaged, one or more.
+                { "SkiResort.Chirp[AvalancheBuildings]:0", "An avalanche came down on {LINK_1} and did damage there. Please stay away from the slope." },
+                { "SkiResort.Chirp[AvalancheBuildings]:1", "Avalanche damage at {LINK_1}. Please keep the roads free for the crews." },
+                { "SkiResort.Chirp[AvalancheStreet]:0", "An avalanche left debris on {LINK_1}. Cars drive slowly there until the plows clear it." },
+                { "SkiResort.Chirp[AvalancheStreet]:1", "Drive with care on {LINK_1}: avalanche debris slows the cars until it is plowed." },
 
                 // --- 8. The evening sweep is over and every patroller is home (Ski Patrol). {LINK_1} = the ski area. ----
                 { "SkiResort.Chirp[PatrolAllClear]:0", "All clear at {LINK_1}. The last patroller is off the mountain. Good night." },

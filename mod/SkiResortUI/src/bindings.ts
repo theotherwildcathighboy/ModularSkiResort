@@ -22,7 +22,7 @@ export const GROUP = "skiResort";
  * only when C#'s `contract` equals this. On a mismatch, the panel shows the Build strip and the tree controls (CORE only) and
  * says why.
  */
-export const HUB_CONTRACT = 120;
+export const HUB_CONTRACT = 122;
 
 /** The `contract` value while the C# binding is absent (the fallback). Real contracts start at 1. */
 export const CONTRACT_ABSENT = 0;
@@ -1733,7 +1733,7 @@ export interface RiderRow {
 export const RIDER_FLAG = { Board: 1, Local: 2 } as const;
 
 /** SkiDayEvent.kind. C# SkiResortDayRules SkiDayEventKind. SeasonOpen and Record are reserved (not raised yet). */
-export const SKI_DAY_EVENT = { None: 0, NoPower: 1, PowerBack: 2, TrailThin: 3, TrailBack: 4, Powder: 5, SeasonOpen: 6, Record: 7, NewLift: 8, LocalUp: 9, PowderRush: 10, AvalancheControl: 11, HazardClosed: 12, Avalanche: 13, LiftDebris: 14, BuildingsLost: 15, StormStop: 16, StormOver: 17, RoadDebris: 18, RoadClear: 19, PatrolSweep: 20, DangerChange: 21, RidersReleased: 22, PatrolSweepStart: 23 } as const;
+export const SKI_DAY_EVENT = { None: 0, NoPower: 1, PowerBack: 2, TrailThin: 3, TrailBack: 4, Powder: 5, SeasonOpen: 6, Record: 7, NewLift: 8, LocalUp: 9, PowderRush: 10, AvalancheControl: 11, HazardClosed: 12, Avalanche: 13, LiftDebris: 14, BuildingsLost: 15, StormStop: 16, StormOver: 17, RoadDebris: 18, RoadClear: 19, PatrolSweep: 20, DangerChange: 21, RidersReleased: 22, PatrolSweepStart: 23, MapSlide: 24 } as const;
 
 /** One notable event of today (newest first, at most 12; SkiDayArea.moreEvents counts the dropped). */
 export interface SkiDayEvent {
@@ -1743,11 +1743,11 @@ export interface SkiDayEvent {
   minute: number;
   /** The event's number N (skiers in line, trails open late, buildings lost). 0 for the older kinds. */
   count: number;
-  /** The event's second number M (PatrolSweep: the open trails at the call). 0 for the other kinds. */
+  /** The event's second number M (PatrolSweep: the open trails at the call; MapSlide: the buildings damaged). 0 for the other kinds. */
   total: number;
   /** The event's third number (PatrolSweep: the patrol staff called in from home for tonight's sweep). 0 for the other kinds. */
   extra: number;
-  /** The lift, trail, citizen or street (RoadDebris / RoadClear: null when the street is gone); null for an area-wide event (Powder). */
+  /** The lift, trail, citizen, street or district (RoadDebris / RoadClear / MapSlide: null when it is gone); null for an area-wide event (Powder). */
   subject: Entity;
   /** The vanilla name of the subject (the area's sign when the subject is null or gone). The UI may prefer its own row names. */
   name: Name;
