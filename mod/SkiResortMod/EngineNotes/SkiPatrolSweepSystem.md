@@ -31,7 +31,7 @@ custody side is `SkiRiderSystem.Patrol.cs` (the line) and `SkiCarrierSystem.Patr
   take (from the later of its `BoardAt` and the end of its hidden walk). When it is still in line then, it leaves through the line pass.
   `ReleasePatroller` marks it, and the custody core releases it within its budget. A patroller off every vehicle is done.
 - **roster**: first the staff on duty, then patrol staff called in from home (`PatrolSweepRules.CalledIn`). A called-in patroller gets the
-  same one trip and has no `TravelPurpose` to remove. The roster hour is `PatrolSweepRules.RosterHour` (the walker roster, 13:00 for a 21:00
+  same one trip and has no `TravelPurpose` to remove. The roster hour is `PatrolSweepRules.RosterHour` (the walker roster, 14:00 for a 22:00
   closing). The pick (`PredictedLate`), the on-duty sends and the open slots keep the shift roster (`Area.ShiftRosterHour`). The `[armed]`
   line names it.
 - **reach**: the call also comes early enough for the longest walk from the target of a planned lift to its loading point.
@@ -68,7 +68,7 @@ custody side is `SkiRiderSystem.Patrol.cs` (the line) and `SkiCarrierSystem.Patr
   down, and no chirp comes. The summary counts every unswept trail that is not open now as closed since the call. The path of each caller is
   read at its departure (`ReadPath`). A caller planned with its car whose path does not drive is planned again on foot (`[mode]` line).
 - **day**: the summary comes when nobody is out any more, or at the closing plus `HardEndHours` (the rest finish as plain riders). The
-  Before phase (`ResetHour`, 04:00) resets the area. A midnight reset would drop a patroller in the middle of the descent. On a 21:00
+  Before phase (`ResetHour`, 04:00) resets the area. A midnight reset would drop a patroller in the middle of the descent. On a 22:00
   closing, a 2.82 h ride reaches the top after 23:00.
 - **hub**: the summary counts every pick sent from home (standbys and stood-down ones too, because they all came in). It hands the count to
   the `PatrolSweep` event of the ledger (`Extra`). The sweep tooltip of the Today card leads with it, and 0 shows nothing. Memory only.

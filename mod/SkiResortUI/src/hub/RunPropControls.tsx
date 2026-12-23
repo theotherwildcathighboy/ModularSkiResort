@@ -129,7 +129,7 @@ function ParkRows({ row, editing, why }: { row: RunRow; editing: boolean; why: P
 type ParkWhy = "trailParkUncountedClosed" | "trailParkUncountedNoLift" | null;
 
 /** What the picked trail's stats read beside the row (RunsView passes them: the live row, the serving lift's name, snow gating). */
-interface StatsProps { live: RunLive | undefined; liftName: string | undefined; gating: boolean; night: boolean; closedSeason?: boolean }
+interface StatsProps { live: RunLive | undefined; liftName: string | undefined; gating: boolean; night: number; closedSeason?: boolean }
 
 /** The names of the trails the picked trail's loose top / bottom stops short of (RunRow.joinTop / joinBottom), null = none. */
 export interface JoinNames { top: string | null; bottom: string | null; refused: JoinRefused | null }
@@ -239,7 +239,7 @@ function AreaPropRows({ row, stats }: { row: RunRow; stats: StatsProps }): JSX.E
 
 /** The picked run's rows: a trail's or a 1.0.x run area's. `editing` = this trail's Edit opened the trail tool. */
 export function RunPropRows({ row, editing, draw, parkWhy = null, live, liftName, gating, night, closedSeason = false, joins }: {
-  row: RunRow; editing: boolean; draw: DrawRun; parkWhy?: ParkWhy; live: RunLive | undefined; liftName: string | undefined; gating: boolean; night: boolean; closedSeason?: boolean;
+  row: RunRow; editing: boolean; draw: DrawRun; parkWhy?: ParkWhy; live: RunLive | undefined; liftName: string | undefined; gating: boolean; night: number; closedSeason?: boolean;
   joins: JoinNames;
 }): JSX.Element {
   const stats = { live, liftName, gating, night, closedSeason };

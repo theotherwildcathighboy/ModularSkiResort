@@ -163,7 +163,7 @@ namespace ResortBatch
               "a pre-dawn stamp at 06:00 counts last night, never tonight");
             C(!R.GroomTonight(10.0, false, 50), W, "15:00 with rides: last night");
             C(R.GroomTonight(11.5, false, 50), W, "16:30 with rides: tonight");
-            C(!R.GroomTonight(14.0, true, 50) && R.GroomTonight(16.0, true, 50), W, "a night run: tonight from 21:00");
+            C(!R.GroomTonight(16.0, true, 50) && R.GroomTonight(17.0, true, 50), W, "a night run: tonight from 22:00");
             C(!R.GroomTonight(16.0, false, 0), W, "a day without rides keeps last night (the first open day after the close)");
             const string D = "dayledger/danger event";
             C(R.DangerEvent(1, 2, true) && R.DangerEvent(3, 1, true), D, "a move up or down in lift hours is an event");
@@ -305,7 +305,7 @@ namespace ResortBatch
               "a power cut 4 minutes after the load is an event for a lift of the save, not for one just built");
             C(!R.InLiftHours(8.99, false) && R.InLiftHours(9.0, false) && R.InLiftHours(16.49, false) && !R.InLiftHours(16.5, false), W,
               "the lift hours are 09:00 to 16:30");
-            C(R.InLiftHours(20.0, true) && !R.InLiftHours(21.0, true), W, "an open night run keeps them until 21:00");
+            C(R.InLiftHours(21.0, true) && !R.InLiftHours(22.0, true), W, "an open night run keeps them until 22:00");
             C(R.StormEvent(true, false, true) && !R.StormEvent(false, false, true) && !R.StormEvent(false, true, true), W,
               "r230: a storm hold (\"closed: storm\") only in lift hours, never at 01:00");
             C(R.StormEvent(true, true, false) && !R.StormEvent(true, false, false) && !R.StormEvent(false, true, false), W,

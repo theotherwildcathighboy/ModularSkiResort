@@ -379,6 +379,7 @@ namespace SkiResortMod.Systems
             public float2[] Outline;     // the catalog's array: a new reference = the outline moved (the trail, the mask)
             public float2 TopXZ;
             public sbyte Band;
+            public bool Lit;             // it has lights (the row's features): it takes skiers after sunset
             public bool Open = true;     // the player's open flag (catalog row): a closed run takes no skiers
             public bool Owed, Seen;
             public byte Source;          // SourceArea / SourceTrail / SourceBowl
@@ -692,6 +693,7 @@ namespace SkiResortMod.Systems
                 m_Sections.Lap(SecPrefab);
                 RetireCarriers();
                 m_Sections.Lap(SecRetire);
+                DarkStep();
                 m_SpineSplit.Clear();
                 long tSpines = System.Diagnostics.Stopwatch.GetTimestamp();
                 m_SpineWork = false;   // set by BuildOneRun and UpdateGraph (the adoption hold)
@@ -982,11 +984,14 @@ namespace SkiResortMod.Systems
                     bool open = RoutesSkiers(row, out bool frozenRow);
                     if (frozenRow)
                         frozenRows++;
-                    if (run.Band != row.Band || run.Open != open)
+                    bool lit = row.Features.Lights;   // the unlit tops (DaylightRules.TopUnlit)
+                    if (run.Band != row.Band || run.Open != open || run.Lit != lit)
                     {
                         OweOpenPass(run.Open != open
                             ? $"\"{row.Name}\" {(open ? "opened" : "closed")}"
+                            : run.Lit != lit ? $"\"{row.Name}\" lights {(lit ? "on" : "off")}"
                             : $"\"{row.Name}\" band {run.Band} -> {row.Band}");   // a flag, not a geometry change
+                        run.Lit = lit;
                         run.Band = row.Band;
                         run.Open = open;
                         m_TopCache.Clear();
@@ -1433,6 +1438,7 @@ namespace SkiResortMod.Systems
                 }
                 byte tier = SkiAbilityRules.TierOf(skill);
                 GatherTransfers(topStation, creature, baseLine);   // other lifts' lines in reach of this top
+                list = LitRoutes(list, LitTransfer());   // after sunset the lit ones (SkiCarrierSystem.Dark.cs)
                 if (list.Count == 0 && m_XferBase.Count == 0)
                 {
                     m_NoRun++;
@@ -1588,9 +1594,9 @@ namespace SkiResortMod.Systems
         /// <summary>CandidatesAt's test (StartsAtTop) without the open filter: <paramref name="all"/> runs a skier could start
         /// from this top station whatever their state, <paramref name="open"/> of them open (= CandidatesAt's count). Main thread, at a
         /// graph build only (HazardRules.TopBlocksBoarding).</summary>
-        private void CountAtTop(Entity topStation, out int all, out int open, out int timed)
+        private void CountAtTop(Entity topStation, out int all, out int open, out int timed, out int unlit)
         {
-            all = open = timed = 0;
+            all = open = timed = unlit = 0;
             if (!Live(topStation) || !EntityManager.HasComponent<Transform>(topStation))
                 return;
             foreach (Candidate k in TopReachAt(topStation))   // the cached reach, no NearestArc per closure
@@ -1599,6 +1605,8 @@ namespace SkiResortMod.Systems
                 // closed only by a timed morning Control: it opens by itself (read only for a closed run).
                 bool runOpen = k.Spine.Owner.Open;
                 HazardRules.TallyTopRun(runOpen, !runOpen && TrailRunSource.ClosedOnlyTimed(EntityManager, k.Spine.Owner.Run), ref all, ref open, ref timed);
+                if (runOpen && !k.Spine.Owner.Lit)
+                    unlit++;   // the sunset rule (DaylightRules.TopUnlit)
             }
         }
 

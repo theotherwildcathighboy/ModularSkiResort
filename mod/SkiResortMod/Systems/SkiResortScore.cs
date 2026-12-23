@@ -241,6 +241,7 @@ namespace SkiResortMod.Systems
             public double RunsValueFull; // sum BandValue x SizeFactor x TypeFactor x ServedFactor over ALL member runs (open ignored), terms > 0, ascending
             public double RunsCapacity; // sum RunSkiersPerDay over counted runs, terms > 0, ascending
             public int NightRunsCounted; // counted runs of KindNight
+            public double NightRunsCapacity; // the lit runs' part of RunsCapacity (after sunset only they take skiers)
             public bool TopKnown; // >= 1 counted run with finite heights (= the existing `heights`)
             public double TopM; // highest counted-run top (the existing `top`). 0 when !TopKnown
             // Appended, all in Equals.
@@ -298,7 +299,7 @@ namespace SkiResortMod.Systems
                        RunsUnserved == o.RunsUnserved && RunsEstimated == o.RunsEstimated &&
                        Lifts == o.Lifts && LiftsComplete == o.LiftsComplete && LiftsOpenSection == o.LiftsOpenSection &&
                        LiftsUnpowered == o.LiftsUnpowered && Flags == o.Flags &&
-                       Same(RunsValueFull, o.RunsValueFull) && Same(RunsCapacity, o.RunsCapacity) &&
+                       Same(RunsValueFull, o.RunsValueFull) && Same(RunsCapacity, o.RunsCapacity) && Same(NightRunsCapacity, o.NightRunsCapacity) &&
                        NightRunsCounted == o.NightRunsCounted && TopKnown == o.TopKnown && Same(TopM, o.TopM) &&
                        Same(LodgeApplied, o.LodgeApplied) && Same(LodgeExtraApplied, o.LodgeExtraApplied) &&
                        Same(LiftsApplied, o.LiftsApplied) && Same(SchoolValue, o.SchoolValue) &&
@@ -354,6 +355,7 @@ namespace SkiResortMod.Systems
         /// RunsValueFull / RunsCapacity.</summary>
         private static readonly List<double> s_FullValues = new List<double>(64);
         private static readonly List<double> s_CapacityValues = new List<double>(64);
+        private static readonly List<double> s_NightCapacityValues = new List<double>(16);
 
         /// <summary>The counted lifts' winter values and season values (summed ascending, step 5) and the ladder's per-lodge scratch
         /// (LodgeLadder). Same rule as the lists above: main thread and the test host.</summary>
@@ -375,6 +377,7 @@ namespace SkiResortMod.Systems
             s_CountedValues.Clear();
             s_FullValues.Clear();
             s_CapacityValues.Clear();
+            s_NightCapacityValues.Clear();
             s_LiftValues.Clear();
             s_LiftApplied.Clear();
             var r = new Result();
@@ -468,7 +471,11 @@ namespace SkiResortMod.Systems
                 if (skiers > 0.0)
                     s_CapacityValues.Add(skiers);
                 if (CountsAsNight(features))
+                {
                     r.NightRunsCounted++;
+                    if (skiers > 0.0)
+                        s_NightCapacityValues.Add(skiers);
+                }
                 if (features.IsCatTrack)
                 {
                     catCounted++;
@@ -497,6 +504,7 @@ namespace SkiResortMod.Systems
             r.RunsValue = AscendingSum(s_CountedValues);
             r.RunsValueFull = AscendingSum(s_FullValues);
             r.RunsCapacity = AscendingSum(s_CapacityValues);
+            r.NightRunsCapacity = AscendingSum(s_NightCapacityValues);
 
             // Step 3: summer = no counted run but cat tracks. The two shares are display values, set in steps 5 and 6 from the per-type lift sums and
             // the ladder.

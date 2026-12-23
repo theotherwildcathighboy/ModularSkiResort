@@ -256,6 +256,7 @@ namespace SkiResortMod.Systems
             public int LodgeStart, LodgeCount, RunStart, RunCount, StationStart, StationCount, Attraction, RunsCounted;
             public byte ScoreKnown, WriteHeld, NightRunOpen;
             public double Efficiency, RunsCapacity, OpenShare, Powder;   // Powder NaN = unknown (0 in the formulas)
+            public double DayClose;   // the closing hour without an open night run (SkiDaylightSystem.DayClose)
             public double SchoolFactor;   // SchoolRule.DemandFactorOf(Result.SchoolActive, SchoolRunCounted). 1 = none
             // The area's own prices (SkiLiftTicketSystem.AreaPriceOf): its day ticket, its early pass price in force (the
             // destination fee's base), and OnDefault = its plan in force is the Options default (it honors pool passes).
@@ -814,7 +815,7 @@ namespace SkiResortMod.Systems
                         AreaJob aj = Areas[a];
                         if (SkiDayTiming.PullDeadline(aj.ScoreKnown != 0, aj.WriteHeld != 0, aj.RunsCounted, aj.NightRunOpen != 0,
                                                       (c.Flags & ClaimFlag.DeadlineIsClosing) != 0, Now, TimeOfDay, c.Deadline,
-                                                      out uint pulled, out byte why))
+                                                      out uint pulled, out byte why, aj.DayClose))
                         {
                             l.m_LastPossibleFrame = pulled;
                             Leisures[c.Citizen] = l;
@@ -1879,8 +1880,8 @@ namespace SkiResortMod.Systems
                     int parkingPeople = ParkingPeopleOf(aj, act);
                     capacity = SkiDayRules.CapacityWithParking(capacity, parkingPeople, ref limit);
                     int capacityPeople = SkiDayRules.CapacityPeople(capacity);
-                    bool hours = SkiDayRules.InClaimWindow(TimeOfDay, night);
-                    bool hasClosing = SkiDayRules.TryClosingFrame(Now, TimeOfDay, night, out uint closing);
+                    bool hours = SkiDayRules.InClaimWindow(TimeOfDay, night, aj.DayClose);
+                    bool hasClosing = SkiDayRules.TryClosingFrame(Now, TimeOfDay, night, out uint closing, aj.DayClose);
                     var facts = new SkiDayRules.AreaFacts
                     {
                         ScoreKnown = aj.ScoreKnown != 0,
@@ -1890,7 +1891,7 @@ namespace SkiResortMod.Systems
                         SkiDayLodges = target,
                         CutOff = aj.CutOff != 0,
                     };
-                    SkiDayRules.AreaState state = SkiDayRules.AreaStateOf(facts, TimeOfDay, night, act, capacityCarless);
+                    SkiDayRules.AreaState state = SkiDayRules.AreaStateOf(facts, TimeOfDay, night, act, capacityCarless, aj.DayClose);
                     if (state == SkiDayRules.AreaState.Open && target > 0 && claimable == 0)
                         state = SkiDayRules.AreaState.Full;   // every target lodge is gated: no room to send a guest (not NoLodge)
                     Out[a] = new ClaimOut
@@ -2378,7 +2379,7 @@ namespace SkiResortMod.Systems
 
             /// <summary>The morning tilt of this pass for the area (1 = none: off, a tourist, or outside the claim window).</summary>
             private double TiltOf(SkiDayRules.GuestKind who, in AreaJob aj)
-                => SkiDayRules.MorningTilt(who, TimeOfDay * 24.0, aj.NightRunOpen != 0, TiltOn != 0);
+                => SkiDayRules.MorningTilt(who, TimeOfDay * 24.0, aj.NightRunOpen != 0, TiltOn != 0, aj.DayClose);
 
             /// <summary>The household's cars without a keeper (OwnedVehicle entries whose PersonalCar.m_Keeper is
             /// Null: HouseholdBehaviorSystem.GetFreeCar's test, counted).</summary>

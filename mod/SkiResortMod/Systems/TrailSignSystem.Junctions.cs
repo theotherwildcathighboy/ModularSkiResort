@@ -578,19 +578,24 @@ namespace SkiResortMod.Systems
             uint ride = 0u;
             if (m_Riders != null)
             {
-                playerClosed = m_Riders.IsLiftClosedForRiders(baseStation, top);   // + top blocked, destroyed
+                playerClosed = m_Riders.IsLiftClosedForRiders(baseStation, top) || m_Riders.IsDarkClosed(baseStation);   // + top blocked, destroyed
                 service = m_Riders.ServiceOf(baseStation);
                 ride = m_Riders.RideFramesAtBase(baseStation);
             }
             bool known = NightOf(sign, out bool night);
-            double close = SkiDayRules.CloseHourOf(night);
-            int lampMin = ride > 0u ? SkiLiftDayRules.LastRideMinute(close, ride) : (int)math.floor(close * 60.0);
+            m_Daylight ??= World.GetOrCreateSystemManaged<SkiDaylightSystem>();
+            Daylight sun = m_Daylight.Today;
+            double dayClose = DaylightRules.DayCloseHour(sun), close = SkiDayRules.CloseHourOf(night, dayClose);
+            bool unlit = m_Riders != null && m_Riders.IsTopUnlit(baseStation);
+            int lampMin = DaylightRules.LastBoardMinute(ride > 0u ? SkiLiftDayRules.LastRideMinute(close, ride) : (int)math.floor(close * 60.0), unlit, night, dayClose);
             // no "Last ride" row while the night run is unknown, nor off-season, nor on a lift that cannot run (no "Last ride"
             // under "Closed" in July); the sign posts the hub's quarter hour, the lamp keeps the exact minute
-            lastRideMin = known && !seasonClosed && !areaClosed && complete && powered ? SkiLiftDayRules.PostedMinute(lampMin) : -1;
+            lastRideMin = known && !seasonClosed && !areaClosed && complete && powered && lampMin >= 0 ? SkiLiftDayRules.PostedMinute(lampMin) : -1;
             double hour = m_Time != null ? SkiDayRules.HourOf(m_Time.normalizedTime) : 12.0;
-            return JunctionSignRules.IsLampOpen(complete, powered, playerClosed, areaClosed, hour, SkiDayRules.LiftsOpenHour, lampMin);
+            return JunctionSignRules.IsLampOpen(complete, powered, playerClosed, areaClosed, hour, unlit ? DaylightRules.DayOpenHour(sun) : SkiDayRules.LiftsOpenHour, lampMin);
         }
+
+        private SkiDaylightSystem m_Daylight;   // resolved lazily
 
         /// <summary>Whether the area runs a night session; false when it is not known yet (then night is false). The
         /// area score first (known, not held), else the ski-day pass memory; a night seen within NightLatchFrames stays night (the lamp

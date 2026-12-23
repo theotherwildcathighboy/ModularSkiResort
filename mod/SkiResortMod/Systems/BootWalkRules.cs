@@ -626,6 +626,12 @@ namespace SkiResortMod.Systems
         public static bool TimingOk(uint routeFrames, uint hiddenFrames) =>
             hiddenFrames > 0u && routeFrames <= (uint)math.floor(hiddenFrames * (double)MaxLateShare);
 
+        /// <summary>The frames an arrival taken at the lodge door stays out of its line: the straight walk's (<paramref name="straight"/>), or
+        /// the route's from the door (<paramref name="routeM"/>, below 0 = none) when that is longer. Taken at the door, the straight walk is
+        /// no longer than the route, and TimingOk would refuse to show nearly every walk around a corner.</summary>
+        public static uint HiddenFor(uint straight, float routeM) =>
+            routeM >= 0f && routeM <= MaxVisibleWalkM + DetourAllowanceM ? math.max(straight, WalkFrames(routeM)) : straight;
+
         /// <summary>The hidden part before the door ("inside the lodge"): the old walk's frames the route does not use.</summary>
         public static uint InsideFrames(uint hiddenFrames, uint routeFrames) => hiddenFrames > routeFrames ? hiddenFrames - routeFrames : 0u;
 

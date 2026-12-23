@@ -424,8 +424,8 @@ namespace ResortBatch
         private static void Bands()
         {
             Check(O.HourBand(4.99) == -1 && O.HourBand(5.0) == 0 && O.HourBand(7.99) == 0 && O.HourBand(8.0) == 1 && O.HourBand(11.0) == 2 &&
-                  O.HourBand(14.0) == 3 && O.HourBand(16.99) == 3 && O.HourBand(17.0) == 4 && O.HourBand(20.99) == 4 && O.HourBand(21.0) == -1 &&
-                  O.HourBand(double.NaN) == -1, "OT-7", "05-08, 08-11, 11-14, 14-17, 17-21, else none");
+                  O.HourBand(14.0) == 3 && O.HourBand(16.99) == 3 && O.HourBand(17.0) == 4 && O.HourBand(21.99) == 4 && O.HourBand(22.0) == -1 &&
+                  O.HourBand(double.NaN) == -1, "OT-7", "05-08, 08-11, 11-14, 14-17, 17-22, else none");
             Check(O.BandName(0) == "05-08" && O.BandName(4) == "17-21" && O.BandName(-1) == "--" && O.Bands == 5, "OT-7", "band names");
         }
 
@@ -546,7 +546,7 @@ namespace ResortBatch
             Check(Count(g, "m_Riders.OutingSkierDeadline(") == 2, "OT-SRC", "both carrier deadline reads take the outing stay");
             Check(d.Contains("SkiOutingRules.AdoptsAsOuting") == false && o.Contains("SkiOutingRules.AdoptsAsOuting(false, has,") &&
                   d.Contains("if (!AdoptsOuting(r.Citizen, r.Lodge))"), "OT-SRC", "AdoptDay falls back to the outing adoption");
-            Check(d.Contains("OutingTick(now);") && d.IndexOf("OutingTick(now);", StringComparison.Ordinal) < d.IndexOf("if (!hours)", StringComparison.Ordinal),
+            Check(d.Contains("OutingTick(now);") && d.IndexOf("OutingTick(now);", StringComparison.Ordinal) < d.IndexOf("if (!IntakeHours())", StringComparison.Ordinal),
                   "OT-SRC", "the day roll runs before the hours gate (the line is logged at midnight; silence is impossible)");
             Check(o.Contains("LogAfterFrame($\"Riders [outings] {m_OutingDay.Day}:"), "OT-SRC", "the day line (r101: after the frame's timer)");
             // the follow-up's risk 1: no main-thread wait on MeetingSystem's jobs (the snapshot is read in a job on the Dependency)

@@ -1,9 +1,9 @@
 // (travel-scope R-b, lever L4): sightseeing tourists ski. The pure rules are SkiOutingRules.cs; this partial applies them on top of the
 // lift day (SkiRiderSystem.Day.cs).
-//   scan       every intercept pass (InterceptEvery, 05:00-21:00), after the claimed ski days: each vanilla CoordinatedMeeting on its way
+//   scan       every intercept pass (InterceptEvery, 05:00-22:00), after the claimed ski days: each vanilla CoordinatedMeeting on its way
 //              (Waiting / Traveling) to one of our lodges (a lodge prefab, not a depot) with a tourist household; each attendee whose
-//              creature walks toward that lodge within InterceptRadiusM is "seen" (the day measure). With the option on it is taken like a
-//              day skier (TakeSolo, or InterceptGroup for a walking family) with Rider.Outing and a stay (SkiOutingRules.Deadline). With it
+//              creature walks toward that lodge within InterceptRadiusM is "seen" (the day measure). With the option on it is taken at the
+//              door like a day skier (SkiRiderSystem.Door.cs; TakeSolo, or InterceptGroup for a walking family) with Rider.Outing and a stay (SkiOutingRules.Deadline). With it
 //              off nobody is taken (exactly the ski day without outings) and the line still shows how many came by. A party the ticket price
 //              turns away rides no lift; it visits the lodge as vanilla and the gate turns it away again there (the same roll).
 //   release    an outing skier leaves custody like a day skier (at its lodge past its deadline, or by the closing); its release never ends
@@ -216,6 +216,12 @@ namespace SkiResortMod.Systems
                     if (taken >= InterceptCap)
                         continue;   // the next pass (a burst of arrivals spreads over passes)
                     bool group = m_GroupGuard && InWalkingGroup(em, creature);
+                    // a solo walks on to the door under watch (a family: InterceptGroup), its reason open until it is taken
+                    if (!group && WatchToDoor(creature, citizen, lodge, at, toLodge, OutingDeadline(citizen, lodge), true, false, now))
+                    {
+                        m_OutingSkip[citizen] = OutingSkip.Other;
+                        continue;
+                    }
                     // a take only when it still fits the frame's budget; else this row again in the next frame (Seen and Again are sets: a
                     // row read twice counts once)
                     if (!SkiLiftDayRules.InterceptGoesOn(!first, SkiFrameCost.Ms(t0), TakeEstimate(group)))
@@ -225,7 +231,8 @@ namespace SkiResortMod.Systems
                     {
                         int before = taken;
                         InterceptGroup(creature, lodge, now, ref taken);   // a family: taken whole or it walks on (ClassifyGroup)
-                        why = m_Riders.ContainsKey(creature) ? OutingSkip.None : OutingSkip.Group;
+                        why = m_Riders.ContainsKey(creature) ? OutingSkip.None :
+                              m_DoorWatched.Contains(GroupLeaderOf(em, creature)) ? OutingSkip.Other : OutingSkip.Group;
                         if (taken > before)
                             NoteTake(true, SkiFrameCost.Ms(u0));
                     }
@@ -345,8 +352,8 @@ namespace SkiResortMod.Systems
             return SkiOutingRules.AdoptsAsOuting(false, has, has ? row.Status : -1, has && row.Target == lodge && IsOutingLodge(lodge));
         }
 
-        /// <summary>An outing skier's deadline from now: its stay (one draw per citizen and day), never past its area's closing (16:30, 21:00
-        /// with the area's night run open; a lodge in no armed area closes at 16:30).</summary>
+        /// <summary>An outing skier's deadline from now: its stay (one draw per citizen and day), never past its area's closing (sunset, 22:00
+        /// with the area's night run open; a lodge in no armed area closes at sunset).</summary>
         private uint OutingDeadline(Entity citizen, Entity lodge) => OutingDeadline(citizen, lodge, m_Simulation.frameIndex);
 
         /// <summary>An outing skier's deadline from <paramref name="start"/> (its staggered start, OutingStartAt): its stay from then, never
@@ -357,7 +364,7 @@ namespace SkiResortMod.Systems
             return SkiOutingRules.Deadline(start, SkiOutingRules.StayFrames(CitizenHash(citizen), EntryDayNow(), TierOfCitizen(citizen)), inHours, closing);
         }
 
-        /// <summary>Today's closing frame of the lodge's area (16:30, 21:00 with its night run open); false outside the claim hours.</summary>
+        /// <summary>Today's closing frame of the lodge's area (sunset, 22:00 with its night run open); false outside the claim hours.</summary>
         private bool OutingClosing(Entity lodge, out uint closing)
         {
             if (m_Time == null)
@@ -365,7 +372,7 @@ namespace SkiResortMod.Systems
             if (m_SkiDays == null)
                 m_SkiDays = World.GetExistingSystemManaged<SkiDaySystem>();
             bool night = m_SkiDays != null && m_SkiDays.TryLodgeNightRun(lodge, out bool open) && open;
-            return SkiDayRules.TryClosingFrame(m_Simulation.frameIndex, m_Time.normalizedTime, night, out closing);
+            return SkiDayRules.TryClosingFrame(m_Simulation.frameIndex, m_Time.normalizedTime, night, out closing, DaylightSystem.DayClose);
         }
 
         /// <summary>The frame an outing skier (or party: the leader's <paramref name="citizen"/>) taken in now stands in its line: its walk's
@@ -422,7 +429,7 @@ namespace SkiResortMod.Systems
         {
             m_OutingReleased++;
             int band = m_Time != null ? SkiOutingRules.HourBand(SkiDayRules.HourOf(m_Time.normalizedTime)) : -1;
-            m_OutingDay.Released[band >= 0 ? band : SkiOutingRules.Bands - 1]++;   // a release after 21:00 counts in the last band
+            m_OutingDay.Released[band >= 0 ? band : SkiOutingRules.Bands - 1]++;   // a release after 22:00 counts in the last band
             if (r.Lodge != Entity.Null && spotHost == r.Lodge)
                 m_OutingDay.ReleasedAtLodge++;
             else
@@ -536,7 +543,7 @@ namespace SkiResortMod.Systems
         /// <summary>Every intercept tick, at any hour: the day roll (one `Riders [outings]` line per game day, also with zeros) and the watch.</summary>
         private void OutingTick(uint now)
         {
-            OutingTargetsTick();   // the band roll first (21:00 ends the last band before the midnight day roll)
+            OutingTargetsTick();   // the band roll first (22:00 ends the last band before the midnight day roll)
             uint day = EntryDayNow();
             if (m_OutingDay.Day == uint.MaxValue)
             {

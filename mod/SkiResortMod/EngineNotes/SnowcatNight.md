@@ -7,7 +7,7 @@ them in the game. `SnowcatWindow` holds the hours (ResortBatch GM-14).
 ## What the player sees
 
 - One snowcat for each bought groomer. By day it stands on the apron before its own bay, with a lit lamp above the door in the evening.
-- 30 game minutes after the last chair it drives out: 17:00, or 21:30 with night skiing. It grooms its trails one after another. It is
+- 30 game minutes after the last chair it drives out: half an hour after sunset, or 22:30 with night skiing. It grooms its trails one after another. It is
   back by 8:00.
 - A trail without a way over the snow keeps the machine of `SkiGroomerSystem.cs`, which appears on it. Cat tracks keep theirs too, except
   on a night when a snowcat of a shed drives over them.
@@ -54,7 +54,8 @@ More rules:
 
 ## Speed and time
 
-The clock is the render clock: a game hour is 182 s. The window is 2,730 s long, or 1,911 s with night skiing.
+The clock is the render clock: a game hour is 182 s. The window is 2,730 s long for a sunset at 16:30, and 1,729 s
+with night skiing. It always ends at 8:00.
 
 - Each machine drives as slowly as the window allows: from 3.3 m/s to 6.4 m/s (23 km/h, the top speed of a real one).
 - When that is not enough, it drives fewer lanes, then only the middle part of each trail, then fewer trails.

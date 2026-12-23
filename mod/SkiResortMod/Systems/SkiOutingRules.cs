@@ -94,7 +94,7 @@ namespace SkiResortMod.Systems
         /// equal: this file stays free of the custody rules so ResortBatch compiles it alone).</summary>
         public const float WalkMps = 1.67f, FramesPerSecond = 60f;
 
-        /// <summary>The hour bands of the day measure: 05-08, 08-11, 11-14, 14-17, 17-21 (the intercept runs from 05:00 to 21:00).</summary>
+        /// <summary>The hour bands of the day measure: 05-08, 08-11, 11-14, 14-17, 17-22 (the intercept runs from 05:00 to 22:00).</summary>
         public const int Bands = 5;
 
         /// <summary>A meeting heads to its target: on the way (Waiting with the target preset, AddMeetingSystem.cs:94-99, or Traveling) and
@@ -153,8 +153,8 @@ namespace SkiResortMod.Systems
             return (int)(moved - closingFrame) >= 0 ? closingFrame : moved;
         }
 
-        /// <summary>An outing skier's deadline: now + its stay, never past today's closing (<paramref name="closingFrame"/>, the area's: 16:30,
-        /// 21:00 with an open night run). Outside the lift day (<paramref name="inHours"/> false) it is now: the intercept refuses it
+        /// <summary>An outing skier's deadline: now + its stay, never past today's closing (<paramref name="closingFrame"/>, the area's: sunset,
+        /// 22:00 with an open night run). Outside the lift day (<paramref name="inHours"/> false) it is now: the intercept refuses it
         /// (SkiLiftDayRules.Intercept wants MinDayLeftFrames) and an adopted rider leaves at the next line pass. Wrap-safe.</summary>
         public static uint Deadline(uint now, uint stayFrames, bool inHours, uint closingFrame)
         {
@@ -301,10 +301,10 @@ namespace SkiResortMod.Systems
             return distM <= radiusM ? DoorMiss.None : DoorMiss.Far;
         }
 
-        /// <summary>The band of an hour of the day (0..Bands-1), -1 outside 05:00-21:00 or for a bad clock.</summary>
+        /// <summary>The band of an hour of the day (0..Bands-1), -1 outside 05:00-22:00 or for a bad clock.</summary>
         public static int HourBand(double hour)
         {
-            if (!(hour >= 5.0) || !(hour < 21.0))
+            if (!(hour >= 5.0) || !(hour < 22.0))
                 return -1;
             if (hour < 8.0) return 0;
             if (hour < 11.0) return 1;

@@ -16,7 +16,7 @@ import type { RunLive, RunRow } from "../bindings";
 import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
 import { isRunKind } from "./buildItems";
-import { DANGER_WORDS, LIFTS_OPEN_MIN, PATROL_RADIUS_M, hectares, isCatTrackRow, closedWaitsForCheck, nightSnowLineShown, sameFields, snowBarsCm } from "./hubRules";
+import { DANGER_WORDS, PATROL_RADIUS_M, hectares, isCatTrackRow, closedWaitsForCheck, nightSnowLineShown, sameFields, snowBarsCm } from "./hubRules";
 import { clockText } from "./trailMapRules";
 import { sendHoverRun } from "./hubState";
 import { HUB_FMT, HUB_LOC, bandEntry, runFeaturesEntry } from "./hubText";
@@ -40,8 +40,8 @@ export interface RunLineProps {
   gating: boolean;
   /** the area is off-season (hubRules.todaySummer of its live row): an on toggle reads on-but-idle. */
   offSeason: boolean;
-  /** every lift of the area is closed for the night (hubRules.areaLifts kind night): the trail text leads with that. */
-  night: boolean;
+  /** hubRules.trailNightMin: when this trail opens again while it is closed for the night (the trail text leads with that), 0 = it is not. */
+  night: number;
   /** the calendar's closed season (seasonHint ClosedForSummer): a closed trail reads "Closed: off-season". */
   closedSeason: boolean;
   /** The trail its loose top / bottom stops short of (RunRow.joinTop / joinBottom, named by RunsView), null = that end has none. */
@@ -89,7 +89,7 @@ interface TrailState {
   depth: JSX.Element | null;
 }
 
-function trailState(row: RunRow, live: RunLive | undefined, gating: boolean, t: Translate, units: DisplayUnits, twelve: boolean, night: boolean, closedSeason = false): TrailState {
+function trailState(row: RunRow, live: RunLive | undefined, gating: boolean, t: Translate, units: DisplayUnits, twelve: boolean, night: number, closedSeason = false): TrailState {
   const imperial = units.depthImperial;   // snow depth in cm or inches (Options > Weather)
   let openLine: string | JSX.Element | null = null;
   // A trail a hazard keeps shut never reads "Open": its snow line says "Snow", and the hazard line below says why.
@@ -147,7 +147,8 @@ function trailState(row: RunRow, live: RunLive | undefined, gating: boolean, t: 
   const until = live ? clockText(live.hazardUntilMin, twelve) : null;
   // At night the trail reads the night first (the status line's words); its snow line follows only when the snow would still keep it
   // shut in the morning (hubRules.nightSnowLineShown)
-  const nightLine = night ? <LocText key="nt" entry={HUB_FMT.statusLineNight} args={{ TIME: clockText(LIFTS_OPEN_MIN, twelve) ?? "–" }} /> : null;
+  const nightLine = night < 0 ? t(HUB_LOC.runOpenNoDaylight)
+    : night ? <LocText key="nt" entry={HUB_FMT.statusLineNight} args={{ TIME: clockText(night, twelve) ?? "–" }} /> : null;
   const snowAtNight = night && openLine && nightSnowLineShown(live) ? openLine : null;
   return {
     open: night ? nightLine : openLine,
@@ -202,7 +203,7 @@ function runTip(p: RunLineProps, name: string, units: DisplayUnits, twelve: bool
 
 /** The picked trail's stats at the top of its detail (RunPropControls): type and band, the open / snow state
  *  and its problems (icy, thin, hazards, guns), snow depth, the lift that serves it, the pitches, area, upkeep. */
-export function TrailStats({ row, live, liftName, gating, night, closedSeason = false }: { row: RunRow; live: RunLive | undefined; liftName: string | undefined; gating: boolean; night: boolean; closedSeason?: boolean }): JSX.Element {
+export function TrailStats({ row, live, liftName, gating, night, closedSeason = false }: { row: RunRow; live: RunLive | undefined; liftName: string | undefined; gating: boolean; night: number; closedSeason?: boolean }): JSX.Element {
   const t = useT();
   const units = useUnits();
   const twelve = useTwelveHour();

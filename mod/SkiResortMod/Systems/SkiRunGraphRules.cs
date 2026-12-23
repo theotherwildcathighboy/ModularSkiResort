@@ -110,10 +110,11 @@ namespace SkiResortMod.Systems
     /// <summary>What a skier at a lift top does: a run (Index into the runs), a transfer (Index into the transfers) or nothing.</summary>
     public enum TopPickKind : byte { None = 0, Run = 1, Transfer = 2 }
 
-    /// <summary>The runs a lift top reaches: all of them, the open ones, and the ones closed only by a timed morning control.</summary>
+    /// <summary>The runs a lift top reaches: all of them, the open ones, the ones closed only by a timed morning control, and the open ones
+    /// without lights (DaylightRules.TopUnlit).</summary>
     public struct TopTally
     {
-        public int Runs, Open, Timed;
+        public int Runs, Open, Timed, Unlit;
     }
 
     public struct TopPick
@@ -883,6 +884,7 @@ namespace SkiResortMod.Systems
                 if (!ridden[l])
                     continue;
                 sum.Open += t.Open;
+                sum.Unlit += t.Unlit;
                 waits |= t.Runs > 0 && t.Open <= 0 && t.Timed >= t.Runs;
             }
             sum.Timed = waits ? sum.Runs : 0;

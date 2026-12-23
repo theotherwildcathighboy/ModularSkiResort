@@ -277,7 +277,7 @@ namespace SkiResortMod.Systems
                         if (e.Kind != RunExitKind.Run || e.Target < 0 || e.Target >= m_GraphSpines.Count)
                             continue;
                         Spine next = m_GraphSpines[e.Target];
-                        if (next.Slice < 0 || !next.Owner.Open || !m_SpineById.ContainsKey(next.Id) || !SkiCarrierRules.BandFits(tier, next.Band))
+                        if (next.Slice < 0 || !next.Owner.Open || !m_SpineById.ContainsKey(next.Id) || !SkiCarrierRules.BandFits(tier, next.Band) || IsDark(next))
                             continue;
                         int lt = SkiLiftSpreadRules.LeadLift(g, e.Target);
                         if (lt < 0 || lt == lb || lt >= m_GraphLiftBase.Count ||

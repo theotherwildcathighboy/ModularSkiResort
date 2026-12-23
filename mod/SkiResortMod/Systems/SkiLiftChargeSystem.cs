@@ -458,6 +458,8 @@ namespace SkiResortMod.Systems
             }
         }
 
+        private SkiDaylightSystem m_Daylight;
+
         private void Snapshot(uint frame, string why)
         {
             m_LastSnapshotFrame = frame;
@@ -483,6 +485,7 @@ namespace SkiResortMod.Systems
             m_LodgeSpotsBuilt = false;
             bool tramKnown = m_Census.IsArmed && m_Census.Builds > 0 && m_Attractiveness.HasSnapshot;   // read before the lodge spots
             double hour = SkiDayRules.HourOf(m_TimeSystem.normalizedTime);   // The lift hours of this snapshot
+            double dayClose = (m_Daylight ??= World.GetOrCreateSystemManaged<SkiDaylightSystem>()).DayClose;
             float total = 0f, fullKm = 0f, reducedKm = 0f;
             int full = 0, reduced = 0, noOpenRun = 0;
 
@@ -542,10 +545,10 @@ namespace SkiResortMod.Systems
                     NoPowerHeld = noPowerHeld,
                     TramIntake = tramIntake,
                 };
-                // The lift hours of a complete linked lift (the area's night run moves the closing to 21:00)
+                // The lift hours of a complete linked lift (sunset, or 22:00 with the area's night run)
                 if (complete && sign != Entity.Null)
                 {
-                    double close = SkiDayRules.CloseHourOf(AreaNightRun(sign));
+                    double close = SkiDayRules.CloseHourOf(AreaNightRun(sign), dayClose);
                     lc.OutOfHours = LiftHoursRules.OutOfHours(hour, close);
                     lc.Rests = LiftHoursRules.Rests(hour, close);
                 }
@@ -922,8 +925,8 @@ namespace SkiResortMod.Systems
             return SkiMoneyRules.LiftAreaRunOpen(linked, known, known && v.WriteHeld, known ? v.Result.SeasonRuns : 0);
         }
 
-        /// <summary>The area runs a night session (a counted lit piste in its released score): its lifts close at 21:00, else at
-        /// 16:30. Unknown or held reads false (the day closing). TrailSignSystem.NightOf adds a latch for the board lamp; the carriers'
+        /// <summary>The area runs a night session (a counted lit piste in its released score): its lifts close at 22:00, else at
+        /// sunset. Unknown or held reads false (the day closing). TrailSignSystem.NightOf adds a latch for the board lamp; the carriers'
         /// rest needs none, since a lift rests only when its carriers and its line are empty.</summary>
         private bool AreaNightRun(Entity sign)
         {

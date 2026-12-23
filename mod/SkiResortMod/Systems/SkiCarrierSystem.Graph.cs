@@ -112,6 +112,7 @@ namespace SkiResortMod.Systems
             m_GeoBuilds = m_OpenPasses = m_GeoSkips = 0;
             m_GeoMaxMs = m_OpenMaxMs = 0.0;
             m_Riders?.SetTopBlocked(null, null);   // no graph, no top rule (fail open)
+            m_Riders?.SetTopUnlit(null);
             m_SourceOf.Clear();
             m_TrafficGone.Clear();
             m_TrafficPushed.Clear();
@@ -421,13 +422,14 @@ namespace SkiResortMod.Systems
         {
             m_TopBlockedScratch.Clear();
             m_TopWaitsScratch.Clear();
+            m_TopUnlitScratch.Clear();
             m_TopTallyScratch.Clear();
             m_LiftLeadsOn.Clear();
             for (int l = 0; l < m_GraphLifts.Count; l++)
             {
                 var own = new TopTally();
                 if (m_GraphLiftTop[l] != Entity.Null)
-                    CountAtTop(m_GraphLiftTop[l], out own.Runs, out own.Open, out own.Timed);
+                    CountAtTop(m_GraphLiftTop[l], out own.Runs, out own.Open, out own.Timed, out own.Unlit);
                 m_TopTallyScratch.Add(own);
                 m_LiftLeadsOn.Add(m_Riders.LeadsOn(m_GraphLiftBase[l], m_GraphLiftTop[l]));
             }
@@ -436,6 +438,8 @@ namespace SkiResortMod.Systems
                 if (m_GraphLiftTop[l] == Entity.Null)
                     continue;
                 TopTally reach = SkiRunGraphRules.TopReachOf(m_LiftGraph, l, m_TopTallyScratch, m_LiftLeadsOn);
+                if (DaylightRules.TopUnlit(reach.Open, reach.Unlit, m_GraphLiftShuttle[l]))
+                    m_TopUnlitScratch.Add(m_GraphLiftBase[l]);
                 if (HazardRules.TopBlocksBoarding(reach.Runs, reach.Open, 0, m_GraphLiftShuttle[l]))
                 {
                     m_TopBlockedScratch.Add(m_GraphLiftBase[l]);
@@ -445,10 +449,12 @@ namespace SkiResortMod.Systems
                 }
             }
             m_Riders.SetTopBlocked(m_TopBlockedScratch, m_TopWaitsScratch);
+            m_Riders.SetTopUnlit(m_TopUnlitScratch);
         }
 
         private readonly HashSet<Entity> m_TopBlockedScratch = new HashSet<Entity>();
         private readonly HashSet<Entity> m_TopWaitsScratch = new HashSet<Entity>();
+        private readonly HashSet<Entity> m_TopUnlitScratch = new HashSet<Entity>();
         private readonly List<TopTally> m_TopTallyScratch = new List<TopTally>();   // each graph lift's own top
 
         /// <summary>"Skiers [graph]" when the counts or the dead-end runs changed (not per rebuild).</summary>
@@ -616,7 +622,7 @@ namespace SkiResortMod.Systems
         {
             if (!Live(c.From) || !EntityManager.HasComponent<Transform>(c.From))
                 return false;
-            List<Candidate> list = CandidatesAt(c.From);
+            List<Candidate> list = LitRoutes(CandidatesAt(c.From), false);
             if (list.Count == 0)
                 return false;
             uint hash = HashOf(c.Body);
@@ -735,7 +741,7 @@ namespace SkiResortMod.Systems
             // base here, only towards a lift (a base is where a skier goes home).
             if (gi >= 0 && c.Hops < SkiRunGraphRules.MaxHops && (timeLeft || !directBase))
             {
-                int pick = PickExit(g, gi, c.Body, c.Skill, c.Hops, onlyReach: directBase || !timeLeft);
+                int pick = PickExit(g, gi, c.Body, c.Skill, c.Hops, onlyReach: directBase || !timeLeft, mayDark: !directBase);
                 if (pick >= 0)
                 {
                     RunExit e = g.Exits[gi][pick];
@@ -767,19 +773,26 @@ namespace SkiResortMod.Systems
 
         /// <summary>The exit (index into Exits[gi]) a skier takes onto another run: SkiRunGraphRules.PickRoute over the Run exits (only those
         /// that lead back to a lift when <paramref name="onlyReach"/>), by the skier's frozen skill (weighted by ceiling x crowd x
-        /// novelty) and a seed per hop and lap. -1 when none.</summary>
-        private int PickExit(RunGraph g, int gi, Entity body, int skill, int hops, bool onlyReach)
+        /// novelty) and a seed per hop and lap. A dark run is left out while a lit one leads on, and always without
+        /// <paramref name="mayDark"/> (at a lift base the skier can go home). -1 when none.</summary>
+        private int PickExit(RunGraph g, int gi, Entity body, int skill, int hops, bool onlyReach, bool mayDark)
         {
             SkiRunGraphRules.RunExitsOf(g, m_GraphRuns, gi, m_ExitScratch, m_BandScratch, m_ReachScratch);
             m_PickExit.Clear();
             m_PickBand.Clear();
             m_PickReach.Clear();
+            bool lit = !mayDark;
+            for (int i = 0; i < m_ExitScratch.Count && !lit && m_DarkPhase != DarkPhase.Day; i++)
+            {
+                Spine next = m_GraphSpines[g.Exits[gi][m_ExitScratch[i]].Target];
+                lit = m_ReachScratch[i] && next.Slice >= 0 && next.Owner.Open && !IsDark(next);
+            }
             for (int i = 0; i < m_ExitScratch.Count; i++)
             {
                 if (onlyReach && !m_ReachScratch[i])
                     continue;
                 Spine next = m_GraphSpines[g.Exits[gi][m_ExitScratch[i]].Target];
-                if (next.Slice < 0 || !next.Owner.Open || !m_SpineById.ContainsKey(next.Id))
+                if (next.Slice < 0 || !next.Owner.Open || !m_SpineById.ContainsKey(next.Id) || !DaylightRules.RouteAllowed(IsDark(next), lit))
                     continue;
                 m_PickExit.Add(m_ExitScratch[i]);
                 m_PickBand.Add(m_BandScratch[i]);
@@ -959,10 +972,17 @@ namespace SkiResortMod.Systems
         private int ChooseFork(in CarrierState c, Spine sp, RunGraph g, float at)
         {
             SkiRunGraphRules.ForkOptions(g, sp.Graph, at, m_ForkExit);
+            // a dark branch only when neither this run nor a lit branch leads on
+            bool lit = m_DarkPhase == DarkPhase.Day || SkiRunGraphRules.StayReaches(g, sp.Graph, at);
+            for (int i = 0; i < m_ForkExit.Count && !lit; i++)
+            {
+                int target = g.Exits[sp.Graph][m_ForkExit[i]].Target;
+                lit = g.ReachesLift[target] && m_GraphSpines[target].Owner.Open && !IsDark(m_GraphSpines[target]);
+            }
             for (int i = m_ForkExit.Count - 1; i >= 0; i--)
             {
                 Spine next = m_GraphSpines[g.Exits[sp.Graph][m_ForkExit[i]].Target];
-                if (next.Slice < 0 || !next.Owner.Open || !m_SpineById.ContainsKey(next.Id))
+                if (next.Slice < 0 || !next.Owner.Open || !m_SpineById.ContainsKey(next.Id) || !DaylightRules.RouteAllowed(IsDark(next), lit))
                     m_ForkExit.RemoveAt(i);
             }
             if (m_ForkExit.Count == 0)

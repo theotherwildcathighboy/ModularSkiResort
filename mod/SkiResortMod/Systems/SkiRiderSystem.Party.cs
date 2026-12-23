@@ -133,8 +133,7 @@ namespace SkiResortMod.Systems
             }
             if (!pet && !unclaimed && !reach && !other)
             {
-                if (!m_LodgeLift.TryGetValue(lodge, out Entity nearest))
-                    m_LodgeLift[lodge] = nearest = NearestOpenLift(lodge, Entity.Null);
+                Entity nearest = NearestLiftOf(lodge);
                 lift = nearest;
                 if (!SkiLiftDayRules.Intercept(farthest, lift != Entity.Null, true, now, deadline))
                     other = true;
@@ -144,11 +143,11 @@ namespace SkiResortMod.Systems
                     // back to the nearest
                     Entity leaderCitizen = em.HasComponent<Game.Creatures.Resident>(leader) ? em.GetComponentData<Game.Creatures.Resident>(leader).m_Citizen : Entity.Null;
                     lift = EntryLift(lodge, nearest, CitizenHash(leaderCitizen), now);
-                    walk = IntakeWalk(now, GroupWalk(lift));   // The lodge wait before the 08:30 intake counts as walk
+                    walk = IntakeWalk(now, GroupWalk(lodge, lift));   // The lodge wait before the 08:30 intake counts as walk
                     if (lift != nearest && !SkiLiftDayRules.MayBoard(now + walk, deadline, RideFramesAt(lift)))
                     {
                         lift = nearest;
-                        walk = IntakeWalk(now, GroupWalk(lift));
+                        walk = IntakeWalk(now, GroupWalk(lodge, lift));
                     }
                     if (!SkiLiftDayRules.MayBoard(now + walk, deadline, RideFramesAt(lift)))
                         other = true;
@@ -177,8 +176,9 @@ namespace SkiResortMod.Systems
         /// intake (SkiLiftDayRules.IntakeReadyAt): the party waits inside the lodge, its boot walk planned to end then.</summary>
         private uint IntakeWalk(uint now, uint walk) => SkiLiftDayRules.IntakeReadyAt(now, walk, SkiDayRules.HourOf(m_Time.normalizedTime)) - now;
 
-        /// <summary>The longest walk of the group's members (m_GroupMembers) to this lift's load point, frames.</summary>
-        private uint GroupWalk(Entity lift)
+        /// <summary>The longest walk of the group's members (m_GroupMembers) to this lift's load point, frames; never shorter than the route
+        /// from the lodge's door (EntryWalkFrames).</summary>
+        private uint GroupWalk(Entity lodge, Entity lift)
         {
             EntityManager em = EntityManager;
             float3 load = LoadPointOf(lift);
@@ -186,7 +186,7 @@ namespace SkiResortMod.Systems
             foreach (Entity m in m_GroupMembers)
                 if (Live(m) && em.HasComponent<Transform>(m))
                     walk = math.max(walk, SkiLiftDayRules.WalkFrames(math.distance(em.GetComponentData<Transform>(m).m_Position.xz, load.xz)));
-            return walk;
+            return EntryWalkFrames(lodge, lift, walk);
         }
 
         /// <summary>The intercept met <paramref name="creature"/> walking in a group toward <paramref name="lodge"/>: the group is looked
@@ -195,12 +195,15 @@ namespace SkiResortMod.Systems
         /// intercept and the outing scan (SkiRiderSystem.Outings.cs), which counts a group that walks on as "group could not ride". A
         /// member may be a claimed ski day or, with the option on, a sightseeing tourist whose outing heads to this lodge and whose party
         /// the ticket price does not turn away (ClassifyGroup); each member keeps its own kind (Rider.Outing), the party the earliest
-        /// deadline.</summary>
-        private void InterceptGroup(Entity creature, Entity lodge, uint now, ref int taken)
+        /// deadline. A family that could be taken walks on to the lodge's door first, watched by its leader (SkiRiderSystem.Door.cs), which
+        /// calls again with <paramref name="atDoor"/>.</summary>
+        private void InterceptGroup(Entity creature, Entity lodge, uint now, ref int taken, bool atDoor = false)
         {
             EntityManager em = EntityManager;
             Entity leader = GroupLeaderOf(em, creature);
-            if (!m_GroupPass.Add(leader))
+            if (!atDoor && m_DoorWatched.Contains(leader))
+                return;   // on its way to the door
+            if (!m_GroupPass.Add(leader) && !atDoor)
             {
                 m_GroupSkipped++;
                 return;
@@ -216,11 +219,23 @@ namespace SkiResortMod.Systems
             }
             else
                 why = ClassifyGroup(leader, lodge, now, out deadline, out walk, out lift);
+            if (!atDoor && why == PartySkip.None && m_PartiesOn && FamilyWalksOn(leader, lodge, deadline, now))
+                return;
             bool took = why == PartySkip.None && m_PartiesOn && taken + m_GroupMembers.Count <= InterceptCap &&
                         TakeParty(leader, lodge, now, deadline, walk, lift, ref taken);
             CensusGroup(leader, why, !took);
             if (!took)
                 m_GroupSkipped++;
+        }
+
+        /// <summary>WatchToDoor for a family by its leader: true while the leader walks on to the door.</summary>
+        private bool FamilyWalksOn(Entity leader, Entity lodge, uint deadline, uint now)
+        {
+            EntityManager em = EntityManager;
+            float3 at = em.GetComponentData<Transform>(leader).m_Position;
+            float toLodge = math.distance(at.xz, em.GetComponentData<Transform>(lodge).m_Position.xz);
+            return WatchToDoor(leader, em.GetComponentData<Game.Creatures.Resident>(leader).m_Citizen, lodge, at, toLodge, deadline,
+                               m_GroupOuting.Contains(leader), true, now);
         }
 
         // ================================================================ the party table (memory only, rebuilt at a load)

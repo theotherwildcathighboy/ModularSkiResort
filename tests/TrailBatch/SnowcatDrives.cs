@@ -18,7 +18,7 @@ namespace TrailBatch
 {
     internal static partial class Program
     {
-        private const float DayWindowS = 2730f, NightWindowS = 1911f;   // 17:00 or 21:30 to 8:00
+        private const float DayWindowS = 2730f, NightWindowS = 1729f, LongWindowS = 3550f;   // 17:00, 22:30 or 12:30 (no daylight) to 8:00
 
         private static SnowcatShed Cats(float x, float z, float yawDeg, int groomers)
         {
@@ -60,7 +60,7 @@ namespace TrailBatch
             var rnd = new System.Random(11);
             int cases = 0, touching = 0, dropped = 0;
             foreach ((string name, int trails, float ha, int seed) in new[] { ("small", 3, 6f, 7), ("mid", 9, 18.6f, 3), ("large", 16, 32f, 5), ("wide", 20, 38f, 9) })
-                foreach (float window in new[] { DayWindowS, NightWindowS })
+                foreach (float window in new[] { DayWindowS, NightWindowS, LongWindowS })
                 {
                     List<GroomTrail> list = GroomResort(trails, ha, 0f, seed);
                     var sheds = new List<SnowcatShed> { Cats(-100f, -60f, 0f, 4) };
@@ -69,11 +69,11 @@ namespace TrailBatch
                     var boxes = new List<SnowcatBox> { House(-60f, -20f, 12f, 8f), House(-130f, -25f, 9f, 7f, 30f) };
                     SnowcatNight n = Night(list, sheds, window, boxes);
                     Finish(n);
-                    Judge($"{name} {(window == DayWindowS ? "day" : "night skiing")}", n, sheds, boxes, window, out int touch, out int drop);
+                    Judge($"{name} {(window == DayWindowS ? "day" : window == NightWindowS ? "night skiing" : "no daylight")}", n, sheds, boxes, window, out int touch, out int drop);
                     cases++;
                     touching += touch;
                     dropped += drop;
-                    if (name == "mid" || name == "small")
+                    if (window != LongWindowS && (name == "mid" || name == "small"))
                         Draw(n, list, boxes, sheds, name + "-" + (window == DayWindowS ? "day" : "night") + ".svg");
                 }
             // many resorts: trails of any width and length, one to three sheds at any place and turn

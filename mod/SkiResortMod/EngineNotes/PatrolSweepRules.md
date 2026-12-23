@@ -42,11 +42,11 @@
 ## Call time
 
 - `CallHourOf`: `CallLeadHours` before the first patrol boarding of the area (the longest ride of its lifts sets it). It is never earlier
-  than `MaxCallLeadHours` and never later than `CallLeadHours` before the closing (16:30, or 21:00 with an open night run).
+  than `MaxCallLeadHours` and never later than `CallLeadHours` before the closing (sunset, or 22:00 with an open night run).
 - The call also comes `NeedHourOf` before each planned lift's `LastBoard`. `NeedHourOf` adds `ReadySlackHours`, the move from the target to
   the loading point and the trip allowance. It is never earlier than `MaxWalkCallLeadHours` before the closing (`CallHourFor`).
-- A night close at 21:00 calls at about 19:10. That is after the day shifts end (15:00 to 17:00), so the called-in staff come from home. The
-  Welcome Sign carries day shifts only. A day close at 16:30 calls while most of the day shift is on duty (`PS-DAY`). The roster hour of each
+- A night close at 22:00 calls at about 20:10. That is after the day shifts end (15:00 to 17:00), so the called-in staff come from home. The
+  Welcome Sign carries day shifts only. A close at sunset calls while most of the day shift is on duty (`PS-DAY`). The roster hour of each
   caller follows the `RosterCallHour` and `RosterHour` rules below.
 
 ## Reaching the lift
@@ -89,7 +89,7 @@
 - One area call at that allowance serves every called-in pick (`NeedHourOf` with the allowance: the worst case, not a per-home time).
 - `RosterCallHour`: the roster comes no later than just before the earliest end of the day shift when the area closes after it. The roster
   then finds today's whole day shift on duty (the transit-free path). It also runs no later than the walker roster (`RosterHour`,
-  `WalkerRosterHour` 13:00, the walk cap of the 21:00 closing). So the own walk call of each caller (`CallerCallHour`) is not held later.
+  `WalkerRosterHourOf`: 14:00, the walk cap of the 22:00 closing). So the own walk call of each caller (`CallerCallHour`) is not held later.
   The pick rules keep the `RosterCallHour` roster. `PredictedLate`, the on-duty sends and the call of an open slot never come before it.
 - An on-duty pick leaves for its line at the call of its lift, or just before its own shift ends (`DutyDueHour`, the vanilla shift end). So
   it never goes home first. Called-in picks are the fallback for the rest.

@@ -210,7 +210,7 @@ namespace ResortBatch
             Check(Rules.TicksPerDay == 262144 && Rules.FramesPerHour == 262144 / 24.0 && Near(Rules.FramesPerHour, 10922.667, 0.001), w, "TicksPerDay / FramesPerHour");
             Check(Rules.SliceGroups == 16 && Rules.MaxFramesPerRenderFrame == 8 && Rules.MinLeisureToTripRatio == 4, w, "SliceGroups 16, MaxFramesPerRenderFrame 8, MinLeisureToTripRatio 4");
             Check(Rules.NoMonth == int.MinValue && Rules.NoMonth == SkiResortLedger.NoMonth, w, "NoMonth = int.MinValue = SkiResortLedger.NoMonth");
-            Check(Rules.ClaimStartHour == 5.0 && Rules.LiftsOpenHour == 9.0 && Rules.CloseHour == 16.5 && Rules.NightCloseHour == 21.0, w, "hours 5 / 9 / 16.5 / 21");
+            Check(Rules.ClaimStartHour == 5.0 && Rules.LiftsOpenHour == 9.0 && Rules.CloseHour == 16.5 && Rules.NightCloseHour == 22.0, w, "hours 5 / 9 / 16.5 / 22");
             Check(Rules.MinStayHours == 2.0 && Rules.WalkMaxM == 900.0 && Rules.NearKm == 1.0 && Rules.DetourFactor == 1.3, w, "MinStayHours 2, WalkMaxM 900, NearKm 1, DetourFactor 1.3");
             Check(Rules.StartSpeedWalk == 0.3 && Rules.StartSpeedCar == 2.2 && Rules.StartSpeedNoCar == 1.2, w, "start speeds 0.3 / 2.2 / 1.2");
             Check(Rules.MinSpeedWalk == 0.1 && Rules.MaxSpeedWalk == 1.0 && Rules.MinSpeedCar == 0.5 && Rules.MaxSpeedCar == 8.0 &&
@@ -391,7 +391,7 @@ namespace ResortBatch
             Check(Rules.AreaStateOf(a, 0.1875f, false, 0, 154) == AreaState.OutOfHours, w, "04:30 → OutOfHours");
             Check(Rules.AreaStateOf(a, 0.6875f, false, 0, 154) == AreaState.OutOfHours, w, "16:30 day → OutOfHours");
             Check(Rules.AreaStateOf(a, 0.6875f, true, 0, 154) == AreaState.Open, w, "16:30 night → Open");
-            Check(Rules.AreaStateOf(a, 0.875f, true, 0, 154) == AreaState.OutOfHours, w, "21:00 night → OutOfHours");
+            Check(Rules.AreaStateOf(a, 0.9166667f, true, 0, 154) == AreaState.OutOfHours && Rules.AreaStateOf(a, 0.875f, true, 0, 154) == AreaState.Open, w, "22:00 night → OutOfHours, 21:00 open");
             Check(Rules.AreaStateOf(a, nine, false, 154, 154) == AreaState.Full, w, "claimed 154 of 154 → Full");
             Check(Rules.AreaStateOf(a, nine, false, 153, 154) == AreaState.Open, w, "claimed 153 of 154 → Open");
             Check(Rules.AreaStateOf(a, nine, false, 0, 0) == AreaState.Full, w, "capacity 0 → Full (s1-spec N9)");
@@ -409,7 +409,7 @@ namespace ResortBatch
             // 5/24 is not exact in float: the window opens one tick late (0.20833333f x 24 < 5).
             Check(!Rules.InClaimWindow(5f / 24f, false) && Rules.InClaimWindow(54614f / 262144f, false), w,
                   $"05:00 as a float (hour {R(Rules.HourOf(5f / 24f))}) is one tick early; tick 54,614 is in");
-            Check(Rules.CloseHourOf(false) == 16.5 && Rules.CloseHourOf(true) == 21.0, w, "CloseHourOf 16.5 / 21");
+            Check(Rules.CloseHourOf(false) == 16.5 && Rules.CloseHourOf(true) == 22.0, w, "CloseHourOf 16.5 / 22");
         }
 
         private static void Travel()
@@ -474,7 +474,7 @@ namespace ResortBatch
             const string w = "skiday F deadline";
             float[] times = { 0.1875f, 0.25f, 0.375f, 0.4375f, 0.46875f, 0.5f, 0.53125f, 0.625f, 0.6875f, 0.75f, 0.84375f, 0.875f };
             long[] day = { -1, 114688, 81920, 65536, 57344, 49152, 40960, 16384, -1, -1, -1, -1 };
-            long[] night = { -1, 163840, 131072, 114688, 106496, 98304, 90112, 65536, 49152, 32768, 8192, -1 };
+            long[] night = { -1, 174762, 141994, 125610, 117418, 109226, 101034, 76458, 60074, 43690, 19114, 10922 };   // (22/24 - t) x 262,144, floored
             for (int i = 0; i < times.Length; i++)
             {
                 for (int n = 0; n < 2; n++)

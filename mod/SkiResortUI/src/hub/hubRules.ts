@@ -991,14 +991,19 @@ export function liftStillOnWay(c: { service: number; closed: boolean; closedWhy:
   return !!c && (c.way | 0) > 0 && (c.service === LIFT_SERVICE.Closed || !!c.closed || c.closedWhy > LIFT_CLOSED_WHY.None);
 }
 
+/** Closed only for the night: outside the lift hours, or its trails have no lights and the sun is down (C# LiftClosedWhy.Dark). */
+export function nightWhy(closedWhy: number): boolean {
+  return closedWhy === LIFT_CLOSED_WHY.Night || closedWhy === LIFT_CLOSED_WHY.Dark;
+}
+
 /** The picked lift's In line row shows. Not on a lift closed for good today (the player's Close, its service Closing or Closed, no
- *  open trail at its top, a ruin, the night): nobody boards there and its line turns back, so a walker counted there for a moment read as
+ *  open trail at its top, a ruin, the night, the dark): nobody boards there and its line turns back, so a walker counted there for a moment read as
  *  a line. A lift that holds its line (a storm, debris, a timed morning opening) keeps the row: that line waits to board. */
 export function liftLineRowOn(c: { service: number; closed: boolean; closedWhy: number } | null | undefined): boolean {
   if (!c) return false;
   if (c.closed || c.service === LIFT_SERVICE.Closing || c.service === LIFT_SERVICE.Closed) return false;
   return !(c.closedWhy === LIFT_CLOSED_WHY.Player || c.closedWhy === LIFT_CLOSED_WHY.NoTrail || c.closedWhy === LIFT_CLOSED_WHY.Destroyed ||
-    c.closedWhy === LIFT_CLOSED_WHY.Night);
+    nightWhy(c.closedWhy));
 }
 
 /** The lift row reads "Closing" (the word of its Close row) while it reads Closed and still carries riders (LiftRiderCount.service
@@ -1981,11 +1986,11 @@ export function closedLiftIds(counts: ReadonlyArray<{ entity: Entity; closed: bo
   return s;
 }
 
-/** The base stations (entityId) of the lifts closed only for the night (closedWhy Night: outside the lift hours, not closed by
+/** The base stations (entityId) of the lifts closed only for the night (nightWhy: outside the lift hours or in the dark, not closed by
  *  the player). The Today card says "Closed for the night" when every counted lift is one of them. */
 export function nightLiftIds(counts: ReadonlyArray<{ entity: Entity; closed: boolean; closedWhy: number } | null | undefined> | null | undefined): Set<string> {
   const s = new Set<string>();
-  for (const c of counts ?? []) if (c && !c.closed && c.closedWhy === LIFT_CLOSED_WHY.Night) s.add(entityId(c.entity));
+  for (const c of counts ?? []) if (c && !c.closed && nightWhy(c.closedWhy)) s.add(entityId(c.entity));
   return s;
 }
 
@@ -2786,7 +2791,7 @@ export function liftReasons(lifts: readonly LiftRow[],
     counted++;
     const c = why.get(entityId(l.entity));
     // without power but closed for the night (nightLiftIds): closed, as the band leaves its power row out (bandRowsShown)
-    const idleNight = !!c && !c.closed && c.closedWhy === LIFT_CLOSED_WHY.Night;
+    const idleNight = !!c && !c.closed && nightWhy(c.closedWhy);
     if (l.status === LIFT_STATUS.NoPower && !idleNight) n.noPower++;
     else if (l.status === LIFT_STATUS.SectionMissing || l.status === LIFT_STATUS.ChairsStopped) n.stopped++;
     else if (c && c.closedWhy === LIFT_CLOSED_WHY.Storm) n.storm++;
@@ -2876,6 +2881,15 @@ export function trailsNightClosed(live: Pick<ResortLive, "outOfHours" | "seasonH
   return (!!live && live.outOfHours === true) || lifts.kind === "night";
 }
 
+/** When a trail closed for the night opens again (minutes after midnight): 0 = it is not closed for the night, -1 = it stays closed (no
+ *  lights, and no daylight today). `areaNight` = trailsNightClosed. A trail without lights also closes with the sun (ResortLive.dark) while
+ *  the lit ones go on. Never by the dark in the closed season. */
+export function trailNightMin(areaNight: boolean, live: Pick<ResortLive, "dark" | "unlitOpenMin" | "seasonHint"> | null | undefined, lit: boolean): number {
+  const dark = !lit && !!live && live.dark === true && live.seasonHint !== SEASON_HINT.ClosedForSummer;
+  if (!areaNight && !dark) return 0;
+  return lit || !live || !Number.isFinite(live.unlitOpenMin) ? LIFTS_OPEN_MIN : live.unlitOpenMin < 0 ? -1 : live.unlitOpenMin;
+}
+
 /** The share of a trail with enough snow that opens it (C# RunSnowRules.OpenAtShare 0.60; the "It opens at 60%" text). */
 export const TRAIL_OPEN_SHARE_PCT = 60;
 
@@ -2916,20 +2930,21 @@ export function todayLastRide(lifts: readonly LiftRow[], ids?: ReadonlySet<strin
 /** The clock a lift row shows beside its status. "closes": the lift takes riders now; the time is its posted last ride
  *  (LiftRow.lastRideMin, C# SkiLiftDayRules.PostedMinute: a quarter hour). "lastRide": closed for the night after the area had rides
  *  today (the ski day rolls at 05:00). "opens": closed for the night before any ride today (LIFTS_OPEN_MIN). null: no clock (a lift
- *  stopped, closed for another reason, unfinished, or no time known). `why` = LiftRiderCount.closedWhy of its base station. */
+ *  stopped, closed for another reason, unfinished, or no time known). `why` = LiftRiderCount.closedWhy of its base station,
+ *  `unlitOpenMin` = ResortLive.unlitOpenMin (a lift with unlit trails only opens with them; -1 = not today). */
 export type LiftClock = { kind: "closes" | "lastRide" | "opens"; min: number } | null;
 
-export function liftClock(row: LiftRow, why: number, rodeToday: boolean, areaNight = false): LiftClock {
+export function liftClock(row: LiftRow, why: number, rodeToday: boolean, areaNight = false, unlitOpenMin = LIFTS_OPEN_MIN): LiftClock {
   if (!row) return null;
   // Closed for the night: a lift held by "no open trail" (status Closed; C# LiftClosedWhyOf ranks NoTrail over Night, so its why is NoTrail)
   // reads the same clock as the tram that kept Running. `areaNight` = the area is outside its lift hours (never in the closed summer).
-  if (row.status === LIFT_STATUS.Closed && (why === LIFT_CLOSED_WHY.Night || (areaNight && why === LIFT_CLOSED_WHY.NoTrail))) {
-    if (!rodeToday) return { kind: "opens", min: LIFTS_OPEN_MIN };
+  if (row.status === LIFT_STATUS.Closed && (nightWhy(why) || (areaNight && why === LIFT_CLOSED_WHY.NoTrail))) {
+    if (!rodeToday) return why === LIFT_CLOSED_WHY.Dark && unlitOpenMin < 0 ? null : { kind: "opens", min: why === LIFT_CLOSED_WHY.Dark ? unlitOpenMin : LIFTS_OPEN_MIN };
     return row.lastRideMin >= 0 ? { kind: "lastRide", min: row.lastRideMin } : null;
   }
   if (row.status !== LIFT_STATUS.Running) return null;
-  if (why === LIFT_CLOSED_WHY.Night) {
-    if (!rodeToday) return { kind: "opens", min: LIFTS_OPEN_MIN };
+  if (nightWhy(why)) {
+    if (!rodeToday) return why === LIFT_CLOSED_WHY.Dark && unlitOpenMin < 0 ? null : { kind: "opens", min: why === LIFT_CLOSED_WHY.Dark ? unlitOpenMin : LIFTS_OPEN_MIN };
     return row.lastRideMin >= 0 ? { kind: "lastRide", min: row.lastRideMin } : null;
   }
   if (why > LIFT_CLOSED_WHY.None) return null;

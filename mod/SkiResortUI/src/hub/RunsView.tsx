@@ -17,7 +17,7 @@ import { NULL_ENTITY, SEASON_HINT, city$, drawRun$, entityId, isNullEntity, join
 import type { Entity } from "cs2/utils";
 import type { RunRow } from "../bindings";
 import { useT } from "../l10n";
-import { areaLifts, liveOf, parkUncounted, runLiveMap, todaySummer, trailListOrder, trailsNightClosed } from "./hubRules";
+import { areaLifts, liveOf, parkUncounted, runLiveMap, todaySummer, trailListOrder, trailNightMin, trailsNightClosed } from "./hubRules";
 import { focused$, reshapeRun$, sendHoverRun } from "./hubState";
 import { HUB_LOC } from "./hubText";
 import { CheckBox, Divider, Tip, cx, useFalling, useNumberSamples, useRowRename } from "./parts";
@@ -74,6 +74,7 @@ export function RunsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): J
   // (hubRules.trailsNightClosed: the area's lift hours first, whatever the lifts do)
   const night = trailsNightClosed(liveOf(areaLive, selected),
     areaLifts(liftsOf(lifts, selected), riders && riders.ready && sameEntity(riders.sign, selected) ? riders.lifts : null));
+  const nightOf = (r: RunRow): number => trailNightMin(night, liveOf(areaLive, selected), r.lightSpacingM > 0);   // no lights: from sunset on
   // The calendar's closed season (not ResortLive.summer, which only says no trail counts open): a closed trail reads off-season
   const closedSeason = liveOf(areaLive, selected)?.seasonHint === SEASON_HINT.ClosedForSummer;
   const focusedId = focused.kind === "run" ? entityId(focused.entity) : "";
@@ -98,7 +99,7 @@ export function RunsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): J
     refused: refused.why !== "" && sameEntity(refused.trail, focusedRow.entity) ? refused : null,   // why the last Connect did nothing
   } : NO_JOINS;
   const toolRows = quick?.active ? <QuickRunsRows />
-    : focusedRow ? <RunPropRows key={focusedId} row={focusedRow} editing={reshaping} draw={draw} parkWhy={parkWhy} live={focusedLive} liftName={focusedLift} gating={gating} night={night} closedSeason={closedSeason} joins={joins} />
+    : focusedRow ? <RunPropRows key={focusedId} row={focusedRow} editing={reshaping} draw={draw} parkWhy={parkWhy} live={focusedLive} liftName={focusedLift} gating={gating} night={nightOf(focusedRow)} closedSeason={closedSeason} joins={joins} />
     : null;
   // The plan sheet's lifts stay with the planner closed, above whatever else the area holds (the open planner draws them itself).
   const contextRows = !quick?.active && sheetShows(quick) ? (toolRows ? <><LiftSheetRows /><Divider />{toolRows}</> : <LiftSheetRows />) : toolRows;
@@ -144,7 +145,7 @@ export function RunsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): J
                 renaming={id === renaming}
                 gating={gating}
                 offSeason={offSeason}
-                night={night}
+                night={nightOf(row)}
                 closedSeason={closedSeason}
                 joinTop={joinName(row.joinTop)}
                 joinBottom={joinName(row.joinBottom)}

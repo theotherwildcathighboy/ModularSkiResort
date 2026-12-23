@@ -1182,7 +1182,7 @@ function run(srcDir) {
   eq("T31.2 two clicks: the first arms (setArmed(true); return), the second calls onDelete",
     [/if \(!armed\) \{\s*setArmed\(true\);\s*return;/.test(trashSrc), /setArmed\(false\);\s*onDelete\(\);/.test(trashSrc)], [true, true]);
   eq("T31.3 the arm times out (4 s) and picking another run disarms (RunPropRows keyed by the focused run)",
-    [trashSrc.includes("useResetAfter(armed, () => setArmed(false), 4000)"), read(path.join("hub", "RunsView.tsx")).includes("<RunPropRows key={focusedId} row={focusedRow} editing={reshaping} draw={draw} parkWhy={parkWhy} live={focusedLive} liftName={focusedLift} gating={gating} night={night} closedSeason={closedSeason} joins={joins} />")], [true, true]);
+    [trashSrc.includes("useResetAfter(armed, () => setArmed(false), 4000)"), read(path.join("hub", "RunsView.tsx")).includes("<RunPropRows key={focusedId} row={focusedRow} editing={reshaping} draw={draw} parkWhy={parkWhy} live={focusedLive} liftName={focusedLift} gating={gating} night={nightOf(focusedRow)} closedSeason={closedSeason} joins={joins} />")], [true, true]);
   // T32 (r247, contract 107) the cat track tool folded into the trail tool: Cat track is a Mode chip (setDrawRun("catTrack")), the Ski way a
   // check of that mode (setDrawRun("skiWay")), both read from drawRun; the old Delete mode, its value and both triggers are gone (the Runs
   // row's trash still deletes a cat track).
@@ -1506,7 +1506,7 @@ function run(srcDir) {
   eq("T35.2 the rows send the two triggers, read C#'s value and are the context area's last choice (Quick runs, the reshaped trail, then the picked run; r25: the draw and tree rows are in the dock)",
     [propRows.includes("hubTriggers.setRunGunSpacing(row.entity, m)"), propRows.includes("hubTriggers.setRunLightSpacing(row.entity, m)"), propRows.includes("row.gunSpacingM"), propRows.includes("row.lightSpacingM"),
       // contract 33: the Run tile's option row takes their place while a run is drawn. T170: not while the picked run is reshaped.
-      /quick\?\.active \? <QuickRunsRows \/>\s*: focusedRow \? <RunPropRows key=\{focusedId\} row=\{focusedRow\} editing=\{reshaping\} draw=\{draw\} parkWhy=\{parkWhy\} live=\{focusedLive\} liftName=\{focusedLift\} gating=\{gating\} night=\{night\} closedSeason=\{closedSeason\} joins=\{joins\} \/>/.test(runsView)],
+      /quick\?\.active \? <QuickRunsRows \/>\s*: focusedRow \? <RunPropRows key=\{focusedId\} row=\{focusedRow\} editing=\{reshaping\} draw=\{draw\} parkWhy=\{parkWhy\} live=\{focusedLive\} liftName=\{focusedLift\} gating=\{gating\} night=\{nightOf\(focusedRow\)\} closedSeason=\{closedSeason\} joins=\{joins\} \/>/.test(runsView)],
     [true, true, true, true, true]);
   // T170 -> 1.1 T6: a trail's Edit opens the trail tool at it (editTrail) and names it; a pick or the tool closing clears it. A 1.0.x run area
   // has no Reshape any more (no hub path paints an area run), and nothing launches the Run tile from a row.
@@ -3126,7 +3126,8 @@ function run(srcDir) {
       const listSrc = fs.readFileSync(path.join(srcDir, "hub", "RunList.tsx"), "utf8"), viewSrc = fs.readFileSync(path.join(srcDir, "hub", "RunsView.tsx"), "utf8");
       eq("T-r201.2 the night line is the status line's entry; the trail's state and tooltip take night; RunsView reads the area's hours, then the lift state (r229)",
         [listSrc.includes("open: night ? nightLine : openLine"), listSrc.includes("HUB_FMT.statusLineNight"), listSrc.includes("trailState(p.row, p.live, p.gating, p.t, units, twelve, p.night, p.closedSeason)"),
-          viewSrc.includes("trailsNightClosed(liveOf(areaLive, selected)") && viewSrc.includes('areaLifts(liftsOf(lifts, selected)') && viewSrc.includes("night={night}")],
+          viewSrc.includes("trailsNightClosed(liveOf(areaLive, selected)") && viewSrc.includes('areaLifts(liftsOf(lifts, selected)') && viewSrc.includes("night={nightOf(row)}") &&
+            viewSrc.includes("trailNightMin(night, liveOf(areaLive, selected), r.lightSpacingM > 0)")],
         [true, true, true, true]);
     }
     {
@@ -3311,7 +3312,7 @@ function run(srcDir) {
       const textOf = (k) => (hubTextTs.match(new RegExp("\\b" + k + ': \\["[^"]+", "([^"]*)"\\]')) || [, null])[1];
       const why = (cw) => { const i = R.liftWhyIndex(cw); return i < 0 ? null : (textOf("liftServiceWhy") || "").replace("{WORD}", textOf("liftServiceClosed")).replace("{REASON}", textOf(R.LIFT_WHY_WORDS[i])); };
       eq("T-haz.5 a storm hold reads \"Closed: storm\"; the player's Close and None read no reason; C# LiftClosedWhy copies LIFT_CLOSED_WHY; LiftRiders uses the hubRules table",
-        [/Storm = 6, Night = 7 \}/.test(hubRulesCs) && BIND.LIFT_CLOSED_WHY.Storm === 6 && BIND.LIFT_CLOSED_WHY.Night === 7, why(BIND.LIFT_CLOSED_WHY.Storm), why(BIND.LIFT_CLOSED_WHY.Debris), why(BIND.LIFT_CLOSED_WHY.NoTrail),
+        [/Storm = 6, Night = 7, Dark = 8 \}/.test(hubRulesCs) && BIND.LIFT_CLOSED_WHY.Dark === 8 && BIND.LIFT_CLOSED_WHY.Storm === 6 && BIND.LIFT_CLOSED_WHY.Night === 7, why(BIND.LIFT_CLOSED_WHY.Storm), why(BIND.LIFT_CLOSED_WHY.Debris), why(BIND.LIFT_CLOSED_WHY.NoTrail),
           why(BIND.LIFT_CLOSED_WHY.Player), why(BIND.LIFT_CLOSED_WHY.None), ridersTsx.includes("liftWhyIndex(c.closedWhy)") && ridersTsx.includes("LIFT_WHY_WORDS.map(")],
         [true, "Closed: storm", "Closed: avalanche debris", "Closed: no open trail", null, null, true]);
       // r15 (slot 9 note, contract 89): closures count. The Trails and Lifts tiles subtract them, a Running row reads Storm / Debris /
@@ -3382,6 +3383,29 @@ function run(srcDir) {
             R.liftClock(row(0, 975), W.Storm, true), R.liftClock(row(1, 975), W.None, true), R.liftClock(row(0, -1), W.None, true),
             R.liftClock(row(0, -1), W.Night, true), R.LIFTS_OPEN_MIN],
           [{ kind: "closes", min: 975 }, { kind: "lastRide", min: 1260 }, { kind: "opens", min: 540 }, null, null, null, null, 540]);
+        // R279 the sunset rule: a lift with unlit trails only closes with the sun, a trail without lights too, while the lit ones go on
+        eq("T-r279.1 a lift closed for the dark reads as one closed for the night: its set, its line row, its reason (closed, never no power) and its clock; before a late sunrise it opens with its trails, without daylight it names no time",
+          [[...R.nightLiftIds([{ entity: E(1), closed: false, closedWhy: W.Dark }, { entity: E(2), closed: true, closedWhy: W.Dark }])],
+            R.liftLineRowOn({ service: 0, closed: false, closedWhy: W.Dark }),
+            R.liftReasons([row(BIND.LIFT_STATUS.NoPower, 960), { entity: E(2), status: 0, lastRideMin: 1320 }], [{ entity: E(1), closed: false, closedWhy: W.Dark }]).parts,
+            R.liftClock(row(0, 960), W.Dark, true), R.liftClock(row(0, 960), W.Dark, false, false, 615), R.liftClock(row(0, -1), W.Dark, false, false, -1)],
+          [[BIND.entityId(E(1))], false, [{ kind: "closed", n: 1 }], { kind: "lastRide", min: 960 }, { kind: "opens", min: 615 }, null]);
+        const dk = (dark, open, hint = 1) => ({ dark, unlitOpenMin: open, seasonHint: hint });
+        eq("T-r279.2 trailNightMin: after sunset a trail without lights is closed for the night and a lit one is not; at night both; no daylight today = -1 for the unlit one; never by the dark in the closed season",
+          [R.trailNightMin(false, dk(true, 540), false), R.trailNightMin(false, dk(true, 540), true), R.trailNightMin(false, dk(false, 540), false),
+            R.trailNightMin(true, dk(true, 540), true), R.trailNightMin(true, dk(true, 610), false), R.trailNightMin(false, dk(true, -1), false),
+            R.trailNightMin(true, dk(true, -1), true), R.trailNightMin(false, dk(true, 540, 7), false), R.trailNightMin(true, null, false)],
+          [540, 0, 0, 540, 610, -1, 540, 0, 540]);
+        {
+          const csd = (f) => fs.readFileSync(path.join(srcDir, "..", "..", "SkiResortMod", "Systems", f), "utf8");
+          const st = csd("SkiResortStatsSystem.cs"), hb = csd("SkiResortHubUISystem.cs"), tcs = fs.readFileSync(path.join(srcDir, "hub", "TodayCard.tsx"), "utf8");
+          eq("T-r279.3 the sunset facts: set on every row with or without a score, hashed, written; the Today card shows the closing time or No daylight",
+            [(st.match(/SetDaylight\(ref live\);/g) || []).length, st.includes("UnlitOpenMin = -1, UnlitCloseMin = -1,"),
+              st.includes("h = Mix(h, (r.Dark ? 1u : 0u) | ((uint)(r.UnlitOpenMin + 1) << 1) | ((uint)(r.UnlitCloseMin + 1) << 16));"),
+              ["dark", "unlitOpenMin", "unlitCloseMin"].every((n) => hb.includes('writer.PropertyName("' + n + '");')),
+              tcs.includes("l.unlitCloseMin < 0 ? t(HUB_LOC.todayNoDaylight) : clockText(l.unlitCloseMin, twelve)")],
+            [1, true, true, true, true]);
+        }
         // the chairlifts held by "no open trail" at night (status Closed, why NoTrail) read the clock the tram does
         eq("T-r232.1 liftClock: a Closed lift with why NoTrail reads Opens / Last ride when the area is in its night hours; none by day, none without areaNight",
           [R.liftClock(row(5, 1260), W.NoTrail, false, true), R.liftClock(row(5, 1260), W.NoTrail, true, true), R.liftClock(row(5, 1260), W.NoTrail, false, false),
@@ -3481,9 +3505,9 @@ function run(srcDir) {
       [seatsTsx.includes("seatBarParts(r.inside, r.seats)"), seatsTsx.includes("HUB_FMT.seatsOf"), /opacity/.test(seatsTsx), bldTsx.includes("hubTriggers.focusBuilding(r.building)")],
       [true, true, false, true]);
     const seatsCs = fs.readFileSync(path.join(csDir, "Systems", "SeatRules.cs"), "utf8");
-    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88; r15 hazfix: 89; T355c: 90; T352f: 91; r23 hub: 92; r25 hubbuild: 93; r29 objectactions: 94; r30 buildings: 95; r65 liftfeed: 96; r70 fixes: 97; r112 picking: 98; r113 drawconfirm: 99; r114 signs: 100; r143 people in line: 101; r152 season hold: 102; r154 lodge season: 103; r206 loose ends: 104; r228 park wait: 105; r229 night hours: 106; r247 cat track mode: 107; r254 open season + r257 lodge jobs + r255 trail tool checks: 108; r264 base areas: 109; r268 connect refused: 110; trail map areas: 111; r277 grooming sheds and pump houses: 113)",
+    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88; r15 hazfix: 89; T355c: 90; T352f: 91; r23 hub: 92; r25 hubbuild: 93; r29 objectactions: 94; r30 buildings: 95; r65 liftfeed: 96; r70 fixes: 97; r112 picking: 98; r113 drawconfirm: 99; r114 signs: 100; r143 people in line: 101; r152 season hold: 102; r154 lodge season: 103; r206 loose ends: 104; r228 park wait: 105; r229 night hours: 106; r247 cat track mode: 107; r254 open season + r257 lodge jobs + r255 trail tool checks: 108; r264 base areas: 109; r268 connect refused: 110; trail map areas: 111; r277 grooming sheds and pump houses: 113; r279 sunset: 114)",
       [/MonthFrames = 262144\.0/.test(seatsCs), BIND.HUB_CONTRACT, new RegExp("HubContract = " + BIND.HUB_CONTRACT + ";").test(fs.readFileSync(path.join(csDir, "Systems", "SkiResortHubUISystem.cs"), "utf8"))],
-      [true, 113, true]);
+      [true, 114, true]);
     // 1.1 T351b: the harness scenarios of the lunch break: a roadless linked row, a roadless unlinked row, the break off (header tip), the Today row
     const lunchSc = (n) => sc["Ash Flat (runs, lifts, problems), " + n];
     eq("T-seats.15 harness (T351b): roadless linked and roadless unlinked rows exist in the scenarios; the lunch off scenario turns every row off and has no lunches",

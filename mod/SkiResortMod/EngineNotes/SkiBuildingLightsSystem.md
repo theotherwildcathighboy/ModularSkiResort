@@ -43,7 +43,7 @@ The system writes the presence of each of our top-level lodges, the ski school a
 (`BuildingLightKind.Station`). The stations are every base and top of a complete lift (`SkiLiftChargeSystem.CopyStationLifts`, the last
 lift snapshot). A station lights its `_Win` panes while the lift runs (in its hours, not closed, powered). Otherwise it gets y 0.2. Old
 saves get this too. A
-night run moves the lift close to 21:00. The grooming sheds and pump houses (`BuildingLightKind.Operations`) have no sign link, so
+night run moves the lift close from sunset to 22:00. The grooming sheds and pump houses (`BuildingLightKind.Operations`) have no sign link, so
 `CopyTopLevelLinks` does not list them. `SyncOperations` finds them with a query over the city's service buildings (`CityServiceUpkeep`,
 from `CityServiceBuilding.GetArchetypeComponents`) and the catalog's prefab set, and writes nothing when the city has none. Only buildings whose prefab is one of ours (`BuildingLightRules.KindOf` over the catalog rows)
 are touched, and `m_Delta` (vanilla's pending arrivals) is left alone.

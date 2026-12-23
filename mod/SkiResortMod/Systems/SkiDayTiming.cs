@@ -947,14 +947,15 @@ namespace SkiResortMod.Systems
 
         /// <summary>The new deadline of an on-site ski day whose ski area's hill closed early. pulled = deadline, reason PullNone,
         /// false when the score is unknown or held. No counted run -> close = now, PullNoRun (every on-site claim, its own deadline
-        /// included). Else the night-run close, only for a claim flagged DeadlineIsClosing whose deadline is today's 21:00 frame (the
-        /// flap guard: one snapshot with the night run at 0 cannot pull a 16:30 or own deadline). It starts from ClaimStartHour: close =
+        /// included). Else the night-run close, only for a claim flagged DeadlineIsClosing whose deadline is today's 22:00 frame (the
+        /// flap guard: one snapshot with the night run at 0 cannot pull a sunset or own deadline). It starts from ClaimStartHour: close =
         /// today's closing by the current night state, or now when that has passed, PullNightClosed. target = max(close, now +
         /// OnSiteGraceFrames) (64-bit). False when target + PullMinFrames &gt; deadline (lowered only). Else pulled = target.
         /// TryClosingFrame is exact while the clock offset is constant (normalizedTime = (ticks mod 262,144) / 262,144,
         /// TimeSystem.cs:109-112). A developer time jump moves every closing frame, and a pull it fires is accepted.</summary>
         public static bool PullDeadline(bool scoreKnown, bool writeHeld, int runsCounted, bool nightRunOpen, bool deadlineIsClosing,
-                                        uint now, float timeOfDay, uint deadline, out uint pulled, out byte reason)
+                                        uint now, float timeOfDay, uint deadline, out uint pulled, out byte reason,
+                                        double dayClose = SkiDayRules.CloseHour)
         {
             pulled = deadline;
             reason = PullNone;
@@ -969,11 +970,11 @@ namespace SkiResortMod.Systems
             }
             else
             {
-                if (!deadlineIsClosing || !SkiDayRules.TryClosingFrame(now, timeOfDay, true, out uint night21) || deadline != night21)
+                if (!deadlineIsClosing || !SkiDayRules.TryClosingFrame(now, timeOfDay, true, out uint nightClose) || deadline != nightClose)
                     return false;
                 if (!(SkiDayRules.HourOf(timeOfDay) >= SkiDayRules.ClaimStartHour))
                     return false;
-                if (!SkiDayRules.TryClosingFrame(now, timeOfDay, nightRunOpen, out close))
+                if (!SkiDayRules.TryClosingFrame(now, timeOfDay, nightRunOpen, out close, dayClose))
                     close = now;
                 why = PullNightClosed;
             }

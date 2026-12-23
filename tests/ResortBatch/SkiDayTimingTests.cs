@@ -1284,17 +1284,17 @@ namespace ResortBatch
             const string w = "skiday-timing ST46";
             const byte None = SkiDayTiming.PullNone, NoRun = SkiDayTiming.PullNoRun, Night = SkiDayTiming.PullNightClosed;
             // (known, held, runs, nightRunOpen, deadlineIsClosing, time of day, deadline) → (pulled?, frame, reason)
-            Pd(check, w, true, false, 3, false, true, 0.5f, 1098304u, true, 1049152u, Night);     // 12:00: close 16:30 = +49,152; deadline 21:00
-            Pd(check, w, true, false, 2, false, true, 0.625f, 1065536u, true, 1021845u, Night);   // 15:00: close 16:30 = +16,384, the 2 h floor wins
+            Pd(check, w, true, false, 3, false, true, 0.5f, 1109226u, true, 1049152u, Night);     // 12:00: close 16:30 = +49,152; deadline 22:00
+            Pd(check, w, true, false, 2, false, true, 0.625f, 1076458u, true, 1021845u, Night);   // 15:00: close 16:30 = +16,384, the 2 h floor wins
             Pd(check, w, true, false, 0, false, true, 0.625f, 1065536u, true, 1021845u, NoRun);   // no counted run: close now, the floor
             Pd(check, w, true, false, 0, false, true, 0.625f, 1021900u, false, 1021900u, None);   // 1,021,845 + 64 > 1,021,900
-            Pd(check, w, true, false, 3, false, true, 0.75f, 1032768u, true, 1021845u, Night);    // 18:00, past 16:30: close now
-            Pd(check, w, true, false, 3, true, true, 0.75f, 1032768u, false, 1032768u, None);     // the night run is open: close 21:00 = deadline
+            Pd(check, w, true, false, 3, false, true, 0.75f, 1043690u, true, 1021845u, Night);    // 18:00, past 16:30: close now
+            Pd(check, w, true, false, 3, true, true, 0.75f, 1032768u, false, 1032768u, None);     // the night run is open: its close is later
             Pd(check, w, true, false, 3, false, true, 0.1f, 1100000u, false, 1100000u, None);     // 02:24, before 05:00
             Pd(check, w, true, true, 0, false, true, 0.625f, 1065536u, false, 1065536u, None);    // held
             Pd(check, w, false, false, 0, false, true, 0.625f, 1065536u, false, 1065536u, None);  // no score
             Pd(check, w, true, false, 3, false, false, 0.5f, 1098304u, false, 1098304u, None);    // row 1, deadline not the closing (flap guard)
-            Pd(check, w, true, false, 3, false, true, 0.5f, 1098000u, false, 1098000u, None);     // row 1, deadline not today's 21:00 frame
+            Pd(check, w, true, false, 3, false, true, 0.5f, 1098000u, false, 1098000u, None);     // row 1, deadline not today's 22:00 frame
             Pd(check, w, true, false, 0, false, false, 0.625f, 1065536u, true, 1021845u, NoRun);  // row 3, own deadline: no run pulls it too
         }
 

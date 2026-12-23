@@ -54,8 +54,8 @@ namespace ResortBatch
         // TL-1
         private static void Shape()
         {
-            double dayHi = 3.0 * 9.5 / 19.5, dayLo = 9.5 / 19.5, nightHi = 3.0 * 14.0 / 24.0, nightLo = 14.0 / 24.0;
-            Check(Near(Rules.TiltWindowEnd(false), 14.5, 1e-12) && Near(Rules.TiltWindowEnd(true), 19.0, 1e-12), "TL-1", "the fit windows end at 14:30 and 19:00");
+            double dayHi = 3.0 * 9.5 / 19.5, dayLo = 9.5 / 19.5, nightHi = 3.0 * 15.0 / 25.0, nightLo = 15.0 / 25.0;
+            Check(Near(Rules.TiltWindowEnd(false), 14.5, 1e-12) && Near(Rules.TiltWindowEnd(true), 20.0, 1e-12), "TL-1", "the fit windows end at 14:30 and 20:00");
             Check(Near(Rules.TiltRawIntegral(14.5), 19.5, 1e-12) && Near(Rules.TiltRawIntegral(19.0), 24.0, 1e-12) &&
                   Near(Rules.TiltRawIntegral(10.0), 12.0 + 2.5, 1e-12) && Rules.TiltRawIntegral(4.0) == 0.0, "TL-1", "the raw integral (hand values)");
             Check(Near(Rules.MorningTilt(GK.Resident, 5.0, false, true), dayHi, 1e-12) && Near(Rules.MorningTilt(GK.Resident, 8.99, false, true), dayHi, 1e-12),
@@ -65,9 +65,9 @@ namespace ResortBatch
                   "TL-1", $"day hill after 11:00 is {dayLo:F4}");
             Check(Near(Rules.MorningTilt(GK.Resident, 6.0, true, true), nightHi, 1e-12) && Near(Rules.MorningTilt(GK.Resident, 20.0, true, true), nightLo, 1e-12),
                   "TL-1", $"night hill {nightHi:F4} / {nightLo:F4}");
-            Check(Near(nightHi, 1.75, 1e-12) && Near(dayHi, 1.4615384615, 1e-9), "TL-1", "the published peaks 1.46 and 1.75");
+            Check(Near(nightHi, 1.8, 1e-12) && Near(dayHi, 1.4615384615, 1e-9), "TL-1", "the published peaks 1.46 and 1.80");
             Check(Rules.MorningTilt(GK.Resident, 4.99, false, true) == 1.0 && Rules.MorningTilt(GK.Resident, 16.5, false, true) == 1.0 &&
-                  Rules.MorningTilt(GK.Resident, 21.0, true, true) == 1.0 && Rules.MorningTilt(GK.Resident, double.NaN, true, true) == 1.0 &&
+                  Rules.MorningTilt(GK.Resident, 22.0, true, true) == 1.0 && Rules.MorningTilt(GK.Resident, double.NaN, true, true) == 1.0 &&
                   Rules.MorningTilt(GK.Resident, double.PositiveInfinity, true, true) == 1.0, "TL-1", "1 outside the claim window and for a bad clock");
             bool mono = true, cont = true;
             foreach (bool night in new[] { false, true })

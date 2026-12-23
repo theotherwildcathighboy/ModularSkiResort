@@ -1,8 +1,8 @@
 // The per-segment snow of the spine trails, live. The model is TrailSnowRules (pure, tests/TrailBatch TB-S*); this
 // system feeds it and owns the saved SkiTrailSnow buffer (one element per 10 m segment).
 //   * Every StepFrames sim frames (GameSimulation, after the injection, so the snapshot it reads is the one the injection just used): the air
-//     (SnowLineSystem's coefficients), the gun season (the injection's pass value), the dark window (SkiDarkSignalSystem: grooming at
-//     night, traffic and sun by day), the natural snow per segment from the injection's newest snapshot (TrySampleDepthM, NaN without one;
+//     (SnowLineSystem's coefficients), the gun season (the injection's pass value), the dark (SkiDarkSignalSystem: traffic and sun by day), each
+//     trail's grooming window (SnowcatWindow.TrailNow), the natural snow per segment from the injection's newest snapshot (TrySampleDepthM, NaN without one;
 //     a read older than MaxSnapshotAgeFrames is Estimated and melts at the air, TrailSnowRules.NaturalFresh)
 //     and the CCC traffic estimate (the per-segment skiers replace it through SetTraffic). dt = the sim frames since the last pass.
 //   * Write-through: after each pass every trail's buffer holds the live fields (Write keeps the spare bits) and SkiTrail.m_Flags bit 7
@@ -52,6 +52,7 @@ namespace SkiResortMod.Systems
         private SnowLineSystem m_SnowLine;
         private SimulationSystem m_Simulation;
         private SkiDarkSignalSystem m_Dark;
+        private SkiDaylightSystem m_Daylight;
         private TerrainSystem m_Terrain;
         private TimeSystem m_Time;            // the morning check
         private SkiOperationsSystem m_Operations;   // the limits of grooming and snowmaking
@@ -97,6 +98,7 @@ namespace SkiResortMod.Systems
             m_SnowLine = World.GetOrCreateSystemManaged<SnowLineSystem>();
             m_Simulation = World.GetOrCreateSystemManaged<SimulationSystem>();
             m_Dark = World.GetOrCreateSystemManaged<SkiDarkSignalSystem>();
+            m_Daylight = World.GetOrCreateSystemManaged<SkiDaylightSystem>();
             m_Terrain = World.GetOrCreateSystemManaged<TerrainSystem>();
             m_Time = World.GetOrCreateSystemManaged<TimeSystem>();
             m_Operations = World.GetOrCreateSystemManaged<SkiOperationsSystem>();
@@ -190,8 +192,9 @@ namespace SkiResortMod.Systems
                 Frame = frame,
                 SnapshotKnown = snapKnown,
                 SnapshotFrame = snapFrame,
-                Night = dark,
                 Day = !dark,
+                NoonKnown = true,
+                NoonFrame = SnowcatWindow.NoonFrame(frame, hour),
                 TrafficLoad = TrailSnowRules.EstimatedTrafficLoad,
                 Continuity = true,   // The top-to-bottom rule is always on
                 Seasons = true,
@@ -199,6 +202,9 @@ namespace SkiResortMod.Systems
                 OpenSeason = OpenSeason,
                 Raining = precip >= SkiDayRules.SnowPrecipMin,   // NaN (no ring yet) reads dry
             };
+            // when: a trail without lights from its sunset close on, a lit one from 22:00 on
+            Daylight sun = m_Daylight.Today;
+            bool groomLit = SnowcatWindow.TrailNow(true, hour, sun), groomUnlit = SnowcatWindow.TrailNow(false, hour, sun);
             // Who grooms tonight and which guns have water (grooming sheds, pump houses): the models' limits for this pass
             m_Operations.Feed(m_Models, env);
             bool relayout = m_Passes % RelayoutPasses == RelayoutPasses - 1;
@@ -223,6 +229,7 @@ namespace SkiResortMod.Systems
                     m_Traffic.TryGetValue(e, out float[] traffic);
                     RunSnowState before = m.State;
                     int look = m.LookVersion;
+                    env.Night = m.Features.Lights ? groomLit : groomUnlit;
                     TrailSnowRules.Step(m, env, natural, traffic);
                     bool published = TrailSnowRules.Publish(m);
                     if (published || m.State != before)

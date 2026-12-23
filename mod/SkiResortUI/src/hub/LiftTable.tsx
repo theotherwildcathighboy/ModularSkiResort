@@ -170,6 +170,8 @@ export interface LiftLineProps {
   rodeToday: boolean;
   /** The area is outside its lift hours (not in the closed summer): a lift held by "no open trail" then reads the night clock too */
   areaNight: boolean;
+  /** ResortLive.unlitOpenMin: when a lift with unlit trails only opens (-1 = not today) */
+  unlitOpenMin: number;
   /** the people in the lift's line while it runs and the line is long (LiftsView: hubRules.liftLineRowShown), else 0 */
   lineN: number;
   /** The lift's geometry facts (hubRules.liftFactsOf), lines of its tooltip; undefined = none */
@@ -182,9 +184,9 @@ export interface LiftLineProps {
   onRenameClose: () => void;
 }
 
-function LiftLine2Impl({ row, partner, t, words, why, feed, service, typeWords, summer, rodeToday, areaNight, lineN, facts, focused, renaming, onPick, onPen, onRename, onRenameClose }: LiftLineProps): JSX.Element {
+function LiftLine2Impl({ row, partner, t, words, why, feed, service, typeWords, summer, rodeToday, areaNight, unlitOpenMin, lineN, facts, focused, renaming, onPick, onPen, onRename, onRenameClose }: LiftLineProps): JSX.Element {
   // "Open until HH:MM" while it takes riders, "Last ride" after it closed today, "Opens" before the first chair (hubRules.liftClock)
-  const clock = liftClock(row, why, rodeToday, areaNight);
+  const clock = liftClock(row, why, rodeToday, areaNight, unlitOpenMin);
   const twelve = useTwelveHour();   // a hook: called on every render
   const clockTime = clock ? clockText(clock.min, twelve) : null;
   const noRiders = feed === LIFT_FEED.NoWayIn || feed === LIFT_FEED.OnlyFromUnfed;

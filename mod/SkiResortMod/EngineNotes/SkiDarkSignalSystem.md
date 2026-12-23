@@ -53,7 +53,7 @@ Citations: decompile 1.6.4f1. The cited files are byte-identical in 1.6.2f1.
   stayed on at 22:45 after the 21:00 close, and in November before the season.
 - `DarkSignalRules.FloodSession` = `LiftSession`. It runs in season (`OffSeasonStaffSystem.IsOffSeason`), from 09:00
   (`SkiDayRules.LiftsOpenHour`) to the closing of the area, plus `FloodGraceHours` (30 min: the last skiers and the sweep get down
-  in light). The closing is 16:30, or 21:00 when the night run of the area is open (`SkiDaySystem.TryNightRunOpen`).
+  in light). The closing is sunset (`SkiDaylightSystem.DayClose`), or 22:00 when the night run of the area is open (`SkiDaySystem.TryNightRunOpen`).
   `SkiDaySystem.AnyLiftSession` loops the areas. So the floods of a station light on a dark evening while its lift runs, also on a day
   without a night run.
 - After a load the area score is held for about a game minute, so the night run is not known yet
