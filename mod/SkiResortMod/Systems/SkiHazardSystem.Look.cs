@@ -107,6 +107,18 @@ namespace SkiResortMod.Systems
         /// closures, the debris and the damage count simulation frames.</summary>
         private static float PaceOf() => SkiAvalancheCloudSystem.Current?.SlidePace() ?? 1f;
 
+        /// <summary>The front of the slide on <paramref name="trail"/> has come <paramref name="alongM"/> m down its path of
+        /// <paramref name="lengthM"/> m (true when it is not in motion: after a load). The cloud's own times.</summary>
+        internal static bool FrontAt(Entity trail, float alongM, float lengthM)
+        {
+            SkiHazardSystem s = Current;
+            if (s == null || !s.m_SlideFrame.TryGetValue(trail, out uint released))
+                return true;
+            int frames = (int)(s.m_Simulation.frameIndex - released);
+            return frames < 0 || AvalancheCloudRules.StoryS(frames, s.m_LookPace.TryGetValue(trail, out float pace) ? pace : 1f) >=
+                AvalancheCloudRules.StaggerS(lengthM) * math.saturate(alongM / math.max(1f, lengthM));
+        }
+
         /// <summary>The motion's stage <paramref name="released"/>..now on the simulation clock (AvalancheLookRules.Motion; the front's
         /// run is the cloud's stagger over the same path length). <paramref name="pace"/> scales the look's seconds and nothing else.</summary>
         private static void Stage(ref SlideLook look, ref float pile, ref bool moving, uint released, uint now, float pace)

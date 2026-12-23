@@ -64,7 +64,8 @@ A deck that is hit gets the same as a road on the ground: wear 10 on its lanes, 
 
 - Is the CPU heightmap under a long span current right after the bridge is built? The cascade readback is asynchronous. A slide
   comes hours after a build, so this should not matter.
-- The debris look (the pile mesh) still lies on the terrain under a bridge, also when the slide hit the deck. No snow lies on the deck.
+- The debris look (the pile mesh) still lies on the terrain under a bridge, also when the slide hit the deck. The
+  deck then has its own thin snow (DeckSnowRules.md).
 
 ## Load sweep as a job (r239)
 

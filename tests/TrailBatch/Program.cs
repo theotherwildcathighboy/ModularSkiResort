@@ -63,6 +63,11 @@ namespace TrailBatch
                 BowlSlidePreview();
                 return 0;
             }
+            if (Environment.GetEnvironmentVariable("TB_DECKSNOW_DIR") != null)   // a slide over a bridge, for the pictures (DeckSnow.cs)
+            {
+                DeckSnowPreview();
+                return 0;
+            }
             Encoding();
             SmoothStraight();
             SmoothZigZag();
@@ -112,6 +117,7 @@ namespace TrailBatch
             SlidePathTests();   // the slide's path down the slope (SlidePath.cs, AV-P1..P6)
             SlideStoryTests();   // the slide's stages in a slow city (SlideStory.cs, AV-PC1)
             BowlSlideTests();   // a slide in a bowl draws itself (BowlSlide.cs, AV-BS1..BS4)
+            DeckSnowTests();    // the snow on a hit bridge deck (DeckSnow.cs, AV-K1..K6)
             AvalancheMapTests();   // the avalanche paths of a whole map (AvalancheMap.cs, AV-M*)
             AvaLookTests();   // r21: the slide look and the mesh frame (AvaLook.cs)
             SkierRibbonTests();   // the skiers stand on the drawn ribbon (SkierRibbon.cs, SR-1..SR-4)

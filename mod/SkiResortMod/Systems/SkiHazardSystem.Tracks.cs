@@ -133,7 +133,10 @@ namespace SkiResortMod.Systems
                         continue;
                     }
                     if (deckHit)
+                    {
                         bridges.NoteHit(edge, SnowShedRules.HostTrack);
+                        FindDeck(edge, SnowShedRules.HostTrack, samples, onGround, m);
+                    }
                     SlowTrackLanes(edge, trail, fallback, "track");
                 }
             }
@@ -163,7 +166,10 @@ namespace SkiResortMod.Systems
                         continue;
                     }
                     if (deckHit)
+                    {
                         bridges.NoteHit(edge, SnowShedRules.HostPath);
+                        FindDeck(edge, SnowShedRules.HostPath, samples, onGround, m);
+                    }
                     m_PathsHit++;
                     if (pathEdges++ == 0)
                         firstPath = edge;

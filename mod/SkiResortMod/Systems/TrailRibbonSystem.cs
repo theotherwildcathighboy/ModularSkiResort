@@ -396,6 +396,7 @@ namespace SkiResortMod.Systems
                         ShowParts(r, show);
                     }
                     ShowAprons(show);
+                    ShowDeckSnow(show);
                 }
                 if (!m_Visible)
                 {
@@ -406,6 +407,7 @@ namespace SkiResortMod.Systems
                 if (!Advance())   // one build stage this frame at most
                     AdvanceApronsSafe();   // the base runouts only on a frame the trails left idle (TrailRibbonSystem.Apron.cs)
                 MoveSlides();   // the piles' rise, sink and LOD (transforms only)
+                StandDeckSnow();   // TrailRibbonSystem.Deck.cs
             }
             catch (Exception ex)
             {
@@ -1240,6 +1242,7 @@ namespace SkiResortMod.Systems
             }
             DropRelief(false);
             ClearAprons();
+            ClearDeckSnow();
             foreach (Ribbon r in m_Ribbons.Values)
                 Destroy(r);
             m_Ribbons.Clear();

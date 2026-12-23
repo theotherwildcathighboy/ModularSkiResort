@@ -74,6 +74,7 @@ namespace SkiResortMod.Systems
                 ComponentType.ReadOnly<Game.Net.SubLane>(), ComponentType.Exclude<Deleted>(), ComponentType.Exclude<Temp>());
             m_NetSearch = World.GetOrCreateSystemManaged<Game.Net.SearchSystem>();
             m_Terrain = World.GetOrCreateSystemManaged<Game.Simulation.TerrainSystem>();   // the bridge test's terrain heights
+            m_Ribbons = World.GetOrCreateSystemManaged<TrailRibbonSystem>();   // the snow on a hit deck (SkiHazardSystem.Deck.cs)
             CreateTracks();   // tracks and paths (SkiHazardSystem.Tracks.cs)
         }
 
@@ -82,6 +83,7 @@ namespace SkiResortMod.Systems
             m_RoadDebris.Clear();
             m_CutOff.Clear();
             m_CutOffRoad.Clear();
+            ClearDecks();
             m_CutOffRevision++;
             m_RoadsHit = m_RoadsTunnel = m_RoadsShed = m_RoadsBridge = m_RoadsCleared = m_RoadsFallback = m_RoadScans = m_CutOffChanges = m_RoadShedLookups = 0;
             ResetTracks();
@@ -131,6 +133,7 @@ namespace SkiResortMod.Systems
             var bridges = new BridgeTally(decks.Size);   // the edges the slide ran under (roads, tracks, paths): one line per slide
             bool changed = false;
             var hit = new List<Entity>(4);   // the edges this slide put debris on, in scan order
+            m_DeckFinds.Clear();
             using (NativeArray<Entity> edges = m_RoadQuery.ToEntityArray(Allocator.Temp))
             using (NativeArray<Curve> curves = m_RoadQuery.ToComponentDataArray<Curve>(Allocator.Temp))
             {
@@ -185,7 +188,10 @@ namespace SkiResortMod.Systems
                         continue;
                     }
                     if (HazardWorldRules.DeckHit(samples, ground, onGround))
+                    {
                         bridges.NoteHit(edge, SnowShedRules.HostRoad);
+                        FindDeck(edge, SnowShedRules.HostRoad, samples, onGround, m);   // its snow (SkiHazardSystem.Deck.cs)
+                    }
                     if (WearEdge(edge, trail, m.Gate, fallback))
                     {
                         changed = true;
@@ -198,6 +204,8 @@ namespace SkiResortMod.Systems
             if (changed)
                 RefreshCutOff("debris on a road");
             NoteRoadsHit(trail, m.Gate, hit);
+            int until = AvalancheRules.FrameIn(now, hours);
+            LayDecks(trail, m.Slide.Until(until), m.Anchor, until, loaded: false);
             bridges.Log(NameOf(trail), m_GroundMissing);
         }
 
