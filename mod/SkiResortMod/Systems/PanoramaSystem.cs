@@ -215,7 +215,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The trees of the box and the buildings the map reads (PanoramaReach), told apart by the search tree's own mask
-        /// (SearchSystem.cs:124-138; every building prefab has HasLot, BuildingInitializeSystem.cs:879): no component of a street lamp, a
+        /// (SearchSystem.cs:121-135; every building prefab has HasLot, BuildingInitializeSystem.cs:875): no component of a street lamp, a
         /// parked car or a far house is read.</summary>
         private struct ObjectCollector : INativeQuadTreeIterator<Entity, QuadTreeBoundsXZ>, IUnsafeQuadTreeIterator<Entity, QuadTreeBoundsXZ>
         {
