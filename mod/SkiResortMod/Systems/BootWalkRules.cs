@@ -310,8 +310,8 @@ namespace SkiResortMod.Systems
     /// <summary>How a day rider's day ended (the home walk's exit paths, each counted: "0 home walks" is never silent).
     /// Line = StartLeaving from a corral; Top = at a lift top with no ski carrier (hidden run down, then the base); Base = a solo skier's
     /// run ending at a lift base; Party = a family released together at its base; RunEnd = released where its run ended (no lift base
-    /// there, or the walk refused); Lunch = home from a lunch seat.</summary>
-    public enum HomeExit : byte { Line = 0, Top = 1, Base = 2, Party = 3, RunEnd = 4, Lunch = 5 }
+    /// there, or the walk refused); Lunch = home from a lunch seat; Down = at the base after the ride down from a top.</summary>
+    public enum HomeExit : byte { Line = 0, Top = 1, Base = 2, Party = 3, RunEnd = 4, Lunch = 5, Down = 6 }
 
     public static class BootWalkRules
     {

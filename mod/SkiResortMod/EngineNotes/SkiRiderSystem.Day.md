@@ -57,15 +57,17 @@ For a lap, `TopHandoff` puts the rider on a ski carrier. Its day is kept in `m_O
 `TakeIntoLine` brings it back. Otherwise the rider runs down hidden on the line anchor on the game clock (`SkiPaceRules.HiddenRunFrames`
 by its level). Both count as a lap.
 
-A rider who goes home never takes a carrier. At a gondola or tram without a way to ski it rides down (next section). Otherwise it is hidden for the run down and the walk to the lodge. Then it is released at the lodge's
+A rider whose day is over skis one last run when that ends within two game hours of its deadline (`LastRun`, `SkiPaceRules.LastRunFits`). It
+goes home from the run's end. On a dark or closed trail it does so only from a chairlift. At a gondola or tram top the rest rides down (next
+section). Families, and guests of a chairlift whose run takes too long, are hidden for the run down and the walk to the lodge. Then it is released at the lodge's
 walk lanes, and its Leisure ends.
 
 ## The ride down
 
 `SkiRiderSystem.Down.cs` applies `RideDownRules`. It is for a solo day rider at a gondola or tram top that no ski carrier
-took. The rider waits in a line at the top station and rides a cabin back to the base. A leaving rider does so only without a trail it can ski now (`RideDownRules.OpenWay`).
+took. The rider waits in a line at the top station and rides a cabin back to the base. A leaving rider skis its last run instead while a trail is open for it (`RideDownRules.OpenWay`).
 An open trail in reach (`SetTopOpen`) counts in the lift hours only. After sunset it must be lit. The top of a tram follows the same rule.
-Families and leaving riders with an open way keep the hidden trip (`DayAtTop`).
+Families keep the hidden trip (`DayAtTop`).
 
 - **state**: `Rider.Down`, in memory only. State Line on the line anchor of the TOP station, then Chair in a cabin. `Host` is the BASE all the
   way. So every exit of the custody core (Delete all, power cut, custody off) releases the rider at the base. A top can have no road.

@@ -50,6 +50,7 @@ namespace SkiResortMod.Systems
         // Counters this load (bridge read, report).
         private int m_Intercepted, m_Boarded, m_Laps, m_Leaving, m_LeftDay, m_VisitsEnded, m_Rerouted, m_CloseApplied, m_OpenApplied;
         private int m_SkiLaps;   // of m_Laps: the laps run down on a ski carrier
+        private int m_LastRuns;   // of m_SkiLaps: guests whose day was over at the top (LastRun)
         private int m_SkiHome;   // of m_Leaving / m_LeftDay: day skiers released at a run's end (ReleaseFromCarrier)
 
         private void ForgetDay()
@@ -73,7 +74,7 @@ namespace SkiResortMod.Systems
             m_OutageSince.Clear();
             m_Downloaded = 0;
             m_Intercepted =m_Boarded = m_Laps = m_Leaving = m_LeftDay = m_VisitsEnded = m_Rerouted = m_CloseApplied = m_OpenApplied = 0;
-            m_SkiLaps = m_SkiHome = 0;
+            m_SkiLaps = m_SkiHome = m_LastRuns = 0;
             ForgetOutings();
             m_LineBacklog = false;
             m_BacklogPasses = 0;
@@ -700,7 +701,7 @@ namespace SkiResortMod.Systems
                               $"({m_SkiHome} at a run's end, {m_VisitsEnded} visits ended at the deadline)";
                 if (SkiResortMod.Settings.SkiResortSettings.DiagnosticsOn)
                     LogAfterFrame(SkiLogLine.Compact(head, $", {m_Rerouted} rerouted{WaitText()}, " +
-                                 $"{m_LateRideRefused} sent home from a line whose ride would end past closing + grace, {m_RodeDown} rode down, {m_DownEnded} at a top sent home the hidden way, {m_OffAtBase} off at the base (coming down), {m_CloseOffAtBase} off a closed tram at its base; latest deadline " +
+                                 $"{m_LateRideRefused} sent home from a line whose ride would end past closing + grace, {m_LastRuns} skied a last run after their day, {m_RodeDown} rode down, {m_DownEnded} at a top sent home the hidden way, {m_OffAtBase} off at the base (coming down), {m_CloseOffAtBase} off a closed tram at its base; latest deadline " +
                                  $"{LatestDeadlineText(now)}; walking groups: {m_GroupSkipped} passed over at the intercept (per pass; census: {CensusText()}), {m_GroupReleased} released " +
                                  $"from custody; {m_DisembarkHealed} riders healed of Disembarking, {m_AssertBreaches} custody breaches; " +
                                  $"{m_BacklogPasses} line passes over budget (carried to the next frame); {PartyText()}; {BootWalkText()}{LunchText()}; " +
@@ -734,6 +735,7 @@ namespace SkiResortMod.Systems
                 sb.Append(", ").Append(m_OffAtBase).Append(" off at the base (coming down)");
             if (m_CloseOffAtBase > 0)
                 sb.Append(", ").Append(m_CloseOffAtBase).Append(" off a closed tram at its base");
+            Nonzero(sb, m_LastRuns, "skied a last run after their day");
             Nonzero(sb, m_RodeDown, "rode down");
             Nonzero(sb, m_DownEnded, "at a top sent home the hidden way");
             sb.Append("; latest deadline ").Append(LatestDeadlineText(now));
@@ -1004,6 +1006,13 @@ namespace SkiResortMod.Systems
         private TopExit DayExitAtTop(in RideLoop loop, Rider r) =>
             SkiPaceRules.AtTop(m_Simulation.frameIndex, r.Deadline, SkiPaceRules.VisibleRunFrames(LengthOf(loop), TierOfCitizen(r.Citizen)),
                                LodgeStands(r.Lodge));   // the last run after the last chair is skied where it can be seen
+
+        /// <summary>A day rider whose day ends at this top skis down once more, where it can be seen, and goes home from the run's end
+        /// (RideDownRules.SkisLastRun). Asked once per rider at the unload.</summary>
+        private bool LastRun(in RideLoop loop, Rider r) =>
+            RideDownRules.SkisLastRun(SkiPaceRules.LastRunFits(m_Simulation.frameIndex, LiftDeadlineAt(loop.Base, r.Deadline),
+                                                               SkiPaceRules.VisibleRunFrames(LengthOf(loop), TierOfCitizen(r.Citizen)), LodgeStands(r.Lodge)),
+                                      PartyOfRider(r.Body) == null, RidesDown(loop), OpenWayAt(loop));
 
         /// <summary>A day rider at the top that no ski carrier took: <paramref name="exit"/> (DayExitAtTop) is a lap (hidden on its lift's
         /// line anchor for the run down) or the way home. False when the line anchor cannot be made (the caller releases at the top as the rider system).</summary>
@@ -1839,7 +1848,7 @@ namespace SkiResortMod.Systems
             $"\"intercepted\":{m_Intercepted},\"boarded\":{m_Boarded},\"laps\":{m_Laps},\"leaving\":{m_Leaving},\"leftDay\":{m_LeftDay}," +
             $"\"visitsEnded\":{m_VisitsEnded},\"rerouted\":{m_Rerouted},\"waitToLift\":{m_WaitToLift},\"waitToLunch\":{m_WaitToLunch},\"waitHome\":{m_WaitHome},\"lateRideRefused\":{m_LateRideRefused}," +
             $"\"closeApplied\":{m_CloseApplied},\"openApplied\":{m_OpenApplied}," +
-            $"\"dayRiders\":{CountDay()},\"skiLaps\":{m_SkiLaps},\"skiing\":{m_OnCarrier.Count},\"skiHome\":{m_SkiHome},\"groupSkipped\":{m_GroupSkipped}," +
+            $"\"dayRiders\":{CountDay()},\"skiLaps\":{m_SkiLaps},\"lastRuns\":{m_LastRuns},\"skiing\":{m_OnCarrier.Count},\"skiHome\":{m_SkiHome},\"groupSkipped\":{m_GroupSkipped}," +
             $"\"groupReleased\":{m_GroupReleased},\"disembarkHealed\":{m_DisembarkHealed},\"custodyBreaches\":{m_AssertBreaches}," +
             BootWalkJson() + DoorJson() + CensusJson() + PartyJson() + LunchJson() + OutingJson();
 

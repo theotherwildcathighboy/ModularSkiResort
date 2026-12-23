@@ -67,7 +67,8 @@ Notes...
 - Guests now walk to the lodge door before they put on their skis. They no longer disappear on the way.
 - Guests walk from the lift line to the lodge for lunch and sit down there.
 - Guests no longer stand in line all morning at a lift that waits for avalanche control. After about an hour they go to another lift, to lunch or home. They stay when the lift opens within the next hour.
-- Guests without a family ride the gondola or the tram back down when no trail is open at the top. They also ride down when their day is over and the open trails are dark. Chairlifts carry nobody down.
+- Guests without a family ride the gondola or the tram back down when no trail is open at the top. They also ride down when their day is over and the open trails are dark or too long. Chairlifts carry nobody down.
+- Guests without a family ski one last run at the end of their day, also from the last chair. Before, they disappeared at the top.
 - Skiers go around park features, halfpipe walls, signs and trees.
 
 **Closed months cost less:**

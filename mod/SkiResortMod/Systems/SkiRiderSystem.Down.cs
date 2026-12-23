@@ -136,16 +136,19 @@ namespace SkiResortMod.Systems
         private bool RidesDown(in RideLoop loop) =>
             BringsDown(loop) && (loop.Shuttle || loop.TopLoadKnown) && DownStopOf(loop.Base, loop.Top) == DownStop.None;
 
+        /// <summary>A trail is open for a rider whose day is over at this top (RideDownRules.OpenWay).</summary>
+        private bool OpenWayAt(in RideLoop loop) =>
+            RideDownRules.OpenWay(m_TopOpen.Contains(loop.Base) && !SeasonClosedAt(loop), m_TopLit.Contains(loop.Base), m_DarkPhase,
+                                  m_Charge != null && m_Charge.IsOutOfHours(loop.Base, loop.Top));
+
         /// <summary>A day rider at the top that no ski carrier took goes into the top line (RideDownRules.Rides). False: the caller goes on
         /// with the hidden trip (DayAtTop).</summary>
         private bool RideDown(in RideLoop loop, Rider r, TopExit exit)
         {
             if (!r.Day || !BringsDown(loop))
                 return false;
-            bool openWay = RideDownRules.OpenWay(m_TopOpen.Contains(loop.Base) && !SeasonClosedAt(loop), m_TopLit.Contains(loop.Base), m_DarkPhase,
-                                                 m_Charge != null && m_Charge.IsOutOfHours(loop.Base, loop.Top));
             if (!RideDownRules.Rides(RideDownRules.Carries(KindOf(loop)), loop.Shuttle || loop.TopLoadKnown, DownStopOf(loop.Base, loop.Top),
-                                     PartyOfRider(r.Body) == null, exit, openWay))
+                                     PartyOfRider(r.Body) == null))
                 return false;
             Anchor line = AnchorAt(loop.Top, SkiCustodyRules.KindLineAnchor);
             if (line == null)
@@ -233,7 +236,7 @@ namespace SkiResortMod.Systems
             r.Leaving = true;
             r.ReadyAt = SkiLiftDayRules.HomeReadyAt(now, SkiLiftDayRules.WalkFrames(DistanceTo(r.Host, r.Lodge)), LiftDeadlineOf(r));
             m_Leaving++;
-            PlanHomeWalk(r, now, HomeExit.Top);
+            PlanHomeWalk(r, now, HomeExit.Down);
         }
 
         // ================================================================ the fallbacks
