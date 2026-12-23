@@ -110,7 +110,7 @@ namespace TrailBatch
             TrailTreeTests();   // r17: trails fell trees like the planner
             EdgeFixTests();   // r19: the drape, round ends, the debris outline, the glade log (TrailEdgeFix.cs)
             SlidePathTests();   // the slide's path down the slope (SlidePath.cs, AV-P1..P6)
-            BowlSlideTests();   // a slide in a bowl draws itself (BowlSlide.cs, AV-B1..B4)
+            BowlSlideTests();   // a slide in a bowl draws itself (BowlSlide.cs, AV-BS1..BS4)
             AvalancheMapTests();   // the avalanche paths of a whole map (AvalancheMap.cs, AV-M*)
             AvaLookTests();   // r21: the slide look and the mesh frame (AvaLook.cs)
             SkierRibbonTests();   // the skiers stand on the drawn ribbon (SkierRibbon.cs, SR-1..SR-4)

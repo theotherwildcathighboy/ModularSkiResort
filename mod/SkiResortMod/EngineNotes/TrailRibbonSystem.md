@@ -43,7 +43,7 @@ then draws the whole bed, because no ribbon draws a part of it (`SlideLook.Over`
 - The bed grid ends in a hem (`BedHemM`) that goes into the ground, so its edge never floats. The part of a trail's slide outside the
   trail has the hem too.
 - A slide that came into the bowl from another trail is drawn whole by that trail.
-- TrailBatch AV-B1..B4.
+- TrailBatch AV-BS1..BS4.
 
 ## Surfaces
 Four shared opaque materials: groomed corduroy, packed, icy, and the slide's bed. They use HDRP/Lit through `Shader.Find`. The material

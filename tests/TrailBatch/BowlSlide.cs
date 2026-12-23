@@ -1,6 +1,6 @@
-// A slide in a bowl (AV-B*): a bowl has no ribbon, so the slide's own relief (AvalancheLookRules.Curb and Pile) draws all of it.
-//   AV-B1 the whole bed is drawn, out to the slide's line; AV-B2 the ground never stands over it (nor on a rough slope; without the chord
-//   it does) and its hem lies in the ground; AV-B3 the crown step, the pile, the caps and the first stage; AV-B4 the game's code: a bowl
+// A slide in a bowl (AV-BS*): a bowl has no ribbon, so the slide's own relief (AvalancheLookRules.Curb and Pile) draws all of it.
+//   AV-BS1 the whole bed is drawn, out to the slide's line; AV-BS2 the ground never stands over it (nor on a rough slope; without the chord
+//   it does) and its hem lies in the ground; AV-BS3 the crown step, the pile, the caps and the first stage; AV-BS4 the game's code: a bowl
 //   has a record, no ribbon, and a slide from another trail is drawn once.
 //   Terrain: the bowl of the fixture (data/slide-terrain.json.gz, kind 4), sizes 1 to the largest it carries.
 // TB_BOWLSLIDE_DIR=<dir> with TB_BOWLSLIDE_TERRAIN=<4096 x 4096 u16, 1/16 m> and TB_BOWLSLIDE_TRAILS=<trails.json of a city> writes the
@@ -43,7 +43,7 @@ namespace TrailBatch
         private static void BowlSlideTests()
         {
             List<SlideSite> bowls = SlideSites().Where(s => s.Kind == TrailRules.TrailBowl).ToList();
-            Check(bowls.Count > 0, "AV-B1", "the fixture has no bowl");
+            Check(bowls.Count > 0, "AV-BS1", "the fixture has no bowl");
             foreach (SlideSite bowl in bowls)
                 foreach (byte size in new byte[] { 1, 2, 3, 4 })
                     BowlSlideDrawn($"{bowl.Map} bowl {bowl.Trail}, size {size}", BowlSlideLook(bowl.Height, bowl.Shape, size, out _));
@@ -52,19 +52,19 @@ namespace TrailBatch
             SlideLook r = BowlSlideLook(q => rough.Sample(q), TrailRules.Line(new float2(440f, 60f), new float2(440f, 820f), 80f), 4, out _);
             ReliefPlan c = BowlCurb(r);
             float with = BedUnderGround(c, rough, c.GroundChordM, out float worst), without = BedUnderGround(c, rough, 0f, out float plain);
-            Console.WriteLine($"INFO  AV-B2 a rough 70 % slope over the bed: {with:P2} ({worst:F2} m), on the plain drape {without:P2} ({plain:F2} m)");
-            Check(c.GroundChordM > 0f && with < 0.002f && worst > -0.15f, "AV-B2", $"on a rough 70 % slope the ground stands over {with:P2} of the bed ({worst:F2} m at most)");
-            Check(without > 4f * with && without > 0.002f, "AV-B2", $"FAULT FIXTURE: on the plain drape it stands over {without:P2} ({plain:F2} m) and fails the gate");
+            Console.WriteLine($"INFO  AV-BS2 a rough 70 % slope over the bed: {with:P2} ({worst:F2} m), on the plain drape {without:P2} ({plain:F2} m)");
+            Check(c.GroundChordM > 0f && with < 0.002f && worst > -0.15f, "AV-BS2", $"on a rough 70 % slope the ground stands over {with:P2} of the bed ({worst:F2} m at most)");
+            Check(without > 4f * with && without > 0.002f, "AV-BS2", $"FAULT FIXTURE: on the plain drape it stands over {without:P2} ({plain:F2} m) and fails the gate");
             var onTrail = r;
             onTrail.Over = new[] { r.Shape };
-            Check(BowlCurb(onTrail).GroundChordM == 0f && AvalancheLookRules.Curb(r.Shape, r, r.Seed).GroundChordM == 0f, "AV-B2", "a slide on a trail's ribbon keeps the plain drape");
+            Check(BowlCurb(onTrail).GroundChordM == 0f && AvalancheLookRules.Curb(r.Shape, r, r.Seed).GroundChordM == 0f, "AV-BS2", "a slide on a trail's ribbon keeps the plain drape");
             // the game's code (it needs the engine): one skip and the record's rules
             string sys = Path.Combine(FindRepoRoot(), "mod", "SkiResortMod", "Systems");
             string rib = File.ReadAllText(Path.Combine(sys, "TrailRibbonSystem.cs")), path = File.ReadAllText(Path.Combine(sys, "SkiHazardSystem.Path.cs"));
-            Check(TrailRibbonRules.NoRibbon(TrailRules.TrailBowl) && !TrailRibbonRules.NoRibbon(TrailRules.TrailNatural) && !TrailRibbonRules.NoRibbon(TrailRules.TrailGroomed), "AV-B4",
+            Check(TrailRibbonRules.NoRibbon(TrailRules.TrailBowl) && !TrailRibbonRules.NoRibbon(TrailRules.TrailNatural) && !TrailRibbonRules.NoRibbon(TrailRules.TrailGroomed), "AV-BS4",
                 "only a bowl has no ribbon");
-            Check(rib.Contains("noRibbon ? !look.Any || look.Crossed") && !rib.Contains("TrailRules.TrailBowl"), "AV-B4", "the ribbon system skips the bowls again, or draws a slide from another trail twice");
-            Check(path.Contains("if (TrailRibbonRules.NoRibbon(e.Trail.m_Kind))"), "AV-B4", "a bowl counts as a trail whose ribbon draws the bed");
+            Check(rib.Contains("noRibbon ? !look.Any || look.Crossed") && !rib.Contains("TrailRules.TrailBowl"), "AV-BS4", "the ribbon system skips the bowls again, or draws a slide from another trail twice");
+            Check(path.Contains("if (TrailRibbonRules.NoRibbon(e.Trail.m_Kind))"), "AV-BS4", "a bowl counts as a trail whose ribbon draws the bed");
         }
 
         private static void BowlSlideDrawn(string where, SlideLook k)
@@ -85,7 +85,7 @@ namespace TrailBatch
                     if (!bed.TryHeight(p, out float lift) || lift <= 0f)
                         bare++;
                 }
-            Check(inside > 100 && bare <= 0.004f * inside, "AV-B1", $"{where}: {bare} of {inside} points of the bed are bare");
+            Check(inside > 100 && bare <= 0.004f * inside, "AV-BS1", $"{where}: {bare} of {inside} points of the bed are bare");
             // the hem: every open edge of the bed ends in the ground
             var edges = new Dictionary<(int, int), int>();
             for (int i = 0; i + 2 < tri.Length; i += 3)
@@ -103,9 +103,9 @@ namespace TrailBatch
                     if (curb.Lift[e.Key.Item1] > -0.1f || curb.Lift[e.Key.Item2] > -0.1f)
                         floats++;
                 }
-            Check(open > 20 && floats == 0, "AV-B2", $"{where}: {floats} of {open} edges of the bed float over the ground");
+            Check(open > 20 && floats == 0, "AV-BS2", $"{where}: {floats} of {open} edges of the bed float over the ground");
             Check(curb.Tri[AvalancheLookRules.ReliefSlab].Length > 0 && curb.Tri[AvalancheLookRules.ReliefFace].Length > 0 && curb.Vertices <= AvalancheLookRules.ReliefVertexCap &&
-                  pile.Vertices > 0 && pile.Vertices <= AvalancheLookRules.ReliefVertexCap && pile1.Vertices > 0 && pile1.Vertices < pile.Vertices, "AV-B3",
+                  pile.Vertices > 0 && pile.Vertices <= AvalancheLookRules.ReliefVertexCap && pile1.Vertices > 0 && pile1.Vertices < pile.Vertices, "AV-BS3",
                   $"{where}: curb and bed {curb.Vertices} vertices, pile {pile.Vertices} and {pile1.Vertices} (cap {AvalancheLookRules.ReliefVertexCap} each)");
             // the first stage: the start zone alone
             SlideLook first = k;
@@ -114,7 +114,7 @@ namespace TrailBatch
             float low = 0f;
             foreach (int i in start.Tri[AvalancheLookRules.ReliefBed])
                 low = math.max(low, field.Locate(start.Xz[i]).x);
-            Check(start.Tri[AvalancheLookRules.ReliefBed].Length > 0 && low < k.FromM + 2f && start.Vertices < curb.Vertices, "AV-B3", $"{where}: the first stage draws down to {low:F0} m, the start zone ends at {k.FromM:F0}");
+            Check(start.Tri[AvalancheLookRules.ReliefBed].Length > 0 && low < k.FromM + 2f && start.Vertices < curb.Vertices, "AV-BS3", $"{where}: the first stage draws down to {low:F0} m, the start zone ends at {k.FromM:F0}");
         }
 
         /// <summary>The share of the drawn bed's plan area (its triangles with a lift over 0) where the ground stands over it, and the most (m).</summary>
