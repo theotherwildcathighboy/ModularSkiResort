@@ -12,6 +12,7 @@ import Icon from '../../../components/Icon.astro'
 Hub > **Trails** family > **Trail** tile. Hold the left mouse button and draw a stroke from the lift top downhill. When you let go, the trail waits as a preview. **Enter** builds it, **Esc** drops it.
 
 - **Controls:** left button draws. **Ctrl** + mouse wheel sets the width. Right click takes back one stroke of the preview. It never deletes a finished trail: the trash button in the trail's hub rows does, and refunds everything it paid. **Ctrl+Z** undoes the last stroke, create, delete or edit.
+- **Snow stays:** a deleted trail comes back with its snow and grooming when you undo. Splitting, cutting and joining trails also keeps the snow where it lies.
 - **Several strokes:** a stroke that starts or ends at the end of the preview continues the same trail. The tool fills the gap and blends the two widths over a short stretch. So you can draw a trail in parts, each with its own width. A stroke away from the preview is one more trail. **Enter** builds them all.
 - **Width:** **30 m** by default, from **6 m** to **400 m**. It also changes while you draw. A ring around the cursor shows it.
 - **Start and end:** the start snaps to a lift top station and the end to a lift bottom station. Either end also snaps to another trail or cat track whose edge is within **25 m** of the stroke's edge ([Trail Joins](#trail-joins)). It snaps onto its path (a junction), or to its start or end (a chain). A ring marks the snap target. The **Snapping** check in the dock turns this off.
