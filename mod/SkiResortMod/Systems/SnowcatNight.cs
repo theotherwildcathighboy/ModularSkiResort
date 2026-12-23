@@ -61,7 +61,8 @@ namespace SkiResortMod.Systems
         public GroomPlan Plan;
         public List<GroomTour> Tours;                 // Shed = the index in Sheds
         public List<SnowcatShed> Sheds;
-        public List<SnowcatBox> Boxes;                // buildings, stations, towers
+        public List<SnowcatBox> Boxes;                // everything solid: buildings, towers, props, features, trees, fences
+        public List<SnowcatPipe> Pipes;               // halfpipes (their walls are not in Boxes)
         public List<GroomerCenterline.LiftPiece> Lifts;
         public Func<int, bool> Works;                 // the trail (the caller's index) has snow to groom
         public float WindowS;                         // from the first machine out to the last one home
@@ -75,6 +76,7 @@ namespace SkiResortMod.Systems
         public float StartS;             // after the window's begin
         public int Stops, Dropped;       // trails groomed; trails left out because the window is too short
         public float MeetS;              // seconds it still shares a place with another machine
+        public float TouchM;             // meters of its route on which its outline touches something
         public float2 Bay2;
         public float BayYaw;
 
@@ -88,10 +90,10 @@ namespace SkiResortMod.Systems
         /// <summary>The machine's outline (assets/import/vehicles/A/SkiGroomerA: 8.92 x 5.3 m), half of it.</summary>
         public const float HalfLengthM = 4.47f, HalfWidthM = 2.65f;
 
-        /// <summary>It keeps its outline and this much away from a building or a tower.</summary>
+        /// <summary>It keeps its outline and this much away from everything solid.</summary>
         public const float KeepM = 0.6f;
 
-        private const float BoxKeepM = HalfWidthM + KeepM;
+        public const float BoxKeepM = HalfWidthM + KeepM;
 
         /// <summary>The middle of the machine stays this far inside a trail's edge.</summary>
         public const float EdgeM = HalfWidthM + 0.1f;
@@ -117,15 +119,19 @@ namespace SkiResortMod.Systems
         private const float ApronMps = 1.6f, BackMps = 1.1f, NearShedMps = 2.4f, NearShedM = 32f;
         private const float OutM = 9f;           // straight out of the bay: the tail is clear of the neighbor's nose
         private const float LineUpZ = 20f;       // from here it backs into the bay
-        private const float LineUpRadiusM = 4f;
         private const float CellM = 8f, PointM = 4f;
+        private const float TurnBackM = 80f;     // the lanes end at most this much earlier where something stands in the turn
+        private const float TurnInM = 16f;       // it is in its lane this far after the lane's begin, at most
+        private const float TurnFarM = 30f;      // farther away it drives to the lane first
         private const int Slice = 192;
 
         private readonly SnowcatNightInput m_In;
-        private readonly SnowcatBox[] m_Zones;
-        private readonly Dictionary<int, Lane> m_Lanes = new Dictionary<int, Lane>();
+        private readonly SnowcatSpace m_Space = new SnowcatSpace();
+        private readonly Dictionary<int, SnowcatLane> m_Lanes = new Dictionary<int, SnowcatLane>();
         private readonly List<GroomLeg> m_Legs = new List<GroomLeg>();
-        private readonly SnowcatTurn.Way[] m_Ways = new SnowcatTurn.Way[6];
+        private readonly SnowcatTurnPlan m_Turn;
+        private readonly SnowcatMend m_Mend;
+        private readonly List<float3> m_Targets = new List<float3>();
 
         public readonly List<SnowcatDrive> Drives = new List<SnowcatDrive>();
 
@@ -134,17 +140,34 @@ namespace SkiResortMod.Systems
 
         public bool Done { get; private set; }
 
+        /// <summary>The places where a machine got a new piece of way, and those where there is none.</summary>
+        public int Mended => m_Mend.Mended;
+        public int Unmended => m_Mend.Failed;
+
+        /// <summary>The trails with a place too narrow to pass what stands there: the machines take the middle.</summary>
+        public int NarrowTrails
+        {
+            get
+            {
+                int n = 0;
+                foreach (SnowcatLane lane in m_Lanes.Values)
+                    n += lane.Narrow > 0 ? 1 : 0;
+                return n;
+            }
+        }
+
         public SnowcatNight(SnowcatNightInput input)
         {
             m_In = input;
-            m_Zones = new SnowcatBox[input.Sheds.Count];
-            for (int i = 0; i < m_Zones.Length; i++)
-                m_Zones[i] = SnowcatBays.Zone(input.Sheds[i]);
+            m_Turn = new SnowcatTurnPlan(m_Space);
+            m_Mend = new SnowcatMend(m_Space);
         }
 
         /// <summary>The whole night in small pieces: enumerate it to the end.</summary>
         public IEnumerable<int> Steps()
         {
+            foreach (int k in Fill())
+                yield return k;
             // by place: the order the game lists the buildings in may change with a load
             var order = new List<int>();
             for (int s = 0; s < m_In.Sheds.Count; s++)
@@ -177,6 +200,27 @@ namespace SkiResortMod.Systems
             Done = true;
         }
 
+        /// <summary>What stands on a shed's own lot is not in the machines' way: they are parked between it.</summary>
+        private IEnumerable<int> Fill()
+        {
+            var zones = new SnowcatBox[m_In.Sheds.Count];
+            for (int i = 0; i < zones.Length; i++)
+                m_Space.Add(zones[i] = SnowcatBays.Zone(m_In.Sheds[i]), true);
+            for (int i = 0; i < m_In.Boxes.Count; i++)
+            {
+                bool own = false;
+                foreach (SnowcatBox z in zones)
+                    own |= z.Holds(m_In.Boxes[i].Center, 0f);
+                if (!own)
+                    m_Space.Add(m_In.Boxes[i]);
+                if (i % 64 == 63)
+                    yield return i;
+            }
+            foreach (SnowcatPipe p in m_In.Pipes)
+                for (int side = -1; side <= 1; side += 2)
+                    m_Space.Add(p.Wall(side));
+        }
+
         // ---------------------------------------------------------------------------------------- one machine's way
 
         /// <summary>The route of one tour. Trails without snow and trails it cannot reach over snow are left out. The cruise is the slowest
@@ -191,7 +235,7 @@ namespace SkiResortMod.Systems
             for (int less = 0; own.Stops.Count > 0; less++)
             {
                 var route = new SnowcatRoute();
-                foreach (int k in Trace(route, drive, own, less == 0, less < 2 ? 1f : less == 2 ? 0.75f : 0.5f))
+                foreach (int k in Trace(route, drive, own, less == 0, less < 2 ? 1f : math.max(0.25f, 1.25f - 0.25f * less)))
                     yield return k;
                 float window = m_In.WindowS - SlackS - HomeGapS * drive.Bay;
                 float cruise = GroomerRules.SpeedMps;
@@ -220,24 +264,30 @@ namespace SkiResortMod.Systems
                     drive.Dropped = all - own.Stops.Count;
                     foreach (int t in m_Over)
                         Trails.Add(t);
+                    foreach (int k in Touches(route, 1))
+                        yield return k;
+                    drive.TouchM = m_TouchM;
                     yield break;
                 }
-                if (less > 2)
+                if (less > 3)
                     own.Stops.RemoveAt(own.Stops.Count - 1);
             }
             drive.Dropped = all;
         }
 
         private readonly HashSet<int> m_Over = new HashSet<int>();
-        private readonly List<SnowcatBox> m_Door = new List<SnowcatBox>();   // what stands around the shed that a machine comes home to
 
         private IEnumerable<int> Trace(SnowcatRoute route, SnowcatDrive drive, GroomTour tour, bool allLanes, float reach)
         {
             SnowcatShed shed = m_In.Sheds[drive.Shed];
             m_Over.Clear();
-            var trace = new SnowcatTrace(route, drive.Bay2, drive.BayYaw);
+            float2 front = shed.Door;
+            m_CapAt = p => math.distancesq(p, front) < NearShedM * NearShedM ? NearShedMps : float.MaxValue;
+            var trace = m_Trace = new SnowcatTrace(route, drive.Bay2, drive.BayYaw);
             trace.Straight(OutM, ApronMps);
-            var line = new List<float2> { trace.At };
+            List<float2> line = m_Line;
+            line.Clear();
+            line.Add(trace.At);
             for (int k = 0; k <= tour.Stops.Count; k++)
             {
                 if (!GroomCapacityRules.Drive(m_In.Net, shed.Door, tour, k, m_Legs))
@@ -247,7 +297,8 @@ namespace SkiResortMod.Systems
                 {
                     foreach (int s in Ready(leg.Trail))
                         yield return s;
-                    AddLeg(line, leg);
+                    foreach (int s in AddLeg(leg))
+                        yield return s;
                     heading = math.sign(leg.ToM - leg.FromM);
                 }
                 if (k == tour.Stops.Count)
@@ -255,20 +306,26 @@ namespace SkiResortMod.Systems
                 GroomStop stop = tour.Stops[k];
                 foreach (int s in Ready(stop.Trail))
                     yield return s;
-                AddWork(line, stop, allLanes, reach, m_Legs.Count > 0 && m_Legs[m_Legs.Count - 1].Trail == stop.Trail ? heading : 0f);
-                yield return line.Count;
+                foreach (int s in AddWork(stop, allLanes, reach, m_Legs.Count > 0 && m_Legs[m_Legs.Count - 1].Trail == stop.Trail ? heading : 0f))
+                    yield return s;
             }
             // home: past the front of the shed, from the side it comes from
             float2 last = line[line.Count - 1];
             float x = SnowcatBays.X(drive.Bay), side = math.distancesq(last, SnowcatBays.World(shed, x - 12f, LineUpZ)) <
                                                        math.distancesq(last, SnowcatBays.World(shed, x + 12f, LineUpZ)) ? -1f : 1f;
-            Join(line, SnowcatBays.World(shed, x + 9f * side, LineUpZ + 3f), default, 0f);
-            float2 front = shed.Door;
-            float CapAt(float2 p) => math.distancesq(p, front) < NearShedM * NearShedM ? NearShedMps : float.MaxValue;
-            foreach (int s in trace.Follow(line, CapAt, Slice))
+            foreach (int s in m_Space.Way(line, SnowcatBays.World(shed, x + 9f * side, LineUpZ + 3f), BoxKeepM))
                 yield return s;
-            foreach (int s in LineUp(trace, shed, x))
+            foreach (int s in Follow())
                 yield return s;
+            foreach (int s in m_Mend.Run(route, 0))
+                yield return s;
+            // the line in front of its bay, nose to the road, clear of the parked machines
+            m_Targets.Clear();
+            for (int far = 0; far < 5; far++)
+                m_Targets.Add(new float3(SnowcatBays.World(shed, x, LineUpZ + 3f * far), shed.YawRad));
+            foreach (int s in m_Turn.Find(trace.At, trace.YawRad, m_Targets))
+                yield return s;
+            m_Turn.Drive(trace, NearShedMps);
             trace.Stand(1.5f);
             float2 bay = drive.Bay2;
             trace.Straight(-math.dot(trace.At - bay, SnowcatTrace.Dir(shed.YawRad)), BackMps);
@@ -276,77 +333,55 @@ namespace SkiResortMod.Systems
             yield return 0;
         }
 
-        /// <summary>The way from where it is to the line in front of its bay, nose to the road, clear of the parked machines.</summary>
-        private IEnumerable<int> LineUp(SnowcatTrace trace, SnowcatShed shed, float x)
+        private SnowcatTrace m_Trace;                              // the route that is being drawn
+        private readonly List<float2> m_Line = new List<float2>();   // what it still has to drive
+        private Func<float2, float> m_CapAt;
+        private static readonly float[] s_AheadM = { SnowcatTrace.AheadM, 5.5f, 4f };
+        private float m_TouchM;
+
+        /// <summary>Drives the line so far; the next one begins where the machine then stands.</summary>
+        private IEnumerable<int> Follow()
         {
-            m_Door.Clear();
-            foreach (SnowcatBox b in m_In.Boxes)
-                if (Meets(b, shed.Origin - 70f, shed.Origin + 70f))
-                    m_Door.Add(b);
-            foreach (SnowcatBox z in m_Zones)
-                if (Meets(z, shed.Origin - 70f, shed.Origin + 70f))
-                    m_Door.Add(z);
-            SnowcatTurn.Way best = default;
-            float least = float.PositiveInfinity, yaw = shed.YawRad;
-            for (int far = 0; far < 5; far++)
+            // it cuts the corners of its line a little; where it touches something then, it steers closer to the line
+            m_Trace.Mark();
+            float least = float.PositiveInfinity;
+            int best = 0;
+            for (int i = 0; i <= s_AheadM.Length && least > 0f; i++)
             {
-                float2 to = SnowcatBays.World(shed, x, LineUpZ + 3f * far);
-                int n = SnowcatTurn.Ways(trace.At, trace.YawRad, to, yaw, LineUpRadiusM, m_Ways);
-                for (int i = 0; i < n; i++)
+                if (i > 0)
+                    m_Trace.Back();
+                int way = i < s_AheadM.Length ? i : best;
+                foreach (int k in m_Trace.Follow(m_Line, m_CapAt, Slice, s_AheadM[way]))
+                    yield return k;
+                if (i == s_AheadM.Length)
+                    break;
+                foreach (int k in Touches(m_Trace.Route, m_Trace.SinceMark()))
+                    yield return k;
+                if (m_TouchM < least)
                 {
-                    float cost = m_Ways[i].TotalM + 100f * Blocked(trace.At, trace.YawRad, m_Ways[i]);
-                    if (cost < least)
-                    {
-                        least = cost;
-                        best = m_Ways[i];
-                    }
+                    least = m_TouchM;
+                    best = i;
+                }
+            }
+            m_Line.Clear();
+            m_Line.Add(m_Trace.At);
+        }
+
+        /// <summary>The meters (m_TouchM) of a route from its point <paramref name="from"/> on which the outline touches something (0 where there is room).</summary>
+        private IEnumerable<int> Touches(SnowcatRoute r, int from)
+        {
+            m_TouchM = 0f;
+            for (int i = math.max(1, from); i < r.Count; i++)
+            {
+                float2 a = r.PointOf(i - 1), b = r.PointOf(i);
+                if (!a.Equals(b) && m_Space.Hits(SnowcatSpace.Outline(b, r.YawOf(i), 0f), false))
+                    m_TouchM += math.distance(a, b);
+                if (i % 48 == 0)
                     yield return i;
-                }
             }
-            for (int k = 0; k < 3; k++)
-                trace.Bend(best.LengthM[k], best.Bend[k], NearShedMps);
-        }
-
-        /// <summary>The meters of a turn that lie in a building or in the parking places.</summary>
-        private float Blocked(float2 at, float yaw, in SnowcatTurn.Way way)
-        {
-            float bad = 0f;
-            for (int k = 0; k < 3; k++)
-                for (float left = way.LengthM[k]; left > 1e-3f; left -= 1f)
-                {
-                    float m = math.min(1f, left);
-                    at += m * SnowcatTrace.Dir(yaw + 0.5f * way.Bend[k] * m);
-                    yaw += way.Bend[k] * m;
-                    if (InBox(at, yaw))
-                        bad += m;
-                }
-            return bad;
-        }
-
-        /// <summary>A corner or the middle of the machine's side lies in a building or in the parking places.</summary>
-        private bool InBox(float2 at, float yaw)
-        {
-            float2 nose = SnowcatTrace.Dir(yaw), right = new float2(nose.y, -nose.x);
-            for (int k = 0; k < 6; k++)
-            {
-                float2 p = at + (k % 3 - 1) * HalfLengthM * nose + (k < 3 ? -HalfWidthM : HalfWidthM) * right;
-                foreach (SnowcatBox b in m_Door)
-                    if (b.Holds(p, 0.4f))
-                        return true;
-            }
-            return false;
         }
 
         // ---------------------------------------------------------------------------------------- the trails
-
-        /// <summary>A trail as the machines drive it: cells of CellM with the room beside lifts, buildings and towers.</summary>
-        private sealed class Lane
-        {
-            public float2[] Pos;
-            public float[] Width, Arc;
-            public float LengthM;
-            public List<float2>[] Blocked;   // per cell: the offsets from the middle (right positive) that are taken
-        }
 
         /// <summary>Reads a trail's room once a night.</summary>
         private IEnumerable<int> Ready(int trail)
@@ -356,157 +391,110 @@ namespace SkiResortMod.Systems
                 yield break;
             int own = m_In.Net.OfInput[trail];
             TrailShape shape = m_In.Net.Trails[own].Shape;
-            var lane = new Lane { Pos = shape.Pos, Width = shape.Width, Arc = m_In.Net.Arc[own], LengthM = m_In.Net.LengthM[own] };
-            lane.Blocked = new List<float2>[(int)math.ceil(lane.LengthM / CellM) + 1];
+            var lane = new SnowcatLane(shape.Pos, shape.Width, m_In.Net.Arc[own]);
             m_Lanes[trail] = lane;
-            float2 lo = float.MaxValue, hi = float.MinValue;
-            for (int i = 0; i < shape.Count; i++)
-            {
-                lo = math.min(lo, shape.Pos[i] - 0.5f * shape.Width[i] - 12f);
-                hi = math.max(hi, shape.Pos[i] + 0.5f * shape.Width[i] + 12f);
-            }
-            var boxes = new List<SnowcatBox>();
-            foreach (SnowcatBox b in m_In.Boxes)
-                if (Meets(b, lo, hi))
-                    boxes.Add(b);
-            foreach (SnowcatBox z in m_Zones)
-                if (Meets(z, lo, hi))
-                    boxes.Add(z);
-            var lifts = new List<GroomerCenterline.LiftPiece>();
-            foreach (GroomerCenterline.LiftPiece l in m_In.Lifts)
-                if (math.all(math.max(l.A, l.B) + l.HalfM + 5f > lo) && math.all(math.min(l.A, l.B) - l.HalfM - 5f < hi) && math.distancesq(l.A, l.B) > 1f)
-                    lifts.Add(l);
             yield return 0;
-            if (boxes.Count + lifts.Count == 0)
-                yield break;
-            float along = math.cos(math.radians(GroomerCenterline.LiftAlongDeg));
-            var raw = new List<float2>[lane.Blocked.Length];
-            for (int c = 0; c < raw.Length; c++)
-            {
-                float2 p = At(lane, c * CellM, out float2 dir, out float width);
-                float2 right = new float2(dir.y, -dir.x);
-                float reach = 0.5f * width + 8f;
-                foreach (GroomerCenterline.LiftPiece l in lifts)
-                {
-                    float2 ab = l.B - l.A;
-                    float len = math.length(ab), side = math.dot(ab, right);
-                    if (math.abs(math.dot(ab, dir)) < along * len)
-                        continue;   // a crossing: driven straight under
-                    float f = math.dot(p - l.A, dir) / math.dot(ab, dir);
-                    if (f < 0f || f > 1f)
-                        continue;
-                    float y = math.dot(l.A - p, right) + f * side, keep = l.HalfM + HalfWidthM + 0.5f;
-                    if (math.abs(y) < reach)
-                        (raw[c] ??= new List<float2>()).Add(new float2(y - keep, y + keep));
-                }
-                foreach (SnowcatBox b in boxes)
-                {
-                    float y0 = -reach, y1 = reach;
-                    if (b.Cut(p, right, BoxKeepM, ref y0, ref y1))
-                        (raw[c] ??= new List<float2>()).Add(new float2(y0, y1));
-                }
-                if (c % 24 == 23)
-                    yield return c;
-            }
-            // a cell takes its neighbors' too: the machine is longer than a cell and needs room to swing
-            for (int c = 0; c < raw.Length; c++)
-                for (int k = math.max(0, c - 1); k <= math.min(raw.Length - 1, c + 1); k++)
-                    if (raw[k] != null)
-                        (lane.Blocked[c] ??= new List<float2>()).AddRange(raw[k]);
-            yield return 0;
-        }
-
-        private static bool Meets(in SnowcatBox b, float2 lo, float2 hi)
-        {
-            float r = math.length(b.Half);
-            return math.all(b.Center + r > lo) && math.all(b.Center - r < hi);
-        }
-
-        /// <summary>The middle of a trail at an arc length, its direction (toward greater arcs) and its width.</summary>
-        private static float2 At(Lane lane, float s, out float2 dir, out float width)
-        {
-            s = math.clamp(s, 0f, lane.LengthM);
-            int k = TrailRules.SegmentAt(lane.Arc, s);
-            float seg = lane.Arc[k + 1] - lane.Arc[k], f = seg > 0f ? (s - lane.Arc[k]) / seg : 0f;
-            width = math.lerp(lane.Width[k], lane.Width[k + 1], f);
-            float2 ahead = TrailRules.PointAt(lane.Pos, lane.Arc, math.min(lane.LengthM, s + 6f)) - TrailRules.PointAt(lane.Pos, lane.Arc, math.max(0f, s - 6f));
-            dir = math.normalizesafe(ahead, math.normalizesafe(lane.Pos[lane.Pos.Length - 1] - lane.Pos[0], new float2(0f, 1f)));
-            return math.lerp(lane.Pos[k], lane.Pos[k + 1], f);
-        }
-
-        /// <summary>The offset nearest to <paramref name="want"/> that is on the trail and clear of what stands or hangs there; false when
-        /// there is none (then it drives where it wanted to).</summary>
-        private static bool Clear(Lane lane, float s, float width, float want, out float offset)
-        {
-            float room = math.max(0f, 0.5f * width - EdgeM);
-            offset = want = math.clamp(want, -room, room);
-            List<float2> taken = lane.Blocked[math.clamp((int)math.round(s / CellM), 0, lane.Blocked.Length - 1)];
-            if (taken == null)
-                return true;
-            float best = float.PositiveInfinity;
-            void Try(float y)
-            {
-                if (math.abs(y) > room || math.abs(y - want) >= best)
-                    return;
-                foreach (float2 t in taken)
-                    if (y > t.x + 1e-3f && y < t.y - 1e-3f)
-                        return;
-                best = math.abs(y - want);
-            }
-            float found = want;
-            Try(want);
-            if (best > 0f)
-                foreach (float2 t in taken)
-                {
-                    float was = best;
-                    Try(t.x);
-                    if (best < was)
-                        found = t.x;
-                    was = best;
-                    Try(t.y);
-                    if (best < was)
-                        found = t.y;
-                }
-            offset = found;
-            return best < float.PositiveInfinity;
-        }
-
-        private static float2 PointOn(Lane lane, float s, float share, float shift)
-        {
-            float2 p = At(lane, s, out float2 dir, out float width);
-            Clear(lane, s, width, share * width + shift, out float y);
-            return p + y * new float2(dir.y, -dir.x);
+            foreach (int k in lane.Read(m_Space, m_In.Lifts, m_In.Pipes))
+                yield return k;
         }
 
         /// <summary>A run along a trail from one arc to another at an offset (a share of the width plus meters, right of rising arcs).</summary>
-        private void AddRun(List<float2> line, Lane lane, float from, float to, float share, float shift)
+        private IEnumerable<int> AddRun(SnowcatLane lane, float from, float to, float share, float shift)
         {
-            float len = math.abs(to - from), sign = to >= from ? 1f : -1f;
-            if (len < 1f)
-                return;
-            // it swings in: the first meters are cut when it comes from the side
-            float2 first = PointOn(lane, from, share, shift), last = line[line.Count - 1];
-            At(lane, from, out float2 dir, out _);
-            float gap = math.distance(first, last), skip = 0f;
-            if (math.dot(first - last, sign * dir) < 0.8f * gap)
-                skip = math.min(math.min(0.4f * len, 1.2f * gap), 24f);
-            Join(line, PointOn(lane, from + sign * skip, share, shift), sign * dir, gap);
-            int n = math.max(1, (int)math.ceil((len - skip) / PointM));
-            for (int i = 1; i <= n; i++)
-                line.Add(PointOn(lane, from + sign * math.lerp(skip, len, (float)i / n), share, shift));
+            foreach (int k in lane.Draw(share, shift))
+                yield return k;
+            // in pieces, where the line goes across between two things
+            float at = from, sign = to >= from ? 1f : -1f;
+            for (float cross = lane.NextCross(at, to, share, shift); !float.IsNaN(cross); cross = lane.NextCross(at, to, share, shift))
+            {
+                foreach (int k in AddPiece(lane, at, cross - sign * 0.01f, share, shift))
+                    yield return k;
+                at = cross + sign * 0.01f;
+            }
+            foreach (int k in AddPiece(lane, at, to, share, shift))
+                yield return k;
         }
 
-        private void AddLeg(List<float2> line, GroomLeg leg)
+        private IEnumerable<int> AddPiece(SnowcatLane lane, float from, float to, float share, float shift)
         {
-            float sign = math.sign(leg.ToM - leg.FromM);
-            AddRun(line, m_Lanes[leg.Trail], leg.FromM, leg.ToM, 0f, sign * RightM);
+            float len = math.abs(to - from), sign = to >= from ? 1f : -1f, skip = 0f;
+            if (len < 1f)
+                yield break;
+            List<float2> line = m_Line;
+            float2 first = lane.Point(from, share, shift), last = line[line.Count - 1], dir = sign * lane.Dir(from);
+            float2 heading = line.Count > 1 ? math.normalizesafe(last - line[line.Count - 2], dir) : SnowcatTrace.Dir(m_Trace.YawRad);
+            float gap = math.distance(first, last);
+            if (math.dot(heading, dir) > 0.7f && (gap < 2f || math.dot(first - last, dir) > 0.8f * gap))
+            {
+                foreach (int k in m_Space.Way(line, first, BoxKeepM))
+                    yield return k;
+            }
+            else
+            {
+                foreach (int k in Follow())
+                    yield return k;
+                float most = math.min(0.4f * len, TurnInM);
+                if (gap < TurnFarM)
+                    foreach (int k in m_Turn.Find(m_Trace.At, m_Trace.YawRad, InLane(lane, from, sign, share, shift, 0f, most)))
+                        yield return k;
+                if (!(gap < TurnFarM) || (m_Turn.TouchM > 0f && gap > 6f))
+                {
+                    // too far for a turn, or something stands between: there first, or as near as leaves room for the turn
+                    foreach (int k in m_Space.Way(line, first, BoxKeepM))
+                        yield return k;
+                    int cut = 0;
+                    float touch = float.PositiveInfinity;
+                    for (int c = 0; c < 5 && line.Count - c > 1 && touch > 0f; c++)
+                    {
+                        float2 p = line[line.Count - 1 - c], h = p - line[line.Count - 2 - c];
+                        foreach (int k in m_Turn.Find(p, math.atan2(h.x, h.y), InLane(lane, from, sign, share, shift, 0f, most)))
+                            yield return k;
+                        if (m_Turn.TouchM < touch)
+                        {
+                            touch = m_Turn.TouchM;
+                            cut = c;
+                        }
+                    }
+                    line.RemoveRange(line.Count - cut, cut);
+                    foreach (int k in Follow())
+                        yield return k;
+                    foreach (int k in m_Turn.Find(m_Trace.At, m_Trace.YawRad, InLane(lane, from, sign, share, shift, 0f, most)))
+                        yield return k;
+                }
+                m_Turn.Drive(m_Trace, float.MaxValue);
+                line.Clear();
+                line.Add(m_Trace.At);
+                skip = m_Turn.Target * PointM;
+            }
+            int n = math.max(1, (int)math.ceil((len - skip) / PointM));
+            for (int i = 1; i <= n; i++)
+                line.Add(lane.Point(from + sign * math.lerp(skip, len, (float)i / n), share, shift));
+            yield return n;
         }
+
+        /// <summary>The places where a machine may turn into a lane: every PointM from its begin.</summary>
+        private List<float3> InLane(SnowcatLane lane, float from, float sign, float share, float shift, float first, float most)
+        {
+            m_Targets.Clear();
+            for (float m = first; m <= most; m += PointM)
+                m_Targets.Add(PoseIn(lane, from + sign * m, sign, share, shift));
+            return m_Targets;
+        }
+
+        private static float3 PoseIn(SnowcatLane lane, float s, float sign, float share, float shift)
+        {
+            float2 d = sign * (lane.Point(s + 2f, share, shift) - lane.Point(s - 2f, share, shift));
+            return new float3(lane.Point(s, share, shift), math.atan2(d.x, d.y));
+        }
+
+        private IEnumerable<int> AddLeg(GroomLeg leg) =>
+            AddRun(m_Lanes[leg.Trail], leg.FromM, leg.ToM, 0f, math.sign(leg.ToM - leg.FromM) * RightM);
 
         /// <summary>The lanes of one stop: up on the right half, down on the left, each turn half the width wide, and out where it came in.
         /// Machines that share a trail take one stretch after another of it, so they do not work beside each other.</summary>
-        private void AddWork(List<float2> line, GroomStop stop, bool allLanes, float reach, float heading)
+        private IEnumerable<int> AddWork(GroomStop stop, bool allLanes, float reach, float heading)
         {
-            Lane lane = m_Lanes[stop.Trail];
+            SnowcatLane lane = m_Lanes[stop.Trail];
             float whole = math.max(0.05f, m_In.Plan.Share[stop.Trail]);
             float a = math.clamp(m_In.Plan.FromM[stop.Trail], 0f, lane.LengthM), b = math.clamp(m_In.Plan.ToM[stop.Trail], 0f, lane.LengthM);
             float len = b - a;
@@ -518,9 +506,9 @@ namespace SkiResortMod.Systems
                 a = math.max(0f, mid - 12f);
                 b = math.min(lane.LengthM, mid + 12f);
             }
-            while (b - a > 48f && Shut(lane, a))
+            while (b - a > 48f && lane.Shut(a))
                 a += CellM;
-            while (b - a > 48f && Shut(lane, b))
+            while (b - a > 48f && lane.Shut(b))
                 b -= CellM;
             float entry = math.clamp(stop.EntryM, a, b), room = math.max(24f, reach * (b - a));
             if (room < b - a)
@@ -530,138 +518,75 @@ namespace SkiResortMod.Systems
             }
             int pairs = allLanes ? math.max(1, (int)math.round(stop.WorkM / (2f * (b - a)))) : 1;
             float LaneAt(int k) => (k + 0.5f) / (2 * pairs) - 0.5f;
+            for (int k = 0; k < 2 * pairs; k++)
+                foreach (int s in lane.Draw(LaneAt(k), 0f))
+                    yield return s;
             float e = math.clamp(stop.EntryM, a, b);
-            if (math.abs(e - stop.EntryM) > 1f)
-                AddRun(line, lane, stop.EntryM, e, 0f, math.sign(e - stop.EntryM) * RightM);
             // on from the way it came, else toward the farther end
             bool up = heading != 0f && (heading > 0f ? b - e : e - a) > 30f ? heading > 0f : b - e >= e - a;
-            float near = up ? a : b, far = up ? b : a;
             int First(int i) => up ? 2 * pairs - 1 - i : i;
             int Second(int i) => up ? pairs - 1 - i : pairs + i;
+            // the turns: over at the far end, back at the near one
+            float sign = up ? 1f : -1f, near = up ? a : b, far = up ? b : a, back = math.min(TurnBackM, 0.35f * (b - a));
+            float used = 0f;
+            for (int i = 0; i < pairs; i++)
+                foreach (int s in TurnAt(lane, far, sign, LaneAt(First(i)), LaneAt(Second(i)), used, back))
+                {
+                    used = m_TurnBack;
+                    yield return s;
+                }
+            far -= sign * used;
+            used = 0f;
+            for (int i = 0; i < pairs; i++)
+                foreach (int s in TurnAt(lane, near, -sign, LaneAt(Second(i)), LaneAt(First(i + 1 < pairs ? i + 1 : 0)), used, back))
+                {
+                    used = m_TurnBack;
+                    yield return s;
+                }
+            near += sign * used;
+            e = math.clamp(e, math.min(near, far), math.max(near, far));
+            if (math.abs(e - stop.EntryM) > 1f)
+                foreach (int s in AddRun(lane, stop.EntryM, e, 0f, math.sign(e - stop.EntryM) * RightM))
+                    yield return s;
             for (int i = 0; i < pairs; i++)
             {
-                AddRun(line, lane, i == 0 ? e : near, far, LaneAt(First(i)), 0f);
-                AddRun(line, lane, far, near, LaneAt(Second(i)), 0f);
+                foreach (int s in AddRun(lane, i == 0 ? e : near, far, LaneAt(First(i)), 0f))
+                    yield return s;
+                foreach (int s in AddRun(lane, far, near, LaneAt(Second(i)), 0f))
+                    yield return s;
             }
             if (math.abs(e - near) > 12f)
-                AddRun(line, lane, near, e, LaneAt(First(0)), 0f);
+                foreach (int s in AddRun(lane, near, e, LaneAt(First(0)), 0f))
+                    yield return s;
             if (math.abs(e - stop.EntryM) > 1f)
-                AddRun(line, lane, e, stop.EntryM, 0f, math.sign(stop.EntryM - e) * RightM);
+                foreach (int s in AddRun(lane, e, stop.EntryM, 0f, math.sign(stop.EntryM - e) * RightM))
+                    yield return s;
         }
 
-        /// <summary>No room at all across the trail here (a station over its whole width).</summary>
-        private static bool Shut(Lane lane, float s)
+        private float m_TurnBack;
+
+        /// <summary>Where the machine turns from one lane to another: at the end of the stretch, or up to <paramref name="most"/> earlier
+        /// (m_TurnBack), where the turn touches nothing.</summary>
+        private IEnumerable<int> TurnAt(SnowcatLane lane, float at, float sign, float shareFrom, float shareTo, float first, float most)
         {
-            At(lane, s, out _, out float width);
-            return !Clear(lane, s, width, 0f, out _);
-        }
-
-        // ---------------------------------------------------------------------------------------- off the trails
-
-        private readonly List<float2> m_Nodes = new List<float2>();
-        private readonly List<SnowcatBox> m_Near = new List<SnowcatBox>(), m_Active = new List<SnowcatBox>();
-
-        /// <summary>The way from the line's end to a point, around the buildings between them: the shortest way over the corners of the
-        /// boxes it would meet. Straight when there is no way around.</summary>
-        private void Join(List<float2> line, float2 to, float2 dir, float gap)
-        {
-            float2 from = line[line.Count - 1];
-            if (math.distancesq(from, to) < 1f)
-                return;
-            const float keep = BoxKeepM, corner = BoxKeepM + 0.4f;
-            m_Near.Clear();
-            m_Active.Clear();
-            float2 lo = math.min(from, to) - 60f, hi = math.max(from, to) + 60f;
-            foreach (SnowcatBox b in m_In.Boxes)
-                if (Meets(b, lo, hi) && !b.Holds(from, keep) && !b.Holds(to, keep))
-                    m_Near.Add(b);
-            foreach (SnowcatBox z in m_Zones)
-                if (Meets(z, lo, hi) && !z.Holds(from, keep) && !z.Holds(to, keep))
-                    m_Near.Add(z);
-            m_Nodes.Clear();
-            m_Nodes.Add(from);
-            m_Nodes.Add(to);
-            List<int> way = null;
-            for (int round = 0; round < 12; round++)
+            float least = float.PositiveInfinity, best = first;
+            for (float m = first; m <= most && least > 0f; m += PointM)
             {
-                way = Shortest(keep);
-                if (way == null)
-                    break;
-                bool met = false;
-                for (int i = m_Near.Count - 1; i >= 0; i--)
+                float s = at - sign * m;
+                float3 pose = PoseIn(lane, s, sign, shareFrom, 0f);
+                foreach (int k in m_Turn.Find(pose.xy, pose.z, InLane(lane, s, -sign, shareTo, 0f, 0f, TurnInM)))
                 {
-                    bool hit = false;
-                    for (int k = 1; k < way.Count && !hit; k++)
-                        hit = m_Near[i].Crosses(m_Nodes[way[k - 1]], m_Nodes[way[k]], keep);
-                    if (!hit)
-                        continue;
-                    met = true;
-                    m_Active.Add(m_Near[i]);
-                    for (int k = 0; k < 4; k++)
-                        m_Nodes.Add(m_Near[i].Corner(k, corner));
-                    m_Near.RemoveAt(i);
+                    m_TurnBack = best;
+                    yield return k;
                 }
-                if (!met)
-                    break;
-            }
-            if (way != null)
-                for (int k = 1; k < way.Count - 1; k++)
-                    AddTo(line, m_Nodes[way[k]]);
-            AddTo(line, to);
-        }
-
-        private static void AddTo(List<float2> line, float2 to)
-        {
-            float2 from = line[line.Count - 1];
-            int n = math.max(1, (int)math.ceil(math.distance(from, to) / PointM));
-            for (int i = 1; i <= n; i++)
-                line.Add(math.lerp(from, to, (float)i / n));
-        }
-
-        /// <summary>The shortest way from node 0 to node 1 clear of the active boxes, or null.</summary>
-        private List<int> Shortest(float keep)
-        {
-            int n = m_Nodes.Count;
-            var dist = new float[n];
-            var before = new int[n];
-            var done = new bool[n];
-            for (int i = 1; i < n; i++)
-                dist[i] = float.PositiveInfinity;
-            while (true)
-            {
-                int at = -1;
-                for (int i = 0; i < n; i++)
-                    if (!done[i] && dist[i] < float.PositiveInfinity && (at < 0 || dist[i] < dist[at]))
-                        at = i;
-                if (at < 0)
-                    return null;
-                if (at == 1)
-                    break;
-                done[at] = true;
-                for (int i = 1; i < n; i++)
+                if (m_Turn.TouchM < least)
                 {
-                    float d = dist[at] + math.distance(m_Nodes[at], m_Nodes[i]);
-                    if (done[i] || d >= dist[i])
-                        continue;
-                    bool free = true;
-                    foreach (SnowcatBox b in m_Active)
-                        if (b.Crosses(m_Nodes[at], m_Nodes[i], keep))
-                        {
-                            free = false;
-                            break;
-                        }
-                    if (!free)
-                        continue;
-                    dist[i] = d;
-                    before[i] = at;
+                    least = m_Turn.TouchM;
+                    best = m;
                 }
             }
-            var way = new List<int>();
-            for (int i = 1; i != 0; i = before[i])
-                way.Add(i);
-            way.Add(0);
-            way.Reverse();
-            return way;
+            m_TurnBack = best;
+            yield return 0;
         }
 
         // ---------------------------------------------------------------------------------------- together

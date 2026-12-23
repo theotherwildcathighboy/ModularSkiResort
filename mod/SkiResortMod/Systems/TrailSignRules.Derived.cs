@@ -128,6 +128,9 @@ namespace SkiResortMod.Systems
         public const string Rope12 = "SkiClosureRope12";             // two bamboo poles at x = -6 / +6 and a sagging rope
         public const string Rope20 = "SkiClosureRope20";
         public const string Rope30 = "SkiClosureRope30";
+
+        /// <summary>The poles of a rope stand this far beside its middle; 0 = not a rope.</summary>
+        internal static float RopeHalfM(string prefab) => prefab == Rope12 ? 6f : prefab == Rope20 ? 10f : prefab == Rope30 ? 15f : 0f;
         public const string ClosedPlateNa = "SkiClosedPlate";        // "CLOSED" (English), hung at the rope's middle
         public const string ClosedPlateEu = "SkiClosedPlateEu";      // the orange X plate
         public const string SlowPrefab = "SkiSlowBanner";            // orange A-frame banner "SLOW"

@@ -191,7 +191,7 @@ Long engine and design explanations moved out of the source headers. Each note s
 - [`SkiStationAlignSystem.md`](SkiStationAlignSystem.md) -> SkiStationAlignSystem: how the station alignment aid picks subject and partner, draws guides and logs placements
 - [`Slider.tsx.md`](Slider.tsx.md) -> Slider.tsx: the stops, the input rules, how the slider holds the asked value until C# echoes it, and the Gameface layout
 - [`SlopeBatch.Program.md`](SlopeBatch.Program.md) -> SlopeBatch: terrain stand-in, oracle design and run-length checks for the slope classifier tests
-- [`SnowcatNight.md`](SnowcatNight.md) -> SnowcatNight, SnowcatRoute, SkiGroomerSystem.Shed: how a shed's snowcats drive out, groom, pass each other and come home
+- [`SnowcatNight.md`](SnowcatNight.md) -> SnowcatNight, SnowcatRoute, SnowcatSpace, SnowcatLane, SnowcatTurnPlan, SnowcatMend, SkiGroomerSystem.Shed: how a shed's snowcats drive out, groom, keep clear of things and of each other, and come home
 - [`SnowGunPlumeRules.md`](SnowGunPlumeRules.md) -> SnowGunPlumeRules: when a run's snow guns count as running, how the pack is measured, and the plume lease
 - [`SnowLineSystem.md`](SnowLineSystem.md) -> SnowLineSystem: the shared climate oracle (ambient temperature, snow line, day mean) and why it samples the climate curve
 - [`SnowShedTooltipSystem.md`](SnowShedTooltipSystem.md) -> SnowShedTooltipSystem: the height line while a snow shed is drawn (a road, track or path out of the shed's height band)

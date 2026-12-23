@@ -1,6 +1,7 @@
 # SnowcatNight, SnowcatRoute and SkiGroomerSystem.Shed: the snowcats of the grooming sheds
 
-`SnowcatNight` and `SnowcatRoute` are pure. `tests/TrailBatch/SnowcatDrives.cs` runs them (TB-SR, TB-SN). `SkiGroomerSystem.Shed.cs` shows
+All `Snowcat*.cs` files are pure. `tests/TrailBatch/SnowcatDrives.cs` runs the drives (TB-SR, TB-SN), and `SnowcatClear.cs` runs them among
+things (TB-SC). `SkiGroomerSystem.Shed.cs` shows
 them in the game. `SnowcatWindow` holds the hours (ResortBatch GM-14).
 
 ## What the player sees
@@ -19,8 +20,10 @@ them in the game. `SnowcatWindow` holds the hours (ResortBatch GM-14).
 1. Straight out of the bay for 9 m, so the tail passes the neighbor's nose.
 2. The ways, 3 m right of the middle. So two machines pass each other.
 3. The lanes of each trail (`AddWork`): up on the right half, down on the left half. Each turn is then half the trail wide.
-4. Home to a line 20 m or more before its bay. The turn there is a Dubins curve (two bends and a straight, or three bends). It then backs
-   into its bay, nose to the road.
+4. Home to a line 20 m or more before its bay. It then backs into its bay, nose to the road.
+
+Each turn between two lanes comes from `SnowcatTurnPlan`. It tries curves with a radius of 3.4 m, and turns on the spot, as a machine on
+tracks can do. The fastest turn that touches nothing wins.
 
 A vehicle follows that line by pure pursuit (`SnowcatTrace`): it steers to a point 8 m ahead, and its bend has a limit. So nothing jumps or
 spins, whatever the line does. `SnowcatRoute` then gives each point a speed and a time.
@@ -29,12 +32,25 @@ Two or more machines on one trail take one stretch after another. Lanes side by 
 
 ## Obstacles
 
-- Buildings, stations and towers of 5 m or more come from the static search tree (`SkiCarrierSystem.StandingBoxes`), as boxes in plan.
-- On a trail each 8 m cell knows which offsets are taken. The machine takes the free offset nearest to its lane.
-- Off the trails the way goes around the corners of the boxes that are in it (`Join`).
+The machine is 8.92 x 5.3 m with its blade. It keeps 0.6 m of air to everything solid. Four steps make that true:
+
+1. `SnowcatSpace` holds all boxes in a grid. `SnowcatThing` makes the boxes of one prop: a mast is its foot, a high gantry its two legs. A
+   thing that begins 3.4 m above the snow is driven under. A thing lower than 0.35 m is driven over. A tree is its trunk and the inner crown.
+2. `SnowcatLane` reads a trail in rows 4 m apart. Each row knows which offsets are taken. The line of a lane swings around them at 1 in 8.
+   It stays aside when the next thing comes within about 120 m. So guns along an edge give one smooth line and not a wave.
+3. Off the trails `SnowcatSpace.Way` searches the way over squares of 2 m, within 24 m of the straight line.
+4. `SnowcatMend` looks over the finished route with the real outline. Where something still touches, it searches a new piece of way.
+
+More rules:
+
+- A halfpipe is two walls beside a flat of 6 m. The machine drives along the flat. A lane beside the pipe is used where it fits.
 - A lift that runs along the trail is taken space too. A lift that crosses is driven under.
-- With no free way at all it drives straight on.
-- Trees, signs, snow guns and park features are not avoided.
+- In a row without room the machine goes 0.45 m closer to the things, and up to 1 m over the trail's edge. When that is not enough, it takes
+  the middle. The row counts as narrow, and the log names the number of such trails.
+- A closure rope is only its two poles. The machine drives through the rope.
+- A snow shed is not an obstacle: the way goes under or over its roof.
+- On 40 random nights with 200,000 things (1,040 km) nothing is touched where the trail has room. With only the buildings known, as before,
+  the same nights touch things for 33 km.
 
 ## Speed and time
 
@@ -48,7 +64,7 @@ This is the picture only. The snow model grooms by the plan, not by where a mach
 
 ## Two machines in one place
 
-`Start` sets the departures one after another. Each machine tries starts 12 s apart until it meets nobody all night. When no start is free,
+`Start` sets the departures one after another. Each machine tries departures 12 s apart until it meets nobody all night. When no departure is free,
 it drives up to 15 % faster. When that fails too, it waits on its way. The machines of a shed are planned to come home 30 s apart. On the
 60 random resorts none meet.
 
@@ -61,14 +77,17 @@ A drive is a function of the city and the clock. So nothing is saved. The input 
   These need a running clock. A city that stays paused after a load at night shows no snowcats until it runs.
 - A few inputs may differ from the evening: a trail that got snow, or a closing that changed. Then the drives differ a little.
 
-A shed that is placed in the night, and a groomer that is bought then, start with the next night. A changed plan too. A moved or removed
+Things that change in the night do not change the drives. A gun, a sign or a rope that comes after the plan is not avoided before the next
+evening. A load makes the plan again with what stands then.
+
+A shed that is placed in the night, and a groomer that is bought then, go out from the next night on. A changed plan too. A moved or removed
 shed loses its drives at once.
 
 ## Cost
 
-- The drives are an iterator (`Steps`). The system runs it for 0.35 ms a frame at most. The largest step takes under 0.1 ms in the host,
-  and a whole night under 15 ms.
-- The search for buildings takes one 512 m square a frame. It waits for the jobs that write the search tree.
+- The drives are an iterator (`Steps`). The system runs it for 0.35 ms a frame at most. The largest step takes under 0.25 ms in the host.
+  A night without things takes under 40 ms, and one among 9,000 things up to 200 ms. That is up to 600 frames.
+- The search for things takes one 512 m square in two frames: the buildings, then the rest. It waits for the jobs that write the search tree.
 - The `[night]` line in the log gives the real numbers: frames, total and the worst frame.
 - A machine writes its pose by distance, as the others do. A parked one only every 900 passes.
 

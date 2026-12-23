@@ -678,8 +678,8 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>What stands on the ground in an area, as boxes in plan, for the driving snowcats (SkiGroomerSystem.Shed.cs): the obstacles
-        /// of the boot walk, the towers with their real outline. <paramref name="seen"/> holds what is known already (an object on the edge of
+        /// <summary>The buildings in an area, as boxes in plan, for the driving snowcats (SkiGroomerSystem.Things.cs reads the rest), by the
+        /// rules of the boot walk. <paramref name="seen"/> holds what is known already (an object on the edge of
         /// two areas is found twice) and what to leave out.</summary>
         internal void StandingBoxes(Bounds2 area, HashSet<Entity> seen, List<SnowcatBox> into)
         {
@@ -696,7 +696,7 @@ namespace SkiResortMod.Systems
                 RouteLookups();
                 new RouteCandidatesJob
                 {
-                    Tree = tree, Area = area, TowerMinHeight = BootWalkRules.TowerMinHeightM, Found = found, Kinds = kinds,
+                    Tree = tree, Area = area, TowerMinHeight = float.MaxValue, Found = found, Kinds = kinds,
                     Deleteds = m_RouteDeleted, Temps = m_RouteTemp, Prefabs = m_RoutePrefab, Buildings = m_RouteBuilding,
                     Extensions = m_RouteExtension, Owners = m_RouteOwner, Nodes = m_RouteNode, Geometry = m_RouteGeometry,
                     Transforms = m_RouteTransform, Storage = m_RouteStorage,
@@ -706,14 +706,8 @@ namespace SkiResortMod.Systems
                     Entity e = found[k];
                     if (!seen.Add(e))
                         continue;
-                    WalkBox b;
-                    if (kinds[k] == RouteCandidateBuilding)
-                    {
-                        if (!BuildingOf(e, out b, out bool meshKnown, out float top) ||
-                            BootWalkRules.WalkableBuilding(em.HasComponent<Game.Buildings.CarParkingFacility>(e), meshKnown, top))
-                            continue;
-                    }
-                    else if (!FootprintOf(e, out b))
+                    if (kinds[k] != RouteCandidateBuilding || !BuildingOf(e, out WalkBox b, out bool meshKnown, out float top) ||
+                        BootWalkRules.WalkableBuilding(em.HasComponent<Game.Buildings.CarParkingFacility>(e), meshKnown, top))
                         continue;
                     into.Add(new SnowcatBox { Center = b.Center, Axis = b.Right, Half = b.Half });
                 }

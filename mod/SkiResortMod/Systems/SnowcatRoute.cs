@@ -10,7 +10,7 @@ using Unity.Mathematics;
 
 namespace SkiResortMod.Systems
 {
-    /// <summary>A building, a lift station or a tower in plan: an oriented rectangle (Axis = its local x, a unit vector).</summary>
+    /// <summary>Something solid in plan: an oriented rectangle (Axis = its local x, a unit vector).</summary>
     internal struct SnowcatBox
     {
         public float2 Center, Axis, Half;
@@ -131,9 +131,61 @@ namespace SkiResortMod.Systems
             m_Cap.RemoveAt(i + 1);
         }
 
+        /// <summary>It turns on the spot at the last point, in <paramref name="seconds"/>.</summary>
+        public void Spot(float turnRad, float seconds)
+        {
+            Stand(seconds);
+            m_Yaw[m_Yaw.Count - 1] += turnRad;
+        }
+
+        /// <summary>Forgets the points after the first <paramref name="count"/>.</summary>
+        public void Cut(int count, float lengthM, float lastCapMps)
+        {
+            int more = m_At.Count - count;
+            m_At.RemoveRange(count, more);
+            m_Yaw.RemoveRange(count, more);
+            m_Cap.RemoveRange(count, more);
+            m_StepM.RemoveRange(count, more);
+            m_WaitS.RemoveRange(count, more);
+            m_Cap[count - 1] = lastCapMps;
+            LengthM = lengthM;
+        }
+
+        public float CapOf(int i) => m_Cap[i];
+
+        public float StepOf(int i) => m_StepM[i];
+
+        /// <summary>Puts another way between the points <paramref name="from"/> and <paramref name="to"/>: it begins and ends in the same
+        /// poses. Returns how many points the route is longer.</summary>
+        public int Splice(int from, int to, SnowcatRoute piece)
+        {
+            int n = piece.Count - 1, old = to - from;
+            float turns = piece.m_Yaw[n] - m_Yaw[to], cap = m_Cap[to];
+            for (int i = to + 1; i < m_Yaw.Count; i++)
+                m_Yaw[i] += turns;
+            m_Cap[from] = math.min(m_Cap[from], piece.m_Cap[0]);
+            void Swap<T>(List<T> mine, List<T> its)
+            {
+                mine.RemoveRange(from + 1, old);
+                mine.InsertRange(from + 1, its.GetRange(1, n));
+            }
+            Swap(m_At, piece.m_At);
+            Swap(m_Yaw, piece.m_Yaw);
+            Swap(m_Cap, piece.m_Cap);
+            Swap(m_StepM, piece.m_StepM);
+            Swap(m_WaitS, piece.m_WaitS);
+            m_Cap[from + n] = math.min(m_Cap[from + n], cap);
+            LengthM = 0f;
+            foreach (float m in m_StepM)
+                LengthM += m;
+            return n - old;
+        }
+
         public void CapLast(float capMps) => m_Cap[m_Cap.Count - 1] = math.min(m_Cap[m_Cap.Count - 1], capMps);
 
         public float2 PointOf(int i) => m_At[i];
+
+        public float YawOf(int i) => m_Yaw[i];
 
         /// <summary>The seconds the route takes at this cruising speed; keeps the times.</summary>
         public float Drive(float cruiseMps)
@@ -204,7 +256,7 @@ namespace SkiResortMod.Systems
                 v0 = AccelMps2 * (first ? q : left);
                 accel = 0f;
             }
-            float f = step > 0f ? math.saturate(way / step) : 0f;
+            float f = step > 0f ? math.saturate(way / step) : span > 0f ? q / span : 0f;   // no step: it stands or turns on the spot
             return new SnowcatPlace
             {
                 At = math.lerp(m_At[i], m_At[i + 1], f), YawRad = math.lerp(m_Yaw[i], m_Yaw[i + 1], f), SpeedMps = step > 0f ? v0 + accel * q : 0f,
@@ -221,7 +273,8 @@ namespace SkiResortMod.Systems
         /// <summary>The bend changes at most this much a meter: the turn sets in over about 2 m.</summary>
         private const float BendPerM = 0.15f;
 
-        /// <summary>The point it steers for lies this far ahead (m). More than two radii of its tightest turn, so it always gets there.</summary>
+        /// <summary>The point it steers for lies this far ahead (m): more than two radii of its tightest turn, so it always gets there. A
+        /// nearer point keeps it closer to a line that bends little.</summary>
         public const float AheadM = 8f;
 
         private const float StepM = 1f;
@@ -231,13 +284,39 @@ namespace SkiResortMod.Systems
         public float2 At;
         public float YawRad;
         private float m_Bend, m_SinceM, m_SinceYaw, m_Cap;
+        private (float2 At, float Yaw, float Bend, int Count, float LengthM, float CapMps) m_Mark;
 
-        public SnowcatTrace(SnowcatRoute route, float2 at, float yaw)
+        /// <summary>Remembers where it is, for <see cref="Back"/>.</summary>
+        public void Mark()
+        {
+            Keep();
+            m_Mark = (At, YawRad, m_Bend, Route.Count, Route.LengthM, Route.CapOf(Route.Count - 1));
+        }
+
+        /// <summary>Takes back everything since the mark.</summary>
+        public void Back()
+        {
+            Route.Cut(m_Mark.Count, m_Mark.LengthM, m_Mark.CapMps);
+            At = m_Mark.At;
+            YawRad = m_SinceYaw = m_Mark.Yaw;
+            m_Bend = m_Mark.Bend;
+            m_SinceM = 0f;
+            m_Cap = float.MaxValue;
+        }
+
+        /// <summary>The first point since the mark.</summary>
+        public int SinceMark()
+        {
+            Keep();
+            return m_Mark.Count;
+        }
+
+        public SnowcatTrace(SnowcatRoute route, float2 at, float yaw, float capMps = 0f)
         {
             Route = route;
             At = at;
             YawRad = yaw;
-            route.Add(at, yaw, 0f, 0f);
+            route.Add(at, yaw, 0f, capMps);
             m_SinceYaw = yaw;
             m_Cap = float.MaxValue;
         }
@@ -287,6 +366,9 @@ namespace SkiResortMod.Systems
             m_Bend = bend;
         }
 
+        /// <summary>Writes the last point.</summary>
+        public void End() => Keep();
+
         public void Stand(float seconds)
         {
             Keep();
@@ -294,8 +376,20 @@ namespace SkiResortMod.Systems
             m_Bend = 0f;
         }
 
+        /// <summary>Turns on the spot.</summary>
+        public void Spot(float turnRad)
+        {
+            if (math.abs(turnRad) < 0.02f)
+                return;
+            Keep();
+            Route.Spot(turnRad, math.abs(turnRad) / SnowcatTurnPlan.SpotRadPerS);
+            YawRad += turnRad;
+            m_SinceYaw = YawRad;
+            m_Bend = 0f;
+        }
+
         /// <summary>Follows a line to its end (within about 3 m). Yields after every <paramref name="slice"/> meters.</summary>
-        public IEnumerable<int> Follow(List<float2> line, Func<float2, float> capAt, int slice)
+        public IEnumerable<int> Follow(List<float2> line, Func<float2, float> capAt, int slice, float ahead = AheadM)
         {
             int n = line.Count;
             if (n == 0)
@@ -308,7 +402,7 @@ namespace SkiResortMod.Systems
             int most = (int)(2f * lineM + math.distance(At, line[0])) + 200;
             for (int step = 1; step <= most; step++)
             {
-                while (j < n - 1 && math.distancesq(goal, At) < AheadM * AheadM)
+                while (j < n - 1 && math.distancesq(goal, At) < ahead * ahead)
                 {
                     float seg = math.distance(line[j], line[j + 1]);
                     along += 0.5f;
@@ -322,7 +416,7 @@ namespace SkiResortMod.Systems
                 }
                 float2 to = goal - At;
                 float d = math.length(to);
-                if (j >= n - 1 && (d < 3f || (d < AheadM && math.dot(to, Dir(YawRad)) <= 0f)))
+                if (j >= n - 1 && (d < 3f || (d < ahead && math.dot(to, Dir(YawRad)) <= 0f)))
                     break;
                 float turn = d > 1e-3f ? Wrap(math.atan2(to.x, to.y) - YawRad) : 0f;
                 float want = math.abs(turn) >= 0.5f * math.PI ? math.sign(turn) * MaxBend : math.clamp(2f * math.sin(turn) / d, -MaxBend, MaxBend);

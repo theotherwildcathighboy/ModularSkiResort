@@ -748,6 +748,19 @@ namespace SkiResortMod.Systems
             return new GroomerPath(o2, (float)(Length(pts) / (n - 1)), path.WidthM);
         }
 
+        /// <summary>The path over the points of a line at one uniform step (as many points as the line has).</summary>
+        internal static GroomerPath Even(List<float2> line, float widthM)
+        {
+            var pts = new double2[line.Count];
+            for (int i = 0; i < pts.Length; i++)
+                pts[i] = line[i];
+            double2[] r = Resample(pts, pts.Length);
+            var o = new float2[r.Length];
+            for (int i = 0; i < o.Length; i++)
+                o[i] = (float2)r[i];
+            return new GroomerPath(o, (float)(Length(pts) / (o.Length - 1)), widthM);
+        }
+
         /// <summary>count points at a uniform step between meters s0 and s1 of the polyline.</summary>
         private static double2[] Resample(double2[] poly, double s0, double s1, int count)
         {

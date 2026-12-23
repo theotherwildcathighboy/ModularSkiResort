@@ -53,7 +53,10 @@ namespace SkiResortMod.Systems
             public float[] Widths;
             public int SpineKey;
             public bool PathOwed;
-            public GroomerPath Path;
+            public GroomerPath BasePath;     // from the outline or the spine
+            public GroomerPath Path;         // BasePath led clear of what stands there
+            public bool Cleared;             // Path is tonight's
+            public uint Seed;
             public double PhaseS;
             public int PivotSign;
             public RunSnowState Season;
@@ -190,6 +193,7 @@ namespace SkiResortMod.Systems
             m_Trails = World.GetOrCreateSystemManaged<TrailSystem>();
             m_Operations = World.GetOrCreateSystemManaged<SkiOperationsSystem>();
             CreateSheds();
+            CreateThings();
             m_PrefabQuery = GetEntityQuery(ComponentType.ReadOnly<PrefabData>(), ComponentType.ReadOnly<ObjectData>());
             m_TransformLookup = GetComponentLookup<Transform>(isReadOnly: false);
             m_CullingLookup = GetComponentLookup<CullingInfo>(isReadOnly: false);
@@ -358,6 +362,7 @@ namespace SkiResortMod.Systems
                 return;
 
             double timeS = TimeS();
+            ThingsPass();
             ShedPass(timeS);
             if (m_Catalog.Rebuilds != m_SyncedRebuilds || m_Operations.Revision != m_SyncedOperations)
                 SyncWithCatalog();
@@ -647,13 +652,15 @@ namespace SkiResortMod.Systems
                 m_PathBuilds++;
                 m_PathSlowestMs = math.max(m_PathSlowestMs, ms);
                 track.PathOwed = false;
-                track.Path = path;
+                track.Path = track.BasePath = path;
+                track.Cleared = false;
                 track.Ground = default;
                 track.WriteNow = true;
                 if (path != null)
                 {
                     float2[] anchor = track.IsTrail ? track.Spine : track.Outline;
                     uint seed = anchor != null && anchor.Length > 0 ? math.hash(anchor[0]) : 0u;
+                    track.Seed = seed;
                     track.PhaseS = GroomerRules.PhaseFor(seed, GroomerRules.PeriodSeconds(path.LengthM));
                     track.PivotSign = GroomerRules.PivotSignFor(seed);
                 }
@@ -760,7 +767,11 @@ namespace SkiResortMod.Systems
             // The staggered wave: one [state] line when it ends, not one per machine
             if ((nearest != null || farthest != null) && m_WaveSpawned == 0 && m_WaveRemoved == 0)
                 m_WaveStartRealS = realS;
-            if (nearest != null && realS >= m_NextSpawnRealS && Spawn(nearest, timeS))
+            // its way is made clear before it comes out; a machine that got a new path at work, too
+            Track clear = m_Clearing != null && m_Tracks.Contains(m_Clearing) ? m_Clearing : work ? m_Tracks.Find(t => t.Prop != Entity.Null && !t.Cleared) ?? nearest : null;
+            if (clear != null)
+                ClearTrack(clear, timeS);
+            if (nearest != null && nearest.Cleared && realS >= m_NextSpawnRealS && Spawn(nearest, timeS))
             {
                 m_WaveSpawned++;
                 m_NextSpawnRealS = realS + GroomerRules.SpawnGapS;
@@ -943,9 +954,10 @@ namespace SkiResortMod.Systems
             string burst = m_BurstProbe == 2 ? "yes" : m_BurstProbe == 3 ? "NO, managed fallback" : "not probed";
             Mod.Log.Info(string.Format(CultureInfo.InvariantCulture,
                 "Groomers [cost]: main thread p50 {0:0.000} ms, p95 {1:0.000} ms, max {2:0.000} ms over {3} passes; {4} groomer(s) and {12} snowcat(s) of sheds, {5:0.0} pose(s) per pass, " +
-                "{6} terrain samples per pose; job Burst: {7}; {8} path build(s) this load, slowest {9:0.00} ms, {10} trail path(s) eased off a lift line along the trail ({11} lift piece(s))",
+                "{6} terrain samples per pose; job Burst: {7}; {8} path build(s) this load, slowest {9:0.00} ms, {10} trail path(s) eased off a lift line along the trail ({11} lift piece(s)); " +
+                "{13} path(s) looked at for things, {14} led around some, {15} too narrow in a place, at most {16:0.00} ms in one frame",
                 p50, p95, max, m_CostCount, m_Groomers, (double)m_PosesWritten / m_CostCount, GroomerRules.FootprintSamples, burst, m_PathBuilds, m_PathSlowestMs,
-                m_PathsDodged, m_LiftPieces.Count, m_CatsShown));
+                m_PathsDodged, m_LiftPieces.Count, m_CatsShown, m_TracksCleared, m_TracksLed, m_TracksNarrow, m_ClearMostMs));
         }
     }
 }

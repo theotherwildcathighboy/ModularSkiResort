@@ -40,6 +40,19 @@ Nothing is saved. `LivePath` keeps the prop and its prefab reference out of the 
 
 A main-thread read or write of `Transform` would wait for every vehicle job in the city (a 2 ms main-thread stall, measured in a big city). So the system never touches it outside a spawn, and it never reads it at all: the pose comes from path, clock and terrain. For terrain, the system uses `TerrainSystem.GetHeightData` (`:2603-2624`) over `m_CPUHeights`. The game writes `m_CPUHeights` on the main thread only (`:3557`), so a synchronous main-thread read needs no `AddCPUHeightReader`.
 
+## Things
+
+`SkiGroomerSystem.Things.cs` reads what the machines keep clear of.
+
+- Saved things are in the static search trees: guns, hydrants, masts, signs placed by hand, trees, rocks, towers and fences. `ThingsJob`
+  (Burst) reads one square of 512 m. A mask of 16 m cells limits it to the trails and to the ways between the sheds and the snow.
+- Never-saved props are in no search tree. `TrailSignSystem.StandingProps`, `ParkFeatureSystem.StandingProps` and `StandingFeatures` name
+  them. They are read once an evening, for all ski areas. After a load this waits until both systems are settled.
+- `ObjectGeometryData` gives the solid part of a prefab, once a load. Decals and markers have the flag `WalkThrough` and are left out.
+- Parked vehicles are left out.
+- A machine without a shed gets the same clearance. `ClearTrack` leads its path around the things (`SnowcatLane.Around`) before it comes
+  out, one track after another, on a worker. It turns on the spot at both ends, so the ends move in until there is room for that.
+
 ## Culling
 
 Vanilla refreshes `CullingInfo.m_Bounds` when `Updated` or `BatchesUpdated` is set (`PreCullingSystem.cs:2430-2439`, `:699-738`). The chairs pay for that with a structural tag every so often. Because they keep `Static`, the tag also reaches the search tree and `UpdateCollectSystem`. A machine without `Static` has no such readers. The no-`TransformFrame` branch of the query (`:1176-1214`) only uses the bounds for the LOD test. So the job writes the bounds directly (`ObjectUtils.CalculateBounds`, `:127`). `BatchDataSystem` copies them to the instance (`:604`). There is no `Updated` in steady state, so there is no structural change and no sync point.
