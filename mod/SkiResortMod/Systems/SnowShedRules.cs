@@ -16,9 +16,9 @@
 //               net tool's Replace mode on a shed edge (a click with the Reverse option on inverts the edge, NetToolSystem.cs:3482,
 //               3637-3640; a replace drag from the end node to the start node inverts it, :3528, :3590). Needs PlacementFlags.AllowMirror
 //               (forged too, NetToolSystem.cs:5825). Nothing of ours is saved: the edge's own direction carries the side.
-//   Portals     a real end is a node with exactly 1 shed edge among its ConnectedEdge (roads, tracks and paths there do not count). It
-//               gets one never-saved portal prop, facing out along the edge's end tangent. The portal mesh is authored looking out (+z
-//               outward) with the wall at +x ("R"); its mirror ("L") stands where the wall is on the left of the outward direction.
+//   Portals     a real end is a node with exactly 1 shed edge among its ConnectedEdge (roads, tracks and paths there do not count). It gets
+//               a never-saved portal prop facing out, authored with the wall at +x ("R", mirror "L"). EndAt adds the ends on bridges, where
+//               the edge draws the deck piece.
 //   Debris      a road (later track / path) edge sample is under a shed when a shed edge's spine (sampled every SpineStepM) passes within
 //               the shed's half width in plan and within BandDyM in height at the nearest spine point. The
 //               shed's own height only (the host's Elevation does not widen the band): a shed on the terrain under a raised road
@@ -47,9 +47,29 @@ namespace SkiResortMod.Systems
         public string Net;           // the net prefab name (SkiSnowShed*)
         public string PortalR;       // the portal looking out, wall at +x
         public string PortalL;       // its mirror (wall on the left looking out); null: PortalR mirrored is not available, PortalR stands
+        public string DeckPortalR, DeckPortalL;   // the same two for an edge that draws the deck piece (no wing wall, closes the trough)
         public float WidthM;         // the host class: roads up to this wide fit under; the debris band half width is WidthM / 2
         public float NetWidthM;      // the piece and net width (NetPieceData.m_Width): the whole structure, fascia to wedge toe, both sides
         public float2[] Roof;        // the roof top across the piece, valley edge first: (x in m from the piece center, y in m above the edge)
+    }
+
+    /// <summary>What stands at one end of a shed edge.</summary>
+    public enum ShedPortal { None, Ground, Deck }
+
+    /// <summary>One shed edge seen at a node: its net prefab, the piece it draws there (the deck piece on a bridge, else the ground piece
+    /// with the earth wedge) and whether its wall is on the right looking out of the edge (PortalWallRight).</summary>
+    public struct ShedFace
+    {
+        public int Prefab;
+        public bool Deck;
+        public bool WallRight;
+    }
+
+    /// <summary>The answer of SnowShedRules.EndAt: the portal, and whether the roof snow ends here (its last row then lies on the roof).</summary>
+    public struct ShedEnd
+    {
+        public ShedPortal Portal;
+        public bool SnowEnds;
     }
 
     public static class SnowShedRules
@@ -89,13 +109,16 @@ namespace SkiResortMod.Systems
         /// width must hold the whole mesh, wedge included; the composition is centered on the curve, so it is twice the wider side.</summary>
         public static readonly ShedClass[] Classes =
         {
-            new ShedClass { Net = "SkiSnowShed08", PortalR = "SkiSnowShed08PortalR", PortalL = "SkiSnowShed08PortalL", WidthM = 8f, NetWidthM = 25.2f,
+            new ShedClass { Net = "SkiSnowShed08", PortalR = "SkiSnowShed08PortalR", PortalL = "SkiSnowShed08PortalL",
+                            DeckPortalR = "SkiSnowShed08DeckPortalR", DeckPortalL = "SkiSnowShed08DeckPortalL", WidthM = 8f, NetWidthM = 25.2f,
                             Roof = new[] { new float2(-5.50f, 8.321f), new float2(-3.36f, 8.776f), new float2(-1.22f, 9.231f), new float2(0.92f, 9.686f),
                                            new float2(3.06f, 10.141f), new float2(5.20f, 10.596f) } },
-            new ShedClass { Net = "SkiSnowShed16", PortalR = "SkiSnowShed16PortalR", PortalL = "SkiSnowShed16PortalL", WidthM = 16f, NetWidthM = 34.9f,
+            new ShedClass { Net = "SkiSnowShed16", PortalR = "SkiSnowShed16PortalR", PortalL = "SkiSnowShed16PortalL",
+                            DeckPortalR = "SkiSnowShed16DeckPortalR", DeckPortalL = "SkiSnowShed16DeckPortalL", WidthM = 16f, NetWidthM = 34.9f,
                             Roof = new[] { new float2(-9.60f, 8.518f), new float2(-5.82f, 9.184f), new float2(-2.04f, 9.851f), new float2(1.74f, 10.517f),
                                            new float2(5.52f, 11.184f), new float2(9.30f, 11.850f) } },
-            new ShedClass { Net = "SkiSnowShed24", PortalR = "SkiSnowShed24PortalR", PortalL = "SkiSnowShed24PortalL", WidthM = 24f, NetWidthM = 44.3f,
+            new ShedClass { Net = "SkiSnowShed24", PortalR = "SkiSnowShed24PortalR", PortalL = "SkiSnowShed24PortalL",
+                            DeckPortalR = "SkiSnowShed24DeckPortalR", DeckPortalL = "SkiSnowShed24DeckPortalL", WidthM = 24f, NetWidthM = 44.3f,
                             Roof = new[] { new float2(-13.70f, 8.914f), new float2(-8.26f, 9.679f), new float2(-2.82f, 10.443f), new float2(2.62f, 11.208f),
                                            new float2(8.06f, 11.972f), new float2(13.50f, 12.737f) } },
         };
@@ -129,6 +152,37 @@ namespace SkiResortMod.Systems
         /// outward direction (portal R) when the outward direction runs with the piece frame: the end node of a plain edge, the start node of
         /// an inverted one. Else portal L.</summary>
         public static bool PortalWallRight(bool atEdgeEnd, bool compositionInverted) => atEdgeEnd != compositionInverted;
+
+        /// <summary>The net piece that an edge draws high above the ground on both sides (the section picks it, tools/r290/surgery.js).</summary>
+        public static bool IsDeckPiece(string pieceName, ShedClass c) =>
+            pieceName != null && c != null && pieceName.StartsWith(c.Net + "DeckPiece", StringComparison.Ordinal);
+
+        /// <summary>What closes one edge at a node with <paramref name="shedEdges"/> shed edges. <paramref name="other"/> counts only when
+        /// there are 2. A real end gets the portal of its own piece. Between two edges a portal stands only where a deck piece is involved:
+        /// the ground portal's wing wall holds the open end of the earth wedge, the deck portal closes the trough. Two deck edges of one
+        /// class with the wall on the same side run on without one. Without a deck piece at the node only a real end has a portal.</summary>
+        public static ShedEnd EndAt(int shedEdges, ShedFace self, ShedFace other)
+        {
+            ShedPortal own = self.Deck ? ShedPortal.Deck : ShedPortal.Ground;
+            if (RealEnd(shedEdges))
+                return new ShedEnd { Portal = own, SnowEnds = true };
+            if (shedEdges != 2 || (!self.Deck && !other.Deck))
+                return default;
+            bool runsOn = self.Prefab == other.Prefab && self.WallRight != other.WallRight;   // the two look out in opposite directions
+            if (runsOn && self.Deck && other.Deck)
+                return default;
+            return new ShedEnd { Portal = own, SnowEnds = !runsOn };
+        }
+
+        /// <summary>At a joint the wing wall of a ground portal reaches into the deck piece, its face in the plane of that piece's inner
+        /// wall. The portal stands this far toward the wall, so the two faces do not flicker. The generator keeps the same 1 cm (HIDE).</summary>
+        public const float JointShiftM = 0.01f;
+
+        /// <summary>The shift of a portal: none at a real end and for a deck portal. <paramref name="outward"/> is flat, length 1.</summary>
+        public static float3 PortalShift(int shedEdges, ShedPortal portal, float3 outward, bool wallRight) =>
+            RealEnd(shedEdges) || portal != ShedPortal.Ground
+                ? default
+                : math.cross(math.up(), outward) * (wallRight ? JointShiftM : -JointShiftM);
 
         /// <summary>The wall side of an edge in the drawing direction: right unless the composition is inverted.</summary>
         public static bool WallRightOfDrawing(bool compositionInverted) => !compositionInverted;
@@ -350,12 +404,12 @@ namespace SkiResortMod.Systems
 
         // ---------------------------------------------------------------------------------------------------------------- the rebuild key
 
-        /// <summary>An order-free hash of the shed set: per edge its entity, its end points (cm) and its prefab. A change of any shed edge
-        /// (added, removed, moved, flipped, replaced by another class) changes it.</summary>
-        public static uint EdgeKey(int index, int version, float3 a, float3 d, int prefabIndex)
+        /// <summary>An order-free hash of the shed set: per edge its entity, its end points (cm), its prefab and the piece it draws. A
+        /// change of any shed edge (added, removed, moved, flipped, another class, onto or off a bridge) changes it.</summary>
+        public static uint EdgeKey(int index, int version, float3 a, float3 d, int prefabIndex, bool deck)
         {
             int3 ca = (int3)math.round(a * 100f), cd = (int3)math.round(d * 100f);
-            return math.hash(new int4(index, version, prefabIndex, 0x5ED)) ^ math.hash(ca) * 31u ^ math.hash(cd) * 131u;
+            return math.hash(new int4(index, version, prefabIndex, deck ? 0xDEC : 0x5ED)) ^ math.hash(ca) * 31u ^ math.hash(cd) * 131u;
         }
     }
 }
