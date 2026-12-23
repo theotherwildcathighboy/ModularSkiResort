@@ -65,6 +65,8 @@
     <Compile Include="NaturalBar.cs" />
     <Compile Include="CapacitySnow.cs" />
     <Compile Include="GroomCapacity.cs" />
+    <Compile Include="PumpCapacity.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SnowCapacityRules.cs" Link="SnowCapacityRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\GroomNetwork.cs" Link="GroomNetwork.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\GroomCapacityRules.cs" Link="GroomCapacityRules.cs" />
     <Compile Include="OpenTruth.cs" />
