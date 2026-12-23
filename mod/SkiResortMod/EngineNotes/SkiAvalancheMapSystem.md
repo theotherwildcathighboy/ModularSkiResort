@@ -39,6 +39,20 @@ hazard view, and a new one would need a new binding. The name of the open view i
 One Burst job a frame draws the lines. They are ready since the scan (`AvalancheAreaRules`). The colors are in `AvalancheZoneColors`: three
 steps of brightness, at least 15 apart in CIE lightness on snow, on grass and on gray.
 
+## The legend
+
+The game's panel for the view lists only the game's own infomodes. An entry of ours in that list needs an infomode prefab. An entry in the
+panel itself needs `moduleRegistry.extend` on an internal path, and the bundle gate bans that. So the hub draws a card beside the panel
+(`AvalancheLegend.tsx`, binding `avalancheLegend`), like the Ski Bus card beside the info panel.
+
+- The card stands to the right of the panel, with its top edge at the panel's. The panel's height changes with the text scale and with its
+  fold button. At text scale 1.5 there is no room under it. Its width is a formula in index.css, so the place beside it is always free.
+- When the player picks the view from the game's info view menu, the menu stays open and the panel stands beside the menu. The card then
+  moves right by the width of the menu. The width follows from the longest row of the game's own list (`infoviews$`).
+- The game hides its panel for a selected object, for a panel in the middle of the screen and in photo mode. The card hides too.
+- The colors come from `AvalancheZoneColors` through the binding. The UI has no copy of them.
+- "Still being computed" shows only until the first result. A later scan keeps the old areas on screen.
+
 ## Memory
 
 During a scan: 9 MB (heights 4 MB, flags 1 MB, order 4 MB). The raster (1 MB) takes the place of the order later. Kept: about 1 MB. With the option off nothing is allocated, and a result that

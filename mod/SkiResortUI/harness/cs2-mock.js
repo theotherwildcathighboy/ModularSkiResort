@@ -93,7 +93,7 @@
     return v;
   }
   function get(name) { const b = bindings.get(key("skiResort", name)); return b ? b.value : undefined; }
-  function set(name, value) { bindValue("skiResort", name, value).update(value); }
+  function set(name, value) { if (name === "infoviewPanel") { setInfoviewPanel(value); return; } bindValue("skiResort", name, value).update(value); }
   function sameEntity(a, b) { return (a ? a.index : 0) === (b ? b.index : 0) && (a ? a.version : 0) === (b ? b.version : 0); }
   function showArea(id) {
     const g = get("trailMap");
@@ -338,8 +338,45 @@
   window["cs2/bindings"] = {
     tool: { DEFAULT_TOOL: "Default Tool", activeTool$: bindLocalValue({ id: "Default Tool" }) },
     selectedInfo: { selectedEntity$: bindLocalValue({ index: 0, version: 0 }) },
-    game: { activeGameScreen$: bindLocalValue(0), activeGamePanel$: bindLocalValue(null) },
+    game: { activeGameScreen$: bindLocalValue(0), activeGamePanel$: bindLocalValue(null), blockingPanelActive$: bindLocalValue(false) },
+    toolbar: { selectedAssetMenu$: bindLocalValue({ index: 0, version: 0 }) },
+    infoview: { infoviews$: bindLocalValue([]) },
   };
+  // A stand-in for the game's Disaster Control panel, in the game's own markup and classes (index.js ActiveInfoviewPanel, InfoviewMenu), so
+  // index.css gives it its real place, width and height. The scenario key `infoviewPanel`: null, or { menu: the info view menu is open,
+  // folded: only the header, selected: an object is selected (the game hides the panel) }. Not a binding of ours.
+  const MENU_GROUPS = [6, 7, 5, 6, 4];
+  const legendRow = (name, type, color, gradient) => '<div class="infomode-item_K8b active_m64"><div class="header_dAd"><div class="title_tX0">' +
+    (color ? '<div class="symbol_aAH color_Q5Z" style="background-color:' + color + '"></div>' : "") + '<div class="title-text_uCA">' + name + '</div></div><div class="type_puL"><div>' + type +
+    '</div><div class="checkbox_JWP" style="border:1px solid rgba(255,255,255,.5);border-radius:3rem"></div></div></div>' +
+    (gradient ? '<div class="legend_K3N"><div class="label_oSR">' + gradient[0] + '</div><div style="flex:1;height:5rem;margin:0 6rem;background:' + gradient[2] + '"></div><div class="label_oSR">' + gradient[1] + '</div></div>' : "") + "</div>";
+  const textRow = (l, r, cls) => '<div class="labels_L7Q row_S2v ' + cls + '"><div class="left_Lgw row_S2v">' + l + '</div>' + (r === undefined ? "" : '<div class="right_k3O row_S2v">' + r + "</div>") + "</div>";
+  function setInfoviewPanel(v) {
+    const g = window["cs2/bindings"];
+    g.game.activeGamePanel$.update(v && v.menu ? { __Type: "Game.UI.InGame.InfoviewMenu" } : null);
+    g.selectedInfo.selectedEntity$.update(v && v.selected ? { index: 7, version: 1 } : { index: 0, version: 0 });
+    g.infoview.infoviews$.update(MENU_GROUPS.flatMap((n, i) => Array.from({ length: n }, (_, k) => ({ id: i + "-" + k, group: i }))));
+    let el = document.getElementById("h-infoview");
+    if (el) el.remove();
+    const stage = document.getElementById("stage");
+    if (!v || !stage || v.selected) return;
+    el = document.createElement("div");
+    el.id = "h-infoview";
+    el.className = "info-layout_BVk";
+    const body = '<div class="content_XD5 content_AD7"><div style="padding:10rem 16rem">' + textRow("Shelter Availability", "0 %", "uppercase_RJI") +
+      '<div style="height:8rem;margin:6rem 0 10rem;background:linear-gradient(90deg,#d43a1a,#e0a020,#3f9b30)"></div>' + textRow("Sheltered Citizens", "0", "small_ExK") + textRow("Shelter Capacity", "0", "small_ExK") + "</div>" +
+      '<div class="infomodes-panel_B0O">' + textRow("Map Legend", undefined, "uppercase_RJI") + '<div class="space_uKL"></div>' +
+      legendRow("Disaster Prevention Facilities", "Building color", "#28a068") + legendRow("Emergency Shelters", "Building color", "#2d87c3") + legendRow("Evacuation Buses", "Object color", "#4caf32") +
+      legendRow("Emergency Shelter Coverage", "Network color", null, ["Bad", "Good", "linear-gradient(90deg,#c8143c,#e0a020,#28e650)"]) + legendRow("Destroyed Buildings", "Object color", "#14100f") +
+      legendRow("Building Damage", "Object color", null, ["Low", "High", "linear-gradient(90deg,#c8c8c8,#e07820,#a01010)"]) + "</div></div>";
+    const panel = '<div class="panel_YqS active-infoview-panel_aTq infoview-menu_VQI"><div class="header_H_U header_Bpo"><div class="title-bar_PF4"><div class="icon-space_h_f"></div>' +
+      '<div class="title_SVH title_zQN">Disaster Control</div><div class="icon-space_h_f"></div></div></div>' + (v.folded ? "" : body) + "</div>";
+    const menu = '<div class="panel_YqS menu_O_M"><div class="content_XD5 content_AD7 content_Hzl">' + MENU_GROUPS.map((n) => '<div class="row_B8G">' +
+      '<div class="container_Mil"><div class="button_FBo item_IYJ" style="background:rgba(255,255,255,.2)"></div></div>'.repeat(n) + "</div>").join("") + "</div></div>";
+    el.innerHTML = v.menu ? '<div class="infoview-menu_LhU">' + menu + "<div>" + panel + "</div></div>" : panel;
+    if (v.menu) el.querySelector(".active-infoview-panel_aTq").style.maxWidth = "440rem";   // .menu_O_M+div reaches the panel itself in the game
+    stage.insertBefore(el, stage.firstChild);
+  }
   window["cs2/modding"] = {};
 
   // ---- cs2/ui ---------------------------------------------------------------------------------

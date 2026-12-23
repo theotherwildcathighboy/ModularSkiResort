@@ -59,7 +59,7 @@ Notes...
 - The ski patrol now closes a trail in the morning only when its avalanche danger is Considerable or higher. Trails open late less often.
 - The Today page names the cause of the avalanche danger: new snow or a warm spell.
 - You can see the snow cloud of a large avalanche from farther away.
-- New option "Avalanches across the whole map", off by default. The game's Disaster Control view then shows every slope where an avalanche can reach a building, a road or a track.
+- New option "Avalanches across the whole map", off by default. The game's Disaster Control view then shows every slope where an avalanche can reach a building, a road or a track. A legend beside the view's panel explains the colors.
 
 **The ski day:**
 - Trails without lights close at sunset and open at 09:00, or at sunrise when that is later. Lit trails close at 22:00.

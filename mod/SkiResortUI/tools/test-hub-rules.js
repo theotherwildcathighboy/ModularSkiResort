@@ -3564,9 +3564,9 @@ function run(srcDir) {
       [seatsTsx.includes("seatBarParts(r.inside, r.seats)"), seatsTsx.includes("HUB_FMT.seatsOf"), /opacity/.test(seatsTsx), bldTsx.includes("hubTriggers.focusBuilding(r.building)")],
       [true, true, false, true]);
     const seatsCs = fs.readFileSync(path.join(csDir, "Systems", "SeatRules.cs"), "utf8");
-    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88; r15 hazfix: 89; T355c: 90; T352f: 91; r23 hub: 92; r25 hubbuild: 93; r29 objectactions: 94; r30 buildings: 95; r65 liftfeed: 96; r70 fixes: 97; r112 picking: 98; r113 drawconfirm: 99; r114 signs: 100; r143 people in line: 101; r152 season hold: 102; r154 lodge season: 103; r206 loose ends: 104; r228 park wait: 105; r229 night hours: 106; r247 cat track mode: 107; r254 open season + r257 lodge jobs + r255 trail tool checks: 108; r264 base areas: 109; r268 connect refused: 110; trail map areas: 111; r277 grooming sheds and pump houses: 113; r279 sunset: 114; r286 grooming demand: 115; r293 snowfall now and danger cause: 116; r295 lift reason: 117)",
+    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88; r15 hazfix: 89; T355c: 90; T352f: 91; r23 hub: 92; r25 hubbuild: 93; r29 objectactions: 94; r30 buildings: 95; r65 liftfeed: 96; r70 fixes: 97; r112 picking: 98; r113 drawconfirm: 99; r114 signs: 100; r143 people in line: 101; r152 season hold: 102; r154 lodge season: 103; r206 loose ends: 104; r228 park wait: 105; r229 night hours: 106; r247 cat track mode: 107; r254 open season + r257 lodge jobs + r255 trail tool checks: 108; r264 base areas: 109; r268 connect refused: 110; trail map areas: 111; r277 grooming sheds and pump houses: 113; r279 sunset: 114; r286 grooming demand: 115; r293 snowfall now and danger cause: 116; r295 lift reason: 117; r296 avalanche legend: 118)",
       [/MonthFrames = 262144\.0/.test(seatsCs), BIND.HUB_CONTRACT, new RegExp("HubContract = " + BIND.HUB_CONTRACT + ";").test(fs.readFileSync(path.join(csDir, "Systems", "SkiResortHubUISystem.cs"), "utf8"))],
-      [true, 117, true]);
+      [true, 118, true]);
     // 1.1 T351b: the harness scenarios of the lunch break: a roadless linked row, a roadless unlinked row, the break off (header tip), the Today row
     const lunchSc = (n) => sc["Ash Flat (runs, lifts, problems), " + n];
     eq("T-seats.15 harness (T351b): roadless linked and roadless unlinked rows exist in the scenarios; the lunch off scenario turns every row off and has no lunches",
@@ -4017,6 +4017,32 @@ function run(srcDir) {
         read(path.join("hub", "StatusBlock.tsx")).includes("sameEntity(x.building, p.subject)"),
         [...read(path.join("hub", "StaffCard.tsx")).matchAll(/useValue\((\w+\$)\)/g)].map((m) => m[1])],
       [true, true, ["staffCard$"]]);
+    {
+      const zoneCs = fs.readFileSync(path.join(csDir, "Systems", "AvalancheZoneColors.cs"), "utf8"), mapCs = fs.readFileSync(path.join(csDir, "Systems", "SkiAvalancheMapSystem.Jobs.cs"), "utf8");
+      const legendCs = fs.readFileSync(path.join(csDir, "Systems", "SkiResortHubUISystem.AvalancheLegend.cs"), "utf8"), legendTs = read(path.join("hub", "AvalancheLegend.tsx"));
+      eq("T-legend.1 the legend reads only avalancheLegend$ while it is hidden; the game's bindings are read in the shown card only",
+        [[...legendTs.slice(legendTs.indexOf("export function AvalancheLegend(")).matchAll(/useValue\(([\w.]+\$)\)/g)].map((m) => m[1]), /return legend\.shown \? <LegendCard/.test(legendTs)],
+        [["avalancheLegend$"], true]);
+      // One source: the overlay's constants. C# sends them (Css), the UI has no color of its own, and the harness copy equals them.
+      const byte = (v) => Math.round(Number(v) * 255).toString(16).padStart(2, "0");
+      const drawn = [...zoneCs.matchAll(/(?:case AvalancheAreaRules\.\w+|default): return new float4\(([\d.]+)f, ([\d.]+)f, ([\d.]+)f, FillAlpha\)/g)].map((m) => "#" + byte(m[1]) + byte(m[2]) + byte(m[3]));
+      const lg = harnessWin.SkiScenarios["Avalanche legend"].avalancheLegend;
+      eq("T-legend.2 the legend's three colors are the ones the areas are drawn in",
+        [drawn, /AvalancheZoneColors\.Of\(/.test(mapCs), ["Small", "Large", "VeryLarge"].every((c) => legendCs.includes(`s_Legend${c} = AvalancheZoneColors.Css(AvalancheAreaRules.${c})`)), /#[0-9a-f]{3,8}\b|rgba?\(/i.test(legendTs.replace(/\/\*[\s\S]*?\*\//g, ""))],
+        [[lg.small, lg.large, lg.veryLarge], true, true, false]);
+      eq("T-legend.3 where the game's panel stands: left, beside the open info view menu, nowhere (a blocking panel, photo mode, an object's panel)",
+        [R.infoviewPanelSpot(null, false, false), R.infoviewPanelSpot("Game.UI.InGame.ChirperPanel", false, false), R.infoviewPanelSpot("Game.UI.InGame.InfoviewMenu", false, true),
+          R.infoviewPanelSpot("Game.UI.InGame.EconomyPanel", true, false), R.infoviewPanelSpot("Game.UI.InGame.PhotoModePanel", false, false), R.infoviewPanelSpot(null, false, true)],
+        ["left", "left", "menu", "none", "none", "none"]);
+      eq("T-legend.4 the info view menu's width: its longest row, 35 rem a button and 20 rem of padding",
+        [R.infoviewMenuRem([{ group: 1 }, { group: 2 }, { group: 2 }, { group: 2 }]), R.infoviewMenuRem([]), R.infoviewMenuRem(null)], [125, 20, 20]);
+      const words = read(path.join("hub", "hubText.ts")), tx = (k) => (words.match(new RegExp("\\b" + k + ': \\["[^"]+", "([^"]*)"\\]')) || [, ""])[1];
+      const optionCs = fs.readFileSync(path.join(csDir, "Settings", "LocaleEN.cs"), "utf8");
+      const areas = tx("avaLegendAreas").replace(/^Slopes |\.$/g, "");
+      eq("T-legend.5 the legend uses the option's words", [optionCs.includes(areas), optionCs.includes(tx("avaLegendLargest").replace(/^The/, "the")),
+        ["yellow is small", "red is large", "purple is very large"].every((w) => optionCs.includes(w)), ["avaLegendSmall", "avaLegendLarge", "avaLegendVeryLarge"].map(tx)],
+        [true, true, true, ["Small", "Large", "Very large"]]);
+    }
     eq("TB.7 buildingFoldId: one id per building (its entity); byEntity joins by entity and skips holes",
       [BR.buildingFoldId(rows[0]), BR.buildingFoldId(b(s1, E(10, 2), K.Lodge, 0)), [...BR.byEntity([{ lodge: E(10) }, null, { lodge: E(11, 3) }], (r) => r.lodge).keys()],
         BR.byEntity(null, (r) => r.lodge).size],

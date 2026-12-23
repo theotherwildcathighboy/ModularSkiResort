@@ -581,6 +581,9 @@ Appended fields and bindings by contract:
   The census lot groups of 10 or more spaces are places too. So are the vanilla hotels, clinics, restrooms and stops of the places scan.
   The map signature now holds the grading scheme and the unit setting. A switch with the map open rebuilds the map. Every path
   writes every field.
+- 118 (legend of the avalanche areas): new binding `avalancheLegend` (`AvalancheLegendState`): `shown`, `computing` and the three area
+  colors `small`, `large`, `veryLarge` as "#rrggbb" from `AvalancheZoneColors`. Always observed, like `busCard`. It changes only when the
+  view opens or closes and when the first scan ends. Every path writes every field.
 - 117 (why a lift is closed): `LiftRiderCount` has `opensMin` after `closedWhy`: the clock minute (0..1439) avalanche control lets the
   lift open. It is -1 when the lift does not wait or the time is not known. `SkiRiderSystem.OpensMinuteOf` reads the frame that the graph
   pass published (`SetTopOpensAt`). The rider signature holds the reason and the minute.

@@ -43,7 +43,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The contract number (bindings.ts HUB_CONTRACT). Bump both together whenever a binding, trigger, field or meaning
         /// changes (Engine notes: Near HubContract lists what each number appended).</summary>
-        public const int HubContract = 117;   // Engine notes: EngineNotes/SkiResortHubUISystem.md (Near HubContract) lists what each number appended
+        public const int HubContract = 118;   // Engine notes: EngineNotes/SkiResortHubUISystem.md (Near HubContract) lists what each number appended
 
         /// <summary>The `contract` value the UI reads as "C# absent" (bindings.ts CONTRACT_ABSENT). Pushed after the one-shot "!!!"
         /// until the next load: the UI then shows its "not connected" notice instead of launchers that do nothing.</summary>
@@ -919,6 +919,7 @@ namespace SkiResortMod.Systems
             AddBinding(m_SyncBinding = new RawValueBinding(Group, "sync", GuardWriter("sync", WriteSync)));   // Sync Resort, panel binding, no Demand
             AddBinding(m_SnowCard = new ValueBinding<HubSnowCardState>(Group, "snowCard", SnowCardHidden));   // always observed, like busCard
             AddBinding(m_StaffCard = new ValueBinding<HubStaffCardState>(Group, "staffCard", default));   // always observed, like busCard (.Buildings.cs)
+            AddBinding(m_AvalancheLegend = new ValueBinding<HubAvalancheLegendState>(Group, "avalancheLegend", default));   // always observed, like busCard (.AvalancheLegend.cs)
             AddBinding(m_LiftRidersBinding = new RawValueBinding(Group, "liftRiders", GuardWriter("liftRiders", WriteLiftRidersState)));   // panel binding, no Demand
             AddBinding(m_ConvertBinding = new RawValueBinding(Group, "convert", GuardWriter("convert", WriteConvert)));   // panel binding, no Demand
             AddBinding(m_TrailMapBinding = new RawValueBinding(Group, "trailMap", GuardWriter("trailMap", WriteTrailMap)));   // panel binding, Demand while open
@@ -3365,6 +3366,7 @@ namespace SkiResortMod.Systems
             PushMergeCard();
             PushSnowCard();
             PushStaffCard();
+            PushAvalancheLegend();
             bool demand = buildActive || resortsActive || resortLiveActive || runsActive || runLiveActive ||
                           liftsActive || problemsActive || cityActive ||     // pisteMap and follow do NOT demand
                           m_BusCardDepot != Entity.Null ||                    // the card's ski area name comes from the stats rows

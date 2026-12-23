@@ -2378,6 +2378,128 @@ $tabH: calc(24rem * var(--fontScale));
   pointer-events: none;
 }
 
+// -- the legend of the avalanche areas, beside the game's Disaster Control panel ------------------------------------------------
+// The numbers are the game's (index.css): the place .info-layout_BVk, the width .active-infoview-panel_aTq (440rem at most beside the info
+// view menu, .menu_O_M+div), the header .title-bar_PF4 / .header_H_U, the content .content_XD5 / .infomodes-panel_B0O, a row .infomode-item_K8b.
+.avaPlace {
+  position: absolute;
+  top: calc(var(--screenPadding) * 2 + var(--floatingToggleSize));
+  left: var(--screenPadding);
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  color: var(--normalTextColor);
+  pointer-events: none;
+}
+
+.avaWidth {
+  flex-grow: 0;
+  flex-shrink: 0;
+  width: calc(400rem * (0.33333 + var(--fontScale) / 1.5));
+  max-width: 580rem;
+}
+
+.avaWidthMenu {
+  max-width: 440rem;
+}
+
+.avaPanelSpace {
+  margin-right: 8rem;
+}
+
+.avaMenuSpace {
+  flex-grow: 0;
+  flex-shrink: 0;
+  margin-right: 6rem;
+}
+
+.avaHead {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  min-height: 36rem;
+  padding-top: 6rem;
+  padding-bottom: 6rem;
+  padding-left: 10rem;
+  padding-right: 10rem;
+  background-color: var(--panelColorDark);
+  backdrop-filter: var(--panelBlur);
+  border-top-left-radius: var(--panelRadius);
+  border-top-right-radius: var(--panelRadius);
+  color: var(--accentColorNormal);
+  line-height: 1.2;
+  text-transform: uppercase;
+}
+
+.avaBody {
+  padding-top: 10rem;
+  padding-bottom: 10rem;
+  padding-left: 10rem;
+  padding-right: 10rem;
+  background-color: var(--panelColorNormal);
+  backdrop-filter: var(--panelBlur);
+  border-bottom-left-radius: var(--panelRadius);
+  border-bottom-right-radius: var(--panelRadius);
+}
+
+:global(.overwrite-legacy) .avaBody {
+  background-image: linear-gradient(var(--panelGradientStart), var(--panelGradientEnd));
+}
+
+.avaText {
+  font-size: var(--fontSizeS);
+  line-height: 1.2;
+}
+
+.avaCaption {
+  margin-top: 10rem;
+  margin-bottom: 5rem;
+  font-size: var(--fontSizeS);
+  line-height: 1.2;
+}
+
+.avaRow {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  padding-top: 6rem;
+  padding-bottom: 6rem;
+  padding-left: 6rem;
+  padding-right: 6rem;
+  background-color: var(--dividerColor);   // the same white at 10 %
+  border-top-left-radius: var(--panelRadiusInnerSIP);
+  border-top-right-radius: var(--panelRadiusInnerSIP);
+  border-bottom-left-radius: var(--panelRadiusInnerSIP);
+  border-bottom-right-radius: var(--panelRadiusInnerSIP);
+}
+
+.avaRow + .avaRow {
+  margin-top: var(--gap5);
+}
+
+.avaSwatch {
+  flex-shrink: 0;
+  width: 1.2em;
+  height: 1.2em;
+  margin-right: 0.5em;
+  border-top-left-radius: 4rem;
+  border-top-right-radius: 4rem;
+  border-bottom-left-radius: 4rem;
+  border-bottom-right-radius: 4rem;
+}
+
+.avaRowName {
+  font-size: var(--fontSizeS);
+  line-height: 1.1;
+}
+
+.avaNote {
+  margin-top: 10rem;
+  font-size: var(--fontSizeS);
+  line-height: 1.2;
+}
+
 // -- the merge card (contract 35): the Ski Bus card's box, but it takes clicks (tier chips, Merge, Unmerge) ------------------
 .mergeCard {
   pointer-events: auto;

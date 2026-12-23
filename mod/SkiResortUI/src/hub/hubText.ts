@@ -1182,6 +1182,14 @@ export const HUB_LOC = {
   staffCardOwn: ["SkiResort.Hub.STAFF_CARD[Own]", "Jobs for the lodge"],
   staffCardArea: ["SkiResort.Hub.STAFF_CARD[Area]", "Jobs for the ski area"],
   staffCardNote: ["SkiResort.Hub.STAFF_CARD[Note]", "The lifts, the patrol and the buildings without a road have their jobs at this lodge."],
+  /* the legend of the avalanche areas beside the game's Disaster Control panel (the option's words) */
+  avaLegendTitle: ["SkiResort.Hub.AVALANCHE_LEGEND[Title]", "Avalanche danger"],
+  avaLegendAreas: ["SkiResort.Hub.AVALANCHE_LEGEND[Areas]", "Slopes where an avalanche can reach a building, a road or a track."],
+  avaLegendLargest: ["SkiResort.Hub.AVALANCHE_LEGEND[Largest]", "The largest avalanche that can arrive there"],
+  avaLegendSmall: ["SkiResort.Hub.AVALANCHE_LEGEND[Small]", "Small"],
+  avaLegendLarge: ["SkiResort.Hub.AVALANCHE_LEGEND[Large]", "Large"],
+  avaLegendVeryLarge: ["SkiResort.Hub.AVALANCHE_LEGEND[VeryLarge]", "Very large"],
+  avaLegendComputing: ["SkiResort.Hub.AVALANCHE_LEGEND[Computing]", "The areas are still being computed."],
   signTipCost: ["SkiResort.Hub.SIGN_TIP[Cost]", "The Welcome Sign alone. Finances shows the whole ski area."],
   /* mountain hazards in the hub */
   mountainPatrol: ["SkiResort.Hub.MOUNTAIN[Patrol]", "Patrol coverage"],
