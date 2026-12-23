@@ -80,6 +80,7 @@ namespace SkiResortMod.Settings
         public const bool DefaultStormHolds = true;         // storm holds on by default
         public const bool DefaultAvalanches = true;         // slides on by default (damage needs the city's Natural disasters)
         public const bool DefaultAvalancheInjuries = true;  // daytime slides that hurt skiers, on by default
+        public const bool DefaultAvalanchesWholeMap = false;   // the paths outside the resort, off by default in every city
         public const bool DefaultLunchBreak = true;         // the skier lunch break is on by default
         public const bool DefaultPowderRush = true;         // the powder-day rush is on by default
         public const bool DefaultMorningTilt = true;        // the morning tilt is on by default
@@ -378,6 +379,7 @@ namespace SkiResortMod.Settings
         /// <summary>How often snow gets dangerous, in percent (the danger's multiplier, AvalancheRules.Danger). Read through
         /// HazardFrequencyPctOf.</summary>
         [SettingsUISlider(min = AvalancheRules.FrequencyMinPct, max = AvalancheRules.FrequencyMaxPct, step = 25f, unit = "percentage")]
+        [SettingsUIDisableByCondition(typeof(SkiResortSettings), nameof(NoMountainHazards))]
         [SettingsUISection(SectionMain, GroupHazards)]
         public int HazardFrequencyPct { get; set; }
 
@@ -386,6 +388,7 @@ namespace SkiResortMod.Settings
         /// on it destroys buildings of the resort in its path (vanilla Destruction; nothing else, HazardSlideRules.FateOf). Only with the
         /// city's Natural disasters on (CityConfigurationSystem.naturalDisasters) and "Mountain hazards" on. Default on. Read through
         /// AvalanchesOn.</summary>
+        [SettingsUIDisableByCondition(typeof(SkiResortSettings), nameof(NoMountainHazards))]
         [SettingsUISection(SectionMain, GroupHazards)]
         public bool Avalanches { get; set; }
 
@@ -394,12 +397,26 @@ namespace SkiResortMod.Settings
         /// ambulance takes them to a hospital (HazardWorldRules). Off: no daytime slide at all, and a slide spares a building with people
         /// inside (SkiHazardSystem.Slide WithPeople). Needs "Avalanches". Default on. Read through
         /// AvalancheInjuriesOn.</summary>
+        [SettingsUIDisableByCondition(typeof(SkiResortSettings), nameof(NoAvalanches))]
         [SettingsUISection(SectionMain, GroupHazards)]
         public bool AvalancheInjuries { get; set; }
+
+        /// <summary>"Avalanches across the whole map" (SkiAvalancheMapSystem): looks for the avalanche paths of the whole terrain and shows them in
+        /// the game's Disaster Control view. Off: no scan, no memory, no cost. Needs "Mountain hazards" and "Avalanches". Default off, in old
+        /// cities too. Read through AvalanchesWholeMapOn.</summary>
+        [SettingsUIDisableByCondition(typeof(SkiResortSettings), nameof(NoAvalanches))]
+        [SettingsUISection(SectionMain, GroupHazards)]
+        public bool AvalanchesWholeMap { get; set; }
+
+        /// <summary>The disable conditions of the rows that need "Mountain hazards", or that and "Avalanches" (methods with no parameters
+        /// returning bool). A gray row keeps its value.</summary>
+        public bool NoMountainHazards() => !MountainHazards;
+        public bool NoAvalanches() => !MountainHazards || !Avalanches;
 
         /// <summary>Storm holds (SkiHazardSystem.Storm): in a storm the lifts high on the mountain stop, chairs first, the tram
         /// last, and start again after (a Close lift: run until empty, then hold). Needs "Mountain hazards" on. Default on. Read through
         /// StormHoldsOn.</summary>
+        [SettingsUIDisableByCondition(typeof(SkiResortSettings), nameof(NoMountainHazards))]
         [SettingsUISection(SectionMain, GroupHazards)]
         public bool StormHolds { get; set; }
 
@@ -414,6 +431,9 @@ namespace SkiResortMod.Settings
 
         /// <summary>Null-tolerant read of "Avalanches can injure people". Main thread only.</summary>
         public static bool AvalancheInjuriesOn => Mod.Settings?.AvalancheInjuries ?? DefaultAvalancheInjuries;
+
+        /// <summary>"Avalanches across the whole map" with the two options it needs. Null-tolerant. Main thread only.</summary>
+        public static bool AvalanchesWholeMapOn => (Mod.Settings?.AvalanchesWholeMap ?? DefaultAvalanchesWholeMap) && MountainHazardsOn && AvalanchesOn;
 
         /// <summary>Clamped read. Null settings give the default. Main thread only.</summary>
         public static int HazardFrequencyPctOf(SkiResortSettings s)
@@ -761,6 +781,7 @@ namespace SkiResortMod.Settings
             HazardFrequencyPct = DefaultHazardFrequencyPct;
             Avalanches = DefaultAvalanches;
             AvalancheInjuries = DefaultAvalancheInjuries;
+            AvalanchesWholeMap = DefaultAvalanchesWholeMap;
             StormHolds = DefaultStormHolds;
             EnableSnowGating = DefaultEnableSnowGating;
             EnableTopToBottomRule = true;

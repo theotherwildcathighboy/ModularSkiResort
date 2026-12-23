@@ -4,6 +4,7 @@ Long engine and design explanations moved out of the source headers. Each note s
 (`// Engine notes: EngineNotes/<name>.md` in that file). Citations are `File.cs:line` against the decompile baseline 1.6.0f1.
 
 - [`AvalancheRules.md`](AvalancheRules.md) -> AvalancheRules: the avalanche danger terms (terrain, load, warm, storm scale, second-storm guard), patrol control, closing hysteresis and the experts' hold
+- [`AvalancheZoneRules.md`](AvalancheZoneRules.md) -> AvalancheZoneRules: the start cells and the paths of a whole map, with the numbers of two maps
 - [`BaseApronRules.md`](BaseApronRules.md) -> BaseApronRules: how the groomed runout from a trail end to a lift station is picked, shaped, drawn and clipped
 - [`bindings.ts.md`](bindings.ts.md) -> bindings.ts: the C# <-> UI binding contract, what the build gate reads, and the UI bundle rules consumers rely on
 - [`BoneRetrofitSystem.md`](BoneRetrofitSystem.md) -> BoneRetrofitSystem: why loaded stations and clocks lack a skeleton and how the Deserialize-phase retrofit adds one safely
@@ -104,6 +105,7 @@ Long engine and design explanations moved out of the source headers. Each note s
 - [`SkiCatalog.md`](SkiCatalog.md) -> SkiCatalog: the prefab catalog's contract (save-identity names, pending flags, text-parsed blocks, readers) and the tram frames
 - [`SkiCustodyHeal.md`](SkiCustodyHeal.md) -> SkiCustodyHeal: the custody heal pass
 - [`SkiDarkSignalSystem.md`](SkiDarkSignalSystem.md) -> SkiDarkSignalSystem: the shared dark signal from the sun, and how our Night-gated lights follow it without Harmony
+- [`SkiAvalancheMapSystem.md`](SkiAvalancheMapSystem.md) -> SkiAvalancheMapSystem: when and how the whole map is scanned for avalanche paths, and the view that shows them
 - [`SkiCoverageOverlaySystem.md`](SkiCoverageOverlaySystem.md) -> SkiCoverageOverlaySystem: the trail colors while a grooming shed or pump house is placed, and what they take from vanilla's coverage preview
 - [`SkiDayLunchShareSystem.md`](SkiDayLunchShareSystem.md) -> SkiDayLunchShareSystem: the lunch share of the lodges
 - [`SkiDayRules.md`](SkiDayRules.md) -> SkiDayRules: Burst-callable pure rules, overload families and the trip model

@@ -35,7 +35,7 @@
 //        path (buildings, lifts) without the slide. The gates the dice skips are NOT checked here: Natural disasters, the window, coverage.
 //   destroyCheck {id}: the watch record of a destroy (TestBridgeSystem.HazardDestroy.cs): state watching / destroyed / healed / never.
 //   destroy {id}: vanilla's Damage + Destroy events on one building (DebugSystem "Destroy Selected Building", 1.7.0f1 DebugSystem.cs:511-521).
-//   disasters {on}: CityConfigurationSystem.naturalDisasters (a saved value of the city).
+//   disasters {on}: CityConfigurationSystem.naturalDisasters (a saved value of the city).   map {view, scan, list}: TestBridgeSystem.HazardMap.cs
 //   cloud {rumble (bool), scale (a multiplier of the base scale)}: one graph, WaterVaporHugeVFX.
 //        Look test: sets the knobs of SkiAvalancheCloudSystem (memory only, the next slide uses them) and replies its Census, the
 //        graphs and the last cloud summary. A `slide` reply carries that slide's cloud summary as "cloud".
@@ -144,6 +144,7 @@ namespace SkiTestBridge
                 case "dayslide": return HazardDaySlide(args);   // TestBridgeSystem.HazardWorld.cs
                 case "world": return HazardWorld();             // TestBridgeSystem.HazardWorld.cs
                 case "look": return HazardLook(args);            // TestBridgeSystem.HazardLook.cs
+                case "map": return HazardMap(args);              // TestBridgeSystem.HazardMap.cs
                 case "disasters":
                 {
                     var city = World.GetExistingSystemManaged<CityConfigurationSystem>();
@@ -152,7 +153,7 @@ namespace SkiTestBridge
                         city.naturalDisasters = (bool)args["on"];
                     return new JObject { ["before"] = before, ["after"] = city.naturalDisasters };
                 }
-                default: throw new ArgumentException($"hazard: unknown action '{action}' (read, storm, calm, forget, rearm, pass, slide, close, climate, destroy, destroyCheck, disasters, cloud, dayslide, world)");
+                default: throw new ArgumentException($"hazard: unknown action '{action}' (read, storm, calm, forget, rearm, pass, slide, close, climate, destroy, destroyCheck, disasters, cloud, dayslide, world, look, map)");
             }
         }
 
