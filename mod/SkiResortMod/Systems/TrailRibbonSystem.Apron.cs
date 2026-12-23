@@ -582,7 +582,12 @@ namespace SkiResortMod.Systems
             float show = w.Show, melt = w.Melt;
             uint seed = BaseApronRules.SeedOf(w.Cand.Trail.Index, w.Cand.End);
             RibbonEnd far = BaseApronRules.FarEnd(cut);
-            Func<float2, float> clipAt = clip.Count > 0 ? (Func<float2, float>)clip.Distance : null;
+            var near = new List<StationGround>(4);
+            foreach (StationGround g in m_ApronGrounds)
+                if (TrailRules.Hits(runout, g.Center, g.Radius + StationBank.BankReachM, out _))
+                    near.Add(g);
+            Func<float2, float> banks = StationGroundRules.Clip(near.ToArray(), runout, at => m_Trails.HeightsAt(at, false));
+            Func<float2, float> clipAt = clip.Count == 0 ? banks : banks == null ? (Func<float2, float>)clip.Distance : q => math.min(clip.Distance(q), banks(q));
             w.Build = new PendingBuild
             {
                 Trail = w.Cand.Trail, Generation = w.Generation, KeepCount = keep.Length, SigCount = 0,

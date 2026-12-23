@@ -698,7 +698,8 @@ namespace SkiResortMod.Systems
                 return;
             }
             float3[] keep = noRibbon ? Array.Empty<float3>() : KeepClear(e);
-            Func<float2, float> stations = StationClip(m_Near.ToArray());   // GroundsAt(shape) above filled m_Near
+            // GroundsAt(shape) above filled m_Near
+            Func<float2, float> stations = noRibbon ? null : StationGroundRules.Clip(m_Near.ToArray(), shape, at => m_Trails.HeightsAt(at, false));
             m_SigScratch.Clear();
             TrailRibbonRules.SignaturePoints(noRibbon && look.Shape != null ? look.Shape : shape, m_SigScratch);
             float2[] sig = m_SigScratch.ToArray();
@@ -992,33 +993,19 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>The stations whose solid ground the trail reaches (into m_Near, from m_Grounds) and their stamp: the ribbon is laid
-        /// again when a station there comes, goes or moves.</summary>
+        /// <summary>The stations whose ground or banks the trail reaches (into m_Near, from m_Grounds) and their stamp: the ribbon is
+        /// laid again when a station there comes, goes or moves.</summary>
         private int GroundsAt(TrailShape shape)
         {
             m_Near.Clear();
             int key = 0;
             foreach (StationGround g in m_Grounds)
-                if (TrailRules.Hits(shape, g.Center, g.Radius, out _))
+                if (TrailRules.Hits(shape, g.Center, g.Radius + StationBank.BankReachM, out _))
                 {
                     m_Near.Add(g);
                     unchecked { key = key * 31 + g.Center.GetHashCode() * 7 + g.AxisX.GetHashCode() + 1; }
                 }
             return key;
-        }
-
-        /// <summary>The ribbon's holes at the stations: the signed distance to their solid ground; null with none.</summary>
-        private static Func<float2, float> StationClip(StationGround[] near)
-        {
-            if (near.Length == 0)
-                return null;
-            return q =>
-            {
-                float d = float.MaxValue;
-                for (int i = 0; i < near.Length; i++)
-                    d = math.min(d, near[i].Distance(q));
-                return d;
-            };
         }
 
         /// <summary>The points the ribbon stays off: the trail's own props.</summary>
