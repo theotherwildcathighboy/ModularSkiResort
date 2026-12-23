@@ -57,7 +57,7 @@ it drives up to 15 % faster. When that fails too, it waits on its way. The machi
 A drive is a function of the city and the clock. So nothing is saved. The input order and the entity numbers do not matter (TB-SN6).
 
 - After a load in the window no snowcat shows until the night is made. It then appears where it belongs.
-- The plan waits for the trails' ratings, the closing time waits for the first pass of the ski day, and the snow waits for its first pass.
+- The plan waits for the trails' ratings. The closing time waits for the first pass of the ski day. The snow waits for its first pass.
   These need a running clock. A city that stays paused after a load at night shows no snowcats until it runs.
 - A few inputs may differ from the evening: a trail that got snow, or a closing that changed. Then the drives differ a little.
 

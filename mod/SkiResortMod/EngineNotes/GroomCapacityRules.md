@@ -41,7 +41,7 @@ The last trail that fits gets a part. A trail gets the same share on each of its
 
 - The snow model reads `GroomPlan.Share`, `FromM` and `ToM` (`Assign`).
 - The driving snowcats read `Tours` and `Drive`: per groomer the stops in order, the way to each and the way home.
-- The coverage colors read `LookSteps`, and `Look` runs it to the end: a plan with one more shed at a position, once with 1 and once with 4 groomers. `Keep` holds the ways of
+- The coverage colors read `LookSteps` (`Look` runs it to the end). It is a plan with one more shed at a position, once with 1 and once with 4 groomers. `Keep` holds the ways of
   the standing sheds, so a moved ghost pays only for its own.
 
 A longer way never gives more while the served order stays the same. When a move turns the order of two trails, the sum can rise a

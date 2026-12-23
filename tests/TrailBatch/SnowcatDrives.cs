@@ -1,13 +1,9 @@
 // The driving snowcats of the grooming sheds: SnowcatRoute.cs (TB-SR) and SnowcatNight.cs (TB-SN).
-//   TB-SR1  a turn to any pose ends there, and its bends keep the radius
-//   TB-SN1  no jump and no spin: every move is as long as its speed says, the nose never turns faster than 25 degrees a second
-//   TB-SN2  every machine is home, in its own bay with its nose to the road, before the window ends (also with night skiing)
-//   TB-SN3  no two machines of an area share a place, not at the doors, not on a trail
-//   TB-SN4  it drives around the buildings, not through them, and off the lift lines that run along a trail
-//   TB-SN5  each trail of the plan is driven from end to end, up and down
-//   TB-SN6  a load finds every machine where it was: the same places from a shuffled input with new entity numbers
-//   TB-SN7  what a night costs, and the largest single step
-//   TB-SN8  odd input: no trails, no snow, no way over snow, a shed ringed by buildings
+// TB-SR1 a turn ends at any pose and keeps its radius. TB-SN1 no jump, no spin (25 degrees a second). TB-SN2 every machine is home in its
+// own bay, nose to the road, before the window ends. TB-SN3 no two machines share a place. TB-SN4 around the buildings and off the lift
+// lines along a trail. TB-SN5 each trail of the plan is driven from end to end, up and down. TB-SN6 a load finds every machine where it
+// was (shuffled input, new entity numbers). TB-SN7 what a night costs, and its largest step. TB-SN8 odd input: no trails, no snow, no way
+// over snow, a shed ringed by buildings, a window that is too short.
 
 using System;
 using System.Collections.Generic;

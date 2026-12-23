@@ -27,7 +27,6 @@ ParkFeatureSystem.cs Lights 1 | EffectsUpdated on the halfpipe masts at a day / 
 PlacedSignSystem.cs MakePlaceable 1 | the placeable data on a sign prefab, once per prefab per load
 PlacedSignSystem.cs StampPreviewColors 1 | a preview sign's color variation while the player places one (tool use)
 SkiGladeCleanupSystem.cs StripTags 1 | one batched tag strip of orphaned glade trees after a glade edit
-SkiGroomerSystem.cs RefreshLights 1 | EffectsUpdated on a groomer prop at a light change (dusk, dawn)
 SkiGroomerSystem.cs RemoveProp 1 | a groomer prop deleted when its track ends (a few per game night)
 SkiRulesStampSystem.cs CarryOver 1 | a rules stamp carried to a replaced entity (edit)
 SkiRulesStampSystem.cs MarkSection 1 | a rules stamp on a new lift section (edit)

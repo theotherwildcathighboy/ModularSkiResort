@@ -207,7 +207,7 @@ namespace SkiResortMod.Systems
             if (e == Entity.Null)
                 return;
             if (EntityManager.Exists(e) && !EntityManager.HasComponent<Deleted>(e))
-                EntityManager.AddComponent<Deleted>(e);
+                EntityManager.AddComponent<Deleted>(e);   // perf-sync-ok: a shed went or moved
             e = Entity.Null;
         }
 
@@ -493,7 +493,7 @@ namespace SkiResortMod.Systems
                     c.Ground = default;
                     if (!PoseAt(p.At, p.YawRad, 0.0, ref c.Ground, ref heights, out float3 position, out quaternion rotation))
                         return;
-                    c.Prop = PrefabLookup.SpawnLiveProp(EntityManager, m_Prefab, m_LiveArchetype, m_Archetype, new Transform(position, rotation), (ushort)seed);
+                    c.Prop = PrefabLookup.SpawnLiveProp(EntityManager, m_Prefab, m_LiveArchetype, m_Archetype, new Transform(position, rotation), (ushort)seed);   // perf-sync-ok: once per bought groomer and load, one a pass
                     c.LastPosition = position;
                     c.LastWriteS = timeS;
                     c.SinceWrite = 0;
@@ -504,8 +504,8 @@ namespace SkiResortMod.Systems
                 {
                     Transform at = c.Shed.At;
                     float3 local = new float3(SnowcatBays.X(c.Bay), SnowcatBays.LampY, SnowcatBays.LampZ);
-                    c.Lamp = PrefabLookup.SpawnLiveProp(EntityManager, m_LampPrefab, m_LampLive, m_LampArchetype,
-                                                        new Transform(at.m_Position + math.mul(at.m_Rotation, local), at.m_Rotation), (ushort)seed);
+                    var lamp = new Transform(at.m_Position + math.mul(at.m_Rotation, local), at.m_Rotation);
+                    c.Lamp = PrefabLookup.SpawnLiveProp(EntityManager, m_LampPrefab, m_LampLive, m_LampArchetype, lamp, (ushort)seed);   // perf-sync-ok: once per bought groomer and load, one a pass
                     return;
                 }
             }
@@ -527,9 +527,10 @@ namespace SkiResortMod.Systems
                 return;
             m_LampPasses--;
             m_NextLampS = timeS + LightPassS;
+            m_Stamp.Clear();
             foreach (Cat c in m_Cats)
-                if (c.Lamp != Entity.Null && EntityManager.Exists(c.Lamp))
-                    EntityManager.AddComponent<EffectsUpdated>(c.Lamp);
+                m_Stamp.Add(c.Lamp);
+            StampLights();
         }
 
         /// <summary>The snowcats' part of MoveProps: the ones that are out by distance, the parked ones when their ground may have moved.</summary>

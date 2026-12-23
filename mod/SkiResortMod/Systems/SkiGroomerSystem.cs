@@ -389,14 +389,27 @@ namespace SkiResortMod.Systems
                 return;
             m_LightPasses--;
             m_NextLightS = timeS + LightPassS;
+            m_Stamp.Clear();
             for (int i = 0; i < m_Tracks.Count; i++)
-            {
-                if (m_Tracks[i].Prop != Entity.Null)
-                    EntityManager.AddComponent<EffectsUpdated>(m_Tracks[i].Prop);
-            }
+                m_Stamp.Add(m_Tracks[i].Prop);
             foreach (Cat c in m_Cats)
-                if (c.Prop != Entity.Null && EntityManager.Exists(c.Prop))
-                    EntityManager.AddComponent<EffectsUpdated>(c.Prop);
+                m_Stamp.Add(c.Prop);
+            StampLights();
+        }
+
+        private readonly List<Entity> m_Stamp = new List<Entity>();
+
+        /// <summary>EffectsUpdated on every prop of m_Stamp that stands, in one structural change.</summary>
+        private void StampLights()
+        {
+            using (var props = new NativeList<Entity>(m_Stamp.Count, Allocator.Temp))
+            {
+                foreach (Entity e in m_Stamp)
+                    if (e != Entity.Null && EntityManager.Exists(e))
+                        props.Add(e);
+                if (props.Length > 0)
+                    EntityManager.AddComponent<EffectsUpdated>(props.AsArray());   // perf-sync-ok: one batched call, 8 passes after a day/night flip
+            }
         }
 
         // ---- the prefab ---------------------------------------------------------------------------------------------------------------
