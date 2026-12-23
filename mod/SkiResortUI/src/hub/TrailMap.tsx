@@ -214,10 +214,13 @@ function ParkSwatch(): JSX.Element {
 }
 
 /** What the map shows that the legend's second and third rows name: only the marks this map draws. */
-interface LegendHas { natural: boolean; closed: boolean; bowl: boolean; thin: boolean; icy: boolean; forest: boolean; water: boolean; park: boolean }
+interface LegendHas { natural: boolean; closed: boolean; bowl: boolean; thin: boolean; icy: boolean; forest: boolean; water: boolean; park: boolean;
+  /** The painted view: its lifts are dark red. */
+  printed?: boolean;
+}
 
 /** The painted view's legend: the ratings, the lift and the pictograms only (its other marks are painted, not drawn as the plan draws them). */
-const NO_MARKS: LegendHas = { natural: false, closed: false, bowl: false, thin: false, icy: false, forest: false, water: false, park: false };
+const NO_MARKS: LegendHas = { natural: false, closed: false, bowl: false, thin: false, icy: false, forest: false, water: false, park: false, printed: true };
 
 /** The legend, a paper strip joined to the map (so each swatch looks like its mark). The items, in this order: the rating marks of the
  *  grading in use with their map words, then natural, closed, bowl, too thin, icy (the ones this map has), forest and water (when the relief
@@ -261,7 +264,7 @@ function legendItems({ t, scheme, has, services, picto = [], lotSpaces = 0, stre
   if (has.park) add("pk", <ParkSwatch />, t(HUB_LOC.mapLegendPark));
   if (has.forest) add("fo", <div className={styles.mapSwatchForest} />, t(HUB_LOC.mapLegendForest));
   if (has.water) add("wa", <div className={styles.mapSwatchWater} />, t(HUB_LOC.mapLegendWater));
-  add("lift", <div className={styles.mapSwatchLift} />, t(HUB_LOC.mapLegendLift));
+  add("lift", <div className={cx(styles.mapSwatchLift, has.printed && styles.mapSwatchPrinted)} />, t(HUB_LOC.mapLegendLift));
   // The place glyphs the picture shows (pictoShown), each with its word
   for (const id of picto) if (PLACE_WORD[id]) add(`pi${id}`, <PictoSwatch id={id} />, t(PLACE_WORD[id]));
   // The park legend item must not cost a row (an empty band under the picture at text scale 1.5): the text-only items come in two

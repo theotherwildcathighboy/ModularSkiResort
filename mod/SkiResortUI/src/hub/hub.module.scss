@@ -60,6 +60,7 @@ $tabH: calc(24rem * var(--fontScale));
   // run ratings above; test-hub-rules T-map.1 checks the copies.
   --hubMapPaper: rgba(232, 237, 242, 1);   // the snow the map is drawn on
   --hubMapLift: rgba(64, 68, 78, 1);       // lift lines and stations
+  --hubMapLiftPrinted: rgb(150, 20, 32);   // PrintRules.LiftInk
   --hubMapThin: rgba(150, 105, 60, 1);     // a stretch with too little snow (the ground shows)
   --hubMapIcy: rgba(120, 210, 250, 1);     // an icy stretch
   --hubMapBase: rgba(118, 82, 190, 1);     // a base area's outline and name chip
@@ -6263,6 +6264,10 @@ $tabH: calc(24rem * var(--fontScale));
   height: 8rem;
   border-radius: 2rem;
   background-color: var(--hubMapLift);
+}
+
+.mapSwatchPrinted {
+  background-color: var(--hubMapLiftPrinted);
 }
 
 .mapSwatchDashes {
