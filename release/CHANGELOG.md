@@ -95,7 +95,7 @@ Notes...
 - The options are now on six tabs: General, Guests, Mountain, Appearance, Building and Controls.
 - The page shows 30 options instead of 56. The game's Show Advanced button at the top right shows 23 more.
 - 4 options are no longer on the page, because the hub or a tool sets them. A value you changed keeps its effect. "Reset all options to defaults" puts it back.
-- The price of a ski lesson is now in the Finances view of each ski area, beside the lift ticket and the season pass. It is an amount of money, not a multiple of the ticket. Without your change, a lesson costs what it cost before.
+- The price of a ski lesson is now in the Finances view of each ski area, beside the lift ticket and the season pass. It is an amount of money, not a multiple of the ticket. A higher price loses students, a lower one brings a few more. Without your change, the price and the number of lessons stay as before.
 - "Constant grade" for cat tracks is now the "Even slope" check in the trail tool's Cat track mode.
 - An option that does nothing because another one is off is gray.
 - "Copy diagnostics" now lists every option you changed.

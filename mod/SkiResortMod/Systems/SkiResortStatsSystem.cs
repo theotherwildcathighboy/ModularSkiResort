@@ -150,7 +150,8 @@ namespace SkiResortMod.Systems
         public int PassesSoldMonth;
         // The area's own prices (SkiLiftTicketSystem.AreaPriceOf), appended in this order.
         // AreaTicket = the area's day ticket (0 = tickets off there), TicketOwn = it is the area's own (else the Options default).
-        // AreaLesson = what a lesson costs there (0 = no lessons: tickets off or the Options share 0), LessonOwn = the area's own price.
+        // AreaLesson = what a lesson costs there (0 = no lessons: tickets off or the Options share 0), LessonOwn = the area's own price,
+        // LessonDefault = the price without one (demand 1 there).
         // The plan in force this season (Pass*: early price, rise %, sale months, rise months; masks are 12 bits of season months, 0 = the
         // season's first month) and the plan the next season gets (PassNext*). PlanOwn = the next plan is the area's own; PlanLocked = the
         // plan in force is locked (its sale started); PlanOnDefault = the plan in force is the Options default (pool passes).
@@ -158,7 +159,7 @@ namespace SkiResortMod.Systems
         // share of the winter still ahead, SeasonMonth = the season month now (0..11), SeasonFirstMonth = the calendar month (1..12) of
         // season month 0, WinterStart / WinterEnd = the winter in season positions. -1 on the Not linked row.
         public int AreaTicket; public bool TicketOwn;
-        public int AreaLesson; public bool LessonOwn;
+        public int AreaLesson, LessonDefault; public bool LessonOwn;
         public int PassEarly, PassRisePct, PassSaleMask, PassRiseMask;
         public int PassNextEarly, PassNextRisePct, PassNextSaleMask, PassNextRiseMask;
         public bool PlanOwn, PlanLocked, PlanOnDefault;
@@ -3597,7 +3598,7 @@ namespace SkiResortMod.Systems
                 BonusPct = -1f, BonusSizePct = -1f, BonusLiftLines = -1, BonusTierPoints = -1, BonusOpenSharePct = -1,
                 HotelGuests = -1, HotelRented = -1, HotelRooms = -1,
                 // no ski area: no prices of its own.
-                AreaTicket = -1, AreaLesson = -1, PassEarly = -1, PassRisePct = -1, PassSaleMask = -1, PassRiseMask = -1,
+                AreaTicket = -1, AreaLesson = -1, LessonDefault = -1, PassEarly = -1, PassRisePct = -1, PassSaleMask = -1, PassRiseMask = -1,
                 PassNextEarly = -1, PassNextRisePct = -1, PassNextSaleMask = -1, PassNextRiseMask = -1,
                 PassNow = -1, PassDemandPct = -1, ValueLeftPct = -1, SeasonMonth = -1, SeasonFirstMonth = -1,
                 WinterStart = -1f, WinterEnd = -1f,
@@ -3640,6 +3641,7 @@ namespace SkiResortMod.Systems
             live.AreaTicket = ap.R.Ticket;
             live.TicketOwn = ap.R.OwnTicket != 0;
             live.AreaLesson = ap.LessonPrice;
+            live.LessonDefault = ap.LessonDefault;
             live.LessonOwn = ap.LessonOwn;
             live.PassEarly = ap.R.Plan.Early;
             live.PassRisePct = ap.R.Plan.RisePct;
@@ -4484,6 +4486,7 @@ namespace SkiResortMod.Systems
                 h = Mix(h, (uint)r.AreaTicket);
                 h = Mix(h, r.TicketOwn ? 1u : 0u);
                 h = Mix(h, (uint)r.AreaLesson);
+                h = Mix(h, (uint)r.LessonDefault);
                 h = Mix(h, r.LessonOwn ? 1u : 0u);
                 h = Mix(h, (uint)r.PassEarly);
                 h = Mix(h, (uint)r.PassRisePct);

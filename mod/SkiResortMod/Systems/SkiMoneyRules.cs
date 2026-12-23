@@ -419,7 +419,7 @@ namespace SkiResortMod.Systems
         }
 
         // Ski-school lessons: a counted arrival at an OPEN gate of a ski area whose sign has an ACTIVE ski school.
-        // Each person counted takes a lesson with probability LessonShare %, decided by a stateless hash of (household index, day key, person index).
+        // Each person counted takes a lesson with probability LessonShare % x LessonFactor (1 at the default price), decided by a stateless hash of (household index, day key, person index).
         // The lesson costs the area's own price, else LessonMultiplier × the day ticket now. It is taken from what the household has left after the ticket / pass (never
         // into debt). The lesson is booked exactly like tickets. Called from the ticket job (Burst).
         public const int LessonShareMax = 50;
@@ -445,47 +445,82 @@ namespace SkiResortMod.Systems
         /// <summary>The step and the lowest value of an area's own lesson price. Mirrors hubRules.ts LESSON_PRICE_STEP.</summary>
         public const int LessonPriceStep = 5;
 
-        /// <summary>The most a lesson can cost at a ticket price: the top of the multiplier's range, so an own price earns no more than the option
-        /// ever could. 0 with tickets off. Mirrors hubRules.ts lessonPriceMax.</summary>
-        public static int LessonPriceMax(int ticketPrice) => LessonPrice(LessonMultiplierMax, ticketPrice);
+        /// <summary>The most a lesson can cost: this many default prices (the area's LessonPrice). Demand there is the ticket curve's lowest, 0.2.
+        /// Mirrors hubRules.ts LESSON_PRICE_SPAN.</summary>
+        public const int LessonPriceSpan = 2;
+
+        /// <summary>The highest own lesson price at a default price, 0 with tickets off. Mirrors hubRules.ts lessonPriceMax.</summary>
+        public static int LessonPriceMax(int defaultPrice) => defaultPrice <= 0 ? 0 : (int)math.min((long)LessonPriceSpan * defaultPrice, (long)int.MaxValue);
 
         /// <summary>An own lesson price as the hub stores it: in steps of LessonPriceStep (half up), at least one step, at most LessonPriceMax.</summary>
-        public static int SnapLessonPrice(int price, int ticketPrice)
+        public static int SnapLessonPrice(int price, int defaultPrice)
         {
-            int most = math.max(LessonPriceStep, LessonPriceMax(ticketPrice));
+            int most = math.max(LessonPriceStep, LessonPriceMax(defaultPrice) / LessonPriceStep * LessonPriceStep);
             return math.clamp((math.clamp(price, 0, most) + LessonPriceStep / 2) / LessonPriceStep * LessonPriceStep, LessonPriceStep, most);
         }
 
         /// <summary>What a lesson costs at an area: its own price, held to LessonPriceMax when the ticket got cheaper, else multiplier × ticket.
         /// 0 with tickets off.</summary>
         public static int AreaLessonPrice(bool own, int ownPrice, float multiplier, int ticketPrice)
-            => ticketPrice <= 0 ? 0 : own ? math.clamp(ownPrice, LessonPriceStep, LessonPriceMax(ticketPrice)) : LessonPrice(multiplier, ticketPrice);
+        {
+            int normal = LessonPrice(multiplier, ticketPrice);
+            return normal <= 0 || !own ? normal : math.clamp(ownPrice, LessonPriceStep, math.max(LessonPriceStep, LessonPriceMax(normal)));
+        }
+
+        // Lesson demand, a straight line like PassFactor, in default prices: 1 at the default price, 0.2 at twice it, at most 1.2 (from 0.75 of
+        // it down). Income (price x demand) peaks at 1.125 default prices. Mirrors hubRules.ts lessonFactor.
+        public const int LessonCurveAt0 = 9;
+        public const int LessonCurveSlope = 4;
+        public const int LessonCurveUnit = 5;
+        public const double LessonFactorMax = 1.2;
+
+        /// <summary>Lesson demand at a price: ((LessonCurveAt0 x default - LessonCurveSlope x price) / (LessonCurveUnit x default)), held between 0
+        /// and LessonFactorMax. Exactly 1 at the default price. 0 without a price. Exact in long before the one division.</summary>
+        public static double LessonFactor(int lessonPrice, int defaultPrice)
+        {
+            if (lessonPrice <= 0 || defaultPrice <= 0)
+                return 0.0;
+            long num = (long)LessonCurveAt0 * defaultPrice - (long)LessonCurveSlope * lessonPrice;
+            long den = (long)LessonCurveUnit * defaultPrice;
+            return num <= 0 ? 0.0 : math.min(LessonFactorMax, num / (double)den);
+        }
 
         /// <summary>One person's roll: true with probability sharePct/100. The roll is a fixed integer hash (pre-image constants different
         /// from PassRoll's). Its inputs are the household entity index, the day key (SkiDayRules.DayKey) and the person's index within the arrival.
         /// The same inputs give the same answer on every call. share &lt;= 0 never, &gt;= 100 always. It is monotone in the share.</summary>
         public static bool LessonRoll(int householdIndex, int dayKey, int personIndex, int sharePct)
+            => LessonRoll(householdIndex, dayKey, personIndex, sharePct, 1.0);
+
+        /// <summary>As LessonRoll, with the share x demand (LessonFactor), in hundredths of a percent. The whole percent of the hash leads, so a
+        /// demand of 1 gives the plain roll for every person. Monotone in the demand too.</summary>
+        public static bool LessonRoll(int householdIndex, int dayKey, int personIndex, int sharePct, double demand)
         {
-            if (sharePct <= 0)
+            if (sharePct <= 0 || !(demand > 0.0))
                 return false;
-            if (sharePct >= 100)
+            uint limit = (uint)math.floor(math.min(100, sharePct) * math.min(demand, LessonFactorMax) * 100.0 + 0.5);
+            if (limit >= 10000u)
                 return true;
             uint h;
             unchecked
             {
                 h = (uint)householdIndex * 0x9E3779B1u + (uint)dayKey * 0x7FEB352Du + (uint)personIndex * 0x846CA68Bu + 0x165667B1u;
             }
-            return Mix(h) % 100u < (uint)sharePct;
+            uint m = Mix(h);
+            return m % 100u * 100u + m / 100u % 100u < limit;
         }
 
         /// <summary>People of one arrival (0..LessonPeopleGuard) whose roll succeeds: one lesson per person at most.</summary>
         public static int LessonsTaken(int people, int householdIndex, int dayKey, int sharePct)
+            => LessonsTaken(people, householdIndex, dayKey, sharePct, 1.0);
+
+        /// <summary>As LessonsTaken, at a lesson demand (LessonFactor).</summary>
+        public static int LessonsTaken(int people, int householdIndex, int dayKey, int sharePct, double demand)
         {
             int n = math.min(math.max(0, people), LessonPeopleGuard);
             int taken = 0;
             for (int p = 0; p < n; p++)
             {
-                if (LessonRoll(householdIndex, dayKey, p, sharePct))
+                if (LessonRoll(householdIndex, dayKey, p, sharePct, demand))
                     taken++;
             }
             return taken;

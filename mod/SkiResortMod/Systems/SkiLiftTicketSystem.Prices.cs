@@ -9,6 +9,7 @@
 // Engine notes: EngineNotes/SkiLiftTicketSystem.md "Per-area prices"
 
 using System.Collections.Generic;
+using System.Globalization;
 using Game.Common;
 using Game.Tools;
 using Unity.Entities;
@@ -32,6 +33,8 @@ namespace SkiResortMod.Systems
             public double WindowPos;      // SkiPassPlanRules.WindowPosition now
             public int DestFee;           // SkiPassRules.DestFee(the early price in force, ticket)
             public int LessonPrice;       // SkiMoneyRules.AreaLessonPrice, 0 = no lessons (tickets off, or the Options share is 0)
+            public int LessonDefault;     // SkiMoneyRules.LessonPrice(multiplier, ticket): what LessonDemand is judged against, 0 = no lessons
+            public double LessonDemand;   // SkiMoneyRules.LessonFactor(LessonPrice, LessonDefault): 1 at the default price
             public bool LessonOwn;        // the area's own lesson price (SkiLessonPrice), else the Options default
         }
 
@@ -90,6 +93,7 @@ namespace SkiResortMod.Systems
                 h = HashMix(h, (ulong)ap.R.OnDefault);
                 h = HashMix(h, (ulong)(uint)ap.DestFee);
                 h = HashMix(h, (ulong)(uint)ap.LessonPrice);
+                h = HashMix(h, (ulong)(uint)ap.LessonDefault);
                 h = HashMix(h, ap.LessonOwn ? 1UL : 0UL);
                 h = HashMix(h, (ulong)(uint)ap.Season);
             }
@@ -166,8 +170,10 @@ namespace SkiResortMod.Systems
                 WindowPos = SkiPassPlanRules.WindowPosition(r.Plan, pos),
                 DestFee = SkiPassRules.DestFee(r.Plan.Early, r.Ticket),
                 LessonPrice = LessonShare > 0 ? SkiMoneyRules.AreaLessonPrice(lesson.IsOwn, lesson.m_Price, LessonMultiplier, r.Ticket) : 0,
+                LessonDefault = LessonShare > 0 ? SkiMoneyRules.LessonPrice(LessonMultiplier, r.Ticket) : 0,
                 LessonOwn = lesson.IsOwn,
             };
+            ap.LessonDemand = SkiMoneyRules.LessonFactor(ap.LessonPrice, ap.LessonDefault);
             ap.Demand = SkiPassPlanRules.Demand(ap.SalePrice, r.Ticket, ap.ValueLeft);
             return ap;
         }
@@ -257,7 +263,7 @@ namespace SkiResortMod.Systems
             AreaPrice was = AreaPriceOf(sign);
             if (own && was.R.Ticket <= 0)
                 return $"ski area {SkiLog.Ent(sign)}: no lesson price while lift tickets are off";
-            int price = SkiMoneyRules.SnapLessonPrice(value, was.R.Ticket);
+            int price = SkiMoneyRules.SnapLessonPrice(value, SkiMoneyRules.LessonPrice(LessonMultiplier, was.R.Ticket));
             if (EntityManager.HasComponent<SkiLessonPrice>(sign))
             {
                 SkiLessonPrice c = EntityManager.GetComponentData<SkiLessonPrice>(sign);
@@ -268,7 +274,7 @@ namespace SkiResortMod.Systems
             AreaPrice now = Compose(sign, was.R, was.Season, was.SeasonPos, was.FirstMonth, was.WinterStart, was.WinterEnd);
             m_AreaPrices[sign] = now;
             AreaEditCount++;
-            return $"ski area {SkiLog.Ent(sign)}: lesson {was.LessonPrice} -> {now.LessonPrice} ({(own ? "the area's own" : "the Options default")})";
+            return $"ski area {SkiLog.Ent(sign)}: lesson {was.LessonPrice} -> {now.LessonPrice} ({(own ? "the area's own" : "the Options default")}), demand x{now.LessonDemand.ToString("0.###", CultureInfo.InvariantCulture)}";
         }
 
         /// <summary>"early 400, +15 % in season month(s) 3, on sale in season months 1-4".</summary>

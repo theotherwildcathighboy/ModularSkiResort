@@ -58,6 +58,12 @@ function readConstants(src) {
     passPriceMax: num(src.money, 'PassPriceMax', SRC.money),
     passPriceDefault: num(src.money, 'PassPriceDefault', SRC.money),
     passShareDefault: num(src.money, 'PassShareDefault', SRC.money),
+    lessonAt0: num(src.money, 'LessonCurveAt0', SRC.money),
+    lessonSlope: num(src.money, 'LessonCurveSlope', SRC.money),
+    lessonUnit: num(src.money, 'LessonCurveUnit', SRC.money),
+    lessonMax: num(src.money, 'LessonFactorMax', SRC.money),
+    lessonSpan: num(src.money, 'LessonPriceSpan', SRC.money),
+    lessonMult: num(src.money, 'LessonMultiplierDefault', SRC.money),
     lodgeSpendDefault: num(src.catalog, 'Default', SRC.catalog),
   };
   // The lodge rows: name, price tolerance, spend multiplier.
@@ -76,6 +82,7 @@ const PINS = [
   ['day', 'PriceFactor', 'Unit01((PriceFullAt + math.clamp(tolerance, 0, PriceMax) - math.clamp(ticketPrice, 0, PriceMax)) / (double)PriceSpan)'],
   ['day', 'PartyPriceFactor', 'Unit01((PartyPriceFullAt + math.clamp(tolerance, 0, PriceMax) - math.clamp(ticketPrice, 0, PriceMax)) / (double)PriceSpan)'],
   ['money', 'PassFactor', 'long num = (long)(PassFullAt + PassSpan) * ticketPrice - passPrice; long den = (long)PassSpan * ticketPrice; return num >= den ? 1.0 : num <= 0 ? 0.0 : num / (double)den;'],
+  ['money', 'LessonFactor', 'long num = (long)LessonCurveAt0 * defaultPrice - (long)LessonCurveSlope * lessonPrice; long den = (long)LessonCurveUnit * defaultPrice; return num <= 0 ? 0.0 : math.min(LessonFactorMax, num / (double)den);'],
   ['money', 'LodgeSpend', 'double v = (double)setting * multiplier * math.sqrt((double)ClampTicketPrice(ticketPrice) / TicketPriceDefault); return (int)math.floor(v + 0.5);'],
   ['pass', 'DestFee', 'int quarter = (pass + DestVisits / 2) / DestVisits; return math.min(ticketPrice, math.max(1, quarter));'],
   ['pass', 'DestVisits', 'DestVisits = SkiMoneyRules.PassFullAt'],
@@ -103,6 +110,7 @@ function curves(c) {
       const num = (c.passFullAt + c.passSpan) * ticket - pass, den = c.passSpan * ticket;
       return num >= den ? 1 : num <= 0 ? 0 : num / den;
     },
+    lessonFactor: (price, normal) => (price <= 0 || normal <= 0 ? 0 : clamp((c.lessonAt0 * normal - c.lessonSlope * price) / (c.lessonUnit * normal), 0, c.lessonMax)),
     destFee: (pass, ticket) => {
       if (ticket <= 0) return 0;
       const quarter = Math.floor((pass + Math.floor(c.passFullAt / 2)) / c.passFullAt);
@@ -232,6 +240,20 @@ function buildCharts(c, f) {
     refs: [{ x: c.ticketDefault, label: `default ${c.ticketDefault}` }],
   };
 
+  const lessonNormal = c.lessonMult * c.ticketDefault, lessonTop = c.lessonSpan * lessonNormal;
+  charts['lesson-demand'] = {
+    name: 'lesson-demand',
+    title: `Ski lessons and lesson income, by lesson price (ticket ${c.ticketDefault})`,
+    desc: `Two lines, in percent of the default price. Lessons stay at ${pctFmt(c.lessonMax)} while the price is low, read 100 percent at the default ${lessonNormal} and fall to ${pctFmt(f.lessonFactor(lessonTop, lessonNormal))} at ${lessonTop}. Income rises to its peak just above the default price, then falls.`,
+    xlabel: `Lesson price (lift ticket ${c.ticketDefault})`, ylabel: 'Against the default price',
+    xmax: lessonTop, ymax: 1.25, xticks: range(0, lessonTop, lessonTop / 6), yticks: range(0, 1.25, 0.25), xfmt: (v) => String(v), yfmt: pctFmt,
+    series: [
+      { label: 'Lessons taken', cls: 's1', dash: '', pts: range(0, lessonTop, 5).map((p) => [p, p === 0 ? c.lessonMax : f.lessonFactor(p, lessonNormal)]) },
+      { label: 'Lesson income', cls: 's2', dash: 'd2', pts: range(0, lessonTop, 5).map((p) => [p, (p * f.lessonFactor(p, lessonNormal)) / lessonNormal]) },
+    ],
+    refs: [{ x: lessonNormal, label: `default ${lessonNormal}` }],
+  };
+
   const M = c.multipliers;
   const top = Math.ceil((c.lodgeSpendDefault * M[M.length - 1] * Math.sqrt(maxT / c.ticketDefault)) / 10) * 10;
   charts['lodge-spend'] = {
@@ -291,6 +313,18 @@ function buildBlocks(c, f) {
     `Up to a ticket of **${c.partyFullAt - c.priceSpan}** plus the tolerance, every party pays (the default ticket is **${c.ticketDefault}**). At **${c.priceMax}** it is **${pctFmt(f.partyFactor(c.priceMax, T[0]))}**, or **${pctFmt(f.partyFactor(c.priceMax, tolHi))}** with a ${TIER_NAMES[tolHi] ?? 'top-tier lodge'}. A party that does not pay walks away: no ticket, no lesson, no lodge spend. Holders of a destination pass never walk away.`,
     '',
     tableMd(['Ticket price', `Ski-day guests, ${tn(T[0])}`, ...T.map((t) => `Tourist parties, ${tn(t)}`)], [100, 120, 140, 160, 180, 200].filter((p) => p <= c.priceMax).map((p) => [String(p), pctFmt(f.priceFactor(p, T[0])), ...T.map((t) => pctFmt(f.partyFactor(p, t)))])),
+  ].join('\n');
+
+  const ln = c.lessonMult * c.ticketDefault;
+  const lessonFlat = (c.lessonAt0 - c.lessonMax * c.lessonUnit) / c.lessonSlope, lessonPeak = c.lessonAt0 / (2 * c.lessonSlope);
+  B['lesson-demand'] = [
+    `**Equation:** lessons against the default price = (${c.lessonAt0} × default price - ${c.lessonSlope} × lesson price) / (${c.lessonUnit} × default price), held between 0 and ${c.lessonMax}.`,
+    '',
+    `At the default price it is **100 %**. From **${lessonFlat} ×** the default down it stays at **${pctFmt(c.lessonMax)}**. At **${c.lessonSpan} ×** the default, the end of the slider, it is **${pctFmt(f.lessonFactor(c.lessonSpan * 1000, 1000))}**. Lesson income is highest at **${lessonPeak} ×** the default price.`,
+    '',
+    `The table is for a lift ticket of **${c.ticketDefault}**, where the default lesson price is **${ln}**.`,
+    '',
+    tableMd(['Lesson price', 'Lessons', 'Lesson income'], [50, 75, 100, 125, 150, 170, 200, 250, 300].filter((p) => p <= c.lessonSpan * ln).map((p) => [String(p), pctFmt(f.lessonFactor(p, ln)), pctFmt((p * f.lessonFactor(p, ln)) / ln)])),
   ].join('\n');
 
   const s = c.lodgeSpendDefault;
@@ -390,7 +424,7 @@ function run(mode, overrides = {}, files = null) {
 function selfTest() {
   const real = readSources();
   const files = {};
-  for (const rel of [PAGE, OLD_PAGE, ...['ticket-demand', 'season-pass', 'destination-pass', 'tourist-party', 'lodge-spend'].map((n) => `${OUT_DIR}/${n}.svg`)]) {
+  for (const rel of [PAGE, OLD_PAGE, ...['ticket-demand', 'season-pass', 'destination-pass', 'tourist-party', 'lesson-demand', 'lodge-spend'].map((n) => `${OUT_DIR}/${n}.svg`)]) {
     const p = path.join(siteRoot, rel);
     files[rel] = fs.existsSync(p) ? nl(fs.readFileSync(p, 'utf8')) : null;
   }
@@ -402,6 +436,7 @@ function selfTest() {
   };
   expectFail('constant change (PartyPriceFullAt 300 -> 310)', { day: real.day.replace('PartyPriceFullAt = 300', 'PartyPriceFullAt = 310') }, 'differs from the code constants');
   expectFail('constant change (PassSpan 8 -> 6)', { money: real.money.replace('PassSpan = 8', 'PassSpan = 6') }, 'differs from the code constants');
+  expectFail('constant change (LessonCurveSlope 4 -> 3)', { money: real.money.replace('LessonCurveSlope = 4', 'LessonCurveSlope = 3') }, 'differs from the code constants');
   expectFail('tolerance change (summit 40 -> 50)', { catalog: real.catalog.replace(/(\"summit\"[\s\S]*?priceTolerance: )40/, '$150') }, 'TIER_NAMES');
   expectFail('formula change (sqrt dropped)', { money: real.money.replace('math.sqrt((double)ClampTicketPrice(ticketPrice) / TicketPriceDefault)', '((double)ClampTicketPrice(ticketPrice) / TicketPriceDefault)') }, 'FORMULA LodgeSpend');
   const clean = run('check', {}, files);
@@ -422,7 +457,7 @@ try {
     console.log(`demand-curves: FAIL (${problems.length} problem${problems.length === 1 ? '' : 's'})`);
     process.exit(1);
   }
-  console.log(arg === '--write' ? 'demand-curves: written (5 SVGs, page regions)' : 'demand-curves: PASS (5 SVGs, 5 page regions and the older tables match the code)');
+  console.log(arg === '--write' ? 'demand-curves: written (6 SVGs, page regions)' : 'demand-curves: PASS (6 SVGs, 6 page regions and the older tables match the code)');
 } catch (e) {
   console.error('FAIL ' + e.message);
   console.log('demand-curves: FAIL (' + e.message + ')');

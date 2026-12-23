@@ -22,7 +22,7 @@ export const GROUP = "skiResort";
  * only when C#'s `contract` equals this. On a mismatch, the panel shows the Build strip and the tree controls (CORE only) and
  * says why.
  */
-export const HUB_CONTRACT = 123;
+export const HUB_CONTRACT = 124;
 
 /** The `contract` value while the C# binding is absent (the fallback). Real contracts start at 1. */
 export const CONTRACT_ABSENT = 0;
@@ -1357,6 +1357,8 @@ export interface ResortLive {
   ticketOwn: boolean;
   /** What a lesson costs at the area, in money. 0 = no lessons (tickets off, or the Options share is 0). */
   areaLesson: number;
+  /** What a lesson costs there without an own price, in money: demand is judged against it (hubRules.lessonFactor). 0 = no lessons, -1 unknown. */
+  lessonDefault: number;
   /** The lesson price is the area's own, else the Options default (it follows the ticket). */
   lessonOwn: boolean;
   /** The plan in force: early price, rise per step (0-50 %), the season months on sale and the months a rise starts (bits 0..11, 0 = the
@@ -2556,7 +2558,7 @@ export const hubTriggers = {
   setPassPrice: (price: number): void => fire(TRIGGER.setPassPrice, price),
   /** The area's own day ticket. C# snaps it (0-200 step 5) and stores it on the sign. */
   setAreaTicket: (sign: Entity, price: number): void => fire(TRIGGER.setAreaTicket, wire(sign), Math.round(price)),
-  /** The area's own lesson price in money. C# snaps it (step 5, at most 3 tickets) and stores it on the sign. */
+  /** The area's own lesson price in money. C# snaps it (step 5, at most twice the default price) and stores it on the sign. */
   setAreaLesson: (sign: Entity, price: number): void => fire(TRIGGER.setAreaLesson, wire(sign), Math.round(price)),
   /** The area's own early pass price (20-2,000 step 20). It starts the area's own plan from the plan it has now. */
   setAreaPassEarly: (sign: Entity, price: number): void => fire(TRIGGER.setAreaPassEarly, wire(sign), Math.round(price)),

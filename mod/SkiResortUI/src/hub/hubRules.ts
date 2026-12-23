@@ -1052,15 +1052,31 @@ export const PRICE_STOPS: readonly number[] = Array.from({ length: PRICE_MAX / P
 /** The step and the lowest value of an area's own lesson price (C# SkiMoneyRules.LessonPriceStep). */
 export const LESSON_PRICE_STEP = 5;
 
-/** The most a lesson can cost at a lift ticket price: 3 tickets (C# SkiMoneyRules.LessonPriceMax). 0 with tickets off or unknown. */
-export function lessonPriceMax(ticket: number): number {
-  return typeof ticket === "number" && Number.isFinite(ticket) && ticket > 0 ? Math.round(3 * ticket) : 0;
+/** The most a lesson can cost, in default lesson prices (C# SkiMoneyRules.LessonPriceSpan). */
+export const LESSON_PRICE_SPAN = 2;
+
+/** The highest own lesson price at the area's default price (C# SkiMoneyRules.LessonPriceMax). 0 = no lessons or unknown. */
+export function lessonPriceMax(normal: number): number {
+  return typeof normal === "number" && Number.isFinite(normal) && normal > 0 ? LESSON_PRICE_SPAN * Math.round(normal) : 0;
 }
 
-/** The lesson slider's stops at a lift ticket price: one step to lessonPriceMax. At least two, so the dead slider still has a track. */
-export function lessonPriceStops(ticket: number): number[] {
-  const n = Math.max(2, Math.floor(lessonPriceMax(ticket) / LESSON_PRICE_STEP));
+/** The lesson slider's stops: one step to lessonPriceMax. At least two, so the dead slider still has a track. */
+export function lessonPriceStops(normal: number): number[] {
+  const n = Math.max(2, Math.floor(lessonPriceMax(normal) / LESSON_PRICE_STEP));
   return Array.from({ length: n }, (_, i) => (i + 1) * LESSON_PRICE_STEP);
+}
+
+/** Lesson demand, mirror of C# SkiMoneyRules.LessonFactor: (9 d - 4 p) / 5 d for the default price d, 0..1.2. Exactly 1 at the default
+ *  price, 0.2 at twice it. -1 = unknown. */
+export const LESSON_FACTOR_MAX = 1.2;
+export function lessonFactor(price: number, normal: number): number {
+  if (!(price >= 0) || !(normal >= 0) || !Number.isFinite(price) || !Number.isFinite(normal)) return -1;
+  if (price === 0 || normal === 0) return 0;
+  return Math.min(LESSON_FACTOR_MAX, Math.max(0, (9 * normal - 4 * price) / (5 * normal)));
+}
+export function lessonFactorPct(price: number, normal: number): number {
+  const f = lessonFactor(price, normal);
+  return f < 0 ? -1 : Math.round(f * 100);
 }
 
 /** The season pass price in money (C# SkiMoneyRules.PassPriceMin / Max / Step / Default), 100 stops. */

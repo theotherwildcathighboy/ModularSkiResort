@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="dc" viewBox="0 0 640 360" width="640" height="360" role="img" aria-labelledby="dc-lesson-demand-t dc-lesson-demand-d" style="width:100%;height:auto;max-width:640px">
+<title id="dc-lesson-demand-t">Ski lessons and lesson income, by lesson price (ticket 100)</title><desc id="dc-lesson-demand-d">Two lines, in percent of the default price. Lessons stay at 120 % while the price is low, read 100 percent at the default 150 and fall to 20 % at 300. Income rises to its peak just above the default price, then falls.</desc>
+<style>.dc{--bg:none;--tx:#1d2b44;--mu:#566a8a;--gr:#cbd8e5;--s1:#2e7d32;--s2:#2a63b8;--s3:#0e0e12;--s4:#b35a00;--ref:#8a9bb3}
+@media (prefers-color-scheme:dark){.dc{--tx:#f0fbff;--mu:#b9c9d8;--gr:#2a3753;--s1:#6fcf74;--s2:#6aa8ff;--s3:#d5dde6;--s4:#ffa42d;--ref:#56698a}}
+:root[data-theme='light'] .dc{--tx:#1d2b44;--mu:#566a8a;--gr:#cbd8e5;--s1:#2e7d32;--s2:#2a63b8;--s3:#0e0e12;--s4:#b35a00;--ref:#8a9bb3}
+:root[data-theme='dark'] .dc{--tx:#f0fbff;--mu:#b9c9d8;--gr:#2a3753;--s1:#6fcf74;--s2:#6aa8ff;--s3:#d5dde6;--s4:#ffa42d;--ref:#56698a}
+.dc text{fill:var(--tx);font:13px ui-sans-serif,system-ui,'Segoe UI',Roboto,Helvetica,Arial,sans-serif}
+.dc .mu{fill:var(--mu)}.dc .gr{stroke:var(--gr);stroke-width:1;fill:none}.dc .ax{stroke:var(--mu);stroke-width:1.5;fill:none}
+.dc .ref{stroke:var(--ref);stroke-width:1.5;stroke-dasharray:2 4;fill:none}
+.dc .ln{fill:none;stroke-width:3;stroke-linejoin:round;stroke-linecap:round}
+.dc .s1{stroke:var(--s1)}.dc .s2{stroke:var(--s2)}.dc .s3{stroke:var(--s3)}.dc .s4{stroke:var(--s4)}
+.dc .d2{stroke-dasharray:10 5}.dc .d3{stroke-dasharray:2 5}</style>
+<path class="gr" d="M58 306H620"/><text class="mu" x="50" y="310" text-anchor="end">0 %</text>
+<path class="gr" d="M58 256.4H620"/><text class="mu" x="50" y="260.4" text-anchor="end">25 %</text>
+<path class="gr" d="M58 206.8H620"/><text class="mu" x="50" y="210.8" text-anchor="end">50 %</text>
+<path class="gr" d="M58 157.2H620"/><text class="mu" x="50" y="161.2" text-anchor="end">75 %</text>
+<path class="gr" d="M58 107.6H620"/><text class="mu" x="50" y="111.6" text-anchor="end">100 %</text>
+<path class="gr" d="M58 58H620"/><text class="mu" x="50" y="62" text-anchor="end">125 %</text>
+<path class="gr" d="M58 58V306"/><text class="mu" x="58" y="324" text-anchor="middle">0</text>
+<path class="gr" d="M151.7 58V306"/><text class="mu" x="151.7" y="324" text-anchor="middle">50</text>
+<path class="gr" d="M245.3 58V306"/><text class="mu" x="245.3" y="324" text-anchor="middle">100</text>
+<path class="gr" d="M339 58V306"/><text class="mu" x="339" y="324" text-anchor="middle">150</text>
+<path class="gr" d="M432.7 58V306"/><text class="mu" x="432.7" y="324" text-anchor="middle">200</text>
+<path class="gr" d="M526.3 58V306"/><text class="mu" x="526.3" y="324" text-anchor="middle">250</text>
+<path class="gr" d="M620 58V306"/><text class="mu" x="620" y="324" text-anchor="middle">300</text>
+<path class="ax" d="M58 58V306H620"/>
+<path class="ref" d="M339 58V306"/><text class="mu" x="344" y="298">default 150</text>
+<path class="ln s1" d="M58 67.9L67.4 67.9L76.7 67.9L86.1 67.9L95.5 67.9L104.8 67.9L114.2 67.9L123.6 67.9L132.9 67.9L142.3 67.9L151.7 67.9L161 67.9L170.4 67.9L179.8 67.9L189.1 67.9L198.5 67.9L207.9 67.9L217.2 67.9L226.6 67.9L236 67.9L245.3 67.9L254.7 67.9L264.1 67.9L273.4 70.6L282.8 75.9L292.2 81.1L301.5 86.4L310.9 91.7L320.3 97L329.6 102.3L339 107.6L348.4 112.9L357.7 118.2L367.1 123.5L376.5 128.8L385.8 134.1L395.2 139.3L404.6 144.6L413.9 149.9L423.3 155.2L432.7 160.5L442 165.8L451.4 171.1L460.8 176.4L470.1 181.7L479.5 187L488.9 192.3L498.2 197.5L507.6 202.8L517 208.1L526.3 213.4L535.7 218.7L545.1 224L554.4 229.3L563.8 234.6L573.2 239.9L582.5 245.2L591.9 250.4L601.3 255.7L610.6 261L620 266.3"/>
+<path class="ln s2 d2" d="M58 306L67.4 298.1L76.7 290.1L86.1 282.2L95.5 274.3L104.8 266.3L114.2 258.4L123.6 250.4L132.9 242.5L142.3 234.6L151.7 226.6L161 218.7L170.4 210.8L179.8 202.8L189.1 194.9L198.5 187L207.9 179L217.2 171.1L226.6 163.2L236 155.2L245.3 147.3L254.7 139.3L264.1 131.4L273.4 125.5L282.8 121.9L292.2 118.6L301.5 115.7L310.9 113.2L320.3 111L329.6 109.1L339 107.6L348.4 106.5L357.7 105.7L367.1 105.2L376.5 105.1L385.8 105.4L395.2 106L404.6 107L413.9 108.3L423.3 110L432.7 112L442 114.4L451.4 117.1L460.8 120.2L470.1 123.6L479.5 127.4L488.9 131.6L498.2 136.1L507.6 140.9L517 146.1L526.3 151.7L535.7 157.6L545.1 163.9L554.4 170.5L563.8 177.4L573.2 184.8L582.5 192.4L591.9 200.5L601.3 208.8L610.6 217.6L620 226.6"/>
+<text class="mu" x="339" y="350" text-anchor="middle">Lesson price (lift ticket 100)</text>
+<text class="mu" transform="translate(14 182) rotate(-90)" text-anchor="middle">Against the default price</text>
+<path class="ln s1" d="M58 10h34"/><text x="100" y="14">Lessons taken</text>
+<path class="ln s2 d2" d="M58 26h34"/><text x="100" y="30">Lesson income</text>
+</svg>

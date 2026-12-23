@@ -73,5 +73,5 @@ is `SkiDayRules.DayKey`. The day sets live in the counter.
   - `PassPriceFromMultiplier(multiplier, ticket)` is only for the one-time Options migration (Mod.MigrateSettings). `PassPrice(multiplier,
     ticket)` and the `PassMultiplier*` constants stay for it and for the old tests.
   - hubRules.ts mirrors `PassFactor` as `passFactor`. test-hub-rules R3S.8 and MoneyBatch T15b use the same table.
-- Lessons: `LessonShare` / `LessonMultiplier` consts and clamps, `LessonPrice`, `AreaLessonPrice` (an area's own price, `SnapLessonPrice`, `LessonPriceMax`), `LessonRoll`, `LessonsTaken`, `LessonsPaid`.
+- Lessons: `LessonShare` / `LessonMultiplier` consts and clamps, `LessonPrice`, `AreaLessonPrice` (an area's own price, `SnapLessonPrice`, `LessonPriceMax`), `LessonFactor` (lesson demand), `LessonRoll`, `LessonsTaken`, `LessonsPaid`.
   Pre-season pass sale: `PresaleUniform`, `PresaleProbability`, `PresaleDecision`.

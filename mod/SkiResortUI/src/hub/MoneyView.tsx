@@ -659,7 +659,7 @@ function SignMoney({ row, l, city, build, feats, problems, samples, t }: {
         tolerance={l ? l.priceTolerance : -1} passPrice={l && l.passEarly > 0 ? l.passEarly : city.passPrice} passShare={city.passShare} mode={priceLineMode(row, l)} t={t} />
       <PassLine sign={row.sign} city={city} l={l} t={t} />
       {l && school !== "none" && school !== "unknown" && (
-        <LessonPrice sign={row.sign} own={l.lessonOwn} price={l.areaLesson} ticket={areaTicketOf(l, city)} t={t}>
+        <LessonPrice sign={row.sign} own={l.lessonOwn} price={l.areaLesson} normal={l.lessonDefault} t={t}>
           <UseDefault label={t(HUB_LOC.moneyUseDefaultLesson)} live={l.lessonOwn} onSelect={() => hubTriggers.setAreaUseDefault(row.sign, 3)} />
         </LessonPrice>
       )}

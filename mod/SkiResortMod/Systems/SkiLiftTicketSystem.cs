@@ -68,13 +68,13 @@ namespace SkiResortMod.Systems
         // fee), DestFee = what a person on one pays per counted day. The main thread fills both (BuildSlots).
         // PriceTolerance = the area's best lodge's tolerance for the party price check (SkiDaySystem.PriceToleranceOf, as the ski days).
         // Per-area prices (SkiLiftTicketSystem.Prices.cs AreaPriceOf, filled by BuildSlots): Ticket = the area's day ticket (0 =
-        // tickets off there), LessonPrice, SalePrice = its pass price now (0 = not on sale), PassDemand = the pass demand at it (value left),
+        // tickets off there), LessonPrice, LessonDemand = the lesson demand at it, SalePrice = its pass price now (0 = not on sale), PassDemand = the pass demand at it (value left),
         // AppliedPos = the area's last applied hourly sale window position this season (-1 none), OnDefault = the area's plan in force is the
         // Options default (it sells and honors pool passes).
         private struct TicketSlot
         {
             public Entity Sign; public byte RunStateKnown; public int OpenRuns; public byte SchoolActive; public double DestShare; public int DestFee; public int PriceTolerance;
-            public int Ticket, LessonPrice, SalePrice; public double PassDemand, AppliedPos; public byte OnDefault;
+            public int Ticket, LessonPrice, SalePrice; public double PassDemand, AppliedPos, LessonDemand; public byte OnDefault;
         }
         // Booked = the income booked as Leisure fees (FeeLine) instead of added to PlayerMoney (tickets, passes, lessons, lodge
         // spend). PassSold (0/1) and PassIncome = the pass this arrival bought (PassSeason = its season key). PassHolders = the people who
@@ -604,6 +604,7 @@ namespace SkiResortMod.Systems
                 PriceTolerance = m_SkiDay != null ? m_SkiDay.PriceToleranceOf(sign) : 0,
                 Ticket = ap.R.Ticket,
                 LessonPrice = ap.LessonPrice,
+                LessonDemand = ap.LessonDemand,
                 SalePrice = ap.SalePrice,
                 PassDemand = ap.Demand,
                 // a run of an earlier season says nothing about this one: no first-arrival sale until this season's first hourly run
@@ -1213,7 +1214,7 @@ namespace SkiResortMod.Systems
                 {
                     AreaPrice ap = pair.Value;
                     sb.Append(' ').Append(SkiLog.Ent(pair.Key)).Append(" ticket ").Append(ap.R.Ticket).Append(ap.R.OwnTicket != 0 ? " own" : " default")
-                      .Append(", lesson ").Append(ap.LessonPrice).Append(ap.LessonOwn ? " own" : " default")
+                      .Append(", lesson ").Append(ap.LessonPrice).Append(ap.LessonOwn ? " own" : " default").Append(" demand x").Append(ap.LessonDemand.ToString("0.###", CultureInfo.InvariantCulture))
                       .Append(", pass ").Append(PlanText(ap.R.Plan)).Append(ap.R.OnDefault != 0 ? " (default" : " (own").Append(ap.R.Locked != 0 ? ", locked)" : ")")
                       .Append(", now ").Append(ap.SalePrice).Append(" ").Append(ap.Phase).Append(", demand x").Append(ap.Demand.ToString("0.###", CultureInfo.InvariantCulture))
                       .Append(", value left ").Append(ap.ValueLeft.ToString("P0", CultureInfo.InvariantCulture)).Append(';');
@@ -1407,7 +1408,7 @@ namespace SkiResortMod.Systems
                                     EconomyUtils.AddResources(Resource.Money, -r.DestIncome, buffer);
                                     Book(ref r, ds.DestFee, destPaid);
                                     LessonsAndSpend(ref r, buffer, money - r.DestIncome, people, destPaid, q.SpendPerPerson,
-                                                    SlotSchool(q.Slot) && q.LessonDone == 0, q.Household, qs.LessonPrice);
+                                                    SlotSchool(q.Slot) && q.LessonDone == 0, q.Household, in qs);
                                 }
                                 r.DestPaid = destPaid;
                                 r.Unpaid = people - destPaid;
@@ -1431,7 +1432,7 @@ namespace SkiResortMod.Systems
                             // takes lessons and spends at the lodge from what is left (shopping, not the gate).
                             r.PassHolders = people;
                             LessonsAndSpend(ref r, buffer, money, people, people, q.SpendPerPerson,
-                                            SlotSchool(q.Slot) && q.LessonDone == 0, q.Household, qs.LessonPrice);
+                                            SlotSchool(q.Slot) && q.LessonDone == 0, q.Household, in qs);
                             Results[i] = r;
                             continue;
                         }
@@ -1443,7 +1444,7 @@ namespace SkiResortMod.Systems
                             Book(ref r, price, paid);
                             // The lessons of the people counted, then the lodge spend of the paying guests, each from what the ticket left.
                             LessonsAndSpend(ref r, buffer, money - r.Income, people, paid, q.SpendPerPerson,
-                                            SlotSchool(q.Slot) && q.LessonDone == 0, q.Household, qs.LessonPrice);
+                                            SlotSchool(q.Slot) && q.LessonDone == 0, q.Household, in qs);
                         }
                     }
                     r.Paid = paid;
@@ -1463,11 +1464,12 @@ namespace SkiResortMod.Systems
             /// - then the lodge spend of <paramref name="spendPeople"/> at <paramref name="spendPerPerson"/>.
             /// Both are booked like the ticket (Book).</summary>
             private void LessonsAndSpend(ref TicketResult r, DynamicBuffer<GameResources> buffer, int money,
-                                         int people, int spendPeople, int spendPerPerson, bool school, Entity household, int lessonPrice)
+                                         int people, int spendPeople, int spendPerPerson, bool school, Entity household, in TicketSlot slot)
             {
+                int lessonPrice = slot.LessonPrice;
                 if (school && LessonShare > 0 && lessonPrice > 0)
                 {
-                    int taken = SkiMoneyRules.LessonsTaken(people, household.Index, LessonDay, LessonShare);
+                    int taken = SkiMoneyRules.LessonsTaken(people, household.Index, LessonDay, LessonShare, slot.LessonDemand);
                     int lessons = SkiMoneyRules.LessonsPaid(taken, lessonPrice, money);
                     if (lessons > 0)
                     {
