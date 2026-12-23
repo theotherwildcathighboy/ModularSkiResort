@@ -1,0 +1,25 @@
+{
+  "sharedAssets": {
+    "SkiSnowShed08DeckPieceA_BaseColor.png": "../SkiSnowShed16DeckPieceA/SkiSnowShed16DeckPieceA_BaseColor.png",
+    "SkiSnowShed08DeckPieceA_ControlMask.png": "../SkiSnowShed16DeckPieceA/SkiSnowShed16DeckPieceA_ControlMask.png",
+    "SkiSnowShed08DeckPieceA_MaskMap.png": "../SkiSnowShed16DeckPieceA/SkiSnowShed16DeckPieceA_MaskMap.png",
+    "SkiSnowShed08DeckPieceA_Normal.png": "../SkiSnowShed16DeckPieceA/SkiSnowShed16DeckPieceA_Normal.png",
+    "SkiSnowShed08DeckPieceA_LOD1_BaseColor.png": "../SkiSnowShed16DeckPieceA/SkiSnowShed16DeckPieceA_BaseColor.png",
+    "SkiSnowShed08DeckPieceA_LOD1_ControlMask.png": "../SkiSnowShed16DeckPieceA/SkiSnowShed16DeckPieceA_ControlMask.png",
+    "SkiSnowShed08DeckPieceA_LOD1_MaskMap.png": "../SkiSnowShed16DeckPieceA/SkiSnowShed16DeckPieceA_MaskMap.png",
+    "SkiSnowShed08DeckPieceA_LOD1_Normal.png": "../SkiSnowShed16DeckPieceA/SkiSnowShed16DeckPieceA_Normal.png",
+    "SkiSnowShed08DeckPieceA_LOD2_BaseColor.png": "../SkiSnowShed16DeckPieceA/SkiSnowShed16DeckPieceA_BaseColor.png",
+    "SkiSnowShed08DeckPieceA_LOD2_ControlMask.png": "../SkiSnowShed16DeckPieceA/SkiSnowShed16DeckPieceA_ControlMask.png",
+    "SkiSnowShed08DeckPieceA_LOD2_MaskMap.png": "../SkiSnowShed16DeckPieceA/SkiSnowShed16DeckPieceA_MaskMap.png",
+    "SkiSnowShed08DeckPieceA_LOD2_Normal.png": "../SkiSnowShed16DeckPieceA/SkiSnowShed16DeckPieceA_Normal.png"
+  },
+  "LOD1": {
+    "mode": "Skip"
+  },
+  "LOD2": {
+    "mode": "Skip"
+  },
+  "Surface": {
+    "materialTemplate": "NetCompositionMeshLit"
+  }
+}

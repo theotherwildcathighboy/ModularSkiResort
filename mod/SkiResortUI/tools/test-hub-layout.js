@@ -1318,7 +1318,7 @@ for (const [h, tag, fs] of [[1080, "1080", 1], [2160, "2160", 1], [1080, "1080-f
     [`r114-02-signs-tile-tip-${tag}`, h, { scenario: ASH, view: 0, tab: "safety", hover: "Signs", fs }],
     [`r114-03-dock-north-american-${tag}`, h, { scenario: "r114 dock: signs, North American", view: 0, fs }],
     [`r114-04-dock-european-${tag}`, h, { scenario: "r114 dock: signs, European", view: 0, fs }],
-    [`r114-05-dock-rope-${tag}`, h, { scenario: "r114 dock: signs, rope line", view: 0, fs }],
+    [`r114-05-dock-rope-${tag}`, h, { scenario: "r25 dock: rope line", view: 0, fs }],
     [`r114-06-safety-no-signs-${tag}`, h, { scenario: "r114: signs not offered", view: 0, tab: "safety", fs }],
   );
 }

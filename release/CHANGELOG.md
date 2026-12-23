@@ -87,6 +87,7 @@ Notes...
 - Undo brings a deleted trail back with its snow and grooming. Splitting, cutting and joining trails keeps the snow where it lies.
 
 **Hub:**
+- The Fence tile now also draws a rope line: an orange rope with pennants on bamboo poles. It replaces the 12 m rope among the signs, and ropes you already placed stay.
 - The snow report shows how hard it snows right now.
 - The Today page keeps the same rows all day. Until now, lessons and lunches appeared only after the first one.
 - A closed lift now says why in the Lifts view, and when it opens after avalanche control. "Capacity, running lifts" no longer counts lifts that are closed for the night.

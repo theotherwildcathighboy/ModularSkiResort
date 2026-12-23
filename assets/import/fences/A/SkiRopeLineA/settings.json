@@ -1,0 +1,14 @@
+{
+  "sharedAssets": {
+    "SkiRopeLineA_LOD1_BaseColor.png": "SkiRopeLineA_BaseColor.png",
+    "SkiRopeLineA_LOD1_ControlMask.png": "SkiRopeLineA_ControlMask.png",
+    "SkiRopeLineA_LOD1_MaskMap.png": "SkiRopeLineA_MaskMap.png",
+    "SkiRopeLineA_LOD1_Normal.png": "SkiRopeLineA_Normal.png"
+  },
+  "LOD1": {
+    "mode": "Skip"
+  },
+  "Surface": {
+    "materialTemplate": "Curved"
+  }
+}

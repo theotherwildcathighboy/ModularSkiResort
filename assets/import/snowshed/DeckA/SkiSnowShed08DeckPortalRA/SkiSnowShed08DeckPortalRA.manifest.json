@@ -1,0 +1,49 @@
+{
+  "name": "SkiSnowShed08DeckPortalRA",
+  "written_utc": "2026-12-23T18:12:29Z",
+  "blender": "5.3.1",
+  "files": {
+    "SkiSnowShed08DeckPortalRA.fbx": {
+      "bytes": 22220,
+      "sha1": "4dc4a82f9c25e400236810f28c3e603c92447b17"
+    },
+    "settings.json": {
+      "bytes": 487,
+      "sha1": "f0edc31945f85796cedb2e35a7d629b88d4be758"
+    }
+  },
+  "generator": "assets/blender/snow_shed_net.py",
+  "args": [
+    "--deck",
+    "--export",
+    "../import/snowshed/DeckA"
+  ],
+  "maps": "placeholders (512 px) of SkiSnowShed16DeckPieceA; the game draws SkiSnowShed16PieceC",
+  "class": "08",
+  "part": "DeckPortalR",
+  "tris": [
+    150
+  ],
+  "cap": 250,
+  "parts_faces": {
+    "pier": 20,
+    "lintel": 8,
+    "end": 15,
+    "sleeve": 26,
+    "cover": 6
+  },
+  "game_bounds_m": {
+    "x": [
+      -5.6,
+      5.3
+    ],
+    "y": [
+      -2.7,
+      10.62
+    ],
+    "z": [
+      -1.5,
+      -0.0
+    ]
+  }
+}

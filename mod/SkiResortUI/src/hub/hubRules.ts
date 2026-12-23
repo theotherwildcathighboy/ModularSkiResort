@@ -625,10 +625,20 @@ export function familiesWithTiles(visible: ReadonlySet<string>, meta: readonly P
  *  running shed, else the last shed started (hubState.shedLast$), else the 16 m shed, else the first one sent. Null when none is sent. */
 export const SHED_DEFAULT = "snowShed16";
 export function shedTileId(ids: readonly string[], activeId: string | null, last: string | null): string | null {
+  return oneTileId(ids, activeId, last, SHED_DEFAULT);
+}
+
+/** The same for the fences: the safety net and the rope line draw as ONE Safety tile, the dock's Type row switches (hubState.fenceLast$). */
+export const FENCE_DEFAULT = "safetyFence";
+export function fenceTileId(ids: readonly string[], activeId: string | null, last: string | null): string | null {
+  return oneTileId(ids, activeId, last, FENCE_DEFAULT);
+}
+
+function oneTileId(ids: readonly string[], activeId: string | null, last: string | null, first: string): string | null {
   if (ids.length === 0) return null;
   if (activeId && ids.indexOf(activeId) >= 0) return activeId;
   if (last && ids.indexOf(last) >= 0) return last;
-  return ids.indexOf(SHED_DEFAULT) >= 0 ? SHED_DEFAULT : ids[0];
+  return ids.indexOf(first) >= 0 ? first : ids[0];
 }
 
 /** The lift type the Lifts tiles stand for. The type of the lit lift item, else the type last started

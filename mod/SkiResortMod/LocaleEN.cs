@@ -309,6 +309,13 @@ namespace SkiResortMod
                 { "Assets.DESCRIPTION[SkiNetPost]", "The safety net fence's end post. The fence places it by itself." },
                 { "Assets.NAME[SkiSafetyFenceLane]", "Safety Net Fence Lane (part of the fence)" },
                 { "Assets.DESCRIPTION[SkiSafetyFenceLane]", "The netting the safety net fence draws between its posts." },
+                // NAME / DESCRIPTION of SkiRopeLine equal the staged SkiRopeLine_en-US.loc the same way
+                { "Assets.NAME[SkiRopeLine]", "Rope Line" },
+                { "Assets.DESCRIPTION[SkiRopeLine]", "Orange rope with pennants on bamboo poles. Purely decorative." },
+                { "Assets.NAME[SkiRopePost]", "Rope Line Pole" },
+                { "Assets.DESCRIPTION[SkiRopePost]", "The rope line's end pole. The line places it by itself." },
+                { "Assets.NAME[SkiRopeLineLane]", "Rope Line Lane (part of the line)" },
+                { "Assets.DESCRIPTION[SkiRopeLineLane]", "The rope and pennants the line draws between its poles." },
 
                 // --- Snow sheds (one net per width class; the hub's Build strip is their only menu) --------------------------------
                 { "Assets.NAME[SkiSnowShed08]", "Snow Shed: Path or Track (8 m)" },
@@ -2206,6 +2213,8 @@ namespace SkiResortMod
                 { "SkiResort.Hub.BUILD_LABEL[Lodge]", "Lodge" },
                 { "SkiResort.Hub.BUILD_LABEL[School]", "School" },
                 { "SkiResort.Hub.BUILD_LABEL[Depot]", "Bus depot" },
+                { "SkiResort.Hub.BUILD_LABEL[SafetyNet]", "Safety net" },
+                { "SkiResort.Hub.BUILD_LABEL[RopeLine]", "Rope line" },
                 { "SkiResort.Hub.BUILD_LABEL[PatrolHut]", "Patrol hut" },
                 { "SkiResort.Hub.BUILD_LABEL[PatrolHQ]", "Patrol HQ" },
                 { "SkiResort.Hub.BUILD_LABEL[GroomingShed]", "Grooming shed" },
