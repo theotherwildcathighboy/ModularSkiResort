@@ -268,6 +268,8 @@ namespace SkiResortMod.Systems
             public byte OnDefault;
             public int LiftPeople;   // the lift term in skiers a day (SkiDaySystem.LiftPeopleOf), -1 = ungated
             public double RushPowder;   // Powder when it is at the powder mark, else 0 (RushFactor reads it: 0 = no rush)
+            public int FreeRoom;        // the full-day room minus last month's tourist guests, 0 = not known yet (SkiDayRules.Draw)
+            public int ResidentsSent;   // residents sent here since midnight (SkiDayRules.ResidentsLeft)
             public byte CutOff;         // 1 = avalanche debris on the sign's or a base station's road (SkiHazardSystem.CutOffArea)
         }
 
@@ -318,6 +320,9 @@ namespace SkiResortMod.Systems
             // among them, and their chances with the rush and without it (the rush's share of the claims: SkiDays [rush]).
             public int RushDecisions, RushClaims;
             public double RushChanceSum, RushBaseSum;
+            // The draw of this pass (SkiDayRules.Draw) and how many more residents it may send today (int.MaxValue without a draw).
+            public double Draw;
+            public int ResidentsLeft;
         }
 
         /// <summary>ResolveJob's per-area outcome counters (one extra row for orphans).</summary>
@@ -1867,9 +1872,14 @@ namespace SkiResortMod.Systems
                 hillLodges.Dispose();
 
                 bool anyOpen = false;
+                // The city's half of the draw, once per pass. Without the economy or the population it is a town's (draw 1).
+                int letThrough = LiveKnown != 0 && Populations.TryGetComponent(PopulationEntity, out Game.City.Population city)
+                    ? SkiDayRules.LetThroughPct(city.m_Population, Economy.m_TrafficReduction)
+                    : SkiDayRules.DrawLetThroughMax;
                 for (int a = 0; a < areaCount; a++)
                 {
                     AreaJob aj = Areas[a];
+                    double draw = SkiDayRules.Draw(letThrough, aj.FreeRoom);
                     // Targets = passing Base-road lodges and passing bus depots. Capacity and tolerance = passing lodges (every one holds
                     // skiers. A depot's Capacity and PriceTolerance are 0, so it adds to neither: capacity stays min(runs, hill lodges)).
                     int target = 0, tolerance = 0, claimable = 0;
@@ -1929,6 +1939,8 @@ namespace SkiResortMod.Systems
                         ParkingPeople = parkingPeople,
                         LiftPeople = aj.LiftPeople,
                         ParkingFull = (byte)(parkingPeople >= 0 && parkingPeople <= act ? 1 : 0),
+                        Draw = draw,
+                        ResidentsLeft = SkiDayRules.ResidentsLeft(draw, aj.FreeRoom, aj.ResidentsSent),
                     };
                     if (state == SkiDayRules.AreaState.Open)
                         anyOpen = true;
@@ -2127,6 +2139,8 @@ namespace SkiResortMod.Systems
                         continue;
                     if ((who == SkiDayRules.GuestKind.Resident ? Knobs.LocalsPct : Knobs.TouristsPct) <= 0)
                         continue;   // a knob at 0 turns its kind off
+                    if (who == SkiDayRules.GuestKind.Resident && co.ResidentsLeft <= 0)
+                        continue;   // the draw has sent as many residents as the hill has room for today
                     if (tourist && th.m_LeavingTime != 0 && th.m_LeavingTime <= co.ClosingFrame)
                     {
                         leaving = true;   // a Tourism Overhaul stay that ends before closing
@@ -2195,6 +2209,11 @@ namespace SkiResortMod.Systems
                     p = SkiDayRules.WithTilt(p, TiltOf(who, aj));   // exactly p with the tilt off (and for tourists)
                     double p0 = p;   // the rush's base: the chance with the tilt, without the rush (SkiDays [rush] measures the rush alone)
                     p = SkiDayRules.WithRush(p, RushOf(who, aj));   // exactly p with the rush off
+                    if (who == SkiDayRules.GuestKind.Resident)
+                    {
+                        p = SkiDayRules.WithDraw(p, co.Draw);   // last of all: exactly p with a draw of 1
+                        p0 = SkiDayRules.WithDraw(p0, co.Draw);
+                    }
                     if (!SkiDayRules.IsBetter(p, d, aj.SignRef, bestP, bestD, bestSign))
                         continue;
                     bestP0 = p0;
@@ -2314,6 +2333,10 @@ namespace SkiResortMod.Systems
                     won.PoolTourists++;
                     won.SentTourists++;
                 }
+                else
+                {
+                    won.ResidentsLeft--;
+                }
                 won.Sent++;
                 if (bestCls == (byte)SkiDayRules.TravelClass.Walk)
                     won.SentWalk++;
@@ -2386,10 +2409,11 @@ namespace SkiResortMod.Systems
                 SkiDayRules.Fit fit = SkiDayRules.FitVerdict(Now, vanillaDeadline, closingFrame, hours, TripKnobs.StayHours);
                 MeasureWrite.Bump(Measure, a * CM.Count + (fit == SkiDayRules.Fit.NoTimeBeforeOwnDeadline ? CM.TooLateOwn : CM.TooLateClosing) + (int)cls);
                 ClaimOut co = Out[a];
-                co.TooLateChanceSum += SkiDayRules.WithRush(SkiDayRules.WithTilt(
+                double p = SkiDayRules.WithRush(SkiDayRules.WithTilt(
                     SkiDayRules.Chance(who, aj.Attraction, d / 1000.0, aj.OpenShare, aj.Powder, aj.Ticket,
                                        co.PriceTolerance, aj.SchoolFactor, SkiDayRules.Confidence(cls, t), Knobs, passHolder, aj.GroomFactor, aj.Worth), TiltOf(who, aj)),
                     RushOf(who, aj));
+                co.TooLateChanceSum += who == SkiDayRules.GuestKind.Resident ? SkiDayRules.WithDraw(p, co.Draw) : p;
                 Out[a] = co;
             }
 

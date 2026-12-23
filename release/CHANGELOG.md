@@ -74,6 +74,7 @@ Notes...
 
 **Guests on the way:**
 - Fewer guests set out for a ski day they cannot reach in time. The mod now learns how long trips really take in your city, also from guests who arrive late or give up.
+- In a large city, more residents come to a ski area with a lot of room. Trails, lifts and lodges together make the room. A small hill, and any ski area in a town, keeps its guests as before.
 
 **Prices and passes:**
 - A better resort can now charge more. From an attraction of 100 up, guests accept higher ticket prices, the highest at 200. The lift ticket now goes up to 400, before it was 200.

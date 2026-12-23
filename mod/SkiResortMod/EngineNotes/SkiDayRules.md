@@ -26,6 +26,21 @@ Old signatures stay bit-identical to the new one called with today's arguments (
   school is active with a counted green run or cat track, Result.SchoolRunCounted) outside the cap like W and P. Tourists ignore it. The old signature =
   `(..., price, 0, 1.0, ...)`.
 
+## The draw
+
+The game thins out leisure in a large city for its traffic (CitizenBehaviorSystem.cs:528, `LetThroughPct`). Up to about 15,600 people it
+keeps 80 percent of the tries. At 286,700 it keeps 19 percent. So the ski days of a large city hardly grow with it. The chance also never read the size of
+the hill: room only stops guests.
+
+`Draw` = min(80 / let through, free room / 300), at least 1. It multiplies a resident's chance, after every other factor (`WithDraw`).
+
+- Free room = `FullDayRoom` (everything open, no parking) minus the tourist guests of last month.
+- Exactly 1 in a town that keeps its 80 percent. Also at a hill with room for 360 guests or fewer (one lift and an A-frame).
+- A chance it raises ends at 80 percent. A draw of 1 returns the same double.
+- Above 1, `ResidentsLeft` stops the residents of a day at the free room. The room at once (`HasRoom`) still counts on top.
+- Tourists have no draw. The game does not thin them out.
+- The constants are `DrawLetThroughMax`, `DrawRoomStep`, `DrawMinRoom` and `DrawChanceTop`, all in `SkiDayRules`.
+
 ## Trip model
 
 `ClassTrack` keeps an arrivals-only speed and a second all-outcomes speed (`LearnSpeedAll`, `SpeedBound`, `LearnSpeedBound` with its

@@ -76,6 +76,11 @@ namespace SkiResortMod.Systems
         public const double LodgeSkiersPerDay = SkiCatalog.AFrameLodge.SkiersPerDay, PowderCapacityBoost = 0.25;   // Catalog const alias of the A-frame lodge's capacity
         public const int MaxCapacityPeople = 1000000;                // guard
         public const float SlopesideMaxM = 800f;
+        // The draw (Draw, WithDraw, ResidentsLeft): how much more often residents of a large city choose a ski day at a hill with room.
+        public const int DrawLetThroughMax = 80;       // CitizenBehaviorSystem.kMinLeisurePossibility: percent of leisure tries a small town keeps
+        public const int DrawRoomStep = 300;           // guests of free room per x1 of draw
+        public const int DrawMinRoom = 360;            // up to this much room (one lift and an A-frame) the draw stays 1
+        public const double DrawChanceTop = 0.8;       // a chance raised by the draw ends here
         // The settings' numbers:
         public const int LocalsPctDefault = 25, LocalsPctMin = 0, LocalsPctMax = 50;
         public const int TouristsPctDefault = 50, TouristsPctMin = 0, TouristsPctMax = 100;
@@ -789,6 +794,36 @@ namespace SkiResortMod.Systems
             double p = ChanceAt(who, attraction, distanceKm, openShare, powder, ticketPrice, priceTolerance, schoolFactor, confidence, knobs, passHolder, worth);
             return groomFactor >= 0.0 && groomFactor < 1.0 ? p * groomFactor : p;
         }
+
+        /// <summary>The percent of leisure tries the game lets through in a city of this size, its own rule
+        /// (CitizenBehaviorSystem.cs:528): min(80, round(200 / root(trafficReduction x population))). 80 up to about 15,600 people, 19 at
+        /// 286,700. At least 1 here.</summary>
+        public static int LetThroughPct(int population, float trafficReduction)
+        {
+            float root = math.sqrt(math.max(0f, trafficReduction) * math.max(0, population));
+            return math.clamp((int)math.round(200f / math.max(1f, root)), 1, DrawLetThroughMax);
+        }
+
+        /// <summary>The draw: min(80 / let through, free room / DrawRoomStep), at least 1. The first part gives back what the game thins out in a
+        /// large city, the second lets a hill have it only as far as it has room. Exactly 1 in a town that keeps its 80 percent, and at a hill
+        /// with room for DrawMinRoom guests or fewer. <paramref name="freeRoom"/> = the room of a full day with everything open
+        /// (FullDayRoom) minus last month's tourist guests, 0 = not known.</summary>
+        public static double Draw(int letThroughPct, int freeRoom)
+        {
+            if (freeRoom <= DrawMinRoom || letThroughPct <= 0 || letThroughPct >= DrawLetThroughMax)
+                return 1.0;
+            return math.max(1.0, math.min(DrawLetThroughMax / (double)letThroughPct, freeRoom / (double)DrawRoomStep));
+        }
+
+        /// <summary>A resident's chance with the draw, the last factor of all: chance x draw, no higher than DrawChanceTop and never below the
+        /// chance without it. A draw of 1 or less returns <paramref name="chance"/> unchanged (the same double).</summary>
+        public static double WithDraw(double chance, double draw)
+            => draw > 1.0 ? math.max(chance, math.min(DrawChanceTop, chance * draw)) : chance;
+
+        /// <summary>How many more residents may be sent today where the draw is above 1: the free room minus those sent since midnight. So one
+        /// city never sends more than the hill's free room in a day. int.MaxValue at a draw of 1 (no top, as before).</summary>
+        public static int ResidentsLeft(double draw, int freeRoom, int residentsSentToday)
+            => draw > 1.0 ? math.max(0, freeRoom - math.max(0, residentsSentToday)) : int.MaxValue;
 
         /// <summary>Best area: false unless p &gt; 0. Higher p wins (no best yet = 0). A tie goes to the shorter distance, then the lower
         /// sign (EntityRef.CompareTo: Index, then Version).</summary>

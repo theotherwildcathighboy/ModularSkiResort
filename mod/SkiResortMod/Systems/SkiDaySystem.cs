@@ -196,6 +196,7 @@ namespace SkiResortMod.Systems
         // (aligned with m_SiteRuns) the span (start, count) in m_SiteRingPoints, count 0 for an area run.
         private NativeList<int2> m_SiteRunRings;
         private NativeList<float2> m_SiteRingPoints;
+        private NativeList<float2> m_RoomTargets;   // RoomPass: TryCopyPresaleInputs' target positions (not read)
         private SkiRunCatalogSystem m_Catalog;
         private NativeList<SkiDayRules.ClassTrack> m_Tracks;   // RW in ResolveJob, RO in ClaimJob
         private NativeList<ClaimOut> m_ClaimOut;
@@ -932,6 +933,7 @@ namespace SkiResortMod.Systems
             m_SiteStations = new NativeList<Entity>(16, Allocator.Persistent);
             m_SiteRunRings = new NativeList<int2>(32, Allocator.Persistent);
             m_SiteRingPoints = new NativeList<float2>(64, Allocator.Persistent);
+            m_RoomTargets = new NativeList<float2>(8, Allocator.Persistent);
             m_Tracks = new NativeList<SkiDayRules.ClassTrack>(12, Allocator.Persistent);
             m_ClaimOut = new NativeList<ClaimOut>(4, Allocator.Persistent);
             m_ResolveOut = new NativeList<ResolveOut>(5, Allocator.Persistent);
@@ -1001,6 +1003,7 @@ namespace SkiResortMod.Systems
             if (m_SiteStations.IsCreated) m_SiteStations.Dispose();
             if (m_SiteRunRings.IsCreated) m_SiteRunRings.Dispose();
             if (m_SiteRingPoints.IsCreated) m_SiteRingPoints.Dispose();
+            if (m_RoomTargets.IsCreated) m_RoomTargets.Dispose();
             if (m_Tracks.IsCreated) m_Tracks.Dispose();
             if (m_ClaimOut.IsCreated) m_ClaimOut.Dispose();
             if (m_ResolveOut.IsCreated) m_ResolveOut.Dispose();
@@ -1625,6 +1628,7 @@ namespace SkiResortMod.Systems
                         mem.Tracks[c] = m_Tracks[ti];
                 }
                 TripDay(mem, a, sign);
+                RoomPass(mem, a, sign, co);
                 SkiDayRules.ClassTrack car = mem.Tracks[(int)SkiDayRules.TravelClass.Car];
                 bool cannot = SkiDayRules.UpdateCannotReach(ref car);
                 mem.Tracks[(int)SkiDayRules.TravelClass.Car] = car;
@@ -1776,10 +1780,48 @@ namespace SkiResortMod.Systems
                         m_Tracks[ti] = t;
                 }
                 Array.Clear(mem.RefusedForTime, 0, 3);
+                mem.ResidentsSent = 0;
             }
             int row = a * CM.Count;
             for (int c = 0; c < 3 && row + CM.Count <= m_ClaimMeasure.Length; c++)
                 mem.RefusedForTime[c] += m_ClaimMeasure[row + CM.TooLateClosing + c] + m_ClaimMeasure[row + CM.TooLateOwn + c];
+        }
+
+        /// <summary>The hill's half of the draw (SkiDayRules.Draw), for the next pass: the residents sent today, and once per snapshot the free
+        /// room = the room the season passes are limited by (TryCopyPresaleInputs) minus the tourist guests of the closed month before this
+        /// one, read from the area's saved history. Main thread, the pass is complete, after TripDay (it starts the day's count).</summary>
+        private void RoomPass(AreaMemory mem, int a, Entity sign, in ClaimOut co)
+        {
+            mem.Draw = co.Draw;
+            mem.ResidentsSent += co.Sent - co.SentTourists;
+            if (mem.RoomDue)
+            {
+                PresaleCopy copy = TryCopyPresaleInputs(sign, m_RoomTargets, out SkiDayPresaleInputs inputs);
+                if (copy != PresaleCopy.NotReady)
+                {
+                    mem.RoomDue = false;
+                    mem.FreeRoom = copy == PresaleCopy.Ready ? Math.Max(0, inputs.Room - TouristsLastMonth(sign)) : 0;
+                }
+            }
+            AreaJob aj = m_Areas[a];
+            aj.FreeRoom = mem.FreeRoom;
+            aj.ResidentsSent = mem.ResidentsSent;
+            m_Areas[a] = aj;
+        }
+
+        /// <summary>The tourist guests of the last closed month at <paramref name="sign"/>, 0 when its history has none.</summary>
+        private int TouristsLastMonth(Entity sign)
+        {
+            if (!EntityManager.HasBuffer<SkiResortHistoryMonth>(sign))
+                return 0;
+            DynamicBuffer<SkiResortHistoryMonth> months = EntityManager.GetBuffer<SkiResortHistoryMonth>(sign, true);
+            int now = SkiMoneyRules.MonthKey(m_Time.year, m_Time.normalizedDate);
+            for (int i = months.Length - 1; i >= 0 && months[i].m_MonthKey >= now - 1; i--)
+            {
+                if (HubRules.IsSavedLastMonth(months[i].m_MonthKey, months[i].IsGap, now))
+                    return Math.Max(0, months[i].m_Tourists);
+            }
+            return 0;
         }
 
         private void AddMeasure(AreaMemory mem, int a)
@@ -2225,7 +2267,7 @@ namespace SkiResortMod.Systems
                   Invariant($"{car.SpeedKmPerHour:F2})")
                 : Invariant($"car speed {fit:F2} km per game hour (arrivals only, used by the fit check; with late arrivals and upper bounds ") +
                   Invariant($"{car.SpeedAllKmPerHour:F2})");
-            return Invariant($"pool {m.Pool} (locals {m.Pool - m.PoolTourists}, tourists {m.PoolTourists}); sent {m.Sent} (walk {m.SentWalk}, car {m.SentCar}, ") +
+            return Invariant($"draw x{mem.Draw:F2} (free room {mem.FreeRoom}); pool {m.Pool} (locals {m.Pool - m.PoolTourists}, tourists {m.PoolTourists}); sent {m.Sent} (walk {m.SentWalk}, car {m.SentCar}, ") +
                    Invariant($"no car {m.SentNoCar}; tourists {m.SentTourists}); arrived {m.Arrived} (tourists {m.ArrivedTourists}); failed ") +
                    Invariant($"{m.Gone + m.Retargeted + m.Expired} (gone {m.Gone}, retargeted {m.Retargeted}, expired {m.Expired}); mean trip h walk ") +
                    Mean(m.HoursWalk, m.ArrivedWalk) + " car " + Mean(m.HoursCar, m.ArrivedCar) + " no car " + Mean(m.HoursNoCar, m.ArrivedNoCar) +
@@ -3724,7 +3766,10 @@ namespace SkiResortMod.Systems
                     // the powder rush input (NaN = unknown = no rush): the morning's highest powder at the mark since 05:00 (SkiDayRules.RushLatch)
                     RushPowder = mem.RushLatch = SkiDayRules.RushLatch(mem.RushLatch, powder, m_Time.normalizedTime * 24.0),
                     CutOff = (byte)(SkiHazardSystem.CutOffArea(sign) ? 1 : 0),   // debris on its road
+                    FreeRoom = mem.FreeRoom,
+                    ResidentsSent = mem.ResidentsSent,
                 });
+                mem.RoomDue = true;   // worked out again once the pass on this snapshot is back (RoomPass)
                 for (int c = 0; c < 3; c++)
                     m_Tracks.Add(mem.Tracks[c]);
                 m_AreaInfo.Add(new AreaInfo { SnowHours = snowHours, TopKnown = topKnown, TopM = topKnown ? r.TopM : 0.0 });
@@ -5193,6 +5238,10 @@ namespace SkiResortMod.Systems
             // the game day of the last MorningSpeed, and that day's decisions refused for time per class (memory only)
             public int TripDay = SkiDayRules.NoMonth;
             public readonly int[] RefusedForTime = new int[3];
+            // the draw's inputs (RoomPass, memory only) and the last pass's draw
+            public bool RoomDue;
+            public int FreeRoom, ResidentsSent;
+            public double Draw = 1.0;
             public SkiDayMonth This = SkiDayMonth.Empty(), Last = SkiDayMonth.Empty();
             public bool FirstClaimLogged, FirstArrivalLogged, LodgesLogged;
             public byte StateKey; // the `[area]` line's last key (SkiDayRules.LogKey…, None = nothing written yet)

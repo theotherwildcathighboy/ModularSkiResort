@@ -64,6 +64,7 @@ namespace ResortBatch
             OnArrival();
             MeasureCore();
             Learning();
+            DrawRules();
             TripSystems();
             CatalogPhaseB();
             ReachCauses();
@@ -2065,6 +2066,54 @@ namespace ResortBatch
             for (int i = 0; i < 20; i++)
                 Rules.LearnSpeedAll(ref t, TC.Car, M, Now, At(1.0), k);
             Check(Rules.FitSpeed(t, k) > 2.1, w + " W15", $"better traffic, arrivals after 1 h: {R(Rules.FitSpeed(t, k))}, expected near 2.21");
+        }
+
+        /// <summary>The draw: a large city gives a hill with room more of its residents, a town and a small hill keep every number.</summary>
+        private static void DrawRules()
+        {
+            const string w = "skiday draw";
+            const float Tr = 0.0004f;   // EconomyParameterData.m_TrafficReduction
+            Check(Rules.LetThroughPct(286700, Tr) == 19 && Rules.LetThroughPct(100000, Tr) == 32 && Rules.LetThroughPct(15600, Tr) == 80 &&
+                  Rules.LetThroughPct(0, Tr) == 80 && Rules.LetThroughPct(-5, Tr) == 80 && Rules.LetThroughPct(int.MaxValue, 1f) == 1, w,
+                  $"let through: 286,700 people {Rules.LetThroughPct(286700, Tr)} (19), 100,000 {Rules.LetThroughPct(100000, Tr)} (32), 15,600 {Rules.LetThroughPct(15600, Tr)} (80)");
+            int low = 0;
+            for (int p = 0; p <= 15600; p += 13)
+                low += Rules.LetThroughPct(p, Tr) == 80 ? 0 : 1;
+            Check(low == 0, w, $"every town up to 15,600 people keeps 80 percent: {low} do not");
+
+            Check(Near(Rules.Draw(19, 1123), 1123 / 300.0, 1e-12) && Near(Rules.Draw(19, 5000), 80 / 19.0, 1e-12) && Near(Rules.Draw(32, 1123), 2.5, 1e-12), w,
+                  $"Old Tappan {R(Rules.Draw(19, 1123))} (room 1,123 binds), a huge hill {R(Rules.Draw(19, 5000))} (the city binds), 100,000 people {R(Rules.Draw(32, 1123))}");
+            Check(Rules.Draw(80, 100000) == 1.0 && Rules.Draw(19, 360) == 1.0 && Rules.Draw(19, 0) == 1.0 && Rules.Draw(19, -10) == 1.0 && Rules.Draw(0, 1123) == 1.0, w,
+                  "exactly 1 in a town, at room for 360 or fewer, and when nothing is known");
+            double last = 0.0;
+            bool up = true;
+            for (int room = 0; room <= 3000; room += 5)
+            {
+                double d = Rules.Draw(19, room);
+                up &= d >= last && d >= 1.0;
+                last = d;
+            }
+            Check(up, w, "more room never draws fewer");
+
+            int changed = 0, lower = 0, over = 0;
+            for (int i = 0; i <= 1000; i++)
+            {
+                double c = i / 1000.0, with = Rules.WithDraw(c, 3.7);
+                changed += BitConverter.DoubleToInt64Bits(Rules.WithDraw(c, 1.0)) == BitConverter.DoubleToInt64Bits(c) ? 0 : 1;
+                lower += with < c ? 1 : 0;
+                over += with > Math.Max(c, 0.8) ? 1 : 0;
+            }
+            Check(changed == 0 && lower == 0 && over == 0, w, $"a draw of 1 keeps the chance bit for bit ({changed} differ); with 3.7 none is lower ({lower}) and none above 0.8 ({over})");
+            Check(Near(Rules.WithDraw(0.1, 3.7), 0.37, 1e-12) && Rules.WithDraw(0.3, 3.7) == 0.8 && Rules.WithDraw(0.9, 3.7) == 0.9 && Rules.WithDraw(0.0, 3.7) == 0.0 &&
+                  Rules.WithDraw(0.2, 0.0) == 0.2 && Rules.WithDraw(0.2, double.NaN) == 0.2, w, "0.1 to 0.37, 0.3 to 0.8, 0.9 stays, a draw that is no number does nothing");
+
+            // The top: a million decisions, all of them hits, send no more residents than the free room.
+            int sent = 0;
+            for (int n = 0; n < 1000000; n++)
+                if (Rules.ResidentsLeft(3.7, 1123, sent) > 0)
+                    sent++;
+            Check(sent == 1123, w, $"residents sent in one day at the top: {sent}, expected the free room 1,123");
+            Check(Rules.ResidentsLeft(1.0, 0, 5000) == int.MaxValue && Rules.ResidentsLeft(3.7, 1123, 2000) == 0, w, "no top at a draw of 1, none left past it");
         }
 
         /// <summary>SkiTripSystems rows (literal oracles).</summary>

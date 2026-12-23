@@ -53,6 +53,12 @@ These claim states are no ski day any more. 2 and 4 exist for measurement only (
 
 None of these states is ever on the way, on site, in `ActiveNow` or in a view. A late arrival feeds the all-outcomes speed, which the fit check reads, and never the confidence.
 
+## The draw
+
+`RoomPass` works out the free room on the main thread, once per snapshot. It reads `TryCopyPresaleInputs` (the room behind the season pass
+limit) and the area's saved history. It also counts the residents sent since midnight. Both go into `AreaJob`. `ClaimJob` reads the population
+once per pass and works out the draw per area in step A. Nothing is read per citizen for it. A load starts the count of the day at 0.
+
 ## Month and views
 
 Each area has a This and a Last month (`SkiDayRules.MonthFlags`, the ledger's rules). A rolled month with fewer than 95 % of its frames

@@ -45,6 +45,8 @@ namespace SkiTestBridge
                 ["lastMonth"] = MarketDay(days, mem, "Last"),
                 ["thisMonth"] = MarketDay(days, mem, "This"),
                 ["trips"] = trips,
+                ["draw"] = MarketToken(MarketField(mem, "Draw")),           // the factor on the residents' chance, null on a build without it
+                ["freeRoom"] = MarketToken(MarketField(mem, "FreeRoom")),
                 ["ledgerCheck"] = MarketToken(MarketField(days, "m_LastLedgerCheck")),   // arrivals against counted guests, about 15 minutes after the roll
             };
         }
