@@ -18,7 +18,7 @@ namespace ResortBatch
 {
     public static class DaylightTests
     {
-        private const string Dir = "mod/SkiResortMod/Systems";
+        internal const string Dir = "mod/SkiResortMod/Systems";
         private const double Minute = 1.0 / 60.0;
         private static Func<bool, string, string, bool> s_Check;
 

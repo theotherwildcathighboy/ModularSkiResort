@@ -17,6 +17,12 @@ A trail is cut into segments of `SkiTrail.m_StepCm` (10 m) of arc, in skiing dir
 - **The limits** of the grooming sheds and pump houses. `SkiOperationsSystem` sets them before each pass. The defaults limit nothing.
   With `GroomLimited`, tonight's pass covers the window `GroomFromM` to `GroomToM` only. `GunShare` is the part of the guns that has
   water. It scales the build and the making area. `WantAreaM2` is the area the guns want with full pumps. TrailBatch TB-CS.
+- **When** a trail is groomed: `SnowcatWindow.TrailNow`, per trail. It is closed (30 minutes after its own close: sunset, or 22:00 with
+  lights) and the sun is down, until 08:00. Cat tracks have no lights, so they count as unlit. Where the dark leaves less than an hour,
+  closed is enough. So each trail has a window every night. TrailBatch TB-GW, ResortBatch GM-15.
+- **Once a night**: noon parts two nights (`NoonFrame`), as in `OperationsRules.NightOf`. Before 1.2 the rule was half a day without a
+  pass. A winter night is longer, so a trail was groomed twice in one night.
+- The night's capacity is planned at noon in the fixed order of `GroomCapacityRules`. The hour a trail is groomed does not change its share.
 - **Natural** snow is not ours. The vanilla grid holds it as fallen snow, read per segment (`RawNatural`, runtime only). `Natural` is that
   snow settled (`RunSnowRules.SettleStepM`). It is runtime only and never saved. See `RunSnowRules`.
 - **The effective depth** is max(natural, made). This is the cat-track precedent (`TrackMadeSnow`). Made snow on top of natural snow is not

@@ -24,7 +24,9 @@ namespace SkiResortMod.Systems
         public uint Frame;             // the simulation frame (stamps)
         public bool SnapshotKnown;     // this pass has a usable snow-map snapshot (the natural read below is from it)
         public uint SnapshotFrame;     // its sim frame (the natural read's age)
-        public bool Night;             // the grooming window
+        public bool Night;             // the trail's grooming window (SnowcatWindow.TrailNow)
+        public bool NoonKnown;         // NoonFrame is set (else a night is half a day without a pass)
+        public uint NoonFrame;         // the frame of the last midday, which parts the nights: a later stamp is tonight's
         public bool Day;               // the traffic and sun window
         public float TrafficLoad;      // skiers on the trail per hour over its capacity per hour (the CCC estimate; the carriers' per-segment load replaces it when given)
         public bool Continuity;        // Options "Runs need snow top to bottom"
@@ -150,6 +152,14 @@ namespace SkiResortMod.Systems
 
         /// <summary>Frames that part two nights: half a game day (a pass of last night never blocks tonight's).</summary>
         public const uint NightGap = (uint)(RunSnowRules.TicksPerDay / 2f);
+
+        /// <summary>A segment last groomed at <paramref name="stamp"/> (0 = never) is due again: no pass tonight, or in the
+        /// <paramref name="nights"/> last nights of its plan. A winter night is longer than half a day, so noon parts two nights, not a gap.</summary>
+        private static bool GroomDue(uint stamp, in TrailSnowEnv e, int nights)
+        {
+            uint since = e.NoonKnown ? unchecked(e.Frame - e.NoonFrame) : NightGap;
+            return stamp == 0u || unchecked(e.Frame - stamp) >= since + (uint)(nights - 1) * (uint)RunSnowRules.TicksPerDay;
+        }
 
         /// <summary>Grooming interval in game days by plan (TrailRules.GroomingPlanMask >> 4): 0 nightly, 1 every second night, 2 every
         /// fourth night, 3 never. 0 = never.</summary>
@@ -355,7 +365,6 @@ namespace SkiResortMod.Systems
             float gunShare = gunKind ? math.saturate(m.GunShare) : 1f;   // NaN reads 0
             bool groomed = f.Groomed;
             int interval = groomed ? GroomIntervalDays(PlanOf(m.TrailFlags)) : 0;
-            uint groomGap = interval > 0 ? (uint)(interval * RunSnowRules.TicksPerDay - RunSnowRules.TicksPerDay / 2f) : uint.MaxValue;
             uint iceGap = (uint)(IceUngroomedHours * RunSnowRules.FramesPerGameHour);
             int lookBefore = LookKey(m);
             m.MakingAreaM2 = 0f;
@@ -458,8 +467,8 @@ namespace SkiResortMod.Systems
                 uint gf = unchecked((uint)m.GroomFrame[i]);
                 // grooming: once per night per plan interval, on a segment with enough snow to work. With the capacity rules the window
                 // holds the plan (SkiOperationsSystem gives one only on the trail's nights), and only the one pass a night is checked here
-                bool due = m.GroomLimited ? m.AtM[i] >= m.GroomFromM && m.AtM[i] < m.GroomToM && (gf == 0u || e.Frame - gf >= NightGap)
-                                          : gf == 0u || e.Frame - gf >= groomGap;
+                bool due = m.GroomLimited ? m.AtM[i] >= m.GroomFromM && m.AtM[i] < m.GroomToM && GroomDue(gf, e, 1)
+                                          : interval > 0 && GroomDue(gf, e, interval);
                 if (groomed && interval > 0 && e.Night && depth >= GroomMinDepthM && due)
                 {
                     m.GroomFrame[i] = unchecked((int)(e.Frame == 0u ? 1u : e.Frame));

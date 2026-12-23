@@ -126,6 +126,7 @@ namespace TrailBatch
             PumpCapacityTests();   // TB-PU: the pump houses' queue (PumpCapacity.cs)
             OperationsTests();
             SnowcatDriveTests();   // TB-OP: when the buildings are needed (Operations.cs)
+            GroomNightTests();   // TB-GW: each trail's own grooming window, one pass a night (GroomNight.cs)
             CapacitySnowTests();   // TB-CS: the limits of the grooming sheds and pump houses on one trail's snow (CapacitySnow.cs)
             GroomerTopUpTests();   // TB-GT: a groomed trail without guns has no gun state (GroomerTopUp.cs)
             RingCostTests();   // TB-R155e-g: the draw readout rates the ring on a settled stroke (SummerClear.cs)

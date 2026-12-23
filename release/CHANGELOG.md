@@ -44,6 +44,12 @@ Notes...
 - Avalanche danger and the snow report now use the same amount of new snow.
 - The snow cloud no longer stops at a small bump in the slope.
 
+**The ski day:**
+- Trails without lights close at sunset and open at 09:00, or at sunrise when that is later. Lit trails close at 22:00.
+- A lift that only leads to trails without lights closes at sunset. Skiers who are already on it ride up and ski down.
+- Guests walk to the lodge door before they turn into skiers. They no longer vanish on the way.
+- Each trail is groomed after it closes, never while it is open. In long winter nights trails were groomed twice. Now it is once.
+
 ## 1.1.3 (PDX version 10, 2026-12-22)
 
 - Save compatible with previous: yes

@@ -9,6 +9,7 @@
 //   GM-7 path lookup
 //   GM-8 hand-drawn shapes: rectangle, bend, neck, branch, bulge
 //   GM-9 degenerate rings: never a wild path
+//   GM-15 each trail's own grooming window;
 //   GM-14 the shed snowcats' window; GM-10 work window (T248): dusk to dawn, dawn removal after a short drive, short-track rest; GM-12 an unknown night run, a sweep out; GM-13 a load before the areas are read
 //   (GM-6 also pins GroomerCenterline.GroomerHalfM to half the footprint; the lift keep-off itself is TrailBatch TB-G5..G8)
 // Oracles are literal hand values (the comments show the arithmetic) and geometric facts of the shape under test.
@@ -45,6 +46,27 @@ namespace ResortBatch
               SnowcatWindow.LengthS(23.0) == 0f, "GM-14", "the snowcats' window");
             bool Out(double hour) => SnowcatWindow.Evening(SnowcatWindow.SinceNoon(hour));
             C(!Out(12.0) && !Out(16.8) && Out(16.9) && Out(23.9) && Out(0.0) && Out(7.9) && !Out(8.0) && !Out(11.0), "GM-14", "midnight belongs to the evening before, by day nobody is out");
+            // GM-15: the trail's own close + 0:30, in the dark, to 8:00. Hand values of a sun that sets at 16:00 and rises at 8:30
+            var winter = new Daylight { Sunrise = 8.5, Sunset = 16.0 };
+            bool Now(bool lit, double hour, Daylight sun) => SnowcatWindow.TrailNow(lit, hour, sun);
+            C(!Now(false, 16.4, winter) && Now(false, 16.6, winter) && Now(false, 3.0, winter) && Now(false, 7.9, winter) && !Now(false, 8.1, winter) &&
+              !Now(false, 12.0, winter), "GM-15", "an unlit trail: 16:30 to 8:00");
+            C(!Now(true, 16.6, winter) && !Now(true, 22.4, winter) && Now(true, 22.6, winter) && Now(true, 7.9, winter) && !Now(true, 8.1, winter), "GM-15",
+              "a lit trail: 22:30 to 8:00");
+            var summer = new Daylight { Sunrise = 5.0, Sunset = 21.0 };
+            C(!Now(false, 21.4, summer) && Now(false, 21.6, summer) && Now(false, 4.9, summer) && !Now(false, 5.1, summer), "GM-15", "after sunrise no trail is groomed");
+            foreach (Daylight odd in new[] { new Daylight { Sunrise = 0.0, Sunset = 24.0 }, new Daylight { Sunrise = 24.0, Sunset = 0.0 }, new Daylight { Sunrise = 0.4, Sunset = 23.6 } })
+                C(Now(false, 23.0, odd) && Now(true, 23.0, odd) && !Now(false, 9.0, odd) && !Now(true, 21.0, odd), "GM-15", $"a sun from {odd.Sunrise} to {odd.Sunset} leaves a window");
+            C(!Now(true, double.NaN, winter), "GM-15", "no clock, no grooming");
+            C(SnowcatWindow.NoonFrame(1000000, 18.0) == 1000000 - 65536 && SnowcatWindow.NoonFrame(1000000, 6.0) == 1000000 - 196608, "GM-15", "noon lies 6 h and 18 h back");
+            // every snowcat is home at 8:00, whatever the sun: the begin and the length end there
+            foreach (double close in new[] { 0.0, 14.75, 16.5, 21.9, 22.0 })
+                foreach (bool lit in new[] { false, true })
+                    C(Math.Abs(SnowcatWindow.StartOf(lit, close) + SnowcatWindow.LengthS(SnowcatWindow.StartOf(lit, close)) / 182.0444 - 20.0) < 0.001, "GM-15",
+                      $"day close {close}, lit {lit}: the drives end at 8:00");
+            string snow = System.IO.File.ReadAllText(System.IO.Path.Combine(DaylightTests.Dir, "TrailSnowSystem.cs"));
+            C(snow.Contains("env.Night = m.Features.Lights ? groomLit : groomUnlit;") && snow.Contains("NoonFrame = SnowcatWindow.NoonFrame(frame, hour)") && !snow.Contains("Night = dark"),
+              "GM-15", "the snow system asks per trail, not once for the city");
             C(GroomerCenterline.GroomerHalfM == GroomerRules.FootprintWidthM * 0.5f, "GM-6",
               "the lift keep-off (GroomerCenterline.AvoidLines) uses half the groomer footprint");
         }
