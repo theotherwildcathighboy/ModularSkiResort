@@ -345,6 +345,16 @@ namespace TrailBatch
                 for (byte c = 1; c <= AvalancheAreaRules.Classes; c++)
                     Check(math.max(Contrast(On(c), ground), Contrast(On(0), ground)) >= 2f, "AV-M6", $"class {c} is hard to see on {ground}");
             }
+            // the legend's swatch is the drawn color to the nearest of 255 steps
+            for (byte c = 1; c <= AvalancheAreaRules.Classes; c++)
+            {
+                string css = AvalancheZoneColors.Css(c);
+                bool same = css.Length == 7 && css[0] == '#';
+                for (int i = 0; same && i < 3; i++)
+                    same = math.abs(Convert.ToInt32(css.Substring(1 + 2 * i, 2), 16) - AvalancheZoneColors.Of(c)[i] * 255f) <= 0.51f;
+                Check(same, "AV-M6", $"class {c}: the legend's {css} is not the drawn {AvalancheZoneColors.Of(c)}");
+            }
+            Check(AvalancheZoneColors.Css(AvalancheAreaRules.Small) == "#ffdb40" && AvalancheZoneColors.Css(AvalancheAreaRules.VeryLarge) == "#540a5c", "AV-M6", "the legend's colors as text");
         }
 
         // AV-M8: the option is off by default and off means nothing runs; the jobs never hold the terrain for long

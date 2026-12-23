@@ -1718,6 +1718,23 @@ export function dangerCause(l: { hazardsOn: boolean; dangerLevel: number; danger
 export const SNOW_NOW_WORDS: readonly ("snowNowNone" | "snowNowLight" | "snowNowSteady" | "snowNowHeavy")[] =
   ["snowNowNone", "snowNowLight", "snowNowSteady", "snowNowHeavy"];
 
+/** Where the game's panel of the open info view stands (index.js game-main-screen, active-infoview-panel): at the left edge, beside the info
+ *  view menu while that is open, or nowhere (a panel in the middle of the screen, photo mode, a selected object's panel in its place).
+ *  `panelType` is the __Type of game.activeGamePanel$. */
+export function infoviewPanelSpot(panelType: string | null, blocking: boolean, objectPanel: boolean): "left" | "menu" | "none" {
+  if (blocking || panelType === "Game.UI.InGame.PhotoModePanel") return "none";
+  if (panelType === "Game.UI.InGame.InfoviewMenu") return "menu";
+  return objectPanel ? "none" : "left";
+}
+
+/** The width of the game's info view menu (rem): one row per group, 32rem buttons with 1.5rem on both sides, 10rem at both row ends
+ *  (index.css .button_FBo, .item_IYJ, .row_B8G). It does not grow with the text scale. */
+export function infoviewMenuRem(infoviews: readonly { group: number }[] | null | undefined): number {
+  const perGroup = new Map<number, number>();
+  for (const v of infoviews ?? []) perGroup.set(v.group, (perGroup.get(v.group) ?? 0) + 1);
+  return 20 + 35 * Math.max(0, ...Array.from(perGroup.values()));
+}
+
 /** The reason words beside a lift's Closing / Closed (LiftClosedWhy NoTrail, Destroyed, Debris, Opening, Storm): the HUB_LOC key names. */
 export const LIFT_WHY_WORDS: readonly ("liftWhyNoTrail" | "liftWhyDestroyed" | "liftWhyDebris" | "liftWhyOpening" | "liftWhyStorm")[] =
   ["liftWhyNoTrail", "liftWhyDestroyed", "liftWhyDebris", "liftWhyOpening", "liftWhyStorm"];
