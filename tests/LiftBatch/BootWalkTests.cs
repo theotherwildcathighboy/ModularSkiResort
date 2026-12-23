@@ -6,7 +6,7 @@
 // - BW-4 water: a lake on the line (the leg test samples every SampleStepM, as the system does): the route keeps out of it; a river
 //        across the whole way: Blocked. Too long (> MaxVisibleWalkM): TooLong.
 // - BW-5 fuzz: 2,000 random towns (lodge, station, 0-30 lots, 0-10 towers): every walkable route starts at the door, ends at the corral
-//        point, crosses no lot and no tower, is gently curved; the door is outside every lot it must avoid.
+//        point, crosses no lot and no tower, is gently curved, or turns sharply only where no gentle corner is open; the door is outside every lot it must avoid.
 // - BW-6 door: DoorPoint lies DoorMarginM out from the face it leaves through (outside the lodge lot grown by ObstacleMarginM) for every
 //        direction; a target inside the lot has none.
 // - BW-7 timing: plan (TimingOk, InsideFrames) + start (EndsBy, PaceFor) over hidden walks of 20-1500 m and routes of 0.3-1.2 x them,
@@ -64,6 +64,7 @@ namespace LiftBatch
             Caps(check);
             Pose(check);
             Corwen(check);
+            Tappan(check);
             HomeGates(check);
             Footprints(check);
             Roads(check);      // r22
@@ -81,7 +82,8 @@ namespace LiftBatch
             return new WalkBox(new float2(x, z), right, fwd, new float2(hx, hz));
         }
 
-        private static bool RouteClear(float2[] pts, int n, WalkBox[] boxes, int nb, WalkCircle[] circles, int nc, out string why)
+        private static bool RouteClear(float2[] pts, int n, WalkBox[] boxes, int nb, WalkCircle[] circles, int nc, out string why,
+            float maxTurn = BootWalkRules.MaxTurnDeg)
         {
             why = null;
             for (int i = 1; i < n; i++)
@@ -100,7 +102,7 @@ namespace LiftBatch
                     }
             }
             for (int i = 1; i + 1 < n; i++)
-                if (BootWalkRules.TurnDeg(pts[i - 1], pts[i], pts[i + 1]) > BootWalkRules.MaxTurnDeg + 1e-3f)
+                if (BootWalkRules.TurnDeg(pts[i - 1], pts[i], pts[i + 1]) > maxTurn + 1e-3f)
                 {
                     why = $"turn {BootWalkRules.TurnDeg(pts[i - 1], pts[i], pts[i + 1]):F1} deg at {i}";
                     return false;
@@ -205,7 +207,8 @@ namespace LiftBatch
             var pts = new float2[4];
             var boxes = new WalkBox[40];
             var circles = new WalkCircle[12];
-            int walkable = 0, straight = 0, detour = 0, blocked = 0, bad = 0;
+            int walkable = 0, straight = 0, detour = 0, blocked = 0, bad = 0, sharp = 0;
+            var corners = new float2[BootWalkRules.MaxCornerWaypoints];
             string first = null;
             double worstMs = 0, totalMs = 0;
             var times = new List<double>();
@@ -252,17 +255,31 @@ namespace LiftBatch
                 bool aside = true;
                 for (int i = 1; i + 1 < n; i++)
                     aside &= BootWalkRules.DistanceToSegment(pts[i], door, corral) <= BootWalkRules.MaxAsideM + 1e-3f;
-                bool ok = doorOk && pts[0].Equals(door) && pts[n - 1].Equals(corral) && RouteClear(pts, n, boxes, nb, circles, nc, out string why) &&
+                bool gentle = RouteClear(pts, n, boxes, nb, circles, nc, out string why);
+                bool fits = gentle;
+                if (!gentle)
+                {
+                    // a sharp turn: within its own limit, and no gentle way around one corner was open
+                    fits = RouteClear(pts, n, boxes, nb, circles, nc, out why, BootWalkRules.SharpTurnDeg);
+                    sharp++;
+                    float cap = BootWalkRules.DetourCapM(math.distance(door, corral));
+                    int nk = BootWalkRules.CornerWaypoints(door, corral, cap, boxes, nb, corners);
+                    for (int i = 0; i < nk; i++)
+                        fits &= BootWalkRules.TurnDeg(door, corners[i], corral) > BootWalkRules.MaxTurnDeg ||
+                                !BootWalkRules.LegClear(door, corners[i], boxes, nb, circles, nc, null) ||
+                                !BootWalkRules.LegClear(corners[i], corral, boxes, nb, circles, nc, null);
+                }
+                bool ok = doorOk && pts[0].Equals(door) && pts[n - 1].Equals(corral) && fits &&
                           len <= BootWalkRules.DetourCapM(math.distance(door, corral)) + 1e-2f && aside;
                 if (!ok)
                 {
                     bad++;
-                    first = first ?? $"scene {scene}: {k}, {n} points, door ok {doorOk}";
+                    first = first ?? $"scene {scene}: {k}, {n} points, door ok {doorOk}, {why}";
                 }
             }
             check(bad == 0, "bootwalk/BW-5", $"{kind}: {bad} of {walkable} walkable routes break a rule; first: {first}");
             check(walkable >= minWalkable * 2000, "bootwalk/BW-5", $"{kind}: only {walkable} of 2000 towns walkable (the planner gives up too often)");
-            Report.Add($"BW-5 2000 random {kind} towns: {straight} straight, {detour} detours, {blocked} hidden (blocked or too long), 0 rule breaks expected: {bad}; " +
+            Report.Add($"BW-5 2000 random {kind} towns: {straight} straight, {detour} detours ({sharp} with a sharp turn), {blocked} hidden (blocked or too long), 0 rule breaks expected: {bad}; " +
                        $"plan {totalMs / 2000:F3} ms mean, {Percentile(times, 0.99):F3} ms p99, {worstMs:F3} ms worst after the first (no water test)");
         }
 
@@ -457,6 +474,77 @@ namespace LiftBatch
                     list.Add(g);
             }
             return list.ToArray();
+        }
+
+        /// <summary>BW-17: a lift base close to its lodge stands across the way to its own line. The walk goes around its corner, with a turn past
+        /// MaxTurnDeg only when nothing gentler exists. Old Tappan's Grand Lodge and chair base "Second Time": saved positions, and the
+        /// door and corral point the mod logged for the pair.</summary>
+        private static void Tappan(Func<bool, string, string, bool> check)
+        {
+            const string W = "bootwalk/BW-17";
+            float2 glPos = new float2(-253.884f, 2189.095f), stPos = new float2(-252.084f, 2254.527f);
+            var glRot = new quaternion(0f, 0.999f, 0f, -0.041f);
+            var stRot = new quaternion(0f, -0.865f, 0f, -0.501f);
+            float2 door = new float2(-245.7f, 2226.0f), approach = new float2(-237.3f, 2261.0f);
+            WalkBox gl = MeshBox(glPos, glRot, new float2(-38.5f, -35.4f), new float2(38.5f, 35.4f));
+            // the station's plan bounds (SkiDQBaseStationA.manifest.json: bounds_prefab); its roof ladder stands out to min_x -8.58
+            WalkBox body = MeshBox(stPos, stRot, new float2(-7.5f, -11f), new float2(7.97f, 16f));
+            WalkBox st = MeshBox(stPos, stRot, new float2(-8.58f, -11f), new float2(7.97f, 16f));
+            check(math.distance(BootWalkRules.DoorPoint(gl, approach), door) < 0.5f, W, $"the log's door reproduced: {BootWalkRules.DoorPoint(gl, approach)}");
+            // the corral point from the station: the line runs up along its -z, the up lane on its right looking uphill
+            Frame(stRot, out _, out float2 fwd);
+            float2 up = -fwd, right = new float2(up.y, -up.x);
+            float2 lane = stPos + right * SkiLiftDayRules.DetachableLaneXM;
+            float2 ap = BootWalkRules.CorralToWorld(lane, up, BootWalkRules.ApproachLocal(SkiLiftDayRules.LineSideM("detachable")));
+            check(math.distance(ap, approach) < 1f, W, $"the log's corral point reproduced: {ap}");
+            WalkBox[] boxes = Obstacles(door, approach, gl, st);
+            var pts = new float2[8];
+            WalkRoute k = BootWalkRules.PlanRoute(door, approach, boxes, boxes.Length, new WalkCircle[0], 0, null, pts, out int n, out float len);
+            string turns = "";
+            for (int i = 1; i + 1 < n; i++)
+                turns += $" {BootWalkRules.TurnDeg(pts[i - 1], pts[i], pts[i + 1]):F0}";
+            Report.Add($"BW-17 Tappan Grand Lodge -> Second Time: {k}, {boxes.Length} obstacles, {n} points, {len:F1} m of {math.distance(door, approach):F1} m straight, turns{turns} deg");
+            bool clear = true, sharp = false, within = true;
+            for (int i = 1; i < n; i++)
+                clear &= BootWalkRules.LegClear(pts[i - 1], pts[i], boxes, boxes.Length, new WalkCircle[0], 0, null);
+            for (int i = 1; i + 1 < n; i++)
+            {
+                float turn = BootWalkRules.TurnDeg(pts[i - 1], pts[i], pts[i + 1]);
+                sharp |= turn > BootWalkRules.MaxTurnDeg;
+                within &= turn <= BootWalkRules.SharpTurnDeg;
+            }
+            check(k == WalkRoute.Detour && clear && within, W, $"the walk around the station's own corner: {k}, {len:F1} m, turns{turns}, clear {clear}");
+            check(sharp && len < 45f, W, $"no gentle way exists here (the log's Blocked), and the walk stays short: {len:F1} m, turns{turns}");
+            // the hidden walk it replaces is measured from the lodge to the station: the shown one is no later
+            check(BootWalkRules.TimingOk(BootWalkRules.WalkFrames(len), SkiLiftDayRules.WalkFrames(math.distance(glPos, stPos))), W, "the walk fits the hidden one");
+            // a gentle way, where one exists, stays the route
+            WalkBox[] slim = Obstacles(door, approach, gl, body);
+            k = BootWalkRules.PlanRoute(door, approach, slim, slim.Length, new WalkCircle[0], 0, null, pts, out n, out len);
+            bool gentle = RouteClear(pts, n, slim, slim.Length, new WalkCircle[0], 0, out string why);
+            check(k == WalkRoute.Detour && gentle, W, $"the gentle route is kept: {k}, {why}");
+            // the same station at every angle to the lodge: how many short walks open
+            int open = 0, all = 0, bad = 0;
+            for (int deg = 0; deg < 360; deg += 5)
+            {
+                float a = math.radians(deg);
+                float2 u = new float2(math.sin(a), math.cos(a)), rt = new float2(u.y, -u.x);
+                float2 end = BootWalkRules.CorralToWorld(stPos + rt * SkiLiftDayRules.DetachableLaneXM, u, BootWalkRules.ApproachLocal(SkiLiftDayRules.LineSideM("detachable")));
+                float2 from = BootWalkRules.DoorPoint(gl, end);
+                WalkBox s = BootWalkRules.FootprintFromBounds(stPos, -rt, -u, new float2(-8.58f, -11f), new float2(7.97f, 16f));
+                if (math.any(math.isnan(from)))
+                    continue;
+                WalkBox[] o = Obstacles(from, end, gl, s);
+                all++;
+                k = BootWalkRules.PlanRoute(from, end, o, o.Length, new WalkCircle[0], 0, null, pts, out n, out len);
+                if (k == WalkRoute.Blocked)
+                    continue;
+                open++;
+                for (int i = 1; i < n; i++)
+                    if (!BootWalkRules.LegClear(pts[i - 1], pts[i], o, o.Length, new WalkCircle[0], 0, null))
+                        bad++;
+            }
+            Report.Add($"BW-17 the same pair with the station turned in steps of 5 deg: {open} of {all} have a walk");
+            check(open == all && bad == 0, W, $"every angle of the station has a walk: {open} of {all}, {bad} leg(s) through a building");
         }
 
         private static void Corwen(Func<bool, string, string, bool> check)

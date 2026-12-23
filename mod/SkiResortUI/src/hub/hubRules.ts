@@ -8,7 +8,7 @@
 import type { Entity } from "cs2/utils";
 import {
   BUILD_ITEM_IDS, LIFT_TYPE_IDS, OPEN_STATE, GLADE_LEVEL_MAX, GLADE_LEVEL_MIN, LIFT_CLOSED_WHY, LIFT_FEED, LIFT_SERVICE, LIFT_STATE,QUICK_REJECT_BUCKETS, VARIETY_BAND, RUN_PROP_SPACING_OFF, RUN_SNOW_GAP, LIFT_STATUS, NEXT_STEP, PROBLEM, RESORT_STATUS, RUN_KIND, SEASON_HINT, LODGE_SEASON, SKI_DAY_LIMIT, SKI_DAY_STATE,
-  TICKET_GATE, TRAIL_KIND, TRIP_PLANNER_UNKNOWN, CONVERT_PHASE, entityId, sameEntity,
+  TICKET_GATE, TRAIL_KIND, TRIP_PLANNER_UNKNOWN, CONVERT_PHASE, DANGER_CAUSE, entityId, sameEntity,
 } from "../bindings";
 import type {
   BuildItem, BuildItemId, CityStats, ConvertState, LiftRow, LodgeSeatRow, ProblemRow, ResortLive, ResortRow, RunLive, RunRow, SkiDayArea, SkiDayState,
@@ -859,6 +859,7 @@ export function toolKeyHints(tool: DockTool | null, keys: KeyChords, opts: { lif
     case "trees": out = [k("", "LMB", "apply"), k(keys.gladeDensity, "", "density"), k(keys.gladeTarget, "", "target")]; break;
     case "planner": out = [k("", "LMB", "corner"), k(keys.build, "", "scan"), k("", "RMB", "back")]; break;
     case "signs": out = [k("", "LMB", "place"), k("", "RMB", "rotate"), k("Esc", "", "back")]; break;
+    case "vanilla": out = [k("Esc", "", "back")]; break;   // beside the line with the name and the price
     case "liftLine":
       out = opts.liftStep === "Edit" ? [k("", "LMB", "tower"), k("", "RMB", "towerOff"), k(keys.build, "", "build"), k("Esc", "", "back")]
         : [k("", "LMB", "station"), k("Esc", "", "back")];
@@ -1701,9 +1702,37 @@ export const PATROL_HUT_HA = 12;
 export const DANGER_WORDS: readonly ("dangerLow" | "dangerModerate" | "dangerConsiderable" | "dangerHigh" | "dangerExtreme")[] =
   ["dangerLow", "dangerModerate", "dangerConsiderable", "dangerHigh", "dangerExtreme"];
 
-/** The area's danger word index 0..4, or -1 = no Today row (switch off, nothing that can slide, before the first pass). */
+/** The area's danger word index 0..4, or -1 = no word (switch off, nothing that can slide, before the first pass). The Today row shows with
+ *  the Mountain hazards switch, a dash without a word. */
 export function dangerShown(l: { hazardsOn: boolean; dangerLevel: number } | null | undefined): number {
   return l && l.hazardsOn && l.dangerLevel >= 0 && l.dangerLevel < DANGER_WORDS.length ? l.dangerLevel : -1;
+}
+
+/** What the shown danger comes from (ResortLive.dangerCause), or "none": the word stands alone. */
+export function dangerCause(l: { hazardsOn: boolean; dangerLevel: number; dangerCause: number } | null | undefined): "snow" | "warm" | "none" {
+  if (!l || dangerShown(l) < 0) return "none";
+  return l.dangerCause === DANGER_CAUSE.NewSnow ? "snow" : l.dangerCause === DANGER_CAUSE.WarmSpell ? "warm" : "none";
+}
+
+/** How hard it snows now, by SNOW_NOW index (SnowReport.summitSnowNow / baseSnowNow): the HUB_LOC key names. */
+export const SNOW_NOW_WORDS: readonly ("snowNowNone" | "snowNowLight" | "snowNowSteady" | "snowNowHeavy")[] =
+  ["snowNowNone", "snowNowLight", "snowNowSteady", "snowNowHeavy"];
+
+/** Where the game's panel of the open info view stands (index.js game-main-screen, active-infoview-panel): at the left edge, beside the info
+ *  view menu while that is open, or nowhere (a panel in the middle of the screen, photo mode, a selected object's panel in its place).
+ *  `panelType` is the __Type of game.activeGamePanel$. */
+export function infoviewPanelSpot(panelType: string | null, blocking: boolean, objectPanel: boolean): "left" | "menu" | "none" {
+  if (blocking || panelType === "Game.UI.InGame.PhotoModePanel") return "none";
+  if (panelType === "Game.UI.InGame.InfoviewMenu") return "menu";
+  return objectPanel ? "none" : "left";
+}
+
+/** The width of the game's info view menu (rem): one row per group, 32rem buttons with 1.5rem on both sides, 10rem at both row ends
+ *  (index.css .button_FBo, .item_IYJ, .row_B8G). It does not grow with the text scale. */
+export function infoviewMenuRem(infoviews: readonly { group: number }[] | null | undefined): number {
+  const perGroup = new Map<number, number>();
+  for (const v of infoviews ?? []) perGroup.set(v.group, (perGroup.get(v.group) ?? 0) + 1);
+  return 20 + 35 * Math.max(0, ...Array.from(perGroup.values()));
 }
 
 /** The reason words beside a lift's Closing / Closed (LiftClosedWhy NoTrail, Destroyed, Debris, Opening, Storm): the HUB_LOC key names. */
@@ -1799,9 +1828,11 @@ export function seatsLunchOff(rows: readonly LodgeSeatRow[] | null | undefined):
   return !!rows && rows.length > 0 && rows.every((r) => !!r && !r.lunchOn);
 }
 
-/** The Today card shows its Lunches row once a lunch was served today, or yesterday (so the day's tooltip can say it). */
-export function lunchesShown(a: SkiDayArea | null | undefined): boolean {
-  return !!a && (a.lunches > 0 || (!!a.yesterday && a.yesterday.known && a.yesterday.lunches > 0));
+/** The Today card shows its Lunches row while the area has a lodge and the Lunch break is on in Options: by what the resort has, never by
+ *  the day's count, so the row does not come and go. */
+export function lunchesShown(rows: readonly LodgeSeatRow[] | null | undefined, sign: Entity | null | undefined): boolean {
+  const mine = (rows ?? []).filter((r) => !!r && sameEntity(r.sign, sign));
+  return mine.length > 0 && !seatsLunchOff(mine);
 }
 
 /** The people inside who are not skiers at lunch (town visitors, skiers we do not hold). -1 = unknown. */
@@ -1912,11 +1943,10 @@ export function partnerPlaced(row: LiftRow, lone: { base: boolean; top: boolean 
 
 export type LiftCostReason = "noPower" | "sectionMissing" | "unfinished" | "noOpenRun" | null;
 
-/** Why a lift is billed at 25 % (the lift tooltip's line, which LiftTable.tsx maps to LIFT_COST_REDUCED[*]). null
- *  while billed in full. Unfinished (a missing section is unfinished) is the status's own reason. Any complete
- *  lift is billed reduced only for no counted run in its ski area (LiftBilling.NoOpenRun).
- *  Power does not lower the bill (C# SkiMoneyRules.LiftUpkeepBillingOf), so a No power row billed reduced is billed
- *  for no counted run as well. It keeps "noPower", and LIFT_COST_REDUCED[NoPower] names the no-open-run reason. */
+/** Why a lift is billed at a part of its rate (the lift tooltip's line, which LiftTable.tsx maps to LIFT_COST_REDUCED[*]). null while
+ *  billed in full. Unfinished (a missing section is unfinished) and no power are the status's own reasons: a quarter. Any other complete
+ *  lift is billed reduced only for no counted run in its ski area (LiftBilling.NoOpenRun: a tenth). A lift without power whose area
+ *  has no open trail pays the tenth too, so its line names no share. */
 export function liftCostReason(row: LiftRow): LiftCostReason {
   if (!row || !row.billedReduced) return null;
   if (row.status === LIFT_STATUS.NoPower) return "noPower";
@@ -2969,8 +2999,8 @@ export function todayClock(lifts: readonly LiftRow[], state: TodayLifts, running
   return state.kind === "night" ? { kind: "open", min: LIFTS_OPEN_MIN } : null;
 }
 
-/** The Lifts view's "Capacity, all lifts": the sum of the capacities its rows show (LiftRow.capacityPerHour >= 0: a lift that
- *  carries; "–" rows add nothing), so the total is always the rows' own sum. -1 when no row shows one. */
+/** The sum of the capacities the rows hold (LiftRow.capacityPerHour >= 0: a lift that carries, or one closed for the night; "–" rows add
+ *  nothing). -1 when no row holds one. The fallback of areaCapacityShown. */
 export function liftsCapacitySum(lifts: readonly LiftRow[]): number {
   let sum = 0, any = false;
   for (const l of lifts) {
@@ -3194,8 +3224,8 @@ export function seasonOpenMonth(l: { seasonFirstMonth: number; winterStart: numb
 }
 
 /** A lift row's line 2 as shown. The census variant (liftLine2), except: a closed row (the shown status Closed: held, the player's
- *  Close, the night, a storm) or one that carries nobody (capacity -1: no power) shows its state only ("state": line 1 and the clock
- *  say it; never "– skiers/h · no trails"); a tram open in summer reads "sightseeing" (riders, not skiers). */
+ *  Close, the night, a storm) or one that carries nobody (capacity -1: no power) reads "state": the clock or the reason
+ *  (liftClosedLine), never "– skiers/h · no trails"; a tram open in summer reads "sightseeing" (riders, not skiers). */
 export type LiftLine2Shown = LiftLine2 | "state" | "sightseeing";
 export function liftLine2Shown(row: LiftRow, partnerPlaced: boolean, feed: number, why: number, summer: boolean): LiftLine2Shown {
   const v = liftLine2(row, partnerPlaced, feed);
@@ -3204,6 +3234,25 @@ export function liftLine2Shown(row: LiftRow, partnerPlaced: boolean, feed: numbe
   if (shown.status !== LIFT_STATUS.Running || !(row.capacityPerHour >= 0)) return "state";
   if (summer && row.type === "tram") return "sightseeing";
   return v;
+}
+
+/** Line 2 of a row whose liftLine2Shown is "state": why the lift takes nobody. "" = the row says it elsewhere (its clock, or "Chairs
+ *  stopped" with no reason from C#).
+ *  - "control" / "noTrail" / "player" / "power": their own line. "why": the LIFT_WHY_WORDS reason after "Closed:" (storm, debris, a ruin).
+ *  - "night": closed for the night, or for the dark, with no clock to show.
+ *  - "reopens": the area's hold (LIFT_STATUS.Closed, C# LiftClosedRule: one game hour) still runs after a trail opened (`areaOpen`: a
+ *    trail counts open, ResortLive.summer off). Without one it is "noTrail".
+ *  `clock`: the row shows liftClock. A "no open trail" lift then keeps the night's words; avalanche control never has a clock. */
+export type LiftClosedLine = "" | "control" | "noTrail" | "player" | "power" | "why" | "night" | "reopens";
+export function liftClosedLine(status: number, why: number, clock: boolean, areaOpen: boolean): LiftClosedLine {
+  if (status === LIFT_STATUS.NoPower) return "power";
+  if (why === LIFT_CLOSED_WHY.Player) return "player";
+  if (why === LIFT_CLOSED_WHY.Opening) return "control";
+  if (why === LIFT_CLOSED_WHY.Storm || why === LIFT_CLOSED_WHY.Debris || why === LIFT_CLOSED_WHY.Destroyed) return "why";
+  if (clock) return "";
+  if (why === LIFT_CLOSED_WHY.NoTrail) return "noTrail";
+  if (nightWhy(why)) return "night";
+  return status === LIFT_STATUS.Closed ? (areaOpen ? "reopens" : "noTrail") : "";
 }
 
 /** A lift row's dot: its worst state. A running lift that gets no riders (LIFT_FEED NoWayIn / OnlyFromUnfed) carries the caution tone

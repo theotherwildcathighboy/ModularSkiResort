@@ -35,8 +35,46 @@ namespace TrailBatch
             SnowContinuity();
             SnowBill();
             SnowSaveLoad();
+            SnowUndo();
+            SnowEditTests();
             SnowPerf();
             SnowGb();
+        }
+
+        // TB-S12: undo of a delete. The snapshot is a copy of the buffer; the re-created trail is laid and seeded from it as on a load
+        private static void SnowUndo()
+        {
+            TrailSnowModel m = SnowLine(600f, 30f, TrailRules.TrailGroomed, 0, 1000f, 150f);
+            for (int i = 0; i < m.Count; i++)
+            {
+                m.Made[i] = 0.2f + 0.013f * i;
+                m.Wear[i] = 7 * i;
+                m.GroomFrame[i] = 5000 + i;
+                m.IceFrame[i] = i % 5 == 0 ? 900 + i : 0;
+                m.Flags[i] = i % 5 == 0 ? TrailSnowRules.SegIcy : 0;
+                m.Aux[i] = i;
+            }
+            var saved = new SkiTrailSnow[m.Count];
+            TrailSnowRules.Write(m, saved, null);
+            saved[3].m_Flags |= 1 << 20;   // an unknown bit
+            SkiTrailSnow[] buffer = (SkiTrailSnow[])saved.Clone();
+            bool same = true, groomed = true;
+            for (int cycle = 0; cycle < 20; cycle++)   // delete, undo, a write-through; again and again
+            {
+                var snapshot = (SkiTrailSnow[])buffer.Clone();
+                TrailSnowModel back = SnowLine(600f, 30f, TrailRules.TrailGroomed, 0, 1000f, 150f);
+                RunSnowRules.PackParams p = TrailSnowRules.PackFor(back.Features, 0f, RunSnowRules.DefaultSnowmakingMarginC, out _);
+                TrailSnowRules.Seed(back, snapshot, p, out bool resampled);
+                buffer = new SkiTrailSnow[back.Count];
+                TrailSnowRules.Write(back, buffer, snapshot);
+                same &= !resampled && buffer.Length == saved.Length && buffer.Zip(saved, (a, b) => a.Equals(b)).All(x => x);
+                groomed &= TrailRibbonRules.GroomedOnce(back);
+            }
+            Check(same && groomed, "TB-S12a", "20 delete and undo rounds give back the same made snow, wear, grooming and ice, unknown bits kept");
+            TrailSnowModel bare = SnowLine(600f, 30f, TrailRules.TrailGroomed, 0, 1000f, 150f);
+            TrailSnowRules.Seed(bare, null, TrailSnowRules.PackFor(bare.Features, 0f, RunSnowRules.DefaultSnowmakingMarginC, out _), out _);
+            Check(bare.Made.All(x => x == 0f) && bare.Wear.All(x => x == 0f) && !TrailRibbonRules.GroomedOnce(bare), "TB-S12b",
+                  "a trail without the buffer comes back as a new one");
         }
 
         /// <summary>A straight trail from (0, 0) toward +z (or -z) of the given length and width, falling from top to top - drop.</summary>

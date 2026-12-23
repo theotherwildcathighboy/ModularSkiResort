@@ -236,18 +236,54 @@ namespace SkiResortMod.Systems
         }
 
         // ---- bridges (debris and sheds use height honestly) ---------------------
-        /// <summary>A host sample (road, track, path) more than this over the terrain under it is a bridge deck: the slide runs under it and
-        /// leaves no debris there. The deposit is at most AvalancheLookRules.PileMaxM 3.5 m of mound plus BlockMaxHeightM 1.0 m of block on
+        /// <summary>A host sample (road, track, path) more than this over the terrain under it is a bridge deck: a slide of size 1 to 3 runs under
+        /// it and leaves no debris there (sizes 4 and 5: ClearanceM). The deposit is at most AvalancheLookRules.PileMaxM 3.5 m of mound plus BlockMaxHeightM 1.0 m of block on
         /// top (4.5 m, at the toe's middle of the largest slide only), under the clearance. 5 m stays: two logged decks with low corridor
         /// samples at 5.1 m are spared, and a deeper pile is a look, not a reason to put debris on more bridges. Vanilla puts a road on retaining walls from its ElevationLimit 4 m and on pillars from 8 m
-        /// (NetCompositionHelpers.GetElevationFlags; NetInitializeSystem.cs:934), so a 4 m wall road still gets debris and every pillar
-        /// bridge is spared. ResortBatch AV-D6 reads the two look constants from AvalancheLookRules.cs and keeps this over their sum.</summary>
+        /// (NetCompositionHelpers.GetElevationFlags; NetInitializeSystem.cs:934), so a 4 m wall road still gets debris and a small slide spares every
+        /// pillar bridge. ResortBatch AV-D6 reads the two look constants from AvalancheLookRules.cs and keeps this over their sum.</summary>
         public const float BridgeClearanceM = 5f;
 
         /// <summary>The host sample at <paramref name="sampleY"/> lies more than BridgeClearanceM over the terrain under it
         /// (<paramref name="groundY"/>: TerrainUtils.SampleHeight there; NaN while the heightmap is not ready: never a bridge).</summary>
         public static bool Bridged(float sampleY, float groundY) =>
             math.isfinite(groundY) && math.isfinite(sampleY) && sampleY - groundY > BridgeClearanceM;
+
+        /// <summary>The same against another clearance (ClearanceM).</summary>
+        public static bool Bridged(float sampleY, float groundY, float clearM) =>
+            math.isfinite(groundY) && math.isfinite(sampleY) && sampleY - groundY > clearM;
+
+        /// <summary>A deck this high (m) or lower is hit where a slide of <paramref name="slide"/> still has the size <paramref name="atPlace"/>
+        /// (AvalancheAreaRules.SizeAt). A large slide reaches up to AvalancheSizeRules.DeckReachM. Near its start and its very end, where only a
+        /// sluff arrives, it has no height, and every smaller slide passes under a bridge.</summary>
+        public static float ClearanceM(byte slide, byte atPlace) =>
+            AvalancheSizeRules.Harms(atPlace) ? math.max(BridgeClearanceM, AvalancheSizeRules.DeckReachM(slide)) : BridgeClearanceM;
+
+        /// <summary>The bridge rule of the avalanche map for one raised edge, sample by sample: the largest size that hits it. The same verdict as
+        /// CountSamples and EdgeFate without a shed, the joint rule included.</summary>
+        internal struct DeckTally
+        {
+            private int m_BodyBridged, m_EndsOnGround;
+            private byte m_Body, m_Ends;
+
+            /// <summary>A sample <paramref name="overM"/> over the ground where the slide arrives with the size <paramref name="arrives"/> (0: it does not).</summary>
+            public void Add(bool end, byte slide, byte arrives, float overM)
+            {
+                if (arrives == 0)
+                    return;
+                if (Bridged(overM, 0f, ClearanceM(slide, arrives)))
+                    m_BodyBridged += end ? 0 : 1;
+                else if (end)
+                {
+                    m_EndsOnGround++;
+                    m_Ends = (byte)math.max((int)m_Ends, arrives);
+                }
+                else
+                    m_Body = (byte)math.max((int)m_Body, arrives);
+            }
+
+            public byte Arrives => JoinsOnGround(m_BodyBridged, m_EndsOnGround) ? m_Body : (byte)math.max((int)m_Body, m_Ends);
+        }
 
         // ---- tracks ------------------------------------------------------------------------------------------------------------------
         public const float TrackDebrisFactor = 0.5f;   // a hit track lane runs at half its composition's speed (mirrors the cars' 50 %)
@@ -306,9 +342,10 @@ namespace SkiResortMod.Systems
             CountSamples(samples, runout, halfWidthM, sheds, groundY, out inside, out underShed, out bridged, out joints, null);
 
         /// <summary>CountSamples, with <paramref name="onGround"/> (may be null): the indices of the samples that decide debris (in the
-        /// corridor, neither a bridge sample nor under a shed, joints left out), for the [raised] line.</summary>
+        /// corridor, neither a bridge sample nor under a shed, joints left out), for the [raised] line. <paramref name="clearM"/>: the
+        /// clearance at each sample (ClearanceM); null: BridgeClearanceM. A deck within it counts like a road on the ground, a shed on it included.</summary>
         public static void CountSamples(float3[] samples, float2[] runout, float halfWidthM, IReadOnlyList<ShedBand> sheds, float[] groundY,
-                                        out int inside, out int underShed, out int bridged, out int joints, List<int> onGround)
+                                        out int inside, out int underShed, out int bridged, out int joints, List<int> onGround, float[] clearM = null)
         {
             inside = underShed = bridged = joints = 0;
             onGround?.Clear();
@@ -322,7 +359,7 @@ namespace SkiResortMod.Systems
                     continue;
                 inside++;
                 bool end = k == 0 || k == last;
-                if (groundY != null && k < groundY.Length && Bridged(p.y, groundY[k]))
+                if (groundY != null && k < groundY.Length && Bridged(p.y, groundY[k], clearM != null ? clearM[k] : BridgeClearanceM))
                 {
                     bridged++;
                     if (!end)
@@ -399,16 +436,25 @@ namespace SkiResortMod.Systems
             return false;
         }
 
+        /// <summary>One of the samples that decided the debris (CountSamples' onGround) stands on a bridge deck: a large slide reached it.</summary>
+        public static bool DeckHit(float3[] samples, float[] groundY, IReadOnlyList<int> onGround)
+        {
+            for (int i = 0; samples != null && groundY != null && onGround != null && i < onGround.Count; i++)
+                if (Bridged(samples[onGround[i]].y, groundY[onGround[i]]))
+                    return true;
+            return false;
+        }
+
         /// <summary>The lowest height over the terrain among the corridor samples that are bridge samples (the log's "deck N m up"); NaN when
         /// there is none.</summary>
-        public static float LowestDeckM(float3[] samples, float2[] runout, float halfWidthM, float[] groundY)
+        public static float LowestDeckM(float3[] samples, float2[] runout, float halfWidthM, float[] groundY, float[] clearM = null)
         {
             float low = float.NaN;
             if (samples == null || groundY == null)
                 return low;
             for (int k = 0; k < samples.Length && k < groundY.Length; k++)
             {
-                if (!InCorridor(runout, halfWidthM, samples[k].xz) || !Bridged(samples[k].y, groundY[k]))
+                if (!InCorridor(runout, halfWidthM, samples[k].xz) || !Bridged(samples[k].y, groundY[k], clearM != null ? clearM[k] : BridgeClearanceM))
                     continue;
                 float h = samples[k].y - groundY[k];
                 low = float.IsNaN(low) ? h : math.min(low, h);

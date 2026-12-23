@@ -470,12 +470,22 @@ namespace ResortBatch
             C(HubRules.LiftClosedWhyOf(false, true, true, false, false) == LiftClosedWhy.Opening && HubRules.LiftClosedWhyOf(false, true, false, false, false) == LiftClosedWhy.NoTrail,
               W, "a timed control reads Opening, every top trail closed reads NoTrail");
             C(AvalancheRules.MinuteOfFrame(0, 100, 600) == -1 && AvalancheRules.MinuteOfFrame(100 + (int)(R.FramesPerHour * 2.0), 100, 600) == 720 &&
-              AvalancheRules.MinuteOfFrame(100 + (int)(R.FramesPerHour * 2.0), 100, 1380) == 60 && AvalancheRules.MinuteOfFrame(500, 100, -1) == -1,
+              AvalancheRules.MinuteOfFrame(100 + (int)(R.FramesPerHour * 2.0), 100, 1380) == 60 && AvalancheRules.MinuteOfFrame(500, 100, -1) == -1 && SteadyClock(),
               W, "the clock minute a closure ends: two hours ahead from 10:00 is 12:00, it wraps past midnight, no clock or a past frame is -1");
             var hp = new List<HubProblem>();
             HubProblems.Build(new HubProblemInput { HazardClosedTrails = 2, HazardDebrisTrails = 1, AttractionFull = -1, IfOneLodge = -1, IfLodgesOn = -1 }, hp);
             C(hp.Exists(p => p.Code == HubProblemCode.HazardClosed && p.Count == 2 && p.Severity == 1) &&
               hp.Exists(p => p.Code == HubProblemCode.HazardDebris && p.Count == 1 && p.Severity == 1), W, "the two hazard problem rows");
+        }
+
+        /// <summary>Read every 64 frames from 05:00 on, a control that ends at 13:00 names 13:00 each time, never 12:59.</summary>
+        private static bool SteadyClock()
+        {
+            int until = 1000 + (int)Math.Round(8.0 * R.FramesPerHour);
+            for (uint f = 1000; f < until - 64; f += 64)
+                if (AvalancheRules.MinuteOfFrame(until, f, 300.0 + (f - 1000) * 60.0 / R.FramesPerHour) != 780)
+                    return false;
+            return true;
         }
     }
 }

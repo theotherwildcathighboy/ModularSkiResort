@@ -88,7 +88,7 @@ namespace SkiResortMod.Systems
             public byte Flags, Phase, Decided;
             public float3 LastPos, LastUp;
             public float2 Prev1, Prev2;  // the two positions written before LastPos (dev lean check)
-            // PhaseWalk (SkiCarrierSystem.BootWalk.cs): the walk path (S = meters walked), to the line or home, the frame a home walker is
+            // PhaseWalk (SkiCarrierSystem.BootWalk.cs): the walk path (S = meters walked), to the line, home or to lunch (BootWalkGoal), the frame a home walker is
             // released at its lodge (From) and the carry height scale (a child's shoulder)
             public WalkPath Walk;
             public byte WalkKind;
@@ -651,6 +651,7 @@ namespace SkiResortMod.Systems
             m_JobMs = 0;
             m_Started = m_NoRun = m_Laps = m_Home = m_LineFail = m_Lost = m_Gone = m_Held = m_ReleasedEvent = m_HostLine = m_HostReleased = 0;
             m_GlideShown = m_GlideHidden = m_XferShown = m_XferHidden = m_GlideDemoted = m_GlideUnhidden = 0;   // SkiCarrierSystem.Glide.cs
+            Array.Clear(m_GlideHiddenBy, 0, m_GlideHiddenBy.Length);
             m_Reprojected = m_Adopted = m_AdoptReleased = m_Retired = m_SpineBuilds = m_SpineFails = m_AreaWorkers = 0;
             ForgetAbility();
             ForgetParty();
@@ -1594,9 +1595,10 @@ namespace SkiResortMod.Systems
         /// <summary>CandidatesAt's test (StartsAtTop) without the open filter: <paramref name="all"/> runs a skier could start
         /// from this top station whatever their state, <paramref name="open"/> of them open (= CandidatesAt's count). Main thread, at a
         /// graph build only (HazardRules.TopBlocksBoarding).</summary>
-        private void CountAtTop(Entity topStation, out int all, out int open, out int timed, out int unlit)
+        private void CountAtTop(Entity topStation, out int all, out int open, out int timed, out int unlit, out uint opensAt)
         {
             all = open = timed = unlit = 0;
+            opensAt = 0u;   // the first end of a timed control (LineWaitRules.OpensSoon)
             if (!Live(topStation) || !EntityManager.HasComponent<Transform>(topStation))
                 return;
             foreach (Candidate k in TopReachAt(topStation))   // the cached reach, no NearestArc per closure
@@ -1604,7 +1606,10 @@ namespace SkiResortMod.Systems
                 // the pure tally (HazardRules.TallyTopRun, LiftBatch LD-H-12). A player-closed trail stays in the reach with Open false.
                 // closed only by a timed morning Control: it opens by itself (read only for a closed run).
                 bool runOpen = k.Spine.Owner.Open;
-                HazardRules.TallyTopRun(runOpen, !runOpen && TrailRunSource.ClosedOnlyTimed(EntityManager, k.Spine.Owner.Run), ref all, ref open, ref timed);
+                bool closedTimed = !runOpen && TrailRunSource.ClosedOnlyTimed(EntityManager, k.Spine.Owner.Run);
+                HazardRules.TallyTopRun(runOpen, closedTimed, ref all, ref open, ref timed);
+                if (closedTimed)
+                    opensAt = SkiRunGraphRules.EarlierOpening(opensAt, TrailRunSource.ControlEndsAt(EntityManager, k.Spine.Owner.Run));
                 if (runOpen && !k.Spine.Owner.Lit)
                     unlit++;   // the sunset rule (DaylightRules.TopUnlit)
             }
@@ -1882,7 +1887,7 @@ namespace SkiResortMod.Systems
             bool seated = SeatedOn(c.Body, c.Carrier);   // a carrier already destroyed still names the rider's CurrentVehicle: release it
             if (!seated)
                 return false;   // the rider went with it (citizen gone) or was taken: nothing to hold
-            // a transfer's carrier is hosted by the target base; a boot walk's by its base (to the line) or its lodge (home)
+            // a transfer's carrier is hosted by the target base; a boot walk's by its base (to the line, to lunch) or its lodge (home)
             Entity host = c.Phase == PhaseTransfer ? c.Base : c.Phase == PhaseWalk ? (c.WalkKind == WalkHome ? c.From : c.Base) : c.Run;
             bool walk = c.Phase == PhaseWalk;
             CustodyOutcome o = SkiCustodyRules.Decide(CustodyState.SkiCarrier, CustodyEvent.CarrierDeleted, Live(host), deleteAll);

@@ -83,6 +83,7 @@ namespace SkiResortMod.Systems
             public SkiTrailHazard Hazard;
             public uint Frame;           // when it was taken (an undo keeps a slide that came later)
             public SkiTrailFeature[] Features;   // the park features as read (null: no buffer)
+            public TrailSnowPart Snow;   // made snow, wear, grooming, ice; taken for a delete, split, cut or join only
         }
 
         /// <summary>One undo step: what it created, changed in place and deleted, and the money it took (Charged: > 0 a cost, < 0 a
@@ -483,7 +484,7 @@ namespace SkiResortMod.Systems
                 arr[0] = trail;
                 ReleaseRidersOn(arr, source);
             }
-            Snapshot snap = Take(trail);
+            Snapshot snap = Take(trail, pushUndo);   // without an undo step the snow is not needed
             snap.Refunded = TrailRules.Refund(snap.Trail.m_Paid);
             AddMoney(snap.Refunded);
             EntityManager.AddComponent<Deleted>(trail);
@@ -521,8 +522,12 @@ namespace SkiResortMod.Systems
             Mod.Log.Info($"{Tag} [undo] stack cleared, {n} step(s) dropped ({source})");
         }
 
-        private Snapshot Take(Entity trail)
+        private TrailSnowSystem SnowSystem => World.GetExistingSystemManaged<TrailSnowSystem>();
+
+        private Snapshot Take(Entity trail, bool keepSnow = false)
         {
+            // Before SkiTrail is read: the write-through also sets its open bit
+            TrailSnowPart snow = keepSnow ? SnowSystem?.SnowPartOf(trail) : null;
             var s = new Snapshot
             {
                 Entity = trail,
@@ -534,6 +539,7 @@ namespace SkiResortMod.Systems
                 HasHazard = EntityManager.TryGetComponent(trail, out SkiTrailHazard hz),
                 HasSnowOrder = EntityManager.TryGetComponent(trail, out SkiSnowOrder order),
             };
+            s.Snow = snow;
             s.Number = num;
             s.SnowOrder = order;
             s.Hazard = hz;
@@ -643,6 +649,8 @@ namespace SkiResortMod.Systems
             }
             if (s.HasStamp)
                 EntityManager.AddComponentData(e, s.Stamp);
+            if (s.Snow != null)
+                SnowSystem?.Relay(e, 0f, s.Snow.LengthM, s.Snow);   // snow does not melt while deleted; stamps age by frame
             if (s.HasNumber)
                 EntityManager.AddComponentData(e, s.Number);   // the number as it was (TrailNumberSystem renumbers it if it is taken)
             if (s.HasSnowOrder)
@@ -689,6 +697,8 @@ namespace SkiResortMod.Systems
                 b.m_Gate = now.m_Gate;   // the sign link is the sweep's, not the snapshot's
                 EntityManager.SetComponentData(e, b);
             }
+            if (s.Snow != null)
+                SnowSystem?.Relay(e, 0f, s.Snow.LengthM, s.Snow);   // a split, cut or join: the snow as it lay before
             RestoreDebris(e, s);
         }
 

@@ -3,7 +3,7 @@
 The arrival intercept takes a day skier in at its lodge. The skier then walks visibly in ski boots, skis on the shoulder. The walk goes from
 the lodge door to the corral of its lift, on a ski carrier (SkiSkierCarrierA kind 6, PhaseWalk in `SkiCarrierSystem.BootWalk.cs`). The skier
 joins the line there (TakeIntoLine). The same walk runs the other way at the day's end. It goes from the corral to the lodge door, then the
-hidden rest and the release at the lodge follow. It also runs after a lunch at a base lodge (lodge door to corral). There is no vanilla
+hidden rest and the release at the lodge follow. It also runs to a lunch at a base lodge (corral to lodge door) and back. There is no vanilla
 pathfinding and there are no player paths: the route is ours.
 
 ## Timing and caps
@@ -22,6 +22,8 @@ pathfinding and there are no player paths: the route is ours.
   door sits on the building, not on the lot edge.
 - The planner also turns at an obstacle's corner (`CornerWaypoints`), not only on the fixed offset grid. A short walk may detour
   `DetourAllowanceM` more than `MaxDetourShare` allows (`DetourCapM`). The way home (`HomeGate`) names every refusal. None is silent.
+- Turns are gentle: at most `MaxTurnDeg`. When that finds no way and no road crossing helps, `SharpPlan` goes around the corners once more
+  with turns up to `SharpTurnDeg`. A lift base close to its lodge needs that: it stands across the way to its own line.
 - Roads are obstacles with a crossing allowance. `WalkRoad` holds a road edge's centerline pieces, the roadway half width and the
   sidewalks' middle.
 - A leg never runs along or inside a roadway. It crosses one only within `CrossSkewDeg` of a right angle, with both ends outside

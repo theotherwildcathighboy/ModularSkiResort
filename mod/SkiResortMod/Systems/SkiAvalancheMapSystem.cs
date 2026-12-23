@@ -3,7 +3,7 @@
 //   Scan    after a load, once a game day and every ViewRefreshS while the view is open: the heights and the water copied in strips, one a
 //           frame (the terrain system waits for its readers every frame), then the paths, the buildings, roads and tracks in them (the game's
 //           search trees), and the areas to draw. One short job a frame, so none holds up a frame; no wait. The old result stays until the new one is ready.
-//   View    the game's own Disaster Control info view: the areas of the paths that reach something (AvalancheZoneColors).
+//   View    the game's own Disaster Control info view: the areas of the paths that reach something (AvalancheZoneColors). The hub shows the legend.
 // Option off: nothing allocated, no job, nothing drawn. Never saved. Phase Rendering, before OverlayRenderSystem. EngineNotes/SkiAvalancheMapSystem.md
 
 using System;
@@ -77,7 +77,7 @@ namespace SkiResortMod.Systems
         private int m_LastJobs;
         private double m_LastMainMs, m_LastTotalMs;
         private float m_NextViewScan;
-        private bool m_Has, m_Due, m_Shown, m_WasView;
+        private bool m_Has, m_Due, m_Shown, m_WasView, m_ViewOn;
 
         private InfoviewPrefab m_LastView;
         private bool m_LastIsOurs;
@@ -141,6 +141,7 @@ namespace SkiResortMod.Systems
 
         private void OnUpdateBody()
         {
+            m_ViewOn = false;
             if (m_Disabled || !m_Game)
                 return;
             if (!SkiResortSettings.AvalanchesWholeMapOn)
@@ -159,6 +160,7 @@ namespace SkiResortMod.Systems
                 m_Shown = view && m_Has && m_Lines.Length > 0;
                 if (m_Shown)
                     Draw();
+                m_ViewOn = view;
             }
             catch (Exception e)
             {
@@ -179,6 +181,12 @@ namespace SkiResortMod.Systems
             }
             return m_LastIsOurs;
         }
+
+        /// <summary>The view is open with the option on (the hub's `avalancheLegend`).</summary>
+        internal bool ViewOn => m_ViewOn;
+
+        /// <summary>No result yet: the first scan since the load or since the option went on still runs. A later scan keeps the old result on screen.</summary>
+        internal bool Computing => !m_Has;
 
         /// <summary>A scan at the next frame (the test bridge).</summary>
         internal void RequestScan() => m_Due = true;
@@ -324,6 +332,7 @@ namespace SkiResortMod.Systems
             job.From = m_At;
             job.To = m_At = math.min(m_NewZones.Length, m_At + ZonesPerJob);
             job.Points = m_NewPoints.AsArray();
+            job.Heights = m_Heights;
             job.Exposed = m_NewExposed;
             job.Objects = m_ObjectSearch.GetStaticSearchTree(readOnly: true, out JobHandle objects);
             job.Nets = m_NetSearch.GetNetSearchTree(readOnly: true, out JobHandle nets);

@@ -23,6 +23,7 @@ namespace ResortBatch
             s_Check = check;
             SectionSeason();
             SectionHour();
+            SectionSnowNow();
             SectionSums();
             SectionRounding();
             SectionNewShown();
@@ -46,6 +47,19 @@ namespace ResortBatch
             Check(!SnowReportRules.HoldsLastRead(true, 1f, 0u), w, "a moved node (1 m) does not hold");
             Check(!SnowReportRules.HoldsLastRead(false, 0f, 0u), w, "no read yet: not measured");
             Check(!SnowReportRules.HoldsLastRead(true, 0f, unchecked(0u - 5u)), w, "a frame index behind the read (a new load) does not hold");
+        }
+
+        /// <summary>The word for how hard it snows now: by the precipitation (0..1), and only where the map adds snow.</summary>
+        private static void SectionSnowNow()
+        {
+            const string w = "SR-NOW";
+            Check(SnowReportRules.SnowNowOf(0f, -5f, 0f) == SnowNow.None, w, "dry != None");
+            Check(SnowReportRules.SnowNowOf(0.01f, -5f, 0f) == SnowNow.None, w, "0.01: the map adds nothing, != None");
+            Check(SnowReportRules.SnowNowOf(0.02f, -5f, 0f) == SnowNow.Light && SnowReportRules.SnowNowOf(0.14f, -5f, 0f) == SnowNow.Light, w, "0.02 and 0.14 != Light");
+            Check(SnowReportRules.SnowNowOf(0.15f, -5f, 0f) == SnowNow.Steady && SnowReportRules.SnowNowOf(0.34f, -5f, 0f) == SnowNow.Steady, w, "0.15 and 0.34 != Steady");
+            Check(SnowReportRules.SnowNowOf(0.35f, -5f, 0f) == SnowNow.Heavy && SnowReportRules.SnowNowOf(1f, 0f, 0f) == SnowNow.Heavy, w, "0.35 and 1 (at freezing) != Heavy");
+            Check(SnowReportRules.SnowNowOf(0.8f, 1f, 0f) == SnowNow.None, w, "rain at +1 C != None");
+            Check(SnowReportRules.SnowNowOf(float.NaN, -5f, 0f) == SnowNow.Unknown && SnowReportRules.SnowNowOf(0.5f, float.NaN, 0f) == SnowNow.Unknown, w, "NaN != Unknown");
         }
 
         /// <summary>The new snow never exceeds the depth on the ground (rain on a cold night's snow, a green summit).</summary>

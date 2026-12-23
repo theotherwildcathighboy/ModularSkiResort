@@ -30,6 +30,8 @@ bed and the relief as on any trail.
 - A natural trail gets no base apron. A trail end joined only to a natural trail can get one.
 
 ## Slides
+The snow on a hit bridge deck is a separate object per edge (`TrailRibbonSystem.Deck.cs`, DeckSnowRules.md).
+
 `AvalancheLookRules.cs` holds the look. The fourth surface is the slide's scoured bed. The crown step (curb) and the debris (pile, two LOD
 meshes) are separate objects per slide trail. They are built behind the ribbon's stage 4 in their own stages (5 curb, 6 pile, 7 pile LOD 1).
 A Burst job drapes them as CPU height readers too. The pile only moves (rise, sink, LOD swap). It needs no rebuild.

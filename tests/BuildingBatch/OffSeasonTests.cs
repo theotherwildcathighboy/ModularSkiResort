@@ -4,6 +4,7 @@
 // - OS5: IsSeasonal; OS6: a 12-day calendar replay; OS7: sign jobs
 // - OS8: no write before the first observation after a load, and no lodge write on the poll that takes it.
 // - OS9: closing lodges off-season (CloseActionOf, the resort's marker).
+// - OS12: waiting for snow in season; OS13: the bus depot, the grooming sheds and the pump houses (ServiceActionOf, RestDue).
 // - OS10: an area that has opened stays in season to the season's end; OS11: the first look at an older save. Real dates: TrailBatch.
 
 using System;
@@ -163,7 +164,7 @@ namespace BuildingBatch
                   !OffSeasonRules.HoldsCloseForTram(Close, false, false, 0) && !OffSeasonRules.HoldsCloseForTram(Open, true, false, 0) &&
                   !OffSeasonRules.HoldsCloseForTram(None, true, false, 0), "OS9m",
                   "a lodge close waits until the tram lodges are known; the school and an open do not wait");
-            check(staffSrc.Contains("OffSeasonRules.HoldsCloseForTram(action, name != \"school\", tramKnown, m_TramHoldPolls)") &&
+            check(staffSrc.Contains("OffSeasonRules.HoldsCloseForTram(action, mayServeTram, tramKnown, m_TramHoldPolls)") &&
                   staffSrc.Contains("m_CloseDue.Add(held)") && staffSrc.Contains("m_TramHoldPolls++"), "OS9n",
                   "SyncClosing holds the close, keeps it due for the next poll and counts the held polls");
             // OS9o: the hold always ends (a census that never builds, links that never come)
@@ -216,6 +217,110 @@ namespace BuildingBatch
                            "OS125d", "a lodge with no tram in reach: the old rule, case " + m))
                     break;
             }
+            Waiting(check);
+            Services(check);
+        }
+
+        /// <summary>OS12: an area in season with no open run. Half staff after 12 game hours, full one game hour after a run opens, no
+        /// flapping in a short thaw, and the saved staff tells a load whether it waited already. The season state does not move.</summary>
+        private static void Waiting(Func<bool, string, string, bool> check)
+        {
+            check(OffSeasonRules.ReadsHalf(2, 4) && !OffSeasonRules.ReadsHalf(4, 4) && !OffSeasonRules.ReadsHalf(0, 4) && !OffSeasonRules.ReadsHalf(9, 4), "OS12",
+                  "half staff reads from the workplaces; none (jobs on the carrier) and more (a carrier) tell nothing");
+            OffSeasonState w = OffSeasonRules.WaitingAtLoad(true, false, 0u);
+            check(!w.Off && !OffSeasonRules.Step(ref w, true, OffSeasonRules.HoldToOffFrames - 1u) && OffSeasonRules.Step(ref w, true, OffSeasonRules.HoldToOffFrames),
+                  "OS12b", "loaded in a thaw with all staff: the 12 hours start at the load");
+            check(OffSeasonRules.WaitingAtLoad(true, true, 5u).Off && !OffSeasonRules.WaitingAtLoad(false, true, 5u).Off, "OS12c",
+                  "loaded at half staff: still waiting; with an open run: not");
+
+            // three winter days after the opening: a run closes for 6 of every 12 hours on the first, then for good, then opens again
+            var season = new OffSeasonState { Known = true };
+            w = OffSeasonRules.WaitingAtLoad(false, false, 0u);
+            int changes = 0;
+            bool was = false, seasonHeld = true;
+            long halfFrom = -1, fullFrom = -1;
+            for (uint f = 256u; f < 3u * Day; f += 256u)
+            {
+                bool noRun = f < Day ? f % (Day / 2u) < Day / 4u : f < 2u * Day;
+                seasonHeld &= !OffSeasonRules.Step(ref season, noRun, f, true);
+                bool half = OffSeasonRules.Step(ref w, noRun, f);
+                if (half != was)
+                {
+                    changes++;
+                    if (half)
+                        halfFrom = f;
+                    else
+                        fullFrom = f;
+                }
+                was = half;
+            }
+            check(seasonHeld, "OS12d", "the lodges stay open: the area is in season all the while");
+            check(changes == 2 && halfFrom >= Day + Day / 2u && halfFrom <= Day + Day / 2u + 512u && fullFrom >= 2L * Day + OffSeasonRules.HoldToOnFrames &&
+                  fullFrom <= 2L * Day + OffSeasonRules.HoldToOnFrames + 512u, "OS12e", $"half staff once from frame {halfFrom}, all staff once from {fullFrom} ({changes} changes)");
+        }
+
+        /// <summary>OS13: the buildings that serve only skiing. A year of an area: closed at the end of the season, the pump house back when
+        /// its guns want water, the shed back when there is snow, the depot back in season; the player's own switch wins every time.</summary>
+        private static void Services(Func<bool, string, string, bool> check)
+        {
+            const OffSeasonRules.CloseKind Depot = OffSeasonRules.CloseKind.Depot, Shed = OffSeasonRules.CloseKind.GroomingShed, Pump = OffSeasonRules.CloseKind.PumpHouse;
+            const OffSeasonRules.CloseAction None = OffSeasonRules.CloseAction.None, Close = OffSeasonRules.CloseAction.Close, Open = OffSeasonRules.CloseAction.Open;
+            check(OffSeasonRules.WorkSeason(Pump, true, false) && !OffSeasonRules.WorkSeason(Pump, false, true) && OffSeasonRules.WorkSeason(Shed, true, false) &&
+                  OffSeasonRules.WorkSeason(Shed, false, true) && !OffSeasonRules.WorkSeason(Shed, false, false) && !OffSeasonRules.WorkSeason(Depot, true, true) &&
+                  !OffSeasonRules.WorkSeason(OffSeasonRules.CloseKind.Lodge, true, true), "OS13", "the months with work: guns for a pump house, guns or the open season for a shed");
+
+            // Months from June on: the guns' season October to March, the open season November to May, the first trail open in December.
+            // The area is off-season from June to November.
+            foreach (OffSeasonRules.CloseKind kind in new[] { Depot, Shed, Pump })
+            {
+                foreach (bool tram in new[] { false, true })
+                {
+                    bool inactive = false, ours = false;
+                    var rest = new OffSeasonRules.RestState();
+                    string log = "";
+                    OffSeasonRules.RestDue(ref rest, false, false);   // May: in season
+                    for (int k = 0; k < 12; k++)
+                    {
+                        int month = (5 + k) % 12;   // 0 = January
+                        bool off = k < 6, guns = month >= 9 || month < 3, open = month >= 10 || month < 5;
+                        bool season = OffSeasonRules.WorkSeason(kind, guns, open);
+                        bool work = kind == Pump ? month >= 10 || month < 2 : month >= 10 || month < 4;   // the first cold nights and the first snow in November
+                        bool due = OffSeasonRules.RestDue(ref rest, off && !season, false);
+                        OffSeasonRules.CloseAction a = OffSeasonRules.ServiceActionOf(true, true, true, off, season, work && season, due, inactive, ours, tram && kind == Depot);
+                        if (a == None)
+                            continue;
+                        inactive = ours = a == Close;
+                        log += (a == Close ? "close " : "open ") + (month + 1) + ";";
+                    }
+                    string want = kind == Depot ? tram ? "" : "close 6;open 12;" : "close 6;open 11;";
+                    check(log == want, "OS13b", $"{kind}, tram {tram}: {log} (want {want})");
+                }
+            }
+
+            // the player's own switch: nothing opens what he closed, nothing closes again what he opened
+            for (int m = 0; m < 64; m++)
+            {
+                bool off = (m & 1) != 0, season = (m & 2) != 0, work = (m & 4) != 0, due = (m & 8) != 0, tram = (m & 16) != 0, on = (m & 32) != 0;
+                if (!check(OffSeasonRules.ServiceActionOf(on, true, true, off, season, work, due, true, false, tram) == None, "OS13c", "a building the player switched off was opened or marked, case " + m) ||
+                    !check(OffSeasonRules.ServiceActionOf(on, true, true, off, season, work, false, false, false, tram) == None, "OS13d", "a building the player switched on was closed with no close due, case " + m) ||
+                    !check(!season || OffSeasonRules.ServiceActionOf(on, true, true, off, true, work, due, false, false, tram) == None, "OS13e", "a building closed in its work season, case " + m))
+                    break;
+            }
+            var saved = new OffSeasonRules.RestState();
+            check(!OffSeasonRules.RestDue(ref saved, true, true) && !OffSeasonRules.RestDue(ref saved, true, true) && !OffSeasonRules.RestDue(ref saved, false, false) &&
+                  OffSeasonRules.RestDue(ref saved, true, false), "OS13f", "a save with a building closed by the resort: the open ones were the player's, until the next rest begins");
+            saved = default;
+            check(OffSeasonRules.RestDue(ref saved, true, false) && !OffSeasonRules.RestDue(ref saved, true, false), "OS13g", "a save from before the rule, loaded in summer: closed once");
+            check(OffSeasonRules.ServiceActionOf(false, true, true, true, false, false, false, true, true, false) == Open &&
+                  OffSeasonRules.ServiceActionOf(true, false, false, false, false, false, false, true, true, false) == Open &&
+                  OffSeasonRules.ServiceActionOf(true, true, false, false, true, true, false, true, true, false) == None, "OS13h",
+                  "the resort's closed building opens with the setting off or without a ski area, and waits for its area after a load");
+            check(OffSeasonRules.ServiceActionOf(true, true, true, true, false, false, true, false, false, true) == None &&
+                  OffSeasonRules.ServiceActionOf(true, true, true, true, false, false, false, true, true, true) == Open, "OS13i",
+                  "the coach of a summer tram's area stays on, and comes back when a tram is built in summer");
+            string src = System.IO.File.ReadAllText(System.IO.Path.Combine("mod", "SkiResortMod", "Systems", "OffSeasonStaffSystem.cs"));
+            check(src.Contains("OffSeasonRules.ServiceActionOf(enabled, linked, known, off, workSeason, work, due, isInactive, isOurs, tram)") &&
+                  src.Contains("ActionOf(inactiveNow, oursNow)"), "OS13j", "SyncClosing asks ServiceActionOf, and again right before the write");
         }
     }
 }

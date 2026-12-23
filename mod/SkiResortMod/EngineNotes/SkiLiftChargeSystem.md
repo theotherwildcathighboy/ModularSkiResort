@@ -9,14 +9,15 @@ The lift running charge works as follows:
 
 ## Rate and power
 
-The charge is full when the lift is complete and can run. It is reduced to 25 % (`SkiMoneyRules.LiftChargeBillingOf`, precedence in this
+The charge is full when the lift is complete and can run. It is reduced (`SkiMoneyRules.LiftChargeBillingOf`, precedence in this
 order) in three cases:
 
-- The lift is unfinished (any census state but Complete, lone stations included).
-- The lift is complete and has had no power past the debounce (NoPower, `LiftClosedRule.NoPowerHeld`): it cannot run. A blip shorter
+- 25 %: the lift is unfinished (any census state but Complete, lone stations included).
+- 10 %: the lift is complete, its ski area has no counted run, and the lift is held for it (NoOpenRun, `LiftClosedRule.AreaOpenForBilling`,
+  `LiftClosedRule.NoOpenRunShare` = `SkiMoneyRules.LiftClosedShare`). This is the tenth that a closed building pays. It comes before the
+  power, so a dead lift in a closed ski area does not pay more than its neighbors.
+- 25 %: the lift is complete and has had no power past the debounce (NoPower, `LiftClosedRule.NoPowerHeld`): it cannot run. A blip shorter
   than the debounce keeps the full rate.
-- The lift is complete, its ski area has no counted run, and the lift is held for it (NoOpenRun, `LiftClosedRule.AreaOpenForBilling`,
-  `LiftClosedRule.NoOpenRunShare`).
 
 A lift that runs while its area has no counted run bills in full. That is the summer tram. A Loop lift also bills in full until
 the published closed state follows the run count (`LiftClosedRule.Step`, at most one game hour). The night hold (`LiftHoursRules.OutOfHours` and `Rests`) is no billing input. Within a season day, a lift held for

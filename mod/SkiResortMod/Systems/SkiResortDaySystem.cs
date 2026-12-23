@@ -1005,7 +1005,7 @@ namespace SkiResortMod.Systems
             {
                 if (!m_Areas.TryGetValue(sign, out SkiDayArea area))
                     continue;
-                SkiHazardSystem.Current.AreaHub(sign, out int danger, out _);
+                SkiHazardSystem.Current.AreaHub(sign, out int danger, out _, out _);
                 m_SkiDays.TryNightRunOpen(sign, out bool nightRun);
                 int was = area.DangerSeen;
                 if (SkiResortDayRules.DangerStep(ref area.DangerSeen, ref area.DangerPending, ref area.DangerPendingSince, danger,

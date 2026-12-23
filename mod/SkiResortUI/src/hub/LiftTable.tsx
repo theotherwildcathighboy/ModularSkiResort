@@ -13,7 +13,7 @@ import { LocalizedFraction } from "../cs2shim";
 import { LIFT_FEED, LIFT_STATE, LIFT_STATUS } from "../bindings";
 import type { LiftRow, ProblemRow, ResortRow } from "../bindings";
 import type { LocEntry, Translate } from "../l10n";
-import { areaCapacityShown, capacityInRiders, liftClock, liftCostReason, liftKey, liftLine2Shown, liftRowClosing, liftRowMark, liftRowShown, sameFields } from "./hubRules";
+import { LIFT_WHY_WORDS, areaCapacityShown, capacityInRiders, liftClock, liftClosedLine, liftCostReason, liftKey, liftLine2Shown, liftRowClosing, liftRowMark, liftRowShown, liftWhyIndex, sameFields } from "./hubRules";
 import type { LiftCostReason } from "./hubRules";
 import { ProblemText as LiftFactText } from "./StatusBlock";
 import { HUB_FMT, HUB_LOC, LIFT_ROW_DEBRIS, LIFT_ROW_STORM, LIFT_TYPE, liftStatusEntry } from "./hubText";
@@ -40,22 +40,40 @@ export function CapacityLine({ row, lifts, summer, t, more }: {
   const capacity = areaCapacityShown(row ? row.capacityPerHour : null, lifts);
   const rated = row && Number.isFinite(row.ratedPerHour) && row.ratedPerHour >= 0 ? Math.round(row.ratedPerHour) : -1;
   const riders = capacityInRiders(lifts, summer);   // a summer total of trams only reads riders/h
-  const value = (n: number): JSX.Element | string => (n < 0 ? "–"
-    : riders ? <LocText entry={HUB_FMT.capacityValueRiders} args={{ CAP: numArg(n, Unit.Integer) }} />
+  const allTrams = lifts.every((l) => !!l && l.type === "tram");   // the rated sum counts the chairlifts too: they carry skiers
+  const value = (n: number, inRiders: boolean): JSX.Element | string => (n < 0 ? "–"
+    : inRiders ? <LocText entry={HUB_FMT.capacityValueRiders} args={{ CAP: numArg(n, Unit.Integer) }} />
       : <LocText entry={HUB_FMT.capacityValue} args={{ CAP: numArg(n, Unit.Integer) }} />);
   return (
-    <InfoLine label={t(HUB_LOC.liftsTotalCapacity)} value={value(capacity)}
-      tip={<TipLines lines={[t(HUB_LOC.liftsTotalCapacityTip), { label: t(HUB_LOC.liftsRatedCapacity), value: value(rated) }, more]} />} />
+    <InfoLine label={t(HUB_LOC.liftsTotalCapacity)} value={value(capacity, riders)}
+      tip={<TipLines lines={[t(HUB_LOC.liftsTotalCapacityTip), { label: t(HUB_LOC.liftsRatedCapacity), value: value(rated, riders && allTrams) }, more]} />} />
   );
 }
 
-/** Line 2 as ONE text node (one <LocText> per variant: gate R13) */
-function Line2Text({ row, partner, feed, why, summer, t }: {
-  row: LiftRow; partner: boolean; feed: number; why: number; summer: boolean; t: Translate;
+/** Why a closed lift takes nobody (hubRules.liftClosedLine), in the words of the picked lift's Close row (LIFT_WHY) */
+function ClosedText({ status, why, opensAt, clock, areaOpen, t }: {
+  status: number; why: number; opensAt: string | null; clock: boolean; areaOpen: boolean; t: Translate;
 }): JSX.Element {
-  // a closed or unpowered row shows its state only (line 1 and the clock); a tram open in summer carries sightseers
+  const i = liftWhyIndex(why);
+  switch (liftClosedLine(status, why, clock, areaOpen)) {
+    case "control": return opensAt ? <LocText entry={HUB_FMT.liftClosedControlUntil} args={{ TIME: opensAt }} /> : <>{t(HUB_LOC.liftClosedControl)}</>;
+    case "noTrail": return <>{t(HUB_LOC.liftClosedNoTrail)}</>;
+    case "player": return <>{t(HUB_LOC.liftClosedPlayer)}</>;
+    case "power": return <>{t(HUB_LOC.liftClosedPower)}</>;
+    case "why": return <LocText entry={HUB_FMT.liftServiceWhy} args={{ WORD: t(HUB_LOC.liftServiceClosed), REASON: t(HUB_LOC[LIFT_WHY_WORDS[i]]) }} />;
+    case "night": return <>{t(HUB_LOC.todayLiftsNight)}</>;
+    case "reopens": return <>{t(HUB_LOC.liftClosedReopens)}</>;
+    default: return <>{""}</>;
+  }
+}
+
+/** Line 2 as ONE text node (one <LocText> per variant: gate R13) */
+function Line2Text({ row, partner, feed, why, summer, opensAt, clock, areaOpen, t }: {
+  row: LiftRow; partner: boolean; feed: number; why: number; summer: boolean; opensAt: string | null; clock: boolean; areaOpen: boolean; t: Translate;
+}): JSX.Element {
+  // a closed or unpowered row says why; a tram open in summer carries sightseers
   const v = liftLine2Shown(row, partner, feed, why, summer);
-  if (v === "state") return <>{""}</>;
+  if (v === "state") return <ClosedText status={row.status} why={why} opensAt={opensAt} clock={clock} areaOpen={areaOpen} t={t} />;
   if (v === "sightseeing") return <LocText entry={HUB_FMT.liftDetailSightseeing} args={{ CAP: numArg(row.capacityPerHour, Unit.Integer) }} />;
   if (v === "detail" || v === "detailOne" || v === "detailNone" || v === "noRidersWay" || v === "noRidersUnfed") {
     const CAP = row.capacityPerHour >= 0 ? numArg(row.capacityPerHour, Unit.Integer) : "–";
@@ -157,6 +175,8 @@ export interface LiftLineProps {
   words: readonly string[];
   /** LiftRiderCount.closedWhy of the row's base station (LIFT_CLOSED_WHY, 0 = takes riders): a Running row reads closed */
   why: number;
+  /** LiftRiderCount.opensMin of the row's base station: when avalanche control lets it open (-1 = none or unknown) */
+  opensMin: number;
   /** LiftRiderCount.feed of the row's base station (LIFT_FEED, 0 = unknown): a lift that gets no riders says why on line 2 */
   feed: number;
   /** LiftRiderCount.service of the row's base station (LIFT_SERVICE, 0 = open): a closed lift still carrying riders reads Closing */
@@ -170,6 +190,8 @@ export interface LiftLineProps {
   rodeToday: boolean;
   /** The area is outside its lift hours (not in the closed summer): a lift held by "no open trail" then reads the night clock too */
   areaNight: boolean;
+  /** A trail of the area counts open (ResortLive.summer off) */
+  areaOpen: boolean;
   /** ResortLive.unlitOpenMin: when a lift with unlit trails only opens (-1 = not today) */
   unlitOpenMin: number;
   /** the people in the lift's line while it runs and the line is long (LiftsView: hubRules.liftLineRowShown), else 0 */
@@ -184,7 +206,7 @@ export interface LiftLineProps {
   onRenameClose: () => void;
 }
 
-function LiftLine2Impl({ row, partner, t, words, why, feed, service, typeWords, summer, rodeToday, areaNight, unlitOpenMin, lineN, facts, focused, renaming, onPick, onPen, onRename, onRenameClose }: LiftLineProps): JSX.Element {
+function LiftLine2Impl({ row, partner, t, words, why, opensMin, feed, service, typeWords, summer, rodeToday, areaNight, areaOpen, unlitOpenMin, lineN, facts, focused, renaming, onPick, onPen, onRename, onRenameClose }: LiftLineProps): JSX.Element {
   // "Open until HH:MM" while it takes riders, "Last ride" after it closed today, "Opens" before the first chair (hubRules.liftClock)
   const clock = liftClock(row, why, rodeToday, areaNight, unlitOpenMin);
   const twelve = useTwelveHour();   // a hook: called on every render
@@ -230,7 +252,8 @@ function LiftLine2Impl({ row, partner, t, words, why, feed, service, typeWords, 
         </RowShell>
       </div>
       <div className={styles.liftLine2}>
-        <div className={cx(styles.liftLine2Main, noRiders && styles.liftWordWarn)}><Line2Text row={row} partner={partner} feed={feed} why={why} summer={summer} t={t} /></div>
+        <div className={cx(styles.liftLine2Main, noRiders && styles.liftWordWarn)}><Line2Text row={row} partner={partner} feed={feed} why={why} summer={summer}
+          opensAt={clockText(opensMin, twelve)} clock={!!clockTime} areaOpen={areaOpen} t={t} /></div>
         {lineN > 0 && (
           <div className={styles.liftLastRide}><LocText entry={HUB_FMT.liftLineRow} args={{ N: numArg(lineN, Unit.Integer) }} /></div>
         )}

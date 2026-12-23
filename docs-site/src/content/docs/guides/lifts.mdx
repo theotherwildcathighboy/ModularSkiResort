@@ -1,6 +1,6 @@
 ---
 title: Lifts
-description: Lift build order, per-section redo, terrain limits, scoring conditions and lift problem states.
+description: Lift build order, per-section redo, terrain limits, closing times, scoring conditions and lift problem states.
 ---
 
 import { Steps, Aside } from '@astrojs/starlight/components';
@@ -24,7 +24,7 @@ A trail no lift serves counts as backcountry (**40 %** by default). Which trails
    <Icon name="lift-gondola" alt="Gondola icon" /> Gondola.
    <Icon name="lift-tram" alt="Aerial tram icon" /> Aerial tram.
 2. **Base station:** bottom of the lift.
-3. **Top station:** top of the lift, facing the base station. A guide line shows when the stations are straight to each other.
+3. **Top station:** top of the lift, facing the base station. Light blue chevrons show the direction of the line from the station being placed or moved. A guide line shows when the stations are straight to each other. It is green within **0.5 m** and **0.5°**, amber within **5 m** and **5°**. It turns red at a station that faces away from the other one. The tooltip names that station: *This base station faces away from the top station. Turn it around.*
 4. **Lift line:** open the lift tool (the **Lift line** tile or **Ctrl+Shift+L**). Click the base station, then the top station. The tool plans the towers and shows them before anything is built.
 5. **Adjust, then build:** press **Enter**. See Lift Tool below.
 6. **Power:** low-voltage line to the base station.
@@ -100,6 +100,19 @@ Option **Lift building aids** (default on): the bulldozer warns what a click on 
 - **Along another lift:** a line within **8 m** and **10°** of another lift over more than **15 m** is not built. The game would merge the two lines.
 - **Roads:** towers are kept off roads, rail, tram tracks and paths under the line, but not off roads and paths inside a building's lot. Where no plan avoids a road, the tower stands on it and the game reports an overlap: move the road or the tower.
 - **Cat tracks:** where a track needs fill under the lift, build it first. See [Cat Track Tool](/guides/runs-and-snow/#cat-track-tool).
+
+## Closing Times
+
+- **Lift to trails without lights:** boarding stops at **sunset**. It is a lift whose top leads only to open trails without lights.
+- **Lift to at least one open lit trail:** boarding runs until **22:00**.
+- **Aerial tram:** does not close for dark trails. It runs as long as its ski area.
+- **Ski area without an open lit trail:** all its lifts close at sunset.
+- **Skiers on the lift at sunset:** they ride up and ski down. From the top of a gondola or tram, guests whose day is over ride down instead.
+- **No open trail at the top:** guests without a family line up at the top of a gondola or tram and ride down. Guests whose day is over also ride down when the open trails are dark or closed. They do the same when no time is left for the run. The lift runs until the last of them is at the base. Chairlifts carry nobody down.
+- **After sunset:** only lit trails count for the number of ski-day guests the hill takes.
+- **Last ride:** in the lift's row in the hub. A long lift stops boarding earlier.
+
+Trail hours, sunrise and the day/night cycle setting: [Opening Hours](/guides/runs-and-snow/#opening-hours).
 
 ## Power
 

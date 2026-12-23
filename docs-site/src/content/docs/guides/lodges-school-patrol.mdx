@@ -1,6 +1,6 @@
 ---
 title: Lodges, Ski School and Patrol
-description: Five lodge tiers, Ski School and ski patrol effects, and the road, parking and distance requirements for guest arrival.
+description: Five lodge tiers, base areas, Ski School and ski patrol effects, and the road, parking and distance requirements for guest arrival.
 ---
 
 import { Aside } from '@astrojs/starlight/components';
@@ -31,9 +31,19 @@ Guest entry point and skier room source. No lodge: attraction score **0**.
 - **Build limit:** none.
 - **Stacking:** the best lodge sets the **lodge base**. Other lodges add smaller extras, capped at **24** points.
 - **Seats:** Mountain Hut **55**, A-Frame Day Lodge **100**, Swanky Summit Lodge **135**, Chalet Lodge **200**, Swanky Grand Lodge **300**. Town visitors and skiers on their lunch break share them.
-- **Lunch:** a skier who eats lunch at a lodge pays the lunch part of the [lodge spend](/guides/passes-and-lessons/#lodge-spend) there, at that lodge's tier.
+- **Lunch break:** around noon, skiers walk from the lift line to a lodge nearby and sit down on its deck.
+- **Lunch spend:** a skier who eats lunch at a lodge pays the lunch part of the [lodge spend](/guides/passes-and-lessons/#lodge-spend) there, at that lodge's tier.
 
 <Shot src="base-area.jpg" label="A base area: a fixed-grip chairlift, the Ski School on graded terrain, and the Swanky Grand Lodge behind them." />
+
+## Base Areas
+
+Lodges, lift stations, the Welcome Sign and merged buildings of one ski area that stand within **250 m** of each other form a **base area**.
+
+- **Outline:** **125 m** around each of them. While the hub is open, the base areas of the ski area show on the ground with their names. The trail map shows the names too.
+- **Names:** *Main base*, *Summit* (at the top of the highest lift) and *Mid-mountain* (**50 m** or more above the main base, no lift starts there). The others are named by direction from the main base (*North base*). A second one of the same name gets a number. A single base station without a lodge has no name.
+- **Connected inside a base area:** a cat track that enters the outline reaches every lodge in it. Skiers walk to lunch between a lift station and a lodge up to **350 m** apart. A Mountain Hut or Swanky Summit Lodge counts as reached by a lift with its top station there.
+- **Not part of one:** the Ski Bus Depot, the Ski School, patrol buildings, grooming sheds and pump houses.
 
 ## Merged Buildings
 
@@ -60,15 +70,15 @@ without being rebuilt.
 
 Ski days send skiers to a lodge, so they need one. Any tier works if it meets the rules below. A lodge too far from the trails still counts toward attraction and gets tourists and residents on leisure, but no ski-day guests.
 
-- **Road access:** needs a road. Hub line: *Lodge or school: road required*. Exempt: Mountain Hut and Swanky Summit Lodge.
-- **Off-road A-Frame, Chalet or Grand:** a cat track that enters the lodge's base area (**125 m** around the lodge and around every lodge, station and Welcome Sign of that base) or comes within **25 m** of its lot. Its chain of cat tracks must reach a lodge with a road the same way, or the Ski Bus Depot of the same ski area. That replaces the road and city power, water, garbage and mail: no warnings, no utility fees. Its staff move to the job host (below). It gets no guests by road and no parking count. A broken chain keeps it supplied for one game hour, so a section can be redrawn. Off-road with no chain, it gets the game's power and water warnings. When its cat track stops short, the hub line reads *cat track stops short* and its tip gives the distance. The tip of the hub line *Lodge or school: road required* says which buildings a cat track can supply.
+- **Road access:** needs a road. Hub line: *Not connected: Chalet*. Exempt: Mountain Hut and Swanky Summit Lodge.
+- **Off-road A-Frame, Chalet or Grand:** a cat track that enters the lodge's [base area](#base-areas) or comes within **25 m** of its lot. Its chain of cat tracks must reach a lodge with a road the same way, or the Ski Bus Depot of the same ski area. That replaces the road and city power, water, garbage and mail: no warnings, no utility fees. Its staff move to the job host (below). It gets no guests by road and no parking count. A broken chain keeps it supplied for one game hour, so a section can be redrawn. Off-road with no chain, it has no power, water, sewage or garbage service, and one icon, *Lodge not connected*, stands above it. When its cat track stops short, the hub line reads *cat track stops short* and its tip gives the distance. The tip of the hub line *Not connected* says which buildings a cat track can supply.
 - **Services:** missing staff, power or water lower sign efficiency, and attraction with it. A lodge deactivated in its info panel counts **0**.
 - **Steep ground:** the A-Frame Day Lodge and the Swanky Grand Lodge level their lots. The other lodges, the Ski School and both patrol buildings keep the slope they stand on and are meant to be built into the hillside with the terrain tools or Move It. On very steep ground they sink, and the game can flag No Pedestrian Access. See [Ground and Slopes](/reference/buildings/#ground-and-slopes).
 - **Distance to trails:** ski-day guests only target a lodge within **800 m** of the ski area's trails or lift stations.
 - **Parking:** car spaces of any kind within **600 m**, counted per lodge with a road. Tourist parties from outside the city drive, and none arrive at a lodge with 0 spaces. The nearer the spaces, the more come. Hotel guests within **900 m** walk. A blue ring shows the 600 m when you place or select a lodge with a road. Hub line: *Lodge without parking* (*No parking: Lodge X*). The hub's **Guests** view shows each lodge's count.
 - **Parking limit:** the car spaces in reach also cap how many skiers come by car each day. When every lot is full, the hub's ski-day row says *Parking limits it to N*. Skiers who walk or come by bus are not limited by parking.
-- **Off-season staff:** after **12 game hours** with no open trail, lodges and the Ski School keep **half** their staff (rounded up) and wages until a trail opens. Staff on the job host halve too. Patrol stays full. Upkeep stays. A resort that has opened keeps its full staff until the open season ends, also while a thaw closes every trail. With a December winter that is November to May. Option *Half staff off-season*, default on.
-- **Off-season closing:** when a ski area turns off-season, its lodges and Ski School are deactivated: a tenth of the upkeep, no wages. They open again an hour after a trail opens. A building you deactivate or activate yourself stays as you set it, and so does a lodge built off-season. The hub does not list the lodges it closed as a problem: the Attraction view shows *Lodges closed for the off-season: N*. A lodge you deactivate yourself is still a problem (*Lodges deactivated*). Option *Close lodges off-season*, default on.
+- **Off-season staff:** after **12 game hours** with no open trail, lodges and the Ski School keep **half** their staff (rounded up) and wages until an hour after a trail opens. This also applies in winter, for example when a long thaw closes every trail. Staff on the job host halve too. Patrol stays full. Upkeep stays. Option *Half staff with no open trail*, default on.
+- **Off-season closing:** a resort that has opened stays in season until the open season ends, also while a thaw closes every trail. With a December winter that is November to May. When a ski area turns off-season, its lodges, Ski School, Ski Bus Depot, grooming sheds and pump houses close. They pay a tenth of the upkeep and no wages. They open again an hour after a trail opens. A pump house opens when its snow guns start, a grooming shed when there is snow to groom. The lodge of a tram that runs in summer stays open, and so does that ski area's depot. A building you deactivate or activate yourself stays as you set it, and so does a lodge built off-season. The hub does not list the lodges it closed as a problem: the Attraction view shows *Lodges closed for the off-season: N*. A lodge you deactivate yourself is still a problem (*Lodges deactivated*). Option *Close buildings off-season*, default on.
 - **Job host:** the active lodge with a road nearest the Welcome Sign, else the sign, employs the staff of the buildings without staff of their own (Hut, Summit, both patrol buildings, an off-road lodge) and of the lifts: a fixed grip 1, a detachable or a gondola 2, a tram 3. Off-season only a tram that runs keeps its staff. They take the job host's education mix.
 
 ## Guests at a Far Hill
@@ -99,7 +109,7 @@ Two buildings: <Icon name="building-patrol-hut" alt="Ski Patrol Hut icon" /> **S
 - **Placement:** within the ski area radius of the Welcome Sign, near steep trails.
 - **Effect:** black and double-black trails within **1 km** score **15 %** more.
 - **Unserved trails:** within **1 km**, count at least **70 %** instead of **40 %**.
-- **Avalanche cover:** a Hut looks after **12 ha** of trail within **1 km**, an HQ **24 ha**. A covered trail opens late after morning avalanche control. An uncovered one closes while its danger is high and can slide. With any patrol building in the ski area, a slide's debris is cleared in **12** hours instead of **36**. Patrol also skis the open trails after closing. See [Hazards, Avalanches and Patrol](/guides/hazards/).
+- **Avalanche cover:** a Hut looks after **12 ha** of trail within **1 km**, an HQ **24 ha**. A covered trail opens late after morning avalanche control. An uncovered one closes while its danger is high and can slide. With any active patrol building in the ski area, a slide's debris is cleared sooner ([Sizes](/guides/hazards/#sizes)). Patrol also skis the open trails after closing. See [Hazards, Avalanches and Patrol](/guides/hazards/).
 
 ## Ski Bus Depot
 
@@ -111,7 +121,7 @@ Two buildings: <Icon name="building-patrol-hut" alt="Ski Patrol Hut icon" /> **S
 - **Requirements:** its own road, and at least one active hill lodge (a Mountain Hut or Swanky Summit Lodge counts).
 - **Guests:** count as the area's guests and pay tickets, lessons and passes, but no lodge spend.
 - **Skier room and score:** adds neither.
-- **Coach bill:** **1,500** a month plus **300** per straight-line km to the area's nearest hill lodge, shown as *Ski bus* in the hub's Finances view. A depot that cannot work bills nothing.
+- **Coach bill:** **1,500** a month plus **300** per straight-line km to the area's nearest hill lodge, shown as *Ski bus* in the hub's Finances view. A depot that cannot work, or is closed for the off-season, bills nothing.
 - **Hub lines:** *Bus depot: road required*, *Bus depot: no hill lodge*.
 - **The coach:** a SKI BUS coach drives between the depot and the nearest lodge with a road. It carries nobody: guests make the trip themselves.
 

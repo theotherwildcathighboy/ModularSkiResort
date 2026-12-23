@@ -1,11 +1,11 @@
 ---
 title: Hazards, Avalanches and Patrol
-description: Avalanche danger, patrol cover and morning control, slides and their debris, storm holds on lifts, snow sheds and the evening patrol sweep.
+description: Avalanche danger, patrol cover and morning control, avalanche sizes and debris, storm holds on lifts, snow sheds and the evening patrol sweep.
 ---
 
 {/* src:
 AvalancheRules.cs: danger scale, terrain term, control hour, close and reopen levels.
-HazardSlideRules.cs: gate, chance, runout, clear hours, buildings.
+HazardSlideRules.cs: gate, chance, slope stop, building fates. AvalancheSizeRules.cs: the size table. SlidePathRules.cs: the path.
 HazardWorldRules.cs: day slides, injuries, road and track debris, bridges.
 PatrolCoverageRules.cs: 12 and 24 ha, half share, 1 km.
 PatrolSweepRules.cs: laps, hours. StormRules.cs: storm classes and budget.
@@ -15,7 +15,7 @@ LocaleEN.cs: the hub's TODAY and RUN_HAZARD strings. */}
 import { Aside } from '@astrojs/starlight/components'
 import Shot from '../../../components/Shot.astro'
 
-Snow can turn dangerous. A steep trail with fresh snow gets an avalanche danger. Patrol decides if it opens. A bad slide can close lifts, block roads and destroy buildings. One switch (below) controls all of it, and it is on by default.
+A steep trail with fresh snow gets an avalanche danger. Patrol decides when it opens. Without patrol the trail can slide. Most slides are small. A large one closes lifts, slows roads and destroys buildings of the resort. One switch (below) controls all of it, and it is on by default.
 
 ## Options
 
@@ -24,16 +24,19 @@ Options > Modular Ski Resort > **Mountain hazards** group. Details: [Settings](/
 | Option | Default | What it does |
 |---|---|---|
 | Mountain hazards | On | The master switch. Off: no danger closures, no control, no slides, no storm holds. |
-| Hazard frequency | 100 %, 25 to 200 % | How often snow gets dangerous and storms come. 200 % is about twice as often. |
-| Avalanches | On | Lets a dangerous trail slide. A slide needs the city's own **Natural disasters** setting on too. |
-| Avalanches can injure people | On | Also lets a rare slide come down an open trail in lift hours. Off: slides come only before the lifts open. |
+| Hazard frequency | 100 %, 25 to 200 % | Scales the avalanche danger and the storm hours. |
+| Avalanches | On | Lets a dangerous trail without patrol cover slide. Needs the city's own **Natural disasters** setting on too. |
+| Avalanches can injure people | On | Also lets a rare slide come down an open trail in lift hours. Off: slides come only before the lifts open, and resort buildings with people inside stay standing. |
 | Storm holds | On | Lifts high on the mountain stop in storms. |
+
+The option **Avalanches across the whole map** is off by default. With it on, the game's Disaster Control view colors the slopes where an avalanche can reach a building, a road or a track. A legend beside the panel names the colors.
 
 ## Danger
 
-Every trail has an avalanche danger on the North American scale: **Low**, **Moderate**, **Considerable**, **High**, **Extreme**. The Today page shows the highest danger in the ski area, and a trail's detail shows its own. Cat tracks have none.
+Every trail has an avalanche danger on the North American scale: **Low**, **Moderate**, **Considerable**, **High**, **Extreme**. The Today page shows the highest danger in the ski area. From Moderate up it also names the cause: *new snow* or *warm spell*. A trail's detail shows its own. Cat tracks have none.
 
-- **Fresh snow** raises it. **Warm spells** over fresh snow raise it too.
+- **Fresh snow** raises it: the settled snow of the last 24 hours, the same number as *New snow, 24 hours* in the [snow report](/guides/runs-and-snow/#snow-report). It counts from **60 cm**.
+- **Warm spells** over that much fresh snow add a little.
 - **Steep start zone:** danger starts at about **24°** and is full at about **37°**. Snow does not hold on ground steeper than about **50°**, so danger eases again there.
 - **Natural trails and bowls** carry the full danger. A **groomed** trail carries **40 %** of it.
 - **Forest:** dense forest around the top of a trail takes up to **60 %** off.
@@ -47,15 +50,17 @@ A trail is **covered** when patrol buildings look after at least half of its are
 
 At 05:00 each trail gets one decision from its danger.
 
-- **Covered trail:** when its danger is about the middle of Moderate or higher, patrol closes it for **avalanche control**. It opens late, between about **10:30 and 12:00**. The higher the danger, the later. The hub gives the time: *Closed for avalanche control until 10:30*. The Today page counts the trails opened late.
-- **Uncovered trail:** it closes when its danger reaches the middle of Considerable, and reopens once it falls back to Moderate. The hub says: *Closed for avalanche danger*.
+- **Covered trail:** at **Considerable** or higher, patrol closes it for **avalanche control**. It opens late, between about **10:50 and 12:00**. The higher the danger, the later. Hub line: *Closed for avalanche control until 10:50*. The Today page counts the trails that open late.
+- **Danger rising in the day:** a covered trail closes for **2 hours** when its danger reaches Considerable, at most once a day.
+- **Covered double black trail** (European: ski route): it follows the highest danger in the ski area. At Considerable it opens **2 hours** later than the other controlled trails. At High or Extreme it stays closed all day.
+- **Uncovered trail:** it closes when its danger reaches the middle of Considerable, and reopens once it falls back to Moderate. Hub line: *Closed for avalanche danger*.
 - **Skiers on it** ski out. A closure keeps new skiers off.
-- **Lifts:** a chairlift or gondola whose top serves only closed trails stops boarding. A tram never does. Riders in its line wait out a timed control closure.
+- **Lifts:** a chairlift or gondola whose top serves only closed trails stops boarding. A tram never does. Riders in its line wait about an hour for a timed control closure to end. Then they go to another open lift, to lunch or home. They stay when it opens within the next hour.
 - **Pacing:** designed so that only a year's biggest storm closes an uncovered steep trail, about one closed day a season at the default frequency.
 
 ## Slides
 
-An uncovered trail can slide in the early morning, when nobody is on it. The slide rolls once a day, between 05:00 and 07:00. It needs all of these:
+An uncovered trail or bowl can slide in the early morning, when nobody is on it. The chance is rolled once a day, between 05:00 and 07:00. A slide needs all of these:
 
 - **Mountain hazards**, **Avalanches** and the city's **Natural disasters** are on.
 - The trail has no patrol cover and no debris on it.
@@ -63,18 +68,38 @@ An uncovered trail can slide in the early morning, when nobody is on it. The sli
 
 The chance rises with danger, up to one in two a day at the top of the scale.
 
-A slide never comes while skiers are on the trail, or while a guest sits in a building in its path. The roll waits, and skips the day at the 07:00 pass.
+A morning slide never comes while skiers or lift riders are in its path. The roll waits, and skips the day after 07:00.
 
-**Daytime slide:** with **Avalanches can injure people** on, an open uncovered trail can also slide in lift hours (about 09:00 to 16:30). It is rare, and skiers high above the start zone make it more likely. It can hurt up to **2** skiers, or **1** with a patrol building in the ski area. An ambulance takes them to a hospital, and an injured person can die, as with any injury in the city.
+**Daytime slide:** with **Avalanches can injure people** on, an open uncovered trail can also slide between **09:00 and 16:30**. It is rare, and skiers high above the start zone make it more likely. It can hurt up to **2** skiers, or **1** with a patrol building in the ski area. They are brought to the patrol building, or to the lift's base station without one. An ambulance takes them to a hospital from there. An injured person can die, as with any injury in the city.
 
 <Shot label="An avalanche on an uncovered trail: the white cloud, the rounded debris blocks across the runout and the crown above it." />
 
-### What a Slide Does
+### Path
 
-- **The trail:** a stretch below the start zone is buried, down to where the slope flattens below about **10°**. It is at least **30 m** and at most **300 m**. The trail stays closed until the debris is cleared. That takes **12 hours** with a patrol building in the ski area, **36 hours** without.
-- **Lifts:** a lift whose line crosses the debris closes for the same time, once its carriers are empty. The debris zone reaches **20 m** past the trail's edges.
-- **Buildings:** a slide destroys up to **3** buildings in that zone. The mod's buildings come first, then the nearest others, including houses and other city buildings. Welcome Signs and buildings the game's own weather damage skips are spared. A lift stops while its station is destroyed.
-- **Roads:** debris on a road halves traffic speed until a road crew clears it, **24 hours** at the latest. A road in a tunnel and a road more than **5 m** above the ground stay free.
+A slide runs down the slope from its start zone, not along the trail. It can leave its trail and reach others. It stops where the slope flattens below about **10°**, or at the longest runout of its size.
+
+### Sizes
+
+| Size | Typical share | Longest runout | Widest debris | Least drop | Cleared with patrol | Cleared without | Resort buildings destroyed |
+|---|---|---|---|---|---|---|---|
+| 1 | 50 % | 60 m | 15 m | none | 2 hours | 2 hours | 0 |
+| 2 | 30 % | 120 m | 25 m | 25 m | 6 hours | 12 hours | 0 |
+| 3 | 15 % | 250 m | 40 m | 50 m | 12 hours | 36 hours | up to 1 |
+| 4 | 4 % | 450 m | 60 m | 100 m | 24 hours | 48 hours | up to 3 |
+| 5 | 1 % | 800 m | 90 m | 180 m | 48 hours | 72 hours | up to 5 |
+
+- **Larger slides:** higher danger and more fresh snow shift the shares toward the large sizes.
+- **Limit of the slope:** a large size needs a slope with room for its runout and with the drop in the table.
+- **Cleared with patrol:** an active patrol building in the ski area.
+- **Size 1:** closes trails only. No lift closure, no debris on roads, no injuries.
+- **Debris in a save from before 1.2:** counts as size 3.
+
+### Effects
+
+- **Trails:** every trail the slide reaches closes until the debris is cleared.
+- **Lifts:** a lift whose line crosses the debris closes for the same time, once its carriers are empty. The debris zone reaches **10 m** past the debris at size 2 and **20 m** from size 3 on.
+- **Buildings:** only the resort's own buildings, the nearest to the middle of the slide first. Houses, city buildings, merged buildings and Welcome Signs stay standing. People inside a destroyed building can be trapped and die. A lift stops while its station is destroyed.
+- **Roads:** debris on a road halves car speed until a road crew clears it, **24 hours** at the latest. A road in a tunnel and a road more than **5 m** above the ground stay free.
 - **Cut off:** while debris blocks the road to a Welcome Sign or a base station, no new guests arrive at that ski area. Skiers already there stay. The hub names the road.
 - **Rail and tram:** debris on a track halves the trains' speed there, for the same time. Footpaths are not slowed.
 - **Chirper:** each slide gets one post, at most two a day.

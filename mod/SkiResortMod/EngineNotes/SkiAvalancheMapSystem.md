@@ -26,8 +26,9 @@ new one is ready.
 
 - Buildings: the static object tree, only branches with `BoundsMask.HasLot`. The footprint must touch the corridor (the slide's half width
   and the size's margin). Ruins that belong to the map count too, because the game gives them the same component.
-- Roads, train and tram tracks: the net tree, 9 points on each edge. An edge with the composition flag Tunnel or Elevated does not count.
-  A trail's slide uses the measured height over the ground for that (`HazardWorldRules.Bridged`). The flag is enough for a map view.
+- Roads, train and tram tracks: the net tree, 9 points on each edge. An edge with the composition flag Tunnel does not count.
+  A raised edge (pillars or walls) counts where the slide reaches it, by the rule of a trail's slide (`HazardWorldRules.ClearanceM`). The
+  ground under it comes from the scan's 14 m grid. The slide reads the exact terrain, so a deck near the limit can differ.
 - A road under a snow shed still counts. The shed saves the road, and the path is still there.
 
 ## The view
@@ -37,6 +38,20 @@ hazard view, and a new one would need a new binding. The name of the open view i
 
 One Burst job a frame draws the lines. They are ready since the scan (`AvalancheAreaRules`). The colors are in `AvalancheZoneColors`: three
 steps of brightness, at least 15 apart in CIE lightness on snow, on grass and on gray.
+
+## The legend
+
+The game's panel for the view lists only the game's own infomodes. An entry of ours in that list needs an infomode prefab. An entry in the
+panel itself needs `moduleRegistry.extend` on an internal path, and the bundle gate bans that. So the hub draws a card beside the panel
+(`AvalancheLegend.tsx`, binding `avalancheLegend`), like the Ski Bus card beside the info panel.
+
+- The card stands to the right of the panel, with its top edge at the panel's. The panel's height changes with the text scale and with its
+  fold button. At text scale 1.5 there is no room under it. Its width is a formula in index.css, so the place beside it is always free.
+- When the player picks the view from the game's info view menu, the menu stays open and the panel stands beside the menu. The card then
+  moves right by the width of the menu. The width follows from the longest row of the game's own list (`infoviews$`).
+- The game hides its panel for a selected object, for a panel in the middle of the screen and in photo mode. The card hides too.
+- The colors come from `AvalancheZoneColors` through the binding. The UI has no copy of them.
+- "Still being computed" shows only until the first result. A later scan keeps the old areas on screen.
 
 ## Memory
 

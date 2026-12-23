@@ -94,7 +94,7 @@
   // The receipt numbers are self-consistent (SkiResortScore.cs:468, 495): S = (4.55 + 21 + 12) x 1.15 x 1.2 = 51.82,
   // terrain = 4 x sqrt(S) = 28.8, full = 18 + 28.8 = 47, attraction = 46.8 x 0.94 = 44. city.month 1 = February.
   const snowReport = { known: true, baseM: 1220, summitM: 1980, tempKnown: true, baseTempC: -1.4, summitTempC: -9.0, baseDepthCm: 85, summitDepthCm: 162,
-    baseNew24Cm: 4, summitNew24Cm: 21, baseSeasonCm: 212, summitSeasonCm: 544, seasonFirstMonth: 10 };
+    baseNew24Cm: 4, summitNew24Cm: 21, baseSeasonCm: 212, summitSeasonCm: 544, seasonFirstMonth: 10, baseSnowNow: 1, summitSnowNow: 2 };
   const live = {
     sign: SIGN, status: 3, runsOpen: 4, runsPartly: 1, snowEstimated: false, snowPct: 88, snowDepthCm: 64, seasonHint: 1, topTempKnown: true, topTempC: -6,
     attraction: 44, attractionFull: 47, attractionHeld: false, lodgesActive: 2, summer: false, lodgePart: 18, terrain: 28.8, runsValue: 4.55, runsValueFull: 5.5, openSharePct: 83,
@@ -132,7 +132,7 @@
     // the receipt's sum before the root: 4 x sqrt(51.82) = 28.8 (the terrain above).
     signPanel: { efficiencyPct: 81, jobs: 20, filled: 14, eduJobs: [4, 8, 6, 2, 0], eduFilled: [4, 6, 3, 1, 0], upkeepMonth: 2400, wagesMonth: 11200,
       factors: [{ factor: "Staffing", pct: -12, result: 88 }, { factor: "ElectricitySupply", pct: -7, result: 81 }] },
-    terrainSum: 51.82, hazardsOn: false, dangerLevel: -1, patrolCoveragePct: -1,
+    terrainSum: 51.82, hazardsOn: false, dangerLevel: -1, dangerCause: 0, patrolCoveragePct: -1,
     // Contract 89 (r15): closures in the Trails and Lifts tiles. Lift 2 has no power, so it takes no riders (the tile reads 1 / 3)
     // and adds no capacity (C# HubRules.LiftCapacityShown / LiftCapacityNow): the area's 2,400/h is Meadow Quad's alone
     runsClosed: 0, liftsClosed: 1,
@@ -434,6 +434,8 @@
   ];
   const mergeCard = { shown: true, building: E(435), name: "Commercial Signature", area: "Ash Flat", tier: -1, allowedMask: 15, refusal: 0, state: 6,
     outcome: 0, charge: [180000, 120000, 410000, 640000, 0], monthly: [1800, 1200, 4200, 6100, 0], near: true, geometry: true, reachM: 800, affordMask: 31 };
+  // Contract 118: the legend of the avalanche areas. The colors are a copy of C#'s AvalancheZoneColors (the game sends them); test-hub-rules T-legend.2 compares them.
+  const avalancheLegend = (shown, computing) => ({ shown, computing: !!computing, small: "#ffdb40", large: "#e64521", veryLarge: "#540a5c" });
   const staffCardHidden = { shown: false, jobs: 0, staff: 0, carried: 0 };
   const snowCardHidden = { shown: false, report: Object.assign({}, snowReport, { known: false }) };
   // contract 64 (1.1 L3): the custody riders of Ash Flat's lifts. C# lists names only for the open lift (the mock's ridersOpen sets it).
@@ -442,9 +444,9 @@
   const cn = (name) => ({ __Type: "names.CustomName", name });
   const liftRiders = { ready: true, sign: SIGN, open: NULL, more: 334,
     lifts: [
-      { entity: E(301), chair: 38, line: 300, held: 3, way: 12, skiing: 152, wait: 3, closed: false, service: 0, shared: 2, topEnd: 1, closedWhy: 0, feed: 0 },
-      { entity: E(302), chair: 6, line: 0, held: 0, way: 0, skiing: 9, wait: 0, closed: true, service: 1, shared: 1, topEnd: 2, closedWhy: 0, feed: 0 },
-      { entity: E(303), chair: 0, line: 0, held: 0, way: 0, skiing: 0, wait: 0, closed: false, service: 0, shared: 1, topEnd: 3, closedWhy: 0, feed: 0 },
+      { entity: E(301), chair: 38, line: 300, held: 3, way: 12, skiing: 152, wait: 3, closed: false, service: 0, shared: 2, topEnd: 1, closedWhy: 0, opensMin: -1, feed: 0 },
+      { entity: E(302), chair: 6, line: 0, held: 0, way: 0, skiing: 9, wait: 0, closed: true, service: 1, shared: 1, topEnd: 2, closedWhy: 0, opensMin: -1, feed: 0 },
+      { entity: E(303), chair: 0, line: 0, held: 0, way: 0, skiing: 0, wait: 0, closed: false, service: 0, shared: 1, topEnd: 3, closedWhy: 0, opensMin: -1, feed: 0 },
     ],
     riders: [
       { entity: E(901), name: cn("Maximiliana Oberhollenzer-Featherstonehaugh"), state: 1, level: 1, flags: 0 },
@@ -486,13 +488,13 @@
   // contract 113: grooming sheds and pump houses. No area has one in the base; the "shed and pump house" scenarios below do.
   const operations = { needed: true, notice: false, startMonth: 9, open: true, gunSeason: true, groomerBuy: 45000, groomerSell: 22500, groomerUpkeep: 750,
     pumpBuy: 40000, pumpSell: 20000, pumpUpkeep: 1000, canBuyGroomer: true, canBuyPump: true, areas: [] };
-  const base = { hubOpen: false, contract: 114, operations, skiDay, residentSkiers, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
+  const base = { hubOpen: false, contract: 118, operations, skiDay, residentSkiers, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
     resorts: [], resortLive: [], selectedResort: NULL, runs: [], runLive: [], lifts: [], problems: [], city, pisteMap: true, follow: 0, history: [],
     liftLine: { available: true, active: false, state: "PickBase", type: "" }, quickRuns, lodgeParking, lodgeSeats, buildings,
     joinRefused: { trail: { index: 0, version: 0 }, partly: false, why: "", shortM: 0 },
     runReplaced: { seq: 0, from: { index: 0, version: 0 }, to: { index: 0, version: 0 } },
     drawRun: { active: false, bowl: false, groomed: true, guns: false, lights: false, park: false, parkPick: 0, signs: true, parkPicking: false, parkTrail: NULL, parkTrailName: "", pending: false, pendingBlock: "", catTrack: false, skiWay: false, trackGuns: true, snap: true }, mergedLodges, mergeCard,
-    mergeOverlay: { armed: false, allowed: 0, tooSmall: 0, geometry: true, reachM: 800 }, snowCard: snowCardHidden, staffCard: staffCardHidden,
+    mergeOverlay: { armed: false, allowed: 0, tooSmall: 0, geometry: true, reachM: 800 }, snowCard: snowCardHidden, staffCard: staffCardHidden, avalancheLegend: avalancheLegend(false), infoviewPanel: null,
     liftRiders, convert: convertNone, trailMap: trailMapClosed, signTool: signTool(SIGNS_NA),
     // Contract 93 (r25 hubbuild): the player's own keys (the defaults of a fresh install; the trail tool's is Ctrl+Shift+T)
     keyHints: { trail: "Ctrl+Shift+T", liftLine: "Ctrl+Shift+L", build: "Enter",
@@ -604,6 +606,13 @@
     "Ash Flat, merge card too far": Object.assign({}, base, { hubOpen: true, resorts, resortLive: [live, live2], selectedResort: SIGN, runs, runLive, lifts,
       problems, history, build: buildItems({ built: ["school"] }), mergeCard: Object.assign({}, mergeCard, { name: "City Park", near: false }) }),
     // Contract 48 (T200): the snow report card beside the Welcome Sign's panel: metric, imperial with °F, the depth not measured yet, no run yet.
+    // Contract 118: the legend beside the game's Disaster Control panel: alone, the panel folded, the map not computed yet, the info view menu open,
+    // an object selected (the game's panel and the legend are gone).
+    "Avalanche legend": Object.assign({}, base, { mergeCard: Object.assign({}, mergeCard, { shown: false }), avalancheLegend: avalancheLegend(true), infoviewPanel: {} }),
+    "Avalanche legend, panel folded": Object.assign({}, base, { mergeCard: Object.assign({}, mergeCard, { shown: false }), avalancheLegend: avalancheLegend(true), infoviewPanel: { folded: true } }),
+    "Avalanche legend, computing": Object.assign({}, base, { mergeCard: Object.assign({}, mergeCard, { shown: false }), avalancheLegend: avalancheLegend(true, true), infoviewPanel: {} }),
+    "Avalanche legend, menu open": Object.assign({}, base, { mergeCard: Object.assign({}, mergeCard, { shown: false }), avalancheLegend: avalancheLegend(true, true), infoviewPanel: { menu: true } }),
+    "Avalanche legend, object selected": Object.assign({}, base, { mergeCard: Object.assign({}, mergeCard, { shown: false }), avalancheLegend: avalancheLegend(true), infoviewPanel: { selected: true } }),
     "Ash Flat, staff card": Object.assign({}, base, { mergeCard: Object.assign({}, mergeCard, { shown: false }), staffCard: { shown: true, jobs: 17, staff: 15, carried: 9 } }),
     "Ash Flat, snow report card": Object.assign({}, base, { mergeCard: Object.assign({}, mergeCard, { shown: false }), snowCard: { shown: true, report: snowReport } }),
     "Ash Flat, snow report card, imperial, °F": Object.assign({}, base, { mergeCard: Object.assign({}, mergeCard, { shown: false }), displayUnits: 23, snowCard: { shown: true, report: snowReport } }),
@@ -1220,7 +1229,7 @@
     const hazardProblem = (code, count) => ({ sign: SIGN, code, severity: 1, subject: NULL, subjectTop: NULL, name: "", count, pct: 0, factor: "", more: 0, detail: 0, ifFixed: 0, buildItem: "" });
     const hazardDay = (events, more) => ({ skiDay: { ready: true, areas: [Object.assign({}, dayAsh, { events, moreEvents: more || 0 }), dayEmpty(SIGN2)] } });
     // r15 (contract 89): of the three hazard trails two are open by their snow (the buried one is patchy), so the Trails tile reads 2 / 5 with "Closed now: 2"
-    const hazardLive = { hazardsOn: true, dangerLevel: 2, patrolCoveragePct: 58, runsClosed: 2 };
+    const hazardLive = { hazardsOn: true, dangerLevel: 2, dangerCause: 1, patrolCoveragePct: 58, runsClosed: 2 };
     S["Ash Flat (runs, lifts, problems), hazards"] = ashWith(Object.assign({
       runLive: hazardRuns({ 201: { hazard: 1, hazardUntilMin: 585, hazardLevel: 2 }, 202: { hazard: 2, hazardLevel: 3 }, 203: { hazard: 3, hazardUntilMin: 1020, hazardLevel: 4 }, 204: { hazardLevel: 2 } }),
       problems: [hazardProblem(33, 1)].concat(problems),
@@ -1240,12 +1249,12 @@
       { kind: 15, minute: 330, count: 2, subject: E(203), name: cn("North Face") },
       { kind: 14, minute: 330, count: 0, subject: E(301), name: cn("Meadow Quad") },
       { kind: 13, minute: 329, count: 0, subject: E(203), name: cn("North Face") },
-    ])), { hazardsOn: true, dangerLevel: 4, patrolCoveragePct: 12, runsClosed: 0, liftsClosed: 1 });   // r15: North Face is patchy, not counted open
+    ])), { hazardsOn: true, dangerLevel: 4, dangerCause: 1, patrolCoveragePct: 12, runsClosed: 0, liftsClosed: 1 });   // r15: North Face is patchy, not counted open
     // One building lost and one trail open late, singular lines.
     S["Ash Flat (runs, lifts, problems), hazards singular"] = ashWith(hazardDay([
       { kind: 15, minute: 330, count: 1, subject: E(203), name: cn("North Face") },
       { kind: 11, minute: 320, count: 1, subject: SIGN, name: cn("Ash Flat") },
-    ]), { hazardsOn: true, dangerLevel: 1, patrolCoveragePct: 0 });
+    ]), { hazardsOn: true, dangerLevel: 1, dangerCause: 2, patrolCoveragePct: 0 });
     // The lift Close row's reasons: no open trail at the top (Closed), the debris close, a timed control (Closing), the player's own Close (no reason).
     const pick = S["Ash Flat, no tool on (runs, lifts, problems)"];
     const liftWhy = (a, b, c) => Object.assign({}, pick, { liftRiders: Object.assign({}, liftRiders, { lifts: [
@@ -1290,6 +1299,7 @@
     S["Ash Flat, no tool on (runs, lifts, problems), r122 night closed, a lift without power"] = Object.assign(
       liftWhy({ service: 2, closedWhy: 7, chair: 0, skiing: 0, line: 0, held: 0, way: 0 }, { closed: false, service: 0, chair: 0, skiing: 0 }, {}), {
         lifts: [Object.assign({}, lifts[0], { lastRideMin: 1260 }), lifts[1], lifts[2]],
+        resorts: pick.resorts.map((r, i) => (i ? r : Object.assign({}, r, { capacityPerHour: -1 }))),   // no lift runs: the total reads the dash
         resortLive: [Object.assign({}, live, { liftsClosed: 2 }), live2],
         skiDay: { ready: true, areas: [Object.assign({}, dayAsh, { verticalM: 2483000 / 3.4 }), dayEmpty(SIGN2)] } });
     // the same night at 06:30 before any ride: "Opens 09:00" on the row, Today's clock row "Lifts open 09:00"
@@ -1302,7 +1312,7 @@
       S["Ash Flat, no tool on (runs, lifts, problems), r122 night closed, a lift without power"], {
         resortLive: [Object.assign({}, live, { outOfHours: true, summer: true, seasonHint: 4, lodgeSeason: 5, runsOpen: 0, liftsClosed: 3 }), live2],
         runLive: runLive.map((r) => Object.assign({}, r, { openState: r.openState === -1 ? -1 : 0, openFactor: 0, snowPct: 100, snowGap: 0, snowEstimated: false })) });
-    S["Ash Flat, no tool on (runs, lifts, problems), lift closing control"] = liftWhy({ service: 1, closedWhy: 5 }, { service: 2, closedWhy: 4 }, {});
+    S["Ash Flat, no tool on (runs, lifts, problems), lift closing control"] = liftWhy({ service: 1, closedWhy: 5, opensMin: 780 }, { service: 2, closedWhy: 4 }, {});
     // R279 the evening of an area with lit and unlit trails: the unlit ones and the lift that serves only them are closed, the rest runs
     S["Ash Flat, no tool on (runs, lifts, problems), after sunset, some trails lit"] = Object.assign(liftWhy({ service: 2, closedWhy: 8, chair: 0, skiing: 0 }, {}, {}),
       { resortLive: [Object.assign({}, live, { dark: true, liftsClosed: 2 }), live2] });
@@ -1312,12 +1322,12 @@
     S["Ash Flat (runs, lifts, problems), hazards storm"] = ashWith(hazardDay([
       { kind: 17, minute: 840, count: 0, subject: E(301), name: cn("Meadow Quad") },
       { kind: 16, minute: 760, count: 0, subject: E(301), name: cn("Meadow Quad") },
-    ]), { hazardsOn: true, dangerLevel: 1, patrolCoveragePct: 58, liftsClosed: 1 });
+    ]), { hazardsOn: true, dangerLevel: 1, dangerCause: 1, patrolCoveragePct: 58, liftsClosed: 1 });
     // r15 (slot 9 note): a storm hold and a debris close in the Lifts list and the Today card: the rows say Storm and Debris, Today says
     // "All closed" (Lift 3 is unfinished: it does not count), the Lifts tile 0 / 3 with "Closed now: 2".
     S["Ash Flat (runs, lifts, problems), hazards lifts closed"] = Object.assign(ashWith(Object.assign({ runLive: hazardRuns({ 201: { hazard: 2, hazardLevel: 3 } }) }, hazardDay([
       { kind: 16, minute: 760, count: 0, subject: E(301), name: cn("Meadow Quad") },
-    ])), { hazardsOn: true, dangerLevel: 3, patrolCoveragePct: 58, liftsClosed: 2, runsClosed: 1 }),
+    ])), { hazardsOn: true, dangerLevel: 3, dangerCause: 1, patrolCoveragePct: 58, liftsClosed: 2, runsClosed: 1 }),
       { lifts: [lifts[0], Object.assign({}, lifts[1], { state: 0, powered: true, status: 0, billedReduced: false }), Object.assign({}, lifts[2], { status: 4 })],
         liftRiders: Object.assign({}, liftRiders, { lifts: [Object.assign({}, liftRiders.lifts[0], { service: 2, closedWhy: 6, chair: 0, skiing: 0 }),
           Object.assign({}, liftRiders.lifts[1], { service: 2, closedWhy: 4, closed: false, chair: 0, skiing: 0 }), liftRiders.lifts[2]] }) });
@@ -1330,14 +1340,14 @@
       { kind: 13, minute: 661, count: 2, total: 0, subject: E(203), name: cn("North Face") },
       { kind: 12, minute: 601, count: 0, total: 0, subject: E(202), name: cn("Trail 2") },
     ]);
-    const cutOffLive = { hazardsOn: true, dangerLevel: 3, patrolCoveragePct: 58, skiDaysState: 8, cutOffRoad: "Maple Road" };
+    const cutOffLive = { hazardsOn: true, dangerLevel: 3, dangerCause: 1, patrolCoveragePct: 58, skiDaysState: 8, cutOffRoad: "Maple Road" };
     S["Ash Flat (runs, lifts, problems), cut off"] = ashWith(cutOffDay, cutOffLive);
     S["Ash Flat (runs, lifts, problems), cut off no road"] = ashWith(cutOffDay, Object.assign({}, cutOffLive, { cutOffRoad: "" }));
     S["Ash Flat (runs, lifts, problems), road cleared"] = ashWith(hazardDay([
       { kind: 20, minute: 1150, count: 4, total: 5, extra: 2, subject: SIGN, name: cn("Ash Flat") },
       { kind: 19, minute: 1012, count: 1, total: 0, subject: ROAD, name: cn("Maple Road") },
       { kind: 18, minute: 662, count: 1, total: 0, subject: NULL, name: cn("Ash Flat") },
-    ], 2), { hazardsOn: true, dangerLevel: 2, patrolCoveragePct: 58 });
+    ], 2), { hazardsOn: true, dangerLevel: 2, dangerCause: 1, patrolCoveragePct: 58 });
 
     // 1.1 T355c (contract 90): terrain parks. Ash Flat Meadow is an M park (9 features, 7 standing: the halfpipe and one more wait for
     // snow), Trail 2 an S park; the Attraction row reads 16 (best M 12 + 4 for the other). The picked trail shows the park rows; the trail
@@ -1426,7 +1436,7 @@
       bRow(SIGN, E(448), 6, "pumpHouse", Object.assign({ units: 2, monthly: off ? 250 : 2500 }, o)),
     ], buildings.slice(at)); };
     const opsArea = { sign: SIGN, sheds: 2, shedsOff: 0, groomers: 4, groomCanHa: 24, groomHa: 21.4, trails: 3, missed: 2, pumpHouses: 1, pumpHousesOff: 0, pumps: 2,
-      pumpCanHa: 15, pumpWantHa: 27.4, pumpHa: 15, pumpEachHa: 7.5, airC: -6, order: [E(205), E(201), E(202), E(204)] };
+      pumpCanHa: 15, pumpWantHa: 27.4, pumpHa: 15, pumpEachHa: 7.5, airC: -6, order: [E(205), E(201), E(202), E(204)], guestLossPct: 8, costing: [E(202), E(201)] };
     const opsLive = (by) => runLive.map((l) => Object.assign({}, l, by[l.entity.index] || {}));
     const opsShort = opsLive({ 201: { gunWhy: 1, gunPct: 62, groomWhy: 4, groomPct: 45 }, 202: { gunWhy: 7, gunPlace: 1, groomWhy: 3, groomPct: 0 }, 204: { gunWhy: 7, gunPlace: 2 }, 205: { gunWhy: 1, gunPct: 100 } });
     S["Ash Flat (runs, lifts, problems), shed and pump house"] = ashWith({ buildings: opsRows({}), runLive: opsShort, operations: Object.assign({}, operations, { areas: [opsArea] }) });
@@ -1434,14 +1444,17 @@
       operations: Object.assign({}, operations, { canBuyGroomer: false, canBuyPump: false, areas: [opsArea] }) });
     S["Ash Flat (runs, lifts, problems), shed and pump house, off"] = ashWith({ buildings: opsRows({ state: 2 }),
       runLive: opsLive({ 201: { gunWhy: 9, gunPct: 0, groomWhy: 2, groomPct: 0 }, 202: { gunWhy: 9, groomWhy: 2, groomPct: 0 }, 204: { gunWhy: 9 }, 205: { gunWhy: 9 } }),
-      operations: Object.assign({}, operations, { areas: [Object.assign({}, opsArea, { sheds: 0, shedsOff: 2, groomers: 0, groomCanHa: 0, groomHa: 0, trails: 0, missed: 5, pumpHouses: 0, pumpHousesOff: 1, pumps: 0, pumpCanHa: 0, pumpHa: 0, pumpEachHa: 0, airC: 0 })] }) });
+      operations: Object.assign({}, operations, { areas: [Object.assign({}, opsArea, { sheds: 0, shedsOff: 2, groomers: 0, groomCanHa: 0, groomHa: 0, trails: 0, missed: 5, pumpHouses: 0, pumpHousesOff: 1, pumps: 0, pumpCanHa: 0, pumpHa: 0, pumpEachHa: 0, airC: 0, guestLossPct: 21, costing: [E(202), E(201), E(204), E(203), E(205)] })] }) });
     S["Ash Flat (runs, lifts, problems), shed and pump house, season without them"] = ashWith({ buildings: opsRows({}),
-      operations: Object.assign({}, operations, { needed: false, notice: true, areas: [Object.assign({}, opsArea, { groomHa: 0, missed: 0, pumpHa: 0, pumpWantHa: 0, pumpEachHa: 0, airC: 0 })] }) });
-    S["Ash Flat (runs, lifts, problems), shed and pump house, summer"] = ashWith({ buildings: opsRows({}),
+      operations: Object.assign({}, operations, { needed: false, notice: true, areas: [Object.assign({}, opsArea, { groomHa: 0, missed: 0, pumpHa: 0, pumpWantHa: 0, pumpEachHa: 0, airC: 0, guestLossPct: 0, costing: [] })] }) });
+    S["Ash Flat (runs, lifts, problems), shed and pump house, summer"] = ashWith({ buildings: opsRows({ state: 1, monthly: 150 }),
       runLive: opsLive({ 201: { gunWhy: 4, gunPct: 0 }, 202: { gunWhy: 4 }, 204: { gunWhy: 4 } }),
-      operations: Object.assign({}, operations, { open: false, gunSeason: false, areas: [Object.assign({}, opsArea, { groomHa: 0, trails: 0, missed: 0, pumpHa: 0, pumpWantHa: 0, pumpEachHa: 3, airC: 14 })] }) });
+      operations: Object.assign({}, operations, { open: false, gunSeason: false, areas: [Object.assign({}, opsArea, { sheds: 0, groomers: 0, groomCanHa: 0, groomHa: 0, trails: 0, missed: 0, pumpHouses: 0, pumps: 0, pumpCanHa: 0, pumpHa: 0, pumpWantHa: 0, pumpEachHa: 3, airC: 14,
+        guestLossPct: 0, costing: [] })] }) });
     S["Ash Flat (runs, lifts, problems), no shed, no pump house"] = ashWith({
-      runLive: opsLive({ 201: { gunWhy: 8, gunPct: 0, groomWhy: 1, groomPct: 0 }, 202: { gunWhy: 8, groomWhy: 1, groomPct: 0 }, 205: { gunWhy: 8 } }) });
+      runLive: opsLive({ 201: { gunWhy: 8, gunPct: 0, groomWhy: 1, groomPct: 0 }, 202: { gunWhy: 8, groomWhy: 1, groomPct: 0 }, 205: { gunWhy: 8 } }),
+      operations: Object.assign({}, operations, { areas: [Object.assign({}, opsArea, { sheds: 0, groomers: 0, groomCanHa: 0, groomHa: 0, trails: 0, missed: 5, pumpHouses: 0, pumps: 0, pumpCanHa: 0,
+        pumpHa: 0, pumpEachHa: 0, airC: 0, guestLossPct: 25, costing: [E(202), E(201), E(204), E(203), E(205), E(206), E(207), E(208)] })] }) });
     // An unbound key has no hint (the trail tool with every key unbound: the mouse hints stay)
     S["r25 dock: trail, keys unbound"] = ashWith({ build: onTile("runGroomed"), drawRun: dr({}),
       keyHints: { trail: "", liftLine: "", build: "", glade: "", gladeDensity: "", gladeTarget: "", planner: "", slope: "" } });

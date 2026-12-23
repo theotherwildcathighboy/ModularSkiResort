@@ -258,6 +258,7 @@ namespace SkiResortMod.Systems
             public double Efficiency, RunsCapacity, OpenShare, Powder;   // Powder NaN = unknown (0 in the formulas)
             public double DayClose;   // the closing hour without an open night run (SkiDaylightSystem.DayClose)
             public double SchoolFactor;   // SchoolRule.DemandFactorOf(Result.SchoolActive, SchoolRunCounted). 1 = none
+            public double GroomFactor;    // SkiOperationsSystem.GroomDemandOf: what missed grooming costs in guests. 1 = nothing
             // The area's own prices (SkiLiftTicketSystem.AreaPriceOf): its day ticket, its early pass price in force (the
             // destination fee's base), and OnDefault = its plan in force is the Options default (it honors pool passes).
             public int Ticket, PassEarly;
@@ -2171,7 +2172,7 @@ namespace SkiResortMod.Systems
                     // area's tolerance prices its fee) gets P = 1 like a resident holder: the ticket price does not deter it.
                     bool onPass = holderHere || (tourist && DestPassAt(hh, aj, co.PriceTolerance));
                     double p = SkiDayRules.Chance(who, aj.Attraction, d / 1000.0, aj.OpenShare, aj.Powder, aj.Ticket,
-                                                  co.PriceTolerance, aj.SchoolFactor, SkiDayRules.Confidence(cls, t), Knobs, onPass);
+                                                  co.PriceTolerance, aj.SchoolFactor, SkiDayRules.Confidence(cls, t), Knobs, onPass, aj.GroomFactor);
                     p = SkiDayRules.WithTilt(p, TiltOf(who, aj));   // exactly p with the tilt off (and for tourists)
                     double p0 = p;   // the rush's base: the chance with the tilt, without the rush (SkiDays [rush] measures the rush alone)
                     p = SkiDayRules.WithRush(p, RushOf(who, aj));   // exactly p with the rush off
@@ -2368,7 +2369,7 @@ namespace SkiResortMod.Systems
                 ClaimOut co = Out[a];
                 co.TooLateChanceSum += SkiDayRules.WithRush(SkiDayRules.WithTilt(
                     SkiDayRules.Chance(who, aj.Attraction, d / 1000.0, aj.OpenShare, aj.Powder, aj.Ticket,
-                                       co.PriceTolerance, aj.SchoolFactor, SkiDayRules.Confidence(cls, t), Knobs, passHolder), TiltOf(who, aj)),
+                                       co.PriceTolerance, aj.SchoolFactor, SkiDayRules.Confidence(cls, t), Knobs, passHolder, aj.GroomFactor), TiltOf(who, aj)),
                     RushOf(who, aj));
                 Out[a] = co;
             }

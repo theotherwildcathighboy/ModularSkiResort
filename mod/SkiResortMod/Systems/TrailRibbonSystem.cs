@@ -303,12 +303,12 @@ namespace SkiResortMod.Systems
         private int m_Bare;           // natural trail and bowl builds left to the game's snow (no mesh)
 
         /// <summary>The natural look of trail <paramref name="e"/> now (TrailRibbonRules.NaturalLookOf with its snow model: a groomed
-        /// trail before its first grooming pass shows the game's snow).</summary>
+        /// trail or cat track before its first grooming pass shows the game's snow).</summary>
         private byte NaturalLook(Entity e, byte kind) =>
             TrailRibbonRules.NaturalLookOf(kind, TrailRibbonRules.GroomedOnce(m_Snow.ModelOf(e)));
 
-        /// <summary>True when trail <paramref name="e"/> draws no snow surface of its own (a natural trail, a groomed one before its
-        /// first pass): its skiers stand on the terrain, or on a joined neighbor's ribbon (SkiCarrierSystem.Ribbon).</summary>
+        /// <summary>True when trail <paramref name="e"/> draws no snow surface of its own (a natural trail; a groomed one or a cat track
+        /// before its first pass): its skiers stand on the terrain, or on a joined neighbor's ribbon (SkiCarrierSystem.Ribbon).</summary>
         internal bool BareOf(Entity e) =>
             EntityManager.HasComponent<SkiTrail>(e) &&
             NaturalLook(e, EntityManager.GetComponentData<SkiTrail>(e).m_Kind) != TrailRibbonRules.NaturalSheet;
@@ -396,6 +396,7 @@ namespace SkiResortMod.Systems
                         ShowParts(r, show);
                     }
                     ShowAprons(show);
+                    ShowDeckSnow(show);
                 }
                 if (!m_Visible)
                 {
@@ -406,6 +407,7 @@ namespace SkiResortMod.Systems
                 if (!Advance())   // one build stage this frame at most
                     AdvanceApronsSafe();   // the base runouts only on a frame the trails left idle (TrailRibbonSystem.Apron.cs)
                 MoveSlides();   // the piles' rise, sink and LOD (transforms only)
+                StandDeckSnow();   // TrailRibbonSystem.Deck.cs
             }
             catch (Exception ex)
             {
@@ -1240,6 +1242,7 @@ namespace SkiResortMod.Systems
             }
             DropRelief(false);
             ClearAprons();
+            ClearDeckSnow();
             foreach (Ribbon r in m_Ribbons.Values)
                 Destroy(r);
             m_Ribbons.Clear();

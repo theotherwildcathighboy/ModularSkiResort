@@ -62,6 +62,11 @@ What worked and what did not:
 - **Skipping months.** The bridge op `time` with `minutes` moves the clock: 1440 minutes is one month (one in-game day is one month).
   At 8x a month takes about 9 minutes. The date bar shows short month names ("Dec 2026"): a wait loop that looks for "December"
   never ends.
+- **A clock jump moves the clock only.** Snowcats, riders and cars stay where they are. Trails open only at the 07:00 morning check, after
+  they held their depth for 6 hours. A jump past 07:00 finds them all closed: jump to about 04:00 and run on.
+- **A forced slide needs an hour.** `hazard action=slide` starts nothing in the first game hour after a load.
+- **A signature-building popup pauses the sim.** Call `popups` and set the speed again in every wait loop.
+- **Placing by script needs the game window in front.** Run `focus-game.ps1` first. The sim may be paused.
 - **Photo Mode camera.** The bridge `pm` op with `cam` took effect only right after Photo Mode was switched on, with the game focused
   and about 8 s to settle. Later `cam` moves in the same session were ignored, even after off and on; `photo` then wrote identical
   frames. Check each frame before taking the next.

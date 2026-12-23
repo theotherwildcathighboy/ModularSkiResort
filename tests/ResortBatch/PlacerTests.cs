@@ -600,6 +600,9 @@ namespace ResortBatch
             Check(HubRules.TrailGunWhyOf(true, true, true, true, true, true, PumpSupply.Short) == RunGunWhy.Making, w, "trail, it made snow in the last pass");
             Check(HubRules.PumpSupplyOf(0, 0, true, 0f) == PumpSupply.NoHouse && HubRules.PumpSupplyOf(0, 1, true, 0f) == PumpSupply.HouseOff && HubRules.PumpSupplyOf(1, 1, true, 0f) == PumpSupply.Short &&
                   HubRules.PumpSupplyOf(1, 0, true, 0.4f) == PumpSupply.Enough && HubRules.PumpSupplyOf(1, 0, false, 0f) == PumpSupply.Enough && HubRules.PumpSupplyOf(1, 0, true, float.NaN) == PumpSupply.Short, w, "the pump supply of a trail");
+            Check(HubRules.PumpSupplyOf(0, 0, true, 0f, 1) == PumpSupply.Opening && HubRules.PumpSupplyOf(0, 1, false, 0f, 1) == PumpSupply.Enough && HubRules.PumpSupplyOf(1, 0, true, 0f, 1) == PumpSupply.Short &&
+                  HubRules.TrailGunWhyOf(true, true, true, true, false, true, PumpSupply.Opening) == RunGunWhy.Waiting && HubRules.GroomWhyOf(0, 0, 0f, 1) == RunGroomWhy.None &&
+                  HubRules.GroomWhyOf(0, 1, 0f, 1) == RunGroomWhy.None && HubRules.GroomWhyOf(1, 0, 0f, 1) == RunGroomWhy.NoGroomer, w, "a building the resort closed off-season is not one the player switched off");
             Check(HubRules.GroomWhyOf(0, 0, 0f) == RunGroomWhy.NoShed && HubRules.GroomWhyOf(0, 1, 0f) == RunGroomWhy.ShedOff && HubRules.GroomWhyOf(1, 1, 0f) == RunGroomWhy.NoGroomer &&
                   HubRules.GroomWhyOf(1, 0, 0.4f) == RunGroomWhy.Partly && HubRules.GroomWhyOf(1, 0, 0.999f) == RunGroomWhy.None && HubRules.GroomWhyOf(1, 0, float.NaN) == RunGroomWhy.NoGroomer, w, "why a trail is not groomed");
 

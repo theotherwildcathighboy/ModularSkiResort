@@ -22,7 +22,7 @@ export const GROUP = "skiResort";
  * only when C#'s `contract` equals this. On a mismatch, the panel shows the Build strip and the tree controls (CORE only) and
  * says why.
  */
-export const HUB_CONTRACT = 114;
+export const HUB_CONTRACT = 118;
 
 /** The `contract` value while the C# binding is absent (the fallback). Real contracts start at 1. */
 export const CONTRACT_ABSENT = 0;
@@ -365,7 +365,16 @@ export interface SnowReport {
   summitSeasonCm: number;
   /** The ski season's first calendar month, 1..12, 0 unknown. */
   seasonFirstMonth: number;
+  /** How hard it snows at the node now (SNOW_NOW). None in rain and in air too warm for snow. -1 unknown. */
+  baseSnowNow: number;
+  summitSnowNow: number;
 }
+
+/** C# DangerCause. */
+export const DANGER_CAUSE = { None: 0, NewSnow: 1, WarmSpell: 2 } as const;
+
+/** C# SnowNow (SnowReportRules.SnowNowOf). */
+export const SNOW_NOW = { None: 0, Light: 1, Steady: 2, Heavy: 3 } as const;
 
 /** The snow report card beside the game's selected-info panel. Sent while a Welcome Sign is selected. */
 export interface SnowCardState {
@@ -375,7 +384,7 @@ export interface SnowCardState {
 
 export const UNKNOWN_SNOW_REPORT: SnowReport = {
   known: false, baseM: 0, summitM: 0, tempKnown: false, baseTempC: 0, summitTempC: 0, baseDepthCm: -1, summitDepthCm: -1,
-  baseNew24Cm: -1, summitNew24Cm: -1, baseSeasonCm: -1, summitSeasonCm: -1, seasonFirstMonth: 0,
+  baseNew24Cm: -1, summitNew24Cm: -1, baseSeasonCm: -1, summitSeasonCm: -1, seasonFirstMonth: 0, baseSnowNow: -1, summitSnowNow: -1,
 };
 
 /** A run re-emitted under a new entity (Groomed toggled). seq counts replacements this load. 0 = none. */
@@ -1382,6 +1391,8 @@ export interface ResortLive {
   hazardsOn: boolean;
   /** The area's avalanche danger word, 0..4 (Low .. Extreme). -1 unknown (switch off, no trail with a start zone, before the first pass). */
   dangerLevel: number;
+  /** What makes that danger (DANGER_CAUSE), on the trail with the highest one. None at Low and while the level is unknown. */
+  dangerCause: number;
   /** The share of the area's trail start zones a patrol hut or HQ covers, 0..100. -1 unknown. */
   patrolCoveragePct: number;
   /** Of runsOpen, the trails closed now (the player's Close or a hazard). The Trails tile shows runsOpen - runsClosed. -1 unknown. */
@@ -1697,6 +1708,8 @@ export interface LiftRiderCount {
   feed: number;
   /** LIFT_CLOSED_WHY: why a Closing / Closed lift takes no riders. 0 none. */
   closedWhy: number;
+  /** closedWhy Opening: the clock minute (0..1439) avalanche control lets it open. -1 none or unknown. */
+  opensMin: number;
 }
 
 /** One rider of the open lift. */
@@ -1969,6 +1982,10 @@ export interface OperationsArea {
   airC: number;
   /** The trails with snow guns in the player's order. */
   order: readonly Entity[];
+  /** The guests missed grooming costs now, in percent (C# GroomDemandRules). 0 = none, or nothing is judged (the free season, no open trail). */
+  guestLossPct: number;
+  /** The open trails it comes from, the dearest first. */
+  costing: readonly Entity[];
 }
 
 /** The grooming sheds and pump houses (C# OperationsRowRules.State). */
@@ -2002,6 +2019,17 @@ export interface StaffCardState {
   jobs: number;
   staff: number;
   carried: number;
+}
+
+/** The legend of the avalanche areas beside the game's Disaster Control panel. Shown while that view is open with the option on. */
+export interface AvalancheLegendState {
+  shown: boolean;
+  /** No result yet: the first scan of the map still runs. */
+  computing: boolean;
+  /** The colors the areas are drawn in ("#rrggbb", C# AvalancheZoneColors), by the largest avalanche that can arrive. */
+  small: string;
+  large: string;
+  veryLarge: string;
 }
 
 /** City-wide settings and session facts. */
@@ -2150,6 +2178,7 @@ export const BINDING = {
   sync: "sync",  // Sync Resort (the Overview's button and card)
   snowCard: "snowCard",  // the snow report card, always observed
   staffCard: "staffCard",  // a selected lodge's jobs, always observed
+  avalancheLegend: "avalancheLegend",  // the legend of the avalanche areas, always observed
   liftRiders: "liftRiders",  // the Lifts view's riders, Close lift and wait
   convert: "convert",  // the old-run conversion card
   trailMap: "trailMap",  // the trail map
@@ -2324,6 +2353,7 @@ export const FALLBACK = {
   sync: { ready: false, areas: [], open: false, sign: { index: 0, version: 0 }, rows: [], running: false, done: 0, failed: 0, total: 0 } as SyncState,
   snowCard: { shown: false, report: UNKNOWN_SNOW_REPORT } as SnowCardState,
   staffCard: { shown: false, jobs: 0, staff: 0, carried: 0 } as StaffCardState,
+  avalancheLegend: { shown: false, computing: false, small: "", large: "", veryLarge: "" } as AvalancheLegendState,
   liftRiders: { ready: false, sign: { index: 0, version: 0 }, lifts: [], open: { index: 0, version: 0 }, riders: [], more: 0 } as LiftRidersState,
   convert: { phase: 0, open: false, runs: 0, done: 0, total: 0, corridors: 0, networks: 0, bowls: 0, lost: 0, trails: 0, refund: 0, bandsKept: 0, featuresDropped: 0, backupFailed: false, backupName: "", undone: false, trailsLost: 0, refused: false, rows: [], more: 0 } as ConvertState,
   trailMap: { open: false, ready: false, minX: 0, minZ: 0, sizeM: 0, grid: 48, shade: "", relief: "", reliefMinX: 0, reliefMinZ: 0, reliefSizeM: 0, reliefLayers: 0, view: 0, pano: "", panoState: 0, panoAzDeg: 0, panoBusy: false, panoArea: 0, panoWanted: 0, panoMask: 0, panoCanEdit: false, panoEdited: false, panoAreas: [], panoNames: [], numbersOn: false, places: [], lotSpaces: 0, streetSpaces: 0, exportState: 0, exportFile: "", exportList: "", exportFail: 0, trails: [], lifts: [], spots: [], more: 0, bases: [], summitM: -1, baseM: -1 } as TrailMapState,
@@ -2361,6 +2391,8 @@ export const mergeCard$: ValueBinding<MergeCardState> = bindValue<MergeCardState
 /** The snow report card. Always mounted: C# sends it only while a Welcome Sign is selected. */
 export const snowCard$: ValueBinding<SnowCardState> = bindValue<SnowCardState>(GROUP, BINDING.snowCard, FALLBACK.snowCard);
 export const staffCard$: ValueBinding<StaffCardState> = bindValue<StaffCardState>(GROUP, BINDING.staffCard, FALLBACK.staffCard);
+/** The legend of the avalanche areas. Always mounted: C# sends it only while the game's Disaster Control view is open with the option on. */
+export const avalancheLegend$: ValueBinding<AvalancheLegendState> = bindValue<AvalancheLegendState>(GROUP, BINDING.avalancheLegend, FALLBACK.avalancheLegend);
 /** Every merged building, any state. Panel only. No view subscribes it (buildings$ carries the merged rows). */
 export const mergedLodges$: ValueBinding<readonly MergedLodgeRow[]> = bindValue<readonly MergedLodgeRow[]>(GROUP, BINDING.mergedLodges, FALLBACK.mergedLodges);
 /** Every building of every area, own and merged. Panel only: the Buildings view and the view tiles (no Demand). */

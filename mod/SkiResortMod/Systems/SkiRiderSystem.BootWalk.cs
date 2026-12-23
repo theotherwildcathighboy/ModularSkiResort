@@ -33,10 +33,11 @@ namespace SkiResortMod.Systems
     public sealed partial class SkiRiderSystem
     {
         /// <summary>SkiCarrierSystem's walk start: hands the rider (in the table, on its line anchor) to a new walk carrier. Home = from the
-        /// corral to the lodge door, waiting there until <paramref name="arriveAt"/>. The walk aims to end at <paramref name="arriveAt"/>
-        /// (slower when the path came out short) and is refused when it would end after <paramref name="latest"/>. True when the rider left
-        /// the table onto the carrier.</summary>
-        internal delegate bool BootWalkStartFn(Entity creature, Entity lodge, Entity baseStation, bool home, float lane, uint arriveAt, uint latest);
+        /// corral to the lodge door, waiting there until <paramref name="arriveAt"/>; Lunch = the same way to the lunch lodge, no wait. The walk aims to end at <paramref name="arriveAt"/>
+        /// (slower when the path came out short) and is refused when it would end after <paramref name="latest"/>. None when the rider left
+        /// the table onto the carrier, else why it did not. Lost: it left the table and was released, the caller is done with it.</summary>
+        internal delegate WalkRefuse BootWalkStartFn(Entity creature, Entity lodge, Entity baseStation, BootWalkGoal goal, float lane, uint arriveAt,
+                                                     uint latest);
 
         /// <summary>The planned route length (m) from a lodge's door to a base station's corral, the last-leg allowance included; below 0
         /// when there is none. Null while skiers are off for the load (the hidden walk only).</summary>
@@ -50,7 +51,7 @@ namespace SkiResortMod.Systems
         private int m_WalkPlanned, m_WalkNoRoute, m_WalkLate, m_WalkStarted, m_WalkRefused, m_WalkStale, m_WalkArrived, m_WalkHomeStarted,
             m_WalkHomeLate, m_WalkHomeDone, m_HomeStartRefused;
         private readonly int[] m_HomeRefused = new int[8];   // by HomeRefuse (index 0 unused)
-        private readonly int[] m_ExitCount = new int[6], m_ExitWalked = new int[6];   // by HomeExit
+        private readonly int[] m_ExitCount = new int[7], m_ExitWalked = new int[7];   // by HomeExit
         private int m_HomeWalkPlanned, m_HomeWalkFallback;
 
         private void ForgetBootWalk()
@@ -92,7 +93,7 @@ namespace SkiResortMod.Systems
             if (!SkiLiftDayRules.AtOrAfter(now, r.WalkAt))
                 return false;
             HomeExit exit = r.WalkHomeExit;
-            bool atBase = exit != HomeExit.Top;
+            bool atBase = exit != HomeExit.Top && exit != HomeExit.Down;
             bool hidden = EntityManager.HasComponent<Unspawned>(r.Body);
             if ((hidden && m_VisBudget <= 0) || (atBase && m_ReleaseBudget <= 0))
             {
@@ -136,7 +137,7 @@ namespace SkiResortMod.Systems
             if (r.Day && r.State == CustodyState.Line && !EntityManager.HasComponent<Unspawned>(body))
             {
                 r.Leaving = true;
-                r.ReadyAt = SkiLiftDayRules.HomeReadyAt(now, SkiLiftDayRules.WalkFrames(DistanceTo(r.Host, r.Lodge)), r.Deadline);
+                r.ReadyAt = SkiLiftDayRules.HomeReadyAt(now, SkiLiftDayRules.WalkFrames(DistanceTo(r.Host, r.Lodge)), LiftDeadlineOf(r));
                 if (TryHomeWalk(r, now))
                 {
                     r.HomeWait = false;
@@ -167,7 +168,7 @@ namespace SkiResortMod.Systems
                 return false;
             uint now = m_Simulation.frameIndex;
             float m = BootRouteLength(d.Lodge, baseStation);
-            uint hidden = SkiLiftDayRules.HomeReadyAt(now, SkiLiftDayRules.WalkFrames(DistanceTo(baseStation, d.Lodge)), d.Deadline) - now;
+            uint hidden = SkiLiftDayRules.HomeReadyAt(now, SkiLiftDayRules.WalkFrames(DistanceTo(baseStation, d.Lodge)), LiftDeadlineAt(baseStation, d.Deadline)) - now;
             if (m < 0f || !BootWalkRules.TimingOk(BootWalkRules.WalkFrames(m), hidden))
                 return false;
             Anchor a = AnchorAt(baseStation, SkiCustodyRules.KindLineAnchor);
@@ -286,7 +287,10 @@ namespace SkiResortMod.Systems
                 Base = r.Host, Lodge = r.Lodge, Citizen = r.Citizen, Deadline = r.Deadline, Day = r.Day, Outing = r.Outing, Walk = true, NoLunchAsk = r.WalkNoLunchAsk,
             };
             Entity body = r.Body;
-            if (!start(body, r.WalkLodge, r.Host, false, r.WalkLane, r.ReadyAt, r.WalkLatest))
+            WalkRefuse refuse = start(body, r.WalkLodge, r.Host, BootWalkGoal.ToLine, r.WalkLane, r.ReadyAt, r.WalkLatest);
+            if (refuse == WalkRefuse.Lost)
+                return true;
+            if (refuse != WalkRefuse.None)
             {
                 m_WalkRefused++;   // a cap, the camera, the route: the hidden walk goes on
                 return false;
@@ -321,7 +325,10 @@ namespace SkiResortMod.Systems
             };
             Entity body = r.Body, host = r.Host;
             float lane = BootWalkRules.LaneOf(PartyIndexOf(body), math.hash(new int2(body.Index, body.Version)));
-            if (!start(body, r.Lodge, host, true, lane, r.ReadyAt, BootWalkRules.LatestFrame(now, hidden)))
+            WalkRefuse refuse = start(body, r.Lodge, host, BootWalkGoal.Home, lane, r.ReadyAt, BootWalkRules.LatestFrame(now, hidden));
+            if (refuse == WalkRefuse.Lost)
+                return true;
+            if (refuse != WalkRefuse.None)
             {
                 m_HomeStartRefused++;   // the carrier side's caps, camera or late path (its own counters say which)
                 return false;
@@ -410,7 +417,7 @@ namespace SkiResortMod.Systems
         {
             int n = 0;
             foreach (System.Collections.Generic.KeyValuePair<Entity, CarrierDay> kv in m_OnCarrier)
-                if (kv.Value.Walk && !kv.Value.Home && kv.Value.Base == baseStation && Live(kv.Key))
+                if (kv.Value.Walk && !kv.Value.Home && !kv.Value.Lunch && kv.Value.Base == baseStation && Live(kv.Key))
                     n++;
             return n;
         }
@@ -475,9 +482,14 @@ namespace SkiResortMod.Systems
             $"{m_HomeRefused[(int)HomeRefuse.NoRoute]} without a route, {m_HomeRefused[(int)HomeRefuse.Late]} too long, " +
             $"{m_HomeRefused[(int)HomeRefuse.NotInLine]} not standing in the corral, {m_HomeRefused[(int)HomeRefuse.Hidden]} hidden in a long line, " +
             $"{m_HomeRefused[(int)HomeRefuse.NoLodge]} lodge gone, {m_HomeRefused[(int)HomeRefuse.Off]} walks off, {m_HomeStartRefused} refused at the start), " +
-            $"{m_WalkHomeDone} home done; ways home (walked of all): line {m_ExitWalked[0]}/{m_ExitCount[0]}, top {m_ExitWalked[1]}/{m_ExitCount[1]}, " +
-            $"base {m_ExitWalked[2]}/{m_ExitCount[2]}, party {m_ExitWalked[3]}/{m_ExitCount[3]}, run's end {m_ExitCount[4]}, lunch {m_ExitCount[5]} " +
+            $"{m_WalkHomeDone} home done; {HomeWaysText()} " +
             $"({m_HomeWalkPlanned} planned, {m_HomeWalkFallback} released at the base instead); ";
+
+        /// <summary>The ways home by where they began, walked in sight of all. The rest was hidden or released on the spot.</summary>
+        private string HomeWaysText() =>
+            $"ways home (walked of all): line {m_ExitWalked[0]}/{m_ExitCount[0]}, top {m_ExitWalked[1]}/{m_ExitCount[1]}, " +
+            $"base {m_ExitWalked[2]}/{m_ExitCount[2]}, party {m_ExitWalked[3]}/{m_ExitCount[3]}, run's end 0/{m_ExitCount[4]}, lunch 0/{m_ExitCount[5]}, " +
+            $"after the ride down {m_ExitWalked[6]}/{m_ExitCount[6]}";
 
         private int WalkersNow()
         {

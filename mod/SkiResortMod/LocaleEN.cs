@@ -1472,6 +1472,11 @@ namespace SkiResortMod
                 { "SkiResort.Hub.LIFT_FMT[Sightseeing]", "{CAP} riders/h · sightseeing" },   // a tram open in summer
                 // The snow report.
                 { "SkiResort.Hub.SNOW_REPORT[Title]", "Snow report" },
+                { "SkiResort.Hub.SNOW_REPORT[Now]", "Snowfall now" },
+                { "SkiResort.Hub.SNOW_NOW[None]", "None" },
+                { "SkiResort.Hub.SNOW_NOW[Light]", "Light" },
+                { "SkiResort.Hub.SNOW_NOW[Steady]", "Steady" },
+                { "SkiResort.Hub.SNOW_NOW[Heavy]", "Heavy" },
                 { "SkiResort.Hub.SNOW_REPORT[Depth]", "Snow depth" },
                 { "SkiResort.Hub.SNOW_REPORT[New24]", "New snow, 24 hours" },
                 { "SkiResort.Hub.SNOW_REPORT[New24Tip]", "One game day stands for a whole month." },
@@ -1557,7 +1562,7 @@ namespace SkiResortMod
                 // A lift without a base station stores its name on the top.
                 { "SkiResort.Hub.LIFT_NAME_TIP", "The name is stored on the base station, or on the top station while there is no base." },
                 { "SkiResort.Hub.LIFT_TIP[TramStorm]", "Stops only in the strongest storms." },
-                { "SkiResort.Hub.LIFT_SIGN_TIP", "A lift is linked to the ski area of its base station. A trail stays linked to the ski area it was drawn for." },
+                { "SkiResort.Hub.LIFT_SIGN_TIP", "A lift is linked to the ski area of its base station." },
                 // The picked lift's rider rows in the Lifts view (hubText.ts, LiftRiders.tsx).
                 { "SkiResort.Hub.LIFT_CLOSE", "Close lift" },
                 { "SkiResort.Hub.LIFT_CLOSE_TIP", "Boarding stops. Chairs stop when the last rider arrives. Saved with the city." },
@@ -1942,19 +1947,18 @@ namespace SkiResortMod
                 // CG-T2: {SEATS} and {SPEED}, no digit; a placeholder text, LiftRow.seats / speedMps per lift type (hubText.ts
                 // HUB_FMT.liftCapacityTip). CG-T7: no "spaced"; a tram row's capacity includes its station stops
                 // (HubRules.ShuttleCapacityPerHour). An unpowered lift shows capacity – (SkiResortStatsSystem, HubRules.LiftCapacityShown).
-                { "SkiResort.Hub.LIFT_CAPACITY_TIP", "{SEATS} seats per chair or cabin at {SPEED}. Tram: time at stops included. None while closed, without power or without an open trail." },
+                { "SkiResort.Hub.LIFT_CAPACITY_TIP", "{SEATS} seats per chair or cabin at {SPEED}. Tram: time at stops included. None without power or an open trail." },
                 // The Lifts view's totals row (it sums several lift types: no {SEATS} / {SPEED}); the area total sums only the lifts that carry.
-                { "SkiResort.Hub.LIFTS_TOTAL_CAPACITY_TIP", "Lifts that take riders now (power, an open trail, not closed), and lifts closed only for the night. Tram: time at station stops included." },
+                { "SkiResort.Hub.LIFTS_TOTAL_CAPACITY_TIP", "Lifts that take riders now. None without power. Tram: time at station stops included." },
                 { "SkiResort.Hub.LIFT_RUNS", "Trails it serves" },
                 { "SkiResort.Hub.LIFT_COST", "Upkeep" },
-                // Power does not lower the bill (SkiMoneyRules.LiftUpkeepBillingOf), so a reduced row whose status is No power is billed
-                // reduced only because its ski area has no counted run (NoOpenRun). hubRules.ts liftCostReason picks this key for that
-                // row, so the key names the true reason.
-                { "SkiResort.Hub.LIFT_COST_REDUCED[NoPower]", "Quarter upkeep: no open trail" },
+                // A lift without power pays a quarter, or a tenth while its ski area has no open trail (SkiMoneyRules.LiftChargeBillingOf):
+                // the line names no share.
+                { "SkiResort.Hub.LIFT_COST_REDUCED[NoPower]", "Lower upkeep: no power" },
                 { "SkiResort.Hub.LIFT_COST_REDUCED[Unfinished]", "Upkeep at a quarter while unfinished" },
                 { "SkiResort.Hub.LIFT_COST_REDUCED[SectionMissing]", "Upkeep at a quarter while a section is missing" },
                 // A complete, powered lift whose ski area has no counted run (hubText.ts liftCostReducedNoOpenRun).
-                { "SkiResort.Hub.LIFT_COST_REDUCED[NoOpenRun]", "Quarter upkeep: no open trail" },
+                { "SkiResort.Hub.LIFT_COST_REDUCED[NoOpenRun]", "A tenth of its upkeep: no open trail" },
                 { "SkiResort.Hub.LIFTS_TOTAL_LENGTH", "Total lift length" },
                 { "SkiResort.Hub.LIFTS_TOTAL_CAPACITY", "Capacity, running lifts" },
                 { "SkiResort.Hub.LIFTS_TOTAL_CAPACITY_RATED", "All complete lifts" },
@@ -2066,7 +2070,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.MONEY_TIP[RunsBooked]", "Trail upkeep. Today's rate per month, by kind:" },
                 { "SkiResort.Hub.MONEY_ROW[Buildings]", "Building upkeep" },
                 { "SkiResort.Hub.MONEY_ROW[Wages]", "Staff wages" },
-                { "SkiResort.Hub.MONEY_TIP[OffSeason]", "In the off-season, lodges and the ski school keep half their staff (Options). Lifts need no staff then, except a tram that runs." },
+                { "SkiResort.Hub.MONEY_TIP[OffSeason]", "After half a day with no open trail, lodges and the school keep half their staff (Options). Off-season lifts need none, except a running tram." },
                 { "SkiResort.Hub.MONEY_NET", "Net so far" },
                 { "SkiResort.Hub.MONEY_TIP[Net]", "Income minus all costs: the rows above add up to it." },
                 { "SkiResort.Hub.SECTION[Also]", "Other figures" },
@@ -2396,6 +2400,13 @@ namespace SkiResortMod
                 { "SkiResort.Hub.STAFF_CARD[Own]", "Jobs for the lodge" },
                 { "SkiResort.Hub.STAFF_CARD[Area]", "Jobs for the ski area" },
                 { "SkiResort.Hub.STAFF_CARD[Note]", "The lifts, the patrol and the buildings without a road have their jobs at this lodge." },
+                { "SkiResort.Hub.AVALANCHE_LEGEND[Title]", "Avalanche danger" },
+                { "SkiResort.Hub.AVALANCHE_LEGEND[Areas]", "Slopes where an avalanche can reach a building, a road or a track." },
+                { "SkiResort.Hub.AVALANCHE_LEGEND[Largest]", "The largest avalanche that can arrive there" },
+                { "SkiResort.Hub.AVALANCHE_LEGEND[Small]", "Small" },
+                { "SkiResort.Hub.AVALANCHE_LEGEND[Large]", "Large" },
+                { "SkiResort.Hub.AVALANCHE_LEGEND[VeryLarge]", "Very large" },
+                { "SkiResort.Hub.AVALANCHE_LEGEND[Computing]", "The areas are still being computed." },
                 { "SkiResort.Hub.SIGN_TIP[Jobs]", "The sign hosts the jobs of the lifts, Hut, Summit, patrol and off-road lodges." },
                 { "SkiResort.Hub.SIGN_ROW[Cost]", "Upkeep and wages" },
                 { "SkiResort.Hub.SIGN_TIP[Cost]", "The Welcome Sign alone. Finances shows the whole ski area." },
@@ -2411,6 +2422,8 @@ namespace SkiResortMod
                 { "SkiResort.Hub.TODAY_FMT[AllOpenNoRiders]", "All open · {N} without riders" },   // every lift open, some get no skiers (LIFT_FEED NoWayIn / OnlyFromUnfed)
                 { "SkiResort.Hub.TODAY_FMT[OfTotal]", "{N} of {TOTAL}" },
                 // Groomed last night, of the trails the groomers can groom.
+                { "SkiResort.Hub.TODAY_FMT[DangerSnow]", "{WORD}: new snow" },
+                { "SkiResort.Hub.TODAY_FMT[DangerWarm]", "{WORD}: warm spell" },
                 { "SkiResort.Hub.TODAY_FMT[GroomedOf]", "{N} of {TOTAL} groomable trails" },
                 { "SkiResort.Hub.TODAY_FMT[Yesterday]", "Yesterday: {N}" },
                 { "SkiResort.Hub.TODAY_FMT[BusiestTip]", "{NAME}: {N} rides today." },
@@ -2441,8 +2454,8 @@ namespace SkiResortMod
                 { "SkiResort.Hub.TODAY[Danger]", "Avalanche danger" },
                 { "SkiResort.Hub.TODAY_TIP[Danger]", "Highest danger on any trail here, from fresh snow and warm spells on steep start zones." },
                 { "SkiResort.Hub.TODAY_EVENT[PowderRush]", "Powder rush: {N} skiers in line at {NAME}" },
-                { "SkiResort.Hub.TODAY_EVENT[Control]", "Avalanche control: {N} trails opened late" },
-                { "SkiResort.Hub.TODAY_EVENT[ControlOne]", "Avalanche control: 1 trail opened late" },
+                { "SkiResort.Hub.TODAY_EVENT[Control]", "Avalanche control: {N} trails open late" },
+                { "SkiResort.Hub.TODAY_EVENT[ControlOne]", "Avalanche control: 1 trail opens late" },
                 { "SkiResort.Hub.TODAY_EVENT[HazardClosed]", "{NAME} closed: avalanche danger" },
                 { "SkiResort.Hub.TODAY_EVENT[Avalanche]", "Avalanche on {NAME}" },
                 { "SkiResort.Hub.TODAY_EVENT[AvalancheHurt]", "Avalanche on {NAME} injured {N} skiers" },
@@ -2462,8 +2475,15 @@ namespace SkiResortMod
                 { "SkiResort.Hub.PROBLEM_TIP[HazardClosed]", "No patrol covers these trails. They reopen when the danger falls." },
                 { "SkiResort.Hub.PROBLEM_TIP[HazardDebris]", "A slide closed these trails. They reopen when the debris is cleared." },
                 { "SkiResort.Hub.LIFT_SERVICE_FMT[Why]", "{WORD}: {REASON}" },
-                { "SkiResort.Hub.LIFT_WHY[NoTrail]", "no open trail" },
+                { "SkiResort.Hub.LIFT_WHY[NoTrail]", "no open trail at the top" },
                 { "SkiResort.Hub.LIFT_WHY[Destroyed]", "destroyed" },
+                // Line 2 of a closed lift row (hubRules.liftClosedLine), the words of LIFT_WHY.
+                { "SkiResort.Hub.LIFT_CLOSED[Control]", "Avalanche control until {TIME}" },
+                { "SkiResort.Hub.LIFT_CLOSED[ControlNoTime]", "Avalanche control" },
+                { "SkiResort.Hub.LIFT_CLOSED[NoTrail]", "No open trail at the top" },
+                { "SkiResort.Hub.LIFT_CLOSED[Player]", "Closed by you" },
+                { "SkiResort.Hub.LIFT_CLOSED[Power]", "No power at the base station" },
+                { "SkiResort.Hub.LIFT_CLOSED[Reopens]", "Opens within the hour" },
                 { "SkiResort.Hub.LIFT_WHY[Debris]", "avalanche debris" },
                 { "SkiResort.Hub.LIFT_WHY[Opening]", "avalanche control" },
                 { "SkiResort.Hub.LIFT_WHY[Storm]", "storm" },
@@ -2626,9 +2646,9 @@ namespace SkiResortMod
                 { "SkiResort.Hub.MONEY_ROW[CatTracks]", "Cat tracks · {HA} with guns on" },
                 { "SkiResort.Hub.MONEY_ROW[Lifts]", "Lifts · {N} · {LEN}" },
                 // The third reduced case; an unpowered lift still pays in full, two reductions remain.
-                { "SkiResort.Hub.MONEY_TIP[Lifts]", "{BASE} a month + {PERKM} per km per lift, in full even without power. A quarter while unfinished or no trail is open. A running tram pays in full. Full {FULL}, reduced {REDUCED}." },
+                { "SkiResort.Hub.MONEY_TIP[Lifts]", "{BASE} a month + {PERKM} per km per lift. A quarter while unfinished or without power, a tenth while no trail is open. A running tram pays in full. Full {FULL}, reduced {REDUCED}." },
                 // The lifts row's tooltip when two or more lift types are offered (each type's rates on its own line).
-                { "SkiResort.Hub.MONEY_TIP[LiftsTypes]", "Each lift: its type's base a month + a rate per km, in full even without power. A quarter while unfinished or no trail is open. A running tram pays in full. Full {FULL}, reduced {REDUCED}." },
+                { "SkiResort.Hub.MONEY_TIP[LiftsTypes]", "Each lift: its type's base a month + a rate per km. A quarter while unfinished or without power, a tenth while no trail is open. A running tram pays in full. Full {FULL}, reduced {REDUCED}." },
                 { "SkiResort.Hub.MONEY_TIP_LIFT_RATE", "{TYPE}: {BASE} per month + {PERKM} per km" },
                 { "SkiResort.Hub.MONEY_TIP[Buildings]", "Upkeep {UPKEEP} · wages {WAGES} for {FILLED} of {JOBS} staff, at the Parks & Recreation budget." },
                 { "SkiResort.Hub.BUILD_LINE_RUN", "{NAME} · {FEE} + {PERHA} / ha" },
@@ -2660,11 +2680,13 @@ namespace SkiResortMod
                 { "SkiResort.Hub.OPERATIONS[Tonight]", "Grooming tonight" },
                 { "SkiResort.Hub.OPERATIONS[Trails]", "Trails groomed tonight" },
                 { "SkiResort.Hub.OPERATIONS[Missed]", "Trails missed tonight" },
+                { "SkiResort.Hub.OPERATIONS[GuestLoss]", "Guests lost to missed grooming" },
                 { "SkiResort.Hub.OPERATIONS[SnowNow]", "Making snow now" },
                 { "SkiResort.Hub.OPERATIONS[Needed]", "Needed from" },
                 { "SkiResort.Hub.OPERATIONS_TIP[Area]", "All working grooming sheds of this ski area together." },
                 { "SkiResort.Hub.OPERATIONS_TIP[AreaPumps]", "All working pump houses of this ski area together." },
                 { "SkiResort.Hub.OPERATIONS_TIP[Missed]", "To groom every trail, add a groomer." },
+                { "SkiResort.Hub.OPERATIONS_TIP[GuestLoss]", "A trail groomed every 2nd night draws 5% fewer guests, every 4th 15%, never 25%." },   // GroomDemandRules
                 { "SkiResort.Hub.OPERATIONS_TIP[Pumps]", "To open sooner, add a pump." },
                 { "SkiResort.Hub.OPERATIONS[Order]", "Snowmaking order" },
                 { "SkiResort.Hub.OPERATIONS[OrderNote]", "A trail short of its opening depth gets snow before every other trail." },
@@ -2676,6 +2698,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.OPERATIONS_WORD[Warm]", "Too warm" },
                 { "SkiResort.Hub.OPERATIONS_WORD[Off]", "Off" },
                 { "SkiResort.Hub.OPERATIONS_NOTICE[Close]", "Dismiss" },
+                { "SkiResort.Hub.OPERATIONS_FMT[GuestLossMore]", "{N} more trails" },
                 { "SkiResort.Hub.OPERATIONS_FMT[Count]", "{N} of {MAX}" },
                 { "SkiResort.Hub.OPERATIONS_FMT[Buy]", "Buy one: {COST}" },
                 { "SkiResort.Hub.OPERATIONS_FMT[Sell]", "Sell one: {COST}" },

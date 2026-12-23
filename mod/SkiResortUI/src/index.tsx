@@ -8,6 +8,7 @@
  */
 import type { ModRegistrar } from "cs2/modding";
 import "./base.module.scss"; // LOAD-BEARING: keeps SkiResortMod.css in existence (EngineNotes/index.tsx.md)
+import { AvalancheLegend } from "./hub/AvalancheLegend";
 import { BusCard } from "./hub/BusCard";
 import { StaffCard } from "./hub/StaffCard";
 import { MergeCard } from "./hub/MergeCard";
@@ -35,6 +36,15 @@ function SkiHubTopLeftLauncher(): JSX.Element {
   return (
     <ErrorBoundary where="launcher.topLeft">
       <HubFloatingButton />
+    </ErrorBoundary>
+  );
+}
+
+/** "Game": the legend of the avalanche areas, beside the game's Disaster Control panel. */
+function SkiAvalancheLegendRoot(): JSX.Element {
+  return (
+    <ErrorBoundary where="avalancheLegend">
+      <AvalancheLegend />
     </ErrorBoundary>
   );
 }
@@ -95,6 +105,11 @@ const register: ModRegistrar = (moduleRegistry) => {
       moduleRegistry.append("GameTopLeft", SkiHubTopLeftLauncher);
     } catch (e) {
       queueRegistrarError("append GameTopLeft", e);
+    }
+    try {
+      moduleRegistry.append("Game", SkiAvalancheLegendRoot);   // before the hub: a hub dragged over the legend covers it
+    } catch (e) {
+      queueRegistrarError("append Game avalancheLegend", e);
     }
     try {
       moduleRegistry.append("Game", SkiHubRoot);

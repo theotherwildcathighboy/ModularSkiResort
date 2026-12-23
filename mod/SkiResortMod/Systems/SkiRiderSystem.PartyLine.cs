@@ -306,7 +306,7 @@ namespace SkiResortMod.Systems
                     return SkiPartyRules.PlaceOf(false, true, mr.Leaving || mr.HomeWait, false, false, false, 0f, false, atLunch: true);
                 }
                 bool onLift = mr.State == CustodyState.Chair;
-                bool here = mr.Host == baseStation && (mr.State == CustodyState.Line || mr.State == CustodyState.Holding);
+                bool here = mr.Host == baseStation && !mr.Down && (mr.State == CustodyState.Line || mr.State == CustodyState.Holding);
                 bool liftReach = onLift && !mr.Leaving && !mr.HomeWait && LiftReach(mr, baseStation, now);
                 return SkiPartyRules.PlaceOf(false, true, mr.Leaving || mr.HomeWait, onLift, here, false, 0f, liftReach);
             }
@@ -314,7 +314,9 @@ namespace SkiResortMod.Systems
                 return MemberPlace.Gone;
             if (m_OnCarrier.TryGetValue(m, out CarrierDay walk) && walk.Walk)
             {
-                // a boot walker is where its hidden walk was: in this line not ready yet, in another line, or on its way home
+                // a boot walker is where its hidden walk was: at lunch, in this line not ready yet, in another line, or on its way home
+                if (walk.Lunch)
+                    return SkiPartyRules.PlaceOf(false, true, false, false, false, false, 0f, false, atLunch: true);
                 if (walk.Home)
                     return MemberPlace.GoingHome;
                 return walk.Base == baseStation ? MemberPlace.HereNotReady : MemberPlace.OtherLine;
@@ -420,8 +422,9 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>Close lift: the lift a party member is rerouted to, one per party and station per pass (members at one station go to
-        /// one lift). The party stamp is NoteReroute.</summary>
-        private Entity RerouteTarget(Rider r, Entity from)
+        /// one lift). The party stamp is NoteReroute. <paramref name="openOnly"/>: no lift that only waits for its own opening. Null also
+        /// when the guest would come after that lift's last ride (ReachesInTime).</summary>
+        private Entity RerouteTarget(Rider r, Entity from, bool openOnly)
         {
             Party p = PartyOfRider(r.Body);
             if (p != null && m_RerouteMemo.TryGetValue((p.Id, from), out Entity memo))
@@ -432,13 +435,17 @@ namespace SkiResortMod.Systems
             // a member rerouted in a later pass (the pass budget, or a skier reaching the closed line later) follows its party's target
             // while that line still takes riders, so the family never ends at two lifts
             if (p != null && p.Rerouted && p.RerouteFrom == from && SkiPartyRules.RerouteHolds(true, p.ReroutedAt, m_Simulation.frameIndex) &&
-                Live(p.RerouteTo) && m_BaseLoop.ContainsKey(p.RerouteTo) && AcceptsRiders(p.RerouteTo) && !ClosedForRiders(p.RerouteTo))
+                Live(p.RerouteTo) && m_BaseLoop.ContainsKey(p.RerouteTo) && AcceptsRiders(p.RerouteTo) && !ClosedForRiders(p.RerouteTo) &&
+                ReachesInTime(r, from, p.RerouteTo))
             {
                 m_PartyReroutes++;
                 m_RerouteMemo[(p.Id, from)] = p.RerouteTo;
                 return p.RerouteTo;
             }
-            Entity to = NearestOpenLift(Live(r.Lodge) ? r.Lodge : from, from);
+            Entity near = Live(r.Lodge) ? r.Lodge : from;
+            Entity to = openOnly ? NearestLift(near, from, false) : NearestOpenLift(near, from);
+            if (to != Entity.Null && !ReachesInTime(r, from, to))
+                to = Entity.Null;   // too late for its last ride: home now, no walk to a line that sends it home
             if (p != null)
                 m_RerouteMemo[(p.Id, from)] = to;
             return to;
@@ -566,7 +573,7 @@ namespace SkiResortMod.Systems
                             continue;   // walking home on its own (its deadline): not waited for
                         else if (mr.State == CustodyState.DeckSeat)
                             continue;   // at lunch, not waited for; its lunch ends home (the party goes home)
-                        else if (mr.Host == p.HomeBase && mr.State == CustodyState.Line && SkiLiftDayRules.AtOrAfter(now, mr.ReadyAt))
+                        else if (mr.Host == p.HomeBase && !mr.Down && mr.State == CustodyState.Line && SkiLiftDayRules.AtOrAfter(now, mr.ReadyAt))
                         {
                             mr.HomeWait = true;   // in this line: it joins the way home
                             waiting++;
@@ -575,6 +582,8 @@ namespace SkiResortMod.Systems
                         else
                             elsewhere++;
                     }
+                    else if (m_OnCarrier.TryGetValue(m, out CarrierDay at) && at.Lunch)
+                        continue;   // walking to lunch: as at lunch
                     else if (OnCustodyVehicle(m))
                         elsewhere++;
                     else

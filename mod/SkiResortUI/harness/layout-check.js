@@ -1433,6 +1433,7 @@
     if (p.get("scenario")) await applyScenario(p.get("scenario"));
     setScale(Number(p.get("fs") || 1));
     await settle();
+    if (p.get("hub") === "0") { H().set("hubOpen", false); await settle(); }   // a card without the hub
     if (p.get("view")) { tiles()[Number(p.get("view"))].click(); await settle(); }
     if (p.get("tab")) { const b = familyButton(p.get("tab")); if (b) await openTab(b); }   // r25: a family (data-family) or an old tab name
     if (p.get("fold")) { const f = folds()[Number(p.get("fold"))]; if (f) { f.click(); await settle(); } }

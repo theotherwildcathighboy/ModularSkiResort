@@ -1,0 +1,41 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The offline year of a ski resort's money (docs/research/1.2/ECONOMY.md): a snow year of every trail, the hours its lifts and lodges are
+    open, and the income and the costs of each month. A report tool, not a test host: CI does not run it.
+    It links the real rule files and catalog rows. RulesDir picks the build whose rules it runs on: this tree, or the files of an older tag
+    (RULES_113) that tools/economy-model.js extracts from git. So no price, rate or snow bar is copied here.
+    Run: node tools/economy-model.js (from the repo root).
+    Lives OUTSIDE mod/SkiResortMod on purpose (the mod csproj globs **/*.cs).
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <RootNamespace>EconomyModel</RootNamespace>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <RulesDir Condition="'$(RulesDir)' == ''">..\..\mod\SkiResortMod\Systems</RulesDir>
+    <DefineConstants Condition="'$(OldRules)' == '1'">$(DefineConstants);RULES_113</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Program.cs" />
+    <Compile Include="SnowYear.cs" />
+    <Compile Include="Resorts.cs" />
+    <Compile Include="Money.cs" />
+    <Compile Include="Check.cs" />
+    <Compile Include="..\SaveBatch\EngineShims.cs" Link="EngineShims.cs" />
+    <Rule Include="SkiCatalog;SkiMoneyRules;SkiPassRules;SkiRunBindingRules;SkiBusRules;OffSeasonRules;MountainJobsRules;LiftServedRule" />
+    <Rule Include="SkiResortScore;SchoolRule;PatrolRule;ShuttleProfile;SkiRunRatingRules;SkiSlopeClassifier;EntityRef;RingMath;SkiMath" />
+    <Rule Include="SkiDayRules;SkiParkingRules;TrailRules;ISpineSource;TrailSnowRules;SkiTrailSnow;RunSnowRules;SnowGunPlumeRules;SnowLineRules" />
+    <Rule Include="GroomerRules;GroomerCenterline;DisplayUnits;SkiRunNameRules" />
+    <Rule Include="SnowcatWindow;OperationsRules;OperationsPrices;GroomNetwork;GroomCapacityRules;SnowCapacityRules;GroomDemandRules" Condition="'$(OldRules)' != '1'" />
+    <!-- the sun's math is the same for both rule sets: 1.1.3 only asked whether it is dark -->
+    <Compile Include="..\..\mod\SkiResortMod\Systems\DaylightRules.cs" Link="DaylightRules.cs" />
+    <Compile Include="@(Rule->'$(RulesDir)\%(Identity).cs')" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="UnityMathematics.NoDeps" Version="1.3.2" />
+  </ItemGroup>
+</Project>

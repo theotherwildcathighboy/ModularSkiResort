@@ -85,7 +85,7 @@ namespace SkiResortMod.Systems
         {
             if (m_DoorWatched.Contains(creature))
                 return true;
-            Entity nearest = NearestLiftOf(lodge);
+            Entity nearest = EntryLiftOf(lodge, citizen);
             if (!SkiLiftDayRules.Intercept(toLodge, nearest != Entity.Null, true, now, deadline))
                 return false;
             float2 mark = at.xz;

@@ -172,6 +172,7 @@ namespace SkiResortMod.Systems
         // (-1 unknown: off, no trail with a start zone, before the first pass); PatrolCoveragePct = the share of the area's start zones a
         // patrol hut or HQ covers, 0..100 (-1 unknown).
         public bool HazardsOn; public int DangerLevel, PatrolCoveragePct;
+        public DangerCause DangerCause;   // what makes DangerLevel, on the trail with the highest danger. None at Low and unknown
         // Closures in the Trails and Lifts tiles. RunsClosed = of RunsOpen, the trails closed now (the
         // player's Close or a hazard: HazardRules.TakesSkiers false); LiftsClosed = of LiftsComplete, the lifts that take no riders now (no
         // open run in the area, the player's Close, a blocked top, a storm hold, debris, a ruin: SkiRiderSystem.ClosedWhyOf). -1 unknown.
@@ -2417,7 +2418,7 @@ namespace SkiResortMod.Systems
                 Part(m_RunPartTicks, RunPartRows, ref tp);
                 int hazard = 0, hazardUntil = -1, hazardLevel = -1;   // a trail only; a run area carries no hazard
                 if (trailKind > 0 && SkiHazardSystem.Current != null)
-                    hazard = (int)SkiHazardSystem.Current.TrailHub(row.Entity, m_Simulation.frameIndex, SkiResortDayRules.MinuteOf(m_TimeSystem.normalizedTime),
+                    hazard = (int)SkiHazardSystem.Current.TrailHub(row.Entity, m_Simulation.frameIndex, SkiDayRules.HourOf(m_TimeSystem.normalizedTime) * 60.0,
                         out hazardUntil, out hazardLevel);
                 if (bound && hazard == (int)HazardReason.Danger)
                     m_Work[resort].HazardClosed++;
@@ -2723,12 +2724,13 @@ namespace SkiResortMod.Systems
                     if (!takesRiders)
                         work.LiftsClosed++;
                     longLine = LongLineOf(baseStation, typeDef, state, takesRiders, capacity, out lineN);
-                    // a lift the player closed, a storm hold, debris or a blocked top adds no capacity and shows none, so the
-                    // area total is the rows' own sum of the lifts that carry (the night keeps it: HubRules.LiftCapacityNow)
+                    // a lift the player closed, a storm hold, debris or a blocked top shows no capacity (the night keeps it on
+                    // the row: HubRules.LiftCapacityNow). The area total is "Capacity, running lifts": only the lifts that take riders now
                     capacity = HubRules.LiftCapacityNow(capacity, why);
-                    if (capacity >= 0f)
+                    float running = HubRules.RunningCapacity(capacity, takesRiders);
+                    if (running >= 0f)
                     {
-                        work.Capacity += capacity;
+                        work.Capacity += running;
                         work.AnyCapacity = true;
                     }
                 }
@@ -3242,9 +3244,12 @@ namespace SkiResortMod.Systems
                 // as "no luxury lodge" and showed a low demand ("very low", "35 %") until the first pass.
                 live.HazardsOn = SkiHazardSystem.Live;
                 if (SkiHazardSystem.Current != null)
-                    SkiHazardSystem.Current.AreaHub(sign, out live.DangerLevel, out live.PatrolCoveragePct);
+                    SkiHazardSystem.Current.AreaHub(sign, out live.DangerLevel, out live.DangerCause, out live.PatrolCoveragePct);
                 else
+                {
                     live.DangerLevel = live.PatrolCoveragePct = -1;
+                    live.DangerCause = DangerCause.None;
+                }
                 live.PriceTolerance = m_SkiDays != null && m_SkiDays.TryPriceToleranceOf(sign, out int ptol) ? ptol : -1;
                 live.RunsValueFull = (float)work.RunsValueFull;
                 live.Status = (int)HubRules.Status(row.Runs, live.RunsOpen, live.RunsPartly, live.Summer);   // an open cat track in summer is no Open
@@ -4493,7 +4498,7 @@ namespace SkiResortMod.Systems
                 // The Welcome Sign fold and the receipt's sum before the root
                 h = MixSignPanel(h, r.SignPanel);
                 h = MixF(h, r.TerrainSum);
-                h = Mix(h, (r.HazardsOn ? 1u : 0u) | ((uint)(r.DangerLevel + 1) << 1) | ((uint)(r.PatrolCoveragePct + 1) << 8));
+                h = Mix(h, (r.HazardsOn ? 1u : 0u) | ((uint)(r.DangerLevel + 1) << 1) | ((uint)r.DangerCause << 4) | ((uint)(r.PatrolCoveragePct + 1) << 8));
                 h = Mix(h, (uint)(r.RunsClosed + 1) | ((uint)(r.LiftsClosed + 1) << 16));
                 h = MixF(h, r.ParkValue);
                 h = Mix(h, (uint)r.ParksCounted);

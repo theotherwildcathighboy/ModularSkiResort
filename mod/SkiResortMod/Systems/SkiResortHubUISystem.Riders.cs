@@ -33,6 +33,7 @@ namespace SkiResortMod.Systems
             public bool Closed;
             public LiftServiceState Service;
             public LiftClosedWhy ClosedWhy;   // why a closed / closing lift takes no riders
+            public int OpensMin;   // the clock minute avalanche control lets it open (ClosedWhy Opening), -1 none or unknown
             public byte TopEnd;   // LiftTopEnd of the lift at this base (SkiCarrierSystem.TopEndOf)
             public byte Feed;   // LiftFeed of the lift at this base (SkiCarrierSystem.FeedOf)
         }
@@ -327,6 +328,7 @@ namespace SkiResortMod.Systems
                     TopEnd = TopEndOf(l.Entity),
                     Feed = FeedOf(l.Entity),
                 };
+                c.OpensMin = c.ClosedWhy == LiftClosedWhy.Opening ? riders.OpensMinuteOf(l.Entity) : -1;
                 c.Line = standing + c.Held;
                 c.Grade = LiftRiderRules.Grade(c.Line, l.CapacityPerHour, l.RideTimeS);
                 m_RiderCounts.Add(c);
@@ -341,6 +343,7 @@ namespace SkiResortMod.Systems
                 m_RidersSigNow.Add(c.Closed ? 1 : 0);
                 m_RidersSigNow.Add((int)c.Service);
                 m_RidersSigNow.Add((int)c.ClosedWhy);
+                m_RidersSigNow.Add(c.OpensMin);
                 m_RidersSigNow.Add(c.TopEnd);
                 m_RidersSigNow.Add(c.Feed);
                 if (l.Entity == m_RidersOpen)
@@ -444,6 +447,8 @@ namespace SkiResortMod.Systems
                 writer.Write((int)c.Service);
                 writer.PropertyName("closedWhy");   // LIFT_CLOSED_WHY
                 writer.Write((int)c.ClosedWhy);
+                writer.PropertyName("opensMin");   // the clock minute avalanche control ends, -1 none or unknown
+                writer.Write(c.OpensMin);
                 writer.PropertyName("shared");
                 writer.Write(c.Shared);
                 writer.PropertyName("topEnd");   // LIFT_TOP_END, where the lift's top leads for the skiers

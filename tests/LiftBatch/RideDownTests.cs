@@ -3,6 +3,8 @@
 // - RD-3  the lift runs while its top line waits, also closed, dark, at night and with every trail closed; RD-4 the wait's end
 // - RD-5  the boarding place: the mirror of the base's load point; the lines stand clear of the shipped top halls
 // - RD-6  a day in a model: every stop, a load in the middle and a top nobody serves end every rider's custody
+// - RD-7  a line left at a top when its own lift goes, who leaves a blocked cabin, custody switched off
+// - RD-8  two lifts with one top: only the one whose line stands there boards it; RD-9 the last ride up; RD-10 a dark trail; RD-11 after closing
 // - RD-SRC the wiring of the custody core, the movers and the graph
 
 using System;
@@ -27,7 +29,78 @@ namespace LiftBatch
             Waits(check);
             Place(check);
             Model(check);
+            Review(check);
+            SharedTop(check);
+            LastRideUp(check);
+            AfterClosing(check);
+            DarkTop(check);
             Sources(check);
+        }
+
+        // The area closes at sunset, 16:13, and one tram trip with its dwell takes 2 h 10.
+        private static void LastRideUp(Func<bool, string, string, bool> check)
+        {
+            const string W = "down/RD-9";
+            const double Close = 16.0 + 13.0 / 60.0;
+            const uint midnight = 9000000u, ride = 23667u;
+            uint At(double hour) => midnight + (uint)Math.Floor(hour / 24.0 * SkiDayRules.TicksPerDay);
+            uint closing = At(Close), late = At(21.98);
+            bool Boards(double hour, uint own) => SkiLiftDayRules.MayBoard(At(hour), SkiLiftDayRules.LiftDeadline(own, closing), ride);
+            check(SkiLiftDayRules.MayBoard(At(17.08), late, ride), W, "the case: a deadline of 21:59 alone still boards at 17:05");
+            check(!Boards(17.08, late) && SkiLiftDayRules.InLine(At(15.2), SkiLiftDayRules.LiftDeadline(late, closing), At(14.0), ride) == LineExit.Leave, W,
+                  "no ride up at 17:05, and the line goes home right after the last ride");
+            int posted = SkiLiftDayRules.LastRideMinute(Close, ride);
+            for (int m = 9 * 60; m < 22 * 60; m++)
+                check(Boards((m + 0.5) / 60.0, late) == (m < posted) || m == posted, W, "the tram boards a guest at minute " + m + " against its posted last ride " + posted);
+            uint own = At(12.0);
+            check(SkiLiftDayRules.LiftDeadline(own, closing) == own && Boards(10.0, late) && Boards(9.5, own), W, "an earlier deadline of its own stays, and the day boards as before");
+            // August: sunset at 19:50, the ride at 17:10 ends in time
+            check(SkiLiftDayRules.MayBoard(At(17.17), SkiLiftDayRules.LiftDeadline(late, At(19.83)), ride), W, "a summer tram still boards at 17:10");
+            check(SkiLiftDayRules.LiftDeadline(5u, uint.MaxValue - 10u) == uint.MaxValue - 10u, W, "wrap-safe");
+        }
+
+        // The area closed at 16:13. A guest with a deadline of 21:59 and a lodge 3 km away goes home; another is rerouted 1 km to a tram.
+        private static void AfterClosing(Func<bool, string, string, bool> check)
+        {
+            const string W = "down/RD-11";
+            const uint closing = 9000000u, late = closing + 6u * Hour, ride = 23667u;
+            uint walk = SkiLiftDayRules.WalkFrames(3000f), now = closing + Hour;
+            uint cap = SkiLiftDayRules.AfterCloseHomeFrames;
+            check(SkiLiftDayRules.HomeReadyAt(now, walk, late) > now + 5u * Hour, W, "the case: its own deadline keeps it hidden for hours");
+            check(SkiLiftDayRules.HomeReadyAt(now, walk, SkiLiftDayRules.LiftDeadline(late, closing)) == now + cap, W, "home half an hour after it left the closed lift");
+            uint noon = closing - 4u * Hour;
+            check(SkiLiftDayRules.HomeReadyAt(noon, 5000u, SkiLiftDayRules.LiftDeadline(late, closing)) == noon + 5000u, W, "a way home in the day is as long as it is");
+            bool Reaches(uint at, float meters) => SkiLiftDayRules.MayBoard(at + SkiLiftDayRules.WalkFrames(meters), SkiLiftDayRules.LiftDeadline(late, closing), ride);
+            check(!Reaches(closing + Hour / 2u, 1000f) && !Reaches(closing - 2u * Hour, 1000f), W, "no walk to a lift whose last ride is gone on arrival");
+            check(Reaches(closing - 6u * Hour, 1000f) && Reaches(closing - 2u * Hour, 100f), W, "a reroute that arrives in time stays");
+        }
+
+        private static void DarkTop(Func<bool, string, string, bool> check)
+        {
+            const string W = "down/RD-10";
+            bool Down(bool open, bool lit, DarkPhase phase, bool night = false) =>
+                !RideDownRules.SkisLastRun(true, true, true, RideDownRules.OpenWay(open, lit, phase, night));
+            check(RideDownRules.SkisLastRun(true, true, false, false), W, "from a chairlift it skis down in the dark too: nothing else brings it down");
+            check(!RideDownRules.SkisLastRun(false, true, false, true) && !RideDownRules.SkisLastRun(true, false, false, true), W, "no last run that takes too long, none for a family");
+            const uint dl = 2000000u;
+            check(SkiPaceRules.LastRunDownFrames == 2u * SkiLiftDayRules.LastRideGraceFrames, W, "an hour for the ride, an hour for the run");
+            check(SkiPaceRules.LastRunFits(dl + Hour, dl, Hour, true) && !SkiPaceRules.LastRunFits(dl + Hour + 1u, dl, Hour, true) &&
+                  !SkiPaceRules.LastRunFits(dl, dl, 0u, false), W, "the last run ends two hours after the deadline at the latest, and needs a lodge");
+            // The OG, 614 m at 2.5 m/s, and Second Time, 718 m at 5 m/s: the last guest up after closing, by level
+            foreach ((float len, float speed) in new[] { (614f, 2.5f), (718f, 5f) })
+                for (byte tier = 0; tier < SkiCarrierRules.TierCount; tier++)
+                {
+                    uint up = dl + Math.Min(SkiLiftDayRules.RideFrames(len, speed), SkiLiftDayRules.LastRideGraceFrames);
+                    check(SkiPaceRules.LastRunFits(up, dl, SkiPaceRules.VisibleRunFrames(len, tier), true) == (tier > 0), W, "the last guest of a " + len + " m chair, level " + tier);
+                    check(SkiPaceRules.LastRunFits(up - Hour / 6u, dl, SkiPaceRules.VisibleRunFrames(len, tier), true), W, "ten game minutes earlier every level skis, " + len + " m, level " + tier);
+                }
+            uint tram = SkiPaceRules.VisibleRunFrames(3227f, 0);
+            check(!SkiPaceRules.LastRunFits(dl - 2u * Hour, dl, tram, true) && SkiPaceRules.LastRunFits(dl - 2u * Hour, dl, SkiPaceRules.VisibleRunFrames(3227f, 3), true), W,
+                  "a tram top two hours before closing: the beginner rides down, the expert skis");
+            check(Down(true, false, DarkPhase.Evening), W, "open trails without lights after sunset: the guest rides down");
+            check(!Down(true, false, DarkPhase.Day) && !Down(true, true, DarkPhase.Day), W, "in daylight an open trail is a way to ski");
+            check(!Down(true, true, DarkPhase.Evening) && Down(true, true, DarkPhase.Evening, true), W, "a lit trail is a way to ski until its area closes");
+            check(Down(false, false, DarkPhase.Day) && Down(false, false, DarkPhase.Evening), W, "no open trail: down at every hour (summer)");
         }
 
         private static void Trigger(Func<bool, string, string, bool> check)
@@ -35,10 +108,9 @@ namespace LiftBatch
             const string W = "down/RD-1";
             check(RideDownRules.Carries(SkiCustodyRules.KindCabin) && RideDownRules.Carries(SkiCustodyRules.KindCarriage) &&
                   !RideDownRules.Carries(SkiCustodyRules.KindChair), W, "gondola and tram cabins carry riders down, chairs never");
-            bool R(bool carries = true, bool place = true, DownStop stop = DownStop.None, bool alone = true, TopExit exit = TopExit.Lap, bool open = false) =>
-                RideDownRules.Rides(carries, place, stop, alone, exit, open);
-            check(R() && R(open: true) && R(exit: TopExit.Leave), W, "no carrier took it: it rides down, for another lap or for home");
-            check(!R(exit: TopExit.Leave, open: true), W, "a leaving guest with an open way keeps the hidden trip (it skis home later)");
+            bool R(bool carries = true, bool place = true, DownStop stop = DownStop.None, bool alone = true) =>
+                RideDownRules.Rides(carries, place, stop, alone);
+            check(R(), W, "no carrier took it: it rides down, for another lap or for home");
             check(!R(carries: false) && !R(place: false) && !R(alone: false), W, "no chair, no unknown boarding place, no family");
             foreach (DownStop s in (DownStop[])Enum.GetValues(typeof(DownStop)))
                 check(R(stop: s) == (s == DownStop.None), W, "the lift stopped (" + s + ") and riders still join its top line");
@@ -317,6 +389,50 @@ namespace LiftBatch
             check(r1 == 0 && h1 == 20, W, "a top that boards nobody sends the line the hidden way after the wait");
         }
 
+        // ================================================================ the review of the ride down
+
+        private static void Review(Func<bool, string, string, bool> check)
+        {
+            const string W = "down/RD-7";
+            check(RideDownRules.WaitsForRide(false, false, true), W, "a single rider in the line at a top waits for the ride down");
+            check(!RideDownRules.WaitsForRide(true, false, true) && !RideDownRules.WaitsForRide(false, true, true) && !RideDownRules.WaitsForRide(false, false, false), W,
+                  "a rider on its way home, one waiting for its family and a family member do not");
+            check(RideDownRules.Fits(true, true) && !RideDownRules.Fits(false, true) && !RideDownRules.Fits(true, false), W,
+                  "a day rider alone stays in the cabin of a blocked top; a family and any other rider get off at the base");
+            // the wait of the old lift's line does not count: with it, the line would time out at once
+            uint now = 900000u, wait = RideDownRules.WaitFrames(false, 0u);
+            check(RideDownRules.TimedOut(now - wait - 1u, 0u, wait, now) && !RideDownRules.TimedOut(now, 0u, wait, now), W, "the wait starts when the ride down starts");
+
+            string core = Read("SkiRiderSystem.cs"), down = Read("SkiRiderSystem.Down.cs"), party = Read("SkiRiderSystem.PartyLine.cs"), day = Read("SkiRiderSystem.Day.cs");
+            string note = Body(down, "private void NoteTopLine(");
+            check(Order(note, "RideDownRules.WaitsForRide(r.Leaving, r.HomeWait, PartyOfRider(r.Body) == null)", "return;", "r.Down = true;", "r.HeldSince = m_Simulation.frameIndex;"), W,
+                  "the mark asks the rule and starts the wait");
+            check(party.Contains("bool here = mr.Host == baseStation && !mr.Down &&") && party.Contains("mr.Host == p.HomeBase && !mr.Down &&"), W,
+                  "a rider at a top does not stand at the base for its family");
+            check(Body(core, "private void Sweep()").Contains("(!m_Bases.Contains(r.Host) || m_TopLoop.ContainsKey(r.Host))"), W,
+                  "a family left in line at a top ends at its lodge, not at a top without a road");
+            string off = Body(core, "private void ReleaseAllOnDisable()"), forget = Body(down, "private void ForgetOccupied()");
+            check(Order(off, "ReleaseRider(r, null);", "ForgetOccupied();") && forget.Contains("m_CarrierCount.Clear();") && forget.Contains("m_TopWaiting.Clear();") &&
+                  forget.Contains("m_DownCabins.Clear();"), W, "custody off: no count keeps a lift running");
+            check(!down.Contains("private bool DownAboard(Entity v)\n        {") && down.Contains("private bool DownAboard(Entity v) => m_DownCabins.Contains(v);") &&
+                  Body(down, "private void CountDown(").Contains("m_DownCabins.Add(r.Vehicle);") && Body(day, "private void CountCarrierRiders()").Contains("m_DownCabins.Clear();"), W,
+                  "a carrier near a base asks a set, never the whole table");
+            check(Order(Body(core, "private bool BoardFrom("), "r.Vehicle == line.Entity", "if (r.Down)", "lineSeen++;"), W, "nobody who waits for the ride down is seated going up");
+        }
+
+        private static void SharedTop(Func<bool, string, string, bool> check)
+        {
+            const string W = "down/RD-8";
+            string down = Read("SkiRiderSystem.Down.cs");
+            check(down.Contains("private bool BringsDown(in RideLoop loop) => m_TopLoop.TryGetValue(loop.Top, out int l) && m_Loops[l].Base == loop.Base;"), W,
+                  "a lift brings the riders of its top down only when that line is its own");
+            check(Body(down, "private bool TopLineOf(").Contains("&& BringsDown(loop) &&"), W, "the other lift at the same top does not board the line (it would go to the wrong base)");
+            check(down.Contains("            BringsDown(loop) && (loop.Shuttle || loop.TopLoadKnown)") && Body(down, "private bool RideDown(").Contains("!BringsDown(loop)"), W,
+                  "its own guests are not kept in the cabins of a blocked top and do not join that line");
+            check(Regex.Matches(down, @"m_TopLoop\.ContainsKey\(loop\.Top\)").Count == 1, W, "the station alone is asked only where the tops are mapped");
+            check(RideDownRules.StopOf(true, true, false, false, false, false, false) == DownStop.NoLift, W, "a lift that is not the mapped one never carries down");
+        }
+
         // ================================================================ the wiring
 
         private static string Read(string f) => File.ReadAllText(Path.Combine(Dir, f)).Replace("\r\n", "\n");
@@ -370,12 +486,31 @@ namespace LiftBatch
             check(Body(day, "internal bool LineWaitingAt(").Contains("!r.Down"), W, "the top line is no line of the base");
             check(Read("ChairPinSystem.cs").Contains("m_HoldRiders.OccupiedLift(hold.Base)") && Read("TramShuttleSystem.cs").Contains("m_Riders.OccupiedLift(run.Base)") &&
                   day.Contains("CarrierRiders(baseStation) + TopWaiting(baseStation)"), W, "both movers and the service word count the top line");
-            check(Order(Body(core, "private void TopBlockPass("), "HazardRules.DownloadsRiders(", "if (RidesDown(loop))"), W, "a gondola's riders are not taken out of their cabins");
+            check(Order(Body(core, "private void TopBlockPass("), "HazardRules.DownloadsRiders(", "bool ridesDown = RidesDown(loop);", "!(ridesDown && (r.Down || RideDownRules.Fits(r.Day, PartyOfRider(r.Body) == null)))"), W,
+                  "a gondola's riders who can ride down are not taken out of their cabins");
             check(Order(Body(core, "private void Sweep()"), "!m_Bases.Contains(r.Host)", "LeaveNow(r, now);"), W, "a line at a station of no known lift ends at the lodge");
             check(Body(down, "private bool RideDown(").Contains("PartyOfRider(r.Body) == null") && Read("SkiRiderSystem.PartyLine.cs").Contains("|| o.Down)") &&
                   Read("SkiRiderSystem.PartyLine.cs").Contains("if (!r.Day || r.Down || PartyOf(r.Body) != 0)"), W, "nobody on its way down is in a family's line");
             check(day.Contains("ForgetDown();") && Body(down, "private void ForgetDown()").Contains("m_TopLoop.Clear();"), W, "a load forgets the tops");
-            check(Read("SkiCarrierSystem.Graph.cs").Contains("m_Riders.SetTopOpen(m_TopOpenScratch);"), W, "the graph names the tops with an open way");
+            string publish = Body(Read("SkiCarrierSystem.Graph.cs"), "private void PublishTopBlocked()");
+            check(Order(publish, "if (reach.Open > reach.Unlit)", "m_TopLitScratch.Add(m_GraphLiftBase[l]);", "m_Riders.SetTopOpen(m_TopOpenScratch, m_TopLitScratch);"), W,
+                  "the graph names the tops with an open way and with a lit one, trams too");
+            check(Order(Body(down, "private bool OpenWayAt("), "RideDownRules.OpenWay(m_TopOpen.Contains(loop.Base)", "m_TopLit.Contains(loop.Base), m_DarkPhase,",
+                        "m_Charge.IsOutOfHours(loop.Base, loop.Top)") && Order(top, "(exit == TopExit.Lap || LastRun(loop, r)) && handoff(r.Body, loop.Top)", "m_LastRuns++;", "RideDown(loop, r, exit)") &&
+                  Order(Body(day, "private bool LastRun("), "SkiPaceRules.LastRunFits(", "RidesDown(loop), OpenWayAt(loop))"), W, "a leaving guest asks for a trail it can ski now");
+            check(Body(core, "private bool BoardFrom(").Contains("SkiLiftDayRules.MayBoard(now, LiftDeadlineOf(r), RideFramesOf(loop))") &&
+                  line.Contains("SkiLiftDayRules.InLine(now, LiftDeadlineOf(r), r.ReadyAt, RideFramesAt(r.Host)) == LineExit.Leave"), W,
+                  "the cabin and the line ask the lift's closing, not the guest's deadline alone");
+            string closing = Body(day, "private uint? LiftClosingAt(");
+            string party = Read("SkiRiderSystem.PartyLine.cs"), walks = Read("SkiRiderSystem.BootWalk.cs");
+            check(!Regex.IsMatch(day + down + walks, @"HomeReadyAt\([^;]*\)\), [rd]\.Deadline\)"), W, "no way home from a lift is capped by the guest's own deadline alone");
+            check(Body(day, "internal bool LineWaitingAt(").Contains("(!r.Day || SkiLiftDayRules.MayBoard(now, LiftDeadlineOf(r), RideFramesAt(r.Host)))"), W,
+                  "a resting lift does not start for a guest who may not board");
+            string target = Body(party, "private Entity RerouteTarget(");
+            check(Order(target, "!ClosedForRiders(p.RerouteTo) &&", "ReachesInTime(r, from, p.RerouteTo))", "NearestOpenLift(near, from);", "!ReachesInTime(r, from, to))", "m_RerouteMemo[(p.Id, from)] = to;"), W,
+                  "a reroute asks for the last ride at the arrival");
+            check(Order(closing, "TryNightRunKnown(lift.Sign, out bool night)", "return null;", "SkiDayRules.TryClosingFrame(now, m_Time.normalizedTime, night, out uint closing, DaylightSystem.DayClose)") &&
+                  Body(day, "private uint LiftDeadlineAt(").Contains("SkiLiftDayRules.LiftDeadline(deadline, closing.Value)"), W, "the closing is the area's, and unknown is no closing");
             check(!Regex.IsMatch(down, @"AddComponentData|SkiCustodyVehicle\("), W, "the ride down saves nothing of its own");
         }
     }

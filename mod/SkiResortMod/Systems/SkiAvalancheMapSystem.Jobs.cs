@@ -146,14 +146,15 @@ namespace SkiResortMod.Systems
             public float3 this[int i] => A[i];
         }
 
-        /// <summary>Marks the paths From..To with a building's footprint, a road or a rail line in the corridor, and the size that arrives there. A tunnel and a bridge on pillars do not
-        /// count: a slide passes over or under them.</summary>
+        /// <summary>Marks the paths From..To with a building's footprint, a road or a rail line in the corridor, and the size that arrives there. A tunnel does not
+        /// count, and a bridge only when the slide reaches its deck (HazardWorldRules.ClearanceM, as for a trail's slide).</summary>
         [BurstCompile]
         private struct ExposeJob : IJob
         {
             public NativeArray<AvalancheZone> Zones;
             public int From, To;
             [ReadOnly] public NativeArray<float3> Points;
+            [ReadOnly] public NativeArray<float> Heights;
             public NativeArray<int> Exposed;
             [ReadOnly] public NativeQuadTree<Entity, QuadTreeBoundsXZ> Objects, Nets;
             [ReadOnly] public ComponentLookup<Building> Buildings;
@@ -254,13 +255,29 @@ namespace SkiResortMod.Systems
             {
                 if (!Curves.TryGetComponent(e, out Curve c))
                     return 0;   // a node: its edges count
-                if (Compositions.TryGetComponent(e, out Composition comp) && CompositionData.TryGetComponent(comp.m_Edge, out NetCompositionData data) &&
-                    (data.m_Flags.m_General & (CompositionFlags.General.Tunnel | CompositionFlags.General.Elevated)) != 0)
-                    return 0;
-                byte size = 0;
-                for (int i = 0; i < HazardWorldRules.EdgeSamples; i++)
-                    size = (byte)math.max((int)size, AvalancheAreaRules.Arrives(ref pts, z, MathUtils.Position(c.m_Bezier, i / (float)(HazardWorldRules.EdgeSamples - 1)).xz));
-                return size;
+                bool raised = false;
+                if (Compositions.TryGetComponent(e, out Composition comp) && CompositionData.TryGetComponent(comp.m_Edge, out NetCompositionData data))
+                {
+                    if ((data.m_Flags.m_General & CompositionFlags.General.Tunnel) != 0)
+                        return 0;
+                    raised = (data.m_Flags.m_General & CompositionFlags.General.Elevated) != 0 || ((data.m_Flags.m_Left | data.m_Flags.m_Right) & CompositionFlags.Side.Raised) != 0;
+                }
+                const int last = HazardWorldRules.EdgeSamples - 1;
+                var tally = new HazardWorldRules.DeckTally();
+                for (int i = 0; i <= last; i++)
+                {
+                    float3 p = MathUtils.Position(c.m_Bezier, i / (float)last);
+                    byte arrives = AvalancheAreaRules.Arrives(ref pts, z, p.xz);
+                    // the height only of a road on pillars or walls: the grid is too coarse for a road cut into a slope
+                    tally.Add(i == 0 || i == last, z.Size, arrives, raised && arrives != 0 ? p.y - GroundAt(p.xz) : 0f);
+                }
+                return tally.Arrives;
+            }
+
+            private float GroundAt(float2 p)
+            {
+                var ground = new Grid { H = Heights };
+                return AvalancheZoneRules.HeightAt(ref ground, p);
             }
         }
 

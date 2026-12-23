@@ -14,6 +14,9 @@ namespace SkiResortMod.Systems
     /// <summary>The North American danger scale words (facts on a snow report, not how-to). The hub shows them.</summary>
     public enum DangerLevel : byte { Low = 0, Moderate = 1, Considerable = 2, High = 3, Extreme = 4 }
 
+    /// <summary>What makes the danger. bindings.ts DANGER_CAUSE.</summary>
+    public enum DangerCause : byte { None = 0, NewSnow = 1, WarmSpell = 2 }
+
     /// <summary>The saved part of one trail's hazard state (SkiTrailHazard's fields the rules read and write).</summary>
     public struct HazardState
     {
@@ -263,9 +266,21 @@ namespace SkiResortMod.Systems
         /// <summary>The hourly danger: H from the settled 24-hour new snow (cm) times the storm scale (load and warm terms).</summary>
         public static double DangerOf(float terrain, double newCm, int warmHours, double stormScale, int frequencyPct)
         {
-            double f = newCm * (stormScale > 0.0 && stormScale <= 1.0 ? stormScale : 1.0);
+            double f = Scaled(newCm, stormScale);
             return Danger(terrain, LoadTerm(f), WarmTerm(warmHours, f), frequencyPct);
         }
+
+        /// <summary>What makes the danger <paramref name="h"/> of <see cref="DangerOf"/>: the larger of its two terms (new snow when they are
+        /// equal). None at Low: the hub names no cause for it.</summary>
+        public static DangerCause CauseOf(double h, double newCm, int warmHours, double stormScale)
+        {
+            if (LevelOf(h) == DangerLevel.Low)
+                return DangerCause.None;
+            double f = Scaled(newCm, stormScale);
+            return WarmTerm(warmHours, f) > LoadTerm(f) ? DangerCause.WarmSpell : DangerCause.NewSnow;
+        }
+
+        private static double Scaled(double newCm, double stormScale) => newCm * (stormScale > 0.0 && stormScale <= 1.0 ? stormScale : 1.0);
 
         /// <summary>Signed frame compare: <paramref name="frame"/> lies after <paramref name="now"/>.</summary>
         public static bool FrameAfter(int frame, uint now) => frame != 0 && (int)((uint)frame - now) > 0;
@@ -278,15 +293,14 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The clock minute of the day (0..1439) at which <paramref name="untilFrame"/> falls, given that it is
-        /// <paramref name="nowMinute"/> now at frame <paramref name="now"/>. -1 for no frame (0), a frame that is not after now, or a bad
+        /// <paramref name="nowMinute"/> now at frame <paramref name="now"/> (with its fraction: a whole minute made the answer move by one). -1 for no frame (0), a frame that is not after now, or a bad
         /// minute. A long closure (a debris close of up to 36 hours) names its clock time only: the day is not part of it.</summary>
-        public static int MinuteOfFrame(int untilFrame, uint now, int nowMinute)
+        public static int MinuteOfFrame(int untilFrame, uint now, double nowMinute)
         {
-            if (nowMinute < 0 || nowMinute >= 1440 || !FrameAfter(untilFrame, now))
+            if (!(nowMinute >= 0.0) || nowMinute >= 1440.0 || !FrameAfter(untilFrame, now))
                 return -1;
             long ahead = (long)(int)((uint)untilFrame - now);   // signed: FrameAfter proved it is positive
-            long minutes = (long)math.round(ahead * 60.0 / FramesPerHour);
-            return (int)((nowMinute + minutes) % 1440L);
+            return (int)((long)math.round(nowMinute + ahead * 60.0 / FramesPerHour) % 1440L);
         }
 
         /// <summary>One hourly (or on-demand) pass over one trail. <paramref name="h"/> = this pass's danger, <paramref name="prevH"/> =

@@ -91,19 +91,19 @@ namespace SkiResortMod.Systems
         public const byte SurfaceGroomed = 0, SurfacePacked = 1, SurfaceIcy = 2, SurfaceDebris = 3, SurfaceNatural = 4, Hole = 255;
         public const int Surfaces = 5;
 
-        /// <summary>What a ribbon draws of its natural snow. Sheet: the Natural surface (a groomed trail's segments the groomer has not
-        /// worked yet, once it has worked any). None: a natural trail, or a groomed one before its first pass, shows the game's own snow,
-        /// only a slide's bed draws.</summary>
+        /// <summary>What a ribbon draws of its natural snow. Sheet: the Natural surface (a groomed trail's or cat track's segments the
+        /// groomer has not worked yet, once it has worked any). None: a natural trail, or a groomed one or cat track before its first
+        /// pass, shows the game's own snow, only a slide's bed draws.</summary>
         public const byte NaturalSheet = 0, NaturalNone = 1;
 
         /// <summary>The natural look of a trail kind: natural trails None, every other kind Sheet.</summary>
         public static byte NaturalLookOf(byte kind) => kind == TrailRules.TrailNatural ? NaturalNone : NaturalSheet;
 
-        /// <summary>The natural look of a trail with its snow: a groomed trail no groomer has worked yet (<paramref name="groomedOnce"/>
-        /// false: no segment has a grooming stamp) shows the game's snow, as a natural trail does (None), until its first pass; else
-        /// NaturalLookOf.</summary>
+        /// <summary>The natural look of a trail with its snow: a groomed trail or cat track no groomer has worked yet (<paramref
+        /// name="groomedOnce"/> false: no segment has a grooming stamp) shows the game's snow, as a natural trail does (None), until its
+        /// first pass; else NaturalLookOf. A cat track needs no grooming shed for that pass.</summary>
         public static byte NaturalLookOf(byte kind, bool groomedOnce) =>
-            kind == TrailRules.TrailGroomed && !groomedOnce ? NaturalNone : NaturalLookOf(kind);
+            (kind == TrailRules.TrailGroomed || kind == TrailRules.TrailCatTrack) && !groomedOnce ? NaturalNone : NaturalLookOf(kind);
 
         /// <summary>True when a groomer has worked any segment of the model (a grooming stamp, SkiTrailSnow.m_GroomFrame != 0). False for no
         /// model (a trail drawn since the snow system's last pass).</summary>

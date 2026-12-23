@@ -58,6 +58,8 @@ export function LiftsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): 
   const words = useMemo(() => [...LIFT_STATUS_TEXT, LIFT_ROW_STORM, LIFT_ROW_DEBRIS, HUB_LOC.liftServiceClosing].map((e) => t(e)), [t]);
   // why each lift takes no riders now (LiftRiderCount.closedWhy), by base station: a Running row reads closed
   const whyOf = useMemo(() => byBase(riders, (c) => (c.closedWhy > 0 ? c.closedWhy : 0)), [riders]);
+  // when avalanche control lets a waiting lift open (LiftRiderCount.opensMin), by base station
+  const opensOf = useMemo(() => byBase(riders, (c) => (c.opensMin > 0 ? c.opensMin : 0)), [riders]);
   // why a lift gets no riders (LiftRiderCount.feed), by base station; only the two "no riders" reasons are kept
   const feedOf = useMemo(() => byBase(riders, (c) => (c.feed === LIFT_FEED.NoWayIn || c.feed === LIFT_FEED.OnlyFromUnfed ? c.feed : 0)), [riders]);
   // the service of each base station's lift (LiftRiderCount.service): a closed lift with riders aboard reads Closing (hubRules.liftRowClosing)
@@ -166,12 +168,14 @@ export function LiftsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): 
                 t={t}
                 words={words}
                 why={l.hasBase ? whyOf.get(entityId(l.entity)) ?? 0 : 0}
+                opensMin={l.hasBase ? opensOf.get(entityId(l.entity)) ?? -1 : -1}
                 feed={l.hasBase ? feedOf.get(entityId(l.entity)) ?? 0 : 0}
                 service={l.hasBase ? serviceOf.get(entityId(l.entity)) ?? 0 : 0}
                 typeWords={typeWords}
                 summer={summer}
                 rodeToday={rode}
                 areaNight={areaNight}
+                areaOpen={!!liveNow && !liveNow.summer}
                 unlitOpenMin={liveNow ? liveNow.unlitOpenMin : LIFTS_OPEN_MIN}
                 lineN={l.hasBase ? lineNOf.get(entityId(l.entity)) ?? 0 : 0}
                 facts={factsByName.get(l.name)}

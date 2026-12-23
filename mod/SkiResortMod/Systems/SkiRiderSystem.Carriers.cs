@@ -28,6 +28,9 @@ namespace SkiResortMod.Systems
             public bool Day;
             public bool Outing;   // a day rider on a sightseeing outing (Rider.Outing)
             public bool Walk, Home, NoLunchAsk;   // on a boot walk carrier (Home: to its lodge), SkiRiderSystem.BootWalk.cs
+            public bool Lunch;   // on a boot walk to its lunch (SkiRiderSystem.LunchWalk.cs): the lodge, the end of the hidden walk, the lunch's end
+            public Entity LunchLodge;
+            public uint LunchArrive, LunchEnd;
         }
 
         private readonly Dictionary<Entity, CarrierDay> m_OnCarrier = new Dictionary<Entity, CarrierDay>();   // creature -> its day

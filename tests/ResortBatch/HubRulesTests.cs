@@ -2076,7 +2076,7 @@ namespace ResortBatch
                "HK-1 LiftCapacityShown passes any float through untouched when it carries (NaN bits)");
 
             // HK-r146 (D1) a lift the player closed, a storm hold, debris, a ruin, a blocked top or a timed opening adds no capacity; the
-            // night and the dark keep it (what opens in the morning). Every closedWhy against the Lifts tile's open rule: a lift that adds capacity
+            // night and the dark keep it on the row. Every closedWhy against the Lifts tile's open rule: a row that shows a capacity
             // either takes riders now or is closed only for the night.
             foreach (LiftClosedWhy why in (LiftClosedWhy[])Enum.GetValues(typeof(LiftClosedWhy)))
             {
@@ -2087,13 +2087,21 @@ namespace ResortBatch
                 Check((HubRules.LiftCapacityNow(1440f, why) >= 0f) == (open || (why == LiftClosedWhy.Night || why == LiftClosedWhy.Dark)), w,
                       "HK-r146 capacity counts exactly the tile's open lifts plus the night (" + why + ")");
             }
+            // "Capacity, running lifts" counts the lifts the tile counts as open. A control morning: 0 of 9 lifts open at 08:38, the
+            // tram (910) closed for the night, the others with every top closed; at 09:09 the tram and one chairlift (1,869) run
+            foreach (LiftClosedWhy why in (LiftClosedWhy[])Enum.GetValues(typeof(LiftClosedWhy)))
+            {
+                bool takes = HubRules.LiftCarriesNow(0, true, why);
+                Eq(HubRules.RunningCapacity(HubRules.LiftCapacityNow(910f, why), takes), why == LiftClosedWhy.None ? 910f : -1f, w, "R295 RunningCapacity(910, " + why + ")");
+            }
+            Eq(HubRules.RunningCapacity(-1f, true), -1f, w, "R295 a running lift with no known capacity adds nothing");
             // a November field figure: 2,575 + 1,951 + 2,560 + 1,973 open = 9,059; the player-closed tram's 1,734 does not add
             float novSum = 0f;
             float[] nov = { 2575f, 1734f, 1951f, 2560f, 1973f };
             LiftClosedWhy[] novWhy = { LiftClosedWhy.None, LiftClosedWhy.Player, LiftClosedWhy.None, LiftClosedWhy.None, LiftClosedWhy.None };
             for (int i = 0; i < nov.Length; i++)
             {
-                float c = HubRules.LiftCapacityNow(nov[i], novWhy[i]);
+                float c = HubRules.RunningCapacity(HubRules.LiftCapacityNow(nov[i], novWhy[i]), HubRules.LiftCarriesNow(0, true, novWhy[i]));
                 if (c >= 0f)
                     novSum += c;
             }

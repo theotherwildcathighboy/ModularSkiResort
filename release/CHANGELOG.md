@@ -31,29 +31,69 @@ Notes...
 - Layout versions: Binding 1, TreeMember 2, SeasonPass 1, HistoryMonth 2, MonthInProgress 2, RunPropMember 1, RunPropSettings 1, LodgeNumber 1, TrackSnow 1, RunName 1, MergedLodge 1, TrackPack 2, RulesStamp 1, PassPlan 1, PassArea 1, CustodyVehicle 1, LiftService 1, Trail 1, TrailPoint 1, TrailSnow 1, CoverageRow 1, Converted 1, Ability 1, TrailHazard 1, TrailNumber 1, TrailFeature 1, SeasonOpened 1, LiftNumber 1, MapArea 1, MapLift 1, GroomingShed 1, PumpHouse 1, OperationsGrace 1, TrailSlide 1, SnowOrder 1, NoticesClosed 1
 - Do not load in older versions: yes
 
+**New buildings: grooming shed and pump house:**
+- The grooming shed's snow groomers groom your trails at night. It holds up to 4 groomers, and each grooms about 6 hectares a night.
+- The pump house gives the snow guns their water. It holds up to 4 pumps, and each supplies about 6 hectares, more in very cold air.
+- A new city needs both buildings to groom and to make snow. Your existing cities can do without them until their next ski season opens. The hub names the month.
+- The groomers stand at the shed by day, drive to the trails after dark and come back. They go around park features, signs, trees and buildings.
+- While you place or select one of the two buildings, colors on the trails show which trails it covers.
+- The hub lists the trails with snow guns in the order they get snow. You can change that order.
+- Trails are groomed once a night, after they close.
+- Guests notice missed grooming. A trail groomed every 2nd night draws 5 % fewer guests, every 4th night 15 %, and one that is never groomed 25 %. The hub shows how many guests this costs and on which trails. Natural trails do not count.
+
 **Trail map:**
-- The painted map looks like a printed one: lifts, trails and bases carry their names in the picture. Click a name to fly there.
-- A large resort is split into areas. Each area has its own picture, in the hub and on the poster. You can rename an area, turn its view, move a lift to another area, or leave it off the poster.
-- The poster shows the share of each difficulty in percent and lists every trail with its length, top, bottom and drop. From 25 trails the list gets a second sheet.
+- The painted map now shows the names of the lifts, trails and base areas. Click a name to fly there.
+- A large resort gets one picture for each part of the mountain, in the hub and on the poster. You can rename a part, turn its picture, move a lift to another part, or leave a part off the poster.
+- The poster lists every trail with its length, elevations and drop. With 25 or more trails, the list gets its own sheet.
+- The poster also shows how many percent of the trails have each difficulty.
+- Lodges and lift stations that stand close together form a base area. With the hub open, each base area has an outline and a name on the ground.
 
 **Avalanches:**
-- An avalanche runs down the slope instead of along the trail. It can leave the trail and reach another one. Every trail it reaches closes.
-- An avalanche in a bowl now leaves its marks on the snow too.
-- Avalanches have sizes 1 to 5. Most are small and cleared within hours. Large ones are rare. They run farther, stay longer and can destroy up to 5 buildings of the resort.
+- Avalanches now run down the slope, not along the trail. They can reach other trails, and every trail they reach closes.
+- Avalanches come in five sizes. Most are small, and their snow is cleared within hours. A large one is rare. It runs farther, takes longer to clear and can destroy up to 5 buildings of your resort.
+- You can now see on the snow where an avalanche came down in a bowl.
+- Large avalanches also cover low bridges with snow. Traffic slows there until the road is cleared. The bridge itself is never destroyed.
 - An avalanche no longer destroys houses or city buildings.
-- With "Avalanches can injure people" off, resort buildings with people inside stay standing.
-- Avalanche danger and the snow report now use the same amount of new snow.
-- New option "Avalanches across the whole map", off by default. The game's Disaster Control view then shows every slope where an avalanche can reach a building, a road or a track.
-- The snow cloud no longer stops at a small bump in the slope.
+- Resort buildings with people inside stay standing when the option "Avalanches can injure people" is off.
+- The avalanche danger now follows the new snow that the snow report shows.
+- The ski patrol now closes a trail in the morning only when its avalanche danger is Considerable or higher. Trails open late less often.
+- The Today page names the cause of the avalanche danger: new snow or a warm spell.
 - You can see the snow cloud of a large avalanche from farther away.
-- An avalanche no longer runs in slow motion when a large city slows the game down.
+- New option "Avalanches across the whole map", off by default. The game's Disaster Control view then shows every slope where an avalanche can reach a building, a road or a track. A legend beside the view's panel explains the colors.
 
 **The ski day:**
 - Trails without lights close at sunset and open at 09:00, or at sunrise when that is later. Lit trails close at 22:00.
 - A lift that only leads to trails without lights closes at sunset. Skiers who are already on it ride up and ski down.
-- Guests walk to the lodge door before they turn into skiers. They no longer vanish on the way.
-- Guests without a family ride the gondola and the tram back down when no trail is open at the top. The lift runs until the last of them is down. Chairlifts carry nobody down.
-- Each trail is groomed after it closes, never while it is open. In long winter nights trails were groomed twice. Now it is once.
+- Guests now walk to the lodge door before they put on their skis. They no longer disappear on the way.
+- Guests walk from the lift line to the lodge for lunch and sit down there.
+- Guests no longer stand in line all morning at a lift that waits for avalanche control. After about an hour they go to another lift, to lunch or home. They stay when the lift opens within the next hour.
+- Guests without a family ride the gondola or the tram back down when no trail is open at the top. They also ride down when their day is over and the open trails are dark or too long. Chairlifts carry nobody down.
+- Guests without a family ski one last run at the end of their day, also from the last chair. Before, they disappeared at the top.
+- Skiers go around park features, halfpipe walls, signs and trees.
+
+**Closed months cost less:**
+- The Ski Bus Depot, grooming sheds and pump houses now close with the lodges and cost a tenth of their upkeep. They open again by themselves. A building you switch on or off yourself stays that way.
+- A lift with no open trail in its ski area costs a tenth of its upkeep, not a quarter.
+- When a long thaw closes every trail, lodges stay open with half their staff. All staff return an hour after a trail opens.
+
+**Trails and lifts:**
+- Every trail opens with 50 cm of snow. Until now a trail with snow guns needed 91 cm.
+- The Connect button now works on cat tracks. It joins the end of a cat track to a trail or another cat track nearby and levels the ground between them.
+- A cat track supplies every lodge of the base area it reaches. It no longer has to end right beside the lodge.
+- A lodge without a road or a cat track shows one icon, "Lodge not connected". Until now it showed several.
+- Arrows on the ground show which way a lift station faces while you place it. They turn red when the station faces the wrong way.
+- Undo brings a deleted trail back with its snow and grooming. Splitting, cutting and joining trails keeps the snow where it lies.
+
+**Hub:**
+- The snow report shows how hard it snows right now.
+- The Today page keeps the same rows all day. Until now, lessons and lunches appeared only after the first one.
+- A closed lift now says why in the Lifts view, and when it opens after avalanche control. "Capacity, running lifts" no longer counts lifts that are closed for the night.
+
+**Fixes:**
+- The snow cloud of an avalanche no longer stops at a small bump in the slope.
+- An avalanche no longer runs in slow motion when a large city slows the game down.
+- A new cat track shows the game's own snow until its first grooming.
+- Several texts in the mod's options were wrong or hard to understand. They are corrected and shorter.
 
 ## 1.1.3 (PDX version 10, 2026-12-22)
 

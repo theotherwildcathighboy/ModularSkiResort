@@ -7,6 +7,7 @@
 // With TB_PREVIEW_DIR set: plan views of one natural trail on vanilla snow, Sheet and None.
 
 using System;
+using System.Linq;
 using System.IO;
 using SkiResortMod.Systems;
 using Unity.Mathematics;
@@ -119,10 +120,21 @@ namespace TrailBatch
             bool unchanged = NsGroomedHash() == NsGroomedHashBefore;   // the groomed plans the Sheet look lays (TB-NS1)
             Check(before == TrailRibbonRules.NaturalNone && TrailRibbonRules.DrawsNothing(before, false) && tris == 0 && none.OutlineSegments == 0 &&
                   after == TrailRibbonRules.NaturalSheet && unchanged &&
-                  !TrailRibbonRules.GroomedOnce(null) && TrailRibbonRules.NaturalLookOf(TrailRules.TrailCatTrack, false) == TrailRibbonRules.NaturalSheet &&
+                  !TrailRibbonRules.GroomedOnce(null) && TrailRibbonRules.NaturalLookOf(TrailRules.TrailCatTrack, false) == TrailRibbonRules.NaturalNone &&
+                  TrailRibbonRules.NaturalLookOf(TrailRules.TrailCatTrack, true) == TrailRibbonRules.NaturalSheet &&
                   TrailRibbonRules.NaturalLookOf(TrailRules.TrailNatural, true) == TrailRibbonRules.NaturalNone, "TB-NS7",
                   $"a groomed trail before its first pass draws nothing ({tris} triangle(s), look {before}); after one pass the Sheet look " +
-                  $"(look {after}) and the groomed plans are unchanged (hash {(unchanged ? "same" : "CHANGED")}); a cat track keeps its sheet");
+                  $"(look {after}) and the groomed plans are unchanged (hash {(unchanged ? "same" : "CHANGED")}); a cat track follows the same rule");
+            NsCatTrackStamp();
+        }
+
+        // TB-NS9: a cat track gets its first grooming stamp with no shed and no groomer limits, so it never stays plain for good
+        private static void NsCatTrackStamp()
+        {
+            TrailSnowModel m = SnowLine(300f, 8f, TrailRules.TrailCatTrack, 0, 1000f, 30f);
+            TrailSnowRules.Step(m, SnowEnv(-5f, 970f, false, true, 100000u), Fill(m.Count, 0.5f), null);
+            Check(TrailRibbonRules.GroomedOnce(m) && m.GroomFrame.All(g => g != 0), "TB-NS9",
+                  "one night pass with snow stamps every segment of a cat track (plan nightly, GroomLimited off)");
         }
 
         // TB-NS2

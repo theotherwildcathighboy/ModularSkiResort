@@ -39,7 +39,7 @@
 *            --fixed-settle   the old fixed waits in settle(), to cross-check a doubt about the quiet condition
 *            --scales=1,1.25,1.5   the check's text scales (default 1,1.25)
 *            --map-fixtures   only the trail map pass's own fault fixtures (r11: each slot 5 defect rebuilt in the page must FAIL mapPass)
-*          node tools/test-hub-layout.js --shots=<dir> [--before | --list=t142 | --list=intuitive | --list=merge | --list=merge2 | --list=tips | --list=icons | --list=icons2 | --list=tiers | --list=polish | --list=r1f | --list=r2b | --list=plantext | --list=r2hub | --list=r2fix | --list=r2views | --list=r3sliders | --list=r3price | --list=l3 | --list=t6map | --list=wave4map | --list=t328map | --list=t337map | --list=hubui | --list=hubui2 | --list=hublife | --list=hubfix | --list=pano | --list=seats | --list=export | --list=s3map | --list=t353c | --list=r12s7 | --list=t355a | --list=r14 | --list=r15hz | --list=r23hub | --list=r25dock | --list=t355c | --list=t352f | --list=r15b7 | --list=r17 | --list=r29 | --list=r30 | --list=r31 | --list=r32 | --list=r33 | --list=r34 | --list=r36 | --list=r37 | --list=r47 | --list=r65 | --list=r103 | --list=r111 | --list=r114 | --list=r122 | --list=r126 | --list=r133 | --list=r141 | --list=r143 | --list=r146 | --list=r210 | --list=r214 | --list=r219 | --list=r277 | --list=areas]   # the harness screenshots listed in SHOTS / BEFORE / T142
+*          node tools/test-hub-layout.js --shots=<dir> [--before | --list=t142 | --list=intuitive | --list=merge | --list=merge2 | --list=tips | --list=icons | --list=icons2 | --list=tiers | --list=polish | --list=r1f | --list=r2b | --list=plantext | --list=r2hub | --list=r2fix | --list=r2views | --list=r3sliders | --list=r3price | --list=l3 | --list=t6map | --list=wave4map | --list=t328map | --list=t337map | --list=hubui | --list=hubui2 | --list=hublife | --list=hubfix | --list=pano | --list=seats | --list=export | --list=s3map | --list=t353c | --list=r12s7 | --list=t355a | --list=r14 | --list=r15hz | --list=r23hub | --list=r25dock | --list=t355c | --list=t352f | --list=r15b7 | --list=r17 | --list=r29 | --list=r30 | --list=r31 | --list=r32 | --list=r33 | --list=r34 | --list=r36 | --list=r37 | --list=r47 | --list=r65 | --list=r103 | --list=r111 | --list=r114 | --list=r122 | --list=r126 | --list=r133 | --list=r141 | --list=r143 | --list=r146 | --list=r210 | --list=r214 | --list=r219 | --list=r277 | --list=legend | --list=areas]   # the harness screenshots listed in SHOTS / BEFORE / T142
 * The harness is not the game's chrome (harness/README.md). The panel frame is a stand-in. So the report prints the smallest slack
 * (rem of content height left) next to the verdict.
 */
@@ -1221,8 +1221,21 @@ const HUBFIX = [];
 
 // r47 (r45 check: an unfolded lift row would not collapse): a pick, a second click on the same row (folds), a pick then a view switch and
 // back (folded), a pick of another row (it moves). "clickLifts" prints the open block after each step. `--list=r47`.
+const LEGEND = [];
+// The legend of the avalanche areas beside the game's Disaster Control panel, the hub closed, at every height and at the largest text.
+// `--list=legend`. The run also measures that the legend covers neither the panel nor the toolbar (LEGEND_BOXES).
+for (const h of [720, 1080, 2160]) for (const fs of [1, 1.5]) {
+  const ft = `${h}${fs > 1 ? "-largest" : ""}`, at = (n) => ({ scenario: "Avalanche legend" + n, hub: 0, whole: 1, fs });
+  LEGEND.push([`legend-01-panel-${ft}`, h, at("")], [`legend-02-folded-${ft}`, h, at(", panel folded")], [`legend-03-computing-${ft}`, h, at(", computing")], [`legend-04-menu-${ft}`, h, at(", menu open")]);
+}
+LEGEND.push(["legend-05-object-selected-1080", 1080, { scenario: "Avalanche legend, object selected", hub: 0, whole: 1 }]);
+/** The boxes in rem: the game's panel and the legend (null = not drawn), and the toolbar's top edge (the game's bottom 100 rem). */
+const LEGEND_BOXES = `(() => { const r = parseFloat(getComputedStyle(document.documentElement).fontSize), box = (e) => { if (!e) return null; const b = e.getBoundingClientRect();
+  return [b.left, b.top, b.right, b.bottom].map((v) => Math.round(v / r * 10) / 10); };
+  const head = document.querySelector('[class*="sr-avaHead"]');
+  return { panel: box(document.querySelector("#h-infoview .active-infoview-panel_aTq")), legend: box(head && head.parentElement), toolbar: Math.round(innerHeight / r) - 100 }; })()`;
 const R277 = [];
-// The grooming shed and the pump house: their folds, the snowmaking order, the reasons in the Trails view, the notice of
+// The grooming shed and the pump house: their folds, the snowmaking order, the guests lost to missed grooming, the reasons in the Trails view, the notice of
 // the season without them, the one capacity line of the Overview and the Lifts view; at the normal and the largest text. `--list=r277`.
 for (const fs of [1, 1.5]) {
   const O = `${ASH}, shed and pump house`, ft = fs > 1 ? "-largest" : "";
@@ -1235,6 +1248,8 @@ for (const fs of [1, 1.5]) {
     [`r277-06-off${ft}`, 1080, { scenario: `${O}, off`, view: 3, foldText: "Pump house", fs }],
     [`r277-07-season-notice${ft}`, 1080, { scenario: `${O}, season without them`, view: 3, foldText: "Grooming shed 1", fs }],
     [`r277-08-summer${ft}`, 1080, { scenario: `${O}, summer`, view: 3, foldText: "Pump house", fs }],
+    [`r277-15-guest-loss${ft}`, 1080, { scenario: O, view: 3, hover: "Guests lost to missed grooming", fs }],
+    [`r277-16-guest-loss-no-shed${ft}`, 1080, { scenario: `${ASH}, no shed, no pump house`, view: 3, hover: "Guests lost to missed grooming", fs }],
     [`r277-09-trail-no-groomer${ft}`, 1080, { scenario: O, view: 1, hover: "Trail 2", fs }],
     [`r277-10-trail-part${ft}`, 1080, { scenario: O, view: 1, hover: "1 Ash Flat Meadow", fs }],
     [`r277-11-trail-no-buildings${ft}`, 1080, { scenario: `${ASH}, no shed, no pump house`, view: 1, hover: "Trail 2", fs }],
@@ -1731,6 +1746,13 @@ async function shots(b, base, dir, list) {
     const shot = await b.send("Page.captureScreenshot", { format: "png", clip: Object.assign({ scale: 1 }, rect), captureBeyondViewport: !hover && !hoverSel && hoverPlot === undefined && !scrollY && !scrollIn });   // a pointer shot stays in the viewport. Growing it re-lays the page under the pointer, and the bucket hover drops
     const out = path.join(dir, file + ".png");
     fs.writeFileSync(out, Buffer.from(shot.data, "base64"));
+    if (list === LEGEND) {
+      const { panel, legend, toolbar } = await evalAsync(b, LEGEND_BOXES, 10000);
+      const ok = p0.scenario.endsWith("object selected") ? panel === null && legend === null
+        : !!panel && !!legend && legend[0] >= panel[2] && legend[1] === panel[1] && legend[3] <= toolbar && Math.abs((legend[2] - legend[0]) - (panel[2] - panel[0])) <= 0.5;
+      console.log(`legend ${ok ? "ok" : "FAIL"} ${file}: panel ${JSON.stringify(panel)} legend ${JSON.stringify(legend)} toolbar ${toolbar} (rem)`);
+      if (!ok) process.exitCode = 1;
+    }
     if (process.argv.includes("--measure")) {
       const probe = fs.readFileSync(path.join(__dirname, "ui-audit-measure.js"), "utf8").replace(/^\/\*[\s\S]*?\*\/\s*/, "");
       fs.writeFileSync(path.join(dir, file + ".json"), JSON.stringify(await evalAsync(b, probe, 20000), null, 1));
@@ -1874,6 +1896,7 @@ async function main() {
     if (shotsArg && process.argv.includes("--list=r34")) { await shots(b, base, path.resolve(shotsArg), R34); return 0; }
     if (shotsArg && process.argv.includes("--list=r36")) { await shots(b, base, path.resolve(shotsArg), R36); return 0; }
     if (shotsArg && process.argv.includes("--list=r37")) { await shots(b, base, path.resolve(shotsArg), R37); return 0; }
+    if (shotsArg && process.argv.includes("--list=legend")) { await shots(b, base, path.resolve(shotsArg), LEGEND); return process.exitCode || 0; }
     if (shotsArg && process.argv.includes("--list=r277")) { await shots(b, base, path.resolve(shotsArg), R277); return 0; }
     if (shotsArg && process.argv.includes("--list=r65")) { await shots(b, base, path.resolve(shotsArg), R65); return 0; }
     if (shotsArg && process.argv.includes("--list=r103")) { await shots(b, base, path.resolve(shotsArg), R103); return 0; }

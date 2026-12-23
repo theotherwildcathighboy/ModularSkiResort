@@ -133,7 +133,8 @@ namespace SkiResortMod.Systems
             }
             if (!pet && !unclaimed && !reach && !other)
             {
-                Entity nearest = NearestLiftOf(lodge);
+                Entity leaderCitizen = em.HasComponent<Game.Creatures.Resident>(leader) ? em.GetComponentData<Game.Creatures.Resident>(leader).m_Citizen : Entity.Null;
+                Entity nearest = EntryLiftOf(lodge, leaderCitizen);
                 lift = nearest;
                 if (!SkiLiftDayRules.Intercept(farthest, lift != Entity.Null, true, now, deadline))
                     other = true;
@@ -141,7 +142,6 @@ namespace SkiResortMod.Systems
                 {
                     // the party walks to one entry lift together (one draw on the leader's hash); a farther one that fails MayBoard falls
                     // back to the nearest
-                    Entity leaderCitizen = em.HasComponent<Game.Creatures.Resident>(leader) ? em.GetComponentData<Game.Creatures.Resident>(leader).m_Citizen : Entity.Null;
                     lift = EntryLift(lodge, nearest, CitizenHash(leaderCitizen), now);
                     walk = IntakeWalk(now, GroupWalk(lodge, lift));   // The lodge wait before the 08:30 intake counts as walk
                     if (lift != nearest && !SkiLiftDayRules.MayBoard(now + walk, deadline, RideFramesAt(lift)))

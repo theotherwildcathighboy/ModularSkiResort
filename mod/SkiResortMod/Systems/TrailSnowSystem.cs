@@ -381,6 +381,64 @@ namespace SkiResortMod.Systems
             }
         }
 
+        /// <summary>A trail's snow before a delete, split, cut or join, for the undo and the pieces. The buffer is brought up to date
+        /// first: an edit while paused leaves it on the old shape. A model with no state yet is not written, so such a trail comes back
+        /// as a new one. Call before the edit writes anything. Main thread.</summary>
+        internal TrailSnowPart SnowPartOf(Entity trail)
+        {
+            TrailSnowModel live = null;
+            if (m_Game && !m_Disabled)
+            {
+                try
+                {
+                    Sync();
+                    if (m_Models.TryGetValue(trail, out live) && live.State != RunSnowState.Unknown)
+                        WriteThrough(trail, live);
+                }
+                catch (Exception ex)
+                {
+                    m_Disabled = true;
+                    Mod.Log.Error($"{Tag} !!! snow copy for an edit failed, trail snow disabled until the next load: {ex}");
+                }
+            }
+            return new TrailSnowPart { Snow = ReadBuffer(trail), Live = live, LengthM = TrailRules.LengthM(m_Trails.ShapeOf(trail)) };
+        }
+
+        /// <summary>Gives a trail the snow that lies over [fromM, toM] of the parts, buffer and live model (TrailSnowRules.Rebuild).
+        /// Call after the trail's points and SkiTrail are written. No part with a buffer: nothing to do. Main thread.</summary>
+        internal void Relay(Entity trail, float fromM, float toM, params TrailSnowPart[] parts)
+        {
+            bool any = false;
+            foreach (TrailSnowPart p in parts)
+            {
+                if (p == null)
+                    return;
+                any |= p.Snow != null;
+            }
+            if (!m_Game || !any)
+                return;
+            try
+            {
+                SkiTrail t = EntityManager.GetComponentData<SkiTrail>(trail);
+                TrailSnowModel m = TrailSnowRules.Rebuild(parts, fromM, toM, m_Trails.ShapeOf(trail), t.m_StepCm, t.m_Kind, t.m_Flags,
+                    HeightAt(), m_SnowLine.GetFreezingTemperature(), m_SnowLine.GetSnowmakingMarginC(), out SkiTrailSnow[] snow);
+                DynamicBuffer<SkiTrailSnow> buf = EntityManager.HasBuffer<SkiTrailSnow>(trail)
+                    ? EntityManager.GetBuffer<SkiTrailSnow>(trail)
+                    : EntityManager.AddBuffer<SkiTrailSnow>(trail);   // perf-sync-ok: at PostTool, once per trail edit or undo
+                buf.ResizeUninitialized(snow.Length);
+                for (int i = 0; i < snow.Length; i++)
+                    buf[i] = snow[i];
+                m_Models[trail] = m;   // Sync keeps it: it matches the trail
+                m_LookVersion++;
+                m_Injection.NoteTrailSnowChanged();
+            }
+            catch (Exception ex)
+            {
+                m_Disabled = true;
+                Mod.Log.Error($"{Tag} !!! snow carry-over failed, trail snow disabled until the next load: {ex}");
+            }
+        }
+
         /// <summary>The geometry laid again on today's terrain (heights, grades, sun); live fields kept (same count) or resampled.</summary>
         private void Relayout(Entity e, TrailSnowModel m)
         {

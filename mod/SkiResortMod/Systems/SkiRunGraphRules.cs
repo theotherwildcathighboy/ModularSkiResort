@@ -115,6 +115,7 @@ namespace SkiResortMod.Systems
     public struct TopTally
     {
         public int Runs, Open, Timed, Unlit;
+        public uint OpensAt;   // the first end of a timed control, 0 = not known
     }
 
     public struct TopPick
@@ -866,7 +867,7 @@ namespace SkiResortMod.Systems
         /// anywhere in it is open terrain, so a lower lift whose own trails are closed keeps running while it feeds an open upper lift, and
         /// one that only leads to other closed terrain does not. <paramref name="leadsOn"/> (by lift index; null = all): the lift takes the
         /// skiers a transfer brings (HazardRules.LeadsOn). The runs behind one that does not count as closed. Timed = Runs when some lift in the reach has only timed closures at its
-        /// own top (it opens by itself: the line waits), else 0. The input of HazardRules.TopBlocksBoarding and TopWaitsForOpening.</summary>
+        /// own top (it opens by itself: the line waits), else 0. OpensAt = the first such lift's opening. The input of HazardRules.TopBlocksBoarding and TopWaitsForOpening.</summary>
         public static TopTally TopReachOf(LiftGraph lg, int lift, IReadOnlyList<TopTally> tops, IReadOnlyList<bool> leadsOn = null)
         {
             var sum = new TopTally();
@@ -885,11 +886,19 @@ namespace SkiResortMod.Systems
                     continue;
                 sum.Open += t.Open;
                 sum.Unlit += t.Unlit;
-                waits |= t.Runs > 0 && t.Open <= 0 && t.Timed >= t.Runs;
+                if (t.Runs > 0 && t.Open <= 0 && t.Timed >= t.Runs)
+                {
+                    waits = true;
+                    sum.OpensAt = EarlierOpening(sum.OpensAt, t.OpensAt);
+                }
             }
             sum.Timed = waits ? sum.Runs : 0;
             return sum;
         }
+
+        /// <summary>The earlier of two opening frames (0 = not known), wrap-safe.</summary>
+        public static uint EarlierOpening(uint a, uint b) =>
+            a == 0u ? b : b == 0u ? a : unchecked((int)(a - b)) <= 0 ? a : b;
 
         /// <summary>The lifts a rider of <paramref name="lift"/> gets to over top transfers, itself included. A transfer to a lift with
         /// <paramref name="leadsOn"/> false is not taken (null = every transfer is).</summary>

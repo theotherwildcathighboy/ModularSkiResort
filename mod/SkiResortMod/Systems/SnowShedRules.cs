@@ -22,7 +22,7 @@
 //   Debris      a road (later track / path) edge sample is under a shed when a shed edge's spine (sampled every SpineStepM) passes within
 //               the shed's half width in plan and within BandDyM in height at the nearest spine point. The
 //               shed's own height only (the host's Elevation does not widen the band): a shed on the terrain under a raised road
-//               does not cover it. A host sample more than HazardWorldRules.BridgeClearanceM over the terrain is a bridge (no debris).
+//               does not cover it. A host sample more than HazardWorldRules.ClearanceM over the terrain is a bridge (no debris).
 //   Tooltip     while a shed is drawn, HostOffset finds a road, track or path that runs BandDyM or more above or below the shed along
 //               OffShareMin of its length; SnowShedTooltipSystem states it as a fact (the height in the player's units).
 //   Roof snow   one strip per shed edge on the roof top (the class profile laid between the edge's left and right curves, as the piece is

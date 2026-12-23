@@ -24,6 +24,7 @@
     <Compile Include="Parity.cs" />
     <Compile Include="Edit.cs" />
     <Compile Include="TrailSnow.cs" />
+    <Compile Include="SnowEdits.cs" />
     <Compile Include="StepBack.cs" />
     <Compile Include="SummerMelt.cs" />
     <Compile Include="TrailNumbers.cs" />
@@ -86,6 +87,7 @@
     <Compile Include="..\..\mod\SkiResortMod\Systems\GroomerRules.cs" Link="GroomerRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\OperationsRules.cs" Link="OperationsRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\OperationsPrices.cs" Link="OperationsPrices.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\GroomDemandRules.cs" Link="GroomDemandRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SnowCapacityRules.cs" Link="SnowCapacityRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\GroomNetwork.cs" Link="GroomNetwork.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\GroomCapacityRules.cs" Link="GroomCapacityRules.cs" />
@@ -103,6 +105,8 @@
     <!-- SlidePath.cs (AV-P1..P6): the slide's path down the slope on real ground -->
     <Compile Include="SlidePath.cs" />
     <Compile Include="BowlSlide.cs" />
+    <Compile Include="DeckSnow.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\DeckSnowRules.cs" Link="DeckSnowRules.cs" />
     <Compile Include="SlideStory.cs" />
     <!-- AvalancheMap.cs (AV-M1..M7): the avalanche paths of a whole map -->
     <Compile Include="AvalancheMap.cs" />
