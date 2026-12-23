@@ -18,11 +18,12 @@ namespace PanoramaBatch
         private static readonly string[] s_Last = { "Run", "Alley", "Chute", "Bend", "Glade", "Bowl", "Way", "Express", "Hollow", "Face", "Cutoff", "Traverse" };
 
         /// <summary>A resort nobody built: three summits over a valley, lifts from the valley and from halfway up, trails that wind from a lift's top to
-        /// a lift's bottom, every fifth one a short link between two others. <paramref name="wide"/>: the resort's width in meters.</summary>
-        internal static Scene MadeUp(int trails, float wide, uint seed)
+        /// a lift's bottom, every fifth one a short link between two others. <paramref name="wide"/>: the resort's width in meters; <paramref name="bases"/>: its lifts and trails keep to that
+        /// many separate valleys (1 = one row of lifts).</summary>
+        internal static Scene MadeUp(int trails, float wide, uint seed, int bases = 1)
         {
             var rnd = new Unity.Mathematics.Random(seed);
-            float deep = 0.7f * wide, rise = math.min(1100f, 0.42f * deep);
+            float deep = math.min(0.7f * wide, 2200f), rise = 0.42f * deep;
             float Height(float x, float z)
             {
                 float up = math.smoothstep(-0.55f * deep, 0.5f * deep, z) * rise, h = 500f + up;
@@ -43,6 +44,8 @@ namespace PanoramaBatch
             for (int l = 0; l < lifts; l++)
             {
                 float x = ((l + 0.5f) / lifts - 0.5f) * wide * 0.94f;
+                if (bases > 1)
+                    x = ((l * bases / lifts + 0.5f) / bases - 0.5f) * wide + ((l * bases % lifts + 0.5f) / lifts - 0.5f) * 0.4f * wide / bases;
                 bool upper = l % 3 == 2;
                 var a = new float2(x + rnd.NextFloat(-0.03f, 0.03f) * wide, (upper ? -0.05f : -0.5f) * deep + rnd.NextFloat(-0.03f, 0.03f) * deep);
                 var b = new float2(x + rnd.NextFloat(-0.08f, 0.08f) * wide, (upper || l % 2 == 0 ? 0.47f : 0.15f) * deep + rnd.NextFloat(-0.04f, 0.04f) * deep);
@@ -53,7 +56,8 @@ namespace PanoramaBatch
                 float2 from, to;
                 if (t % 5 == 4 && t > 5)
                 {
-                    float2[] p = s.Trails[rnd.NextInt(t - 1)].Pts, q = s.Trails[rnd.NextInt(t - 1)].Pts;
+                    int near = rnd.NextInt(t - 1);
+                    float2[] p = s.Trails[near].Pts, q = s.Trails[bases > 1 ? near : rnd.NextInt(t - 1)].Pts;
                     from = p[p.Length / 3];
                     to = q.OrderBy(v => math.abs(math.distance(v, from) - 0.16f * wide) + (Height(v.x, v.y) > Height(from.x, from.y) ? 1e4f : 0f)).First();
                 }
@@ -102,14 +106,16 @@ namespace PanoramaBatch
             }
             var fx = new PosterRules.Facts { Area = "Made-up", Season = "" };
             foreach (int n in new[] { 5, 20, 60, 120 })
-                foreach (bool dense in new[] { true, false })
+                foreach (string shape in new[] { "dense", "spread", "three bases" })
                 {
-                    if (only != null && only != n.ToString())
+                    bool dense = shape == "dense";
+                    int bases = shape == "three bases" ? 3 : 1;
+                    if (only != null && only != n.ToString() || bases > 1 && n < 60)
                         continue;
                     // a small hill, up to a resort as large as the game's biggest
                     float wide = (dense ? 420f : 1000f) * math.pow(n, 0.45f);
-                    string what = $"{n} trails {(dense ? "dense" : "spread")}";
-                    Scene s = MadeUp(n, wide, (uint)(n * 2 + (dense ? 1 : 0)));
+                    string what = $"{n} trails {shape}", file = $"crowd-{n}-{shape.Replace(' ', '-')}";
+                    Scene s = MadeUp(n, wide, (uint)(n * 2 + (dense ? 1 : 0)), bases);
                     float az = GameAzimuth(s);
                     Printed Map(Scene m, bool hub) => Print(m, az, hub ? 1040 : 2048, hub ? 1040 : 994, true, hub ? PrintRules.HubShare : PrintRules.PosterShare, fx, null, font, false);
                     var numbers = new HashSet<string>();
@@ -119,28 +125,32 @@ namespace PanoramaBatch
                         info($"{what}, {(hub ? "hub" : "poster")}: {s.Lifts.Count} lifts, {p.Along + p.Beside} names, {p.Numbers} numbers, {p.Lost.Count} without, {p.Crossing.Count} names over a line, {p.Overlaps.Count} overlaps, {p.PrintMs:F0} ms");
                         CheckLabels(p, $"{what} {(hub ? "hub" : "poster")}", check);
                         if (outDir != null)
-                            Save(p, outDir, $"crowd-{n}-{(dense ? "dense" : "spread")}{(hub ? "-hub" : "")}");
+                            Save(p, outDir, $"{file}{(hub ? "-hub" : "")}");
                         if (hub)
                             numbers.UnionWith(p.NumberNames);
                     }
                     // the numbers of the whole mountain get their names in the pictures of the areas
                     Parts.Split split = Parts.Of(s);
                     int areas = split.Count > 1 ? split.Count : 0, named = 0;
+                    info($"{what}: {split.Count} areas, gain {100f * split.Gain:F1} %");
                     for (int k = 0; k < areas; k++)
                     {
                         Printed p = Print(s.PartOf(k, split.Trail, split.LiftBase, split.LiftTop), float.NaN, 1040, 1040, false, PrintRules.HubShare, fx, null, font, false);
                         CheckLabels(p, $"{what} area {k + 1}", check);
                         named += numbers.Count(name => split.Trail[s.Trails.FindIndex(t => t.Name == name)] == k && !p.NumberNames.Contains(name));
                         if (outDir != null)
-                            Save(p, outDir, $"crowd-{n}-{(dense ? "dense" : "spread")}-area{k + 1}");
+                            Save(p, outDir, $"{file}-area{k + 1}");
                     }
                     if (areas > 0)
+                    {
                         info($"{what}: {areas} areas name {named} of the {numbers.Count} trails that are numbers in the hub's whole picture");
+                        check(named >= 0.25f * numbers.Count, "CR-areas", $"{what}: the pictures of the areas name a good part of the trails that are numbers on the whole mountain ({named} of {numbers.Count})");
+                    }
                     // a trail moved a little, and one trail more: how many other labels change
                     var before = Labels(Map(s, false), s);
                     foreach (bool more in new[] { false, true })
                     {
-                        Scene c = MadeUp(n, wide, (uint)(n * 2 + (dense ? 1 : 0)));
+                        Scene c = MadeUp(n, wide, (uint)(n * 2 + (dense ? 1 : 0)), bases);
                         TrailIn t = c.Trails[n / 2];
                         if (more)
                             c.Trails.Add(new TrailIn { Name = "One More", Band = 2, WidthM = 30f, Pts = t.Pts.Select(q => q + new float2(35f, 0f)).ToArray() });
