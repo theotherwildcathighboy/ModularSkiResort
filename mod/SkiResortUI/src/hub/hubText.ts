@@ -673,7 +673,7 @@ export const HUB_LOC = {
   buildShortPatrol: ["SkiResort.Hub.BUILD_SHORT[Patrol]", "Covers the steep trails nearby."],
   buildTipDepot: ["SkiResort.Hub.BUILD_TIP_DEPOT", "1,500 per month + 300 per km (straight line) to the nearest hill lodge. No skier room, no score."],
   buildTipSchool: ["SkiResort.Hub.BUILD_TIP_SCHOOL", "+12 score while a <icon:green> trail or cat track is <icon:openpatchy>. Residents ski 20% more often."],
-  /* the A-frame, Chalet and Grand tiles (buildItems.ts ROAD_OPTIONAL_LODGES): LodgeSupplyRule, LiftServedRule.LinkMeters */
+  /* the A-frame, Chalet and Grand tiles (buildItems.ts ROAD_OPTIONAL_LODGES): LodgeSupplyRule, BaseAreaRules.OutlineM */
   buildTipOnce: ["SkiResort.Hub.BUILD_TIP_ONCE", "One-time"],
   buildTipMonth: ["SkiResort.Hub.BUILD_TIP_MONTH", "Per month"],
   buildMonthNone: ["SkiResort.Hub.BUILD_MONTH_NONE", "Nothing"],
@@ -1244,10 +1244,10 @@ export const HUB_FMT = {
   problemLodgeNoRoadAt: ["SkiResort.Hub.PROBLEM[LodgeNoRoadAt]", "Road required: {NAME}"],
   problemLodgeNoRoadAtMore: ["SkiResort.Hub.PROBLEM[LodgeNoRoadAtMore]", "Road required: {NAME} and {N} more"],
   /* the road row of a lodge whose cat track stops short (C# detail = the gap in meters, subjectTop = what it stops short of).
-     {GAP} = the gap, {HOST} = the road lodge or depot, {DIST} = RULE_DIST_M.catTrackLink */
+     {GAP} = the meters the track lacks to link, {HOST} = the road lodge or depot */
   problemLodgeTrackShort: ["SkiResort.Hub.PROBLEM[LodgeTrackShort]", "{NAME}: cat track stops short"],
-  problemTipLodgeTrackShortHost: ["SkiResort.Hub.PROBLEM_TIP[LodgeTrackShortHost]", "Its cat track ends {GAP} from {HOST}. Bring it within {DIST}."],
-  problemTipLodgeTrackShort: ["SkiResort.Hub.PROBLEM_TIP[LodgeTrackShort]", "A linked cat track is {GAP} away. Bring it within {DIST}."],
+  problemTipLodgeTrackShortHost: ["SkiResort.Hub.PROBLEM_TIP[LodgeTrackShortHost]", "Its cat track is {GAP} too short to reach {HOST}."],
+  problemTipLodgeTrackShort: ["SkiResort.Hub.PROBLEM_TIP[LodgeTrackShort]", "A linked cat track is {GAP} too far away."],
   problemNoParkingAtMore: ["SkiResort.Hub.PROBLEM[NoParkingAtMore]", "No parking: {NAME} and {N} more"],
   problemSummitLodgeNotLiftServed: ["SkiResort.Hub.PROBLEM[SummitLodgeNotLiftServed]", "Summit lodges unreached: {N}"],
   problemRunsUnserved: ["SkiResort.Hub.PROBLEM[RunsUnserved]", "Trails without a lift: {N}"],

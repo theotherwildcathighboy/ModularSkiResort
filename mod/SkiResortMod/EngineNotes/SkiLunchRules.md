@@ -12,7 +12,7 @@ through the interface compiled at the first lunch decision (about 0.5 ms). On `L
 
 ## Rules
 
-- **link**: `Links` gives an own lodge (known tier, not a depot, not merged). The lodge is within `LinkM` (xz) of a lift station of the same
+- **link**: `Links` gives an own lodge (known tier, not a depot, not merged). The lodge is within `LinkM` (xz), or `BaseLinkM` in one base area (BaseLinkRules.md), of a lift station of the same
   ski area, and at most `ClimbM` above it. Skiers do not climb in boots. A lodge below is fine.
 - **timing**:
   - `IsTaker`: 775 permille of the custody day skiers (600 for the clock outside custody), stable per citizen or party and day. The share

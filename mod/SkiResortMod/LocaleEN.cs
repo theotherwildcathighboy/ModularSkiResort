@@ -1214,9 +1214,13 @@ namespace SkiResortMod
                 { "SkiResort.Label.BASE_AREA[Summit]", "Summit" },
                 { "SkiResort.Label.BASE_AREA[Mid]", "Mid-mountain" },
                 { "SkiResort.Label.BASE_AREA[North]", "North base" },
+                { "SkiResort.Label.BASE_AREA[Northeast]", "Northeast base" },
                 { "SkiResort.Label.BASE_AREA[East]", "East base" },
+                { "SkiResort.Label.BASE_AREA[Southeast]", "Southeast base" },
                 { "SkiResort.Label.BASE_AREA[South]", "South base" },
+                { "SkiResort.Label.BASE_AREA[Southwest]", "Southwest base" },
                 { "SkiResort.Label.BASE_AREA[West]", "West base" },
+                { "SkiResort.Label.BASE_AREA[Northwest]", "Northwest base" },
                 { "SkiResort.Label.BASE_AREA_NUMBERED", "{NAME} {N}" },
                 { "SkiResort.Hub.RESORT_DEFAULT", "Ski area {N}" },
                 { "SkiResort.Hub.RESORT_FLY", "Fly to the Welcome Sign" },
@@ -2235,9 +2239,9 @@ namespace SkiResortMod
                 { "SkiResort.Hub.PROBLEM[LodgeNoRoadAt]", "Road required: {NAME}" },
                 { "SkiResort.Hub.PROBLEM[LodgeNoRoadAtMore]", "Road required: {NAME} and {N} more" },
                 { "SkiResort.Hub.PROBLEM[LodgeTrackShort]", "{NAME}: cat track stops short" },
-                // {GAP} = the distance, {HOST} = the road lodge or depot, {DIST} = LiftServedRule.LinkMeters.
-                { "SkiResort.Hub.PROBLEM_TIP[LodgeTrackShortHost]", "Its cat track ends {GAP} from {HOST}. Bring it within {DIST}." },
-                { "SkiResort.Hub.PROBLEM_TIP[LodgeTrackShort]", "A linked cat track is {GAP} away. Bring it within {DIST}." },
+                // {GAP} = the meters the track lacks to link, {HOST} = the road lodge or depot.
+                { "SkiResort.Hub.PROBLEM_TIP[LodgeTrackShortHost]", "Its cat track is {GAP} too short to reach {HOST}." },
+                { "SkiResort.Hub.PROBLEM_TIP[LodgeTrackShort]", "A linked cat track is {GAP} too far away." },
                 { "SkiResort.Hub.PROBLEM[RunsUnserved]", "Trails without a lift: {N}" },
                 { "SkiResort.Hub.PROBLEM[RunsUnrateable]", "Trails that cannot be rated: {N}" },
                 { "SkiResort.Hub.PROBLEM[RunsRating]", "Trails being rated: {N}" },
@@ -2880,7 +2884,7 @@ namespace SkiResortMod
                 // SkiParkingRingTooltipSystem, the line under the cursor while a road lodge is placed. {RADIUS} is a length (m / yd, km / mi
                 // by the unit setting). SkiParkingRules.RadiusM is the radius.
                 { "SkiResort.Tooltip.PARKING_RING", "Guests who drive need car spaces inside the bright blue ring, {RADIUS} around this lodge." },
-                // The same line while the lodge stands off-road: no ring. {DIST} is a length (LiftServedRule.LinkMeters). The second one while
+                // The same line while the lodge stands off-road: no ring. {DIST} is a length (BaseAreaRules.OutlineM). The second one while
                 // such a cat track is already there.
                 { "SkiResort.Tooltip.LODGE_OFF_ROAD", "No road here. This lodge needs a cat track within {DIST} linked to a road lodge or bus depot." },
                 { "SkiResort.Tooltip.LODGE_SUPPLIED", "No road here. The cat track supplies this lodge, and it needs no parking." },

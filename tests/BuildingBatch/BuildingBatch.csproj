@@ -31,6 +31,8 @@
     <Compile Include="OffSeasonTests.cs" />
     <!-- Road-optional lodges and the job carrier, LS1-LS13 and LC1-LC6: the chain walks real RunLinks. -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\LodgeSupplyRule.cs" Link="LodgeSupplyRule.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\BaseAreaRules.cs" Link="BaseAreaRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\BaseLinkRules.cs" Link="BaseLinkRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\LiftServedRule.cs" Link="LiftServedRule.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\RingMath.cs" Link="RingMath.cs" />
     <Compile Include="LodgeSupplyTests.cs" />

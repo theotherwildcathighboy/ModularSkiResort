@@ -58,9 +58,11 @@ namespace SkiResortMod.Systems
         public int Area;       // the ski area (its sign's index); < 0 = not known
         public bool Eligible;  // a known tier, not a depot, not merged
         public int Key;        // its entity index (ties)
+        public int Base;       // its base area (SkiBaseAreaSystem.BaseOf); 0 = none
 
-        public LunchLodgeIn(float3 pos, int area, bool eligible, int key)
+        public LunchLodgeIn(float3 pos, int area, bool eligible, int key, int baseArea = 0)
         {
+            Base = baseArea;
             Pos = pos;
             Area = area;
             Eligible = eligible;
@@ -73,9 +75,11 @@ namespace SkiResortMod.Systems
     {
         public float3 Pos;
         public int Area;       // < 0 = not known
+        public int Base;       // its base area (SkiBaseAreaSystem.BaseOf); 0 = none
 
-        public LunchStationIn(float3 pos, int area)
+        public LunchStationIn(float3 pos, int area, int baseArea = 0)
         {
+            Base = baseArea;
             Pos = pos;
             Area = area;
         }
@@ -120,6 +124,10 @@ namespace SkiResortMod.Systems
     {
         /// <summary>A lodge links to a lift station within this flat distance (meters; about 2 minutes on foot).</summary>
         public const float LinkM = 200f;
+
+        /// <summary>A lodge of the station's own base area links within this flat distance (meters). Not farther: the way back is a walk up to
+        /// 2 x LinkM to the load point, which stands up to a few tens of meters from the station's middle, and a ski run beyond it.</summary>
+        public const float BaseLinkM = 350f;
 
         /// <summary>A lodge links only when it stands at most this much above the station (meters).</summary>
         public const float ClimbM = 25f;
@@ -294,8 +302,8 @@ namespace SkiResortMod.Systems
 
         // ------------------------------------------------------------ links and seats
 
-        /// <summary>Every (lodge, station) pair that links: an eligible lodge and a station of the same known area, within LinkM flat, the
-        /// lodge at most ClimbM above the station. A lodge may link to several stations and a station to several lodges. Into
+        /// <summary>Every (lodge, station) pair that links: an eligible lodge and a station of the same known area, within LinkM flat, or
+        /// within BaseLinkM in one base area, the lodge at most ClimbM above the station. A lodge may link to several stations and a station to several lodges. Into
         /// <paramref name="links"/> (cleared first), lodge-major order.</summary>
         public static void Links(List<LunchLodgeIn> lodges, List<LunchStationIn> stations, List<LunchLink> links)
         {
@@ -311,7 +319,7 @@ namespace SkiResortMod.Systems
                     if (st.Area != lo.Area)
                         continue;
                     float d = math.distance(lo.Pos.xz, st.Pos.xz);
-                    if (!(d <= LinkM) || lo.Pos.y - st.Pos.y > ClimbM)
+                    if (!(d <= LinkM || (d <= BaseLinkM && BaseLinkRules.SameBase(lo.Base, st.Base))) || lo.Pos.y - st.Pos.y > ClimbM)
                         continue;
                     links.Add(new LunchLink(l, s, d));
                 }
@@ -339,9 +347,8 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>A lodge is in reach when it is at most this much farther from the station than the nearest lodge with room (meters).
-        /// The link (LinkM, 200 m from the station) already keeps every candidate near the lift, so this cap binds only when the nearest
-        /// lodge stands at the lift (under 50 m): there a lodge at the link's edge would cost a skier 4x the walk. 150 m is 90 s on
-        /// foot.</summary>
+        /// The link (LinkM, BaseLinkM in one base area) keeps every candidate near the lift; this cap binds when the nearest lodge stands at
+        /// the lift: there a lodge at the link's edge would cost a skier 4x the walk. 150 m is 90 s on foot.</summary>
         public const float ReachExtraM = 150f;
 
         /// <summary>The stable draw of one skier (citizen index and version) or one party (its key, version -1) on one day for

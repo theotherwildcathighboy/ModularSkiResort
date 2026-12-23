@@ -238,13 +238,13 @@ function NoRoadProblemText({ p, t }: { p: ProblemRow; t: Translate }): JSX.Eleme
       : <LocText entry={HUB_FMT.problemLodgeNoRoadAt} args={{ NAME }} />;
 }
 
-/** The road row's tooltip. A lodge whose cat track stops short (detail = the gap) first reads how far it ends from a road lodge or depot
- *  (subjectTop). Else a linked cat track is that far from the lodge (subjectTop = subject) or from the lodge's own track (Null). */
+/** The road row's tooltip. A lodge whose cat track stops short (detail = the meters it lacks) first reads how much it lacks to a road lodge or
+ *  depot (subjectTop). Else a linked cat track lacks that much to the lodge (subjectTop = subject) or to the lodge's own track (Null). */
 function NoRoadTip({ p, t }: { p: ProblemRow; t: Translate }): JSX.Element {
   const rows = useValue(buildings$);
   const rule = t(HUB_LOC.problemTipLodgeNoRoad);
   if (p.detail <= 0) return <>{rule}</>;
-  const dist = { GAP: numArg(p.detail, Unit.Length), DIST: numArg(RULE_DIST_M.catTrackLink, Unit.Length) };
+  const dist = { GAP: numArg(p.detail, Unit.Length) };
   const host = (rows ?? []).find((x) => x && sameEntity(x.building, p.subjectTop));
   const gap = host && !sameEntity(p.subjectTop, p.subject)
     ? <LocText key="g" entry={HUB_FMT.problemTipLodgeTrackShortHost} args={{ ...dist, HOST: host.name !== "" ? host.name : ownWord(host, t) }} />

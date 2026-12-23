@@ -1,9 +1,9 @@
 // The base areas of every ski area (BaseAreaRules): collects the lodges, merged hotels, lift stations and Welcome Signs and derives the bases again only
-// when one of them was added, removed, moved or linked to another sign. Readers: SkiBaseAreaOverlaySystem and the hub's trail map.
+// when one of them was added, removed, moved or linked to another sign. Readers: the ground overlay, the trail map and the link rules (BaseLinkRules).
 // The members come from the lists other systems already keep (the lift census, the resort links, the sign cache): no walk over the city.
 // They are compared every PollFrames frames, paused too, and at once when the census or the resort links report a change.
 // A lift belongs to one ski area as in the hub's lift list: by its bottom station, else by its top. Nothing is saved.
-// Phase UIUpdate, before the hub. The order is not load-bearing (the hub would read a change one frame late).
+// Phase UIUpdate, before the hub. The recompute also calls Refresh, between its lodge links and the rules that ask, so the bases it reads are its own.
 // Logs: ARMED once per load, one "BaseAreas" line per change with the widest span (a long row of buildings would chain into one wide base).
 
 using System;
@@ -63,6 +63,9 @@ namespace SkiResortMod.Systems
         private readonly HashSet<Entity> m_Seen = new HashSet<Entity>();
         private List<Found> m_Now = new List<Found>(48), m_Was = new List<Found>(48);
         private readonly List<ResortBases> m_Resorts = new List<ResortBases>(4);
+        private readonly Dictionary<Entity, int> m_BaseOf = new Dictionary<Entity, int>(48);   // member building -> its base's number (m_Places index + 1)
+        private readonly List<BasePlace> m_Places = new List<BasePlace>(8);
+        private readonly List<Entity> m_PlaceSigns = new List<Entity>(8);
 
         private bool m_Armed, m_Disabled;
         private int m_Frame, m_SeenCensus, m_SeenLinks;
@@ -78,6 +81,35 @@ namespace SkiResortMod.Systems
                 if (m_Resorts[i].Sign == sign)
                     return m_Resorts[i];
             return null;
+        }
+
+        /// <summary>The number of the base a lodge, lift station, sign or merged hotel belongs to, for BaseLinkRules.SameBase. 0: none, or the bases
+        /// are not derived. The numbers change with Revision.</summary>
+        internal int BaseOf(Entity building) => m_BaseOf.TryGetValue(building, out int number) ? number : 0;
+
+        /// <summary>The ground of the base a building belongs to, or null.</summary>
+        internal BasePlace PlaceOf(Entity building) => m_BaseOf.TryGetValue(building, out int number) ? m_Places[number - 1] : null;
+
+        /// <summary>The base of one ski area whose outline holds a point (a building that is no member: the bus depot), or null.</summary>
+        internal BasePlace PlaceAt(Entity sign, float2 xz)
+        {
+            for (int i = 0; i < m_Places.Count; i++)
+                if (m_PlaceSigns[i] == sign && BaseLinkRules.Inside(m_Places[i], xz))
+                    return m_Places[i];
+            return null;
+        }
+
+        /// <summary>Every base of every ski area and its sign, by number - 1.</summary>
+        internal IReadOnlyList<BasePlace> Places => m_Places;
+        internal IReadOnlyList<Entity> PlaceSigns => m_PlaceSigns;
+
+        /// <summary>Per lift, whether its top station stands in the base of <paramref name="lodge"/> (LiftServedRule.SummitServed).</summary>
+        internal void TopsInBaseOf(Entity lodge, List<LiftServedRule.Lift> lifts, List<bool> into)
+        {
+            into.Clear();
+            int number = BaseOf(lodge);
+            for (int i = 0; i < lifts.Count; i++)
+                into.Add(BaseLinkRules.SameBase(number, BaseOf(LiftCensusSystem.Ent(lifts[i].Top))));
         }
 
         protected override void OnCreate()
@@ -111,6 +143,7 @@ namespace SkiResortMod.Systems
         {
             m_Was.Clear();
             m_Resorts.Clear();
+            ClearPlaces();
             Revision++;
         }
 
@@ -123,17 +156,30 @@ namespace SkiResortMod.Systems
             SkiPerfMeter.End(ref m_PerfSlot, nameof(SkiBaseAreaSystem), perfT0);
         }
 
+        private void ClearPlaces()
+        {
+            m_BaseOf.Clear();
+            m_Places.Clear();
+            m_PlaceSigns.Clear();
+        }
+
+        // The links before their first pass would show a city without lodges
+        private bool Ready => m_Armed && !m_Disabled && m_Census.IsArmed && m_Ownership.PrefabSetsReady && m_Attractiveness.RecomputeCount != 0;
+
         private void OnUpdateBody()
         {
-            // The links before their first pass would show a city without lodges
-            if (!m_Armed || m_Disabled || !m_Census.IsArmed || !m_Ownership.PrefabSetsReady || m_Attractiveness.RecomputeCount == 0)
-                return;
-            int census = m_Census.Revision, links = m_Attractiveness.RecomputeCount;
-            if (++m_Frame < PollFrames && census == m_SeenCensus && links == m_SeenLinks)
+            if (Ready && (++m_Frame >= PollFrames || m_Census.Revision != m_SeenCensus || m_Attractiveness.RecomputeCount != m_SeenLinks))
+                Refresh();
+        }
+
+        /// <summary>Compares the members now and derives the bases again when one changed. Main thread; no job is waited for. Never throws.</summary>
+        internal void Refresh()
+        {
+            if (!Ready)
                 return;
             m_Frame = 0;
-            m_SeenCensus = census;
-            m_SeenLinks = links;
+            m_SeenCensus = m_Census.Revision;
+            m_SeenLinks = m_Attractiveness.RecomputeCount;
             try
             {
                 Collect();
@@ -231,6 +277,7 @@ namespace SkiResortMod.Systems
         private void DeriveAll()
         {
             m_Resorts.Clear();
+            ClearPlaces();
             var text = new StringBuilder("BaseAreas:");
             for (int from = 0, to; from < m_Was.Count; from = to)
             {
@@ -271,6 +318,10 @@ namespace SkiResortMod.Systems
                 }
                 anchors[b] = m_Was[from + anchor].Building;
                 outlines[b] = BaseAreaRules.Outline(centers, BaseAreaRules.OutlineM);
+                m_Places.Add(new BasePlace(centers, outlines[b]));
+                m_PlaceSigns.Add(m_Was[from].Sign);
+                for (int i = 0; i < own.Length; i++)
+                    m_BaseOf[m_Was[from + own[i]].Building] = m_Places.Count;
             }
             return new ResortBases { Sign = m_Was[from].Sign, Bases = bases, Anchors = anchors, Outlines = outlines, MemberXz = xz };
         }
@@ -292,9 +343,11 @@ namespace SkiResortMod.Systems
             text.Append("], widest span ").Append(widest.ToString("F0", CultureInfo.InvariantCulture)).Append(" m;");
         }
 
-        /// <summary>A base's name in the player's language ("Main base", "North base 2").</summary>
+        /// <summary>A base's name in the player's language ("Main base", "North base 2"), "" for one without a name.</summary>
         internal static string NameOf(BaseGroup g)
         {
+            if (g.Name == BaseName.None)
+                return "";
             string name = Text("SkiResort.Label.BASE_AREA[" + g.Name + "]");
             return g.Number > 0
                 ? Text("SkiResort.Label.BASE_AREA_NUMBERED").Replace("{NAME}", name).Replace("{N}", g.Number.ToString(CultureInfo.InvariantCulture))

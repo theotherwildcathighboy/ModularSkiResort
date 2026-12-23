@@ -554,6 +554,18 @@ namespace LiftBatch
             foreach (LunchLink k in links)
                 s_Check(k.Station != 2, W, "a station of an unknown area linked");
             s_Check(links.Count == 5, W, "links " + links.Count + " (stale entries not cleared?)");
+            // one base area: farther than LinkM, up to BaseLinkM, with the same climb limit; another base or none keeps LinkM
+            var far = new List<LunchLodgeIn>
+            {
+                new LunchLodgeIn(new float3(SkiLunchRules.BaseLinkM, 125, 0), 1, true, 1, 7), new LunchLodgeIn(new float3(SkiLunchRules.BaseLinkM + 1f, 100, 0), 1, true, 2, 7),
+                new LunchLodgeIn(new float3(210, 126, 0), 1, true, 3, 7), new LunchLodgeIn(new float3(210, 100, 0), 1, true, 4, 8),
+                new LunchLodgeIn(new float3(210, 100, 0), 1, true, 5), new LunchLodgeIn(new float3(200, 100, 0), 1, true, 6),
+            };
+            SkiLunchRules.Links(far, new List<LunchStationIn> { new LunchStationIn(new float3(0, 100, 0), 1, 7) }, links);
+            s_Check(links.Count == 2 && links[0].Lodge == 0 && links[1].Lodge == 5, W, "same base: 350 m in, 351 m and 26 m of climb out; another base and no base: 210 m out");
+            SkiLunchRules.Links(far, new List<LunchStationIn> { new LunchStationIn(new float3(0, 100, 0), 1) }, links);
+            s_Check(links.Count == 1 && links[0].Lodge == 5, W, "a station in no base links by LinkM alone");
+            s_Check(SkiLunchRules.BaseLinkM >= SkiLunchRules.LinkM && SkiLunchRules.BaseLinkM + 50f <= 2f * SkiLunchRules.LinkM, W, "the way back stays a walk (2 x LinkM to the load point)");
             // the climb limit is inclusive: exactly ClimbM above links
             var edge = new List<LunchLodgeIn> { new LunchLodgeIn(new float3(0, 125, 0), 1, true, 1), new LunchLodgeIn(new float3(0, 125.5f, 0), 1, true, 2),
                                                 new LunchLodgeIn(new float3(200, 100, 0), 1, true, 3) };

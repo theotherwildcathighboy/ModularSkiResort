@@ -57,7 +57,7 @@ namespace SkiResortMod.Systems
                     m_ShownMode = mode;
                     // m / yd by the game's unit setting, like the survey line's radius.
                     m_Line.value = mode == SkiAreaRingOverlaySystem.ParkingRingMode.PlacingOffRoad
-                        ? LocalizedString.Id(KeyOffRoad, ("DIST", DisplayText.Length(LiftServedRule.LinkMeters)))
+                        ? LocalizedString.Id(KeyOffRoad, ("DIST", DisplayText.Length(BaseAreaRules.OutlineM)))
                         : mode == SkiAreaRingOverlaySystem.ParkingRingMode.PlacingSupplied
                             ? LocalizedString.Id(KeySupplied)
                             : LocalizedString.Id(KeyRing, ("RADIUS", DisplayText.Length(SkiParkingRules.RadiusM)));
