@@ -36,6 +36,15 @@ Notes...
 - A large resort is split into areas. Each area has its own picture, in the hub and on the poster. You can rename an area, turn its view, move a lift to another area, or leave it off the poster.
 - The poster shows the share of each difficulty in percent and lists every trail with its length, top, bottom and drop. From 25 trails the list gets a second sheet.
 
+## 1.1.3 (PDX version 10, 2026-12-22)
+
+- Save compatible with previous: yes
+- Layout versions: Binding 1, TreeMember 2, SeasonPass 1, HistoryMonth 2, MonthInProgress 2, RunPropMember 1, RunPropSettings 1, LodgeNumber 1, TrackSnow 1, RunName 1, MergedLodge 1, TrackPack 2, RulesStamp 1, PassPlan 1, PassArea 1, CustodyVehicle 1, LiftService 1, Trail 1, TrailPoint 1, TrailSnow 1, CoverageRow 1, Converted 1, Ability 1, TrailHazard 1, TrailNumber 1, TrailFeature 1, SeasonOpened 1, LiftNumber 1
+- Do not load in older versions: no
+
+**Trail map:**
+- Fixed a crash when opening the painted trail map in cities with 1,000 or more buildings near the resort.
+
 ## 1.1.2 (PDX version 9, 2026-12-22)
 
 - Save compatible with previous: yes
