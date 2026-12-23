@@ -1657,6 +1657,8 @@ function run(srcDir) {
       // r25 hubbuild: the dock's option chips, check boxes, park palette buttons and the More options fold (the chip height)
       dockChip: "calc(22rem * var(--fontScale))", dockCheck: "calc(22rem * var(--fontScale))", dockGlyphButton: "calc(22rem * var(--fontScale))",
       dockMore: "calc(22rem * var(--fontScale))",
+      // the trail map's area card: a list row, an icon button
+      mapAreaLine: "calc(22rem * var(--fontScale))", mapIconAct: "calc(22rem * var(--fontScale))",
       // tiles
       tile: "calc(33.1rem * var(--fontScale) + 36.315rem * var(--fontScaleChange) + 8.5rem)",
       buildTile: "calc(12rem + 44rem * var(--fontScale))",
@@ -1678,12 +1680,10 @@ function run(srcDir) {
       "headerButtonOn",
       // r28: the area list's New ski area row (an overlayItem with a top hairline)
       "areaNew",
-      // 1.1 panorama P1: the panorama names sit at painted positions and take their height from their text, like the map chips
-      "panoName", "panoLift", "panoDisc",
-      // 1.1 T352d: a name set along its line is a box of turned glyph spans at painted positions; the glyphs size it, never a control height
-      "panoAlong",
       // 1.1 panorama P3a (T348): the view chips are .pickerChip (its height); these place them in their row
       "mapViewChip", "mapViewChipNext", "mapExportChip", "mapExportButton",
+      // the trail map's area card: modifiers of its list row and icon button; the click box over a printed name takes the name's size
+      "mapAreaPick", "mapAreaPickOn", "mapIconActOn", "panoHit",
     ]);
     const hubDir = path.join(srcDir, "hub");
     const scssNoComments = fs.readFileSync(path.join(hubDir, "hub.module.scss"), "utf8").replace(/\/\/[^\n]*/g, "");
@@ -2586,21 +2586,19 @@ function run(srcDir) {
       [TM.trailLabel(12, "Falcon Plunge"), TM.trailLabel(0, "Falcon Plunge"), TM.trailLabel(-3, "Falcon Plunge"), TM.trailLabel(7, ""), TM.trailLabel(undefined, "Ridge")],
       ["12 Falcon Plunge", "Falcon Plunge", "Falcon Plunge", "", "Ridge"]);
     {
-      const raw = { numbersOn: true, trails: [{ name: "Falcon Plunge", number: 12 }, { name: "Cat Track", number: 0 }],
-        panoLines: [{ kind: 0, name: "Falcon Plunge", number: 12 }, { kind: 1, name: "Quad", number: 5 }, { kind: 2, name: "Lodge Road", number: 0 }] };
+      const raw = { numbersOn: true, trails: [{ name: "Falcon Plunge", number: 12 }, { name: "Cat Track", number: 0 }], lifts: [{ name: "Quad" }] };
       const on = TM.numberedMap(raw), off = TM.numberedMap(Object.assign({}, raw, { numbersOn: false }));
-      eq("T-num.2 numberedMap: on labels numbered trails and trail lines only (never a lift or road); the saved number stays",
-        [on.trails.map((t) => t.name), on.trails.map((t) => t.number), on.panoLines.map((l) => l.name)],
-        [["12 Falcon Plunge", "Cat Track"], [12, 0], ["12 Falcon Plunge", "Quad", "Lodge Road"]]);
+      eq("T-num.2 numberedMap: on labels numbered trails only (never a lift); the saved number stays",
+        [on.trails.map((t) => t.name), on.trails.map((t) => t.number), on.lifts.map((l) => l.name)],
+        [["12 Falcon Plunge", "Cat Track"], [12, 0], ["Quad"]]);
       eq("T-num.3 numberedMap: the same object while the switch is off or nothing is numbered",
-        [off === undefined, TM.numberedMap(Object.assign({}, raw, { trails: [{ name: "A", number: 0 }], panoLines: [] })).trails[0].name], [false, "A"]);
-      // lead fix 1: a trail named by the fallback "Trail N" (defaultName) holds its number: no prefix on the Plan or on its panorama line
+        [off === undefined, TM.numberedMap(Object.assign({}, raw, { trails: [{ name: "A", number: 0 }] })).trails[0].name], [false, "A"]);
+      // lead fix 1: a trail named by the fallback "Trail N" (defaultName) holds its number: no prefix
       const fb = { numbersOn: true, trails: [{ entity: { index: 202, version: 1 }, name: "Trail 2", number: 2, defaultName: true },
-        { entity: { index: 201, version: 1 }, name: "Falcon Plunge", number: 1, defaultName: false }],
-        panoLines: [{ kind: 0, name: "Trail 2", number: 2, entity: { index: 202, version: 1 } }, { kind: 0, name: "Falcon Plunge", number: 1, entity: { index: 201, version: 1 } }] };
+        { entity: { index: 201, version: 1 }, name: "Falcon Plunge", number: 1, defaultName: false }] };
       const fbOn = TM.numberedMap(fb);
-      eq("T-num.5 numberedMap: a fallback Trail N name keeps its name alone (Plan and panorama line), a pool name takes the prefix",
-        [fbOn.trails.map((t) => t.name), fbOn.panoLines.map((l) => l.name)], [["Trail 2", "1 Falcon Plunge"], ["Trail 2", "1 Falcon Plunge"]]);
+      eq("T-num.5 numberedMap: a fallback Trail N name keeps its name alone, a pool name takes the prefix",
+        [fbOn.trails.map((t) => t.name)], [["Trail 2", "1 Falcon Plunge"]]);
       eq("T-num.4 numberedMap off keeps the plain names", off.trails.map((t) => t.name), ["Falcon Plunge", "Cat Track"]);
     }
     // T-map.1: every MAP_COLOR literal equals the hub.module.scss token it mirrors (an SVG attribute takes no CSS variable).
@@ -2773,7 +2771,7 @@ function run(srcDir) {
     eq("T-map.9 the map blocks exist", mapBlocks.length > 20, true);
     eq("T-map.9b no flex-wrap: wrap in a .map* block", mapBlocks.filter((m) => /flex-wrap\s*:\s*wrap\b/.test(m[2])).map((m) => m[1]), []);
     // T-map.10: the map opens at the left screen edge, clear of the fly-to target (the hub is at the right edge).
-    const tm = fs.readFileSync(path.join(srcDir, "hub", "TrailMap.tsx"), "utf8");
+    const tm = fs.readFileSync(path.join(srcDir, "hub", "TrailMap.tsx"), "utf8") + fs.readFileSync(path.join(srcDir, "hub", "TrailMapAreas.tsx"), "utf8");
     // r11 map-fit (slot 5): the panel starts right of the top-left button row: x = 150 rem over the free width (screen width less the panel's)
     eq("T-map.10 initial position: x is MAP_PANEL_LEFT_REM over the free width, so the left edge is 150 rem on every screen, stacked and wide; no room = 0",
       [TM.MAP_PANEL_LEFT_REM, [[1920, 548], [1920, 960], [2560, 548], [3840, 548], [3840, 960]].map(([w, p]) => Math.round(TM.mapInitialX(w, p) * (w - p) / 2) * 2 === 150 || Math.abs(TM.mapInitialX(w, p) * (w - p) - 150) < 1.5), TM.mapInitialX(500, 548),
@@ -2790,17 +2788,6 @@ function run(srcDir) {
       [tops, TM.mapInitialY(0, 500), TM.mapInitialY(1080, 300), TM.MAP_TOP_CLEAR_REM > TM.MAP_TOP_BUTTONS_REM, tm.includes("key={panelKey}"),
         new RegExp("const TOP_BUTTONS_REM = " + TM.MAP_TOP_BUTTONS_REM + ";").test(lc), mock.includes("React.useState(props.initialPosition)")],
       [[true, true, true, true, true], TM.MAP_PANEL_TOP, TM.MAP_PANEL_TOP, true, true, true, true]);
-    // r12 (test slot 7 note 5): the panorama overlay is kept while its content is the same (an export status push places no label again)
-    {
-      const line = (pts) => ({ kind: 0, index: 1, name: "Sawmill", band: 2, entity: { index: 9, version: 1 }, pts });
-      const sA = TM.panoOverlaySig([line([1, 2, 3])], [{ kind: 0, x: 5, y: 6, m: 900, visible: true }], []);
-      const sB = TM.panoOverlaySig([line([1, 2, 3])], [{ kind: 0, x: 5, y: 6, m: 900, visible: true }], []);
-      const sC = TM.panoOverlaySig([line([1, 2, 4])], [{ kind: 0, x: 5, y: 6, m: 900, visible: true }], []);
-      const sD = TM.panoOverlaySig([Object.assign(line([1, 2, 3]), { name: "Sawmilk" })], [{ kind: 0, x: 5, y: 6, m: 900, visible: true }], []);
-      eq("T-map.10d the overlay signature: equal content equal, a point or a name changed differs; TrailMap keeps the overlay by it",
-        [sA === sB, sA !== sC, sA !== sD, tm.includes("useStableBy(panoOverlaySig(map.panoLines, map.panoSpots, map.panoPlaces)"), tm.includes("const panoLines = overlay.lines;")],
-        [true, true, true, true, true]);
-    }
     eq("T-map.10b the panel widths in the rules are the scss widths (.mapPanel / .mapPanelWide)",
       [/\.mapPanel \{\s*width: 548rem;/.test(scssClean), /\.mapPanelWide \{\s*width: 960rem;/.test(scssClean)], [true, true]);
     eq("T-map.11 the legend draws one row per entry of legendRows (r9 slot3-map: no fixed four rows, no empty row; T337 forest and water and P3a services are items)", [(tm.match(/className={styles.mapLegendRow}/g) || []).length, tm.includes("rows.map((n, r) =>"), tm.includes('add("fo"') && tm.includes('add("wa"') && tm.includes("services.forEach((c, si) =>")], [1, true, true]);
@@ -2817,9 +2804,9 @@ function run(srcDir) {
       eq("T-map.12 every map panel Button: theme= with hub classes only, no variant= or selected=",
         [tags.length >= 4, tags.filter((t) => !/theme=\{\{\s*button:/.test(t) || /\b(variant|selected)=/.test(t) || !hubCls(t)).length], [true, 0]);
       const chips = tags.filter((t) => /styles\.mapViewChip\b/.test(t));
-      eq("T-map.12b the Plan / Panorama / Back side chips (contract 91: Back side, T352f): pickerChip, chosen = pickerChipOn, no own plate",
+      eq("T-map.12b the view chips: pickerChip, chosen = pickerChipOn, no own plate",
         [chips.length, chips.every((t) => /styles\.pickerChip\b/.test(t) && /styles\.pickerChipOn\b/.test(t)), /mapViewToggle|hubMapTogglePlate/.test(scssClean + tm)],
-        [3, true, false]);
+        [1, true, false]);
     }
     // T-map.13 (P3a, T347): the paper frame (mapFrame): shares only for the ratings present, in rating order; the stats cells in their
     // fixed order; unknown values a dash (-1); services only when there.
@@ -2908,16 +2895,6 @@ function run(srcDir) {
       eq("T-r14.6 cat tracks rank below every trail (a long cat track under a short trail), above spot heights",
         [TM.labelPriority("cat", 900) < TM.labelPriority("trail", 40), TM.labelPriority("cat", 900) < TM.labelPriority("trail", 40, true), TM.labelPriority("cat", 900) > TM.labelPriority("spot", 0), TM.labelPriority("lift", 5) > TM.labelPriority("trail", 900)],
         [true, true, true, true]);
-      // the panorama: a numbered trail whose name finds no room keeps its number in a plate on its line
-      const tri2 = (pts, f) => pts.flatMap(([x, y]) => [x, y, f]);
-      const pl = (name, number, a, b, n = 21) => ({ kind: 0, name, number, pts: tri2(Array.from({ length: n }, (_, i) => [a[0] + ((b[0] - a[0]) * i) / (n - 1), a[1] + ((b[1] - a[1]) * i) / (n - 1)]), 3) });
-      const tight = TM.panoLabels([pl("12 Mountain Goat Gully Washer Run", 12, [500, 100], [500, 160]), pl("Cat Track", 0, [100, 800], [900, 800])], []);
-      const plate = tight.find((k) => k.i === 0);
-      eq("T-r14.7 panorama: a trail too short for its label keeps the number in a plate on its line; the unnumbered line is named as before",
-        [!!plate, plate && plate.disc, plate && Math.round(plate.x), tight.some((k) => k.i === 1 && k.kind === "trail")], [true, 12, 500, true]);
-      eq("T-r14.8 panoDiscNumber: only a label that carries its number as a prefix",
-        [TM.panoDiscNumber({ name: "12 Falcon Plunge", number: 12 }), TM.panoDiscNumber({ name: "Trail 2", number: 2 }), TM.panoDiscNumber({ name: "Falcon Plunge", number: 12 }), TM.panoDiscNumber({ name: "12 ", number: 12 }), TM.panoDiscNumber({ name: "5 A", number: 0 })],
-        [12, 0, 0, 0, 0]);
       // source gates: a disc only while Options "Trail numbers" is on; the legend lists them; the Save as picture label clips and shrinks with room on its right
       const mapSrc = fs.readFileSync(path.join(srcDir, "hub", "TrailMap.tsx"), "utf8");
       const rulesSrcMap = fs.readFileSync(path.join(srcDir, "hub", "trailMapRules.ts"), "utf8");   // T352f: the Plan's candidates live in planLabels / planDiscOn
@@ -2978,15 +2955,6 @@ function run(srcDir) {
         [all.length, all[0] && all[0].disc === true, all[0] && all[0].halo === true, all[0] && Math.round(all[0].x + all[0].w / 2),
           right.length, right[0] && right[0].disc === true, right[0] && !right[0].halo, right[0] && right[0].x >= 700],
         [1, true, true, 500, 1, true, true, true]);
-      // the panorama: a numbered trail under the reserved corner keeps its plate (halo); TrailMap.tsx's "names not shown" skips numbered trails
-      const flat = (pts, f) => pts.flatMap(([x, y]) => [x, y, f]);
-      const seg = (a, b, n = 11) => Array.from({ length: n }, (_, i) => [a[0] + ((b[0] - a[0]) * i) / (n - 1), a[1] + ((b[1] - a[1]) * i) / (n - 1)]);
-      const under = TM.panoLabels([{ kind: 0, name: "7 Hidden Chute", number: 7, pts: flat(seg([400, 500], [600, 500]), 3) }], [], [{ x: 0, y: 0, w: 1000, h: 1000 }]);
-      const plate = under.find((k) => k.i === 0);
-      eq("T-num.3 panorama: a numbered trail with no free point keeps its plate over the rest with a halo; the panel count skips numbered trails",
-        [!!plate, plate && plate.disc, plate && plate.halo === true, plate && Math.round(plate.x),
-          /&& !\(l\.kind === TRAIL_MAP_PANO_LINE\.Trail && panoDiscNumber\(l\) >= 1\)/.test(mapSrcNum)],
-        [true, 7, true, 500, true]);
       // step 4: each lift's lead trail (its top nearest that lift's top; the longest of them) ranks above every other trail, under the lifts
       const T = (name, pts) => ({ name, number: 0, pts, loop: false, trailKind: 1, openState: 0 });
       const trails4 = [T("Long West", [110, 110, 300, 500, 300, 880]), T("Short West", [120, 130, 200, 320]), T("Shorter East", [890, 120, 880, 250])];
@@ -2995,169 +2963,38 @@ function run(srcDir) {
       eq("T-num.4 Plan hierarchy: leadTrails picks each lift's longest trail by top; the lifts, then the lead trails, then the rest",
         [fn("leadTrails") ? [...TM.leadTrails([[110, 110], [120, 130], [890, 120], null], [830, 190, 130, 999], [[100, 100], [900, 100]])].sort() : null, order4],
         [[0, 2], [3, 4, 0, 2, 1]]);
-      const L = (kind, name, a, b) => ({ kind, name, pts: flat(seg(a, b), 3) });
-      const lines4 = [L(1, "", [200, 900], [200, 100]), L(1, "", [800, 900], [800, 100]),
-        L(0, "A", [220, 120], [420, 800]), L(0, "B", [240, 130], [300, 520]), L(0, "C", [780, 120], [760, 300])];
-      const pano4 = TM.panoLabels(lines4, []).filter((k) => k.kind === "trail").map((k) => k.i);
-      eq("T-num.5 panorama hierarchy: panoLeadTrails (a line's top is its end with the smaller y); the lead trails are named before a longer other trail",
-        [fn("panoLeadTrails") ? [...TM.panoLeadTrails(lines4)].sort() : null, pano4], [[2, 4], [2, 4, 3]]);
-      eq("T-num.6 source: TrailMap.tsx takes its labels and count from planLabels / planDropped and rings a halo disc on both views",
+      eq("T-num.6 source: TrailMap.tsx takes its labels and count from planLabels / planDropped and rings a halo disc",
         [mapSrcNum.includes("planLabels({ trails: trailsS, lifts: map.lifts, spots, numbersOn: !!map.numbersOn, scale: fs, barU: bar ? bar.u : null })"),
           mapSrcNum.includes("planDropped(map.trails, map.lifts, labels, !!map.numbersOn, map.bases ?? [], baseNames.length)"), (mapSrcNum.match(/\{k\.halo && <div style=\{haloStyle\(/g) || []).length],
-        [true, true, 2]);
-      // DECISIONS 808 item b (r11 batch 3: the Ash Flat panel callout leader ran behind the Maximiliana tickets badge): no drawn callout
-      // leader (anchor to the nearest box edge, TrailMap.tsx) meets a badge on the harness Ash Flat panel
-      const panoSc = numWin.SkiScenarios["Trail map open, panorama, Ash Flat (runs, lifts, problems)"];
-      const pm = TM.numberedMap(panoSc.trailMap);
-      const pp = TM.panoLabels(pm.panoLines, pm.panoSpots.map((q) => ({ kind: q.kind, x: q.x, y: q.y, visible: q.visible,
-        chars: q.kind === 0 ? TM.PANO_SUMMIT_CHARS : q.kind === 1 ? TM.PANO_BASE_CHARS : TM.PANO_PEAK_CHARS })), [TM.panoCompassZone()], TM.placeRowsOf(pm.panoPlaces), TM.PANO_ROAD_NAMES);
-      const badges = pp.filter((k) => k.kind === "badge");
-      const callouts = pp.filter((k) => k.kind !== "badge" && k.ax !== undefined && k.ay !== undefined);
-      let behind = 0;
-      for (const k of callouts) {
-        const ex = Math.max(k.x - k.w / 2, Math.min(k.ax, k.x + k.w / 2)), ey = Math.max(k.y - k.h / 2, Math.min(k.ay, k.y + k.h / 2));
-        for (const b of badges) {
-          let hit = false;
-          for (let t = 0; t <= 1 && !hit; t += 0.01) {
-            const x = k.ax + (ex - k.ax) * t, y = k.ay + (ey - k.ay) * t;
-            hit = x > b.x - b.w / 2 && x < b.x + b.w / 2 && y > b.y - b.h / 2 && y < b.y + b.h / 2;
-          }
-          if (hit) behind++;
-        }
-      }
-      eq("T-num.7 harness Ash Flat panel: callouts and badges placed, no callout leader runs behind a badge (DECISIONS 808 item b)",
-        [callouts.length > 0, badges.some((b) => (b.icons || []).includes(TM.PICTO.Tickets)), behind], [true, true, 0]);
+        [true, true, 1]);
     }
-    // T-r15.2 (T352f, test slot 9 FAIL 4): the Corwen roads panel (harness/panorama-corwen-roads.js, a PanoramaBatch --harness build of
-    // docs/research/1.1/panorama-corwen-roads) names its access road, Lafayette Street (92 visible map units in the base village), at both
-    // road caps; the poster did, the panel did not (one line of the panel's 10 rem capitals found no gap between the roofs and roads, its plain
-    // slide being the poster's twin at three times the poster's share of the map). Fails on main (no name). Now the name on two lines beside
-    // the road: off every roof, within 100 map units of a visible point of its road.
+    // The painted map in areas: the view buttons' rows, the rating percents, the card that changes the areas, the click boxes, C# twins
     {
-      const crWin = {};
-      vm.runInNewContext(fs.readFileSync(path.resolve(__dirname, "..", "harness", "panorama-corwen-roads.js"), "utf8"), { window: crWin });
-      const cr = crWin.SkiPanorama["corwen-roads"];
-      const crSpots = cr.panoSpots.map((p) => ({ kind: p.kind, x: p.x, y: p.y, visible: p.visible, chars: 12 }));
-      const lafa = cr.panoLines.findIndex((l) => l.kind === 2 && l.name === "Lafayette Street");
-      const roofs = cr.panoLines.filter((l) => l.kind === 3 && (l.pts[2] & TM.PANO_VISIBLE) !== 0)
-        .map((l) => ({ x: Math.min(l.pts[0], l.pts[6]), y: Math.min(l.pts[1], l.pts[7]), w: Math.abs(l.pts[6] - l.pts[0]), h: Math.abs(l.pts[7] - l.pts[1]) }));
-      const named = (cap) => {
-        const k = TM.panoLabels(cr.panoLines, crSpots, [], cr.panoPlaces || [], cap).find((q) => q.kind === "road" && q.i === lafa);
-        if (!k) return [false];
-        const l = cr.panoLines[lafa];
-        let near = Infinity;
-        for (let j = 0; 3 * j + 2 < l.pts.length; j++) {
-          if ((l.pts[3 * j + 2] & TM.PANO_VISIBLE) === 0) continue;
-          const dx = Math.max(k.x - k.w / 2 - l.pts[3 * j], 0, l.pts[3 * j] - (k.x + k.w / 2)), dy = Math.max(k.y - k.h / 2 - l.pts[3 * j + 1], 0, l.pts[3 * j + 1] - (k.y + k.h / 2));
-          near = Math.min(near, Math.hypot(dx, dy));
-        }
-        const onRoof = roofs.some((q) => k.x + k.w / 2 > q.x && k.x - k.w / 2 < q.x + q.w && k.y + k.h / 2 > q.y && k.y - k.h / 2 < q.y + q.h);
-        return [true, onRoof, near <= 100, k.glyphs.map((g) => g.c).join("")];
-      };
-      eq("T-r15.2 Corwen roads panel: the access road Lafayette Street is named (two lines), off the roofs, beside its road, at both road caps",
-        [lafa >= 0 && cr.panoLines[lafa].band === TM.PANO_ROAD_ACCESS, named(TM.PANO_ROAD_NAMES), named(TM.PANO_ROAD_NAMES_LARGE)],
-        [true, [true, false, true, "LAFAYETTESTREET"], [true, false, true, "LAFAYETTESTREET"]]);
+      const areasCs = fs.readFileSync(path.join(csDir, "Systems", "SkiResortHubUISystem.TrailMapAreas.cs"), "utf8");
+      const hubPanoCs = fs.readFileSync(path.join(csDir, "Systems", "PanoramaSystem.Hub.cs"), "utf8");
+      const hubTextSrc = fs.readFileSync(path.join(srcDir, "hub", "hubText.ts"), "utf8");
+      const areasTsx = fs.readFileSync(path.join(srcDir, "hub", "TrailMapAreas.tsx"), "utf8");
+      const cs = [areasCs, hubPanoCs, ...["TrailMapRules.cs", "PrintRules.cs", "PanoramaAreaEdits.cs"].map((n) => fs.readFileSync(path.join(csDir, "Systems", n), "utf8"))].join("\n");
+      const fields = (type) => ((areasCs.match(new RegExp('TypeBegin\\("SkiResortMod\\.' + type + '"\\);([\\s\\S]*?)TypeEnd')) || ["", ""])[1].match(/PropertyName\("(\w+)"\)/g) || []).map((p) => p.slice(14, -2));
+      eq("T-area.1 TrailMapArea and TrailMapPanoName: C# writes exactly the TS fields", [fields("TrailMapArea"), fields("TrailMapPanoName")],
+        [["id", "name", "picture", "poster", "view"], ["kind", "entity", "name", "number", "x", "y", "w", "h", "angle"]]);
+      eq("T-area.2 viewRows: two buttons on one row, five short ones too; long names count VIEW_NAME_CHARS and wrap; a larger text scale wraps sooner; every button has a row",
+        [TM.viewRows([4, 8], 1, false), TM.viewRows([4, 14, 9, 9, 9], 1, true).length, TM.viewRows([4, 14, 80, 80, 80], 1, true).length > 1,
+          TM.viewRows([4, 14, 80], 1, true).join() === TM.viewRows([4, 14, TM.VIEW_NAME_CHARS], 1, true).join(),
+          TM.viewRows([4, 14, 9, 9, 9], 1.5, true).length >= TM.viewRows([4, 14, 9, 9, 9], 1, true).length,
+          [1, 1.25, 1.5].every((x) => TM.viewRows([4, 14, 22, 22, 22, 22], x, true).reduce((a, b) => a + b, 0) === 6)],
+        [[2], 1, true, true, true, true]);
+      eq("T-area.3 sharePercents adds up to 100 (largest remainder, then the larger count, then the first); zeros stay, no trail is all zero",
+        [TM.sharePercents([2, 7, 6, 6]), TM.sharePercents([1, 1, 1]), TM.sharePercents([0, 3, 4, 2, 0]), TM.sharePercents([1, 2, 5]), TM.sharePercents([200, 1]), TM.sharePercents([0, 0]), TM.sharePercents([])],
+        [[9, 33, 29, 29], [34, 33, 33], [0, 33, 45, 22, 0], [12, 25, 63], [100, 0], [0, 0], []]);
+      eq("T-area.4 pictoOfMask: the key's glyphs from the picture's mask, in id order", [TM.pictoOfMask(0), TM.pictoOfMask(1 | 2 | 1 << 7 | 1 << 10)], [[], [0, 1, 7, 10]]);
+      eq("T-area.5 the compass corner no printed name takes (C# PanoCompassShare) holds the panel's compass, and the panel is where it sits",
+        [(+(cs.match(/PanoCompassShare = ([0-9.]+)f/) || [])[1]) * 520 >= TM.PANO_COMPASS_REM + TM.PANO_COMPASS_INSET_REM, hubPanoCs.includes("TrailMapRules.PanoCompassShare * Px")], [true, true]);
+      eq("T-area.6 a click on a printed name flies to its trail, lift or base; its tooltip gives a number's name",
+        [["Trail", "Lift", "Base"].map((k) => BIND.TRAIL_MAP_PANO_NAME[k]), areasTsx.includes("styles.panoHit")], [[0, 1, 2], true]);
+      const views = +(cs.match(/\bViews = (\d+)/) || [])[1];
+      eq("T-area.7 an area's view has 24 steps in C#, eight words in the hub", [views, [0, 1, 2, 3, 4, 5, 6, 7].every((k) => hubTextSrc.includes("mapAreaLook" + k))], [24, true]);
     }
-    // T-pano (1.1 panorama P1, contract 78): the text layer over the painted panorama (trailMapRules panoLabels).
-    const tri = (pts, f) => pts.flatMap(([x, y], i) => [x, y, typeof f === "function" ? f(i) : f]);
-    eq("T-pano.1 windows: runs of points holding every mask bit, two points at least",
-      [TM.panoWindows(tri([[0, 0], [1, 0], [2, 0], [3, 0], [4, 0], [5, 0], [6, 0], [7, 0]], (i) => [1, 3, 3, 1, 3, 3, 3, 0][i]), 3),
-        TM.panoWindows(tri([[0, 0], [1, 0], [2, 0]], (i) => [3, 1, 3][i]), 3), TM.panoWindows([], 3)],
-      [[[1, 2], [4, 6]], [], []]);
-    eq("T-pano.2 readable angles stay within -90 .. 90", [120, -100, 45, 270].map(TM.readableAngle), [-60, 80, 45, 90]);
-    const bx = TM.panoBoxU(10, 16, false), bxm = TM.panoBoxU(10, 16, true);
-    eq("T-pano.3 box estimate (map units): glyphs x 0.56 em + padding, the mark in front, 1.2 em line + 2 rem (P3a plates)",
-      [Math.round(bx.w * 10) / 10, Math.round(bx.h * 10) / 10, Math.round((bxm.w - bx.w) * 10) / 10], [183.8, 40.8, 29.8]);
-    const line = (kind, name, a, b, flags, n = 21) => ({ kind, name,
-      pts: tri(Array.from({ length: n }, (_, i) => [a[0] + ((b[0] - a[0]) * i) / (n - 1), a[1] + ((b[1] - a[1]) * i) / (n - 1)]), flags) });
-    const shallow = TM.panoLabels([line(0, "Meadow", [100, 500], [700, 560], 3)], []);
-    eq("T-pano.4 a shallow visible open trail: its name along the stretch, turned to the chord, above the line",
-      [shallow.length, shallow[0].kind, Math.round(shallow[0].angle * 10) / 10, shallow[0].y < 500 + (shallow[0].x - 100) * 0.1], [1, "trail", 5.7, true]);
-    const steep = TM.panoLabels([line(0, "Gully", [500, 100], [500, 900], 3)], []);
-    eq("T-pano.5 a steep trail (over 40 degrees): the name flat beside it", [steep.length, steep[0].angle, steep[0].x - steep[0].w / 2 > 500], [1, 0, true]);
-    const hid = TM.panoLabels([line(0, "Hidden", [100, 500], [700, 560], 0), line(0, "", [100, 300], [700, 300], 3)], []);
-    eq("T-pano.6 a trail wholly out of view or without a name gets no text", hid.length, 0);
-    const timber = TM.panoLabels([line(0, "Glades", [100, 500], [700, 560], 1)], []);
-    eq("T-pano.6b a visible trail in timber (no open stretch): flat beside a visible point", [timber.length, timber[0].angle], [1, 0]);
-    const both = TM.panoLabels([line(0, "Meadow", [100, 500], [700, 560], 3), line(1, "Summit Express", [300, 800], [400, 200], 1)], []);
-    eq("T-pano.7 lifts first, flat, off the line", [both.map((k) => k.kind), both[0].angle,
-      Math.abs((both[0].x - 300) * -600 - (both[0].y - 800) * 100) / Math.hypot(100, 600) > both[0].h / 2], [["lift", "trail"], 0, true]);
-    const zone = TM.panoCompassZone();
-    const corner = TM.panoLabels([line(0, "Top Traverse", [670, 30], [990, 34], 3)], [], [zone]);
-    eq("T-pano.8 no text on the compass corner (P3a; the view chips left the picture)", corner.length === 1 && corner.every((k) => TM.panoDiscs(k.x, k.y, k.w, k.h, k.angle).every((d) =>
-      Math.hypot(Math.max(zone.x, Math.min(d.x, zone.x + zone.w)) - d.x, Math.max(zone.y, Math.min(d.y, zone.y + zone.h)) - d.y) >= d.r)), true);
-    eq("T-pano.8b the compass turns by minus the view azimuth, within -180 .. 180", [0, 90, 270, -30, 180, NaN].map(TM.compassTurn),
-      [0, -90, 90, 30, -180, 0]);
-    // P3a (T347): a trail name keeps off a visible lift line when a clean spot exists (the lift line stays visible)
-    const crossed = TM.panoLabels([line(0, "Long Meadow", [100, 500], [900, 500], 3), line(1, "", [500, 300], [500, 700], 1)], []);
-    const tn = crossed.find((k) => k.kind === "trail");
-    eq("T-pano.8c a trail name clears a crossing lift line", [!!tn, !!tn && TM.panoDiscs(tn.x, tn.y, tn.w, tn.h, tn.angle).every((d) =>
-      Math.abs(d.x - 500) >= d.r || d.y + d.r < 300 || d.y - d.r > 700)], [true, true]);
-    const sp = TM.panoLabels([], [{ kind: 0, x: 500, y: 300, visible: true, chars: 14 }, { kind: 1, x: 300, y: 800, visible: true, chars: 12 },
-      { kind: 0, x: 600, y: 300, visible: false, chars: 14 }]);
-    eq("T-pano.9 elevations: the summit's above its point, the base's below, a hidden point none",
-      [sp.map((k) => k.i), sp[0].y < 300, sp[1].y > 800], [[0, 1], true, true]);
-    // T353a: the elevations are placed first, the summit and the peaks in an above-only fan, the base below, a peak or the lowest point as a height alone
-    {
-      const pk = TM.panoLabels([line(0, "Upper Meadow", [100, 300], [700, 300], 3)],
-        [{ kind: 0, x: 500, y: 300, visible: true, chars: 15 }, { kind: 1, x: 300, y: 800, visible: true, chars: 13 }, { kind: 2, x: 800, y: 400, visible: true, chars: 8 },
-          { kind: 3, x: 150, y: 900, visible: true, chars: 8 }]);
-      const spotsOut = pk.filter((k) => k.kind === "spot");
-      eq("T-pano.9b the elevations come first in the placement order, the summit and the peak sit above their points, the base below",
-        [pk.slice(0, 4).every((k) => k.kind === "spot"), spotsOut.map((k) => k.i), spotsOut[0].y + spotsOut[0].h / 2 <= 300, spotsOut[2].y + spotsOut[2].h / 2 <= 400, spotsOut[1].y - spotsOut[1].h / 2 >= 800],
-        [true, [0, 1, 2, 3], true, true, true]);
-      // a trail line over the summit's straight-above spot: the label moves aside, never over the line (PT-18)
-      const over = TM.panoLabels([line(0, "Ridge", [380, 262], [620, 262], 3)], [{ kind: 0, x: 500, y: 300, visible: true, chars: 15 }]);
-      const sp = over.find((k) => k.kind === "spot");
-      eq("T-pano.9c an elevation label never covers a trail's painted line: the line at y 262 across the summit's straight-above spot pushes the label off it",
-        [!!sp, !!sp && !TM.segmentHitsBox(380, 262, 620, 262, sp.x, sp.y, sp.w / 2, sp.h / 2, 0)], [true, true]);
-    }
-    const crowd = TM.panoLabels([line(0, "Upper Meadow", [100, 500], [700, 520], 3), line(0, "Lower Meadow", [100, 505], [700, 525], 3)], []);
-    const overlap = crowd.length === 2 && TM.panoDiscs(crowd[0].x, crowd[0].y, crowd[0].w, crowd[0].h, crowd[0].angle).some((d) =>
-      TM.panoDiscs(crowd[1].x, crowd[1].y, crowd[1].w, crowd[1].h, crowd[1].angle).some((e) => Math.hypot(d.x - e.x, d.y - e.y) < d.r + e.r));
-    eq("T-pano.10 two names never overlap", [crowd.length, overlap], [2, false]);
-    // Falcon Plunge (item 9, PanoramaBatch PT-17 / PT-18 on the panel): a name box never covers another trail's painted line, and the
-    // line nearest its mark (the box's left end) is its own trail
-    const segOf = (l) => { const o = []; for (let k = 0; k + 1 < l.pts.length / 3; k++) o.push([l.pts[3 * k], l.pts[3 * k + 1], l.pts[3 * k + 3], l.pts[3 * k + 4]]); return o; };
-    const dist = (px, py, [ax, ay, bx, by]) => { const dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy))); return Math.hypot(px - ax - t * dx, py - ay - t * dy); };
-    const trailRule = (ls, placed) => {
-      let covers = 0, wrong = 0;
-      for (const k of placed.filter((p) => p.kind === "trail")) {
-        const a = (k.angle * Math.PI) / 180, lead = (TM.PANO_PAD_REM + TM.PANO_MARK_REM / 2) / TM.PANO_REM_PER_U;
-        const mx = k.x + Math.cos(a) * (-k.w / 2 + lead), my = k.y + Math.sin(a) * (-k.w / 2 + lead);
-        let own = Infinity, other = Infinity;
-        ls.forEach((l, i) => { if (l.kind !== 0) return; for (const sg of segOf(l)) {
-          if (i === k.i) own = Math.min(own, dist(mx, my, sg));
-          else { if (TM.segmentHitsBox(sg[0], sg[1], sg[2], sg[3], k.x, k.y, k.w / 2, k.h / 2, k.angle)) covers++; other = Math.min(other, dist(mx, my, sg)); } } });
-        if (k.ax === undefined && other < own) wrong++;
-      }
-      return [covers, wrong];
-    };
-    const flcA = [line(0, "Falcon Plunge", [100, 500], [700, 500], 3), line(0, "Neighbor Blue", [100, 524], [700, 524], 3)];
-    const flcPA = TM.panoLabels(flcA, []);
-    eq("T-pano.10b a name beside a close neighbor goes to the side that clears it (PT-17, PT-18)",
-      [flcPA.filter((k) => k.i === 0).length, flcPA.find((k) => k.i === 0).y < 500, trailRule(flcA, flcPA)], [1, true, [0, 0]]);
-    const flcB = [line(0, "Falcon Plunge", [0, 500], [1000, 500], 3), line(0, "Upper Blue", [0, 486], [1000, 486], 3), line(0, "Lower Blue", [0, 514], [1000, 514], 3)];
-    const flcPB = TM.panoLabels(flcB, []);
-    const call = flcPB.find((k) => k.i === 0);
-    const leaderRule = (ls, k) => {
-      const a = k.ax, b = k.ay, ex = Math.max(k.x - k.w / 2, Math.min(a, k.x + k.w / 2)), ey = Math.max(k.y - k.h / 2, Math.min(b, k.y + k.h / 2));
-      let cross = 0;
-      ls.forEach((l, i) => { if (l.kind !== 0 || i === k.i) return; for (const sg of segOf(l)) {
-        const d = (ex - a) * (sg[3] - sg[1]) - (ey - b) * (sg[2] - sg[0]); if (Math.abs(d) < 1e-9) continue;
-        const t = ((sg[0] - a) * (sg[3] - sg[1]) - (sg[1] - b) * (sg[2] - sg[0])) / d, u = ((sg[0] - a) * (ey - b) - (sg[1] - b) * (ex - a)) / d;
-        if (t >= 0 && t <= 1 && u >= 0 && u <= 1) cross++; } });
-      return [Math.hypot(a - ex, b - ey) <= TM.PANO_LEADER_MAX_H * k.h + 0.01, cross <= TM.PANO_LEADER_MAX_CROSS];
-    };
-    eq("T-pano.10c no spot beside the line between two close neighbors: a callout (a leader to its own line, a box over no neighbor's line, a short leader crossing at most one line)",
-      [!!call, !!call && call.ax !== undefined, trailRule(flcB, flcPB), !!call && leaderRule(flcB, call)], [true, true, [0, 0], [true, true]]);
-    // the C# overlay constants (PanoramaPasses) equal the binding's (read from the source, so the two cannot drift)
-    const passes = fs.readFileSync(path.join(csDir, "Systems", "PanoramaPasses.cs"), "utf8");
-    const csInt = (name) => { const m = passes.match(new RegExp("\\b" + name + "\\s*=\\s*([0-9]+)[,;]")); return m ? Number(m[1]) : null; };
-    eq("T-pano.11 line kinds, spot kinds and flags equal C# PanoramaPasses",
-      [csInt("LineTrail"), csInt("LineLift"), csInt("SpotSummit"), csInt("SpotBase"), csInt("SpotPeak"), csInt("SpotLow"), csInt("FlagVisible"), csInt("FlagOpen")],
-      [BIND.TRAIL_MAP_PANO_LINE.Trail, BIND.TRAIL_MAP_PANO_LINE.Lift, BIND.TRAIL_MAP_PANO_SPOT.Summit, BIND.TRAIL_MAP_PANO_SPOT.Base, BIND.TRAIL_MAP_PANO_SPOT.Peak, BIND.TRAIL_MAP_PANO_SPOT.Low,
-        TM.PANO_VISIBLE, TM.PANO_OPEN]);
     // 1.1 T346 (contract 81): Save as picture. The note per export state, and the C# constants equal the binding's (read from the source).
     const X = BIND.TRAIL_MAP_EXPORT, XF = BIND.TRAIL_MAP_EXPORT_FAIL;
     eq("T-export.1 the note: none, saving, saved with a name (none without), the folder or any other failure",
@@ -3172,104 +3009,7 @@ function run(srcDir) {
         xInt("ExportSizeScreen"), xInt("ExportSizePoster")],
       [X.Idle, X.Saving, X.Saved, X.Failed, XF.Folder, XF.Other, BIND.TRAIL_MAP_EXPORT_SIZE.Screen, BIND.TRAIL_MAP_EXPORT_SIZE.Poster]);
     const remOf = (block) => { const m = scssClean.match(new RegExp("\\n\\." + block + "\\s*\\{[^}]*font-size:\\s*([0-9.]+)rem")); return m ? Number(m[1]) : null; };
-    eq("T-pano.12 the lettering sizes in the CSS equal the placer's (names, lift names, elevations)",
-      [remOf("panoName"), remOf("panoLift"), remOf("panoSpot")], [TM.PANO_NAME_REM, TM.PANO_LIFT_REM, TM.PANO_SPOT_REM]);
 
-    // T-pano.13..19 (T352d, contract 84): names along their line, road names, highway tags, callouts off the village's buildings
-    const glyphAbs = (k, g) => { const a = (k.angle * Math.PI) / 180, dx = g.x - k.w / 2, dy = g.y - k.h / 2;
-      return [k.x + dx * Math.cos(a) - dy * Math.sin(a), k.y + dx * Math.sin(a) + dy * Math.cos(a)]; };
-    const arc = (kind, name, cx, cy, r, a0, a1, flags, n = 41, band) => ({ kind, name, band,
-      pts: tri(Array.from({ length: n }, (_, i) => { const a = ((a0 + ((a1 - a0) * i) / (n - 1)) * Math.PI) / 180; return [cx + r * Math.cos(a), cy + r * Math.sin(a)]; }), flags) });
-    const bend = [arc(0, "Falcon Ridge Traverse", 500, 900, 400, -150, -30, 3), arc(0, "", 500, 900, 360, -160, -20, 3), arc(0, "", 500, 900, 440, -160, -20, 3)];
-    const bendP = TM.panoLabels(bend, []);
-    const fr = bendP.find((k) => k.i === 0);
-    const nearOther = (k, ls) => Math.min(...k.glyphs.map((g) => { const [x, y] = glyphAbs(k, g); let best = Infinity;
-      ls.forEach((l, i) => { if (l.kind !== 0 || i === k.i) return; for (const sg of segOf(l)) best = Math.min(best, dist(x, y, sg)); }); return best; }));
-    const ownDist = (k, ls, p) => Math.min(...segOf(ls[k.i]).map((sg) => dist(p[0], p[1], sg)));
-    eq("T-pano.13 a bent trail between close neighbors, no straight or flat spot: its name along its own line glyph by glyph, beside it, off the neighbors, the mark nearest its own line",
-      [!!fr && !!fr.glyphs, !!fr && fr.glyphs && fr.glyphs.map((g) => g.c).join(""), !!fr && !!fr.glyphs && fr.glyphs.every((g) => ownDist(fr, bend, glyphAbs(fr, g)) < fr.h),
-        !!fr && !!fr.glyphs && nearOther(fr, bend) > fr.h * 0.4, !!fr && !!fr.mark && (() => { const m = glyphAbs(fr, fr.mark); let other = Infinity;
-          bend.forEach((l, i) => { if (i !== 0) for (const sg of segOf(l)) other = Math.min(other, dist(m[0], m[1], sg)); }); return ownDist(fr, bend, m) <= other; })()],
-      [true, "Falcon Ridge Traverse", true, true, true]);
-    const roads = [line(0, "Meadow", [100, 300], [700, 320], 3), { ...line(2, "Route 9", [50, 860], [950, 880], 3), band: TM.PANO_ROAD_HIGHWAY },
-      { ...line(2, "Valley Road", [50, 700], [950, 760], 1), band: 1 }];
-    const roadP = TM.panoLabels(roads, [], [], [], 3);   // T356: three names (the poster cap), so the highway and the major road both show
-    const tag = roadP.find((k) => k.kind === "tag"), vr = roadP.find((k) => k.kind === "road");
-    eq("T-pano.14 a highway's name in a flat tag centered on its road", [!!tag, !!tag && tag.angle, !!tag && Math.abs(tag.y - (860 + ((tag.x - 50) * 20) / 900)) < 1.5], [true, 0, true]);
-    eq("T-pano.15 another road's name in capitals along its road, beside it", [!!vr && vr.glyphs.map((g) => g.c).join(""), !!vr && vr.glyphs.every((g) => ownDist(vr, roads, glyphAbs(vr, g)) < vr.h)],
-      ["VALLEY ROAD", true]);
-    eq("T-pano.16 road names come last, after every resort name", roadP.findIndex((k) => k.kind === "road" || k.kind === "tag") > roadP.findIndex((k) => k.kind === "trail"), true);
-    const twin = TM.panoLabels([{ ...line(2, "Valley Road", [50, 700], [450, 720], 1), band: 1 }, { ...line(2, "Valley Road", [550, 720], [950, 760], 1), band: 1 }], [], [], [], 3);
-    eq("T-pano.16b a road in two lines is named once", twin.filter((k) => k.kind === "road").length, 1);
-    // a building box over the callout's first box: the callout moves off it (another box is free); with every box over buildings it still shows
-    const callBox = { kind: 3, name: "", pts: tri([[call.x - call.w / 2, call.y - call.h / 2], [call.x + call.w / 2, call.y - call.h / 2],
-      [call.x + call.w / 2, call.y + call.h / 2], [call.x - call.w / 2, call.y + call.h / 2]], 1) };
-    const moved = TM.panoLabels([...flcB, callBox], []).find((k) => k.i === 0);
-    const onBox = (k, b) => k.x + k.w / 2 > b.pts[0] && k.x - k.w / 2 < b.pts[6] && k.y + k.h / 2 > b.pts[1] && k.y - k.h / 2 < b.pts[7];
-    const village = { kind: 3, name: "", pts: tri([[0, 0], [1000, 0], [1000, 1000], [0, 1000]], 1) };
-    const forced = TM.panoLabels([...flcB, village], []).find((k) => k.i === 0);
-    eq("T-pano.17 a callout keeps off the village's buildings when another box is free, and still shows when none is",
-      [!!moved && moved.ax !== undefined, !!moved && !onBox(moved, callBox), !!forced && forced.ax !== undefined], [true, true, true]);
-    const roadsCs = fs.readFileSync(path.join(csDir, "Systems", "PanoramaRoads.cs"), "utf8"), paintCs = fs.readFileSync(path.join(csDir, "Systems", "PosterPaint.cs"), "utf8");
-    const num = (src, name) => { const m = src.match(new RegExp("\\b" + name + "\\s*=\\s*([0-9.]+)f?[,;]")); return m ? Number(m[1]) : null; };
-    eq("T-pano.18 the road line kinds, road kinds and path limits equal C# (PanoramaPasses, PanoramaRoads, PosterPaint)",
-      [csInt("LineRoad"), csInt("LineBox"), num(roadsCs, "KindSmall"), num(roadsCs, "KindMajor"), num(roadsCs, "KindHighway"), num(roadsCs, "KindAccess"),
-        num(paintCs, "PathStepTurn"), num(paintCs, "PathTotalTurn"), num(paintCs, "PathMaxAngle"), num(roadsCs, "SketchTrackEm")],
-      [BIND.TRAIL_MAP_PANO_LINE.Road, BIND.TRAIL_MAP_PANO_LINE.Box, BIND.TRAIL_MAP_ROAD_KIND.Small, BIND.TRAIL_MAP_ROAD_KIND.Major, BIND.TRAIL_MAP_ROAD_KIND.Highway,
-        BIND.TRAIL_MAP_ROAD_KIND.Access, TM.PANO_PATH_STEP_TURN, TM.PANO_PATH_TOTAL_TURN, TM.PANO_PATH_MAX_ANGLE, TM.PANO_ROAD_TRACK_EM]);
-    // T356: a painted map names few roads. Slot 7 Corwen: interchange ramps named "X Highway" (highway class) around the base village
-    const hw = (name, a, b, flags = 3) => ({ ...line(2, name, a, b, flags), band: TM.PANO_ROAD_HIGHWAY });   // T356 fix round: open (a clear run)
-    const few = [{ ...line(2, "Lafayette Street", [100, 560], [900, 600], 1), band: TM.PANO_ROAD_ACCESS },
-      hw("Park Highway", [50, 900], [400, 920]), hw("Sycamore Highway", [500, 900], [950, 930]), hw("Franklin Highway", [50, 200], [950, 260]),
-      { ...line(2, "Umber Avenue", [50, 400], [950, 420], 1), band: 1 }, { ...line(2, "Small Lane", [50, 800], [950, 800], 1), band: 0 }];
-    const fewP = TM.panoLabels(few, []), fewL = TM.panoLabels(few, [], [], [], TM.PANO_ROAD_NAMES_LARGE);
-    const roadNames = (ps) => ps.filter((k) => k.kind === "road" || k.kind === "tag").map((k) => few[k.i].name);
-    eq("T-pano.20 the panel names the access road only, one more at 2160 (the longest highway first), one tag at most, never a small road; no access road: no name at 1080",
-      [roadNames(fewP), roadNames(fewL), TM.panoRankRoads(few).map((r) => r.key), TM.panoLabels(few.slice(1), []).filter((k) => k.kind === "road" || k.kind === "tag").length],
-      [["Lafayette Street"], ["Lafayette Street", "Franklin Highway"],
-        ["3|Lafayette Street", "2|Franklin Highway", "2|Sycamore Highway", "2|Park Highway", "1|Umber Avenue"], 0]);
-    // the base village: building boxes around the base spot; a highway through it gets no tag inside the cluster, the access road's name may
-    const bbox = (x, y, s2) => ({ kind: 3, name: "", pts: tri([[x - s2, y - s2], [x + s2, y - s2], [x + s2, y + s2], [x - s2, y + s2]], 1) });
-    const vill = [bbox(480, 480, 8), bbox(510, 470, 8), bbox(530, 500, 6), bbox(700, 700, 8)];
-    const cl = TM.panoBaseCluster(vill, 500, 490);
-    const thru = [hw("Franklin Highway", [380, 490], [620, 490]), ...vill];
-    const thruP = TM.panoLabels(thru, [], [], [], TM.PANO_ROAD_NAMES_LARGE).filter((k) => k.kind === "tag");
-    const inCl = (k) => !!cl && k.x + k.w / 2 > cl[0] && k.x - k.w / 2 < cl[2] && k.y + k.h / 2 > cl[1] && k.y - k.h / 2 < cl[3];
-    eq("T-pano.21 the base cluster: the near boxes grown and padded, the far box out; no highway tag inside it",
-      [cl, thruP.some(inCl), TM.panoBaseCluster(vill, 100, 100)], [[468, 458, 540, 510], false, null]);
-    eq("T-pano.22 the road name caps and the cluster rule equal C# (PanoramaRoads)",
-      [num(roadsCs, "NamesPanel"), num(roadsCs, "NamesPanelLarge"), num(roadsCs, "TagsMax"), num(roadsCs, "ClusterSeedU"), num(roadsCs, "ClusterGapU"), num(roadsCs, "ClusterPadU")],
-      [TM.PANO_ROAD_NAMES, TM.PANO_ROAD_NAMES_LARGE, TM.PANO_ROAD_TAGS_MAX, TM.PANO_CLUSTER_SEED_U, TM.PANO_CLUSTER_GAP_U, TM.PANO_CLUSTER_PAD_U]);
-    // T356 fix round (critique M6): a highway tag needs a clear run (visible, open) of PANO_TAG_RUN_U; in timber (visible only) no tag
-    const woods = TM.panoLabels([hw("Franklin Highway", [50, 300], [950, 320], 1)], [], [], [], TM.PANO_ROAD_NAMES_LARGE).filter((k) => k.kind === "tag").length;
-    const open = TM.panoLabels([hw("Franklin Highway", [50, 300], [950, 320])], [], [], [], TM.PANO_ROAD_NAMES_LARGE).filter((k) => k.kind === "tag").length;
-    const runPts = [0, 0, 3, 30, 0, 3, 60, 0, 1, 90, 0, 3];
-    eq("T-pano.23 a highway tag needs a clear run of its road (panoClearRun); none in timber",
-      [woods, open, TM.panoClearRun(runPts, 0), TM.panoClearRun(runPts, 1), TM.panoClearRun(runPts, 2), TM.panoClearRun(runPts, 3)], [0, 1, 30, 30, 0, 0]);
-    // T356 fix round (critique open call 1): an access road too short for its name along it: the name straight beside it, off the road
-    const shortAcc = { ...line(2, "Lafayette Street", [480, 500], [520, 498], 1), band: TM.PANO_ROAD_ACCESS };
-    const plainP = TM.panoLabels([shortAcc], [], [], [], TM.PANO_ROAD_NAMES).filter((k) => k.kind === "road");
-    const pl = plainP[0];
-    eq("T-pano.24 a short access road's plain label: straight, in capitals, beside the road and off it",
-      [plainP.length, !!pl && pl.angle, !!pl && pl.glyphs.every((g) => g.angle === 0), !!pl && pl.glyphs.map((g) => g.c).join(""),
-        !!pl && !(pl.y - pl.h / 2 < 500 && pl.y + pl.h / 2 > 498 && pl.x - pl.w / 2 < 520 && pl.x + pl.w / 2 > 480), !!pl && Math.abs(pl.y - 499) < pl.h * 2.5],
-      [1, 0, true, "LAFAYETTE STREET", true, true]);
-    eq("T-pano.25 the tag run and the plain label's rings and shifts equal C# (PanoramaRoads TagRunU, PosterPaint PlainRings, PlainShifts, PlainShiftH)",
-      [num(roadsCs, "TagRunU"), num(paintCs, "PlainRings"), num(paintCs, "PlainShifts"), num(paintCs, "PlainShiftH")],
-      [TM.PANO_TAG_RUN_U, TM.PANO_PLAIN_RINGS, TM.PANO_PLAIN_SHIFTS, TM.PANO_PLAIN_SHIFT_H]);
-    // r14 (test slot 8: Lafayette Street unnamed): a roof beside the road's two ends no longer drops the plain label; it slides along the road
-    {
-      const road = { ...line(2, "Lafayette Street", [500, 440], [500, 560], 1, 2), band: TM.PANO_ROAD_ACCESS };
-      const bx = (x0, y0, x1, y1, idx) => ({ kind: 3, name: "", index: idx, pts: [x0, y0, 3, x1, y0, 3, x1, y1, 3, x0, y1, 3] });
-      // a roof wall on the left side the whole way; on the right a roof at each end and an 80 unit gap in the middle (no vertex there)
-      const left = bx(150, 200, 495, 800, 1);
-      const gap = [left, bx(505, 200, 800, 460, 2), bx(505, 540, 800, 800, 3)];
-      const shut = [left, bx(505, 200, 800, 800, 2)];
-      const some = TM.panoLabels([road, ...gap], [], [], [], TM.PANO_ROAD_NAMES).filter((k) => k.kind === "road");
-      const none = TM.panoLabels([road, ...shut], [], [], [], TM.PANO_ROAD_NAMES).filter((k) => k.kind === "road");
-      eq("T-pano.26 the plain label slides along the road into a gap between roofs no vertex touches (a shut wall: dropped)",
-        [some.length, !!some[0] && Math.abs(some[0].y - 500) <= 25, none.length], [1, true, 0]);
-    }
     eq("T-pano.19 the glyph and tag sizes in the CSS equal the placer's (a trail name along its line, a road name, a highway tag)",
       [remOf("panoGlyphTrail"), remOf("panoGlyphRoad"), remOf("panoTag")], [TM.PANO_NAME_REM, TM.PANO_ROAD_REM, TM.PANO_TAG_REM]);
   }
@@ -3735,9 +3475,9 @@ function run(srcDir) {
       [seatsTsx.includes("seatBarParts(r.inside, r.seats)"), seatsTsx.includes("HUB_FMT.seatsOf"), /opacity/.test(seatsTsx), bldTsx.includes("hubTriggers.focusBuilding(r.building)")],
       [true, true, false, true]);
     const seatsCs = fs.readFileSync(path.join(csDir, "Systems", "SeatRules.cs"), "utf8");
-    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88; r15 hazfix: 89; T355c: 90; T352f: 91; r23 hub: 92; r25 hubbuild: 93; r29 objectactions: 94; r30 buildings: 95; r65 liftfeed: 96; r70 fixes: 97; r112 picking: 98; r113 drawconfirm: 99; r114 signs: 100; r143 people in line: 101; r152 season hold: 102; r154 lodge season: 103; r206 loose ends: 104; r228 park wait: 105; r229 night hours: 106; r247 cat track mode: 107; r254 open season + r257 lodge jobs + r255 trail tool checks: 108; r264 base areas: 109; r268 connect refused: 110)",
+    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88; r15 hazfix: 89; T355c: 90; T352f: 91; r23 hub: 92; r25 hubbuild: 93; r29 objectactions: 94; r30 buildings: 95; r65 liftfeed: 96; r70 fixes: 97; r112 picking: 98; r113 drawconfirm: 99; r114 signs: 100; r143 people in line: 101; r152 season hold: 102; r154 lodge season: 103; r206 loose ends: 104; r228 park wait: 105; r229 night hours: 106; r247 cat track mode: 107; r254 open season + r257 lodge jobs + r255 trail tool checks: 108; r264 base areas: 109; r268 connect refused: 110; trail map areas: 111)",
       [/MonthFrames = 262144\.0/.test(seatsCs), BIND.HUB_CONTRACT, new RegExp("HubContract = " + BIND.HUB_CONTRACT + ";").test(fs.readFileSync(path.join(csDir, "Systems", "SkiResortHubUISystem.cs"), "utf8"))],
-      [true, 110, true]);
+      [true, 111, true]);
     // 1.1 T351b: the harness scenarios of the lunch break: a roadless linked row, a roadless unlinked row, the break off (header tip), the Today row
     const lunchSc = (n) => sc["Ash Flat (runs, lifts, problems), " + n];
     eq("T-seats.15 harness (T351b): roadless linked and roadless unlinked rows exist in the scenarios; the lunch off scenario turns every row off and has no lunches",
@@ -3831,8 +3571,6 @@ function run(srcDir) {
       [ft(s1), ft(b1), ft(v1), TM.frameVerticalM(907.4, 536.6, false), TM.frameVerticalM(-1, 3, true), TM.frameVerticalM(500, 600, false),
         TM.frameFacts({ runs: 11, liftRows: 3, verticalM: 372.8 }, 5, s1, b1, true).verticalM === v1, TM.FEET_PER_METER],
       [2976, 1761, 1215, 370, -1, -1, true, 3.28084]);
-    eq("T-slot3.4 the picture's Summit and Base labels print the frame's numbers (the spot's own m only when the frame has none)",
-      [mapTsx.includes("numArg(ff.summitM >= 0 ? ff.summitM : p.m, Unit.Height)"), mapTsx.includes("numArg(ff.baseM >= 0 ? ff.baseM : p.m, Unit.Height)")], [true, true]);
     // C#: one definition (ResortStats.SummitM / BaseM from RunHi / RunLo, the pair behind ResortRow.verticalM), the binding writes it unrounded,
     // the poster band's Trails, Lifts and Vertical cells read the hub's row
     const statsCs = rdCs("SkiResortStatsSystem.cs"), mapCs = rdCs("SkiResortHubUISystem.TrailMap.cs"), expCs = rdCs("SkiResortHubUISystem.TrailMapExport.cs");
@@ -3851,9 +3589,9 @@ function run(srcDir) {
       eq("T353b.1 PushTrailMap's signature holds the grading scheme, the unit setting, the places scan and the parking groups (slot 6)",
         [sigCall.includes("(int)DisplayState.Scheme"), sigCall.includes("DisplayState.Packed"), sigCall.includes("PlacesRevisionForMap"), sigCall.includes("ParkingRevisionForMap"),
           placesCs.includes("h = MixInt(h, scheme);") && placesCs.includes("h = MixInt(h, units);")], [true, true, true, true, true]);
-      eq("T353b.2 C# writes places, panoPlaces, lotSpaces and streetSpaces every time (one shape), the fallback has them",
-        ["places", "panoPlaces", "lotSpaces", "streetSpaces"].map((k) => mapCs.includes('writer.PropertyName("' + k + '");') && k in BIND.FALLBACK.trailMap),
-        [true, true, true, true]);
+      eq("T353b.2 C# writes places, the painted view's fields, lotSpaces and streetSpaces every time (one shape), the fallback has them",
+        ["places", "panoAreas", "panoNames", "panoBusy", "panoArea", "panoWanted", "panoMask", "panoCanEdit", "panoEdited", "exportList", "lotSpaces", "streetSpaces"].map((k) => mapCs.includes('writer.PropertyName("' + k + '");') && k in BIND.FALLBACK.trailMap),
+        Array(12).fill(true));
       const rowFields = (hubPlacesCs.match(/TypeBegin\("SkiResortMod\.TrailMapPlace"\);([\s\S]*?)TypeEnd/) || ["", ""])[1].match(/PropertyName\("(\w+)"\)/g) || [];
       eq("T353b.3 TrailMapPlace: C# writes exactly the TS fields in order (x, y, facts, spaces, members, kind, rank)",
         rowFields.map((p) => p.slice(14, -2)), ["x", "y", "facts", "spaces", "members", "kind", "rank"]);
@@ -3862,9 +3600,6 @@ function run(srcDir) {
         [Object.entries(BIND.TRAIL_MAP_FACT).every(([k, v]) => csConst("Fact" + k) === v),
           Object.entries(BIND.TRAIL_MAP_PLACE_KIND).every(([k, v]) => csConst("Kind" + k) === v),
           Object.entries(BIND.TRAIL_MAP_PLACE_RANK).every(([k, v]) => csConst("Rank" + k) === v)], [true, true, true]);
-      const panelRem = (placesCs.match(/PanelPictoRem = (\d+(?:\.\d+)?)f/) || [])[1];
-      eq("T353b.5 the panel's merge radius follows the drawn badge: C# PanoramaPlaces.PanelPictoRem equals trailMapRules PICTO_PANEL_REM (r11 batch 3)",
-        [panelRem !== undefined ? +panelRem : null], [TM.PICTO_PANEL_REM]);
     }
     // the picture's side: the panel fits the screen at every text scale 1.0 .. 1.5 at 1080 and 2160 (the screen height in rem; the harness measures the real
     // values at 1080, 1440 and 2160, here the formula's bounds)
@@ -3918,11 +3653,11 @@ function run(srcDir) {
     for (const view of [700, 800, 900, 1080, 1440]) for (const f of [1.1, 1.25, 1.5]) for (const ly of [{ legendRows: 5, moreLines: 2 }, { legendRows: 4, moreLines: 0 }]) {
       if (!TM.mapSideBySide(view, f, L3, ly)) continue;
       sbsOn++;
-      const need = TM.mapSbsHeightRem(f, ly, true) + TM.mapHeaderRem(f) + TM.MAP_PANEL_MARGIN_REM;
+      const need = TM.mapSbsHeightRem(f, ly, false) + TM.mapHeaderRem(f) + TM.MAP_PANEL_MARGIN_REM;
       if (need > view + 1 || TM.mapSbsHeightRem(f, ly, false) > TM.mapSbsHeightRem(f, ly, true)) sbsBad.push([view, f, ly.legendRows, Math.round(need)]);
     }
     const sbsFits = sbsBad.length === 0 && sbsOn > 0;
-    eq("T-r10.3 side by side: the taller column plus the header fits the panel cap at every screen and text scale (with a note) " + JSON.stringify(sbsBad), [sbsFits, TM.MAP_COL_STAT_COLS, TM.mapColStatRows()], [true, 2, 4]);
+    eq("T-r10.3 side by side: the taller column plus the header fits the panel cap at every screen and text scale (the note is a plate on the picture) " + JSON.stringify(sbsBad), [sbsFits, TM.MAP_COL_STAT_COLS, TM.mapColStatRows()], [true, 2, 4]);
     eq("T-r10.4 TrailMap.tsx: two columns in one stack, the facts column keeps the Save as picture block, the note renders only with text, no fitText clip on the button",
       [mapTsx.includes("sbs && styles.mapStackSbs"), mapTsx.includes("styles.mapExportBlock") && mapTsx.includes("mapSbsPlace(tscale, lay)"), mapTsx.includes("if (!can || !exportNoteVisible(note, oldKey === key ? EXPORT_NOTE_MS : 0)) return null;"),
         !/styles.mapExportButton, styles.fitText/.test(mapTsx), mapTsx.includes("mapSideBySide(viewRem, tscale")], [true, true, true, true, true]);
@@ -3933,7 +3668,7 @@ function run(srcDir) {
         const pl = TM.mapSbsPlace(f, ly);
         const more = TM.mapSbsMoreParts(ly), exp = TM.mapSbsExportParts(false);
         const col = (right) => {
-          let l = TM.mapSbsPicParts(), r = TM.mapSbsFactsParts(ly);
+          let l = TM.mapSbsPicParts(ly), r = TM.mapSbsFactsParts(ly);
           if (pl.moreRight) r = TM.partsAdd(r, more); else l = TM.partsAdd(l, more);
           if (pl.exportRight) r = TM.partsAdd(r, exp); else l = TM.partsAdd(l, exp);
           return TM.partsRem(right ? r : l, f);
@@ -3942,7 +3677,7 @@ function run(srcDir) {
         // no other pairing is closer (by more than the 0.5 rem tolerance)
         const rowR = TM.xsFontRem(f) * TM.MAP_SBS_ROW_EM;
         const all = [[false, true], [true, true], [false, false], [true, false]].filter(([er, mr]) => ly.moreLines > 0 || mr).map(([er, mr]) => {
-          let l = TM.mapSbsPicParts(), r = TM.mapSbsFactsParts(ly);
+          let l = TM.mapSbsPicParts(ly), r = TM.mapSbsFactsParts(ly);
           if (mr) r = TM.partsAdd(r, more); else l = TM.partsAdd(l, more);
           if (er) r = TM.partsAdd(r, exp); else l = TM.partsAdd(l, exp);
           return TM.partsRem(r, f) - TM.partsRem(l, f);
@@ -3963,7 +3698,7 @@ function run(srcDir) {
         const row = TM.xsFontRem(f) * TM.MAP_SBS_ROW_EM;
         const more = TM.mapSbsMoreParts(ly), exp = TM.mapSbsExportParts(false);
         const over = (er, mr) => {
-          let l = TM.mapSbsPicParts(), r = TM.mapSbsFactsParts(ly);
+          let l = TM.mapSbsPicParts(ly), r = TM.mapSbsFactsParts(ly);
           if (mr) r = TM.partsAdd(r, more); else l = TM.partsAdd(l, more);
           if (er) r = TM.partsAdd(r, exp); else l = TM.partsAdd(l, exp);
           return TM.partsRem(r, f) - TM.partsRem(l, f);
@@ -4054,8 +3789,8 @@ function run(srcDir) {
       [same, TM.pictoStarts().length, TM.PICTO_SHAPES[TM.PICTO_SHAPES.length - 1]], [true, 11, 0]);
     const csNum = (name) => { const m = csP.match(new RegExp("\\b" + name + "\\s*=\\s*([0-9.]+)f?")); return m ? Number(m[1]) : NaN; };
     eq("T-picto.2 PICTO-twin: the shares and the caps match C# Pictos",
-      [csNum("GapShare"), csNum("CornerShare"), csNum("GlyphShare"), csNum("KeylineShare"), csNum("OffsetShare"), csNum("RingShare"), csNum("LeaderShare"), csNum("RowMax"), csNum("PanelRows"), csNum("PanelLots"), csNum("PlanRows"), csNum("PlanLots")],
-      [TM.PICTO_GAP_SHARE, TM.PICTO_CORNER_SHARE, TM.PICTO_GLYPH_SHARE, TM.PICTO_KEYLINE_SHARE, TM.PICTO_OFFSET_SHARE, TM.PICTO_RING_SHARE, TM.PICTO_LEADER_SHARE, TM.PICTO_ROW_MAX, TM.PICTO_PANEL_ROWS, TM.PICTO_PANEL_LOTS, TM.PICTO_PLAN_ROWS, TM.PICTO_PLAN_LOTS]);
+      [csNum("GapShare"), csNum("CornerShare"), csNum("GlyphShare"), csNum("KeylineShare"), csNum("OffsetShare"), csNum("RingShare"), csNum("LeaderShare"), csNum("RowMax"), csNum("PlanRows"), csNum("PlanLots")],
+      [TM.PICTO_GAP_SHARE, TM.PICTO_CORNER_SHARE, TM.PICTO_GLYPH_SHARE, TM.PICTO_KEYLINE_SHARE, TM.PICTO_OFFSET_SHARE, TM.PICTO_RING_SHARE, TM.PICTO_LEADER_SHARE, TM.PICTO_ROW_MAX, TM.PICTO_PLAN_ROWS, TM.PICTO_PLAN_LOTS]);
     const rgb = (src, name) => { const m = src.match(new RegExp(name + "\\s*=\\s*new float3\\((\\d+),\\s*(\\d+),\\s*(\\d+)")); return m ? `rgb(${m[1]},${m[2]},${m[3]})` : "?"; };
     eq("T-picto.3 PICTO-twin: the badge colors match C# (ink, first aid green, parking and medical blue); first aid is never red",
       [rgb(csP, "Ink"), rgb(csP, "Aid"), rgb(csP, "Blue"), TM.pictoBg(TM.PICTO.FirstAid), TM.pictoBg(TM.PICTO.Parking), TM.pictoBg(TM.PICTO.Food)],
@@ -4096,9 +3831,9 @@ function run(srcDir) {
       [TM.EXPORT_NOTE_MS, TM.exportNoteVisible("saved", 9999), TM.exportNoteVisible("saved", 10000), TM.exportNoteVisible("fail", 20000), TM.exportNoteVisible("saving", 60000), TM.exportNoteVisible("", 0)],
       [10000, true, false, false, true, false]);
     const mapT = fs.readFileSync(path.join(srcDir, "hub", "TrailMap.tsx"), "utf8");
-    eq("T-picto.9 TrailMap.tsx: the note is a plate (ExportNote in the picture frame, noteOn false: the stack never grows), the panel and Plan draw badge rows, the legend names the shown glyphs",
-      [mapT.includes("const noteOn = false;"), /<ExportNote t=\{t\}/.test(mapT), mapT.includes("panoLabels(panoLines,") && mapT.includes("panoPlaces)"), mapT.includes("planBadges(planPlaces, boxes, lines)"), mapT.includes("pictoShown(panoView ? panoBadges : planBadgeRows)")],
-      [true, true, true, true, true]);
+    eq("T-picto.9 TrailMap.tsx: the note is a plate (ExportNote in the picture frame, noteOn false: the stack never grows), the Plan draws badge rows, the legend names the shown glyphs",
+      [mapT.includes("const noteOn = false;"), /<ExportNote t=\{t\}/.test(mapT), mapT.includes("planBadges(planPlaces, boxes, lines)"), mapT.includes("panoView ? pictoOfMask(numOf(map.panoMask)) : pictoShown(planBadgeRows)")],
+      [true, true, true, true]);
     const s = TM.PICTO_PLAN_U, csPaint = fs.readFileSync(path.join(csDir, "Systems", "PosterPaint.cs"), "utf8");
     // r11 batch 3: the poster tests the line between the row and its place's painted body (PB-side), not the anchor
     // r98: lineBetween (C# PosterPaint.LineBetween twin) directly: a line between the row and its place, none, one short of the line
@@ -4124,17 +3859,6 @@ function run(srcDir) {
     eq("T-picto.12 placeBadges with building boxes: the side test runs from the place's body (badgeBodyOf), so the row sits on the body's side",
       [body.y === 500 && body.h === s * 3, beside !== undefined && beside.y - beside.h / 2 > 500 + s * 0.3 && beside.lead === null],
       [true, true]);
-    // T356 fix round (critique H3, M2; C# PlaceBadges / PB-lotP, PB-lotbadge): a painted lot is a box line with an index below 0. The lot's own
-    // P row sits on the patch's middle, no leader; another row keeps off the patch as off a roof
-    const lotLine = { kind: 3, index: -5, name: "", pts: [440, 470, 1, 560, 470, 1, 560, 530, 1, 440, 530, 1] };
-    const pRow = { x: 500, y: 500, facts: TM.PICTO_FACT_PARKING, spaces: 120, members: 1, kind: 9, rank: 0 };
-    const sRow = { x: 500, y: 450, facts: 2, spaces: 0, members: 1, kind: 0, rank: 0 };
-    const lotP = TM.panoLabels([lotLine], [], [], [pRow, sRow]).filter((k) => k.kind === "badge");
-    const pB = lotP.find((k) => k.icons && k.icons.length === 1 && k.y > 470 && k.y < 530 && k.x > 440 && k.x < 560);
-    const others = lotP.filter((k) => k !== pB);
-    eq("T-picto.13 a P row on its painted lot (no leader); every other row off the lot",
-      [!!pB, !!pB && pB.lead === undefined, others.length, others.every((k) => !(k.x + k.w / 2 > 440 && k.x - k.w / 2 < 560 && k.y + k.h / 2 > 470 && k.y - k.h / 2 < 530))],
-      [true, true, 1, true]);
   }
 
   // TB r30 buildings (contract 95, DECISIONS 821): the Buildings view's pure rules (buildingRules.ts), the harness rows, and the source facts

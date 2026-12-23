@@ -640,7 +640,24 @@ namespace SkiResortMod.Systems
             writer.Write(PanoramaStateOf(ready));
             writer.PropertyName("panoAzDeg");   // the compass
             writer.Write(Fin(panoShown != null ? panoShown.ShownAzDeg : 0f));
-            WritePanoAreas(writer, ready, panoShown);
+            PanoramaSystem painter = ready && m_MapSize > 0f ? Panorama : null;
+            bool painted = m_MapView != MapViewPlan;
+            writer.PropertyName("panoBusy");
+            writer.Write(painted && painter != null && painter.Waiting);
+            writer.PropertyName("panoArea");
+            writer.Write(panoShown != null ? panoShown.ShownArea : 0);
+            writer.PropertyName("panoWanted");
+            writer.Write(painter != null ? painter.WantedArea : 0);
+            writer.PropertyName("panoMask");
+            writer.Write(panoShown != null ? panoShown.ShownMask : 0);
+            writer.PropertyName("panoCanEdit");
+            writer.Write(painted && painter?.Areas != null && painter.CurrentSplit != null && m_SelectedResort != Entity.Null);
+            writer.PropertyName("panoEdited");
+            writer.Write(painter?.Areas != null && painter.Areas.Edited);
+            writer.PropertyName("panoAreas");
+            WritePanoAreas(writer, painter);
+            writer.PropertyName("panoNames");
+            WritePanoNames(writer, panoShown);
             writer.PropertyName("summitM");   // the area's summit, the hub's Mountain value (one definition, meters, -1 = none)
             writer.Write(ready && !float.IsNaN(m_MapTopM) ? Fin(m_MapTopM) : -1f);
             writer.PropertyName("baseM");

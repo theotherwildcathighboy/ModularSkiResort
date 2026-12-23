@@ -867,7 +867,6 @@ namespace SkiResortMod.Systems
                     t.Marks.L.Add(k == 0 ? PosterRules.MarkNone : 0f);
             t.FontBase4 = p.Hand ? fonts.Bases[4] : -1;
             t.Labels = 1;
-            t.TrailSlot = t.LiftSlot = t.NumSlot = t.SummitSlot = t.BaseSlot = t.PeakSlot = t.LowSlot = p.NoSlot;
             t.Numbers = 0;
             t.RoadSlot = p.RoadSlot;
             ListSet s = x.Lists;

@@ -33,6 +33,7 @@ namespace PanoramaBatch
             public float[] Ground;
             public List<float2> Icons;
             public List<PrintClicks.Box> Clicks;
+            public List<string> Strings;
         }
 
         /// <summary>The Old Tappan capture has no buildings: its lodges and its gate, from the city's positions (tests/TrailBatch BaseAreas).</summary>
@@ -91,7 +92,7 @@ namespace PanoramaBatch
 
         /// <summary>One painting with printed lines and names. <paramref name="overview"/>: with title, compass, peaks and road names.
         /// <paramref name="share"/>: the type size as a share of the height. <paramref name="keep"/>: the boxes no name may cover, from the view's lines and the boxes taken already.</summary>
-        internal static Printed Print(Scene s, float az, int w, int h, bool overview, float share, PosterRules.Facts fx, Func<float[], List<float4>, float[], List<float2>, float4[]> keep, HItems<byte> font, bool eu, int typeH = 0)
+        internal static Printed Print(Scene s, float az, int w, int h, bool overview, float share, PosterRules.Facts fx, Func<float[], List<float4>, float[], List<float2>, float4[]> keep, HItems<byte> font, bool eu, int typeH = 0, bool panel = false)
         {
             var r = new Printed { W = w, H = h };
             var sw = Stopwatch.StartNew();
@@ -118,7 +119,7 @@ namespace PanoramaBatch
             var ps = new PrintScene
             {
                 Area = !string.IsNullOrEmpty(fx.Area) ? fx.Area : "Ski area", Season = fx.Season, HeightText = Height, RoadNames = s.RoadNames.ToArray(), Overview = overview,
-                Hand = bases.Length > 4 && bases[4] >= 0, W = w, H = h, Share = share, TypeH = typeH, AzDeg = r.St.V.AzDeg, Lines = Arr(wk.OvLines), Spots = Arr(wk.OvSpots),
+                Hand = bases.Length > 4 && bases[4] >= 0, W = w, H = h, Share = share, TypeH = typeH, Plate = !panel, Compass = !panel, AzDeg = r.St.V.AzDeg, Lines = Arr(wk.OvLines), Spots = Arr(wk.OvSpots),
             };
             for (int i = 0; i < s.Trails.Count; i++)
             {
@@ -170,7 +171,6 @@ namespace PanoramaBatch
                 Boxes = HFloats.New(), Best = HFloats.New(), Order = HFloats.New(), House = HFloats.New(), Dots = HFloats.New(), Tmp = HFloats.New(),
                 Canvas = r.Canvas, OutBoxes = HFloats.New(), OutNames = HFloats.New(),
             };
-            int none = ps.NoSlot;
             pw.Marks = HFloats.New();
             for (int i = 0; i < s.Trails.Count; i++)
             {
@@ -184,7 +184,6 @@ namespace PanoramaBatch
             pw.Spots = wk.OvSpots;
             pw.FontBase4 = hand ? bases[4] : -1;
             pw.Labels = 1;
-            pw.TrailSlot = pw.LiftSlot = pw.NumSlot = pw.SummitSlot = pw.BaseSlot = pw.PeakSlot = pw.LowSlot = none;
             pw.Numbers = 0;
             pw.RoadSlot = ps.RoadSlot;
             PrintMap.Run(ref print, ref pw);
@@ -207,6 +206,7 @@ namespace PanoramaBatch
                     r.Crossing.Add(name);
             }
             r.Work = print;
+            r.Strings = ps.Strings;
             var owners = new List<string>();
             for (int o = 0; o + Printer.NameStride <= print.OutNames.Count; o += Printer.NameStride)
                 owners.Add((int)print.OutNames.Get(o) == PrintRules.KindLift ? s.Lifts[(int)print.OutNames.Get(o + 1)].Name : s.Trails[(int)print.OutNames.Get(o + 1)].Name);
@@ -251,14 +251,21 @@ namespace PanoramaBatch
             if (p.Crossing.Count > 0)
                 info($"{what}: over a line, with no other place free: {string.Join(", ", p.Crossing)}");
             CheckLabels(p, what, check);
+            // the names are PrintWork's: the poster's writer places pictograms and road names only
+            var kinds = new List<int>();
+            for (int k = 0; k + PosterWork<HItems<byte>, HItems<int>, HFloats, HItems<uint>>.PlacedStride <= p.Letters.Placed.Count; k += PosterWork<HItems<byte>, HItems<int>, HFloats, HItems<uint>>.PlacedStride)
+                kinds.Add((int)p.Letters.Placed.Get(k));
+            int twice = kinds.Count(k => k != 3 && k != 4 && k != 6 && k != 7);
+            check(twice == 0, "PR-twice", $"{what}: {twice} names of the poster's own writer beside the printed ones ({kinds.Count} pictogram rows and road names)");
         }
 
         private static string LengthText(float m) => s_Imperial ? (m * 1.09361f < 500f ? $"{Math.Round(m * 1.09361f):#,0} yd" : $"{m / 1609.344f:0.0} mi") : m < 1000f ? $"{Math.Round(m):#,0} m" : $"{m / 1000f:0.0} km";
 
         /// <summary>The trail table's rows and the split's shapes, as the catalog's LengthM, TopM, BottomM and DropM give them in the game. An
         /// area's length is its fall line, from its highest to its lowest edge.</summary>
-        internal static PrintSheet.Facts TrailFacts(Scene s, bool eu)
+        internal static PrintSheet.Facts TrailFacts(Scene s, bool eu, out float longestM)
         {
+            longestM = 0f;
             var p = new PrintSheet.Facts();
             Field f = s.Field();
             for (int i = 0; i < s.Trails.Count; i++)
@@ -285,7 +292,7 @@ namespace PanoramaBatch
                 int cls = (int)DisplayUnits.EuClassOf(t.Band, t.GradePct);
                 p.Trails.Add(new PrintSheet.TrailRow { Number = int.TryParse(NumberText(s, i), out int no) ? no : 0, Name = t.Name, Shape = PosterRules.MarkShape(t.Band, cls, eu), Color = PosterRules.MarkColor(t.Band, cls, eu),
                     Length = LengthText(t.Loop ? math.distance(a, b) : len), Top = Height(top), Bottom = Height(low), Drop = Height(PrintSheet.Drop(top, low, s_Imperial ? 3.28084f : 1f)) });
-                p.LongestM = math.max(p.LongestM, t.Loop ? math.distance(a, b) : len);
+                longestM = math.max(longestM, t.Loop ? math.distance(a, b) : len);
             }
             PrintSheet.Sort(p.Trails);
             for (int b = 0; b < 5; b++)
@@ -301,8 +308,8 @@ namespace PanoramaBatch
             s_Imperial = scene.Imperial;
             const int W = PosterRules.PosterW, H = PosterRules.PosterH;
             PosterRules.Facts fx = FactsOf(scene, scene.Field(), out _, out _);
-            PrintSheet.Facts p = TrailFacts(scene, eu);
-            fx.StatValue[3] = LengthText(p.LongestM);   // the trail table's own figure
+            PrintSheet.Facts p = TrailFacts(scene, eu, out float longestM);
+            fx.StatValue[3] = LengthText(longestM);   // the trail table's own figure
             int paintH = H - PrintSheet.BandHeight(fx, p);
             Parts.Split split = Parts.Of(scene);
             int n = split.Count > 1 ? split.Count : 0;
@@ -394,32 +401,68 @@ namespace PanoramaBatch
             File.WriteAllBytes(path, Png.EncodeRgb(Rgb(frame.Canvas, w * h), w, h));
         }
 
-        /// <summary>The printed pictures at the size of the hub's map box, twice over (parts-TAG-print-K.png, 1040 px), and the facts the edit
-        /// mock-up shows (parts-TAG-print.json), for harness/mockups/panorama-edit.js. Into the harness's git-ignored dumps folder.</summary>
-        public static void PrintHarness(Scene scene, string tag, string dir, Action<bool, string, string> check, Action<string> info)
+        /// <summary>--harness DIR: what the hub's binding holds for this scene, for the hub harness (mod/SkiResortUI/harness): panorama-TAG-K.png
+        /// (the hub's picture at half size; 0 = the whole mountain, then the areas) and panorama-TAG.js (TrailMapArea, TrailMapPanoName, the lifts' areas).
+        /// Entities: trail i is 201 + i, lift i 301 + i, base i 501 + i.</summary>
+        public static void Harness(Scene scene, string tag, string dir, Action<bool, string, string> check, Action<string> info)
         {
             string fonts = FontDir();
             if (fonts == null || !LoadFonts(fonts, out HItems<byte> font, out _))
                 return;
             Directory.CreateDirectory(dir);
+            const int Px = 1024;
+            // as PanoramaSystem.Hub: no plate, and the panel draws the compass over a corner without names
+            const float Corner = TrailMapRules.PanoCompassShare * Px;
+            float4[] Keep(float[] a, List<float4> b, float[] c, List<float2> d) => new[] { new float4(Px - Corner, 0f, Corner, Corner) };
             PosterRules.Facts fx = FactsOf(scene, scene.Field(), out _, out _);
-            PrintSheet.Facts p = TrailFacts(scene, false);
-            fx.StatValue[3] = LengthText(p.LongestM);
             Parts.Split split = Parts.Of(scene);
+            int n = split.Count > 1 ? split.Count : 0;
             var views = new List<object>();
-            for (int k = -1; k < (split.Count > 1 ? split.Count : 0); k++)
+            var areas = new List<object>();
+            for (int k = -1; k < n; k++)
             {
-                Printed v = k < 0 ? Print(scene, GameAzimuth(scene), 1040, 1040, true, PrintRules.HubShare, fx, null, font, false)
-                    : Print(scene.PartOf(k, split.Trail, split.LiftBase, split.LiftTop), float.NaN, 1040, 1040, false, PrintRules.HubShare, fx, null, font, false);
+                Printed v = k < 0 ? Print(scene, GameAzimuth(scene), Px, Px, true, PrintRules.HubShare, fx, Keep, font, false, 0, true)
+                    : Print(scene.PartOf(k, split.Trail, split.LiftBase, split.LiftTop), float.NaN, Px, Px, false, PrintRules.HubShare, fx, Keep, font, false, 0, true);
                 Tell(v, $"{tag} hub {(k < 0 ? "whole" : split.Names[k])}", check, info);
-                Save(v, dir, $"parts-{tag}-print-{k + 1}");
-                views.Add(new { name = k < 0 ? "Whole mountain" : split.Names[k], image = $"parts-{tag}-print-{k + 1}.png", azDeg = v.St.AzDeg });
+                byte[] rgb = Rgb(v.Canvas, Px * Px), half = new byte[rgb.Length / 4];
+                for (int i = 0; i < half.Length; i++)
+                {
+                    int at = (i / 3 / (Px / 2) * 2 * Px + i / 3 % (Px / 2) * 2) * 3 + i % 3;
+                    half[i] = (byte)((rgb[at] + rgb[at + 3] + rgb[at + 3 * Px] + rgb[at + 3 * Px + 3] + 2) / 4);
+                }
+                File.WriteAllBytes(Path.Combine(dir, $"panorama-{tag}-{k + 1}.png"), Png.EncodeRgb(half, Px / 2, Px / 2));
+                var names = new List<object>();
+                foreach (PrintClicks.Box b in v.Clicks)
+                {
+                    int kind = 2, index, at = b.Owner * Printer.NameStride;
+                    string text;
+                    if (b.Owner >= 0)
+                    {
+                        kind = (int)v.Work.OutNames.Get(at);
+                        index = (int)v.Work.OutNames.Get(at + 1);
+                        text = kind == PrintRules.KindLift ? scene.Lifts[index].Name : scene.Trails[index].Name;
+                    }
+                    else
+                    {
+                        text = v.Strings[(int)v.Work.Points.Get((-1 - b.Owner) * Printer.PointStride + 3)];
+                        index = scene.Bases.FindIndex(q => q.Name == text);
+                        if (index < 0)
+                            continue;   // a peak's height
+                    }
+                    float2 c = b.Center * TrailMapRules.MapUnits / Px, half2 = b.Half * TrailMapRules.MapUnits / Px;
+                    names.Add(new { kind, entity = new { index = (kind == 2 ? 501 : kind == PrintRules.KindLift ? 301 : 201) + index, version = 1 }, name = text,
+                        number = b.Owner >= 0 && (int)v.Work.OutNames.Get(at + 2) == PrintRules.SetNumber, x = Math.Round(c.x, 1), y = Math.Round(c.y, 1), w = Math.Round(2f * half2.x, 1),
+                        h = Math.Round(2f * half2.y, 1), angle = Math.Round(b.AngleDeg, 1) });
+                }
+                views.Add(new { pano = $"/harness/panorama-{tag}-{k + 1}.png", panoAzDeg = v.St.AzDeg, panoMask = v.Drawn, panoNames = names });
+                if (k >= 0)
+                    areas.Add(new { id = k + 1, name = split.Names[k], picture = true, poster = true, view = (int)math.round(v.St.AzDeg / 15f) % 24 });
             }
-            File.WriteAllText(Path.Combine(dir, $"parts-{tag}-print.json"), System.Text.Json.JsonSerializer.Serialize(new
-            {
-                views, trails = scene.Trails.Count, shapes = p.ShareShapes, counts = fx.ShareCounts, percents = PrintSheet.Percents(fx.ShareCounts), stats = fx.StatValue,
-                lifts = scene.Lifts.Select((l, i) => new { name = l.Name, at = split.LiftBase[i], to = split.LiftTop[i] }),
-            }));
+            string json = System.Text.Json.JsonSerializer.Serialize(new { views, areas,
+                lifts = scene.Lifts.Select((l, i) => new { name = l.Name, area = n > 0 ? split.LiftBase[i] + 1 : 0, areaTop = n > 0 ? split.LiftTop[i] + 1 : 0 }) });
+            File.WriteAllText(Path.Combine(dir, $"panorama-{tag}.js"), "// Generated by tests/PanoramaBatch --parts --print --harness (do not edit).\nwindow.SkiPanorama = window.SkiPanorama || {};\n" +
+                $"window.SkiPanorama[\"{tag}\"] = {json.Replace("},{\"kind\"", "},\n{\"kind\"")};\n");
+            info($"harness: panorama-{tag}.js with {views.Count} views in {dir}");
         }
 
         /// <summary>One printed picture of the whole mountain, for the scene run.</summary>

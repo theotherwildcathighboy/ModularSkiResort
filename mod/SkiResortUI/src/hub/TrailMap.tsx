@@ -1,6 +1,6 @@
 /*
  * src/hub/TrailMap.tsx - the trail map: a second draggable panel beside the hub. Plan shows the shown area's trails and
- * lifts from above, north up; Panorama is a painted view from the valley with text placed over it. HubPanel's OkPanel renders
+ * lifts from above, north up; the painted view is a picture from C#, whole or one area at a time (TrailMapAreas.tsx). HubPanel's OkPanel renders
  * it, so it exists only while the hub is open. C# owns `open` (trailMap$, trailMapOpen) and builds the map only while it is open
  * (SkiResortHubUISystem.TrailMap.cs). Placement rules are pure and live in trailMapRules.ts.
  * Esc: HubEscape closes the map first, then the hub, only in the plain game view: no tool active, nothing selected
@@ -16,8 +16,8 @@ import { Button, Panel } from "cs2/ui";
 import { FOCUS_DISABLED, InputActionConsumer } from "cs2/input";
 import { Unit } from "cs2/l10n";
 import {
-  BAND, GRADE_SCHEME, LIFT_STATUS, LIFT_TYPE_IDS, OPEN_STATE, TRAIL_MAP_LAYER, TRAIL_MAP_PANO_LINE, TRAIL_MAP_PANO_SPOT, TRAIL_MAP_PANO_STATE,
-  TRAIL_MAP_EXPORT, TRAIL_MAP_EXPORT_SIZE, TRAIL_MAP_SPOT, TRAIL_MAP_UNITS, TRAIL_MAP_VIEW, displayUnits$, gradeScheme$, hubTriggers, isNullEntity, lifts$, resortLive$, resorts$, runs$, sameEntity,
+  BAND, GRADE_SCHEME, LIFT_STATUS, LIFT_TYPE_IDS, OPEN_STATE, TRAIL_MAP_LAYER, TRAIL_MAP_PANO_STATE,
+  TRAIL_MAP_EXPORT, TRAIL_MAP_EXPORT_SIZE, TRAIL_MAP_SPOT, TRAIL_MAP_UNITS, TRAIL_MAP_VIEW, displayUnits$, gradeScheme$, hubTriggers, isNullEntity, lifts$, resortLive$, resorts$, runs$,
   selectedResort$, trailMap$,
 } from "../bindings";
 import type { TrailMapLift, TrailMapTrail } from "../bindings";
@@ -28,16 +28,17 @@ import { liveOf, mountainFacts, rootFontPx } from "./hubRules";
 import { BandMarker, LocText, Num, Tip, TipLines, ToggleAct, cx, numArg, useResetAfter } from "./parts";
 import { currentResort, liftsOf, resortEntries, runsOf } from "./resortData";
 import {
-  MAP_COLOR, MARK_KEEP_U, PANO_BASE_CHARS, PANO_PEAK_CHARS, PANO_REM_PER_U, PANO_ROAD_LARGE_PX, PANO_ROAD_NAMES, PANO_ROAD_NAMES_LARGE, PANO_SUMMIT_CHARS, RELIEF_LOAD_MS, compassTurn, exportNote, MAP_SIDE_REM, frameFacts, LEGEND_EU_MARK_EXTRA_REM, legendRows, mapFrame, mapSideRem, mapStackParts, mapStatCols, mapSideBySide, mapSbsParts, mapSbsPlace, mapStackHeightCss, mapInitialX, mapInitialY, mapPanelHeightRem, MAP_PANEL_REM, MAP_PANEL_SBS_REM, xsFontRem, MAP_COL_INNER_REM, MAP_COL_STAT_COLS, panoCompassZone, panoLabels, dashPattern,
+  MAP_COLOR, MARK_KEEP_U, RELIEF_LOAD_MS, compassTurn, exportNote, MAP_SIDE_REM, frameFacts, LEGEND_EU_MARK_EXTRA_REM, legendRows, mapFrame, mapSideRem, mapStackParts, mapStatCols, mapSideBySide, mapSbsParts, mapSbsPlace, mapStackHeightCss, mapInitialX, mapInitialY, mapPanelHeightRem, MAP_PANEL_REM, MAP_PANEL_SBS_REM, xsFontRem, MAP_COL_INNER_REM, MAP_COL_STAT_COLS, areaCardRem, areaListRows, sharePercents, viewRows, dashPattern,
   dashes, hollowWidths, discSwatchRem,
   PARK_GLYPH, PARK_ORANGE, parkBadgeAt, parkGlyphPoints, parkOvalPoints,
   isSpine,
   mapColorKey, pointsAttr, reliefHas, reliefRect, reliefShown, labelLineU, scaleBar, shadeBase, shadeFill,
-  shadeRuns, smoothLine, strokeWidthU, subPolyline, numberedMap, PLAN_NORTH_ZONE, planLabels, planDropped, panoDiscNumber, paintOrder,
-  EXPORT_NOTE_MS, panoOverlaySig, PICTO_PANEL_U, PICTO_PLAN_U, exportNoteVisible, pictoBadge, pictoRow, pictoShown, placeRowsOf, planBadges, planBaseNames,
+  shadeRuns, smoothLine, strokeWidthU, subPolyline, numberedMap, PLAN_NORTH_ZONE, planLabels, planDropped, paintOrder,
+  EXPORT_NOTE_MS, PICTO_PLAN_U, exportNoteVisible, pictoBadge, pictoOfMask, pictoRow, pictoShown, placeRowsOf, planBadges, planBaseNames,
 } from "./trailMapRules";
 import { textScale } from "./iconKey";
-import type { BadgePlaced, FrameCell, MapColorKey, MapFrame, MapRect, PanoGlyph, PictoEl } from "./trailMapRules";
+import { AreaCard, PrintedNames, ViewBar, paintedAreas, viewChips } from "./TrailMapAreas";
+import type { BadgePlaced, FrameCell, MapColorKey, MapFrame, MapRect, PictoEl } from "./trailMapRules";
 import { EU_CLASS, euClassesShown, euCounts, naBandsShown, unpackUnits } from "./units";
 import styles from "./hub.module.scss";
 
@@ -49,14 +50,6 @@ export function trailMapInitialPosition(screenWidthRem: number, panelRem: number
   return { x: mapInitialX(screenWidthRem, panelRem), y: mapInitialY(viewRem, panelHeightRem) };
 }
 
-/** The value of the first render with this signature, as long as the signature stays the same (a push with equal content keeps the old
- *  arrays, so the memos keyed on them do not run again). */
-function useStableBy<T>(sig: number, value: T): T {
-  const ref = useRef<{ sig: number; value: T } | null>(null);
-  if (ref.current === null || ref.current.sig !== sig) ref.current = { sig, value };
-  return ref.current.value;
-}
-
 /** The chip border class of a rating color (hub.module.scss: the color is the rating token). */
 const CHIP_CLASS: Readonly<Record<MapColorKey, string>> = {
   flat: styles.mapChipFlat, green: styles.mapChipGreen, blue: styles.mapChipBlue, red: styles.mapChipRed, route: styles.mapChipRoute,
@@ -65,8 +58,6 @@ const CHIP_CLASS: Readonly<Record<MapColorKey, string>> = {
 
 /** The scale bar may take at most this many map units of width. */
 const SCALE_MAX_U = 280;
-/** The painted-panorama lettering ink (hub.module.scss --hubPanoInk), for a callout leader. */
-const PANO_INK = "rgba(27, 30, 38, 1)";
 /** Rem per map unit (the map box is 520 rem for TRAIL_MAP_UNITS). */
 const REM_PER_U = 520 / TRAIL_MAP_UNITS;
 /** The corner zones no name may cover: the scale bar (bottom left) and the north mark (top right), map units. */
@@ -225,7 +216,7 @@ function ParkSwatch(): JSX.Element {
 /** What the map shows that the legend's second and third rows name: only the marks this map draws. */
 interface LegendHas { natural: boolean; closed: boolean; bowl: boolean; thin: boolean; icy: boolean; forest: boolean; water: boolean; park: boolean }
 
-/** The panorama's legend: the ratings and the lift only (its other marks are painted, not drawn as the plan draws them). */
+/** The painted view's legend: the ratings, the lift and the pictograms only (its other marks are painted, not drawn as the plan draws them). */
 const NO_MARKS: LegendHas = { natural: false, closed: false, bowl: false, thin: false, icy: false, forest: false, water: false, park: false };
 
 /** The legend, a paper strip joined to the map (so each swatch looks like its mark). The items, in this order: the rating marks of the
@@ -379,7 +370,7 @@ function ExportRow({ t, state, file, fail, can }: { t: Translate; state: number;
 /** Slot 6 (4K, Plan, text scale 1.5: the note pushed the panel's top over the game's third top-left button): the note is a plate over the
  *  picture's bottom edge, out of the stack's flow, so it never changes the panel's height. A saved or failed note goes away after
  *  EXPORT_NOTE_MS (exportNoteVisible); "Saving" stays while it saves. */
-function ExportNote({ t, state, file, fail, can }: { t: Translate; state: number; file: string; fail: number; can: boolean }): JSX.Element | null {
+function ExportNote({ t, state, file, list, fail, can }: { t: Translate; state: number; file: string; list: string; fail: number; can: boolean }): JSX.Element | null {
   const note = exportNote(state, fail, file);
   const key = `${state}|${fail}|${file}`;
   const [oldKey, setOldKey] = useState("");
@@ -388,14 +379,14 @@ function ExportNote({ t, state, file, fail, can }: { t: Translate; state: number
   return (
     <div className={styles.mapExportNote}>
       {note === "saving" && t(HUB_LOC.mapExportSaving)}
-      {note === "saved" && <LocText entry={HUB_FMT.mapExportSaved} args={{ FILE: file }} />}
+      {note === "saved" && (list ? <LocText entry={HUB_FMT.mapExportSavedTwo} args={{ FILE: file, LIST: list }} /> : <LocText entry={HUB_FMT.mapExportSaved} args={{ FILE: file }} />)}
       {note === "failFolder" && t(HUB_LOC.mapExportFailFolder)}
       {note === "fail" && t(HUB_LOC.mapExportFail)}
     </div>
   );
 }
 
-/** The paper frame under the picture: the share bar of the trails by rating (its tooltip counts them) and the stats block,
+/** The paper frame under the picture: the share bar of the trails by rating with their percents (its tooltip counts them) and the stats block,
  *  two lines of four fixed cells (value over a small caps label). `tips` holds a cell's tooltip by id (the longest trail's name, the lifts
  *  by type). */
 function Frame({ t, frame, eu, tips, cols }: { t: Translate; frame: MapFrame; eu: boolean; tips: Readonly<Record<string, JSX.Element | null>>; cols: number }): JSX.Element {
@@ -405,6 +396,7 @@ function Frame({ t, frame, eu, tips, cols }: { t: Translate; frame: MapFrame; eu
   const cellRows = narrow ? Array.from({ length: Math.ceil(flat.length / cols) }, (_, r) => flat.slice(r * cols, r * cols + cols)) : frame.cells;
   const ratingWord = (k: number): string => (eu ? t(euClassEntry(k)) : t([BAND_NAME[0], HUB_LOC.mapLegendEasy, HUB_LOC.mapLegendMoreDifficult,
     HUB_LOC.mapLegendMostDifficult, HUB_LOC.mapLegendExperts][k] ?? HUB_LOC.mapLegendEasy));
+  const pct = sharePercents(frame.shares.map((x) => x.n));
   const shareTip = <TipLines lines={[t(HUB_LOC.mapShareTip), ...frame.shares.map((x) => ({ label: ratingWord(x.rating), value: <Num value={x.n} unit={Unit.Integer} /> }))]} />;
   return (
     <div className={styles.mapFrame}>
@@ -413,6 +405,13 @@ function Frame({ t, frame, eu, tips, cols }: { t: Translate; frame: MapFrame; eu
           {frame.shares.map((x) => <div key={x.seg} className={cx(styles.mapShareSeg, styles[x.seg])} style={{ flexGrow: x.n }} />)}
         </div>
       </Tip>
+      <div className={styles.mapShareRow}>
+        {frame.shares.map((x, i) => (
+          <div key={x.seg} className={styles.mapSharePct}>
+            <BandMarker band={eu ? BAND.Green : x.rating} euClass={eu ? x.rating : undefined} gradePct={0} />
+            <Num value={pct[i]} unit={Unit.Percentage} />
+          </div>))}
+      </div>
       {cellRows.map((row, r) => (
         <div key={r} className={cx(styles.mapStatRow, narrow && styles.mapStatRowNarrow)}>
           {row.map((c) => (
@@ -468,11 +467,6 @@ function screenWidthRem(): number {
   } catch { return 0; }
 }
 
-/** How many road names the panel takes (PANO_ROAD_NAMES, PANO_ROAD_NAMES_LARGE from PANO_ROAD_LARGE_PX tall up). */
-function panoRoadCap(): number {
-  try { return window.innerHeight >= PANO_ROAD_LARGE_PX ? PANO_ROAD_NAMES_LARGE : PANO_ROAD_NAMES; } catch { return PANO_ROAD_NAMES; }
-}
-
 function screenRem(): number {
   try {
     const w = window.innerWidth, h = window.innerHeight;
@@ -510,21 +504,18 @@ export function TrailMapPanel(): JSX.Element | null {
   // The relief image, or the cells. C# hears a failed URL (it logs one line and sends "" for the rest of the load). The
   // cells are built only while they draw.
   const relief = map.relief ?? "";
-  // not in the Panorama view (no relief <img> there, so no load timer may report it failed)
-  const planView = map.view !== TRAIL_MAP_VIEW.Panorama && map.view !== TRAIL_MAP_VIEW.Back;
+  // not in the painted view (no relief <img> there, so no load timer may report it failed)
+  const planView = map.view !== TRAIL_MAP_VIEW.Painted;
   // Where the image sits (the box the texture holds); null = no texture yet: plain paper, no image, no load timer
   const rect = reliefRect(map.minX, map.minZ, map.sizeM, map.reliefMinX ?? 0, map.reliefMinZ ?? 0, map.reliefSizeM ?? 0);
   const reliefImg = useImageWatch(relief, map.open, map.ready && planView, rect !== null, () => hubTriggers.trailMapReliefFailed());
   const showRelief = reliefImg.shown;
   const place = showRelief ? rect : null;
   const imgOn = place !== null;
-  // The panorama view. The image is C#'s while it shows a build (pano = the URL); a failed URL is reported once (C# turns
-  // the panorama off for the load and answers with Plan).
+  // The painted view. The image is C#'s while it shows a picture (pano = the URL); a failed URL is reported once (C# turns
+  // the painted view off for the load and answers with Plan).
   const panoView = !planView;
-  // the Back side view (the trails the Panorama hides, painted from their own side); its chip shows while the
-  // last Panorama build found a back side, and while it is the view
-  const backView = map.view === TRAIL_MAP_VIEW.Back;
-  const backChip = backView || map.panoBack === true;
+  const [editing, setEditing] = useState(false);
   const panoOff = map.panoState === TRAIL_MAP_PANO_STATE.Failed;
   const pano = map.pano ?? "";
   const panoImg = useImageWatch(pano, map.open, map.ready && panoView, true, () => hubTriggers.trailMapPanoFailed());
@@ -533,14 +524,6 @@ export function TrailMapPanel(): JSX.Element | null {
   const shadeBg = useMemo(() => (showRelief || !planView ? -1 : shadeBase(map.shade, map.grid)), [showRelief, planView, map.shade, map.grid]);
   const shade = useMemo(() => (showRelief || !planView ? [] : shadeRuns(map.shade, map.grid, shadeBg)), [showRelief, planView, map.shade, map.grid, shadeBg]);
   const spots = map.spots ?? [];
-  // The merged place rows (`panoPlaces` / `places`; placeRowsOf keeps a malformed row from drawing)
-  // C# pushes the whole trailMap state on
-  // each export status change (saving, saved), and in Panorama the state carries the shown build's overlay (panoLines, panoSpots, panoPlaces;
-  // empty in Plan). Each push gave new arrays, so the panorama's label placement (panoLabels) ran again for the same overlay. The overlay is
-  // now kept while its content signature (panoOverlaySig) is the same: a push that changes only the export fields places nothing again.
-  const overlay = useStableBy(panoOverlaySig(map.panoLines, map.panoSpots, map.panoPlaces),
-    { lines: map.panoLines ?? [], spots: map.panoSpots ?? [], places: map.panoPlaces });
-  const panoPlaces = useMemo(() => placeRowsOf(overlay.places), [overlay.places]);
   const planPlaces = useMemo(() => placeRowsOf(map.places), [map.places]);
   // Trail and cat track lines are drawn (and named) smoothed (corner cutting, ends pinned); lifts stay straight cables
   const trailsS = useMemo(() => map.trails.map((r) => (isSpine(r.trailKind, r.loop) ? { ...r, pts: smoothLine(r.pts) } : r)), [map.trails]);
@@ -588,30 +571,6 @@ export function TrailMapPanel(): JSX.Element | null {
   const dropped = useMemo(() => planDropped(map.trails, map.lifts, labels, !!map.numbersOn, map.bases ?? [], baseNames.length),
     [labels, map.trails, map.lifts, map.numbersOn, map.bases, baseNames]);
 
-  // The panorama's text. The chip row's corner follows the text scale; the lettering itself has a fixed size.
-  const panoLines = overlay.lines;
-  const panoSpots = overlay.spots;
-  // the elevation text's width estimate: "Summit 2,345 m" and "Base 1,400 ft" in characters (a placeholder entry fills only in <LocText>)
-  const summitChars = PANO_SUMMIT_CHARS, baseChars = PANO_BASE_CHARS;
-  // The panel names the access road only, one more road from a 1440 px tall window up (2160)
-  const roadCap = panoRoadCap();
-  const panoPlaced = useMemo(() => (panoOn
-    ? panoLabels(panoLines, panoSpots.map((p) => ({ kind: p.kind, x: p.x, y: p.y, visible: p.visible, chars: p.kind === TRAIL_MAP_PANO_SPOT.Summit ? summitChars : p.kind === TRAIL_MAP_PANO_SPOT.Base ? baseChars : PANO_PEAK_CHARS })),
-      [panoCompassZone()], panoPlaces, roadCap)
-    : []), [panoOn, panoLines, panoSpots, summitChars, baseChars, panoPlaces, roadCap]);
-  // The badge rows the panorama placed, as BadgePlaced for the drawing (the leader starts at the row's place)
-  const panoBadges = useMemo<BadgePlaced[]>(() => panoPlaced.filter((k) => k.kind === "badge" && !!k.icons).map((k) => ({
-    i: k.i, ids: k.icons!, x: k.x, y: k.y, w: k.w, h: k.h, ax: k.ax ?? k.x, ay: k.ay ?? k.y, lead: k.lead ?? null })), [panoPlaced]);
-  // the named lines with a visible point that found no free spot (a line wholly out of view has nothing to name)
-  const panoDropped = useMemo(() => {
-    if (!panoOn) return 0;
-    const shown = new Set(panoPlaced.filter((k) => k.kind !== "spot" && k.kind !== "badge").map((k) => k.i));
-    // A road's name drops first and silently (roads are not resort names; a road in several lines has one name)
-    // A numbered trail never counts (its plate always shows)
-    return panoLines.filter((l, i) => (l.kind === TRAIL_MAP_PANO_LINE.Trail || l.kind === TRAIL_MAP_PANO_LINE.Lift) && !!l.name && !shown.has(i)
-      && !(l.kind === TRAIL_MAP_PANO_LINE.Trail && panoDiscNumber(l) >= 1) && l.pts.some((v, k) => k % 3 === 2 && (v & 1) !== 0)).length;
-  }, [panoOn, panoPlaced, panoLines]);
-
   if (!map.open) return null;
 
   const e = resortEntries(resorts);
@@ -621,8 +580,7 @@ export function TrailMapPanel(): JSX.Element | null {
   const empty = map.ready && map.trails.length === 0 && map.lifts.length === 0;
   const nTrails = map.trails.length;
   const nNames = nTrails + map.lifts.length;
-  const lost = panoView ? panoDropped : dropped;
-  const R = PANO_REM_PER_U;
+  const lost = panoView ? 0 : dropped;   // the painter counts nothing out: a name without room keeps its mark or number
   // The picture shrinks to fit the screen (at text scale 1.5 the panel would be 2476 px on a 2160 px screen)
   const tscale = textScale();
   // The frame's facts, each from a field the hub already sends (the area row, its trails and lifts, the map's summit and base)
@@ -652,17 +610,12 @@ export function TrailMapPanel(): JSX.Element | null {
   // The glyphs this view shows, and the parking counts (structural reads: 0 while C# does not send them)
   const numOf = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) ? v : 0);
   // The trails whose number shows in a disc (their name found no spot), by number: the legend lists "N Name" for each
-  const discRows: DiscRow[] = (panoView
-    ? panoPlaced.filter((k) => !!k.disc).map((k): DiscRow => {
-      const l = panoLines[k.i], n = k.disc!, r = map.trails.find((x) => sameEntity(x.entity, l.entity));
-      return { number: n, name: l.name.slice(String(n).length + 1), color: mapColorKey(r ? r.band : l.band, scheme, r ? r.gradePct : 0) };
-    })
-    : labels.filter((k) => !!k.disc && k.i < nTrails).map((k): DiscRow => {
-      const r = map.trails[k.i];
-      return { number: r.number, name: mapRaw.trails[k.i].name, color: mapColorKey(r.band, scheme, r.gradePct) };
-    })).sort((p, q) => p.number - q.number);
+  const discRows: DiscRow[] = panoView ? [] : labels.filter((k) => !!k.disc && k.i < nTrails).map((k): DiscRow => {
+    const r = map.trails[k.i];
+    return { number: r.number, name: mapRaw.trails[k.i].name, color: mapColorKey(r.band, scheme, r.gradePct) };
+  }).sort((p, q) => p.number - q.number);
   const legend = legendItems({ t, scheme, has: panoView ? NO_MARKS : has, services: frame.services,
-    picto: pictoShown(panoView ? panoBadges : planBadgeRows), lotSpaces: numOf(map.lotSpaces), streetSpaces: numOf(map.streetSpaces),
+    picto: panoView ? pictoOfMask(numOf(map.panoMask)) : pictoShown(planBadgeRows), lotSpaces: numOf(map.lotSpaces), streetSpaces: numOf(map.streetSpaces),
     euShown: eu ? euClassesShown(row ? euCounts(bands, row.euGreen) : []) : undefined, naShown: eu ? undefined : naBandsShown(row ? bands : []) });
   const legendChars = legend.map((i) => i.chars), legendExtras = legend.map((i) => i.extra ?? 0);
   // The number key ("N Name" per disc) is a count-line block row, not a legend row: the block moves under the picture when the facts
@@ -671,12 +624,15 @@ export function TrailMapPanel(): JSX.Element | null {
   // Stacked while the picture keeps its full side, side by side (picture left, facts right) when it would shrink: no bars at the
   // picture's sides. The note takes its two lines only while it shows (the cap still reserves them).
   const viewRem = screenRem();
+  const chips = viewChips(map, t), canChange = panoView && (map.panoAreas ?? []).length > 0;
+  const chipRows = viewRows(chips.map((c) => c.label.length), tscale, paintedAreas(map).length > 0);
   const legendBreaks = legend.map((i) => !!i.br);
   const stackedRows = legendRows(legendChars, tscale, legendExtras, undefined, legendBreaks);
   const colRows = legendRows(legendChars, tscale, legendExtras, MAP_COL_INNER_REM, legendBreaks);
-  const sbs = mapSideBySide(viewRem, tscale, { legendRows: stackedRows.length, moreLines }, { legendRows: colRows.length, moreLines });
+  const sbs = mapSideBySide(viewRem, tscale, { legendRows: stackedRows.length, moreLines, viewRows: chipRows.length },
+    { legendRows: colRows.length, moreLines, viewRows: chipRows.length });
   const lrows = sbs ? colRows : stackedRows;
-  const lay = { legendRows: lrows.length, moreLines };
+  const lay = { legendRows: lrows.length, moreLines, viewRows: chipRows.length };
   const canExport = map.ready && !empty;
   // The note is a plate over the picture (ExportNote), never a part of the stack: the panel's height does not change with it
   const noteOn = false;
@@ -713,10 +669,19 @@ export function TrailMapPanel(): JSX.Element | null {
               : <LocText entry={HUB_FMT.mapMore} args={{ N: numArg(map.more, Unit.Integer) }} />}</div>}
           </div>
   ) : null;
+  // The areas can be changed: the card takes the place of the frame and the legend
+  const shownArea = panoView ? (map.panoAreas ?? []).find((a) => a.id === map.panoWanted) : undefined;
+  const card = editing && canChange;
   const factsCol = (
     <>
-        <Frame t={t} frame={frame} eu={eu} tips={frameTips} cols={sbs ? MAP_COL_STAT_COLS : mapStatCols(tscale)} />
-        <Legend items={legend} rows={lrows} />
+        {card
+          ? <AreaCard key={shownArea ? shownArea.id : 0} t={t} map={map} area={shownArea} heightRem={areaCardRem(tscale, lay, sbs)} rows={areaListRows(tscale, lay, sbs, !!shownArea)} sbs={sbs} onDone={() => setEditing(false)} />
+          : (
+            <>
+              <Frame t={t} frame={frame} eu={eu} tips={frameTips} cols={sbs ? MAP_COL_STAT_COLS : mapStatCols(tscale)} />
+              <Legend items={legend} rows={lrows} />
+            </>
+          )}
         {moreRight && moreBlock}
         {exportRight && exportBlock}
     </>
@@ -734,135 +699,13 @@ export function TrailMapPanel(): JSX.Element | null {
     >
       <div className={cx(styles.mapStack, sbs && styles.mapStackSbs)} style={{ height: stackHeight }}>
         <div className={cx(styles.mapPicCol, sbs && styles.mapPicColSbs)}>
-        <div className={styles.mapBar}>
-          <Button focusKey={FOCUS_DISABLED} theme={{ button: cx(styles.pickerChip, styles.mapViewChip, !panoView && styles.pickerChipOn) }}
-            onSelect={() => hubTriggers.trailMapView(TRAIL_MAP_VIEW.Plan)}>
-            <div className={styles.pickerLabel}>{t(HUB_LOC.mapViewPlan)}</div>
-          </Button>
-          <Tip tip={panoOff ? t(HUB_LOC.mapViewOff) : undefined}>
-            <Button focusKey={FOCUS_DISABLED} theme={{ button: cx(styles.pickerChip, styles.mapViewChip, styles.mapViewChipNext, panoView && !backView && styles.pickerChipOn) }}
-              disabled={panoOff} onSelect={() => hubTriggers.trailMapView(TRAIL_MAP_VIEW.Panorama)}>
-              <div className={styles.pickerLabel}>{t(HUB_LOC.mapViewPanorama)}</div>
-            </Button>
-          </Tip>
-          {backChip && (
-            <Tip tip={t(HUB_LOC.mapViewBackTip)}>
-              <Button focusKey={FOCUS_DISABLED} theme={{ button: cx(styles.pickerChip, styles.mapViewChip, styles.mapViewChipNext, backView && styles.pickerChipOn) }}
-                disabled={panoOff} onSelect={() => hubTriggers.trailMapView(TRAIL_MAP_VIEW.Back)}>
-                <div className={styles.pickerLabel}>{t(HUB_LOC.mapViewBack)}</div>
-              </Button>
-            </Tip>
-          )}
-        </div>
+        <ViewBar t={t} map={map} chips={chips} rows={chipRows} off={panoOff} pen={canChange} editing={card} onPen={() => setEditing(!card)} />
         <div className={styles.mapFit} style={{ height: `${side}rem` }}>
         <div className={styles.mapFitInner} style={{ left: `${(MAP_SIDE_REM - side) / 2}rem`, transform: k < 1 ? `scale(${Math.round(k * 1000) / 1000})` : undefined }}>
         <div className={styles.mapBox}>
-          {panoView && panoOn && <img ref={panoImg.ref} src={pano} className={styles.mapPano} onLoad={panoImg.onLoad} onError={panoImg.onError} />}
-          {panoView && panoOn && panoPlaced.some((k) => k.ax !== undefined) && (
-            <svg viewBox={`0 0 ${TRAIL_MAP_UNITS} ${TRAIL_MAP_UNITS}`} className={styles.mapSvg} style={{ pointerEvents: "none" }}>
-              {panoPlaced.map((k) => {
-                if (k.ax === undefined || k.ay === undefined) return null;
-                const ex = Math.max(k.x - k.w / 2, Math.min(k.ax, k.x + k.w / 2)), ey = Math.max(k.y - k.h / 2, Math.min(k.ay, k.y + k.h / 2));
-                return (
-                  <g key={`pc${k.i}`}>
-                    <line x1={k.ax} y1={k.ay} x2={ex} y2={ey} stroke={MAP_COLOR.edge} strokeWidth={4.5} strokeLinecap="round" />
-                    <line x1={k.ax} y1={k.ay} x2={ex} y2={ey} stroke={PANO_INK} strokeWidth={1.8} strokeLinecap="round" />
-                    <circle cx={k.ax} cy={k.ay} r={3.4} fill={PANO_INK} stroke={MAP_COLOR.edge} strokeWidth={1.5} />
-                  </g>
-                );
-              })}
-            </svg>
-          )}
-          {/* The badge rows (their leaders are the callout lines above: a badge with a leader carries ax, ay) */}
-          {panoView && panoOn && panoBadges.length > 0 && (
-            <svg viewBox={`0 0 ${TRAIL_MAP_UNITS} ${TRAIL_MAP_UNITS}`} className={styles.mapSvg} style={{ pointerEvents: "none" }}>
-              <BadgeRows rows={panoBadges.map((b) => ({ ...b, lead: null }))} s={PICTO_PANEL_U} ink={PANO_INK} />
-            </svg>
-          )}
-          {panoView && panoOn && panoPlaced.map((k) => {
-            if (k.kind === "badge") return null;
-            const style = { left: `${(k.x - k.w / 2) * R}rem`, top: `${(k.y - k.h / 2) * R}rem`, width: `${k.w * R}rem`, height: `${k.h * R}rem`,
-              transform: k.angle !== 0 ? `rotate(${Math.round(k.angle * 10) / 10}deg)` : undefined };
-            if (k.kind === "spot") {
-              const p = panoSpots[k.i];
-              return (
-                <div key={`ps${k.i}`} className={styles.panoSlot} style={style}>
-                  <div className={styles.panoSpot}>
-                    {p.kind === TRAIL_MAP_PANO_SPOT.Summit
-                      ? <LocText entry={HUB_FMT.mapPanoSummit} args={{ M: numArg(ff.summitM >= 0 ? ff.summitM : p.m, Unit.Height) }} />
-                      : p.kind === TRAIL_MAP_PANO_SPOT.Base
-                        ? <LocText entry={HUB_FMT.mapPanoBase} args={{ M: numArg(ff.baseM >= 0 ? ff.baseM : p.m, Unit.Height) }} />
-                        : <Num value={p.m} unit={Unit.Height} />}
-                  </div>
-                </div>
-              );
-            }
-            const l = panoLines[k.i];
-            // A highway's tag box on its road; a name set along its line glyph by glyph (each glyph a turned span on its own piece of
-            // plate, its center and turn from trailMapRules panoLabels in the box's frame), a trail's rating mark in front
-            if (k.kind === "tag")
-              return (
-                <div key={`pt${k.i}`} className={styles.panoSlot} style={style}>
-                  <div className={styles.panoTag}>{l.name}</div>
-                </div>
-              );
-            if (k.disc) {
-              // The number alone in a round plate on the trail's line (the legend lists "N Name")
-              const dr = map.trails.find((x) => sameEntity(x.entity, l.entity));
-              return (
-                <div key={`pd${k.i}`} className={styles.panoSlot} style={style}>
-                  {k.halo && <div style={haloStyle(k.w * R, k.h * R)} />}
-                  <Button focusKey={FOCUS_DISABLED} theme={{ button: cx(styles.panoDisc, CHIP_CLASS[mapColorKey(dr ? dr.band : l.band, scheme, dr ? dr.gradePct : 0)]) }}
-                    onSelect={() => { if (!isNullEntity(l.entity)) hubTriggers.focusRun(l.entity); }}>
-                    <div className={styles.mapLabelDiscRow} style={{ width: `${Math.max(0, k.w * R - 2)}rem` }}>{k.disc}</div>
-                  </Button>
-                </div>
-              );
-            }
-            if (k.glyphs) {
-              const road = k.kind === "road";
-              const tr = road ? undefined : map.trails.find((x) => sameEntity(x.entity, l.entity));
-              const gh = k.rowH ?? k.h;   // A two-line plain road name: each glyph box one line tall
-              const at = (g: PanoGlyph) => ({ left: `${(g.x - g.w / 2) * R}rem`, top: `${(g.y - gh / 2) * R}rem`, width: `${g.w * R}rem`, height: `${gh * R}rem`,
-                transform: g.angle !== 0 ? `rotate(${Math.round(g.angle * 10) / 10}deg)` : undefined });
-              const glyphs = (
-                <>
-                  {k.glyphs.map((g, j) => <div key={j} className={cx(styles.panoGlyph, road ? styles.panoGlyphRoad : styles.panoGlyphTrail)} style={at(g)}>{g.c}</div>)}
-                  {k.mark && <div className={cx(styles.panoGlyph, styles.panoGlyphTrail)} style={at(k.mark)}><BandMarker band={tr ? tr.band : l.band} gradePct={tr ? tr.gradePct : 0} /></div>}
-                </>
-              );
-              return (
-                <div key={`pg${k.i}`} className={styles.panoSlot} style={style}>
-                  {road ? <div className={styles.panoAlong}>{glyphs}</div> : (
-                    <Button focusKey={FOCUS_DISABLED} theme={{ button: styles.panoAlong }} onSelect={() => { if (!isNullEntity(l.entity)) hubTriggers.focusRun(l.entity); }}>
-                      {glyphs}
-                    </Button>
-                  )}
-                </div>
-              );
-            }
-            const isLift = l.kind === TRAIL_MAP_PANO_LINE.Lift;
-            // the plan's own row (by entity) for the rating mark's grade and the lift's top station; the line's band without it
-            const r = isLift ? undefined : map.trails.find((x) => sameEntity(x.entity, l.entity));
-            const lift = isLift ? map.lifts.find((x) => sameEntity(x.entity, l.entity)) : undefined;
-            return (
-              <div key={`pn${k.i}`} className={styles.panoSlot} style={style}>
-                <Button focusKey={FOCUS_DISABLED} theme={{ button: isLift ? styles.panoLift : styles.panoName }}
-                  onSelect={() => {
-                    if (isNullEntity(l.entity)) return;
-                    if (isLift) hubTriggers.focusLift(l.entity, lift ? lift.top : l.entity);
-                    else hubTriggers.focusRun(l.entity);
-                  }}>
-                  <div className={styles.mapLabelRow}>
-                    {!isLift && !k.markRight && <BandMarker band={r ? r.band : l.band} gradePct={r ? r.gradePct : 0} />}
-                    <div className={styles.mapLabelName}>{l.name}</div>
-                    {!isLift && k.markRight && <BandMarker band={r ? r.band : l.band} gradePct={r ? r.gradePct : 0} />}
-                  </div>
-                </Button>
-              </div>
-            );
-          })}
-          {panoView && !panoOn && map.ready && !empty && <div className={styles.mapNote}>{t(HUB_LOC.mapPainting)}</div>}
+          {panoView && panoOn && <img ref={panoImg.ref} src={pano} className={cx(styles.mapPano, map.panoBusy && styles.mapPanoWait)} onLoad={panoImg.onLoad} onError={panoImg.onError} />}
+          {panoView && panoOn && <PrintedNames names={map.panoNames ?? []} lifts={map.lifts} />}
+          {panoView && (!panoOn || map.panoBusy) && map.ready && !empty && <div className={styles.mapNote}><div className={styles.mapNotePlate}>{t(HUB_LOC.mapPainting)}</div></div>}
           {!panoView && place && (
             <img ref={reliefImg.ref} src={relief} className={styles.mapRelief}
               style={{ left: `${place.left * 5.2}rem`, top: `${place.top * 5.2}rem`, width: `${place.size * 5.2}rem`, height: `${place.size * 5.2}rem` }}
@@ -972,7 +815,7 @@ export function TrailMapPanel(): JSX.Element | null {
         </div>
         </div>
         {/* The Save as picture note over the picture's bottom edge (unscaled: it keeps the panel's text size) */}
-        <ExportNote t={t} state={map.exportState ?? TRAIL_MAP_EXPORT.Idle} file={map.exportFile ?? ""} fail={map.exportFail ?? 0} can={canExport} />
+        <ExportNote t={t} state={map.exportState ?? TRAIL_MAP_EXPORT.Idle} file={map.exportFile ?? ""} list={map.exportList ?? ""} fail={map.exportFail ?? 0} can={canExport} />
         </div>
         {sbs && (!moreRight || !exportRight) && (
           <div className={styles.mapPicLow}>

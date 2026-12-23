@@ -25,7 +25,6 @@ namespace SkiResortMod.Systems
         public sealed class Facts
         {
             public string TrailsTitle = "Trails", HeadTrail = "Trail", HeadLength = "Length", HeadTop = "Top", HeadBottom = "Bottom", HeadDrop = "Drop";
-            public float LongestM;
             public string OtherSheet = "The trail list is on the second sheet.";
             public readonly List<TrailRow> Trails = new List<TrailRow>();
             public readonly List<int> ShareShapes = new List<int>();

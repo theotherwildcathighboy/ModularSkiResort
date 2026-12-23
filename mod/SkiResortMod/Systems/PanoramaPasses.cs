@@ -71,7 +71,7 @@ namespace SkiResortMod.Systems
         /// <summary>The scene has a back side when the view hides over BackHiddenShare of the trail length, or BackLowCount trails
         /// or more each show under BackLowShare of their length. A trail under BackSetShare visible that falls away from the view (its bottom
         /// farther along the view's heading than its top: the other face, not a trail hidden in its own gully on this one) belongs to the back
-        /// set (the "Back side" view and the poster inset); so does a lift whose line the view hides over half of, or whose base station it
+        /// set; so does a lift whose line the view hides over half of, or whose base station it
         /// hides, and the lift whose top is nearest a back trail's top (its way up: an inset of trails with no lift is no trail map).</summary>
         public const float BackHiddenShare = 0.15f, BackLowShare = 0.30f, BackSetShare = 0.50f;
         public const int BackLowCount = 2;
@@ -82,7 +82,7 @@ namespace SkiResortMod.Systems
         public const int HiddenHead = 7;
         public const float TrailFacing = 2f, LiftHiddenFlag = 1f, LiftServesFlag = 0.75f;
 
-        /// <summary>Is trail t in the back set of an OvHidden copy (h)? The hub's "Back side" view, the export's inset and the host read it.</summary>
+        /// <summary>Is trail t in the back set of an OvHidden copy (h)?</summary>
         public static bool BackTrail(float[] h, int t) => h != null && h.Length >= HiddenHead && t >= 0 && t < (int)h[5] && HiddenHead + t < h.Length
                                                            && h[HiddenHead + t] < BackSetShare;
 

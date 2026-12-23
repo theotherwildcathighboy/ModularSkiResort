@@ -1187,7 +1187,7 @@ namespace SkiResortMod.Systems
             return new float4(x0, y0, w, h);
         }
 
-        // ---- label placement (PosterPaint.PlaceLabels; the shares and limits of trailMapRules panoLabels, in px) ------------------------------------
+        // ---- label placement (PosterPaint.PlaceLabels) ------------------------------------
 
         /// <summary>A name never turns steeper than this (degrees from horizontal); a steeper stretch takes the name flat beside it.</summary>
         public const float MaxAngle = 40f;

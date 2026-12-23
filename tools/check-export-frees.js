@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// Gate XFREE (r9 export hitch, docs research 1.1 R9-EXPORT-HITCH-REPORT). The picture export holds every native buffer of one export in
-// one class (PanoramaSystem.Export.cs XWork). Test slot 3 found the canvas (42 MB at poster size) never freed after a saved picture:
+// Gate XFREE (r9 export hitch, docs research 1.1 R9-EXPORT-HITCH-REPORT). Every painted picture (the panel's, the export's)
+// holds its native buffers in one class (PanoramaSystem.Paint.cs XWork). Test slot 3 found the canvas (42 MB at poster size) never freed after a saved picture:
 // +40 MB of process memory per export. This gate reads XWork and fails when a native field (NativeArray, NativeList, the painting's
-// LWork, the lettering's LetterWork) is not freed by XWork.FreeAll (directly or through FreePainting / FreeLettering) or not counted in
+// LWork, the names' ListSet) is not freed by XWork.FreeAll (directly or through FreePainting / FreeLettering) or not counted in
 // XWork.Held (the [cost] line's "native buffers left").
 // Second part (r9 peak memory): PanoramaSystem.Visit walks every list of the painting's buffer set. FreeWork frees through it and the
 // [cost] line's "peak native" counts through it, so every buffer field of PanoramaWork (PanoramaPasses.cs) must appear there.
@@ -10,11 +10,11 @@
 const fs = require('fs');
 const path = require('path');
 
-const FILE = path.join(__dirname, '..', 'mod', 'SkiResortMod', 'Systems', 'PanoramaSystem.Export.cs');
+const FILE = path.join(__dirname, '..', 'mod', 'SkiResortMod', 'Systems', 'PanoramaSystem.Paint.cs');
 const PASSES = path.join(__dirname, '..', 'mod', 'SkiResortMod', 'Systems', 'PanoramaPasses.cs');
 const SYSTEM = path.join(__dirname, '..', 'mod', 'SkiResortMod', 'Systems', 'PanoramaSystem.cs');
 const WORK_FIELD = /^\s*public\s+(T\w+|PanoField<TF>)\s+([^;=(]+);/;
-const NATIVE = /^\s*public\s+(NativeArray<[^>]+>|NativeList<[^>]+>|LWork|LetterWork)\s+([^;=]+);/;
+const NATIVE = /^\s*public\s+(NativeArray<[^>]+>|NativeList<[^>]+>|LWork|ListSet)\s+([^;=]+);/;
 
 /** The text of the class block that starts at the line matching `head` (brace counting). */
 function block(text, head) {
@@ -50,7 +50,7 @@ function method(text, name) {
 /** The problems of one XWork class text (empty: the gate passes). */
 function check(cls) {
     if (cls == null)
-        return ['class XWork not found in PanoramaSystem.Export.cs'];
+        return ['class XWork not found in PanoramaSystem.Paint.cs'];
     const fields = [];
     for (const line of cls.split(/\r?\n/)) {
         const m = NATIVE.exec(line);
@@ -65,11 +65,12 @@ function check(cls) {
     const problems = [];
     for (const f of fields) {
         const freed = f.type === 'LWork' ? new RegExp(`FreeWork\\(ref ${f.name}\\)`).test(frees)
-            : f.type === 'LetterWork' ? new RegExp(`Free\\(${f.name}\\.`).test(frees)
+            : f.type === 'ListSet' ? new RegExp(`\\b${f.name}\\??\\.Free\\(\\)`).test(frees)
             : new RegExp(`\\b${f.name}\\.Dispose\\(\\)`).test(frees);
         if (!freed)
             problems.push(`XWork.${f.name} (${f.type}) is never freed by FreeAll / FreePainting / FreeLettering`);
-        const counted = f.type === 'LWork' || f.type === 'LetterWork' ? /Allocated/.test(held) && new RegExp(`\\b${f.name}Allocated\\b`).test(held)
+        const counted = f.type === 'LWork' ? new RegExp(`\\b${f.name}Allocated\\b`).test(held)
+            : f.type === 'ListSet' ? new RegExp(`\\b${f.name} != null`).test(held)
             : new RegExp(`\\b${f.name}\\.IsCreated\\b`).test(held);
         if (!counted)
             problems.push(`XWork.${f.name} (${f.type}) is not counted in XWork.Held ("native buffers left" on the [cost] line)`);
@@ -153,4 +154,4 @@ for (const p of problems)
     console.log(p);
 if (problems.length > 0)
     process.exit(1);
-console.log(`XWork: all ${check.fields} native fields of the picture export are freed by FreeAll and counted in Held; Visit walks all ${checkVisit.fields} buffers of PanoramaWork`);
+console.log(`XWork: all ${check.fields} native fields of a painted picture are freed by FreeAll and counted in Held; Visit walks all ${checkVisit.fields} buffers of PanoramaWork`);

@@ -71,13 +71,8 @@ $tabH: calc(24rem * var(--fontScale));
   --hubMapForest: rgba(130, 159, 141, 1);          // T337: full forest on flat valley snow (C# TrailMapRules, test-hub-rules T-map.12)
   --hubMapWater: rgba(158, 188, 210, 1);           // T337: deep water (C# TrailMapRules WaterR / G / B)
   --hubPanoInk: rgba(27, 30, 38, 1);               // 1.1 panorama P1: the lettering over the painting (P0 Labels Ink)
-  --hubPanoHalo: rgba(255, 255, 255, 0.62);        // its soft plate (the P0 halo; P3a: lighter, the plates are smaller)
-  --hubPanoLiftInk: rgba(142, 27, 36, 1);          // a lift name (P0 LiftInk)
-  --hubPanoPaper: rgba(244, 239, 226, 0.95);       // a lift pill (P0 Paper)
-  --hubPanoRoadInk: rgba(104, 72, 44, 1);          // T352d: a road's name (C# PosterRules.RoadInk)
-  --hubPanoRoadHalo: rgba(246, 240, 226, 0.55);    // its light paper plate (PosterRules.RoadHalo)
-  --hubPanoTagFill: rgba(70, 62, 54, 1);           // a highway's tag box (PosterRules.TagFill)
-  --hubPanoTagInk: rgba(252, 248, 238, 1);         // its text and keyline (PosterRules.TagInk)
+  --hubPanoLiftInk: rgba(142, 27, 36, 1);          // the compass needle
+  --hubPanoHit: rgba(255, 255, 255, 0.35);         // a printed name under the pointer
   --hubMapLabelDim: rgba(82, 90, 104, 1);          // P3a (T347): a stats label on the paper (dim by color, never by opacity)
   --hubMapTrack: rgba(200, 207, 215, 1);           // P3a: the share bar's empty track on the paper
   --hubMergeFits: rgb(110, 220, 120);
@@ -5389,7 +5384,7 @@ $tabH: calc(24rem * var(--fontScale));
   // of trailMapRules mapStackOtherRem) and the Save as picture area has two rows (chips and the check box, then the button): + 26rem * fontScale + 6rem.
   // This value is the full-size (side 520) case, the fallback before the inline one lands.
   // r11 map-fit: no em in this height. Gameface resolved it against the parent's font size (test slot 5 G2), TrailMap sets the real one inline in rem.
-  height: calc(733rem + 74rem * var(--fontScale));
+  height: calc(751rem + 74rem * var(--fontScale));
 }
 
 // r9 slot3-map: the picture's frame. At text scale 1.5 the panel was 2476 px on a 2160 px screen, so the picture shrinks to fit the screen
@@ -5595,27 +5590,6 @@ $tabH: calc(24rem * var(--fontScale));
   border-left-width: 1rem;
 }
 
-// the panorama's number disc: the trail name's paper plate, round, the rating color border (the .mapChip* classes), the P0 lettering size
-.panoDisc {
-  padding: 0rem;
-  font-size: 13.5rem;
-  line-height: 120%;
-  font-weight: bold;
-  white-space: nowrap;
-  color: var(--hubPanoInk);
-  background-color: var(--hubPanoHalo);
-  border-radius: 99rem;
-  border-style: solid;
-  border-top-width: 1rem;
-  border-right-width: 1rem;
-  border-bottom-width: 1rem;
-  border-left-width: 1rem;
-}
-
-.panoDisc:hover {
-  background-color: var(--hubMapLabelBgOn);
-}
-
 .mapLabelRow {
   display: flex;
   flex-direction: row;
@@ -5716,6 +5690,18 @@ $tabH: calc(24rem * var(--fontScale));
   color: var(--hubMapLabelText);
 }
 
+// over a painted picture that is dimmed while the next one is made
+.mapNotePlate {
+  display: inline-block;
+  padding: 3rem 10rem;
+  border-radius: 3rem;
+  background-color: var(--hubMapLabelBg);
+}
+
+.mapPanoWait {
+  opacity: 0.45;
+}
+
 // The scale bar (bottom left, the bar's width = its length in map units, set inline in rem) and the north mark (top right). Corners no
 // name may cover. T337: the bar sits on a label plate (it vanished over a dark shadow face in the game slot), like the names and the N.
 .mapScale {
@@ -5791,8 +5777,24 @@ $tabH: calc(24rem * var(--fontScale));
   margin-bottom: 6rem;
 }
 
-// a chip of the view choice: room for the word (the chip itself sets the height)
+// an area's name in its view button: its cut shows in the button's tooltip
+.mapViewName {
+  text-overflow: ellipsis;
+}
+
+.mapBarMore {
+  margin-bottom: 4rem;
+}
+
+.mapBarSpace {
+  flex-grow: 1;
+  flex-shrink: 1;
+}
+
+// a chip of the view choice: room for the word (the chip itself sets the height), up to VIEW_NAME_CHARS of an area's name
 .mapViewChip {
+  flex-shrink: 0;
+  max-width: calc(11.5em + 22rem);
   padding-left: 10rem;
   padding-right: 10rem;
 }
@@ -5917,6 +5919,34 @@ $tabH: calc(24rem * var(--fontScale));
   margin-left: 2rem;
 }
 
+// The percents of the share bar's parts, left aligned like the cells below them
+.mapShareRow {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  flex-shrink: 0;
+  align-items: center;
+  height: 1.5em;
+}
+
+.mapSharePct {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  flex-grow: 1;
+  flex-shrink: 1;
+  flex-basis: 0rem;
+  min-width: 0rem;
+  white-space: nowrap;
+  font-weight: bold;
+}
+
+.mapSharePct .bandMarker {
+  justify-content: flex-start;
+  width: auto;
+  margin-right: 0.3em;
+}
+
 .mapStatRow {
   display: flex;
   flex-direction: row;
@@ -5994,125 +6024,186 @@ $tabH: calc(24rem * var(--fontScale));
   height: 520rem;
 }
 
-// A panorama label's box: the size the placer reserved (trailMapRules panoBoxU), centered on its spot and turned about its center, the
-// text centered in it (so a glyph-width estimate that is off moves no text off its line). No textPath in Gameface: one rotated box.
+// A name printed in the painted picture (TrailMapAreas PrintedNames): a turned box over it that takes the click.
 .panoSlot {
   position: absolute;
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  justify-content: center;
   transform-origin: 50% 50%;
 }
 
-// A trail name over the painting: dark ink on a soft paper plate (the halo of the P0 lettering; text-shadow is not proven in Gameface),
-// the rating mark in front, the fixed size of the P0 lettering at 1080p. A click flies the camera there, like a plan chip.
-.panoName {
-  padding: 0 3rem;
-  font-size: 13.5rem;
-  line-height: 120%;
-  font-weight: bold;
-  white-space: nowrap;
-  color: var(--hubPanoInk);
-  background-color: var(--hubPanoHalo);
-  border-radius: 4rem;
-}
-
-.panoName:hover {
-  background-color: var(--hubMapLabelBgOn);
-}
-
-// A lift name: a small cream pill with a thin border in the lift ink, flat beside the line (the P0 lettering).
-.panoLift {
-  padding: 0 3rem;
-  font-size: 11rem;
-  line-height: 120%;
-  font-weight: bold;
-  white-space: nowrap;
-  color: var(--hubPanoLiftInk);
-  background-color: var(--hubPanoPaper);
-  border-radius: 8rem;
-  border-style: solid;
-  border-top-width: 1rem;
-  border-right-width: 1rem;
-  border-bottom-width: 1rem;
-  border-left-width: 1rem;
-  border-top-color: var(--hubPanoLiftInk);
-  border-right-color: var(--hubPanoLiftInk);
-  border-bottom-color: var(--hubPanoLiftInk);
-  border-left-color: var(--hubPanoLiftInk);
-}
-
-.panoLift:hover {
-  background-color: var(--hubMapLabelBgOn);
-}
-
-// T352d: a name set along its line: the box the placer reserved holds one span per glyph, each centered on its own spot of the line and
-// turned to it, on its own piece of plate (adjacent pieces join into a bent plate; no textPath in Gameface).
-.panoAlong {
-  // fills the label box by its edges (no own height: T46.1)
+.panoHit {
   position: absolute;
   top: 0;
   right: 0;
   bottom: 0;
   left: 0;
+  border-radius: 3rem;
+  background-color: rgba(0, 0, 0, 0);
 }
 
-.panoGlyph {
-  position: absolute;
+.panoHit:hover {
+  background-color: var(--hubPanoHit);
+}
+
+// The card that changes an area, in the place of the frame and the legend: its height is theirs (trailMapRules areaCardRem), the rows are
+// the AREA_*_REM of the rules.
+.mapAreaCard {
+  display: flex;
+  flex-direction: row;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  padding: 6rem 6rem 8rem 8rem;
+  overflow: hidden;
+  color: var(--normalTextColor);
+  background-color: var(--hubShade);
+  border-bottom-left-radius: 3rem;
+  border-bottom-right-radius: 3rem;
+}
+
+.mapAreaCardColumn {
+  flex-direction: column;
+}
+
+.mapAreaOwn {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  width: 236rem;
+  margin-right: 14rem;
+}
+
+.mapAreaRow {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  flex-shrink: 0;
+  align-items: center;
+  height: calc(28rem * var(--fontScale));
+}
+
+.mapAreaLabel {
+  flex-shrink: 0;
+  width: calc(54rem * var(--fontScale));
+  color: var(--hubTextDim);
+}
+
+.mapAreaText {
+  min-width: 0rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mapAreaWide {
+  flex-grow: 1;
+  flex-shrink: 1;
+}
+
+.mapAreaSpace {
+  flex-grow: 1;
+}
+
+.mapAreaButtons {
+  display: flex;
+  flex-direction: row;
+  flex-shrink: 0;
+  justify-content: space-between;
+  padding-top: calc(6rem * var(--fontScale));
+}
+
+.mapAreaList {
+  display: flex;
+  flex-direction: column;
+  flex-grow: 1;
+  flex-shrink: 1;
+  min-width: 0rem;
+}
+
+.mapAreaLine {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  flex-shrink: 0;
+  align-items: center;
+  width: 100%;
+  height: calc(22rem * var(--fontScale));
+  padding: 0rem 4rem;
+  box-sizing: border-box;
+  font-size: var(--fontSizeXS);
+}
+
+.mapAreaHead {
+  color: var(--hubTextDim);
+}
+
+.mapAreaPick {
+  color: var(--normalTextColor);
+  background-color: rgba(0, 0, 0, 0);
+  border-radius: 3rem;
+}
+
+.mapAreaPick:hover {
+  background-color: var(--hoverColorNormal);
+}
+
+.mapAreaPick[disabled] {
+  opacity: 0.45;
+}
+
+.mapAreaPickOn,
+.mapAreaPickOn:hover {
+  background-color: var(--selectedColor);
+}
+
+.mapAreaLift {
+  flex-grow: 1;
+  flex-shrink: 1;
+  flex-basis: 0rem;
+  text-align: left;
+}
+
+.mapAreaWhere {
+  flex-grow: 1;
+  flex-shrink: 1;
+  flex-basis: 0rem;
+  text-align: right;
+}
+
+.mapAreaDown {
+  width: 0.9em;
+  height: 0.9em;
+  margin-left: 4rem;
+}
+
+// The map's icon buttons (the pen, the arrows of the card)
+.mapIconAct {
   display: flex;
   flex-direction: row;
   align-items: center;
   justify-content: center;
-  transform-origin: 50% 50%;
-  white-space: nowrap;
-  line-height: 120%;
-  font-weight: bold;
+  flex-shrink: 0;
+  width: calc(22rem * var(--fontScale));
+  height: calc(22rem * var(--fontScale));
+  border-radius: 50%;
+  background-color: rgba(0, 0, 0, 0);
 }
 
-.panoGlyphTrail {
-  font-size: 13.5rem;
-  color: var(--hubPanoInk);
-  background-color: var(--hubPanoHalo);
+.mapIconAct:hover {
+  background-color: var(--hoverColorNormal);
 }
 
-// A road's name: small warm brown capitals, spaced wide (the poster's option C lettering), on a light plate.
-.panoGlyphRoad {
-  font-size: 10rem;
-  color: var(--hubPanoRoadInk);
-  background-color: var(--hubPanoRoadHalo);
+.mapIconAct[disabled] {
+  opacity: 0.35;
 }
 
-// A highway's tag: the name in a small dark box on the road, a light keyline.
-.panoTag {
-  padding: 0 3rem;
-  font-size: 9.5rem;
-  line-height: 120%;
-  font-weight: bold;
-  white-space: nowrap;
-  color: var(--hubPanoTagInk);
-  background-color: var(--hubPanoTagFill);
-  border-radius: 2rem;
-  border-style: solid;
-  border-top-width: 1rem;
-  border-right-width: 1rem;
-  border-bottom-width: 1rem;
-  border-left-width: 1rem;
-  border-top-color: var(--hubPanoTagInk);
-  border-right-color: var(--hubPanoTagInk);
-  border-bottom-color: var(--hubPanoTagInk);
-  border-left-color: var(--hubPanoTagInk);
+.mapIconActOn,
+.mapIconActOn:hover {
+  background-image: linear-gradient(var(--gradientHighlightStart), var(--gradientHighlightEnd));
 }
 
-// The summit and base elevations: plain text on the soft plate, not a button.
-.panoSpot {
-  padding: 0 3rem;
-  font-size: 12rem;
-  line-height: 120%;
-  white-space: nowrap;
-  color: var(--hubPanoInk);
-  background-color: var(--hubPanoHalo);
-  border-radius: 4rem;
+.mapIconActGlyph {
+  width: calc(14rem * var(--fontScale));
+  height: calc(14rem * var(--fontScale));
+  background-color: var(--accentColorNormal);
 }
 
 // The legend: a paper strip joined to the map, three fixed rows (T337: forest and water; no flex-wrap: Gameface), each swatch on the paper its mark is drawn on.

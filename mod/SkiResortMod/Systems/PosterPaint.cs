@@ -3,7 +3,7 @@
 // title plate, the compass) run. The text comes from the game's own font files (PosterText). One struct over buffer interfaces, so the
 // Burst job (PanoramaSystem.Export) and the host (tests/PanoramaBatch Poster.cs) run the same code; no allocation, no managed object, no
 // static array (Burst).
-// Placement: the in-game panorama's rules (trailMapRules.ts panoLabels) in picture px with measured text: lift names first (flat beside a
+// Placement of the names when PrintWork did not draw them (Printed 0), in picture px with measured text: lift names first (flat beside a
 // visible stretch, the upper side first), then trail names by their longest visible open stretch (straight along it, never steeper than
 // MaxAngle, else flat beside a visible point), then the summit and base elevations. Every name keeps off the names placed before it, the
 // picture's edge, the lift ends (the station marks) and the reserved boxes (compass, title plate); each box is a chain of discs along its
@@ -936,6 +936,11 @@ namespace SkiResortMod.Systems
             int named = 0;
             // the elevations come first (the summit above its peak, the base below, the secondary peaks, the lowest point), so no name
             // takes their room; every name placed after them keeps off them
+            if (Printed != 0)
+            {
+                PlaceTrailNames(0);
+                return;
+            }
             PlaceSpots();
             // lift names (clean spots first: off every other lift line)
             for (int at = 0; at + 2 < Lines.Count; at += 3 + 3 * (int)Lines.Get(at + 2))
@@ -1000,7 +1005,7 @@ namespace SkiResortMod.Systems
             int liftsNamed = named;
             // trail names: label hierarchy, each lift's lead trail first (IsLead, trailMapRules panoLeadTrails), then the rest;
             // each group by its longest open stretch (a selection order: n is small)
-            for (int at = 0; at + 2 < Lines.Count; at += 3 + 3 * (int)Lines.Get(at + 2))
+            for (int at = 0; Printed == 0 && at + 2 < Lines.Count; at += 3 + 3 * (int)Lines.Get(at + 2))
                 if ((int)Lines.Get(at) == PanoramaPasses.LineTrail && (Count(TrailSlot + (int)Lines.Get(at + 1)) > 0 || HasNumber((int)Lines.Get(at + 1))))
                 {   // a numbered trail with no name on this picture (a back-set trail beside the inset) takes its plate only
                     Order.Add(at);

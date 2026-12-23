@@ -63,7 +63,7 @@ namespace SkiResortMod.Systems
         // ---- out ----------------------------------------------------------------------------------------------------------------------
         public readonly List<string> Strings = new List<string>();
         public readonly List<float> Cmd = new List<float>(), Reserved = new List<float>(), Points = new List<float>(), Marks = new List<float>();
-        public int LiftSlot, NumSlot, RoadSlot, NoSlot;
+        public int LiftSlot, NumSlot, RoadSlot;
         public PosterRules.Lettering Letter;
         public PrintStyle Style;
         public bool Titled;
@@ -109,8 +109,6 @@ namespace SkiResortMod.Systems
             NumSlot = Strings.Count;
             foreach (Trail t in Trails)
                 Strings.Add(t.Pale ? "" : t.Number ?? "");
-            NoSlot = Strings.Count;
-            Strings.Add("");
             for (int i = 0; i < points.Count; i++)
             {
                 if (seen[i].z < 0.5f || points[i].Kind == PointPeak && seen[i].w < 0.5f)
@@ -123,7 +121,7 @@ namespace SkiResortMod.Systems
                 Strings.Add(points[i].Name);
                 Strings.Add(HeightText(points[i].M));
             }
-            RoadSlot = NoSlot;
+            RoadSlot = -1 - RoadNames.Length;   // an area's picture names no road: a slot below 0 has no text
             if (!Overview)
                 return;
             RoadSlot = Strings.Count;

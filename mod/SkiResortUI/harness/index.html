@@ -134,10 +134,9 @@
 <script src="cs2-mock.js"></script>
 <script src="panorama-ashflat.js"></script>
 <script src="panorama-corwen-roads.js"></script>
+<script src="panorama-large.js"></script>
 <script src="scenarios.js"></script>
 <script src="layout-check.js"></script>
-<script src="mockups/panorama-parts.js"></script>
-<script src="mockups/panorama-edit.js"></script>
 <script type="module">
   const H = window.SkiHarness, S = window.SkiScenarios;
   // ?bg=night | plain: the game view behind the panel (default: bright snow)
@@ -212,9 +211,6 @@
       const tm = await (await fetch(mapDump)).json();
       H.set("trailMap", Object.assign({}, tm, { open: true, relief: "", pano: "", view: 0 }));
     }
-    // ?parts=<name>[&part=<k>]: the mock-up of the view buttons of a resort in parts (mockups/panorama-parts.js)
-    const parts = new URLSearchParams(location.search).get("parts");
-    if (parts) await window.SkiPanoramaParts.load(parts, Number(new URLSearchParams(location.search).get("part")), new URLSearchParams(location.search).get("print") === "1");
     mount(document.getElementById("game"), slots.Game);
     mount(document.getElementById("topLeft"), slots.GameTopLeft);
     mount(document.getElementById("menu"), slots.UniversalModMenu);

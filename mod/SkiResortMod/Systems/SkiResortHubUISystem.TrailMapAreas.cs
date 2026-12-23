@@ -218,26 +218,12 @@ namespace SkiResortMod.Systems
 
         // ---- the binding -------------------------------------------------------------------------------------------------------------------
 
-        /// <summary>TrailMapState's fields of the painted view (one shape: every field, every time; no rows without a painted view).</summary>
-        private void WritePanoAreas(IJsonWriter writer, bool ready, PanoramaSystem shown)
+        /// <summary>TrailMapState.panoAreas; no rows for a ski area painted as one mountain, unless the player made it one (the whole
+        /// mountain's card can then undo that).</summary>
+        private void WritePanoAreas(IJsonWriter writer, PanoramaSystem pano)
         {
-            PanoramaSystem pano = ready && m_MapSize > 0f ? Panorama : null;
             PanoramaAreaMap map = pano?.Areas;
-            bool painted = m_MapView != MapViewPlan;
-            writer.PropertyName("panoBusy");
-            writer.Write(painted && pano != null && pano.Waiting);
-            writer.PropertyName("panoArea");
-            writer.Write(shown != null ? shown.ShownArea : 0);
-            writer.PropertyName("panoWanted");
-            writer.Write(pano != null ? pano.WantedArea : 0);
-            writer.PropertyName("panoMask");
-            writer.Write(shown != null ? shown.ShownMask : 0);
-            writer.PropertyName("panoCanEdit");
-            writer.Write(painted && map != null && pano.CurrentSplit != null && m_SelectedResort != Entity.Null);
-            writer.PropertyName("panoEdited");
-            writer.Write(map != null && map.Edited);
-            writer.PropertyName("panoAreas");
-            int n = map != null && map.Shown > 1 ? map.Areas.Count : 0;
+            int n = map != null && (map.Shown > 1 || map.Edited) ? map.Areas.Count : 0;
             Func<PanoramaAreaMap.Area, string> text = n > 0 ? AreaTexts() : null;
             writer.ArrayBegin((uint)n);
             for (int i = 0; i < n; i++)
@@ -257,7 +243,16 @@ namespace SkiResortMod.Systems
                 writer.TypeEnd();
             }
             writer.ArrayEnd();
-            writer.PropertyName("panoNames");
+            // the lifts' areas (WriteTrailMap's lift rows read them)
+            m_AreaLiftAt.Clear();
+            PanoramaSplit split = n > 0 ? pano.LastSplit : null;
+            for (int l = 0; split != null && l < split.Lifts.Length && l < map.LiftBase.Length; l++)
+                m_AreaLiftAt[split.Lifts[l]] = l;
+        }
+
+        /// <summary>TrailMapState.panoNames: the click boxes of the shown picture.</summary>
+        private static void WritePanoNames(IJsonWriter writer, PanoramaSystem shown)
+        {
             IReadOnlyList<PanoramaSystem.NameBox> names = shown?.ShownNames;
             int nn = names?.Count ?? 0;
             writer.ArrayBegin((uint)nn);
@@ -286,11 +281,6 @@ namespace SkiResortMod.Systems
                 writer.TypeEnd();
             }
             writer.ArrayEnd();
-            // the lifts' areas (WriteTrailMap's lift rows read them)
-            m_AreaLiftAt.Clear();
-            PanoramaSplit split = n > 0 ? pano.LastSplit : null;
-            for (int l = 0; split != null && l < split.Lifts.Length && l < map.LiftBase.Length; l++)
-                m_AreaLiftAt[split.Lifts[l]] = l;
         }
 
         /// <summary>The areas of a lift's bottom and top station (0 = the resort has none).</summary>

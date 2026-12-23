@@ -1,11 +1,14 @@
 # PanoramaSystem.Export: why the picture export runs on its own threads
 
-Header: `Systems/PanoramaSystem.Export.cs`.
+Header: `Systems/PanoramaSystem.Paint.cs` (the painter that the hub's pictures and the export share) and `Systems/PanoramaSystem.Export.cs`.
 
 ## Job workers
 A parallel job pass keeps every worker that enters it until its last row is taken (`IJobParallelForExtensions`: the `GetWorkStealingRange`
 loop). A poster-size painting chain (about 720 ms of Burst work) would hold the game's job workers. The game's own frame jobs would wait
 behind it.
+
+One painter runs at a time. A press of "Save as picture" comes after the hub picture that is being painted. A poster paints the areas first,
+then the whole mountain, then the sheet with its bar and tables.
 
 Only Heights and Snapshot are Unity jobs (about 14 ms: the terrain, the search trees, the component lookups). Every other stage runs on the
 export's own threads (BelowNormal, a quarter of the cores, at most 4). They run the same Burst jobs through `Run`, in PanoramaPlan's order.
@@ -16,7 +19,7 @@ If `Run` is refused off the main thread, the export falls back to the Unity-jobs
 
 ## Memory
 - The export's threads free the painting's buffers, not the main thread (a host bench frees 720 MB of touched pages in 15-16 ms).
-- Every buffer lives in one `XWork`, freed by whoever holds it. The [cost] line counts what is left ("native buffers left 0").
+- Every buffer of one picture lives in one `XWork`, freed by whoever holds it. A poster's sheet holds the works of its pictures. The [cost] line counts what is left ("native buffers left 0").
 - The PNG writer reads the native buffers through one reusable 2 MB chunk (`PosterPng.Zlib` / `Png`). So no scanlines are copied to the
   managed heap and no MemoryStream grows. The font files are read once per process.
 - `NativeList.Resize` rounds a capacity up to a power of two (8.8 M pixels took 16.8 M elements a buffer). So `PanoList` sizes each buffer

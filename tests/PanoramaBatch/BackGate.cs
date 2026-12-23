@@ -70,7 +70,6 @@ namespace PanoramaBatch
                 check(!backTrails.Contains("North Couloir"), "PB-back", $"{tag}: North Couloir (in its gully on the face the main view shows) is not in the back set");
                 // fix round (M1, M8): the back set carries the back trails' lifts
                 check(backLifts.Count >= 1, "PB-back", $"{tag}: the back set has at least one lift ({backLifts.Count}: {string.Join(", ", backLifts)})");
-                Keeper(h, scene, tag, check, info);
             }
             if (scene.Name == "fixture-ashflat")
                 check(r.Back == 0 && r.Inset == null, "PB-back", $"{tag}: Ash Flat (every trail in view) has no back side and no inset");
@@ -190,53 +189,5 @@ namespace PanoramaBatch
             return st.AzDeg;
         }
 
-        /// <summary>PB-keep fix round (H1): the Back side set's keeper (BackSideKeeper, the game's PanoramaSystem state) on the bowl's hidden
-        /// set: the chip shows for the area that found the back side only; another area drops the set; a Back request on new geometry is not
-        /// fresh (the main hidden set is rebuilt first) and the rebuilt set carries a trail drawn on the back face; a set with no back side any
-        /// more turns the drawn view to Panorama; the drawn view is Back only for a Back build of the current area; a free drops the set.</summary>
-        private static void Keeper(float[] h, Scene scene, string tag, Action<bool, string, string> check, Action<string> info)
-        {
-            var k = new BackSideKeeper();
-            int nt = (int)h[5], nl = (int)h[6];
-            var tk = new List<long>();
-            var lk = new List<long>();
-            for (int t = 0; t < nt; t++) tk.Add(BackSideKeeper.Key(t + 1, 1));
-            for (int l = 0; l < nl; l++) lk.Add(BackSideKeeper.Key(1000 + l, 1));
-            long areaA = BackSideKeeper.Key(7, 1), areaB = BackSideKeeper.Key(8, 1), geo1 = 11, geo2 = 12, geo3 = 13;
-            const int Pano = BackSideKeeper.ViewPanorama, Back = BackSideKeeper.ViewBack;
-            k.MainBuilt(areaA, geo1, true, h, tk, lk);
-            k.MainShown(areaA);
-            bool chip = k.HasBackSide(areaA) && !k.HasBackSide(areaB) && k.DrawnView(areaA) == Pano;
-            k.BackBuilt(areaA);
-            bool drawn = k.DrawnView(areaA) == Back && k.DrawnView(areaB) == Pano;
-            check(chip && drawn, "PB-keep", $"{tag}: the chip shows for the area that found the back side only ({k.SetCount} in the set); the drawn view is Back only for its Back build");
-            bool switched = k.AreaIs(areaB);
-            check(switched && !k.HasBackSide(areaA) && !k.HasBackSide(areaB) && k.DrawnView(areaA) == Pano && k.SetCount == 0 && !k.AreaIs(areaB), "PB-keep",
-                $"{tag}: another area drops the set: no chip, the drawn view is Panorama for both areas");
-            k.MainBuilt(areaA, geo1, true, h, tk, lk);
-            k.BackBuilt(areaA);
-            bool stale = k.Fresh(areaA, geo1) && !k.Fresh(areaA, geo2) && !k.Fresh(areaB, geo1);
-            // a trail drawn on the back face: one more trail slot, falling away and hidden
-            var h2 = new List<float>();
-            for (int i = 0; i < PanoramaPasses.HiddenHead + nt; i++) h2.Add(h[i]);
-            h2.Add(0.05f);
-            for (int i = PanoramaPasses.HiddenHead + nt; i < h.Length; i++) h2.Add(h[i]);
-            h2[5] = nt + 1;
-            var tk2 = new List<long>(tk) { BackSideKeeper.Key(nt + 1, 1) };
-            k.MainBuilt(areaA, geo2, true, h2.ToArray(), tk2, lk);
-            check(stale && k.Fresh(areaA, geo2) && k.InSet(tk2[nt]) && k.DrawnView(areaA) == Back, "PB-keep",
-                $"{tag}: a Back request on new geometry is not fresh; the refreshed set carries the new back-face trail and the Back side stays drawn");
-            // the back trails deleted: every trail faces the view, no lift flagged, no back flag
-            var h3 = (float[])h.Clone();
-            h3[0] = 0f;
-            for (int t = 0; t < nt; t++) h3[PanoramaPasses.HiddenHead + t] = PanoramaPasses.TrailFacing + 1f;
-            for (int l = 0; l < nl; l++) h3[PanoramaPasses.HiddenHead + nt + l] = 0f;
-            k.MainBuilt(areaA, geo3, false, h3, tk, lk);
-            check(k.NoBackSide(areaA) && !k.HasBackSide(areaA) && k.DrawnView(areaA) == Pano, "PB-keep",
-                $"{tag}: with the back trails gone the area has no back side: no chip, the drawn view is Panorama (the hub turns its view to Panorama)");
-            k.MainBuilt(areaA, geo1, true, h, tk, lk);
-            k.Clear();
-            check(!k.HasBackSide(areaA) && !k.Fresh(areaA, geo1) && k.DrawnView(areaA) == Pano, "PB-keep", $"{tag}: a free (Release) drops the set");
-        }
     }
 }

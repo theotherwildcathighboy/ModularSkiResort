@@ -64,7 +64,7 @@ namespace PanoramaBatch
                 info("PR-number: the capture has no trail numbers of the game");
                 return;
             }
-            var have = Poster.TrailFacts(s, false).Trails.Select(r => r.Number + " " + r.Name).ToList();
+            var have = Poster.TrailFacts(s, false, out _).Trails.Select(r => r.Number + " " + r.Name).ToList();
             var wrong = have.Where(h => !want.Contains(h)).ToList();
             check(wrong.Count == 0, "PR-number", $"{have.Count} trails carry the game's own number ({string.Join(", ", wrong)})");
         }
