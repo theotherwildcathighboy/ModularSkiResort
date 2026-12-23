@@ -306,8 +306,8 @@ namespace SkiResortMod.Settings
                     "An avalanche can start on a dangerous trail out of patrol coverage. It runs down the slope and closes the " +
                     "trails it reaches. Most are small and cleared within hours. A larger one also closes the lifts it crosses and " +
                     "slows traffic on a road until a road crew clears it. A large one is rare. It can destroy up to 5 of the " +
-                    "resort's buildings, and people inside can die. Other buildings stay standing. Needs the city's Natural " +
-                    "disasters setting on. Default on."
+                    "resort's buildings, and people inside can die. It leaves houses and other city buildings standing. " +
+                    "Needs the city's Natural disasters setting on. Default on."
                 },
                 {
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.AvalancheInjuries)),
@@ -325,7 +325,12 @@ namespace SkiResortMod.Settings
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.AvalanchesWholeMap)),
-                    "The game's Disaster Control view shows every slope of the map where an avalanche can reach a building, a road or a track. The color is the largest avalanche that can arrive there: yellow is small, red is large, purple is very large. Snow and forest do not change the areas. Avalanches still start only on trails. Needs Mountain hazards and Avalanches on. Off by default."
+                    "Avalanches also come down steep slopes outside your ski areas. A snowy winter brings one or two, plus a few " +
+                    "small ones that reach nothing. They can destroy or damage buildings of every kind, and people can die. Their " +
+                    "debris slows roads and tracks until it is cleared. An Early Disaster Warning System warns people before a " +
+                    "slide. The game's Disaster Control view shows the slopes outside your ski areas where an avalanche can reach a building, a road or a track. " +
+                    "The color is the largest avalanche that can arrive there: yellow is small, red is large, purple is very large. " +
+                    "Needs the city's Natural disasters setting on. Default off."
                 },
                 {
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.StormHolds)),

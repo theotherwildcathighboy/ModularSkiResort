@@ -112,6 +112,9 @@
     <Compile Include="SlideStory.cs" />
     <!-- AvalancheMap.cs (AV-M1..M7): the avalanche paths of a whole map -->
     <Compile Include="AvalancheMap.cs" />
+    <!-- MapSlide.cs (AV-W1..W7): the slides outside the ski areas -->
+    <Compile Include="MapSlide.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\MapSlideRules.cs" Link="MapSlideRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\AvalancheRules.cs" Link="AvalancheRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiDayRules.cs" Link="SkiDayRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiParkingRules.cs" Link="SkiParkingRules.cs" />

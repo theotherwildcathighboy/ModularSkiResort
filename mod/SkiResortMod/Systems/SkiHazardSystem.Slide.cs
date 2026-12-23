@@ -48,7 +48,7 @@ namespace SkiResortMod.Systems
         }
 
         private EntityArchetype m_DamageEvent, m_DestroyEvent;
-        private EntityQuery m_HazardQuery, m_LiftServiceQuery, m_BuildingQuery, m_FireConfigQuery, m_DisasterConfigQuery, m_InsideQuery;
+        private EntityQuery m_HazardQuery, m_LiftServiceQuery, m_BuildingQuery, m_MergedQuery, m_FireConfigQuery, m_DisasterConfigQuery, m_InsideQuery;
         private Game.Notifications.IconCommandSystem m_IconCommands;
         private SkiRiderSystem m_Riders;
         private SkiCarrierSystem m_Carriers;
@@ -78,6 +78,7 @@ namespace SkiResortMod.Systems
             m_DestroyEvent = EntityManager.CreateArchetype(ComponentType.ReadWrite<Game.Common.Event>(), ComponentType.ReadWrite<Game.Objects.Destroy>());
             m_HazardQuery = GetEntityQuery(ComponentType.ReadOnly<SkiTrailHazard>(), ComponentType.Exclude<Deleted>());
             m_LiftServiceQuery = GetEntityQuery(ComponentType.ReadOnly<SkiLiftService>(), ComponentType.Exclude<Deleted>());
+            m_MergedQuery = GetEntityQuery(ComponentType.ReadOnly<SkiMergedLodge>(), ComponentType.Exclude<Deleted>(), ComponentType.Exclude<Temp>());
             m_BuildingQuery = GetEntityQuery(ComponentType.ReadOnly<Building>(), ComponentType.ReadOnly<PrefabRef>(),
                 ComponentType.ReadOnly<Game.Objects.Transform>(), ComponentType.Exclude<Destroyed>(), ComponentType.Exclude<Deleted>(),
                 ComponentType.Exclude<Temp>(), ComponentType.Exclude<Game.Objects.Placeholder>());   // every vanilla disaster
@@ -662,7 +663,7 @@ namespace SkiResortMod.Systems
         // ------------------------------------------------------------------------------------------------ facts and names
 
         private string NameOf(Entity trail) =>
-            m_Catalog.TryGetRow(trail, out SkiRunCatalogSystem.RunRow row) && row.Name != null ? row.Name : $"trail {trail.Index}";
+            IsMapSlide(trail) ? $"map slide {-1 - trail.Index}" : m_Catalog.TryGetRow(trail, out SkiRunCatalogSystem.RunRow row) && row.Name != null ? row.Name : $"trail {trail.Index}";
 
         /// <summary>The lift's name as the hub's Lifts list shows it (SkiResortStatsSystem's row: the custom name, else the default "Lift N"),
         /// so a log line and the hub name the same lift (not a raw entity id). Before the stats'

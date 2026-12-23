@@ -340,8 +340,8 @@ namespace SkiResortMod.Settings
         [SettingsUISection(TabMountain, GroupHazards)]
         public bool AvalancheInjuries { get; set; }
 
-        /// <summary>"Avalanches across the whole map" (SkiAvalancheMapSystem): looks for the avalanche paths of the whole terrain and shows those that
-        /// reach the city in the game's Disaster Control view. Off: no scan, no memory, no cost. Needs "Mountain hazards" and "Avalanches". Default off, in old
+        /// <summary>"Avalanches across the whole map": slides outside the ski areas (SkiMapSlideSystem) on the avalanche paths of the whole terrain,
+        /// which the game's Disaster Control view shows (SkiAvalancheMapSystem). Off: no slides, no scan, no memory, no cost. Needs "Mountain hazards" and "Avalanches". Default off, in old
         /// cities too. Read through AvalanchesWholeMapOn.</summary>
         [SettingsUIDisableByCondition(typeof(SkiResortSettings), nameof(NoAvalanches))]
         [SettingsUISection(TabMountain, GroupHazards)]

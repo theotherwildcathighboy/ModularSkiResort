@@ -105,8 +105,8 @@ namespace SkiResortMod.Systems
         private void TrackDebrisFor(Entity trail, in TrailMemo m, float2 lo, float2 hi, int fallback, float3[] samples, float[] ground,
                                     List<ShedBand> sheds, List<int> onGround, DeckReach decks, BridgeTally bridges)
         {
-            using (NativeArray<Entity> edges = m_TrackQuery.ToEntityArray(Allocator.Temp))
-            using (NativeArray<Curve> curves = m_TrackQuery.ToComponentDataArray<Curve>(Allocator.Temp))
+            using (NativeArray<Entity> edges = EdgesIn(m_TrackQuery, out NativeArray<Curve> curves))
+            using (curves)
             {
                 for (int i = 0; i < edges.Length; i++)
                 {
@@ -142,8 +142,8 @@ namespace SkiResortMod.Systems
             }
             int pathEdges = 0;   // one "Hazard [path]" line per slide, not one per path edge
             Entity firstPath = Entity.Null;
-            using (NativeArray<Entity> edges = m_PathQuery.ToEntityArray(Allocator.Temp))
-            using (NativeArray<Curve> curves = m_PathQuery.ToComponentDataArray<Curve>(Allocator.Temp))
+            using (NativeArray<Entity> edges = EdgesIn(m_PathQuery, out NativeArray<Curve> curves))
+            using (curves)
             {
                 for (int i = 0; i < edges.Length; i++)
                 {

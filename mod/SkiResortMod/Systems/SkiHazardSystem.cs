@@ -165,6 +165,7 @@ namespace SkiResortMod.Systems
             m_PieceDataRO = GetComponentLookup<NetPieceData>(isReadOnly: true);   // StripOf (SkiHazardSystem.Deck.cs)
             CreateSlides();
             Current = this;
+            MapSlideHost.Current = this;
             Mod.Log.Info($"{nameof(SkiHazardSystem)} created — mountain hazards: avalanche danger, patrol coverage, morning control and " +
                          "risk closures, one pass per game hour");
         }
@@ -174,6 +175,8 @@ namespace SkiResortMod.Systems
             DisposeSweepJob();   // SkiHazardSystem.Tracks.cs
             if (ReferenceEquals(Current, this))
                 Current = null;
+            if (ReferenceEquals(MapSlideHost.Current, this))
+                MapSlideHost.Current = null;
             base.OnDestroy();
         }
 
