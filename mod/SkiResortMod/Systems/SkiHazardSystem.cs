@@ -5,7 +5,7 @@
 //   1. Trail facts on TrailSystem.Version or the catalog's rating revision (a terrain edit re-rates the runs): per trail the
 //      start zone (the steepest 30 m window of the profile), its mean height StartY and the terrain term T (AvalancheRules.Terrain).
 //      Cat tracks and unknown kinds get T = 0. 1.0.x run areas have no start zone. Per trail the storm scale
-//      (AvalancheRules.StormScale of the year's snowfall at StartY) on a facts change or a new climate table.
+//      (AvalancheRules.StormScaleAt of the year's storms at StartY) on a facts change or a new climate table.
 //   2. Coverage on change (the catalog's run Version, the attraction recompute count, the trail facts): per ski area the active patrol huts
 //      and HQs with their cached xz (SkiResortAttractivenessSystem.CopyActivePatrols: live, on, not destroyed; no Transform read here)
 //      and the member runs (catalog rows, bound, kind counts, cat tracks out). A signature of every input skips
@@ -83,16 +83,18 @@ namespace SkiResortMod.Systems
             public byte Kind;
             public float Terrain, StartY, Grade, AreaM2;
             public float2 Top;
-            public double H, PrevH, StormScale;
+            public double H, PrevH, StormScale, Load;   // Load: the new snow term of H (0..1), the size roll reads it
             public bool Covered;
-            // The slide path (facts): the runout polyline (the spine from SteepToM to the runout end, every RunoutStepM), the
-            // debris span (cm), the corridor half width, the top in cm (the dice seed)
-            public float2[] Runout;
-            public int DebrisFromCm, DebrisToCm, TopXCm, TopZCm;
+            // The slide this memo was aimed for (SkiHazardSystem.Path.cs Aimed; empty in the facts): its path down the slope, the
+            // corridor's line and half width, the debris span on this trail's spine (cm), the other trails it reaches, its record
+            public float2[] Path, Runout;
+            public int DebrisFromCm, DebrisToCm;
+            public List<CrossedTrail> Crossed;
+            public SkiTrailSlide Slide;
+            public int TopXCm, TopZCm;    // the top in cm (the dice seed)
             public float TopM, BottomM;   // The trail's highest and lowest height (the storm holds' area vertical)
             public float HalfWidthM;
-            public float2 Release;     // The start zone's top on the spine (SteepFromM), where the powder cloud starts
-            public float ZoneFromM;    // The start zone's top as arc length (SteepFromM): the controlled cloud's path starts on the spine here
+            public float2 Release;     // The start zone's first end on the spine (SteepFromM); the slide starts at the higher end
             public bool HasRelease;
             // The start zone's lower end on the spine (SteepToM) and its height (the skier trigger), the forest anchor zone's
             // half width, and the anchor factor on the terrain term (SkiHazardSystem.Forest.cs; memory only, 1 = no anchor)
@@ -120,7 +122,7 @@ namespace SkiResortMod.Systems
         private readonly Dictionary<Entity, TrailMemo> m_Memo = new Dictionary<Entity, TrailMemo>();
         private readonly Dictionary<Entity, HazardReason> m_Reason = new Dictionary<Entity, HazardReason>();
         private readonly Dictionary<Entity, double> m_AreaDanger = new Dictionary<Entity, double>();
-        private readonly List<KeyValuePair<Entity, double>> m_PassTrails = new List<KeyValuePair<Entity, double>>();   // Pass: each trail's danger
+        private readonly List<KeyValuePair<Entity, double2>> m_PassTrails = new List<KeyValuePair<Entity, double2>>();   // Pass: each trail's danger
         private int m_ExpertsHeld;   // Experts-only trails held past the others' control time (AvalancheRules.ExpertsHeld), this load
         private readonly Dictionary<Entity, double> m_AreaCoverage = new Dictionary<Entity, double>();
         private readonly Dictionary<Entity, int> m_ControlsByGate = new Dictionary<Entity, int>();   // Trails put on morning control this pass, per ski area
@@ -298,8 +300,8 @@ namespace SkiResortMod.Systems
                 {
                     m_ArmLogged = true;
                     SkiLog.Armed("Hazard [armed]", $"Hazard [armed] frequency {frequency} %, the city's Natural disasters {(NaturalDisastersOn ? "on" : "off")} " +
-                                 $"(slides included), climate table {precip.Length} hours, storm reference year snowfall " +
-                                 $"{AvalancheRules.StormRefYearFresh:F1}");
+                                 $"(slides included), climate table {precip.Length} hours, danger from {AvalancheRules.LoadFromCm:F0} cm " +
+                                 $"of settled 24 h new snow, closing at {AvalancheRules.CloseCm:F0} cm");
                     m_ClockPending = true;   // the "Hazard [clock]" line, written after the first facts and anchors with their times
                 }
                 int catalog = ((IRunSource)m_Catalog).Version;
@@ -444,7 +446,6 @@ namespace SkiResortMod.Systems
                     zoneBottomY = math.min(y[0], y[1]);
                 }
                 bool known = m_Memo.TryGetValue(e.Entity, out TrailMemo old);
-                float2[] runout = RunoutOf(e.Shape, p, out int debrisFrom, out int debrisTo);
                 m_Memo[e.Entity] = new TrailMemo
                 {
                     Gate = e.Gate,
@@ -460,15 +461,10 @@ namespace SkiResortMod.Systems
                     PrevH = known ? old.PrevH : double.NaN,
                     StormScale = old.StormScale,
                     Covered = old.Covered,
-                    Runout = runout,
-                    DebrisFromCm = debrisFrom,
-                    DebrisToCm = debrisTo,
                     TopXCm = (int)math.round(e.Shape.Pos[0].x * 100f),
                     TopZCm = (int)math.round(e.Shape.Pos[0].y * 100f),
-                    HalfWidthM = HazardSlideRules.CorridorHalfWidth(p.MaxWidthM),
                     Release = release,
                     HasRelease = hasRelease,
-                    ZoneFromM = hasRelease ? p.SteepFromM : 0f,
                     ZoneEnd = zoneEnd,
                     ZoneBottomY = zoneBottomY,
                     ZoneHalfWidthM = 0.5f * p.MaxWidthM + HazardWorldRules.AnchorEdgeM,
@@ -487,16 +483,15 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>Per trail: the storm scale of its start zone's year snowfall, then the second-storm guard (the next storm capped
-        /// just under the closing fresh; AvalancheRules.StormScaleAt:
-        /// three walks over the year table per trail).</summary>
+        /// <summary>Per trail: the storm scale of its start zone (the year's second storm capped just under the closing new snow;
+        /// AvalancheRules.StormScaleAt: a few walks over the year table per trail).</summary>
         private void RefreshStormScales(float[] precip, float[] ambient, float baseH, float lapse, float freezing)
         {
             long t0 = Stopwatch.GetTimestamp();
             foreach (KeyValuePair<Entity, TrailMemo> kv in new List<KeyValuePair<Entity, TrailMemo>>(m_Memo))
             {
                 TrailMemo m = kv.Value;
-                m.StormScale = AvalancheRules.StormScaleAt(precip, ambient, m.StartY, baseH, lapse, freezing, out _, out _, out _, out _);
+                m.StormScale = AvalancheRules.StormScaleAt(precip, ambient, m.StartY, baseH, lapse, freezing, out _, out _);
                 m_Memo[kv.Key] = m;
             }
             m_ScaleRefreshes++;
@@ -527,7 +522,7 @@ namespace SkiResortMod.Systems
             foreach (KeyValuePair<Entity, float> a in top)
             {
                 sb.Clear();
-                AvalancheRules.ReplayResult first = default;
+                AvalancheRules.ReplayResult first = default, last = default;
                 for (int b = 0; b < ReplayBands.Length; b++)
                 {
                     AvalancheRules.ReplayResult u = AvalancheRules.ReplaySeason(ambient, precip, a.Value, baseH, lapse, freezing, ReplayBands[b],
@@ -536,16 +531,16 @@ namespace SkiResortMod.Systems
                         frequency, true);
                     if (b == 0)
                         first = u;
+                    last = u;
                     sb.Append(b == 0 ? "" : "; ").Append($"T {ReplayBands[b]:F1}: uncovered closed {u.ClosedDays} d ({u.Episodes} episode(s), " +
                                                          $"{u.ClosedLiftHours:F1} lift h, days {u.ClosedDayList}), patrolled control " +
                                                          $"{c.ControlDays} d ({c.ControlLiftHours:F1} lift h)");
                 }
-                Mod.Log.Info($"Hazard [replay] ski area {a.Key.Index}:{a.Key.Version} start zone {a.Value:F0} m, year snowfall " +
-                             $"{first.YearFresh:F1} over {precip.Length} h ({AvalancheRules.PerReferenceYear(first.YearFresh, precip.Length):F1} per " +
-                             $"{AvalancheRules.ReferenceYearHours} h, reference {AvalancheRules.StormRefYearFresh:F1}: year scale {first.YearScale:F2}; " +
-                             $"storms {first.Peak1:F2} and {first.Peak2:F2} in 24 h, second-storm cap {AvalancheRules.SecondStormFresh:F2}: " +
-                             $"storm scale {first.StormScale:F3}, scaled {first.Peak1 * first.StormScale:F2} and {first.Peak2 * first.StormScale:F2} " +
-                             $"against the closing fresh {AvalancheRules.CloseFresh:F1}), " +
+                Mod.Log.Info($"Hazard [replay] ski area {a.Key.Index}:{a.Key.Version} start zone {a.Value:F0} m over {precip.Length} h (settled 24 h " +
+                             $"new snow: storms {first.Peak1:F0} and {first.Peak2:F0} cm, storm cap {AvalancheRules.SecondStormCm:F1} cm: storm scale " +
+                             $"{first.StormScale:F3}, scaled {first.Peak1 * first.StormScale:F1} and {first.Peak2 * first.StormScale:F1} cm against the closing " +
+                             $"{AvalancheRules.CloseCm:F0} cm; T 1.0 words {last.Low} Low, {last.Moderate} Moderate, {last.Considerable} Considerable, " +
+                             $"{last.High} High, {last.Extreme} Extreme days), " +
                              $"{first.SnowHours} snow-hours, frequency {frequency} %: {sb}");
             }
             m_ReplayMaxMs = Math.Max(m_ReplayMaxMs, SkiFrameCost.Ms(t0));
@@ -708,22 +703,23 @@ namespace SkiResortMod.Systems
                     continue;
                 int armedFrame = EntityManager.TryGetComponent(trail, out SkiTrailHazard had) ? had.m_ArmFrame : (int)now;   // a new one arms now
                 int armed = AvalancheRules.ArmedHours(now, armedFrame);
-                AvalancheRules.Weather(precip, ambient, hourNow, armed, m.StartY, baseH, lapse, freezing, out double fresh, out int warm);
-                double hNow = AvalancheRules.DangerOf(m.Terrain * m.Anchor, fresh, warm, m.StormScale, frequency);   // X the forest anchor
-                m_PassTrails.Add(new KeyValuePair<Entity, double>(trail, hNow));
+                AvalancheRules.Weather(precip, ambient, hourNow, armed, m.StartY, baseH, lapse, freezing, out double newCm, out int warm);
+                double hNow = AvalancheRules.DangerOf(m.Terrain * m.Anchor, newCm, warm, m.StormScale, frequency);   // X the forest anchor
+                double load = AvalancheRules.LoadTerm(newCm * m.StormScale);
+                m_PassTrails.Add(new KeyValuePair<Entity, double2>(trail, new double2(hNow, load)));
                 if (m.Gate != Entity.Null && m.Terrain > 0f)   // Only an area with a trail that can slide has a danger word
                     m_AreaDanger[m.Gate] = m_AreaDanger.TryGetValue(m.Gate, out double d) ? Math.Max(d, hNow) : hNow;
             }
-            foreach (KeyValuePair<Entity, double> pt in m_PassTrails)
+            foreach (KeyValuePair<Entity, double2> pt in m_PassTrails)
             {
                 Entity trail = pt.Key;
-                double h = pt.Value;
+                double h = pt.Value.x;
                 if (!m_Memo.TryGetValue(trail, out TrailMemo m))
                     continue;
                 SkiTrailHazard hz;
                 if (!EntityManager.TryGetComponent(trail, out hz))
                 {
-                    // The one structural change of the system: the first pass of a load on an old save and a new trail (PIPELINE)
+                    // A structural change (the other: a slide's record, WriteSlide): the first pass of a load on an old save and a new trail (PIPELINE)
                     hz = SkiTrailHazard.New((int)now); // SPARE-OK: New() only when the trail has no hazard yet
                     EntityManager.AddComponentData(trail, hz);
                     m_Added++;
@@ -754,6 +750,7 @@ namespace SkiResortMod.Systems
                     m_NextExpiry = after.UntilFrame;
                 m.PrevH = h;
                 m.H = h;
+                m.Load = pt.Value.y;
                 m_Memo[trail] = m;
                 changed |= SlideStep(trail, m, now, hourOfDay, dayKey, frequency);   // SkiHazardSystem.Slide.cs
                 changed |= DaySlideStep(trail, m, now, hourOfDay, dayKey);           // daytime slides (SkiHazardSystem.Daytime.cs)

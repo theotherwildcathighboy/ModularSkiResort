@@ -28,13 +28,21 @@ Notes...
 ## 1.2.0 (unreleased)
 
 - Save compatible with previous: yes
-- Layout versions: Binding 1, TreeMember 2, SeasonPass 1, HistoryMonth 2, MonthInProgress 2, RunPropMember 1, RunPropSettings 1, LodgeNumber 1, TrackSnow 1, RunName 1, MergedLodge 1, TrackPack 2, RulesStamp 1, PassPlan 1, PassArea 1, CustodyVehicle 1, LiftService 1, Trail 1, TrailPoint 1, TrailSnow 1, CoverageRow 1, Converted 1, Ability 1, TrailHazard 1, TrailNumber 1, TrailFeature 1, SeasonOpened 1, LiftNumber 1, MapArea 1, MapLift 1, GroomingShed 1, PumpHouse 1, OperationsGrace 1
+- Layout versions: Binding 1, TreeMember 2, SeasonPass 1, HistoryMonth 2, MonthInProgress 2, RunPropMember 1, RunPropSettings 1, LodgeNumber 1, TrackSnow 1, RunName 1, MergedLodge 1, TrackPack 2, RulesStamp 1, PassPlan 1, PassArea 1, CustodyVehicle 1, LiftService 1, Trail 1, TrailPoint 1, TrailSnow 1, CoverageRow 1, Converted 1, Ability 1, TrailHazard 1, TrailNumber 1, TrailFeature 1, SeasonOpened 1, LiftNumber 1, MapArea 1, MapLift 1, GroomingShed 1, PumpHouse 1, OperationsGrace 1, TrailSlide 1
 - Do not load in older versions: yes
 
 **Trail map:**
 - The painted map looks like a printed one: lifts, trails and bases carry their names in the picture. Click a name to fly there.
 - A large resort is split into areas. Each area has its own picture, in the hub and on the poster. You can rename an area, turn its view, move a lift to another area, or leave it off the poster.
 - The poster shows the share of each difficulty in percent and lists every trail with its length, top, bottom and drop. From 25 trails the list gets a second sheet.
+
+**Avalanches:**
+- An avalanche runs down the slope instead of along the trail. It can leave the trail and reach another one. Every trail it reaches closes.
+- Avalanches have sizes 1 to 5. Most are small and cleared within hours. Large ones are rare. They run farther, stay longer and can destroy up to 5 buildings of the resort.
+- An avalanche no longer destroys houses or city buildings.
+- With "Avalanches can injure people" off, resort buildings with people inside stay standing.
+- Avalanche danger and the snow report now use the same amount of new snow.
+- The snow cloud no longer stops at a small bump in the slope.
 
 ## 1.1.3 (PDX version 10, 2026-12-22)
 

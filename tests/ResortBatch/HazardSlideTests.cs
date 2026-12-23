@@ -5,20 +5,16 @@
 //   AV-S2   MarksDay: only Roll and SkipDay make the day's decision (Low asks again at the next window pass).
 //   AV-S3   Chance: 0.5 x (H - 0.40) / 0.60, clamped; NaN and H under 0.40 give 0. The frequency option acts through H only (fix check L11).
 //   AV-S4   Dice: deterministic from saved facts, in [0, 1), uniform enough (mean, quartile share), neighbors differ (Fmix32).
-//   AV-S5   Clear times: 12 h with a patrol building, 36 h without.
-//   AV-S6   Runout: the samples and the end (first 30 m window under grade 0.18, at least 30 m, at most 300 m, never past the end).
-//   AV-S7   FateOf: the Welcome Sign and sub-buildings are spared; a building with a rider of ours at it is Occupied (the slide waits);
+//   AV-S7   FateOf: the Welcome Sign, sub-buildings, buildings outside the resort and (injuries off) with people inside are spared; one with a rider of ours at it is Occupied (the slide waits);
 //           any other building in the corridor is destroyed (the order: custody first).
-//   AV-S8   Corridor geometry: circle and chord against the widened runout; the half width.
-//   AV-S9   The debris span in cm (clamped to the trail).
-//   AV-S10  Fix-check N2: the storm scale normalizes the year's fresh snow by the table length (a table twice as long gives the same scale).
-//   AV-S11  Fix-check N3: StormRefYearFresh sweep over the four fixture climates (INFO lines); the shipped value meets every target.
+//   AV-S8   Corridor geometry: circle and chord against the widened runout.
+//   AV-S10  A climate table twice as long gives the same storm scale.
 //   AV-S12  The runout window mirrors TrailRules.GradeWindowM (source read: ResortBatch does not link TrailRules).
 //   AV-S13  The destroy order, a source gate: vanilla Damage + Destroy events are made in ONE place (SkiHazardSystem.Slide.cs), after the
 //           occupancy check (RidersAt, CarriersOn, FateOf) and in the order debris, lift close, buildings.
 //   AV-S14  Critique H1: the oriented footprint against the corridor (a long building is hit by its rectangle, not a half-diagonal
 //           circle), the corridor bounds prefilter, the distance to the center line.
-//   AV-S15  Critique H1: the targets (ours first, then the nearest, at most 3), vanilla's indestructible skip (structural integrity
+//   AV-S15  Critique H1: the targets (ours first, then the nearest, at most the cap), vanilla's indestructible skip (structural integrity
 //           >= 1e8, the spawnable-level integrity), FateOf spares an indestructible building.
 // The lift side (debris close, timed wait) is LiftBatch LD-H-7 / LD-H-8; the saved fields are SaveBatch SL-LS4 / SL-HZ5 / SL-HZ6.
 
@@ -47,12 +43,9 @@ namespace ResortBatch
             Gate();
             Chance();
             Dice();
-            Runout();
             Fate();
             Corridor();
-            Span();
             Normalization();
-            RefSweep();
             Mirror();
             DestroyOrder();
             Footprint();
@@ -92,13 +85,12 @@ namespace ResortBatch
             Check(t.Length == 3 && t[0] == 1 && t[1] == 2 && t[2] == 0, "AV-S15", "targets are not ours first, then the nearest, at most 3");
             Check(HazardSlideRules.Targets(new bool[0], new float[0], 0, 3).Length == 0 &&
                   HazardSlideRules.Targets(new[] { true, true }, new[] { 4f, 4f }, 2, 3).Length == 2, "AV-S15", "fewer candidates than the cap");
-            Check(HazardSlideRules.MaxBuildingsPerSlide == 3, "AV-S15", "the cap is not 3 buildings a slide");
             Check(HazardSlideRules.BuildingIntegrity(3, 9f, 1f, 2f, 3f, 4f, 5f) == 3f && HazardSlideRules.BuildingIntegrity(-1, 9f, 1f, 2f, 3f, 4f, 5f) == 9f &&
                   HazardSlideRules.BuildingIntegrity(6, 9f, 1f, 2f, 3f, 4f, 5f) == 9f, "AV-S15", "integrity by level != vanilla's GetStructuralIntegrity");
             Check(HazardSlideRules.Indestructible(1e8f) && HazardSlideRules.Indestructible(float.PositiveInfinity) &&
                   !HazardSlideRules.Indestructible(9.9e7f) && !HazardSlideRules.Indestructible(float.NaN), "AV-S15", "the 1e8 skip");
-            Check(HazardSlideRules.FateOf(false, false, false, 0, true) == SlideBuildingFate.Spare &&
-                  HazardSlideRules.FateOf(false, false, true, 2, true) == SlideBuildingFate.Spare, "AV-S15", "an indestructible building is a target");
+            Check(HazardSlideRules.FateOf(true, false, false, false, 0, true) == SlideBuildingFate.Spare &&
+                  HazardSlideRules.FateOf(true, false, false, true, 2, true) == SlideBuildingFate.Spare, "AV-S15", "an indestructible building is a target");
         }
 
         private static bool Check(bool cond, string where, string msg) => s_Check(cond, Tag + where, msg);
@@ -128,7 +120,6 @@ namespace ResortBatch
                   !HazardSlideRules.MarksDay(SlideGate.Low) && !HazardSlideRules.MarksDay(SlideGate.Wait) &&
                   !HazardSlideRules.MarksDay(SlideGate.NotNow) && !HazardSlideRules.MarksDay(SlideGate.DisastersOff), "AV-S2",
                   "MarksDay is not Roll + SkipDay only");
-            Check(HazardSlideRules.ClearHours(true) == 12.0 && HazardSlideRules.ClearHours(false) == 36.0, "AV-S5", "clear times != 12 / 36 h");
         }
 
         // ------------------------------------------------------------------------------------------------------------------------ AV-S3, S4
@@ -170,40 +161,19 @@ namespace ResortBatch
 
         // ------------------------------------------------------------------------------------------------------------------------ AV-S6
 
-        private static float[] Heights(float[] s, Func<float, float> y)
-        {
-            var h = new float[s.Length];
-            for (int i = 0; i < s.Length; i++)
-                h[i] = y(s[i]);
-            return h;
-        }
-
-        private static void Runout()
-        {
-            float[] s = HazardSlideRules.RunoutSamples(100f, 500f);
-            Check(s.Length == 67 && s[0] == 100f && s[66] == 430f, "AV-S6", "samples 100..430 m every 5 m != 67 (got " + s.Length + ")");
-            Check(HazardSlideRules.RunoutSamples(100f, 100f).Length == 0 && HazardSlideRules.RunoutSamples(-1f, 100f).Length == 0, "AV-S6",
-                  "a start zone at the trail's end (or a bad one) has samples");
-            // steep (grade 0.5) to 200 m, then 0.1: the first 30 m window under 0.18 starts at 195 m, so the runout ends at 225 m
-            float end = HazardSlideRules.RunoutEnd(100f, 500f, Heights(s, x => x < 200f ? -0.5f * (x - 100f) : -50f - 0.1f * (x - 200f)));
-            Check(Near(end, 225.0, 1e-3), "AV-S6", "steep then flat: end " + end + " != 225 m");
-            Check(HazardSlideRules.RunoutEnd(100f, 500f, Heights(s, x => -0.5f * x)) == 400f, "AV-S6", "all steep: end != 300 m below (400 m)");
-            Check(HazardSlideRules.RunoutEnd(100f, 500f, Heights(s, x => 0f)) == 130f, "AV-S6", "flat at once: end != the 30 m minimum (130 m)");
-            Check(HazardSlideRules.RunoutEnd(100f, 500f, Heights(s, x => float.NaN)) == 400f, "AV-S6", "NaN heights: end != the maximum");
-            Check(HazardSlideRules.RunoutEnd(100f, 110f, Heights(HazardSlideRules.RunoutSamples(100f, 110f), x => 0f)) == 110f &&
-                  HazardSlideRules.RunoutEnd(100f, 100f, null) == 100f, "AV-S6", "a short trail: the runout passes its end");
-        }
-
-        // ------------------------------------------------------------------------------------------------------------------------ AV-S7, S8, S9
+        // ------------------------------------------------------------------------------------------------------------------------ AV-S7, S8
 
         private static void Fate()
         {
-            Check(HazardSlideRules.FateOf(true, false, false, 0) == SlideBuildingFate.Spare && HazardSlideRules.FateOf(true, false, false, 3) ==
+            Check(HazardSlideRules.FateOf(true, true, false, false, 0) == SlideBuildingFate.Spare && HazardSlideRules.FateOf(true, true, false, false, 3) ==
                   SlideBuildingFate.Spare, "AV-S7", "the Welcome Sign is not spared");
-            Check(HazardSlideRules.FateOf(false, true, false, 0) == SlideBuildingFate.Spare, "AV-S7", "a sub-building is not spared");
-            Check(HazardSlideRules.FateOf(false, true, true, 0) == SlideBuildingFate.Destroy && HazardSlideRules.FateOf(false, false, false, 0) ==
+            Check(HazardSlideRules.FateOf(true, false, true, false, 0) == SlideBuildingFate.Spare, "AV-S7", "a sub-building is not spared");
+            Check(HazardSlideRules.FateOf(false, false, false, false, 0) == SlideBuildingFate.Spare && HazardSlideRules.FateOf(false, false, false, false, 2) ==
+                  SlideBuildingFate.Spare, "AV-S7", "a building that is not the resort's (a home, a service, a signature building) is destroyed or holds the slide");
+            Check(HazardSlideRules.FateOf(true, false, false, false, 0, false, true) == SlideBuildingFate.Spare, "AV-S7", "a building with people inside is not spared (injuries off)");
+            Check(HazardSlideRules.FateOf(true, false, true, true, 0) == SlideBuildingFate.Destroy && HazardSlideRules.FateOf(true, false, false, false, 0) ==
                   SlideBuildingFate.Destroy, "AV-S7", "an empty station / building in the path is not destroyed");
-            Check(HazardSlideRules.FateOf(false, false, false, 1) == SlideBuildingFate.Occupied && HazardSlideRules.FateOf(false, true, true, 2) ==
+            Check(HazardSlideRules.FateOf(true, false, false, false, 1) == SlideBuildingFate.Occupied && HazardSlideRules.FateOf(true, false, true, true, 2) ==
                   SlideBuildingFate.Occupied, "AV-S7", "a building with a rider of ours at it is not Occupied (custody first)");
         }
 
@@ -222,37 +192,21 @@ namespace ResortBatch
             Check(!HazardSlideRules.ChordInCorridor(line, 30f, new float2(35f, 0f), new float2(35f, 100f)) &&
                   HazardSlideRules.ChordInCorridor(line, 30f, new float2(25f, 0f), new float2(25f, 100f)), "AV-S8", "a parallel chord");
             Check(!HazardSlideRules.ChordInCorridor(line, 30f, new float2(40f, -100f), new float2(100f, -100f)), "AV-S8", "a far chord");
-            Check(HazardSlideRules.CorridorHalfWidth(40f) == 40f && HazardSlideRules.CorridorHalfWidth(float.NaN) == 20f &&
-                  HazardSlideRules.CorridorHalfWidth(-5f) == 20f, "AV-S8", "half width != width / 2 + 20 m");
         }
 
-        private static void Span()
-        {
-            HazardSlideRules.SpanCm(100f, 225f, 500f, out int a, out int b);
-            Check(a == 10000 && b == 22500, "AV-S9", "span 100..225 m != 10000..22500 cm");
-            HazardSlideRules.SpanCm(-5f, 600f, 500f, out a, out b);
-            Check(a == 0 && b == 50000, "AV-S9", "the span is not clamped to the trail");
-            HazardSlideRules.SpanCm(200f, 150f, 500f, out a, out b);
-            Check(a == 20000 && b == 20000, "AV-S9", "an end above the start is not an empty span");
-        }
-
-        // ------------------------------------------------------------------------------------------------------------------------ AV-S10, S11
+        // ------------------------------------------------------------------------------------------------------------------------ AV-S10
 
         private static void Normalization()
         {
-            Check(Near(AvalancheRules.PerReferenceYear(24.0, 576), 12.0, 1e-12) && Near(AvalancheRules.PerReferenceYear(24.0, 288), 24.0, 1e-12) &&
-                  AvalancheRules.PerReferenceYear(24.0, 0) == 24.0, "AV-S10", "PerReferenceYear is not fresh x 288 / table hours");
-            Check(AvalancheRules.StormScaleOf(24.0, 576) == 1.0 && Near(AvalancheRules.StormScaleOf(24.0, 288), 0.5, 1e-12), "AV-S10",
-                  "StormScaleOf does not normalize by the table length");
-            string hi = Path.Combine(ClimateDir, "R2cgHighTopCalibratedClimate.csv");
+            string hi = Path.Combine(ClimateDir, "PolarTwinMountainClimate.csv");
             if (!Check(File.Exists(hi), "AV-S10", "fixture missing: " + hi))
                 return;
             HazardTests.ReadClimate(hi, out float[] t, out float[] p);
             float[] t2 = Twice(t), p2 = Twice(p);
-            AvalancheRules.ReplayResult one = AvalancheRules.ReplaySeason(t, p, 1642f, 0f, 0.01f, 0f, 1f, 100, false);
-            AvalancheRules.ReplayResult two = AvalancheRules.ReplaySeason(t2, p2, 1642f, 0f, 0.01f, 0f, 1f, 100, false);
-            Check(Near(two.YearFresh, 2 * one.YearFresh, 1e-3) && Near(two.StormScale, one.StormScale, 1e-9) && one.StormScale < 1.0, "AV-S10",
-                  "the r2c-g table twice: scale " + two.StormScale + " != " + one.StormScale + " (N2: a longer year must not shrink the storms)");
+            AvalancheRules.ReplayResult one = AvalancheRules.ReplaySeason(t, p, 1000f, 0f, 0.01f, 0f, 1f, 100, false);
+            AvalancheRules.ReplayResult two = AvalancheRules.ReplaySeason(t2, p2, 1000f, 0f, 0.01f, 0f, 1f, 100, false);
+            Check(Near(two.StormScale, one.StormScale, 1e-9) && one.StormScale < 1.0, "AV-S10",
+                  "the Polar table twice: scale " + two.StormScale + " != " + one.StormScale + " (N2: a longer year must not shrink the storms)");
         }
 
         private static float[] Twice(float[] a)
@@ -261,64 +215,6 @@ namespace ResortBatch
             Array.Copy(a, r, a.Length);
             Array.Copy(a, 0, r, a.Length, a.Length);
             return r;
-        }
-
-        private static readonly (string Name, float[] Heights)[] s_Climates =
-        {
-            ("ContinentalMountainVillageClimate", new[] { 0f, 500f, 1000f, 1500f, 2000f }),
-            ("PolarTwinMountainClimate", new[] { 0f, 500f, 1000f, 1500f, 2000f }),
-            ("TemperateRiverDeltaClimate", new[] { 0f, 500f, 1000f, 1500f, 2000f }),
-            ("R2cgHighTopCalibratedClimate", new[] { 1000f, 1400f, 1642f, 2000f }),
-        };
-        private static readonly float[] s_Bands = { 0.80f, 0.9667f, 1.0f };
-        private static readonly double[] s_Refs = { 6.0, 8.0, 10.0, 12.0, 14.0, 16.0, 18.0, 24.0 };
-
-        /// <summary>N3: the AV-12 targets per StormRefYearFresh value, over every fixture height and band (INFO), and the shipped value
-        /// meets them all. Targets: uncovered F100 at most 1 closed day and 1 episode; patrolled at most 2 control days, never risk-closed;
-        /// the r2c-g top's biggest storm still closes (the scale does not erase danger).</summary>
-        private static void RefSweep()
-        {
-            var tables = new List<(string Name, float Above, float[] T, float[] P)>();
-            foreach ((string name, float[] heights) in s_Climates)
-            {
-                string path = Path.Combine(ClimateDir, name + ".csv");
-                if (!File.Exists(path))
-                    return;   // AV-12 reports it
-                HazardTests.ReadClimate(path, out float[] t, out float[] p);
-                foreach (float above in heights)
-                    tables.Add((name, above, t, p));
-            }
-            bool shippedOk = false;
-            foreach (double rf in s_Refs)
-            {
-                int worstClosed = 0, worstEp = 0, worstControl = 0, risk = 0;
-                string worstAt = "-";
-                bool r2Closes = false;
-                foreach ((string name, float above, float[] t, float[] p) in tables)
-                {
-                    foreach (float band in s_Bands)
-                    {
-                        AvalancheRules.ReplayResult open = AvalancheRules.ReplaySeason(t, p, above, 0f, 0.01f, 0f, band, 100, false, rf);
-                        AvalancheRules.ReplayResult pat = AvalancheRules.ReplaySeason(t, p, above, 0f, 0.01f, 0f, band, 100, true, rf);
-                        if (open.ClosedDays > worstClosed || open.Episodes > worstEp)
-                            worstAt = name + " +" + above + " T " + band.ToString("0.00", CultureInfo.InvariantCulture);
-                        worstClosed = Math.Max(worstClosed, open.ClosedDays);
-                        worstEp = Math.Max(worstEp, open.Episodes);
-                        worstControl = Math.Max(worstControl, pat.ControlDays);
-                        risk += pat.ClosedDays;
-                        if (name.StartsWith("R2cg", StringComparison.Ordinal) && above == 1642f && band == 1.0f)
-                            r2Closes = open.Episodes >= 1 && open.MaxH >= AvalancheRules.CloseAt;
-                    }
-                }
-                bool ok = worstClosed <= 1 && worstEp <= 1 && worstControl <= 2 && risk == 0 && r2Closes;
-                Console.WriteLine(string.Format(CultureInfo.InvariantCulture,
-                    "INFO  hazard/AV-S11 StormRefYearFresh {0,4:0.0}: worst uncovered closed days {1}, episodes {2} ({3}); worst patrol control days {4}; " +
-                    "patrolled risk closures {5}; r2c-g +1642 m biggest storm closes {6} -> {7}",
-                    rf, worstClosed, worstEp, worstAt, worstControl, risk, r2Closes ? "yes" : "no", ok ? "meets every target" : "misses"));
-                if (rf == AvalancheRules.StormRefYearFresh)
-                    shippedOk = ok;
-            }
-            Check(shippedOk, "AV-S11", "the shipped StormRefYearFresh " + AvalancheRules.StormRefYearFresh + " misses an AV-12 target (see the INFO lines)");
         }
 
         // ------------------------------------------------------------------------------------------------------------------------ AV-S12, S13

@@ -92,6 +92,11 @@
     <Compile Include="AvaLookPreview.cs" />
     <Compile Include="AvaLook.cs" />
     <Compile Include="AvaSolid.cs" />
+    <!-- SlidePath.cs (AV-P1..P6): the slide's path down the slope on real ground -->
+    <Compile Include="SlidePath.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SlidePathRules.cs" Link="SlidePathRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\HazardSlideRules.cs" Link="HazardSlideRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\AvalancheSizeRules.cs" Link="AvalancheSizeRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\AvalancheLookRules.cs" Link="AvalancheLookRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\AvalancheSlabRules.cs" Link="AvalancheSlabRules.cs" />
     <!-- T6 (TrailMap.cs): the hub's trail map and the run rows' snow marks -->

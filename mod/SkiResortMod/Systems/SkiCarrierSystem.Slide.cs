@@ -1,6 +1,6 @@
 // The ski carriers' side of a daytime slide (HazardWorldRules "Caught"). SkiHazardSystem (GameSimulation) queues a
 // catch request with the slide's corridor; this system applies it in its own frame (Modification4B, after HandleEvents, before the job is
-// scheduled, so no state moves under a running job): the skiers on that trail whose carrier stands in the corridor, nearest the center line
+// scheduled, so no state moves under a running job): the skiers on that trail (or one the slide crosses) whose carrier stands in the corridor, nearest the center line
 // first, at most the request's cap (HazardWorldRules.PickCaught). Each goes to the custody core's ReleaseHurt with the spot host
 // (HazardWorldRules.CatchHost: the patrol building, else the bottom lift's base station; neither: not caught, it skis on), then its state
 // ends (the carrier retires next frame once empty, as at a run's end). A boot walker and a top transfer are not on the trail: never caught.
@@ -18,6 +18,7 @@ namespace SkiResortMod.Systems
         internal struct SlideCatch
         {
             public Entity Trail, Patrol;   // Patrol: the active patrol building nearest the runout's end, Null when the area has none
+            public Entity[] Crossed;       // the other trails the slide reaches (null: none)
             public float2[] Runout;
             public float HalfWidthM;
             public int Cap;
@@ -79,7 +80,7 @@ namespace SkiResortMod.Systems
                 for (int i = 0; i < m_States.Length; i++)
                 {
                     CarrierState c = m_States[i];
-                    if (c.Run != req.Trail || !Catchable(c))
+                    if ((c.Run != req.Trail && (req.Crossed == null || System.Array.IndexOf(req.Crossed, c.Run) < 0)) || !Catchable(c))
                         continue;
                     idx.Add(i);
                     d2.Add(HazardSlideRules.PolylineDist2(req.Runout, c.LastPos.xz));

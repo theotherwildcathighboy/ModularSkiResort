@@ -336,7 +336,7 @@ namespace SkiResortMod.Systems
             {
                 case CloudAdmit.OptionsOff: return "\"Mountain hazards\" or \"Avalanches\" is off";
                 case CloudAdmit.NotReady: return notReady ?? "not ready";
-                case CloudAdmit.NoPath: return "no slide path";
+                case CloudAdmit.NoPath: return $"a slide path under {AvalancheCloudRules.MinCloudM:F0} m";
                 case CloudAdmit.TrailLive: return "this trail's cloud still burns";
                 case CloudAdmit.FrameCap: return $"{AvalancheCloudRules.MaxSetsPerFrame} clouds started this frame already";
                 case CloudAdmit.LiveCap: return $"{AvalancheCloudRules.MaxLiveSets} clouds burn already";

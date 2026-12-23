@@ -381,16 +381,18 @@ namespace SkiResortMod.Settings
         [SettingsUISection(SectionMain, GroupHazards)]
         public int HazardFrequencyPct { get; set; }
 
-        /// <summary>Avalanche slides (SkiHazardSystem.Slide): out of patrol coverage a dangerous trail can slide, bury its runout
-        /// for a while, close a lift whose line crosses it and destroy up to 3 buildings in its path, vanilla buildings included (vanilla
-        /// Destruction). Only with the city's Natural disasters on (CityConfigurationSystem.naturalDisasters) and "Mountain
-        /// hazards" on. Default on. Read through AvalanchesOn.</summary>
+        /// <summary>Avalanche slides (SkiHazardSystem.Slide): out of patrol coverage a dangerous trail can slide, size 1 to 5
+        /// (AvalancheSizeRules). The debris closes the trails it reaches for a while; from size 2 on also the lifts that cross it, from size 3
+        /// on it destroys buildings of the resort in its path (vanilla Destruction; nothing else, HazardSlideRules.FateOf). Only with the
+        /// city's Natural disasters on (CityConfigurationSystem.naturalDisasters) and "Mountain hazards" on. Default on. Read through
+        /// AvalanchesOn.</summary>
         [SettingsUISection(SectionMain, GroupHazards)]
         public bool Avalanches { get; set; }
 
         /// <summary>"Avalanches can injure people". On: a rare slide in lift hours on an open trail out of patrol coverage
         /// can hurt up to 2 skiers on its runout; the custody core brings them to the patrol building or the base station and vanilla's
-        /// ambulance takes them to a hospital (HazardWorldRules). Off: no daytime slide at all. Needs "Avalanches". Default on. Read through
+        /// ambulance takes them to a hospital (HazardWorldRules). Off: no daytime slide at all, and a slide spares a building with people
+        /// inside (SkiHazardSystem.Slide WithPeople). Needs "Avalanches". Default on. Read through
         /// AvalancheInjuriesOn.</summary>
         [SettingsUISection(SectionMain, GroupHazards)]
         public bool AvalancheInjuries { get; set; }

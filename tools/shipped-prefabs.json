@@ -328,6 +328,7 @@
     { "name": "SkiChirpAvalancheRoad", "type": "ServiceChirpPrefab", "maker": "SkiChirpCatalog.cs", "since": "1.1.0" },
     { "name": "SkiChirpPatrolAllClear", "type": "ServiceChirpPrefab", "maker": "SkiChirpCatalog.cs", "since": "1.1.0" },
     { "name": "SkiChirpPatrolSweepPartial", "type": "ServiceChirpPrefab", "maker": "SkiChirpCatalog.cs", "since": "1.1.0" },
+    { "name": "SkiChirpAvalancheLarge", "type": "ServiceChirpPrefab", "maker": "SkiChirpCatalog.cs", "since": "1.2.0" },
     { "name": "SkiChirpAccountMountain", "type": "ChirperAccount", "maker": "SkiChirpCatalog.cs", "since": "1.1.0" },
     { "name": "SkiChirpAccountPatrol", "type": "ChirperAccount", "maker": "SkiChirpCatalog.cs", "since": "1.1.0" }
   ],

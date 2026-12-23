@@ -40,6 +40,8 @@
     <Compile Include="SeasonOpenedLayoutTests.cs" />
     <Compile Include="MapAreaLayoutTests.cs" />
     <Compile Include="OperationsLayoutTests.cs" />
+    <Compile Include="TrailSlideLayoutTests.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiTrailSlide.cs" Link="SkiTrailSlide.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiGroomingShed.cs" Link="SkiGroomingShed.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiPumpHouse.cs" Link="SkiPumpHouse.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiOperationsGrace.cs" Link="SkiOperationsGrace.cs" />

@@ -122,7 +122,7 @@ namespace SkiResortMod.Settings
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.HazardFrequencyPct)),
-                    "How often snow gets dangerous. At 200%, about twice as often. Default 100%."
+                    "Higher values raise the avalanche danger and add storm hours. Lower values reduce both. Default 100%."
                 },
                 {
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.Avalanches)),
@@ -130,7 +130,7 @@ namespace SkiResortMod.Settings
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.Avalanches)),
-                    "Out of patrol coverage, a dangerous trail can slide. The slide closes the trail and the lifts that cross it for a while. Slides happen only when the city's Natural disasters setting is on. A slide can destroy up to 3 buildings in its path, including houses and other city buildings. Debris on a road slows traffic until a road crew clears it. A road in a tunnel stays free. Dense forest around the top of a trail lowers its danger."
+                    "An avalanche can start on a dangerous trail out of patrol coverage. It runs down the slope and closes the trails it reaches. Most avalanches are small and cleared within hours. A larger one also closes the lifts it crosses. Its debris on a road slows traffic until a road crew clears it. Large ones are rare. They can destroy up to 5 of the resort's buildings, and people inside can be trapped and die. Buildings that are not part of the resort stay standing. Dense forest around the top of a trail lowers its danger. Needs Mountain hazards and the city's Natural disasters setting on."
                 },
                 {
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.AvalancheInjuries)),
@@ -138,7 +138,7 @@ namespace SkiResortMod.Settings
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.AvalancheInjuries)),
-                    "A rare slide can come down an open trail out of patrol coverage during lift hours. Skiers high on the trail make it more likely. It can hurt up to 2 skiers in its path. An ambulance takes them to a hospital. Injured people can die, as with any injury in the city. Off: no slides during lift hours. Needs Avalanches on."
+                    "A rare avalanche can come down an open trail out of patrol coverage during lift hours. Skiers high on the trail make it more likely. It can hurt up to 2 skiers in its path. An ambulance takes them to a hospital. Injured people can die, as with any injury in the city. Off: no avalanches during lift hours, and buildings with people inside stay standing. Avalanches at dawn still come down. Needs Avalanches on."
                 },
                 {
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.StormHolds)),

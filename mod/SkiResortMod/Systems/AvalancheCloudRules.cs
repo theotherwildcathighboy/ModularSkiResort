@@ -34,7 +34,7 @@ namespace SkiResortMod.Systems
         Yes = 0,
         OptionsOff = 1,   // "Mountain hazards" or "Avalanches" off
         NotReady = 2,     // the cloud prefabs are not registered, or VFXSystem has not indexed them yet
-        NoPath = 3,       // no slide path (under MinPathM)
+        NoPath = 3,       // no slide path, or one under MinCloudM (a short path piles the points into one ball)
         TrailLive = 4,    // this trail's cloud from an earlier slide still burns
         FrameCap = 5,     // MaxSetsPerFrame sets started in this simulation frame already
         LiveCap = 6,      // MaxLiveSets sets burn already
@@ -56,6 +56,7 @@ namespace SkiResortMod.Systems
         public const int MinPoints = 3, MaxPoints = 6;
         public const float PointSpacingM = 80f;
         public const float MinPathM = 1f;
+        public const float CloudPathM = 150f, MinCloudM = 100f;   // the path is extended to CloudPathM where the trail goes on; under MinCloudM no cloud
         public const float StaggerSpeedMps = 30f, StaggerMinS = 2f, StaggerMaxS = 10f;   // The front's speed: about 30 m/s
         public const float LifeBaseS = 5f, LifeGrowthM = 40f, LifeMinS = 9f, LifeMaxS = 15f;   // The runout end's life
         public const float LifeTopS = 5f;   // The start zone's life
@@ -103,7 +104,7 @@ namespace SkiResortMod.Systems
                 return CloudAdmit.OptionsOff;
             if (!ready)
                 return CloudAdmit.NotReady;
-            if (!(pathM >= MinPathM))
+            if (!(pathM >= MinCloudM))
                 return CloudAdmit.NoPath;
             if (trailHasLive)
                 return CloudAdmit.TrailLive;
@@ -169,6 +170,7 @@ namespace SkiResortMod.Systems
         // ---- the controlled release's path : the cloud follows the spine, never a chord to a stray point
         public const float ControlPathToleranceM = 3f;   // every path point lies within this of the spine
         public const float ControlRiseToleranceM = 1f;   // the path may rise at most this between two points (terrain noise)
+        public const float HopRiseM = 4f, HopLengthM = 30f;   // a bump the cloud passes: at most this high, lower ground at most this far past its top
 
         /// <summary>The arc lengths (m) of a controlled release's cloud path: the start zone's top (<paramref name="zoneFromM"/>, clamped to
         /// at most <paramref name="fromM"/>), then every <paramref name="stepM"/> down the spine, ending exactly at <paramref name="toM"/>.
@@ -344,16 +346,46 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>How many leading path points to keep: the path ends before the first point that rises more than
-        /// <paramref name="tolM"/> above the one before it (at least 2 when there are 2).</summary>
-        public static int KeepWhileDownhill(float[] heights, float tolM)
+        /// <paramref name="tolM"/> above the one before it (at least 2 when there are 2). A bump does not end it: at most HopRiseM over
+        /// the ground before it, and the ground is back at that height at most HopLengthM past the bump's highest point. The points lie
+        /// <paramref name="stepM"/> apart (0: no bump passes).</summary>
+        public static int KeepWhileDownhill(float[] heights, float tolM, float stepM = 0f)
         {
             if (heights == null || heights.Length < 3)
                 return heights == null ? 0 : heights.Length;
             for (int i = 1; i < heights.Length; i++)
                 if (heights[i] - heights[i - 1] > tolM)
-                    return math.max(2, i);
+                {
+                    int down = PastBump(heights, i, stepM);
+                    if (down < 0)
+                        return math.max(2, i);
+                    i = down;
+                }
             return heights.Length;
         }
+
+        /// <summary>The first point past the bump that starts at point <paramref name="i"/> with ground no higher than before it, or -1
+        /// when the rise is no bump (KeepWhileDownhill).</summary>
+        private static int PastBump(float[] heights, int i, float stepM)
+        {
+            if (!(stepM > 0f))
+                return -1;
+            float before = heights[i - 1];
+            int top = i;
+            for (int k = i; k < heights.Length; k++)
+            {
+                if (heights[k] > heights[top])
+                    top = k;
+                if (!(heights[k] - before <= HopRiseM) || (k - top) * stepM > HopLengthM)
+                    return -1;
+                if (heights[k] <= before)
+                    return k;
+            }
+            return -1;
+        }
+
+        /// <summary>The arc (m) a cloud path runs to: the slide's toe, or CloudPathM past the crown where the trail goes on that far.</summary>
+        public static float CloudToM(float crownM, float toM, float trailEndM) => math.max(toM, math.min(crownM + CloudPathM, trailEndM));
 
         /// <summary>Whether a cloud path is a valid run down a spine: every point within <paramref name="tolM"/> of the polyline
         /// <paramref name="spine"/>, the points' distances along it rising, and the heights not rising by more than <paramref name="riseTolM"/>.

@@ -671,7 +671,7 @@ namespace SkiResortMod.Systems
             r.PileShare = pileShare;
             r.Moving = moving;
             r.Now = false;
-            bool groomedCrown = look.Any && TrailRibbonRules.SegmentAt(segs, stepM, look.CrownM, groomedDefault).Groomed;
+            bool groomedCrown = look.Any && TrailRibbonRules.SegmentAt(segs, stepM, look.Shape != null ? look.TrailFromM : look.CrownM, groomedDefault).Groomed;
             r.BuiltAt = UnityEngine.Time.realtimeSinceStartup;
             r.Urgent = false;
             if (TrailRibbonRules.DrawsNothing(natural, look.Any))
@@ -709,8 +709,8 @@ namespace SkiResortMod.Systems
                     }
                     double ms = SkiFrameCost.Ms(w0);
                     var lo = new LaidOut { Plan = plan, Tris = tris, Top = top, All = Flat(tris), Ms = ms };
-                    if (tris != null && look.Any)
-                        LayRelief(lo, shape, look, seed);   // the curb and the pile, on this worker too
+                    if (tris != null && look.Any && !look.Crossed)
+                        LayRelief(lo, look.Shape ?? shape, look, look.Shape != null ? look.Seed : seed);   // the curb and the pile, on this worker too
                     return lo;
                 }),
             };

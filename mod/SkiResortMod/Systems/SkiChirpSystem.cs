@@ -180,7 +180,7 @@ namespace SkiResortMod.Systems
                 else if (e == SkiChirpEvent.Powder)
                     c.Detail = m_SkiDays.TryGetArea(sign, out SkiDayAreaView view) ? SkiChirpRules.PowderDetail(view.Powder) : 0;
                 else if (e == SkiChirpEvent.Slide)
-                    c.Detail = SkiChirpRules.SlideDetailOf(kind, flag);
+                    c.Detail = SkiChirpRules.SlideDetailOf(kind, count, flag);
                 else if (e == SkiChirpEvent.AllClear)
                     c.Detail = flag == SkiChirpRules.SweepPartial ? SkiChirpRules.AllClearPartial : 0;
                 SkiChirpOffer r = m_Book.Offer(c);
@@ -462,7 +462,7 @@ namespace SkiResortMod.Systems
 
         // ================================================================ dev (tools/testbridge `chirp`)
 
-        /// <summary>Dev: fires one chirp of <paramref name="what"/> (a SkiChirpKind name) or of all 16 ("all") at once, past the Options toggle and
+        /// <summary>Dev: fires one chirp of <paramref name="what"/> (a SkiChirpKind name) or of all 17 ("all") at once, past the Options toggle and
         /// the rate rules, with the real senders where the city has them (a rider of a lift, a kid with a household adult; a resident adult
         /// stands in for a rider when no lift has one). Returns JSON: fired and skipped kinds.</summary>
         public string DevFire(string what)
@@ -512,6 +512,7 @@ namespace SkiResortMod.Systems
                         case SkiChirpKind.LocalUpKid: sender = kidAdult; target = kid; break;
                         case SkiChirpKind.LocalUp: sender = adult; target = sign; break;
                         case SkiChirpKind.AvalancheHurt:
+                        case SkiChirpKind.AvalancheLarge:
                         case SkiChirpKind.PatrolAllClear:
                         case SkiChirpKind.PatrolSweepPartial: sender = m_Patrol; target = sign; break;
                         default: sender = m_Mountain; target = sign; break;

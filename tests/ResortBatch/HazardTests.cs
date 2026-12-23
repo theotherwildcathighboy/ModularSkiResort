@@ -3,21 +3,15 @@
 //   AV-1..AV-11  AvalancheRules: terrain (Mt Corwen's steep trails), load, warm, danger and frequency, arm, the weather ring, hysteresis,
 //                morning control (one rise closure a day), covered takeover and the load gap (a saved control survives one uncovered pass:
 //                critique M1), uncovered, the danger scale.
-//   AV-12        the season replay per fixture climate (tests/ResortBatch/fixtures/climate: the three vanilla climates sampled hourly, copied
-//                from the round-2 snowpack appendix, and the r2c-g high top, Continental calibrated to the field log's 2,238 m top: critique
-//                H1): INFO table lines (the tuning sheet of T354A-REPORT) and the owner's target as gates on all four: at frequency 100 an
-//                uncovered trail of T 0.80 and above closes on at most 1 day (1 episode) a season; a patrolled one sees control on at most 2.
-//   AV-13        StormScale, YearFresh, DangerOf (the snowy-climate scale) on hand values.
-//   AV-14        r14: Corwen's field year (slot 8). ContinentalLakelandClimate is the vanilla Lakeland table from the 1.6.0 prefab dump;
-//                CorwenFieldCalibratedClimate is it with precipitation x1.08 + 0.04 on every wet hour, the calibration that reproduces the
-//                slot 8 "Hazard [replay]" line at the 821 m start zone (+290 m): year snowfall 13.6, scale 0.88, 47 snow-hours, T 1.0 closed on
-//                days 0 and 10, T 0.8 on day 10. Pinned without the guard; with the r14 second-storm guard both close on 1 day. Both tables
-//                are in AV-12's set as well.
+//   AV-12        the season replay per fixture climate (tests/ResortBatch/fixtures/climate), INFO table lines and the target as gates on all:
+//                at frequency 100 an uncovered trail of T 0.80 and above closes on at most 1 day (1 episode) a season; a patrolled one sees
+//                control on at most 2; most days read Low or Moderate.
+//   AV-13        the storm scale and DangerOf on hand values; one new-snow number for the danger, the replay and the snow report.
+//   AV-14        the storm guard: hand values and the Corwen field year (CorwenFieldCalibratedClimate).
+//   AV-15        the measured Corwen year (CorwenMeasuredClimate.csv), pinned; INFO: the cap sweep over every fixture climate.
 //   AV-16        the experts' hold: the rules, Step with the area's danger, and how often a season holds an Experts-only trail (INFO
 //                per fixture climate; at most 2 held days and 1 all-day closure).
-//   AV-15        r15: the measured Corwen year (slot 9, fixtures/climate/CorwenMeasuredClimate.csv): storms 5.2 / 5.0 at scale 0.88; the
-//                r14 ratio guard (0.81) closes 2 days, the r15 cap (the second storm scaled to SecondStormFresh = CloseFresh - 0.01)
-//                closes 1 day at T 1.0, at most 1 at T 0.8, 0 days on a patrolled trail. INFO: the cap sweep over every fixture climate.
+//   AV-17        the word the hub shows is the model's own (no display floor); the developer button's trail.
 //   CV-1..CV-7   PatrolCoverageRules: determinism, the 1 km radius, capacity, fractional shares, ties, Corwen-sized areas, the stable
 //                tie-break across a load (critique M6).
 //   HZ-OFF       "Mountain hazards" off reads the player's Close only, for every flag and reason.
@@ -63,7 +57,7 @@ namespace ResortBatch
             CorwenFieldYear();
             CorwenMeasuredYear();
             ExpertsHold();
-            DisplayFloor();
+            HubWord();
             Perf();
             Coverage();
             HazardsOff();
@@ -98,19 +92,19 @@ namespace ResortBatch
 
         private static void Load()
         {
-            Check(AvalancheRules.LoadTerm(2.0) == 0.0 && AvalancheRules.LoadTerm(0.5) == 0.0, "AV-2", "fresh <= 2 != 0");
-            Check(Near(AvalancheRules.LoadTerm(4.5), 0.625, 1e-9), "AV-2", "fresh 4.5 (powder mark) != 0.625");
-            Check(AvalancheRules.LoadTerm(6.0) == 1.0 && AvalancheRules.LoadTerm(20.0) == 1.0, "AV-2", "fresh >= 6 != 1");
+            Check(AvalancheRules.LoadTerm(60.0) == 0.0 && AvalancheRules.LoadTerm(5.0) == 0.0, "AV-2", "new snow <= 60 cm != 0");
+            Check(Near(AvalancheRules.LoadTerm(160.0), 0.5, 1e-9), "AV-2", "160 cm != 0.5 (the closing mark at T 1)");
+            Check(AvalancheRules.LoadTerm(260.0) == 1.0 && AvalancheRules.LoadTerm(900.0) == 1.0, "AV-2", "260 cm and more != 1");
             Check(AvalancheRules.LoadTerm(double.NaN) == 0.0, "AV-2", "NaN != 0");
         }
 
         private static void Warm()
         {
-            Check(AvalancheRules.WarmTerm(8, 1.9) == 0.0, "AV-3", "fresh 1.9 with 8 warm hours != 0 (needs fresh >= 2)");
-            Check(Near(AvalancheRules.WarmTerm(4, 2.0), 0.125, 1e-9), "AV-3", "fresh 2.0 with 4 warm hours != 0.125");
-            Check(Near(AvalancheRules.WarmTerm(8, 2.0), 0.25, 1e-9) && Near(AvalancheRules.WarmTerm(24, 5.0), 0.25, 1e-9), "AV-3",
-                  "8+ warm hours != 0.25");
-            Check(AvalancheRules.WarmTerm(0, 5.0) == 0.0, "AV-3", "no warm hour != 0");
+            Check(AvalancheRules.WarmTerm(8, 59.9) == 0.0, "AV-3", "59.9 cm with 8 warm hours != 0 (needs 60 cm)");
+            Check(Near(AvalancheRules.WarmTerm(4, 60.0), 0.075, 1e-9), "AV-3", "60 cm with 4 warm hours != 0.075");
+            Check(Near(AvalancheRules.WarmTerm(8, 60.0), 0.15, 1e-9) && Near(AvalancheRules.WarmTerm(24, 200.0), 0.15, 1e-9), "AV-3",
+                  "8+ warm hours != 0.15");
+            Check(AvalancheRules.WarmTerm(0, 200.0) == 0.0, "AV-3", "no warm hour != 0");
         }
 
         private static void DangerScale()
@@ -147,7 +141,7 @@ namespace ResortBatch
 
         private static void WeatherRing()
         {
-            // 48 hours: snow 1.0 / h in hours 0..5 at -5 C; hours 40..47 warm (+5 C), dry
+            // 48 hours: snow in hours 0..5 at -5 C; hours 40..47 warm (+5 C), dry. 6 snow hours settle to 66 cm, 3 to 36 cm, 2 to 25 cm
             var p = new float[48];
             var a = new float[48];
             for (int h = 0; h < 48; h++)
@@ -156,14 +150,17 @@ namespace ResortBatch
                 a[h] = h >= 40 ? 5f : -5f;
             }
             AvalancheRules.Weather(p, a, 5, 24, 0f, 0f, 0.01f, 0f, out double fresh, out int warm);
-            Check(Near(fresh, 6.0, 1e-6) && warm == 8, "AV-6", "hour 5, 24 armed (wraps to hours 47..30): fresh " + fresh + " warm " + warm + " != 6 / 8");
+            Check(Near(fresh, 66.0, 0.6) && warm == 8, "AV-6", "hour 5, 24 armed (wraps to hours 47..30): fresh " + fresh + " warm " + warm + " != 66 cm / 8");
             AvalancheRules.Weather(p, a, 5, 3, 0f, 0f, 0.01f, 0f, out fresh, out warm);
-            Check(Near(fresh, 3.0, 1e-6), "AV-6", "3 armed hours: fresh " + fresh + " != 3 (only the newest samples count)");
+            Check(Near(fresh, 36.0, 0.6), "AV-6", "3 armed hours: " + fresh + " != 36 cm (only the newest samples count)");
             AvalancheRules.Weather(p, a, 5, 0, 0f, 0f, 0.01f, 0f, out fresh, out warm);
             Check(fresh == 0.0 && warm == 0, "AV-6", "0 armed hours != 0");
             // wrap: hour 2 reaches back into hours 47..26 of the year (8 warm hours 40..47)
             AvalancheRules.Weather(p, a, 2, 24, 0f, 0f, 0.01f, 0f, out fresh, out warm);
-            Check(Near(fresh, 3.0, 1e-6) && warm == 8, "AV-6", "wrap at hour 2: fresh " + fresh + " warm " + warm + " != 3 / 8");
+            Check(Near(fresh, 36.0, 0.6) && warm == 8, "AV-6", "wrap at hour 2: fresh " + fresh + " warm " + warm + " != 36 cm / 8");
+            p[3] = 0.02f;   // a light hour snows as a heavy one (the map adds the same)
+            AvalancheRules.Weather(p, a, 5, 24, 0f, 0f, 0.01f, 0f, out fresh, out warm);
+            Check(Near(fresh, 66.0, 0.6), "AV-6", "an hour of light snow (0.02) counts less than a heavy one: " + fresh);
             // height: 1000 m above the base is 10 C colder: the warm hours there are 5 - 10 = -5, not warm; snow still snow
             AvalancheRules.Weather(p, a, 2, 24, 1000f, 0f, 0.01f, 0f, out fresh, out warm);
             Check(warm == 0, "AV-6", "lapse not applied to warm hours");
@@ -176,7 +173,7 @@ namespace ResortBatch
                 rp[h] = h < 2 ? 2f : 0f;
             }
             AvalancheRules.Weather(rp, rain, 1, 24, 1000f, 0f, 0.01f, 0f, out fresh, out warm);
-            Check(Near(fresh, 4.0, 1e-6), "AV-6", "snow at StartY above a rain line: fresh " + fresh + " != 4");
+            Check(Near(fresh, 25.0, 0.6), "AV-6", "snow at StartY above a rain line: fresh " + fresh + " != 25 cm");
             AvalancheRules.Weather(rp, rain, 1, 24, 0f, 0f, 0.01f, 0f, out fresh, out warm);
             Check(fresh == 0.0 && warm == 24, "AV-6", "rain at the base: fresh " + fresh + " warm " + warm + " != 0 / 24");
             AvalancheRules.Weather(null, rain, 1, 24, 0f, 0f, 0.01f, 0f, out fresh, out warm);
@@ -225,31 +222,34 @@ namespace ResortBatch
             // the until expires at the first pass after it
             s = AvalancheRules.Step(s, 0.9, 0.9, true, day + At(12), 12.0, 10);
             Check(s.UntilFrame == 0, "AV-8", "until not cleared after it passed");
-            // next day 05:00 at H 0.2: no control, the flag clears
-            s = AvalancheRules.Step(s, 0.2, 0.9, true, day + At(29), 5.0, 11);
-            Check(s.DayKey == 11 && (s.Flags & AvalancheRules.FlagControlToday) == 0 && s.UntilFrame == 0, "AV-8", "H 0.2 at 05:00 controls");
-            // a mid-day rise through 0.30 (14:00, 0.2 -> 0.4): closed 2 h, to 16:00
+            // next day 05:00 at Moderate: no control, the flag clears
+            s = AvalancheRules.Step(s, 0.39, 0.9, true, day + At(29), 5.0, 11);
+            Check(s.DayKey == 11 && (s.Flags & AvalancheRules.FlagControlToday) == 0 && s.UntilFrame == 0, "AV-8", "Moderate (H 0.39) at 05:00 controls");
+            HazardState k = AvalancheRules.Step(Fresh(), 0.4, double.NaN, true, day + At(5), 5.0, 10);
+            Check((k.Flags & AvalancheRules.FlagControlToday) != 0 && AvalancheRules.LevelOf(AvalancheRules.ControlAt) == DangerLevel.Considerable &&
+                  AvalancheRules.LevelOf(AvalancheRules.ControlAt - 1e-9) == DangerLevel.Moderate, "AV-8", "a covered trail at Considerable is not controlled at 05:00");
+            // a mid-day rise to Considerable (14:00, 0.2 -> 0.4): closed 2 h, to 16:00
             uint t14 = day + At(38);
-            s = AvalancheRules.Step(s, 0.4, 0.2, true, t14, 14.0, 11);
+            s = AvalancheRules.Step(s, 0.4, 0.39, true, t14, 14.0, 11);
             Check(AvalancheRules.ReasonOf(s, t14 + At(1.9)) == HazardReason.Control && AvalancheRules.ReasonOf(s, t14 + At(2.1)) == HazardReason.None,
                   "AV-8", "a mid-day rise does not close exactly 2 h");
             // load that stays over the line (15:00, 0.4 -> 0.45) does not extend it
             until = s.UntilFrame;
             s = AvalancheRules.Step(s, 0.45, 0.4, true, t14 + At(1), 15.0, 11);
-            Check(s.UntilFrame == until, "AV-8", "no rise (already over 0.30) extended the closure");
-            // one rise closure a day (critique L4): after the 14:00 rise, H falls under 0.30 and crosses it again at 17:00: no second closure
+            Check(s.UntilFrame == until, "AV-8", "no rise (already Considerable) extended the closure");
+            // one rise closure a day (critique L4): after the 14:00 rise, H falls under Considerable and crosses it again at 17:00: no second closure
             s = AvalancheRules.Step(s, 0.2, 0.45, true, t14 + At(2), 16.0, 11);
-            s = AvalancheRules.Step(s, 0.35, 0.2, true, t14 + At(3), 17.0, 11);
+            s = AvalancheRules.Step(s, 0.45, 0.2, true, t14 + At(3), 17.0, 11);
             Check((s.Flags & AvalancheRules.FlagRiseToday) != 0 && AvalancheRules.ReasonOf(s, t14 + At(3)) == HazardReason.None, "AV-8",
                   "a second rise the same day closed again");
             // the next morning clears the rise flag
             s = AvalancheRules.Step(s, 0.1, 0.35, true, day + At(53), 5.0, 12);
             Check((s.Flags & AvalancheRules.FlagRiseToday) == 0 && s.DayKey == 12, "AV-8", "the morning decision kept the rise flag");
-            // a load that arrives at 14:00 the day AFTER a control-free morning but under 0.30 closes nothing
+            // a load that arrives at 14:00 the day AFTER a control-free morning but under Considerable closes nothing
             HazardState q = Fresh();
             q = AvalancheRules.Step(q, 0.1, double.NaN, true, day + At(5), 5.0, 10);
-            q = AvalancheRules.Step(q, 0.29, 0.1, true, day + At(14), 14.0, 10);
-            Check(q.UntilFrame == 0 && AvalancheRules.ReasonOf(q, day + At(14)) == HazardReason.None, "AV-8", "H 0.29 at 14:00 closes");
+            q = AvalancheRules.Step(q, 0.39, 0.1, true, day + At(14), 14.0, 10);
+            Check(q.UntilFrame == 0 && AvalancheRules.ReasonOf(q, day + At(14)) == HazardReason.None, "AV-8", "H 0.39 at 14:00 closes");
             // the first pass of a load (prevH NaN) at 14:00 is no rise
             HazardState r = Fresh();
             r.DayKey = 10;
@@ -331,6 +331,7 @@ namespace ResortBatch
 
         private static void SeasonReplay()
         {
+            int allDays = 0, quietDays = 0;
             foreach ((string name, float[] heights) in s_Climates)
             {
                 string path = Path.Combine(ClimateDir, name + ".csv");
@@ -347,50 +348,79 @@ namespace ResortBatch
                         AvalancheRules.ReplayResult open200 = Replay(tempC, precip, above, t, 200, false);
                         AvalancheRules.ReplayResult patrol = Replay(tempC, precip, above, t, 100, true);
                         Console.WriteLine(string.Format(CultureInfo.InvariantCulture,
-                            "INFO  hazard/AV-12 {0,-30} +{1,4} m T {2:0.00} yearFresh {3,5:0.0} scale {4:0.00} snowH {5,3} maxFresh {6,5:0.00} maxH {7:0.00} | uncovered F100 closed {8} ({9}) {10} ep {11:0.0} lift h | F200 closed {12} ({13}) | patrol F100 control {14} ({15}) {16:0.0} lift h",
-                            name, above, t, open.YearFresh, open.StormScale, open.SnowHours, open.MaxFresh, open.MaxH, open.ClosedDays,
+                            "INFO  hazard/AV-12 {0,-30} +{1,4} m T {2:0.00} words {3} scale {4:0.00} snowH {5,3} new snow max {6,3:0} cm maxH {7:0.00} | uncovered F100 closed {8} ({9}) {10} ep {11:0.0} lift h | F200 closed {12} ({13}) | patrol F100 control {14} ({15}) {16:0.0} lift h",
+                            name, above, t, Words(open), open.StormScale, open.SnowHours, open.MaxNewCm, open.MaxH, open.ClosedDays,
                             open.ClosedDayList, open.Episodes, open.ClosedLiftHours, open200.ClosedDays, open200.ClosedDayList, patrol.ControlDays,
                             patrol.ControlDayList, patrol.ControlLiftHours));
                         string at = name + " +" + above + " m T " + t.ToString("0.00", CultureInfo.InvariantCulture);
                         Check(open.ClosedDays <= 1 && open.Episodes <= 1, "AV-12", at + ": uncovered trail closed on " + open.ClosedDays + " days, " +
                               open.Episodes + " episodes at F100 (target <= 1)");
+                        allDays += open.Low + open.Moderate + open.Considerable + open.High + open.Extreme;
+                        quietDays += open.Low + open.Moderate;
                         Check(patrol.ControlDays <= 2, "AV-12", at + ": patrolled trail controlled on " + patrol.ControlDays + " days (target <= 2)");
                         Check(patrol.ClosedDays == 0, "AV-12", at + ": a patrolled trail risk-closed");
                         Check(open200.ClosedDays >= open.ClosedDays && open200.MaxH >= open.MaxH, "AV-12", at + ": F200 below F100");
                     }
                 }
             }
-            // The scale is engaged where it must be: the r2c-g top snows more than the reference, the vanilla Continental +1500 m does not
-            string hi = Path.Combine(ClimateDir, "R2cgHighTopCalibratedClimate.csv"), co = Path.Combine(ClimateDir, "ContinentalMountainVillageClimate.csv");
-            if (File.Exists(hi) && File.Exists(co))
+            Check(allDays > 0 && quietDays >= 0.9 * allDays, "AV-12", $"{quietDays} of {allDays} days read Low or Moderate (want 90 %)");
+            // The scale is engaged only where a year has two big storms; the biggest storm still closes
+            string po = Path.Combine(ClimateDir, "PolarTwinMountainClimate.csv"), co = Path.Combine(ClimateDir, "ContinentalMountainVillageClimate.csv");
+            if (File.Exists(po) && File.Exists(co))
             {
-                ReadClimate(hi, out float[] ht, out float[] hp);
+                ReadClimate(po, out float[] pt, out float[] pp);
                 ReadClimate(co, out float[] ct, out float[] cp);
-                AvalancheRules.ReplayResult r2 = Replay(ht, hp, 1642f, 1f, 100, false), c15 = Replay(ct, cp, 1500f, 1f, 100, false);
-                Check(r2.StormScale < 1.0 && r2.StormScale > 0.0, "AV-12", "r2c-g +1642 m: storm scale " + r2.StormScale + " not below 1");
-                Check(c15.StormScale == 1.0, "AV-12", "Continental +1500 m: storm scale " + c15.StormScale + " != 1 (the vanilla rule moved)");
-                // the biggest storm still risk-closes it (an episode, at night on this table: 0 lift hours), so the scale does not erase danger
-                Check(r2.Episodes >= 1 && r2.MaxH >= AvalancheRules.CloseAt, "AV-12", "r2c-g +1642 m T 1: its biggest storm closes nothing (the scale overshoots)");
+                AvalancheRules.ReplayResult p1 = Replay(pt, pp, 1000f, 1f, 100, false), c1 = Replay(ct, cp, 1000f, 1f, 100, false);
+                Check(p1.StormScale < 1.0 && p1.StormScale > 0.85, "AV-12", "Polar +1000 m (storms of 20 and 19 hours): storm scale " + p1.StormScale + " not just below 1");
+                Check(c1.StormScale == 1.0, "AV-12", "Continental +1000 m: storm scale " + c1.StormScale + " != 1");
+                Check(p1.ClosedDays == 1 && c1.ClosedDays == 1, "AV-12", $"the biggest storm closes nothing: Polar {p1.ClosedDays}, Continental {c1.ClosedDays} day(s)");
+            }
+            // the frequency table of the report: a mild, a normal and a snowy resort, a steep and a middling natural trail
+            foreach ((string label, string name, float above) in new[] { ("mild", "TemperateRiverDeltaClimate", 1500f), ("normal", "CorwenMeasuredClimate", 290f), ("snowy", "PolarTwinMountainClimate", 1000f) })
+            {
+                string path = Path.Combine(ClimateDir, name + ".csv");
+                if (!File.Exists(path))
+                    continue;
+                ReadClimate(path, out float[] tempC, out float[] precip);
+                foreach (float t in new[] { 1f, 0.57f })
+                    foreach (int f in new[] { 100, 200 })
+                    {
+                        AvalancheRules.ReplayResult u = Replay(tempC, precip, above, t, f, false), c = Replay(tempC, precip, above, t, f, true);
+                        Console.WriteLine(string.Format(CultureInfo.InvariantCulture,
+                            "INFO  hazard/AV-12 table {0,-6} {1,-26} +{2,4} m T {3:0.00} F{4}: closed {5} d, control {6} d, days Low/Moderate/Considerable/High/Extreme {7}, new snow max {8:0} cm",
+                            label, name, above, t, f, u.ClosedDays, c.ControlDays, Words(u), u.MaxNewCm));
+                    }
             }
         }
 
+        private static string Words(in AvalancheRules.ReplayResult r) => $"{r.Low}/{r.Moderate}/{r.Considerable}/{r.High}/{r.Extreme}";
+
         private static void StormScale()
         {
-            Check(AvalancheRules.StormScale(6.0) == 1.0 && AvalancheRules.StormScale(12.0) == 1.0, "AV-13", "at or below the reference != 1");
-            Check(Near(AvalancheRules.StormScale(24.0), 0.5, 1e-12), "AV-13", "year fresh 24 != 0.5");
-            Check(AvalancheRules.StormScale(double.NaN) == 1.0 && AvalancheRules.StormScale(0.0) == 1.0 && AvalancheRules.StormScale(-3.0) == 1.0,
-                  "AV-13", "NaN / 0 / negative != 1");
-            Check(Near(AvalancheRules.DangerOf(1f, 6.0, 0, 0.5, 100), 0.25, 1e-9), "AV-13", "fresh 6 at scale 0.5 != LoadTerm(3) = 0.25");
-            Check(Near(AvalancheRules.DangerOf(1f, 6.0, 8, 1.0, 100), 1.0, 1e-9) &&
-                  Near(AvalancheRules.DangerOf(1f, 6.0, 8, 0.0, 100), 1.0, 1e-9) && Near(AvalancheRules.DangerOf(1f, 6.0, 8, double.NaN, 100), 1.0, 1e-9),
+            Check(AvalancheRules.StormScale(0.0) == 1.0 && AvalancheRules.StormScale(159.5) == 1.0 && AvalancheRules.StormScale(double.NaN) == 1.0, "AV-13",
+                  "a second storm at or under the cap, or none, scales");
+            Check(Near(AvalancheRules.StormScale(319.0), 0.5, 1e-12), "AV-13", "a second storm of 319 cm != 0.5");
+            Check(Near(AvalancheRules.DangerOf(1f, 320.0, 0, 0.5, 100), 0.5, 1e-9), "AV-13", "320 cm at scale 0.5 != LoadTerm(160) = 0.5");
+            Check(Near(AvalancheRules.DangerOf(1f, 260.0, 8, 1.0, 100), 1.0, 1e-9) &&
+                  Near(AvalancheRules.DangerOf(1f, 260.0, 8, 0.0, 100), 1.0, 1e-9) && Near(AvalancheRules.DangerOf(1f, 260.0, 8, double.NaN, 100), 1.0, 1e-9),
                   "AV-13", "scale 1 / 0 / NaN does not read as 1");
-            Check(Near(AvalancheRules.DangerOf(1f, 3.0, 8, 0.5, 100), 0.0, 1e-9), "AV-13", "fresh 3 at scale 0.5 (1.5: under the 2.0 warm floor) != 0");
-            // YearFresh: snow hours only (precip >= SnowPrecipMin and air at the start zone at or below freezing), the whole table
-            float[] p = { 1f, 0.05f, 2f, 3f }, a = { -5f, -5f, 5f, 5f };
-            Check(Near(AvalancheRules.YearFresh(p, a, 0f, 0f, 0.01f, 0f), 1.0, 1e-6), "AV-13", "YearFresh at 0 m != 1");
-            Check(Near(AvalancheRules.YearFresh(p, a, 600f, 0f, 0.01f, 0f), 6.0, 1e-6), "AV-13", "YearFresh at 600 m (all four below 0 C) != 6");
-            Check(AvalancheRules.YearFresh(null, a, 0f, 0f, 0.01f, 0f) == 0.0 && AvalancheRules.YearFresh(p, new float[2], 0f, 0f, 0.01f, 0f) == 0.0,
-                  "AV-13", "no table != 0");
+            Check(Near(AvalancheRules.DangerOf(1f, 100.0, 8, 0.5, 100), 0.0, 1e-9), "AV-13", "100 cm at scale 0.5 (50: under the 60 cm start) != 0");
+            // one new-snow number: the danger's weather read and the snow report's 24-hour row agree to the rounding for every hour of a year
+            string path = Path.Combine(ClimateDir, "CorwenMeasuredClimate.csv");
+            if (!Check(File.Exists(path), "AV-13", "fixture missing: " + path))
+                return;
+            ReadClimate(path, out float[] t, out float[] p);
+            int off = 0, snowy = 0;
+            foreach (float above in new[] { 0f, 290f, 1000f })
+                for (int h = 0; h < t.Length; h++)
+                {
+                    AvalancheRules.Weather(p, t, h, AvalancheRules.RingHours, above, 0f, 0.01f, 0f, out double cm, out _);
+                    int shown = SnowReportRules.SettledNewCm(SnowReportRules.WholeCm(SnowReportRules.SnowfallCm(p, t, h, SnowReportRules.HoursInWindow, above, 0f, 0.01f, 0f)));
+                    snowy += shown > 0 ? 1 : 0;
+                    if (Math.Abs(shown - cm) > 1.0)
+                        off++;
+                }
+            Check(off == 0 && snowy > 100, "AV-13", $"the danger and the snow report read different new snow in {off} hour(s) ({snowy} hours with snow)");
         }
 
         // ------------------------------------------------------------------------------------------------------------------------ AV-14
@@ -405,67 +435,43 @@ namespace ResortBatch
             if (!Check(File.Exists(cal) && File.Exists(raw), W, "fixture missing: " + cal + " or " + raw))
                 return;
             ReadClimate(cal, out float[] t, out float[] p);
-            // slot 8, as the game logged it (no guard): the pin of the calibration
-            AvalancheRules.ReplayResult u10 = AvalancheRules.ReplaySeason(t, p, CorwenAbove, 0f, 0.01f, 0f, 1.0f, 100, false, secondStormGuard: false);
-            AvalancheRules.ReplayResult u08 = AvalancheRules.ReplaySeason(t, p, CorwenAbove, 0f, 0.01f, 0f, 0.8f, 100, false, secondStormGuard: false);
-            Check(Math.Abs(u10.YearFresh - 13.6) < 0.1, W, $"field year snowfall {u10.YearFresh:F2}, slot 8 logged 13.6");
-            Check(Math.Abs(u10.StormScale - 0.88) < 0.006, W, $"field year scale {u10.StormScale:F3}, slot 8 logged 0.88");
-            Check(u10.SnowHours == 47, W, $"field year snow-hours {u10.SnowHours}, slot 8 logged 47");
-            Check(u10.ClosedDayList == "0 10" && u10.Episodes == 2, W, $"T 1.0 unguarded closed days {u10.ClosedDayList} ({u10.Episodes} ep), slot 8: 0 10");
-            Check(u08.ClosedDayList == "10", W, $"T 0.8 unguarded closed days {u08.ClosedDayList}, slot 8: 10");
-            Check(Math.Abs(u10.Peak1 - 5.59) < 0.05 && Math.Abs(u10.Peak2 - 4.57) < 0.05, W, $"storm peaks {u10.Peak1:F2} / {u10.Peak2:F2}, want 5.59 / 4.57");
-            // r14: the second-storm guard brings it to the target, and the biggest storm still closes
+            AvalancheRules.ReplayResult u10 = AvalancheRules.ReplaySeason(t, p, CorwenAbove, 0f, 0.01f, 0f, 1.0f, 100, false, stormGuard: false);
             AvalancheRules.ReplayResult g10 = AvalancheRules.ReplaySeason(t, p, CorwenAbove, 0f, 0.01f, 0f, 1.0f, 100, false);
             AvalancheRules.ReplayResult g08 = AvalancheRules.ReplaySeason(t, p, CorwenAbove, 0f, 0.01f, 0f, 0.8f, 100, false);
-            Check(g10.StormScale <= g10.YearScale && g10.Peak2 * g10.StormScale <= AvalancheRules.SecondStormFresh + 1e-9, W,
-                  $"guarded scale {g10.StormScale:F3}: the next storm scales to {g10.Peak2 * g10.StormScale:F3}, over the cap");
-            Check(g10.ClosedDays == 1 && g10.Episodes == 1 && g10.ClosedDayList == "10", W, $"T 1.0 guarded closed {g10.ClosedDayList} ({g10.Episodes} ep), want day 10 once");
-            Check(g08.ClosedDays == 1 && g08.ClosedDayList == "10", W, $"T 0.8 guarded closed {g08.ClosedDayList}, want day 10");
+            Check(Math.Abs(u10.Peak1 - 192.0) < 1.0 && Math.Abs(u10.Peak2 - 136.0) < 1.0, W, $"storms {u10.Peak1:F0} / {u10.Peak2:F0} cm, want 192 / 136 (21 and 14 snow hours)");
+            Check(g10.Peak2 * g10.StormScale <= AvalancheRules.SecondStormCm + 1e-9, W, $"guarded scale {g10.StormScale:F3}: the next storm lies over the cap");
+            Check(g10.ClosedDays == 1 && g10.Episodes == 1 && g10.ClosedDayList == "10", W, $"T 1.0 closed {g10.ClosedDayList} ({g10.Episodes} ep), want day 10 once");
+            Check(g08.ClosedDays == 1 && g08.ClosedDayList == "10", W, $"T 0.8 closed {g08.ClosedDayList}, want day 10");
             Console.WriteLine(string.Format(CultureInfo.InvariantCulture,
-                "INFO  hazard/AV-14 Corwen field year +{0:0} m: yearFresh {1:0.00} year scale {2:0.000} peaks {3:0.00} / {4:0.00} -> scale {5:0.000}; " +
-                "T 1.0 closed {6} ({7}) unguarded, {8} ({9}) guarded; T 0.8 {10} unguarded, {11} guarded",
-                CorwenAbove, u10.YearFresh, u10.YearScale, u10.Peak1, u10.Peak2, g10.StormScale, u10.ClosedDays, u10.ClosedDayList, g10.ClosedDays,
-                g10.ClosedDayList, u08.ClosedDayList, g08.ClosedDayList));
-            // the raw 1.6.0 dump at the same zone snows less than the game logged (the gap: report R14-HAZPERF, unverified cause)
+                "INFO  hazard/AV-14 Corwen field year +{0:0} m: storms {1:0} / {2:0} cm -> scale {3:0.000}; T 1.0 closed {4} ({5}), T 0.8 {6}",
+                CorwenAbove, u10.Peak1, u10.Peak2, g10.StormScale, g10.ClosedDays, g10.ClosedDayList, g08.ClosedDayList));
             ReadClimate(raw, out float[] rt, out float[] rp);
             AvalancheRules.ReplayResult r = AvalancheRules.ReplaySeason(rt, rp, CorwenAbove, 0f, 0.01f, 0f, 1.0f, 100, false);
-            Check(r.YearFresh < 11.0 && r.ClosedDays <= 1, W, $"raw Lakeland +290 m: yearFresh {r.YearFresh:F2}, closed {r.ClosedDays}");
-            Console.WriteLine(string.Format(CultureInfo.InvariantCulture, "INFO  hazard/AV-14 raw Lakeland (1.6.0 dump) +{0:0} m: yearFresh {1:0.00} snowH {2}",
-                CorwenAbove, r.YearFresh, r.SnowHours));
-            // the guard on hand values: no second storm, a small one, a big one
-            Check(AvalancheRules.GuardSecondStorm(0.9, 9.0, 0.0) == 0.9 && AvalancheRules.GuardSecondStorm(0.9, 9.0, AvalancheRules.SecondStormFresh) == 0.9, W,
-                  "a second storm at or under the cap moved the scale");
-            Check(Near(AvalancheRules.GuardSecondStorm(1.0, 9.0, 7.6), AvalancheRules.SecondStormFresh / 7.6, 1e-12) &&
-                  AvalancheRules.GuardSecondStorm(0.3, 9.0, 7.6) == 0.3, W, "the guard is not min(scale, cap / next)");
-            // r15 (slot 9 FAIL 2): no ratio pair. The slot 9 storms 5.2 / 5.0: the next scales to the cap (under the closing fresh), the
-            // biggest stays over it. Two equal storms: neither closes (the r14 floor closed both).
-            double s9 = AvalancheRules.GuardSecondStorm(0.88, 5.2, 5.0);
-            Check(Near(s9, AvalancheRules.SecondStormFresh / 5.0, 1e-12) && 5.0 * s9 < AvalancheRules.CloseFresh && 5.2 * s9 >= AvalancheRules.CloseFresh, W,
-                  $"storms 5.2 / 5.0 at year scale 0.88: scale {s9:F4} gives {5.2 * s9:F3} / {5.0 * s9:F3}, want the biggest at or over 4.0 and the next under");
-            double eq = AvalancheRules.GuardSecondStorm(1.0, 7.6, 7.6);
-            Check(7.6 * eq < AvalancheRules.CloseFresh, W, "two equal storms: the guard let them close");
-            Check(Near(AvalancheRules.CloseFresh, 4.0, 1e-12) && Near(AvalancheRules.SecondStormFresh, 3.99, 1e-12), W,
-                  "CloseFresh != 4.0 or SecondStormFresh != 4.0 - 0.01");            Check(AvalancheRules.StormsPerTable(288) == 1 && AvalancheRules.StormsPerTable(576) == 2 && AvalancheRules.StormsPerTable(24) == 1 &&
+            Check(r.ClosedDays <= 1, W, $"raw Lakeland +290 m closed {r.ClosedDays}");
+            // storms of 210 / 200 cm: the next scales to the cap (under the closing snow), the biggest stays over it. Two equal ones close neither
+            double s2 = AvalancheRules.StormScale(200.0);
+            Check(Near(s2, AvalancheRules.SecondStormCm / 200.0, 1e-12) && 200.0 * s2 < AvalancheRules.CloseCm && 210.0 * s2 >= AvalancheRules.CloseCm, W,
+                  $"storms of 210 / 200 cm: scale {s2:F4} gives {210.0 * s2:F1} / {200.0 * s2:F1}, want the biggest at or over 160 and the next under");
+            Check(Near(AvalancheRules.CloseCm, 160.0, 1e-12) && Near(AvalancheRules.SecondStormCm, 159.5, 1e-12), W, "CloseCm != 160 or SecondStormCm != 159.5");
+            Check(AvalancheRules.StormsPerTable(288) == 1 && AvalancheRules.StormsPerTable(576) == 2 && AvalancheRules.StormsPerTable(24) == 1 &&
                   AvalancheRules.StormsPerTable(0) == 1, W, "StormsPerTable: one storm per 288 h, at least one");
-            // StormPeaks on a hand table: 96 h, one wet hour at 0 (1.0) and one at 50 (2.0), both snow: peak 2.0 at hour 50, then 1.0
+            // StormPeaks on a hand table: 96 h, snow in hours 0 and 50..52: peak 36 cm at hour 52, then 13 cm
             var hp = new float[96];
             var ha = new float[96];
             for (int i = 0; i < 96; i++)
                 ha[i] = -5f;
             hp[0] = 1f;
-            hp[50] = 2f;
-            AvalancheRules.StormPeaks(hp, ha, 0f, 0f, 0.01f, 0f, out double k1, out int k1h, out double k2);
-            Check(Near(k1, 2.0, 1e-6) && k1h == 50 && Near(k2, 1.0, 1e-6), W, $"StormPeaks hand table: {k1} at {k1h}, {k2}");
+            hp[50] = hp[51] = hp[52] = 0.5f;
+            AvalancheRules.StormPeaks(hp, ha, 0f, 0f, 0.01f, 0f, 1, out double k1, out int k1h, out double k2);
+            Check(Near(k1, 36.0, 0.6) && k1h == 52 && Near(k2, 13.0, 0.6), W, $"StormPeaks hand table: {k1} at {k1h}, {k2}");
             AvalancheRules.StormPeaks(hp, ha, 0f, 0f, 0.01f, 0f, 2, out _, out _, out double k3);
             Check(k3 == 0.0, W, $"StormPeaks with two storms allowed on a two-storm table: the next is {k3}, want 0");
         }
 
         // ------------------------------------------------------------------------------------------------------------------------ AV-15
 
-        /// <summary>r15 (test slot 9 FAIL 2): the game's own Corwen year (`hazard {action: "climate"}` in slot 9, the fixture
-        /// CorwenMeasuredClimate). The slot logged year scale 0.88, storms 5.2 and 5.0, storm scale 0.81 with the r14 guard and T 1.0
-        /// uncovered closed on days 0 and 10. Pinned: the unguarded and r14 numbers as logged, then the r15 guard closes 1 day. A cap sweep
-        /// (INFO) shows the margin against every AV-12 climate.</summary>
+        /// <summary>The game's own Corwen year (the fixture CorwenMeasuredClimate, read through the bridge), pinned. A cap sweep (INFO) shows
+        /// the margin against every AV-12 climate.</summary>
         private static void CorwenMeasuredYear()
         {
             const string W = "AV-15";
@@ -473,27 +479,18 @@ namespace ResortBatch
             if (!Check(File.Exists(path), W, "fixture missing: " + path))
                 return;
             ReadClimate(path, out float[] t, out float[] p);
-            AvalancheRules.ReplayResult u10 = AvalancheRules.ReplaySeason(t, p, CorwenAbove, 0f, 0.01f, 0f, 1.0f, 100, false, secondStormGuard: false);
-            Check(Math.Abs(u10.YearScale - 0.88) < 0.006, W, $"measured year scale {u10.YearScale:F3}, slot 9 logged 0.88");
-            Check(Math.Abs(u10.Peak1 - 5.2) < 0.05 && Math.Abs(u10.Peak2 - 5.0) < 0.05, W, $"storm peaks {u10.Peak1:F2} / {u10.Peak2:F2}, slot 9 logged 5.2 / 5.0");
-            // the r14 ratio pair, as slot 9 logged it (the cause, proven): max(3.8 / next, 4.2 / biggest) closed both storms
-            double r14 = Math.Min(u10.YearScale, Math.Max(3.8 / u10.Peak2, 4.2 / u10.Peak1));
-            AvalancheRules.ReplayResult o10 = AvalancheRules.ReplaySeason(t, p, CorwenAbove, 0f, 0.01f, 0f, 1.0f, 100, false, secondStormCap: u10.Peak2 * r14);
-            Check(Math.Abs(r14 - 0.81) < 0.006 && o10.ClosedDays == 2, W, $"r14 guard: scale {r14:F3} (slot 9: 0.81), T 1.0 closed {o10.ClosedDayList} (slot 9: 0 10)");
-            // r15: the next storm capped under the closing fresh: 1 day, the biggest storm
             AvalancheRules.ReplayResult g10 = AvalancheRules.ReplaySeason(t, p, CorwenAbove, 0f, 0.01f, 0f, 1.0f, 100, false);
             AvalancheRules.ReplayResult g08 = AvalancheRules.ReplaySeason(t, p, CorwenAbove, 0f, 0.01f, 0f, 0.8f, 100, false);
             AvalancheRules.ReplayResult gp = AvalancheRules.ReplaySeason(t, p, CorwenAbove, 0f, 0.01f, 0f, 1.0f, 100, true);
+            Check(Math.Abs(g10.Peak1 - 199.0) < 1.0 && Math.Abs(g10.Peak2 - 144.0) < 1.0, W, $"storms {g10.Peak1:F0} / {g10.Peak2:F0} cm, want 199 / 144 (22 and 15 snow hours)");
             Check(g10.ClosedDays == 1 && g10.Episodes == 1, W, $"T 1.0 uncovered closed {g10.ClosedDayList} ({g10.Episodes} ep), want 1 day");
             Check(g08.ClosedDays <= 1, W, $"T 0.8 uncovered closed {g08.ClosedDayList}, want at most 1 day");
             Check(gp.ClosedDays == 0 && gp.ControlDays <= 2, W, $"T 1.0 patrolled: closed {gp.ClosedDays}, control {gp.ControlDays} days");
             Console.WriteLine(string.Format(CultureInfo.InvariantCulture,
-                "INFO  hazard/AV-15 Corwen measured year +{0:0} m: yearFresh {1:0.00} year scale {2:0.000} peaks {3:0.00} / {4:0.00}; r14 scale {5:0.000} closed {6}; " +
-                "r15 scale {7:0.000} (scaled {8:0.00} / {9:0.00}) T 1.0 closed {10} ({11:0.0} lift h), T 0.8 closed {12}, patrolled control {13} d",
-                CorwenAbove, u10.YearFresh, u10.YearScale, u10.Peak1, u10.Peak2, r14, o10.ClosedDayList, g10.StormScale, g10.Peak1 * g10.StormScale,
-                g10.Peak2 * g10.StormScale, g10.ClosedDayList, g10.ClosedLiftHours, g08.ClosedDayList, gp.ControlDays));
+                "INFO  hazard/AV-15 Corwen measured year +{0:0} m: storms {1:0} / {2:0} cm, scale {3:0.000}, T 1.0 closed {4} ({5:0.0} lift h), T 0.8 closed {6}, " +
+                "patrolled control {7} d", CorwenAbove, g10.Peak1, g10.Peak2, g10.StormScale, g10.ClosedDayList, g10.ClosedLiftHours, g08.ClosedDayList, gp.ControlDays));
             // the cap sweep: T 1.0 uncovered closed days per climate and height at each cap (INFO); the shipped cap must meet AV-12 everywhere
-            double[] caps = { 3.80, 3.90, 3.95, 3.98, 3.99, 4.00 };
+            double[] caps = { 140.0, 150.0, 155.0, 159.5, 165.0 };
             foreach ((string name, float[] heights) in s_Climates)
             {
                 string fp = Path.Combine(ClimateDir, name + ".csv");
@@ -505,8 +502,8 @@ namespace ResortBatch
                     var sb = new System.Text.StringBuilder();
                     foreach (double cap in caps)
                     {
-                        AvalancheRules.ReplayResult r = AvalancheRules.ReplaySeason(ct, cp, above, 0f, 0.01f, 0f, 1.0f, 100, false, secondStormCap: cap);
-                        sb.Append(string.Format(CultureInfo.InvariantCulture, " | cap {0:0.00}: {1} d ({2})", cap, r.ClosedDays, r.ClosedDayList));
+                        AvalancheRules.ReplayResult r = AvalancheRules.ReplaySeason(ct, cp, above, 0f, 0.01f, 0f, 1.0f, 100, false, stormCap: cap);
+                        sb.Append(string.Format(CultureInfo.InvariantCulture, " | cap {0:0.0}: {1} d ({2})", cap, r.ClosedDays, r.ClosedDayList));
                     }
                     Console.WriteLine(string.Format(CultureInfo.InvariantCulture, "INFO  hazard/AV-15 sweep {0,-30} +{1,4} m T 1.00{2}", name, above, sb));
                 }
@@ -575,7 +572,7 @@ namespace ResortBatch
                 ReadClimate(path, out float[] tempC, out float[] precip);
                 foreach (float above in heights)
                 {
-                    double scale = AvalancheRules.StormScaleAt(precip, tempC, above, 0f, 0.01f, 0f, out _, out _, out _, out _);
+                    double scale = AvalancheRules.StormScaleAt(precip, tempC, above, 0f, 0.01f, 0f, out _, out _);
                     int cons = 0, hi = 0;
                     for (int d = 0; d < tempC.Length / 24; d++)
                     {
@@ -595,17 +592,15 @@ namespace ResortBatch
             Check(worstC <= 2 && worstH <= 1, "AV-16", $"the hold stays rare: at most {worstC} held day(s) and {worstH} all-day closure(s) a season (want <= 2 and <= 1)");
         }
 
-        /// <summary>The displayed area word is at least Considerable / High / Extreme at 30 / 60 / 100 cm of settled new snow.</summary>
-        private static void DisplayFloor()
+        /// <summary>The hub, the ledger and the closures read one word: no source file raises it to a new-snow floor.</summary>
+        private static void HubWord()
         {
             const string W = "AV-17";
-            Check(AvalancheRules.DisplayLevel(0, 29) == 0 && AvalancheRules.DisplayLevel(0, 30) == (int)DangerLevel.Considerable
-                  && AvalancheRules.DisplayLevel(0, 59) == (int)DangerLevel.Considerable && AvalancheRules.DisplayLevel(0, 60) == (int)DangerLevel.High
-                  && AvalancheRules.DisplayLevel(1, 99) == (int)DangerLevel.High && AvalancheRules.DisplayLevel(0, 100) == (int)DangerLevel.Extreme, W,
-                "the floor steps at 30 / 60 / 100 cm");
-            Check(AvalancheRules.DisplayLevel(4, 40) == 4 && AvalancheRules.DisplayLevel(3, 30) == 3, W, "the floor never lowers the model's word");
-            Check(AvalancheRules.DisplayLevel(-1, 160) == -1 && AvalancheRules.DisplayLevel(2, -1) == 2 && AvalancheRules.DisplayLevel(1, 0) == 1, W,
-                "no avalanche terrain (-1) stays unread; an unmeasured snow report changes nothing");
+            foreach (string f in new[] { "SkiResortDaySystem.cs", "SkiResortStatsSystem.cs", "AvalancheRules.cs" })
+            {
+                string p = Path.Combine(SystemsDir, f);
+                Check(File.Exists(p) && !File.ReadAllText(p).Contains("DisplayLevel"), W, f + " shows another danger word than the trails' own danger");
+            }
             Check(AvalancheRules.PickTestTrail(new[] { 0.4f, 0.9f, 0.9f, 1.0f }, new[] { true, true, true, false }) == 1
                   && AvalancheRules.PickTestTrail(new[] { 0.4f, 0f }, new[] { false, true }) == -1
                   && AvalancheRules.PickTestTrail(new float[0], new bool[0]) == -1, W,

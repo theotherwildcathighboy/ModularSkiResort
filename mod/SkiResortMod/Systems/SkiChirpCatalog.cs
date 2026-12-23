@@ -1,4 +1,4 @@
-// The chirp catalog: two ChirperAccount prefabs ("Mountain Report", "Ski Patrol") and the 16 chirp prefabs,
+// The chirp catalog: two ChirperAccount prefabs ("Mountain Report", "Ski Patrol") and the 17 chirp prefabs,
 // made in code. SkiChirpSystem calls Register in OnGamePreload, before the save's prefab list is resolved (GameManager.cs:1021-1028, the
 // LiftLineIconAsset precedent), so a saved chirp finds its prefab by name on load. The names are SAVED (SkiChirpRules: "SkiChirp<Kind>",
 // "SkiChirpAccount<Account>"): never rename; they are pinned in tools/shipped-prefabs.json "codeMade" (tools/freeze-shipped.ps1, gate tools/check-code-made.js). Registered every session, also with the
@@ -63,7 +63,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>Adds the accounts and the chirps that are not there yet. <paramref name="report"/> is one log sentence. Returns the number
-        /// of chirp kinds registered (16 when all is well; the citizen kinds alone when no vanilla infoview was found).</summary>
+        /// of chirp kinds registered (17 when all is well; the citizen kinds alone when no vanilla infoview was found).</summary>
         internal static int Register(PrefabSystem prefabs, EntityManager em, out string report)
         {
             int patched = EnsureIndexCounts(out string locale);

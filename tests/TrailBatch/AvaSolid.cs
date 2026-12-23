@@ -23,16 +23,10 @@ namespace TrailBatch
             TrailShape wide = TrailRules.Line(new float2(380f, 860f), new float2(420f, 400f), 90f);
             SlideLook natural = SlideLook.Of(70f, 300f);
             SlideLook control = SlideLook.Of(100f, 230f, AvalancheLookRules.SlideControlled);
-            SlideLook course = SlideLook.Of(60f, 330f);
-            // a course across the trail (the fall line, AvalancheSlabRules.CenterLine): 0 at the crown to 15 m at the toe
-            course.Center = new float[200];
-            course.CenterFromM = 0f;
-            course.CenterStepM = 2f;
-            for (int i = 0; i < course.Center.Length; i++)
-                course.Center[i] = 15f * math.saturate((i * 2f - course.CrownM) / (course.ToM - course.CrownM));
+            SlideLook large = SlideLook.Of(60f, 330f);
             AvaSolidCase("a natural slide on a rough 32 % mountainside", rough, narrow, natural, 4u);
             AvaSolidCase("a controlled release on a rough 32 % mountainside", rough, narrow, control, 4u);
-            AvaSolidCase("a natural slide off the spine on rougher 45 % ground", rougher, wide, course, 11u);
+            AvaSolidCase("a natural slide on rougher 45 % ground", rougher, wide, large, 11u);
             AvaSolidCase("a controlled release on rougher 45 % ground", rougher, wide, SlideLook.Of(120f, 260f, AvalancheLookRules.SlideControlled), 12u);
             // the mound's height at the toe's middle: natural 1.5-3.5 m by size, a controlled release 1-2 m (the test button's too)
             float nSmall = AvalancheLookRules.PileTop(SlideLook.Of(60f, 90f)), nBig = AvalancheLookRules.PileTop(SlideLook.Of(60f, 470f));

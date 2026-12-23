@@ -48,7 +48,7 @@ namespace SkiResortMod.Systems
             int trailFlags = EntityManager.TryGetComponent(trail, out SkiTrail st) ? st.m_Flags : 0;
             DaySlideGate g = HazardWorldRules.DayGate(true, SkiResortSettings.AvalanchesOn, SkiResortSettings.AvalancheInjuriesOn, NaturalDisastersOn,
                 m.Covered, hourOfDay, HazardRules.TakesSkiers(trailFlags, true, reason), debrisNow, m.H);
-            if (g != DaySlideGate.Roll || m.Runout == null || m.Runout.Length == 0)
+            if (g != DaySlideGate.Roll || !m.HasRelease)
                 return false;
             m_DayRolls++;
             int hour = (int)math.floor(hourOfDay);
@@ -58,7 +58,9 @@ namespace SkiResortMod.Systems
             double chance = HazardWorldRules.DayChance(m.H, above), dice = HazardWorldRules.DayDice(m.TopXCm, m.TopZCm, dayKey, hour);
             if (!(dice < chance))
                 return false;   // the normal case: no line (one dice an hour per open trail)
-            return DaySlide(trail, m, hz, now, chance, dice, false, above);
+            byte size = RolledSize(trail, m, dayKey, hour);
+            TrailMemo aimed = size > 0 ? Aimed(trail, m, size) : m;
+            return aimed.Runout != null && DaySlide(trail, aimed, hz, now, chance, dice, false, above);
         }
 
         /// <summary>The daytime slide on <paramref name="trail"/> (DaySlideStep, or the bridge's forced daytime slide with
@@ -87,8 +89,15 @@ namespace SkiResortMod.Systems
                 return false;
             }
             Entity patrol = NearestPatrol(m.Gate, m.Runout[m.Runout.Length - 1], out int patrols);
-            int cap = HazardWorldRules.CatchCap(patrols > 0);
+            int cap = AvalancheSizeRules.Harms(m.Slide.m_Size) ? HazardWorldRules.CatchCap(patrols > 0) : 0;   // a sluff hurts nobody
             int onRunout = m_Carriers.SkiersInCorridor(trail, m.Runout, m.HalfWidthM);
+            Entity[] crossed = null;
+            if (m.Crossed != null)
+            {
+                crossed = m.Crossed.ConvertAll(c => c.Trail).ToArray();
+                foreach (Entity t in crossed)
+                    onRunout += m_Carriers.SkiersInCorridor(t, m.Runout, m.HalfWidthM);
+            }
             int hurt = math.min(cap, onRunout);
             bool changed;
             m_PendingHurt = hurt;
@@ -102,12 +111,12 @@ namespace SkiResortMod.Systems
             }
             m_DaySlides++;
             m_DayHurtAsked += hurt;
-            if (onRunout > 0)
+            if (hurt > 0)
                 m_Carriers.QueueSlideCatch(new SkiCarrierSystem.SlideCatch
                 {
-                    Trail = trail, Patrol = patrol, Runout = m.Runout, HalfWidthM = m.HalfWidthM, Cap = cap, TrailName = NameOf(trail),
+                    Trail = trail, Crossed = crossed, Patrol = patrol, Runout = m.Runout, HalfWidthM = m.HalfWidthM, Cap = cap, TrailName = NameOf(trail),
                 });
-            Mod.Log.Info($"Hazard [event] Daytime avalanche on \"{NameOf(trail)}\"{(forced ? " (forced)" : "")}: {onRunout} skier(s) on the runout, " +
+            Mod.Log.Info($"Hazard [event] Daytime avalanche on \"{NameOf(trail)}\"{(forced ? " (forced)" : "")}: size {m.Slide.m_Size}, {onRunout} skier(s) on the runout, " +
                          $"up to {hurt} hurt (cap {cap}: {(patrols > 0 ? $"{patrols} patrol building(s) in the area, the hurt go to the nearest" : "no patrol building in the area, the hurt go to the base station")}); " +
                          $"danger {m.H:F2} (forest x {m.Anchor:F2}), {above} skier(s) on or above the start zone (chance x " +
                          $"{HazardWorldRules.SkierWeight(above):F1}), dice {dice:F4} < chance {chance:F4} (an hourly pass in lift hours)");

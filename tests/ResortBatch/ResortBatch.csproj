@@ -173,6 +173,8 @@
     <Compile Include="..\..\mod\SkiResortMod\Systems\AvalancheCloudRules.cs" Link="AvalancheCloudRules.cs" />
     <!-- r234: a slide reads as a slide (AV-L1..AV-L4; pure: Unity.Mathematics). -->
     <Compile Include="AvalancheSlabTests.cs" />
+    <Compile Include="AvalancheSizeTests.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\AvalancheSizeRules.cs" Link="AvalancheSizeRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\AvalancheSlabRules.cs" Link="AvalancheSlabRules.cs" />
     <!-- 1.0.3 R3-B: the destination pass and the pass sale window (pure: Unity.Mathematics + SkiMoneyRules). -->
     <Compile Include="PassRulesTests.cs" />

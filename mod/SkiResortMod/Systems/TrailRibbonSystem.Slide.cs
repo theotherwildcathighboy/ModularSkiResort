@@ -1,7 +1,7 @@
 // The slide look's objects (rules: AvalancheLookRules.cs; the ribbon itself draws the scoured bed, TrailRibbonSystem.cs).
 // Per trail with a slide (SkiHazardSystem.TrySlideLook: natural debris, or the patrol's controlled release):
-//   * the curb  the crown step and the flanks (AvalancheLookRules.Curb): one mesh, two submeshes (the wedge in the trail's own surface at
-//               the crown, groomed or packed; the face in the icy material).
+//   * the curb  the crown step and the flanks (AvalancheLookRules.Curb): one mesh, three submeshes (the wedge in the trail's own surface
+//               at the crown, groomed or packed; the face in the icy material; the bed where the slide left the trails).
 //   * the pile  the debris (AvalancheLookRules.Pile): one object, two meshes (LOD 0 and LOD 1) swapped by the camera's distance
 //               (AvalancheLookRules.Lod: 150 m with hysteresis), one of two materials (blocks, blocks with the dirt accent).
 // Both are runtime GameObjects like the ribbon (no entity, nothing saved; a load builds them again) and cast shadows (the ribbon does
@@ -156,7 +156,7 @@ namespace SkiResortMod.Systems
         private static void LayRelief(LaidOut lo, TrailShape shape, SlideLook look, uint seed)
         {
             long w0 = System.Diagnostics.Stopwatch.GetTimestamp();
-            lo.Curb = AvalancheLookRules.Curb(shape, look, seed);
+            lo.Curb = AvalancheLookRules.Curb(shape, look, seed, look.Shape != null ? q => AvalancheLookRules.Covered(look.Over, q) : (Func<float2, float>)null);
             lo.CurbIdx = Flat(lo.Curb.Tri);
             if (look.ShownToM >= AvalancheLookRules.ShownAll)
             {
@@ -193,8 +193,9 @@ namespace SkiResortMod.Systems
                     stepM = model != null ? model.StepM : 0f;
                 }
                 float thinnest = float.MaxValue;
+                float a = look.Shape != null ? look.TrailFromM : look.CrownM, b = look.Shape != null ? look.TrailToM : look.ToM;
                 if (segs != null && segs.Length > 0 && stepM > 0f)
-                    for (float at = look.CrownM; at <= look.ToM; at += 4f)
+                    for (float at = a; at <= b; at += 4f)
                         thinnest = math.min(thinnest, TrailRibbonRules.SegmentAt(segs, stepM, at).DepthM);
                 bool dirt = look.Dirty || AvalancheLookRules.Dirty(thinnest, 1f);   // look.Dirty: the hazard system's forest anchor
                 if (r != null)
@@ -290,13 +291,13 @@ namespace SkiResortMod.Systems
                 b.Stage = 1;
                 if (b.Curb != null)
                 {
-                    Mesh mesh = Upload(b.Curb, "SkiSlideCurb " + id, new[] { AvalancheLookRules.ReliefSlab, AvalancheLookRules.ReliefFace });
+                    Mesh mesh = Upload(b.Curb, "SkiSlideCurb " + id, new[] { AvalancheLookRules.ReliefSlab, AvalancheLookRules.ReliefFace, AvalancheLookRules.ReliefBed });
                     if (s.Curb == null)
                         s.Curb = NewPart("SkiSlideCurb " + id);
                     s.Curb.GetComponent<MeshFilter>().sharedMesh = mesh;
                     s.Curb.GetComponent<MeshRenderer>().sharedMaterials = new[]
                     {
-                        m_Materials[b.GroomedCrown ? TrailRibbonRules.SurfaceGroomed : TrailRibbonRules.SurfacePacked], m_Materials[TrailRibbonRules.SurfaceIcy],
+                        m_Materials[b.GroomedCrown ? TrailRibbonRules.SurfaceGroomed : TrailRibbonRules.SurfacePacked], m_Materials[TrailRibbonRules.SurfaceIcy], m_Materials[TrailRibbonRules.SurfaceDebris],
                     };
                     s.Curb.SetActive(m_Visible);
                     if (s.CurbMesh != null)

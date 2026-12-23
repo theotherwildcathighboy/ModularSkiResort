@@ -4,9 +4,9 @@
 //
 //   read {names: [substrings]}: SkiHazardSystem by reflection: the switch, Live, the arm, the city's Natural disasters, the options
 //        (frequency, Avalanches), the hour key, the next expiry; per trail its memo (gate, kind, terrain T, start zone height, grade, danger
-//        H, covered, storm scale, runout points, debris span), the reason (SkiHazardSystem.ReasonOf) and the saved SkiTrailHazard fields;
+//        H, covered, storm scale), the reason (SkiHazardSystem.ReasonOf) and the saved SkiTrailHazard + SkiTrailSlide fields;
 //        per ski area the danger, the coverage share and the active patrol count; the debris-closed lifts; the slide counters.
-//   storm {precip 1.0, tempC -12, from -11, hours 12}: writes SkiDaySystem's year climate table (m_YearPrecip / m_YearAmbient, the arrays
+//   storm {precip 1.0, tempC -12, from -23, hours 24}: writes SkiDaySystem's year climate table (m_YearPrecip / m_YearAmbient, the arrays
 //        TryHazardClimate hands the hazard pass) for the hour keys hourNow+from .. hourNow+from+hours-1 (wrapped). The written hours
 //        of the last 24 also go into SkiDaySystem's powder ring (m_Precip / m_Ambient, newest at 0), and the ski-day snapshot is rebuilt at
 //        the next pass, so the powder (the SkiDays input, the rush) sees the storm too. The ring shifts one sample per game hour, so the
@@ -28,10 +28,10 @@
 //        tests/ResortBatch reads columns 2 and 3 only (AV-12, AV-14).
 //   rearm {hours 24}: every SkiTrailHazard's m_ArmFrame = now - hours game hours (only that field), so the written past hours count.
 //   pass: the next update (at most 256 frames) runs a full hazard pass (m_LastHour = int.MinValue), as a switch flip does.
-//   slide {trail (a name substring or "index:version"), dry false}: the slide on that trail now, past the dice and the window:
+//   slide {trail (a name substring or "index:version"), size 3 (1..5), dry false}: a slide of that size there now, past the dice and window:
 //        the real occupancy check (SkiHazardSystem.Occupancy: skiers on the trail, the first game hour after the load, riders at a building
 //        in the path, riders on a crossing lift's carriers) runs first and an occupied trail does NOT slide (the reply says why); then the
-//        real Slide (debris, the lift debris close, vanilla Damage + Destroy and the destroyed icon, at most 3 buildings). `dry` replies the
+//        real Slide (debris, the lift debris close, vanilla Damage + Destroy and the destroyed icon, the size's count of buildings). `dry` replies the
 //        path (buildings, lifts) without the slide. The gates the dice skips are NOT checked here: Natural disasters, the window, coverage.
 //   destroyCheck {id}: the watch record of a destroy (TestBridgeSystem.HazardDestroy.cs): state watching / destroyed / healed / never.
 //   destroy {id}: vanilla's Damage + Destroy events on one building (DebugSystem "Destroy Selected Building", 1.7.0f1 DebugSystem.cs:511-521).
@@ -179,7 +179,6 @@ namespace SkiTestBridge
                 if (names != null && !names.Any(n => name.IndexOf(n, StringComparison.OrdinalIgnoreCase) >= 0))
                     continue;
                 object m = kv.Value;
-                var runout = (float2[])F(m, "Runout");
                 object hz = HazardComp(t);
                 var row = new JObject
                 {
@@ -187,8 +186,6 @@ namespace SkiTestBridge
                     ["terrain"] = Math.Round((float)F(m, "Terrain"), 3), ["startY"] = Math.Round((float)F(m, "StartY"), 1),
                     ["grade"] = Math.Round((float)F(m, "Grade"), 3), ["h"] = Math.Round((double)F(m, "H"), 3),
                     ["covered"] = (bool)F(m, "Covered"), ["stormScale"] = Math.Round((double)F(m, "StormScale"), 3),
-                    ["runoutPts"] = runout?.Length ?? 0, ["debrisFromM"] = (int)F(m, "DebrisFromCm") / 100.0, ["debrisToM"] = (int)F(m, "DebrisToCm") / 100.0,
-                    ["halfWidthM"] = Math.Round((float)F(m, "HalfWidthM"), 1),
                     ["top"] = new JArray(Math.Round(((float2)F(m, "Top")).x, 1), Math.Round(((float2)F(m, "Top")).y, 1)),
                     ["reason"] = reasonOf.Invoke(null, new object[] { t }).ToString(),
                 };
@@ -198,6 +195,14 @@ namespace SkiTestBridge
                         ["flags"] = (int)F(hz, "m_Flags"), ["arm"] = (int)F(hz, "m_ArmFrame"), ["until"] = (int)F(hz, "m_UntilFrame"),
                         ["dayKey"] = (int)F(hz, "m_DayKey"), ["debrisFromCm"] = (int)F(hz, "m_DebrisFromCm"), ["debrisToCm"] = (int)F(hz, "m_DebrisToCm"),
                         ["debrisUntil"] = (int)F(hz, "m_DebrisUntilFrame"), ["spare"] = (int)F(hz, "m_Spare"),
+                    };
+                var sl = new object[] { t, hz != null ? (int)F(hz, "m_DebrisUntilFrame") : 0, null };
+                if (hz != null && (bool)HzCall("TryGetSlide", sl))
+                    row["slide"] = new JObject
+                    {
+                        ["size"] = (byte)F(sl[2], "m_Size"), ["crossed"] = ((byte)F(sl[2], "m_Flags") & 1) != 0,
+                        ["release"] = new JArray((int)F(sl[2], "m_ReleaseXCm") / 100.0, (int)F(sl[2], "m_ReleaseZCm") / 100.0),
+                        ["lengthM"] = (int)F(sl[2], "m_LengthCm") / 100.0, ["halfWidthM"] = (int)F(sl[2], "m_HalfWidthCm") / 100.0,
                     };
                 trails.Add(row);
             }
@@ -242,7 +247,7 @@ namespace SkiTestBridge
             if (precip == null || ambient == null || hourNow < 0)
                 throw new InvalidOperationException("the year climate table is not sampled yet (run the sim a moment)");
             float p = (float?)args["precip"] ?? 1f, tc = (float?)args["tempC"] ?? -12f;
-            int from = (int?)args["from"] ?? -11, hours = (int?)args["hours"] ?? 12;
+            int from = (int?)args["from"] ?? -23, hours = (int?)args["hours"] ?? 24;   // 24 snow hours = the full load
             int n = precip.Length;
             var written = new JArray();
             var ringP = (float[])DayField("m_Precip");
@@ -461,15 +466,22 @@ namespace SkiTestBridge
             return hit != Entity.Null ? hit : throw new ArgumentException($"hazard slide: no trail named like '{key}'");
         }
 
+        /// <summary>The trail's memo aimed for a slide of args.size (default 3), as the game's own slides do.</summary>
+        private object HazardAimed(Entity trail, JObject args)
+        {
+            object facts = ((IDictionary)HzField("m_Memo"))[trail] ?? throw new InvalidOperationException("the trail has no hazard facts yet (wait for the first pass)");
+            byte size = (byte)math.clamp((int?)args["size"] ?? 3, 1, 5);
+            return HzCall("Aimed", trail, facts, size);
+        }
+
         private JObject HazardSlide(JObject args)
         {
             HazardSystem();
             Entity trail = HazardFindTrail((string)args["trail"] ?? throw new ArgumentException("hazard slide: trail"));
-            var memo = (IDictionary)HzField("m_Memo");
-            object m = memo[trail];
+            object m = HazardAimed(trail, args);
             var runout = (float2[])F(m, "Runout");
             if (runout == null || runout.Length == 0)
-                throw new InvalidOperationException($"trail {HazardTrailName(trail)} has no runout (no start zone)");
+                throw new InvalidOperationException($"trail {HazardTrailName(trail)} has no slide path (no start zone, no slope or no height data yet)");
             object hz = HazardComp(trail) ?? throw new InvalidOperationException("the trail has no SkiTrailHazard yet (wait for the first pass)");
             Type pb = m_HazardType.GetNestedType("PathBuilding", BindingFlags.NonPublic);
             var destroy = (IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(pb));
@@ -486,6 +498,7 @@ namespace SkiTestBridge
             var reply = new JObject
             {
                 ["trail"] = EntityId(trail), ["name"] = HazardTrailName(trail), ["occupied"] = occupied, ["why"] = (string)occ[4], ["capped"] = (int)occ[5],
+                ["size"] = (byte)F(F(m, "Slide"), "m_Size"), ["maxSizeHere"] = (byte)HzCall("MaxSizeOn", trail, m), ["lengthM"] = (int)F(F(m, "Slide"), "m_LengthCm") / 100.0,
                 ["destroy"] = path, ["lifts"] = new JArray(lifts.Select(l => (object)EntityId(l)).ToArray()),
                 ["runout"] = new JArray(runout.Select(r => (object)new JArray(Math.Round(r.x, 1), Math.Round(r.y, 1))).ToArray()),
                 ["debrisFromM"] = (int)F(m, "DebrisFromCm") / 100.0, ["debrisToM"] = (int)F(m, "DebrisToCm") / 100.0, ["halfWidthM"] = Math.Round((float)F(m, "HalfWidthM"), 1),

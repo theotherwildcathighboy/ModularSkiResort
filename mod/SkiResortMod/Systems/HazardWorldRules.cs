@@ -439,7 +439,7 @@ namespace SkiResortMod.Systems
                 return r;
             int n = ambient.Length;
             int days = System.Math.Max(1, n / 24);
-            double scale = AvalancheRules.StormScaleAt(precip, ambient, startY, baseHeightM, lapsePerM, freezingC, out _, out _, out _, out _);
+            double scale = AvalancheRules.StormScaleAt(precip, ambient, startY, baseHeightM, lapsePerM, freezingC, out _, out _);
             var s = new HazardState { DayKey = int.MinValue, ArmFrame = 0 };
             double prevH = double.NaN;
             for (int pass = 0; pass < 2; pass++)
@@ -448,8 +448,8 @@ namespace SkiResortMod.Systems
                 {
                     uint now = (uint)math.round((pass * n + hr + AvalancheRules.RingHours + 1) * AvalancheRules.FramesPerHour);
                     AvalancheRules.Weather(precip, ambient, hr, AvalancheRules.RingHours, startY, baseHeightM, lapsePerM, freezingC,
-                        out double fresh, out int warm);
-                    double h = AvalancheRules.DangerOf(terrain, fresh, warm, scale, frequencyPct);
+                        out double newCm, out int warm);
+                    double h = AvalancheRules.DangerOf(terrain, newCm, warm, scale, frequencyPct);
                     int day = System.Math.Min(days - 1, hr / 24);
                     s = AvalancheRules.Step(s, h, prevH, false, now, hr % 24, pass * days + day);
                     prevH = h;
