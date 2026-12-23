@@ -156,7 +156,7 @@ namespace SkiResortMod.Systems
                          "skiers this load");
             try
             {
-                SkiAvalancheCloudSystem.Current?.Request(trail, NameOf(trail), CloudPath(slide));
+                SkiAvalancheCloudSystem.Current?.Request(trail, NameOf(trail), CloudPath(slide), slide);
             }
             catch (Exception ex)
             {
@@ -243,7 +243,7 @@ namespace SkiResortMod.Systems
             HazardState s = EntityManager.TryGetComponent(trail, out SkiTrailHazard hz) ? hz.State : default;
             int until = AvalancheRules.FrameAfter(s.UntilFrame, now) ? s.UntilFrame : AvalancheRules.FrameIn(now, 2.0);
             m_ControlLook[trail] = new ControlLook { Slide = slide, Frame = now, UntilFrame = until };
-            string cloud = SkiAvalancheCloudSystem.Current?.Request(trail, NameOf(trail), CloudPath(slide)) ?? "no cloud system";
+            string cloud = SkiAvalancheCloudSystem.Current?.Request(trail, NameOf(trail), CloudPath(slide), slide) ?? "no cloud system";
             return string.Format(System.Globalization.CultureInfo.InvariantCulture, "released {0:F0} m down the slope (forced); cloud: {1}", slide.LengthM, cloud);
         }
     }

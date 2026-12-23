@@ -497,7 +497,7 @@ namespace SkiResortMod.Systems
         {
             try
             {
-                SkiAvalancheCloudSystem.Current?.Request(trail, NameOf(trail), CloudPath(m.Slide));
+                SkiAvalancheCloudSystem.Current?.Request(trail, NameOf(trail), CloudPath(m.Slide), m.Slide);
             }
             catch (Exception ex)
             {
