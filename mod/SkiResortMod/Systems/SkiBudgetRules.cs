@@ -1,12 +1,8 @@
-// A guest's own budget. It moves the price a guest accepts, never the price asked: the price curves read a day's worth x the budget
-// (GuestWorth). Residents: income after rent over the square root of the household size, against a middle wage. Tourists: the party's money
-// per person, against the average purse the game gives a new party. Both come from the game's economy parameters, so a mod or a difficulty that
-// changes wages moves both sides. A value that is missing or odd gives a budget of 1 (the plain curve).
-// Nobody gets a worth below 1. So on a hill with an attraction of 100 or less no guest counts as poorer than before, and a better hill comes
-// to the full spread step by step, without a jump at 100.
-// Each guest is judged once. A season pass is judged when it is bought, and its holder never looks at the ticket again. A destination pass is
-// not judged by the budget at all: a party spends its purse during the stay and would lose the pass half way.
-// Steps and Shares: the budgets of the guests who decided lately, in nine steps, so that the hub can show the average of real guests at any price.
+// A guest's own budget (EngineNotes/SkiLiftTicketSystem.md). It moves the price a guest accepts, never the price asked: the price curves read a
+// day's worth x the budget (GuestWorth). Both sides of a budget come from the game's economy parameters. A missing or odd value gives 1.
+// Nobody gets a worth below 1, so a hill with an attraction of 100 or less keeps its guests, and there is no jump at 100.
+// Each guest is judged once: a season pass at its sale, a ticket at the choice of the day. The destination pass keeps the area's own curve.
+// Steps and Shares: the budgets of the guests who decided lately, so that the hub can show the average of real guests at any price.
 // Pure file: Unity.Mathematics, SkiWorthRules, SkiDayRules and SkiPassPlanRules only. Mirror: hubRules.ts guestWorth / guestPriceFactor /
 // guestPassDemand. Tests: tests/ResortBatch BudgetTests.
 
