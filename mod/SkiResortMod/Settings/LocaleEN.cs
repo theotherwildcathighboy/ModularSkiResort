@@ -339,7 +339,7 @@ namespace SkiResortMod.Settings
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.OffSeasonHalfStaff)),
                     "Lodges and ski schools that stay open off-season keep half their staff and pay half the wages. Upkeep " +
-                    "stays. Default on."
+                    "stays. A deactivated lodge costs a tenth of its upkeep and no wages. Default on."
                 },
                 {
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.OffSeasonCloseLodges)),

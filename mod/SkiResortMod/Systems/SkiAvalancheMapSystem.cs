@@ -134,6 +134,13 @@ namespace SkiResortMod.Systems
 
         protected override void OnUpdate()
         {
+            long perfT0 = SkiPerfMeter.Begin();
+            OnUpdateBody();
+            SkiPerfMeter.End(ref m_PerfSlot, nameof(SkiAvalancheMapSystem), perfT0);
+        }
+
+        private void OnUpdateBody()
+        {
             if (m_Disabled || !m_Game)
                 return;
             if (!SkiResortSettings.AvalanchesWholeMapOn)
@@ -145,7 +152,6 @@ namespace SkiResortMod.Systems
                 }
                 return;
             }
-            long perfT0 = SkiPerfMeter.Begin();
             try
             {
                 bool view = !m_Rendering.hideOverlay && ViewOpen();
@@ -160,7 +166,6 @@ namespace SkiResortMod.Systems
                 Drop();
                 m_Error.Fail(nameof(SkiAvalancheMapSystem), " — no avalanche paths on the map until the next game load", e);
             }
-            SkiPerfMeter.End(ref m_PerfSlot, nameof(SkiAvalancheMapSystem), perfT0);
         }
 
         /// <summary>The game shows its Disaster Control info view.</summary>

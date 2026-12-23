@@ -2350,7 +2350,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.TODAY[UnlitClose]", "Unlit trails close" },
                 { "SkiResort.Hub.TODAY[NoDaylight]", "No daylight" },
                 { "SkiResort.Hub.TODAY_TIP[UnlitClose]", "Unlit trails close at sunset, lit trails at 22:00." },
-                { "SkiResort.Hub.RUN_OPEN_NO_DAYLIGHT", "Closed: no daylight today" },
+                { "SkiResort.Hub.RUN_OPEN_NO_DAYLIGHT", "Closed: no daylight" },
                 // The clock row while a lift runs (Lifts close) and while closed for the night before any ride (Lifts open).
                 { "SkiResort.Hub.TODAY_TIP[LiftsClose]", "A long lift stops boarding earlier: its row shows its own time." },
                 { "SkiResort.Hub.TODAY[LiftsOpen]", "Lifts open" },
