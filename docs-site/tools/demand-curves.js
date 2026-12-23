@@ -306,7 +306,7 @@ function buildBlocks(c, f) {
   const full0 = c.priceFullAt - c.priceSpan;
 
   B['ticket-demand'] = [
-    `**Equation:** at an attraction of ${c.parAttraction} or less, the share of ski-day guests who still come is (${c.priceFullAt} + tolerance - ticket price) / ${c.priceSpan}, held between 0 and 1.`,
+    `**Equation:** the share of ski-day guests who still come is (${c.priceFullAt} + tolerance - ticket price) / ${c.priceSpan}, held between 0 and 1. It holds at an attraction of ${c.parAttraction} or less.`,
     `The tolerance comes from the best lodge in the ski area. It is ${T.map((t) => `**${t}** for ${TIER_NAMES[t] ?? 'a lodge tier'}`).join(', ')}.`,
     '',
     `Up to a ticket of **${full0}** plus the tolerance, everyone comes. Above that, each ticket point costs **${f1(100 / c.priceSpan)} %** of the guests. Nobody pays **${c.priceFullAt}** plus the tolerance.`,
@@ -349,7 +349,7 @@ function buildBlocks(c, f) {
   ].join('\n');
 
   B['tourist-party'] = [
-    `**Equation:** the share of game-sent tourist parties that pay at the gate is (${c.partyFullAt} × worth + tolerance - ticket price) / (${c.priceSpan} × worth), held between 0 and 1. The numbers below are for an attraction of ${c.parAttraction} or less, where the worth is 1. There it is the ski-day curve moved **${c.partyFullAt - c.priceFullAt}** to the right, with the same slope.`,
+    `**Equation:** the share of parties that pay is (${c.partyFullAt} × worth + tolerance - ticket price) / (${c.priceSpan} × worth), held between 0 and 1. The numbers below are for an attraction of ${c.parAttraction} or less, where the worth is 1. There it is the ski-day curve moved **${c.partyFullAt - c.priceFullAt}** to the right, with the same slope.`,
     '',
     `Up to a ticket of **${c.partyFullAt - c.priceSpan}** plus the tolerance, every party pays (the default ticket is **${c.ticketDefault}**). At **200** it is **${pctFmt(f.partyFactor(200, T[0]))}**, or **${pctFmt(f.partyFactor(200, tolHi))}** with a ${TIER_NAMES[tolHi] ?? 'top-tier lodge'}. At an attraction of **${c.maxAttraction}**, a party puts up with twice as much: everyone pays up to **${c.partyFullAt * 2 - c.priceSpan * 2}** plus the tolerance. A party that does not pay walks away: no ticket, no lesson, no lodge spend. Holders of a destination pass never walk away.`,
     '',

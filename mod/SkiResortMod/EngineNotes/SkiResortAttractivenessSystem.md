@@ -34,8 +34,8 @@ Attraction, and the lodge prefab's Attraction is 0. So no sign gets a provider, 
 exploit). The model's lodge base (the ladder by tier, extras at most +24) lives in `SkiResortScore`.
 
 One ACTIVE member lodge of an area carries the whole A (`slot.DrawLodge`), the others carry 0 (added on first contact, then written every
-tick after vanilla). So the game's Σ a² sees exactly A². The lodge is the first one by `SkiWorthRules.CarriesBefore`: a lodge that takes
-arrivals by road, then one of our own before a merged building, then the bigger one, then the lower entity index. Until 1.2 every lodge
+tick after vanilla). So the game's Σ a² sees exactly A². `SkiWorthRules.CarriesBefore` picks the lodge. One that takes arrivals
+by road comes first, then one of our own, then the bigger one, then the lower entity index. Until 1.2 every lodge
 carried A / √N. Vanilla sends an outing tourist to a building with the cost -100 x a x random (CitizenPathfindSetup.cs, SetupAttractionJob).
 So five lodges with 84 each lost against one landmark with 120, although the resort was worth 188. The city's tourism does not change. The
 land value and leisure effects that read the provider near the other lodges get slightly smaller. A lodge that is switched off or listed by no live sign carries NO provider

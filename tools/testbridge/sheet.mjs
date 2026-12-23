@@ -25,8 +25,7 @@
 //           each poll into an array (${series}); a stalled sim gets its speed set again. Speed returns to 0 at the end unless "keep":true.
 //   wait    { "do":"wait", "ms":1500 }
 //   assert  { "do":"assert", "from":"snap", "expect": { "a.b.c": {"min":1,"max":9}, "x": {"eq":3} } }   no call, checks a kept value
-//   repeat  { "do":"repeat", "over":[0,5,10], "as":"pct", "steps":[ ... ] }   the steps once per value (${pct}, ${pct_i} the index); text
-//           with commas is a list too, so --var prices=100,130 works
+//   repeat  { "do":"repeat", "over":[0,5,10] or "0,5,10", "as":"pct", "steps":[ ... ] }   the steps once per value (${pct}, ${pct_i} the index)
 //   note    { "do":"note", "text":"..." }   a line in the report
 //
 // "expect" is { "<path>": <check> }. A path is dotted with array indexes (census.persisted.SkiRunBinding, samples.0.a, samples.-1.a for the last).

@@ -46,8 +46,8 @@ on the default plan. Demand is `SkiPassPlanRules.Demand(price, ticket, value lef
 
 An area sells at most `SkiPassRules.PassLimit(room, demand)` passes: one full day's room of the fully open hill, times the pass demand at the
 price now. Room = `SkiDayRules.FullDayRoom`: the least of the runs' capacity (`PresaleResult.RunsCapacity`), the installed lodges' day capacity and
-what the lifts carry, also closed ones. No powder, no parking. The demand factor keeps the price a choice: with a fixed limit a full hill
-would earn most at the end of the slider, with this one at 6 x the ticket.
+what the lifts carry, also closed ones. No powder, no parking. The demand factor keeps the price a choice. With a fixed limit, a full hill
+would earn most at the end of the slider. With this one it earns most at 6 x the ticket.
 - **Count.** Every run counts the households that hold a pass of this area for this season, from the saved `SkiSeasonPass` and
   `SkiSeasonPassArea`, before the buy-hour test. So nothing new is saved and a reload in the middle of a sale changes nothing.
   `m_PassHeld` keeps the last count in memory for the first-arrival sale and the hub.

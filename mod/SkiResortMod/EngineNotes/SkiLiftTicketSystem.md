@@ -233,8 +233,8 @@ higher ticket. An edit applies at once (`EditLesson`).
 
 A tourist arrival from the meeting scan is a vanilla attraction outing (`GuestArrival.OnLeisure` false, `TicketRequest.Outing` 1).
 When it is not on a destination pass, it rolls `SkiDayRules.PartyStays(price, tolerance, household, DayKey)` before the ticket. The
-factor is `PartyPriceFactor = clamp01((300 Q + tolerance − price) / 200 Q)`, Q = the worth of a day. At Q = 1 it is 1 up to the default ticket 100 plus the area's best
-lodge's tolerance (`SkiDaySystem.PriceToleranceOf`, as the ski days), and 0.5 at 200. A party that fails walks away and pays nothing:
+factor is `PartyPriceFactor = clamp01((300 Q + tolerance − price) / 200 Q)`, Q = the worth of a day. At Q = 1
+it is 1 up to the default ticket 100 plus the best lodge's tolerance (`SkiDaySystem.PriceToleranceOf`). At 200 it is 0.5. A party that fails walks away and pays nothing:
 no ticket, lesson or lodge spend. `TicketResult.PriceTurned` is its people, booked in the ledger entry's `PriceTurnedThis`. That is
 not the saved Month, so the count restarts at a load. At a factor of 1 there is no roll. A city at or below the default price keeps
 its numbers exactly.

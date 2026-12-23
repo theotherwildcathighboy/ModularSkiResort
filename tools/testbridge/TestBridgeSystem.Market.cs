@@ -1,18 +1,7 @@
-// Op "market": who the ski areas' guests are and what they can pay, in one read. For the price curves (R312 section 8, R314).
-//
-//   {op:"market"}                                one snapshot: wages, tourist purse, per area the score, the prices, the share of guests who
-//                                                accept each price, the room of the fully open hill, the pass sale, the hub's month numbers, the
-//                                                resident households within reach (income, rent, size, money, distance, how many hit the
-//                                                chance cap), the tourist parties, the attractions they can choose and the outings going on
-//   {op:"market", km:7}                          another reach for the households (default 7)
-//   {op:"market", action:"start", every:1024}    also watches a day: every new ski-day guest and every new tourist outing, once each
-//   {op:"market", action:"read"}                 what the watch has seen since `start`, plus the snapshot
-//   {op:"market", action:"stop"}
-//
-// Read only: it writes no component, no setting and nothing into the save. The watch is bridge memory. It finds the mod's numbers by
-// reflection, so the same op runs on a build without the worth of a day (its fields then read null): that is the "before" of a comparison.
-// Two things to know: a snapshot is a sync point (one slow frame), and a game month is one day, so the *LastMonth numbers of the
-// hub rows right after midnight are yesterday's full day.
+// Op "market": who the ski areas' guests are and what they can pay, in one read. Actions and arguments: ref/ops.md. It writes no
+// component, no setting and nothing into the save; the watch (`start`) is bridge memory. The mod's numbers come by reflection, and a field
+// that a build does not have reads null, so the same op compares two builds. A snapshot is a sync point: one slow frame. A game month is
+// one day, so the *LastMonth numbers of the hub rows right after midnight are the whole day before.
 
 using System;
 using System.Collections;

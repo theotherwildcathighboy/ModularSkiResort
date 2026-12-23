@@ -17,7 +17,7 @@ how much price they accept, and so does its attraction ([below](#what-a-better-r
 <DemandChart name="ticket-demand" caption="Ski-day guests who still come, by lift ticket price, for each lodge tier, at an attraction of 100 or less. The dotted line marks the default ticket." />
 
 {/* DEMAND:begin ticket-demand */}
-**Equation:** at an attraction of 100 or less, the share of ski-day guests who still come is (240 + tolerance - ticket price) / 200, held between 0 and 1.
+**Equation:** the share of ski-day guests who still come is (240 + tolerance - ticket price) / 200, held between 0 and 1. It holds at an attraction of 100 or less.
 The tolerance comes from the best lodge in the ski area. It is **0** for Hut or A-frame, **20** for Chalet Lodge, **40** for Swanky Summit or Grand Lodge.
 
 Up to a ticket of **40** plus the tolerance, everyone comes. Above that, each ticket point costs **0.5 %** of the guests. Nobody pays **240** plus the tolerance.
@@ -141,7 +141,7 @@ Their curve is gentler than the one for ski-day guests, because the ticket is a 
 <DemandChart name="tourist-party" caption="Share of game-sent tourist parties that pay at the gate, against the ski-day curve, at an attraction of 100 or less." />
 
 {/* DEMAND:begin tourist-party */}
-**Equation:** the share of game-sent tourist parties that pay at the gate is (300 × worth + tolerance - ticket price) / (200 × worth), held between 0 and 1. The numbers below are for an attraction of 100 or less, where the worth is 1. There it is the ski-day curve moved **60** to the right, with the same slope.
+**Equation:** the share of parties that pay is (300 × worth + tolerance - ticket price) / (200 × worth), held between 0 and 1. The numbers below are for an attraction of 100 or less, where the worth is 1. There it is the ski-day curve moved **60** to the right, with the same slope.
 
 Up to a ticket of **100** plus the tolerance, every party pays (the default ticket is **100**). At **200** it is **50 %**, or **70 %** with a Swanky Summit or Grand Lodge. At an attraction of **200**, a party puts up with twice as much: everyone pays up to **200** plus the tolerance. A party that does not pay walks away: no ticket, no lesson, no lodge spend. Holders of a destination pass never walk away.
 
