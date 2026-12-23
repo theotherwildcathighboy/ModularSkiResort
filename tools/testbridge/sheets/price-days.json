@@ -1,6 +1,6 @@
 {
   "name": "price-days",
-  "description": "One full winter day of a saved city per ticket price: loads the save, sets the ticket at every ski area, runs to midnight in a snowfall (then clear and cold, no hazards), watches one whole day, keeps the market reading (op market). The save itself is never written. About 15 to 30 minutes a price at speed 8.",
+  "description": "Two full winter days of a saved city per ticket price: loads the save, sets the ticket at every ski area, runs to midnight in a snowfall (then clear and cold, no hazards), watches two whole days and keeps the market reading of each (op market): what the mod learns about the trips is not saved, so the second day is the usual one. The save itself is never written. About 30 to 45 minutes a price at speed 8.",
   "vars": {
     "save": "bridgeSoak-5c4c0868",
     "prices": "100,220,300"
@@ -87,6 +87,34 @@
           },
           "as": "day",
           "file": "market-${price}.json",
+          "expect": {
+            "areas.0.prices.ticket": "${price}",
+            "watch.samples": {
+              "min": 100
+            }
+          }
+        },
+        {
+          "do": "op",
+          "op": {
+            "op": "market",
+            "action": "start"
+          }
+        },
+        {
+          "do": "soak",
+          "days": 1,
+          "speed": 8,
+          "every": 10
+        },
+        {
+          "do": "op",
+          "op": {
+            "op": "market",
+            "action": "read"
+          },
+          "as": "day2",
+          "file": "market-${price}-day2.json",
           "expect": {
             "areas.0.prices.ticket": "${price}",
             "watch.samples": {
