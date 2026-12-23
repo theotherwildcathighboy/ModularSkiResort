@@ -228,7 +228,8 @@ namespace SkiResortMod.Systems
             public NativeArray<float3> TanS, TanT, Bounds;
             public NativeArray<float4> Tan;
             public SlideLook Look;            // the slide being built (Any = false: none)
-            public bool GroomedCrown;
+            public byte CrownSurface;         // the snow at its crown (a TrailRibbonRules.Surface*): the curb's wedge
+            public bool NoRibbon;             // a slide in a bowl: Plan stays null, only the relief is built
             public ReliefBuild Relief;        // the curb and pile in flight (null without a slide)
             public JobHandle Job;
             public double PrepMs, LayMs, ScheduleMs;
@@ -299,7 +300,7 @@ namespace SkiResortMod.Systems
         private int m_Built, m_TerrainChecks, m_TerrainQueued, m_TerrainQueuedLogged, m_LookQueued;
         private int m_SagRaised;      // the last build's sag raise (vertices, the most in m)
         private float m_SagMost;
-        private int m_Bare;           // natural trail builds left to the game's snow (no mesh)
+        private int m_Bare;           // natural trail and bowl builds left to the game's snow (no mesh)
 
         /// <summary>The natural look of trail <paramref name="e"/> now (TrailRibbonRules.NaturalLookOf with its snow model: a groomed
         /// trail before its first grooming pass shows the game's snow).</summary>
@@ -447,10 +448,10 @@ namespace SkiResortMod.Systems
             var live = new HashSet<Entity>();
             foreach (TrailSystem.Entry t in trails)
             {
-                if (t.Trail.m_Kind == TrailRules.TrailBowl)
-                    continue;   // a bowl drapes its own mask (CoverageRules), never a corridor ribbon
-                live.Add(t.Entity);
+                live.Add(t.Entity);   // a bowl too: it never gets a mesh, but its record watches for a slide (Begin)
                 m_Ribbons.TryGetValue(t.Entity, out Ribbon r);
+                if (r != null && r.Mesh != null && TrailRibbonRules.NoRibbon(t.Trail.m_Kind))
+                    DestroySheet(r);   // a trail turned into a bowl
                 if (r == null)
                 {
                     Enqueue(t.Entity, null, true);
@@ -671,33 +672,42 @@ namespace SkiResortMod.Systems
             r.PileShare = pileShare;
             r.Moving = moving;
             r.Now = false;
-            bool groomedCrown = look.Any && TrailRibbonRules.SegmentAt(segs, stepM, look.Shape != null ? look.TrailFromM : look.CrownM, groomedDefault).Groomed;
+            bool noRibbon = TrailRibbonRules.NoRibbon(trail.m_Kind);
+            byte crown = noRibbon ? TrailRibbonRules.SurfaceNatural
+                : look.Any && TrailRibbonRules.SegmentAt(segs, stepM, look.Shape != null ? look.TrailFromM : look.CrownM, groomedDefault).Groomed ? TrailRibbonRules.SurfaceGroomed
+                : TrailRibbonRules.SurfacePacked;
             r.BuiltAt = UnityEngine.Time.realtimeSinceStartup;
             r.Urgent = false;
-            if (TrailRibbonRules.DrawsNothing(natural, look.Any))
+            // a slide that came into a bowl from another trail is drawn whole by that trail
+            if (noRibbon ? !look.Any || look.Crossed : TrailRibbonRules.DrawsNothing(natural, look.Any))
             {
                 // the game's own snow: no mesh, no terrain signature to watch; the keys above stay, so only a change queues it again
                 Destroy(r);
                 m_SlideRibbons.Remove(e);
                 r.TerrainSig = 0u;
                 r.SigPoints = null;
-                r.Triangles = 0;
                 m_Bare++;
                 return;
             }
-            float3[] keep = KeepClear(e, shape);
+            float3[] keep = noRibbon ? Array.Empty<float3>() : KeepClear(e, shape);
             m_SigScratch.Clear();
-            TrailRibbonRules.SignaturePoints(shape, m_SigScratch);
+            TrailRibbonRules.SignaturePoints(noRibbon && look.Shape != null ? look.Shape : shape, m_SigScratch);
             float2[] sig = m_SigScratch.ToArray();
             uint seed = (uint)e.Index;
             m_Pending = new PendingBuild
             {
                 Trail = e, R = r, KeepCount = keep.Length, SigCount = sig.Length, SigPoints = sig, Generation = m_Generation,
-                Look = look, GroomedCrown = groomedCrown,
+                Look = look, CrownSurface = crown, NoRibbon = noRibbon,
                 // Pure TrailRibbonRules on private copies only (shape, segment table, keep-clear points): no entity, no Unity API.
                 Work = Task.Run(() =>
                 {
                     long w0 = System.Diagnostics.Stopwatch.GetTimestamp();
+                    if (noRibbon)
+                    {
+                        var own = new LaidOut();
+                        LayRelief(own, look.Shape ?? shape, look, look.Shape != null ? look.Seed : seed);
+                        return own;
+                    }
                     RibbonPlan plan = TrailRibbonRules.Lay(shape, at => TrailRibbonRules.SegmentAt(segs, stepM, at, groomedDefault), keep, seed, true, look, end0, end1, show, melt, natural: natural);
                     int[][] tris = null;
                     int[] top = null;
@@ -731,17 +741,31 @@ namespace SkiResortMod.Systems
             LaidOut lo = p.Work.Result;
             p.LayMs = lo.Ms;
             TerrainHeightData hd = m_Terrain.GetHeightData();
-            if (lo.Plan == null || lo.Plan.Rows < 2 || lo.Tris == null || !hd.isCreated || p.Generation != m_Generation)
+            if ((!p.NoRibbon && (lo.Plan == null || lo.Plan.Rows < 2 || lo.Tris == null)) || !hd.isCreated || p.Generation != m_Generation)
             {
                 m_Pending = null;   // nothing to draw (a stroke too short), or the terrain went away: Sync queues it again on a change
                 return;
             }
-            ScheduleDrape(p, lo, hd);
+            if (p.NoRibbon)
+                ScheduleSignature(p, hd);
+            else
+                ScheduleDrape(p, lo, hd);
             JobHandle readers = p.Job;
             p.Relief = ScheduleRelief(p, lo, hd, ref readers);   // the curb and the pile drape on the same terrain read
             m_Terrain.AddCPUHeightReader(readers);
             p.Heights = true;
             p.ScheduleMs = SkiFrameCost.Ms(t0);
+        }
+
+        /// <summary>A build without a ribbon: only the heights of its signature points (into p.Pos).</summary>
+        private static void ScheduleSignature(PendingBuild p, TerrainHeightData hd)
+        {
+            int sig = p.SigCount;
+            p.Xz = new NativeArray<float2>(p.SigPoints, Allocator.TempJob);
+            p.Lift = new NativeArray<float>(sig, Allocator.TempJob);
+            p.Pos = new NativeArray<float3>(sig, Allocator.TempJob);
+            p.Nrm = new NativeArray<float3>(sig, Allocator.TempJob);
+            p.Job = new RibbonHeightJob { Height = hd, Xz = p.Xz, Lift = p.Lift, Pos = p.Pos, Normal = p.Nrm }.Schedule(sig, 256);
         }
 
         /// <summary>The drape of a laid plan (a ribbon's or a base runout's): the height job over its vertices and its p.SigCount signature
@@ -800,14 +824,24 @@ namespace SkiResortMod.Systems
                 if (!m_Trails.IsLiveTrail(e) || !m_Ribbons.TryGetValue(e, out Ribbon r) || r != p.R)
                     return;   // deleted or cleared while it built: Sync drops the ribbon
                 RibbonPlan plan = p.Plan;
-                int n = plan.Xz.Length;
+                int n = p.NoRibbon ? 0 : plan.Xz.Length;
                 var sigY = new float[p.SigCount];
                 for (int i = 0; i < p.SigCount; i++)
                     sigY[i] = p.Pos[n + i].y;
                 r.TerrainSig = TrailRibbonRules.TerrainSignature(sigY, 0, p.SigCount);
+                r.SigPoints = p.SigPoints;
+                if (p.NoRibbon)
+                {
+                    ReliefBuild relief = p.Relief;
+                    p.Relief = null;   // the relief stages own it now
+                    EnsureMaterials();
+                    DestroySheet(r);   // the ribbon of a trail turned into a bowl
+                    AfterAttach(e, r, relief);
+                    m_Built++;
+                    return;
+                }
                 m_SagRaised = (int)p.SagStats[0];
                 m_SagMost = p.SagStats[1];
-                r.SigPoints = p.SigPoints;
                 // A NEW mesh, filled straight from the job's arrays (no managed copy); stage 4 attaches it next frame, so the
                 // ribbon never shows a half-written mesh
                 Mesh mesh = UploadMesh(p, "SkiTrailRibbon " + SkiLog.Ent(e), out int triCount);
@@ -1172,15 +1206,22 @@ namespace SkiResortMod.Systems
             return m;
         }
 
-        private void Destroy(Ribbon r)
+        private static void Destroy(Ribbon r)
+        {
+            DestroySheet(r);
+            DestroyParts(r);
+        }
+
+        /// <summary>The ribbon itself goes, a slide's parts stay.</summary>
+        private static void DestroySheet(Ribbon r)
         {
             if (r.Go != null)
                 UnityEngine.Object.Destroy(r.Go);
             if (r.Mesh != null)
                 UnityEngine.Object.Destroy(r.Mesh);
-            DestroyParts(r);
             r.Go = null;
             r.Mesh = null;
+            r.Triangles = 0;
         }
 
         private void ClearAll()

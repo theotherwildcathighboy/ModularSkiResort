@@ -64,5 +64,8 @@ The research and the options we rejected are in `docs/research/1.1/T357-REPORT.m
 - Settled in test slot 10: the look. WaterVaporHugeVFX at scale 0.6 is a clear white cloud along the path by day and night at about 400 m.
   The two other graphs were small brown puffs. A scale A/B (bridge `hazard cloud scale=`) is still open.
 - Does the cloud jump or linger when a point ends? VFXSystem deletes an instance by a swap with the last one.
-- What is the real visible distance?
+- What is the real visible distance? From the code (r282): the effect tree gives every point the size of 1 m. So the point is on while the
+  camera is nearer than 1.12 x 540 x cot(view angle / 2) x the level of detail. The level of detail is the game's setting, times 0.8 at
+  zoom 300 and 0.88 at zoom 600 (`BatchDataSystem.GetLevelOfDetail`). With a 60 degree view (unverified) that is about 460 m at the
+  setting 0.5 and 640 m at 0.7. A camera that shows a whole size 5 slide stands farther away and sees no cloud.
 - What do frame times show during the burst?

@@ -266,38 +266,7 @@ namespace TrailBatch
                      $"LOD 1 {pile1.Vertices} / {pile1.Triangles} (cell {pile1.CellM:F2} m); relief layout {reliefMs:F1} ms";
 #endif
             AvaObj(Path.Combine(dir, $"{name}-{tag}.obj"), parts);
-            // the terrain patch (once per scene: both builds write the same one)
-            float2 lo = new float2(float.MaxValue), hi = new float2(float.MinValue);
-            for (int i = 0; i < n; i++)
-            {
-                lo = math.min(lo, p.Xz[i]);
-                hi = math.max(hi, p.Xz[i]);
-            }
-            lo -= 80f;
-            hi += 80f;
-            const float step = 1.75f;
-            int gx = (int)math.ceil((hi.x - lo.x) / step) + 1, gz = (int)math.ceil((hi.y - lo.y) / step) + 1;
-            var tp = new float3[gx * gz];
-            var tn = new float3[gx * gz];
-            var tu = new float2[gx * gz];
-            for (int z = 0; z < gz; z++)
-                for (int x = 0; x < gx; x++)
-                {
-                    float2 q = lo + new float2(x, z) * step;
-                    float h = ter.Sample(q, out float3 hn);
-                    tp[z * gx + x] = new float3(q.x, h, q.y);
-                    tn[z * gx + x] = TrailRibbonRules.WorldNormal(hn, ter.Scale);
-                    tu[z * gx + x] = q / 8f;
-                }
-            var tt = new List<int>();
-            for (int z = 0; z + 1 < gz; z++)
-                for (int x = 0; x + 1 < gx; x++)
-                {
-                    int a = z * gx + x, b = a + 1, e = a + gx, f = e + 1;
-                    tt.Add(a); tt.Add(e); tt.Add(b);
-                    tt.Add(b); tt.Add(e); tt.Add(f);
-                }
-            AvaObj(Path.Combine(dir, $"{name}-terrain.obj"), new List<ObjPart> { new ObjPart { Name = "terrain", Pos = tp, Nrm = tn, Uv = tu, Tri = tt.ToArray() } });
+            AvaTerrain(dir, name, ter, p.Xz);
             // the camera targets along the spine
             float[] arc = TrailRules.Arc(shape.Pos);
 #if AVALOOK
@@ -330,6 +299,42 @@ namespace TrailBatch
                               $"relief: {relief}");
         }
 
+        /// <summary>The terrain patch of a scene: everything within 80 m of <paramref name="over"/> (once per scene: both builds write the same one).</summary>
+        private static void AvaTerrain(string dir, string name, HostTerrain ter, float2[] over)
+        {
+            float2 lo = new float2(float.MaxValue), hi = new float2(float.MinValue);
+            foreach (float2 q in over)
+            {
+                lo = math.min(lo, q);
+                hi = math.max(hi, q);
+            }
+            lo -= 80f;
+            hi += 80f;
+            const float step = 1.75f;
+            int gx = (int)math.ceil((hi.x - lo.x) / step) + 1, gz = (int)math.ceil((hi.y - lo.y) / step) + 1;
+            var tp = new float3[gx * gz];
+            var tn = new float3[gx * gz];
+            var tu = new float2[gx * gz];
+            for (int z = 0; z < gz; z++)
+                for (int x = 0; x < gx; x++)
+                {
+                    float2 q = lo + new float2(x, z) * step;
+                    float h = ter.Sample(q, out float3 hn);
+                    tp[z * gx + x] = new float3(q.x, h, q.y);
+                    tn[z * gx + x] = TrailRibbonRules.WorldNormal(hn, ter.Scale);
+                    tu[z * gx + x] = q / 8f;
+                }
+            var tt = new List<int>();
+            for (int z = 0; z + 1 < gz; z++)
+                for (int x = 0; x + 1 < gx; x++)
+                {
+                    int a = z * gx + x, b = a + 1, e = a + gx, f = e + 1;
+                    tt.Add(a); tt.Add(e); tt.Add(b);
+                    tt.Add(b); tt.Add(e); tt.Add(f);
+                }
+            AvaObj(Path.Combine(dir, $"{name}-terrain.obj"), new List<ObjPart> { new ObjPart { Name = "terrain", Pos = tp, Nrm = tn, Uv = tu, Tri = tt.ToArray() } });
+        }
+
 #if AVALOOK
         private static void AvaRelief(List<ObjPart> parts, string name, ReliefPlan r, HostTerrain ter, string[] surfaces)
         {
@@ -338,10 +343,13 @@ namespace TrailBatch
                 return;
             var pos = new float3[n];
             var nrm = new float3[n];
+            var hh = new HostHeight { T = ter };
             for (int i = 0; i < n; i++)
             {
                 // as the game's drape job: the terrain once, at the vertex's anchor (a block stands on the ground's plane at its center)
                 float h = ter.Sample(r.Anchor[i], out float3 hn);
+                if (r.GroundChordM > 0f && r.Lift[i] >= r.ChordFromM)
+                    h = AvalancheLookRules.PileGround(ref hh, r.Anchor[i], r.GroundChordM);
                 float3 wn = TrailRibbonRules.WorldNormal(hn, ter.Scale);
                 pos[i] = new float3(r.Xz[i].x, AvalancheLookRules.DrapedHeight(h, wn, r.Xz[i] - r.Anchor[i], r.Lift[i]), r.Xz[i].y);
                 nrm[i] = AvalancheLookRules.DrapedNormal(wn, r.Rel[i]);

@@ -5,7 +5,7 @@
 # hard lines at these distances.
 #
 #   blender --background --factory-startup --python-exit-code 1 --python tests/TrailBatch/avalook_render.py --
-#       --dir <export dir> --out <png dir> --scene short --tag after [--views plan,wide,crown,track,deposit,toe,far]
+#       --dir <export dir> --out <png dir> --scene short --tag after [--views plan,wide,crown,track,deposit,toe,far,slide,top,end]
 #       [--lights day,dusk] [--size 1280x720] [--samples 48] [--lod1]
 #
 # Unity (x, y, z) maps to Blender (x, -z, y), the OBJ importer's -Z forward / Y up.
@@ -47,6 +47,8 @@ MATERIALS = {
     "ribbon_slide": SLIDE + (False,),
     "curb_slab_groomed": ("tex-corduroy-albedo.png", "tex-corduroy-normal.png", 0.75, True),
     "curb_slab_packed": ("tex-packed-albedo.png", "tex-packed-normal.png", 0.80, True),
+    "curb_slab_natural": ("tex-natural-albedo.png", "tex-natural-normal.png", 0.70, True),
+    "curb_bed": ("tex-scour-albedo.png", "tex-scour-normal.png", 0.55, False),
     "curb_face": ("tex-icy-albedo.png", "tex-flat-normal.png", 0.30, True),
     "pile_blocks": ("tex-blocks-albedo.png", "tex-blocks-normal.png", 0.85, True),
     "pile_blocks_dirty": ("tex-blocks-dirty-albedo.png", "tex-blocks-normal.png", 0.85, True),
@@ -100,6 +102,8 @@ def snow_ground():
 
 
 def load(path):
+    if os.path.getsize(path) == 0:   # a scene without a slide (the "before" of a bowl)
+        return []
     before = set(bpy.data.objects)
     bpy.ops.wm.obj_import(filepath=path, forward_axis="NEGATIVE_Z", up_axis="Y")
     return [o for o in bpy.data.objects if o not in before]
@@ -224,6 +228,9 @@ def main():
         "deposit": (pt["deposit"], 30.0 + 0.9 * half, 24.0, -32.0, 35.0),
         "toe": (pt["toe"] - down * 6.0, 24.0, 14.0, 22.0, 35.0),
         "far": (pt["middle"], max(230.0, 1.9 * length), 30.0, 50.0, 35.0),
+        "slide": (pt["middle"], 1.75 * length, 14.0, 24.0, 35.0),
+        "top": (pt["crown"] + down * 10.0, 50.0 + 1.1 * half, 18.0, 24.0, 35.0),
+        "end": (pt["toe"] - down * 30.0, 90.0 + 1.2 * half, 24.0, 30.0, 35.0),
     }
     os.makedirs(OUT, exist_ok=True)
     for light in LIGHTS:
