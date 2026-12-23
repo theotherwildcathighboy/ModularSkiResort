@@ -10,7 +10,7 @@
 // 3. March (MarchColumn): one screen column front to back with a y-buffer (voxel-space scan): occlusion for free, one world position and
 //    depth per pixel (labels, hover and visibility read it).
 // 4. Shade (GroundColor, SkyColor, BackdropColor): form tone x AO -> fall-line warp -> washes -> the six-stop snow ramp -> groomed
-//    lift and warmth -> cast shadow as a multiply -> micro texture after the wash -> crags (CragRib) -> stand shadow -> conifer mass
+//    lift and warmth -> cast shadow as a multiply -> micro texture after the wash -> rock (PanoramaRocks) -> stand shadow -> conifer mass
 //    (ForestMass) -> broadleaf stand wash (WashTint) -> backdrop planes -> aerial perspective.
 // 4b. Screen-space passes: swath edges (SwathEdge: berm shadow in the lee, highlight on the sunward edge), the forest mass lifted to
 //    the stands' tops (ForestMass), the foreground wash (Foreground) after the strokes.
@@ -102,10 +102,6 @@ namespace SkiResortMod.Systems
         /// lit snow across the way bounces light in.</summary>
         public static readonly float3 CastMul = new float3(0.50f, 0.58f, 0.80f), CastMulBounce = new float3(0.66f, 0.72f, 0.90f);
 
-        /// <summary>Rock shows from RockFromDeg (full at RockFullDeg): faces too steep to hold snow (avalanche practice: snow sloughs off
-        /// above about 45-50 degrees).</summary>
-        public const float RockFromDeg = 50f, RockFullDeg = 58f;
-
         /// <summary>Soft posterize: the snow ramp breaks into this many washes with soft brush edges (painted, not a CG gradient).</summary>
         public const int Washes = 5;
 
@@ -179,8 +175,6 @@ namespace SkiResortMod.Systems
         public static readonly float3 FanInk = new float3(92f, 82f, 84f);
         /// <summary>Tree shadow on snow: a multiply that leaves only the sky's blue (shadow snow / lit snow per channel).</summary>
         public static readonly float3 TreeShadowMul = new float3(0.60f, 0.68f, 0.86f);
-        /// <summary>Rock (granite-gray, lit) and rock in shadow (sky-blue cast, darker): only on faces too steep to hold snow.</summary>
-        public static readonly float3 RockLit = new float3(160f, 148f, 136f), RockShade = new float3(70f, 74f, 104f);
         /// <summary>Sky: zenith and horizon of a clear winter sky (Rayleigh: deep blue up high, pale at the horizon).</summary>
         public static readonly float3 SkyZenith = new float3(96f, 138f, 196f), SkyHorizon = new float3(214f, 226f, 238f);
         /// <summary>The sky just above the ridge line: forward scatter of the low sun warms the haze a little.</summary>
@@ -693,12 +687,8 @@ namespace SkiResortMod.Systems
             public float Canopy, StandShadow;
             /// <summary>Stand thinness 0..1 (Sparse): an open patch of a stand shows snow between the crowns.</summary>
             public float Sparse;
-            /// <summary>Medium noise 0..1 stretched across the fall line: where crags break through (rock bands, snow ledges between).</summary>
-            public float Crag;
-            /// <summary>Crag ribs (CragRib): x = rib height 0..1 (ribs run down the fall line, couloirs between), y = facet -1..1
-            /// (+1 = the rib flank that faces the sun across the slope), z = ledge -1..1: above 0 a snow band across the fall line, below 0
-            /// the shadow line just under a ledge.</summary>
-            public float3 Rib;
+            /// <summary>The rock of a steep face (PanoramaRocks).</summary>
+            public PanoramaRocks.Rock Rock;
             /// <summary>Water: coverage 0..1 (WaterCover of the depth: the soft shore), the open share 0 frozen still water .. 1 open
             /// (flowing, sea; WaterOpenShare), the depth tint 0 shore .. 1 deep (WaterDeepShare), the wind streaks on ice 0..1 and the light
             /// streaks on open water 0..1 (WaterStreaks), and the view depth share 0 front .. 1 back of the resort (open water's gradient).
@@ -722,27 +712,6 @@ namespace SkiResortMod.Systems
             v1 = x * f1.x + z * f1.y;
         }
         public const float FallSectors = 16f;
-
-        /// <summary>Crag ribs in fall-line coordinates (u across, v down; m): rib height from noise stretched down the slope, its facet
-        /// (the flank toward +u where the rib falls toward +u, signed by <paramref name="sunAcross"/>, the sun's across-slope component),
-        /// and ledges across the slope. Painters draw crags as ribs with one lit and one shaded flank split by a crisp edge, snow in the
-        /// couloirs and on the ledges; value noise on a plan grid reads as stains instead.</summary>
-        public static float3 CragRib(float u, float vv, float sunAcross)
-        {
-            // broad ribs (26 m across, 60 m down) with a little 9 m detail: rock shapes of many pixels, never single-pixel hatch
-            float Rb(float uu) => Noise(uu / 26f, vv / 60f, 21u);
-            float rib = Rb(u) * 0.85f + Noise(u / 9f, vv / 24f, 22u) * 0.15f, d = (Rb(u + 4f) - Rb(u - 4f)) / 8f;
-            // the facet from the broad rib only: one lit and one shaded flank per rib, not a flicker; with the sun along the fall line
-            // the right flank takes the light (two values always, never one flat gray)
-            // plus the 9 m detail's own flanks, so one rock patch breaks into several facets (3-6 planes per patch, not a lozenge)
-            float dF = (Noise((u + 1.5f) / 9f, vv / 24f, 22u) - Noise((u - 1.5f) / 9f, vv / 24f, 22u)) / 3f;
-            float facet = math.clamp(-(d * 60f + dF * 22f) * (sunAcross < 0f ? -1f : 1f), -1f, 1f);
-            // broad snow ledges across the rock (30 m long, about 10 m apart down the slope), each with a shadow line under it: the
-            // ledge sampled 3 m up the slope covers this pixel's shadow band
-            float ledge = math.smoothstep(0.67f, 0.72f, Noise(u / 30f, vv / 10f, 23u));
-            float above = math.smoothstep(0.67f, 0.72f, Noise(u / 30f, (vv - 3f) / 10f, 23u));
-            return new float3(rib, facet, ledge - above * (1f - ledge));
-        }
 
         /// <summary>Soft posterize: <paramref name="t"/> 0..1 into Washes flat washes joined by soft brush edges.</summary>
         public static float Wash(float t)
@@ -780,7 +749,9 @@ namespace SkiResortMod.Systems
             float form = s.Tone * (0.72f + 0.28f * open);
             float steep = math.smoothstep(3f, 14f, s.SlopeDeg);
             form += (s.Streak - 0.5f) * 2f * WarpTone * (0.35f + 0.65f * steep) * (1f - 0.7f * groom);
-            float w = math.min(1f, math.min(Wash(form), 0.8f + 0.2f * groom) + groom * GroomLift);
+            // on a steep face the washes run into each other: hard steps there look like a jigsaw between the rocks
+            float run = 0.65f * math.smoothstep(34f, 48f, s.SlopeDeg) * (1f - groom);
+            float w = math.min(1f, math.min(math.lerp(Wash(form), math.saturate(form), run), 0.8f + 0.2f * groom) + groom * GroomLift);
             float lit = math.smoothstep(0.3f, 0.7f, s.Lit);
             float3 c = SnowColor(w, s.Bounce * (0.6f + 0.4f * open));
             c = math.lerp(c, math.lerp(GroomWhite, SnowLit, GroomWarm), GroomBright * groom * lit * math.smoothstep(0.4f, 0.7f, w));
@@ -791,25 +762,7 @@ namespace SkiResortMod.Systems
             // micro texture after the wash, along the fall line; moguls only where they read (1.5 px per m and up)
             c *= 1f + (s.Brush - 0.5f) * MicroAmp * (1f - 0.7f * groom);
             c *= 1f - s.Natural * math.smoothstep(0.62f, 0.9f, s.Fine) * 0.08f * math.smoothstep(1.2f, 1.8f, s.PxPerM);
-            // rock on faces too steep to hold snow (ledges keep snow: fine noise)
-            // crags on faces too steep to hold snow: ribs down the fall line (CragRib), a crisp lit / shaded flank split, snow on the
-            // ledges and in the couloirs between; the broad crag noise picks where the band breaks through
-            float crag = math.smoothstep(RockFromDeg - 4f, RockFullDeg, s.SlopeDeg) * (1f - groom) * math.smoothstep(0.42f, 0.56f, s.Crag);
-            // a hard edge (the crag factor moves the threshold, never fades the rock), so a patch is a cut shape, not a smudge
-            float rock = math.smoothstep(0.004f, 0.012f, crag) * math.smoothstep(-0.004f, 0.004f, s.Rib.x - (0.60f - 0.124f * crag))
-                         * (1f - math.saturate(s.Rib.z));
-            if (rock > 0f)
-            {
-                // two values on every rib: a light plane and a shade plane split crisply on the crest; in the face's own shadow the
-                // light plane only lifts by the bounce (cool), in sun it turns warm granite
-                float flank = math.smoothstep(-0.06f, 0.06f, s.Rib.y), sunK = math.smoothstep(0.35f, 0.7f, s.Lit);
-                float3 litPlane = math.lerp(RockShade * 1.32f, RockLit * (0.9f + 0.2f * s.Tone), sunK);
-                // striations down the fall line (the fall-aligned brush noise, 7 m across): rock, not a smudge
-                float3 rc = math.lerp(RockShade, litPlane, flank) * (0.88f + 0.24f * s.Brush);
-                // the shadow line under each snow ledge
-                rc = math.lerp(rc, RockShade * 0.7f, math.saturate(-s.Rib.z) * 0.9f);
-                c = math.lerp(c, rc, rock * 0.95f);
-            }
+            c = PanoramaRocks.Paint(c, s.Rock, lit, groom);
             // the stand shadow on the snow beside a stand (one multiply, serrated by the caller), then the forest mass under the strokes
             c *= math.lerp(new float3(1f), TreeShadowMul, 0.85f * (1f - 0.35f * groom) * math.saturate(s.StandShadow) * math.smoothstep(0.3f, 0.7f, s.Lit) * (1f - s.Far));
             // a hard, serrated stand edge (the noise offsets make the outline, the narrow threshold keeps it crisp: a soft ramp on a
