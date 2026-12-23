@@ -39,7 +39,7 @@
 *            --fixed-settle   the old fixed waits in settle(), to cross-check a doubt about the quiet condition
 *            --scales=1,1.25,1.5   the check's text scales (default 1,1.25)
 *            --map-fixtures   only the trail map pass's own fault fixtures (r11: each slot 5 defect rebuilt in the page must FAIL mapPass)
-*          node tools/test-hub-layout.js --shots=<dir> [--before | --list=t142 | --list=intuitive | --list=merge | --list=merge2 | --list=tips | --list=icons | --list=icons2 | --list=tiers | --list=polish | --list=r1f | --list=r2b | --list=plantext | --list=r2hub | --list=r2fix | --list=r2views | --list=r3sliders | --list=r3price | --list=l3 | --list=t6map | --list=wave4map | --list=t328map | --list=t337map | --list=hubui | --list=hubui2 | --list=hublife | --list=hubfix | --list=pano | --list=seats | --list=export | --list=s3map | --list=t353c | --list=r12s7 | --list=t355a | --list=r14 | --list=r15hz | --list=r23hub | --list=r25dock | --list=t355c | --list=t352f | --list=r15b7 | --list=r17 | --list=r29 | --list=r30 | --list=r31 | --list=r32 | --list=r33 | --list=r34 | --list=r36 | --list=r37 | --list=r47 | --list=r65 | --list=r103 | --list=r111 | --list=r114 | --list=r122 | --list=r126 | --list=r133 | --list=r141 | --list=r143 | --list=r146 | --list=r210 | --list=r214 | --list=r219 | --list=areas]   # the harness screenshots listed in SHOTS / BEFORE / T142
+*          node tools/test-hub-layout.js --shots=<dir> [--before | --list=t142 | --list=intuitive | --list=merge | --list=merge2 | --list=tips | --list=icons | --list=icons2 | --list=tiers | --list=polish | --list=r1f | --list=r2b | --list=plantext | --list=r2hub | --list=r2fix | --list=r2views | --list=r3sliders | --list=r3price | --list=l3 | --list=t6map | --list=wave4map | --list=t328map | --list=t337map | --list=hubui | --list=hubui2 | --list=hublife | --list=hubfix | --list=pano | --list=seats | --list=export | --list=s3map | --list=t353c | --list=r12s7 | --list=t355a | --list=r14 | --list=r15hz | --list=r23hub | --list=r25dock | --list=t355c | --list=t352f | --list=r15b7 | --list=r17 | --list=r29 | --list=r30 | --list=r31 | --list=r32 | --list=r33 | --list=r34 | --list=r36 | --list=r37 | --list=r47 | --list=r65 | --list=r103 | --list=r111 | --list=r114 | --list=r122 | --list=r126 | --list=r133 | --list=r141 | --list=r143 | --list=r146 | --list=r210 | --list=r214 | --list=r219 | --list=r277 | --list=areas]   # the harness screenshots listed in SHOTS / BEFORE / T142
 * The harness is not the game's chrome (harness/README.md). The panel frame is a stand-in. So the report prints the smallest slack
 * (rem of content height left) next to the verdict.
 */
@@ -1221,6 +1221,28 @@ const HUBFIX = [];
 
 // r47 (r45 check: an unfolded lift row would not collapse): a pick, a second click on the same row (folds), a pick then a view switch and
 // back (folded), a pick of another row (it moves). "clickLifts" prints the open block after each step. `--list=r47`.
+const R277 = [];
+// The grooming shed and the pump house: their folds, the snowmaking order, the reasons in the Trails view, the notice of
+// the season without them, the one capacity line of the Overview and the Lifts view; at the normal and the largest text. `--list=r277`.
+for (const fs of [1, 1.5]) {
+  const O = `${ASH}, shed and pump house`, ft = fs > 1 ? "-largest" : "";
+  R277.push(
+    [`r277-01-rows${ft}`, 1080, { scenario: O, view: 3, fs }],
+    [`r277-02-shed-fold${ft}`, 1080, { scenario: O, view: 3, foldText: "Grooming shed 1", fs }],
+    [`r277-03-pump-fold${ft}`, 1080, { scenario: O, view: 3, foldText: "Pump house", fs }],
+    [`r277-04-order-fold${ft}`, 1080, { scenario: O, view: 3, foldText: "Snowmaking order", fs }],
+    [`r277-05-order-tip${ft}`, 1080, { scenario: O, view: 3, foldText: "Snowmaking order", hover: "Trail 2", fs }],
+    [`r277-06-off${ft}`, 1080, { scenario: `${O}, off`, view: 3, foldText: "Pump house", fs }],
+    [`r277-07-season-notice${ft}`, 1080, { scenario: `${O}, season without them`, view: 3, foldText: "Grooming shed 1", fs }],
+    [`r277-08-summer${ft}`, 1080, { scenario: `${O}, summer`, view: 3, foldText: "Pump house", fs }],
+    [`r277-09-trail-no-groomer${ft}`, 1080, { scenario: O, view: 1, hover: "Trail 2", fs }],
+    [`r277-10-trail-part${ft}`, 1080, { scenario: O, view: 1, hover: "1 Ash Flat Meadow", fs }],
+    [`r277-11-trail-no-buildings${ft}`, 1080, { scenario: `${ASH}, no shed, no pump house`, view: 1, hover: "Trail 2", fs }],
+    [`r277-12-lifts-capacity${ft}`, 1080, { scenario: ASH, view: 2, hover: "Capacity, running lifts", fs }],
+    [`r277-13-overview-capacity${ft}`, 1080, { scenario: ASH, view: 0, foldText: "Mountain", page: fs > 1 ? 3 : 2, hover: "Capacity, running lifts", fs }],
+    [`r277-14-imperial${ft}`, 1080, { scenario: `${O}, European grading, imperial, °F`, view: 3, foldText: "Pump house", fs }],
+  );
+}
 const R65 = [
   ["r65-01-lifts-no-riders-1080", 1080, { scenario: "Ash Flat, no tool on (runs, lifts, problems), lift no riders", view: 2 }],
   ["r65-02-lifts-no-riders-fs125-1080", 1080, { scenario: "Ash Flat, no tool on (runs, lifts, problems), lift no riders", view: 2, fs: 1.25 }],
@@ -1852,6 +1874,7 @@ async function main() {
     if (shotsArg && process.argv.includes("--list=r34")) { await shots(b, base, path.resolve(shotsArg), R34); return 0; }
     if (shotsArg && process.argv.includes("--list=r36")) { await shots(b, base, path.resolve(shotsArg), R36); return 0; }
     if (shotsArg && process.argv.includes("--list=r37")) { await shots(b, base, path.resolve(shotsArg), R37); return 0; }
+    if (shotsArg && process.argv.includes("--list=r277")) { await shots(b, base, path.resolve(shotsArg), R277); return 0; }
     if (shotsArg && process.argv.includes("--list=r65")) { await shots(b, base, path.resolve(shotsArg), R65); return 0; }
     if (shotsArg && process.argv.includes("--list=r103")) { await shots(b, base, path.resolve(shotsArg), R103); return 0; }
     if (shotsArg && process.argv.includes("--list=r114")) { await shots(b, base, path.resolve(shotsArg), R114); return 0; }

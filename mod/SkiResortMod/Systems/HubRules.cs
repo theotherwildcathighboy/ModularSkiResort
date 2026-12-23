@@ -23,8 +23,16 @@ namespace SkiResortMod.Systems
     /// <summary>bindings.ts OPEN_STATE (gate R17).</summary>
     /// <summary>bindings.ts RUN_GUN_WHY (gate R17), RunLive.gunWhy. On a snowmaking or night run, it tells whether its snow guns make snow
     /// now and why not. None = not a gun run, not bound, or snow gating off. Held (cat tracks only): the guns are off, too warm,
-    /// and the protection spell holds the made snow (TrackGunWhyOf).</summary>
-    public enum RunGunWhy : byte { None = 0, Making = 1, DepthReached = 2, TooWarm = 3, OutOfSeason = 4, Waiting = 5, Held = 6 }
+    /// and the protection spell holds the made snow (TrackGunWhyOf). NoPump: every pump works for trails before it. APPEND ONLY.</summary>
+    public enum RunGunWhy : byte { None = 0, Making = 1, DepthReached = 2, TooWarm = 3, OutOfSeason = 4, Waiting = 5, Held = 6,
+        NoPump = 7, NoPumpHouse = 8, PumpHouseOff = 9 }
+
+    /// <summary>bindings.ts RUN_GROOM_WHY (gate R17), RunLive.groomWhy: why a groomed trail is not groomed, or only in part. None = it is
+    /// groomed on its nights, or it asks for no groomer. APPEND ONLY.</summary>
+    public enum RunGroomWhy : byte { None = 0, NoShed = 1, ShedOff = 2, NoGroomer = 3, Partly = 4 }
+
+    /// <summary>What the pump houses of its ski area do for a trail with snow guns (SkiOperationsSystem.PumpSupplyOf).</summary>
+    internal enum PumpSupply : byte { Enough, Short, NoHouse, HouseOff }
 
     public enum RunOpenState : sbyte { None = -1, Closed = 0, Partly = 1, Open = 2 }
 
@@ -457,8 +465,10 @@ namespace SkiResortMod.Systems
         /// <paramref name="gunRun"/> = bound and the trail has snow guns. <paramref name="naturalKnown"/> = the model has read the natural snow
         /// once this load (else Waiting). <paramref name="makingNow"/> = some segment's guns made snow in the last pass. <paramref name="coldNow"/> =
         /// some segment is cold enough for the guns in season. Order: None, out of season, Waiting, Making, DepthReached (cold, but every
-        /// segment is at the stop depth or its state is stopped), TooWarm.</summary>
-        public static RunGunWhy TrailGunWhyOf(bool gunRun, bool gating, bool inSeason, bool naturalKnown, bool makingNow, bool coldNow)
+        /// segment is at the stop depth or its state is stopped), TooWarm. <paramref name="pumps"/>: without a working pump house that comes
+        /// before the weather, because no cold night helps; a trail that waits for a pump says so instead of DepthReached.</summary>
+        internal static RunGunWhy TrailGunWhyOf(bool gunRun, bool gating, bool inSeason, bool naturalKnown, bool makingNow, bool coldNow,
+                                                PumpSupply pumps = PumpSupply.Enough)
         {
             if (!gunRun || !gating)
                 return RunGunWhy.None;
@@ -466,9 +476,37 @@ namespace SkiResortMod.Systems
                 return RunGunWhy.OutOfSeason;
             if (!naturalKnown)
                 return RunGunWhy.Waiting;
+            if (pumps == PumpSupply.NoHouse)
+                return RunGunWhy.NoPumpHouse;
+            if (pumps == PumpSupply.HouseOff)
+                return RunGunWhy.PumpHouseOff;
             if (makingNow)
                 return RunGunWhy.Making;
+            if (pumps == PumpSupply.Short)
+                return RunGunWhy.NoPump;
             return coldNow ? RunGunWhy.DepthReached : RunGunWhy.TooWarm;
+        }
+
+        /// <summary>A trail's guns and the pump houses (working and switched off) of its ski area. <paramref name="wants"/> = its guns would have
+        /// made snow in the last pass; <paramref name="share"/> = the part of them that had water.</summary>
+        internal static PumpSupply PumpSupplyOf(int houses, int housesOff, bool wants, float share)
+        {
+            if (houses <= 0)
+                return housesOff > 0 ? PumpSupply.HouseOff : PumpSupply.NoHouse;
+            return wants && !(share > 0f) ? PumpSupply.Short : PumpSupply.Enough;
+        }
+
+        /// <summary>A groomed share counts as the whole trail: 1 but for float rounding.</summary>
+        internal static bool GroomedInFull(float share) => share >= 0.995f;
+
+        /// <summary>Why a trail that needs a groomer does not get one in full (sheds of its ski area: working, switched off).</summary>
+        internal static RunGroomWhy GroomWhyOf(int sheds, int shedsOff, float share)
+        {
+            if (sheds <= 0)
+                return shedsOff > 0 ? RunGroomWhy.ShedOff : RunGroomWhy.NoShed;
+            if (!(share > 0f))
+                return RunGroomWhy.NoGroomer;
+            return GroomedInFull(share) ? RunGroomWhy.None : RunGroomWhy.Partly;
         }
 
         /// <summary>A cat track's snow-gun line from its made-snow model (SkiSnowInjectionSystem.TryGetCatTrackModel): the guns follow

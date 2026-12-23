@@ -1090,14 +1090,14 @@ function run(srcDir) {
   const snowRulesCs = fs.readFileSync(path.join(csDir, "Systems", "RunSnowRules.cs"), "utf8");
   const csDepthCm = (name) => { const m = snowRulesCs.match(new RegExp("const float " + name + " = ([0-9.]+)f;")); return m ? Math.round(parseFloat(m[1]) * 100) : -1; };
   eq("T29.5 hubRules snow bars equal RunSnowRules.cs (SkiableDepthM, KeepDepthM) in cm", [R.SNOW_OPEN_CM, R.SNOW_KEEP_CM], [csDepthCm("SkiableDepthM"), csDepthCm("KeepDepthM")]);
-  eq("T29.5b the no-gun trail bars equal RunSnowRules.cs (NaturalSkiableDepthM, NaturalKeepDepthM) in cm",
+  eq("T29.5b the trail bars equal RunSnowRules.cs (NaturalSkiableDepthM, NaturalKeepDepthM) in cm",
     [R.SNOW_OPEN_NATURAL_CM, R.SNOW_KEEP_NATURAL_CM], [csDepthCm("NaturalSkiableDepthM"), csDepthCm("NaturalKeepDepthM")]);
-  // T29.5c a row's bars (RunSnowRules.TrailOpenBarM): a trail without snowmaking (natural, bowl, groomed or cat track with the guns off)
-  // names the natural bars; a gun trail and a 1.0.x run area (trailKind 0, even a natural one) name the gun bars
+  // T29.5c a row's bars (RunSnowRules.TrailOpenBarM): one pair for every trail, snow guns or not; a 1.0.x run area (trailKind 0) keeps its own
   const bars = (trailKind, gunSpacingM) => { const b = R.snowBarsCm({ trailKind, gunSpacingM }); return b.open + "/" + b.keep; };
-  eq("T29.5c snowBarsCm by trail kind and snowmaking",
+  eq("T29.5c snowBarsCm by trail kind, snowmaking or not",
     [bars(2, -1), bars(4, -1), bars(1, 0), bars(3, 0), bars(1, 40), bars(3, 60), bars(0, -1), bars(0, 0), bars(0, 40)],
-    ["50/16", "50/16", "50/16", "50/16", "91/30", "91/30", "91/30", "91/30", "91/30"]);
+    ["50/16", "50/16", "50/16", "50/16", "50/16", "50/16", "91/30", "91/30", "91/30"]);
+  eq("T29.5e C# reads the same bars for every trail, snow guns or not", [/TrailOpenBarM\(RunFeatures f\) => NaturalSkiableDepthM;/.test(snowRulesCs), /TrailKeepBarM\(RunFeatures f\) => NaturalKeepDepthM;/.test(snowRulesCs)], [true, true]);
   eq("T29.5d RunList names the row's own bars (snowBarsCm), never the gun bars for every row",
     [read(path.join("hub", "RunList.tsx")).includes("snowBarsCm(row)"), /depthArg\(SNOW_(OPEN|KEEP)_CM\)/.test(read(path.join("hub", "RunList.tsx")))], [true, false]);
   const stripSrc = read(path.join("hub", "BuildStrip.tsx"));
@@ -1265,13 +1265,15 @@ function run(srcDir) {
     // tip is 92 characters), plus a small margin.
     // overview 19500 -> 19600: the row and the two tips of a lodge whose cat track stops short (how far, and of what), 74 over.
     // build 3400 -> 3480: the one fact line of the grooming shed tile and of the pump house tile (67 characters, 63 over), plus a small margin.
-    const HUB_TEXT_BUDGET = { overview: 19600, trails: 10500, lifts: 2790, guests: 5650, buildings: 355, money: 5300, history: 2250, build: 3480, tools: 13400 };
+    // Contract 113: trails 10500 -> 10560 (why a trail is not groomed or its guns stand still, 36 over), lifts 2790 -> 2820 (the rated sum in the
+    // capacity tooltip, 2 over), buildings 355 -> 1240 (the grooming shed and pump house folds, the snowmaking order, the season's notice).
+    const HUB_TEXT_BUDGET = { overview: 19600, trails: 10560, lifts: 2820, guests: 5650, buildings: 1240, money: 5300, history: 2250, build: 3480, tools: 13400 };
     const VIEW_FILES = {
       overview: ["OverviewView", "StatusBlock", "ViewTiles", "SyncCard", "MergeCard", "MergedFold", "SnowReport", "TodayCard", "HubHeader", "StartCard", "BusCard"],
       trails: ["RunsView", "RunList", "RunPropControls", "QuickRunsControls", "ConvertCard", "TrailMap", "TreeControls"],
       lifts: ["LiftsView", "LiftTable", "LiftRiders"],
       guests: ["GuestsView", "LodgeSeats", "SkierFolds"],
-      buildings: ["BuildingsView"],
+      buildings: ["BuildingsView", "Operations"],
       money: ["MoneyView"],
       history: ["HistoryView", "HistoryChart", "RevenueChart"],
       build: ["BuildDock", "BuildStrip", "buildTiles"],
@@ -3405,10 +3407,11 @@ function run(srcDir) {
           eq("T-r151.1 capacity: the Lifts view shows one number for fractional rows (the area sum, rounded once); no area row falls back to the rows' sum; none -> -1",
             [R.liftsCapacitySum(frac), R.areaCapacityShown(3001.8, frac), R.areaCapacityShown(3001.8, frac) === R.liftsCapacitySum(frac), R.areaCapacityShown(null, frac), R.areaCapacityShown(-1, frac), R.areaCapacityShown(undefined, [])],
             [3002, 3002, true, 3002, -1, -1]);
-          const lv = fs.readFileSync(path.join(srcDir, "hub", "LiftsView.tsx"), "utf8"), ov = fs.readFileSync(path.join(srcDir, "hub", "OverviewView.tsx"), "utf8");
+          const lt = fs.readFileSync(path.join(srcDir, "hub", "LiftTable.tsx"), "utf8"), lv = fs.readFileSync(path.join(srcDir, "hub", "LiftsView.tsx"), "utf8"), ov = fs.readFileSync(path.join(srcDir, "hub", "OverviewView.tsx"), "utf8");
           const tm = fs.readFileSync(path.join(srcDir, "hub", "TrailMap.tsx"), "utf8"), ex = fs.readFileSync(path.join(srcDir, "..", "..", "SkiResortMod", "Systems", "SkiResortHubUISystem.TrailMapExport.cs"), "utf8");
-          eq("T-r151.2 the Lifts view adds the lifts that run; Uphill capacity in the Overview, on the trail map and on the poster is the rated sum of every lift, and the poster's lift rows are rated too",
-            [lv.includes("areaCapacityShown(row ? row.capacityPerHour : null, lifts)"), ov.includes("row.ratedPerHour") && !ov.includes("capacityPerHour"), tm.includes("capacity: row ? row.ratedPerHour : -1"),
+          eq("T-r151.2 the Overview and the Lifts view draw one capacity line (the lifts that take riders, the rated sum in its tooltip); Uphill capacity on the trail map and on the poster is the rated sum of every lift, and the poster's lift rows are rated too",
+            [lv.includes("<CapacityLine row={row} lifts={lifts}") && ov.includes("<CapacityLine row={row} lifts={areaLifts}"),
+              lt.includes("areaCapacityShown(row ? row.capacityPerHour : null, lifts)") && !/ratedPerHour|capacityPerHour/.test(ov) && !lv.includes("ratedPerHour"), tm.includes("capacity: row ? row.ratedPerHour : -1"),
               ex.includes("hasRow ? row.RatedPerHour : -1f") && ex.includes("found ? l.RatedPerHour : -1f") && !ex.includes("CapacityPerHour")], [true, true, true, true]);
         }
       }
@@ -3478,9 +3481,9 @@ function run(srcDir) {
       [seatsTsx.includes("seatBarParts(r.inside, r.seats)"), seatsTsx.includes("HUB_FMT.seatsOf"), /opacity/.test(seatsTsx), bldTsx.includes("hubTriggers.focusBuilding(r.building)")],
       [true, true, false, true]);
     const seatsCs = fs.readFileSync(path.join(csDir, "Systems", "SeatRules.cs"), "utf8");
-    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88; r15 hazfix: 89; T355c: 90; T352f: 91; r23 hub: 92; r25 hubbuild: 93; r29 objectactions: 94; r30 buildings: 95; r65 liftfeed: 96; r70 fixes: 97; r112 picking: 98; r113 drawconfirm: 99; r114 signs: 100; r143 people in line: 101; r152 season hold: 102; r154 lodge season: 103; r206 loose ends: 104; r228 park wait: 105; r229 night hours: 106; r247 cat track mode: 107; r254 open season + r257 lodge jobs + r255 trail tool checks: 108; r264 base areas: 109; r268 connect refused: 110; trail map areas: 111)",
+    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88; r15 hazfix: 89; T355c: 90; T352f: 91; r23 hub: 92; r25 hubbuild: 93; r29 objectactions: 94; r30 buildings: 95; r65 liftfeed: 96; r70 fixes: 97; r112 picking: 98; r113 drawconfirm: 99; r114 signs: 100; r143 people in line: 101; r152 season hold: 102; r154 lodge season: 103; r206 loose ends: 104; r228 park wait: 105; r229 night hours: 106; r247 cat track mode: 107; r254 open season + r257 lodge jobs + r255 trail tool checks: 108; r264 base areas: 109; r268 connect refused: 110; trail map areas: 111; r277 grooming sheds and pump houses: 113)",
       [/MonthFrames = 262144\.0/.test(seatsCs), BIND.HUB_CONTRACT, new RegExp("HubContract = " + BIND.HUB_CONTRACT + ";").test(fs.readFileSync(path.join(csDir, "Systems", "SkiResortHubUISystem.cs"), "utf8"))],
-      [true, 112, true]);
+      [true, 113, true]);
     // 1.1 T351b: the harness scenarios of the lunch break: a roadless linked row, a roadless unlinked row, the break off (header tip), the Today row
     const lunchSc = (n) => sc["Ash Flat (runs, lifts, problems), " + n];
     eq("T-seats.15 harness (T351b): roadless linked and roadless unlinked rows exist in the scenarios; the lunch off scenario turns every row off and has no lunches",
@@ -3869,12 +3872,12 @@ function run(srcDir) {
   {
     const K = BIND.BUILDING_KIND, ST = BIND.BUILDING_STATE;
     const b = (sign, building, kind, state, o) => Object.assign({ sign, building, kind, item: kind === K.Merged ? "" : "lodge", number: 0, name: "", state,
-      tier: -1, merge: -1, monthly: 0, jobs: -1, staff: -1, carried: 0 }, o || {});
+      tier: -1, merge: -1, monthly: 0, jobs: -1, staff: -1, carried: 0, units: 0 }, o || {});
     const s1 = E(1), s2 = E(2);
     const rows = [b(s1, E(10), K.Lodge, ST.Open), b(s1, E(11), K.Merged, ST.NotCounted, { tier: 2, merge: 2 }), b(s1, E(12), K.School, ST.Closed),
       b(s2, E(20), K.Patrol, ST.Off), b(NUL, E(30), K.Depot, ST.Destroyed)];
     eq("TB.1 BUILDING_KIND / BUILDING_STATE literals (C# BuildingRowRules.cs, gate R17)", [BIND.BUILDING_KIND, BIND.BUILDING_STATE],
-      [{ Lodge: 0, School: 1, Patrol: 2, Depot: 3, Merged: 4 }, { Open: 0, Closed: 1, Off: 2, Destroyed: 3, NotCounted: 4 }]);
+      [{ Lodge: 0, School: 1, Patrol: 2, Depot: 3, Merged: 4, GroomingShed: 5, PumpHouse: 6 }, { Open: 0, Closed: 1, Off: 2, Destroyed: 3, NotCounted: 4 }]);
     eq("TB.2 buildingsOf: one area's rows in C#'s order; Null = the Not linked rows; no rows / no sign -> none for a real sign",
       [BR.buildingsOf(rows, s1).map((r) => r.building.index), BR.buildingsOf(rows, s2).map((r) => r.building.index), BR.buildingsOf(rows, NUL).map((r) => r.building.index),
         BR.buildingsOf(rows, null).map((r) => r.building.index), BR.buildingsOf(null, s1).length, BR.buildingsOf(rows, E(3)).length],
@@ -3895,10 +3898,32 @@ function run(srcDir) {
       [BR.buildingFold(rows[0], seat(1, 0), park), BR.buildingFold(rows[0], seat(1, 0), null), BR.buildingFold(rows[0], null, park), BR.buildingFold(rows[0], null, null),
         BR.buildingFold(rows[1], seat(1, 0), park), BR.buildingFold(rows[2], seat(1, 0), park), BR.buildingFold(b(s1, E(12), K.School, ST.Open, { jobs: 6, staff: 5 }), null, null),
         BR.buildingFold(b(s1, E(12), K.School, ST.Open, { jobs: 0, staff: 0 }), null, null)],
-      [{ staff: false, seats: true, carSpaces: true, merged: false, any: true }, { staff: false, seats: true, carSpaces: false, merged: false, any: true },
-        { staff: false, seats: false, carSpaces: true, merged: false, any: true }, { staff: false, seats: false, carSpaces: false, merged: false, any: false },
-        { staff: false, seats: false, carSpaces: false, merged: true, any: true }, { staff: false, seats: false, carSpaces: false, merged: false, any: false },
-        { staff: true, seats: false, carSpaces: false, merged: false, any: true }, { staff: false, seats: false, carSpaces: false, merged: false, any: false }]);
+      [{ staff: false, seats: true, carSpaces: true, merged: false, ops: false, any: true }, { staff: false, seats: true, carSpaces: false, merged: false, ops: false, any: true },
+        { staff: false, seats: false, carSpaces: true, merged: false, ops: false, any: true }, { staff: false, seats: false, carSpaces: false, merged: false, ops: false, any: false },
+        { staff: false, seats: false, carSpaces: false, merged: true, ops: false, any: true }, { staff: false, seats: false, carSpaces: false, merged: false, ops: false, any: false },
+        { staff: true, seats: false, carSpaces: false, merged: false, ops: false, any: true }, { staff: false, seats: false, carSpaces: false, merged: false, ops: false, any: false }]);
+    {   // contract 113: the grooming shed and the pump house (Operations.tsx)
+      const op = (kind, state, o) => b(s1, E(17), kind, state, Object.assign({ units: 2 }, o || {}));
+      const cs = (f) => fs.readFileSync(path.join(csDir, "Systems", f), "utf8");
+      const num = (f, name) => { const m = cs(f).match(new RegExp("\\b" + name + " = ([0-9.]+)f?[;,]")); return m ? Number(m[1]) : NaN; };
+      eq("TB.13 a standing shed or pump house folds (switched off too), a destroyed one does not; its state word is the building's",
+        [BR.buildingFold(op(K.GroomingShed, ST.Open), null, null).ops, BR.buildingFold(op(K.PumpHouse, ST.Off), null, null).any, BR.buildingFold(op(K.PumpHouse, ST.Destroyed), null, null).any,
+          BR.buildingWord(op(K.PumpHouse, ST.Off), null), BR.buildingWord(op(K.GroomingShed, ST.Open), null)], [true, true, false, "off", "open"]);
+      eq("TB.14 the numbers of the fold's tooltips equal C#'s (GroomCapacityRules, SnowCapacityRules)",
+        [BR.OPS_UNITS_MAX, BR.OPS_UNITS_MAX, BR.GROOMER_HA, BR.PUMP_HA, BR.pumpHaAt(BR.PUMP_TEMP_C), BR.pumpHaAt(BR.PUMP_WARM), BR.pumpHaAt(10), BR.pumpHaAt(BR.PUMP_COLD), BR.pumpHaAt(-30),
+          /math\.clamp\(0\.5f - airC \/ 8f, 0\.5f, 1\.5f\)/.test(cs("SnowCapacityRules.cs"))],
+        [Number(cs("GroomCapacityRules.cs").match(/MaxGroomers = (\d+)/)[1]), Number(cs("SnowCapacityRules.cs").match(/MaxPumps = (\d+)/)[1]), num("GroomCapacityRules.cs", "NightHa"), num("SnowCapacityRules.cs", "PumpM2") / 10000,
+          6, 3, 3, 9, 9, true]);
+      const W = BIND.RUN_GUN_WHY;
+      eq("TB.15 orderWord: one word per reason of the guns; ORDER_WORDS holds each once",
+        [Object.keys(W).map((k) => BR.orderWord({ gunWhy: W[k] })), BR.orderWord(undefined), BR.ORDER_WORDS],
+        [["off", "making", "done", "warm", "off", "off", "warm", "waiting", "off", "off"], "off", ["making", "waiting", "done", "warm", "off"]]);
+      const area = (o) => Object.assign({ sign: s1, pumpHouses: 1, pumpHousesOff: 0, order: [E(1), E(2)] }, o);
+      eq("TB.16 the snowmaking order shows with a pump house (on or off) and two or more trails with snow guns; operationsAreaOf finds the sign's area",
+        [BR.snowOrderShown(area({})), BR.snowOrderShown(area({ pumpHouses: 0, pumpHousesOff: 1 })), BR.snowOrderShown(area({ pumpHouses: 0 })), BR.snowOrderShown(area({ order: [E(1)] })), BR.snowOrderShown(null),
+          BR.operationsAreaOf({ areas: [area({ sign: s2 }), area({})] }, s1) !== null, BR.operationsAreaOf({ areas: [area({ sign: s2 })] }, s1), BR.operationsAreaOf(null, s1)],
+        [true, true, false, false, false, true, null, null]);
+    }
     eq("TB.6b (r257) the road row names its building from the buildings$ rows (a school too), the staff card reads only staffCard$",
       [read(path.join("hub", "StatusBlock.tsx")).includes('case "lodgeNoRoad": return <NoRoadProblemText p={p} t={t} />;'),
         read(path.join("hub", "StatusBlock.tsx")).includes("sameEntity(x.building, p.subject)"),
@@ -3912,9 +3937,9 @@ function run(srcDir) {
     const sc = harnessWin.SkiScenarios;
     const hb = sc["Ash Flat (runs, lifts, problems)"];
     const key = (e) => e.index + ":" + e.version;
-    eq("TB.8 harness: every buildings row has the one shape of BIND BuildingRow (contract 95, jobs / staff / carried 108)",
+    eq("TB.8 harness: every buildings row has the one shape of BIND BuildingRow (contract 95, jobs / staff / carried 108, units 113)",
       [...new Set(Object.values(sc).flatMap((x) => (x.buildings || []).map((r) => Object.keys(r).join(","))))],
-      ["sign,building,kind,item,number,name,state,tier,merge,monthly,jobs,staff,carried"]);
+      ["sign,building,kind,item,number,name,state,tier,merge,monthly,jobs,staff,carried,units"]);
     const order = (r) => [r.kind === K.Lodge ? 0 : r.kind === K.Merged ? 1 : r.kind === K.School ? 2 : r.kind === K.Patrol ? 3 : 4, r.kind === K.Merged ? r.name : "", r.building.index];
     const cmp = (x, y) => x[0] - y[0] || (x[1] < y[1] ? -1 : x[1] > y[1] ? 1 : 0) || x[2] - y[2];
     const sorted = (rs) => rs.every((r, i) => i === 0 || cmp(order(rs[i - 1]), order(r)) <= 0);

@@ -5289,6 +5289,41 @@ $tabH: calc(24rem * var(--fontScale));
 
 .syncGap {
   margin-left: 8rem;
+  flex-shrink: 0;
+}
+
+// The Buildings view's grooming shed and pump house folds (Operations.tsx): the buy and sell buttons, a one-line note, and a row of the
+// snowmaking order = [name | state word] + two move buttons in the trail rows' toggle look.
+.opsActions {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  padding: 2rem 10rem 4rem 22rem;
+}
+
+.opsNote {
+  padding: 2rem 10rem 2rem 22rem;
+  font-size: var(--fontSizeXS);
+  line-height: 130%;
+  color: var(--hubTextDim);
+}
+
+.orderMain {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  flex-grow: 1;
+  flex-shrink: 1;
+  flex-basis: 0rem;
+  min-width: 0rem;
+}
+
+.orderMoves {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  flex-shrink: 0;
+  margin-left: 6rem;
 }
 
 // Pager marker (fit.tsx useViewPager keepTailClass): this row and every row after it stay on one page while they fit together. A

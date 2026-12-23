@@ -18,6 +18,6 @@ explains. The score shows once, in the result row. The tile above names it. The 
 
 The Mountain section is the fact sheet of the area. It holds the numbers that the web page of a resort gives
 (`hubRules.mountainFacts` over the rows of the area). These are the rating counts, the skiable area, the runs and cat tracks, and the longest run. Then follow the
-complete lifts by type, the uphill capacity, the snowmaking share and the lit runs.
+complete lifts by type, the capacity of the running lifts (`LiftTable.CapacityLine`, the Lifts view's line), the snowmaking share and the lit runs.
 
 Merged buildings are listed in the Buildings view, in one list with the area's own buildings, not here.

@@ -99,6 +99,9 @@ namespace SkiResortMod.Systems
         /// <summary>The sheds' groomers are combined in every order up to this many combinations (four full sheds), else the best next one.</summary>
         private const int MaxCombinations = 700;
 
+        /// <summary>What one groomer finishes in a night on trails near its shed (ha): the number the hub shows as its capacity.</summary>
+        public const float NightHa = 6f;
+
         public static int ClampGroomers(int n) => math.clamp(n, MinGroomers, MaxGroomers);
 
         /// <summary>The work on a trail (m of driving).</summary>

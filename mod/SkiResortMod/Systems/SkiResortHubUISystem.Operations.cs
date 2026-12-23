@@ -1,0 +1,144 @@
+// SkiResortHubUISystem, the grooming sheds and pump houses.
+// Binding `operations` (bindings.ts OperationsState): the season rule and its notice, the prices, and per ski area what its sheds and pump
+// houses do now and the snowmaking order. The buildings are rows of `buildings` (.Buildings.cs); why a trail is not groomed or its guns
+// stand still is in `runLive`. SkiOperationsSystem decides everything; rules and writer: OperationsRowRules (BindingBatch tests it).
+// Rebuilt every OpsRefreshFrames while observed, at once after a click, and pushed only when it changed.
+// Triggers: operationsUnits (buy or sell a groomer or a pump), snowOrderMove, operationsNoticeClose.
+
+using System.Collections.Generic;
+using Colossal.UI.Binding;
+using Unity.Entities;
+
+namespace SkiResortMod.Systems
+{
+    public sealed partial class SkiResortHubUISystem
+    {
+        private const int OpsRefreshFrames = 30;
+
+        private SkiOperationsSystem m_Operations;
+        private RawValueBinding m_OpsBinding;
+        private OperationsRowRules.State m_OpsState = new OperationsRowRules.State(), m_OpsScratch = new OperationsRowRules.State();
+        private readonly List<Entity> m_OpsSigns = new List<Entity>(4), m_OpsOrder = new List<Entity>(16);
+        private readonly List<SkiOperationsSystem.UnitAnswer> m_OpsUnits = new List<SkiOperationsSystem.UnitAnswer>(4);
+        private int m_OpsTicks;
+        private bool m_OpsWasActive;
+
+        private void OnOperationsUnits(Entity building, bool buy) =>
+            Trigger("operationsUnits", new Request { Kind = RequestKind.OperationsUnits, Entity = building, Bool = buy });
+
+        private void OnSnowOrderMove(Entity trail, bool up) => Trigger("snowOrderMove", new Request { Kind = RequestKind.SnowOrderMove, Entity = trail, Bool = up });
+
+        private void OnOperationsNoticeClose() => Trigger("operationsNoticeClose", new Request { Kind = RequestKind.OperationsNoticeClose });
+
+        private void ApplyOperations(Request r)
+        {
+            string source = "hub" + SourceSuffix(r.Source);
+            switch (r.Kind)
+            {
+                case RequestKind.OperationsUnits:
+                    LastTriggerText = $"operationsUnits {SkiLog.Ent(r.Entity)} {(r.Bool ? "buy" : "sell")}: " +
+                                      (m_Operations.ChangeUnits(r.Entity, r.Bool, source) ? "done" : "refused");
+                    m_BuildingFrames = SkiDayRefreshFrames;   // the row's count at once
+                    break;
+                case RequestKind.SnowOrderMove:
+                    LastTriggerText = $"snowOrderMove {SkiLog.Ent(r.Entity)} {(r.Bool ? "up" : "down")}: " +
+                                      (m_Operations.MoveSnow(r.Entity, r.Bool, source) ? "done" : "refused");
+                    break;
+                case RequestKind.OperationsNoticeClose:
+                    m_Operations.CloseGraceNotice(source);
+                    LastTriggerText = "operationsNoticeClose";
+                    break;
+            }
+            m_OpsTicks = 0;
+        }
+
+        private void PushOperations()
+        {
+            if (!m_OpsBinding.active)
+            {
+                m_OpsWasActive = false;
+                return;
+            }
+            if (m_OpsWasActive && --m_OpsTicks > 0)
+                return;
+            m_OpsTicks = OpsRefreshFrames;
+            FillOperations(m_OpsScratch);
+            if (m_OpsWasActive && m_OpsScratch.SameAs(m_OpsState))
+                return;
+            m_OpsWasActive = true;
+            OperationsRowRules.State last = m_OpsState;
+            m_OpsState = m_OpsScratch;
+            m_OpsScratch = last;
+            m_OpsBinding.Update();
+        }
+
+        private void FillOperations(OperationsRowRules.State s)
+        {
+            long money = MergeSystem.CityMoney();
+            s.Needed = m_Operations.InForce;
+            s.Notice = m_Operations.GraceNotice;
+            s.Open = m_Operations.OpenSeason;   // reads the climate's winter, which the start month needs
+            s.StartMonth = m_Operations.SeasonStartMonth;
+            s.GunSeason = m_Operations.GunSeason;
+            s.CanBuyGroomer = money >= OperationsPrices.Buy(true);
+            s.CanBuyPump = money >= OperationsPrices.Buy(false);
+            s.Areas.Clear();
+            m_Attractiveness.CopySigns(m_OpsSigns);
+            m_OpsSigns.Add(Entity.Null);          // the trails and buildings of no ski area
+            foreach (Entity sign in m_OpsSigns)
+            {
+                if (!m_Operations.TryArea(sign, out SkiOperationsSystem.AreaAnswer a))
+                    continue;
+                m_Operations.SnowOrder(sign, m_OpsOrder);
+                var order = new EntityRef[m_OpsOrder.Count];
+                for (int i = 0; i < order.Length; i++)
+                    order[i] = LiftCensusSystem.Ref(m_OpsOrder[i]);
+                bool air = !float.IsNaN(a.PumpAirC) && s.Needed && order.Length > 0;
+                s.Areas.Add(new OperationsRowRules.Area
+                {
+                    Sign = LiftCensusSystem.Ref(sign), Sheds = a.Sheds, ShedsOff = a.ShedsOff, Groomers = a.Groomers, PumpHouses = a.PumpHouses,
+                    PumpHousesOff = a.PumpHousesOff, Pumps = a.Pumps, GroomCanHa = a.Groomers * GroomCapacityRules.NightHa,
+                    GroomHa = OperationsRowRules.Tenth(a.TonightHa), Trails = a.TonightTrails, Missed = a.TonightMissed,
+                    PumpCanHa = OperationsRowRules.Tenth(a.PumpCapacityHa), PumpWantHa = OperationsRowRules.Tenth(a.PumpWantHa),
+                    PumpHa = OperationsRowRules.Tenth(a.PumpFedHa),
+                    PumpEachHa = air ? OperationsRowRules.Tenth(SnowCapacityRules.CapacityM2(1, a.PumpAirC) / 10000f) : 0f,
+                    AirC = air ? OperationsRowRules.Tenth(a.PumpAirC) : 0f, Order = order,
+                });
+            }
+        }
+
+        private void WriteOperations(IJsonWriter writer) => OperationsRowRules.Write(writer, m_OpsState, s_WriteEntityRef);
+
+        /// <summary>The placed sheds and pump houses as rows of `buildings`. They stand near a Welcome Sign and hold no link of their own.</summary>
+        private void AddOperationsRows(List<BuildingRowRules.Row> rows)
+        {
+            m_Operations.Units(m_OpsUnits);
+            foreach (SkiOperationsSystem.UnitAnswer u in m_OpsUnits)
+            {
+                string raw = m_NameSystem.TryGetCustomName(u.Building, out string custom) ? custom : null;
+                string item = u.Shed ? "groomingShed" : "pumpHouse";
+                int upkeep = 0;
+                foreach (OperationsDef def in SkiCatalog.Operations)
+                    if (def.BuildItemId == item)
+                        upkeep = def.Upkeep;
+                rows.Add(new BuildingRowRules.Row
+                {
+                    Sign = LiftCensusSystem.Ref(u.Gate),
+                    Building = LiftCensusSystem.Ref(u.Building),
+                    Kind = u.Shed ? BuildingKind.GroomingShed : BuildingKind.PumpHouse,
+                    Item = item,
+                    RawName = raw,
+                    Name = LodgeNumberRule.DisplayName(raw),
+                    State = BuildingRowRules.OwnState(true, u.On, u.Destroyed, false),
+                    Tier = -1,
+                    Merge = -1,
+                    Monthly = u.Destroyed ? 0 : (int)System.Math.Round(upkeep * (u.On ? 1f : OperationsPrices.OffShare) + OperationsPrices.UnitUpkeep(u.Shed, u.Count, u.On)),
+                    Jobs = -1,
+                    Staff = -1,
+                    Units = u.Count,
+                    Rank = RankOf(u.Gate),
+                });
+            }
+        }
+    }
+}

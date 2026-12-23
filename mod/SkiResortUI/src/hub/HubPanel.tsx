@@ -10,10 +10,11 @@
 import { useEffect, useRef } from "react";
 import { useValue } from "cs2/api";
 import { Panel } from "cs2/ui";
-import { HUB_CONTRACT, NULL_ENTITY, build$, convert$, liftLine$, lifts$, pisteMap$, quickRuns$, resorts$, runReplaced$, runs$, sameEntity, selectedResort$ } from "../bindings";
+import { HUB_CONTRACT, NULL_ENTITY, build$, convert$, liftLine$, lifts$, operations$, pisteMap$, quickRuns$, resorts$, runReplaced$, runs$, sameEntity, selectedResort$ } from "../bindings";
 import { LOC, useT } from "../l10n";
 import { BuildStrip, MISMATCH_FOOTER, OkFooter } from "./BuildStrip";
 import { ConvertCard, ConvertLine, convertDue, convertLineShown } from "./ConvertCard";
+import { OperationsNotice } from "./Operations";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { GuestsView } from "./GuestsView";
 import { HistoryView } from "./HistoryView";
@@ -82,8 +83,12 @@ function OkPanel({ onClose, stampNote }: HubPanelProps & { stampNote: string | n
   const view = useValue(view$);
   // Old runs wait for the conversion choice. The open card takes the place of the body, a closed one leaves a line
   const convert = useValue(convert$);
+  const operations = useValue(operations$);
   const due = convertDue(convert);
   const convertShown = due && convert.open;
+  // The season's notice stands in the views it is about. The Guests, Finances and History pages need the whole height.
+  const noticeShown = operations.notice && resorts.some((r) => !sameEntity(r.sign, NULL_ENTITY)) && !convertShown && !convertLineShown(convert)
+    && (view === "overview" || view === "runs" || view === "buildings");
   const pisteMap = useValue(pisteMap$);   // the convert card's map legend names what the map draws (planned trails when it is on)
   const headerRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
@@ -235,6 +240,11 @@ function OkPanel({ onClose, stampNote }: HubPanelProps & { stampNote: string | n
           {convertLineShown(convert) && (
             <ErrorBoundary where="panel.convertLine" fallback={failed}>
               <ConvertLine state={convert} />
+            </ErrorBoundary>
+          )}
+          {noticeShown && (
+            <ErrorBoundary where="panel.operationsNotice" fallback={null}>
+              <OperationsNotice state={operations} />
             </ErrorBoundary>
           )}
           {body}

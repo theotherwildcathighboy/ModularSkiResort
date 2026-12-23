@@ -1,5 +1,5 @@
 // Serializable number of snowcats a grooming shed has, on the shed building. A saved component: its type name and layout are a save-format
-// contract (SaveLayouts). Nothing writes it yet (the buy panel will). Absent = 1, the groomer that comes with the building.
+// contract (SaveLayouts). SkiOperationsSystem writes it when the player buys or sells a groomer. Absent = 1, the one that comes with it.
 // An older build skips this unknown type and loses the bought groomers (its own rules do not ask for a shed).
 // Layout v1 (6 bytes): it never changes once released. A new field goes in a new type.
 // SPARE RULE: a later build gives m_Spare a meaning WITHOUT a version bump, so a writer changes only its own field on the value as read

@@ -592,6 +592,16 @@ namespace ResortBatch
             Check(HubRules.TrailGunWhyOf(true, true, true, true, true, true) == RunGunWhy.Making, w, "trail, guns making: Making");
             Check(HubRules.TrailGunWhyOf(true, true, true, true, false, true) == RunGunWhy.DepthReached, w, "trail, cold but not making: deep enough");
             Check(HubRules.TrailGunWhyOf(true, true, true, true, false, false) == RunGunWhy.TooWarm, w, "trail, nothing cold: too warm");
+            // The pump houses (1.2): no working one comes before the weather, waiting for a pump before "deep enough", out of season before all
+            Check(HubRules.TrailGunWhyOf(true, true, true, true, false, false, PumpSupply.NoHouse) == RunGunWhy.NoPumpHouse, w, "trail, no pump house, too warm");
+            Check(HubRules.TrailGunWhyOf(true, true, true, true, false, true, PumpSupply.HouseOff) == RunGunWhy.PumpHouseOff, w, "trail, the pump house is off");
+            Check(HubRules.TrailGunWhyOf(true, true, false, true, false, true, PumpSupply.NoHouse) == RunGunWhy.OutOfSeason, w, "trail, no pump house, out of season");
+            Check(HubRules.TrailGunWhyOf(true, true, true, true, false, true, PumpSupply.Short) == RunGunWhy.NoPump, w, "trail, every pump is taken");
+            Check(HubRules.TrailGunWhyOf(true, true, true, true, true, true, PumpSupply.Short) == RunGunWhy.Making, w, "trail, it made snow in the last pass");
+            Check(HubRules.PumpSupplyOf(0, 0, true, 0f) == PumpSupply.NoHouse && HubRules.PumpSupplyOf(0, 1, true, 0f) == PumpSupply.HouseOff && HubRules.PumpSupplyOf(1, 1, true, 0f) == PumpSupply.Short &&
+                  HubRules.PumpSupplyOf(1, 0, true, 0.4f) == PumpSupply.Enough && HubRules.PumpSupplyOf(1, 0, false, 0f) == PumpSupply.Enough && HubRules.PumpSupplyOf(1, 0, true, float.NaN) == PumpSupply.Short, w, "the pump supply of a trail");
+            Check(HubRules.GroomWhyOf(0, 0, 0f) == RunGroomWhy.NoShed && HubRules.GroomWhyOf(0, 1, 0f) == RunGroomWhy.ShedOff && HubRules.GroomWhyOf(1, 1, 0f) == RunGroomWhy.NoGroomer &&
+                  HubRules.GroomWhyOf(1, 0, 0.4f) == RunGroomWhy.Partly && HubRules.GroomWhyOf(1, 0, 0.999f) == RunGroomWhy.None && HubRules.GroomWhyOf(1, 0, float.NaN) == RunGroomWhy.NoGroomer, w, "why a trail is not groomed");
 
             TrackGunLine();
             TrackBillModel();

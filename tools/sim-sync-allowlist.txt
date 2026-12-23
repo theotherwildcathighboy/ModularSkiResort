@@ -47,6 +47,9 @@ SkiMergeSystem.cs Charge 2 | the merge charge interval: one PlayerMoney read and
 SkiMergeSystem.cs GuardSerials 2 | the merge charge interval: the merged list and a handful of merged buildings
 SkiMergeSystem.cs LowerTierIfShrunk 2 | the merge charge interval: only a merged lot that shrank
 SkiLiftTicketSystem.Prices.cs EditArea 2 | a player price edit in the hub
+SkiOperationsSystem.Money.cs ChangeUnits 6 | a player buys or sells a groomer or a pump (one click): one money read and write, one building
+SkiOperationsSystem.Money.cs MoveSnow 2 | a player moves a trail in the snowmaking order (one click): the gun trails of one ski area
+SkiOperationsSystem.Money.cs CloseGraceNotice 1 | the player closes the notice, once per city
 SkiLiftTicketSystem.Prices.cs ResolveArea 2 | a player price edit in the hub
 SkiHazardSystem.Slide.cs Slide 1 | an avalanche: rare (a few per winter at most)
 SkiHazardSystem.Slide.cs SlideStep 3 | the slide decision of a trail at risk: our own hazard state plus a rare slide

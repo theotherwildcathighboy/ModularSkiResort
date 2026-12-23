@@ -22,7 +22,7 @@ export const GROUP = "skiResort";
  * only when C#'s `contract` equals this. On a mismatch, the panel shows the Build strip and the tree controls (CORE only) and
  * says why.
  */
-export const HUB_CONTRACT = 112;
+export const HUB_CONTRACT = 113;
 
 /** The `contract` value while the C# binding is absent (the fallback). Real contracts start at 1. */
 export const CONTRACT_ABSENT = 0;
@@ -128,8 +128,12 @@ export const LIFT_TOP_END = { Unknown: 0, Run: 1, Lift: 2, Nowhere: 3 } as const
  *  graph, or no skier has reached a lodge yet this load. */
 export const LIFT_FEED = { Unknown: 0, Lodge: 1, Skiing: 2, NoWayIn: 3, OnlyFromUnfed: 4 } as const;
 
-/** RunLive.gunWhy. C# HubRules RunGunWhy. Held: a cat track whose guns are off, too warm, while its made snow is held. */
-export const RUN_GUN_WHY = { None: 0, Making: 1, DepthReached: 2, TooWarm: 3, OutOfSeason: 4, Waiting: 5, Held: 6 } as const;
+/** RunLive.gunWhy. C# HubRules RunGunWhy. Held: a cat track whose guns are off, too warm, while its made snow is held. NoPump: every pump of
+ *  the ski area feeds other trails. NoPumpHouse / PumpHouseOff: the ski area has none, or only switched-off ones. */
+export const RUN_GUN_WHY = { None: 0, Making: 1, DepthReached: 2, TooWarm: 3, OutOfSeason: 4, Waiting: 5, Held: 6, NoPump: 7, NoPumpHouse: 8, PumpHouseOff: 9 } as const;
+
+/** RunLive.groomWhy. C# HubRules RunGroomWhy: why a groomed trail is not groomed, or not all of it. 0 = it is, or nothing limits it. */
+export const RUN_GROOM_WHY = { None: 0, NoShed: 1, ShedOff: 2, NoGroomer: 3, Partly: 4 } as const;
 
 /** ResortLive.ticketGate. C# SkiMoneyRules.TicketGate (chapter 4). */
 export const TICKET_GATE = { Open: 0, Off: 1, NoEfficiency: 2, NothingOpen: 3, NotKnownYet: 4 } as const;
@@ -194,7 +198,7 @@ export const RUN_HAZARD = { None: 0, Control: 1, Danger: 2, Debris: 3 } as const
 
 /** BuildingRow.kind. C# BuildingKind (BuildingRowRules.cs). Lodge = one of our five lodge tiers, Merged = a city
  *  building merged as a lodge. */
-export const BUILDING_KIND = { Lodge: 0, School: 1, Patrol: 2, Depot: 3, Merged: 4 } as const;
+export const BUILDING_KIND = { Lodge: 0, School: 1, Patrol: 2, Depot: 3, Merged: 4, GroomingShed: 5, PumpHouse: 6 } as const;
 
 /** Why a built park feature waits (C# ParkWait; RunRow.parkWait): the halfpipe's snow guns are off, or the snow under it is under the trail's open depth. */
 export const PARK_WAIT = { None: 0, Guns: 1, Snow: 2 } as const;
@@ -1517,6 +1521,14 @@ export interface RunLive {
   snowDepthCm: number;
   /** RUN_GUN_WHY, the snow guns of a snowmaking or night run or a cat track now (a track: its made-snow model). */
   gunWhy: number;
+  /** The part of its guns that has water while they make snow, percent. 0 = they make none. */
+  gunPct: number;
+  /** Its place among the trails that wait for a pump (1 = the next one). 0 = it does not wait. */
+  gunPlace: number;
+  /** RUN_GROOM_WHY. */
+  groomWhy: number;
+  /** The part of the trail the groomers get to, percent. 100 = all of it. */
+  groomPct: number;
   /** RUN_SNOW_GAP: where the snow is too thin for the run to open (the top-to-bottom rule). 0 none. */
   snowGap: number;  // RUN_SNOW_GAP
   /** RUN_END: where the run's end leads for the skiers (a lift, directly, by a run-out or through other runs; or nowhere). 0 unknown. */
@@ -1914,7 +1926,7 @@ export interface BuildingRow {
   tier: number;
   /** Merged: MergeRules.State (MERGE_STATE words). Own: -1. */
   merge: number;
-  /** Merged: its monthly fee while billed, else 0. Own: 0. */
+  /** Merged: its monthly fee while billed, else 0. A grooming shed or pump house: its upkeep with its bought units. Other own ones: 0. */
   monthly: number;
   /** Own: its workplaces now, the carried ones included. -1 = no workplaces of its own (merged, or its jobs are at the area's carrier). */
   jobs: number;
@@ -1922,6 +1934,60 @@ export interface BuildingRow {
   staff: number;
   /** Of `jobs`, the ones it carries for its ski area: the lifts', the patrol's and those of buildings without a road. */
   carried: number;
+  /** A grooming shed's groomers or a pump house's pumps (1..OPS_UNITS_MAX). 0 for every other kind. */
+  units: number;
+}
+
+/** One ski area's grooming and snowmaking (C# OperationsRowRules.Area). Counts are of the working buildings, Off counts the switched-off ones. */
+export interface OperationsArea {
+  /** Entity.Null = the trails and buildings of no ski area. */
+  sign: Entity;
+  sheds: number;
+  shedsOff: number;
+  groomers: number;
+  /** What the groomers finish in a night on trails near the shed, and what they do tonight (hectares). */
+  groomCanHa: number;
+  groomHa: number;
+  /** Tonight's trails: groomed in full, and the others whose turn it is. */
+  trails: number;
+  missed: number;
+  pumpHouses: number;
+  pumpHousesOff: number;
+  pumps: number;
+  /** Hectares at once: what the pumps feed in this air, what the guns that want to run need, what gets water. */
+  pumpCanHa: number;
+  pumpWantHa: number;
+  pumpHa: number;
+  /** What one pump feeds in this air. 0 = the air at the pump house is not known. */
+  pumpEachHa: number;
+  /** The air at the pump house, °C. Only with pumpEachHa above 0. */
+  airC: number;
+  /** The trails with snow guns in the player's order. */
+  order: readonly Entity[];
+}
+
+/** The grooming sheds and pump houses (C# OperationsRowRules.State). */
+export interface OperationsState {
+  /** Grooming needs a shed and snowmaking a pump house now. False = the season a city from an older version gets without them. */
+  needed: boolean;
+  /** The notice of that season shows (the player closes it for good). */
+  notice: boolean;
+  /** The month (0..11) the next season begins in. */
+  startMonth: number;
+  /** The open season and the snow guns' season run now. */
+  open: boolean;
+  gunSeason: boolean;
+  /** Prices of one more groomer or pump, its refund, its upkeep a month. */
+  groomerBuy: number;
+  groomerSell: number;
+  groomerUpkeep: number;
+  pumpBuy: number;
+  pumpSell: number;
+  pumpUpkeep: number;
+  /** The city has the money. */
+  canBuyGroomer: boolean;
+  canBuyPump: boolean;
+  areas: readonly OperationsArea[];
 }
 
 /** The staff card beside the game's selected-info panel. Shown for a selected lodge that carries jobs of its ski area. */
@@ -2084,6 +2150,7 @@ export const BINDING = {
   trailMap: "trailMap",  // the trail map
   skiDay: "skiDay",  // the day ledger per area
   residentSkiers: "residentSkiers",  // the resident skier scan (runs while observed)
+  operations: "operations",  // the grooming sheds and pump houses
 } as const;
 
 /** Trigger names (UI -> C#). */
@@ -2161,6 +2228,9 @@ export const TRIGGER = {
   setTrailClosed: "setTrailClosed",  // a trail row's Closed check (trail, closed)
   joinLooseEnd: "joinLooseEnd",  // a trail row's Join loose end (trail): its loose ends bend onto the trails they stop short of
   placeSign: "placeSign",  // arm the object tool with a sign kind ("" = stop)
+  operationsUnits: "operationsUnits",  // buy or sell a groomer or a pump (building, buy)
+  snowOrderMove: "snowOrderMove",  // move a trail in the snowmaking order (trail, up)
+  operationsNoticeClose: "operationsNoticeClose",  // the notice of the free season, closed for good
 } as const;
 
 /**
@@ -2254,6 +2324,8 @@ export const FALLBACK = {
   trailMap: { open: false, ready: false, minX: 0, minZ: 0, sizeM: 0, grid: 48, shade: "", relief: "", reliefMinX: 0, reliefMinZ: 0, reliefSizeM: 0, reliefLayers: 0, view: 0, pano: "", panoState: 0, panoAzDeg: 0, panoBusy: false, panoArea: 0, panoWanted: 0, panoMask: 0, panoCanEdit: false, panoEdited: false, panoAreas: [], panoNames: [], numbersOn: false, places: [], lotSpaces: 0, streetSpaces: 0, exportState: 0, exportFile: "", exportList: "", exportFail: 0, trails: [], lifts: [], spots: [], more: 0, bases: [], summitM: -1, baseM: -1 } as TrailMapState,
   skiDay: { ready: false, areas: [] } as SkiDayState,
   residentSkiers: { known: false, seasonKnown: false, rows: -1, onSkis: -1, skiedThisSeason: -1, lessonThisSeason: -1, movedUp: -1, grewUp: -1, advancedPlus: -1, localAdvanced: -1 } as ResidentSkiersState,
+  /** Needed until C# says otherwise: a new city has no free season, and no area draws nothing. */
+  operations: { needed: true, notice: false, startMonth: 0, open: false, gunSeason: false, groomerBuy: 0, groomerSell: 0, groomerUpkeep: 0, pumpBuy: 0, pumpSell: 0, pumpUpkeep: 0, canBuyGroomer: false, canBuyPump: false, areas: [] } as OperationsState,
 } as const;
 
 // ---- value bindings -----------------------------------------------------------------------------
@@ -2345,6 +2417,8 @@ export const trailMap$: ValueBinding<TrailMapState> = bindValue<TrailMapState>(G
 export const skiDay$: ValueBinding<SkiDayState> = bindValue<SkiDayState>(GROUP, BINDING.skiDay, FALLBACK.skiDay);
 /** The resident skier facts. Observing it runs the scan job; subscribe only where it shows. */
 export const residentSkiers$: ValueBinding<ResidentSkiersState> = bindValue<ResidentSkiersState>(GROUP, BINDING.residentSkiers, FALLBACK.residentSkiers);
+/** The grooming sheds and pump houses. Panel only: the panel (its notice) and the Buildings view subscribe it (no Demand). */
+export const operations$: ValueBinding<OperationsState> = bindValue<OperationsState>(GROUP, BINDING.operations, FALLBACK.operations);
 
 // ---- triggers -----------------------------------------------------------------------------------
 
@@ -2455,6 +2529,12 @@ export const hubTriggers = {
   followSkier: (lift: Entity): void => fire(TRIGGER.followSkier, wire(lift)),
   /** The Close lift check box of a lift (its base station). The choice goes into the custody core's close queue. */
   setLiftClosed: (lift: Entity, closed: boolean): void => fire(TRIGGER.setLiftClosed, wire(lift), closed),
+  /** Buy (true) or sell (false) a groomer of a grooming shed or a pump of a pump house. C# checks the count and the city's money. */
+  operationsUnits: (building: Entity, buy: boolean): void => fire(TRIGGER.operationsUnits, wire(building), buy),
+  /** Move a trail one place up (true) or down in its ski area's snowmaking order. */
+  snowOrderMove: (trail: Entity, up: boolean): void => fire(TRIGGER.snowOrderMove, wire(trail), up),
+  /** Close the free season's notice. The save keeps it closed. */
+  operationsNoticeClose: (): void => fire(TRIGGER.operationsNoticeClose),
   /** Show (true) or hide (false) the conversion card. C# draws the map preview only while it shows. */
   convertCard: (open: boolean): void => fire(TRIGGER.convertCard, open),
   /** Convert the old runs (a backup save first; after a failed backup, without one). */

@@ -1,8 +1,8 @@
 // SkiResortHubUISystem, the buildings binding.
 //   `buildings` (bindings.ts BuildingRow): one row per building of every ski area and of none (Not linked): our own lodges, the ski school,
 //            patrol huts and HQs and bus depots (the attraction model's top-level links, SkiResortAttractivenessSystem.CopyTopLevelLinks), and
-//            the merged city buildings (the merged rows `mergedLodges` writes: RefreshMergedRows). Kind, item, number, name, one state word and,
-//            for a merged one, its tier, merge state and fee. Rules, order and the writer: BuildingRowRules (pure, BindingBatch tests it).
+//            the merged city buildings (the merged rows `mergedLodges` writes: RefreshMergedRows), and the sheds and pump houses (AddOperationsRows).
+//            Kind, item, number, name, one state word and, for a merged one, its tier, merge state and fee. Rules, order and the writer: BuildingRowRules (pure, BindingBatch tests it).
 //            The Buildings view joins the lodge rows with `lodgeSeats` and `lodgeParking` by entity for its folds (no fact twice on the wire).
 //            The view tiles read it too (the Buildings tile: open of all), so it is built while the hub is open. Panel binding, no Demand.
 //            Rows rebuild when the attraction snapshot, the lodge numbers or the merged rows moved, else at most once per SkiDayRefreshFrames
@@ -245,6 +245,7 @@ namespace SkiResortMod.Systems
                     Rank = RankOf(m.Sign),
                 });
             }
+            AddOperationsRows(rows);
             rows.Sort(m_BuildingOrder);
             BuildingRowRules.NumberServices(rows);
             bool same = rows.Count == m_BuildingRows.Count;

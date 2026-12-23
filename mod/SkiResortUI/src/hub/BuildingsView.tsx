@@ -3,25 +3,29 @@
  * view), in C#'s order (BuildingRow, buildings$).
  * A row is the building's card, its name and one state word (buildingRules.buildingWord) in a fixed-width cell; a click flies there.
  * A row with facts is a fold (folds$ "buildings", one id per building); the click that opens it also flies.
- * Panel file (gate R11): subscribes resorts$, selectedResort$, buildings$, lodgeSeats$, lodgeParking$ (no Demand: the joins are by entity).
+ * A grooming shed or pump house folds into its panel, and the snowmaking order folds below the rows (Operations.tsx).
+ * Panel file (gate R11): subscribes resorts$, selectedResort$, buildings$, lodgeSeats$, lodgeParking$, operations$ (no Demand: the joins are by
+ * entity), runs$ and runLive$ (the trails of the snowmaking order).
  * Engine notes: EngineNotes/BuildingsView.tsx.md
  */
+import { useMemo } from "react";
 import { useValue } from "cs2/api";
 import { Unit } from "cs2/l10n";
 import { Button } from "cs2/ui";
 import { FOCUS_DISABLED } from "cs2/input";
-import { BUILDING_KIND, NULL_ENTITY, buildings$, hubTriggers, lodgeParking$, lodgeSeats$, resorts$, selectedResort$ } from "../bindings";
-import type { BuildItemId, BuildingRow, LodgeParkingRow, LodgeSeatRow } from "../bindings";
+import { BUILDING_KIND, NULL_ENTITY, buildings$, hubTriggers, lodgeParking$, lodgeSeats$, operations$, resorts$, runLive$, runs$, selectedResort$ } from "../bindings";
+import type { BuildItemId, BuildingRow, LodgeParkingRow, LodgeSeatRow, OperationsArea, OperationsState } from "../bindings";
 import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
-import { BUILDING_WORDS, buildingFold, buildingFoldId, buildingStateTip, buildingWord, buildingsOf, byEntity } from "./buildingRules";
+import { BUILDING_WORDS, buildingFold, buildingFoldId, buildingStateTip, buildingWord, buildingsOf, byEntity, operationsAreaOf, snowOrderShown } from "./buildingRules";
 import { BUILD_ITEM_ICON } from "./buildItems";
 import { GlyphCard } from "./buildTiles";
 import { GLYPH_FOLD_CLOSED, GLYPH_FOLD_OPEN } from "./fit";
-import { RULE_DIST_M, SLOPESIDE_M } from "./hubRules";
+import { RULE_DIST_M, SLOPESIDE_M, runLiveMap } from "./hubRules";
 import { foldLast$, folds$, isFoldOpen, toggleFold } from "./hubState";
 import { BUILDING_WORD, BUILD_LABEL, HUB_FMT, HUB_LOC, LODGE_BUILDING, LODGE_TIER } from "./hubText";
 import { SeatLine } from "./LodgeSeats";
+import { OperationsFold, SnowOrderFold } from "./Operations";
 import { staffOf } from "./StaffCard";
 import { MERGE_STATE, MERGE_TIER_ITEM } from "./MergeCard";
 import { AssetIcon, Divider, Glyph, InfoLine, LocText, Num, StableWidth, Tip, TipLines, cx, numArg } from "./parts";
@@ -31,12 +35,14 @@ import styles from "./hub.module.scss";
 const VIEW = "buildings";
 const DASH = "–";
 
-/** The short word of an own school, patrol or depot (the build tiles' labels). Lodges use LODGE_BUILDING. */
+/** The short word of an own school, patrol, depot, grooming shed or pump house (the build tiles' labels). Lodges use LODGE_BUILDING. */
 const SERVICE_WORD: Readonly<Partial<Record<BuildItemId, LocEntry>>> = {
   school: BUILD_LABEL.school,
   patrolHut: BUILD_LABEL.patrolHut,
   patrolHQ: BUILD_LABEL.patrolHQ,
   busDepot: BUILD_LABEL.depot,
+  groomingShed: BUILD_LABEL.groomingShed,
+  pumpHouse: BUILD_LABEL.pumpHouse,
 };
 
 /** An own building's word, numbered while its area has two or more of it ("Chalet 2", "Patrol hut 2"). */
@@ -67,8 +73,9 @@ function rowTip(r: BuildingRow, t: Translate): JSX.Element {
 }
 
 /** One building: its row, and its facts while its fold is open. */
-function BuildingLine({ r, seat, parking, words, t }: {
-  r: BuildingRow; seat: LodgeSeatRow | undefined; parking: LodgeParkingRow | undefined; words: readonly string[]; t: Translate;
+function BuildingLine({ r, seat, parking, ops, area, words, t }: {
+  r: BuildingRow; seat: LodgeSeatRow | undefined; parking: LodgeParkingRow | undefined; ops: OperationsState; area: OperationsArea | null;
+  words: readonly string[]; t: Translate;
 }): JSX.Element {
   const folds = useValue(folds$);
   const id = buildingFoldId(r);
@@ -108,6 +115,7 @@ function BuildingLine({ r, seat, parking, words, t }: {
             ]} />
           ) : undefined} />
       )}
+      {open && fold.ops && <OperationsFold r={r} state={ops} area={area} t={t} />}
       {open && fold.seats && seat && <SeatLine r={seat} t={t} />}
       {open && fold.carSpaces && parking && (
         <InfoLine sub label={t(HUB_LOC.guestsGroupCarSpaces)} value={numArg(parking.carSpaces, Unit.Integer)}
@@ -131,9 +139,15 @@ export function BuildingsView(): JSX.Element {
   const all = useValue(buildings$);
   const seatRows = useValue(lodgeSeats$);
   const parkingRows = useValue(lodgeParking$);
+  const ops = useValue(operations$);
+  const runs = useValue(runs$);
+  const runLive = useValue(runLive$);
+  const live = useMemo(() => runLiveMap(runLive), [runLive]);
   const cur = currentResort(resortEntries(resorts), selected);
   const unlinked = cur.isUnlinked;
-  const rows = buildingsOf(all, cur.row && !unlinked ? cur.row.sign : NULL_ENTITY);
+  const sign = cur.row && !unlinked ? cur.row.sign : NULL_ENTITY;
+  const rows = buildingsOf(all, sign);
+  const area = operationsAreaOf(ops, sign);
   const seats = byEntity(seatRows, (r) => r.lodge);
   const parking = byEntity(parkingRows, (r) => r.lodge);
   // Every word, so the word cell keeps one width whatever the states
@@ -144,8 +158,9 @@ export function BuildingsView(): JSX.Element {
         <div className={styles.dimLine}>{t(HUB_LOC.buildingsEmpty)}</div>
       ) : rows.map((r) => {
         const key = `${r.building.index}:${r.building.version}`;
-        return <BuildingLine key={key} r={r} seat={seats.get(key)} parking={parking.get(key)} words={words} t={t} />;
+        return <BuildingLine key={key} r={r} seat={seats.get(key)} parking={parking.get(key)} ops={ops} area={area} words={words} t={t} />;
       })}
+      {snowOrderShown(area) && <SnowOrderFold area={area} runs={runs} live={live} t={t} />}
       {unlinked && (
         <>
           <Divider />

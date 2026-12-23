@@ -146,6 +146,13 @@ namespace SkiResortMod.Systems
         public static int OpenSeasonKey(int year, float normalizedDate, float winterStart) =>
             (int)Math.Floor(year + (double)normalizedDate + 1e-5 - (winterStart - OpenMonthsBeforeWinter / 12f));
 
+        /// <summary>The month (0 = January) the open season begins in.</summary>
+        public static int OpenSeasonStartMonth(float winterStart)
+        {
+            float start = winterStart - OpenMonthsBeforeWinter / 12f + 1e-5f;
+            return (int)((start - (float)Math.Floor(start)) * 12f) % 12;
+        }
+
         /// <summary>RaisesThisPass inside the season only.</summary>
         public static bool RaisesThisPass(GunState state, bool inSeason)
         {

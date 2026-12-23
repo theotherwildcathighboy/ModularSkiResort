@@ -3,7 +3,8 @@
 // (SkiOperationsGrace) nothing is limited, and the rules run only when somebody asks (the coverage colors).
 // Every PollFrames sim frames: the buildings, the trails' facts and the night; a plan is made again only when one of them moved.
 // Logs: ARMED, [grace] once per load and when it ends, [night] per ski area and night, [trails] per new snow network, a one-shot "!!!".
-// Answers for the hub, the colors and the snowcats: SkiOperationsSystem.Answers.cs. Engine notes: EngineNotes/SkiOperationsSystem.md
+// Answers for the hub, the colors and the snowcats: SkiOperationsSystem.Answers.cs. What the player buys, sells, orders and pays:
+// SkiOperationsSystem.Money.cs. Engine notes: EngineNotes/SkiOperationsSystem.md
 
 using System;
 using System.Collections.Generic;
@@ -39,6 +40,7 @@ namespace SkiResortMod.Systems
             public float2 Door;
             public int Count;            // groomers or pumps
             public bool Shed;
+            public bool On;              // false: switched off or without power, so it does nothing
         }
 
         /// <summary>One ski area (Gate = its Welcome Sign, Null = the trails and buildings of none).</summary>
@@ -47,9 +49,10 @@ namespace SkiResortMod.Systems
             public Entity Gate;
             public readonly List<Entity> Trails = new List<Entity>();         // the network's input: every trail a machine drives on
             public readonly List<GroomTrail> Facts = new List<GroomTrail>();
-            public readonly List<Unit> Sheds = new List<Unit>();
+            public readonly List<Unit> Sheds = new List<Unit>();              // the working ones
             public readonly List<GroomShed> Doors = new List<GroomShed>();
-            public int PumpHouses, Pumps;
+            public int PumpHouses, Pumps;                                     // the working ones
+            public int ShedsOff, PumpHousesOff;
             public ulong TrailSig, NetSig, ShedSig, PlanSig;
             public GroomNetwork Net;
             public GroomPlan Plan;
@@ -58,6 +61,7 @@ namespace SkiResortMod.Systems
             // the last pass's pumps
             public readonly List<Entity> GunTrails = new List<Entity>();
             public readonly List<PumpTrail> Queue = new List<PumpTrail>();
+            public int[] Waits = new int[8];     // per gun trail: its place among those that wait for a pump, 0 = it does not wait
             public float LowM, HighM, CapacityM2, WantM2, FedM2, AirC;
         }
 
@@ -70,6 +74,9 @@ namespace SkiResortMod.Systems
             public float Grade;
             public bool Lift;
             public float2 Start;
+            public bool Guns, CatTrack;
+            public float AreaM2;
+            public int Rank;             // SkiSnowOrder, 0 = not ordered
         }
 
         private TrailSystem m_Trails;
@@ -83,12 +90,14 @@ namespace SkiResortMod.Systems
         private SimulationSystem m_Simulation;
         private EntityQuery m_ServiceBuildings;
         private ComponentLookup<PrefabRef> m_PrefabRO;
+        private ComponentLookup<Building> m_BuildingRO;
         private ComponentLookup<Game.Objects.Transform> m_TransformRO;   // no wait on the move jobs: a building's pose is not theirs
 
         private readonly Dictionary<Entity, Area> m_Areas = new Dictionary<Entity, Area>();
         private readonly Dictionary<Entity, TrailFacts> m_Facts = new Dictionary<Entity, TrailFacts>();
         private readonly List<Unit> m_Units = new List<Unit>();
         private readonly List<Unit> m_Found = new List<Unit>();
+        private readonly List<Unit> m_Ruins = new List<Unit>();   // destroyed ones: the hub's rows only
         private readonly List<float2> m_Tops = new List<float2>(), m_Bottoms = new List<float2>();
         private float[] m_Share = new float[16];
 
@@ -121,11 +130,13 @@ namespace SkiResortMod.Systems
                 All = new[] { ComponentType.ReadOnly<Building>(), ComponentType.ReadOnly<Game.City.CityServiceUpkeep>(), ComponentType.ReadOnly<PrefabRef>() },
                 None = new[]
                 {
-                    ComponentType.ReadOnly<Deleted>(), ComponentType.ReadOnly<Temp>(), ComponentType.ReadOnly<Destroyed>(), ComponentType.ReadOnly<Owner>(),
+                    ComponentType.ReadOnly<Deleted>(), ComponentType.ReadOnly<Temp>(), ComponentType.ReadOnly<Owner>(),
                 },
             });
             m_PrefabRO = GetComponentLookup<PrefabRef>(isReadOnly: true);
+            m_BuildingRO = GetComponentLookup<Building>(isReadOnly: true);
             m_TransformRO = GetComponentLookup<Game.Objects.Transform>(isReadOnly: true);
+            m_MoneyRW = GetComponentLookup<Game.City.PlayerMoney>(isReadOnly: false);   // AccrualMeter.Debit
             Mod.Log.Info($"{nameof(SkiOperationsSystem)} created (grooming sheds and pump houses: who is groomed tonight, whose guns run)");
         }
 
@@ -139,6 +150,7 @@ namespace SkiResortMod.Systems
             m_Areas.Clear();
             m_Facts.Clear();
             m_Units.Clear();
+            m_Ruins.Clear();
             m_UnitSig = 0UL;
             m_UnitVersion++;
             m_TrailVersion = -1;
@@ -150,6 +162,7 @@ namespace SkiResortMod.Systems
             m_InForce = m_SeasonRead = false;
             m_HasGrace = false;
             m_LastFreeKey = 0;
+            m_Meter.Load(mode == GameMode.Game);   // its charge fold was flushed in OnGamePreload
             CoverageOff();
             Revision++;
             if (!m_Game)
@@ -212,6 +225,7 @@ namespace SkiResortMod.Systems
         {
             if (!m_Game || m_Disabled)
                 return;
+            Charge();
             try
             {
                 ReadSeason();
@@ -298,11 +312,13 @@ namespace SkiResortMod.Systems
         private void ReadBuildings()
         {
             m_Found.Clear();
+            m_Ruins.Clear();
             HashSet<Entity> prefabs = m_PrefabCatalog.OperationsPrefabSet;
             ulong sig = SkiRunRatingRules.FnvOffset;
             if (prefabs.Count > 0 && !m_ServiceBuildings.IsEmptyIgnoreFilter)
             {
                 m_PrefabRO.Update(this);
+                m_BuildingRO.Update(this);
                 m_TransformRO.Update(this);
                 using (NativeArray<Entity> found = m_ServiceBuildings.ToEntityArray(Allocator.Temp))   // perf-sync-ok: no enableable type, no change filter: no wait
                     for (int i = 0; i < found.Length; i++)
@@ -321,12 +337,18 @@ namespace SkiResortMod.Systems
                         var u = new Unit
                         {
                             Building = b, Gate = gate, At = at, Door = door, Shed = shed,
-                            Count = shed ? GroomCapacityRules.ClampGroomers(count) : SnowCapacityRules.ClampPumps(count),
+                            Count = shed ? GroomCapacityRules.ClampGroomers(count) : SnowCapacityRules.ClampPumps(count), On = IsOn(b),
                         };
-                        m_Found.Add(u);
                         sig = Mix(Mix(sig, b), gate);
+                        if (EntityManager.HasComponent<Destroyed>(b))
+                        {
+                            m_Ruins.Add(u);
+                            sig = SkiRunRatingRules.Mix(sig, 99u);
+                            continue;
+                        }
+                        m_Found.Add(u);
                         sig = SkiRunRatingRules.Mix(SkiRunRatingRules.Mix(sig, math.asuint(door.x)), math.asuint(door.y));
-                        sig = SkiRunRatingRules.Mix(SkiRunRatingRules.Mix(sig, (uint)u.Count), math.asuint(at.m_Position.y));
+                        sig = SkiRunRatingRules.Mix(SkiRunRatingRules.Mix(sig, (uint)(u.Count | (u.On ? 16 : 0))), math.asuint(at.m_Position.y));
                     }
             }
             if (sig == m_UnitSig)
@@ -336,6 +358,17 @@ namespace SkiResortMod.Systems
             m_UnitVersion++;
             m_Units.Clear();
             m_Units.AddRange(m_Found);
+        }
+
+        /// <summary>A switched-off building does nothing, and one that needs power and gets none does nothing. The two prefabs of 1.2 need no
+        /// power: without the component nothing is read, so the main thread waits for no power job.</summary>
+        private bool IsOn(Entity building)
+        {
+            if (m_BuildingRO.TryGetComponent(building, out Building data) && BuildingUtils.CheckOption(data, BuildingOption.Inactive))
+                return false;
+            return !EntityManager.HasComponent<ElectricityConsumer>(building) ||
+                   !EntityManager.TryGetComponent(building, out ElectricityConsumer power) ||   // perf-sync-ok: neither prefab takes power, so this never runs today
+                   power.m_WantedConsumption <= 0 || power.m_FulfilledConsumption > 0;
         }
 
         /// <summary>The front of a building's lot: the shed's doors open there.</summary>
@@ -380,7 +413,14 @@ namespace SkiResortMod.Systems
                 if (a.TrailSig == 0UL)
                     a.TrailSig = SkiRunRatingRules.FnvOffset;
                 float2 start = t.Shape.Pos[0];
-                var facts = new TrailFacts { Area = a, Band = (byte)band, Grade = grade, Start = start, Lift = NearAny(m_Tops, start) || NearAny(m_Tops, t.Shape.Pos[t.Shape.Count - 1]) };
+                RunFeatures f = TrailRules.FeaturesOf(t.Trail.m_Kind, t.Trail.m_Flags);
+                float areaM2 = TrailRules.AreaM2(t.Shape);
+                var facts = new TrailFacts
+                {
+                    Area = a, Band = (byte)band, Grade = grade, Start = start, Lift = NearAny(m_Tops, start) || NearAny(m_Tops, t.Shape.Pos[t.Shape.Count - 1]),
+                    Guns = f.Snowmaking, CatTrack = f.IsCatTrack, AreaM2 = areaM2,
+                    Rank = EntityManager.TryGetComponent(t.Entity, out SkiSnowOrder order) ? math.max(0, order.m_Rank) : 0,
+                };
                 m_Facts[t.Entity] = facts;
                 bool needs = OperationsRules.AsksForGroomer(t.Trail.m_Kind, t.Trail.m_Flags);
                 if (!needs && m_Trails.IsGladeTrail(t.Entity))
@@ -389,7 +429,7 @@ namespace SkiResortMod.Systems
                 a.Trails.Add(t.Entity);
                 var g = new GroomTrail
                 {
-                    Id = t.Entity.Index, Shape = t.Shape, AreaM2 = TrailRules.AreaM2(t.Shape), Band = (byte)band, Grade = grade, NeedsGroomer = needs,
+                    Id = t.Entity.Index, Shape = t.Shape, AreaM2 = areaM2, Band = (byte)band, Grade = grade, NeedsGroomer = needs,
                     IntervalDays = needs ? TrailSnowRules.GroomIntervalDays(TrailSnowRules.PlanOf(t.Trail.m_Flags)) : 0,
                 };
                 a.Facts.Add(g);
@@ -428,12 +468,20 @@ namespace SkiResortMod.Systems
         {
             a.Sheds.Clear();
             a.Doors.Clear();
-            a.PumpHouses = a.Pumps = 0;
+            a.PumpHouses = a.Pumps = a.ShedsOff = a.PumpHousesOff = 0;
             ulong sig = SkiRunRatingRules.FnvOffset;
             foreach (Unit u in m_Units)
             {
                 if (u.Gate != a.Gate)
                     continue;
+                if (!u.On)
+                {
+                    if (u.Shed)
+                        a.ShedsOff++;
+                    else
+                        a.PumpHousesOff++;
+                    continue;
+                }
                 if (!u.Shed)
                 {
                     a.PumpHouses++;
@@ -504,11 +552,7 @@ namespace SkiResortMod.Systems
                 if (!m_InForce || m_Disabled)
                 {
                     foreach (TrailSnowModel m in models.Values)
-                    {
-                        m.FreeTopUp = true;
-                        m.GroomLimited = false;
-                        m.GunShare = 1f;
-                    }
+                        NoLimits(m);
                     return;
                 }
                 int night = Tonight();
@@ -523,12 +567,14 @@ namespace SkiResortMod.Systems
                 {
                     TrailSnowModel m = kv.Value;
                     m.FreeTopUp = false;
+                    m.BilledAtBuildings = true;
                     m_Facts.TryGetValue(kv.Key, out TrailFacts t);
                     // a cat track is a road: groomed without a shed
                     m.GroomLimited = !m.Features.IsCatTrack;
                     m.GroomFromM = m.GroomToM = 0f;
-                    if (m.GroomLimited && m_Rated && t != null && t.Index >= 0 && t.Area.Plan != null && t.Area.Plan.Share[t.Index] > 0f &&
-                        t.Area.Net.DueOn(t.Area.Net.OfInput[t.Index], night))
+                    bool planned = m.GroomLimited && m_Rated && t != null && t.Index >= 0 && t.Area.Plan != null;
+                    m.GroomShare = !m.GroomLimited ? 1f : planned ? t.Area.Plan.Share[t.Index] : 0f;   // the bill
+                    if (planned && t.Area.Plan.Share[t.Index] > 0f && t.Area.Net.DueOn(t.Area.Net.OfInput[t.Index], night))
                     {
                         m.GroomFromM = t.Area.Plan.FromM[t.Index];
                         m.GroomToM = t.Area.Plan.ToM[t.Index];
@@ -545,7 +591,7 @@ namespace SkiResortMod.Systems
                     a.Queue.Add(new PumpTrail
                     {
                         Id = kv.Key.Index, AreaM2 = m.PlanAreaM2, WantM2 = m.WantAreaM2, CatTrack = m.Features.IsCatTrack, Lift = t.Lift, Band = t.Band, Grade = t.Grade,
-                        Start = t.Start, UnderBar = OperationsRules.UnderBar(m.State == RunSnowState.Open, m.OpenShare, RunSnowRules.OpenAtShare),
+                        Start = t.Start, Rank = t.Rank, UnderBar = OperationsRules.UnderBar(m.State == RunSnowState.Open, m.OpenShare, RunSnowRules.OpenAtShare),
                     });
                 }
                 foreach (Area a in m_Areas.Values)
@@ -556,6 +602,9 @@ namespace SkiResortMod.Systems
                     a.AirC = n > 0 ? env.AirAtBaseC - ((a.LowM + a.HighM) * 0.5f - env.BaseHeight) * env.LapsePerM : float.NaN;
                     a.CapacityM2 = n > 0 ? SnowCapacityRules.CapacityM2(a.Pumps, a.AirC) : 0f;
                     a.FedM2 = SnowCapacityRules.Assign(a.Queue, a.CapacityM2, m_Share);
+                    if (a.Waits.Length < n)
+                        a.Waits = new int[n * 2];
+                    SnowCapacityRules.Waiting(a.Queue, m_Share, a.Waits);
                     a.WantM2 = 0f;
                     for (int i = 0; i < n; i++)
                     {
@@ -568,12 +617,17 @@ namespace SkiResortMod.Systems
             {
                 Fail(ex);
                 foreach (TrailSnowModel m in models.Values)
-                {
-                    m.FreeTopUp = true;
-                    m.GroomLimited = false;
-                    m.GunShare = 1f;
-                }
+                    NoLimits(m);
             }
+        }
+
+        private static void NoLimits(TrailSnowModel m)
+        {
+            m.FreeTopUp = true;
+            m.GroomLimited = false;
+            m.GroomShare = 1f;
+            m.GunShare = 1f;
+            m.BilledAtBuildings = false;
         }
     }
 }

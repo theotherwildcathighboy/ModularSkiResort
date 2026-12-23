@@ -3,8 +3,8 @@
  * A row is a BuildingRow (bindings.ts); a lodge row joins its LodgeSeatRow / LodgeParkingRow by entity for the fold. Values only from
  * ../bindings (the hubRules purity rule; tools/test-hub-rules.js TB compiles this file and holds the literal oracles).
  */
-import { BUILDING_KIND, BUILDING_STATE, entityId, sameEntity } from "../bindings";
-import type { BuildingRow, LodgeParkingRow, LodgeSeatRow } from "../bindings";
+import { BUILDING_KIND, BUILDING_STATE, RUN_GUN_WHY, entityId, sameEntity } from "../bindings";
+import type { BuildingRow, LodgeParkingRow, LodgeSeatRow, OperationsArea, OperationsState, RunLive } from "../bindings";
 import type { Entity } from "cs2/utils";
 
 /** The word a row shows: the binding's state, and "full" for an open lodge whose people inside reach its seats. */
@@ -60,16 +60,63 @@ export function buildingsTileShown(all: readonly BuildingRow[] | null | undefine
 }
 
 /** What a row's fold holds: the staff of a building with workplaces, seats and car spaces for an own lodge (each only while C# lists that lodge there), the tier and fee for a merged
- *  building. A row with nothing to fold draws no chevron (a click only flies). */
+ *  building, the units, work and upkeep of a grooming shed or pump house that stands. A row with nothing to fold draws no chevron (a click only flies). */
 export function buildingFold(r: BuildingRow, seat: LodgeSeatRow | null | undefined, parking: LodgeParkingRow | null | undefined): {
-  staff: boolean; seats: boolean; carSpaces: boolean; merged: boolean; any: boolean;
+  staff: boolean; seats: boolean; carSpaces: boolean; merged: boolean; ops: boolean; any: boolean;
 } {
   const lodge = r.kind === BUILDING_KIND.Lodge;
   const merged = r.kind === BUILDING_KIND.Merged;
   const seats = lodge && !!seat;
   const carSpaces = lodge && !!parking;
   const staff = !merged && r.jobs > 0;
-  return { staff, seats, carSpaces, merged, any: staff || seats || carSpaces || merged };
+  const ops = isOperations(r) && r.state !== BUILDING_STATE.Destroyed;
+  return { staff, seats, carSpaces, merged, ops, any: staff || seats || carSpaces || merged || ops };
+}
+
+/** A grooming shed or a pump house. */
+export function isOperations(r: BuildingRow): boolean {
+  return r.kind === BUILDING_KIND.GroomingShed || r.kind === BUILDING_KIND.PumpHouse;
+}
+
+/** The most groomers of a shed and pumps of a pump house (GroomCapacityRules.MaxGroomers, SnowCapacityRules.MaxPumps). */
+export const OPS_UNITS_MAX = 4;
+/** What one groomer does in a night on trails near the shed, hectares (GroomCapacityRules.NightHa). */
+export const GROOMER_HA = 6;
+/** What one pump feeds at PUMP_TEMP_C, hectares (SnowCapacityRules.PumpM2). */
+export const PUMP_HA = 6;
+export const PUMP_TEMP_C = -4;
+/** A pump feeds its least at PUMP_WARM and warmer, its most at PUMP_COLD and colder. */
+export const PUMP_WARM = 0;
+export const PUMP_COLD = -8;
+
+/** What one pump feeds in this air, hectares (SnowCapacityRules.ColdFactor). */
+export function pumpHaAt(airC: number): number {
+  return PUMP_HA * Math.min(1.5, Math.max(0.5, 0.5 - airC / 8));
+}
+
+/** The grooming and snowmaking of one ski area (Entity.Null: of none), or null. */
+export function operationsAreaOf(state: OperationsState | null | undefined, sign: Entity | null | undefined): OperationsArea | null {
+  return state?.areas?.find((a) => sameEntity(a.sign, sign)) ?? null;
+}
+
+/** The snowmaking order shows: a pump house stands there, and there is something to order. */
+export function snowOrderShown(area: OperationsArea | null): area is OperationsArea {
+  return !!area && area.pumpHouses + area.pumpHousesOff > 0 && area.order.length > 1;
+}
+
+/** The word of a trail in the snowmaking order. The tooltip has the whole reason (RunList gunLineOf). */
+export type OrderWord = "making" | "waiting" | "done" | "warm" | "off";
+export const ORDER_WORDS: readonly OrderWord[] = ["making", "waiting", "done", "warm", "off"];
+
+export function orderWord(live: RunLive | null | undefined): OrderWord {
+  switch (live ? live.gunWhy : RUN_GUN_WHY.None) {
+    case RUN_GUN_WHY.Making: return "making";
+    case RUN_GUN_WHY.NoPump: return "waiting";
+    case RUN_GUN_WHY.DepthReached: return "done";
+    case RUN_GUN_WHY.TooWarm:
+    case RUN_GUN_WHY.Held: return "warm";
+    default: return "off";
+  }
 }
 
 /** The fold id of a row (folds$ "buildings"): its entity. */

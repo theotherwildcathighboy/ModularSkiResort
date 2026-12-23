@@ -77,13 +77,15 @@
     { entity: E(205), openState: 2, openFactor: 1.0, snowPct: 90, snowEstimated: false, valueNow: 0.2, costMonth: 480, snowDepthCm: 95, gunWhy: 4, snowGap: 0, runEnd: 1, thinM: 80, thinCount: 1, icyM: 0, hazard: 0, hazardUntilMin: -1, hazardLevel: -1 },
     { entity: E(206), openState: -1, openFactor: 0, snowPct: 0, snowEstimated: true, valueNow: 0, costMonth: 0, snowDepthCm: -1, gunWhy: 0, snowGap: 0, runEnd: 0, thinM: 0, thinCount: 0, icyM: 0, hazard: 0, hazardUntilMin: -1, hazardLevel: -1 },
   ];
+  // contract 113: what the pumps and the groomers do for a trail (nothing limits it here)
+  for (const l of runLive) Object.assign(l, { gunPct: l.gunWhy === 1 ? 100 : 0, gunPlace: 0, groomWhy: 0, groomPct: 100 });
   const lifts = [
     { entity: E(301), top: E(311), sign: SIGN, name: "Meadow Quad", customName: true, state: 0, sections: 3, towers: 14, chairs: 62, chairsRiding: 62, gaps: 0, towersRemoved: 0, lengthM: 1680, riseM: 470, horizontalM: 1612, alignKnown: true, alignOffsetM: 0.4, alignYawDeg: 1.2, capacityPerHour: 2400, hasBase: true, hasTop: true, powered: true, counted: true, status: 0, rideTimeS: 420, runsServed: 2, costMonth: 3900, billedReduced: false, type: "detachable", seats: 4, speedMps: 5.0, lastRideMin: 963 },
     { entity: E(302), top: E(312), sign: SIGN, name: "Lift 2", customName: false, state: 2, sections: 2, towers: 7, chairs: 28, chairsRiding: 0, gaps: 0, towersRemoved: 0, lengthM: 940, riseM: 160, horizontalM: 926, alignKnown: true, alignOffsetM: 0.1, alignYawDeg: 0.3, capacityPerHour: -1, hasBase: true, hasTop: true, powered: false, counted: true, status: 1, rideTimeS: 400, runsServed: 2, costMonth: 1600, billedReduced: true, type: "fixedGrip", seats: 2, speedMps: 2.3, lastRideMin: 1150 },
     { entity: E(303), top: E(313), sign: SIGN, name: "Lift 3", customName: false, state: 3, sections: 1, towers: 3, chairs: 0, chairsRiding: 0, gaps: 1, towersRemoved: 0, lengthM: 520, riseM: 300, horizontalM: 424, alignKnown: false, alignOffsetM: 0, alignYawDeg: 0, capacityPerHour: 0, hasBase: true, hasTop: false, powered: false, counted: false, status: 3, rideTimeS: 0, runsServed: 0, costMonth: 0, billedReduced: false, type: "gondola", seats: 8, speedMps: 6.0, lastRideMin: -1 },
   ];
   const resorts = [
-    { sign: SIGN, kind: 0, name: "Ash Flat", customName: true, runs: 5, rated: 4, flat: 1, green: 2, euGreen: 1, blue: 1, black: 1, doubleBlack: 0, areaM2: 333000, verticalM: 610, verticalApprox: false, lodges: 3, freeLodges: 1, liftRows: 3, liftLengthM: 3140, capacityPerHour: 2400, ratedPerHour: 2400 },
+    { sign: SIGN, kind: 0, name: "Ash Flat", customName: true, runs: 5, rated: 4, flat: 1, green: 2, euGreen: 1, blue: 1, black: 1, doubleBlack: 0, areaM2: 333000, verticalM: 610, verticalApprox: false, lodges: 3, freeLodges: 1, liftRows: 3, liftLengthM: 3140, capacityPerHour: 2400, ratedPerHour: 4200 },
     { sign: SIGN2, kind: 0, name: "Resort 2", customName: false, runs: 0, rated: 0, flat: 0, green: 0, euGreen: 0, blue: 0, black: 0, doubleBlack: 0, areaM2: 0, verticalM: 0, verticalApprox: true, lodges: 0, freeLodges: 0, liftRows: 0, liftLengthM: 0, capacityPerHour: 0, ratedPerHour: 0 },
     // C# always sends the Not linked row last (bindings.ts ResortRow.kind). Run 6 is bound to no sign, so that row counts 1 run
     // and the header selector lists it.
@@ -402,7 +404,7 @@
   // Not counted), Landhaus Dresden (merged, open), the school, two patrol huts (numbered; the second closed for the off-season), the HQ
   // switched off, the depot. The big resort: six lodges (the 64 character name, the not-read-yet lodge switched off), its merged lodge, a
   // school, a hut and a destroyed depot. Not linked: the Botanical Garden (merged, no area) and a patrol hut. Resort 2 has none.
-  const bRow = (sign, building, kind, item, o) => Object.assign({ sign, building, kind, item, number: 0, name: "", state: 0, tier: -1, merge: -1, monthly: 0, jobs: -1, staff: -1, carried: 0 }, o);
+  const bRow = (sign, building, kind, item, o) => Object.assign({ sign, building, kind, item, number: 0, name: "", state: 0, tier: -1, merge: -1, monthly: 0, jobs: -1, staff: -1, carried: 0, units: 0 }, o);
   const bMerged = (m, state) => bRow(m.sign, m.building, 4, "", { name: m.name, state, tier: m.tier, merge: m.state, monthly: m.monthly });
   const buildings = [
     bRow(SIGN, E(401), 0, "lodgeMid", { jobs: 17, staff: 15, carried: 9 }),
@@ -479,7 +481,10 @@
   const SIGNS_NA = ["naGreen", "naBlue", "naBlack", "naDouble", "caution", "slow", "merge", "rope"];
   const SIGNS_EU = ["euGreen", "euBlue", "euRed", "euBlack", "euRoute", "caution", "slow", "merge", "rope"];
   const signTool = (kinds, active) => ({ active: active || "", kinds, costs: kinds.map((k) => (k === "rope" ? 100 : 50)) });
-  const base = { hubOpen: false, contract: 112, skiDay, residentSkiers, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
+  // contract 113: grooming sheds and pump houses. No area has one in the base; the "shed and pump house" scenarios below do.
+  const operations = { needed: true, notice: false, startMonth: 9, open: true, gunSeason: true, groomerBuy: 45000, groomerSell: 22500, groomerUpkeep: 750,
+    pumpBuy: 40000, pumpSell: 20000, pumpUpkeep: 1000, canBuyGroomer: true, canBuyPump: true, areas: [] };
+  const base = { hubOpen: false, contract: 113, operations, skiDay, residentSkiers, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
     resorts: [], resortLive: [], selectedResort: NULL, runs: [], runLive: [], lifts: [], problems: [], city, pisteMap: true, follow: 0, history: [],
     liftLine: { available: true, active: false, state: "PickBase", type: "" }, quickRuns, lodgeParking, lodgeSeats, buildings,
     joinRefused: { trail: { index: 0, version: 0 }, partly: false, why: "", shortM: 0 },
@@ -1408,6 +1413,30 @@
     S["r28 dock: lift tool by its key, no type yet"] = ashWith({ build: buildItems({ built: ["school"] }), liftLine: { available: true, active: true, state: "PickBase", type: "" } });
     S["r28 dock: lift tool by its key, line drawn"] = ashWith({ build: buildItems({ built: ["school"] }), liftLine: { available: true, active: true, state: "Edit", type: "detachable" } });
     S["r28: sign locked"] = ashWith({ build: buildItems({ built: ["school"], locked: ["sign"] }) });
+    // contract 113: two sheds and a pump house (short of a groomer and a pump), both kinds switched off, the season a city from an older
+    // version gets without them (the notice), and an area without either
+    const opsRows = (o) => { const off = o.state === 2, at = buildings.findIndex((r) => r.sign !== SIGN); return buildings.slice(0, at).concat([
+      bRow(SIGN, E(446), 5, "groomingShed", Object.assign({ number: 1, units: 3, monthly: off ? 300 : 3000 }, o)),
+      bRow(SIGN, E(447), 5, "groomingShed", Object.assign({ number: 2, units: 1, monthly: off ? 150 : 1500 }, o)),
+      bRow(SIGN, E(448), 6, "pumpHouse", Object.assign({ units: 2, monthly: off ? 250 : 2500 }, o)),
+    ], buildings.slice(at)); };
+    const opsArea = { sign: SIGN, sheds: 2, shedsOff: 0, groomers: 4, groomCanHa: 24, groomHa: 21.4, trails: 3, missed: 2, pumpHouses: 1, pumpHousesOff: 0, pumps: 2,
+      pumpCanHa: 15, pumpWantHa: 27.4, pumpHa: 15, pumpEachHa: 7.5, airC: -6, order: [E(205), E(201), E(202), E(204)] };
+    const opsLive = (by) => runLive.map((l) => Object.assign({}, l, by[l.entity.index] || {}));
+    const opsShort = opsLive({ 201: { gunWhy: 1, gunPct: 62, groomWhy: 4, groomPct: 45 }, 202: { gunWhy: 7, gunPlace: 1, groomWhy: 3, groomPct: 0 }, 204: { gunWhy: 7, gunPlace: 2 }, 205: { gunWhy: 1, gunPct: 100 } });
+    S["Ash Flat (runs, lifts, problems), shed and pump house"] = ashWith({ buildings: opsRows({}), runLive: opsShort, operations: Object.assign({}, operations, { areas: [opsArea] }) });
+    S["Ash Flat (runs, lifts, problems), shed and pump house, European grading, imperial, °F"] = ashWith({ buildings: opsRows({}), runLive: opsShort, displayUnits: 23, gradeScheme: 1,
+      operations: Object.assign({}, operations, { canBuyGroomer: false, canBuyPump: false, areas: [opsArea] }) });
+    S["Ash Flat (runs, lifts, problems), shed and pump house, off"] = ashWith({ buildings: opsRows({ state: 2 }),
+      runLive: opsLive({ 201: { gunWhy: 9, gunPct: 0, groomWhy: 2, groomPct: 0 }, 202: { gunWhy: 9, groomWhy: 2, groomPct: 0 }, 204: { gunWhy: 9 }, 205: { gunWhy: 9 } }),
+      operations: Object.assign({}, operations, { areas: [Object.assign({}, opsArea, { sheds: 0, shedsOff: 2, groomers: 0, groomCanHa: 0, groomHa: 0, trails: 0, missed: 5, pumpHouses: 0, pumpHousesOff: 1, pumps: 0, pumpCanHa: 0, pumpHa: 0, pumpEachHa: 0, airC: 0 })] }) });
+    S["Ash Flat (runs, lifts, problems), shed and pump house, season without them"] = ashWith({ buildings: opsRows({}),
+      operations: Object.assign({}, operations, { needed: false, notice: true, areas: [Object.assign({}, opsArea, { groomHa: 0, missed: 0, pumpHa: 0, pumpWantHa: 0, pumpEachHa: 0, airC: 0 })] }) });
+    S["Ash Flat (runs, lifts, problems), shed and pump house, summer"] = ashWith({ buildings: opsRows({}),
+      runLive: opsLive({ 201: { gunWhy: 4, gunPct: 0 }, 202: { gunWhy: 4 }, 204: { gunWhy: 4 } }),
+      operations: Object.assign({}, operations, { open: false, gunSeason: false, areas: [Object.assign({}, opsArea, { groomHa: 0, trails: 0, missed: 0, pumpHa: 0, pumpWantHa: 0, pumpEachHa: 3, airC: 14 })] }) });
+    S["Ash Flat (runs, lifts, problems), no shed, no pump house"] = ashWith({
+      runLive: opsLive({ 201: { gunWhy: 8, gunPct: 0, groomWhy: 1, groomPct: 0 }, 202: { gunWhy: 8, groomWhy: 1, groomPct: 0 }, 205: { gunWhy: 8 } }) });
     // An unbound key has no hint (the trail tool with every key unbound: the mouse hints stay)
     S["r25 dock: trail, keys unbound"] = ashWith({ build: onTile("runGroomed"), drawRun: dr({}),
       keyHints: { trail: "", liftLine: "", build: "", glade: "", gladeDensity: "", gladeTarget: "", planner: "", slope: "" } });

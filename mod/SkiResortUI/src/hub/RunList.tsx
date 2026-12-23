@@ -11,7 +11,7 @@ import { memo } from "react";
 import { Unit } from "cs2/l10n";
 import { Button } from "cs2/ui";
 import { FOCUS_DISABLED } from "cs2/input";
-import { OPEN_STATE, RUN_END, RUN_GUN_WHY, RUN_HAZARD, RUN_KIND, RUN_SNOW_GAP, TRAIL_KIND, gradeScheme$, hubTriggers } from "../bindings";
+import { OPEN_STATE, RUN_END, RUN_GROOM_WHY, RUN_GUN_WHY, RUN_HAZARD, RUN_KIND, RUN_SNOW_GAP, TRAIL_KIND, gradeScheme$, hubTriggers } from "../bindings";
 import type { RunLive, RunRow } from "../bindings";
 import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
@@ -54,6 +54,34 @@ export interface RunLineProps {
   onRenameClose: () => void;
 }
 
+/** What a trail's snow guns do now, or why they make no snow. null = it has none, or nothing is known. */
+export function gunLineOf(live: RunLive, t: Translate): string | JSX.Element | null {
+  switch (live.gunWhy) {
+    case RUN_GUN_WHY.Making:
+      return live.gunPct > 0 && live.gunPct < 100 ? <LocText key="gp" entry={HUB_FMT.runGunsPart} args={{ PCT: numArg(live.gunPct, Unit.Percentage) }} /> : t(HUB_LOC.runGunsMaking);
+    case RUN_GUN_WHY.DepthReached: return t(HUB_LOC.runGunsDepth);
+    case RUN_GUN_WHY.TooWarm: return t(HUB_LOC.runGunsWarm);
+    case RUN_GUN_WHY.OutOfSeason: return t(HUB_LOC.runGunsSeason);
+    case RUN_GUN_WHY.Waiting: return t(HUB_LOC.runGunsWaiting);
+    case RUN_GUN_WHY.Held: return t(HUB_LOC.runGunsHeld);
+    case RUN_GUN_WHY.NoPump: return <LocText key="gn" entry={HUB_FMT.runGunsNoPump} args={{ N: numArg(live.gunPlace, Unit.Integer) }} />;
+    case RUN_GUN_WHY.NoPumpHouse: return t(HUB_LOC.runGunsNoHouse);
+    case RUN_GUN_WHY.PumpHouseOff: return t(HUB_LOC.runGunsHouseOff);
+    default: return null;
+  }
+}
+
+/** Why a groomed trail is not groomed, or not all of it. null = it is, or nothing limits it. */
+export function groomLineOf(live: RunLive, t: Translate): string | JSX.Element | null {
+  switch (live.groomWhy) {
+    case RUN_GROOM_WHY.NoShed: return t(HUB_LOC.runGroomNoShed);
+    case RUN_GROOM_WHY.ShedOff: return t(HUB_LOC.runGroomShedOff);
+    case RUN_GROOM_WHY.NoGroomer: return t(HUB_LOC.runGroomNoGroomer);
+    case RUN_GROOM_WHY.Partly: return <LocText key="gr" entry={HUB_FMT.runGroomPart} args={{ PCT: numArg(live.groomPct, Unit.Percentage) }} />;
+    default: return null;
+  }
+}
+
 /** A trail's state and problem lines (the row's tooltip and the picked trail's detail read the same lines). */
 interface TrailState {
   open: string | JSX.Element | null;
@@ -76,7 +104,7 @@ function trailState(row: RunRow, live: RunLive | undefined, gating: boolean, t: 
         : live.openState === 0 ? t(HUB_LOC.runOpenEstClosed) : null;
   } else if (live && live.snowPct >= 0) {
     // The share is counted at the run's bar: the open bar while closed, the keep bar once open (RunSnowRules.MeasuredShare), each
-    // the trail's own (snowBarsCm: 50 / 16 cm without snow guns, 91 / 30 cm with them and on a 1.0.x run area). A patchy run can be
+    // the trail's own (snowBarsCm: 50 / 16 cm for a trail, 91 / 30 cm for a 1.0.x run area). A patchy run can be
     // either (opening or closing), so its line names no depth. An open trail reads "Open · 100 %".
     const PCT = numArg(live.snowPct, Unit.Percentage);
     const bars = snowBarsCm(row);
@@ -113,13 +141,7 @@ function trailState(row: RunRow, live: RunLive | undefined, gating: boolean, t: 
       ? <LocText key="d" entry={HUB_FMT.snowDepthIn} args={{ DEPTH: numArg(depthValue(live.snowDepthCm, true), Unit.Integer) }} />
       : <LocText key="d" entry={HUB_FMT.snowDepth} args={{ DEPTH: numArg(live.snowDepthCm, Unit.Integer) }} />)
     : null;
-  const gunWhy = live ? live.gunWhy : RUN_GUN_WHY.None;
-  const gunLine = gunWhy === RUN_GUN_WHY.Making ? t(HUB_LOC.runGunsMaking)
-    : gunWhy === RUN_GUN_WHY.DepthReached ? t(HUB_LOC.runGunsDepth)
-      : gunWhy === RUN_GUN_WHY.TooWarm ? t(HUB_LOC.runGunsWarm)
-        : gunWhy === RUN_GUN_WHY.OutOfSeason ? t(HUB_LOC.runGunsSeason)
-          : gunWhy === RUN_GUN_WHY.Waiting ? t(HUB_LOC.runGunsWaiting)
-            : gunWhy === RUN_GUN_WHY.Held ? t(HUB_LOC.runGunsHeld) : null;
+  const gunLine = live ? gunLineOf(live, t) : null;
   // Why a trail takes no skiers for a hazard now, and its own danger word while it is Moderate or worse
   const hz = live ? live.hazard : RUN_HAZARD.None;
   const until = live ? clockText(live.hazardUntilMin, twelve) : null;
@@ -142,6 +164,7 @@ function trailState(row: RunRow, live: RunLive | undefined, gating: boolean, t: 
       thinLine,
       icyLine,
       gunLine,
+      live ? groomLineOf(live, t) : null,
       // A served run whose end reaches no lift (directly, by a run-out or through other runs) sends its skiers home there
       row.served && !!live && live.runEnd === RUN_END.Nowhere && t(HUB_LOC.runEndNowhere),
       // The lever line alone. A natural trail counts less (SkiResortScore.TypeFactorOf: natural green 0.5, blue 0.75); groomed

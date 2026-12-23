@@ -17,7 +17,7 @@ import type { Translate } from "../l10n";
 import {
   bonusCapped, bonusParts, efficiencyAtFloor, factorRowsOf, gainShown, multiplierPct, scoreLabelCells, scoreTickRow, receiptMaxed, hotelShown, touristSpendingDrawn, hectares, liftsMissing, liftsSightseeing, liveOf, mountainFacts, lodgeBaseLabelKey, lodgeExtraShort, receiptPartsVariant, resultVariant, runsMissing, schoolBuiltOf,
   closedWhy, convertWaiting, liftsSeasonKey, lodgesClosedKey, schoolFlagOf, schoolMissingOf, schoolState, scoreBarParts, varietyClosed, varietyMissing, verticalShort,
-  PATROL_HUT_HA, PATROL_RADIUS_M, patrolShown, diminishingPct,
+  PATROL_HUT_HA, PATROL_RADIUS_M, patrolShown, diminishingPct, todaySummer,
 } from "./hubRules";
 import type { VarietyNeed } from "./hubRules";
 import { IconText, MissingLine } from "./iconText";
@@ -31,6 +31,7 @@ import { currentResort, liftsOf, resortEntries, runsOf } from "./resortData";
 import { Fold } from "./fit";
 import { syncCardOpen$ } from "./hubState";
 import { SyncCard, SyncLine } from "./SyncCard";
+import { CapacityLine } from "./LiftTable";
 import styles from "./hub.module.scss";
 
 const DASH = "–";
@@ -142,7 +143,6 @@ function MountainSection({ row, live, city, unrateable, areaRuns, areaLifts, t, 
   const vertical = row.verticalM >= 0
     ? <><span className={styles.valueLead}>{t(HUB_LOC.mountainVerticalLabel)}</span><Num value={row.verticalM} unit={Unit.Height} /></> : DASH;
   const f = mountainFacts(areaRuns, areaLifts, LIFT_TYPE_IDS);
-  const cap = Number.isFinite(row.ratedPerHour) && row.ratedPerHour >= 0 ? Math.round(row.ratedPerHour) : -1;   // the trail map's and the poster's number
   const patrolPct = patrolShown(live);   // -1 = the Mountain hazards switch is off
   const rows = (
     <>
@@ -170,11 +170,7 @@ function MountainSection({ row, live, city, unrateable, areaRuns, areaLifts, t, 
         tip={<TipLines lines={[t(HUB_LOC.mountainTipLifts),
           ...f.liftsByType.map((x) => ({ label: t(LIFT_TYPE[x.type]), value: <Num value={x.count} unit={Unit.Integer} /> }))]} />}
       />
-      <InfoLine
-        label={t(HUB_LOC.mountainCapacity)}
-        value={cap >= 0 ? <LocText entry={HUB_FMT.capacityValue} args={{ CAP: numArg(cap, Unit.Integer) }} /> : DASH}
-        tip={t(HUB_LOC.mountainTipCapacity)}
-      />
+      <CapacityLine row={row} lifts={areaLifts} summer={todaySummer(live)} t={t} />
       <InfoLine
         label={t(HUB_LOC.mountainSnowmaking)}
         value={f.snowmakingPct >= 0 ? <Num value={f.snowmakingPct} unit={Unit.Percentage} /> : DASH}

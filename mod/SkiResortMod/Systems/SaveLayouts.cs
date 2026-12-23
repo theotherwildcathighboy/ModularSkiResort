@@ -181,6 +181,14 @@ namespace SkiResortMod.Systems
             // Spare rule: SkiTrailSlide.Until and As. Row order: after SkiOperationsGrace.
             new Layout("SkiTrailSlide", "TrailSlide", KindComponent,
                 new LayoutVersion(1, 27, "m_Size:u8 m_Flags:u8 m_ReleaseXCm:i32 m_ReleaseZCm:i32 m_LengthCm:i32 m_HalfWidthCm:i32 m_UntilFrame:i32 m_Spare:i32")),
+            // 1.2 (operations): a gun trail's place in the player's snowmaking order, on the trail entity, a NEW type. Absent = not ordered:
+            // after every ordered trail. Spare rule: SkiSnowOrder.WithRank.
+            new Layout("SkiSnowOrder", "SnowOrder", KindComponent,
+                new LayoutVersion(1, 9, "m_Rank:i32 m_Spare:i32")),
+            // 1.2 (hub notices): the notices the player closed for good, on the CITY entity, a NEW type. Absent = none. m_Flags bit 0 = the
+            // free season of the operations buildings; the other bits reserved. Spare rule: SkiNoticesClosed.With.
+            new Layout("SkiNoticesClosed", "NoticesClosed", KindComponent,
+                new LayoutVersion(1, 9, "m_Flags:i32 m_Spare:i32")),
         };
         // FROZEN-END
 

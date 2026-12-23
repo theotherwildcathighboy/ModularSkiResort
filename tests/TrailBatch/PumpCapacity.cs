@@ -59,6 +59,36 @@ namespace TrailBatch
             Check(front && part && none && rising && Near(fed, 60000f, 1f) && Near(last, 150000f, 1f), "TB-PU3",
                 $"one pump feeds {fed / 1e4f:F0} ha from the front of the queue, {fedCold / 1e4f:F1} when colder; none feeds nothing");
 
+            // TB-PU6, the player's order: a moved trail keeps its place, trails under the bar still go first, a new trail goes to the end;
+            // one place at a time, not past the ends; the places in the line of the trails that wait
+            var line = new List<PumpTrail> { Pt(1, 2f, 1, under: false), Pt(2, 2f, 4, under: false), Pt(3, 2f, 2), Pt(4, 2f, 3, under: false) };
+            int[] Ids(int[] at) => at.Select(i => line[i].Id).ToArray();
+            void Rank(int[] order)
+            {
+                for (int k = 0; k < order.Length; k++)
+                {
+                    PumpTrail t = line[order[k]];
+                    t.Rank = k + 1;
+                    line[order[k]] = t;
+                }
+            }
+            int[] seen = SnowCapacityRules.OrderOf(line);
+            bool byDefault = Ids(seen).SequenceEqual(new[] { 1, 3, 4, 2 });
+            bool moved = SnowCapacityRules.Move(seen, 1, true) && Ids(seen).SequenceEqual(new[] { 1, 3, 2, 4 });
+            bool ends = !SnowCapacityRules.Move(seen, 0, true) && !SnowCapacityRules.Move(seen, 3, false) && !SnowCapacityRules.Move(seen, 9, true) && Ids(seen).SequenceEqual(new[] { 1, 3, 2, 4 });
+            Rank(seen);
+            bool kept = Ids(SnowCapacityRules.OrderOf(line)).SequenceEqual(new[] { 1, 3, 2, 4 });
+            bool barFirst = Ids(SnowCapacityRules.QueueOf(line)).SequenceEqual(new[] { 3, 1, 2, 4 });
+            line.Add(Pt(5, 1f, 1, under: false));
+            bool newLast = Ids(SnowCapacityRules.OrderOf(line)).SequenceEqual(new[] { 1, 3, 2, 4, 5 });
+            var got = new float[5];
+            var place = new int[5];
+            SnowCapacityRules.Assign(line, 30000f, got);   // trail 3 whole, half of trail 1
+            SnowCapacityRules.Waiting(line, got, place);
+            bool waits = place.SequenceEqual(new[] { 0, 1, 0, 2, 3 });
+            Check(byDefault && moved && ends && kept && barFirst && newLast && waits, "TB-PU6",
+                $"default {byDefault}, moved {moved}, ends {ends}, kept {kept}, under the bar first {barFirst}, new last {newLast}, waiting {string.Join(" ", place)}");
+
             CoverageLook[] look = SnowCapacityRules.Look(q, 1, 0);
             CoverageLook L(int id) => look[q.FindIndex(t => t.Id == id)];
             bool placing = L(8) == CoverageLook.Covered && L(1) == CoverageLook.Covered && L(4) == CoverageLook.Covered && L(5) == CoverageLook.ByFirst && L(3) == CoverageLook.ByFirst && L(2) == CoverageLook.ByAll;

@@ -45,6 +45,8 @@
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiGroomingShed.cs" Link="SkiGroomingShed.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiPumpHouse.cs" Link="SkiPumpHouse.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiOperationsGrace.cs" Link="SkiOperationsGrace.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiSnowOrder.cs" Link="SkiSnowOrder.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiNoticesClosed.cs" Link="SkiNoticesClosed.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiTrailFeature.cs" Link="SkiTrailFeature.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiMapArea.cs" Link="SkiMapArea.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\PanoramaAreaEdits.cs" Link="PanoramaAreaEdits.cs" />

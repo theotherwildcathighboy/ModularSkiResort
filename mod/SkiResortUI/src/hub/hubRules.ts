@@ -378,20 +378,18 @@ export function closedRuns(row: ResortRow, live: ResortLive): number {
  *  sixths, so the rounded percent never straddles the mark. */
 export const POWDER_MARK_PCT = 50;
 
-/** The run snow bars in cm: a closed run opens at SNOW_OPEN_CM (RunSnowRules.SkiableDepthM), an open run stays open on SNOW_KEEP_CM
+/** The snow bars of a 1.0.x run area in cm: a closed run opens at SNOW_OPEN_CM (RunSnowRules.SkiableDepthM), an open run stays open on SNOW_KEEP_CM
  *  (RunSnowRules.KeepDepthM). The run tooltip's {OPEN} / {KEEP}. test-hub-rules T29.5 ties both to the C# constants. */
 export const SNOW_OPEN_CM = 91;
 export const SNOW_KEEP_CM = 30;
-/** The bars of a trail without snow guns (RunSnowRules.NaturalSkiableDepthM / NaturalKeepDepthM): a natural trail, a bowl, a groomed
- *  trail or a cat track with its snowmaking off. test-hub-rules T29.5 ties both to the C# constants. */
+/** The bars of every trail, with or without snow guns (RunSnowRules.NaturalSkiableDepthM / NaturalKeepDepthM). test-hub-rules T29.5 ties both to the C# constants. */
 export const SNOW_OPEN_NATURAL_CM = 50;
 export const SNOW_KEEP_NATURAL_CM = 16;
 
-/** A row's snow bars in cm (RunSnowRules.TrailOpenBarM / TrailKeepBarM): a trail (trailKind above 0) without snowmaking (gunSpacingM
- *  0 = off, -1 = it carries none; the density option never makes an on spacing 0) reads the natural bars; a gun trail and a 1.0.x run
- *  area (trailKind 0: its own rules on the map's depth as fallen) read SNOW_OPEN_CM / SNOW_KEEP_CM. */
-export function snowBarsCm(row: { trailKind: number; gunSpacingM: number }): { open: number; keep: number } {
-  return row.trailKind > 0 && !(row.gunSpacingM > 0)
+/** A row's snow bars in cm (RunSnowRules.TrailOpenBarM / TrailKeepBarM): one pair for every trail (trailKind above 0); a 1.0.x run area
+ *  (trailKind 0: its own rules on the map's depth as fallen) reads SNOW_OPEN_CM / SNOW_KEEP_CM. */
+export function snowBarsCm(row: { trailKind: number }): { open: number; keep: number } {
+  return row.trailKind > 0
     ? { open: SNOW_OPEN_NATURAL_CM, keep: SNOW_KEEP_NATURAL_CM }
     : { open: SNOW_OPEN_CM, keep: SNOW_KEEP_CM };
 }
@@ -2969,7 +2967,8 @@ export function liftsCapacitySum(lifts: readonly LiftRow[]): number {
 }
 
 /** The capacity the Lifts view shows for one area: the C# area sum (ResortRow.capacityPerHour, -1 = none) when the row is there, else the
- *  rows' own sum. The Overview, the trail map and the poster show the mountain's rated sum (ResortRow.ratedPerHour) instead. */
+ *  rows' own sum. The Overview's Mountain facts show the same number. The trail map and the poster show the mountain's rated sum
+ *  (ResortRow.ratedPerHour): a print does not follow the hour. */
 export function areaCapacityShown(areaSum: number | null | undefined, lifts: readonly LiftRow[]): number {
   if (typeof areaSum === "number" && Number.isFinite(areaSum)) return areaSum >= 0 ? Math.round(areaSum) : -1;
   return liftsCapacitySum(lifts);

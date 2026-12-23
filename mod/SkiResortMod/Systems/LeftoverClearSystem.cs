@@ -53,13 +53,15 @@ namespace SkiResortMod.Systems
                     ComponentType.ReadOnly<SkiPumpHouse>(),
                     ComponentType.ReadOnly<SkiOperationsGrace>(),
                     ComponentType.ReadOnly<SkiTrailSlide>(),
+                    ComponentType.ReadOnly<SkiSnowOrder>(),
+                    ComponentType.ReadOnly<SkiNoticesClosed>(),
                 },
                 None = new[]
                 {
                     ComponentType.ReadOnly<PrefabRef>(),
                     ComponentType.ReadOnly<PrefabData>(),
                     ComponentType.ReadOnly<SkiTrail>(),
-                    ComponentType.ReadOnly<Game.City.City>(),   // SkiOperationsGrace stands on it, and it has no PrefabRef
+                    ComponentType.ReadOnly<Game.City.City>(),   // SkiOperationsGrace and SkiNoticesClosed stand on it, and it has no PrefabRef
                 },
                 Options = EntityQueryOptions.IncludeDisabledEntities,
             };

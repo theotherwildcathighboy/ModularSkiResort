@@ -989,6 +989,9 @@ namespace SkiResortMod.Systems
         internal int OpenSeasonKey =>
             m_TimeSystem == null ? 0 : SnowGunPlumeRules.OpenSeasonKey(m_TimeSystem.year, m_TimeSystem.normalizedDate, m_GunWinterStart);
 
+        /// <summary>The month (0..11) an open season begins in on this climate. Read after OpenSeasonForTrails.</summary>
+        internal int OpenSeasonStartMonth => SnowGunPlumeRules.OpenSeasonStartMonth(m_GunWinterStart);
+
         internal bool GunSeasonForTrails
         {
             get

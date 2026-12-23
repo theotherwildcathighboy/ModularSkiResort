@@ -1,14 +1,14 @@
 // BuildingRowRules - the hub's `buildings` rows: one row per building of a
 // ski area, own and merged, for the Buildings view. Read-only: nothing here is saved.
 //   * Kinds: our own lodges (5 tiers), the ski school, patrol huts and HQs, the bus depot (each a top-level building the attraction model links
-//     to a sign, SchoolLinkRules.Kind*), and merged city buildings (SkiMergedLodge, MergeRules.State).
+//     to a sign, SchoolLinkRules.Kind*), merged city buildings (SkiMergedLodge, MergeRules.State), grooming sheds and pump houses.
 //   * State: one word per row. Own buildings: Destroyed, Open (switched on), Closed (the resort closed it for the off-season,
 //     OffSeasonStaffSystem.IsClosedByResort) or Off (the player deactivated it). Merged: Counted reads Open; Inactive reads Closed or Off as an
 //     own building; Destroyed reads Destroyed; every other MergeRules.State reads NotCounted (the row's `merge` names why).
-//   * Number: our lodges keep LodgeNumberSystem's saved number. A school, patrol or depot row is numbered here by entity order among the rows
+//   * Number: our lodges keep LodgeNumberSystem's saved number. A row of any other own kind is numbered here by entity order among the rows
 //     of its area with the same item, while there are two or more (not saved: it may change after a load). Merged rows have none (they have names).
-//   * Order: the area's place in the snapshot (Not linked last), then own lodges, merged lodges, school, patrol, depot; by entity inside a kind,
-//     merged ones by name (as the old mergedLodges fold).
+//   * Order: the area's place in the snapshot (Not linked last), then own lodges, merged lodges, school, patrol, depot, shed, pump house; by
+//     entity inside a kind, merged ones by name (as the old mergedLodges fold).
 //   * Writer: one TypeBegin name, every field on every row of every kind (the Gameface one-shape rule, PIPELINE). The entity
 //     writer is a delegate (UnityWriters.Write in the mod), so tests/BindingBatch runs the writer headless.
 // Pure on purpose (System, System.Collections.Generic, IJsonWriter): tests/BindingBatch links this file.
@@ -20,7 +20,7 @@ using Colossal.UI.Binding;
 namespace SkiResortMod.Systems
 {
     /// <summary>bindings.ts BUILDING_KIND (gate R17). APPEND ONLY.</summary>
-    public enum BuildingKind : byte { Lodge = 0, School = 1, Patrol = 2, Depot = 3, Merged = 4 }
+    public enum BuildingKind : byte { Lodge = 0, School = 1, Patrol = 2, Depot = 3, Merged = 4, GroomingShed = 5, PumpHouse = 6 }
 
     /// <summary>bindings.ts BUILDING_STATE (gate R17). APPEND ONLY.</summary>
     public enum BuildingState : byte { Open = 0, Closed = 1, Off = 2, Destroyed = 3, NotCounted = 4 }
@@ -39,16 +39,17 @@ namespace SkiResortMod.Systems
             public BuildingState State;
             public int Tier;         // merged: its tier (0..4, MERGE_TIER_ITEM); own: -1
             public int Merge;        // merged: MergeRules.State; own: -1
-            public int Monthly;      // merged: the monthly fee while billed, else 0; own: 0
+            public int Monthly;      // merged: the monthly fee while billed, else 0; a shed or pump house: its upkeep with its bought units; other own: 0
             public int Jobs;         // own: its workplaces now, what it carries for the ski area included; -1 = none of its own (or merged)
             public int Staff;        // the people employed there, -1 = no workplaces or not known
             public int Carried;      // of Jobs, the ones it carries for the ski area (MountainJobsSystem.CarriedBy)
+            public int Units;        // a shed's groomers, a pump house's pumps; 0 for the other kinds
             public int Rank;         // the area's index in the snapshot's sign order; Not linked = int.MaxValue (not written)
 
             public bool SameAs(in Row o) =>
                 Sign.Equals(o.Sign) && Building.Equals(o.Building) && Kind == o.Kind && string.Equals(Item, o.Item, StringComparison.Ordinal) &&
                 Number == o.Number && string.Equals(Name, o.Name, StringComparison.Ordinal) && State == o.State && Tier == o.Tier &&
-                Merge == o.Merge && Monthly == o.Monthly && Jobs == o.Jobs && Staff == o.Staff && Carried == o.Carried && Rank == o.Rank;
+                Merge == o.Merge && Monthly == o.Monthly && Jobs == o.Jobs && Staff == o.Staff && Carried == o.Carried && Units == o.Units && Rank == o.Rank;
         }
 
         /// <summary>An own building's state. No Building component (hasData false) reads Off: it runs nothing.</summary>
@@ -73,7 +74,7 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>The order of a kind in the list: own lodges, merged lodges, school, patrol, depot.</summary>
+        /// <summary>The order of a kind in the list: own lodges, merged lodges, school, patrol, depot, grooming shed, pump house.</summary>
         public static int KindOrder(BuildingKind kind)
         {
             switch (kind)
@@ -82,6 +83,8 @@ namespace SkiResortMod.Systems
                 case BuildingKind.Merged: return 1;
                 case BuildingKind.School: return 2;
                 case BuildingKind.Patrol: return 3;
+                case BuildingKind.GroomingShed: return 5;
+                case BuildingKind.PumpHouse: return 6;
                 default: return 4;
             }
         }
@@ -105,7 +108,7 @@ namespace SkiResortMod.Systems
             return a.Building.CompareTo(b.Building);
         }
 
-        /// <summary>Numbers the school, patrol and depot rows (Number 1..n by entity order per area and item while there are two or more,
+        /// <summary>Numbers the rows of every own kind but the lodges (Number 1..n by entity order per area and item while there are two or more,
         /// else 0). Lodge numbers (saved) and merged rows are left as they are. Call after sorting.</summary>
         public static void NumberServices(List<Row> rows)
         {
@@ -129,7 +132,7 @@ namespace SkiResortMod.Systems
             }
         }
 
-        private static bool Numbered(BuildingKind kind) => kind == BuildingKind.School || kind == BuildingKind.Patrol || kind == BuildingKind.Depot;
+        private static bool Numbered(BuildingKind kind) => kind != BuildingKind.Lodge && kind != BuildingKind.Merged;
 
         /// <summary>`buildings` (bindings.ts BuildingRow): every field on every row.</summary>
         public static void Write(IJsonWriter writer, List<Row> rows, Action<IJsonWriter, EntityRef> entity)
@@ -165,6 +168,8 @@ namespace SkiResortMod.Systems
                 writer.Write(r.Staff);
                 writer.PropertyName("carried");
                 writer.Write(r.Carried);
+                writer.PropertyName("units");
+                writer.Write(r.Units);
                 writer.TypeEnd();
             }
             writer.ArrayEnd();

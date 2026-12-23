@@ -233,6 +233,8 @@ namespace SkiResortMod.Systems
         public float ValueNow; public int CostMonth;
         public int SnowDepthCm; // mean depth, cm. -1 not measured
         public int GunWhy;
+        public int GunPct, GunPlace;       // the part of its guns that has water while they make snow (0 else); its place among the trails that wait for a pump (0 = none)
+        public int GroomWhy, GroomPct;     // RunGroomWhy, and the part of it a groomer gets to on its nights
         public int SnowGap;     // RunSnowGap (0 none, 1 bottom, 2 partway), only while the band rule keeps the run from opening
         public int ThinM, ThinCount, IcyM;   // a trail's snow marks (TrailMapRules.SnowMarks), 0 for a run area
         // The hazard reason (HazardReason 0 none, 1 control, 2 danger, 3 debris), the clock minute 0..1439 it ends (-1 none or
@@ -453,6 +455,8 @@ namespace SkiResortMod.Systems
         private SkiGuestCounterSystem m_GuestCounter;
         private SkiLiftChargeSystem m_LiftCharge;
         private SkiBusChargeSystem m_BusCharge;
+        private SkiOperationsSystem m_Operations;
+        private readonly List<SkiOperationsSystem.UnitAnswer> m_OpsUnits = new List<SkiOperationsSystem.UnitAnswer>(4);
         private SkiMergeSystem m_Merge;                    // the merged buildings' monthly fee (BuildingsCost)
         private LeisureDistrictCheckSystem m_DistrictCheck;   // the hub note
         private ResortTourismBonusSystem m_Bonus;   // the bonus parts and the tourist day mean
@@ -811,6 +815,7 @@ namespace SkiResortMod.Systems
             m_LiftCharge = World.GetOrCreateSystemManaged<SkiLiftChargeSystem>();
             m_BusCharge = World.GetOrCreateSystemManaged<SkiBusChargeSystem>();
             m_Merge = World.GetOrCreateSystemManaged<SkiMergeSystem>();
+            m_Operations = World.GetOrCreateSystemManaged<SkiOperationsSystem>();
             m_Bonus = World.GetOrCreateSystemManaged<ResortTourismBonusSystem>();
             m_DistrictCheck = World.GetOrCreateSystemManaged<LeisureDistrictCheckSystem>();
             m_LiftTicket = World.GetOrCreateSystemManaged<SkiLiftTicketSystem>();
@@ -2407,6 +2412,14 @@ namespace SkiResortMod.Systems
                 if (member && openNow >= 1.0 && trailKind > 0 && !HazardRules.TakesSkiers(trailFlags, SkiHazardSystem.Live, (HazardReason)hazard))
                     m_Work[resort].RunsClosed++;
                 Part(m_RunPartTicks, RunPartHazard, ref tp);
+                TrailSnowModel gunModel = TrailSnow?.ModelOf(row.Entity);   // a trail reads its own snow model, not the polygon runs' gun state
+                RunGunWhy trailGunWhy = RunGunWhy.None;
+                RunGroomWhy groomWhy = RunGroomWhy.None;
+                int gunPct = 0, gunPlace = 0, groomPct = 100;
+                if (gunModel != null)
+                    trailGunWhy = TrailGunWhyOf(row.Entity, gunModel, bound && (catTrack ? trackGunsOn : row.Features.Snowmaking), out gunPct, out gunPlace);
+                if (bound && !catTrack)
+                    groomWhy = m_Operations.GroomWhyOf(row.Entity, out groomPct);
                 m_RunLiveNext.Add(new RunLiveStats
                 {
                     Entity = row.Entity,
@@ -2424,11 +2437,15 @@ namespace SkiResortMod.Systems
                     ThinM = thinM,
                     ThinCount = thinCount,
                     IcyM = icyM,
-                    GunWhy = TrailSnow?.ModelOf(row.Entity) is TrailSnowModel gunModel   // a trail reads its own snow model, not the polygon runs' gun state
-                        ? (int)TrailGunWhyOf(gunModel, bound && (catTrack ? trackGunsOn : row.Features.Snowmaking))
+                    GunWhy = gunModel != null
+                        ? (int)trailGunWhy
                         : catTrack   // a track set to Off is not a gun run: no gun line
                             ? (int)TrackGunWhyOf(row, bound && trackGunsOn)
                             : (int)GunWhyOf(row.Entity, bound && row.Features.Snowmaking),
+                    GunPct = gunPct,
+                    GunPlace = gunPlace,
+                    GroomWhy = (int)groomWhy,
+                    GroomPct = groomPct,
                 });
                 m_RunTops.Add(row.NodeTopPos);
                 if (!m_FrozenTrails.IsFrozenArea(row.Entity))
@@ -2442,10 +2459,15 @@ namespace SkiResortMod.Systems
 
         /// <summary>A trail's snow-gun line (HubRules.TrailGunWhyOf) from its snow model. The polygon runs' per-run gun state is never filled
         /// for a trail, so reading it left the line on Waiting for good.</summary>
-        private RunGunWhy TrailGunWhyOf(TrailSnowModel model, bool gunRun)
+        private RunGunWhy TrailGunWhyOf(Entity trail, TrailSnowModel model, bool gunRun, out int pct, out int place)
         {
-            return HubRules.TrailGunWhyOf(gunRun, m_SnowLine.IsSnowGatingEnabled(), TrailSnow.GunSeason, model.NaturalKnown,
-                                          TrailSnowRules.AnyMaking(model), model.ColdAreaM2 > 0f);
+            PumpSupply pumps = m_Operations.PumpSupplyOf(trail, model, out place);
+            RunGunWhy why = HubRules.TrailGunWhyOf(gunRun, m_SnowLine.IsSnowGatingEnabled(), TrailSnow.GunSeason, model.NaturalKnown,
+                                                   TrailSnowRules.AnyMaking(model), model.ColdAreaM2 > 0f, pumps);
+            if (why != RunGunWhy.NoPump)
+                place = 0;
+            pct = why == RunGunWhy.Making ? math.clamp((int)math.round(model.GunShare * 100f), 1, 100) : 0;
+            return why;
         }
 
         /// <summary>A cat track's snow-gun line. While the injection runs: its pack model (HubRules.TrackGunWhyOf: making, base reached or
@@ -3006,6 +3028,7 @@ namespace SkiResortMod.Systems
 
             // Upkeep inputs (CityServiceBudgetSystem.cs:392-421), fetched once per rebuild.
             bool upkeepReady = PrepareUpkeep(out EconomyParameterData economy, out ResourcePrefabs resourcePrefabs);
+            m_Operations.Units(m_OpsUnits);
 
             // The game's TouristIncome statistic, once per rebuild (GetStatisticValue completes the statistics writers, a short sync). Read
             // under Tourism Overhaul too: TO replaces the spawn and the target, but its tourists still start in HouseholdInitializeSystem
@@ -3467,6 +3490,18 @@ namespace SkiResortMod.Systems
                     }
                     // The merged buildings counted in this area add their monthly merge fee (SkiMergeSystem bills it, not the city budget).
                     buildingsF += MergedFeesOf(sign);
+                    // The grooming sheds and pump houses near this sign: the game bills the building, SkiOperationsSystem the bought units.
+                    foreach (SkiOperationsSystem.UnitAnswer unit in m_OpsUnits)
+                    {
+                        if (unit.Gate != sign || unit.Destroyed || !EntityManager.TryGetComponent(unit.Building, out PrefabRef unitRef))
+                            continue;
+                        if (BuildingCostSplit(unit.Building, unitRef.m_Prefab, economy, resourcePrefabs, out float unitB, out float unitW))
+                        {
+                            buildingsF += unitB;
+                            wagesF += unitW;
+                        }
+                        buildingsF += OperationsPrices.UnitUpkeep(unit.Shed, unit.Count, unit.On);
+                    }
                 }
                 live.BuildingsMonth = buildingsF >= 0f ? RoundToInt(buildingsF) : -1;
                 live.WagesMonth = wagesF >= 0f ? RoundToInt(wagesF) : -1;
@@ -4521,7 +4556,8 @@ namespace SkiResortMod.Systems
                 h = MixF(h, r.ValueNow);
                 h = Mix(h, (uint)r.CostMonth);
                 h = Mix(h, (uint)r.SnowDepthCm);
-                h = Mix(h, (uint)r.GunWhy);
+                h = Mix(h, (uint)(r.GunWhy | (r.GunPct << 8) | (r.GunPlace << 16)));
+                h = Mix(h, (uint)(r.GroomWhy | (r.GroomPct << 8)));
                 h = Mix(h, (uint)r.SnowGap);
                 h = Mix(h, (uint)r.ThinM);
                 h = Mix(h, (uint)r.ThinCount);

@@ -41,6 +41,8 @@
     <!-- r31 (contract 95): the lift tool's shown type (liftLine.type). -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\LiftLineTypeRule.cs" Link="LiftLineTypeRule.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\BuildingRowRules.cs" Link="BuildingRowRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\OperationsRowRules.cs" Link="OperationsRowRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\OperationsPrices.cs" Link="OperationsPrices.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\MergeRules.cs" Link="MergeRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiCatalog.cs" Link="SkiCatalog.cs" />
   </ItemGroup>
