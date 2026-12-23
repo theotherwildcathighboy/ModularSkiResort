@@ -36,7 +36,7 @@ ResortBatch SH-10: HostOffset cases, the Mod.cs anchor, the six LocaleEN keys wi
 
 ## Open
 
-- A shed cannot follow the road onto its bridge: its earth wedge would hang in the air. It needs a deck piece (docs/research/1.2/R287.md).
-  Until then the line only states the gap.
+- A shed follows a road onto its bridge with the deck piece (EngineNotes/SnowShedSystem.md). The pack needs that piece first. Until then the
+  line only states the gap.
 - The Replace mode (a flip) shows Temp shed edges too, so the line can show while a built shed is flipped. That is accepted, because
   it is the same fact.

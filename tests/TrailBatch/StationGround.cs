@@ -59,7 +59,7 @@ namespace TrailBatch
             var flat = new float[patch.Count];
             var cliff = new float[patch.Count];
             cliff[patch.Count / 2] = 30f;
-            Check(StationGroundRules.Groomable(patch, flat) && !StationGroundRules.Groomable(patch, cliff), w, "TB-SG5 no grooming up a cliff");
+            Check(StationGroundRules.GentleEnough(patch, flat) && !StationGroundRules.GentleEnough(patch, cliff), w, "TB-SG5 no grooming up a cliff");
             var lodge = new ApronClip();
             lodge.AddBox(new float2(30f, 0f), new float2(1f, 0f), new float2(5f, 40f), 0f, true);
             TrailShape stopped = StationGroundRules.PlanPatch(run, 40f, top, lodge, out bool cut);

@@ -2,7 +2,7 @@
 //   SH-1   The layer: bit 30, above the lift type bits (24 + lift count stays under 30); the forge sets required = connect = the bit alone.
 //   SH-2   Names: the SkiSnowShed prefix, the class table (8 / 16 / 24 m, unique names, portals R and L), the 18 frozen for 1.1
 //          plus the 3 PieceC meshes of the LOD import (tools/shipped-prefabs.json: new prefabs only).
-//   SH-3   A real end is a node with exactly 1 shed edge (a joint 2, an X 4, none 0).
+//   SH-3   A real end is a node with exactly 1 shed edge (a joint 2, an X 4, none 0). SH-11 every end and joint on a bridge (EndAt).
 //   SH-4   The wall side: right of the drawing direction, left when the composition is inverted (left-hand traffic); the portal at the end
 //          node looks out with the frame (R), at the start node against it (L); inverted swaps both.
 //   SH-5   The band test: along, across, on a curve, beside (outside the half width), above (|dy| over BandDyM), past a square end, no
@@ -47,6 +47,66 @@ namespace ResortBatch
             Roofs();
             Sources();
             HostOffset();
+            BridgeEnds();
+        }
+
+        /// <summary>One shed edge at a node: its class, its piece, whether the node is its end node, and left-hand traffic.</summary>
+        private static ShedFace Face(int prefab, bool deck, bool atEnd, bool inverted) =>
+            new ShedFace { Prefab = prefab, Deck = deck, WallRight = SnowShedRules.PortalWallRight(atEnd, inverted) };
+
+        private static void BridgeEnds()
+        {
+            foreach (bool atEnd in new[] { true, false })
+                foreach (bool inverted in new[] { false, true })
+                {
+                    string how = (atEnd ? "end" : "start") + (inverted ? ", left-hand traffic" : "");
+                    ShedFace ground = Face(1, false, atEnd, inverted), deck = Face(1, true, atEnd, inverted);
+                    // the neighbor of a line drawn in one go: the node is its other end, so its wall is on the same side of the line
+                    ShedFace groundOn = Face(1, false, !atEnd, inverted), deckOn = Face(1, true, !atEnd, inverted);
+                    ShedFace deckFlipped = Face(1, true, atEnd, inverted), deckWide = Face(2, true, !atEnd, inverted), groundWide = Face(2, false, !atEnd, inverted);
+                    void Is(int n, ShedFace a, ShedFace b, ShedPortal portal, bool snowEnds, string what)
+                    {
+                        ShedEnd e = SnowShedRules.EndAt(n, a, b);
+                        Check(e.Portal == portal && e.SnowEnds == snowEnds, "SH-11", $"{what} ({how}): portal {e.Portal}, snow ends {e.SnowEnds}; want {portal}, {snowEnds}");
+                    }
+                    Is(1, ground, default, ShedPortal.Ground, true, "a ground end, a tunnel mouth, a hillside bridge with one high side");
+                    Is(1, deck, default, ShedPortal.Deck, true, "a deck end in the open, a shed that starts in the middle of a bridge");
+                    Is(2, ground, deckOn, ShedPortal.Ground, false, "ground to deck, the ground side: the wing wall holds the wedge");
+                    Is(2, deck, groundOn, ShedPortal.Deck, false, "ground to deck, the deck side: the trough is closed");
+                    Is(2, deck, deckOn, ShedPortal.None, false, "deck to deck");
+                    Is(2, deck, deckFlipped, ShedPortal.Deck, true, "deck to deck with the wall on the other side");
+                    Is(2, deck, deckWide, ShedPortal.Deck, true, "deck to deck of another width");
+                    Is(2, deck, groundWide, ShedPortal.Deck, true, "deck to ground of another width");
+                    Is(2, groundWide, deck, ShedPortal.Ground, true, "ground to deck of another width");
+                    Is(3, deck, deckOn, ShedPortal.None, false, "three edges at a node");
+                    Is(4, deck, groundOn, ShedPortal.None, false, "a crossing");
+                    Is(0, deck, default, ShedPortal.None, false, "an edge that is gone");
+                    // without a deck piece at the node the answer is the plain rule: a portal at a real end, nothing else, nothing moved
+                    float3 forward = math.normalize(new float3(3f, 0f, 4f)), outward = atEnd ? forward : -forward;
+                    for (int n = 0; n <= 4; n++)
+                        foreach (ShedFace other in new[] { groundOn, groundWide, Face(1, false, atEnd, inverted) })
+                        {
+                            Is(n, ground, other, n == 1 ? ShedPortal.Ground : ShedPortal.None, n == 1, $"an ordinary shed, {n} edge(s) at the node");
+                            Check(n != 1 || math.all(SnowShedRules.PortalShift(n, ShedPortal.Ground, outward, ground.WallRight) == 0f), "SH-11", "the portal of an ordinary shed moved");
+                        }
+                    // the joint portal moves 1 cm toward the wall: right of the drawing direction, left of it with an inverted composition
+                    float3 wall = math.cross(math.up(), forward) * (SnowShedRules.WallRightOfDrawing(inverted) ? 1f : -1f);
+                    float3 shift = SnowShedRules.PortalShift(2, ShedPortal.Ground, outward, ground.WallRight);
+                    Check(math.distance(shift, wall * SnowShedRules.JointShiftM) < 1e-6f && math.all(SnowShedRules.PortalShift(2, ShedPortal.Deck, outward, deck.WallRight) == 0f), "SH-11",
+                          $"the joint portal ({how}) moves by {shift}, not toward the wall");
+                }
+            foreach (ShedClass c in SnowShedRules.Classes)
+            {
+                Check(c.DeckPortalR == c.Net + "DeckPortalR" && c.DeckPortalL == c.Net + "DeckPortalL", "SH-11", c.Net + ": the names of the deck portals (tools/r290/surgery.js)");
+                Check(SnowShedRules.IsDeckPiece(c.Net + "DeckPieceA Mesh", c) && !SnowShedRules.IsDeckPiece(c.Net + "PieceC Mesh", c) && !SnowShedRules.IsDeckPiece(null, c), "SH-11", c.Net + ": the deck piece");
+                foreach (ShedClass d in SnowShedRules.Classes)
+                    Check(c == d || !SnowShedRules.IsDeckPiece(d.Net + "DeckPieceA Mesh", c), "SH-11", $"{c.Net} takes the deck piece of {d.Net}");
+            }
+            float3 a = new float3(1f, 2f, 3f), z = new float3(40f, 2f, 3f);
+            Check(SnowShedRules.EdgeKey(5, 1, a, z, 9, false) != SnowShedRules.EdgeKey(5, 1, a, z, 9, true), "SH-11", "a shed that comes onto a bridge rebuilds nothing");
+            string sys = File.ReadAllText(Path.Combine(SystemsDir, "SnowShedSystem.cs"));
+            Check(sys.Contains("DynamicBuffer<NetCompositionPiece> pieces") && sys.Contains("if (m_DeckPieces.Count == 0 ||") && !sys.Contains("Side.Raised") && !sys.Contains("General.Elevated"), "SH-11",
+                  "the piece must be read from the composition: a guess from the height puts a deck portal on a shed that draws the ground piece");
         }
 
         private static void Layer()

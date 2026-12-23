@@ -163,7 +163,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>No step along the patch's way is steeper than PatchMaxGrade. <paramref name="heights"/> at the patch's points.</summary>
-        public static bool Groomable(TrailShape patch, float[] heights)
+        public static bool GentleEnough(TrailShape patch, float[] heights)
         {
             for (int i = 1; i < patch.Count; i++)
                 if (math.abs(heights[i] - heights[i - 1]) > PatchMaxGrade * math.distance(patch.Pos[i], patch.Pos[i - 1]) + 0.01f)
