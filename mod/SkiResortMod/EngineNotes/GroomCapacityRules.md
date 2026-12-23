@@ -18,8 +18,8 @@ Pure rules (no engine types). `tests/TrailBatch/GroomCapacity.cs` runs them (TB-
 
 - A groomer drives `NightBudgetM` = 8,000 m a night. Its work on a trail is area / `WorkWidthM` (8 m). 6 ha are 7,500 m of work, and the
   500 m that are left are the ways of a shed beside its trails.
-- The visible machine drives 3.33 m/s, that is 606 m a game hour. From 17:00 to 07:00 that is about 8.5 km. So the budget and the picture
-  agree. With night skiing the machines have fewer hours: the driving tours then need about 4.6 m/s.
+- The visible machine drives 3.33 m/s, that is 606 m a game hour. From 17:00 to 08:00 that is about 9.1 km. So the budget and the picture
+  agree. With night skiing the machines have fewer hours. The driven tours then go up to 6.4 m/s (SnowcatNight.md).
 - The ways count from the shed's door to the trail, between trails, and home.
 
 ## Shed to trail
@@ -41,7 +41,7 @@ The last trail that fits gets a part. A trail gets the same share on each of its
 
 - The snow model reads `GroomPlan.Share`, `FromM` and `ToM` (`Assign`).
 - The driving snowcats read `Tours` and `Drive`: per groomer the stops in order, the way to each and the way home.
-- The coverage colors read `Look`: a plan with one more shed at a position, once with 1 and once with 4 groomers. `Keep` holds the ways of
+- The coverage colors read `LookSteps` (`Look` runs it to the end). It is a plan with one more shed at a position, once with 1 and once with 4 groomers. `Keep` holds the ways of
   the standing sheds, so a moved ghost pays only for its own.
 
 A longer way never gives more while the served order stays the same. When a move turns the order of two trails, the sum can rise a

@@ -814,7 +814,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The trail's snow under a feature: it comes once the mean depth over its segments reaches the trail's own open bar
         /// (TrailSnowModel.OpenBarM: 20 in) and goes only when it falls under the trail's keep bar
-        /// (KeepBarM: 1 ft / 6 in), so a pack near the bar does not stand and pull the feature every day. <paramref name="held"/> = it
+        /// (KeepBarM: 6 in), so a pack near the bar does not stand and pull the feature every day. <paramref name="held"/> = it
         /// stood on the last pass.</summary>
         public static bool SnowHolds(float meanDepthM, float openBarM, float keepBarM, bool held) =>
             meanDepthM >= (held ? keepBarM : openBarM);

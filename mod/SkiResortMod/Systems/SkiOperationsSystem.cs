@@ -35,6 +35,7 @@ namespace SkiResortMod.Systems
         private struct Unit
         {
             public Entity Building, Gate;
+            public Game.Objects.Transform At;
             public float2 Door;
             public int Count;            // groomers or pumps
             public bool Shed;
@@ -53,6 +54,7 @@ namespace SkiResortMod.Systems
             public GroomNetwork Net;
             public GroomPlan Plan;
             public NightTours Tours;
+            public bool[] Routed;        // per trail of Trails: a shed has a way over the snow to it
             // the last pass's pumps
             public readonly List<Entity> GunTrails = new List<Entity>();
             public readonly List<PumpTrail> Queue = new List<PumpTrail>();
@@ -138,6 +140,7 @@ namespace SkiResortMod.Systems
             m_Facts.Clear();
             m_Units.Clear();
             m_UnitSig = 0UL;
+            m_UnitVersion++;
             m_TrailVersion = -1;
             m_CatalogRebuilds = -1L;
             m_Rated = false;
@@ -147,7 +150,7 @@ namespace SkiResortMod.Systems
             m_InForce = m_SeasonRead = false;
             m_HasGrace = false;
             m_LastFreeKey = 0;
-            ForgetLooks();
+            CoverageOff();
             Revision++;
             if (!m_Game)
                 return;
@@ -262,7 +265,9 @@ namespace SkiResortMod.Systems
         /// <summary>Everything up to date: the buildings, the trails' facts, the plans. Cheap when nothing moved.</summary>
         private void Refresh()
         {
-            bool units = ReadBuildings();
+            ReadBuildings();
+            bool units = m_UnitsMoved;
+            m_UnitsMoved = false;
             bool trails = ReadTrails();
             if (units || trails)
             {
@@ -286,9 +291,11 @@ namespace SkiResortMod.Systems
         }
 
         private ulong m_UnitSig;
+        private bool m_UnitsMoved;       // since the last Refresh
+        private int m_UnitVersion;
 
-        /// <summary>The placed sheds and pump houses. True when one came, went, moved, or has another count.</summary>
-        private bool ReadBuildings()
+        /// <summary>The placed sheds and pump houses. m_UnitsMoved and m_UnitVersion tell when one came, went, moved, or has another count.</summary>
+        private void ReadBuildings()
         {
             m_Found.Clear();
             HashSet<Entity> prefabs = m_PrefabCatalog.OperationsPrefabSet;
@@ -304,7 +311,7 @@ namespace SkiResortMod.Systems
                         if (!m_PrefabRO.TryGetComponent(b, out PrefabRef pr))
                             continue;
                         Entity prefab = pr.m_Prefab;
-                        if (!prefabs.Contains(prefab) || !TryDoor(b, prefab, out float2 door))
+                        if (!prefabs.Contains(prefab) || !TryDoor(b, prefab, out Game.Objects.Transform at, out float2 door))
                             continue;
                         bool shed = m_Prefabs.GetPrefabName(prefab) == SkiCatalog.Names.GroomingShed;
                         int count = shed ? EntityManager.TryGetComponent(b, out SkiGroomingShed s) ? s.m_Groomers : 1
@@ -313,28 +320,29 @@ namespace SkiResortMod.Systems
                             gate = Entity.Null;
                         var u = new Unit
                         {
-                            Building = b, Gate = gate, Door = door, Shed = shed,
+                            Building = b, Gate = gate, At = at, Door = door, Shed = shed,
                             Count = shed ? GroomCapacityRules.ClampGroomers(count) : SnowCapacityRules.ClampPumps(count),
                         };
                         m_Found.Add(u);
                         sig = Mix(Mix(sig, b), gate);
                         sig = SkiRunRatingRules.Mix(SkiRunRatingRules.Mix(sig, math.asuint(door.x)), math.asuint(door.y));
-                        sig = SkiRunRatingRules.Mix(sig, (uint)u.Count);
+                        sig = SkiRunRatingRules.Mix(SkiRunRatingRules.Mix(sig, (uint)u.Count), math.asuint(at.m_Position.y));
                     }
             }
             if (sig == m_UnitSig)
-                return false;
+                return;
             m_UnitSig = sig;
+            m_UnitsMoved = true;
+            m_UnitVersion++;
             m_Units.Clear();
             m_Units.AddRange(m_Found);
-            return true;
         }
 
         /// <summary>The front of a building's lot: the shed's doors open there.</summary>
-        private bool TryDoor(Entity building, Entity prefab, out float2 door)
+        private bool TryDoor(Entity building, Entity prefab, out Game.Objects.Transform t, out float2 door)
         {
             door = default;
-            if (!m_TransformRO.TryGetComponent(building, out Game.Objects.Transform t))
+            if (!m_TransformRO.TryGetComponent(building, out t))
                 return false;
             door = EntityManager.TryGetComponent(prefab, out BuildingData data) ? BuildingUtils.CalculateFrontPosition(t, data.m_LotSize.y).xz : t.m_Position.xz;
             return true;
@@ -362,7 +370,6 @@ namespace SkiResortMod.Systems
             {
                 if (t.Trail.m_Kind == TrailRules.TrailBowl)
                     continue;   // no guns, no groomer, no machine
-                RunFeatures f = TrailRules.FeaturesOf(t.Trail.m_Kind, t.Trail.m_Flags);
                 bool rated = m_Catalog.TryGetRating(t.Entity, out _, out sbyte band, out _, out _);
                 float grade = rated && m_Catalog.TryGetRow(t.Entity, out SkiRunCatalogSystem.RunRow row) ? row.GradePct : 0f;
                 if (!rated || band < 0)
@@ -375,7 +382,7 @@ namespace SkiResortMod.Systems
                 float2 start = t.Shape.Pos[0];
                 var facts = new TrailFacts { Area = a, Band = (byte)band, Grade = grade, Start = start, Lift = NearAny(m_Tops, start) || NearAny(m_Tops, t.Shape.Pos[t.Shape.Count - 1]) };
                 m_Facts[t.Entity] = facts;
-                bool needs = f.Groomed && f.IsPiste;
+                bool needs = OperationsRules.AsksForGroomer(t.Trail.m_Kind, t.Trail.m_Flags);
                 if (!needs && m_Trails.IsGladeTrail(t.Entity))
                     continue;   // trees stand on it
                 facts.Index = a.Trails.Count;
@@ -462,6 +469,7 @@ namespace SkiResortMod.Systems
             a.Plan = GroomCapacityRules.Assign(a.Net, a.Doors);
             a.PlanSig = a.ShedSig;
             a.Tours = null;
+            a.Routed = GroomCapacityRules.Routed(a.Net, a.Doors);
             m_PlanMsMax = Math.Max(m_PlanMsMax, SkiFrameCost.Ms(t1));
             ForgetLooks();
             Revision++;

@@ -5,7 +5,8 @@
 1. `ReadBuildings`: every `SkiGroomingShed` and `SkiPumpHouse` building that is placed (no Deleted, Temp, Destroyed or Owner). The count
    comes from the saved component of the same name. Absent = 1. The ski area is the nearest Welcome Sign within the ski area radius.
 2. `ReadTrails`: the trails of `TrailSystem.Trails()` with the band and grade of the run catalog. A trail belongs to its bound sign.
-   Trails and buildings without a sign form a group of their own.
+   Trails and buildings without a sign form a group of their own. A trail that the player closed asks for no groomer
+   (`OperationsRules.AsksForGroomer`). The machines still drive over it.
 3. `Plan`: the network when a trail changed, the plan when a trail or a shed changed. Signatures decide, so a quiet city pays for the scan
    only.
 4. `Feed`: `TrailSnowSystem` calls it before each pass. It sets the runtime limits of each `TrailSnowModel`: `FreeTopUp`, `GroomLimited`,
@@ -35,8 +36,8 @@ PrefabRef, so `Game.City.City` stands in its None list. Without it a load would 
 | --- | --- |
 | Snow model | `Feed` |
 | `SkiGroomerSystem` | `GetsMachine`, `Revision` |
-| Driving snowcats (later) | `ToursTonight(gate)`, `Drive(gate, tour, stop, legs)`, `Revision` |
-| Coverage colors (later) | `Coverage(shed, door, selected)` |
+| Driving snowcats (`SkiGroomerSystem.Shed.cs`) | `Sheds`, `Rated`, `TryNightInput(gate, input, tours)` |
+| `SkiCoverageOverlaySystem` | `Coverage(shed, door, selected)` every frame, `LookVersion`, `CoverageOff` |
 | Hub (later) | `InForce`, `InGrace`, `TryGroom`, `TryPump`, `TryArea` |
 
 The coverage colors use the new rules during the grace too: the player sees what the building will do.

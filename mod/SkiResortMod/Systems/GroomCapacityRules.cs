@@ -69,7 +69,7 @@ namespace SkiResortMod.Systems
     internal static class GroomCapacityRules
     {
         /// <summary>What one snowcat drives in a night (m), work and ways together. At GroomerRules.SpeedMps (3.33 m/s, 606 m a game hour) that
-        /// is 13.2 game hours, inside the 14 hours from half an hour after the lifts stop (17:00) to an hour before the first chair (07:00).</summary>
+        /// is 13.2 game hours, inside the 15 hours from half an hour after the lifts stop (17:00) to an hour before the first chair (08:00).</summary>
         public const float NightBudgetM = 8000f;
 
         /// <summary>The trail width one lane finishes (m): the 4 m blade with its overlap, once up and once down. 6 ha are 7,500 m of work, so
@@ -173,6 +173,21 @@ namespace SkiResortMod.Systems
                 if (w != null && !net.KnownWays.Exists(k => k.Value == w))
                     net.KnownWays.Add(new KeyValuePair<float2, Ways>(sheds[i].Door, w));
             }
+        }
+
+        /// <summary>Per trail of the caller: some shed has a way to it over the snow (a snowcat can drive there).</summary>
+        public static bool[] Routed(GroomNetwork net, IReadOnlyList<GroomShed> sheds)
+        {
+            var routed = new bool[net.OfInput.Length];
+            for (int s = 0; s < sheds.Count; s++)
+            {
+                if (!math.all(math.isfinite(sheds[s].Door)))
+                    continue;
+                bool[] by = WaysFrom(net, sheds[s].Door).ByRoute;
+                for (int i = 0; i < routed.Length; i++)
+                    routed[i] |= net.OfInput[i] >= 0 && by[net.Component[net.FirstNode[net.OfInput[i]]]];
+            }
+            return routed;
         }
 
         // ---- the assignment
@@ -519,9 +534,19 @@ namespace SkiResortMod.Systems
 
         private static int Reach(GroomNetwork net, Crew crew, int[] order)
         {
+            var found = new int[1];
+            foreach (int _ in ReachSteps(net, crew, order, 0, found)) { }
+            return found[0];
+        }
+
+        /// <summary>The search of <see cref="Reach"/>, one try per step. <paramref name="lo"/> = a reach that is known to fit; the result goes
+        /// to <paramref name="found"/>[0].</summary>
+        private static IEnumerable<int> ReachSteps(GroomNetwork net, Crew crew, int[] order, int lo, int[] found)
+        {
             int all = order.Length * Grid;
-            if (crew.Sheds.Length == 0 || all == 0)
-                return 0;
+            found[0] = lo;
+            if (crew.Sheds.Length == 0 || all == 0 || lo >= all)
+                yield break;
             var cutter = new Cutter(net, crew);
             var stepsOf = new int[net.TrailCount];
             var trails = new List<int>();
@@ -538,18 +563,23 @@ namespace SkiResortMod.Systems
                 }
                 return true;
             }
+            yield return lo;
             if (Fits(all))
-                return all;
-            int lo = 0, hi = all;   // lo fits, hi does not
+            {
+                found[0] = all;
+                yield break;
+            }
+            int hi = all;   // lo fits, hi does not
             while (hi - lo > 1)
             {
+                yield return lo;
                 int mid = (lo + hi) >> 1;
                 if (Fits(mid))
                     lo = mid;
                 else
                     hi = mid;
             }
-            return lo;
+            found[0] = lo;
         }
 
         private static GroomPlan PlanOf(GroomNetwork net, Crew crew, int[] order, int reached)
@@ -719,6 +749,15 @@ namespace SkiResortMod.Systems
         /// that exist. Per trail of the caller's list.</summary>
         public static CoverageLook[] Look(GroomNetwork net, IReadOnlyList<GroomShed> sheds, GroomPlan now, float2 door, int selected = -1)
         {
+            var look = new CoverageLook[net.OfInput.Length];
+            foreach (int _ in LookSteps(net, sheds, now, door, selected, look)) { }
+            return look;
+        }
+
+        /// <summary><see cref="Look"/> in small steps, for a ghost that moves: enumerate it to the end, then read <paramref name="look"/> (one
+        /// entry per trail of the caller's list). Net, sheds and plan must not change until then.</summary>
+        public static IEnumerable<int> LookSteps(GroomNetwork net, IReadOnlyList<GroomShed> sheds, GroomPlan now, float2 door, int selected, CoverageLook[] look)
+        {
             var list = new List<GroomShed>();
             for (int i = 0; sheds != null && i < sheds.Count; i++)
                 list.Add(sheds[i]);
@@ -731,16 +770,22 @@ namespace SkiResortMod.Systems
             int[] inputOf = Array.Empty<int>();
             Crew crew = now.Whole ? null : CrewOf(net, list, out inputOf);
             own = Array.IndexOf(inputOf, own);   // -1: the door is no point
+            yield return 0;
             int[] order = crew == null || own < 0 ? Array.Empty<int>() : ServedOrder(net, crew);
-            int With(int groomers)
+            yield return 0;
+            var found = new int[1];
+            int first = 0, all = 0;
+            if (have < MaxGroomers && order.Length > 0)
             {
-                if (groomers <= have || order.Length == 0)
-                    return 0;
-                crew.Groomers[own] = groomers;
-                return Reach(net, crew, order);
+                crew.Groomers[own] = have + 1;
+                foreach (int s in ReachSteps(net, crew, order, 0, found))
+                    yield return s;
+                first = found[0];
+                crew.Groomers[own] = MaxGroomers;    // one more groomer never grooms less
+                foreach (int s in ReachSteps(net, crew, order, first, found))
+                    yield return s;
+                all = found[0];
             }
-            int first = With(math.min(MaxGroomers, have + 1)), all = first >= order.Length * Grid ? first : With(MaxGroomers);
-            var look = new CoverageLook[net.OfInput.Length];
             foreach (int t in net.Order)
                 look[net.InputOf[t]] = now.Share[net.InputOf[t]] >= CoveredShare ? CoverageLook.Covered : CoverageLook.Not;
             for (int k = 0; k < order.Length; k++)
@@ -749,7 +794,6 @@ namespace SkiResortMod.Systems
                 if (look[i] == CoverageLook.Not && all - k * Grid >= CoveredShare * Grid)
                     look[i] = first - k * Grid >= CoveredShare * Grid ? CoverageLook.ByFirst : CoverageLook.ByAll;
             }
-            return look;
         }
     }
 }

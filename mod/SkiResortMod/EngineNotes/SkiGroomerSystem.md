@@ -4,6 +4,8 @@ Citations are `File.cs:line` against the decompile baseline 1.6.0f1. All stateme
 
 The groomer is a prop, not a vehicle. It has no pathfinding, lanes or traffic. Nothing reads it (snow, rating, upkeep, score). Restraint is the point. A `Track` has one `Prop` slot, so a track can never hold two groomers. `GroomerRules.MaxGroomers` (64) is a cost guard for an absurd city.
 
+The snowcats of the grooming sheds are the other half of this system (`SkiGroomerSystem.Shed.cs`): see [SnowcatNight.md](SnowcatNight.md).
+
 ## The entity
 
 The entity starts from the prefab's `ObjectData.m_Archetype` (a `StaticObjectPrefab`). At spawn, the code removes `Static` and adds `Stopped`, `InterpolatedTransform` and `LivePath`.

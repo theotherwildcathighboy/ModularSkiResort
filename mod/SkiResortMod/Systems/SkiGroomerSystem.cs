@@ -5,7 +5,7 @@
 // No search tree (not clickable, no bulldoze, no overlap) and never saved: the system respawns the machines from the catalog after a load.
 // Logs: ARMED, [prefab] (or one WARN and off) and [cost] once per load; [no path] once per track and outline; [state] per pass that changed
 // anything; [lights] and [work] at dusk and dawn; a one-shot "!!!" catch. The Editor never arms it.
-// Engine notes: EngineNotes/SkiGroomerSystem.md
+// The snowcats of the grooming sheds: SkiGroomerSystem.Shed.cs. Engine notes: EngineNotes/SkiGroomerSystem.md
 
 using System;
 using System.Collections.Generic;
@@ -189,6 +189,7 @@ namespace SkiResortMod.Systems
             m_Dark = World.GetOrCreateSystemManaged<SkiDarkSignalSystem>();
             m_Trails = World.GetOrCreateSystemManaged<TrailSystem>();
             m_Operations = World.GetOrCreateSystemManaged<SkiOperationsSystem>();
+            CreateSheds();
             m_PrefabQuery = GetEntityQuery(ComponentType.ReadOnly<PrefabData>(), ComponentType.ReadOnly<ObjectData>());
             m_TransformLookup = GetComponentLookup<Transform>(isReadOnly: false);
             m_CullingLookup = GetComponentLookup<CullingInfo>(isReadOnly: false);
@@ -236,6 +237,7 @@ namespace SkiResortMod.Systems
             m_Tracks.Clear();
             m_TrackByRun.Clear();
             m_Groomers = 0;
+            ForgetSheds();
         }
 
         protected override void OnGameLoadingComplete(Purpose purpose, GameMode mode)
@@ -247,6 +249,7 @@ namespace SkiResortMod.Systems
             m_Tracks.Clear();
             m_TrackByRun.Clear();
             m_Groomers = 0;
+            ForgetSheds();
             m_OptionOn = Mod.Settings?.Groomers ?? SkiResortSettings.DefaultGroomers;
             m_PrefabResolved = false;
             m_Prefab = Entity.Null;
@@ -345,7 +348,7 @@ namespace SkiResortMod.Systems
             }
             if (!on)
             {
-                if (m_Groomers > 0)
+                if (m_Groomers > 0 || m_Cats.Exists(c => c.Prop != Entity.Null))
                     RemoveAllProps();
                 return;
             }
@@ -355,6 +358,7 @@ namespace SkiResortMod.Systems
                 return;
 
             double timeS = TimeS();
+            ShedPass(timeS);
             if (m_Catalog.Rebuilds != m_SyncedRebuilds || m_Operations.Revision != m_SyncedOperations)
                 SyncWithCatalog();
             DropDeadTracks();
@@ -385,10 +389,26 @@ namespace SkiResortMod.Systems
                 return;
             m_LightPasses--;
             m_NextLightS = timeS + LightPassS;
+            m_Stamp.Clear();
             for (int i = 0; i < m_Tracks.Count; i++)
+                m_Stamp.Add(m_Tracks[i].Prop);
+            foreach (Cat c in m_Cats)
+                m_Stamp.Add(c.Prop);
+            StampLights();
+        }
+
+        private readonly List<Entity> m_Stamp = new List<Entity>();
+
+        /// <summary>EffectsUpdated on every prop of m_Stamp that stands, in one structural change.</summary>
+        private void StampLights()
+        {
+            using (var props = new NativeList<Entity>(m_Stamp.Count, Allocator.Temp))
             {
-                if (m_Tracks[i].Prop != Entity.Null)
-                    EntityManager.AddComponent<EffectsUpdated>(m_Tracks[i].Prop);
+                foreach (Entity e in m_Stamp)
+                    if (e != Entity.Null && EntityManager.Exists(e))
+                        props.Add(e);
+                if (props.Length > 0)
+                    EntityManager.AddComponent<EffectsUpdated>(props.AsArray());   // perf-sync-ok: one batched call, 8 passes after a day/night flip
             }
         }
 
@@ -416,6 +436,7 @@ namespace SkiResortMod.Systems
             m_LocalBounds = ObjectUtils.GetBounds(geometry);
             m_ForwardYawRad = math.radians(standIn ? GroomerRules.StandInForwardYawDeg : GroomerRules.LocalForwardYawDeg);
             m_Prefab = prefab;
+            ResolveLamp();
             Mod.Log.Info($"Groomers [prefab]: {(standIn ? $"stand-in {GroomerRules.StandInPrefabName} ({GroomerRules.PrefabName} is not loaded)" : GroomerRules.PrefabName)}, " +
                          $"mesh {math.length(m_LocalBounds.max - m_LocalBounds.min):0.#} m across");
         }
@@ -504,8 +525,8 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>A trail gets a groomer when it is groomed (a groomed piste or a cat track) on a plan that grooms at all (not
-        /// "never", TrailSnowRules.GroomIntervalDays) and a grooming shed gets to it (SkiOperationsSystem.GetsMachine: true for cat tracks and
-        /// during an older city's free season). The spine comes with it.</summary>
+        /// "never", TrailSnowRules.GroomIntervalDays) and no snowcat of a grooming shed drives there (SkiOperationsSystem.GetsMachine: true for
+        /// cat tracks and during an older city's free season; tonight's drives: m_DrivenTonight). The spine comes with it.</summary>
         private bool GroomedTrail(Entity trail, out TrailShape spine)
         {
             spine = null;
@@ -514,7 +535,8 @@ namespace SkiResortMod.Systems
             SkiTrail t = EntityManager.GetComponentData<SkiTrail>(trail);
             RunFeatures features = TrailRules.FeaturesOf(t.m_Kind, t.m_Flags);
             if (!features.Groomed || TrailSnowRules.GroomIntervalDays(TrailSnowRules.PlanOf(t.m_Flags)) <= 0 ||
-                !m_Operations.GetsMachine(trail, features.IsCatTrack))
+                !(m_Operations.GetsMachine(trail, features.IsCatTrack) || m_AppearTonight.Contains(trail)) ||
+                (features.IsCatTrack && m_DrivenTonight.Contains(trail)))
                 return false;
             spine = m_Trails.ShapeOf(trail);
             return spine.Count >= 2;
@@ -801,6 +823,7 @@ namespace SkiResortMod.Systems
             int removed = m_Groomers;
             for (int i = 0; i < m_Tracks.Count; i++)
                 RemoveProp(m_Tracks[i]);
+            RemoveAllCats();
             LogState($"removed {removed}");
         }
 
@@ -822,7 +845,7 @@ namespace SkiResortMod.Systems
         private void MoveProps(double timeS, long start)
         {
             bool clockMoved = timeS != m_LastTimeS;
-            if (m_Groomers == 0)
+            if (m_Groomers == 0 && m_Cats.Count == 0)
                 return;
             double passDtS = m_LastTimeS >= 0.0 ? timeS - m_LastTimeS : 0.0;
             bool haveCamera = m_Camera != null && m_Camera.TryGetViewer(out _);
@@ -851,6 +874,7 @@ namespace SkiResortMod.Systems
                 track.LastPosition = position;
                 m_Writes.Add(new PoseWrite { Prop = track.Prop, Position = position, Rotation = rotation });
             }
+            MoveCats(timeS, passDtS, clockMoved, haveCamera, camera, ref heights);
             if (m_Writes.Length == 0)
                 return;
 
@@ -886,6 +910,11 @@ namespace SkiResortMod.Systems
             GroomerTrip trip = GroomerRules.TripAt(timeS + track.PhaseS, track.Path.LengthM, track.PivotSign);
             float2 xz = track.Path.At(trip.S);
             float yaw = GroomerRules.YawOf(track.Path.Direction(trip.S, GroomerRules.HeadingChordHalfM)) + trip.TurnRad;
+            return PoseAt(xz, yaw, dtS, ref track.Ground, ref heights, out position, out rotation);
+        }
+
+        private bool PoseAt(float2 xz, float yaw, double dtS, ref GroomerGround ground, ref TerrainHeightData heights, out float3 position, out quaternion rotation)
+        {
             for (int i = 0; i < GroomerRules.FootprintSamplesLong; i++)
             {
                 for (int j = 0; j < GroomerRules.FootprintSamplesWide; j++)
@@ -896,10 +925,10 @@ namespace SkiResortMod.Systems
                 }
             }
             if (GroomerRules.FitPlane(m_Heights, out float height, out float slopeLong, out float slopeWide))
-                GroomerRules.StepGround(ref track.Ground, height, slopeLong, slopeWide, dtS);
-            position = new float3(xz.x, track.Ground.Height + GroomerRules.GroundOffsetM, xz.y);
-            rotation = GroomerRules.PoseRotation(yaw, track.Ground.SlopeLong, track.Ground.SlopeWide, m_ForwardYawRad);
-            return track.Ground.Known && math.all(math.isfinite(position));
+                GroomerRules.StepGround(ref ground, height, slopeLong, slopeWide, dtS);
+            position = new float3(xz.x, ground.Height + GroomerRules.GroundOffsetM, xz.y);
+            rotation = GroomerRules.PoseRotation(yaw, ground.SlopeLong, ground.SlopeWide, m_ForwardYawRad);
+            return ground.Known && math.all(math.isfinite(position));
         }
 
         private void Cost(long start)
@@ -913,10 +942,10 @@ namespace SkiResortMod.Systems
             LiftMoverMath.Percentiles(m_CostRing, m_CostCount, m_CostScratch, out float p50, out float p95, out float max);
             string burst = m_BurstProbe == 2 ? "yes" : m_BurstProbe == 3 ? "NO, managed fallback" : "not probed";
             Mod.Log.Info(string.Format(CultureInfo.InvariantCulture,
-                "Groomers [cost]: main thread p50 {0:0.000} ms, p95 {1:0.000} ms, max {2:0.000} ms over {3} passes; {4} groomer(s), {5:0.0} pose(s) per pass, " +
+                "Groomers [cost]: main thread p50 {0:0.000} ms, p95 {1:0.000} ms, max {2:0.000} ms over {3} passes; {4} groomer(s) and {12} snowcat(s) of sheds, {5:0.0} pose(s) per pass, " +
                 "{6} terrain samples per pose; job Burst: {7}; {8} path build(s) this load, slowest {9:0.00} ms, {10} trail path(s) eased off a lift line along the trail ({11} lift piece(s))",
                 p50, p95, max, m_CostCount, m_Groomers, (double)m_PosesWritten / m_CostCount, GroomerRules.FootprintSamples, burst, m_PathBuilds, m_PathSlowestMs,
-                m_PathsDodged, m_LiftPieces.Count));
+                m_PathsDodged, m_LiftPieces.Count, m_CatsShown));
         }
     }
 }

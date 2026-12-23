@@ -28,8 +28,8 @@ A trail is cut into segments of `SkiTrail.m_StepCm` (10 m) of arc, in skiing dir
 ## Open state
 
 The trail's open state uses the same rule as the run areas, on segment weights. A closed trail needs its area at the open bar. That is 20
-in, with or without snow guns (`TrailSnowModel.OpenBarM`). An open trail needs its area at the keep bar. That is 1 ft, or 6 in
-without snowmaking (`MeasuredShare`). The continuity walk runs over `ContinuityBands` bands of arc, not elevation. A trail has a skiing
+in, with or without snow guns (`TrailSnowModel.OpenBarM`). An open trail needs its area at the keep bar. That is 6 in (0.16 m), also
+with or without snow guns (`MeasuredShare`). The continuity walk runs over `ContinuityBands` bands of arc, not elevation. A trail has a skiing
 direction, so a bare run-out is a band at the end. The worst merged band is mapped onto the run scale (`OpenShare`). `NextState` adds the
 hysteresis.
 
