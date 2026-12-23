@@ -142,7 +142,7 @@ namespace SkiResortMod.Systems
             if (course.m_StartPosition.m_Position.Equals(course.m_EndPosition.m_Position))
                 return false;
             Bezier4x3 b = MathUtils.Cut(course.m_Curve, new float2(course.m_StartPosition.m_CourseDelta, course.m_EndPosition.m_CourseDelta));
-            var c = new ShedCubic(course.m_StartPosition.m_Position, b.b, b.c, course.m_EndPosition.m_Position);
+            var c = new ShedCubic(Standing(course.m_StartPosition), b.b, b.c, Standing(course.m_EndPosition));
             bool startOn = Node(ref c.A, c.Tangent(0f).xz, fixedStart), endOn = Node(ref c.D, c.Tangent(1f).xz, fixedEnd);
             if (!SnowShedLineRules.Follow(c, startOn, endOn, fixedStart && fixedEnd, m_Hosts, m_Pieces))
                 return false;
@@ -160,9 +160,9 @@ namespace SkiResortMod.Systems
                 part.m_StartPosition.m_CourseDelta = 0f;
                 part.m_EndPosition.m_CourseDelta = 1f;
                 part.m_Length = MathUtils.Length(part.m_Curve);
-                part.m_StartPosition.m_Elevation = Elevation(part.m_Curve, 0f, i > 0 || startOn || fixedStart, geo, ref terrain);
-                part.m_Elevation = Elevation(part.m_Curve, 0.5f, true, geo, ref terrain);
-                part.m_EndPosition.m_Elevation = Elevation(part.m_Curve, 1f, i < m_Pieces.Count - 1 || endOn || fixedEnd, geo, ref terrain);
+                part.m_StartPosition.m_Elevation = Elevation(part.m_Curve, 0f, geo, ref terrain);
+                part.m_Elevation = Elevation(part.m_Curve, 0.5f, geo, ref terrain);
+                part.m_EndPosition.m_Elevation = Elevation(part.m_Curve, 1f, geo, ref terrain);
                 start = part.m_EndPosition;
                 if (i == 0)
                 {
@@ -177,6 +177,15 @@ namespace SkiResortMod.Systems
                 EntityManager.AddComponentData(next, default(Updated));
             }
             return true;
+        }
+
+        /// <summary>Where the end of a course really comes to lie. On a standing node, or on a split edge, GenerateNodesSystem takes the place of
+        /// that node or edge. The course itself carries the terrain's height there when the node has no elevation (under 4 m).</summary>
+        private float3 Standing(CoursePos pos)
+        {
+            if (EntityManager.TryGetComponent(pos.m_Entity, out Game.Net.Node node))
+                return node.m_Position;
+            return EntityManager.TryGetComponent(pos.m_Entity, out Curve curve) ? MathUtils.Position(curve.m_Bezier, pos.m_SplitPosition) : pos.m_Position;
         }
 
         /// <summary>The height of a node, once per place: two edges of the drawing meet only when their node is the same to the bit.</summary>
@@ -205,14 +214,14 @@ namespace SkiResortMod.Systems
         };
 
         /// <summary>The height over the terrain on both sides (CourseSplitSystem.CalculateElevation): it decides between the ground and the
-        /// deck piece, and whether the game lays the part on the terrain (SnowShedLineRules.Elevation).</summary>
-        private static float2 Elevation(Bezier4x3 curve, float t, bool laid, NetGeometryData geo, ref TerrainHeightData terrain)
+        /// deck piece. Under the net's limit it is 0. A shed cut into the ground counts as standing on it.</summary>
+        private static float2 Elevation(Bezier4x3 curve, float t, NetGeometryData geo, ref TerrainHeightData terrain)
         {
             float3 p = MathUtils.Position(curve, t);
             float3 side = default;
             side.xz = math.normalizesafe(MathUtils.Right(MathUtils.Tangent(curve, t).xz)) * (geo.m_DefaultWidth * 0.5f);
             var high = new float2(p.y - TerrainUtils.SampleHeight(ref terrain, p - side), p.y - TerrainUtils.SampleHeight(ref terrain, p + side));
-            return SnowShedLineRules.Elevation(high, geo.m_ElevationLimit, laid);
+            return math.select(default, high, high >= geo.m_ElevationLimit);
         }
     }
 

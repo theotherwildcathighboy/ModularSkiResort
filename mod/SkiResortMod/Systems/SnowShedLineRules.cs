@@ -85,14 +85,6 @@ namespace SkiResortMod.Systems
         public const float FitM = 0.15f;
         public const float PieceMinM = 8f;
         private const int PiecesMax = 8;
-        /// <summary>The least elevation of a shed laid on a host.</summary>
-        public const float LaidM = 0.01f;
-
-        /// <summary>The elevation the game stores for a node or an edge, from its height over the terrain on both sides. The game drops
-        /// everything under <paramref name="limit"/>, and lays an edge or a node with elevation 0 on the terrain again. So a part on a host
-        /// (<paramref name="laid"/>) keeps its real height, at least LaidM. Under the limit it chooses the same piece as 0.</summary>
-        public static float2 Elevation(float2 height, float limit, bool laid) =>
-            laid ? math.max(height, LaidM) : math.select(default, height, height >= limit);
 
         /// <summary>The surface of the host under a point: of all hosts that run along <paramref name="dir"/> there, the level nearest to the
         /// height the player set (<paramref name="p"/>.y), whatever the distance.</summary>
@@ -158,7 +150,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>One shed edge laid on its host. <paramref name="pieces"/> gets the edge, cut at host nodes where one curve cannot follow
         /// the host. False (and no piece) with no host under it: the edge stays as the game made it. The heights of the two ends must be
-        /// set already (NodeHeight), <paramref name="startOn"/> and <paramref name="endOn"/> say whether a host gave them.
+        /// set already (NodeHeight, or the standing node's own height), <paramref name="startOn"/> and <paramref name="endOn"/> say whether a host gave them.
         /// <paramref name="standing"/>: both ends are standing nodes, the edge stays one piece.</summary>
         public static bool Follow(ShedCubic c, bool startOn, bool endOn, bool standing, IReadOnlyList<ShedHost> hosts, List<ShedCubic> pieces)
         {
