@@ -78,9 +78,9 @@ Rules and numbers: [Hazards, Avalanches and Patrol](/guides/hazards/). The optio
 |---|---|---|---|
 | Mountain hazards | On/off | On | The main switch for avalanche danger, avalanches and storm holds. After heavy snowfall, steep trails close unless ski patrol covers them. Covered trails can open late. Off: nothing closes for danger or storms. |
 | Hazard frequency | 25 to 200 %, step 25 | 100 % | Higher values raise the avalanche danger and add storm hours. Lower values reduce both. |
-| Avalanches | On/off | On | Out of patrol coverage, a dangerous trail can slide. The slide runs down the slope and closes every trail it reaches. Most slides are small. A larger one also closes the lifts it crosses and slows traffic on a road until a road crew clears the debris. A large one can destroy up to 5 buildings of the resort, and people inside can die. Other buildings stay standing. Sizes: [Hazards](/guides/hazards/#sizes). Needs the city's Natural disasters setting on. |
+| Avalanches | On/off | On | Out of patrol coverage, a dangerous trail can slide. The slide runs down the slope and closes every trail it reaches. Most slides are small. A larger one also closes the lifts it crosses and slows traffic on a road until a road crew clears the debris. A large one can destroy up to 5 buildings of the resort, and people inside can die. It leaves houses and other city buildings standing. Sizes: [Hazards](/guides/hazards/#sizes). Needs the city's Natural disasters setting on. |
 | Avalanches can injure people | On/off | On | A rare slide can come down an open trail out of patrol coverage during lift hours. Skiers high on the trail make it more likely. It can hurt up to 2 skiers. An ambulance takes them to a hospital, and injured people can die, as with any injury in the city. Off: no slides during lift hours, and resort buildings with people inside stay standing. Slides at dawn still come. |
-| Avalanches across the whole map | On/off | Off | The game's Disaster Control view colors the slopes where an avalanche can reach a building, a road or a track. See [Hazards](/guides/hazards/#options). |
+| Avalanches across the whole map | On/off | Off | Avalanches also come down steep slopes outside your ski areas, one or two in a snowy winter and never two within 24 hours. A few small ones reach nothing. They can destroy or damage buildings of every kind, and people can die. The game's Disaster Control view colors the slopes outside your ski areas where an avalanche can reach a building, a road or a track. Needs the city's Natural disasters setting on. See [Hazards](/guides/hazards/#options). |
 | Storm holds (*advanced*) | On/off | On | Lifts high on the mountain stop during storms and start again after. |
 
 ## Appearance
@@ -108,15 +108,6 @@ All of these change the look only. Snow, ratings and money stay the same.
 | Show the ski area radius | On | A ring around a Welcome Sign being placed or selected, and around every sign while placing a trail, lift or resort building. A blue ring shows the lodge parking radius (**600 m**) around a lodge with a road being placed or selected. |
 | Lift building aids | On | Shows the direction of the lift line, a guide line and an offset readout while you place a station. A selected lift shows its planned towers. The bulldozer warns what a click on a lift removes. A ring marks the base station's low-voltage stub, orange until a wire reaches it. |
 | Plan lift towers (*advanced*) | On | After you draw or change a lift line, the mod raises its towers and moves them along the line. Chairs and cabins then stay at least 3 m above the ground (trams 5 m). Off: the towers stay where the game puts them. |
-
-### Cat Tracks
-
-Both options are *advanced*.
-
-| Option | Default | What it does |
-|---|---|---|
-| Max slope | 3 to 14°, step 0.5, default 14° | The steepest a cat track may climb. A track that cannot stay under it turns red and asks for more length (a switchback). |
-| Constant grade | Off | Off: the track follows the ground and moves as little earth as the max slope allows. On: one even slope from end to end. |
 
 ## Keys and Support
 
@@ -153,11 +144,13 @@ The hub's status line shows the keys of the tool in use.
 
 ## Options No Longer on the Page
 
-Version 1.2 takes these 13 options off the page. A value you changed before keeps its effect. *Reset all options to defaults* puts it back.
+Version 1.2 takes these 15 options off the page. A value you changed before keeps its effect. *Reset all options to defaults* puts it back.
 
 | Option | Now |
 |---|---|
 | Slope colors around the cursor | The hub's **Slope colors** button or its key. |
+| Cat track: constant grade | The **Even slope** check in the trail tool, under **Mode** > **Cat track** > **More options**. |
+| Cat track: max slope | 14°, the highest value it had. |
 | Cat track: width | Ctrl + mouse wheel while you draw, from 8 to 32 m. A new track starts at 20 m. |
 | Cat track: cut slope and fill slope | 1:1.5 and 1:2. |
 | Outline width of 1.0 runs | 2.4 m. |

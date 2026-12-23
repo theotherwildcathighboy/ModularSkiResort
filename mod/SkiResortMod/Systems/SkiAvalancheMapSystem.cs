@@ -1,5 +1,6 @@
 // The avalanche hazard of the whole map (option "Avalanches across the whole map", off by default): where a slide can start, how far it can
-// run, and what of the city it reaches. No slide and no damage here. The rules are pure (AvalancheZoneRules, AvalancheAreaRules).
+// run, and what of the city it reaches. The slides themselves: SkiMapSlideSystem, which reads the paths here (SkiAvalancheMapSystem.Reach.cs).
+// The rules are pure (AvalancheZoneRules, AvalancheAreaRules). A path on a ski area's ground is left out: its slopes have their own avalanches.
 //   Scan    after a load, once a game day and every ViewRefreshS while the view is open: the heights and the water copied in strips, one a
 //           frame (the terrain system waits for its readers every frame), then the paths, the buildings, roads and tracks in them (the game's
 //           search trees), and the areas to draw. One short job a frame, so none holds up a frame; no wait. The old result stays until the new one is ready.
@@ -59,6 +60,7 @@ namespace SkiResortMod.Systems
         private NativeList<AvalancheZone> m_NewZones;
         private NativeList<float3> m_NewPoints;
         private NativeArray<ZoneCounts> m_NewCounts;
+        private OwnLists m_NewOwn;                 // the ski areas' ground, and the job's unused hit list
         private NativeArray<int> m_NewExposed;     // the paths that reach a building, a road, a track; those of class 1, 2, 3 (any of them)
         private NativeArray<byte> m_Classes;
         private NativeList<AreaLine> m_NewLines;
@@ -70,6 +72,7 @@ namespace SkiResortMod.Systems
         private NativeList<AvalancheZone> m_Zones;
         private NativeList<float3> m_Points;
         private NativeList<AreaLine> m_Lines;
+        private NativeArray<float> m_Ground;       // the scan's own heights: a slide walks its path on them
         private JobHandle m_DrawJob;
         private ZoneCounts m_Counts;
         private int3 m_Exposed, m_ByClass;
@@ -99,6 +102,7 @@ namespace SkiResortMod.Systems
             m_Rendering = World.GetOrCreateSystemManaged<RenderingSystem>();
             m_OutlineQuery = GetEntityQuery(ComponentType.ReadOnly<AreaOutlineSettingsData>());
             m_Lookups.Create(this);
+            CreateReach();
             Mod.Log.Info($"{nameof(SkiAvalancheMapSystem)} created");
         }
 
@@ -157,6 +161,7 @@ namespace SkiResortMod.Systems
             {
                 bool view = !m_Rendering.hideOverlay && ViewOpen();
                 StepScan(view);
+                StepReach();
                 m_Shown = view && m_Has && m_Lines.Length > 0;
                 if (m_Shown)
                     Draw();
@@ -238,6 +243,7 @@ namespace SkiResortMod.Systems
                 m_Order = default;
                 m_NewLines = new NativeList<AreaLine>(4096, Allocator.Persistent);
                 m_NewExposed = new NativeArray<int>(6, Allocator.Persistent);
+                m_NewOwn = OwnLists.Take(MapSlideHost.Current);
                 m_At = 0;
                 m_Step = Step.Expose;
             }
@@ -327,19 +333,29 @@ namespace SkiResortMod.Systems
         private void Expose()
         {
             ExposeJob job = m_Lookups;
-            job.Update(this);
             job.Zones = m_NewZones.AsArray();
             job.From = m_At;
             job.To = m_At = math.min(m_NewZones.Length, m_At + ZonesPerJob);
             job.Points = m_NewPoints.AsArray();
             job.Heights = m_Heights;
             job.Exposed = m_NewExposed;
+            m_Handle = Schedule(ref job, m_NewOwn);
+        }
+
+        private JobHandle Schedule(ref ExposeJob job, OwnLists own)
+        {
+            job.Update(this);
+            job.OwnGround = own.Ground;
+            job.OwnBuildings = own.Buildings;
+            job.Hits = own.Hits;
+            job.Hit = own.Hit;
             job.Objects = m_ObjectSearch.GetStaticSearchTree(readOnly: true, out JobHandle objects);
             job.Nets = m_NetSearch.GetNetSearchTree(readOnly: true, out JobHandle nets);
-            m_Handle = job.Schedule(JobHandle.CombineDependencies(Dependency, objects, nets));
-            m_ObjectSearch.AddStaticSearchTreeReader(m_Handle);
-            m_NetSearch.AddNetSearchTreeReader(m_Handle);
-            Dependency = m_Handle;
+            JobHandle handle = job.Schedule(JobHandle.CombineDependencies(Dependency, objects, nets));
+            m_ObjectSearch.AddStaticSearchTreeReader(handle);
+            m_NetSearch.AddNetSearchTreeReader(handle);
+            Dependency = handle;
+            return handle;
         }
 
         private void AreaWork(int to)
@@ -353,6 +369,8 @@ namespace SkiResortMod.Systems
 
         private void FreeGrid()
         {
+            m_NewOwn?.Dispose();
+            m_NewOwn = null;
             if (m_Heights.IsCreated) m_Heights.Dispose();
             if (m_Flags.IsCreated) m_Flags.Dispose();
             if (m_Order.IsCreated) m_Order.Dispose();
@@ -366,6 +384,10 @@ namespace SkiResortMod.Systems
         /// <summary>The finished scan becomes the shown one.</summary>
         private void Take(long t0)
         {
+            EndReach(true);   // it reads the old heights
+            if (m_Ground.IsCreated) m_Ground.Dispose();
+            m_Ground = m_Heights;
+            m_Heights = default;
             FreeGrid();
             m_LastJobs = m_Jobs;
             m_LastTotalMs = SkiFrameCost.Ms(m_ScanAt);
@@ -399,6 +421,7 @@ namespace SkiResortMod.Systems
         }
 
         private int KeptBytes() =>
+            (m_Ground.IsCreated ? m_Ground.Length * sizeof(float) : 0) +
             (m_Zones.IsCreated ? m_Zones.Capacity * Unity.Collections.LowLevel.Unsafe.UnsafeUtility.SizeOf<AvalancheZone>() : 0) +
             (m_Points.IsCreated ? m_Points.Capacity * Unity.Collections.LowLevel.Unsafe.UnsafeUtility.SizeOf<float3>() : 0) +
             (m_Lines.IsCreated ? m_Lines.Capacity * Unity.Collections.LowLevel.Unsafe.UnsafeUtility.SizeOf<AreaLine>() : 0);
@@ -420,6 +443,9 @@ namespace SkiResortMod.Systems
         {
             m_Handle.Complete();
             m_DrawJob.Complete();
+            EndReach(false);
+            if (m_Ground.IsCreated) m_Ground.Dispose();
+            m_Ground = default;
             m_Handle = m_DrawJob = default;
             FreeGrid();
             if (m_NewZones.IsCreated) m_NewZones.Dispose();

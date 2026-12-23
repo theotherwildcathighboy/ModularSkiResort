@@ -28,7 +28,7 @@ Notes...
 ## 1.2.0 (unreleased)
 
 - Save compatible with previous: yes
-- Layout versions: Binding 1, TreeMember 2, SeasonPass 1, HistoryMonth 2, MonthInProgress 2, RunPropMember 1, RunPropSettings 1, LodgeNumber 1, TrackSnow 1, RunName 1, MergedLodge 1, TrackPack 2, RulesStamp 1, PassPlan 1, PassArea 1, CustodyVehicle 1, LiftService 1, Trail 1, TrailPoint 1, TrailSnow 1, CoverageRow 1, Converted 1, Ability 1, TrailHazard 1, TrailNumber 1, TrailFeature 1, SeasonOpened 1, LiftNumber 1, MapArea 1, MapLift 1, GroomingShed 1, PumpHouse 1, OperationsGrace 1, TrailSlide 1, SnowOrder 1, NoticesClosed 1
+- Layout versions: Binding 1, TreeMember 2, SeasonPass 1, HistoryMonth 2, MonthInProgress 2, RunPropMember 1, RunPropSettings 1, LodgeNumber 1, TrackSnow 1, RunName 1, MergedLodge 1, TrackPack 2, RulesStamp 1, PassPlan 1, PassArea 1, CustodyVehicle 1, LiftService 1, Trail 1, TrailPoint 1, TrailSnow 1, CoverageRow 1, Converted 1, Ability 1, TrailHazard 1, TrailNumber 1, TrailFeature 1, SeasonOpened 1, LiftNumber 1, MapArea 1, MapLift 1, GroomingShed 1, PumpHouse 1, OperationsGrace 1, TrailSlide 1, SnowOrder 1, NoticesClosed 1, MapSlide 1
 - Do not load in older versions: yes
 
 **New buildings: grooming shed and pump house:**
@@ -53,13 +53,13 @@ Notes...
 - Avalanches come in five sizes. Most are small, and their snow is cleared within hours. A large one is rare. It runs farther, takes longer to clear and can destroy up to 5 buildings of your resort.
 - You can now see on the snow where an avalanche came down in a bowl.
 - Large avalanches also cover low bridges with snow. Traffic slows there until the road is cleared. The bridge itself is never destroyed.
-- An avalanche no longer destroys houses or city buildings.
+- An avalanche from a trail no longer destroys houses or city buildings.
 - Resort buildings with people inside stay standing when the option "Avalanches can injure people" is off.
 - The avalanche danger now follows the new snow that the snow report shows.
 - The ski patrol now closes a trail in the morning only when its avalanche danger is Considerable or higher. Trails open late less often.
 - The Today page names the cause of the avalanche danger: new snow or a warm spell.
 - You can see the snow cloud of a large avalanche from farther away.
-- New option "Avalanches across the whole map", off by default. The game's Disaster Control view then shows every slope where an avalanche can reach a building, a road or a track. A legend beside the view's panel explains the colors.
+- New option "Avalanches across the whole map", off by default. Avalanches then also come down steep slopes outside your ski areas, one or two in a snowy winter. They can destroy or damage buildings of every kind, and people can die. An Early Disaster Warning System warns people first. The game's Disaster Control view shows the slopes outside your ski areas where an avalanche can reach a building, a road or a track. A legend beside the view's panel explains the colors.
 
 **The ski day:**
 - Trails without lights close at sunset and open at 09:00, or at sunrise when that is later. Lit trails close at 22:00.
@@ -93,8 +93,9 @@ Notes...
 
 **Options:**
 - The options are now on six tabs: General, Guests and money, Mountain, Appearance, Building, and Keys and support.
-- The page shows 30 options instead of 56. The game's Show Advanced button at the top right shows 14 more.
-- 13 options are no longer on the page. A value you changed keeps its effect. "Reset all options to defaults" puts it back.
+- The page shows 30 options instead of 56. The game's Show Advanced button at the top right shows 12 more.
+- 15 options are no longer on the page. A value you changed keeps its effect. "Reset all options to defaults" puts it back.
+- "Constant grade" for cat tracks is now the "Even slope" check in the trail tool's Cat track mode.
 - An option that does nothing because another one is off is gray.
 - "Copy diagnostics" now lists every option you changed.
 

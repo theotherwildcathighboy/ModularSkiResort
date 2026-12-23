@@ -20,6 +20,8 @@ namespace SkiResortMod.Systems
         public int From, Count;                     // its points in the scan's point list
         public byte Size, Exposed;
         public byte Arrives;                        // the largest size that reaches a building, a road or a track (AvalancheAreaRules)
+        public byte Own;                            // 1: it touches a ski area, whose slopes have their own avalanches: no slide, not drawn
+        public float Terrain;                       // the terrain factor of its start (AvalancheRules.Terrain)
 
         /// <summary>The corridor's half width (m): what a slide of this size reaches.</summary>
         public float ReachM => HalfM + AvalancheSizeRules.MarginM(Size);
@@ -211,6 +213,7 @@ namespace SkiResortMod.Systems
                 var zone = new AvalancheZone
                 {
                     Release = release, TopY = line[0].y, LengthM = line[last].x, DropM = line[0].y - line[last].y, HalfM = half, Size = size, From = c.Points,
+                    Terrain = AvalancheRules.Terrain(Grade(ref g, cell), HazardRules.TrailKindNatural),
                 };
                 for (int i = 0; ; i = Straight(ref path, i, last, StraightShare * half))
                 {

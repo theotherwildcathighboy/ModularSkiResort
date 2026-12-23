@@ -131,7 +131,7 @@ namespace SkiResortMod.Systems
                     if (cls == null)
                         cls = SnowShedRules.ClassOf(m_Prefabs.GetPrefabName(refs[i].m_Prefab));
                     Bezier4x3 b = curves[i].m_Bezier;
-                    key ^= SnowShedRules.EdgeKey(edges[i].Index, edges[i].Version, b.a, b.d, refs[i].m_Prefab.Index);
+                    key ^= SnowShedRules.EdgeKey(edges[i].Index, edges[i].Version, b.a, b.d, refs[i].m_Prefab.Index, false);
                 }
             }
             return cls == null ? 0u : key | 1u;

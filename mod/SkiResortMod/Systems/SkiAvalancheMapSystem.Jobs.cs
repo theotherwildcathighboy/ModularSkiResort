@@ -4,12 +4,14 @@
 using Colossal.Collections;
 using Colossal.Mathematics;
 using Game.Buildings;
+using Game.Citizens;
 using Game.Common;
 using Game.Net;
 using Game.Prefabs;
 using Game.Rendering;
 using Game.Simulation;
 using Unity.Burst;
+using Unity.Burst.Intrinsics;
 using Unity.Collections;
 using Unity.Collections.LowLevel.Unsafe;
 using Unity.Entities;
@@ -156,6 +158,11 @@ namespace SkiResortMod.Systems
             [ReadOnly] public NativeArray<float3> Points;
             [ReadOnly] public NativeArray<float> Heights;
             public NativeArray<int> Exposed;
+            [ReadOnly] public NativeList<OwnStretch> OwnGround;       // the ski areas
+            [ReadOnly] public NativeHashSet<Entity> OwnBuildings;     // prefabs, and single merged buildings
+            public NativeList<MapSlideHit> Hits;                      // for a slide (List): everything in its path, not only whether there is something
+            public NativeHashSet<Entity> Hit;                         // and its buildings
+            public bool List;
             [ReadOnly] public NativeQuadTree<Entity, QuadTreeBoundsXZ> Objects, Nets;
             [ReadOnly] public ComponentLookup<Building> Buildings;
             [ReadOnly] public ComponentLookup<Transform> Transforms;
@@ -211,10 +218,23 @@ namespace SkiResortMod.Systems
                     }
                     var search = new BoxSearch { Box = new Bounds2(lo - z.ReachM, hi + z.ReachM), Only = BoundsMask.HasLot, Found = found };
                     byte bits = 0, size = 0;
+                    z.Own = OnOwnGround(z, lo - z.ReachM, hi + z.ReachM) ? (byte)1 : (byte)0;
                     found.Clear();
                     Objects.Iterate(ref search);
                     for (int i = 0; i < found.Length; i++)
-                        Add(AvalancheZone.Building, AtBuilding(ref pts, z, found[i]), ref bits, ref size);
+                    {
+                        Entity e = found[i];
+                        byte arrives = AtBuilding(ref pts, z, e, out Entity prefab, out float force, out float along);
+                        Add(AvalancheZone.Building, arrives, ref bits, ref size);
+                        if (arrives == 0)
+                            continue;
+                        if (OwnBuildings.Contains(prefab) || OwnBuildings.Contains(e))
+                            z.Own = 1;
+                        if (!List)
+                            continue;
+                        Hits.Add(new MapSlideHit { Entity = e, Prefab = prefab, Slide = k, Kind = AvalancheZone.Building, Size = arrives, Force = force, AlongM = along });
+                        Hit.Add(e);
+                    }
                     found.Clear();
                     search.Only = 0;
                     Nets.Iterate(ref search);
@@ -222,9 +242,15 @@ namespace SkiResortMod.Systems
                     {
                         Entity e = found[i];
                         byte kind = Roads.HasComponent(e) ? AvalancheZone.Road : Trains.HasComponent(e) || Trams.HasComponent(e) ? AvalancheZone.Track : (byte)0;
-                        if (kind != 0)
-                            Add(kind, AtNet(ref pts, z, e), ref bits, ref size);
+                        if (kind == 0 && !List)
+                            continue;
+                        byte arrives = AtNet(ref pts, z, e);
+                        Add(kind, arrives, ref bits, ref size);
+                        if (List && arrives != 0)
+                            Hits.Add(new MapSlideHit { Entity = e, Slide = k, Kind = kind, Size = arrives });   // kind 0: a path or another line
                     }
+                    if (z.Own != 0)
+                        bits = size = 0;   // the ski area's own avalanches run here
                     z.Exposed = bits;
                     z.Arrives = size;
                     Zones[k] = z;
@@ -237,18 +263,37 @@ namespace SkiResortMod.Systems
 
             private static void Add(byte kind, byte arrives, ref byte bits, ref byte size)
             {
-                if (arrives != 0)
-                    bits |= kind;
+                if (arrives == 0 || kind == 0)
+                    return;
+                bits |= kind;
                 size = (byte)math.max((int)size, arrives);
             }
 
-            private byte AtBuilding(ref PathPoints pts, in AvalancheZone z, Entity e)
+            /// <summary>The path's corridor touches a trail or a lift line. <paramref name="lo"/>, <paramref name="hi"/>: its box.</summary>
+            private bool OnOwnGround(in AvalancheZone z, float2 lo, float2 hi)
             {
+                for (int s = 0; s < OwnGround.Length; s++)
+                {
+                    OwnStretch own = OwnGround[s];
+                    if (math.any(math.max(own.A, own.B) + own.HalfM < lo) || math.any(math.min(own.A, own.B) - own.HalfM > hi))
+                        continue;
+                    for (int i = z.From; i + 1 < z.From + z.Count; i++)
+                        if (MapSlideRules.OnStretch(Points[i].xz, Points[i + 1].xz, z.ReachM, own))
+                            return true;
+                }
+                return false;
+            }
+
+            private byte AtBuilding(ref PathPoints pts, in AvalancheZone z, Entity e, out Entity prefab, out float force, out float along)
+            {
+                prefab = Entity.Null;
+                force = along = 0f;
                 if (!Buildings.HasComponent(e) || !Transforms.TryGetComponent(e, out Transform t) || !Prefabs.TryGetComponent(e, out PrefabRef p) ||
                     !Geometry.TryGetComponent(p.m_Prefab, out ObjectGeometryData g))
                     return 0;
+                prefab = p.m_Prefab;
                 HazardSlideRules.Footprint(t.m_Position, t.m_Rotation, g.m_Bounds.min.xz, g.m_Bounds.max.xz, out float2 c0, out float2 c1, out float2 c2, out float2 c3);
-                return AvalancheAreaRules.Arrives(ref pts, z, c0, c1, c2, c3);
+                return AvalancheAreaRules.Arrives(ref pts, z, c0, c1, c2, c3, out force, out along);
             }
 
             private byte AtNet(ref PathPoints pts, in AvalancheZone z, Entity e)
@@ -278,6 +323,24 @@ namespace SkiResortMod.Systems
             {
                 var ground = new Grid { H = Heights };
                 return AvalancheZoneRules.HeightAt(ref ground, p);
+            }
+        }
+
+        /// <summary>The buildings of a slide's path with a person inside (vanilla's own test for the people a destroyed building traps:
+        /// AddHealthProblemSystem.cs:416).</summary>
+        [BurstCompile]
+        private struct InsideJob : IJobChunk
+        {
+            [ReadOnly] public ComponentTypeHandle<CurrentBuilding> At;
+            [ReadOnly] public NativeHashSet<Entity> Hit;
+            public NativeHashSet<Entity> Inside;
+
+            public void Execute(in ArchetypeChunk chunk, int unfilteredChunkIndex, bool useEnabledMask, in v128 chunkEnabledMask)
+            {
+                NativeArray<CurrentBuilding> at = chunk.GetNativeArray(ref At);
+                for (int i = 0; i < at.Length; i++)
+                    if (Hit.Contains(at[i].m_CurrentBuilding))
+                        Inside.Add(at[i].m_CurrentBuilding);
             }
         }
 

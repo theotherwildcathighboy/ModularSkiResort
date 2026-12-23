@@ -31,6 +31,17 @@ new one is ready.
   ground under it comes from the scan's 14 m grid. The slide reads the exact terrain, so a deck near the limit can differ.
 - A road under a snow shed still counts. The shed saves the road, and the path is still there.
 
+## Ski areas are left out
+
+A path whose corridor touches a trail, a lift line or a building of a ski area belongs to that area (`AvalancheZone.Own`). The view does not
+show it and no map slide runs there. The slides of the resort own that ground, so no slope has two systems. The resort's ground comes
+through `IMapSlideHost.OwnGround`.
+
+## Questions from the slides
+
+`AskReach` runs the same job for a few given slides and lists what stands in their way (`SkiAvalancheMapSystem.Reach.cs`). So a slide hits
+what the view shows. A second job lists which of those buildings have people inside.
+
 ## The view
 
 The paths show in the game's Disaster Control info view (prefab name `DisasterControl`, the name in the game's own UI). The hub has no
@@ -55,5 +66,5 @@ panel itself needs `moduleRegistry.extend` on an internal path, and the bundle g
 
 ## Memory
 
-During a scan: 9 MB (heights 4 MB, flags 1 MB, order 4 MB). The raster (1 MB) takes the place of the order later. Kept: about 1 MB. With the option off nothing is allocated, and a result that
+During a scan: 9 MB (heights 4 MB, flags 1 MB, order 4 MB). The raster (1 MB) takes the place of the order later. Kept: about 5 MB, 4 of them the heights that a slide is walked on. With the option off nothing is allocated, and a result that
 is there goes at once.

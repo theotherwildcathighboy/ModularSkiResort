@@ -164,7 +164,7 @@ Temperature, season and depth: [Snow Conditions](#snow-conditions).
 
 ## Cat Track Tool
 
-Draw the track and press **Enter**. The tool cuts and fills the ground so the track never climbs steeper than the max slope you set. Then it builds the cat track on the graded strip.
+Draw the track and press **Enter**. The tool cuts and fills the ground so the track never climbs steeper than **14°** (25 %). Then it builds the cat track on the graded strip.
 
 - **Open:** hub **Trails** family > **Cat track**, or **Mode** > **Cat track** in the trail tool. It draws in strokes like a trail, with one width for all of them. **Ctrl** + mouse wheel sets the width.
 - **Branch:** a stroke that starts on an existing cat track starts a new track there.
@@ -172,14 +172,13 @@ Draw the track and press **Enter**. The tool cuts and fills the ground so the tr
 - **Buildings:** a track can pass a building. The ground under the building stays, and the track blends in around it.
 - **Snow guns:** a new track gets snow guns. A check in the dock turns this off.
 - **Delete:** the trash button on its row in the Trails list, clicked twice. Everything it paid is refunded and the ground stays graded. A cat track from a 1.0 save that is not converted refunds nothing.
-- **Dig only (steep slopes):** a check under **More options** in the hub, called *Ski way* before 1.1.1. The track is cut into the uphill side with a 1:1 bank and nothing is filled. Use it on steep faces, where fill would spill far down the hill. **Ctrl** + mouse wheel sets its width from **8** to **12 m**, starting at **10 m**. Your max slope still applies. The normal track and Dig only each keep their own width. The check stays on until you switch it off or load a save.
+- **Dig only (steep slopes):** a check under **More options** in the hub, called *Ski way* before 1.1.1. The track is cut into the uphill side with a 1:1 bank and nothing is filled. Use it on steep faces, where fill would spill far down the hill. **Ctrl** + mouse wheel sets its width from **8** to **12 m**, starting at **10 m**. The 14° limit still applies. The normal track and Dig only each keep their own width. The check stays on until you switch it off or load a save.
 - **Width:** **20 m** at the start of a new track. **Ctrl** + mouse wheel sets it from **8** to **32 m**.
 - **Banks:** a cut goes 1.5 m out for each meter down. A fill goes 2 m out for each meter up.
-- **Settings** (Options > Modular Ski Resort > Building, advanced): **Max slope**, 3 to 14°, default **14°**, and **Constant grade**.
 
 - **Cost:** grading is free, like vanilla terraforming. The track pays the cat track fee.
-- **Refused:** a path that cannot stay under the max slope (the tooltip gives the missing length: add a switchback), legs closer than the track width, a track too steep or with a cliff beside a building or station, a graded strip in water, fill that comes too close to a lift's rope, any change of the ground at a lift tower, and two overlapping cat tracks.
-- **Constant grade:** off, the track follows the ground and moves as little earth as the max slope allows. On: one even slope from end to end.
+- **Refused:** a path that cannot stay under 14° (the tooltip gives the missing length: add a switchback), legs closer than the track width, a track too steep or with a cliff beside a building or station, a graded strip in water, fill that comes too close to a lift's rope, any change of the ground at a lift tower, and two overlapping cat tracks.
+- **Even slope:** a check under **More options**, off by default and kept for the next game. On, the track has one slope from end to end. Off, it follows the ground and moves as little earth as it can.
 - **Crossing trails:** the crossed trail keeps its own slope and difficulty. It is graded at most **2 m** along the track, fading out toward its edges, and the grading fades in over the **15 m** before the trail. If that would change the trail's difficulty, the tool grades less or refuses. Where 2 m is not enough the plan turns red: cross more level, not down the fall line.
 - **Terrain:** trees in the corridor are removed (not inside a crossed trail). Trails are rated again after the terrain changes.
 - **Under a lift:** a track can cut into the ground under a lift line. Where it would need fill close to the rope, build the track first, then the lift over it.
