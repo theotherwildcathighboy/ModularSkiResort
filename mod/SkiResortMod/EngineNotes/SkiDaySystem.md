@@ -43,13 +43,15 @@ A ski day given before a load finishes as a vanilla leisure trip.
 
 `ResolveJob` compacts `m_Claims` every pass (outcome per claim: `SkiDayTiming.Resolve`). Arrivals and failures feed the per-area,
 per-class `ClassTrack` (confidence, learned speed, "cannot reach"). `AreaMemory` keeps the `ClassTrack`. The name is not `AreaState`,
-because `AreaState` here is `SkiDayRules.AreaState`. These claim states exist for measurement only:
+because `AreaState` here is `SkiDayRules.AreaState`. `TripDay` moves the learned speeds once a game day (`SkiDayRules.MorningSpeed`).
+
+These claim states are no ski day any more. 2 and 4 exist for measurement only (Options > Diagnostics). 3 always runs:
 
 - State 2: visit over, still inside.
 - State 3: expired, watched up to 6 game hours for a late arrival.
 - State 4: followed after leaving.
 
-None of these states is ever on the way, on site, in `ActiveNow` or in a view. A late arrival feeds only the all-outcomes speed.
+None of these states is ever on the way, on site, in `ActiveNow` or in a view. A late arrival feeds the all-outcomes speed, which the fit check reads, and never the confidence.
 
 ## Month and views
 

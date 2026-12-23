@@ -29,8 +29,27 @@ Old signatures stay bit-identical to the new one called with today's arguments (
 ## Trip model
 
 `ClassTrack` keeps an arrivals-only speed and a second all-outcomes speed (`LearnSpeedAll`, `SpeedBound`, `LearnSpeedBound` with its
-tri-state `BoundLearn`). `FitSpeed` picks which one the fit check reads (arrivals only while `TripKnobs.FitUsesAllOutcomes` is
-false, so every send is bit-identical). The measure helpers at the end of the class are measure and text only. They are:
+tri-state `BoundLearn`). `FitSpeed` picks which one the fit check reads: every outcome (`TripKnobs.FitUsesAllOutcomes`). Arrivals alone
+are the fast guests, so they made every trip look short.
+
+What the speed learns from:
+- An arrival, also a late one: the exact speed, one quarter step up or down.
+- A guest on the road who is overdue (`OverdueTeaches`): an upper bound, once per whole hour of the trip, from 1.5 times the expected
+  trip on. So the first slow guests of a day stop the next ones.
+- A guest who failed or ran out of time on the road: an upper bound at that moment.
+
+A bound only lowers the speed, and never below what that guest proves. The floors (walk 0.05, car 0.1, no car 0.1 km per game hour) are
+below what a slow city shows. Old Tappan measured 0.33 for cars, and the floor of 0.5 made a trip of 6.6 hours read 4.4.
+
+The way back: arrivals raise the speed. A speed that sends nobody teaches nothing, so `MorningSpeed` raises it by a quarter once a game
+day. It does that only when the day before refused guests for time and nothing taught the speed. In summer nothing moves.
+
+A load starts at the start speeds again (nothing is saved). The first morning after a load can still send guests who are too late.
+
+The claims start at 05:00 and not earlier. The hour is also the start of the ledger day, of the lights and of the morning tilt. A few
+guests also arrive before the lifts open already.
+
+The measure helpers at the end of the class are measure and text only. They are:
 - distance bands,
 - the mode seen,
 - why a decision did not fit,

@@ -35,8 +35,8 @@ namespace SkiTestBridge
                     trips[MarketClasses[c]] = new JObject
                     {
                         ["confidence"] = MarketToken(confidence?.Invoke(null, new[] { Enum.ToObject(cls, c), t })),
-                        ["kmPerHour"] = MarketToken(MarketField(t, "SpeedKmPerHour")),              // from arrivals: what the fit check reads
-                        ["kmPerHourAllOutcomes"] = MarketToken(MarketField(t, "SpeedAllKmPerHour")),
+                        ["kmPerHour"] = MarketToken(MarketField(t, "SpeedKmPerHour")),              // from arrivals only
+                        ["kmPerHourAllOutcomes"] = MarketToken(MarketField(t, "SpeedAllKmPerHour")),   // every outcome: what the fit check reads
                     };
                 }
             }

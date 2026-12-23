@@ -34,10 +34,14 @@ namespace SkiResortMod.Systems
         public const double NearKm = 1.0;
         public const double DetourFactor = 1.3;
         public const double StartSpeedWalk = 0.3, StartSpeedCar = 2.2, StartSpeedNoCar = 1.2;   // km per game hour
-        public const double MinSpeedWalk = 0.1, MaxSpeedWalk = 1.0;      // learning clamps
-        public const double MinSpeedCar = 0.5, MaxSpeedCar = 8.0;
-        public const double MinSpeedNoCar = 0.2, MaxSpeedNoCar = 8.0;
+        // Learning clamps. The lower ones sit below what a slow, large city shows (1.7 km in 6.6 game hours is 0.33): a trip never reads
+        // faster than it is.
+        public const double MinSpeedWalk = 0.05, MaxSpeedWalk = 1.0;
+        public const double MinSpeedCar = 0.1, MaxSpeedCar = 8.0;
+        public const double MinSpeedNoCar = 0.1, MaxSpeedNoCar = 8.0;
         public const double SpeedLearnRate = 0.25;
+        public const double OverdueFactor = 1.5;       // a guest still on the way after this many times the expected trip teaches (OverdueTeaches)
+        public const double SpeedRecoverStep = 1.25;   // one step a day while the learned speed keeps everyone at home (MorningSpeed)
         public const double MinLearnDistanceM = 300.0, MinLearnHours = 0.05;
         public const double MinTravelSpeed = 0.01;                   // guard
         public const double ConfidenceMin = 0.1;
@@ -141,9 +145,11 @@ namespace SkiResortMod.Systems
         {
             public double Arrived, Failed; public int Resolved; public double SpeedKmPerHour;
             public bool CannotReachShown;
-            /// <summary>The all-outcomes speed (arrivals, late arrivals, upper bounds from failures and expired claims). The fit check
-            /// reads it only when TripKnobs.FitUsesAllOutcomes (FitSpeed).</summary>
+            /// <summary>The all-outcomes speed (arrivals, late arrivals, upper bounds from guests overdue, failed or expired). The fit check
+            /// reads it (FitSpeed, TripKnobs.FitUsesAllOutcomes).</summary>
             public double SpeedAllKmPerHour;
+            /// <summary>What taught the all-outcomes speed since the last MorningSpeed (samples and bounds). 0 = nobody was on the way.</summary>
+            public int SpeedLessons;
             /// <summary>Failures by cause (ReachCause 1-4), faded with Arrived and Failed (TrackKeep per outcome). Memory only.</summary>
             public double CauseNoRoute, CauseStuck, CauseNeverLeft, CauseOutOfTime;
             /// <summary>1.0.5 parking gate: Car-class arrivals that drove (main mode Car) and that came another way (transit, taxi, bike),
@@ -154,9 +160,8 @@ namespace SkiResortMod.Systems
         /// <summary>Why a ski-day trip failed, as far as the claim's markers tell (ReachCauseOf). None = no claim made.</summary>
         public enum ReachCause : byte { None = 0, NoRoute = 1, Stuck = 2, NeverLeft = 3, OutOfTime = 4 }
 
-        /// <summary>The trip-model numbers that were constants. One struct serves both jobs. The defaults equal today's constants
-        /// (DefaultTripKnobs): stay 2 h, floors walk 0.1 / car 0.5 / no car 0.2 km per game hour. FitUsesAllOutcomes picks the speed the
-        /// fit check reads (FitSpeed). false means shadow-only.</summary>
+        /// <summary>The trip-model numbers, one struct for both jobs. The defaults are the constants above (DefaultTripKnobs).
+        /// FitUsesAllOutcomes picks the speed the fit check reads (FitSpeed): true = every outcome, false = arrivals only.</summary>
         public struct TripKnobs { public double StayHours, FloorWalk, FloorCar, FloorNoCar; public bool FitUsesAllOutcomes; }
 
         /// <summary>LearnSpeedBound's result. NoInformation: the bound is +inf (SpeedBound's guards). Lowered: the all-outcomes speed moved
@@ -530,14 +535,14 @@ namespace SkiResortMod.Systems
             };
         }
 
-        /// <summary>The trip knobs at today's constants (stay MinStayHours, floors MinSpeedWalk / MinSpeedCar / MinSpeedNoCar), the fit
-        /// check on arrivals only. These are code constants, printed in the ARMED line. They are not exposed in Options.</summary>
+        /// <summary>The trip knobs at the constants (stay MinStayHours, floors MinSpeedWalk / MinSpeedCar / MinSpeedNoCar), the fit
+        /// check on every outcome: arrivals alone are the fast ones. Printed in the ARMED line, not exposed in Options.</summary>
         public static TripKnobs DefaultTripKnobs()
         {
             return new TripKnobs
             {
                 StayHours = MinStayHours, FloorWalk = MinSpeedWalk, FloorCar = MinSpeedCar, FloorNoCar = MinSpeedNoCar,
-                FitUsesAllOutcomes = false,
+                FitUsesAllOutcomes = true,
             };
         }
 
@@ -960,6 +965,43 @@ namespace SkiResortMod.Systems
                 return false;
             double v = t.SpeedAllKmPerHour > 0.0 ? t.SpeedAllKmPerHour : StartSpeedOf(c);
             t.SpeedAllKmPerHour = v + SpeedLearnRate * (sample - v);
+            Taught(ref t);
+            return true;
+        }
+
+        private static void Taught(ref ClassTrack t)
+        {
+            if (t.SpeedLessons < int.MaxValue)
+                t.SpeedLessons++;
+        }
+
+        /// <summary>A guest still on the way teaches now, not only when his day is over: once per whole hour of his trip, when it already
+        /// took OverdueFactor times what <paramref name="speedKmPerHour"/> says. The caller then runs LearnSpeedBound to this pass, which
+        /// only lowers the speed and never below what this guest proves. So the first slow guests of a day stop the next ones, and one lost
+        /// guest cannot hold the speed down (one step an hour against every arrival). <paramref name="passInterval"/> = the frames since the
+        /// last pass.</summary>
+        public static bool OverdueTeaches(double distanceM, double speedKmPerHour, uint claimFrame, uint now, uint passInterval)
+        {
+            if (now <= claimFrame)
+                return false;
+            uint elapsed = now - claimFrame, before = elapsed > passInterval ? elapsed - passInterval : 0u;
+            double hour = math.floor(elapsed / FramesPerHour);
+            return hour >= 1.0 && math.floor(before / FramesPerHour) < hour &&
+                   elapsed / FramesPerHour >= OverdueFactor * TravelHours(distanceM, speedKmPerHour);
+        }
+
+        /// <summary>The way back when traffic gets better. Guests who arrive raise the speed by themselves. But a speed so low that nobody is
+        /// sent teaches nothing, and would stay for good. So once a day: when the day before refused guests of this class for time
+        /// (<paramref name="refusedForTime"/>) and nothing taught the speed, it rises one step (x SpeedRecoverStep, up to the start speed).
+        /// The nearest few then try again, and what their trips show counts. Clears SpeedLessons. Returns whether it rose.</summary>
+        public static bool MorningSpeed(ref ClassTrack t, TravelClass c, bool refusedForTime)
+        {
+            bool taught = t.SpeedLessons > 0;
+            t.SpeedLessons = 0;
+            double v = t.SpeedAllKmPerHour, start = StartSpeedOf(c);
+            if (taught || !refusedForTime || !(v > 0.0) || !(v < start))
+                return false;
+            t.SpeedAllKmPerHour = math.min(start, v * SpeedRecoverStep);
             return true;
         }
 
@@ -1004,6 +1046,7 @@ namespace SkiResortMod.Systems
                 return BoundLearn.NoInformation;
             double sample = math.clamp(b, FloorOf(c, k), MaxSpeedOf(c));
             double v = t.SpeedAllKmPerHour > 0.0 ? t.SpeedAllKmPerHour : StartSpeedOf(c);
+            Taught(ref t);
             if (!(v > sample))
                 return BoundLearn.AlreadyMet;
             t.SpeedAllKmPerHour = v + SpeedLearnRate * (sample - v);
@@ -1011,8 +1054,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The speed the fit check reads (ClaimJob's TravelHours): the all-outcomes speed when FitUsesAllOutcomes and it is set
-        /// (&gt; 0), else the arrival-only speed. With the defaults it is always the arrival-only speed, so sends are bit-identical
-        /// (SkiDayTests W9).</summary>
+        /// (&gt; 0), else the arrival-only speed.</summary>
         public static double FitSpeed(in ClassTrack t, in TripKnobs k)
             => k.FitUsesAllOutcomes && t.SpeedAllKmPerHour > 0.0 ? t.SpeedAllKmPerHour : t.SpeedKmPerHour;
 

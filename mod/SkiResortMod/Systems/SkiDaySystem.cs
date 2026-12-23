@@ -1140,7 +1140,7 @@ namespace SkiResortMod.Systems
             m_TripChanges = 0;
             m_TripLabel = "";
             m_TripBlocks = false;
-            m_TripKnobs = SkiDayRules.DefaultTripKnobs(); // code constants, the switch hard-coded false
+            m_TripKnobs = SkiDayRules.DefaultTripKnobs(); // code constants
             m_CostByRearm = false;
 
             m_Claims.Clear();
@@ -1624,6 +1624,7 @@ namespace SkiResortMod.Systems
                     if (ti >= 0 && ti < m_Tracks.Length)
                         mem.Tracks[c] = m_Tracks[ti];
                 }
+                TripDay(mem, a, sign);
                 SkiDayRules.ClassTrack car = mem.Tracks[(int)SkiDayRules.TravelClass.Car];
                 bool cannot = SkiDayRules.UpdateCannotReach(ref car);
                 mem.Tracks[(int)SkiDayRules.TravelClass.Car] = car;
@@ -1750,6 +1751,35 @@ namespace SkiResortMod.Systems
             m_AreasRead = true;   // every area of the snapshot now has a pass
             if (changed)
                 Revision++;
+        }
+
+        /// <summary>The learned speeds, once a game day (SkiDayRules.MorningSpeed), and the decisions this pass refused for time. Writes the
+        /// tracks in both places, as the pass does. Main thread, the pass is complete.</summary>
+        private void TripDay(AreaMemory mem, int a, Entity sign)
+        {
+            if (mem.TripDay != m_PassDay)
+            {
+                bool first = mem.TripDay == SkiDayRules.NoMonth;
+                mem.TripDay = m_PassDay;
+                for (int c = 0; c < 3 && !first; c++)
+                {
+                    SkiDayRules.TravelClass cls = (SkiDayRules.TravelClass)c;
+                    SkiDayRules.ClassTrack t = mem.Tracks[c];
+                    double was = t.SpeedAllKmPerHour;
+                    if (SkiDayRules.MorningSpeed(ref t, cls, mem.RefusedForTime[c] > 0))
+                        Mod.Log.Info(Invariant($"SkiDays [trips] ski area {SkiLog.Ent(sign)}") + NameSuffix(sign) +
+                                     Invariant($": {ClassText((byte)c)} speed {was:F2} -> {t.SpeedAllKmPerHour:F2} km per game hour: nobody was on the way ") +
+                                     Invariant($"yesterday and {mem.RefusedForTime[c]} decisions were refused for time, so the nearest try again"));
+                    mem.Tracks[c] = t;
+                    int ti = SkiDayTiming.TrackIndex(a, (byte)c);
+                    if (ti >= 0 && ti < m_Tracks.Length)
+                        m_Tracks[ti] = t;
+                }
+                Array.Clear(mem.RefusedForTime, 0, 3);
+            }
+            int row = a * CM.Count;
+            for (int c = 0; c < 3 && row + CM.Count <= m_ClaimMeasure.Length; c++)
+                mem.RefusedForTime[c] += m_ClaimMeasure[row + CM.TooLateClosing + c] + m_ClaimMeasure[row + CM.TooLateOwn + c];
         }
 
         private void AddMeasure(AreaMemory mem, int a)
@@ -2969,7 +2999,7 @@ namespace SkiResortMod.Systems
         private string CensusText()
         {
             if (!SkiResortMod.Settings.SkiResortSettings.DiagnosticsOn)
-                return "tourists: census off (Measurement diagnostics), no exit, follow or late watch";
+                return "tourists: census off (Measurement diagnostics), no exit or follow watch";
             if (!m_CensusKnown)
                 return "tourists (no census yet)";
             int[] k = m_CensusLast;
@@ -4093,7 +4123,7 @@ namespace SkiResortMod.Systems
                     LeisureInterval = m_LeisureInterval,
                     BehaviorInterval = m_BehaviorInterval,
                     BehaviorOffset = m_BehaviorOffset,
-                    TripKnobs = m_TripKnobs, // FitSpeed and the stay reserve (bit-identical at the defaults)
+                    TripKnobs = m_TripKnobs, // FitSpeed and the stay reserve
                     Workers = m_WorkerLookup,
                     Students = m_StudentLookup,
                     Populations = m_PopulationLookup,
@@ -5160,6 +5190,9 @@ namespace SkiResortMod.Systems
                 SkiDayRules.NewTrack(SkiDayRules.TravelClass.Car),
                 SkiDayRules.NewTrack(SkiDayRules.TravelClass.NoCarFar),
             };
+            // the game day of the last MorningSpeed, and that day's decisions refused for time per class (memory only)
+            public int TripDay = SkiDayRules.NoMonth;
+            public readonly int[] RefusedForTime = new int[3];
             public SkiDayMonth This = SkiDayMonth.Empty(), Last = SkiDayMonth.Empty();
             public bool FirstClaimLogged, FirstArrivalLogged, LodgesLogged;
             public byte StateKey; // the `[area]` line's last key (SkiDayRules.LogKey…, None = nothing written yet)

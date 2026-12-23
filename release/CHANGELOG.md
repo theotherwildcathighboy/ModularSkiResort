@@ -72,6 +72,9 @@ Notes...
 - Guests without a family ski one last run at the end of their day, also from the last chair. Before, they disappeared at the top.
 - Skiers go around park features, halfpipe walls, signs and trees.
 
+**Guests on the way:**
+- Fewer guests set out for a ski day they cannot reach in time. The mod now learns how long trips really take in your city, also from guests who arrive late or give up.
+
 **Prices and passes:**
 - A better resort can now charge more. From an attraction of 100 up, guests accept higher ticket prices, the highest at 200. The lift ticket now goes up to 400, before it was 200.
 - More of the people who live close by go skiing at a resort with an attraction above 100.
