@@ -263,7 +263,7 @@ namespace ResortBatch
             foreach (string file in Directory.GetFiles("mod/SkiResortMod", "*.cs", SearchOption.AllDirectories))
             {
                 string code = Code(File.ReadAllText(file)), name = Path.GetFileName(file);
-                if (code.Contains("m_LookPace") || code.Contains("PaceOf()") || code.Contains("ReleasePace") || code.Contains("GraphPace") || code.Contains("StoryS("))
+                if (code.Contains("m_LookPace") || code.Contains("PaceOf()") || code.Contains("SlidePace") || code.Contains("GraphPace") || code.Contains("StoryS("))
                     Check(may.Contains(name), "AV-C15", name + " reads a slide's pace: closures, damage and debris keep the simulation clock");
             }
             string slide = Code(File.ReadAllText(Path.Combine(SystemsDir, "SkiHazardSystem.Slide.cs"))), path = Code(File.ReadAllText(Path.Combine(SystemsDir, "SkiHazardSystem.Path.cs"))),

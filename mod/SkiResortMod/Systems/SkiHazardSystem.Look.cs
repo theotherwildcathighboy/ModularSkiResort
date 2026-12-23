@@ -105,7 +105,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The pace of a slide that releases now: the crown, the bed, the pile and the cloud share it. For the look alone; the
         /// closures, the debris and the damage count simulation frames.</summary>
-        private static float PaceOf() => SkiAvalancheCloudSystem.Current?.ReleasePace() ?? 1f;
+        private static float PaceOf() => SkiAvalancheCloudSystem.Current?.SlidePace() ?? 1f;
 
         /// <summary>The motion's stage <paramref name="released"/>..now on the simulation clock (AvalancheLookRules.Motion; the front's
         /// run is the cloud's stagger over the same path length). <paramref name="pace"/> scales the look's seconds and nothing else.</summary>

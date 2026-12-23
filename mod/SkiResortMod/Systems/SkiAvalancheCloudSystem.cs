@@ -84,7 +84,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The pace of a slide that releases now (AvalancheCloudRules.Pace). While a cloud burns, a new slide takes that cloud's
         /// pace: all clouds share one graph, and its rate never changes in the middle of a cloud. A look only.</summary>
-        internal float ReleasePace() =>
+        internal float SlidePace() =>
             m_Sets.Count > 0 ? GraphPace : AvalancheCloudRules.Pace(m_Simulation.smoothSpeed, m_Simulation.selectedSpeed);
 
         /// <summary>The paths of the burning cloud sets (main thread).</summary>
@@ -303,7 +303,7 @@ namespace SkiResortMod.Systems
         /// <summary>A slide released on <paramref name="trail"/> (SkiHazardSystem.Slide, main thread, simulation phase). <paramref name="path"/>:
         /// the start zone, then the runout polyline, with terrain heights. Plans and queues the cloud (or says why not); the first point
         /// starts at the next update. <paramref name="slide"/> gives the size and the width (a large slide takes more points and shows
-        /// from farther away), <paramref name="pace"/> is the slide's (ReleasePace). Returns the summary (also the diagnostics line and the bridge's reply).</summary>
+        /// from farther away), <paramref name="pace"/> is the slide's (SlidePace). Returns the summary (also the diagnostics line and the bridge's reply).</summary>
         internal string Request(Entity trail, string name, float3[] path, in SkiTrailSlide slide, float pace)
         {
             uint now = m_Simulation.frameIndex;

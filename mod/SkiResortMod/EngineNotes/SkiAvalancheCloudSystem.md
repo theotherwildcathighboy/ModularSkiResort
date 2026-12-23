@@ -56,7 +56,7 @@ The research and the options we rejected are in `docs/research/1.1/T357-REPORT.m
   same admission.
 - **The pace: a slow city shows the story in the normal time.** At 14 simulation frames a second the pile stood 69 s after the release instead of 16.
   - `SimulationSystem.smoothSpeed` is the game seconds per real second, smoothed with a half-life of 1 s (SimulationSystem.cs:203-271). It is 0 when
-    paused. It contains the speed the player picked: about 1 at speed 1, 3 at speed 3, and 0.23 at 14 frames a second at any picked speed.
+    paused. It contains the speed the player picked: about 1 at speed 1 and 3 at speed 3. A computer that manages only 14 frames a second gives 0.23.
   - `AvalancheCloudRules.Pace` answers only the case where the city falls behind the normal speed. Speed 3 or 8 on a fast computer gives 1,
     so the story runs 3 or 8 times faster, as before. A slow motion the player picked is divided out. The limits are 0.2 and 1.
   - The pace is fixed at the release. If the player then changes the speed, the rest of the story follows that change.
