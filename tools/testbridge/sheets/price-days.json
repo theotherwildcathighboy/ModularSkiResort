@@ -1,6 +1,6 @@
 {
   "name": "price-days",
-  "description": "One full winter day of a saved city per ticket price: loads the save, sets the ticket at every ski area, runs to midnight, watches one whole day, keeps the market reading (op market). The save itself is never written. About 15 to 30 minutes a price at speed 8.",
+  "description": "One full winter day of a saved city per ticket price: loads the save, sets the ticket at every ski area, runs to midnight in a snowfall (then clear and cold, no hazards), watches one whole day, keeps the market reading (op market). The save itself is never written. About 15 to 30 minutes a price at speed 8.",
   "vars": {
     "save": "bridgeSoak-5c4c0868",
     "prices": "100,220,300"
@@ -36,10 +36,35 @@
           "as": "before"
         },
         {
+          "do": "op",
+          "op": {
+            "op": "climate",
+            "precipitation": 0.5,
+            "temperature": -5,
+            "cloudiness": 1
+          }
+        },
+        {
           "do": "soak",
           "days": "${before.daysToMidnight}",
           "speed": 8,
           "every": 10
+        },
+        {
+          "do": "op",
+          "op": {
+            "op": "climate",
+            "precipitation": 0,
+            "temperature": -6,
+            "cloudiness": 0.1
+          }
+        },
+        {
+          "do": "op",
+          "op": {
+            "op": "hazard",
+            "action": "calm"
+          }
         },
         {
           "do": "op",
