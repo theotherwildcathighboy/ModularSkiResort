@@ -1,0 +1,82 @@
+{
+  "name": "price-days",
+  "description": "One full winter day of a saved city per ticket price: loads the save, sets the ticket at every ski area, runs to midnight, watches one whole day, keeps the market reading (op market). The save itself is never written. About 15 to 30 minutes a price at speed 8.",
+  "vars": {
+    "save": "bridgeSoak-5c4c0868",
+    "prices": "100,220,300"
+  },
+  "steps": [
+    {
+      "do": "repeat",
+      "over": "${prices}",
+      "as": "price",
+      "steps": [
+        {
+          "do": "load",
+          "save": "${save}",
+          "discard": true
+        },
+        {
+          "do": "op",
+          "op": {
+            "op": "sim",
+            "speed": 0
+          }
+        },
+        {
+          "do": "js",
+          "expr": "(async () => { const rows = (await __dbinding('skiResort', 'resortLive')).filter(r => r.sign && r.sign.index > 0); rows.forEach(r => __trig('skiResort.setAreaTicket', r.sign, Number('${price}'))); return rows.length; })()",
+          "as": "areas"
+        },
+        {
+          "do": "op",
+          "op": {
+            "op": "market"
+          },
+          "as": "before"
+        },
+        {
+          "do": "soak",
+          "days": "${before.daysToMidnight}",
+          "speed": 8,
+          "every": 10
+        },
+        {
+          "do": "op",
+          "op": {
+            "op": "market",
+            "action": "start"
+          }
+        },
+        {
+          "do": "soak",
+          "days": 1,
+          "speed": 8,
+          "every": 10
+        },
+        {
+          "do": "op",
+          "op": {
+            "op": "market",
+            "action": "read"
+          },
+          "as": "day",
+          "file": "market-${price}.json",
+          "expect": {
+            "areas.0.prices.ticket": "${price}",
+            "watch.samples": {
+              "min": 100
+            }
+          }
+        },
+        {
+          "do": "op",
+          "op": {
+            "op": "market",
+            "action": "stop"
+          }
+        }
+      ]
+    }
+  ]
+}

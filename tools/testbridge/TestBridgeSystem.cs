@@ -61,6 +61,7 @@ namespace SkiTestBridge
             TickPointer();
             TickLoadCheck();
             TickTourism();
+            TickMarket();
             TickSeat();
             TickSaveAt();
             TickDestroyWatch();
@@ -171,6 +172,7 @@ namespace SkiTestBridge
                 case "prefabalias": return PrefabAliasCommand(args);
                 case "playset": return PlaysetCommand(args);
                 case "tourism": return TourismCommand(args);
+                case "market": return MarketCommand(args);   // who the guests are and what they can pay (TestBridgeSystem.Market.cs)
                 case "signs": return SignsCommand(args);   // hand-placed trail signs: state (TestBridgeSystem.Signs.cs)
                 case "worldpick": return WorldPickCommand(args);   // world pick: state, aimCim, aimTrail (TestBridgeSystem.WorldPick.cs)
                 case "shed": return ShedCommand(args);   // snow sheds: status, edges, hosts under, traffic under (TestBridgeSystem.Shed.cs)
