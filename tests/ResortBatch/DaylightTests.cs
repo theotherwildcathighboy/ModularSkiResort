@@ -1,4 +1,4 @@
-// The sunset rule (DaylightRules).
+// The sunset rule (DaylightRules), where-tags daylight/DL-*.
 // - DL-1  sunrise and sunset on a date against the crossing of vanilla's own sun height (SunMoonData.GetSunPosition, a second formula,
 //         stepped and bisected outside this repo): seven latitudes, both hemispheres, no daylight, no night
 // - DL-2  one game day runs over a month: each time is at its own date, not the date at midnight; the year's end; bad input = the clock
@@ -6,7 +6,6 @@
 // - DL-4  the day's close in the ski-day rules: no claim, no closing frame and a finite tilt on a day without daylight
 // - DL-5  the lift's word: Dark, after the night and every stronger reason; no guests now, its rated capacity stays for the morning
 // - DL-SRC every production caller of a rule with a dayClose passes the day's own (the default is the old 16:30, for tests)
-// Where-tags `daylight/DL-*`.
 
 using System;
 using System.IO;
