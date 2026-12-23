@@ -46,7 +46,7 @@ namespace SkiResortMod.Systems
         {
             Func<float2, float> h = m_Trails.HeightFunc(waitForPending: false);
             float2[] path = h == null || !m.HasRelease ? null
-                : SlidePathRules.Path(h, SlidePathRules.Release(h, m.Release, m.ZoneEnd), AvalancheSizeRules.PathM(AvalancheSizeRules.Max));
+                : SlidePathRules.Path(h, SlidePathRules.UpperEnd(h, m.Release, m.ZoneEnd), AvalancheSizeRules.PathM(AvalancheSizeRules.Max));
             if (path == null)
                 return 0;
             float[] arc = TrailRules.Arc(path);
@@ -66,7 +66,7 @@ namespace SkiResortMod.Systems
             TrailShape shape = m_Trails.ShapeOf(trail);
             if (h == null || !m.HasRelease || shape == null || shape.Count < 2)
                 return m;
-            float2 release = SlidePathRules.Release(h, m.Release, m.ZoneEnd);
+            float2 release = SlidePathRules.UpperEnd(h, m.Release, m.ZoneEnd);
             float2[] path = SlidePathRules.Path(h, release, maxM);
             if (path == null)
                 return m;
@@ -119,7 +119,7 @@ namespace SkiResortMod.Systems
                 }
                 else
                     SetSlide(c.Trail, s.As(crossed: true));
-                EntityManager.SetComponentData(c.Trail, hz.WithDebris(from, to, end));
+                EntityManager.SetComponentData(c.Trail, hz.WithDebris(from, to, end));   // perf-sync-ok: per crossed trail of a slide (rare); only the main thread writes this type
                 m_SlideFrame[c.Trail] = now;
                 m_Memo.TryGetValue(c.Trail, out TrailMemo cm);
                 SetReason(c.Trail, HazardReason.Debris, cm.H, cm.Covered);
@@ -132,14 +132,14 @@ namespace SkiResortMod.Systems
         private void SetSlide(Entity trail, in SkiTrailSlide s)
         {
             if (EntityManager.HasComponent<SkiTrailSlide>(trail))
-                EntityManager.SetComponentData(trail, s);
+                EntityManager.SetComponentData(trail, s);   // perf-sync-ok: per slide (rare); only the main thread uses this type
             else
-                EntityManager.AddComponentData(trail, s);
+                EntityManager.AddComponentData(trail, s);   // perf-sync-ok: once per trail at its first slide (rare)
         }
 
         /// <summary>The trail's slide record when it belongs to the debris that lies until <paramref name="untilFrame"/>.</summary>
         private bool TryGetSlide(Entity trail, int untilFrame, out SkiTrailSlide s) =>
-            EntityManager.TryGetComponent(trail, out s) && s.m_UntilFrame == untilFrame && s.m_LengthCm > 0;
+            EntityManager.TryGetComponent(trail, out s) && s.m_UntilFrame == untilFrame && s.m_LengthCm > 0;   // perf-sync-ok: our own type, no job writes it: nothing to wait for
 
         /// <summary>A trail an edit made or changed (split, join, reshape, undo) whose debris has no valid record: the live slide of that
         /// until frame that reaches it. Another trail that already draws this slide makes it a crossed one.</summary>

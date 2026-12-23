@@ -21,9 +21,9 @@ downhill direction of the ground (slope read over +-12 m):
 
 ## The rule
 
-- Start: the higher end of the trail's start zone (Release).
+- Start: the higher end of the trail's start zone (UpperEnd).
 - Direction: each 4 m the direction turns toward the downhill gradient, by grade / TurnM per meter. A steep slope turns it at once. A bench
-  or a cat track across the slope is short and flat along the way, so it turns the slide by a few degrees only.
+  or a cat track across the slope is short and flat. It turns the slide by a few degrees only.
 - Slope window +-16 m. A smaller one follows every ripple of the 4 m terrain. A larger one cuts across real valleys.
 - Smoothing +-20 m on the walked line. Without it the curved parts are tighter than the slide is wide and the drawn edge folds.
 - End: 30 m of ground flatter than 18 %, a rise of 4 m over the lowest point, or the slide's length.

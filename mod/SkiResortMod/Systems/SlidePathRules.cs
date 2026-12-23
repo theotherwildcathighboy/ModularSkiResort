@@ -28,7 +28,7 @@ namespace SkiResortMod.Systems
         public const float LegacyZoneM = 30f;        // a saved span without a slide record starts this far under its release
 
         /// <summary>The higher one of the start zone's two ends: the release (a trail drawn uphill has it at the later point).</summary>
-        public static float2 Release(Func<float2, float> h, float2 a, float2 b) => h(b) > h(a) ? b : a;
+        public static float2 UpperEnd(Func<float2, float> h, float2 a, float2 b) => h(b) > h(a) ? b : a;
 
         /// <summary>The downhill gradient (plan direction, its length = the grade) at <paramref name="p"/>, read over +-<paramref name="windowM"/>.</summary>
         public static float2 Downhill(Func<float2, float> h, float2 p, float windowM = GradientM)
@@ -132,7 +132,7 @@ namespace SkiResortMod.Systems
         {
             float[] arc = TrailRules.Arc(trail.Pos);
             float2 a = TrailRules.PointAt(trail.Pos, arc, math.max(0f, fromM - LegacyZoneM)), b = TrailRules.PointAt(trail.Pos, arc, fromM);
-            release = Release(h, a, b);
+            release = UpperEnd(h, a, b);
             lengthM = math.max(MinPathM, toM - fromM + LegacyZoneM);
             TrailRules.DistanceToSpine(trail, release, out _, out float width);
             halfM = HalfWidth(AvalancheSlabRules.DepositHalfCap(lengthM), 0.5f * width);

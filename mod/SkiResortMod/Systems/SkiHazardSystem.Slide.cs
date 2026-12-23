@@ -426,7 +426,7 @@ namespace SkiResortMod.Systems
             var with = new HashSet<Entity>();
             if (ours.Count == 0)
                 return with;
-            using (NativeArray<Game.Citizens.CurrentBuilding> at = m_InsideQuery.ToComponentDataArray<Game.Citizens.CurrentBuilding>(Allocator.Temp))
+            using (NativeArray<Game.Citizens.CurrentBuilding> at = m_InsideQuery.ToComponentDataArray<Game.Citizens.CurrentBuilding>(Allocator.Temp))   // perf-sync-ok: per slide of size 3 or more with a resort building in its path and injuries off (rare)
                 for (int i = 0; i < at.Length && with.Count < ours.Count; i++)
                     if (ours.Contains(at[i].m_CurrentBuilding))
                         with.Add(at[i].m_CurrentBuilding);

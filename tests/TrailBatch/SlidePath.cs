@@ -71,7 +71,7 @@ namespace TrailBatch
             float[] arc = TrailRules.Arc(s.Shape.Pos);
             a = TrailRules.PointAt(s.Shape.Pos, arc, p.SteepFromM);
             b = TrailRules.PointAt(s.Shape.Pos, arc, p.SteepToM);
-            return SlidePathRules.Release(s.Height, a, b);
+            return SlidePathRules.UpperEnd(s.Height, a, b);
         }
 
         private static (float med, float p95) Spread(List<float> a)

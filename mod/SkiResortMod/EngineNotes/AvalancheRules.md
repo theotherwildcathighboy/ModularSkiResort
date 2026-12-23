@@ -25,12 +25,12 @@ pure. It uses System, Unity.Mathematics, the snow-hour rule of `SkiDayRules` and
 
 ## Storm scale
 
-Both snow terms read the new snow x StormScale. The scale is 1 unless the year has two big storms. It keeps the second biggest storm (at
-least 24 h from the biggest) at or under SecondStormCm: 159.5 cm, just under the 160 cm that close a T 1.0 trail. So only the biggest storm
+Both snow terms read the new snow x StormScale. The scale is 1 unless the year has two big storms. It keeps the second biggest storm at
+or under SecondStormCm, 159.5 cm. A T 1.0 trail closes at 160 cm. The two storms lie at least 24 h apart. So only the biggest storm
 of a year closes an uncovered steep trail. A longer climate table may hold one such storm per 288 h.
 
-The sweep behind the numbers (load start 40..80 cm, span 140..220 cm, warm 0..0.25, all seven fixture climates): 60 / 200 / 0.15 is the
-setting that closes at most 1 day on every fixture, controls at most 2 days, and keeps most days at Low or Moderate.
+The sweep behind the numbers covered load start 40..80 cm, span 140..220 cm and warm 0..0.25 on all seven fixture climates. The setting
+60 / 200 / 0.15 won. It closes at most 1 day on every fixture and controls at most 2 days. Most days stay at Low or Moderate.
 
 ## Closing and opening
 

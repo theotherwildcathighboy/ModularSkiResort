@@ -15,8 +15,8 @@ buries nobody, 5 reaches the valley. The numbers are the 1.2 avalanche study's t
   release, because the forest holds the snow beside it.
 - Roll: share x odds^(size - 1). Odds run from 0.6 to 1.8 with the danger and the new snow. At danger and load 0.45 the sizes come
   53 / 30 / 13 / 3 / 1 %, at 1.0 they come 27 / 29 / 26 / 12 / 6 %.
-- Slope cap: a size needs a path longer than the next smaller size runs and 25 / 50 / 100 / 180 m of drop for 2 / 3 / 4 / 5. On 14 real
-  trails nine or ten carry a size 4.
+- Slope cap: a size needs a path longer than the next smaller size runs. Sizes 2 / 3 / 4 / 5 also need 25 / 50 / 100 / 180 m of drop.
+  Ten of 14 real trails carry a size 4.
 - Height: the pile (3.5 m) and its blocks (1 m) stay under the 5 m bridge clearance. Large slides grow in length and width.
 - What a slide destroys: only the resort's own buildings (HazardSlideRules.FateOf). With "Avalanches can injure people" off, a building
   with people inside stays too.
