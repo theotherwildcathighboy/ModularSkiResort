@@ -401,6 +401,34 @@ namespace PanoramaBatch
             File.WriteAllBytes(path, Png.EncodeRgb(Rgb(frame.Canvas, w * h), w, h));
         }
 
+        /// <summary>The printed pictures at the size of the hub's map box, twice over (parts-TAG-print-K.png, 1040 px), and the facts the edit
+        /// mock-up shows (parts-TAG-print.json), for harness/mockups/panorama-edit.js. Into the harness's git-ignored dumps folder.</summary>
+        public static void PrintHarness(Scene scene, string tag, string dir, Action<bool, string, string> check, Action<string> info)
+        {
+            string fonts = FontDir();
+            if (fonts == null || !LoadFonts(fonts, out HItems<byte> font, out _))
+                return;
+            Directory.CreateDirectory(dir);
+            PosterRules.Facts fx = FactsOf(scene, scene.Field(), out _, out _);
+            PrintSheet.Facts p = TrailFacts(scene, false);
+            fx.StatValue[3] = LengthText(p.LongestM);
+            Parts.Split split = Parts.Of(scene);
+            var views = new List<object>();
+            for (int k = -1; k < (split.Count > 1 ? split.Count : 0); k++)
+            {
+                Printed v = k < 0 ? Print(scene, GameAzimuth(scene), 1040, 1040, true, PrintRules.HubShare, fx, null, font, false)
+                    : Print(scene.PartOf(k, split.Trail, split.LiftBase, split.LiftTop), float.NaN, 1040, 1040, false, PrintRules.HubShare, fx, null, font, false);
+                Tell(v, $"{tag} hub {(k < 0 ? "whole" : split.Names[k])}", check, info);
+                Save(v, dir, $"parts-{tag}-print-{k + 1}");
+                views.Add(new { name = k < 0 ? "Whole mountain" : split.Names[k], image = $"parts-{tag}-print-{k + 1}.png", azDeg = v.St.AzDeg });
+            }
+            File.WriteAllText(Path.Combine(dir, $"parts-{tag}-print.json"), System.Text.Json.JsonSerializer.Serialize(new
+            {
+                views, trails = scene.Trails.Count, shapes = p.ShareShapes, counts = fx.ShareCounts, percents = PrintSheet.Percents(fx.ShareCounts), stats = fx.StatValue,
+                lifts = scene.Lifts.Select((l, i) => new { name = l.Name, at = split.LiftBase[i], to = split.LiftTop[i] }),
+            }));
+        }
+
         /// <summary>One printed picture of the whole mountain, for the scene run.</summary>
         public static void PrintCheck(Scene scene, string tag, Action<bool, string, string> check, Action<string> info)
         {
@@ -413,7 +441,8 @@ namespace PanoramaBatch
             Tell(Print(scene, GameAzimuth(scene), 2560, 1800, true, PrintRules.PosterShare * 1.05f, FactsOf(scene, scene.Field(), out _, out _), null, font, false), tag + " printed", check, info);
         }
 
-        public static void PrintPictures(Scene scene, string tag, string outDir, Action<bool, string, string> check, Action<string> info)
+        /// <summary>The whole mountain, both poster layouts and the parts. <paramref name="eu"/>: the poster alone, in European grading.</summary>
+        public static void PrintPictures(Scene scene, string tag, string outDir, Action<bool, string, string> check, Action<string> info, bool eu = false)
         {
             string dir = FontDir();
             if (dir == null || !LoadFonts(dir, out HItems<byte> font, out _))
@@ -422,6 +451,11 @@ namespace PanoramaBatch
                 return;
             }
             s_Imperial = scene.Imperial;
+            if (eu)
+            {
+                PrintPoster(scene, tag + "-eu", PrintSheet.Beside, outDir, font, check, info, true);
+                return;
+            }
             PosterRules.Facts fx = FactsOf(scene, scene.Field(), out _, out _);
             Printed whole = Print(scene, GameAzimuth(scene), 2560, 1800, true, PrintRules.PosterShare * 1.05f, fx, null, font, false);
             Tell(whole, tag + " whole", check, info);

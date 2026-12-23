@@ -309,7 +309,13 @@ namespace PanoramaBatch
                         Poster.Lengthen(scene, want);   // a made-up long list: the longest trails cut in two
                         tag += want;
                     }
-                    Poster.PrintPictures(scene, tag, outDir, Check, Info);
+                    if (s_HarnessDir != null)
+                        Poster.PrintHarness(scene, tag, s_HarnessDir, Check, Info);
+                    else
+                    {
+                        scene.Imperial |= Array.IndexOf(args, "--imperial") >= 0;
+                        Poster.PrintPictures(scene, tag, outDir, Check, Info, Array.IndexOf(args, "--eu") >= 0);
+                    }
                     Console.WriteLine($"SUMMARY PanoramaBatch (print): {s_Checks} checks, {s_Failures} failure(s)");
                     return Environment.ExitCode = s_Failures;
                 }

@@ -436,11 +436,26 @@ namespace SkiResortMod.Systems
                         float dy = p < 2 ? 0f : p < 4 ? -0.62f : p < 6 ? 0.62f : p == 6 ? -1f : 1f;
                         float2 m = c + new float2(dx * (side + 0.5f * size.x), dx != 0f ? dy * size.y : dy * (0.5f * L.MarkPx + gap * 0.6f + 0.5f * size.y));
                         float cost = at + (lift ? PrintRules.CostLiftBeside : PrintRules.CostBeside) + (lines == 2 ? PrintRules.CostTwoLines : 0f) + (p >= 2 ? 0.25f : 0f);
+                        if (lift && cost < m_Price && OtherStation(r, m, 0.5f * size, 1.1f * px))
+                            cost += PrintRules.CostDot;
                         cost += BoxCost(m, 0.5f * size.x + up, 0.5f * size.y + up, new float2(1f, 0f), r, PrintRules.CostOwnCross, m_Price - cost);
                         Offer(cost, PrintRules.SetBeside, s, p, 0f, lines);
                     }
                 }
             }
+        }
+
+        /// <summary>A lift's name right at another lift's station reads as that one's.</summary>
+        private bool OtherStation(int r, float2 c, float2 half, float near)
+        {
+            float2 a = PointAt(r, 0f), b = PointAt(r, Rec(r, 4));
+            for (int k = 0; k + DotStride <= Dots.Count; k += DotStride)
+            {
+                float2 d = new float2(Dots.Get(k), Dots.Get(k + 1));
+                if (math.min(math.distance(d, a), math.distance(d, b)) > L.DotR && math.distance(d, math.clamp(d, c - half, c + half)) < near)
+                    return true;
+            }
+            return false;
         }
 
         private bool InArea(int r, float2 p)
@@ -621,6 +636,19 @@ namespace SkiResortMod.Systems
             return new float2(math.max(Wide(First(name), Count(name), px), Wide(First(height), Count(height), 0.86f * px)) + 0.9f * px, (Count(height) > 0 ? 2.15f : 1.35f) * px);
         }
 
+        /// <summary>A height that stands nearer to another station than to its own reads as the other one's.</summary>
+        private float Astray(float2 at, float2 c, float2 half)
+        {
+            float own = math.distance(at, math.clamp(at, c - half, c + half));
+            for (int k = 0; k + DotStride <= Dots.Count; k += DotStride)
+            {
+                float2 d = new float2(Dots.Get(k), Dots.Get(k + 1));
+                if (math.distance(d, at) > 1.5f * L.DotR && math.distance(d, math.clamp(d, c - half, c + half)) < 1.5f * own)
+                    return PrintRules.CostDot;
+            }
+            return 0f;
+        }
+
         /// <summary>Places the base markers and the peaks (Best holds their centers); their boxes join Boxes and stay through every round.</summary>
         private void PlacePoints()
         {
@@ -636,7 +664,7 @@ namespace SkiResortMod.Systems
                         float2 dir = new float2(math.sin(a), peak ? -math.cos(a) : math.cos(a));   // a peak's label starts above, a base's below
                         float out_ = (peak ? L.DotR + 0.4f * L.SpotPx : 1.1f * L.BasePx) + ring * 0.9f * L.TrailPx;
                         float2 c = at + dir * out_ + new float2(math.clamp(dir.x * 1.6f, -1f, 1f) * 0.5f * size.x, dir.y * 0.5f * size.y);
-                        float cost = 0.5f * ring + (k > 6 ? 12 - k : k) * (peak ? 0.45f : 0.12f);
+                        float cost = 0.5f * ring + (k > 6 ? 12 - k : k) * (peak ? 0.45f : 0.12f) + (peak ? Astray(at, c, 0.5f * size) : 0f);
                         cost += BoxCost(c, 0.5f * size.x + 0.5f * L.HaloPx, 0.5f * size.y + 0.5f * L.HaloPx, new float2(1f, 0f), -1, 0f, price - cost);
                         if (cost < price)
                         {

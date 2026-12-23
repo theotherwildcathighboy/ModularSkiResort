@@ -137,6 +137,7 @@
 <script src="scenarios.js"></script>
 <script src="layout-check.js"></script>
 <script src="mockups/panorama-parts.js"></script>
+<script src="mockups/panorama-edit.js"></script>
 <script type="module">
   const H = window.SkiHarness, S = window.SkiScenarios;
   // ?bg=night | plain: the game view behind the panel (default: bright snow)
@@ -213,7 +214,7 @@
     }
     // ?parts=<name>[&part=<k>]: the mock-up of the view buttons of a resort in parts (mockups/panorama-parts.js)
     const parts = new URLSearchParams(location.search).get("parts");
-    if (parts) await window.SkiPanoramaParts.load(parts, Number(new URLSearchParams(location.search).get("part")));
+    if (parts) await window.SkiPanoramaParts.load(parts, Number(new URLSearchParams(location.search).get("part")), new URLSearchParams(location.search).get("print") === "1");
     mount(document.getElementById("game"), slots.Game);
     mount(document.getElementById("topLeft"), slots.GameTopLeft);
     mount(document.getElementById("menu"), slots.UniversalModMenu);
