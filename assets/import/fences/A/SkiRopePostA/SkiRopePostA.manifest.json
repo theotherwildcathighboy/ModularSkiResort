@@ -1,0 +1,113 @@
+{
+  "name": "SkiRopePostA",
+  "written_utc": "2026-12-23T11:15:29Z",
+  "blender": "5.3.1",
+  "files": {
+    "SkiRopePostA.fbx": {
+      "bytes": 15036,
+      "sha1": "668a3127a9d31a512d6e4da75e7d9872dbbb6f5f"
+    },
+    "SkiRopePostA_BaseColor.png": {
+      "bytes": 31619,
+      "sha1": "3d2443158266701affda895738b683e98e4eab02"
+    },
+    "SkiRopePostA_ControlMask.png": {
+      "bytes": 4836,
+      "sha1": "4a12ebc1072ce2cffe126d5d5150ac60563c4561"
+    },
+    "SkiRopePostA_MaskMap.png": {
+      "bytes": 6771,
+      "sha1": "53316101e297e12a5d09574e08c21950db1e7175"
+    },
+    "SkiRopePostA_Normal.png": {
+      "bytes": 28737,
+      "sha1": "7d3673c6e072a764dd3422ace897d98e13c3d0e3"
+    },
+    "settings.json": {
+      "bytes": 2,
+      "sha1": "bf21a9e8fbc5a3846fb05b4fa0859e0917b2202f"
+    }
+  },
+  "generator": "assets/blender/rope_line.py",
+  "args": [
+    "--out",
+    "../import/fences/A",
+    "--export"
+  ],
+  "texture_px": 512,
+  "maps": [
+    "BaseColor",
+    "Normal",
+    "MaskMap",
+    "ControlMask"
+  ],
+  "atlas_columns_px": {
+    "pole": [
+      4,
+      388
+    ],
+    "rope": [
+      396,
+      428
+    ],
+    "pennant": [
+      436,
+      468
+    ],
+    "end": [
+      476,
+      508
+    ]
+  },
+  "v_robust": true,
+  "color_properties": "none (final colors in the maps, as the closure rope)",
+  "kind": "hanging (node object mesh, sunk 0.60 m)",
+  "mesh_prefabs": [
+    "SkiRopePostA Mesh"
+  ],
+  "tris": {
+    "LOD0": 28
+  },
+  "caps": {
+    "LOD0": 32
+  },
+  "lods": "LOD0 only (under the LOD policy's first band)",
+  "prefab_bounds": {
+    "LOD0": {
+      "min": [
+        -0.031,
+        -0.6,
+        -0.026847
+      ],
+      "max": [
+        0.031,
+        1.22,
+        0.026847
+      ],
+      "tris": 28,
+      "verts": 30,
+      "area_m2": 0.2329
+    }
+  },
+  "contracts": {
+    "tris": 28,
+    "verts": 30,
+    "bounds_prefab_m": {
+      "min": [
+        -0.031,
+        -0.6,
+        -0.0268
+      ],
+      "max": [
+        0.031,
+        1.22,
+        0.0268
+      ]
+    }
+  },
+  "validation": {
+    "errors": 0,
+    "warnings": 0,
+    "warn_list": []
+  }
+}

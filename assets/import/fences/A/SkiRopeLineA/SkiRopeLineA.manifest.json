@@ -1,0 +1,191 @@
+{
+  "name": "SkiRopeLineA",
+  "written_utc": "2026-12-23T11:15:29Z",
+  "blender": "5.3.1",
+  "files": {
+    "SkiRopeLineA.fbx": {
+      "bytes": 18780,
+      "sha1": "d2fef098fee219f7700cf0c1e0b0b2477c022187"
+    },
+    "SkiRopeLineA_BaseColor.png": {
+      "bytes": 31619,
+      "sha1": "3d2443158266701affda895738b683e98e4eab02"
+    },
+    "SkiRopeLineA_ControlMask.png": {
+      "bytes": 4836,
+      "sha1": "4a12ebc1072ce2cffe126d5d5150ac60563c4561"
+    },
+    "SkiRopeLineA_LOD1.fbx": {
+      "bytes": 16044,
+      "sha1": "4c597115d1b2b3895805f39c97c14f2d0c20b432"
+    },
+    "SkiRopeLineA_MaskMap.png": {
+      "bytes": 6771,
+      "sha1": "53316101e297e12a5d09574e08c21950db1e7175"
+    },
+    "SkiRopeLineA_Normal.png": {
+      "bytes": 28737,
+      "sha1": "7d3673c6e072a764dd3422ace897d98e13c3d0e3"
+    },
+    "settings.json": {
+      "bytes": 398,
+      "sha1": "4f3187532ecc275a0279d5478eeca13e9a8910f0"
+    }
+  },
+  "generator": "assets/blender/rope_line.py",
+  "args": [
+    "--out",
+    "../import/fences/A",
+    "--export"
+  ],
+  "texture_px": 512,
+  "maps": [
+    "BaseColor",
+    "Normal",
+    "MaskMap",
+    "ControlMask"
+  ],
+  "atlas_columns_px": {
+    "pole": [
+      4,
+      388
+    ],
+    "rope": [
+      396,
+      428
+    ],
+    "pennant": [
+      436,
+      468
+    ],
+    "end": [
+      476,
+      508
+    ]
+  },
+  "v_robust": true,
+  "color_properties": "none (final colors in the maps, as the closure rope)",
+  "kind": "hanging (lane mesh tile)",
+  "lane_mesh": true,
+  "mesh_prefabs": [
+    "SkiRopeLineA Mesh",
+    "SkiRopeLineA_LOD1 Mesh"
+  ],
+  "material_template": "Curved",
+  "surface_settings": {
+    "materialTemplate": "Curved"
+  },
+  "curve_properties": {
+    "tiling_count": 1,
+    "override_length_m": 0.0,
+    "geometry_tiling": true,
+    "straight_tiling": true
+  },
+  "tile_length_m": 4.0,
+  "bays": 1,
+  "shortest_edge_m": 2.05,
+  "tris": {
+    "LOD0": 68,
+    "LOD1": 34
+  },
+  "caps": {
+    "LOD0": 76,
+    "LOD1": 34
+  },
+  "geometry": {
+    "pole_diameter_m": 0.034,
+    "pole_top_y": 1.2,
+    "pole_sink_m": 0.6,
+    "rope_diameter_m": 0.028,
+    "rope_y": 1.1,
+    "rope_sag_m": 0.12,
+    "pennant_m": [
+      0.18,
+      0.24
+    ],
+    "pennant_pitch_m": 0.5
+  },
+  "prefab_bounds": {
+    "LOD0": {
+      "min": [
+        -0.0346,
+        -0.6,
+        -2.0
+      ],
+      "max": [
+        0.0366,
+        1.2,
+        2.0
+      ],
+      "tris": 68,
+      "verts": 103,
+      "area_m2": 0.8326
+    },
+    "LOD1": {
+      "min": [
+        -0.0346,
+        -0.6,
+        -2.0
+      ],
+      "max": [
+        0.0366,
+        1.2,
+        2.0
+      ],
+      "tris": 34,
+      "verts": 67,
+      "area_m2": 1.2723
+    }
+  },
+  "contracts": {
+    "LOD0": {
+      "tris": 68,
+      "verts": 103,
+      "seam_mm": 0.0002,
+      "pole_reach_m": 0.0225,
+      "bounds_prefab_m": {
+        "min": [
+          -0.0346,
+          -0.6,
+          -2.0
+        ],
+        "max": [
+          0.0366,
+          1.2,
+          2.0
+        ]
+      }
+    },
+    "LOD1": {
+      "tris": 34,
+      "verts": 67,
+      "seam_mm": 0.0002,
+      "pole_reach_m": 0.017,
+      "bounds_prefab_m": {
+        "min": [
+          -0.0346,
+          -0.6,
+          -2.0
+        ],
+        "max": [
+          0.0366,
+          1.2,
+          2.0
+        ]
+      }
+    }
+  },
+  "lod_switch_formula": {
+    "switch_m": {
+      "1": 51.2
+    },
+    "cull_m": 298.4,
+    "note": "object formula; lanes may select LODs differently (unverified)"
+  },
+  "validation": {
+    "errors": 0,
+    "warnings": 0,
+    "warn_list": []
+  },
+  "node_post": "SkiRopePostA"
+}
