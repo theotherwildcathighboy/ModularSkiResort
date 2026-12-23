@@ -38,6 +38,11 @@ namespace SkiResortMod.Systems
         public static bool Rides(bool carries, bool boardingPlaceKnown, DownStop stop, bool alone, TopExit exit, bool openWay) =>
             carries && boardingPlaceKnown && stop == DownStop.None && alone && (exit == TopExit.Lap || !openWay);
 
+        /// <summary>Whether a leaving rider still has a way to ski from this top: an open trail in reach (<paramref name="open"/>), in the lift
+        /// hours, and after sunset one with lights (<paramref name="lit"/>). A tram counts like a gondola here: it runs on in the dark, but
+        /// its trails do not.</summary>
+        public static bool OpenWay(bool open, bool lit, DarkPhase phase, bool outOfHours) => open && !outOfHours && (lit || phase == DarkPhase.Day);
+
         /// <summary>Whether this rider can ride down at all: a day rider outside a family. The others keep the ways they had before.</summary>
         public static bool Fits(bool day, bool alone) => day && alone;
 

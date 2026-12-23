@@ -18,6 +18,7 @@ namespace SkiResortMod.Systems
     {
         private readonly Dictionary<Entity, int> m_TopLoop = new Dictionary<Entity, int>();   // top station -> m_Loops index, lifts that carry down only
         private readonly HashSet<Entity> m_TopOpen = new HashSet<Entity>();   // base stations whose top has an open way to ski (the carrier graph)
+        private readonly HashSet<Entity> m_TopLit = new HashSet<Entity>();   // those of them with an open lit trail in reach
         private readonly Dictionary<Entity, int> m_TopWaiting = new Dictionary<Entity, int>();   // base or top station -> riders in the top line
         private readonly Dictionary<Entity, uint> m_DownBoardedAt = new Dictionary<Entity, uint>();   // base -> the last boarding at its top
         private readonly Dictionary<Entity, DownStop> m_DownStops = new Dictionary<Entity, DownStop>();   // per pass: base -> StopOf
@@ -30,6 +31,7 @@ namespace SkiResortMod.Systems
         {
             m_TopLoop.Clear();
             m_TopOpen.Clear();
+            m_TopLit.Clear();
             m_TopWaiting.Clear();
             m_DownBoardedAt.Clear();
             m_DownCabins.Clear();
@@ -45,12 +47,16 @@ namespace SkiResortMod.Systems
             m_DownAboard = 0;
         }
 
-        /// <summary>The lifts whose top reaches an open trail, from each carrier graph build. Null = no graph, no way to ski.</summary>
-        internal void SetTopOpen(HashSet<Entity> bases)
+        /// <summary>The lifts whose top reaches an open trail, and those that reach an open lit one, from each carrier graph build.
+        /// Null = no graph, no way to ski.</summary>
+        internal void SetTopOpen(HashSet<Entity> bases, HashSet<Entity> lit)
         {
             m_TopOpen.Clear();
+            m_TopLit.Clear();
             if (bases != null)
                 m_TopOpen.UnionWith(bases);
+            if (lit != null)
+                m_TopLit.UnionWith(lit);
         }
 
         /// <summary>Riders in the line at the top of the lift at this station (its base or its top). The last update's count.</summary>
@@ -136,7 +142,8 @@ namespace SkiResortMod.Systems
         {
             if (!r.Day || !BringsDown(loop))
                 return false;
-            bool openWay = m_TopOpen.Contains(loop.Base) && !SeasonClosedAt(loop);
+            bool openWay = RideDownRules.OpenWay(m_TopOpen.Contains(loop.Base) && !SeasonClosedAt(loop), m_TopLit.Contains(loop.Base), m_DarkPhase,
+                                                 m_Charge != null && m_Charge.IsOutOfHours(loop.Base, loop.Top));
             if (!RideDownRules.Rides(RideDownRules.Carries(KindOf(loop)), loop.Shuttle || loop.TopLoadKnown, DownStopOf(loop.Base, loop.Top),
                                      PartyOfRider(r.Body) == null, exit, openWay))
                 return false;

@@ -1196,7 +1196,7 @@ namespace SkiResortMod.Systems
                 }
                 // On long lifts a day rider boards only up to its deadline (never after closing) and when its
                 // ride ends within its deadline + grace (the line pass sends it home)
-                if (r.Day && !SkiLiftDayRules.MayBoard(now, r.Deadline, RideFramesOf(loop)))
+                if (r.Day && !SkiLiftDayRules.MayBoard(now, LiftDeadlineOf(r), RideFramesOf(loop)))
                     continue;
                 if (lunchAsk && HoldForLunchAsk(r, lunchDay, lunchMinute, now))
                 {

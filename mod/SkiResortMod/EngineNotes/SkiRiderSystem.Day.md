@@ -63,7 +63,8 @@ walk lanes, and its Leisure ends.
 ## The ride down
 
 `SkiRiderSystem.Down.cs` applies `RideDownRules`. It is for a solo day rider at a gondola or tram top that no ski carrier
-took. The rider waits in a line at the top station and rides a cabin back to the base. A leaving rider does so only when the graph names no open way there (`SetTopOpen`).
+took. The rider waits in a line at the top station and rides a cabin back to the base. A leaving rider does so only without a trail it can ski now (`RideDownRules.OpenWay`).
+An open trail in reach (`SetTopOpen`) counts in the lift hours only. After sunset it must be lit. The top of a tram follows the same rule.
 Families and leaving riders with an open way keep the hidden trip (`DayAtTop`).
 
 - **state**: `Rider.Down`, in memory only. State Line on the line anchor of the TOP station, then Chair in a cabin. `Host` is the BASE all the
@@ -89,7 +90,11 @@ Families and leaving riders with an open way keep the hidden trip (`DayAtTop`).
 
 ## Closing
 
-A day rider still in line past its deadline plus the grace leaves. The carriers run until they are empty and nobody waits at the top.
+A day rider boards by its own deadline and by the closing of the lift, whichever is first (`LiftDeadlineOf`). The closing is the area's:
+sunset, or 22:00 with its night run. A rider's own deadline can be later. The night run can close after the rider came, and a visit without
+a claim has the 22:00 cap only. While the night run is not known yet (after a load) the lift's closing is no cap.
+
+A day rider still in line past that deadline, or too late for the ride plus the grace, leaves. The carriers run until they are empty and nobody waits at the top.
 `LiftLoopHold.ClosedForGate` in `ChairPinSystem` and `TramShuttleSystem` reads `OccupiedLift`.
 
 ## Close lift
