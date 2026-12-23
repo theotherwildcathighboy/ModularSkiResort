@@ -2,7 +2,7 @@
 // never player code. Op {op:"shed"}. Read only: the production SnowShedSystem does the forge, the portals and the roof snow; this op
 // only reads them. (The r23 probe op of the same name lived on branch r23/shedprobe and was never merged.)
 //
-//   status: the shed system's counters (forged prefabs, shed edges, real ends, joints, portals, roof strips, rebuilds) and, per loaded
+//   status: the shed system's counters (forged prefabs, shed edges, real ends, joints, portals, deck edges, joint portals, strips, rebuilds) and, per loaded
 //        SkiSnowShed* net prefab, its masks now (required, connect, merge, the AllowMirror placement flag).
 //   edges: per shed edge (prefab NetData.m_RequiredLayers has bit 30): prefab, start / end node and the shed edges at each, the drawing
 //        direction (yaw of the start tangent), the composition Invert flag, the wall side of the drawing direction and the portal kind at
@@ -50,7 +50,7 @@ namespace SkiTestBridge
         {
             var reply = new JObject();
             object sys = R21System("SnowShedSystem");
-            foreach (string p in new[] { "Forged", "EdgeCount", "Ends", "Joints", "PortalCount", "StripsShown", "Rebuilds" })
+            foreach (string p in new[] { "Forged", "EdgeCount", "Ends", "Joints", "PortalCount", "DeckEdges", "JointPortals", "StripsShown", "Rebuilds" })
                 reply[p] = JToken.FromObject(sys.GetType().GetProperty(p, BindingFlags.Public | BindingFlags.Instance).GetValue(sys));
             var prefabs = new JArray();
             EntityQuery q = EntityManager.CreateEntityQuery(ComponentType.ReadOnly<PrefabData>(), ComponentType.ReadOnly<NetData>());
@@ -117,6 +117,8 @@ namespace SkiTestBridge
         private JObject ShedEdgesReply()
         {
             List<BridgeShedEdge> sheds = BridgeShedEdges();
+            object sys = R21System("SnowShedSystem");
+            MethodInfo describe = sys.GetType().GetMethod("DescribeEnd", BindingFlags.Public | BindingFlags.Instance);
             var set = new HashSet<Entity>();
             foreach (BridgeShedEdge s in sheds)
                 set.Add(s.Entity);
@@ -137,7 +139,7 @@ namespace SkiTestBridge
                     ends.Add(new JObject
                     {
                         ["node"] = EntityId(node), ["shedEdges"] = n, ["realEnd"] = n == 1,
-                        ["portal"] = n == 1 ? (atEnd != s.Inverted ? "R" : "L") : "none",
+                        ["portal"] = (string)describe.Invoke(sys, new object[] { s.Entity, atEnd }),   // Ground or Deck, R or L; none
                     });
                 }
                 float3 t = MathUtils.StartTangent(s.Curve);
