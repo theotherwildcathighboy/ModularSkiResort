@@ -164,7 +164,7 @@ namespace ResortBatch
 
             // the shed's own node 4 m from the sag, on either side of it, and an edge between two standing nodes
             foreach (float x in new[] { 314f, 322f })
-                Check(Lay(ShedCubic.Straight(new float3(x, 601f, 1565f), new float3(280f, 607f, 1565f)), hosts, pieces) && pieces.Count == (x > 318f ? 2 : 1) && Worst(pieces, Road) < 0.2f, "SH-12",
+                Check(Lay(ShedCubic.Straight(new float3(x, 601f, 1565f), new float3(280f, 607f, 1565f)), hosts, pieces) && pieces.Count == (x > 318f ? 2 : 1) && math.abs(pieces[0].A.x - pieces[0].D.x) >= SnowShedLineRules.PieceMinM - 0.01f && Worst(pieces, Road) < 0.2f, "SH-12",
                       $"a shed node at {x}, the sag at 318: {pieces.Count} piece(s), {Worst(pieces, Road)} m off the road");
             Check(Lay(ShedCubic.Straight(new float3(350f, Road(350f), 1565f), new float3(280f, Road(280f), 1565f)), hosts, pieces, fixedStart: true, fixedEnd: true) && pieces.Count == 1 &&
                   pieces[0].A.y == Road(350f) && pieces[0].D.y == Road(280f) && pieces[0].At(0.5f).y < 600.5f, "SH-12", "an edge between two standing nodes must dip with the road, in one piece");
@@ -175,7 +175,8 @@ namespace ResortBatch
             string dir = "mod/SkiResortMod/Systems/";
             string course = File.ReadAllText(dir + "SnowShedCourseSystem.cs"), miter = File.ReadAllText(dir + "SnowShedMiterSystem.cs"), mod = File.ReadAllText("mod/SkiResortMod/Mod.cs");
             Check(course.Contains("d.m_Original == Entity.Null && d.m_Owner == Entity.Null && (d.m_Flags & NotDrawing) == 0") &&
-                  course.Contains("SnowShedSystem.IsShedPrefab(EntityManager, d.m_Prefab)") && course.Contains("new ShedCubic(Standing(course.m_StartPosition), b.b, b.c, Standing(course.m_EndPosition))"), "SH-12",
+                  course.Contains("SnowShedSystem.IsShedPrefab(EntityManager, d.m_Prefab)") && course.Contains("new ShedCubic(Standing(course.m_StartPosition), b.b, b.c, Standing(course.m_EndPosition))") &&
+                  course.Contains("return node.m_Position;"), "SH-12",
                   "the height rule must take new shed courses only, and start and end at the real height of a standing node");
             foreach (string s in new[] { course, miter })
                 Check(!s.Contains("ReadWrite<Curve>") && !s.Contains("ReadWrite<Node>") && !s.Contains("new Curve") && !s.Contains("new Node") && !s.Contains("ISerializable"), "SH-12",
