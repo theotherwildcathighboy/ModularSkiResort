@@ -4,7 +4,7 @@
 //               A natural slide: the saved debris (SkiTrailHazard, while its until frame runs) on the path of its saved record
 //               (SkiHazardSystem.Path.cs). In motion: from the release frame (m_SlideFrame, memory only: after a load a slide shows its final state): first the start zone alone
 //               (the crown breaks first), from half the cloud front's run the whole bed, then the pile rises (AvalancheLookRules.Motion).
-//               The clock is the simulation's, as the cloud's: paused it stands, at 8x it runs 8 times faster.
+//               The clock is the simulation's times the slide's pace, as the cloud's: paused it stands, at 8x it runs 8 times faster.
 //               Cleanup: the pile's share falls to 0 over the last SinkPatrolH game hours before the until frame (SinkNoPatrolH without
 //               a patrol building in the area), so the debris shrinks before it goes.
 //               Dirt: the look carries "trees stood in the start zone" (the forest anchor, SkiHazardSystem.Forest.cs); the ribbon adds
@@ -34,10 +34,13 @@ namespace SkiResortMod.Systems
         {
             public SkiTrailSlide Slide;
             public uint Frame;        // the release (the motion's clock)
+            public float Pace;        // PaceOf
             public int UntilFrame;    // the control closure's end
         }
 
         private readonly Dictionary<Entity, ControlLook> m_ControlLook = new Dictionary<Entity, ControlLook>();
+
+        private readonly Dictionary<Entity, float> m_LookPace = new Dictionary<Entity, float>();   // trail -> its natural slide's pace (memory only)
 
         private int m_ControlReleases, m_ControlWaits;
         private const int TestMinRunM = 30;   // the test avalanche prefers a trail where the snow runs at least this far past the start zone
@@ -46,6 +49,7 @@ namespace SkiResortMod.Systems
         private void ResetLook()
         {
             m_ControlLook.Clear();
+            m_LookPace.Clear();
             m_ControlReleases = m_ControlWaits = 0;
         }
 
@@ -73,7 +77,7 @@ namespace SkiResortMod.Systems
                 bool patrol = known && m.Gate != Entity.Null && m_GatePatrols.TryGetValue(m.Gate, out List<PatrolCoverageRules.Patrol> pl) && pl.Count > 0;
                 pile = AvalancheLookRules.Sink(HoursLeft(until, now), AvalancheLookRules.SinkHours(look.Kind, patrol, look.SizeClass));
                 if (m_SlideFrame.TryGetValue(trail, out uint released))
-                    Stage(ref look, ref pile, ref moving, released, now);
+                    Stage(ref look, ref pile, ref moving, released, now, m_LookPace.TryGetValue(trail, out float pace) ? pace : 1f);
                 return true;
             }
             if (m_ControlLook.TryGetValue(trail, out ControlLook c) && AvalancheRules.FrameAfter(c.UntilFrame, now) && SkiResortSettings.AvalanchesOn)
@@ -82,7 +86,7 @@ namespace SkiResortMod.Systems
                     return false;
                 look.Dirty = known && AvalancheLookRules.Dirty(float.MaxValue, m.Anchor);
                 pile = AvalancheLookRules.Sink(HoursLeft(c.UntilFrame, now), AvalancheLookRules.SinkHours(look.Kind, true));
-                Stage(ref look, ref pile, ref moving, c.Frame, now);
+                Stage(ref look, ref pile, ref moving, c.Frame, now, c.Pace);
                 return true;
             }
             return false;
@@ -99,15 +103,19 @@ namespace SkiResortMod.Systems
 
         private static float HoursLeft(int untilFrame, uint now) => (float)((int)((uint)untilFrame - now) / AvalancheRules.FramesPerHour);
 
+        /// <summary>The pace of a slide that releases now: the crown, the bed, the pile and the cloud share it. For the look alone; the
+        /// closures, the debris and the damage count simulation frames.</summary>
+        private static float PaceOf() => SkiAvalancheCloudSystem.Current?.ReleasePace() ?? 1f;
+
         /// <summary>The motion's stage <paramref name="released"/>..now on the simulation clock (AvalancheLookRules.Motion; the front's
-        /// run is the cloud's stagger over the same path length).</summary>
-        private static void Stage(ref SlideLook look, ref float pile, ref bool moving, uint released, uint now)
+        /// run is the cloud's stagger over the same path length). <paramref name="pace"/> scales the look's seconds and nothing else.</summary>
+        private static void Stage(ref SlideLook look, ref float pile, ref bool moving, uint released, uint now, float pace)
         {
             int frames = (int)(now - released);
             if (frames < 0)
                 return;
             float frontS = AvalancheCloudRules.StaggerS(look.ToM - look.FromM + AvalancheLookRules.StartZoneM);
-            AvalancheLookRules.Motion(frames / (float)AvalancheCloudRules.FramesPerSecond, frontS, look.FromM, out float shownToM, out float rise, out moving);
+            AvalancheLookRules.Motion(AvalancheCloudRules.StoryS(frames, pace), frontS, look.FromM, out float shownToM, out float rise, out moving);
             look.ShownToM = shownToM;
             pile = math.min(pile, rise);
         }
@@ -146,8 +154,9 @@ namespace SkiResortMod.Systems
             }
             if (!ControlSlide(trail, m, out SkiTrailSlide slide))
                 return;
+            float pace = PaceOf();
             bool silent = m_Passes == 0;   // the first pass of a load inside the window: the look comes back, no cloud
-            m_ControlLook[trail] = new ControlLook { Slide = slide, Frame = silent ? now - SilentFrames : now, UntilFrame = s.UntilFrame };
+            m_ControlLook[trail] = new ControlLook { Slide = slide, Frame = silent ? now - SilentFrames : now, Pace = pace, UntilFrame = s.UntilFrame };
             if (silent)
                 return;
             m_ControlReleases++;
@@ -156,7 +165,7 @@ namespace SkiResortMod.Systems
                          "skiers this load");
             try
             {
-                SkiAvalancheCloudSystem.Current?.Request(trail, NameOf(trail), CloudPath(slide), slide);
+                SkiAvalancheCloudSystem.Current?.Request(trail, NameOf(trail), CloudPath(slide), slide, pace);
             }
             catch (Exception ex)
             {
@@ -242,8 +251,9 @@ namespace SkiResortMod.Systems
             uint now = m_Simulation.frameIndex;
             HazardState s = EntityManager.TryGetComponent(trail, out SkiTrailHazard hz) ? hz.State : default;
             int until = AvalancheRules.FrameAfter(s.UntilFrame, now) ? s.UntilFrame : AvalancheRules.FrameIn(now, 2.0);
-            m_ControlLook[trail] = new ControlLook { Slide = slide, Frame = now, UntilFrame = until };
-            string cloud = SkiAvalancheCloudSystem.Current?.Request(trail, NameOf(trail), CloudPath(slide), slide) ?? "no cloud system";
+            float pace = PaceOf();
+            m_ControlLook[trail] = new ControlLook { Slide = slide, Frame = now, Pace = pace, UntilFrame = until };
+            string cloud = SkiAvalancheCloudSystem.Current?.Request(trail, NameOf(trail), CloudPath(slide), slide, pace) ?? "no cloud system";
             return string.Format(System.Globalization.CultureInfo.InvariantCulture, "released {0:F0} m down the slope (forced); cloud: {1}", slide.LengthM, cloud);
         }
     }

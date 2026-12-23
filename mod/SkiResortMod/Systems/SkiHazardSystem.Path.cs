@@ -121,6 +121,7 @@ namespace SkiResortMod.Systems
                     SetSlide(c.Trail, s.As(crossed: true));
                 EntityManager.SetComponentData(c.Trail, hz.WithDebris(from, to, end));   // perf-sync-ok: per crossed trail of a slide (rare); only the main thread writes this type
                 m_SlideFrame[c.Trail] = now;
+                m_LookPace[c.Trail] = PaceOf();
                 m_Memo.TryGetValue(c.Trail, out TrailMemo cm);
                 SetReason(c.Trail, HazardReason.Debris, cm.H, cm.Covered);
                 NoteDebrisExpiry(c.Trail, now);

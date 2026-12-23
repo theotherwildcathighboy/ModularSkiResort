@@ -54,6 +54,19 @@ The research and the options we rejected are in `docs/research/1.1/T357-REPORT.m
   slide look (`AvalancheLookRules.Motion`): the start zone first, the bed under the cloud, the pile after the front. A change to the
   stagger moves both. The patrol's controlled release asks for a cloud on its own short path (`SkiHazardSystem.Look.cs`), through the
   same admission.
+- **The pace: a slow city shows the story in the normal time.** At 14 simulation frames a second the pile stood 69 s after the release instead of 16.
+  - `SimulationSystem.smoothSpeed` is the game seconds per real second, smoothed with a half-life of 1 s (SimulationSystem.cs:203-271). It is 0 when
+    paused. It contains the speed the player picked: about 1 at speed 1, 3 at speed 3, and 0.23 at 14 frames a second at any picked speed.
+  - `AvalancheCloudRules.Pace` answers only the case where the city falls behind the normal speed. Speed 3 or 8 on a fast computer gives 1,
+    so the story runs 3 or 8 times faster, as before. A slow motion the player picked is divided out. The limits are 0.2 and 1.
+  - The pace is fixed at the release. If the player then changes the speed, the rest of the story follows that change.
+  - The pace scales the cloud's delays and lives, the look's elapsed time (`SkiHazardSystem.Stage`) and the graph's play rate.
+    `SkiAvalancheCloudWindSystem` divides the rate VFXSystem wrote in the same frame. Without that, the puffs end before they grow.
+  - All clouds share one graph. A slide that releases while a cloud burns takes that cloud's pace, so the rate never jumps in the middle of a cloud.
+    The rate stays after the last cloud ends, because its puffs still fade.
+  - Closures, damage, debris and the slowdown on roads and tracks count simulation frames. AV-C15 fails when another file reads the pace.
+  - Nothing of it is saved. After a load the slide shows its final state at once, without a cloud.
+  - A release while paused (dev bridge only) gets the pace 1.
 
 ## Rejected
 
@@ -67,7 +80,7 @@ The research and the options we rejected are in `docs/research/1.1/T357-REPORT.m
 
 ## Gates
 
-- ResortBatch AV-C1..AV-C8 and AV-C14 (tests/ResortBatch/HazardCloudTests.cs).
+- ResortBatch AV-C1..AV-C8, AV-C14 and AV-C15 (tests/ResortBatch/HazardCloudTests.cs). TrailBatch AV-PC1 (tests/TrailBatch/SlideStory.cs).
 - AV-C8 is a source gate. It checks that the owner archetype has `EffectInstance` and none of Object / Static / EditorContainer /
   CullingInfo / Owner. It also checks that Slide asks for the cloud once, through the try/catch helper.
 - game-surface lock: the types EnabledEffect, EffectInstance, VFX, VFXData, SFX and TransformPrefab.

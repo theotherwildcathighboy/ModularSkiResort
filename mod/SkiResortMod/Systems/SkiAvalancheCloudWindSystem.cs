@@ -2,6 +2,7 @@
 // graph each frame (VFXSystem.cs:274, 1.7.0f1), so the city's wind, not the slide path, set where the cloud went: across the slope.
 //   What     after VFXSystem in Rendering, every frame, our graph's VisualEffect ("VFX " + its prefab name, VFXSystem.cs:144-146) gets
 //            AvalancheCloudRules.WindField (down each live cloud set's path, calm elsewhere; 64 x 64 RGFloat like WindTextureSystem).
+//   Pace     the graph plays faster by the clouds' pace: in a slow city the puffs grow as fast as at the normal speed.
 //   Rebuild  when SkiAvalancheCloudSystem.Revision changes (a set starts or ends): a 32 KB upload. The lookup runs only while a set burns.
 //   Fail     "!!!" once on a throw, then off until the next load (the cloud drifts with the city's wind again).
 // Logs: one Measurement-diagnostics line per rebuild (the cells that blow and their direction).
@@ -87,6 +88,8 @@ namespace SkiResortMod.Systems
                 if (m_Vfx == null && !Find())
                     return;
                 m_Vfx.SetTexture(WindTextureId, m_Texture);
+                if (cloud.GraphPace < 1f)
+                    m_Vfx.playRate /= cloud.GraphPace;   // VFXSystem has just written this frame's rate (VFXSystem.cs:272, 1.7.0f1)
             }
             catch (Exception e)
             {

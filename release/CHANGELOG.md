@@ -46,6 +46,7 @@ Notes...
 - New option "Avalanches across the whole map", off by default. The game's Disaster Control view then shows every slope where an avalanche can reach a building, a road or a track.
 - The snow cloud no longer stops at a small bump in the slope.
 - You can see the snow cloud of a large avalanche from farther away.
+- An avalanche no longer runs in slow motion when a large city slows the game down.
 
 **The ski day:**
 - Trails without lights close at sunset and open at 09:00, or at sunrise when that is later. Lit trails close at 22:00.
