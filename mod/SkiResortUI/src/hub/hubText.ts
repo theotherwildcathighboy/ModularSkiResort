@@ -1773,7 +1773,7 @@ export const HUB_FMT = {
   problemTipNoParkingNearLodge: ["SkiResort.Hub.PROBLEM_TIP[NoParkingNearLodge]", "No car spaces within {PARK}. Tourists from outside the city drive here, so none arrive. Hotel guests within {WALK} walk."],
   guestsTipCarSpaces: ["SkiResort.Hub.GUESTS_TIP[CarSpaces]", "Street, lot and garage spaces within {DIST} of this lodge. Tourist parties drive here."],
   guestsTipCarSpacesAll: ["SkiResort.Hub.GUESTS_TIP[CarSpacesAll]", "Street, lot and garage spaces within {DIST} of the active road lodges, each counted once. A lodge's row can count a shared space twice."],
-  skiDaysTipParking: ["SkiResort.Hub.SKI_DAYS_TIP[Parking]", "Car guests need free parking within {DIST} of a road lodge. To raise it, add parking there."],
+  skiDaysTipParking: ["SkiResort.Hub.SKI_DAYS_TIP[Parking]", "Guests who drive need free parking within {DIST} of a road lodge. Add parking there for more of them."],
   problemTipSummitLodgeNotLiftServed: ["SkiResort.Hub.PROBLEM_TIP[SummitLodgeNotLiftServed]", "To raise their score while every trail is closed, end a working lift within {LIFT} of them, or serve a trail within {TRAIL}."],
   buildTipRoadOptional: ["SkiResort.Hub.BUILD_TIP_ROAD_OPTIONAL", "Needs a road, or a cat track within {DIST} linked to a road lodge or bus depot. A cat track brings utilities, not guests."],
   buildTipPatrol: ["SkiResort.Hub.BUILD_TIP_PATROL", "Within {DIST}, <icon:black> and <icon:dblack> trails score 15% more. Trails there without a lift still score at least 70%."],

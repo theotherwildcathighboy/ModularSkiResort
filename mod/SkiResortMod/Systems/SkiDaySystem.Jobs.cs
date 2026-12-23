@@ -270,7 +270,7 @@ namespace SkiResortMod.Systems
             public int LiftPeople;   // the lift term in skiers a day (SkiDaySystem.LiftPeopleOf), -1 = ungated
             public double RushPowder;   // Powder when it is at the powder mark, else 0 (RushFactor reads it: 0 = no rush)
             public int FreeRoom;        // the full-day room minus a day's tourist guests, 0 = not known yet (SkiDayRules.FreeRoom)
-            public int BeforeLoad;      // residents already on the way or here at the load, for the rest of that day (BeforeLoadJob)
+            public int BeforeLoad;      // residents from before the load who are still on the way or here (CountBeforeLoadJob)
             public byte CutOff;         // 1 = avalanche debris on the sign's or a base station's road (SkiHazardSystem.CutOffArea)
         }
 
@@ -2548,38 +2548,65 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>Once per load, before the first claims: the claims are memory only, so the residents who were on the way or at a lodge when the
-        /// game was saved are counted here (Leisure aimed at a lodge or depot of the snapshot). DrawPlaces keeps their places until midnight.
-        /// Writes AreaJob.BeforeLoad and nothing else.</summary>
+        /// game was saved are found here (Leisure aimed at a lodge or depot of the snapshot).</summary>
         [BurstCompile]
-        private struct BeforeLoadJob : IJob
+        private struct FindBeforeLoadJob : IJob
         {
             [ReadOnly] public NativeList<ArchetypeChunk> Chunks;
             [ReadOnly] public EntityTypeHandle EntityType;
             [ReadOnly] public ComponentLookup<Leisure> Leisures;
             [ReadOnly] public ComponentLookup<HouseholdMember> HouseholdMembers;
             [ReadOnly] public ComponentLookup<TouristHousehold> TouristHouseholds;
-            [ReadOnly] public NativeArray<LodgeJob> Lodges;
             [ReadOnly] public NativeParallelHashMap<Entity, int> LodgeIndex;
-            public NativeArray<AreaJob> Areas;
+            public NativeList<Entity> Guests;
 
             public void Execute()
             {
+                Guests.Clear();
                 for (int c = 0; c < Chunks.Length; c++)
                 {
                     NativeArray<Entity> citizens = Chunks[c].GetNativeArray(EntityType);
                     for (int i = 0; i < citizens.Length; i++)
                     {
-                        if (!Leisures.TryGetComponent(citizens[i], out Leisure l) || !LodgeIndex.TryGetValue(l.m_TargetAgent, out int li) ||
-                            li < 0 || li >= Lodges.Length)
-                            continue;
-                        int a = Lodges[li].Area;
-                        if (a < 0 || a >= Areas.Length || !HouseholdMembers.TryGetComponent(citizens[i], out HouseholdMember hm) ||
-                            TouristHouseholds.HasComponent(hm.m_Household))
-                            continue;
-                        AreaJob aj = Areas[a];
-                        aj.BeforeLoad++;
-                        Areas[a] = aj;
+                        if (Leisures.TryGetComponent(citizens[i], out Leisure l) && LodgeIndex.ContainsKey(l.m_TargetAgent) &&
+                            HouseholdMembers.TryGetComponent(citizens[i], out HouseholdMember hm) && !TouristHouseholds.HasComponent(hm.m_Household))
+                            Guests.Add(citizens[i]);
                     }
+                }
+            }
+        }
+
+        /// <summary>Each pass while the list is not empty: a guest whose ski day is over (no Leisure, or aimed elsewhere) leaves it and gives his
+        /// place back (SkiDayRules.DrawPlaces). Writes AreaJob.BeforeLoad and the list. At most a few hundred lookups, and none once they are home.</summary>
+        [BurstCompile]
+        private struct CountBeforeLoadJob : IJob
+        {
+            [ReadOnly] public ComponentLookup<Leisure> Leisures;
+            [ReadOnly] public NativeArray<LodgeJob> Lodges;
+            [ReadOnly] public NativeParallelHashMap<Entity, int> LodgeIndex;
+            public NativeList<Entity> Guests;
+            public NativeArray<AreaJob> Areas;
+
+            public void Execute()
+            {
+                for (int a = 0; a < Areas.Length; a++)
+                {
+                    AreaJob aj = Areas[a];
+                    aj.BeforeLoad = 0;
+                    Areas[a] = aj;
+                }
+                for (int g = Guests.Length - 1; g >= 0; g--)
+                {
+                    int a = Leisures.TryGetComponent(Guests[g], out Leisure l) && LodgeIndex.TryGetValue(l.m_TargetAgent, out int li) &&
+                            li >= 0 && li < Lodges.Length ? Lodges[li].Area : -1;
+                    if (a < 0 || a >= Areas.Length)
+                    {
+                        Guests.RemoveAtSwapBack(g);
+                        continue;
+                    }
+                    AreaJob aj = Areas[a];
+                    aj.BeforeLoad++;
+                    Areas[a] = aj;
                 }
             }
         }

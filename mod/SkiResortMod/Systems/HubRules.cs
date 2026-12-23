@@ -1100,7 +1100,7 @@ namespace SkiResortMod.Systems
         /// <paramref name="hasView"/> = SkiDaySystem armed with a view of the area. <paramref name="scoreKnown"/>, <paramref name="signRunning"/>,
         /// <paramref name="runsCounted"/> come from the attraction view (a result and no first-write hold, efficiency &gt; 0, the Result's
         /// RunsCounted). The rest come from SkiDayAreaView. A capacity of 0 reads Full, as in the simulation. A negative capacity or count
-        /// means "before the first pass" (Unknown). <paramref name="cutOff"/> (SkiHazardSystem.CutOffArea) reads CutOff where the
+        /// means "before the first pass" (Unknown). <paramref name="cap"/> leaves out the parking (full lots stop only guests who drive). <paramref name="cutOff"/> (SkiHazardSystem.CutOffArea) reads CutOff where the
         /// simulation reads it (SkiDayRules.AreaStateOf: after NoLodge, before the claim window).</summary>
         public static HubSkiDayState SkiDayStateOf(bool off, bool hasView, bool scoreKnown, bool signRunning,
                                                    int runsCounted, int targetLodges, bool claimHours, int now, int cap, bool cutOff = false)

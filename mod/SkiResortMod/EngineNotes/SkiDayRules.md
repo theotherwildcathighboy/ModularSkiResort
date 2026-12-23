@@ -64,12 +64,14 @@ One guest is one lesson:
 - Older days fade as today's guests come in: 3 / (3 + today's guests). A new day starts with them as 16 guests at most.
 - The line shows the typical trip, not the slowest one. The two hours on the hill are the margin.
 
-The way back (`EndTripDay`, once a game day): arrivals teach the better traffic by themselves. A trip time so long that nobody is sent teaches
+The day of the lessons runs from 05:00 to 05:00 (`LearnDayKey`). A night hill closes at 22:00, and late guests are watched until 04:00.
+
+The way back (`EndTripDay`, once a day): arrivals teach the better traffic by themselves. A trip time so long that nobody is sent teaches
 nothing. So a day that refused guests for time and taught by fewer than 8 trusts the older days less. With no guest on the road, a quarter
 of their weight is left. In summer nothing moves.
 
-`SkiDayTests` runs ten days offline (`TenDays`): a fixed part of 1 and of 4.5 hours, traffic that gets worse and better again. The same days must fail
-with a line through zero and without the way back.
+`SkiDayTests` runs ten days offline (`TenDays`): a fixed part of 1 and of 4.5 hours, traffic that gets worse and better again. It also has
+8 guests a day with 1 in 20 lost, and a village with a far suburb. The same days must fail with a line through zero and without the way back.
 
 `SpeedKmPerHour` is the plain speed of the arrivals. Only the logs read it.
 

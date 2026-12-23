@@ -1087,7 +1087,7 @@ namespace SkiResortMod.Systems
             t.RideKmPerHour = 1.0 / perKm;
         }
 
-        /// <summary>The end of a game day: today's trips join the older days'. A day that refused guests of this class for time
+        /// <summary>The end of a learning day (LearnDayKey): today's trips join the older days'. A day that refused guests of this class for time
         /// (<paramref name="refusedForTime"/>) and taught by few guests loses trust in the older days, most of all when nobody was on the road:
         /// the trip time goes back toward the start values and the nearest try again. What their trips show then counts at once. A day that
         /// refused nobody (closed, summer) keeps everything. Returns whether the day refused guests and nobody taught (for the log).</summary>
@@ -1479,6 +1479,10 @@ namespace SkiResortMod.Systems
             int d = math.isfinite(normalizedDate) ? (int)math.floor(normalizedDate * days) : 0;
             return year * days + math.clamp(d, 0, days - 1);
         }
+
+        /// <summary>The day the lessons belong to: from ClaimStartHour to ClaimStartHour. Guests of a night hill are out until 22:00 and watched for six
+        /// more hours, so their last lesson comes at 04:00. A day that ended at midnight would count them as nobody.</summary>
+        public static int LearnDayKey(int dayKey, double hour) => hour < ClaimStartHour ? dayKey - 1 : dayKey;
 
         /// <summary>A once-a-day measurement or WARN re-arms at the first tick at or after 12:00 of a day other than the one it was done on
         /// (SkiDaySystem.MaybeRearmCost). NaN time gives false. Also used by SkiResortAttractivenessSystem and

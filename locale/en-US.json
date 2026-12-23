@@ -2678,7 +2678,7 @@
   "SkiResort.Hub.NEXT[Lift]": "To score trails in full, build a lift to their tops.",
   "SkiResort.Hub.NEXT[Run]": "Natural trails have no upkeep. The others pay upkeep per hectare.",
   "SkiResort.Hub.SKI_DAYS[RoomParking]": "Parking: {N} more by car",
-  "SkiResort.Hub.SKI_DAYS_TIP[Parking]": "Car guests need free parking within {DIST} of a road lodge. To raise it, add parking there.",
+  "SkiResort.Hub.SKI_DAYS_TIP[Parking]": "Guests who drive need free parking within {DIST} of a road lodge. Add parking there for more of them.",
   "SkiResort.Hub.MONEY_NOTE[District]": "A park district covers part of your resort. Guests who paid its entry fee skip the lift ticket.",
   "SkiResort.Hub.SKI_DAYS[RoomLifts]": "Lifts limit it to {N}",
   "SkiResort.Hub.SKI_DAYS_TIP[Lifts]": "To raise the skier room, build another lift or a lift type with more seats per hour. Powder adds no seats.",
