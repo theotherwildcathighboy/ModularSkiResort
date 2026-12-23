@@ -16,7 +16,6 @@
 //        keeps the old defaults.
 // - RP-7 the load-time respace (LiftRespaceSystem): an old fixed-grip section (8 m) differs from the new prefab, a re-placed one
 //        matches, so the next load tags nothing.
-// - RP-8 the rated capacity: the carriers' own number, else the design pitch, never closed or unpowered
 using System;
 using SkiResortMod.Systems;
 using static LiftBatch.Tolerance;
@@ -216,6 +215,7 @@ namespace LiftBatch
             CheckNear(Check, SkiCarrierRules.LineWaitS(50, 4, 5f, 12f), LiftPitchRules.LineWaitS(50, null, 0.0, 0.0), 0.0, W, "an unknown lift: the old defaults");
         }
 
+        /// <summary>RP-8: the rated capacity is the carriers' own number, else the design pitch, never closed or unpowered.</summary>
         private static void Rp8Rated()
         {
             const string W = "pitch/RP-8";

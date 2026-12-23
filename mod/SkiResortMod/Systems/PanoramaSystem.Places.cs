@@ -302,7 +302,7 @@ namespace SkiResortMod.Systems
                 if (!PanoramaPlaces.ScanBox(ref pl, ResortCount, BaseAt, out float4 box))
                     return;
                 var found = new NativeList<Entity>(256, Allocator.Temp);
-                var it = new XzBoxCollector(new Bounds2(box.xy, box.zw), found);
+                var it = new XzBoxCollector(new Bounds2(box.xy, box.zw), found) { Only = BoundsMask.HasLot };   // buildings only, no tree and no street lamp
                 Search.Iterate(ref it);
                 for (int i = 0; i < found.Length; i++)
                 {
@@ -337,12 +337,13 @@ namespace SkiResortMod.Systems
                     for (int i = 0; i < stops.Length; i++)
                     {
                         Entity e = stops[i];
-                        if (!Transforms.TryGetComponent(e, out Game.Objects.Transform tf) || !Prefabs.TryGetComponent(e, out PrefabRef pr) ||
-                            !StopData.TryGetComponent(pr.m_Prefab, out TransportStopData sd))
+                        if (!Transforms.TryGetComponent(e, out Game.Objects.Transform tf))
+                            continue;
+                        float2 p = tf.m_Position.xz;
+                        if (p.x < box.x || p.y < box.y || p.x > box.z || p.y > box.w || !Prefabs.TryGetComponent(e, out PrefabRef pr) || !StopData.TryGetComponent(pr.m_Prefab, out TransportStopData sd))
                             continue;
                         int fact = PanoramaPlaces.TransitFact((int)sd.m_TransportType, sd.m_PassengerTransport);
-                        float2 p = tf.m_Position.xz;
-                        if (fact == 0 || p.x < box.x || p.y < box.y || p.x > box.z || p.y > box.w)
+                        if (fact == 0)
                             continue;
                         PanoramaPlaces.NearDistances(ref pl, ResortCount, p, BaseAt, out float dRoad, out float dNear);
                         if (PanoramaPlaces.KeptFacts(fact, dRoad, dNear) == 0 || PanoramaPlaces.StopKnown(ref pl, first, p, fact))

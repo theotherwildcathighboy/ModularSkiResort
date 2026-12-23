@@ -40,6 +40,7 @@ namespace PanoramaBatch
             const string W = "PB-city";
             Scene s = Scene.Load(sceneDir);
             s.Buildings.AddRange(Town(s));
+            Reach(sceneDir, check, info);
             string why = "";
             try
             {
@@ -71,6 +72,85 @@ namespace PanoramaBatch
             }
             check(why.Length == 0, W, $"a ski area beside a city of {Houses} houses paints{(why.Length > 0 ? ": " + why : "")}");
             Stress(new[] { s, Scene.Load(sceneDir) }, check, info);
+        }
+
+        /// <summary>PB-reach: of a city of 1,500 houses at the lifts the map reads the nearest ones and never more than its limit; of one that stands
+        /// farther off none, but the big ones that make the town; the distance grid tells the true distance.</summary>
+        private static void Reach(string sceneDir, Action<bool, string, string> check, Action<string> info)
+        {
+            const string W = "PB-reach";
+            Scene s = Scene.Load(sceneDir);
+            info($"{W} {s.Name}: {s.Buildings.Count} of {s.BuildingsIn} buildings are read");
+            s.Buildings.Clear();
+            s.Buildings.AddRange(Town(s));
+            float[] d = Scene.Distances(s);
+            float worst = 0f;
+            for (int i = 0; i < d.Length; i += 7)
+            {
+                float2 p = new float2(s.Buildings[i].X, s.Buildings[i].Z);
+                float real = s.Lifts.Min(l => TrailMapRules.DistanceToSegment(p, l.Base, l.Top));
+                foreach (TrailIn t in s.Trails)
+                    for (int k = 0; k < t.Pts.Length - (t.Loop ? 0 : 1); k++)
+                        real = math.min(real, TrailMapRules.DistanceToSegment(p, t.Pts[k], t.Pts[(k + 1) % t.Pts.Length]));
+                for (int k = 0; k + PanoramaPlaces.PlaceStride <= s.Places.Count; k += PanoramaPlaces.PlaceStride)
+                    real = math.min(real, math.distance(p, new float2(s.Places[k + 1], s.Places[k + 2])));
+                worst = math.max(worst, math.abs(d[i] - real));
+            }
+            // a point is up to half a cell's diagonal from its cell's center, and that counts there and back
+            check(worst <= 1.5f * PanoramaReach.CellM, W, $"the distance to the resort is right within one and a half grid cells ({worst:F1} m off at most)");
+            var of = Enumerable.Range(0, d.Length).ToDictionary(i => s.Buildings[i], i => d[i]);
+            int near = d.Count(v => v <= PanoramaReach.NearM);
+            Scene.ReadBuildings(s, Scene.Reach);
+            var kept = new HashSet<BuildingIn>(s.Buildings);
+            float farthest = s.Buildings.Max(b => of[b]), left = of.Where(q => !kept.Contains(q.Key)).Min(q => q.Value);
+            check(near > PanoramaReach.MostBuildings && s.Buildings.Count == PanoramaReach.MostBuildings, W, $"a city beside the lifts is cut to the limit ({s.Buildings.Count} of {near} near ones)");
+            check(farthest <= left + 10f, W, $"the nearest ones win (farthest read {farthest:F0} m, nearest left out {left:F0} m)");
+            check(!PanoramaReach.Reads(900f, 20f) && PanoramaReach.Reads(900f, 45f) && !PanoramaReach.Reads(1700f, 45f) && PanoramaReach.Reads(790f, 5f), W, "a far house is not read, a big one makes the town, none beyond it");
+        }
+
+        /// <summary>Where the painted buildings of a scene stand (--reach-table): per 100 m from the resort how many are read, how many the picture
+        /// shows, and how tall they are in it.</summary>
+        public static void ReachTable(string sceneDir, bool oldRuns, Action<string> info)
+        {
+            Scene.Reach = new float4(1e8f, 1e8f, 0f, 1e8f);
+            Scene s = Scene.Load(sceneDir);
+            float[] far = Scene.Distances(s);
+            if (oldRuns)
+                Poster.Outlines(s);
+            foreach (int2 size in new[] { new int2(1040, 1040), new int2(3072, 1988) })   // the hub's picture and the poster's
+            {
+                var wk = Parity.Work(s);
+                var watch = System.Diagnostics.Stopwatch.StartNew();
+                ExportBench.Paint(ref wk, Poster.GameAzimuth(s), size.x, size.y, 1, out PanoramaState st);
+                info($"reach {s.Name} {size.x} x {size.y}: {s.Buildings.Count} buildings, {s.Trees.Count} trees, painted in {watch.ElapsedMilliseconds} ms, scale {st.V.Scale:F2} px/m");
+                var rows = new SortedDictionary<int, List<(float Side, float Px)>>();
+                for (int i = 0; i < wk.Items.Count; i++)
+                {
+                    PanoItem it = wk.Items.Get(i);
+                    int b = -1 - it.Index;
+                    if (b < 0 || b >= s.Buildings.Count || it.S.x < 0f || it.S.y < 0f || it.S.x > size.x || it.S.y > size.y + 40f)
+                        continue;
+                    BuildingIn q = s.Buildings[b];
+                    int bin = (int)(far[b] / 100f);
+                    if (!rows.ContainsKey(bin))
+                        rows[bin] = new List<(float, float)>();
+                    rows[bin].Add((math.max(q.W, q.D), math.max(q.W, q.D) * wk.BuildingK.Get(b) * st.V.Scale));
+                }
+                int trees = 0, farTrees = 0;
+                float[] treeM = Scene.Distances(s, Enumerable.Range(0, wk.Trees.Count).Select(i => new float2(wk.Trees.Get(i).X, wk.Trees.Get(i).Z)));
+                for (int i = 0; i < wk.Items.Count; i++)
+                {
+                    PanoItem it = wk.Items.Get(i);
+                    if (it.Index < 0 || it.Index >= wk.Trees.Count || it.S.x < 0f || it.S.y < 0f || it.S.x > size.x || it.S.y > size.y)
+                        continue;
+                    trees++;
+                    if (treeM[it.Index] > PanoramaReach.NearM)
+                        farTrees++;
+                }
+                info($"reach trees: {trees} in the picture, {farTrees} of them farther than {PanoramaReach.NearM:F0} m from the resort");
+                foreach (var r in rows)
+                    info($"reach {r.Key * 100,5} m: {far.Count(d => (int)(d / 100f) == r.Key),4} read, {r.Value.Count,4} in the picture, {r.Value.Count(v => v.Side >= 40f),3} of 40 m or more, wide {r.Value.Average(v => v.Px),5:F1} px on average, {r.Value.Max(v => v.Px),5:F1} at most");
+            }
         }
 
         private const int Crew = 3, Rounds = 16;

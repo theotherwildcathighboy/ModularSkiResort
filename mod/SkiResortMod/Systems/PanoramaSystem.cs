@@ -214,6 +214,36 @@ namespace SkiResortMod.Systems
             }
         }
 
+        /// <summary>The trees of the box and the buildings the map reads (PanoramaReach), told apart by the search tree's own mask
+        /// (SearchSystem.cs:124-138; every building prefab has HasLot, BuildingInitializeSystem.cs:879): no component of a street lamp, a
+        /// parked car or a far house is read.</summary>
+        private struct ObjectCollector : INativeQuadTreeIterator<Entity, QuadTreeBoundsXZ>, IUnsafeQuadTreeIterator<Entity, QuadTreeBoundsXZ>
+        {
+            public Bounds2 Box;
+            public PanoGrid Main;
+            public int2 Cells;
+            public PanoLF Grid, LotM;   // the resort's distance grid; the distance of each entry of Lots
+            public NativeList<Entity> Trees, Lots;
+
+            public bool Intersect(QuadTreeBoundsXZ bounds) => MathUtils.Intersect(bounds.m_Bounds.xz, Box);
+
+            public void Iterate(QuadTreeBoundsXZ bounds, Entity entity)
+            {
+                if ((bounds.m_Mask & (BoundsMask.IsTree | BoundsMask.HasLot)) == 0 || !MathUtils.Intersect(bounds.m_Bounds.xz, Box))
+                    return;
+                if ((bounds.m_Mask & BoundsMask.IsTree) != 0)
+                {
+                    Trees.Add(entity);
+                    return;
+                }
+                float far = PanoramaReach.Distance(ref Grid, Main, Cells, MathUtils.Center(bounds.m_Bounds.xz));
+                if (!PanoramaReach.Reads(far, math.cmax(MathUtils.Size(bounds.m_Bounds.xz))))
+                    return;
+                Lots.Add(entity);
+                LotM.Add(far);
+            }
+        }
+
         /// <summary>Collects the static objects in the box (the static tree holds no Temp, SearchSystem.cs:344-358).</summary>
         [BurstCompile]
         private struct SnapshotJob : IJob
@@ -237,18 +267,47 @@ namespace SkiResortMod.Systems
             [ReadOnly] public ComponentLookup<Game.Net.Aggregated> Aggregated;
             [ReadOnly] public NativeArray<PanoLift> Lifts;
             public NativeList<float> OutRoadAggs;
+            // The trails (their points) and the resort's places: the anchors of the building search (PanoramaReach)
+            [ReadOnly] public NativeArray<PanoTrail> Trails;
+            [ReadOnly] public NativeArray<float2> Pts;
+            [ReadOnly] public NativeArray<float> Places;
             public PanoGrid Main;
             public NativeList<PanoTree> OutTrees;
             public NativeList<PanoBuilding> OutBuildings;
             public NativeList<float> OutRoads;
+
+            /// <summary>The trees of the box and the nearest buildings of the resort.</summary>
+            private void CollectBuildings(ref PanoAI<PanoLift> lifts, out ObjectCollector c)
+            {
+                var trails = new PanoAI<PanoTrail> { A = Trails };
+                var pts = new PanoAI<float2> { A = Pts };
+                var places = new PanoLF { L = new NativeList<float>(Places.Length + 1, Allocator.Temp) };
+                places.L.AddRange(Places);
+                c = new ObjectCollector
+                {
+                    Box = new Bounds2(new float2(Main.MinX, Main.MinZ), new float2(Main.MaxX, Main.MaxZ)), Main = Main, Cells = PanoramaReach.Size(Main),
+                    Grid = new PanoLF { L = new NativeList<float>(4096, Allocator.Temp) }, LotM = new PanoLF { L = new NativeList<float>(1024, Allocator.Temp) },
+                    Trees = new NativeList<Entity>(8192, Allocator.Temp), Lots = new NativeList<Entity>(1024, Allocator.Temp),
+                };
+                PanoramaReach.Fill(ref c.Grid, Main, ref trails, ref pts, ref lifts, ref places);
+                Search.Iterate(ref c);
+                PanoramaReach.Nearest(ref c.LotM, PanoramaReach.MostBuildings);
+                int kept = 0;
+                for (int i = 0; i < c.Lots.Length; i++)
+                    if (c.LotM.Get(i) > 0.5f)
+                        c.Lots[kept++] = c.Lots[i];
+                c.Lots.ResizeUninitialized(kept);
+            }
 
             public void Execute()
             {
                 OutTrees.Clear();
                 OutBuildings.Clear();
                 var found = new NativeList<Entity>(1024, Allocator.Temp);
-                var it = new XzBoxCollector(new Bounds2(new float2(Main.MinX, Main.MinZ), new float2(Main.MaxX, Main.MaxZ)), found);
-                Search.Iterate(ref it);
+                var lifts = new PanoAI<PanoLift> { A = Lifts };
+                CollectBuildings(ref lifts, out ObjectCollector objects);
+                found.AddRange(objects.Trees.AsArray());
+                found.AddRange(objects.Lots.AsArray());
                 for (int i = 0; i < found.Length; i++)
                 {
                     Entity e = found[i];
@@ -285,13 +344,13 @@ namespace SkiResortMod.Systems
                     OutBuildings.Add(new PanoBuilding { X = c.x, Z = c.z, W = w, D = d, H = h, AngleDeg = ang, Lodge = Lodges.Contains(pr.m_Prefab) ? 1 : 0, Shape = shape });
                 }
                 found.Clear();
+                var it = new XzBoxCollector(new Bounds2(new float2(Main.MinX, Main.MinZ), new float2(Main.MaxX, Main.MaxZ)), found);
                 // Every road edge of the box is a candidate (a small one only within PanoramaRoads.AccessReachM of the base anchor);
                 // PanoramaRoads.SelectRoads keeps the major roads and highways, the small roads near the resort and the access road, and joins
                 // the edges of one named road into one record (the host runs the same function on its scene)
                 OutRoads.Clear();
                 OutRoadAggs.Clear();
                 var anchors = new PanoLF { L = new NativeList<float>(64, Allocator.Temp) };
-                var lifts = new PanoAI<PanoLift> { A = Lifts };
                 var buildings = new PanoLI<PanoBuilding> { L = OutBuildings };
                 PanoramaRoads.Anchors(ref lifts, ref buildings, ref anchors);
                 bool hasBase = PanoramaRoads.BaseAnchor(ref lifts, ref buildings, out float2 baseAt);
@@ -833,6 +892,9 @@ namespace SkiResortMod.Systems
                 NetGeometry = GetComponentLookup<NetGeometryData>(true),
                 Aggregated = GetComponentLookup<Game.Net.Aggregated>(true),
                 Lifts = l.Lifts.L.AsArray(),
+                Trails = l.Trails.L.AsArray(),
+                Pts = l.Pts.L.AsArray(),
+                Places = l.Places.L.AsArray(),
                 OutRoadAggs = l.RoadAggs.L,
                 Main = l.F.MG,
                 OutTrees = l.InTrees.L,

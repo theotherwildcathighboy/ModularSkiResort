@@ -16,7 +16,7 @@ const REVIEWED = {
     'LeisureDistrictCheckSystem.cs': [1, 'park district count: prefab-only on purpose, a merged building is not a guest destination in v1'],
     'MountainJobsSystem.cs': [2, 'merged views are read before the catalog (SignJobsOf, SeasonalSignJobsOf)'],
     'OffSeasonStaffSystem.cs': [2, "off season: a merged building's own WorkProvider is never touched"],
-    'PanoramaSystem.cs': [1, 'panorama P3a: paint style of our own lodge / school / gate prefabs (as the old name scan did); a merged building paints as the vanilla building it is'],
+    'PanoramaSystem.cs': [2, 'panorama: paint style of our own lodge / school / gate prefabs, and our own prefabs are always painted as houses (ReadTraits); a merged building paints as the vanilla building it is'],
     'PanoramaSystem.Places.cs': [1, 'places scan: skips our own prefabs (lodge, school, patrol, depot, sign, station sets); a merged building is scanned as the vanilla building it is'],
     'SkiBuildingLightsSystem.cs': [1, 'lit windows: prefab-only on purpose, a merged building keeps the vanilla lights of the vanilla building it is'],
     'SkiResortHubUISystem.Buildings.cs': [2, 'buildings rows (r30): merged buildings are skipped before the lookup (SkiMergedLodge) and come from the merged rows; staff card: a merged building carries no jobs of the area (its own WorkProvider is never touched)'],
