@@ -705,12 +705,14 @@ namespace SkiResortMod.Systems
             bool ready = m_Dark.Ready;
             // dark AND no area in its lift hours (parked ParkLeadHours before the first chair, out SweepLagHours after the last) AND no
             // patrol sweep still out
-            bool work = ready && GroomerRules.WorkNow(m_Dark.DarkNow, m_Dark.LiftHoursNow(GroomerRules.ParkLeadHours, GroomerRules.SweepLagHours),
-                                                      m_Dark.SweepOutNow);
+            bool window = ready && GroomerRules.WorkNow(m_Dark.DarkNow, m_Dark.LiftHoursNow(GroomerRules.ParkLeadHours, GroomerRules.SweepLagHours),
+                                                        m_Dark.SweepOutNow);
+            bool isOut = m_HaveWork && m_LastWork;
+            bool work = GroomerRules.StartOrStay(window, isOut, window && !isOut && StartWaits());
             if (ready && (!m_HaveWork || work != m_LastWork))
             {
                 if (m_HaveWork)
-                    Mod.Log.Info($"Groomers [work]: {(work ? "dark, the lifts closed and the sweep done, machines come out" : "light, lift hours or a sweep out, machines go home")} " +
+                    Mod.Log.Info($"Groomers [work]: {(work ? "dark, the lifts closed, the sweep and the last guests down, machines come out" : "light, lift hours or a sweep out, machines go home")} " +
                                  $"({m_Groomers} on the tracks; signal {(m_Dark.Known ? m_Dark.Source.ToString() : "failed, clock")})");
                 m_HaveWork = true;
                 m_LastWork = work;
@@ -790,6 +792,20 @@ namespace SkiResortMod.Systems
                 m_WaveRemoved = 0;
             }
         }
+
+        /// <summary>The start waits (GroomerRules.GuestWaitHours at most) while a guest still skis somewhere, and while a shed's drives are
+        /// made: they decide which cat track needs a machine of its own.</summary>
+        private bool StartWaits() =>
+            m_Dark.LiftHoursNow(GroomerRules.ParkLeadHours, GroomerRules.GuestWaitHours) && (DrivesPending() || GuestSkiing(Entity.Null));
+
+        /// <summary>A guest skis in this ski area now (Null: in any). Without the riders nobody waits. Asked only while a start is pending.</summary>
+        private bool GuestSkiing(Entity gate)
+        {
+            m_Riders ??= World.GetExistingSystemManaged<SkiRiderSystem>();
+            return m_Riders != null && m_Riders.AnyGuestSkiing(gate);
+        }
+
+        private SkiRiderSystem m_Riders;
 
         private bool Spawn(Track track, double timeS)
         {

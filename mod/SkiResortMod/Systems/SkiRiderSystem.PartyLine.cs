@@ -422,7 +422,8 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>Close lift: the lift a party member is rerouted to, one per party and station per pass (members at one station go to
-        /// one lift). The party stamp is NoteReroute. <paramref name="openOnly"/>: no lift that only waits for its own opening.</summary>
+        /// one lift). The party stamp is NoteReroute. <paramref name="openOnly"/>: no lift that only waits for its own opening. Null also
+        /// when the guest would come after that lift's last ride (ReachesInTime).</summary>
         private Entity RerouteTarget(Rider r, Entity from, bool openOnly)
         {
             Party p = PartyOfRider(r.Body);
@@ -434,7 +435,8 @@ namespace SkiResortMod.Systems
             // a member rerouted in a later pass (the pass budget, or a skier reaching the closed line later) follows its party's target
             // while that line still takes riders, so the family never ends at two lifts
             if (p != null && p.Rerouted && p.RerouteFrom == from && SkiPartyRules.RerouteHolds(true, p.ReroutedAt, m_Simulation.frameIndex) &&
-                Live(p.RerouteTo) && m_BaseLoop.ContainsKey(p.RerouteTo) && AcceptsRiders(p.RerouteTo) && !ClosedForRiders(p.RerouteTo))
+                Live(p.RerouteTo) && m_BaseLoop.ContainsKey(p.RerouteTo) && AcceptsRiders(p.RerouteTo) && !ClosedForRiders(p.RerouteTo) &&
+                ReachesInTime(r, from, p.RerouteTo))
             {
                 m_PartyReroutes++;
                 m_RerouteMemo[(p.Id, from)] = p.RerouteTo;
@@ -442,6 +444,8 @@ namespace SkiResortMod.Systems
             }
             Entity near = Live(r.Lodge) ? r.Lodge : from;
             Entity to = openOnly ? NearestLift(near, from, false) : NearestOpenLift(near, from);
+            if (to != Entity.Null && !ReachesInTime(r, from, to))
+                to = Entity.Null;   // too late for its last ride: home now, no walk to a line that sends it home
             if (p != null)
                 m_RerouteMemo[(p.Id, from)] = to;
             return to;

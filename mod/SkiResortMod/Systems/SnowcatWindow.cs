@@ -23,6 +23,11 @@ namespace SkiResortMod.Systems
         public static double StartOf(bool nightSkiing, double dayClose = SkiDayRules.CloseHour) =>
             Math.Max(12.0, SkiDayRules.CloseHourOf(nightSkiing, dayClose)) + GroomerRules.SweepLagHours - 12.0;
 
+        /// <summary>A shed's drives may still wait for guests who ski (GroomerRules.GuestWaitHours). They are made LeadHours before the end
+        /// of the wait, so a cat track knows by then whether a snowcat of a shed comes by.</summary>
+        public static bool MayWait(double sinceNoon, bool nightSkiing, double dayClose = SkiDayRules.CloseHour) =>
+            sinceNoon < StartOf(nightSkiing, dayClose) - GroomerRules.SweepLagHours + GroomerRules.GuestWaitHours - LeadHours;
+
         private static double End => SinceNoon(SkiDayRules.LiftsOpenHour - GroomerRules.ParkLeadHours);
 
         /// <summary>From the earliest preparation to the latest way home.</summary>

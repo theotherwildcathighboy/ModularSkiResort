@@ -32,11 +32,15 @@ namespace SkiResortMod.Systems
             return noPower ? DownStop.NoPower : DownStop.None;
         }
 
-        /// <summary>Whether a day rider at the top that no ski carrier took rides down. <paramref name="exit"/> Lap: the carriers refused it,
-        /// so it has no way to ski. Leave: only without an open way from here (<paramref name="openWay"/>; with one it keeps the hidden trip
-        /// home). A family (not <paramref name="alone"/>) keeps the hidden trip.</summary>
-        public static bool Rides(bool carries, bool boardingPlaceKnown, DownStop stop, bool alone, TopExit exit, bool openWay) =>
-            carries && boardingPlaceKnown && stop == DownStop.None && alone && (exit == TopExit.Lap || !openWay);
+        /// <summary>Whether a day rider at the top that no ski carrier took rides down, for another lap or for home. A family (not
+        /// <paramref name="alone"/>) keeps the hidden trip.</summary>
+        public static bool Rides(bool carries, bool boardingPlaceKnown, DownStop stop, bool alone) =>
+            carries && boardingPlaceKnown && stop == DownStop.None && alone;
+
+        /// <summary>Whether a rider whose day ends at the top skis down once more: the run fits (<paramref name="fits"/>,
+        /// SkiPaceRules.LastRunFits) and a trail is open for it now (<paramref name="openWay"/>). On a dark trail only where no lift brings it
+        /// down (<paramref name="ridesDown"/>): from a chairlift skiing is the only way. A family keeps the hidden trip.</summary>
+        public static bool SkisLastRun(bool fits, bool alone, bool ridesDown, bool openWay) => fits && alone && (openWay || !ridesDown);
 
         /// <summary>Whether a leaving rider still has a way to ski from this top: an open trail in reach (<paramref name="open"/>), in the lift
         /// hours, and after sunset one with lights (<paramref name="lit"/>). A tram counts like a gondola here: it runs on in the dark, but

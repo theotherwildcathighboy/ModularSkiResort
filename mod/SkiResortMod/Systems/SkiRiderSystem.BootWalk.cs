@@ -51,7 +51,7 @@ namespace SkiResortMod.Systems
         private int m_WalkPlanned, m_WalkNoRoute, m_WalkLate, m_WalkStarted, m_WalkRefused, m_WalkStale, m_WalkArrived, m_WalkHomeStarted,
             m_WalkHomeLate, m_WalkHomeDone, m_HomeStartRefused;
         private readonly int[] m_HomeRefused = new int[8];   // by HomeRefuse (index 0 unused)
-        private readonly int[] m_ExitCount = new int[6], m_ExitWalked = new int[6];   // by HomeExit
+        private readonly int[] m_ExitCount = new int[7], m_ExitWalked = new int[7];   // by HomeExit
         private int m_HomeWalkPlanned, m_HomeWalkFallback;
 
         private void ForgetBootWalk()
@@ -93,7 +93,7 @@ namespace SkiResortMod.Systems
             if (!SkiLiftDayRules.AtOrAfter(now, r.WalkAt))
                 return false;
             HomeExit exit = r.WalkHomeExit;
-            bool atBase = exit != HomeExit.Top;
+            bool atBase = exit != HomeExit.Top && exit != HomeExit.Down;
             bool hidden = EntityManager.HasComponent<Unspawned>(r.Body);
             if ((hidden && m_VisBudget <= 0) || (atBase && m_ReleaseBudget <= 0))
             {
@@ -137,7 +137,7 @@ namespace SkiResortMod.Systems
             if (r.Day && r.State == CustodyState.Line && !EntityManager.HasComponent<Unspawned>(body))
             {
                 r.Leaving = true;
-                r.ReadyAt = SkiLiftDayRules.HomeReadyAt(now, SkiLiftDayRules.WalkFrames(DistanceTo(r.Host, r.Lodge)), r.Deadline);
+                r.ReadyAt = SkiLiftDayRules.HomeReadyAt(now, SkiLiftDayRules.WalkFrames(DistanceTo(r.Host, r.Lodge)), LiftDeadlineOf(r));
                 if (TryHomeWalk(r, now))
                 {
                     r.HomeWait = false;
@@ -168,7 +168,7 @@ namespace SkiResortMod.Systems
                 return false;
             uint now = m_Simulation.frameIndex;
             float m = BootRouteLength(d.Lodge, baseStation);
-            uint hidden = SkiLiftDayRules.HomeReadyAt(now, SkiLiftDayRules.WalkFrames(DistanceTo(baseStation, d.Lodge)), d.Deadline) - now;
+            uint hidden = SkiLiftDayRules.HomeReadyAt(now, SkiLiftDayRules.WalkFrames(DistanceTo(baseStation, d.Lodge)), LiftDeadlineAt(baseStation, d.Deadline)) - now;
             if (m < 0f || !BootWalkRules.TimingOk(BootWalkRules.WalkFrames(m), hidden))
                 return false;
             Anchor a = AnchorAt(baseStation, SkiCustodyRules.KindLineAnchor);
@@ -488,7 +488,8 @@ namespace SkiResortMod.Systems
         /// <summary>The ways home by where they began, walked in sight of all. The rest was hidden or released on the spot.</summary>
         private string HomeWaysText() =>
             $"ways home (walked of all): line {m_ExitWalked[0]}/{m_ExitCount[0]}, top {m_ExitWalked[1]}/{m_ExitCount[1]}, " +
-            $"base {m_ExitWalked[2]}/{m_ExitCount[2]}, party {m_ExitWalked[3]}/{m_ExitCount[3]}, run's end 0/{m_ExitCount[4]}, lunch 0/{m_ExitCount[5]}";
+            $"base {m_ExitWalked[2]}/{m_ExitCount[2]}, party {m_ExitWalked[3]}/{m_ExitCount[3]}, run's end 0/{m_ExitCount[4]}, lunch 0/{m_ExitCount[5]}, " +
+            $"after the ride down {m_ExitWalked[6]}/{m_ExitCount[6]}";
 
         private int WalkersNow()
         {

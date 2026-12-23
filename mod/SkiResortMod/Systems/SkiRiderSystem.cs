@@ -1398,15 +1398,17 @@ namespace SkiResortMod.Systems
                 if (r.Day)
                 {
                     // the ski-down IS the lap's way down. The lap bookkeeping first: only the deadline or the lodge gone
-                    // send the rider home. A closed lift with day left is a lap too: a ski carrier, else the hidden run down and the lift day's
-                    // reroute from the line. Only a lap may take a ski carrier, and a lap counts either way.
+                    // send the rider home, after a last run when it fits (LastRun). A closed lift with day left is a lap too: a ski carrier, else the hidden run down and the lift day's
+                    // reroute from the line. A lap counts either way.
                     TopExit exit = DayExitAtTop(loop, r);
                     if (exit == TopExit.Lap && PartyLeaving(r.Body))
                         exit = TopExit.Leave;   // its party went home from a line (one decision per party)
                     if (exit == TopExit.Lap && TryLunch(r, loop.Top, true, loop.Base))
                         continue;   // lunch at a lodge linked to this top (SkiRiderSystem.Lunch.cs)
-                    if (exit == TopExit.Lap && handoff != null && handoff(r.Body, loop.Top))
+                    if (handoff != null && (exit == TopExit.Lap || LastRun(loop, r)) && handoff(r.Body, loop.Top))
                     {
+                        if (exit == TopExit.Leave)
+                            m_LastRuns++;
                         NoteOnCarrier(r, loop.Base);   // HandOff removed it from the table: keep its day for TakeIntoLine
                         m_Laps++;
                         m_SkiLaps++;

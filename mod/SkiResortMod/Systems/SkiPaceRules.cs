@@ -73,6 +73,15 @@ namespace SkiResortMod.Systems
             return SkiLiftDayRules.AtOrAfter(now + runFrames, deadline + LastRunGraceFrames) ? TopExit.Leave : TopExit.Lap;
         }
 
+        /// <summary>The last run down of the day ends at most this long after the deadline (frames: two game hours): one for the ride up that may
+        /// end after closing (SkiLiftDayRules.LastRideGraceFrames), one for the run.</summary>
+        public const uint LastRunDownFrames = 2u * SkiLiftDayRules.LastRideGraceFrames;
+
+        /// <summary>A day rider whose day ends at the top (AtTop: Leave) still has the time to ski down in sight (<paramref name="runFrames"/>,
+        /// VisibleRunFrames). With its lodge gone it goes home at once. Wrap-safe.</summary>
+        public static bool LastRunFits(uint now, uint deadline, uint runFrames, bool lodgeStands) =>
+            lodgeStands && SkiLiftDayRules.AtOrAfter(deadline + LastRunDownFrames, now + runFrames);
+
         /// <summary>A hidden glide's next arc: <paramref name="s"/> advanced by <paramref name="advanced"/> (the shown rate x HiddenRate), never
         /// past the spine entry <paramref name="entryS"/> while it is still before it (it shows there and skis on at the shown rate).</summary>
         public static float HiddenGlideS(float s, float advanced, float entryS) => s < entryS ? math.min(advanced, entryS) : advanced;
