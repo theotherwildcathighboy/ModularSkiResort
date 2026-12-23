@@ -312,10 +312,10 @@ namespace PanoramaBatch
             public readonly List<string> TrailNames = new List<string>(), LiftNames = new List<string>();
         }
 
-        /// <summary>The host's numbers (the game's ExportOrder.Numbers): trail i carries i + 1 (PT_NUMBERS=0: none, Options "Trail numbers" off).</summary>
         /// <summary>T352f: the last "poster" case ExportTests rendered (BackGate PB-back).</summary>
         public static Result LastPoster;
 
+        /// <summary>Numbers on the pictures at all (PT_NUMBERS=0: none, Options "Trail numbers" off); NumberText reads each trail's own.</summary>
         public static bool NumbersOn => Environment.GetEnvironmentVariable("PT_NUMBERS") != "0";
 
         /// <summary>T352f step 3: the inset (the game's StepInset, InsetLetters and InsetPicture): the back set's scene (OvHidden of the main
@@ -415,7 +415,7 @@ namespace PanoramaBatch
         public static string NumberText(Scene s, int i)
         {
             TrailIn t = s.Trails[i];
-            if (!NumbersOn || string.IsNullOrEmpty(t.Name))
+            if (!NumbersOn || string.IsNullOrEmpty(t.Name) || t.Number == 0)
                 return "";
             return (t.Number > 0 ? t.Number : i + 1).ToString(CultureInfo.InvariantCulture);
         }

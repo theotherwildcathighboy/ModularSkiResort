@@ -102,7 +102,7 @@ namespace PanoramaBatch
         }
 
         /// <summary>One more trail such as a player draws: from near a lift's top down toward near a base of the same part of the hill.</summary>
-        private static Scene WithTrail(Scene s, int seed, out string what)
+        internal static Scene WithTrail(Scene s, int seed, out string what)
         {
             var rnd = new System.Random(seed);
             LiftIn l = s.Lifts[rnd.Next(s.Lifts.Count)];

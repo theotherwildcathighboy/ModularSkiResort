@@ -119,6 +119,8 @@ namespace SkiResortMod.Systems
         public const int LightMainMaxRows = 642, LightBackMaxRows = 322, RasterMaxRows = RasterMaxCells + 2;
         /// <summary>Overlay line kinds and point flags (OvLines records; bindings.ts TrailMapPanoLine).</summary>
         public const int LineTrail = 0, LineLift = 1, FlagVisible = 1, FlagOpen = 2;
+        /// <summary>A printed lift line stops at this point without a station (PanoramaState.Print): the lift runs on.</summary>
+        public const int FlagCut = 4;
         /// <summary>A named road (index PanoramaRoads.LineIndex: name x 4 + road kind; flags: visible) and a painted building's screen box
         /// (index the building, four corners, flags: visible). The poster and the panel set road names on LineRoad and keep callouts off LineBox.</summary>
         public const int LineRoad = 2, LineBox = 3;
@@ -1055,6 +1057,9 @@ namespace SkiResortMod.Systems
         public int Framing;
         /// <summary>1 = the picture of one part (PanoramaParts): the ground above and beside the part does not widen the frame.</summary>
         public int Part;
+        /// <summary>1 = the lines and names are drawn afterwards (PrintWork): the painting leaves out this picture's own trail and lift lines, and
+        /// the overlay's trail and lift points keep their fractions and the parts outside the picture.</summary>
+        public int Print;
     }
 
     /// <summary>Heights for the rules (Scene.cs Field): the main grid bilinear, the backdrop outside it, a blend over FadeM at the main
@@ -3434,7 +3439,7 @@ namespace SkiResortMod.Systems
         /// <summary>Lift towers in the painting (Renderer.LiftLines): a steel stub per visible tower.</summary>
         public void LiftLines(in PanoramaState st)
         {
-            if (st.Ok == 0)
+            if (st.Ok == 0 || st.Print != 0)
                 return;
             PanoramaRules.View v = st.V;
             for (int l = 0; l < Lifts.Count; l++)
@@ -3631,7 +3636,7 @@ namespace SkiResortMod.Systems
             // the terrain shows the trail, forest included (TrailSpine).
             Line.Clear();
             for (int t = 0; t < Trails.Count; t++)
-                if (Trails.Get(t).Loop == 0 && Trails.Get(t).Pale == 0)
+                if (Trails.Get(t).Loop == 0 && Trails.Get(t).Pale == 0 && st.Print == 0)
                     AppendInk(st, t, kl);
             InkMaskClear(w * h);
             // the ink follows the grading scheme of the label marks (PanoTrail.Ink, PanoramaPasses.TrailInkOf): passes 1..InkCount
@@ -3670,6 +3675,8 @@ namespace SkiResortMod.Systems
                         PanoramaRules.PaintLine(ref Img, w, h, s - half, s + half, PanoramaParts.PaleInk, 2f * half.x, 1f);
                     }
             }
+            if (st.Print != 0)
+                return;
             for (int l = 0; l < nl; l++)
                 for (int i = 0; i + 1 < GeoCount(l) && Lifts.Get(l).Shows != PanoramaParts.LiftPale; i++)
                     if (GeoF(l, i, 7) > 0.5f && GeoF(l, i + 1, 7) > 0.5f)
@@ -3743,6 +3750,30 @@ namespace SkiResortMod.Systems
         private static int2 MapUnits(in PanoramaRules.View v, float2 s) =>
             new int2((int)math.round(math.clamp(s.x / v.Width, 0f, 1f) * TrailMapRules.MapUnits), (int)math.round(math.clamp(s.y / v.Height, 0f, 1f) * TrailMapRules.MapUnits));
 
+        private bool RopeShown(in PanoramaRules.View v, int l, int i) => !InFrame(v, GeoS(l, i)) || PointVisible(v, new float3(GeoS(l, i), GeoF(l, i, 2)));
+
+        /// <summary>The supports a printed picture draws of a lift that runs on into another part: from the station it shows until the line leaves
+        /// the picture or turns back on the screen (over a ridge and down its far side). Two supports at least.</summary>
+        private void PrintedStretch(in PanoramaState st, int l, ref int from, ref int to)
+        {
+            int shows = Lifts.Get(l).Shows, n = to;
+            if (n < 3)
+                return;
+            if (shows == PanoramaParts.LiftBase)
+                for (to = 2; to < n && RunsOn(st.V, l, 0, to - 1, to); to++) { }
+            else if (shows == PanoramaParts.LiftTop)
+                for (from = n - 2; from > 0 && RunsOn(st.V, l, n - 1, from, from - 1); from--) { }
+        }
+
+        private bool RunsOn(in PanoramaRules.View v, int l, int station, int at, int next)
+        {
+            float2 far = GeoS(l, at), step = GeoS(l, next) - far;
+            return InFrame(v, far) && math.dot(math.normalizesafe(far - GeoS(l, station)), math.normalizesafe(step)) > 0.35f;
+        }
+
+        private static float2 LineUnits(in PanoramaState st, float2 s) =>
+            st.Print != 0 ? s / new float2(st.V.Width, st.V.Height) * TrailMapRules.MapUnits : (float2)MapUnits(st.V, s);
+
         /// <summary>The overlay the hub places its text on (one job after the march; the lines themselves are baked): every trail's spine
         /// and every lift's support tops as map-unit points (0 .. MapUnits over the image) with visible / open-snow flags (OvLines records:
         /// kind, index, count, then count x (x, y, flags)), and the summit and base elevation points (OvSpots: kind, x, y, m, visible;
@@ -3783,7 +3814,7 @@ namespace SkiResortMod.Systems
                         float3 s = PanoramaRules.Project(ref FTab, ref CTab, v, q.x, q.y, F.Height(q.x, q.y) + 0.5f);
                         bool vis = PointVisible(v, s);
                         bool open = vis && CoverAt(st, q.x, q.y) < 0.3f;
-                        int2 m = MapUnits(v, s.xy);
+                        float2 m = LineUnits(st, s.xy);
                         OvLines.Add(m.x);
                         OvLines.Add(m.y);
                         OvLines.Add((vis ? PanoramaPasses.FlagVisible : 0) | (open ? PanoramaPasses.FlagOpen : 0));
@@ -3798,15 +3829,20 @@ namespace SkiResortMod.Systems
                 int n = GeoCount(l);
                 if (Lifts.Get(l).Shows == PanoramaParts.LiftPale)
                     continue;
+                int from = 0, to = n;
+                if (st.Print != 0)
+                    PrintedStretch(st, l, ref from, ref to);
                 OvLines.Add(PanoramaPasses.LineLift);
                 OvLines.Add(l);
-                OvLines.Add(n);
-                for (int i = 0; i < n; i++)
+                OvLines.Add(to - from);
+                for (int i = from; i < to; i++)
                 {
-                    int2 m = MapUnits(v, GeoS(l, i));
+                    float2 m = LineUnits(st, GeoS(l, i));
                     OvLines.Add(m.x);
                     OvLines.Add(m.y);
-                    OvLines.Add(GeoVis(l, i) && InFrame(v, GeoS(l, i)) ? PanoramaPasses.FlagVisible : 0);
+                    // a printed lift is hidden only where the rope itself is: a dip in front of the tower's foot does not break the line
+                    bool shown = st.Print != 0 ? RopeShown(v, l, i) : GeoVis(l, i) && InFrame(v, GeoS(l, i));
+                    OvLines.Add((shown ? PanoramaPasses.FlagVisible : 0) | (i == from && from > 0 || i == to - 1 && to < n ? PanoramaPasses.FlagCut : 0));
                 }
             }
             OverlayRoads(st);

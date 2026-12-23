@@ -10,8 +10,8 @@ using Unity.Mathematics;
 
 namespace SkiResortMod.Systems
 {
-    /// <summary>The automatic part names. The compass ones go by the direction from the main base.</summary>
-    public enum PartName : byte { Main = 0, Upper = 1, Summit = 2, North = 3, East = 4, South = 5, West = 6 }
+    /// <summary>The automatic part names. The compass ones go by the direction from the main base (the order of BaseName's).</summary>
+    public enum PartName : byte { Main = 0, Upper = 1, Summit = 2, North = 3, Northeast, East, Southeast, South, Southwest, West, Northwest }
 
     public static class PanoramaParts
     {
@@ -639,7 +639,7 @@ namespace SkiResortMod.Systems
             for (int p = 0; p < parts; p++)
             {
                 float3 at = At(ref b.Tmp, p);
-                PartName name = p == main ? PartName.Main : at.y - mid.y >= UpperM ? (upper > 1 && p == top ? PartName.Summit : PartName.Upper) : (PartName)(int)BaseAreaRules.Compass(at.xz - mid.xz);
+                PartName name = p == main ? PartName.Main : at.y - mid.y >= UpperM ? (upper > 1 && p == top ? PartName.Summit : PartName.Upper) : PartName.North + (BaseAreaRules.Compass(at.xz - mid.xz) - BaseName.North);
                 int r = (int)b.Tmp.Get(p * stride + 5) * NameStride;
                 names.Set(r, (int)name);
                 names.Set(r + 1, 0f);

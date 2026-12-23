@@ -208,7 +208,7 @@ namespace PanoramaBatch
                 string name = road ? (rn < scene.RoadNames.Count ? scene.RoadNames[rn] : "") : other ? "" : lift ? scene.Lifts[index].Name : scene.Trails[index].Name;
                 int band = road ? PanoramaRoads.LineKind(index) : other || lift ? 0 : scene.Trails[index].Band;
                 int entity = other ? 0 : (lift ? 300 : 200) + index + 1;
-                int number = !other && !lift && index < numbered ? index + 1 : 0;
+                int number = other || lift || index >= numbered ? 0 : scene.Trails[index].Number >= 0 ? scene.Trails[index].Number : index + 1;
                 js.Append(n++ > 0 ? ",\n" : "").Append($"    {{ \"kind\": {kind}, \"index\": {index}, \"name\": \"{(name ?? "").Replace("\"", "'")}\", \"band\": {band}, \"number\": {number}, " +
                     $"\"entity\": {{ \"index\": {entity}, \"version\": {(other ? 0 : 1)} }}, \"pts\": [");
                 for (int k = 0; k < count * 3; k++)
@@ -271,6 +271,8 @@ namespace PanoramaBatch
             Poster.RuleTests(Check);                 // T346: file name, sizes, band layout, lettering
             Places.RuleTests(Check, Info);           // T353c: PICTO (the glyph table, MergeRows), XR (the export reserve guard)
             PartsGate.Run(DataDir, Check, Info);     // PB-parts, PB-frame: the split into parts, the fitted framing
+            AreaEditsGate.Run(DataDir, Check, Info); // AE: the edits of the areas outlive changes to lifts and trails
+            PrintGate.Run(Check);                    // PR-sheet: percents, the trail table's order, rows and second sheet
             if (Array.IndexOf(args, "--parts-only") >= 0)
             {
                 Console.WriteLine($"SUMMARY PanoramaBatch (parts only): {s_Checks} checks, {s_Failures} failure(s)");
@@ -298,7 +300,19 @@ namespace PanoramaBatch
             {
                 if (Arg(args, "--write-lines") is string lines)
                     PartsGate.WriteLines(scene, lines);   // refreshes data/parts-*.txt from a capture
-                Parts.Pictures(scene, tag, outDir, Check, Info);
+                if (Array.IndexOf(args, "--print") < 0)
+                    Parts.Pictures(scene, tag, outDir, Check, Info);
+                if (Array.IndexOf(args, "--print") >= 0)
+                {
+                    if (int.TryParse(Arg(args, "--trails"), out int want))
+                    {
+                        Poster.Lengthen(scene, want);   // a made-up long list: the longest trails cut in two
+                        tag += want;
+                    }
+                    Poster.PrintPictures(scene, tag, outDir, Check, Info);
+                    Console.WriteLine($"SUMMARY PanoramaBatch (print): {s_Checks} checks, {s_Failures} failure(s)");
+                    return Environment.ExitCode = s_Failures;
+                }
                 if (s_HarnessDir != null)
                     Parts.Harness(scene, tag, s_HarnessDir, Info);
                 if (Array.IndexOf(args, "--poster") >= 0)
@@ -332,6 +346,8 @@ namespace PanoramaBatch
                 Console.WriteLine($"SUMMARY PanoramaBatch (export only): {s_Checks} checks, {s_Failures} failure(s)");
                 return Environment.ExitCode = s_Failures;
             }
+            PrintGate.Numbers(sceneDir, scene, Check, Info);         // PR-number: the game's own trail numbers
+            Poster.PrintCheck(scene, tag, Check, Info);              // PR-names, PR-overlap: the printed picture of the whole mountain
             PartsGate.SceneChecks(scene, tag, DataDir, Check, Info); // PB-parts on the scene (the same split as its line scene; parity of a part's picture)
             Prepared prep = Prepared.Of(scene);
             s_Prep = prep;

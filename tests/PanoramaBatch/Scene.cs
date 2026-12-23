@@ -64,7 +64,7 @@ namespace PanoramaBatch
         public float2[] Pts;   // world plan points
         public float GradePct; // T352c: the crux grade in percent (state.json gradePct; 0 = none): the European class (DisplayUnits.EuClassOf)
         public int Ink;        // T352c: the line ink in the scheme in use (PanoramaPasses.TrailInkOf); 0 = the band's North American ink
-        public int Number;     // T352f: the number on the picture (0 = the host's own: index + 1; Poster.NumberText)
+        public int Number = -1;     // the number on the picture: the game's own (state.json number, 0 = the trail has none), -1 = not known: index + 1
     }
 
     internal sealed class LiftIn
@@ -214,6 +214,9 @@ namespace PanoramaBatch
         public readonly List<TreeRow> Trees = new List<TreeRow>();
         public readonly List<TrailIn> Trails = new List<TrailIn>();
         public readonly List<LiftIn> Lifts = new List<LiftIn>();
+        /// <summary>The base areas with a name (the game's, else derived: PrintHost.Bases): name, plan point, height.</summary>
+        public readonly List<(string Name, float2[] Ring)> BaseRings = new List<(string, float2[])>();
+        public readonly List<(string Name, float2 At, float M)> Bases = new List<(string, float2, float)>();
         public readonly List<BuildingIn> Buildings = new List<BuildingIn>();
         /// <summary>T353b: the world places (PanoramaPlaces.PlaceStride records; extras.json places[]).</summary>
         public readonly List<float> Places = new List<float>();
@@ -276,6 +279,7 @@ namespace PanoramaBatch
                 Main = Main, Back = Back, BoxMin = BoxMin, BoxSize = BoxSize, RoadSpeeds = RoadSpeeds, RoadsIn = RoadsIn, TreesSkipped = TreesSkipped,
             };
             s.Services.AddRange(Services);
+            s.Bases.AddRange(Bases);
             s.Trees.AddRange(Trees);
             s.Buildings.AddRange(Buildings);
             s.Places.AddRange(Places);
@@ -289,7 +293,7 @@ namespace PanoramaBatch
                 trailMap?.Add(t);
                 s.Trails.Add(new TrailIn
                 {
-                    Name = o.Name, Kind = o.Kind, Band = o.Band, WidthM = o.WidthM, Loop = o.Loop, GradePct = o.GradePct, Ink = o.Ink, Number = o.Number > 0 ? o.Number : t + 1,
+                    Name = o.Name, Kind = o.Kind, Band = o.Band, WidthM = o.WidthM, Loop = o.Loop, GradePct = o.GradePct, Ink = o.Ink, Number = o.Number >= 0 ? o.Number : t + 1,
                     Pts = RawTrailPts != null ? RawTrailPts[t] : o.Pts,
                 });
             }
@@ -532,10 +536,23 @@ namespace PanoramaBatch
                     Band = t.GetProperty("band").GetInt32(),
                     WidthM = t.TryGetProperty("widthM", out JsonElement w) ? w.GetSingle() : 30f,
                     Loop = t.TryGetProperty("loop", out JsonElement lp) && lp.GetBoolean(),
+                    Number = t.TryGetProperty("number", out JsonElement nr) ? nr.GetInt32() : -1,
                     GradePct = t.TryGetProperty("gradePct", out JsonElement gp) && gp.ValueKind == JsonValueKind.Number ? gp.GetSingle() : 0f,
                     Pts = pts.ToArray(),
                 });
             }
+            if (r.TryGetProperty("bases", out JsonElement bases))
+                foreach (JsonElement b in bases.EnumerateArray())
+                {
+                    var at = new List<float2>();
+                    foreach (JsonElement line in b.GetProperty("lines").EnumerateArray())
+                    {
+                        JsonElement[] a = ToArray(line);
+                        for (int i = 0; i + 1 < a.Length; i += 2)
+                            at.Add(FromMap(a[i].GetSingle(), a[i + 1].GetSingle(), s.BoxMin, s.BoxSize));
+                    }
+                    s.BaseRings.Add((b.GetProperty("name").GetString(), at.ToArray()));
+                }
             foreach (JsonElement l in r.GetProperty("lifts").EnumerateArray())
                 s.Lifts.Add(new LiftIn
                 {
