@@ -2281,7 +2281,7 @@ namespace SkiResortMod.Systems
                        : "") +
                    Invariant($"; bus depots: sent {m.SentDepot} ({m.SentDepotCarless} carless past a nearer lodge), arrived {m.ArrivedDepot}") +
                    Invariant($"; deadlines pulled in {m.Pulled}; leisure counter held {m.Held} time(s), need met handed over {m.NeedMetHanded}") +
-                   Invariant($"; parking: car guests sent past a full lot {m.ParkingRedirected}, car decisions refused (lots in reach full) {m.ParkingRefused}, ") +
+                   Invariant($"; parking: car guests sent past a full lot {m.ParkingRedirected}, sent without their car {m.ParkingRides}, car decisions refused (lots in reach full) {m.ParkingRefused}, ") +
                    Invariant($"parking the limit in {m.ParkingLimitPasses} of {m.Passes} passes, every lot in reach full in {m.ParkingFullPasses}, ") +
                    Invariant($"drive share {SkiDayRules.DriveShare(car):F2} (Car-class arrivals by car {car.Drove:F1} / other way {car.CameOtherWay:F1}, faded; prior ") +
                    Invariant($"{SkiDayRules.DriveSharePrior:F1}); powder ") +
@@ -5323,7 +5323,7 @@ namespace SkiResortMod.Systems
             // The counter hold (1.0.5): counters lowered to the arrival value, guests handed to VisitComplete at the 1.6 need-met time.
             public int Held, NeedMetHanded;
             // The parking gate (1.0.5): car claims sent past a full lot, car decisions refused (every lot in reach full), passes with Parking as the limit.
-            public int ParkingRedirected, ParkingRefused, ParkingLimitPasses, ParkingFullPasses;
+            public int ParkingRedirected, ParkingRides, ParkingRefused, ParkingLimitPasses, ParkingFullPasses;
             public byte LimitAtMax;
 
             public static SkiDayMonth Empty() => new SkiDayMonth
@@ -5343,6 +5343,7 @@ namespace SkiResortMod.Systems
                 CarsEnqueued += co.CarsEnqueued;
                 SentOffDay += co.SentOffDay;
                 ParkingRedirected += co.ParkingRedirected;
+                ParkingRides += co.ParkingRides;
                 ParkingRefused += co.ParkingRefused;
                 if (co.Limit == (byte)SkiDayLimit.Parking)
                     ParkingLimitPasses++;

@@ -73,6 +73,7 @@ namespace SkiTestBridge
                     ["usable"] = pool,
                     ["meanChance"] = pool == 0 ? 0.0 : Math.Round(Convert.ToDouble(MarketField(month, "PoolChanceSum")) / pool, 3),
                     ["parkingFull"] = N("ParkingRefused"),
+                    ["sentWithoutTheirCar"] = N("ParkingRides"),
                 },
                 ["sent"] = new JObject { ["all"] = sent, ["tourists"] = N("SentTourists"), ["byClass"] = ByClass("SentWalk", "SentCar", "SentNoCar") },
                 ["arrived"] = new JObject { ["all"] = arrived, ["tourists"] = N("ArrivedTourists"), ["byClass"] = ByClass("ArrivedWalk", "ArrivedCar", "ArrivedNoCar") },

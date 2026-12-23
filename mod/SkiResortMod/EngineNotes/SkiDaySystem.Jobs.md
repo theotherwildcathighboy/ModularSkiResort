@@ -99,6 +99,13 @@ catalog row.
 - Step B (and `TooLate`'s measure): `Chance(..., Price, the area's PriceTolerance, aj.SchoolFactor, ...)`.
 - For an A-frame-only area, every number equals the plain case (`CheckLodge` verdicts, 360 x n, tolerance 0, factor 1).
 
+## Full lots
+
+The parking gate holds back cars, not people. When every lot in reach is full, a car guest takes the trip without the car (`lotsFull` in
+`Candidate`). The claim is then a walk or a no-car claim and enters no car reserve. The game offers a car only to a citizen with an enabled
+`CarKeeper` (TripNeededSystem.cs:1518), so the trip is planned on foot and by transit. A guest who already holds a parked car would drive.
+That decision stays refused (`ParkingRefused`).
+
 ## Near SkiDayClaim
 
 Sequential layout, field order as written (128 bytes, 32,768 at the cap: 4.0 MiB). `ClaimJob` starts `RemoveWhy`, `MoveReason` and

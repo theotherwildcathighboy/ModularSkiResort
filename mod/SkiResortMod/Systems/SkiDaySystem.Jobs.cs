@@ -313,7 +313,8 @@ namespace SkiResortMod.Systems
             public int PriceTolerance, LodgeCapacity;
             // 1.0.5 parking gate: the room without parking (carless guests: walk, bus, transit), the parking term (-1 = ungated), the car claims
             // sent past a full lot to another lodge in reach, and the car decisions refused because every lot in reach was full (last sighting).
-            public int CapacityCarless, ParkingPeople, ParkingRedirected, ParkingRefused;
+            // ParkingRides: residents and tourists sent without their car because every lot in reach was full.
+            public int CapacityCarless, ParkingPeople, ParkingRedirected, ParkingRefused, ParkingRides;
             public int LiftPeople;   // the lift term (-1 = ungated), the hub's limit row reads it with Limit == Lifts
             public byte ParkingFull;   // 1.0.5: every gated pool of the area's target lodges had no room at this pass (measure)
             // the rolled decisions whose best area had a rush factor above 1 (a miss counted at its last sighting, as the pool), the claims
@@ -2131,6 +2132,7 @@ namespace SkiResortMod.Systems
                 bool bestOffDayOnly = false;   // the winner fits only with the off-day deadline (the measure)
                 bool bestCarlessDepot = false;   // the winner is a depot picked by the carless rule (the measure)
                 bool bestRedirected = false;     // 1.0.5: the winner's nearest lot was full, this lodge has room
+                bool bestRides = false;          // the winner leaves the car at home: every lot in reach was full
                 bool leaving = false;
                 for (int a = 0; a < areaCount; a++)
                 {
@@ -2156,25 +2158,38 @@ namespace SkiResortMod.Systems
                     if (cls == SkiDayRules.TravelClass.None)
                         continue;
                     // Car guests count against the room with parking, the others against the room without it (1.0.5).
+                    bool redirected = false, lotsFull = false;
                     if (!SkiDayRules.HasRoom(active[a], cls == SkiDayRules.TravelClass.Car ? co.CapacityPeople : co.CapacityCarless))
                     {
-                        // Every pool in the area is full (car room = present + the pools' room): a parking refusal too, when the same
-                        // guest would fit without parking. Counted here because this check comes before the per-lot one below.
-                        if (last && cls == SkiDayRules.TravelClass.Car && SkiDayRules.HasRoom(active[a], co.CapacityCarless))
-                        {
-                            ClaimOut refused = Out[a];
-                            refused.ParkingRefused++;
-                            Out[a] = refused;
-                        }
-                        continue;
+                        if (cls != SkiDayRules.TravelClass.Car || !SkiDayRules.HasRoom(active[a], co.CapacityCarless))
+                            continue;   // the hill is full
+                        lotsFull = true;   // the hill has room, its lots have none (car room = present + the pools' room)
                     }
-                    bool redirected = false;
-                    if (cls == SkiDayRules.TravelClass.Car && !CarFits(li))
+                    else if (cls == SkiDayRules.TravelClass.Car && !CarFits(li))
                     {
                         // The nearest lot is full: the next lodge in reach whose lot has room, else no ski day here by car.
                         int alt = NearestTarget(aj, origin, withCar, true, out float d2, out bool depot2);
                         SkiDayRules.TravelClass cls2 = alt >= 0 ? SkiDayRules.ClassOf(d2, child, holdsParkedCar, householdFreeCar) : SkiDayRules.TravelClass.None;
                         if (alt < 0 || !SkiDayRules.WithinReach(d2, Knobs.ReachKm) || cls2 == SkiDayRules.TravelClass.None)
+                        {
+                            lotsFull = true;
+                        }
+                        else
+                        {
+                            li = alt;
+                            d = d2;
+                            carlessDepot = depot2;
+                            cls = cls2;
+                            redirected = true;
+                        }
+                    }
+                    if (lotsFull)
+                    {
+                        // No space in reach. A guest whose car stands at home leaves it there and comes as a guest without a car: no car reserve
+                        // below, so the game plans the trip on foot and by transit. One who already holds a car would drive: no ski day here.
+                        li = holdsParkedCar ? -1 : NearestTarget(aj, origin, false, false, out d, out carlessDepot);
+                        cls = li >= 0 && SkiDayRules.WithinReach(d, Knobs.ReachKm) ? SkiDayRules.ClassOf(d, child, false, false) : SkiDayRules.TravelClass.None;
+                        if (cls == SkiDayRules.TravelClass.None)
                         {
                             if (last)
                             {
@@ -2184,11 +2199,6 @@ namespace SkiResortMod.Systems
                             }
                             continue;
                         }
-                        li = alt;
-                        d = d2;
-                        carlessDepot = depot2;
-                        cls = cls2;
-                        redirected = true;
                     }
                     int ti = SkiDayTiming.TrackIndex(a, (byte)cls);
                     SkiDayRules.ClassTrack t = ti >= 0 && ti < Tracks.Length ? Tracks[ti] : SkiDayRules.NewTrack(cls);
@@ -2220,6 +2230,7 @@ namespace SkiResortMod.Systems
                     bestA = a;
                     bestLi = li;
                     bestRedirected = redirected;
+                    bestRides = lotsFull;
                     bestCarlessDepot = carlessDepot;
                     bestCls = (byte)cls;
                     bestP = p;
@@ -2281,6 +2292,8 @@ namespace SkiResortMod.Systems
                     PoolRoom[LodgePool[bestLi]] = PoolRoom[LodgePool[bestLi]] - 1;
                 if (bestRedirected)
                     won.ParkingRedirected++;
+                if (bestRides)
+                    won.ParkingRides++;
                 bool enqueue = bestCls == (byte)SkiDayRules.TravelClass.Car && !holdsParkedCar;
                 if (enqueue)
                 {
