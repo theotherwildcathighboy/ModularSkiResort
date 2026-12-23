@@ -3635,7 +3635,7 @@ function run(srcDir) {
         [1, 1.25, 1.5].map((f) => TM.legendRows(words, f)).map((r) => [r.reduce((x, y) => x + y, 0), r.every((n) => n > 0)]), TM.legendRows([], 1.5),
         TM.legendRows(words, 1).length <= TM.legendRows(words, 1.25).length && TM.legendRows(words, 1.25).length <= TM.legendRows(words, 1.5).length && TM.legendRows(words, 1.5).length > TM.legendRows(words, 1).length],
       [[4, 4, 3, 3], [2, 3], 2.4, [[12, true], [12, true], [12, true]], [], true]);    eq("T-slot3.11 TrailMap.tsx lays out from those rules: the Legend gets the rows, the Frame the columns, the count lines are one box each and only when not zero",
-      [mapTsx.includes("legendRows(legendChars"), mapTsx.includes("cols={sbs ? MAP_COL_STAT_COLS : mapStatCols(tscale)}"), mapTsx.includes("const moreBlock = moreLines > 0 ?"), mapTsx.includes("{lost > 0 && <div className={styles.mapMoreItem}>")],
+      [mapTsx.includes("legendRows(legendChars"), mapTsx.includes("cols={sbs ? MAP_COL_STAT_COLS : mapStatCols(tscale)}"), mapTsx.includes("const moreBlock = moreLines > 0 ?"), mapTsx.includes("{unnamed > 0 && <div className={styles.mapMoreItem}>")],
       [true, true, true, true]);
     // r10 map-fill: no dead bars, no empty band. The note takes its lines only while it shows (the cap keeps reserving them), and the panel goes side
     // by side exactly when the stacked layout would shrink the picture.

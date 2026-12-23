@@ -4,13 +4,12 @@
 // game's --fontFamily) and paints glyphs itself:
 //   - a TrueType reader: the table directory, cmap (formats 4 and 12), hmtx, loca, glyf (simple and composite glyphs), and the pair
 //     kerning of GPOS (lookup type 2, formats 1 and 2, through the 'kern' feature; extension lookups too);
-//   - a CFF reader for the game's Chinese, Japanese and Korean faces: the Type 2 charstrings (cubic curves, subroutines, one or many font dicts);
-//   - outlines flattened to line segments (quadratic curves split by their bend), then a signed-area coverage rasterizer (the
+//   - a CFF reader (Type 2 charstrings) for the game's Chinese, Japanese and Korean faces;
+//   - outlines flattened to line segments (curves split by their bend), then a signed-area coverage rasterizer (the
 //     accumulation method: each segment adds its area to the cells it crosses, a running sum per row gives the coverage, nonzero fill);
 //   - a halo (a distance pass over the coverage) and a blit with rotation (bilinear) into an RGBA canvas.
 // Shapes (the rating marks, rules, the share bar) take the same path: a polygon into a coverage bitmap, then the blit.
-// Pure and allocation-free: struct generics over the PanoramaPasses buffer interfaces, so the Burst job (PanoramaSystem.Export) and the
-// host (tests/PanoramaBatch) run the same code. No Unity engine call: the job runs on a worker thread.
+// Pure and allocation-free, no Unity engine call: the paint thread and the host (tests/PanoramaBatch) run the same code.
 // The font bytes: every face's file in ONE buffer (FontFace.Base is the file's start in it).
 
 using Unity.Mathematics;

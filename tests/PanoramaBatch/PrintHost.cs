@@ -306,10 +306,33 @@ namespace PanoramaBatch
                 longestM = math.max(longestM, t.Loop ? math.distance(a, b) : len);
             }
             PrintSheet.Sort(p.Trails);
-            for (int b = 0; b < 5; b++)
+            for (int b = 0; b < 5 && !eu; b++)
                 if (s.Trails.Any(t => math.clamp(t.Band, 0, 4) == b))
                     p.ShareShapes.Add(PosterRules.MarkShape(b, 0, false));
+            for (int c = 0; c <= 5 && eu; c++)
+                if (s.Trails.Any(t => (int)DisplayUnits.EuClassOf(t.Band, t.GradePct) == c))
+                    p.ShareShapes.Add(PosterRules.MarkShape(0, c, true));
             return p;
+        }
+
+        /// <summary>The key and the color bar in European grading, as the hub's FactsOf fills them.</summary>
+        private static void European(PosterRules.Facts fx, Scene s)
+        {
+            float3[] colors = { PosterRules.Flat, PosterRules.Green, PosterRules.Blue, PosterRules.Red, PosterRules.Black, PosterRules.Route };
+            string[] words = { "", "Green", "Blue", "Red", "Black", "Ski route" };
+            fx.Key.Clear();
+            fx.ShareCounts.Clear();
+            fx.ShareColors.Clear();
+            for (int c = 0; c <= 5; c++)
+            {
+                int n = s.Trails.Count(t => (int)DisplayUnits.EuClassOf(t.Band, t.GradePct) == c);
+                if (n == 0)
+                    continue;
+                fx.ShareCounts.Add(n);
+                fx.ShareColors.Add(colors[c]);
+                if (c > 0)
+                    fx.Key.Add(new PosterRules.KeyRow { Shape = PosterRules.MarkShape(0, c, true), Color = PosterRules.MarkColor(0, c, true), Word = words[c] });
+            }
         }
 
         /// <summary>The poster in one of the two layouts (PrintSheet.Beside, Over): the paintings, the band, and the trail list's own sheet when
@@ -319,6 +342,8 @@ namespace PanoramaBatch
             s_Imperial = scene.Imperial;
             const int W = PosterRules.PosterW, H = PosterRules.PosterH;
             PosterRules.Facts fx = FactsOf(scene, scene.Field(), out _, out _);
+            if (eu)
+                European(fx, scene);
             PrintSheet.Facts p = TrailFacts(scene, eu, out float longestM);
             fx.StatValue[3] = LengthText(longestM);   // the trail table's own figure
             int paintH = H - PrintSheet.BandHeight(fx, p);

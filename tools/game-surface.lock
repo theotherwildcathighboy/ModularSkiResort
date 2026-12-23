@@ -7,8 +7,8 @@ tree 1.7.0f1
 type Game.Agents.LeisureType enum 88ed7beb8a burst:r:SkiDaySystem Meals=0 Entertainment=1 Commercial=2 CityIndoors=3 Travel=4 CityPark=5 CityBeach=6 Attractions=7 Relaxation=8 Sightseeing=9 CityPark2=10 Zoo=11 NatureReserve=12 AmusementPark=13 Amenities=14 Count=15
 type Game.Agents.MoveAwayReason enum 53d02692af burst:r:SkiDaySystem None=0 NoSuitableProperty=1 NotHappy=2 NoAdults=3 NoMoney=4 TouristNoTarget=5 TouristNoHotel=6 TouristNoMoney=7 TripNeedNotMovedIn=8 Count=9
 type Game.Agents.MovingAway struct f3f68b57c3 burst:r:SkiDaySystem m_Target:Entity m_Reason:MoveAwayReason
-type Game.Areas.Area struct 0a5ebc76a8 burst:r:SkiRunOutlineSystem m_Flags:AreaFlags
-type Game.Areas.AreaFlags enum b6b24f82a6 burst:r:SkiRunOutlineSystem Complete=1 CounterClockwise=2 NoTriangles=4 Slave=8
+type Game.Areas.Area struct 0a5ebc76a8 m_Flags:AreaFlags
+type Game.Areas.AreaFlags enum b6b24f82a6 Complete=1 CounterClockwise=2 NoTriangles=4 Slave=8
 type Game.Areas.AreaResourceSystem class 761c3f0b0d
 type Game.Areas.AreaType enum 0bed7807c1 burst:r:SkiRunOutlineSystem None=-1 Lot=0 District=1 MapTile=2 Space=3 Surface=4 OverlayDistrict=5 Count=6
 type Game.Areas.AreaTypeMask enum a5df155c67 None=0 Lots=1 Districts=2 MapTiles=4 Spaces=8 Surfaces=16 OverlayDistricts=32
@@ -1119,4 +1119,4 @@ burstsystem TrailRibbonSystem
 burstsystem TrailSignSystem
 burstsystem TrainBoneSystem
 burstsystem TramShuttleSystem
-extern Systems/TrailMapLiveImage.cs 048446657f
+extern Systems/TrailMapLiveImage.cs b9af378833

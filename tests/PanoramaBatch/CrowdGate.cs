@@ -164,6 +164,29 @@ namespace PanoramaBatch
                         check(moved <= math.max(2, 0.12f * before.Count), "CR-stable", $"{what}: {(more ? "a new trail" : "a moved trail")} changes few other labels ({moved} of {before.Count})");
                     }
                 }
+            CloseBases(fx, font, check);
+        }
+
+        /// <summary>CR-bases: of two bases that stand close together the higher ranked one has the marker, whatever their order; one apart keeps its own.</summary>
+        private static void CloseBases(PosterRules.Facts fx, HItems<byte> font, Action<bool, string, string> check)
+        {
+            Scene s = MadeUp(20, 1000f * math.pow(20f, 0.45f), 40);
+            float2 main = s.Lifts[1].Base, far = s.Lifts.OrderByDescending(l => math.distance(l.Base, main)).First().Base;
+            s.Bases.Clear();
+            s.Bases.Add(("North", main + new float2(45f, 0f), 560f));
+            s.Bases.Add(("Main base", main, 540f));
+            s.Bases.Add(("East", far, 550f));
+            Printed p = Print(s, GameAzimuth(s), 1040, 1040, true, PrintRules.HubShare, fx, null, font, false);
+            var shown = new HashSet<string>();
+            for (int k = 0; k + Printer.BoxStride <= p.Work.OutBoxes.Count; k += Printer.BoxStride)
+            {
+                int point = -1 - (int)p.Work.OutBoxes.Get(k + 6);
+                if (point < 0)
+                    continue;
+                int slot = (int)p.Work.Points.Get(point * Printer.PointStride + 3), first = p.Work.Str.Get(slot * 2);
+                shown.Add(string.Concat(Enumerable.Range(first, p.Work.Str.Get(slot * 2 + 1)).Select(i => char.ConvertFromUtf32(p.Work.Text.Get(i)))));
+            }
+            check(shown.Contains("Main base") && shown.Contains("East") && !shown.Contains("North"), "CR-bases", $"of two bases side by side the main one has the marker (shown: {string.Join(", ", shown)})");
         }
 
         internal static void CheckLabels(Printed p, string what, Action<bool, string, string> check)

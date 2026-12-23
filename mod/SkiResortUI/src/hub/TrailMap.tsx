@@ -294,6 +294,9 @@ function legendItems({ t, scheme, has, services, picto = [], lotSpaces = 0, stre
 /** A trail whose number shows in a disc (its name did not fit): the saved number, its name without the number, its chip color. */
 interface DiscRow { number: number; name: string; color: MapColorKey }
 
+/** The most lines of the Plan's number key. */
+const MAP_KEY_MAX = 8;
+
 function Legend({ items, rows }: { items: readonly LegendItem[]; rows: readonly number[] }): JSX.Element {
   let at = 0;
   return (
@@ -610,17 +613,20 @@ export function TrailMapPanel(): JSX.Element | null {
   // The glyphs this view shows, and the parking counts (structural reads: 0 while C# does not send them)
   const numOf = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) ? v : 0);
   // The trails whose number shows in a disc (their name found no spot), by number: the legend lists "N Name" for each
-  const discRows: DiscRow[] = panoView ? [] : labels.filter((k) => !!k.disc && k.i < nTrails).map((k): DiscRow => {
+  const discAll: DiscRow[] = panoView ? [] : labels.filter((k) => !!k.disc && k.i < nTrails).map((k): DiscRow => {
     const r = map.trails[k.i];
     return { number: r.number, name: mapRaw.trails[k.i].name, color: mapColorKey(r.band, scheme, r.gradePct) };
   }).sort((p, q) => p.number - q.number);
+  // A large resort's key would push the map out of the panel: the rest join the count line, and a disc's tooltip has its name
+  const discRows = discAll.length > MAP_KEY_MAX ? discAll.slice(0, MAP_KEY_MAX - 1) : discAll;
+  const unnamed = lost + discAll.length - discRows.length;
   const legend = legendItems({ t, scheme, has: panoView ? NO_MARKS : has, services: frame.services,
     picto: panoView ? pictoOfMask(numOf(map.panoMask)) : pictoShown(planBadgeRows), lotSpaces: numOf(map.lotSpaces), streetSpaces: numOf(map.streetSpaces),
     euShown: eu ? euClassesShown(row ? euCounts(bands, row.euGreen) : []) : undefined, naShown: eu ? undefined : naBandsShown(row ? bands : []) });
   const legendChars = legend.map((i) => i.chars), legendExtras = legend.map((i) => i.extra ?? 0);
   // The number key ("N Name" per disc) is a count-line block row, not a legend row: the block moves under the picture when the facts
   // column runs long (mapSbsPlace), so two discs at text scale 1.5 leave no empty band under the picture (test-hub-layout G3)
-  const moreLines = discRows.length + (lost > 0 ? 1 : 0) + (map.more > 0 ? 1 : 0);
+  const moreLines = discRows.length + (unnamed > 0 ? 1 : 0) + (map.more > 0 ? 1 : 0);
   // Stacked while the picture keeps its full side, side by side (picture left, facts right) when it would shrink: no bars at the
   // picture's sides. The note takes its two lines only while it shows (the cap still reserves them).
   const viewRem = screenRem();
@@ -663,8 +669,8 @@ export function TrailMapPanel(): JSX.Element | null {
                   <div className={styles.mapMoreDiscName}>{d.name}</div>
                 </div>
               </Tip>))}
-            {lost > 0 && <div className={styles.mapMoreItem}>{lost === 1 ? <LocText entry={HUB_FMT.mapNamesOne} args={{}} />
-              : <LocText entry={HUB_FMT.mapNames} args={{ N: numArg(lost, Unit.Integer) }} />}</div>}
+            {unnamed > 0 && <div className={styles.mapMoreItem}>{unnamed === 1 ? <LocText entry={HUB_FMT.mapNamesOne} args={{}} />
+              : <LocText entry={HUB_FMT.mapNames} args={{ N: numArg(unnamed, Unit.Integer) }} />}</div>}
             {map.more > 0 && <div className={styles.mapMoreItem}>{map.more === 1 ? <LocText entry={HUB_FMT.mapMoreOne} args={{}} />
               : <LocText entry={HUB_FMT.mapMore} args={{ N: numArg(map.more, Unit.Integer) }} />}</div>}
           </div>

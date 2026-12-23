@@ -227,10 +227,10 @@ namespace PanoramaBatch
                 summit = math.max(summit, math.max(hb, ht));
                 base_ = math.min(base_, math.min(hb, ht));
                 float len = math.length(new float3(l.Top.x - l.Base.x, ht - hb, l.Top.y - l.Base.y));
-                fx.Lifts.Add(new PosterRules.LiftRow { Name = l.Name ?? "", Type = l.Type != null && TypeWords.TryGetValue(l.Type, out string tw) ? (TypeSeats.TryGetValue(l.Type, out var ts) ? PosterRules.TypeText("{SEATS}-seat {TYPE}", tw, ts.Seats) : tw) : "–", Length = len < 1000f ? $"{len:#,0} m" : $"{len / 1000f:0.0} km", Ride = $"{Math.Max(1, Math.Round(len / 5f / 60f))} min",
+                fx.Lifts.Add(new PosterRules.LiftRow { Name = l.Name ?? "", Type = l.Type != null && TypeWords.TryGetValue(l.Type, out string tw) ? (TypeSeats.TryGetValue(l.Type, out var ts) ? PosterRules.TypeText("{SEATS}-seat {TYPE}", tw, ts.Seats) : tw) : "–", Length = LengthText(len), Ride = $"{Math.Max(1, Math.Round(len / 5f / 60f))} min",
                     Capacity = PosterRules.CapacityText("{CAP}/h", caps[liftNo++], CultureInfo.InvariantCulture, "–") });
             }
-            string[] values = { Height(summit), Height(base_), Height(summit - base_), longest < 1000f ? $"{longest:#,0} m" : $"{longest / 1000f:0.0} km",
+            string[] values = { Height(summit), Height(base_), Height(summit - base_), LengthText(longest),
                 s.Trails.Count.ToString(), s.Lifts.Count.ToString(),
                 s.CapacityPerHour >= 0f ? $"{Math.Round(s.CapacityPerHour):#,0}/h" : "–", s.SnowmakingPct >= 0f ? $"{Math.Round(s.SnowmakingPct):0}%" : "–" };
             string[] labels = { "Summit", "Base", "Vertical", "Longest trail", "Trails", "Lifts", "Uphill capacity", "Snowmaking" };
