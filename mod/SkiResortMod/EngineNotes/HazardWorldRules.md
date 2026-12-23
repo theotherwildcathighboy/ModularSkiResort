@@ -28,7 +28,7 @@ The rules the pure file HazardWorldRules.cs implements (daytime slides that hurt
              vanilla's cap, cars -50 %, VehicleUtils.ModifyDriveSpeed 1.7.0f1 :644-648). Spared: a tunnel (Elevation < 0 on both ends
              AND the composition's Tunnel flag, NetPollutionSystem.cs:165), and an edge whose every hit sample lies under a snow shed
              (a shed net edge's band, SnowShedRules.UnderShed, within BandDyM of the shed's own height), or that is a bridge (i.e.
-             every hit sample not under a shed lies more than BridgeClearanceM over the terrain under it: the slide runs under). Cleared: the highest car-lane wear under ClearedWear 2.5 (no
+             every hit sample not under a shed lies more than ClearanceM over the terrain under it: the slide runs under; 5 m, 12 for size 4, 22 for size 5). Cleared: the highest car-lane wear under ClearedWear 2.5 (no
              slowdown left; a vanilla plow or road crew did it, NetDeteriorationSystem files the request above wear 1.0). Fallback:
              RoadFallbackHours after the slide the resort's crew puts the wear back (the city has no road service that came). Memory
              only: after a load the wear is vanilla wear.

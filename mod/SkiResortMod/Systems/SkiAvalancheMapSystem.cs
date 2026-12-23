@@ -324,6 +324,7 @@ namespace SkiResortMod.Systems
             job.From = m_At;
             job.To = m_At = math.min(m_NewZones.Length, m_At + ZonesPerJob);
             job.Points = m_NewPoints.AsArray();
+            job.Heights = m_Heights;
             job.Exposed = m_NewExposed;
             job.Objects = m_ObjectSearch.GetStaticSearchTree(readOnly: true, out JobHandle objects);
             job.Nets = m_NetSearch.GetNetSearchTree(readOnly: true, out JobHandle nets);

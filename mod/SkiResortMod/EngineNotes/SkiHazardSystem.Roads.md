@@ -8,8 +8,9 @@ half is `SkiHazardSystem.Tracks.cs` (FateOf). It uses the same samples, terrain 
 
 1. **Miss.** No sample in the corridor (the runout polyline widened by its half width, plan only).
 2. **Tunnel.** Elevation below 0 at both ends and the composition's Tunnel flag (vanilla's test, NetPollutionSystem.cs:165).
-3. **Bridge sample (r46).** A corridor sample more than `HazardWorldRules.BridgeClearanceM` (5 m) over the terrain under it. The
-   slide runs under it. A bridge sample never counts as under a shed too.
+3. **Bridge sample.** A corridor sample higher over the terrain than the slide reaches (`HazardWorldRules.ClearanceM`, below). The
+   slide runs under it. A bridge sample never counts as under a shed too. A lower deck counts like a road on the ground, and a shed
+   on it protects it.
 4. **Shed sample (r24).** A corridor sample within a shed edge's half width of its spine in plan, and within `SnowShedRules.BandDyM`
    (3 m) of the spine's height there.
 5. **Fate.** Every corridor sample is a bridge or a shed sample: spared. It is a Shed when any sample needed the shed, else a Bridge.
@@ -40,20 +41,30 @@ half is `SkiHazardSystem.Tracks.cs` (FateOf). It uses the same samples, terrain 
 ## The clearance
 
 `BridgeClearanceM` is 5 m. The deposit's top is AvalancheLookRules.PileMaxM (3.5 m of mound) + BlockMaxHeightM (1.0 m of block),
-only at the toe's middle of the largest slide. 5 m stays: two logged decks with low samples at 5.1 m are spared (r58). ResortBatch
-AV-D6 reads the two look constants from the source. It keeps the clearance over their sum and under 8 m (every pillar bridge is spared).
+only at the toe's middle of the largest slide. This is the clearance of sizes 1 to 3. 5 m stays: two logged decks with low samples at 5.1 m are spared (r58). ResortBatch
+AV-D6 reads the two look constants from the source. It keeps the clearance over their sum and under 8 m.
+
+Sizes 4 and 5 also hit decks (`AvalancheSizeRules.DeckReachM`): up to 12 m for size 4 and up to 22 m for size 5. This is the front, not the
+cloud over it, which stands higher. The numbers are a design choice, not a measurement. The deck's underside is 2 m under the road (vanilla
+elevated roads). So the front is 10 m and 20 m high, one and two steps of the road tool's elevation.
+
+The front has no height near the start of the slide and at its very end, where only a size 1 slide arrives. `DeckReach` asks
+`AvalancheAreaRules.Arrives` for that, the rule of the avalanche map. The map's own test for a raised edge is `HazardWorldRules.DeckTally`.
+ResortBatch AV-D18 compares the two on 20,000 made edges.
+
+A deck that is hit gets the same as a road on the ground: wear 10 on its lanes, half speed on tracks. Nothing destroys a bridge.
 
 ## Logs
 
 - One `Hazard [bridge]` line per slide (roads, tracks and paths together): the count per kind, the first edge and its lowest bridge
-  sample's height over the terrain. Per-edge lines stay for tunnels and sheds on roads and tracks.
+  sample's height over the terrain. A second line counts the decks that a large slide hit. Per-edge lines stay for tunnels and sheds on roads and tracks.
 - The `Hazard [cost]` counters: roads `bridges`, tracks `bridges`, paths `bridges`.
 
 ## Open (in game, unverified)
 
 - Is the CPU heightmap under a long span current right after the bridge is built? The cascade readback is asynchronous. A slide
   comes hours after a build, so this should not matter.
-- The debris look (the pile mesh) still lies on the terrain under a bridge. That is the intended picture: debris below, deck clear.
+- The debris look (the pile mesh) still lies on the terrain under a bridge, also when the slide hit the deck. No snow lies on the deck.
 
 ## Load sweep as a job (r239)
 

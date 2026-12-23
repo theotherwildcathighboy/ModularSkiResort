@@ -33,8 +33,8 @@
 //   AV-D16  Tracks (r24): a hit track lane runs at half its composition speed (never raised, NaN / 0 composition left alone); the
 //           fallback restores only a lane still at the half speed; the load sweep puts exactly half back to full and keeps any other
 //           value (full, a vanilla rebuild, a lane at 0.4 x).
-//   AV-D17  Source gate, tracks: the track file sets no Updated / PathfindUpdated / BatchesUpdated, writes only TrackLane.m_SpeedLimit,
-//           saves nothing (no ISerializable), and the sweep runs at the top of OnUpdate before the switch test (hazards off too).
+//   AV-D17  Source gate, tracks: no Updated tag, only TrackLane.m_SpeedLimit written, nothing saved, the sweep before the switch test.
+//   AV-D18  Bridges: sizes 4 and 5 hit a deck up to 12 and 22 m, a shed on it protects, the map (DeckTally) agrees with the slide.
 //   (AV-D8 replays the daytime slides at 0, 2 and 4 skiers on the start zone; the target holds at 2, the busy case.)
 
 using System;
@@ -76,6 +76,7 @@ namespace ResortBatch
             Forest();
             Tracks();
             TrackSource();
+            SlidesOnBridges();
         }
 
         private static bool Check(bool cond, string where, string msg) => s_Check(cond, Tag + where, msg);
@@ -346,7 +347,7 @@ namespace ResortBatch
                   HazardWorldRules.DebrisSamplesText(span, null, low) == "none", "AV-D6",
                   "r58: the two logged decks with their low corridor samples at 5.1 m are not spared (the joint rule and the 5 m rule together)");
             string pathSrc = File.ReadAllText(Path.Combine(SystemsDir, "SkiHazardSystem.Tracks.cs"));
-            Check(File.ReadAllText(Path.Combine(SystemsDir, "SkiHazardSystem.Roads.cs")).Contains("out inside, out underShed, out bridged, out joints, onGround);") &&
+            Check(File.ReadAllText(Path.Combine(SystemsDir, "SkiHazardSystem.Roads.cs")).Contains("out inside, out underShed, out bridged, out joints, onGround, decks.ClearM);") &&
                   File.ReadAllText(Path.Combine(SystemsDir, "SkiHazardSystem.Roads.cs")).Contains("Hazard [raised] edge") &&
                   File.ReadAllText(Path.Combine(SystemsDir, "SkiHazardSystem.Roads.cs")).Contains("DebrisSamplesText(samples, ground, onGround)") &&
                   File.ReadAllText(Path.Combine(SystemsDir, "SkiHazardSystem.Roads.cs")).Contains("heights over the terrain (* in the corridor)"), "AV-D6",
@@ -371,6 +372,77 @@ namespace ResortBatch
                   tracks.Contains("SnowShedRules.HostPath") && System.Text.RegularExpressions.Regex.Matches(roads, @"bridges\.Log\(").Count == 1 &&
                   System.Text.RegularExpressions.Regex.Matches(roads, @"Hazard \[bridge\] the avalanche on .+ ran under").Count == 1, "AV-D6",
                   "source gate (r46): roads, tracks and paths must note their bridges into the slide's tally, logged once per slide");
+        }
+
+        /// <summary>AV-D18: a large slide reaches a bridge deck by its size and the deck's height; a shed on the deck protects it; the avalanche
+        /// map's rule for an edge (DeckTally) gives the slide's verdict.</summary>
+        private static void SlidesOnBridges()
+        {
+            float[] reach = { 5f, 5f, 5f, 12f, 22f };
+            for (byte s = 1; s <= 5; s++)
+                Check(HazardWorldRules.ClearanceM(s, s) == reach[s - 1] && HazardWorldRules.ClearanceM(s, 1) == HazardWorldRules.BridgeClearanceM &&
+                      HazardWorldRules.ClearanceM(s, 0) == HazardWorldRules.BridgeClearanceM && HazardWorldRules.ClearanceM(s, 2) == reach[s - 1], "AV-D18",
+                      $"a size {s} slide reaches decks up to {HazardWorldRules.ClearanceM(s, s)} m, expected {reach[s - 1]} (5 where only a sluff arrives)");
+            float2[] runout = { new float2(0f, 0f), new float2(0f, 200f) };
+            int n = HazardWorldRules.EdgeSamples;
+            float[] flat = Ground(n, 0f);
+            var low = new System.Collections.Generic.List<int>();
+            RoadEdgeFate Fate(float deckM, byte size, ShedBand[] sheds)
+            {
+                var clear = new float[n];
+                for (int k = 0; k < n; k++)
+                    clear[k] = HazardWorldRules.ClearanceM(size, size);
+                HazardWorldRules.CountSamples(Line(n, deckM), runout, 30f, sheds, flat, out int inside, out int under, out int bridged, out _, low, clear);
+                return HazardWorldRules.EdgeFate(false, inside, under, bridged);
+            }
+            // the deck's height, and what each size does to it
+            float[] deck = { 0f, 4.5f, 5.1f, 10f, 12f, 12.1f, 20f, 22f, 22.1f, 60f };
+            for (byte s = 2; s <= 5; s++)
+                foreach (float d in deck)
+                {
+                    RoadEdgeFate want = d <= reach[s - 1] ? RoadEdgeFate.Debris : RoadEdgeFate.Bridge, got = Fate(d, s, null);
+                    bool hit = HazardWorldRules.DeckHit(Line(n, d), flat, low);
+                    Check(got == want && hit == (want == RoadEdgeFate.Debris && d > HazardWorldRules.BridgeClearanceM), "AV-D18",
+                          $"a size {s} slide and a deck {d} m up: {got}, expected {want} (counted as a hit deck: {hit})");
+                }
+            // a shed on the deck, on the ground under it, and on a deck that the slide does not reach
+            ShedBand[] Shed(float y) => new[] { Band(new float3(-20f, y, 100f), new float3(20f, y, 100f), 8f) };
+            Check(Fate(10f, 4, Shed(10f)) == RoadEdgeFate.Shed && Fate(10f, 4, Shed(0f)) == RoadEdgeFate.Debris && Fate(20f, 5, Shed(20f)) == RoadEdgeFate.Shed &&
+                  Fate(20f, 4, Shed(20f)) == RoadEdgeFate.Bridge, "AV-D18", "a shed on the deck does not protect it, or a shed under the bridge does");
+            // the map's tally against CountSamples on made edges: any heights, any part of the edge in the corridor, any size
+            var rnd = new System.Random(287);
+            int differ = 0, hits = 0, spared = 0;
+            for (int i = 0; i < 20000; i++)
+            {
+                byte size = (byte)rnd.Next(2, 6);
+                var line = new float3[n];
+                var clear = new float[n];
+                var tally = new HazardWorldRules.DeckTally();
+                float a = (float)rnd.NextDouble() * 30f, b = (float)rnd.NextDouble() * 30f, x0 = -150f + (float)rnd.NextDouble() * 200f;
+                bool any = false;
+                for (int k = 0; k < n; k++)
+                {
+                    float up = rnd.Next(4) == 0 ? 0f : math.lerp(a, b, k / (n - 1f));
+                    line[k] = new float3(x0 + 12f * k, up, 100f);
+                    bool inside = HazardWorldRules.InCorridor(runout, 30f, line[k].xz);
+                    any |= inside;
+                    byte at = (byte)rnd.Next(2, size + 1);
+                    clear[k] = HazardWorldRules.ClearanceM(size, at);
+                    tally.Add(k == 0 || k == n - 1, size, inside ? at : (byte)0, up);
+                }
+                HazardWorldRules.CountSamples(line, runout, 30f, null, flat, out int ins, out int und, out int bri, out _, null, clear);
+                bool debris = HazardWorldRules.EdgeFate(false, ins, und, bri) == RoadEdgeFate.Debris;
+                differ += debris != (tally.Arrives != 0) ? 1 : 0;
+                hits += debris ? 1 : 0;
+                spared += any && !debris ? 1 : 0;
+            }
+            Check(differ == 0 && hits > 1000 && spared > 1000, "AV-D18", $"the map and the slide disagree on {differ} of 20,000 raised edges ({hits} hit, {spared} spared)");
+            // source: both scans of the slide and the map's job read the one clearance; nothing destroys a net
+            string roads = File.ReadAllText(Path.Combine(SystemsDir, "SkiHazardSystem.Roads.cs")), tracks = File.ReadAllText(Path.Combine(SystemsDir, "SkiHazardSystem.Tracks.cs")),
+                   map = File.ReadAllText(Path.Combine(SystemsDir, "SkiAvalancheMapSystem.Jobs.cs"));
+            Check(roads.Contains("decks.At(samples, ground);") && tracks.Contains("decks.At(samples, ground);") && roads.Contains("AvalancheAreaRules.Arrives(") &&
+                  map.Contains("new HazardWorldRules.DeckTally()") && !roads.Contains("Destroyed>") && !tracks.Contains("Destroyed>"), "AV-D18",
+                  "source gate: the road scan, the track scan or the map's job no longer uses the slide's clearance");
         }
 
         /// <summary>A road of n samples east-west at z = 100 from x -200 to 200, at height y.</summary>

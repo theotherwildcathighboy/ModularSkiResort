@@ -18,6 +18,7 @@ buries nobody, 5 reaches the valley. The numbers are the 1.2 avalanche study's t
 - Slope cap: a size needs a path longer than the next smaller size runs. Sizes 2 / 3 / 4 / 5 also need 25 / 50 / 100 / 180 m of drop.
   Ten of 14 real trails carry a size 4.
 - Height: the pile (3.5 m) and its blocks (1 m) stay under the 5 m bridge clearance. Large slides grow in length and width.
+- Bridges: the front of a size 4 slide hits decks up to 12 m high, size 5 up to 22 m. Smaller slides pass below (SkiHazardSystem.Roads.md).
 - What a slide destroys: only the resort's own buildings (HazardSlideRules.FateOf). With "Avalanches can injure people" off, a building
   with people inside stays too.
 - Saved: SkiTrailSlide.m_Size. Debris of 1.0.0 to 1.1.3 has no record and reads as size 3.

@@ -61,6 +61,10 @@ namespace SkiResortMod.Systems
         /// <summary>The least height drop (m) of a slide this large.</summary>
         public static float DropM(byte size) => Of(size).DropM;
 
+        /// <summary>How high over the ground (m) the moving front of a slide still hits a road or track deck: 12 m for size 4, 22 m for size 5,
+        /// 0 for the smaller ones, which pass below (HazardWorldRules.ClearanceM).</summary>
+        public static float DeckReachM(byte size) => size < Large ? 0f : size == Large ? 12f : 22f;
+
         /// <summary>The buildings a slide destroys at most.</summary>
         public static int Buildings(byte size) => Of(size).Buildings;
 

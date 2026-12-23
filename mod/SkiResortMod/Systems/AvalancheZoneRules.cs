@@ -136,18 +136,20 @@ namespace SkiResortMod.Systems
         private static int Bucket(float y) => HeightBuckets - 1 - math.clamp((int)math.floor(y) + HeightBuckets / 2, 0, HeightBuckets - 1);
 
         /// <summary>The grid's height at a plan point, between its cells. Past the edge: the edge's.</summary>
+        public static float HeightAt<T>(ref T g, float2 p) where T : struct, IZoneGrid
+        {
+            float2 f = math.clamp((p - FirstM) / CellM, 0f, Cells - 1.001f);
+            int2 c = (int2)f;
+            f -= c;
+            int i = c.y * Cells + c.x;
+            return math.lerp(math.lerp(g.Height(i), g.Height(i + 1), f.x), math.lerp(g.Height(i + Cells), g.Height(i + Cells + 1), f.x), f.y);
+        }
+
         private struct Ground<T> : ISlideGround where T : struct, IZoneGrid
         {
             public T G;
 
-            public float At(float2 p)
-            {
-                float2 f = math.clamp((p - FirstM) / CellM, 0f, Cells - 1.001f);
-                int2 c = (int2)f;
-                f -= c;
-                int i = c.y * Cells + c.x;
-                return math.lerp(math.lerp(G.Height(i), G.Height(i + 1), f.x), math.lerp(G.Height(i + Cells), G.Height(i + Cells + 1), f.x), f.y);
-            }
+            public float At(float2 p) => HeightAt(ref G, p);
         }
 
         /// <summary>The height lost along a path's profile (ISlidePoints: distance, height).</summary>
