@@ -134,7 +134,7 @@ function PreviewLines({ q, t }: { q: QuickRunsState; t: Translate }): JSX.Elemen
     <>
       <div className={cx(styles.quickLine, styles.quickLineMix)}>
         <BandCounts count={q.count} euGreen={q.euGreen} doubleBlack />
-        <LocText entry={HUB_FMT.quickTotals} args={{ N: numArg(q.enabled, Unit.Integer), M: numArg(q.runs, Unit.Integer), T: numArg(q.tracks, Unit.Integer) }} />
+        <div className={styles.quickLineTotals}><LocText entry={HUB_FMT.quickTotals} args={{ N: numArg(q.enabled, Unit.Integer), M: numArg(q.runs, Unit.Integer), T: numArg(q.tracks, Unit.Integer) }} /></div>
       </div>
       <div className={styles.quickLine}>
         <LocText entry={HUB_FMT.quickCost} args={{ FEE: numArg(q.fee, Unit.Money), SKIERS: numArg(q.skiers, Unit.Integer) }} />

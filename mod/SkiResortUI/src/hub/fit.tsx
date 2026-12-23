@@ -459,7 +459,12 @@ export function useViewPager(viewRef: RefObject<HTMLElement>, bodyRef: RefObject
           if (forced) from = i;
           else if (keepBlockOf[i] >= 0 && i > keepBlockOf[i] && keepBlockOf[i] > start) from = keepBlockOf[i];
           else if (i - 1 > start && rows[i - 1].className.indexOf(foldRowClass) >= 0) from = i - 1;
-          else from = breakBeforeHeading(i, start, isHeading, isMarker, heights);
+          else {
+            from = breakBeforeHeading(i, start, isHeading, isMarker, heights);
+            if (keepBlockOf[from] >= 0 && keepBlockOf[from] < from) from = i;   // the last rows of a kept block stay with their block
+          }
+          // a part's name row (no height) goes with the part it names, so the forward button reads that name
+          while (!forced && from - 1 > start && has(rows[from - 1], partClass)) from--;
           acc = 0;
           for (let j = from; j < i; j++) { pageOf[j] = p + 1; acc += heights[j]; }
           p++; start = from;

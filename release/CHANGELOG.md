@@ -88,6 +88,7 @@ Notes...
 
 **Hub:**
 - The snow report shows how hard it snows right now.
+- At large text sizes, texts in the hub no longer overlap, and the snow report shows all its rows.
 - The Today page keeps the same rows all day. Until now, lessons and lunches appeared only after the first one.
 - A closed lift now says why in the Lifts view, and when it opens after avalanche control. "Capacity, running lifts" no longer counts lifts that are closed for the night.
 

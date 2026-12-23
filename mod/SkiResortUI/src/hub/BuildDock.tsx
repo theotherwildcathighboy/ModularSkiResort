@@ -41,6 +41,8 @@ export interface DockCell {
   fact?: boolean;
   /** A cell that holds no control (a dim note, a step readout); a fact cell holds none either. A fold page never holds these alone. */
   info?: boolean;
+  /** A long name beside a check box: the cell gets more of the row as the text grows. */
+  room?: boolean;
   control: JSX.Element;
 }
 
@@ -170,7 +172,7 @@ function trailCells(draw: DrawRun, t: Translate, buildKey: string): DockCell[] {
   return [
     ...(draw.pending ? pendingCells(draw, buildKey, t) : [modeCell(draw, t)]),
     { key: "groomed", label: t(HUB_LOC.runPropsGroomed), control: <Check on={draw.groomed} tip={t(HUB_LOC.trailPropsGroomedTip)} onSet={(on) => hubTriggers.setDrawRun("groomed", on ? 1 : 0)} /> },
-    { key: "guns", label: t(HUB_LOC.runPropsGuns), control: <Check on={draw.groomed ? draw.guns : null} tip={draw.groomed ? featureTip(t, "guns", false) : needs} onSet={(on) => hubTriggers.setDrawRun("guns", on ? 1 : 0)} /> },
+    { key: "guns", label: t(HUB_LOC.runPropsGuns), room: true, control: <Check on={draw.groomed ? draw.guns : null} tip={draw.groomed ? featureTip(t, "guns", false) : needs} onSet={(on) => hubTriggers.setDrawRun("guns", on ? 1 : 0)} /> },
     snapCell(draw, t),
     { key: "lights", label: t(HUB_LOC.runPropsLights), control: <Check on={draw.groomed ? draw.lights : null} tip={draw.groomed ? featureTip(t, "lights", false) : needs} onSet={(on) => hubTriggers.setDrawRun("lights", on ? 1 : 0)} /> },
     { key: "signs", label: t(HUB_LOC.trailSigns), control: <Check on={draw.signs} tip={t(HUB_LOC.dockSigns)} onSet={(on) => hubTriggers.setDrawRun("signs", on ? 1 : 0)} /> },
@@ -244,7 +246,7 @@ function signCells(s: SignToolState, t: Translate): DockCell[] {
 function catTrackCells(draw: DrawRun, t: Translate, buildKey: string): DockCell[] {
   return [
     ...(draw.pending ? pendingCells(draw, buildKey, t) : [modeCell(draw, t)]),
-    { key: "trackGuns", label: t(HUB_LOC.runPropsGuns),
+    { key: "trackGuns", label: t(HUB_LOC.runPropsGuns), room: true,
       control: <Check on={draw.trackGuns} tip={featureTip(t, "guns", true)} onSet={(on) => hubTriggers.setDrawRun("trackGuns", on ? 1 : 0)} /> },
     snapCell(draw, t),
     { key: "skiWay", label: t(HUB_LOC.catTrackSkiWay), wide: true,
@@ -392,7 +394,7 @@ export function Dock({ tile, cells, more, t }: { tile: TileView | null; cells: r
             {row.map((ci, k) => {
               const c = cells[ci];
               return (
-                <div key={c.key} className={cx(styles.dockCell, c.wide && styles.dockCellWide, k > 0 && styles.dockCellNext)} data-cell={c.key}>
+                <div key={c.key} className={cx(styles.dockCell, c.wide && styles.dockCellWide, c.room && styles.dockCellRoom, k > 0 && styles.dockCellNext)} data-cell={c.key}>
                   {c.label !== "" && <div className={styles.dockLabel}>{c.label}</div>}
                   <div className={cx(styles.dockControl, c.fact && styles.dockControlFact)}>{c.control}</div>
                 </div>

@@ -16,7 +16,7 @@ import { history$, resorts$, sameEntity, selectedResort$ } from "../bindings";
 import type { HistoryArea } from "../bindings";
 import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
-import { BarChart, HISTORY_COLOR, Legend, LineStrip } from "./HistoryChart";
+import { BarChart, HISTORY_COLOR, Legend, LineStrip, plotFor2Labels } from "./HistoryChart";
 import { RevenueChart } from "./RevenueChart";
 import type { ChartBehind, ChartSeries, ChartSlot } from "./HistoryChart";
 import {
@@ -460,7 +460,7 @@ export function HistoryView(): JSX.Element {
   const attractionBlock = attraction ? (
     <>
       <LineStrip slots={slots} line={{ key: "a", color: HISTORY_COLOR.attraction, points: linePoints(buckets, (x) => (x.attraction >= 0 ? x.attraction : NaN)) }}
-        top={aTop} height={H_STRIP} hover={hover} onHover={setHover} topLabel={aTopLabel} sizers={sizers} tip={attrTip} />
+        top={aTop} height={plotFor2Labels(H_STRIP)} hover={hover} onHover={setHover} topLabel={aTopLabel} sizers={sizers} tip={attrTip} />
       <Legend items={[{ key: "a", color: HISTORY_COLOR.attraction, label: t(HUB_LOC.historyAttraction), line: true }]} />
     </>
   ) : null;

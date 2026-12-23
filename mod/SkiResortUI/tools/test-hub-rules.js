@@ -1632,11 +1632,11 @@ function run(srcDir) {
     // The pager moves a section heading (with its divider and PagePart) to the next page with its board
     // rows: 0 PagePart, 1 content, 2 PagePart, 3 divider, 4 heading, 5 board (does not fit). A heading at a page start stays.
     const h = [false, false, false, false, true, false], m = [true, false, true, true, false, false], ht = [0, 40, 0, 9, 30, 200];
-    eq("T39.5 breakBeforeHeading: board over -> the break moves up to the part's first marker / not when row i-1 is no heading / not when the page would hold only markers / heading at the page start stays / two headings in a row move together",
+    eq("T39.5 breakBeforeHeading: board over -> the break moves up to the part's first marker / the heading itself over -> the same / not when the page would hold only markers / heading at the page start stays / two headings in a row move together",
       [R.breakBeforeHeading(5, 0, h, m, ht), R.breakBeforeHeading(4, 0, h, m, ht), R.breakBeforeHeading(5, 2, h, m, ht), R.breakBeforeHeading(5, 4, h, m, ht),
         R.breakBeforeHeading(5, 0, h, m, [0, 0, 0, 0, 30, 200]), R.breakBeforeHeading(5, 1, h, m, ht),
         R.breakBeforeHeading(6, 0, [false, false, false, false, true, true, false], [true, false, true, true, false, false, false], [0, 40, 0, 9, 30, 30, 200])],
-      [2, 4, 5, 5, 5, 2, 2]);
+      [2, 2, 5, 5, 5, 2, 2]);
   }
   {
     // 2026-11-02 small calls: a band row whose tooltip only repeated it has none. The CAR SPACES header names every lodge, its rows
@@ -1723,7 +1723,7 @@ function run(srcDir) {
       "problemClickable", "problemDim", "problemMoreButton", "problemMoreOn", "rowTrashArmed", "segButtonNext", "tileOn",
       // r25 hubbuild: state and spacing modifiers of the family and dock buttons
       "famButtonOn", "famButtonEmpty", "rowToggleOn", "rowToggleIdle", "dockChipOn", "dockChipNext", "dockGlyphButtonOn", "dockMoreOn",
-      "mapLabel", "mapLabelDisc", "mapLabelBase", "toolButtonOn", "tileWide",
+      "mapLabel", "mapLabelDisc", "mapLabelBase", "toolButtonOn", "tileWide", "tileLong",
       // r31: the History header button while its view shows (a headerButton modifier)
       "headerButtonOn",
       // r28: the area list's New ski area row (an overlayItem with a top hairline)

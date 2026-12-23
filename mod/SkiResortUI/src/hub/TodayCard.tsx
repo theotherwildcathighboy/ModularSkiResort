@@ -362,7 +362,7 @@ export function TodayCard(): JSX.Element {
           <PagePart name={t(HUB_LOC.snowReportTitle)} />
           <Divider />
           <InfoLine header label={t(HUB_LOC.snowReportTitle)} />
-          <SnowReportBoard report={report} />
+          <SnowReportBoard report={report} tips />
         </>
       )}
       {/* more events than the first page holds: the Events part is page 2, with its own header (no lone leftover row) */}

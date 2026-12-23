@@ -176,7 +176,7 @@ export function ViewTiles({ tilesRef }: { tilesRef: RefObject<HTMLDivElement> })
           <Tip key={v} tip={row ? tileTip(v, row, l, unlinked, city.month, t, noRiders) : undefined}>
             <Button
               focusKey={FOCUS_DISABLED}
-              theme={{ button: cx(styles.tile, on && styles.tileOn, v === "money" && styles.tileWide) }}
+              theme={{ button: cx(styles.tile, on && styles.tileOn, v === "money" && styles.tileWide, v === "overview" && styles.tileLong) }}
               selected={on}
               onSelect={() => { if (!on) view$.update(v); }}
             >

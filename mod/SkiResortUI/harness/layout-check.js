@@ -150,6 +150,71 @@
         playerName: scenarioNames.find((n) => text.includes(n)) || null };
     }
   }
+  /**
+   * What the game's `coh-font-fit-mode: shrink` does and Chrome does not: a text wider than its box gets a smaller font. For screenshots only
+   * (the check measures the full size). The classes come from the built stylesheet's text, because Chrome drops the property.
+   */
+  let shrinkClasses = null;
+  async function shrinkTexts() {
+    if (!shrinkClasses) {
+      const css = await (await fetch(q('link[href$="SkiResortMod.css"]').href)).text();
+      shrinkClasses = Array.from(css.matchAll(/([^{}]+)\{[^{}]*coh-font-fit-mode:\s*shrink[^{}]*\}/g), (m) => m[1].trim());
+    }
+    for (const e of shrinkClasses.length ? qa(shrinkClasses.join(",")) : []) {
+      const c = getComputedStyle(e), size = parseFloat(c.fontSize), range = document.createRange();
+      range.selectNodeContents(e);
+      const wide = () => range.getBoundingClientRect().width > e.getBoundingClientRect().width - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight) + 0.1;
+      if (e.clientWidth <= 0 || !wide()) continue;
+      e.style.lineHeight = c.lineHeight; e.style.height = c.height;
+      for (let s = size - 0.5; s > size / 3 && wide(); s -= 0.5) e.style.fontSize = `${s}px`;
+    }
+  }
+  /**
+   * Texts and icons that lie on each other in the panel. A text counts with the part its boxes leave visible, an icon or a check box with
+   * its whole box. Two items collide when they share more than 1 px across and 40 % of the lower one's height (line boxes of stacked labels touch). Returns [{ a, b, px }].
+   */
+  function collisions(root) {
+    const p = root || panel();
+    if (!p) return [];
+    const items = [];
+    const clips = new Map();   // element -> the visible box its ancestors leave it
+    const clipOf = (e) => {
+      if (!e || e === p.parentElement) return { l: -1e9, t: -1e9, r: 1e9, b: 1e9 };
+      let c = clips.get(e);
+      if (!c) {
+        c = clipOf(e.parentElement);
+        const s = getComputedStyle(e);
+        if (s.overflowX !== "visible" || s.overflowY !== "visible") {
+          const x = e.getBoundingClientRect();
+          c = { l: Math.max(c.l, x.left), t: Math.max(c.t, x.top), r: Math.min(c.r, x.right), b: Math.min(c.b, x.bottom) };
+        }
+        clips.set(e, c);
+      }
+      return c;
+    };
+    const add = (e, x, name, text) => {
+      const c = clipOf(text ? e : e.parentElement), s = getComputedStyle(e);
+      const o = { e, name, text, h: x.height, l: Math.max(c.l, x.left), t: Math.max(c.t, x.top), r: Math.min(c.r, x.right), b: Math.min(c.b, x.bottom) };
+      if (o.r - o.l > 1 && o.b - o.t > 1 && s.visibility !== "hidden" && s.opacity !== "0") items.push(o);
+    };
+    for (const e of qa("*", p)) {
+      const texts = Array.from(e.childNodes).filter((n) => n.nodeType === 3 && n.nodeValue.trim());
+      for (const n of texts) { const range = document.createRange(); range.selectNodeContents(n); add(e, range.getBoundingClientRect(), n.nodeValue.trim(), true); }
+      if (texts.length || e.textContent.trim() || (e.tagName !== "BUTTON" && e.children.length) || (e.tagName !== "svg" && e.closest("svg"))) continue;
+      const s = getComputedStyle(e);
+      if (!/^(BUTTON|IMG|svg)$/.test(e.tagName) && s.backgroundImage === "none" && (s.maskImage || s.webkitMaskImage || "none") === "none") continue;
+      add(e, e.getBoundingClientRect(), `<${(String(e.getAttribute("class")).match(/sr-([A-Za-z0-9]+)_/) || [])[1] || e.tagName.toLowerCase()}>`, false);
+    }
+    const out = [];
+    for (let i = 0; i < items.length; i++) for (let j = i + 1; j < items.length; j++) {
+      const a = items[i], b = items[j];
+      if ((!a.text && !b.text) || !!a.e.closest(cls("overlayCard")) !== !!b.e.closest(cls("overlayCard"))) continue;   // a list over the panel hides what it covers
+      const w = Math.min(a.r, b.r) - Math.max(a.l, b.l), h = Math.min(a.b, b.b) - Math.max(a.t, b.t);
+      if (w <= 1 || h <= Math.min(a.h, b.h) * 0.4 || a.e.contains(b.e) || b.e.contains(a.e)) continue;
+      out.push({ a: a.name.slice(0, 40), b: b.name.slice(0, 40), px: Math.round(w) });
+    }
+    return out;
+  }
   // r31 (DECISIONS 821): the view buttons: the six tiles, then the header's History button (the last header icon button), so a button's index
   // is the view's index in HUB_VIEWS (History = 6), as the ?view= parameter and the shot lists use it.
   function tiles() {
@@ -394,7 +459,9 @@
           const starts = rows.map((r, i) => (String(r.className).includes("pagerKeepTail") ? i : -1)).filter((i) => i >= 0);
           let split = false;
           starts.forEach((from, k) => {
-            const last = rows[(k + 1 < starts.length ? starts[k + 1] : rows.length) - 1];
+            let li = (k + 1 < starts.length ? starts[k + 1] : rows.length) - 1;
+            while (li > from && String(rows[li].className).includes("sr-pagePart_")) li--;   // the next part's name row goes with that part
+            const last = rows[li];
             if (mustFit && !split && shown(rows[from]) !== shown(last)) { split = true; fail(`history paging: a keep block is split on page ${cur} / ${n} at ${tag} (block ${k + 1}: header ${shown(rows[from])}, last row ${shown(last)})`); }
           });
           if (split) break;
@@ -413,6 +480,7 @@
     setScale(fs);
     await settle();
     const nViews = tiles().length;
+    const touching = new Set();   // each pair of colliding texts once per scenario and scale
     const fail = (what, m) => out.fails.push(Object.assign({ scenario: name, fs, what }, m || {}));
     // r36 (docs critic 2026-12-09: the header read "Not linked to a s..."): the header's area name shows text of ours whole at text scale 1.
     // Only a name the player chose may cut there (PLAYER_NAMES: the area list and the tooltip have it whole). At 1.25 a cut is allowed: the
@@ -453,6 +521,10 @@
       const scrolls = !!q(cls("listAll"), panel());
       out.cases.push(Object.assign({ scenario: name, fs, view, state, scrolls }, m));
       clippedText(`${name} x${fs} view ${view} ${state}`, out);
+      for (const c of collisions()) {
+        const pair = `${c.a}|${c.b}`;
+        if (!touching.has(pair)) { touching.add(pair); fail(`"${c.a}" and "${c.b}" lie on each other (${c.px} px): view ${view} ${state}`); }
+      }
       if (scrolls && q(cls("pagerRow"), panel())) fail(`pager drawn on a full-list view: view ${view} ${state}`, m);
       if (!scrolls && (!m || m.overPx > 1 || m.slackRem < MIN_SLACK_REM)) fail(`overflow: view ${view} ${state}`, m);
       if (m && !m.headerFits) fail(`header overflows: view ${view} ${state}`, m);
@@ -1477,5 +1549,5 @@
     }
   }
 
-  window.SkiLayout = { run, prime, pagerTrace, pagerFixture, checkScenarios, tipScenarios, edgeScenarios: () => EDGE_SCENARIOS.slice(), mapScenarios: () => MAP_SCENARIOS.slice(), TIP_SCALES, boot, shot, measure, setScale, stats };
+  window.SkiLayout = { run, prime, pagerTrace, pagerFixture, checkScenarios, tipScenarios, edgeScenarios: () => EDGE_SCENARIOS.slice(), mapScenarios: () => MAP_SCENARIOS.slice(), TIP_SCALES, boot, shot, shrinkTexts, collisions, tileCuts, measure, setScale, stats };
 })();
