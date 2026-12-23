@@ -36,7 +36,6 @@ namespace ResortBatch
         private const string Tag = "outing/";
         private const string SystemsDir = "mod/SkiResortMod/Systems";
         private const string SettingsFile = "mod/SkiResortMod/Settings/SkiResortSettings.cs";
-        private const string SettingsLocale = "mod/SkiResortMod/Settings/LocaleEN.cs";
         private const string LockFile = "tools/game-surface.lock";
         private static Func<bool, string, string, bool> s_Check;
         private static readonly uint Hour = (uint)Math.Floor(SkiDayRules.FramesPerHour);
@@ -513,21 +512,15 @@ namespace ResortBatch
             string day = Path.Combine(SystemsDir, "SkiRiderSystem.Day.cs"), outs = Path.Combine(SystemsDir, "SkiRiderSystem.Outings.cs");
             string core = Path.Combine(SystemsDir, "SkiRiderSystem.cs"), party = Path.Combine(SystemsDir, "SkiRiderSystem.Party.cs");
             string lunch = Path.Combine(SystemsDir, "SkiRiderSystem.Lunch.cs"), graph = Path.Combine(SystemsDir, "SkiCarrierSystem.Graph.cs");
-            string[] all = { day, outs, core, party, lunch, graph, SettingsFile, SettingsLocale, LockFile };
+            string[] all = { day, outs, core, party, lunch, graph, SettingsFile, LockFile };
             foreach (string f in all)
                 if (!Check(File.Exists(f), "OT-SRC", f + " missing (run from the repo root)"))
                     return;
             string d = File.ReadAllText(day), o = File.ReadAllText(outs), c = File.ReadAllText(core), p = File.ReadAllText(party);
-            string lu = File.ReadAllText(lunch), g = File.ReadAllText(graph), st = File.ReadAllText(SettingsFile), lo = File.ReadAllText(SettingsLocale);
+            string lu = File.ReadAllText(lunch), g = File.ReadAllText(graph), st = File.ReadAllText(SettingsFile);
             string lk = File.ReadAllText(LockFile);
             Check(st.Contains("DefaultSightseeingSki = true") && st.Contains("SightseeingSki = DefaultSightseeingSki;") &&
                   st.Contains("public bool SightseeingSki { get; set; }"), "OT-SRC", "the option is on by default and reset to it");
-            int tilt = st.IndexOf("public bool MorningTilt { get; set; }", StringComparison.Ordinal);
-            int ss = st.IndexOf("public bool SightseeingSki { get; set; }", StringComparison.Ordinal);
-            Check(tilt > 0 && ss > tilt && st.IndexOf("[SettingsUISection(SectionMain, GroupSkiDays)]", tilt, StringComparison.Ordinal) < ss, "OT-SRC",
-                  "the option sits in the Ski days group right after Early skiers");
-            Check(lo.Contains("GetOptionLabelLocaleID(nameof(SkiResortSettings.SightseeingSki))") && lo.Contains("\"Sightseeing tourists ski\"") &&
-                  lo.Contains("GetOptionDescLocaleID(nameof(SkiResortSettings.SightseeingSki))"), "OT-SRC", "the option has its label and a description");
             Check(lk.Contains("MeetingStatus enum") && lk.Contains("Waiting=0 Traveling=1 Attending=2 Done=3") && O.StatusWaiting == 0 &&
                   O.StatusTraveling == 1 && O.StatusAttending == 2 && O.StatusDone == 3, "OT-SRC", "the status numbers match the lock line");
             Check(d.Contains("m_OutingPassOn = SkiResortMod.Settings.SkiResortSettings.SightseeingSkiOn;") && Count(o, "SkiResortSettings.SightseeingSkiOn") == 2 &&

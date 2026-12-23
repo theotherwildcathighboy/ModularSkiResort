@@ -13,7 +13,7 @@ namespace SkiResortMod.Systems
     /// <summary>Open label with hysteresis: opens at >= 60 %, closes below 40 %.</summary>
     public enum RunSnowState : byte { Unknown = 0, Closed = 1, Open = 2 }
 
-    /// <summary>Where a run's numbers come from. GatingOff = the "Snow & season gating" setting is off.</summary>
+    /// <summary>Where a run's numbers come from. GatingOff = the "Trails need snow to open" option is off.</summary>
     public enum RunSnowSource : byte { None = 0, Measured = 1, Estimated = 2, GatingOff = 3 }
 
     /// <summary>Display phase from the label and the multiplier (hub marks, overlay).</summary>

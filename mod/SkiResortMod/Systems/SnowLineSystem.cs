@@ -4,7 +4,7 @@
 // T_local(h) = T_ambient - (h - temperatureBaseHeight) x snowTemperatureHeightScale. The snow line is where
 // T_local = freezingTemperature. GetAmbientTemperature samples the climate curve at the current date, not ClimateSystem.temperature
 // (ClimateSystem writes it only in OnUpdate: 0.0 before a session's first sim tick, ClimateSystem.cs:465-472).
-// GetSnowmakingMarginC is the one snowmaking margin of the mod. IsSnowGatingEnabled is the one read of "Snow & season gating".
+// GetSnowmakingMarginC is the one snowmaking margin of the mod. IsSnowGatingEnabled is the one read of "Trails need snow to open".
 // Engine notes: EngineNotes/SnowLineSystem.md
 
 using System;

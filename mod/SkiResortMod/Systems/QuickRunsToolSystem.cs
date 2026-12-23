@@ -331,7 +331,7 @@ namespace SkiResortMod.Systems
             string reason = UnavailableReasonKey;
             if (reason != null)
             {
-                Mod.Log.Info($"QuickRuns [tool]: activation refused ({why}) — {(reason == ReasonOff ? "the Resort Planner (Quick runs) option is off: turn it on in Options > Modular Ski Resort > Runs" : m_Disabled ? "disabled after an exception until the next load" : "not armed (not in a game)")}");
+                Mod.Log.Info($"QuickRuns [tool]: activation refused ({why}) — {(reason == ReasonOff ? "the Resort Planner (Quick runs) option is off: turn it on in Options > Modular Ski Resort > Building" : m_Disabled ? "disabled after an exception until the next load" : "not armed (not in a game)")}");
                 return false;
             }
             if (IsActive)
