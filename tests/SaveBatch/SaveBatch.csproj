@@ -105,6 +105,7 @@
     <Compile Include="..\..\mod\SkiResortMod\Systems\AvalancheRules.cs" Link="AvalancheRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\HazardRules.cs" Link="HazardRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiDayRules.cs" Link="SkiDayRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiWorthRules.cs" Link="SkiWorthRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\DaylightRules.cs" Link="DaylightRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\RunSnowRules.cs" Link="RunSnowRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiParkingRules.cs" Link="SkiParkingRules.cs" />

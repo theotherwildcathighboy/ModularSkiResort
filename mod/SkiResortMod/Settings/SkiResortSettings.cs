@@ -252,11 +252,11 @@ namespace SkiResortMod.Settings
         public static int SkiDayReachKmOf(SkiResortSettings s)
             => s == null ? DefaultSkiDayReachKm : Clamp(s.SkiDayReachKm, SkiDayRules.ReachKmMin, SkiDayRules.ReachKmMax);
 
-        /// <summary>Read live by SkiLiftTicketSystem (and by SkiResortStatsSystem for the hub). 0 = tickets off. The range is 0-200, step 5
+        /// <summary>Read live by SkiLiftTicketSystem (and by SkiResortStatsSystem for the hub). 0 = tickets off. The range is 0-400, step 5
         /// (SkiMoneyRules.TicketPriceMax / TicketPriceStep). The default is SkiMoneyRules.TicketPriceDefault. unit "money" =
         /// Game.UI.Unit.kMoney (Game.UI/Unit.cs:49, 1.6.0f1 and 1.6.2f1). Use "integer" instead if the Options row renders it badly
         /// (unverified).</summary>
-        [SettingsUISlider(min = 0f, max = 200f, step = 5f, unit = "money")]
+        [SettingsUISlider(min = 0f, max = SkiMoneyRules.TicketPriceMax, step = SkiMoneyRules.TicketPriceStep, unit = "money")]
         [SettingsUISection(TabGuests, GroupMoney)]
         public int LiftTicketPrice { get; set; }
 

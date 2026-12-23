@@ -123,6 +123,7 @@ namespace SkiResortMod.Systems
             public int OpenUnknown;
             public SkiResortScore.Result Result;
             public bool Held;
+            public Entity DrawLodge;   // the active lodge that carries the area's attraction (DrawLodgeOf), Entity.Null = none
             // ActiveInfo is parallel to Active (same order). Lodges is the
             // score's AreaInput.Lodges built from it. ServeLifts = indices into m_ServeLifts of this area's lifts.
             public readonly List<LodgeInfo> ActiveInfo = new List<LodgeInfo>(4);
@@ -344,8 +345,8 @@ namespace SkiResortMod.Systems
             public int Slot, Index;
         }
 
-        /// <summary>Per area: the last logged key (A, counts, flags, held) and the fold window. Also the logged key without A and
-        /// PerLodge (StructKey), the logged A / runs value / efficiency percent, and the last skipped key. A skip is counted once
+        /// <summary>Per area: the last logged key (A, counts, flags, held) and the fold window. Also the logged key without A
+        /// (StructKey), the logged A / runs value / efficiency percent, and the last skipped key. A skip is counted once
         /// per change, not per recompute.</summary>
         private sealed class AreaLog
         {
@@ -1126,7 +1127,7 @@ namespace SkiResortMod.Systems
                 "S = (runs + lifts (summer: × each type's share) + school) × variety × vertical; " + ArmModelText() + "; band 0/6/12/20/28, unrateable 3; " +
                 "size 1 + 0.3 ln(area / 20000 m²) in [0.25, 2] from 10000 m², proportional below (0.792 per ha); night ×1.25; natural ×0.5/0.75/1/1; " +
                 "variety ×1.15; vertical / 600 m (max ×2); summer = no run worth more than 0; " +
-                $"K {k}, backcountry {backcountry} %, snow gating {(gating ? "on" : "off")}; each active lodge carries round(A / sqrt(N)); " +
+                $"K {k}, backcountry {backcountry} %, snow gating {(gating ? "on" : "off")}; one lodge per area carries the whole A (a road lodge first, then the biggest), the others 0; " +
                 $"held saved values {m_HeldValues.Count} lodge(s); first write waits for ratings and snow (max {Tuning.RatingHoldMaxTicks} ticks); " +
                 $"poll every {Tuning.StatePollTicks} ticks, backstop every {Tuning.PeriodicRefreshTicks} ticks");
             if (Mod.TourismOverhaulDetected)
@@ -2848,13 +2849,15 @@ namespace SkiResortMod.Systems
                 if (slot.Held)
                     m_HeldCount++;
 
-                // Active lodges get PerLodge — or, while held, the value saved in the city.
+                // One active lodge carries the area's attraction, the others 0 (SkiWorthRules.CarriesBefore) — or, while held, each keeps the
+                // value saved in the city.
+                slot.DrawLodge = DrawLodgeOf(slot);
                 for (int i = 0; i < slot.Active.Count; i++)
                 {
                     Entity lodge = slot.Active[i];
                     if (!slot.Held)
                     {
-                        next.WriteValues[lodge] = slot.Result.PerLodge;
+                        next.WriteValues[lodge] = lodge == slot.DrawLodge ? slot.Result.Attraction : 0;
                         next.LodgeArea[lodge] = slot.Sign;
                     }
                     else if (m_HeldValues.TryGetValue(lodge, out int held))
@@ -2897,6 +2900,30 @@ namespace SkiResortMod.Systems
                     LogFirstWrite(slot, state, expired);
                 LogArea(slot, reason, ratingFailed);
             }
+        }
+
+        /// <summary>The active lodge that carries the area's attraction (SkiWorthRules.CarriesBefore). Entity.Null without an active lodge.</summary>
+        private static Entity DrawLodgeOf(AreaSlot slot)
+        {
+            Entity best = Entity.Null;
+            SkiWorthRules.Carrier bestAs = default;
+            for (int i = 0; i < slot.ActiveInfo.Count; i++)
+            {
+                LodgeInfo info = slot.ActiveInfo[i];
+                LodgeDef def = info.LodgeIndex >= 0 && info.LodgeIndex < SkiCatalog.Lodges.Count ? SkiCatalog.Lodges[info.LodgeIndex] : null;
+                var c = new SkiWorthRules.Carrier
+                {
+                    Road = info.HasRoad && !info.Merged && (def == null || !LodgeSupplyRule.NoRoadNeeded(def.RoadRule, info.HasRoad, info.Supplied)),
+                    Merged = info.Merged,
+                    Capacity = def != null ? def.Capacity : 0,
+                    Index = info.Lodge.Index,
+                };
+                if (best != Entity.Null && !SkiWorthRules.CarriesBefore(c, bestAs))
+                    continue;
+                best = info.Lodge;
+                bestAs = c;
+            }
+            return best;
         }
 
         /// <summary>slot.Lodges (the score's AreaInput.Lodges) from slot.ActiveInfo. SummitServed is evaluated for the rows whose
@@ -3018,8 +3045,8 @@ namespace SkiResortMod.Systems
             // Name both release conditions, not only the ratings.
             string ratings = slot.Result.RunsPending == 0 ? "runs rated" : "rating service failed";
             Mod.Log.Info($"Attractiveness [first-write] area {SkiLog.Ent(slot.Sign)}: released after {state.HoldTicks} tick(s) of 16 frames " +
-                         $"({ratings}, snow settled: {SettledText()}) — A {slot.Result.Attraction}, each of {slot.Result.ActiveLodges} active lodge(s) " +
-                         $"{slot.Result.PerLodge} (held until now: {(held.Length > 0 ? held.ToString() : "nothing")})");
+                         $"({ratings}, snow settled: {SettledText()}) — A {slot.Result.Attraction} on lodge {SkiLog.Ent(slot.DrawLodge)}, the best of {slot.Result.ActiveLodges} active " +
+                         $"(held until now: {(held.Length > 0 ? held.ToString() : "nothing")})");
         }
 
         /// <summary>The run snow at the first write: the run table's runs measured (the rest estimated on the spot) and the
@@ -3061,8 +3088,8 @@ namespace SkiResortMod.Systems
             structKey = SkiRunRatingRules.Mix(structKey, unchecked((uint)r.RunsPatrolled));
             bool heldForRatings = slot.Held && r.RunsPending > 0 && !ratingFailed;
             structKey = SkiRunRatingRules.Mix(structKey, !slot.Held ? 0u : heldForRatings ? 1u : 2u);
-            ulong key = SkiRunRatingRules.Mix(SkiRunRatingRules.Mix(structKey, unchecked((uint)r.Attraction)),
-                                              unchecked((uint)r.PerLodge));
+            structKey = SkiRunRatingRules.Mix(structKey, unchecked((uint)slot.DrawLodge.Index));
+            ulong key = SkiRunRatingRules.Mix(structKey, unchecked((uint)r.Attraction));
 
             if (!m_AreaLogs.TryGetValue(slot.Sign, out AreaLog log))
             {
@@ -3105,7 +3132,7 @@ namespace SkiResortMod.Systems
                             (r.RunsPatrolled > 0 ? Invariant($"; patrolled {r.RunsPatrolled}") : "");
             string text =
                 Invariant($"Attractiveness: area {slot.Sign.Index}:{slot.Sign.Version} A {r.Attraction} = round(({r.LodgeBase:0.##} × {r.LodgeShare:0.##} + ") +
-                Invariant($"{r.K} × sqrt({r.S:F1})) × {r.Efficiency:F2} staffing (sign now {slot.EfficiencyPct} %)) — lodges {r.ActiveLodges} active (+{r.InactiveLodges} off) × {r.PerLodge}") +
+                Invariant($"{r.K} × sqrt({r.S:F1})) × {r.Efficiency:F2} staffing (sign now {slot.EfficiencyPct} %)) — lodges {r.ActiveLodges} active (+{r.InactiveLodges} off), carried by {slot.DrawLodge.Index}:{slot.DrawLodge.Version}") +
                 lodgeTier + "; " +
                 Invariant($"runs {r.RunsCounted}/{r.Runs} counted = {r.RunsValue:F1} pts ({r.RunsOpen} open, {r.RunsUnserved} without a lift, ") +
                 Invariant($"{r.RunsPending} unrated, {slot.OpenUnknown} open unknown") +
@@ -3563,7 +3590,7 @@ namespace SkiResortMod.Systems
                       .Append(" % now (sign ").Append(slot.SignEfficiencyPct).Append(" %, top-level lodge weight ")
                       .Append(slot.LodgeWeightSum.ToString("0.#", CultureInfo.InvariantCulture))
                       .Append("), staffing factor used ").Append(slot.StaffingUsedPct)
-                      .Append(" %, lodges ").Append(r.ActiveLodges).Append('+').Append(r.InactiveLodges).Append(" × ").Append(r.PerLodge)
+                      .Append(" %, lodges ").Append(r.ActiveLodges).Append('+').Append(r.InactiveLodges).Append(", A carried by ").Append(SkiLog.Ent(slot.DrawLodge))
                       .Append(", runs ").Append(r.RunsCounted).Append('/').Append(r.Runs).Append(" (").Append(r.RunsOpen)
                       .Append(" open, ").Append(r.RunsPending).Append(" unrated), lifts ").Append(r.LiftsCounted).Append('/')
                       .Append(r.Lifts).Append(", flags ").Append(r.Flags).Append(", provider now ");

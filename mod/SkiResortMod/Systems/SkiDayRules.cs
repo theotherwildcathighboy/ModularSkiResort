@@ -48,7 +48,7 @@ namespace SkiResortMod.Systems
         public const double CannotReachBelow = 0.5, CannotReachClearAt = 0.6;    // plus hysteresis
         public const double ResidentCap = 0.20, TouristCap = 0.30;
         public const double TouristPowderShare = 0.25;
-        public const int PriceFullAt = 240, PriceSpan = 200, PriceMax = 200;     // P = (240 − price) / 200, exact in int
+        public const int PriceFullAt = 240, PriceSpan = 200, PriceMax = 400;     // P = (240 Q − price) / 200 Q, Q = the worth of a day (SkiWorthRules)
         public const int MaxAttraction = 200;                        // = SkiResortScore.MaxAttraction
         public const float SnowPrecipMin = 0.1f;                     // SnowSystem.cs:487
         public const int SnowHourSamples = 24;
@@ -81,7 +81,7 @@ namespace SkiResortMod.Systems
         public const ulong TouristSalt = 0x534B494441595332UL;       // "SKIDAYS2"
         // 1.0.3: the price check of a game-sent tourist party at the gate (PartyPriceFactor). Its full-price threshold is the default
         // ticket (SkiMoneyRules.TicketPriceDefault = PartyPriceFullAt − PriceSpan): the resident curve moved 60 to the right, same span.
-        public const int PartyPriceFullAt = 300;                     // (300 − price) / 200: 1 up to 100, 0.75 at 150, 0.5 at 200
+        public const int PartyPriceFullAt = 300;                     // (300 Q − price) / 200 Q. At Q 1: 1 up to 100, 0.75 at 150, 0.5 at 200
         public const ulong PartyPriceSalt = 0x534B495052494345UL;    // "SKIPRICE"
 
         public enum GuestKind : byte { Resident = 0, Tourist = 1 }
@@ -568,26 +568,33 @@ namespace SkiResortMod.Systems
             };
         }
 
-        /// <summary>P = clamp01((240 − clamp(price, 0, 200)) / 200): 1 up to ₵40, 0.7 at ₵100, 0.2 from ₵200. It equals PriceFactor(price,
-        /// 0) bit for bit.</summary>
+        /// <summary>PriceFactor at no tolerance and a worth of 1: 1 up to ₵40, 0.7 at ₵100, 0.2 at ₵200, 0 from ₵240.</summary>
         public static double PriceFactor(int ticketPrice)
             => PriceFactor(ticketPrice, 0);
 
-        /// <summary>P = clamp01((240 + max(0, tolerance) − clamp(price, 0, 200)) / 200). The area's best lodge's PriceTolerance (A-frame /
-        /// hut 0, mid 20, luxury 40) raises the full-price threshold by that much (tolerance 40: 1 up to ₵80, 0.4 from ₵200). The result is
-        /// exact in int before the one division. The tolerance is clamped to 0..PriceMax (the contract's max(0, t), plus an overflow
-        /// guard). From 160 on every price ≤ 200 already reads 1, so the upper clamp changes no result.</summary>
-        public static double PriceFactor(int ticketPrice, int tolerance)
-            => Unit01((PriceFullAt + math.clamp(tolerance, 0, PriceMax) - math.clamp(ticketPrice, 0, PriceMax)) / (double)PriceSpan);
+        /// <summary>PriceFactor at a worth of 1 (an attraction of 100 or less).</summary>
+        public static double PriceFactor(int ticketPrice, int tolerance) => PriceFactor(ticketPrice, tolerance, 1.0);
+
+        /// <summary>P = clamp01((240 Q + max(0, tolerance) − clamp(price, 0, 400)) / 200 Q), Q = <paramref name="worth"/>, what a day here is
+        /// worth (SkiWorthRules.DayWorth: 1 to 2). The curve keeps its shape in units of Q: every price stretches with the attraction. The
+        /// area's best lodge's PriceTolerance (A-frame / hut 0, mid 20, luxury 40) moves it right by that much. At Q 1 and tolerance 40: 1 up
+        /// to ₵80, 0.4 at ₵200, 0 from ₵280. Exact in double at Q 1 (whole numbers before the one division).</summary>
+        public static double PriceFactor(int ticketPrice, int tolerance, double worth) => PriceCurve(PriceFullAt, ticketPrice, tolerance, worth);
+
+        /// <summary>The one line both price curves use: (fullAt Q + tolerance − price) / (PriceSpan Q), held to 0..1.</summary>
+        private static double PriceCurve(int fullAt, int ticketPrice, int tolerance, double worth)
+        {
+            double q = SkiWorthRules.Clean(worth);
+            return Unit01((fullAt * q + math.clamp(tolerance, 0, PriceMax) - math.clamp(ticketPrice, 0, PriceMax)) / (PriceSpan * q));
+        }
 
         /// <summary>1.0.3: the share of game-sent tourist parties (vanilla attraction outings, not ski days) that pay the ticket instead of
-        /// walking away. P = clamp01((300 + max(0, tolerance) − clamp(price, 0, 200)) / 200): 1 up to the default ticket 100 (plus the area's
-        /// best lodge's tolerance, as PriceFactor), 0.5 at the slider maximum 200 (0.7 with the luxury lodge's 40). It is the resident
-        /// curve moved 60 to the right with the same slope, so its own-price elasticity just above 100 is −0.5 against −0.71 for
+        /// walking away. P = clamp01((300 Q + max(0, tolerance) − clamp(price, 0, 400)) / 200 Q), Q = the worth of a day. At Q 1: 1 up to the
+        /// default ticket 100 (plus the area's best lodge's tolerance, as PriceFactor), 0.5 at 200 (0.7 with the luxury lodge's 40). It is the
+        /// resident curve moved 60 to the right with the same slope, so its own-price elasticity just above 100 is −0.5 against −0.71 for
         /// PriceFactor there: a destination guest's ticket is a small part of the trip (travel and lodging), so it deters less. The −0.5 is a
-        /// design value (stated assumption, no source pins it). Exact in int before the one division.</summary>
-        public static double PartyPriceFactor(int ticketPrice, int tolerance)
-            => Unit01((PartyPriceFullAt + math.clamp(tolerance, 0, PriceMax) - math.clamp(ticketPrice, 0, PriceMax)) / (double)PriceSpan);
+        /// design value (stated assumption, no source pins it).</summary>
+        public static double PartyPriceFactor(int ticketPrice, int tolerance, double worth) => PriceCurve(PartyPriceFullAt, ticketPrice, tolerance, worth);
 
         /// <summary>The party's price roll: one per party (household) per game day (DayKey), independent of TouristRoll.</summary>
         public static double PartyPriceRoll(int householdIndex, int householdVersion, int dayKey)
@@ -595,16 +602,16 @@ namespace SkiResortMod.Systems
 
         /// <summary>True when the party pays (stays): always at a factor of 1 (no roll, so a city at the default price keeps today's numbers
         /// exactly), else roll &lt; PartyPriceFactor. Tickets off (price 0) always stays.</summary>
-        public static bool PartyStays(int ticketPrice, int tolerance, int householdIndex, int householdVersion, int dayKey)
+        public static bool PartyStays(int ticketPrice, int tolerance, double worth, int householdIndex, int householdVersion, int dayKey)
         {
-            double f = PartyPriceFactor(ticketPrice, tolerance);
+            double f = PartyPriceFactor(ticketPrice, tolerance, worth);
             return f >= 1.0 || PartyPriceRoll(householdIndex, householdVersion, dayKey) < f;
         }
 
         /// <summary>The gate decision of: true when an arrival walks away at the price. Only a game-sent party (outing) can; a party on
         /// a destination pass never does (it paid for the season), and neither does any arrival that PartyStays.</summary>
-        public static bool PartyWalksAway(bool outing, bool onDestPass, int ticketPrice, int tolerance, int householdIndex, int householdVersion, int dayKey)
-            => outing && !onDestPass && !PartyStays(ticketPrice, tolerance, householdIndex, householdVersion, dayKey);
+        public static bool PartyWalksAway(bool outing, bool onDestPass, int ticketPrice, int tolerance, double worth, int householdIndex, int householdVersion, int dayKey)
+            => outing && !onDestPass && !PartyStays(ticketPrice, tolerance, worth, householdIndex, householdVersion, dayKey);
 
         /// <summary>Open share, value-weighted (Result.RunsValue / Result.RunsValueFull = the hub's "open %"). The result is 0 unless the
         /// full value is finite and &gt; 0.</summary>
@@ -745,14 +752,21 @@ namespace SkiResortMod.Systems
         public static double Chance(GuestKind who, int attraction, double distanceKm, double openShare, double powder,
                                     int ticketPrice, int priceTolerance, double schoolFactor, double confidence, in Knobs knobs,
                                     bool passHolder)
+            => ChanceAt(who, attraction, distanceKm, openShare, powder, ticketPrice, priceTolerance, schoolFactor, confidence, knobs, passHolder, 1.0);
+
+        /// <summary>The chance at a worth of a day Q: P is PriceFactor at Q, and the residents' cap is ResidentCap x Q, so an attraction above
+        /// 80 still brings more people from close by. The tourists' cap stays (they weigh the area against the whole city already).</summary>
+        private static double ChanceAt(GuestKind who, int attraction, double distanceKm, double openShare, double powder,
+                                       int ticketPrice, int priceTolerance, double schoolFactor, double confidence, in Knobs knobs,
+                                       bool passHolder, double worth)
         {
             Knobs k = ClampKnobs(knobs);
             double d = DistanceFactor(distanceKm, k.ReachKm);
             int a = math.clamp(attraction, 0, MaxAttraction);
             double b = who == GuestKind.Tourist
                 ? math.min(TouristCap, k.TouristsPct / 100.0 * a / 200.0 * d)
-                : math.min(ResidentCap, k.LocalsPct / 100.0 * a / 100.0 * d);
-            double p = b * SnowFactor(who, openShare, powder, k.PowderPct) * (passHolder ? 1.0 : PriceFactor(ticketPrice, priceTolerance)) * Unit01(confidence);
+                : math.min(ResidentCap * SkiWorthRules.Clean(worth), k.LocalsPct / 100.0 * a / 100.0 * d);
+            double p = b * SnowFactor(who, openShare, powder, k.PowderPct) * (passHolder ? 1.0 : PriceFactor(ticketPrice, priceTolerance, worth)) * Unit01(confidence);
             if (who == GuestKind.Resident && schoolFactor > 0.0 && schoolFactor != 1.0 && math.isfinite(schoolFactor))
                 p *= schoolFactor;   // last: with 1.0 (no school) p is today's bit for bit
             return Unit01(p);
@@ -761,12 +775,13 @@ namespace SkiResortMod.Systems
         /// <summary>As the 11-argument Chance, times <paramref name="groomFactor"/>: what missed grooming costs
         /// (GroomDemandRules, the area's mean over its open trails). It applies to residents and tourists, outside the caps like W and P. This
         /// is the only place it enters. With 1 (every trail groomed as guests expect, or a city that needs no groomers yet) or a value that is
-        /// not a number in 0 to 1 it is the 11-argument Chance bit for bit.</summary>
+        /// not a number in 0 to 1 it does nothing. <paramref name="worth"/> = the worth of a day here (SkiWorthRules.DayWorth): with 1 this is
+        /// the 11-argument Chance bit for bit.</summary>
         public static double Chance(GuestKind who, int attraction, double distanceKm, double openShare, double powder,
                                     int ticketPrice, int priceTolerance, double schoolFactor, double confidence, in Knobs knobs,
-                                    bool passHolder, double groomFactor)
+                                    bool passHolder, double groomFactor, double worth)
         {
-            double p = Chance(who, attraction, distanceKm, openShare, powder, ticketPrice, priceTolerance, schoolFactor, confidence, knobs, passHolder);
+            double p = ChanceAt(who, attraction, distanceKm, openShare, powder, ticketPrice, priceTolerance, schoolFactor, confidence, knobs, passHolder, worth);
             return groomFactor >= 0.0 && groomFactor < 1.0 ? p * groomFactor : p;
         }
 
@@ -1225,6 +1240,15 @@ namespace SkiResortMod.Systems
             double lodges = lodgeCapacity > 0.0 ? lodgeCapacity : 0.0;
             limit = targetLodges <= 0 ? SkiDayLimit.Lodges : (runs <= lodges ? SkiDayLimit.Runs : SkiDayLimit.Lodges);
             return math.min(runs, lodges) * (1.0 + PowderCapacityBoost * Unit01(powder));
+        }
+
+        /// <summary>The room for guests on one full day with everything open: runs (every trail open), lodges (every installed one), lifts
+        /// (every finished one), no powder. Parking is left out: it changes by the hour with the city's cars, and guests also walk or ride in.
+        /// The season passes are limited by it (SkiPassRules.PassLimit).</summary>
+        public static int FullDayRoom(double runsCapacity, double lodgeCapacity, int targetLodges, int liftPeople)
+        {
+            double c = Capacity(runsCapacity, lodgeCapacity, targetLodges, 0.0, out SkiDayLimit limit);
+            return CapacityPeople(CapacityWithLifts(c, liftPeople, ref limit));
         }
 
         /// <summary>Capacity in whole people, rounded half up and capped at 1e6. The result is 0 unless the capacity is &gt; 0 (NaN too). 0

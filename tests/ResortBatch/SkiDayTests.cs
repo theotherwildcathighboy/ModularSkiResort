@@ -222,7 +222,7 @@ namespace ResortBatch
             Check(Rules.TrackKeep == 0.975 && Near(Rules.TrackKeep, 1.0 - 1.0 / 40.0, 1e-15), w, "TrackKeep 0.975 (= 1 − 1/40)");
             Check(Rules.CannotReachMinResolved == 20 && Rules.CannotReachBelow == 0.5 && Rules.CannotReachClearAt == 0.6, w, "cannot-reach 20 / 0.5 / 0.6");
             Check(Rules.ResidentCap == 0.20 && Rules.TouristCap == 0.30 && Rules.TouristPowderShare == 0.25, w, "caps 0.2 / 0.3, tourist powder share 0.25");
-            Check(Rules.PriceFullAt == 240 && Rules.PriceSpan == 200 && Rules.PriceMax == 200, w, "price 240 / 200 / 200");
+            Check(Rules.PriceFullAt == 240 && Rules.PriceSpan == 200 && Rules.PriceMax == 400, w, "price 240 / 200 / 400");
             Check(Rules.MaxAttraction == 200 && Rules.MaxAttraction == Score.MaxAttraction, w, "MaxAttraction 200 = SkiResortScore.MaxAttraction");
             Check(Rules.SnowPrecipMin == 0.1f && Rules.SnowHourSamples == 24 && Rules.SnowHourSamples == RunSnowRules.DayMeanSamples, w,
                   "SnowPrecipMin 0.1f, SnowHourSamples 24 = RunSnowRules.DayMeanSamples");
@@ -566,7 +566,7 @@ namespace ResortBatch
             }
 
             int[] priceIn = { -5, 0, 40, 100, 150, 200, 260 };
-            double[] priceOut = { 1, 1, 1, 0.7, 0.45, 0.2, 0.2 };
+            double[] priceOut = { 1, 1, 1, 0.7, 0.45, 0.2, 0 };
             for (int i = 0; i < priceIn.Length; i++)
                 Check(Near(Rules.PriceFactor(priceIn[i]), priceOut[i], 1e-12), w + " price", $"PriceFactor({priceIn[i]}) = {R(Rules.PriceFactor(priceIn[i]))}, expected {priceOut[i]}");
             Check(Rules.PriceFactor(40) == 1.0, w + " price", "PriceFactor(40) is exactly 1");
@@ -2058,7 +2058,7 @@ namespace ResortBatch
         {
             const string w = "skiday Y";
             // PriceFactor with a lodge price tolerance (exact in int before the one division).
-            var price = new (int p, int t, double f)[] { (80, 0, 0.8), (80, 20, 0.9), (80, 40, 1.0), (200, 40, 0.4), (200, 0, 0.2), (250, 40, 0.4), (0, 40, 1.0) };
+            var price = new (int p, int t, double f)[] { (80, 0, 0.8), (80, 20, 0.9), (80, 40, 1.0), (200, 40, 0.4), (200, 0, 0.2), (250, 40, 0.15), (0, 40, 1.0) };
             for (int i = 0; i < price.Length; i++)
             {
                 double got = Rules.PriceFactor(price[i].p, price[i].t);

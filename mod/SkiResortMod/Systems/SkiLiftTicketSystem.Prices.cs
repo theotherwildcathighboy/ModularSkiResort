@@ -29,13 +29,16 @@ namespace SkiResortMod.Systems
             public SkiPassRules.SalePhase Phase;
             public int SalePrice;         // the pass price now, 0 = not on sale (or tickets off)
             public double ValueLeft;      // SkiPassPlanRules.ValueLeft now
-            public double Demand;         // SkiPassPlanRules.Demand(SalePrice, ticket, ValueLeft)
+            public double Demand;         // SkiPassPlanRules.Demand(SalePrice, Judged, ValueLeft)
             public double WindowPos;      // SkiPassPlanRules.WindowPosition now
             public int DestFee;           // SkiPassRules.DestFee(the early price in force, ticket)
             public int LessonPrice;       // SkiMoneyRules.AreaLessonPrice, 0 = no lessons (tickets off, or the Options share is 0)
-            public int LessonDefault;     // SkiMoneyRules.LessonPrice(multiplier, ticket): what LessonDemand is judged against, 0 = no lessons
-            public double LessonDemand;   // SkiMoneyRules.LessonFactor(LessonPrice, LessonDefault): 1 at the default price
+            public int LessonDefault;     // SkiMoneyRules.LessonPrice(multiplier, ticket): the price without an own one, 0 = no lessons
+            public double LessonDemand;   // SkiMoneyRules.LessonFactor(LessonPrice, the default price at the Judged ticket): 1 at the default price
             public bool LessonOwn;        // the area's own lesson price (SkiLessonPrice), else the Options default
+            public double Worth;          // SkiWorthRules.DayWorth of the area when fully open: every price curve reads it. 1 while not known
+            public bool WorthKnown;       // the area has a score past the first-write hold
+            public int Judged;            // SkiWorthRules.JudgedTicket(ticket, Worth): what the pass, the lesson and the lodge spend are judged against
         }
 
         private readonly Dictionary<Entity, AreaPrice> m_AreaPrices = new Dictionary<Entity, AreaPrice>();
@@ -43,7 +46,7 @@ namespace SkiResortMod.Systems
         private ulong m_PriceHash;
         private bool m_PriceHashKnown;
 
-        /// <summary>Moves when any area's ticket, plan in force, pool flag, destination fee or lesson price changes (a hub edit, an Options edit,
+        /// <summary>Moves when any area's worth of a day, ticket, plan in force, pool flag, destination fee or lesson price changes (a hub edit, an Options edit,
         /// a lock, a season rollover). SkiDaySystem's snapshot key.</summary>
         internal int PriceRevision { get; private set; }
 
@@ -96,6 +99,7 @@ namespace SkiResortMod.Systems
                 h = HashMix(h, (ulong)(uint)ap.LessonDefault);
                 h = HashMix(h, ap.LessonOwn ? 1UL : 0UL);
                 h = HashMix(h, (ulong)(uint)ap.Season);
+                h = HashMix(h, (ulong)System.BitConverter.DoubleToInt64Bits(ap.Worth));
             }
             h = HashMix(h, (ulong)(uint)PassShare);
             if (!m_PriceHashKnown || h != m_PriceHash)
@@ -156,8 +160,16 @@ namespace SkiResortMod.Systems
         {
             bool hasLesson = sign != Entity.Null && EntityManager.Exists(sign) && EntityManager.HasComponent<SkiLessonPrice>(sign);
             SkiLessonPrice lesson = hasLesson ? EntityManager.GetComponentData<SkiLessonPrice>(sign) : default;
+            // The one place the worth of a day here is worked out (SkiWorthRules)
+            SkiResortAttractivenessSystem.AreaScoreView view = default;
+            bool known = sign != Entity.Null && m_Attractiveness.TryGetAreaScore(sign, out view) && !view.WriteHeld;
+            double worth = known ? SkiWorthRules.DayWorth(view.PresaleResult.Attraction) : 1.0;
+            int judged = SkiWorthRules.JudgedTicket(r.Ticket, worth);
             var ap = new AreaPrice
             {
+                Worth = worth,
+                WorthKnown = known,
+                Judged = judged,
                 R = r,
                 Season = season,
                 SeasonPos = pos,
@@ -173,8 +185,8 @@ namespace SkiResortMod.Systems
                 LessonDefault = LessonShare > 0 ? SkiMoneyRules.LessonPrice(LessonMultiplier, r.Ticket) : 0,
                 LessonOwn = lesson.IsOwn,
             };
-            ap.LessonDemand = SkiMoneyRules.LessonFactor(ap.LessonPrice, ap.LessonDefault);
-            ap.Demand = SkiPassPlanRules.Demand(ap.SalePrice, r.Ticket, ap.ValueLeft);
+            ap.LessonDemand = SkiMoneyRules.LessonFactor(ap.LessonPrice, SkiMoneyRules.LessonPrice(LessonMultiplier, judged));
+            ap.Demand = SkiPassPlanRules.Demand(ap.SalePrice, judged, ap.ValueLeft);
             return ap;
         }
 

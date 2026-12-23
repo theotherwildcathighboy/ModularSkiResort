@@ -435,10 +435,10 @@ export const HUB_LOC = {
   runPropsFeePaid: ["SkiResort.Hub.RUN_PROPS_TIP[FeePaid]", "Fee paid: on again costs nothing."],
   // the destination pass and pass sale tooltip lines
   moneyDestTipFee: ["SkiResort.Hub.MONEY_DEST_TIP[Fee]", "Tourists on a destination pass pay a quarter of the season pass price a day instead of the lift ticket, never more than the ticket."],
-  moneyDestTipShare: ["SkiResort.Hub.MONEY_DEST_TIP[Share]", "Fewer tourists hold one while the pass or its day fee is dear. The pass share is in the advanced Options."],
+  moneyDestTipShare: ["SkiResort.Hub.MONEY_DEST_TIP[Share]", "Fewer tourists hold one while the pass or its day fee is dear."],
   moneyDestTipRaise: ["SkiResort.Hub.MONEY_DEST_TIP[Raise]", "To raise destination fees, raise the pass price."],
   moneyDestTipFull: ["SkiResort.Hub.MONEY_DEST_TIP[Full]", "Destination guests pay the full lift ticket."],
-  moneySaleTipNow: ["SkiResort.Hub.MONEY_SALE_TIP[Now]", "How many buyers are put off is judged at the current price."],
+  moneySaleTipLimit: ["SkiResort.Hub.MONEY_SALE_TIP[Limit]", "To raise the limit, add trails, lifts or lodges."],
   moneySaleTip: ["SkiResort.Hub.MONEY_SALE_TIP", "Each household buys at its own time, most of them early."],
   moneyPassTipLocked: ["SkiResort.Hub.MONEY_PASS_TIP[Locked]", "Price locked at the sale."],
   moneyPassTipResidents: ["SkiResort.Hub.MONEY_PASS_TIP[Residents]", "Residents buy it before the winter."],
@@ -454,6 +454,7 @@ export const HUB_LOC = {
   buyersWordFair: ["SkiResort.Hub.BUYERS_WORD[fair]", "some buyers put off"],
   buyersWordLow: ["SkiResort.Hub.BUYERS_WORD[low]", "many buyers put off"],
   buyersWordVeryLow: ["SkiResort.Hub.BUYERS_WORD[veryLow]", "most buyers put off"],
+  moneySaleSoldOut: ["SkiResort.Hub.MONEY_SALE_LINE[SoldOut]", "sold out"],
   moneyPriceLineOff: ["SkiResort.Hub.MONEY_PRICE_LINE[Off]", "Lift tickets off · no ticket income"],
   moneySaleTicketsOff: ["SkiResort.Hub.MONEY_SALE_LINE[TicketsOff]", "No pass sales while lift tickets are off"],
   moneyRiseNone: ["SkiResort.Hub.MONEY_RISE_LINE[None]", "No price rise"],
@@ -462,17 +463,17 @@ export const HUB_LOC = {
   moneyLegendRise: ["SkiResort.Hub.MONEY_LEGEND[Rise]", "Price rise"],
   moneyLegendWinter: ["SkiResort.Hub.MONEY_LEGEND[Winter]", "Winter"],
   moneyLegendNow: ["SkiResort.Hub.MONEY_LEGEND[Now]", "Now"],
-  moneyPriceTipPasses: ["SkiResort.Hub.MONEY_PRICE_TIP[Passes]", "Pass holders always come. Full table in the docs."],
+  moneyPriceTipPasses: ["SkiResort.Hub.MONEY_PRICE_TIP[Passes]", "Pass holders always come."],
   // lever lines ("To <goal>, <action>.", no amounts; "at its maximum" when maxed)
-  moneyPriceTipLever: ["SkiResort.Hub.MONEY_PRICE_TIP[Lever]", "To raise ticket tolerance, build better lodges."],
-  moneyPriceTipMax: ["SkiResort.Hub.MONEY_PRICE_TIP[Max]", "Ticket tolerance is at its maximum."],
+  moneyPriceTipLever: ["SkiResort.Hub.MONEY_PRICE_TIP[Lever]", "To charge more, raise the attraction above 100 or build better lodges."],
+  moneyPriceTipMax: ["SkiResort.Hub.MONEY_PRICE_TIP[Max]", "Guests accept the top prices here."],
   moneyPassTipLower: ["SkiResort.Hub.MONEY_PASS_TIP[Lower]", "To sell more passes, lower the pass price."],
   moneyPassTipRaise: ["SkiResort.Hub.MONEY_PASS_TIP[Raise]", "To earn more from passes, raise the pass price."],
   /* per-area prices. The ticket line's tooltip says whose price it is; the pass block's says when a change applies
    and where the area's passes are good. The month strip's tooltip says what its colors mean. The two buttons show only while the area
    has its own value: drawn always, live only then (no row comes or goes under the pointer). */
   moneyPriceTipOwn: ["SkiResort.Hub.MONEY_PRICE_TIP[Own]", "This area has its own ticket price."],
-  moneyPriceTipDefault: ["SkiResort.Hub.MONEY_PRICE_TIP[Default]", "This area uses the default ticket price from the Options."],
+  moneyPriceTipDefault: ["SkiResort.Hub.MONEY_PRICE_TIP[Default]", "This area uses the default price from the Options."],
   moneyUseDefaultTicket: ["SkiResort.Hub.MONEY_USE_DEFAULT[Ticket]", "Use the default ticket price"],
   moneyUseDefaultPass: ["SkiResort.Hub.MONEY_USE_DEFAULT[Pass]", "Use the default pass plan"],
   // the area's lesson price (LessonPrice.tsx)
@@ -483,7 +484,7 @@ export const HUB_LOC = {
   moneyLessonTipDefault: ["SkiResort.Hub.MONEY_LESSON_TIP[Default]", "The default lesson price follows the lift ticket price."],
   moneyLessonTipOff: ["SkiResort.Hub.MONEY_LESSON_TIP[Off]", "Lessons need lift tickets, and a lesson share above 0 (advanced Options)."],
   moneyPassTipSeason: ["SkiResort.Hub.MONEY_PASS_TIP[Season]", "Changes apply from the next season."],
-  moneyPassTipPool: ["SkiResort.Hub.MONEY_PASS_TIP[Pool]", "Passes of areas on the default plan are good at every such area."],
+  moneyPassTipPool: ["SkiResort.Hub.MONEY_PASS_TIP[Pool]", "This area's passes are good at every area on the default plan."],
   moneyPassTipOwnPlan: ["SkiResort.Hub.MONEY_PASS_TIP[OwnPlan]", "This area's passes are good only here."],
   moneyMonthsTip: ["SkiResort.Hub.MONEY_MONTHS_TIP", "Green months are on sale. Amber months start a price rise. Underlined months are winter."],
   moneyMonthsTipRun: ["SkiResort.Hub.MONEY_MONTHS_TIP[Run]", "The months on sale form one unbroken trail, with at most 3 price rises."],
@@ -1526,11 +1527,11 @@ export const HUB_FMT = {
   moneySaleStepped: ["SkiResort.Hub.MONEY_SALE_LINE[Stepped]", "Current {PRICE2} (+{PCT}) through {MONTH2} · {WORD}"],
   moneySaleSteppedFlat: ["SkiResort.Hub.MONEY_SALE_LINE[SteppedFlat]", "Current {PRICE2} through {MONTH2} · {WORD}"],
   moneySaleClosed: ["SkiResort.Hub.MONEY_SALE_LINE[Closed]", "Pass sales open in {MONTH} · {WORD}"],
-  /* {FULL} = priceFullWith(area tolerance) or passFullPrice(ticket) (Money), {PRICE} = the slider price (Money),
+  /* {FULL} = priceFullWith(area tolerance, worth of a day) or passFullPrice(ticket) (Money), {PRICE} = the slider price (Money),
    {PCT} = hubRules.fewerPct (Percentage, a multiple of 5), {N} = PASS_FULL_AT + PASS_SPAN, where demand reaches 0 (Integer) */
   moneyPriceTipAbove: ["SkiResort.Hub.MONEY_PRICE_TIP[Above]", "Above {FULL}, fewer guests choose a ski day."],
   /* {FULL} = the party price check's full-demand price (hubRules.partyPriceFullWith) */
-  moneyPriceTipOutings: ["SkiResort.Hub.MONEY_PRICE_TIP[Outings]", "Tourist groups on an outing put up with more: none turn away up to {FULL}."],
+  moneyPriceTipOutings: ["SkiResort.Hub.MONEY_PRICE_TIP[Outings]", "Tourist groups on an outing put up with more, up to {FULL}."],
   moneyPriceTipExample: ["SkiResort.Hub.MONEY_PRICE_TIP[Example]", "At {PRICE}, about {PCT} fewer guests ski than at {FULL}."],
   moneyPassTipAbove: ["SkiResort.Hub.MONEY_PASS_TIP[Above]", "Above {FULL}, fewer households buy a pass."],
   moneyPassTipExample: ["SkiResort.Hub.MONEY_PASS_TIP[Example]", "At {PRICE}, about {PCT} fewer households buy than at {FULL}."],
@@ -1539,6 +1540,8 @@ export const HUB_FMT = {
    (Money), {MONTH} / {MONTH2} = its first and last sale month */
   moneyRiseLine: ["SkiResort.Hub.MONEY_RISE_LINE", "Each price rise +{PCT}"],
   moneyPassNext: ["SkiResort.Hub.MONEY_PASS_NEXT", "Next season: early {PRICE}, on sale {MONTH} to {MONTH2}"],
+  /* {N} = the passes in force, {MAX} = the most the area sells at the price now (ResortLive.passLimit) */
+  moneySaleTipRoom: ["SkiResort.Hub.MONEY_SALE_TIP[Room]", "{N} of at most {MAX} passes sold: one full day's guests, fewer at a dear price."],
   moneySaleTipValueLeft: ["SkiResort.Hub.MONEY_SALE_TIP[ValueLeft]", "{PCT} of the winter is left. The less is left, the fewer households buy."],
   /* {FULL} = priceFullWith(the luxury tolerance 40) = 80 */
   buildTipLuxury: ["SkiResort.Hub.BUILD_TIP_LUXURY", "Luxury lodge. Ski days come in full numbers at any lift ticket price up to {FULL}."],

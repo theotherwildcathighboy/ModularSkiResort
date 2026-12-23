@@ -210,7 +210,7 @@ namespace SkiResortMod.Settings
                     "While at least one ski area has an open trail, this cut starts only below the temperature set here. -10 °C is the " +
                     "game's own rule. Hot weather still keeps tourists away as before. Default -30 °C (-22 °F)."
                 },
-                // "About 30% fewer at 100, 80% fewer at 200" = 1 - PriceFactor. 40 and 200 are SkiDayRules' price edge and SkiMoneyRules.TicketPriceMax
+                // "About 30% fewer at 100, 80% fewer at 200" = 1 - PriceFactor. 40 is SkiDayRules' price edge at a worth of 1
                 // (HubRulesTests H17 holds them). The gate (Welcome Sign working, an open run) and the household with no money are in the hub's ticket notes.
                 {
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.LiftTicketPrice)),
@@ -220,7 +220,8 @@ namespace SkiResortMod.Settings
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.LiftTicketPrice)),
                     "What each guest pays on arrival where a ski area has no price of its own. Above ¢40 fewer guests choose a ski " +
                     "day: about 30% fewer at ¢100, 80% fewer at ¢200. With a Chalet Lodge this starts at ¢60, with a Swanky Summit " +
-                    "or Grand Lodge at ¢80. 0 turns tickets off in these areas. Default 100."
+                    "or Grand Lodge at ¢80. From an attraction of 100 up, guests accept higher prices: twice as high at 200. 0 turns " +
+                    "tickets off in these areas. Default 100."
                 },
                 // Multipliers: SkiCatalog.LodgeDef.SpendMultiplier
                 {

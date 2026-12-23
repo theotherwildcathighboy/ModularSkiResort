@@ -371,7 +371,7 @@ namespace ResortBatch
             check(prices.Contains("return EditLesson(sign, edit == AreaEdit.Lesson, value);") && editLesson > 0 && prices.IndexOf("AreaEditCount++;", editLesson, StringComparison.Ordinal) > 0 &&
                   prices.Contains("own ? c.Own(price) : c.Default()"), w, "a lesson price edit is not stored, or a paused hub does not show it");
             check(prices.Contains("h = HashMix(h, (ulong)(uint)ap.LessonPrice);") && prices.Contains("h = HashMix(h, (ulong)(uint)ap.LessonDefault);"), w, "PriceRevision misses the lesson price or its default");
-            check(prices.Contains("ap.LessonDemand = SkiMoneyRules.LessonFactor(ap.LessonPrice, ap.LessonDefault);"), w, "the area's lesson demand is not the curve's");
+            check(prices.Contains("ap.LessonDemand = SkiMoneyRules.LessonFactor(ap.LessonPrice, SkiMoneyRules.LessonPrice(LessonMultiplier, judged));"), w, "the area's lesson demand is not the curve's");
             string hub = System.IO.File.ReadAllText("mod/SkiResortMod/Systems/SkiResortHubUISystem.cs");
             check(hub.Contains("Group, \"setAreaLesson\", OnSetAreaLesson") && hub.Contains("nameof(SkiLiftTicketSystem.AreaEdit.Lesson) });") &&
                   hub.Contains("part == 3 ? nameof(SkiLiftTicketSystem.AreaEdit.LessonDefault)") && hub.Contains("writer.Write(Fin(r.AreaLesson));") && hub.Contains("writer.Write(Fin(r.LessonDefault));"), w,
@@ -824,7 +824,7 @@ namespace ResortBatch
             check(SkiMoneyRules.LunchSpendOf(0, 3.0f, dt) == 0 && SkiMoneyRules.LunchSpendOf(30, 3.0f, 0) == 0 && SkiMoneyRules.LunchSpendOf(5, 1.0f, 5) == 0, w,
                   "no lunch part with the setting or tickets off, or a whole spend of 1");
             // the slider max at the top ticket stays far from int overflow in spends x per person
-            check(SkiMoneyRules.LodgeSpendOf(SkiMoneyRules.LodgeSpendMax, 1.75f, SkiMoneyRules.TicketPriceMax) == 495, w, "LodgeSpendOf(200, x1.75, 200) = 495");
+            check(SkiMoneyRules.LodgeSpendOf(SkiMoneyRules.LodgeSpendMax, 1.75f, 200) == 495, w, "LodgeSpendOf(200, x1.75, 200) = 495");
             check(SkiLunchRules.LunchWindowOpen(0) && SkiLunchRules.LunchWindowOpen(13 * 60 + 45) && !SkiLunchRules.LunchWindowOpen(13 * 60 + 46), w,
                   "the lunch window is open up to 13:45 (SkiLunchRules.LastStartMinute), closed from 13:46");
             // r52 (the r45 check read 28 hill lunches against 737 lodge spenders): the ticket dump splits the guests still owed at the
@@ -866,7 +866,7 @@ namespace ResortBatch
             check(SkiMoneyRules.LiftReducedShare == 0.25f, w, "LiftReducedShare " + SkiMoneyRules.LiftReducedShare);
             check(SkiMoneyRules.LiftClosedShare == 0.1f, w, "LiftClosedShare " + SkiMoneyRules.LiftClosedShare);
             check(SkiMoneyRules.TicketPriceDefault == 100, w, "TicketPriceDefault " + SkiMoneyRules.TicketPriceDefault + " (100 since post-release round 1; 80 before, 60 before that)");
-            check(SkiMoneyRules.TicketPriceMax == 200, w, "TicketPriceMax " + SkiMoneyRules.TicketPriceMax);
+            check(SkiMoneyRules.TicketPriceMax == 400 && SkiMoneyRules.TicketPriceMax == SkiDayRules.PriceMax, w, "TicketPriceMax " + SkiMoneyRules.TicketPriceMax);
             check(SkiMoneyRules.TicketPriceStep == 5, w, "TicketPriceStep " + SkiMoneyRules.TicketPriceStep);
             check(SkiMoneyRules.TicksPerDay == 262144, w, "TicksPerDay " + SkiMoneyRules.TicksPerDay);
             check((int)Billing.Full == 0 && (int)Billing.NoPower == 1 && (int)Billing.Unfinished == 2 &&
@@ -961,14 +961,14 @@ namespace ResortBatch
             check(SkiMoneyRules.ClampTicketPrice(0) == 0, w, "ClampTicketPrice(0)");
             check(SkiMoneyRules.ClampTicketPrice(40) == 40, w, "ClampTicketPrice(40)");
             check(SkiMoneyRules.ClampTicketPrice(200) == 200, w, "ClampTicketPrice(200)");
-            check(SkiMoneyRules.ClampTicketPrice(999) == 200, w, "ClampTicketPrice(999)");
+            check(SkiMoneyRules.ClampTicketPrice(999) == 400, w, "ClampTicketPrice(999)");
             // T240: the hub stepper's price snaps to the slider's step of 5 and clamps to 0-200
             check(SkiMoneyRules.SnapTicketPrice(-5) == 0, w, "SnapTicketPrice(-5)");
             check(SkiMoneyRules.SnapTicketPrice(2) == 0, w, "SnapTicketPrice(2)");
             check(SkiMoneyRules.SnapTicketPrice(3) == 5, w, "SnapTicketPrice(3)");
             check(SkiMoneyRules.SnapTicketPrice(105) == 105, w, "SnapTicketPrice(105)");
             check(SkiMoneyRules.SnapTicketPrice(198) == 200, w, "SnapTicketPrice(198)");
-            check(SkiMoneyRules.SnapTicketPrice(999) == 200, w, "SnapTicketPrice(999)");
+            check(SkiMoneyRules.SnapTicketPrice(999) == 400, w, "SnapTicketPrice(999)");
 
             // Four arguments. Here known = score present and not held (a running lift alone does not open the gate).
             GateCase(check, w, 0, 1f, true, 3, Gate.Off);

@@ -12,7 +12,7 @@
 // - Cost parity: once max(0, tier build cost - own construction cost), and monthly max(0, tier upkeep - own city-billed upkeep). A
 //   signature's upkeep is paid by its renters (BuildingUpkeepSystem.cs:175-226), so its city-billed upkeep is 0. No refund.
 // - Jobs: the tier's jobs (Workplace + sign-carried) less the building's own WorkplaceData jobs ride on the area's job carrier.
-// - Attraction: round(sqrt(V^2 + P^2)), V = vanilla's own value read on its update slice, P = the lodge share (PerLodge): the building
+// - Attraction: round(sqrt(V^2 + P^2)), V = vanilla's own value read on its update slice, P = the area's write (its attraction when the building carries it, else 0): the building
 //   keeps its own tourism (TourismSystem.cs:95-107 sums a^2). The area's lodge total does not grow with more lodges.
 // - Counted: linked to a live Welcome Sign (nearest within the tether) AND within SkiDayRules.SlopesideMaxM of a run or lift station of
 //   that area, re-checked every recompute, never sticky. Not a guest destination in v1.

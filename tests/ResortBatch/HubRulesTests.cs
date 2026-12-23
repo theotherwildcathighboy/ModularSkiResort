@@ -1725,8 +1725,8 @@ namespace ResortBatch
 
             // H17: the hub's price line computes the price factor in TS (hubRules.priceFactor). This is the C# half of the shared
             // literal table (mod/SkiResortUI/tools/test-hub-rules.js T10.1 holds the same rows). Two checks: the table, then the edge.
-            int[] priceIn = { 0, 5, 40, 45, 80, 100, 120, 150, 200, 260 };
-            double[] priceOut = { 1, 1, 1, 0.975, 0.8, 0.7, 0.6, 0.45, 0.2, 0.2 };
+            int[] priceIn = { 0, 5, 40, 45, 80, 100, 120, 150, 200, 220, 260 };
+            double[] priceOut = { 1, 1, 1, 0.975, 0.8, 0.7, 0.6, 0.45, 0.2, 0.1, 0 };
             bool priceOk = true;
             string priceFirst = "";
             for (int i = 0; i < priceIn.Length; i++)
@@ -1743,9 +1743,9 @@ namespace ResortBatch
             // price, and MONEY_PRICE_TIP[Curve] through PRICE_NO_EFFECT_MAX). Checks: the no-effect edge 240 - 200, the default (100, and the factor at 100
             // is 0.7: "70 % at 100"), the cap.
             Check(SkiDayRules.PriceFullAt - SkiDayRules.PriceSpan == 40 && SkiMoneyRules.TicketPriceDefault == 100 &&
-                  SkiDayRules.PriceMax == 200 && SkiMoneyRules.TicketPriceMax == 200 &&
+                  SkiDayRules.PriceMax == 400 && SkiMoneyRules.TicketPriceMax == 400 &&
                   SkiDayRules.PriceFactor(SkiMoneyRules.TicketPriceDefault, 0) == 0.7,
-                  w, "H17 price edge 40, default 100 (factor 0.7; was 80, before that 60), cap 200 (the Options texts say so)");
+                  w, "H17 price edge 40, default 100 (factor 0.7; was 80, before that 60), cap 400 (the Options texts say 100 and 200)");
 
             // H18: Season reads the live gun gates when known. Arguments (gating, runs,
             // open, anyGunRun, gunsLiveKnown, anyGunOn, topKnown, T, freezing 0, margin 2). Eight checks.
@@ -1909,7 +1909,7 @@ namespace ResortBatch
             // I6 H17 with tolerance (C# half). test-hub-rules.js holds the TS priceFactor rows.
             int[] tolPrice = { 80, 80, 80, 200, 250, 200, 0 };
             int[] tolTol = { 0, 20, 40, 40, 40, 0, 40 };
-            double[] tolOut = { 0.8, 0.9, 1.0, 0.4, 0.4, 0.2, 1.0 };
+            double[] tolOut = { 0.8, 0.9, 1.0, 0.4, 0.15, 0.2, 1.0 };
             bool tolOk = true;
             string tolFirst = "";
             for (int i = 0; i < tolPrice.Length; i++)

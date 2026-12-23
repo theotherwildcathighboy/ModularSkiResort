@@ -186,11 +186,11 @@
     gladeSetTreeLine: (treeLine) => { const g = get("glade"); if (g) set("glade", Object.assign({}, g, { treeLine: !!treeLine })); },
     // contract 56 (r3/sliders, DECISIONS 677): the season pass slider (C# SkiMoneyRules.ClampPassPrice: 20..2,000 step 20)
     setPassPrice: (n) => { const c = get("city"); if (c) set("city", Object.assign({}, c, { passPrice: Math.min(2000, Math.max(20, Math.round(n / 20) * 20)) })); },
-    setTicketPrice: (price) => { const c = get("city"); if (c) set("city", Object.assign({}, c, { ticketPrice: Math.min(200, Math.max(0, Math.round(price / 5) * 5)) })); },
+    setTicketPrice: (price) => { const c = get("city"); if (c) set("city", Object.assign({}, c, { ticketPrice: Math.min(400, Math.max(0, Math.round(price / 5) * 5)) })); },
     // contract 62 (T284): the area's own prices on its live row (C# sanitizes the plan; the mock keeps the run unbroken roughly). A locked
     // season keeps its plan in force; the next plan takes the edit.
     setAreaTicket: (sign, price) => editLive(sign, (l) => {
-      const areaTicket = Math.min(200, Math.max(0, Math.round(price / 5) * 5));
+      const areaTicket = Math.min(400, Math.max(0, Math.round(price / 5) * 5));
       return { areaTicket, ticketOwn: true, lessonDefault: Math.round(1.5 * areaTicket),
         areaLesson: l.lessonOwn && areaTicket > 0 ? Math.min(2 * Math.round(1.5 * areaTicket), l.areaLesson || 5) : Math.round(1.5 * areaTicket) };
     }),

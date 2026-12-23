@@ -66,14 +66,17 @@ namespace SkiResortMod.Systems
         // Inactive (Result.SchoolActive).
         // Destination pass (SkiPassRules): DestShare = the share of tourist parties on a pass at this area (its price tolerance prices the
         // fee), DestFee = what a person on one pays per counted day. The main thread fills both (BuildSlots).
-        // PriceTolerance = the area's best lodge's tolerance for the party price check (SkiDaySystem.PriceToleranceOf, as the ski days).
+        // PriceTolerance = the area's best lodge's tolerance for the party price check (SkiDaySystem.PriceToleranceOf, as the ski days),
+        // Worth = what a day there is worth (AreaPrice.Worth).
         // Per-area prices (SkiLiftTicketSystem.Prices.cs AreaPriceOf, filled by BuildSlots): Ticket = the area's day ticket (0 =
         // tickets off there), LessonPrice, LessonDemand = the lesson demand at it, SalePrice = its pass price now (0 = not on sale), PassDemand = the pass demand at it (value left),
         // AppliedPos = the area's last applied hourly sale window position this season (-1 none), OnDefault = the area's plan in force is the
         // Options default (it sells and honors pool passes).
         private struct TicketSlot
         {
-            public Entity Sign; public byte RunStateKnown; public int OpenRuns; public byte SchoolActive; public double DestShare; public int DestFee; public int PriceTolerance;
+            public Entity Sign; public byte RunStateKnown; public int OpenRuns; public byte SchoolActive; public double DestShare; public int DestFee; public int PriceTolerance; public double Worth;
+            public int Judged;       // the ticket the lodge spend follows (AreaPrice.Judged): a ticket beyond what a day is worth raises no spend
+            public int PassesLeft;   // how many passes the area can still sell (PassesLeftAt)
             public int Ticket, LessonPrice, SalePrice; public double PassDemand, AppliedPos, LessonDemand; public byte OnDefault;
         }
         // Booked = the income booked as Leisure fees (FeeLine) instead of added to PlayerMoney (tickets, passes, lessons, lodge
@@ -548,7 +551,7 @@ namespace SkiResortMod.Systems
             {
                 GuestArrival a = m_Arrivals[i];
                 int slot = SlotFor(a.Sign);
-                int price = m_Slots[slot].Ticket;
+                int price = m_Slots[slot].Judged;
                 int spendPerPerson = 0;
                 float multiplier = 0f;
                 bool owes = false;
@@ -602,6 +605,9 @@ namespace SkiResortMod.Systems
                 DestShare = DestShareAt(sign, ap),
                 DestFee = ap.DestFee,
                 PriceTolerance = m_SkiDay != null ? m_SkiDay.PriceToleranceOf(sign) : 0,
+                Worth = ap.Worth,
+                Judged = ap.Judged,
+                PassesLeft = PassesLeftAt(sign, ap),
                 Ticket = ap.R.Ticket,
                 LessonPrice = ap.LessonPrice,
                 LessonDemand = ap.LessonDemand,
@@ -645,7 +651,7 @@ namespace SkiResortMod.Systems
             bool open = AreaGateNow(sign, ap.R.Ticket, out _, out _, out _) == SkiMoneyRules.TicketGate.Open;
             bool onDest = ap.DestFee > 0 && SkiPassRules.OnDestPass(household.Index, household.Version, JobSeasonKeyNow(), DestShareAt(sign, ap));
             int tolerance = m_SkiDay != null ? m_SkiDay.PriceToleranceOf(sign) : 0;
-            return SkiOutingRules.TurnedAwayByPrice(open, onDest, ap.R.Ticket, tolerance, household.Index, household.Version, JobDayKeyNow());
+            return SkiOutingRules.TurnedAwayByPrice(open, onDest, ap.R.Ticket, tolerance, ap.Worth, household.Index, household.Version, JobDayKeyNow());
         }
 
         private void ScheduleJob()
@@ -740,7 +746,9 @@ namespace SkiResortMod.Systems
                 ledger.AddTickets(Ref(sign), r.Paid, r.Unpaid, r.Free, r.Income);
                 ledger.AddLodgeSpend(Ref(sign), r.Spends, r.SpendIncome); // all-zero = no change
                 if (!quiet)
-                    OweLunch(q, r.Spends, sign, m_Slots[q.Slot].Ticket);   // The guests who paid the arrival part owe the lunch
+                    OweLunch(q, r.Spends, sign, m_Slots[q.Slot].Judged);   // The guests who paid the arrival part owe the lunch
+                if (r.PassSold > 0)
+                    CountHeld(sign, r.PassSeason, r.PassSold);
                 ledger.AddPasses(Ref(sign), r.PassSold, r.PassIncome, r.PassHolders, r.PassSold > 0 ? r.PassSeason : SkiResortLedger.NoSeason);   // all-zero = no change
                 ledger.AddLessons(Ref(sign), r.Lessons, r.LessonIncome);   // all-zero = no change
                 // Destination pass: the fee is pass income of the month and its payers are guests on a pass. No season-sale fields (no
@@ -759,7 +767,7 @@ namespace SkiResortMod.Systems
                         int tol = m_Slots[q.Slot].PriceTolerance;
                         int areaTicket = m_Slots[q.Slot].Ticket;
                         Mod.Log.Info($"Tickets [turned away] first: ski area {SkiLog.Ent(sign)}: a tourist party of {q.People} walked away at the lift ticket {areaTicket} " +
-                                     $"(party price factor {SkiDayRules.PartyPriceFactor(areaTicket, tol):0.00}: 1 up to {SkiDayRules.PartyPriceFullAt - SkiDayRules.PriceSpan + tol}, " +
+                                     $"(party price factor {SkiDayRules.PartyPriceFactor(areaTicket, tol, m_Slots[q.Slot].Worth):0.00}, a day here is worth x{m_Slots[q.Slot].Worth:0.00}; " +
                                      "a stateless roll per party and day); no ticket, lesson or lodge spend");
                     }
                 }
@@ -972,7 +980,7 @@ namespace SkiResortMod.Systems
             if (fee <= 0 || PassShare <= 0)
                 return 0.0;
             int tolerance = m_SkiDay != null ? m_SkiDay.PriceToleranceOf(sign) : 0;
-            return SkiPassRules.DestShare(PassShare, ap.R.Plan.Early, ap.R.Ticket, SkiDayRules.PriceFactor(fee, tolerance));
+            return SkiPassRules.DestShare(PassShare, ap.R.Plan.Early, ap.Judged, SkiDayRules.PriceFactor(fee, tolerance, ap.Worth));
         }
 
         /// <summary>One standing as components on the main thread: SkiSeasonPass and SkiSeasonPassArea, added in one archetype move
@@ -1268,6 +1276,7 @@ namespace SkiResortMod.Systems
                 // Households decided earlier in THIS batch, with the deciding area. So a second arrival record of the same household
                 // in one drain does not wait for the components to exist, and a pass bought at one area is judged at the next one.
                 var decided = new NativeHashMap<Entity, Decided>(8, Allocator.Temp);
+                var soldHere = new NativeArray<int>(math.max(Slots.Length, 1), Allocator.Temp);   // passes sold in this batch, per slot (the pass limit)
                 for (int i = 0; i < Requests.Length; i++)
                 {
                     TicketRequest q = Requests[i];
@@ -1355,7 +1364,8 @@ namespace SkiResortMod.Systems
                                 standing = SkiMoneyRules.PassStanding.None;
                             // A household whose own buy hour has not come by the last hourly sale is left to that sale (it pays the
                             // ticket today, undecided). One whose hour has come and still has no standing is not in a sale pool: it decides here.
-                            if (standing == SkiMoneyRules.PassStanding.None && PassShare > 0 && passPrice > 0 &&
+                            // With no pass left at the area (the pass limit) nobody is asked: day tickets, as with the sale closed.
+                            if (standing == SkiMoneyRules.PassStanding.None && PassShare > 0 && passPrice > 0 && soldHere[q.Slot] < qs.PassesLeft &&
                                 SkiPassRules.HourCome(q.Household.Index, SeasonKey, qs.AppliedPos))
                             {
                                 SkiMoneyRules.PassSaleResult sale =
@@ -1366,6 +1376,7 @@ namespace SkiResortMod.Systems
                                     EconomyUtils.AddResources(Resource.Money, -passPrice, buffer);
                                     money -= passPrice;
                                     r.PassSold = 1;
+                                    soldHere[q.Slot]++;
                                     r.PassIncome = passPrice;
                                     r.PassSeason = SeasonKey;
                                     Book(ref r, passPrice, 1);
@@ -1419,7 +1430,7 @@ namespace SkiResortMod.Systems
                             // A game-sent party (a vanilla outing; the ski days already priced their own claims) checks the
                             // price on its own curve and may walk away: nothing is taken (no ticket, lesson or lodge spend). Destination-pass
                             // holders never get here (they paid above). At a factor of 1 there is no roll: the default price keeps today's numbers.
-                            if (SkiDayRules.PartyWalksAway(q.Outing != 0, onDest, price, ds.PriceTolerance, q.Household.Index, q.Household.Version, LessonDay))
+                            if (SkiDayRules.PartyWalksAway(q.Outing != 0, onDest, price, ds.PriceTolerance, ds.Worth, q.Household.Index, q.Household.Version, LessonDay))
                             {
                                 r.PriceTurned = people;
                                 Results[i] = r;
@@ -1452,6 +1463,7 @@ namespace SkiResortMod.Systems
                     Results[i] = r;
                 }
                 decided.Dispose();
+                soldHere.Dispose();
             }
 
             private bool SlotSchool(int slot) => Slots[slot].SchoolActive != 0;

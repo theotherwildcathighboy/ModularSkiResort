@@ -183,9 +183,9 @@ namespace SkiResortMod.Systems
         /// rule (SkiDayRules.PartyWalksAway for a game-sent party, outing = true) with the gate's inputs (SkiLiftTicketSystem.OutingWalksAway).
         /// A gate that charges nothing (tickets off, no efficiency, run state unknown, nothing open) turns nobody away: TicketJob books
         /// such an arrival Free before it reaches the price. The same household, area and day give the same answer as the gate later.</summary>
-        public static bool TurnedAwayByPrice(bool gateOpen, bool onDestPass, int ticketPrice, int tolerance, int householdIndex, int householdVersion,
-                                             int dayKey) =>
-            gateOpen && SkiDayRules.PartyWalksAway(true, onDestPass, ticketPrice, tolerance, householdIndex, householdVersion, dayKey);
+        public static bool TurnedAwayByPrice(bool gateOpen, bool onDestPass, int ticketPrice, int tolerance, double worth, int householdIndex,
+                                             int householdVersion, int dayKey) =>
+            gateOpen && SkiDayRules.PartyWalksAway(true, onDestPass, ticketPrice, tolerance, worth, householdIndex, householdVersion, dayKey);
 
         /// <summary>The outing intercept's first reasons, before any lift is looked at: the option off, then the price.</summary>
         public static OutingSkip FirstSkip(bool optionOn, bool priceTurned) =>

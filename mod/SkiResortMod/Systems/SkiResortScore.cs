@@ -221,7 +221,6 @@ namespace SkiResortMod.Systems
         {
             public int Attraction;
             public int AttractionFullEfficiency; // N >= 1 ? clamp(round(A_open), 0, 200) : 0 - "at full efficiency"
-            public int PerLodge; // round(A / sqrt(N)) - the value each active lodge carries
             public int ActiveLodges, InactiveLodges;
             public double LodgeBase, LodgeShare; // LodgeBase(N), mu
             public double RunsValue;
@@ -287,7 +286,7 @@ namespace SkiResortMod.Systems
             public bool Equals(Result o)
             {
                 return Attraction == o.Attraction && AttractionFullEfficiency == o.AttractionFullEfficiency &&
-                       PerLodge == o.PerLodge && ActiveLodges == o.ActiveLodges && InactiveLodges == o.InactiveLodges &&
+                       ActiveLodges == o.ActiveLodges && InactiveLodges == o.InactiveLodges &&
                        Same(LodgeBase, o.LodgeBase) && Same(LodgeShare, o.LodgeShare) && Same(RunsValue, o.RunsValue) &&
                        LiftsCounted == o.LiftsCounted && Same(LiftsValue, o.LiftsValue) && Same(LiftShare, o.LiftShare) &&
                        Variety == o.Variety && Same(VarietyMultiplier, o.VarietyMultiplier) &&
@@ -628,11 +627,10 @@ namespace SkiResortMod.Systems
                 if (full > MaxAttraction)
                     full = MaxAttraction;
                 r.AttractionFullEfficiency = RoundToEven(full);
-                r.PerLodge = RoundToEven(r.Attraction / Math.Sqrt(n));
             }
             else
             {
-                flags |= ScoreFlags.NoLodge; // A, full and PerLodge stay 0
+                flags |= ScoreFlags.NoLodge; // A and full stay 0
             }
 
             // Step 8: flags.
