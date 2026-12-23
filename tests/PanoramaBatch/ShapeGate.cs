@@ -76,10 +76,11 @@ namespace PanoramaBatch
             float3[] plain = Paint(none, out PanoramaState v), small = Paint(right, out PanoramaState v1), big = Paint(wrongly, out _);
             int Changed(float3[] a) => Enumerable.Range(0, a.Length).Count(i => math.cmax(math.abs(a[i] - plain[i])) > 10f);
             int few = Changed(small), many = Changed(big);
-            // a mast and three blades of a few px each: a tenth of the box of the painted height is plenty
-            float tall = PanoramaShapes.TurbineM * PanoramaRules.HeightShareOfScale * v1.V.Scale, room = 6f * 0.5f * tall * tall;
+            // a mast and three blades: half the square of the painted height is plenty. In a far view they are lines at their least width,
+            // 2.5 heights long together and about 3 px wide with their soft edges.
+            float tall = PanoramaShapes.TurbineM * PanoramaRules.HeightShareOfScale * v1.V.Scale, room = 6f * math.max(0.5f * tall * tall, 7.5f * tall);
             info($"{W} six turbines change {few} px (at most {room:0}); taken for houses they change {many} px");
-            check(few > 30 && few <= room, W, $"turbines are small slim shapes beside the houses ({few} px, at most {room:0})");
+            check(few > 30 && few <= room && few * 5 < many, W, $"turbines are small slim shapes beside the houses ({few} px, at most {room:0})");
             check(many > room, W, $"the size check catches a turbine painted as a house ({many} px)");
             Prepared prep = Prepared.Of(right);
             int diff = Parity.Compare(prep, right, v.AzDeg, 320, 320, out int maxDiff, out string where);
