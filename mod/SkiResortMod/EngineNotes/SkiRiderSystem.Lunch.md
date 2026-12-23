@@ -66,7 +66,7 @@ and the lift day (`SkiRiderSystem.Day.cs`).
 ## Memory and log
 
 - A save made during a walk to lunch loads as a walk to the line the guest came from. The mark of the carrier names the lift base. The guest
-  turns back to the line (or joins it at once without a route) and is asked for lunch again there.
+  turns back to the line and is asked for lunch again there. Without a known route where it stands, it joins the line at once.
 - Memory only: a load adopts a rider on a lunch seat with its lunch over (`AdoptLunch`). Empty seats are adopted too (no new seat per load).
 - No log line inside a decision or an end (they run inside timed sections). The hourly `Riders [day]` line carries the lunch phrase. An
   exception logs one `!!!` line and turns the lunch break off for the load. A lodge removed with lunchers on its seat gives one `Riders

@@ -46,8 +46,13 @@ Pure rules: `BootWalkRules.cs`. The custody side is `SkiRiderSystem.BootWalk.cs`
 
 - To the line: `WalkIntoLine` (`TakeIntoLine`), else released at the base. Home: hidden at the door until `HomeAt`, then `WalkHomeDone` (the
   release at the lodge). The target station or lodge gone: released (at the lodge, else the nearest lane).
+- A start that fails after the handover releases the guest at the lift base (`ReleaseHanded`) and answers `Lost`. The caller is then done
+  with it.
 - To lunch: the path of a walk home. At the door `LunchWalkDone` takes the guest at once, so nobody waits hidden on the carrier. It also takes
   the guest when the lodge or the lift base is gone. Delete all releases it at the lift base.
 - Load: a kind-6 carrier whose rider stands (Standing: skiers squat or glide) and whose `m_Host` is no run is a walker (`AdoptWalker`). With
-  `m_Host` a known base, it goes to its line (the walk resumes from the nearest route point). Otherwise it goes home (released at the lodge
+  `m_Host` a known base, it goes to its line. The walk resumes along the route it stands
+  on (`ResumeLeg`, within `ResumeWithinM`): the route of its own lodge, else that of a lunch lodge of this lift. On none it joins the line at
+  once, because the way to a route farther off is not checked for buildings. The lunch lodges may not be known yet right after a load.
+  Otherwise it goes home (released at the lodge
   now).

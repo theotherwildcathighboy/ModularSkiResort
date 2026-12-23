@@ -75,7 +75,7 @@
     <Compile Include="..\..\mod\SkiResortMod\Systems\BaseAreaRules.cs" Link="BaseAreaRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\BaseLinkRules.cs" Link="BaseLinkRules.cs" />
     <Compile Include="LunchTests.cs" />
-    <!-- The visible walk to lunch: the gate, the door, the held seats, a full lunch hour (LK-1..LK-5). -->
+    <!-- The visible walk to lunch: the gate, the door, the held seats, a full lunch hour (LK-1..LK-7). -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\LunchWalkRules.cs" Link="LunchWalkRules.cs" />
     <Compile Include="LunchWalkTests.cs" />
     <!-- r12: a day of lunch decisions over many skiers and seeds, the old rule against the lead rule (LT-1..LT-4). -->

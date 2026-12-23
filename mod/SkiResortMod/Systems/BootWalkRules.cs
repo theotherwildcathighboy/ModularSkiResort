@@ -294,8 +294,9 @@ namespace SkiResortMod.Systems
     /// walkable.</summary>
     public enum WalkRoute : byte { Straight = 0, Detour = 1, Blocked = 2, TooLong = 3, NoDoor = 4, Crossing = 5 }
 
-    /// <summary>Why a walk start was refused (the old hidden walk runs instead).</summary>
-    public enum WalkRefuse : byte { None = 0, Cap = 1, PassCap = 2, Far = 3, NoRoute = 4, Timing = 5, Off = 6 }
+    /// <summary>Why a walk start was refused (the old hidden walk runs instead).
+    /// Lost: the start failed after the guest had left the rider table. It was released, so the caller is done with it.</summary>
+    public enum WalkRefuse : byte { None = 0, Cap = 1, PassCap = 2, Far = 3, NoRoute = 4, Timing = 5, Off = 6, Lost = 7 }
 
     /// <summary>Where a boot walk goes: to a lift's line, home to the lodge door, or to the door of the lunch lodge.</summary>
     public enum BootWalkGoal : byte { ToLine = 1, Home = 2, Lunch = 3 }
@@ -788,6 +789,28 @@ namespace SkiResortMod.Systems
             float l2 = math.lengthsq(ab);
             float t = l2 > 1e-9f ? math.saturate(math.dot(p - a, ab) / l2) : 0f;
             return math.distance(p, a + ab * t);
+        }
+
+        /// <summary>A walker from a save goes on along a route only this close to it (m): the lanes lie up to 1.4 m aside. The way from farther
+        /// off to the route is not checked for buildings.</summary>
+        public const float ResumeWithinM = 3f;
+
+        /// <summary>Where a walker from a save at <paramref name="p"/> goes on along a lodge -> line route: the index of the next route point
+        /// (<paramref name="count"/> = the line's tail), from the leg nearest it. -1 when it does not stand on this route.</summary>
+        public static int ResumeLeg(float2[] pts, int count, float2 tail, float2 p)
+        {
+            int leg = -1;
+            float best = ResumeWithinM;
+            for (int i = 1; i <= count; i++)
+            {
+                float d = DistanceToSegment(p, pts[i - 1], i < count ? pts[i] : tail);
+                if (d < best)
+                {
+                    best = d;
+                    leg = i;
+                }
+            }
+            return leg;
         }
 
         /// <summary>The plan distance from a point to the path (the camera cull).</summary>

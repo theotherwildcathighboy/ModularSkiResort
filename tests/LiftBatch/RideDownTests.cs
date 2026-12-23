@@ -4,6 +4,7 @@
 // - RD-5  the boarding place: the mirror of the base's load point; the lines stand clear of the shipped top halls
 // - RD-6  a day in a model: every stop, a load in the middle and a top nobody serves end every rider's custody
 // - RD-7  a line left at a top when its own lift goes, who leaves a blocked cabin, custody switched off
+// - RD-8  two lifts with one top station: only the lift whose line stands there boards it
 // - RD-SRC the wiring of the custody core, the movers and the graph
 
 using System;
@@ -29,6 +30,7 @@ namespace LiftBatch
             Place(check);
             Model(check);
             Review(check);
+            SharedTop(check);
             Sources(check);
         }
 
@@ -348,6 +350,19 @@ namespace LiftBatch
                   Body(down, "private void CountDown(").Contains("m_DownCabins.Add(r.Vehicle);") && Body(day, "private void CountCarrierRiders()").Contains("m_DownCabins.Clear();"), W,
                   "a carrier near a base asks a set, never the whole table");
             check(Order(Body(core, "private bool BoardFrom("), "r.Vehicle == line.Entity", "if (r.Down)", "lineSeen++;"), W, "nobody who waits for the ride down is seated going up");
+        }
+
+        private static void SharedTop(Func<bool, string, string, bool> check)
+        {
+            const string W = "down/RD-8";
+            string down = Read("SkiRiderSystem.Down.cs");
+            check(down.Contains("private bool BringsDown(in RideLoop loop) => m_TopLoop.TryGetValue(loop.Top, out int l) && m_Loops[l].Base == loop.Base;"), W,
+                  "a lift brings the riders of its top down only when that line is its own");
+            check(Body(down, "private bool TopLineOf(").Contains("&& BringsDown(loop) &&"), W, "the other lift at the same top does not board the line (it would go to the wrong base)");
+            check(down.Contains("            BringsDown(loop) && (loop.Shuttle || loop.TopLoadKnown)") && Body(down, "private bool RideDown(").Contains("!BringsDown(loop)"), W,
+                  "its own guests are not kept in the cabins of a blocked top and do not join that line");
+            check(Regex.Matches(down, @"m_TopLoop\.ContainsKey\(loop\.Top\)").Count == 1, W, "the station alone is asked only where the tops are mapped");
+            check(RideDownRules.StopOf(true, true, false, false, false, false, false) == DownStop.NoLift, W, "a lift that is not the mapped one never carries down");
         }
 
         // ================================================================ the wiring

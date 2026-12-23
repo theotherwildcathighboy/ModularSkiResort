@@ -2,7 +2,7 @@
 // boot route (BootWalkRules) from the corral to the lodge door and sits down there. Gate decides the start, AtDoor the end, LunchWalkBook
 // holds the walkers' seats and counts the walks for the log. Any refusal is the hidden walk: the same lunch, not drawn.
 // Users: SkiRiderSystem.LunchWalk.cs (custody), SkiCarrierSystem.BootWalk.cs (the walk).
-// Pure file: System only. Host tests: tests/LiftBatch LunchWalkTests (LK-1..LK-5).
+// Pure file: System only. Host tests: tests/LiftBatch LunchWalkTests (LK-1..LK-7).
 
 using System;
 using System.Collections.Generic;

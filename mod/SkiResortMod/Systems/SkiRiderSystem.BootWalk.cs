@@ -35,7 +35,7 @@ namespace SkiResortMod.Systems
         /// <summary>SkiCarrierSystem's walk start: hands the rider (in the table, on its line anchor) to a new walk carrier. Home = from the
         /// corral to the lodge door, waiting there until <paramref name="arriveAt"/>; Lunch = the same way to the lunch lodge, no wait. The walk aims to end at <paramref name="arriveAt"/>
         /// (slower when the path came out short) and is refused when it would end after <paramref name="latest"/>. None when the rider left
-        /// the table onto the carrier, else why it did not.</summary>
+        /// the table onto the carrier, else why it did not. Lost: it left the table and was released, the caller is done with it.</summary>
         internal delegate WalkRefuse BootWalkStartFn(Entity creature, Entity lodge, Entity baseStation, BootWalkGoal goal, float lane, uint arriveAt,
                                                      uint latest);
 
@@ -287,7 +287,10 @@ namespace SkiResortMod.Systems
                 Base = r.Host, Lodge = r.Lodge, Citizen = r.Citizen, Deadline = r.Deadline, Day = r.Day, Outing = r.Outing, Walk = true, NoLunchAsk = r.WalkNoLunchAsk,
             };
             Entity body = r.Body;
-            if (start(body, r.WalkLodge, r.Host, BootWalkGoal.ToLine, r.WalkLane, r.ReadyAt, r.WalkLatest) != WalkRefuse.None)
+            WalkRefuse refuse = start(body, r.WalkLodge, r.Host, BootWalkGoal.ToLine, r.WalkLane, r.ReadyAt, r.WalkLatest);
+            if (refuse == WalkRefuse.Lost)
+                return true;
+            if (refuse != WalkRefuse.None)
             {
                 m_WalkRefused++;   // a cap, the camera, the route: the hidden walk goes on
                 return false;
@@ -322,7 +325,10 @@ namespace SkiResortMod.Systems
             };
             Entity body = r.Body, host = r.Host;
             float lane = BootWalkRules.LaneOf(PartyIndexOf(body), math.hash(new int2(body.Index, body.Version)));
-            if (start(body, r.Lodge, host, BootWalkGoal.Home, lane, r.ReadyAt, BootWalkRules.LatestFrame(now, hidden)) != WalkRefuse.None)
+            WalkRefuse refuse = start(body, r.Lodge, host, BootWalkGoal.Home, lane, r.ReadyAt, BootWalkRules.LatestFrame(now, hidden));
+            if (refuse == WalkRefuse.Lost)
+                return true;
+            if (refuse != WalkRefuse.None)
             {
                 m_HomeStartRefused++;   // the carrier side's caps, camera or late path (its own counters say which)
                 return false;

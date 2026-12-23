@@ -35,7 +35,8 @@ namespace SkiResortMod.Systems
 
         /// <summary>A guest in the line of <paramref name="baseStation"/> walks to its lunch at <paramref name="lodge"/> in sight, side by
         /// side with its family (the party's lanes). <paramref name="standing"/>: it stood in the line before (a member hidden past the drawn
-        /// slots keeps the hidden walk); an arrival is shown. False: nothing changed, the caller seats it with the hidden walk.</summary>
+        /// slots keeps the hidden walk); an arrival is shown. False: nothing changed, the caller seats it with the hidden walk.
+        /// True: the guest left the table.</summary>
         private bool WalkToLunch(Rider r, Entity lodge, Entity baseStation, uint now, uint walk, uint end, bool standing)
         {
             m_LunchWalks.Ask();
@@ -62,7 +63,7 @@ namespace SkiResortMod.Systems
             if (refuse != WalkRefuse.None)
             {
                 m_LunchWalks.Refuse(refuse);
-                return false;
+                return refuse == WalkRefuse.Lost;   // Lost: the guest is no longer ours, nobody is left to seat
             }
             m_OnCarrier[body] = day;
             m_LunchWalks.Start(body, day.Citizen, lodge);
@@ -73,6 +74,16 @@ namespace SkiResortMod.Systems
             if (unseen)
                 ShowWalker(body);
             return true;
+        }
+
+        /// <summary>The lodges a guest from this lift base may walk to for lunch: a walk in a save names only the lift base. Empty until the
+        /// lodge list of the load is known. Main thread.</summary>
+        internal void CopyLunchLodgesOf(Entity baseStation, List<Entity> into)
+        {
+            RefreshLunchLinks(m_Simulation.frameIndex);
+            if (m_LunchLinks.TryGetValue(baseStation, out List<LunchLinkTo> links))
+                foreach (LunchLinkTo k in links)
+                    into.Add(k.Lodge);
         }
 
         /// <summary>The walk carrier's walk to lunch is over: at the door, or the lodge or the lift base is gone. The guest sits down

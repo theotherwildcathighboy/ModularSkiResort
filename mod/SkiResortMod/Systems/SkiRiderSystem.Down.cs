@@ -107,6 +107,10 @@ namespace SkiResortMod.Systems
             return true;
         }
 
+        /// <summary>This lift takes the riders of its top station down. Of two lifts with one top, only the one MapTops chose: the line there
+        /// is that lift's. The guests of the other one keep the hidden trip, and a blocked top puts them off at their base.</summary>
+        private bool BringsDown(in RideLoop loop) => m_TopLoop.TryGetValue(loop.Top, out int l) && m_Loops[l].Base == loop.Base;
+
         // ================================================================ joining the top line
 
         /// <summary>What stops the lift of this rider or loop now (RideDownRules.StopOf).</summary>
@@ -124,13 +128,13 @@ namespace SkiResortMod.Systems
         /// <summary>The lift brings riders down now: its top block leaves those who can ride down in their cabins (they ride up and back
         /// down).</summary>
         private bool RidesDown(in RideLoop loop) =>
-            m_TopLoop.ContainsKey(loop.Top) && (loop.Shuttle || loop.TopLoadKnown) && DownStopOf(loop.Base, loop.Top) == DownStop.None;
+            BringsDown(loop) && (loop.Shuttle || loop.TopLoadKnown) && DownStopOf(loop.Base, loop.Top) == DownStop.None;
 
         /// <summary>A day rider at the top that no ski carrier took goes into the top line (RideDownRules.Rides). False: the caller goes on
         /// with the hidden trip (DayAtTop).</summary>
         private bool RideDown(in RideLoop loop, Rider r, TopExit exit)
         {
-            if (!r.Day || !m_TopLoop.TryGetValue(loop.Top, out int l) || m_Loops[l].Base != loop.Base)
+            if (!r.Day || !BringsDown(loop))
                 return false;
             bool openWay = m_TopOpen.Contains(loop.Base) && !SeasonClosedAt(loop);
             if (!RideDownRules.Rides(RideDownRules.Carries(KindOf(loop)), loop.Shuttle || loop.TopLoadKnown, DownStopOf(loop.Base, loop.Top),
@@ -155,11 +159,12 @@ namespace SkiResortMod.Systems
 
         // ================================================================ boarding (Proximity)
 
-        /// <summary>The line at this loop's top when somebody stands in it.</summary>
+        /// <summary>The line at this loop's top when somebody stands in it and this loop brings it down (BringsDown): another lift's cabin at
+        /// the same station would take these riders to the wrong base.</summary>
         private bool TopLineOf(in RideLoop loop, out Anchor line)
         {
             line = null;
-            return m_TopLoop.Count > 0 && loop.Top != Entity.Null && m_TopLoop.ContainsKey(loop.Top) && m_LineAnchors.TryGetValue(loop.Top, out line) &&
+            return m_TopLoop.Count > 0 && loop.Top != Entity.Null && BringsDown(loop) && m_LineAnchors.TryGetValue(loop.Top, out line) &&
                    LoadOf(line.Entity) > 0;
         }
 
