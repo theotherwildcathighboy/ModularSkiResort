@@ -586,7 +586,7 @@ namespace SkiResortMod.Systems
             foreach (StationGround g in m_ApronGrounds)
                 if (TrailRules.Hits(runout, g.Center, g.Radius + StationBank.BankReachM, out _))
                     near.Add(g);
-            Func<float2, float> banks = StationGroundRules.Clip(near.ToArray(), at => m_Trails.HeightsAt(at, false));
+            Func<float2, float> banks = StationGroundRules.Clip(near.ToArray(), runout, at => m_Trails.HeightsAt(at, false));
             Func<float2, float> clipAt = clip.Count == 0 ? banks : banks == null ? (Func<float2, float>)clip.Distance : q => math.min(clip.Distance(q), banks(q));
             w.Build = new PendingBuild
             {

@@ -1,11 +1,7 @@
-// The snowcat's work at lift stations (StationGroundRules).
-//   TB-SG1 the ground: a turned rectangle from the station's axis; the hall is inside, beside it is not (the old 14 m ring took both)
-//   TB-SG2 the hole: a ribbon over a station draws nothing on its solid ground and draws right beside it
-//   TB-SG3 the link: a top takes a passing trail within the glide with room below; a base takes a downhill end within reach or a run-out;
-//          a cat track either end beside a station; nothing else links
-//   TB-SG4 the patch: from under the trail past the station, wide enough to wrap it; a trail that holds the station needs none
-//   TB-SG6 the bank: nothing draws on a leveled pad's steep bank beside a station; the pad and the ground beyond stay groomed
-//   TB-SG5 the grade and the obstacle: a steep way is not groomed; a building across the way cuts the patch
+// The snowcat at lift stations (StationGroundRules): TB-SG1 the turned ground; TB-SG2 the hole; TB-SG3 the riders' link (a top: a
+// passing trail with room below; a base: a downhill end or a run-out; a cat track: either end); TB-SG4 the patch wraps the station;
+// TB-SG5 a steep way gets none, a building cuts it; TB-SG6 nothing on a pad's bank; TB-SG7 a 45 degree trail keeps its snow, and
+// the bank beside a 25 degree trail stays bare.
 
 using SkiResortMod.Systems;
 using Unity.Mathematics;
@@ -67,7 +63,7 @@ namespace TrailBatch
             };
             StationGround st = StationGroundRules.Of(0, true, float2.zero, 932f, new float2(0f, 1f));
             RibbonPlan bank = TrailRibbonRules.Lay(over, _ => BaSeg(), null, 7u, true, default(SlideLook), default, default,
-                                                   clip: StationGroundRules.Clip(new[] { st }, pad));
+                                                   clip: StationGroundRules.Clip(new[] { st }, over, pad));
             bool bare = true;
             for (float z = -12f; z <= 12f; z += 1f)
                 for (float x = 16.5f; x <= 19.5f; x += 0.5f)
@@ -75,6 +71,23 @@ namespace TrailBatch
             Check(bare, w, "TB-SG6 no snow on the bank");
             Check(BaCovered(new float2(8f, 0f), bank) && BaCovered(new float2(-12f, 0f), bank) && BaCovered(new float2(0f, 60f), bank)
                   && BaCovered(new float2(19f, 60f), bank), w, "TB-SG6 the pad and the trail away from the station stay groomed");
+
+            System.Func<float2[], float[]> Face(float grade, float bankM) => pts =>
+            {
+                var y = new float[pts.Length];
+                for (int i = 0; i < y.Length; i++)
+                    y[i] = 932f - grade * pts[i].y - bankM * math.saturate((pts[i].x - 16f) / 6f);
+                return y;
+            };
+            StationGround head = StationGroundRules.Of(0, false, float2.zero, 932f, new float2(0f, 1f));
+            TrailShape black = TrailRules.Line(new float2(0f, 11f), new float2(0f, 120f), 40f);
+            RibbonPlan steep = TrailRibbonRules.Lay(black, _ => BaSeg(), null, 7u, true, default(SlideLook), default, default,
+                                                    clip: StationGroundRules.Clip(new[] { head }, black, Face(1f, 0f)));
+            Check(BaCovered(new float2(0f, 16f), steep) && BaCovered(new float2(8f, 24f), steep), w, "TB-SG7 a steep trail keeps its snow");
+            RibbonPlan beside = TrailRibbonRules.Lay(over, _ => BaSeg(), null, 7u, true, default(SlideLook), default, default,
+                                                     clip: StationGroundRules.Clip(new[] { st }, over, Face(0.466f, 6f)));
+            Check(!BaCovered(new float2(18f, 0f), beside) && !BaCovered(new float2(18f, 8f), beside) && BaCovered(new float2(-12f, 0f), beside), w,
+                  "TB-SG7 the bank beside a 25 degree trail stays bare");
 
             var flat = new float[patch.Count];
             var cliff = new float[patch.Count];

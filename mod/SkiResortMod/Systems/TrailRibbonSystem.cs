@@ -699,7 +699,7 @@ namespace SkiResortMod.Systems
             }
             float3[] keep = noRibbon ? Array.Empty<float3>() : KeepClear(e);
             // GroundsAt(shape) above filled m_Near
-            Func<float2, float> stations = noRibbon ? null : StationGroundRules.Clip(m_Near.ToArray(), at => m_Trails.HeightsAt(at, false));
+            Func<float2, float> stations = noRibbon ? null : StationGroundRules.Clip(m_Near.ToArray(), shape, at => m_Trails.HeightsAt(at, false));
             m_SigScratch.Clear();
             TrailRibbonRules.SignaturePoints(noRibbon && look.Shape != null ? look.Shape : shape, m_SigScratch);
             float2[] sig = m_SigScratch.ToArray();
