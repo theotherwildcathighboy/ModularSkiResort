@@ -3,8 +3,8 @@
 ## Rows and totals
 
 The rows are the census rows whose `sign` is the shown area (Entity.Null is Not linked), in C#'s order. Each row is a `LiftLine2`
-(LiftTable.tsx). Two always-shown totals follow. "Capacity, running lifts" is the sum of the capacities that the rows show
-(`hubRules.liftsCapacitySum`). Each lift's geometry facts (`hubRules.liftFactsOf` over problems$) go into its tooltip.
+(LiftTable.tsx). One total follows. "Capacity, running lifts" is the sum of the lifts that take riders now
+(C# `HubRules.RunningCapacity`). It reads "–" while no lift runs. The rated sum of every complete lift is in its tooltip. Each lift's geometry facts (`hubRules.liftFactsOf` over problems$) go into its tooltip.
 
 A row click sets focused$ and sends `focusLift`. While a section is missing, C# flies the camera to the gap. The pen sends
 `rename(row.entity, text)`, and C# renames the base station, else the top station.

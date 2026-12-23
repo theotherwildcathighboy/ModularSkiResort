@@ -2418,7 +2418,7 @@ namespace SkiResortMod.Systems
                 Part(m_RunPartTicks, RunPartRows, ref tp);
                 int hazard = 0, hazardUntil = -1, hazardLevel = -1;   // a trail only; a run area carries no hazard
                 if (trailKind > 0 && SkiHazardSystem.Current != null)
-                    hazard = (int)SkiHazardSystem.Current.TrailHub(row.Entity, m_Simulation.frameIndex, SkiResortDayRules.MinuteOf(m_TimeSystem.normalizedTime),
+                    hazard = (int)SkiHazardSystem.Current.TrailHub(row.Entity, m_Simulation.frameIndex, SkiDayRules.HourOf(m_TimeSystem.normalizedTime) * 60.0,
                         out hazardUntil, out hazardLevel);
                 if (bound && hazard == (int)HazardReason.Danger)
                     m_Work[resort].HazardClosed++;
@@ -2724,12 +2724,13 @@ namespace SkiResortMod.Systems
                     if (!takesRiders)
                         work.LiftsClosed++;
                     longLine = LongLineOf(baseStation, typeDef, state, takesRiders, capacity, out lineN);
-                    // a lift the player closed, a storm hold, debris or a blocked top adds no capacity and shows none, so the
-                    // area total is the rows' own sum of the lifts that carry (the night keeps it: HubRules.LiftCapacityNow)
+                    // a lift the player closed, a storm hold, debris or a blocked top shows no capacity (the night keeps it on
+                    // the row: HubRules.LiftCapacityNow). The area total is "Capacity, running lifts": only the lifts that take riders now
                     capacity = HubRules.LiftCapacityNow(capacity, why);
-                    if (capacity >= 0f)
+                    float running = HubRules.RunningCapacity(capacity, takesRiders);
+                    if (running >= 0f)
                     {
-                        work.Capacity += capacity;
+                        work.Capacity += running;
                         work.AnyCapacity = true;
                     }
                 }

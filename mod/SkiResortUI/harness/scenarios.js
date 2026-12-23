@@ -442,9 +442,9 @@
   const cn = (name) => ({ __Type: "names.CustomName", name });
   const liftRiders = { ready: true, sign: SIGN, open: NULL, more: 334,
     lifts: [
-      { entity: E(301), chair: 38, line: 300, held: 3, way: 12, skiing: 152, wait: 3, closed: false, service: 0, shared: 2, topEnd: 1, closedWhy: 0, feed: 0 },
-      { entity: E(302), chair: 6, line: 0, held: 0, way: 0, skiing: 9, wait: 0, closed: true, service: 1, shared: 1, topEnd: 2, closedWhy: 0, feed: 0 },
-      { entity: E(303), chair: 0, line: 0, held: 0, way: 0, skiing: 0, wait: 0, closed: false, service: 0, shared: 1, topEnd: 3, closedWhy: 0, feed: 0 },
+      { entity: E(301), chair: 38, line: 300, held: 3, way: 12, skiing: 152, wait: 3, closed: false, service: 0, shared: 2, topEnd: 1, closedWhy: 0, opensMin: -1, feed: 0 },
+      { entity: E(302), chair: 6, line: 0, held: 0, way: 0, skiing: 9, wait: 0, closed: true, service: 1, shared: 1, topEnd: 2, closedWhy: 0, opensMin: -1, feed: 0 },
+      { entity: E(303), chair: 0, line: 0, held: 0, way: 0, skiing: 0, wait: 0, closed: false, service: 0, shared: 1, topEnd: 3, closedWhy: 0, opensMin: -1, feed: 0 },
     ],
     riders: [
       { entity: E(901), name: cn("Maximiliana Oberhollenzer-Featherstonehaugh"), state: 1, level: 1, flags: 0 },
@@ -486,7 +486,7 @@
   // contract 113: grooming sheds and pump houses. No area has one in the base; the "shed and pump house" scenarios below do.
   const operations = { needed: true, notice: false, startMonth: 9, open: true, gunSeason: true, groomerBuy: 45000, groomerSell: 22500, groomerUpkeep: 750,
     pumpBuy: 40000, pumpSell: 20000, pumpUpkeep: 1000, canBuyGroomer: true, canBuyPump: true, areas: [] };
-  const base = { hubOpen: false, contract: 116, operations, skiDay, residentSkiers, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
+  const base = { hubOpen: false, contract: 117, operations, skiDay, residentSkiers, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
     resorts: [], resortLive: [], selectedResort: NULL, runs: [], runLive: [], lifts: [], problems: [], city, pisteMap: true, follow: 0, history: [],
     liftLine: { available: true, active: false, state: "PickBase", type: "" }, quickRuns, lodgeParking, lodgeSeats, buildings,
     joinRefused: { trail: { index: 0, version: 0 }, partly: false, why: "", shortM: 0 },
@@ -1290,6 +1290,7 @@
     S["Ash Flat, no tool on (runs, lifts, problems), r122 night closed, a lift without power"] = Object.assign(
       liftWhy({ service: 2, closedWhy: 7, chair: 0, skiing: 0, line: 0, held: 0, way: 0 }, { closed: false, service: 0, chair: 0, skiing: 0 }, {}), {
         lifts: [Object.assign({}, lifts[0], { lastRideMin: 1260 }), lifts[1], lifts[2]],
+        resorts: pick.resorts.map((r, i) => (i ? r : Object.assign({}, r, { capacityPerHour: -1 }))),   // no lift runs: the total reads the dash
         resortLive: [Object.assign({}, live, { liftsClosed: 2 }), live2],
         skiDay: { ready: true, areas: [Object.assign({}, dayAsh, { verticalM: 2483000 / 3.4 }), dayEmpty(SIGN2)] } });
     // the same night at 06:30 before any ride: "Opens 09:00" on the row, Today's clock row "Lifts open 09:00"
@@ -1302,7 +1303,7 @@
       S["Ash Flat, no tool on (runs, lifts, problems), r122 night closed, a lift without power"], {
         resortLive: [Object.assign({}, live, { outOfHours: true, summer: true, seasonHint: 4, lodgeSeason: 5, runsOpen: 0, liftsClosed: 3 }), live2],
         runLive: runLive.map((r) => Object.assign({}, r, { openState: r.openState === -1 ? -1 : 0, openFactor: 0, snowPct: 100, snowGap: 0, snowEstimated: false })) });
-    S["Ash Flat, no tool on (runs, lifts, problems), lift closing control"] = liftWhy({ service: 1, closedWhy: 5 }, { service: 2, closedWhy: 4 }, {});
+    S["Ash Flat, no tool on (runs, lifts, problems), lift closing control"] = liftWhy({ service: 1, closedWhy: 5, opensMin: 780 }, { service: 2, closedWhy: 4 }, {});
     // R279 the evening of an area with lit and unlit trails: the unlit ones and the lift that serves only them are closed, the rest runs
     S["Ash Flat, no tool on (runs, lifts, problems), after sunset, some trails lit"] = Object.assign(liftWhy({ service: 2, closedWhy: 8, chair: 0, skiing: 0 }, {}, {}),
       { resortLive: [Object.assign({}, live, { dark: true, liftsClosed: 2 }), live2] });

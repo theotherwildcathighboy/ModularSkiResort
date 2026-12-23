@@ -2982,8 +2982,8 @@ export function todayClock(lifts: readonly LiftRow[], state: TodayLifts, running
   return state.kind === "night" ? { kind: "open", min: LIFTS_OPEN_MIN } : null;
 }
 
-/** The Lifts view's "Capacity, all lifts": the sum of the capacities its rows show (LiftRow.capacityPerHour >= 0: a lift that
- *  carries; "–" rows add nothing), so the total is always the rows' own sum. -1 when no row shows one. */
+/** The sum of the capacities the rows hold (LiftRow.capacityPerHour >= 0: a lift that carries, or one closed for the night; "–" rows add
+ *  nothing). -1 when no row holds one. The fallback of areaCapacityShown. */
 export function liftsCapacitySum(lifts: readonly LiftRow[]): number {
   let sum = 0, any = false;
   for (const l of lifts) {
@@ -3207,8 +3207,8 @@ export function seasonOpenMonth(l: { seasonFirstMonth: number; winterStart: numb
 }
 
 /** A lift row's line 2 as shown. The census variant (liftLine2), except: a closed row (the shown status Closed: held, the player's
- *  Close, the night, a storm) or one that carries nobody (capacity -1: no power) shows its state only ("state": line 1 and the clock
- *  say it; never "– skiers/h · no trails"); a tram open in summer reads "sightseeing" (riders, not skiers). */
+ *  Close, the night, a storm) or one that carries nobody (capacity -1: no power) reads "state": the clock or the reason
+ *  (liftClosedLine), never "– skiers/h · no trails"; a tram open in summer reads "sightseeing" (riders, not skiers). */
 export type LiftLine2Shown = LiftLine2 | "state" | "sightseeing";
 export function liftLine2Shown(row: LiftRow, partnerPlaced: boolean, feed: number, why: number, summer: boolean): LiftLine2Shown {
   const v = liftLine2(row, partnerPlaced, feed);
@@ -3217,6 +3217,25 @@ export function liftLine2Shown(row: LiftRow, partnerPlaced: boolean, feed: numbe
   if (shown.status !== LIFT_STATUS.Running || !(row.capacityPerHour >= 0)) return "state";
   if (summer && row.type === "tram") return "sightseeing";
   return v;
+}
+
+/** Line 2 of a row whose liftLine2Shown is "state": why the lift takes nobody. "" = the row says it elsewhere (its clock, or "Chairs
+ *  stopped" with no reason from C#).
+ *  - "control" / "noTrail" / "player" / "power": their own line. "why": the LIFT_WHY_WORDS reason after "Closed:" (storm, debris, a ruin).
+ *  - "night": closed for the night, or for the dark, with no clock to show.
+ *  - "reopens": the area's hold (LIFT_STATUS.Closed, C# LiftClosedRule: one game hour) still runs after a trail opened (`areaOpen`: a
+ *    trail counts open, ResortLive.summer off). Without one it is "noTrail".
+ *  `clock`: the row shows liftClock. A "no open trail" lift then keeps the night's words; avalanche control never has a clock. */
+export type LiftClosedLine = "" | "control" | "noTrail" | "player" | "power" | "why" | "night" | "reopens";
+export function liftClosedLine(status: number, why: number, clock: boolean, areaOpen: boolean): LiftClosedLine {
+  if (status === LIFT_STATUS.NoPower) return "power";
+  if (why === LIFT_CLOSED_WHY.Player) return "player";
+  if (why === LIFT_CLOSED_WHY.Opening) return "control";
+  if (why === LIFT_CLOSED_WHY.Storm || why === LIFT_CLOSED_WHY.Debris || why === LIFT_CLOSED_WHY.Destroyed) return "why";
+  if (clock) return "";
+  if (why === LIFT_CLOSED_WHY.NoTrail) return "noTrail";
+  if (nightWhy(why)) return "night";
+  return status === LIFT_STATUS.Closed ? (areaOpen ? "reopens" : "noTrail") : "";
 }
 
 /** A lift row's dot: its worst state. A running lift that gets no riders (LIFT_FEED NoWayIn / OnlyFromUnfed) carries the caution tone

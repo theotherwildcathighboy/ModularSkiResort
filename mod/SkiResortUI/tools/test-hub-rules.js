@@ -214,6 +214,44 @@ function run(srcDir) {
         R.liftLine2Shown(lift({ type: "tram", runsServed: 0, capacityPerHour: 1734 }), false, 0, 0, false),
         R.liftLine2Shown(lift({}), false, LF.NoWayIn, 0, false), R.liftLine2Shown(lift({ status: LS.SectionMissing }), false, 0, 0, false)],
       ["detail", "state", "state", "state", "state", "sightseeing", "detailNone", "noRidersWay", "sectionMissing"]);
+    // r295: a closed lift says why on line 2, and when it opens if that is known
+    {
+      const cl = (status, why, clock = false, areaOpen = true) => R.liftClosedLine(status, why, clock, areaOpen);
+      eq("T-r295.1 liftClosedLine: each reason by day; no power first; stopped chairs without a reason stay empty; the area's hold after a trail opened reads 'reopens', without one 'no open trail'",
+        [cl(LS.Running, LW.Opening), cl(LS.Running, LW.NoTrail), cl(LS.Closed, LW.NoTrail, false, false), cl(LS.Running, LW.Player), cl(LS.Running, LW.Storm), cl(LS.Running, LW.Debris),
+          cl(LS.Running, LW.Destroyed), cl(LS.NoPower, LW.None), cl(LS.NoPower, LW.NoTrail), cl(LS.ChairsStopped, LW.None), cl(LS.ChairsStopped, LW.NoTrail), cl(LS.Closed, LW.None), cl(LS.Closed, LW.None, false, false)],
+        ["control", "noTrail", "noTrail", "player", "why", "why", "why", "power", "power", "", "noTrail", "reopens", "noTrail"]);
+      eq("T-r295.2 liftClosedLine at night: 'Opens 09:00' and 'Last ride' stand alone; avalanche control still says so (it has no clock, and it does not open at 09:00); a night without a clock has its words",
+        [cl(LS.Running, LW.Night, true), cl(LS.Running, LW.Dark, true), cl(LS.Closed, LW.NoTrail, true), cl(LS.Closed, LW.Opening, false), cl(LS.Running, LW.Night), cl(LS.Running, LW.Dark),
+          R.liftClock({ status: LS.Closed, lastRideMin: 960 }, LW.Opening, false, true), R.liftClock({ status: LS.Running, lastRideMin: 960 }, LW.Opening, true, true)],
+        ["", "", "", "control", "night", "night", null, null]);
+      const every = Object.keys(LW).filter((k) => k !== "None").map((k) => cl(LS.Running, LW[k]));
+      eq("T-r295.3 every closedWhy C# can send gives a reason while no clock shows", [every.length, every.every((x) => x !== "")], [8, true]);
+      const tsx = fs.readFileSync(path.join(srcDir, "hub", "LiftTable.tsx"), "utf8"), view = fs.readFileSync(path.join(srcDir, "hub", "LiftsView.tsx"), "utf8");
+      const words = fs.readFileSync(path.join(srcDir, "hub", "hubText.ts"), "utf8");
+      const tx = (k) => (words.match(new RegExp("\\b" + k + ': \\["[^"]+", "([^"]*)"\\]')) || [, null])[1];
+      const until = (min, twelve) => { const c = TM.clockText(min, twelve); return c ? tx("liftClosedControlUntil").replace("{TIME}", c) : tx("liftClosedControl"); };
+      eq("T-r295.4 the control line names the time in the player's clock, and the reason alone without one",
+        [until(780, false), until(780, true), until(-1, false)], ["Avalanche control until 13:00", "Avalanche control until 1:00 PM", "Avalanche control"]);
+      eq("T-r295.5 one wording: the row's line and the picked lift's Close row use the same words",
+        [tx("liftClosedNoTrail").toLowerCase() === tx("liftWhyNoTrail"), tx("liftClosedControl").toLowerCase() === tx("liftWhyOpening"),
+          tx("liftClosedControlUntil").toLowerCase().startsWith(tx("liftWhyOpening") + " until "), tsx.includes("HUB_LOC[LIFT_WHY_WORDS[i]]")], [true, true, true, true]);
+      eq("T-r295.6 the row gets the time and the area's state, and its memo compares every prop",
+        [view.includes("opensMin={l.hasBase ? opensOf.get(entityId(l.entity)) ?? -1 : -1}"), view.includes("areaOpen={!!liveNow && !liveNow.summer}"),
+          tsx.includes("opensAt={clockText(opensMin, twelve)} clock={!!clockTime} areaOpen={areaOpen}"), tsx.includes('sameFields(a, b, ["row"])')], [true, true, true, true]);
+      // C#: a field of a lift's rider row that is not in the signature changes without a push, so the hub keeps the old reason or time
+      const cs = fs.readFileSync(path.join(srcDir, "..", "..", "SkiResortMod", "Systems", "SkiResortHubUISystem.Riders.cs"), "utf8").replace(/\r/g, "");
+      const body = (cs.match(/private struct RiderCount\n\s*\{([\s\S]*?)\n        \}/) || [, ""])[1];
+      const fields = body.split("\n").map((l) => l.replace(/\/\/.*/, "")).flatMap((l) => { const m = l.match(/public \w+ ([\w, ]+);/); return m ? m[1].split(",").map((x) => x.trim()) : []; });
+      const missing = fields.filter((f) => !new RegExp("m_RidersSigNow\\.Add\\([^;]*\\bc\\." + f + "\\b").test(cs));
+      eq("T-r295.7 C# the rider signature holds every field of a lift's row, the reason and the opening minute with them; the minute is written",
+        [fields.includes("ClosedWhy") && fields.includes("OpensMin") && fields.length >= 13, missing, cs.includes('writer.PropertyName("opensMin");'),
+          cs.includes("c.OpensMin = c.ClosedWhy == LiftClosedWhy.Opening ? riders.OpensMinuteOf(l.Entity) : -1;")], [true, [], true, true]);
+      eq("T-r295.8 the control event is true before and after the opening", [tx("todayEventControl"), tx("todayEventControlOne")],
+        ["Avalanche control: {N} trails open late", "Avalanche control: 1 trail opens late"]);
+      eq("T-r295.9 the total: no lift running reads the dash; the rated sum counts chairlifts, so only an all-tram area reads it in riders",
+        [R.areaCapacityShown(-1, [{ type: "tram", capacityPerHour: 910 }]), tsx.includes("value(rated, riders && allTrams)"), tsx.includes("value(capacity, riders)")], [-1, true, true]);
+    }
     eq("R133.6 liftRowMark: a running lift without riders carries the caution dot; the others keep liftMark",
       [R.liftRowMark(LS.Running, LF.NoWayIn), R.liftRowMark(LS.Running, LF.OnlyFromUnfed), R.liftRowMark(LS.Running, 0), R.liftRowMark(LS.Closed, LF.NoWayIn)],
       [{ ring: false, tone: "warn" }, { ring: false, tone: "warn" }, { ring: false, tone: "normal" }, { ring: false, tone: "dim" }]);
@@ -3335,7 +3373,7 @@ function run(srcDir) {
       eq("T-haz.5 a storm hold reads \"Closed: storm\"; the player's Close and None read no reason; C# LiftClosedWhy copies LIFT_CLOSED_WHY; LiftRiders uses the hubRules table",
         [/Storm = 6, Night = 7, Dark = 8 \}/.test(hubRulesCs) && BIND.LIFT_CLOSED_WHY.Dark === 8 && BIND.LIFT_CLOSED_WHY.Storm === 6 && BIND.LIFT_CLOSED_WHY.Night === 7, why(BIND.LIFT_CLOSED_WHY.Storm), why(BIND.LIFT_CLOSED_WHY.Debris), why(BIND.LIFT_CLOSED_WHY.NoTrail),
           why(BIND.LIFT_CLOSED_WHY.Player), why(BIND.LIFT_CLOSED_WHY.None), ridersTsx.includes("liftWhyIndex(c.closedWhy)") && ridersTsx.includes("LIFT_WHY_WORDS.map(")],
-        [true, "Closed: storm", "Closed: avalanche debris", "Closed: no open trail", null, null, true]);
+        [true, "Closed: storm", "Closed: avalanche debris", "Closed: no open trail at the top", null, null, true]);
       // r15 (slot 9 note, contract 89): closures count. The Trails and Lifts tiles subtract them, a Running row reads Storm / Debris /
       // Closed, the Today card reads a hazard-closed lift as closed (never "All running"), and a hazard-closed trail's tip never says "Open".
       const W = (cw) => R.liftRowShown(BIND.LIFT_STATUS.Running, cw);
@@ -3526,9 +3564,9 @@ function run(srcDir) {
       [seatsTsx.includes("seatBarParts(r.inside, r.seats)"), seatsTsx.includes("HUB_FMT.seatsOf"), /opacity/.test(seatsTsx), bldTsx.includes("hubTriggers.focusBuilding(r.building)")],
       [true, true, false, true]);
     const seatsCs = fs.readFileSync(path.join(csDir, "Systems", "SeatRules.cs"), "utf8");
-    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88; r15 hazfix: 89; T355c: 90; T352f: 91; r23 hub: 92; r25 hubbuild: 93; r29 objectactions: 94; r30 buildings: 95; r65 liftfeed: 96; r70 fixes: 97; r112 picking: 98; r113 drawconfirm: 99; r114 signs: 100; r143 people in line: 101; r152 season hold: 102; r154 lodge season: 103; r206 loose ends: 104; r228 park wait: 105; r229 night hours: 106; r247 cat track mode: 107; r254 open season + r257 lodge jobs + r255 trail tool checks: 108; r264 base areas: 109; r268 connect refused: 110; trail map areas: 111; r277 grooming sheds and pump houses: 113; r279 sunset: 114; r286 grooming demand: 115; r293 snowfall now and danger cause: 116)",
+    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88; r15 hazfix: 89; T355c: 90; T352f: 91; r23 hub: 92; r25 hubbuild: 93; r29 objectactions: 94; r30 buildings: 95; r65 liftfeed: 96; r70 fixes: 97; r112 picking: 98; r113 drawconfirm: 99; r114 signs: 100; r143 people in line: 101; r152 season hold: 102; r154 lodge season: 103; r206 loose ends: 104; r228 park wait: 105; r229 night hours: 106; r247 cat track mode: 107; r254 open season + r257 lodge jobs + r255 trail tool checks: 108; r264 base areas: 109; r268 connect refused: 110; trail map areas: 111; r277 grooming sheds and pump houses: 113; r279 sunset: 114; r286 grooming demand: 115; r293 snowfall now and danger cause: 116; r295 lift reason: 117)",
       [/MonthFrames = 262144\.0/.test(seatsCs), BIND.HUB_CONTRACT, new RegExp("HubContract = " + BIND.HUB_CONTRACT + ";").test(fs.readFileSync(path.join(csDir, "Systems", "SkiResortHubUISystem.cs"), "utf8"))],
-      [true, 116, true]);
+      [true, 117, true]);
     // 1.1 T351b: the harness scenarios of the lunch break: a roadless linked row, a roadless unlinked row, the break off (header tip), the Today row
     const lunchSc = (n) => sc["Ash Flat (runs, lifts, problems), " + n];
     eq("T-seats.15 harness (T351b): roadless linked and roadless unlinked rows exist in the scenarios; the lunch off scenario turns every row off and has no lunches",
@@ -4239,9 +4277,9 @@ function run(srcDir) {
     const txt = (k) => (ht.match(new RegExp("\\b" + k + ': \\["[^"]+", "([^"]*)"\\]')) || [, null])[1];
     const hubRulesCs = fs.readFileSync(path.join(csDir, "Systems", "HubRules.cs"), "utf8");
     const stats = fs.readFileSync(path.join(csDir, "Systems", "SkiResortStatsSystem.cs"), "utf8");
-    eq("T-r146.10 texts: r191 H5 '{N} no power' as a reason of the Lifts row; October's 'Closed for the season'; the island warning fits; C# LiftCapacityNow feeds the area sum",
+    eq("T-r146.10 texts: r191 H5 '{N} no power' as a reason of the Lifts row; October's 'Closed for the season'; the island warning fits; C# LiftCapacityNow feeds the row, RunningCapacity the area sum",
       [txt("todayReasonNoPower"), txt("statusLineOffSeason"), txt("problemLiftNoRidersWay"), txt("todayAllOpenNoRiders"),
-        /LiftCapacityNow\(float capacity, LiftClosedWhy closedWhy\)/.test(hubRulesCs), /capacity = HubRules\.LiftCapacityNow\(capacity, why\);/.test(stats)],
+        /LiftCapacityNow\(float capacity, LiftClosedWhy closedWhy\)/.test(hubRulesCs), /capacity = HubRules\.LiftCapacityNow\(capacity, why\);\s*float running = HubRules\.RunningCapacity\(capacity, takesRiders\);/.test(stats)],
       ["{N} no power", "Closed for the season · opens in {MONTH}", "{NAME}: no skiers reach it", "All open · {N} without riders", true, true]);
   }
 

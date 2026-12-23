@@ -22,7 +22,7 @@ export const GROUP = "skiResort";
  * only when C#'s `contract` equals this. On a mismatch, the panel shows the Build strip and the tree controls (CORE only) and
  * says why.
  */
-export const HUB_CONTRACT = 116;
+export const HUB_CONTRACT = 117;
 
 /** The `contract` value while the C# binding is absent (the fallback). Real contracts start at 1. */
 export const CONTRACT_ABSENT = 0;
@@ -1708,6 +1708,8 @@ export interface LiftRiderCount {
   feed: number;
   /** LIFT_CLOSED_WHY: why a Closing / Closed lift takes no riders. 0 none. */
   closedWhy: number;
+  /** closedWhy Opening: the clock minute (0..1439) avalanche control lets it open. -1 none or unknown. */
+  opensMin: number;
 }
 
 /** One rider of the open lift. */
