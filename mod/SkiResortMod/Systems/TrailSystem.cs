@@ -83,6 +83,7 @@ namespace SkiResortMod.Systems
             public SkiTrailHazard Hazard;
             public uint Frame;           // when it was taken (an undo keeps a slide that came later)
             public SkiTrailFeature[] Features;   // the park features as read (null: no buffer)
+            public SkiTrailSnow[] Snow;  // made snow, wear, grooming, ice; taken for a deleted trail only (null: none)
         }
 
         /// <summary>One undo step: what it created, changed in place and deleted, and the money it took (Charged: > 0 a cost, < 0 a
@@ -483,7 +484,7 @@ namespace SkiResortMod.Systems
                 arr[0] = trail;
                 ReleaseRidersOn(arr, source);
             }
-            Snapshot snap = Take(trail);
+            Snapshot snap = Take(trail, pushUndo);   // without an undo step the snow is not needed
             snap.Refunded = TrailRules.Refund(snap.Trail.m_Paid);
             AddMoney(snap.Refunded);
             EntityManager.AddComponent<Deleted>(trail);
@@ -521,8 +522,10 @@ namespace SkiResortMod.Systems
             Mod.Log.Info($"{Tag} [undo] stack cleared, {n} step(s) dropped ({source})");
         }
 
-        private Snapshot Take(Entity trail)
+        private Snapshot Take(Entity trail, bool deleting = false)
         {
+            // Before SkiTrail is read: the write-through also sets its open bit
+            SkiTrailSnow[] snow = deleting ? World.GetExistingSystemManaged<TrailSnowSystem>()?.SnowForUndo(trail) : null;
             var s = new Snapshot
             {
                 Entity = trail,
@@ -534,6 +537,7 @@ namespace SkiResortMod.Systems
                 HasHazard = EntityManager.TryGetComponent(trail, out SkiTrailHazard hz),
                 HasSnowOrder = EntityManager.TryGetComponent(trail, out SkiSnowOrder order),
             };
+            s.Snow = snow;
             s.Number = num;
             s.SnowOrder = order;
             s.Hazard = hz;
@@ -630,6 +634,14 @@ namespace SkiResortMod.Systems
             for (int i = 0; i < s.Points.Length; i++)
                 buf[i] = s.Points[i];
             PutCoverage(e, s.Coverage);
+            if (s.Snow != null)
+            {
+                // TrailSnowSystem reads it as a loaded trail's. Snow does not melt while the trail is deleted; stamps age by frame.
+                DynamicBuffer<SkiTrailSnow> snow = EntityManager.AddBuffer<SkiTrailSnow>(e);
+                snow.ResizeUninitialized(s.Snow.Length);
+                for (int i = 0; i < s.Snow.Length; i++)
+                    snow[i] = s.Snow[i];
+            }
             if (s.Features != null)
                 WriteFeatures(e, s.Features.Length > 0 ? s.Features : null);   // an empty buffer stays a buffer (AddBuffer below)
             if (s.Features != null && !EntityManager.HasBuffer<SkiTrailFeature>(e))

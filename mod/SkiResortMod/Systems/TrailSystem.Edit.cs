@@ -253,7 +253,7 @@ namespace SkiResortMod.Systems
                 Refuse("REFUSE_MONEY", charge, $"[join] {SkiLog.Ent(a)} + {SkiLog.Ent(b)}: costs {charge}, the city has {money}", source);
                 return;
             }
-            Snapshot snapA = Take(a), snapB = Take(b);
+            Snapshot snapA = Take(a), snapB = Take(b, true);   // b is deleted
             ReleaseOne(b, "join, " + source);
             int trees = MoveTrees(b, a, null, null);
             var old = new SkiTrailPoint[snapA.Points.Length + snapB.Points.Length];

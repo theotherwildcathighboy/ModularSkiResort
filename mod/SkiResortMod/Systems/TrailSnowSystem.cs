@@ -381,6 +381,28 @@ namespace SkiResortMod.Systems
             }
         }
 
+        /// <summary>A copy of a trail's snow for the undo of its delete, or null. The buffer is brought up to date first: an edit while
+        /// paused leaves it on the old shape. A model with no state yet is not written, so such a trail comes back as a new one. Call
+        /// before the Deleted tag. Main thread.</summary>
+        internal SkiTrailSnow[] SnowForUndo(Entity trail)
+        {
+            if (m_Game && !m_Disabled)
+            {
+                try
+                {
+                    Sync();
+                    if (m_Models.TryGetValue(trail, out TrailSnowModel m) && m.State != RunSnowState.Unknown)
+                        WriteThrough(trail, m);
+                }
+                catch (Exception ex)
+                {
+                    m_Disabled = true;
+                    Mod.Log.Error($"{Tag} !!! snow copy for undo failed, trail snow disabled until the next load: {ex}");
+                }
+            }
+            return ReadBuffer(trail);
+        }
+
         /// <summary>The geometry laid again on today's terrain (heights, grades, sun); live fields kept (same count) or resampled.</summary>
         private void Relayout(Entity e, TrailSnowModel m)
         {

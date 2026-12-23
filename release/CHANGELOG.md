@@ -55,6 +55,9 @@ Notes...
 - Guests without a family ride the gondola and the tram back down when no trail is open at the top. The lift runs until the last of them is down. Chairlifts carry nobody down.
 - Each trail is groomed after it closes, never while it is open. In long winter nights trails were groomed twice. Now it is once.
 
+**Trails:**
+- Undo brings a deleted trail back with its snow and grooming. A new cat track shows the game's own snow until its first grooming.
+
 ## 1.1.3 (PDX version 10, 2026-12-22)
 
 - Save compatible with previous: yes
