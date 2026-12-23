@@ -56,7 +56,7 @@ Notes...
 - Each trail is groomed after it closes, never while it is open. In long winter nights trails were groomed twice. Now it is once.
 
 **Trails:**
-- Undo brings a deleted trail back with its snow and grooming. A new cat track shows the game's own snow until its first grooming.
+- Undo brings a deleted trail back with its snow and grooming. Splitting, cutting and joining trails keeps the snow where it lies. A new cat track shows the game's own snow until its first grooming.
 
 ## 1.1.3 (PDX version 10, 2026-12-22)
 

@@ -24,6 +24,7 @@
     <Compile Include="Parity.cs" />
     <Compile Include="Edit.cs" />
     <Compile Include="TrailSnow.cs" />
+    <Compile Include="SnowEdits.cs" />
     <Compile Include="StepBack.cs" />
     <Compile Include="SummerMelt.cs" />
     <Compile Include="TrailNumbers.cs" />

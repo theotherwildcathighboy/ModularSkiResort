@@ -36,6 +36,7 @@ namespace TrailBatch
             SnowBill();
             SnowSaveLoad();
             SnowUndo();
+            SnowEditTests();
             SnowPerf();
             SnowGb();
         }

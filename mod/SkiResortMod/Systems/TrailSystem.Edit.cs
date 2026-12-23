@@ -177,7 +177,7 @@ namespace SkiResortMod.Systems
             FeatureSpread fs = SpreadFeatures(FeaturesOf(e), t.m_Flags, head, tail);   // features go with their piece
             int[] paid = TrailEditRules.SplitPaid(TerrainParkRules.GeometryPaid(t.m_Paid, fs?.BeforePaid ?? 0),
                 new[] { TrailRules.AreaM2(head), TrailRules.AreaM2(tail) });
-            Snapshot snap = Take(e);
+            Snapshot snap = Take(e, true);
             WritePoints(e, head, snap.Points);
             EntityManager.SetComponentData(e, PieceValue(t, paid[0], fs, 0, false).Unpinned());
             ClipKeptHazard(e, snap, head, 0);
@@ -190,6 +190,9 @@ namespace SkiResortMod.Systems
                 paid[0] += fs.KeptPaid(0);
                 paid[1] += fs.KeptPaid(1);
             }
+            float splitM = TrailRules.Arc(shape.Pos)[k];
+            SnowSystem?.Relay(e, 0f, splitM, snap.Snow);   // each piece keeps the snow of its place
+            SnowSystem?.Relay(f, splitM, TrailRules.LengthM(shape), snap.Snow);
             AddMoney(dropRefund);
             int trees = MoveTrees(e, f, RunSourceRules.TrailRing(tail), RunSourceRules.TrailRing(head));
             var step = new UndoStep { What = "split", Charged = TrailRules.ChargedForRefund(dropRefund) };
@@ -253,7 +256,7 @@ namespace SkiResortMod.Systems
                 Refuse("REFUSE_MONEY", charge, $"[join] {SkiLog.Ent(a)} + {SkiLog.Ent(b)}: costs {charge}, the city has {money}", source);
                 return;
             }
-            Snapshot snapA = Take(a), snapB = Take(b, true);   // b is deleted
+            Snapshot snapA = Take(a, true), snapB = Take(b, true);
             ReleaseOne(b, "join, " + source);
             int trees = MoveTrees(b, a, null, null);
             var old = new SkiTrailPoint[snapA.Points.Length + snapB.Points.Length];
@@ -270,6 +273,9 @@ namespace SkiResortMod.Systems
                 newPaid += fs.KeptPaid(0);
             }
             EntityManager.SetComponentData(a, joined);
+            float[] arc = TrailRules.Arc(j.Pos);
+            float jointM = arc[sa.Count - 1], joinedM = arc[j.Count - 1];
+            SnowSystem?.Relay(a, 0f, joinedM, snapA.Snow?.Over(jointM), snapB.Snow?.Over(joinedM - jointM));   // both trails' snow by place
             AddMoney(dropRefund);
             JoinHazard(a, snapB, j, sa.Count);
             EntityManager.AddComponent<Deleted>(b);
@@ -312,7 +318,7 @@ namespace SkiResortMod.Systems
             int geo = TerrainParkRules.GeometryPaid(t.m_Paid, fs?.BeforePaid ?? 0);
             int[] paid = TrailEditRules.SplitPaid(geo, new[] { aH, aT, rest });
             int refund = TrailRules.Refund(geo - (head != null ? paid[0] : 0) - (tail != null ? paid[1] : 0)) + (fs?.DroppedRefund ?? 0);
-            Snapshot snap = Take(e);
+            Snapshot snap = Take(e, true);
             float2[] ringHead = head != null ? RunSourceRules.TrailRing(head) : null;
             float2[] ringTail = tail != null ? RunSourceRules.TrailRing(tail) : null;
             ReleaseOne(e, "cut, " + source);
@@ -332,6 +338,11 @@ namespace SkiResortMod.Systems
                     WriteFeatures(f, fs.Kept[1]);
                 moved = MoveTrees(e, f, ringTail, ringHead);
             }
+            float[] arc = TrailRules.Arc(shape.Pos);
+            if (head != null)
+                SnowSystem?.Relay(e, 0f, arc[fromK], snap.Snow);
+            if (tail != null)
+                SnowSystem?.Relay(head != null ? f : e, arc[toK], arc[shape.Count - 1], snap.Snow);
             AddMoney(refund);
             var step = new UndoStep { What = "cut", Charged = TrailRules.ChargedForRefund(refund) };
             step.Changed.Add(new KeyValuePair<Entity, Snapshot>(e, snap));

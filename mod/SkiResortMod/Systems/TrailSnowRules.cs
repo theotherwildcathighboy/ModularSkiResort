@@ -118,8 +118,105 @@ namespace SkiResortMod.Systems
         public float WorkableDepth(int i) => math.max(Made[i] > 0f ? Made[i] : 0f, GunNatural(i));
     }
 
+    /// <summary>A trail's snow as it lay before an edit: what an undo puts back and what the pieces of a split, cut or join take.</summary>
+    internal sealed class TrailSnowPart
+    {
+        public SkiTrailSnow[] Snow;   // the buffer (null: the trail had none)
+        public float LengthM;         // the arc it covers
+        public TrailSnowModel Live;   // the model then, for the unsaved natural snow (null: none)
+
+        /// <summary>The same snow over another arc length (a join moves the joint within its gap).</summary>
+        public TrailSnowPart Over(float lengthM) => new TrailSnowPart { Snow = Snow, Live = Live, LengthM = lengthM };
+    }
+
     internal static class TrailSnowRules
     {
+        /// <summary>Overlaps under this are float noise, so equal segment grids give back equal values.</summary>
+        private const float CarveMinM = 0.01f;
+
+        /// <summary><paramref name="n"/> segments over [fromM, toM] of the parts laid end to end. Depth and wear are the length-weighted
+        /// mean of what each new segment covers, so the snow volume is kept; stamps, flags and aux come from the largest share. A part
+        /// without a buffer counts as bare.</summary>
+        public static SkiTrailSnow[] Carve(TrailSnowPart[] parts, float fromM, float toM, int n)
+        {
+            var r = new SkiTrailSnow[math.max(0, n)];
+            float d = n > 0 ? (toM - fromM) / n : 0f;
+            for (int i = 0; i < r.Length; i++)
+            {
+                float a = fromM + i * d, b = fromM + (i + 1) * d, start = 0f, best = 0f;
+                double depth = 0.0, wear = 0.0, w = 0.0;
+                SkiTrailSnow pick = SkiTrailSnow.New(0); // SPARE-OK: a segment of a new piece, replaced by the one it covers most
+                foreach (TrailSnowPart part in parts)
+                {
+                    int count = part.Snow != null ? part.Snow.Length : 0;
+                    float seg = part.LengthM / math.max(1, count);
+                    for (int k = 0; k < math.max(1, count); k++)
+                    {
+                        float over = math.min(b, start + (k + 1) * seg) - math.max(a, start + k * seg);
+                        if (over <= CarveMinM)
+                            continue;
+                        SkiTrailSnow v = count > 0 ? part.Snow[k] : SkiTrailSnow.New(0); // SPARE-OK: stands for a trail without a buffer
+                        depth += (double)over * v.m_DepthMm;
+                        wear += (double)over * v.m_Wear;
+                        w += over;
+                        if (over > best + CarveMinM)
+                        {
+                            best = over;
+                            pick = v;
+                        }
+                    }
+                    start += part.LengthM;
+                }
+                if (w > 0.0)
+                {
+                    pick.m_DepthMm = (int)math.round(depth / w);
+                    pick.m_Wear = (int)math.round(wear / w);
+                }
+                r[i] = pick;
+            }
+            return r;
+        }
+
+        /// <summary>The model of a piece, a joined trail or a restored one: laid on <paramref name="shape"/>, its saved fields carved from
+        /// the parts (<paramref name="snow"/>, the buffer to write) and the natural snow taken from their models by place. The open state
+        /// is the trail's saved bit until the next morning check.</summary>
+        public static TrailSnowModel Rebuild(TrailSnowPart[] parts, float fromM, float toM, TrailShape shape, int stepCm, byte kind,
+                                             int trailFlags, Func<float2, float> heightAt, float freezingC, float marginC,
+                                             out SkiTrailSnow[] snow)
+        {
+            TrailSnowModel m = Layout(shape, stepCm, kind, trailFlags, heightAt);
+            snow = Carve(parts, fromM, toM, m.Count);
+            Seed(m, snow, PackFor(m.Features, freezingC, marginC, out _), out _);
+            float d = (toM - fromM) / m.Count;
+            bool known = true, any = false;
+            for (int i = 0; i < m.Count; i++)
+            {
+                float x = fromM + (i + 0.5f) * d, start = 0f;
+                int p = 0;
+                while (p < parts.Length - 1 && x >= start + parts[p].LengthM)
+                    start += parts[p++].LengthM;
+                TrailSnowModel from = parts[p].Live;
+                if (from == null || from.Count == 0 || !(parts[p].LengthM > 0f))
+                {
+                    known = false;
+                    continue;
+                }
+                int k = math.clamp((int)((x - start) / parts[p].LengthM * from.Count), 0, from.Count - 1);
+                m.Natural[i] = from.Natural[k];
+                m.RawNatural[i] = from.RawNatural[k];
+                known &= from.NaturalKnown;
+                if (!any)
+                    m.NaturalFrame = from.NaturalFrame;
+                any = true;
+            }
+            m.NaturalKnown = known && any;
+            RunSnowState state = (trailFlags & TrailRules.FlagOpen) != 0 ? RunSnowState.Open : RunSnowState.Closed;
+            m.State = state;
+            Measure(m, true);
+            m.State = state;
+            return m;
+        }
+
         // ---- SkiTrailSnow.m_Flags (saved: never renumber)
         public const int SegMaking = 1 << 0;   // the guns made snow on it in the last pass
         public const int SegBare = 1 << 1;     // effective depth under BareDepthM
