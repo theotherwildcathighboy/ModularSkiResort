@@ -28,11 +28,11 @@ namespace SkiResortMod.Settings
 
                 // Tabs and groups, in page order. A hidden option has no text (tests/ResortBatch SettingsPageTests).
                 { m_Setting.GetOptionTabLocaleID(SkiResortSettings.TabGeneral), "General" },
-                { m_Setting.GetOptionTabLocaleID(SkiResortSettings.TabGuests), "Guests and money" },
+                { m_Setting.GetOptionTabLocaleID(SkiResortSettings.TabGuests), "Guests" },
                 { m_Setting.GetOptionTabLocaleID(SkiResortSettings.TabMountain), "Mountain" },
                 { m_Setting.GetOptionTabLocaleID(SkiResortSettings.TabAppearance), "Appearance" },
                 { m_Setting.GetOptionTabLocaleID(SkiResortSettings.TabBuilding), "Building" },
-                { m_Setting.GetOptionTabLocaleID(SkiResortSettings.TabSupport), "Keys and support" },
+                { m_Setting.GetOptionTabLocaleID(SkiResortSettings.TabSupport), "Controls" },
                 { m_Setting.GetOptionGroupLocaleID(SkiResortSettings.GroupHub), "Ski Resort hub" },
                 { m_Setting.GetOptionGroupLocaleID(SkiResortSettings.GroupUnits), "Units" },
                 { m_Setting.GetOptionGroupLocaleID(SkiResortSettings.GroupGuests), "Guests" },
@@ -117,7 +117,7 @@ namespace SkiResortMod.Settings
                 { m_Setting.GetEnumValueLocaleID(SlopeOption.Degrees), "Degrees" },
                 { m_Setting.GetEnumValueLocaleID(SlopeOption.Percent), "Percent grade" },
 
-                // --- Guests and money ---
+                // --- Guests ---
                 // No claim that a lower price brings more guests: at or below 40 plus the best lodge's tolerance the price factor is 1 (SkiDayRules)
                 {
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.SkiDayLocalsPct)),
@@ -453,7 +453,7 @@ namespace SkiResortMod.Settings
                     "puts them. Default on."
                 },
 
-                // --- Keys and support ---
+                // --- Controls ---
                 {
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.DiagnosticMeasurements)),
                     "Measurement diagnostics"

@@ -92,7 +92,7 @@ Notes...
 - A closed lift now says why in the Lifts view, and when it opens after avalanche control. "Capacity, running lifts" no longer counts lifts that are closed for the night.
 
 **Options:**
-- The options are now on six tabs: General, Guests and money, Mountain, Appearance, Building, and Keys and support.
+- The options are now on six tabs: General, Guests, Mountain, Appearance, Building and Controls.
 - The page shows 30 options instead of 56. The game's Show Advanced button at the top right shows 12 more.
 - 15 options are no longer on the page. A value you changed keeps its effect. "Reset all options to defaults" puts it back.
 - "Constant grade" for cat tracks is now the "Even slope" check in the trail tool's Cat track mode.

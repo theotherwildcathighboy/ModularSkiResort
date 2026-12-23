@@ -359,7 +359,7 @@ namespace SkiResortMod.Systems
                 if (served)
                     continue;
                 float best = float.MaxValue, bestArc = 0f;
-                TrailSystem.Entry trail = default;
+                TrailSystem.Entry trail = null;
                 foreach (var s in shapes)
                 {
                     bool noNearerBase = true;
@@ -373,7 +373,7 @@ namespace SkiResortMod.Systems
                         trail = s.t;
                     }
                 }
-                if (trail.Shape == null || StationGroundRules.Covered(st, trail.Shape, bestArc, best))
+                if (trail == null || StationGroundRules.Covered(st, trail.Shape, bestArc, best))
                     continue;
                 TrailShape way = StationGroundRules.Patch(trail.Shape, bestArc, st);
                 if (!StationGroundRules.GentleEnough(way, m_Trails.HeightsAt(way.Pos)))

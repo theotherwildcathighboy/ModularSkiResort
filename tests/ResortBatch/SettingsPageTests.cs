@@ -163,6 +163,8 @@ namespace ResortBatch
                 Check(Text(settings.GetOptionTabLocaleID(g.Tab)) && Text(settings.GetOptionGroupLocaleID(g.Group)), "OP-2", $"no name for {g.Tab} / {g.Group}");
             Check(text.Keys.Count(k => k.StartsWith("Options.TAB[")) == 6 && text.Keys.Count(k => k.StartsWith("Options.GROUP[")) == Page.Select(x => x.Group).Distinct().Count(),
                 "OP-2", "a tab or group name without rows is left");
+            // the game wraps a two-word tab name and shrinks its neighbors to tiny print
+            Check(text.Where(t => t.Key.StartsWith("Options.TAB[")).All(t => !t.Value.Contains(" ")), "OP-2", "a tab name is more than one word");
             foreach (string id in new[] { "ResetToDefaults" })
                 Check(text[settings.GetOptionDescLocaleID(id)].Contains("no longer on this page") && text[settings.GetOptionWarningLocaleID(id)].Contains("not on this page"), "OP-4",
                     "the reset texts do not say that the hidden options are reset too");

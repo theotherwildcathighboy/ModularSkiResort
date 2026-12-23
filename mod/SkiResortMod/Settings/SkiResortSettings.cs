@@ -165,7 +165,7 @@ namespace SkiResortMod.Settings
         [SettingsUISection(TabGeneral, GroupUnits)]
         public SlopeOption SlopeUnit { get; set; }
 
-        // ==== Guests and money ====
+        // ==== Guests ====
 
         /// <summary>Residents' share in percent (0 = no ski days for residents). Read by SkiDaySystem (and the hub's "off" test) through
         /// SkiDayLocalsPctOf.</summary>
@@ -461,7 +461,7 @@ namespace SkiResortMod.Settings
         [SettingsUISection(TabBuilding, GroupTools)]
         public bool LiftTowerPlanner { get; set; }
 
-        // ==== Keys and support ====
+        // ==== Controls ====
 
         // Key bindings must stay public get+set ProxyBinding (ModSetting.cs:32-34). Defaults come from the attribute via the base
         // constructor: never assign these in SetDefaults.
