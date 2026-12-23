@@ -95,6 +95,7 @@ function bridge(args, timeoutMs = 120000) {
 const op = (o, t) => bridge(['--op', Buffer.from(JSON.stringify(o)).toString('base64')], t);
 const page = (expr, sec = 60) => bridge(['--js', Buffer.from(expr).toString('base64'), '--timeout', String(sec)], (sec + 30) * 1000);
 const inject = () => bridge(['--inject', HELPERS, '--force']);
+const closePopups = () => { const pop = page('__dclearPopups()', 120); if (pop.value && !/ 0$/.test(String(pop.value))) console.log('    ' + pop.value); };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 function check(stepNo, label, actual, spec) {
@@ -169,7 +170,7 @@ async function runStep(raw, no, depth) {
             catch (e) { throw new Error('the game did not report READY after the load: ' + String(e.stdout || e.message).slice(0, 200)); }
             inject();
             op({ op: 'autosave', on: false });
-            const pop = page('__dclearPopups()', 120); if (pop.value && !/ 0$/.test(String(pop.value))) console.log('    ' + pop.value);
+            closePopups();
             break;
         }
         case 'saveas': {
@@ -193,7 +194,7 @@ async function runStep(raw, no, depth) {
                 await sleep(every * 1000);
                 const f = await frameIndex();
                 if (f < 0) { if (++stall > 10) throw new Error('soak: the bridge is unreachable'); continue; }
-                if (f <= last) { if (++stall > 6) { op({ op: 'sim', speed }); stall = 0; } } else stall = 0;
+                if (f <= last) { if (++stall > 1) { closePopups(); op({ op: 'sim', speed }); stall = 0; } } else stall = 0;   // a milestone window pauses the game
                 last = f;
                 if (st.sample) { const r = op(st.sample); r.frame = f; samples.push(r); }
                 console.log(`    frame ${f} / ${goal} (${Math.round(100 * (f - f0) / (goal - f0))} %)`);
