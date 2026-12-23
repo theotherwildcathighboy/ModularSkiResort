@@ -178,9 +178,9 @@ $KnownVanilla = @{
     "48b8ca7e3ecc45f44a8d29ab38b57564" = "Tank01 (fuel tank; SkiGroomingShed; PrefabsMap 2026-12-22)"
     "d957573e1af71534aa71c21216d6d9e8" = "CableReel01 (cable reel; SkiGroomingShed, SkiPumpHouse; PrefabsMap 2026-12-22)"
     "152761541f7b0cc49bf30b1e30456653" = "PalletRandom01 placeholder (pallets; SkiGroomingShed, SkiPumpHouse; PrefabsMap 2026-12-22)"
-    "9574f89a9bf1fb84b8fac93b71e987e5" = "Concrete Surface 01 (vanilla area prefab, the apron; SkiGroomingShed; PrefabsMap 2026-12-22)"
-    "90560c29ca4a493b8fe4ab5f8fa6cc21" = "Gravel Surface (vanilla area prefab, the yard and the wall strip; SkiGroomingShed, SkiPumpHouse; PrefabsMap 2026-12-22)"
-    "edbb1c15d776434ba93d7e1d89a672dc" = "Pavement Pathway Surface (vanilla area prefab, the path to the door; SkiPumpHouse; PrefabsMap 2026-12-22)"
+    "9574f89a9bf1fb84b8fac93b71e987e5" = "Concrete Surface 01 (vanilla area prefab, the apron and the door path; SkiGroomingShed, SkiPumpHouse; PrefabsMap 2026-12-22)"
+    "0a71340a230caac4cb6d3abf91b6096a" = "Park Stone Surface 01 (vanilla area prefab, the strip along the wall; SkiPumpHouse; drawn in game 2026-12-22)"
+    "eeb63c82b3bf6bf498d181decb2c6d08" = "LightpolePark03 (green gooseneck park lamp, one fixed variant; SkiGroomingShed, SkiPumpHouse; PrefabsMap 2026-12-22)"
     # T51 step 1 (docs/research/field/2026-10-15/build/T51-markers-step1.md): the two vanilla rows on the A-frame's apron.
     # Both come from the vanilla dump (%TEMP%\pltar\00_BaseGame\...\WaterTower01 Viewing Deck.Prefab: ObjectSubAreas row 0 and the
     # ObjectSubObjects row at (0, 0, 15.5)) and name2guid.json. Each is used by hundreds of vanilla prefabs (Hangaround Area: 1963 files).
@@ -744,6 +744,26 @@ foreach ($p in $ownedPrefabs) {
     } else { $emOk++; if ($emBldg.ContainsKey($cidVal)) { $emBright++ } }
 }
 $rows.Add("OK    EMISSIVE  $emOk owned mesh prefab(s) with an emissive block, none on purpose 72; $emBright building mesh(es) at <= 1")
+
+# ---- 11c. AREADRAWN: the ground areas of our buildings are prefabs the game loads at runtime ---------------------
+# An id in the PrefabsMap is not enough: Gravel Surface and Pavement Pathway Surface are in it and load as null (nothing drawn).
+# Add an id only after the area drew in game. The bridge op "prefabs match=<name>" lists what is loaded.
+$DrawnAreas = @{
+    "eb0c6cfabb61428468ef54336829d021" = "Hangaround Area"
+    "9574f89a9bf1fb84b8fac93b71e987e5" = "Concrete Surface 01"
+    "0a71340a230caac4cb6d3abf91b6096a" = "Park Stone Surface 01"
+}
+$areaRows = 0; $areaBad = 0
+foreach ($p in $ownedPrefabs) {
+    foreach ($m in [regex]::Matches([IO.File]::ReadAllText($p.FullName), '"m_AreaPrefab": \$fstrref:"UnityGUID:([0-9a-f]{32})"')) {
+        $areaRows++
+        if (-not $DrawnAreas.ContainsKey($m.Groups[1].Value)) {
+            $rows.Add("FAIL  AREADRAWN $($p.Name): area prefab $($m.Groups[1].Value) was never seen drawn in game (see DrawnAreas)"); $failures++; $areaBad++
+        }
+    }
+}
+if ($areaRows -eq 0) { $rows.Add("FAIL  AREADRAWN no m_AreaPrefab row found (format drift: the lodges carry some)"); $failures++ }
+elseif ($areaBad -eq 0) { $rows.Add("OK    AREADRAWN $areaRows area row(s), all seen drawn in game") }
 
 # ---- 11b. MOVERLIGHT: a prop our code moves lights only through purpose 71 (SkiGroomerA) ------------------------
 # The groomer is a StaticObjectPrefab spawned without Static, Car or TransformFrame (EngineNotes/SkiGroomerSystem.md), so the vehicle

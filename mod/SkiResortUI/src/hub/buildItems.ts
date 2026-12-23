@@ -229,8 +229,8 @@ export const BUILDING_DRAW: Readonly<Partial<Record<BuildItemId, BuildingDraw>>>
   topStationGondola: { prefab: "SkiGondolaTopStationBuilding", upkeep: 0, power: 0, water: 0, garbage: 0, workers: 0, terrain: "cut" },
   baseStationTram: { prefab: "SkiTramBaseStationBuilding", upkeep: 0, power: 1500, water: 0, garbage: 0, workers: 3, terrain: "level" },
   topStationTram: { prefab: "SkiTramTopStationBuilding", upkeep: 0, power: 0, water: 0, garbage: 0, workers: 0, terrain: "slope" },
-  groomingShed: { prefab: "SkiGroomingShed", upkeep: 1500, power: 0, water: 0, garbage: 0, workers: 0, terrain: "slope" },
-  pumpHouse: { prefab: "SkiPumpHouse", upkeep: 1500, power: 0, water: 0, garbage: 0, workers: 0, terrain: "slope" },
+  groomingShed: { prefab: "SkiGroomingShed", upkeep: 1500, power: 0, water: 0, garbage: 0, workers: 0, terrain: "level" },
+  pumpHouse: { prefab: "SkiPumpHouse", upkeep: 1500, power: 0, water: 0, garbage: 0, workers: 0, terrain: "level" },
 };
 
 /** The run kind of a run tile (for its stripe and its RUN_TYPE name), else undefined. */

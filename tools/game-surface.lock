@@ -1023,6 +1023,7 @@ anchor TrailTooltipSystem after Game.UI.Tooltip.TempCostTooltipSystem UITooltip
 anchor TrainBoneSystem after Game.Rendering.InitializeBonesSystem Rendering
 guid UnityGUID:024ff26a34d89b241b55fd5ea12c5dcc m_Object
 guid UnityGUID:03b1510ce391829409b4f09a7bffaa49 m_Object
+guid UnityGUID:0a71340a230caac4cb6d3abf91b6096a m_AreaPrefab
 guid UnityGUID:0bbcb0620e01694448cb78385580351b m_Object
 guid UnityGUID:0d01c98e6f7cd9b44ac31084b6ba7ccd m_Object
 guid UnityGUID:12633b57802d4a84a8e8c08bbef9091d m_Mesh
@@ -1053,7 +1054,6 @@ guid UnityGUID:86b686af97567b84b96323b024c2cd5d m_Object
 guid UnityGUID:8c4ba2f38d2c91344b8dbd24be370996 m_Activity
 guid UnityGUID:8d8722db083c3564291e3778cceeb1ae m_Object
 guid UnityGUID:8df0703be09426948b5bc3262d86bc04 m_Object
-guid UnityGUID:90560c29ca4a493b8fe4ab5f8fa6cc21 m_AreaPrefab
 guid UnityGUID:9574f89a9bf1fb84b8fac93b71e987e5 m_AreaPrefab
 guid UnityGUID:96d63256a8b9f4942b1949c7067e6613 m_Object
 guid UnityGUID:98c77a4f2885dd541a7a3700edefa21e m_Object
@@ -1080,7 +1080,7 @@ guid UnityGUID:dc8abeea43367b24ba2668784a309e56 m_Object
 guid UnityGUID:e334c9885e132684488e4fa21e06d975 m_Object
 guid UnityGUID:e73db1817f8e60543897e8c94e92d2ae m_Object
 guid UnityGUID:eb0c6cfabb61428468ef54336829d021 m_AreaPrefab
-guid UnityGUID:edbb1c15d776434ba93d7e1d89a672dc m_AreaPrefab
+guid UnityGUID:eeb63c82b3bf6bf498d181decb2c6d08 m_Object
 guid UnityGUID:f6114f04a78845643b41b1c44e6efbc4 m_Effect
 guid UnityGUID:f7955fd41c1617847b4a4138acabcbcb m_Object
 guid UnityGUID:fb4247f7a6f75b1478d9dd01ac88ce86 m_Object

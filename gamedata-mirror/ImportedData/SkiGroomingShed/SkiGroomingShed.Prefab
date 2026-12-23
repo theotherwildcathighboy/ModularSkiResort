@@ -66,8 +66,8 @@
                 "active": true,
                 "m_LevelMinOffset": {
                     "$type": "9|Unity.Mathematics.float2, Unity.Mathematics",
-                    "x": 1600,
-                    "y": 1600
+                    "x": 0,
+                    "y": 0
                 },
                 "m_LevelMaxOffset": { "$type": 9, "x": 0, "y": 0 },
                 "m_LevelFrontLeft": { "$type": 9, "x": 1, "y": 1 },
@@ -78,8 +78,8 @@
                 "m_SmoothMaxOffset": { "$type": 9, "x": 0, "y": 0 },
                 "m_HeightOffset": 0,
                 "m_AdditionalSmoothAreas": null,
-                "m_DontRaise": true,
-                "m_DontLower": true
+                "m_DontRaise": false,
+                "m_DontLower": false
             },
             {
                 "$id": 9,
@@ -168,7 +168,7 @@
                         {
                             "$id": 17,
                             "$type": 12,
-                            "m_Object": $fstrref:"UnityGUID:c987b53e24a01e744b4a00ee5b1f8a08",
+                            "m_Object": $fstrref:"UnityGUID:eeb63c82b3bf6bf498d181decb2c6d08",
                             "m_Position": { "$type": 13, "x": 15.35, "y": 0, "z": 11.3 },
                             "m_Rotation": { "$type": 14, "value": { "$type": 15, "x": 0, "y": -1, "z": 0, "w": 0 } },
                             "m_ParentMesh": -1,
@@ -178,7 +178,7 @@
                         {
                             "$id": 18,
                             "$type": 12,
-                            "m_Object": $fstrref:"UnityGUID:c987b53e24a01e744b4a00ee5b1f8a08",
+                            "m_Object": $fstrref:"UnityGUID:eeb63c82b3bf6bf498d181decb2c6d08",
                             "m_Position": { "$type": 13, "x": -15.35, "y": 0, "z": 11.3 },
                             "m_Rotation": { "$type": 14, "value": { "$type": 15, "x": 0, "y": -1, "z": 0, "w": 0 } },
                             "m_ParentMesh": -1,
@@ -286,7 +286,7 @@
                 "m_SubAreas": {
                     "$id": 29,
                     "$type": "17|Game.Prefabs.ObjectSubAreaInfo[], Game",
-                    "$rlength": 2,
+                    "$rlength": 1,
                     "$rcontent": [
                         {
                             "$id": 30,
@@ -306,31 +306,6 @@
                             "m_ParentMeshes": {
                                 "$id": 32,
                                 "$type": "20|System.Int32[], mscorlib",
-                                "$plength": 0,
-                                "$pcontent": [
-                                ]
-                            }
-                        },
-                        {
-                            "$id": 33,
-                            "$type": 18,
-                            "m_AreaPrefab": $fstrref:"UnityGUID:90560c29ca4a493b8fe4ab5f8fa6cc21",
-                            "m_NodePositions": {
-                                "$id": 34,
-                                "$type": 19,
-                                "$rlength": 6,
-                                "$rcontent": [
-                                    { "$type": 13, "x": -16, "y": 0, "z": -12 },
-                                    { "$type": 13, "x": -16, "y": 0, "z": 12 },
-                                    { "$type": 13, "x": -13.95, "y": 0, "z": 12 },
-                                    { "$type": 13, "x": -13.95, "y": 0, "z": 1.4 },
-                                    { "$type": 13, "x": 16, "y": 0, "z": 1.4 },
-                                    { "$type": 13, "x": 16, "y": 0, "z": -12 }
-                                ]
-                            },
-                            "m_ParentMeshes": {
-                                "$id": 35,
-                                "$type": 20,
                                 "$plength": 0,
                                 "$pcontent": [
                                 ]
