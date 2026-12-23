@@ -168,6 +168,10 @@ namespace SkiResortMod.Systems
         /// steps and plinth).</summary>
         public static float3 TramCorralLocal => new float3(TramAxisXM, 0f, TramBackZM + LineClearM + 1f);
 
+        /// <summary>The line for the ride down behind a tram's top hall: the same back face (the shipped SkiTramTopStation bounds, z -12.00 ..
+        /// +11.60), the line axis at prefab x 0 (SkiCatalog StationTramTop).</summary>
+        public static float3 TramTopCorralLocal => new float3(0f, 0f, TramBackZM + LineClearM + 1f);
+
         /// <summary>The tram corral's side offset: its lanes run across the axis, centered on it (CorralSlot's x = side + pos x step).</summary>
         public static float TramLineSideM => -(LaneSlots - 1) * SkiCustodyRules.SlotSpacingM * 0.5f;
 

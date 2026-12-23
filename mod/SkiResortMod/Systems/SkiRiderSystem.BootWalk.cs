@@ -441,7 +441,7 @@ namespace SkiResortMod.Systems
             uint now = m_Simulation.frameIndex;
             int n = WalkingTo(baseStation);
             foreach (Rider r in m_Riders.Values)
-                if (r.Host == baseStation && r.State == CustodyState.Line && !r.Leaving && SkiLiftDayRules.AtOrAfter(now, r.ReadyAt))
+                if (r.Host == baseStation && r.State == CustodyState.Line && !r.Leaving && !r.Down && SkiLiftDayRules.AtOrAfter(now, r.ReadyAt))
                     n++;
             return math.min(n, SkiLiftDayRules.VisibleSlots - 1);
         }

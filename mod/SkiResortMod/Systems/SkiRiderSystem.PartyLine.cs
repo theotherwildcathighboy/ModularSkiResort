@@ -672,8 +672,8 @@ namespace SkiResortMod.Systems
             EntityManager em = EntityManager;
             foreach (Rider r in m_Riders.Values)
             {
-                if (!r.Day || PartyOf(r.Body) != 0)
-                    continue;
+                if (!r.Day || r.Down || PartyOf(r.Body) != 0)
+                    continue;   // a rider in the line at a top rides down alone
                 Entity h = HouseholdOf(r.Body);
                 NoteLoadMember(r.Body, h, false);
                 riders.Add(r);
@@ -801,7 +801,7 @@ namespace SkiResortMod.Systems
                     continue;
                 if (m_Riders.TryGetValue(body, out Rider o))
                 {
-                    if (!o.Day || o.Lodge != r.Lodge || o.Leaving || o.HomeWait)
+                    if (!o.Day || o.Lodge != r.Lodge || o.Leaving || o.HomeWait || o.Down)
                         continue;
                     kind = skier ? RejoinPartner.ReturnedSkier : RejoinPartner.SaveRider;
                     deadline = o.Deadline;

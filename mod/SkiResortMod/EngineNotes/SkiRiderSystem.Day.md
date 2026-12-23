@@ -39,13 +39,34 @@ For a lap, `TopHandoff` puts the rider on a ski carrier. Its day is kept in `m_O
 `TakeIntoLine` brings it back. Otherwise the rider runs down hidden on the line anchor on the game clock (`SkiPaceRules.HiddenRunFrames`
 by its level). Both count as a lap.
 
-A rider who goes home never takes a carrier. It is hidden for the run down and the walk to the lodge. Then it is released at the lodge's
+A rider who goes home never takes a carrier. At a gondola or tram without a way to ski it rides down (next section). Otherwise it is hidden for the run down and the walk to the lodge. Then it is released at the lodge's
 walk lanes, and its Leisure ends.
+
+## The ride down
+
+`SkiRiderSystem.Down.cs` applies `RideDownRules`. It is for a solo day rider at a gondola or tram top that no ski carrier
+took. The rider waits in a line at the top station and rides a cabin back to the base. A leaving rider does so only when the graph names no open way there (`SetTopOpen`).
+Families and leaving riders with an open way keep the hidden trip (`DayAtTop`).
+
+- **state**: `Rider.Down`, in memory only. State Line on the line anchor of the TOP station, then Chair in a cabin. `Host` is the BASE all the
+  way. So every exit of the custody core (Delete all, power cut, custody off) releases the rider at the base. A top can have no road.
+- **save**: the anchor's `m_Host` is the top station. `NoteTopLine` reads the ride down back from it, at the adoption and at each loop
+  change. A cabin rider is adopted as before and gets off at the base. A rider who was leaving is sent home there by its deadline.
+- **place**: at a gondola the point of the down lane nearest the top station (`LoadPointMemo.FindAtTop`, the base's search with the
+  stations swapped). At a tram behind the top hall (`TramTopCorralLocal`). There is no load gate. A rider boards after `LineStandFrames`.
+- **boarding**: `BoardDown` asks the lift's own gate only. Hours, deadline, dark, a closed area and Close lift do not stop it.
+- **last cabin**: `OccupiedLift` counts the riders on the carriers and in the top line. The loop gates and `ServiceOf` read it.
+- **base**: a rider on its way down always gets off there (`RideDownRules.OffAtBase`), however short the ride was.
+- **stops** (`DownStop`): station gone, no lift, ruin, debris, storm hold or no power. Also when nobody boarded for `WaitFrames`. That is
+  one game hour, and at a tram one trip up and down more. `EndRideDown` then starts the hidden trip, or releases at the lodge without a base station. The
+  stations are checked every frame, the rest in the line pass and its budgets.
+- **top block**: `TopBlockPass` leaves the riders of such a lift in their cabins. They ride up and back down.
+- A top that is also the base of another lift has no ride down: its line anchor belongs to that lift's line.
 
 ## Closing
 
-A day rider still in line past its deadline plus the grace leaves. The carriers run until they are empty. `LiftLoopHold.ClosedForGate` in
-`ChairPinSystem` and `TramShuttleSystem` reads `CarrierRiders`.
+A day rider still in line past its deadline plus the grace leaves. The carriers run until they are empty and nobody waits at the top.
+`LiftLoopHold.ClosedForGate` in `ChairPinSystem` and `TramShuttleSystem` reads `OccupiedLift`.
 
 ## Close lift
 

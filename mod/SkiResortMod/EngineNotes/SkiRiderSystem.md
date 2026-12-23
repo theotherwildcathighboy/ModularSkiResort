@@ -41,7 +41,8 @@ window, slot and seat geometry) are in `SkiCustodyRules.cs`. This system applies
 - Every live carrier of a chair loop (`ChairPinSystem`) and every tram cabin (`TramShuttleSystem`) gets two components when the loop lists
   change. One is `AmusementRideCart` (`ResidentAISystem` skips its riders, `:1136-1140`). The other is `SkiCustodyVehicle` with its kind.
 - Never a `Temp` tool-preview carrier. The loop lists hold none (`ChairPinSystem.cs:324-330`), and this system checks again.
-- Anchors are `SkiSkierCarrierA` entities (`SkiSkierCarrier.cs`), ownerless, with `SkiCustodyVehicle.m_Host` = the base station.
+- Anchors are `SkiSkierCarrierA` entities (`SkiSkierCarrier.cs`), ownerless, with `SkiCustodyVehicle.m_Host` = the base station. The line of
+  the ride down stands at a top station (`SkiRiderSystem.Down.cs`).
 - **seats**: a boarding takes the lowest FREE seat (`SkiCustodyRules.FreeSeat` over `SeatsTaken`: the seats its riders' `Relative`
   offsets map to, `SeatIndexOf`). A chair that comes in with riders on (a ride-on, a held rider) never gets a second rider on a held seat.
   `SeatsTaken` scans only when the chair carries someone (`LoadOf`).

@@ -132,6 +132,18 @@ namespace MoverBench
             }
             Check(memo.Searches == loops.Count && memo.Hits == loops.Count, "b7/count", $"searched {memo.Searches}, kept {memo.Hits}");
 
+            // The top's load point (the ride down): the search from the other end, kept beside the base's
+            for (int l = 0; l < loops.Count; l++)
+            {
+                LiftLoopCache.Loop copy = CopyOf(loops[l]);
+                bool want = LoadPointMemo.Search(copy, ends[l].Top, ends[l].Base, Samples, out float3 p, out float3 d);
+                bool got = memo.FindAtTop(copy, ends[l].Base, ends[l].Top, Samples, out float3 mp, out float3 md);
+                memo.Find(copy, ends[l].Base, ends[l].Top, Samples, out float3 bpt, out float3 bd);
+                Check(want && got && p.Equals(mp) && d.Equals(md) && math.dot(math.normalizesafe(md.xz), math.normalizesafe(bd.xz)) < -0.9f &&
+                      math.distance(mp.xz, ends[l].Top.xz) < math.distance(mp.xz, ends[l].Base.xz), "b7/top", $"loop {l}: {want}/{got} {p} {mp} {bpt}");
+            }
+            Check(memo.Searches == 2 * loops.Count && memo.Hits == 2 * loops.Count, "b7/top-count", $"searched {memo.Searches}, kept {memo.Hits}");
+
             // Every changed input searches again.
             LiftLoopCache.Loop baseLoop = loops[0];
             float3 bp = ends[0].Base, tp = ends[0].Top;

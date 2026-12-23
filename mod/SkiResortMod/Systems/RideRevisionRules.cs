@@ -58,6 +58,10 @@ namespace SkiResortMod.Systems
             return h;
         }
 
+        /// <summary>A gondola's load point at its top (the ride down) on a loop's signature.</summary>
+        public static ulong MixTopLoad(ulong h, double px, double py, double pz, double dx, double dy, double dz) =>
+            MixDir(MixDir(MixDir(MixMeters(MixMeters(MixMeters(h, px), py), pz), dx), dy), dz);
+
         /// <summary>One carrier of the lift last mixed (a respawn keeps the index and moves the version). LoopSignature mixes them in
         /// CarrierKey order.</summary>
         public static ulong MixCarrier(ulong h, int index, int version) => Mix(Mix(h, index), version);

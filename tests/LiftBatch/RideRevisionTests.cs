@@ -290,7 +290,11 @@ namespace LiftBatch
             string body = at >= 0 ? Body(r, "internal struct RideLoop") : null;
             s_Check(body != null && body.Contains("public Entity Base, Top;") && body.Contains("public int TypeIndex;") && body.Contains("public bool Shuttle;") &&
                     body.Contains("public Entity[] Vehicles;") && body.Contains("public float3 LoadPoint, LoadDir;") && body.Contains("public bool LoadKnown;") &&
-                    body.Contains("public float LengthM;") && System.Text.RegularExpressions.Regex.Matches(body, "public ").Count == 7, W,
+                    body.Contains("public float LengthM;") && System.Text.RegularExpressions.Regex.Matches(body, "public ").Count == 9 &&
+                    body.Contains("public float3 TopLoadPoint, TopLoadDir;") && body.Contains("public bool TopLoadKnown;") &&
+                    sig.Contains("RideRevisionRules.MixTopLoad(sigs[l], r.TopLoadPoint.x, r.TopLoadPoint.y, r.TopLoadPoint.z, r.TopLoadDir.x, r.TopLoadDir.y, r.TopLoadDir.z)") &&
+                    RideRevisionRules.MixTopLoad(7UL, 1, 2, 3, 0, 0, -1) != RideRevisionRules.MixTopLoad(7UL, 1, 2.1, 3, 0, 0, -1) &&
+                    RideRevisionRules.MixTopLoad(7UL, 1, 2, 3, 0, 0, -1) != RideRevisionRules.MixTopLoad(7UL, 1, 2, 3, 0, 1, 0), W,
                     "RideLoop has exactly the fields the signature mixes (add a field: add it to RideLoopSignature.Of and RR-4)");
         }
 

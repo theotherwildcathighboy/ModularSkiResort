@@ -65,6 +65,7 @@ namespace SkiResortMod.Systems
             m_RideSeen.Clear();
             m_LateRideRefused = 0;
             ForgetDark();
+            ForgetDown();
             m_TopBlocked.Clear();   // entity indices are reused across loads (the graph publishes again after the load)
             m_TopWaits.Clear();
             m_TopBlockedSince.Clear();
@@ -148,7 +149,7 @@ namespace SkiResortMod.Systems
                 m_ReadyLineFrame = now;
                 m_ReadyLineBases.Clear();
                 foreach (Rider r in m_Riders.Values)
-                    if (r.State == CustodyState.Line && !r.Leaving && r.Host != Entity.Null && SkiLiftDayRules.AtOrAfter(now, r.ReadyAt))
+                    if (r.State == CustodyState.Line && !r.Leaving && !r.Down && r.Host != Entity.Null && SkiLiftDayRules.AtOrAfter(now, r.ReadyAt))
                         m_ReadyLineBases.Add(r.Host);
             }
             return m_ReadyLineBases.Contains(baseStation);
@@ -279,6 +280,8 @@ namespace SkiResortMod.Systems
                     n++;
                 else if (r.State == CustodyState.Chair && m_VehicleLoop.TryGetValue(r.Vehicle, out int l) && m_Loops[l].Top == building)
                     n++;   // a chair rider of a lift whose TOP is this building, read now (CarrierRiders is the update's start)
+                else if (r.Down && m_Anchors.TryGetValue(r.Vehicle, out Anchor a) && a.Host == building)
+                    n++;   // in the line at this top (SkiRiderSystem.Down.cs)
             }
             foreach (KeyValuePair<Entity, CarrierDay> kv in m_OnCarrier)
                 if (kv.Value.Lodge == building || kv.Value.Base == building)
@@ -300,13 +303,13 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The lift's service for the hub and the junction sign: Open, Closing (closed to new riders, riders still on the
-        /// carriers) or Closed. It reads the boarding state (IsLiftClosedForRiders: the player's Close, a top with no open
+        /// carriers or waiting at the top for the ride down) or Closed. It reads the boarding state (IsLiftClosedForRiders: the player's Close, a top with no open
         /// trail, a destroyed station), so a top-blocked lift shows Closing / Closed while its Close check box stays off (the true state
         /// with no hub contract change).</summary>
         public LiftServiceState ServiceOf(Entity baseStation)
         {
             TopOf(baseStation, out Entity top);
-            return SkiLiftDayRules.ServiceOf(IsLiftClosedForRiders(baseStation, top) || IsDarkClosed(baseStation), CarrierRiders(baseStation));
+            return SkiLiftDayRules.ServiceOf(IsLiftClosedForRiders(baseStation, top) || IsDarkClosed(baseStation), CarrierRiders(baseStation) + TopWaiting(baseStation));
         }
 
         /// <summary>Why the lift takes no new riders, for the hub's word next to Closing / Closed (LiftClosedWhy,
@@ -341,9 +344,9 @@ namespace SkiResortMod.Systems
                     continue;
                 if (r.State == CustodyState.Chair)
                     carriers++;
-                else if (r.State == CustodyState.Line && !r.Leaving)
+                else if (r.State == CustodyState.Line && !r.Leaving && !r.DownHome)
                 {
-                    if (SkiLiftDayRules.AtOrAfter(now, r.ReadyAt))
+                    if (SkiLiftDayRules.AtOrAfter(now, r.ReadyAt) && !r.Down)   // the line at the top is on its way down
                         line++;
                     else
                         onTheWay++;
@@ -417,8 +420,12 @@ namespace SkiResortMod.Systems
         private void CountCarrierRiders()
         {
             m_CarrierCount.Clear();
+            m_TopWaiting.Clear();
+            m_DownAboard = 0;
             foreach (Rider r in m_Riders.Values)
             {
+                if (r.Down)
+                    CountDown(r);
                 if (r.State != CustodyState.Chair || !m_VehicleLoop.TryGetValue(r.Vehicle, out int l))
                     continue;
                 RideLoop loop = m_Loops[l];
@@ -545,10 +552,11 @@ namespace SkiResortMod.Systems
             long lap = System.Diagnostics.Stopwatch.GetTimestamp();
             m_RerouteMemo.Clear();
             LunchPass(now);   // lunch ends, the hide check, the Off drain (SkiRiderSystem.Lunch.cs), in this pass's budgets
+            DownPass();       // the lines at the tops: laid out, or sent home the hidden way (SkiRiderSystem.Down.cs)
             SkiWaitProbe.DayLunchMs += LapMs(ref lap);
             m_DayScratch.Clear();
             foreach (Rider r in m_Riders.Values)
-                if (r.State == CustodyState.Line || r.State == CustodyState.Holding)
+                if ((r.State == CustodyState.Line || r.State == CustodyState.Holding) && !r.Down)
                     m_DayScratch.Add(r);
             m_ClosedMemo.Clear();   // one dictionary for the system, cleared per pass (was a new one every pass)
             Dictionary<Entity, bool> closedMemo = m_ClosedMemo;
@@ -686,7 +694,7 @@ namespace SkiResortMod.Systems
                               $"({m_SkiHome} at a run's end, {m_VisitsEnded} visits ended at the deadline)";
                 if (SkiResortMod.Settings.SkiResortSettings.DiagnosticsOn)
                     LogAfterFrame(SkiLogLine.Compact(head, $", {m_Rerouted} rerouted, " +
-                                 $"{m_LateRideRefused} sent home from a line whose ride would end past closing + grace, {m_OffAtBase} off at the base (coming down), {m_CloseOffAtBase} off a closed tram at its base; latest deadline " +
+                                 $"{m_LateRideRefused} sent home from a line whose ride would end past closing + grace, {m_RodeDown} rode down, {m_DownEnded} at a top sent home the hidden way, {m_OffAtBase} off at the base (coming down), {m_CloseOffAtBase} off a closed tram at its base; latest deadline " +
                                  $"{LatestDeadlineText(now)}; walking groups: {m_GroupSkipped} passed over at the intercept (per pass; census: {CensusText()}), {m_GroupReleased} released " +
                                  $"from custody; {m_DisembarkHealed} riders healed of Disembarking, {m_AssertBreaches} custody breaches; " +
                                  $"{m_BacklogPasses} line passes over budget (carried to the next frame); {PartyText()}; {BootWalkText()}{LunchText()}; " +
@@ -719,6 +727,8 @@ namespace SkiResortMod.Systems
                 sb.Append(", ").Append(m_OffAtBase).Append(" off at the base (coming down)");
             if (m_CloseOffAtBase > 0)
                 sb.Append(", ").Append(m_CloseOffAtBase).Append(" off a closed tram at its base");
+            Nonzero(sb, m_RodeDown, "rode down");
+            Nonzero(sb, m_DownEnded, "at a top sent home the hidden way");
             sb.Append("; latest deadline ").Append(LatestDeadlineText(now));
             if (m_GroupSkipped > 0 || m_GroupReleased > 0)
                 sb.Append("; walking groups: ").Append(m_GroupSkipped).Append(" passed over at the intercept, ").Append(m_GroupReleased).Append(" released from custody");
@@ -840,7 +850,7 @@ namespace SkiResortMod.Systems
             return $"{(int)hour:D2}:{(int)((hour - (int)hour) * 60.0):D2}";
         }
 
-        /// <summary>The line at this base laid out: ready riders in line order on the corral slots, visible up to VisibleSlots.</summary>
+        /// <summary>The line at this base (or at a top: the ride down, no load gate there) laid out: ready riders in line order on the corral slots, visible up to VisibleSlots.</summary>
         private void LayOutLine(Entity baseStation, uint now)
         {
             if (!m_LineAnchors.TryGetValue(baseStation, out Anchor a) || !Live(a.Entity))
@@ -866,7 +876,7 @@ namespace SkiResortMod.Systems
             Transform pose = em.GetComponentData<Transform>(a.Entity);
             SkiWaitProbe.DayPoseMs += SkiFrameCost.Ms(p0);
             float sideM = SkiLiftDayRules.LineSideM(null);
-            if (m_BaseLoop.TryGetValue(baseStation, out int l))
+            if (LoopOfLine(baseStation, out int l))
             {
                 int ti = m_Loops[l].TypeIndex;
                 if (ti >= 0 && ti < SkiCatalog.Lifts.Count)
@@ -1755,16 +1765,22 @@ namespace SkiResortMod.Systems
         private bool LinePose(Entity station, out Transform pose)
         {
             pose = default;
-            if (!m_BaseLoop.TryGetValue(station, out int l) || !m_Loops[l].LoadKnown)
+            if (!m_BaseLoop.TryGetValue(station, out int l))
+                return TopLinePose(station, out pose);   // a gondola's top (SkiRiderSystem.Down.cs)
+            if (!m_Loops[l].LoadKnown)
                 return false;
-            RideLoop loop = m_Loops[l];
-            float3 p = loop.LoadPoint;
+            pose = PoseAt(m_Loops[l].LoadPoint, m_Loops[l].LoadDir);
+            return true;
+        }
+
+        /// <summary>A load point on the terrain, facing the carriers' travel there.</summary>
+        private Transform PoseAt(float3 p, float3 travel)
+        {
             TerrainHeightData heights = m_Terrain.GetHeightData();
             if (heights.isCreated)
                 p.y = TerrainUtils.SampleHeight(ref heights, p);
-            float3 dir = math.normalizesafe(new float3(loop.LoadDir.x, 0f, loop.LoadDir.z), new float3(0f, 0f, 1f));
-            pose = new Transform(p, quaternion.LookRotationSafe(dir, math.up()));
-            return true;
+            float3 dir = math.normalizesafe(new float3(travel.x, 0f, travel.z), new float3(0f, 0f, 1f));
+            return new Transform(p, quaternion.LookRotationSafe(dir, math.up()));
         }
 
         private string DevDayJson() =>

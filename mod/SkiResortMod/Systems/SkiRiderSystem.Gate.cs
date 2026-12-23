@@ -76,23 +76,30 @@ namespace SkiResortMod.Systems
         {
             if (!loop.LoadKnown)
                 return true;
-            // LinePose's frame without its terrain sample (only xz counts here)
-            float3 dir = math.normalizesafe(new float3(loop.LoadDir.x, 0f, loop.LoadDir.z), new float3(0f, 0f, 1f));
-            float3 d = position - loop.LoadPoint;
-            float2 local = new float2(d.x * dir.z - d.z * dir.x, d.x * dir.x + d.z * dir.z);   // (right, forward) of a LookRotation(dir, up)
-            if (!SkiLiftDayRules.AtLoadPoint(local))
+            if (!SkiLiftDayRules.AtLoadPoint(LoadLocal(loop.LoadPoint, loop.LoadDir, position)))
                 return false;
             m_LoadPointSeen[loop.Base] = now;
             return true;
         }
 
+        /// <summary>A position in a load point's frame: LinePose's without its terrain sample (only xz counts here).</summary>
+        private static float2 LoadLocal(float3 point, float3 travel, float3 position)
+        {
+            float3 dir = math.normalizesafe(new float3(travel.x, 0f, travel.z), new float3(0f, 0f, 1f));
+            float3 d = position - point;
+            return new float2(d.x * dir.z - d.z * dir.x, d.x * dir.x + d.z * dir.z);   // (right, forward) of a LookRotation(dir, up)
+        }
+
         /// <summary>No carrier stood at the lift's load point for LineFallbackFrames (its carriers run elsewhere: a path the load point does
         /// not match): the station radius boards again (Proximity counts those passes), so a lift never stops loading on a geometry miss.</summary>
-        private bool LoadPointLost(in RideLoop loop, uint now)
+        private bool LoadPointLost(in RideLoop loop, uint now) => LoadPointLost(loop.Base, now);
+
+        /// <summary>LoadPointLost of the load point at this station (a base, or a gondola's top).</summary>
+        private bool LoadPointLost(Entity station, uint now)
         {
-            if (!m_LoadPointSeen.TryGetValue(loop.Base, out uint seen))
+            if (!m_LoadPointSeen.TryGetValue(station, out uint seen))
             {
-                m_LoadPointSeen[loop.Base] = now;   // the watch starts
+                m_LoadPointSeen[station] = now;   // the watch starts
                 return false;
             }
             return SkiLiftDayRules.AtOrAfter(now, seen + SkiLiftDayRules.LineFallbackFrames);

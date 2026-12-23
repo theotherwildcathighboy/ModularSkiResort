@@ -29,7 +29,7 @@ namespace SkiResortMod.Systems
                         held?.Add(r.Body);
                         break;
                     case CustodyState.Line:
-                        if (!r.Leaving && SkiLiftDayRules.AtOrAfter(now, r.ReadyAt))
+                        if (!r.Leaving && !r.Down && SkiLiftDayRules.AtOrAfter(now, r.ReadyAt))
                             standing?.Add(r.Body);
                         break;
                 }

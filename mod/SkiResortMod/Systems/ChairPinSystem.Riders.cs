@@ -75,7 +75,9 @@ namespace SkiResortMod.Systems
                     Vehicles = loop.m_Chairs.ToArray(),
                     LengthM = (float)(loop.m_Length * 0.5),
                 };
-                ride.LoadKnown = TryLoadPoint(loop, out ride.LoadPoint, out ride.LoadDir);
+                ride.LoadKnown = TryLoadPoint(loop, false, out ride.LoadPoint, out ride.LoadDir);
+                if (ride.TypeIndex >= 0 && ride.TypeIndex < SkiCatalog.Lifts.Count && SkiCatalog.Lifts[ride.TypeIndex].Id == "gondola")
+                    ride.TopLoadKnown = TryLoadPoint(loop, true, out ride.TopLoadPoint, out ride.TopLoadDir);   // the ride down
                 into.Add(ride);
             }
         }
@@ -86,8 +88,8 @@ namespace SkiResortMod.Systems
 
         /// <summary>The load point: the point of the straight up lane nearest the base station (xz), with the travel direction there
         /// (SkiLiftDayRules.FindLoadPoint: LoadSamples even samples, then a fine pass). False without both stations, a loop length or an
-        /// up-lane sample.</summary>
-        private bool TryLoadPoint(LiftLoopCache.Loop loop, out float3 point, out float3 dir)
+        /// up-lane sample. <paramref name="top"/>: the mirror, the point of the down lane nearest the top station.</summary>
+        private bool TryLoadPoint(LiftLoopCache.Loop loop, bool top, out float3 point, out float3 dir)
         {
             point = dir = float3.zero;
             EntityManager em = EntityManager;
@@ -97,7 +99,8 @@ namespace SkiResortMod.Systems
                 return false;
             float3 b = em.GetComponentData<Transform>(loop.m_BaseStation).m_Position;
             float3 t = em.GetComponentData<Transform>(loop.m_TopStation).m_Position;
-            return m_LoadPoints.Find(loop, b, t, LoadSamples, out point, out dir);   // searched again only when the geometry changed
+            // searched again only when the geometry changed
+            return top ? m_LoadPoints.FindAtTop(loop, b, t, LoadSamples, out point, out dir) : m_LoadPoints.Find(loop, b, t, LoadSamples, out point, out dir);
         }
 
         /// <summary>The gate of the loop between these stations at the last hold poll: held (no power or closed) and whether its census row

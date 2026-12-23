@@ -113,6 +113,7 @@ namespace SkiResortMod.Systems
             m_GeoMaxMs = m_OpenMaxMs = 0.0;
             m_Riders?.SetTopBlocked(null, null);   // no graph, no top rule (fail open)
             m_Riders?.SetTopUnlit(null);
+            m_Riders?.SetTopOpen(null);
             m_SourceOf.Clear();
             m_TrafficGone.Clear();
             m_TrafficPushed.Clear();
@@ -423,6 +424,7 @@ namespace SkiResortMod.Systems
             m_TopBlockedScratch.Clear();
             m_TopWaitsScratch.Clear();
             m_TopUnlitScratch.Clear();
+            m_TopOpenScratch.Clear();
             m_TopTallyScratch.Clear();
             m_LiftLeadsOn.Clear();
             for (int l = 0; l < m_GraphLifts.Count; l++)
@@ -438,6 +440,8 @@ namespace SkiResortMod.Systems
                 if (m_GraphLiftTop[l] == Entity.Null)
                     continue;
                 TopTally reach = SkiRunGraphRules.TopReachOf(m_LiftGraph, l, m_TopTallyScratch, m_LiftLeadsOn);
+                if (reach.Open > 0)
+                    m_TopOpenScratch.Add(m_GraphLiftBase[l]);
                 if (DaylightRules.TopUnlit(reach.Open, reach.Unlit, m_GraphLiftShuttle[l]))
                     m_TopUnlitScratch.Add(m_GraphLiftBase[l]);
                 if (HazardRules.TopBlocksBoarding(reach.Runs, reach.Open, 0, m_GraphLiftShuttle[l]))
@@ -450,11 +454,13 @@ namespace SkiResortMod.Systems
             }
             m_Riders.SetTopBlocked(m_TopBlockedScratch, m_TopWaitsScratch);
             m_Riders.SetTopUnlit(m_TopUnlitScratch);
+            m_Riders.SetTopOpen(m_TopOpenScratch);
         }
 
         private readonly HashSet<Entity> m_TopBlockedScratch = new HashSet<Entity>();
         private readonly HashSet<Entity> m_TopWaitsScratch = new HashSet<Entity>();
         private readonly HashSet<Entity> m_TopUnlitScratch = new HashSet<Entity>();
+        private readonly HashSet<Entity> m_TopOpenScratch = new HashSet<Entity>();   // tops with an open trail in reach (the ride down)
         private readonly List<TopTally> m_TopTallyScratch = new List<TopTally>();   // each graph lift's own top
 
         /// <summary>"Skiers [graph]" when the counts or the dead-end runs changed (not per rebuild).</summary>

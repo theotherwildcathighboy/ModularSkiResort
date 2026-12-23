@@ -967,7 +967,8 @@ namespace SkiResortMod.Systems
                     }
                     if (!m_Riders.ContainsKey(r.Body) || !RiderLive(r))
                         return;
-                    if (DayAtTop(loop, r, TopExit.Lap))   // no run there: the hidden lap (the line anchor of its base)
+                    // no run there: the ride down (SkiRiderSystem.Down.cs), else the hidden lap (the line anchor of its base)
+                    if (RideDown(loop, r, TopExit.Lap) || DayAtTop(loop, r, TopExit.Lap))
                     {
                         m_LunchEndSkiOff++;
                         return;

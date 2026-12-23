@@ -2207,7 +2207,7 @@ namespace SkiResortMod.Systems
                 m_HoldRiders = World.GetExistingSystemManaged<SkiRiderSystem>();
             bool area = m_HoldCharge != null && m_HoldCharge.IsLiftClosed(hold.Base, hold.Top);
             bool player = m_HoldRiders != null && m_HoldRiders.IsLiftClosedForLoop(hold.Base, hold.Top);   // The player's Close only
-            bool occupied = m_HoldRiders != null && m_HoldRiders.CarrierRiders(hold.Base) > 0;
+            bool occupied = m_HoldRiders != null && m_HoldRiders.OccupiedLift(hold.Base);   // on a carrier, or at the top for the ride down
             // Idle (outside the carriers' hours with an empty line, or no open trail at its top) runs until empty, then holds too
             bool rests = m_HoldCharge != null && m_HoldCharge.RestsOutOfHours(hold.Base, hold.Top);
             bool idle = m_HoldRiders != null && m_HoldRiders.IdleForLoop(hold.RowBase, rests);   // the census Base role (a loop's Base is geometry order)
