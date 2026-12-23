@@ -581,6 +581,8 @@ Appended fields and bindings by contract:
   The census lot groups of 10 or more spaces are places too. So are the vanilla hotels, clinics, restrooms and stops of the places scan.
   The map signature now holds the grading scheme and the unit setting. A switch with the map open rebuilds the map. Every path
   writes every field.
+- 120 (Even slope): `DrawRun.evenSlope` after `skiWay`, and the `setDrawRun` key "evenSlope". It is the option `CatTrackGradeConstant`, which the
+  options page hides. The check writes and saves it.
 - 118 (legend of the avalanche areas): new binding `avalancheLegend` (`AvalancheLegendState`): `shown`, `computing` and the three area
   colors `small`, `large`, `veryLarge` as "#rrggbb" from `AvalancheZoneColors`. Always observed, like `busCard`. It changes only when the
   view opens or closes and when the first scan ends. Every path writes every field.
