@@ -42,7 +42,6 @@ namespace SkiResortMod.Settings
                 { m_Setting.GetOptionGroupLocaleID(SkiResortSettings.GroupHazards), "Mountain hazards" },
                 { m_Setting.GetOptionGroupLocaleID(SkiResortSettings.GroupLook), "Look only" },
                 { m_Setting.GetOptionGroupLocaleID(SkiResortSettings.GroupTools), "Tools and guides" },
-                { m_Setting.GetOptionGroupLocaleID(SkiResortSettings.GroupCatTracks), "Cat tracks" },
                 { m_Setting.GetOptionGroupLocaleID(SkiResortSettings.GroupKeybindings), "Key bindings" },
                 { m_Setting.GetOptionGroupLocaleID(SkiResortSettings.GroupDiagnostics), "Diagnostics" },
                 { m_Setting.GetOptionGroupLocaleID(SkiResortSettings.GroupReset), "Reset" },
@@ -452,24 +451,6 @@ namespace SkiResortMod.Settings
                     "After you draw or change a lift line, the mod raises its towers and moves them along the line. Chairs and " +
                     "cabins then stay at least 3 m (10 ft) above the ground (trams 5 m, 16 ft). Off: the towers stay where the game " +
                     "puts them. Default on."
-                },
-                {
-                    m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.CatTrackGradeMaxDeg)),
-                    "Max slope"
-                },
-                {
-                    m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.CatTrackGradeMaxDeg)),
-                    "The steepest a cat track may climb. A track that cannot stay under it turns red and needs more length. Default " +
-                    "14°."
-                },
-                {
-                    m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.CatTrackGradeConstant)),
-                    "Constant grade"
-                },
-                {
-                    m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.CatTrackGradeConstant)),
-                    "On: one even slope from end to end. Off: the track follows the ground and moves as little earth as the max " +
-                    "slope allows. Default off."
                 },
 
                 // --- Keys and support ---

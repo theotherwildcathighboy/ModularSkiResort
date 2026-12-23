@@ -93,8 +93,9 @@ Notes...
 
 **Options:**
 - The options are now on six tabs: General, Guests and money, Mountain, Appearance, Building, and Keys and support.
-- The page shows 30 options instead of 56. The game's Show Advanced button at the top right shows 14 more.
-- 13 options are no longer on the page. A value you changed keeps its effect. "Reset all options to defaults" puts it back.
+- The page shows 30 options instead of 56. The game's Show Advanced button at the top right shows 12 more.
+- 15 options are no longer on the page. A value you changed keeps its effect. "Reset all options to defaults" puts it back.
+- "Constant grade" for cat tracks is now the "Even slope" check in the trail tool's Cat track mode.
 - An option that does nothing because another one is off is gray.
 - "Copy diagnostics" now lists every option you changed.
 

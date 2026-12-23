@@ -41,7 +41,6 @@ namespace ResortBatch
             ("Appearance", "Look", A, "ShowTrailNumbers SnowGunPlumes"),
             ("Building", "Tools", S, "QuickRunsEnabled ShowSnowLineWhilePlacing ShowSkiAreaRadius LiftBuildAids"),
             ("Building", "Tools", A, "LiftTowerPlanner"),
-            ("Building", "CatTracks", A, "CatTrackGradeMaxDeg CatTrackGradeConstant"),
             ("Support", "Keybindings", S, "ToggleTrailToolBinding ToggleLiftLineToolBinding BuildLiftLineBinding ToggleQuickRunsToolBinding " +
                 "ToggleGladeToolBinding GladeNextVariantBinding GladeNextModeBinding ToggleSlopeOverlayBinding DumpDiagnosticsBinding"),
             ("Support", "Diagnostics", S, "DiagnosticMeasurements CopyDiagnostics ShowTestAvalanche"),
@@ -52,6 +51,8 @@ namespace ResortBatch
         private static readonly Dictionary<string, string> Hidden = new Dictionary<string, string>
         {
             ["ShowSlopeOverlay"] = "the hub button and the key write the same value",
+            ["CatTrackGradeMaxDeg"] = "the default is the highest value, a lower one only refuses more tracks",
+            ["CatTrackGradeConstant"] = "the Even slope check in the trail dock writes the same value",
             ["CatTrackWidthM"] = "Ctrl + mouse wheel sets the width in the tool",
             ["RunOutlineSize"] = "only the run areas of 1.0 that are not converted",
             ["SkiDayPowderPct"] = "a balance number",
@@ -133,7 +134,7 @@ namespace ResortBatch
             Check(Page.GroupBy(x => x.Group).All(g => g.Select(x => x.Tab).Distinct().Count() == 1), "OP-1", "one group name is on two tabs");
 
             int Values(string level) => props.Count(p => want.TryGetValue(p.Name, out var w) && w.Level == level && p.PropertyType != typeof(ProxyBinding) && !Has<SettingsUIButtonAttribute>(p));
-            Check(Values(S) == 30 && Values(A) == 14, "OP-1", $"{Values(S)} values shown and {Values(A)} advanced, want 30 and 14 (the owner asked for few: think twice before one more)");
+            Check(Values(S) == 30 && Values(A) == 12, "OP-1", $"{Values(S)} values shown and {Values(A)} advanced, want 30 and 12 (the owner asked for few: think twice before one more)");
         }
 
         private static void Texts(PropertyInfo[] props)

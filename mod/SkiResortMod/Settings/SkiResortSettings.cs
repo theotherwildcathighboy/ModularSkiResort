@@ -17,8 +17,8 @@ namespace SkiResortMod.Settings
     [FileLocation("ModsSettings/SkiResortMod/SkiResortMod")]
     // Rows of one group follow the declaration order below
     [SettingsUITabOrder(TabGeneral, TabGuests, TabMountain, TabAppearance, TabBuilding, TabSupport)]
-    [SettingsUIGroupOrder(GroupHub, GroupUnits, GroupGuests, GroupMoney, GroupArea, GroupSnow, GroupHazards, GroupLook, GroupTools, GroupCatTracks, GroupKeybindings, GroupDiagnostics, GroupReset)]
-    [SettingsUIShowGroupName(GroupHub, GroupUnits, GroupGuests, GroupMoney, GroupArea, GroupSnow, GroupHazards, GroupLook, GroupTools, GroupCatTracks, GroupKeybindings, GroupDiagnostics, GroupReset)]
+    [SettingsUIGroupOrder(GroupHub, GroupUnits, GroupGuests, GroupMoney, GroupArea, GroupSnow, GroupHazards, GroupLook, GroupTools, GroupKeybindings, GroupDiagnostics, GroupReset)]
+    [SettingsUIShowGroupName(GroupHub, GroupUnits, GroupGuests, GroupMoney, GroupArea, GroupSnow, GroupHazards, GroupLook, GroupTools, GroupKeybindings, GroupDiagnostics, GroupReset)]
     // One keyboard action declaration per binding (conflict warnings, see engine notes)
     [SettingsUIKeyboardAction(ActToggleGlade)]
     [SettingsUIKeyboardAction(ActGladeNextVariant)]
@@ -50,7 +50,6 @@ namespace SkiResortMod.Settings
         public const string GroupHazards = "Hazards";
         public const string GroupLook = "Look";
         public const string GroupTools = "Tools";
-        public const string GroupCatTracks = "CatTracks";
         public const string GroupKeybindings = "Keybindings";
         public const string GroupDiagnostics = "Diagnostics";
         public const string GroupReset = "Reset";
@@ -462,22 +461,6 @@ namespace SkiResortMod.Settings
         [SettingsUISection(TabBuilding, GroupTools)]
         public bool LiftTowerPlanner { get; set; }
 
-        // The trail tool's Cat track mode (grades the corridor on Create). Read live by TrailStrokeToolSystem.GradeParamsNow (Grade.cs).
-        // Values are clamped there. A change re-solves the pending pieces.
-
-        /// <summary>The steepest slope a graded cat track may climb, degrees (3-14, step 0.5, default 14). The top of the range is
-        /// the blue-run crux: 14 reads as exactly 25 % grade (TrailStrokeToolSystem.GradeParamsNow, DisplayUnits.CatTrackMaxGrade).</summary>
-        [SettingsUISlider(min = DisplayUnits.CatTrackDegMin, max = DisplayUnits.CatTrackDegMax, step = 0.5f, unit = "angle")]
-        [SettingsUIAdvanced]
-        [SettingsUISection(TabBuilding, GroupCatTracks)]
-        public float CatTrackGradeMaxDeg { get; set; }
-
-        /// <summary>Off (default) = Follow ground, the least earthwork under the grade limit. On = Constant grade, one straight ramp
-        /// between the two ends.</summary>
-        [SettingsUIAdvanced]
-        [SettingsUISection(TabBuilding, GroupCatTracks)]
-        public bool CatTrackGradeConstant { get; set; }
-
         // ==== Keys and support ====
 
         // Key bindings must stay public get+set ProxyBinding (ModSetting.cs:32-34). Defaults come from the attribute via the base
@@ -621,6 +604,20 @@ namespace SkiResortMod.Settings
         /// Default off. A settings file from 1.0.2 or older has no key and loads the default.</summary>
         [SettingsUIHidden]
         public bool ShowSlopeOverlay { get; set; }
+
+        // The trail tool's Cat track mode (grades the corridor on Create). Read live by TrailStrokeToolSystem.GradeParamsNow (Grade.cs).
+        // Values are clamped there. A change re-solves the pending pieces.
+
+        /// <summary>The steepest slope a graded cat track may climb, degrees (3-14, step 0.5, default 14). The top of the range is
+        /// the blue-run crux: 14 reads as exactly 25 % grade (TrailStrokeToolSystem.GradeParamsNow, DisplayUnits.CatTrackMaxGrade).</summary>
+        [SettingsUISlider(min = DisplayUnits.CatTrackDegMin, max = DisplayUnits.CatTrackDegMax, step = 0.5f, unit = "angle")]
+        [SettingsUIHidden]
+        public float CatTrackGradeMaxDeg { get; set; }
+
+        /// <summary>Off (default) = Follow ground, the least earthwork under the grade limit. On = Constant grade, one straight ramp
+        /// between the two ends. The trail dock's Even slope check writes it (setDrawRun "evenSlope").</summary>
+        [SettingsUIHidden]
+        public bool CatTrackGradeConstant { get; set; }
 
         /// <summary>The width Cat track mode starts with = the graded flat top = the trail's width, meters (8-32, default 20 =
         /// GradeParams.DefaultTopWidthM; Ctrl + wheel changes it in the mode).
