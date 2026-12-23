@@ -759,8 +759,8 @@ namespace SkiResortMod.Systems
                 Nonzero(sb, m_WalkHomeDone, "home done");
                 Nonzero(sb, m_HomeWalkFallback, "released at the base instead of a walk home");
             }
-            if (m_DoorGone > 0)
-                sb.Append("; ").Append(m_DoorGone).Append(" guests went into their lodge before they were taken in");
+            if (m_DoorSeen > 0)
+                sb.Append("; ").Append(DoorText());
             // the load gate (SkiRiderSystem.Gate.cs): always named once riders boarded, so a gate that never fills is a visible 0
             if (m_Boarded > 0)
             {

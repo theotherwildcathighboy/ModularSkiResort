@@ -11,6 +11,10 @@ not hidden) within `SkiLiftDayRules.InterceptRadiusM` of its lodge. The lodge is
 skier is seated on the line anchor of the nearest base station in reach whose lift takes riders. It is hidden there with Unspawned, as
 vanilla does for passengers. Its `ReadyAt` is now plus the walk to the load point.
 
+A skier in that radius first walks on to the lodge's door under watch (`SkiRiderSystem.Door.cs`). It is taken at the door, at vanilla's
+arrival, or where it stands still for `DoorStallFrames`. A walk around the building is no stall. A wait at a red light or in a queue starts
+the count again. `DoorWatchFrames` is the longest watch. The day line counts every end of a watch, and where the stalled ones stood.
+
 Custody starts at the lodge's door, so the ticket counts there. `SkiGuestCounterSystem` reads `CopyDayCustody` as "on site".
 
 The lodge feeds its nearest open lift. It also feeds every open lift whose base lies at most `SkiLiftSpreadRules.EntryExtraM` (150 m)
