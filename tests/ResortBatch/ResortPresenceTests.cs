@@ -9,7 +9,7 @@ using SkiResortMod.Systems;
 namespace SkiResortMod
 {
     /// <summary>Test stand-in for the mod's Mod.Log (ILog): records each Info line.</summary>
-    internal static class Mod
+    internal static partial class Mod
     {
         public static readonly TestLog Log = new TestLog();
     }

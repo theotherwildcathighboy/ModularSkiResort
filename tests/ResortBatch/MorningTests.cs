@@ -30,7 +30,6 @@ namespace ResortBatch
         private const string Tag = "morning/";
         private const string SystemsDir = "mod/SkiResortMod/Systems";
         private const string SettingsFile = "mod/SkiResortMod/Settings/SkiResortSettings.cs";
-        private const string SettingsLocale = "mod/SkiResortMod/Settings/LocaleEN.cs";
         private static Func<bool, string, string, bool> s_Check;
 
         public static void Run(Func<bool, string, string, bool> check)
@@ -231,10 +230,10 @@ namespace ResortBatch
         private static void Sources()
         {
             string jobs = Path.Combine(SystemsDir, "SkiDaySystem.Jobs.cs"), sys = Path.Combine(SystemsDir, "SkiDaySystem.cs");
-            if (!Check(File.Exists(jobs) && File.Exists(sys) && File.Exists(SettingsFile) && File.Exists(SettingsLocale), "TL-SRC",
+            if (!Check(File.Exists(jobs) && File.Exists(sys) && File.Exists(SettingsFile), "TL-SRC",
                        "files missing (run from the repo root)"))
                 return;
-            string j = File.ReadAllText(jobs), s = File.ReadAllText(sys), st = File.ReadAllText(SettingsFile), lo = File.ReadAllText(SettingsLocale);
+            string j = File.ReadAllText(jobs), s = File.ReadAllText(sys), st = File.ReadAllText(SettingsFile);
             Check(Count(j, "SkiDayRules.WithTilt(") == 2 && Count(j, "SkiDayRules.MorningTilt(") == 1 && j.Contains("public byte TiltOn;"), "TL-SRC",
                   "ClaimJob applies WithTilt at both Chance calls (the claim and the too-late measure), one MorningTilt call, the TiltOn field");
             int tilt = j.IndexOf("p = SkiDayRules.WithTilt(p, TiltOf(who, aj));", StringComparison.Ordinal);
@@ -246,8 +245,6 @@ namespace ResortBatch
                   "the pass reads the option once and hands it to ClaimJob");
             Check(st.Contains("DefaultMorningTilt = true") && st.Contains("MorningTilt = DefaultMorningTilt;") && st.Contains("public bool MorningTilt { get; set; }"),
                   "TL-SRC", "the option is on by default and reset to it");
-            Check(lo.Contains("GetOptionLabelLocaleID(nameof(SkiResortSettings.MorningTilt))") && lo.Contains("GetOptionDescLocaleID(nameof(SkiResortSettings.MorningTilt))"),
-                  "TL-SRC", "the option has a label and a description");
         }
 
         // TR-1

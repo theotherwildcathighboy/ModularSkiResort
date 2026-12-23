@@ -951,7 +951,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.SLOPE_OVERLAY", "Slope colors" },
                 { "SkiResort.Hub.SLOPE_OVERLAY_TIP", "Slope within {DIST} of the cursor: <icon:green> under 25%, <icon:blue> to 40%, <icon:black> to 60%, <icon:dblack> above." },
                 { "SkiResort.Hub.SLOPE_OVERLAY_TIP[European]", "Slope within {DIST} of the cursor: green under 15%, blue to 25%, red to 40%, black to 60%, ski route above." },
-                { "SkiResort.Hub.QUICK_REASON[Off]", "Resort Planner is off. Its switch is in Options > Modular Ski Resort > Trails." },
+                { "SkiResort.Hub.QUICK_REASON[Off]", "Resort Planner is off. Its switch is in Options > Modular Ski Resort > Building." },
                 { "SkiResort.Hub.QUICK_REASON[NotArmed]", "Available once a city is loaded." },
                 { "SkiResort.Hub.QUICK_REASON[Disabled]", "The Resort Planner hit an error and is off until the next load. Details are in the mod log." },
                 { "SkiResort.Hub.QUICK_UNAVAILABLE", "The Resort Planner is not available right now." },
@@ -1980,7 +1980,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.SEATS_TIP[Lever]", "To seat more guests, build another road lodge." },
                 { "SkiResort.Hub.SEATS_TIP[NoArrivals]", "Guests arrive only at road lodges and bus depots. Skiers come here for lunch from the lift stations nearby." },
                 { "SkiResort.Hub.SEATS_TIP[NoArrivalsOff]", "Guests arrive only at road lodges and bus depots, so no skier sits here while the lunch break is off." },
-                { "SkiResort.Hub.SEATS_TIP[LunchOff]", "The lunch break is off in Options." },
+                { "SkiResort.Hub.SEATS_TIP[LunchOff]", "The lunch break is off in the advanced Options." },
                 { "SkiResort.Hub.SEATS_TIP[Summer]", "No skiers while no trail is open. Visitors from town still come." },
                 { "SkiResort.Hub.SEATS_FMT[Of]", "{N} of {SEATS}" },
                 { "SkiResort.Hub.SEATS_FMT[Full]", "{PCT} of the seats are taken." },
@@ -2070,7 +2070,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.MONEY_TIP[RunsBooked]", "Trail upkeep. Today's rate per month, by kind:" },
                 { "SkiResort.Hub.MONEY_ROW[Buildings]", "Building upkeep" },
                 { "SkiResort.Hub.MONEY_ROW[Wages]", "Staff wages" },
-                { "SkiResort.Hub.MONEY_TIP[OffSeason]", "After half a day with no open trail, lodges and the school keep half their staff (Options). Off-season lifts need none, except a running tram." },
+                { "SkiResort.Hub.MONEY_TIP[OffSeason]", "After half a day with no open trail, lodges and the school keep half their staff (advanced Options). Off-season lifts need none, except running trams." },
                 { "SkiResort.Hub.MONEY_NET", "Net so far" },
                 { "SkiResort.Hub.MONEY_TIP[Net]", "Income minus all costs: the rows above add up to it." },
                 { "SkiResort.Hub.SECTION[Also]", "Other figures" },
@@ -2089,7 +2089,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.MONEY_TIP[PassesAvg]", "Average price paid: {PRICE}. Each pass keeps the price of its sale, so earlier sales can cost less." },
                 { "SkiResort.Hub.MONEY_ROW[PassesPre]", "Pre-season passes · {N}" },
                 { "SkiResort.Hub.MONEY_ROW[Lessons]", "Lessons · {N}" },
-                { "SkiResort.Hub.MONEY_TIP[Lessons]", "One lesson per guest. Share and price: Options." },
+                { "SkiResort.Hub.MONEY_TIP[Lessons]", "One lesson per guest. Share: advanced Options." },
                 { "SkiResort.Hub.MONEY_TIP[PassesPre]", "One sale before the season opens. Counts in the net of the sale month." },
                 { "SkiResort.Hub.MONEY_ROW[CityIncome]", "Tourist spending drawn" },
                 { "SkiResort.Hub.GUESTS_ROW[Lessons]", "Lessons" },
@@ -2097,12 +2097,12 @@ namespace SkiResortMod
                 { "SkiResort.Hub.GUESTS_ROW[PriceTurned]", "Turned away by price" },
                 { "SkiResort.Hub.GUESTS_TIP[PriceTurned]", "Tourist groups on an outing who left at the ticket price, paying nothing. To keep them, lower the ticket or build better lodges." },
                 { "SkiResort.Hub.GUESTS_TIP[Lessons]", "Guests who took a lesson, one each. Residents who take lessons ski harder trails over the seasons." },
-                { "SkiResort.Hub.MONEY_TIP[Passes]", "Sold before the winter. Holders ski free all season and come more often. Share and price: Options." },
+                { "SkiResort.Hub.MONEY_TIP[Passes]", "Sold before the winter. Holders ski free all season and come more often. Share: advanced Options." },
                 { "SkiResort.Hub.MONEY_ROW[PassHolders]", "Pass holder visits, {MONTH}" },
                 { "SkiResort.Hub.MONEY_TIP[PassHolders]", "Visits by guests on a pass, not passes sold. A season pass pays nothing now, a destination pass pays its day fee." },
                 { "SkiResort.Hub.GUESTS_ROW[PassHolders]", "On a pass" },
                 { "SkiResort.Hub.GUESTS_TIP[PassHolders]", "Residents on a season pass and tourists on a destination pass." },
-                { "SkiResort.Hub.MONEY_TIP[LodgeSpend]", "What paying ski guests spend at the lodges. Per guest: Options." },
+                { "SkiResort.Hub.MONEY_TIP[LodgeSpend]", "What ski guests spend at the lodges. Per guest: advanced Options." },
                 { "SkiResort.Hub.UNLINKED_MONEY", "Trails and lifts that are not linked earn nothing. Their upkeep is still charged." },
                 // The school and patrol tiles, the luxury tiers, the pickers. CG-T6
                 // derives "+12", "20%" (School), "1 km", "15%", "70%" (Patrol) and "40" (the luxury PriceTolerance) from SkiCatalog.
@@ -2621,7 +2621,7 @@ namespace SkiResortMod
                 // The destination pass line (FEE = its day fee, PCT = the share of tourists on one) and the pass sale window
                 // (PRICE / PRICE2 = the opening / stepped pass price, MONTH / MONTH2 = the last month at each price, or the month sales open).
                 { "SkiResort.Hub.MONEY_DEST_TIP[Fee]", "Tourists on a destination pass pay a quarter of the season pass price a day instead of the lift ticket, never more than the ticket." },
-                { "SkiResort.Hub.MONEY_DEST_TIP[Share]", "Fewer tourists hold one while the pass or its day fee is dear. The Options pass share sets both kinds of pass." },
+                { "SkiResort.Hub.MONEY_DEST_TIP[Share]", "Fewer tourists hold one while the pass or its day fee is dear. The pass share is in the advanced Options." },
                 { "SkiResort.Hub.MONEY_DEST_TIP[Raise]", "To raise destination fees, raise the pass price." },
                 { "SkiResort.Hub.MONEY_DEST_TIP[Full]", "Destination guests pay the full lift ticket." },
                 { "SkiResort.Hub.MONEY_SALE_TIP", "Each household buys at its own time, most of them early." },
@@ -2974,8 +2974,8 @@ namespace SkiResortMod
                 { "SkiResort.CatTrack.JOIN_SHAPE", "The track cannot take the longer shape." },
                 { "SkiResort.CatTrack.WRITE_FAILED", "The terrain could not be changed, so nothing was graded. Try again." },
                 // SkiRunGateCascadeSystem.Confirm, the dialog before a Welcome Sign with bound runs is bulldozed. {COUNT} is an integer.
-                { "SkiResort.SignDelete.CONFIRM_ONE", "Bulldozing this Welcome Sign also deletes the 1 ski trail linked to it, with its glade trees and border props. There is no refund and no undo. Lifts and buildings stay. To move the sign, use Relocate in its info panel. To remove everything this mod placed in the city, use Delete all ski resort content in Options > Modular Ski Resort > Reset. Bulldoze it?" },
-                { "SkiResort.SignDelete.CONFIRM_MANY", "Bulldozing this Welcome Sign also deletes the {COUNT} ski trails linked to it, with their glade trees and border props. There is no refund and no undo. Lifts and buildings stay. To move the sign, use Relocate in its info panel. To remove everything this mod placed in the city, use Delete all ski resort content in Options > Modular Ski Resort > Reset. Bulldoze it?" },
+                { "SkiResort.SignDelete.CONFIRM_ONE", "Bulldozing this Welcome Sign also deletes the 1 ski trail linked to it, with its glade trees and border props. There is no refund and no undo. Lifts and buildings stay. To move the sign, use Relocate in its info panel. To remove everything this mod placed in the city, use Delete all ski resort content in Options > Modular Ski Resort > Keys and support. Bulldoze it?" },
+                { "SkiResort.SignDelete.CONFIRM_MANY", "Bulldozing this Welcome Sign also deletes the {COUNT} ski trails linked to it, with their glade trees and border props. There is no refund and no undo. Lifts and buildings stay. To move the sign, use Relocate in its info panel. To remove everything this mod placed in the city, use Delete all ski resort content in Options > Modular Ski Resort > Keys and support. Bulldoze it?" },
                 // SkiSnowLineTooltipSystem, the one line under the cursor while a run or the Welcome Sign is
                 // placed. {SNOW_LINE} and {GUN_LINE} are integer elevations in world meters (LocalizedNumber<int>, unit "integer");
                 // "≈" and "·" are on the UI glyph allowlist.

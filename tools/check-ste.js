@@ -147,10 +147,10 @@ if (args.has('--write')) {
   process.exit(0);
 }
 // Fixed wording rule (glossary section 6): the game draws no tab for a one-tab mod, so an Options path never names "Main"
-// (verified in game). The only allowed form is "Options > Modular Ski Resort > <group>".
+// (verified in game). The only allowed form is "Options > Modular Ski Resort > <tab>".
 const enUS = JSON.parse(fs.readFileSync(path.join(repo, 'locale', 'en-US.json'), 'utf8'));
 for (const [k, v] of Object.entries(enUS.entries || enUS)) {
-  if (typeof v === 'string' && /Modular Ski Resort > Main\b/.test(v)) { fails++; console.log(`FAIL ${k}: Options path names "Main" (write Options > Modular Ski Resort > <group>)`); }
+  if (typeof v === 'string' && /Modular Ski Resort > Main\b/.test(v)) { fails++; console.log(`FAIL ${k}: Options path names "Main" (write Options > Modular Ski Resort > <tab>)`); }
 }
 for (const t of targets) {
   if (t.keyAt) continue;

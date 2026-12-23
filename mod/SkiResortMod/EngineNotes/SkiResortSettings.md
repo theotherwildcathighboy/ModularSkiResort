@@ -1,10 +1,26 @@
 # SkiResortSettings: option design, density polling and key-binding plumbing
 
-Options live under Options > Modular Ski Resort. The mod has its own entry in the Options list and one page with no tab strip (seen in game 2026-11-07). Every balance constant has a setting so players can fix tuning mistakes
-without waiting for a patch. Never rename a property name, because the game persists the names (labels may change). The `Default*` constants are the
+Options live under Options > Modular Ski Resort. The mod has its own entry in the Options list, with six tabs. Never rename a property name, because the game persists the names (labels may change). The `Default*` constants are the
 one copy of each default: `SetDefaults` and every null-settings fallback use them. Each property names its readers. Systems read
 through `Mod.Settings?.X ?? DefaultX` (or a clamped `*Of` reader) because `Mod.Settings` is null before `OnLoad` and after
 `OnDispose`.
+
+## Shown, advanced, hidden
+
+Decompile 1.7.0f1. tests/ResortBatch SettingsPageTests (OP-1 to OP-5) holds the table of every property. A new property needs a row there.
+
+- Shown: 30 values. Each one is a choice that a normal player makes, or a place where a support answer sends players.
+- Advanced (`SettingsUIAdvanced`): 14 values that a hub text names, or that work around a problem.
+  - The Show Advanced button works on a mod page. `AutomaticSettings.IsAdvanced` (:405-411) reads the attribute of any setting. The UI draws
+    the button when a visible option of the open page is advanced, also for a mod (options-screen, `isAdvanced&&e.isVisible`).
+  - The button's state is one flag for all pages. The game does not save it.
+- Hidden (`SettingsUIHidden`): 13 values, and 11 legacy ones. `FillSettingsPage` skips them (:1027). Nothing else reads the attribute, so the
+  file still stores and loads them, and the systems still read them.
+  - The way back is the reset button, and its text says so.
+  - "Copy diagnostics" compares every option with `Mod.DefaultSettings`, so a bug report names a changed hidden value.
+- A tab without a visible row is not drawn. Tab order: `SettingsUITabOrder`. Rows of a group follow the declaration order.
+- A disable condition refreshes live on a mod page. `WidgetBindings` updates each widget of the open page every frame, and
+  `Widget.UpdateBase` (:91-109) calls the condition each time.
 
 ## Run outline
 
@@ -123,4 +139,4 @@ Key bindings are plain `ModSetting` members (no `UIInputActionCollection`, no re
   - Parking Lot Tool and Platter: Ctrl+Shift+P.
   - Enter is shared with Network Tools and Placemaker. BuildLiftLine's own usage keeps its row clean.
 
-`QuickRunsEnabled` (Runs group, default ON since T193 / DECISIONS 659; OFF from 443 to then, `DefaultQuickRunsEnabled`) controls the Resort Planner tool (code name Quick runs). When it is off, the tool cannot open, its hotkey is inert, and the hub chip is grayed with the reason (QuickRunsToolSystem.OptionOn). The key binding is ToggleQuickRunsTool, default Ctrl+Shift+Q.
+`QuickRunsEnabled` (Building tab, default ON since T193 / DECISIONS 659; OFF from 443 to then, `DefaultQuickRunsEnabled`) controls the Resort Planner tool (code name Quick runs). When it is off, the tool cannot open, its hotkey is inert, and the hub chip is grayed with the reason (QuickRunsToolSystem.OptionOn). The key binding is ToggleQuickRunsTool, default Ctrl+Shift+Q.
