@@ -1,13 +1,13 @@
-// The natural open bar: a trail without snow guns opens on 20 in (0.50 m) of settled snow and keeps 6 in (0.16 m); a gun trail keeps
-// 3 ft / 1 ft (RunSnowRules.TrailOpenBarM / TrailKeepBarM, TrailSnowModel.OpenBarM / KeepBarM, the gun stop's TrailSnowModel.GunNatural).
-//   TB-NB1a..f  the pure rules: the bar by trail kind and snowmaking (natural, bowl, groomed or cat track with the guns off: natural; with
-//               snowmaking on: the gun bar, whatever the guns do now); keep under open in the gun bar's proportion; the gun stop of a
-//               gun trail reads as before; a gun trail's share counts at 3 ft with its guns out of season; a natural trail opens on 0.6 m
+// The open bar: every trail opens on 20 in (0.50 m) of settled snow, snow guns or not; it keeps 6 in (0.16 m) without guns and 1 ft with
+// them (RunSnowRules.TrailOpenBarM / TrailKeepBarM, TrailSnowModel.OpenBarM / KeepBarM, the gun stop's TrailSnowModel.GunNatural).
+//   TB-NB1a..f  the pure rules: one open bar for every trail kind and feature; the keep bars by snowmaking, under the open bar; the gun
+//               stop reads the natural snow as fallen once it holds the open bar; a gun trail with its guns out of season and a natural
+//               trail open on the same 0.6 m
 //   TB-NB2a..d  a mild map (fixtures/climate/ContinentalMountainVillageClimate.csv, the season rules, two snow-map add rates): a natural
 //               trail opens for part of the winter (at the flat add the 3 ft bar opens it too); never fewer open hours; every opening at a
 //               morning check in the open season; no NaN
-//   TB-NB3a..b  Corwen (CorwenMeasuredClimate.csv): a groomed snowmaking trail's state, share and gun stop are the old rules' at every
-//               pass (the 3 ft / 1 ft bars, the stop on SkiableDepthM)
+//   TB-NB3a..b  Corwen (CorwenMeasuredClimate.csv): a groomed snowmaking trail is open at least as long as on the 3 ft bar of 1.1, and
+//               its gun stop reads the natural snow as fallen from the open bar on
 //   TB-NB4a..d  a natural trail open in a save stays open on the load (also through the build measure and a first pass without a read); Write is the same
 
 using System;
@@ -40,17 +40,17 @@ namespace TrailBatch
                   Open(TrailRules.TrailCatTrack, 0) == nat && Open(TrailRules.TrailGroomed, TrailRules.FlagLights) == nat &&
                   Open(TrailRules.TrailNatural, TrailRules.FlagSnowmaking) == nat && RunSnowRules.TrailOpenBarM(RunFeatures.Unknown) == nat,
                 "TB-NB1a", "no snow guns (natural, bowl, groomed, cat track, lit only, a natural trail's stale gun bit, an unknown kind): the 20 in bar");
-            Check(Open(TrailRules.TrailGroomed, TrailRules.FlagSnowmaking) == gun && Open(TrailRules.TrailCatTrack, TrailRules.FlagSnowmaking) == gun &&
-                  Open(TrailRules.TrailGroomed, TrailRules.FlagSnowmaking | TrailRules.FlagLights) == gun &&
+            Check(Open(TrailRules.TrailGroomed, TrailRules.FlagSnowmaking) == nat && Open(TrailRules.TrailCatTrack, TrailRules.FlagSnowmaking) == nat &&
+                  Open(TrailRules.TrailGroomed, TrailRules.FlagSnowmaking | TrailRules.FlagLights) == nat &&
                   Keep(TrailRules.TrailGroomed, TrailRules.FlagSnowmaking) == RunSnowRules.KeepDepthM && gun == 0.91f && RunSnowRules.KeepDepthM == 0.30f,
-                "TB-NB1b", "snowmaking on (groomed, cat track, night): the 3 ft / 1 ft gun bars, unchanged");
+                "TB-NB1b", "snowmaking on (groomed, cat track, night): the same 20 in open bar, the 1 ft keep bar unchanged; a run area's 3 ft bar unchanged");
             float ratioGun = RunSnowRules.KeepDepthM / gun, ratioNat = RunSnowRules.NaturalKeepDepthM / nat;
             Check(Near(nat, 0.508f, 0.01f) && RunSnowRules.NaturalKeepDepthM < nat && math.abs(ratioNat / ratioGun - 1f) < 0.05f &&
                   RunSnowRules.NaturalKeepDepthM > TrailSnowRules.BareDepthM, "TB-NB1c",
                 $"the natural bars: open {nat:F2} m ({nat / 0.0254f:F0} in), keep {RunSnowRules.NaturalKeepDepthM:F2} m ({RunSnowRules.NaturalKeepDepthM / 0.0254f:F0} in); " +
                 $"keep / open {ratioNat:F3} vs the gun bars' {ratioGun:F3}; over the bare depth");
-            // the gun stop: a gun trail reads its natural snow as fallen only once the settled snow holds 3 ft (unchanged); a groomed trail
-            // without guns once it holds 20 in (its groomer ramp stops where its natural snow opens it)
+            // the gun stop: a trail reads its natural snow as fallen only once the settled snow holds the open bar (its guns stop where
+            // its natural snow opens it)
             TrailSnowModel g = SnowLine(400f, 30f, TrailRules.TrailGroomed, TrailRules.FlagSnowmaking, 1000f, 100f);
             TrailSnowModel r = SnowLine(400f, 30f, TrailRules.TrailGroomed, 0, 1000f, 100f);
             g.Natural[0] = r.Natural[0] = 0.6f;
@@ -59,10 +59,10 @@ namespace TrailBatch
             g.RawNatural[1] = r.RawNatural[1] = 3.3f;
             g.Natural[2] = r.Natural[2] = 0.4f;
             g.RawNatural[2] = r.RawNatural[2] = 1.2f;
-            Check(g.GunNatural(0) == 0.6f && g.GunNatural(1) == 3.3f && g.GunNatural(2) == 0.4f && r.GunNatural(0) == 1.9f && r.GunNatural(2) == 0.4f &&
-                  g.OpenBarM == gun && r.OpenBarM == nat, "TB-NB1d",
-                "the gun stop: a gun trail on 0.6 m settled (1.9 m as fallen) runs its guns on, as before; a groomed trail without guns reads it as fallen");
-            // a gun trail whose guns are out of season and too warm keeps the gun bar: 0.6 m of natural snow does not open it
+            Check(g.GunNatural(0) == 1.9f && g.GunNatural(1) == 3.3f && g.GunNatural(2) == 0.4f && r.GunNatural(0) == 1.9f && r.GunNatural(2) == 0.4f &&
+                  g.OpenBarM == nat && r.OpenBarM == nat, "TB-NB1d",
+                "the gun stop: 0.6 m settled opens the trail, so the guns read it as fallen (1.9 m); 0.4 m does not, so they read 0.4 m");
+            // a gun trail whose guns are out of season and too warm opens on the same 0.6 m of natural snow as a natural trail
             TrailSnowModel off = SnowLine(400f, 30f, TrailRules.TrailGroomed, TrailRules.FlagSnowmaking, 1000f, 100f);
             TrailSnowModel n = SnowLine(400f, 30f, TrailRules.TrailNatural, 0, 1000f, 100f);
             off.State = n.State = RunSnowState.Closed;
@@ -80,8 +80,8 @@ namespace TrailBatch
                 TrailSnowRules.Step(off, e, snow, null);
                 TrailSnowRules.Step(n, e, snow, null);
             }
-            Check(off.State == RunSnowState.Closed && off.MeanDepthM >= nat && off.MeanDepthM < gun && off.Made.Max() == 0f, "TB-NB1e",
-                $"a gun trail with its guns out of season keeps the 3 ft bar: closed on {off.MeanDepthM:F2} m of settled snow ({off.State}, made {off.Made.Max():F2} m)");
+            Check(off.State == RunSnowState.Open && off.MeanDepthM >= nat && off.MeanDepthM < gun && off.Made.Max() == 0f, "TB-NB1e",
+                $"a gun trail with its guns out of season opens on {off.MeanDepthM:F2} m of settled snow ({off.State}, made {off.Made.Max():F2} m)");
             Check(n.State == RunSnowState.Open && Near(n.MeanDepthM, off.MeanDepthM, 1e-4f), "TB-NB1f",
                 $"a natural trail on the same {n.MeanDepthM:F2} m opens (the 20 in bar)");
         }
@@ -133,7 +133,7 @@ namespace TrailBatch
         {
             public float OpenH, OpenOldH, PeakM;
             public int Openings, BadOpenings, FirstOpen = -1;
-            public bool Finite = true, SameAsOld = true, GunStopSame = true;
+            public bool Finite = true, GunStopSame = true;
         }
 
         private static YearRun R129Year(List<float> temp, List<float> precip, byte kind, int flags, float top, float drop, bool checkGunStop = false,
@@ -177,19 +177,18 @@ namespace TrailBatch
                         e.Raining = precip[h] >= 0.1f;
                         RunSnowState before = m.State;
                         TrailSnowRules.Step(m, e, raw, null);
-                        OldBarsStep(m, ref oldState, ref oldHeld, dt, check, e.OpenSeason, day, out float oldShare);
+                        OldBarsStep(m, ref oldState, ref oldHeld, dt, check, e.OpenSeason, day, out _);
                         if (checkGunStop)
                             for (int i = 0; i < m.Count; i++)
                             {
                                 float settled = m.Natural[i] > 0f ? m.Natural[i] : 0f;
-                                float want = float.IsNaN(m.RawNatural[i]) || settled < RunSnowRules.SkiableDepthM ? settled : math.max(settled, m.RawNatural[i]);
+                                float want = float.IsNaN(m.RawNatural[i]) || settled < RunSnowRules.NaturalSkiableDepthM ? settled : math.max(settled, m.RawNatural[i]);
                                 y.GunStopSame &= m.GunNatural(i) == want;
                             }
                         if (year == 0)
                             continue;
                         y.PeakM = math.max(y.PeakM, m.MeanDepthM);
                         y.Finite &= !float.IsNaN(m.MeanDepthM) && !float.IsInfinity(m.MeanDepthM) && !float.IsNaN(m.OpenShare);
-                        y.SameAsOld &= m.State == oldState && (m.OpenShare == oldShare || (float.IsNaN(m.OpenShare) && float.IsNaN(oldShare)));
                         if (m.State == RunSnowState.Open)
                             y.OpenH += dt;
                         if (oldState == RunSnowState.Open)
@@ -256,9 +255,9 @@ namespace TrailBatch
             YearRun nat = R129Year(temp, precip, TrailRules.TrailNatural, 0, 290f, 290f);
             Console.WriteLine($"INFO  TB-NB3 Corwen: groomed snowmaking trail open {gun.OpenH:F0} h (old bars {gun.OpenOldH:F0} h); natural trail " +
                               $"open {nat.OpenH:F0} h on 20 in (3 ft: {nat.OpenOldH:F0} h)");
-            Check(gun.SameAsOld && gun.OpenH == gun.OpenOldH && gun.Finite, "TB-NB3a",
-                "Corwen's gun trail: the state and the share equal the 3 ft / 1 ft rules at every pass of the year");
-            Check(gun.GunStopSame, "TB-NB3b", "Corwen's gun trail: the gun stop reads the natural snow as before (as fallen from 3 ft settled)");
+            Check(gun.OpenH >= gun.OpenOldH && gun.BadOpenings == 0 && gun.Finite, "TB-NB3a",
+                $"Corwen's gun trail: open {gun.OpenH:F0} h, never fewer than on the 3 ft bar ({gun.OpenOldH:F0} h), every opening at a morning check");
+            Check(gun.GunStopSame, "TB-NB3b", "Corwen's gun trail: the gun stop reads the natural snow as fallen from the open bar on");
         }
 
         // TB-NB4

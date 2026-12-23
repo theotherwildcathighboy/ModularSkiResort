@@ -171,9 +171,9 @@ namespace TrailBatch
             }
             Check(deepMade == 0f && deep.Natural[3] >= RunSnowRules.SkiableDepthM && deep.WorkableDepth(3) == 3.5f && deep.State == RunSnowState.Open,
                 "TB-ST3d", $"3.5 m as fallen ({deep.Natural[3]:F2} m settled, over the open bar) keeps the guns off as before (made {deepMade:F2} m); open");
-            Check(mid.Natural[3] < RunSnowRules.SkiableDepthM && midMade >= RunSnowRules.GunStopDepthM - 0.01f && mid.State == RunSnowState.Open &&
+            Check(mid.Natural[3] < RunSnowRules.SkiableDepthM && mid.Natural[3] >= mid.OpenBarM && midMade == 0f && mid.State == RunSnowState.Open &&
                   !TrailSnowRules.AnyMaking(mid), "TB-ST3e",
-                $"2.5 m as fallen settles to {mid.Natural[3]:F2} m, under the open bar: the guns run on, build their {midMade:F2} m base and stop; open");
+                $"2.5 m as fallen settles to {mid.Natural[3]:F2} m, over the 20 in open bar: open, and the guns stay off (made {midMade:F2} m)");
         }
 
         // TB-ST4

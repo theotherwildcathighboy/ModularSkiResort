@@ -113,19 +113,17 @@ namespace SkiResortMod.Systems
         // thaw with 0.4-0.6 m of snow left on it.
         public const float KeepDepthM = 0.30f;
         public const float KeepNorm = KeepDepthM / SnowHeightScaleM;
-        // The natural bars of a TRAIL without snow guns (TrailOpenBarM / TrailKeepBarM): a natural trail, a bowl, a groomed trail or a
-        // cat track with its snowmaking off. A trail reads its natural snow settled (see below), and about 1 m of snowfall settles to
-        // 0.33 m: on the 3 ft bar a natural trail opens late and rarely (TB-NB2 at the measured flat add: 78 h on a mild map at +500 m). Real resorts open natural terrain on 18-24 in of settled
-        // snow, so a no-gun trail opens at 20 in and keeps the gun bar's keep / open proportion (0.30 / 0.91 = 0.33) for its keep bar.
-        // A gun trail keeps 3 ft and 1 ft: its guns build the open bar in a night. A 1.0.x run area keeps 3 ft and 1 ft on the map's
-        // as-fallen depth (already about 0.33 m settled), so it is not touched. Derived only: nothing saved holds a bar.
+        // The bars of a TRAIL (TrailOpenBarM / TrailKeepBarM). A trail reads its natural snow settled (see below), and about 1 m of
+        // snowfall settles to 0.33 m: on the 3 ft bar a natural trail opens late and rarely (TB-NB2 at the measured flat add: 78 h on a
+        // mild map at +500 m). Real resorts open terrain on 18-24 in of settled snow, so EVERY trail opens at 20 in, with or without snow
+        // guns: one kind of trail must not ask for more snow than the other. The keep bars differ: a trail without guns keeps the 3 ft
+        // rule's keep / open proportion (0.30 / 0.91 = 0.33), a gun trail keeps its 1 ft. A 1.0.x run area keeps 3 ft and 1 ft on the
+        // map's as-fallen depth (already about 0.33 m settled), so it is not touched. Derived only: nothing saved holds a bar.
         public const float NaturalSkiableDepthM = 0.50f;
         public const float NaturalKeepDepthM = 0.16f;
 
-        /// <summary>The open bar (m) of a trail with these features: SkiableDepthM (3 ft) with snowmaking on, whether its guns run now or
-        /// not (stopped at the base, too warm, raining, out of the gun season); NaturalSkiableDepthM (20 in) without (a natural trail, a
-        /// bowl, a groomed trail or a cat track with its snowmaking off, an unknown kind).</summary>
-        public static float TrailOpenBarM(RunFeatures f) => f.Snowmaking ? SkiableDepthM : NaturalSkiableDepthM;
+        /// <summary>The open bar (m) of a trail: NaturalSkiableDepthM (20 in) for every kind and every feature, snow guns or not.</summary>
+        public static float TrailOpenBarM(RunFeatures f) => NaturalSkiableDepthM;
 
         /// <summary>The keep bar (m) of a trail with these features: KeepDepthM (1 ft) with snowmaking on, NaturalKeepDepthM (6 in)
         /// without. Always under TrailOpenBarM of the same features.</summary>

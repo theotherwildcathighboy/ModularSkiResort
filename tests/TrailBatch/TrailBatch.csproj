@@ -63,6 +63,7 @@
     <Compile Include="SnowSeasons.cs" />
     <Compile Include="BaseApron.cs" />
     <Compile Include="NaturalBar.cs" />
+    <Compile Include="CapacitySnow.cs" />
     <Compile Include="OpenTruth.cs" />
     <!-- natural trails show the game's snow, the first build after a load, the skiers on a bare trail (TB-NS*, TB-NL8) -->
     <Compile Include="NaturalSnow.cs" />
