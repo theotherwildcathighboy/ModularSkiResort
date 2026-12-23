@@ -22,7 +22,7 @@ export const GROUP = "skiResort";
  * only when C#'s `contract` equals this. On a mismatch, the panel shows the Build strip and the tree controls (CORE only) and
  * says why.
  */
-export const HUB_CONTRACT = 127;
+export const HUB_CONTRACT = 128;
 
 /** The `contract` value while the C# binding is absent (the fallback). Real contracts start at 1. */
 export const CONTRACT_ABSENT = 0;
@@ -1450,6 +1450,9 @@ export interface ResortLive {
   /** Capacity at once without the parking term: the room for all guests, also those who walk or take transit. skiDaysCap is lower while
    *  parking binds. -1 unknown. */
   skiDaysRoom: number;
+  /** The guests who decided lately by their own budget, parts of 1,000 (C# SkiBudgetRules.Shares): 9 steps of residents (0.6 to 1.4), then 9
+   *  of tourists. The demand words and track colors are the average over them (hubRules.guestPriceFactor, guestPassDemand). Empty = not known: the plain curves. */
+  budgets: number[];
 }
 
 /** One factor row of the Welcome Sign's own efficiency, as the game's Efficiency section lists it. `factor` is the

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Demand-curve graphs and numbers for the "How demand works" page. The curves are computed from the constants and formulas in the C#
-// rules (SkiDayRules, SkiWorthRules, SkiMoneyRules, SkiPassRules, SkiCatalog), so a tuning change redraws them.
+// rules (SkiDayRules, SkiWorthRules, SkiBudgetRules, SkiMoneyRules, SkiPassRules, SkiCatalog), so a tuning change redraws them.
 //
 // Writes (default) or checks (--check):
 //   docs-site/public/demand/<name>.svg                       static SVG, light and dark (site theme, or the OS theme when opened alone)
@@ -24,6 +24,7 @@ const SRC = {
   pass: 'mod/SkiResortMod/Systems/SkiPassRules.cs',
   catalog: 'mod/SkiResortMod/Systems/SkiCatalog.cs',
   worth: 'mod/SkiResortMod/Systems/SkiWorthRules.cs',
+  budget: 'mod/SkiResortMod/Systems/SkiBudgetRules.cs',
 };
 const PAGE = 'src/content/docs/guides/how-demand-works.mdx';
 const OLD_PAGE = 'src/content/docs/guides/passes-and-lessons.mdx';
@@ -55,6 +56,10 @@ function readConstants(src) {
     parAttraction: num(src.worth, 'ParAttraction', SRC.worth),
     maxAttraction: num(src.worth, 'MaxAttraction', SRC.worth),
     judgedAtPar: num(src.worth, 'JudgedTicketAtPar', SRC.worth),
+    budgetResidentMin: num(src.budget, 'ResidentMin', SRC.budget),
+    budgetResidentMax: num(src.budget, 'ResidentMax', SRC.budget),
+    budgetTouristMin: num(src.budget, 'TouristMin', SRC.budget),
+    budgetTouristMax: num(src.budget, 'TouristMax', SRC.budget),
     ticketDefault: num(src.money, 'TicketPriceDefault', SRC.money),
     ticketMax: num(src.money, 'TicketPriceMax', SRC.money),
     passFullAt: num(src.money, 'PassFullAt', SRC.money),
@@ -92,6 +97,8 @@ const PINS = [
   ['worth', 'JudgedTicket', 'math.min(ticket, (int)math.floor(JudgedTicketAtPar * Clean(worth) + 0.5))'],
   ['worth', 'BestTicket', 'math.min(SkiDayRules.PriceMax, (int)math.floor((SkiDayRules.PriceFullAt * Clean(worth) + math.max(0, tolerance)) / 2.0 + 0.5))'],
   ['worth', 'PassTicket', 'ticket <= 0 ? 0 : math.min(ticket, BestTicket(tolerance, worth))'],
+  ['budget', 'GuestWorth', 'return budget > 0.0 && math.isfinite(budget) && budget != 1.0 ? math.max(1.0, q * budget) : q;'],
+  ['budget', 'Resident', 'return math.clamp(math.sqrt(left / refs.Resident), ResidentMin, ResidentMax);'],
   ['money', 'PassFactor', 'long num = (long)(PassFullAt + PassSpan) * ticketPrice - passPrice; long den = (long)PassSpan * ticketPrice; return num >= den ? 1.0 : num <= 0 ? 0.0 : num / (double)den;'],
   ['money', 'LessonFactor', 'long num = (long)LessonCurveAt0 * defaultPrice - (long)LessonCurveSlope * lessonPrice; long den = (long)LessonCurveUnit * defaultPrice; return num <= 0 ? 0.0 : math.min(LessonFactorMax, num / (double)den);'],
   ['money', 'LodgeSpend', 'double v = (double)setting * multiplier * math.sqrt((double)ClampTicketPrice(ticketPrice) / TicketPriceDefault); return (int)math.floor(v + 0.5);'],
@@ -331,6 +338,15 @@ function buildBlocks(c, f) {
     `Of the residents close by, at most **${pctFmt(c.residentCap)}** ski on a normal day at an attraction of ${c.parAttraction}, **${pctFmt(c.residentCap * f.worth(150))}** at 150 and **${pctFmt(c.residentCap * f.worth(200))}** at 200.`,
   ].join('\n');
 
+  const guest = (price, a, w) => pctFmt(f.priceFactor(price, top, Math.max(1, f.worth(a) * w)));
+  B['guest-budget'] = [
+    `**Equation:** a guest's worth of a day is the worth of the ski area × the budget, never below 1. The budget is **${c.budgetResidentMin}** to **${c.budgetResidentMax}** for residents and **${c.budgetTouristMin}** to **${c.budgetTouristMax}** for tourists. An average guest has **1**.`,
+    '',
+    `The table is for residents at an attraction of **${c.maxAttraction}** with a **${TIER_NAMES[top]}**.`,
+    '',
+    tableMd(['Ticket price', 'Poor household', 'Middle household', 'Rich household'], [100, 200, 300].map((p) => [String(p), guest(p, c.maxAttraction, c.budgetResidentMin), guest(p, c.maxAttraction, 1), guest(p, c.maxAttraction, c.budgetResidentMax)])),
+  ].join('\n');
+
   B['season-pass'] = [
     `**Equation:** the share of would-be buyers who buy is (${c.passFullAt + c.passSpan} × ticket - pass price) / (${c.passSpan} × ticket), held between 0 and 1. Everyone buys up to **${c.passFullAt} ×** the ticket price. Nobody buys from **${c.passFullAt + c.passSpan} ×**. The pass price is judged against the ticket price, so raising the ticket moves the whole curve right. The ticket counts up to the best price for ticket income. That is **${c.priceFullAt / 2}** at an attraction of ${c.parAttraction} or less with an A-Frame. It is more at a [better resort](#what-a-better-resort-can-charge).`,
     '',
@@ -455,7 +471,7 @@ function run(mode, overrides = {}, files = null) {
       const r = regionOf(page, name);
       if (!r) problems.push(`${PAGE}: no DEMAND region "${name}"`);
       else if (r.text.trim() !== text.trim()) problems.push(`${PAGE}: region "${name}" differs from the code constants (run: node tools/demand-curves.js --write)`);
-      if (!page.includes(`<DemandChart name="${name}"`)) problems.push(`${PAGE}: no <DemandChart name="${name}"> on the page`);
+      if (name in charts && !page.includes(`<DemandChart name="${name}"`)) problems.push(`${PAGE}: no <DemandChart name="${name}"> on the page`);
     }
   }
   const old = read(OLD_PAGE);

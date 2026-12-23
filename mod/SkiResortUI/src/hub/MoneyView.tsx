@@ -19,12 +19,13 @@ import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
 import { BUILD_ITEMS, LUXURY_PRICE_TOLERANCE, findBuildItem } from "./buildItems";
 import {
-  DEMAND_EXAMPLE_BELOW, PASS_FULL_AT, destFee, destSharePct, PASS_PRICE_STOPS, PASS_SPAN, PRICE_STOPS, RISE_STOPS, areaTicketOf, calendarMonthOf, cityIncomeShown,
-  clampPassPrice, clampRisePct, cycleMonth, defaultPlan, demandHeat, demandWord, fewerPct, firstBit, hubPrice, lastBit, liveOf, monthChip, netRowShown, passFactor,
-  passFactorPct, passFullPrice, passesShown, planDemand, planMonthsArg, planOf, planWindow, presaleShown, priceFactor, priceFactorPct, priceFullWith, priceInMonth, priceLineMode, sightseeingFare,
-  dayWorth, judgedShare, partyPriceFullWith, passTicketOf, passesSoldOut, sanitizePlan, schoolBuiltOf, schoolClosedKey, schoolState, closedWhy, convertWaiting, seasonMonthOf, ticketsRow, winterMonthMask,
+  DEMAND_EXAMPLE_BELOW, PASS_FULL_AT, destFee, destSharePct, PASS_PRICE_STOPS, PASS_SPAN, PRICE_STOPS, RISE_STOPS, areaTicketOf, calendarMonthOf,
+  cityIncomeShown, clampPassPrice, clampRisePct, cycleMonth, defaultPlan, demandHeat, demandWord, fewerPct, firstBit, hubPrice, lastBit, liveOf, monthChip,
+  netRowShown, passFullPrice, passesShown, planMonthsArg, planOf, planWindow, presaleShown, priceInMonth, priceLineMode, sightseeingFare, dayWorth,
+  judgedShare, passTicketOf, passesSoldOut, sanitizePlan, schoolBuiltOf, schoolClosedKey, schoolState, closedWhy, convertWaiting, seasonMonthOf, ticketsRow,
+  winterMonthMask, guestPriceFactor, guestPriceFull, guestPartyPriceFull, guestPassDemand, guestPassTicket, guestWorth, budgetRange, factorPct,
 } from "./hubRules";
-import type { ClosedWhy, PassPlan, PlanWindow, SchoolState } from "./hubRules";
+import type { Budgets, ClosedWhy, PassPlan, PlanWindow, SchoolState } from "./hubRules";
 import { HUB_FMT, HUB_LOC, LIFT_TYPE, demandWordEntry, monthName, monthShortName } from "./hubText";
 import { Divider, InfoLine, LocText, Num, PagePart, SignedNum, StableWidth, SubLine, Tip, TipLines, areaArg, cx, numArg, useNumberSamples, useUnits } from "./parts";
 import type { NumberSamples } from "./parts";
@@ -344,15 +345,16 @@ function demandText(pct: number, who: "guests" | "buyers", t: Translate): string
   return w ? t(demandWordEntry(w, who)) : DASH;
 }
 
-/** Under the tickets row: the area's ticket price and its demand in one word (hubRules.demandWord of priceFactorPct)
+/** Under the tickets row: the area's ticket price and its demand in one word (hubRules.demandWord of guestPriceFactor)
  *  with the price slider under it. The slider writes the area's own price on release (trigger setAreaTicket; "Use default"
  *  goes back to the Options price). While dragging, the line shows the price under the pointer and its word, live, with no trigger. The
- *  track is green up to this area's full-demand price (40 x the worth of a day + the best lodge's tolerance), then amber to red (hubRules.demandHeat).
+ *  track is green up to this area's full-demand price (hubRules.guestPriceFull), then amber to red (hubRules.demandHeat).
  *  Tooltip: the fact line with this area's limit, "about N % fewer than at the limit" at the shown price (hubRules.fewerPct,
  *  above the limit and under DEMAND_EXAMPLE_BELOW), the lever lines (attraction, lodges, or that both are done), and the pass holders.
+ *  All of it is the average of the area's own guests, each with a budget (`budgets`, hubRules.guestPriceFactor).
  *  `price` = hubRules.areaTicketOf (the area's own price, else the Options price): -1 ("–", no thumb) until C# sends the city. The label is one text node (check-bundle rule R13). */
-function PriceLine({ sign, own, price, tolerance, worth, passPrice, passShare, mode, t }: {
-  sign: Entity; own: boolean; price: number; tolerance: number; worth: number; passPrice: number; passShare: number; mode: "ski" | "tram" | "off" | "snow"; t: Translate;
+function PriceLine({ sign, own, price, tolerance, worth, budgets, passPrice, passShare, mode, t }: {
+  sign: Entity; own: boolean; price: number; tolerance: number; worth: number; budgets: Budgets; passPrice: number; passShare: number; mode: "ski" | "tram" | "off" | "snow"; t: Translate;
 }): JSX.Element {
   // The slider's shown value, tied to the price it was shown against: after a load the price is another one, and a value kept from
   // before must not be read for a frame. The slider reports its value in an effect, one render late.
@@ -364,14 +366,15 @@ function PriceLine({ sign, own, price, tolerance, worth, passPrice, passShare, m
   const known = tolerance >= 0 && worth > 0;
   const tol = tolerance > 0 ? tolerance : 0;
   const now = price >= 0 ? (sh.base === price ? sh.v : price) : -1;
-  const pct = priceFactorPct(now, tol, worth);
-  const full = priceFullWith(tol, worth);
+  const factor = guestPriceFactor(budgets, now, tol, worth);
+  const pct = factorPct(factor);
+  const full = guestPriceFull(budgets, tol, worth);
   const tip = <TipLines lines={[
     known && <LocText key="a" entry={HUB_FMT.moneyPriceTipAbove} args={{ FULL: numArg(full, Unit.Money) }} />,
     // game-sent tourist groups check the price on their own, gentler curve.
-    known && <LocText key="o" entry={HUB_FMT.moneyPriceTipOutings} args={{ FULL: numArg(partyPriceFullWith(tol, worth), Unit.Money) }} />,
+    known && <LocText key="o" entry={HUB_FMT.moneyPriceTipOutings} args={{ FULL: numArg(guestPartyPriceFull(budgets, tol, worth), Unit.Money) }} />,
     known && now > full && pct >= 0 && pct < DEMAND_EXAMPLE_BELOW && <LocText key="e" entry={HUB_FMT.moneyPriceTipExample} args={{
-      PRICE: numArg(now, Unit.Money), PCT: numArg(fewerPct(priceFactor(now, tol, worth)), Unit.Percentage), FULL: numArg(full, Unit.Money),
+      PRICE: numArg(now, Unit.Money), PCT: numArg(fewerPct(factor), Unit.Percentage), FULL: numArg(full, Unit.Money),
     }} />,
     // The lever lines, each only while it still raises something: the attraction up to 200, the lodges up to the luxury tier (Summit, Grand
     // or a merged building of that tier). Both done: say so.
@@ -384,7 +387,7 @@ function PriceLine({ sign, own, price, tolerance, worth, passPrice, passShare, m
     // whose price it is
     t(own ? HUB_LOC.moneyPriceTipOwn : HUB_LOC.moneyPriceTipDefault),
   ]} />;
-  const heat = (v: number): readonly [number, number] => demandHeat(known ? priceFactorPct(v, tol, worth) : 100);
+  const heat = (v: number): readonly [number, number] => demandHeat(known ? factorPct(guestPriceFactor(budgets, v, tol, worth)) : 100);
   return (
     <div className={styles.priceBlock}>
       <Tip tip={tip}>
@@ -482,7 +485,8 @@ function PassLine({ sign, city, l, t }: { sign: Entity; city: CityStats; l: Reso
   const [rise, setRise] = useState({ v: riseNow, base: riseNow });
   const onRise = useCallback((v: number) => setRise((p) => (p.v === v && p.base === riseNow ? p : { v, base: riseNow })), [riseNow]);
   const paid = areaTicketOf(l, city);
-  const ticket = passTicketOf(l, paid);   // what the pass is judged against
+  const ticket = passTicketOf(l, paid);   // what the pass is judged against, by a household with a budget of 1
+  const worth = dayWorth(l);
   if (!(city.passShare > 0)) return null;
   const ticketsOff = !(paid > 0);
   const dragging = sh.base === base && sh.v !== base && PASS_PRICE_STOPS.indexOf(sh.v) >= 0;
@@ -499,19 +503,20 @@ function PassLine({ sign, city, l, t }: { sign: Entity; city: CityStats; l: Reso
   // next plan's after it)
   const judged = win && open ? win.price : win && win.phase === "closed" ? clampPassPrice(next.early) : clampPassPrice(inForce.early);
   const pct = open && !dragging && l && l.passDemandPct >= 0 ? l.passDemandPct
-    : open ? Math.round(planDemand(judged, ticket, valueLeft) * 100) : passFactorPct(judged, ticket);
-  const full = passFullPrice(ticket);
+    : factorPct(guestPassDemand(l?.budgets, judged, ticket, open ? valueLeft : 1, worth));
+  const [least, most] = budgetRange(l?.budgets, false);
+  const full = passFullPrice(guestPassTicket(ticket, worth, least));
   const soldOut = open && !dragging && passesSoldOut(l);
   const word = ticketsOff ? DASH : soldOut ? t(HUB_LOC.moneySaleSoldOut) : demandText(pct, "buyers", t);
   const tip = <TipLines lines={[
     <LocText key="a" entry={HUB_FMT.moneyPassTipAbove} args={{ FULL: numArg(full, Unit.Money) }} />,
     judged > full && pct >= 0 && pct < DEMAND_EXAMPLE_BELOW && <LocText key="e" entry={HUB_FMT.moneyPassTipExample} args={{
-      PRICE: numArg(judged, Unit.Money), PCT: numArg(fewerPct(passFactor(judged, ticket)), Unit.Percentage), FULL: numArg(full, Unit.Money),
+      PRICE: numArg(judged, Unit.Money), PCT: numArg(fewerPct(guestPassDemand(l?.budgets, judged, ticket, 1, worth)), Unit.Percentage), FULL: numArg(full, Unit.Money),
     }} />,
     // The lever line: above the limit fewer buy; below it as many buy at a lower price; at it, none (either way trades). None while the
     // price of the running sale is locked.
     locked && open ? null : judged > full ? t(HUB_LOC.moneyPassTipLower) : judged < full ? t(HUB_LOC.moneyPassTipRaise) : null,
-    <LocText key="l" entry={HUB_FMT.moneyPassTipLimit} args={{ N: numArg(PASS_FULL_AT + PASS_SPAN, Unit.Integer) }} />,
+    <LocText key="l" entry={HUB_FMT.moneyPassTipLimit} args={{ N: numArg(Math.ceil((PASS_FULL_AT + PASS_SPAN) * guestWorth(worth, most) / worth - 1e-9), Unit.Integer) }} />,
     t(HUB_LOC.moneyPassTipLocked),
     locked && t(HUB_LOC.moneyPassTipSeason),
     !!l && t(l.planOnDefault ? HUB_LOC.moneyPassTipPool : HUB_LOC.moneyPassTipOwnPlan),
@@ -523,8 +528,8 @@ function PassLine({ sign, city, l, t }: { sign: Entity; city: CityStats; l: Reso
     : <LocText entry={HUB_FMT.moneyPassLineDemand} args={{ PRICE: numArg(early, Unit.Money), WORD: word }} />;
   // the track colors: the price paid now at a dragged early price while this season follows the slider, else that early price itself
   const at = win ? Math.min(lastBit(next.saleMask), Math.max(firstBit(next.saleMask), seasonMonth)) : 0;
-  const heat = (v: number): readonly [number, number] => demandHeat(!locked && open
-    ? Math.round(planDemand(priceInMonth({ ...next, early: v }, at), ticket, valueLeft) * 100) : passFactorPct(v, ticket));
+  const heat = (v: number): readonly [number, number] => demandHeat(factorPct(!locked && open
+    ? guestPassDemand(l?.budgets, priceInMonth({ ...next, early: v }, at), ticket, valueLeft, worth) : guestPassDemand(l?.budgets, v, ticket, 1, worth)));
   const riseShown = rise.base === riseNow ? rise.v : riseNow;
   const plan = sanitizePlan(next);
   // hubfix: two blocks (two pager rows): the prices, then the months and the sale lines. One block was taller than a page at text scale 1.5.
@@ -556,7 +561,7 @@ function PassLine({ sign, city, l, t }: { sign: Entity; city: CityStats; l: Reso
           MONTH2: monthName(calendarMonthOf(lastBit(plan.saleMask), firstMonth), t),
         }} />
       </div>
-      <DestLine city={city} ticket={paid} price={inForce.early} tolerance={l && l.dayWorthPct > 0 ? l.priceTolerance : -1} worth={dayWorth(l)} counted={ticket} t={t} />
+      <DestLine city={city} ticket={paid} price={inForce.early} tolerance={l && l.dayWorthPct > 0 ? l.priceTolerance : -1} worth={worth} counted={ticket} t={t} />
       <UseDefault label={t(HUB_LOC.moneyUseDefaultPass)} live={!!l && l.planOwn} onSelect={() => hubTriggers.setAreaUseDefault(sign, 2)} />
     </div>
     </>
@@ -674,7 +679,7 @@ function SignMoney({ row, l, city, build, feats, problems, samples, t }: {
       <TicketsRow l={l} price={areaTicketOf(l, city)} samples={samples} t={t} />
       {city.parkDistrictBuildings > 0 && <SubLine>{t(HUB_LOC.moneyNoteDistrict)}</SubLine>}
       <PriceLine sign={row.sign} own={!!l && l.ticketOwn} price={hubPrice(city) < 0 ? -1 : areaTicketOf(l, city)}
-        tolerance={l ? l.priceTolerance : -1} worth={l && l.dayWorthPct > 0 ? dayWorth(l) : 0} passPrice={l && l.passEarly > 0 ? l.passEarly : city.passPrice} passShare={city.passShare} mode={priceLineMode(row, l)} t={t} />
+        tolerance={l ? l.priceTolerance : -1} worth={l && l.dayWorthPct > 0 ? dayWorth(l) : 0} budgets={l?.budgets} passPrice={l && l.passEarly > 0 ? l.passEarly : city.passPrice} passShare={city.passShare} mode={priceLineMode(row, l)} t={t} />
       <PassLine sign={row.sign} city={city} l={l} t={t} />
       {l && school !== "none" && school !== "unknown" && (
         <LessonPrice sign={row.sign} own={l.lessonOwn} price={l.areaLesson} normal={l.lessonDefault} t={t}

@@ -1005,6 +1005,62 @@ export function priceFullWith(tolerance: number, worth = 1): number {
   return Math.floor(PRICE_NO_EFFECT_MAX * worthOf(worth) + 1e-9) + toleranceOf(tolerance);
 }
 
+/** The guests' own budgets (C# SkiBudgetRules). A budget moves the price a guest accepts: its worth of a day is the area's x the budget, never
+ *  below 1. `budgets` = ResortLive.budgets: 9 steps of residents, then 9 of tourists, any scale. Empty or missing = everybody at 1. */
+export const BUDGET_STEPS = 9, BUDGET_FIRST = 0.6, BUDGET_STEP = 0.1;
+/** A step counts for "nobody is turned away up to" from this part of its group on. */
+export const BUDGET_MIN_PART = 0.02;
+export type Budgets = readonly number[] | null | undefined;
+export function stepBudget(row: number): number {
+  return BUDGET_FIRST + BUDGET_STEP * (row % BUDGET_STEPS);
+}
+export function guestWorth(worth: number, budget: number): number {
+  const q = worthOf(worth);
+  return Number.isFinite(budget) && budget > 0 && budget !== 1 ? Math.max(1, q * budget) : q;
+}
+/** The average of `of(budget)` over the rows [from, to), `of(1)` without any guest there. */
+function overBudgets(budgets: Budgets, from: number, to: number, of: (budget: number) => number): number {
+  let sum = 0, all = 0;
+  for (let i = from; budgets && i < Math.min(to, budgets.length); i++) {
+    all += budgets[i];
+    sum += budgets[i] * of(stepBudget(i));
+  }
+  return all > 0 ? sum / all : of(1);
+}
+/** The smallest and the largest budget that a real part of the rows [from, to) has. [1, 1] without any guest there. */
+export function budgetRange(budgets: Budgets, tourists: boolean): readonly [number, number] {
+  const from = tourists ? BUDGET_STEPS : 0, rows = (budgets ?? []).slice(from, from + BUDGET_STEPS);
+  const all = rows.reduce((s, n) => s + n, 0);
+  const has = rows.map((n, i) => (all > 0 && n >= BUDGET_MIN_PART * all ? stepBudget(i) : -1)).filter((b) => b > 0);
+  return has.length ? [has[0], has[has.length - 1]] : [1, 1];
+}
+/** The average price factor of the area's guests (C# SkiBudgetRules.MeanPriceFactor), -1 for an unknown price. */
+export function guestPriceFactor(budgets: Budgets, price: number, tolerance = 0, worth = 1): number {
+  return overBudgets(budgets, 0, 2 * BUDGET_STEPS, (b) => priceFactor(price, tolerance, guestWorth(worth, b)));
+}
+/** The highest whole price that turns no guest away: the guests with the smallest budget decide it. */
+export function guestPriceFull(budgets: Budgets, tolerance: number, worth = 1): number {
+  const b = Math.min(budgetRange(budgets, false)[0], budgetRange(budgets, true)[0]);
+  return priceFullWith(tolerance, guestWorth(worth, b));
+}
+/** The same for tourist groups on an outing. */
+export function guestPartyPriceFull(budgets: Budgets, tolerance: number, worth = 1): number {
+  return partyPriceFullWith(tolerance, guestWorth(worth, budgetRange(budgets, true)[0]));
+}
+/** The ticket a household judges a season pass against (C# SkiBudgetRules.PassTicket). */
+export function guestPassTicket(passTicket: number, worth: number, budget: number): number {
+  const q = worthOf(worth), g = guestWorth(worth, budget);
+  return g === q ? passTicket : Math.floor(passTicket * (g / q) + 0.5);
+}
+/** The average pass demand of the area's residents (C# SkiBudgetRules.MeanPassDemand). */
+export function guestPassDemand(budgets: Budgets, passPrice: number, passTicket: number, valueLeft: number, worth = 1): number {
+  return overBudgets(budgets, 0, BUDGET_STEPS, (b) => planDemand(passPrice, guestPassTicket(passTicket, worth, b), valueLeft));
+}
+/** A factor 0..1 as a whole percent, half up. -1 for an unknown one. */
+export function factorPct(factor: number): number {
+  return factor >= 0 ? Math.round(Math.round(factor * 1e6) / 1e4) : -1;
+}
+
 /** The Options slider's step for the lift ticket price (C# SkiMoneyRules.TicketPriceStep). */
 export const PRICE_STEP = 5;
 

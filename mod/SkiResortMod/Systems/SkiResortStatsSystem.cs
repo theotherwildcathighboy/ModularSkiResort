@@ -172,6 +172,8 @@ namespace SkiResortMod.Systems
         public int DayWorthPct, PassLimit, PassesInForce, PassLimitBy, PassTicket;
         // The skier capacity at once without the parking term (SkiDayAreaView.Room), -1 unknown. SkiDaysCap is lower while parking binds.
         public int SkiDaysRoom;
+        // The guests by budget (SkiBudgetRules.Shares, parts of 1,000: 9 steps of residents, 9 of tourists). Null = not known (the plain curves).
+        public int[] Budgets;
         // The sign alone, as its vanilla info panel shows it (HubSignPanel). Unknown on the
         // Not linked row.
         public HubSignPanel SignPanel;
@@ -3458,6 +3460,7 @@ namespace SkiResortMod.Systems
                     live.SkiDaysNow = d.OnTheWayOrOnSite;
                     live.SkiDaysCap = d.Capacity;
                     live.SkiDaysRoom = d.Room;
+                    live.Budgets = d.Budgets;
                     live.SkiDaysLimit = (int)d.Limit;
                     live.SkiDaysPowderPct = HubRules.Percent(d.Powder);   // NaN (unknown) → −1
                 }
@@ -3665,7 +3668,7 @@ namespace SkiResortMod.Systems
             live.PlanLocked = ap.R.Locked != 0;
             live.PlanOnDefault = ap.R.OnDefault != 0;
             live.PassNow = ap.SalePrice;
-            live.PassDemandPct = ap.SalePrice > 0 ? HubRules.Percent(ap.Demand) : -1;
+            live.PassDemandPct = ap.SalePrice > 0 ? HubRules.Percent(SkiBudgetRules.MeanPassDemand(live.Budgets, ap.SalePrice, ap.PassTicket, ap.ValueLeft, ap.Worth)) : -1;
             live.ValueLeftPct = HubRules.Percent(ap.ValueLeft);
             live.SeasonMonth = SkiPassPlanRules.MonthOf(ap.SeasonPos);
             live.SeasonFirstMonth = ap.FirstMonth;
@@ -4535,6 +4538,8 @@ namespace SkiResortMod.Systems
                 h = Mix(h, (uint)r.PassTicket);
                 h = Mix(h, (uint)r.PassesInForce);
                 h = Mix(h, (uint)r.SkiDaysRoom);
+                for (int b = 0; r.Budgets != null && b < r.Budgets.Length; b++)
+                    h = Mix(h, (uint)r.Budgets[b]);
             }
             return Mix(h, (uint)rows.Count);
         }

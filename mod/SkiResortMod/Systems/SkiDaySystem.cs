@@ -136,6 +136,8 @@ namespace SkiResortMod.Systems
         private ComponentLookup<Game.Vehicles.PersonalCar> m_PersonalCarLookup;
         private ComponentLookup<Game.Vehicles.ParkedCar> m_ParkedCarLookup;
         private BufferLookup<Game.Vehicles.OwnedVehicle> m_OwnedVehicleLookup;
+        private BufferLookup<HouseholdCitizen> m_HouseholdCitizenLookup;          // the guests' budgets (ClaimJob.BudgetOf)
+        private BufferLookup<Game.Economy.Resources> m_HouseholdMoneyLookup;
         private ComponentLookup<Game.Objects.Transform> m_TransformLookup;
         // TryCopyPresaleInputs' inactive lodge positions (the RO lookup idiom: a lodge is a static object; EntityManager's read of
         // Transform waited for every move job of the city, from the reach census and the pass sale)
@@ -236,6 +238,8 @@ namespace SkiResortMod.Systems
         private int m_SnapCutOff = int.MinValue;   // SkiHazardSystem.CutOffRevision at the last snapshot
         private JobHandle m_PassHandle;
         private bool m_PassInFlight, m_CensusInFlight, m_NearInFlight;
+        /// <summary>What a budget of 1 is (SkiBudgetRules), from the game's economy parameters at the last pass. The ticket system reads it too.</summary>
+        internal SkiBudgetRules.Refs BudgetRefs { get; private set; }
         private bool m_BeforeLoadDue;   // FindBeforeLoadJob: once per load, on the first pass with a lodge
         private NativeList<Entity> m_BeforeLoadGuests;   // the residents it found who are still on their ski day (CountBeforeLoadJob)
 
@@ -875,6 +879,8 @@ namespace SkiResortMod.Systems
             m_PersonalCarLookup = GetComponentLookup<Game.Vehicles.PersonalCar>(isReadOnly: true);
             m_ParkedCarLookup = GetComponentLookup<Game.Vehicles.ParkedCar>(isReadOnly: true);
             m_OwnedVehicleLookup = GetBufferLookup<Game.Vehicles.OwnedVehicle>(isReadOnly: true);
+            m_HouseholdCitizenLookup = GetBufferLookup<HouseholdCitizen>(isReadOnly: true);
+            m_HouseholdMoneyLookup = GetBufferLookup<Game.Economy.Resources>(isReadOnly: true);
             m_TransformLookup = GetComponentLookup<Game.Objects.Transform>(isReadOnly: true);
             m_LodgeTransformRO = GetComponentLookup<Game.Objects.Transform>(isReadOnly: true);
             m_GeometryLookup = GetComponentLookup<Game.Areas.Geometry>(isReadOnly: true);
@@ -1088,6 +1094,7 @@ namespace SkiResortMod.Systems
             m_PassInFlight = m_CensusInFlight = m_NearInFlight = false;
             m_BeforeLoadDue = true;
             m_BeforeLoadGuests.Clear();
+            BudgetRefs = default;
             m_Armed = false;
             m_Disabled = false;
             m_CapWarned = m_DriftWarned = m_Idle = false;
@@ -1642,6 +1649,7 @@ namespace SkiResortMod.Systems
                 }
                 TripDay(mem, a, sign);
                 RoomPass(mem, a, sign, co);
+                BudgetPass(mem, a);
                 SkiDayRules.ClassTrack car = mem.Tracks[(int)SkiDayRules.TravelClass.Car];
                 bool cannot = SkiDayRules.UpdateCannotReach(ref car);
                 mem.Tracks[(int)SkiDayRules.TravelClass.Car] = car;
@@ -1734,6 +1742,7 @@ namespace SkiResortMod.Systems
                     OnTheWayOrOnSite = ro.OnTheWay + ro.OnSite,
                     Capacity = co.CapacityPeople,
                     Room = co.CapacityCarless,
+                    Budgets = mem.Budgets,
                     Limit = (SkiDayLimit)co.Limit,
                     Powder = (float)aj.Powder,
                     CannotReach = cannot,
@@ -1804,6 +1813,26 @@ namespace SkiResortMod.Systems
         /// <summary>A learned trip time as "4.8 h + 1.18 h a km" (km as the crow flies).</summary>
         private static string TripText(in SkiDayRules.ClassTrack t)
             => Invariant($"{t.FixedHours:F1} h + {SkiDayRules.TripHours(1000.0, t) - t.FixedHours:F2} h a km");
+
+        /// <summary>The budgets of the guests who decided in this pass, into the area's counts. Once a game hour they become the shares the hub
+        /// shows (a new array only when one changed). Main thread, the pass is complete.</summary>
+        private void BudgetPass(AreaMemory mem, int a)
+        {
+            mem.BudgetCounts ??= SkiBudgetRules.StartCounts(BudgetRefs.Known);
+            int row = a * CM.Count + CM.Budget;
+            for (int i = 0; i < SkiBudgetRules.Rows && row + i < m_ClaimMeasure.Length; i++)
+                mem.BudgetCounts[i] += m_ClaimMeasure[row + i];
+            int hour = (int)(m_PassClock * 24f);
+            if (mem.Budgets != null && hour == mem.BudgetHour)
+                return;
+            mem.BudgetHour = hour;
+            int[] shares = SkiBudgetRules.Shares(mem.BudgetCounts);
+            bool same = mem.Budgets != null;
+            for (int i = 0; i < shares.Length && same; i++)
+                same = shares[i] == mem.Budgets[i];
+            if (!same)
+                mem.Budgets = shares;
+        }
 
         /// <summary>The hill's half of the draw (SkiDayRules.Draw), for the next pass: once per snapshot the free room (SkiDayRules.FreeRoom) =
         /// the room the season passes are limited by (TryCopyPresaleInputs) minus a day's tourist guests, last month's average from the area's
@@ -4170,6 +4199,10 @@ namespace SkiResortMod.Systems
                 m_PersonalCarLookup.Update(this);
                 m_ParkedCarLookup.Update(this);
                 m_OwnedVehicleLookup.Update(this);
+                m_HouseholdCitizenLookup.Update(this);
+                m_HouseholdMoneyLookup.Update(this);
+                Game.Prefabs.EconomyParameterData economy = live ? m_EconomyQuery.GetSingleton<Game.Prefabs.EconomyParameterData>() : default;
+                BudgetRefs = SkiBudgetRules.RefsOf(economy.GetWage(SkiBudgetRules.WageLevel), economy.m_TouristInitialWealthOffset);
                 m_TransformLookup.Update(this);
                 m_BuildingLookup.Update(this);
                 m_DestroyedLookup.Update(this);
@@ -4192,6 +4225,9 @@ namespace SkiResortMod.Systems
                     UpdateFrameType = m_UpdateFrameType,
                     Households = m_HouseholdLookup,
                     PropertyRenters = m_PropertyRenterLookup,
+                    HouseholdCitizens = m_HouseholdCitizenLookup,
+                    HouseholdMoney = m_HouseholdMoneyLookup,
+                    Budget = BudgetRefs,
                     TouristHouseholds = m_TouristHouseholdLookup,
                     CommuterHouseholds = m_CommuterLookup,
                     HomelessHouseholds = m_HomelessLookup,
@@ -4243,7 +4279,7 @@ namespace SkiResortMod.Systems
                     Workers = m_WorkerLookup,
                     Students = m_StudentLookup,
                     Populations = m_PopulationLookup,
-                    Economy = live ? m_EconomyQuery.GetSingleton<Game.Prefabs.EconomyParameterData>() : default,
+                    Economy = economy,
                     TimeData = live ? m_TimeDataQuery.GetSingleton<Game.Common.TimeData>() : default,
                     PopulationEntity = live ? m_PopulationQuery.GetSingletonEntity() : Entity.Null,
                     LiveKnown = (byte)(live ? 1 : 0),
@@ -5308,6 +5344,10 @@ namespace SkiResortMod.Systems
             // the learning day in progress (LearnDayKey), and that day's decisions refused for time per class (memory only)
             public int TripDay = SkiDayRules.NoMonth;
             public readonly int[] RefusedForTime = new int[3];
+            // the budgets of the guests who decided (BudgetPass, memory only), and their shares as the hub gets them
+            public double[] BudgetCounts;
+            public int[] Budgets;
+            public int BudgetHour = -1;
             // the draw's inputs (RoomPass, memory only) and the last pass's draw
             public bool RoomDue;
             public int FreeRoom, BeforeLoad, DrawPlaces = int.MaxValue;
@@ -5586,6 +5626,7 @@ namespace SkiResortMod.Systems
         public int OnTheWayOrOnSite;          // −1 before the first pass
         public int Capacity;                  // CapacityPeople. −1 before the first pass. 0 is real (Full)
         public int Room;                      // CapacityCarless: the same without the parking term (AreaStateOf reads it for Full)
+        public int[] Budgets;                 // SkiBudgetRules.Shares: the guests by budget, parts of 1,000. Never written after it is set. Null before the first pass
         public SkiDayLimit Limit;
         public float Powder; // (float)PowderOf(FreshSteps(fresh)). NaN unknown
         public int SentThisMonth, SentCarThisMonth, SentNoCarThisMonth;     // Walk = Sent − Car − NoCar exactly
@@ -5605,7 +5646,7 @@ namespace SkiResortMod.Systems
         {
             return TargetLodges == o.TargetLodges && LodgesNotSlopeside == o.LodgesNotSlopeside &&
                    FirstLodgeNotSlopeside == o.FirstLodgeNotSlopeside && ClaimHours == o.ClaimHours &&
-                   OnTheWayOrOnSite == o.OnTheWayOrOnSite && Capacity == o.Capacity && Room == o.Room && Limit == o.Limit &&
+                   OnTheWayOrOnSite == o.OnTheWayOrOnSite && Capacity == o.Capacity && Room == o.Room && ReferenceEquals(Budgets, o.Budgets) && Limit == o.Limit &&
                    SkiDayTiming.SameBits(Powder, o.Powder) && SentThisMonth == o.SentThisMonth &&
                    SentCarThisMonth == o.SentCarThisMonth && SentNoCarThisMonth == o.SentNoCarThisMonth &&
                    ArrivedThisMonth == o.ArrivedThisMonth && ArrivedLastMonth == o.ArrivedLastMonth &&

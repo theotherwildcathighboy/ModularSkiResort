@@ -773,13 +773,13 @@ namespace SkiResortMod.Systems
         public static double Chance(GuestKind who, int attraction, double distanceKm, double openShare, double powder,
                                     int ticketPrice, int priceTolerance, double schoolFactor, double confidence, in Knobs knobs,
                                     bool passHolder)
-            => ChanceAt(who, attraction, distanceKm, openShare, powder, ticketPrice, priceTolerance, schoolFactor, confidence, knobs, passHolder, 1.0);
+            => ChanceAt(who, attraction, distanceKm, openShare, powder, ticketPrice, priceTolerance, schoolFactor, confidence, knobs, passHolder, 1.0, 1.0);
 
-        /// <summary>The chance at a worth of a day Q: P is PriceFactor at Q, and the residents' cap is ResidentCap x Q, so an attraction above
+        /// <summary>The chance at a worth of a day Q: P is PriceFactor at the guest's own worth (<paramref name="guestWorth"/>, SkiBudgetRules.GuestWorth), and the residents' cap is ResidentCap x Q, so an attraction above
         /// 80 still brings more people from close by. The tourists' cap stays (they weigh the area against the whole city already).</summary>
         private static double ChanceAt(GuestKind who, int attraction, double distanceKm, double openShare, double powder,
                                        int ticketPrice, int priceTolerance, double schoolFactor, double confidence, in Knobs knobs,
-                                       bool passHolder, double worth)
+                                       bool passHolder, double worth, double guestWorth)
         {
             Knobs k = ClampKnobs(knobs);
             double d = DistanceFactor(distanceKm, k.ReachKm);
@@ -787,7 +787,7 @@ namespace SkiResortMod.Systems
             double b = who == GuestKind.Tourist
                 ? math.min(TouristCap, k.TouristsPct / 100.0 * a / 200.0 * d)
                 : math.min(ResidentCap * SkiWorthRules.Clean(worth), k.LocalsPct / 100.0 * a / 100.0 * d);
-            double p = b * SnowFactor(who, openShare, powder, k.PowderPct) * (passHolder ? 1.0 : PriceFactor(ticketPrice, priceTolerance, worth)) * Unit01(confidence);
+            double p = b * SnowFactor(who, openShare, powder, k.PowderPct) * (passHolder ? 1.0 : PriceFactor(ticketPrice, priceTolerance, guestWorth)) * Unit01(confidence);
             if (who == GuestKind.Resident && schoolFactor > 0.0 && schoolFactor != 1.0 && math.isfinite(schoolFactor))
                 p *= schoolFactor;   // last: with 1.0 (no school) p is today's bit for bit
             return Unit01(p);
@@ -801,8 +801,15 @@ namespace SkiResortMod.Systems
         public static double Chance(GuestKind who, int attraction, double distanceKm, double openShare, double powder,
                                     int ticketPrice, int priceTolerance, double schoolFactor, double confidence, in Knobs knobs,
                                     bool passHolder, double groomFactor, double worth)
+            => Chance(who, attraction, distanceKm, openShare, powder, ticketPrice, priceTolerance, schoolFactor, confidence, knobs, passHolder, groomFactor, worth, worth);
+
+        /// <summary>The same for a guest with a budget of its own: the price is judged at <paramref name="guestWorth"/> (SkiBudgetRules.GuestWorth). The
+        /// cap keeps the area's worth: a budget does not move people closer.</summary>
+        public static double Chance(GuestKind who, int attraction, double distanceKm, double openShare, double powder,
+                                    int ticketPrice, int priceTolerance, double schoolFactor, double confidence, in Knobs knobs,
+                                    bool passHolder, double groomFactor, double worth, double guestWorth)
         {
-            double p = ChanceAt(who, attraction, distanceKm, openShare, powder, ticketPrice, priceTolerance, schoolFactor, confidence, knobs, passHolder, worth);
+            double p = ChanceAt(who, attraction, distanceKm, openShare, powder, ticketPrice, priceTolerance, schoolFactor, confidence, knobs, passHolder, worth, guestWorth);
             return groomFactor >= 0.0 && groomFactor < 1.0 ? p * groomFactor : p;
         }
 

@@ -532,11 +532,11 @@ namespace ResortBatch
             if (Check(File.Exists(tk), "OT-SRC", tk + " missing"))
             {
                 string t = File.ReadAllText(tk);
-                Check(t.Contains("SkiOutingRules.TurnedAwayByPrice(open, onDest, ap.R.Ticket, tolerance, ap.Worth, household.Index, household.Version, JobDayKeyNow())") &&
+                Check(t.Contains("SkiOutingRules.TurnedAwayByPrice(open, onDest, ap.R.Ticket, tolerance, worth, household.Index, household.Version, JobDayKeyNow())") &&
                       t.Contains("int seasonKey = JobSeasonKeyNow();") && t.Contains("LessonDay = JobDayKeyNow(),") &&
-                      t.Contains("SkiDayRules.PartyWalksAway(q.Outing != 0, onDest, price, ds.PriceTolerance, ds.Worth"), "OT-SRC",
+                      t.Contains("SkiDayRules.PartyWalksAway(q.Outing != 0, onDest, price, ds.PriceTolerance, partyWorth"), "OT-SRC",
                       "the door check reuses the gate's rule and the job's season and day keys");
-                Check(o.Contains("m_Tickets.OutingWalksAway(sign,") && o.Contains("SkiOutingRules.DoorSkip(m_OutingPassOn, takenToday, m_OutingPassOn && !takenToday && OutingTurnedAway(citizen, lodge))"),
+                Check(o.Contains("m_Tickets.OutingWalksAway(sign, row.Household, row.PartyMoney, row.PartySize)") && o.Contains("SkiOutingRules.DoorSkip(m_OutingPassOn, takenToday, m_OutingPassOn && !takenToday && OutingTurnedAway(citizen, lodge))"),
                       "OT-SRC", "the scan asks the ticket system at the door");
             }
             Check(c.Contains("SkiOutingRules.EndsLeisure(endVisit, r.Outing)") && lu.Contains("SkiOutingRules.MayLunch(r.Day, r.Outing)"), "OT-SRC",

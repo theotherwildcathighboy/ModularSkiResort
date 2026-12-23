@@ -99,6 +99,14 @@ catalog row.
 - Step B (and `TooLate`'s measure): `Chance(..., Price, the area's PriceTolerance, aj.SchoolFactor, ...)`.
 - For an A-frame-only area, every number equals the plain case (`CheckLodge` verdicts, 360 x n, tolerance 0, factor 1).
 
+## The guest's budget
+
+ClaimJob reads the budget once per decision, at the first area with room (`BudgetOf`). Income and rent come from components the job reads anyway.
+New are two buffer lookups: `HouseholdCitizen` for the size, and `Game.Economy.Resources` for a tourist party's money. So the job now also waits
+for jobs that write household money, and they wait for it. The rules are in the notes of SkiLiftTicketSystem.
+The measure rows from `CM.Budget` on count the decisions by budget, also those with a chance of 0. `BudgetPass` adds them up per area in memory
+and turns them into shares once a game hour. After a load the shares start from the mix measured in two cities.
+
 ## Full lots
 
 The parking gate holds back cars, not people. When every lot in reach is full, a car guest takes the trip without the car (`lotsFull` in

@@ -209,7 +209,19 @@ power cut. Nothing is smoothed or saved. While the area has no score (the first 
   (240 Q + tolerance) / 2 earns the most from the ski-day curve. The pass plan locks when the sale starts, the ticket does not. Without this
   bound a player sets a ticket nobody pays, sells dear passes and lowers the ticket (+52 % in Old Tappan). The tolerance is the best one of
   the lodges near the runs, open or closed (`PresaleTolerance`), so a lodge closed for the summer moves nothing.
-- A guest's own factor (income) would multiply Q in the readers of `AreaPrice.Worth`.
+
+**A guest's own budget (1.2, `SkiBudgetRules.cs`).** The readers of `AreaPrice.Worth` judge the price at `GuestWorth` = max(1, Q x budget). The
+budget is a square root, so half the money does not mean half the price.
+- Residents: `Household.m_Income` minus `PropertyRenter.m_Rent`, over the square root of the household size, against 0.8 of the middle wage.
+  The game writes `m_Income` (wages after tax, benefits and pensions) and compares it with the rent itself. A new household has 0 until its first update,
+  and that reads as a budget of 1.
+- Tourists: the money per person against 0.55 of the average purse of a new party (`m_TouristInitialWealthOffset`). The median party has spent
+  almost half of its purse.
+- `SkiDaySystem.BudgetRefs` reads both numbers from `EconomyParameterData` each pass, so economy mods and difficulties move them too.
+- The lower limit of 1 protects small hills, and it leaves no jump at an attraction of 100.
+- The season pass is judged at the sale only (SaleJob, and TicketJob for the first arrival). A holder has P = 1 at the hill, so no budget counts twice.
+- The destination pass keeps the area's curve. `DestShare` must give the same answer on every day of a stay, and the purse falls during it.
+- The door check of an outing runs on the main thread. It gets the party's money and size from the rows of `SkiOutingSnapSystem`, so it waits for no job.
 
 ## Ski lessons
 

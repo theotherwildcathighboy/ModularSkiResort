@@ -581,6 +581,8 @@ Appended fields and bindings by contract:
   The census lot groups of 10 or more spaces are places too. So are the vanilla hotels, clinics, restrooms and stops of the places scan.
   The map signature now holds the grading scheme and the unit setting. A switch with the map open rebuilds the map. Every path
   writes every field.
+- 128 (budgets): `ResortLive` ends with `budgets`, 18 parts of 1,000 (`SkiBudgetRules.Shares`). The first 9 are residents by budget (0.6 to 1.4), the last 9 are tourists.
+  The demand words, the full prices and the track colors are the average over them. An empty array means not known, and the hub shows the plain curves.
 - 127 (room without parking): `ResortLive` has `skiDaysRoom` after `passTicket`. It is the capacity at once without the parking term
   (`SkiDayAreaView.Room`), -1 unknown. The state (Full or Room) reads it, because full lots hold back only guests who drive.
 - 126 (worth of a day, pass limit): `ResortLive` has `dayWorthPct`, `passLimit`, `passesInForce`, `passLimitBy` and `passTicket` after `openSeason`. `dayWorthPct` is

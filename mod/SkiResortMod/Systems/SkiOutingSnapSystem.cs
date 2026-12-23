@@ -50,6 +50,8 @@ namespace SkiResortMod.Systems
         // a lodging company rents the target
         public int Purpose;
         public byte Lodging, Preset, TargetHotel;
+        // heading tourist rows only: the party's money and people, for the price check at the lodge door (0 people = not known)
+        public int PartyMoney, PartySize;
     }
 
     /// <summary>One lodge SkiResortAttractivenessSystem writes, read back in the snapshot job (Read -1: no provider).</summary>
@@ -106,6 +108,8 @@ namespace SkiResortMod.Systems
             GetComponentLookup<CurrentTransport>(isReadOnly: true);
             GetComponentLookup<CurrentBuilding>(isReadOnly: true);
             GetComponentLookup<Game.Creatures.CurrentVehicle>(isReadOnly: true);
+            GetBufferLookup<HouseholdCitizen>(isReadOnly: true);
+            GetBufferLookup<Game.Economy.Resources>(isReadOnly: true);
             m_SnapSim = World.GetOrCreateSystemManaged<Game.Simulation.SimulationSystem>();
             m_Meetings = GetEntityQuery(new EntityQueryDesc
             {
@@ -216,6 +220,8 @@ namespace SkiResortMod.Systems
                 CurrentTransports = GetComponentLookup<CurrentTransport>(isReadOnly: true),
                 CurrentBuildings = GetComponentLookup<CurrentBuilding>(isReadOnly: true),
                 CurrentVehicles = GetComponentLookup<Game.Creatures.CurrentVehicle>(isReadOnly: true),
+                HouseholdCitizens = GetBufferLookup<HouseholdCitizen>(isReadOnly: true),
+                HouseholdMoney = GetBufferLookup<Game.Economy.Resources>(isReadOnly: true),
                 ByCitizen = m_BackByCitizen,
                 Heading = m_BackHeading,
                 Probe = m_BackProbe,
@@ -277,6 +283,8 @@ namespace SkiResortMod.Systems
             [ReadOnly] public ComponentLookup<CurrentTransport> CurrentTransports;
             [ReadOnly] public ComponentLookup<CurrentBuilding> CurrentBuildings;
             [ReadOnly] public ComponentLookup<Game.Creatures.CurrentVehicle> CurrentVehicles;
+            [ReadOnly] public BufferLookup<HouseholdCitizen> HouseholdCitizens;                 // the party's people ...
+            [ReadOnly] public BufferLookup<Game.Economy.Resources> HouseholdMoney;              // ... and its money
             public NativeParallelHashMap<Entity, OutingMeetingRow> ByCitizen;
             public NativeList<OutingMeetingRow> Heading;
             public NativeList<OutingProbeRow> Probe;   // Lodge / Written / Merged in, Read out
@@ -388,6 +396,12 @@ namespace SkiResortMod.Systems
                                 targetPlaced = true;
                             }
                             Why(entities[i], m, household, ref row);
+                            if (HouseholdCitizens.TryGetBuffer(household, out DynamicBuffer<HouseholdCitizen> people) &&
+                                HouseholdMoney.TryGetBuffer(household, out DynamicBuffer<Game.Economy.Resources> purse))
+                            {
+                                row.PartyMoney = Game.Economy.EconomyUtils.GetResources(Game.Economy.Resource.Money, purse);
+                                row.PartySize = people.Length;
+                            }
                         }
                         for (int k = 0; k < party.Length; k++)
                         {

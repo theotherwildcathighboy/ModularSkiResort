@@ -2508,6 +2508,23 @@ function run(srcDir) {
         /<PassLine [^>]*\/>\s*\{l && school !== "none" && school !== "unknown" && \(\s*<LessonPrice /.test(mv)], [true, true, true]);
   }
 
+  // T317: the guests' own budgets (C# SkiBudgetRules; ResortBatch BudgetTests GB-7 and GB-8 hold the same rows)
+  {
+    const start = [0, 198, 117, 153, 126, 108, 81, 54, 63, 18, 10, 9, 10, 10, 9, 8, 8, 18], prices = [100, 130, 160, 200, 300, 400];
+    const pct = (b, tol, q) => prices.map((p) => R.factorPct(R.guestPriceFactor(b, p, tol, q)));
+    eq("T317.1 the average guest at attraction 200 and on a small hill", [pct(start, 40, 2), pct(start, 0, 1)], [[100, 95, 87, 76, 49, 24], [73, 59, 45, 26, 1, 0]]);
+    eq("T317.2 without the shares the plain curve", [pct([], 40, 1.88), pct(undefined, 40, 1)], [prices.map((p) => R.priceFactorPct(p, 40, 1.88)), prices.map((p) => R.priceFactorPct(p, 40, 1))]);
+    eq("T317.3 nobody's day is worth less than 1", [R.guestWorth(2, 0.7), R.guestWorth(1.2, 0.7), R.guestWorth(1, 0.6), R.guestWorth(1, 1.4), R.guestWorth(1.88, 1), R.guestWorth(1.88, NaN)], [1.4, 1, 1, 1.4, 1.88, 1.88]);
+    eq("T317.4 the price that turns nobody away is the smallest budget's", [R.guestPriceFull(start, 40, 2), R.guestPriceFull(start, 0, 1), R.guestPriceFull([], 40, 2), R.guestPartyPriceFull(start, 40, 2), R.guestPartyPriceFull(start, 0, 1)],
+      [88, 40, 120, 160, 100]);
+    eq("T317.5 and up to it the track stays green, above it not", [88, 95, 100].map((p) => R.guestPriceFactor(start, p, 40, 2) === 1), [true, false, false]);
+    eq("T317.6 a budget that hardly a guest has does not set that price", [R.budgetRange([5, 995, 0, 0, 0, 0, 0, 0, 0], false), R.budgetRange(start, true), R.budgetRange([], false)].map((r) => r.map((v) => Math.round(v * 10))), [[7, 7], [6, 14], [10, 10]]);
+    eq("T317.7 the ticket a household judges its pass by", [R.guestPassTicket(200, 2, 0.7), R.guestPassTicket(200, 2, 1.4), R.guestPassTicket(200, 1.2, 0.7), R.guestPassTicket(200, 2, 1)], [140, 280, 167, 200]);
+    eq("T317.8 the pass demand is the residents' average", [R.factorPct(R.guestPassDemand(start, 800, 200, 1, 2)), R.factorPct(R.guestPassDemand([], 800, 200, 1, 2)), R.factorPct(R.guestPassDemand(start, 400, 100, 1, 1)), R.guestPriceFactor(start, -1)], [93, 100, 100, -1]);
+    const rules = fs.readFileSync(path.join(srcDir, "..", "..", "SkiResortMod", "Systems", "SkiBudgetRules.cs"), "utf8");
+    eq("T317.9 the steps are the C# ones", [rules.includes("Steps = " + R.BUDGET_STEPS + ", Rows = 2 * Steps"), rules.includes("StepFirst = " + R.BUDGET_FIRST + ", StepSize = " + R.BUDGET_STEP)], [true, true]);
+  }
+
   // T314: what a day at the area is worth (C# SkiWorthRules; ResortBatch WorthTests holds the same rows)
   {
     const q = R.dayWorth({ dayWorthPct: 188 });
@@ -2526,7 +2543,7 @@ function run(srcDir) {
     const money = fs.readFileSync(path.join(srcDir, "hub", "MoneyView.tsx"), "utf8");
     const saleLine = money.slice(money.indexOf("function SaleLine("), money.indexOf("function DestLine("));
     eq("T314.13 the sale line names what limits the room and says nothing about the locked price", [saleLine.includes("LIMIT_BY[limitBy]"), saleLine.includes("moneyPassTipLower"), money.includes("locked && open ? null : judged > full")], [true, false, true]);
-    eq("T314.14 the ticket track stays green until the worth of a day is known", [money.includes("const known = tolerance >= 0 && worth > 0;"), money.includes("demandHeat(known ? priceFactorPct(v, tol, worth) : 100)"), money.includes("worth={l && l.dayWorthPct > 0 ? dayWorth(l) : 0} passPrice")], [true, true, true]);
+    eq("T314.14 the ticket track stays green until the worth of a day is known", [money.includes("const known = tolerance >= 0 && worth > 0;"), money.includes("demandHeat(known ? factorPct(guestPriceFactor(budgets, v, tol, worth)) : 100)"), money.includes("worth={l && l.dayWorthPct > 0 ? dayWorth(l) : 0} budgets={l?.budgets} passPrice")], [true, true, true]);
     eq("T314.15 each lever line shows only while it still raises something", [money.includes("known && worth < 2 && t(HUB_LOC.moneyPriceTipAttraction)"), money.includes("known && tol < LUXURY_PRICE_TOLERANCE && t(HUB_LOC.moneyPriceTipLodges)"), money.includes("known && worth >= 2 && tol >= LUXURY_PRICE_TOLERANCE && t(HUB_LOC.moneyPriceTipMax)")], [true, true, true]);
     const sold = (passLimit, passesInForce) => R.passesSoldOut({ passLimit, passesInForce });
     eq("T314.6 sold out: at the limit, above it, not below, not at limit 0 or unknown", [sold(400, 400), sold(400, 1319), sold(400, 399), sold(0, 5), sold(-1, 5), sold(400, -1)], [true, true, false, false, false, false]);
@@ -3634,9 +3651,9 @@ function run(srcDir) {
       [seatsTsx.includes("seatBarParts(r.inside, r.seats)"), seatsTsx.includes("HUB_FMT.seatsOf"), /opacity/.test(seatsTsx), bldTsx.includes("hubTriggers.focusBuilding(r.building)")],
       [true, true, false, true]);
     const seatsCs = fs.readFileSync(path.join(csDir, "Systems", "SeatRules.cs"), "utf8");
-    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88; r15 hazfix: 89; T355c: 90; T352f: 91; r23 hub: 92; r25 hubbuild: 93; r29 objectactions: 94; r30 buildings: 95; r65 liftfeed: 96; r70 fixes: 97; r112 picking: 98; r113 drawconfirm: 99; r114 signs: 100; r143 people in line: 101; r152 season hold: 102; r154 lodge season: 103; r206 loose ends: 104; r228 park wait: 105; r229 night hours: 106; r247 cat track mode: 107; r254 open season + r257 lodge jobs + r255 trail tool checks: 108; r264 base areas: 109; r268 connect refused: 110; trail map areas: 111; r277 grooming sheds and pump houses: 113; r279 sunset: 114; r286 grooming demand: 115; r293 snowfall now and danger cause: 116; r295 lift reason: 117; r296 avalanche legend: 118; r304 even slope: 120; r310 lesson price: 123; r311 lesson demand: 124; r307 map slide line: 122; r301 art style: 125; worth of a day: 126; room without parking: 127)",
+    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88; r15 hazfix: 89; T355c: 90; T352f: 91; r23 hub: 92; r25 hubbuild: 93; r29 objectactions: 94; r30 buildings: 95; r65 liftfeed: 96; r70 fixes: 97; r112 picking: 98; r113 drawconfirm: 99; r114 signs: 100; r143 people in line: 101; r152 season hold: 102; r154 lodge season: 103; r206 loose ends: 104; r228 park wait: 105; r229 night hours: 106; r247 cat track mode: 107; r254 open season + r257 lodge jobs + r255 trail tool checks: 108; r264 base areas: 109; r268 connect refused: 110; trail map areas: 111; r277 grooming sheds and pump houses: 113; r279 sunset: 114; r286 grooming demand: 115; r293 snowfall now and danger cause: 116; r295 lift reason: 117; r296 avalanche legend: 118; r304 even slope: 120; r310 lesson price: 123; r311 lesson demand: 124; r307 map slide line: 122; r301 art style: 125; worth of a day: 126; room without parking: 127; budgets: 128)",
       [/MonthFrames = 262144\.0/.test(seatsCs), BIND.HUB_CONTRACT, new RegExp("HubContract = " + BIND.HUB_CONTRACT + ";").test(fs.readFileSync(path.join(csDir, "Systems", "SkiResortHubUISystem.cs"), "utf8"))],
-      [true, 127, true]);
+      [true, 128, true]);
     // 1.1 T351b: the harness scenarios of the lunch break: a roadless linked row, a roadless unlinked row, the break off (header tip), the Today row
     const lunchSc = (n) => sc["Ash Flat (runs, lifts, problems), " + n];
     eq("T-seats.15 harness (T351b): roadless linked and roadless unlinked rows exist in the scenarios; the lunch off scenario turns every row off and has no lunches",

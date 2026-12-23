@@ -310,6 +310,8 @@ namespace SkiResortMod.Systems
                 EntityType = GetEntityTypeHandle(),
                 HouseholdType = GetComponentTypeHandle<Household>(isReadOnly: true),
                 RenterType = GetComponentTypeHandle<PropertyRenter>(isReadOnly: true),
+                HouseholdCitizenType = GetBufferTypeHandle<HouseholdCitizen>(isReadOnly: true),
+                Budget = m_SkiDay.BudgetRefs,
                 Passes = m_PassLookup,
                 PassAreas = m_PassAreaLookup,
                 Transforms = transforms,
@@ -330,7 +332,8 @@ namespace SkiResortMod.Systems
                 Worth = ap.Worth,
                 PassPrice = passPrice,
                 PassShare = PassShare,
-                PassFactor = ap.Demand,   // pass demand with value left (SkiPassPlanRules.Demand)
+                PassTicket = ap.PassTicket,
+                ValueLeft = ap.ValueLeft,
                 WindowPos = m_SaleWindowPos,
             };
             // Options > Diagnostics, the first run of a load: the vanilla jobs it reads first, then the sale at once, each timed (does a
@@ -544,7 +547,7 @@ namespace SkiResortMod.Systems
             Mod.Log.Info($"Passes [sale] ski area {SkiLog.Ent(m_SaleSign)} season {m_SaleSeasonKey} ({m_SalePhase}, window {m_SaleWindowPos:P0}): pool {r.Pool} resident " +
                          $"household(s) within reach with no standing whose buy hour has come, offered {r.Offered} (rolled in at {PassShare} % × their " +
                          $"ski-day chance as pass holders, mean p {meanP}), bought {r.Bought} +{r.Income} ({m_SalePassPrice} each at the area's lift ticket {AreaPriceOf(m_SaleSign).R.Ticket}, " +
-                         $"demand x{AreaPriceOf(m_SaleSign).Demand:0.###}, " + (m_SalePool != 0 ? "pool passes of the default plan" : "the area's own plan, good there only") +
+                         $"demand x{AreaPriceOf(m_SaleSign).Demand:0.###} at an average budget, " + (m_SalePool != 0 ? "pool passes of the default plan" : "the area's own plan, good there only") +
                          $", booked as public transportation fees), could not pay {r.CannotPay}, " +
                          $"rolled out {declined}; passes in force here {r.Held + r.Bought} of at most {m_SaleLimit} (a full day's room {m_SaleRoom} x the demand at the early price, set by {m_SaleRoomBy}), " +
                          $"{r.SoldOut} buyer(s) found them sold out; cost: scheduled in {m_SaleScheduleMs:F2} ms (all areas' targets {m_AllTargetsMs:F2} ms, once per game hour), applied in {applyMs:F2} ms, waited {waitMs:F2} ms for the job " +
@@ -574,6 +577,8 @@ namespace SkiResortMod.Systems
             [ReadOnly] public EntityTypeHandle EntityType;
             [ReadOnly] public ComponentTypeHandle<Household> HouseholdType;
             [ReadOnly] public ComponentTypeHandle<PropertyRenter> RenterType;
+            [ReadOnly] public BufferTypeHandle<HouseholdCitizen> HouseholdCitizenType;   // the household's size (SkiBudgetRules)
+            public SkiBudgetRules.Refs Budget;
             [ReadOnly] public ComponentLookup<SkiSeasonPass> Passes;
             [ReadOnly] public ComponentLookup<SkiSeasonPassArea> PassAreas;   // who sold the pass (the pass limit counts per selling area)
             [ReadOnly] public ComponentLookup<Game.Objects.Transform> Transforms;
@@ -590,7 +595,8 @@ namespace SkiResortMod.Systems
             [NativeDisableParallelForRestriction] public NativeArray<SaleResult> ChunkResults;   // one slot per unfilteredChunkIndex
             public SkiDayPresaleInputs Inputs;
             public int SeasonKey, Price, PassPrice, PassShare;
-            public double PassFactor;   // pass demand with value left (SkiPassPlanRules.Demand)
+            public int PassTicket;      // the ticket a household with a budget of 1 judges the pass against (AreaPrice.PassTicket)
+            public double ValueLeft;    // the winter still ahead (SkiBudgetRules.PassDemand)
             public double Worth;        // what a day here is worth (AreaPrice.Worth): the residents' cap grows with it
             public double WindowPos;    // only households whose buy hour is at or before it (SkiPassRules.HourCome)
 
@@ -601,6 +607,7 @@ namespace SkiResortMod.Systems
                 NativeArray<Entity> entities = chunk.GetNativeArray(EntityType);
                 NativeArray<Household> households = chunk.GetNativeArray(ref HouseholdType);
                 NativeArray<PropertyRenter> renters = chunk.GetNativeArray(ref RenterType);
+                BufferAccessor<HouseholdCitizen> members = chunk.GetBufferAccessor(ref HouseholdCitizenType);
                 var each = new ChunkEntityEnumerator(useEnabledMask, chunkEnabledMask, chunk.Count);
                 while (each.NextEntityIndex(out int i))
                 {
@@ -639,7 +646,9 @@ namespace SkiResortMod.Systems
                                 : cls == SkiDayRules.TravelClass.Car ? Inputs.ConfidenceCar : Inputs.ConfidenceNoCar;
                     double chance = SkiDayRules.Chance(SkiDayRules.GuestKind.Resident, Inputs.Attraction, d / 1000.0, 1.0, 0.0, Price,
                                                        Inputs.PriceTolerance, Inputs.SchoolFactor, conf, Inputs.Knobs, true, 1.0, Worth);
-                    double p = SkiMoneyRules.PresaleProbability(PassShare, chance, PassFactor);
+                    // The household's budget counts here, in what it pays for the pass, and never again at the gate (a holder has P = 1)
+                    double budget = SkiBudgetRules.Resident(households[i].m_Income, renters[i].m_Rent, members[i].Length, Budget);
+                    double p = SkiMoneyRules.PresaleProbability(PassShare, chance, SkiBudgetRules.PassDemand(PassPrice, PassTicket, ValueLeft, Worth, budget));
                     res.ChanceSum += p;
                     int money = 0;
                     bool hasBuffer = HouseholdResources.TryGetBuffer(hh, out DynamicBuffer<GameResources> buffer);

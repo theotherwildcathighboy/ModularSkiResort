@@ -247,7 +247,8 @@ namespace SkiResortMod.Systems
             public const int SentBand = 0;          // 15: cls × 5 + band
             public const int TooLateClosing = 15;   // 3: cls
             public const int TooLateOwn = 18;       // 3: cls
-            public const int Count = 21;
+            public const int Budget = 21;           // SkiBudgetRules.Rows: the decisions by the guest's budget (SkiBudgetRules.Row)
+            public const int Count = Budget + SkiBudgetRules.Rows;
         }
 
         /// <summary>One ski area of the snapshot, in CopySigns order.</summary>
@@ -1723,6 +1724,9 @@ namespace SkiResortMod.Systems
 
             [ReadOnly] public ComponentLookup<Household> Households;
             [ReadOnly] public ComponentLookup<PropertyRenter> PropertyRenters;
+            [ReadOnly] public BufferLookup<HouseholdCitizen> HouseholdCitizens;   // BudgetOf: the household's size
+            [ReadOnly] public BufferLookup<Game.Economy.Resources> HouseholdMoney;   // BudgetOf: a tourist party's money
+            public SkiBudgetRules.Refs Budget;
             [ReadOnly] public ComponentLookup<TouristHousehold> TouristHouseholds;
             [ReadOnly] public ComponentLookup<CommuterHousehold> CommuterHouseholds;
             [ReadOnly] public ComponentLookup<HomelessHousehold> HomelessHouseholds;
@@ -2146,6 +2150,8 @@ namespace SkiResortMod.Systems
                 bool bestRedirected = false;     // 1.0.5: the winner's nearest lot was full, this lodge has room
                 bool bestRides = false;          // the winner leaves the car at home: every lot in reach was full
                 bool leaving = false;
+                double budget = 0.0;   // read once, at the first area that has room for this guest
+                int judgedA = -1;      // the first area that worked out a chance, also a chance of 0
                 for (int a = 0; a < areaCount; a++)
                 {
                     ClaimOut co = Out[a];
@@ -2210,6 +2216,9 @@ namespace SkiResortMod.Systems
                             continue;
                         }
                     }
+                    if (budget == 0.0)
+                        budget = BudgetOf(hh, tourist);
+                    double guestWorth = SkiBudgetRules.GuestWorth(aj.Worth, budget);
                     int ti = SkiDayTiming.TrackIndex(a, (byte)cls);
                     SkiDayRules.ClassTrack t = ti >= 0 && ti < Tracks.Length ? Tracks[ti] : SkiDayRules.NewTrack(cls);
                     // The learned trip time and the stay reserve (TripKnobs, 2 h).
@@ -2217,7 +2226,7 @@ namespace SkiResortMod.Systems
                     if (!SkiDayRules.ClaimFits(Now, ownDeadline, co.ClosingFrame, hours, TripKnobs.StayHours))
                     {
                         if (last)
-                            TooLate(a, cls, who, aj, d, hours, ownDeadline, co.ClosingFrame, t,
+                            TooLate(a, cls, who, aj, guestWorth, d, hours, ownDeadline, co.ClosingFrame, t,
                                     holderHere || (tourist && DestPassAt(hh, aj, co.PriceTolerance)));   // measure only
                         continue;
                     }
@@ -2225,7 +2234,9 @@ namespace SkiResortMod.Systems
                     // area's tolerance prices its fee) gets P = 1 like a resident holder: the ticket price does not deter it.
                     bool onPass = holderHere || (tourist && DestPassAt(hh, aj, co.PriceTolerance));
                     double p = SkiDayRules.Chance(who, aj.Attraction, d / 1000.0, aj.OpenShare, aj.Powder, aj.Ticket,
-                                                  co.PriceTolerance, aj.SchoolFactor, SkiDayRules.Confidence(cls, t), Knobs, onPass, aj.GroomFactor, aj.Worth);
+                                                  co.PriceTolerance, aj.SchoolFactor, SkiDayRules.Confidence(cls, t), Knobs, onPass, aj.GroomFactor, aj.Worth, guestWorth);
+                    if (judgedA < 0)
+                        judgedA = a;
                     p = SkiDayRules.WithTilt(p, TiltOf(who, aj));   // exactly p with the tilt off (and for tourists)
                     double p0 = p;   // the rush's base: the chance with the tilt, without the rush (SkiDays [rush] measures the rush alone)
                     p = SkiDayRules.WithRush(p, RushOf(who, aj));   // exactly p with the rush off
@@ -2253,7 +2264,12 @@ namespace SkiResortMod.Systems
                 if (leaving && last)
                     PassStats[Stat.LeavingToday]++;
                 if (bestA < 0 || bestLi < 0 || bestLi >= Lodges.Length)
+                {
+                    // Priced out in full (a chance of 0): still one of the guests the hub's average counts
+                    if (last && judgedA >= 0)
+                        MeasureWrite.Bump(Measure, judgedA * CM.Count + CM.Budget + SkiBudgetRules.Row(tourist, budget));
                     return false;
+                }
 
                 // One roll per decision. Residents: keyed on the LeisureSystem visit that takes this decision.
                 // Tourists: once per party per game day.
@@ -2274,6 +2290,7 @@ namespace SkiResortMod.Systems
                         }
                         won.Pool++;   // a decision enters a pool once: at its claim or at its last sighting
                         won.PoolChanceSum += bestP;   // the pool's mean chance
+                        MeasureWrite.Bump(Measure, bestA * CM.Count + CM.Budget + SkiBudgetRules.Row(tourist, budget));
                         if (tourist)
                             won.PoolTourists++;
                         Out[bestA] = won;
@@ -2345,6 +2362,7 @@ namespace SkiResortMod.Systems
                 });
                 won.Pool++;
                 won.PoolChanceSum += bestP;
+                MeasureWrite.Bump(Measure, bestA * CM.Count + CM.Budget + SkiBudgetRules.Row(tourist, budget));
                 if (rushed)
                 {
                     won.RushDecisions++;
@@ -2390,6 +2408,19 @@ namespace SkiResortMod.Systems
                 return false;
             }
 
+            /// <summary>The guest's budget (SkiBudgetRules). A resident: the household's income (the game writes it into Household) and rent, both of
+            /// components this job reads anyway, and its size. A tourist: the party's money and size. Anything missing gives 1.</summary>
+            private double BudgetOf(Entity hh, bool tourist)
+            {
+                if (!HouseholdCitizens.TryGetBuffer(hh, out DynamicBuffer<HouseholdCitizen> people))
+                    return 1.0;
+                if (tourist)
+                    return HouseholdMoney.TryGetBuffer(hh, out DynamicBuffer<Game.Economy.Resources> purse)
+                        ? SkiBudgetRules.Tourist(EconomyUtils.GetResources(Resource.Money, purse), people.Length, Budget) : 1.0;
+                return Households.TryGetComponent(hh, out Household household)
+                    ? SkiBudgetRules.Resident(household.m_Income, PropertyRenters.TryGetComponent(hh, out PropertyRenter home) ? home.m_Rent : 0, people.Length, Budget) : 1.0;
+            }
+
             private void CountFresh(SkiDayRules.GuestKind who, bool withCar)
             {
                 PassStats[who == SkiDayRules.GuestKind.Tourist ? Stat.FreshTourists : Stat.FreshLocals]++;
@@ -2428,7 +2459,7 @@ namespace SkiResortMod.Systems
                 return SkiPassRules.OnDestPass(hh.Index, hh.Version, SeasonKey, share);
             }
 
-            private void TooLate(int a, SkiDayRules.TravelClass cls, SkiDayRules.GuestKind who, in AreaJob aj, float d, double hours,
+            private void TooLate(int a, SkiDayRules.TravelClass cls, SkiDayRules.GuestKind who, in AreaJob aj, double guestWorth, float d, double hours,
                                  uint vanillaDeadline, uint closingFrame, in SkiDayRules.ClassTrack t, bool passHolder)
             {
                 SkiDayRules.Fit fit = SkiDayRules.FitVerdict(Now, vanillaDeadline, closingFrame, hours, TripKnobs.StayHours);
@@ -2436,7 +2467,7 @@ namespace SkiResortMod.Systems
                 ClaimOut co = Out[a];
                 double p = SkiDayRules.WithRush(SkiDayRules.WithTilt(
                     SkiDayRules.Chance(who, aj.Attraction, d / 1000.0, aj.OpenShare, aj.Powder, aj.Ticket,
-                                       co.PriceTolerance, aj.SchoolFactor, SkiDayRules.Confidence(cls, t), Knobs, passHolder, aj.GroomFactor, aj.Worth), TiltOf(who, aj)),
+                                       co.PriceTolerance, aj.SchoolFactor, SkiDayRules.Confidence(cls, t), Knobs, passHolder, aj.GroomFactor, aj.Worth, guestWorth), TiltOf(who, aj)),
                     RushOf(who, aj));
                 co.TooLateChanceSum += who == SkiDayRules.GuestKind.Resident ? SkiDayRules.WithDraw(p, SkiDayRules.DrawNow(co.Draw, co.DrawPlaces)) : p;
                 Out[a] = co;
