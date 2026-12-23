@@ -5,7 +5,7 @@
 //   1. Trail facts on TrailSystem.Version or the catalog's rating revision (a terrain edit re-rates the runs): per trail the
 //      start zone (the steepest 30 m window of the profile), its mean height StartY and the terrain term T (AvalancheRules.Terrain).
 //      Cat tracks and unknown kinds get T = 0. 1.0.x run areas have no start zone. Per trail the storm scale
-//      (AvalancheRules.StormScale of the year's snowfall at StartY) on a facts change or a new climate table.
+//      (AvalancheRules.StormScaleAt of the year's storms at StartY) on a facts change or a new climate table.
 //   2. Coverage on change (the catalog's run Version, the attraction recompute count, the trail facts): per ski area the active patrol huts
 //      and HQs with their cached xz (SkiResortAttractivenessSystem.CopyActivePatrols: live, on, not destroyed; no Transform read here)
 //      and the member runs (catalog rows, bound, kind counts, cat tracks out). A signature of every input skips
@@ -298,8 +298,8 @@ namespace SkiResortMod.Systems
                 {
                     m_ArmLogged = true;
                     SkiLog.Armed("Hazard [armed]", $"Hazard [armed] frequency {frequency} %, the city's Natural disasters {(NaturalDisastersOn ? "on" : "off")} " +
-                                 $"(slides included), climate table {precip.Length} hours, storm reference year snowfall " +
-                                 $"{AvalancheRules.StormRefYearFresh:F1}");
+                                 $"(slides included), climate table {precip.Length} hours, danger from {AvalancheRules.LoadFromCm:F0} cm " +
+                                 $"of settled 24 h new snow, closing at {AvalancheRules.CloseCm:F0} cm");
                     m_ClockPending = true;   // the "Hazard [clock]" line, written after the first facts and anchors with their times
                 }
                 int catalog = ((IRunSource)m_Catalog).Version;
@@ -487,16 +487,15 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>Per trail: the storm scale of its start zone's year snowfall, then the second-storm guard (the next storm capped
-        /// just under the closing fresh; AvalancheRules.StormScaleAt:
-        /// three walks over the year table per trail).</summary>
+        /// <summary>Per trail: the storm scale of its start zone (the year's second storm capped just under the closing new snow;
+        /// AvalancheRules.StormScaleAt: a few walks over the year table per trail).</summary>
         private void RefreshStormScales(float[] precip, float[] ambient, float baseH, float lapse, float freezing)
         {
             long t0 = Stopwatch.GetTimestamp();
             foreach (KeyValuePair<Entity, TrailMemo> kv in new List<KeyValuePair<Entity, TrailMemo>>(m_Memo))
             {
                 TrailMemo m = kv.Value;
-                m.StormScale = AvalancheRules.StormScaleAt(precip, ambient, m.StartY, baseH, lapse, freezing, out _, out _, out _, out _);
+                m.StormScale = AvalancheRules.StormScaleAt(precip, ambient, m.StartY, baseH, lapse, freezing, out _, out _);
                 m_Memo[kv.Key] = m;
             }
             m_ScaleRefreshes++;
@@ -527,7 +526,7 @@ namespace SkiResortMod.Systems
             foreach (KeyValuePair<Entity, float> a in top)
             {
                 sb.Clear();
-                AvalancheRules.ReplayResult first = default;
+                AvalancheRules.ReplayResult first = default, last = default;
                 for (int b = 0; b < ReplayBands.Length; b++)
                 {
                     AvalancheRules.ReplayResult u = AvalancheRules.ReplaySeason(ambient, precip, a.Value, baseH, lapse, freezing, ReplayBands[b],
@@ -536,16 +535,16 @@ namespace SkiResortMod.Systems
                         frequency, true);
                     if (b == 0)
                         first = u;
+                    last = u;
                     sb.Append(b == 0 ? "" : "; ").Append($"T {ReplayBands[b]:F1}: uncovered closed {u.ClosedDays} d ({u.Episodes} episode(s), " +
                                                          $"{u.ClosedLiftHours:F1} lift h, days {u.ClosedDayList}), patrolled control " +
                                                          $"{c.ControlDays} d ({c.ControlLiftHours:F1} lift h)");
                 }
-                Mod.Log.Info($"Hazard [replay] ski area {a.Key.Index}:{a.Key.Version} start zone {a.Value:F0} m, year snowfall " +
-                             $"{first.YearFresh:F1} over {precip.Length} h ({AvalancheRules.PerReferenceYear(first.YearFresh, precip.Length):F1} per " +
-                             $"{AvalancheRules.ReferenceYearHours} h, reference {AvalancheRules.StormRefYearFresh:F1}: year scale {first.YearScale:F2}; " +
-                             $"storms {first.Peak1:F2} and {first.Peak2:F2} in 24 h, second-storm cap {AvalancheRules.SecondStormFresh:F2}: " +
-                             $"storm scale {first.StormScale:F3}, scaled {first.Peak1 * first.StormScale:F2} and {first.Peak2 * first.StormScale:F2} " +
-                             $"against the closing fresh {AvalancheRules.CloseFresh:F1}), " +
+                Mod.Log.Info($"Hazard [replay] ski area {a.Key.Index}:{a.Key.Version} start zone {a.Value:F0} m over {precip.Length} h (settled 24 h " +
+                             $"new snow: storms {first.Peak1:F0} and {first.Peak2:F0} cm, storm cap {AvalancheRules.SecondStormCm:F1} cm: storm scale " +
+                             $"{first.StormScale:F3}, scaled {first.Peak1 * first.StormScale:F1} and {first.Peak2 * first.StormScale:F1} cm against the closing " +
+                             $"{AvalancheRules.CloseCm:F0} cm; T 1.0 words {last.Low} Low, {last.Moderate} Moderate, {last.Considerable} Considerable, " +
+                             $"{last.High} High, {last.Extreme} Extreme days), " +
                              $"{first.SnowHours} snow-hours, frequency {frequency} %: {sb}");
             }
             m_ReplayMaxMs = Math.Max(m_ReplayMaxMs, SkiFrameCost.Ms(t0));
@@ -708,8 +707,8 @@ namespace SkiResortMod.Systems
                     continue;
                 int armedFrame = EntityManager.TryGetComponent(trail, out SkiTrailHazard had) ? had.m_ArmFrame : (int)now;   // a new one arms now
                 int armed = AvalancheRules.ArmedHours(now, armedFrame);
-                AvalancheRules.Weather(precip, ambient, hourNow, armed, m.StartY, baseH, lapse, freezing, out double fresh, out int warm);
-                double hNow = AvalancheRules.DangerOf(m.Terrain * m.Anchor, fresh, warm, m.StormScale, frequency);   // X the forest anchor
+                AvalancheRules.Weather(precip, ambient, hourNow, armed, m.StartY, baseH, lapse, freezing, out double newCm, out int warm);
+                double hNow = AvalancheRules.DangerOf(m.Terrain * m.Anchor, newCm, warm, m.StormScale, frequency);   // X the forest anchor
                 m_PassTrails.Add(new KeyValuePair<Entity, double>(trail, hNow));
                 if (m.Gate != Entity.Null && m.Terrain > 0f)   // Only an area with a trail that can slide has a danger word
                     m_AreaDanger[m.Gate] = m_AreaDanger.TryGetValue(m.Gate, out double d) ? Math.Max(d, hNow) : hNow;

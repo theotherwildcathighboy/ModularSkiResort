@@ -211,6 +211,10 @@ namespace SkiResortMod.Systems
             return (float)Math.Min(h, rawM);
         }
 
+        /// <summary>The settled 24-hour new snow (cm) of <paramref name="fallenM"/> m of snow as fallen: the equilibrium column that much
+        /// snow settles to on a cleared board. The one new-snow number of the snow report, the avalanche danger and the season replay.</summary>
+        public static float SettledNewSnowCm(float fallenM) => 100f * SettledEquilibriumM(fallenM);
+
         /// <summary>The settled depth at the first read of a load (or of a new sample): the equilibrium, but a pack up to LoadHoldM keeps
         /// its depth as read (it settles over the next hours through SettleStepM), so a trail open on a thin pack stays open on the load.
         /// Never above the raw depth. 0 for NaN or less.</summary>

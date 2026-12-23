@@ -3362,7 +3362,7 @@ namespace SkiResortMod.Systems
         internal float LivePrecipitation => m_RingValid ? m_Precip[0] : float.NaN;
 
         /// <summary>Moves whenever the year table is refilled (a load, the year roll, a climate or day-count change): the hazard
-        /// system recomputes each trail's year snowfall (AvalancheRules.StormScale) and its "Hazard [replay]" line on a change.</summary>
+        /// system recomputes each trail's storm scale (AvalancheRules.StormScaleAt) and its "Hazard [replay]" line on a change.</summary>
         internal int HazardClimateGeneration => m_YearGeneration;
 
         /// <summary>"Jan 22, Feb 20, …, Dec 18".</summary>

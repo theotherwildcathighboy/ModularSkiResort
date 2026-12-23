@@ -12,26 +12,25 @@ pure. It uses System, Unity.Mathematics, the snow-hour rule of `SkiDayRules` and
   for cat track and unknown.
 - An upper taper models snow that sloughs off very steep faces before a slab builds. 37 to 50 deg keeps 1.0. Above grade 1.19 (50 deg)
   the ramp falls linearly to TaperFloor 0.3 at grade 1.73 (60 deg). It stays there above.
-- Load Wf: the 24 h fresh snow at StartY, `clamp01((fresh - 2.0) / 4.0)`. The snow-hour rule counts the precipitation of the hours that
-  snow there.
-- Warm Ww: the hours of the last 24 with the air at StartY above freezing + 1 C, only with fresh >= 2.0. The term is
-  `0.25 x clamp01(hours / 8)`.
-- The fixture climates tune the warm weight. A weight of 0.5 with fresh >= 1.0 closed an uncovered steep trail on 3 days of a 12-day
-  year at +500 m. The target is at most about 1 day a season.
+- New snow: the settled 24 h new snow at StartY in cm. An hour snows when `RunSnowRules.MapAddHour` holds (the snow map's own add rule).
+  Each such hour adds 0.333 m as fallen, and `RunSnowRules.SettledNewSnowCm` settles the sum. The snow report's 24-hour row and the season
+  replay use the same number. 6 snow hours read 66 cm, 12 read 120 cm, 24 read 215 cm.
+- Load Wf: `clamp01((new snow - 60) / 200)`.
+- Warm Ww: the hours of the last 24 with the air at StartY above freezing + 1 C, only from 60 cm of new snow. The term is
+  `0.15 x clamp01(hours / 8)`.
 - Danger H: `clamp01(T x clamp01(Wf + Ww) x frequency / 100)`. Only snow after the arm frame counts. So old saves and new trails start
   at 0.
+- The game packs a month into a day. So a storm day brings more new snow than a real one, and 60 cm is an ordinary snow day here. The real
+  rule of 30 cm for Considerable would read High on almost every winter day.
 
 ## Storm scale
 
-Both snow terms read fresh x StormScale. The scale is 1 up to a year snowfall of 12 at the start zone. Above that, it is 12 / snowfall.
-No absolute snowfall threshold gives "about 1 day" in both the vanilla fixtures and a snowy high top. The rules normalize the year
-snowfall to 288 h (ReferenceYearHours, the 12-day table the reference is fitted to). So a longer climate table does not scale hazards
-away. The reference 12 is the only swept value that meets every AV-12 target (ResortBatch AV-S11).
+Both snow terms read the new snow x StormScale. The scale is 1 unless the year has two big storms. It keeps the second biggest storm (at
+least 24 h from the biggest) at or under SecondStormCm: 159.5 cm, just under the 160 cm that close a T 1.0 trail. So only the biggest storm
+of a year closes an uncovered steep trail. A longer climate table may hold one such storm per 288 h.
 
-A second-storm guard lowers the scale further. It keeps the year's second biggest 24 h storm under SecondStormFresh. That storm is at
-least 24 h from the biggest. SecondStormFresh is the fresh snow that closes a T 1.0 trail, less SecondStormMargin (no ratio pair). As a
-result, only the biggest storm of a year closes an uncovered steep trail. Without the guard, two years closed 2 days each: the Corwen
-field year and the game's measured Corwen year (storms 5.2 and 5.0).
+The sweep behind the numbers (load start 40..80 cm, span 140..220 cm, warm 0..0.25, all seven fixture climates): 60 / 200 / 0.15 is the
+setting that closes at most 1 day on every fixture, controls at most 2 days, and keeps most days at Low or Moderate.
 
 ## Closing and opening
 

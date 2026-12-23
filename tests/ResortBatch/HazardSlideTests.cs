@@ -11,8 +11,7 @@
 //           any other building in the corridor is destroyed (the order: custody first).
 //   AV-S8   Corridor geometry: circle and chord against the widened runout; the half width.
 //   AV-S9   The debris span in cm (clamped to the trail).
-//   AV-S10  Fix-check N2: the storm scale normalizes the year's fresh snow by the table length (a table twice as long gives the same scale).
-//   AV-S11  Fix-check N3: StormRefYearFresh sweep over the four fixture climates (INFO lines); the shipped value meets every target.
+//   AV-S10  A climate table twice as long gives the same storm scale.
 //   AV-S12  The runout window mirrors TrailRules.GradeWindowM (source read: ResortBatch does not link TrailRules).
 //   AV-S13  The destroy order, a source gate: vanilla Damage + Destroy events are made in ONE place (SkiHazardSystem.Slide.cs), after the
 //           occupancy check (RidersAt, CarriersOn, FateOf) and in the order debris, lift close, buildings.
@@ -52,7 +51,6 @@ namespace ResortBatch
             Corridor();
             Span();
             Normalization();
-            RefSweep();
             Mirror();
             DestroyOrder();
             Footprint();
@@ -236,23 +234,19 @@ namespace ResortBatch
             Check(a == 20000 && b == 20000, "AV-S9", "an end above the start is not an empty span");
         }
 
-        // ------------------------------------------------------------------------------------------------------------------------ AV-S10, S11
+        // ------------------------------------------------------------------------------------------------------------------------ AV-S10
 
         private static void Normalization()
         {
-            Check(Near(AvalancheRules.PerReferenceYear(24.0, 576), 12.0, 1e-12) && Near(AvalancheRules.PerReferenceYear(24.0, 288), 24.0, 1e-12) &&
-                  AvalancheRules.PerReferenceYear(24.0, 0) == 24.0, "AV-S10", "PerReferenceYear is not fresh x 288 / table hours");
-            Check(AvalancheRules.StormScaleOf(24.0, 576) == 1.0 && Near(AvalancheRules.StormScaleOf(24.0, 288), 0.5, 1e-12), "AV-S10",
-                  "StormScaleOf does not normalize by the table length");
-            string hi = Path.Combine(ClimateDir, "R2cgHighTopCalibratedClimate.csv");
+            string hi = Path.Combine(ClimateDir, "PolarTwinMountainClimate.csv");
             if (!Check(File.Exists(hi), "AV-S10", "fixture missing: " + hi))
                 return;
             HazardTests.ReadClimate(hi, out float[] t, out float[] p);
             float[] t2 = Twice(t), p2 = Twice(p);
-            AvalancheRules.ReplayResult one = AvalancheRules.ReplaySeason(t, p, 1642f, 0f, 0.01f, 0f, 1f, 100, false);
-            AvalancheRules.ReplayResult two = AvalancheRules.ReplaySeason(t2, p2, 1642f, 0f, 0.01f, 0f, 1f, 100, false);
-            Check(Near(two.YearFresh, 2 * one.YearFresh, 1e-3) && Near(two.StormScale, one.StormScale, 1e-9) && one.StormScale < 1.0, "AV-S10",
-                  "the r2c-g table twice: scale " + two.StormScale + " != " + one.StormScale + " (N2: a longer year must not shrink the storms)");
+            AvalancheRules.ReplayResult one = AvalancheRules.ReplaySeason(t, p, 1000f, 0f, 0.01f, 0f, 1f, 100, false);
+            AvalancheRules.ReplayResult two = AvalancheRules.ReplaySeason(t2, p2, 1000f, 0f, 0.01f, 0f, 1f, 100, false);
+            Check(Near(two.StormScale, one.StormScale, 1e-9) && one.StormScale < 1.0, "AV-S10",
+                  "the Polar table twice: scale " + two.StormScale + " != " + one.StormScale + " (N2: a longer year must not shrink the storms)");
         }
 
         private static float[] Twice(float[] a)
@@ -261,64 +255,6 @@ namespace ResortBatch
             Array.Copy(a, r, a.Length);
             Array.Copy(a, 0, r, a.Length, a.Length);
             return r;
-        }
-
-        private static readonly (string Name, float[] Heights)[] s_Climates =
-        {
-            ("ContinentalMountainVillageClimate", new[] { 0f, 500f, 1000f, 1500f, 2000f }),
-            ("PolarTwinMountainClimate", new[] { 0f, 500f, 1000f, 1500f, 2000f }),
-            ("TemperateRiverDeltaClimate", new[] { 0f, 500f, 1000f, 1500f, 2000f }),
-            ("R2cgHighTopCalibratedClimate", new[] { 1000f, 1400f, 1642f, 2000f }),
-        };
-        private static readonly float[] s_Bands = { 0.80f, 0.9667f, 1.0f };
-        private static readonly double[] s_Refs = { 6.0, 8.0, 10.0, 12.0, 14.0, 16.0, 18.0, 24.0 };
-
-        /// <summary>N3: the AV-12 targets per StormRefYearFresh value, over every fixture height and band (INFO), and the shipped value
-        /// meets them all. Targets: uncovered F100 at most 1 closed day and 1 episode; patrolled at most 2 control days, never risk-closed;
-        /// the r2c-g top's biggest storm still closes (the scale does not erase danger).</summary>
-        private static void RefSweep()
-        {
-            var tables = new List<(string Name, float Above, float[] T, float[] P)>();
-            foreach ((string name, float[] heights) in s_Climates)
-            {
-                string path = Path.Combine(ClimateDir, name + ".csv");
-                if (!File.Exists(path))
-                    return;   // AV-12 reports it
-                HazardTests.ReadClimate(path, out float[] t, out float[] p);
-                foreach (float above in heights)
-                    tables.Add((name, above, t, p));
-            }
-            bool shippedOk = false;
-            foreach (double rf in s_Refs)
-            {
-                int worstClosed = 0, worstEp = 0, worstControl = 0, risk = 0;
-                string worstAt = "-";
-                bool r2Closes = false;
-                foreach ((string name, float above, float[] t, float[] p) in tables)
-                {
-                    foreach (float band in s_Bands)
-                    {
-                        AvalancheRules.ReplayResult open = AvalancheRules.ReplaySeason(t, p, above, 0f, 0.01f, 0f, band, 100, false, rf);
-                        AvalancheRules.ReplayResult pat = AvalancheRules.ReplaySeason(t, p, above, 0f, 0.01f, 0f, band, 100, true, rf);
-                        if (open.ClosedDays > worstClosed || open.Episodes > worstEp)
-                            worstAt = name + " +" + above + " T " + band.ToString("0.00", CultureInfo.InvariantCulture);
-                        worstClosed = Math.Max(worstClosed, open.ClosedDays);
-                        worstEp = Math.Max(worstEp, open.Episodes);
-                        worstControl = Math.Max(worstControl, pat.ControlDays);
-                        risk += pat.ClosedDays;
-                        if (name.StartsWith("R2cg", StringComparison.Ordinal) && above == 1642f && band == 1.0f)
-                            r2Closes = open.Episodes >= 1 && open.MaxH >= AvalancheRules.CloseAt;
-                    }
-                }
-                bool ok = worstClosed <= 1 && worstEp <= 1 && worstControl <= 2 && risk == 0 && r2Closes;
-                Console.WriteLine(string.Format(CultureInfo.InvariantCulture,
-                    "INFO  hazard/AV-S11 StormRefYearFresh {0,4:0.0}: worst uncovered closed days {1}, episodes {2} ({3}); worst patrol control days {4}; " +
-                    "patrolled risk closures {5}; r2c-g +1642 m biggest storm closes {6} -> {7}",
-                    rf, worstClosed, worstEp, worstAt, worstControl, risk, r2Closes ? "yes" : "no", ok ? "meets every target" : "misses"));
-                if (rf == AvalancheRules.StormRefYearFresh)
-                    shippedOk = ok;
-            }
-            Check(shippedOk, "AV-S11", "the shipped StormRefYearFresh " + AvalancheRules.StormRefYearFresh + " misses an AV-12 target (see the INFO lines)");
         }
 
         // ------------------------------------------------------------------------------------------------------------------------ AV-S12, S13

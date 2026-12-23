@@ -2,8 +2,8 @@
 // of the code. Not testable headless: the climate samples, the snow-map read (SkiSnowInjectionSystem.TrySampleDepthM), the run outline
 // extremes (SkiSnowReportSystem) and the map's add rate itself (the T200 in-game check measures it). SR-SIM ties the season row to a
 // raw-map simulation of the measured Corwen year: the season total never reads under the settled depth. SR-STORM replays a bridge storm on the test save
-// (a 1.65 m map, 5.5 snowing hours adding 2.00 m): the 24-hour row equals the depth row exactly when what fell in the window reaches the
-// map's depth (all the snow on the ground is new), and reads under it over an older pack.
+// (a 1.65 m map, 5.5 snowing hours adding 2.00 m): the 24-hour row is the snow of the window settled for good (RunSnowRules.SettledNewSnowCm,
+// the avalanche danger's number too), so it stays under the depth row, which still holds loose snow.
 
 using System;
 using System.Collections.Generic;
@@ -59,21 +59,19 @@ namespace ResortBatch
             Check(SnowReportRules.NewShownCm(-1, 40) == -1, w, "unknown snowfall stays unknown");
             Check(SnowReportRules.NewShownCm(0, 40) == 0, w, "no snowfall: 0");
             const string s = "SR-NEW settled";
-            // 225 cm fell; the node reads 1.98 m settled on a 7.12 m map: 225 x 0.2781 = 62.57 -> 63
-            Check(SnowReportRules.SettledNewCm(225, 1.98f, 7.12f) == 63, s, $"225 cm on a 1.98 / 7.12 m node: 63 ({SnowReportRules.SettledNewCm(225, 1.98f, 7.12f)})");
-            Check(SnowReportRules.SettledNewCm(40, 0.5f, 0.5f) == 40, s, "a fresh pack (settled = as fallen): what fell");
-            Check(SnowReportRules.SettledNewCm(40, 0.6f, 0.5f) == 40, s, "a ratio over 1 (read noise) never adds snow");
-            Check(SnowReportRules.SettledNewCm(40, 0f, 0f) == 40 && SnowReportRules.SettledNewCm(40, float.NaN, 1f) == 40, s,
-                  "no ratio (bare or unknown read): what fell");
-            Check(SnowReportRules.SettledNewCm(-1, 1f, 2f) == -1, s, "unknown snowfall stays unknown");
-            Check(SnowReportRules.NewShownCm(SnowReportRules.SettledNewCm(100, 0.3f, 1f), 20) == 20, s, "settled 30 cm on a 20 cm depth row: 20");
+            // hand values of the settle integral (RunSnowRules.SettledEquilibriumExactM): 2 m as fallen -> 66 cm, 4 m -> 120 cm, 8 m -> 215 cm
+            Check(Math.Abs(SnowReportRules.SettledNewCm(200) - 66) <= 1 && Math.Abs(SnowReportRules.SettledNewCm(400) - 120) <= 1 && Math.Abs(SnowReportRules.SettledNewCm(800) - 215) <= 1, s,
+                  $"200 / 400 / 800 cm fell: {SnowReportRules.SettledNewCm(200)} / {SnowReportRules.SettledNewCm(400)} / {SnowReportRules.SettledNewCm(800)} cm, want 66 / 120 / 215");
+            Check(SnowReportRules.SettledNewCm(0) == 0, s, "nothing fell: 0");
+            Check(SnowReportRules.SettledNewCm(-1) == -1, s, "unknown snowfall stays unknown");
+            Check(SnowReportRules.NewShownCm(SnowReportRules.SettledNewCm(100), 20) == 20, s, "settled 36 cm on a 20 cm depth row: 20");
             // SR-LOAD: right after a load (the node's first read: RunSnowRules.SettleStartM), a 5 m map under a storm day's 311 cm. As fallen
             // the row was capped at the depth row (60 in on both rows); settled it reads under it
             const string l = "SR-LOAD";
             float loadSettled = RunSnowRules.SettleStartM(5f);
             int loadDepth = SnowReportRules.DepthCm(loadSettled);
             int asFallen = SnowReportRules.NewShownCm(311, loadDepth);
-            int shown = SnowReportRules.NewShownCm(SnowReportRules.SettledNewCm(311, loadSettled, 5f), loadDepth);
+            int shown = SnowReportRules.NewShownCm(SnowReportRules.SettledNewCm(311), loadDepth);
             Check(asFallen == loadDepth && shown > 0 && shown < loadDepth, l,
                   $"first read after a load: depth row {loadDepth} cm; as fallen the 24-hour row read {asFallen} cm (= the depth row), settled {shown} cm");
             Console.WriteLine($"INFO  SR-LOAD first read after a load on a 5 m map, 311 cm fell: depth row {loadDepth} cm, 24-hour row {asFallen} cm as fallen, {shown} cm settled");
@@ -82,8 +80,8 @@ namespace ResortBatch
         /// <summary>A bridge storm on the test save. The save's map was bare at 1 January about 11:30 (the bridge's summer op), the
         /// forced hours laid 1.65 m by the save at 15:00, the load's first read starts the node there (SettleStartM), and 5.5 storm hours
         /// add the measured 2.00 m with a read every game quarter hour. The 24-hour window (the Corwen year's own hours, at the probe's
-        /// +36 m) holds 15 snowing hours: 500 cm fell, more than the 365 cm the map holds, so every cm on the ground is new and the two
-        /// rows are equal (the cap, NewShownCm). The same storm on a 1.65 m pack older than the window (settled for two days) reads the
+        /// +36 m) holds 15 snowing hours: 500 cm fell, more than the 365 cm the map holds, so every cm on the ground is new; the 24-hour
+        /// row reads it fully settled, at most the depth row. The same storm on a 1.65 m pack older than the window (settled for two days) reads the
         /// storm's 6 snowing hours: the 24-hour row is well under the depth row. INFO: both cards.</summary>
         private static void SectionStorm()
         {
@@ -118,10 +116,10 @@ namespace ResortBatch
                 raw = next;
             }
             int depth = SnowReportRules.DepthCm(settled);
-            int new24 = SnowReportRules.NewShownCm(SnowReportRules.SettledNewCm(fellNew, settled, raw), depth);
-            Check(fellNew == 500 && fellNew >= Math.Round(raw * 100f) && new24 == depth, w,
-                  $"as run: {fellNew} cm fell in the window (15 snowing hours of 24), the map holds {raw * 100f:F0} cm: all of it is new, the 24-hour " +
-                  $"row {new24} cm = the depth row {depth} cm");
+            int new24 = SnowReportRules.NewShownCm(SnowReportRules.SettledNewCm(fellNew), depth);
+            Check(fellNew == 500 && fellNew >= Math.Round(raw * 100f) && new24 > 0 && new24 <= depth, w,
+                  $"as run: {fellNew} cm fell in the window (15 snowing hours of 24), the map holds {raw * 100f:F0} cm: the 24-hour row {new24} cm " +
+                  $"reads over the depth row {depth} cm");
 
             // an older pack: the same 1.65 m settled for 48 hours before the storm, and only the storm's hours snowed in the window
             float oldSettled = RunSnowRules.SettleStartM(before), oldRef = before;
@@ -137,7 +135,7 @@ namespace ResortBatch
             }
             int stormFell = SnowReportRules.WholeCm(6 * SnowReportRules.CmPerSnowHour);   // 5.5 hours over 6 hour keys
             int oldDepth = SnowReportRules.DepthCm(oldSettled);
-            int oldNew = SnowReportRules.NewShownCm(SnowReportRules.SettledNewCm(stormFell, oldSettled, oldRaw), oldDepth);
+            int oldNew = SnowReportRules.NewShownCm(SnowReportRules.SettledNewCm(stormFell), oldDepth);
             Check(stormFell < Math.Round(oldRaw * 100f) && oldNew > 0 && oldNew < oldDepth && oldDepth - oldNew >= 30, w,
                   $"over an older pack: {stormFell} cm fell on a {oldRaw * 100f:F0} cm map, the 24-hour row {oldNew} cm under the depth row {oldDepth} cm");
             Console.WriteLine(string.Format(CultureInfo.InvariantCulture,
@@ -228,8 +226,8 @@ namespace ResortBatch
                 int newRaw = SnowReportRules.WholeCm(SnowReportRules.SnowfallCm(p, a, h, SnowReportRules.HoursInWindow, elevation, baseHeight, lapse, freezing));
                 peakNewRaw = Math.Max(peakNewRaw, newRaw);
                 peakNew = Math.Max(peakNew, SnowReportRules.NewShownCm(newRaw, depthCm));
-                // the 24-hour row as shown: settled by the node's ratio now, never over the depth row; the depth row's rise over the window
-                int settledNew = SnowReportRules.NewShownCm(SnowReportRules.SettledNewCm(newRaw, settled, raw), depthCm);
+                // the 24-hour row as shown: settled, never over the depth row; the depth row's rise over the window
+                int settledNew = SnowReportRules.NewShownCm(SnowReportRules.SettledNewCm(newRaw), depthCm);
                 int slot = hours % SnowReportRules.HoursInWindow;
                 int rise = hours > SnowReportRules.HoursInWindow ? Math.Max(0, depthCm - depthHist[slot]) : int.MaxValue;
                 depthHist[slot] = depthCm;
@@ -243,7 +241,7 @@ namespace ResortBatch
                 int loadDepth = SnowReportRules.DepthCm(loadSettled);
                 if (older && depthCm > 0 && settledNew == depthCm)
                     atDepth++;
-                if (older && loadDepth > 0 && SnowReportRules.NewShownCm(SnowReportRules.SettledNewCm(newRaw, loadSettled, raw), loadDepth) == loadDepth)
+                if (older && loadDepth > 0 && SnowReportRules.NewShownCm(SnowReportRules.SettledNewCm(newRaw), loadDepth) == loadDepth)
                     atDepthLoad++;
                 if (older && depthCm > 0 && SnowReportRules.NewShownCm(newRaw, depthCm) == depthCm)
                     atDepthOld++;

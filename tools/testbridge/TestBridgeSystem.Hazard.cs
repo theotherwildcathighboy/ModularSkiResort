@@ -6,7 +6,7 @@
 //        (frequency, Avalanches), the hour key, the next expiry; per trail its memo (gate, kind, terrain T, start zone height, grade, danger
 //        H, covered, storm scale, runout points, debris span), the reason (SkiHazardSystem.ReasonOf) and the saved SkiTrailHazard fields;
 //        per ski area the danger, the coverage share and the active patrol count; the debris-closed lifts; the slide counters.
-//   storm {precip 1.0, tempC -12, from -11, hours 12}: writes SkiDaySystem's year climate table (m_YearPrecip / m_YearAmbient, the arrays
+//   storm {precip 1.0, tempC -12, from -23, hours 24}: writes SkiDaySystem's year climate table (m_YearPrecip / m_YearAmbient, the arrays
 //        TryHazardClimate hands the hazard pass) for the hour keys hourNow+from .. hourNow+from+hours-1 (wrapped). The written hours
 //        of the last 24 also go into SkiDaySystem's powder ring (m_Precip / m_Ambient, newest at 0), and the ski-day snapshot is rebuilt at
 //        the next pass, so the powder (the SkiDays input, the rush) sees the storm too. The ring shifts one sample per game hour, so the
@@ -242,7 +242,7 @@ namespace SkiTestBridge
             if (precip == null || ambient == null || hourNow < 0)
                 throw new InvalidOperationException("the year climate table is not sampled yet (run the sim a moment)");
             float p = (float?)args["precip"] ?? 1f, tc = (float?)args["tempC"] ?? -12f;
-            int from = (int?)args["from"] ?? -11, hours = (int?)args["hours"] ?? 12;
+            int from = (int?)args["from"] ?? -23, hours = (int?)args["hours"] ?? 24;   // 24 snow hours = the full load
             int n = precip.Length;
             var written = new JArray();
             var ringP = (float[])DayField("m_Precip");

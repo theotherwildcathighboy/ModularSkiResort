@@ -86,14 +86,9 @@ The four climate fixtures are in tests/ResortBatch/fixtures/climate. Read at 0, 
 Mountain snows from July through September. It snows in September at +1,000 m and up (0.34 precipitation hours, 12 cm). The season
 row's depth floor (`SeasonShownCm`) covers that. ResortBatch SR-START pins the rule and the Lakeland year.
 
-The 24-hour row shows the new snow settled, as a snow board cleared once a day would read it (`SettledNewCm`). The value is what fell
-times the node's settle ratio now. That ratio is the depth row over the map's as-fallen depth. The row is never shown over the depth row
-(`NewShownCm`). It can read more than the depth row rose over the same 24 hours, because the old pack settles under the new snow. At the
-vanilla 12-day year, 24 game hours are a calendar month. The Corwen season sim (tests/ResortBatch SR-SIM) reads its storm day at 63 cm settled (181 cm fell).
-It peaks at 84 cm. At the end of February the map holds 4.15 m, the depth row 1.25 m and the season row 4.55 m (179 in).
-
-The two rows read the same number exactly when the window's snowfall reaches the map's as-fallen depth. Then every cm on the ground is
-new (the cap). Natural play gets there only on a first snow of the season. A test save gets there too when the bridge cleared its snow
-and forced hours filled it again. The 24-hour row reads the year table's own hours, sampled at load (climate overrides are not saved).
-Those hours fell more than the map holds. ResortBatch SR-STORM pins both cases. Such a storm reads equal rows. The same storm over an
-older pack reads 96 vs 175 cm.
+The 24-hour row shows the new snow settled, with one pure rule: `RunSnowRules.SettledNewSnowCm` of what fell in the last 24 hours.
+The avalanche danger and its season replay use the same rule, so the report and the danger speak of the same snow (R278).
+6 snow hours read 66 cm, 12 read 120 cm, 18 read 168 cm and 24 read 215 cm. More snow hours never read less.
+The row is never shown over the depth row (`NewShownCm`). On young snow it reads under the depth row, because the depth still
+holds loose snow. At the vanilla 12-day year, 24 game hours are a calendar month.
+The row reads the year table's own hours, sampled at load (climate overrides are not saved). ResortBatch SR-STORM and AV-13 pin it.
