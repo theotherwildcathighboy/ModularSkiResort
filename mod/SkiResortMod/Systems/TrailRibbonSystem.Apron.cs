@@ -376,7 +376,7 @@ namespace SkiResortMod.Systems
                 if (trail.Shape == null || StationGroundRules.Covered(st, trail.Shape, bestArc, best))
                     continue;
                 TrailShape way = StationGroundRules.Patch(trail.Shape, bestArc, st);
-                if (!StationGroundRules.Groomable(way, m_Trails.HeightsAt(way.Pos)))
+                if (!StationGroundRules.GentleEnough(way, m_Trails.HeightsAt(way.Pos)))
                     continue;
                 long id = PatchId(st.Origin);
                 m_ApronCands.Add(new ApronCand { Trail = trail.Entity, Id = id, End = PatchEnd, Station = st.Origin, Arc = bestArc, Ground = st });
