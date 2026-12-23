@@ -2683,6 +2683,15 @@ namespace SkiResortMod.Systems
 
         // ==== strokes (Renderer.ForegroundGroups + Strokes, one job) ======================================================================
 
+        /// <summary>Where a point of the ground stands in the picture: x, y (px), 1 = inside it, 1 = in sight. After the frame step, while the
+        /// heights and the depth are held.</summary>
+        public float4 PlaceOf(in PanoramaState st, float2 at)
+        {
+            float3 p = PanoramaRules.Project(ref FTab, ref CTab, st.V, at.x, at.y, F.Height(at.x, at.y));
+            bool inside = p.x >= 0f && p.y >= 0f && p.x < st.V.Width && p.y < st.V.Height;
+            return new float4(p.x, p.y, inside ? 1f : 0f, inside && PointVisible(st.V, p) ? 1f : 0f);
+        }
+
         public bool PointVisible(in PanoramaRules.View v, float3 s)
         {
             int c = (int)math.floor(s.x), row = (int)math.floor(s.y - 0.5f);
