@@ -284,7 +284,7 @@ namespace SkiResortMod.Systems
                     n++;   // in the line at this top (SkiRiderSystem.Down.cs)
             }
             foreach (KeyValuePair<Entity, CarrierDay> kv in m_OnCarrier)
-                if (kv.Value.Lodge == building || kv.Value.Base == building)
+                if (kv.Value.Lodge == building || kv.Value.Base == building || (kv.Value.Lunch && kv.Value.LunchLodge == building))
                     n++;
             return n;
         }
@@ -771,7 +771,7 @@ namespace SkiResortMod.Systems
                 Nonzero(sb, m_GateFallbacks, "boarded without reaching the gate");
                 Nonzero(sb, m_LoadPointMisses, "board passes off the load point (no carrier passed it)");
             }
-            if (m_LunchFailed || m_LunchStarted > 0 || AtLunchAll() > 0)
+            if (m_LunchFailed || m_LunchStarted > 0 || AtLunchAll() > 0 || m_LunchWalks.Asked > 0)
             {
                 DeckCounts(out int deckSeated, out int deckInside, out _);   // seated on decks / inside
                 sb.Append("; lunch ").Append(LunchOn ? "on" : "off").Append(m_LunchFailed ? " (failed)" : "").Append(": ").Append(AtLunchAll())
@@ -780,6 +780,8 @@ namespace SkiResortMod.Systems
                 Nonzero(sb, m_LunchMissed.Count, "takers missed lunch today");
                 Nonzero(sb, m_LunchAfter.Count, "arrived after lunch");   // never asked inside the window (not missed)
                 Nonzero(sb, m_LunchStuck, "left to the heal");
+                if (m_LunchWalks.Asked > 0)
+                    sb.Append("; ").Append(m_LunchWalks.Text());
             }
             return sb.Append(" at frame ").Append(now).ToString();
         }

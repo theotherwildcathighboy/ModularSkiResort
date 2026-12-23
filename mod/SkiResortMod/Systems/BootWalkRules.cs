@@ -297,6 +297,9 @@ namespace SkiResortMod.Systems
     /// <summary>Why a walk start was refused (the old hidden walk runs instead).</summary>
     public enum WalkRefuse : byte { None = 0, Cap = 1, PassCap = 2, Far = 3, NoRoute = 4, Timing = 5, Off = 6 }
 
+    /// <summary>Where a boot walk goes: to a lift's line, home to the lodge door, or to the door of the lunch lodge.</summary>
+    public enum BootWalkGoal : byte { ToLine = 1, Home = 2, Lunch = 3 }
+
     /// <summary>Why a rider leaving its corral keeps the hidden way home (BootWalkRules.HomeGate). None = it walks home.</summary>
     public enum HomeRefuse : byte { None = 0, Off = 1, NotDay = 2, NoLodge = 3, NotInLine = 4, Hidden = 5, NoRoute = 6, Late = 7 }
 

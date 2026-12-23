@@ -54,6 +54,7 @@ Notes...
 - A lift that only leads to trails without lights closes at sunset. Skiers who are already on it ride up and ski down.
 - Guests walk to the lodge door before they turn into skiers. They no longer vanish on the way.
 - Guests also walk between a lodge and its lift when the lift base stands right in the way. They turn around its corner.
+- Guests walk from the lift line to the lodge for lunch and sit down there. They no longer vanish from the line.
 - Guests without a family ride the gondola and the tram back down when no trail is open at the top. The lift runs until the last of them is down. Chairlifts carry nobody down.
 - Each trail is groomed after it closes, never while it is open. In long winter nights trails were groomed twice. Now it is once.
 

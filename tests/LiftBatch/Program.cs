@@ -223,6 +223,9 @@ namespace LiftBatch
             foreach (string line in BootWalkTests.Report)
                 Console.WriteLine("WALK  " + line);
             LunchTests.Run(Check);
+            LunchWalkTests.Run(Check);   // the visible walk to lunch (LK-1..LK-5)
+            foreach (string line in LunchWalkTests.Report)
+                Console.WriteLine("LUNCHWALK " + line);
             LunchSimTests.Run(Check);
             foreach (string line in LunchSimTests.Report)
                 Console.WriteLine("LUNCHSIM " + line);

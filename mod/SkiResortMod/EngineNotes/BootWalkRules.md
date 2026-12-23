@@ -3,7 +3,7 @@
 The arrival intercept takes a day skier in at its lodge. The skier then walks visibly in ski boots, skis on the shoulder. The walk goes from
 the lodge door to the corral of its lift, on a ski carrier (SkiSkierCarrierA kind 6, PhaseWalk in `SkiCarrierSystem.BootWalk.cs`). The skier
 joins the line there (TakeIntoLine). The same walk runs the other way at the day's end. It goes from the corral to the lodge door, then the
-hidden rest and the release at the lodge follow. It also runs after a lunch at a base lodge (lodge door to corral). There is no vanilla
+hidden rest and the release at the lodge follow. It also runs to a lunch at a base lodge (corral to lodge door) and back. There is no vanilla
 pathfinding and there are no player paths: the route is ours.
 
 ## Timing and caps

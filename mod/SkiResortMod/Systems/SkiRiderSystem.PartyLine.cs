@@ -314,7 +314,9 @@ namespace SkiResortMod.Systems
                 return MemberPlace.Gone;
             if (m_OnCarrier.TryGetValue(m, out CarrierDay walk) && walk.Walk)
             {
-                // a boot walker is where its hidden walk was: in this line not ready yet, in another line, or on its way home
+                // a boot walker is where its hidden walk was: at lunch, in this line not ready yet, in another line, or on its way home
+                if (walk.Lunch)
+                    return SkiPartyRules.PlaceOf(false, true, false, false, false, false, 0f, false, atLunch: true);
                 if (walk.Home)
                     return MemberPlace.GoingHome;
                 return walk.Base == baseStation ? MemberPlace.HereNotReady : MemberPlace.OtherLine;
@@ -575,6 +577,8 @@ namespace SkiResortMod.Systems
                         else
                             elsewhere++;
                     }
+                    else if (m_OnCarrier.TryGetValue(m, out CarrierDay at) && at.Lunch)
+                        continue;   // walking to lunch: as at lunch
                     else if (OnCustodyVehicle(m))
                         elsewhere++;
                     else

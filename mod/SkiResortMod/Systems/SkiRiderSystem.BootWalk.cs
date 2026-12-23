@@ -33,10 +33,11 @@ namespace SkiResortMod.Systems
     public sealed partial class SkiRiderSystem
     {
         /// <summary>SkiCarrierSystem's walk start: hands the rider (in the table, on its line anchor) to a new walk carrier. Home = from the
-        /// corral to the lodge door, waiting there until <paramref name="arriveAt"/>. The walk aims to end at <paramref name="arriveAt"/>
-        /// (slower when the path came out short) and is refused when it would end after <paramref name="latest"/>. True when the rider left
-        /// the table onto the carrier.</summary>
-        internal delegate bool BootWalkStartFn(Entity creature, Entity lodge, Entity baseStation, bool home, float lane, uint arriveAt, uint latest);
+        /// corral to the lodge door, waiting there until <paramref name="arriveAt"/>; Lunch = the same way to the lunch lodge, no wait. The walk aims to end at <paramref name="arriveAt"/>
+        /// (slower when the path came out short) and is refused when it would end after <paramref name="latest"/>. None when the rider left
+        /// the table onto the carrier, else why it did not.</summary>
+        internal delegate WalkRefuse BootWalkStartFn(Entity creature, Entity lodge, Entity baseStation, BootWalkGoal goal, float lane, uint arriveAt,
+                                                     uint latest);
 
         /// <summary>The planned route length (m) from a lodge's door to a base station's corral, the last-leg allowance included; below 0
         /// when there is none. Null while skiers are off for the load (the hidden walk only).</summary>
@@ -286,7 +287,7 @@ namespace SkiResortMod.Systems
                 Base = r.Host, Lodge = r.Lodge, Citizen = r.Citizen, Deadline = r.Deadline, Day = r.Day, Outing = r.Outing, Walk = true, NoLunchAsk = r.WalkNoLunchAsk,
             };
             Entity body = r.Body;
-            if (!start(body, r.WalkLodge, r.Host, false, r.WalkLane, r.ReadyAt, r.WalkLatest))
+            if (start(body, r.WalkLodge, r.Host, BootWalkGoal.ToLine, r.WalkLane, r.ReadyAt, r.WalkLatest) != WalkRefuse.None)
             {
                 m_WalkRefused++;   // a cap, the camera, the route: the hidden walk goes on
                 return false;
@@ -321,7 +322,7 @@ namespace SkiResortMod.Systems
             };
             Entity body = r.Body, host = r.Host;
             float lane = BootWalkRules.LaneOf(PartyIndexOf(body), math.hash(new int2(body.Index, body.Version)));
-            if (!start(body, r.Lodge, host, true, lane, r.ReadyAt, BootWalkRules.LatestFrame(now, hidden)))
+            if (start(body, r.Lodge, host, BootWalkGoal.Home, lane, r.ReadyAt, BootWalkRules.LatestFrame(now, hidden)) != WalkRefuse.None)
             {
                 m_HomeStartRefused++;   // the carrier side's caps, camera or late path (its own counters say which)
                 return false;
@@ -410,7 +411,7 @@ namespace SkiResortMod.Systems
         {
             int n = 0;
             foreach (System.Collections.Generic.KeyValuePair<Entity, CarrierDay> kv in m_OnCarrier)
-                if (kv.Value.Walk && !kv.Value.Home && kv.Value.Base == baseStation && Live(kv.Key))
+                if (kv.Value.Walk && !kv.Value.Home && !kv.Value.Lunch && kv.Value.Base == baseStation && Live(kv.Key))
                     n++;
             return n;
         }

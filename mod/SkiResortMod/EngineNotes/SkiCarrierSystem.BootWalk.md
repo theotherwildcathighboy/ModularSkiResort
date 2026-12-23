@@ -16,7 +16,7 @@ Pure rules: `BootWalkRules.cs`. The custody side is `SkiRiderSystem.BootWalk.cs`
 - The roads around the line go to the planner. `CollectRouteRoads` collects the `Game.Net` road edges from the net search tree, their
   sidewalks from their walk sub-lanes, and the marked crosswalks of their nodes. The planner crosses the roads square or on a crosswalk
   (`BootWalkRules.CrossingPlan`).
-- Starts from one door (the lodge to the line, the base home) on one lane are `StartGapS` apart (`m_LaneStarts`, memory only). A later
+- Starts from one door (the lodge to the line, the base home or to lunch) on one lane are `StartGapS` apart (`m_LaneStarts`, memory only). A later
   walker stands at the door with S below 0 (no walk clip) until its turn.
 
 ## Build in steps
@@ -46,6 +46,8 @@ Pure rules: `BootWalkRules.cs`. The custody side is `SkiRiderSystem.BootWalk.cs`
 
 - To the line: `WalkIntoLine` (`TakeIntoLine`), else released at the base. Home: hidden at the door until `HomeAt`, then `WalkHomeDone` (the
   release at the lodge). The target station or lodge gone: released (at the lodge, else the nearest lane).
+- To lunch: the path of a walk home. At the door `LunchWalkDone` takes the guest at once, so nobody waits hidden on the carrier. It also takes
+  the guest when the lodge or the lift base is gone. Delete all releases it at the lift base.
 - Load: a kind-6 carrier whose rider stands (Standing: skiers squat or glide) and whose `m_Host` is no run is a walker (`AdoptWalker`). With
   `m_Host` a known base, it goes to its line (the walk resumes from the nearest route point). Otherwise it goes home (released at the lodge
   now).
