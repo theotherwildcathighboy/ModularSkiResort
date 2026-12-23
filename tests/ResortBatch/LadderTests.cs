@@ -180,9 +180,9 @@ namespace ResortBatch
             };
         }
 
-        /// <summary>One row: S and AOpen are within 1e-6. LodgeBase, LodgeApplied, A, full and PerLodge are exact (efficiency 1).</summary>
+        /// <summary>One row: S and AOpen are within 1e-6. LodgeBase, LodgeApplied, A and full are exact (efficiency 1).</summary>
         private static Score.Result Row(string id, Score.AreaInput area, List<Score.RunInput> runs, List<Score.LiftInput> lifts,
-                                        double s, double lodgeBase, double applied, double aOpen, int a, int perLodge,
+                                        double s, double lodgeBase, double applied, double aOpen, int a,
                                         double appliedTol = 0.0)
         {
             string w = "ladder-row " + id;
@@ -192,7 +192,6 @@ namespace ResortBatch
             Check(Math.Abs(r.LodgeApplied - applied) <= appliedTol, w, $"LodgeApplied {R(r.LodgeApplied)}, expected {applied}");
             Check(Near(r.AOpen, aOpen, 1e-6), w, $"AOpen {R(r.AOpen)}, expected {aOpen}");
             Check(r.Attraction == a && r.AttractionFullEfficiency == a, w, $"A {r.Attraction} (full {r.AttractionFullEfficiency}), expected {a}");
-            Check(r.PerLodge == perLodge, w, $"PerLodge {r.PerLodge}, expected {perLodge}");
             Check(r.ActiveLodges == (area.Lodges != null ? area.Lodges.Count : area.ActiveLodges), w, $"ActiveLodges {r.ActiveLodges}");
             double share = r.LodgeBase > 0 ? r.LodgeApplied / r.LodgeBase : (r.RunsCounted == 0 ? 0.5 : 1.0);
             Check(r.LodgeShare == share && Near(r.LodgeApplied + r.K * Math.Sqrt(r.S), r.AOpen, 0.0), w,
@@ -204,50 +203,50 @@ namespace ResortBatch
         {
             const string w = "ladder-row";
             // L5 (5 A-frames: 20 + 16) and the LodgeBaseOf extension
-            Row("L5", Area(AFrames(5)), Small(), Lifts(FG), 52.138032112, 36, 36, 64.882668052, 65, 29);
+            Row("L5", Area(AFrames(5)), Small(), Lifts(FG), 52.138032112, 36, 36, 64.882668052, 65);
             Check(Score.LodgeBaseOf(5) == 36 && Score.LodgeBaseOf(7) == 44 && Score.LodgeBaseOf(13) == 44 && Score.LodgeBaseOf(6) == 40,
                   w, "LodgeBaseOf 5 / 6 / 7 / 13 = 36 / 40 / 44 / 44");
 
-            Score.Result ld1 = Row("LD1", Area(Lodges(L(Chalet))), Small(), Lifts(FG), 52.138032112, 30, 30, 58.882668052, 59, 59);
+            Score.Result ld1 = Row("LD1", Area(Lodges(L(Chalet))), Small(), Lifts(FG), 52.138032112, 30, 30, 58.882668052, 59);
             Check(ld1.LodgeBestIndex == Chalet && ld1.PriceTolerance == 20 && ld1.LodgeExtraApplied == 0, w + " LD1", "best Chalet, tolerance 20, extras 0");
-            Score.Result ld2 = Row("LD2", Area(Lodges(L(Grand))), Small(), Lifts(FG), 52.138032112, 40, 40, 68.882668052, 69, 69);
+            Score.Result ld2 = Row("LD2", Area(Lodges(L(Grand))), Small(), Lifts(FG), 52.138032112, 40, 40, 68.882668052, 69);
             Check(ld2.LodgeBestIndex == Grand && ld2.PriceTolerance == 40, w + " LD2", "best Grand, tolerance 40 (Grand area)");
-            Row("LD3", Area(Lodges(L(Chalet), L(AFrame))), Medium(), Lifts(FG, FG, FG), 320.284085025, 34, 34, 105.585929905, 106, 75);
-            Score.Result ld4 = Row("LD4", Area(Lodges(L(Grand), L(AFrame))), Medium(), Lifts(FG, FG, FG), 320.284085025, 44, 44, 115.585929905, 116, 82);
+            Row("LD3", Area(Lodges(L(Chalet), L(AFrame))), Medium(), Lifts(FG, FG, FG), 320.284085025, 34, 34, 105.585929905, 106);
+            Score.Result ld4 = Row("LD4", Area(Lodges(L(Grand), L(AFrame))), Medium(), Lifts(FG, FG, FG), 320.284085025, 44, 44, 115.585929905, 116);
             Check(ld4.LodgeExtraApplied == 4 && ld4.PriceTolerance == 40, w + " LD4", "extras 4, tolerance 40");
 
             // LD5: Grand + Summit both count. They tie in winter on B·μ 40 and E 12. The Grand's capacity 1,080 wins and the
             // Summit adds its extra 12 → 52.
             List<Score.LodgeInput> ld5Lodges = Lodges(L(Grand), L(Summit));
-            Score.Result ld5 = Row("LD5", Area(ld5Lodges), Medium(), Lifts(FG, FG, FG), 320.284085025, 52, 52, 123.585929905, 124, 88);
+            Score.Result ld5 = Row("LD5", Area(ld5Lodges), Medium(), Lifts(FG, FG, FG), 320.284085025, 52, 52, 123.585929905, 124);
             Check(ld5.LodgeBestIndex == Grand && ld5.PriceTolerance == 40 && ld5.LodgeExtraApplied == 12 && ld5.ActiveLodges == 2, w + " LD5",
                   "winter keeps the Grand (capacity tie-break), the Summit adds 12, tolerance 40");
 
             Row("LD6", Area(Lodges(L(Grand), L(AFrame), L(AFrame))), Large(), Lifts(FG, FG, FG, FG, FG, FG), 1086.546347399, 48, 48,
-                179.851209924, 180, 104);
+                179.851209924, 180);
             List<Score.LodgeInput> ld7Lodges = Lodges(L(Grand), L(Summit), L(Chalet), L(AFrame));
             Score.Result ld7 = Row("LD7", Area(ld7Lodges), Large(), Lifts(FG, FG, FG, FG, FG, FG), 1086.546347399, 64, 64,
-                                   195.851209924, 196, 98);
+                                   195.851209924, 196);
             Check(ld7.LodgeBestIndex == Grand && ld7.LodgeExtraApplied == 24 && ld7.PriceTolerance == 40, w + " LD7",
                   "best Grand, extras Summit 12 + Chalet 8 + A-frame 4 = 24 (exactly the cap), tolerance 40");
-            Score.Result ld8 = Row("LD8", Area(Lodges(L(Hut))), Small(), Lifts(FG), 52.138032112, 16, 16, 44.882668052, 45, 45);
+            Score.Result ld8 = Row("LD8", Area(Lodges(L(Hut))), Small(), Lifts(FG), 52.138032112, 16, 16, 44.882668052, 45);
             Check(ld8.LodgeBestIndex == Hut && ld8.PriceTolerance == 0, w + " LD8", "best Hut, tolerance 0");
 
             // Summer (Medium with every open factor 0: S = 3 lifts × 1.5 = 4.5). Two selections: LodgeBase is winter's,
             // LodgeApplied / LodgeBestIndex are the season's.
             List<Score.RunInput> ms = Summer(Medium());
-            Score.Result ls1 = Row("LS1", Area(Lodges(L(Summit, true))), ms, Lifts(FG, FG, FG), 4.5, 40, 40, 48.485281374, 48, 48);
+            Score.Result ls1 = Row("LS1", Area(Lodges(L(Summit, true))), ms, Lifts(FG, FG, FG), 4.5, 40, 40, 48.485281374, 48);
             Check(ls1.LodgeShare == 1.0 && ls1.LodgeBestIndex == Summit, w + " LS1", "summit-served summit lodge: μ 1, share 1");
-            Score.Result ls2 = Row("LS2", Area(Lodges(L(Summit, false))), ms, Lifts(FG, FG, FG), 4.5, 40, 20, 28.485281374, 28, 28);
+            Score.Result ls2 = Row("LS2", Area(Lodges(L(Summit, false))), ms, Lifts(FG, FG, FG), 4.5, 40, 20, 28.485281374, 28);
             Check(ls2.LodgeShare == 0.5, w + " LS2", "not summit-served: μ 0.5");
-            Score.Result ls3 = Row("LS3", Area(Lodges(L(Grand), L(AFrame))), ms, Lifts(FG, FG, FG), 4.5, 44, 26, 34.485281374, 34, 24);
+            Score.Result ls3 = Row("LS3", Area(Lodges(L(Grand), L(AFrame))), ms, Lifts(FG, FG, FG), 4.5, 44, 26, 34.485281374, 34);
             Check(ls3.LodgeExtraApplied == 2 && ls3.LodgeBestIndex == Grand, w + " LS3", "Grand 40 × 0.6 = 24 + A-frame 4 × 0.5 = 2");
-            Score.Result ls4 = Row("LS4", Area(Lodges(L(Hut, true), L(AFrame))), ms, Lifts(FG, FG, FG), 4.5, 24, 14, 22.485281374, 22, 16);
+            Score.Result ls4 = Row("LS4", Area(Lodges(L(Hut, true), L(AFrame))), ms, Lifts(FG, FG, FG), 4.5, 24, 14, 22.485281374, 22);
             Check(ls4.LodgeBestIndex == Hut, w + " LS4", "summer best = the served Hut (16 × 0.75 = 12 > 10); winter base from the A-frame (24)");
-            Score.Result ls5 = Row("LS5", Area(Lodges(L(Grand), L(Summit, true))), ms, Lifts(FG, FG, FG), 4.5, 52, 47.2, 55.685281374, 56, 40);
+            Score.Result ls5 = Row("LS5", Area(Lodges(L(Grand), L(Summit, true))), ms, Lifts(FG, FG, FG), 4.5, 52, 47.2, 55.685281374, 56);
             Check(ls5.LodgeBestIndex == Summit && ls5.PriceTolerance == 40 && Near(ls5.LodgeExtraApplied, 7.2, 1e-12), w + " LS5",
                   "summer: the served Summit is best (40 × 1 > 40 × 0.6), the Grand adds 12 × 0.6 = 7.2 (was ignored: applied 40, A 48); tolerance 40");
-            Score.Result ls6 = Row("LS6", Area(AFrames(13)), Summer(Small()), Lifts(FG), 1.5, 44, 22, 26.898979486, 27, 7);
+            Score.Result ls6 = Row("LS6", Area(AFrames(13)), Summer(Small()), Lifts(FG), 1.5, 44, 22, 26.898979486, 27);
             Check(ls6.LodgeExtraApplied == 12 && ls6.LodgeShare == 0.5, w + " LS6", "13 A-frames in summer: extras 24 × 0.5 = 12 exactly, share 0.5");
 
             // LX1-LX6: no limit on luxury lodges. Expected values come from an independent hand/JS ladder.
@@ -255,23 +254,23 @@ namespace ResortBatch
             // Summer: B·μ(best) + the others' E·μ, scaled by 24 / Σ E past 24.
             // Three Grands: 40 + 12 + 12 = 64, the cap reached. A fourth, fifth … adds nothing and is not refused.
             Score.Result lx1 = Row("LX1", Area(Lodges(L(Grand), L(Grand), L(Grand))), Medium(), Lifts(FG, FG, FG), 320.284085025, 64, 64,
-                                   135.585929905, 136, 79);
+                                   135.585929905, 136);
             Check(lx1.LodgeBestIndex == Grand && lx1.LodgeExtraApplied == 24 && lx1.ActiveLodges == 3 && lx1.PriceTolerance == 40, w + " LX1",
                   "three Grands all count: best Grand, extras 12 + 12 = 24, tolerance 40");
-            Row("LX1b", Area(Lodges(L(Grand), L(Grand))), Medium(), Lifts(FG, FG, FG), 320.284085025, 52, 52, 123.585929905, 124, 88);
+            Row("LX1b", Area(Lodges(L(Grand), L(Grand))), Medium(), Lifts(FG, FG, FG), 320.284085025, 52, 52, 123.585929905, 124);
             Score.Result lx2 = Row("LX2", Area(Lodges(L(Summit), L(Summit), L(Summit))), Medium(), Lifts(FG, FG, FG), 320.284085025, 64, 64,
-                                   135.585929905, 136, 79);
+                                   135.585929905, 136);
             Check(lx2.LodgeBestIndex == Summit && lx2.LodgeExtraApplied == 24, w + " LX2", "three Summits all count: best Summit, extras 24");
             Score.Result lx3 = Row("LX3", Area(Lodges(L(Grand), L(Grand), L(Grand), L(Grand), L(Grand), L(Summit), L(Summit), L(Summit))),
-                                   Large(), Lifts(FG, FG, FG, FG, FG, FG), 1086.546347399, 64, 64, 195.851209924, 196, 69);
+                                   Large(), Lifts(FG, FG, FG, FG, FG, FG), 1086.546347399, 64, 64, 195.851209924, 196);
             Check(lx3.ActiveLodges == 8 && lx3.LodgeExtraApplied == 24, w + " LX3", "five Grands and three Summits: eight lodges, the extras cap 24 holds");
-            Score.Result lx4 = Row("LX4", Area(Lodges(L(Grand), L(Grand), L(Grand))), ms, Lifts(FG, FG, FG), 4.5, 64, 38.4, 46.885281374, 47, 27,
+            Score.Result lx4 = Row("LX4", Area(Lodges(L(Grand), L(Grand), L(Grand))), ms, Lifts(FG, FG, FG), 4.5, 64, 38.4, 46.885281374, 47,
                                    appliedTol: 1e-9);
             Check(lx4.LodgeBestIndex == Grand && Near(lx4.LodgeExtraApplied, 14.4, 1e-9), w + " LX4",
                   "three Grands in summer: 40 × 0.6 = 24 + 2 × 12 × 0.6 = 14.4 (Σ E = 24, not scaled)");
-            Row("LX5", Area(Lodges(L(Summit, true), L(Summit, true))), ms, Lifts(FG, FG, FG), 4.5, 52, 52, 60.485281374, 60, 42);
+            Row("LX5", Area(Lodges(L(Summit, true), L(Summit, true))), ms, Lifts(FG, FG, FG), 4.5, 52, 52, 60.485281374, 60);
             Score.Result lx6 = Row("LX6", Area(Lodges(L(Grand), L(Grand), L(Grand), L(Grand), L(Summit, true), L(Summit, true))), ms,
-                                   Lifts(FG, FG, FG), 4.5, 64, 56.32, 64.805281374, 65, 27, appliedTol: 1e-9);
+                                   Lifts(FG, FG, FG), 4.5, 64, 56.32, 64.805281374, 65, appliedTol: 1e-9);
             Check(lx6.LodgeBestIndex == Summit && Near(lx6.LodgeExtraApplied, 16.32, 1e-9), w + " LX6",
                   "summer, four Grands + two served Summits: best a served Summit (40), Σ E 60 > 24, Σ E·μ 40.8 scaled to 16.32");
         }
@@ -280,20 +279,20 @@ namespace ResortBatch
         {
             const string w = "ladder-lift";
             List<Score.LodgeInput> two = AFrames(2);
-            Score.Result pt1 = Row("PT1", Area(two), Medium(), Lifts(FG, FG, DQ), 339.259085025, 24, 24, 97.675948317, 98, 69);
+            Score.Result pt1 = Row("PT1", Area(two), Medium(), Lifts(FG, FG, DQ), 339.259085025, 24, 24, 97.675948317, 98);
             Check(pt1.LiftsValue == 27 && pt1.LiftsApplied == 27 && pt1.LiftShare == 1.0 && pt1.LiftsCounted == 3, w + " PT1",
                   $"LiftsValue / applied 27 (6 + 6 + 15), share 1 (got {R(pt1.LiftsValue)} / {R(pt1.LiftsApplied)} / {R(pt1.LiftShare)})");
-            Row("PT2", Area(two), Medium(), Lifts(FG, FG, GD), 360.342418359, 24, 24, 99.930749330, 100, 71);
-            Score.Result pt3 = Row("PT3", Area(two), Medium(), Lifts(DQ, GD, TR), 429.917418359, 24, 24, 106.937800150, 107, 76);
+            Row("PT2", Area(two), Medium(), Lifts(FG, FG, GD), 360.342418359, 24, 24, 99.930749330, 100);
+            Score.Result pt3 = Row("PT3", Area(two), Medium(), Lifts(DQ, GD, TR), 429.917418359, 24, 24, 106.937800150, 107);
             Check(pt3.LiftsValue == 70, w + " PT3", "LiftsValue 15 + 25 + 30 = 70");
 
             List<Score.RunInput> ms = Summer(Medium());
-            Score.Result ps1 = Row("PS1", Area(two), ms, Lifts(GD, FG, FG), 9.25, 24, 12, 24.165525061, 24, 17);
+            Score.Result ps1 = Row("PS1", Area(two), ms, Lifts(GD, FG, FG), 9.25, 24, 12, 24.165525061, 24);
             Check(ps1.LiftsValue == 37 && ps1.LiftsApplied == 9.25 && ps1.LiftShare == 9.25 / 37.0, w + " PS1",
                   $"gondola λ 0.25 (DECISIONS 376): applied 6.25 + 1.5 + 1.5 = 9.25 of 37 (got {R(ps1.LiftsApplied)})");
-            Score.Result ps2 = Row("PS2", Area(two), ms, Lifts(TR, FG, FG), 33, 24, 12, 34.978250586, 35, 25);
+            Score.Result ps2 = Row("PS2", Area(two), ms, Lifts(TR, FG, FG), 33, 24, 12, 34.978250586, 35);
             Check(ps2.LiftsApplied == 33, w + " PS2", "tram λ 1: 30 + 1.5 + 1.5 = 33");
-            Row("PS3", Area(two), ms, Lifts(DQ, FG, FG), 6.75, 24, 12, 22.392304845, 22, 16);
+            Row("PS3", Area(two), ms, Lifts(DQ, FG, FG), 6.75, 24, 12, 22.392304845, 22);
 
             // Fixed-grip only: the per-type sums equal 6 × n and 0.25 × 6 × n exactly
             Score.Result fgW = Score.Compute(Area(two), ms, Lifts(FG, FG, FG), null);
@@ -313,34 +312,34 @@ namespace ResortBatch
         private static void SchoolPatrolRows()
         {
             const string w = "ladder-civic";
-            Score.Result sc1 = Row("SC1", Area(AFrames(1), school: true), Small(), Lifts(FG), 69.138032112, 20, 20, 53.259713074, 53, 53);
+            Score.Result sc1 = Row("SC1", Area(AFrames(1), school: true), Small(), Lifts(FG), 69.138032112, 20, 20, 53.259713074, 53);
             Check(sc1.SchoolActive && sc1.GreenCounted && sc1.SchoolValue == SchoolRule.ScoreValue, w + " SC1", "school on, green counted, +12");
-            Row("SC2", Area(AFrames(2), school: true), Medium(), Lifts(FG, FG, FG), 345.584085025, 24, 24, 98.359568049, 98, 69);
+            Row("SC2", Area(AFrames(2), school: true), Medium(), Lifts(FG, FG, FG), 345.584085025, 24, 24, 98.359568049, 98);
             List<Score.RunInput> noGreen = new List<Score.RunInput>(Small());
             noGreen[0] = Run(Gr, Blue, 20000, 1150, 1000);
-            Score.Result sc3 = Row("SC3", Area(AFrames(1), school: true), noGreen, Lifts(FG), 60.638032112, 20, 20, 51.148170312, 51, 51);
+            Score.Result sc3 = Row("SC3", Area(AFrames(1), school: true), noGreen, Lifts(FG), 60.638032112, 20, 20, 51.148170312, 51);
             Check(sc3.SchoolActive && !sc3.GreenCounted && sc3.SchoolValue == 0, w + " SC3", "school on, no counted green: +0");
-            Score.Result sc4 = Row("SC4", Area(AFrames(2), school: true), Summer(Medium()), Lifts(FG, FG, FG), 4.5, 24, 12, 20.485281374, 20, 14);
+            Score.Result sc4 = Row("SC4", Area(AFrames(2), school: true), Summer(Medium()), Lifts(FG, FG, FG), 4.5, 24, 12, 20.485281374, 20);
             Check(sc4.SchoolValue == 0 && !sc4.GreenCounted, w + " SC4", "summer: no counted green, +0");
             Score.Result noSchool = Score.Compute(Area(AFrames(1)), Small(), Lifts(FG), null);
             Check(!noSchool.SchoolActive && noSchool.SchoolValue == 0 && noSchool.GreenCounted, w + " SC0", "no school: +0, green still counted");
 
             // Patrol (Medium). Runs 8-9 are the natural blacks.
             Score.Result pa1 = Row("PA1", Area(AFrames(2)), With(Medium(), null, true, 8, 9), Lifts(FG, FG, FG), 334.472825111, 24, 24,
-                                   97.154392908, 97, 69);
+                                   97.154392908, 97);
             Check(Near(pa1.RunsValue, 140.643237207, 1e-6) && pa1.RunsPatrolled == 2, w + " PA1", $"RunsValue {R(pa1.RunsValue)} (blacks × 1.15), 2 patrolled");
             Score.Result pa2 = Row("PA2", Area(AFrames(2)), With(Medium(), false, null, 8, 9), Lifts(FG, FG, FG), 263.529124684, 24, 24,
-                                   88.934320624, 89, 63);
+                                   88.934320624, 89);
             Check(Near(pa2.RunsValue, 106.994051234, 1e-6) && pa2.RunsPatrolled == 0, w + " PA2", "= B1 (unserved, not patrolled)");
             Score.Result pa3 = Row("PA3", Area(AFrames(2)), With(Medium(), false, true, 8, 9), Lifts(FG, FG, FG), 301.838722915, 24, 24,
-                                   93.494025402, 93, 66);
+                                   93.494025402, 93);
             Check(Near(pa3.RunsValue, 125.164611659, 1e-6), w + " PA3", $"RunsValue {R(pa3.RunsValue)} (served ≥ 0.7, × 1.15)");
             Score.Result pa4 = Row("PA4", Area(AFrames(2)), With(Medium(), null, true, 0, 1, 2), Lifts(FG, FG, FG), 320.284085025, 24, 24,
-                                   95.585929905, 96, 68);
+                                   95.585929905, 96);
             Check(pa4.RunsPatrolled == 3 && pa4.RunsValue == Score.Compute(Area(AFrames(2)), Medium(), Lifts(FG, FG, FG), null).RunsValue,
                   w + " PA4", "patrolled greens: no boost (RunsValue = T2 bit for bit), 3 patrolled");
             Score.Result pa5 = Row("PA5", Area(AFrames(2), backcountry: 100), With(Medium(), false, true, 8, 9), Lifts(FG, FG, FG),
-                                   334.472825111, 24, 24, 97.154392908, 97, 69);
+                                   334.472825111, 24, 24, 97.154392908, 97);
             Check(Near(pa5.RunsValue, pa1.RunsValue, 1e-9), w + " PA5", "backcountry 100: max(1.0, 0.7) = served → = PA1");
             // Patrol never touches a night run's factor or the open factor
             List<Score.RunInput> night = With(Medium(), null, true, 7);

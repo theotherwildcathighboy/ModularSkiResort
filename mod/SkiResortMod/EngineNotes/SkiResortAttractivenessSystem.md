@@ -33,11 +33,23 @@ Two viable anchors:
 Attraction, and the lodge prefab's Attraction is 0. So no sign gets a provider, and vanilla writes nothing that could stack (the (20·N)²
 exploit). The model's lodge base (the ladder by tier, extras at most +24) lives in `SkiResortScore`.
 
-Each ACTIVE member lodge carries PerLodge = round(A / √N) (added on first contact, then written every tick after vanilla). So the
-game's Σ a² sees N·PerLodge² ≈ A² (exact up to rounding). A lodge that is switched off or listed by no live sign carries NO provider
+One ACTIVE member lodge of an area carries the whole A (`slot.DrawLodge`), the others carry 0 (added on first contact, then written every
+tick after vanilla). So the game's Σ a² sees exactly A². `SkiWorthRules.CarriesBefore` picks the lodge. One that visitors
+reach comes first. It has a road at its own door (a merged building's road counts too). It stands within `SlopesideMaxM` of the area's
+runs or stations (`Slopeside`, the ski days' `NotSlopeside` test). Then one of our own, then the bigger one, then the lower entity index. Until 1.2 every lodge
+carried A / √N. Vanilla sends an outing tourist to a building with the cost -100 x a x random (CitizenPathfindSetup.cs, SetupAttractionJob).
+So five lodges with 84 each lost against one landmark with 120, although the resort was worth 188. The city's tourism does not change. The
+land value and leisure effects that read the provider near the other lodges get slightly smaller. A lodge that is switched off or listed by no live sign carries NO provider
 (removed once). An upgrade has none in vanilla (Attraction.cs:24), and a provider at 0 would still make it a tourist target
 candidate (CitizenPathfindSetup.cs:836-853). A sign that still carries a provider (a save from an older version, or another mod) is
 held at 0 after the game's write each tick. This system does not remove it.
+
+## The fully open score
+
+`ComputePresale` runs the same formula for the area as if everything were open. There is no snow gating. Every installed lodge,
+the school and every patrol hut are open, with full staffing. Every finished lift has power and is not closed. The served rule runs a second time with every
+lift powered (`LiftServedRule.AllPowered`), only while a lift has no power. Lifts need no workers, so staffing cannot stop one. The prices
+read this score (`AreaPrice.Worth`), and so does the pass limit (`RunsCapacity`).
 
 ## Score model
 

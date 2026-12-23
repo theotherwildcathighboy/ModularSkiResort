@@ -930,15 +930,45 @@ export function ticketsRow(live: ResortLive, price: number): TicketsRow {
  *  literal table. A change of the constants fails both and points at the hub texts. */
 export const PRICE_FULL_AT = 240;
 export const PRICE_SPAN = 200;
-export const PRICE_MAX = 200;
-/** The highest price with no effect on ski days (240 − 200 = 40). The default price is 100 (C#
+export const PRICE_MAX = 400;
+/** The highest price with no effect on ski days at a worth of 1 (240 − 200 = 40). The default price is 100 (C#
  *  SkiMoneyRules.TicketPriceDefault), where the factor is 0.7. */
 export const PRICE_NO_EFFECT_MAX = PRICE_FULL_AT - PRICE_SPAN;
-/** The prices whose factor the price line's tooltip shows (MONEY_PRICE_TIP[Curve] P1..P3). */
-export const PRICE_EXAMPLES: readonly number[] = [80, 120, PRICE_MAX];
+
+/** What a day at the area is worth to a guest, 1..2 (C# SkiWorthRules.DayWorth): ResortLive.dayWorthPct as a factor. 1 while unknown. */
+export function dayWorth(live: { dayWorthPct: number } | null | undefined): number {
+  return worthOf(live ? live.dayWorthPct / 100 : 1);
+}
+function worthOf(worth: number): number {
+  return Number.isFinite(worth) && worth > 0 ? worth : 1;
+}
+
+/** The ticket a lesson is judged against (C# SkiWorthRules.JudgedTicket): the ticket, at most 200 x the worth. */
+export const JUDGED_TICKET_AT_PAR = 200;
+export function judgedTicket(ticket: number, worth: number): number {
+  return ticket > 0 ? Math.min(ticket, Math.floor(JUDGED_TICKET_AT_PAR * worthOf(worth) + 0.5)) : ticket;
+}
+
+/** The part of the area's ticket a lesson is judged against, 0..1 (C# AreaPrice.Judged / Ticket). 1 while the worth of a day is not known. */
+export function judgedShare(l: { areaTicket: number; dayWorthPct: number }): number {
+  return l.areaTicket > 0 && l.dayWorthPct > 0 ? judgedTicket(l.areaTicket, dayWorth(l)) / l.areaTicket : 1;
+}
+
+/** The ticket that earns the most from ski days (C# SkiWorthRules.BestTicket): half of the price that leaves no guest. */
+export function bestTicket(tolerance: number, worth: number): number {
+  return Math.min(PRICE_MAX, Math.floor((PRICE_FULL_AT * worthOf(worth) + toleranceOf(tolerance)) / 2 + 0.5));
+}
+/** The ticket a season pass and a destination pass are judged against (C# SkiWorthRules.PassTicket): the ticket, at most bestTicket. */
+export function passTicket(ticket: number, tolerance = 0, worth = 1): number {
+  return ticket > 0 ? Math.min(ticket, bestTicket(tolerance, worth)) : 0;
+}
+/** The same from the live row, which counts closed lodges too. Without a row, the ticket itself. */
+export function passTicketOf(l: { passTicket: number } | null | undefined, ticket: number): number {
+  return l && l.passTicket >= 0 ? l.passTicket : ticket;
+}
 
 /** The price the hub shows: city.ticketPrice once C# has sent the city (known), else -1 (unknown, "–").
- *  C# sends SkiMoneyRules.ClampTicketPrice of the Options value (0-200). */
+ *  C# sends SkiMoneyRules.ClampTicketPrice of the Options value (0-PRICE_MAX). */
 export function hubPrice(city: CityStats | null | undefined): number {
   if (!city || !city.known) return -1;
   const p = city.ticketPrice;
@@ -950,26 +980,29 @@ function toleranceOf(tolerance: number | undefined): number {
   return typeof tolerance === "number" && Number.isFinite(tolerance) && tolerance > 0 ? tolerance : 0;
 }
 
-/** P = min(1, (240 + tolerance − min(price, 200)) / 200): the factor on every ski-day chance (C#
- *  SkiDayRules.PriceFactor(price, tolerance)). The tolerance is the counted lodges' price tolerance, ResortLive
+/** P = clamp01((240 Q + tolerance − min(price, 400)) / 200 Q): the factor on every ski-day chance (C#
+ *  SkiDayRules.PriceFactor(price, tolerance, worth)), Q = `worth` (dayWorth, 1 when omitted). The tolerance is the counted lodges' price tolerance, ResortLive
  *  .priceTolerance: Luxury 40, Chalet 20, else 0. `tolerance` omitted = 0.
  *  -1 for an unknown price (negative or not finite). C# never sends one (ClampTicketPrice). C# would clamp a
  *  negative to 0 and answer 1. The difference is deliberate: the hub shows "–" instead. */
-export function priceFactor(price: number, tolerance = 0): number {
+export function priceFactor(price: number, tolerance = 0, worth = 1): number {
   if (typeof price !== "number" || !Number.isFinite(price) || price < 0) return -1;
-  return Math.min(1, Math.max(0, (PRICE_FULL_AT + toleranceOf(tolerance) - Math.min(PRICE_MAX, price)) / PRICE_SPAN));
+  const q = worthOf(worth);
+  return Math.min(1, Math.max(0, (PRICE_FULL_AT * q + toleranceOf(tolerance) - Math.min(PRICE_MAX, price)) / (PRICE_SPAN * q)));
 }
 
 /** The factor as a whole percent for the hub (Gameface strips trailing zeros, so a percent reads cleanly). Integer
- *  math: (240 + tolerance − min(price, 200)) × 100 / 200, rounded half up (45 → 98). −1 for an unknown price. */
-export function priceFactorPct(price: number, tolerance = 0): number {
+ *  math at a worth of 1: (240 + tolerance − price) × 100 / 200, rounded half up (45 → 98). −1 for an unknown price. */
+export function priceFactorPct(price: number, tolerance = 0, worth = 1): number {
   if (typeof price !== "number" || !Number.isFinite(price) || price < 0) return -1;
+  const q = worthOf(worth);
   return Math.round(Math.min(100, Math.max(0,
-    (PRICE_FULL_AT + toleranceOf(tolerance) - Math.min(PRICE_MAX, price)) * 100 / PRICE_SPAN)));
+    (PRICE_FULL_AT * q + toleranceOf(tolerance) - Math.min(PRICE_MAX, price)) * 100 / (PRICE_SPAN * q))));
 }
 
-export function priceFullWith(tolerance: number): number {
-  return PRICE_NO_EFFECT_MAX + toleranceOf(tolerance);
+/** The highest whole price with no effect on ski days: 40 Q + tolerance. */
+export function priceFullWith(tolerance: number, worth = 1): number {
+  return Math.floor(PRICE_NO_EFFECT_MAX * worthOf(worth) + 1e-9) + toleranceOf(tolerance);
 }
 
 /** The Options slider's step for the lift ticket price (C# SkiMoneyRules.TicketPriceStep). */
@@ -1056,7 +1089,7 @@ export function priceLineMode(row: ResortRow | null, live: ResortLive | null): "
   return lt && lt.open > 0 ? "tram" : live && live.openSeason ? "snow" : "off";
 }
 
-/** The price slider's stops, 0 to PRICE_MAX in PRICE_STEP (41 stops, as the Options slider). */
+/** The price slider's stops, 0 to PRICE_MAX in PRICE_STEP (81 stops, as the Options slider). */
 export const PRICE_STOPS: readonly number[] = Array.from({ length: PRICE_MAX / PRICE_STEP + 1 }, (_, i) => i * PRICE_STEP);
 
 /** The step and the lowest value of an area's own lesson price (C# SkiMoneyRules.LessonPriceStep). */
@@ -1109,7 +1142,7 @@ export function demandWord(pct: number): DemandWord | null {
 }
 
 /** The demand track's color at a factor percent, as [amber, red] opacities over the good green: green at 100, amber at 60
- *  (the top of "fair"), red at 20 (the ticket curve's floor at 200 without a better lodge). Unknown = green. */
+ *  (the top of "fair"), red from 20 down (a ticket of 200 at an attraction of 100 or less without a better lodge). Unknown = green. */
 export function demandHeat(pct: number): readonly [number, number] {
   const drop = pct >= 0 ? Math.min(100, 100 - Math.min(100, pct)) : 0;
   return [Math.min(1, drop / 40), Math.max(0, Math.min(1, (drop - 40) / 40))];
@@ -1158,20 +1191,20 @@ export function destFee(passPrice: number, ticketPrice: number): number {
   return Math.min(ticketPrice, Math.max(1, quarter));
 }
 
-/** The share of tourist parties on a destination pass, 0..1 (C# SkiPassRules.DestShare with SkiDayRules.PriceFactor(fee, tolerance)):
- *  share/100 × passFactor(pass, ticket) × priceFactor(fee, tolerance). 0 with passes off, tickets off or no demand. -1 unknown input. */
-export function destShare(sharePct: number, passPrice: number, ticketPrice: number, tolerance = 0): number {
+/** The share of tourist parties on a destination pass, 0..1 (C# SkiPassRules.DestShare with SkiDayRules.PriceFactor(fee, tolerance, worth)):
+ *  share/100 × passFactor(pass, pass ticket) × priceFactor(fee, tolerance, worth). `counted` = the live row's pass ticket (passTicketOf). 0 with passes off, tickets off or no demand. -1 unknown input. */
+export function destShare(sharePct: number, passPrice: number, ticketPrice: number, tolerance = 0, worth = 1, counted = passTicket(ticketPrice, tolerance, worth)): number {
   if (!Number.isFinite(sharePct) || !Number.isFinite(passPrice) || !Number.isFinite(ticketPrice)) return -1;
   const share = Math.min(100, Math.max(0, Math.round(sharePct)));
   if (share <= 0 || ticketPrice <= 0) return 0;
-  const fee = priceFactor(destFee(passPrice, ticketPrice), tolerance);
-  const demand = passFactor(clampPassPrice(passPrice), ticketPrice);
+  const fee = priceFactor(destFee(passPrice, ticketPrice), tolerance, worth);
+  const demand = passFactor(clampPassPrice(passPrice), counted);
   if (!(fee > 0) || !(demand > 0)) return 0;
   return Math.min(1, share / 100 * demand * Math.min(1, fee));
 }
 /** destShare as a whole percent for the hub, -1 unknown. */
-export function destSharePct(sharePct: number, passPrice: number, ticketPrice: number, tolerance = 0): number {
-  const s = destShare(sharePct, passPrice, ticketPrice, tolerance);
+export function destSharePct(sharePct: number, passPrice: number, ticketPrice: number, tolerance = 0, worth = 1, counted = passTicket(ticketPrice, tolerance, worth)): number {
+  const s = destShare(sharePct, passPrice, ticketPrice, tolerance, worth, counted);
   return s < 0 ? -1 : Math.round(s * 100);
 }
 
@@ -1443,11 +1476,17 @@ export function priceTurnedShown(l: ResortLive | null): boolean {
   return !!l && (l.priceTurnedThisMonth > 0 || l.priceTurnedLastMonth > 0);
 }
 
-/** The party price check's full-demand price (C# SkiDayRules.PartyPriceFullAt − PriceSpan + tolerance): the default ticket
- *  100 plus the best lodge's tolerance. */
+/** The party price check's full-demand price (C# SkiDayRules.PartyPriceFullAt, PriceSpan): 100 Q + tolerance, so the
+ *  default ticket 100 plus the best lodge's tolerance at a worth of 1. */
 export const PARTY_PRICE_FULL_AT = 300;
-export function partyPriceFullWith(tolerance: number): number {
-  return PARTY_PRICE_FULL_AT - PRICE_SPAN + Math.max(0, tolerance);
+export function partyPriceFullWith(tolerance: number, worth = 1): number {
+  return Math.floor((PARTY_PRICE_FULL_AT - PRICE_SPAN) * worthOf(worth) + 1e-9) + Math.max(0, tolerance);
+}
+
+/** The residents' pass sale has stopped at the area's limit (C# SkiPassRules.PassLimit): the sale line says "sold out" instead of how many
+ *  the price puts off. Not while the price alone leaves no buyer (limit 0), and not while either number is unknown. */
+export function passesSoldOut(l: { passLimit: number; passesInForce: number } | null | undefined): boolean {
+  return !!l && l.passLimit > 0 && l.passesInForce >= l.passLimit;
 }
 
 /** The "sold before the season" pass row is drawn under the season's pass row once the pre-season sale sold a pass, and only while

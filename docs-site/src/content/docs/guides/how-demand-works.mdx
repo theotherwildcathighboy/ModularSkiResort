@@ -5,22 +5,22 @@ description: The curves behind ticket price, season pass, destination pass, tour
 
 import DemandChart from '../../../components/DemandChart.astro'
 
-Every price in the mod answers to one of six curves. The graphs and tables here are generated from the mod's code, so they
+Every price in the mod answers to one of six curves. The curves for the lift ticket stretch with the attraction of the ski area. The graphs and tables here are generated from the mod's code, so they
 show the numbers of the version you run. Where the options live: [Passes and Lessons](/guides/passes-and-lessons/). Where the
 money lands: [Economy](/guides/economy-panel/).
 
 ## Ski-Day Guests and the Lift Ticket
 
 Residents and hotel tourists on a ski day check the lift ticket price before they come. The best lodge in the ski area decides
-how much price they accept. The curve multiplies the chance that a guest goes. Snow, distance and attraction come on top.
+how much price they accept, and so does its attraction ([below](#what-a-better-resort-can-charge)). The curve multiplies the chance that a guest goes. Snow, distance and attraction come on top.
 
-<DemandChart name="ticket-demand" caption="Ski-day guests who still come, by lift ticket price, for each lodge tier. The dotted line marks the default ticket." />
+<DemandChart name="ticket-demand" caption="Ski-day guests who still come, by lift ticket price, for each lodge tier, at an attraction of 100 or less. The dotted line marks the default ticket." />
 
 {/* DEMAND:begin ticket-demand */}
-**Equation:** the share of ski-day guests who still come is (240 + tolerance - ticket price) / 200, held between 0 and 1.
+**Equation:** the share of ski-day guests who still come is (240 + tolerance - ticket price) / 200, held between 0 and 1. It holds at an attraction of 100 or less.
 The tolerance comes from the best lodge in the ski area. It is **0** for Hut or A-frame, **20** for Chalet Lodge, **40** for Swanky Summit or Grand Lodge.
 
-Up to a ticket of **40** plus the tolerance, everyone comes. Above that, each ticket point costs **0.5 %** of the guests. The price counts up to **200**.
+Up to a ticket of **40** plus the tolerance, everyone comes. Above that, each ticket point costs **0.5 %** of the guests. Nobody pays **240** plus the tolerance.
 
 | Ticket price | Hut or A-frame | Chalet | Summit or Grand |
 | --- | ---: | ---: | ---: |
@@ -33,11 +33,45 @@ Up to a ticket of **40** plus the tolerance, everyone comes. Above that, each ti
 | 160 | 40 % | 50 % | 60 % |
 | 180 | 30 % | 40 % | 50 % |
 | 200 | 20 % | 30 % | 40 % |
+| 220 | 10 % | 20 % | 30 % |
+| 240 | 0 % | 10 % | 20 % |
 {/* DEMAND:end ticket-demand */}
 
 - **Season pass holders:** skip this curve. They already paid.
 - **Merged lodges:** count as their tier.
 - To keep every ski-day guest, set the ticket at or below the full-demand point of your best lodge tier.
+
+## What a Better Resort Can Charge
+
+A day at a large resort is worth more to a guest than a day at a small hill. From an [attraction](/reference/attraction/) of **100** up,
+guests accept higher prices, the highest at **200**. The lift ticket goes up to **400**.
+
+<DemandChart name="resort-worth" caption="Ski-day guests who still come, by lift ticket price, for three attractions. The dotted line marks the default ticket." />
+
+{/* DEMAND:begin resort-worth */}
+**Equation:** the worth of a day is the attraction / 100, held between 1 and 2. The share of ski-day guests who still come is (240 × worth + tolerance - ticket price) / (200 × worth), held between 0 and 1.
+
+The table is for a ski area with a **Swanky Summit or Grand Lodge**.
+
+| Ticket price | Attraction 100 or less | Attraction 125 | Attraction 150 | Attraction 175 | Attraction 200 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 100 | 90 % | 96 % | 100 % | 100 % | 100 % |
+| 150 | 65 % | 76 % | 83 % | 89 % | 93 % |
+| 200 | 40 % | 56 % | 67 % | 74 % | 80 % |
+| 250 | 15 % | 36 % | 50 % | 60 % | 68 % |
+| 300 | 0 % | 16 % | 33 % | 46 % | 55 % |
+| 350 | 0 % | 0 % | 17 % | 31 % | 43 % |
+| 400 | 0 % | 0 % | 0 % | 17 % | 30 % |
+| **Best price for ticket income** | **140** | **170** | **200** | **230** | **260** |
+
+Of the residents close by, at most **20 %** ski on a normal day at an attraction of 100, **30 %** at 150 and **40 %** at 200.
+{/* DEMAND:end resort-worth */}
+
+- **Which attraction:** the one the ski area has with every trail, lift and lodge open, powered and fully staffed. A thaw, a closed trail or a power cut does not change the price guests accept. It still brings fewer guests that day.
+- **Which guests:** residents, hotel tourists and game-sent tourist parties.
+- **Lessons and lodge spend:** follow the ticket, but only up to **200** × the worth of a day.
+- **Season passes and destination passes:** follow the ticket, but only up to the best price for ticket income in the table. A ticket above that sells no extra passes.
+- To charge more, build trails, lifts and lodges until the attraction is above 100.
 
 ## Grooming
 
@@ -60,7 +94,7 @@ price is judged against the lift ticket of the same ski area, so the same pass p
 <DemandChart name="season-pass" caption="Would-be buyers who buy a season pass, by pass price as a multiple of the lift ticket." />
 
 {/* DEMAND:begin season-pass */}
-**Equation:** the share of would-be buyers who buy is (12 × ticket - pass price) / (8 × ticket), held between 0 and 1. Everyone buys up to **4 ×** the ticket price. Nobody buys from **12 ×**. The pass price is judged against the ticket price, so raising the ticket moves the whole curve right.
+**Equation:** the share of would-be buyers who buy is (12 × ticket - pass price) / (8 × ticket), held between 0 and 1. Everyone buys up to **4 ×** the ticket price. Nobody buys from **12 ×**. The pass price is judged against the ticket price, so raising the ticket moves the whole curve right. The ticket counts up to the best price for ticket income. That is **120** at an attraction of 100 or less, and more at a [better resort](#what-a-better-resort-can-charge).
 
 | Pass price | Households that still buy |
 | --- | ---: |
@@ -72,6 +106,7 @@ price is judged against the lift ticket of the same ski area, so the same pass p
 {/* DEMAND:end season-pass */}
 
 - To sell passes to every would-be buyer, set the pass price at or below the full-demand point in the table.
+- A ski area sells only as many passes as it has room for ([The Sale](/guides/passes-and-lessons/#the-sale)).
 - The *Season pass share* option sets how many households are would-be buyers in the first place.
 
 ## Destination Pass
@@ -104,12 +139,12 @@ The table is for a lift ticket of **100** and the default *Season pass share* of
 The game sends some tourist parties to the ski area on its own, as attraction outings. They pay the lift ticket at the gate.
 Their curve is gentler than the one for ski-day guests, because the ticket is a small part of a trip with travel and a hotel.
 
-<DemandChart name="tourist-party" caption="Share of game-sent tourist parties that pay at the gate, against the ski-day curve." />
+<DemandChart name="tourist-party" caption="Share of game-sent tourist parties that pay at the gate, against the ski-day curve, at an attraction of 100 or less." />
 
 {/* DEMAND:begin tourist-party */}
-**Equation:** the share of game-sent tourist parties that pay at the gate is (300 + tolerance - ticket price) / 200, held between 0 and 1. It is the ski-day curve moved **60** to the right, with the same slope.
+**Equation:** the share of parties that pay is (300 × worth + tolerance - ticket price) / (200 × worth), held between 0 and 1. The numbers below are for an attraction of 100 or less, where the worth is 1. There it is the ski-day curve moved **60** to the right, with the same slope.
 
-Up to a ticket of **100** plus the tolerance, every party pays (the default ticket is **100**). At **200** it is **50 %**, or **70 %** with a Swanky Summit or Grand Lodge. A party that does not pay walks away: no ticket, no lesson, no lodge spend. Holders of a destination pass never walk away.
+Up to a ticket of **100** plus the tolerance, every party pays (the default ticket is **100**). At **200** it is **50 %**, or **70 %** with a Swanky Summit or Grand Lodge. At an attraction of **200**, a party puts up with twice as much: everyone pays up to **200** plus the tolerance. A party that does not pay walks away: no ticket, no lesson, no lodge spend. Holders of a destination pass never walk away.
 
 | Ticket price | Ski-day guests, Hut or A-frame | Tourist parties, Hut or A-frame | Tourist parties, Chalet | Tourist parties, Summit or Grand |
 | --- | ---: | ---: | ---: | ---: |
@@ -121,8 +156,9 @@ Up to a ticket of **100** plus the tolerance, every party pays (the default tick
 | 200 | 20 % | 50 % | 60 % | 70 % |
 {/* DEMAND:end tourist-party */}
 
-- At the default ticket, nothing changes for these parties.
-- To keep every game-sent party, keep the ticket at or below the default, plus the lodge tier's tolerance.
+- At the default ticket, every party pays.
+- They choose a building to visit by its own attraction. The best lodge with a road carries the attraction of the whole ski area, so they go there.
+- To keep every game-sent party, keep the ticket at or below the default, plus the lodge tier's tolerance. An attraction above 100 allows more.
 
 ## Ski Lessons
 
@@ -164,7 +200,7 @@ at that lodge's tier. The rest is paid at the arrival lodge, and so is the lunch
 <DemandChart name="lodge-spend" caption="Lodge spend per paying guest, by lift ticket price, for each lodge tier." />
 
 {/* DEMAND:begin lodge-spend */}
-**Equation:** spend per paying guest = *Lodge spend* setting × tier multiplier × square root of (ticket price / 100), rounded to a whole number. The multiplier is **1** for Hut or A-frame, **1.25** for Chalet Lodge, **1.75** for Swanky Summit or Grand Lodge. At a ticket of **100** the root is 1, so the table reads as the setting alone.
+**Equation:** spend per paying guest = *Lodge spend* setting × tier multiplier × square root of (ticket price / 100), rounded to a whole number. The multiplier is **1** for Hut or A-frame, **1.25** for Chalet Lodge, **1.75** for Swanky Summit or Grand Lodge. At a ticket of **100** the root is 1, so the table reads as the setting alone. The ticket counts up to **200 × worth**: 200 at an attraction of 100 or less, 400 at 200.
 
 The table is for the default setting of **80**. With tickets off there is no gate and no spend.
 
@@ -176,6 +212,8 @@ The table is for the default setting of **80**. With tickets off there is no gat
 | 100 | 80 | 100 | 140 |
 | 150 | 98 | 122 | 171 |
 | 200 | 113 | 141 | 198 |
+| 300 | 139 | 173 | 242 |
+| 400 | 160 | 200 | 280 |
 {/* DEMAND:end lodge-spend */}
 
 - To lift spend per guest without touching the ticket, build a higher lodge tier.

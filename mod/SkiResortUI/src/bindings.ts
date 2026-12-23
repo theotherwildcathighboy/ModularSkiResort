@@ -22,7 +22,7 @@ export const GROUP = "skiResort";
  * only when C#'s `contract` equals this. On a mismatch, the panel shows the Build strip and the tree controls (CORE only) and
  * says why.
  */
-export const HUB_CONTRACT = 125;
+export const HUB_CONTRACT = 126;
 
 /** The `contract` value while the C# binding is absent (the fallback). Real contracts start at 1. */
 export const CONTRACT_ABSENT = 0;
@@ -1434,6 +1434,19 @@ export interface ResortLive {
   unlitCloseMin: number;
   /** The calendar's open season runs (C# SnowGunPlumeRules.InOpenSeason): with no open trail the resort waits for snow, never "summer". */
   openSeason: boolean;
+  /** What a day at the area is worth to a guest in percent, 100..200 (C# SkiWorthRules.DayWorth: its attraction when fully open, 100 at
+   *  least). The price curves stretch by it (hubRules.priceFactor and the others take it as a factor). -1 unknown. */
+  dayWorthPct: number;
+  /** The most season passes the area can have in force this season: its room for guests on one full day x the pass demand at the early
+   *  price. The sale stops there. It moves only when the area changes, not with the price steps. -1 unknown (before its first hourly sale run of the season). */
+  passLimit: number;
+  /** The households that hold one of this season's passes from this area. -1 unknown. */
+  passesInForce: number;
+  /** What sets the limit (C# SkiDayLimit): 1 the trails, 2 the lodges, 4 the lifts. 0 unknown. */
+  passLimitBy: number;
+  /** The lift ticket a pass and a destination pass are judged against (C# SkiWorthRules.PassTicket): the area's ticket, at most the one
+   *  that earns the most from ski days there. -1 unknown. */
+  passTicket: number;
 }
 
 /** One factor row of the Welcome Sign's own efficiency, as the game's Efficiency section lists it. `factor` is the
@@ -2554,13 +2567,13 @@ export const hubTriggers = {
   syncKeep: (entity: Entity): void => fire(TRIGGER.syncKeep, wire(entity)),
   /** Sync the checked rows of the area. Free, no undo. */
   syncRun: (sign: Entity): void => fire(TRIGGER.syncRun, wire(sign)),
-  /** Set the lift ticket price (the Options setting, one price for every ski area). C# snaps it to 0-200 in steps of 5, saves the
+  /** Set the lift ticket price (the Options setting, one price for every ski area). C# snaps it to 0-400 in steps of 5, saves the
    *  options file and sends it back in city$.ticketPrice. */
   setTicketPrice: (price: number): void => fire(TRIGGER.setTicketPrice, price),
   /** Set the season pass price in money (the Options setting SeasonPassPrice, 20-2,000 step 20). C# snaps and clamps it, saves the
    *  options file and sends it back in city$.passPrice. */
   setPassPrice: (price: number): void => fire(TRIGGER.setPassPrice, price),
-  /** The area's own day ticket. C# snaps it (0-200 step 5) and stores it on the sign. */
+  /** The area's own day ticket. C# snaps it (0-400 step 5) and stores it on the sign. */
   setAreaTicket: (sign: Entity, price: number): void => fire(TRIGGER.setAreaTicket, wire(sign), Math.round(price)),
   /** The area's own lesson price in money. C# snaps it (step 5, at most twice the default price) and stores it on the sign. */
   setAreaLesson: (sign: Entity, price: number): void => fire(TRIGGER.setAreaLesson, wire(sign), Math.round(price)),

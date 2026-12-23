@@ -64,6 +64,7 @@ namespace ResortBatch
             DistrictCoverTests.Run(Check);
             PlanRulesTests.Run(Check);
             PartyPriceTests.Run(Check);
+            WorthTests.Run(Check);   // what a day is worth, the pass limit (W-1..W-11)
             ParkingTests.Run(Check);
             DensityTests.Run(Check);
             DisplayUnitsTests.Run(Check);

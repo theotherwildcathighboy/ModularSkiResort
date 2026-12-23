@@ -19,7 +19,7 @@ namespace SkiResortMod.Systems
         /// <summary>A held lift whose ski area has no open trail pays this part of its rate: a tenth, as a closed building does.</summary>
         public const float LiftClosedShare = 0.1f;
         public const int TicketPriceDefault = 100; // the ski-day price factor at 100 is 0.7 (residents and tourists alike; only a season pass holder skips it)
-        public const int TicketPriceMax = 200;
+        public const int TicketPriceMax = 400;
         public const int TicketPriceStep = 5;
         // time (TimeSystem.kTicksPerDay, Game.Simulation/TimeSystem.cs:18). The ECS systems assert it at arm time
         public const int TicksPerDay = 262144;
@@ -239,7 +239,7 @@ namespace SkiResortMod.Systems
         public const int PassMultiplierMax = 10;
         public const int PassMultiplierDefault = 4;
         // Season pass price: the player sets money (Options SeasonPassPrice, the hub's pass slider). 20-2,000, step
-        // 20, default 400 (= 4 x the default 100 ticket). The cap is 10 x 200. Passes off stays SeasonPassShare 0.
+        // 20, default 400 (= 4 x the default 100 ticket). The cap covers 4 x the dearest ticket (400). Passes off stays SeasonPassShare 0.
         public const int PassPriceMin = 20;
         public const int PassPriceMax = 2000;
         public const int PassPriceStep = 20;

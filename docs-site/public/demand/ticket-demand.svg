@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" class="dc" viewBox="0 0 640 360" width="640" height="360" role="img" aria-labelledby="dc-ticket-demand-t dc-ticket-demand-d" style="width:100%;height:auto;max-width:640px">
-<title id="dc-ticket-demand-t">Ski-day guests who still come, by lift ticket price</title><desc id="dc-ticket-demand-d">Three falling lines, one per lodge tier. Each is 100 percent up to a ticket price of 40 plus the tier's tolerance, then falls by 0.5 percentage points per ticket point. At the maximum ticket of 200 the shares are 20 %, 30 %, 40 %.</desc>
+<title id="dc-ticket-demand-t">Ski-day guests who still come, by lift ticket price (attraction 100 or less)</title><desc id="dc-ticket-demand-d">Three falling lines, one per lodge tier. Each is 100 percent up to a ticket price of 40 plus the tier's tolerance, then falls by 0.5 percentage points per ticket point. At a ticket of 200 the shares are 20 %, 30 %, 40 %.</desc>
 <style>.dc{--bg:none;--tx:#1d2b44;--mu:#566a8a;--gr:#cbd8e5;--s1:#2e7d32;--s2:#2a63b8;--s3:#0e0e12;--s4:#b35a00;--ref:#8a9bb3}
 @media (prefers-color-scheme:dark){.dc{--tx:#f0fbff;--mu:#b9c9d8;--gr:#2a3753;--s1:#6fcf74;--s2:#6aa8ff;--s3:#d5dde6;--s4:#ffa42d;--ref:#56698a}}
 :root[data-theme='light'] .dc{--tx:#1d2b44;--mu:#566a8a;--gr:#cbd8e5;--s1:#2e7d32;--s2:#2a63b8;--s3:#0e0e12;--s4:#b35a00;--ref:#8a9bb3}
@@ -16,16 +16,18 @@
 <path class="gr" d="M58 120H620"/><text class="mu" x="50" y="124" text-anchor="end">75 %</text>
 <path class="gr" d="M58 58H620"/><text class="mu" x="50" y="62" text-anchor="end">100 %</text>
 <path class="gr" d="M58 58V306"/><text class="mu" x="58" y="324" text-anchor="middle">0</text>
-<path class="gr" d="M170.4 58V306"/><text class="mu" x="170.4" y="324" text-anchor="middle">40</text>
-<path class="gr" d="M282.8 58V306"/><text class="mu" x="282.8" y="324" text-anchor="middle">80</text>
-<path class="gr" d="M395.2 58V306"/><text class="mu" x="395.2" y="324" text-anchor="middle">120</text>
-<path class="gr" d="M507.6 58V306"/><text class="mu" x="507.6" y="324" text-anchor="middle">160</text>
-<path class="gr" d="M620 58V306"/><text class="mu" x="620" y="324" text-anchor="middle">200</text>
+<path class="gr" d="M138.3 58V306"/><text class="mu" x="138.3" y="324" text-anchor="middle">40</text>
+<path class="gr" d="M218.6 58V306"/><text class="mu" x="218.6" y="324" text-anchor="middle">80</text>
+<path class="gr" d="M298.9 58V306"/><text class="mu" x="298.9" y="324" text-anchor="middle">120</text>
+<path class="gr" d="M379.1 58V306"/><text class="mu" x="379.1" y="324" text-anchor="middle">160</text>
+<path class="gr" d="M459.4 58V306"/><text class="mu" x="459.4" y="324" text-anchor="middle">200</text>
+<path class="gr" d="M539.7 58V306"/><text class="mu" x="539.7" y="324" text-anchor="middle">240</text>
+<path class="gr" d="M620 58V306"/><text class="mu" x="620" y="324" text-anchor="middle">280</text>
 <path class="ax" d="M58 58V306H620"/>
-<path class="ref" d="M339 58V306"/><text class="mu" x="344" y="298">default 100</text>
-<path class="ln s1" d="M58 58L72.1 58L86.1 58L100.2 58L114.2 58L128.3 58L142.3 58L156.4 58L170.4 58L184.5 64.2L198.5 70.4L212.6 76.6L226.6 82.8L240.7 89L254.7 95.2L268.8 101.4L282.8 107.6L296.9 113.8L310.9 120L325 126.2L339 132.4L353.1 138.6L367.1 144.8L381.2 151L395.2 157.2L409.3 163.4L423.3 169.6L437.4 175.8L451.4 182L465.5 188.2L479.5 194.4L493.6 200.6L507.6 206.8L521.7 213L535.7 219.2L549.8 225.4L563.8 231.6L577.9 237.8L591.9 244L605.9 250.2L620 256.4"/>
-<path class="ln s2 d2" d="M58 58L72.1 58L86.1 58L100.2 58L114.2 58L128.3 58L142.3 58L156.4 58L170.4 58L184.5 58L198.5 58L212.6 58L226.6 58L240.7 64.2L254.7 70.4L268.8 76.6L282.8 82.8L296.9 89L310.9 95.2L325 101.4L339 107.6L353.1 113.8L367.1 120L381.2 126.2L395.2 132.4L409.3 138.6L423.3 144.8L437.4 151L451.4 157.2L465.5 163.4L479.5 169.6L493.6 175.8L507.6 182L521.7 188.2L535.7 194.4L549.8 200.6L563.8 206.8L577.9 213L591.9 219.2L605.9 225.4L620 231.6"/>
-<path class="ln s3 d3" d="M58 58L72.1 58L86.1 58L100.2 58L114.2 58L128.3 58L142.3 58L156.4 58L170.4 58L184.5 58L198.5 58L212.6 58L226.6 58L240.7 58L254.7 58L268.8 58L282.8 58L296.9 64.2L310.9 70.4L325 76.6L339 82.8L353.1 89L367.1 95.2L381.2 101.4L395.2 107.6L409.3 113.8L423.3 120L437.4 126.2L451.4 132.4L465.5 138.6L479.5 144.8L493.6 151L507.6 157.2L521.7 163.4L535.7 169.6L549.8 175.8L563.8 182L577.9 188.2L591.9 194.4L605.9 200.6L620 206.8"/>
+<path class="ref" d="M258.7 58V306"/><text class="mu" x="263.7" y="298">default 100</text>
+<path class="ln s1" d="M58 58L68 58L78.1 58L88.1 58L98.1 58L108.2 58L118.2 58L128.3 58L138.3 58L148.3 64.2L158.4 70.4L168.4 76.6L178.4 82.8L188.5 89L198.5 95.2L208.5 101.4L218.6 107.6L228.6 113.8L238.6 120L248.7 126.2L258.7 132.4L268.8 138.6L278.8 144.8L288.8 151L298.9 157.2L308.9 163.4L318.9 169.6L329 175.8L339 182L349 188.2L359.1 194.4L369.1 200.6L379.1 206.8L389.2 213L399.2 219.2L409.3 225.4L419.3 231.6L429.3 237.8L439.4 244L449.4 250.2L459.4 256.4L469.5 262.6L479.5 268.8L489.5 275L499.6 281.2L509.6 287.4L519.6 293.6L529.7 299.8L539.7 306L549.8 306L559.8 306L569.8 306L579.9 306L589.9 306L599.9 306L610 306L620 306"/>
+<path class="ln s2 d2" d="M58 58L68 58L78.1 58L88.1 58L98.1 58L108.2 58L118.2 58L128.3 58L138.3 58L148.3 58L158.4 58L168.4 58L178.4 58L188.5 64.2L198.5 70.4L208.5 76.6L218.6 82.8L228.6 89L238.6 95.2L248.7 101.4L258.7 107.6L268.8 113.8L278.8 120L288.8 126.2L298.9 132.4L308.9 138.6L318.9 144.8L329 151L339 157.2L349 163.4L359.1 169.6L369.1 175.8L379.1 182L389.2 188.2L399.2 194.4L409.3 200.6L419.3 206.8L429.3 213L439.4 219.2L449.4 225.4L459.4 231.6L469.5 237.8L479.5 244L489.5 250.2L499.6 256.4L509.6 262.6L519.6 268.8L529.7 275L539.7 281.2L549.8 287.4L559.8 293.6L569.8 299.8L579.9 306L589.9 306L599.9 306L610 306L620 306"/>
+<path class="ln s3 d3" d="M58 58L68 58L78.1 58L88.1 58L98.1 58L108.2 58L118.2 58L128.3 58L138.3 58L148.3 58L158.4 58L168.4 58L178.4 58L188.5 58L198.5 58L208.5 58L218.6 58L228.6 64.2L238.6 70.4L248.7 76.6L258.7 82.8L268.8 89L278.8 95.2L288.8 101.4L298.9 107.6L308.9 113.8L318.9 120L329 126.2L339 132.4L349 138.6L359.1 144.8L369.1 151L379.1 157.2L389.2 163.4L399.2 169.6L409.3 175.8L419.3 182L429.3 188.2L439.4 194.4L449.4 200.6L459.4 206.8L469.5 213L479.5 219.2L489.5 225.4L499.6 231.6L509.6 237.8L519.6 244L529.7 250.2L539.7 256.4L549.8 262.6L559.8 268.8L569.8 275L579.9 281.2L589.9 287.4L599.9 293.6L610 299.8L620 306"/>
 <text class="mu" x="339" y="350" text-anchor="middle">Lift ticket price</text>
 <text class="mu" transform="translate(14 182) rotate(-90)" text-anchor="middle">Ski-day guests who come</text>
 <path class="ln s1" d="M58 10h34"/><text x="100" y="14">Hut or A-frame (tolerance 0)</text>

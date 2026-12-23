@@ -388,11 +388,11 @@ namespace ResortBatch
             int turned200 = 0, n = 4000;
             for (int h = 1; h <= n; h++)
             {
-                atDefault |= O.TurnedAwayByPrice(true, false, defaultPrice, 0, h, 1, day);
-                gateClosed |= O.TurnedAwayByPrice(false, false, 200, 0, h, 1, day);
-                dest |= O.TurnedAwayByPrice(true, true, 200, 0, h, 1, day);
-                bool t = O.TurnedAwayByPrice(true, false, 200, 0, h, 1, day);
-                same &= t == SkiDayRules.PartyWalksAway(true, false, 200, 0, h, 1, day) && t == O.TurnedAwayByPrice(true, false, 200, 0, h, 1, day);
+                atDefault |= O.TurnedAwayByPrice(true, false, defaultPrice, 0, 1.0, h, 1, day);
+                gateClosed |= O.TurnedAwayByPrice(false, false, 200, 0, 1.0, h, 1, day);
+                dest |= O.TurnedAwayByPrice(true, true, 200, 0, 1.0, h, 1, day);
+                bool t = O.TurnedAwayByPrice(true, false, 200, 0, 1.0, h, 1, day);
+                same &= t == SkiDayRules.PartyWalksAway(true, false, 200, 0, 1.0, h, 1, day) && t == O.TurnedAwayByPrice(true, false, 200, 0, 1.0, h, 1, day);
                 if (t)
                     turned200++;
             }
@@ -400,11 +400,11 @@ namespace ResortBatch
             Check(!gateClosed, "OT-10", "a gate that charges nothing turns nobody away (the job books it Free first)");
             Check(!dest, "OT-10", "a party on a destination pass never walks away");
             Check(same, "OT-10", "the gate's own rule (PartyWalksAway, outing): one answer per household and day, the same at the door and the gate");
-            double share = turned200 / (double)n, want = 1.0 - SkiDayRules.PartyPriceFactor(200, 0);
+            double share = turned200 / (double)n, want = 1.0 - SkiDayRules.PartyPriceFactor(200, 0, 1.0);
             Check(Math.Abs(share - want) < 0.03, "OT-10", $"at 200 about {want:0.00} walk away ({share:0.000})");
             bool tolerant = false;
             for (int h = 1; h <= n; h++)
-                tolerant |= O.TurnedAwayByPrice(true, false, 200, 100, h, 1, day);
+                tolerant |= O.TurnedAwayByPrice(true, false, 200, 100, 1.0, h, 1, day);
             Check(!tolerant, "OT-10", "the area's price tolerance raises the threshold (tolerance 100: nobody walks away at 200)");
         }
 
@@ -532,9 +532,9 @@ namespace ResortBatch
             if (Check(File.Exists(tk), "OT-SRC", tk + " missing"))
             {
                 string t = File.ReadAllText(tk);
-                Check(t.Contains("SkiOutingRules.TurnedAwayByPrice(open, onDest, ap.R.Ticket, tolerance, household.Index, household.Version, JobDayKeyNow())") &&
+                Check(t.Contains("SkiOutingRules.TurnedAwayByPrice(open, onDest, ap.R.Ticket, tolerance, ap.Worth, household.Index, household.Version, JobDayKeyNow())") &&
                       t.Contains("int seasonKey = JobSeasonKeyNow();") && t.Contains("LessonDay = JobDayKeyNow(),") &&
-                      t.Contains("SkiDayRules.PartyWalksAway(q.Outing != 0, onDest, price, ds.PriceTolerance"), "OT-SRC",
+                      t.Contains("SkiDayRules.PartyWalksAway(q.Outing != 0, onDest, price, ds.PriceTolerance, ds.Worth"), "OT-SRC",
                       "the door check reuses the gate's rule and the job's season and day keys");
                 Check(o.Contains("m_Tickets.OutingWalksAway(sign,") && o.Contains("SkiOutingRules.DoorSkip(m_OutingPassOn, takenToday, m_OutingPassOn && !takenToday && OutingTurnedAway(citizen, lodge))"),
                       "OT-SRC", "the scan asks the ticket system at the door");

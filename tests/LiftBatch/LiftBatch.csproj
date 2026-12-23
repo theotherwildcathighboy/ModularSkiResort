@@ -113,6 +113,7 @@
     <!-- r62: the lift spread (explore, lines, the favorite, the base area, the entry spread, the feed log): LS-1..LS-8, LS-P, LS-SRC. -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiLiftSpreadRules.cs" Link="SkiLiftSpreadRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiDayRules.cs" Link="SkiDayRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiWorthRules.cs" Link="SkiWorthRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\DaylightRules.cs" Link="DaylightRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\RideDownRules.cs" Link="RideDownRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\DoorStallNote.cs" Link="DoorStallNote.cs" />

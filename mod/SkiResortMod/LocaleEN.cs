@@ -1924,7 +1924,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.MONEY_LESSON_TIP[Default]", "The default lesson price follows the lift ticket price." },
                 { "SkiResort.Hub.MONEY_LESSON_TIP[Off]", "Lessons need lift tickets, and a lesson share above 0 (advanced Options)." },
                 { "SkiResort.Hub.MONEY_PASS_TIP[Season]", "Changes apply from the next season." },
-                { "SkiResort.Hub.MONEY_PASS_TIP[Pool]", "Passes of areas on the default plan are good at every such area." },
+                { "SkiResort.Hub.MONEY_PASS_TIP[Pool]", "This area's passes are good at every area on the default plan." },
                 { "SkiResort.Hub.MONEY_PASS_TIP[OwnPlan]", "This area's passes are good only here." },
                 { "SkiResort.Hub.MONEY_MONTHS_TIP", "Green months are on sale. Amber months start a price rise. Underlined months are winter." },
                 { "SkiResort.Hub.MONEY_MONTHS_TIP[Run]", "The months on sale form one unbroken trail, with at most 3 price rises." },
@@ -1940,6 +1940,8 @@ namespace SkiResortMod
                 { "SkiResort.Hub.BUYERS_WORD[fair]", "some buyers put off" },
                 { "SkiResort.Hub.BUYERS_WORD[low]", "many buyers put off" },
                 { "SkiResort.Hub.BUYERS_WORD[veryLow]", "most buyers put off" },
+                // In place of the buyers' words once the passes in force reach the area's limit (SkiPassRules.PassLimit)
+                { "SkiResort.Hub.MONEY_SALE_LINE[SoldOut]", "sold out" },
                 { "SkiResort.Hub.MONEY_PRICE_LINE[Off]", "Lift tickets off · no ticket income" },
                 { "SkiResort.Hub.MONEY_SALE_LINE[TicketsOff]", "No pass sales while lift tickets are off" },
                 { "SkiResort.Hub.MONEY_RISE_LINE[None]", "No price rise" },
@@ -1947,9 +1949,10 @@ namespace SkiResortMod
                 { "SkiResort.Hub.MONEY_LEGEND[Rise]", "Price rise" },
                 { "SkiResort.Hub.MONEY_LEGEND[Winter]", "Winter" },
                 { "SkiResort.Hub.MONEY_LEGEND[Now]", "Now" },
-                { "SkiResort.Hub.MONEY_PRICE_TIP[Passes]", "Pass holders always come. Full table in the docs." },
-                { "SkiResort.Hub.MONEY_PRICE_TIP[Lever]", "To raise ticket tolerance, build better lodges." },
-                { "SkiResort.Hub.MONEY_PRICE_TIP[Max]", "Ticket tolerance is at its maximum." },
+                { "SkiResort.Hub.MONEY_PRICE_TIP[Passes]", "Pass holders always come." },
+                { "SkiResort.Hub.MONEY_PRICE_TIP[Attraction]", "To charge more, raise the attraction. It counts from 100 to 200." },
+                { "SkiResort.Hub.MONEY_PRICE_TIP[Lodges]", "To charge more, build better lodges." },
+                { "SkiResort.Hub.MONEY_PRICE_TIP[Max]", "Guests accept the top prices here." },
                 { "SkiResort.Hub.MONEY_PASS_TIP[Lower]", "To sell more passes, lower the pass price." },
                 { "SkiResort.Hub.MONEY_PASS_TIP[Raise]", "To earn more from passes, raise the pass price." },
                 { "SkiResort.Hub.LIFT_LINE2[SectionMissing]", "Gap in the line" },
@@ -2647,12 +2650,15 @@ namespace SkiResortMod
                 // The destination pass line (FEE = its day fee, PCT = the share of tourists on one) and the pass sale window
                 // (PRICE / PRICE2 = the opening / stepped pass price, MONTH / MONTH2 = the last month at each price, or the month sales open).
                 { "SkiResort.Hub.MONEY_DEST_TIP[Fee]", "Tourists on a destination pass pay a quarter of the season pass price a day instead of the lift ticket, never more than the ticket." },
-                { "SkiResort.Hub.MONEY_DEST_TIP[Share]", "Fewer tourists hold one while the pass or its day fee is dear. The pass share is in the advanced Options." },
+                { "SkiResort.Hub.MONEY_DEST_TIP[Share]", "Fewer tourists hold one while the pass or its day fee is dear." },
                 { "SkiResort.Hub.MONEY_DEST_TIP[Raise]", "To raise destination fees, raise the pass price." },
                 { "SkiResort.Hub.MONEY_DEST_TIP[Full]", "Destination guests pay the full lift ticket." },
                 { "SkiResort.Hub.MONEY_SALE_TIP", "Each household buys at its own time, most of them early." },
                 { "SkiResort.Hub.MONEY_SALE_TIP[Step]", "The price rises by {PCT} after {MONTH}, to {PRICE2}." },
-                { "SkiResort.Hub.MONEY_SALE_TIP[Now]", "How many buyers are put off is judged at the current price." },
+                // What sets the pass limit (SkiDayLimit of the full day's room)
+                { "SkiResort.Hub.MONEY_SALE_TIP[Trails]", "The trails set this limit. To raise it, add trails." },
+                { "SkiResort.Hub.MONEY_SALE_TIP[Lodges]", "The lodges set this limit. To raise it, add lodges." },
+                { "SkiResort.Hub.MONEY_SALE_TIP[Lifts]", "The lifts set this limit. To raise it, add lifts." },
                 { "SkiResort.Hub.MONEY_DEST_LINE", "Destination pass {FEE} a day · {PCT} of tourists" },
                 // The line under the pass slider: the price a household pays now and the demand word of that price.
                 { "SkiResort.Hub.MONEY_SALE_LINE[Opening]", "Current {PRICE} through {MONTH} · {WORD}" },
@@ -2663,6 +2669,7 @@ namespace SkiResortMod
                 // The rise line, the next season's plan, the value left of a winter buyer.
                 { "SkiResort.Hub.MONEY_RISE_LINE", "Each price rise +{PCT}" },
                 { "SkiResort.Hub.MONEY_PASS_NEXT", "Next season: early {PRICE}, on sale {MONTH} to {MONTH2}" },
+                { "SkiResort.Hub.MONEY_SALE_TIP[Room]", "A pass covers a household. This area has sold {N} so far, and the sale stops at {MAX}." },
                 { "SkiResort.Hub.MONEY_SALE_TIP[ValueLeft]", "{PCT} of the winter is left. The less is left, the fewer households buy." },
                 { "SkiResort.Hub.MONEY_ROW[Natural]", "Natural trails · {HA}" },
                 // The runs row by feature (SkiRunUpkeepRates.PisteUpkeep).

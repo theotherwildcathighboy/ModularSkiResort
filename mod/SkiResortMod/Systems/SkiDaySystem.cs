@@ -666,12 +666,14 @@ namespace SkiResortMod.Systems
             AreaJob aj = m_Areas[a];
             int end = math.min(aj.LodgeStart + aj.LodgeCount, math.min(m_LodgePresale.Length, math.min(m_SiteOut.Length, m_Lodges.Length)));
             int tolerance = 0;
+            double lodgeRoom = 0.0;
             for (int li = math.max(0, aj.LodgeStart); li < end; li++)
             {
                 if (m_LodgePresale[li] == 0)
                     continue;
                 LodgeJob lj = m_Lodges[li];
                 tolerance = math.max(tolerance, lj.PriceTolerance);   // StepA: every passing lodge counts for the tolerance
+                lodgeRoom += lj.Capacity;                              // ... and for the room
                 SiteOut so = m_SiteOut[li];
                 if (lj.NoRoadNeeded == 0 && so.HasPosition != 0)
                     targetXz.Add(so.Xz);                               // NearestTarget's set
@@ -693,6 +695,7 @@ namespace SkiResortMod.Systems
                 if (lj.NoRoadNeeded == 0 && !info.HasRoad)
                     continue;   // CheckLodge's NoRoad
                 tolerance = math.max(tolerance, lj.PriceTolerance);
+                lodgeRoom += lj.Capacity;
                 if (lj.NoRoadNeeded == 0 && m_LodgeTransformRO.TryGetComponent(lodge, out Game.Objects.Transform lodgeAt))
                     targetXz.Add(lodgeAt.m_Position.xz);
             }
@@ -714,6 +717,9 @@ namespace SkiResortMod.Systems
                 ConfidenceCar = conf[(int)SkiDayRules.TravelClass.Car],
                 ConfidenceNoCar = conf[(int)SkiDayRules.TravelClass.NoCarFar],
                 Knobs = m_Knobs,
+                Room = SkiDayRules.FullDayRoom(view.PresaleResult.RunsCapacity, lodgeRoom, targetXz.Length,
+                                               LiftPeopleOf(aj.StationStart, aj.StationStart + aj.StationCount, evenClosed: true), out SkiDayLimit roomBy),
+                RoomBy = roomBy,
             };
             return PresaleCopy.Ready;
         }
@@ -1238,7 +1244,7 @@ namespace SkiResortMod.Systems
                 Invariant($"claims from {(int)SkiDayRules.ClaimStartHour:D2}:00, lifts {(int)SkiDayRules.LiftsOpenHour:D2}:00 to sunset ({(int)SkiDayRules.NightCloseHour:D2}:00 with a night run), ") +
                 Invariant($"early-close grace {SkiDayTiming.HoursFor(SkiDayTiming.OnSiteGraceFrames):F0} h; ") +
                 Invariant($"locals min({SkiDayRules.ResidentCap}, {k.LocalsPct}%), school x {SchoolRule.DemandFactor}, tourists min({SkiDayRules.TouristCap}, {k.TouristsPct}%); ") +
-                Invariant($"P at price {price} = {SkiDayRules.PriceFactor(price):F2}, tolerance ") + TierText(tolerance: true) +
+                Invariant($"P at price {price} = {SkiDayRules.PriceFactor(price):F2} where a day is worth x1 (attraction 100 or less; x2 at 200), tolerance ") + TierText(tolerance: true) +
                 Invariant($"; powder pull {k.PowderPct}%, capacity boost {SkiDayRules.PowderCapacityBoost}; skiers a day ") + TierText(tolerance: false) +
                 Invariant($"; slope-side <= {SkiDayRules.SlopesideMaxM} m; confidence prior weight {SkiDayRules.PriorWeight}, min {SkiDayRules.ConfidenceMin}, ") +
                 Invariant($"keep {SkiDayRules.TrackKeep}; cannot reach after {SkiDayRules.CannotReachMinResolved} below {SkiDayRules.CannotReachBelow}, clears at ") +
@@ -3669,7 +3675,7 @@ namespace SkiResortMod.Systems
                     Attraction = known ? r.Attraction : 0,
                     RunsCounted = known ? r.SeasonRuns : 0,   // The area-season state (SkiResortScore.SeasonRunsOf)
                     ScoreKnown = (byte)(known ? 1 : 0),
-                    WriteHeld = (byte)(known && v.WriteHeld ? 1 : 0),
+                    WriteHeld = (byte)(known && (v.WriteHeld || !areaPrice.WorthKnown) ? 1 : 0),   // no day is priced before the worth of one is known
                     NightRunOpen = (byte)(known && r.NightRunsCounted > 0 ? 1 : 0),
                     Efficiency = known ? r.Efficiency : 0.0,
                     RunsCapacity = known ? DaylightRules.RunsCapacityNow(r.RunsCapacity, r.NightRunsCapacity, hourNow, dayClose) : 0.0,   // after sunset the lit trails
@@ -3680,9 +3686,11 @@ namespace SkiResortMod.Systems
                     SchoolFactor = known ? SchoolRule.DemandFactorOf(r.SchoolActive, r.SchoolRunCounted) : 1.0,
                     GroomFactor = known ? m_Operations.GroomDemandOf(sign, m_RunScratch) : 1.0,
                     Ticket = areaPrice.R.Ticket,
+                    Worth = areaPrice.Worth,
+                    PassTicket = areaPrice.PassTicket,
                     PassEarly = areaPrice.R.Plan.Early,
                     OnDefault = areaPrice.R.OnDefault,
-                    LiftPeople = LiftPeopleOf(stationStart),
+                    LiftPeople = LiftPeopleOf(stationStart, m_SiteStations.Length, evenClosed: false),
                     // the powder rush input (NaN = unknown = no rush): the morning's highest powder at the mark since 05:00 (SkiDayRules.RushLatch)
                     RushPowder = mem.RushLatch = SkiDayRules.RushLatch(mem.RushLatch, powder, m_Time.normalizedTime * 24.0),
                     CutOff = (byte)(SkiHazardSystem.CutOffArea(sign) ? 1 : 0),   // debris on its road
@@ -3804,12 +3812,13 @@ namespace SkiResortMod.Systems
         /// the moment that job exists (each job depends on the one before it).</summary>
         /// <summary>The lift term of the room on the hill (SkiDayRules.CapacityWithLifts): Σ LiftSkiersPerDay over the area's
         /// Complete census rows whose base station is a site member (m_SiteStations from <paramref name="stationStart"/>), a lift the player
-        /// closed counting 0. -1 = ungated (no Complete lift: a lift-less area keeps the 1.0 room). Power is not read here (a transient cut
+        /// closed counting 0 (<paramref name="evenClosed"/>: every finished lift counts, the room of a full season for the pass limit). -1 = ungated (no Complete lift: a lift-less area keeps the 1.0 room). Power is not read here (a transient cut
         /// would make the room flicker; ReadLiftPower also feeds a hysteresis that only the hold poll may step).</summary>
-        private int LiftPeopleOf(int stationStart)
+        private int LiftPeopleOf(int stationStart, int stationEnd, bool evenClosed)
         {
             IReadOnlyList<LiftCensus.Row> rows = m_LiftCensus.CensusRows;
-            if (rows == null || stationStart >= m_SiteStations.Length)
+            stationEnd = math.min(stationEnd, m_SiteStations.Length);
+            if (rows == null || stationStart >= stationEnd)
                 return -1;
             double sum = 0.0;
             bool any = false;
@@ -3820,7 +3829,7 @@ namespace SkiResortMod.Systems
                     continue;
                 var b = new Entity { Index = row.Base.Index, Version = row.Base.Version };
                 bool member = false;
-                for (int s = stationStart; s < m_SiteStations.Length && !member; s++)
+                for (int s = stationStart; s < stationEnd && !member; s++)
                     member = m_SiteStations[s] == b;
                 if (!member)
                     continue;
@@ -3829,7 +3838,7 @@ namespace SkiResortMod.Systems
                 // a lift closed for riders adds no capacity;: one that only waits for a timed morning
                 // opening keeps it (no "Full, limit Lifts" from 05:00 on a control morning). A real close (the player's, a real top block, a
                 // ruin, debris) still counts 0.
-                if (m_RiderSys != null && !m_RiderSys.CountsForSkiDay(b, row.Top.IsNull ? Entity.Null : top))
+                if (!evenClosed && m_RiderSys != null && !m_RiderSys.CountsForSkiDay(b, row.Top.IsNull ? Entity.Null : top))
                     continue;
                 // At the live ride pitch (loop / carriers riding: the hub's number), the design pitch while the loop is unknown
                 LiftTypeDef liftDef = SkiCatalog.LiftByIndex(row.Type);
@@ -5407,6 +5416,8 @@ namespace SkiResortMod.Systems
         public int PriceTolerance;
         public double ConfidenceWalk, ConfidenceCar, ConfidenceNoCar;
         public SkiDayRules.Knobs Knobs;
+        public int Room;   // SkiDayRules.FullDayRoom: guests on one full day with everything open (the pass limit)
+        public SkiDayLimit RoomBy;   // what sets it: the trails, the lodges or the lifts
     }
 
     /// <summary>One ski area's ski-day state for the hub. Published every armed pass while the area exists. Revision moves only when

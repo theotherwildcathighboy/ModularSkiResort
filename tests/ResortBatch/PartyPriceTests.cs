@@ -28,12 +28,12 @@ namespace ResortBatch
             int[][] cases =
             {
                 new[] { 0, 0, 100 }, new[] { 80, 0, 100 }, new[] { 100, 0, 100 }, new[] { 120, 0, 90 }, new[] { 150, 0, 75 },
-                new[] { 200, 0, 50 }, new[] { 260, 0, 50 }, new[] { 120, 20, 100 }, new[] { 200, 20, 60 }, new[] { 140, 40, 100 },
+                new[] { 200, 0, 50 }, new[] { 260, 0, 20 }, new[] { 120, 20, 100 }, new[] { 200, 20, 60 }, new[] { 140, 40, 100 },
                 new[] { 200, 40, 70 }, new[] { 200, -5, 50 },
             };
             foreach (int[] c in cases)
             {
-                double got = SkiDayRules.PartyPriceFactor(c[0], c[1]);
+                double got = SkiDayRules.PartyPriceFactor(c[0], c[1], 1.0);
                 check(Math.Abs(got * 100 - c[2]) < 1e-9, "T258.1 PartyPriceFactor(" + c[0] + ", " + c[1] + ")", "got " + S(got) + ", want " + c[2] + " %");
             }
             // Gentler than the ski-day curve at every price and tolerance, and never rising with the price.
@@ -43,7 +43,7 @@ namespace ResortBatch
                 double prev = 2.0;
                 for (int p = 0; p <= 200; p += 5)
                 {
-                    double party = SkiDayRules.PartyPriceFactor(p, tol), day = SkiDayRules.PriceFactor(p, tol);
+                    double party = SkiDayRules.PartyPriceFactor(p, tol, 1.0), day = SkiDayRules.PriceFactor(p, tol);
                     gentler &= party >= day;
                     falling &= party <= prev;
                     prev = party;
@@ -54,7 +54,7 @@ namespace ResortBatch
             check(SkiDayRules.PartyPriceFullAt - SkiDayRules.PriceSpan == SkiMoneyRules.TicketPriceDefault,
                   "T258.3 the full-demand price is the default ticket (100)", "");
             // Elasticity just above the default: (dP/dprice) × price / P = −(1/200) × 100 / 1 = −0.5 (stated design value).
-            double e = (SkiDayRules.PartyPriceFactor(101, 0) - SkiDayRules.PartyPriceFactor(100, 0)) * 100.0 / 1.0;
+            double e = (SkiDayRules.PartyPriceFactor(101, 0, 1.0) - SkiDayRules.PartyPriceFactor(100, 0, 1.0)) * 100.0 / 1.0;
             check(Math.Abs(e + 0.5) < 1e-9, "T258.3 elasticity just above 100 is -0.5", "got " + S(e));
         }
 
@@ -65,11 +65,11 @@ namespace ResortBatch
             for (int h = 1; h <= 20000 && all; h++)
                 for (int day = 0; day < 3; day++)
                 {
-                    all &= SkiDayRules.PartyStays(100, 0, h, 1, 7300 + day);
-                    all &= SkiDayRules.PartyStays(80, 0, h, 1, 7300 + day);
-                    all &= SkiDayRules.PartyStays(0, 0, h, 1, 7300 + day);
-                    all &= SkiDayRules.PartyStays(140, 40, h, 1, 7300 + day);
-                    all &= !SkiDayRules.PartyWalksAway(true, false, 100, 0, h, 1, 7300 + day);
+                    all &= SkiDayRules.PartyStays(100, 0, 1.0, h, 1, 7300 + day);
+                    all &= SkiDayRules.PartyStays(80, 0, 1.0, h, 1, 7300 + day);
+                    all &= SkiDayRules.PartyStays(0, 0, 1.0, h, 1, 7300 + day);
+                    all &= SkiDayRules.PartyStays(140, 40, 1.0, h, 1, 7300 + day);
+                    all &= !SkiDayRules.PartyWalksAway(true, false, 100, 0, 1.0, h, 1, 7300 + day);
                 }
             check(all, "T258.4 at the default 100 (and 80, 0, 140 with tolerance 40) every party stays", "");
         }
@@ -80,13 +80,13 @@ namespace ResortBatch
             int stay200 = 0, stay150 = 0, bothLow = 0, sameDay = 0, nextDay = 0;
             for (int h = 1; h <= n; h++)
             {
-                if (SkiDayRules.PartyStays(200, 0, h, 1, 7300)) stay200++;
-                if (SkiDayRules.PartyStays(150, 0, h, 1, 7300)) stay150++;
+                if (SkiDayRules.PartyStays(200, 0, 1.0, h, 1, 7300)) stay200++;
+                if (SkiDayRules.PartyStays(150, 0, 1.0, h, 1, 7300)) stay150++;
                 // Independent of the ski-day tourist roll (another salt).
                 if (SkiDayRules.PartyPriceRoll(h, 1, 7300) < 0.5 && SkiDayRules.TouristRoll(h, 1, 7300) < 0.5) bothLow++;
                 // Stateless: the same party and day give the same answer; the next day is a new roll.
-                if (SkiDayRules.PartyStays(200, 0, h, 1, 7300) == SkiDayRules.PartyStays(200, 0, h, 1, 7300)) sameDay++;
-                if (SkiDayRules.PartyStays(200, 0, h, 1, 7300) == SkiDayRules.PartyStays(200, 0, h, 1, 7301)) nextDay++;
+                if (SkiDayRules.PartyStays(200, 0, 1.0, h, 1, 7300) == SkiDayRules.PartyStays(200, 0, 1.0, h, 1, 7300)) sameDay++;
+                if (SkiDayRules.PartyStays(200, 0, 1.0, h, 1, 7300) == SkiDayRules.PartyStays(200, 0, 1.0, h, 1, 7301)) nextDay++;
             }
             double r200 = stay200 / (double)n, r150 = stay150 / (double)n, both = bothLow / (double)n, next = nextDay / (double)n;
             check(Math.Abs(r200 - 0.50) < 0.01, "T258.5 at 200 about half the parties stay", "got " + S(r200));
@@ -102,9 +102,9 @@ namespace ResortBatch
             int outingAway = 0;
             for (int h = 1; h <= 20000; h++)
             {
-                pass &= !SkiDayRules.PartyWalksAway(true, true, 200, 0, h, 1, 7300);       // on a destination pass: paid, never walks
-                leisure &= !SkiDayRules.PartyWalksAway(false, false, 200, 0, h, 1, 7300);  // not an outing: the ski days priced it
-                if (SkiDayRules.PartyWalksAway(true, false, 200, 0, h, 1, 7300)) outingAway++;
+                pass &= !SkiDayRules.PartyWalksAway(true, true, 200, 0, 1.0, h, 1, 7300);       // on a destination pass: paid, never walks
+                leisure &= !SkiDayRules.PartyWalksAway(false, false, 200, 0, 1.0, h, 1, 7300);  // not an outing: the ski days priced it
+                if (SkiDayRules.PartyWalksAway(true, false, 200, 0, 1.0, h, 1, 7300)) outingAway++;
             }
             check(pass, "T258.6 a party on a destination pass never walks away (ticket 200)", "");
             check(leisure, "T258.6 a leisure arrival never walks away at the gate", "");

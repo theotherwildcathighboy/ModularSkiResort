@@ -3,7 +3,7 @@
 // Oracles are literal hand values, never a second run of SkiResortScore. Sections in run order:
 // A constants guard.
 // B helpers.
-// C the sanity table (Small / Medium / Large compositions). Values are exact for A, PerLodge, LodgeBase, Variety, VerticalM and
+// C the sanity table (Small / Medium / Large compositions). Values are exact for A, LodgeBase, Variety, VerticalM and
 // +-1e-6 for the doubles.
 // D properties (seed 20261004, 5,000 random areas): twelve monotone mutations, zero-run invariance, order independence, sum of squares,
 // no-throw inputs.
@@ -454,12 +454,11 @@ namespace ResortBatch
         /// Returns the Result for the row's own counts and flags.</summary>
         private static Score.Result Row(string id, Score.AreaInput area, List<Score.RunInput> runs, List<Score.LiftInput> lifts,
             List<Score.RunPart> parts, double lodgeBase, bool summer, double runsValue, int liftsCounted, bool variety,
-            double verticalM, double verticalX, double s, double aOpen, int a, int perLodge, int full)
+            double verticalM, double verticalX, double s, double aOpen, int a, int full)
         {
             string w = "score-row " + id;
             Score.Result r = Score.Compute(area, runs, lifts, parts);
             Check(r.Attraction == a, w, $"A {r.Attraction}, expected {a}");
-            Check(r.PerLodge == perLodge, w, $"PerLodge {r.PerLodge}, expected {perLodge}");
             Check(r.AttractionFullEfficiency == full, w, $"AttractionFullEfficiency {r.AttractionFullEfficiency}, expected {full}");
             Check(Near(r.RunsValue, runsValue, 1e-6), w, $"RunsValue {r.RunsValue:R}, expected {runsValue}");
             Check(Near(r.S, s, 1e-6), w, $"S {r.S:R}, expected {s}");
@@ -509,7 +508,7 @@ namespace ResortBatch
 
             // T1 Small.
             Score.Result t1 = Row("T1", Area(1), Small(), Lifts(1), parts, 20, false, 30.803316785, 1, false,
-                                  250, 1.416667, 52.138032112, 48.882668052, 49, 49, 49);
+                                  250, 1.416667, 52.138032112, 48.882668052, 49, 49);
             Check(t1.Runs == 3 && t1.RunsCounted == 3 && t1.RunsOpen == 3, w + " T1", "Runs / RunsCounted / RunsOpen 3");
             Flags("T1", t1, Score.ScoreFlags.None);
             Check(Near(parts[0].Value, 6.0, 1e-6) && Near(parts[1].Value, 12.803316785, 1e-6) && Near(parts[2].Value, 12.0, 1e-6),
@@ -517,7 +516,7 @@ namespace ResortBatch
 
             // T2 Medium.
             Score.Result t2 = Row("T2", Area(2), Medium(), Lifts(3), parts, 24, false, 133.913400012, 3, true,
-                                  500, 1.833333, 320.284085025, 95.585929905, 96, 68, 96);
+                                  500, 1.833333, 320.284085025, 95.585929905, 96, 96);
             Check(t2.Runs == 10 && t2.RunsCounted == 10, w + " T2", "Runs / RunsCounted 10");
             Flags("T2", t2, Score.ScoreFlags.None);
             double[] t2Parts = { 6.401658392, 6.401658392, 6.401658392, 13.459674389, 13.459674389, 13.459674389, 13.459674389,
@@ -529,7 +528,7 @@ namespace ResortBatch
 
             // T3 Large.
             Score.Result t3 = Row("T3", Area(3), Large(), Lifts(6), parts, 28, false, 436.411455391, 6, true,
-                                  800, 2.0, 1086.546347399, 159.851209924, 160, 92, 160);
+                                  800, 2.0, 1086.546347399, 159.851209924, 160, 160);
             Check(t3.Runs == 25 && t3.RunsCounted == 25 && t3.Lifts == 6 && t3.LiftsCounted == 6, w + " T3", "Runs 25 / Lifts 6");
             Flags("T3", t3, Score.ScoreFlags.None);
             Check(Near(parts[0].Value, 6.729837195, 1e-6) && Near(parts[6].Value, 14.495329850, 1e-6) &&
@@ -547,16 +546,16 @@ namespace ResortBatch
 
             // V1: Small, third run Natural Black 2.0 ha 1250/1050.
             Score.Result v1 = Row("V1", Area(1), Replace(Small(), 2, R(Na, Black, 20000, 1250, 1050)), Lifts(1), parts, 20, false,
-                                  38.803316785, 1, true, 250, 1.416667, 72.992070262, 54.174158720, 54, 54, 54);
+                                  38.803316785, 1, true, 250, 1.416667, 72.992070262, 54.174158720, 54, 54);
             Check(v1.Variety, w + " V1", "Variety true");
 
             // W1-W3: summer (every open factor 0).
             Score.Result w1 = Row("W1", Area(1), WithOpen(Small(), 0), Lifts(1), parts, 20, true, 0, 1, false,
-                                  0, 1.0, 1.5, 14.898979486, 15, 15, 15);
+                                  0, 1.0, 1.5, 14.898979486, 15, 15);
             Score.Result w2 = Row("W2", Area(2), WithOpen(Medium(), 0), Lifts(3), parts, 24, true, 0, 3, false,
-                                  0, 1.0, 4.5, 20.485281374, 20, 14, 20);
+                                  0, 1.0, 4.5, 20.485281374, 20, 20);
             Score.Result w3 = Row("W3", Area(3), WithOpen(Large(), 0), Lifts(6), parts, 28, true, 0, 6, false,
-                                  0, 1.0, 9.0, 26.000000000, 26, 15, 26);
+                                  0, 1.0, 9.0, 26.000000000, 26, 26);
             Score.Result[] ws = { w1, w2, w3 };
             for (int i = 0; i < ws.Length; i++)
             {
@@ -579,14 +578,14 @@ namespace ResortBatch
                 natural[i] = r;
             }
             Score.Result n1 = Row("N1", Area(2), natural, Lifts(3), parts, 24, false, 104.449579642, 3, true,
-                                  500, 1.833333, 258.164530412, 88.269996784, 88, 62, 88);
+                                  500, 1.833333, 258.164530412, 88.269996784, 88, 88);
             Check(n1.Variety, w + " N1", "Variety true");
 
             // N2: Medium + one closed natural run — every Result field equal to T2 except Runs (11 vs 10).
             Score.RunInput closedNatural = R(Na, Black, 30000, 1600, 1100);
             closedNatural.OpenFactor = 0;
             Score.Result n2 = Row("N2", Area(2), With(Medium(), closedNatural), Lifts(3), parts, 24, false, 133.913400012, 3, true,
-                                  500, 1.833333, 320.284085025, 95.585929905, 96, 68, 96);
+                                  500, 1.833333, 320.284085025, 95.585929905, 96, 96);
             Score.Result t2Plus = t2;
             t2Plus.Runs = 11;
             Check(Near(n2.RunsValueFull, 156.346190661, 1e-6) && Near(t2.RunsValueFull, 133.913400012, 1e-6), w + " N2",
@@ -597,28 +596,27 @@ namespace ResortBatch
 
             // N3: Medium + one open Natural Green 2.0 ha 1200/1000.
             Score.Result n3 = Row("N3", Area(2), With(Medium(), R(Na, Green, 20000, 1200, 1000)), Lifts(3), parts, 24, false,
-                                  136.913400012, 3, true, 500, 1.833333, 326.609085025, 96.289317056, 96, 68, 96);
+                                  136.913400012, 3, true, 500, 1.833333, 326.609085025, 96.289317056, 96, 96);
             Check(n3.RunsCounted == 11, w + " N3", "RunsCounted 11");
 
-            // L10 / L2: Small with 10 / 2 active lodges. L10: LodgeBase 32 → 44 (cap 24), AOpen 60.882668052 → 72.882668052, A 61 → 73,
-            // PerLodge 19 → 23 (73 / √10 = 23.08).
+            // L10 / L2: Small with 10 / 2 active lodges. L10: LodgeBase 32 → 44 (cap 24), AOpen 60.882668052 → 72.882668052, A 61 → 73.
             Score.Result l10 = Row("L10", Area(10), Small(), Lifts(1), parts, 44, false, 30.803316785, 1, false,
-                                   250, 1.416667, 52.138032112, 72.882668052, 73, 23, 73);
+                                   250, 1.416667, 52.138032112, 72.882668052, 73, 73);
             Check(l10.ActiveLodges == 10 && l10.LodgeBase == 44 && l10.LodgeApplied == 44 && l10.LodgeBestIndex == 0 &&
                   l10.LodgeExtraApplied == 24, w + " L10", "ActiveLodges 10, LodgeBase / applied 44, best A-frame, extras 24");
             Score.Result l2 = Row("L2", Area(2), Small(), Lifts(1), parts, 24, false, 30.803316785, 1, false,
-                                  250, 1.416667, 52.138032112, 52.882668052, 53, 37, 53);
+                                  250, 1.416667, 52.138032112, 52.882668052, 53, 53);
             Check(l2.ActiveLodges == 2 && l2.LodgeBase == 24, w + " L2", "ActiveLodges 2, LodgeBase 24");
             ExplicitAFrames("L10L", Area(10), Small(), Lifts(1), l10);   // 10 A-frames through the ladder (cap reached)
 
             // E0 / E50 / E125: Medium at efficiency 0 / 0.5 / 1.25.
             Score.Result e0 = Row("E0", Area(2, 0.0), Medium(), Lifts(3), parts, 24, false, 133.913400012, 3, true,
-                                  500, 1.833333, 320.284085025, 95.585929905, 0, 0, 96);
+                                  500, 1.833333, 320.284085025, 95.585929905, 0, 96);
             Flags("E0", e0, Score.ScoreFlags.EfficiencyZero);
             Score.Result e50 = Row("E50", Area(2, 0.5), Medium(), Lifts(3), parts, 24, false, 133.913400012, 3, true,
-                                   500, 1.833333, 320.284085025, 95.585929905, 48, 34, 96);
+                                   500, 1.833333, 320.284085025, 95.585929905, 48, 96);
             Score.Result e125 = Row("E125", Area(2, 1.25), Medium(), Lifts(3), parts, 24, false, 133.913400012, 3, true,
-                                    500, 1.833333, 320.284085025, 95.585929905, 119, 84, 96);
+                                    500, 1.833333, 320.284085025, 95.585929905, 119, 96);
             Check(e50.Attraction == 48 && e125.Attraction == 119 && e50.AttractionFullEfficiency == 96 &&
                   e125.AttractionFullEfficiency == 96, w + " E50/E125", "A 48 / 119, full 96");
             Flags("E125", e125, Score.ScoreFlags.None);
@@ -626,11 +624,11 @@ namespace ResortBatch
             // B1 / B0 / B100: Medium, both natural blacks (runs 8, 9) unserved, backcountry 40 / 0 / 100.
             List<Score.RunInput> unservedBlacks = WithServed(Medium(), false, 8, 9);
             Score.Result b1 = Row("B1", Area(2), unservedBlacks, Lifts(3), parts, 24, false, 106.994051234, 3, true,
-                                  500, 1.833333, 263.529124684, 88.934320624, 89, 63, 89);
+                                  500, 1.833333, 263.529124684, 88.934320624, 89, 89);
             Score.Result b0 = Row("B0", Area(2, 1.0, 4, 0), unservedBlacks, Lifts(3), parts, 24, false, 89.047818715, 3, false,
-                                  400, 1.666667, 178.413031191, 77.428536374, 77, 54, 77);
+                                  400, 1.666667, 178.413031191, 77.428536374, 77, 77);
             Score.Result b100 = Row("B100", Area(2, 1.0, 4, 100), unservedBlacks, Lifts(3), parts, 24, false, 133.913400012, 3, true,
-                                    500, 1.833333, 320.284085025, 95.585929905, 96, 68, 96);
+                                    500, 1.833333, 320.284085025, 95.585929905, 96, 96);
             Check(b1.RunsUnserved == 2 && b0.RunsUnserved == 2 && b100.RunsUnserved == 2, w + " B1/B0/B100", "RunsUnserved 2");
             Check(b0.RunsCounted == 8 && !b0.Variety && b0.VerticalM == 400, w + " B0", "RunsCounted 8, no variety, VerticalM 400");
 
@@ -638,53 +636,53 @@ namespace ResortBatch
             var o1Lifts = Lifts(2);
             o1Lifts.Add(new Score.LiftInput { Complete = false, Powered = true });
             Score.Result o1 = Row("O1", Area(2), WithServed(Medium(), false, 7, 8, 9), o1Lifts, parts, 24, false, 97.391563645, 2, true,
-                                  500, 1.833333, 230.633880019, 84.746539657, 85, 60, 85);
+                                  500, 1.833333, 230.633880019, 84.746539657, 85, 85);
             Check(o1.Lifts == 3 && o1.LiftsComplete == 2 && o1.LiftsOpenSection == 1 && o1.LiftsCounted == 2 && o1.RunsUnserved == 3,
                   w + " O1", "Lifts 3, LiftsComplete 2, LiftsOpenSection 1, LiftsCounted 2, RunsUnserved 3");
 
             // P0: Medium, no lift powered. Every run unserved.
             Score.Result p0 = Row("P0", Area(2), AllServed(Medium(), false), Lifts(3, true, false), parts, 24, false, 53.565360005, 0, true,
-                                  500, 1.833333, 112.933634010, 66.508095043, 67, 47, 67);
+                                  500, 1.833333, 112.933634010, 66.508095043, 67, 67);
             Check(p0.LiftsUnpowered == 3 && p0.LiftsCounted == 0 && p0.RunsUnserved == 10, w + " P0",
                   "LiftsUnpowered 3, LiftsCounted 0, RunsUnserved 10");
 
             // NL: Medium, no lodge.
             Score.Result nl = Row("NL", Area(0), Medium(), Lifts(3), parts, 0, false, 133.913400012, 3, true,
-                                  500, 1.833333, 320.284085025, 71.585929905, 0, 0, 0);
+                                  500, 1.833333, 320.284085025, 71.585929905, 0, 0);
             Flags("NL", nl, Score.ScoreFlags.NoLodge);
 
             // K1 / K10 / K10L.
             Row("K1", Area(2, 1.0, 1), Medium(), Lifts(3), parts, 24, false, 133.913400012, 3, true,
-                500, 1.833333, 320.284085025, 41.896482476, 42, 30, 42);
+                500, 1.833333, 320.284085025, 41.896482476, 42, 42);
             Score.Result k10 = Row("K10", Area(2, 1.0, 10), Medium(), Lifts(3), parts, 24, false, 133.913400012, 3, true,
-                                   500, 1.833333, 320.284085025, 202.964824763, 200, 141, 200);
+                                   500, 1.833333, 320.284085025, 202.964824763, 200, 200);
             Flags("K10", k10, Score.ScoreFlags.Clamped);
             Score.Result k10l = Row("K10L", Area(3, 1.0, 10), Large(), Lifts(6), parts, 28, false, 436.411455391, 6, true,
-                                    800, 2.0, 1086.546347399, 357.628024810, 200, 115, 200);
+                                    800, 2.0, 1086.546347399, 357.628024810, 200, 200);
             Flags("K10L", k10l, Score.ScoreFlags.Clamped);
 
             // G0: W2 (summer snow) with snow gating off.
             Score.Result g0 = Row("G0", Area(2, 1.0, 4, 40, false), WithOpen(Medium(), 0), Lifts(3), parts, 24, false, 133.913400012, 3, true,
-                                  500, 1.833333, 320.284085025, 95.585929905, 96, 68, 96);
+                                  500, 1.833333, 320.284085025, 95.585929905, 96, 96);
             Flags("G0", g0, Score.ScoreFlags.SnowGatingOff);
             Check(g0.RunsOpen == 10, w + " G0", "RunsOpen 10");
 
             // H50: Medium, every open factor 0.5.
             Score.Result h50 = Row("H50", Area(2), WithOpen(Medium(), 0.5), Lifts(3), parts, 24, false, 66.956700006, 3, true,
-                                   500, 1.833333, 179.117042513, 77.533846118, 78, 55, 78);
+                                   500, 1.833333, 179.117042513, 77.533846118, 78, 78);
             Check(h50.RunsOpen == 10, w + " H50", "RunsOpen 10");
 
             // BLOB: 1 lodge, 1 lift, one Natural DoubleBlack 27 ha 2420/1000.
             Score.Result blob = Row("BLOB", Area(1), new List<Score.RunInput> { R(Na, DBlack, 270000, 2420, 1000) }, Lifts(1), parts, 20, false,
-                                    49.862593358, 1, false, 1420, 2.0, 111.725186715, 62.280054251, 62, 62, 62);
+                                    49.862593358, 1, false, 1420, 2.0, 111.725186715, 62.280054251, 62, 62);
             Check(blob.VerticalM == 1420 && blob.VerticalMultiplier == 2.0, w + " BLOB", "VerticalM 1420, multiplier 2.0");
 
             // Z1 / Z2: sign + 1 lodge (+ 1 lift), no run.
             Score.Result z1 = Row("Z1", Area(1), new List<Score.RunInput>(), Lifts(0), parts, 20, true, 0, 0, false,
-                                  0, 1.0, 0, 10.000000000, 10, 10, 10);
+                                  0, 1.0, 0, 10.000000000, 10, 10);
             Flags("Z1", z1, Score.ScoreFlags.SummerMode | Score.ScoreFlags.NoRuns);
             Score.Result z2 = Row("Z2", Area(1), new List<Score.RunInput>(), Lifts(1), parts, 20, true, 0, 1, false,
-                                  0, 1.0, 1.5, 14.898979486, 15, 15, 15);
+                                  0, 1.0, 1.5, 14.898979486, 15, 15);
             Flags("Z2", z2, Score.ScoreFlags.SummerMode | Score.ScoreFlags.NoRuns);
 
             // Hub contract 40: the receipt's missing lines read VarietyBands (bits) and HubRules.VerticalShortM (literal oracles).
@@ -703,7 +701,7 @@ namespace ResortBatch
             Score.RunInput pending = Small()[2];
             pending.State = Score.BandState.Pending;
             Score.Result pend = Row("PEND", Area(1), Replace(Small(), 2, pending), Lifts(1), parts, 20, false, 18.803316785, 1, false,
-                                    250, 1.416667, 35.138032112, 43.710936586, 44, 44, 44);
+                                    250, 1.416667, 35.138032112, 43.710936586, 44, 44);
             Check(pend.RunsPending == 1 && pend.RunsCounted == 2, w + " PEND", "RunsPending 1, RunsCounted 2");
             Flags("PEND", pend, Score.ScoreFlags.PendingRatings);
 
@@ -711,23 +709,23 @@ namespace ResortBatch
             Score.RunInput unrateable = Small()[2];
             unrateable.State = Score.BandState.Unrateable;
             Score.Result unr = Row("UNR", Area(1), Replace(Small(), 2, unrateable), Lifts(1), parts, 20, false, 21.803316785, 1, false,
-                                   250, 1.416667, 39.388032112, 45.103954146, 45, 45, 45);
+                                   250, 1.416667, 39.388032112, 45.103954146, 45, 45);
             Check(unr.RunsUnrateable == 1 && unr.RunsCounted == 3 && Near(parts[2].Value, 3.0, 1e-12), w + " UNR",
                   "RunsUnrateable 1, RunsCounted 3, third part 3.0");
             unrateable.Kind = Na;
             Score.Result unrn = Row("UNRN", Area(1), Replace(Small(), 2, unrateable), Lifts(1), parts, 20, false, 20.303316785, 1, false,
-                                    250, 1.416667, 37.263032112, 44.417381387, 44, 44, 44);
+                                    250, 1.416667, 37.263032112, 44.417381387, 44, 44);
             Check(unrn.RunsUnrateable == 1 && unrn.RunsCounted == 3 && Near(parts[2].Value, 1.5, 1e-12), w + " UNRN",
                   "RunsUnrateable 1, RunsCounted 3, third part 1.5");
 
             // FLAT: T1, third run rated Flat, 1400/900 (worth 0: vertical stays 250).
             Score.Result flat = Row("FLAT", Area(1), Replace(Small(), 2, R(Gr, Flat, 20000, 1400, 900)), Lifts(1), parts, 20, false,
-                                    18.803316785, 1, false, 250, 1.416667, 35.138032112, 43.710936586, 44, 44, 44);
+                                    18.803316785, 1, false, 250, 1.416667, 35.138032112, 43.710936586, 44, 44);
             Check(flat.RunsFlat == 1 && flat.RunsCounted == 2 && flat.VerticalM == 250, w + " FLAT", "RunsFlat 1, RunsCounted 2, VerticalM 250");
 
             // UNPOW: T1, its only lift unpowered, all 3 runs unserved.
             Score.Result unpow = Row("UNPOW", Area(1), AllServed(Small(), false), Lifts(1, true, false), parts, 20, false,
-                                     12.321326714, 0, false, 250, 1.416667, 17.455212845, 36.711774457, 37, 37, 37);
+                                     12.321326714, 0, false, 250, 1.416667, 17.455212845, 36.711774457, 37, 37);
             Check(unpow.LiftsUnpowered == 1 && unpow.LiftsCounted == 0 && unpow.RunsUnserved == 3, w + " UNPOW",
                   "LiftsUnpowered 1, LiftsCounted 0, RunsUnserved 3");
 
@@ -735,7 +733,7 @@ namespace ResortBatch
             var split = new List<Score.RunInput>();
             Add(split, 20, R(Na, DBlack, 1000, 1600, 1000));
             Score.Result splitR = Row("SPLIT", Area(1), split, Lifts(1), parts, 20, false, 44.355127367, 1, false,
-                                      600, 2.0, 100.710254733, 60.141799608, 60, 60, 60);
+                                      600, 2.0, 100.710254733, 60.141799608, 60, 60);
             Check(splitR.Runs == 20 && splitR.RunsCounted == 20 && !splitR.Variety && splitR.VerticalM == 600, w + " SPLIT",
                   "Runs 20, RunsCounted 20, no variety, VerticalM 600");
             bool splitParts = true;
@@ -746,14 +744,14 @@ namespace ResortBatch
             // ZF1 / WF2: one open Flat natural 0.1 ha 1200/1100 does not end summer (I2).
             Score.RunInput openFlat = R(Na, Flat, 1000, 1200, 1100);
             Score.Result zf1 = Row("ZF1", Area(1), new List<Score.RunInput> { openFlat }, Lifts(0), parts, 20, true, 0, 0, false,
-                                   0, 1.0, 0, 10.000000000, 10, 10, 10);
+                                   0, 1.0, 0, 10.000000000, 10, 10);
             Check(zf1.Runs == 1 && zf1.RunsOpen == 1 && zf1.RunsCounted == 0 && zf1.RunsFlat == 1 && zf1.Attraction == z1.Attraction,
                   w + " ZF1", "Runs 1, RunsOpen 1, RunsCounted 0, RunsFlat 1, A = Z1");
             Flags("ZF1", zf1, Score.ScoreFlags.SummerMode);
             Score.Result wf2 = Row("WF2", Area(2), With(WithOpen(Medium(), 0), openFlat), Lifts(3), parts, 24, true, 0, 3, false,
-                                   0, 1.0, 4.5, 20.485281374, 20, 14, 20);
+                                   0, 1.0, 4.5, 20.485281374, 20, 20);
             Check(wf2.Runs == 11 && wf2.RunsOpen == 1 && wf2.RunsCounted == 0 && wf2.RunsFlat == 1 &&
-                  wf2.Attraction == w2.Attraction && wf2.PerLodge == w2.PerLodge, w + " WF2", "Runs 11, RunsOpen 1, RunsCounted 0, RunsFlat 1, = W2");
+                  wf2.Attraction == w2.Attraction, w + " WF2", "Runs 11, RunsOpen 1, RunsCounted 0, RunsFlat 1, = W2");
             Flags("WF2", wf2, Score.ScoreFlags.SummerMode);
         }
 
@@ -795,7 +793,7 @@ namespace ResortBatch
             var rng = new Random(20261004);
             var parts = new List<Score.RunPart>();
             var parts2 = new List<Score.RunPart>();
-            int violations = 0, orderFails = 0, squareFails = 0, zeroRunFails = 0;
+            int violations = 0, orderFails = 0, zeroRunFails = 0;
             const int Areas = 5000;
             for (int n = 0; n < Areas; n++)
             {
@@ -886,8 +884,7 @@ namespace ResortBatch
                     Score.RunInput closed = RandomRun(rng);
                     closed.OpenFactor = 0;
                     Score.Result z = Score.Compute(area, With(runs, closed), lifts, parts2);
-                    bool same = z.Attraction == baseR.Attraction && z.PerLodge == baseR.PerLodge &&
-                                z.AttractionFullEfficiency == baseR.AttractionFullEfficiency &&
+                    bool same = z.Attraction == baseR.Attraction && z.AttractionFullEfficiency == baseR.AttractionFullEfficiency &&
                                 BitConverter.DoubleToInt64Bits(z.S) == BitConverter.DoubleToInt64Bits(baseR.S) &&
                                 BitConverter.DoubleToInt64Bits(z.AOpen) == BitConverter.DoubleToInt64Bits(baseR.AOpen) &&
                                 BitConverter.DoubleToInt64Bits(z.RunsValue) == BitConverter.DoubleToInt64Bits(baseR.RunsValue) &&
@@ -929,19 +926,9 @@ namespace ResortBatch
                 if (!Check(shufOk, w, "shuffled run list changed the Result or its RunParts"))
                     orderFails++;
 
-                // Sum of squares (M2): |N × PerLodge² − A²| ≤ N × (A / √N + 0.25).
-                int lodges = baseR.ActiveLodges;
-                if (lodges >= 1)
-                {
-                    double a = baseR.Attraction;
-                    double error = Math.Abs(lodges * (double)baseR.PerLodge * baseR.PerLodge - a * a);
-                    double bound = lodges * (a / Math.Sqrt(lodges) + 0.25);
-                    if (!Check(error <= bound, w, $"sum of squares: |{lodges} × {baseR.PerLodge}² − {a}²| = {error} > {bound}"))
-                        squareFails++;
-                }
             }
-            Check(violations == 0 && orderFails == 0 && squareFails == 0 && zeroRunFails == 0, "score-mono",
-                  $"{Areas} areas: {violations} monotonicity violation(s), {zeroRunFails} zero-run, {orderFails} order, {squareFails} sum-of-squares failure(s)");
+            Check(violations == 0 && orderFails == 0 && zeroRunFails == 0, "score-mono",
+                  $"{Areas} areas: {violations} monotonicity violation(s), {zeroRunFails} zero-run, {orderFails} order");
         }
 
         /// <summary>One monotone mutation: A' ≥ A (1 violation when not).</summary>
@@ -979,7 +966,7 @@ namespace ResortBatch
                     try
                     {
                         Score.Result res = Score.Compute(Area(2, effIn), runs, Lifts(1), parts);
-                        bool sane = res.Attraction >= 0 && res.Attraction <= Score.MaxAttraction && res.PerLodge >= 0 &&
+                        bool sane = res.Attraction >= 0 && res.Attraction <= Score.MaxAttraction &&
                                     res.AttractionFullEfficiency >= 0 && res.AttractionFullEfficiency <= Score.MaxAttraction &&
                                     !double.IsNaN(res.RunsValue) && !double.IsNaN(res.S) && !double.IsNaN(res.AOpen) &&
                                     !double.IsNaN(res.VerticalM) && parts.Count == 3;

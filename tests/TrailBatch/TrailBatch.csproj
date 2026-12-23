@@ -82,6 +82,7 @@
     <Compile Include="..\..\mod\SkiResortMod\Systems\SnowcatMend.cs" Link="SnowcatMend.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SnowcatTurnPlan.cs" Link="SnowcatTurnPlan.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiDayRules.cs" Link="SkiDayRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiWorthRules.cs" Link="SkiWorthRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiParkingRules.cs" Link="SkiParkingRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\DaylightRules.cs" Link="DaylightRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SnowcatWindow.cs" Link="SnowcatWindow.cs" />

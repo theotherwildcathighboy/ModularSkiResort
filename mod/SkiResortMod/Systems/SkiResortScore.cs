@@ -172,6 +172,22 @@ namespace SkiResortMod.Systems
         /// hold's hysteresis hour after an opening reads open; a lift closed for a day keeps the area's value).</summary>
         public static bool LiftAdds(in LiftInput lift, bool summer) => !(summer && (lift.SeasonHeld || lift.PlayerClosed));
 
+        /// <summary>A lift in the as-if-open score: a finished one runs, with power, and neither the season nor the player holds it.</summary>
+        public static LiftInput AsIfOpen(LiftInput lift)
+        {
+            lift.Powered = true;
+            lift.SeasonHeld = lift.PlayerClosed = false;
+            return lift;
+        }
+
+        /// <summary>A run in the as-if-open score: served and patrolled as with every lift powered and every patrol hut open.</summary>
+        public static RunInput AsIfOpen(RunInput run, bool served, bool patrolled)
+        {
+            run.Served |= served;
+            run.Patrolled |= patrolled;
+            return run;
+        }
+
         /// <summary>One active lodge of the area. LodgeIndex = SkiCatalog.Lodges index (out of range reads the A-frame row 0).
         /// SummitServed = within Ladder.SummitServedRadiusM of a complete, powered lift's top stub tip of the same area
         /// (LiftServedRule.SummitServed, only rows with mu summit &gt; mu read it).</summary>
@@ -221,7 +237,6 @@ namespace SkiResortMod.Systems
         {
             public int Attraction;
             public int AttractionFullEfficiency; // N >= 1 ? clamp(round(A_open), 0, 200) : 0 - "at full efficiency"
-            public int PerLodge; // round(A / sqrt(N)) - the value each active lodge carries
             public int ActiveLodges, InactiveLodges;
             public double LodgeBase, LodgeShare; // LodgeBase(N), mu
             public double RunsValue;
@@ -287,7 +302,7 @@ namespace SkiResortMod.Systems
             public bool Equals(Result o)
             {
                 return Attraction == o.Attraction && AttractionFullEfficiency == o.AttractionFullEfficiency &&
-                       PerLodge == o.PerLodge && ActiveLodges == o.ActiveLodges && InactiveLodges == o.InactiveLodges &&
+                       ActiveLodges == o.ActiveLodges && InactiveLodges == o.InactiveLodges &&
                        Same(LodgeBase, o.LodgeBase) && Same(LodgeShare, o.LodgeShare) && Same(RunsValue, o.RunsValue) &&
                        LiftsCounted == o.LiftsCounted && Same(LiftsValue, o.LiftsValue) && Same(LiftShare, o.LiftShare) &&
                        Variety == o.Variety && Same(VarietyMultiplier, o.VarietyMultiplier) &&
@@ -628,11 +643,10 @@ namespace SkiResortMod.Systems
                 if (full > MaxAttraction)
                     full = MaxAttraction;
                 r.AttractionFullEfficiency = RoundToEven(full);
-                r.PerLodge = RoundToEven(r.Attraction / Math.Sqrt(n));
             }
             else
             {
-                flags |= ScoreFlags.NoLodge; // A, full and PerLodge stay 0
+                flags |= ScoreFlags.NoLodge; // A and full stay 0
             }
 
             // Step 8: flags.

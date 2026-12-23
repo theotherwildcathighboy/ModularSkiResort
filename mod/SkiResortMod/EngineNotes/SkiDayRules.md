@@ -18,7 +18,7 @@ Old signatures stay bit-identical to the new one called with today's arguments (
 - `LodgeFacts.NoRoadNeeded` (false = road required): a mountain lodge (`LodgeRoadRule.Mountain`), or a road-optional lodge off-road on a
   cat track chain (`LodgeSupplyRule.NoRoadNeeded`, per building), passes `CheckLodge` without a road.
 - `PriceFactor(price, tolerance)`: the lodge's `PriceTolerance` is added to the full-price threshold (mid 20, luxury 40).
-  `PriceFactor(price)` = `PriceFactor(price, 0)`.
+  `PriceFactor(price)` = `PriceFactor(price, 0)`. `PriceFactor(price, tolerance, worth)` stretches the curve with the worth of a day (`SkiWorthRules`).
 - `Capacity(runs, lodgeCapacity, targetLodges, powder, out limit)`: the lodge side is the passing lodges' summed per-tier capacity
   (A-frame 360, hut 200, mid 720, summit 480, grand 1,080). The old `(runs, n, ...)` = `(runs, 360 n, n, ...)`. The limit is Lodges
   when no target (road) lodge passes.

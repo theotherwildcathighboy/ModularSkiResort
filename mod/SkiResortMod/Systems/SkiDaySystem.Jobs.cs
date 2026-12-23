@@ -262,6 +262,8 @@ namespace SkiResortMod.Systems
             // The area's own prices (SkiLiftTicketSystem.AreaPriceOf): its day ticket, its early pass price in force (the
             // destination fee's base), and OnDefault = its plan in force is the Options default (it honors pool passes).
             public int Ticket, PassEarly;
+            public double Worth;       // what a day here is worth (AreaPrice.Worth): it stretches the price curve and the residents' cap
+            public int PassTicket;     // the ticket the destination pass is judged against (AreaPrice.PassTicket)
             public byte OnDefault;
             public int LiftPeople;   // the lift term in skiers a day (SkiDaySystem.LiftPeopleOf), -1 = ungated
             public double RushPowder;   // Powder when it is at the powder mark, else 0 (RushFactor reads it: 0 = no rush)
@@ -2172,7 +2174,7 @@ namespace SkiResortMod.Systems
                     // area's tolerance prices its fee) gets P = 1 like a resident holder: the ticket price does not deter it.
                     bool onPass = holderHere || (tourist && DestPassAt(hh, aj, co.PriceTolerance));
                     double p = SkiDayRules.Chance(who, aj.Attraction, d / 1000.0, aj.OpenShare, aj.Powder, aj.Ticket,
-                                                  co.PriceTolerance, aj.SchoolFactor, SkiDayRules.Confidence(cls, t), Knobs, onPass, aj.GroomFactor);
+                                                  co.PriceTolerance, aj.SchoolFactor, SkiDayRules.Confidence(cls, t), Knobs, onPass, aj.GroomFactor, aj.Worth);
                     p = SkiDayRules.WithTilt(p, TiltOf(who, aj));   // exactly p with the tilt off (and for tourists)
                     double p0 = p;   // the rush's base: the chance with the tilt, without the rush (SkiDays [rush] measures the rush alone)
                     p = SkiDayRules.WithRush(p, RushOf(who, aj));   // exactly p with the rush off
@@ -2357,7 +2359,7 @@ namespace SkiResortMod.Systems
             private bool DestPassAt(Entity hh, in AreaJob aj, int tolerance)
             {
                 int fee = SkiPassRules.DestFee(aj.PassEarly, aj.Ticket);
-                double share = SkiPassRules.DestShare(PassShare, aj.PassEarly, aj.Ticket, SkiDayRules.PriceFactor(fee, tolerance));
+                double share = SkiPassRules.DestShare(PassShare, aj.PassEarly, aj.PassTicket, SkiDayRules.PriceFactor(fee, tolerance, aj.Worth));
                 return SkiPassRules.OnDestPass(hh.Index, hh.Version, SeasonKey, share);
             }
 
@@ -2369,7 +2371,7 @@ namespace SkiResortMod.Systems
                 ClaimOut co = Out[a];
                 co.TooLateChanceSum += SkiDayRules.WithRush(SkiDayRules.WithTilt(
                     SkiDayRules.Chance(who, aj.Attraction, d / 1000.0, aj.OpenShare, aj.Powder, aj.Ticket,
-                                       co.PriceTolerance, aj.SchoolFactor, SkiDayRules.Confidence(cls, t), Knobs, passHolder, aj.GroomFactor), TiltOf(who, aj)),
+                                       co.PriceTolerance, aj.SchoolFactor, SkiDayRules.Confidence(cls, t), Knobs, passHolder, aj.GroomFactor, aj.Worth), TiltOf(who, aj)),
                     RushOf(who, aj));
                 Out[a] = co;
             }

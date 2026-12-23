@@ -12,7 +12,7 @@ namespace SkiResortMod.Systems
     public static class SkiPassRules
     {
         // ---- Destination pass (tourist parties) ----
-        // Share = SeasonPassShare % × PassFactor(pass, ticket) × PriceFactor(fee, the area's tolerance): the same share knob and the same pass
+        // Share = SeasonPassShare % × PassFactor(pass, ticket) × PriceFactor(fee, the area's tolerance, its worth of a day): the same share knob and the same pass
         // demand as the residents' pass, and fewer pass holders when a day on the pass is dear. The fee per person and counted day is a quarter of
         // the pass price (PassFullAt, the residents' break-even), never above the ticket. A party on a pass pays the fee instead of the ticket and
         // is not deterred by the ticket price in the send (P = 1, as a resident holder). The money books as pass income.
@@ -32,6 +32,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The share of tourist parties on a destination pass, in [0, 1]: share/100 × PassFactor(pass, ticket) × feePriceFactor.
         /// feePriceFactor is SkiDayRules.PriceFactor(DestFee, the area's tolerance), supplied by the caller (this file does not link SkiDayRules).
+        /// <paramref name="ticketPrice"/> = the ticket the pass is judged against (SkiWorthRules.PassTicket).
         /// 0 with the share at 0 (passes off), tickets off, or a factor that is not &gt; 0 (NaN included).</summary>
         public static double DestShare(int sharePct, int passPriceSetting, int ticketPrice, double feePriceFactor)
         {
@@ -62,6 +63,26 @@ namespace SkiResortMod.Systems
         /// <summary>The party is on a destination pass this season: DestRoll &lt; share. A share of 0 (or NaN) never.</summary>
         public static bool OnDestPass(int householdIndex, int householdVersion, int seasonKey, double share)
             => share > 0.0 && DestRoll(householdIndex, householdVersion, seasonKey) < share;
+
+        // ---- The pass limit ----
+        // An area has at most as many residents' passes in force as it has room for guests on one full day with everything open
+        // (SkiDayRules.FullDayRoom), times LimitDemand: a dear pass sells fewer of them, however large the city is. Within one sale the limit
+        // moves only when the area itself changes: not with the price steps, the ticket or the winter left. Passes in
+        // force = the households that hold one of this season from this area. They are counted from their saved standing by every hourly run, so
+        // the limit needs no saved number of its own and survives a load in mid-sale. Sold passes stay good when the limit falls below them.
+
+        /// <summary>The share of the room the season's sale can fill: the pass demand at the plan's early price, judged against the area's own
+        /// BestTicket, for a full winter. Not the ticket set now: a ticket cut in mid-sale puts off buyers (SkiPassPlanRules.Demand), but it
+        /// takes no room away. 0 with tickets off.</summary>
+        public static double LimitDemand(int earlyPrice, int ticketPrice, int bestTicket)
+            => ticketPrice <= 0 ? 0.0 : SkiMoneyRules.PassFactor(SkiMoneyRules.ClampPassPrice(earlyPrice), bestTicket);
+
+        /// <summary>The most passes the area can have in force: floor(room x LimitDemand). -1 (no limit) while the room is not known.</summary>
+        public static int PassLimit(int room, double demand)
+            => room < 0 ? -1 : demand > 0.0 ? (int)math.floor(room * math.min(1.0, demand)) : 0;
+
+        /// <summary>How many more can be sold: limit − held, never below 0. No limit (-1): int.MaxValue.</summary>
+        public static int PassesLeft(int limit, int held) => limit < 0 ? int.MaxValue : math.max(0, limit - math.max(0, held));
 
         // ---- Sale window (residents' season pass) ----
         // Season months (0 = the season's first month, SkiMoneyRules.SeasonFirstMonthOf: July for a December winter):

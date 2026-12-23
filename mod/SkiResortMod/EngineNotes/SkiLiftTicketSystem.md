@@ -196,6 +196,21 @@ lock is due. It seeds the own plan from the next plan, sanitizes it, writes the 
 ahead. The winter start is never earlier than position 5, so the default calendar never sees it. `Demand = s x
 clamp01((12 t s - p) / (8 t s))`, and at s = 1 this is exactly PassFactor. There is no hard cap on late sales.
 
+**Worth of a day (1.2, `SkiWorthRules.cs`).** `Compose` works out `AreaPrice.Worth` = Q = clamp(attraction, 100, 200) / 100, in this one
+place. The attraction is the one of the fully open area (`PresaleResult`), so it does not move with thaw, closed trails, staffing or a
+power cut. Nothing is smoothed or saved. While the area has no score (the first ticks after a load), `WorthKnown` is false and Q is
+`UnknownWorth(ticket)`, so the ticket reads as accepted. The gate, the outing check and the ski days wait for `WorthKnown`. The hub shows
+"–" and a green track until then.
+- The price curves stretch with it: `(240 Q + tolerance - price) / 200 Q` and `(300 Q + tolerance - price) / 200 Q` (`SkiDayRules`). At Q = 1
+  they are the old ones for every price up to 200. The slider goes to 400, where the price is held.
+- The residents' cap is 0.20 Q (`Chance`). The tourists' cap stays 0.30.
+- `Judged` = min(ticket, 200 Q) is the ticket that lesson demand and lodge spend are judged against.
+- `PassTicket` = min(ticket, `BestTicket`) is the ticket that the season pass and the destination pass are judged against. `BestTicket` =
+  (240 Q + tolerance) / 2 earns the most from the ski-day curve. The pass plan locks when the sale starts, the ticket does not. Without this
+  bound a player sets a ticket nobody pays, sells dear passes and lowers the ticket (+52 % in Old Tappan). The tolerance is the best one of
+  the lodges near the runs, open or closed (`PresaleTolerance`), so a lodge closed for the summer moves nothing.
+- A guest's own factor (income) would multiply Q in the readers of `AreaPrice.Worth`.
+
 ## Ski lessons
 
 This applies to a counted arrival at an OPEN gate (pass holder or not, resident or tourist). The ski area's Welcome Sign must have an ACTIVE ski school (Result.SchoolActive: installed, not BuildingOption.Inactive). Then each person counted gets one roll at LessonShare %. The roll is
@@ -223,8 +238,8 @@ higher ticket. An edit applies at once (`EditLesson`).
 
 A tourist arrival from the meeting scan is a vanilla attraction outing (`GuestArrival.OnLeisure` false, `TicketRequest.Outing` 1).
 When it is not on a destination pass, it rolls `SkiDayRules.PartyStays(price, tolerance, household, DayKey)` before the ticket. The
-factor is `PartyPriceFactor = clamp01((300 + tolerance − price) / 200)`. It is 1 up to the default ticket 100 plus the area's best
-lodge's tolerance (`SkiDaySystem.PriceToleranceOf`, as the ski days), and 0.5 at 200. A party that fails walks away and pays nothing:
+factor is `PartyPriceFactor = clamp01((300 Q + tolerance − price) / 200 Q)`, Q = the worth of a day. At Q = 1
+it is 1 up to the default ticket 100 plus the best lodge's tolerance (`SkiDaySystem.PriceToleranceOf`). At 200 it is 0.5. A party that fails walks away and pays nothing:
 no ticket, lesson or lodge spend. `TicketResult.PriceTurned` is its people, booked in the ledger entry's `PriceTurnedThis`. That is
 not the saved Month, so the count restarts at a load. At a factor of 1 there is no roll. A city at or below the default price keeps
 its numbers exactly.
