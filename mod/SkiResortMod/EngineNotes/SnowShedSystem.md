@@ -44,11 +44,16 @@ road nodes it snaps in plan only. `CourseSplitSystem` then cuts the drawing into
 
 - **Host:** a road, track or path that runs along the shed (under 35 degrees) and lies under its line. Tunnels do not count.
 - **Several levels:** the one nearest to the height the player set. A road that crosses under the shed does not count.
-- **Whole edge:** the curve goes through the host's height at one and two thirds. Where it would still leave the host by more than 15 cm, the
-  edge is cut at the host's node.
-- **Unchanged:** a shed with no host, an edge between two standing nodes, and the height of a standing node.
+- **Whole edge:** the curve goes through the host's height at one and two thirds. An edge that would still leave the host by more than 15 cm is
+  cut at the host's node. When that node is closer than 8 m to the end, the cut is 8 m from the end.
+- **Unchanged:** a shed with no host, and the height of a standing node. An edge between two standing nodes follows the host in one piece.
 - **Same node, same bits:** `GenerateNodesSystem` joins two courses only at an equal position. The height of a node is found once per place.
+- **From a standing node:** the game stores no elevation under 4 m. A course that starts at such a node gets the height of the terrain there
+  (`FreeHeight`, `CourseSplitSystem.InitializeCoursePos`). `GenerateEdgesSystem` then puts the node's own height into the first point only,
+  and the rest of the curve bulges. So the pass reads the place of the standing node, or of the edge that is split, before it fits the curve.
 - **Elevation:** computed again as `CourseSplitSystem.CalculateElevation` does. It chooses the ground or the deck piece.
+- **Terrain changes:** the shed net has `FlattenTerrain` and no owner. `GenerateEdgesSystem` and `GroundHeightSystem` never lay such a net on
+  the terrain again. An edge or a node without elevation stays where it is.
 
 The tool's pointer never hits a road or a bridge, because the shed's net layers hold the shed bit alone. Over a bridge it gives the ground
 behind the deck. At elevation 0 the shed goes up to the deck only when that ground point lies under the deck.

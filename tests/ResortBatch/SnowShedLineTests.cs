@@ -20,6 +20,7 @@ namespace ResortBatch
         {
             Check = check;
             Heights();
+            LowDeck();
             OldSheds();
             Bends();
             JointPortal();
@@ -50,7 +51,7 @@ namespace ResortBatch
                 endOn = SnowShedLineRules.NodeHeight(c.D, c.Tangent(1f).xz, hosts, out float y);
                 c.D.y = y;
             }
-            return SnowShedLineRules.Follow(c, startOn, endOn, hosts, pieces);
+            return SnowShedLineRules.Follow(c, startOn, endOn, fixedStart && fixedEnd, hosts, pieces);
         }
 
         private static float Worst(List<ShedCubic> pieces, Func<float, float> want)
@@ -99,7 +100,7 @@ namespace ResortBatch
             var slight = new List<ShedHost> { Host(new float3(-60f, 20f, 0f), new float3(25f, 20f, 0f)), Host(new float3(25f, 20f, 0f), new float3(125f, 19f, 0f)) };
             Check(Lay(Line(0f, 0f, 60f, 0f), slight, pieces) && pieces.Count == 1 && Worst(pieces, x => x < 25f ? 20f : 20f - (x - 25f) * 0.01f) <= SnowShedLineRules.FitM,
                   "SH-12", $"a break of 1 %: {pieces.Count} piece(s)");
-            Check(Lay(Line(20f, 0f, 60f, 0f), bent, pieces) && pieces.Count == 1 && Worst(pieces, Kink) < 0.3f, "SH-12",
+            Check(Lay(Line(20f, 0f, 60f, 0f), bent, pieces) && pieces.Count <= 2 && Worst(pieces, Kink) < 0.2f, "SH-12",
                   $"a host node 5 m from the end: {pieces.Count} piece(s), {Worst(pieces, Kink)} m off");
 
             // the places measured on the test bridge: x 138 at 604.5, x 277 at 602.6, the tool 6.2 and 3.8 m too high
@@ -136,13 +137,47 @@ namespace ResortBatch
                   "the shed goes on from a standing node: that node must keep its height");
         }
 
+        /// <summary>A bridge that rises out of the ground, drawn on from a shed node that stands 1.6 m over the terrain. The game stores no
+        /// elevation for that node, so the vanilla course starts at the terrain. All numbers are measured in the game (the line z 1565).</summary>
+        private static void LowDeck()
+        {
+            const float terrain = 597.03f;   // at the node; read as 597.1, to 0.1 m
+            var node = new float3(313.887f, 598.737f, 1564.808f);
+            var hosts = new List<ShedHost> { Host(new float3(382f, 603.77f, 1565f), new float3(318f, 598.29f, 1565f)), Host(new float3(318f, 598.29f, 1565f), new float3(246f, 606.29f, 1565f)) };
+            float Road(float x) => x >= 318f ? 598.29f + (x - 318f) * 5.48f / 64f : 598.29f + (318f - x) * 8f / 72f;
+            var pieces = new List<ShedCubic>();
+            ShedCubic Drawn(float startY) => ShedCubic.Straight(new float3(node.x, startY, node.z), new float3(279.923f, 607.5f, 1565.68f));
+
+            // the cause: a curve fitted from the terrain's height, then the game puts the node's own height in
+            Check(Lay(Drawn(terrain), hosts, pieces, fixedStart: true) && pieces.Count == 1, "SH-12", "the drawing from a standing node: not one piece");
+            Check(math.abs(pieces[0].B.y - 601.434f) < 0.05f && math.abs(pieces[0].C.y - 600.679f) < 0.05f && math.abs(pieces[0].D.y - 602.514f) < 0.05f, "SH-12",
+                  $"the model of the hump gives {pieces[0].B.y} and {pieces[0].C.y}, measured 601.434 and 600.679");
+            ShedCubic hump = pieces[0];
+            hump.A = node;
+            Check(Worst(new List<ShedCubic> { hump }, Road) > 0.4f, "SH-12", "the model of the hump lies on the road");
+            // the fix: the curve starts at the node's own height
+            Check(Lay(Drawn(node.y), hosts, pieces, fixedStart: true) && pieces.Count == 1 && pieces[0].A.y == node.y && Worst(pieces, Road) < 0.05f, "SH-12",
+                  $"a shed from a standing node on a low bridge: {pieces.Count} piece(s), {Worst(pieces, Road)} m off the road");
+            // the other way around, as the far end
+            Check(Lay(Drawn(node.y).Inverted(), hosts, pieces, fixedEnd: true) && pieces[pieces.Count - 1].D.y == node.y && Worst(pieces, Road) < 0.05f, "SH-12",
+                  $"a shed that ends at a standing node on a low bridge: {Worst(pieces, Road)} m off the road");
+
+            // the shed's own node 4 m from the sag, on either side of it, and an edge between two standing nodes
+            foreach (float x in new[] { 314f, 322f })
+                Check(Lay(ShedCubic.Straight(new float3(x, 601f, 1565f), new float3(280f, 607f, 1565f)), hosts, pieces) && pieces.Count == (x > 318f ? 2 : 1) && math.abs(pieces[0].A.x - pieces[0].D.x) >= SnowShedLineRules.PieceMinM - 0.01f && Worst(pieces, Road) < 0.2f, "SH-12",
+                      $"a shed node at {x}, the sag at 318: {pieces.Count} piece(s), {Worst(pieces, Road)} m off the road");
+            Check(Lay(ShedCubic.Straight(new float3(350f, Road(350f), 1565f), new float3(280f, Road(280f), 1565f)), hosts, pieces, fixedStart: true, fixedEnd: true) && pieces.Count == 1 &&
+                  pieces[0].A.y == Road(350f) && pieces[0].D.y == Road(280f) && pieces[0].At(0.5f).y < 600.5f, "SH-12", "an edge between two standing nodes must dip with the road, in one piece");
+        }
+
         private static void OldSheds()
         {
             string dir = "mod/SkiResortMod/Systems/";
             string course = File.ReadAllText(dir + "SnowShedCourseSystem.cs"), miter = File.ReadAllText(dir + "SnowShedMiterSystem.cs"), mod = File.ReadAllText("mod/SkiResortMod/Mod.cs");
             Check(course.Contains("d.m_Original == Entity.Null && d.m_Owner == Entity.Null && (d.m_Flags & NotDrawing) == 0") &&
-                  course.Contains("SnowShedSystem.IsShedPrefab(EntityManager, d.m_Prefab)") && course.Contains("if (fixedStart && fixedEnd ||"), "SH-12",
-                  "the height rule must take new shed courses only");
+                  course.Contains("SnowShedSystem.IsShedPrefab(EntityManager, d.m_Prefab)") && course.Contains("new ShedCubic(Standing(course.m_StartPosition), b.b, b.c, Standing(course.m_EndPosition))") &&
+                  course.Contains("return node.m_Position;"), "SH-12",
+                  "the height rule must take new shed courses only, and start and end at the real height of a standing node");
             foreach (string s in new[] { course, miter })
                 Check(!s.Contains("ReadWrite<Curve>") && !s.Contains("ReadWrite<Node>") && !s.Contains("new Curve") && !s.Contains("new Node") && !s.Contains("ISerializable"), "SH-12",
                       "a system of the shed's line writes a standing curve or node, or saves something");

@@ -1,7 +1,7 @@
 // A snow shed being drawn takes its height from the road, track or path under it. The vanilla net tool gives every point "terrain plus the
 // elevation of the tool" and takes a road's own height only at the road's nodes. This system rewrites the finished definitions, so the
 // preview and the built shed are the same: SnowShedLineRules.NodeHeight for the ends, Follow for the edge between them.
-// Untouched: a shed with nothing under it, a standing shed (m_Original, or both ends on standing nodes), anything that is no shed.
+// Untouched: a shed with nothing under it, a standing shed (m_Original), a standing node, anything that is no shed.
 // Phase: after ToolReadyBarrier at PostTool (Mod.cs), so it sees what CourseSplitSystem made. A "!!!" turns it off until the next load.
 // Engine notes: EngineNotes/SnowShedSystem.md
 
@@ -139,12 +139,12 @@ namespace SkiResortMod.Systems
         private bool Lay(Entity e, CreationDefinition def, NetCourse course, ref TerrainHeightData terrain)
         {
             bool fixedStart = course.m_StartPosition.m_Entity != Entity.Null, fixedEnd = course.m_EndPosition.m_Entity != Entity.Null;
-            if (fixedStart && fixedEnd || course.m_StartPosition.m_Position.Equals(course.m_EndPosition.m_Position))
+            if (course.m_StartPosition.m_Position.Equals(course.m_EndPosition.m_Position))
                 return false;
             Bezier4x3 b = MathUtils.Cut(course.m_Curve, new float2(course.m_StartPosition.m_CourseDelta, course.m_EndPosition.m_CourseDelta));
-            var c = new ShedCubic(course.m_StartPosition.m_Position, b.b, b.c, course.m_EndPosition.m_Position);
+            var c = new ShedCubic(Standing(course.m_StartPosition), b.b, b.c, Standing(course.m_EndPosition));
             bool startOn = Node(ref c.A, c.Tangent(0f).xz, fixedStart), endOn = Node(ref c.D, c.Tangent(1f).xz, fixedEnd);
-            if (!SnowShedLineRules.Follow(c, startOn, endOn, m_Hosts, m_Pieces))
+            if (!SnowShedLineRules.Follow(c, startOn, endOn, fixedStart && fixedEnd, m_Hosts, m_Pieces))
                 return false;
             NetGeometryData geo = EntityManager.GetComponentData<NetGeometryData>(def.m_Prefab);
             CoursePos start = course.m_StartPosition;
@@ -177,6 +177,15 @@ namespace SkiResortMod.Systems
                 EntityManager.AddComponentData(next, default(Updated));
             }
             return true;
+        }
+
+        /// <summary>Where the end of a course really comes to lie. On a standing node, or on a split edge, GenerateNodesSystem takes the place of
+        /// that node or edge. The course itself carries the terrain's height there when the node has no elevation (under 4 m).</summary>
+        private float3 Standing(CoursePos pos)
+        {
+            if (EntityManager.TryGetComponent(pos.m_Entity, out Game.Net.Node node))
+                return node.m_Position;
+            return EntityManager.TryGetComponent(pos.m_Entity, out Curve curve) ? MathUtils.Position(curve.m_Bezier, pos.m_SplitPosition) : pos.m_Position;
         }
 
         /// <summary>The height of a node, once per place: two edges of the drawing meet only when their node is the same to the bit.</summary>
