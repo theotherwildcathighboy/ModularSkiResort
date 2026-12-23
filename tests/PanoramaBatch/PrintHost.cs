@@ -165,7 +165,7 @@ namespace PanoramaBatch
                 pts.Add(v);
             var print = new Printer
             {
-                Font = font, FontBase0 = bases[0], FontBase1 = bases[1], FontBase2 = bases[2], FontBase3 = bases[3], Text = pw.Text, Str = pw.Str, Lines = wk.OvLines, Marks = marks,
+                Font = font, FontBase0 = bases[0], FontBase1 = bases[1], FontBase2 = bases[2], FontBase3 = bases[3], FontBase5 = bases[5], Text = pw.Text, Str = pw.Str, Lines = wk.OvLines, Marks = marks,
                 Points = pts, Reserved = HFloats.New(), Ground = wk.OvGround, TrailSlot = 0, LiftSlot = ps.LiftSlot, NumSlot = ps.NumSlot, W = w, H = h, L = style, Names = 1,
                 Poly = HFloats.New(), Recs = HFloats.New(), Raw = HFloats.New(), Mask = HFloats.New(), Segs = HFloats.New(), Pts = HFloats.New(), Cov = HFloats.New(), Hal = HFloats.New(),
                 Boxes = HFloats.New(), Best = HFloats.New(), Order = HFloats.New(), House = HFloats.New(), Dots = HFloats.New(), Tmp = HFloats.New(),
@@ -183,6 +183,7 @@ namespace PanoramaBatch
             pw.Places = wk.OvPlaces;
             pw.Spots = wk.OvSpots;
             pw.FontBase4 = hand ? bases[4] : -1;
+            pw.FontBase5 = bases[5];
             pw.Labels = 1;
             pw.Numbers = 0;
             pw.RoadSlot = ps.RoadSlot;
@@ -229,6 +230,16 @@ namespace PanoramaBatch
                 s.Trails.Add(new TrailIn { Name = first[made % first.Length] + " " + last[made % last.Length], Kind = t.Kind, Band = 1 + made % 4, WidthM = t.WidthM, GradePct = t.GradePct, Pts = t.Pts.Skip(cut).ToArray() });
                 t.Pts = t.Pts.Take(cut + 1).ToArray();
             }
+        }
+
+        /// <summary>Japanese names for every trail and lift, and one trail in Thai, which no face here draws: it keeps its number.</summary>
+        public static void Japanese(Scene s)
+        {
+            string[] first = { "白樺", "銀嶺", "もみの木", "朝日", "北風", "雪うさぎ", "カモシカ", "大滝" }, last = { "ゲレンデ", "コース", "の沢", "尾根" };
+            for (int i = 0; i < s.Trails.Count; i++)
+                s.Trails[i].Name = i == 1 ? "ทางลาดหิมะ" : first[i % first.Length] + last[(i / first.Length + i) % last.Length];
+            for (int i = 0; i < s.Lifts.Count; i++)
+                s.Lifts[i].Name = first[(i + 3) % first.Length] + (i % 2 == 0 ? "リフト" : "ゴンドラ");
         }
 
         /// <summary>The boxes (x, y, w, h) of the pictogram rows a writer drew.</summary>

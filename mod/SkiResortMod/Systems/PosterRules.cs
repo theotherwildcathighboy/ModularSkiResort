@@ -25,6 +25,26 @@ namespace SkiResortMod.Systems
         /// <summary>Regular, bold, then their fallbacks (PosterFaces order).</summary>
         public static readonly string[] FontFiles = { "Overpass-Regular.ttf", "Overpass-Bold.ttf", "NotoSans-Regular.ttf", "NotoSans-Bold.ttf" };
 
+        /// <summary>The game's face for Chinese, Japanese or Korean, "" when a picture needs none (the files are 2 to 9 MB): the one of the player's
+        /// language, else the one of the first such letters in <paramref name="texts"/> (Han letters alone say Simplified Chinese).</summary>
+        public static string ScriptFont(string locale, System.Collections.Generic.IEnumerable<string> texts)
+        {
+            string l = locale ?? "";
+            string script = l.StartsWith("ja") ? "JP" : l.StartsWith("ko") ? "KR" : l == "zh-HANT" ? "TC" : l.StartsWith("zh") ? "SC" : "";
+            if (script == "")
+                foreach (string s in texts)
+                    foreach (char c in s ?? "")
+                        if (c >= 0x3040 && c <= 0x30FF)
+                            return FontOf("JP");
+                        else if (c >= 0x1100 && c <= 0x11FF || c >= 0x3130 && c <= 0x318F || c >= 0xAC00 && c <= 0xD7A3)
+                            return FontOf("KR");
+                        else if (c >= 0x3400 && c <= 0x9FFF || c >= 0xF900 && c <= 0xFAFF)
+                            script = "SC";
+            return script == "" ? "" : FontOf(script);
+        }
+
+        private static string FontOf(string script) => "NotoSans" + script + "-Bold.ttf";
+
         /// <summary>The one font switch of the hand lettering (the road names, DisplayWeight): a static TrueType file (glyf outlines,
         /// cmap 4 or 12; the reader uses no GSUB feature) under the mod's HandFontFolder, with the family's OFL.txt beside it. "" = option C:
         /// the game's Overpass bold in capitals with the sketch treatment (PanoramaRoads.Sketch*). Patrick Hand

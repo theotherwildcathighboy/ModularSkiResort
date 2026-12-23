@@ -90,15 +90,21 @@ namespace SkiResortMod.Systems
         }
 
         private static Task<FontBlob> s_Fonts;
+        private static string s_FontScript = "";
 
-        /// <summary>The game's UI font files and the bundled hand face, read once per process on a worker (they never change while the game
-        /// runs). Main thread (Application.dataPath). A failed read is tried again with the next picture.</summary>
-        private static Task<FontBlob> Fonts()
+        /// <summary>The game's UI font files and the bundled hand face, read on a worker once per process, again when a picture's names or the
+        /// player's language need another Chinese, Japanese or Korean face. Main thread (Application.dataPath). A failed read is tried again with
+        /// the next picture.</summary>
+        private static Task<FontBlob> Fonts(Input input)
         {
-            if (s_Fonts == null || s_Fonts.IsFaulted || s_Fonts.IsCompleted && !s_Fonts.Result.Ready)
+            string script = PosterRules.ScriptFont(Game.SceneFlow.GameManager.instance?.localizationManager?.activeLocaleId, input.Names());
+            if (s_Fonts == null || s_Fonts.IsFaulted || s_Fonts.IsCompleted && !s_Fonts.Result.Ready || script != "" && script != s_FontScript)
             {
                 string folder = FontFolder(), hand = HandFontPath();
-                s_Fonts = Task.Run(() => ReadFonts(folder, hand));
+                if (script != "")
+                    s_FontScript = script;
+                string scriptPath = s_FontScript == "" ? "" : Path.Combine(folder, s_FontScript);
+                s_Fonts = Task.Run(() => ReadFonts(folder, hand, scriptPath));
             }
             return s_Fonts;
         }
@@ -109,17 +115,17 @@ namespace SkiResortMod.Systems
         private static string HandFontPath() =>
             string.IsNullOrEmpty(PosterRules.HandFontFile) || Mod.ModRootPath == null ? "" : Path.Combine(Mod.ModRootPath, PosterRules.HandFontFolder, PosterRules.HandFontFile);
 
-        /// <summary>The game's four UI faces in one buffer (a worker thread: System.IO only), then the bundled hand face when
-        /// <paramref name="hand"/> names one. A face that is missing starts at -1.</summary>
-        private static FontBlob ReadFonts(string folder, string hand)
+        /// <summary>The game's four UI faces in one buffer (a worker thread: System.IO only), then the bundled hand face and the Chinese, Japanese
+        /// or Korean face when <paramref name="hand"/> and <paramref name="script"/> name one. A face that is missing starts at -1.</summary>
+        private static FontBlob ReadFonts(string folder, string hand, string script)
         {
             int faces = PosterRules.FontFiles.Length;
-            var blob = new FontBlob { Bases = new int[faces + 1] };
+            var blob = new FontBlob { Bases = new int[faces + 2] };
             var parts = new List<byte[]>();
             int at = 0;
-            for (int i = 0; i <= faces; i++)
+            for (int i = 0; i < blob.Bases.Length; i++)
             {
-                string path = i < faces ? Path.Combine(folder, PosterRules.FontFiles[i]) : hand;
+                string path = i < faces ? Path.Combine(folder, PosterRules.FontFiles[i]) : i == faces ? hand : script;
                 if (string.IsNullOrEmpty(path))
                 {
                     blob.Bases[i] = -1;
@@ -459,7 +465,7 @@ namespace SkiResortMod.Systems
         /// <summary>A picture's work with its (still empty) buffers.</summary>
         private XWork NewPicture(string what, Input input, long geo, PanoramaAreaEdits edits, PanoramaSplit kept, int areaId, int w, int h) => new XWork
         {
-            What = what, In = input, Geo = geo, Edits = edits, Split = kept, AreaId = areaId, Views = m_Views, Fonts = Fonts(), W = w, H = h, PaintH = h,
+            What = what, In = input, Geo = geo, Edits = edits, Split = kept, AreaId = areaId, Views = m_Views, Fonts = Fonts(input), W = w, H = h, PaintH = h,
             StartFrame = UnityEngine.Time.frameCount,
             L = NewWork(), LAllocated = true,
             State = new NativeArray<PanoramaState>(1, Allocator.Persistent), Stamps = new NativeArray<long>(3, Allocator.Persistent),
@@ -872,7 +878,7 @@ namespace SkiResortMod.Systems
             ListSet s = x.Lists;
             var n = new NameWork
             {
-                Font = t.Font, FontBase0 = t.FontBase0, FontBase1 = t.FontBase1, FontBase2 = t.FontBase2, FontBase3 = t.FontBase3, Text = t.Text, Str = t.Str,
+                Font = t.Font, FontBase0 = t.FontBase0, FontBase1 = t.FontBase1, FontBase2 = t.FontBase2, FontBase3 = t.FontBase3, FontBase5 = t.FontBase5, Text = t.Text, Str = t.Str,
                 Lines = t.Lines, Marks = s.F(p.Marks), Points = s.F(p.Points), Reserved = s.F(), Ground = s.F(x.Ground),
                 TrailSlot = 0, LiftSlot = p.LiftSlot, NumSlot = p.NumSlot, W = x.W, H = x.PaintH, L = p.Style, Names = names ? 1 : 0,
                 Poly = s.F(), Recs = s.F(), Raw = s.F(), Mask = s.F(), Segs = s.F(), Pts = s.F(), Cov = s.F(), Hal = s.F(), Boxes = s.F(), Best = s.F(), Order = s.F(),
@@ -942,7 +948,7 @@ namespace SkiResortMod.Systems
                 Segs = s.F(), Pts = s.F(), Cov = s.F(), Hal = s.F(), Discs = s.F(), LiftSegs = s.F(), Placed = s.F(), Order = s.F(), Wins = s.F(),
                 Places = s.F(), Glyphs = s.F(), Rows = s.F(), RowScratch = s.F(),
                 Font = new PanoAI<byte> { A = x.Font }, FontBase0 = fonts?.Bases[0] ?? -1, FontBase1 = fonts?.Bases[1] ?? -1, FontBase2 = fonts?.Bases[2] ?? -1,
-                FontBase3 = fonts?.Bases[3] ?? -1, FontBase4 = -1,
+                FontBase3 = fonts?.Bases[3] ?? -1, FontBase4 = -1, FontBase5 = fonts?.Bases[5] ?? -1,
                 Canvas = new PanoAI<uint> { A = x.Canvas }, W = x.W, H = x.H, PaintH = paintH, L = lettering,
             };
             foreach (string text in strings)

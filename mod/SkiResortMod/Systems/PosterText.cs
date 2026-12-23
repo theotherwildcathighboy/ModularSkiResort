@@ -4,6 +4,7 @@
 // game's --fontFamily) and paints glyphs itself:
 //   - a TrueType reader: the table directory, cmap (formats 4 and 12), hmtx, loca, glyf (simple and composite glyphs), and the pair
 //     kerning of GPOS (lookup type 2, formats 1 and 2, through the 'kern' feature; extension lookups too);
+//   - a CFF reader for the game's Chinese, Japanese and Korean faces: the Type 2 charstrings (cubic curves, subroutines, one or many font dicts);
 //   - outlines flattened to line segments (quadratic curves split by their bend), then a signed-area coverage rasterizer (the
 //     accumulation method: each segment adds its area to the cells it crosses, a running sum per row gives the coverage, nonzero fill);
 //   - a halo (a distance pass over the coverage) and a blit with rotation (bilinear) into an RGBA canvas.
@@ -17,7 +18,7 @@ using Unity.Mathematics;
 namespace SkiResortMod.Systems
 {
     /// <summary>One TrueType face inside the shared font buffer: the offsets of the tables this reader uses (absolute in the buffer) and
-    /// the metrics. Ok = 0: not a TrueType outline font this reader can draw (a CFF face, a broken file).</summary>
+    /// the metrics. Ok = 0: not an outline font this reader can draw (a broken file).</summary>
     public struct FontFace
     {
         public int Ok;
@@ -25,6 +26,8 @@ namespace SkiResortMod.Systems
         public int Ascender, Descender, LineGap, CapHeight;
         /// <summary>GPOS pair lookups of the 'kern' feature (absolute offsets of lookup tables), at most four.</summary>
         public int Kern0, Kern1, Kern2, Kern3, KernCount;
+        /// <summary>A CFF face (Cff > 0): its table, its charstrings, global subroutines and font dicts, and the glyphs' font dicts (0 = one).</summary>
+        public int Cff, CharStrings, GlobalSubrs, FontDicts, FdSelect, Private, PrivateLen;
     }
 
     /// <summary>The faces of the picture: regular and bold, each with its fallback (the game's font order: Overpass, then Noto Sans).
@@ -33,6 +36,8 @@ namespace SkiResortMod.Systems
     public struct PosterFaces
     {
         public FontFace Regular, Bold, RegularFallback, BoldFallback, Hand;
+        /// <summary>One of the game's Chinese, Japanese or Korean faces (PosterRules.ScriptFont), behind every other face. One weight for all.</summary>
+        public FontFace Script;
     }
 
     public static class PosterText
@@ -83,21 +88,24 @@ namespace SkiResortMod.Systems
             return -1;
         }
 
-        /// <summary>Reads the face whose file starts at <paramref name="baseAt"/> (a TrueType file, version 0x00010000 or 'true').</summary>
+        /// <summary>Reads the face whose file starts at <paramref name="baseAt"/> (a TrueType file, version 0x00010000 or 'true', or a CFF file, 'OTTO').</summary>
         public static FontFace Open<TB>(ref TB d, int baseAt) where TB : struct, PanoramaPasses.IItems<byte>
         {
             var f = new FontFace { Base = baseAt };
             if (baseAt < 0 || baseAt + 12 > d.Count)
                 return f;
             int ver = U32(ref d, baseAt);
-            if (ver != 0x00010000 && ver != Tag('t', 'r', 'u', 'e'))
-                return f;   // 'OTTO' (CFF outlines: the CJK faces) is not read
+            bool cff = ver == Tag('O', 'T', 'T', 'O');
+            if (!cff && ver != 0x00010000 && ver != Tag('t', 'r', 'u', 'e'))
+                return f;
             int head = Table(ref d, baseAt, Tag('h', 'e', 'a', 'd')), hhea = Table(ref d, baseAt, Tag('h', 'h', 'e', 'a'));
             int maxp = Table(ref d, baseAt, Tag('m', 'a', 'x', 'p')), cmap = Table(ref d, baseAt, Tag('c', 'm', 'a', 'p'));
-            f.Glyf = Table(ref d, baseAt, Tag('g', 'l', 'y', 'f'));
-            f.Loca = Table(ref d, baseAt, Tag('l', 'o', 'c', 'a'));
+            f.Glyf = cff ? 0 : Table(ref d, baseAt, Tag('g', 'l', 'y', 'f'));
+            f.Loca = cff ? 0 : Table(ref d, baseAt, Tag('l', 'o', 'c', 'a'));
             f.Hmtx = Table(ref d, baseAt, Tag('h', 'm', 't', 'x'));
             if (head < 0 || hhea < 0 || maxp < 0 || cmap < 0 || f.Glyf < 0 || f.Loca < 0 || f.Hmtx < 0)
+                return f;
+            if (cff && !OpenCff(ref d, baseAt, ref f))
                 return f;
             f.UnitsPerEm = U16(ref d, head + 18);
             f.LocaLong = I16(ref d, head + 50) != 0 ? 1 : 0;
@@ -132,7 +140,8 @@ namespace SkiResortMod.Systems
                 return f;
             f.Cmap = best;
             f.CmapFormat = bestFmt;
-            ReadKern(ref d, baseAt, ref f);
+            if (!cff)
+                ReadKern(ref d, baseAt, ref f);   // the CFF faces kern only text set with their proportional widths
             f.Ok = 1;
             return f;
         }
@@ -496,6 +505,11 @@ namespace SkiResortMod.Systems
         public static void Outline<TB, TF>(ref TB d, in FontFace f, int glyph, Xform x, ref TF segs, ref TF pts)
             where TB : struct, PanoramaPasses.IItems<byte> where TF : struct, PanoramaPasses.IFloats
         {
+            if (f.Cff > 0)
+            {
+                CffOutline(ref d, f, glyph, x, ref segs, ref pts);
+                return;
+            }
             int g = GlyphStart(ref d, f, glyph, out _);
             if (g < 0 || g + 10 > d.Count)
                 return;
@@ -662,6 +676,323 @@ namespace SkiResortMod.Systems
                 Seg(ref segs, cur, start);
         }
 
+        // ---- CFF outlines -----------------------------------------------------------------------------------------------------------------
+
+        private const int OpFontDicts = 1236, OpFdSelect = 1237, OpCharStrings = 17, OpPrivate = 18, OpSubrs = 19;
+        /// <summary>The charstring's operand stack and its subroutine levels, as the format limits them.</summary>
+        private const int CffStack = 48, CffCalls = 10;
+
+        /// <summary>Entry <paramref name="i"/> of an INDEX: its first byte, its end in <paramref name="end"/>; -1 when there is none. With
+        /// <paramref name="i"/> = the entry count, <paramref name="end"/> is unused and the result is the byte after the INDEX.</summary>
+        private static int IndexAt<TB>(ref TB d, int index, int i, out int end) where TB : struct, PanoramaPasses.IItems<byte>
+        {
+            end = 0;
+            int n = U16(ref d, index);
+            if (n == 0)
+                return i == 0 ? index + 2 : -1;
+            if (i < 0 || i > n)
+                return -1;
+            int size = d.Get(index + 2), data = index + 2 + (n + 1) * size;
+            int a = 0, b = 0;
+            for (int k = 0; k < size; k++)
+            {
+                a = (a << 8) | d.Get(index + 3 + i * size + k);
+                if (i < n)
+                    b = (b << 8) | d.Get(index + 3 + (i + 1) * size + k);
+            }
+            end = data + b;
+            return data + a;
+        }
+
+        /// <summary>The last two operands of operator <paramref name="op"/> (12 x: 1200 + x) in a DICT; false when it is not there.</summary>
+        private static bool DictFind<TB>(ref TB d, int at, int end, int op, out int first, out int last) where TB : struct, PanoramaPasses.IItems<byte>
+        {
+            first = last = 0;
+            while (at < end)
+            {
+                int b = d.Get(at++), v = 0;
+                if (b <= 21)
+                {
+                    if (b == 12)
+                        b = 1200 + d.Get(at++);
+                    if (b == op)
+                        return true;
+                    first = last = 0;
+                    continue;
+                }
+                if (b == 28)
+                {
+                    v = I16(ref d, at);
+                    at += 2;
+                }
+                else if (b == 29)
+                {
+                    v = U32(ref d, at);
+                    at += 4;
+                }
+                else if (b == 30)
+                {
+                    while (at < end && (d.Get(at) & 15) != 15)
+                        at++;   // a real number: no operator read here has one
+                    at++;
+                }
+                else if (b <= 246)
+                    v = b - 139;
+                else if (b <= 250)
+                    v = (b - 247) * 256 + d.Get(at++) + 108;
+                else
+                    v = -(b - 251) * 256 - d.Get(at++) - 108;
+                first = last;
+                last = v;
+            }
+            return false;
+        }
+
+        private static bool OpenCff<TB>(ref TB d, int baseAt, ref FontFace f) where TB : struct, PanoramaPasses.IItems<byte>
+        {
+            int cff = Table(ref d, baseAt, Tag('C', 'F', 'F', ' '));
+            if (cff < 0)
+                return false;
+            int names = cff + d.Get(cff + 2);
+            int tops = IndexAt(ref d, names, U16(ref d, names), out _);
+            int top = IndexAt(ref d, tops, 0, out int topEnd);
+            int strings = IndexAt(ref d, tops, U16(ref d, tops), out _);
+            f.GlobalSubrs = IndexAt(ref d, strings, U16(ref d, strings), out _);
+            if (!DictFind(ref d, top, topEnd, OpCharStrings, out _, out int chars))
+                return false;
+            f.CharStrings = cff + chars;
+            if (DictFind(ref d, top, topEnd, OpFontDicts, out _, out int dicts) && DictFind(ref d, top, topEnd, OpFdSelect, out _, out int select))
+            {
+                f.FontDicts = cff + dicts;
+                f.FdSelect = cff + select;
+            }
+            else if (DictFind(ref d, top, topEnd, OpPrivate, out int len, out int at))
+            {
+                f.Private = cff + at;
+                f.PrivateLen = len;
+            }
+            f.Cff = cff;
+            return true;
+        }
+
+        /// <summary>The local subroutines of a glyph's font dict, 0 when it has none.</summary>
+        private static int LocalSubrs<TB>(ref TB d, in FontFace f, int glyph) where TB : struct, PanoramaPasses.IItems<byte>
+        {
+            int priv = f.Private, len = f.PrivateLen;
+            if (f.FdSelect > 0)
+            {
+                int fd = 0, s = f.FdSelect;
+                if (d.Get(s) == 0)
+                    fd = d.Get(s + 1 + glyph);
+                else
+                {
+                    int lo = 0, hi = U16(ref d, s + 1) - 1;
+                    while (lo < hi)
+                    {
+                        int m = (lo + hi + 1) >> 1;
+                        if (U16(ref d, s + 3 + 3 * m) <= glyph)
+                            lo = m;
+                        else
+                            hi = m - 1;
+                    }
+                    fd = d.Get(s + 5 + 3 * lo);
+                }
+                int dict = IndexAt(ref d, f.FontDicts, fd, out int dictEnd);
+                if (dict < 0 || !DictFind(ref d, dict, dictEnd, OpPrivate, out len, out priv))
+                    return 0;
+                priv += f.Cff;
+            }
+            return priv > 0 && DictFind(ref d, priv, priv + len, OpSubrs, out _, out int subrs) ? priv + subrs : 0;
+        }
+
+        private static void Cubic<TF>(ref TF segs, float2 p0, float2 c0, float2 c1, float2 p1) where TF : struct, PanoramaPasses.IFloats
+        {
+            float dd = math.max(math.length(p0 - 2f * c0 + c1), math.length(c0 - 2f * c1 + p1));
+            int n = math.clamp((int)math.ceil(math.sqrt(0.75f * dd / CurveTolPx)), 1, 24);
+            float2 prev = p0;
+            for (int i = 1; i <= n; i++)
+            {
+                float t = i / (float)n, u = 1f - t;
+                float2 q = u * u * u * p0 + 3f * u * u * t * c0 + 3f * u * t * t * c1 + t * t * t * p1;
+                Seg(ref segs, q, prev);   // CFF contours turn the other way than TrueType ones: both fill with one sign
+                prev = q;
+            }
+        }
+
+        private static void LineBy<TF>(ref TF segs, Xform x, ref float2 cur, float2 by) where TF : struct, PanoramaPasses.IFloats
+        {
+            float2 to = cur + by;
+            Seg(ref segs, x.Apply(to), x.Apply(cur));
+            cur = to;
+        }
+
+        private static void CurveBy<TF>(ref TF segs, Xform x, ref float2 cur, float2 a, float2 b, float2 c) where TF : struct, PanoramaPasses.IFloats
+        {
+            float2 c0 = cur + a, c1 = c0 + b, to = c1 + c;
+            Cubic(ref segs, x.Apply(cur), x.Apply(c0), x.Apply(c1), x.Apply(to));
+            cur = to;
+        }
+
+        private static float2 Pair<TF>(ref TF st, int i) where TF : struct, PanoramaPasses.IFloats => new float2(st.Get(i), st.Get(i + 1));
+
+        /// <summary>A CFF glyph as segments: its Type 2 charstring run once. <paramref name="st"/> holds the operands, then a position and an end per
+        /// subroutine level (from the file's start: exact as floats).</summary>
+        private static void CffOutline<TB, TF>(ref TB d, in FontFace f, int glyph, Xform x, ref TF segs, ref TF st)
+            where TB : struct, PanoramaPasses.IItems<byte> where TF : struct, PanoramaPasses.IFloats
+        {
+            if (glyph < 0 || glyph >= U16(ref d, f.CharStrings))
+                return;
+            int at = IndexAt(ref d, f.CharStrings, glyph, out int end), local = LocalSubrs(ref d, f, glyph);
+            if (at < 0 || end > d.Count)
+                return;
+            st.Resize(CffStack + 2 * CffCalls);
+            int sp = 0, calls = 0, stems = 0;
+            float2 cur = default, start = default;
+            for (int guard = 0; guard < 65536; guard++)
+            {
+                if (at >= end)
+                {
+                    if (calls == 0)
+                        break;
+                    calls--;
+                    at = f.Base + (int)st.Get(CffStack + 2 * calls);
+                    end = f.Base + (int)st.Get(CffStack + 2 * calls + 1);
+                    continue;
+                }
+                int op = d.Get(at++);
+                if (op >= 32 || op == 28)
+                {
+                    float v;
+                    if (op == 28)
+                    {
+                        v = I16(ref d, at);
+                        at += 2;
+                    }
+                    else if (op <= 246)
+                        v = op - 139;
+                    else if (op <= 250)
+                        v = (op - 247) * 256 + d.Get(at++) + 108;
+                    else if (op <= 254)
+                        v = -(op - 251) * 256 - d.Get(at++) - 108;
+                    else
+                    {
+                        v = U32(ref d, at) / 65536f;
+                        at += 4;
+                    }
+                    if (sp < CffStack)
+                        st.Set(sp++, v);
+                    continue;
+                }
+                if (op == 10 || op == 29)   // a subroutine, local or global: the stack stays
+                {
+                    int subrs = op == 10 ? local : f.GlobalSubrs;
+                    if (sp == 0 || subrs <= 0 || calls >= CffCalls)
+                        return;
+                    int n = U16(ref d, subrs), i = (int)st.Get(--sp) + (n < 1240 ? 107 : n < 33900 ? 1131 : 32768);
+                    if (i < 0 || i >= n)
+                        return;
+                    st.Set(CffStack + 2 * calls, at - f.Base);
+                    st.Set(CffStack + 2 * calls + 1, end - f.Base);
+                    calls++;
+                    at = IndexAt(ref d, subrs, i, out end);
+                    continue;
+                }
+                if (op == 11)
+                {
+                    at = end;
+                    continue;
+                }
+                if (op == 14)
+                    break;
+                int k = 0;
+                switch (op)
+                {
+                    case 1: case 3: case 18: case 23:   // hints: only their number counts
+                        stems += sp / 2;
+                        break;
+                    case 19: case 20:
+                        stems += sp / 2;
+                        at += (stems + 7) / 8;
+                        break;
+                    case 21: case 22: case 4:   // a move closes the contour and goes on from its last point; a width may stand before its operands
+                        Seg(ref segs, x.Apply(start), x.Apply(cur));
+                        if (op == 21 && sp >= 2)
+                            cur += Pair(ref st, sp - 2);
+                        else if (op != 21 && sp >= 1)
+                            cur += op == 22 ? new float2(st.Get(sp - 1), 0f) : new float2(0f, st.Get(sp - 1));
+                        start = cur;
+                        break;
+                    case 5:
+                    case 25:
+                        for (int stop = op == 25 ? sp - 6 : sp; k + 2 <= stop; k += 2)
+                            LineBy(ref segs, x, ref cur, Pair(ref st, k));
+                        if (op == 25 && k + 6 <= sp)
+                            CurveBy(ref segs, x, ref cur, Pair(ref st, k), Pair(ref st, k + 2), Pair(ref st, k + 4));
+                        break;
+                    case 6:
+                    case 7:
+                        for (bool flat = op == 6; k < sp; k++, flat = !flat)
+                            LineBy(ref segs, x, ref cur, flat ? new float2(st.Get(k), 0f) : new float2(0f, st.Get(k)));
+                        break;
+                    case 8:
+                    case 24:
+                        for (; k + 6 <= sp; k += 6)
+                            CurveBy(ref segs, x, ref cur, Pair(ref st, k), Pair(ref st, k + 2), Pair(ref st, k + 4));
+                        if (op == 24 && k + 2 <= sp)
+                            LineBy(ref segs, x, ref cur, Pair(ref st, k));
+                        break;
+                    case 26:
+                    case 27:
+                        float side = (sp & 1) != 0 ? st.Get(k++) : 0f;
+                        for (; k + 4 <= sp; k += 4, side = 0f)
+                            CurveBy(ref segs, x, ref cur, op == 26 ? new float2(side, st.Get(k)) : new float2(st.Get(k), side), Pair(ref st, k + 1),
+                                op == 26 ? new float2(0f, st.Get(k + 3)) : new float2(st.Get(k + 3), 0f));
+                        break;
+                    case 30:
+                    case 31:
+                        for (bool flat = op == 31; k + 4 <= sp; k += 4, flat = !flat)
+                        {
+                            float last = sp - k == 5 ? st.Get(k + 4) : 0f;
+                            CurveBy(ref segs, x, ref cur, flat ? new float2(st.Get(k), 0f) : new float2(0f, st.Get(k)), Pair(ref st, k + 1),
+                                flat ? new float2(last, st.Get(k + 3)) : new float2(st.Get(k + 3), last));
+                        }
+                        break;
+                    case 12:
+                        Flex(ref segs, ref st, d.Get(at++), sp, x, ref cur);
+                        break;
+                }
+                sp = 0;
+            }
+            Seg(ref segs, x.Apply(start), x.Apply(cur));
+        }
+
+        /// <summary>The four flex operators: two curves. Every other two-byte operator is arithmetic that fonts no longer use.</summary>
+        private static void Flex<TF>(ref TF segs, ref TF st, int op, int sp, Xform x, ref float2 cur) where TF : struct, PanoramaPasses.IFloats
+        {
+            if (op == 35 && sp >= 12)
+            {
+                CurveBy(ref segs, x, ref cur, Pair(ref st, 0), Pair(ref st, 2), Pair(ref st, 4));
+                CurveBy(ref segs, x, ref cur, Pair(ref st, 6), Pair(ref st, 8), Pair(ref st, 10));
+            }
+            else if (op == 34 && sp >= 7)
+            {
+                CurveBy(ref segs, x, ref cur, new float2(st.Get(0), 0f), Pair(ref st, 1), new float2(st.Get(3), 0f));
+                CurveBy(ref segs, x, ref cur, new float2(st.Get(4), 0f), new float2(st.Get(5), -st.Get(2)), new float2(st.Get(6), 0f));
+            }
+            else if (op == 36 && sp >= 9)
+            {
+                float2 a = Pair(ref st, 0), b = Pair(ref st, 2), e = Pair(ref st, 6);
+                CurveBy(ref segs, x, ref cur, a, b, new float2(st.Get(4), 0f));
+                CurveBy(ref segs, x, ref cur, new float2(st.Get(5), 0f), e, new float2(st.Get(8), -(a.y + b.y + e.y)));
+            }
+            else if (op == 37 && sp >= 11)
+            {
+                float2 sum = Pair(ref st, 0) + Pair(ref st, 2) + Pair(ref st, 4) + Pair(ref st, 6) + Pair(ref st, 8);
+                CurveBy(ref segs, x, ref cur, Pair(ref st, 0), Pair(ref st, 2), Pair(ref st, 4));
+                CurveBy(ref segs, x, ref cur, Pair(ref st, 6), Pair(ref st, 8), math.abs(sum.x) > math.abs(sum.y) ? new float2(st.Get(10), -sum.y) : new float2(-sum.x, st.Get(10)));
+            }
+        }
+
         // ---- runs of text -----------------------------------------------------------------------------------------------------------------
 
         private static FontFace Primary(in PosterFaces fs, int weight) =>
@@ -670,7 +1001,7 @@ namespace SkiResortMod.Systems
         private static FontFace Fallback(in PosterFaces fs, int weight) =>
             weight == WeightBold || weight == WeightHand ? fs.BoldFallback : fs.RegularFallback;
 
-        /// <summary>The face and glyph that draw a code point: the primary face, else its fallback; NoGlyph when neither has it.</summary>
+        /// <summary>The face and glyph that draw a code point: the primary face, else its fallback, else the script face; NoGlyph when none has it.</summary>
         public static int Resolve<TB>(ref TB d, in PosterFaces fs, int weight, int cp, out FontFace face) where TB : struct, PanoramaPasses.IItems<byte>
         {
             face = Primary(fs, weight);
@@ -678,6 +1009,10 @@ namespace SkiResortMod.Systems
             if (g > 0)
                 return g;
             face = Fallback(fs, weight);
+            g = GlyphOf(ref d, face, cp);
+            if (g > 0)
+                return g;
+            face = fs.Script;
             g = GlyphOf(ref d, face, cp);
             if (g > 0)
                 return g;

@@ -297,7 +297,7 @@ namespace SkiResortMod.Systems
                 m_XStep = XStep.Front;
                 return;
             }
-            var all = new XWork { What = "sheet", W = sheet.Size.W, H = sheet.Size.H, PaintH = sheet.Size.PaintH, Fonts = Fonts(), Labels = sheet.Order.Labels, StartFrame = m_XStartFrame };
+            var all = new XWork { What = "sheet", W = sheet.Size.W, H = sheet.Size.H, PaintH = sheet.Size.PaintH, Fonts = Fonts(m_XInput), Labels = sheet.Order.Labels, StartFrame = m_XStartFrame };
             all.Managed = new NativeArray<int>(XJobCount, Allocator.Persistent);
             all.Direct = x.Direct;
             all.Refusal = x.Refusal;
@@ -317,7 +317,7 @@ namespace SkiResortMod.Systems
                 bool folder = e is IOException || e is UnauthorizedAccessException || e is System.Security.SecurityException;
                 FailExport(folder ? $"the picture could not be written to {Mod.ScrubUserPath(s.Order.OutFolder)} ({e.GetType().Name}: {e.Message})"
                     : e != null ? $"the sheet failed in {s_XStageNames[math.clamp(x.FailStage, 0, XStageCount - 1)]} ({e.GetType().Name}: {e.Message})"
-                    : x.FontsFailed ? "the game's fonts did not open as TrueType faces" : "the sheet's thread stopped before the file was written", folder ? ExportFailFolder : ExportFailOther);
+                    : x.FontsFailed ? "the game's fonts did not open" : "the sheet's thread stopped before the file was written", folder ? ExportFailFolder : ExportFailOther);
                 return;
             }
             ExportFile = Path.GetFileName(s.Path);

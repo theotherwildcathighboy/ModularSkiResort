@@ -18,7 +18,7 @@ namespace SkiResortMod.Systems
     {
         // ---- in -----------------------------------------------------------------------------------------------------------------------
         public TB Font;
-        public int FontBase0, FontBase1, FontBase2, FontBase3;
+        public int FontBase0, FontBase1, FontBase2, FontBase3, FontBase5;
         /// <summary>Code points, and (first, count) per string slot.</summary>
         public TI Text, Str;
         /// <summary>The painting's overlay (PanoramaPasses.Overlay with Print 1: map units with fractions, points outside the picture kept).</summary>
@@ -1326,13 +1326,29 @@ namespace SkiResortMod.Systems
             Segs.Add(b.y);
         }
 
+        /// <summary>A text whose letters no face has is left out: its trail keeps the number. A symbol or two that is missing leaves the rest.</summary>
+        private void DropUnreadable()
+        {
+            for (int slot = 0; slot * 2 + 1 < Str.Count; slot++)
+            {
+                int n = Count(slot);
+                if (n == 0)
+                    continue;
+                PosterText.Measure(ref Font, m_F, PosterText.WeightBold, ref Text, First(slot), n, 10f, 0f, out int missing);
+                if (missing * 4 > n)
+                    Str.Set(slot * 2 + 1, 0);
+            }
+        }
+
         public void Run()
         {
             m_F = new PosterFaces
             {
                 Regular = PosterText.Open(ref Font, FontBase0), Bold = PosterText.Open(ref Font, FontBase1), RegularFallback = PosterText.Open(ref Font, FontBase2),
                 BoldFallback = PosterText.Open(ref Font, FontBase3), Hand = PosterText.Open(ref Font, -1),
+                Script = PosterText.Open(ref Font, FontBase5),
             };
+            DropUnreadable();
             OutBoxes.Clear();
             OutNames.Clear();
             Boxes.Clear();

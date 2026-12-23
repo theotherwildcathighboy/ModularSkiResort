@@ -456,6 +456,18 @@ namespace SkiResortMod.Systems
                         m_Heights[p.z] = text(p.z);
             }
 
+            /// <summary>Every text of the picture (the choice of the fonts).</summary>
+            public IEnumerable<string> Names()
+            {
+                yield return AreaName;
+                foreach (string s in TrailNames)
+                    yield return s;
+                foreach (string s in LiftNames)
+                    yield return s;
+                foreach (PrintScene.Base b in Bases)
+                    yield return b.Name;
+            }
+
             /// <summary>What the printed names add to the painting's input (HashOf).</summary>
             public long NamesHash()
             {

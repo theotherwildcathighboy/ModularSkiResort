@@ -30,6 +30,8 @@ namespace SkiResortMod.Systems
         public int FontBase0, FontBase1, FontBase2, FontBase3;
         /// <summary>where the bundled hand face starts in Font (-1: the mod ships none, option C).</summary>
         public int FontBase4;
+        /// <summary>The Chinese, Japanese or Korean face (PosterRules.ScriptFont), -1: none is needed.</summary>
+        public int FontBase5;
         /// <summary>All strings as code points; Str holds (first, count) per slot.</summary>
         public TI Text, Str;
         /// <summary>PosterRules commands (Stride floats each), drawn after the names.</summary>
@@ -206,6 +208,7 @@ namespace SkiResortMod.Systems
                 RegularFallback = PosterText.Open(ref Font, FontBase2),
                 BoldFallback = PosterText.Open(ref Font, FontBase3),
                 Hand = PosterText.Open(ref Font, FontBase4),
+                Script = PosterText.Open(ref Font, FontBase5),
             };
         }
 

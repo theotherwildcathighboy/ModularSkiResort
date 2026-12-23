@@ -250,6 +250,12 @@ namespace PanoramaBatch
                         Poster.Lengthen(scene, want);   // a made-up long list: the longest trails cut in two
                         tag += want;
                     }
+                    if (Array.IndexOf(args, "--japanese") >= 0)
+                    {
+                        Poster.ScriptFile = PosterRules.ScriptFont("ja-JP", new string[0]);
+                        Poster.Japanese(scene);
+                        tag += "-ja";
+                    }
                     if (s_HarnessDir != null)
                         Poster.Harness(scene, tag.Replace("fixture-", ""), s_HarnessDir, Check, Info);
                     else

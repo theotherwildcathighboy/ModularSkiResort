@@ -148,7 +148,7 @@ namespace PanoramaBatch
             return new PosterWork<HItems<byte>, HItems<int>, HFloats, HItems<uint>>
             {
                 Places = HFloats.New(), Glyphs = glyphs, Rows = HFloats.New(), RowScratch = HFloats.New(),
-                Font = font, FontBase0 = bases[0], FontBase1 = bases[1], FontBase2 = bases[2], FontBase3 = bases[3], FontBase4 = -1,
+                Font = font, FontBase0 = bases[0], FontBase1 = bases[1], FontBase2 = bases[2], FontBase3 = bases[3], FontBase4 = -1, FontBase5 = bases[5],
                 Text = text, Str = str, Cmd = List(cmd), Marks = HFloats.New(), Reserved = List(reserved), Lines = HFloats.New(), Spots = HFloats.New(),
                 Segs = HFloats.New(), Pts = HFloats.New(), Cov = HFloats.New(), Hal = HFloats.New(), Discs = HFloats.New(), LiftSegs = HFloats.New(),
                 Placed = HFloats.New(), Order = HFloats.New(), Wins = HFloats.New(), Canvas = canvas, Out = HItems<int>.New(), W = w, H = h, PaintH = paintH, L = lt,
