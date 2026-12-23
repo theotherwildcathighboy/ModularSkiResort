@@ -8,7 +8,7 @@
 //   GM-6 pose and local forward axis
 //   GM-7 path lookup
 //   GM-8 hand-drawn shapes: rectangle, bend, neck, branch, bulge
-//   GM-9 degenerate rings: never a wild path
+//   GM-9 degenerate rings: never a wild path; GM-16 the start waits for the last guests on skis, bounded, never back in
 //   GM-14 the shed snowcats' window; GM-15 each trail's own grooming window; GM-10 work window (T248): dusk to dawn, dawn removal after a short drive, short-track rest; GM-12 an unknown night run, a sweep out; GM-13 a load before the areas are read
 //   (GM-6 also pins GroomerCenterline.GroomerHalfM to half the footprint; the lift keep-off itself is TrailBatch TB-G5..G8)
 // Oracles are literal hand values (the comments show the arithmetic) and geometric facts of the shape under test.
@@ -39,6 +39,7 @@ namespace ResortBatch
             HandDrawn();
             Degenerate();
             WorkWindow();
+            GuestsFirst();
             // GM-14: 17:00 or 22:30 to 8:00; a game hour is 182.04 s (2,730 and 1,729 s)
             double day = SnowcatWindow.StartOf(false), late = SnowcatWindow.StartOf(true);
             C(day == 5.0 && late == 10.5 && Math.Abs(SnowcatWindow.LengthS(day) - 2730.6f) < 1f && Math.Abs(SnowcatWindow.LengthS(late) - 1729.4f) < 1f &&
@@ -628,6 +629,57 @@ namespace ResortBatch
         {
             GroomerPath p = GroomerCenterline.Build(ring, out GroomerPathFail fail);
             C(p == null && fail == expected, "GM-9 " + name, $"path {(p == null ? "null" : "built")}, reason {fail}, expected {expected}");
+        }
+
+        // ---- GM-16 --------------------------------------------------------------------------------------------------------------------
+
+        /// <summary>One evening by the minute, as Reconcile runs it: the hours machines come out and go in. Lifts close at
+        /// <paramref name="close"/> (22:00 with the night run), dark from 16:00 to 7:30.</summary>
+        private static List<double> Evening(double close, bool night, Func<double, bool> skis)
+        {
+            var flips = new List<double>();
+            bool isOut = false;
+            for (int m = 15 * 60; m < 32 * 60; m++)
+            {
+                double hour = m / 60.0 % 24.0;
+                bool window = G.WorkNow(hour >= 16.0 || hour < 7.5, DarkSignalRules.LiftSession(night, false, hour, G.ParkLeadHours, G.SweepLagHours, close), false);
+                bool waits = DarkSignalRules.LiftSession(night, false, hour, G.ParkLeadHours, G.GuestWaitHours, close) && skis(m / 60.0);
+                bool work = G.StartOrStay(window, isOut, waits);
+                if (work != isOut)
+                    flips.Add(m / 60.0);
+                isOut = work;
+            }
+            return flips;
+        }
+
+        private static void GuestsFirst()
+        {
+            const string W = "GM-16";
+            bool At(List<double> f, double hour) => f.Count >= 1 && Math.Abs(f[0] - hour) < 0.02;
+            C(At(Evening(16.2, false, h => false), 16.7), W, "nobody skis: out half an hour after the close, as before");
+            C(At(Evening(16.2, false, h => h < 17.6), 17.6), W, "guests ski until 17:36: out then");
+            List<double> late = Evening(16.2, false, h => h < 17.0 || h > 17.5 && h < 18.4);
+            C(At(late, 17.0) && late.Count == 2 && Math.Abs(late[1] - 31.5) < 0.02, W, $"a later skier sends nobody home: {string.Join(", ", late)}");
+            C(At(Evening(16.2, false, h => true), 18.45), W, "a skier who never ends: out 2:15 h after the close");
+            C(At(Evening(16.2, true, h => false), 22.5) && At(Evening(16.2, true, h => h < 21.0), 22.5), W, "lit trails until 22:00: the lift hours hold the machines until 22:30");
+            C(At(Evening(16.2, true, h => h < 23.2), 23.2) && At(Evening(16.2, true, h => true), 24.0), W, "after a night run they wait until midnight at most");
+            C(!G.StartOrStay(false, true, false) && G.StartOrStay(true, true, true) && !G.StartOrStay(true, false, true), W, "the window ends the work, a skier does not");
+            // the sheds: hours since noon; 16:12 + 2:15 - 0:09 = 18:18, 22:00 + 2:06 = 0:06
+            C(SnowcatWindow.MayWait(6.29, false, 16.2) && !SnowcatWindow.MayWait(6.31, false, 16.2) && SnowcatWindow.MayWait(12.09, true, 16.2) && !SnowcatWindow.MayWait(12.11, true, 16.2), W,
+              "a shed's drives wait until 2:06 h after the close");
+            C(SnowcatWindow.LengthS(6.3) > 2400f && Math.Abs(6.3 + SnowcatWindow.LengthS(6.3) / 182.0444 - 20.0) < 0.001, W, "the latest start still ends at 8:00");
+
+            string Src(string f) => System.IO.File.ReadAllText(System.IO.Path.Combine(DaylightTests.Dir, f)).Replace("\r\n", "\n");
+            string main = Src("SkiGroomerSystem.cs"), shed = Src("SkiGroomerSystem.Shed.cs"), snow = Src("TrailSnowSystem.cs") + Src("TrailSnowRules.cs") + Src("SkiOperationsSystem.cs");
+            C(main.Contains("bool isOut = m_HaveWork && m_LastWork;") && main.Contains("GroomerRules.StartOrStay(window, isOut, window && !isOut && StartWaits());"), W,
+              "the riders are asked only while a start is pending");
+            C(main.Contains("m_Dark.LiftHoursNow(GroomerRules.ParkLeadHours, GroomerRules.GuestWaitHours) && (DrivesPending() || GuestSkiing(Entity.Null));"), W, "the wait has an end");
+            C(main.Contains("return m_Riders != null && m_Riders.AnyGuestSkiing(gate);"), W, "no riders, no wait");
+            int wait = shed.IndexOf("n.GuestsWait = SnowcatWindow.MayWait(x, open, m_Daylight.DayClose) && GuestSkiing(n.Gate);", StringComparison.Ordinal);
+            C(wait > shed.IndexOf("if (x < start - SnowcatWindow.LeadHours)", StringComparison.Ordinal) && wait < shed.IndexOf("start = Math.Max(start, x);", StringComparison.Ordinal) && wait > 0, W,
+              "a shed waits before its drives are made, so they are made for the time that is left");
+            C(shed.Contains("(m_Dark.SweepOutNow || GuestSkiing(n.Gate))") && shed.Contains("(n.GuestsWait || n.Stage != NightStage.Hour)"), W, "and the last look before the first machine");
+            C(!snow.Contains("SkiGroomerSystem") && !snow.Contains("GuestWaitHours"), W, "the snow is groomed by the plan and the clock, not by the machines");
         }
 
         // ---- GM-10 --------------------------------------------------------------------------------------------------------------------

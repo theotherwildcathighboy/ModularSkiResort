@@ -136,6 +136,7 @@ namespace ResortBatch
         {
             "TryClosingFrame", "CloseHourOf", "InClaimWindow", "AreaStateOf", "MorningTilt", "TiltScale", "TiltWindowEnd", "InLiftHours", "GroomTonight", "LiftSession",
             "SessionBeforeAreasRead", "PullDeadline", "SnowcatWindow.StartOf", "SnowcatWindow.Evening",
+            "SnowcatWindow.MayWait",
         };
 
         private static void Sources()

@@ -512,6 +512,12 @@ namespace LiftBatch
             check(Order(closing, "TryNightRunKnown(lift.Sign, out bool night)", "return null;", "SkiDayRules.TryClosingFrame(now, m_Time.normalizedTime, night, out uint closing, DaylightSystem.DayClose)") &&
                   Body(day, "private uint LiftDeadlineAt(").Contains("SkiLiftDayRules.LiftDeadline(deadline, closing.Value)"), W, "the closing is the area's, and unknown is no closing");
             check(!Regex.IsMatch(down, @"AddComponentData|SkiCustodyVehicle\("), W, "the ride down saves nothing of its own");
+            Match wait = Regex.Match(Read("GroomerRules.cs"), @"GuestWaitHours = ([\d.]+);");
+            double over = wait.Success ? double.Parse(wait.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture) - SkiPaceRules.LastRunDownFrames / (SkiPaceRules.FramesPerDay / 24.0) : -1.0;
+            check(over > 0.0 && over <= 0.5, W, $"the snowcats wait for the latest last run and little longer: {over:F2} h");
+            string skiing = Body(Read("SkiRiderSystem.Carriers.cs"), "internal bool AnyGuestSkiing(");
+            check(Order(skiing, "if (!m_InGame || m_Disabled)", "return false;", "in m_OnCarrier)", "!kv.Value.Walk && StillOnCarrier(kv.Key)", "return true;"), W,
+                  "the snowcats wait for guests on skis, not for boot walkers, and not with the riders off");
         }
     }
 }
