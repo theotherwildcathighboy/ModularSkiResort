@@ -51,7 +51,7 @@ A main-thread read or write of `Transform` would wait for every vehicle job in t
 - `ObjectGeometryData` gives the solid part of a prefab, once a load. Decals and markers have the flag `WalkThrough` and are left out.
 - Parked vehicles are left out.
 - A machine without a shed gets the same clearance. `ClearTrack` leads its path around the things (`SnowcatLane.Around`) before it comes
-  out, one track after another. It turns on the spot at both ends, so the ends move in until there is room for that.
+  out, one track after another, on a worker. It turns on the spot at both ends, so the ends move in until there is room for that.
 
 ## Culling
 

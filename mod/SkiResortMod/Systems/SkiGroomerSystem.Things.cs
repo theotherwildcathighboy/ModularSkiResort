@@ -8,6 +8,8 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Runtime.ExceptionServices;
+using System.Threading.Tasks;
 using Colossal.Collections;
 using Colossal.Mathematics;
 using Game.Common;
@@ -201,12 +203,13 @@ namespace SkiResortMod.Systems
 
         /// <summary>The track (without a shed) whose way is being cleared.</summary>
         private Track m_Clearing;
+        private GroomerPath m_ClearPath;                     // the path the squares were read for
+        private Task<(GroomerPath Path, int Narrow)> m_ClearTask;
         private readonly List<int2> m_ClearTiles = new List<int2>();
         private readonly List<float3> m_ClearMarks = new List<float3>();
         private readonly HashSet<Entity> m_ClearSeen = new HashSet<Entity>();
         private readonly List<SnowcatBox> m_ClearBoxes = new List<SnowcatBox>();
         private bool m_ClearBuildings;
-        private static readonly List<GroomerCenterline.LiftPiece> s_NoLifts = new List<GroomerCenterline.LiftPiece>();
         private int m_TracksLed, m_TracksNarrow, m_TracksCleared;
         private double m_ClearMostMs;
 
@@ -238,7 +241,7 @@ namespace SkiResortMod.Systems
         private void ForgetThings()
         {
             m_ThingShapes.Clear();
-            m_Clearing = null;
+            StopClearing();
             m_OwnEvening = false;
             m_OwnWaited = 0;
             m_TracksLed = m_TracksNarrow = m_TracksCleared = 0;
@@ -268,7 +271,15 @@ namespace SkiResortMod.Systems
             DropOwn();
             foreach (Track t in m_Tracks)
                 t.Cleared = false;
+            StopClearing();
+        }
+
+        /// <summary>A worker that still runs works on its own lists: its answer is dropped.</summary>
+        private void StopClearing()
+        {
             m_Clearing = null;
+            m_ClearPath = null;
+            m_ClearTask = null;
         }
 
         // ---- the never-saved props --------------------------------------------------------------------------------------------------
@@ -468,17 +479,23 @@ namespace SkiResortMod.Systems
 
         // ---- the machines without a shed --------------------------------------------------------------------------------------------
 
-        /// <summary>One small step for the track that is to get its machine next: its squares, then its new path. True when it is ready.</summary>
-        private bool ClearTrack(Track track, double timeS)
+        /// <summary>One small step for the track that is to get its machine next: its squares, then its new path on a worker (3 km among
+        /// 3,000 things take 13 ms in the host).</summary>
+        private void ClearTrack(Track track, double timeS)
         {
             if (track.Cleared || track.BasePath == null)
-                return true;
+            {
+                StopClearing();
+                return;
+            }
             long t0 = Stopwatch.GetTimestamp();
             if (!OwnReady(timeS, t0))
-                return false;
-            if (m_Clearing != track)
+                return;
+            if (m_Clearing != track || m_ClearPath != track.BasePath)
             {
                 m_Clearing = track;
+                m_ClearPath = track.BasePath;
+                m_ClearTask = null;
                 m_ClearMarks.Clear();
                 m_ClearTiles.Clear();
                 m_ClearSeen.Clear();
@@ -497,7 +514,7 @@ namespace SkiResortMod.Systems
                             if (!m_ClearTiles.Contains(new int2(x, y)))
                                 m_ClearTiles.Add(new int2(x, y));
                 }
-                return false;
+                return;
             }
             if (m_ClearTiles.Count > 0)
             {
@@ -511,29 +528,24 @@ namespace SkiResortMod.Systems
                 }
                 m_ClearBuildings = !m_ClearBuildings;
                 m_ClearMostMs = Math.Max(m_ClearMostMs, SkiFrameCost.Ms(t0));
-                return false;
+                return;
             }
-            float2 min = float.MaxValue, max = float.MinValue;
-            foreach (float3 m in m_ClearMarks)
+            if (m_ClearTask == null)
             {
-                min = math.min(min, m.xy - m.z);
-                max = math.max(max, m.xy + m.z);
+                StartClear(track);
+                m_ClearMostMs = Math.Max(m_ClearMostMs, SkiFrameCost.Ms(t0));
+                return;
             }
-            var space = new SnowcatSpace();
-            foreach (SnowcatBox b in m_ClearBoxes)
-                space.Add(b);
-            foreach (SnowcatBox b in m_OwnBoxes)
-                if (math.all(b.Center > min) && math.all(b.Center < max))
-                    space.Add(b);
-            foreach (SnowcatPipe pipe in m_OwnPipes)
-                for (int side = -1; side <= 1; side += 2)
-                    space.Add(pipe.Wall(side));
-            // a cat track under a lift is the player's own layout (AvoidLines)
-            GroomerPath path = SnowcatLane.Around(track.BasePath, space, track.IsTrail ? m_LiftPieces : s_NoLifts, m_OwnPipes, out int narrow);
-            m_Clearing = null;
+            if (!m_ClearTask.IsCompleted)
+                return;
+            Task<(GroomerPath Path, int Narrow)> task = m_ClearTask;
+            StopClearing();
+            if (task.IsFaulted && task.Exception != null)
+                ExceptionDispatchInfo.Capture(task.Exception.GetBaseException()).Throw();
+            GroomerPath path = task.Result.Path;
             track.Cleared = true;
             m_TracksCleared++;
-            m_TracksNarrow += narrow > 0 ? 1 : 0;
+            m_TracksNarrow += task.Result.Narrow > 0 ? 1 : 0;
             if (!ReferenceEquals(path, track.BasePath))
                 m_TracksLed++;
             if (!ReferenceEquals(path, track.Path))
@@ -543,8 +555,36 @@ namespace SkiResortMod.Systems
                 track.Ground = default;
                 track.WriteNow = true;
             }
-            m_ClearMostMs = Math.Max(m_ClearMostMs, SkiFrameCost.Ms(t0));
-            return true;
+        }
+
+        /// <summary>Everything the worker reads is its own copy.</summary>
+        private void StartClear(Track track)
+        {
+            float2 min = float.MaxValue, max = float.MinValue;
+            foreach (float3 m in m_ClearMarks)
+            {
+                min = math.min(min, m.xy - m.z);
+                max = math.max(max, m.xy + m.z);
+            }
+            var boxes = new List<SnowcatBox>(m_ClearBoxes);
+            foreach (SnowcatBox b in m_OwnBoxes)
+                if (math.all(b.Center > min) && math.all(b.Center < max))
+                    boxes.Add(b);
+            var pipes = new List<SnowcatPipe>(m_OwnPipes);
+            // a cat track under a lift is the player's own layout (AvoidLines)
+            var lifts = track.IsTrail ? new List<GroomerCenterline.LiftPiece>(m_LiftPieces) : new List<GroomerCenterline.LiftPiece>();
+            GroomerPath path = track.BasePath;
+            m_ClearTask = Task.Run(() =>
+            {
+                var space = new SnowcatSpace();
+                foreach (SnowcatBox b in boxes)
+                    space.Add(b);
+                foreach (SnowcatPipe pipe in pipes)
+                    for (int side = -1; side <= 1; side += 2)
+                        space.Add(pipe.Wall(side));
+                GroomerPath led = SnowcatLane.Around(path, space, lifts, pipes, out int narrow);
+                return (led, narrow);
+            });
         }
     }
 }

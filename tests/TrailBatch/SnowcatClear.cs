@@ -346,6 +346,27 @@ namespace TrailBatch
                 touched += space.Hits(SnowcatSpace.Outline(led.At(led.LengthM), turn, 0f), false) || space.Hits(SnowcatSpace.Outline(led.At(0f), turn, 0f), false) ? 1f : 0f;
             Check(ReferenceEquals(same, path) && touched == 0f && narrow == 0 && led.LengthM > 380f, "TB-SC8",
                 $"a machine without a shed: {touched:F0} m in touch on {led.LengthM:F0} m, its turns at both ends too; the same path when nothing stands there");
+
+            // a long one, on a worker in the game: 3 km of woods, a tree every 2 m on both sides, something in the middle every 60 m
+            points.Clear();
+            for (float z = 0f; z <= 3000f; z += 4f)
+                points.Add(new float2(60f * math.sin(z / 200f), z));
+            path = GroomerCenterline.Even(points, 30f);
+            double best = double.MaxValue;
+            for (int rep = 0; rep < 8; rep++)
+            {
+                var watch = Stopwatch.StartNew();
+                space = new SnowcatSpace();
+                for (float z = 0f; z <= 3000f; z += 2f)
+                    for (int side = -1; side <= 1; side += 2)
+                        space.Add(House(60f * math.sin(z / 200f) + side * 18f, z, 1.5f, 1.5f));
+                for (float z = 100f; z <= 2900f; z += 60f)
+                    space.Add(House(60f * math.sin(z / 200f) + 8f * math.sin(z), z, 1f, 3f));
+                led = SnowcatLane.Around(path, space, none, pipes, out narrow);
+                best = Math.Min(best, watch.Elapsed.TotalMilliseconds);
+            }
+            Console.WriteLine($"INFO  TB-SC8 the way of a machine without a shed on 3 km among 3,000 things takes {best:F2} ms, narrow {narrow}");
+            Check(best < 100.0, "TB-SC8", $"3 km take {best:F1} ms");
         }
 
         private static void SnowcatClearTests()
