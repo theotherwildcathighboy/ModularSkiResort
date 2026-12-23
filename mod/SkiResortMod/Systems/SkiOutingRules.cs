@@ -108,6 +108,13 @@ namespace SkiResortMod.Systems
         public static bool AdoptsAsOuting(bool leisureAtLodge, bool hasMeeting, int status, bool targetIsLodge) =>
             !leisureAtLodge && hasMeeting && HeadsTo(status, targetIsLodge);
 
+        /// <summary>AdoptsAsOuting with <paramref name="touristInLodge"/>: a tourist counted in the lodge its creature targets
+        /// (CurrentBuilding). A guest taken on its arrival keeps that component, so its meeting attends and is done while it skis
+        /// (MeetingSystem.cs:139-178, 1.7.0f1). It is an outing skier all the same: without this it came back from a save with no
+        /// deadline and rode until its lift closed.</summary>
+        public static bool AdoptsAsOuting(bool leisureAtLodge, bool hasMeeting, int status, bool targetIsLodge, bool touristInLodge) =>
+            !leisureAtLodge && (touristInLodge || AdoptsAsOuting(false, hasMeeting, status, targetIsLodge));
+
         /// <summary>The stay of a blue skier (the bulk of the crowd): StayFrames by level with level 1.</summary>
         public static uint StayFrames(uint citizenHash, uint dayStamp) => StayFrames(citizenHash, dayStamp, 1);
 

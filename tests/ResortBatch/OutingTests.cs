@@ -312,6 +312,11 @@ namespace ResortBatch
             Check(!O.AdoptsAsOuting(false, false, O.StatusTraveling, true) && !O.AdoptsAsOuting(false, true, O.StatusAttending, true) &&
                   !O.AdoptsAsOuting(false, true, O.StatusDone, true) && !O.AdoptsAsOuting(false, true, O.StatusTraveling, false), "OT-1",
                   "reload: no meeting, a meeting that attends or is done, or another target: no outing (the rider is released the plain way)");
+            // a guest taken on its arrival is in the lodge for vanilla (CurrentBuilding): its meeting is over long before its day
+            Check(O.AdoptsAsOuting(false, false, -1, false, true) && O.AdoptsAsOuting(false, true, O.StatusAttending, true, true) &&
+                  O.AdoptsAsOuting(false, true, O.StatusDone, true, true), "OT-1", "reload: a tourist that arrived keeps its outing after its meeting ended");
+            Check(!O.AdoptsAsOuting(true, false, -1, false, true) && !O.AdoptsAsOuting(false, false, -1, false, false) &&
+                  O.AdoptsAsOuting(false, true, O.StatusTraveling, true, false), "OT-1", "reload: a claimed day still wins, and one on its way is read from its meeting");
         }
 
         // OT-2
@@ -546,6 +551,8 @@ namespace ResortBatch
             Check(Count(g, "m_Riders.OutingSkierDeadline(") == 2, "OT-SRC", "both carrier deadline reads take the outing stay");
             Check(d.Contains("SkiOutingRules.AdoptsAsOuting") == false && o.Contains("SkiOutingRules.AdoptsAsOuting(false, has,") &&
                   d.Contains("if (!AdoptsOuting(r.Citizen, r.Lodge))"), "OT-SRC", "AdoptDay falls back to the outing adoption");
+            Check(o.Contains("CitizenFlags.Tourist) != 0 && ArrivedAt(citizen, lodge)") && o.Contains("&& ours, inLodge)"), "OT-SRC",
+                  "the adoption reads an arrived tourist from its building, never a resident or a worker");
             Check(d.Contains("OutingTick(now);") && d.IndexOf("OutingTick(now);", StringComparison.Ordinal) < d.IndexOf("if (!IntakeHours())", StringComparison.Ordinal),
                   "OT-SRC", "the day roll runs before the hours gate (the line is logged at midnight; silence is impossible)");
             Check(o.Contains("LogAfterFrame($\"Riders [outings] {m_OutingDay.Day}:"), "OT-SRC", "the day line (r101: after the frame's timer)");

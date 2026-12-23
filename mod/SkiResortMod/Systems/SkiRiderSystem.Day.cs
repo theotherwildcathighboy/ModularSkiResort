@@ -1633,8 +1633,8 @@ namespace SkiResortMod.Systems
                 r.Deadline = DayDeadline(l.m_LastPossibleFrame);
                 return;
             }
-            // a sightseeing tourist whose outing still heads to its lodge (nothing saved: the meeting tells), a fresh stay from now that
-            // never passes the area's closing (SkiOutingRules.Deadline)
+            // a sightseeing tourist whose outing still heads to its lodge, or that arrived there (nothing saved: the meeting or its
+            // building tells), a fresh stay from now that never passes the area's closing (SkiOutingRules.Deadline)
             if (!AdoptsOuting(r.Citizen, r.Lodge))
                 return;
             r.Day = true;
