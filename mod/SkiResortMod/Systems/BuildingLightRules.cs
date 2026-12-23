@@ -1,7 +1,7 @@
 // BuildingLightRules - the pure rules of the resort buildings' lit night windows. Linked into tests/BuildingBatch.
 // A `_Win` room lights when a hash of (room, saved random) is below y = (0.2 + presence x 0.8 / 255) x lightFactor
 // (Game.Rendering/BatchDataHelpers.cs:59-66, decompile 1.7.0f1). Vanilla presence counts staff only; SkiBuildingLightsSystem writes
-// CitizenPresence.m_Presence on our lodges, school, patrol buildings and lift stations from these rules instead.
+// CitizenPresence.m_Presence on our lodges, school, patrol buildings, lift stations, grooming shed and pump house from these rules instead.
 // Presence feeds nothing but the renderer, so these rules change no gameplay.
 // Engine notes: EngineNotes/BuildingLightRules.md
 
@@ -9,7 +9,7 @@ using System;
 
 namespace SkiResortMod.Systems
 {
-    public enum BuildingLightKind : byte { None = 0, Lodge = 1, RoadlessLodge = 2, School = 3, Patrol = 4, Station = 5 }
+    public enum BuildingLightKind : byte { None = 0, Lodge = 1, RoadlessLodge = 2, School = 3, Patrol = 4, Station = 5, Operations = 6 }
 
     public static class BuildingLightRules
     {
@@ -22,12 +22,14 @@ namespace SkiResortMod.Systems
         public const int SchoolOpen = 160;            // y 0.7 in lesson hours
         public const int Patrol = 255;                // y 1.0: on duty all night
         public const double UnknownOccupancy = 0.5;   // seats not read yet (a load, a lodge just built): half full
+        public const int Operations = 255;            // y 1.0: the crews of the grooming shed and pump house work at night
         public const int StationOpen = 224;           // y 0.9: a running station hall (operators, the lit maze)
         public const double StationLeadHours = 0.5;   // the operators light the hall this long before the lifts open
         public const double StationTailHours = 0.5;   // and keep it lit this long after the close (the last chairs come in)
 
-        /// <summary>The light kind of a building prefab by its name. None for every prefab that is not one of our lodges, the ski school
-        /// or a patrol building (the depot, the gate, any vanilla building): the system never touches those. Lift stations are not named
+        /// <summary>The light kind of a building prefab by its name. None for every prefab that is not one of our lodges, the ski school,
+        /// a patrol building, the grooming shed or the pump house (the depot, the gate, any vanilla building): the system never touches
+        /// those. Lift stations are not named
         /// here: the system finds them through the lift census and lights them as Station.</summary>
         public static BuildingLightKind KindOf(string prefabName)
         {
@@ -45,6 +47,9 @@ namespace SkiResortMod.Systems
                 case SkiCatalog.Names.PatrolHut:
                 case SkiCatalog.Names.PatrolHQ:
                     return BuildingLightKind.Patrol;
+                case SkiCatalog.Names.GroomingShed:
+                case SkiCatalog.Names.PumpHouse:
+                    return BuildingLightKind.Operations;
                 default:
                     return BuildingLightKind.None;
             }
@@ -73,6 +78,8 @@ namespace SkiResortMod.Systems
             {
                 case BuildingLightKind.Patrol:
                     return open ? Patrol : NightFloor;
+                case BuildingLightKind.Operations:
+                    return open ? Operations : NightFloor;
                 case BuildingLightKind.School:
                     return open && hour >= liftsOpenHour && hour < closeHour ? SchoolOpen : 0;
                 case BuildingLightKind.Station:

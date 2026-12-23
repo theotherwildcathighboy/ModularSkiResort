@@ -1,6 +1,7 @@
 // SkiBuildingLightsSystem - lit night windows that follow the resort. Pure rules and the lit-share math: BuildingLightRules.cs.
 // Every 64 sim frames, right after vanilla CitizenPresenceSystem (UpdateAfter, same interval: Mod.cs), it writes CitizenPresence.m_Presence
-// of our lodges, school, patrol buildings and lift stations to BuildingLightRules.TargetPresence; a write in that frame shows at once.
+// of our lodges, school, patrol buildings, lift stations, grooming shed and pump house to BuildingLightRules.TargetPresence; a write in
+// that frame shows at once.
 // Only buildings whose prefab is ours (BuildingLightRules.KindOf) are touched; m_Delta (vanilla's pending arrivals) is left alone.
 // The write is a Burst job on Dependency (sync points, saves, paused frames: the engine notes).
 // Logs: "created", ARMED once per load, one "Lights [first pass]" line per load, "!!!" once on a throw (then off until the next load).
@@ -14,6 +15,7 @@ using Colossal.Entities;
 using Colossal.Serialization.Entities;
 using Game;
 using Game.Buildings;
+using Game.City;
 using Game.Common;
 using Game.Prefabs;
 using Game.Simulation;
@@ -48,6 +50,9 @@ namespace SkiResortMod.Systems
         private readonly List<(Entity Base, Entity Top, Entity Sign, bool Runs)> m_StationLifts = new List<(Entity, Entity, Entity, bool)>(16);
         private readonly Dictionary<Entity, int> m_StationTarget = new Dictionary<Entity, int>(32);
         private readonly Dictionary<Entity, (Entity Sign, double Close, bool Runs)> m_StationSign = new Dictionary<Entity, (Entity, double, bool)>(32);
+
+        // the grooming shed and the pump house (SyncOperations): no sign link, so they are not in CopyTopLevelLinks
+        private EntityQuery m_ServiceBuildings;
 
         /// <summary>One presence write for the job: the target while the building is switched on, and while it is off (Inactive).</summary>
         private struct LightTarget
@@ -121,13 +126,27 @@ namespace SkiResortMod.Systems
             m_Lunch = World.GetOrCreateSystemManaged<SkiDayLunchShareSystem>();
             m_OffSeason = World.GetOrCreateSystemManaged<OffSeasonStaffSystem>();
             m_Time = World.GetOrCreateSystemManaged<TimeSystem>();
+            m_ServiceBuildings = GetEntityQuery(new EntityQueryDesc
+            {
+                All = new[]
+                {
+                    ComponentType.ReadOnly<Building>(), ComponentType.ReadOnly<CityServiceUpkeep>(), ComponentType.ReadOnly<PrefabRef>(),
+                    ComponentType.ReadOnly<CitizenPresence>(),
+                },
+                None = new[]
+                {
+                    ComponentType.ReadOnly<Deleted>(), ComponentType.ReadOnly<Temp>(), ComponentType.ReadOnly<Destroyed>(),
+                    ComponentType.ReadOnly<Owner>(),
+                },
+            });
             m_BuildingRO = GetComponentLookup<Building>(isReadOnly: true);
             m_PresenceRW = GetComponentLookup<CitizenPresence>(isReadOnly: false);
             m_PrefabRO = GetComponentLookup<PrefabRef>(isReadOnly: true);
             m_Targets = new NativeList<LightTarget>(32, Allocator.Persistent);
             m_Out = new NativeList<int3>(32, Allocator.Persistent);
             m_JobWrites = new NativeArray<int>(1, Allocator.Persistent);
-            Mod.Log.Info($"{nameof(SkiBuildingLightsSystem)} created (lodge, school, patrol and lift station windows follow opening hours and guests)");
+            Mod.Log.Info($"{nameof(SkiBuildingLightsSystem)} created (lodge, school, patrol and lift station windows follow opening hours and guests; " +
+                         "grooming shed and pump house stay lit)");
         }
 
         protected override void OnGameLoadingComplete(Purpose purpose, GameMode mode)
@@ -146,7 +165,8 @@ namespace SkiResortMod.Systems
                              BuildingLightRules.OpenBase + "-255 from 05:00 to the lift close + " + BuildingLightRules.TailHours.ToString(CultureInfo.InvariantCulture) +
                              " h by the guests inside (hut / summit at most " + BuildingLightRules.RoadlessCap + "), then down to " + BuildingLightRules.NightFloor +
                              " over " + BuildingLightRules.RampHours.ToString(CultureInfo.InvariantCulture) + " h; school " + BuildingLightRules.SchoolOpen +
-                             " in lift hours; patrol " + BuildingLightRules.Patrol + "; lift stations " + BuildingLightRules.StationOpen +
+                             " in lift hours; patrol " + BuildingLightRules.Patrol +
+                             "; grooming shed and pump house " + BuildingLightRules.Operations + "; lift stations " + BuildingLightRules.StationOpen +
                              " while the lift runs (from " + BuildingLightRules.StationLeadHours.ToString(CultureInfo.InvariantCulture) +
                              " h before the lifts open to " + BuildingLightRules.StationTailHours.ToString(CultureInfo.InvariantCulture) +
                              " h after the close); closed " + BuildingLightRules.NightFloor + "; nothing saved");
@@ -270,6 +290,7 @@ namespace SkiResortMod.Systems
                 });
             }
             int stations = SyncStations(hour);
+            SyncOperations(hour);
             if (m_Targets.Length > 0)
             {
                 m_BuildingRO.Update(this);
@@ -332,6 +353,33 @@ namespace SkiResortMod.Systems
                 n++;
             }
             return n;
+        }
+
+        /// <summary>The grooming sheds and pump houses: lit at every hour and in every season (BuildingLightKind.Operations), down to the night
+        /// floor when switched off. Reads the city's service buildings only, and none while the city can have neither building.</summary>
+        private void SyncOperations(double hour)
+        {
+            HashSet<Entity> prefabs = m_PrefabCatalog.OperationsPrefabSet;
+            if (prefabs.Count == 0 || m_ServiceBuildings.IsEmptyIgnoreFilter)
+                return;
+            const BuildingLightKind kind = BuildingLightKind.Operations;
+            double close = SkiDayRules.CloseHourOf(false);
+            int on = BuildingLightRules.TargetPresence(kind, hour, SkiDayRules.ClaimStartHour, SkiDayRules.LiftsOpenHour, close, true, -1, -1);
+            int off = BuildingLightRules.TargetPresence(kind, hour, SkiDayRules.ClaimStartHour, SkiDayRules.LiftsOpenHour, close, false, -1, -1);
+            using (NativeArray<Entity> found = m_ServiceBuildings.ToEntityArray(Allocator.Temp))   // perf-sync-ok: no enableable type, no change filter: no wait
+            {
+                for (int i = 0; i < found.Length; i++)
+                {
+                    if (!m_PrefabRO.TryGetComponent(found[i], out PrefabRef pr) || !prefabs.Contains(pr.m_Prefab))
+                        continue;
+                    m_Targets.Add(new LightTarget { Building = found[i], TargetOn = on, TargetOff = off, UseOption = true });
+                    m_Rows.Add(new Row
+                    {
+                        Building = found[i], Sign = Entity.Null, Kind = kind, Open = true, Inside = -1, Seats = -1,
+                        Target = on, Before = -1, Close = close,
+                    });
+                }
+            }
         }
 
         /// <summary>A station of a lift with this target: the brighter of its lifts wins (a shared base is lit when either runs).</summary>

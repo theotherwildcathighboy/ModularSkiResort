@@ -22,7 +22,7 @@ namespace SkiResortMod.Systems
     public enum DeleteKind : byte
     {
         LiftEdges = 0, LiftNodes = 1, Stations = 2, Lodges = 3, Schools = 4, Patrols = 5, Signs = 6, Runs = 7,
-        FenceEdges = 8, FenceNodes = 9, Trees = 10, SeasonPasses = 11, KeptSharedNodes = 12, Depots = 13, RunProps = 14, Trails = 15,
+        FenceEdges = 8, FenceNodes = 9, Trees = 10, SeasonPasses = 11, KeptSharedNodes = 12, Depots = 13, RunProps = 14, Trails = 15, Operations = 16,
     }
 
     public static class DeleteAllRules
@@ -31,12 +31,13 @@ namespace SkiResortMod.Systems
         /// sub-net. However, a stub node detached by vanilla (a player's wire on it) keeps this prefab.</summary>
         public const string ExtraMarkerLV = "SkiLiftMarkerLV";
 
-        public const int KindCount = 16;
+        public const int KindCount = 17;
 
         private static readonly string[] s_Labels =
         {
             "lift edges", "lift nodes", "stations", "lodges", "schools", "patrol huts", "signs", "runs",
             "fence edges", "fence nodes", "trees", "season passes removed", "shared nodes kept", "bus depots", "run props", "trails",
+            "operations buildings",
         };
 
         /// <summary>One prefab the button deletes: its PrefabID (type, name) and catalog kind.</summary>
@@ -80,6 +81,7 @@ namespace SkiResortMod.Systems
                 case CatalogKind.Depot: counter = DeleteKind.Depots; return true;
                 case CatalogKind.Patrol: counter = DeleteKind.Patrols; return true;
                 case CatalogKind.Sign: counter = DeleteKind.Signs; return true;
+                case CatalogKind.Operations: counter = DeleteKind.Operations; return true;
                 default: counter = DeleteKind.Signs; return false;
             }
         }

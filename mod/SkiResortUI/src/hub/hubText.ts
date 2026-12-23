@@ -671,6 +671,8 @@ export const HUB_LOC = {
   buildHintFence: ["SkiResort.Hub.BUILD_HINT_FENCE", "Decorative only."],
   buildShortShed: ["SkiResort.Hub.BUILD_SHORT[Shed]", "Avalanche debris never lands on a road, track or path under it. Debris elsewhere halves car and train speed. On a ski area's own road it stops new ski days until cleared."],
   buildShortPatrol: ["SkiResort.Hub.BUILD_SHORT[Patrol]", "Covers the steep trails nearby."],
+  buildShortGroomingShed: ["SkiResort.Hub.BUILD_SHORT[GroomingShed]", "The snow groomers' garage and workshop."],
+  buildShortPumpHouse: ["SkiResort.Hub.BUILD_SHORT[PumpHouse]", "Houses the snowmaking pumps."],
   buildTipDepot: ["SkiResort.Hub.BUILD_TIP_DEPOT", "1,500 per month + 300 per km (straight line) to the nearest hill lodge. No skier room, no score."],
   buildTipSchool: ["SkiResort.Hub.BUILD_TIP_SCHOOL", "+12 score while a <icon:green> trail or cat track is <icon:openpatchy>. Residents ski 20% more often."],
   /* the A-frame, Chalet and Grand tiles (buildItems.ts ROAD_OPTIONAL_LODGES): LodgeSupplyRule, BaseAreaRules.OutlineM */
@@ -1846,6 +1848,8 @@ export const ASSET_NAME: Readonly<Partial<Record<BuildItemId, LocEntry>>> = {
   school: ["Assets.NAME[SkiSchool]", "Ski School"],
   patrolHut: ["Assets.NAME[SkiPatrolHut]", "Ski Patrol Hut"],
   patrolHQ: ["Assets.NAME[SkiPatrolHQ]", "Ski Patrol HQ"],
+  groomingShed: ["Assets.NAME[SkiGroomingShed]", "Ski Grooming Shed"],
+  pumpHouse: ["Assets.NAME[SkiPumpHouse]", "Ski Pump House"],
   lift: ["Assets.NAME[SkiChairliftHV]", "Fixed-Grip Triple Chairlift"],
   // Every station says its lift type and its end ("<lift type>: <end>"). The tram's are terminals, never "Tram Station". A
   // tile's footer line 1 is "{NAME} · {COST}", one nowrap ellipsis line (hub.module.scss .buildStatusLine). The longest name is
@@ -1953,6 +1957,8 @@ export const BUILD_LABEL: Readonly<Record<string, LocEntry>> = {
   school: ["SkiResort.Hub.BUILD_LABEL[School]", "School"],
   patrolHut: ["SkiResort.Hub.BUILD_LABEL[PatrolHut]", "Patrol hut"],
   patrolHQ: ["SkiResort.Hub.BUILD_LABEL[PatrolHQ]", "Patrol HQ"],
+  groomingShed: ["SkiResort.Hub.BUILD_LABEL[GroomingShed]", "Grooming shed"],
+  pumpHouse: ["SkiResort.Hub.BUILD_LABEL[PumpHouse]", "Pump house"],
   shed: ["SkiResort.Hub.BUILD_LABEL[Shed]", "Snow shed"],   // the Safety family's ONE shed tile
   snowShed08: ["SkiResort.Hub.BUILD_LABEL[Shed08]", "8 m"],   // the dock's Width chips (the class widths of the asset names)
   snowShed16: ["SkiResort.Hub.BUILD_LABEL[Shed16]", "16 m"],

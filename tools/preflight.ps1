@@ -178,7 +178,9 @@ $KnownVanilla = @{
     "48b8ca7e3ecc45f44a8d29ab38b57564" = "Tank01 (fuel tank; SkiGroomingShed; PrefabsMap 2026-12-22)"
     "d957573e1af71534aa71c21216d6d9e8" = "CableReel01 (cable reel; SkiGroomingShed, SkiPumpHouse; PrefabsMap 2026-12-22)"
     "152761541f7b0cc49bf30b1e30456653" = "PalletRandom01 placeholder (pallets; SkiGroomingShed, SkiPumpHouse; PrefabsMap 2026-12-22)"
-    "9574f89a9bf1fb84b8fac93b71e987e5" = "Concrete Surface 01 (vanilla area prefab, the apron; SkiGroomingShed, SkiPumpHouse; PrefabsMap 2026-12-22)"
+    "9574f89a9bf1fb84b8fac93b71e987e5" = "Concrete Surface 01 (vanilla area prefab, the apron; SkiGroomingShed; PrefabsMap 2026-12-22)"
+    "90560c29ca4a493b8fe4ab5f8fa6cc21" = "Gravel Surface (vanilla area prefab, the yard and the wall strip; SkiGroomingShed, SkiPumpHouse; PrefabsMap 2026-12-22)"
+    "edbb1c15d776434ba93d7e1d89a672dc" = "Pavement Pathway Surface (vanilla area prefab, the path to the door; SkiPumpHouse; PrefabsMap 2026-12-22)"
     # T51 step 1 (docs/research/field/2026-10-15/build/T51-markers-step1.md): the two vanilla rows on the A-frame's apron.
     # Both come from the vanilla dump (%TEMP%\pltar\00_BaseGame\...\WaterTower01 Viewing Deck.Prefab: ObjectSubAreas row 0 and the
     # ObjectSubObjects row at (0, 0, 15.5)) and name2guid.json. Each is used by hundreds of vanilla prefabs (Hangaround Area: 1963 files).

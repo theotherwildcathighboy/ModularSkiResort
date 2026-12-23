@@ -35,6 +35,7 @@ namespace SkiTestBridge
         private static readonly string[] kR23Prefabs =
         {
             "SkiLodgeGrand", "SkiLodgeSummit", "SkiLodgeMid", "SkiAFrameDayLodge", "SkiLodgeHut", "SkiSchool", "SkiPatrolHQ", "SkiPatrolHut",
+            "SkiGroomingShed", "SkiPumpHouse",
         };
 
         private JObject WindowsCommand(JObject args)

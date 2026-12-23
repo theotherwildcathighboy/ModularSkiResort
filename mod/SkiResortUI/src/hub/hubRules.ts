@@ -572,7 +572,7 @@ export function familyOfKind(kind: string | undefined, liftType = ""): BuildFami
     case "station": case "line": return LIFT_TYPE_IDS.indexOf(liftType) >= 0 ? "lifts" : null;
     case "run": return "trails";
     case "lodge": return "lodges";
-    case "depot": case "school": return "services";
+    case "depot": case "school": case "operations": return "services";
     case "patrol": case "shed": case "fence": return "safety";
     default: return null;
   }

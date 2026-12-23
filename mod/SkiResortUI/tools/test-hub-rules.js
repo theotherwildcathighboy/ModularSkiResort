@@ -497,7 +497,7 @@ function run(srcDir) {
   eq("T14.3 kept in the band, C# order; the mixed row's line item is the dot",
     [R.bandRowsOf([P(A, 23, 2, { buildItem: "liftDetachable" }), P(A, 24, 1, { count: 1 }), P(A, 25, 1)], A).map((p) => p.code),
       R.dotItem([P(A, 23, 2, { buildItem: "liftDetachable" })], A, true)], [[23, 24, 25], "liftDetachable"]);
-  eq("T14.4 isBuildItemId: all 31 ids", BIND.BUILD_ITEM_IDS.filter((id) => R.isBuildItemId(id)).length, 31); // includes runCatTrack, safetyFence, busDepot and the 3 sheds
+  eq("T14.4 isBuildItemId: all 33 ids", BIND.BUILD_ITEM_IDS.filter((id) => R.isBuildItemId(id)).length, 33); // includes runCatTrack, safetyFence, busDepot, the 3 sheds and the 2 operations buildings
   eq("T14.5 isBuildItemId: strangers", ["lift2", "", null, "Lodge", "liftCable"].map((id) => R.isBuildItemId(id)), [false, false, false, false, false]);
   eq("T14.6 liftTypesOf", [R.liftTypesOf([{ type: "fixedGrip" }, { type: "fixedGrip" }, { type: "" }, { type: "detachable" }, {}]), R.liftTypesOf(null)],
     [["fixedGrip", "detachable"], []]);
@@ -550,13 +550,13 @@ function run(srcDir) {
   const kindFams = {};
   for (const m of META) kindFams[m.id] = R.familyOfItem(m.id, META);
   const famCount = (f) => Object.values(kindFams).filter((x) => x === f).length;
-  eq("T17.1 every one of the 31 items but the sign is in exactly one family, by kind", [Object.keys(kindFams).length, Object.values(kindFams).filter((x) => x === null).length], [31, 1]);
+  eq("T17.1 every one of the 33 items but the sign is in exactly one family, by kind", [Object.keys(kindFams).length, Object.values(kindFams).filter((x) => x === null).length], [33, 1]);
   eq("T17.1b the sign is in no family (r28 F4: the area list's New ski area row and the Start card launch it)", kindFams.sign, null);
-  eq("T17.2 family sizes (r28): 12 lifts (3 roles x 4 types, ONE family), 5 trails items, 5 lodge tiers, 2 services, 6 safety (2 patrol, 3 shed widths, fence)",
-    ["lifts", "trails", "lodges", "services", "safety"].map(famCount), [12, 5, 5, 2, 6]);
-  eq("T17.2c Safety membership: Patrol hut, Patrol HQ, the shed widths, the fence; Services keeps the school and the bus depot",
+  eq("T17.2 family sizes (r28): 12 lifts (3 roles x 4 types, ONE family), 5 trails items, 5 lodge tiers, 4 services, 6 safety (2 patrol, 3 shed widths, fence)",
+    ["lifts", "trails", "lodges", "services", "safety"].map(famCount), [12, 5, 5, 4, 6]);
+  eq("T17.2c Safety membership: Patrol hut, Patrol HQ, the shed widths, the fence; Services keeps the bus depot, the school, the grooming shed and the pump house",
     [META.filter((m) => kindFams[m.id] === "safety").map((m) => m.id), META.filter((m) => kindFams[m.id] === "services").map((m) => m.id)],
-    [["patrolHut", "patrolHQ", "safetyFence", "snowShed08", "snowShed16", "snowShed24"], ["busDepot", "school"]]);
+    [["patrolHut", "patrolHQ", "safetyFence", "snowShed08", "snowShed16", "snowShed24"], ["busDepot", "school", "groomingShed", "pumpHouse"]]);
   // r25 + r24: the snow sheds sit in Hazards as ONE tile (the running width, else the last started, else 16 m) and the dock's Width row
   // switches the width (BuildDock.vanillaCells: one chip per sent width, a click launches it; labels BUILD_LABEL[snowShedNN]).
   {
@@ -1075,7 +1075,7 @@ function run(srcDir) {
   };
   const drawIds = Object.keys(ITEMS.BUILDING_DRAW);
   const buildingIds = ITEMS.BUILD_ITEMS.filter((m) => m.kind !== "line" && m.kind !== "run" && m.kind !== "fence" && m.kind !== "shed").map((m) => m.id);
-  eq("T29.1 BUILDING_DRAW has one row per building tile (sign, lodges, school, patrol, stations), none for lines, runs, the fence or the sheds", drawIds, buildingIds);
+  eq("T29.1 BUILDING_DRAW has one row per building tile (sign, lodges, school, patrol, stations, operations), none for lines, runs, the fence or the sheds", drawIds, buildingIds);
   eq("T29.2 every BUILDING_DRAW row equals its prefab (consumption, billed upkeep, workers / SignJobs, terrain state level / cut / slope; a lodge's running upkeep / jobs from SkiCatalog, r43)",
     drawIds.filter((id) => JSON.stringify(prefabDraw(id, ITEMS.BUILDING_DRAW[id].prefab)) !== JSON.stringify(ITEMS.BUILDING_DRAW[id]))
       .map((id) => id + " prefab " + JSON.stringify(prefabDraw(id, ITEMS.BUILDING_DRAW[id].prefab))), []);
@@ -1264,7 +1264,8 @@ function run(srcDir) {
     // build 3400 holds the trail tool's Snapping check (its name and its one tip, which says what still joins when it is off; the
     // tip is 92 characters), plus a small margin.
     // overview 19500 -> 19600: the row and the two tips of a lodge whose cat track stops short (how far, and of what), 74 over.
-    const HUB_TEXT_BUDGET = { overview: 19600, trails: 10500, lifts: 2790, guests: 5650, buildings: 355, money: 5300, history: 2250, build: 3400, tools: 13400 };
+    // build 3400 -> 3480: the one fact line of the grooming shed tile and of the pump house tile (67 characters, 63 over), plus a small margin.
+    const HUB_TEXT_BUDGET = { overview: 19600, trails: 10500, lifts: 2790, guests: 5650, buildings: 355, money: 5300, history: 2250, build: 3480, tools: 13400 };
     const VIEW_FILES = {
       overview: ["OverviewView", "StatusBlock", "ViewTiles", "SyncCard", "MergeCard", "MergedFold", "SnowReport", "TodayCard", "HubHeader", "StartCard", "BusCard"],
       trails: ["RunsView", "RunList", "RunPropControls", "QuickRunsControls", "ConvertCard", "TrailMap", "TreeControls"],

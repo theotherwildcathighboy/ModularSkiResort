@@ -52,6 +52,10 @@ namespace SkiResortMod
                 { "Assets.DESCRIPTION[SkiPatrolHut]", "Patrols the steep trails nearby. No road needed." },
                 { "Assets.NAME[SkiPatrolHQ]", "Ski Patrol HQ" },
                 { "Assets.DESCRIPTION[SkiPatrolHQ]", "Patrol headquarters: patrols the steep trails nearby. No road needed." },
+                { "Assets.NAME[SkiGroomingShed]", "Ski Grooming Shed" },
+                { "Assets.DESCRIPTION[SkiGroomingShed]", "The snow groomers' garage and workshop. No road needed." },
+                { "Assets.NAME[SkiPumpHouse]", "Ski Pump House" },
+                { "Assets.DESCRIPTION[SkiPumpHouse]", "Houses the snowmaking pumps. No road needed." },
 
                 // --- Lift network ---------------------------------------------------------
                 // The fixed-grip stations' names gain the type, so the picker's types read apart (hubText.ts ASSET_NAME equals them).
@@ -2065,6 +2069,8 @@ namespace SkiResortMod
                 { "SkiResort.Hub.BUILD_SHORT[Depot]", "Ski days start here, in town." },
                 { "SkiResort.Hub.BUILD_TIP_DEPOT", "1,500 per month + 300 per km (straight line) to the nearest hill lodge. No skier room, no score." },
                 { "SkiResort.Hub.BUILD_SHORT[Patrol]", "Covers the steep trails nearby." },
+                { "SkiResort.Hub.BUILD_SHORT[GroomingShed]", "The snow groomers' garage and workshop." },
+                { "SkiResort.Hub.BUILD_SHORT[PumpHouse]", "Houses the snowmaking pumps." },
                 { "SkiResort.Hub.BUILD_SHORT[Shed]", "Avalanche debris never lands on a road, track or path under it. Debris elsewhere halves car and train speed. On a ski area's own road it stops new ski days until cleared." },
                 { "SkiResort.Hub.BUILD_TIP_SCHOOL", "+12 score while a <icon:green> trail or cat track is <icon:openpatchy>. Residents ski 20% more often." },
                 { "SkiResort.Hub.BUILD_TIP_ROAD_OPTIONAL", "Needs a road, or a cat track within {DIST} linked to a road lodge or bus depot. A cat track brings utilities, not guests." },
@@ -2158,6 +2164,8 @@ namespace SkiResortMod
                 { "SkiResort.Hub.BUILD_LABEL[Depot]", "Bus depot" },
                 { "SkiResort.Hub.BUILD_LABEL[PatrolHut]", "Patrol hut" },
                 { "SkiResort.Hub.BUILD_LABEL[PatrolHQ]", "Patrol HQ" },
+                { "SkiResort.Hub.BUILD_LABEL[GroomingShed]", "Grooming shed" },
+                { "SkiResort.Hub.BUILD_LABEL[PumpHouse]", "Pump house" },
                 { "SkiResort.Hub.BUILD_LABEL[Shed]", "Snow shed" },
                 { "SkiResort.Hub.BUILD_LABEL[Shed08]", "8 m" },
                 { "SkiResort.Hub.BUILD_LABEL[Shed16]", "16 m" },

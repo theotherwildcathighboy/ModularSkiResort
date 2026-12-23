@@ -1,0 +1,47 @@
+{
+    "$id": 0,
+    "$type": "0|Game.Prefabs.RenderPrefab, Game",
+    "name": "SkiGroomingShedIndustrialA_LOD1 Mesh",
+    "active": true,
+    "version": 1,
+    "m_prefabFormat": 0,
+    "components": {
+        "$id": 1,
+        "$type": "1|System.Collections.Generic.List`1[[Game.Prefabs.ComponentBase, Game]], mscorlib",
+        "$rlength": 0,
+        "$rcontent": [
+        ]
+    },
+    "m_GeometryAsset": $fstrref:"CID:43414b394e8d0bd1ede7c6fbef0445a9",
+    "m_SurfaceAssets": {
+        "$id": 2,
+        "$type": "2|Colossal.IO.AssetDatabase.AssetReference`1[[Colossal.IO.AssetDatabase.SurfaceAsset, Colossal.IO.AssetDatabase, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null]][], Colossal.IO.AssetDatabase",
+        "$rlength": 2,
+        "$rcontent": [
+            $fstrref:"CID:c39a264eac622e9092d0ceb1c852d0c5",
+            $fstrref:"CID:c6a8d017648942c9f1dae9ee3c588202"
+        ]
+    },
+    "m_Bounds": {
+        "$type": "3|Colossal.Mathematics.Bounds3, Colossal.Mathematics",
+        "min": {
+            "$type": "4|Unity.Mathematics.float3, Unity.Mathematics",
+            "x": -14.420001,
+            "y": -4.76837158E-07,
+            "z": -11.53
+        },
+        "max": {
+            "$type": 4,
+            "x": 15.72,
+            "y": 7.08649635,
+            "z": 3.02999973
+        }
+    },
+    "m_SurfaceArea": 1281.55908,
+    "m_IndexCount": 5430,
+    "m_IndexCountLODOverride": 0,
+    "m_VertexCount": 2930,
+    "m_MeshCount": 2,
+    "m_IsImpostor": false,
+    "m_ManualVTRequired": false
+}

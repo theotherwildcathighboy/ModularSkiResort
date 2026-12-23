@@ -62,6 +62,7 @@ function hintEntry(id: BuildItemId): LocEntry | null {
     case "shed": return HUB_LOC.buildShortShed;
     case "school": return HUB_LOC.buildShortSchool;
     case "patrol": return HUB_LOC.buildShortPatrol;
+    case "operations": return id === "pumpHouse" ? HUB_LOC.buildShortPumpHouse : HUB_LOC.buildShortGroomingShed;
     default: return null;
   }
 }
@@ -204,6 +205,7 @@ export function labelEntry(id: BuildItemId): LocEntry {
     case "depot": return BUILD_LABEL.depot;
     case "school": return BUILD_LABEL.school;
     case "patrol": return id === "patrolHQ" ? BUILD_LABEL.patrolHQ : BUILD_LABEL.patrolHut;
+    case "operations": return id === "pumpHouse" ? BUILD_LABEL.pumpHouse : BUILD_LABEL.groomingShed;
     case "shed": return BUILD_LABEL.shed;   // ONE tile for the three widths (the dock's Width row names them)
     default: return nameEntry(id);
   }

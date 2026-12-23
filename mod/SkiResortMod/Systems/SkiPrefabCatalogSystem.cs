@@ -99,6 +99,7 @@ namespace SkiResortMod.Systems
         private readonly Dictionary<Entity, SchoolDef> m_SchoolDefs = new Dictionary<Entity, SchoolDef>();
         private readonly HashSet<Entity> m_Patrols = new HashSet<Entity>();
         private readonly Dictionary<Entity, PatrolDef> m_PatrolDefs = new Dictionary<Entity, PatrolDef>();
+        private readonly HashSet<Entity> m_Operations = new HashSet<Entity>();
         private readonly HashSet<Entity> m_Signs = new HashSet<Entity>();
         private Entity m_Marker;
 
@@ -315,6 +316,12 @@ namespace SkiResortMod.Systems
             get { EnsureFresh(); return m_PatrolDefs; }
         }
 
+        /// <summary>LIVE VIEW: every FOUND grooming shed and pump house prefab entity (no sign link).</summary>
+        internal HashSet<Entity> OperationsPrefabSet
+        {
+            get { EnsureFresh(); return m_Operations; }
+        }
+
         /// <summary>A FOUND lodge, school, patrol or bus depot prefab: every top-level building the catalog links to a sign. For
         /// event-time callers. A loop over every building fetches the sets once instead.</summary>
         internal bool IsUpgradeBuilding(Entity prefab)
@@ -432,6 +439,7 @@ namespace SkiResortMod.Systems
                          Plural(SkiCatalog.Depots.Count, "bus depot", "bus depots") + ", " +
                          Plural(SkiCatalog.Schools.Count, "school", "schools") + ", " +
                          Plural(SkiCatalog.Patrols.Count, "patrol hut", "patrol huts") + ", " +
+                         Plural(SkiCatalog.Operations.Count, "operations building", "operations buildings") + ", " +
                          Plural(SkiCatalog.Signs.Count, "sign", "signs") + ", " +
                          Plural(SkiCatalog.Runs.Count, "run", "runs") + ", the marker; " +
                          I(SkiCatalog.ExpectedNameCount) + " expected, " + I(SkiCatalog.PendingNameCount) + " pending; " +
@@ -879,6 +887,13 @@ namespace SkiResortMod.Systems
                     m_PatrolDefs.Add(e, patrols[i]);
                 }
             }
+            IReadOnlyList<OperationsDef> operations = SkiCatalog.Operations;
+            for (int i = 0; i < operations.Count; i++)
+            {
+                Entity e = FoundOf(operations[i].Prefab);
+                if (e != Entity.Null)
+                    m_Operations.Add(e);
+            }
             IReadOnlyList<SignDef> signs = SkiCatalog.Signs;
             for (int i = 0; i < signs.Count; i++)
             {
@@ -1060,6 +1075,11 @@ namespace SkiResortMod.Systems
                           .Append(", backcountry served ≥ ").Append(D(patrol.BackcountryServedMin)).Append(", ")
                           .Append(RoadLabel(patrol.RoadRule));
                     break;
+                case CatalogKind.Operations:
+                    OperationsDef operations = SkiCatalog.OperationsByPrefab(s.Name);
+                    if (operations != null)
+                        sb.Append("; cost ").Append(I(operations.BuildCost)).Append(", no sign link, no road needed");
+                    break;
                 case CatalogKind.Sign:
                     for (int i = 0; i < SkiCatalog.Signs.Count; i++)
                     {
@@ -1143,6 +1163,7 @@ namespace SkiResortMod.Systems
             m_SchoolDefs.Clear();
             m_Patrols.Clear();
             m_PatrolDefs.Clear();
+            m_Operations.Clear();
             m_Signs.Clear();
             m_Marker = Entity.Null;
         }
@@ -1194,6 +1215,7 @@ namespace SkiResortMod.Systems
                 case CatalogKind.Patrol: return "patrol";
                 case CatalogKind.Fence: return "fence";
                 case CatalogKind.Shed: return "snow shed";
+                case CatalogKind.Operations: return "operations building";
                 default: return kind.ToString();
             }
         }

@@ -105,6 +105,7 @@ namespace TrailBatch
             // TB-LOT7: the kinds
             Check(TrailLotKinds.Warns(CatalogKind.Station) && TrailLotKinds.Warns(CatalogKind.Lodge) && TrailLotKinds.Warns(CatalogKind.School) &&
                   TrailLotKinds.Warns(CatalogKind.Patrol) && TrailLotKinds.Warns(CatalogKind.Depot) && TrailLotKinds.Warns(CatalogKind.Sign) &&
+                  TrailLotKinds.Warns(CatalogKind.Operations) &&
                   !TrailLotKinds.Warns(CatalogKind.Line) && !TrailLotKinds.Warns(CatalogKind.Carrier) && !TrailLotKinds.Warns(CatalogKind.Marker) &&
                   !TrailLotKinds.Warns(CatalogKind.Run) && !TrailLotKinds.Warns(CatalogKind.Fence) && !TrailLotKinds.Warns(CatalogKind.Grip) &&
                   !TrailLotKinds.Warns(CatalogKind.Shed), "TB-LOT7", "the warned kinds are not exactly our top-level buildings");

@@ -3521,7 +3521,7 @@ namespace SkiResortMod.Systems
         /// <summary>The six optional item numbers, read once at arm time (prefab data does not change in a session). Run fees and rates
         /// need no prefab. A missing building prefab sends cost −1. The code sends a uint above int.MaxValue as int.MaxValue. By the row's
         /// kind: Line = its lift type's row (LinePerKm, FixedPerMonth, PerKmPerMonth: the fixed-grip row is what those consts alias,
-        /// CG-1). Station / Sign / Lodge / School / Patrol = PlaceableObjectData.m_ConstructionCost. Run: base fee and rates. Also
+        /// CG-1). Station / Sign / Lodge / School / Patrol / Operations = PlaceableObjectData.m_ConstructionCost. Run: base fee and rates. Also
         /// the upgrade items' lock facts (ForbidMultiple from the row, the luxury label from the lodge row for the DUMP). Also one
         /// drift WARN per item per load when a FOUND prefab's cost differs from its SkiCatalog row (informational mirror: "the prefab
         /// wins").</summary>
@@ -3576,6 +3576,14 @@ namespace SkiResortMod.Systems
                             m_ItemCost[i] = ClampCost(placeable.m_ConstructionCost);
                         DepotDef depot = SkiCatalog.DepotByPrefab(item.Prefab);
                         rowCost = depot != null ? depot.BuildCost : -1;
+                        break;
+                    }
+                    case BuildItemKind.Operations:
+                    {
+                        if (live && EntityManager.TryGetComponent(prefab, out PlaceableObjectData placeable))
+                            m_ItemCost[i] = ClampCost(placeable.m_ConstructionCost);
+                        OperationsDef operations = SkiCatalog.OperationsByPrefab(item.Prefab);
+                        rowCost = operations != null ? operations.BuildCost : -1;
                         break;
                     }
                     case BuildItemKind.Lodge:

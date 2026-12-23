@@ -96,6 +96,15 @@ namespace BuildingBatch
                   "BL7", "patrol: 255 at every hour (on duty), seats not needed");
             check(T(BuildingLightKind.Patrol, 22.0, open: false) == R.NightFloor, "BL7b", "patrol switched off: the floor");
 
+            // BL10: the grooming shed and the pump house
+            check(R.KindOf("SkiGroomingShed") == BuildingLightKind.Operations && R.KindOf("SkiPumpHouse") == BuildingLightKind.Operations, "BL10",
+                  "the grooming shed and the pump house are operations buildings");
+            bool allLit = true;
+            for (double h = 0.0; h < 24.0; h += 0.25)
+                allLit &= T(BuildingLightKind.Operations, h, inside: -1, seats: -1) == 255 && R.LitShare(T(BuildingLightKind.Operations, h)) > 0.999;
+            check(allLit, "BL10b", "every window of them is lit at every hour");
+            check(T(BuildingLightKind.Operations, 22.0, open: false) == R.NightFloor, "BL10c", "switched off: the floor");
+
             // BL9: lift stations, lit while the lift runs, from half an hour before the lifts open to half an hour after the close
             check(T(BuildingLightKind.Station, 7.49) == 0 && T(BuildingLightKind.Station, 7.5) == R.StationOpen &&
                   T(BuildingLightKind.Station, 16.99) == R.StationOpen && T(BuildingLightKind.Station, 17.0) == 0, "BL9",

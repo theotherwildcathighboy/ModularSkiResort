@@ -1,0 +1,88 @@
+{
+    "$id": 0,
+    "$type": "0|Game.Prefabs.StaticObjectPrefab, Game",
+    "name": "SkiPumpRiserA",
+    "active": true,
+    "components": {
+        "$id": 1,
+        "$type": "1|System.Collections.Generic.List`1[[Game.Prefabs.ComponentBase, Game]], mscorlib",
+        "$rlength": 2,
+        "$rcontent": [
+            {
+                "$id": 2,
+                "$type": "2|Game.Prefabs.EditorAssetCategoryOverride, Game",
+                "name": "EditorAssetCategoryOverride",
+                "active": true,
+                "m_IncludeCategories": {
+                    "$id": 3,
+                    "$type": "3|System.String[], mscorlib",
+                    "$rlength": 1,
+                    "$rcontent": [
+                        "Ski Resort/Internal"
+                    ]
+                },
+                "m_ExcludeCategories": {
+                    "$id": 4,
+                    "$type": 3,
+                    "$rlength": 1,
+                    "$rcontent": [
+                        "FindIt"
+                    ]
+                }
+            },
+            {
+                "$id": 5,
+                "$type": "4|Game.Prefabs.ObjectSubObjects, Game",
+                "name": "ObjectSubObjects",
+                "active": true,
+                "m_SubObjects": {
+                    "$id": 6,
+                    "$type": "5|Game.Prefabs.ObjectSubObjectInfo[], Game",
+                    "$rlength": 1,
+                    "$rcontent": [
+                        {
+                            "$id": 7,
+                            "$type": "6|Game.Prefabs.ObjectSubObjectInfo, Game",
+                            "m_Object": $fstrref:"UnityGUID:7dc1256672985f840a2e4884a5c4f31a",
+                            "m_Position": {
+                                "$type": "7|Unity.Mathematics.float3, Unity.Mathematics",
+                                "x": 0,
+                                "y": 1.78,
+                                "z": 0
+                            },
+                            "m_Rotation": {
+                                "$type": "8|Unity.Mathematics.quaternion, Unity.Mathematics",
+                                "value": {
+                                    "$type": "9|Unity.Mathematics.float4, Unity.Mathematics",
+                                    "x": 0,
+                                    "y": 0,
+                                    "z": 0,
+                                    "w": 1
+                                }
+                            },
+                            "m_ParentMesh": 0,
+                            "m_GroupIndex": 0,
+                            "m_Probability": 100
+                        }
+                    ]
+                }
+            }
+        ]
+    },
+    "m_Meshes": {
+        "$id": 8,
+        "$type": "10|Game.Prefabs.ObjectMeshInfo[], Game",
+        "$rlength": 1,
+        "$rcontent": [
+            {
+                "$id": 9,
+                "$type": "11|Game.Prefabs.ObjectMeshInfo, Game",
+                "m_Mesh": $fstrref:"CID:7869262a5ca6ee83e9953bdcbbdfcd1f",
+                "m_Position": { "$type": 7, "x": 0, "y": 0, "z": 0 },
+                "m_Rotation": { "$type": 8, "value": { "$type": 9, "x": 0, "y": 0, "z": 0, "w": 1 } },
+                "m_RequireState": 0
+            }
+        ]
+    },
+    "m_Circular": false
+}

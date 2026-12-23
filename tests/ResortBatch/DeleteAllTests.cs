@@ -91,8 +91,15 @@ namespace ResortBatch
             foreach (Match m in rx.Matches(File.ReadAllText(path)))
                 shipped[m.Groups[1].Value] = m.Groups[2].Value;
             s_Check(shipped.Count > 100, "DA-2b", $"shipped list parsed ({shipped.Count} prefabs)");
+            // In the catalog, not frozen in the shipped list yet. A name leaves this set when tools/freeze-shipped.ps1 adds it (DA-2d fails then).
+            var unshipped = new HashSet<string>(StringComparer.Ordinal) { "SkiGroomingShed", "SkiPumpHouse" };
             foreach (KeyValuePair<string, string> t in TargetTypes())
             {
+                if (unshipped.Contains(t.Key))
+                {
+                    s_Check(!shipped.ContainsKey(t.Key), "DA-2d", $"target {t.Key} is not in the shipped list yet (else take it out of `unshipped`)");
+                    continue;
+                }
                 bool ok = shipped.TryGetValue(t.Key, out string type) && type == t.Value;
                 s_Check(ok, "DA-2c", $"target {t.Key} ({t.Value}) is a shipped prefab of ours" + (ok ? "" : $" (shipped type: {type ?? "none"})"));
             }
@@ -155,7 +162,8 @@ namespace ResortBatch
 
         private static void KindMaps()
         {
-            CatalogKind[] buildings = { CatalogKind.Station, CatalogKind.Lodge, CatalogKind.School, CatalogKind.Patrol, CatalogKind.Sign, CatalogKind.Depot };
+            CatalogKind[] buildings = { CatalogKind.Station, CatalogKind.Lodge, CatalogKind.School, CatalogKind.Patrol, CatalogKind.Sign, CatalogKind.Depot,
+                                        CatalogKind.Operations };
             foreach (CatalogKind k in buildings)
                 s_Check(DeleteAllRules.BuildingKindOf(k, out DeleteKind _) && !DeleteAllRules.IsNetKind(k), "DA-6a", $"{k} is a building kind");
             foreach (CatalogKind k in new[] { CatalogKind.Line, CatalogKind.Marker, CatalogKind.Fence, CatalogKind.Shed })
@@ -167,6 +175,8 @@ namespace ResortBatch
             s_Check(!DeleteAllRules.IsNetKind(CatalogKind.Carrier) && !DeleteAllRules.BuildingKindOf(CatalogKind.Carrier, out DeleteKind _), "DA-6d", "Carrier is no kind");
             s_Check(Enum.GetValues(typeof(DeleteKind)).Length == DeleteAllRules.KindCount, "DA-6e", "KindCount == DeleteKind values");
             s_Check(DeleteAllRules.BuildingKindOf(CatalogKind.Depot, out DeleteKind depot) && depot == DeleteKind.Depots, "DA-6f", "a bus depot counts as a bus depot, in no lodge count");
+            s_Check(DeleteAllRules.BuildingKindOf(CatalogKind.Operations, out DeleteKind operations) && operations == DeleteKind.Operations, "DA-6h",
+                    "the grooming shed and the pump house have their own count");
         }
 
         private static void SummaryLine()
@@ -190,7 +200,11 @@ namespace ResortBatch
             var t = new int[DeleteAllRules.KindCount];
             t[(int)DeleteKind.Trails] = 3;
             string ts = DeleteAllRules.Summary(t);
-            s_Check(ts.EndsWith("3 trails (deleted 3)", StringComparison.Ordinal), "DA-7e", "1.1 trails are counted and deleted (last kind): " + ts);
+            s_Check(ts.Contains(", 3 trails, ") && ts.EndsWith("(deleted 3)", StringComparison.Ordinal), "DA-7e", "1.1 trails are counted and deleted: " + ts);
+            var o = new int[DeleteAllRules.KindCount];
+            o[(int)DeleteKind.Operations] = 2;
+            string os = DeleteAllRules.Summary(o);
+            s_Check(os.EndsWith("2 operations buildings (deleted 2)", StringComparison.Ordinal), "DA-7f", "operations buildings are counted and deleted (last kind): " + os);
         }
     }
 }

@@ -18,8 +18,9 @@ namespace SkiResortMod.Systems
 
     /// <summary>APPEND ONLY.
     /// Grip = a carrier's grip (the carrier grip round): a sub-object like the carriers, NOT a carrier (no roster, census or count).
-    /// Shed = a snow shed net (FencePrefab, one per width class), placed from the hub only.</summary>
-    public enum CatalogKind : byte { Line = 0, Carrier = 1, Marker = 2, Station = 3, Lodge = 4, Sign = 5, Run = 6, School = 7, Patrol = 8, Fence = 9, Depot = 10, Grip = 11, Shed = 12 }
+    /// Shed = a snow shed net (FencePrefab, one per width class), placed from the hub only.
+    /// Operations = the grooming shed and the pump house: buildings with no sign link, no score and no jobs.</summary>
+    public enum CatalogKind : byte { Line = 0, Carrier = 1, Marker = 2, Station = 3, Lodge = 4, Sign = 5, Run = 6, School = 7, Patrol = 8, Fence = 9, Depot = 10, Grip = 11, Shed = 12, Operations = 13 }
 
     /// <summary>SkiPrefabCatalogSystem's next step for a query (NextAction; LiftBatch CT-10).</summary>
     public enum CatalogAction : byte { Serve = 0, Validate = 1, Resolve = 2 }
@@ -37,7 +38,7 @@ namespace SkiResortMod.Systems
     public enum LodgeRoadRule : byte { Base = 0, Mountain = 1, None = 2, RoadOptional = 3 }
 
     /// <summary>The build strip's item kinds (bindings.ts BuildItemMeta.kind, lower camel). APPEND ONLY.</summary>
-    public enum BuildItemKind : byte { Sign = 0, Lodge = 1, School = 2, Patrol = 3, Station = 4, Line = 5, Run = 6, Fence = 7, Depot = 8, Shed = 9 }
+    public enum BuildItemKind : byte { Sign = 0, Lodge = 1, School = 2, Patrol = 3, Station = 4, Line = 5, Run = 6, Fence = 7, Depot = 8, Shed = 9, Operations = 10 }
 
     /// <summary>One prefab name of the catalog: the PrefabID (type + name), its hub build item id and its Expected flag.</summary>
     public readonly struct CatalogName
@@ -544,6 +545,24 @@ namespace SkiResortMod.Systems
         }
     }
 
+    /// <summary>The grooming shed or the snowmaking pump house: a roadless building with no sign link, no score, no jobs and no capacity.
+    /// The upkeep is the prefab's.</summary>
+    public sealed class OperationsDef
+    {
+        public readonly string Prefab, BuildItemId;
+        public readonly int BuildCost, Upkeep;
+        public readonly bool Expected;
+
+        public OperationsDef(string prefab, string buildItemId, int buildCost, int upkeep, bool expected)
+        {
+            Prefab = prefab;
+            BuildItemId = buildItemId;
+            BuildCost = buildCost;
+            Upkeep = upkeep;
+            Expected = expected;
+        }
+    }
+
     /// <summary>A ski patrol hut (both huts share one row's numbers, and the HQ differs in look only).</summary>
     public sealed class PatrolDef
     {
@@ -698,6 +717,8 @@ namespace SkiResortMod.Systems
             public const string SnowShed08 = "SkiSnowShed08"; // FencePrefab, item snowShed08
             public const string SnowShed16 = "SkiSnowShed16"; // FencePrefab, item snowShed16
             public const string SnowShed24 = "SkiSnowShed24"; // FencePrefab, item snowShed24
+            public const string GroomingShed = "SkiGroomingShed"; // BuildingPrefab, item groomingShed
+            public const string PumpHouse = "SkiPumpHouse"; // BuildingPrefab, item pumpHouse
             // NAMES-END
         }
 
@@ -813,10 +834,11 @@ namespace SkiResortMod.Systems
         public static readonly IReadOnlyList<DepotDef> Depots;     // 1 row
         public static readonly IReadOnlyList<SchoolDef> Schools;   // 1 row
         public static readonly IReadOnlyList<PatrolDef> Patrols;   // 2 rows
+        public static readonly IReadOnlyList<OperationsDef> Operations;   // 2 rows: the grooming shed, the pump house
         public static readonly IReadOnlyList<SignDef> Signs;       // 2 rows: the straight sign and the angled one (both are the gate)
         /// <summary>Natural 3 "runNatural", Groomed 0, Snowmaking 1, Night 2 (the NAMES-block order).</summary>
         public static readonly IReadOnlyList<RunDef> Runs;
-        /// <summary>The ONE build-item table (28 rows in strip order, in the BUILD-ITEMS block below).</summary>
+        /// <summary>The ONE build-item table (33 rows in strip order, in the BUILD-ITEMS block below).</summary>
         public static readonly IReadOnlyList<BuildItemDef> BuildItems;
         /// <summary>The static initializer's sanity findings. EMPTY when sane. The initializer NEVER throws.</summary>
         public static readonly IReadOnlyList<string> Problems;
@@ -862,6 +884,8 @@ namespace SkiResortMod.Systems
             new BuildItemDef("snowShed08", Names.SnowShed08, BuildItemKind.Shed, "", -1),
             new BuildItemDef("snowShed16", Names.SnowShed16, BuildItemKind.Shed, "", -1),
             new BuildItemDef("snowShed24", Names.SnowShed24, BuildItemKind.Shed, "", -1),
+            new BuildItemDef("groomingShed", Names.GroomingShed, BuildItemKind.Operations, "", -1),
+            new BuildItemDef("pumpHouse", Names.PumpHouse, BuildItemKind.Operations, "", -1),
             // BUILD-ITEMS-END
         };
 
@@ -875,6 +899,7 @@ namespace SkiResortMod.Systems
         private static readonly Dictionary<string, DepotDef> s_Depots = new Dictionary<string, DepotDef>(StringComparer.Ordinal);
         private static readonly Dictionary<string, SchoolDef> s_Schools = new Dictionary<string, SchoolDef>(StringComparer.Ordinal);
         private static readonly Dictionary<string, PatrolDef> s_Patrols = new Dictionary<string, PatrolDef>(StringComparer.Ordinal);
+        private static readonly Dictionary<string, OperationsDef> s_Operations = new Dictionary<string, OperationsDef>(StringComparer.Ordinal);
         private static readonly Dictionary<string, SignDef> s_Signs = new Dictionary<string, SignDef>(StringComparer.Ordinal);
         private static readonly Dictionary<string, RunDef> s_Runs = new Dictionary<string, RunDef>(StringComparer.Ordinal);
         private static readonly Dictionary<string, CatalogName> s_ByName = new Dictionary<string, CatalogName>(StringComparer.Ordinal);
@@ -892,6 +917,7 @@ namespace SkiResortMod.Systems
             DepotDef[] depots = new DepotDef[0];
             SchoolDef[] schools = new SchoolDef[0];
             PatrolDef[] patrols = new PatrolDef[0];
+            OperationsDef[] operations = new OperationsDef[0];
             SignDef[] signs = new SignDef[0];
             RunDef[] runs = new RunDef[0];
             BuildItemDef[] items = s_BuildItemTable ?? new BuildItemDef[0];
@@ -1120,6 +1146,14 @@ namespace SkiResortMod.Systems
                                   expected: true, signJobs: 2),
                 };
 
+                // The grooming shed and the pump house. PLACEHOLDER numbers, not balanced yet: build cost 60,000 / 45,000, upkeep 1,500 each
+                // (the patrol hut's). The prefabs' m_ConstructionCost and m_Upkeep must equal them (LiftBatch CT-12).
+                operations = new[]
+                {
+                    new OperationsDef(Names.GroomingShed, "groomingShed", buildCost: 60000, upkeep: 1500, expected: true),
+                    new OperationsDef(Names.PumpHouse, "pumpHouse", buildCost: 45000, upkeep: 1500, expected: true),
+                };
+
                 // Sign: SkiResortGate.Prefab:25 PlaceableObject m_ConstructionCost must equal this 12000. LiftBatch CT-12 fails on any
                 // difference. The hub writes one "[items] drift" WARN per load while the two disagree.
                 signs = new[]
@@ -1142,7 +1176,7 @@ namespace SkiResortMod.Systems
                                    new KeyValuePair<string, string>(Names.SnowShed08, "snowShed08"),
                                    new KeyValuePair<string, string>(Names.SnowShed16, "snowShed16"),
                                    new KeyValuePair<string, string>(Names.SnowShed24, "snowShed24"),
-                               });
+                               }, operations);
                 for (int i = 0; i < all.Count; i++)
                 {
                     if (all[i].Expected)
@@ -1180,6 +1214,8 @@ namespace SkiResortMod.Systems
                     AddFirst(s_Schools, schools[i].Prefab, schools[i]);
                 for (int i = 0; i < patrols.Length; i++)
                     AddFirst(s_Patrols, patrols[i].Prefab, patrols[i]);
+                for (int i = 0; i < operations.Length; i++)
+                    AddFirst(s_Operations, operations[i].Prefab, operations[i]);
                 for (int i = 0; i < signs.Length; i++)
                     AddFirst(s_Signs, signs[i].Prefab, signs[i]);
                 for (int i = 0; i < runs.Length; i++)
@@ -1212,6 +1248,7 @@ namespace SkiResortMod.Systems
             Depots = Array.AsReadOnly(depots);
             Schools = Array.AsReadOnly(schools);
             Patrols = Array.AsReadOnly(patrols);
+            Operations = Array.AsReadOnly(operations);
             Signs = Array.AsReadOnly(signs);
             Runs = Array.AsReadOnly(runs);
             BuildItems = Array.AsReadOnly(items);
@@ -1257,13 +1294,15 @@ namespace SkiResortMod.Systems
 
         /// <summary>The name list in NAMES-block order. The order is: each lift type's line, then its carriers and its grip, the marker,
         /// the stations, the lodges, the bus depot, the school, the patrol huts (School and Patrol rows sit between the lodges and the
-        /// sign), the sign, the runs, the fence, the snow sheds. Internal: LiftBatch CT-16 builds its twin's names with it.</summary>
+        /// sign), the sign, the runs, the fence, the snow sheds, the operations buildings. Internal: LiftBatch CT-16 builds its twin's names
+        /// with it.</summary>
         internal static List<CatalogName> NameList(IReadOnlyList<LiftTypeDef> lifts, string marker, IReadOnlyList<StationDef> stations,
                                                    IReadOnlyList<LodgeDef> lodges, IReadOnlyList<SchoolDef> schools,
                                                    IReadOnlyList<PatrolDef> patrols, IReadOnlyList<SignDef> signs,
                                                    IReadOnlyList<RunDef> runs, IReadOnlyList<string> fences = null,
                                                    IReadOnlyList<DepotDef> depots = null,
-                                                   IReadOnlyList<KeyValuePair<string, string>> sheds = null)
+                                                   IReadOnlyList<KeyValuePair<string, string>> sheds = null,
+                                                   IReadOnlyList<OperationsDef> operations = null)
         {
             var all = new List<CatalogName>(40);
             for (int i = 0; i < lifts.Count; i++)
@@ -1297,6 +1336,8 @@ namespace SkiResortMod.Systems
             // Snow sheds: one net per width class (Key = prefab, Value = item id), placed from the hub only (no vanilla menu entry)
             for (int i = 0; sheds != null && i < sheds.Count; i++)
                 all.Add(new CatalogName(sheds[i].Key, TypeShed, CatalogKind.Shed, sheds[i].Value, true));
+            for (int i = 0; operations != null && i < operations.Count; i++)
+                all.Add(new CatalogName(operations[i].Prefab, TypeBuilding, CatalogKind.Operations, operations[i].BuildItemId, operations[i].Expected));
             return all;
         }
 
@@ -1615,6 +1656,7 @@ namespace SkiResortMod.Systems
                 case BuildItemKind.Fence: return name == CatalogKind.Fence;
                 case BuildItemKind.Depot: return name == CatalogKind.Depot;
                 case BuildItemKind.Shed: return name == CatalogKind.Shed;
+                case BuildItemKind.Operations: return name == CatalogKind.Operations;
                 default: return false;
             }
         }
@@ -1685,6 +1727,12 @@ namespace SkiResortMod.Systems
         public static PatrolDef PatrolByPrefab(string name)
         {
             return !string.IsNullOrEmpty(name) && s_Patrols.TryGetValue(name, out PatrolDef def) ? def : null;
+        }
+
+        /// <summary>The grooming shed's or the pump house's row, or null. Not an upgrade building: it links to no sign.</summary>
+        public static OperationsDef OperationsByPrefab(string name)
+        {
+            return !string.IsNullOrEmpty(name) && s_Operations.TryGetValue(name, out OperationsDef def) ? def : null;
         }
 
         /// <summary>A lodge, the school, a patrol hut or the bus depot: every top-level building this catalog links to a sign.</summary>
