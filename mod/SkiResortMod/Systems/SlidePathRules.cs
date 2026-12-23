@@ -19,7 +19,7 @@ namespace SkiResortMod.Systems
         public const float TurnM = 3f;               // the momentum: at grade g the direction turns by g / TurnM per meter toward the fall line
         public const int SmoothSteps = 5;            // the smoothing reaches this many steps each way (+-20 m)
         public const float FlatGrade = HazardSlideRules.RunoutFlatGrade, FlatWindowM = HazardSlideRules.RunoutWindowM;
-        public const float StartZoneM = 30f;         // the start zone along the path, before the runout counts
+        public const float StartZoneM = AvalancheSizeRules.SlideStartZoneM;         // the start zone along the path, before the runout counts
         public const float RiseM = 4f;               // the snow does not climb higher than this over its lowest point
         public const float MinPathM = 30f;           // a shorter path is no slide
         public const float AboveM = 18f, BelowM = 14f;   // the drawing frame goes on this far above the crown and below the toe

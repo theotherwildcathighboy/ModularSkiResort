@@ -8,16 +8,15 @@
 //   THE ORDER (custody first): a slide fires only when no ski carrier is on the trail AND no rider of ours is in
 //              custody at, or bound to, any building it would destroy (SkiRiderSystem.RidersAt: line, holding spot, lunch seat, a lift's
 //              carriers, a skier's lodge) AND no rider of ours is on the carriers of a lift it would close. The buildings
-//              it would destroy: the oriented footprint touches the corridor, not spared (sign, sub-building, vanilla-indestructible),
-//              at most 3, ours first, then the nearest to the center line (vanilla buildings too, bounded, "like tornadoes
-//              and hail"). In the same pass, in this order: (1) debris on the runout, the trail closed (reason Debris);
+//              it would destroy: the oriented footprint touches the corridor, not spared (HazardSlideRules.FateOf: only the resort's own),
+//              at most the size's count, the nearest to the center line first. In the same pass, in this order: (1) debris on the runout, the trail closed (reason Debris);
 //              (2) every lift whose line chord crosses the corridor, and every lift whose station is destroyed, gets the debris close
 //              (SkiLiftService bit 1 + m_Spare0: the Close lift path, boarding stops at once, the empty loop holds); (3) the buildings get
 //              vanilla's Damage + Destroy events (DestroyAbandonedSystem's and DebugSystem's path: no EventPrefab, no target buffer, so the
 //              InitializeSystem :649 trap does not apply) and vanilla's destroyed icon. The window lies before lift hours (09:00) and outside lunch, so the hill is
 //              empty; the occupancy check proves it per building. This file calls no custody API (gate HAZARDCUSTODY): it never moves,
 //              releases or seats a rider; it waits for them.
-//   Clear      debris and the lift close end after 12 game hours with an active patrol building in the ski area at the slide, 36 without
+//   Clear      debris and the lift close end after the size's clear time (AvalancheSizeRules: 2 to 72 game hours, less with an active patrol building)
 //              (minute resolution through the pass's expiry check). A destroyed building stays vanilla's (the player rebuilds or
 //              bulldozes it); every reader of ours treats it as the DestroyedRules header says.
 // Logs: "Hazard [event] Avalanche on ..." (the hub's ledger kind 13), "Hazard [event] ... closed: avalanche debris" (kind 14),
@@ -49,7 +48,7 @@ namespace SkiResortMod.Systems
         }
 
         private EntityArchetype m_DamageEvent, m_DestroyEvent;
-        private EntityQuery m_HazardQuery, m_LiftServiceQuery, m_BuildingQuery, m_FireConfigQuery, m_DisasterConfigQuery;
+        private EntityQuery m_HazardQuery, m_LiftServiceQuery, m_BuildingQuery, m_FireConfigQuery, m_DisasterConfigQuery, m_InsideQuery;
         private Game.Notifications.IconCommandSystem m_IconCommands;
         private SkiRiderSystem m_Riders;
         private SkiCarrierSystem m_Carriers;
@@ -85,6 +84,8 @@ namespace SkiResortMod.Systems
             // path skips Placeholder buildings (FloodCheckSystem.cs:262, WeatherPhenomenonSystem.cs:190, FireHazardSystem.cs:309-312)
             m_FireConfigQuery = GetEntityQuery(ComponentType.ReadOnly<FireConfigurationData>());
             m_DisasterConfigQuery = GetEntityQuery(ComponentType.ReadOnly<DisasterConfigurationData>());
+            m_InsideQuery = GetEntityQuery(ComponentType.ReadOnly<Game.Citizens.Citizen>(), ComponentType.ReadOnly<Game.Citizens.CurrentBuilding>(),
+                ComponentType.Exclude<Deleted>());
             CreateRoads();   // road edges and snow sheds (SkiHazardSystem.Roads.cs)
             m_IconCommands = World.GetOrCreateSystemManaged<Game.Notifications.IconCommandSystem>();
             m_Riders = World.GetOrCreateSystemManaged<SkiRiderSystem>();
@@ -234,10 +235,20 @@ namespace SkiResortMod.Systems
                     EntityManager.SetComponentData(trail, hz.WithSlideDecision(dayKey));
                 return changed;
             }
-            TrailMemo aimed = m.HasRelease ? Aimed(trail, m, 3) : m;
+            // the dice first (one roll a day, the same answer at every pass): no path and no building scan on the many days without a slide
+            double chance = HazardSlideRules.Chance(m.H), dice = HazardSlideRules.Dice(m.TopXCm, m.TopZCm, dayKey);
+            bool slides = m.HasRelease && dice < chance;
+            byte size = slides ? RolledSize(trail, m, dayKey, 0) : (byte)0;
+            TrailMemo aimed = size > 0 ? Aimed(trail, m, size) : m;
             if (aimed.Runout == null)
             {
-                EntityManager.SetComponentData(trail, hz.WithSlideDecision(dayKey));   // no start zone or no way down: no slide path
+                EntityManager.SetComponentData(trail, hz.WithSlideDecision(dayKey));   // no slide today, or no way down
+                if (m.HasRelease)
+                {
+                    m_SlideRolls++;
+                    Mod.Log.Info($"Hazard [slide] \"{NameOf(trail)}\" rolled, no slide (dice {dice:F3}, chance {chance:F3} at danger {m.H:F2}; " +
+                                 $"frequency {frequency} % is in the danger){(slides ? ": no path down the slope" : "")}");
+                }
                 return changed;
             }
 
@@ -265,13 +276,6 @@ namespace SkiResortMod.Systems
                 return changed;
             }
             m_SlideRolls++;
-            double chance = HazardSlideRules.Chance(m.H), dice = HazardSlideRules.Dice(m.TopXCm, m.TopZCm, dayKey);
-            if (!(dice < chance))
-            {
-                Mod.Log.Info($"Hazard [slide] \"{NameOf(trail)}\" rolled, no slide (dice {dice:F3}, chance {chance:F3} at danger {m.H:F2}; " +
-                             $"frequency {frequency} % is in the danger)");
-                return changed;
-            }
             return Slide(trail, aimed, hz, now, hits, lifts, chance, dice, capped) | changed;
         }
 
@@ -292,14 +296,18 @@ namespace SkiResortMod.Systems
             if (why != null)
                 return true;   // already occupied, no path scan
             m_PathBuildings.Clear();
-            ScanPath(m, m_PathBuildings);
-            // the candidates (not spared), then the slide's targets: ours first, then the nearest to the center line, at most 3 (H1)
+            int most = AvalancheSizeRules.Buildings(m.Slide.m_Size);
+            if (most > 0)
+                ScanPath(m, m_PathBuildings);
+            HashSet<Entity> people = SkiResortSettings.AvalancheInjuriesOn ? null : WithPeople(m_PathBuildings);
+            // the candidates (not spared), then the slide's targets: the nearest to the center line, at most the size's count
             var cand = new List<PathBuilding>();
             var riders = new List<int>();
             foreach (PathBuilding b in m_PathBuildings)
             {
                 int r = m_Riders.RidersAt(b.Entity);
-                if (HazardSlideRules.FateOf(b.Sign, b.Owned, b.Station, r, b.Indestructible) == SlideBuildingFate.Spare)
+                if (HazardSlideRules.FateOf(b.Ours, b.Sign, b.Owned, b.Station, r, b.Indestructible, people != null && people.Contains(b.Entity)) ==
+                    SlideBuildingFate.Spare)
                     continue;
                 cand.Add(b);
                 riders.Add(r);
@@ -311,16 +319,18 @@ namespace SkiResortMod.Systems
                 ours[i] = cand[i].Ours;
                 dist2[i] = cand[i].Dist2;
             }
-            int[] pick = HazardSlideRules.Targets(ours, dist2, cand.Count, HazardSlideRules.MaxBuildingsPerSlide);
+            int[] pick = HazardSlideRules.Targets(ours, dist2, cand.Count, most);
             capped = cand.Count - pick.Length;
             foreach (int i in pick)
             {
                 PathBuilding b = cand[i];
-                if (HazardSlideRules.FateOf(b.Sign, b.Owned, b.Station, riders[i], b.Indestructible) == SlideBuildingFate.Occupied)
+                if (HazardSlideRules.FateOf(b.Ours, b.Sign, b.Owned, b.Station, riders[i], b.Indestructible) == SlideBuildingFate.Occupied)
                     why = (why == null ? "" : why + "; ") + $"{riders[i]} rider(s) at \"{BuildingName(b.Entity, b.Prefab)}\"";
                 else
                     destroy.Add(b);
             }
+            if (!AvalancheSizeRules.Harms(m.Slide.m_Size))
+                return why != null;   // a sluff closes no lift
             m_Census.CopyLiftChords(m_ChordBases, m_ChordTops, m_Chords);
             for (int i = 0; i < m_Chords.Count; i++)
             {
@@ -394,7 +404,7 @@ namespace SkiResortMod.Systems
                 {
                     Entity = e, Prefab = prefab, Xz = pos.xz, Dist2 = HazardSlideRules.PolylineDist2(m.Runout, pos.xz),
                     Sign = m_PrefabCatalog.IsSign(prefab), Owned = EntityManager.HasComponent<Owner>(e), Station = station,
-                    Ours = station || m_PrefabCatalog.IsUpgradeBuilding(prefab),
+                    Ours = station || m_PrefabCatalog.IsUpgradeBuilding(prefab) || m_PrefabCatalog.OperationsPrefabSet.Contains(prefab),
                     Indestructible = HazardSlideRules.Indestructible(IntegrityOf(prefab)),
                 });
             }
@@ -402,6 +412,27 @@ namespace SkiResortMod.Systems
             m_ScanRead += read;
             m_ScanAll = m_AllBuildings.Count;
             m_ScanMaxMs = Math.Max(m_ScanMaxMs, SkiFrameCost.Ms(t0));
+        }
+
+        /// <summary>The resort's buildings among <paramref name="hits"/> with a person inside, by the test vanilla uses for the people a
+        /// destroyed building traps (Citizen + CurrentBuilding, AddHealthProblemSystem.cs:416). Read only when a slide is due and "Avalanches
+        /// can injure people" is off.</summary>
+        private HashSet<Entity> WithPeople(List<PathBuilding> hits)
+        {
+            var ours = new HashSet<Entity>();
+            foreach (PathBuilding b in hits)
+                if (b.Ours)
+                    ours.Add(b.Entity);
+            var with = new HashSet<Entity>();
+            if (ours.Count == 0)
+                return with;
+            using (NativeArray<Game.Citizens.CurrentBuilding> at = m_InsideQuery.ToComponentDataArray<Game.Citizens.CurrentBuilding>(Allocator.Temp))
+                for (int i = 0; i < at.Length && with.Count < ours.Count; i++)
+                    if (ours.Contains(at[i].m_CurrentBuilding))
+                        with.Add(at[i].m_CurrentBuilding);
+            if (with.Count > 0)
+                Mod.Log.Info($"Hazard [slide] {with.Count} of {ours.Count} resort building(s) in the path spared: people inside, and \"Avalanches can injure people\" is off");
+            return with;
         }
 
         /// <summary>Vanilla's structural integrity of a building prefab (EventHelpers.GetStructuralIntegrity, 1.7.0f1 :136-159):
@@ -427,18 +458,21 @@ namespace SkiResortMod.Systems
             if (m_DestroyedFrame == now)
                 destroy.RemoveAll(b => m_DestroyedThisPass.Contains(b.Entity));   // an earlier slide of this pass hit it
             bool patrol = m.Gate != Entity.Null && m_GatePatrols.TryGetValue(m.Gate, out List<PatrolCoverageRules.Patrol> pl) && pl.Count > 0;
-            double hours = HazardSlideRules.ClearHours(patrol);
+            byte size = m.Slide.m_Size;
+            double hours = AvalancheSizeRules.ClearHours(size, patrol);
             int until = AvalancheRules.FrameIn(now, hours);
             // (1) debris on the runout: the trail closes (entry-only, as every hazard closure)
             EntityManager.SetComponentData(trail, hz.WithDebris(m.DebrisFromCm, m.DebrisToCm, until));
             WriteSlide(trail, m, until, now);   // the record of its path, and the trails it crosses (SkiHazardSystem.Path.cs)
             m_Slides++;
-            Mod.Log.Info($"Hazard [event] Avalanche on \"{NameOf(trail)}\" (ledger kind 13): debris {m.DebrisFromCm / 100.0:F0}-{m.DebrisToCm / 100.0:F0} m " +
+            Mod.Log.Info($"Hazard [event] Avalanche on \"{NameOf(trail)}\" (ledger kind 13): size {size}, {m.Slide.LengthM:F0} m down the slope, debris {m.DebrisFromCm / 100.0:F0}-{m.DebrisToCm / 100.0:F0} m " +
                          $"along the trail, cleared in {hours:F0} h ({(patrol ? "a patrol building in the area" : "no patrol building in the area")}); " +
                          $"danger {m.H:F2}, dice {dice:F3} < chance {chance:F3}; {lifts.Count} lift(s) and {destroy.Count} building(s) in its path");
             m_SlideFrame[trail] = now;   // TrailSystem's undo keeps this newer debris (TrailHazardEditRules.Restored)
-            SkiResortDaySystem.Current?.NoteHazardEvent(m.Gate, SkiDayEventKind.Avalanche, trail, m_PendingHurt);   // the ledger kind 13 (Count = skiers hurt, 0 in the morning)
-            Cloud(trail, m);   // the powder cloud (a look only; it never blocks the slide)
+            SkiResortDaySystem.Current?.NoteHazardEvent(m.Gate, SkiDayEventKind.Avalanche, trail, m_PendingHurt,
+                cutOff: size >= AvalancheSizeRules.Large);   // the ledger kind 13 (Count = skiers hurt, 0 in the morning; flag 1 = a very large one)
+            if (size > AvalancheSizeRules.Min)
+                Cloud(trail, m);   // the powder cloud (a look only; it never blocks the slide)
             bool changed = SetReason(trail, HazardReason.Debris, m.H, m.Covered);
             if (m_NextExpiry == 0 || (int)((uint)until - (uint)m_NextExpiry) < 0)
                 m_NextExpiry = until;
@@ -452,7 +486,8 @@ namespace SkiResortMod.Systems
                     lost++;
             if (lost > 0)
                 SkiResortDaySystem.Current?.NoteHazardEvent(m.Gate, SkiDayEventKind.BuildingsLost, trail, lost);   // the ledger kind 15
-            RoadDebrisFor(trail, m, hours, now);   // (4) debris on the roads in the corridor (SkiHazardSystem.Roads.cs)
+            if (AvalancheSizeRules.Harms(size))
+                RoadDebrisFor(trail, m, hours, now);   // (4) debris on the roads in the corridor (SkiHazardSystem.Roads.cs)
             return changed;
         }
 

@@ -5,19 +5,16 @@
 //   AV-S2   MarksDay: only Roll and SkipDay make the day's decision (Low asks again at the next window pass).
 //   AV-S3   Chance: 0.5 x (H - 0.40) / 0.60, clamped; NaN and H under 0.40 give 0. The frequency option acts through H only (fix check L11).
 //   AV-S4   Dice: deterministic from saved facts, in [0, 1), uniform enough (mean, quartile share), neighbors differ (Fmix32).
-//   AV-S5   Clear times: 12 h with a patrol building, 36 h without.
-//   AV-S6   Runout: the samples and the end (first 30 m window under grade 0.18, at least 30 m, at most 300 m, never past the end).
-//   AV-S7   FateOf: the Welcome Sign and sub-buildings are spared; a building with a rider of ours at it is Occupied (the slide waits);
+//   AV-S7   FateOf: the Welcome Sign, sub-buildings, buildings outside the resort and (injuries off) with people inside are spared; one with a rider of ours at it is Occupied (the slide waits);
 //           any other building in the corridor is destroyed (the order: custody first).
-//   AV-S8   Corridor geometry: circle and chord against the widened runout; the half width.
-//   AV-S9   The debris span in cm (clamped to the trail).
+//   AV-S8   Corridor geometry: circle and chord against the widened runout.
 //   AV-S10  A climate table twice as long gives the same storm scale.
 //   AV-S12  The runout window mirrors TrailRules.GradeWindowM (source read: ResortBatch does not link TrailRules).
 //   AV-S13  The destroy order, a source gate: vanilla Damage + Destroy events are made in ONE place (SkiHazardSystem.Slide.cs), after the
 //           occupancy check (RidersAt, CarriersOn, FateOf) and in the order debris, lift close, buildings.
 //   AV-S14  Critique H1: the oriented footprint against the corridor (a long building is hit by its rectangle, not a half-diagonal
 //           circle), the corridor bounds prefilter, the distance to the center line.
-//   AV-S15  Critique H1: the targets (ours first, then the nearest, at most 3), vanilla's indestructible skip (structural integrity
+//   AV-S15  Critique H1: the targets (ours first, then the nearest, at most the cap), vanilla's indestructible skip (structural integrity
 //           >= 1e8, the spawnable-level integrity), FateOf spares an indestructible building.
 // The lift side (debris close, timed wait) is LiftBatch LD-H-7 / LD-H-8; the saved fields are SaveBatch SL-LS4 / SL-HZ5 / SL-HZ6.
 
@@ -88,13 +85,12 @@ namespace ResortBatch
             Check(t.Length == 3 && t[0] == 1 && t[1] == 2 && t[2] == 0, "AV-S15", "targets are not ours first, then the nearest, at most 3");
             Check(HazardSlideRules.Targets(new bool[0], new float[0], 0, 3).Length == 0 &&
                   HazardSlideRules.Targets(new[] { true, true }, new[] { 4f, 4f }, 2, 3).Length == 2, "AV-S15", "fewer candidates than the cap");
-            Check(HazardSlideRules.MaxBuildingsPerSlide == 3, "AV-S15", "the cap is not 3 buildings a slide");
             Check(HazardSlideRules.BuildingIntegrity(3, 9f, 1f, 2f, 3f, 4f, 5f) == 3f && HazardSlideRules.BuildingIntegrity(-1, 9f, 1f, 2f, 3f, 4f, 5f) == 9f &&
                   HazardSlideRules.BuildingIntegrity(6, 9f, 1f, 2f, 3f, 4f, 5f) == 9f, "AV-S15", "integrity by level != vanilla's GetStructuralIntegrity");
             Check(HazardSlideRules.Indestructible(1e8f) && HazardSlideRules.Indestructible(float.PositiveInfinity) &&
                   !HazardSlideRules.Indestructible(9.9e7f) && !HazardSlideRules.Indestructible(float.NaN), "AV-S15", "the 1e8 skip");
-            Check(HazardSlideRules.FateOf(false, false, false, 0, true) == SlideBuildingFate.Spare &&
-                  HazardSlideRules.FateOf(false, false, true, 2, true) == SlideBuildingFate.Spare, "AV-S15", "an indestructible building is a target");
+            Check(HazardSlideRules.FateOf(true, false, false, false, 0, true) == SlideBuildingFate.Spare &&
+                  HazardSlideRules.FateOf(true, false, false, true, 2, true) == SlideBuildingFate.Spare, "AV-S15", "an indestructible building is a target");
         }
 
         private static bool Check(bool cond, string where, string msg) => s_Check(cond, Tag + where, msg);
@@ -124,7 +120,6 @@ namespace ResortBatch
                   !HazardSlideRules.MarksDay(SlideGate.Low) && !HazardSlideRules.MarksDay(SlideGate.Wait) &&
                   !HazardSlideRules.MarksDay(SlideGate.NotNow) && !HazardSlideRules.MarksDay(SlideGate.DisastersOff), "AV-S2",
                   "MarksDay is not Roll + SkipDay only");
-            Check(HazardSlideRules.ClearHours(true) == 12.0 && HazardSlideRules.ClearHours(false) == 36.0, "AV-S5", "clear times != 12 / 36 h");
         }
 
         // ------------------------------------------------------------------------------------------------------------------------ AV-S3, S4
@@ -170,12 +165,15 @@ namespace ResortBatch
 
         private static void Fate()
         {
-            Check(HazardSlideRules.FateOf(true, false, false, 0) == SlideBuildingFate.Spare && HazardSlideRules.FateOf(true, false, false, 3) ==
+            Check(HazardSlideRules.FateOf(true, true, false, false, 0) == SlideBuildingFate.Spare && HazardSlideRules.FateOf(true, true, false, false, 3) ==
                   SlideBuildingFate.Spare, "AV-S7", "the Welcome Sign is not spared");
-            Check(HazardSlideRules.FateOf(false, true, false, 0) == SlideBuildingFate.Spare, "AV-S7", "a sub-building is not spared");
-            Check(HazardSlideRules.FateOf(false, true, true, 0) == SlideBuildingFate.Destroy && HazardSlideRules.FateOf(false, false, false, 0) ==
+            Check(HazardSlideRules.FateOf(true, false, true, false, 0) == SlideBuildingFate.Spare, "AV-S7", "a sub-building is not spared");
+            Check(HazardSlideRules.FateOf(false, false, false, false, 0) == SlideBuildingFate.Spare && HazardSlideRules.FateOf(false, false, false, false, 2) ==
+                  SlideBuildingFate.Spare, "AV-S7", "a building that is not the resort's (a home, a service, a signature building) is destroyed or holds the slide");
+            Check(HazardSlideRules.FateOf(true, false, false, false, 0, false, true) == SlideBuildingFate.Spare, "AV-S7", "a building with people inside is not spared (injuries off)");
+            Check(HazardSlideRules.FateOf(true, false, true, true, 0) == SlideBuildingFate.Destroy && HazardSlideRules.FateOf(true, false, false, false, 0) ==
                   SlideBuildingFate.Destroy, "AV-S7", "an empty station / building in the path is not destroyed");
-            Check(HazardSlideRules.FateOf(false, false, false, 1) == SlideBuildingFate.Occupied && HazardSlideRules.FateOf(false, true, true, 2) ==
+            Check(HazardSlideRules.FateOf(true, false, false, false, 1) == SlideBuildingFate.Occupied && HazardSlideRules.FateOf(true, false, true, true, 2) ==
                   SlideBuildingFate.Occupied, "AV-S7", "a building with a rider of ours at it is not Occupied (custody first)");
         }
 

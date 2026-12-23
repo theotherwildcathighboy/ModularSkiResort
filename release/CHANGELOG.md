@@ -36,6 +36,14 @@ Notes...
 - A large resort is split into areas. Each area has its own picture, in the hub and on the poster. You can rename an area, turn its view, move a lift to another area, or leave it off the poster.
 - The poster shows the share of each difficulty in percent and lists every trail with its length, top, bottom and drop. From 25 trails the list gets a second sheet.
 
+**Avalanches:**
+- An avalanche runs down the slope instead of along the trail. It can leave the trail and reach another one. Every trail it reaches closes.
+- Avalanches have sizes 1 to 5. Most are small and cleared within hours. Large ones are rare. They run farther, stay longer and can destroy up to 5 buildings of the resort.
+- An avalanche no longer destroys houses or city buildings.
+- With "Avalanches can injure people" off, resort buildings with people inside stay standing.
+- Avalanche danger and the snow report now use the same amount of new snow.
+- The snow cloud no longer stops at a small bump in the slope.
+
 ## 1.1.2 (PDX version 9, 2026-12-22)
 
 - Save compatible with previous: yes

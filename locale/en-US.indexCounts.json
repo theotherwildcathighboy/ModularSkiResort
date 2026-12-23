@@ -12,6 +12,7 @@
   "SkiResort.Chirp[LocalUp]": 3,
   "SkiResort.Chirp[AvalancheHurt]": 3,
   "SkiResort.Chirp[AvalancheCutOff]": 2,
+  "SkiResort.Chirp[AvalancheLarge]": 2,
   "SkiResort.Chirp[AvalancheRoad]": 2,
   "SkiResort.Chirp[PatrolAllClear]": 3,
   "SkiResort.Chirp[PatrolSweepPartial]": 2

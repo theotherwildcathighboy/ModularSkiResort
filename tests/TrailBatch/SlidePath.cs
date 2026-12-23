@@ -1,12 +1,8 @@
-// The slide's path down the slope (SlidePathRules) on the ground of two real cities, and the slide drawn on it.
-//   AV-P1  the path against the fall line on 14 real trails of two cities (data/slide-terrain.json.gz: their points and the terrain
-//          around them): median under 10 degrees, 95th percentile under 25 on each city. Fault fixture: the trails' own spines fail it.
-//   AV-P2  a bench and a cat track across the slope do not turn the slide along themselves; small gullies do not make it zigzag.
-//   AV-P3  a trail drawn uphill: the slide starts at the higher end and runs down.
-//   AV-P4  the end: flat ground, a rise, the length asked for; a longer walk starts as a shorter one; a saved slide walks the same line.
-//   AV-P5  Span: the trails the debris reaches, and how far; Legacy: debris saved without a record.
-//   AV-P6  the drawn slide: a ribbon finds its place in the slide's frame, and the bed is drawn everywhere, once: on the trail by the
-//          ribbon, off it by the curb's bed.
+// The slide's path down the slope (SlidePathRules) on 14 real trails of two cities (data/slide-terrain.json.gz) and the slide drawn on it.
+//   AV-P1 the angle to the fall line: median under 10 degrees, 95th percentile under 25 (the trails' own spines fail it); AV-P2 a bench, a
+//   cat track or a small gully does not turn the slide; AV-P3 a trail drawn uphill; AV-P4 where the path ends, a saved slide walks the same
+//   line; AV-P5 the trails the debris reaches, debris of 1.0.0 to 1.1.3; AV-P6 the bed is drawn once everywhere: by the ribbon on the trail,
+//   by the curb off it; AV-P7 the sizes 1 to 5: length, width, height under a bridge, clean-up.
 // TB_SLIDEPATH_DIR=<dir>: writes the paths as paths.json for the pictures.
 
 using System;
@@ -86,7 +82,7 @@ namespace TrailBatch
 
         private static void SlidePathTests()
         {
-            const float cap = SlidePathRules.StartZoneM + HazardSlideRules.RunoutMaxM, window = 12f;
+            const float cap = SlidePathRules.StartZoneM + 300f, window = 12f;
             List<SlideSite> sites = SlideSites();
             var export = new List<object>();
             int uphill = 0;
@@ -137,6 +133,52 @@ namespace TrailBatch
             SlidePathSpans();
             foreach (SlideSite s in sites)
                 SlidePathDrawn(s);
+            SlideSizes(sites);
+        }
+
+        private static void SlideSizes(List<SlideSite> sites)
+        {
+            var carried = new int[6];
+            foreach (SlideSite s in sites)
+            {
+                float2 rel = SlideRelease(s, out _, out _);
+                float2[] longest = SlidePathRules.Path(s.Height, rel, AvalancheSizeRules.PathM(4) - 1f);   // the fixture's terrain holds a size 4
+                float[] arc = TrailRules.Arc(longest);
+                byte max = AvalancheSizeRules.MaxSize(arc[arc.Length - 1], at => s.Height(rel) - s.Height(TrailRules.PointAt(longest, arc, at)));
+                carried[max]++;
+                for (byte size = 1; size <= max; size++)
+                    SizeDrawn($"{s.Map} trail {s.Trail}", s.Height, rel, size, 0.5f * s.Shape.Width[0]);
+            }
+            Check(carried[1] < sites.Count && carried[4] > 0, "AV-P7", "no real trail carries more than a size 1, or none a size 4");
+            Console.WriteLine($"INFO  AV-P7 largest size on {sites.Count} real trails (size 5 not asked): 1 x {carried[1]}, 2 x {carried[2]}, 3 x {carried[3]}, 4 x {carried[4]}");
+            float2[] five = SizeDrawn("an even slope", p => 900f - 0.5f * p.x, float2.zero, 5, 100f);
+            Check(Near(SlidePathRules.Length(five), 830f, 0.5f), "AV-P7", "a size 5 slide on an even slope does not run 830 m");
+        }
+
+        private static float2[] SizeDrawn(string where, Func<float2, float> h, float2 rel, byte size, float trailHalf)
+        {
+            float2[] q = SlidePathRules.Path(h, rel, AvalancheSizeRules.PathM(size));
+            float len = SlidePathRules.Length(q), half = SlidePathRules.HalfWidth(AvalancheSizeRules.HalfWidthM(size, len), trailHalf);
+            SlideLook k = SlideLook.Of(SlidePathRules.AboveM + SlidePathRules.ZoneOf(len), SlidePathRules.AboveM + len);
+            k.Shape = SlidePathRules.Frame(q, half);
+            k.HalfCapM = half / AvalancheSlabRules.DepositFan;
+            k.SizeClass = size;
+            ReliefPlan pile = AvalancheLookRules.Pile(k.Shape, k, 77u, 0), curb = AvalancheLookRules.Curb(k.Shape, k, 77u, p => 1e9f);
+            float top = AvalancheLookRules.PileTop(k), most = 0f, wide = 0f;
+            for (int i = 0; i < pile.Vertices; i++)
+            {
+                most = math.max(most, pile.Lift[i]);
+                wide = math.max(wide, math.sqrt(HazardSlideRules.PolylineDist2(q, pile.Xz[i])));
+            }
+            Check(pile.Vertices > 0 && pile.Vertices <= AvalancheLookRules.ReliefVertexCap && curb.Vertices > 0 && most > 0.3f * top && most < 5f && wide <= half + 3f, "AV-P7",
+                $"{where}, size {size}: {len:F0} m long, {2f * half:F0} m wide, {pile.Vertices} vertices, the pile {most:F1} m high (under a 5 m bridge) and {wide:F1} m from the middle at most");
+            Check(size != 1 || top == AvalancheLookRules.PileSize1M, "AV-P7", "a size 1 slide has a high pile");
+            Check(AvalancheLookRules.SinkHours(k.Kind, true, size) <= 0.5f * AvalancheSizeRules.ClearHours(size, true) + 1e-4 && AvalancheLookRules.SinkHours(k.Kind, false, size) <=
+                  0.5f * AvalancheSizeRules.ClearHours(size, false) + 1e-4, "AV-P7", $"size {size}: the pile sinks over more than half its time");
+            var other = k;
+            other.SizeClass = (byte)(size == 3 ? 2 : 3);
+            Check(other.Key() != k.Key(), "AV-P7", "two sizes share a look key");
+            return q;
         }
 
         private static float MostOff(float2[] q, float2 way)
@@ -217,7 +259,7 @@ namespace TrailBatch
         /// <summary>The slide of one real trail as the game draws it: the ribbon's bed on the trail, the curb's bed off it.</summary>
         private static void SlidePathDrawn(SlideSite s)
         {
-            float2[] q = SlidePathRules.Path(s.Height, SlideRelease(s, out _, out _), SlidePathRules.StartZoneM + HazardSlideRules.RunoutMaxM);
+            float2[] q = SlidePathRules.Path(s.Height, SlideRelease(s, out _, out _), SlidePathRules.StartZoneM + 300f);
             float len = SlidePathRules.Length(q), half = SlidePathRules.HalfWidth(AvalancheSlabRules.DepositHalfCap(len), 0.5f * s.Shape.Width[0]);
             SlideLook k = SlideLook.Of(SlidePathRules.AboveM + SlidePathRules.ZoneOf(len), SlidePathRules.AboveM + len);
             k.Shape = SlidePathRules.Frame(q, half);

@@ -83,7 +83,7 @@ namespace SkiResortMod.Systems
             public byte Kind;
             public float Terrain, StartY, Grade, AreaM2;
             public float2 Top;
-            public double H, PrevH, StormScale;
+            public double H, PrevH, StormScale, Load;   // Load: the new snow term of H (0..1), the size roll reads it
             public bool Covered;
             // The slide this memo was aimed for (SkiHazardSystem.Path.cs Aimed; empty in the facts): its path down the slope, the
             // corridor's line and half width, the debris span on this trail's spine (cm), the other trails it reaches, its record
@@ -122,7 +122,7 @@ namespace SkiResortMod.Systems
         private readonly Dictionary<Entity, TrailMemo> m_Memo = new Dictionary<Entity, TrailMemo>();
         private readonly Dictionary<Entity, HazardReason> m_Reason = new Dictionary<Entity, HazardReason>();
         private readonly Dictionary<Entity, double> m_AreaDanger = new Dictionary<Entity, double>();
-        private readonly List<KeyValuePair<Entity, double>> m_PassTrails = new List<KeyValuePair<Entity, double>>();   // Pass: each trail's danger
+        private readonly List<KeyValuePair<Entity, double2>> m_PassTrails = new List<KeyValuePair<Entity, double2>>();   // Pass: each trail's danger
         private int m_ExpertsHeld;   // Experts-only trails held past the others' control time (AvalancheRules.ExpertsHeld), this load
         private readonly Dictionary<Entity, double> m_AreaCoverage = new Dictionary<Entity, double>();
         private readonly Dictionary<Entity, int> m_ControlsByGate = new Dictionary<Entity, int>();   // Trails put on morning control this pass, per ski area
@@ -705,20 +705,21 @@ namespace SkiResortMod.Systems
                 int armed = AvalancheRules.ArmedHours(now, armedFrame);
                 AvalancheRules.Weather(precip, ambient, hourNow, armed, m.StartY, baseH, lapse, freezing, out double newCm, out int warm);
                 double hNow = AvalancheRules.DangerOf(m.Terrain * m.Anchor, newCm, warm, m.StormScale, frequency);   // X the forest anchor
-                m_PassTrails.Add(new KeyValuePair<Entity, double>(trail, hNow));
+                double load = AvalancheRules.LoadTerm(newCm * m.StormScale);
+                m_PassTrails.Add(new KeyValuePair<Entity, double2>(trail, new double2(hNow, load)));
                 if (m.Gate != Entity.Null && m.Terrain > 0f)   // Only an area with a trail that can slide has a danger word
                     m_AreaDanger[m.Gate] = m_AreaDanger.TryGetValue(m.Gate, out double d) ? Math.Max(d, hNow) : hNow;
             }
-            foreach (KeyValuePair<Entity, double> pt in m_PassTrails)
+            foreach (KeyValuePair<Entity, double2> pt in m_PassTrails)
             {
                 Entity trail = pt.Key;
-                double h = pt.Value;
+                double h = pt.Value.x;
                 if (!m_Memo.TryGetValue(trail, out TrailMemo m))
                     continue;
                 SkiTrailHazard hz;
                 if (!EntityManager.TryGetComponent(trail, out hz))
                 {
-                    // The one structural change of the system: the first pass of a load on an old save and a new trail (PIPELINE)
+                    // A structural change (the other: a slide's record, WriteSlide): the first pass of a load on an old save and a new trail (PIPELINE)
                     hz = SkiTrailHazard.New((int)now); // SPARE-OK: New() only when the trail has no hazard yet
                     EntityManager.AddComponentData(trail, hz);
                     m_Added++;
@@ -749,6 +750,7 @@ namespace SkiResortMod.Systems
                     m_NextExpiry = after.UntilFrame;
                 m.PrevH = h;
                 m.H = h;
+                m.Load = pt.Value.y;
                 m_Memo[trail] = m;
                 changed |= SlideStep(trail, m, now, hourOfDay, dayKey, frequency);   // SkiHazardSystem.Slide.cs
                 changed |= DaySlideStep(trail, m, now, hourOfDay, dayKey);           // daytime slides (SkiHazardSystem.Daytime.cs)

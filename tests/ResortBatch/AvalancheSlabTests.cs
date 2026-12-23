@@ -87,9 +87,9 @@ namespace ResortBatch
             foreach (string f in Directory.GetFiles(SystemsDir, "SkiHazardSystem*.cs"))
                 all += Code(File.ReadAllText(f));
             string path = Code(File.ReadAllText(Path.Combine(SystemsDir, "SkiHazardSystem.Path.cs")));
-            Check(Count(all, "SlidePathRules.Path(") == 1 && Count(all, "m.Runout = ") == 2 && path.Contains("m.Runout = SlidePathRules.Runout(path);") &&
+            Check(Count(all, "SlidePathRules.Path(") == 2 && Count(all, "m.Runout = ") == 2 && path.Contains("m.Runout = SlidePathRules.Runout(path);") &&
                   Count(all, "Request(trail, NameOf(trail), CloudPath(") == 3 && Count(all, ".Request(trail,") == 3, W,
-                "source: one path (Aimed) feeds the corridor, and every cloud (natural, controlled, the test button) runs on CloudPath");
+                "source: one path (Aimed; MaxSizeOn only measures the slope) feeds the corridor, and every cloud (natural, controlled, the test button) runs on CloudPath");
             Check(Count(all, "TrailRules.PointAt(shape.Pos") == 0 && Count(all, "SlideLook.Of(") == 1 && path.Contains("look.Shape = SlidePathRules.Frame(path"), W,
                 "source: no slide follows a trail's spine: the drawn slide stands in its own frame");
         }

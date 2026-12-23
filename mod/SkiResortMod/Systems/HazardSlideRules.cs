@@ -14,16 +14,13 @@
 //               Seed: Fmix32(hash(top x cm, top z cm, day key)) (PIPELINE: math.hash alone is linear). Saved facts only, so a reload rolls the same answer.
 //   Runout      the slide's path down the slope (SlidePathRules) below its start zone, at most 300 m, to the first 30 m window under
 //               grade 0.18. The debris span saved on a trail = the stretch of its spine the slide covers (SkiTrailHazard).
-//   Corridor    the path widened by the slide's half width + 20 m. A lift whose line chord crosses it closes (debris close:
-//               SkiLiftService bit 1, the Close lift path) once its carriers are empty; a building whose oriented plan footprint touches
-//               it is destroyed through vanilla Destruction (Damage + Destroy events, the DestroyAbandonedSystem / DebugSystem path, plus
-//               vanilla's destroyed icon), except the Welcome Sign (the ski area's anchor), sub-buildings (Owner; vanilla keeps them with
-//               their owner) and every building vanilla's weather damage skips (structural integrity >= 1e8, EventHelpers
-//               GetStructuralIntegrity). At most MaxBuildingsPerSlide (3) a slide: ours first, then the nearest to the runout's center
-//               line (vanilla buildings too, "like tornadoes and hail", but bounded). Centers farther than ReachCapM
-//               (150 m) beyond the corridor's bounds are not read (the scan's prefilter).
-//   Clear       12 game hours with an active patrol building in the trail's ski area at the slide, 36 without. The lift's debris close
-//               runs the same time.
+//   Size        1 to 5 (AvalancheSizeRules): the longest runout, the width, the number of buildings, the clear time.
+//   Corridor    the path widened by the slide's half width and the size's margin. A lift whose line chord crosses it closes (debris close:
+//               SkiLiftService bit 1, the Close lift path) once its carriers are empty; a building of the resort whose oriented plan
+//               footprint touches it is destroyed through vanilla Destruction (Damage + Destroy events, the DestroyAbandonedSystem /
+//               DebugSystem path, plus vanilla's destroyed icon). FateOf names what is spared: nothing outside the resort is destroyed.
+//               The nearest to the runout's center line go first. Centers farther than ReachCapM (150 m) beyond the corridor's bounds
+//               are not read (the scan's prefilter).
 // Frame stamps are i32 (AvalancheRules.FrameAfter / FrameIn).
 
 using Unity.Mathematics;
@@ -52,10 +49,7 @@ namespace SkiResortMod.Systems
     {
         public const double SlideFrom = 0.40, SlideSpan = 0.60, SlideDayShare = 0.5;
         public const double RollFromHour = 5.0, RollLastHour = 7.0;   // the passes at 05:00, 06:00 and 07:00 (the 07:00 pass is the last)
-        public const double ClearHoursPatrol = 12.0, ClearHoursNoPatrol = 36.0;
-        public const float RunoutMaxM = 300f, RunoutFlatGrade = 0.18f, RunoutWindowM = TrailRulesMirror.GradeWindowM;
-        public const float CorridorMarginM = 20f;
-        public const int MaxBuildingsPerSlide = 3;
+        public const float RunoutFlatGrade = 0.18f, RunoutWindowM = TrailRulesMirror.GradeWindowM;
         public const float ReachCapM = 150f;                  // the scan reads no building whose center lies farther out than this
         public const float IndestructibleIntegrity = 1e8f;    // vanilla: WeatherDamageSystem.cs:106-112 skips structural integrity >= 1e8
 
@@ -124,9 +118,6 @@ namespace SkiResortMod.Systems
             return h;
         }
 
-        /// <summary>Hours the debris lies: 12 with an active patrol building in the ski area at the slide, 36 without.</summary>
-        public static double ClearHours(bool patrolActive) => patrolActive ? ClearHoursPatrol : ClearHoursNoPatrol;
-
         /// <summary>Squared distance from <paramref name="p"/> to segment a-b.</summary>
         public static float PointSegDist2(float2 p, float2 a, float2 b)
         {
@@ -182,12 +173,14 @@ namespace SkiResortMod.Systems
             return false;
         }
 
-        /// <summary>A building in the corridor: the Welcome Sign, sub-buildings and buildings vanilla treats as indestructible are spared;
-        /// one with a rider of ours in custody at it (or on its lift's carriers) is Occupied (the slide waits, AV-S7); any other is a
-        /// target (destroyed when it is among the slide's MaxBuildingsPerSlide: Targets).</summary>
-        public static SlideBuildingFate FateOf(bool isSign, bool hasOwner, bool isStation, int ridersAt, bool indestructible = false)
+        /// <summary>A building in the corridor. Spared: every building that is not the resort's own (homes, services, utilities, unique and
+        /// signature buildings, a hotel that joined a ski area), the Welcome Sign, sub-buildings, buildings vanilla treats as indestructible,
+        /// and with <paramref name="sparePeople"/> one with people inside. One with a rider of ours in custody at it (or on its lift's
+        /// carriers) is Occupied (the slide waits, AV-S7). Any other is a target (destroyed when it is among the size's count: Targets).</summary>
+        public static SlideBuildingFate FateOf(bool ours, bool isSign, bool hasOwner, bool isStation, int ridersAt, bool indestructible = false,
+                                               bool sparePeople = false)
         {
-            if (isSign || (hasOwner && !isStation) || indestructible)
+            if (!ours || isSign || (hasOwner && !isStation) || indestructible || sparePeople)
                 return SlideBuildingFate.Spare;
             return ridersAt > 0 ? SlideBuildingFate.Occupied : SlideBuildingFate.Destroy;
         }

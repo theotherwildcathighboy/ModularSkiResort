@@ -36,9 +36,27 @@ namespace SkiResortMod.Systems
             m_SlideBook.Clear();
         }
 
+        /// <summary>The size of a slide on <paramref name="trail"/>: rolled from the danger, the snow load and saved facts, at most what the
+        /// slope carries (AvalancheSizeRules). <paramref name="hour"/> 0 = a morning slide.</summary>
+        private byte RolledSize(Entity trail, in TrailMemo m, int dayKey, int hour) => (byte)math.min((int)
+            AvalancheSizeRules.Roll(m.H, m.Load, AvalancheSizeRules.Dice(m.TopXCm, m.TopZCm, dayKey, hour)), (int)MaxSizeOn(trail, m));
+
+        /// <summary>The largest size the slope below the trail's start zone carries (0: no slide can run there).</summary>
+        private byte MaxSizeOn(Entity trail, TrailMemo m)
+        {
+            Func<float2, float> h = m_Trails.HeightFunc(waitForPending: false);
+            float2[] path = h == null || !m.HasRelease ? null
+                : SlidePathRules.Path(h, SlidePathRules.Release(h, m.Release, m.ZoneEnd), AvalancheSizeRules.PathM(AvalancheSizeRules.Max));
+            if (path == null)
+                return 0;
+            float[] arc = TrailRules.Arc(path);
+            float top = h(path[0]);
+            return AvalancheSizeRules.MaxSize(arc[arc.Length - 1], at => top - h(TrailRules.PointAt(path, arc, at)));
+        }
+
         /// <summary>The memo of <paramref name="trail"/> aimed for one slide of <paramref name="size"/>: Path, Runout, HalfWidthM, the
         /// debris span, Crossed and Slide. Runout stays null when no slide can run there (no start zone, no height data, too short).</summary>
-        private TrailMemo Aimed(Entity trail, TrailMemo m, byte size) => AimedTo(trail, m, size, SlidePathRules.StartZoneM + HazardSlideRules.RunoutMaxM);
+        private TrailMemo Aimed(Entity trail, TrailMemo m, byte size) => AimedTo(trail, m, size, AvalancheSizeRules.PathM(size));
 
         private TrailMemo AimedTo(Entity trail, TrailMemo m, byte size, float maxM)
         {
@@ -54,10 +72,10 @@ namespace SkiResortMod.Systems
                 return m;
             float len = SlidePathRules.Length(path);
             TrailRules.DistanceToSpine(shape, release, out float at, out float width);
-            float half = SlidePathRules.HalfWidth(AvalancheSlabRules.DepositHalfCap(len), 0.5f * width);
+            float half = SlidePathRules.HalfWidth(AvalancheSizeRules.HalfWidthM(size, len), 0.5f * width);
             m.Path = path;
             m.Runout = SlidePathRules.Runout(path);
-            m.HalfWidthM = half + HazardSlideRules.CorridorMarginM;
+            m.HalfWidthM = half + AvalancheSizeRules.MarginM(size);
             m.Slide = SkiTrailSlide.New(size, release, len, half);   // SPARE-OK: a new slide
             if (!SlidePathRules.Span(shape, path, half, out float fromM, out float toM))
             {
@@ -156,7 +174,7 @@ namespace SkiResortMod.Systems
             if (h == null || shape == null || shape.Count < 2)
                 return false;
             SlidePathRules.Legacy(h, shape, fromM, toM, out float2 release, out float lengthM, out float halfM);
-            s = SkiTrailSlide.New(3, release, lengthM, halfM).Until(until);   // SPARE-OK: the trail has no valid record
+            s = SkiTrailSlide.New(AvalancheSizeRules.Legacy, release, lengthM, halfM).Until(until);   // SPARE-OK: the trail has no valid record
             return true;
         }
 
@@ -181,6 +199,7 @@ namespace SkiResortMod.Systems
             look.HalfCapM = s.HalfWidthM / AvalancheSlabRules.DepositFan;
             look.Seed = HazardSlideRules.Fmix32(math.hash(new int2(s.m_ReleaseXCm, s.m_ReleaseZCm)));
             look.Crossed = s.Crossed;
+            look.SizeClass = kind == AvalancheLookRules.SlideNatural ? s.m_Size : (byte)0;
             var over = new List<TrailShape>();
             foreach (TrailSystem.Entry e in m_Trails.Trails())
             {

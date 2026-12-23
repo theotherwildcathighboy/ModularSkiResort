@@ -51,6 +51,7 @@ namespace SkiResortMod.Systems
         public float HeadM;          // where the deposit begins
         public float ShownToM;       // motion: drawn only down to here; AvalancheLookRules.ShownAll = all of it
         public byte Kind;            // AvalancheLookRules.SlideNatural / SlideControlled
+        public byte SizeClass;       // the avalanche's size 1..5 (0: by its length only, the controlled release)
         public bool Dirty;           // the slide ran over thin snow or bare ground: the dirt accent
         // the slide's own frame (SlidePathRules.Frame): the arcs above run along it, off the trail where the slope goes. Null (the
         // tests): the arcs run along the trail's spine. Derived from the terrain, never written after it is set.
@@ -92,7 +93,7 @@ namespace SkiResortMod.Systems
             {
                 int h = (int)math.round(FromM * 100f) * 31 + (int)math.round(ToM * 100f);
                 h = h * 31 + (ShownToM >= AvalancheLookRules.ShownAll ? -1 : (int)math.round(ShownToM * 100f));
-                h = h * 31 + Kind * 2 + (Dirty ? 1 : 0);
+                h = (h * 31 + SizeClass) * 31 + Kind * 2 + (Dirty ? 1 : 0);
                 if (Shape != null)
                 {
                     float2 a = Shape.Pos[0], b = Shape.Pos[Shape.Count / 2], c = Shape.Pos[Shape.Count - 1];
@@ -243,7 +244,7 @@ namespace SkiResortMod.Systems
         // the mound's height at the toe's middle by size: natural PileMinM..PileMaxM, a controlled release PileControlledM..MaxM.
         // UNVERIFIED as a depth: the avalanche size tables give volumes, not depths (EAWS: medium about 1,000 m3, large about
         // 10,000 m3). Over our deposit's plan (about 2,500 m2 for a 150 m slide) that is 0.4 m to 4 m mean; the toe's middle is the deepest.
-        public const float PileMinM = 1.5f, PileMaxM = 3.5f, PileControlledM = 1.0f, PileControlledMaxM = 2.0f;
+        public const float PileMinM = 1.5f, PileMaxM = 3.5f, PileControlledM = 1.0f, PileControlledMaxM = 2.0f, PileSize1M = 0.6f, PileSize2M = 1.2f;
         public const float PileHeadShare = 0.30f;      // the mound at the deposit's head, as a share of the toe's
         public const float PileSideDrop = 0.45f;       // the mound falls this share toward the sides ...
         public const float LeveeShare = 0.32f, LeveeAt = 0.8f, LeveeWide = 0.13f;   // ... then rises again to a levee along each side (across 0..1)
@@ -299,9 +300,11 @@ namespace SkiResortMod.Systems
         /// <summary>0 for the smallest slide (60 m crown to toe) to 1 from 300 m.</summary>
         public static float Size(in SlideLook k) => math.saturate((k.ToM - k.CrownM - 60f) / 240f);
 
-        /// <summary>The mound's height at the toe's middle (m): PileMinM..PileMaxM by size, a controlled release PileControlledM..MaxM.</summary>
+        /// <summary>The mound's height at the toe's middle (m): PileMinM..PileMaxM by length, a controlled release PileControlledM..MaxM, a
+        /// size 1 or 2 slide PileSize1M / PileSize2M. The large sizes grow in length and width, not in height (the bridge clearance).</summary>
         public static float PileTop(in SlideLook k) =>
-            k.Kind == SlideControlled ? math.lerp(PileControlledM, PileControlledMaxM, Size(k)) : math.lerp(PileMinM, PileMaxM, Size(k));
+            k.Kind == SlideControlled ? math.lerp(PileControlledM, PileControlledMaxM, Size(k)) :
+            k.SizeClass == 1 ? PileSize1M : k.SizeClass == 2 ? PileSize2M : math.lerp(PileMinM, PileMaxM, Size(k));
 
         /// <summary>The blocks' size factor on a pile <paramref name="pileTopM"/> high: 1 up to BlockScaleRefM, at most BlockScaleMax.</summary>
         public static float BlockScale(float pileTopM) => math.clamp(pileTopM / BlockScaleRefM, 1f, BlockScaleMax);
@@ -321,7 +324,8 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The game hours over which the pile sinks before the debris is cleared.</summary>
-        public static float SinkHours(byte kind, bool patrol) => kind == SlideControlled ? SinkControlledH : patrol ? SinkPatrolH : SinkNoPatrolH;
+        public static float SinkHours(byte kind, bool patrol, byte size = AvalancheSizeRules.Legacy) =>
+            kind == SlideControlled ? SinkControlledH : math.min(patrol ? SinkPatrolH : SinkNoPatrolH, 0.5f * (float)AvalancheSizeRules.ClearHours(size, patrol));
 
         /// <summary>The pile's share (0..1) with <paramref name="hoursLeft"/> game hours until the debris is cleared.</summary>
         public static float Sink(float hoursLeft, float sinkHours) => math.saturate(hoursLeft / math.max(0.01f, sinkHours));

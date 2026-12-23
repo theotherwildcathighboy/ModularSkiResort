@@ -31,7 +31,7 @@
 //   slide {trail (a name substring or "index:version"), size 3 (1..5), dry false}: a slide of that size there now, past the dice and window:
 //        the real occupancy check (SkiHazardSystem.Occupancy: skiers on the trail, the first game hour after the load, riders at a building
 //        in the path, riders on a crossing lift's carriers) runs first and an occupied trail does NOT slide (the reply says why); then the
-//        real Slide (debris, the lift debris close, vanilla Damage + Destroy and the destroyed icon, at most 3 buildings). `dry` replies the
+//        real Slide (debris, the lift debris close, vanilla Damage + Destroy and the destroyed icon, the size's count of buildings). `dry` replies the
 //        path (buildings, lifts) without the slide. The gates the dice skips are NOT checked here: Natural disasters, the window, coverage.
 //   destroyCheck {id}: the watch record of a destroy (TestBridgeSystem.HazardDestroy.cs): state watching / destroyed / healed / never.
 //   destroy {id}: vanilla's Damage + Destroy events on one building (DebugSystem "Destroy Selected Building", 1.7.0f1 DebugSystem.cs:511-521).
@@ -498,7 +498,7 @@ namespace SkiTestBridge
             var reply = new JObject
             {
                 ["trail"] = EntityId(trail), ["name"] = HazardTrailName(trail), ["occupied"] = occupied, ["why"] = (string)occ[4], ["capped"] = (int)occ[5],
-                ["size"] = (byte)F(F(m, "Slide"), "m_Size"), ["lengthM"] = (int)F(F(m, "Slide"), "m_LengthCm") / 100.0,
+                ["size"] = (byte)F(F(m, "Slide"), "m_Size"), ["maxSizeHere"] = (byte)HzCall("MaxSizeOn", trail, m), ["lengthM"] = (int)F(F(m, "Slide"), "m_LengthCm") / 100.0,
                 ["destroy"] = path, ["lifts"] = new JArray(lifts.Select(l => (object)EntityId(l)).ToArray()),
                 ["runout"] = new JArray(runout.Select(r => (object)new JArray(Math.Round(r.x, 1), Math.Round(r.y, 1))).ToArray()),
                 ["debrisFromM"] = (int)F(m, "DebrisFromCm") / 100.0, ["debrisToM"] = (int)F(m, "DebrisToCm") / 100.0, ["halfWidthM"] = Math.Round((float)F(m, "HalfWidthM"), 1),

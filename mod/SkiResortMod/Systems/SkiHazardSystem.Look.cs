@@ -71,7 +71,7 @@ namespace SkiResortMod.Systems
                     return false;
                 look.Dirty = known && AvalancheLookRules.Dirty(float.MaxValue, m.Anchor);
                 bool patrol = known && m.Gate != Entity.Null && m_GatePatrols.TryGetValue(m.Gate, out List<PatrolCoverageRules.Patrol> pl) && pl.Count > 0;
-                pile = AvalancheLookRules.Sink(HoursLeft(until, now), AvalancheLookRules.SinkHours(look.Kind, patrol));
+                pile = AvalancheLookRules.Sink(HoursLeft(until, now), AvalancheLookRules.SinkHours(look.Kind, patrol, look.SizeClass));
                 if (m_SlideFrame.TryGetValue(trail, out uint released))
                     Stage(ref look, ref pile, ref moving, released, now);
                 return true;
