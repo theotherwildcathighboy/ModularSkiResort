@@ -1,8 +1,9 @@
 // The warning before a slide outside the ski areas, with the game's own parts: a city with an early disaster warning system gets the lead
 // time the game gives its storms (CityModifierType.DisasterWarningTime), its siren sounds, and the people in the slide's way go to a
 // shelter (Endanger -> InDanger -> evacuation). The game drops a danger whose event has no Duration that still runs. An event of its own
-// would need a prefab of its own and would stay in the save, so the city entity carries the Duration while a slide is due. The game ends
-// the danger by itself once that is over, with or without this mod. A city without the building has no warning, as with a storm.
+// would need a prefab of its own and would stay in the save, so the city entity carries one Duration for all slides that are due or run.
+// The game ends the danger by itself once that is over, with or without this mod. A city without the building has no warning, as with
+// a storm.
 
 using System.Collections.Generic;
 using Colossal.Entities;
@@ -46,8 +47,13 @@ namespace SkiResortMod.Systems
         {
             uint end = start + AfterFrames;
             var run = new Duration { m_StartFrame = start, m_EndFrame = end };
-            if (EntityManager.HasComponent<Duration>(city))
+            // another slide is due or runs: its people stay away too
+            if (EntityManager.TryGetComponent(city, out Duration other))   // perf-sync-ok: once per slide with a warning (rare)
+            {
+                run.m_StartFrame = math.min(run.m_StartFrame, other.m_StartFrame);
+                run.m_EndFrame = math.max(run.m_EndFrame, other.m_EndFrame);
                 EntityManager.SetComponentData(city, run);
+            }
             else
                 EntityManager.AddComponentData(city, run);
             using (NativeArray<Entity> sirens = m_SirenQuery.ToEntityArray(Allocator.Temp))
@@ -75,10 +81,10 @@ namespace SkiResortMod.Systems
             Mod.Log.Info($"Map slide warning: {(start - now) / FramesPerSecond:F0} s ahead, {warned.Count} building(s) told to evacuate");
         }
 
-        /// <summary>No slide is due or runs: the people come back.</summary>
+        /// <summary>After the last slide that is due or runs the people come back. Nothing while there is another.</summary>
         private void EndWarning(Entity city)
         {
-            if (!EntityManager.HasComponent<Duration>(city))
+            if (!AllLying(city) || !EntityManager.HasComponent<Duration>(city))
                 return;
             EntityManager.RemoveComponent<Duration>(city);
         }

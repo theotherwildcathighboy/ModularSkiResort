@@ -1,7 +1,7 @@
 // The rules of the avalanches outside the ski areas (option "Avalanches across the whole map"). Pure: System + Unity.Mathematics and the
 // other avalanche rule files; the game (SkiMapSlideSystem) and tests/TrailBatch (AV-W*) run the same code.
-//   Budget   one for the whole city: SlidesPerYear that reach something, at least SpacingHours apart, and SmallPerYear that reach nothing,
-//            shared out over the hours of the year in which the snow is dangerous. A dry year has fewer.
+//   Budget   one for the whole city: SlidesPerYear that reach something and SmallPerYear that reach nothing, shared out over the hours of
+//            the year in which the snow is dangerous. Each hour has its own roll: a storm can bring several. A dry year has fewer.
 //   Slide    a path of the danger map with its own size: a smaller slide is the same path, ended where that size ends (SlideOn).
 //   Damage   as the game's storms do it: a load against the building's structural integrity, less toward the side, added to the damage it
 //            has. At 100 % it collapses. It follows the speed (Force). Numbers: EngineNotes/SkiMapSlideSystem.md.
@@ -38,10 +38,9 @@ namespace SkiResortMod.Systems
         /// <summary>The danger a year needs for its full number of slides, in hours at the highest danger. A year with less has fewer.</summary>
         public const double FullYearDanger = 4.0;
         public const double HourChanceMax = 0.5;
-        /// <summary>After a slide that reaches something, none for this many game hours.</summary>
-        public const int SpacingHours = 24;
         public const float BandM = 100f;          // the snow is counted once per this much height
-        public const int MaxLying = 8;            // slides whose debris lies at once
+        public const int MaxLying = 8;            // slides at once, of any state: due, running and lying
+        public const int PathTries = 8;           // how many paths an hour's slide tries when the snow of another one lies there
         public const byte SmallMax = 2;           // the largest size of a slide that reaches nothing
         public const float SpeedShare = 0.35f;    // the slide gains speed over this share of its path, and loses it over the same share at its end
         public const float DamageFrom = 0.03f;    // less than this is no damage
@@ -61,60 +60,6 @@ namespace SkiResortMod.Systems
             double c = perYear * AvalancheRules.ClampFrequency(frequencyPct) / 100.0 * danger / math.max(yearDanger, FullYearDanger);
             return math.isfinite(c) ? math.min(HourChanceMax, c) : 0.0;
         }
-
-        /// <summary>The chance of a slide per hour of the year, for a city where none started in the SpacingHours before. The year's number
-        /// is that of HourChance: the chance rises by what the pause takes away. The hours before an hour hold at most one slide, so
-        /// their shares add up to the chance of the pause. A year whose danger lies in less than a day or two can fall short.</summary>
-        public static double[] SpacedChances(double[] danger, double yearDanger, double perYear, int frequencyPct)
-        {
-            int n = danger.Length, gap = math.min(SpacingHours, n - 1);
-            var p = new double[n];
-            double want = 0.0;
-            for (int h = 0; h < n; h++)
-                want += p[h] = HourChance(danger[h], yearDanger, perYear, frequencyPct);
-            double[] share = new double[n], chance = new double[n];
-            double lo = 1.0, hi = 64.0;
-            if (!(want > 0.0) || Shares(p, 1.0, gap, share, chance) >= want - 1e-9)
-                return chance;
-            for (int i = 0; i < 40; i++)
-            {
-                double mid = 0.5 * (lo + hi);
-                if (Shares(p, mid, gap, share, chance) < want)
-                    lo = mid;
-                else
-                    hi = mid;
-            }
-            return chance;
-        }
-
-        /// <summary>Each hour's share of the year's slides at <paramref name="scale"/> times its wish, and the chance that gives it. The year
-        /// goes round: three laps settle its first day. Returns the slides a year.</summary>
-        private static double Shares(double[] p, double scale, int gap, double[] share, double[] chance)
-        {
-            int n = p.Length;
-            Array.Clear(share, 0, n);
-            double sum = 0.0;
-            for (int lap = 0; lap < 3; lap++)
-            {
-                double window = 0.0;
-                for (int k = 1; k <= gap; k++)
-                    window += share[n - k];
-                sum = 0.0;
-                for (int h = 0; h < n; h++)
-                {
-                    double free = math.max(0.0, 1.0 - window);
-                    share[h] = math.min(p[h] * scale, HourChanceMax * free);
-                    chance[h] = free > 0.0 ? share[h] / free : 0.0;
-                    sum += share[h];
-                    if (gap > 0)
-                        window += share[h] - share[(h - gap + n) % n];
-                }
-            }
-            return sum;
-        }
-
-        /// <summary>A slide that started at this frame still keeps the next one away. A start ahead of now does too.</summary>
-        public static bool KeepsAway(int startFrame, uint now) => (int)(now - (uint)startFrame) < SpacingHours * AvalancheRules.FramesPerHour;
 
         public static int BandOf(float y) => (int)math.floor(y / BandM);
         public static float BandY(int band) => (band + 0.5f) * BandM;

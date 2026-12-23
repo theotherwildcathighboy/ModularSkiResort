@@ -1,6 +1,7 @@
 // When and where a slide outside the ski areas starts: once a game hour, for the whole city (MapSlideRules, "when"). The year's hourly
 // weather gives the danger at each height of the paths; one height band per update, after a load, a new scan or a new climate year. The
 // dice comes from the hour and the map, so a load does not change what an hour brings. The first hour after a load has none.
+// Each hour rolls for itself, so a storm can bring several slides; two never share ground.
 
 using System;
 using System.Collections.Generic;
@@ -24,8 +25,6 @@ namespace SkiResortMod.Systems
         private int m_BandAt, m_BandsMap = -1, m_BandsClimate = int.MinValue, m_LastHour = int.MinValue;
         private double[] m_YearNew, m_SmallNew, m_Year, m_Small;   // the danger over the threshold per hour of the year
         private double m_YearSum, m_SmallSum;
-        private double[] m_Chance;         // of a slide that reaches something, per hour of the year (MapSlideRules.SpacedChances)
-        private int m_ChancePct;           // for this hazard frequency
         private uint m_MapSeed;
 
         // the slide that is chosen (Ask.Sizes)
@@ -37,10 +36,10 @@ namespace SkiResortMod.Systems
         {
             m_BandsMap = -1;
             m_BandsClimate = m_LastHour = int.MinValue;
-            m_Year = m_Small = m_Chance = null;
+            m_Year = m_Small = null;
         }
 
-        private void StepHour(Entity city, SkiAvalancheMapSystem map, IMapSlideHost host, uint now)
+        private void StepHour(Entity city, SkiAvalancheMapSystem map, IMapSlideHost host)
         {
             if (!host.TryClimate(out MapSlideClimate c))
                 return;
@@ -60,7 +59,6 @@ namespace SkiResortMod.Systems
                     return;
                 m_Year = m_YearNew;
                 m_Small = m_SmallNew;
-                m_Chance = null;
                 m_YearSum = m_SmallSum = 0.0;
                 foreach (double d in m_Year)
                     m_YearSum += d;
@@ -73,34 +71,12 @@ namespace SkiResortMod.Systems
                 return;
             bool first = m_LastHour == int.MinValue;
             m_LastHour = hour;
-            if (first || !host.DisastersOn || m_Live.Count >= MapSlideRules.MaxLying || !AllLying(city))
+            if (first || !host.DisastersOn || m_Live.Count >= MapSlideRules.MaxLying)
                 return;
             int frequency = SkiResortSettings.HazardFrequencyPctOf(Mod.Settings);
-            bool large = !Away(city, now) && MapSlideRules.Dice(hour, m_MapSeed, 1) < ChanceAt(c.Hour, frequency);
+            bool large = MapSlideRules.Dice(hour, m_MapSeed, 1) < MapSlideRules.HourChance(m_Year[c.Hour], m_YearSum, MapSlideRules.SlidesPerYear, frequency);
             if (large || MapSlideRules.Dice(hour, m_MapSeed, 2) < MapSlideRules.HourChance(m_Small[c.Hour], m_SmallSum, MapSlideRules.SmallPerYear, frequency))
-                Aim(map, c, hour, !large);
-        }
-
-        private double ChanceAt(int hour, int frequency)
-        {
-            if (m_Chance == null || m_ChancePct != frequency)
-            {
-                m_Chance = MapSlideRules.SpacedChances(m_Year, m_YearSum, MapSlideRules.SlidesPerYear, frequency);
-                m_ChancePct = frequency;
-            }
-            return m_Chance[hour];
-        }
-
-        /// <summary>A slide that reached something started less than SpacingHours ago.</summary>
-        private bool Away(Entity city, uint now)
-        {
-            if (m_Live.Count == 0)
-                return false;
-            DynamicBuffer<SkiMapSlide> rows = EntityManager.GetBuffer<SkiMapSlide>(city, true);
-            for (int i = 0; i < rows.Length; i++)
-                if (!rows[i].Small && MapSlideRules.KeepsAway(rows[i].m_StartFrame, now))
-                    return true;
-            return false;
+                Aim(city, map, c, hour, !large);
         }
 
         private void FindBands(SkiAvalancheMapSystem map, int hours)
@@ -138,8 +114,8 @@ namespace SkiResortMod.Systems
             return true;
         }
 
-        /// <summary>Picks a path by its own danger now and asks what each size would reach there.</summary>
-        private void Aim(SkiAvalancheMapSystem map, in MapSlideClimate c, int hour, bool small)
+        /// <summary>Picks a path by its own danger now and asks what each size would reach there. Where another slide lies, the next path.</summary>
+        private void Aim(Entity city, SkiAvalancheMapSystem map, in MapSlideClimate c, int hour, bool small)
         {
             var danger = new Dictionary<int, double>();
             foreach (Band b in m_Bands)
@@ -151,19 +127,26 @@ namespace SkiResortMod.Systems
                 if (z.Own == 0 && (small || z.Arrives != 0) && danger.TryGetValue(MapSlideRules.BandOf(z.TopY), out double d))
                     weights[i] = MapSlideRules.Excess(z.Terrain * d);
             }
-            int at = MapSlideRules.Pick(weights, MapSlideRules.Dice(hour, m_MapSeed, 3));
-            if (at < 0)
-                return;
-            AvalancheZone path = map.ZoneAt(at);
-            m_ChosenH = path.Terrain * danger[MapSlideRules.BandOf(path.TopY)];
-            m_ChosenHour = hour;
-            m_ChosenSmall = small;
-            if (AskSizes(map, path, small ? MapSlideRules.SmallMax : path.Size))
-                m_Ask = Ask.Sizes;
+            for (int k = 0; k < MapSlideRules.PathTries; k++)
+            {
+                int at = MapSlideRules.Pick(weights, MapSlideRules.Dice(hour, m_MapSeed, k == 0 ? 3 : 4 + k));
+                if (at < 0)
+                    return;
+                AvalancheZone path = map.ZoneAt(at);
+                if (AskSizes(city, map, path, small ? MapSlideRules.SmallMax : path.Size))
+                {
+                    m_ChosenH = path.Terrain * danger[MapSlideRules.BandOf(path.TopY)];
+                    m_ChosenHour = hour;
+                    m_ChosenSmall = small;
+                    m_Ask = Ask.Sizes;
+                    return;
+                }
+                weights[at] = 0.0;
+            }
         }
 
-        /// <summary>Asks for the slides of size 2 to <paramref name="largest"/> on a path. False where snow of another slide lies.</summary>
-        private bool AskSizes(SkiAvalancheMapSystem map, in AvalancheZone path, byte largest)
+        /// <summary>Asks for the slides of size 2 to <paramref name="largest"/> on a path. False where another slide is due, runs or lies.</summary>
+        private bool AskSizes(Entity city, SkiAvalancheMapSystem map, in AvalancheZone path, byte largest)
         {
             m_Slides.Clear();
             m_Points.Clear();
@@ -172,14 +155,23 @@ namespace SkiResortMod.Systems
             {
                 AvalancheZone s = MapSlideRules.SlideOn(path, size);
                 float2[] line = MapSlideRules.Lay(h, ref s, m_Points);
-                if (line == null)
+                if (line == null || Taken(city, line, s.HalfM, true))
                     return false;
-                foreach (Live live in m_Live)
-                    if (live.Path != null && !live.Gone && MapSlideRules.Overlap(line, s.HalfM, live.Path, live.Slide.HalfM))
-                        return false;
                 m_Slides.Add(s);
             }
             return map.AskReach(m_Slides, m_Points);
+        }
+
+        /// <summary>A slide that is due or runs, or with <paramref name="lying"/> its snow, shares this ground.</summary>
+        private bool Taken(Entity city, float2[] line, float halfM, bool lying)
+        {
+            if (m_Live.Count == 0)
+                return false;
+            DynamicBuffer<SkiMapSlide> rows = EntityManager.GetBuffer<SkiMapSlide>(city, true);
+            for (int i = 0; i < rows.Length && i < m_Live.Count; i++)
+                if ((lying || rows[i].m_State != SkiMapSlide.Lying) && m_Live[i].Path != null && MapSlideRules.Overlap(line, halfM, m_Live[i].Path, m_Live[i].Slide.HalfM))
+                    return true;
+            return false;
         }
 
         /// <summary>The size, among those that reach something (a small slide: that reach nothing), and the slide is due.</summary>
