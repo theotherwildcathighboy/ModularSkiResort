@@ -9,8 +9,6 @@ them in the game. `SnowcatWindow` holds the hours (ResortBatch GM-14).
 - One snowcat for each bought groomer. By day it stands on the apron before its own bay, with a lit lamp above the door in the evening.
 - 30 game minutes after the last chair it drives out: half an hour after sunset, or 22:30 with night skiing. It grooms its trails one after another. It is
   back by 8:00.
-- While a guest still skis in its ski area it stays in, until 2 h 6 min after the last chair at most. Its drives are made after the wait,
-  for the time that is left. A guest who skis later does not send it home.
 - A trail without a way over the snow keeps the machine of `SkiGroomerSystem.cs`, which appears on it. Cat tracks keep theirs too, except
   on a night when a snowcat of a shed drives over them.
 - During the grace of an older city, the snowcats only stand at their shed. The trails have their machines as before.

@@ -35,8 +35,7 @@ namespace SkiResortMod.Systems
         /// <summary>A city without a shed for this many passes after a load has none: one that comes now is new.</summary>
         private const int EmptyWaitPasses = 300;
 
-        /// <summary>The first machine waits at most this long, once its drives are made, for a patrol sweep that is still out or a guest who
-        /// still skis (s of the render clock).</summary>
+        /// <summary>The first machine waits at most this long for a patrol sweep that is still out (s of the render clock).</summary>
         private const double SweepHoldS = 90.0;
 
         /// <summary>The edge of one obstacle search, and how far around the trails the machines may drive (m).</summary>
@@ -70,7 +69,6 @@ namespace SkiResortMod.Systems
             public Entity Gate;
             public NightStage Stage;
             public bool FromLoad;        // made in the middle of its window: the machines appear where they belong
-            public bool GuestsWait;      // its drives are not made yet: guests still ski (GuestWaitHours)
             public int Waited;
             public double AnchorS;       // the render clock at the window's begin
             public double HeldS;
@@ -262,9 +260,9 @@ namespace SkiResortMod.Systems
                 }
                 else if (!n.Out && n.Night != null && timeS >= n.AnchorS)
                 {
-                    // the sweep and the last guests ski down first
+                    // the sweep skis down first
                     double held = timeS - n.AnchorS;
-                    if (!n.FromLoad && n.HeldS + held < SweepHoldS && (m_Dark.SweepOutNow || GuestSkiing(n.Gate)))
+                    if (!n.FromLoad && m_Dark.SweepOutNow && n.HeldS + held < SweepHoldS)
                     {
                         n.HeldS += held;
                         n.AnchorS = timeS;
@@ -274,15 +272,6 @@ namespace SkiResortMod.Systems
                 }
             }
             m_ShedsShown |= all;
-        }
-
-        /// <summary>A shed's drives for tonight are being made, or wait for the last guests.</summary>
-        private bool DrivesPending()
-        {
-            foreach (ShedNight n in m_Nights)
-                if (!n.FromLoad && n.Stage != NightStage.Done && (n.GuestsWait || n.Stage != NightStage.Hour))
-                    return true;
-            return false;
         }
 
         private void EndNights()
@@ -376,14 +365,8 @@ namespace SkiResortMod.Systems
                 n.FromLoad = false;      // still parked
                 return;
             }
-            n.GuestsWait = SnowcatWindow.MayWait(x, open, m_Daylight.DayClose) && GuestSkiing(n.Gate);
-            if (n.GuestsWait)
-            {
-                n.FromLoad = false;      // parked: they leave after the last guest, on drives that still end in time
-                return;
-            }
             if (!n.FromLoad)
-                start = Math.Max(start, x);   // late (guests still skied, or the area gave up its night skiing): they leave now, not in the middle
+                start = Math.Max(start, x);   // late (the area gave up its night skiing this evening): they leave now, not in the middle
             n.Waited = 0;
             n.AnchorS = timeS - (x - start) * SnowcatWindow.HourS;
             n.Input = new SnowcatNightInput { Boxes = new List<SnowcatBox>(), Pipes = new List<SnowcatPipe>(), Lifts = new List<GroomerCenterline.LiftPiece>(m_LiftPieces), WindowS = SnowcatWindow.LengthS(start) };

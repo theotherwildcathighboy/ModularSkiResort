@@ -83,22 +83,6 @@ namespace SkiResortMod.Systems
             return n;
         }
 
-        /// <summary>A guest skis in the ski area of this sign now (Null: in any): on a ski carrier, not on a boot walk and not in a cabin. The
-        /// snowcats' start waits for it (SkiGroomerSystem). A skier of an unknown lift (after a load) counts everywhere. Main thread.</summary>
-        internal bool AnyGuestSkiing(Entity sign)
-        {
-            if (!m_InGame || m_Disabled)
-                return false;
-            foreach (KeyValuePair<Entity, CarrierDay> kv in m_OnCarrier)
-                if (!kv.Value.Walk && StillOnCarrier(kv.Key) && (sign == Entity.Null || MayBeIn(kv.Value.Base, sign)))
-                    return true;
-            return false;
-        }
-
-        private bool MayBeIn(Entity baseStation, Entity sign) =>
-            m_Charge == null || !TopOf(baseStation, out Entity top) || !m_Charge.TryGetLift(baseStation, top, out SkiLiftChargeSystem.LiftCharge lift) ||
-            lift.Sign == Entity.Null || lift.Sign == sign;
-
         /// <summary>Drops the notes of skiers that left a carrier without a handback (citizen gone, the carrier system switched off).</summary>
         private void PruneOnCarrier()
         {

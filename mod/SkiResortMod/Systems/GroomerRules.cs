@@ -137,9 +137,6 @@ namespace SkiResortMod.Systems
         public const double ParkLeadHours = 1.0;
         /// <summary>And they come out this long after the last chair (SkiDayRules.CloseHourOf): the patrol sweep comes first.</summary>
         public const double SweepLagHours = 0.5;
-        /// <summary>While guests still ski the start waits, at most until this long after the last chair: the two hours of
-        /// SkiPaceRules.LastRunDownFrames and a small margin (LiftBatch pins the pair).</summary>
-        public const double GuestWaitHours = 2.25;
 
         /// <summary>The work window: dark, and no area in its lift hours (SkiDaySystem.AnyLiftSession with ParkLeadHours and
         /// SweepLagHours). Dark alone is not enough: on a gloomy winter day the signal says dark from early afternoon, and the cats would drive
@@ -149,10 +146,6 @@ namespace SkiResortMod.Systems
         /// <summary>WorkNow, and no patrol sweep still out (<paramref name="sweepOut"/>, SkiPatrolSweepSystem.AnyOut): a groomer never
         /// climbs a trail behind a sweeping patroller. SweepLagHours is the least wait; a sweep that runs longer holds the machines.</summary>
         public static bool WorkNow(bool dark, bool liftHours, bool sweepOut) => WorkNow(dark, liftHours) && !sweepOut;
-
-        /// <summary>The machines work: in the window (WorkNow), and out already (<paramref name="isOut"/>) or with nothing to wait for
-        /// (<paramref name="waits"/>: a guest still skis). Only the start waits: a late skier never sends them home.</summary>
-        public static bool StartOrStay(bool window, bool isOut, bool waits) => window && (isOut || !waits);
 
         // ---- the lights (TrailLightLookSystem writes these onto the prefab's SkiGroomerFloodSource rows) ------------------------
         /// <summary>The flood ahead of the cab: the work light the driver sees by.</summary>
