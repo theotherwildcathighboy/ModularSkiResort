@@ -2854,7 +2854,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.NEXT[Lift]", "To score trails in full, build a lift to their tops." },
                 { "SkiResort.Hub.NEXT[Run]", "Natural trails have no upkeep. The others pay upkeep per hectare." },
                 // The Guests view's ski-day line when parking limits the room, and its tooltip.
-                { "SkiResort.Hub.SKI_DAYS[RoomParking]", "Parking limits it to {N}" },
+                { "SkiResort.Hub.SKI_DAYS[RoomParking]", "Parking: {N} more by car" },
                 { "SkiResort.Hub.SKI_DAYS_TIP[Parking]", "Car guests need free parking within {DIST} of a road lodge. To raise it, add parking there." },
                 // Park district note: the Finances view, under the ticket row, while any resort building stands in a vanilla park district.
                 { "SkiResort.Hub.MONEY_NOTE[District]", "A park district covers part of your resort. Guests who paid its entry fee skip the lift ticket." },

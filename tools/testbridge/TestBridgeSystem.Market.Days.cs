@@ -35,7 +35,12 @@ namespace SkiTestBridge
                     trips[MarketClasses[c]] = new JObject
                     {
                         ["confidence"] = MarketToken(confidence?.Invoke(null, new[] { Enum.ToObject(cls, c), t })),
-                        ["kmPerHour"] = MarketToken(MarketField(t, "SpeedKmPerHour")),              // from arrivals: what the fit check reads
+                        // The trip time the fit check expects: fixedHours + km x 1.3 / rideKmPerHour. null on a build without it
+                        ["fixedHours"] = MarketToken(MarketField(t, "FixedHours")),
+                        ["rideKmPerHour"] = MarketToken(MarketField(t, "RideKmPerHour")),
+                        ["lessonsToday"] = MarketToken(MarketField(MarketField(t, "TripsToday"), "Guests")),
+                        // The one speed of the builds before: arrivals only (what their check reads, or a log value), and every outcome
+                        ["kmPerHour"] = MarketToken(MarketField(t, "SpeedKmPerHour")),
                         ["kmPerHourAllOutcomes"] = MarketToken(MarketField(t, "SpeedAllKmPerHour")),
                     };
                 }
@@ -45,6 +50,10 @@ namespace SkiTestBridge
                 ["lastMonth"] = MarketDay(days, mem, "Last"),
                 ["thisMonth"] = MarketDay(days, mem, "This"),
                 ["trips"] = trips,
+                ["draw"] = MarketToken(MarketField(mem, "Draw")),           // the factor on the residents' chance, null on a build without it
+                ["freeRoom"] = MarketToken(MarketField(mem, "FreeRoom")),
+                ["drawPlaces"] = MarketToken(MarketField(mem, "DrawPlaces")),     // residents who may still come with the draw, 2147483647 = no top
+                ["beforeLoad"] = MarketToken(MarketField(mem, "BeforeLoad")),     // residents already there or on the way at the load, today
                 ["ledgerCheck"] = MarketToken(MarketField(days, "m_LastLedgerCheck")),   // arrivals against counted guests, about 15 minutes after the roll
             };
         }
@@ -71,6 +80,7 @@ namespace SkiTestBridge
                     ["usable"] = pool,
                     ["meanChance"] = pool == 0 ? 0.0 : Math.Round(Convert.ToDouble(MarketField(month, "PoolChanceSum")) / pool, 3),
                     ["parkingFull"] = N("ParkingRefused"),
+                    ["sentWithoutTheirCar"] = N("ParkingRides"),
                 },
                 ["sent"] = new JObject { ["all"] = sent, ["tourists"] = N("SentTourists"), ["byClass"] = ByClass("SentWalk", "SentCar", "SentNoCar") },
                 ["arrived"] = new JObject { ["all"] = arrived, ["tourists"] = N("ArrivedTourists"), ["byClass"] = ByClass("ArrivedWalk", "ArrivedCar", "ArrivedNoCar") },

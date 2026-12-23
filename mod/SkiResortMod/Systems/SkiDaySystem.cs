@@ -107,7 +107,7 @@ namespace SkiResortMod.Systems
         private int m_LeisureInterval = 64;   // what GetUpdateInterval returns (64 unless LS's is a power of two >= 16)
         private int m_LeisureIntervalRaw = 64, m_TripInterval = 16, m_BehaviorInterval = 16, m_BehaviorOffset = 11;
 
-        private EntityQuery m_CandidateQuery, m_TouristQuery, m_OccupantQuery, m_MeetingQuery;
+        private EntityQuery m_CandidateQuery, m_LeisureQuery, m_TouristQuery, m_OccupantQuery, m_MeetingQuery;
         private EntityTypeHandle m_EntityType;
         private ComponentTypeHandle<Citizen> m_CitizenType;
         private ComponentTypeHandle<Leisure> m_LeisureType;            // RW (the claim)
@@ -196,6 +196,7 @@ namespace SkiResortMod.Systems
         // (aligned with m_SiteRuns) the span (start, count) in m_SiteRingPoints, count 0 for an area run.
         private NativeList<int2> m_SiteRunRings;
         private NativeList<float2> m_SiteRingPoints;
+        private NativeList<float2> m_RoomTargets;   // RoomPass: TryCopyPresaleInputs' target positions (not read)
         private SkiRunCatalogSystem m_Catalog;
         private NativeList<SkiDayRules.ClassTrack> m_Tracks;   // RW in ResolveJob, RO in ClaimJob
         private NativeList<ClaimOut> m_ClaimOut;
@@ -235,6 +236,7 @@ namespace SkiResortMod.Systems
         private int m_SnapCutOff = int.MinValue;   // SkiHazardSystem.CutOffRevision at the last snapshot
         private JobHandle m_PassHandle;
         private bool m_PassInFlight, m_CensusInFlight, m_NearInFlight;
+        private bool m_BeforeLoadDue, m_BeforeLoadInFlight;   // BeforeLoadJob: once per load, on the first pass with an area
 
         private readonly Dictionary<Entity, AreaMemory> m_State = new Dictionary<Entity, AreaMemory>();   // by sign
         private readonly Dictionary<Entity, SkiDayAreaView> m_Views = new Dictionary<Entity, SkiDayAreaView>();
@@ -812,6 +814,12 @@ namespace SkiResortMod.Systems
                     ComponentType.ReadOnly<Temp>(),
                 },
             });
+            // BeforeLoadJob: everybody on leisure, on the way too
+            m_LeisureQuery = GetEntityQuery(new EntityQueryDesc
+            {
+                All = new[] { ComponentType.ReadOnly<Citizen>(), ComponentType.ReadOnly<Leisure>(), ComponentType.ReadOnly<HouseholdMember>() },
+                None = new[] { ComponentType.ReadOnly<Deleted>(), ComponentType.ReadOnly<Temp>() },
+            });
             m_TouristQuery = GetEntityQuery(new EntityQueryDesc
             {
                 All = new[]
@@ -932,6 +940,7 @@ namespace SkiResortMod.Systems
             m_SiteStations = new NativeList<Entity>(16, Allocator.Persistent);
             m_SiteRunRings = new NativeList<int2>(32, Allocator.Persistent);
             m_SiteRingPoints = new NativeList<float2>(64, Allocator.Persistent);
+            m_RoomTargets = new NativeList<float2>(8, Allocator.Persistent);
             m_Tracks = new NativeList<SkiDayRules.ClassTrack>(12, Allocator.Persistent);
             m_ClaimOut = new NativeList<ClaimOut>(4, Allocator.Persistent);
             m_ResolveOut = new NativeList<ResolveOut>(5, Allocator.Persistent);
@@ -964,6 +973,7 @@ namespace SkiResortMod.Systems
             IJobExtensions.EarlyJobInit<SiteJob>();
             IJobExtensions.EarlyJobInit<ResolveJob>();
             IJobExtensions.EarlyJobInit<ClaimJob>();
+            IJobExtensions.EarlyJobInit<BeforeLoadJob>();
             IJobExtensions.EarlyJobInit<CensusJob>();
             IJobExtensions.EarlyJobInit<NearJob>();
 
@@ -1001,6 +1011,7 @@ namespace SkiResortMod.Systems
             if (m_SiteStations.IsCreated) m_SiteStations.Dispose();
             if (m_SiteRunRings.IsCreated) m_SiteRunRings.Dispose();
             if (m_SiteRingPoints.IsCreated) m_SiteRingPoints.Dispose();
+            if (m_RoomTargets.IsCreated) m_RoomTargets.Dispose();
             if (m_Tracks.IsCreated) m_Tracks.Dispose();
             if (m_ClaimOut.IsCreated) m_ClaimOut.Dispose();
             if (m_ResolveOut.IsCreated) m_ResolveOut.Dispose();
@@ -1071,6 +1082,8 @@ namespace SkiResortMod.Systems
 
             m_PassHandle.Complete();
             m_PassInFlight = m_CensusInFlight = m_NearInFlight = false;
+            m_BeforeLoadDue = true;
+            m_BeforeLoadInFlight = false;
             m_Armed = false;
             m_Disabled = false;
             m_CapWarned = m_DriftWarned = m_Idle = false;
@@ -1140,7 +1153,7 @@ namespace SkiResortMod.Systems
             m_TripChanges = 0;
             m_TripLabel = "";
             m_TripBlocks = false;
-            m_TripKnobs = SkiDayRules.DefaultTripKnobs(); // code constants, the switch hard-coded false
+            m_TripKnobs = SkiDayRules.DefaultTripKnobs(); // code constants
             m_CostByRearm = false;
 
             m_Claims.Clear();
@@ -1239,7 +1252,7 @@ namespace SkiResortMod.Systems
             SkiDayRules.TripKnobs tk = m_TripKnobs;
             SkiLog.Armed("SkiDays",
                 Invariant($"SkiDays: ARMED — pass every {m_LeisureInterval} sim frames after LeisureSystem (TripNeededSystem every {m_TripInterval}; trip systems {trips}); ") +
-                Invariant($"walk <= {SkiDayRules.WalkMaxM} m, reach {k.ReachKm} km, trip = km x {SkiDayRules.DetourFactor} / speed (start walk {SkiDayRules.StartSpeedWalk}, ") +
+                Invariant($"walk <= {SkiDayRules.WalkMaxM} m, reach {k.ReachKm} km, trip = fixed part + km x {SkiDayRules.DetourFactor} / speed (start 0 h, walk {SkiDayRules.StartSpeedWalk}, ") +
                 Invariant($"car {SkiDayRules.StartSpeedCar}, no car {SkiDayRules.StartSpeedNoCar} km/h, prior no car {SkiDayRules.PriorNoCar}) + {tk.StayHours} h stay; ") +
                 Invariant($"claims from {(int)SkiDayRules.ClaimStartHour:D2}:00, lifts {(int)SkiDayRules.LiftsOpenHour:D2}:00 to sunset ({(int)SkiDayRules.NightCloseHour:D2}:00 with a night run), ") +
                 Invariant($"early-close grace {SkiDayTiming.HoursFor(SkiDayTiming.OnSiteGraceFrames):F0} h; ") +
@@ -1248,9 +1261,8 @@ namespace SkiResortMod.Systems
                 Invariant($"; powder pull {k.PowderPct}%, capacity boost {SkiDayRules.PowderCapacityBoost}; skiers a day ") + TierText(tolerance: false) +
                 Invariant($"; slope-side <= {SkiDayRules.SlopesideMaxM} m; confidence prior weight {SkiDayRules.PriorWeight}, min {SkiDayRules.ConfidenceMin}, ") +
                 Invariant($"keep {SkiDayRules.TrackKeep}; cannot reach after {SkiDayRules.CannotReachMinResolved} below {SkiDayRules.CannotReachBelow}, clears at ") +
-                Invariant($"{SkiDayRules.CannotReachClearAt}; speed learn rate {SkiDayRules.SpeedLearnRate}, floor {tk.FloorWalk} / {tk.FloorCar} / {tk.FloorNoCar}, ") +
-                Invariant($"cap {SkiDayRules.MaxSpeedWalk} / {SkiDayRules.MaxSpeedCar} / {SkiDayRules.MaxSpeedNoCar}; fit uses ") +
-                (tk.FitUsesAllOutcomes ? "all outcomes" : "arrivals only") +
+                Invariant($"{SkiDayRules.CannotReachClearAt}; learned speeds from {tk.FloorWalk} / {tk.FloorCar} / {tk.FloorNoCar} ") +
+                Invariant($"to {SkiDayRules.MaxSpeedWalk} / {SkiDayRules.MaxSpeedCar} / {SkiDayRules.MaxSpeedNoCar}, today's guests replace the older by 3 / (3 + n)") +
                 Invariant($"; claims cap {Tuning.ClaimsCap}, follow cap {Tuning.FollowCap}, near scan every {Tuning.NearScanPasses} passes within ") +
                 Invariant($"{SkiDayTiming.NearLodgeM:F0} m, Dump ring {Tuning.RingSize}; LogWindowS={Tuning.LogWindowS:0} s (one folded line per window)"));
             CapLine(); // right after the ARMED line, once per Game load
@@ -1624,6 +1636,8 @@ namespace SkiResortMod.Systems
                     if (ti >= 0 && ti < m_Tracks.Length)
                         mem.Tracks[c] = m_Tracks[ti];
                 }
+                TripDay(mem, a, sign);
+                RoomPass(mem, a, sign, co);
                 SkiDayRules.ClassTrack car = mem.Tracks[(int)SkiDayRules.TravelClass.Car];
                 bool cannot = SkiDayRules.UpdateCannotReach(ref car);
                 mem.Tracks[(int)SkiDayRules.TravelClass.Car] = car;
@@ -1747,9 +1761,103 @@ namespace SkiResortMod.Systems
                 Mod.Log.Warn($"SkiDays: {Tuning.FollowCap} guests already followed after leaving the lodge — more are booked \"not followed\" " +
                              "until some finish (measure only; warned once per load)");
             }
+            m_BeforeLoadInFlight = false;
             m_AreasRead = true;   // every area of the snapshot now has a pass
             if (changed)
                 Revision++;
+        }
+
+        /// <summary>The learned trip times, once a game day (SkiDayRules.EndTripDay), and the decisions this pass refused for time. Writes the
+        /// tracks in both places, as the pass does. Main thread, the pass is complete.</summary>
+        private void TripDay(AreaMemory mem, int a, Entity sign)
+        {
+            if (mem.TripDay != m_PassDay)
+            {
+                bool first = mem.TripDay == SkiDayRules.NoMonth;
+                mem.TripDay = m_PassDay;
+                for (int c = 0; c < 3 && !first; c++)
+                {
+                    SkiDayRules.TravelClass cls = (SkiDayRules.TravelClass)c;
+                    SkiDayRules.ClassTrack t = mem.Tracks[c];
+                    string was = TripText(t);
+                    if (SkiDayRules.EndTripDay(ref t, cls, mem.RefusedForTime[c] > 0, m_TripKnobs))
+                        Mod.Log.Info(Invariant($"SkiDays [trips] ski area {SkiLog.Ent(sign)}") + NameSuffix(sign) +
+                                     Invariant($": {ClassText((byte)c)} trip time {was} -> {TripText(t)}: no trip taught anything yesterday and ") +
+                                     Invariant($"{mem.RefusedForTime[c]} decisions were refused for time, so the nearest try again"));
+                    mem.Tracks[c] = t;
+                    int ti = SkiDayTiming.TrackIndex(a, (byte)c);
+                    if (ti >= 0 && ti < m_Tracks.Length)
+                        m_Tracks[ti] = t;
+                }
+                Array.Clear(mem.RefusedForTime, 0, 3);
+                mem.BeforeLoad = 0;   // they went home overnight
+            }
+            int row = a * CM.Count;
+            for (int c = 0; c < 3 && row + CM.Count <= m_ClaimMeasure.Length; c++)
+                mem.RefusedForTime[c] += m_ClaimMeasure[row + CM.TooLateClosing + c] + m_ClaimMeasure[row + CM.TooLateOwn + c];
+        }
+
+        /// <summary>A learned trip time as "4.8 h + 1.18 h a km" (km as the crow flies).</summary>
+        private static string TripText(in SkiDayRules.ClassTrack t)
+            => Invariant($"{t.FixedHours:F1} h + {SkiDayRules.TripHours(1000.0, t) - t.FixedHours:F2} h a km");
+
+        /// <summary>The hill's half of the draw (SkiDayRules.Draw), for the next pass: once per snapshot the free room (SkiDayRules.FreeRoom) =
+        /// the room the season passes are limited by (TryCopyPresaleInputs) minus a day's tourist guests, last month's average from the area's
+        /// saved history or today's from the guest ledger. After a load also the guests BeforeLoadJob counted. Main thread, the pass is
+        /// complete, after TripDay (a new day forgets those guests).</summary>
+        private void RoomPass(AreaMemory mem, int a, Entity sign, in ClaimOut co)
+        {
+            mem.Draw = co.Draw;
+            mem.DrawPlaces = co.DrawPlaces;
+            AreaJob aj = m_Areas[a];
+            if (m_BeforeLoadInFlight)
+                mem.BeforeLoad = aj.BeforeLoad;
+            if (mem.RoomDue)
+            {
+                PresaleCopy copy = TryCopyPresaleInputs(sign, m_RoomTargets, out SkiDayPresaleInputs inputs);
+                if (copy != PresaleCopy.NotReady)
+                {
+                    mem.RoomDue = false;
+                    int days = SkiDayRules.DaysPerMonth(m_Time.daysPerYear);
+                    mem.FreeRoom = copy == PresaleCopy.Ready
+                        ? SkiDayRules.FreeRoom(inputs.Room, TouristsLastMonth(sign), days, TouristsToday(mem, sign, days))
+                        : 0;
+                }
+            }
+            aj.FreeRoom = mem.FreeRoom;
+            aj.BeforeLoad = mem.BeforeLoad;
+            m_Areas[a] = aj;
+        }
+
+        /// <summary>The tourist guests of today at <paramref name="sign"/>, outings too (the guest ledger, which a save keeps). A month of one
+        /// day is today. In a longer one the day counts from the first look at it, so after a load from there.</summary>
+        private int TouristsToday(AreaMemory mem, Entity sign, int daysPerMonth)
+        {
+            int month = m_Counter.TryGetMonth(sign, out SkiResortLedger.Entry e) ? Math.Max(0, e.This.TouristGuests) : 0;
+            if (daysPerMonth <= 1)
+                return month;
+            if (mem.TouristDay != m_PassDay || month < mem.TouristsBefore)
+            {
+                // a new day, or a new month began since the last look (its count starts at 0)
+                mem.TouristsBefore = month < mem.TouristsBefore ? 0 : month;
+                mem.TouristDay = m_PassDay;
+            }
+            return month - mem.TouristsBefore;
+        }
+
+        /// <summary>The tourist guests of the last closed month at <paramref name="sign"/>, 0 when its history has none.</summary>
+        private int TouristsLastMonth(Entity sign)
+        {
+            if (!EntityManager.HasBuffer<SkiResortHistoryMonth>(sign))
+                return 0;
+            DynamicBuffer<SkiResortHistoryMonth> months = EntityManager.GetBuffer<SkiResortHistoryMonth>(sign, true);
+            int now = SkiMoneyRules.MonthKey(m_Time.year, m_Time.normalizedDate);
+            for (int i = months.Length - 1; i >= 0 && months[i].m_MonthKey >= now - 1; i--)
+            {
+                if (HubRules.IsSavedLastMonth(months[i].m_MonthKey, months[i].IsGap, now))
+                    return Math.Max(0, months[i].m_Tourists);
+            }
+            return 0;
         }
 
         private void AddMeasure(AreaMemory mem, int a)
@@ -2152,7 +2260,7 @@ namespace SkiResortMod.Systems
                     Mod.Log.Info($"SkiDays [day] {month} ski area {SkiLog.Ent(pair.Key)}{NameSuffix(pair.Key)}: pool 0, no ski-day activity");
                     continue;
                 }
-                Mod.Log.Info($"SkiDays [day] {month} ski area {SkiLog.Ent(pair.Key)}{NameSuffix(pair.Key)}: {DayBody(mem, m, m_TripKnobs)}");
+                Mod.Log.Info($"SkiDays [day] {month} ski area {SkiLog.Ent(pair.Key)}{NameSuffix(pair.Key)}: {DayBody(mem, m)}");
                 if (!SkiResortMod.Settings.SkiResortSettings.DiagnosticsOn)
                     continue;
                 string[] parts = MeasureParts(mem, m, mem.MThis, mem.HThis, mem.CThis, m_LeisureInterval, m_TripKnobs);
@@ -2184,18 +2292,15 @@ namespace SkiResortMod.Systems
                 : "pass cost: no pass with work";
         }
 
+        private static string PlacesText(int places) => places == int.MaxValue ? "no top" : Invariant($"{places} places left for it");
+
         /// <summary>One area's `[day]` line body: capacities, first Full clock, "arrived after the hill closed", "deadlines pulled in"
-        /// (both always printed) and both car speeds, the fit check's first (<paramref name="k"/> says which one it reads).</summary>
-        private static string DayBody(AreaMemory mem, in SkiDayMonth m, in SkiDayRules.TripKnobs k)
+        /// (both always printed), the learned trip time by car or transit of guests who have a car, and their arrivals' plain speed.</summary>
+        private static string DayBody(AreaMemory mem, in SkiDayMonth m)
         {
             SkiDayRules.ClassTrack car = mem.Tracks[(int)SkiDayRules.TravelClass.Car];
-            double fit = SkiDayRules.FitSpeed(car, k);
-            string speeds = k.FitUsesAllOutcomes
-                ? Invariant($"car speed {fit:F2} km per game hour (arrivals, late arrivals and upper bounds, used by the fit check; arrivals only ") +
-                  Invariant($"{car.SpeedKmPerHour:F2})")
-                : Invariant($"car speed {fit:F2} km per game hour (arrivals only, used by the fit check; with late arrivals and upper bounds ") +
-                  Invariant($"{car.SpeedAllKmPerHour:F2})");
-            return Invariant($"pool {m.Pool} (locals {m.Pool - m.PoolTourists}, tourists {m.PoolTourists}); sent {m.Sent} (walk {m.SentWalk}, car {m.SentCar}, ") +
+            string speeds = "trip time expected for guests with a car " + TripText(car) + Invariant($" (their arrivals alone {car.SpeedKmPerHour:F2} km per game hour)");
+            return Invariant($"draw x{mem.Draw:F2} (free room {mem.FreeRoom}, {PlacesText(mem.DrawPlaces)}); pool {m.Pool} (locals {m.Pool - m.PoolTourists}, tourists {m.PoolTourists}); sent {m.Sent} (walk {m.SentWalk}, car {m.SentCar}, ") +
                    Invariant($"no car {m.SentNoCar}; tourists {m.SentTourists}); arrived {m.Arrived} (tourists {m.ArrivedTourists}); failed ") +
                    Invariant($"{m.Gone + m.Retargeted + m.Expired} (gone {m.Gone}, retargeted {m.Retargeted}, expired {m.Expired}); mean trip h walk ") +
                    Mean(m.HoursWalk, m.ArrivedWalk) + " car " + Mean(m.HoursCar, m.ArrivedCar) + " no car " + Mean(m.HoursNoCar, m.ArrivedNoCar) +
@@ -2209,7 +2314,7 @@ namespace SkiResortMod.Systems
                        : "") +
                    Invariant($"; bus depots: sent {m.SentDepot} ({m.SentDepotCarless} carless past a nearer lodge), arrived {m.ArrivedDepot}") +
                    Invariant($"; deadlines pulled in {m.Pulled}; leisure counter held {m.Held} time(s), need met handed over {m.NeedMetHanded}") +
-                   Invariant($"; parking: car guests sent past a full lot {m.ParkingRedirected}, car decisions refused (lots in reach full) {m.ParkingRefused}, ") +
+                   Invariant($"; parking: car guests sent past a full lot {m.ParkingRedirected}, sent without their car {m.ParkingRides}, car decisions refused (lots in reach full) {m.ParkingRefused}, ") +
                    Invariant($"parking the limit in {m.ParkingLimitPasses} of {m.Passes} passes, every lot in reach full in {m.ParkingFullPasses}, ") +
                    Invariant($"drive share {SkiDayRules.DriveShare(car):F2} (Car-class arrivals by car {car.Drove:F1} / other way {car.CameOtherWay:F1}, faded; prior ") +
                    Invariant($"{SkiDayRules.DriveSharePrior:F1}); powder ") +
@@ -2278,15 +2383,15 @@ namespace SkiResortMod.Systems
         };
         private static readonly string[] s_SpeedLearnWords =
         {
-            "from arrivals", "from late arrivals", "upper bounds that lowered the all-outcomes speed", "upper bounds already met",
+            "arrivals", "late arrivals", "on the road longer than expected", "failed within the expected time",
             "no information",
         };
 
         /// <summary>The measure body of one area's month in three parts, written as three lines (one line ran to about 3,500 characters):
         /// <paramref name="failures"/> = groups 1-10, <paramref name="trips"/> = groups 11-16, <paramref name="modes"/> = groups 17-19.
         /// Groups are left out when all zero. "; " separates groups, " | " the parts of one group.
-        /// <paramref name="mi"/> / <paramref name="mh"/> / <paramref name="ci"/> are the month's RM, RH and CM arrays. <paramref name="tk"/> names
-        /// the speed the fit check reads.</summary>
+        /// <paramref name="mi"/> / <paramref name="mh"/> / <paramref name="ci"/> are the month's RM, RH and CM arrays. <paramref name="tk"/> has
+        /// the stay the fit check keeps free.</summary>
         private static void MeasureBody(AreaMemory mem, in SkiDayMonth m, int[] mi, double[] mh, int[] ci, int passInterval,
                                         in SkiDayRules.TripKnobs tk, out string failures, out string trips, out string modes)
         {
@@ -2531,11 +2636,11 @@ namespace SkiResortMod.Systems
                 for (int c = 0; c < 3; c++)
                     sb.Append(c > 0 ? ", " : "").Append(s_ClassWords[c]).Append(' ').Append(PhaseMean(mi, mh, SkiDayTiming.Phase.HoursLeftAtArrival, c));
             }
-            // 12b. what each ended claim taught the speeds, per class: arrivals (both speeds), late arrivals (exact, the all-outcomes
-            // speed), upper bounds that lowered it or were already met, and no information (under 300 m or 0.05 h, or an end with no bound).
+            // 12b. what each ended claim taught the trip time, per class: arrivals and late arrivals (their hours), guests on the road longer
+            // than expected (at least those hours), failed ones within the expected time, and no information (not on the road at the end).
             if (AnyIn(mi, RM.SpeedLearn, 3 * s_SpeedLearnWords.Length))
             {
-                Group(sb).Append(tk.FitUsesAllOutcomes ? "speed samples (the fit check uses all outcomes): " : "speed samples (the fit check uses arrivals only): ");
+                Group(sb).Append(Invariant($"lessons for the trip time (the fit check adds {tk.StayHours} h at the hill): "));
                 bool firstClass = true;
                 for (int c = 0; c < 3; c++)
                 {
@@ -2969,7 +3074,7 @@ namespace SkiResortMod.Systems
         private string CensusText()
         {
             if (!SkiResortMod.Settings.SkiResortSettings.DiagnosticsOn)
-                return "tourists: census off (Measurement diagnostics), no exit, follow or late watch";
+                return "tourists: census off (Measurement diagnostics), no exit or follow watch";
             if (!m_CensusKnown)
                 return "tourists (no census yet)";
             int[] k = m_CensusLast;
@@ -3694,7 +3799,10 @@ namespace SkiResortMod.Systems
                     // the powder rush input (NaN = unknown = no rush): the morning's highest powder at the mark since 05:00 (SkiDayRules.RushLatch)
                     RushPowder = mem.RushLatch = SkiDayRules.RushLatch(mem.RushLatch, powder, m_Time.normalizedTime * 24.0),
                     CutOff = (byte)(SkiHazardSystem.CutOffArea(sign) ? 1 : 0),   // debris on its road
+                    FreeRoom = mem.FreeRoom,
+                    BeforeLoad = mem.BeforeLoad,
                 });
+                mem.RoomDue = true;   // worked out again once the pass on this snapshot is back (RoomPass)
                 for (int c = 0; c < 3; c++)
                     m_Tracks.Add(mem.Tracks[c]);
                 m_AreaInfo.Add(new AreaInfo { SnowHours = snowHours, TopKnown = topKnown, TopM = topKnown ? r.TopM : 0.0 });
@@ -3859,6 +3967,7 @@ namespace SkiResortMod.Systems
             NativeArray<SiteOut> siteArray = m_SiteOut.AsArray();
             NativeArray<SkiDayRules.ClassTrack> trackArray = m_Tracks.AsArray();
             NativeArray<int> activeArray = m_ActiveNow.AsArray();
+            NativeArray<ResolveOut> resolvedArray = m_ResolveOut.AsArray();
             JobHandle h = all;
 
             if (areas && m_SiteDue)
@@ -3932,6 +4041,27 @@ namespace SkiResortMod.Systems
                 m_RiderSys.CopyDayCustody(m_Custody);   // the previous pass completed at the pass start
             else
                 m_Custody.Clear();
+            if (areas && m_BeforeLoadDue)
+            {
+                m_BeforeLoadDue = false;
+                m_BeforeLoadInFlight = true;
+                m_EntityType.Update(ref CheckedStateRef);
+                m_TouristHouseholdLookup.Update(this);
+                NativeList<ArchetypeChunk> onLeisure = m_LeisureQuery.ToArchetypeChunkListAsync(Allocator.TempJob, out JobHandle leisureHandle);
+                h = new BeforeLoadJob
+                {
+                    Chunks = onLeisure,
+                    EntityType = m_EntityType,
+                    Leisures = m_LeisureLookup,
+                    HouseholdMembers = m_HouseholdMemberLookup,
+                    TouristHouseholds = m_TouristHouseholdLookup,
+                    Lodges = lodgeArray,
+                    LodgeIndex = m_LodgeIndex,
+                    Areas = areaArray,
+                }.Schedule(JobHandle.CombineDependencies(h, leisureHandle));
+                all = h;
+                onLeisure.Dispose(h);
+            }
             var resolve = new ResolveJob
             {
                 Custody = m_Custody,
@@ -3965,7 +4095,7 @@ namespace SkiResortMod.Systems
                 TripNeededs = m_TripLookup,
                 Claims = m_Claims,
                 Tracks = trackArray,
-                Out = m_ResolveOut.AsArray(),
+                Out = resolvedArray,
                 ActiveNow = activeArray,
                 LodgeCarFails = m_LodgeCarFails.AsArray(),
                 Measure = m_ResolveMeasure.AsArray(),
@@ -4074,6 +4204,7 @@ namespace SkiResortMod.Systems
                     Sites = siteArray,
                     Tracks = trackArray,
                     ActiveNow = activeArray,
+                    Resolved = resolvedArray,
                     LodgeReject = m_LodgeReject.AsArray(),
                     LodgePresale = m_LodgePresale.AsArray(),
                     Out = m_ClaimOut.AsArray(),
@@ -4093,7 +4224,7 @@ namespace SkiResortMod.Systems
                     LeisureInterval = m_LeisureInterval,
                     BehaviorInterval = m_BehaviorInterval,
                     BehaviorOffset = m_BehaviorOffset,
-                    TripKnobs = m_TripKnobs, // FitSpeed and the stay reserve (bit-identical at the defaults)
+                    TripKnobs = m_TripKnobs, // the stay reserve
                     Workers = m_WorkerLookup,
                     Students = m_StudentLookup,
                     Populations = m_PopulationLookup,
@@ -4715,9 +4846,8 @@ namespace SkiResortMod.Systems
                   .Append(" (car resolved ").Append(tc.Resolved).Append(", cannot reach ").Append(tc.CannotReachShown ? "y" : "n")
                   .Append("); speeds walk ").Append(tw.SpeedKmPerHour.ToString("F2", ic)).Append(" car ").Append(tc.SpeedKmPerHour.ToString("F2", ic))
                   .Append(" no car ").Append(tn.SpeedKmPerHour.ToString("F2", ic))
-                  .Append("; all-outcomes speeds walk ").Append(tw.SpeedAllKmPerHour.ToString("F2", ic)).Append(" car ")
-                  .Append(tc.SpeedAllKmPerHour.ToString("F2", ic)).Append(" no car ").Append(tn.SpeedAllKmPerHour.ToString("F2", ic))
-                  .Append(m_TripKnobs.FitUsesAllOutcomes ? " (the fit check uses all outcomes)" : " (the fit check uses arrivals only)")
+                  .Append(" (arrivals alone); trip times expected walk ").Append(TripText(tw)).Append(", car ").Append(TripText(tc))
+                  .Append(", no car ").Append(TripText(tn))
                   .Append("; outings on the way ");
                 if (m_CensusKnown)
                 {
@@ -5160,6 +5290,15 @@ namespace SkiResortMod.Systems
                 SkiDayRules.NewTrack(SkiDayRules.TravelClass.Car),
                 SkiDayRules.NewTrack(SkiDayRules.TravelClass.NoCarFar),
             };
+            // the game day of the last EndTripDay, and that day's decisions refused for time per class (memory only)
+            public int TripDay = SkiDayRules.NoMonth;
+            public readonly int[] RefusedForTime = new int[3];
+            // the draw's inputs (RoomPass, memory only) and the last pass's draw
+            public bool RoomDue;
+            public int FreeRoom, BeforeLoad, DrawPlaces = int.MaxValue;
+            public double Draw = 1.0;
+            // the game day of the last RoomPass look and this month's tourist guests at its start (longer months only)
+            public int TouristDay = SkiDayRules.NoMonth, TouristsBefore;
             public SkiDayMonth This = SkiDayMonth.Empty(), Last = SkiDayMonth.Empty();
             public bool FirstClaimLogged, FirstArrivalLogged, LodgesLogged;
             public byte StateKey; // the `[area]` line's last key (SkiDayRules.LogKey…, None = nothing written yet)
@@ -5241,7 +5380,7 @@ namespace SkiResortMod.Systems
             // The counter hold (1.0.5): counters lowered to the arrival value, guests handed to VisitComplete at the 1.6 need-met time.
             public int Held, NeedMetHanded;
             // The parking gate (1.0.5): car claims sent past a full lot, car decisions refused (every lot in reach full), passes with Parking as the limit.
-            public int ParkingRedirected, ParkingRefused, ParkingLimitPasses, ParkingFullPasses;
+            public int ParkingRedirected, ParkingRides, ParkingRefused, ParkingLimitPasses, ParkingFullPasses;
             public byte LimitAtMax;
 
             public static SkiDayMonth Empty() => new SkiDayMonth
@@ -5261,6 +5400,7 @@ namespace SkiResortMod.Systems
                 CarsEnqueued += co.CarsEnqueued;
                 SentOffDay += co.SentOffDay;
                 ParkingRedirected += co.ParkingRedirected;
+                ParkingRides += co.ParkingRides;
                 ParkingRefused += co.ParkingRefused;
                 if (co.Limit == (byte)SkiDayLimit.Parking)
                     ParkingLimitPasses++;

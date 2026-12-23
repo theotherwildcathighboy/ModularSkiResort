@@ -1645,6 +1645,12 @@ export function skiDayTip(l: ResortLive | null): SkiDayTip {
   }
 }
 
+/** Guests who can still come by car while parking binds: the capacity C# sends then is the guests now plus the free car room
+ *  (SkiDayRules.CapacityWithParking). -1 when either number is unknown. */
+export function skiDayCarRoom(l: ResortLive | null): number {
+  return !l || l.skiDaysCap < 0 || l.skiDaysNow < 0 ? -1 : Math.max(0, l.skiDaysCap - l.skiDaysNow);
+}
+
 /** Walk class = sent - car - far without a car (never below 0). -1 when sent is unknown. The three classes
  *  partition Sent, so this equals the simulation's walk count. */
 export function skiDayWalk(l: ResortLive | null): number {

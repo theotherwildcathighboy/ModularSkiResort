@@ -34,10 +34,20 @@ namespace SkiResortMod.Systems
         public const double NearKm = 1.0;
         public const double DetourFactor = 1.3;
         public const double StartSpeedWalk = 0.3, StartSpeedCar = 2.2, StartSpeedNoCar = 1.2;   // km per game hour
-        public const double MinSpeedWalk = 0.1, MaxSpeedWalk = 1.0;      // learning clamps
-        public const double MinSpeedCar = 0.5, MaxSpeedCar = 8.0;
-        public const double MinSpeedNoCar = 0.2, MaxSpeedNoCar = 8.0;
+        // Bounds of the learned speeds. The lower ones sit below what a slow, large city shows.
+        public const double MinSpeedWalk = 0.05, MaxSpeedWalk = 1.0;
+        public const double MinSpeedCar = 0.1, MaxSpeedCar = 8.0;
+        public const double MinSpeedNoCar = 0.1, MaxSpeedNoCar = 8.0;
         public const double SpeedLearnRate = 0.25;
+        // The trip time (TripHours, FitTrip): hours = a fixed part + km x 1.3 / speed, both learned. Walking to the stop and waiting there do
+        // not grow with the distance. Weights are in guests: one guest is one lesson.
+        public const double TripStartGuests = 2.0;     // the start value of the fixed part (0) counts as this many guests
+        public const double TripStartSpread = 60.0;    // the start speed's weight, in squared km of road: many guests must show another speed
+        public const double TripRenewGuests = 3.0;     // the older days count 3 / (3 + today's guests)
+        public const double TripOldGuests = 16.0;      // a new day starts with the older days as this many guests at most
+        public const double TripFewGuests = 8.0;       // a day that refused guests for time and taught by fewer than this ...
+        public const double TripFewKeep = 0.25;        // ... keeps between a quarter (none) and all of what the older days say (EndTripDay)
+        public const double TripFixedMax = 16.0;       // hours
         public const double MinLearnDistanceM = 300.0, MinLearnHours = 0.05;
         public const double MinTravelSpeed = 0.01;                   // guard
         public const double ConfidenceMin = 0.1;
@@ -72,6 +82,11 @@ namespace SkiResortMod.Systems
         public const double LodgeSkiersPerDay = SkiCatalog.AFrameLodge.SkiersPerDay, PowderCapacityBoost = 0.25;   // Catalog const alias of the A-frame lodge's capacity
         public const int MaxCapacityPeople = 1000000;                // guard
         public const float SlopesideMaxM = 800f;
+        // The draw (Draw, WithDraw, DrawPlaces): how much more often residents of a large city choose a ski day at a hill with room.
+        public const int DrawLetThroughMax = 80;       // CitizenBehaviorSystem.kMinLeisurePossibility: percent of leisure tries a small town keeps
+        public const int DrawRoomStep = 300;           // guests of free room per x1 of draw
+        public const int DrawMinRoom = 360;            // up to this much room (one lift and an A-frame) the draw stays 1
+        public const double DrawChanceTop = 0.8;       // a chance raised by the draw ends here
         // The settings' numbers:
         public const int LocalsPctDefault = 25, LocalsPctMin = 0, LocalsPctMax = 50;
         public const int TouristsPctDefault = 50, TouristsPctMin = 0, TouristsPctMax = 100;
@@ -141,9 +156,11 @@ namespace SkiResortMod.Systems
         {
             public double Arrived, Failed; public int Resolved; public double SpeedKmPerHour;
             public bool CannotReachShown;
-            /// <summary>The all-outcomes speed (arrivals, late arrivals, upper bounds from failures and expired claims). The fit check
-            /// reads it only when TripKnobs.FitUsesAllOutcomes (FitSpeed).</summary>
-            public double SpeedAllKmPerHour;
+            /// <summary>The trip time the fit check reads (TripHours), worked out by FitTrip from every outcome: the hours that do not grow
+            /// with the distance, and the speed of the rest.</summary>
+            public double FixedHours, RideKmPerHour;
+            /// <summary>The ended trips of today, and those of the days before (EndTripDay moves them over). Memory only.</summary>
+            public TripSums TripsToday, TripsBefore;
             /// <summary>Failures by cause (ReachCause 1-4), faded with Arrived and Failed (TrackKeep per outcome). Memory only.</summary>
             public double CauseNoRoute, CauseStuck, CauseNeverLeft, CauseOutOfTime;
             /// <summary>1.0.5 parking gate: Car-class arrivals that drove (main mode Car) and that came another way (transit, taxi, bike),
@@ -154,14 +171,15 @@ namespace SkiResortMod.Systems
         /// <summary>Why a ski-day trip failed, as far as the claim's markers tell (ReachCauseOf). None = no claim made.</summary>
         public enum ReachCause : byte { None = 0, NoRoute = 1, Stuck = 2, NeverLeft = 3, OutOfTime = 4 }
 
-        /// <summary>The trip-model numbers that were constants. One struct serves both jobs. The defaults equal today's constants
-        /// (DefaultTripKnobs): stay 2 h, floors walk 0.1 / car 0.5 / no car 0.2 km per game hour. FitUsesAllOutcomes picks the speed the
-        /// fit check reads (FitSpeed). false means shadow-only.</summary>
-        public struct TripKnobs { public double StayHours, FloorWalk, FloorCar, FloorNoCar; public bool FitUsesAllOutcomes; }
+        /// <summary>The trip-model numbers, one struct for both jobs. The defaults are the constants above (DefaultTripKnobs).</summary>
+        public struct TripKnobs { public double StayHours, FloorWalk, FloorCar, FloorNoCar; }
 
-        /// <summary>LearnSpeedBound's result. NoInformation: the bound is +inf (SpeedBound's guards). Lowered: the all-outcomes speed moved
-        /// a quarter of the way down to the bound. AlreadyMet: the speed was at or below the clamped bound (unchanged).</summary>
-        public enum BoundLearn : byte { NoInformation = 0, Lowered = 1, AlreadyMet = 2 }
+        /// <summary>Trips added up for FitTrip: how many guests, the km of road, the hours, and the two products.</summary>
+        public struct TripSums { public double Guests, Km, Hours, KmKm, KmHours; }
+
+        /// <summary>LearnTripBound's result. NoInformation: no valid trip. Longer: the guest was on the road longer than expected, a lesson.
+        /// AlreadyMet: not longer than expected, so it says nothing new.</summary>
+        public enum BoundLearn : byte { NoInformation = 0, Longer = 1, AlreadyMet = 2 }
 
         public struct MonthFlags { public int Key; public bool ThisSinceLoad, LastKnown, LastSinceLoad; }
 
@@ -451,6 +469,10 @@ namespace SkiResortMod.Systems
             return distanceM / 1000.0 * DetourFactor / v;
         }
 
+        /// <summary>The trip time the fit check reads: the track's fixed hours + TravelHours at its ride speed. A track without a lesson gives
+        /// TravelHours at the class's start speed, bit for bit. A bad distance gives +∞.</summary>
+        public static double TripHours(double distanceM, in ClassTrack t) => TravelHours(distanceM, t.RideKmPerHour) + t.FixedHours;
+
 
         /// <summary>Hour of the day, 24 × frac(t). t = TimeSystem.normalizedTime (ticks mod 262,144 over 262,144, TimeSystem.cs:109-112
         /// (=)). NaN in, NaN out.</summary>
@@ -530,14 +552,13 @@ namespace SkiResortMod.Systems
             };
         }
 
-        /// <summary>The trip knobs at today's constants (stay MinStayHours, floors MinSpeedWalk / MinSpeedCar / MinSpeedNoCar), the fit
-        /// check on arrivals only. These are code constants, printed in the ARMED line. They are not exposed in Options.</summary>
+        /// <summary>The trip knobs at the constants (stay MinStayHours, floors MinSpeedWalk / MinSpeedCar / MinSpeedNoCar). Printed in the
+        /// ARMED line, not exposed in Options.</summary>
         public static TripKnobs DefaultTripKnobs()
         {
             return new TripKnobs
             {
                 StayHours = MinStayHours, FloorWalk = MinSpeedWalk, FloorCar = MinSpeedCar, FloorNoCar = MinSpeedNoCar,
-                FitUsesAllOutcomes = false,
             };
         }
 
@@ -785,6 +806,52 @@ namespace SkiResortMod.Systems
             return groomFactor >= 0.0 && groomFactor < 1.0 ? p * groomFactor : p;
         }
 
+        /// <summary>The percent of leisure tries the game lets through in a city of this size, its own rule
+        /// (CitizenBehaviorSystem.cs:528): min(80, round(200 / root(trafficReduction x population))). 80 up to about 15,600 people, 19 at
+        /// 286,700. At least 1 here.</summary>
+        public static int LetThroughPct(int population, float trafficReduction)
+        {
+            float root = math.sqrt(math.max(0f, trafficReduction) * math.max(0, population));
+            return math.clamp((int)math.round(200f / math.max(1f, root)), 1, DrawLetThroughMax);
+        }
+
+        /// <summary>The draw: min(80 / let through, free room / DrawRoomStep), at least 1. The first part gives back what the game thins out in a
+        /// large city, the second lets a hill have it only as far as it has room. Exactly 1 in a town that keeps its 80 percent, and at a hill
+        /// with room for DrawMinRoom guests or fewer. <paramref name="freeRoom"/> = FreeRoom, 0 = not
+        /// known.</summary>
+        public static double Draw(int letThroughPct, int freeRoom)
+        {
+            if (freeRoom <= DrawMinRoom || letThroughPct <= 0 || letThroughPct >= DrawLetThroughMax)
+                return 1.0;
+            return math.max(1.0, math.min(DrawLetThroughMax / (double)letThroughPct, freeRoom / (double)DrawRoomStep));
+        }
+
+        /// <summary>A resident's chance with the draw, the last factor of all: chance x draw, no higher than DrawChanceTop and never below the
+        /// chance without it. A draw of 1 or less returns <paramref name="chance"/> unchanged (the same double).</summary>
+        public static double WithDraw(double chance, double draw)
+            => draw > 1.0 ? math.max(chance, math.min(DrawChanceTop, chance * draw)) : chance;
+
+        /// <summary>The room the draw may fill: a full day with everything open (<paramref name="fullDayRoom"/>) minus the tourist guests of a day.
+        /// That is an average day of last month (<paramref name="touristsLastMonth"/> over <paramref name="daysPerMonth"/>), or today's so far when
+        /// they are more already.</summary>
+        public static int FreeRoom(int fullDayRoom, int touristsLastMonth, int daysPerMonth, int touristsToday)
+        {
+            int perDay = (int)math.ceil(math.max(0, touristsLastMonth) / (double)math.max(1, daysPerMonth));
+            return math.max(0, fullDayRoom - math.max(perDay, math.max(0, touristsToday)));
+        }
+
+        /// <summary>The game days of one month (1 in the base game, more with a mod for longer months).</summary>
+        public static int DaysPerMonth(int daysPerYear) => math.max(1, (int)math.round(daysPerYear / 12.0));
+
+        /// <summary>The top of the draw: how many more residents may come with it now, the free room minus the residents on the way or at the
+        /// hill. A failed trip and a guest who went home give their place back. At 0 the draw is off and the chance without it stays
+        /// (DrawNow), so no city sends fewer guests than before. int.MaxValue at a draw of 1.</summary>
+        public static int DrawPlaces(double draw, int freeRoom, int residentsNow)
+            => draw > 1.0 ? math.max(0, freeRoom - math.max(0, residentsNow)) : int.MaxValue;
+
+        /// <summary>The draw for one decision: 1 (no draw) once no place is left for it.</summary>
+        public static double DrawNow(double draw, int places) => places > 0 ? draw : 1.0;
+
         /// <summary>Best area: false unless p &gt; 0. Higher p wins (no best yet = 0). A tie goes to the shorter distance, then the lower
         /// sign (EntityRef.CompareTo: Index, then Version).</summary>
         public static bool IsBetter(double p, double distanceM, EntityRef sign, double bestP, double bestDistanceM, EntityRef bestSign)
@@ -800,6 +867,12 @@ namespace SkiResortMod.Systems
             return sign.CompareTo(bestSign) < 0;
         }
 
+        /// <summary>IsBetter with the attraction: two areas that both stand at DrawChanceTop would else tie by distance alone. There the higher
+        /// attraction wins. Every other case is the rule above.</summary>
+        public static bool IsBetter(double p, double distanceM, EntityRef sign, int attraction, double bestP, double bestDistanceM, EntityRef bestSign, int bestAttraction)
+            => p == DrawChanceTop && bestP == DrawChanceTop && attraction != bestAttraction
+                ? attraction > bestAttraction
+                : IsBetter(p, distanceM, sign, bestP, bestDistanceM, bestSign);
 
         /// <summary>splitmix64 finalizer, the constants of RunSnowRules.Mix64 (re-stated: this file links alone).</summary>
         public static ulong Mix64(ulong x)
@@ -846,8 +919,8 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>A fresh track (load, new area): no outcome yet, the class's start speed (both speeds).</summary>
-        public static ClassTrack NewTrack(TravelClass c) => new ClassTrack { SpeedKmPerHour = StartSpeedOf(c), SpeedAllKmPerHour = StartSpeedOf(c) };
+        /// <summary>A fresh track (load, new area): no outcome yet, the class's start speed, no fixed part.</summary>
+        public static ClassTrack NewTrack(TravelClass c) => new ClassTrack { SpeedKmPerHour = StartSpeedOf(c), RideKmPerHour = StartSpeedOf(c) };
 
         /// <summary>clamp((A + 4 × prior) / (A + F + 4), 0.1, 1), A and F floored at 0 (NaN gives 0). A NaN ratio reads the floor. Start:
         /// Walk / Car 1, NoCarFar 0.1.</summary>
@@ -941,8 +1014,8 @@ namespace SkiResortMod.Systems
         public static bool LearnSpeed(ref ClassTrack t, TravelClass c, double distanceM, uint claimFrame, uint arrivalFrame)
             => LearnSpeed(ref t, c, distanceM, claimFrame, arrivalFrame, DefaultTripKnobs());
 
-        /// <summary>LearnSpeed with the floor from the knobs (FloorOf). Touches SpeedKmPerHour only (the arrival-only speed). Returns
-        /// whether it applied.</summary>
+        /// <summary>LearnSpeed with the floor from the knobs (FloorOf). Touches SpeedKmPerHour only: the arrivals' plain speed, for the logs.
+        /// The fit check reads TripHours. Returns whether it applied.</summary>
         public static bool LearnSpeed(ref ClassTrack t, TravelClass c, double distanceM, uint claimFrame, uint arrivalFrame, in TripKnobs k)
         {
             if (!TrySpeedSample(c, distanceM, claimFrame, arrivalFrame, k, out double sample))
@@ -952,18 +1025,116 @@ namespace SkiResortMod.Systems
             return true;
         }
 
-        /// <summary>The same rule and guards on the all-outcomes speed (SpeedAllKmPerHour: 0 reads the start speed) for an exact sample: an
-        /// arrival, or a late arrival after expiry (claim to arrival).</summary>
-        public static bool LearnSpeedAll(ref ClassTrack t, TravelClass c, double distanceM, uint claimFrame, uint arrivalFrame, in TripKnobs k)
+        /// <summary>One guest's whole trip, claim to arrival, also a late one: one lesson for the trip time. Returns false (no lesson) for a
+        /// trip that is none (TryTrip).</summary>
+        public static bool LearnTrip(ref ClassTrack t, double distanceM, uint claimFrame, uint arrivalFrame)
         {
-            if (!TrySpeedSample(c, distanceM, claimFrame, arrivalFrame, k, out double sample))
+            if (!TryTrip(distanceM, claimFrame, arrivalFrame, out double hours))
                 return false;
-            double v = t.SpeedAllKmPerHour > 0.0 ? t.SpeedAllKmPerHour : StartSpeedOf(c);
-            t.SpeedAllKmPerHour = v + SpeedLearnRate * (sample - v);
+            AddTrip(ref t.TripsToday, distanceM, hours);
             return true;
         }
 
-        /// <summary>LearnSpeed's guards and sample, shared so the two speeds read the same expression. Returns false for arrival ≤ claim
+        /// <summary>One guest who did not arrive but was on the road until <paramref name="lastNotThereFrame"/>: his trip takes at least that
+        /// long. It is a lesson only when that is longer than expected. The hours he shows count, not more.</summary>
+        public static BoundLearn LearnTripBound(ref ClassTrack t, double distanceM, uint claimFrame, uint lastNotThereFrame)
+        {
+            if (!TryTrip(distanceM, claimFrame, lastNotThereFrame, out double hours))
+                return BoundLearn.NoInformation;
+            if (!(hours > TripHours(distanceM, t)))
+                return BoundLearn.AlreadyMet;
+            AddTrip(ref t.TripsToday, distanceM, hours);
+            return BoundLearn.Longer;
+        }
+
+        /// <summary>A guest still on the road counts from the moment his trip takes longer than expected, with the hours so far. The caller
+        /// adds them up new at every pass (<paramref name="road"/>) and hands them to FitTrip. So the first slow guests of a day already stop
+        /// the next ones, and each is still one lesson: the one of his ended trip takes this one's place.</summary>
+        public static void CountOnRoad(ref TripSums road, in ClassTrack t, double distanceM, uint claimFrame, uint now)
+        {
+            if (TryTrip(distanceM, claimFrame, now, out double hours) && hours > TripHours(distanceM, t))
+                AddTrip(ref road, distanceM, hours);
+        }
+
+        /// <summary>The line through the trips: hours = fixed part + km of road / speed. The least squares of today's trips, those on the road
+        /// (<paramref name="road"/>) and the older days' (which fade as today's come in), held by the start values (TripStartGuests,
+        /// TripStartSpread). So a few guests move the fixed part first. The speed moves only when near and far guests really differ, and far
+        /// guests are not judged by near ones. Without a trip: the start values.</summary>
+        public static void FitTrip(ref ClassTrack t, TravelClass c, in TripSums road, in TripKnobs k)
+        {
+            TripSums today = Sum(t.TripsToday, road, 1.0);
+            TripSums m = Sum(today, t.TripsBefore, TripRenewGuests / (TripRenewGuests + today.Guests));
+            t.FixedHours = 0.0;
+            t.RideKmPerHour = StartSpeedOf(c);
+            if (!(m.Guests > 0.0))
+                return;
+            double start = 1.0 / StartSpeedOf(c), least = 1.0 / MaxSpeedOf(c), most = 1.0 / FloorOf(c, k);   // hours per km of road
+            double late = m.Hours - start * m.Km, lateKm = m.KmHours - start * m.KmKm;   // against the start speed
+            double n = m.Guests + TripStartGuests, kk = m.KmKm + TripStartSpread, det = n * kk - m.Km * m.Km;   // det > 0 (Cauchy)
+            double part = (late * kk - m.Km * lateKm) / det, perKm = start + (n * lateKm - m.Km * late) / det;
+            if (perKm < least || perKm > most)
+            {
+                perKm = math.clamp(perKm, least, most);
+                part = (m.Hours - perKm * m.Km) / n;
+            }
+            if (part < 0.0)
+            {
+                // Faster than the start values: no fixed part, the speed alone, held by the same few guests
+                part = 0.0;
+                perKm = m.KmKm > 0.0 ? math.clamp(start + lateKm / (m.KmKm * (1.0 + TripStartGuests / m.Guests)), least, most) : start;
+            }
+            t.FixedHours = math.min(part, TripFixedMax);
+            t.RideKmPerHour = 1.0 / perKm;
+        }
+
+        /// <summary>The end of a game day: today's trips join the older days'. A day that refused guests of this class for time
+        /// (<paramref name="refusedForTime"/>) and taught by few guests loses trust in the older days, most of all when nobody was on the road:
+        /// the trip time goes back toward the start values and the nearest try again. What their trips show then counts at once. A day that
+        /// refused nobody (closed, summer) keeps everything. Returns whether the day refused guests and nobody taught (for the log).</summary>
+        public static bool EndTripDay(ref ClassTrack t, TravelClass c, bool refusedForTime, in TripKnobs k)
+        {
+            double taught = t.TripsToday.Guests;
+            TripSums all = Sum(t.TripsToday, t.TripsBefore, TripRenewGuests / (TripRenewGuests + taught));
+            bool few = refusedForTime && taught < TripFewGuests && all.Guests > 0.0;
+            double keep = few ? TripFewKeep + (1.0 - TripFewKeep) * taught / TripFewGuests : 1.0;
+            if (all.Guests * keep > TripOldGuests)
+                keep = TripOldGuests / all.Guests;
+            t.TripsBefore = Sum(default, all, keep);
+            t.TripsToday = default;
+            FitTrip(ref t, c, default, k);
+            return few && taught == 0.0;
+        }
+
+        /// <summary>A trip that can teach: a finite distance of 0 or more, and an end after its claim (frames compared as uint).</summary>
+        private static bool TryTrip(double distanceM, uint claimFrame, uint endFrame, out double hours)
+        {
+            hours = 0.0;
+            if (endFrame <= claimFrame || !(distanceM >= 0.0) || !math.isfinite(distanceM))
+                return false;
+            hours = (endFrame - claimFrame) / FramesPerHour;
+            return true;
+        }
+
+        private static void AddTrip(ref TripSums s, double distanceM, double hours)
+        {
+            double km = distanceM / 1000.0 * DetourFactor;
+            s.Guests += 1.0;
+            s.Km += km;
+            s.Hours += hours;
+            s.KmKm += km * km;
+            s.KmHours += km * hours;
+        }
+
+        private static TripSums Sum(in TripSums a, in TripSums b, double weightB) => new TripSums
+        {
+            Guests = a.Guests + weightB * b.Guests,
+            Km = a.Km + weightB * b.Km,
+            Hours = a.Hours + weightB * b.Hours,
+            KmKm = a.KmKm + weightB * b.KmKm,
+            KmHours = a.KmHours + weightB * b.KmHours,
+        };
+
+        /// <summary>LearnSpeed's guards and sample. Returns false for arrival ≤ claim
         /// (frames compared as uint, as before), a distance under 300 m or NaN, and under 0.05 game hours. sample = clamp(km × 1.3 / hours,
         /// FloorOf(c, k), MaxSpeedOf(c)).</summary>
         private static bool TrySpeedSample(TravelClass c, double distanceM, uint claimFrame, uint arrivalFrame, in TripKnobs k, out double sample)
@@ -977,44 +1148,6 @@ namespace SkiResortMod.Systems
             sample = math.clamp(distanceM / 1000.0 * DetourFactor / hours, FloorOf(c, k), MaxSpeedOf(c));
             return true;
         }
-
-        /// <summary>An upper bound on the speed from a claim that did not arrive. It is km × 1.3 / hours from the claim to the last pass
-        /// the guest was not there. Under LearnSpeed's guards the result is +∞ (no information): last ≤ claim, a distance under 300 m or
-        /// NaN, under 0.05 game hours. The true speed is at or below the bound.</summary>
-        public static double SpeedBound(double distanceM, uint claimFrame, uint lastNotThereFrame)
-        {
-            if (lastNotThereFrame <= claimFrame || !(distanceM >= MinLearnDistanceM))
-                return double.PositiveInfinity;
-            double hours = (lastNotThereFrame - claimFrame) / FramesPerHour;
-            if (hours < MinLearnHours)
-                return double.PositiveInfinity;
-            return distanceM / 1000.0 * DetourFactor / hours;
-        }
-
-        /// <summary>The all-outcomes speed learns from an upper bound only when it is above the bound. b = SpeedBound (not finite gives
-        /// NoInformation). sample = clamp(b, FloorOf(c, k), MaxSpeedOf(c)). v = SpeedAll (0 reads the start speed). If v &gt; sample, v
-        /// becomes v + 0.25 × (sample − v) and the result is Lowered. Otherwise the result is AlreadyMet and v is unchanged. The rule never
-        /// raises the speed and never moves past the sample. It uses the same rate SpeedLearnRate (the true speed is at or below the bound,
-        /// so a quarter step toward it can only under-correct). Confidence is not touched.</summary>
-        public static BoundLearn LearnSpeedBound(ref ClassTrack t, TravelClass c, double distanceM, uint claimFrame, uint lastNotThereFrame,
-                                                 in TripKnobs k)
-        {
-            double b = SpeedBound(distanceM, claimFrame, lastNotThereFrame);
-            if (!math.isfinite(b))
-                return BoundLearn.NoInformation;
-            double sample = math.clamp(b, FloorOf(c, k), MaxSpeedOf(c));
-            double v = t.SpeedAllKmPerHour > 0.0 ? t.SpeedAllKmPerHour : StartSpeedOf(c);
-            if (!(v > sample))
-                return BoundLearn.AlreadyMet;
-            t.SpeedAllKmPerHour = v + SpeedLearnRate * (sample - v);
-            return BoundLearn.Lowered;
-        }
-
-        /// <summary>The speed the fit check reads (ClaimJob's TravelHours): the all-outcomes speed when FitUsesAllOutcomes and it is set
-        /// (&gt; 0), else the arrival-only speed. With the defaults it is always the arrival-only speed, so sends are bit-identical
-        /// (SkiDayTests W9).</summary>
-        public static double FitSpeed(in ClassTrack t, in TripKnobs k)
-            => k.FitUsesAllOutcomes && t.SpeedAllKmPerHour > 0.0 ? t.SpeedAllKmPerHour : t.SpeedKmPerHour;
 
         /// <summary>Hub row: with fewer than 20 resolved car claims the row is off. Otherwise the row is on under 0.5 confidence, off from
         /// 0.6, and unchanged between (no threshold without hysteresis). Stores and returns CannotReachShown.</summary>

@@ -64,6 +64,7 @@ namespace ResortBatch
             OnArrival();
             MeasureCore();
             Learning();
+            DrawRules();
             TripSystems();
             CatalogPhaseB();
             ReachCauses();
@@ -213,8 +214,8 @@ namespace ResortBatch
             Check(Rules.ClaimStartHour == 5.0 && Rules.LiftsOpenHour == 9.0 && Rules.CloseHour == 16.5 && Rules.NightCloseHour == 22.0, w, "hours 5 / 9 / 16.5 / 22");
             Check(Rules.MinStayHours == 2.0 && Rules.WalkMaxM == 900.0 && Rules.NearKm == 1.0 && Rules.DetourFactor == 1.3, w, "MinStayHours 2, WalkMaxM 900, NearKm 1, DetourFactor 1.3");
             Check(Rules.StartSpeedWalk == 0.3 && Rules.StartSpeedCar == 2.2 && Rules.StartSpeedNoCar == 1.2, w, "start speeds 0.3 / 2.2 / 1.2");
-            Check(Rules.MinSpeedWalk == 0.1 && Rules.MaxSpeedWalk == 1.0 && Rules.MinSpeedCar == 0.5 && Rules.MaxSpeedCar == 8.0 &&
-                  Rules.MinSpeedNoCar == 0.2 && Rules.MaxSpeedNoCar == 8.0, w, "speed clamps 0.1/1, 0.5/8, 0.2/8");
+            Check(Rules.MinSpeedWalk == 0.05 && Rules.MaxSpeedWalk == 1.0 && Rules.MinSpeedCar == 0.1 && Rules.MaxSpeedCar == 8.0 &&
+                  Rules.MinSpeedNoCar == 0.1 && Rules.MaxSpeedNoCar == 8.0, w, "speed clamps 0.05/1, 0.1/8, 0.1/8");
             Check(Rules.SpeedLearnRate == 0.25 && Rules.MinLearnDistanceM == 300.0 && Rules.MinLearnHours == 0.05 && Rules.MinTravelSpeed == 0.01, w,
                   "SpeedLearnRate 0.25, MinLearnDistanceM 300, MinLearnHours 0.05, MinTravelSpeed 0.01");
             Check(Rules.ConfidenceMin == 0.1 && Rules.PriorWeight == 4.0 && Rules.PriorWalk == 1.0 && Rules.PriorCar == 1.0 && Rules.PriorNoCar == 0.1, w,
@@ -463,8 +464,8 @@ namespace ResortBatch
 
             Check(Rules.StartSpeedOf(TC.Walk) == 0.3 && Rules.StartSpeedOf(TC.Car) == 2.2 && Rules.StartSpeedOf(TC.NoCarFar) == 1.2 &&
                   Rules.StartSpeedOf(TC.None) == 0.3, w, "StartSpeedOf 0.3 / 2.2 / 1.2 / None = Walk");
-            Check(Rules.MinSpeedOf(TC.Walk) == 0.1 && Rules.MinSpeedOf(TC.Car) == 0.5 && Rules.MinSpeedOf(TC.NoCarFar) == 0.2 &&
-                  Rules.MinSpeedOf(TC.None) == 0.1, w, "MinSpeedOf 0.1 / 0.5 / 0.2 / None = Walk");
+            Check(Rules.MinSpeedOf(TC.Walk) == 0.05 && Rules.MinSpeedOf(TC.Car) == 0.1 && Rules.MinSpeedOf(TC.NoCarFar) == 0.1 &&
+                  Rules.MinSpeedOf(TC.None) == 0.05, w, "MinSpeedOf 0.05 / 0.1 / 0.1 / None = Walk");
             Check(Rules.MaxSpeedOf(TC.Walk) == 1.0 && Rules.MaxSpeedOf(TC.Car) == 8.0 && Rules.MaxSpeedOf(TC.NoCarFar) == 8.0 &&
                   Rules.MaxSpeedOf(TC.None) == 1.0, w, "MaxSpeedOf 1 / 8 / 8 / None = Walk");
         }
@@ -853,7 +854,7 @@ namespace ResortBatch
             Rules.LearnSpeed(ref t, TC.Car, 3360, Now, Now + 21845u);
             Check(Near(t.SpeedKmPerHour, 2.196008331, 1e-9), w + " learn", "speed 0 starts from 2.2");
             t = Rules.NewTrack(TC.Walk);
-            Rules.LearnSpeed(ref t, TC.Walk, 900, Now, Now + 100000u); // 9.155 h -> 0.128 km/h, clamp 0.1..1 keeps it
+            Rules.LearnSpeed(ref t, TC.Walk, 900, Now, Now + 100000u); // 9.155 h -> 0.128 km/h, clamp 0.05..1 keeps it
             Check(Near(t.SpeedKmPerHour, 0.3 + 0.25 * (0.9 * 1.3 / (100000 / Rules.FramesPerHour) - 0.3), 1e-12), w + " learn", "Walk sample inside its clamps");
         }
 
@@ -1784,15 +1785,21 @@ namespace ResortBatch
             const string w = "skiday W learning";
             Rules.TripKnobs dk = Rules.DefaultTripKnobs();
 
-            Check(dk.StayHours == 2.0 && dk.FloorWalk == 0.1 && dk.FloorCar == 0.5 && dk.FloorNoCar == 0.2 && !dk.FitUsesAllOutcomes, w + " W1",
-                  "DefaultTripKnobs: stay 2, floors 0.1 / 0.5 / 0.2, fit on arrivals only (exact)");
-            Check(Rules.FloorOf(TC.Car, dk) == 0.5, w + " W1", "FloorOf(Car, default) = 0.5");
-            Check(Rules.FloorOf(TC.None, dk) == 0.1, w + " W1", "FloorOf(None, default) = 0.1 (Walk's)");
+            Check(dk.StayHours == 2.0 && dk.FloorWalk == 0.05 && dk.FloorCar == 0.1 && dk.FloorNoCar == 0.1, w + " W1",
+                  "DefaultTripKnobs: stay 2, floors 0.05 / 0.1 / 0.1 (exact)");
+            Check(Rules.FloorOf(TC.Car, dk) == 0.1, w + " W1", "FloorOf(Car, default) = 0.1");
+            Check(Rules.FloorOf(TC.None, dk) == 0.05, w + " W1", "FloorOf(None, default) = 0.05 (Walk's)");
             Rules.TripKnobs kn = dk;
             kn.FloorCar = double.NaN;
-            Check(Rules.FloorOf(TC.Car, kn) == 0.5, w + " W1", "FloorCar NaN reads MinSpeedCar 0.5");
+            Check(Rules.FloorOf(TC.Car, kn) == 0.1, w + " W1", "FloorCar NaN reads MinSpeedCar 0.1");
             kn.FloorCar = -1.0;
-            Check(Rules.FloorOf(TC.Car, kn) == 0.5, w + " W1", "FloorCar −1 reads MinSpeedCar 0.5");
+            Check(Rules.FloorOf(TC.Car, kn) == 0.1, w + " W1", "FloorCar −1 reads MinSpeedCar 0.1");
+            TripTime(w, dk);
+            TenDays(w, dk);
+            // The literal rows below use these floors.
+            dk.FloorWalk = 0.1;
+            dk.FloorCar = 0.5;
+            dk.FloorNoCar = 0.2;
 
             // W2 the stay reserve (vanilla deadline now + 100,000, closing now + 40,000, 1 h of travel).
             uint van = Now + 100000u, clo = Now + 40000u;
@@ -1826,14 +1833,14 @@ namespace ResortBatch
             for (int i = 0; i < starts.Length; i++)
             {
                 Rules.ClassTrack t0 = Rules.NewTrack(starts[i].c);
-                Check(t0.SpeedAllKmPerHour == t0.SpeedKmPerHour && t0.SpeedKmPerHour == starts[i].v, w + " W4",
-                      $"NewTrack({starts[i].c}): speeds {R(t0.SpeedKmPerHour)} / {R(t0.SpeedAllKmPerHour)}, expected {starts[i].v} both (exact)");
+                Check(t0.RideKmPerHour == starts[i].v && t0.SpeedKmPerHour == starts[i].v && t0.FixedHours == 0.0, w + " W4",
+                      $"NewTrack({starts[i].c}): speeds {R(t0.SpeedKmPerHour)} / {R(t0.RideKmPerHour)}, fixed {R(t0.FixedHours)} h, expected {starts[i].v} both and 0 (exact)");
             }
 
             // W5 floors (Car, 3,360 m, + 100,000 frames = 9.1552734375 h, sample 0.47710208 -> the floor).
             Rules.ClassTrack t = Rules.NewTrack(TC.Car);
             bool applied = Rules.LearnSpeed(ref t, TC.Car, 3360, Now, Now + 100000u, dk);
-            Check(applied && Near(t.SpeedKmPerHour, 1.775, 1e-12), w + " W5", $"default floor 0.5: speed {R(t.SpeedKmPerHour)}, expected 1.775, applied");
+            Check(applied && Near(t.SpeedKmPerHour, 1.775, 1e-12), w + " W5", $"floor 0.5: speed {R(t.SpeedKmPerHour)}, expected 1.775, applied");
             t = Rules.NewTrack(TC.Car);
             kn = dk;
             kn.FloorCar = 0.8;
@@ -1854,142 +1861,341 @@ namespace ResortBatch
             bool g3 = Rules.LearnSpeed(ref t, TC.Car, double.NaN, Now, Now + 21845u, dk);
             bool g4 = Rules.LearnSpeed(ref t, TC.Car, 3360, Now, Now + 546u, dk);
             Check(!g1 && !g2 && !g3 && !g4 && t.SpeedKmPerHour == 2.2, w + " W5", "section J's guard rows return false and leave 2.2");
+        }
 
-            t = Rules.NewTrack(TC.Car);
-            bool all = Rules.LearnSpeedAll(ref t, TC.Car, 3360, Now, Now + 21845u, dk);
-            Check(all && Near(t.SpeedAllKmPerHour, 2.196008331, 1e-9), w + " W6", $"arrival +21,845: all-outcomes speed {R(t.SpeedAllKmPerHour)}, expected 2.196008331");
-            Check(t.SpeedKmPerHour == 2.2, w + " W6", "LearnSpeedAll leaves the arrival-only speed at 2.2");
-            t = Rules.NewTrack(TC.Car);
-            t.SpeedAllKmPerHour = 0.88;
-            Rules.LearnSpeedAll(ref t, TC.Car, 3000, Now, Now + 65536u, dk);
-            Check(Near(t.SpeedAllKmPerHour, 0.8225, 1e-12), w + " W6", $"late arrival 3,000 m in 6 h (sample 0.65) from 0.88: {R(t.SpeedAllKmPerHour)}, expected 0.8225");
+        private static uint At(double hours) => Now + (uint)(hours * Rules.FramesPerHour);
 
-            // W7 SpeedBound: km x 1.3 / hours, and +infinity under LearnSpeed's guards.
-            Check(Near(Rules.SpeedBound(3360, Now, Now + 32768u), 1.456, 1e-12), w + " W7", $"3 h: {R(Rules.SpeedBound(3360, Now, Now + 32768u))}, expected 1.456");
-            Check(Near(Rules.SpeedBound(3360, Now, Now + 131072u), 0.364, 1e-12), w + " W7", "12 h: expected 0.364");
-            double b547 = Rules.SpeedBound(3360, Now, Now + 547u);
-            Check(!double.IsInfinity(b547) && Near(b547, 87.2215868, 1e-6), w + " W7", $"+547 frames (0.050079 h): {R(b547)}, expected 87.2215868 (finite)");
-            Check(double.IsPositiveInfinity(Rules.SpeedBound(3360, Now, Now + 546u)), w + " W7", "+546 frames (0.049988 h) → +∞");
-            Check(double.IsPositiveInfinity(Rules.SpeedBound(250, Now, Now + 32768u)), w + " W7", "250 m → +∞");
-            Check(double.IsPositiveInfinity(Rules.SpeedBound(double.NaN, Now, Now + 32768u)), w + " W7", "NaN distance → +∞");
-            Check(double.IsPositiveInfinity(Rules.SpeedBound(3360, Now, Now)), w + " W7", "last = claim → +∞");
-            Check(double.IsPositiveInfinity(Rules.SpeedBound(3360, Now, Now - 5u)), w + " W7", "last < claim → +∞");
+        /// <summary>The learned trip time: hours = a fixed part + km of road / speed.</summary>
+        private static void TripTime(string w, in Rules.TripKnobs k)
+        {
+            // Without a lesson the trip time is the start speed's, bit for bit, also after a pass and after days that refused guests.
+            int changed = 0;
+            foreach (TC c in new[] { TC.Walk, TC.Car, TC.NoCarFar })
+            {
+                Rules.ClassTrack f = Rules.NewTrack(c);
+                for (int day = 0; day < 3; day++)
+                {
+                    Rules.FitTrip(ref f, c, default, k);
+                    changed += Rules.EndTripDay(ref f, c, true, k) ? 1 : 0;
+                    for (int m = 0; m <= 12000; m += 50)
+                        changed += Rules.TripHours(m, f) == Rules.TravelHours(m, Rules.StartSpeedOf(c)) ? 0 : 1;
+                }
+            }
+            Check(changed == 0, w + " W6", $"no lesson: the start speed's trip time, bit for bit ({changed} differ)");
+            Rules.ClassTrack t = Rules.NewTrack(TC.Car);
+            Check(double.IsPositiveInfinity(Rules.TripHours(double.NaN, t)) && double.IsPositiveInfinity(Rules.TripHours(-1, t)), w + " W6", "a bad distance never fits");
 
+            // What teaches: one lesson per ended trip, a failed one only when it took longer than expected.
+            bool a1 = Rules.LearnTrip(ref t, 3000, Now, At(3)), a2 = Rules.LearnTrip(ref t, double.NaN, Now, At(3)), a3 = Rules.LearnTrip(ref t, 3000, Now, Now);
+            Check(a1 && !a2 && !a3 && t.TripsToday.Guests == 1.0 && Near(t.TripsToday.Hours, 3.0, 1e-3), w + " W7", $"arrival {a1}, no distance {a2}, no time {a3}: {R(t.TripsToday.Guests)} lesson(s), expected 1");
+            Rules.BoundLearn b1 = Rules.LearnTripBound(ref t, 3000, Now, At(1)), b2 = Rules.LearnTripBound(ref t, 3000, Now, At(5)), b3 = Rules.LearnTripBound(ref t, 3000, Now, Now - 5u);
+            Check(b1 == Rules.BoundLearn.AlreadyMet && b2 == Rules.BoundLearn.Longer && b3 == Rules.BoundLearn.NoInformation && t.TripsToday.Guests == 2.0, w + " W7",
+                  $"failed after 1 h {b1}, after 5 h {b2}, no time {b3}; {R(t.TripsToday.Guests)} lessons, expected AlreadyMet, Longer, NoInformation, 2");
+            Rules.TripSums road = default;
             t = Rules.NewTrack(TC.Car);
-            Rules.BoundLearn bl = Rules.LearnSpeedBound(ref t, TC.Car, 3360, Now, Now + 32768u, dk);
-            Check(bl == Rules.BoundLearn.Lowered && Near(t.SpeedAllKmPerHour, 2.014, 1e-12) && t.SpeedKmPerHour == 2.2, w + " W8",
-                  $"bound 1.456: {bl}, all-outcomes {R(t.SpeedAllKmPerHour)} (expected Lowered, 2.014), arrival-only 2.2");
-            t = Rules.NewTrack(TC.Car);
-            t.SpeedAllKmPerHour = 1.0;
-            bl = Rules.LearnSpeedBound(ref t, TC.Car, 3360, Now, Now + 32768u, dk);
-            Check(bl == Rules.BoundLearn.AlreadyMet && t.SpeedAllKmPerHour == 1.0, w + " W8", $"preset 1.0 under the bound 1.456: {bl}, expected AlreadyMet, 1.0 kept");
-            t = Rules.NewTrack(TC.Car);
-            bl = Rules.LearnSpeedBound(ref t, TC.Car, 3360, Now, Now + 65536u, dk);
-            Check(bl == Rules.BoundLearn.Lowered && Near(t.SpeedAllKmPerHour, 1.832, 1e-12), w + " W8", $"bound 0.728: {R(t.SpeedAllKmPerHour)}, expected 1.832");
-            t = Rules.NewTrack(TC.Car);
-            bl = Rules.LearnSpeedBound(ref t, TC.Car, 3360, Now, Now + 131072u, dk);
-            Check(bl == Rules.BoundLearn.Lowered && Near(t.SpeedAllKmPerHour, 1.775, 1e-12), w + " W8", $"bound 0.364 at the floor 0.5: {R(t.SpeedAllKmPerHour)}, expected 1.775");
-            t = Rules.NewTrack(TC.Car);
-            kn = dk;
-            kn.FloorCar = 0.3;
-            bl = Rules.LearnSpeedBound(ref t, TC.Car, 3360, Now, Now + 131072u, kn);
-            Check(bl == Rules.BoundLearn.Lowered && Near(t.SpeedAllKmPerHour, 1.741, 1e-12), w + " W8", $"bound 0.364, FloorCar 0.3: {R(t.SpeedAllKmPerHour)}, expected 1.741");
-            t = Rules.NewTrack(TC.Car);
-            bl = Rules.LearnSpeedBound(ref t, TC.Car, 3360, Now, Now + 547u, dk);
-            Check(bl == Rules.BoundLearn.AlreadyMet && t.SpeedAllKmPerHour == 2.2, w + " W8", $"bound 87.2 capped at 8, above 2.2: {bl}, expected AlreadyMet, 2.2");
-            t = Rules.NewTrack(TC.Car);
-            bl = Rules.LearnSpeedBound(ref t, TC.Car, 250, Now, Now + 32768u, dk);
-            Check(bl == Rules.BoundLearn.NoInformation && t.SpeedAllKmPerHour == 2.2, w + " W8", $"250 m: {bl}, expected NoInformation, 2.2");
-            t = Rules.NewTrack(TC.Car);
-            bl = Rules.LearnSpeedBound(ref t, TC.Car, double.NaN, Now, Now + 32768u, dk);
-            Check(bl == Rules.BoundLearn.NoInformation && t.SpeedAllKmPerHour == 2.2, w + " W8", $"NaN distance: {bl}, expected NoInformation, 2.2");
+            for (double h = 0.1; h < 5.0; h += 0.1)
+            {
+                road = default;
+                Rules.CountOnRoad(ref road, t, 3000, Now, At(h));
+            }
+            Check(road.Guests == 1.0 && t.TripsToday.Guests == 0.0, w + " W7", $"a guest seen on the road 49 times is {R(road.Guests)} lesson, expected 1");
 
-            // W9 property: with the defaults every send is bit-identical. Track A gets the new calls. Track B gets only the original
-            // LearnSpeed on its arrivals. The arrival-only speed and FitSpeed(A) equal B's speed at every step.
-            TC[] classes = { TC.Walk, TC.Car, TC.NoCarFar };
-            rng = new System.Random(20261010);
-            int badSends = 0;
-            string firstSend = null;
+            // The two parts, from near and far guests: 4.5 h + 1.2 h per km of road.
+            t = Rules.NewTrack(TC.NoCarFar);
+            for (int i = 0; i < 400; i++)
+            {
+                double m = 900.0 + 5.0 * i;
+                Rules.LearnTrip(ref t, m, Now, At(4.5 + 1.2 * m / 1000.0 * Rules.DetourFactor));
+            }
+            Rules.FitTrip(ref t, TC.NoCarFar, default, k);
+            double near = Rules.TripHours(900, t), far = Rules.TripHours(2900, t);
+            Check(Near(near, 5.904, 0.2) && Near(far, 9.024, 0.2), w + " W8", $"900 m {R(near)} h, 2,900 m {R(far)} h, expected 5.90 and 9.02");
+
+            // Near guests alone do not make the far ones look slow: 40 guests from 900 m after 5.9 h. A line through zero says 19 h for 2.9 km.
+            t = Rules.NewTrack(TC.NoCarFar);
+            for (int i = 0; i < 40; i++)
+                Rules.LearnTrip(ref t, 900, Now, At(5.9));
+            Rules.FitTrip(ref t, TC.NoCarFar, default, k);
+            Check(Near(Rules.TripHours(900, t), 5.9, 0.4) && Rules.TripHours(2900, t) < 9.0, w + " W9", $"900 m {R(Rules.TripHours(900, t))} h, 2,900 m {R(Rules.TripHours(2900, t))} h, expected near 5.9 and under 9");
+
+            // Faster than the start values: the fixed part stays 0.
+            t = Rules.NewTrack(TC.Walk);
+            for (int i = 0; i < 40; i++)
+                Rules.LearnTrip(ref t, 600, Now, At(1.3));
+            Rules.FitTrip(ref t, TC.Walk, default, k);
+            Check(t.FixedHours == 0.0 && Near(Rules.TripHours(600, t), 1.3, 0.1), w + " W9", $"600 m on foot after 1.3 h: {R(Rules.TripHours(600, t))} h, fixed {R(t.FixedHours)}");
+
+            // Whatever is taught, the parts stay in their bounds and the trip never gets shorter with the distance.
+            var rng = new System.Random(20261010);
+            int bad = 0;
             for (int s = 0; s < 2000; s++)
             {
-                TC c = classes[rng.Next(3)];
-                Rules.ClassTrack a = Rules.NewTrack(c), b = Rules.NewTrack(c);
-                for (int e = 0; e < 50; e++)
+                TC c = (TC)rng.Next(3);
+                t = Rules.NewTrack(c);
+                for (int e = 0; e < 30; e++)
                 {
-                    int kind = rng.Next(4);
-                    double d = rng.NextDouble() * 8000.0;
-                    uint claim = (uint)rng.Next(0, 2000000000);
-                    uint end = claim + (uint)rng.Next(0, 150001);
-                    switch (kind)
-                    {
-                        case 0: // an arrival (BookArrival: both speeds, the outcome)
-                            Rules.LearnSpeed(ref a, c, d, claim, end, dk);
-                            Rules.LearnSpeedAll(ref a, c, d, claim, end, dk);
-                            Rules.RecordOutcome(ref a, true);
-                            Rules.LearnSpeed(ref b, c, d, claim, end);
-                            Rules.RecordOutcome(ref b, true);
-                            break;
-                        case 1: // a late arrival after expiry (the all-outcomes speed only)
-                            Rules.LearnSpeedAll(ref a, c, d, claim, end, dk);
-                            break;
-                        case 2: // an upper bound (a failure on the road, or a late watch's end)
-                            Rules.LearnSpeedBound(ref a, c, d, claim, end, dk);
-                            Rules.RecordOutcome(ref a, false);
-                            Rules.RecordOutcome(ref b, false);
-                            break;
-                        default: // a failure with no information
-                            Rules.RecordOutcome(ref a, false);
-                            Rules.RecordOutcome(ref b, false);
-                            break;
-                    }
-                    long bits = BitConverter.DoubleToInt64Bits(b.SpeedKmPerHour);
-                    bool same = BitConverter.DoubleToInt64Bits(a.SpeedKmPerHour) == bits &&
-                                BitConverter.DoubleToInt64Bits(Rules.FitSpeed(a, dk)) == bits;
-                    if (!same && badSends++ == 0)
-                        firstSend = $"sequence {s} event {e} ({c}, kind {kind}): A {R(a.SpeedKmPerHour)} fit {R(Rules.FitSpeed(a, dk))} vs B {R(b.SpeedKmPerHour)}";
+                    double d = rng.NextDouble() * 12000.0;
+                    if (rng.Next(3) == 0)
+                        Rules.LearnTripBound(ref t, d, Now, At(rng.NextDouble() * 18.0));
+                    else
+                        Rules.LearnTrip(ref t, d, Now, At(rng.NextDouble() * 18.0));
+                    road = default;
+                    Rules.CountOnRoad(ref road, t, d, Now, At(rng.NextDouble() * 18.0));
+                    Rules.FitTrip(ref t, c, road, k);
+                    if (rng.Next(8) == 0)
+                        Rules.EndTripDay(ref t, c, rng.Next(2) == 0, k);
+                    bool ok = t.FixedHours >= 0.0 && t.FixedHours <= Rules.TripFixedMax && t.RideKmPerHour >= Rules.FloorOf(c, k) * 0.999999 &&
+                              t.RideKmPerHour <= Rules.MaxSpeedOf(c) * 1.000001 && t.TripsBefore.Guests <= Rules.TripOldGuests + 1e-9;
+                    bad += ok ? 0 : 1;
                 }
             }
-            Check(badSends == 0, w + " W9", $"sends unchanged with the defaults over 2,000 × 50 events: {badSends} step(s) differ" +
-                                            (firstSend != null ? "; first " + firstSend : ""));
+            Check(bad == 0, w + " W10", $"fixed part 0 to {Rules.TripFixedMax} h, speeds in their bounds, at most {Rules.TripOldGuests} older guests over 60,000 steps: {bad} bad");
 
-            // W10 the bound property: LearnSpeedBound never raises the all-outcomes speed. When it lowers the speed, the new speed is at least
-            // clamp(bound, floor, cap) and at least the floor.
-            rng = new System.Random(20261010);
-            int raised = 0, under = 0;
-            string firstRaise = null, firstUnder = null;
+            // One guest lost for 12 h among 36 who arrive in 2 h. And the way back.
+            t = Rules.NewTrack(TC.Car);
+            for (int i = 0; i < 36; i++)
+                Rules.LearnTrip(ref t, 1700, Now, At(2.0));
+            road = default;
+            Rules.CountOnRoad(ref road, t, 1700, Now, At(12.0));
+            Rules.FitTrip(ref t, TC.Car, road, k);
+            Check(Rules.TripHours(1700, t) < 2.5, w + " W11", $"one lost guest, 36 arrivals after 2 h: {R(Rules.TripHours(1700, t))} h, expected under 2.5");
+            t = Rules.NewTrack(TC.Car);
+            for (int i = 0; i < 40; i++)
+                Rules.LearnTrip(ref t, 1700, Now, At(12.0));
+            Check(!Rules.EndTripDay(ref t, TC.Car, true, k), w + " W11", "a day with 40 lessons is no day without guests");
+            double before = Rules.TripHours(1700, t);
+            Check(!Rules.EndTripDay(ref t, TC.Car, false, k) && Rules.TripHours(1700, t) == before, w + " W11", "nobody refused (closed, summer): the trip time stays");
+            bool one = Rules.EndTripDay(ref t, TC.Car, true, k);
+            double after1 = Rules.TripHours(1700, t);
+            bool two = Rules.EndTripDay(ref t, TC.Car, true, k);
+            double after2 = Rules.TripHours(1700, t);
+            Check(one && two && before > 10.0 && after1 < before - 2.0 && after2 < 6.0, w + " W11",
+                  $"guests refused and nobody on the road: {R(before)} h, after one day {R(after1)}, after two {R(after2)}, expected under 6");
+        }
+
+        /// <summary>Ten days of guests who live 0.9 to 2.9 km away. The traffic gets worse on day 4 and better on day 7. "Could arrive" = who
+        /// arrives when the check knows the true typical trip. Settled days must reach that number within 15 percent, and 4 of 5 guests sent must
+        /// arrive. The same days with a line through zero, and without the way back, must fail: that is what the limits are for.</summary>
+        private static void TenDays(string w, in Rules.TripKnobs k)
+        {
+            var cases = new (string name, TC c, double part, double perKm, double badPart, double badPerKm, bool stops)[]
+            {
+                ("1 h fixed, far roads jam", TC.Car, 1.0, 0.8, 2.0, 2.4, false),
+                ("1 h fixed, all jams", TC.Car, 1.0, 0.8, 3.0, 1.6, false),
+                ("4.5 h fixed, far roads jam", TC.NoCarFar, 4.5, 1.2, 5.5, 2.0, false),
+                ("4.5 h fixed, slower", TC.NoCarFar, 4.5, 1.2, 5.5, 1.4, false),
+                ("4.5 h fixed, nobody can arrive", TC.NoCarFar, 4.5, 1.2, 14.0, 3.0, true),
+            };
+            for (int i = 0; i < cases.Length; i++)
+            {
+                var q = cases[i];
+                foreach (int perDay in new[] { 400, 40 })
+                {
+                    string fail = TenDaysOf(q.c, q.part, q.perKm, q.badPart, q.badPerKm, q.stops, perDay, false, false, k, out string line);
+                    Check(fail == null, w + " W12", $"{q.name}, {perDay} a day: {line}{(fail != null ? "; first: " + fail : "")}");
+                }
+            }
+            string zero = TenDaysOf(TC.NoCarFar, 4.5, 1.2, 5.5, 2.0, false, 400, true, false, k, out string zeroLine);
+            Check(zero != null, w + " W13", $"a line through zero must fail the limits (guests closest to the hill make the others look too slow): {zeroLine}");
+            string stuck = TenDaysOf(TC.NoCarFar, 4.5, 1.2, 14.0, 3.0, true, 400, false, true, k, out string stuckLine);
+            Check(stuck != null, w + " W13", $"without the way back it must fail after the days nobody could arrive: {stuckLine}");
+        }
+
+        private struct RoadGuest { public uint Claim, Due; public double M; public bool TurnsHome; }
+
+        /// <summary>One case of TenDays, ten runs added up. Returns the first limit missed or null. <paramref name="line"/> = arrived / could
+        /// arrive / sent for each day.</summary>
+        private static string TenDaysOf(TC c, double part, double perKm, double badPart, double badPerKm, bool stops, int perDay, bool throughZero, bool noWayBack,
+                                        in Rules.TripKnobs k, out string line)
+        {
+            const int Days = 10, Runs = 10;
+            const double Close = 16.78, Step = 0.1, Watch = 6.0, Spread = 0.3;
+            var sent = new int[Days];
+            var arrived = new int[Days];
+            var could = new int[Days];
+            for (int run = 1; run <= Runs; run++)
+            {
+                var rng = new System.Random(7919 * run);
+                Rules.ClassTrack t = Rules.NewTrack(c);
+                var road = new List<RoadGuest>();
+                for (int day = 0; day < Days; day++)
+                {
+                    bool jam = day >= 3 && day < 6;
+                    double f = jam ? badPart : part, s = jam ? badPerKm : perKm;
+                    uint At2(double hour) => Now + (uint)((day * 24.0 + hour) * Rules.FramesPerHour);
+                    uint close = At2(Close);
+                    // the day's decisions: three times as many before 09:00 as after 11:00 (MorningTilt)
+                    var hours = new List<double>();
+                    while (hours.Count < perDay)
+                    {
+                        double h = 5.0 + rng.NextDouble() * (Close - 5.0);
+                        if (rng.NextDouble() * Rules.TiltMorningRatio < Rules.TiltRaw(h))
+                            hours.Add(h);
+                    }
+                    hours.Sort();
+                    int next = 0;
+                    bool refused = false;
+                    for (int step = 0; step < 180; step++)
+                    {
+                        double clock = 5.0 + step * Step;
+                        uint now = At2(clock);
+                        Rules.TripSums onRoad = default;
+                        for (int g = road.Count - 1; g >= 0; g--)
+                        {
+                            RoadGuest r = road[g];
+                            if (now >= r.Due && !(r.TurnsHome && r.Due > close))
+                            {
+                                Rules.LearnTrip(ref t, r.M, r.Claim, r.Due);
+                                if (r.Due <= close)
+                                    arrived[day]++;
+                                road.RemoveAt(g);
+                            }
+                            else if (clock > Close + Watch)
+                            {
+                                Rules.LearnTripBound(ref t, r.M, r.Claim, r.TurnsHome ? close : now);
+                                road.RemoveAt(g);
+                            }
+                            else
+                                Rules.CountOnRoad(ref onRoad, t, r.M, r.Claim, r.TurnsHome && now > close ? close : now);
+                        }
+                        Fit(ref t, c, onRoad, throughZero, k);
+                        for (; next < hours.Count && hours[next] < clock + Step; next++)
+                        {
+                            double m = 900.0 + 2000.0 * rng.NextDouble();
+                            double typical = f + s * m / 1000.0 * Rules.DetourFactor;
+                            double z = Math.Sqrt(-2.0 * Math.Log(1.0 - rng.NextDouble())) * Math.Cos(2.0 * Math.PI * rng.NextDouble());
+                            uint claim = At2(hours[next]);
+                            uint due = claim + (uint)(typical * Math.Exp(z * Spread - Spread * Spread / 2.0) * Rules.FramesPerHour);
+                            if (Rules.ClaimFits(claim, close + 1u, close, typical, k.StayHours) && due <= close)
+                                could[day]++;
+                            if (Rules.ClaimFits(claim, close + 1u, close, Rules.TripHours(m, t), k.StayHours))
+                            {
+                                sent[day]++;
+                                road.Add(new RoadGuest { Claim = claim, Due = due, M = m, TurnsHome = rng.Next(2) == 0 });
+                            }
+                            else
+                                refused = true;
+                        }
+                    }
+                    Rules.EndTripDay(ref t, c, refused && !noWayBack, k);
+                    Fit(ref t, c, default, throughZero, k);
+                }
+            }
+            string first = null;
+            var sb = new System.Text.StringBuilder("arrived/could arrive/sent");
+            for (int d = 0; d < Days; d++)
+            {
+                sb.Append(' ').Append(arrived[d] / Runs).Append('/').Append(could[d] / Runs).Append('/').Append(sent[d] / Runs);
+                // Days 3, 9 and 10 have known traffic. Day 8 is the second one after it got better. No day falls near zero when guests could come.
+                bool settled = d == 2 || d >= 8;
+                double least = settled ? 0.85 : d == 7 ? (stops ? 0.5 : 0.75) : d == 6 ? (stops ? 0.0 : 0.2) : stops && d >= 3 ? 0.0 : 0.85;
+                if (first == null && arrived[d] < least * could[d])
+                    first = $"day {d + 1}: {arrived[d]} arrive, {could[d]} could, least {least}";
+                double share = settled || d == 7 ? 0.8 : stops ? 0.0 : 0.5;
+                if (first == null && arrived[d] < share * sent[d])
+                    first = $"day {d + 1}: {arrived[d]} of {sent[d]} sent arrive, least {share}";
+            }
+            if (first == null && Math.Max(arrived[8], arrived[9]) > 1.25 * Math.Min(arrived[8], arrived[9]))
+                first = $"it swings: {arrived[8]} and {arrived[9]} on days 9 and 10";
+            line = sb.ToString();
+            return first;
+        }
+
+        private static void Fit(ref Rules.ClassTrack t, TC c, in Rules.TripSums road, bool throughZero, in Rules.TripKnobs k)
+        {
+            Rules.FitTrip(ref t, c, road, k);
+            if (!throughZero)
+                return;
+            // the same trips, but all hours grow with the distance
+            double w = Rules.TripRenewGuests / (Rules.TripRenewGuests + t.TripsToday.Guests + road.Guests);
+            double km = t.TripsToday.Km + road.Km + w * t.TripsBefore.Km, hours = t.TripsToday.Hours + road.Hours + w * t.TripsBefore.Hours;
+            t.FixedHours = 0.0;
+            t.RideKmPerHour = km > 0.0 && hours > 0.0 ? Math.Max(Rules.FloorOf(c, k), Math.Min(Rules.MaxSpeedOf(c), km / hours)) : Rules.StartSpeedOf(c);
+        }
+
+        /// <summary>The draw: a large city gives a hill with room more of its residents, a town and a small hill keep every number.</summary>
+        private static void DrawRules()
+        {
+            const string w = "skiday draw";
+            const float Tr = 0.0004f;   // EconomyParameterData.m_TrafficReduction
+            Check(Rules.LetThroughPct(286700, Tr) == 19 && Rules.LetThroughPct(100000, Tr) == 32 && Rules.LetThroughPct(15600, Tr) == 80 &&
+                  Rules.LetThroughPct(0, Tr) == 80 && Rules.LetThroughPct(-5, Tr) == 80 && Rules.LetThroughPct(int.MaxValue, 1f) == 1, w,
+                  $"let through: 286,700 people {Rules.LetThroughPct(286700, Tr)} (19), 100,000 {Rules.LetThroughPct(100000, Tr)} (32), 15,600 {Rules.LetThroughPct(15600, Tr)} (80)");
+            int low = 0;
+            for (int p = 0; p <= 15600; p += 13)
+                low += Rules.LetThroughPct(p, Tr) == 80 ? 0 : 1;
+            Check(low == 0, w, $"every town up to 15,600 people keeps 80 percent: {low} do not");
+
+            Check(Near(Rules.Draw(19, 1123), 1123 / 300.0, 1e-12) && Near(Rules.Draw(19, 5000), 80 / 19.0, 1e-12) && Near(Rules.Draw(32, 1123), 2.5, 1e-12), w,
+                  $"Old Tappan {R(Rules.Draw(19, 1123))} (room 1,123 binds), a huge hill {R(Rules.Draw(19, 5000))} (the city binds), 100,000 people {R(Rules.Draw(32, 1123))}");
+            Check(Rules.Draw(80, 100000) == 1.0 && Rules.Draw(19, 360) == 1.0 && Rules.Draw(19, 0) == 1.0 && Rules.Draw(19, -10) == 1.0 && Rules.Draw(0, 1123) == 1.0, w,
+                  "exactly 1 in a town, at room for 360 or fewer, and when nothing is known");
+            double last = 0.0;
+            bool up = true;
+            for (int room = 0; room <= 3000; room += 5)
+            {
+                double d = Rules.Draw(19, room);
+                up &= d >= last && d >= 1.0;
+                last = d;
+            }
+            Check(up, w, "more room never draws fewer");
+
+            int changed = 0, lower = 0, over = 0;
+            for (int i = 0; i <= 1000; i++)
+            {
+                double c = i / 1000.0, with = Rules.WithDraw(c, 3.7);
+                changed += BitConverter.DoubleToInt64Bits(Rules.WithDraw(c, 1.0)) == BitConverter.DoubleToInt64Bits(c) ? 0 : 1;
+                lower += with < c ? 1 : 0;
+                over += with > Math.Max(c, 0.8) ? 1 : 0;
+            }
+            Check(changed == 0 && lower == 0 && over == 0, w, $"a draw of 1 keeps the chance bit for bit ({changed} differ); with 3.7 none is lower ({lower}) and none above 0.8 ({over})");
+            Check(Near(Rules.WithDraw(0.1, 3.7), 0.37, 1e-12) && Rules.WithDraw(0.3, 3.7) == 0.8 && Rules.WithDraw(0.9, 3.7) == 0.9 && Rules.WithDraw(0.0, 3.7) == 0.0 &&
+                  Rules.WithDraw(0.2, 0.0) == 0.2 && Rules.WithDraw(0.2, double.NaN) == 0.2, w, "0.1 to 0.37, 0.3 to 0.8, 0.9 stays, a draw that is no number does nothing");
+
+            // The free room: the tourists of one day, an average day of last month or today's.
+            Check(Rules.FreeRoom(1200, 77, 1, 0) == 1123 && Rules.FreeRoom(1200, 77, 1, 200) == 1000 && Rules.FreeRoom(1200, 3000, 30, 0) == 1100 &&
+                  Rules.FreeRoom(1200, 3000, 30, 250) == 950 && Rules.FreeRoom(100, 500, 1, 0) == 0 && Rules.FreeRoom(100, -5, 0, -5) == 100, w,
+                  $"free room: 77 tourists last month {Rules.FreeRoom(1200, 77, 1, 0)}, 200 today {Rules.FreeRoom(1200, 77, 1, 200)}, 3,000 in 30 days {Rules.FreeRoom(1200, 3000, 30, 0)}");
+            Check(Rules.DaysPerMonth(12) == 1 && Rules.DaysPerMonth(360) == 30 && Rules.DaysPerMonth(1) == 1 && Rules.DaysPerMonth(0) == 1 && Rules.DaysPerMonth(365) == 30, w,
+                  "days per month: 12 days a year 1, 360 and 365 days 30, never 0");
+
+            // The top holds the extra guests only. A day of one shift, then a second: 3 of 4 morning guests go home or fail and give their place back.
+            const int Free = 1123;
+            int here = 0, extra = 0, plain = 0, second = 0;
+            for (int n = 0; n < 20000; n++)
+            {
+                if (n == 10000)
+                    here /= 4;
+                double draw = Rules.DrawNow(3.7, Rules.DrawPlaces(3.7, Free, here));
+                bool withDraw = Rules.ResidentRoll(n, 1, 77u) < Rules.WithDraw(0.1, draw);
+                plain += Rules.ResidentRoll(n, 1, 77u) < 0.1 ? 1 : 0;
+                if (!withDraw)
+                    continue;
+                here++;
+                extra++;
+                second += n >= 10000 ? 1 : 0;
+                if (draw > 1.0 && here > Free)
+                    second = int.MinValue;   // the draw went past the room
+            }
+            Check(extra >= plain && second > 0, w, $"20,000 decisions at 10 percent: {extra} guests with the draw, {plain} without; {second} of them in the second shift");
+            // Never fewer than without the draw, decision by decision, however full the hill is.
+            int fewer = 0;
             for (int n = 0; n < 5000; n++)
             {
-                TC c = classes[rng.Next(3)];
-                Rules.ClassTrack tb = Rules.NewTrack(c);
-                tb.SpeedAllKmPerHour = rng.Next(10) == 0 ? 0.0 : rng.NextDouble() * 10.0;
-                double d = rng.NextDouble() * 8000.0;
-                uint claim = (uint)rng.Next(0, 2000000000);
-                uint last = claim + (uint)rng.Next(0, 150001);
-                double before = tb.SpeedAllKmPerHour > 0.0 ? tb.SpeedAllKmPerHour : Rules.StartSpeedOf(c);
-                Rules.BoundLearn r = Rules.LearnSpeedBound(ref tb, c, d, claim, last, dk);
-                double after = tb.SpeedAllKmPerHour > 0.0 ? tb.SpeedAllKmPerHour : Rules.StartSpeedOf(c);
-                if (after > before && raised++ == 0)
-                    firstRaise = $"row {n}: {R(before)} → {R(after)}";
-                if (r == Rules.BoundLearn.Lowered)
-                {
-                    double floor = Rules.FloorOf(c, dk);
-                    double sample = Math.Max(floor, Math.Min(Rules.SpeedBound(d, claim, last), Rules.MaxSpeedOf(c)));
-                    if (!(after >= sample && after >= floor) && under++ == 0)
-                        firstUnder = $"row {n}: {R(after)} below the clamped bound {R(sample)}";
-                }
+                double c = n / 5000.0;
+                fewer += Rules.WithDraw(c, Rules.DrawNow(1.01, Rules.DrawPlaces(1.01, 361, n))) < c ? 1 : 0;
             }
-            Check(raised == 0, w + " W10", $"never raises the all-outcomes speed over 5,000 rows: {raised} bad{(firstRaise != null ? "; first " + firstRaise : "")}");
-            Check(under == 0, w + " W10", $"a lowered speed stays at or above clamp(bound, floor, cap): {under} bad{(firstUnder != null ? "; first " + firstUnder : "")}");
+            Check(fewer == 0, w, $"a city just above 15,600 people, a small room: {fewer} chances are lower than without the draw");
+            Check(Rules.DrawPlaces(1.0, 0, 5000) == int.MaxValue && Rules.DrawPlaces(3.7, 1123, 2000) == 0 && Rules.DrawPlaces(3.7, 1123, 1000) == 123 &&
+                  Rules.DrawNow(3.7, 0) == 1.0 && Rules.DrawNow(3.7, 1) == 3.7 && Rules.DrawNow(1.0, int.MaxValue) == 1.0, w, "no top at a draw of 1, the draw is off without a place");
 
-            Rules.ClassTrack tf = Rules.NewTrack(TC.Car);
-            tf.SpeedKmPerHour = 0.58;
-            tf.SpeedAllKmPerHour = 0.51;
-            Rules.TripKnobs onAll = dk;
-            onAll.FitUsesAllOutcomes = true;
-            Check(Rules.FitSpeed(tf, dk) == 0.58, w + " W11", "switch off → the arrival-only speed 0.58");
-            Check(Rules.FitSpeed(tf, onAll) == 0.51, w + " W11", "switch on → the all-outcomes speed 0.51");
-            tf.SpeedAllKmPerHour = 0.0;
-            Check(Rules.FitSpeed(tf, onAll) == 0.58, w + " W11", "switch on, all-outcomes speed 0 (unset) → 0.58");
+            // Two areas at 80 percent: the better one, not the nearer one. Everything else as before.
+            var one = new EntityRef(1, 1);
+            var two = new EntityRef(2, 1);
+            Check(Rules.IsBetter(0.8, 3000, two, 180, 0.8, 900, one, 90) && !Rules.IsBetter(0.8, 900, one, 90, 0.8, 3000, two, 180) &&
+                  Rules.IsBetter(0.8, 900, one, 90, 0.8, 3000, two, 90) && Rules.IsBetter(0.3, 900, one, 90, 0.3, 3000, two, 180) &&
+                  Rules.IsBetter(0.4, 3000, two, 90, 0.3, 900, one, 180) && !Rules.IsBetter(0.0, 900, one, 180, 0.0, 0, default, 0), w,
+                  "both at the top: the higher attraction, then the distance; below the top the distance");
         }
 
         /// <summary>SkiTripSystems rows (literal oracles).</summary>

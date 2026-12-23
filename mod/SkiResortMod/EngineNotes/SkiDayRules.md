@@ -26,11 +26,59 @@ Old signatures stay bit-identical to the new one called with today's arguments (
   school is active with a counted green run or cat track, Result.SchoolRunCounted) outside the cap like W and P. Tourists ignore it. The old signature =
   `(..., price, 0, 1.0, ...)`.
 
+## The draw
+
+The game thins out leisure in a large city for its traffic (CitizenBehaviorSystem.cs:528, `LetThroughPct`). Up to about 15,600 people it
+keeps 80 percent of the tries. At 286,700 it keeps 19 percent. So the ski days of a large city hardly grow with it. The chance also never read the size of
+the hill: room only stops guests.
+
+`Draw` = min(80 / let through, free room / 300), at least 1. It multiplies a resident's chance, after every other factor (`WithDraw`).
+
+- Free room (`FreeRoom`) = `FullDayRoom` (everything open, no parking) minus the tourist guests of one day. That is an average day of last month,
+  or today when it has more already. A mod for longer months has several days in a month (`DaysPerMonth`).
+- Exactly 1 in a town that keeps its 80 percent. Also at a hill with room for 360 guests or fewer (one lift and an A-frame).
+- A chance it raises ends at 80 percent. A draw of 1 returns the same double.
+- Above 1, `DrawPlaces` is the top: the free room minus the residents on the way or at the hill now. A failed trip and a guest who went home
+  give their place back, so a second shift can come. At 0 the draw is 1 (`DrawNow`), and the chance without it stays. So a city never gets fewer guests
+  than without the draw. The room at once (`HasRoom`) still counts on top.
+- Two areas that both stand at 80 percent: the higher attraction wins, not the shorter way. All other ties stay as they were (`IsBetter`).
+- Tourists have no draw. The game does not thin them out.
+- The constants are `DrawLetThroughMax`, `DrawRoomStep`, `DrawMinRoom` and `DrawChanceTop`, all in `SkiDayRules`.
+
 ## Trip model
 
-`ClassTrack` keeps an arrivals-only speed and a second all-outcomes speed (`LearnSpeedAll`, `SpeedBound`, `LearnSpeedBound` with its
-tri-state `BoundLearn`). `FitSpeed` picks which one the fit check reads (arrivals only while `TripKnobs.FitUsesAllOutcomes` is
-false, so every send is bit-identical). The measure helpers at the end of the class are measure and text only. They are:
+The fit check reads `TripHours`: a fixed part + km x 1.3 / speed. Both parts are learned, per area and travel class (`FitTrip`).
+Walking to the stop and waiting there do not grow with the distance. Old Tappan measured 7.4 hours by transit, and 4.8 of them were walks and
+waits. A line through zero cannot show that. Then near guests make far ones look too slow, only near ones are sent, and the reach shrinks.
+
+One guest is one lesson:
+- An arrival, also a late one: his hours (`LearnTrip`).
+- A guest who failed on the road: at least the hours until then (`LearnTripBound`). It counts only when that is longer than expected.
+- A guest still on the road longer than expected: the hours so far (`CountOnRoad`). `ResolveJob` adds these up new at every pass and never
+  keeps them. So the first slow guests of a day stop the next ones, and the lesson of the ended trip takes their place.
+
+`FitTrip` is a least-squares line. It works on sums, so no guest is kept.
+- The start values hold it. The fixed part starts at 0 with the weight of 2 guests. The speed starts at walk 0.3, car 2.2 and no car 1.2 km
+  per game hour. Without a lesson the trip time is the same double as before.
+- The start speed weighs more (`TripStartSpread`). A few guests move the fixed part, and only many near and far guests move the speed.
+- Older days fade as today's guests come in: 3 / (3 + today's guests). A new day starts with them as 16 guests at most.
+- The line shows the typical trip, not the slowest one. The two hours on the hill are the margin.
+
+The way back (`EndTripDay`, once a game day): arrivals teach the better traffic by themselves. A trip time so long that nobody is sent teaches
+nothing. So a day that refused guests for time and taught by fewer than 8 trusts the older days less. With no guest on the road, a quarter
+of their weight is left. In summer nothing moves.
+
+`SkiDayTests` runs ten days offline (`TenDays`): a fixed part of 1 and of 4.5 hours, traffic that gets worse and better again. The same days must fail
+with a line through zero and without the way back.
+
+`SpeedKmPerHour` is the plain speed of the arrivals. Only the logs read it.
+
+A load starts at the start values again (nothing is saved). The first morning after a load can still send guests who are too late.
+
+The claims start at 05:00 and not earlier. The hour is also the start of the ledger day, of the lights and of the morning tilt. A few
+guests also arrive before the lifts open already.
+
+The measure helpers at the end of the class are measure and text only. They are:
 - distance bands,
 - the mode seen,
 - why a decision did not fit,

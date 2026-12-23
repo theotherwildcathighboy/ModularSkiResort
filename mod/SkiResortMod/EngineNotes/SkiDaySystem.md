@@ -42,14 +42,26 @@ A ski day given before a load finishes as a vanilla leisure trip.
 ## Tracking
 
 `ResolveJob` compacts `m_Claims` every pass (outcome per claim: `SkiDayTiming.Resolve`). Arrivals and failures feed the per-area,
-per-class `ClassTrack` (confidence, learned speed, "cannot reach"). `AreaMemory` keeps the `ClassTrack`. The name is not `AreaState`,
-because `AreaState` here is `SkiDayRules.AreaState`. These claim states exist for measurement only:
+per-class `ClassTrack` (confidence, learned trip time, "cannot reach"). `AreaMemory` keeps the `ClassTrack`. The name is not `AreaState`,
+because `AreaState` here is `SkiDayRules.AreaState`. `TripDay` closes the lessons once a game day (`SkiDayRules.EndTripDay`).
+
+These claim states are no ski day any more. 2 and 4 exist for measurement only (Options > Diagnostics). 3 always runs:
 
 - State 2: visit over, still inside.
 - State 3: expired, watched up to 6 game hours for a late arrival.
 - State 4: followed after leaving.
 
-None of these states is ever on the way, on site, in `ActiveNow` or in a view. A late arrival feeds only the all-outcomes speed.
+None of these states is ever on the way, on site, in `ActiveNow` or in a view. A late arrival feeds the trip time, which the fit check reads, and never the confidence.
+
+## The draw
+
+`RoomPass` works out the free room on the main thread, once per snapshot. It reads `TryCopyPresaleInputs` (the room behind the season pass
+limit), the area's saved history and the tourists of the guest ledger. `ClaimJob` reads the population once per pass and works out the draw per
+area in step A. The residents on the way or at the hill come from `ResolveJob` of the same pass. Nothing is read per citizen for it.
+
+The claims are memory only. So `BeforeLoadJob` runs once per load, before the first claims. It counts the residents whose leisure trip aims at a
+lodge or a depot. They keep their places until midnight, because nothing tells when they leave. The tourists of the day come from the ledger, which a save
+keeps. In a longer month the day starts at the first look after the load.
 
 ## Month and views
 

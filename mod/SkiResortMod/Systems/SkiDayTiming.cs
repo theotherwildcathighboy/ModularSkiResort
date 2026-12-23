@@ -899,11 +899,11 @@ namespace SkiResortMod.Systems
         }
 
 
-        /// <summary>What an ended claim tells the all-outcomes speed (SkiDayRules.LearnSpeedAll / LearnSpeedBound). Literal values.</summary>
+        /// <summary>What an ended claim tells about the trip time (SkiDayRules.LearnTrip / LearnTripBound). Literal values.</summary>
         public enum SpeedEvidence : byte { None = 0, Exact = 1, Bound = 2 }
 
         /// <summary>The one "upper bound" predicate: the guest had left (departed), stood on the road (Place.Road) and was not seen
-        /// turning back. So it traveled the whole time and the elapsed hours bound its speed from above. A guest who never left,
+        /// turning back. So it traveled the whole time and its trip takes at least the elapsed hours. A guest who never left,
         /// came back home or sits in a building gives no information.</summary>
         private static bool TravelledThroughout(bool departed, Place place, bool turnedBack)
         {

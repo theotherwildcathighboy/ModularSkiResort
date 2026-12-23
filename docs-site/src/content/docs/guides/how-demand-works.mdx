@@ -73,6 +73,32 @@ Of the residents close by, at most **20 %** ski on a normal day at an attraction
 - **Season passes and destination passes:** follow the ticket, but only up to the best price for ticket income in the table. A ticket above that sells no extra passes.
 - To charge more, build trails, lifts and lodges until the attraction is above 100.
 
+## The Trip to the Ski Area
+
+A guest goes on a ski day only when the trip and two hours at the ski area fit into the day. The day ends when the lifts close, or earlier when the guest has to sleep or work.
+
+- **How long a trip takes:** the mod learns it from your city, separately for guests who walk, who have a car and who have none. Guests who arrive late or give up count too. A part of the trip is the same for everybody, like the walk to the bus stop and the wait there. The rest grows with the distance.
+- **In a large, busy city** a trip can take most of the morning. Guests who live far away then stay home, and few guests go after breakfast.
+- **When traffic gets better,** more guests go again within one or two winter days.
+- After you load a city, the mod expects short trips on the first ski day. It corrects that during the day.
+
+To bring more guests, build a lodge or a bus depot closer to homes, or a faster road or transit line to the lodge.
+
+## City Size and Room
+
+In a large city, only a part of the residents who want to go out really does. The game does this to keep the traffic down. In a town of up to about 15,600 people, four in five go. In a city of 290,000, it is about one in five.
+
+A ski area with a lot of room makes up for that. Residents choose a ski day there more often, up to four times as often in a city of 290,000.
+
+- **The larger the city,** the more often its residents come.
+- **The more room,** the more often they come. Room is what trails, lifts and lodges can take on one full day, minus the tourists of a day. It takes room for 1,200 guests to draw four times as many.
+- **A small hill** with room for 360 guests or fewer draws no more than before. So does any ski area in a town.
+- **When the room is taken,** no more extra guests come. Those who would come anyway still do. Guests who go home make room for others.
+- **Two ski areas** that both draw as many as they can: residents choose the more attractive one, not the nearer one.
+- Price, snow, grooming and distance still count. At most **80 %** of the residents who decide will go.
+
+To get more guests from a large city, build trails, lifts and lodges together.
+
 ## Grooming
 
 Guests notice when a trail is not groomed. Every open trail with *Groomed* on counts, the more valuable ones more. Natural trails count as 100 %.
@@ -94,7 +120,7 @@ price is judged against the lift ticket of the same ski area, so the same pass p
 <DemandChart name="season-pass" caption="Would-be buyers who buy a season pass, by pass price as a multiple of the lift ticket." />
 
 {/* DEMAND:begin season-pass */}
-**Equation:** the share of would-be buyers who buy is (12 × ticket - pass price) / (8 × ticket), held between 0 and 1. Everyone buys up to **4 ×** the ticket price. Nobody buys from **12 ×**. The pass price is judged against the ticket price, so raising the ticket moves the whole curve right. The ticket counts up to the best price for ticket income. That is **120** at an attraction of 100 or less, and more at a [better resort](#what-a-better-resort-can-charge).
+**Equation:** the share of would-be buyers who buy is (12 × ticket - pass price) / (8 × ticket), held between 0 and 1. Everyone buys up to **4 ×** the ticket price. Nobody buys from **12 ×**. The pass price is judged against the ticket price, so raising the ticket moves the whole curve right. The ticket counts up to the best price for ticket income. That is **120** at an attraction of 100 or less with an A-Frame. It is more at a [better resort](#what-a-better-resort-can-charge).
 
 | Pass price | Households that still buy |
 | --- | ---: |

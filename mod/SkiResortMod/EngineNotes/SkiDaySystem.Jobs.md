@@ -68,8 +68,8 @@ or vanilla write changes except the deadline pull. Every other lookup is `[ReadO
 - State 4 "followed after leaving": the job samples exits going home, with no trip purpose or moving away, each pass for up to
   `SkiDayTiming.FollowWatchFrames` (at most `FollowCap` at once). It books each once (`FollowResult`). `NearJob` counts walkers near each
   lodge.
-- A second, all-outcomes speed learns from arrivals, late arrivals (exact) and upper bounds. The fit check reads `SkiDayRules.FitSpeed`
-  with `TripKnobs` (`FitUsesAllOutcomes` false: sends bit-identical).
+- The trip time learns from arrivals, late arrivals and guests who failed on the road (`SkiDayRules.LearnTrip`, `LearnTripBound`). The fit
+  check reads it (`SkiDayRules.TripHours`). So the late watch (state 3) runs in every game, also with the diagnostics option off.
 - The deadline pull is the one vanilla write. `ResolveJob` does this for a guest on site (or arriving this pass) at a hill that closed early. It
   lowers the claim's `Leisure.m_LastPossibleFrame` (the field `ClaimJob` already writes) to max(the closing now, now + 2 game h)
   through `SkiDayTiming.PullDeadline`. It does this only while our value is still in place. Vanilla's `LeisureSystem` then ends the visit
@@ -99,6 +99,13 @@ catalog row.
 - Step B (and `TooLate`'s measure): `Chance(..., Price, the area's PriceTolerance, aj.SchoolFactor, ...)`.
 - For an A-frame-only area, every number equals the plain case (`CheckLodge` verdicts, 360 x n, tolerance 0, factor 1).
 
+## Full lots
+
+The parking gate holds back cars, not people. When every lot in reach is full, a car guest takes the trip without the car (`lotsFull` in
+`Candidate`). The claim is then a walk or a no-car claim and enters no car reserve. The game offers a car only to a citizen with an enabled
+`CarKeeper` (TripNeededSystem.cs:1518), so the trip is planned on foot and by transit. A guest who already holds a parked car would drive.
+That decision stays refused (`ParkingRefused`).
+
 ## Near SkiDayClaim
 
 Sequential layout, field order as written (128 bytes, 32,768 at the cap: 4.0 MiB). `ClaimJob` starts `RemoveWhy`, `MoveReason` and
@@ -110,7 +117,10 @@ Sequential layout, field order as written (128 bytes, 32,768 at the cap: 4.0 MiB
 - The job samples the household-need register at the end of the `OnTheWay`, `Arrived` and `OnSite` cases, never before a `VisitEnd` of
   the same pass.
 - Every visit end reads the game's clock checks and, before the deadline, why the Leisure went.
-- The all-outcomes speed learns at arrivals, at Gone / Retargeted failures that give a bound and at the end of a late watch.
+- The trip time learns at arrivals, at failures on the road and at the end of a late watch: one lesson for each ended trip (`RM.SpeedLearn`).
+  A guest who was on the road until his deadline (`OnRoadAtDeadline`) and then turned home teaches the hours until the deadline.
+- Guests on the road longer than expected are added up per track in a temporary array (`CountOnRoad`). The end of the pass gives it to
+  `SkiDayRules.FitTrip`, and `ClaimJob` reads the result in the same pass.
 - Per claim, the measure rows cover failure place, markers, why, phases, stay, end cause, exit, modes, bands, car reserve and scan verdict.
 - A state-2 claim goes to `Exit` (keep watching, recorded, or now followed). A state-4 claim goes to `Follow`. A state-0 or state-3 claim
   that is not gone is sampled (car reserve, turned back, departure, walker and vehicle, closest approach).
