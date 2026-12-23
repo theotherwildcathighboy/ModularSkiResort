@@ -113,5 +113,8 @@ Ribbons keep off a lift station's solid ground (`StationGroundRules`: the floor,
 lies on a concrete floor. Until 1.2 they cut a 14 m round hole. They also keep clear of the trail's own props (`SkiRunPropMember`:
 guns, masts, `PropClearM`).
 
+No sheet covers a steep bank beside a station (`StationBank`). The game draws a leveled pad's bank sharper than the terrain heights
+we read. So a sheet over it is pierced. The read heights have 3.5 m texels, and the drawn ones are finer near the camera.
+
 Poll stagger (r239): the look poll never runs in the frame of the terrain check. It runs one frame later.
 Before, both polls ran in the first unpaused frame after a pause.

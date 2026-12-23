@@ -27,6 +27,60 @@ namespace SkiResortMod.Systems
         public float Radius => math.length(Half);
     }
 
+    /// <summary>The steep banks around one station (a leveled pad's cut or fill), which no sheet covers. The game draws a pad's bank
+    /// sharper than the heights we can read (3.5 m texels; the camera's height cascades are finer), so a sheet laid over it is pierced.
+    /// A grid of the grade, widened by one cell, sampled once per sheet build.</summary>
+    internal sealed class StationBank
+    {
+        public const float CellM = 2f;
+        public const float BankGrade = 0.7f;   // 35 degrees as read: under the snowcat's 40, for the smoothing of the read heights
+        public const float BankReachM = 24f;   // from the station's ground: beyond it a sheet lies as everywhere
+        private const float FieldM = 15f;      // meters of field per unit of grade: the outline's zero and its soft edge
+
+        private readonly StationGround m_Ground;
+        private readonly float2 m_Min;
+        private readonly int m_N;
+        private readonly float[] m_Grade;
+
+        /// <summary><paramref name="heights"/>: the terrain's height at each plan point.</summary>
+        public StationBank(in StationGround ground, System.Func<float2[], float[]> heights)
+        {
+            m_Ground = ground;
+            float half = ground.Radius + BankReachM + 2f * CellM;
+            m_N = (int)math.ceil(2f * half / CellM) + 1;
+            m_Min = ground.Center - half;
+            var at = new float2[m_N * m_N];
+            for (int i = 0; i < at.Length; i++)
+                at[i] = m_Min + CellM * new float2(i % m_N, i / m_N);
+            float[] y = heights(at);
+            var raw = new float[at.Length];
+            for (int z = 1; z + 1 < m_N; z++)
+                for (int x = 1; x + 1 < m_N; x++)
+                {
+                    int i = z * m_N + x;
+                    raw[i] = math.length(new float2(y[i + 1] - y[i - 1], y[i + m_N] - y[i - m_N])) / (2f * CellM);
+                }
+            m_Grade = new float[at.Length];
+            for (int z = 1; z + 1 < m_N; z++)
+                for (int x = 1; x + 1 < m_N; x++)
+                    for (int dz = -1; dz <= 1; dz++)
+                        for (int dx = -1; dx <= 1; dx++)
+                            m_Grade[z * m_N + x] = math.max(m_Grade[z * m_N + x], raw[(z + dz) * m_N + x + dx]);
+        }
+
+        /// <summary>Negative on a bank (no sheet), positive beside it, large away from the station.</summary>
+        public float Field(float2 q)
+        {
+            float2 g = (q - m_Min) / CellM;
+            if (math.any(g < 0f) || math.any(g >= m_N - 1))
+                return 1e6f;
+            int x = (int)g.x, z = (int)g.y, i = z * m_N + x;
+            float2 f = g - new float2(x, z);
+            float grade = math.lerp(math.lerp(m_Grade[i], m_Grade[i + 1], f.x), math.lerp(m_Grade[i + m_N], m_Grade[i + m_N + 1], f.x), f.y);
+            return math.max((BankGrade - grade) * FieldM, m_Ground.Distance(q) - BankReachM);
+        }
+    }
+
     internal static class StationGroundRules
     {
         public const float PatchUnderM = 4f;      // a patch starts this far behind the trail's spine point
@@ -55,6 +109,24 @@ namespace SkiResortMod.Systems
                 Center = origin + x * (0.5f * (g.x + g.y)) + z * (0.5f * (g.z + g.w)),
                 AxisX = x, AxisZ = z, Half = new float2(0.5f * (g.y - g.x), 0.5f * (g.w - g.z)),
                 Origin = origin, Y = y, IsBase = isBase,
+            };
+        }
+
+        /// <summary>Where a sheet draws near these stations: off their solid ground and off the banks beside it. Null with none.
+        /// The result reads its own copies only (a worker thread may call it).</summary>
+        public static System.Func<float2, float> Clip(StationGround[] near, System.Func<float2[], float[]> heights)
+        {
+            if (near == null || near.Length == 0)
+                return null;
+            var banks = new StationBank[near.Length];
+            for (int i = 0; i < near.Length; i++)
+                banks[i] = new StationBank(near[i], heights);
+            return q =>
+            {
+                float d = float.MaxValue;
+                for (int i = 0; i < near.Length; i++)
+                    d = math.min(d, math.min(near[i].Distance(q), banks[i].Field(q)));
+                return d;
             };
         }
 

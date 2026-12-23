@@ -4,6 +4,7 @@
 //   TB-SG3 the link: a top takes a passing trail within the glide with room below; a base takes a downhill end within reach or a run-out;
 //          a cat track either end beside a station; nothing else links
 //   TB-SG4 the patch: from under the trail past the station, wide enough to wrap it; a trail that holds the station needs none
+//   TB-SG6 the bank: nothing draws on a leveled pad's steep bank beside a station; the pad and the ground beyond stay groomed
 //   TB-SG5 the grade and the obstacle: a steep way is not groomed; a building across the way cuts the patch
 
 using SkiResortMod.Systems;
@@ -55,6 +56,25 @@ namespace TrailBatch
             Check(BaCovered(new float2(30f, 0f), lay) && BaCovered(new float2(0f, 10f), lay) && !BaCovered(top.Center, lay), w, "TB-SG4 groomed to and around it");
             Check(StationGroundRules.Covered(top, TrailRules.Line(new float2(0f, -50f), new float2(0f, 100f), 60f), 50f, 0f)
                   && !StationGroundRules.Covered(top, run, 40f, 60f), w, "TB-SG4 a trail that holds the station needs no patch");
+
+            // a station on a pad at 932 m; the ground drops to 926 m between x = 16 and x = 22 (grade 1.0)
+            System.Func<float2[], float[]> pad = pts =>
+            {
+                var y = new float[pts.Length];
+                for (int i = 0; i < y.Length; i++)
+                    y[i] = 932f - 6f * math.saturate((pts[i].x - 16f) / 6f);
+                return y;
+            };
+            StationGround st = StationGroundRules.Of(0, true, float2.zero, 932f, new float2(0f, 1f));
+            RibbonPlan bank = TrailRibbonRules.Lay(over, _ => BaSeg(), null, 7u, true, default(SlideLook), default, default,
+                                                   clip: StationGroundRules.Clip(new[] { st }, pad));
+            bool bare = true;
+            for (float z = -12f; z <= 12f; z += 1f)
+                for (float x = 16.5f; x <= 19.5f; x += 0.5f)
+                    bare &= !BaCovered(new float2(x, z), bank);
+            Check(bare, w, "TB-SG6 no snow on the bank");
+            Check(BaCovered(new float2(8f, 0f), bank) && BaCovered(new float2(-12f, 0f), bank) && BaCovered(new float2(0f, 60f), bank)
+                  && BaCovered(new float2(19f, 60f), bank), w, "TB-SG6 the pad and the trail away from the station stay groomed");
 
             var flat = new float[patch.Count];
             var cliff = new float[patch.Count];
