@@ -126,6 +126,7 @@ namespace SkiTestBridge
             o["touristParties"] = MarketTourists();
             o["attractions"] = MarketAttractions(targets);
             o["outingsNow"] = MarketOutingsNow();
+            o["parkedCars"] = MarketParkedCars();
             return o;
         }
 
