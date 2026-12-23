@@ -82,6 +82,7 @@ namespace TrailBatch
             GroomIntervals();
             GroomTours();
             GroomColors();
+            CoverageBands();
             GroomCost();
             GroomTable();
             GroomOdd();
@@ -427,6 +428,30 @@ namespace TrailBatch
             Check(N(CoverageLook.Covered) == 0 && N(CoverageLook.ByFirst) > 0, "TB-GC9c", $"the first shed of a city: nothing covered yet, {N(CoverageLook.ByFirst)} by its first groomer");
         }
 
+        // TB-CC: the colors on the ground
+        private static void CoverageBands()
+        {
+            CoverageLook[] looks = { CoverageLook.Not, CoverageLook.Covered, CoverageLook.ByFirst, CoverageLook.ByAll };
+            float Linear(float c) => c <= 0.04045f ? c / 12.92f : math.pow((c + 0.055f) / 1.055f, 2.4f);
+            float Luminance(float4 c) => 0.2126f * Linear(c.x) + 0.7152f * Linear(c.y) + 0.0722f * Linear(c.z);
+            float Lightness(float4 c) => 116f * math.pow(Luminance(c), 1f / 3f) - 16f;
+            float Contrast(float4 a, float4 b) => (math.max(Luminance(a), Luminance(b)) + 0.05f) / (math.min(Luminance(a), Luminance(b)) + 0.05f);
+            for (int i = 1; i < looks.Length; i++)
+                Check(Lightness(CoverageColors.Fill(looks[i])) - Lightness(CoverageColors.Fill(looks[i - 1])) >= 15f, "TB-CC1",
+                    $"{looks[i - 1]} {Lightness(CoverageColors.Fill(looks[i - 1])):F0} and {looks[i]} {Lightness(CoverageColors.Fill(looks[i])):F0} are too alike in brightness");
+            var snow = new float4(0.93f, 0.95f, 0.98f, 1f);
+            var grass = new float4(0.33f, 0.40f, 0.20f, 1f);
+            foreach (CoverageLook l in looks)
+                foreach (float4 ground in new[] { snow, grass })
+                    Check(math.max(Contrast(CoverageColors.Fill(l), ground), Contrast(CoverageColors.Edge(l), ground)) >= 2.5f && Contrast(CoverageColors.Fill(l), CoverageColors.Edge(l)) >= 2.5f,
+                        "TB-CC2", $"{l} is hard to see on {(ground.x > 0.5f ? "snow" : "grass")}");
+            var shape = new TrailShape(3) { Pos = new[] { new float2(0f, 0f), new float2(0f, 50f), new float2(10f, 100f) }, Width = new[] { 30f, 30f, 20f } };
+            var lines = new List<TrailOverlayCmd>();
+            CoverageColors.Draw(new[] { new KeyValuePair<TrailShape, CoverageLook>(shape, CoverageLook.Covered), new KeyValuePair<TrailShape, CoverageLook>(shape, CoverageLook.Not) }, 1f, lines);
+            Check(lines.Count == 8 && lines[0].Width > lines[2].Width && lines[2].Fill.Equals(CoverageColors.Fill(CoverageLook.Not)) && lines[6].Fill.Equals(CoverageColors.Fill(CoverageLook.Covered)) &&
+                  lines[6].Width > lines[2].Width && lines[6].Width < 30f, "TB-CC3", "edges below bands, uncovered trails lowest and narrower, the band inside the trail");
+        }
+
         // TB-GC10
         private static void GroomCost()
         {
@@ -444,6 +469,26 @@ namespace TrailBatch
                 double tours = Best(() => GroomCapacityRules.Tours(net, have, now, 3), 20);
                 Console.WriteLine($"INFO  TB-GC10 60 trails, {net.NodeCount} nodes, {count} shed(s): network {build:F2} ms (on a trail change), night {assign:F2} ms, " +
                                   $"colors {look:F2} ms per ghost move, tours {tours:F2} ms ({now.DoneHa:F0} of {now.NeedHa:F0} ha)");
+                // the same search in steps, each at its quickest of three
+                var ms = new List<double>();
+                for (int rep = 0; rep < 3; rep++)
+                {
+                    int k = 0;
+                    var watch = new System.Diagnostics.Stopwatch();
+                    using (IEnumerator<int> it = GroomCapacityRules.LookSteps(net, have, now, new float2(2500f, 60f), -1, new CoverageLook[net.OfInput.Length]).GetEnumerator())
+                        for (bool more = true; more; k++)
+                        {
+                            watch.Restart();
+                            more = it.MoveNext();
+                            double took = watch.Elapsed.TotalMilliseconds;
+                            if (rep == 0)
+                                ms.Add(took);
+                            else
+                                ms[k] = Math.Min(ms[k], took);
+                        }
+                }
+                Console.WriteLine($"INFO  TB-GC10 {count} shed(s): the colors in {ms.Count} steps, at most {ms.Max():F2} ms each");
+                Check(ms.Max() < 1.0, "TB-GC10", $"one step of the colors takes {ms.Max():F2} ms");
                 Check(look < 25.0, "TB-GC10", $"the colors of a ghost move cost {look:F2} ms on 60 trails with {count} shed(s)");
             }
         }

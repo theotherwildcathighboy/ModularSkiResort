@@ -68,6 +68,7 @@
     <Compile Include="PumpCapacity.cs" />
     <Compile Include="Operations.cs" />
     <Compile Include="SnowcatDrives.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\CoverageColors.cs" Link="CoverageColors.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SnowcatRoute.cs" Link="SnowcatRoute.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SnowcatNight.cs" Link="SnowcatNight.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\GroomerRules.cs" Link="GroomerRules.cs" />

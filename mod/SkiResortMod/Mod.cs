@@ -764,6 +764,10 @@ namespace SkiResortMod
             // Base area outlines and names while the hub is open. Before OverlayRenderSystem (same reason). ONE anchor only.
             updateSystem.UpdateBefore<SkiBaseAreaOverlaySystem, Game.Rendering.OverlayRenderSystem>(SystemUpdatePhase.Rendering);
 
+            // Coverage colors of a grooming shed or pump house. Before OverlayRenderSystem (same reason), after the piste map (its lines lie
+            // under them). ONE anchor only. Game mode only. Writes nothing.
+            updateSystem.UpdateBefore<SkiCoverageOverlaySystem, Game.Rendering.OverlayRenderSystem>(SystemUpdatePhase.Rendering);
+
             // LV stub marker: where a base station takes power (its own LV stub, never its road). Before OverlayRenderSystem (same reason
             // as the snow line: the renderer uploads and clears its lists in the same frame). ONE anchor only. Gated by LiftBuildAids inside.
             // Game mode only. Writes nothing.

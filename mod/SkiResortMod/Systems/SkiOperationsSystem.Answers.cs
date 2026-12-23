@@ -4,6 +4,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using Unity.Entities;
 using Unity.Mathematics;
 
@@ -38,8 +39,20 @@ namespace SkiResortMod.Systems
             public List<Entity> Sheds;
         }
 
+        /// <summary>The time a frame spends on the coverage colors (ms), and how often their facts are read again (frames).</summary>
+        private const double LookBudgetMs = 0.3;
+        private const int LookPollFrames = 16;
+
         private readonly Dictionary<Entity, CoverageLook> m_Look = new Dictionary<Entity, CoverageLook>();
-        private (int2 cell, Entity selected, bool shed, uint tick) m_LookOf;
+        private (int2 cell, Entity selected, bool shed, bool known) m_LookOf;   // what m_Look shows
+        private (int2 cell, Entity selected, bool shed, bool known) m_LookNext;  // what the search below looks for
+        private IEnumerator<int> m_LookSteps;
+        private CoverageLook[] m_LookFound;
+        private Area m_LookArea;
+        private int m_LookPoll;
+
+        /// <summary>++ when the coverage colors changed.</summary>
+        internal int LookVersion { get; private set; }
 
         /// <summary>++ when a plan, the season's rule or a load changed what a trail gets.</summary>
         internal int Revision { get; private set; }
@@ -172,13 +185,26 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The coverage colors per trail while a shed or pump house is placed (<paramref name="selected"/> = Null, <paramref name="door"/>
-        /// = the ghost's lot front) or selected. The door counts in steps of 8 m, so a resting ghost costs nothing. A trail that is not in
-        /// the answer has no color. The dictionary is this system's own: read it, do not keep it.</summary>
+        /// = the ghost's lot front) or selected. Ask every frame while they show: the door counts in steps of 8 m, so a resting ghost costs
+        /// nothing, and a moving one gets LookBudgetMs a frame. The last colors stay until the new ones are ready, as vanilla's coverage does
+        /// (CoveragePreviewSystem). A trail that is not in the answer has no color. The dictionary is this system's own: read it, do not
+        /// keep it.</summary>
         internal IReadOnlyDictionary<Entity, CoverageLook> Coverage(bool shed, float2 door, Entity selected)
         {
-            if (!Ready() || !math.all(math.isfinite(door)))
+            if (!math.all(math.isfinite(door)))
+                return m_Look;
+            if (--m_LookPoll <= 0 || !m_LookOf.known)
             {
-                ForgetLooks();
+                m_LookPoll = LookPollFrames;
+                if (!Ready())
+                {
+                    CoverageOff();
+                    return m_Look;
+                }
+            }
+            if (m_LookSteps != null)
+            {
+                StepLook();              // the one that runs is finished first, else a fast ghost would never get colors
                 return m_Look;
             }
             int own = -1;
@@ -186,24 +212,27 @@ namespace SkiResortMod.Systems
                 if (m_Units[i].Building == selected && m_Units[i].Shed == shed)
                     own = i;
             var cell = (int2)math.floor(door / 8f);
-            var key = (own >= 0 ? int2.zero : cell, own >= 0 ? selected : Entity.Null, shed, 1u);
+            var key = (own >= 0 ? int2.zero : cell, own >= 0 ? selected : Entity.Null, shed, true);
             if (m_LookOf.Equals(key))
                 return m_Look;
-            m_Look.Clear();
-            m_LookOf = key;
             if (own < 0)
                 door = ((float2)cell + 0.5f) * 8f;
             Entity gate = own >= 0 ? m_Units[own].Gate : m_Ownership.TryNearestGateEntity(door, out Entity near, out _) ? near : Entity.Null;
             if (!m_Areas.TryGetValue(gate, out Area a) || a.Plan == null)
-                return m_Look;
-            if (shed)
             {
-                CoverageLook[] look = GroomCapacityRules.Look(a.Net, a.Doors, a.Plan, door, own >= 0 ? a.Sheds.FindIndex(u => u.Building == selected) : -1);
-                for (int i = 0; i < look.Length; i++)
-                    if (look[i] != CoverageLook.NotAsked)
-                        m_Look[a.Trails[i]] = look[i];
+                Show(key);
                 return m_Look;
             }
+            if (shed)
+            {
+                m_LookNext = key;
+                m_LookArea = a;
+                m_LookFound = new CoverageLook[a.Net.OfInput.Length];
+                m_LookSteps = GroomCapacityRules.LookSteps(a.Net, a.Doors, a.Plan, door, own >= 0 ? a.Sheds.FindIndex(u => u.Building == selected) : -1, m_LookFound).GetEnumerator();
+                StepLook();
+                return m_Look;
+            }
+            Show(key);
             var guns = new List<PumpTrail>();
             var of = new List<Entity>();
             foreach (TrailSystem.Entry t in m_Trails.Trails())
@@ -223,10 +252,44 @@ namespace SkiResortMod.Systems
             return m_Look;
         }
 
-        private void ForgetLooks()
+        /// <summary>An empty answer for a new question.</summary>
+        private void Show((int2, Entity, bool, bool) key)
         {
             m_Look.Clear();
+            m_LookOf = key;
+            LookVersion++;
+        }
+
+        private void StepLook()
+        {
+            long t0 = Stopwatch.GetTimestamp();
+            bool more = true;
+            while (more && SkiFrameCost.Ms(t0) < LookBudgetMs)
+                more = m_LookSteps.MoveNext();
+            if (more)
+                return;
+            m_LookSteps = null;
+            Show(m_LookNext);
+            for (int i = 0; i < m_LookFound.Length; i++)
+                if (m_LookFound[i] != CoverageLook.NotAsked)
+                    m_Look[m_LookArea.Trails[i]] = m_LookFound[i];
+        }
+
+        /// <summary>The facts changed: the next question is answered anew (the old colors stay until then).</summary>
+        private void ForgetLooks()
+        {
             m_LookOf = default;
+            m_LookSteps = null;
+        }
+
+        /// <summary>Nobody shows the colors any more.</summary>
+        internal void CoverageOff()
+        {
+            ForgetLooks();
+            if (m_Look.Count == 0)
+                return;
+            m_Look.Clear();
+            LookVersion++;
         }
 
         /// <summary>Tonight's tours of a ski area (made once a night and per change), or null. During the grace the tours the sheds would

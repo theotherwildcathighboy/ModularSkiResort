@@ -150,7 +150,7 @@ namespace SkiResortMod.Systems
             m_InForce = m_SeasonRead = false;
             m_HasGrace = false;
             m_LastFreeKey = 0;
-            ForgetLooks();
+            CoverageOff();
             Revision++;
             if (!m_Game)
                 return;
