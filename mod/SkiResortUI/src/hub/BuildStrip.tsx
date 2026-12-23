@@ -27,7 +27,7 @@ import {
   familyOfItem, familyOfNext, footerOpen, liftItemOfType, liftTileType, liveOf, nextVariant, shedTileId, stripSlots, toolKeyHints, visibleIds,
   SLOPESIDE_M,
 } from "./hubRules";
-import type { BuildFamily, DockTool, NextVariant } from "./hubRules";
+import type { BuildFamily, DockTool, KeyHint, NextVariant } from "./hubRules";
 import { buildOpen$, buildShown$, dockMore$, footerShape$, liftTypeLast$, shedLast$, signLast$ } from "./hubState";
 import { BUILD_FAMILY_NAME, BUILD_LABEL, HUB_FMT, HUB_LOC, NEXT_LINE1, sentKeyEntry } from "./hubText";
 import { AssetIcon, LocText, Tip, TipLines, cx, numArg, useResetAfter } from "./parts";
@@ -63,7 +63,8 @@ const CANCEL_GUARD_MS = 700;
 
 const TOOL_TILES: readonly string[] = ["trees", "planner", "merge", "signs"];
 const isToolTile = (x: string): x is ToolTileId => TOOL_TILES.indexOf(x) >= 0;
-/** Tools whose status line shows key hints (a vanilla building tool shows its name and price). Signs: the object tool places them (cost in the sign tooltips). */
+/** Tools whose status line is key hints. A vanilla building tool keeps its name and price, with its one hint (Esc) beside it. Signs: the
+ *  object tool places them (cost in the sign tooltips). */
 const OUR_TOOLS: readonly DockTool[] = ["trail", "bowl", "park", "catTrack", "trees", "planner", "liftLine", "signs"];
 
 type Tile = OrderedBuildItem | ToolTileId;
@@ -348,6 +349,8 @@ export function BuildStrip({ info }: { info: FooterInfo }): JSX.Element {
   // The status row
   const hints = d && tool && OUR_TOOLS.indexOf(tool) >= 0
     ? toolKeyHints(tool, d.keys, { liftStep: d.liftLine.state, parkPicking: !!draw?.parkPicking }) : [];
+  const backHint = d && tool === "vanilla" ? toolKeyHints(tool, d.keys) : [];
+  let sideHints: readonly KeyHint[] = [];
   let line: JSX.Element | null = null;
   let lineCls = styles.buildLineNormal;
   if (has.size === 0) {
@@ -357,7 +360,7 @@ export function BuildStrip({ info }: { info: FooterInfo }): JSX.Element {
   } else if (hints.length > 0) {
     line = null;
   } else if (tool && activeEntry) {
-    line = <Line1 id={activeEntry.id} item={activeEntry.item} t={t} />; lineCls = styles.buildLineName;
+    line = <Line1 id={activeEntry.id} item={activeEntry.item} t={t} />; lineCls = styles.buildLineName; sideHints = backHint;
   } else if (lockedEntry) {
     line = <>{t(sentKeyEntry(lockedEntry.item.reason, HUB_LOC.locked))}</>; lineCls = styles.buildLineLocked;
   } else if (mergeOn && merge?.geometry === false) {
@@ -407,6 +410,7 @@ export function BuildStrip({ info }: { info: FooterInfo }): JSX.Element {
       {row}
       <div className={styles.buildStatusRow}>
         {line === null ? <KeyHintsView hints={hints} t={t} /> : <div className={cx(styles.buildStatusLine, lineCls)}>{line}</div>}
+        {sideHints.length > 0 && <KeyHintsView hints={sideHints} side t={t} />}
         {d && <ViewToggles d={d} t={t} />}
       </div>
       {has.size > 0 && <FamilyGrid has={has} shown={open ? shown : ""} dotFam={dotFam} liveFam={liveFam} t={t} onFamily={onFamily} />}

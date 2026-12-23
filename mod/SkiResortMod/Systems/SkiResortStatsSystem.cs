@@ -172,6 +172,7 @@ namespace SkiResortMod.Systems
         // (-1 unknown: off, no trail with a start zone, before the first pass); PatrolCoveragePct = the share of the area's start zones a
         // patrol hut or HQ covers, 0..100 (-1 unknown).
         public bool HazardsOn; public int DangerLevel, PatrolCoveragePct;
+        public DangerCause DangerCause;   // what makes DangerLevel, on the trail with the highest danger. None at Low and unknown
         // Closures in the Trails and Lifts tiles. RunsClosed = of RunsOpen, the trails closed now (the
         // player's Close or a hazard: HazardRules.TakesSkiers false); LiftsClosed = of LiftsComplete, the lifts that take no riders now (no
         // open run in the area, the player's Close, a blocked top, a storm hold, debris, a ruin: SkiRiderSystem.ClosedWhyOf). -1 unknown.
@@ -3242,9 +3243,12 @@ namespace SkiResortMod.Systems
                 // as "no luxury lodge" and showed a low demand ("very low", "35 %") until the first pass.
                 live.HazardsOn = SkiHazardSystem.Live;
                 if (SkiHazardSystem.Current != null)
-                    SkiHazardSystem.Current.AreaHub(sign, out live.DangerLevel, out live.PatrolCoveragePct);
+                    SkiHazardSystem.Current.AreaHub(sign, out live.DangerLevel, out live.DangerCause, out live.PatrolCoveragePct);
                 else
+                {
                     live.DangerLevel = live.PatrolCoveragePct = -1;
+                    live.DangerCause = DangerCause.None;
+                }
                 live.PriceTolerance = m_SkiDays != null && m_SkiDays.TryPriceToleranceOf(sign, out int ptol) ? ptol : -1;
                 live.RunsValueFull = (float)work.RunsValueFull;
                 live.Status = (int)HubRules.Status(row.Runs, live.RunsOpen, live.RunsPartly, live.Summer);   // an open cat track in summer is no Open
@@ -4493,7 +4497,7 @@ namespace SkiResortMod.Systems
                 // The Welcome Sign fold and the receipt's sum before the root
                 h = MixSignPanel(h, r.SignPanel);
                 h = MixF(h, r.TerrainSum);
-                h = Mix(h, (r.HazardsOn ? 1u : 0u) | ((uint)(r.DangerLevel + 1) << 1) | ((uint)(r.PatrolCoveragePct + 1) << 8));
+                h = Mix(h, (r.HazardsOn ? 1u : 0u) | ((uint)(r.DangerLevel + 1) << 1) | ((uint)r.DangerCause << 4) | ((uint)(r.PatrolCoveragePct + 1) << 8));
                 h = Mix(h, (uint)(r.RunsClosed + 1) | ((uint)(r.LiftsClosed + 1) << 16));
                 h = MixF(h, r.ParkValue);
                 h = Mix(h, (uint)r.ParksCounted);

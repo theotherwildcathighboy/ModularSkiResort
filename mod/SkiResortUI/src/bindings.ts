@@ -22,7 +22,7 @@ export const GROUP = "skiResort";
  * only when C#'s `contract` equals this. On a mismatch, the panel shows the Build strip and the tree controls (CORE only) and
  * says why.
  */
-export const HUB_CONTRACT = 115;
+export const HUB_CONTRACT = 116;
 
 /** The `contract` value while the C# binding is absent (the fallback). Real contracts start at 1. */
 export const CONTRACT_ABSENT = 0;
@@ -365,7 +365,16 @@ export interface SnowReport {
   summitSeasonCm: number;
   /** The ski season's first calendar month, 1..12, 0 unknown. */
   seasonFirstMonth: number;
+  /** How hard it snows at the node now (SNOW_NOW). None in rain and in air too warm for snow. -1 unknown. */
+  baseSnowNow: number;
+  summitSnowNow: number;
 }
+
+/** C# DangerCause. */
+export const DANGER_CAUSE = { None: 0, NewSnow: 1, WarmSpell: 2 } as const;
+
+/** C# SnowNow (SnowReportRules.SnowNowOf). */
+export const SNOW_NOW = { None: 0, Light: 1, Steady: 2, Heavy: 3 } as const;
 
 /** The snow report card beside the game's selected-info panel. Sent while a Welcome Sign is selected. */
 export interface SnowCardState {
@@ -375,7 +384,7 @@ export interface SnowCardState {
 
 export const UNKNOWN_SNOW_REPORT: SnowReport = {
   known: false, baseM: 0, summitM: 0, tempKnown: false, baseTempC: 0, summitTempC: 0, baseDepthCm: -1, summitDepthCm: -1,
-  baseNew24Cm: -1, summitNew24Cm: -1, baseSeasonCm: -1, summitSeasonCm: -1, seasonFirstMonth: 0,
+  baseNew24Cm: -1, summitNew24Cm: -1, baseSeasonCm: -1, summitSeasonCm: -1, seasonFirstMonth: 0, baseSnowNow: -1, summitSnowNow: -1,
 };
 
 /** A run re-emitted under a new entity (Groomed toggled). seq counts replacements this load. 0 = none. */
@@ -1382,6 +1391,8 @@ export interface ResortLive {
   hazardsOn: boolean;
   /** The area's avalanche danger word, 0..4 (Low .. Extreme). -1 unknown (switch off, no trail with a start zone, before the first pass). */
   dangerLevel: number;
+  /** What makes that danger (DANGER_CAUSE), on the trail with the highest one. None at Low and while the level is unknown. */
+  dangerCause: number;
   /** The share of the area's trail start zones a patrol hut or HQ covers, 0..100. -1 unknown. */
   patrolCoveragePct: number;
   /** Of runsOpen, the trails closed now (the player's Close or a hazard). The Trails tile shows runsOpen - runsClosed. -1 unknown. */

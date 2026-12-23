@@ -15,6 +15,7 @@ import { LOC, useT } from "../l10n";
 import { BuildStrip, MISMATCH_FOOTER, OkFooter } from "./BuildStrip";
 import { ConvertCard, ConvertLine, convertDue, convertLineShown } from "./ConvertCard";
 import { OperationsNotice } from "./Operations";
+import { operationsAreaOf, operationsReady } from "./buildingRules";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { GuestsView } from "./GuestsView";
 import { HistoryView } from "./HistoryView";
@@ -86,9 +87,6 @@ function OkPanel({ onClose, stampNote }: HubPanelProps & { stampNote: string | n
   const operations = useValue(operations$);
   const due = convertDue(convert);
   const convertShown = due && convert.open;
-  // The season's notice stands in the views it is about. The Guests, Finances and History pages need the whole height.
-  const noticeShown = operations.notice && resorts.some((r) => !sameEntity(r.sign, NULL_ENTITY)) && !convertShown && !convertLineShown(convert)
-    && (view === "overview" || view === "runs" || view === "buildings");
   const pisteMap = useValue(pisteMap$);   // the convert card's map legend names what the map draws (planned trails when it is on)
   const headerRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
@@ -104,6 +102,10 @@ function OkPanel({ onClose, stampNote }: HubPanelProps & { stampNote: string | n
   const hasSign = entries.signs.length > 0;
   const cur = currentResort(entries, selected);
   const shownSign = cur.row && !cur.isUnlinked ? cur.row.sign : NULL_ENTITY;
+  // The season's notice stands in the views it is about, not in an area that has a shed and a pump house. The Guests, Finances and History
+  // pages need the whole height.
+  const noticeShown = operations.notice && resorts.some((r) => !sameEntity(r.sign, NULL_ENTITY)) && !convertShown && !convertLineShown(convert)
+    && (view === "overview" || view === "runs" || view === "buildings") && !operationsReady(operationsAreaOf(operations, shownSign));
   const fixed = hasSign || (runs?.length ?? 0) > 0 || (lifts?.length ?? 0) > 0;
   const rows = view === "runs" ? runsOf(runs, shownSign).length : view === "lifts" ? liftsOf(lifts, shownSign).length : 0;
   useLayoutReport({

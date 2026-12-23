@@ -2518,8 +2518,8 @@ $tabH: calc(24rem * var(--fontScale));
   width: calc(386rem + 506rem * var(--fontScaleChange));   // + 46rem + 46rem per +1 of scale: the snow stake (.stake)
 }
 
-// The board with the snow stake on its left (SnowReport.tsx SnowReportBoard). The stake is as tall as the head and the four rows: the same
-// font size, so the same em sum (.snowHead + 4 x .snowRow).
+// The board with the snow stake on its left (SnowReport.tsx SnowReportBoard). The stake is as tall as the head and the five rows: the same
+// font size, so the same em sum (.snowHead + 5 x .snowRow).
 .snowBoard {
   display: flex;
   flex-direction: row;
@@ -2541,7 +2541,7 @@ $tabH: calc(24rem * var(--fontScale));
   flex-grow: 0;
   flex-shrink: 0;
   width: calc(46rem + 46rem * var(--fontScaleChange));   // the labels grow with the text, so the stake grows faster than the board: three digits stay inside the card at 1.5
-  height: calc(7.65em + 46rem);
+  height: calc(8.95em + 56rem);
   padding-left: 10rem;
   font-size: var(--fontSizeS);
   line-height: 130%;
@@ -4160,6 +4160,14 @@ $tabH: calc(24rem * var(--fontScale));
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+// The one key hint beside a vanilla tool's name and price: its own width, the line of text gives way.
+.keyHintsSide {
+  flex-grow: 0;
+  flex-shrink: 0;
+  flex-basis: auto;
+  margin-left: 9rem;
 }
 
 // hubui round 2: the tool's name in the text color (accent is for what can be clicked or is chosen, DESIGN-SYSTEM section 1).

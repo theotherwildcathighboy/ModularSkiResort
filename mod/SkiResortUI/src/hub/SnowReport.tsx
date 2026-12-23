@@ -12,7 +12,7 @@ import { snowCard$ } from "../bindings";
 import type { SnowReport } from "../bindings";
 import { useT } from "../l10n";
 import styles from "./hub.module.scss";
-import { snowStake } from "./hubRules";
+import { SNOW_NOW_WORDS, snowStake } from "./hubRules";
 import { HUB_FMT, HUB_LOC, monthName } from "./hubText";
 import { LocText, Tip, cx, depthValue, numArg, useUnits } from "./parts";
 
@@ -38,7 +38,7 @@ function BoardRow({ label, summit, base, alt }: { label: string; summit: ReactNo
 const pct = (share: number): string => `${(share * 100).toFixed(2)}%`;
 
 /** The snow stake: a ruler of the summit depth in the shown unit (hubRules.snowStake: 0-120 in or 0-300 cm, a taller scale over that), the
- *  snow up to the depth line and the last 24 hours' snow as a band on top. As tall as the board's head and four rows (same font size). */
+ *  snow up to the depth line and the last 24 hours' snow as a band on top. As tall as the board's head and five rows (same font size). */
 export function SnowStake({ depthCm, newCm }: { depthCm: number; newCm: number }): JSX.Element | null {
   const t = useT();
   const s = snowStake(depthCm, newCm, useUnits().depthImperial);
@@ -89,7 +89,7 @@ function SnowReportNotes({ report: r }: { report: SnowReport }): JSX.Element {
   );
 }
 
-/** The report as a board : a Summit | Base head with the two elevations, then Temperature, Snow depth,
+/** The report as a board : a Summit | Base head with the two elevations, then Temperature, Snowfall now, Snow depth,
  *  New snow in 24 hours and Season snowfall, each label once, and (notes) the season note. No box and no title, so a host can place it.
  *  Leaf component: it reads only displayUnits$ (always observed) and takes the report as a prop. */
 export function SnowReportRows({ report: r, notes = true }: { report: SnowReport; notes?: boolean }): JSX.Element {
@@ -97,6 +97,7 @@ export function SnowReportRows({ report: r, notes = true }: { report: SnowReport
   const inches = useUnits().depthImperial;
   if (!r.known) return <div className={styles.snowCardNote}>{t(HUB_LOC.snowReportNoRuns)}</div>;
   const temp = (c: number): ReactNode => (r.tempKnown ? numArg(c, Unit.Temperature, false, false) : "–");
+  const now = (v: number): string => { const word = SNOW_NOW_WORDS[v]; return word ? t(HUB_LOC[word]) : "–"; };
   return (
     <>
       <div className={styles.snowHead}>
@@ -105,11 +106,12 @@ export function SnowReportRows({ report: r, notes = true }: { report: SnowReport
         <div className={styles.snowCol}><div className={styles.snowColName}>{t(HUB_LOC.snowReportBase)}</div>{numArg(r.baseM, Unit.Height, false, false)}</div>
       </div>
       <BoardRow alt label={t(HUB_LOC.snowReportTemp)} summit={temp(r.summitTempC)} base={temp(r.baseTempC)} />
-      <BoardRow label={t(HUB_LOC.snowReportDepth)} summit={snowArg(r.summitDepthCm, inches)} base={snowArg(r.baseDepthCm, inches)} />
+      <BoardRow label={t(HUB_LOC.snowReportNow)} summit={now(r.summitSnowNow)} base={now(r.baseSnowNow)} />
+      <BoardRow alt label={t(HUB_LOC.snowReportDepth)} summit={snowArg(r.summitDepthCm, inches)} base={snowArg(r.baseDepthCm, inches)} />
       <Tip tip={t(HUB_LOC.snowReportNew24Tip)}>
-        <div><BoardRow alt label={t(HUB_LOC.snowReportNew24)} summit={snowArg(r.summitNew24Cm, inches)} base={snowArg(r.baseNew24Cm, inches)} /></div>
+        <div><BoardRow label={t(HUB_LOC.snowReportNew24)} summit={snowArg(r.summitNew24Cm, inches)} base={snowArg(r.baseNew24Cm, inches)} /></div>
       </Tip>
-      <BoardRow label={t(HUB_LOC.snowReportSeason)} summit={snowArg(r.summitSeasonCm, inches)} base={snowArg(r.baseSeasonCm, inches)} />
+      <BoardRow alt label={t(HUB_LOC.snowReportSeason)} summit={snowArg(r.summitSeasonCm, inches)} base={snowArg(r.baseSeasonCm, inches)} />
       {notes && <SnowReportNotes report={r} />}
     </>
   );

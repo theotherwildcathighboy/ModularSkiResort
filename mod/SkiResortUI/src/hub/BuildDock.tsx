@@ -415,9 +415,10 @@ const MOUSE_SRC: Readonly<Record<string, string>> = {
   LMB: "Media/Mouse/LMB.svg", RMB: "Media/Mouse/RMB.svg", wheel: "Media/Mouse/Scrollwheel.svg",
 };
 
-export function KeyHintsView({ hints, t }: { hints: readonly KeyHint[]; t: Translate }): JSX.Element {
+/** The status row's key hints. `side`: beside a line of text that keeps the free width. */
+export function KeyHintsView({ hints, side, t }: { hints: readonly KeyHint[]; side?: boolean; t: Translate }): JSX.Element {
   return (
-    <div className={cx(styles.buildStatusLine, styles.keyHints)} data-keyhints={hints.length}>
+    <div className={cx(styles.buildStatusLine, styles.keyHints, side && styles.keyHintsSide)} data-keyhints={hints.length}>
       {hints.map((h, i) => (
         <div key={h.word} className={cx(styles.keyHint, i > 0 && styles.keyHintNext)}>
           {h.cap !== "" && <div className={styles.keyCap}>{h.cap}</div>}

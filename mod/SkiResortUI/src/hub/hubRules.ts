@@ -8,7 +8,7 @@
 import type { Entity } from "cs2/utils";
 import {
   BUILD_ITEM_IDS, LIFT_TYPE_IDS, OPEN_STATE, GLADE_LEVEL_MAX, GLADE_LEVEL_MIN, LIFT_CLOSED_WHY, LIFT_FEED, LIFT_SERVICE, LIFT_STATE,QUICK_REJECT_BUCKETS, VARIETY_BAND, RUN_PROP_SPACING_OFF, RUN_SNOW_GAP, LIFT_STATUS, NEXT_STEP, PROBLEM, RESORT_STATUS, RUN_KIND, SEASON_HINT, LODGE_SEASON, SKI_DAY_LIMIT, SKI_DAY_STATE,
-  TICKET_GATE, TRAIL_KIND, TRIP_PLANNER_UNKNOWN, CONVERT_PHASE, entityId, sameEntity,
+  TICKET_GATE, TRAIL_KIND, TRIP_PLANNER_UNKNOWN, CONVERT_PHASE, DANGER_CAUSE, entityId, sameEntity,
 } from "../bindings";
 import type {
   BuildItem, BuildItemId, CityStats, ConvertState, LiftRow, LodgeSeatRow, ProblemRow, ResortLive, ResortRow, RunLive, RunRow, SkiDayArea, SkiDayState,
@@ -859,6 +859,7 @@ export function toolKeyHints(tool: DockTool | null, keys: KeyChords, opts: { lif
     case "trees": out = [k("", "LMB", "apply"), k(keys.gladeDensity, "", "density"), k(keys.gladeTarget, "", "target")]; break;
     case "planner": out = [k("", "LMB", "corner"), k(keys.build, "", "scan"), k("", "RMB", "back")]; break;
     case "signs": out = [k("", "LMB", "place"), k("", "RMB", "rotate"), k("Esc", "", "back")]; break;
+    case "vanilla": out = [k("Esc", "", "back")]; break;   // beside the line with the name and the price
     case "liftLine":
       out = opts.liftStep === "Edit" ? [k("", "LMB", "tower"), k("", "RMB", "towerOff"), k(keys.build, "", "build"), k("Esc", "", "back")]
         : [k("", "LMB", "station"), k("Esc", "", "back")];
@@ -1701,10 +1702,21 @@ export const PATROL_HUT_HA = 12;
 export const DANGER_WORDS: readonly ("dangerLow" | "dangerModerate" | "dangerConsiderable" | "dangerHigh" | "dangerExtreme")[] =
   ["dangerLow", "dangerModerate", "dangerConsiderable", "dangerHigh", "dangerExtreme"];
 
-/** The area's danger word index 0..4, or -1 = no Today row (switch off, nothing that can slide, before the first pass). */
+/** The area's danger word index 0..4, or -1 = no word (switch off, nothing that can slide, before the first pass). The Today row shows with
+ *  the Mountain hazards switch, a dash without a word. */
 export function dangerShown(l: { hazardsOn: boolean; dangerLevel: number } | null | undefined): number {
   return l && l.hazardsOn && l.dangerLevel >= 0 && l.dangerLevel < DANGER_WORDS.length ? l.dangerLevel : -1;
 }
+
+/** What the shown danger comes from (ResortLive.dangerCause), or "none": the word stands alone. */
+export function dangerCause(l: { hazardsOn: boolean; dangerLevel: number; dangerCause: number } | null | undefined): "snow" | "warm" | "none" {
+  if (!l || dangerShown(l) < 0) return "none";
+  return l.dangerCause === DANGER_CAUSE.NewSnow ? "snow" : l.dangerCause === DANGER_CAUSE.WarmSpell ? "warm" : "none";
+}
+
+/** How hard it snows now, by SNOW_NOW index (SnowReport.summitSnowNow / baseSnowNow): the HUB_LOC key names. */
+export const SNOW_NOW_WORDS: readonly ("snowNowNone" | "snowNowLight" | "snowNowSteady" | "snowNowHeavy")[] =
+  ["snowNowNone", "snowNowLight", "snowNowSteady", "snowNowHeavy"];
 
 /** The reason words beside a lift's Closing / Closed (LiftClosedWhy NoTrail, Destroyed, Debris, Opening, Storm): the HUB_LOC key names. */
 export const LIFT_WHY_WORDS: readonly ("liftWhyNoTrail" | "liftWhyDestroyed" | "liftWhyDebris" | "liftWhyOpening" | "liftWhyStorm")[] =
@@ -1799,9 +1811,11 @@ export function seatsLunchOff(rows: readonly LodgeSeatRow[] | null | undefined):
   return !!rows && rows.length > 0 && rows.every((r) => !!r && !r.lunchOn);
 }
 
-/** The Today card shows its Lunches row once a lunch was served today, or yesterday (so the day's tooltip can say it). */
-export function lunchesShown(a: SkiDayArea | null | undefined): boolean {
-  return !!a && (a.lunches > 0 || (!!a.yesterday && a.yesterday.known && a.yesterday.lunches > 0));
+/** The Today card shows its Lunches row while the area has a lodge and the Lunch break is on in Options: by what the resort has, never by
+ *  the day's count, so the row does not come and go. */
+export function lunchesShown(rows: readonly LodgeSeatRow[] | null | undefined, sign: Entity | null | undefined): boolean {
+  const mine = (rows ?? []).filter((r) => !!r && sameEntity(r.sign, sign));
+  return mine.length > 0 && !seatsLunchOff(mine);
 }
 
 /** The people inside who are not skiers at lunch (town visitors, skiers we do not hold). -1 = unknown. */

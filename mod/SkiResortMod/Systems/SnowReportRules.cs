@@ -1,19 +1,17 @@
 // The ski area snow report: the pure part. SkiSnowReportSystem reads the game and calls these.
-//   Snowfall comes from the climate, not from depth changes. The weather is a pure function of the date and repeats every game year
-//   (ClimateSystem.cs:607-654, 1.6.2f1), so the snowfall of any past hour at any elevation follows from that hour's climate sample. An hour
-//   snows at an elevation when RunSnowRules.MapAddHour holds (the map's add: precipitation at MapAddPrecipMin and the lapsed air at or under
-//   freezing, both measured with the bridge). It adds CmPerSnowHour, a flat amount whatever the precipitation (the snow map's as-fallen add, the snow the depth row
-//   settles). Melt and drift do not subtract: the report counts what fell, as a resort's does. The 24-hour row shows that snow settled (RunSnowRules.SettledNewSnowCm, the number the avalanche danger reads too), the season row
-//   as fallen. Nothing is saved: a load rebuilds every total from the date.
-//   Windows: the last 24 game hours (current hour included), and the season from the first hour of the snow season's first month
-//   (SeasonFirstMonthOf: the gun season's) up to now, wrapping over the year start. No "7 days": a game day advances the calendar by a
-//   month (12 days a year), so seven days outlast any winter.
-// Pure file (System, SkiDayRules, RunSnowRules, SnowGunPlumeRules). tests/ResortBatch links it (SnowReportTests).
+// Snowfall comes from the climate, not from depth changes: the weather is a function of the date, so a load rebuilds every total. An hour
+// that snows at an elevation (RunSnowRules.MapAddHour) adds the flat CmPerSnowHour. Melt and drift do not subtract.
+// The 24-hour row shows that snow settled (RunSnowRules.SettledNewSnowCm, the avalanche danger's number), the season row as fallen.
+// Pure file (System, SkiDayRules, RunSnowRules, SnowGunPlumeRules, StormRules). tests/ResortBatch links it (SnowReportTests).
+// Engine notes: EngineNotes/SkiSnowReportSystem.md
 
 using System;
 
 namespace SkiResortMod.Systems
 {
+    /// <summary>How hard it snows now. bindings.ts SNOW_NOW.</summary>
+    public enum SnowNow : sbyte { Unknown = -1, None = 0, Light = 1, Steady = 2, Heavy = 3 }
+
     public static class SnowReportRules
     {
         /// <summary>Snow added by one game hour that snows, in cm, at any precipitation: the snow map's as-fallen add
@@ -61,6 +59,21 @@ namespace SkiResortMod.Systems
         /// at the map's add threshold, air at or under the map's add cut), else 0. A light hour counts as much as a heavy one, as the map adds it.</summary>
         public static float HourSnowCm(float precipitation, float ambientC, float elevationM, float baseHeightM, float lapsePerM, float freezingC)
             => RunSnowRules.MapAddHour(precipitation, ambientC, elevationM, baseHeightM, lapsePerM, freezingC) ? CmPerSnowHour : 0f;
+
+        /// <summary>The climate's precipitation runs 0..1 (a looped curve clamped to it, ClimatePrefab.LoopCurve, 1.7.0f1). On the test
+        /// climates half of the snowing hours are under 0.2 and one in four is over 0.35, the least a storm hold needs.</summary>
+        public const float SteadyPrecip = 0.15f, HeavyPrecip = StormRules.MinPrecip;
+
+        /// <summary>How hard it snows now in air of <paramref name="localC"/>: None in rain, in air over freezing and under the map's add
+        /// threshold (the ground gains nothing). Unknown for a value that is not a number.</summary>
+        public static SnowNow SnowNowOf(float precipitation, float localC, float freezingC)
+        {
+            if (IsBad(precipitation) || IsBad(localC) || IsBad(freezingC))
+                return SnowNow.Unknown;
+            if (!RunSnowRules.MapAddHour(precipitation, localC, 0f, 0f, 0f, freezingC))
+                return SnowNow.None;
+            return precipitation >= HeavyPrecip ? SnowNow.Heavy : precipitation >= SteadyPrecip ? SnowNow.Steady : SnowNow.Light;
+        }
 
         /// <summary>The snowfall in cm over the <paramref name="hours"/> hours ending at <paramref name="hourKey"/> (included), wrapping over
         /// the year start. The arrays hold one climate sample per hour of the year (index = hour key). -1 when they are missing or short.</summary>

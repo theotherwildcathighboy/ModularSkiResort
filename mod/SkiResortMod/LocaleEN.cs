@@ -1472,6 +1472,11 @@ namespace SkiResortMod
                 { "SkiResort.Hub.LIFT_FMT[Sightseeing]", "{CAP} riders/h · sightseeing" },   // a tram open in summer
                 // The snow report.
                 { "SkiResort.Hub.SNOW_REPORT[Title]", "Snow report" },
+                { "SkiResort.Hub.SNOW_REPORT[Now]", "Snowfall now" },
+                { "SkiResort.Hub.SNOW_NOW[None]", "None" },
+                { "SkiResort.Hub.SNOW_NOW[Light]", "Light" },
+                { "SkiResort.Hub.SNOW_NOW[Steady]", "Steady" },
+                { "SkiResort.Hub.SNOW_NOW[Heavy]", "Heavy" },
                 { "SkiResort.Hub.SNOW_REPORT[Depth]", "Snow depth" },
                 { "SkiResort.Hub.SNOW_REPORT[New24]", "New snow, 24 hours" },
                 { "SkiResort.Hub.SNOW_REPORT[New24Tip]", "One game day stands for a whole month." },
@@ -2410,6 +2415,8 @@ namespace SkiResortMod
                 { "SkiResort.Hub.TODAY_FMT[AllOpenNoRiders]", "All open · {N} without riders" },   // every lift open, some get no skiers (LIFT_FEED NoWayIn / OnlyFromUnfed)
                 { "SkiResort.Hub.TODAY_FMT[OfTotal]", "{N} of {TOTAL}" },
                 // Groomed last night, of the trails the groomers can groom.
+                { "SkiResort.Hub.TODAY_FMT[DangerSnow]", "{WORD}: new snow" },
+                { "SkiResort.Hub.TODAY_FMT[DangerWarm]", "{WORD}: warm spell" },
                 { "SkiResort.Hub.TODAY_FMT[GroomedOf]", "{N} of {TOTAL} groomable trails" },
                 { "SkiResort.Hub.TODAY_FMT[Yesterday]", "Yesterday: {N}" },
                 { "SkiResort.Hub.TODAY_FMT[BusiestTip]", "{NAME}: {N} rides today." },

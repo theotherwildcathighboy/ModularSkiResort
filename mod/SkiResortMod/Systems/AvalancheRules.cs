@@ -14,6 +14,9 @@ namespace SkiResortMod.Systems
     /// <summary>The North American danger scale words (facts on a snow report, not how-to). The hub shows them.</summary>
     public enum DangerLevel : byte { Low = 0, Moderate = 1, Considerable = 2, High = 3, Extreme = 4 }
 
+    /// <summary>What makes the danger. bindings.ts DANGER_CAUSE.</summary>
+    public enum DangerCause : byte { None = 0, NewSnow = 1, WarmSpell = 2 }
+
     /// <summary>The saved part of one trail's hazard state (SkiTrailHazard's fields the rules read and write).</summary>
     public struct HazardState
     {
@@ -263,9 +266,21 @@ namespace SkiResortMod.Systems
         /// <summary>The hourly danger: H from the settled 24-hour new snow (cm) times the storm scale (load and warm terms).</summary>
         public static double DangerOf(float terrain, double newCm, int warmHours, double stormScale, int frequencyPct)
         {
-            double f = newCm * (stormScale > 0.0 && stormScale <= 1.0 ? stormScale : 1.0);
+            double f = Scaled(newCm, stormScale);
             return Danger(terrain, LoadTerm(f), WarmTerm(warmHours, f), frequencyPct);
         }
+
+        /// <summary>What makes the danger <paramref name="h"/> of <see cref="DangerOf"/>: the larger of its two terms (new snow when they are
+        /// equal). None at Low: the hub names no cause for it.</summary>
+        public static DangerCause CauseOf(double h, double newCm, int warmHours, double stormScale)
+        {
+            if (LevelOf(h) == DangerLevel.Low)
+                return DangerCause.None;
+            double f = Scaled(newCm, stormScale);
+            return WarmTerm(warmHours, f) > LoadTerm(f) ? DangerCause.WarmSpell : DangerCause.NewSnow;
+        }
+
+        private static double Scaled(double newCm, double stormScale) => newCm * (stormScale > 0.0 && stormScale <= 1.0 ? stormScale : 1.0);
 
         /// <summary>Signed frame compare: <paramref name="frame"/> lies after <paramref name="now"/>.</summary>
         public static bool FrameAfter(int frame, uint now) => frame != 0 && (int)((uint)frame - now) > 0;
