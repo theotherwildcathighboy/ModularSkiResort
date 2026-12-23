@@ -2,7 +2,8 @@
 //   TB-GN1..4   the network: trails that touch or cross are joined, others are not; ways over snow; the same network from any input order
 //   TB-GC1      one groomer near its trails grooms about 6 ha
 //   TB-GC2      a shuffled input gives the same shares, windows and tours
-//   TB-GC3      a shed moved farther away grooms less and never more; one more groomer never less
+//   TB-GC3      a shed moved farther away grooms less and never more (along snow, off snow, and on random hills while the served order
+//               stays); one more groomer never less
 //   TB-GC4      two sheds: together at least what each does alone; the far half is served from its own shed
 //   TB-GC5      no snow route: still groomed, at the fallback distance, and the stop says so
 //   TB-GC6      an over-full night: the served order is filled from the front, one trail in part, the same every night
@@ -226,7 +227,7 @@ namespace TrailBatch
                     order = q.Order;
                 }
             }
-            Check(up == 0 && turned <= steps / 200 && worst < 0.5f, "TB-GC3d",
+            Check(up == 0 && turned <= steps / 200 && worst < 1.5f, "TB-GC3d",
                 $"150 random hills, {steps} steps away: none grooms more in the same order, {turned} where the nearest-first order turned (at most {worst:F2} ha)");
         }
 
@@ -286,9 +287,13 @@ namespace TrailBatch
             GroomPlan p = GroomCapacityRules.Assign(net, sheds);
             var order = p.Order.Select(t => net.InputOf[t]).ToList();
             int full = order.TakeWhile(i => p.Share[i] == 1f).Count();
-            bool prefix = order.Skip(full + 1).All(i => p.Share[i] == 0f), bands = order.Zip(order.Skip(1), (a, b) => trails[a].Band <= trails[b].Band).All(x => x);
+            bool prefix = order.Skip(full + 1).All(i => p.Share[i] == 0f);
+            float[] way = GroomCapacityRules.WaysFrom(net, sheds[0].Door).ToTrail;
+            float nearest = order.Min(i => way[net.OfInput[i]]);
+            int Ring(int i) => (int)((way[net.OfInput[i]] - nearest) / GroomCapacityRules.RingM);
+            bool bands = order.Zip(order.Skip(1), (a, b) => Ring(a) < Ring(b) || (Ring(a) == Ring(b) && trails[a].Band <= trails[b].Band)).All(x => x);
             Check(prefix && bands && full > 0 && !p.Whole && p.Share[1000 - 975] == 0f, "TB-GC6a",
-                $"{p.DoneHa:F1} of {p.NeedHa:F1} ha: {full} trails in full, one at {p.Share[order[full]]:P0}, the rest wait, green before blue before black; the cat track asks for nothing");
+                $"{p.DoneHa:F1} of {p.NeedHa:F1} ha: {full} trails in full, one at {p.Share[order[full]]:P0}, the rest wait; near before far, in one ring green before blue before black; the cat track asks for nothing");
             int part = order.FindIndex(i => p.Share[i] > 0f && p.Share[i] < 1f);
             bool window = part < 0 || Near(p.ToM[order[part]] - p.FromM[order[part]], p.Share[order[part]] * TrailRules.LengthM(trails[order[part]].Shape), 0.5f);
             string k0 = TourKey(net, GroomCapacityRules.Tours(net, sheds, p, 0), i => i), k1 = TourKey(net, GroomCapacityRules.Tours(net, sheds, p, 1), i => i);

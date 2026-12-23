@@ -78,8 +78,11 @@ namespace SkiResortMod.Systems
 
         public const int MinGroomers = 1, MaxGroomers = 4;
 
-        /// <summary>The door joins every trail this near in a straight line (m).</summary>
-        public const float ShedLinkM = 150f;
+        /// <summary>The door joins every trail this near in a straight line (m): the snow of the base area around a shed.</summary>
+        public const float ShedLinkM = 250f;
+
+        /// <summary>Nearest first, in rings of this width from the nearest trail on (m): trails in one ring go by rating, the easier first.</summary>
+        public const float RingM = 250f;
 
         /// <summary>A trail without a snow route counts the straight line times this as its way.</summary>
         public const float NoRouteFactor = 2f;
@@ -180,26 +183,31 @@ namespace SkiResortMod.Systems
             public int[] Groomers;
         }
 
-        /// <summary>The order the trails are served in: nightly trails first, then green, blue, black, double black; inside a class the one
-        /// nearest to a shed first, then the network's own order (grade, area, start). Same facts, same order, also after a load.</summary>
+        /// <summary>The order the trails are served in: nightly trails first, then the nearest to a shed (over the snow, in rings of
+        /// RingM), then green, blue, black, double black, then the network's own order (grade, area, start). Far trails cost a machine most
+        /// of its night, so near trails first grooms the most. Same facts, same order, also after a load.</summary>
         private static int[] ServedOrder(GroomNetwork net, Crew crew)
         {
             int n = net.Order.Length;
             var far = new float[n];
             var rank = new int[n];
+            float nearest = float.PositiveInfinity;
             for (int k = 0; k < n; k++)
             {
                 rank[k] = k;
                 far[k] = float.PositiveInfinity;
                 foreach (Ways w in crew.Sheds)
                     far[k] = math.min(far[k], w.ToTrail[net.Order[k]]);
+                nearest = math.min(nearest, far[k]);
             }
+            for (int k = 0; k < n; k++)
+                far[k] = math.floor((far[k] - nearest) / RingM);   // no shed: NaN, all alike
             Array.Sort(rank, (a, b) =>
             {
                 GroomTrail p = net.Trails[net.Order[a]], q = net.Trails[net.Order[b]];
                 int c = p.IntervalDays.CompareTo(q.IntervalDays);
-                if (c == 0) c = p.Band.CompareTo(q.Band);
                 if (c == 0) c = far[a].CompareTo(far[b]);
+                if (c == 0) c = p.Band.CompareTo(q.Band);
                 return c != 0 ? c : a.CompareTo(b);
             });
             for (int k = 0; k < n; k++)
@@ -500,7 +508,8 @@ namespace SkiResortMod.Systems
 
         /// <summary>The trails the sheds get to. The served order (<see cref="ServedOrder"/>) is filled from the front as far as every
         /// night of the cycle can be finished; the last trail gets the part that fits, the rest gets nothing. So a trail's share is the same
-        /// on each of its nights. A shed moved farther away from every trail grooms less, one more groomer never less.</summary>
+        /// on each of its nights. One more groomer never grooms less. A shed farther from every trail never grooms more in the same served
+        /// order; where the nearest-first order turns on the way, a little more is possible (TB-GC3d).</summary>
         public static GroomPlan Assign(GroomNetwork net, IReadOnlyList<GroomShed> sheds)
         {
             Crew crew = CrewOf(net, sheds, out _);
