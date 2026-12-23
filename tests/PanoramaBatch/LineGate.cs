@@ -110,7 +110,7 @@ namespace PanoramaBatch
             Width = sw;
             var img = new float[3 * sw * sh];
             var mask = HFloats.New();
-            mask.Resize(sw * sh);
+            mask.Zero(sw * sh);
             float worstPct = 0f;
             string worstB = "none";
             int measured = 0;
@@ -314,7 +314,7 @@ namespace PanoramaBatch
             }
             var cb = new ColorBuf { A = img };
             var mask = HFloats.New();
-            mask.Resize(side * side);
+            mask.Zero(side * side);
             for (int pass = 0; pass < 4; pass++)   // casings, then green, blue, black
             {
                 int4 box = PanoramaRules.InkBoxEmpty;

@@ -55,6 +55,7 @@
     <Compile Include="AreaEditsGate.cs" />
     <Compile Include="BackgroundGate.cs" />
     <Compile Include="CrowdGate.cs" />
+    <Compile Include="CityGate.cs" />
     <Compile Include="PrintGate.cs" />
     <Compile Include="PartsPoster.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\PanoramaPlaces.cs" Link="PanoramaPlaces.cs" />

@@ -6,18 +6,41 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using SkiResortMod.Systems;
 using Unity.Mathematics;
 
 namespace PanoramaBatch
 {
-    /// <summary>A growable host buffer (the NativeList twin). High: the largest count it held since it was made or released (r9: the game
-    /// sizes a Resize exactly, so High is the game's allocation; PT-15). Release: the game gives the memory back; here the array becomes
-    /// empty, so a later read throws (a release table that frees too early fails the run).</summary>
-    internal sealed class Grow<T>
+    /// <summary>A growable host buffer (the NativeList twin). High: the largest count it held since it was made or released (the game sizes a
+    /// Resize exactly, so High is the game's allocation; PT-15). Release: a later read throws (a release table that frees too early fails the
+    /// run). The game's lists check nothing and grow over used memory, so this one is stricter: an index outside the count throws, and a
+    /// new element holds NaN / -1 until it is written, never a quiet zero or the value from before.</summary>
+    internal sealed class Grow<T> where T : struct
     {
         public T[] A = new T[16];
         public int N, High;
+
+        public T this[int i]
+        {
+            get => (uint)i < (uint)N ? A[i] : throw Outside(i);
+            set
+            {
+                if ((uint)i >= (uint)N)
+                    throw Outside(i);
+                A[i] = value;
+            }
+        }
+
+        private Exception Outside(int i) => new IndexOutOfRangeException($"index {i} of a list of {N} {typeof(T).Name}");
+
+        public void Resize(int n)
+        {
+            Ensure(n);
+            if (n > N)
+                MemoryMarshal.AsBytes(A.AsSpan(N, n - N)).Fill(0xFF);
+            N = n;
+        }
 
         public void Ensure(int n)
         {
@@ -39,8 +62,12 @@ namespace PanoramaBatch
     {
         public Grow<float> G;
         public static HFloats New() => new HFloats { G = new Grow<float>() };
-        public float Get(int i) => G.A[i];
-        public void Set(int i, float v) => G.A[i] = v;
+        public float Get(int i)
+        {
+            float v = G[i];
+            return BitConverter.SingleToInt32Bits(v) != -1 ? v : throw new InvalidOperationException($"element {i} of {G.N} is read before it is written");
+        }
+        public void Set(int i, float v) => G[i] = v;
         public int Count => G.N;
         public void Add(float v)
         {
@@ -48,21 +75,24 @@ namespace PanoramaBatch
             G.A[G.N++] = v;
         }
         public void Clear() => G.N = 0;
-        public void Resize(int n)
-        {
-            G.Ensure(n);
-            G.N = n;
-        }
+        public void Resize(int n) => G.Resize(n);
 
         public void Release() => G.Release();
+
+        /// <summary>n zeros (a line mask of this host: its strokes read before they write).</summary>
+        public void Zero(int n)
+        {
+            G.Resize(n);
+            Array.Clear(G.A, 0, n);
+        }
     }
 
     internal struct HItems<T> : PanoramaPasses.IItems<T> where T : struct
     {
         public Grow<T> G;
         public static HItems<T> New() => new HItems<T> { G = new Grow<T>() };
-        public T Get(int i) => G.A[i];
-        public void Set(int i, T v) => G.A[i] = v;
+        public T Get(int i) => G[i];
+        public void Set(int i, T v) => G[i] = v;
         public int Count => G.N;
         public void Add(T v)
         {
@@ -70,11 +100,7 @@ namespace PanoramaBatch
             G.A[G.N++] = v;
         }
         public void Clear() => G.N = 0;
-        public void Resize(int n)
-        {
-            G.Ensure(n);
-            G.N = n;
-        }
+        public void Resize(int n) => G.Resize(n);
 
         public void Release() => G.Release();
     }
@@ -82,14 +108,10 @@ namespace PanoramaBatch
     internal struct HColors : PanoramaPasses.IColors
     {
         public Grow<float3> G;
-        public float3 Get(int i) => G.A[i];
-        public void Set(int i, float3 c) => G.A[i] = c;
+        public float3 Get(int i) => G[i];
+        public void Set(int i, float3 c) => G[i] = c;
         public int Count => G.N;
-        public void Resize(int n)
-        {
-            G.Ensure(n);
-            G.N = n;
-        }
+        public void Resize(int n) => G.Resize(n);
 
         public void Release() => G.Release();
     }
