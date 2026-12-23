@@ -1310,6 +1310,8 @@ namespace PanoramaBatch
             var ct = new FloatBuf { A = r.CTab };
             float dMax = v.DMin + (v.TableCount - 1) * PanoramaRules.TableStepM;
             // the sky: zenith at the top, pale at the far horizon line (the flat ground at the table end: it converges)
+            Field field = p.F;
+            FloatBuf wx = new FloatBuf { A = r.Wx }, wz = new FloatBuf { A = r.Wz }, wh = new FloatBuf { A = r.Wh }, depth = new FloatBuf { A = r.Depth };
             float horizon = math.clamp(v.RowBase - PanoramaRules.UpOf(ref ft, ref ct, v, dMax, v.HRef) * v.Scale, 0.15f * h, h);
             float range = p.HHi - p.HLo;
             // the skyline per column (the first ground row), smoothed: clouds and the warm band sit just above it
@@ -1421,9 +1423,7 @@ namespace PanoramaBatch
                         StandShadow = standShadow,
                         Sparse = sparse,
                         Fine = PanoramaRules.Noise(x / 4f, z / 7f, 4u),
-                        Crag = PanoramaRules.Noise(x / 34f, z / 34f, 6u) * 0.7f + PanoramaRules.Noise(x / 11f, z / 11f, 7u) * 0.3f,
-                        Rib = L.SlopeDeg < PanoramaRules.RockFromDeg - 6f ? default : math.lerp(PanoramaRules.CragRib(u, vv, math.dot(toSun, new float2(fall.y, -fall.x))),
-                            PanoramaRules.CragRib(u1, v1, math.dot(toSun, new float2(fall.y, -fall.x))), fw),
+                        Rock = PanoramaRocks.At(ref field, ref depth, ref wx, ref wz, ref wh, i, v, L, toSun, math.max(far, water)),
                         Water = water,
                         WaterOpen = water > 0f ? PanoramaRules.WaterOpenShare(wat) : 0f,
                         WaterDeep = water > 0f ? PanoramaRules.WaterDeepShare(wat.x) : 0f,

@@ -287,6 +287,7 @@ namespace PanoramaBatch
                 CityGate.ReachTable(sceneDir, Array.IndexOf(args, "--old-runs") >= 0, Info);
                 return 0;
             }
+            RockGate.Run(sceneDir, Check, Info);                     // PB-rock: smooth edges on the steep faces
             CityGate.Run(sceneDir, Check, Info);                     // PB-city: more buildings than any test scene has
             if (Array.IndexOf(args, "--city-only") >= 0)
             {
@@ -597,7 +598,7 @@ namespace PanoramaBatch
             Check(Luma(refl) > Luma(core) + 20f && refl.z > refl.x, W, $"reflected light lifts the shadow but keeps it cool ({refl})");
             float flatL = Luma(PanoramaRules.SnowColor(PanoramaRules.Wash(PanoramaRules.ToneFlat), 0.5f));
             Check(flatL > 215f && flatL < 238f, W, $"flat open snow is a toned white, not paper ({flatL:F0})");
-            var open = new PanoramaRules.Surface { Tone = PanoramaRules.ToneFlat, Lit = 1f, Open = 1f, Bounce = 0.5f, Brush = 0.5f, Streak = 0.5f, Fine = 0.5f, Crag = 0f, PxPerM = 0.6f };
+            var open = new PanoramaRules.Surface { Tone = PanoramaRules.ToneFlat, Lit = 1f, Open = 1f, Bounce = 0.5f, Brush = 0.5f, Streak = 0.5f, Fine = 0.5f, PxPerM = 0.6f };
             var groomed = open;
             groomed.Groomed = 1f;
             float gOpen = Luma(PanoramaRules.GroundColor(open)), gGroomed = Luma(PanoramaRules.GroundColor(groomed));
@@ -1009,7 +1010,7 @@ namespace PanoramaBatch
                 {
                     int i = (y + k) * w + c;
                     lit &= r.SunPx[i] >= 0.45f;
-                    open &= p.ForestAt(r.Wx[i], r.Wz[i]) < 0.3f;
+                    open &= p.ForestAt(r.Wx[i], r.Wz[i]) < 0.3f && r.SlopePx[i] < PanoramaRocks.FromDeg;   // snow, not rock
                     below += GLuma(r.Ground, i);
                     above += GLuma(r.Ground, (y - 2 - k) * w + c);
                 }
@@ -1069,13 +1070,13 @@ namespace PanoramaBatch
             float woodShare = wooded > 0 ? dark / (float)wooded : 1f;
             Info($"LG-5 {v.Width}x{v.Height} wooded trail edges painted dark: {woodShare * 100f:F0} % of {wooded:N0} edge samples");
             // LG-6: no brown ground (brown reads "no snow"): resort ground on the painted ground before strokes, red over blue by more
-            // than 20 at luma 60..215, outside rock (slope under RockFromDeg - 4). P0e moved the threshold from 6 to 20 for a warm-gray
+            // than 20 at luma 60..215, outside rock (slope under PanoramaRocks.FromDeg). P0e moved the threshold from 6 to 20 for a warm-gray
             // stand wash; P0f made the wash cool (LG-7), the threshold stays; the P0b twig floor (162/140/130, 32) still counts.
             int warm = 0, gnd = 0;
             for (int i = 0; i < n; i++)
             {
                 float d = r.Depth[i];
-                if (PanoramaRules.IsSky(d) || d > beyond || r.SlopePx[i] >= PanoramaRules.RockFromDeg - 4f)
+                if (PanoramaRules.IsSky(d) || d > beyond || r.SlopePx[i] >= PanoramaRocks.FromDeg)
                     continue;
                 gnd++;
                 float rr = r.Ground[3 * i], bb = r.Ground[3 * i + 2], l = GLuma(r.Ground, i);
@@ -1091,7 +1092,7 @@ namespace PanoramaBatch
             for (int i = 0; i < n; i++)
             {
                 float d = r.Depth[i];
-                if (PanoramaRules.IsSky(d) || d > v.DB || r.GPx[i] > 0.05f || r.SlopePx[i] >= PanoramaRules.RockFromDeg - 4f)
+                if (PanoramaRules.IsSky(d) || d > v.DB || r.GPx[i] > 0.05f || r.SlopePx[i] >= PanoramaRocks.FromDeg)
                     continue;
                 float x = r.Wx[i], z = r.Wz[i];
                 if (p.StandAt(x, z) < PanoramaRules.StandWashFrom + 0.15f || p.CoverAt(x, z) >= PanoramaRules.MassEdgeLo - 0.1f)

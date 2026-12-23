@@ -80,7 +80,10 @@ namespace PanoramaBatch
             // 2.5 heights long together and about 3 px wide with their soft edges.
             float tall = PanoramaShapes.TurbineM * PanoramaRules.HeightShareOfScale * v1.V.Scale, room = 6f * math.max(0.5f * tall * tall, 7.5f * tall);
             info($"{W} six turbines change {few} px (at most {room:0}); taken for houses they change {many} px");
-            check(few > 30 && few <= room && few * 5 < many, W, $"turbines are small slim shapes beside the houses ({few} px, at most {room:0})");
+            if (tall < 0.9f * PanoramaShapes.TurbineReadsPx)
+                check(few == 0, W, $"a turbine too short to read ({tall:F0} px) is left out ({few} px changed)");
+            else
+                check(few > 30 && few <= room && few * 5 < many, W, $"turbines are small slim shapes beside the houses ({few} px, at most {room:0})");
             check(many > room, W, $"the size check catches a turbine painted as a house ({many} px)");
             Prepared prep = Prepared.Of(right);
             int diff = Parity.Compare(prep, right, v.AzDeg, 320, 320, out int maxDiff, out string where);

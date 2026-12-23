@@ -69,8 +69,10 @@
     <Compile Include="..\..\mod\SkiResortMod\Systems\PanoramaRoads.cs" Link="PanoramaRoads.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\PanoramaRules.cs" Link="PanoramaRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\PanoramaShapes.cs" Link="PanoramaShapes.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\PanoramaRocks.cs" Link="PanoramaRocks.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\PanoramaReach.cs" Link="PanoramaReach.cs" />
     <Compile Include="ShapeGate.cs" />
+    <Compile Include="RockGate.cs" />
     <!-- the framing: the squeeze of far ground, the front drop, the view score -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\PanoramaFraming.cs" Link="PanoramaFraming.cs" />
     <!-- the split of a ski area into parts with a picture of their own -->
