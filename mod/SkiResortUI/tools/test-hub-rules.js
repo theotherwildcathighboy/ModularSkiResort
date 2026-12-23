@@ -2398,18 +2398,18 @@ function run(srcDir) {
       [words(R.toolKeyHints("trail", K)), words(R.toolKeyHints("bowl", K)), words(R.toolKeyHints("park", K, { parkPicking: true })), words(R.toolKeyHints("park", K))],
       [["LMB draw", "Ctrl wheel width", "RMB stepBack", "Ctrl+Z undo"], ["LMB paint", "Shift LMB cut", "Ctrl wheel size", "Ctrl+Z undo"], ["LMB trail"],
         ["1-8 feature", "LMB place", "RMB remove", "Ctrl+Z undo"]]);
-    eq("T246.17 key hints: cat track (the trail tool's), trees, planner, lift (stations / towers), vanilla and none",
+    eq("T246.17 key hints: cat track (the trail tool's), trees, planner, lift (stations / towers), a vanilla tool's one Esc hint, and none",
       [words(R.toolKeyHints("catTrack", K)), words(R.toolKeyHints("trees", K)), words(R.toolKeyHints("planner", K)),
-        words(R.toolKeyHints("liftLine", K, { liftStep: "PickTop" })), words(R.toolKeyHints("liftLine", K, { liftStep: "Edit" })), R.toolKeyHints("vanilla", K), R.toolKeyHints(null, K)],
+        words(R.toolKeyHints("liftLine", K, { liftStep: "PickTop" })), words(R.toolKeyHints("liftLine", K, { liftStep: "Edit" })), words(R.toolKeyHints("vanilla", K)), R.toolKeyHints(null, K)],
       [["LMB draw", "Ctrl wheel width", "RMB stepBack", "Ctrl+Z undo"], ["LMB apply", "Ctrl+Shift+N density", "Ctrl+Shift+M target"],
-        ["LMB corner", "Enter scan", "RMB back"], ["LMB station", "Esc back"], ["LMB tower", "RMB towerOff", "Enter build", "Esc back"], [], []]);
+        ["LMB corner", "Enter scan", "RMB back"], ["LMB station", "Esc back"], ["LMB tower", "RMB towerOff", "Enter build", "Esc back"], ["Esc back"], []]);
     eq("T246.17b key hints: signs place / rotate / back", words(R.toolKeyHints("signs", K)), ["LMB place", "RMB rotate", "Esc back"]);
     const UNBOUND = { build: "", gladeDensity: "", gladeTarget: "" };
     eq("T246.18 key hints: an unbound action has no hint (never a default)", [words(R.toolKeyHints("trees", UNBOUND)), words(R.toolKeyHints("planner", UNBOUND)),
       R.KEY_HINTS_MAX], [["LMB apply"], ["LMB corner", "RMB back"], 4]);
     // every hint word has its hubText entry (one word after its key cap)
     const allWords = new Set();
-    for (const tool of ["trail", "bowl", "park", "catTrack", "trees", "planner", "liftLine", "signs"]) for (const o of [{}, { parkPicking: true }, { liftStep: "Edit" }])
+    for (const tool of ["trail", "bowl", "park", "catTrack", "trees", "planner", "liftLine", "signs", "vanilla"]) for (const o of [{}, { parkPicking: true }, { liftStep: "Edit" }])
       for (const h of R.toolKeyHints(tool, K, o)) allWords.add(h.word);
     const kwSrc = fs.readFileSync(path.join(srcDir, "hub", "hubText.ts"), "utf8");
     eq("T246.19 every key hint word is a KEY_WORD entry", [...allWords].filter((w) => !kwSrc.includes(`  ${w}: ["SkiResort.Hub.KEY_WORD[`)), []);
@@ -2421,6 +2421,9 @@ function run(srcDir) {
       [/\{c\.label !== "" && <div className=\{styles\.dockLabel\}>\{c\.label\}<\/div>\}\s*<div className=\{cx\(styles\.dockControl, c\.fact && styles\.dockControlFact\)\}>\{c\.control\}<\/div>/.test(dockSrc),
         /\{layout\.fold && ri === last && \(/.test(dockSrc), /useValue\(/.test(dockSrc), /Ctrl\+Shift/.test(dockSrc + stripSrc),
         stripSrc.includes("toolKeyHints(tool, d.keys,")], [true, true, false, false, true]);
+    eq("T246.21 a vanilla tool keeps its line with name and price, and its key hint stands beside it (never in its place)",
+      [/const OUR_TOOLS[^;]*"vanilla"/.test(stripSrc), stripSrc.includes("lineCls = styles.buildLineName; sideHints = backHint;"),
+        stripSrc.includes("{sideHints.length > 0 && <KeyHintsView hints={sideHints} side t={t} />}")], [false, true, true]);
   }
 
   // T240: the Money view's price stepper (C# SkiMoneyRules.SnapTicketPrice mirrors snapTicketPrice: MoneyBatch has the same rows)
@@ -3259,10 +3262,10 @@ function run(srcDir) {
       [R.seatsLunchOff([row({ lunchOn: false }), row({ lunchOn: false })]), R.seatsLunchOff([row({ lunchOn: false }), row({})]), R.seatsLunchOff([row({})]), R.seatsLunchOff([]),
         R.seatsLunchOff(null)],
       [true, false, false, false, false]);
-    eq("T-seats.7d the Today card's Lunches row shows once a lunch was served today or yesterday (T351b)",
-      [R.lunchesShown({ lunches: 3, yesterday: { known: false, lunches: 0 } }), R.lunchesShown({ lunches: 0, yesterday: { known: true, lunches: 40 } }),
-        R.lunchesShown({ lunches: 0, yesterday: { known: false, lunches: 40 } }), R.lunchesShown({ lunches: 0, yesterday: { known: true, lunches: 0 } }), R.lunchesShown(null)],
-      [true, true, false, false, false]);
+    eq("T-seats.7d the Today card's Lunches row shows while the area has a lodge and the Lunch break is on, whatever the day's count",
+      [R.lunchesShown([row({ sign: E(1), lunches: 0 })], E(1)), R.lunchesShown([row({ sign: E(1), lunches: 9 })], E(2)), R.lunchesShown([row({ sign: E(1), lunchOn: false, lunches: 5 })], E(1)),
+        R.lunchesShown([], E(1)), R.lunchesShown(null, E(1))],
+      [true, false, false, false, false]);
     eq("T-seats.7e the link reach in the tooltip copies C# SkiLunchRules.LinkM",
       [R.LUNCH_LINK_M, new RegExp("LinkM = " + R.LUNCH_LINK_M + "f;").test(fs.readFileSync(path.join(csDir, "Systems", "SkiLunchRules.cs"), "utf8"))], [200, true]);
     // 1.1 T354c (contract 88): the mountain hazards in the hub. The copies of C# numbers, the row rules and the harness data.
@@ -3276,6 +3279,20 @@ function run(srcDir) {
           R.dangerShown({ hazardsOn: true, dangerLevel: 5 }), R.patrolShown({ hazardsOn: true, patrolCoveragePct: 100 }), R.patrolShown({ hazardsOn: true, patrolCoveragePct: -1 }),
           R.patrolShown({ hazardsOn: false, patrolCoveragePct: 50 })],
         [-1, -1, -1, 4, -1, 100, -1, -1]);
+      const cause = (o) => R.dangerCause(Object.assign({ hazardsOn: true, dangerLevel: 2, dangerCause: 1 }, o));
+      const av = fs.readFileSync(path.join(csDir, "Systems", "AvalancheRules.cs"), "utf8"), sr = fs.readFileSync(path.join(csDir, "Systems", "SnowReportRules.cs"), "utf8");
+      eq("T-haz.2b the danger's cause: new snow, a warm spell, none; none without a danger word; the numbers are C#'s",
+        [cause({}), cause({ dangerCause: 2 }), cause({ dangerCause: 0 }), cause({ hazardsOn: false }), cause({ dangerLevel: -1 }), R.dangerCause(null),
+          /enum DangerCause : byte \{ None = 0, NewSnow = 1, WarmSpell = 2 \}/.test(av), BIND.DANGER_CAUSE],
+        ["snow", "warm", "none", "none", "none", "none", true, { None: 0, NewSnow: 1, WarmSpell: 2 }]);
+      eq("T-haz.2c the snowfall words in the order of C#'s SnowNow; every report of the harness has a value for each end",
+        [R.SNOW_NOW_WORDS, /enum SnowNow : sbyte \{ Unknown = -1, None = 0, Light = 1, Steady = 2, Heavy = 3 \}/.test(sr), BIND.SNOW_NOW,
+          Object.values(harnessWin.SkiScenarios).flatMap((x) => x.resortLive || []).filter((l) => l.snowReport.known).every((l) => R.SNOW_NOW_WORDS[l.snowReport.baseSnowNow] && R.SNOW_NOW_WORDS[l.snowReport.summitSnowNow])],
+        [["snowNowNone", "snowNowLight", "snowNowSteady", "snowNowHeavy"], true, { None: 0, Light: 1, Steady: 2, Heavy: 3 }, true]);
+      const today = read(path.join("hub", "TodayCard.tsx"));
+      eq("T-haz.2d the Today card's rows go by what the resort has (a school, a lodge, the hazards switch) and the season, not by the day's count",
+        [today.includes("{school && ("), today.includes("{lunches && ("), today.includes("{!!l && l.hazardsOn && ("), today.includes("{!reportShown && !summer && <InfoLine"),
+          /lessonsShown/.test(today)], [true, true, true, true, false]);
       eq("T-haz.3 the two problem codes are band rows that open the Trails view",
         [R.problemVariant({ code: BIND.PROBLEM.HazardClosed }), R.problemVariant({ code: BIND.PROBLEM.HazardDebris }),
           R.problemClick({ code: BIND.PROBLEM.HazardClosed }), R.problemClick({ code: BIND.PROBLEM.HazardDebris })],
@@ -3509,9 +3526,9 @@ function run(srcDir) {
       [seatsTsx.includes("seatBarParts(r.inside, r.seats)"), seatsTsx.includes("HUB_FMT.seatsOf"), /opacity/.test(seatsTsx), bldTsx.includes("hubTriggers.focusBuilding(r.building)")],
       [true, true, false, true]);
     const seatsCs = fs.readFileSync(path.join(csDir, "Systems", "SeatRules.cs"), "utf8");
-    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88; r15 hazfix: 89; T355c: 90; T352f: 91; r23 hub: 92; r25 hubbuild: 93; r29 objectactions: 94; r30 buildings: 95; r65 liftfeed: 96; r70 fixes: 97; r112 picking: 98; r113 drawconfirm: 99; r114 signs: 100; r143 people in line: 101; r152 season hold: 102; r154 lodge season: 103; r206 loose ends: 104; r228 park wait: 105; r229 night hours: 106; r247 cat track mode: 107; r254 open season + r257 lodge jobs + r255 trail tool checks: 108; r264 base areas: 109; r268 connect refused: 110; trail map areas: 111; r277 grooming sheds and pump houses: 113; r279 sunset: 114; r286 grooming demand: 115)",
+    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88; r15 hazfix: 89; T355c: 90; T352f: 91; r23 hub: 92; r25 hubbuild: 93; r29 objectactions: 94; r30 buildings: 95; r65 liftfeed: 96; r70 fixes: 97; r112 picking: 98; r113 drawconfirm: 99; r114 signs: 100; r143 people in line: 101; r152 season hold: 102; r154 lodge season: 103; r206 loose ends: 104; r228 park wait: 105; r229 night hours: 106; r247 cat track mode: 107; r254 open season + r257 lodge jobs + r255 trail tool checks: 108; r264 base areas: 109; r268 connect refused: 110; trail map areas: 111; r277 grooming sheds and pump houses: 113; r279 sunset: 114; r286 grooming demand: 115; r293 snowfall now and danger cause: 116)",
       [/MonthFrames = 262144\.0/.test(seatsCs), BIND.HUB_CONTRACT, new RegExp("HubContract = " + BIND.HUB_CONTRACT + ";").test(fs.readFileSync(path.join(csDir, "Systems", "SkiResortHubUISystem.cs"), "utf8"))],
-      [true, 115, true]);
+      [true, 116, true]);
     // 1.1 T351b: the harness scenarios of the lunch break: a roadless linked row, a roadless unlinked row, the break off (header tip), the Today row
     const lunchSc = (n) => sc["Ash Flat (runs, lifts, problems), " + n];
     eq("T-seats.15 harness (T351b): roadless linked and roadless unlinked rows exist in the scenarios; the lunch off scenario turns every row off and has no lunches",
@@ -3519,10 +3536,11 @@ function run(srcDir) {
         R.seatsLunchOff(lunchSc("lodge seats lunch off").lodgeSeats), lunchSc("lodge seats lunch off").lodgeSeats.every((r) => r.lunches === 0),
         base.lodgeSeats.some((r) => !r.road && r.lunchLink) && base.lodgeSeats.some((r) => !r.road && !r.lunchLink)],
       [true, true, true, true, true]);
-    eq("T-seats.16 harness (T351b): the Today row appears with lunches, with the long lodge name, and not before the first lunch",
-      [R.lunchesShown(base.skiDay.areas[0]), R.lunchesShown(lunchSc("today lunches long name").skiDay.areas[0]), R.lunchesShown(lunchSc("today no lunches yet").skiDay.areas[0]),
+    const lunchRow = (s) => R.lunchesShown(s.lodgeSeats, s.skiDay.areas[0].sign);
+    eq("T-seats.16 harness: the Today row shows with lunches, with the long lodge name, and before the first lunch; not with the break off",
+      [lunchRow(base), lunchRow(lunchSc("today lunches long name")), lunchRow(lunchSc("today no lunches yet")), lunchRow(lunchSc("lodge seats lunch off")),
         lunchSc("today lunches long name").lodgeSeats.some((r) => r.lodge.index === lunchSc("today lunches long name").skiDay.areas[0].busiestLodge.index)],
-      [true, true, false, true]);
+      [true, true, true, false, true]);
   }
 
   // T-r29 (r29 objectactions, contract 94, DECISIONS 821): the lift's Edit and the trail's Closed. Edit opens THE lift tool through editLift and
@@ -3947,6 +3965,10 @@ function run(srcDir) {
         [Object.keys(W).map((k) => BR.orderWord({ gunWhy: W[k] })), BR.orderWord(undefined), BR.ORDER_WORDS],
         [["off", "making", "done", "warm", "off", "off", "warm", "waiting", "off", "off"], "off", ["making", "waiting", "done", "warm", "off"]]);
       const area = (o) => Object.assign({ sign: s1, pumpHouses: 1, pumpHousesOff: 0, order: [E(1), E(2)] }, o);
+      const ready = (o) => BR.operationsReady(Object.assign({ sheds: 0, shedsOff: 0, pumpHouses: 0, pumpHousesOff: 0 }, o));
+      eq("TB.15b the season's notice leaves an area with a shed and a pump house (on or off), not one that misses either",
+        [ready({ sheds: 1, pumpHouses: 1 }), ready({ shedsOff: 1, pumpHousesOff: 1 }), ready({ sheds: 2 }), ready({ pumpHouses: 1 }), BR.operationsReady(null),
+          read(path.join("hub", "HubPanel.tsx")).includes("!operationsReady(operationsAreaOf(operations, shownSign))")], [true, true, false, false, false, true]);
       eq("TB.16 the snowmaking order shows with a pump house (on or off) and two or more trails with snow guns; operationsAreaOf finds the sign's area",
         [BR.snowOrderShown(area({})), BR.snowOrderShown(area({ pumpHouses: 0, pumpHousesOff: 1 })), BR.snowOrderShown(area({ pumpHouses: 0 })), BR.snowOrderShown(area({ order: [E(1)] })), BR.snowOrderShown(null),
           BR.operationsAreaOf({ areas: [area({ sign: s2 }), area({})] }, s1) !== null, BR.operationsAreaOf({ areas: [area({ sign: s2 })] }, s1), BR.operationsAreaOf(null, s1)],

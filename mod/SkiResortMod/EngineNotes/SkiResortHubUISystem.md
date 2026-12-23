@@ -581,6 +581,10 @@ Appended fields and bindings by contract:
   The census lot groups of 10 or more spaces are places too. So are the vanilla hotels, clinics, restrooms and stops of the places scan.
   The map signature now holds the grading scheme and the unit setting. A switch with the map open rebuilds the map. Every path
   writes every field.
+- 116 (snowfall now, danger cause): `SnowReport` appends `baseSnowNow` and `summitSnowNow` (`SnowNow`): -1 unknown, 0 none, 1 light,
+  2 steady, 3 heavy. `ResortLive` has `dangerCause` after `dangerLevel` (`DangerCause`): 0 none, 1 new snow, 2 warm spell. It is the
+  larger danger term of the trail that sets the level. Every path writes every field. Rules: `SnowReportRules.SnowNowOf` and
+  `AvalancheRules.CauseOf`.
 - 115 (grooming demand): each area of `operations` appends two fields. `guestLossPct` is what missed grooming costs in guests now, in
   percent (0 = none, or not judged). `costing` has the open trails it comes from, the dearest first. A building that the resort closed off-season has the state
   Closed, not Off. Every path writes both fields. Rules: `GroomDemandRules`.

@@ -405,6 +405,12 @@ namespace ResortBatch
                   Near(AvalancheRules.DangerOf(1f, 260.0, 8, 0.0, 100), 1.0, 1e-9) && Near(AvalancheRules.DangerOf(1f, 260.0, 8, double.NaN, 100), 1.0, 1e-9),
                   "AV-13", "scale 1 / 0 / NaN does not read as 1");
             Check(Near(AvalancheRules.DangerOf(1f, 100.0, 8, 0.5, 100), 0.0, 1e-9), "AV-13", "100 cm at scale 0.5 (50: under the 60 cm start) != 0");
+            // the cause: the larger of the two terms; new snow when they are equal; none at Low; the storm scale counts
+            DangerCause C(double cm, int warm, double scale) => AvalancheRules.CauseOf(AvalancheRules.DangerOf(1f, cm, warm, scale, 200), cm, warm, scale);
+            Check(C(70.0, 8, 1.0) == DangerCause.WarmSpell && C(140.0, 8, 0.5) == DangerCause.WarmSpell, "AV-13", "70 cm with 8 warm hours (load 0.05, warm 0.15) is no warm spell");
+            Check(C(160.0, 8, 1.0) == DangerCause.NewSnow && C(200.0, 0, 1.0) == DangerCause.NewSnow && C(90.0, 8, 1.0) == DangerCause.NewSnow, "AV-13",
+                  "160 cm warm, 200 cm cold, or equal terms (90 cm) is not new snow");
+            Check(C(0.0, 8, 1.0) == DangerCause.None && C(70.0, 0, 1.0) == DangerCause.None, "AV-13", "a Low danger names a cause");
             // one new-snow number: the danger's weather read and the snow report's 24-hour row agree to the rounding for every hour of a year
             string path = Path.Combine(ClimateDir, "CorwenMeasuredClimate.csv");
             if (!Check(File.Exists(path), "AV-13", "fixture missing: " + path))

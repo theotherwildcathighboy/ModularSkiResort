@@ -29,6 +29,11 @@ export const HUB_LOC = {
   busCardOff: ["SkiResort.Hub.BUS_CARD[Off]", "Not running"],
   /* the snow report (the Welcome Sign card, the status tooltip) */
   snowReportTitle: ["SkiResort.Hub.SNOW_REPORT[Title]", "Snow report"],
+  snowReportNow: ["SkiResort.Hub.SNOW_REPORT[Now]", "Snowfall now"],
+  snowNowNone: ["SkiResort.Hub.SNOW_NOW[None]", "None"],
+  snowNowLight: ["SkiResort.Hub.SNOW_NOW[Light]", "Light"],
+  snowNowSteady: ["SkiResort.Hub.SNOW_NOW[Steady]", "Steady"],
+  snowNowHeavy: ["SkiResort.Hub.SNOW_NOW[Heavy]", "Heavy"],
   snowReportDepth: ["SkiResort.Hub.SNOW_REPORT[Depth]", "Snow depth"],
   snowReportNew24: ["SkiResort.Hub.SNOW_REPORT[New24]", "New snow, 24 hours"],
   snowReportNew24Tip: ["SkiResort.Hub.SNOW_REPORT[New24Tip]", "One game day stands for a whole month."],
@@ -1680,6 +1685,8 @@ export const HUB_FMT = {
   todayAllOpenNoRiders: ["SkiResort.Hub.TODAY_FMT[AllOpenNoRiders]", "All open · {N} without riders"],
   todayOfTotal: ["SkiResort.Hub.TODAY_FMT[OfTotal]", "{N} of {TOTAL}"],
   /* Groomed last night, of the trails the groomers can groom */
+  todayDangerSnow: ["SkiResort.Hub.TODAY_FMT[DangerSnow]", "{WORD}: new snow"],
+  todayDangerWarm: ["SkiResort.Hub.TODAY_FMT[DangerWarm]", "{WORD}: warm spell"],
   todayGroomedOf: ["SkiResort.Hub.TODAY_FMT[GroomedOf]", "{N} of {TOTAL} groomable trails"],
   todayYesterday: ["SkiResort.Hub.TODAY_FMT[Yesterday]", "Yesterday: {N}"],
   todayBusiestTip: ["SkiResort.Hub.TODAY_FMT[BusiestTip]", "{NAME}: {N} rides today."],

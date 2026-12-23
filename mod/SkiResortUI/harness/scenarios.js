@@ -94,7 +94,7 @@
   // The receipt numbers are self-consistent (SkiResortScore.cs:468, 495): S = (4.55 + 21 + 12) x 1.15 x 1.2 = 51.82,
   // terrain = 4 x sqrt(S) = 28.8, full = 18 + 28.8 = 47, attraction = 46.8 x 0.94 = 44. city.month 1 = February.
   const snowReport = { known: true, baseM: 1220, summitM: 1980, tempKnown: true, baseTempC: -1.4, summitTempC: -9.0, baseDepthCm: 85, summitDepthCm: 162,
-    baseNew24Cm: 4, summitNew24Cm: 21, baseSeasonCm: 212, summitSeasonCm: 544, seasonFirstMonth: 10 };
+    baseNew24Cm: 4, summitNew24Cm: 21, baseSeasonCm: 212, summitSeasonCm: 544, seasonFirstMonth: 10, baseSnowNow: 1, summitSnowNow: 2 };
   const live = {
     sign: SIGN, status: 3, runsOpen: 4, runsPartly: 1, snowEstimated: false, snowPct: 88, snowDepthCm: 64, seasonHint: 1, topTempKnown: true, topTempC: -6,
     attraction: 44, attractionFull: 47, attractionHeld: false, lodgesActive: 2, summer: false, lodgePart: 18, terrain: 28.8, runsValue: 4.55, runsValueFull: 5.5, openSharePct: 83,
@@ -132,7 +132,7 @@
     // the receipt's sum before the root: 4 x sqrt(51.82) = 28.8 (the terrain above).
     signPanel: { efficiencyPct: 81, jobs: 20, filled: 14, eduJobs: [4, 8, 6, 2, 0], eduFilled: [4, 6, 3, 1, 0], upkeepMonth: 2400, wagesMonth: 11200,
       factors: [{ factor: "Staffing", pct: -12, result: 88 }, { factor: "ElectricitySupply", pct: -7, result: 81 }] },
-    terrainSum: 51.82, hazardsOn: false, dangerLevel: -1, patrolCoveragePct: -1,
+    terrainSum: 51.82, hazardsOn: false, dangerLevel: -1, dangerCause: 0, patrolCoveragePct: -1,
     // Contract 89 (r15): closures in the Trails and Lifts tiles. Lift 2 has no power, so it takes no riders (the tile reads 1 / 3)
     // and adds no capacity (C# HubRules.LiftCapacityShown / LiftCapacityNow): the area's 2,400/h is Meadow Quad's alone
     runsClosed: 0, liftsClosed: 1,
@@ -486,7 +486,7 @@
   // contract 113: grooming sheds and pump houses. No area has one in the base; the "shed and pump house" scenarios below do.
   const operations = { needed: true, notice: false, startMonth: 9, open: true, gunSeason: true, groomerBuy: 45000, groomerSell: 22500, groomerUpkeep: 750,
     pumpBuy: 40000, pumpSell: 20000, pumpUpkeep: 1000, canBuyGroomer: true, canBuyPump: true, areas: [] };
-  const base = { hubOpen: false, contract: 115, operations, skiDay, residentSkiers, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
+  const base = { hubOpen: false, contract: 116, operations, skiDay, residentSkiers, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
     resorts: [], resortLive: [], selectedResort: NULL, runs: [], runLive: [], lifts: [], problems: [], city, pisteMap: true, follow: 0, history: [],
     liftLine: { available: true, active: false, state: "PickBase", type: "" }, quickRuns, lodgeParking, lodgeSeats, buildings,
     joinRefused: { trail: { index: 0, version: 0 }, partly: false, why: "", shortM: 0 },
@@ -1220,7 +1220,7 @@
     const hazardProblem = (code, count) => ({ sign: SIGN, code, severity: 1, subject: NULL, subjectTop: NULL, name: "", count, pct: 0, factor: "", more: 0, detail: 0, ifFixed: 0, buildItem: "" });
     const hazardDay = (events, more) => ({ skiDay: { ready: true, areas: [Object.assign({}, dayAsh, { events, moreEvents: more || 0 }), dayEmpty(SIGN2)] } });
     // r15 (contract 89): of the three hazard trails two are open by their snow (the buried one is patchy), so the Trails tile reads 2 / 5 with "Closed now: 2"
-    const hazardLive = { hazardsOn: true, dangerLevel: 2, patrolCoveragePct: 58, runsClosed: 2 };
+    const hazardLive = { hazardsOn: true, dangerLevel: 2, dangerCause: 1, patrolCoveragePct: 58, runsClosed: 2 };
     S["Ash Flat (runs, lifts, problems), hazards"] = ashWith(Object.assign({
       runLive: hazardRuns({ 201: { hazard: 1, hazardUntilMin: 585, hazardLevel: 2 }, 202: { hazard: 2, hazardLevel: 3 }, 203: { hazard: 3, hazardUntilMin: 1020, hazardLevel: 4 }, 204: { hazardLevel: 2 } }),
       problems: [hazardProblem(33, 1)].concat(problems),
@@ -1240,12 +1240,12 @@
       { kind: 15, minute: 330, count: 2, subject: E(203), name: cn("North Face") },
       { kind: 14, minute: 330, count: 0, subject: E(301), name: cn("Meadow Quad") },
       { kind: 13, minute: 329, count: 0, subject: E(203), name: cn("North Face") },
-    ])), { hazardsOn: true, dangerLevel: 4, patrolCoveragePct: 12, runsClosed: 0, liftsClosed: 1 });   // r15: North Face is patchy, not counted open
+    ])), { hazardsOn: true, dangerLevel: 4, dangerCause: 1, patrolCoveragePct: 12, runsClosed: 0, liftsClosed: 1 });   // r15: North Face is patchy, not counted open
     // One building lost and one trail open late, singular lines.
     S["Ash Flat (runs, lifts, problems), hazards singular"] = ashWith(hazardDay([
       { kind: 15, minute: 330, count: 1, subject: E(203), name: cn("North Face") },
       { kind: 11, minute: 320, count: 1, subject: SIGN, name: cn("Ash Flat") },
-    ]), { hazardsOn: true, dangerLevel: 1, patrolCoveragePct: 0 });
+    ]), { hazardsOn: true, dangerLevel: 1, dangerCause: 2, patrolCoveragePct: 0 });
     // The lift Close row's reasons: no open trail at the top (Closed), the debris close, a timed control (Closing), the player's own Close (no reason).
     const pick = S["Ash Flat, no tool on (runs, lifts, problems)"];
     const liftWhy = (a, b, c) => Object.assign({}, pick, { liftRiders: Object.assign({}, liftRiders, { lifts: [
@@ -1312,12 +1312,12 @@
     S["Ash Flat (runs, lifts, problems), hazards storm"] = ashWith(hazardDay([
       { kind: 17, minute: 840, count: 0, subject: E(301), name: cn("Meadow Quad") },
       { kind: 16, minute: 760, count: 0, subject: E(301), name: cn("Meadow Quad") },
-    ]), { hazardsOn: true, dangerLevel: 1, patrolCoveragePct: 58, liftsClosed: 1 });
+    ]), { hazardsOn: true, dangerLevel: 1, dangerCause: 1, patrolCoveragePct: 58, liftsClosed: 1 });
     // r15 (slot 9 note): a storm hold and a debris close in the Lifts list and the Today card: the rows say Storm and Debris, Today says
     // "All closed" (Lift 3 is unfinished: it does not count), the Lifts tile 0 / 3 with "Closed now: 2".
     S["Ash Flat (runs, lifts, problems), hazards lifts closed"] = Object.assign(ashWith(Object.assign({ runLive: hazardRuns({ 201: { hazard: 2, hazardLevel: 3 } }) }, hazardDay([
       { kind: 16, minute: 760, count: 0, subject: E(301), name: cn("Meadow Quad") },
-    ])), { hazardsOn: true, dangerLevel: 3, patrolCoveragePct: 58, liftsClosed: 2, runsClosed: 1 }),
+    ])), { hazardsOn: true, dangerLevel: 3, dangerCause: 1, patrolCoveragePct: 58, liftsClosed: 2, runsClosed: 1 }),
       { lifts: [lifts[0], Object.assign({}, lifts[1], { state: 0, powered: true, status: 0, billedReduced: false }), Object.assign({}, lifts[2], { status: 4 })],
         liftRiders: Object.assign({}, liftRiders, { lifts: [Object.assign({}, liftRiders.lifts[0], { service: 2, closedWhy: 6, chair: 0, skiing: 0 }),
           Object.assign({}, liftRiders.lifts[1], { service: 2, closedWhy: 4, closed: false, chair: 0, skiing: 0 }), liftRiders.lifts[2]] }) });
@@ -1330,14 +1330,14 @@
       { kind: 13, minute: 661, count: 2, total: 0, subject: E(203), name: cn("North Face") },
       { kind: 12, minute: 601, count: 0, total: 0, subject: E(202), name: cn("Trail 2") },
     ]);
-    const cutOffLive = { hazardsOn: true, dangerLevel: 3, patrolCoveragePct: 58, skiDaysState: 8, cutOffRoad: "Maple Road" };
+    const cutOffLive = { hazardsOn: true, dangerLevel: 3, dangerCause: 1, patrolCoveragePct: 58, skiDaysState: 8, cutOffRoad: "Maple Road" };
     S["Ash Flat (runs, lifts, problems), cut off"] = ashWith(cutOffDay, cutOffLive);
     S["Ash Flat (runs, lifts, problems), cut off no road"] = ashWith(cutOffDay, Object.assign({}, cutOffLive, { cutOffRoad: "" }));
     S["Ash Flat (runs, lifts, problems), road cleared"] = ashWith(hazardDay([
       { kind: 20, minute: 1150, count: 4, total: 5, extra: 2, subject: SIGN, name: cn("Ash Flat") },
       { kind: 19, minute: 1012, count: 1, total: 0, subject: ROAD, name: cn("Maple Road") },
       { kind: 18, minute: 662, count: 1, total: 0, subject: NULL, name: cn("Ash Flat") },
-    ], 2), { hazardsOn: true, dangerLevel: 2, patrolCoveragePct: 58 });
+    ], 2), { hazardsOn: true, dangerLevel: 2, dangerCause: 1, patrolCoveragePct: 58 });
 
     // 1.1 T355c (contract 90): terrain parks. Ash Flat Meadow is an M park (9 features, 7 standing: the halfpipe and one more wait for
     // snow), Trail 2 an S park; the Attraction row reads 16 (best M 12 + 4 for the other). The picked trail shows the park rows; the trail

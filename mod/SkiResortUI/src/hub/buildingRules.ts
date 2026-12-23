@@ -99,6 +99,11 @@ export function operationsAreaOf(state: OperationsState | null | undefined, sign
   return state?.areas?.find((a) => sameEntity(a.sign, sign)) ?? null;
 }
 
+/** The area has a grooming shed and a pump house, on or off: the notice of the season without them is not about it. */
+export function operationsReady(area: OperationsArea | null): boolean {
+  return !!area && area.sheds + area.shedsOff > 0 && area.pumpHouses + area.pumpHousesOff > 0;
+}
+
 /** The snowmaking order shows: a pump house stands there, and there is something to order. */
 export function snowOrderShown(area: OperationsArea | null): area is OperationsArea {
   return !!area && area.pumpHouses + area.pumpHousesOff > 0 && area.order.length > 1;

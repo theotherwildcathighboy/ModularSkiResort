@@ -27,10 +27,12 @@ namespace SkiResortMod.Systems
         public int BaseNew24Cm, SummitNew24Cm;
         public int BaseSeasonCm, SummitSeasonCm;
         public int SeasonFirstMonth;   // 1..12, 0 unknown
+        public SnowNow BaseSnowNow, SummitSnowNow;
 
         public static SnowReport Unknown => new SnowReport
         {
             BaseDepthCm = -1, SummitDepthCm = -1, BaseNew24Cm = -1, SummitNew24Cm = -1, BaseSeasonCm = -1, SummitSeasonCm = -1,
+            BaseSnowNow = SnowNow.Unknown, SummitSnowNow = SnowNow.Unknown,
         };
 
         /// <summary>Every field on every path (Gameface: one TypeBegin name, one property set).</summary>
@@ -63,6 +65,10 @@ namespace SkiResortMod.Systems
             writer.Write(SummitSeasonCm);
             writer.PropertyName("seasonFirstMonth");
             writer.Write(SeasonFirstMonth);
+            writer.PropertyName("baseSnowNow");
+            writer.Write((int)BaseSnowNow);
+            writer.PropertyName("summitSnowNow");
+            writer.Write((int)SummitSnowNow);
             writer.TypeEnd();
         }
 
@@ -70,7 +76,8 @@ namespace SkiResortMod.Systems
             Known == o.Known && BaseM.Equals(o.BaseM) && SummitM.Equals(o.SummitM) && TempKnown == o.TempKnown &&
             BaseTempC.Equals(o.BaseTempC) && SummitTempC.Equals(o.SummitTempC) && BaseDepthCm == o.BaseDepthCm &&
             SummitDepthCm == o.SummitDepthCm && BaseNew24Cm == o.BaseNew24Cm && SummitNew24Cm == o.SummitNew24Cm &&
-            BaseSeasonCm == o.BaseSeasonCm && SummitSeasonCm == o.SummitSeasonCm && SeasonFirstMonth == o.SeasonFirstMonth;
+            BaseSeasonCm == o.BaseSeasonCm && SummitSeasonCm == o.SummitSeasonCm && SeasonFirstMonth == o.SeasonFirstMonth &&
+            BaseSnowNow == o.BaseSnowNow && SummitSnowNow == o.SummitSnowNow;
 
         public override bool Equals(object obj) => obj is SnowReport o && Equals(o);
 
@@ -83,6 +90,8 @@ namespace SkiResortMod.Systems
                 h = h * 31 + SummitDepthCm;
                 h = h * 31 + SummitSeasonCm;
                 h = h * 31 + SummitNew24Cm;
+                h = h * 31 + (int)BaseSnowNow;
+                h = h * 31 + (int)SummitSnowNow;
                 return h;
             }
         }
@@ -181,6 +190,9 @@ namespace SkiResortMod.Systems
                 r.TempKnown = true;
                 r.BaseTempC = m_SnowLine.GetLocalTemperature(x.BaseM);
                 r.SummitTempC = m_SnowLine.GetLocalTemperature(x.SummitM);
+                float precip = m_Climate.precipitation, freezeC = m_SnowLine.GetFreezingTemperature();   // live, a weather override included
+                r.BaseSnowNow = SnowReportRules.SnowNowOf(precip, r.BaseTempC, freezeC);
+                r.SummitSnowNow = SnowReportRules.SnowNowOf(precip, r.SummitTempC, freezeC);
             }
             if (m_Injection.TrySampleDepthM(x.BaseXZ, out float baseRaw))
                 r.BaseDepthCm = SnowReportRules.DepthCm(Settle(m_BaseSettle, sign, x.BaseXZ, baseRaw));   // settled, as the trails read it

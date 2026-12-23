@@ -13,6 +13,17 @@ rule. The elevations are cached per catalog Revision.
 
 `SnowLineSystem.GetLocalTemperature` at each elevation.
 
+## Snowfall now
+
+`SnowReportRules.SnowNowOf` gives one word for each end of the area. It reads the live `ClimateSystem.precipitation` and the air at the
+node. The value runs from 0 to 1: `ClimatePrefab.LoopCurve` limits the curve to that range (1.7.0f1). A weather override counts too.
+
+Where the map adds no snow (rain, warm air, precipitation under 0.02) the word is None. Light goes up to 0.15 and Steady up to 0.35.
+Heavy starts at `StormRules.MinPrecip`, the least a storm hold needs.
+
+These limits come from the test climates (ResortBatch fixtures). In five of the seven, the median snowing hour is 0.15 to 0.20 and the
+highest value is 0.45 to 0.67. The high mountain climate reaches 0.88. So a scale of thirds over 0 to 1 would almost never say Heavy.
+
 ## Depth
 
 `SkiSnowInjectionSystem.TrySampleDepthM` at each node, from the newest snapshot (the report does no readback of its own). The as-fallen
@@ -20,6 +31,9 @@ map depth is settled like a trail's natural snow (`RunSnowRules.SettleStepM`), w
 starts at SettleStartM. The depth is -1 without a snapshot.
 
 ## Snowfall
+
+The windows are the last 24 game hours and the season. There is no "7 days" row: a game day moves the calendar by a month, so seven
+days outlast any winter.
 
 The last 24 hours and the season come from `SnowReportRules` over one climate sample per hour of the year. The system refills the
 samples at the first read of a load and at a game year roll. A climate change or a new day count also refills them. That follows the `SkiDaySystem` powder-year

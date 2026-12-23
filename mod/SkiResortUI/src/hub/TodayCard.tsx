@@ -1,22 +1,20 @@
 /*
  * src/hub/TodayCard.tsx - "Today on the mountain": the first page of the History view while the area has a day to show.
- * The card is flat rows of the paged view slot (no wrapper; named parts Today, Snow report and Events), so a small window pages it like a view
- * and the pager keeps "never a scrollbar" at every window size. It has no Close button: the view tiles and the History button leave it.
+ * Flat rows of the paged view slot (no wrapper; named parts Today, Snow report and Events), so a small window pages the card like a view.
  * The ledger day rolls at 05:00 (C# SkiResortDayRules), so at night the card shows the ski day that just ended.
- * Panel file (gate R11): subscribes resorts$, selectedResort$, resortLive$, lifts$, runs$, skiDay$, liftRiders$, lodgeSeats$, convert$ (the
- * closed-season note, hubRules.closedSeasonLine: the old runs waiting for the conversion, a closed winter, the fall, the summer) and
- * problems$ (the empty Events line is calm only while the band shows nothing, hubRules.noEventsWord).
+ * Panel file (gate R11): subscribes resorts$, selectedResort$, resortLive$, lifts$, runs$, skiDay$, liftRiders$, lodgeSeats$, build$ (a ski
+ * school stands), convert$ (the closed-season note, hubRules.closedSeasonLine) and problems$ (the empty Events line, hubRules.noEventsWord).
  * Engine notes: EngineNotes/TodayCard.tsx.md
  */
 import { useMemo } from "react";
 import { useValue } from "cs2/api";
 import { LocalizedEntityName, Unit, useLocalization } from "cs2/l10n";
-import { SKI_DAY_EVENT, convert$, entityId, isNullEntity, liftRiders$, lifts$, lodgeSeats$, problems$, resortLive$, resorts$, runs$, sameEntity, selectedResort$, skiDay$ } from "../bindings";
+import { SKI_DAY_EVENT, build$, convert$, entityId, isNullEntity, liftRiders$, lifts$, lodgeSeats$, problems$, resortLive$, resorts$, runs$, sameEntity, selectedResort$, skiDay$ } from "../bindings";
 import type { LiftRow, LodgeSeatRow, ResortLive, RunRow, SkiDayArea, SkiDayEvent } from "../bindings";
 import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
 import type { LiftReason } from "./hubRules";
-import { DANGER_WORDS, DAY_SAMPLE_MIN_RIDES, SKI_DAY_EVENTS_FIRST_PAGE, bandRowsOf, bandRowsShown, liftReasons, liftsIdleNow, noEventsWord, closedLiftIds, closedSeasonLine, convertWaiting, dangerTone, groomTonight, liftsTile, lineLongerThanRide, liftsWithoutRiders, nightLiftIds, dangerShown, entityNameText, lessonsShown, liveOf, lunchesShown, rodeToday, runningLiftIds, skiDayOf, sweepLine, todayAvailable, todayClock, todayEvents, todayLifts, todayStoppedNoPower, todayNewSnowCm, todaySummer, seasonOpenMonth } from "./hubRules";
+import { DANGER_WORDS, DAY_SAMPLE_MIN_RIDES, SKI_DAY_EVENTS_FIRST_PAGE, bandRowsOf, bandRowsShown, liftReasons, liftsIdleNow, noEventsWord, closedLiftIds, closedSeasonLine, convertWaiting, dangerTone, groomTonight, liftsTile, lineLongerThanRide, liftsWithoutRiders, nightLiftIds, dangerCause, dangerShown, entityNameText, liveOf, lunchesShown, rodeToday, runningLiftIds, schoolBuiltOf, skiDayOf, sweepLine, todayAvailable, todayClock, todayEvents, todayLifts, todayStoppedNoPower, todayNewSnowCm, todaySummer, seasonOpenMonth } from "./hubRules";
 import { HUB_FMT, HUB_LOC, monthName } from "./hubText";
 import { Divider, InfoLine, LocText, Num, PagePart, StableWidth, Tip, TipLines, cx, depthValue, numArg, twelveHour, useUnits } from "./parts";
 import { currentResort, liftsOf, resortEntries } from "./resortData";
@@ -139,9 +137,22 @@ function LiftsRunningText({ r }: { r: ReturnType<typeof liftReasons> }): JSX.Ele
   }
 }
 
-/** The day ledger rows: the counts, with yesterday's number and the since-load note in each tooltip. */
-function DayRows({ a, l, lifts, lodges, twelve, t }: {
-  a: SkiDayArea | null; l: ResortLive | null; lifts: readonly LiftRow[]; lodges: readonly LodgeSeatRow[]; twelve: boolean; t: Translate;
+/** The danger word with its cause ("Considerable: new snow"), or the word alone at Low. A dash without a word. */
+function DangerText({ l, danger, t }: { l: ResortLive | null; danger: number; t: Translate }): JSX.Element {
+  if (danger < 0) return <>{DASH}</>;
+  const word = t(HUB_LOC[DANGER_WORDS[danger]]);
+  switch (dangerCause(l)) {
+    case "snow": return <LocText entry={HUB_FMT.todayDangerSnow} args={{ WORD: word }} />;
+    case "warm": return <LocText entry={HUB_FMT.todayDangerWarm} args={{ WORD: word }} />;
+    default: return <>{word}</>;
+  }
+}
+
+/** The day ledger rows: the counts, with yesterday's number and the since-load note in each tooltip. Which rows show depends on what the
+ *  resort has (a ski school, a lodge, the hazards switch), never on the day's count: a row that comes and goes moves the others. */
+function DayRows({ a, l, lifts, lodges, school, lunches, twelve, t }: {
+  a: SkiDayArea | null; l: ResortLive | null; lifts: readonly LiftRow[]; lodges: readonly LodgeSeatRow[];
+  school: boolean; lunches: boolean; twelve: boolean; t: Translate;
 }): JSX.Element {
   const y = a && a.yesterday && a.yesterday.known ? a.yesterday : null;
   const since = !!a && a.sinceLoad && t(HUB_LOC.skiersNoteSinceLoad);
@@ -154,7 +165,7 @@ function DayRows({ a, l, lifts, lodges, twelve, t }: {
   const fewTip = !!a && !sample ? <LocText entry={HUB_FMT.todayTipFewRides} args={{ N: numArg(DAY_SAMPLE_MIN_RIDES, Unit.Integer) }} /> : undefined;
   // The busiest lodge by its Lodge seats row (name rules of that fold); a lodge gone or not listed reads no tip.
   const lodgeRow = a && a.lunches > 0 ? lodges.find((r) => sameEntity(r.lodge, a.busiestLodge)) : undefined;
-  const danger = dangerShown(l);   // -1 = the Mountain hazards switch is off, or nothing here can slide
+  const danger = dangerShown(l);   // -1 = no word yet, or nothing here can slide: the row reads the dash
   const lineLong = !!a && a.lineN > 0 && lifts.some((r) => sameEntity(r.entity, a.lineLift) && lineLongerThanRide(a.lineN, r.capacityPerHour, r.rideTimeS));
   return (
     <>
@@ -169,13 +180,13 @@ function DayRows({ a, l, lifts, lodges, twelve, t }: {
           !!y && <LocText key="y" entry={HUB_FMT.todayYesterday} args={{ N: numArg(Math.round(y.verticalM), Unit.Height) }} />,
           since,
         ]} />} />
-      {lessonsShown(l) && (
+      {school && (
         // booked at the gate on arrival, while Skiers today counts at the first lift top: the label and tip say so,
         // because in the morning (and on a short day) the lessons outnumber the skiers. The day's end has lessons well under skiers.
         <InfoLine label={t(HUB_LOC.todayLessons)} value={numArg(a ? a.lessons : -1, Unit.Integer)}
           tip={<TipLines lines={[t(HUB_LOC.todayTipLessons), yesterday(y?.lessons), since]} />} />
       )}
-      {lunchesShown(a) && (
+      {lunches && (
         <InfoLine label={t(HUB_LOC.todayLunches)} value={numArg(a ? a.lunches : -1, Unit.Integer)}
           tip={<TipLines lines={[
             t(HUB_LOC.todayTipLunches),
@@ -194,9 +205,9 @@ function DayRows({ a, l, lifts, lodges, twelve, t }: {
           <LocText key="l" entry={HUB_FMT.todayLineTip} args={{ N: numArg(a.lineN, Unit.Integer), TIME: clockText(a.lineMinute, twelve) ?? DASH }} />,
           lineLong && t(HUB_LOC.liftWaitLongTip),
         ]} /> : fewTip} />
-      {danger >= 0 && (
+      {!!l && l.hazardsOn && (
         <InfoLine label={t(HUB_LOC.todayDanger)} tip={t(HUB_LOC.todayTipDanger)}
-          value={<div className={cx(dangerTone(danger) === "warn" && styles.warnText)}>{t(HUB_LOC[DANGER_WORDS[danger]])}</div>} />
+          value={<div className={cx(dangerTone(danger) === "warn" && styles.warnText)}><DangerText l={l} danger={danger} t={t} /></div>} />
       )}
     </>
   );
@@ -226,6 +237,7 @@ export function TodayCard(): JSX.Element {
   const seatRows = useValue(lodgeSeats$);
   const riders = useValue(liftRiders$);
   const problems = useValue(problems$);
+  const school = schoolBuiltOf(useValue(build$));
   const waiting = convertWaiting(useValue(convert$));   // the old runs wait for the conversion (the closed-season note)
 
   const cur = currentResort(resortEntries(resorts), selected);
@@ -317,7 +329,7 @@ export function TodayCard(): JSX.Element {
         </>
       )}
       {/* the 24-hour snow is the snow report's (its own part below): this row only while the report is not shown */}
-      {!reportShown && (!summer || newSnow > 0) && <InfoLine label={t(HUB_LOC.snowReportNew24)}
+      {!reportShown && !summer && <InfoLine label={t(HUB_LOC.snowReportNew24)}
         value={newSnow < 0 ? DASH : inches
           ? <LocText entry={HUB_FMT.snowDepthIn} args={{ DEPTH: numArg(depthValue(newSnow, true), Unit.Integer) }} />
           : <LocText entry={HUB_FMT.snowDepth} args={{ DEPTH: numArg(newSnow, Unit.Integer) }} />}
@@ -341,7 +353,7 @@ export function TodayCard(): JSX.Element {
           {groomTonight(liftsNow, rodeToday(a))
             ? <InfoLine label={t(HUB_LOC.todayGroomingTonight)} value={groomed} tip={t(HUB_LOC.todayTipGroomingTonight)} />
             : <InfoLine label={t(HUB_LOC.todayGroomed)} value={groomed} tip={t(HUB_LOC.todayTipGroomed)} />}
-          <DayRows a={a} l={l} lifts={lifts} lodges={seatRows ?? []} twelve={twelve} t={t} />
+          <DayRows a={a} l={l} lifts={lifts} lodges={seatRows ?? []} school={school} lunches={lunchesShown(seatRows, sign)} twelve={twelve} t={t} />
         </>
       )}
       {/* the snow report of the area (the Welcome Sign card's board and stake), its own part */}
