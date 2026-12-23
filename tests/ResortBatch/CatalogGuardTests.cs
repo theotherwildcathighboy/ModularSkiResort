@@ -62,7 +62,7 @@ namespace ResortBatch
                 return;
             Dictionary<string, string> loc = SingleLineEntries(File.ReadAllLines(path));
             if (Check(loc.TryGetValue("SkiResort.Hub.MONEY_TIP[OffSeason]", out string note), W, "MONEY_TIP[OffSeason] not single-line"))
-                Check(note.Contains("half their staff") && note.Contains("(Options)"), W,
+                Check(note.Contains("half their staff") && note.Contains("(advanced Options)"), W,
                       "MONEY_TIP[OffSeason] = \"" + note + "\" must name the off-season half staff and its Options setting (T137 S2, DECISIONS 566)");
             string settings = RepoFile("mod/SkiResortMod/Settings/LocaleEN.cs");
             if (Check(settings != null, W, "mod/SkiResortMod/Settings/LocaleEN.cs not found"))

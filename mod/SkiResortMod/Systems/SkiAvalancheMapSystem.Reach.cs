@@ -30,30 +30,30 @@ namespace SkiResortMod.Systems
         private sealed class OwnLists
         {
             public NativeList<OwnStretch> Ground;
-            public NativeHashSet<Entity> Prefabs, Hit;
+            public NativeHashSet<Entity> Buildings, Hit;
             public NativeList<MapSlideHit> Hits;
 
             public static OwnLists Take(IMapSlideHost host)
             {
                 var ground = new List<OwnStretch>();
-                var prefabs = new List<Entity>();
-                host?.OwnGround(ground, prefabs);
+                var buildings = new List<Entity>();
+                host?.OwnGround(ground, buildings);
                 var o = new OwnLists
                 {
-                    Ground = new NativeList<OwnStretch>(math.max(1, ground.Count), Allocator.Persistent), Prefabs = new NativeHashSet<Entity>(math.max(1, prefabs.Count), Allocator.Persistent),
+                    Ground = new NativeList<OwnStretch>(math.max(1, ground.Count), Allocator.Persistent), Buildings = new NativeHashSet<Entity>(math.max(1, buildings.Count), Allocator.Persistent),
                     Hit = new NativeHashSet<Entity>(16, Allocator.Persistent), Hits = new NativeList<MapSlideHit>(16, Allocator.Persistent),
                 };
                 foreach (OwnStretch s in ground)
                     o.Ground.Add(s);
-                foreach (Entity p in prefabs)
-                    o.Prefabs.Add(p);
+                foreach (Entity b in buildings)
+                    o.Buildings.Add(b);
                 return o;
             }
 
             public void Dispose()
             {
                 Ground.Dispose();
-                Prefabs.Dispose();
+                Buildings.Dispose();
                 Hit.Dispose();
                 Hits.Dispose();
             }

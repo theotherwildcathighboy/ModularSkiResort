@@ -159,7 +159,7 @@ namespace SkiResortMod.Systems
             [ReadOnly] public NativeArray<float> Heights;
             public NativeArray<int> Exposed;
             [ReadOnly] public NativeList<OwnStretch> OwnGround;       // the ski areas
-            [ReadOnly] public NativeHashSet<Entity> OwnPrefabs;
+            [ReadOnly] public NativeHashSet<Entity> OwnBuildings;     // prefabs, and single merged buildings
             public NativeList<MapSlideHit> Hits;                      // for a slide (List): everything in its path, not only whether there is something
             public NativeHashSet<Entity> Hit;                         // and its buildings
             public bool List;
@@ -228,7 +228,7 @@ namespace SkiResortMod.Systems
                         Add(AvalancheZone.Building, arrives, ref bits, ref size);
                         if (arrives == 0)
                             continue;
-                        if (OwnPrefabs.Contains(prefab))
+                        if (OwnBuildings.Contains(prefab) || OwnBuildings.Contains(e))
                             z.Own = 1;
                         if (!List)
                             continue;

@@ -2,7 +2,7 @@
 //   AV-W1 the budget: a snowy year has its number of slides, a dry year none, and the frequency option scales it; AV-W2 the dice;
 //   AV-W3 a slide runs down the line of the danger map, as far as its size; AV-W4 the damage by size, speed, side and integrity;
 //   AV-W5 who is spared; AV-W6 slides never share ground with each other or a ski area; AV-W7 the front's times; AV-W8 the seam: the map
-//   part names no type of the resort, and does nothing with the option off.
+//   part names no type of the resort, and does nothing with the option off; AV-W9 what ends a slide and what a save keeps.
 
 using System;
 using System.Collections.Generic;
@@ -37,6 +37,38 @@ namespace TrailBatch
             Check(Year(snow, 200) > 1.5 * normal && Year(snow, 25) < 0.5 * normal, "AV-W1", $"the frequency option: {Year(snow, 25):F2} / {normal:F2} / {Year(snow, 200):F2}");
             Check(MapSlideRules.HourChance(double.NaN, 5.0, 1.5, 100) == 0.0 && MapSlideRules.HourChance(1.0, double.NaN, 1.5, 100) == 0.0 && MapSlideRules.HourChance(1.0, 1.0, 1e9, 100) == MapSlideRules.HourChanceMax &&
                   MapSlideRules.Excess(double.NaN) == 0.0, "AV-W1", "broken numbers start a slide");
+
+            // AV-W1, the pause of a day: the same number a year, at least 24 hours apart
+            foreach ((string what, int[] storms, int pct) in new[] { ("three storms", new[] { 20, 60, 250 }, 100), ("three storms", new[] { 20, 60, 250 }, 200), ("one of them over New Year", new[] { 70, 150, 280 }, 100) })
+            {
+                var fall = new float[hours];
+                foreach (int from in storms)
+                    for (int h = from; h < from + 16; h++)
+                        fall[h % hours] = 0.9f;
+                double[] year = new double[hours], small = new double[hours];
+                MapSlideRules.AddBand(year, small, fall, cold, 900f, 1f, 1f, 500f, 0.0065f, 0f);
+                double sum = year.Sum(), want = year.Sum(d => MapSlideRules.HourChance(d, sum, MapSlideRules.SlidesPerYear, pct));
+                double[] chance = MapSlideRules.SpacedChances(year, sum, MapSlideRules.SlidesPerYear, pct);
+                const int years = 20000;
+                int slides = 0, nearest = int.MaxValue, last = int.MinValue / 2;
+                for (int h = 0; h < years * hours; h++)
+                {
+                    if (h - last <= MapSlideRules.SpacingHours || MapSlideRules.Dice(h, 77u, 1) >= chance[h % hours])
+                        continue;
+                    nearest = math.min(nearest, h - last);
+                    last = h;
+                    slides++;
+                }
+                Check(nearest > 24 && math.abs(slides / (double)years - want) < 0.03 * want && chance.All(c => c >= 0.0 && c <= MapSlideRules.HourChanceMax), "AV-W1",
+                    $"{what}, frequency {pct}: {slides / (double)years:F3} slides a year, want {want:F3}; the nearest two are {nearest} h apart");
+            }
+            double[] oneHour = new double[hours];
+            oneHour[5] = 1.0;
+            Check(MapSlideRules.SpacedChances(oneHour, 1.0, 1e9, 200)[5] == MapSlideRules.HourChanceMax && MapSlideRules.SpacedChances(new double[hours], 0.0, 1.5, 100).All(c => c == 0.0) &&
+                  MapSlideRules.SpacedChances(new double[1], 0.0, 1.5, 100)[0] == 0.0, "AV-W1", "a year with one dangerous hour, or none");
+            uint day = (uint)(24 * AvalancheRules.FramesPerHour);
+            Check(MapSlideRules.KeepsAway(1000, 1000u) && MapSlideRules.KeepsAway(1000, 1000u + day - 1u) && !MapSlideRules.KeepsAway(1000, 1002u + day) && MapSlideRules.KeepsAway(5000, 1000u) &&
+                  MapSlideRules.KeepsAway(-500, 200u), "AV-W1", "the pause does not last a day");
 
             // AV-W2
             var dice = Enumerable.Range(0, 20000).Select(h => MapSlideRules.Dice(h, 77u, 1)).ToArray();
@@ -123,6 +155,15 @@ namespace TrailBatch
             }
             string sys = File.ReadAllText(Path.Combine(dir, "SkiMapSlideSystem.cs"));
             int off0 = sys.IndexOf("if (!SkiResortSettings.AvalanchesWholeMapOn)", StringComparison.Ordinal);
+            // AV-W9: what ends a slide, and what a save keeps (source gates: the system needs the game)
+            string put = "Put(city, row, r);", steps = sys.Substring(sys.IndexOf("private void Run(", StringComparison.Ordinal));
+            Check(sys.Contains("r.m_State != SkiMapSlide.Lying && !host.DisastersOn ?"), "AV-W9", "a slide that runs goes on with Natural disasters off");
+            Check(sys.Contains("if (m_Slides[0].Own != 0)"), "AV-W9", "only a slide that is due asks whether its path touches a ski area");
+            Check(steps.IndexOf(put, StringComparison.Ordinal) < steps.IndexOf("switch (Hit(", StringComparison.Ordinal) && steps.IndexOf(put, steps.IndexOf("r.m_State = SkiMapSlide.Lying;", StringComparison.Ordinal), StringComparison.Ordinal) <
+                  steps.IndexOf("EndWarning(city);", StringComparison.Ordinal), "AV-W9", "the row is written after a step that can fail: a load hits a building twice");
+            string side = File.ReadAllText(Path.Combine(dir, "SkiHazardSystem.MapSlide.cs")), jobs = File.ReadAllText(Path.Combine(dir, "SkiAvalancheMapSystem.Jobs.cs"));
+            Check(side.Contains("m_MergedQuery.ToEntityArray(") && side.Contains("HasComponent<SkiMergedLodge>(building)") && jobs.Contains("OwnBuildings.Contains(prefab) || OwnBuildings.Contains(e)"), "AV-W9",
+                "a building merged into a ski area is hit");
             Check(off0 > 0 && off0 < sys.IndexOf("SkiAvalancheMapSystem map = SkiAvalancheMapSystem.Current;", StringComparison.Ordinal), "AV-W8", "with the option off the system still asks the map");
         }
     }

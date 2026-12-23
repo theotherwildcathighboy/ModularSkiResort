@@ -5,6 +5,7 @@
 using System;
 using System.Collections.Generic;
 using Colossal.Entities;
+using Unity.Collections;
 using Unity.Entities;
 using Unity.Mathematics;
 
@@ -32,7 +33,7 @@ namespace SkiResortMod.Systems
 
         bool IMapSlideHost.DisastersOn => NaturalDisastersOn;
 
-        void IMapSlideHost.OwnGround(List<OwnStretch> stretches, List<Entity> buildingPrefabs)
+        void IMapSlideHost.OwnGround(List<OwnStretch> stretches, List<Entity> buildings)
         {
             foreach (TrailSystem.Entry e in m_Trails.Trails())
             {
@@ -55,14 +56,17 @@ namespace SkiResortMod.Systems
                          m_PrefabCatalog.StationPrefabSet, m_PrefabCatalog.SignPrefabSet, m_PrefabCatalog.LodgePrefabSet, m_PrefabCatalog.PatrolPrefabSet,
                          m_PrefabCatalog.SchoolPrefabSet, m_PrefabCatalog.DepotPrefabSet, m_PrefabCatalog.OperationsPrefabSet,
                      })
-                buildingPrefabs.AddRange(set);
+                buildings.AddRange(set);
+            using (NativeArray<Entity> merged = m_MergedQuery.ToEntityArray(Allocator.Temp))
+                foreach (Entity e in merged)
+                    buildings.Add(e);   // the building itself: its prefab stands elsewhere in the city too
         }
 
         float IMapSlideHost.Integrity(Entity prefab) => IntegrityOf(prefab);
 
         string IMapSlideHost.NameOf(Entity building, Entity prefab) => BuildingName(building, prefab);
 
-        bool IMapSlideHost.Busy(Entity building) => m_Riders.RidersAt(building) > 0;
+        bool IMapSlideHost.Busy(Entity building) => m_Riders.RidersAt(building) > 0 || EntityManager.HasComponent<SkiMergedLodge>(building);
 
         bool IMapSlideHost.Destroy(Entity building, Entity prefab, Entity key) => DestroyBuilding(new PathBuilding { Entity = building, Prefab = prefab }, key);
 

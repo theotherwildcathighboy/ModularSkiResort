@@ -59,7 +59,7 @@ Notes...
 - The ski patrol now closes a trail in the morning only when its avalanche danger is Considerable or higher. Trails open late less often.
 - The Today page names the cause of the avalanche danger: new snow or a warm spell.
 - You can see the snow cloud of a large avalanche from farther away.
-- New option "Avalanches across the whole map", off by default. Avalanches then also come down steep slopes outside your ski areas, one or two in a snowy winter. They can destroy or damage buildings of every kind, and people can die. An Early Disaster Warning System warns people first. The game's Disaster Control view shows every slope outside your ski areas where an avalanche can reach a building, a road or a track. A legend beside the view's panel explains the colors.
+- New option "Avalanches across the whole map", off by default. Avalanches then also come down steep slopes outside your ski areas, one or two in a snowy winter. They can destroy or damage buildings of every kind, and people can die. An Early Disaster Warning System warns people first. The game's Disaster Control view shows the slopes outside your ski areas where an avalanche can reach a building, a road or a track. A legend beside the view's panel explains the colors.
 
 **The ski day:**
 - Trails without lights close at sunset and open at 09:00, or at sunrise when that is later. Lit trails close at 22:00.
@@ -88,6 +88,13 @@ Notes...
 - The snow report shows how hard it snows right now.
 - The Today page keeps the same rows all day. Until now, lessons and lunches appeared only after the first one.
 - A closed lift now says why in the Lifts view, and when it opens after avalanche control. "Capacity, running lifts" no longer counts lifts that are closed for the night.
+
+**Options:**
+- The options are now on six tabs: General, Guests and money, Mountain, Appearance, Building, and Keys and support.
+- The page shows 30 options instead of 56. The game's Show Advanced button at the top right shows 14 more.
+- 13 options are no longer on the page. A value you changed keeps its effect. "Reset all options to defaults" puts it back.
+- An option that does nothing because another one is off is gray.
+- "Copy diagnostics" now lists every option you changed.
 
 **Fixes:**
 - The snow cloud of an avalanche no longer stops at a small bump in the slope.

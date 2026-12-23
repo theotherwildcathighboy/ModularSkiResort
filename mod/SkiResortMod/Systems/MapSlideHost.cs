@@ -1,6 +1,6 @@
 // The seam between the avalanches of the whole map (SkiAvalancheMapSystem, SkiMapSlideSystem and their rule files) and the ski resort: all
 // the map part asks of trails, lifts, the resort's weather table, its road debris, its slide look and the hub. SkiHazardSystem.MapSlide.cs
-// implements it. The map part names no other type of the resort, so it can move into a mod of its own (docs/research/1.2/R299.md).
+// implements it. The map part names no other type of the resort, so it can move into a mod of its own.
 
 using System.Collections.Generic;
 using Unity.Entities;
@@ -37,15 +37,16 @@ namespace SkiResortMod.Systems
         /// <summary>The city's Natural disasters setting.</summary>
         bool DisastersOn { get; }
 
-        /// <summary>The ground of the ski areas: trails and lift lines, and the building prefabs that belong to one.</summary>
-        void OwnGround(List<OwnStretch> stretches, List<Entity> buildingPrefabs);
+        /// <summary>The ground of the ski areas: trails and lift lines, and in <paramref name="buildings"/> the building prefabs that
+        /// belong to one and the single buildings that are merged into one.</summary>
+        void OwnGround(List<OwnStretch> stretches, List<Entity> buildings);
 
         /// <summary>The game's structural integrity of a building prefab.</summary>
         float Integrity(Entity prefab);
 
         string NameOf(Entity building, Entity prefab);
 
-        /// <summary>A skier is held at this building (a hotel's guest on the way): it must not go away now.</summary>
+        /// <summary>It must not go away now: a skier is held there, or it belongs to a ski area (a merge during the slide).</summary>
         bool Busy(Entity building);
 
         /// <summary>The game's own collapse: damage, ruin, icon. False when the game lacks a part of it.</summary>

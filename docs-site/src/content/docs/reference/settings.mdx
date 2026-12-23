@@ -3,143 +3,168 @@ title: Settings
 description: Every option under Options > Modular Ski Resort, with its range and default.
 ---
 
-**Location:** Options > Modular Ski Resort (one page, no tabs). **Money:** game currency units.
+**Location:** Options > Modular Ski Resort. The options are on six tabs. **Money:** game currency units.
 
-## Ski Resort Hub
+Options marked *advanced* show after you click **Show Advanced** at the top right of the page. It is the game's own button.
 
-Hub button, auto-open behavior, chirps, trail grading and units.
+## General
+
+### Ski Resort Hub
 
 | Option | Default | |
 |---|---|---|
 | Show the Ski Resort button (top left) | On | Shows the hub button at the top left. The hub is always in the Universal Mod Panel too. |
-| Open the hub when a Welcome Sign is selected | On | Never closes the hub. The hub closes with its X or Escape. |
+| Open the hub when a Welcome Sign is selected (*advanced*) | On | Never closes the hub. The hub closes with its X or Escape. |
 | Chirps from ski areas | On | Mountain Report and Ski Patrol post in the game's Chirper about opening days, powder days, record days, new lifts and lifts without power. They also post about avalanches and the evening all clear. Locals post when they ski their first black trail. At most three posts a day. Off: no new posts. Posts already made stay. |
 | Trail grading | Auto (city theme) | How trail difficulty is named and marked. **North American:** green circle, blue square, black diamond, double black diamond. **European:** green, blue, red and black pistes, and the ski route (orange). **Auto:** European on a city with the European map theme, else North American. Only names, markers and colors change. Ratings, the score and saves stay the same. See [Rating](/guides/runs-and-snow/#rating). |
-| Units: lengths and elevation | Auto (game setting) | Lengths, heights, elevations, vertical drops, areas, earthwork and lift speed in the mod's text. **Metric:** m, km, ha, m³, m/s. **Imperial:** ft, yd, mi, acres, yd³, ft/min. **Auto** follows the game's unit system. |
-| Units: temperature and snow depth | Auto (game setting) | Temperature and snow depth in the mod's text. **Metric:** °C and cm. **Imperial:** °F and inches. **Auto** follows the game's temperature unit and unit system. |
-| Units: slopes | Degrees | How the mod's text shows a slope. **Degrees:** the angle from level. **Percent grade:** rise over run, so **14°** reads **25 %**. Ratings stay the same. |
+
+### Units
+
+| Option | Default | |
+|---|---|---|
+| Lengths and elevation | Auto (game setting) | Lengths, heights, elevations, vertical drops, areas, earthwork and lift speed in the mod's text. **Metric:** m, km, ha, m³, m/s. **Imperial:** ft, yd, mi, acres, yd³, ft/min. **Auto** follows the game's unit system. |
+| Temperature and snow depth | Auto (game setting) | Temperature and snow depth in the mod's text. **Metric:** °C and cm. **Imperial:** °F and inches. **Auto** follows the game's temperature unit and unit system. |
+| Slopes | Degrees | How the mod's text shows a slope. **Degrees:** the angle from level. **Percent grade:** rise over run, so **14°** reads **25 %**. Ratings stay the same. |
 
 The rest of the game keeps the game's own unit setting. These docs are metric and give slopes in degrees.
 
-## Ski Area Balance
+## Guests and Money
 
-Economy and attraction tuning.
+### Guests
+
+How many people go skiing and when: [Passes and Lessons](/guides/passes-and-lessons/).
+
+| Option | Range | Default | What it does |
+|---|---|---|---|
+| Locals who ski | 0 to 50 %, step 5 | 25 % | How strongly ski areas draw residents out for a ski day. It is not a share of the population. A high value changes little at a strong resort. 0: residents do not ski. |
+| Tourists who ski | 0 to 100 %, step 5 | 50 % | The same for hotel guests. |
+| Longest ski-day trip (km) | 2 to 12 | 7 | Nobody farther from a lodge, in a straight line, is sent. |
+| Resort tourism bonus | 0 to 20 % | 10 % | The most your ski areas together add to the whole city's Tourist Appeal, as an airport does. It brings tourists to the city, not skiers. 0 turns it off. See [Resort Tourism Bonus](/reference/attraction/#resort-tourism-bonus). |
+| Lunch break (*advanced*) | On/off | On | Around midday, some skiers stop for lunch in a lodge near a lift station, then ski on. Seats limit how many eat at once. |
+
+### Money
+
+| Option | Range | Default | What it does |
+|---|---|---|---|
+| Default lift ticket price | 0 to 200, step 5 | 100 | What each guest pays on arrival at every ski area without a price of its own. A ski area's Finances view can set its own. Above 40 fewer guests come (60 with a Chalet Lodge, 80 with a Swanky Summit or Grand Lodge). 0 turns tickets off. |
+| Lodge spend per guest (*advanced*) | 0 to 200, step 5 | 80 | What each paying guest also spends at the lodges when the lift ticket is 100. 40 % of it is lunch, spent at the lodge where the guest eats. It follows the ticket price, but slower: about 30 % less at 50, about 40 % more at 200. Bigger lodges get more: ×1 at a hut or A-frame, ×1.25 at a chalet, ×1.75 at a summit or grand lodge. 0 turns it off. |
+| Season pass share (*advanced*) | 0 to 100 %, step 5 | 50 % | The share of resident households that buy a season pass. The same share sets how many tourist groups come on a [multi-day pass](/guides/passes-and-lessons/#destination-pass). 0 turns passes off. |
+| Default season pass price (*advanced*) | 20 to 2,000, step 20 | 400 | The early price of a season pass at every ski area without a pass plan of its own. A ski area's Finances view can set one. A pass costs the price of its sale. After a season's sale starts, a change applies from the next season. Above 4 times the lift ticket price fewer households buy one. Gray while the season pass share is 0. |
+| Lesson share (*advanced*) | 0 to 50 %, step 5 | 30 % | The share of skiers who also take a lesson at a ski area with a working Ski School. 0 turns lessons off. |
+| Close buildings off-season | On/off | On | When a ski area turns off-season, its lodges, Ski School, Ski Bus Depot, grooming sheds and pump houses close. They pay a tenth of the upkeep and no wages. They open again an hour after a trail opens. A pump house opens when its snow guns start, a grooming shed when there is snow to groom. A lodge that serves a tram stays open, and so does the bus depot of that ski area. A building you deactivate or activate yourself stays as you set it. |
+| Half staff with no open trail (*advanced*) | On/off | On | After 12 game hours with no open trail in a ski area, its lodges and Ski School keep half their staff and wages. This also applies in winter, for example in a long thaw. All staff return an hour after a trail opens. Upkeep stays. |
+
+## Mountain
+
+### Ski Area
 
 | Option | Range | Default | What it does |
 |---|---|---|---|
 | Ski area radius (km) | 2 to 10, step 0.5 | 5 | How far a ski area reaches from its Welcome Sign, in a straight line, not along roads. Lifts and buildings follow a change. A trail keeps the sign it linked to when drawn. |
-| Attraction strength | 1 to 10 | 4 | How much trails and lifts add to the attraction score, which is at most 200. See [Attraction Formula](/reference/attraction/). |
-| Resort tourism bonus | 0 to 20 % | 10 % | The most your ski areas together add to the whole city's Tourist Appeal, as an airport does. It brings tourists to the city, not skiers. 0 turns it off. See [Resort Tourism Bonus](/reference/attraction/#resort-tourism-bonus). |
-| Cold tourism threshold (°C) | -40 to -10, step 5 | -30 | The game sends fewer new tourists when it is colder than -10 °C, up to 30 % fewer at 10 °C colder. While at least one ski area has an open trail, this cut starts only below the temperature set here. -10 is the game's own rule. Hot weather still counts as before. |
-| Backcountry trail value | 0 to 100 %, step 5 | 40 % | What a trail that no running lift serves is worth, as a share of a lift-served trail. A trail is lift-served when a complete, powered lift reaches its top. |
-| Default lift ticket price | 0 to 200, step 5 | 100 | What each guest pays on arrival at every ski area without a price of its own. A ski area's Finances view can set its own. Above 40 fewer guests come (60 with a Chalet Lodge, 80 with a Swanky Summit or Grand Lodge). 0 turns tickets off. |
-| Lodge spend per guest | 0 to 200, step 5 | 80 | What each paying guest also spends at the lodges when the lift ticket is 100. 40 % of it is lunch, spent at the lodge where the guest eats. It follows the ticket price, but slower: about 30 % less at 50, about 40 % more at 200. Bigger lodges get more: ×1 at a hut or A-frame, ×1.25 at a chalet, ×1.75 at a summit or grand lodge. 0 turns it off. |
-| Lesson share | 0 to 50 %, step 5 | 30 % | The share of skiers who also take a lesson at a ski area with a working Ski School. 0 turns lessons off. |
-| Lesson price (× lift ticket) | 1 to 3, step 0.5 | 1.5 | A lesson costs this many lift tickets. Needs a ticket price above 0. |
-| Season pass share | 0 to 100 %, step 5 | 50 % | The share of resident households that buy a pass. Tourists never do. 0 turns passes off. |
-| Default season pass price | 20 to 2,000, step 20 | 400 | The early price of a season pass at every ski area without a pass plan of its own. A ski area's Finances view can set one. A pass costs the price of its sale. After a season's sale starts, a change applies from the next season. Above 4 times the lift ticket price fewer households buy one. Needs a ticket price above 0. |
-| Half staff with no open trail | On/off | On | After 12 game hours with no open trail in a ski area, its lodges and Ski School keep half their staff and wages. This also applies in winter, for example in a long thaw. All staff return an hour after a trail opens. Upkeep stays. |
-| Close buildings off-season | On/off | On | When a ski area turns off-season, its lodges, Ski School, Ski Bus Depot, grooming sheds and pump houses close. They pay a tenth of the upkeep and no wages. They open again an hour after a trail opens. A pump house opens when its snow guns start, a grooming shed when there is snow to groom. A building you deactivate or activate yourself stays as you set it. |
+| Attraction strength (*advanced*) | 1 to 10 | 4 | How much trails and lifts add to the attraction score, which is at most 200. See [Attraction Formula](/reference/attraction/). |
 
-## Ski Days
-
-The mod's own visitors: how many go skiing and when (see [Passes and Lessons](/guides/passes-and-lessons/)).
-
-| Option | Range | Default | What it does |
-|---|---|---|---|
-| Locals who ski | 0 to 50 %, step 5 | 25 % | How often residents spend a day skiing. |
-| Tourists who ski | 0 to 100 %, step 5 | 50 % | How often hotel guests do. |
-| Longest ski-day trip (km) | 2 to 12 | 7 | Nobody farther from a lodge, in a straight line, is sent. |
-| Powder pull | 0 to 200 %, step 10 | 100 % | How much a fresh-snow day adds. At 100 %, a full powder day doubles the residents who go. |
-| Lunch break | On | Around midday, some skiers stop for lunch in a lodge near a lift station, then ski on. Seats limit how many eat at once. |
-| Powder-day rush | On | On a powder day, more skiers come in the early morning for the fresh snow. Lift lines grow. |
-| Early skiers | On | Residents decide on a ski day mostly in the early morning, as at a real ski area. Fewer decide after late morning. The number of skiers a day stays about the same. |
-| Sightseeing tourists ski | On | Tourists on a sightseeing trip to a lodge go skiing when they arrive during lift hours. They ride the lifts for a few hours, then return to the lodge and continue their trip. Off: they only visit the lodge. |
-
-## Snow
-
-Snow rules for open trails and snow guns.
+### Snow
 
 | Option | Range | Default | What it does |
 |---|---|---|---|
 | Trails need snow to open | On/off | On | A trail opens when 60 % of it has 50 cm of snow and stays open while 40 % has 16 cm. A run area from 1.0 that is not converted needs 91 cm. Off: every trail counts as open all year, for maps without winter. |
 | Snowmaking margin (°C) | 0 to 6, step 0.1 | 3.3 (38 °F) | At night, snow guns run where the air on the trail is at most this many degrees above freezing. By day they run only at or below freezing. They need a [pump house](/guides/runs-and-snow/#snowmaking). Season and depth: [Snow Conditions](/guides/runs-and-snow/#snow-conditions). |
 
-## Mountain Hazards
+### Mountain Hazards
 
-Avalanche danger, slides and storms. Rules and numbers: [Hazards, Avalanches and Patrol](/guides/hazards/).
+Rules and numbers: [Hazards, Avalanches and Patrol](/guides/hazards/). The options below a switch are gray while it is off.
 
 | Option | Range | Default | What it does |
 |---|---|---|---|
 | Mountain hazards | On/off | On | The main switch for avalanche danger, avalanches and storm holds. After heavy snowfall, steep trails close unless ski patrol covers them. Covered trails can open late. Off: nothing closes for danger or storms. |
 | Hazard frequency | 25 to 200 %, step 25 | 100 % | Higher values raise the avalanche danger and add storm hours. Lower values reduce both. |
-| Avalanches | On/off | On | Out of patrol coverage, a dangerous trail can slide. The slide runs down the slope and closes every trail it reaches. Most slides are small. A larger one also closes the lifts it crosses and slows traffic on a road until a road crew clears the debris. A large one can destroy up to 5 buildings of the resort, and people inside can die. Other buildings stay standing. Sizes: [Hazards](/guides/hazards/#sizes). Needs Mountain hazards and the city's Natural disasters setting on. |
-| Avalanches can injure people | On/off | On | A rare slide can come down an open trail out of patrol coverage during lift hours. Skiers high on the trail make it more likely. It can hurt up to 2 skiers. An ambulance takes them to a hospital, and injured people can die, as with any injury in the city. Off: no slides during lift hours, and resort buildings with people inside stay standing. Slides at dawn still come. Needs Avalanches on. |
-| Storm holds | On/off | On | Lifts high on the mountain stop during storms and start again after. Needs Mountain hazards on. |
+| Avalanches | On/off | On | Out of patrol coverage, a dangerous trail can slide. The slide runs down the slope and closes every trail it reaches. Most slides are small. A larger one also closes the lifts it crosses and slows traffic on a road until a road crew clears the debris. A large one can destroy up to 5 buildings of the resort, and people inside can die. It leaves houses and other city buildings standing. Sizes: [Hazards](/guides/hazards/#sizes). Needs the city's Natural disasters setting on. |
+| Avalanches can injure people | On/off | On | A rare slide can come down an open trail out of patrol coverage during lift hours. Skiers high on the trail make it more likely. It can hurt up to 2 skiers. An ambulance takes them to a hospital, and injured people can die, as with any injury in the city. Off: no slides during lift hours, and resort buildings with people inside stay standing. Slides at dawn still come. |
+| Avalanches across the whole map | On/off | Off | Avalanches also come down steep slopes outside your ski areas, one or two in a snowy winter and never two within 24 hours. A few small ones reach nothing. They can destroy or damage buildings of every kind, and people can die. The game's Disaster Control view colors the slopes outside your ski areas where an avalanche can reach a building, a road or a track. Needs the city's Natural disasters setting on. See [Hazards](/guides/hazards/#options). |
+| Storm holds (*advanced*) | On/off | On | Lifts high on the mountain stop during storms and start again after. |
 
-## Trails
+## Appearance
 
-Trail looks, cat tracks and the Resort Planner.
+All of these change the look only. Snow, ratings and money stay the same.
 
 | Option | Default | What it does |
 |---|---|---|
+| Snow on trails | On | Each trail shows its snow: corduroy where it is groomed, packed snow elsewhere, a glaze where it is icy, and gaps where it is bare. |
+| Trail signs | On | Signposts, boards, difficulty markers and edge poles along the trails, the sign gantries at trail junctions and the status board at each lift. Off removes them all. |
+| Show trail names on the hill | On | Each trail's name on the ground at the trail's center, in its difficulty color, at piste-map distance. With the hub closed, only trails with snow show theirs. The names step aside while you draw or edit a trail. |
+| Trail numbers (*advanced*) | On | Puts each trail's number before its name in the hub's trail rows and on the trail map, as in *12 Falcon Plunge*. Trail signs follow the grading: European signs always show the number, North American signs never do. |
+| Guns and lights along trails | 25 to 200 %, step 25, default 100 % | How many snow guns and light masts stand along the edges of trails with snowmaking or lights. 200 % stands twice as many, 25 % a quarter. |
+| Show snow groomers | On | Snow groomers stand at the grooming shed by day and drive the trails at night. Off hides them. Trails are groomed either way. |
+| Snow-gun plumes (*advanced*) | On | A vapor plume while the guns make snow. |
+
+## Building
+
+### Tools and Guides
+
+| Option | Default | What it does |
+|---|---|---|
+| Resort Planner | On | Outline a mountainside and the planner proposes lifts, cat tracks and linked trails. You review the plan, then it builds them. Off: the tool, its key and its hub button do nothing. See [Resort Planner](/guides/runs-and-snow/#resort-planner). |
 | Show the winter snow line while placing | On | Two lines on the terrain: the average winter snow line, and a fainter one below where snow guns start to work. They show while you draw a trail or place a Welcome Sign. For a sign, the tooltip adds the vertical above the snow line and the share of ground above it. |
 | Show the ski area radius | On | A ring around a Welcome Sign being placed or selected, and around every sign while placing a trail, lift or resort building. A blue ring shows the lodge parking radius (**600 m**) around a lodge with a road being placed or selected. |
-| Show slope colors around the cursor | Off | Shows the slope within 300 m of the cursor in the trail colors. The hub's **Slope colors** button does the same. |
-| Show trail names on the hill | On | Each trail's name on the ground at the trail's center, in its difficulty color, at piste-map distance. With the hub closed, only trails with snow show theirs. The names step aside while you draw or edit a trail. |
-| Outline width of 1.0 runs | 0 to 16, step 1, default 8 | Outline width of runs from version 1.0 that are not yet converted to trails ([Old Saves](/guides/migration/)). They show under the bulldozer. Each step is 0.3 m (1 ft), so 8 = 2.4 m (8 ft). 0 keeps the game's thin outline. |
-| Snow-gun plumes | On | A vapor plume while the guns make snow. Look only. |
-| Show snow groomers | On | Snow groomers stand at the grooming shed by day and drive the trails at night. Off hides them. Look only: trails are groomed either way. |
-| Snow on trails | On | Each trail shows its snow: corduroy where it is groomed, packed snow elsewhere, a glaze where it is icy, and gaps where it is bare. Look only: snow, rating and upkeep do not change. |
-| Trail signs | On | Signposts, boards, difficulty markers and edge poles along the trails, the sign gantries at trail junctions and the status board at each lift. Off removes them all. Look only. |
-| Trail numbers | On | Puts each trail's number before its name in the hub's trail rows and on the trail map, as in *12 Falcon Plunge*. Trail signs follow the grading: European signs always show the number, North American signs never do. Look only. |
-| Guns and lights along trails | 25 to 200 %, step 25, default 100 % | How many snow guns and light masts stand along the edges of trails with snowmaking or lights. 200 % stands twice as many, 25 % a quarter. Look only: snowmaking, lights and upkeep stay the same. |
-| Cat track: max slope | 3 to 14°, step 0.5, default 14° | The steepest a cat track may climb. A track that cannot stay under it turns red and asks for more length (a switchback). A max grade changed in 1.0.0 carries over in degrees. |
-| Cat track: width (m) | 8 to 32, step 1, default 20 | Start width of a new cat track: the flat top the tool cuts and fills, and the trail built on it. |
-| Cat track: cut slope (out : down) | 1 to 3, step 0.5, default 1.5 | Meters out per meter down where the track cuts into the hill. Lower is steeper. |
-| Cat track: fill slope (out : up) | 1 to 4, step 0.5, default 2 | Meters out per meter up where the track is built up. Lower is steeper. |
-| Cat track: constant grade | Off | Off: the track follows the ground and moves as little earth as the max slope allows. On: one even slope from end to end. |
-| Resort Planner | On | Outline a mountainside and the planner proposes lifts, cat tracks and linked trails. You review the plan, then it builds them. Off: the tool, its key and its hub button do nothing. See [Resort Planner](/guides/runs-and-snow/#resort-planner). |
+| Lift building aids | On | Shows the direction of the lift line, a guide line and an offset readout while you place a station. A selected lift shows its planned towers. The bulldozer warns what a click on a lift removes. A ring marks the base station's low-voltage stub, orange until a wire reaches it. |
+| Plan lift towers (*advanced*) | On | After you draw or change a lift line, the mod raises its towers and moves them along the line. Chairs and cabins then stay at least 3 m above the ground (trams 5 m). Off: the towers stay where the game puts them. |
 
-## Lifts
+### Cat Tracks
 
-Placement aids.
+Both options are *advanced*.
 
 | Option | Default | What it does |
 |---|---|---|
-| Lift building aids | On | Shows the direction of the lift line, a guide line and an offset readout while you place a station. The bulldozer warns what a click on a lift removes. A ring marks the base station's low-voltage stub, orange until a wire reaches it. |
-| Plan lift towers | On | After you draw or change a lift line, the mod raises its towers and moves them along the line. Chairs and cabins then stay at least 3 m above the ground (trams 5 m). Off: the towers stay where the game puts them. |
-| Animated lift carriers | On | Grips follow the slope of the rope, and chairs and cabins swing in the wind. Off: they hang level and still. |
+| Max slope | 3 to 14°, step 0.5, default 14° | The steepest a cat track may climb. A track that cannot stay under it turns red and asks for more length (a switchback). |
+| Constant grade | Off | Off: the track follows the ground and moves as little earth as the max slope allows. On: one even slope from end to end. |
 
-## Key Bindings
+## Keys and Support
 
-Tools and diagnostics. The hub's status line shows the keys of the tool in use.
+### Key Bindings
+
+The hub's status line shows the keys of the tool in use.
 
 | Action | Default |
 |---|---|
+| Trail tool: toggle | Ctrl+Shift+T. Opens the trail tool, then the bowl brush, then closes. Ctrl + mouse wheel sets the width or brush size. |
+| Lift tool: toggle | Ctrl+Shift+L |
+| Build (lift, trail and planner tools) | Enter. Builds what the open tool shows: the lift line, the drawn trail or cat track, or the plan. |
+| Resort Planner: toggle | Ctrl+Shift+Q. Does nothing while the Resort Planner option is off. |
 | Tree tool: toggle | Ctrl+Shift+G |
 | Tree tool: next tree density (1-8) | Shift+G |
 | Tree tool: interior / tree line | Alt+G |
-| Lift tool: toggle | Ctrl+Shift+L |
-| Build (lift, trail and planner tools) | Enter. Builds what the open tool shows: the lift line, the drawn trail or cat track, or the plan. |
-| Trail tool: toggle | Ctrl+Shift+T. Opens the trail tool, then the bowl brush, then closes. Ctrl + mouse wheel sets the width or brush size. |
-| Resort Planner: toggle | Ctrl+Shift+Q. Inert while the Resort Planner is off. |
-| Slope colors: toggle | No key by default. Turns the slope colors around the cursor on or off. |
+| Slope colors: toggle | No key by default. Turns the slope colors within 300 m of the cursor on or off, like the hub's **Slope colors** button. |
 | Dump diagnostics | Ctrl+Alt+G. Writes the drawing-feedback and tree-tool state to the mod log, for support. Needs Measurement diagnostics on. |
 
-## Diagnostics
-
-For bug reports and field tests.
+### Diagnostics
 
 | Option | Default | What it does |
 |---|---|---|
 | Measurement diagnostics | Off | Extra measurements for field tests that cost a little frame time: a daily ski-day measurement pass and the Ctrl+Alt+G slope capture file. Leave off for normal play. |
-| Show a test avalanche | (button) | Shows one avalanche with its snow cloud on the steepest open trail. Look only: no damage, and nothing is saved. Not on a trail with skiers or debris. Writes one line to the mod log. Needs Measurement diagnostics on. |
-| Copy diagnostics | (button) | Copies a short report to the clipboard for a bug report: mod and game versions, the computer, the options changed from their defaults, the code mods loaded, where the mod log is, and its newest error lines. The Windows user folder is replaced by `%USERPROFILE%`. |
+| Copy diagnostics | (button) | Copies a short report to the clipboard for a bug report. It has the mod and game versions, the computer and the options changed from their defaults, also those that are not on the page. It also has the code mods loaded, where the mod log is, and its newest error lines. The Windows user folder is replaced by `%USERPROFILE%`. |
+| Show a test avalanche | (button) | Shows one avalanche with its snow cloud on the steepest open trail. Look only: no damage, and nothing is saved. Not on a trail with skiers or debris. Writes one line to the mod log. The button shows while Measurement diagnostics is on. |
 
-## Reset
+### Reset
 
 | Option | What it does |
 |---|---|
-| Reset all options to defaults | Restores every option above and every key binding to its default, after a confirmation. |
+| Reset all options to defaults | Restores every option and every key binding to its default, after a confirmation. This includes the advanced options and those that are no longer on the page. |
 | Delete all ski resort content | Deletes everything the mod placed in the loaded city, after a confirmation. That is lifts, stations, Welcome Signs and the mod's buildings (grooming sheds, pump houses and bus depots included). Trails, bowls, cat tracks and safety fences go too. So do the trees the tree tool or the Resort Planner planted. **Use:** before uninstalling (delete, save, then uninstall). **No undo:** keep a save from before. **Untouched:** player power lines, roads and buildings, graded ground, felled trees. A power line ending at a base station: bulldoze that last span first. |
+
+## Options No Longer on the Page
+
+Version 1.2 takes these 13 options off the page. A value you changed before keeps its effect. *Reset all options to defaults* puts it back.
+
+| Option | Now |
+|---|---|
+| Slope colors around the cursor | The hub's **Slope colors** button or its key. |
+| Cat track: width | Ctrl + mouse wheel while you draw, from 8 to 32 m. A new track starts at 20 m. |
+| Cat track: cut slope and fill slope | 1:1.5 and 1:2. |
+| Outline width of 1.0 runs | 2.4 m. |
+| Powder pull, Powder-day rush | A full powder day doubles the residents who go. More of them come early in the morning. |
+| Early skiers | On. Residents decide on a ski day mostly in the early morning. |
+| Sightseeing tourists ski | On. Tourists on a sightseeing trip to a lodge ski a few hours when they arrive during lift hours. |
+| Lesson price | 1.5 lift tickets. |
+| Cold tourism threshold | -30 °C while a ski area has an open trail. The game's own value is -10 °C. |
+| Backcountry trail value | 40 % of a lift-served trail. |
+| Animated lift carriers | On. |

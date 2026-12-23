@@ -241,6 +241,14 @@
     <Compile Include="HistoryTests.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiResortHistory.cs" Link="SkiResortHistory.cs" />
   </ItemGroup>
+  <!-- The options page: the real settings class and its English text over stand-ins for the game types (OP-1 to OP-5). -->
+  <ItemGroup>
+    <Compile Include="SettingsPageTests.cs" />
+    <Compile Include="SettingsPageStubs.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Settings\SkiResortSettings.cs" Link="SkiResortSettings.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Settings\LocaleEN.cs" Link="SettingsLocaleEN.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\OffSeasonRules.cs" Link="OffSeasonRules.cs" />
+  </ItemGroup>
   <ItemGroup>
     <PackageReference Include="UnityMathematics.NoDeps" Version="1.3.2" />
   </ItemGroup>

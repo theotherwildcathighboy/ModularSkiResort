@@ -4038,10 +4038,11 @@ function run(srcDir) {
         [R.infoviewMenuRem([{ group: 1 }, { group: 2 }, { group: 2 }, { group: 2 }]), R.infoviewMenuRem([]), R.infoviewMenuRem(null)], [125, 20, 20]);
       const words = read(path.join("hub", "hubText.ts")), tx = (k) => (words.match(new RegExp("\\b" + k + ': \\["[^"]+", "([^"]*)"\\]')) || [, ""])[1];
       const optionCs = fs.readFileSync(path.join(csDir, "Settings", "LocaleEN.cs"), "utf8");
-      const areas = tx("avaLegendAreas").replace(/^Slopes |\..*$/g, ""), danger = "buildings of every kind, and people can die";
-      eq("T-legend.5 the legend uses the option's words", [optionCs.includes(areas) && optionCs.includes(danger) && tx("avaLegendAreas").includes(danger), optionCs.includes(tx("avaLegendLargest").replace(/^The/, "the")),
+      // the areas leave the ski areas out: the option must say so in the same breath, never "every slope" or "of the map"
+      const areas = "slopes outside your ski areas " + tx("avaLegendAreas").replace(/^Slopes |\..*$/g, ""), danger = "buildings of every kind, and people can die";
+      eq("T-legend.5 the legend uses the option's words", [optionCs.includes(areas) && optionCs.includes(danger) && tx("avaLegendAreas").includes(danger), tx("avaLegendAreas").includes("Ski areas are not shown.") && !/every slope|slope(s)? of the map/i.test(optionCs), optionCs.includes(tx("avaLegendLargest").replace(/^The/, "the")),
         ["yellow is small", "red is large", "purple is very large"].every((w) => optionCs.includes(w)), ["avaLegendSmall", "avaLegendLarge", "avaLegendVeryLarge"].map(tx)],
-        [true, true, true, ["Small", "Large", "Very large"]]);
+        [true, true, true, true, ["Small", "Large", "Very large"]]);
     }
     eq("TB.7 buildingFoldId: one id per building (its entity); byEntity joins by entity and skips holes",
       [BR.buildingFoldId(rows[0]), BR.buildingFoldId(b(s1, E(10, 2), K.Lodge, 0)), [...BR.byEntity([{ lodge: E(10) }, null, { lodge: E(11, 3) }], (r) => r.lodge).keys()],

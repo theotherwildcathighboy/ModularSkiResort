@@ -42,6 +42,7 @@ namespace SkiResortMod.Systems
             public HashSet<Entity> Inside;
             public int Next, Damaged, Destroyed, Spared;
             public float Pace = 1f;
+            public bool Gone;                   // its snow melted; the row stays until the next slide may come (KeepsAway)
         }
 
         private enum Ask : byte { None, Sizes, Start, Test }
@@ -195,8 +196,10 @@ namespace SkiResortMod.Systems
                 bool drawn = live.Path != null;
                 if (r.m_State < SkiMapSlide.Due || r.m_State > SkiMapSlide.Lying)
                     continue;   // a later build's
-                string drop = !Walk(map, r, live) ? "no slope there any more" : r.m_State == SkiMapSlide.Due && !host.DisastersOn ? "the city's Natural disasters setting is off" :
-                    r.m_State == SkiMapSlide.Lying && !AvalancheRules.FrameAfter(r.m_UntilFrame, now) ? "its snow is gone" : null;
+                bool melted = r.m_State == SkiMapSlide.Lying && !AvalancheRules.FrameAfter(r.m_UntilFrame, now);
+                string drop = r.m_State != SkiMapSlide.Lying && !host.DisastersOn ? "the city's Natural disasters setting is off" :
+                    melted ? r.Small || !MapSlideRules.KeepsAway(r.m_StartFrame, now) ? "its snow is gone" : null :
+                    !Walk(map, r, live) ? "no slope there any more" : null;
                 if (drop != null)
                 {
                     Mod.Log.Info($"Map slide {Id(live)}: ends ({drop})");
@@ -204,6 +207,13 @@ namespace SkiResortMod.Systems
                     if (!EntityManager.HasBuffer<SkiMapSlide>(city))
                         return;
                     rows = EntityManager.GetBuffer<SkiMapSlide>(city);
+                    continue;
+                }
+                if (melted)
+                {
+                    if (!live.Gone)
+                        host.Hide(live.Key);
+                    live.Gone = true;
                     continue;
                 }
                 if (r.m_State == SkiMapSlide.Due)
@@ -221,7 +231,7 @@ namespace SkiResortMod.Systems
                     if (live.Hits == null)
                         AskStart(map, live);
                     else
-                        Run(ref r, live, city, host, now);
+                        Run(ref r, i, live, city, host, now);
                     if (EntityManager.TryGetBuffer(city, false, out rows))   // an event entity was made: the buffer moved
                         rows[i] = r;
                     else
@@ -272,9 +282,9 @@ namespace SkiResortMod.Systems
                 Live live = m_Live[i];
                 if ((r.m_State != SkiMapSlide.Due && r.m_State != SkiMapSlide.Running) || live.Hits != null || live.Path == null)
                     continue;
-                if (r.m_State == SkiMapSlide.Due && m_Slides[0].Own != 0)
+                if (m_Slides[0].Own != 0)   // Running too: something of the ski area was built there in the pause after a load
                 {
-                    Mod.Log.Info($"Map slide {Id(live)}: does not start, its path now touches a ski area");
+                    Mod.Log.Info($"Map slide {Id(live)}: ends, its path now touches a ski area");
                     RemoveRow(city, i);
                     return;
                 }
@@ -305,8 +315,9 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>The front's next stretch: every building it has come to. At its end the roads and tracks slow down.</summary>
-        private void Run(ref SkiMapSlide r, Live live, Entity city, IMapSlideHost host, uint now)
+        /// <summary>The front's next stretch: every building it has come to. At its end the roads and tracks slow down. The row
+        /// is written before each step that can fail: a load must not hit a building twice.</summary>
+        private void Run(ref SkiMapSlide r, int row, Live live, Entity city, IMapSlideHost host, uint now)
         {
             float t = (int)(now - (uint)r.m_StartFrame) / (float)AvalancheCloudRules.FramesPerSecond;   // the simulation clock, as all damage: in a slow city the drawn front is ahead (ResortBatch AV-C15)
             int left = HitsPerUpdate;
@@ -314,6 +325,7 @@ namespace SkiResortMod.Systems
             {
                 MapSlideHit h = live.Hits[live.Next++];
                 r.m_FrontCm = (int)(h.AlongM * 100f);
+                Put(city, row, r);
                 left--;
                 switch (Hit(h, r.m_Size, live, city, host, true, out _, out _))
                 {
@@ -326,13 +338,14 @@ namespace SkiResortMod.Systems
             if (live.Next < live.Hits.Count || t < AvalancheCloudRules.StaggerS(r.LengthM))
                 return;
             r.m_State = SkiMapSlide.Lying;
+            Put(city, row, r);
             m_Damages += live.Damaged;
             m_Destroys += live.Destroyed;
             m_Spares += live.Spared;
             EndWarning(city);
             if (AvalancheSizeRules.Harms(r.m_Size))
                 host.LayDebris(ViewOf(r, live), AvalancheSizeRules.ClearHours(r.m_Size, false), live.Edges);
-            Mod.Log.Info($"Map slide {Id(live)}: down; {live.Destroyed} building(s) destroyed, {live.Damaged} damaged, {live.Spared} spared for the people in them");
+            Mod.Log.Info($"Map slide {Id(live)}: down; {live.Destroyed} building(s) destroyed, {live.Damaged} damaged, {live.Spared} spared (people in them, or the ski area's)");
             live.Hits.Clear();
             live.Edges.Clear();
             live.Next = 0;
@@ -369,6 +382,12 @@ namespace SkiResortMod.Systems
             }
             Mod.Log.Info($"Map slide {Id(live)}: \"{host.NameOf(b, h.Prefab)}\" ({b.Index}:{b.Version}) damaged by {damage * 100f:F0} %, now {total * 100f:F0} %");
             return fate;
+        }
+
+        private void Put(Entity city, int row, in SkiMapSlide r)
+        {
+            if (EntityManager.TryGetBuffer(city, false, out DynamicBuffer<SkiMapSlide> rows) && row < rows.Length)
+                rows[row] = r;
         }
 
         private static int Id(Live live) => -1 - live.Key.Index;

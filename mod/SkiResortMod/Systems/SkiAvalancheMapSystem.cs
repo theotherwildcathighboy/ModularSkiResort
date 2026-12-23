@@ -346,7 +346,7 @@ namespace SkiResortMod.Systems
         {
             job.Update(this);
             job.OwnGround = own.Ground;
-            job.OwnPrefabs = own.Prefabs;
+            job.OwnBuildings = own.Buildings;
             job.Hits = own.Hits;
             job.Hit = own.Hit;
             job.Objects = m_ObjectSearch.GetStaticSearchTree(readOnly: true, out JobHandle objects);

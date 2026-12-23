@@ -24,6 +24,8 @@ namespace SkiResortMod.Systems
         private int m_BandAt, m_BandsMap = -1, m_BandsClimate = int.MinValue, m_LastHour = int.MinValue;
         private double[] m_YearNew, m_SmallNew, m_Year, m_Small;   // the danger over the threshold per hour of the year
         private double m_YearSum, m_SmallSum;
+        private double[] m_Chance;         // of a slide that reaches something, per hour of the year (MapSlideRules.SpacedChances)
+        private int m_ChancePct;           // for this hazard frequency
         private uint m_MapSeed;
 
         // the slide that is chosen (Ask.Sizes)
@@ -35,7 +37,7 @@ namespace SkiResortMod.Systems
         {
             m_BandsMap = -1;
             m_BandsClimate = m_LastHour = int.MinValue;
-            m_Year = m_Small = null;
+            m_Year = m_Small = m_Chance = null;
         }
 
         private void StepHour(Entity city, SkiAvalancheMapSystem map, IMapSlideHost host, uint now)
@@ -58,6 +60,7 @@ namespace SkiResortMod.Systems
                     return;
                 m_Year = m_YearNew;
                 m_Small = m_SmallNew;
+                m_Chance = null;
                 m_YearSum = m_SmallSum = 0.0;
                 foreach (double d in m_Year)
                     m_YearSum += d;
@@ -73,9 +76,31 @@ namespace SkiResortMod.Systems
             if (first || !host.DisastersOn || m_Live.Count >= MapSlideRules.MaxLying || !AllLying(city))
                 return;
             int frequency = SkiResortSettings.HazardFrequencyPctOf(Mod.Settings);
-            bool large = MapSlideRules.Dice(hour, m_MapSeed, 1) < MapSlideRules.HourChance(m_Year[c.Hour], m_YearSum, MapSlideRules.SlidesPerYear, frequency);
+            bool large = !Away(city, now) && MapSlideRules.Dice(hour, m_MapSeed, 1) < ChanceAt(c.Hour, frequency);
             if (large || MapSlideRules.Dice(hour, m_MapSeed, 2) < MapSlideRules.HourChance(m_Small[c.Hour], m_SmallSum, MapSlideRules.SmallPerYear, frequency))
                 Aim(map, c, hour, !large);
+        }
+
+        private double ChanceAt(int hour, int frequency)
+        {
+            if (m_Chance == null || m_ChancePct != frequency)
+            {
+                m_Chance = MapSlideRules.SpacedChances(m_Year, m_YearSum, MapSlideRules.SlidesPerYear, frequency);
+                m_ChancePct = frequency;
+            }
+            return m_Chance[hour];
+        }
+
+        /// <summary>A slide that reached something started less than SpacingHours ago.</summary>
+        private bool Away(Entity city, uint now)
+        {
+            if (m_Live.Count == 0)
+                return false;
+            DynamicBuffer<SkiMapSlide> rows = EntityManager.GetBuffer<SkiMapSlide>(city, true);
+            for (int i = 0; i < rows.Length; i++)
+                if (!rows[i].Small && MapSlideRules.KeepsAway(rows[i].m_StartFrame, now))
+                    return true;
+            return false;
         }
 
         private void FindBands(SkiAvalancheMapSystem map, int hours)
@@ -150,7 +175,7 @@ namespace SkiResortMod.Systems
                 if (line == null)
                     return false;
                 foreach (Live live in m_Live)
-                    if (live.Path != null && MapSlideRules.Overlap(line, s.HalfM, live.Path, live.Slide.HalfM))
+                    if (live.Path != null && !live.Gone && MapSlideRules.Overlap(line, s.HalfM, live.Path, live.Slide.HalfM))
                         return false;
                 m_Slides.Add(s);
             }

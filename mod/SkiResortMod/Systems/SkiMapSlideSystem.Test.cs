@@ -99,7 +99,7 @@ namespace SkiResortMod.Systems
             if (MapSlideHost.Current != null && MapSlideHost.Current.TryClimate(out MapSlideClimate c) && m_Year != null && c.Hour < m_Year.Length)
             {
                 d["dangerNow"] = m_Year[c.Hour];
-                d["chanceNow"] = MapSlideRules.HourChance(m_Year[c.Hour], m_YearSum, MapSlideRules.SlidesPerYear, Settings.SkiResortSettings.HazardFrequencyPctOf(Mod.Settings));
+                d["chanceNow"] = Away(m_City.City, m_Simulation.frameIndex) ? 0.0 : ChanceAt(c.Hour, Settings.SkiResortSettings.HazardFrequencyPctOf(Mod.Settings));
             }
             if (m_City.City != Entity.Null && EntityManager.HasBuffer<SkiMapSlide>(m_City.City))
             {

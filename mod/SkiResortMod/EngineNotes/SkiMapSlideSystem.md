@@ -36,6 +36,10 @@ The danger is the one of a trail: new snow of the last 24 hours, warm hours, the
 height for all 288 hours of the climate year. `SlidesPerYear` (1.5) and `SmallPerYear` (3) are shared out by the danger of the hours. A
 year with less than 4 hours of full danger has fewer slides. The option "Hazard frequency" scales both.
 
+Two slides that reach something start at least 24 game hours apart (`SpacingHours`). The year's number stays the same: `SpacedChances`
+raises the chance of an hour by the share that the pause takes away. A year whose danger lies in a day or two can fall short. The row of
+a slide stays saved for these 24 hours, also when its snow is gone, so a load does not end the pause.
+
 The dice comes from the hour and the map. The first hour after a load brings none, so a player cannot get a slide by loading again and
 again.
 
@@ -59,6 +63,12 @@ The people stay away for 30 seconds after the start at the latest, and come back
 - A building that needs a road waits for a fire engine that clears the ruin (`CollapsedBuildingSystem`).
 - A zoned building then disappears and the lot builds again. A placed building stays as a ruin with the game's own rebuild button.
 
+## What is spared
+
+A path that touches a ski area carries no map slide. A ski area is its trails, its lift lines, the buildings of the mod and each building
+merged into it. The test runs when a slide is chosen, when it starts, and after a load for a slide that runs. With the city's Natural
+disasters off, a slide that is due or runs ends at once.
+
 ## Clock
 
 Damage and debris follow the simulation clock (ResortBatch AV-C15). The look follows the pace of `SkiAvalancheCloudSystem`. In a city that
@@ -66,8 +76,8 @@ runs at a quarter of its speed the cloud is down first and the buildings fall so
 
 ## Saved data
 
-`SkiMapSlide`, a buffer on the city entity, only while a slide is due, runs or lies. A running slide keeps how far it has come, so a load
-in the middle does not hit a building twice. What it did to the city is the game's own data. Without the mod the buffer is an unknown type
+`SkiMapSlide`, a buffer on the city entity, only while a slide is due, runs or lies. A running slide keeps how far it has come. That
+is written before each hit, so a load does not hit a building twice, also after an error. What it did to the city is the game's own data. Without the mod the buffer is an unknown type
 and the game skips it.
 
 ## Cost

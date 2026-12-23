@@ -18,7 +18,7 @@ If the panel shows a problem line ("No lift yet", "Lodge or school: road require
 
 - Snow decides everything. While you place a sign or draw a run, the game shows the average winter snow line and a fainter line below it. The fainter line marks where snow guns start to work (option, on by default). Build on or above both.
 - A trail needs snow to open: 3 feet (91 cm) over 60 percent of it with snow guns, 20 inches (50 cm) without. Runs with snow guns make their own snow where it is cold enough, from two months before winter to one month after.
-- A mountain with no real winter needs the option **Snow & season gating** turned off. Then every run counts as open all year.
+- A mountain with no real winter needs the option **Trails need snow to open** turned off. Then every run counts as open all year.
 - Ski-day guests drive from homes and hotels, and few make a trip beyond about 7 km. A hill far from the city needs homes or hotels nearby. The panel gives the distance when it is too far.
 
 ## Lifts
@@ -41,7 +41,7 @@ Lifts are power-line networks, so they follow power-line rules.
 - The base station acts as a transformer. Wire a **low-voltage line** into the stub near the base station's power pole. The line carries the power up the mountain. The top station needs no hookup.
 - No power, no lift. The panel lists it as a problem.
 - City high-voltage lines cannot join a lift tower, stub or lift line: the game refuses them. Low-voltage lines still power a lift.
-- **Before uninstalling the mod, bulldoze your lifts and runs** (or use Options > Modular Ski Resort > Reset > **Delete all ski resort content**). Then save the city. Otherwise the city still loads, but buildings and stations turn into placeholder blocks and runs stay as flat patches.
+- **Before uninstalling the mod, bulldoze your lifts and runs** (or use Options > Modular Ski Resort > Keys and support > **Delete all ski resort content**). Then save the city. Otherwise the city still loads, but buildings and stations turn into placeholder blocks and runs stay as flat patches.
 
 ## Runs
 
