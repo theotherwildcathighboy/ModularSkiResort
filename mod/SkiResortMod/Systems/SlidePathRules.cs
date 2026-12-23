@@ -1,5 +1,5 @@
 // A slide's path: one line from the terrain for the cloud, the drawn slide, the damage corridor, the roads and the closed trails.
-// Pure: System + Unity.Mathematics + TrailRules. Tests: TrailBatch AV-P*.
+// Pure: System + Unity.Mathematics + TrailRules. Tests: TrailBatch AV-P*. WalkInto and EndOf also run in the map scan's Burst job (AV-M*).
 //   Path    from the release point (the higher end of the trail's start zone) down the real slope, off the trail where the slope goes.
 //           Every StepM the direction turns toward the downhill gradient in proportion to the grade, so a flat bench or a cat track
 //           across the slope hardly turns it; then a smoothing over +-SmoothSteps takes out the small gullies.
@@ -12,6 +12,30 @@ using Unity.Mathematics;
 
 namespace SkiResortMod.Systems
 {
+    /// <summary>The terrain a slide runs on: a function on the main thread, a copied grid in the map scan's job.</summary>
+    internal interface ISlideGround
+    {
+        float At(float2 p);
+    }
+
+    /// <summary>A buffer of points for WalkInto and EndOf (an array, or a job's native memory).</summary>
+    internal interface ISlidePoints
+    {
+        float2 this[int i] { get; set; }
+    }
+
+    internal struct FuncGround : ISlideGround
+    {
+        public Func<float2, float> H;
+        public float At(float2 p) => H(p);
+    }
+
+    internal struct SlideArray : ISlidePoints
+    {
+        public float2[] A;
+        public float2 this[int i] { get => A[i]; set => A[i] = value; }
+    }
+
     internal static class SlidePathRules
     {
         public const float StepM = 4f;               // the walk's step
@@ -33,29 +57,57 @@ namespace SkiResortMod.Systems
         /// <summary>The downhill gradient (plan direction, its length = the grade) at <paramref name="p"/>, read over +-<paramref name="windowM"/>.</summary>
         public static float2 Downhill(Func<float2, float> h, float2 p, float windowM = GradientM)
         {
+            var g = new FuncGround { H = h };
+            return Downhill(ref g, p, windowM);
+        }
+
+        public static float2 Downhill<G>(ref G h, float2 p, float windowM) where G : struct, ISlideGround
+        {
             float2 e1 = new float2(windowM, 0f), e2 = new float2(0f, windowM);
-            float2 g = -new float2(h(p + e1) - h(p - e1), h(p + e2) - h(p - e2)) / (2f * windowM);
+            float2 g = -new float2(h.At(p + e1) - h.At(p - e1), h.At(p + e2) - h.At(p - e2)) / (2f * windowM);
             return math.all(math.isfinite(g)) ? g : float2.zero;
         }
+
+        /// <summary>The points WalkInto needs in its raw buffer (and at most writes to the other one) for this length.</summary>
+        public static int WalkPoints(float lengthM) => (int)math.ceil(math.max(0f, lengthM) / StepM) + 1 + 2 * SmoothSteps + 2;
 
         /// <summary>The path's plan points from <paramref name="release"/> on, about StepM apart, at least <paramref name="lengthM"/> long
         /// (no end rule: End). A longer path starts with the same points as a shorter one. Null without a slope at the release.</summary>
         public static float2[] Walk(Func<float2, float> h, float2 release, float lengthM)
         {
-            float2 d = math.normalizesafe(Downhill(h, release));
-            if (math.lengthsq(d) < 0.5f || !math.all(math.isfinite(release)))
+            var ground = new FuncGround { H = h };
+            var raw = new SlideArray { A = new float2[WalkPoints(lengthM)] };
+            var pts = new SlideArray { A = new float2[raw.A.Length] };
+            int n = WalkInto(ref ground, release, lengthM, ref raw, ref pts);
+            if (n == 0)
                 return null;
-            int n = (int)math.ceil(math.max(0f, lengthM) / StepM) + 1, all = n + 2 * SmoothSteps + 2;
-            var raw = new float2[all];
-            raw[0] = release;
+            Array.Resize(ref pts.A, n);
+            return pts.A;
+        }
+
+        /// <summary>Walk into <paramref name="pts"/>, with <paramref name="raw"/> as scratch (WalkPoints each). Returns the number of
+        /// points, 0 without a slope at the release.</summary>
+        public static int WalkInto<G, P>(ref G h, float2 release, float lengthM, ref P raw, ref P pts) where G : struct, ISlideGround where P : struct, ISlidePoints
+        {
+            if (!math.all(math.isfinite(release)))
+                return 0;
+            float2 d = math.normalizesafe(Downhill(ref h, release, GradientM));
+            if (math.lengthsq(d) < 0.5f)
+                return 0;
+            int all = WalkPoints(lengthM);
+            float2 at = release;
+            raw[0] = at;
             for (int i = 1; i < all; i++)
             {
-                float2 g = Downhill(h, raw[i - 1] + 0.5f * StepM * d);
+                float2 g = Downhill(ref h, at + 0.5f * StepM * d, GradientM);
                 d = math.normalizesafe(d + StepM / TurnM * g, d);
-                raw[i] = raw[i - 1] + StepM * d;
+                at += StepM * d;
+                raw[i] = at;
             }
-            var pts = new List<float2>(n + 4) { release };
+            pts[0] = release;
+            int n = 1;
             float run = 0f;
+            float2 last = release;
             for (int i = 1; i + SmoothSteps < all && run < lengthM; i++)
             {
                 int k = math.min(SmoothSteps, i);
@@ -68,10 +120,11 @@ namespace SkiResortMod.Systems
                     w += c;
                 }
                 float2 p = sum / w;
-                run += math.distance(pts[pts.Count - 1], p);
-                pts.Add(p);
+                run += math.distance(last, p);
+                pts[n++] = p;
+                last = p;
             }
-            return pts.ToArray();
+            return n;
         }
 
         /// <summary>Where a slide of at most <paramref name="maxM"/> ends on <paramref name="path"/> (m along it), by the end rule in the
@@ -79,17 +132,28 @@ namespace SkiResortMod.Systems
         public static float End(float2[] path, float[] y, float maxM)
         {
             float[] arc = TrailRules.Arc(path);
-            float len = math.min(maxM, arc[arc.Length - 1]), low = y[0];
+            var line = new SlideArray { A = new float2[path.Length] };
+            for (int i = 0; i < path.Length; i++)
+                line.A[i] = new float2(arc[i], y[i]);
+            return EndOf(ref line, path.Length, maxM);
+        }
+
+        /// <summary>End on the path's profile: <paramref name="line"/>[i] = the distance along the path and the height at point i.</summary>
+        public static float EndOf<P>(ref P line, int count, float maxM) where P : struct, ISlidePoints
+        {
+            float len = math.min(maxM, line[count - 1].x), low = line[0].y;
             int back = 0;
-            for (int i = 1; i < path.Length && arc[i] <= len; i++)
+            for (int i = 1; i < count && line[i].x <= len; i++)
             {
-                if (!math.isfinite(y[i]) || y[i] > low + RiseM)
-                    return arc[i - 1];
-                low = math.min(low, y[i]);
-                while (back + 1 < i && arc[i] - arc[back + 1] >= FlatWindowM)
+                float2 at = line[i];
+                if (!math.isfinite(at.y) || at.y > low + RiseM)
+                    return line[i - 1].x;
+                low = math.min(low, at.y);
+                while (back + 1 < i && at.x - line[back + 1].x >= FlatWindowM)
                     back++;
-                if (arc[back] >= StartZoneM && arc[i] - arc[back] >= FlatWindowM && (y[back] - y[i]) / (arc[i] - arc[back]) < FlatGrade)
-                    return arc[i];
+                float2 from = line[back];
+                if (from.x >= StartZoneM && at.x - from.x >= FlatWindowM && (from.y - at.y) / (at.x - from.x) < FlatGrade)
+                    return at.x;
             }
             return len;
         }

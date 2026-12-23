@@ -775,6 +775,10 @@ namespace SkiResortMod
             // under them). ONE anchor only. Game mode only. Writes nothing.
             updateSystem.UpdateBefore<SkiCoverageOverlaySystem, Game.Rendering.OverlayRenderSystem>(SystemUpdatePhase.Rendering);
 
+            // The avalanche paths of the whole map (option, off by default): scans in jobs, draws while the game's Disaster Control view is open.
+            // Before OverlayRenderSystem (same reason). Its own system, so the layout guard can switch it off alone. ONE anchor only.
+            updateSystem.UpdateBefore<SkiAvalancheMapSystem, Game.Rendering.OverlayRenderSystem>(SystemUpdatePhase.Rendering);
+
             // LV stub marker: where a base station takes power (its own LV stub, never its road). Before OverlayRenderSystem (same reason
             // as the snow line: the renderer uploads and clears its lists in the same frame). ONE anchor only. Gated by LiftBuildAids inside.
             // Game mode only. Writes nothing.

@@ -275,7 +275,7 @@ namespace SkiResortMod.Systems
             hi += marginM;
         }
 
-        private static bool InQuad(float2 p, float2 c0, float2 c1, float2 c2, float2 c3)
+        internal static bool InQuad(float2 p, float2 c0, float2 c1, float2 c2, float2 c3)
         {
             float d0 = Cross(c0, c1, p), d1 = Cross(c1, c2, p), d2 = Cross(c2, c3, p), d3 = Cross(c3, c0, p);
             bool neg = d0 < 0f || d1 < 0f || d2 < 0f || d3 < 0f, pos = d0 > 0f || d1 > 0f || d2 > 0f || d3 > 0f;

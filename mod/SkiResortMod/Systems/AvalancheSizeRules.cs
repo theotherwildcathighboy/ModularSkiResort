@@ -2,7 +2,7 @@
 // System + Unity.Mathematics, linked into tests/ResortBatch (AV-Z*) and tests/TrailBatch.
 //   Roll    small slides are common, large ones rare; danger and snow load shift the odds up (Odds). The slope caps the result: a size
 //           needs a path longer than the next smaller size runs, and enough drop (MaxSize).
-//   Table   runout, width, buildings, roads and lifts, clear time, pile and cloud by size (Rows).
+//   Table   runout, width, buildings, roads and lifts, clear time, pile and cloud by size (Of).
 // A slide saved without a size (1.0.0 to 1.1.3) is a size 3. The numbers' sources: EngineNotes/AvalancheSizeRules.md.
 
 using System;
@@ -10,6 +10,18 @@ using Unity.Mathematics;
 
 namespace SkiResortMod.Systems
 {
+    /// <summary>The height a path loses after so many meters of it (MaxSize).</summary>
+    internal interface ISlideDrop
+    {
+        float DropAt(float m);
+    }
+
+    internal struct FuncDrop : ISlideDrop
+    {
+        public Func<float, float> At;
+        public float DropAt(float m) => At(m);
+    }
+
     internal static class AvalancheSizeRules
     {
         public const byte Min = 1, Max = 5, Legacy = 3;
@@ -21,17 +33,19 @@ namespace SkiResortMod.Systems
             public int Buildings;
         }
 
-        /// <summary>The table. Share: how often at Odds 1. MarginM: the corridor's reach past the deposit. DropM: the least height drop.</summary>
-        private static readonly Row[] s_Rows =
+        /// <summary>The table. Share: how often at Odds 1. MarginM: the corridor's reach past the deposit. DropM: the least height drop.
+        /// Code, not a static array: the map scan's Burst job reads it too.</summary>
+        private static Row Of(byte size)
         {
-            new Row { Share = 0.50f, RunoutM = 60f, WidthM = 15f, MarginM = 0f, DropM = 0f, ClearPatrolH = 2f, ClearH = 2f, Buildings = 0 },
-            new Row { Share = 0.30f, RunoutM = 120f, WidthM = 25f, MarginM = 10f, DropM = 25f, ClearPatrolH = 6f, ClearH = 12f, Buildings = 0 },
-            new Row { Share = 0.15f, RunoutM = 250f, WidthM = 40f, MarginM = 20f, DropM = 50f, ClearPatrolH = 12f, ClearH = 36f, Buildings = 1 },
-            new Row { Share = 0.04f, RunoutM = 450f, WidthM = 60f, MarginM = 20f, DropM = 100f, ClearPatrolH = 24f, ClearH = 48f, Buildings = 3 },
-            new Row { Share = 0.01f, RunoutM = 800f, WidthM = 90f, MarginM = 20f, DropM = 180f, ClearPatrolH = 48f, ClearH = 72f, Buildings = 5 },
-        };
-
-        private static Row Of(byte size) => s_Rows[math.clamp((int)size, Min, Max) - 1];
+            switch (math.clamp((int)size, Min, Max))
+            {
+                case 1: return new Row { Share = 0.50f, RunoutM = 60f, WidthM = 15f, MarginM = 0f, DropM = 0f, ClearPatrolH = 2f, ClearH = 2f, Buildings = 0 };
+                case 2: return new Row { Share = 0.30f, RunoutM = 120f, WidthM = 25f, MarginM = 10f, DropM = 25f, ClearPatrolH = 6f, ClearH = 12f, Buildings = 0 };
+                case 3: return new Row { Share = 0.15f, RunoutM = 250f, WidthM = 40f, MarginM = 20f, DropM = 50f, ClearPatrolH = 12f, ClearH = 36f, Buildings = 1 };
+                case 4: return new Row { Share = 0.04f, RunoutM = 450f, WidthM = 60f, MarginM = 20f, DropM = 100f, ClearPatrolH = 24f, ClearH = 48f, Buildings = 3 };
+                default: return new Row { Share = 0.01f, RunoutM = 800f, WidthM = 90f, MarginM = 20f, DropM = 180f, ClearPatrolH = 48f, ClearH = 72f, Buildings = 5 };
+            }
+        }
 
         /// <summary>The longest runout below the start zone (m).</summary>
         public static float RunoutM(byte size) => Of(size).RunoutM;
@@ -43,6 +57,9 @@ namespace SkiResortMod.Systems
 
         /// <summary>The corridor for buildings, lifts and roads reaches this far past the deposit's side (m).</summary>
         public static float MarginM(byte size) => Of(size).MarginM;
+
+        /// <summary>The least height drop (m) of a slide this large.</summary>
+        public static float DropM(byte size) => Of(size).DropM;
 
         /// <summary>The buildings a slide destroys at most.</summary>
         public static int Buildings(byte size) => Of(size).Buildings;
@@ -95,10 +112,16 @@ namespace SkiResortMod.Systems
         /// <paramref name="dropAt"/> = the height lost after so many meters of it.</summary>
         public static byte MaxSize(float pathM, Func<float, float> dropAt)
         {
+            var drop = new FuncDrop { At = dropAt };
+            return MaxSize(pathM, ref drop);
+        }
+
+        public static byte MaxSize<D>(float pathM, ref D drop) where D : struct, ISlideDrop
+        {
             byte size = Min;
             for (byte s = 2; s <= Max; s++)
             {
-                if (pathM - SlideStartZoneM <= RunoutM((byte)(s - 1)) || !(dropAt(math.min(pathM, PathM(s))) >= Of(s).DropM))
+                if (pathM - SlideStartZoneM <= RunoutM((byte)(s - 1)) || !(drop.DropAt(math.min(pathM, PathM(s))) >= Of(s).DropM))
                     break;
                 size = s;
             }

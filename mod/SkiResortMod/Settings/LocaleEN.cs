@@ -144,6 +144,14 @@ namespace SkiResortMod.Settings
                     "A rare avalanche can come down an open trail out of patrol coverage during lift hours. Skiers high on the trail make it more likely. It can hurt up to 2 skiers in its path. An ambulance takes them to a hospital. Injured people can die, as with any injury in the city. Off: no avalanches during lift hours, and buildings with people inside stay standing. Avalanches at dawn still come down. Needs Avalanches on."
                 },
                 {
+                    m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.AvalanchesWholeMap)),
+                    "Avalanches across the whole map"
+                },
+                {
+                    m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.AvalanchesWholeMap)),
+                    "The game's Disaster Control view shows every slope of the map where an avalanche can reach a building, a road or a track. The color is the largest avalanche that can arrive there: yellow is small, red is large, purple is very large. Snow and forest do not change the areas. Avalanches still start only on trails. Needs Mountain hazards and Avalanches on. Off by default."
+                },
+                {
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.StormHolds)),
                     "Storm holds"
                 },
