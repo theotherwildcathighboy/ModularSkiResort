@@ -83,7 +83,7 @@ namespace SkiResortMod.Systems
             public const float RampChillFloor = RunSnowRules.RampChillFloor; // marginal-temperature gun output
             public const float RampChillGain = RunSnowRules.RampChillGain;  // full-cold gun output = Floor+Gain
 
-            // Season gates. The snowmaking margin is not a constant here: it is SnowLineSystem.GetSnowmakingMarginC() (Options > Snow, clamped
+            // Season gates. The snowmaking margin is not a constant here: it is SnowLineSystem.GetSnowmakingMarginC() (Options > Mountain, clamped
             // 0..6, default 2). The system reads it once per evaluated pass and passes it to BuildMask. The estimate (RunSnowRules.ThresholdC) and,
             // through this mask, the upkeep bill read the same value. So the attractiveness score, this injection and the snow shader share one
             // climate model. Groomed runs get help only while ambient hovers near freezing.
@@ -2924,7 +2924,7 @@ namespace SkiResortMod.Systems
             {
                 m_LastGating = gating;
                 m_RunSnowGeneration++;
-                Mod.Log.Info($"Snow [gating] 'Snow & season gating' {(gating ? "on" : "off")}: " +
+                Mod.Log.Info($"Snow [gating] 'Trails need snow to open' {(gating ? "on" : "off")}: " +
                              (gating ? "runs open by their measured snow" : "every run counts as open"));
             }
         }

@@ -90,6 +90,13 @@ Notes...
 - The Today page keeps the same rows all day. Until now, lessons and lunches appeared only after the first one.
 - A closed lift now says why in the Lifts view, and when it opens after avalanche control. "Capacity, running lifts" no longer counts lifts that are closed for the night.
 
+**Options:**
+- The options are now on six tabs: General, Guests and money, Mountain, Appearance, Building, and Keys and support.
+- The page shows 30 options instead of 56. The game's Show Advanced button at the top right shows 14 more.
+- 13 options are no longer on the page. A value you changed keeps its effect. "Reset all options to defaults" puts it back.
+- An option that does nothing because another one is off is gray.
+- "Copy diagnostics" now lists every option you changed.
+
 **Fixes:**
 - The snow cloud of an avalanche no longer stops at a small bump in the slope.
 - An avalanche no longer runs in slow motion when a large city slows the game down.

@@ -20,8 +20,8 @@ Winter ~-5 C gives ~100 m.
   equal bit for bit (ClimateSystem runs earlier in the same frame, SystemOrder.cs:358-360).
 - `GetDayMeanTemperature`: mean of 24 hourly SampleClimate samples ending at the start of the current game hour, cached per (game hour,
   daysPerYear, climate, temperature override). At most one recompute per game hour (SimulationSystem.cs:238, :255).
-- `GetSnowmakingMarginC` is the one snowmaking margin of the mod. `IsSnowGatingEnabled` is the single place that reads "Snow & season
-  gating".
+- `GetSnowmakingMarginC` is the one snowmaking margin of the mod. `IsSnowGatingEnabled` is the single place that reads the option
+  "Trails need snow to open".
 
 ## Logs
 

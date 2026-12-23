@@ -11,21 +11,20 @@ Graphs and equations for every price on this page: [How Demand Works](/guides/ho
 
 Ski days are the mod's own visitors: residents and hotel tourists on a day out skiing. They go to a lodge within the longest ski-day trip of home and pay at the gate.
 
-| Option (Options > Modular Ski Resort > Ski days) | Default | Effect |
+| Option (Options > Modular Ski Resort > Guests and money) | Default | Effect |
 |---|---|---|
 | Locals who ski | 25 % | Residents' skiing frequency. **0** disables residents. |
 | Tourists who ski | 50 % | Same, for hotel guests. |
 | Longest ski-day trip | 7 km | No trips from farther than this to a lodge. Fewer trips with distance. |
-| Powder pull | 100 % | Fresh-snow bonus. At **100 %** a full powder day doubles the residents who go. |
 
-- **Increases trips:** attraction, fresh snow (a powder day is heavy snowfall in the last 24 hours), shorter distance.
+- **Increases trips:** attraction, fresh snow, shorter distance. A powder day is heavy snowfall in the last 24 hours. A full one doubles the residents who go.
 - **Decreases trips:** lift ticket price above **40**, or above **60** / **80** with a better lodge (see Lift Ticket).
 
 ## Lift Ticket
 
 Paid on arrival, from household to city balance. Each ski area has its own ticket price.
 
-- **Default price:** *Default lift ticket price* in Options > Modular Ski Resort > Ski area balance. **Default:** **100**. **Maximum:** **200**, in steps of **5**. **0:** tickets off. A ski area with no price of its own uses it.
+- **Default price:** *Default lift ticket price* in Options > Modular Ski Resort > Guests and money. **Default:** **100**. **Maximum:** **200**, in steps of **5**. **0:** tickets off. A ski area with no price of its own uses it.
 - **Own price:** the Finances view of a ski area has a ticket slider. It sets the price of that area only, and it applies at once. The button *Use the default ticket price* goes back to the Options price. See [Hub Panel](/guides/hub-panel/#finances).
 - **Tickets off:** at that area there are no ticket money, no pass sales, no lessons and no lodge spend.
 - **Ski-day demand:** ski days thin out above a price that depends on the ski area's best lodge. A Chalet Lodge raises it from **40** to **60**, a Swanky Summit or Grand Lodge to **80**. A merged lodge counts as its tier. Share of the ski-day guests who still come:
@@ -58,7 +57,7 @@ Paid on arrival, from household to city balance. Each ski area has its own ticke
 
 Paid by each paying ski guest at the lodges. Scales with lodge tier and with the ticket price of the ski area.
 
-- **Setting:** *Lodge spend per guest*, default **80** per guest, at a ticket of **100**.
+- **Setting:** *Lodge spend per guest* (advanced), default **80** per guest, at a ticket of **100**.
 - **Hut, A-frame:** **80**. **Chalet:** **100**. **Summit, Grand:** **140**. All at a ticket of 100.
 - **Ticket price:** the spend follows it, but slower than the ticket. At a ticket of 50 it is about 30 % less (Grand **99**). At 200 it is about 40 % more (Grand **198**).
 - **Where:** **40 %** is lunch, paid at the lodge where the guest eats lunch on the hill, at that lodge's tier. The rest is paid at the arrival lodge. A guest who does not eat on the hill pays the lunch there too.
@@ -80,7 +79,7 @@ Each ski area has its own pass plan in its Finances view. The plan has these par
 - **Early price:** **20** to **2,000**, in steps of **20**. The price in the first month on sale.
 - **Price rise:** **0** to **50 %**, in steps of **5**. Each rise adds this share to the price, and the price snaps to a step of **20**.
 - **12-month strip:** the months of the season, from its first month. Mark the months on sale as one unbroken run. Mark up to **3** months where a price rise starts. A rise cannot start in the first month on sale. Winter months are underlined.
-- **Default plan:** early price = *Default season pass price* (Options > Modular Ski Resort > Ski area balance, default **400**). One rise of **15 %** starts in the fourth month of the season. The sale runs in months 2 to 5 (August to November for a December winter). A ski area uses it until you set a plan of its own. The button *Use the default pass plan* goes back to it.
+- **Default plan:** early price = *Default season pass price* (Options > Modular Ski Resort > Guests and money, advanced, default **400**). One rise of **15 %** starts in the fourth month of the season. The sale runs in months 2 to 5 (August to November for a December winter). A ski area uses it until you set a plan of its own. The button *Use the default pass plan* goes back to it.
 
 Rules for a change:
 
@@ -121,8 +120,8 @@ A tourist party can hold a destination pass for the season. It pays a day fee at
 
 Requires a ski area with a working **Ski School**.
 
-- **Share:** *Lesson share*, default **30 %** of that day's skiers, at most **50 %**. A resident takes one lesson a day at most.
-- **Price:** *Lesson price (× lift ticket)*, default **1.5** lift tickets at the day's ticket price of the ski area. It needs a ticket price above 0.
+- **Share:** *Lesson share* (advanced option), default **30 %** of that day's skiers, at most **50 %**. A resident takes one lesson a day at most.
+- **Price:** **1.5** lift tickets at the day's ticket price of the ski area. It needs a ticket price above 0.
 - **Payment:** household funds left after the lift ticket or pass. Pass holders take lessons too.
 - **Effect:** residents who take lessons ski harder trails over the seasons.
 - **Share 0:** lessons off.

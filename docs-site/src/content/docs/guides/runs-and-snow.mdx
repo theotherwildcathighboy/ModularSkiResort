@@ -54,7 +54,7 @@ Rating = slope of the **hardest unavoidable pitch**: the crux of the easiest lin
 | 21.8 to 31° | Black diamond | Black piste | 20 |
 | 31° and over | Double black diamond | Ski route (orange) | 28 |
 
-- **Grading:** option **Trail grading** (Options > Modular Ski Resort > Ski Resort hub): Auto (the city's map theme), North American or European. It changes names, markers and colors only. A European green and blue piste are the same band and score the same.
+- **Grading:** option **Trail grading** (Options > Modular Ski Resort > General): Auto (the city's map theme), North American or European. It changes names, markers and colors only. A European green and blue piste are the same band and score the same.
 - **Short steep pitches:** a borderline black or double black rates one band easier when little of the trail is that steep. A pitch whose own steep stretch is **40 m** or longer keeps it. A narrow steep spot, such as a cat track bank, does not keep the harder band. A trail averaging under 14° rates at most blue (European: red), unless its steep stretch is 40 m or longer.
 - **Since 1.0.2:** this rule replaced one that counted shorter pitches and narrow spots toward black. Trails built before may change band, mostly from black to blue, when a save loads.
 - **Cannot be rated:** outline too large, too thin or without terrain. Worth **3**.
@@ -172,15 +172,10 @@ Draw the track and press **Enter**. The tool cuts and fills the ground so the tr
 - **Buildings:** a track can pass a building. The ground under the building stays, and the track blends in around it.
 - **Snow guns:** a new track gets snow guns. A check in the dock turns this off.
 - **Delete:** the trash button on its row in the Trails list, clicked twice. Everything it paid is refunded and the ground stays graded. A cat track from a 1.0 save that is not converted refunds nothing.
-- **Dig only (steep slopes):** a check under **More options** in the hub, called *Ski way* before 1.1.1. The track is cut into the uphill side with a 1:1 bank and nothing is filled. Use it on steep faces, where fill would spill far down the hill. **Ctrl** + mouse wheel sets its width from **8** to **12 m**, starting at **10 m**. Your max slope still applies. The width, cut and fill settings do not. The normal track and Dig only each keep their own width. The check stays on until you switch it off or load a save.
-- **Settings** (Options > Modular Ski Resort > Trails):
-
-  | Setting | Default | Range |
-  |---|---|---|
-  | Max slope | 14° | 3 to 14°, step 0.5 |
-  | Width at the start of a new track | 20 m | 8 to 32 m |
-  | Cut slope | 1:1.5 | 1 to 3 |
-  | Fill slope | 1:2 | 1 to 4 |
+- **Dig only (steep slopes):** a check under **More options** in the hub, called *Ski way* before 1.1.1. The track is cut into the uphill side with a 1:1 bank and nothing is filled. Use it on steep faces, where fill would spill far down the hill. **Ctrl** + mouse wheel sets its width from **8** to **12 m**, starting at **10 m**. Your max slope still applies. The normal track and Dig only each keep their own width. The check stays on until you switch it off or load a save.
+- **Width:** **20 m** at the start of a new track. **Ctrl** + mouse wheel sets it from **8** to **32 m**.
+- **Banks:** a cut goes 1.5 m out for each meter down. A fill goes 2 m out for each meter up.
+- **Settings** (Options > Modular Ski Resort > Building, advanced): **Max slope**, 3 to 14°, default **14°**, and **Constant grade**.
 
 - **Cost:** grading is free, like vanilla terraforming. The track pays the cat track fee.
 - **Refused:** a path that cannot stay under the max slope (the tooltip gives the missing length: add a switchback), legs closer than the track width, a track too steep or with a cliff beside a building or station, a graded strip in water, fill that comes too close to a lift's rope, any change of the ground at a lift tower, and two overlapping cat tracks.
@@ -191,7 +186,7 @@ Draw the track and press **Enter**. The tool cuts and fills the ground so the tr
 
 ## Resort Planner
 
-Outline a region and the planner lays out linked trails and cat tracks, then the lifts that serve them. You review and change the plan. **Build** makes the cat tracks and trails. **Build lifts** then adds the lifts. On by default. Its switch: Options > Modular Ski Resort > Trails > **Resort Planner**.
+Outline a region and the planner lays out linked trails and cat tracks, then the lifts that serve them. You review and change the plan. **Build** makes the cat tracks and trails. **Build lifts** then adds the lifts. On by default. Its switch: Options > Modular Ski Resort > Building > **Resort Planner**.
 
 <Aside type="note" title="Limits">
 On steep ground expect mostly black trails and few greens. Roads and buildings inside the outline are not avoided. The plan keeps clear of water, rail lines on the ground (not tunnels or bridges, and not trams in a road), existing trails, other painted areas, land the city does not own, and existing lifts (their stations and 10 m on each side of their line). **Undo** removes cat tracks and trails only, never a lift, and ends when the tool closes.
@@ -280,7 +275,7 @@ A trail reaches full value only while a lift serves it. See [Lifts](/guides/lift
   - **Aerial tram:** the trail top is within **300 m** of the top terminal and at most **15 m** above it. Not along the line.
 - **Linked trails:** a trail is served too when skiers can get onto it downhill from a served trail in the same ski area. The outlines come within **25 m** or overlap, and at least **30 m** of the trail (or a third of its drop, if less) lies below the junction. Touching only at its own bottom does not count. Service never flows uphill, and a chain of linked trails is served from one lift.
 - **Cat tracks:** skiers get on where a cat track meets a served trail and ride it either way, as long as it never takes them more than **3 m** above where they got on. It serves the trails it meets below that point.
-- **Backcountry:** no lift serves the trail. Counts **40 %** of a served trail (option *Backcountry trail value*).
+- **Backcountry:** no lift serves the trail. Counts **40 %** of a served trail.
 - **Ski patrol:** raises backcountry trails near an active patrol building to at least **70 %**. See [Lodges, Ski School and Patrol](/guides/lodges-school-patrol/).
 
 ## Glades
