@@ -40,9 +40,11 @@ Export/import staging for CS2 Editor assets, organized `<category>/<generation l
   --glass win ... --texpass v1`. It is imported ALONE, with 64 px placeholders for the four LOD0 maps it shares with the
   shipped T sheet and its own 2048 MaskMap. `tools/surface-retarget.js --spec tools/surface-shares.json` then points its
   surface at `SkiSchoolT` (PIPELINE section 5). Never import it with a sheet owner.
-- **buildings/A/SkiGroomingShedA**, **buildings/A/SkiPumpHouseA** (r267: `lodge.py --recipe shed` and `--recipe pumphouse`): each is
-  imported ALONE, with 64 px placeholders for the five LOD0 maps. The retarget rows in `tools/surface-shares.json` then point
-  their surfaces at `SkiSchoolT`, as for `buildings/K/`. **props/A/SkiPumpRiserA** (`pump_riser.py`) has its own 512 maps.
+- **buildings/A/SkiGroomingShedIndustrialA**, **buildings/A/SkiPumpHouseIndustrialA** (r267: `lodge.py --recipe shed` and
+  `--recipe pumphouse` with `--glass win`): lit `_Win` rooms at every LOD, with the Industrial atlas (workshops, no cold tile).
+  Each is imported ALONE, with 64 px placeholders for the four LOD0 maps. The retarget rows in `tools/surface-shares.json`
+  then point their surfaces at `SkiSchoolT`, as for `buildings/K/`. They have no Emissive map: the rooms are the only light.
+  **props/A/SkiPumpRiserA** (`pump_riser.py`) has its own 512 maps.
 - **signs/** — `SkiWelcomeSignA` from `assets/blender/welcome_sign.py`: the mesh for
   SkiResortGate's `m_Meshes` (R14). No `_Win`. Its Write Everywhere layout lives in
   `assets/we/` (data only, optional). `B/` = the shared sign sets (`SkiSignSet{Gate,Grand,Hut,

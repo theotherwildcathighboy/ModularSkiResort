@@ -249,7 +249,7 @@ def _sectional_door(K, C, k, yc, wall):
     for i in range(4):
         uc = yc + (i - 1.5) * 1.36
         a, b, z0, z1 = uc - ww / 2, uc + ww / 2, zc - wh / 2, zc + wh / 2
-        P += K.pane_quad(f"win_bay{k}_w{i}", wall, a, b, z0, z1, d=0.012)
+        P += K.pane_quad(f"win_bay{k}{'ab'[i // 2]}_w{i}", wall, a, b, z0, z1, d=0.012)
         frame += [(a - f, b + f, z1, z1 + f, 0.0, 0.03), (a - f, b + f, z0 - f, z0, 0.0, 0.03),
                   (a - f, a, z0, z1, 0.0, 0.03), (b, b + f, z0, z1, 0.0, 0.03)]
     P += K.wall_boxes(f"door_shedbay{k}_frames", wall, frame, "trim_white")
@@ -372,7 +372,7 @@ def build_shed(recipe, opts):
                         (px - 0.02, yc + SHED_DOOR[0] / 2 - 0.011, FLOOR_Z), "concrete", drop=("-X",))
         P += number_plate(K, f"shed{k + 1}", front, k + 1, yc, SHED_NO[0], SHED_NO[1])
         for tag, a, b in (("a", yc - cin - cw, yc - cin), ("b", yc + cin, yc + cin + cw)):
-            P += K.window_bay(f"cl{k}{tag}", front, a, b, WinSpec(cw, ch, sill, lights=2), room=f"bay{k}")
+            P += K.window_bay(f"cl{k}{tag}", front, a, b, WinSpec(cw, ch, sill, lights=2), room=f"bay{k}{tag}")
     yc = 0.5 * (posts[0][0] + posts[1][0])
     P += K.window_bay("clw", front, yc - cw / 2, yc + cw / 2, WinSpec(cw, ch, sill, lights=2), room="work")
     for k, yl in enumerate(SHED_LINES):
@@ -388,17 +388,18 @@ def build_shed(recipe, opts):
     P += K.window_bay("wf", front, wa, wb, WinSpec(wb - wa, wh, ws, lights=2), room="work")
     P += _shed_canopy(K, x1)
     east, west, back = WallRef("+Y", y1), WallRef("-Y", y0), WallRef("-X", x0)
-    P += K.door_unit("yard", east, -yd, SHED_YDOOR[1], SHED_YDOOR[2], FLOOR_Z, room="bay3", casing=door_casing(K))
+    P += K.door_unit("yard", east, -yd, SHED_YDOOR[1], SHED_YDOOR[2], FLOOR_Z, room="bay3a", casing=door_casing(K))
     P += K.box_part("pad_shedyard", (yd - gd + 0.01, y1, 0.02), (yd + gd - 0.01, y1 + 1.10, FLOOR_Z), "concrete",
                     drop=("-Y",))
     for k, xc in enumerate((-1.60, -5.00, -8.40)):
-        P += K.window_bay(f"ws{k}", west, xc - 0.70, xc + 0.70, WinSpec(1.40, 1.00, 1.55, lights=2), room="work")
+        P += K.window_bay(f"ws{k}", west, xc - 0.70, xc + 0.70, WinSpec(1.40, 1.00, 1.55, lights=2), room=f"west{k}")
     for k, xc in enumerate((-4.20, -8.40)):
-        P += K.window_bay(f"es{k}", east, -xc - 0.70, -xc + 0.70, WinSpec(1.40, 0.75, 2.25, lights=2), room="bay3")
+        P += K.window_bay(f"es{k}", east, -xc - 0.70, -xc + 0.70, WinSpec(1.40, 0.75, 2.25, lights=2),
+                          room="bay3" + "ab"[k])
     for k, yc in enumerate((SY[0] + SHED_WORK / 2,) + SHED_BAYS):
         w = 1.40 if k == 0 else 1.90
         P += K.window_bay(f"bk{k}", back, -yc - w / 2, -yc + w / 2, WinSpec(w, 0.70, 2.10, lights=2),
-                          room="work" if k == 0 else f"bay{k - 1}")
+                          room="work" if k == 0 else f"bay{k - 1}a")
 
     C.assert_lot_margin(P, 4.0 * SHED_LOT[1], 4.0 * SHED_LOT[0], 0.25, "shed")
     C.check_coplanar(P, exempt=KIT_INTERNAL)
@@ -472,19 +473,22 @@ def _shed_rows():
 
 SHED = Recipe(
     key="shed", aliases=("grooming-shed", "groomingshed"), letter="A",
-    asset="SkiGroomingShedCommercialLow", prefab="SkiGroomingShed", category="buildings",
+    asset="SkiGroomingShedIndustrial", prefab="SkiGroomingShed", category="buildings",
     lot=SHED_LOT, base_mode="engine", plinth=None, yaw_deg=0.0, tex=2048, allow_4096=False,
     budget=Budget(5500, 7000, 2750, 500, 500),
     # no raise of a family repeat: these are the family's own maxima (lodge._sheet_repeats takes the max over all recipes)
     tile_scale=(("timber_heavy", 2), ("galv", 2)),
     massing="custom", builder=build_shed,
-    rooms={"work": (1, 1), "bay0": (2, 1), "bay1": (3, 1), "bay2": (4, 1), "bay3": (5, 1)},
-    interior="CommercialLow", slots=SLOTS,
+    # lit rooms: the importer lays one room picture over all windows of a room, so a room is at most one window pair wide
+    # (a bay door or clerestory in one piece gives a picture 2.4 to 2.6 times too wide, the west wall 5 times)
+    rooms={"work": (0, 0), "west0": (1, 0), "west1": (2, 0), "west2": (3, 0),
+           **{f"bay{k}{h}": (k, 1 + i) for k in range(4) for i, h in enumerate("ab")}},
+    interior="Industrial", slots=SLOTS,          # workshop rooms, no cold tile (CommercialLow would hang a burger shop here)
     ground_prefixes=("wall_shedwork", "wall_shedpier", "wall_shedback", "wall_shedwest", "wall_shedeast", "wall_shedstone",
                      "wall_shedbay", "pier_shed"),
     arrival_min_x=1.0,                   # the 10.4 m apron pushes the doors to x 1.35 .. 1.6
-    # one light per room. The bays are dim, so at night the lit bay lamps show which snowcats are bought
-    pane_light=(("win_", "dim"), ("win_work", "lit"), ("win_wf", "lit"), ("win_ws", "lit"), ("win_clw", "lit"),
+    # --glass gls only: the bays are dim, so at night the lit bay lamps show which snowcats are bought
+    pane_light=(("win_", "dim"), ("win_work", "lit"), ("win_wf", "lit"), ("win_west", "lit"), ("win_clw", "lit"),
                 ("win_bk0", "lit")),
     arrival_prefixes=("wall_shedbay", "door_shedbay", "sign_shed", "numplate_", "pad_shed0", "pad_shed1", "pad_shed2",
                       "pad_shed3"),
@@ -652,12 +656,12 @@ def _pump_rows():
 
 PUMP = Recipe(
     key="pumphouse", aliases=("pump-house", "pump"), letter="A",
-    asset="SkiPumpHouseCommercialLow", prefab="SkiPumpHouse", category="buildings",
+    asset="SkiPumpHouseIndustrial", prefab="SkiPumpHouse", category="buildings",
     lot=PUMP_LOT, base_mode="engine", plinth=None, yaw_deg=0.0, tex=1024, allow_4096=False,
     budget=Budget(2500, 3000, 1250, 400, 500),
     tile_scale=(("timber_heavy", 2), ("galv", 2)),
     massing="custom", builder=build_pump,
-    rooms={"pump": (2, 2)}, interior="CommercialLow", slots=SLOTS,
+    rooms={"pump": (2, 2)}, interior="Industrial", slots=SLOTS,
     pane_light=(("win_", "lit"),),       # one room, one light
     ground_prefixes=("wall_pump",),
     arrival_prefixes=("door_pump", "sign_pump", "numplate_", "louv_pump", "pad_pump"),

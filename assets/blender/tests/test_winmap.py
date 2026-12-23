@@ -22,6 +22,11 @@ Gates:
       the lever.
   W6  tram stations have no interior rooms: a tram base or top station (SkiTram*Station*) manifest under assets/import
       lists no `_Win` file, unless it is one of the older names (TRAM_ROOM_EXCEPTIONS); the panes are dark glazing.
+  W7  workshop buildings (WORKSHOP_PREFIXES: grooming shed, pump house) under assets/import light their windows: `_Win` at
+      LOD0, LOD1 and LOD2 with the Industrial atlas (workshop rooms, no cold tile). CommercialLow has no cold tile either, but
+      its tiles are shops (tile 4 is a burger bar, and a building with five rooms shows it).
+  W8  room_uvs on the probe: every pane is its own room, so its picture is upright and inside 0-1, and four windows of
+      one room share one picture that is more than 3 times as wide as high.
 Exit 1 on any failure (summary line); one PASS line otherwise.
 """
 
@@ -50,6 +55,7 @@ HOTEL_KEYWORDS = ("ResidentialLow",)
 TRAM_ROOM_EXCEPTIONS = frozenset(
     [f"SkiTramBaseStation{x}" for x in "ABCDEF"] + [f"SkiTramTopStation{x}" for x in "ABCD"]
     + ["SkiTramBaseStationCommercialLowG"])
+WORKSHOP_PREFIXES = ("SkiGroomingShed", "SkiPumpHouse")
 TRAM_PREFIXES = ("SkiTramBaseStation", "SkiTramTopStation")
 
 # r165 probe readings: (keyword, room index, tile column, tile row from the atlas TOP). Room index = facade offset +
@@ -195,8 +201,39 @@ def w6(root=None):
     return seen
 
 
+def w7(root=None):
+    seen = 0
+    for name, m in manifests(WORKSHOP_PREFIXES, root):
+        seen += 1
+        want = sorted(f"{name}{lod}_Win.fbx" for lod in ("", "_LOD1", "_LOD2"))
+        check(win_files(m) == want, f"W7 {name}: lit windows {win_files(m)}, want {want}")
+        check(W.keyword_of(name) == "Industrial", f"W7 {name}: `_Win` atlas {W.keyword_of(name)}, a workshop uses Industrial")
+    check(root is not None or seen >= 2, f"W7 only {seen} workshop manifests found under {IMPORT_ROOT}")
+    print(f"[W7] {seen} workshop manifests checked")
+    return seen
+
+
+def w8():
+    P, N, UV, T = probe_arrays()
+    uv, size, idx = W.room_uvs(P, T, W.predict_rooms(P, N, UV, T))
+    check(idx.min() >= 0 and uv.min() >= 0.0 and uv.max() <= 1.0, f"W8 uv {uv.min():.3f}..{uv.max():.3f}, rooms from {idx.min()}")
+    for t, tri in enumerate(T):
+        n, p = N[tri[0]], P[tri]
+        right = np.cross(n, (0.0, 1.0, 0.0))                 # game frame (left-handed): the right hand of a viewer in front
+        for a, b in ((0, 1), (1, 2), (2, 0)):
+            du, dv = uv[t, b] - uv[t, a]
+            dr, dy = float((p[b] - p[a]) @ right), float(p[b][1] - p[a][1])
+            check(du * dr >= -1e-9 and dv * dy >= -1e-9 and (abs(dr) < 1e-6 or du != 0) and (abs(dy) < 1e-6 or dv != 0),
+                  f"W8 triangle {t}: the room picture is mirrored or upside down")
+    keep = np.array([t for t in range(8)])                   # the first four panes of one wall, 0.8 m gaps, in one room
+    one = np.full_like(UV, 0.1)
+    r = W.predict_rooms(P, N, one, T[keep])
+    _uv, size, _i = W.room_uvs(P, T[keep], r)
+    check(len(r) == 1 and size[0, 0] > 3.0 * size[0, 1], f"W8 four windows in one room: {len(r)} rooms, picture {size[0]}")
+
+
 def main():
-    for g in (w1, w2, w3, w4, w5, w6):
+    for g in (w1, w2, w3, w4, w5, w6, w7, w8):
         try:
             g()
         except Exception:
@@ -205,7 +242,7 @@ def main():
     if FAILS:
         print(f"test_winmap: {len(FAILS)} FAIL")
         sys.exit(1)
-    print("test_winmap: PASS (W1-W6)")
+    print("test_winmap: PASS (W1-W8)")
 
 
 main()

@@ -153,24 +153,22 @@
       }
     },
     {
-      "surface": "SkiGroomingShedA",
-      "why": "r267: the grooming shed is imported alone with 64 px placeholders; every texel its LOD0 reads is the same in the branch sheet (hash 515d416f2c7da8a5) and the shipped T sheet, so it draws the T sheet in full and adds about 0 MB",
+      "surface": "SkiGroomingShedIndustrialA",
+      "why": "r267: the grooming shed (_Win interior rooms) is imported alone with 64 px placeholders; every texel its LOD0 reads is the same in the branch sheet (hash 34668ae0a2fe3425) and the shipped T sheet, so it draws the T sheet and adds about 0 MB. No Emissive map: the T sheet has no light under this mesh, the rooms are the only light",
       "set": {
         "_BaseColorMap": "SkiSchoolT_BaseColor",
         "_NormalMap": "SkiSchoolT_Normal",
         "_ControlMask": "SkiSchoolT_ControlMask",
-        "_EmissiveColorMap": "SkiSchoolT_Emissive",
         "_MaskMap": "SkiSchoolT_MaskMap"
       }
     },
     {
-      "surface": "SkiPumpHouseA",
-      "why": "r267: the snowmaking pump house, as SkiGroomingShedA",
+      "surface": "SkiPumpHouseIndustrialA",
+      "why": "r267: the snowmaking pump house, as SkiGroomingShedIndustrialA",
       "set": {
         "_BaseColorMap": "SkiSchoolT_BaseColor",
         "_NormalMap": "SkiSchoolT_Normal",
         "_ControlMask": "SkiSchoolT_ControlMask",
-        "_EmissiveColorMap": "SkiSchoolT_Emissive",
         "_MaskMap": "SkiSchoolT_MaskMap"
       }
     }

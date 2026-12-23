@@ -23,6 +23,7 @@ The importer's room build (decompile 1.6.2 Colossal.AssetPipeline, PostProcessor
      the END of the list.
   3. One room per window; later rooms merge into the earliest room with the same floor + room id within 2 m.
   4. RoomIndex = position in that list.
+  5. The picture of a room spans the room bounds along the wall and the floor height (room_uvs), not one window.
 predict_rooms() replays steps 1-4, optionally after gpu_order() (a replay of meshoptimizer's overdraw sort as
 recalled from its source, UNVERIFIED: on lodge N it matched the three ground-floor shop windows and missed the hall
 gable by 3 rooms). Use it for previews only, never as a gate. Each LOD `_Win` mesh is imported on its own.
@@ -55,7 +56,7 @@ COLD_TILES = {
     "ResidentialHigh": frozenset({0}),                  # 0 blue sea-view window; the rest warm-white homes
     "ResidentialLow": frozenset({13}),                  # 13 teal-green wall; the rest lamp-lit bedrooms
     "CommercialLow": frozenset(),                       # kiosks, cafe, book and clothes shops, wood rooms
-    "Industrial": frozenset(),                          # neutral workshops (not a lodge look)
+    "Industrial": frozenset(),                          # workshops, white to amber light (not a lodge look)
 }
 
 # Warm / lodge-like tiles (wood, red, lamp light). Neither cold nor warm = neutral.
@@ -63,6 +64,7 @@ WARM_TILES = {
     "CommercialHigh": frozenset({1, 2, 3, 5, 6, 7, 8, 15}),
     "Default": frozenset({0, 2, 3, 4, 5, 8, 10, 14, 15}),
     "CommercialLow": frozenset({1, 2, 4, 7, 8, 9, 13, 15}),
+    "Industrial": frozenset({1, 2, 4, 5, 6, 8, 12, 14, 15}),        # tile mean red / blue over 1.15 (linear)
     "ResidentialHigh": frozenset({4, 7, 9, 10, 11, 12, 14, 15}),
     "ResidentialLow": frozenset({0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 15}),
 }
@@ -235,6 +237,8 @@ def _extract_floors(windows, floor_h):
     for k, s in enumerate(sl):
         for w in s.windows:
             w.floor = k
+            # Slice.FloorBounds: the lower margin goes down, the upper one is subtracted too (decompile as written)
+            w.floor_y = (float(s.bounds[0][1]) - s.bmin, float(s.bounds[1][1]) - s.bmax)
 
 
 class _Window:
@@ -246,6 +250,7 @@ class _Window:
                 b = tri_bounds[t] if b is None else _encap(b, tri_bounds[t])
         self.bounds = b
         self.floor = -1
+        self.floor_y = (0.0, 0.0)
         self.room = -1
         self.empty = False
         self.normal = None
@@ -352,7 +357,8 @@ def predict_rooms(positions, normals, uvs, tris, floor_h=3.0, max_window_distanc
 
     positions / normals: (V, 3) in the importer frame (meters, Y up; mirroring does not change the result).
     uvs: (V, 2). tris: (T, 3) vertex indices in index-buffer order (vertices already split per UV like the game's
-    mesh). Returns a list of rooms in RoomIndex order: dicts {index, cell, floor, tris: [triangle numbers]}."""
+    mesh). Returns a list of rooms in RoomIndex order: dicts {index, cell, floor, tris: [triangle numbers], tile,
+    bounds: (min, max) = Room.Bounds, windows: [{facing, normal, tris}]}."""
     P = np.asarray(positions, dtype=float)
     N = np.asarray(normals, dtype=float)
     UV = np.asarray(uvs, dtype=float)
@@ -427,7 +433,7 @@ def predict_rooms(positions, normals, uvs, tris, floor_h=3.0, max_window_distanc
         for f, isls in groups.items():
             parts = [_Window([isl], tri_bounds) for isl in isls]
             for p in parts:
-                p.floor, p.room = w.floor, w.room
+                p.floor, p.floor_y, p.room = w.floor, w.floor_y, w.room
             for n3 in range(len(parts) - 1, -1, -1):
                 for k in range(n3):
                     if parts[k].merge(parts[n3]):
@@ -441,9 +447,9 @@ def predict_rooms(positions, normals, uvs, tris, floor_h=3.0, max_window_distanc
     # 3. rooms
     rooms = []
     for w in windows:
-        lo, hi = w.bounds
-        rooms.append({"floor": w.floor, "cell": w.room, "windows": [w],
-                      "bounds": (lo - np.array([0.05, 0, 0.05]), hi + np.array([0.05, 0, 0.05]))})
+        lo, hi = w.bounds[0] - np.array([0.05, 0, 0.05]), w.bounds[1] + np.array([0.05, 0, 0.05])
+        lo[1], hi[1] = min(lo[1], w.floor_y[0]), max(hi[1], w.floor_y[1])      # a room is as high as its floor
+        rooms.append({"floor": w.floor, "cell": w.room, "windows": [w], "bounds": (lo, hi)})
     for num in range(len(rooms) - 1, -1, -1):
         r = rooms[num]
         for i in range(num):
@@ -459,5 +465,39 @@ def predict_rooms(positions, normals, uvs, tris, floor_h=3.0, max_window_distanc
     for j, r in enumerate(rooms):
         ts = sorted(int(perm[t]) for w in r["windows"] for t in w.tris)
         out.append({"index": j, "cell": r["cell"], "floor": r["floor"], "tris": ts,
-                    "tile": tile_of(j)[0]})
+                    "tile": tile_of(j)[0], "bounds": r["bounds"],
+                    "windows": [{"facing": _facing(w.normal), "normal": w.normal,
+                                 "tris": sorted(int(perm[t]) for t in w.tris)} for w in r["windows"]]})
     return out
+
+
+def room_uvs(positions, tris, rooms):
+    """The room picture of every triangle corner, as the importer bakes it (WindowsPostProcessor.UpdateUVs): one picture
+    spans the whole room side: the room bounds along the wall, the floor height up. rooms = predict_rooms(...). The
+    importer counts both axes the other way. Here they read as seen from outside. That the game's shader does not mirror
+    the picture left to right is an assumption.
+
+    Returns (uv (T, 3, 2) with u to the viewer's right and v up, size (T, 2) = picture width and height in meters,
+    room index (T,)). A room is stretched when size[0] / size[1] is far from 1: the atlas tiles are square."""
+    P = np.asarray(positions, dtype=float)
+    T = np.asarray(tris, dtype=int).reshape(-1, 3)
+    uv, size, idx = np.zeros((len(T), 3, 2)), np.zeros((len(T), 2)), np.full(len(T), -1, dtype=int)
+    for r in rooms:
+        lo, hi = r["bounds"]
+        c, ext = (lo + hi) / 2.0, hi - lo
+        for w in r["windows"]:
+            n = w["normal"]
+            right = _norm(np.cross(n, np.array([0.0, 1.0, 0.0])))
+            up = np.cross(right, n)
+            if w["facing"] == 16:                        # a slanted wall: the picture spans the window alone
+                q = P[T[w["tris"]].reshape(-1)] - c
+                wh = np.array([np.ptp(q @ right), np.ptp(q @ up)])
+            else:
+                wh = np.array([ext[0] if w["facing"] in (1, 2) else ext[2], ext[1]])
+            for t in w["tris"]:
+                q = P[T[t]] - c
+                q = q - np.outer(q @ n, n)
+                uv[t, :, 0] = 0.5 + (q @ right) / (wh[0] * 1.0001)
+                uv[t, :, 1] = 0.5 + (q @ up) / (wh[1] * 1.0001)
+                size[t], idx[t] = wh, r["index"]
+    return uv, size, idx

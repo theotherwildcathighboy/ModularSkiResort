@@ -18,6 +18,8 @@ The buildings are complete only with the props that code adds later, so most che
   O7  riser mesh: at most 420 tris, starts at grade, nothing behind the wall line, the hand wheel on the slot 2 zone.
   O8  budgets: blockout LOD0 under the cap with room for the tile cuts.
   O9  the plain blockout (no kit flags, as test_lodge_contracts builds it) passes the build checks too.
+  O10 lit rooms (--glass win): the atlas has no cold tile, and no room picture is stretched. The importer lays one square
+      picture over all windows of a room (cs2_winmap.room_uvs), so a room is about as wide as its floor is high.
 Each audit also runs on a broken input (NEG) and must fail there. Exit 1 on the first failure.
 """
 
@@ -33,6 +35,7 @@ HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, HERE)
 import bldg_recipes as R     # noqa: E402
 import cs2_bldg as K         # noqa: E402
+import cs2_winmap as W       # noqa: E402
 import groomer as G          # noqa: E402
 import lodge                 # noqa: E402
 import pump_riser            # noqa: E402
@@ -210,6 +213,39 @@ def check_digits(parts, tag):
     assert tall[0][1] > 0.5 * (lo[1] + hi[1]), f"{tag}: the 4 is mirrored"
 
 
+def audit_rooms(rec, parts, cells):
+    """O10: the importer's rooms of the `win_` panes. cells = {room: (col, row)}. Returns (rooms, widest, narrowest)."""
+    assert W.order_free_warm(rec.interior), f"{rec.key}: the {rec.interior} atlas has cold tiles"
+    assert W.keyword_of(rec.asset) == rec.interior, f"{rec.key}: the importer reads {W.keyword_of(rec.asset)} from {rec.asset}"
+    pos, nrm, uvs, tris = [], [], [], []
+    for o, _m in parts:
+        if not o.name.startswith("win_"):
+            continue
+        col, row = cells[K._room_of(o.name)]
+        for p in o.data.polygons:
+            n = o.matrix_world.to_3x3() @ p.normal
+            if abs(n.z) > 0.9:
+                continue
+            b = len(pos)
+            for v in p.vertices:                         # authoring (x, y, z) -> game (y, z, x)
+                c = o.matrix_world @ o.data.vertices[v].co
+                pos.append((c.y, c.z, c.x))
+                nrm.append((n.y, n.z, n.x))
+                uvs.append(((col + 0.5) / 5.0, (row + 0.5) / 5.0))
+            tris += [(b, b + k, b + k + 1) for k in range(1, len(p.vertices) - 1)]
+    rooms = W.predict_rooms(pos, nrm, uvs, tris)
+    uv, size, _i = W.room_uvs(pos, tris, rooms)
+    ratio = []
+    for t, tri in enumerate(tris):
+        q = [pos[i] for i in tri]
+        lo, hi = min(range(3), key=lambda i: q[i][1]), max(range(3), key=lambda i: q[i][1])
+        assert uv[t, hi, 1] > uv[t, lo, 1], f"{rec.key}: a room picture is upside down at {q[0]}"
+        if max(max(c[i] for c in q) - min(c[i] for c in q) for i in (0, 2)) > 0.3:       # not the 0.2 m door lite
+            ratio.append(size[t, 0] / size[t, 1])
+    assert 0.6 <= min(ratio) and max(ratio) <= 1.6, f"{rec.key}: room picture {min(ratio):.2f} to {max(ratio):.2f} times as wide as high"
+    return len(rooms), max(ratio), min(ratio)
+
+
 def shed():
     rec, parts, g = parts_of("shed")
     names = {o.name for o, _m in parts}
@@ -243,6 +279,9 @@ def shed():
     raises(lambda: lamp((x + 0.1, y, z)), "O5 a floating lamp")
     raises(lambda: lamp((x, y, z + 0.6)), "O5 a lamp in the roof")
     ok("O5 shed: 4 bay lamps on the wall, clear of numbers, windows and roof")
+    n, wide, narrow = audit_rooms(rec, parts, rec.rooms)
+    raises(lambda: audit_rooms(rec, parts, {**rec.rooms, "bay0b": rec.rooms["bay0a"]}), "O10 one room over a whole bay door")
+    ok(f"O10 shed: {n} lit rooms, picture {narrow:.2f} to {wide:.2f} times as wide as high")
 
 
 def pump(stats):
@@ -265,6 +304,8 @@ def pump(stats):
     for k, (x, y, _z) in enumerate(an):
         audit_lamp(f"riser lamp {k}", (x, y, pump_riser.LAMP_Z), lamp[:2], parts, g["PX"][1], lambda _x: g["pump_under"](g["PX"][1]),
                    own=("wall_pumpfront",))
+    n, wide, narrow = audit_rooms(rec, parts, rec.rooms)
+    ok(f"O10 pump house: {n} lit rooms, picture {narrow:.2f} to {wide:.2f} times as wide as high")
     ok("O6 pump house: 4 risers cover the capped flanges, clear of door, louvers, numbers and props")
 
 

@@ -1,51 +1,55 @@
 {
- "name": "SkiGroomingShedA",
- "written_utc": "2026-12-22T22:03:10Z",
+ "name": "SkiGroomingShedIndustrialA",
+ "written_utc": "2026-12-23T00:46:42Z",
  "blender": "5.3.1",
  "files": {
-  "SkiGroomingShedA.fbx": {
-   "bytes": 439308,
-   "sha1": "7893291a29f0c9d39761304e47faae6516d39bf5"
+  "SkiGroomingShedIndustrialA.fbx": {
+   "bytes": 434956,
+   "sha1": "fdc52a95ddfbd47a6e58384dca16aba0e02b8462"
   },
-  "SkiGroomingShedA_Gls.fbx": {
-   "bytes": 18780,
-   "sha1": "0a736fb4288d2489d53ba6e11bf00490bdb913d9"
+  "SkiGroomingShedIndustrialA_LOD1.fbx": {
+   "bytes": 158780,
+   "sha1": "2ff2bce7689966a0f8c8bcc360a952e107b83f5f"
   },
-  "SkiGroomingShedA_LOD1.fbx": {
-   "bytes": 162844,
-   "sha1": "082c4abfb57629ce0171c0843cc008b322c5fc5c"
+  "SkiGroomingShedIndustrialA_LOD1_BaseColor.png": {
+   "bytes": 1061841,
+   "sha1": "72921be0a73507340fab955be04ab707f9e8c559"
   },
-  "SkiGroomingShedA_LOD1_BaseColor.png": {
-   "bytes": 1087825,
-   "sha1": "3f643203bd67f1ef9b9bad15efeab5da5145b4fb"
+  "SkiGroomingShedIndustrialA_LOD1_ControlMask.png": {
+   "bytes": 85085,
+   "sha1": "8b7d11cc22b13c488764a6186763ee5aa2067ce0"
   },
-  "SkiGroomingShedA_LOD1_ControlMask.png": {
-   "bytes": 84773,
-   "sha1": "928cb6b6956e99b073e4cde6650bbfa186d244eb"
+  "SkiGroomingShedIndustrialA_LOD1_MaskMap.png": {
+   "bytes": 388726,
+   "sha1": "f57024cd4e1f449f35eb15af765f46f16fb84c60"
   },
-  "SkiGroomingShedA_LOD1_Gls.fbx": {
-   "bytes": 18844,
-   "sha1": "13479e5246ed12fbd69028d97b3753189d991046"
+  "SkiGroomingShedIndustrialA_LOD1_Normal.png": {
+   "bytes": 578659,
+   "sha1": "e834d215a5a4a6c0c683645b3bb183926681164a"
   },
-  "SkiGroomingShedA_LOD1_MaskMap.png": {
-   "bytes": 394055,
-   "sha1": "a17891e3b7b2f5034a9181159bf6799ef0690e29"
+  "SkiGroomingShedIndustrialA_LOD1_Win.fbx": {
+   "bytes": 18588,
+   "sha1": "aa822ca83f9701ce25fae656d6415815c0f68ac7"
   },
-  "SkiGroomingShedA_LOD1_Normal.png": {
-   "bytes": 594747,
-   "sha1": "f2b9cfea042dfa7da47d94b91ca7508e52863564"
+  "SkiGroomingShedIndustrialA_LOD2.fbx": {
+   "bytes": 39676,
+   "sha1": "716c568814158130d227d14795612471f8040b1b"
   },
-  "SkiGroomingShedA_LOD2.fbx": {
-   "bytes": 39548,
-   "sha1": "c538eb29bd73dc2369f45f988a3cb2587c1e7f73"
+  "SkiGroomingShedIndustrialA_LOD2_Win.fbx": {
+   "bytes": 18588,
+   "sha1": "4e06445947d7a70ba5dbde715c487b50e44bd4fd"
+  },
+  "SkiGroomingShedIndustrialA_Win.fbx": {
+   "bytes": 18380,
+   "sha1": "cf34fd8251733dc549dca7186ae7d8f6fc12445c"
   },
   "settings.json": {
-   "bytes": 743,
-   "sha1": "d25c6f70a391fd05c26f6ad62054961c0e2ed0fe"
+   "bytes": 903,
+   "sha1": "57d1fa67c7fd46a18bbaf79ee76dca883fa72e6f"
   }
  },
  "generator": "lodge.py",
- "git_sha": "59442aed",
+ "git_sha": "c9184c80",
  "spec": "bldg-kit-2026-10",
  "recipe": "shed",
  "args": {
@@ -53,7 +57,7 @@
   "school": false,
   "patrol": null,
   "recipe": "shed",
-  "out": "%TEMP%/r267/out",
+  "out": "%TEMP%/r267/outw",
   "export": false,
   "name": null,
   "letter": "A",
@@ -99,7 +103,7 @@
   "sheet_owner_keyword": null,
   "far_glass": "lod1",
   "far_win": "lod12",
-  "glass": "gls",
+  "glass": "win",
   "lod0_cap": null,
   "slots": "v2",
   "ridge": "v2",
@@ -112,8 +116,8 @@
  },
  "prefab": "SkiGroomingShed",
  "tris": {
-  "0": 6454,
-  "1": 1770,
+  "0": 6378,
+  "1": 1694,
   "2": 338
  },
  "budget": {
@@ -123,14 +127,12 @@
   "lod2": 500,
   "lod2_cap": 500
  },
- "parts": 338,
+ "parts": 300,
  "materials_used": [
   "concrete",
   "frame",
   "galv",
   "glass_dark",
-  "interior_dim",
-  "interior_lit",
   "metal_roof_lt",
   "safety_yellow",
   "ski_black",
@@ -145,9 +147,9 @@
  "materials": {
   "concrete": {
    "set": "Concrete034",
-   "filtered_dir": "%TEMP%/cs2_bldg_prefilter/Concrete034_115",
-   "N": 115,
-   "ppm": 38.25,
+   "filtered_dir": "%TEMP%/cs2_bldg_prefilter/Concrete034_110",
+   "N": 110,
+   "ppm": 36.81,
    "tile_sq": 3,
    "stack": [
     1,
@@ -186,9 +188,9 @@
   },
   "galv": {
    "set": "Metal032",
-   "filtered_dir": "%TEMP%/cs2_bldg_prefilter/Metal032_38",
-   "N": 38,
-   "ppm": 19.12,
+   "filtered_dir": "%TEMP%/cs2_bldg_prefilter/Metal032_37",
+   "N": 37,
+   "ppm": 18.41,
    "tile_sq": 2,
    "stack": [
     1,
@@ -224,46 +226,6 @@
    "slot": 0,
    "proj": "box",
    "emissive_lin": null
-  },
-  "interior_dim": {
-   "set": null,
-   "albedo_lin": [
-    0.0397,
-    0.0272,
-    0.0174
-   ],
-   "target_srgb": [
-    0.22,
-    0.18,
-    0.14
-   ],
-   "slot": 0,
-   "proj": "box",
-   "emissive_lin": [
-    0.1706,
-    0.0835,
-    0.0272
-   ]
-  },
-  "interior_lit": {
-   "set": null,
-   "albedo_lin": [
-    0.0732,
-    0.047,
-    0.0272
-   ],
-   "target_srgb": [
-    0.3,
-    0.24,
-    0.18
-   ],
-   "slot": 0,
-   "proj": "box",
-   "emissive_lin": [
-    0.6921,
-    0.3424,
-    0.1065
-   ]
   },
   "metal_roof_lt": {
    "set": null,
@@ -315,9 +277,9 @@
   },
   "stone_rubble": {
    "set": "PHStoneWall",
-   "filtered_dir": "%TEMP%/cs2_bldg_prefilter/PHStoneWall_122",
-   "N": 122,
-   "ppm": 38.25,
+   "filtered_dir": "%TEMP%/cs2_bldg_prefilter/PHStoneWall_118",
+   "N": 118,
+   "ppm": 36.81,
    "tile_sq": 3.2,
    "stack": [
     1,
@@ -325,7 +287,7 @@
    ],
    "tint_lin": [
     0.4673,
-    0.5339,
+    0.534,
     0.6504
    ],
    "set_mean_srgb": [
@@ -351,17 +313,17 @@
   },
   "timber_heavy": {
    "set": "Wood060",
-   "filtered_dir": "%TEMP%/cs2_bldg_prefilter/Wood060_29",
-   "N": 29,
-   "ppm": 38.25,
+   "filtered_dir": "%TEMP%/cs2_bldg_prefilter/Wood060_28",
+   "N": 28,
+   "ppm": 36.81,
    "tile_sq": 0.77,
    "stack": [
     1,
     1
    ],
    "tint_lin": [
-    0.4904,
-    0.6131,
+    0.4906,
+    0.6127,
     0.6624
    ],
    "set_mean_srgb": [
@@ -383,17 +345,17 @@
   },
   "timber_lap": {
    "set": "PHWeatheredPlankSiding",
-   "filtered_dir": "%TEMP%/cs2_bldg_prefilter/PHWeatheredPlankSiding_92",
-   "N": 92,
-   "ppm": 38.25,
+   "filtered_dir": "%TEMP%/cs2_bldg_prefilter/PHWeatheredPlankSiding_88",
+   "N": 88,
+   "ppm": 36.81,
    "tile_sq": 2.4,
    "stack": [
     1,
     1
    ],
    "tint_lin": [
-    0.9638,
-    0.938,
+    0.9643,
+    0.9379,
     0.8723
    ],
    "set_mean_srgb": [
@@ -422,9 +384,9 @@
   },
   "timber_vboard": {
    "set": "WoodSiding009",
-   "filtered_dir": "%TEMP%/cs2_bldg_prefilter/WoodSiding009_92",
-   "N": 92,
-   "ppm": 38.25,
+   "filtered_dir": "%TEMP%/cs2_bldg_prefilter/WoodSiding009_88",
+   "N": 88,
+   "ppm": 36.81,
    "tile_sq": 2.4,
    "stack": [
     1,
@@ -473,9 +435,9 @@
   },
   "trim_grain_s2": {
    "set": "WoodSiding009",
-   "filtered_dir": "%TEMP%/cs2_bldg_prefilter/WoodSiding009_46",
-   "N": 46,
-   "ppm": 19.12,
+   "filtered_dir": "%TEMP%/cs2_bldg_prefilter/WoodSiding009_44",
+   "N": 44,
+   "ppm": 18.41,
    "tile_sq": 2.4,
    "stack": [
     1,
@@ -613,18 +575,18 @@
   }
  },
  "area_report": {
-  "kept_m2": 1396.2,
-  "sum_w2a": 902.1,
+  "kept_m2": 1342.9,
+  "sum_w2a": 898.8,
   "k": 0.48,
   "predicted_ppm_w1": {
-   "1024": 16.36,
-   "2048": 32.73,
-   "4096": 65.46
+   "1024": 16.4,
+   "2048": 32.79,
+   "4096": 65.58
   },
   "predicted_ppm_unweighted": {
-   "1024": 13.15,
-   "2048": 26.31,
-   "4096": 52.62
+   "1024": 13.41,
+   "2048": 26.83,
+   "4096": 53.65
   },
   "by_prefix": {
    "beam_": [
@@ -722,57 +684,66 @@
    "wall_": [
     495.3,
     495.3
-   ],
-   "winback_": [
-    53.2,
-    3.3
    ]
   }
  },
  "shipped_density": {
-  "median_w1": 12.75,
-  "median_all": 7.65,
+  "median_w1": 12.27,
+  "median_all": 7.36,
   "by_weight": {
-   "1": 12.75,
-   "0.25": 3.19,
-   "0.5": 6.38,
-   "0.6": 7.65,
-   "1.5": 19.13
+   "1": 12.27,
+   "0.25": 3.07,
+   "0.5": 6.14,
+   "0.6": 7.36,
+   "1.5": 18.41
   }
  },
  "tex": 1024,
  "bake": {
   "A": 1024,
   "margin_px": 8,
-  "uncovered_texels": 865544,
+  "uncovered_texels": 878496,
   "seconds": {
-   "pack": 0.2830791000742465,
-   "emit": 0.5849034000420943,
-   "ao": 0.9237040999578312,
-   "total": 4.51925160002429
+   "pack": 0.28127710008993745,
+   "emit": 0.565552799962461,
+   "ao": 0.8231763999210671,
+   "total": 3.523105700034648
   },
   "files": [
-   "SkiGroomingShedA_BaseColor.png",
-   "SkiGroomingShedA_Normal.png",
-   "SkiGroomingShedA_MaskMap.png",
-   "SkiGroomingShedA_ControlMask.png"
+   "SkiGroomingShedIndustrialA_BaseColor.png",
+   "SkiGroomingShedIndustrialA_Normal.png",
+   "SkiGroomingShedIndustrialA_MaskMap.png",
+   "SkiGroomingShedIndustrialA_ControlMask.png"
   ],
   "ao": "self",
   "pack_px_per_m": {
-   "min": 3.1882082813861103,
-   "median": 10.825633016438339,
-   "max": 19.132055987080722
+   "min": 3.067644133673234,
+   "median": 10.477285406718664,
+   "max": 18.409120391462025
   }
  },
  "pack_margin": {
-  "islands": 1306,
+  "islands": 1268,
   "margin_px": 8,
   "contract_px": 16,
   "packer": "calibrated",
-  "dry_pack_w1_ppm": 12.75
+  "dry_pack_w1_ppm": 12.27
  },
- "rooms": {},
- "rooms_n": 0,
+ "rooms": {
+  "bay0a": 5,
+  "bay0b": 10,
+  "bay1a": 6,
+  "bay1b": 11,
+  "bay2a": 7,
+  "bay2b": 12,
+  "bay3a": 8,
+  "bay3b": 13,
+  "west0": 1,
+  "west1": 2,
+  "west2": 3,
+  "work": 0
+ },
+ "rooms_n": 12,
  "engine_base": {
   "0": {
    "verdict": "OK",
@@ -881,12 +852,12 @@
   "warn": []
  },
  "mesh_hash": {
-  "LOD0_prebake": "8cc792ec1e55",
-  "Win": "fcb53749059b",
-  "LOD0": "846164bc6c2d",
-  "WinFar": "9328bb45afe5",
-  "LOD1": "bbfae53ca0e8",
-  "LOD2": "cb83d5cf2951"
+  "LOD0_prebake": "50619d659156",
+  "Win": "618492899096",
+  "LOD0": "c8359242d39b",
+  "WinFar": "752cacdb2437",
+  "LOD1": "673ce57dc324",
+  "LOD2": "a890ad44ba95"
  },
  "facing": {
   "arrival_centroid_x": "1.418",
@@ -900,10 +871,10 @@
  },
  "lod_plan": {
   "LOD1": {
-   "cap": 1987,
-   "achievable": 1770,
-   "target": 1770,
-   "dry_run": 1770,
+   "cap": 1953,
+   "achievable": 1694,
+   "target": 1694,
+   "dry_run": 1694,
    "protected_tris": 272,
    "note": "ok"
   },
@@ -919,15 +890,15 @@
  "lod_info": [
   {
    "deleted_faces": 1342,
-   "after_delete": 1770,
-   "after_planar": 1770,
+   "after_delete": 1694,
+   "after_planar": 1694,
    "protected_tris": 272,
-   "target": 1770,
-   "tris": 1770,
+   "target": 1694,
+   "tris": 1694,
    "ratio": 1
   },
   {
-   "deleted_faces": 2128,
+   "deleted_faces": 2090,
    "after_delete": 338,
    "after_planar": 338,
    "protected_tris": 272,
@@ -938,17 +909,17 @@
  ],
  "lod_switch_m": {
   "csum": 52.53949785232544,
-  "bias": 0.07435530892590111,
+  "bias": 0.10243217848607773,
   "distances": [
-   134.99397863455334,
-   257.77586015915426,
-   589.8893124609277
+   133.17865989638713,
+   258.41647315131644,
+   578.5202268498933
   ],
   "switch": {
-   "1": 257.77586015915426,
-   "2": 589.8893124609277
+   "1": 258.41647315131644,
+   "2": 578.5202268498933
   },
-  "cull": 10844.988114232283
+  "cull": 10635.969920959755
  },
  "panes_off_surface": {
   "1": [],
@@ -957,19 +928,19 @@
  "batches_per_mesh_group": 9,
  "vram_mb": 5.6,
  "interior": {
-  "route": "none (T85 --glass gls: clear _Gls, no keyword)",
-  "keyword": null
+  "route": "name",
+  "keyword": "Industrial"
  },
  "emissive": false,
  "review_pack": null,
  "stage_seconds": {
-  "build": 4,
-  "parts": 6.2,
-  "cull": 7.1,
-  "bake": 490.9,
-  "lods": 491.1
+  "build": 3.6,
+  "parts": 5.4,
+  "cull": 6.3,
+  "bake": 14.1,
+  "lods": 14.2
  },
- "total_seconds": 491.2,
+ "total_seconds": 14.3,
  "window_kit": {
   "openings": 22,
   "holes": 22,
@@ -987,395 +958,6 @@
   ],
   "panes_unrecessed_far": 42,
   "panes": 58
- },
- "glass": {
-  "route": "gls",
-  "plates": [
-   {
-    "part": "winback_bay0_w0_0",
-    "key": "interior_dim",
-    "lights": 1,
-    "delta_m": 0.006,
-    "margin_m": 0,
-    "kind": "surface",
-    "clear_m": 0.012,
-    "seed": "win_bay0_w0"
-   },
-   {
-    "part": "winback_bay0_w1_1",
-    "key": "interior_dim",
-    "lights": 1,
-    "delta_m": 0.006,
-    "margin_m": 0,
-    "kind": "surface",
-    "clear_m": 0.012,
-    "seed": "win_bay0_w1"
-   },
-   {
-    "part": "winback_bay0_w2_2",
-    "key": "interior_dim",
-    "lights": 1,
-    "delta_m": 0.006,
-    "margin_m": 0,
-    "kind": "surface",
-    "clear_m": 0.012,
-    "seed": "win_bay0_w2"
-   },
-   {
-    "part": "winback_bay0_w3_3",
-    "key": "interior_dim",
-    "lights": 1,
-    "delta_m": 0.006,
-    "margin_m": 0,
-    "kind": "surface",
-    "clear_m": 0.012,
-    "seed": "win_bay0_w3"
-   },
-   {
-    "part": "winback_bay1_w0_4",
-    "key": "interior_dim",
-    "lights": 1,
-    "delta_m": 0.006,
-    "margin_m": 0,
-    "kind": "surface",
-    "clear_m": 0.012,
-    "seed": "win_bay1_w0"
-   },
-   {
-    "part": "winback_bay1_w1_5",
-    "key": "interior_dim",
-    "lights": 1,
-    "delta_m": 0.006,
-    "margin_m": 0,
-    "kind": "surface",
-    "clear_m": 0.012,
-    "seed": "win_bay1_w1"
-   },
-   {
-    "part": "winback_bay1_w2_6",
-    "key": "interior_dim",
-    "lights": 1,
-    "delta_m": 0.006,
-    "margin_m": 0,
-    "kind": "surface",
-    "clear_m": 0.012,
-    "seed": "win_bay1_w2"
-   },
-   {
-    "part": "winback_bay1_w3_7",
-    "key": "interior_dim",
-    "lights": 1,
-    "delta_m": 0.006,
-    "margin_m": 0,
-    "kind": "surface",
-    "clear_m": 0.012,
-    "seed": "win_bay1_w3"
-   },
-   {
-    "part": "winback_bay2_w0_8",
-    "key": "interior_dim",
-    "lights": 1,
-    "delta_m": 0.006,
-    "margin_m": 0,
-    "kind": "surface",
-    "clear_m": 0.012,
-    "seed": "win_bay2_w0"
-   },
-   {
-    "part": "winback_bay2_w1_9",
-    "key": "interior_dim",
-    "lights": 1,
-    "delta_m": 0.006,
-    "margin_m": 0,
-    "kind": "surface",
-    "clear_m": 0.012,
-    "seed": "win_bay2_w1"
-   },
-   {
-    "part": "winback_bay2_w2_10",
-    "key": "interior_dim",
-    "lights": 1,
-    "delta_m": 0.006,
-    "margin_m": 0,
-    "kind": "surface",
-    "clear_m": 0.012,
-    "seed": "win_bay2_w2"
-   },
-   {
-    "part": "winback_bay2_w3_11",
-    "key": "interior_dim",
-    "lights": 1,
-    "delta_m": 0.006,
-    "margin_m": 0,
-    "kind": "surface",
-    "clear_m": 0.012,
-    "seed": "win_bay2_w3"
-   },
-   {
-    "part": "winback_bay3_w0_12",
-    "key": "interior_dim",
-    "lights": 1,
-    "delta_m": 0.006,
-    "margin_m": 0,
-    "kind": "surface",
-    "clear_m": 0.012,
-    "seed": "win_bay3_w0"
-   },
-   {
-    "part": "winback_bay3_w1_13",
-    "key": "interior_dim",
-    "lights": 1,
-    "delta_m": 0.006,
-    "margin_m": 0,
-    "kind": "surface",
-    "clear_m": 0.012,
-    "seed": "win_bay3_w1"
-   },
-   {
-    "part": "winback_bay3_w2_14",
-    "key": "interior_dim",
-    "lights": 1,
-    "delta_m": 0.006,
-    "margin_m": 0,
-    "kind": "surface",
-    "clear_m": 0.012,
-    "seed": "win_bay3_w2"
-   },
-   {
-    "part": "winback_bay3_w3_15",
-    "key": "interior_dim",
-    "lights": 1,
-    "delta_m": 0.006,
-    "margin_m": 0,
-    "kind": "surface",
-    "clear_m": 0.012,
-    "seed": "win_bay3_w3"
-   },
-   {
-    "part": "winback_bay0_cl0a0_16",
-    "key": "interior_dim",
-    "lights": 2,
-    "delta_m": 0.03,
-    "margin_m": 0.15,
-    "kind": "deep",
-    "clear_m": 9,
-    "seed": "win_bay0_cl0a0"
-   },
-   {
-    "part": "winback_bay0_cl0b0_17",
-    "key": "interior_dim",
-    "lights": 2,
-    "delta_m": 0.03,
-    "margin_m": 0.15,
-    "kind": "deep",
-    "clear_m": 9,
-    "seed": "win_bay0_cl0b0"
-   },
-   {
-    "part": "winback_bay1_cl1a0_18",
-    "key": "interior_dim",
-    "lights": 2,
-    "delta_m": 0.03,
-    "margin_m": 0.15,
-    "kind": "deep",
-    "clear_m": 9,
-    "seed": "win_bay1_cl1a0"
-   },
-   {
-    "part": "winback_bay1_cl1b0_19",
-    "key": "interior_dim",
-    "lights": 2,
-    "delta_m": 0.03,
-    "margin_m": 0.15,
-    "kind": "deep",
-    "clear_m": 9,
-    "seed": "win_bay1_cl1b0"
-   },
-   {
-    "part": "winback_bay2_cl2a0_20",
-    "key": "interior_dim",
-    "lights": 2,
-    "delta_m": 0.03,
-    "margin_m": 0.15,
-    "kind": "deep",
-    "clear_m": 9,
-    "seed": "win_bay2_cl2a0"
-   },
-   {
-    "part": "winback_bay2_cl2b0_21",
-    "key": "interior_dim",
-    "lights": 2,
-    "delta_m": 0.03,
-    "margin_m": 0.15,
-    "kind": "deep",
-    "clear_m": 9,
-    "seed": "win_bay2_cl2b0"
-   },
-   {
-    "part": "winback_bay3_cl3a0_22",
-    "key": "interior_dim",
-    "lights": 2,
-    "delta_m": 0.03,
-    "margin_m": 0.15,
-    "kind": "deep",
-    "clear_m": 9,
-    "seed": "win_bay3_cl3a0"
-   },
-   {
-    "part": "winback_bay3_cl3b0_23",
-    "key": "interior_dim",
-    "lights": 2,
-    "delta_m": 0.03,
-    "margin_m": 0.15,
-    "kind": "deep",
-    "clear_m": 9,
-    "seed": "win_bay3_cl3b0"
-   },
-   {
-    "part": "winback_work_clw0_24",
-    "key": "interior_lit",
-    "lights": 2,
-    "delta_m": 0.03,
-    "margin_m": 0.15,
-    "kind": "deep",
-    "clear_m": 9,
-    "seed": "win_work_clw0"
-   },
-   {
-    "part": "winback_work_wf0_25",
-    "key": "interior_lit",
-    "lights": 2,
-    "delta_m": 0.03,
-    "margin_m": 0.15,
-    "kind": "deep",
-    "clear_m": 9,
-    "seed": "win_work_wf0"
-   },
-   {
-    "part": "winback_work_workv0_26",
-    "key": "interior_lit",
-    "lights": 1,
-    "delta_m": 0.03,
-    "margin_m": 0.15,
-    "kind": "deep",
-    "clear_m": 9,
-    "seed": "win_work_workv0"
-   },
-   {
-    "part": "winback_bay3_yardv0_27",
-    "key": "interior_dim",
-    "lights": 1,
-    "delta_m": 0.03,
-    "margin_m": 0.15,
-    "kind": "deep",
-    "clear_m": 9,
-    "seed": "win_bay3_yardv0"
-   },
-   {
-    "part": "winback_work_ws00_28",
-    "key": "interior_lit",
-    "lights": 2,
-    "delta_m": 0.03,
-    "margin_m": 0.15,
-    "kind": "deep",
-    "clear_m": 9,
-    "seed": "win_work_ws00"
-   },
-   {
-    "part": "winback_work_ws10_29",
-    "key": "interior_lit",
-    "lights": 2,
-    "delta_m": 0.03,
-    "margin_m": 0.15,
-    "kind": "deep",
-    "clear_m": 9,
-    "seed": "win_work_ws10"
-   },
-   {
-    "part": "winback_work_ws20_30",
-    "key": "interior_lit",
-    "lights": 2,
-    "delta_m": 0.03,
-    "margin_m": 0.15,
-    "kind": "deep",
-    "clear_m": 9,
-    "seed": "win_work_ws20"
-   },
-   {
-    "part": "winback_bay3_es00_31",
-    "key": "interior_dim",
-    "lights": 2,
-    "delta_m": 0.03,
-    "margin_m": 0.15,
-    "kind": "deep",
-    "clear_m": 9,
-    "seed": "win_bay3_es00"
-   },
-   {
-    "part": "winback_bay3_es10_32",
-    "key": "interior_dim",
-    "lights": 2,
-    "delta_m": 0.03,
-    "margin_m": 0.15,
-    "kind": "deep",
-    "clear_m": 9,
-    "seed": "win_bay3_es10"
-   },
-   {
-    "part": "winback_work_bk00_33",
-    "key": "interior_lit",
-    "lights": 2,
-    "delta_m": 0.03,
-    "margin_m": 0.15,
-    "kind": "deep",
-    "clear_m": 9,
-    "seed": "win_work_bk00"
-   },
-   {
-    "part": "winback_bay0_bk10_34",
-    "key": "interior_dim",
-    "lights": 2,
-    "delta_m": 0.03,
-    "margin_m": 0.15,
-    "kind": "deep",
-    "clear_m": 9,
-    "seed": "win_bay0_bk10"
-   },
-   {
-    "part": "winback_bay1_bk20_35",
-    "key": "interior_dim",
-    "lights": 2,
-    "delta_m": 0.03,
-    "margin_m": 0.15,
-    "kind": "deep",
-    "clear_m": 9,
-    "seed": "win_bay1_bk20"
-   },
-   {
-    "part": "winback_bay2_bk30_36",
-    "key": "interior_dim",
-    "lights": 2,
-    "delta_m": 0.03,
-    "margin_m": 0.15,
-    "kind": "deep",
-    "clear_m": 9,
-    "seed": "win_bay2_bk30"
-   },
-   {
-    "part": "winback_bay3_bk40_37",
-    "key": "interior_dim",
-    "lights": 2,
-    "delta_m": 0.03,
-    "margin_m": 0.15,
-    "kind": "deep",
-    "clear_m": 9,
-    "seed": "win_bay3_bk40"
-   }
-  ],
-  "far_plates": {
-   "moved": 22,
-   "stayed": 16
-  }
  },
  "slots_v2": {
   "moved": {
@@ -1976,16 +1558,16 @@
  },
  "weather": {
   "A": 1024,
-  "N": 148203,
+  "N": 136358,
   "compose_contact": true,
   "coverage": {
-   "edge": 0.13583,
-   "grime": 0.56642,
-   "grime_cavity": 0.20872,
-   "grime_door": 0.027,
-   "grime_eave": 0.50327,
-   "grime_ground": 0.09958,
-   "rust": 0.00372,
+   "edge": 0.13621,
+   "grime": 0.56297,
+   "grime_cavity": 0.20188,
+   "grime_door": 0.02557,
+   "grime_eave": 0.50101,
+   "grime_ground": 0.09771,
+   "rust": 0.00298,
    "scuff": 0,
    "snow": 0
   },
@@ -2039,113 +1621,113 @@
     ]
    }
   ],
-  "fields_MB": 13.2,
-  "fields_seconds": 1.096,
+  "fields_MB": 12.1,
+  "fields_seconds": 0.485,
   "ground": "grade",
   "guards": {
    "G1_alpha_kept": true,
    "G2_msk_GB_kept": true,
-   "G3_worst_full_slot_rel": 0.361925,
+   "G3_worst_full_slot_rel": 0.361088,
    "G4_worst_floor_gap": 0,
    "G5_ctl_identity": true,
    "G6_protect_identical": true,
    "G7_range_ok": true
   },
   "intensity": 0.45,
-  "name": "SkiGroomingShedA",
+  "name": "SkiGroomingShedIndustrialA",
   "perceptual": {
-   "mean_Lstar_before": 40.737,
-   "mean_abs_dLstar": 1.0063,
-   "p95_abs_dLstar": 3.582,
-   "share_dLstar_gt_2": 0.1325,
-   "texels": 124865,
+   "mean_Lstar_before": 40.984,
+   "mean_abs_dLstar": 1.0211,
+   "p95_abs_dLstar": 3.485,
+   "share_dLstar_gt_2": 0.1357,
+   "texels": 116113,
    "tinted": false
   },
   "protect_texels": 0,
   "role_source": {
-   "material": 265,
+   "material": 227,
    "override": 15,
    "prefix": 58
   },
   "roles": {
-   "galv": 3751,
-   "masonry": 19323,
-   "none": 984,
-   "paint": 25400,
-   "paint_metal": 27418,
-   "timber": 71327
+   "galv": 2909,
+   "masonry": 16895,
+   "none": 388,
+   "paint": 23901,
+   "paint_metal": 25430,
+   "timber": 66835
   },
   "roles_refined": 0,
   "seconds": {
-   "apply": 0.264,
-   "fields": 1.097,
-   "inner": 0.918,
-   "masks": 0.111,
-   "total": 2.437
+   "apply": 0.185,
+   "fields": 0.486,
+   "inner": 0.826,
+   "masks": 0.076,
+   "total": 1.61
   },
-  "seed": 1000568972,
+  "seed": 1127551444,
   "slot_wear": "free",
   "snow": 0,
   "sources": {
    "cover_overflow_cells": 314,
    "doors": 6,
    "down_faces": 445,
-   "geo_candidates": 193,
-   "geo_pairs": 40,
+   "geo_candidates": 212,
+   "geo_pairs": 44,
    "lattice_curtain_faces": 0,
    "lattice_faces": 0,
    "lattice_skipped": 0,
    "rust_sources": 12,
    "traffic_parts": 0
   },
-  "spec_key": "07701647ed779d24b006f853a12562990a0af62b",
+  "spec_key": "77397435cbebc5bb29f04e080e80b5396be2ef86",
   "vanilla": {
-   "VL1_all_covered": 0.05373,
-   "VL1_mean_rel_dL": 0.05289,
-   "VL2_share_rel_dL_gt_0.15": 0.06299,
-   "VL3_max_abs_dsmooth": 0.11007,
-   "VL3_mean_dsmooth": -0.01371,
-   "VL4_max": 0.4385,
+   "VL1_all_covered": 0.05424,
+   "VL1_mean_rel_dL": 0.0533,
+   "VL2_share_rel_dL_gt_0.15": 0.05676,
+   "VL3_max_abs_dsmooth": 0.11071,
+   "VL3_mean_dsmooth": -0.0137,
+   "VL4_max": 0.4247,
    "VL4_parts": [
     {
      "floored": false,
      "part": "roof_shed",
-     "ratio": 0.1765,
+     "ratio": 0.1781,
      "role": "paint_metal",
-     "std_L": 0.0347,
-     "texels": 26317
+     "std_L": 0.03538,
+     "texels": 24420
     },
     {
      "floored": false,
      "part": "wall_shedback",
-     "ratio": 0.0778,
+     "ratio": 0.0721,
      "role": "timber",
-     "std_L": 0.01634,
-     "texels": 13427
+     "std_L": 0.01623,
+     "texels": 12177
     },
     {
      "floored": false,
      "part": "wall_shedtop",
-     "ratio": 0.1016,
+     "ratio": 0.1322,
      "role": "timber",
-     "std_L": 0.01342,
-     "texels": 10130
+     "std_L": 0.01357,
+     "texels": 9428
     },
     {
      "floored": false,
      "part": "wall_shedeast",
-     "ratio": 0.0781,
+     "ratio": 0.0816,
      "role": "timber",
-     "std_L": 0.01539,
-     "texels": 9092
+     "std_L": 0.01491,
+     "texels": 8330
     },
     {
      "floored": false,
      "part": "wall_shedstone",
-     "ratio": 0.4385,
+     "ratio": 0.4247,
      "role": "masonry",
-     "std_L": 0.03722,
-     "texels": 9019
+     "std_L": 0.03625,
+     "texels": 8310
     }
    ],
    "VL5_snow_share": 0,
@@ -2161,7 +1743,7 @@
     "VL1"
    ],
    "ok": false,
-   "visible_texels": 124865
+   "visible_texels": 116113
   },
   "recipe_spec": {
    "intensity": 0.45,
@@ -2468,229 +2050,199 @@
  },
  "ppm_by_material": {
   "concrete": {
-   "p10": 12.8,
-   "p50": 12.8,
-   "p90": 12.8,
+   "p10": 12.3,
+   "p50": 12.3,
+   "p90": 12.3,
    "area_m2": 40.9,
    "faces": 214
   },
   "frame": {
-   "p10": 6.4,
-   "p50": 6.4,
-   "p90": 12.8,
+   "p10": 6.1,
+   "p50": 6.1,
+   "p90": 12.3,
    "area_m2": 25.9,
    "faces": 351
   },
   "galv": {
-   "p10": 6.4,
-   "p50": 6.4,
-   "p90": 19.1,
+   "p10": 6.1,
+   "p50": 6.1,
+   "p90": 18.4,
    "area_m2": 27,
    "faces": 277
   },
-  "interior_dim": {
-   "p10": 3.2,
-   "p50": 3.2,
-   "p90": 3.2,
-   "area_m2": 40.3,
-   "faces": 31
-  },
-  "interior_lit": {
-   "p10": 3.2,
-   "p50": 3.2,
-   "p90": 3.2,
-   "area_m2": 12.9,
-   "faces": 7
-  },
   "metal_roof_lt": {
-   "p10": 7.7,
-   "p50": 7.7,
-   "p90": 7.7,
+   "p10": 7.4,
+   "p50": 7.4,
+   "p90": 7.4,
    "area_m2": 468.7,
    "faces": 11
   },
   "safety_yellow": {
-   "p10": 6.4,
-   "p50": 6.4,
-   "p90": 6.4,
+   "p10": 6.1,
+   "p50": 6.1,
+   "p90": 6.1,
    "area_m2": 3.3,
    "faces": 70
   },
   "ski_black": {
-   "p10": 19.1,
-   "p50": 19.1,
-   "p90": 19.1,
+   "p10": 18.4,
+   "p50": 18.4,
+   "p90": 18.4,
    "area_m2": 1.1,
    "faces": 112
   },
   "stone_rubble": {
-   "p10": 12.8,
-   "p50": 12.8,
-   "p90": 12.9,
+   "p10": 12.3,
+   "p50": 12.3,
+   "p90": 12.5,
    "area_m2": 73.6,
    "faces": 62
   },
   "timber_heavy": {
-   "p10": 6.4,
-   "p50": 12.8,
-   "p90": 12.8,
+   "p10": 6.1,
+   "p50": 12.3,
+   "p90": 12.3,
    "area_m2": 94.7,
    "faces": 353
   },
   "timber_lap": {
-   "p10": 3.2,
-   "p50": 3.2,
-   "p90": 3.2,
+   "p10": 3.1,
+   "p50": 3.1,
+   "p90": 3.1,
    "area_m2": 64.3,
    "faces": 4
   },
   "timber_vboard": {
-   "p10": 12.8,
-   "p50": 12.8,
-   "p90": 12.8,
+   "p10": 12.3,
+   "p50": 12.3,
+   "p90": 12.3,
    "area_m2": 344.8,
    "faces": 24
   },
   "trim": {
-   "p10": 10.8,
-   "p50": 12.9,
-   "p90": 12.9,
+   "p10": 10.4,
+   "p50": 12.4,
+   "p90": 12.4,
    "area_m2": 111.6,
    "faces": 364
   },
   "trim_grain_s2": {
-   "p10": 5.7,
-   "p50": 6.5,
-   "p90": 6.5,
+   "p10": 5.5,
+   "p50": 6.3,
+   "p90": 6.3,
    "area_m2": 81.2,
    "faces": 129
   },
   "trim_white": {
-   "p10": 19.1,
-   "p50": 19.1,
-   "p90": 19.1,
+   "p10": 18.4,
+   "p50": 18.4,
+   "p90": 18.4,
    "area_m2": 5.7,
    "faces": 272
   }
  },
  "smooth_by_material": {
   "concrete": {
-   "A_mean": 0.373,
-   "A_p10": 0.349,
-   "A_p50": 0.373,
-   "A_p90": 0.388,
+   "A_mean": 0.374,
+   "A_p10": 0.357,
+   "A_p50": 0.376,
+   "A_p90": 0.392,
    "metal_mean": 0,
    "area_m2": 40.9
   },
   "frame": {
-   "A_mean": 0.331,
+   "A_mean": 0.332,
    "A_p10": 0.271,
    "A_p50": 0.341,
-   "A_p90": 0.357,
+   "A_p90": 0.361,
    "metal_mean": 0,
    "area_m2": 25.9
   },
   "galv": {
-   "A_mean": 0.386,
-   "A_p10": 0.376,
-   "A_p50": 0.384,
-   "A_p90": 0.404,
+   "A_mean": 0.397,
+   "A_p10": 0.38,
+   "A_p50": 0.396,
+   "A_p90": 0.416,
    "metal_mean": 0.998,
    "area_m2": 27
   },
-  "interior_dim": {
-   "A_mean": 0.296,
-   "A_p10": 0.282,
-   "A_p50": 0.298,
-   "A_p90": 0.31,
-   "metal_mean": 0,
-   "area_m2": 40.3
-  },
-  "interior_lit": {
-   "A_mean": 0.291,
-   "A_p10": 0.278,
-   "A_p50": 0.29,
-   "A_p90": 0.306,
-   "metal_mean": 0,
-   "area_m2": 12.9
-  },
   "metal_roof_lt": {
-   "A_mean": 0.396,
-   "A_p10": 0.388,
+   "A_mean": 0.403,
+   "A_p10": 0.4,
    "A_p50": 0.4,
-   "A_p90": 0.404,
+   "A_p90": 0.408,
    "metal_mean": 0,
    "area_m2": 468.7
   },
   "safety_yellow": {
-   "A_mean": 0.319,
-   "A_p10": 0.275,
-   "A_p50": 0.333,
-   "A_p90": 0.353,
+   "A_mean": 0.331,
+   "A_p10": 0.282,
+   "A_p50": 0.337,
+   "A_p90": 0.357,
    "metal_mean": 0,
    "area_m2": 3.3
   },
   "ski_black": {
-   "A_mean": 0.44,
-   "A_p10": 0.427,
-   "A_p50": 0.443,
-   "A_p90": 0.447,
+   "A_mean": 0.452,
+   "A_p10": 0.447,
+   "A_p50": 0.451,
+   "A_p90": 0.459,
    "metal_mean": 0,
    "area_m2": 1.1
   },
   "stone_rubble": {
-   "A_mean": 0.227,
-   "A_p10": 0.212,
-   "A_p50": 0.227,
-   "A_p90": 0.247,
+   "A_mean": 0.232,
+   "A_p10": 0.216,
+   "A_p50": 0.231,
+   "A_p90": 0.243,
    "metal_mean": 0,
    "area_m2": 73.6
   },
   "timber_heavy": {
-   "A_mean": 0.291,
-   "A_p10": 0.271,
+   "A_mean": 0.288,
+   "A_p10": 0.267,
    "A_p50": 0.29,
-   "A_p90": 0.314,
+   "A_p90": 0.31,
    "metal_mean": 0,
    "area_m2": 94.7
   },
   "timber_lap": {
-   "A_mean": 0.351,
-   "A_p10": 0.337,
-   "A_p50": 0.345,
+   "A_mean": 0.343,
+   "A_p10": 0.329,
+   "A_p50": 0.329,
    "A_p90": 0.369,
    "metal_mean": 0,
    "area_m2": 64.3
   },
   "timber_vboard": {
-   "A_mean": 0.347,
-   "A_p10": 0.333,
-   "A_p50": 0.349,
-   "A_p90": 0.365,
+   "A_mean": 0.338,
+   "A_p10": 0.31,
+   "A_p50": 0.337,
+   "A_p90": 0.361,
    "metal_mean": 0,
    "area_m2": 344.8
   },
   "trim": {
-   "A_mean": 0.342,
-   "A_p10": 0.325,
-   "A_p50": 0.341,
-   "A_p90": 0.357,
+   "A_mean": 0.334,
+   "A_p10": 0.318,
+   "A_p50": 0.333,
+   "A_p90": 0.353,
    "metal_mean": 0,
    "area_m2": 111.6
   },
   "trim_grain_s2": {
-   "A_mean": 0.332,
-   "A_p10": 0.286,
-   "A_p50": 0.337,
-   "A_p90": 0.357,
+   "A_mean": 0.344,
+   "A_p10": 0.31,
+   "A_p50": 0.353,
+   "A_p90": 0.373,
    "metal_mean": 0,
    "area_m2": 81.2
   },
   "trim_white": {
-   "A_mean": 0.32,
-   "A_p10": 0.255,
-   "A_p50": 0.333,
-   "A_p90": 0.353,
+   "A_mean": 0.322,
+   "A_p10": 0.251,
+   "A_p50": 0.337,
+   "A_p90": 0.365,
    "metal_mean": 0,
    "area_m2": 5.7
   }
@@ -2701,13 +2253,13 @@
    "name": "SkiTileSheetA",
    "workspace": "../_SkiTileSheetA",
    "A": 4096,
-   "hash": "515d416f2c7da8a5",
-   "owner": "SkiSchoolA",
+   "hash": "34668ae0a2fe3425",
+   "owner": "SkiSchoolCommercialLowA",
    "is_owner": false,
    "maps": 5,
    "mb_raw_bc7": 111.85,
-   "shared_prefix": "../SkiSchoolA/SkiSchoolA",
-   "emissive_bound": true,
+   "shared_prefix": "../SkiSchoolCommercialLowA/SkiSchoolCommercialLowA",
+   "emissive_bound": false,
    "repeats": {
     "deck": 2,
     "galv": 2,
@@ -2732,10 +2284,10 @@
   "far": {
    "A": 1024,
    "files": [
-    "SkiGroomingShedA_LOD1_BaseColor.png",
-    "SkiGroomingShedA_LOD1_Normal.png",
-    "SkiGroomingShedA_LOD1_MaskMap.png",
-    "SkiGroomingShedA_LOD1_ControlMask.png"
+    "SkiGroomingShedIndustrialA_LOD1_BaseColor.png",
+    "SkiGroomingShedIndustrialA_LOD1_Normal.png",
+    "SkiGroomingShedIndustrialA_LOD1_MaskMap.png",
+    "SkiGroomingShedIndustrialA_LOD1_ControlMask.png"
    ],
    "mb_raw_bc7": 5.59
   },
@@ -2756,12 +2308,12 @@
     ],
     "seg_m": null
    },
-   "tris_before": 2323,
-   "tris_after": 6454,
+   "tris_before": 2285,
+   "tris_after": 6378,
    "sliced_tris": 145,
-   "pieces": 3089,
+   "pieces": 3051,
    "tjunction_inserts": 195,
-   "verts": 5157,
+   "verts": 5005,
    "label_rects": {},
    "label_rect": [
     3072,
@@ -2826,7 +2378,7 @@
   "weather_ladder": [
    {
     "level": 0,
-    "tris": 6454
+    "tris": 6378
    }
   ],
   "ppm_by_material": {
@@ -2857,20 +2409,6 @@
     "p90": 120,
     "area_m2": 27,
     "faces": 570
-   },
-   "interior_dim": {
-    "p10": 1.3,
-    "p50": 1.3,
-    "p90": 1.3,
-    "area_m2": 40.3,
-    "faces": 62
-   },
-   "interior_lit": {
-    "p10": 1.1,
-    "p50": 1.1,
-    "p90": 1.1,
-    "area_m2": 12.9,
-    "faces": 14
    },
    "metal_roof_lt": {
     "p10": 320,
@@ -2996,22 +2534,6 @@
     "metal_mean": 1,
     "area_m2": 27
    },
-   "interior_dim": {
-    "A_mean": 0.302,
-    "A_p10": 0.302,
-    "A_p50": 0.302,
-    "A_p90": 0.302,
-    "metal_mean": 0,
-    "area_m2": 40.3
-   },
-   "interior_lit": {
-    "A_mean": 0.302,
-    "A_p10": 0.302,
-    "A_p50": 0.302,
-    "A_p90": 0.302,
-    "metal_mean": 0,
-    "area_m2": 12.9
-   },
    "metal_roof_lt": {
     "A_mean": 0.404,
     "A_p10": 0.376,
@@ -3125,8 +2647,8 @@
     "share": 0.238
    }
   },
-  "lod0_tris": 6454,
-  "seconds": 476.6,
+  "lod0_tris": 6378,
+  "seconds": 2,
   "texpass": {
    "version": "v1",
    "rules": {
@@ -3191,16 +2713,6 @@
      1
     ],
     "galv": [
-     0,
-     0,
-     0
-    ],
-    "interior_dim": [
-     0,
-     0,
-     0
-    ],
-    "interior_lit": [
      0,
      0,
      0
@@ -3277,8 +2789,6 @@
     "concrete": 0,
     "frame": 0,
     "galv": 0,
-    "interior_dim": 0,
-    "interior_lit": 0,
     "metal_roof_lt": 0,
     "safety_yellow": 0,
     "ski_black": 0,

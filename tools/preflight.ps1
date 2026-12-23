@@ -172,6 +172,13 @@ $KnownVanilla = @{
     "9941294ce11529c42a120ac622d61cbd" = "RoofLight03 (downlight; SkiLodgeGrand porte-cochere; PrefabsMap 2026-10-19)"
     "b916e77fd42bccf448ed1020e15673e4" = "EU_Chimney05 (chimney pot; SkiLodgeSummit, SkiLodgeGrand stacks; PrefabsMap 2026-10-19)"
     "64dc87161400b8b4eab7ef0b1f75fda2" = "WallLight04 (carriage lantern; registered by cs2_fittings VARIANT_GUIDS, placed on no prefab yet; PrefabsMap 2026-10-19)"
+    # Grooming shed and pump house: names in the vanilla dump (StaticObjectPrefab, SurfacePrefab), ids in the installed
+    # resources.assets PrefabsMap (tools/vanilla-guid-map.py).
+    "86b686af97567b84b96323b024c2cd5d" = "DoorMatRandom01 placeholder (door mat; SkiGroomingShed; PrefabsMap 2026-12-22)"
+    "48b8ca7e3ecc45f44a8d29ab38b57564" = "Tank01 (fuel tank; SkiGroomingShed; PrefabsMap 2026-12-22)"
+    "d957573e1af71534aa71c21216d6d9e8" = "CableReel01 (cable reel; SkiGroomingShed, SkiPumpHouse; PrefabsMap 2026-12-22)"
+    "152761541f7b0cc49bf30b1e30456653" = "PalletRandom01 placeholder (pallets; SkiGroomingShed, SkiPumpHouse; PrefabsMap 2026-12-22)"
+    "9574f89a9bf1fb84b8fac93b71e987e5" = "Concrete Surface 01 (vanilla area prefab, the apron; SkiGroomingShed, SkiPumpHouse; PrefabsMap 2026-12-22)"
     # T51 step 1 (docs/research/field/2026-10-15/build/T51-markers-step1.md): the two vanilla rows on the A-frame's apron.
     # Both come from the vanilla dump (%TEMP%\pltar\00_BaseGame\...\WaterTower01 Viewing Deck.Prefab: ObjectSubAreas row 0 and the
     # ObjectSubObjects row at (0, 0, 15.5)) and name2guid.json. Each is used by hundreds of vanilla prefabs (Hangaround Area: 1963 files).

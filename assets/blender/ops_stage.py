@@ -15,6 +15,9 @@ What is real and what is a stand-in
 - Snow is a stand-in for the game's snow shader: white by the up-facing normal, broken up by noise. What the game does under
   the overhang is not simulated.
 - Night: a dim moon, the building's own emissive map, one light per lit vanilla lamp.
+- Lit rooms (`_Win`): the vanilla atlas of the name's keyword, mapped as the importer does (cs2_winmap.predict_rooms and
+  room_uvs). Which tile a room gets is a prediction. The depth effect is the usual interior mapping (the atlas alpha 0.5 is the
+  size of the back wall), not the game's compiled shader. Every room is lit at night: in the game that depends on the presence.
 """
 
 import argparse
@@ -32,6 +35,7 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import bldg_recipes as R     # noqa: E402
 import cs2_preview as P      # noqa: E402
+import cs2_winmap as W       # noqa: E402
 import tex_review as T       # noqa: E402
 
 #: the fixed variant shown for each vanilla placeholder
@@ -44,6 +48,10 @@ LAMPS = {"WallLightShortRangeRandom01": (0.0, 0.18, 45.0, None), "LightpoleParkR
          "WallLight03": (-0.08, 0.36, 420.0, 140.0)}
 WARM = (1.0, 0.78, 0.52)
 RES = (1920, 1080)
+#: vanilla interior atlases, and what a lit room gives in the preview (the approved lit panes are the reference)
+ATLAS_DIR = os.path.join(os.environ.get("ProgramFiles(x86)", ""), "Steam", "steamapps", "common", "Cities Skylines II",
+                         "Cities2_Data", "Content", "Game", ".ModdingToolchain", "shared_assets_fallback")
+ROOM_NIGHT = 9.0
 
 # (shot, building, bought, mode, eye, target, lens mm at 24 mm sensor height, resolution or None). Authoring frame.
 SHOTS = {
@@ -56,6 +64,7 @@ SHOTS = {
     "shed_door": ("shed", 0, "day", (9.4, -14.6, 1.9), (1.6, -11.9, 1.75), 26, None),
     "shed_bay": ("shed", 4, "day", (10.4, 1.2, 2.4), (1.4, 3.6, 3.4), 26, None),
     "shed_night": ("shed", 2, "night", (31.0, -27.0, 13.0), (0.6, -0.6, 1.8), 38, None),
+    "shed_night_bay": ("shed", 2, "night", (11.5, -1.0, 3.2), (1.4, -4.4, 3.9), 26, None),
     "shed_winter": ("shed", 2, "winter", (33.0, -30.0, 17.0), (0.9, -0.9, 1.7), 44, None),
     "shed_winter_back": ("shed", 2, "winter", (-34.0, -25.0, 18.0), (-3.0, -0.8, 2.2), 38, None),
     "shed_city": ("shed", 4, "day", (54.0, -42.0, 56.0), (0.0, 0.0, 1.0), 38, None),
@@ -67,6 +76,7 @@ SHOTS = {
     "pump_door": ("pumphouse", 2, "day", (9.2, -6.4, 2.1), (3.0, -3.7, 1.75), 30, None),
     "pump_riser": ("pumphouse", 2, "day", (6.6, -0.6, 2.0), (3.2, 0.9, 1.45), 30, None),
     "pump_night": ("pumphouse", 2, "night", (16.0, -13.0, 7.0), (0.2, -0.2, 1.9), 38, None),
+    "pump_night_door": ("pumphouse", 2, "night", (9.5, -9.0, 2.6), (2.0, -4.2, 2.0), 32, None),
     "pump_winter": ("pumphouse", 2, "winter", (17.0, -14.5, 8.2), (0.4, -0.4, 2.1), 42, None),
 }
 
@@ -166,6 +176,121 @@ def flat_mat(name, rgb, rough=0.9, noise=0.0, scale=2.0):
     return m
 
 
+def asset_folder(root, key, letter):
+    """(folder, name) of a build: with the interior keyword (lit rooms, --glass win) or without it (--glass gls)."""
+    rc = R.get_recipe(key)
+    for base in (rc.asset, rc.asset.replace(rc.interior, "")):
+        if os.path.isdir(os.path.join(root, base + letter)):
+            return os.path.join(root, base + letter), base + letter
+    return os.path.join(root, rc.asset + letter), rc.asset + letter
+
+
+def room_material(o, name):
+    """Lit rooms on a `_Win` object: per corner the room picture (RoomUV), per face the picture size and the atlas tile, then
+    an interior-mapping node chain. Returns the material."""
+    me = o.data
+    V = np.empty(len(me.vertices) * 3)
+    me.vertices.foreach_get("co", V)
+    V = V.reshape(-1, 3)
+    uv0 = me.uv_layers.active.data
+    pos, nrm, uvs, tris, corner = [], [], [], [], []
+    for p in me.polygons:                                # exported frame (x, y, z) -> game (-x, z, -y)
+        b = len(pos)
+        for li in p.loop_indices:
+            x, y, z = V[me.loops[li].vertex_index]
+            pos.append((-x, z, -y))
+            nrm.append((-p.normal.x, p.normal.z, -p.normal.y))
+            uvs.append(tuple(uv0[li].uv))
+        for k in range(1, p.loop_total - 1):
+            tris.append((b, b + k + 1, b + k))
+            corner.append((p.loop_start, p.loop_start + k + 1, p.loop_start + k))
+    rooms = W.predict_rooms(pos, nrm, uvs, tris)
+    uv, size, idx = W.room_uvs(pos, tris, rooms)
+    ruv, dim, til = (me.attributes.new(n, "FLOAT_VECTOR", "CORNER") for n in ("RoomUV", "RoomDim", "RoomTile"))
+    for t, loops in enumerate(corner):
+        n, col, row = W.tile_of(idx[t])
+        for c, li in enumerate(loops):
+            ruv.data[li].vector = (uv[t, c, 0], uv[t, c, 1], 0.0)
+            dim.data[li].vector = (size[t, 0], size[t, 1], size[t, 1])
+            til.data[li].vector = (col, 3 - row, 0.0)
+    kw = W.keyword_of(name)
+    print(f"[stage] {name}: atlas {kw}, {len(rooms)} rooms, tiles {[r['tile'] for r in rooms]}, picture width / height "
+          f"{(size[:, 0] / size[:, 1]).min():.2f} to {(size[:, 0] / size[:, 1]).max():.2f}")
+    m = bpy.data.materials.new("ROOMS_" + name)
+    m.use_nodes = True
+    nt = m.node_tree
+    bs = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
+
+    def vm(op, a, b=None, c=None):
+        n = nt.nodes.new("ShaderNodeVectorMath")
+        n.operation = op
+        for i, v in enumerate((a, b, c)):
+            if v is None:
+                continue
+            if isinstance(v, (tuple, float)):
+                if op == "SCALE" and i == 1:
+                    n.inputs["Scale"].default_value = v
+                else:
+                    n.inputs[i].default_value = v
+            else:
+                nt.links.new(v, n.inputs["Scale"] if op == "SCALE" and i == 1 else n.inputs[i])
+        return n.outputs["Value"] if op == "DOT_PRODUCT" else n.outputs["Vector"]
+
+    def attr(k):
+        n = nt.nodes.new("ShaderNodeAttribute")
+        n.attribute_name = k
+        return n.outputs["Vector"]
+
+    def fm(op, a, b, c=None):
+        n = nt.nodes.new("ShaderNodeMath")
+        n.operation = op
+        for i, v in enumerate((a, b, c)):
+            if isinstance(v, float):
+                n.inputs[i].default_value = v
+            elif v is not None:
+                nt.links.new(v, n.inputs[i])
+        return n.outputs[0]
+
+    def comb(x, y, z):
+        n = nt.nodes.new("ShaderNodeCombineXYZ")
+        for i, v in enumerate((x, y, z)):
+            if isinstance(v, float):
+                n.inputs[i].default_value = v
+            else:
+                nt.links.new(v, n.inputs[i])
+        return n.outputs[0]
+
+    def sep(v):
+        n = nt.nodes.new("ShaderNodeSeparateXYZ")
+        nt.links.new(v, n.inputs[0])
+        return n.outputs
+    geo = nt.nodes.new("ShaderNodeNewGeometry")
+    nor, inc = geo.outputs["True Normal"], geo.outputs["Incoming"]
+    up = (0.0, 0.0, 1.0)
+    right = vm("CROSS_PRODUCT", up, nor)
+    look = vm("SCALE", inc, -1.0)
+    # the ray in the room box: x right, y up, z into the room, each side -1 .. 1
+    ray = vm("DIVIDE", comb(vm("DOT_PRODUCT", look, right), vm("DOT_PRODUCT", look, up), vm("DOT_PRODUCT", inc, nor)),
+             vm("SCALE", attr("RoomDim"), 0.5))
+    p0 = vm("ADD", vm("MULTIPLY", attr("RoomUV"), (2.0, 2.0, 0.0)), (-1.0, -1.0, -1.0))
+    inv = vm("DIVIDE", (1.0, 1.0, 1.0), ray)
+    k = sep(vm("SUBTRACT", vm("ABSOLUTE", inv), vm("MULTIPLY", p0, inv)))
+    hit = vm("ADD", p0, vm("SCALE", ray, fm("MINIMUM", fm("MINIMUM", k[0], k[1]), k[2])))
+    # the picture is drawn in perspective: the back wall is half the size of the opening
+    img = vm("SCALE", hit, fm("DIVIDE", 0.5, fm("MULTIPLY_ADD", fm("ADD", sep(hit)[2], 1.0), 0.5, 1.0)))
+    img = vm("MINIMUM", vm("MAXIMUM", vm("ADD", img, (0.5, 0.5, 0.0)), (0.01, 0.01, 0.0)), (0.99, 0.99, 1.0))
+    tex = nt.nodes.new("ShaderNodeTexImage")
+    tex.image = bpy.data.images.load(os.path.join(ATLAS_DIR, W.atlas_file(kw)), check_existing=True)
+    tex.image.alpha_mode = "CHANNEL_PACKED"
+    tex.extension = "EXTEND"
+    nt.links.new(vm("SCALE", vm("ADD", attr("RoomTile"), img), 0.25), tex.inputs["Vector"])
+    nt.links.new(tex.outputs["Color"], bs.inputs["Emission Color"])
+    nt.links.new(vm("SCALE", tex.outputs["Color"], 0.5), bs.inputs["Base Color"])       # by day a dark room behind glass
+    bs.inputs["Emission Strength"].default_value = 0.0
+    bs.inputs["Roughness"].default_value = 0.05
+    return m
+
+
 # ---------------------------------------------------------------- stage
 class Stage:
     def __init__(self, a):
@@ -174,24 +299,32 @@ class Stage:
         self.groups = {}
         self.lights = {}
         self.proto = {}
-        d = os.path.join(a.build, f"SkiGroomingShed{a.letter}")
-        self.shed, self.shed_subs = T.load_ours(d, f"SkiGroomingShed{a.letter}", "shed")
+        d, nm = asset_folder(a.build, "shed", a.letter)
+        self.shed, self.shed_subs = T.load_ours(d, nm, "shed")
+        self._rooms(self.shed_subs, nm)
         self.rig = P._Rig(self.shed, a.samples)
         self.cam = P._make_camera(self.rig)
         self.world, self.sun = P._make_world(self.rig, **P.NOON)
         self.sheet = {}
         self.exposure = self.rig.scene.view_settings.exposure
         self.groups["shed"] = [self.shed] + self.shed_subs
-        self._building("shed", self.shed, d, f"SkiGroomingShed{a.letter}")
-        d = os.path.join(a.build, f"SkiPumpHouse{a.letter}")
+        self._building("shed", self.shed, d, nm)
+        d, nm = asset_folder(a.build, "pumphouse", a.letter)
         if os.path.isdir(d):
-            o, subs = T.load_ours(d, f"SkiPumpHouse{a.letter}", "pump")
+            o, subs = T.load_ours(d, nm, "pump")
+            self._rooms(subs, nm)
             self.groups["pumphouse"] = [o] + subs
-            self._building("pumphouse", o, d, f"SkiPumpHouse{a.letter}")
+            self._building("pumphouse", o, d, nm)
         self._grounds()
         self._bought()
 
     # ---- assets ----
+    @staticmethod
+    def _rooms(subs, name):
+        for s in subs:
+            if s.name.endswith("_Win"):
+                P._assign(s, room_material(s, name))
+
     def _building(self, key, o, d, name):
         """Maps from the composed family sheet, tint from the manifest's slot defaults."""
         sname = f"SkiTileSheet{self.a.letter}"
@@ -321,10 +454,11 @@ class Stage:
         for m in bpy.data.materials:
             if m.use_nodes and m.node_tree and "SNOW" in m.node_tree.nodes:
                 m.node_tree.nodes["SNOW"].inputs[1].default_value = 1.0 if winter else 0.0
-            if m.name.startswith("M_") and m.use_nodes:
+            if m.name.startswith(("M_", "ROOMS_")) and m.use_nodes:
                 for b in m.node_tree.nodes:
                     if b.type == "BSDF_PRINCIPLED" and b.inputs["Emission Color"].is_linked:
-                        b.inputs["Emission Strength"].default_value = 2.2 if night else 0.0
+                        b.inputs["Emission Strength"].default_value = \
+                            0.0 if not night else (2.2 if m.name.startswith("M_") else ROOM_NIGHT)
         # the sun stands behind the camera's shoulder, so the walls it looks at are lit
         rot = (240.0 if eye[0] < 0 else (115.0 if eye[1] > 5.0 else 62.0))
         bg = self.world.node_tree.nodes["Background"]
