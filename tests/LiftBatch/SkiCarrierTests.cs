@@ -80,6 +80,9 @@ namespace LiftBatch
             s_Check(!SkiCarrierRules.GlideVisible(150f, 0.1f, 0f), W, "a 150 m straight line (GlideMaxM) is hidden");
             s_Check(!SkiCarrierRules.GlideVisible(20f, 0.6f, 0f), W, "a 0.6 drop (31 deg) reads as straight-lining a face: hidden");
             s_Check(!SkiCarrierRules.GlideVisible(20f, 0f, 0.2f), W, "a 0.2 rise reads as skiing uphill: hidden");
+            s_Check(SkiCarrierRules.GlideHiddenBy(31f, 0.6f, 0.2f) == GlideHide.Long && SkiCarrierRules.GlideHiddenBy(20f, 0.6f, 0f) == GlideHide.Steep &&
+                    SkiCarrierRules.GlideHiddenBy(20f, 0f, 0.2f) == GlideHide.Uphill && SkiCarrierRules.GlideHiddenBy(20f, 0.2f, 0.05f) == GlideHide.None, W,
+                    "a hidden glide names its reason");
             s_Check(!SkiCarrierRules.GlideVisible(float.NaN, 0f, 0f) && !SkiCarrierRules.GlideVisible(10f, float.NaN, 0f), W, "NaN is hidden");
             s_Check(SkiCarrierRules.GlideSamples(0f) == 2 && SkiCarrierRules.GlideSamples(20f) == 5 && SkiCarrierRules.GlideSamples(21f) == 6 &&
                     SkiCarrierRules.GlideSamples(1e6f) == 64, W, "samples: both ends and every 5 m, 2..64");

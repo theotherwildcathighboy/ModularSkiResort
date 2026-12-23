@@ -56,6 +56,9 @@ namespace SkiResortMod.Systems
 
     public enum BottomChoice : byte { AnotherLap = 0, GoHome = 1 }
 
+    /// <summary>Why a glide in from the lift top is skied hidden (SkiCarrierRules.GlideHiddenBy).</summary>
+    public enum GlideHide : byte { None = 0, Long = 1, Steep = 2, Uphill = 3 }
+
     public static class SkiCarrierRules
     {
         public const byte TierGreen = 0, TierBlue = 1, TierBlack = 2, TierDoubleBlack = 3;
@@ -133,7 +136,12 @@ namespace SkiResortMod.Systems
         /// <summary>A glide of <paramref name="chordM"/> whose steepest step drops <paramref name="maxDropGrade"/> and rises
         /// <paramref name="maxRiseGrade"/> (m per m, both 0 or more) reads as skiing: short and over gentle ground. NaN is not shown.</summary>
         public static bool GlideVisible(float chordM, float maxDropGrade, float maxRiseGrade) =>
-            chordM <= GlideVisibleMaxM && maxDropGrade <= GlideMaxDropGrade && maxRiseGrade <= GlideMaxRiseGrade;
+            GlideHiddenBy(chordM, maxDropGrade, maxRiseGrade) == GlideHide.None;
+
+        /// <summary>Why a glide is not shown (the log counts it).</summary>
+        public static GlideHide GlideHiddenBy(float chordM, float maxDropGrade, float maxRiseGrade) =>
+            !(chordM <= GlideVisibleMaxM) ? GlideHide.Long : !(maxDropGrade <= GlideMaxDropGrade) ? GlideHide.Steep
+            : !(maxRiseGrade <= GlideMaxRiseGrade) ? GlideHide.Uphill : GlideHide.None;
 
         /// <summary>The steepest drop and rise between consecutive heights <paramref name="h0"/>..<paramref name="h1"/> sampled
         /// <paramref name="stepM"/> apart, folded in: call once per step.</summary>

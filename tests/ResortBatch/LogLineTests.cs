@@ -55,6 +55,8 @@ namespace ResortBatch
             Expect(check, "LL-2c", Drop("x: 0 a; 2 b"), "2 b", "a label never crosses a \"; \"");
             Expect(check, "LL-2d", Drop("ways home (walked of all): line 0/0, top 0/0, party 2/5"), "ways home (walked of all): party 2/5",
                    "a label with a group moves on as well");
+            Expect(check, "LL-2g", Drop("ways home (walked of all): line 4/9, top 0/0, run's end 0/70"), "ways home (walked of all): line 4/9, run's end 0/70",
+                   "none walked of many is news and stays");
             Expect(check, "LL-2e", Drop("lift lines 47: 0 sign(s) moved off, 0 dropped"), "lift lines 47: 0 sign(s) moved off",
                    "a label with a digit is the item's own data: the item stays");
             Expect(check, "LL-2f", Drop("skipped: 0 for no seat, 2 for no lodge"), "skipped: 2 for no lodge", "the label of the next item");

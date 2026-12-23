@@ -475,9 +475,13 @@ namespace SkiResortMod.Systems
             $"{m_HomeRefused[(int)HomeRefuse.NoRoute]} without a route, {m_HomeRefused[(int)HomeRefuse.Late]} too long, " +
             $"{m_HomeRefused[(int)HomeRefuse.NotInLine]} not standing in the corral, {m_HomeRefused[(int)HomeRefuse.Hidden]} hidden in a long line, " +
             $"{m_HomeRefused[(int)HomeRefuse.NoLodge]} lodge gone, {m_HomeRefused[(int)HomeRefuse.Off]} walks off, {m_HomeStartRefused} refused at the start), " +
-            $"{m_WalkHomeDone} home done; ways home (walked of all): line {m_ExitWalked[0]}/{m_ExitCount[0]}, top {m_ExitWalked[1]}/{m_ExitCount[1]}, " +
-            $"base {m_ExitWalked[2]}/{m_ExitCount[2]}, party {m_ExitWalked[3]}/{m_ExitCount[3]}, run's end {m_ExitCount[4]}, lunch {m_ExitCount[5]} " +
+            $"{m_WalkHomeDone} home done; {HomeWaysText()} " +
             $"({m_HomeWalkPlanned} planned, {m_HomeWalkFallback} released at the base instead); ";
+
+        /// <summary>The ways home by where they began, walked in sight of all. The rest was hidden or released on the spot.</summary>
+        private string HomeWaysText() =>
+            $"ways home (walked of all): line {m_ExitWalked[0]}/{m_ExitCount[0]}, top {m_ExitWalked[1]}/{m_ExitCount[1]}, " +
+            $"base {m_ExitWalked[2]}/{m_ExitCount[2]}, party {m_ExitWalked[3]}/{m_ExitCount[3]}, run's end 0/{m_ExitCount[4]}, lunch 0/{m_ExitCount[5]}";
 
         private int WalkersNow()
         {
