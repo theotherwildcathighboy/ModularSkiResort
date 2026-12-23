@@ -140,6 +140,7 @@ namespace TrailBatch
             SnowcatLoad();
             SnowcatOdd();
             SnowcatClearTests();
+            SkierClearTests();
         }
 
         // TB-SN4: a lift along the middle of a trail, a tower in it, a lodge between the shed and the snow
