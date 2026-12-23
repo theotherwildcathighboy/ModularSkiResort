@@ -314,7 +314,7 @@ namespace PanoramaBatch
             for (int t = 0; t < p.S.Trails.Count; t++)
                 if (!p.S.Trails[t].Loop)
                     AppendInk(p, r, t, kl, ref raw, ref line);
-            mask.Resize(w * h);
+            mask.Zero(w * h);
             for (int pass = 0; pass <= PanoramaPasses.InkCount; pass++)
             {
                 int4 box = PanoramaRules.InkBoxEmpty;

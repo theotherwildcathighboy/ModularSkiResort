@@ -274,6 +274,12 @@ namespace PanoramaBatch
             // output names: pano-<scene>-..., the fixture as "ashflat", an exported scene folder without its "panorama-" prefix
             string tag = scene.Name == "fixture-ashflat" ? "ashflat" : scene.Name.Replace("panorama-", "");
             string pre = "pano-" + tag, iterPre = tag == "ashflat" ? "after" : "after-" + tag;
+            CityGate.Run(sceneDir, Check, Info);                     // PB-city: more buildings than any test scene has
+            if (Array.IndexOf(args, "--city-only") >= 0)
+            {
+                Console.WriteLine($"SUMMARY PanoramaBatch (city only): {s_Checks} checks, {s_Failures} failure(s)");
+                return Environment.ExitCode = s_Failures;
+            }
             FormatTests(scene, sceneDir);
             scene.SmoothTrails();   // T352b: the game smooths before every paint (PrepareJob); the poster and export tests below painted raw trails
             Poster.CapTests(scene, Check);   // T352a: PT-cap, the lift table's capacity column
