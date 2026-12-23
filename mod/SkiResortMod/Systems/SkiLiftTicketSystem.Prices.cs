@@ -128,8 +128,9 @@ namespace SkiResortMod.Systems
         /// editor, a system that reads before the first tick). Main thread.</summary>
         internal AreaPrice AreaPriceOf(Entity sign)
         {
-            // An entry from before the area's score is worked out again, so no caller waits for the next refresh
-            if (m_AreaPrices.TryGetValue(sign, out AreaPrice ap) && ap.WorthKnown)
+            // An entry from before the area's score is worked out again once the score is there, so no caller waits for the next refresh
+            if (m_AreaPrices.TryGetValue(sign, out AreaPrice ap) &&
+                (ap.WorthKnown || !m_Attractiveness.TryGetAreaScore(sign, out SkiResortAttractivenessSystem.AreaScoreView view) || view.WriteHeld))
                 return ap;
             SeasonClock(out int season, out double pos, out int firstMonth, out double ws, out double we);
             return ResolveArea(sign, season, pos, firstMonth, ws, we, lockNow: false);
