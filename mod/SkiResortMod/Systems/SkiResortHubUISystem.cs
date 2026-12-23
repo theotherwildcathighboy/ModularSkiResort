@@ -43,7 +43,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The contract number (bindings.ts HUB_CONTRACT). Bump both together whenever a binding, trigger, field or meaning
         /// changes (Engine notes: Near HubContract lists what each number appended).</summary>
-        public const int HubContract = 120;   // Engine notes: EngineNotes/SkiResortHubUISystem.md (Near HubContract) lists what each number appended
+        public const int HubContract = 123;   // Engine notes: EngineNotes/SkiResortHubUISystem.md (Near HubContract) lists what each number appended
 
         /// <summary>The `contract` value the UI reads as "C# absent" (bindings.ts CONTRACT_ABSENT). Pushed after the one-shot "!!!"
         /// until the next load: the UI then shows its "not connected" notice instead of launchers that do nothing.</summary>
@@ -981,6 +981,7 @@ namespace SkiResortMod.Systems
             AddBinding(new TriggerBinding<int>(Group, "setPassPrice", OnSetPassPrice));
             // One ski area's own prices (the Money view; the Options values stay the default of the other areas).
             AddBinding(new TriggerBinding<Entity, int>(Group, "setAreaTicket", OnSetAreaTicket));
+            AddBinding(new TriggerBinding<Entity, int>(Group, "setAreaLesson", OnSetAreaLesson));
             AddBinding(new TriggerBinding<Entity, int>(Group, "setAreaPassEarly", OnSetAreaPassEarly));
             AddBinding(new TriggerBinding<Entity, int>(Group, "setAreaPassRise", OnSetAreaPassRise));
             AddBinding(new TriggerBinding<Entity, int>(Group, "setAreaPassMonths", OnSetAreaPassMonths));
@@ -1342,6 +1343,9 @@ namespace SkiResortMod.Systems
         private void OnSetAreaTicket(Entity sign, int price) =>
             Trigger("setAreaTicket", new Request { Kind = RequestKind.SetAreaPrice, Entity = sign, Int = price, Text = nameof(SkiLiftTicketSystem.AreaEdit.Ticket) });
 
+        private void OnSetAreaLesson(Entity sign, int price) =>
+            Trigger("setAreaLesson", new Request { Kind = RequestKind.SetAreaPrice, Entity = sign, Int = price, Text = nameof(SkiLiftTicketSystem.AreaEdit.Lesson) });
+
         private void OnSetAreaPassEarly(Entity sign, int price) =>
             Trigger("setAreaPassEarly", new Request { Kind = RequestKind.SetAreaPrice, Entity = sign, Int = price, Text = nameof(SkiLiftTicketSystem.AreaEdit.PassEarly) });
 
@@ -1351,12 +1355,13 @@ namespace SkiResortMod.Systems
         private void OnSetAreaPassMonths(Entity sign, int masks) =>
             Trigger("setAreaPassMonths", new Request { Kind = RequestKind.SetAreaPrice, Entity = sign, Int = masks, Text = nameof(SkiLiftTicketSystem.AreaEdit.PassMonths) });
 
-        /// <summary>part 1 = the ticket, 2 = the pass plan.</summary>
+        /// <summary>part 1 = the ticket, 2 = the pass plan, 3 = the lesson price.</summary>
         private void OnSetAreaUseDefault(Entity sign, int part) =>
             Trigger("setAreaUseDefault", new Request
             {
                 Kind = RequestKind.SetAreaPrice, Entity = sign, Int = part,
-                Text = part == 1 ? nameof(SkiLiftTicketSystem.AreaEdit.TicketDefault) : nameof(SkiLiftTicketSystem.AreaEdit.PlanDefault),
+                Text = part == 1 ? nameof(SkiLiftTicketSystem.AreaEdit.TicketDefault)
+                    : part == 3 ? nameof(SkiLiftTicketSystem.AreaEdit.LessonDefault) : nameof(SkiLiftTicketSystem.AreaEdit.PlanDefault),
             });
 
         private void OnFocusLift(Entity entity, Entity top) =>
@@ -4196,6 +4201,10 @@ namespace SkiResortMod.Systems
                 writer.Write(Fin(r.AreaTicket));
                 writer.PropertyName("ticketOwn");
                 writer.Write(r.TicketOwn);
+                writer.PropertyName("areaLesson");
+                writer.Write(Fin(r.AreaLesson));
+                writer.PropertyName("lessonOwn");
+                writer.Write(r.LessonOwn);
                 writer.PropertyName("passEarly");
                 writer.Write(Fin(r.PassEarly));
                 writer.PropertyName("passRisePct");

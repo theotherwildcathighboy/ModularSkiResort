@@ -29,6 +29,7 @@ The save must exercise every persisted thing:
 - a grooming shed with more than one snowcat (SkiGroomingShed) and a pump house with more than one pump (SkiPumpHouse); the city itself
   holds SkiOperationsGrace
 - a trail moved in the snowmaking order (SkiSnowOrder)
+- a ski area with its own lesson price (SkiLessonPrice)
 - a city that had its season without the two buildings, its notice closed (SkiNoticesClosed): load a save of 1.1 for it
 
 Every row of `mod/SkiResortMod/Systems/SaveLayouts.cs` must appear in the save: a new persisted type means a new item here.

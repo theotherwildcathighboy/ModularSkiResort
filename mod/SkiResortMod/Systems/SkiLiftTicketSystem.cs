@@ -363,7 +363,7 @@ namespace SkiResortMod.Systems
         private string LessonArmedText()
         {
             return LessonShare > 0
-                ? $"lessons: {LessonShare} % at an active ski school (LessonShare), price {LessonMultiplier:0.0#} × the ticket = " +
+                ? $"lessons: {LessonShare} % at an active ski school (LessonShare), default price {LessonMultiplier:0.0#} × the ticket = " +
                   $"{SkiMoneyRules.LessonPrice(LessonMultiplier, Price)} (LessonMultiplier)"
                 : "lessons: off (LessonShare 0)";
         }
@@ -907,12 +907,12 @@ namespace SkiResortMod.Systems
             {
                 m_LessonFirstLogged = true;
                 Mod.Log.Info($"Lessons [first] ski area {SkiLog.Ent(firstSign)}: a party of {firstPeople} took {firstCount} lesson(s) at the ski school " +
-                             $"for {unit} each ({LessonMultiplier:0.0#} × the area's lift ticket {lap.R.Ticket}; share {LessonShare} %), taken after the ticket or pass " +
+                             $"for {unit} each ({(lap.LessonOwn ? "the area's own price" : $"{LessonMultiplier:0.0#} × the area's lift ticket")}, ticket {lap.R.Ticket}; share {LessonShare} %), taken after the ticket or pass " +
                              "and booked as a public transportation fee each");
             }
             // The stream only with diagnostics on: Guests [month] carries the totals.
             if (SkiResortMod.Settings.SkiResortSettings.DiagnosticsOn)
-                m_LessonLog.Offer($"{lessons} lesson(s) +{income} ({LessonMultiplier:0.0#} × each area's lift ticket; first area {unit} each; share {LessonShare} %; {m_LessonRepeatsSkipped} repeat resident arrival(s) kept from a second lesson today since the load)",
+                m_LessonLog.Offer($"{lessons} lesson(s) +{income} (default {LessonMultiplier:0.0#} × the area's lift ticket; first area {unit} each; share {LessonShare} %; {m_LessonRepeatsSkipped} repeat resident arrival(s) kept from a second lesson today since the load)",
                                   false, lessons, income);
         }
 
@@ -1213,6 +1213,7 @@ namespace SkiResortMod.Systems
                 {
                     AreaPrice ap = pair.Value;
                     sb.Append(' ').Append(SkiLog.Ent(pair.Key)).Append(" ticket ").Append(ap.R.Ticket).Append(ap.R.OwnTicket != 0 ? " own" : " default")
+                      .Append(", lesson ").Append(ap.LessonPrice).Append(ap.LessonOwn ? " own" : " default")
                       .Append(", pass ").Append(PlanText(ap.R.Plan)).Append(ap.R.OnDefault != 0 ? " (default" : " (own").Append(ap.R.Locked != 0 ? ", locked)" : ")")
                       .Append(", now ").Append(ap.SalePrice).Append(" ").Append(ap.Phase).Append(", demand x").Append(ap.Demand.ToString("0.###", CultureInfo.InvariantCulture))
                       .Append(", value left ").Append(ap.ValueLeft.ToString("P0", CultureInfo.InvariantCulture)).Append(';');

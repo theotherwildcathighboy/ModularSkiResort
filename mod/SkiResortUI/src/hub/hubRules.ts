@@ -1049,6 +1049,20 @@ export function priceLineMode(row: ResortRow | null, live: ResortLive | null): "
 /** The price slider's stops, 0 to PRICE_MAX in PRICE_STEP (41 stops, as the Options slider). */
 export const PRICE_STOPS: readonly number[] = Array.from({ length: PRICE_MAX / PRICE_STEP + 1 }, (_, i) => i * PRICE_STEP);
 
+/** The step and the lowest value of an area's own lesson price (C# SkiMoneyRules.LessonPriceStep). */
+export const LESSON_PRICE_STEP = 5;
+
+/** The most a lesson can cost at a lift ticket price: 3 tickets (C# SkiMoneyRules.LessonPriceMax). 0 with tickets off or unknown. */
+export function lessonPriceMax(ticket: number): number {
+  return typeof ticket === "number" && Number.isFinite(ticket) && ticket > 0 ? Math.round(3 * ticket) : 0;
+}
+
+/** The lesson slider's stops at a lift ticket price: one step to lessonPriceMax. At least two, so the dead slider still has a track. */
+export function lessonPriceStops(ticket: number): number[] {
+  const n = Math.max(2, Math.floor(lessonPriceMax(ticket) / LESSON_PRICE_STEP));
+  return Array.from({ length: n }, (_, i) => (i + 1) * LESSON_PRICE_STEP);
+}
+
 /** The season pass price in money (C# SkiMoneyRules.PassPriceMin / Max / Step / Default), 100 stops. */
 export const PASS_PRICE_MIN = 20;
 export const PASS_PRICE_MAX = 2000;

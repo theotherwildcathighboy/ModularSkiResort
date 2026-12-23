@@ -193,6 +193,10 @@ namespace SkiResortMod.Systems
             // buffer type. Absent = nothing going on. m_Flags bit 0 = a small slide that reaches nothing. Spare rule: the row is changed in place.
             new Layout("SkiMapSlide", "MapSlide", KindBuffer,
                 new LayoutVersion(1, 39, "m_State:u8 m_Size:u8 m_Flags:i32 m_ReleaseXCm:i32 m_ReleaseZCm:i32 m_LengthCm:i32 m_HalfWidthCm:i32 m_StartFrame:i32 m_UntilFrame:i32 m_FrontCm:i32 m_Spare:i32")),
+            // 1.2 (prices): a ski area's own lesson price, on the Welcome Sign beside SkiPassPlan, a NEW type. Absent = the Options default.
+            // m_Flags bit 0 = m_Price is the area's own; the other bits reserved. Spare rule: SkiLessonPrice.Own and Default.
+            new Layout("SkiLessonPrice", "LessonPrice", KindComponent,
+                new LayoutVersion(1, 13, "m_Flags:i32 m_Price:i32 m_Spare:i32")),
         };
         // FROZEN-END
 

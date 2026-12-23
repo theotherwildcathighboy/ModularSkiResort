@@ -1312,14 +1312,15 @@ function run(srcDir) {
     // Contract 113: trails 10500 -> 10560 (why a trail is not groomed or its guns stand still, 36 over), lifts 2790 -> 2820 (the rated sum in the
     // capacity tooltip, 2 over), buildings 355 -> 1240 (the grooming shed and pump house folds, the snowmaking order, the season's notice).
     // buildings 1240 -> 1320: what missed grooming costs in guests, with the rule in its tooltip (76 over).
-    const HUB_TEXT_BUDGET = { overview: 19600, trails: 10560, lifts: 2820, guests: 5650, buildings: 1320, money: 5300, history: 2250, build: 3480, tools: 13400 };
+    // money 5300 -> 5620: the lesson price of a ski area (its line, four tooltip lines and the button; 304 over), plus a small margin.
+    const HUB_TEXT_BUDGET = { overview: 19600, trails: 10560, lifts: 2820, guests: 5650, buildings: 1320, money: 5620, history: 2250, build: 3480, tools: 13400 };
     const VIEW_FILES = {
       overview: ["OverviewView", "StatusBlock", "ViewTiles", "SyncCard", "MergeCard", "MergedFold", "SnowReport", "TodayCard", "HubHeader", "StartCard", "BusCard"],
       trails: ["RunsView", "RunList", "RunPropControls", "QuickRunsControls", "ConvertCard", "TrailMap", "TreeControls"],
       lifts: ["LiftsView", "LiftTable", "LiftRiders"],
       guests: ["GuestsView", "LodgeSeats", "SkierFolds"],
       buildings: ["BuildingsView", "Operations"],
-      money: ["MoneyView"],
+      money: ["MoneyView", "LessonPrice"],
       history: ["HistoryView", "HistoryChart", "RevenueChart"],
       build: ["BuildDock", "BuildStrip", "buildTiles"],
     };
@@ -2467,6 +2468,19 @@ function run(srcDir) {
         stripSrc.includes("{sideHints.length > 0 && <KeyHintsView hints={sideHints} side t={t} />}")], [false, true, true]);
   }
 
+  // the area's lesson price (C# SkiMoneyRules.LessonPriceMax / SnapLessonPrice: MoneyBatch T16 has the same bounds)
+  {
+    eq("LP.1 the most a lesson costs: 3 tickets, 0 with tickets off or unknown", [100, 65, 5, 0, -1, NaN].map((x) => R.lessonPriceMax(x)), [300, 195, 15, 0, 0, 0]);
+    const s100 = R.lessonPriceStops(100);
+    eq("LP.2 the slider's stops: money in steps of 5 up to that", [s100.length, s100[0], s100[29], s100[59]], [60, 5, 150, 300]);
+    eq("LP.3 tickets off: two stops, so the dead slider keeps its track", [R.lessonPriceStops(0), R.lessonPriceStops(-1)], [[5, 10], [5, 10]]);
+    eq("LP.4 the default price 98 at a ticket of 65 has a thumb between two stops", R.sliderPos(R.lessonPriceStops(65), 98) > 0, true);
+    const lp = fs.readFileSync(path.join(srcDir, "hub", "LessonPrice.tsx"), "utf8"), mv = fs.readFileSync(path.join(srcDir, "hub", "MoneyView.tsx"), "utf8");
+    eq("LP.5 the control sends the area's own price, the button goes back to the default, and it stands under the pass plan",
+      [lp.includes("onCommit={(v) => hubTriggers.setAreaLesson(sign, v)}"), mv.includes("hubTriggers.setAreaUseDefault(row.sign, 3)"),
+        /<PassLine [^>]*\/>\s*\{l && school !== "none" && school !== "unknown" && \(\s*<LessonPrice /.test(mv)], [true, true, true]);
+  }
+
   // T240: the Money view's price stepper (C# SkiMoneyRules.SnapTicketPrice mirrors snapTicketPrice: MoneyBatch has the same rows)
   {
     eq("T240.1 snap: below 0", R.snapTicketPrice(-5), 0);
@@ -3568,9 +3582,9 @@ function run(srcDir) {
       [seatsTsx.includes("seatBarParts(r.inside, r.seats)"), seatsTsx.includes("HUB_FMT.seatsOf"), /opacity/.test(seatsTsx), bldTsx.includes("hubTriggers.focusBuilding(r.building)")],
       [true, true, false, true]);
     const seatsCs = fs.readFileSync(path.join(csDir, "Systems", "SeatRules.cs"), "utf8");
-    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88; r15 hazfix: 89; T355c: 90; T352f: 91; r23 hub: 92; r25 hubbuild: 93; r29 objectactions: 94; r30 buildings: 95; r65 liftfeed: 96; r70 fixes: 97; r112 picking: 98; r113 drawconfirm: 99; r114 signs: 100; r143 people in line: 101; r152 season hold: 102; r154 lodge season: 103; r206 loose ends: 104; r228 park wait: 105; r229 night hours: 106; r247 cat track mode: 107; r254 open season + r257 lodge jobs + r255 trail tool checks: 108; r264 base areas: 109; r268 connect refused: 110; trail map areas: 111; r277 grooming sheds and pump houses: 113; r279 sunset: 114; r286 grooming demand: 115; r293 snowfall now and danger cause: 116; r295 lift reason: 117; r296 avalanche legend: 118; r304 even slope: 120)",
+    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88; r15 hazfix: 89; T355c: 90; T352f: 91; r23 hub: 92; r25 hubbuild: 93; r29 objectactions: 94; r30 buildings: 95; r65 liftfeed: 96; r70 fixes: 97; r112 picking: 98; r113 drawconfirm: 99; r114 signs: 100; r143 people in line: 101; r152 season hold: 102; r154 lodge season: 103; r206 loose ends: 104; r228 park wait: 105; r229 night hours: 106; r247 cat track mode: 107; r254 open season + r257 lodge jobs + r255 trail tool checks: 108; r264 base areas: 109; r268 connect refused: 110; trail map areas: 111; r277 grooming sheds and pump houses: 113; r279 sunset: 114; r286 grooming demand: 115; r293 snowfall now and danger cause: 116; r295 lift reason: 117; r296 avalanche legend: 118; r304 even slope: 120; r310 lesson price: 123)",
       [/MonthFrames = 262144\.0/.test(seatsCs), BIND.HUB_CONTRACT, new RegExp("HubContract = " + BIND.HUB_CONTRACT + ";").test(fs.readFileSync(path.join(csDir, "Systems", "SkiResortHubUISystem.cs"), "utf8"))],
-      [true, 120, true]);
+      [true, 123, true]);
     // 1.1 T351b: the harness scenarios of the lunch break: a roadless linked row, a roadless unlinked row, the break off (header tip), the Today row
     const lunchSc = (n) => sc["Ash Flat (runs, lifts, problems), " + n];
     eq("T-seats.15 harness (T351b): roadless linked and roadless unlinked rows exist in the scenarios; the lunch off scenario turns every row off and has no lunches",

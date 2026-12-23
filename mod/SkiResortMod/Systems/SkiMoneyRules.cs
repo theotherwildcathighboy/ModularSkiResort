@@ -420,7 +420,7 @@ namespace SkiResortMod.Systems
 
         // Ski-school lessons: a counted arrival at an OPEN gate of a ski area whose sign has an ACTIVE ski school.
         // Each person counted takes a lesson with probability LessonShare %, decided by a stateless hash of (household index, day key, person index).
-        // The lesson costs LessonMultiplier × the day ticket now. It is taken from what the household has left after the ticket / pass (never
+        // The lesson costs the area's own price, else LessonMultiplier × the day ticket now. It is taken from what the household has left after the ticket / pass (never
         // into debt). The lesson is booked exactly like tickets. Called from the ticket job (Burst).
         public const int LessonShareMax = 50;
         public const int LessonShareStep = 5;
@@ -441,6 +441,25 @@ namespace SkiResortMod.Systems
         /// <summary>The lesson price: floor(multiplier × the day ticket now + 0.5), the multiplier clamped. It is 0 when the ticket price is not &gt; 0.</summary>
         public static int LessonPrice(float multiplier, int ticketPrice)
             => ticketPrice <= 0 ? 0 : (int)math.min(math.floor((double)ClampLessonMultiplier(multiplier) * ticketPrice + 0.5), (double)int.MaxValue);
+
+        /// <summary>The step and the lowest value of an area's own lesson price. Mirrors hubRules.ts LESSON_PRICE_STEP.</summary>
+        public const int LessonPriceStep = 5;
+
+        /// <summary>The most a lesson can cost at a ticket price: the top of the multiplier's range, so an own price earns no more than the option
+        /// ever could. 0 with tickets off. Mirrors hubRules.ts lessonPriceMax.</summary>
+        public static int LessonPriceMax(int ticketPrice) => LessonPrice(LessonMultiplierMax, ticketPrice);
+
+        /// <summary>An own lesson price as the hub stores it: in steps of LessonPriceStep (half up), at least one step, at most LessonPriceMax.</summary>
+        public static int SnapLessonPrice(int price, int ticketPrice)
+        {
+            int most = math.max(LessonPriceStep, LessonPriceMax(ticketPrice));
+            return math.clamp((math.clamp(price, 0, most) + LessonPriceStep / 2) / LessonPriceStep * LessonPriceStep, LessonPriceStep, most);
+        }
+
+        /// <summary>What a lesson costs at an area: its own price, held to LessonPriceMax when the ticket got cheaper, else multiplier × ticket.
+        /// 0 with tickets off.</summary>
+        public static int AreaLessonPrice(bool own, int ownPrice, float multiplier, int ticketPrice)
+            => ticketPrice <= 0 ? 0 : own ? math.clamp(ownPrice, LessonPriceStep, LessonPriceMax(ticketPrice)) : LessonPrice(multiplier, ticketPrice);
 
         /// <summary>One person's roll: true with probability sharePct/100. The roll is a fixed integer hash (pre-image constants different
         /// from PassRoll's). Its inputs are the household entity index, the day key (SkiDayRules.DayKey) and the person's index within the arrival.

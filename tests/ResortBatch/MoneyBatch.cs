@@ -278,6 +278,35 @@ namespace ResortBatch
                         atLeastTicket = false;
             check(atLeastTicket, w, "LessonPrice is never below the ticket price (multiplier >= 1) at any slider position");
 
+            // An area's own lesson price: money in steps of 5, at most three tickets. Without one the area pays what it always paid.
+            bool asBefore = true, held = true;
+            for (int p = 0; p <= SkiMoneyRules.TicketPriceMax; p += SkiMoneyRules.TicketPriceStep)
+            {
+                for (float m = SkiMoneyRules.LessonMultiplierMin; m <= SkiMoneyRules.LessonMultiplierMax; m += SkiMoneyRules.LessonMultiplierStep)
+                    asBefore &= SkiMoneyRules.AreaLessonPrice(false, 777, m, p) == SkiMoneyRules.LessonPrice(m, p);
+                for (int sent = -10; sent <= 700; sent += 3)
+                {
+                    int own = SkiMoneyRules.SnapLessonPrice(sent, p), pays = SkiMoneyRules.AreaLessonPrice(true, own, 1.5f, p);
+                    held &= p == 0 ? pays == 0 : own % 5 == 0 && own >= 5 && own <= 3 * p && pays == own;
+                }
+            }
+            check(asBefore, w, "an area without its own lesson price does not pay multiplier x ticket any more (an older save changes)");
+            check(held, w, "an own lesson price is off the 5 step, outside 5 .. 3 tickets, or not what a lesson costs");
+            check(SkiMoneyRules.SnapLessonPrice(152, 100) == 150 && SkiMoneyRules.SnapLessonPrice(153, 100) == 155 && SkiMoneyRules.SnapLessonPrice(999, 100) == 300 &&
+                  SkiMoneyRules.AreaLessonPrice(true, 300, 1.5f, 40) == 120 && SkiMoneyRules.AreaLessonPrice(true, 300, 1.5f, 200) == 300, w,
+                  "SnapLessonPrice(152, 153, 999 at 100) = 150, 155, 300; an own 300 pays 120 at a ticket of 40 and 300 again at 200");
+            string prices = System.IO.File.ReadAllText("mod/SkiResortMod/Systems/SkiLiftTicketSystem.Prices.cs");
+            check(prices.Contains("LessonShare > 0 ? SkiMoneyRules.AreaLessonPrice(lesson.IsOwn, lesson.m_Price, LessonMultiplier, r.Ticket) : 0"), w,
+                  "the area's prices do not read its own lesson price");
+            int editLesson = prices.IndexOf("private string EditLesson(", StringComparison.Ordinal);
+            check(prices.Contains("return EditLesson(sign, edit == AreaEdit.Lesson, value);") && editLesson > 0 && prices.IndexOf("AreaEditCount++;", editLesson, StringComparison.Ordinal) > 0 &&
+                  prices.Contains("own ? c.Own(price) : c.Default()"), w, "a lesson price edit is not stored, or a paused hub does not show it");
+            check(prices.Contains("h = HashMix(h, (ulong)(uint)ap.LessonPrice);"), w, "PriceRevision misses the lesson price");
+            string hub = System.IO.File.ReadAllText("mod/SkiResortMod/Systems/SkiResortHubUISystem.cs");
+            check(hub.Contains("Group, \"setAreaLesson\", OnSetAreaLesson") && hub.Contains("nameof(SkiLiftTicketSystem.AreaEdit.Lesson) });") &&
+                  hub.Contains("part == 3 ? nameof(SkiLiftTicketSystem.AreaEdit.LessonDefault)") && hub.Contains("writer.Write(Fin(r.AreaLesson));"), w,
+                  "the hub does not send or take the lesson price");
+
             // The roll: share 0 never, >= 100 always, deterministic, monotone in the share, sensitive to day and person.
             bool never = true, always = true, same = true, monotone = true, dayMatters = false, personMatters = false;
             for (int hh = 1; hh <= 400; hh++)

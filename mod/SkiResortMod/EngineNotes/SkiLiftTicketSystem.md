@@ -183,7 +183,7 @@ destination fee and lesson price. `PriceRevision` (a hash) keys the gate watch a
 without the component then gets one with flags 0. From then on that season's prices follow only its planned rises. An edit (hub, or
 an Options change) goes to the NEXT plan, so a price cut applies from the next season. The lock logs `Passes [plan] ...`.
 
-**Edits.** The hub triggers setAreaTicket / PassEarly / PassRise / PassMonths / UseDefault call `EditArea`. It locks first if the
+**Edits.** The hub triggers setAreaTicket / Lesson / PassEarly / PassRise / PassMonths / UseDefault call `EditArea`. It locks first if the
 lock is due. It seeds the own plan from the next plan, sanitizes it, writes the component and updates the cache.
 
 **Validity (`PassValidAt`).**
@@ -200,8 +200,15 @@ clamp01((12 t s - p) / (8 t s))`, and at s = 1 this is exactly PassFactor. There
 
 This applies to a counted arrival at an OPEN gate (pass holder or not, resident or tourist). The ski area's Welcome Sign must have an ACTIVE ski school (Result.SchoolActive: installed, not BuildingOption.Inactive). Then each person counted gets one roll at LessonShare %. The roll is
 `SkiMoneyRules.LessonRoll`, a stateless hash of household index, SkiDayRules.DayKey and the person's index. A taker pays LessonPrice =
-LessonMultiplier x the lift ticket now. The taker pays from what remains of the household's money after the ticket or pass
+the area's lesson price now. The taker pays from what remains of the household's money after the ticket or pass
 (`SkiMoneyRules.LessonsPaid`), BEFORE the lodge spend. The system books the lesson like tickets (Book).
+
+**The price of an area.** `AreaPrice.LessonPrice` = `SkiMoneyRules.AreaLessonPrice`. Without a price of its own, the area takes the
+Options value `LessonMultiplier` x its lift ticket, as in every older save. The options page hides that value, but it still counts.
+The hub's Finances view stores an own price in money (`SkiLessonPrice` on the sign, 13 bytes, v1). `SkiPassPlan` is a released
+layout, so it does not grow. An own price moves in steps of 5 and is at most 3 lift tickets, the top of the multiplier's range.
+When the ticket gets cheaper, the lesson costs at most 3 of the new tickets. The stored price comes back with a higher ticket.
+An edit applies at once (`EditLesson`).
 
 ## Game-sent tourist parties check the price (1.0.3)
 

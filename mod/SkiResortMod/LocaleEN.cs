@@ -1906,6 +1906,12 @@ namespace SkiResortMod
                 { "SkiResort.Hub.MONEY_PRICE_TIP[Default]", "This area uses the default ticket price from the Options." },
                 { "SkiResort.Hub.MONEY_USE_DEFAULT[Ticket]", "Use the default ticket price" },
                 { "SkiResort.Hub.MONEY_USE_DEFAULT[Pass]", "Use the default pass plan" },
+                { "SkiResort.Hub.MONEY_USE_DEFAULT[Lesson]", "Use the default lesson price" },
+                { "SkiResort.Hub.MONEY_LESSON_LINE[Off]", "Lessons off" },
+                { "SkiResort.Hub.MONEY_LESSON_TIP[Pays]", "Each guest who takes a lesson pays this." },
+                { "SkiResort.Hub.MONEY_LESSON_TIP[Own]", "This area has its own lesson price." },
+                { "SkiResort.Hub.MONEY_LESSON_TIP[Default]", "The default lesson price follows the lift ticket price." },
+                { "SkiResort.Hub.MONEY_LESSON_TIP[Off]", "Lessons need lift tickets, and a lesson share above 0 (advanced Options)." },
                 { "SkiResort.Hub.MONEY_PASS_TIP[Season]", "Changes apply from the next season." },
                 { "SkiResort.Hub.MONEY_PASS_TIP[Pool]", "Passes of areas on the default plan are good at every such area." },
                 { "SkiResort.Hub.MONEY_PASS_TIP[OwnPlan]", "This area's passes are good only here." },
@@ -2611,6 +2617,8 @@ namespace SkiResortMod
                 { "SkiResort.Hub.MONEY_PRICE_LINE[Tram]", "Ticket {PRICE} · tram rides {FARE}" },   // summer with a tram running: the sightseeing fare, half the ticket (hubRules.sightseeingFare)
                 { "SkiResort.Hub.MONEY_PRICE_LINE[OffSeason]", "Ticket {PRICE} · off-season" },   // summer without a tram: nothing sells rides
                 { "SkiResort.Hub.MONEY_PRICE_LINE[Snow]", "Ticket {PRICE} · waiting for snow" },
+                { "SkiResort.Hub.MONEY_LESSON_LINE", "Ski lesson {PRICE}" },
+                { "SkiResort.Hub.MONEY_LESSON_TIP[Max]", "At most {PRICE}, three times the lift ticket price." },
                 // The season pass line (PRICE = the pass price) and the price / pass tooltip lines (N = 4, the pass limit in tickets).
                 // PRICE = the early price (the slider's). The [Demand] variant is drawn while the sale months are not known.
                 { "SkiResort.Hub.MONEY_PASS_LINE", "Season pass, early price {PRICE}" },

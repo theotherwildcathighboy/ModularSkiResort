@@ -10,11 +10,12 @@ through `Mod.Settings?.X ?? DefaultX` (or a clamped `*Of` reader) because `Mod.S
 Decompile 1.7.0f1. tests/ResortBatch SettingsPageTests (OP-1 to OP-5) holds the table of every property. A new property needs a row there.
 
 - Shown: 30 values. Each one is a choice that a normal player makes, or a place where a support answer sends players.
-- Advanced (`SettingsUIAdvanced`): 12 values that a hub text names, or that work around a problem.
+- Advanced (`SettingsUIAdvanced`): 23 values that a hub text names, that work around a problem, or that few players change.
   - The Show Advanced button works on a mod page. `AutomaticSettings.IsAdvanced` (:405-411) reads the attribute of any setting. The UI draws
     the button when a visible option of the open page is advanced, also for a mod (options-screen, `isAdvanced&&e.isVisible`).
   - The button's state is one flag for all pages. The game does not save it.
-- Hidden (`SettingsUIHidden`): 15 values, and 11 legacy ones. `FillSettingsPage` skips them (:1027). Nothing else reads the attribute, so the
+- Hidden (`SettingsUIHidden`): 4 values with a control in the hub or a tool, and 11 legacy ones. A value that still acts is never hidden
+  without such a control. `FillSettingsPage` skips them (:1027). Nothing else reads the attribute, so the
   file still stores and loads them, and the systems still read them.
   - The way back is the reset button, and its text says so.
   - "Copy diagnostics" compares every option with `Mod.DefaultSettings`, so a bug report names a changed hidden value.
