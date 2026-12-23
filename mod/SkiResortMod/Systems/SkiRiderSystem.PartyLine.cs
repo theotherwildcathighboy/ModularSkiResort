@@ -306,7 +306,7 @@ namespace SkiResortMod.Systems
                     return SkiPartyRules.PlaceOf(false, true, mr.Leaving || mr.HomeWait, false, false, false, 0f, false, atLunch: true);
                 }
                 bool onLift = mr.State == CustodyState.Chair;
-                bool here = mr.Host == baseStation && (mr.State == CustodyState.Line || mr.State == CustodyState.Holding);
+                bool here = mr.Host == baseStation && !mr.Down && (mr.State == CustodyState.Line || mr.State == CustodyState.Holding);
                 bool liftReach = onLift && !mr.Leaving && !mr.HomeWait && LiftReach(mr, baseStation, now);
                 return SkiPartyRules.PlaceOf(false, true, mr.Leaving || mr.HomeWait, onLift, here, false, 0f, liftReach);
             }
@@ -566,7 +566,7 @@ namespace SkiResortMod.Systems
                             continue;   // walking home on its own (its deadline): not waited for
                         else if (mr.State == CustodyState.DeckSeat)
                             continue;   // at lunch, not waited for; its lunch ends home (the party goes home)
-                        else if (mr.Host == p.HomeBase && mr.State == CustodyState.Line && SkiLiftDayRules.AtOrAfter(now, mr.ReadyAt))
+                        else if (mr.Host == p.HomeBase && !mr.Down && mr.State == CustodyState.Line && SkiLiftDayRules.AtOrAfter(now, mr.ReadyAt))
                         {
                             mr.HomeWait = true;   // in this line: it joins the way home
                             waiting++;

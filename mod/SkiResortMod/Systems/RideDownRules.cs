@@ -38,6 +38,13 @@ namespace SkiResortMod.Systems
         public static bool Rides(bool carries, bool boardingPlaceKnown, DownStop stop, bool alone, TopExit exit, bool openWay) =>
             carries && boardingPlaceKnown && stop == DownStop.None && alone && (exit == TopExit.Lap || !openWay);
 
+        /// <summary>Whether this rider can ride down at all: a day rider outside a family. The others keep the ways they had before.</summary>
+        public static bool Fits(bool day, bool alone) => day && alone;
+
+        /// <summary>Whether a rider found in the line of a top station waits there for the ride down (a load, or a lift that started at this
+        /// station is gone): not one on its way home, and no member of a family.</summary>
+        public static bool WaitsForRide(bool leaving, bool homeWait, bool alone) => !leaving && !homeWait && alone;
+
         /// <summary>Whether a rider in the top line boards a cabin at the boarding place: the cabins move and the rider stood in the line
         /// (SkiLiftDayRules.MayBoardFromLine). No hour, deadline or close is asked.</summary>
         public static bool MayBoard(bool liftHeld, uint stoodAt, uint readyAt, uint now) =>

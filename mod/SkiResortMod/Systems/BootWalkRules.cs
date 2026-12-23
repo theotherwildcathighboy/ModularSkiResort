@@ -387,6 +387,10 @@ namespace SkiResortMod.Systems
         public const float MaxTurnDeg = 50f;
         public const float MaxDetourShare = 1.35f;
 
+        /// <summary>The turn allowed around a building's corner when no gentle route and no road crossing exists (deg): a walker who turns
+        /// sharply at a corner is better than one who vanishes. A curb point allows more (CrossTurnDeg).</summary>
+        public const float SharpTurnDeg = 90f;
+
         /// <summary>A short walk may detour this much more than MaxDetourShare allows (m): around one building beside a lift, a
         /// 56 m walk may come out 90 m. The timing gate (TimingOk, EndsBy) still keeps every shown walk within 5 % of the hidden one.</summary>
         public const float DetourAllowanceM = 40f;
@@ -827,11 +831,16 @@ namespace SkiResortMod.Systems
             out int count, out float length, LegMemo memo)
         {
             WalkRoute k = PlanCore(start, end, boxes, nBoxes, circles, nCircles, roads, nRoads, legBlocked, pts, out count, out length, memo);
-            if (k == WalkRoute.Straight || k == WalkRoute.TooLong || (nRoads <= 0 && nCrossings <= 0) || Spent(memo))
+            if (k == WalkRoute.Straight || k == WalkRoute.TooLong || Spent(memo))
                 return k;   // Spent: not a plan, the caller throws it away
             float2[] cross = s_CrossPts;
-            if (!CrossingPlan(start, end, boxes, nBoxes, circles, nCircles, roads, nRoads, crossings, nCrossings, legBlocked, cross, out int cn, out float cl, memo))
-                return k;
+            int cn = 0;
+            float cl = 0f;
+            if ((nRoads <= 0 && nCrossings <= 0) ||
+                !CrossingPlan(start, end, boxes, nBoxes, circles, nCircles, roads, nRoads, crossings, nCrossings, legBlocked, cross, out cn, out cl, memo))
+                return k == WalkRoute.Blocked && !Spent(memo)
+                    ? SharpPlan(start, end, boxes, nBoxes, circles, nCircles, roads, nRoads, legBlocked, pts, out count, out length, memo)
+                    : k;
             if (k == WalkRoute.Detour && length <= cl)
                 return k;
             for (int i = 0; i < cn; i++)
@@ -1155,41 +1164,8 @@ namespace SkiResortMod.Systems
             // Around a building's corner first (the natural way round), then the offset grid
             float2[] corners = s_Corners;
             int nCorners = CornerWaypoints(start, end, cap, boxes, nBoxes, corners);
-            for (int i = 0; i < nCorners && !Spent(memo); i++)
-            {
-                float2 w = corners[i];
-                float len = math.distance(start, w) + math.distance(w, end);
-                if (len >= best || len > cap || TurnDeg(start, w, end) > MaxTurnDeg)
-                    continue;
-                if (!Leg(memo, start, w, boxes, nBoxes, circles, nCircles, roads, nRoads, legBlocked) || !Leg(memo, w, end, boxes, nBoxes, circles, nCircles, roads, nRoads, legBlocked))
-                    continue;
-                best = len;
-                b1 = w;
-                bestN = 1;
-            }
-            for (int i = 0; i < nCorners && !Spent(memo); i++)
-            {
-                float2 w1 = corners[i];
-                float l1 = math.distance(start, w1);
-                for (int j = 0; j < nCorners; j++)
-                {
-                    if (j == i)
-                        continue;
-                    float2 w2 = corners[j];
-                    float len = l1 + math.distance(w1, w2) + math.distance(w2, end);
-                    if (len >= best || len > cap || TurnDeg(start, w1, w2) > MaxTurnDeg || TurnDeg(w1, w2, end) > MaxTurnDeg)
-                        continue;
-                    // The two end legs (kept by the memo across the pairs) before the middle one
-                    if (!Leg(memo, start, w1, boxes, nBoxes, circles, nCircles, roads, nRoads, legBlocked) ||
-                        !Leg(memo, w2, end, boxes, nBoxes, circles, nCircles, roads, nRoads, legBlocked) ||
-                        !Leg(memo, w1, w2, boxes, nBoxes, circles, nCircles, roads, nRoads, legBlocked))
-                        continue;
-                    best = len;
-                    b1 = w1;
-                    b2 = w2;
-                    bestN = 2;
-                }
-            }
+            CornerSearch(start, end, cap, MaxTurnDeg, corners, nCorners, boxes, nBoxes, circles, nCircles, roads, nRoads, legBlocked, memo,
+                         ref best, ref b1, ref b2, ref bestN);
             if (Spent(memo))
                 return WalkRoute.Blocked;   // Not a plan (memo.OutOfBudget): the caller throws it away
             // one waypoint
@@ -1231,6 +1207,75 @@ namespace SkiResortMod.Systems
                             bestN = 2;
                         }
             if (bestN == 0)
+                return WalkRoute.Blocked;
+            pts[0] = start;
+            pts[1] = b1;
+            if (bestN == 2)
+                pts[2] = b2;
+            pts[bestN + 1] = end;
+            count = bestN + 2;
+            length = best;
+            return WalkRoute.Detour;
+        }
+
+        /// <summary>The shortest clear way through one or two of the corner waypoints, each turn at most <paramref name="maxTurn"/>, shorter than
+        /// <paramref name="best"/>.</summary>
+        private static void CornerSearch(float2 start, float2 end, float cap, float maxTurn, float2[] corners, int nCorners, WalkBox[] boxes, int nBoxes,
+            WalkCircle[] circles, int nCircles, WalkRoad[] roads, int nRoads, Func<float2, float2, bool> legBlocked, LegMemo memo, ref float best,
+            ref float2 b1, ref float2 b2, ref int bestN)
+        {
+            for (int i = 0; i < nCorners && !Spent(memo); i++)
+            {
+                float2 w = corners[i];
+                float len = math.distance(start, w) + math.distance(w, end);
+                if (len >= best || len > cap || TurnDeg(start, w, end) > maxTurn)
+                    continue;
+                if (!Leg(memo, start, w, boxes, nBoxes, circles, nCircles, roads, nRoads, legBlocked) || !Leg(memo, w, end, boxes, nBoxes, circles, nCircles, roads, nRoads, legBlocked))
+                    continue;
+                best = len;
+                b1 = w;
+                bestN = 1;
+            }
+            for (int i = 0; i < nCorners && !Spent(memo); i++)
+            {
+                float2 w1 = corners[i];
+                float l1 = math.distance(start, w1);
+                for (int j = 0; j < nCorners; j++)
+                {
+                    if (j == i)
+                        continue;
+                    float2 w2 = corners[j];
+                    float len = l1 + math.distance(w1, w2) + math.distance(w2, end);
+                    if (len >= best || len > cap || TurnDeg(start, w1, w2) > maxTurn || TurnDeg(w1, w2, end) > maxTurn)
+                        continue;
+                    // The two end legs (kept by the memo across the pairs) before the middle one
+                    if (!Leg(memo, start, w1, boxes, nBoxes, circles, nCircles, roads, nRoads, legBlocked) ||
+                        !Leg(memo, w2, end, boxes, nBoxes, circles, nCircles, roads, nRoads, legBlocked) ||
+                        !Leg(memo, w1, w2, boxes, nBoxes, circles, nCircles, roads, nRoads, legBlocked))
+                        continue;
+                    best = len;
+                    b1 = w1;
+                    b2 = w2;
+                    bestN = 2;
+                }
+            }
+        }
+
+        /// <summary>The last search, only when everything gentler found no route: around the corners with turns up to SharpTurnDeg, within the
+        /// same cap and past the same obstacles. A lift base close to its lodge stands across the way to its own line, and the short
+        /// way around it turns by 64 to 82 deg.</summary>
+        private static WalkRoute SharpPlan(float2 start, float2 end, WalkBox[] boxes, int nBoxes, WalkCircle[] circles, int nCircles,
+            WalkRoad[] roads, int nRoads, Func<float2, float2, bool> legBlocked, float2[] pts, out int count, out float length, LegMemo memo)
+        {
+            count = 0;
+            length = 0f;
+            float cap = DetourCapM(math.distance(start, end)), best = float.MaxValue;
+            float2 b1 = default, b2 = default;
+            int bestN = 0;
+            int nCorners = CornerWaypoints(start, end, cap, boxes, nBoxes, s_Corners);
+            CornerSearch(start, end, cap, SharpTurnDeg, s_Corners, nCorners, boxes, nBoxes, circles, nCircles, roads, nRoads, legBlocked, memo,
+                         ref best, ref b1, ref b2, ref bestN);
+            if (bestN == 0 || Spent(memo))
                 return WalkRoute.Blocked;
             pts[0] = start;
             pts[1] = b1;

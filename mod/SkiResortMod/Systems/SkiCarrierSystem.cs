@@ -651,6 +651,7 @@ namespace SkiResortMod.Systems
             m_JobMs = 0;
             m_Started = m_NoRun = m_Laps = m_Home = m_LineFail = m_Lost = m_Gone = m_Held = m_ReleasedEvent = m_HostLine = m_HostReleased = 0;
             m_GlideShown = m_GlideHidden = m_XferShown = m_XferHidden = m_GlideDemoted = m_GlideUnhidden = 0;   // SkiCarrierSystem.Glide.cs
+            Array.Clear(m_GlideHiddenBy, 0, m_GlideHiddenBy.Length);
             m_Reprojected = m_Adopted = m_AdoptReleased = m_Retired = m_SpineBuilds = m_SpineFails = m_AreaWorkers = 0;
             ForgetAbility();
             ForgetParty();

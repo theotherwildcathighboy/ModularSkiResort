@@ -17,17 +17,20 @@ namespace SkiResortMod.Systems
     public sealed partial class SkiCarrierSystem
     {
         private int m_GlideShown, m_GlideHidden, m_XferShown, m_XferHidden, m_GlideDemoted, m_GlideUnhidden;
+        private readonly int[] m_GlideHiddenBy = new int[4];   // the hidden glides by GlideHide
 
         /// <summary>The glide from <paramref name="from"/> to <paramref name="to"/> reads as skiing (SkiCarrierRules.GlideVisible over
         /// the terrain sampled every GlideGradeStepM). Without terrain heights: by its length alone.</summary>
-        private bool GlideReads(float2 from, float2 to)
+        private bool GlideReads(float2 from, float2 to) => GlideHiddenBy(from, to) == GlideHide.None;
+
+        private GlideHide GlideHiddenBy(float2 from, float2 to)
         {
             float chord = math.distance(from, to);
             if (!(chord <= SkiCarrierRules.GlideVisibleMaxM))
-                return false;
+                return GlideHide.Long;
             TerrainHeightData heights = m_Terrain.GetHeightData();
             if (!heights.isCreated)
-                return true;
+                return GlideHide.None;
             int n = SkiCarrierRules.GlideSamples(chord);
             float step = chord / (n - 1), drop = 0f, rise = 0f;
             float prev = TerrainUtils.SampleHeight(ref heights, new float3(from.x, 0f, from.y));
@@ -38,7 +41,7 @@ namespace SkiResortMod.Systems
                 SkiCarrierRules.FoldGrade(prev, h, step, ref drop, ref rise);
                 prev = h;
             }
-            return SkiCarrierRules.GlideVisible(chord, drop, rise);
+            return SkiCarrierRules.GlideHiddenBy(chord, drop, rise);
         }
 
         /// <summary>The top pick's weights (m_RouteWeights parallel to <paramref name="list"/>, m_XferWeights to m_XferBase) times
@@ -66,7 +69,8 @@ namespace SkiResortMod.Systems
         /// does (a stray saved Unspawned too).</summary>
         private void NoteGlide(ref CarrierState c, float2 from, float2 to, bool transfer)
         {
-            bool reads = GlideReads(from, to);
+            GlideHide why = GlideHiddenBy(from, to);
+            bool reads = why == GlideHide.None;
             c.Hidden = reads ? (byte)0 : (byte)1;
             SetRiderHidden(c, !reads);
             if (transfer)
@@ -76,7 +80,10 @@ namespace SkiResortMod.Systems
             else if (reads)
                 m_GlideShown++;
             else
+            {
                 m_GlideHidden++;
+                m_GlideHiddenBy[(int)why]++;
+            }
         }
 
         /// <summary>Every frame before the job: a hidden skier on its spine (no transfer) is shown again.</summary>
@@ -118,7 +125,8 @@ namespace SkiResortMod.Systems
 
         /// <summary>The summary line's glide part.</summary>
         private string GlideSummary() =>
-            $"glides shown {m_GlideShown} / hidden {m_GlideHidden} (shown at the spine {m_GlideUnhidden}), transfers shown {m_XferShown} / " +
+            $"glides shown {m_GlideShown} / hidden {m_GlideHidden} ({m_GlideHiddenBy[(int)GlideHide.Long]} too long, " +
+            $"{m_GlideHiddenBy[(int)GlideHide.Steep]} too steep, {m_GlideHiddenBy[(int)GlideHide.Uphill]} uphill; shown at the spine {m_GlideUnhidden}), transfers shown {m_XferShown} / " +
             $"hidden {m_XferHidden}, routes demoted for a hidden glide {m_GlideDemoted}";
     }
 }

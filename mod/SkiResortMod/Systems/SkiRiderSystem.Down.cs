@@ -23,6 +23,7 @@ namespace SkiResortMod.Systems
         private readonly Dictionary<Entity, DownStop> m_DownStops = new Dictionary<Entity, DownStop>();   // per pass: base -> StopOf
         private readonly List<Rider> m_DownScratch = new List<Rider>();
         private int m_DownAboard;   // riders in a cabin on their way down (CountCarrierRiders)
+        private readonly HashSet<Entity> m_DownCabins = new HashSet<Entity>();   // the cabins with a rider on its way down (CountCarrierRiders)
         private int m_DownBoarded, m_RodeDown, m_DownEnded;   // this load: boardings at a top, riders off at a base, fallbacks
 
         private void ForgetDown()
@@ -31,7 +32,17 @@ namespace SkiResortMod.Systems
             m_TopOpen.Clear();
             m_TopWaiting.Clear();
             m_DownBoardedAt.Clear();
+            m_DownCabins.Clear();
             m_DownAboard = m_DownBoarded = m_RodeDown = m_DownEnded = 0;
+        }
+
+        /// <summary>Custody is off for the load and nothing counts again: no lift is kept running for riders that are gone.</summary>
+        private void ForgetOccupied()
+        {
+            m_CarrierCount.Clear();
+            m_TopWaiting.Clear();
+            m_DownCabins.Clear();
+            m_DownAboard = 0;
         }
 
         /// <summary>The lifts whose top reaches an open trail, from each carrier graph build. Null = no graph, no way to ski.</summary>
@@ -68,13 +79,17 @@ namespace SkiResortMod.Systems
                 NoteTopLine(r);
         }
 
-        /// <summary>A line rider whose anchor stands at a top station is on its way down (a load: nothing is saved but the anchor's host).</summary>
+        /// <summary>A line rider whose anchor stands at a top station is on its way down (a load: nothing is saved but the anchor's host; or
+        /// the lift that started at this station is gone). One on its way home or in a family is not (RideDownRules.WaitsForRide): it keeps
+        /// this station as its host, and the line pass, its party or the sweep sends it home.</summary>
         private void NoteTopLine(Rider r)
         {
-            if (r.State != CustodyState.Line || r.Down || !m_Anchors.TryGetValue(r.Vehicle, out Anchor a) || !m_TopLoop.TryGetValue(a.Host, out int l))
+            if (r.State != CustodyState.Line || r.Down || !m_Anchors.TryGetValue(r.Vehicle, out Anchor a) || !m_TopLoop.TryGetValue(a.Host, out int l) ||
+                !RideDownRules.WaitsForRide(r.Leaving, r.HomeWait, PartyOfRider(r.Body) == null))
                 return;
             r.Down = true;
             r.Host = m_Loops[l].Base;
+            r.HeldSince = m_Simulation.frameIndex;   // the wait for a cabin starts now, not in the line of the lift that is gone
             m_DirtyLines.Add(a.Host);
         }
 
@@ -106,8 +121,10 @@ namespace SkiResortMod.Systems
                                         m_Charge != null && m_Charge.IsNoPowerHeld(baseStation, top));
         }
 
-        /// <summary>The lift brings riders down now: its top block takes nobody out of a cabin (they ride up and back down).</summary>
-        private bool RidesDown(in RideLoop loop) => m_TopLoop.ContainsKey(loop.Top) && DownStopOf(loop.Base, loop.Top) == DownStop.None;
+        /// <summary>The lift brings riders down now: its top block leaves those who can ride down in their cabins (they ride up and back
+        /// down).</summary>
+        private bool RidesDown(in RideLoop loop) =>
+            m_TopLoop.ContainsKey(loop.Top) && (loop.Shuttle || loop.TopLoadKnown) && DownStopOf(loop.Base, loop.Top) == DownStop.None;
 
         /// <summary>A day rider at the top that no ski carrier took goes into the top line (RideDownRules.Rides). False: the caller goes on
         /// with the hidden trip (DayAtTop).</summary>
@@ -195,15 +212,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>A rider on its way down sits in this cabin.</summary>
-        private bool DownAboard(Entity v)
-        {
-            if (m_DownAboard == 0)
-                return false;
-            foreach (Rider r in m_Riders.Values)
-                if (r.Down && r.Vehicle == v)
-                    return true;
-            return false;
-        }
+        private bool DownAboard(Entity v) => m_DownCabins.Contains(v);
 
         /// <summary>Off at the base after the ride down (OffAtBase put the rider on the base's line): one that was leaving at the top walks home
         /// from here, the others stand in the line, where the line pass decides (another ride, another lift, the way home).</summary>
@@ -306,6 +315,7 @@ namespace SkiResortMod.Systems
             if (r.State == CustodyState.Chair)
             {
                 m_DownAboard++;
+                m_DownCabins.Add(r.Vehicle);
                 return;
             }
             m_TopWaiting[r.Host] = TopWaiting(r.Host) + 1;

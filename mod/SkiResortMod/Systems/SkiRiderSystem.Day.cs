@@ -422,6 +422,7 @@ namespace SkiResortMod.Systems
             m_CarrierCount.Clear();
             m_TopWaiting.Clear();
             m_DownAboard = 0;
+            m_DownCabins.Clear();
             foreach (Rider r in m_Riders.Values)
             {
                 if (r.Down)
@@ -753,11 +754,13 @@ namespace SkiResortMod.Systems
             {
                 sb.Append("; boot walks: ").Append(m_WalkStarted).Append(" to a line of ").Append(m_WalkPlanned).Append(" planned, ")
                   .Append(m_WalkArrived).Append(" arrived");
+                Nonzero(sb, m_WalkRefused, "hidden at the start (the camera too far away, or a cap)");
                 Nonzero(sb, m_WalkNoRoute, "without a route");
                 Nonzero(sb, m_WalkRetries, "asked again for a route under way");
                 Nonzero(sb, m_WalkHomeStarted, "home");
                 Nonzero(sb, m_WalkHomeDone, "home done");
                 Nonzero(sb, m_HomeWalkFallback, "released at the base instead of a walk home");
+                sb.Append("; ").Append(HomeWaysText());
             }
             if (m_DoorSeen > 0)
                 sb.Append("; ").Append(DoorText());

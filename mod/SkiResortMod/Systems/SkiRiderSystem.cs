@@ -517,6 +517,7 @@ namespace SkiResortMod.Systems
                     m_Riders.Remove(r.Body);   // the heal's pass releases it (its keep rule no longer holds our vehicles)
                 }
             }
+            ForgetOccupied();   // no more counts this load: the lifts may stop and close (SkiRiderSystem.Down.cs)
             try
             {
                 World.GetExistingSystemManaged<SkiCustodyHeal>()?.NoteCustodyOff(true, false);
@@ -1170,6 +1171,8 @@ namespace SkiResortMod.Systems
             {
                 if (!((hold != null && r.Vehicle == hold.Entity) || (line != null && r.Vehicle == line.Entity)))
                     continue;
+                if (r.Down)
+                    continue;   // it waited here for the ride down before a lift started at this top: DownPass sends it home
                 if (!r.Leaving && SkiLiftDayRules.AtOrAfter(now, r.ReadyAt))
                     lineSeen++;
                 // only riders standing in line board: not one still walking or skiing down (ReadyAt ahead), not one leaving, and a
@@ -1350,11 +1353,11 @@ namespace SkiResortMod.Systems
                 if (!m_TopBlockedSince.TryGetValue(loop.Base, out uint since) ||
                     !HazardRules.DownloadsRiders(m_TopBlocked.Contains(loop.Base), m_TopWaits.Contains(loop.Base), since, now))
                     continue;
-                if (RidesDown(loop))
-                    continue;   // a gondola or tram: its riders ride up and back down where the player sees them (SkiRiderSystem.Down.cs)
+                bool ridesDown = RidesDown(loop);   // a gondola or tram: who can ride down stays in, up and back down (SkiRiderSystem.Down.cs)
                 m_Scratch.Clear();
                 foreach (Rider r in m_Riders.Values)
-                    if (r.State == CustodyState.Chair && !r.RideOn && m_VehicleLoop.TryGetValue(r.Vehicle, out int vl) && vl == l)
+                    if (r.State == CustodyState.Chair && !r.RideOn && m_VehicleLoop.TryGetValue(r.Vehicle, out int vl) && vl == l &&
+                        !(ridesDown && (r.Down || RideDownRules.Fits(r.Day, PartyOfRider(r.Body) == null))))
                         m_Scratch.Add(r);
                 if (m_Scratch.Count == 0)
                     continue;
@@ -1460,8 +1463,9 @@ namespace SkiResortMod.Systems
                 if ((r.State == CustodyState.Holding || (r.State == CustodyState.Line && !m_BaseLoop.ContainsKey(r.Host))) &&
                     SkiCustodyRules.HoldExpired(r.HeldSince, now))
                 {
-                    // a station no lift of this session had as its base may be a top without a road (a load without that lift): the lodge
-                    if (r.State == CustodyState.Line && !m_Bases.Contains(r.Host) && r.Day && LodgeStands(r.Lodge))
+                    // a station no lift of this session had as its base may be a top without a road (a load without that lift): the lodge;
+                    // so may the top of a running lift whose own lift up from there is gone
+                    if (r.State == CustodyState.Line && (!m_Bases.Contains(r.Host) || m_TopLoop.ContainsKey(r.Host)) && r.Day && LodgeStands(r.Lodge))
                         LeaveNow(r, now);
                     else
                         ReleaseRider(r, null);

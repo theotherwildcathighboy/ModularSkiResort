@@ -421,7 +421,7 @@ namespace SkiResortMod.Systems
                     : "nothing (unexpected)";
                 what = FormattableString.Invariant(
                     $"the straight line ({straight:F1} m, door {r.Door.x:F1}, {r.Door.y:F1} -> corral point {r.Approach.x:F1}, {r.Approach.y:F1}) crosses {by}; ") +
-                    FormattableString.Invariant($"no detour within {BootWalkRules.DetourCapM(straight):F1} m and {BootWalkRules.MaxTurnDeg:F0} deg turns") +
+                    FormattableString.Invariant($"no detour within {BootWalkRules.DetourCapM(straight):F1} m and {BootWalkRules.SharpTurnDeg:F0} deg turns") +
                     $" ({r.Roads} road piece(s), {r.Crosswalks} crosswalk(s) near the line)";
             }
             Mod.Log.Info($"Skiers [walk]: no boot walk from lodge {SkiLog.Ent(lodge)} ({NameOf(lodge)}) to base {SkiLog.Ent(baseStation)} ({NameOf(baseStation)}): " +
