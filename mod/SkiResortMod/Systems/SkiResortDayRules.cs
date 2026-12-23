@@ -338,7 +338,7 @@ namespace SkiResortMod.Systems
         /// <summary>The ledger day rolls here (SkiDayRules.ClaimStartHour, ResortBatch RD-K checks the copy).</summary>
         public const double RollHour = 5.0;
         /// <summary>SkiDayRules.LiftsOpenHour / CloseHour / NightCloseHour (copies, RD-K).</summary>
-        public const double LiftsOpenHour = 9.0, CloseHour = 16.5, NightCloseHour = 21.0;
+        public const double LiftsOpenHour = 9.0, CloseHour = 16.5, NightCloseHour = 22.0;
         /// <summary>SkiDayRules.PowderMarkAt (copy, RD-K): the hub's "Powder day" hint.</summary>
         public const double PowderMarkAt = 0.5;
         /// <summary>A load later than this into the ledger day makes the day "since load" (a load at 05:00 sharp misses nothing).</summary>
@@ -426,12 +426,13 @@ namespace SkiResortMod.Systems
         /// close is the season's end, not news (a July "thin snow" line on a summit cat track read as absurd).</summary>
         public static bool ThinEvent(bool inLiftHours, bool openSeason) => inLiftHours && openSeason;
 
-        /// <summary>The lift hours: LiftsOpenHour to the close (the night run's later close when it is open).</summary>
-        public static bool InLiftHours(double hour, bool nightRunOpen) =>
-            hour >= LiftsOpenHour && hour < (nightRunOpen ? NightCloseHour : CloseHour);
+        /// <summary>The lift hours: LiftsOpenHour to the close (the night run's later close when it is open, else <paramref name="dayClose"/>,
+        /// SkiDaylightSystem.DayClose).</summary>
+        public static bool InLiftHours(double hour, bool nightRunOpen, double dayClose = CloseHour) =>
+            hour >= LiftsOpenHour && hour < (nightRunOpen ? NightCloseHour : dayClose);
 
         /// <summary>the nights split at midday. The snow model grooms only in the dark (TrailSnowRules, the first dark step
-        /// after its plan gap), and in early winter the dark comes before the 16:30 close: a window from the close read "0 of 4" while
+        /// after its plan gap), and in early winter the dark comes before the close: a window from the close read "0 of 4" while
         /// the groomers drove. Midday lies between any two nights, so a stamp belongs to the night it was made in.</summary>
         public const double GroomSplitHour = 12.0;
 
@@ -457,10 +458,10 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The Today card's grooming row reads tonight's shift once the area's lifts closed after a day with rides (the hour past the
-        /// area's close: <paramref name="nightRunOpen"/> picks NightCloseHour), else last night's. The hub's twin: TodayCard groomTonight
+        /// area's close: <paramref name="nightRunOpen"/> picks NightCloseHour, else <paramref name="dayClose"/>), else last night's. The hub's twin: TodayCard groomTonight
         /// (lifts closed for the night and rides today). A day without rides keeps "last night" (there was no day to groom after).</summary>
-        public static bool GroomTonight(double hoursIntoDay, bool nightRunOpen, int rides) =>
-            rides > 0 && hoursIntoDay >= (nightRunOpen ? NightCloseHour : CloseHour) - RollHour;
+        public static bool GroomTonight(double hoursIntoDay, bool nightRunOpen, int rides, double dayClose = CloseHour) =>
+            rides > 0 && hoursIntoDay >= (nightRunOpen ? NightCloseHour : dayClose) - RollHour;
 
         /// <summary>A grooming stamp in [<paramref name="since"/>, <paramref name="until"/>) (until &lt;= 0: no upper end). Last night's window
         /// ends where tonight's starts, so tonight's passes never read as last night's.</summary>

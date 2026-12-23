@@ -143,6 +143,8 @@
     // Contract 103: the lodge base's season (0 full: the area is open for skiing)
     lodgeSeason: 0,
     outOfHours: false,
+    // Contract 114: the sunset rule (a December day at 47 degrees north)
+    dark: false, unlitOpenMin: 540, unlitCloseMin: 972,
     openSeason: true,
   };
   const live2 = Object.assign({}, live, { terrainSum: 0, signPanel: { efficiencyPct: -1, jobs: 0, filled: 0, eduJobs: [0, 0, 0, 0, 0], eduFilled: [0, 0, 0, 0, 0], upkeepMonth: -1, wagesMonth: -1, factors: [] }, bonusPct: 0, bonusSizePct: 0, bonusLiftLines: 0, bonusTierPoints: 0, bonusOpenSharePct: 0, hotelGuests: -1, hotelRented: -1, hotelRooms: -1, sign: SIGN2, status: 0, runsOpen: 0, runsPartly: 0, snowPct: 0, attraction: 0, attractionFull: 0, lodgesActive: 0, estKnown: false, estTourists: 0, nextStep: 1, netMonth: 0, skiDaysState: 3, guestsThisMonth: 0, ticketIncomeMonth: 0 });
@@ -484,7 +486,7 @@
   // contract 113: grooming sheds and pump houses. No area has one in the base; the "shed and pump house" scenarios below do.
   const operations = { needed: true, notice: false, startMonth: 9, open: true, gunSeason: true, groomerBuy: 45000, groomerSell: 22500, groomerUpkeep: 750,
     pumpBuy: 40000, pumpSell: 20000, pumpUpkeep: 1000, canBuyGroomer: true, canBuyPump: true, areas: [] };
-  const base = { hubOpen: false, contract: 113, operations, skiDay, residentSkiers, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
+  const base = { hubOpen: false, contract: 114, operations, skiDay, residentSkiers, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
     resorts: [], resortLive: [], selectedResort: NULL, runs: [], runLive: [], lifts: [], problems: [], city, pisteMap: true, follow: 0, history: [],
     liftLine: { available: true, active: false, state: "PickBase", type: "" }, quickRuns, lodgeParking, lodgeSeats, buildings,
     joinRefused: { trail: { index: 0, version: 0 }, partly: false, why: "", shortM: 0 },
@@ -1301,6 +1303,9 @@
         resortLive: [Object.assign({}, live, { outOfHours: true, summer: true, seasonHint: 4, lodgeSeason: 5, runsOpen: 0, liftsClosed: 3 }), live2],
         runLive: runLive.map((r) => Object.assign({}, r, { openState: r.openState === -1 ? -1 : 0, openFactor: 0, snowPct: 100, snowGap: 0, snowEstimated: false })) });
     S["Ash Flat, no tool on (runs, lifts, problems), lift closing control"] = liftWhy({ service: 1, closedWhy: 5 }, { service: 2, closedWhy: 4 }, {});
+    // R279 the evening of an area with lit and unlit trails: the unlit ones and the lift that serves only them are closed, the rest runs
+    S["Ash Flat, no tool on (runs, lifts, problems), after sunset, some trails lit"] = Object.assign(liftWhy({ service: 2, closedWhy: 8, chair: 0, skiing: 0 }, {}, {}),
+      { resortLive: [Object.assign({}, live, { dark: true, liftsClosed: 2 }), live2] });
     // T354e storm hold: the lift reads Closed: storm, and the ledger has the stop and the end of the storm.
     S["Ash Flat, no tool on (runs, lifts, problems), lift closed storm"] = Object.assign(liftWhy({ service: 2, closedWhy: 6, chair: 0, skiing: 0 }, {}, {}),
       { resortLive: [Object.assign({}, live, { liftsClosed: 1 }), live2] });   // r15: the Lifts tile reads 1 / 3, the row says Storm

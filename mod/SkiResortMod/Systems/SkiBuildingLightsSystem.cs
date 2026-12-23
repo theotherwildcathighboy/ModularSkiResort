@@ -35,6 +35,7 @@ namespace SkiResortMod.Systems
         private SkiPrefabCatalogSystem m_PrefabCatalog;
         private SkiResortAttractivenessSystem m_Attractiveness;
         private SkiDaySystem m_Day;
+        private SkiDaylightSystem m_Daylight;
         private SkiDayLunchShareSystem m_Lunch;
         private OffSeasonStaffSystem m_OffSeason;
         private TimeSystem m_Time;
@@ -123,6 +124,7 @@ namespace SkiResortMod.Systems
             m_PrefabCatalog = World.GetOrCreateSystemManaged<SkiPrefabCatalogSystem>();
             m_Attractiveness = World.GetOrCreateSystemManaged<SkiResortAttractivenessSystem>();
             m_Day = World.GetOrCreateSystemManaged<SkiDaySystem>();
+            m_Daylight = World.GetOrCreateSystemManaged<SkiDaylightSystem>();
             m_Lunch = World.GetOrCreateSystemManaged<SkiDayLunchShareSystem>();
             m_OffSeason = World.GetOrCreateSystemManaged<OffSeasonStaffSystem>();
             m_Time = World.GetOrCreateSystemManaged<TimeSystem>();
@@ -263,7 +265,7 @@ namespace SkiResortMod.Systems
                     continue;   // the depot, a merged lodge (a vanilla prefab), anything not ours
                 Entity sign = m_Signs[i];
                 bool night = sign != Entity.Null && m_Day.TryNightRunOpen(sign, out bool nightOpen) && nightOpen;
-                double close = SkiDayRules.CloseHourOf(night);
+                double close = SkiDayRules.CloseHourOf(night, m_Daylight.DayClose);
                 bool offSeason = m_OffSeason.IsOffSeason(sign);   // switched on / off is read in the job (Building.m_OptionMask)
                 int inside = -1, seats = -1;
                 bool seatKnown = false;
@@ -330,7 +332,7 @@ namespace SkiResortMod.Systems
             foreach ((Entity Base, Entity Top, Entity Sign, bool Runs) l in m_StationLifts)
             {
                 bool night = l.Sign != Entity.Null && m_Day.TryNightRunOpen(l.Sign, out bool nightOpen) && nightOpen;
-                double close = SkiDayRules.CloseHourOf(night);
+                double close = SkiDayRules.CloseHourOf(night, m_Daylight.DayClose);
                 int target = BuildingLightRules.TargetPresence(BuildingLightKind.Station, hour, SkiDayRules.ClaimStartHour, SkiDayRules.LiftsOpenHour,
                                                                close, l.Runs, -1, -1);
                 NoteStation(l.Base, target, l.Sign, close, l.Runs);
@@ -363,7 +365,7 @@ namespace SkiResortMod.Systems
             if (prefabs.Count == 0 || m_ServiceBuildings.IsEmptyIgnoreFilter)
                 return;
             const BuildingLightKind kind = BuildingLightKind.Operations;
-            double close = SkiDayRules.CloseHourOf(false);
+            double close = SkiDayRules.CloseHourOf(false, m_Daylight.DayClose);
             int on = BuildingLightRules.TargetPresence(kind, hour, SkiDayRules.ClaimStartHour, SkiDayRules.LiftsOpenHour, close, true, -1, -1);
             int off = BuildingLightRules.TargetPresence(kind, hour, SkiDayRules.ClaimStartHour, SkiDayRules.LiftsOpenHour, close, false, -1, -1);
             using (NativeArray<Entity> found = m_ServiceBuildings.ToEntityArray(Allocator.Temp))   // perf-sync-ok: no enableable type, no change filter: no wait

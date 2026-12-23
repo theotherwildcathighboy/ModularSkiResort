@@ -187,10 +187,14 @@ namespace SkiResortMod.Systems
         // The lodge base's season (SkiResortScore.LodgeSeason: 0 full, 1 summer, 2 spring, 3 autumn, 4 summer without a
         // running lift, 5 a closed winter; 2-5 draw the off-season share). The receipt's label names it. -1 unknown.
         public int LodgeSeason;
-        // The area is outside its lift hours now (LiftHoursRules.OutOfHours at the area's close: 21:00 while a night run counts, else
-        // 16:30; the lifts' own rule, SkiLiftChargeSystem). The trail rows read "Closed for the night" by it, whatever the lifts do.
+        // The area is outside its lift hours now (LiftHoursRules.OutOfHours at the area's close: 22:00 while a night run counts, else
+        // sunset; the lifts' own rule, SkiLiftChargeSystem). The trail rows read "Closed for the night" by it, whatever the lifts do.
         // false without a score result (the Not linked row too).
         public bool OutOfHours;
+        // The sunset rule (DaylightRules): the trails without lights are closed for the dark now, and the minutes after midnight they open and
+        // close today. -1 = no daylight today: they stay closed.
+        public bool Dark;
+        public int UnlitOpenMin, UnlitCloseMin;
         // The calendar's open season runs (SnowGunPlumeRules.InOpenSeason): a resort with no open trail waits for snow then, it is not
         // closed for the summer. false on the Not linked row.
         public bool OpenSeason;
@@ -472,6 +476,17 @@ namespace SkiResortMod.Systems
         private SkiRiderSystem m_Riders;
         private readonly List<int2> m_StretchScratch = new List<int2>();
         private TrailSnowSystem TrailSnow => m_TrailSnow ?? (m_TrailSnow = World.GetExistingSystemManaged<TrailSnowSystem>());
+        /// <summary>The sunset rule's facts on a row, whether it has a score result or not.</summary>
+        private void SetDaylight(ref ResortLiveStats live)
+        {
+            double close = Daylight.DayClose;
+            live.Dark = Daylight.Phase != DarkPhase.Day;
+            live.UnlitOpenMin = close > 0.0 ? (int)math.floor(DaylightRules.DayOpenHour(Daylight.Today) * 60.0) : -1;
+            live.UnlitCloseMin = close > 0.0 ? (int)math.floor(close * 60.0) : -1;
+        }
+
+        private SkiDaylightSystem m_Daylight;
+        private SkiDaylightSystem Daylight => m_Daylight ??= World.GetOrCreateSystemManaged<SkiDaylightSystem>();
         private SkiRiderSystem Riders => m_Riders ?? (m_Riders = World.GetExistingSystemManaged<SkiRiderSystem>());
 
         // The skiers' feed per base station (the LiftNoRiders problem row). Unknown (0) until the carrier system exists.
@@ -2924,7 +2939,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>the lift row's "Last ride" minute, SkiLiftDayRules.LastRideMinute at its area's closing today
-        /// (the night run's 21:00 when it was open at the area's last ski-day pass, else 16:30) and the ride the boarding rule reads
+        /// (the night run's 22:00 when it was open at the area's last ski-day pass, else sunset; sunset too for a lift with unlit trails only) and the ride the boarding rule reads
         /// (SkiRiderSystem, else the row's ride time). -1 without an area, before the area's first pass, for an unfinished lift or with no
         /// ride known.</summary>
         private int LastRideMinOf(in LiftStats l, Entity baseStation)
@@ -2940,7 +2955,10 @@ namespace SkiResortMod.Systems
             if (ride == 0u)
                 return -1;
             // Posted on the quarter hour (never later than the real last boarding)
-            return SkiLiftDayRules.PostedMinute(SkiLiftDayRules.LastRideMinute(SkiDayRules.CloseHourOf(night), ride));
+            double dayClose = Daylight.DayClose;
+            int last = DaylightRules.LastBoardMinute(SkiLiftDayRules.LastRideMinute(SkiDayRules.CloseHourOf(night, dayClose), ride),
+                                                     Riders != null && Riders.IsTopUnlit(baseStation), night, dayClose);
+            return last < 0 ? -1 : SkiLiftDayRules.PostedMinute(last);
         }
 
         /// <summary>NameSystem's non-empty custom name (NameSystem.cs:209-212). False for Entity.Null.</summary>
@@ -3159,6 +3177,7 @@ namespace SkiResortMod.Systems
                 m_Work[s].View = v;
                 SkiResortScore.Result r = v.Result;
                 var live = new ResortLiveStats { Sign = sign };
+                SetDaylight(ref live);
                 if (hasResult)
                 {
                     live.RunsOpen = work.RunsOpen;
@@ -3183,7 +3202,7 @@ namespace SkiResortMod.Systems
                     live.LodgeSeason = (int)r.LodgeSeason;
                     // the lift hours as SkiLiftChargeSystem.AreaNightRun reads the close (a held score counts no night run)
                     live.OutOfHours = LiftHoursRules.OutOfHours(SkiResortDayRules.HourOf(m_TimeSystem.normalizedTime),
-                        SkiDayRules.CloseHourOf(!v.WriteHeld && r.NightRunsCounted > 0));
+                        SkiDayRules.CloseHourOf(!v.WriteHeld && r.NightRunsCounted > 0, Daylight.DayClose));
                     live.VarietyMultiplier = (float)r.VarietyMultiplier;
                     live.VerticalMultiplier = (float)r.VerticalMultiplier;
                     live.ScoreVerticalM = (float)r.VerticalM;
@@ -3542,7 +3561,7 @@ namespace SkiResortMod.Systems
                 LiftsComplete = -1, LiftsCounted = -1, EfficiencyPct = -1, OpenSharePct = -1,
                 SnowPct = -1f, SnowDepthCm = -1f, SharePct = -1f, Snow = SnowReport.Unknown,
                 SignPanel = HubSignPanel.Unknown, TerrainSum = -1f, DangerLevel = -1, PatrolCoveragePct = -1,
-                RunsClosed = -1, LiftsClosed = -1,
+                RunsClosed = -1, LiftsClosed = -1, UnlitOpenMin = -1, UnlitCloseMin = -1,
                 LiftsHeld = -1,
                 LodgeSeason = -1,
                 GuestsThisMonth = -1, TouristsThisMonth = -1, TouristGroupsThisMonth = -1, ResidentsThisMonth = -1,
@@ -4482,6 +4501,7 @@ namespace SkiResortMod.Systems
                 h = Mix(h, (uint)(r.LiftsHeld + 1));
                 h = Mix(h, (uint)(r.LodgeSeason + 1));
                 h = Mix(h, r.OutOfHours ? 1u : 0u);
+                h = Mix(h, (r.Dark ? 1u : 0u) | ((uint)(r.UnlitOpenMin + 1) << 1) | ((uint)(r.UnlitCloseMin + 1) << 16));
                 h = Mix(h, r.OpenSeason ? 1u : 0u);
             }
             return Mix(h, (uint)rows.Count);

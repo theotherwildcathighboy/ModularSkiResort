@@ -87,6 +87,7 @@ namespace SkiResortMod.Systems
 
         private SkiCarrierSystem m_Carrier;
         private SkiDaySystem m_SkiDay;
+        private SkiDaylightSystem m_Daylight;
         private TimeSystem m_Time;
         private readonly List<SkiOperationsSystem.ShedAnswer> m_Sheds = new List<SkiOperationsSystem.ShedAnswer>();
         private readonly List<Cat> m_Cats = new List<Cat>();
@@ -107,6 +108,7 @@ namespace SkiResortMod.Systems
         {
             m_Carrier = World.GetOrCreateSystemManaged<SkiCarrierSystem>();
             m_SkiDay = World.GetOrCreateSystemManaged<SkiDaySystem>();
+            m_Daylight = World.GetOrCreateSystemManaged<SkiDaylightSystem>();
             m_Time = World.GetOrCreateSystemManaged<TimeSystem>();
         }
 
@@ -156,7 +158,7 @@ namespace SkiResortMod.Systems
                 if (m_ShedsShown || ++m_EmptyPasses > EmptyWaitPasses)
                 {
                     m_ShedsShown = true;
-                    m_NightsMade = SnowcatWindow.Evening(SinceNoon());   // a shed placed in the night starts with the next one
+                    m_NightsMade = SnowcatWindow.Evening(SinceNoon(), m_Daylight.DayClose);   // a shed placed in the night starts with the next one
                 }
                 return;
             }
@@ -225,7 +227,7 @@ namespace SkiResortMod.Systems
         private void Nights(double timeS)
         {
             double x = SinceNoon();
-            if (!SnowcatWindow.Evening(x))
+            if (!SnowcatWindow.Evening(x, m_Daylight.DayClose))
             {
                 foreach (Cat c in m_Cats)
                     if (PlaceOf(c, timeS, out _))
@@ -357,7 +359,7 @@ namespace SkiResortMod.Systems
             bool open = false;
             if (n.Gate != Entity.Null && m_SkiDay.IsArmed && !m_SkiDay.TryNightRunKnown(n.Gate, out open) && !Waited(n, timeS))
                 return;
-            double start = SnowcatWindow.StartOf(open);
+            double start = SnowcatWindow.StartOf(open, m_Daylight.DayClose);
             if (x < start - SnowcatWindow.LeadHours)
             {
                 n.FromLoad = false;      // still parked

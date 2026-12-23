@@ -312,6 +312,8 @@ export function TodayCard(): JSX.Element {
         <>
           <InfoLine label={t(HUB_LOC.todayLifts)} value={liftsValue} tip={t(HUB_LOC.todayTipLifts)} />
           <InfoLine label={t(clockLabel)} value={lastRide ?? DASH} tip={lastRide ? clockTip : undefined} />
+          <InfoLine label={t(HUB_LOC.todayUnlitClose)} value={!l ? DASH : l.unlitCloseMin < 0 ? t(HUB_LOC.todayNoDaylight) : clockText(l.unlitCloseMin, twelve) ?? DASH}
+            tip={t(HUB_LOC.todayTipUnlitClose)} />
         </>
       )}
       {/* the 24-hour snow is the snow report's (its own part below): this row only while the report is not shown */}

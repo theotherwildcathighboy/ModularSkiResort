@@ -150,14 +150,14 @@ namespace LiftBatch
                   $"old and pre-r104 rules: the 12:36 load on a night-run area calls at {Clock(at[0, 0, 1])} / {Clock(at[1, 0, 1])} with the closing 16:30 " +
                   $"(the trips' call {Clock(PlanCall(16.5, R.TripCapHours, true, out double needCap))} at the cap, need {Clock(needCap)})");
             check(cl[0, 0, 2] == 16.5 && cl[1, 0, 2] == 16.5, W, "old and pre-r104: a 14:00 load on a night-run area also calls with 16:30");
-            // current rules: the night-run area always calls with 21:00; a load before the 13:00 roster calls at 13:00 with the cap, a later one once
+            // current rules: the night-run area always calls with 22:00; a load before the 14:00 roster calls at 14:00 with the cap, a later one once
             // its state is known (every call hour then past: the floor)
-            check(cl[2, 0, 0] == 21.0 && cl[2, 0, 1] == 21.0 && cl[2, 0, 2] == 21.0 && cl[2, 0, 3] == 21.0, W,
-                  "r106: the night-run area calls with the closing 21:00 at every load hour");
-            check(Math.Abs(at[2, 0, 0] - 13.0) < 1e-6 && Math.Abs(at[2, 0, 1] - 13.0) < 1e-6 &&
+            check(cl[2, 0, 0] == 22.0 && cl[2, 0, 1] == 22.0 && cl[2, 0, 2] == 22.0 && cl[2, 0, 3] == 22.0, W,
+                  "r106: the night-run area calls with the closing 22:00 at every load hour");
+            check(Math.Abs(at[2, 0, 0] - 14.0) < 1e-6 && Math.Abs(at[2, 0, 1] - 14.0) < 1e-6 &&
                   Math.Abs(at[2, 0, 2] - (14.0 + KnownAfter)) < 1e-6 && Math.Abs(at[2, 0, 3] - (18.0 + KnownAfter)) < 1e-6 &&
                   al[2, 0, 0] == R.TripCapHours && al[2, 0, 1] == R.TripCapHours && al[2, 0, 2] == R.TripFloorHours, W,
-                  $"r106 night-run: 08:00 and 12:36 -> 13:00 at the cap (the walker roster is 13:00 at any allowance), 14:00 -> {Clock(at[2, 0, 2])}, " +
+                  $"r106 night-run: 08:00 and 12:36 -> 14:00 at the cap (the walker roster is 14:00 at any allowance), 14:00 -> {Clock(at[2, 0, 2])}, " +
                   $"18:00 -> {Clock(at[2, 0, 3])} at the floor (once its state is known)");
             // the day-close area: never a wrong closing; a morning load keeps the cap's 09:30 call, a midday load gets the largest allowance
             // whose call is still ahead and calls about once its state is known, a 14:00 one at the floor
@@ -195,11 +195,11 @@ namespace LiftBatch
                   Math.Abs(a3 - 15.5) < 1e-6 && c3 == 16.5, W,
                   $"day close: a 15:00 load calls at {Clock(a1)}, a 16:20 load at {Clock(a2)}, a 14:00 load with a 1.5 h hold at {Clock(a3)} (the call hour " +
                   "past: at once when the hold ends)");
-            check(double.IsNaN(a4) && Math.Abs(o4 - H(16, 28)) < 1e-6 && Math.Abs(n4 - (H(16, 28) + KnownAfter)) < 1e-6 && cn4 == 21.0, W,
+            check(double.IsNaN(a4) && Math.Abs(o4 - H(16, 28)) < 1e-6 && Math.Abs(n4 - (H(16, 28) + KnownAfter)) < 1e-6 && cn4 == 22.0, W,
                   $"a 16:28 load whose hold ends after the 16:30 closing: no call on a day close (the old rules called at {Clock(o4)} with an unknown " +
-                  $"closing), at {Clock(n4)} with 21:00 on a night-run area");
+                  $"closing), at {Clock(n4)} with 22:00 on a night-run area");
             Report.Add($"PS106-HOLD day close: 15:00 -> {Clock(a1)}, 16:20 -> {Clock(a2)}, 14:00 with a 1.5 h hold -> {Clock(a3)}, 16:28 -> {Clock(a4)} " +
-                       $"(old {Clock(o4)}); night-run 16:28 -> {Clock(n4)} (21:00)");
+                       $"(old {Clock(o4)}); night-run 16:28 -> {Clock(n4)} (22:00)");
         }
 
         // PS106-ALLOW
@@ -279,7 +279,7 @@ namespace LiftBatch
             string s = File.ReadAllText(Path.Combine(Dir, "SkiPatrolSweepSystem.cs"));
             string pass = Body(s, "private void Pass(");
             int hold = pass.IndexOf("if (PatrolSweepRules.PlanHeld(area.Called, nightKnown))", StringComparison.Ordinal);
-            int close = pass.IndexOf("double close = area.Called ? area.CloseHour : SkiDayRules.CloseHourOf(night);", StringComparison.Ordinal);
+            int close = pass.IndexOf("double close = area.Called ? area.CloseHour : SkiDayRules.CloseHourOf(night, m_Daylight.DayClose);", StringComparison.Ordinal);
             check(pass.Contains("bool nightKnown = m_SkiDays.TryNightRunKnown(sign, out bool n);") && pass.Contains("bool night = nightKnown && n;") &&
                   hold > 0 && close > hold && !pass.Contains("TryNightRunOpen"), W,
                   "the pass reads the night-run state from a known, released score and holds the area before it reads the closing");

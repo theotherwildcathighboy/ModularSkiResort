@@ -101,10 +101,11 @@ namespace SkiResortMod.Systems
 
         /// <summary>An area is in its lift hours at <paramref name="hour"/>: not off-season (OffSeasonStaffSystem.IsOffSeason: November
         /// before the snow, summer) and from <paramref name="leadHours"/> before the opening (SkiDayRules.LiftsOpenHour) to
-        /// <paramref name="lagHours"/> after its closing (SkiDayRules.CloseHourOf: 21:00 with its night run open, else 16:30). NaN reads
+        /// <paramref name="lagHours"/> after its closing (SkiDayRules.CloseHourOf: 22:00 with its night run open, else <paramref name="dayClose"/>, the sunset). NaN reads
         /// no session.</summary>
-        public static bool LiftSession(bool nightRunOpen, bool offSeason, double hour, double leadHours, double lagHours) =>
-            !offSeason && hour >= SkiDayRules.LiftsOpenHour - leadHours && hour < SkiDayRules.CloseHourOf(nightRunOpen) + lagHours;
+        public static bool LiftSession(bool nightRunOpen, bool offSeason, double hour, double leadHours, double lagHours,
+                                       double dayClose = SkiDayRules.CloseHour) =>
+            !offSeason && hour >= SkiDayRules.LiftsOpenHour - leadHours && hour < SkiDayRules.CloseHourOf(nightRunOpen, dayClose) + lagHours;
 
         /// <summary>The night-run input of LiftSession for one area: its last pass once that pass ran on a known, released score
         /// (SkiDaySystem.TryNightRunKnown). Before that (after a load the score is held while the snow settles, about a game minute) the
@@ -116,8 +117,9 @@ namespace SkiResortMod.Systems
         /// has a pass). One area is assumed: in season (an area's off-season is also unknown before its first poll) with its night run
         /// unknown, so <paramref name="whenUnknown"/> decides as in SessionNightRun. A 20:45 load keeps the groomers parked and the floods'
         /// session from the first frame instead of reading "no area in its lift hours" until the first pass.</summary>
-        public static bool SessionBeforeAreasRead(bool whenUnknown, double hour, double leadHours, double lagHours) =>
-            LiftSession(SessionNightRun(false, false, whenUnknown), false, hour, leadHours, lagHours);
+        public static bool SessionBeforeAreasRead(bool whenUnknown, double hour, double leadHours, double lagHours,
+                                                  double dayClose = SkiDayRules.CloseHour) =>
+            LiftSession(SessionNightRun(false, false, whenUnknown), false, hour, leadHours, lagHours, dayClose);
 
         /// <summary>The floods are wanted: some area is in its flood session, or a patrol sweep is still out (a patroller called or on
         /// the hill, SkiPatrolSweepSystem.AnyOut). The sweep starts at the closing and can run past FloodGraceHours; it rides and skis

@@ -54,6 +54,7 @@ namespace ResortBatch
             SystemCostTests.Run(Check);   // the test bridge's perf systemCost phase rule (tools/testbridge/SystemCostRules.cs)
             SkiDayTests.Run(Check);
             SkiDayTimingTests.Run(Check);
+            DaylightTests.Run(Check);   // the sunset rule (DL-*)
             ResortDayTests.Run(Check);
             SeatRulesTests.Run(Check);
             LunchBufferTests.Run(Check);

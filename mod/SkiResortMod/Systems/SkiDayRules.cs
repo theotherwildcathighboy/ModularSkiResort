@@ -28,7 +28,7 @@ namespace SkiResortMod.Systems
         public const int NoMonth = int.MinValue;                     // = SkiResortLedger.NoMonth
         // LiftsOpenHour: the first chair, 09:00. A winter map is still dark at 08:00 (a February save: full night at 08:01, daylight at
         // 09:04). Real resorts open 08:30-09:00.
-        public const double ClaimStartHour = 5.0, LiftsOpenHour = 9.0, CloseHour = 16.5, NightCloseHour = 21.0;
+        public const double ClaimStartHour = 5.0, LiftsOpenHour = 9.0, CloseHour = 16.5, NightCloseHour = 22.0;
         public const double MinStayHours = 2.0;
         public const double WalkMaxM = 900.0;
         public const double NearKm = 1.0;
@@ -283,7 +283,8 @@ namespace SkiResortMod.Systems
         /// <summary>In this order: score unknown, first-write hold, efficiency not &gt; 0
         /// (NaN too), no counted run (a powered lift alone is not enough), no lodge passing CheckLodge, outside the
         /// claim window, full. nightRunOpen = Result.NightRunsCounted &gt; 0.</summary>
-        public static AreaState AreaStateOf(in AreaFacts a, float timeOfDay, bool nightRunOpen, int claimedActive, int capacityPeople)
+        public static AreaState AreaStateOf(in AreaFacts a, float timeOfDay, bool nightRunOpen, int claimedActive, int capacityPeople,
+                                            double dayClose = CloseHour)
         {
             if (!a.ScoreKnown)
                 return AreaState.NoScore;
@@ -297,7 +298,7 @@ namespace SkiResortMod.Systems
                 return AreaState.NoLodge;
             if (a.CutOff)
                 return AreaState.CutOff;   // no new ski days until a road crew clears the debris
-            if (!InClaimWindow(timeOfDay, nightRunOpen))
+            if (!InClaimWindow(timeOfDay, nightRunOpen, dayClose))
                 return AreaState.OutOfHours;
             return HasRoom(claimedActive, capacityPeople) ? AreaState.Open : AreaState.Full;
         }
@@ -459,25 +460,27 @@ namespace SkiResortMod.Systems
             return 24.0 * (t - math.floor(t));
         }
 
-        /// <summary>Lifts close at 16:30, at 21:00 while the area has an open night run.</summary>
-        public static double CloseHourOf(bool nightRunOpen) => nightRunOpen ? NightCloseHour : CloseHour;
+        /// <summary>Lifts close at sunset, at 22:00 while the area has an open night run. <paramref name="dayClose"/> = today's
+        /// DaylightRules.DayCloseHour (SkiDaylightSystem). The default, 16:30, is the clock with the day/night visual cycle off: every
+        /// caller in the game passes the day's (ResortBatch DL-SRC).</summary>
+        public static double CloseHourOf(bool nightRunOpen, double dayClose = CloseHour) => nightRunOpen ? NightCloseHour : dayClose;
 
         /// <summary>Claims from 05:00 (inclusive) to closing (exclusive). NaN gives false.</summary>
-        public static bool InClaimWindow(float timeOfDay, bool nightRunOpen)
+        public static bool InClaimWindow(float timeOfDay, bool nightRunOpen, double dayClose = CloseHour)
         {
             double h = HourOf(timeOfDay);
-            return h >= ClaimStartHour && h < CloseHourOf(nightRunOpen);
+            return h >= ClaimStartHour && h < CloseHourOf(nightRunOpen, dayClose);
         }
 
         /// <summary>The sim frame of today's closing, now + floor((close / 24 − frac(t)) × 262,144). The result is false (and 0) outside
         /// the claim window. Frames compare like vanilla's deadline (wrapping uint).</summary>
-        public static bool TryClosingFrame(uint now, float timeOfDay, bool nightRunOpen, out uint closingFrame)
+        public static bool TryClosingFrame(uint now, float timeOfDay, bool nightRunOpen, out uint closingFrame, double dayClose = CloseHour)
         {
             closingFrame = 0u;
-            if (!InClaimWindow(timeOfDay, nightRunOpen))
+            if (!InClaimWindow(timeOfDay, nightRunOpen, dayClose))
                 return false;
             double t = timeOfDay;
-            double left = (CloseHourOf(nightRunOpen) / 24.0 - (t - math.floor(t))) * TicksPerDay;   // > 0 inside the window
+            double left = (CloseHourOf(nightRunOpen, dayClose) / 24.0 - (t - math.floor(t))) * TicksPerDay;   // > 0 inside the window
             closingFrame = now + (uint)math.floor(left);
             return true;
         }
@@ -660,9 +663,9 @@ namespace SkiResortMod.Systems
         /// it returns <paramref name="chance"/> unchanged (RU-OFF: the same double as before the rush existed).</summary>
         public static double WithRush(double chance, double rush) => rush == 1.0 ? chance : Unit01(chance * rush);
 
-        /// <summary>The last hour of the tilt's window, exclusive: closing minus MinStayHours (14:30, or 19:00 with a night run). A
+        /// <summary>The last hour of the tilt's window, exclusive: closing minus MinStayHours (14:30 for a 16:30 sunset, 20:00 with a night run). A
         /// decision at or after it never fits (ClaimFits needs the stay before closing, even with no travel).</summary>
-        public static double TiltWindowEnd(bool nightRunOpen) => CloseHourOf(nightRunOpen) - MinStayHours;
+        public static double TiltWindowEnd(bool nightRunOpen, double dayClose = CloseHour) => CloseHourOf(nightRunOpen, dayClose) - MinStayHours;
 
         /// <summary>The tilt's raw weight: TiltMorningRatio up to 09:00, linear to 1 at 11:00, 1 after. NaN reads 1.</summary>
         public static double TiltRaw(double hour)
@@ -692,9 +695,9 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The scale that makes the mean of the tilt over [ClaimStartHour, TiltWindowEnd) exactly 1.</summary>
-        public static double TiltScale(bool nightRunOpen)
+        public static double TiltScale(bool nightRunOpen, double dayClose = CloseHour)
         {
-            double end = TiltWindowEnd(nightRunOpen);
+            double end = TiltWindowEnd(nightRunOpen, dayClose);
             double integral = TiltRawIntegral(end);
             return integral > 0.0 ? (end - ClaimStartHour) / integral : 1.0;
         }
@@ -704,11 +707,11 @@ namespace SkiResortMod.Systems
         /// night run. Exactly 1 when the option is off, for tourists, outside the claim window, or for a NaN hour. Tourists keep 1: their
         /// roll is once per party per day (TouristRoll), so a party already goes at its first decision of the day, and a tilt would raise
         /// their daily volume to the peak factor instead of moving it.</summary>
-        public static double MorningTilt(GuestKind who, double hour, bool nightRunOpen, bool on)
+        public static double MorningTilt(GuestKind who, double hour, bool nightRunOpen, bool on, double dayClose = CloseHour)
         {
-            if (!on || who != GuestKind.Resident || !(hour >= ClaimStartHour) || !(hour < CloseHourOf(nightRunOpen)))
+            if (!on || who != GuestKind.Resident || !(hour >= ClaimStartHour) || !(hour < CloseHourOf(nightRunOpen, dayClose)))
                 return 1.0;
-            return TiltRaw(hour) * TiltScale(nightRunOpen);
+            return TiltRaw(hour) * TiltScale(nightRunOpen, dayClose);
         }
 
         /// <summary>The chance after the tilt, <paramref name="chance"/> x <paramref name="tilt"/> clamped to [0, 1]. A factor of exactly 1

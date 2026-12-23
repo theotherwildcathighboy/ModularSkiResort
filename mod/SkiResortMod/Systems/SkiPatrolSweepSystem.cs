@@ -179,6 +179,7 @@ namespace SkiResortMod.Systems
         private SimulationSystem m_Simulation;
         private TimeSystem m_Time;
         private SkiDaySystem m_SkiDays;
+        private SkiDaylightSystem m_Daylight;
         private SkiResortAttractivenessSystem m_Attraction;
         private SkiPrefabCatalogSystem m_Catalog;
         private SkiLiftChargeSystem m_Charge;
@@ -223,6 +224,7 @@ namespace SkiResortMod.Systems
             m_Simulation = World.GetOrCreateSystemManaged<SimulationSystem>();
             m_Time = World.GetOrCreateSystemManaged<TimeSystem>();
             m_SkiDays = World.GetOrCreateSystemManaged<SkiDaySystem>();
+            m_Daylight = World.GetOrCreateSystemManaged<SkiDaylightSystem>();
             m_Attraction = World.GetOrCreateSystemManaged<SkiResortAttractivenessSystem>();
             m_Catalog = World.GetOrCreateSystemManaged<SkiPrefabCatalogSystem>();
             m_Charge = World.GetOrCreateSystemManaged<SkiLiftChargeSystem>();
@@ -374,7 +376,7 @@ namespace SkiResortMod.Systems
                 bool night = nightKnown && n;
                 if (PatrolSweepRules.PlanHeld(area.Called, nightKnown))
                 {
-                    if (hour >= SkiDayRules.CloseHourOf(false) - PatrolSweepRules.MaxWalkCallLeadHours)   // from the earliest plan hour on
+                    if (hour >= SkiDayRules.CloseHourOf(false, m_Daylight.DayClose) - PatrolSweepRules.MaxWalkCallLeadHours)   // from the earliest plan hour on
                     {
                         if (area.NightWaitHours.Count < MaxWaitPasses)
                         {
@@ -386,7 +388,7 @@ namespace SkiResortMod.Systems
                     continue;
                 }
                 // the hold ended: the plan and, when its call hour is past (a load before the closing), the call at once
-                double close = area.Called ? area.CloseHour : SkiDayRules.CloseHourOf(night);
+                double close = area.Called ? area.CloseHour : SkiDayRules.CloseHourOf(night, m_Daylight.DayClose);
                 double callHour = area.Called ? area.CallHour : PlanCallHour(area, sign, hour, close);
                 if (area.NightWaitHours.Count > 0 && !area.NightWaitJudged)
                     JudgeWait(area, callHour, now);
@@ -681,7 +683,7 @@ namespace SkiResortMod.Systems
             EntityManager em = EntityManager;
             Entity sign = area.Sign;
             area.ClosedAtCall = m_Charge.IsAreaClosed(sign);   // only a closing after the call stops the sweep (HillClosed)
-            if (!SkiDayRules.TryClosingFrame(now, m_Time.normalizedTime, night, out uint closing))
+            if (!SkiDayRules.TryClosingFrame(now, m_Time.normalizedTime, night, out uint closing, m_Daylight.DayClose))
             {
                 SkipArea(area, "outside the claim hours");
                 return;

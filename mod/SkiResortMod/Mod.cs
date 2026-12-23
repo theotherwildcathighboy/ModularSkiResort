@@ -199,6 +199,10 @@ namespace SkiResortMod
             // EffectControlSystem reads it. Not load-bearing beyond that order.
             updateSystem.UpdateBefore<SkiDarkSignalSystem, SkiGroomerSystem>(SystemUpdatePhase.Modification4B);
 
+            // Today's sunrise and sunset (the resort's hours). Modification4B runs every frame, paused too; the order is not load-bearing,
+            // because every reader solves the day on demand (SkiDaylightSystem.Today). The update only writes the log line.
+            updateSystem.UpdateAt<SkiDaylightSystem>(SystemUpdatePhase.Modification4B);
+
             // Trail signs: never-saved props (LivePath) derived from the trails. Phase is load-bearing like the groomers': a Deleted
             // tag at 4B still reaches vanilla's Modification5 systems before CleanUpSystem, and a new sign's Created / Updated reach
             // PreCulling's first culling pass this frame. Modification4B is MainLoop, so a trail edited while paused re-signs while paused.

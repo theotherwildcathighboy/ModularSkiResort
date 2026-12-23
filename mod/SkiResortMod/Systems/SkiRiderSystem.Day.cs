@@ -64,6 +64,7 @@ namespace SkiResortMod.Systems
             ForgetDoor();
             m_RideSeen.Clear();
             m_LateRideRefused = 0;
+            ForgetDark();
             m_TopBlocked.Clear();   // entity indices are reused across loads (the graph publishes again after the load)
             m_TopWaits.Clear();
             m_TopBlockedSince.Clear();
@@ -128,8 +129,9 @@ namespace SkiResortMod.Systems
         /// unless it only waits for a timed morning control. A tram is never top-blocked (SkiCarrierSystem.PublishTopBlocked).</summary>
         public bool IdleForLoop(Entity baseStation, bool restsOutOfHours)
         {
-            return LiftLoopHold.IdleForGate(restsOutOfHours, restsOutOfHours && LineWaitingAt(baseStation),
-                m_TopBlocked.Contains(baseStation), m_TopWaits.Contains(baseStation));
+            bool dark = IsDarkClosed(baseStation);   // unlit trails after sunset: it rests, and runs again for a patroller in its line
+            return LiftLoopHold.IdleForGate(restsOutOfHours, (restsOutOfHours || dark) && LineWaitingAt(baseStation),
+                m_TopBlocked.Contains(baseStation), m_TopWaits.Contains(baseStation), dark);
         }
 
         private readonly HashSet<Entity> m_ReadyLineBases = new HashSet<Entity>();
@@ -166,7 +168,8 @@ namespace SkiResortMod.Systems
         /// <summary>The ski day's lift capacity counts this lift (SkiDaySystem's lift term): open for riders, or
         /// only waiting for a timed opening. A real close (the player's, a real top block, a ruin, debris) counts 0.</summary>
         public bool CountsForSkiDay(Entity baseStation, Entity top) =>
-            HazardRules.CountsForDay(IsLiftClosedForRiders(baseStation, top), WaitsForOpening(baseStation, top));
+            HazardRules.CountsForDay(IsLiftClosedForRiders(baseStation, top), WaitsForOpening(baseStation, top)) &&
+            !(IsDarkClosed(baseStation) && !(m_Charge != null && m_Charge.IsOutOfHours(baseStation, top)));   // the night counts what opens tomorrow
 
         /// <summary>The close inputs of one lift, read once: the player's Close at either station, the debris close on the base and a storm
         /// hold,
@@ -303,7 +306,7 @@ namespace SkiResortMod.Systems
         public LiftServiceState ServiceOf(Entity baseStation)
         {
             TopOf(baseStation, out Entity top);
-            return SkiLiftDayRules.ServiceOf(IsLiftClosedForRiders(baseStation, top), CarrierRiders(baseStation));
+            return SkiLiftDayRules.ServiceOf(IsLiftClosedForRiders(baseStation, top) || IsDarkClosed(baseStation), CarrierRiders(baseStation));
         }
 
         /// <summary>Why the lift takes no new riders, for the hub's word next to Closing / Closed (LiftClosedWhy,
@@ -317,7 +320,7 @@ namespace SkiResortMod.Systems
             bool night = m_Charge != null && m_Charge.IsOutOfHours(baseStation, top);
             ReadClose(baseStation, top, out bool player, out bool debris, out bool storm, out bool baseDestroyed, out bool topDestroyed);
             return HubRules.LiftClosedWhyOf(player, m_TopBlocked.Contains(baseStation), m_TopWaits.Contains(baseStation), baseDestroyed || topDestroyed, debris, storm,
-                night);
+                night, DarkNow(baseStation));
         }
 
         /// <summary>Riders of ours on the carriers of the lift(s) at this station (base or top). Last frame's count.</summary>
@@ -375,6 +378,7 @@ namespace SkiResortMod.Systems
                 m_Charge = World.GetExistingSystemManaged<SkiLiftChargeSystem>();
                 m_SkiDays = World.GetExistingSystemManaged<SkiDaySystem>();
             }
+            DarkStep();
             long c0 = System.Diagnostics.Stopwatch.GetTimestamp();
             ApplyCloseRequests();
             CountCarrierRiders();
@@ -478,7 +482,7 @@ namespace SkiResortMod.Systems
         /// <summary>A day skier boards here now: the area has a run open and the lift hours have begun (held and Close lift are read by
         /// Proximity for every rider).</summary>
         private bool DayBoardingOpen(in RideLoop loop) =>
-            m_Time != null && SkiLiftDayRules.BoardingOpen(false, false, AreaClosed(loop),
+            m_Time != null && !DarkNow(loop.Base) && SkiLiftDayRules.BoardingOpen(false, false, AreaClosed(loop),
                                                             SkiDayRules.HourOf(m_Time.normalizedTime) >= SkiDayRules.LiftsOpenHour);
 
         /// <summary>The lift at this base waits for a timed Control opening (its line stays, nobody is rerouted
@@ -493,8 +497,11 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>No new rider for this lift, and its line goes elsewhere or home: the player, a blocked top, a ruin, debris, a storm, its
-        /// area closed for the season, or no power past the debounce (SkiLiftChargeSystem.IsNoPowerHeld: a lift that cannot run).</summary>
-        private bool ClosedForRiders(Entity baseStation)
+        /// area closed for the season, no power past the debounce (SkiLiftChargeSystem.IsNoPowerHeld: a lift that cannot run), or the dark.</summary>
+        private bool ClosedForRiders(Entity baseStation) => IsDarkClosed(baseStation) || ClosedByDay(baseStation);
+
+        /// <summary>ClosedForRiders without the dark: what stops a patroller too.</summary>
+        private bool ClosedByDay(Entity baseStation)
         {
             TopOf(baseStation, out Entity top);
             if (IsLiftClosedForRiders(baseStation, top))   // player, top blocked, a destroyed station
@@ -625,7 +632,7 @@ namespace SkiResortMod.Systems
                 }
                 if (!closedMemo.TryGetValue(r.Host, out bool closed))
                     closedMemo[r.Host] = closed = ClosedForRiders(r.Host) && !WaitsAt(r.Host);
-                if (closed)
+                if (closed && !(IsDarkClosed(r.Host) && OnPatrolDuty(r) && !ClosedByDay(r.Host)))   // a patroller rides a lift that only the dark closed
                 {
                     CustodyOutcome o = SkiCustodyRules.Decide(r.State, CustodyEvent.CloseLift, true, false);
                     if (o == CustodyOutcome.Reroute)
@@ -815,7 +822,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The latest day deadline in custody as a clock time ("none" without day riders): the closing check reads that
-        /// every deadline is the area's closing (16:30, 21:00 with an open night run) or earlier, and that custody drains past it.</summary>
+        /// every deadline is the area's closing (sunset, 22:00 with an open night run) or earlier, and that custody drains past it.</summary>
         private string LatestDeadlineText(uint now)
         {
             uint latest = now;
@@ -1645,13 +1652,13 @@ namespace SkiResortMod.Systems
             r.Outing = d.Outing;
         }
 
-        /// <summary>SkiLiftDayRules.DayDeadline at the current frame: the Leisure deadline, never past today's 21:00 closing.</summary>
+        /// <summary>SkiLiftDayRules.DayDeadline at the current frame: the Leisure deadline, never past today's 22:00 closing.</summary>
         private uint DayDeadline(uint leisureDeadline)
         {
             uint now = m_Simulation.frameIndex;
             if (m_Time == null)
                 m_Time = World.GetOrCreateSystemManaged<TimeSystem>();
-            bool inHours = SkiDayRules.TryClosingFrame(now, m_Time.normalizedTime, true, out uint closing);
+            bool inHours = SkiDayRules.TryClosingFrame(now, m_Time.normalizedTime, true, out uint closing, DaylightSystem.DayClose);
             return SkiLiftDayRules.DayDeadline(leisureDeadline, inHours, closing, now);
         }
 

@@ -64,7 +64,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The presence to write. <paramref name="hour"/> 0-24, <paramref name="openHour"/> the claim start (05:00),
-        /// <paramref name="liftsOpenHour"/> the lifts' opening (09:00), <paramref name="closeHour"/> the area's lift close (16:30, 21:00
+        /// <paramref name="liftsOpenHour"/> the lifts' opening (09:00), <paramref name="closeHour"/> the area's lift close (sunset, 22:00
         /// with a night run). <paramref name="open"/> false = off-season or switched off (a station: its lift does not run).
         /// -1 for None (do not write).</summary>
         public static int TargetPresence(BuildingLightKind kind, double hour, double openHour, double liftsOpenHour, double closeHour,

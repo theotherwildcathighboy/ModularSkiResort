@@ -424,8 +424,8 @@ namespace ResortBatch
         private static void Bands()
         {
             Check(O.HourBand(4.99) == -1 && O.HourBand(5.0) == 0 && O.HourBand(7.99) == 0 && O.HourBand(8.0) == 1 && O.HourBand(11.0) == 2 &&
-                  O.HourBand(14.0) == 3 && O.HourBand(16.99) == 3 && O.HourBand(17.0) == 4 && O.HourBand(20.99) == 4 && O.HourBand(21.0) == -1 &&
-                  O.HourBand(double.NaN) == -1, "OT-7", "05-08, 08-11, 11-14, 14-17, 17-21, else none");
+                  O.HourBand(14.0) == 3 && O.HourBand(16.99) == 3 && O.HourBand(17.0) == 4 && O.HourBand(21.99) == 4 && O.HourBand(22.0) == -1 &&
+                  O.HourBand(double.NaN) == -1, "OT-7", "05-08, 08-11, 11-14, 14-17, 17-22, else none");
             Check(O.BandName(0) == "05-08" && O.BandName(4) == "17-21" && O.BandName(-1) == "--" && O.Bands == 5, "OT-7", "band names");
         }
 

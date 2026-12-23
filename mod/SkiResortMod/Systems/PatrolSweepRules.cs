@@ -36,7 +36,7 @@ namespace SkiResortMod.Systems
         public const double MaxCallLeadHours = 4.0;
 
         /// <summary>The earliest call when a planned lift's walk from its target to its loading point needs it (h before the closing):
-        /// 13:00 for a 21:00 closing, 08:30 for 16:30. At the patrol pace this cap reaches a line about 7 km from its target on a long lift
+        /// 14:00 for a 22:00 closing, 08:30 for 16:30. At the patrol pace this cap reaches a line about 7 km from its target on a long lift
         /// (LiftBatch PS-NIGHT reach prints the reach per lift); it guards a bad layout.</summary>
         public const double MaxWalkCallLeadHours = 8.0;
 
@@ -81,10 +81,10 @@ namespace SkiResortMod.Systems
         public const double BehindCheckShare = 0.5;
         /// <summary>A patroller not on a chair by its BoardAt (or its arrival) + this (h) leaves the sweep (the lift held or closed).</summary>
         public const double BoardWindowHours = 1.0;
-        /// <summary>A lap (the ride up again and the descent) starts only when it ends by the closing + this (h): 21:00 -> 00:00.</summary>
+        /// <summary>A lap (the ride up again and the descent) starts only when it ends by the closing + this (h): 22:00 -> 01:00.</summary>
         public const double LapEndHours = 3.0;
         /// <summary>The sweep's hard end after the closing (h): every patroller still out finishes as a plain rider, the summary is written.
-        /// 21:00 -> 02:00, before ResetHour.</summary>
+        /// 22:00 -> 03:00, before ResetHour.</summary>
         public const double HardEndHours = 5.0;
         /// <summary>The day's reset (h): the Before phase runs from here to the call.</summary>
         public const double ResetHour = 4.0;
@@ -638,15 +638,15 @@ namespace SkiResortMod.Systems
         // ================================================================ the walker roster
         // The roster runs no later than the walker roster. A caller from home 1.3-1.6 km from its target walks 5.9-7.0 h by the forecast, so its own
         // walk call (CallerCallHour) must come at 13:00-13:54, not at the roster hour 14:45 (RosterCallHour, before the day shift's earliest end).
-        // CallHourFor already lets a walk call come at the walk cap (MaxWalkCallLeadHours before the closing: 13:00 for 21:00), so only the roster
+        // CallHourFor already lets a walk call come at the walk cap (MaxWalkCallLeadHours before the closing: 14:00 for 22:00), so only the roster
         // held it later. LiftBatch PS104-NIGHT replays the situation.
 
         /// <summary>The walker roster (game hour): the roster runs no later than this, so a caller from home can walk from then. 13:00 =
-        /// the 21:00 night close less MaxWalkCallLeadHours, the earliest call any walk gets (CallHourFor's cap).</summary>
+        /// an hour under the 22:00 night close less MaxWalkCallLeadHours, the earliest call any walk gets (CallHourFor's cap).</summary>
         public const double WalkerRosterHour = 13.0;
 
         /// <summary>The walker roster for a closing at <paramref name="closeHour"/>: WalkerRosterHour, never earlier than the walk cap
-        /// (MaxWalkCallLeadHours before the closing) and never later than the latest call (CallLeadHours before it). 13:00 for 21:00 and
+        /// (MaxWalkCallLeadHours before the closing) and never later than the latest call (CallLeadHours before it). 14:00 for 22:00, 13:00
         /// for 16:30. NaN for a bad closing.</summary>
         public static double WalkerRosterHourOf(double closeHour)
         {
@@ -1319,10 +1319,10 @@ namespace SkiResortMod.Systems
 
         // ================================================================ the call after a load
         // The ski-day passes after a load run on a held score first, and a held or missing score reads "no night run", so a plan made then
-        // takes the 16:30 closing on a night-run day and the call freezes it. EngineNotes/PatrolSweepRules.md "The call after a load".
+        // takes the day closing on a night-run day and the call freezes it. EngineNotes/PatrolSweepRules.md "The call after a load".
 
         /// <summary>The area's call is neither planned nor made while its night-run state is not known (no ski-day pass on a known,
-        /// released score since the load: SkiDaySystem.TryNightRunKnown). The closing (16:30 or 21:00) sets every hour of the plan, and a
+        /// released score since the load: SkiDaySystem.TryNightRunKnown). The closing (sunset or 22:00) sets every hour of the plan, and a
         /// call freezes it for the day. An area already called keeps its closing.</summary>
         public static bool PlanHeld(bool called, bool nightKnown) => !called && !nightKnown;
 
@@ -1382,7 +1382,7 @@ namespace SkiResortMod.Systems
             string s = "";
             if (nightPasses > 0)
                 s += $" the call waited from {from} to {to} ({nightPasses} pass(es)) for the area's night-run state: no ski-day pass on a known, " +
-                     "released score since the load, so its closing (16:30, or 21:00 with the night run) was not known;";
+                     "released score since the load, so its closing (sunset, or 22:00 with the night run) was not known;";
             if (settlePasses > 0)
                 s += $" {settlePasses} pass(es) held while the load settled;";
             return s;

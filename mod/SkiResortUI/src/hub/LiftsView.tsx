@@ -16,7 +16,7 @@ import type { LiftRiderCount, LiftRidersState, LiftRow, ProblemRow } from "../bi
 import { useT } from "../l10n";
 import {
   liftFactsOf, liftKey, liftRowShown, liftTypesOf, liftLineRowShown, liveOf, loneStations, partnerPlaced, pickFolds, rodeToday,
-  skiDayOf, todaySummer,
+  LIFTS_OPEN_MIN, skiDayOf, todaySummer,
 } from "./hubRules";
 import { NO_FOCUS, editLift$, focused$ } from "./hubState";
 import { HUB_LOC, LIFT_ROW_DEBRIS, LIFT_ROW_STORM, LIFT_STATUS_TEXT, LIFT_TYPE } from "./hubText";
@@ -172,6 +172,7 @@ export function LiftsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): 
                 summer={summer}
                 rodeToday={rode}
                 areaNight={areaNight}
+                unlitOpenMin={liveNow ? liveNow.unlitOpenMin : LIFTS_OPEN_MIN}
                 lineN={l.hasBase ? lineNOf.get(entityId(l.entity)) ?? 0 : 0}
                 facts={factsByName.get(l.name)}
                 focused={id === focusedId}

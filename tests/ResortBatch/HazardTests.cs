@@ -539,8 +539,8 @@ namespace ResortBatch
             Check(Near(AvalancheRules.MorningDanger(0.2, 0.45, true), 0.45, 1e-12) && Near(AvalancheRules.MorningDanger(0.2, 0.45, false), 0.2, 1e-12),
                   "AV-16", "the morning decision reads the area's danger for an Experts-only trail only");
             // 09:00 + (1 + 2 x 0.45) h + 2 h = 12:54; High: the night close; not held: the trail's own 09:00 + (1 + 0.7) h = 10:42
-            Check(Near(AvalancheRules.MorningOpenHour(0.35, 0.45, true), 12.9, 1e-9) && Near(AvalancheRules.MorningOpenHour(0.35, 0.65, true), 21.0, 1e-9) &&
-                  Near(AvalancheRules.MorningOpenHour(0.35, 0.45, false), 10.7, 1e-9), "AV-16", "open hours 12:54 (Considerable), 21:00 (High), 10:42 (no hold)");
+            Check(Near(AvalancheRules.MorningOpenHour(0.35, 0.45, true), 12.9, 1e-9) && Near(AvalancheRules.MorningOpenHour(0.35, 0.65, true), SkiDayRules.NightCloseHour, 1e-9) &&
+                  Near(AvalancheRules.MorningOpenHour(0.35, 0.45, false), 10.7, 1e-9), "AV-16", "open hours 12:54 (Considerable), the night close (High), 10:42 (no hold)");
             // A groomed steep trail at H 0.2 (under ControlAt) on a Considerable morning: held to 09:00 + 1.9 h + 2 h = 12:54; a Blue beside it
             // at the same H opens at 09:00 (no control)
             uint day = At(240.0);
@@ -550,8 +550,8 @@ namespace ResortBatch
                   AvalancheRules.ReasonOf(ex, day + At(13.0)) == HazardReason.None, "AV-16", "the Experts-only trail opens at 12:54, not before");
             Check((blue.Flags & AvalancheRules.FlagControlToday) == 0 && blue.UntilFrame == 0, "AV-16", "the Blue opens with the lifts");
             HazardState high = AvalancheRules.Step(Fresh(), 0.3, 0.3, true, day + At(5), 5.0, 10, 0.7, true);
-            Check(AvalancheRules.ReasonOf(high, day + At(16.5)) == HazardReason.Control && AvalancheRules.ReasonOf(high, day + At(21.1)) == HazardReason.None,
-                  "AV-16", "High: closed through the lift day, open after 21:00 (the next morning decides again)");
+            Check(AvalancheRules.ReasonOf(high, day + At(16.5)) == HazardReason.Control && AvalancheRules.ReasonOf(high, day + At(22.1)) == HazardReason.None,
+                  "AV-16", "High: closed through the lift day, open after the night close (the next morning decides again)");
             HazardState low = AvalancheRules.Step(Fresh(), 0.2, 0.2, true, day + At(5), 5.0, 10, 0.35, true);
             Check((low.Flags & AvalancheRules.FlagControlToday) == 0, "AV-16", "Moderate: the Experts-only trail opens with the rest");
             // The area reaches Considerable at 13:00 (the trail's own H stays 0.2): the Experts-only trail closes 2 h for control, once

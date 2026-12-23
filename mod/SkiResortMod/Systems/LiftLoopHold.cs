@@ -41,6 +41,12 @@ namespace SkiResortMod.Systems
         public static bool IdleForGate(bool restsOutOfHours, bool lineWaiting, bool topBlocked, bool topWaitsForOpening) =>
             (restsOutOfHours && !lineWaiting) || (topBlocked && !topWaitsForOpening);
 
+        /// <summary>IdleForGate with the dark: a lift whose top has only unlit trails rests after sunset (<paramref name="topDark"/>,
+        /// DaylightRules.ClosesLift) while nobody waits in its line. Its guests went to another lift or home, so whoever waits there is a
+        /// night patroller, and the lift starts again for it.</summary>
+        public static bool IdleForGate(bool restsOutOfHours, bool lineWaiting, bool topBlocked, bool topWaitsForOpening, bool topDark) =>
+            IdleForGate(restsOutOfHours, lineWaiting, topBlocked, topWaitsForOpening) || (topDark && !lineWaiting);
+
         /// <summary>The phase a held loop stands at: speed x frozenTimeS, the product ChairPinSystem.PhaseOf computes at the frozen
         /// clock, bit for bit.</summary>
         public static double FrozenPhase(double speedMps, double frozenTimeS)
@@ -84,7 +90,7 @@ namespace SkiResortMod.Systems
     }
 
     /// <summary>The lift hours of the carriers and of the hub. The guests' hours are SkiDayRules':
-    /// the first chair at LiftsOpenHour (09:00), the closing at CloseHourOf (16:30, 21:00 with a night run). The carriers spin up
+    /// the first chair at LiftsOpenHour (09:00), the closing at CloseHourOf (sunset, 22:00 with a night run). The carriers spin up
     /// SpinUpLeadHours before the opening (SkiLiftDayRules.IntakeStartHour takes the first guests into the line then), so a line never
     /// waits at a held lift. Pure.</summary>
     public static class LiftHoursRules

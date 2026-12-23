@@ -17,12 +17,15 @@ namespace SkiResortMod.Systems
 
         public static double SinceNoon(double hour) => (hour + 12.0) % 24.0;
 
-        public static double StartOf(bool nightSkiing) => SinceNoon(SkiDayRules.CloseHourOf(nightSkiing) + GroomerRules.SweepLagHours);
+        /// <summary>The window's begin, hours since noon. <paramref name="dayClose"/> = today's DaylightRules.DayCloseHour; a day that closes
+        /// before noon, or never opens, begins at noon.</summary>
+        public static double StartOf(bool nightSkiing, double dayClose = SkiDayRules.CloseHour) =>
+            Math.Max(12.0, SkiDayRules.CloseHourOf(nightSkiing, dayClose)) + GroomerRules.SweepLagHours - 12.0;
 
         private static double End => SinceNoon(SkiDayRules.LiftsOpenHour - GroomerRules.ParkLeadHours);
 
         /// <summary>From the earliest preparation to the latest way home.</summary>
-        public static bool Evening(double sinceNoon) => sinceNoon >= StartOf(false) - LeadHours && sinceNoon < End;
+        public static bool Evening(double sinceNoon, double dayClose = SkiDayRules.CloseHour) => sinceNoon >= StartOf(false, dayClose) - LeadHours && sinceNoon < End;
 
         /// <summary>The window from a begin on (s of the render clock).</summary>
         public static float LengthS(double start) => (float)(Math.Max(0.0, End - start) * HourS);

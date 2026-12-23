@@ -127,6 +127,7 @@
     <Compile Include="SkiDayTests.cs" />
     <Compile Include="SkiDayTimingTests.cs" />
     <!-- 1.1 T342: the day ledger (pure: System + Unity.Mathematics). The resident half is in LiftBatch (needs SkiAbilityRules). -->
+    <Compile Include="DaylightTests.cs" />
     <Compile Include="ResortDayTests.cs" />
     <Compile Include="SeatRulesTests.cs" />
     <Compile Include="../../mod/SkiResortMod/Systems/SeatRules.cs" Link="SeatRules.cs" />
@@ -136,6 +137,7 @@
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiChirpRules.cs" Link="SkiChirpRules.cs" />
     <Compile Include="ParkingTests.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiDayRules.cs" Link="SkiDayRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\DaylightRules.cs" Link="DaylightRules.cs" />
     <!-- 1.1 T351a: the lunch job's rule per LocationVisitor entry (LB-1..LB-6; pure: System + Unity.Mathematics). -->
     <Compile Include="LunchBufferTests.cs" />
     <Compile Include="LunchCorwenFixtureTests.cs" />

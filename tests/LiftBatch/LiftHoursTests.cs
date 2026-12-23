@@ -1,13 +1,13 @@
 // The lift hours, the idle loop gate, the intake half an hour before the opening, snow-closed trails out of the
 // skier graph (P24). Where-tags `season/LH108-*`.
 // - LH108-HOURS   LiftHoursRules: the guests' hours from the first chair (O = SkiDayRules.LiftsOpenHour, 09:00) to the closing
-//                 (16:30, 21:00 with a night run), the carriers' hours from the spin-up at O - 0.5; NaN reads outside. The spin-up
+//                 (16:30, 22:00 with a night run), the carriers' hours from the spin-up at O - 0.5; NaN reads outside. The spin-up
 //                 equals SkiLiftDayRules.IntakeStartHour (a line never waits at a resting lift).
 // - LH108-IDLE    LiftLoopHold.IdleForGate + the 4-input ClosedForGate: outside the hours with an empty line the lift is idle and
 //                 holds once its carriers are empty; a ready rider in the line (a night patroller, a last guest) or a rider aboard keeps
 //                 it running; a top with no open trail idles it unless the top only waits for a timed control; the hub shows why
 //                 (NoTrail).
-// - LH108-DAY     A chair through one game day, hour by hour, no rider: holds 16:30 to O - 0.5 (21:00 with a night run), runs between;
+// - LH108-DAY     A chair through one game day, hour by hour, no rider: holds 16:30 to O - 0.5 (22:00 with a night run), runs between;
 //                 a patroller ready in the line at 18:00 runs it.
 // - LH108-INTAKE  SkiLiftDayRules.IntakeReadyAt: a rider taken in at 05:00 stands in the line at O - 0.5, not before; from then on
 //                 its walk's end; a walk that ends after O - 0.5 keeps its end; NaN keeps the walk; the frame wrap.
@@ -46,8 +46,8 @@ namespace LiftBatch
             check(LiftHoursRules.OutOfHours(Open - 0.1, Day) && !LiftHoursRules.OutOfHours(Open, Day) && !LiftHoursRules.OutOfHours(16.49, Day) &&
                   LiftHoursRules.OutOfHours(16.5, Day) && LiftHoursRules.OutOfHours(23.0, Day) && LiftHoursRules.OutOfHours(2.0, Day),
                   "LH108-HOURS", "the guests' hours are not the first chair to 16:30");
-            check(!LiftHoursRules.OutOfHours(20.9, NightClose) && LiftHoursRules.OutOfHours(21.0, NightClose), "LH108-HOURS",
-                  "a night run does not move the closing to 21:00");
+            check(!LiftHoursRules.OutOfHours(21.9, NightClose) && LiftHoursRules.OutOfHours(22.0, NightClose), "LH108-HOURS",
+                  "a night run does not move the closing to 22:00");
             check(LiftHoursRules.Rests(Spin - 0.1, Day) && !LiftHoursRules.Rests(Spin, Day) && !LiftHoursRules.Rests(16.4, Day) &&
                   LiftHoursRules.Rests(16.5, Day), "LH108-HOURS", "the carriers' hours are not the spin-up to 16:30");
             check(LiftHoursRules.OutOfHours(double.NaN, Day) && LiftHoursRules.Rests(double.NaN, Day), "LH108-HOURS", "NaN reads inside");

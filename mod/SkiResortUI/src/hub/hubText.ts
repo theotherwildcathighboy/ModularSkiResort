@@ -399,6 +399,8 @@ export const HUB_LOC = {
   runGroomNoGroomer: ["SkiResort.Hub.RUN_GROOMED[NoGroomer]", "Not groomed: no groomer free"],
   runOpenGating: ["SkiResort.Hub.RUN_OPEN_GATING", "Counts as open: Snow & season gating is off in Options."],
   runOpenNone: ["SkiResort.Hub.RUN_OPEN_NONE", "Not linked: no open or closed state."],
+  /* a trail without lights on a day the sun does not rise (hubRules.trailNightMin -1) */
+  runOpenNoDaylight: ["SkiResort.Hub.RUN_OPEN_NO_DAYLIGHT", "Closed: no daylight today"],
   /* a closed trail in the calendar's closed season (seasonHint ClosedForSummer): no share or morning check applies (RunList trailState) */
   runOpenSeason: ["SkiResort.Hub.RUN_OPEN_SEASON", "Closed: off-season"],
   runServedAnon: ["SkiResort.Hub.RUN_SERVED_ANON", "A running lift reaches its top."],
@@ -421,7 +423,7 @@ export const HUB_LOC = {
   runPropsGunsOff: ["SkiResort.Hub.RUN_PROPS_TIP[GunsOff]", "Off: no made snow, no upkeep."],
   runPropsGunsCatTrack: ["SkiResort.Hub.RUN_PROPS_TIP[GunsCatTrack]", "Its snow counts but is not drawn."],
   runPropsGunsOffCatTrack: ["SkiResort.Hub.RUN_PROPS_TIP[GunsOffCatTrack]", "Off: no upkeep, and the snow melts."],
-  runPropsLightsEvening: ["SkiResort.Hub.RUN_PROPS_TIP[LightsEvening]", "A lit trail keeps the whole ski area open until 21:00."],
+  runPropsLightsEvening: ["SkiResort.Hub.RUN_PROPS_TIP[LightsEvening]", "Unlit trails close at sunset, lit trails at 22:00."],
   runPropsLightsOff: ["SkiResort.Hub.RUN_PROPS_TIP[LightsOff]", "Off: no lighting upkeep."],
   runPropsLightsCatTrack: ["SkiResort.Hub.RUN_PROPS_TIP[LightsCatTrack]", "Upkeep in the snow season only."],
   runPropsFeeFirst: ["SkiResort.Hub.RUN_PROPS_TIP[FeeFirst]", "First time on: a one-time fee by trail area."],
@@ -1123,6 +1125,10 @@ export const HUB_LOC = {
   todayWinterClosed: ["SkiResort.Hub.TODAY[WinterClosed]", "The trails wait for snow. Each opens at a morning check."],
   todayWinterTram: ["SkiResort.Hub.TODAY[WinterTram]", "Only trams are open, for sightseeing. The trails wait for snow."],
   todayTipLiftsOpen: ["SkiResort.Hub.TODAY_TIP[LiftsOpen]", "The first chair of the day."],
+  /* the sunset rule (ResortLive.unlitCloseMin) */
+  todayUnlitClose: ["SkiResort.Hub.TODAY[UnlitClose]", "Unlit trails close"],
+  todayNoDaylight: ["SkiResort.Hub.TODAY[NoDaylight]", "No daylight"],
+  todayTipUnlitClose: ["SkiResort.Hub.TODAY_TIP[UnlitClose]", "Unlit trails close at sunset, lit trails at 22:00."],
   todayTipNewSnow: ["SkiResort.Hub.TODAY_TIP[NewSnow]", "Snowfall at the summit in the last 24 hours. One game day stands for a whole month. A powder day brings more skiers."],
   todayGroomed: ["SkiResort.Hub.TODAY[Groomed]", "Groomed last night"],
   /* after the close on a day with rides (hubRules.groomTonight): tonight's shift, counted from the close */

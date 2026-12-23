@@ -22,7 +22,7 @@ export const GROUP = "skiResort";
  * only when C#'s `contract` equals this. On a mismatch, the panel shows the Build strip and the tree controls (CORE only) and
  * says why.
  */
-export const HUB_CONTRACT = 113;
+export const HUB_CONTRACT = 114;
 
 /** The `contract` value while the C# binding is absent (the fallback). Real contracts start at 1. */
 export const CONTRACT_ABSENT = 0;
@@ -191,7 +191,7 @@ export const LIFT_WAIT = { None: 0, Short: 1, Medium: 2, Long: 3, Unknown: 4 } a
 export const LIFT_SERVICE = { Open: 0, Closing: 1, Closed: 2 } as const;
 
 /** LiftRiderCount.closedWhy. C# LiftClosedWhy (HubRules.cs). */
-export const LIFT_CLOSED_WHY = { None: 0, Player: 1, NoTrail: 2, Destroyed: 3, Debris: 4, Opening: 5, Storm: 6, Night: 7 } as const;
+export const LIFT_CLOSED_WHY = { None: 0, Player: 1, NoTrail: 2, Destroyed: 3, Debris: 4, Opening: 5, Storm: 6, Night: 7, Dark: 8 } as const;
 
 /** RunLive.hazard. C# HazardReason (HazardRules.cs). Control = a timed morning avalanche control, Danger = closed for avalanche danger, Debris = buried by a slide. */
 export const RUN_HAZARD = { None: 0, Control: 1, Danger: 2, Debris: 3 } as const;
@@ -1402,9 +1402,14 @@ export interface ResortLive {
   /** The lodge base's season (C# SkiResortScore.LodgeSeason, LODGE_SEASON): the receipt's label names it; spring,
    *  autumn, a quiet summer and a closed winter draw the off-season share of the winter base. -1 unknown. */
   lodgeSeason: number;
-  /** The area is outside its lift hours now (C# LiftHoursRules.OutOfHours at the area's close: 21:00 while a night run counts, else 16:30;
+  /** The area is outside its lift hours now (C# LiftHoursRules.OutOfHours at the area's close: 22:00 while a night run counts, else sunset;
    *  the lifts' own rule). The trail rows read "Closed for the night" by it, whatever the lifts do. false without a score result. */
   outOfHours: boolean;
+  /** The trails without lights are closed for the dark now (C# DaylightRules.PhaseOf). */
+  dark: boolean;
+  /** The minutes after midnight those trails open and close today. -1 = no daylight today: they stay closed. */
+  unlitOpenMin: number;
+  unlitCloseMin: number;
   /** The calendar's open season runs (C# SnowGunPlumeRules.InOpenSeason): with no open trail the resort waits for snow, never "summer". */
   openSeason: boolean;
 }

@@ -252,7 +252,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>Whether a day rider boarding now gets off within its deadline + LastRideGraceFrames (a long lift, e.g. 1,284 m of
         /// fixed grip one way at a 2.8-hour ride, would
-        /// otherwise carry riders well past the 21:00 closing). The deadline is never past the day's closing (DayDeadline), so no
+        /// otherwise carry riders well past the 22:00 closing). The deadline is never past the day's closing (DayDeadline), so no
         /// carrier holds a day rider past closing + grace.</summary>
         public static bool RideEndsInTime(uint now, uint deadline, uint rideFrames) =>
             (int)(now + rideFrames - (deadline + LastRideGraceFrames)) <= 0;
@@ -354,7 +354,7 @@ namespace SkiResortMod.Systems
             distanceToLodgeM <= InterceptRadiusM && liftInReach && liftHours && !AtOrAfter(now + MinDayLeftFrames, deadline);
 
         /// <summary>A day rider's deadline: its Leisure's m_LastPossibleFrame, never past the latest lift
-        /// closing of the day (<paramref name="closingFrame"/>, 21:00: SkiDayRules.TryClosingFrame with a night run open). A claim already
+        /// closing of the day (<paramref name="closingFrame"/>, 22:00: SkiDayRules.TryClosingFrame with a night run open). A claim already
         /// caps its Leisure at its area's closing (SkiDayRules.ClaimDeadline); a Leisure from elsewhere (an adopted rider, a visit vanilla
         /// started) did not, and kept custody filling past closing. Outside the claim hours (<paramref name="inHours"/> false: the day is
         /// over) the deadline is now: the rider leaves on the next line pass.</summary>

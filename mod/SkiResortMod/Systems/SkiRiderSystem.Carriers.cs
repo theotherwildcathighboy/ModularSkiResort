@@ -95,13 +95,16 @@ namespace SkiResortMod.Systems
         private readonly List<Entity> m_DayScratchBodies = new List<Entity>();
 
         /// <summary>The bottom decision's day side (SkiLiftDayRules.CarrierLapAtBottom): a day rider takes the line of a known lift while its
-        /// lodge stands (the lift day reroutes it from a closed lift); another skier only when the lift takes riders. A skier with no note (adopted
+        /// lodge stands (the lift day reroutes it from a closed lift); another skier only when the lift takes riders, a patroller also when the
+        /// lift only rests (RestsForPatrol). A skier with no note (adopted
         /// after a load) is not a known day rider. Main thread.</summary>
         internal bool LapAtBottom(Entity creature, Entity bottom)
         {
             bool known = bottom != Entity.Null && m_BaseLoop.ContainsKey(bottom);
             bool day = m_OnCarrier.TryGetValue(creature, out CarrierDay d) && d.Day;
-            return SkiLiftDayRules.CarrierLapAtBottom(known, known && AcceptsRiders(bottom), day, day && LodgeStands(d.Lodge));   // + not destroyed
+            bool accepts = known && (AcceptsRiders(bottom) || (!day && SkiPatrolSweepSystem.Current != null &&
+                                                               SkiPatrolSweepSystem.Current.IsOnPatrol(creature) && RestsForPatrol(bottom)));
+            return SkiLiftDayRules.CarrierLapAtBottom(known, accepts, day, day && LodgeStands(d.Lodge));   // + not destroyed
         }
 
         /// <summary>Puts a skier from its ski carrier into the line of <paramref name="baseStation"/>'s lift (one Set onto the line anchor,

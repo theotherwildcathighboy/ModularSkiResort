@@ -73,7 +73,7 @@ namespace SkiResortMod.Systems
                 if (open && whole && !m_SeasonUnknownToday.Contains(sign) && !m_SeasonChecked.Contains((sign, season)))
                 {
                     m_SkiDays.TryNightRunOpen(sign, out bool night);
-                    if (SkiResortDayRules.InLiftHours(hour, night))
+                    if (SkiResortDayRules.InLiftHours(hour, night, m_Daylight.DayClose))
                     {
                         history = ReadMonths(sign);
                         SkiSeasonOpenState st = SkiChirpRules.SeasonOpenState(m_MonthScratch, thisKey, view.ArrivedThisMonth, view.ArrivedLastMonth,

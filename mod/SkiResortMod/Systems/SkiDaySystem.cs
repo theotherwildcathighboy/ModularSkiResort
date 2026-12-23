@@ -410,9 +410,12 @@ namespace SkiResortMod.Systems
             return false;
         }
 
+        private SkiDaylightSystem m_Daylight;
+        private SkiDaylightSystem Daylight => m_Daylight ??= World.GetOrCreateSystemManaged<SkiDaylightSystem>();
+
         /// <summary>Some area with a pass is in its lift hours at <paramref name="hour"/> (DarkSignalRules.LiftSession: not off-season,
-        /// from <paramref name="leadHours"/> before the opening to <paramref name="lagHours"/> after its own closing, 21:00 with its night
-        /// run open). The floods' gate (SkiDarkSignalSystem, lag FloodGraceHours) and the groomers' park window (SkiGroomerSystem). An area
+        /// from <paramref name="leadHours"/> before the opening to <paramref name="lagHours"/> after its own closing, 22:00 with its night
+        /// run open, else sunset). The floods' gate (SkiDarkSignalSystem, lag FloodGraceHours) and the groomers' park window (SkiGroomerSystem). An area
         /// whose night run is not known yet (after a load, until a pass on a released score) reads <paramref name="nightWhenUnknown"/>
         /// (DarkSignalRules.SessionNightRun); before the areas are read (AreasRead) one such area is assumed
         /// (DarkSignalRules.SessionBeforeAreasRead). Main thread, no allocation.</summary>
@@ -420,13 +423,14 @@ namespace SkiResortMod.Systems
         {
             if (!IsArmed)
                 return false;
+            double dayClose = Daylight.DayClose;
             if (!m_AreasRead)
-                return DarkSignalRules.SessionBeforeAreasRead(nightWhenUnknown, hour, leadHours, lagHours);
+                return DarkSignalRules.SessionBeforeAreasRead(nightWhenUnknown, hour, leadHours, lagHours, dayClose);
             foreach (KeyValuePair<Entity, AreaMemory> pair in m_State)
             {
                 AreaMemory mem = pair.Value;
                 if (mem.HasPass && DarkSignalRules.LiftSession(DarkSignalRules.SessionNightRun(mem.NightKnown, mem.NightRunOpen, nightWhenUnknown),
-                                                               offSeason != null && offSeason.IsOffSeason(pair.Key), hour, leadHours, lagHours))
+                                                               offSeason != null && offSeason.IsOffSeason(pair.Key), hour, leadHours, lagHours, dayClose))
                     return true;
             }
             return false;
@@ -448,7 +452,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>TryNightRunOpen, but true only after a pass that ran on a known, released score. After a load the passes run on a held
         /// score first (the attractiveness first write waits for the snow and the ratings), and a held or missing score reads "no night
-        /// run": the patrol took the 16:30 closing on a night-run day. Main thread, no job sync.</summary>
+        /// run": the patrol took the day closing on a night-run day. Main thread, no job sync.</summary>
         internal bool TryNightRunKnown(Entity sign, out bool nightRunOpen)
         {
             if (IsArmed && m_State.TryGetValue(sign, out AreaMemory mem) && mem.HasPass && mem.NightKnown)
@@ -460,8 +464,8 @@ namespace SkiResortMod.Systems
             return false;
         }
 
-        /// <summary>Whether the area of <paramref name="lodge"/> had its night run open at its last pass (its lifts close at 21:00, else
-        /// 16:30): SkiRiderSystem's outing stay never passes it. False for a lodge in no armed area. Main thread; completes the pass first
+        /// <summary>Whether the area of <paramref name="lodge"/> had its night run open at its last pass (its lifts close at 22:00, else
+        /// at sunset): SkiRiderSystem's outing stay never passes it. False for a lodge in no armed area. Main thread; completes the pass first
         /// (as CopyClaimedCitizens).</summary>
         internal bool TryLodgeNightRun(Entity lodge, out bool nightRunOpen)
         {
@@ -1229,7 +1233,7 @@ namespace SkiResortMod.Systems
                 Invariant($"SkiDays: ARMED — pass every {m_LeisureInterval} sim frames after LeisureSystem (TripNeededSystem every {m_TripInterval}; trip systems {trips}); ") +
                 Invariant($"walk <= {SkiDayRules.WalkMaxM} m, reach {k.ReachKm} km, trip = km x {SkiDayRules.DetourFactor} / speed (start walk {SkiDayRules.StartSpeedWalk}, ") +
                 Invariant($"car {SkiDayRules.StartSpeedCar}, no car {SkiDayRules.StartSpeedNoCar} km/h, prior no car {SkiDayRules.PriorNoCar}) + {tk.StayHours} h stay; ") +
-                Invariant($"claims from {(int)SkiDayRules.ClaimStartHour:D2}:00, lifts {(int)SkiDayRules.LiftsOpenHour:D2}:00-16:30 (21:00 with a night run), ") +
+                Invariant($"claims from {(int)SkiDayRules.ClaimStartHour:D2}:00, lifts {(int)SkiDayRules.LiftsOpenHour:D2}:00 to sunset ({(int)SkiDayRules.NightCloseHour:D2}:00 with a night run), ") +
                 Invariant($"early-close grace {SkiDayTiming.HoursFor(SkiDayTiming.OnSiteGraceFrames):F0} h; ") +
                 Invariant($"locals min({SkiDayRules.ResidentCap}, {k.LocalsPct}%), school x {SchoolRule.DemandFactor}, tourists min({SkiDayRules.TouristCap}, {k.TouristsPct}%); ") +
                 Invariant($"P at price {price} = {SkiDayRules.PriceFactor(price):F2}, tolerance ") + TierText(tolerance: true) +
@@ -3594,6 +3598,7 @@ namespace SkiResortMod.Systems
 
             m_Attraction.CopySigns(m_SignScratch);
             bool setChanged = false;
+            double dayClose = Daylight.DayClose, hourNow = SkiDayRules.HourOf(m_Time.normalizedTime);
             int kept = 0;
             for (int s = 0; s < m_SignScratch.Count; s++)
             {
@@ -3664,7 +3669,8 @@ namespace SkiResortMod.Systems
                     WriteHeld = (byte)(known && v.WriteHeld ? 1 : 0),
                     NightRunOpen = (byte)(known && r.NightRunsCounted > 0 ? 1 : 0),
                     Efficiency = known ? r.Efficiency : 0.0,
-                    RunsCapacity = known ? r.RunsCapacity : 0.0,
+                    RunsCapacity = known ? DaylightRules.RunsCapacityNow(r.RunsCapacity, r.NightRunsCapacity, hourNow, dayClose) : 0.0,   // after sunset the lit trails
+                    DayClose = dayClose,
                     OpenShare = known ? SkiDayRules.OpenShare(r.RunsValue, r.RunsValueFull) : 0.0,
                     Powder = powder,
                     // Locals × 1.2 while the school is active and a green run counts.
@@ -4676,7 +4682,7 @@ namespace SkiResortMod.Systems
                   .Append(", powder ").Append(double.IsNaN(mem.Powder) ? "-" : mem.Powder.ToString("F2", ic))
                   .Append(" (").Append(mem.SnowHours >= 0 ? mem.SnowHours.ToString(ic) : "-").Append(" h, top ")
                   .Append(mem.TopKnown ? mem.TopM.ToString("F0", ic) : "-").Append(" m), claim hours ").Append(mem.ClaimHours ? "y" : "n")
-                  .Append(" until ").Append(HourText(SkiDayRules.CloseHourOf(mem.NightRunOpen)))
+                  .Append(" until ").Append(HourText(SkiDayRules.CloseHourOf(mem.NightRunOpen, Daylight.DayClose)))
                   .Append(", capacity ").Append(mem.Capacity).Append(" (").Append((SkiDayLimit)mem.Limit).Append(": runs ")
                   // The ski-day (target) lodges and the lodges' per-tier capacity. The price tolerance and the school factor of the chance.
                   .Append(mem.RunsCapacity.ToString("F0", ic)).Append(", lodges ").Append(mem.TargetLodges).Append(" ski-day, ")

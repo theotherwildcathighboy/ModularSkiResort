@@ -133,8 +133,8 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The lift at this base takes new riders now (open, not held for riders: IsLiftClosedForRiders and the area's no-open-run
-        /// close). The sweep plans only such lifts.</summary>
-        internal bool PatrolLiftOpen(Entity baseStation) => m_BaseLoop.ContainsKey(baseStation) && !ClosedForRiders(baseStation);
+        /// close; the dark does not stop a patroller). The sweep plans only such lifts.</summary>
+        internal bool PatrolLiftOpen(Entity baseStation) => m_BaseLoop.ContainsKey(baseStation) && !ClosedByDay(baseStation);
 
         /// <summary>Bridge / log: patrollers taken into a line and released from one by the watchdog this load.</summary>
         internal string PatrolCountsJson() => $"\"taken\":{m_PatrolTaken},\"releasedFromLine\":{m_PatrolReleased}";

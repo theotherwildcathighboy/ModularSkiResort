@@ -2076,15 +2076,15 @@ namespace ResortBatch
                "HK-1 LiftCapacityShown passes any float through untouched when it carries (NaN bits)");
 
             // HK-r146 (D1) a lift the player closed, a storm hold, debris, a ruin, a blocked top or a timed opening adds no capacity; the
-            // night keeps it (what opens at the first chair). Every closedWhy against the Lifts tile's open rule: a lift that adds capacity
+            // night and the dark keep it (what opens in the morning). Every closedWhy against the Lifts tile's open rule: a lift that adds capacity
             // either takes riders now or is closed only for the night.
             foreach (LiftClosedWhy why in (LiftClosedWhy[])Enum.GetValues(typeof(LiftClosedWhy)))
             {
-                bool keeps = why == LiftClosedWhy.None || why == LiftClosedWhy.Night;
+                bool keeps = why == LiftClosedWhy.None || why == LiftClosedWhy.Night || why == LiftClosedWhy.Dark;
                 Eq(HubRules.LiftCapacityNow(1440f, why), keeps ? 1440f : -1f, w, "HK-r146 LiftCapacityNow(1440, " + why + ")");
                 Eq(HubRules.LiftCapacityNow(-1f, why), -1f, w, "HK-r146 a lift that carries nothing stays −1 (" + why + ")");
                 bool open = HubRules.LiftCarriesNow(0, true, why);
-                Check((HubRules.LiftCapacityNow(1440f, why) >= 0f) == (open || why == LiftClosedWhy.Night), w,
+                Check((HubRules.LiftCapacityNow(1440f, why) >= 0f) == (open || (why == LiftClosedWhy.Night || why == LiftClosedWhy.Dark)), w,
                       "HK-r146 capacity counts exactly the tile's open lifts plus the night (" + why + ")");
             }
             // a November field figure: 2,575 + 1,951 + 2,560 + 1,973 open = 9,059; the player-closed tram's 1,734 does not add

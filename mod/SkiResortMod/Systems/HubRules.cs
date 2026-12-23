@@ -49,8 +49,9 @@ namespace SkiResortMod.Systems
 
     /// <summary>bindings.ts LIFT_CLOSED_WHY (gate R17), LiftRiderCount.closedWhy: why a lift takes no new riders. None = it
     /// takes riders. Player = the Close lift check box. NoTrail = every trail at its top is closed (no top transfer). Destroyed = a station is a
-    /// ruin. Debris = a slide's debris close. Opening = only a timed morning avalanche control keeps its trails shut: the line waits.</summary>
-    public enum LiftClosedWhy : byte { None = 0, Player = 1, NoTrail = 2, Destroyed = 3, Debris = 4, Opening = 5, Storm = 6, Night = 7 }
+    /// ruin. Debris = a slide's debris close. Opening = only a timed morning avalanche control keeps its trails shut: the line waits.
+    /// Dark = its top has only unlit trails and the sun is down, while the area's lit trails still run. APPEND ONLY.</summary>
+    public enum LiftClosedWhy : byte { None = 0, Player = 1, NoTrail = 2, Destroyed = 3, Debris = 4, Opening = 5, Storm = 6, Night = 7, Dark = 8 }
 
     /// <summary>bindings.ts PROBLEM (gate R17). APPEND ONLY, never renumber.</summary>
     public enum HubProblemCode : byte
@@ -307,9 +308,10 @@ namespace SkiResortMod.Systems
 
         /// <summary>The reason word of a lift that takes no riders. The order: a ruin, a slide's debris close, the player's Close (its own check
         /// box says it), a timed morning control (the line waits), every trail at the top closed, then outside the lift hours
-        /// (<paramref name="night"/>: Night, display only; boarding never reads it). None while it takes riders.</summary>
+        /// (<paramref name="night"/>: Night, display only; boarding never reads it), then a top with only unlit trails after sunset or before
+        /// sunrise (<paramref name="dark"/>). None while it takes riders.</summary>
         public static LiftClosedWhy LiftClosedWhyOf(bool player, bool topBlocked, bool topWaits, bool destroyed, bool debris, bool storm = false,
-                                                    bool night = false)
+                                                    bool night = false, bool dark = false)
         {
             if (destroyed)
                 return LiftClosedWhy.Destroyed;
@@ -321,7 +323,7 @@ namespace SkiResortMod.Systems
                 return LiftClosedWhy.Player;
             if (topBlocked)
                 return topWaits ? LiftClosedWhy.Opening : LiftClosedWhy.NoTrail;
-            return night ? LiftClosedWhy.Night : LiftClosedWhy.None;   // Outside the lift hours (SkiLiftChargeSystem.IsOutOfHours)
+            return night ? LiftClosedWhy.Night : dark ? LiftClosedWhy.Dark : LiftClosedWhy.None;   // Outside the lift hours (SkiLiftChargeSystem.IsOutOfHours)
         }
 
         /// <summary>Simulation frames after a load before the hub's live numbers are facts. The ski-day, snow and lodge systems run in the
@@ -636,12 +638,12 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>the capacity a lift row adds to "Capacity, all lifts" and the Overview's "Uphill capacity", and shows on its
-        /// row: <paramref name="capacity"/> while the lift takes riders now or is closed only for the night (outside the lift hours: the
+        /// row: <paramref name="capacity"/> while the lift takes riders now or is closed only for the night (outside the lift hours, or in the dark: the
         /// figure is what opens at the first chair, so it never drops to 0 every evening); −1 while the player's Close, a storm hold,
         /// debris, a ruin, a blocked top or a timed opening keeps it shut (it carries nobody, as the Lifts tile counts it). A lift
         /// that carries nothing already has −1 (LiftCapacityShown). HK-r146.</summary>
         public static float LiftCapacityNow(float capacity, LiftClosedWhy closedWhy) =>
-            closedWhy == LiftClosedWhy.None || closedWhy == LiftClosedWhy.Night ? capacity : -1f;
+            closedWhy == LiftClosedWhy.None || closedWhy == LiftClosedWhy.Night || closedWhy == LiftClosedWhy.Dark ? capacity : -1f;
 
         /// <summary>A complete lift row (state 0 Running or 1 chairs stopped) carries riders now: it carries (LiftServedRule.Carries:
         /// powered, not held for no open run), its chairs or cabins run (state 0) and nothing closes its boarding (closedWhy None: no

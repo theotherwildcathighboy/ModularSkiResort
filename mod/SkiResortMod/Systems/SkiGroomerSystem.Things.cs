@@ -331,7 +331,7 @@ namespace SkiResortMod.Systems
         /// <summary>A new day: tonight everything is read again, and the machines without a shed get a new way.</summary>
         private void ThingsPass()
         {
-            bool evening = SnowcatWindow.Evening(SinceNoon());
+            bool evening = SnowcatWindow.Evening(SinceNoon(), m_Daylight.DayClose);
             if (evening == m_OwnEvening)
                 return;
             m_OwnEvening = evening;

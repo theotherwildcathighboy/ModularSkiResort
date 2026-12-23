@@ -39,9 +39,9 @@ namespace ResortBatch
             HandDrawn();
             Degenerate();
             WorkWindow();
-            // GM-14: 17:00 or 21:30 to 8:00; a game hour is 182.04 s (the windows of TrailBatch's TB-SN: 2,730 and 1,911 s)
+            // GM-14: 17:00 or 22:30 to 8:00; a game hour is 182.04 s (2,730 and 1,729 s)
             double day = SnowcatWindow.StartOf(false), late = SnowcatWindow.StartOf(true);
-            C(day == 5.0 && late == 9.5 && Math.Abs(SnowcatWindow.LengthS(day) - 2730.6f) < 1f && Math.Abs(SnowcatWindow.LengthS(late) - 1911.4f) < 1f &&
+            C(day == 5.0 && late == 10.5 && Math.Abs(SnowcatWindow.LengthS(day) - 2730.6f) < 1f && Math.Abs(SnowcatWindow.LengthS(late) - 1729.4f) < 1f &&
               SnowcatWindow.LengthS(23.0) == 0f, "GM-14", "the snowcats' window");
             bool Out(double hour) => SnowcatWindow.Evening(SnowcatWindow.SinceNoon(hour));
             C(!Out(12.0) && !Out(16.8) && Out(16.9) && Out(23.9) && Out(0.0) && Out(7.9) && !Out(8.0) && !Out(11.0), "GM-14", "midnight belongs to the evening before, by day nobody is out");

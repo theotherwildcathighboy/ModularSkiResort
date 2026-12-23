@@ -54,6 +54,7 @@ namespace SkiResortMod.Systems
         private TimeSystem m_Time;
         private SkiResortAttractivenessSystem m_Attractiveness;
         private SkiDaySystem m_SkiDays;
+        private SkiDaylightSystem m_Daylight;
         private TrailSnowSystem m_TrailSnow;   // the open season for TrailThin (SkiResortDayRules.ThinEvent)
         private SkiSnowReportSystem m_SnowReport;
 
@@ -110,6 +111,7 @@ namespace SkiResortMod.Systems
             m_Time = World.GetOrCreateSystemManaged<TimeSystem>();
             m_Attractiveness = World.GetOrCreateSystemManaged<SkiResortAttractivenessSystem>();
             m_SkiDays = World.GetOrCreateSystemManaged<SkiDaySystem>();
+            m_Daylight = World.GetOrCreateSystemManaged<SkiDaylightSystem>();
             m_SnowReport = World.GetOrCreateSystemManaged<SkiSnowReportSystem>();
             Current = this;
             Mod.Log.Info($"{nameof(SkiResortDaySystem)} created — the resort day ledger (memory only, rolls at 05:00, nothing saved)");
@@ -419,7 +421,7 @@ namespace SkiResortMod.Systems
                 }
                 long subject = KeyOf(trail);
                 m_SkiDays.TryNightRunOpen(sign, out bool night);
-                if (!SkiResortDayRules.TrailHazardEvent(SkiResortDayRules.InLiftHours(SkiResortDayRules.HourOf(m_Time.normalizedTime), night), closing,
+                if (!SkiResortDayRules.TrailHazardEvent(SkiResortDayRules.InLiftHours(SkiResortDayRules.HourOf(m_Time.normalizedTime), night, m_Daylight.DayClose), closing,
                                                         area.StoppedToday.Contains(subject)))
                     return;   // a closure or reopening outside the lift hours changes nothing a player sees
                 if (closing)
@@ -468,7 +470,7 @@ namespace SkiResortMod.Systems
                     // storm holds only in the lift hours (the lift is held at the opening minute by WatchLifts); an open again only after its closed
                     m_SkiDays.TryNightRunOpen(sign, out bool night);
                     bool held = kind == SkiDayEventKind.StormStop;
-                    if (!SkiResortDayRules.StormEvent(SkiResortDayRules.InLiftHours(SkiResortDayRules.HourOf(m_Time.normalizedTime), night),
+                    if (!SkiResortDayRules.StormEvent(SkiResortDayRules.InLiftHours(SkiResortDayRules.HourOf(m_Time.normalizedTime), night, m_Daylight.DayClose),
                                                       area.StoppedToday.Contains(key), held))
                         return;
                     if (held)
@@ -839,7 +841,7 @@ namespace SkiResortMod.Systems
                     if (!running)
                     {
                         m_SkiDays.TryNightRunOpen(v.Sign, out bool night);
-                        if (SkiResortDayRules.NoPowerEvent(SkiResortDayRules.InLiftHours(SkiResortDayRules.HourOf((float)(at / 1440.0)), night),
+                        if (SkiResortDayRules.NoPowerEvent(SkiResortDayRules.InLiftHours(SkiResortDayRules.HourOf((float)(at / 1440.0)), night, m_Daylight.DayClose),
                                                            w.Power.StateSince - ranSince))
                         {
                             AddEvent(v.Sign, area, SkiDayEventKind.NoPower, at, subject);
@@ -854,7 +856,7 @@ namespace SkiResortMod.Systems
                 {
                     long held = KeyOf(v.Base);
                     m_SkiDays.TryNightRunOpen(v.Sign, out bool nightHold);
-                    if (!area.StoppedToday.Contains(held) && SkiResortDayRules.StormEvent(SkiResortDayRules.InLiftHours(hour, nightHold), false, true))
+                    if (!area.StoppedToday.Contains(held) && SkiResortDayRules.StormEvent(SkiResortDayRules.InLiftHours(hour, nightHold, m_Daylight.DayClose), false, true))
                     {
                         AddEvent(v.Sign, area, SkiDayEventKind.StormStop, minute, held);
                         area.StoppedToday.Add(held);
@@ -908,7 +910,7 @@ namespace SkiResortMod.Systems
                         long subject = KeyOf(trail);
                         if (m_TrailSnow == null)
                             m_TrailSnow = World.GetExistingSystemManaged<TrailSnowSystem>();
-                        if (!isOpen && SkiResortDayRules.ThinEvent(SkiResortDayRules.InLiftHours(SkiResortDayRules.HourOf((float)(at / 1440.0)), night),
+                        if (!isOpen && SkiResortDayRules.ThinEvent(SkiResortDayRules.InLiftHours(SkiResortDayRules.HourOf((float)(at / 1440.0)), night, m_Daylight.DayClose),
                                                                    m_TrailSnow == null || m_TrailSnow.OpenSeason))
                         {
                             AddEvent(sign, area, SkiDayEventKind.TrailThin, at, subject);
@@ -1007,7 +1009,7 @@ namespace SkiResortMod.Systems
                 m_SkiDays.TryNightRunOpen(sign, out bool nightRun);
                 int was = area.DangerSeen;
                 if (SkiResortDayRules.DangerStep(ref area.DangerSeen, ref area.DangerPending, ref area.DangerPendingSince, danger,
-                                                 SkiResortDayRules.InLiftHours(hour, nightRun), frame))
+                                                 SkiResortDayRules.InLiftHours(hour, nightRun, m_Daylight.DayClose), frame))
                     AddEvent(sign, area, SkiDayEventKind.DangerChange, SkiResortDayRules.MinuteAt(minute, frame, area.DangerPendingSince),
                              KeyOf(sign), danger, was);
             }
@@ -1024,7 +1026,7 @@ namespace SkiResortMod.Systems
                 if (!m_Areas.TryGetValue(sign, out SkiDayArea area))
                     continue;
                 m_SkiDays.TryNightRunOpen(sign, out bool nightRun);
-                bool tonight = SkiResortDayRules.GroomTonight(hoursIn, nightRun, area.Rides);
+                bool tonight = SkiResortDayRules.GroomTonight(hoursIn, nightRun, area.Rides, m_Daylight.DayClose);
                 // last night: [yesterday's close, today's close); tonight: from today's close
                 long since = tonight ? tonightStart : lastNight, until = tonight ? 0L : tonightStart;
                 int groomable = 0, groomed = 0;
@@ -1066,7 +1068,7 @@ namespace SkiResortMod.Systems
                 if (!m_Areas.TryGetValue(sign, out SkiDayArea area))
                     continue;
                 m_SkiDays.TryNightRunOpen(sign, out bool nightRun);
-                if (SkiResortDayRules.GroomTonight(hoursIn, nightRun, area.Rides) != area.GroomTonight)
+                if (SkiResortDayRules.GroomTonight(hoursIn, nightRun, area.Rides, m_Daylight.DayClose) != area.GroomTonight)
                     return true;
             }
             return false;
