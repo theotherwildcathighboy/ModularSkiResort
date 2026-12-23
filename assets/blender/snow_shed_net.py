@@ -17,6 +17,8 @@ THE SET, per width class W in 08 / 16 / 24 (the covered host width, SnowShedRule
     SkiSnowShed<W>Frame     one column + its rib, a static object the piece places every 6 m (NetPieceObjects m_Spacing). A
                             piece stretches with its edge; the frame does not. It overlaps 0.3 m into the beam and the slab, so
                             a grade (the frame stands upright, the piece shears) shows no gap.
+    SkiSnowShed<W>DeckPiece, DeckPortalR / L   the same shed on a bridge: no earth wedge, a concrete trough under the deck.
+                            --deck --export ../import/snowshed/DeckA builds these nine alone, with placeholder maps.
     SkiSnowShed<W>PortalR   the portal at a real end (code places it, SnowShedSystem.Restand): pier, lintel, the end faces of
     SkiSnowShed<W>PortalL   the beam / slab, a wing wall that retains the backfill. Local +z = out of the shed. R: wall at
                             local +x (right of the outward direction), L: its mirror (SnowShedRules.PortalWallRight).
@@ -255,10 +257,10 @@ def net_width(s):
     return math.ceil(2.0 * max(abs(s["xe0"]), abs(s["x_bskirt"])) * 10.0 - 1e-6) / 10.0
 
 
-def width_check(obj, s):
+def width_check(obj, s, W=None):
     """Every piece vertex must lie inside +-net_width / 2: BatchMeshHelpers.cs:884 / 893 (1.7.0f1) saturates the normalized x, and
     a vertex outside is squashed onto the side line (the r24 wedge, teeth and slit)."""
-    W = net_width(s)
+    W = W or net_width(s)
     g = bl_to_game(np.array([v.co[:] for v in obj.data.vertices]))
     lo, hi = float(g[:, 0].min()), float(g[:, 0].max())
     if lo < -W / 2 - 1e-3 or hi > W / 2 + 1e-3:
@@ -289,6 +291,75 @@ def build_piece(cls, seg=SEG, name=None):
     B.rect("parapet", (s["xp1"], 0, 0), GZ, GY, z0, z1, -0.5, SS.PAR_H, GX, "wall")
     B.rect("parapet", (s["xp0"], 0, 0), GZ, GY, z0, z1, -SS.SKIRT, SS.PAR_H, NGX, "wall")
     B.rect("parapet", (0, SS.PAR_H, 0), GZ, GX, z0, z1, s["xp0"], s["xp1"], GY, "conc")
+    return B, s
+
+
+# ---- the shed on a bridge deck -------------------------------------------------------------------------------------------
+DECK_LETTER = "A"
+DECK_OWNER_CLS = "16"
+TROUGH_TOP, TROUGH_BOT = -0.25, -2.7   # m under the road surface: hidden by any vanilla deck (underside -2.0 road, -2.5 rail)
+TROUGH_OUT = 0.15       # the trough's valley face stands this far outside the columns
+TROUGH_STRIP = 7.0      # the trough's flat faces: one 2 m texture strip covers up to this many meters across (hidden or seen from below)
+DECK_SHEET = "SkiSnowShed16PieceC"     # the shipped sheet the deck meshes draw (tools/surface-shares.json; surface-retarget after the import)
+DECK_PLACEHOLDER_PX = 512              # flat maps for the import only (cs2_validate min_texture)
+DECK_PARTS = ("DeckPiece", "DeckPortalR", "DeckPortalL")
+
+
+def deck_name(cls, part):
+    return prefab_name(cls, part) + DECK_LETTER
+
+
+def deck_width(s):
+    """The deck piece's net width (NetPiecePrefab m_Width): no wedge, so the roof's back edge or its valley edge is the widest."""
+    return math.ceil(2.0 * max(-s["xe0"], s["xb"]) * 10.0 - 1e-6) / 10.0
+
+
+def _wide(B, part, y, x0, x1, out):
+    """A flat trough face, few texture strips across: q runs in units of (x1 - x0) / (2 n) m, so n strips cover it."""
+    n = max(1, math.ceil((x1 - x0) / TROUGH_STRIP))
+    B.rect(part, (x0, y, 0), GZ, ((x1 - x0) / (U_T * n), 0.0, 0.0), -HALF_L, HALF_L, 0.0, U_T * n, out, "conc")
+
+
+def build_deck_piece(cls, seg=SEG, name=None):
+    """The shed on a bridge: the ground piece's roof, wall and parapet without the earth wedge. The wall's back is closed, and a concrete
+    trough runs under the whole deck and carries columns and wall."""
+    s = section(cls)
+    B = Builder(name or deck_name(cls, "DeckPiece"), s_step=seg)
+    Qr, qr, up_roof, dn_roof = _roof(s)
+    z0, z1 = -HALF_L, HALF_L
+    zt, zs = SS.ztop, SS.zsof
+    B.rect("roof_top", (0, zt(s, 0.0), 0), GZ, Qr, z0, z1, qr(s["xe0"]), qr(s["xb"]), up_roof, "earth")
+    B.rect("fascia", (s["xe0"], s["ztop0"], 0), GZ, NGY, z0, z1, 0.0, s["edge_h"], NGX, "drip")
+    B.rect("edge_bottom", (0, CLEAR, 0), GZ, GX, z0, z1, s["xe0"], s["xei"], NGY, "conc")
+    B.rect("edge_inner", (s["xei"], 0, 0), GZ, GY, z0, z1, CLEAR, zs(s, s["xei"]), GX, "conc")
+    B.rect("soffit", (0, zs(s, 0.0), 0), GZ, Qr, z0, z1, qr(s["xei"]), qr(s["xw"]), dn_roof, "conc")
+    B.rect("wall_inner", (s["xw"], 0, 0), GZ, GY, z0, z1, TROUGH_TOP, zs(s, s["xw"]), NGX, "wall")
+    B.rect("wall_back", (s["xb"], s["zb"], 0), GZ, NGY, z0, z1, 0.0, s["zb"] - TROUGH_BOT, GX, "drip")
+    B.rect("parapet", (s["xp1"], 0, 0), GZ, GY, z0, z1, TROUGH_TOP, SS.PAR_H, GX, "wall")
+    B.rect("parapet", (0, SS.PAR_H, 0), GZ, GX, z0, z1, s["xp0"], s["xp1"], GY, "conc")
+    B.rect("parapet", (s["xp0"], 0, 0), GZ, GY, z0, z1, TROUGH_TOP, SS.PAR_H, NGX, "wall")
+    xo = s["xc0"] - TROUGH_OUT
+    B.rect("trough", (xo, 0, 0), GZ, GY, z0, z1, TROUGH_BOT, TROUGH_TOP, NGX, "conc")
+    _wide(B, "trough", TROUGH_TOP, xo, s["xw"], GY)
+    _wide(B, "trough", TROUGH_BOT, xo, s["xb"], NGY)
+    return B, s
+
+
+def build_deck_portal(cls, hand):
+    """The end of a deck piece, hand and frame as build_portal: pier, lintel and the end faces of beam, slab, wall and trough. No wing
+    wall (nothing to retain) and no sleeve."""
+    s = section(cls)
+    B = Builder(deck_name(cls, "DeckPortal" + hand), mirror_x=(hand == "L"))
+    zt, zs = SS.ztop, SS.zsof
+    rib_d = s["rib"][1]
+    _column(B, s, -SS.PIER, -HIDE, CLEAR + OVERLAP, "pier")
+    _rib(B, s, -SS.PIER, 0.0, 0.0, ("lo",), "lintel")
+    xe0, xei, xw, xb, xo = s["xe0"], s["xei"], s["xw"], s["xb"], s["xc0"] - TROUGH_OUT
+    for poly in ([(xe0, CLEAR), (xei, CLEAR), (xei, zt(s, xei)), (xe0, s["ztop0"])],
+                 [(xei, zs(s, xei) - rib_d), (xw, zs(s, xw) - rib_d), (xw, zt(s, xw)), (xei, zt(s, xei))],
+                 [(xw, TROUGH_BOT), (xb, TROUGH_BOT), (xb, s["zb"]), (xw, zt(s, xw))],
+                 [(xo, TROUGH_BOT), (xw, TROUGH_BOT), (xw, TROUGH_TOP), (xo, TROUGH_TOP)]):
+        B.face("end", (0, 0, 0), GX, GY, poly, GZ, "conc")
     return B, s
 
 
@@ -883,7 +954,8 @@ def render_scene(name, spec, built, tex_dir, out_dir, samples, shots_only=None):
 
 def parse_args(argv):
     ap = argparse.ArgumentParser(prog="snow_shed_net.py")
-    ap.add_argument("--out", required=True)
+    ap.add_argument("--out", help="scratch folder (needed without --deck)")
+    ap.add_argument("--deck", action="store_true", help="build and export only the bridge deck pieces and portals; needs --export")
     ap.add_argument("--tex-root", default=os.path.join(HERE, "..", "textures"))
     ap.add_argument("--previews")
     ap.add_argument("--samples", type=int, default=32)
@@ -897,19 +969,19 @@ def parse_args(argv):
     return ap.parse_args(argv)
 
 
-def piece_lods(cls, obj):
+def piece_lods(cls, obj, build=None, name=None):
     """The LOD policy chain of a piece (tools/lod-policy.json): the same section rebuilt with coarser lengthwise cuts, not a
     decimation. The UVs are a function of the game position (v = (z + 32) / 8, u on the 2 m across grid), so a rebuild keeps the
     tiling exact (tiling_check runs on every level) and the across profile stays whole; only the curve bending gets coarser."""
     import cs2_asset
-    name = mesh_name(cls, "Piece")
+    name = name or mesh_name(cls, "Piece")
     t0 = tri_count(obj)
     need = cs2_asset.lod_policy_levels(t0)
     if not need:
         return []
     lods = []
     for k, seg in enumerate(LOD_SEG[:max(need)], start=1):
-        B, _s = build_piece(cls, seg=seg, name=f"{name}_LOD{k}")
+        B, _s = (build or build_piece)(cls, seg=seg, name=f"{name}_LOD{k}")
         lo = finish(B)
         tiling_check(lo)
         lods.append(lo)
@@ -956,10 +1028,81 @@ def export_family(fam, built, tex_dir, lods=None):
     return rows
 
 
+def deck_placeholders(d, name):
+    """The four flat import maps: the concrete's color, a flat normal. The game never draws them after surface-retarget."""
+    import cs2_asset
+    n = DECK_PLACEHOLDER_PX
+    flat = {"BaseColor": tuple(CONC_SRGB) + (1.0,), "Normal": (0.5, 0.5, 1.0, 1.0), "MaskMap": (0.0, 1.0, 0.0, SS.CONC_SMOOTH),
+            "ControlMask": (0.0, 0.0, 0.0, 0.0)}
+    for suffix, rgba in flat.items():
+        arr = np.broadcast_to(np.asarray(rgba, np.float32), (n, n, 4)).copy()
+        cs2_asset._write_png_raw(os.path.join(d, f"{name}_{suffix}.png"), f"{name}_{suffix}", arr, n, suffix != "BaseColor")
+
+
+def build_deck_set():
+    """{(cls, part): object}, {(cls, part): LOD objects}, {mesh name: report row}: every check of the shipped pieces runs here too."""
+    built, lods, report = {}, {}, {}
+    for cls in CLASSES:
+        s = section(cls)
+        for part in DECK_PARTS:
+            B, _s = build_deck_piece(cls) if part == "DeckPiece" else build_deck_portal(cls, part[-1])
+            obj = finish(B)
+            name, tris = deck_name(cls, part), tri_count(obj)
+            cap = CAPS["Piece"][cls] if part == "DeckPiece" else CAPS["Portal"]
+            row = {"class": cls, "part": part, "tris": [tris], "cap": cap, "parts_faces": B.parts, "game_bounds_m": game_bounds(obj)}
+            chain = []
+            if part == "DeckPiece":
+                row["tiling_ratio_per_m"] = tiling_check(obj)
+                row["net_width_m"] = width_check(obj, s, deck_width(s))
+                chain = piece_lods(cls, obj, build_deck_piece, name)
+                row["tris"] += [tri_count(lo) for lo in chain]
+            if tris > cap:
+                raise RuntimeError(f"{name}: {tris} tris > cap {cap}")
+            built[(cls, part)], lods[(cls, part)], report[name] = obj, chain, row
+            print(f"[snow_shed_net] {name}: tris {row['tris']} (cap {cap}), bounds {row['game_bounds_m']}")
+    return built, lods, report
+
+
+def export_deck(fam, args=None):
+    """--deck --export: one folder per deck mesh with FBX (LODs), settings.json and manifest. One owner holds the placeholder maps."""
+    import cs2_asset
+    import cs2_validate
+    fam = os.path.abspath(fam)
+    built, lods, report = build_deck_set()
+    owner = deck_name(DECK_OWNER_CLS, "DeckPiece")
+    for (cls, part), obj in built.items():
+        name = deck_name(cls, part)
+        cs2_asset.validate_asset_name(name)
+        d = os.path.join(fam, name)
+        os.makedirs(d, exist_ok=True)
+        chain = lods[(cls, part)]
+        if name == owner:
+            deck_placeholders(d, name)
+        cs2_asset.write_settings(d, name, supplied_lods=tuple(range(1, len(chain) + 1)), sharer_lods=name != owner,
+                                 shared_from=None if name == owner else f"../{owner}/{owner}",
+                                 surface={"materialTemplate": "NetCompositionMeshLit"} if part == "DeckPiece" else None)
+        cs2_asset.export_fbx(obj, os.path.join(d, f"{name}.fbx"))
+        for k, lo in enumerate(chain, start=1):
+            cs2_asset.export_fbx(lo, os.path.join(d, f"{name}_LOD{k}.fbx"))
+        cs2_validate.write_manifest(d, name, {"generator": "assets/blender/snow_shed_net.py", "args": list(args or []),
+                                              "maps": f"placeholders ({DECK_PLACEHOLDER_PX} px) of {owner}; the game draws {DECK_SHEET}",
+                                              **report[name]})
+    return report
+
+
 def main(argv=None):
     if argv is None:
         argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     args = parse_args(argv)
+    if args.deck:
+        if not args.export:
+            raise SystemExit("--deck needs --export <family folder>")
+        SS.clear_scene()
+        rows = export_deck(args.export, argv)
+        print(f"PASS snow_shed_net --deck: {len(rows)} meshes, " + ", ".join(f"{k} {'/'.join(map(str, v['tris']))}" for k, v in rows.items()))
+        return
+    if not args.out:
+        raise SystemExit("--out is needed without --deck")
     if args.letter:
         global LETTER
         LETTER = args.letter

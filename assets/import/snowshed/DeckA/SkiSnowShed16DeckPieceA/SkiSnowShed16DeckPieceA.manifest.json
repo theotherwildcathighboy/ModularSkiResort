@@ -1,0 +1,81 @@
+{
+  "name": "SkiSnowShed16DeckPieceA",
+  "written_utc": "2026-12-23T17:46:08Z",
+  "blender": "5.3.1",
+  "files": {
+    "SkiSnowShed16DeckPieceA.fbx": {
+      "bytes": 69484,
+      "sha1": "c8dac23072269e3b99d29fcbc14f4e5b53ad4856"
+    },
+    "SkiSnowShed16DeckPieceA_BaseColor.png": {
+      "bytes": 6168,
+      "sha1": "1ef123b0c73e890a85d798004d4e7cb1c02b5a70"
+    },
+    "SkiSnowShed16DeckPieceA_ControlMask.png": {
+      "bytes": 4836,
+      "sha1": "4a12ebc1072ce2cffe126d5d5150ac60563c4561"
+    },
+    "SkiSnowShed16DeckPieceA_LOD1.fbx": {
+      "bytes": 43804,
+      "sha1": "2db28b733524f73cd9953aa9d84e4880b42cf1ab"
+    },
+    "SkiSnowShed16DeckPieceA_LOD2.fbx": {
+      "bytes": 31164,
+      "sha1": "5ef749a132fdb570d346ec46fc04e5927ccdd828"
+    },
+    "SkiSnowShed16DeckPieceA_MaskMap.png": {
+      "bytes": 5806,
+      "sha1": "12d6011deb8efc4f716fe7b9d597704bf60de2ca"
+    },
+    "SkiSnowShed16DeckPieceA_Normal.png": {
+      "bytes": 5805,
+      "sha1": "c8069272138f21a14c943c76a0d5158bbe235ec0"
+    },
+    "settings.json": {
+      "bytes": 902,
+      "sha1": "de3b9fb95d1355c79106bd92769d126f2b9394b0"
+    }
+  },
+  "generator": "assets/blender/snow_shed_net.py",
+  "args": [
+    "--deck",
+    "--export",
+    "../import/snowshed/DeckA"
+  ],
+  "maps": "placeholders (512 px) of SkiSnowShed16DeckPieceA; the game draws SkiSnowShed16PieceC",
+  "class": "16",
+  "part": "DeckPiece",
+  "tris": [
+    1632,
+    816,
+    408
+  ],
+  "cap": 1700,
+  "parts_faces": {
+    "roof_top": 160,
+    "fascia": 16,
+    "edge_bottom": 16,
+    "edge_inner": 16,
+    "soffit": 160,
+    "wall_inner": 112,
+    "wall_back": 128,
+    "parapet": 80,
+    "trough": 128
+  },
+  "game_bounds_m": {
+    "x": [
+      -9.7,
+      9.4
+    ],
+    "y": [
+      -2.7,
+      11.87
+    ],
+    "z": [
+      -32.0,
+      32.0
+    ]
+  },
+  "tiling_ratio_per_m": 0.125,
+  "net_width_m": 19.4
+}
