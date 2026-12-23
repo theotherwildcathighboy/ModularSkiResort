@@ -9,6 +9,7 @@
 // Engine notes: EngineNotes/SkiLiftTicketSystem.md "Per-area prices"
 
 using System.Collections.Generic;
+using System.Globalization;
 using Game.Common;
 using Game.Tools;
 using Unity.Entities;
@@ -31,7 +32,10 @@ namespace SkiResortMod.Systems
             public double Demand;         // SkiPassPlanRules.Demand(SalePrice, ticket, ValueLeft)
             public double WindowPos;      // SkiPassPlanRules.WindowPosition now
             public int DestFee;           // SkiPassRules.DestFee(the early price in force, ticket)
-            public int LessonPrice;       // SkiMoneyRules.LessonPrice(multiplier, ticket)
+            public int LessonPrice;       // SkiMoneyRules.AreaLessonPrice, 0 = no lessons (tickets off, or the Options share is 0)
+            public int LessonDefault;     // SkiMoneyRules.LessonPrice(multiplier, ticket): what LessonDemand is judged against, 0 = no lessons
+            public double LessonDemand;   // SkiMoneyRules.LessonFactor(LessonPrice, LessonDefault): 1 at the default price
+            public bool LessonOwn;        // the area's own lesson price (SkiLessonPrice), else the Options default
         }
 
         private readonly Dictionary<Entity, AreaPrice> m_AreaPrices = new Dictionary<Entity, AreaPrice>();
@@ -89,6 +93,8 @@ namespace SkiResortMod.Systems
                 h = HashMix(h, (ulong)ap.R.OnDefault);
                 h = HashMix(h, (ulong)(uint)ap.DestFee);
                 h = HashMix(h, (ulong)(uint)ap.LessonPrice);
+                h = HashMix(h, (ulong)(uint)ap.LessonDefault);
+                h = HashMix(h, ap.LessonOwn ? 1UL : 0UL);
                 h = HashMix(h, (ulong)(uint)ap.Season);
             }
             h = HashMix(h, (ulong)(uint)PassShare);
@@ -143,11 +149,13 @@ namespace SkiResortMod.Systems
                              (r.OnDefault != 0 ? " (the Options default: pool passes, good at every area on the default plan)" : " (the area's own plan: its passes are good here only)") +
                              "; a later edit applies from the next season");
             }
-            return Compose(r, season, pos, firstMonth, ws, we);
+            return Compose(sign, r, season, pos, firstMonth, ws, we);
         }
 
-        private AreaPrice Compose(in SkiPassPlanRules.Resolved r, int season, double pos, int firstMonth, double ws, double we)
+        private AreaPrice Compose(Entity sign, in SkiPassPlanRules.Resolved r, int season, double pos, int firstMonth, double ws, double we)
         {
+            bool hasLesson = sign != Entity.Null && EntityManager.Exists(sign) && EntityManager.HasComponent<SkiLessonPrice>(sign);
+            SkiLessonPrice lesson = hasLesson ? EntityManager.GetComponentData<SkiLessonPrice>(sign) : default;
             var ap = new AreaPrice
             {
                 R = r,
@@ -161,24 +169,29 @@ namespace SkiResortMod.Systems
                 ValueLeft = SkiPassPlanRules.ValueLeft(pos, ws, we),
                 WindowPos = SkiPassPlanRules.WindowPosition(r.Plan, pos),
                 DestFee = SkiPassRules.DestFee(r.Plan.Early, r.Ticket),
-                LessonPrice = SkiMoneyRules.LessonPrice(LessonMultiplier, r.Ticket),
+                LessonPrice = LessonShare > 0 ? SkiMoneyRules.AreaLessonPrice(lesson.IsOwn, lesson.m_Price, LessonMultiplier, r.Ticket) : 0,
+                LessonDefault = LessonShare > 0 ? SkiMoneyRules.LessonPrice(LessonMultiplier, r.Ticket) : 0,
+                LessonOwn = lesson.IsOwn,
             };
+            ap.LessonDemand = SkiMoneyRules.LessonFactor(ap.LessonPrice, ap.LessonDefault);
             ap.Demand = SkiPassPlanRules.Demand(ap.SalePrice, r.Ticket, ap.ValueLeft);
             return ap;
         }
 
-        internal enum AreaEdit : byte { Ticket = 0, TicketDefault = 1, PassEarly = 2, PassRise = 3, PassMonths = 4, PlanDefault = 5 }
+        internal enum AreaEdit : byte { Ticket = 0, TicketDefault = 1, PassEarly = 2, PassRise = 3, PassMonths = 4, PlanDefault = 5, Lesson = 6, LessonDefault = 7 }
 
         /// <summary>A hub edit of one area's prices (main thread, SkiResortHubUISystem). Locks the season's plan first when its sale has
         /// started (so the edit is the next season's), seeds the own plan from the plan the next season would get, applies the edit
         /// (sanitized), writes the SkiPassPlan and refreshes the area's cache entry. Returns the log text, or null when the sign is gone.
         /// Ticket: <paramref name="value"/> = the price (snapped, SkiMoneyRules.SnapTicketPrice). PassEarly: the early price (ClampPassPrice).
         /// PassRise: the rise % (ClampRisePct). PassMonths: sale mask | rise mask &lt;&lt; 12. TicketDefault / PlanDefault: follow the Options
-        /// default again (the ticket at once, the plan from the season whose sale has not started).</summary>
+        /// default again (the ticket at once, the plan from the season whose sale has not started). Lesson / LessonDefault: EditLesson.</summary>
         internal string EditArea(Entity sign, AreaEdit edit, int value)
         {
             if (!EntityManager.LiveObject(sign))
                 return null;
+            if (edit == AreaEdit.Lesson || edit == AreaEdit.LessonDefault)
+                return EditLesson(sign, edit == AreaEdit.Lesson, value);
             SeasonClock(out int season, out double pos, out int firstMonth, out double ws, out double we);
             bool has = EntityManager.HasComponent<SkiPassPlan>(sign);
             SkiPassPlan c = has ? EntityManager.GetComponentData<SkiPassPlan>(sign) : SkiPassPlan.FollowDefault();
@@ -236,12 +249,32 @@ namespace SkiResortMod.Systems
                 EntityManager.AddComponentData(sign, c);   // structural: once per sign
             SkiPassPlanRules.Resolved now = SkiPassPlanRules.Resolve(true, c.m_Flags, c.m_TicketPrice, c.Own, c.m_LockSeason, c.LockedPlan, season,
                                                                      optTicket, optPass);
-            m_AreaPrices[sign] = Compose(now, season, pos, firstMonth, ws, we);
+            m_AreaPrices[sign] = Compose(sign, now, season, pos, firstMonth, ws, we);
             AreaEditCount++;
             string when = now.Locked != 0 && edit != AreaEdit.Ticket && edit != AreaEdit.TicketDefault
                 ? $"; this season keeps {PlanText(now.Plan)} (its sale started), the edit applies from the next season"
                 : "";
             return $"ski area {SkiLog.Ent(sign)}: {what}{locked}{when}";
+        }
+
+        /// <summary>The area's own lesson price (snapped, SkiMoneyRules.SnapLessonPrice), or back to the Options default. It applies at once.</summary>
+        private string EditLesson(Entity sign, bool own, int value)
+        {
+            AreaPrice was = AreaPriceOf(sign);
+            if (own && was.R.Ticket <= 0)
+                return $"ski area {SkiLog.Ent(sign)}: no lesson price while lift tickets are off";
+            int price = SkiMoneyRules.SnapLessonPrice(value, SkiMoneyRules.LessonPrice(LessonMultiplier, was.R.Ticket));
+            if (EntityManager.HasComponent<SkiLessonPrice>(sign))
+            {
+                SkiLessonPrice c = EntityManager.GetComponentData<SkiLessonPrice>(sign);
+                EntityManager.SetComponentData(sign, own ? c.Own(price) : c.Default());
+            }
+            else if (own)
+                EntityManager.AddComponentData(sign, new SkiLessonPrice(price));   // SPARE-OK: the sign has none yet
+            AreaPrice now = Compose(sign, was.R, was.Season, was.SeasonPos, was.FirstMonth, was.WinterStart, was.WinterEnd);
+            m_AreaPrices[sign] = now;
+            AreaEditCount++;
+            return $"ski area {SkiLog.Ent(sign)}: lesson {was.LessonPrice} -> {now.LessonPrice} ({(own ? "the area's own" : "the Options default")}), demand x{now.LessonDemand.ToString("0.###", CultureInfo.InvariantCulture)}";
         }
 
         /// <summary>"early 400, +15 % in season month(s) 3, on sale in season months 1-4".</summary>

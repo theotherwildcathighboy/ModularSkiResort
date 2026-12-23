@@ -581,9 +581,16 @@ Appended fields and bindings by contract:
   The census lot groups of 10 or more spaces are places too. So are the vanilla hotels, clinics, restrooms and stops of the places scan.
   The map signature now holds the grading scheme and the unit setting. A switch with the map open rebuilds the map. Every path
   writes every field.
-- 119 (art style of the trail map): `TrailMapState` has `panoStyle` after `panoEdited` (`PanoramaStyle`: 0 Classic, 1 Alpine, 2
+- 125 (art style of the trail map): `TrailMapState` has `panoStyle` after `panoEdited` (`PanoramaStyle`: 0 Classic, 1 Alpine, 2
   Watercolor), new trigger `trailMapStyle(int)`. The number is saved per ski area (`SkiMapStyle` on the Welcome Sign). The map's pen now also
   shows for a ski area painted as one mountain, because the style row is there.
+- 124 (lesson demand): `ResortLive` has `lessonDefault` after `areaLesson`: the lesson price without an own one, and demand is judged
+  against it. 0 = no lessons, -1 unknown. Every path writes it.
+- 123 (lesson price of a ski area): `ResortLive` has `areaLesson` and `lessonOwn` after `ticketOwn`. `areaLesson` is what a lesson costs
+  there, in money: 0 = no lessons (tickets off, or the Options share is 0), -1 unknown. `lessonOwn` = the area's own price. New trigger
+  `setAreaLesson(sign, price)`, and `setAreaUseDefault` takes part 3. Every path writes both fields.
+- 120 (Even slope): `DrawRun.evenSlope` after `skiWay`, and the `setDrawRun` key "evenSlope". It is the option `CatTrackGradeConstant`, which the
+  options page hides. The check writes and saves it.
 - 118 (legend of the avalanche areas): new binding `avalancheLegend` (`AvalancheLegendState`): `shown`, `computing` and the three area
   colors `small`, `large`, `veryLarge` as "#rrggbb" from `AvalancheZoneColors`. Always observed, like `busCard`. It changes only when the
   view opens or closes and when the first scan ends. Every path writes every field.
@@ -829,6 +836,10 @@ CatalogKind.Fence). Both enums are append-only. It launches through the generic 
 (the net tool, drawn like a path). ActiveItemIndex reads tool.GetPrefab(), like every non-lift tile. The hub sends no cost or upkeep
 (the prefab has no PlaceableObject cost): line 1 is the name alone. Its tile icon is the prefab's own vanilla
 Media/Game/Icons/Fences path (tools/preflight.ps1 accepts Media/ as well as assetdb://).
+
+The rope line (`ropeLine`, prefab SkiRopeLine) is the second item of kind Fence. Both draw as ONE tile in the Safety family.
+The tile stands for the running fence, else the last one started, else the safety net (`hubRules.fenceTileId`). The dock's Type row
+switches between them. While its prefab is not loaded, C# does not send `ropeLine`: the tile stands for the net alone and has no Type row.
 
 ## Snow shed tiles (r24, no contract change)
 Three tiles `snowShed08` / `snowShed16` / `snowShed24` after `safetyFence` (SkiCatalog item kind Shed = 9, prefabs SkiSnowShed08 /

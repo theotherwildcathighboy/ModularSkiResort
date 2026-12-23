@@ -259,11 +259,12 @@ namespace ResortBatch
             }
             // a look only: which files of the mod know the pace, and that nothing of it is saved
             var may = new System.Collections.Generic.HashSet<string> { "AvalancheCloudRules.cs", "SkiAvalancheCloudSystem.cs", "SkiAvalancheCloudWindSystem.cs",
-                                                                       "SkiHazardSystem.Look.cs", "SkiHazardSystem.Slide.cs", "SkiHazardSystem.Path.cs" };
+                                                                       "SkiHazardSystem.Look.cs", "SkiHazardSystem.Slide.cs", "SkiHazardSystem.Path.cs",
+                                                                       "SkiHazardSystem.MapSlide.cs", "SkiMapSlideSystem.cs" };   // hand the look's pace to a slide outside the ski areas
             foreach (string file in Directory.GetFiles("mod/SkiResortMod", "*.cs", SearchOption.AllDirectories))
             {
                 string code = Code(File.ReadAllText(file)), name = Path.GetFileName(file);
-                if (code.Contains("m_LookPace") || code.Contains("PaceOf()") || code.Contains("SlidePace") || code.Contains("GraphPace") || code.Contains("StoryS("))
+                if (code.Contains("m_LookPace") || code.Contains("PaceOf()") || code.Contains("SlidePace") || code.Contains("GraphPace") || code.Contains("StoryS(") || code.Contains("host.Pace"))
                     Check(may.Contains(name), "AV-C15", name + " reads a slide's pace: closures, damage and debris keep the simulation clock");
                 if (code.Contains("FrontAt("))
                     Check(name == "SkiHazardSystem.Look.cs" || name == "TrailRibbonSystem.Deck.cs", "AV-C15", name + " waits for the slide's front: only the drawn snow on a bridge deck may");
@@ -273,6 +274,8 @@ namespace ResortBatch
                    sys = Code(File.ReadAllText(Path.Combine(SystemsDir, "SkiAvalancheCloudSystem.cs")));
             Check(Count(slide, "m_LookPace") == 2 && slide.Contains("m_LookPace[trail] = PaceOf();") && (Body(slide, "private void Cloud(") ?? "").Contains("m_LookPace[trail]"),
                   "AV-C15", "the slide file uses the pace for more than its note and the cloud");
+            string map = Code(File.ReadAllText(Path.Combine(SystemsDir, "SkiMapSlideSystem.cs"))), run = Body(map, "private void Run(") ?? "Pace";
+            Check(Count(map, "host.Pace") == 2 && Count(map, "live.Pace = host.Pace;") == 2 && Count(map, "Pace") == 7 && !run.Contains("Pace"), "AV-C15", "a map slide uses the pace for more than its look");
             Check(Count(path, "m_LookPace") == 1 && path.Contains("m_LookPace[c.Trail] = PaceOf();"), "AV-C15", "the path file uses the pace for more than its note");
             Check(Count(look, "StoryS(") == 2 && (Body(look, "private static void Stage(") ?? "").Contains("StoryS(frames, pace)") && (Body(look, "internal static bool FrontAt(") ?? "").Contains("StoryS(frames, ") && (Body(look, "private void ResetLook(") ?? "").Contains("m_LookPace.Clear()"),
                   "AV-C15", "the pace is read outside the look's stage, or a load keeps it (a loaded slide shows its final state)");

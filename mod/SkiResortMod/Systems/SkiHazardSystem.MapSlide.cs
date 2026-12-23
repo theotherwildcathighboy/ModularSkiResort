@@ -1,0 +1,148 @@
+// The resort's side of the map's avalanches (IMapSlideHost): the ground that belongs to a ski area, the weather table, and for a slide
+// outside the ski areas the same look, the same debris on roads and tracks and the same way a building collapses as on a trail. A map
+// slide has no trail: its key is an entity value with a negative index, used in this mod's own dictionaries only, never with the game.
+
+using System;
+using System.Collections.Generic;
+using Colossal.Entities;
+using Unity.Collections;
+using Unity.Entities;
+using Unity.Mathematics;
+
+namespace SkiResortMod.Systems
+{
+    public sealed partial class SkiHazardSystem : IMapSlideHost
+    {
+        private const float OwnStretchM = 15f;   // a trail's line in pieces of about this length
+
+        private readonly Dictionary<Entity, SlideLook> m_MapLooks = new Dictionary<Entity, SlideLook>();   // the map slides that are drawn
+        private readonly List<Entity> m_OwnBases = new List<Entity>(), m_OwnTops = new List<Entity>();
+        private readonly List<float4> m_OwnChords = new List<float4>();
+        private HashSet<Entity> m_OnlyEdges;     // a map slide's roads and tracks: the debris scan reads these alone
+
+        private static bool IsMapSlide(Entity key) => key.Index < -1;
+
+        bool IMapSlideHost.TryClimate(out MapSlideClimate c)
+        {
+            c = default;
+            bool ok = m_SkiDays.TryHazardClimate(out c.Precip, out c.Ambient, out c.Hour, out c.BaseH, out c.Lapse, out c.Freezing);
+            c.Year = m_Time.year;
+            c.Revision = m_SkiDays.HazardClimateGeneration;
+            return ok;
+        }
+
+        bool IMapSlideHost.DisastersOn => NaturalDisastersOn;
+
+        void IMapSlideHost.OwnGround(List<OwnStretch> stretches, List<Entity> buildings)
+        {
+            foreach (TrailSystem.Entry e in m_Trails.Trails())
+            {
+                float2[] p = e.Shape.Pos;
+                float half = 0f;
+                foreach (float w in e.Shape.Width)
+                    half = math.max(half, 0.5f * w);
+                for (int from = 0, i = 1; i < p.Length; i++)
+                    if (i == p.Length - 1 || math.distance(p[from], p[i]) >= OwnStretchM)
+                    {
+                        stretches.Add(new OwnStretch { A = p[from], B = p[i], HalfM = half });
+                        from = i;
+                    }
+            }
+            m_Census.CopyLiftChords(m_OwnBases, m_OwnTops, m_OwnChords);
+            foreach (float4 c in m_OwnChords)
+                stretches.Add(new OwnStretch { A = c.xy, B = c.zw });
+            foreach (HashSet<Entity> set in new[]
+                     {
+                         m_PrefabCatalog.StationPrefabSet, m_PrefabCatalog.SignPrefabSet, m_PrefabCatalog.LodgePrefabSet, m_PrefabCatalog.PatrolPrefabSet,
+                         m_PrefabCatalog.SchoolPrefabSet, m_PrefabCatalog.DepotPrefabSet, m_PrefabCatalog.OperationsPrefabSet,
+                     })
+                buildings.AddRange(set);
+            using (NativeArray<Entity> merged = m_MergedQuery.ToEntityArray(Allocator.Temp))
+                foreach (Entity e in merged)
+                    buildings.Add(e);   // the building itself: its prefab stands elsewhere in the city too
+        }
+
+        float IMapSlideHost.Integrity(Entity prefab) => IntegrityOf(prefab);
+
+        string IMapSlideHost.NameOf(Entity building, Entity prefab) => BuildingName(building, prefab);
+
+        bool IMapSlideHost.Busy(Entity building) => m_Riders.RidersAt(building) > 0 || EntityManager.HasComponent<SkiMergedLodge>(building);
+
+        bool IMapSlideHost.Destroy(Entity building, Entity prefab, Entity key) => DestroyBuilding(new PathBuilding { Entity = building, Prefab = prefab }, key);
+
+        float IMapSlideHost.Pace => PaceOf();
+
+        void IMapSlideHost.Show(in MapSlideView v, bool cloud)
+        {
+            float2[] path = SlidePathRules.Cut(v.Walk, v.LengthM);
+            SkiTrailSlide s = RecordOf(v);
+            SlideLook look = LookOf(path, s, AvalancheLookRules.SlideNatural);
+            look.Over = Array.Empty<TrailShape>();
+            m_MapLooks[v.Key] = look;
+            m_Ribbons.LayMapSlide(v.Key, look, v.StartFrame, v.Pace, v.UntilFrame);
+            if (!cloud)
+                return;
+            try
+            {
+                SkiAvalancheCloudSystem.Current?.Request(v.Key, NameOf(v.Key), CloudPath(m_Trails.HeightFunc(waitForPending: false), v.Walk, v.LengthM), s, v.Pace);
+            }
+            catch (Exception ex)
+            {
+                Mod.Log.Warn("Hazard [cloud] \"" + NameOf(v.Key) + "\": no cloud (" + ex.GetType().Name + ": " + ex.Message + ")");
+            }
+        }
+
+        void IMapSlideHost.Hide(Entity key)
+        {
+            m_MapLooks.Remove(key);
+            m_Ribbons.DropMapSlide(key);
+        }
+
+        /// <summary>The stage of a map slide's look now and its pile's share, as Stage and the cleanup do it for a trail.</summary>
+        internal static void StageMapSlide(ref SlideLook look, uint start, float pace, int until, uint now, out float pile)
+        {
+            bool moving = false;
+            pile = AvalancheLookRules.Sink(HoursLeft(until, now), AvalancheLookRules.SinkHours(look.Kind, false, look.SizeClass));
+            Stage(ref look, ref pile, ref moving, start, now, pace);
+        }
+
+        private static SkiTrailSlide RecordOf(in MapSlideView v) => SkiTrailSlide.New(v.Size, v.Release, v.LengthM, v.HalfM);   // SPARE-OK: in memory only
+
+        void IMapSlideHost.LayDebris(in MapSlideView v, double hours, List<Entity> edges)
+        {
+            if (edges.Count == 0 || m_Disabled || !m_Armed)
+                return;
+            float2[] path = SlidePathRules.Cut(v.Walk, v.LengthM);
+            var m = new TrailMemo
+            {
+                Path = path, Runout = SlidePathRules.Runout(path), HalfWidthM = v.HalfM + AvalancheSizeRules.MarginM(v.Size), Slide = RecordOf(v), Anchor = 1f,
+                Gate = AreaNear(path[path.Length - 1]),
+            };
+            m_OnlyEdges = new HashSet<Entity>(edges);
+            try
+            {
+                RoadDebrisFor(v.Key, m, hours, m_Simulation.frameIndex);
+            }
+            finally
+            {
+                m_OnlyEdges = null;
+            }
+        }
+
+        /// <summary>The ski area whose nearest trail top lies within NewsReachM: the debris on a road shows there in Today and as a chirp.</summary>
+        private Entity AreaNear(float2 p)
+        {
+            Entity gate = Entity.Null;
+            float near = MapSlideRules.NewsReachM;
+            foreach (TrailMemo m in m_Memo.Values)
+            {
+                float d = math.distance(m.Top, p);
+                if (m.Gate == Entity.Null || d >= near)
+                    continue;
+                near = d;
+                gate = m.Gate;
+            }
+            return gate;
+        }
+    }
+}

@@ -30,6 +30,7 @@ import { Divider, InfoLine, LocText, Num, PagePart, SignedNum, StableWidth, SubL
 import type { NumberSamples } from "./parts";
 import { currentResort, resortEntries, runsOf } from "./resortData";
 import { Fold } from "./fit";
+import { LessonPrice } from "./LessonPrice";
 import { Slider } from "./Slider";
 import styles from "./hub.module.scss";
 
@@ -644,6 +645,7 @@ function SignMoney({ row, l, city, build, feats, problems, samples, t }: {
 }): JSX.Element {
   const month = monthName(city.month, t);
   const waiting = convertWaiting(useValue(convert$));   // why the resort closed the school (hubRules.closedWhy)
+  const school = schoolState(l, problems, row.sign, schoolBuiltOf(build));
   return (
     <>
       {/* the view's named parts (PagePart, the pager's forward button) */}
@@ -656,8 +658,13 @@ function SignMoney({ row, l, city, build, feats, problems, samples, t }: {
       <PriceLine sign={row.sign} own={!!l && l.ticketOwn} price={hubPrice(city) < 0 ? -1 : areaTicketOf(l, city)}
         tolerance={l ? l.priceTolerance : -1} passPrice={l && l.passEarly > 0 ? l.passEarly : city.passPrice} passShare={city.passShare} mode={priceLineMode(row, l)} t={t} />
       <PassLine sign={row.sign} city={city} l={l} t={t} />
+      {l && school !== "none" && school !== "unknown" && (
+        <LessonPrice sign={row.sign} own={l.lessonOwn} price={l.areaLesson} normal={l.lessonDefault} t={t}>
+          <UseDefault label={t(HUB_LOC.moneyUseDefaultLesson)} live={l.lessonOwn} onSelect={() => hubTriggers.setAreaUseDefault(row.sign, 3)} />
+        </LessonPrice>
+      )}
       <LodgeSpendRow l={l} city={city} samples={samples} t={t} />
-      <LessonRow l={l} city={city} school={schoolState(l, problems, row.sign, schoolBuiltOf(build))} why={closedWhy(l, waiting)} samples={samples} t={t} />
+      <LessonRow l={l} city={city} school={school} why={closedWhy(l, waiting)} samples={samples} t={t} />
       <PassesMonthRow l={l} city={city} samples={samples} t={t} />
       </Fold>
       <PagePart name={t(HUB_LOC.pageMoneyCosts)} />

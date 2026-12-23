@@ -47,6 +47,7 @@ SkiMergeSystem.cs Charge 2 | the merge charge interval: one PlayerMoney read and
 SkiMergeSystem.cs GuardSerials 2 | the merge charge interval: the merged list and a handful of merged buildings
 SkiMergeSystem.cs LowerTierIfShrunk 2 | the merge charge interval: only a merged lot that shrank
 SkiLiftTicketSystem.Prices.cs EditArea 2 | a player price edit in the hub
+SkiLiftTicketSystem.Prices.cs EditLesson 2 | a player lesson price edit in the hub
 SkiOperationsSystem.Money.cs ChangeUnits 6 | a player buys or sells a groomer or a pump (one click): one money read and write, one building
 SkiOperationsSystem.Money.cs MoveSnow 2 | a player moves a trail in the snowmaking order (one click): the gun trails of one ski area
 SkiOperationsSystem.Money.cs CloseGraceNotice 1 | the player closes the notice, once per city
@@ -65,7 +66,7 @@ SkiHazardSystem.Roads.cs TunnelEdge 2 | an avalanche over a road: one edge test
 SkiHazardSystem.Roads.cs RoadTick 3 | only while a slide's road debris is listed (empty list: no read)
 SkiHazardSystem.Tracks.cs SlowTrackLanes 4 | an avalanche over a track: the edge's track lanes
 SkiHazardSystem.Tracks.cs CompositionSpeed 3 | an avalanche over a track: one composition read
-SkiHazardSystem.Tracks.cs TrackDebrisFor 5 | an avalanche: the track and path edges in its corridor (entity lists, Curve copies, Composition)
+SkiHazardSystem.Tracks.cs TrackDebrisFor 1 | an avalanche: the track and path edges in its corridor (Composition)
 SkiHazardSystem.Tracks.cs TrackTick 2 | only while a slide's track debris is listed (empty list: no read)
 SkiAvalancheCloudSystem.cs Spawn 3 | an avalanche: spawns its cloud effect
 SkiAvalancheCloudSystem.cs End 1 | the end of an avalanche cloud
@@ -90,7 +91,15 @@ SkiRunOwnershipSystem.cs Orphan 1 | a run that lost its sign (a player edit): on
 SkiRunOwnershipSystem.cs Charge 2 | a run's first binding (a player edit): one PlayerMoney read and write
 SkiRunOwnershipSystem.cs Sweep 1 | a run's first binding (a player draws a run): the binding added before the charge
 TrailSnowSystem.cs WriteThrough 1 | a trail's first snow write (a new trail): its SkiTrailSnow buffer added once
-SkiHazardSystem.Roads.cs RoadDebrisFor 2 | an avalanche: the road edges in its corridor (the entity list, a Curve copy)
+SkiHazardSystem.Roads.cs EdgesIn 2 | an avalanche: the road, track or path edges in its corridor (the entity list, a Curve copy)
+SkiMapSlideSystem.cs StepRows 1 | only while a map slide runs: this system's own buffer again after an event entity
+SkiMapSlideSystem.cs Hit 3 | a map slide hits a building: the city's damage modifier, one Damage event entity
+SkiMapSlideSystem.cs AddRow 1 | a map slide is due (a few per game year): its row on the city
+SkiMapSlideSystem.cs RemoveRow 1 | a map slide's debris is gone: the row buffer goes with its last row
+SkiMapSlideSystem.cs DropAll 1 | the option goes off: the row buffer goes
+SkiMapSlideSystem.Warning.cs WarningFrames 1 | a map slide is due: the city's warning time
+SkiMapSlideSystem.Warning.cs Warn 7 | a map slide is due in a city with early warning: the siren and one Endanger event entity per building
+SkiMapSlideSystem.Warning.cs EndWarning 1 | a map slide is down: the warning's Duration leaves the city
 SkiHazardSystem.Roads.cs StreetOf 1 | an avalanche or a cleared road: one Aggregated read per hit edge
 SkiHazardSystem.Roads.cs RoadEdgeOf 1 | debris on a road or a cleared road: Building.m_RoadEdge of each sign and base station
 SkiMergeSystem.cs UnmergeAll 1 | a player action (Delete all): the merged list

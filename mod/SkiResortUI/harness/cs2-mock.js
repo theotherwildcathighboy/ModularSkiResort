@@ -140,7 +140,7 @@
     setRunGroomed: (run, on) => set("runs", (get("runs") || []).map((r) => (r.entity && run && r.entity.index === run.index && r.kind !== 4
       ? Object.assign({}, r, { kind: on ? 0 : 3, gunSpacingM: on ? 0 : -1, lightSpacingM: on ? 0 : -1, paidSteps: on ? (r.paidSteps | 4) : r.paidSteps }) : r))),
     // contract 70 (1.1 T6): the Trail tile's option rows, each 0 / 1
-    setDrawRun: (k, v) => { const g = get("drawRun"); if (g && (k === "create" || k === "cancel")) set("drawRun", Object.assign({}, g, { pending: false, pendingBlock: "" })); else if (g && k === "parkPick") set("drawRun", Object.assign({}, g, { parkPick: v })); else if (g && k === "catTrack") set("drawRun", Object.assign({}, g, { catTrack: !!v, bowl: false, park: false, parkPicking: false })); else if (g && k === "bowl") set("drawRun", Object.assign({}, g, { bowl: !!v, catTrack: v ? false : g.catTrack })); else if (g && ["groomed", "guns", "lights", "skiWay", "trackGuns", "snap"].includes(k)) set("drawRun", Object.assign({}, g, { [k]: !!v })); },
+    setDrawRun: (k, v) => { const g = get("drawRun"); if (g && (k === "create" || k === "cancel")) set("drawRun", Object.assign({}, g, { pending: false, pendingBlock: "" })); else if (g && k === "parkPick") set("drawRun", Object.assign({}, g, { parkPick: v })); else if (g && k === "catTrack") set("drawRun", Object.assign({}, g, { catTrack: !!v, bowl: false, park: false, parkPicking: false })); else if (g && k === "bowl") set("drawRun", Object.assign({}, g, { bowl: !!v, catTrack: v ? false : g.catTrack })); else if (g && ["groomed", "guns", "lights", "skiWay", "evenSlope", "trackGuns", "snap"].includes(k)) set("drawRun", Object.assign({}, g, { [k]: !!v })); },
     // contract 70: a trail's features On / Off (the spacing in use is C#'s; the mock shows 90 m), delete, edit (the tool toggles), the map
     setTrailGuns: (run, on) => set("runs", (get("runs") || []).map((r) => (r.entity && run && r.entity.index === run.index ? Object.assign({}, r, { gunSpacingM: on ? 90 : 0 }) : r))),
     setTrailSigns: (run, on) => set("runs", (get("runs") || []).map((r) => (r.entity && run && r.entity.index === run.index ? Object.assign({}, r, { signsOff: !on }) : r))),
@@ -190,13 +190,20 @@
     setTicketPrice: (price) => { const c = get("city"); if (c) set("city", Object.assign({}, c, { ticketPrice: Math.min(200, Math.max(0, Math.round(price / 5) * 5)) })); },
     // contract 62 (T284): the area's own prices on its live row (C# sanitizes the plan; the mock keeps the run unbroken roughly). A locked
     // season keeps its plan in force; the next plan takes the edit.
-    setAreaTicket: (sign, price) => editLive(sign, () => ({ areaTicket: Math.min(200, Math.max(0, Math.round(price / 5) * 5)), ticketOwn: true })),
+    setAreaTicket: (sign, price) => editLive(sign, (l) => {
+      const areaTicket = Math.min(200, Math.max(0, Math.round(price / 5) * 5));
+      return { areaTicket, ticketOwn: true, lessonDefault: Math.round(1.5 * areaTicket),
+        areaLesson: l.lessonOwn && areaTicket > 0 ? Math.min(2 * Math.round(1.5 * areaTicket), l.areaLesson || 5) : Math.round(1.5 * areaTicket) };
+    }),
+    // the lesson price: its own, or 1.5 tickets (C# SkiMoneyRules.AreaLessonPrice)
+    setAreaLesson: (sign, n) => editLive(sign, (l) => ({ areaLesson: Math.min(Math.floor(2 * l.lessonDefault / 5) * 5, Math.max(5, Math.round(n / 5) * 5)), lessonOwn: true })),
     setAreaPassEarly: (sign, n) => editLive(sign, (l) => nextPlan(l, { passNextEarly: Math.min(2000, Math.max(20, Math.round(n / 20) * 20)) })),
     setAreaPassRise: (sign, n) => editLive(sign, (l) => nextPlan(l, { passNextRisePct: Math.min(50, Math.max(0, Math.round(n / 5) * 5)) })),
     setAreaPassMonths: (sign, v) => editLive(sign, (l) => nextPlan(l, { passNextSaleMask: v & 0xfff, passNextRiseMask: (v >> 12) & 0xfff })),
     setAreaUseDefault: (sign, part) => editLive(sign, (l) => {
       const c = get("city") || {};
       if (part === 1) return { ticketOwn: false, areaTicket: c.ticketPrice };
+      if (part === 3) return { lessonOwn: false, areaLesson: l.lessonDefault };
       return nextPlan(l, { passNextEarly: c.passPrice, passNextRisePct: 15, passNextSaleMask: 0x1e, passNextRiseMask: 0x8 }, false);
     }),
     launch: (id) => {

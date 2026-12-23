@@ -435,7 +435,7 @@ export const HUB_LOC = {
   runPropsFeePaid: ["SkiResort.Hub.RUN_PROPS_TIP[FeePaid]", "Fee paid: on again costs nothing."],
   // the destination pass and pass sale tooltip lines
   moneyDestTipFee: ["SkiResort.Hub.MONEY_DEST_TIP[Fee]", "Tourists on a destination pass pay a quarter of the season pass price a day instead of the lift ticket, never more than the ticket."],
-  moneyDestTipShare: ["SkiResort.Hub.MONEY_DEST_TIP[Share]", "Fewer tourists hold one while the pass or its day fee is dear. The Options pass share sets both kinds of pass."],
+  moneyDestTipShare: ["SkiResort.Hub.MONEY_DEST_TIP[Share]", "Fewer tourists hold one while the pass or its day fee is dear. The pass share is in the advanced Options."],
   moneyDestTipRaise: ["SkiResort.Hub.MONEY_DEST_TIP[Raise]", "To raise destination fees, raise the pass price."],
   moneyDestTipFull: ["SkiResort.Hub.MONEY_DEST_TIP[Full]", "Destination guests pay the full lift ticket."],
   moneySaleTipNow: ["SkiResort.Hub.MONEY_SALE_TIP[Now]", "How many buyers are put off is judged at the current price."],
@@ -475,6 +475,13 @@ export const HUB_LOC = {
   moneyPriceTipDefault: ["SkiResort.Hub.MONEY_PRICE_TIP[Default]", "This area uses the default ticket price from the Options."],
   moneyUseDefaultTicket: ["SkiResort.Hub.MONEY_USE_DEFAULT[Ticket]", "Use the default ticket price"],
   moneyUseDefaultPass: ["SkiResort.Hub.MONEY_USE_DEFAULT[Pass]", "Use the default pass plan"],
+  // the area's lesson price (LessonPrice.tsx)
+  moneyUseDefaultLesson: ["SkiResort.Hub.MONEY_USE_DEFAULT[Lesson]", "Use the default lesson price"],
+  moneyLessonLineOff: ["SkiResort.Hub.MONEY_LESSON_LINE[Off]", "Lessons off"],
+  moneyLessonMore: ["SkiResort.Hub.MONEY_LESSON_LINE[More]", "more buyers than usual"],
+  moneyLessonTipOwn: ["SkiResort.Hub.MONEY_LESSON_TIP[Own]", "This area has its own lesson price."],
+  moneyLessonTipDefault: ["SkiResort.Hub.MONEY_LESSON_TIP[Default]", "The default lesson price follows the lift ticket price."],
+  moneyLessonTipOff: ["SkiResort.Hub.MONEY_LESSON_TIP[Off]", "Lessons need lift tickets, and a lesson share above 0 (advanced Options)."],
   moneyPassTipSeason: ["SkiResort.Hub.MONEY_PASS_TIP[Season]", "Changes apply from the next season."],
   moneyPassTipPool: ["SkiResort.Hub.MONEY_PASS_TIP[Pool]", "Passes of areas on the default plan are good at every such area."],
   moneyPassTipOwnPlan: ["SkiResort.Hub.MONEY_PASS_TIP[OwnPlan]", "This area's passes are good only here."],
@@ -579,7 +586,7 @@ export const HUB_LOC = {
   seatsTipNoArrivals: ["SkiResort.Hub.SEATS_TIP[NoArrivals]", "Guests arrive only at road lodges and bus depots. Skiers come here for lunch from the lift stations nearby."],
   /* the same lodge with the lunch break off in Options, and the header tip's line for that switch */
   seatsTipNoArrivalsOff: ["SkiResort.Hub.SEATS_TIP[NoArrivalsOff]", "Guests arrive only at road lodges and bus depots, so no skier sits here while the lunch break is off."],
-  seatsTipLunchOff: ["SkiResort.Hub.SEATS_TIP[LunchOff]", "The lunch break is off in Options."],
+  seatsTipLunchOff: ["SkiResort.Hub.SEATS_TIP[LunchOff]", "The lunch break is off in the advanced Options."],
   /* the header tip's extra line while no trail is open */
   seatsTipSummer: ["SkiResort.Hub.SEATS_TIP[Summer]", "No skiers while no trail is open. Visitors from town still come."],
   guestsNoteNeverSki: ["SkiResort.Hub.GUESTS_NOTE[NeverSki]", "Includes visitors who never ski"],
@@ -649,7 +656,7 @@ export const HUB_LOC = {
   moneyRowBuildings: ["SkiResort.Hub.MONEY_ROW[Buildings]", "Building upkeep"],
   moneyRowWages: ["SkiResort.Hub.MONEY_ROW[Wages]", "Staff wages"],
   /* the Staff wages tooltip's last line (OffSeasonRules, the Options setting Half staff with no open trail, default on) */
-  moneyTipOffSeason: ["SkiResort.Hub.MONEY_TIP[OffSeason]", "After half a day with no open trail, lodges and the school keep half their staff (Options). Off-season lifts need none, except a running tram."],
+  moneyTipOffSeason: ["SkiResort.Hub.MONEY_TIP[OffSeason]", "After half a day with no open trail, lodges and the school keep half their staff (advanced Options). Off-season lifts need none, except running trams."],
   moneyNet: ["SkiResort.Hub.MONEY_NET", "Net so far"],
   moneyTipNet: ["SkiResort.Hub.MONEY_TIP[Net]", "Income minus all costs: the rows above add up to it."],
   sectionAlso: ["SkiResort.Hub.SECTION[Also]", "Other figures"],
@@ -660,14 +667,14 @@ export const HUB_LOC = {
   // the lodge-spend income row (drawn only while lodgeSpendMonth > 0, hubRules.lodgeSpendShown)
   moneyRowLodgeSpend: ["SkiResort.Hub.MONEY_ROW[LodgeSpend]", "Lodge spend"],
   moneyRowPassesMonth: ["SkiResort.Hub.MONEY_ROW[PassesMonth]", "Passes"],
-  moneyTipLodgeSpend: ["SkiResort.Hub.MONEY_TIP[LodgeSpend]", "What paying ski guests spend at the lodges. Per guest: Options."],
+  moneyTipLodgeSpend: ["SkiResort.Hub.MONEY_TIP[LodgeSpend]", "What ski guests spend at the lodges. Per guest: advanced Options."],
   // rows drawn while passes are on or used (hubRules.passesShown)
-  moneyTipPasses: ["SkiResort.Hub.MONEY_TIP[Passes]", "Sold before the winter. Holders ski free all season and come more often. Share and price: Options."],
+  moneyTipPasses: ["SkiResort.Hub.MONEY_TIP[Passes]", "Sold before the winter. Holders ski free all season and come more often. Share: advanced Options."],
   moneyTipPassHolders: ["SkiResort.Hub.MONEY_TIP[PassHolders]", "Visits by guests on a pass, not passes sold. A season pass pays nothing now, a destination pass pays its day fee."],
   guestsRowPassHolders: ["SkiResort.Hub.GUESTS_ROW[PassHolders]", "On a pass"],
   guestsTipPassHolders: ["SkiResort.Hub.GUESTS_TIP[PassHolders]", "Residents on a season pass and tourists on a destination pass."],
   // lessons, the pre-season sale, the city-income estimate (shown under Tourism Overhaul too)
-  moneyTipLessons: ["SkiResort.Hub.MONEY_TIP[Lessons]", "One lesson per guest. Share and price: Options."],
+  moneyTipLessons: ["SkiResort.Hub.MONEY_TIP[Lessons]", "One lesson per guest. Share: advanced Options."],
   moneyTipPassesPre: ["SkiResort.Hub.MONEY_TIP[PassesPre]", "One sale before the season opens. Counts in the net of the sale month."],
   moneyRowCityIncome: ["SkiResort.Hub.MONEY_ROW[CityIncome]", "Tourist spending drawn"],
   guestsRowLessons: ["SkiResort.Hub.GUESTS_ROW[Lessons]", "Lessons"],
@@ -803,7 +810,9 @@ export const HUB_LOC = {
   quickStepTipTrees: ["SkiResort.Hub.QUICK_STEP_TIP[Trees]", "A lift line clears the trees in its path when it builds. Trees planted after it grow back into the line."],
   quickStepTipLifts: ["SkiResort.Hub.QUICK_STEP_TIP[Lifts]", "Lifts that need a hand fit open in the lift tool after the others. The planner opens again when the lifts are done."],
   catTrackSkiWay: ["SkiResort.Hub.CAT_TRACK_SKI_WAY", "Dig only (steep slopes)"],
-  catTrackSkiWayTip: ["SkiResort.Hub.CAT_TRACK_SKI_WAY_TIP", "Cuts the track into the uphill side and never fills, so no dirt spills downhill."],
+  catTrackSkiWayTip: ["SkiResort.Hub.CAT_TRACK_SKI_WAY_TIP", "Cuts into the uphill side and never fills, so no dirt spills downhill."],
+  catTrackEvenSlope: ["SkiResort.Hub.CAT_TRACK_EVEN_SLOPE", "Even slope"],
+  catTrackEvenSlopeTip: ["SkiResort.Hub.CAT_TRACK_EVEN_SLOPE_TIP", "The track has one slope from end to end. Off: it follows the ground."],
   /* the Runs tab's Slope colors chip; the tip follows the run grading */
   slopeOverlay: ["SkiResort.Hub.SLOPE_OVERLAY", "Slope colors"],
   quickUnavailable: ["SkiResort.Hub.QUICK_UNAVAILABLE", "The Resort Planner is not available right now."],
@@ -896,7 +905,7 @@ export const HUB_LOC = {
   dockMode: ["SkiResort.Hub.DOCK[Mode]", "Mode"],
   dockPark: ["SkiResort.Hub.DOCK[Park]", "Park"],
   dockCatTrack: ["SkiResort.Hub.DOCK[CatTrack]", "Cat track"],
-  dockCatTrackTip: ["SkiResort.Hub.DOCK[CatTrackTip]", "A track cut and filled to a gentle slope when it is created. One width for every piece. Counts as a quarter trail."],
+  dockCatTrackTip: ["SkiResort.Hub.DOCK[CatTrackTip]", "A track cut and filled to a gentle slope. Counts as a quarter trail."],
   dockStep: ["SkiResort.Hub.DOCK[Step]", "Step"],
   dockTowers: ["SkiResort.Hub.DOCK[Towers]", "Towers"],
   dockWidth: ["SkiResort.Hub.DOCK[Width]", "Width"],
@@ -910,8 +919,8 @@ export const HUB_LOC = {
   dockWater: ["SkiResort.Hub.DOCK[Water]", "Water"],
   dockGarbage: ["SkiResort.Hub.DOCK[Garbage]", "Garbage"],
   dockSnapping: ["SkiResort.Hub.DOCK[Snapping]", "Snapping"],
-  dockSnappingTip: ["SkiResort.Hub.DOCK[SnappingTip]", "Trail ends meet lift stations and nearby trails. Off: only your new strokes join each other."],
-  dockSigns: ["SkiResort.Hub.DOCK[SignsTip]", "A new trail gets its own trail signs at its junctions."],
+  dockSnappingTip: ["SkiResort.Hub.DOCK[SnappingTip]", "Trail ends meet lift stations and nearby trails. Off: new strokes join only each other."],
+  dockSigns: ["SkiResort.Hub.DOCK[SignsTip]", "A new trail gets signs at its junctions."],
   dockDifficulty: ["SkiResort.Hub.DOCK[Difficulty]", "Difficulty"],   // the Signs dock's rows
   dockHazard: ["SkiResort.Hub.DOCK[Hazard]", "Hazard"],
   dockParkTip: ["SkiResort.Hub.DOCK[ParkTip]", "Terrain park features go on one groomed trail."],
@@ -1188,7 +1197,7 @@ export const HUB_LOC = {
   staffCardNote: ["SkiResort.Hub.STAFF_CARD[Note]", "The lifts, the patrol and the buildings without a road have their jobs at this lodge."],
   /* the legend of the avalanche areas beside the game's Disaster Control panel (the option's words) */
   avaLegendTitle: ["SkiResort.Hub.AVALANCHE_LEGEND[Title]", "Avalanche danger"],
-  avaLegendAreas: ["SkiResort.Hub.AVALANCHE_LEGEND[Areas]", "Slopes where an avalanche can reach a building, a road or a track."],
+  avaLegendAreas: ["SkiResort.Hub.AVALANCHE_LEGEND[Areas]", "Slopes where an avalanche can reach a building, a road or a track. It can destroy buildings of every kind, and people can die. Ski areas are not shown."],
   avaLegendLargest: ["SkiResort.Hub.AVALANCHE_LEGEND[Largest]", "The largest avalanche that can arrive there"],
   avaLegendSmall: ["SkiResort.Hub.AVALANCHE_LEGEND[Small]", "Small"],
   avaLegendLarge: ["SkiResort.Hub.AVALANCHE_LEGEND[Large]", "Large"],
@@ -1500,6 +1509,9 @@ export const HUB_FMT = {
   moneyPriceLineOffSeason: ["SkiResort.Hub.MONEY_PRICE_LINE[OffSeason]", "Ticket {PRICE} · off-season"],
   /* the open season with no open trail and no tram running */
   moneyPriceLineSnow: ["SkiResort.Hub.MONEY_PRICE_LINE[Snow]", "Ticket {PRICE} · waiting for snow"],
+  /* the lesson slider's line ({WORD} = BUYERS_WORD, or MONEY_LESSON_LINE[More] below the default price) and its example ({FULL} = the default price) */
+  moneyLessonLine: ["SkiResort.Hub.MONEY_LESSON_LINE", "Ski lesson {PRICE} · {WORD}"],
+  moneyLessonTipExample: ["SkiResort.Hub.MONEY_LESSON_TIP[Example]", "At {PRICE}, about {PCT} fewer guests take a lesson than at {FULL}."],
   /* the slider's line ({PRICE} = the early price, the slider's) and, while the sale months are not known, the same with the Demand word */
   moneyPassLine: ["SkiResort.Hub.MONEY_PASS_LINE", "Season pass, early price {PRICE}"],
   /* the Net's pass row with its count: {N} = ResortLive.passesSoldMonth (Integer). The plain row above while the count is unknown. */
@@ -1941,6 +1953,7 @@ export const NEXT_LINE1: Readonly<Record<Exclude<NextVariant, "lodge">, LocEntry
 export const ASSET_NAME: Readonly<Partial<Record<BuildItemId, LocEntry>>> = {
   sign: ["Assets.NAME[SkiResortGate]", "Ski Area Welcome Sign"],
   safetyFence: ["Assets.NAME[SkiSafetyFence]", "Safety Net Fence"],
+  ropeLine: ["Assets.NAME[SkiRopeLine]", "Rope Line"],
   snowShed08: ["Assets.NAME[SkiSnowShed08]", "Snow Shed: Path or Track (8 m)"],
   snowShed16: ["Assets.NAME[SkiSnowShed16]", "Snow Shed: Small Road (16 m)"],
   snowShed24: ["Assets.NAME[SkiSnowShed24]", "Snow Shed: Medium Road (24 m)"],
@@ -2056,7 +2069,9 @@ export const BUILD_LABEL: Readonly<Record<string, LocEntry>> = {
   base: ["SkiResort.Hub.BUILD_LABEL[Base]", "Base"],
   top: ["SkiResort.Hub.BUILD_LABEL[Top]", "Top"],
   line: ["SkiResort.Hub.BUILD_LABEL[Line]", "Lift line"],
-  fence: ["SkiResort.Hub.BUILD_LABEL[Fence]", "Fence"],
+  fence: ["SkiResort.Hub.BUILD_LABEL[Fence]", "Fence"],   // the Safety family's ONE fence tile
+  safetyFence: ["SkiResort.Hub.BUILD_LABEL[SafetyNet]", "Safety net"],   // the dock's Type chips of the fence
+  ropeLine: ["SkiResort.Hub.BUILD_LABEL[RopeLine]", "Rope line"],
   lodge: ["SkiResort.Hub.BUILD_LABEL[Lodge]", "Lodge"],
   depot: ["SkiResort.Hub.BUILD_LABEL[Depot]", "Bus depot"],
   school: ["SkiResort.Hub.BUILD_LABEL[School]", "School"],
@@ -2154,7 +2169,7 @@ export const SENT_KEYS: readonly LocEntry[] = [
   ["SkiResort.Hub.GLADE_REASON[NoRuns]", "The ski trail assets were not found: is the asset pack installed?"],
   ["SkiResort.Hub.GLADE_REASON[NoSpecies]", "No tree species to plant were found."],
   // the Quick runs tool: quickRuns.reason / status / warnings / notice
-  ["SkiResort.Hub.QUICK_REASON[Off]", "Resort Planner is off. Its switch is in Options > Modular Ski Resort > Trails."],
+  ["SkiResort.Hub.QUICK_REASON[Off]", "Resort Planner is off. Its switch is in Options > Modular Ski Resort > Building."],
   ["SkiResort.Hub.QUICK_REASON[NotArmed]", "Available once a city is loaded."],
   ["SkiResort.Hub.QUICK_REASON[Disabled]", "The Resort Planner hit an error and is off until the next load. Details are in the mod log."],
   ["SkiResort.Tooltip.QUICK_STATUS[BadInput]", "The region could not be read. Draw it again."],

@@ -692,6 +692,22 @@ namespace SkiResortMod.Systems
             }
         }
 
+        /// <summary>The lift stations' solid ground (StationGroundRules), from the census. Empty when it is not armed.</summary>
+        internal void LiftStationGrounds(List<StationGround> into)
+        {
+            into.Clear();
+            if (m_LiftCensus == null)
+                m_LiftCensus = World.GetExistingSystemManaged<LiftCensusSystem>();
+            if (m_LiftCensus == null || !m_LiftCensus.IsArmed)
+                return;
+            for (int i = 0; i < m_LiftCensus.StationCount; i++)
+            {
+                LiftCensus.Station st = m_LiftCensus.StationAt(i);
+                if (math.all(math.isfinite(st.Position)))
+                    into.Add(StationGroundRules.Of(st.Type == LiftCensus.NoType ? -1 : st.Type, st.IsBase, st.Position.xz, st.Position.y, st.Axis));
+            }
+        }
+
         /// <summary>The area rater on the trail's outline ring (RunSourceRules.TrailRing at today's terrain): the catalog's and the hub's
         /// band. About a frame for a long trail. False without terrain heights or when the rater refuses.</summary>
         internal bool RateRing(TrailShape shape, out SlopeBand band, out float ratingGrade) =>

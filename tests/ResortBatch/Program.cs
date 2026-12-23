@@ -96,6 +96,7 @@ namespace ResortBatch
             ErrorLatchTests.Run(Check);   // ErrorLatch: one "!!!" line per load, the free per-load reset, the line text (EL-*)
             LogLineTests.Run(Check);  // SkiLogLine: zero clauses out, entity-id compare key, lift names wait, main menu fold, no paused repeat (LL-1..LL-9)
             HazardTests.Run(Check);   // 1.1 T354a: mountain hazards (AV, CV, HZ-OFF, DB, DB-SRC)
+            SettingsPageTests.Run(Check);   // the options page: rows, texts, a stored 1.1.3 file, the reset (OP-1..OP-5)
             RushTests.Run(Check);     // 1.1 T354d: powder-day rush (RU-1..5, RU-OFF, RU-SRC)
             MorningTests.Run(Check);  // r53: the morning tilt (TL-1..4, TL-OFF, TL-SRC) and the trip measure (TR-1..3, TR-SRC)
             OutingTests.Run(Check);   // r69: sightseeing tourists ski (OT-1..9, OT-SRC)
@@ -103,6 +104,7 @@ namespace ResortBatch
             foreach (string line in OutingStartTests.Report)
                 Console.WriteLine("OUTING  " + line);
             HazardStormTests.Run(Check);   // 1.1 T354e: storm holds (AV-W)
+            PatrolSeasonTests.Run(Check);   // the ski patrol closed off-season opens for the first control (PC)
             HazardSlideTests.Run(Check);   // 1.1 T354b: avalanche slides, the storm normalization, the destroy order (AV-S)
             HazardCloudTests.Run(Check);   // 1.1 T357: the avalanche powder cloud (AV-C)
             AvalancheSlabTests.Run(Check);   // a slide reads as a slide: proportions, one path (AV-L)

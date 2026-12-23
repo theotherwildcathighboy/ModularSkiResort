@@ -55,6 +55,8 @@ namespace SkiResortMod.Systems
                     ComponentType.ReadOnly<SkiTrailSlide>(),
                     ComponentType.ReadOnly<SkiSnowOrder>(),
                     ComponentType.ReadOnly<SkiNoticesClosed>(),
+                    ComponentType.ReadOnly<SkiMapSlide>(),
+                    ComponentType.ReadOnly<SkiLessonPrice>(),
                     ComponentType.ReadOnly<SkiMapStyle>(),
                 },
                 None = new[]
@@ -62,7 +64,7 @@ namespace SkiResortMod.Systems
                     ComponentType.ReadOnly<PrefabRef>(),
                     ComponentType.ReadOnly<PrefabData>(),
                     ComponentType.ReadOnly<SkiTrail>(),
-                    ComponentType.ReadOnly<Game.City.City>(),   // SkiOperationsGrace and SkiNoticesClosed stand on it, and it has no PrefabRef
+                    ComponentType.ReadOnly<Game.City.City>(),   // SkiOperationsGrace, SkiNoticesClosed and SkiMapSlide stand on it, and it has no PrefabRef
                 },
                 Options = EntityQueryOptions.IncludeDisabledEntities,
             };

@@ -33,6 +33,7 @@ namespace SkiResortMod.Systems
         private void ResetPaths()
         {
             m_Looks.Clear();
+            m_MapLooks.Clear();
             m_SlideBook.Clear();
         }
 
@@ -183,6 +184,8 @@ namespace SkiResortMod.Systems
         /// trails and terrain. False without height data or a slope (the next read tries again).</summary>
         private bool PathLook(Entity trail, in SkiTrailSlide s, byte kind, out SlideLook look)
         {
+            if (IsMapSlide(trail))
+                return m_MapLooks.TryGetValue(trail, out look);   // SkiHazardSystem.MapSlide.cs
             int version = m_Trails.Version, terrain = m_Trails.TerrainKey;
             if (m_Looks.TryGetValue(trail, out LookMemo c) && c.Slide.Equals(s) && c.Kind == kind && c.Version == version && c.TerrainKey == terrain)
             {
@@ -195,12 +198,7 @@ namespace SkiResortMod.Systems
             if (path == null)
                 return false;
             float len = SlidePathRules.Length(path);
-            look = SlideLook.Of(SlidePathRules.AboveM + SlidePathRules.ZoneOf(len), SlidePathRules.AboveM + len, kind);
-            look.Shape = SlidePathRules.Frame(path, s.HalfWidthM);
-            look.HalfCapM = s.HalfWidthM / AvalancheSlabRules.DepositFan;
-            look.Seed = HazardSlideRules.Fmix32(math.hash(new int2(s.m_ReleaseXCm, s.m_ReleaseZCm)));
-            look.Crossed = s.Crossed;
-            look.SizeClass = kind == AvalancheLookRules.SlideNatural ? s.m_Size : (byte)0;
+            look = LookOf(path, s, kind);
             var over = new List<TrailShape>();
             foreach (TrailSystem.Entry e in m_Trails.Trails())
             {
@@ -228,16 +226,34 @@ namespace SkiResortMod.Systems
             return true;
         }
 
+        /// <summary>The look of a slide on its path, without the trails it crosses.</summary>
+        private static SlideLook LookOf(float2[] path, in SkiTrailSlide s, byte kind)
+        {
+            float len = SlidePathRules.Length(path);
+            SlideLook look = SlideLook.Of(SlidePathRules.AboveM + SlidePathRules.ZoneOf(len), SlidePathRules.AboveM + len, kind);
+            look.Shape = SlidePathRules.Frame(path, s.HalfWidthM);
+            look.HalfCapM = s.HalfWidthM / AvalancheSlabRules.DepositFan;
+            look.Seed = HazardSlideRules.Fmix32(math.hash(new int2(s.m_ReleaseXCm, s.m_ReleaseZCm)));
+            look.Crossed = s.Crossed;
+            look.SizeClass = kind == AvalancheLookRules.SlideNatural ? s.m_Size : (byte)0;
+            return look;
+        }
+
         /// <summary>The cloud's path in 3D: the slide's own path from the crown to the toe, or on to CloudPathM on the same line, every
         /// CloudStepM at terrain height, kept while it runs downhill (small bumps pass). Empty without a slope.</summary>
         private float3[] CloudPath(in SkiTrailSlide s)
         {
             Func<float2, float> h = m_Trails.HeightFunc(waitForPending: false);
             float2[] walk = h != null ? SlidePathRules.Walk(h, s.Release, math.max(s.LengthM, AvalancheCloudRules.CloudPathM)) : null;
-            if (walk == null)
+            return CloudPath(h, walk, s.LengthM);
+        }
+
+        private static float3[] CloudPath(Func<float2, float> h, float2[] walk, float lengthM)
+        {
+            if (walk == null || h == null)
                 return Array.Empty<float3>();
             float[] arc = TrailRules.Arc(walk);
-            float to = AvalancheCloudRules.CloudToM(0f, s.LengthM, arc[arc.Length - 1]);
+            float to = AvalancheCloudRules.CloudToM(0f, lengthM, arc[arc.Length - 1]);
             int count = math.max(2, (int)math.ceil(to / AvalancheSlabRules.CloudStepM) + 1);
             var y = new float[count];
             var pts = new float2[count];

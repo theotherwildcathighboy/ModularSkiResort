@@ -28,6 +28,10 @@ namespace SkiResortMod
         /// <summary>Live settings instance. It is null until OnLoad has run.</summary>
         public static SkiResortSettings Settings { get; private set; }
 
+        /// <summary>The instance that holds every option's default (LoadSettings compares the file with it). Read only: the diagnostics
+        /// report names each option that differs from it, hidden ones too. Null until OnLoad has run.</summary>
+        internal static SkiResortSettings DefaultSettings { get; private set; }
+
         /// <summary>True when Meapy's CS2 Tourism Overhaul is loaded alongside us. We detect it by assembly name and only log it. We use no
         /// reflection into its types and change no behavior.</summary>
         public static bool TourismOverhaulDetected { get; private set; }
@@ -143,7 +147,8 @@ namespace SkiResortMod
             // ModsSettings/SkiResortMod (see [FileLocation]). The defaults instance's constructor overwrites ModSetting.instances[id]
             // (ModSetting.cs:42). Only the input-conflict notification reads that map, for the mod's display name/thumbnail
             // (InputManager.cs:1523-1530), so it is benign.
-            AssetDatabase.global.LoadSettings(nameof(SkiResortMod), Settings, new SkiResortSettings(this));
+            DefaultSettings = new SkiResortSettings(this);
+            AssetDatabase.global.LoadSettings(nameof(SkiResortMod), Settings, DefaultSettings);
             MigrateSettings();
 
             TourismOverhaulDetected = DetectTourismOverhaul();
@@ -367,6 +372,10 @@ namespace SkiResortMod
             // never-saved effect owners from the next frame on; EffectControlSystem (PreCulling) turns them on in the same MainLoop.
             // Interval 4 (UpdateFrames). It registers its prefabs in OnGamePreload, before VFXSystem indexes the effects.
             updateSystem.UpdateAfter<SkiAvalancheCloudSystem, SkiHazardSystem>(SystemUpdatePhase.GameSimulation);
+            // Avalanches outside the ski areas. After SkiHazardSystem, whose road debris and slide look they use (IMapSlideHost). GameSimulation
+            // is load-bearing: their Damage, Destroy and Endanger events must exist before vanilla's Modification phases of the same frame.
+            // Interval 16.
+            updateSystem.UpdateAfter<SkiMapSlideSystem, SkiHazardSystem>(SystemUpdatePhase.GameSimulation);
             // The cloud's own wind. After VFXSystem in Rendering is load-bearing: VFXSystem hands every graph the city's wind texture
             // in each update (VFXSystem.cs:274); this system then swaps in the cloud's field on our graph alone, before the frame renders.
             updateSystem.UpdateAfter<SkiAvalancheCloudWindSystem, Game.Effects.VFXSystem>(SystemUpdatePhase.Rendering);
@@ -940,6 +949,7 @@ namespace SkiResortMod
             {
                 Settings.UnregisterInOptionsUI();
                 Settings = null;
+                DefaultSettings = null;
             }
         }
 

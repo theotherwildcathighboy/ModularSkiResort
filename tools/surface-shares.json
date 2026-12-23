@@ -171,6 +171,186 @@
         "_ControlMask": "SkiSchoolT_ControlMask",
         "_MaskMap": "SkiSchoolT_MaskMap"
       }
+    },
+    {
+      "surface": "SkiSnowShed08DeckPieceA",
+      "why": "r290: the bridge deck shed is built on the shipped shed sheet (snow_shed_net.py strips), imported with flat placeholders, so it adds about 0 MB",
+      "set": {
+        "_BaseColorMap": "SkiSnowShed16PieceC_BaseColor",
+        "_NormalMap": "SkiSnowShed16PieceC_Normal",
+        "_MaskMap": "SkiSnowShed16PieceC_MaskMap",
+        "_ControlMask": "SkiSnowShed16PieceC_ControlMask"
+      }
+    },
+    {
+      "surface": "SkiSnowShed08DeckPieceA_LOD1",
+      "why": "r290: the bridge deck shed is built on the shipped shed sheet (snow_shed_net.py strips), imported with flat placeholders, so it adds about 0 MB",
+      "set": {
+        "_BaseColorMap": "SkiSnowShed16PieceC_BaseColor",
+        "_NormalMap": "SkiSnowShed16PieceC_Normal",
+        "_MaskMap": "SkiSnowShed16PieceC_MaskMap",
+        "_ControlMask": "SkiSnowShed16PieceC_ControlMask"
+      }
+    },
+    {
+      "surface": "SkiSnowShed08DeckPieceA_LOD2",
+      "why": "r290: the bridge deck shed is built on the shipped shed sheet (snow_shed_net.py strips), imported with flat placeholders, so it adds about 0 MB",
+      "set": {
+        "_BaseColorMap": "SkiSnowShed16PieceC_BaseColor",
+        "_NormalMap": "SkiSnowShed16PieceC_Normal",
+        "_MaskMap": "SkiSnowShed16PieceC_MaskMap",
+        "_ControlMask": "SkiSnowShed16PieceC_ControlMask"
+      }
+    },
+    {
+      "surface": "SkiSnowShed08DeckPortalRA",
+      "why": "r290: the bridge deck shed is built on the shipped shed sheet (snow_shed_net.py strips), imported with flat placeholders, so it adds about 0 MB",
+      "set": {
+        "_BaseColorMap": "SkiSnowShed16PieceC_BaseColor",
+        "_NormalMap": "SkiSnowShed16PieceC_Normal",
+        "_MaskMap": "SkiSnowShed16PieceC_MaskMap",
+        "_ControlMask": "SkiSnowShed16PieceC_ControlMask"
+      }
+    },
+    {
+      "surface": "SkiSnowShed08DeckPortalLA",
+      "why": "r290: the bridge deck shed is built on the shipped shed sheet (snow_shed_net.py strips), imported with flat placeholders, so it adds about 0 MB",
+      "set": {
+        "_BaseColorMap": "SkiSnowShed16PieceC_BaseColor",
+        "_NormalMap": "SkiSnowShed16PieceC_Normal",
+        "_MaskMap": "SkiSnowShed16PieceC_MaskMap",
+        "_ControlMask": "SkiSnowShed16PieceC_ControlMask"
+      }
+    },
+    {
+      "surface": "SkiSnowShed16DeckPieceA",
+      "why": "r290: the bridge deck shed is built on the shipped shed sheet (snow_shed_net.py strips), imported with flat placeholders, so it adds about 0 MB",
+      "set": {
+        "_BaseColorMap": "SkiSnowShed16PieceC_BaseColor",
+        "_NormalMap": "SkiSnowShed16PieceC_Normal",
+        "_MaskMap": "SkiSnowShed16PieceC_MaskMap",
+        "_ControlMask": "SkiSnowShed16PieceC_ControlMask"
+      }
+    },
+    {
+      "surface": "SkiSnowShed16DeckPieceA_LOD1",
+      "why": "r290: the bridge deck shed is built on the shipped shed sheet (snow_shed_net.py strips), imported with flat placeholders, so it adds about 0 MB",
+      "set": {
+        "_BaseColorMap": "SkiSnowShed16PieceC_BaseColor",
+        "_NormalMap": "SkiSnowShed16PieceC_Normal",
+        "_MaskMap": "SkiSnowShed16PieceC_MaskMap",
+        "_ControlMask": "SkiSnowShed16PieceC_ControlMask"
+      }
+    },
+    {
+      "surface": "SkiSnowShed16DeckPieceA_LOD2",
+      "why": "r290: the bridge deck shed is built on the shipped shed sheet (snow_shed_net.py strips), imported with flat placeholders, so it adds about 0 MB",
+      "set": {
+        "_BaseColorMap": "SkiSnowShed16PieceC_BaseColor",
+        "_NormalMap": "SkiSnowShed16PieceC_Normal",
+        "_MaskMap": "SkiSnowShed16PieceC_MaskMap",
+        "_ControlMask": "SkiSnowShed16PieceC_ControlMask"
+      }
+    },
+    {
+      "surface": "SkiSnowShed16DeckPortalRA",
+      "why": "r290: the bridge deck shed is built on the shipped shed sheet (snow_shed_net.py strips), imported with flat placeholders, so it adds about 0 MB",
+      "set": {
+        "_BaseColorMap": "SkiSnowShed16PieceC_BaseColor",
+        "_NormalMap": "SkiSnowShed16PieceC_Normal",
+        "_MaskMap": "SkiSnowShed16PieceC_MaskMap",
+        "_ControlMask": "SkiSnowShed16PieceC_ControlMask"
+      }
+    },
+    {
+      "surface": "SkiSnowShed16DeckPortalLA",
+      "why": "r290: the bridge deck shed is built on the shipped shed sheet (snow_shed_net.py strips), imported with flat placeholders, so it adds about 0 MB",
+      "set": {
+        "_BaseColorMap": "SkiSnowShed16PieceC_BaseColor",
+        "_NormalMap": "SkiSnowShed16PieceC_Normal",
+        "_MaskMap": "SkiSnowShed16PieceC_MaskMap",
+        "_ControlMask": "SkiSnowShed16PieceC_ControlMask"
+      }
+    },
+    {
+      "surface": "SkiSnowShed24DeckPieceA",
+      "why": "r290: the bridge deck shed is built on the shipped shed sheet (snow_shed_net.py strips), imported with flat placeholders, so it adds about 0 MB",
+      "set": {
+        "_BaseColorMap": "SkiSnowShed16PieceC_BaseColor",
+        "_NormalMap": "SkiSnowShed16PieceC_Normal",
+        "_MaskMap": "SkiSnowShed16PieceC_MaskMap",
+        "_ControlMask": "SkiSnowShed16PieceC_ControlMask"
+      }
+    },
+    {
+      "surface": "SkiSnowShed24DeckPieceA_LOD1",
+      "why": "r290: the bridge deck shed is built on the shipped shed sheet (snow_shed_net.py strips), imported with flat placeholders, so it adds about 0 MB",
+      "set": {
+        "_BaseColorMap": "SkiSnowShed16PieceC_BaseColor",
+        "_NormalMap": "SkiSnowShed16PieceC_Normal",
+        "_MaskMap": "SkiSnowShed16PieceC_MaskMap",
+        "_ControlMask": "SkiSnowShed16PieceC_ControlMask"
+      }
+    },
+    {
+      "surface": "SkiSnowShed24DeckPieceA_LOD2",
+      "why": "r290: the bridge deck shed is built on the shipped shed sheet (snow_shed_net.py strips), imported with flat placeholders, so it adds about 0 MB",
+      "set": {
+        "_BaseColorMap": "SkiSnowShed16PieceC_BaseColor",
+        "_NormalMap": "SkiSnowShed16PieceC_Normal",
+        "_MaskMap": "SkiSnowShed16PieceC_MaskMap",
+        "_ControlMask": "SkiSnowShed16PieceC_ControlMask"
+      }
+    },
+    {
+      "surface": "SkiSnowShed24DeckPortalRA",
+      "why": "r290: the bridge deck shed is built on the shipped shed sheet (snow_shed_net.py strips), imported with flat placeholders, so it adds about 0 MB",
+      "set": {
+        "_BaseColorMap": "SkiSnowShed16PieceC_BaseColor",
+        "_NormalMap": "SkiSnowShed16PieceC_Normal",
+        "_MaskMap": "SkiSnowShed16PieceC_MaskMap",
+        "_ControlMask": "SkiSnowShed16PieceC_ControlMask"
+      }
+    },
+    {
+      "surface": "SkiSnowShed24DeckPortalLA",
+      "why": "r290: the bridge deck shed is built on the shipped shed sheet (snow_shed_net.py strips), imported with flat placeholders, so it adds about 0 MB",
+      "set": {
+        "_BaseColorMap": "SkiSnowShed16PieceC_BaseColor",
+        "_NormalMap": "SkiSnowShed16PieceC_Normal",
+        "_MaskMap": "SkiSnowShed16PieceC_MaskMap",
+        "_ControlMask": "SkiSnowShed16PieceC_ControlMask"
+      }
+    },
+    {
+      "surface": "SkiSnowShed08JointBoxA",
+      "why": "r290: the box at a ground to deck joint is built on the shipped shed sheet (snow_shed_net.py strips), imported with flat placeholders, so it adds about 0 MB",
+      "set": {
+        "_BaseColorMap": "SkiSnowShed16PieceC_BaseColor",
+        "_NormalMap": "SkiSnowShed16PieceC_Normal",
+        "_MaskMap": "SkiSnowShed16PieceC_MaskMap",
+        "_ControlMask": "SkiSnowShed16PieceC_ControlMask"
+      }
+    },
+    {
+      "surface": "SkiSnowShed16JointBoxA",
+      "why": "r290: the box at a ground to deck joint is built on the shipped shed sheet (snow_shed_net.py strips), imported with flat placeholders, so it adds about 0 MB",
+      "set": {
+        "_BaseColorMap": "SkiSnowShed16PieceC_BaseColor",
+        "_NormalMap": "SkiSnowShed16PieceC_Normal",
+        "_MaskMap": "SkiSnowShed16PieceC_MaskMap",
+        "_ControlMask": "SkiSnowShed16PieceC_ControlMask"
+      }
+    },
+    {
+      "surface": "SkiSnowShed24JointBoxA",
+      "why": "r290: the box at a ground to deck joint is built on the shipped shed sheet (snow_shed_net.py strips), imported with flat placeholders, so it adds about 0 MB",
+      "set": {
+        "_BaseColorMap": "SkiSnowShed16PieceC_BaseColor",
+        "_NormalMap": "SkiSnowShed16PieceC_Normal",
+        "_MaskMap": "SkiSnowShed16PieceC_MaskMap",
+        "_ControlMask": "SkiSnowShed16PieceC_ControlMask"
+      }
     }
   ]
 }

@@ -109,8 +109,12 @@ The first build waits for the staged setup. It runs one step per frame:
 Doing all of it inside the first mesh stage costs one very long frame. The `[material]` log line names each step's time.
 
 ## Keep-clear
-Ribbons keep clear of lift stations (`LiftStations`: `StationClearM`). They also keep clear of the trail's own props
-(`SkiRunPropMember`: guns, masts, `PropClearM`). So no ribbon buries a pedestal or shows a bright sliver at a station.
+Ribbons keep off a lift station's solid ground (`StationGroundRules`: the floor, pad and walls per station type), so no snow texture
+lies on a concrete floor. Until 1.2 they cut a 14 m round hole. They also keep clear of the trail's own props (`SkiRunPropMember`:
+guns, masts, `PropClearM`).
+
+No sheet covers a steep bank beside a station (`StationBank`). The game draws a leveled pad's bank sharper than the terrain heights
+we read. So a sheet over it is pierced. The read heights have 3.5 m texels, and the drawn ones are finer near the camera.
 
 Poll stagger (r239): the look poll never runs in the frame of the terrain check. It runs one frame later.
 Before, both polls ran in the first unpaused frame after a pause.

@@ -28,7 +28,7 @@ Notes...
 ## 1.2.0 (unreleased)
 
 - Save compatible with previous: yes
-- Layout versions: Binding 1, TreeMember 2, SeasonPass 1, HistoryMonth 2, MonthInProgress 2, RunPropMember 1, RunPropSettings 1, LodgeNumber 1, TrackSnow 1, RunName 1, MergedLodge 1, TrackPack 2, RulesStamp 1, PassPlan 1, PassArea 1, CustodyVehicle 1, LiftService 1, Trail 1, TrailPoint 1, TrailSnow 1, CoverageRow 1, Converted 1, Ability 1, TrailHazard 1, TrailNumber 1, TrailFeature 1, SeasonOpened 1, LiftNumber 1, MapArea 1, MapLift 1, GroomingShed 1, PumpHouse 1, OperationsGrace 1, TrailSlide 1, SnowOrder 1, NoticesClosed 1, MapStyle 1
+- Layout versions: Binding 1, TreeMember 2, SeasonPass 1, HistoryMonth 2, MonthInProgress 2, RunPropMember 1, RunPropSettings 1, LodgeNumber 1, TrackSnow 1, RunName 1, MergedLodge 1, TrackPack 2, RulesStamp 1, PassPlan 1, PassArea 1, CustodyVehicle 1, LiftService 1, Trail 1, TrailPoint 1, TrailSnow 1, CoverageRow 1, Converted 1, Ability 1, TrailHazard 1, TrailNumber 1, TrailFeature 1, SeasonOpened 1, LiftNumber 1, MapArea 1, MapLift 1, GroomingShed 1, PumpHouse 1, OperationsGrace 1, TrailSlide 1, SnowOrder 1, NoticesClosed 1, MapSlide 1, LessonPrice 1, MapStyle 1
 - Do not load in older versions: yes
 
 **New buildings: grooming shed and pump house:**
@@ -54,13 +54,13 @@ Notes...
 - Avalanches come in five sizes. Most are small, and their snow is cleared within hours. A large one is rare. It runs farther, takes longer to clear and can destroy up to 5 buildings of your resort.
 - You can now see on the snow where an avalanche came down in a bowl.
 - Large avalanches also cover low bridges with snow. Traffic slows there until the road is cleared. The bridge itself is never destroyed.
-- An avalanche no longer destroys houses or city buildings.
+- An avalanche from a trail no longer destroys houses or city buildings.
 - Resort buildings with people inside stay standing when the option "Avalanches can injure people" is off.
 - The avalanche danger now follows the new snow that the snow report shows.
 - The ski patrol now closes a trail in the morning only when its avalanche danger is Considerable or higher. Trails open late less often.
 - The Today page names the cause of the avalanche danger: new snow or a warm spell.
 - You can see the snow cloud of a large avalanche from farther away.
-- New option "Avalanches across the whole map", off by default. The game's Disaster Control view then shows every slope where an avalanche can reach a building, a road or a track. A legend beside the view's panel explains the colors.
+- New option "Avalanches across the whole map", off by default. Avalanches then also come down steep slopes outside your ski areas, one or two in a snowy winter. They can destroy or damage buildings of every kind, and people can die. An Early Disaster Warning System warns people first. The game's Disaster Control view shows the slopes outside your ski areas where an avalanche can reach a building, a road or a track. A legend beside the view's panel explains the colors.
 
 **The ski day:**
 - Trails without lights close at sunset and open at 09:00, or at sunrise when that is later. Lit trails close at 22:00.
@@ -74,10 +74,12 @@ Notes...
 
 **Closed months cost less:**
 - The Ski Bus Depot, grooming sheds and pump houses now close with the lodges and cost a tenth of their upkeep. They open again by themselves. A building you switch on or off yourself stays that way.
+- Ski patrol buildings close in summer too, also where a tram runs. They open again when snow lies on a trail or when the avalanche danger rises.
 - A lift with no open trail in its ski area costs a tenth of its upkeep, not a quarter.
 - When a long thaw closes every trail, lodges stay open with half their staff. All staff return an hour after a trail opens.
 
 **Trails and lifts:**
+- The groomed snow of a trail now runs on to the lift stations it connects to, right up to their walls, as if a snowcat had groomed the loading and unloading areas.
 - Every trail opens with 50 cm of snow. Until now a trail with snow guns needed 91 cm.
 - The Connect button now works on cat tracks. It joins the end of a cat track to a trail or another cat track nearby and levels the ground between them.
 - A cat track supplies every lodge of the base area it reaches. It no longer has to end right beside the lodge.
@@ -86,9 +88,19 @@ Notes...
 - Undo brings a deleted trail back with its snow and grooming. Splitting, cutting and joining trails keeps the snow where it lies.
 
 **Hub:**
+- The Fence tile now also draws a rope line: an orange rope with pennants on bamboo poles. It replaces the 12 m rope among the signs, and ropes you already placed stay.
 - The snow report shows how hard it snows right now.
 - The Today page keeps the same rows all day. Until now, lessons and lunches appeared only after the first one.
 - A closed lift now says why in the Lifts view, and when it opens after avalanche control. "Capacity, running lifts" no longer counts lifts that are closed for the night.
+
+**Options:**
+- The options are now on six tabs: General, Guests, Mountain, Appearance, Building and Controls.
+- The page shows 30 options instead of 56. The game's Show Advanced button at the top right shows 23 more.
+- 4 options are no longer on the page, because the hub or a tool sets them. A value you changed keeps its effect. "Reset all options to defaults" puts it back.
+- The price of a ski lesson is now in the Finances view of each ski area, beside the lift ticket and the season pass. It is an amount of money, not a multiple of the ticket. A higher price loses students, a lower one brings a few more. Without your change, the price and the number of lessons stay as before.
+- "Constant grade" for cat tracks is now the "Even slope" check in the trail tool's Cat track mode.
+- An option that does nothing because another one is off is gray.
+- "Copy diagnostics" now lists every option you changed.
 
 **Fixes:**
 - The snow cloud of an avalanche no longer stops at a small bump in the slope.
@@ -291,6 +303,7 @@ Notes...
 - A slide that reaches a road leaves debris on it. Cars drive at half speed until a road crew clears it, at the latest after 24 hours. While debris blocks the road to a Welcome Sign or a base station, no new guests arrive at that ski area, and the hub names the road.
 - A slide that reaches a railway or tram track halves the trains' speed there until a crew clears it. Debris on a footpath does not slow walkers.
 - Snow sheds come in three widths, 8, 16 and 24 m: a concrete gallery over a road, railway or path. A slide leaves no debris under a shed, nor on a road, railway or path more than 5 m above the ground, such as a bridge.
+- A snow shed can follow a road or track onto a bridge.
 - During a storm, lifts high on the mountain stop and run again after it. Chairs stop first and trams last.
 - The hub says why a trail or lift is closed and when it reopens. The Today list names each slide, closure and storm stop.
 

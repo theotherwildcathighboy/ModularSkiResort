@@ -22,7 +22,7 @@ export const GROUP = "skiResort";
  * only when C#'s `contract` equals this. On a mismatch, the panel shows the Build strip and the tree controls (CORE only) and
  * says why.
  */
-export const HUB_CONTRACT = 119;
+export const HUB_CONTRACT = 125;
 
 /** The `contract` value while the C# binding is absent (the fallback). Real contracts start at 1. */
 export const CONTRACT_ABSENT = 0;
@@ -214,7 +214,7 @@ export const RIDER_STATE = { Line: 0, Chair: 1, Holding: 2, SkiCarrier: 3, DeckS
 /** Names listed per lift (C# LiftRiderRules.ListMax). The view keeps this many fixed slots. */
 export const RIDER_LIST_MAX = 4;
 
-/** Build-strip ids: the 33 ids of the ONE C# table, SkiCatalog.cs BUILD-ITEMS, in its order. Gate
+/** Build-strip ids: the 34 ids of the ONE C# table, SkiCatalog.cs BUILD-ITEMS, in its order. Gate
  *  rule R16 compares the union, this list, BUILD_ITEM_PREFAB and buildItems.ts BUILD_ITEMS / BUILD_GROUPS /
  *  BUILD_ITEM_ICON with that table. C# owns what each id launches and which ids it SENDS. C# does not send a pending prefab
  *  that is not imported, and it does not send any item of a Shuttle lift type. The strip draws
@@ -227,7 +227,7 @@ export type BuildItemId =
   | "baseStationGondola" | "topStationGondola" | "liftGondola"
   | "baseStationTram" | "topStationTram" | "liftTram"
   | "runNatural" | "runGroomed" | "runSnowmaking" | "runNight" | "runCatTrack"
-  | "safetyFence"
+  | "safetyFence" | "ropeLine"
   | "snowShed08" | "snowShed16" | "snowShed24"
   | "groomingShed" | "pumpHouse";
 export const BUILD_ITEM_IDS: readonly BuildItemId[] = [
@@ -238,7 +238,7 @@ export const BUILD_ITEM_IDS: readonly BuildItemId[] = [
   "baseStationGondola", "topStationGondola", "liftGondola",
   "baseStationTram", "topStationTram", "liftTram",
   "runNatural", "runGroomed", "runSnowmaking", "runNight", "runCatTrack",
-  "safetyFence",
+  "safetyFence", "ropeLine",
   "snowShed08", "snowShed16", "snowShed24",
   "groomingShed", "pumpHouse",
 ];
@@ -247,6 +247,7 @@ export const BUILD_ITEM_IDS: readonly BuildItemId[] = [
 export const BUILD_ITEM_PREFAB: Readonly<Record<BuildItemId, string>> = {
   sign: "SkiResortGate",
   safetyFence: "SkiSafetyFence",
+  ropeLine: "SkiRopeLine",
   lodge: "SkiAFrameDayLodge",
   lodgeHut: "SkiLodgeHut",
   lodgeMid: "SkiLodgeMid",
@@ -450,6 +451,8 @@ export interface DrawRun {
   catTrack: boolean;
   /** Cat track mode's Dig only check (narrow, cut only; off at each load). */
   skiWay: boolean;
+  /** Cat track mode's Even slope check: one straight ramp (C# option CatTrackGradeConstant, saved). */
+  evenSlope: boolean;
   /** A new cat track gets snowmaking (on at start, kept for the session). */
   trackGuns: boolean;
   /** The trail tool snaps to lift stations and built trails (on at start, kept for the session). */
@@ -1355,6 +1358,12 @@ export interface ResortLive {
   areaTicket: number;
   /** The ticket is the area's own (not the Options default). */
   ticketOwn: boolean;
+  /** What a lesson costs at the area, in money. 0 = no lessons (tickets off, or the Options share is 0). */
+  areaLesson: number;
+  /** What a lesson costs there without an own price, in money: demand is judged against it (hubRules.lessonFactor). 0 = no lessons, -1 unknown. */
+  lessonDefault: number;
+  /** The lesson price is the area's own, else the Options default (it follows the ticket). */
+  lessonOwn: boolean;
   /** The plan in force: early price, rise per step (0-50 %), the season months on sale and the months a rise starts (bits 0..11, 0 = the
    *  season's first month). */
   passEarly: number;
@@ -2228,6 +2237,7 @@ export const TRIGGER = {
   setPassPrice: "setPassPrice",  // the Money view's season pass slider
   setSlopeOverlay: "setSlopeOverlay",  // the Runs tab's Slope colors chip
   setAreaTicket: "setAreaTicket",  // the area's ticket slider (sign, price)
+  setAreaLesson: "setAreaLesson",  // the area's lesson price (sign, price)
   setAreaPassEarly: "setAreaPassEarly",  // the area's early pass price (sign, price)
   setAreaPassRise: "setAreaPassRise",  // the area's rise per step (sign, percent)
   setAreaPassMonths: "setAreaPassMonths",  // the area's month strip (sign, saleMask | riseMask << 12)
@@ -2347,7 +2357,7 @@ export const FALLBACK = {
   joinRefused: { trail: NULL_ENTITY, partly: false, why: "", shortM: 0 } as JoinRefused,
   worldPick: { seq: 0, kind: 0, entity: NULL_ENTITY } as WorldPick,
   signTool: { active: "", kinds: [], costs: [] } as SignToolState,
-  drawRun: { active: false, bowl: false, groomed: true, guns: false, lights: false, park: false, parkPick: 0, signs: true, parkPicking: false, parkTrail: NULL_ENTITY, parkTrailName: "", pending: false, pendingBlock: "", catTrack: false, skiWay: false, trackGuns: true, snap: true } as DrawRun,
+  drawRun: { active: false, bowl: false, groomed: true, guns: false, lights: false, park: false, parkPick: 0, signs: true, parkPicking: false, parkTrail: NULL_ENTITY, parkTrailName: "", pending: false, pendingBlock: "", catTrack: false, skiWay: false, evenSlope: false, trackGuns: true, snap: true } as DrawRun,
   keyHints: { trail: "", liftLine: "", build: "", glade: "", gladeDensity: "", gladeTarget: "", planner: "", slope: "" } as KeyHints,
   mergeCard: { shown: false, building: { index: 0, version: 0 }, name: "", area: "", tier: -1, allowedMask: 0, refusal: 0, state: 6, outcome: 0, charge: [], monthly: [], near: false, geometry: true, reachM: 0, affordMask: 0 } as MergeCardState,
   mergedLodges: EMPTY_MERGED,
@@ -2507,7 +2517,7 @@ export const hubTriggers = {
   /** Groomed on or off. C# re-emits the run under a new entity (runReplaced). */
   setRunGroomed: (run: Entity, groomed: boolean): void => fire(TRIGGER.setRunGroomed, wire(run), groomed),
   /** The Trail tile's option row, each 0 / 1: "bowl" (the tool's mode), "groomed", "guns", "lights". */
-  setDrawRun: (key: "bowl" | "catTrack" | "skiWay" | "trackGuns" | "snap" | "groomed" | "guns" | "lights" | "signs" | "park" | "parkPick" | "create" | "cancel", value: number): void => fire(TRIGGER.setDrawRun, key, value),
+  setDrawRun: (key: "bowl" | "catTrack" | "skiWay" | "evenSlope" | "trackGuns" | "snap" | "groomed" | "guns" | "lights" | "signs" | "park" | "parkPick" | "create" | "cancel", value: number): void => fire(TRIGGER.setDrawRun, key, value),
   /** Tree density level, clamped 1..8 here and again in C#. */
   gladeSetLevel: (level: number): void => fire(TRIGGER.gladeSetLevel, clampGladeLevel(level)),
   /** false = run interior, true = tree line. */
@@ -2552,6 +2562,8 @@ export const hubTriggers = {
   setPassPrice: (price: number): void => fire(TRIGGER.setPassPrice, price),
   /** The area's own day ticket. C# snaps it (0-200 step 5) and stores it on the sign. */
   setAreaTicket: (sign: Entity, price: number): void => fire(TRIGGER.setAreaTicket, wire(sign), Math.round(price)),
+  /** The area's own lesson price in money. C# snaps it (step 5, at most twice the default price) and stores it on the sign. */
+  setAreaLesson: (sign: Entity, price: number): void => fire(TRIGGER.setAreaLesson, wire(sign), Math.round(price)),
   /** The area's own early pass price (20-2,000 step 20). It starts the area's own plan from the plan it has now. */
   setAreaPassEarly: (sign: Entity, price: number): void => fire(TRIGGER.setAreaPassEarly, wire(sign), Math.round(price)),
   /** The area's rise per step (0-50 %, step 5). */
@@ -2559,8 +2571,8 @@ export const hubTriggers = {
   /** The area's months: the sale months and the rise months, one int (saleMask | riseMask << 12: hubRules.planMonthsArg). C# sanitizes
    *  them (SkiPassPlanRules.Sanitize). */
   setAreaPassMonths: (sign: Entity, masks: number): void => fire(TRIGGER.setAreaPassMonths, wire(sign), Math.round(masks)),
-  /** Back to the Options default: part 1 the ticket, 2 the pass plan (from the next season once this season's sale started). */
-  setAreaUseDefault: (sign: Entity, part: 1 | 2): void => fire(TRIGGER.setAreaUseDefault, wire(sign), part),
+  /** Back to the Options default: part 1 the ticket, 2 the pass plan (from the next season once this season's sale started), 3 the lesson price. */
+  setAreaUseDefault: (sign: Entity, part: 1 | 2 | 3): void => fire(TRIGGER.setAreaUseDefault, wire(sign), part),
   /** List this lift's riders in liftRiders$ (a lift row's entity = its base station). Null = none (the view unmounts). */
   ridersOpen: (lift: Entity): void => fire(TRIGGER.ridersOpen, wire(lift)),
   /** Select a rider (RiderRow.entity): the game's citizen panel opens. C# refuses a creature that is gone. */

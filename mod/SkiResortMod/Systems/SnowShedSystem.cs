@@ -7,7 +7,7 @@
 //     LiftLineToolSystem.SetTypeLayers (bits 24 + type; bit 30 is clear of them). The FencePrefab placement and geometry flags stay (OnGround, DisallowZoneOverlay; StrictNodes, BlockZone, FlattenTerrain:
 //     FlattenTerrain keeps the hill out of the shed interior between the host's edge and the wall).
 //   * Portals: never-saved props (PIPELINE "never-saved props": the archetype minus Static, plus Stopped, InterpolatedTransform, LivePath)
-//     at every real end (a node with exactly 1 shed edge, SnowShedRules.RealEnd), facing out, R or L by SnowShedRules.PortalWallRight.
+//     where SnowShedRules.EndAt says so: every real end and, on a bridge, the joints of a deck piece. R or L by PortalWallRight.
 //     ClearSystem destroys them at a load; they stand again at the first pass. No DeadEnd node piece (every shed node is DeadEnd).
 //   * Roof snow: one GameObject + MeshRenderer per shed edge (the TrailRibbon idiom, nothing an entity, nothing saved), laid on the roof
 //     profile between the edge's left and right curves (EdgeGeometry), SnowShedRules.RoofSnowM thick from the ground snow at the edge
@@ -63,13 +63,14 @@ namespace SkiResortMod.Systems
             public Mesh Mesh;
             public float Thickness;
             public uint Key;
-            public int Ends;   // bit 0: the start node is a real end, bit 1: the end node (the strip closes there)
+            public int Ends;   // bit 0: the strip closes at the start node, bit 1: at the end node (ShedEnd.SnowEnds)
         }
 
         private struct ShedEdgeInfo
         {
             public Entity Edge, Prefab;
             public uint Key;
+            public bool Deck, Inverted;   // draws the deck piece (OnDeck); the composition runs against the drawing direction
         }
 
         public static SnowShedSystem Current { get; private set; }
@@ -77,13 +78,16 @@ namespace SkiResortMod.Systems
         private PrefabSystem m_Prefabs;
         private SkiSnowInjectionSystem m_Snow;
         private TrailRibbonSystem m_Ribbons;
-        private EntityQuery m_EdgeQuery, m_NetPrefabQuery, m_ObjectPrefabQuery;
+        private EntityQuery m_EdgeQuery, m_NetPrefabQuery, m_ObjectPrefabQuery, m_PiecePrefabQuery;
         private readonly HashSet<Entity> m_ShedPrefabs = new HashSet<Entity>();
         private readonly Dictionary<Entity, ShedClass> m_ClassOf = new Dictionary<Entity, ShedClass>();
         private readonly Dictionary<Entity, PortalPrefabs> m_PortalOf = new Dictionary<Entity, PortalPrefabs>();
+        private readonly Dictionary<Entity, PortalPrefabs> m_DeckPortalOf = new Dictionary<Entity, PortalPrefabs>();
+        private readonly HashSet<Entity> m_DeckPieces = new HashSet<Entity>();   // of the classes with a deck portal; empty: every edge counts as ground
         // live portal archetype per prefab archetype (PrefabLookup.LivePropArchetype; archetypes live as long as the world, so kept across loads)
         private readonly Dictionary<EntityArchetype, EntityArchetype> m_LiveByArchetype = new Dictionary<EntityArchetype, EntityArchetype>();
         private readonly List<ShedEdgeInfo> m_Edges = new List<ShedEdgeInfo>();
+        private readonly Dictionary<Entity, int> m_EdgeAt = new Dictionary<Entity, int>();   // shed edge -> its place in m_Edges
         private readonly List<Entity> m_Portals = new List<Entity>();
         private readonly Dictionary<Entity, Strip> m_Strips = new Dictionary<Entity, Strip>();
         private readonly List<Vector3> m_V = new List<Vector3>();
@@ -97,13 +101,15 @@ namespace SkiResortMod.Systems
         private uint m_SetKey;
         private float m_LastSnowCheck = -1e9f;
 
-        /// <summary>Shed net prefabs forged this load, shed edges, real ends, joints (nodes with 2+ shed edges), portals standing, strips
-        /// shown, set rebuilds this load (dev / bridge).</summary>
+        /// <summary>Shed net prefabs forged this load, shed edges, real ends, joints (nodes with 2+ shed edges), portals standing, edges on
+        /// a deck piece, portals at joints, strips shown, set rebuilds this load (dev / bridge).</summary>
         public int Forged { get; private set; }
         public int EdgeCount => m_Edges.Count;
         public int Ends { get; private set; }
         public int Joints { get; private set; }
         public int PortalCount => m_Portals.Count;
+        public int DeckEdges { get; private set; }
+        public int JointPortals { get; private set; }
         public int StripsShown { get; private set; }
         public int Rebuilds { get; private set; }
 
@@ -120,6 +126,7 @@ namespace SkiResortMod.Systems
             });
             m_NetPrefabQuery = GetEntityQuery(ComponentType.ReadOnly<PrefabData>(), ComponentType.ReadOnly<NetData>(), ComponentType.ReadOnly<NetGeometryData>());
             m_ObjectPrefabQuery = GetEntityQuery(ComponentType.ReadOnly<PrefabData>(), ComponentType.ReadOnly<ObjectData>());
+            m_PiecePrefabQuery = GetEntityQuery(ComponentType.ReadOnly<PrefabData>(), ComponentType.ReadOnly<NetPieceData>());
             Current = this;
             Mod.Log.Info($"{nameof(SnowShedSystem)} created (snow sheds: own net layer bit {SnowShedRules.LayerBit}, code portals, roof snow strips)");
         }
@@ -140,11 +147,12 @@ namespace SkiResortMod.Systems
             m_Portals.Clear();   // ClearSystem destroyed every PrefabRef entity: no portal of ours stands after a load
             ClearStrips();
             m_Edges.Clear();
+            m_EdgeAt.Clear();
             m_Frame = 0;
             m_SeenOrder = -1;
             m_SetKey = 0;
             m_LastSnowCheck = -1e9f;
-            Ends = Joints = StripsShown = Rebuilds = 0;
+            Ends = Joints = StripsShown = Rebuilds = DeckEdges = JointPortals = 0;
             try
             {
                 Forge();
@@ -177,6 +185,7 @@ namespace SkiResortMod.Systems
                     EntityManager.SetComponentData(p, net);
                     geo.m_MergeLayers = Layer.None;
                     geo.m_EdgeLengthRange.max = SnowShedRules.EdgeLengthMaxM;
+                    geo.m_ElevatedLength = SnowShedRules.EdgeLengthMaxM;   // the tool splits a raised course by this one (CourseSplitSystem.cs:3532)
                     EntityManager.SetComponentData(p, geo);
                     string mirror = "no PlaceableNetData";
                     if (EntityManager.TryGetComponent(p, out PlaceableNetData place))
@@ -277,10 +286,11 @@ namespace SkiResortMod.Systems
 
         private bool m_StripsDirty;
 
-        /// <summary>The shed edges now. True when the set key moved (an edge added, removed, moved, flipped or re-classed).</summary>
+        /// <summary>The shed edges now. True when the set key moved (an edge added, removed, moved, flipped, re-classed, onto or off a bridge).</summary>
         private bool Scan()
         {
             m_Edges.Clear();
+            m_EdgeAt.Clear();
             uint key = 0;
             using (NativeArray<Entity> edges = m_EdgeQuery.ToEntityArray(Allocator.Temp))
             using (NativeArray<PrefabRef> refs = m_EdgeQuery.ToComponentDataArray<PrefabRef>(Allocator.Temp))
@@ -290,8 +300,10 @@ namespace SkiResortMod.Systems
                     if (!m_ShedPrefabs.Contains(refs[i].m_Prefab))
                         continue;
                     Bezier4x3 b = EntityManager.GetComponentData<Curve>(edges[i]).m_Bezier;
-                    uint k = SnowShedRules.EdgeKey(edges[i].Index, edges[i].Version, b.a, b.d, refs[i].m_Prefab.Index);
-                    m_Edges.Add(new ShedEdgeInfo { Edge = edges[i], Prefab = refs[i].m_Prefab, Key = k });
+                    bool deck = OnDeck(edges[i]);
+                    uint k = SnowShedRules.EdgeKey(edges[i].Index, edges[i].Version, b.a, b.d, refs[i].m_Prefab.Index, deck);
+                    m_EdgeAt[edges[i]] = m_Edges.Count;
+                    m_Edges.Add(new ShedEdgeInfo { Edge = edges[i], Prefab = refs[i].m_Prefab, Key = k, Deck = deck, Inverted = Inverted(edges[i]) });
                     key += k;
                 }
             }
@@ -308,6 +320,8 @@ namespace SkiResortMod.Systems
         {
             m_Resolved = true;
             m_PortalOf.Clear();
+            m_DeckPortalOf.Clear();
+            m_DeckPieces.Clear();
             var byName = new Dictionary<string, Entity>(StringComparer.Ordinal);
             using (NativeArray<Entity> all = m_ObjectPrefabQuery.ToEntityArray(Allocator.Temp))
             {
@@ -319,6 +333,7 @@ namespace SkiResortMod.Systems
                 }
             }
             var sb = new StringBuilder();
+            NativeArray<Entity> pieces = m_PiecePrefabQuery.ToEntityArray(Allocator.Temp);
             foreach (KeyValuePair<Entity, ShedClass> kv in m_ClassOf)
             {
                 ShedClass c = kv.Value;
@@ -329,73 +344,129 @@ namespace SkiResortMod.Systems
                     sb.Append(c.Net).Append(": no portal prefab; ");
                     continue;
                 }
-                if (r == Entity.Null) r = l;
-                if (l == Entity.Null) l = r;   // a missing mirror stands its twin (the wall then shows on the wrong side: logged)
-                EntityArchetype archR = EntityManager.GetComponentData<ObjectData>(r).m_Archetype;
-                EntityArchetype archL = EntityManager.GetComponentData<ObjectData>(l).m_Archetype;
-                if (!m_LiveByArchetype.TryGetValue(archR, out EntityArchetype liveR))
-                    m_LiveByArchetype[archR] = liveR = PrefabLookup.LivePropArchetype(EntityManager, archR);
-                if (!m_LiveByArchetype.TryGetValue(archL, out EntityArchetype liveL))
-                    m_LiveByArchetype[archL] = liveL = PrefabLookup.LivePropArchetype(EntityManager, archL);
-                m_PortalOf[kv.Key] = new PortalPrefabs
+                m_PortalOf[kv.Key] = Pair(r, l);
+                sb.Append(c.Net).Append(r != Entity.Null && l != Entity.Null ? ": R + L" : ": one portal for both ends");
+                byName.TryGetValue(c.DeckPortalR ?? "", out Entity deckR);
+                byName.TryGetValue(c.DeckPortalL ?? "", out Entity deckL);
+                if (deckR != Entity.Null || deckL != Entity.Null)
                 {
-                    R = r, L = l,
-                    ArchR = archR,
-                    ArchL = archL,
-                    LiveR = liveR,
-                    LiveL = liveL,
-                };
-                sb.Append(c.Net).Append(byName.ContainsKey(c.PortalR ?? "") && byName.ContainsKey(c.PortalL ?? "") ? ": R + L; " : ": one portal for both ends; ");
+                    m_DeckPortalOf[kv.Key] = Pair(deckR, deckL);
+                    sb.Append(deckR != Entity.Null && deckL != Entity.Null ? ", deck R + L" : ", one deck portal for both ends");
+                    foreach (Entity p in pieces)
+                        if (SnowShedRules.IsDeckPiece(m_Prefabs.GetPrefabName(p), c))
+                            m_DeckPieces.Add(p);
+                }
+                sb.Append("; ");
             }
-            Mod.Log.Info($"{Tag} [prefab] portals: {(sb.Length == 0 ? "no shed class loaded" : sb.ToString())}");
+            pieces.Dispose();
+            Mod.Log.Info($"{Tag} [prefab] portals: {(sb.Length == 0 ? "no shed class loaded; " : sb.ToString())}{m_DeckPieces.Count} deck piece(s)");
         }
 
-        /// <summary>Every portal again (the shed set changed): the old ones get Deleted, one prop per real end stands.</summary>
+        /// <summary>The two mirrored portals. A missing one stands its twin (the wall then shows on the wrong side: logged).</summary>
+        private PortalPrefabs Pair(Entity r, Entity l)
+        {
+            if (r == Entity.Null) r = l;
+            if (l == Entity.Null) l = r;
+            EntityArchetype archR = EntityManager.GetComponentData<ObjectData>(r).m_Archetype;
+            EntityArchetype archL = EntityManager.GetComponentData<ObjectData>(l).m_Archetype;
+            return new PortalPrefabs { R = r, L = l, ArchR = archR, ArchL = archL, LiveR = LiveOf(archR), LiveL = LiveOf(archL) };
+        }
+
+        private EntityArchetype LiveOf(EntityArchetype arch)
+        {
+            if (!m_LiveByArchetype.TryGetValue(arch, out EntityArchetype live))
+                m_LiveByArchetype[arch] = live = PrefabLookup.LivePropArchetype(EntityManager, arch);
+            return live;
+        }
+
+        /// <summary>Every portal again (the shed set changed): the old ones get Deleted, one prop stands per end that needs one.</summary>
         private void Restand()
         {
             Rebuilds++;
             DeletePortals();
-            var shedEdges = new HashSet<Entity>();
-            foreach (ShedEdgeInfo e in m_Edges)
-                shedEdges.Add(e.Edge);
             var joints = new HashSet<Entity>();
-            int ends = 0;
+            int ends = 0, decks = 0, jointPortals = 0;
             foreach (ShedEdgeInfo e in m_Edges)
             {
-                Edge edge = EntityManager.GetComponentData<Edge>(e.Edge);
+                if (e.Deck)
+                    decks++;
                 Bezier4x3 b = EntityManager.GetComponentData<Curve>(e.Edge).m_Bezier;
-                bool inverted = Inverted(e.Edge);
                 for (int side = 0; side < 2; side++)
                 {
-                    Entity node = side == 0 ? edge.m_Start : edge.m_End;
-                    int n = 0;
-                    if (EntityManager.TryGetBuffer(node, true, out DynamicBuffer<ConnectedEdge> connected))
-                        for (int i = 0; i < connected.Length; i++)
-                            if (shedEdges.Contains(connected[i].m_Edge))
-                                n++;
-                    if (!SnowShedRules.RealEnd(n))
-                    {
-                        joints.Add(node);
-                        continue;
-                    }
-                    ends++;
-                    if (!m_PortalOf.TryGetValue(e.Prefab, out PortalPrefabs pp))
-                        continue;
                     bool atEnd = side == 1;
-                    float3 pos = atEnd ? b.d : b.a;
+                    ShedEnd end = EndOf(e, atEnd, out Entity node, out int n);
+                    bool real = SnowShedRules.RealEnd(n);
+                    if (real)
+                        ends++;
+                    else
+                        joints.Add(node);
+                    if (end.Portal == ShedPortal.None ||
+                        !(end.Portal == ShedPortal.Deck ? m_DeckPortalOf : m_PortalOf).TryGetValue(e.Prefab, out PortalPrefabs pp))
+                        continue;
+                    if (!real)
+                        jointPortals++;
                     float3 outward = atEnd ? MathUtils.EndTangent(b) : -MathUtils.StartTangent(b);
                     outward.y = 0f;
-                    quaternion rot = quaternion.LookRotationSafe(math.normalizesafe(outward, new float3(0f, 0f, 1f)), math.up());
-                    bool right = SnowShedRules.PortalWallRight(atEnd, inverted);
+                    outward = math.normalizesafe(outward, new float3(0f, 0f, 1f));
+                    quaternion rot = quaternion.LookRotationSafe(outward, math.up());
+                    bool right = SnowShedRules.PortalWallRight(atEnd, e.Inverted);
+                    float3 pos = (atEnd ? b.d : b.a) + SnowShedRules.PortalShift(n, end.Portal, outward, right);
                     m_Portals.Add(Spawn(right ? pp.R : pp.L, right ? pp.LiveR : pp.LiveL, right ? pp.ArchR : pp.ArchL, pos, rot,
                         (ushort)(1 + ((node.Index * 7) & 0x7FFF))));
                 }
             }
             Ends = ends;
             Joints = joints.Count;
+            DeckEdges = decks;
+            JointPortals = jointPortals;
             m_StripsDirty = true;
-            Mod.Log.Info($"{Tag} [ends] {m_Edges.Count} shed edge(s): {ends} real end(s), {joints.Count} joint / crossing node(s), {m_Portals.Count} " +
-                         $"portal(s) standing (never saved; rebuild {Rebuilds} this load)");
+            Mod.Log.Info($"{Tag} [ends] {m_Edges.Count} shed edge(s), {decks} on a deck piece: {ends} real end(s), {joints.Count} joint / crossing " +
+                         $"node(s), {m_Portals.Count} portal(s) standing, {jointPortals} of them at joints (never saved; rebuild {Rebuilds} this load)");
+        }
+
+        /// <summary>One end of a shed edge by SnowShedRules.EndAt: its node, the shed edges there (0 once the edge is gone) and the answer.</summary>
+        private ShedEnd EndOf(ShedEdgeInfo e, bool atEnd, out Entity node, out int shedEdges)
+        {
+            node = Entity.Null;
+            shedEdges = 0;
+            if (!EntityManager.TryGetComponent(e.Edge, out Edge edge))
+                return default;
+            node = atEnd ? edge.m_End : edge.m_Start;
+            ShedFace other = default;
+            if (EntityManager.TryGetBuffer(node, true, out DynamicBuffer<ConnectedEdge> connected))
+                for (int i = 0; i < connected.Length; i++)
+                {
+                    if (!m_EdgeAt.TryGetValue(connected[i].m_Edge, out int at))
+                        continue;
+                    shedEdges++;
+                    if (connected[i].m_Edge != e.Edge && EntityManager.TryGetComponent(connected[i].m_Edge, out Edge next))
+                        other = Face(m_Edges[at], next.m_End == node);
+                }
+            return SnowShedRules.EndAt(shedEdges, Face(e, atEnd), other);
+        }
+
+        private static ShedFace Face(ShedEdgeInfo e, bool atEnd) =>
+            new ShedFace { Prefab = e.Prefab.Index, Deck = e.Deck, WallRight = SnowShedRules.PortalWallRight(atEnd, e.Inverted) };
+
+        /// <summary>The edge draws the deck piece: read from its composition, so it follows the section's own choice.</summary>
+        private bool OnDeck(Entity edge)
+        {
+            if (m_DeckPieces.Count == 0 || !EntityManager.TryGetComponent(edge, out Composition comp) ||
+                !EntityManager.TryGetBuffer(comp.m_Edge, true, out DynamicBuffer<NetCompositionPiece> pieces))
+                return false;
+            for (int i = 0; i < pieces.Length; i++)
+                if (m_DeckPieces.Contains(pieces[i].m_Piece))
+                    return true;
+            return false;
+        }
+
+        /// <summary>What stands at one end of a shed edge, in words (the test bridge's shed op).</summary>
+        public string DescribeEnd(Entity edge, bool atEnd)
+        {
+            if (!m_EdgeAt.TryGetValue(edge, out int at))
+                return "not scanned yet";
+            ShedEnd end = EndOf(m_Edges[at], atEnd, out _, out _);
+            return end.Portal == ShedPortal.None ? "none" : end.Portal + (SnowShedRules.PortalWallRight(atEnd, m_Edges[at].Inverted) ? " R" : " L");
         }
 
         /// <summary>The composition of a shed edge runs against its drawing direction (left-hand traffic, SnowShedRules header).</summary>
@@ -450,7 +521,7 @@ namespace SkiResortMod.Systems
                     s = new Strip();
                     m_Strips[e.Edge] = s;
                 }
-                int ends = EndBits(e.Edge, live);
+                int ends = (EndOf(e, false, out _, out _).SnowEnds ? 1 : 0) | (EndOf(e, true, out _, out _).SnowEnds ? 2 : 0);
                 if (s.Mesh == null || s.Key != e.Key || s.Thickness != thick || s.Ends != ends)
                 {
                     if (!Build(e, s, thick, ends, mat))
@@ -475,26 +546,6 @@ namespace SkiResortMod.Systems
                              $"snow under {SnowShedRules.RoofSnowFromM * 100f:F0} cm or no snow reading), {gone.Count} dropped");
             StripsShown = shown;
             return true;
-        }
-
-        /// <summary>Bit 0: the edge's start node is a real end (SnowShedRules.RealEnd over the shed edges), bit 1: its end node.</summary>
-        private int EndBits(Entity edgeEntity, HashSet<Entity> shedEdges)
-        {
-            if (!EntityManager.TryGetComponent(edgeEntity, out Edge edge))
-                return 0;
-            int bits = 0;
-            for (int side = 0; side < 2; side++)
-            {
-                Entity node = side == 0 ? edge.m_Start : edge.m_End;
-                int n = 0;
-                if (EntityManager.TryGetBuffer(node, true, out DynamicBuffer<ConnectedEdge> connected))
-                    for (int i = 0; i < connected.Length; i++)
-                        if (shedEdges.Contains(connected[i].m_Edge))
-                            n++;
-                if (SnowShedRules.RealEnd(n))
-                    bits |= 1 << side;
-            }
-            return bits;
         }
 
         private bool Build(ShedEdgeInfo e, Strip s, float thick, int ends, Material mat)

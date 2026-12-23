@@ -4,7 +4,7 @@
 // - OS5: IsSeasonal; OS6: a 12-day calendar replay; OS7: sign jobs
 // - OS8: no write before the first observation after a load, and no lodge write on the poll that takes it.
 // - OS9: closing lodges off-season (CloseActionOf, the resort's marker).
-// - OS12: waiting for snow in season; OS13: the bus depot, the grooming sheds and the pump houses (ServiceActionOf, RestDue).
+// - OS12: waiting for snow in season; OS13: depot, sheds, pump houses, patrols (ServiceActionOf, RestDue; more: ResortBatch PatrolSeasonTests).
 // - OS10: an area that has opened stays in season to the season's end; OS11: the first look at an older save. Real dates: TrailBatch.
 
 using System;
@@ -62,7 +62,7 @@ namespace BuildingBatch
                   "OS4c", "off-season workplaces: A-frame 1, chalet 3, grand 5, school 2, hut (sign) 1, summit (sign) 2");
 
             check(OffSeasonRules.IsSeasonal(true, false) && OffSeasonRules.IsSeasonal(false, true) && !OffSeasonRules.IsSeasonal(false, false),
-                  "OS5", "lodges and the school are seasonal; patrol (neither) is not");
+                  "OS5", "lodges and the school go to half staff; patrol (neither) does not");
             check(aFrame.Jobs == 4 && school.Jobs == 6 && school.PrefabJobs == 4 && school.Upkeep == 3000 && aFrame.Upkeep == 1500, "OS5b",
                   $"catalog: A-frame jobs {aFrame.Jobs} (4) upkeep {aFrame.Upkeep} (1,500), school jobs {school.Jobs} (6; the file {school.PrefabJobs}) upkeep {school.Upkeep} (3,000)");
             check(OffSeasonRules.DefaultEnabled, "OS5c", "the setting defaults to on");
@@ -116,7 +116,7 @@ namespace BuildingBatch
             check(MountainJobsRules.SignJobsFor(summit.SignJobs, false, true, false) == 6 && MountainJobsRules.SignJobsFor(summit.SignJobs, false, true, true) == 3 &&
                   MountainJobsRules.SignJobsFor(hut.SignJobs, false, true, true) == 1, "OS7",
                   "summit 6 in season, 3 off-season; hut 1 off-season");
-            check(MountainJobsRules.SignJobsFor(2, false, false, true) == 2, "OS7b", "a patrol row keeps its 2 off-season");
+            check(MountainJobsRules.SignJobsFor(2, false, false, true) == 2, "OS7b", "an open patrol keeps its 2 off-season");
             check(MountainJobsRules.SignJobsFor(summit.SignJobs, true, true, false) == 0 && MountainJobsRules.SignJobsFor(2, true, false, false) == 0 &&
                   MountainJobsRules.SignJobsFor(0, false, true, true) == 0 && MountainJobsRules.SignJobsFor(-4, false, true, false) == 0, "OS7c",
                   "an Inactive building puts 0 on the sign (vanilla bills an Inactive building no wages, CityServiceUpkeepSystem.cs:630-633); 0 / negative = 0");
@@ -260,18 +260,20 @@ namespace BuildingBatch
         }
 
         /// <summary>OS13: the buildings that serve only skiing. A year of an area: closed at the end of the season, the pump house back when
-        /// its guns want water, the shed back when there is snow, the depot back in season; the player's own switch wins every time.</summary>
+        /// its guns want water, the shed and the patrol back when there is snow, the depot back in season; the player's own switch wins every time.</summary>
         private static void Services(Func<bool, string, string, bool> check)
         {
-            const OffSeasonRules.CloseKind Depot = OffSeasonRules.CloseKind.Depot, Shed = OffSeasonRules.CloseKind.GroomingShed, Pump = OffSeasonRules.CloseKind.PumpHouse;
+            const OffSeasonRules.CloseKind Depot = OffSeasonRules.CloseKind.Depot, Shed = OffSeasonRules.CloseKind.GroomingShed, Pump = OffSeasonRules.CloseKind.PumpHouse,
+                Patrol = OffSeasonRules.CloseKind.Patrol;
             const OffSeasonRules.CloseAction None = OffSeasonRules.CloseAction.None, Close = OffSeasonRules.CloseAction.Close, Open = OffSeasonRules.CloseAction.Open;
             check(OffSeasonRules.WorkSeason(Pump, true, false) && !OffSeasonRules.WorkSeason(Pump, false, true) && OffSeasonRules.WorkSeason(Shed, true, false) &&
-                  OffSeasonRules.WorkSeason(Shed, false, true) && !OffSeasonRules.WorkSeason(Shed, false, false) && !OffSeasonRules.WorkSeason(Depot, true, true) &&
-                  !OffSeasonRules.WorkSeason(OffSeasonRules.CloseKind.Lodge, true, true), "OS13", "the months with work: guns for a pump house, guns or the open season for a shed");
+                  OffSeasonRules.WorkSeason(Shed, false, true) && !OffSeasonRules.WorkSeason(Shed, false, false) && OffSeasonRules.WorkSeason(Patrol, true, false) &&
+                  OffSeasonRules.WorkSeason(Patrol, false, true) && !OffSeasonRules.WorkSeason(Patrol, false, false) && !OffSeasonRules.WorkSeason(Depot, true, true) &&
+                  !OffSeasonRules.WorkSeason(OffSeasonRules.CloseKind.Lodge, true, true), "OS13", "the months with work: guns for a pump house, guns or the open season for a shed and a patrol");
 
             // Months from June on: the guns' season October to March, the open season November to May, the first trail open in December.
             // The area is off-season from June to November.
-            foreach (OffSeasonRules.CloseKind kind in new[] { Depot, Shed, Pump })
+            foreach (OffSeasonRules.CloseKind kind in new[] { Depot, Shed, Pump, Patrol })
             {
                 foreach (bool tram in new[] { false, true })
                 {

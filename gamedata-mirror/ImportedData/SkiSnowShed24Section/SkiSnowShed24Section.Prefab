@@ -20,7 +20,7 @@
     "m_Pieces": {
         "$id": 3,
         "$type": "3|Game.Prefabs.NetPieceInfo[], Game",
-        "$rlength": 1,
+        "$rlength": 4,
         "$rcontent": [
             {
                 "$id": 4,
@@ -43,12 +43,117 @@
                 "m_RequireNone": {
                     "$id": 7,
                     "$type": 5,
+                    "$rlength": 2,
+                    "$rcontent": [
+                        11,
+                        13
+                    ]
+                },
+                "m_Offset": {
+                    "$type": "6|Unity.Mathematics.float3, Unity.Mathematics",
+                    "x": 0,
+                    "y": 0,
+                    "z": 0
+                }
+            },
+            {
+                "$id": 8,
+                "$type": 4,
+                "m_Piece": $fstrref:"CID:240c4b2216136ee9c3a83413f5cde1b6",
+                "m_RequireAll": {
+                    "$id": 9,
+                    "$type": 5,
+                    "$rlength": 1,
+                    "$rcontent": [
+                        13
+                    ]
+                },
+                "m_RequireAny": {
+                    "$id": 10,
+                    "$type": 5,
+                    "$rlength": 0,
+                    "$rcontent": [
+                    ]
+                },
+                "m_RequireNone": {
+                    "$id": 11,
+                    "$type": 5,
+                    "$rlength": 2,
+                    "$rcontent": [
+                        66,
+                        11
+                    ]
+                },
+                "m_Offset": {
+                    "$type": 6,
+                    "x": 0,
+                    "y": 0,
+                    "z": 0
+                }
+            },
+            {
+                "$id": 12,
+                "$type": 4,
+                "m_Piece": $fstrref:"CID:bb1b593ca79e8129931380c1bf1b7a8d",
+                "m_RequireAll": {
+                    "$id": 13,
+                    "$type": 5,
+                    "$rlength": 1,
+                    "$rcontent": [
+                        11
+                    ]
+                },
+                "m_RequireAny": {
+                    "$id": 14,
+                    "$type": 5,
+                    "$rlength": 0,
+                    "$rcontent": [
+                    ]
+                },
+                "m_RequireNone": {
+                    "$id": 15,
+                    "$type": 5,
                     "$rlength": 0,
                     "$rcontent": [
                     ]
                 },
                 "m_Offset": {
-                    "$type": "6|Unity.Mathematics.float3, Unity.Mathematics",
+                    "$type": 6,
+                    "x": 0,
+                    "y": 0,
+                    "z": 0
+                }
+            },
+            {
+                "$id": 16,
+                "$type": 4,
+                "m_Piece": $fstrref:"CID:bb1b593ca79e8129931380c1bf1b7a8d",
+                "m_RequireAll": {
+                    "$id": 17,
+                    "$type": 5,
+                    "$rlength": 2,
+                    "$rcontent": [
+                        13,
+                        66
+                    ]
+                },
+                "m_RequireAny": {
+                    "$id": 18,
+                    "$type": 5,
+                    "$rlength": 0,
+                    "$rcontent": [
+                    ]
+                },
+                "m_RequireNone": {
+                    "$id": 19,
+                    "$type": 5,
+                    "$rlength": 1,
+                    "$rcontent": [
+                        11
+                    ]
+                },
+                "m_Offset": {
+                    "$type": 6,
                     "x": 0,
                     "y": 0,
                     "z": 0

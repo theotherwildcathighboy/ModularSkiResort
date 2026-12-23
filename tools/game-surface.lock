@@ -53,10 +53,13 @@ type Game.Buildings.CityServiceWorkplaceInitializeSystem class ce10748843
 type Game.Buildings.Condemned struct c03067256b
 type Game.Buildings.CrimeProducer struct c1c14b101f m_PatrolRequest:Entity m_Crime:float m_DispatchIndex:byte
 type Game.Buildings.EarlyDisasterWarningDuration struct 90ecd8a797 m_EndFrame:uint
+type Game.Buildings.EarlyDisasterWarningSystem struct d94c438020
 type Game.Buildings.Efficiency struct 6d9a0f5ef5 burst:w:ResortParkRulesSystem,SkiDaySystem,SkiLiftTicketSystem,SkiResortAttractivenessSystem m_Factor:EfficiencyFactor m_Efficiency:float
 type Game.Buildings.EfficiencyFactor enum e28354ff9c burst:r:ResortParkRulesSystem Destroyed=0 Abandoned=1 Disabled=2 Fire=3 ServiceBudget=4 NotEnoughEmployees=5 SickEmployees=6 EmployeeHappiness=7 ElectricitySupply=8 ElectricityFee=9 WaterSupply=10 DirtyWater=11 SewageHandling=12 WaterFee=13 Garbage=14 Telecom=15 Mail=16 MaterialSupply=17 WindSpeed=18 WaterDepth=19 SunIntensity=20 NaturalResources=21 CityModifierSoftware=22 CityModifierElectronics=23 CityModifierIndustrialEfficiency=24 CityModifierOfficeEfficiency=25 CityModifierHospitalEfficiency=26 SpecializationBonus=27 CityModifierFishInput=28 CityModifierFishHub=29 LackResources=30 GateBypass=31 MaintenanceBudget=32 StaffBudget=33 ParkMaintenance=34 NoisePollution=35 AirPollution=36 GroundPollution=37 OverlayDistrictRequirement=38 Count=39
 type Game.Buildings.ElectricityConsumer struct 26c6e15dcf burst:r:LiftPowerReadBurst m_WantedConsumption:int m_FulfilledConsumption:int m_CooldownCounter:short m_Flags:ElectricityConsumerFlags
 type Game.Buildings.ElectricityConsumerFlags enum 648edf3b36 burst:r:LiftPowerReadBurst None=0 Connected=1 NoElectricityWarning=2 BottleneckWarning=4
+type Game.Buildings.EmergencyShelter struct 62500deec7 m_TargetRequest:Entity m_Flags:EmergencyShelterFlags
+type Game.Buildings.EmergencyShelterFlags enum 1a1e920e13 HasAvailableVehicles=1 HasShelterSpace=2
 type Game.Buildings.Extension struct dcab697e0c burst:r:SkiCarrierSystem,SkiGroomerSystem,TrailRibbonSystem m_Flags:ExtensionFlags
 type Game.Buildings.ExtensionFlags enum 7197959467 burst:r:SkiCarrierSystem,SkiGroomerSystem,TrailRibbonSystem None=0 Disabled=1
 type Game.Buildings.ExtractorFacility struct 6e49de2a8b m_Flags:ExtractorFlags m_Timer:byte m_MainBuildingFlags:BuildingFlags
@@ -114,7 +117,7 @@ type Game.Citizens.CitizenUtils class feffff411d
 type Game.Citizens.CommuterHousehold struct 9ef0b63f6b burst:r:SkiDaySystem m_OriginalFrom:Entity
 type Game.Citizens.CoordinatedMeeting struct 5f867484e0 burst:r:SkiDaySystem,SkiGuestCounterSystem,SkiOutingSnapSystem m_Status:MeetingStatus m_Phase:int m_Target:Entity m_PhaseEndTime:uint
 type Game.Citizens.CoordinatedMeetingAttendee struct 516239b743 burst:r:SkiGuestCounterSystem,SkiOutingSnapSystem m_Attendee:Entity
-type Game.Citizens.CurrentBuilding struct 9753740fee burst:r:SkiCustodyHeal,SkiDayLunchShareSystem,SkiDaySystem,SkiGuestCounterSystem,SkiOutingSnapSystem m_CurrentBuilding:Entity
+type Game.Citizens.CurrentBuilding struct 9753740fee burst:r:SkiAvalancheMapSystem,SkiCustodyHeal,SkiDayLunchShareSystem,SkiDaySystem,SkiGuestCounterSystem,SkiOutingSnapSystem m_CurrentBuilding:Entity
 type Game.Citizens.CurrentTransport struct faa58dd2d4 burst:r:SkiCustodyHeal,SkiDaySystem,SkiOutingSnapSystem m_CurrentTransport:Entity
 type Game.Citizens.EngagedInActivity struct d853f8769f burst:r:SkiCustodyHeal
 type Game.Citizens.ExpectedRidePassenger struct 424d6d2963 burst:r:SkiCustodyHeal m_Ride:Entity
@@ -226,6 +229,9 @@ type Game.Events.AddHealthProblemSystem class 422258c613
 type Game.Events.AddMeetingSystem class f3807ae463
 type Game.Events.AttendingEvent struct b2262b6b52 burst:r:SkiDaySystem m_Event:Entity
 type Game.Events.CalendarEvent struct f9acc89f34
+type Game.Events.DangerFlags enum f8ce912af1 StayIndoors=1 Evacuate=2 UseTransport=4 WaitingCitizens=8
+type Game.Events.Duration struct 6713f6e62e m_StartFrame:uint m_EndFrame:uint
+type Game.Events.Endanger struct 3575e9d368 m_Event:Entity m_Target:Entity m_Flags:DangerFlags m_EndFrame:uint
 type Game.Events.InitializeSystem class 9bec31d21b
 type Game.Events.OnFire struct 112a599431 m_Event:Entity m_RescueRequest:Entity m_Intensity:float m_RequestFrame:uint
 type Game.GameMode enum 1d3b6a13b0 None=0 Other=1 Game=2 Editor=4 MainMenu=8 GameOrEditor=6 All=15
@@ -319,6 +325,7 @@ type Game.Objects.AlignSystem class 9d76312a0a
 type Game.Objects.Aligned struct 8bf7c2c6c6 m_SubObjectIndex:ushort
 type Game.Objects.Damage struct c0d90caed4 m_Object:Entity m_Delta:float3
 type Game.Objects.DamageSystem class 552cd42e42
+type Game.Objects.Damaged struct ab783195e7 m_Damage:float3
 type Game.Objects.Decoration struct b5557caa3d
 type Game.Objects.Destroy struct 9dbce9478f m_Object:Entity m_Event:Entity
 type Game.Objects.DestroySystem class 72d3323f63

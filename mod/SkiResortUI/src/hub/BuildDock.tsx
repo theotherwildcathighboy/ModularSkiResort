@@ -15,7 +15,7 @@ import { Unit } from "cs2/l10n";
 import { GLADE_LEVEL_MAX, GLADE_LEVEL_MIN, PARK_PICKS, clampGladeLevel, hubTriggers } from "../bindings";
 import type { DrawRun, GladeState, KeyHints, LiftLineState, MergeOverlayState, QuickRunsState, SignToolState } from "../bindings";
 import type { LocEntry, Translate } from "../l10n";
-import { BUILD_ITEMS, buildMeta } from "./buildItems";
+import { buildMeta } from "./buildItems";
 import type { OrderedBuildItem } from "./buildItems";
 import { DOCK_COLUMNS, DOCK_ROWS, GLADE_STOPS, PLANNER_STEPS, RULE_DIST_M, dockLayout, line1Variant, liftTypeChip, liftTypeLocked } from "./hubRules";
 import type { DockTool, KeyHint } from "./hubRules";
@@ -239,8 +239,8 @@ function signCells(s: SignToolState, t: Translate): DockCell[] {
     .filter((c): c is DockCell => c !== null);
 }
 
-/** Cat track mode: the Mode chips (or Create and Cancel while pieces wait), snowmaking on new tracks, snapping and Dig only (behind the fold:
- *  the first page has no free cell; wide, so its label fits at every text scale). One width over every piece. */
+/** Cat track mode: the Mode chips (or Create and Cancel while pieces wait), snowmaking on new tracks, snapping, then Dig only and Even slope behind the
+ *  fold (the first page has no free cell; Dig only is wide, so its label fits at every text scale). One width over every piece. */
 function catTrackCells(draw: DrawRun, t: Translate, buildKey: string): DockCell[] {
   return [
     ...(draw.pending ? pendingCells(draw, buildKey, t) : [modeCell(draw, t)]),
@@ -249,6 +249,8 @@ function catTrackCells(draw: DrawRun, t: Translate, buildKey: string): DockCell[
     snapCell(draw, t),
     { key: "skiWay", label: t(HUB_LOC.catTrackSkiWay), wide: true,
       control: <Check on={draw.skiWay} tip={t(HUB_LOC.catTrackSkiWayTip)} onSet={(on) => hubTriggers.setDrawRun("skiWay", on ? 1 : 0)} /> },
+    { key: "evenSlope", label: t(HUB_LOC.catTrackEvenSlope),
+      control: <Check on={draw.evenSlope} tip={t(HUB_LOC.catTrackEvenSlopeTip)} onSet={(on) => hubTriggers.setDrawRun("evenSlope", on ? 1 : 0)} /> },
   ];
 }
 
@@ -315,7 +317,7 @@ function liftCells(line: LiftLineState, active: OrderedBuildItem | null, types: 
 }
 
 /** A vanilla tool (a station, a building, the fence, a shed): the dock shows what vanilla's own panel cannot, the asset's facts. A snow
- *  shed adds the width choice: its siblings in the family, one chip each (a click starts that shed). */
+ *  shed adds the Width row, a fence the Type row: its siblings in the family, one chip each (a click starts that one). */
 function vanillaCells(active: OrderedBuildItem, siblings: readonly OrderedBuildItem[], t: Translate): DockCell[] {
   const cells: DockCell[] = [];
   // A lift station's siblings are its role in the other lift types (BuildStrip): the Type row
@@ -323,13 +325,13 @@ function vanillaCells(active: OrderedBuildItem, siblings: readonly OrderedBuildI
     const type = typeCell(siblings, active.id, false, t);
     if (type) cells.push(type);
   }
-  const shed = siblings.length > 1 && BUILD_ITEMS.some((m) => m.id === active.id && m.kind === "shed");
-  if (shed) {
-    cells.push({ key: "width", label: t(HUB_LOC.dockWidth), wide: true, control: (
+  const kind = kindOf(active.id);
+  if (siblings.length > 1 && (kind === "shed" || kind === "fence")) {
+    const shed = kind === "shed";
+    cells.push({ key: shed ? "width" : "type", label: t(shed ? HUB_LOC.dockWidth : HUB_LOC.dockType), wide: true, control: (
       <Seg items={siblings.map((s) => ({ key: s.id, label: t(BUILD_LABEL[s.id] ?? labelEntry(s.id)), on: s.id === active.id, onSelect: () => hubTriggers.launch(s.id) }))} />
     ) });
   }
-  const kind = kindOf(active.id);
   const terrain = terrainLine(active.id);
   // A fold never opens facts alone. The status line names the one-time cost ("<name> · <cost>",
   // Line1), so the dock does not repeat it. A station: its power and terrain as ONE fact line under the Type row (its monthly fact is a

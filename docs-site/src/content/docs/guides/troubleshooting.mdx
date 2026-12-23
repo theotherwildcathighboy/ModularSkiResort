@@ -11,7 +11,7 @@ Start with the hub's problem line. If the hub shows nothing, or a hub line point
 
 | Line | Cause and fix |
 |---|---|
-| *Out of range of every Welcome Sign* | Outside every sign's ski area radius (**5 km** by default, option *Ski area radius* in Options > Modular Ski Resort > Ski area balance). Unlinked trails and lifts score **0**. |
+| *Out of range of every Welcome Sign* | Outside every sign's ski area radius (**5 km** by default, option *Ski area radius* in Options > Modular Ski Resort > Mountain). Unlinked trails and lifts score **0**. |
 | *No trails yet* | Draw a trail inside a Welcome Sign's ski area. See [Trails and Snow](/guides/runs-and-snow/). |
 | *Trails being rated: N* | The mod rates trails one at a time. A new trail adds **0** until it has a rating. A reshaped trail keeps its last rating. |
 | *Lodges in no ski area: N* / *Ski schools in no ski area: N* | Out of range of every Welcome Sign, so they add nothing (a school teaches nobody). Move them closer or place a sign. |
@@ -76,9 +76,9 @@ Tickets missing from the Economy panel: check the log first, then [Economy](/gui
 
 ## Common Cases
 
-- **Trail never opens.** Open requires **50 cm** of snow on **60 %** of the trail and snow from top to bottom ([Snow Conditions](/guides/runs-and-snow/#snow-conditions)). When the trail's tooltip says the snow is too thin at the bottom, the lower end is too warm. End the trail higher up. Fixes: turn on the trail's **Snow guns** or raise *Snowmaking margin*. On a map without winter, turn off **Snow & season gating**. Both options are in Options > Modular Ski Resort > Snow.
+- **Trail never opens.** Open requires **50 cm** of snow on **60 %** of the trail and snow from top to bottom ([Snow Conditions](/guides/runs-and-snow/#snow-conditions)). When the trail's tooltip says the snow is too thin at the bottom, the lower end is too warm. End the trail higher up. Fixes: turn on the trail's **Snow guns** or raise *Snowmaking margin*. On a map without winter, turn off **Trails need snow to open**. Both options are in Options > Modular Ski Resort > Mountain.
 - **Chairs stopped.** Hub: *Lift X: chairs stopped*. The lift still counts. Log: `Lifts [state]`, `Lift [power]`.
-- **Hub button missing.** Options > Modular Ski Resort > Ski Resort hub. The hub is always in the Universal Mod Panel.
+- **Hub button missing.** Options > Modular Ski Resort > General. The hub is always in the Universal Mod Panel.
 - **DLL and UI version mismatch notice.** Reinstall the mod. Building works. Resort statistics stay hidden until both halves match.
 - **Resort Planner scan stops with an error.** The planner stays usable: change the outline and scan again. An error elsewhere in the tool turns it off until the next game load (hub: *The Resort Planner hit an error and is off until the next load*). Reload the save. Log: `QuickRuns [scan]`.
 - **Trails gone after a Welcome Sign was bulldozed.** Bulldozing a sign deletes every trail linked to it, with the trails' glade trees, after a warning. Trail fees are not refunded. **Relocate** in the sign's info panel moves it and keeps its trails.
@@ -86,4 +86,4 @@ Tickets missing from the Economy panel: check the log first, then [Economy](/gui
 ## Bug Reports
 
 - **Where:** the [Paradox forum thread](https://forum.paradoxplaza.com/forum/threads/modular-ski-resort.1949673/) or the [Discord thread](https://discord.com/channels/263634513861541888/1570379334672326736).
-- **Include:** the steps that led to the problem, and the report from **Options > Modular Ski Resort > Diagnostics > Copy diagnostics** (pasted from the clipboard: versions, computer, changed options, code mods and the log's newest errors). If you can, attach `SkiResortMod.Mod.log` too (see [Log File](#log-file)).
+- **Include:** the steps that led to the problem, and the report from **Options > Modular Ski Resort > Controls > Copy diagnostics** (pasted from the clipboard: versions, computer, changed options, code mods and the log's newest errors). If you can, attach `SkiResortMod.Mod.log` too (see [Log File](#log-file)).

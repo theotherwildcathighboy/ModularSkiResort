@@ -89,6 +89,7 @@
     "SkiSignSetGateE": {"family":"SkiSignSetGate","letter":"E","since":"2026-12-14T17:42:39Z","prefabs":["SkiSignSetGate"],"normal_sha1":"7cdd95d2754cdb31571921e3632c8796f0dda647"},
     "SkiSignSetSchoolE": {"family":"SkiSignSetSchool","letter":"E","since":"2026-12-14T17:42:39Z","prefabs":["SkiSignSetSchool"],"normal_sha1":"7cdd95d2754cdb31571921e3632c8796f0dda647"},
     "SkiSlowBannerC": {"family":"SkiSlowBanner","letter":"C","since":"2026-12-14T17:42:39Z","prefabs":["SkiSlowBanner"],"atlas_px":512,"normal_sha1":"c8069272138f21a14c943c76a0d5158bbe235ec0"},
+    "SkiSnowShed16DeckPieceA": {"family":"SkiSnowShed16DeckPiece","letter":"A","since":"2026-12-23T19:30:53Z","prefabs":["SkiSnowShed16Section"],"normal_sha1":"c8069272138f21a14c943c76a0d5158bbe235ec0"},
     "SkiTrailMapBoardB": {"family":"SkiTrailMapBoard","letter":"B","since":"2026-12-14T17:42:39Z","prefabs":["SkiTrailMapBoard"],"atlas_px":1024,"normal_sha1":"630ae8bd7cd1e0ca67c50e0c6e977eb31f8ce072"},
     "SkiTrailPoleB": {"family":"SkiTrailPole","letter":"B","since":"2026-12-14T17:42:39Z","prefabs":["SkiTrailPole"],"atlas_px":512,"normal_sha1":"c8069272138f21a14c943c76a0d5158bbe235ec0"},
     "SkiTrailSignCircleB": {"family":"SkiTrailSignCircle","letter":"B","since":"2026-12-14T17:42:39Z","prefabs":["SkiTrailSignCircle"],"atlas_px":512,"normal_sha1":"b0d7aeece44708c6f877031dcf219a339a1feacf"},

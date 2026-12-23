@@ -161,6 +161,9 @@
     <!-- 1.1 T354b: avalanche slides (AV-S1..AV-S13; pure: Unity.Mathematics + AvalancheRules). -->
     <!-- 1.1 T354e: storm holds (AV-W1..AV-W7; pure: System only). -->
     <Compile Include="HazardStormTests.cs" />
+    <!-- the ski patrol closed off-season is open for the first avalanche control (PC-1..PC-4; pure: System). -->
+    <Compile Include="PatrolSeasonTests.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\OffSeasonRules.cs" Link="OffSeasonRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\StormRules.cs" Link="StormRules.cs" />
     <Compile Include="HazardSlideTests.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\HazardSlideRules.cs" Link="HazardSlideRules.cs" />
@@ -240,6 +243,14 @@
   <ItemGroup>
     <Compile Include="HistoryTests.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiResortHistory.cs" Link="SkiResortHistory.cs" />
+  </ItemGroup>
+  <!-- The options page: the real settings class and its English text over stand-ins for the game types (OP-1 to OP-5). -->
+  <ItemGroup>
+    <Compile Include="SettingsPageTests.cs" />
+    <Compile Include="SettingsPageStubs.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Settings\SkiResortSettings.cs" Link="SkiResortSettings.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Settings\LocaleEN.cs" Link="SettingsLocaleEN.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\OffSeasonRules.cs" Link="OffSeasonRules.cs" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="UnityMathematics.NoDeps" Version="1.3.2" />

@@ -63,6 +63,7 @@
     <Compile Include="..\..\mod\SkiResortMod\Systems\TrailLotRules.cs" Link="TrailLotRules.cs" />
     <Compile Include="SnowSeasons.cs" />
     <Compile Include="BaseApron.cs" />
+    <Compile Include="StationGround.cs" />
     <Compile Include="NaturalBar.cs" />
     <Compile Include="CapacitySnow.cs" />
     <Compile Include="GroomNight.cs" />
@@ -95,6 +96,7 @@
     <!-- natural trails show the game's snow, the first build after a load, the skiers on a bare trail (TB-NS*, TB-NL8) -->
     <Compile Include="NaturalSnow.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\BaseApronRules.cs" Link="BaseApronRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\StationGroundRules.cs" Link="StationGroundRules.cs" />
     <!-- the draw tooltip stays on screen and leads with its warning (TooltipFlipRules.cs) -->
     <Compile Include="TooltipFlip.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\TooltipFlipRules.cs" Link="TooltipFlipRules.cs" />
@@ -110,6 +112,9 @@
     <Compile Include="SlideStory.cs" />
     <!-- AvalancheMap.cs (AV-M1..M7): the avalanche paths of a whole map -->
     <Compile Include="AvalancheMap.cs" />
+    <!-- MapSlide.cs (AV-W1..W7): the slides outside the ski areas -->
+    <Compile Include="MapSlide.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\MapSlideRules.cs" Link="MapSlideRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\AvalancheRules.cs" Link="AvalancheRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiDayRules.cs" Link="SkiDayRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiParkingRules.cs" Link="SkiParkingRules.cs" />
