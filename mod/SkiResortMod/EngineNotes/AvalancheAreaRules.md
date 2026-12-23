@@ -1,7 +1,7 @@
 # AvalancheAreaRules: what the avalanche view draws
 
 A mountain map has thousands of paths, and most of them reach nothing. A drawing of all paths covers the map and says nothing. So the view
-shows only the paths that reach a building, a road or a track. It draws them as areas, like a hazard map.
+shows only the paths that can harm a building, a road or a track. It draws them as areas, like a hazard map.
 
 ## The size that arrives
 
@@ -14,12 +14,17 @@ of them can carry size 4 or 5 somewhere. But most of these buildings stand at th
 The largest path is 830 m long, so a size 5 slide arrives nowhere as a size 5. The class "very large" is size 4 then.
 A building counts with the size at the point where the path comes closest to it.
 
-| Recorded city | Paths | Exposed | Small (1, 2) | Large (3) | Very large (4, 5) |
-|---|---|---|---|---|---|
-| Corwen, by the arriving size | 894 | 6 | 6 | 0 | 0 |
-| Corwen, by the largest size of the path | 894 | 6 | 0 | 1 | 5 |
-| Old Tappan, by the arriving size | 3,726 | 43 | 34 | 3 | 6 |
-| Old Tappan, by the largest size of the path | 3,726 | 43 | 5 | 5 | 33 |
+Where only size 1 arrives, a building does not count, because such a slide hurts nothing (`AvalancheSizeRules.Harms`). This also leaves out
+the start of a path. Within 90 m of the release a slide is size 1 at most. So a turbine or a top station on the ridge above a slide is not
+in danger, and no other rule is needed for it. A drawn path still shows its size 1 parts in yellow.
+
+| Recorded city | Paths | Reached at all | Exposed (size 2 or more) | Size 2 | Size 3 | Size 4 |
+|---|---|---|---|---|---|---|
+| Corwen | 894 | 6 | 0 | 0 | 0 | 0 |
+| Old Tappan | 3,726 | 43 | 15 | 6 | 3 | 6 |
+
+All 15 paths can carry size 5 somewhere. The highest of the buildings stands 42 m under its release and 89 m along the path.
+The height of a building over the path is not read. On Old Tappan some turbines stand 20 to 37 m above the gully beside them.
 
 ## The areas
 
@@ -32,8 +37,8 @@ Each line knows the heights under it, and the renderer's box is only that high. 
 as the whole terrain. 3,358 such lines cost about 13 ms a frame (EngineNotes/SkiSlopeOverlaySystem.md). A strip is cut where its ground
 rises more than 40 m.
 
-Old Tappan needs 8,871 strips and 3,014 edge pieces, Corwen 1,180 and 632.
+Old Tappan needs 3,451 strips and 1,178 edge pieces, Corwen none.
 
 Paths that reach nothing are not drawn at all. A tint for them would cover most of a mountain map again.
 
-Tests: TrailBatch AV-A1 to AV-A4.
+Tests: TrailBatch AV-A1 to AV-A5.

@@ -437,7 +437,7 @@ namespace SkiResortMod.Systems
             ["disabled"] = m_Disabled ? 1 : 0, ["viewOpen"] = m_LastIsOurs ? 1 : 0, ["overlayShown"] = m_Shown ? 1 : 0,
             ["zones"] = m_Counts.Zones, ["size2"] = m_Counts.Size2, ["size3"] = m_Counts.Size3, ["size4"] = m_Counts.Size4, ["size5"] = m_Counts.Size5,
             ["full"] = m_Counts.Full ? 1 : 0, ["startCells"] = m_Counts.StartCells, ["droppedSize1"] = m_Counts.Small, ["points"] = m_Counts.Points,
-            ["exposed"] = math.csum(m_ByClass), ["small12"] = m_ByClass.x, ["large3"] = m_ByClass.y, ["veryLarge45"] = m_ByClass.z, ["lines"] = m_Lines.IsCreated ? m_Lines.Length : 0, ["withBuilding"] = m_Exposed.x, ["withRoad"] = m_Exposed.y, ["withTrack"] = m_Exposed.z,
+            ["exposed"] = math.csum(m_ByClass), ["small2"] = m_ByClass.x, ["large3"] = m_ByClass.y, ["veryLarge45"] = m_ByClass.z, ["lines"] = m_Lines.IsCreated ? m_Lines.Length : 0, ["withBuilding"] = m_Exposed.x, ["withRoad"] = m_Exposed.y, ["withTrack"] = m_Exposed.z,
             ["mainMs"] = m_LastMainMs, ["jobs"] = m_LastJobs, ["totalMs"] = m_LastTotalMs, ["keptBytes"] = KeptBytes(),
         };
 
