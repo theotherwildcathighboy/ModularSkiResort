@@ -81,7 +81,7 @@ namespace SkiResortMod.Systems
         /// <summary>The type of the small pictures against the whole mountain's.</summary>
         public const float SmallType = 0.74f;
 
-        public static int MainW(int layout, int parts, int w) => layout == Over || parts < 2 ? w : (int)(w * MainShare) & ~1;
+        public static int MainW(int layout, int parts, int w) => layout == Over || parts < 1 ? w : (int)(w * MainShare) & ~1;
 
         private static PosterRules.InsetLayout Box(float x, float y, float w, float h, int paintH)
         {
@@ -222,7 +222,8 @@ namespace SkiResortMod.Systems
         /// <summary>The corner of a small picture (0..W, 0..H) that covers the fewest lines; the lower corners at equal counts.</summary>
         public static float4 LocatorBox(int w, int h, float aspect, float[] lines)
         {
-            float lw = math.floor(w * LocatorShare), lh = math.floor(lw / math.max(0.5f, aspect)), m = math.floor(w * 0.012f);
+            int2 size = LocatorSize(w, aspect);
+            float lw = size.x, lh = size.y, m = math.floor(w * 0.012f);
             float4 best = default;
             int fewest = int.MaxValue;
             for (int c = 0; c < 4; c++)
@@ -236,6 +237,16 @@ namespace SkiResortMod.Systems
                 }
             }
             return best;
+        }
+
+        /// <summary>How much of the paper's white the small map takes (Thumb).</summary>
+        public const float ThumbLighten = 0.35f;
+
+        /// <summary>The small map's size in a picture <paramref name="w"/> px wide; <paramref name="aspect"/>: the whole mountain's picture.</summary>
+        public static int2 LocatorSize(int w, float aspect)
+        {
+            float lw = math.floor(w * LocatorShare);
+            return new int2((int)lw, (int)math.floor(lw / math.max(0.5f, aspect)));
         }
 
         /// <summary>The whole mountain's painting, averaged down into a box of the sheet and lightened, so the marked part stands out.</summary>

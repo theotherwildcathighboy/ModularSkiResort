@@ -1,10 +1,10 @@
 // SkiResortHubUISystem.TrailMapExport.cs - the trail map's "Save as picture".
 // Trigger trailMapExport(size, labels): size 0 Screen (the game window's size), 1 Poster (4096 x 2560 with the printed band); labels false =
 // the clean painting only. The hub hands PanoramaSystem.Export the map's trails and lifts (the same input as the Panorama view) and an
-// ExportOrder with every text in the player's language and units: the area's name, the file name template, the summit and base texts,
-// each trail's mark (the grading in use), and the band's facts (the frame's stats as mountainFacts / mapFrame count them, the map key,
-// the lift table). The painting and the file happen off the main frame (PanoramaSystem.Export.cs).
-// Binding fields (TrailMapState): exportState (bindings.ts TRAIL_MAP_EXPORT), exportFile (the saved file's name), exportFail
+// ExportOrder with every text in the player's language and units: the area's name, the file name templates and the band's facts (the frame's
+// stats as mountainFacts / mapFrame count them, the map key, the lift table, the trail table). The painting and the file happen off the main
+// thread (PanoramaSystem.Export.cs).
+// Binding fields (TrailMapState): exportState (bindings.ts TRAIL_MAP_EXPORT), exportFile (the saved file's name), exportList (the trail list's own file), exportFail
 // (1 the Screenshots folder could not be written, 2 the picture could not be made). Never saved.
 
 using System;
@@ -51,19 +51,8 @@ namespace SkiResortMod.Systems
                 return;
             }
             ExportOrderOf(size, labels, out PanoramaSystem.ExportOrder order);
-            bool eu = DisplayState.Scheme == GradeScheme.European;
-            pano.BeginInput();
-            for (int t = 0; t < m_MapTrails.Count; t++)
-            {
-                MapTrail mt = m_MapTrails[t];
-                TrailMarkAndInk(mt, eu, out _, out _, out int ink);
-                pano.AddTrail(m_MapGeom[t], mt.Loop, mt.TrailKind, mt.Band, mt.WidthM, mt.Name, mt.Entity, ink);
-            }
-            for (int i = 0; i < m_MapLifts.Count; i++)
-                pano.AddLift(m_MapLiftEnds[i].xy, m_MapLiftEnds[i].zw, m_MapLifts[i].Name, m_MapLifts[i].Entity);
-            PushAreaPoints(pano);   // the hub's summit and base (one definition), the base area, the lowest-point mark and the peaks
-            PushPlaces(pano);       // the area's places and parking totals (the poster's icon rows and key)
-            bool started = pano.Export(m_MapMin, m_MapSize, order);
+            PushArea(pano);
+            bool started = pano.Export(m_MapMin, m_MapSize, AreaEditsOf(m_SelectedResort), order);
             Mod.Log.Info($"Hub [trail map] save as picture: {(size == ExportSizePoster ? "Poster" : "Screen")}, names {(labels ? "on" : "off")}, " +
                          $"{m_MapTrails.Count} trails, {m_MapLifts.Count} lifts ({source}){(started ? "" : ": not started")}");
             LastTriggerText = $"trailMapExport({size}, {labels}){(started ? "" : ": not started")}";
@@ -81,7 +70,7 @@ namespace SkiResortMod.Systems
             ink = PanoramaPasses.TrailInkOf(mt.Band, cls, eu);
         }
 
-        /// <summary>The order: sizes, folders, texts, marks and the band's facts of the selected area.</summary>
+        /// <summary>The order: sizes, folders, texts and the band's facts of the selected area.</summary>
         private void ExportOrderOf(int size, bool labels, out PanoramaSystem.ExportOrder order)
         {
             bool imperial = DisplayState.LengthImperial;
@@ -90,7 +79,6 @@ namespace SkiResortMod.Systems
             string root = Environment.GetEnvironmentVariable("CSII_USERDATAPATH");
             if (string.IsNullOrEmpty(root))
                 root = UnityEngine.Application.persistentDataPath;   // main-thread ok: the trigger frame (SkiDiagnostics.LogFilePath's rule)
-            string summitFmt = Hub("TRAIL_MAP_FMT[Summit]", "Summit {M}"), baseFmt = Hub("TRAIL_MAP_FMT[Base]", "Base {M}");
             order = new PanoramaSystem.ExportOrder
             {
                 Choice = size == ExportSizePoster ? PosterRules.SizePoster : PosterRules.SizeScreen,
@@ -99,33 +87,17 @@ namespace SkiResortMod.Systems
                 ScreenH = UnityEngine.Screen.height,
                 Area = AreaName(area),
                 FallbackArea = Hub("TRAIL_MAP_EXPORT_AREA", "Ski area"),
-                Title = Hub("TRAIL_MAP", "Trail map"),
-                North = Hub("TRAIL_MAP_NORTH", "N"),
                 FileTemplate = Hub("TRAIL_MAP_EXPORT_FILE", "{NAME} trail map {DATE}"),
-                SummitText = m => summitFmt.Replace("{M}", DisplayUnits.HeightText(m, imperial)),
-                BaseText = m => baseFmt.Replace("{M}", DisplayUnits.HeightText(m, imperial)),
-                HeightText = m => DisplayUnits.HeightText(m, imperial),
-                FontFolder = Path.Combine(UnityEngine.Application.dataPath, PosterRules.FontSubFolder),
+                ListTemplate = Hub("TRAIL_MAP_EXPORT_FILE_LIST", "{NAME} trail list {DATE}"),
+                AreaText = AreaTexts(),
                 OutFolder = Path.Combine(root, "Screenshots"),
             };
-            bool numbersOn = Mod.Settings == null || Mod.Settings.ShowTrailNumbers;
-            foreach (MapTrail mt in m_MapTrails)
-            {
-                TrailMarkAndInk(mt, eu, out int shape, out float3 c, out _);
-                order.Marks.Add(new float4(shape, c));
-                // the panel's rule (trailMapRules numberedMap / panoDiscNumber): a saved number while Options "Trail
-                // numbers" is on, unless the fallback name ("Trail 12") already holds it
-                order.Numbers.Add(numbersOn && labels && mt.Number >= 1 && !mt.DefaultName && !string.IsNullOrEmpty(mt.Name) ? mt.Number : 0);
-            }
-            // the inset's heading by side (literal keys: check-bundle R4 finds each one)
-            order.SideNames = new[]
-            {
-                Loc("SkiResort.Hub.TRAIL_MAP_SIDE[0]", "North side"), Loc("SkiResort.Hub.TRAIL_MAP_SIDE[1]", "Northeast side"), Loc("SkiResort.Hub.TRAIL_MAP_SIDE[2]", "East side"),
-                Loc("SkiResort.Hub.TRAIL_MAP_SIDE[3]", "Southeast side"), Loc("SkiResort.Hub.TRAIL_MAP_SIDE[4]", "South side"), Loc("SkiResort.Hub.TRAIL_MAP_SIDE[5]", "Southwest side"),
-                Loc("SkiResort.Hub.TRAIL_MAP_SIDE[6]", "West side"), Loc("SkiResort.Hub.TRAIL_MAP_SIDE[7]", "Northwest side"),
-            };
             if (size == ExportSizePoster && labels)
-                order.Facts = FactsOf(area, imperial, eu);
+            {
+                order.Facts = FactsOf(area, imperial, eu, out List<int> shapes);
+                order.Trails = TrailTableOf(imperial, eu);
+                order.Trails.ShareShapes.AddRange(shapes);
+            }
         }
 
         /// <summary>what the poster's key says of the places: the glyph mask (bit = Pictos id) and the lot and street spaces. From
@@ -142,8 +114,9 @@ namespace SkiResortMod.Systems
         /// <summary>The band's facts: the hub frame's stats (hubRules mountainFacts: pistes are the trails that are not cat tracks,
         /// snowmaking = the share of their area with guns, lit trails, lifts that run), the area row (ratings, capacity, lodges), the map
         /// key of the grading in use, and the lift table (the map's lifts, in the map's order).</summary>
-        private PosterRules.Facts FactsOf(Entity area, bool imperial, bool eu)
+        private PosterRules.Facts FactsOf(Entity area, bool imperial, bool eu, out List<int> shapes)
         {
+            shapes = new List<int>();
             var f = new PosterRules.Facts
             {
                 Area = AreaName(area),
@@ -160,14 +133,7 @@ namespace SkiResortMod.Systems
                 HeadRide = Hub("LIFT_RIDE", "Ride time"),
                 HeadCapacity = Hub("LIFT_CAPACITY", "Capacity"),
             };
-            // the season line from the game's calendar, read here on the trigger frame (main thread, once per request)
-            if (m_Time != null && m_ClimateSystem != null && m_PrefabSystem != null)
-            {
-                SkiClimateCalendar.WinterWindow(m_ClimateSystem, m_PrefabSystem, out float winterStart, out float winterEnd);
-                int firstMonth = SkiMoneyRules.SeasonFirstMonthOf(winterStart);
-                int seasonKey = SkiMoneyRules.SeasonKeyOfDate(m_Time.year, m_Time.normalizedDate, firstMonth);
-                f.Season = PosterRules.SeasonText(Hub("TRAIL_MAP_EXPORT_FMT[Season]", "Winter {YEARS}"), seasonKey, firstMonth, winterStart, winterEnd);
-            }
+            f.Season = SeasonLine();
             string moreFmt = Hub("TRAIL_MAP_EXPORT_FMT[MoreLifts]", "{N} more lifts");
             f.MoreLifts = n => moreFmt.Replace("{N}", n.ToString("#,0", System.Globalization.CultureInfo.InvariantCulture));
             // the trails and lifts of the area (mountainFacts: the longest, the lit trails and the snowmaking share are the pistes'; the
@@ -220,22 +186,28 @@ namespace SkiResortMod.Systems
             {
                 int[] counts;
                 float3[] colors;
+                int[] marks;
                 if (eu)
                 {
                     int green = math.min(math.max(0, row.Green), math.max(0, row.EuGreen));
                     counts = new[] { row.Flat, green, row.Green - green, row.Blue, row.Black, row.DoubleBlack };
                     colors = new[] { PosterRules.Flat, PosterRules.Green, PosterRules.Blue, PosterRules.Red, PosterRules.Black, PosterRules.Route };
+                    marks = new[] { PosterRules.MarkShape(0, 0, true), PosterRules.MarkShape(0, 1, true), PosterRules.MarkShape(0, 2, true), PosterRules.MarkShape(0, 3, true),
+                        PosterRules.MarkShape(0, 4, true), PosterRules.MarkShape(0, 5, true) };
                 }
                 else
                 {
                     counts = new[] { row.Flat, row.Green, row.Blue, row.Black, row.DoubleBlack };
                     colors = new[] { PosterRules.Flat, PosterRules.Green, PosterRules.Blue, PosterRules.Black, PosterRules.DoubleBlack };   // double black has its own look (PosterRules.ShareBar)
+                    marks = new[] { PosterRules.MarkShape(0, 0, false), PosterRules.MarkShape(1, 0, false), PosterRules.MarkShape(2, 0, false), PosterRules.MarkShape(3, 0, false),
+                        PosterRules.MarkShape(4, 0, false) };
                 }
                 for (int k = 0; k < counts.Length; k++)
                     if (counts[k] > 0)
                     {
                         f.ShareCounts.Add(counts[k]);
                         f.ShareColors.Add(colors[k]);
+                        shapes.Add(marks[k]);
                     }
             }
             // the map key: the grading in use (the hub legend's rows)
@@ -310,6 +282,41 @@ namespace SkiResortMod.Systems
                 });
             }
             return f;
+        }
+
+        /// <summary>The trail table: every trail of the map with its saved number, its mark in the grading in use, its length and heights as the hub's
+        /// trail rows have them.</summary>
+        private PrintSheet.Facts TrailTableOf(bool imperial, bool eu)
+        {
+            var p = new PrintSheet.Facts
+            {
+                TrailsTitle = Hub("MOUNTAIN[Runs]", "Trails"),
+                HeadTrail = Hub("TRAIL_MAP_EXPORT_HEAD[Trail]", "Trail"),
+                HeadLength = Hub("LIFT_LENGTH", "Length"),
+                HeadTop = Hub("TRAIL_MAP_EXPORT_HEAD[Top]", "Top"),
+                HeadBottom = Hub("TRAIL_MAP_EXPORT_HEAD[Bottom]", "Bottom"),
+                HeadDrop = Hub("TRAIL_MAP_EXPORT_HEAD[Drop]", "Drop"),
+                OtherSheet = Hub("TRAIL_MAP_EXPORT_HEAD[OtherSheet]", "The trail list is a picture of its own."),
+            };
+            const string dash = "–";
+            foreach (MapTrail mt in m_MapTrails)
+            {
+                TrailMarkAndInk(mt, eu, out int shape, out float3 color, out _);
+                bool known = ((IRunSource)m_Catalog).TryGet(mt.Entity, out RunSourceView v) && v.LengthM > 0f && math.isfinite(v.TopM) && math.isfinite(v.BottomM);
+                p.Trails.Add(new PrintSheet.TrailRow
+                {
+                    Number = math.max(0, mt.Number),
+                    Name = mt.Name ?? "",
+                    Shape = shape,
+                    Color = color,
+                    Length = known ? DisplayUnits.LengthText(v.LengthM, imperial) : dash,
+                    Top = known ? DisplayUnits.HeightText(v.TopM, imperial) : dash,
+                    Bottom = known ? DisplayUnits.HeightText(v.BottomM, imperial) : dash,
+                    Drop = known ? DisplayUnits.HeightText(PrintSheet.Drop(v.TopM, v.BottomM, imperial ? DisplayUnits.FeetPerMeter : 1f), imperial) : dash,
+                });
+            }
+            PrintSheet.Sort(p.Trails);
+            return p;
         }
 
         /// <summary>The first letter upper case (the European legend words are lower case in a sentence: "green").</summary>

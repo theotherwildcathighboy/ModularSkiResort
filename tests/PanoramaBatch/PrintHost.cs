@@ -354,7 +354,7 @@ namespace PanoramaBatch
                 Copy(small.Canvas, small.W, small.H, canvas, W, (int)lay.PicX, (int)lay.PicY);
                 drawn |= small.Drawn;
                 float4 at = small.Kept[0] + new float4(lay.PicX, lay.PicY, 0f, 0f);
-                PrintSheet.Thumb(ref main.Bare, main.W, main.H, ref canvas, W, (int4)at, 0.35f);
+                PrintSheet.Thumb(ref main.Bare, main.W, main.H, ref canvas, W, (int4)at, PrintSheet.ThumbLighten);
                 PosterRules.DrawInset(cmd, strings, lay, split.Names[k], new float2(-1f));
                 int part = k;
                 PrintSheet.Locator(cmd, at, whole, t => split.Trail[t] == part, l => split.LiftBase[l] == part || split.LiftTop[l] == part, lay.K);

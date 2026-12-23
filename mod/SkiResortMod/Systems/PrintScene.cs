@@ -46,6 +46,8 @@ namespace SkiResortMod.Systems
         public string[] RoadNames = new string[0];
         /// <summary>True: the whole mountain (peaks, road names, compass). The title plate only with Plate.</summary>
         public bool Overview = true, Plate = true, Compass = true;
+        /// <summary>With Plate: a plain title in the corner when no sky is free for the plate (a picture without a band has no other title).</summary>
+        public bool PlateAlways;
         /// <summary>The bundled hand face opened (the road names use it).</summary>
         public bool Hand;
 
@@ -138,6 +140,8 @@ namespace SkiResortMod.Systems
                 Titled = true;
                 Keep(box);
             }
+            else if (Plate && PlateAlways)
+                Keep(PosterRules.TitlePlate(Cmd, Strings, Area, Title, H, W * 0.4f));
         }
 
         /// <summary>A box no name may cover (x, y, w, h).</summary>

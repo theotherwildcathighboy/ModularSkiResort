@@ -28,6 +28,9 @@ namespace SkiResortMod.Systems
         /// <summary>Map units per side (bindings.ts TRAIL_MAP_UNITS).</summary>
         public const int MapUnits = 1000;
 
+        /// <summary>The corner the hub's compass takes of a painted picture (top right, a share of its side): trailMapRules.ts panoCompassZone.</summary>
+        public const float PanoCompassShare = 0.1f;
+
         /// <summary>The smallest side the map shows (m): one short trail still reads at a sensible scale.</summary>
         public const float MinSizeM = 600f;
 
