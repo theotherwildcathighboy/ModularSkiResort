@@ -61,7 +61,7 @@ namespace SkiResortMod.Systems
         // Each area's passes in force and its room for guests on one full day, from its last hourly run of the season. Memory only: the first
         // run after a load counts the households again (SkiPassRules, the pass limit).
         private readonly System.Collections.Generic.Dictionary<Entity, (int Season, int Held, int Room, SkiDayLimit By)> m_PassHeld =
-            new System.Collections.Generic.Dictionary<Entity, (int Season, int Held, int Room)>();
+            new System.Collections.Generic.Dictionary<Entity, (int Season, int Held, int Room, SkiDayLimit By)>();
         private int m_SaleRoom, m_SaleLimit;   // the scheduled run's
         private SkiDayLimit m_SaleRoomBy;      // what sets its room
         private long m_SaleSoldOutTotal;
