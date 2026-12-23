@@ -262,8 +262,8 @@ namespace SkiResortMod.Systems
         /// <summary>The lateral offset at s in the spine part (positive = right), within +-usable. The lane holds from the entry on and
         /// tapers to the middle only toward the end (the lead-out); the turns fade in from the entry and out toward the end. A taper at
         /// the entry would send every skier of a cabin to one point (merged skiers at a gondola top); each glides to its own lane point
-        /// (Point).</summary>
-        public static float Lateral(in SkiLine line, in SkiPath path, float s, float usableHalfM)
+        /// (Point). <paramref name="near"/>: the things in the way there (SkierClear), none by default.</summary>
+        public static float Lateral(in SkiLine line, in SkiPath path, float s, float usableHalfM, in ClearNear near = default)
         {
             float edge = math.max(0f, math.min(s - path.SStart, path.SEnd - s));
             float laneTaper = math.smoothstep(0f, 1f, math.saturate(math.max(0f, path.SEnd - s) / LaneTaperM));
@@ -271,18 +271,21 @@ namespace SkiResortMod.Systems
             float turnTaper = math.saturate(edge / (wave * 0.5f));
             float frac = line.LaneFrac * laneTaper +
                          line.AmpFrac * math.sin(2f * math.PI * (s - path.SStart) / wave + line.Phase) * turnTaper;
-            return frac * usableHalfM;
+            float own = frac * usableHalfM;
+            if (near.Any || near.Eases)
+                own = SkierClear.Edge(own + laneTaper * SkierClear.Shift(near, s, SkierClear.Own(line, path.SStart, s, usableHalfM)), usableHalfM);
+            return own;
         }
 
         /// <summary>The line's plan point at s (clamped to the path).</summary>
-        public static float2 Point<TSpine>(ref TSpine spine, in SkiLine line, in SkiPath path, float s) where TSpine : ISpineSource
+        public static float2 Point<TSpine>(ref TSpine spine, in SkiLine line, in SkiPath path, float s, in ClearNear near = default) where TSpine : ISpineSource
         {
             s = math.clamp(s, path.Begin, path.Finish);
             if (s < path.SStart)
             {
                 // the glide-in ends at the skier's own lane point at the entry, not the spine's middle (the unload spread)
                 spine.Sample(path.SStart, out float2 entry, out float2 et, out float eh);
-                float2 lane = SpineMath.Offset(entry, et, Lateral(line, path, path.SStart, UsableHalfWidth(eh)));
+                float2 lane = SpineMath.Offset(entry, et, Lateral(line, path, path.SStart, UsableHalfWidth(eh), near));
                 float f = path.GlideLen > 1e-3f ? (path.SStart - s) / path.GlideLen : 0f;
                 return math.lerp(lane, path.GlideFrom, math.saturate(f));
             }
@@ -293,7 +296,7 @@ namespace SkiResortMod.Systems
                 return math.lerp(end, path.OutTo, math.saturate(f));
             }
             spine.Sample(s, out float2 p, out float2 t, out float half);
-            return SpineMath.Offset(p, t, Lateral(line, path, s, UsableHalfWidth(half)));
+            return SpineMath.Offset(p, t, Lateral(line, path, s, UsableHalfWidth(half), near));
         }
 
         /// <summary>SkiPath.Through: the path starts at a fork (the skier arrives at speed: no ramp up) / ends at a fork (it skis on: no
@@ -337,14 +340,14 @@ namespace SkiResortMod.Systems
 
         /// <summary>The carrier pose at s: heading along the line, body up leaned INTO the turn by the sideways acceleration only, capped
         /// by the tier.</summary>
-        public static SkiPose Pose<TSpine>(ref TSpine spine, in SkiLine line, in SkiPath path, float s) where TSpine : ISpineSource
+        public static SkiPose Pose<TSpine>(ref TSpine spine, in SkiLine line, in SkiPath path, float s, in ClearNear near = default) where TSpine : ISpineSource
         {
             const float ds = PoseWindowM;
             if (s < path.Begin)
             {
                 // waiting at the unload point for its turn (UnloadStartS): standing, facing the glide, the wait at GlideSpeedMps per
                 // arc meter (a stretch from the clamped window would shorten it up to five times)
-                float2 g = Point(ref spine, line, path, path.Begin + ds) - path.GlideFrom;
+                float2 g = Point(ref spine, line, path, path.Begin + ds, near) - path.GlideFrom;
                 float gl = math.length(g);
                 float2 gh;
                 if (gl > 1e-4f)
@@ -357,9 +360,9 @@ namespace SkiResortMod.Systems
                     SpeedMps = GlideSpeedMps,
                 };
             }
-            float2 p0 = Point(ref spine, line, path, s - ds);
-            float2 p1 = Point(ref spine, line, path, s);
-            float2 p2 = Point(ref spine, line, path, s + ds);
+            float2 p0 = Point(ref spine, line, path, s - ds, near);
+            float2 p1 = Point(ref spine, line, path, s, near);
+            float2 p2 = Point(ref spine, line, path, s + ds, near);
             float2 d1 = (p2 - p0) / (2f * ds);
             float2 d2 = (p2 - 2f * p1 + p0) / (ds * ds);
             float stretch = math.length(d1);

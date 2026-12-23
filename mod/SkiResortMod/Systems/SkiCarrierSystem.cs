@@ -96,6 +96,7 @@ namespace SkiResortMod.Systems
             public float CarryScale;
             public float Pace;           // m/s: WalkMps, slower when the path came out shorter than planned (BootWalkRules.PaceFor)
             public float RibbonLift;     // m over the terrain: the drawn trail ribbon under the skis (SkierRibbonRules, rate-limited); 0 off it
+            public float EaseM, EaseSlope, EaseS;   // the rest of the line it had before its run's things changed (SkierClear.Shift), from arc EaseS on
             public byte Hidden;          // 1 = skied hidden (a glide or transfer that does not read, SkiCarrierRules.GlideVisible)
         }
 
@@ -133,6 +134,9 @@ namespace SkiResortMod.Systems
             [ReadOnly] public NativeArray<float2> Pos, Tan;
             [ReadOnly] public NativeArray<float> Half;
             [ReadOnly] public NativeArray<SpineSlice> Slices;
+            [ReadOnly] public NativeArray<ClearSlice> ClearSlices;    // per slice: the things on the run (SkiCarrierSystem.Clear.cs)
+            [ReadOnly] public NativeArray<ClearSection> ClearSections;
+            [ReadOnly] public NativeArray<ClearGap> ClearGaps;
             [ReadOnly] public NativeArray<float> RibbonDepth;         // per spine sample: the trail's snow depth, m (SkiCarrierSystem.Ribbon.cs)
             [ReadOnly] public NativeArray<RibbonSlice> RibbonSlices;  // per slice
             public float RibbonStep;                                  // SkierRibbonRules.MaxRateMps x DtS
@@ -200,7 +204,8 @@ namespace SkiResortMod.Systems
                         return;   // no spine: held still until the main thread decides
                     SpineSlice slice = Slices[c.Slice];
                     var spine = new PackedSpine { Pos = Pos, Tan = Tan, Half = Half, Offset = slice.Offset, Count = slice.Count, Step = slice.Step };
-                    SkiPose here = SkiCarrierRules.Pose(ref spine, c.Line, c.Path, c.S);
+                    ClearNear near = Near(c, c.S);
+                    SkiPose here = SkiCarrierRules.Pose(ref spine, c.Line, c.Path, c.S, near);
                     // the unload stagger (s before the glide's begin) keeps the shown rate, so a cabin's skiers still leave one after another
                     float s = SkiCarrierRules.Advance(c.S, c.S >= c.Path.Begin ? dts : DtS, here);
                     if (c.Hidden != 0)
@@ -214,9 +219,11 @@ namespace SkiResortMod.Systems
                         c.Flags |= FlagNearEnd;
                     if (c.ForkAt > 0f && c.Decided == 0 && s >= c.ForkFlagS)
                         c.Flags |= FlagFork;
-                    p = SkiCarrierRules.Pose(ref spine, c.Line, c.Path, s);
+                    if (s - c.S > SkierClear.StepM)
+                        near = Near(c, s);   // a long frame
+                    p = SkiCarrierRules.Pose(ref spine, c.Line, c.Path, s, near);
                     c.S = s;
-                    ribbon = RibbonTarget(ref spine, slice, c, s, p.Position);
+                    ribbon = RibbonTarget(ref spine, slice, c, s, p.Position, near);
                 }
                 // the skis stand on the drawn ribbon, not the terrain under it; a transfer glides off it. GearClearM over that surface:
                 // the terrain mesh and the ribbon's chords bulge between their samples
@@ -297,11 +304,23 @@ namespace SkiResortMod.Systems
                 c.LastUp = math.up();
             }
 
+            /// <summary>What the skier keeps clear of around s.</summary>
+            private ClearNear Near(in CarrierState c, float s)
+            {
+                ClearSlice at = c.Slice < ClearSlices.Length ? ClearSlices[c.Slice] : default;
+                var clear = new PackedClear { Sections = ClearSections, Gaps = ClearGaps, First = at.First, Counts = at.Counts };
+                ClearNear near = SkierClear.Near(ref clear, c.Line, c.Path, s);
+                near.EaseM = c.EaseM;
+                near.EaseSlope = c.EaseSlope;
+                near.EaseS = c.EaseS;
+                return near;
+            }
+
             /// <summary>The ribbon lift the skier heads for at path arc s (plan point <paramref name="at"/>): the drawn surface at its lane on
             /// the spine part (SkierRibbonRules.MeshLift: the ribbon's own LiftAt), ramped out over the glide in and the lead-out; there,
             /// never under the drawn surface at the skier's own point (SkierRibbonRules.GlideLift); 0 where the spine has no drawn
             /// ribbon.</summary>
-            private float RibbonTarget(ref PackedSpine spine, SpineSlice slice, in CarrierState c, float s, float2 at)
+            private float RibbonTarget(ref PackedSpine spine, SpineSlice slice, in CarrierState c, float s, float2 at, in ClearNear near)
             {
                 if (c.Slice < 0 || c.Slice >= RibbonSlices.Length)
                     return 0f;
@@ -322,7 +341,7 @@ namespace SkiResortMod.Systems
                 float lane = 0f;
                 if (share > 0f)
                 {
-                    float lateral = SkiCarrierRules.Lateral(c.Line, c.Path, on, SkiCarrierRules.UsableHalfWidth(half));
+                    float lateral = SkiCarrierRules.Lateral(c.Line, c.Path, on, SkiCarrierRules.UsableHalfWidth(half), near);
                     float offM = rs.TrailOffset(lateral), atM = rs.TrailArc(on, spine.LengthM);
                     lane = share * (rs.Bare ? SkierRibbonRules.BareLift(offM, atM, rs.Frame)
                                             : SkierRibbonRules.MeshLift(depth, half, offM, atM, rs.Frame, rs.Cols));
@@ -387,6 +406,7 @@ namespace SkiResortMod.Systems
             public SpineBounds Bounds;   // U's chunk boxes (SpineNearest), built with U; null = the full scan
             public float Length, UsableRef;
             public int Slice = -1;
+            public ClearTable Clear;     // the things in the way on it (SkierClearSystem); null = none known
             // trails (traffic): the spine runs against the points when Reversed; the trail's own length and the segments
             public bool Reversed;
             public float TrailLengthM;
@@ -509,6 +529,7 @@ namespace SkiResortMod.Systems
             m_Tan = new NativeList<float2>(4096, Allocator.Persistent);
             m_Half = new NativeList<float>(4096, Allocator.Persistent);
             m_Slices = new NativeList<SpineSlice>(64, Allocator.Persistent);
+            CreateClear();
             m_RibbonDepth = new NativeList<float>(4096, Allocator.Persistent);
             m_RibbonSlices = new NativeList<RibbonSlice>(64, Allocator.Persistent);
             m_KeepStations = new NativeList<float2>(32, Allocator.Persistent);
@@ -528,6 +549,7 @@ namespace SkiResortMod.Systems
                     m_Tan.Dispose();
                     m_Half.Dispose();
                     m_Slices.Dispose();
+                    DisposeClear();
                     m_RibbonDepth.Dispose();
                     m_RibbonSlices.Dispose();
                     m_KeepStations.Dispose();
@@ -594,6 +616,7 @@ namespace SkiResortMod.Systems
                 m_Tan.Clear();
                 m_Half.Clear();
                 m_Slices.Clear();
+                ForgetClear();
                 m_RibbonDepth.Clear();
                 m_RibbonSlices.Clear();
                 m_KeepStations.Clear();
@@ -687,6 +710,7 @@ namespace SkiResortMod.Systems
                 if (m_AdoptPending)
                     Adopt();
                 m_Sections.Lap(SecAdopt);
+                TakeClear();   // new things on the runs
                 if (m_States.Length > 0)
                 {
                     HandleEvents();
@@ -750,6 +774,9 @@ namespace SkiResortMod.Systems
                 Tan = m_Tan.AsArray(),
                 Half = m_Half.AsArray(),
                 Slices = m_Slices.AsArray(),
+                ClearSlices = m_ClearSlices.AsArray(),
+                ClearSections = m_ClearSections.AsArray(),
+                ClearGaps = m_ClearGaps.AsArray(),
                 RibbonDepth = m_RibbonDepth.AsArray(),
                 RibbonSlices = m_RibbonSlices.AsArray(),
                 RibbonStep = SkierRibbonRules.MaxRateMps * dt,
@@ -1217,6 +1244,8 @@ namespace SkiResortMod.Systems
                     m_Half.Add(sp.U.Half[k]);
                 }
             }
+            PackClear();           // beside the slices (SkiCarrierSystem.Clear.cs)
+            SpineRevision++;
             RefreshRibbon(true);   // the ribbon table is parallel to the samples (SkiCarrierSystem.Ribbon.cs)
             for (int i = 0; i < m_States.Length; i++)
             {
@@ -1299,10 +1328,13 @@ namespace SkiResortMod.Systems
                 c.S = s;
             }
             c.Line = SkiCarrierRules.FitToRun(c.Line, sp.UsableRef);
+            c.EaseM = c.EaseSlope = 0f;
             c.Phase = PhaseSki;
             c.Decided = 0;
             c.Flags = 0;
             c.GoneFrames = 0;
+            if (!chain)
+                KeepPlace(ref c, sp);
             ArmFork(ref c, sp, chain ? s : c.S, chain);
         }
 
@@ -2189,6 +2221,7 @@ namespace SkiResortMod.Systems
                 Path = new SkiPath { SStart = 0f, SEnd = sp.Length, GlideFrom = t.m_Position.xz },
                 Line = line, LastPos = t.m_Position, LastUp = math.up(), Prev1 = t.m_Position.xz, Prev2 = t.m_Position.xz,
             };
+            KeepPlace(ref adopted, sp);
             ArmFork(ref adopted, sp, s, false);   // the forks still ahead (the fork state is never saved)
             m_States.Add(adopted);
             SetHidden(body, false);   // on its spine: shown (Unspawned is saved; a save taken mid-glide kept the hidden body)

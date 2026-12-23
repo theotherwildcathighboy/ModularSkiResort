@@ -110,6 +110,7 @@ Long engine and design explanations moved out of the source headers. Each note s
 - [`SkiDaySystem.Jobs.md`](SkiDaySystem.Jobs.md) -> SkiDaySystem.Jobs: what each Burst job reads and writes, the measure-only parts, and the deadline pull
 - [`SkiDaySystem.md`](SkiDaySystem.md) -> SkiDaySystem: scheduling anchor, the pass, claim writes into vanilla state, tracking and the cost measurement
 - [`SkiDayTiming.md`](SkiDayTiming.md) -> SkiDayTiming: how a ski-day claim's end is told apart from the traces vanilla leaves
+- [`SkierClear.md`](SkierClear.md) -> SkierClear, SkierClearBake, SkierClearSystem: how skiers pass jumps, halfpipe walls, signs and trees on a run
 - [`SkierFolds.tsx.md`](SkierFolds.tsx.md) -> SkierFolds.tsx: the rows of "Skiers today" and "Residents on skis"
 - [`SkierRibbonRules.md`](SkierRibbonRules.md) -> SkierRibbonRules: how skier gear follows the drawn ribbon's lift (shared LiftAt, mesh blend, joined ends)
 - [`SkiGladeCleanupSystem.md`](SkiGladeCleanupSystem.md) -> SkiGladeCleanupSystem: how the game cascades Deleted to owned sub-objects, and where our tree cascade hooks in

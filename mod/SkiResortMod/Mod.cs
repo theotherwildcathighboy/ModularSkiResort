@@ -213,6 +213,9 @@ namespace SkiResortMod
             // Terrain park features: never-saved props (LivePath) derived from the parks' saved SkiTrailFeature lists. Same phase
             // and reasons as the trail signs above (a Deleted tag at 4B reaches Modification5 before CleanUpSystem; paused edits re-stand).
             updateSystem.UpdateAt<ParkFeatureSystem>(SystemUpdatePhase.Modification4B);
+            // The way past the things on the runs for the skiers. Modification4B like the systems it reads (trail signs, park features);
+            // the order between them is not load-bearing: it waits for a quiet moment after a change.
+            updateSystem.UpdateAt<SkierClearSystem>(SystemUpdatePhase.Modification4B);
             // Load-time tree corridor: once per load the lift corridor rule fells the trees standing in lines built before it (Deleted,
             // vanilla's apply of a bulldoze). Same phase and reasons as the park features above.
             updateSystem.UpdateAt<LiftCorridorRefellSystem>(SystemUpdatePhase.Modification4B);

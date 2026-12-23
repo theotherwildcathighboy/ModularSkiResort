@@ -69,7 +69,19 @@ namespace SkiResortMod.Systems
             public byte Kind, Size;
             public float AtM, LateralM, LengthM, WidthM;
             public ParkPose Pose;
+
+            /// <summary>Its outline in plan, for whoever has to pass it.</summary>
+            internal void AddTo(List<SnowcatBox> boxes, List<SnowcatPipe> pipes)
+            {
+                if (Kind == TerrainParkRules.KindPipe)
+                    pipes.Add(new SnowcatPipe { Origin = Pose.Pos.xz, Axis = Pose.Axis, LengthM = LengthM, WidthM = WidthM });
+                else
+                    boxes.Add(new SnowcatBox { Center = Pose.Pos.xz + 0.5f * LengthM * Pose.Axis, Axis = Pose.Axis, Half = 0.5f * new float2(LengthM, WidthM) });
+            }
         }
+
+        /// <summary>Moves when a feature stands or goes.</summary>
+        internal int Revision { get; private set; }
 
         /// <summary>What stands for one park trail.</summary>
         private sealed class Standing
@@ -511,6 +523,7 @@ namespace SkiResortMod.Systems
             TreesFelled += felled;
             st.Planned = items.Count;
             st.Count = stood.Count;
+            Revision++;
             st.Size = TerrainParkRules.SizeOf(stood);
             st.Upkeep = TerrainParkRules.UpkeepOf(stood);
             st.GateAtM = st.Size > 0 ? TerrainParkRules.GateAtM(stood) : -1f;
@@ -581,6 +594,7 @@ namespace SkiResortMod.Systems
 
         private void Unstand(Standing st)
         {
+            Revision += st.Features.Count > 0 ? 1 : 0;
             foreach (Entity p in st.Props)
                 if (EntityManager.Exists(p) && !EntityManager.HasComponent<Deleted>(p))
                     EntityManager.AddComponent<Deleted>(p);

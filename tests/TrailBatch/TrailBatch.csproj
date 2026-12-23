@@ -69,6 +69,8 @@
     <Compile Include="Operations.cs" />
     <Compile Include="SnowcatDrives.cs" />
     <Compile Include="SnowcatClear.cs" />
+    <Compile Include="SkierClearTests.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkierClearBake.cs" Link="SkierClearBake.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\CoverageColors.cs" Link="CoverageColors.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SnowcatRoute.cs" Link="SnowcatRoute.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SnowcatNight.cs" Link="SnowcatNight.cs" />
@@ -119,6 +121,7 @@
     <Compile Include="SkierRibbon.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkierRibbonRules.cs" Link="SkierRibbonRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiCarrierRules.cs" Link="SkiCarrierRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkierClear.cs" Link="SkierClear.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\TrailPropRules.cs" Link="TrailPropRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\RunPropPlacerRules.cs" Link="RunPropPlacerRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\RunPropDensityRules.cs" Link="RunPropDensityRules.cs" />
