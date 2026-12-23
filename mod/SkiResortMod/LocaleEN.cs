@@ -1593,7 +1593,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.PROBLEM[NoRuns]", "No trails yet" },
                 // The two road rows (C# HubProblemCode SignNoRoad, LodgeNoRoad).
                 { "SkiResort.Hub.PROBLEM[SignNoRoad]", "Welcome Sign: road required" },
-                { "SkiResort.Hub.PROBLEM[LodgeNoRoad]", "Lodge or school: road required" },
+                { "SkiResort.Hub.PROBLEM[LodgeNoRoad]", "Lodge or school not connected" },
                 // The ski-day rows (C# HubProblemCode SkiDaysCannotReach, NoParkingNearLodge, LodgeNotSlopeside). SkiDaysCannotReach's row
                 // is about ski-day guests with a car who never arrived (most never left home), not an unreachable lodge; the [reach] log
                 // line reads the row text from the active dictionary, so it follows these texts.
@@ -2236,8 +2236,8 @@ namespace SkiResortMod
                 { "SkiResort.Hub.PROBLEM[SummitLodgeNotLiftServed]", "Summit lodges unreached: {N}" },
                 { "SkiResort.Hub.PROBLEM[NoParkingAt]", "No parking: {NAME}" },
                 { "SkiResort.Hub.PROBLEM[NoParkingAtMore]", "No parking: {NAME} and {N} more" },
-                { "SkiResort.Hub.PROBLEM[LodgeNoRoadAt]", "Road required: {NAME}" },
-                { "SkiResort.Hub.PROBLEM[LodgeNoRoadAtMore]", "Road required: {NAME} and {N} more" },
+                { "SkiResort.Hub.PROBLEM[LodgeNoRoadAt]", "Not connected: {NAME}" },
+                { "SkiResort.Hub.PROBLEM[LodgeNoRoadAtMore]", "Not connected: {NAME} and {N} more" },
                 { "SkiResort.Hub.PROBLEM[LodgeTrackShort]", "{NAME}: cat track stops short" },
                 // {GAP} = the meters the track lacks to link, {HOST} = the road lodge or depot.
                 { "SkiResort.Hub.PROBLEM_TIP[LodgeTrackShortHost]", "Its cat track is {GAP} too short to reach {HOST}." },
