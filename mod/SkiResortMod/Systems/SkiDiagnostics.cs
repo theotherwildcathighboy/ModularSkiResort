@@ -1,13 +1,13 @@
-// Options > Diagnostics > Copy diagnostics puts one block of text for a bug report on the clipboard. The block holds:
+// The options button Copy diagnostics puts one block of text for a bug report on the clipboard. The block holds:
 // - versions (mod, build stamp, game)
 // - the machine
 // - whether a city is loaded
-// - the options changed from their defaults
+// - the options changed from their defaults, also those the page does not show
 // - the code mods loaded
 // - the log file's place
 // - the log's error lines (the last few, user folder scrubbed)
 // Read-only: it writes nothing but the clipboard and one log line.
-// The code uses reflection on our own settings class only (the Default* constants), never on another mod.
+// The code uses reflection on our own settings class only, never on another mod.
 
 using System;
 using System.Collections.Generic;
@@ -86,32 +86,33 @@ namespace SkiResortMod.Systems
             catch (Exception) { return "unknown"; }
         }
 
-        /// <summary>Every option whose value differs from its Default* constant (only bool / number / enum / string options: key
-        /// bindings and buttons have none). "none" when all are at their defaults.</summary>
+        /// <summary>Every bool, number or enum option that differs from its default (Mod.DefaultSettings), hidden ones included. The
+        /// *Migrated flags are no options. "none" when all are at their defaults.</summary>
         public static string ChangedSettings()
         {
             SkiResortSettings s = Mod.Settings;
-            if (s == null)
+            SkiResortSettings defaults = Mod.DefaultSettings;
+            if (s == null || defaults == null)
                 return "unknown (options not loaded)";
             var changed = new List<string>();
-            foreach (PropertyInfo p in typeof(SkiResortSettings).GetProperties(BindingFlags.Public | BindingFlags.Instance))
+            foreach (PropertyInfo p in typeof(SkiResortSettings).GetProperties(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly))
             {
                 if (!p.CanRead || !p.CanWrite || p.GetIndexParameters().Length > 0)
                     continue;
-                FieldInfo d = typeof(SkiResortSettings).GetField("Default" + p.Name, BindingFlags.Public | BindingFlags.Static);
-                if (d == null)
+                Type t = p.PropertyType;
+                if (!(t.IsPrimitive || t.IsEnum) || p.Name.EndsWith("Migrated", StringComparison.Ordinal))
                     continue;
                 object now, def;
                 try
                 {
                     now = p.GetValue(s);
-                    def = d.GetValue(null);
+                    def = p.GetValue(defaults);
                 }
                 catch (Exception)
                 {
                     continue;
                 }
-                if (!Equals(now, def) && !(now != null && def != null && now.ToString() == def.ToString()))
+                if (!Equals(now, def))
                     changed.Add($"{p.Name} {def} -> {now}");
             }
             return changed.Count == 0 ? "none" : string.Join("; ", changed);

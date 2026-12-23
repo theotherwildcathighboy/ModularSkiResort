@@ -38,7 +38,7 @@ but periodic depth top-ups. The buffer facts are against the decompile (`Game.Si
 ## Injection policy
 
 - Snowmaking runs (SkiRunSnowmakingA): target ~0.35 m. The target applies whenever the local temperature at the run's mean elevation
-  (SnowLineSystem lapse) is at or below freezing + `SnowLineSystem.GetSnowmakingMarginC()`. The margin is Options > Snow
+  (SnowLineSystem lapse) is at or below freezing + `SnowLineSystem.GetSnowmakingMarginC()`. The margin is Options > Mountain
   "Snowmaking margin" (default 2 C). The system reads it once per evaluated pass. The estimate and, through the mask, the bill read the same value. So gameplay, injection
   and visuals share one model.
 - Groomed runs (SkiRunGroomedA): target ~0.08 m where locally at/below freezing + GroomedMarginC (an early/late-season grooming
