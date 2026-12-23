@@ -1615,7 +1615,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.STATUS_SETTLING", "Resort numbers fill in once time runs" },
                 { "SkiResort.Hub.STATUS_TIP_RULE", "<mark:open> Open: snow top to bottom and on 60% of the trail, then down to 40%. <mark:patchy> Patchy: in between. <mark:closed> Closed: below 40%." },
                 { "SkiResort.Hub.STATUS_TIP_ESTIMATED", "Some trails are estimated from the day's temperature until their snow can be measured." },
-                { "SkiResort.Hub.STATUS_TIP_GATING", "Snow & season gating is off in Options, so every trail counts as open." },
+                { "SkiResort.Hub.STATUS_TIP_GATING", "\"Trails need snow to open\" is off in Options, so every trail counts as open." },
                 { "SkiResort.Hub.STATUS_TIP_VISUALS", "Snow is hidden in your Gameplay settings. Trails still open and close on the snow the game keeps." },
                 // The status line's hint slot at powder >= 0.5.
                 { "SkiResort.Hub.POWDER_DAY", "Powder day" },
@@ -1866,7 +1866,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.RUN_GROOMED[NoGroomer]", "Not groomed: no groomer free" },
                 { "SkiResort.Hub.RUN_LIGHTS[OutOfSeason]", "Lights off: out of season" },
                 { "SkiResort.Hub.RUN_GROOMED[OutOfSeason]", "No grooming: out of season" },
-                { "SkiResort.Hub.RUN_OPEN_GATING", "Counts as open: Snow & season gating is off in Options." },
+                { "SkiResort.Hub.RUN_OPEN_GATING", "Counts as open: \"Trails need snow to open\" is off in Options." },
                 { "SkiResort.Hub.RUN_OPEN_NONE", "Not linked: no open or closed state." },
                 { "SkiResort.Hub.RUN_OPEN_SEASON", "Closed: off-season" },
                 { "SkiResort.Hub.RUN_SERVED_ANON", "A running lift reaches its top." },
@@ -2759,7 +2759,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.SEASON_HINT[Thawing]", "Thawing" },
                 { "SkiResort.Hub.SEASON_HINT[WaitingForSnow]", "Waiting for snow" },
                 { "SkiResort.Hub.SEASON_HINT[TooWarm]", "Too warm for snow" },
-                { "SkiResort.Hub.SEASON_HINT[GatingOff]", "Snow & season gating off" },
+                { "SkiResort.Hub.SEASON_HINT[GatingOff]", "Trails open without snow" },
                 { "SkiResort.Hub.SEASON_HINT[ClosedForSummer]", "Closed for the summer" },
                 // Each tip says what it reads (the day average at the top decides
                 // natural snow, the live gun gates decide "snow guns").

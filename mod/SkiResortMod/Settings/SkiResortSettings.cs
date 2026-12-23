@@ -588,7 +588,7 @@ namespace SkiResortMod.Settings
         /// <summary>Measurement scaffolding for field tests, off by default and for every player. It covers the midday measurement re-arm
         /// and the measure-only ResidentAI pass in SkiDaySystem / SkiGuestCounterSystem / SkiLodgeParkingSystem (they force main-thread
         /// syncs on vanilla jobs). It also covers the .skislope capture file of the Ctrl+Alt+G dump (the only file the mod writes outside
-        /// the log and its settings). The log dump stays for every player. Read live by those systems.</summary>
+        /// the log and its settings). The log dump needs it too. Read live by those systems.</summary>
         [SettingsUISection(SectionMain, GroupDiagnostics)]
         public bool DiagnosticMeasurements { get; set; }
 

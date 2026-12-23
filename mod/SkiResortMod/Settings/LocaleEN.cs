@@ -53,8 +53,9 @@ namespace SkiResortMod.Settings
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.SkiAreaChirps)),
-                    "Mountain Report and Ski Patrol post in Chirper about opening days, powder days, record days, new lifts and " +
-                    "lifts without power. Locals post when they ski their first black trail. At most three posts come each day."
+                    "Mountain Report and Ski Patrol post in Chirper about opening days, powder days, records, new lifts, lifts " +
+                    "without power, avalanches and the evening all clear. Locals post when they ski their first black trail. At " +
+                    "most three posts a day. Default on."
                 },
                 {
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.RunGradeScheme)),
@@ -71,7 +72,7 @@ namespace SkiResortMod.Settings
                 { m_Setting.GetEnumValueLocaleID(GradeSchemeOption.European), "European" },
                 {
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.UnitLengths)),
-                    "Lengths and elevation"
+                    "Units: lengths and elevation"
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.UnitLengths)),
@@ -81,7 +82,7 @@ namespace SkiResortMod.Settings
                 },
                 {
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.UnitWeather)),
-                    "Weather"
+                    "Units: temperature and snow depth"
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.UnitWeather)),
@@ -91,7 +92,7 @@ namespace SkiResortMod.Settings
                 },
                 {
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.SlopeUnit)),
-                    "Slope"
+                    "Units: slopes"
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.SlopeUnit)),
@@ -114,7 +115,9 @@ namespace SkiResortMod.Settings
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.MountainHazards)),
-                    "Steep trails close after heavy snowfall unless ski patrol controls them."
+                    "The main switch for avalanche danger, avalanches and storm holds. After heavy snowfall, steep trails close " +
+                    "unless ski patrol covers them. Covered trails can open late. Off: nothing closes for danger or storms. " +
+                    "Default on."
                 },
                 {
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.HazardFrequencyPct)),
@@ -158,8 +161,9 @@ namespace SkiResortMod.Settings
                 // Description: a lower price does not bring more (false at or below 40 plus the best lodge's tolerance: the price factor is 1 there, SkiDayRules)
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.SkiDayLocalsPct)),
-                    "How often residents spend a day out skiing. More attraction, fresh snow and a shorter trip bring more. A ticket above ¢40 " +
-                    "brings fewer. 0 turns ski days off for residents. Default 25%."
+                    "How strongly ski areas draw residents out for a ski day. This is not a share of the population. Attraction, " +
+                    "fresh snow, ticket price and distance change the result. It has an upper limit, so a high value changes " +
+                    "little at a strong resort. 0 turns ski days off for residents. Default 25%."
                 },
                 {
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.SkiDayTouristsPct)),
@@ -167,8 +171,7 @@ namespace SkiResortMod.Settings
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.SkiDayTouristsPct)),
-                    "How often hotel guests spend a day out skiing, moved by the same things. 0 turns ski days " +
-                    "off for tourists. Default 50%."
+                    "The same for hotel guests. 0 turns ski days off for tourists. Default 50%."
                 },
                 {
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.SkiDayReachKm)),
@@ -185,8 +188,8 @@ namespace SkiResortMod.Settings
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.SkiDayPowderPct)),
-                    "How much a fresh-snow day adds. At 100% a full powder day doubles the residents who go. " +
-                    "At 0, powder brings no extra skiers. Default 100%."
+                    "How much a fresh-snow day adds. At 100%, a full powder day doubles the residents who go. At 0%, only the " +
+                    "Powder-day rush adds skiers. Default 100%."
                 },
                 {
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.LunchBreak)),
@@ -238,12 +241,12 @@ namespace SkiResortMod.Settings
                 },
                 {
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.AttractivenessScaleK)),
-                    "Attraction scale (K)"
+                    "Attraction strength"
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.AttractivenessScaleK)),
-                    "Scales how much trails and lifts add to the attraction score (the hub shows the terms). The score is at most 200. " +
-                    "Default 4. A small ski area scores about 50 in winter, a medium one 95, a large one 160."
+                    "How much trails and lifts add to a ski area's attraction score. The score is at most 200. Default 4: a " +
+                    "small ski area scores about 50 in winter, a medium one 95, a large one 160."
                 },
                 // Numbers are TourismBonusRules' (ResortBatch TB-1 holds them).
                 {
@@ -252,10 +255,9 @@ namespace SkiResortMod.Settings
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.ResortTourismBonusPct)),
-                    "The most that your ski areas together add to the city's Tourist Appeal, as an airport does. A ski area with a running " +
-                    "lift and a lodge adds 2%. Each running lift adds 0.25%. Each lodge point adds 0.25%: Mountain Hut and A-Frame 1, " +
-                    "Chalet 2, Summit and Grand 3, a merged building 2. The share of the resort that is open multiplies the total, so the " +
-                    "bonus is highest in the ski season. 0 turns the bonus off. Default 10%."
+                    "The most that all your ski areas together add to the city's Tourist Appeal. Running lifts and lodges raise " +
+                    "it, and it is highest while trails are open. It brings tourists to the city, not skiers to the slopes. 0 " +
+                    "turns it off. Default 10%."
                 },
                 // -10 °C = vanilla's AttractivenessParametersPrefab, default -30 °C = ColdTourismRules.DefaultThresholdC (ResortBatch TB-8).
                 {
@@ -286,10 +288,9 @@ namespace SkiResortMod.Settings
                 // ticket notes, not here. The outing line is SkiDayRules.PartyPriceFactor (1 up to 100 + tolerance, 0.5 at 200).
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.LiftTicketPrice)),
-                    "What each guest pays on arrival where an area has no price of its own. Above ¢40 fewer guests choose a ski day: about " +
-                    "30% fewer at ¢100, 80% fewer at ¢200. To raise ticket tolerance, build better lodges: ¢60 with a Chalet Lodge, ¢80 " +
-                    "with a Swanky Summit or Grand Lodge. Pass holders come at any price. Tourist outings turn away only above ¢100 plus " +
-                    "that tolerance. 0 turns tickets off. Default 100."
+                    "What each guest pays on arrival where an area has no price of its own. Above ¢40 fewer guests choose a ski " +
+                    "day: about 30% fewer at ¢100, 80% fewer at ¢200. Better lodges raise that limit: ¢60 with a Chalet Lodge, " +
+                    "¢80 with a Swanky Summit or Grand Lodge. 0 turns tickets off in these areas. Default 100."
                 },
                 // Lodge spend per guest: "price 0 = nothing charged" is documented in the slider tip. Multipliers: SkiCatalog.LodgeDef.SpendMultiplier.
                 {
@@ -298,11 +299,8 @@ namespace SkiResortMod.Settings
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.LodgeSpendPerGuest)),
-                    "What each paying ski guest also spends at the lodges, at a ¢100 ticket. The spend follows " +
-                    "the ticket price, but slower: about 30% less at ¢50, about 40% more at ¢200. Bigger lodges get more: at the default, 80 at a hut or " +
-                    "A-frame, 100 at a chalet and 140 at a summit or grand lodge. Lunch is 40% of it, spent at the lodge where the guest eats. " +
-                    "The rest is spent at the lodge they arrive at. It comes out of " +
-                    "what the household has left after the lift ticket and any lesson, so nothing is spent while lift tickets " +
+                    "What each paying guest also spends at the lodges when the ticket is ¢100. A higher ticket raises it a " +
+                    "little, a lower one reduces it. Bigger lodges earn more. Lunch is 40% of it. Nothing is spent where tickets " +
                     "are off. 0 turns it off. Default 80."
                 },
                 // Lessons and season passes.
@@ -332,10 +330,8 @@ namespace SkiResortMod.Settings
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.OffSeasonHalfStaff)),
-                    "On: after half a day with no open trail in a ski area, its lodges and ski school keep half their " +
-                    "staff. They also pay half the wages. This lasts until a trail opens again. A resort that has opened stays " +
-                    "in season until the open season ends. Upkeep stays. A " +
-                    "deactivated lodge costs a tenth of its upkeep and no wages. Default on."
+                    "Lodges and ski schools that stay open off-season keep half their staff and pay half the wages. Upkeep " +
+                    "stays. Default on."
                 },
                 {
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.OffSeasonCloseLodges)),
@@ -343,9 +339,9 @@ namespace SkiResortMod.Settings
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.OffSeasonCloseLodges)),
-                    "On: when a ski area turns off-season, its lodges and ski school are deactivated. A deactivated building costs a " +
-                    "tenth of its upkeep and pays no wages. They open again an hour after a trail opens. A building you deactivate or " +
-                    "activate yourself stays as you set it. Default on."
+                    "When a ski area has had no open trail for half a day, its lodges and ski school close. They cost a tenth of " +
+                    "their upkeep and pay no wages. They open again an hour after a trail opens. A lodge that serves a tram " +
+                    "stays open. A building you switch on or off yourself stays that way. Default on."
                 },
                 {
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.SeasonPassShare)),
@@ -353,10 +349,9 @@ namespace SkiResortMod.Settings
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.SeasonPassShare)),
-                    "The share of resident households that buy a season pass (the season starts 5 months before the map's winter). Each household within the " +
-                    "longest ski-day trip rolls once when a ski area opens for a new season. Its chance is this share times its chance of skiing there. " +
-                    "Households that moved in later, or live farther away, roll on their first visit. Holders ski free at the gate and go skiing more often. " +
-                    "Tourists never buy one. 0 turns passes off. Default 50%."
+                    "The share of resident households that buy a season pass. Passes are sold in the months before winter. " +
+                    "Holders ski without a day ticket and come more often. The same share sets how many tourist groups come on a " +
+                    "multi-day pass. 0 turns passes off. Default 50%."
                 },
                 {
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.SeasonPassPrice)),
@@ -366,21 +361,19 @@ namespace SkiResortMod.Settings
                 // December winter). A change applies from the next season once a season's sale started (SkiPassPlanRules season lock).
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.SeasonPassPrice)),
-                    "The early price of a season pass at every ski area without a pass plan of its own. An area's Finances view can set one. " +
-                    "A pass costs the price of its sale. Above 4 times the lift ticket price, fewer households buy one: " +
-                    "about 50% fewer at 8 times. To sell more passes, lower the pass price. After a season's sale starts, a change applies " +
-                    "from the next season. Needs a lift ticket price above 0. Default 400."
+                    "The early price of a season pass where an area has no pass plan of its own. Above 4 times the ticket price " +
+                    "fewer households buy one, about 50% fewer at 8 times. Once a season's sale has started, a change applies " +
+                    "from the next season. Needs a ticket price above 0. Default 400."
                 },
                 {
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.EnableSnowGating)),
-                    "Snow & season gating"
+                    "Trails need snow to open"
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.EnableSnowGating)),
-                    "On: a trail adds to the score only while snow lies on it. It opens when 60% of it has 50 cm (20 in) of snow and stays " +
-                    "open while 40% has 16 cm (6 in). Run areas from 1.0 that are not converted still need 91 cm (3 ft). " +
-                    "Off: every trail counts as open all year, for maps without winter. Trails pay upkeep " +
-                    "only while grooming or snow guns run, so with gating off on a warm map they cost none. Default on."
+                    "A trail opens when 60% of it has 50 cm (20 in) of snow. It stays open while 40% has 16 cm (6 in). Run areas " +
+                    "from 1.0 that are not converted need 91 cm (3 ft). Off: every trail counts as open all year, for maps " +
+                    "without winter. Default on."
                 },
                 {
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.SnowmakingBonusCelsius)),
@@ -388,10 +381,10 @@ namespace SkiResortMod.Settings
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.SnowmakingBonusCelsius)),
-                    "Snow guns on trails and cat tracks work where the air on the trail is at most " +
-                    "this many degrees above freezing. They work from 2 months before winter to 1 month after, until " +
-                    "the trail has a 2 m (6.5 ft) base. Higher means a longer season and a bigger snowmaking bill. " +
-                    "Default 3.3 °C (6 °F): guns run in air up to 3.3 °C (38 °F)."
+                    "Snow guns need a pump house. At night they run where the air on the trail is at most this many degrees " +
+                    "above freezing. By day they run only at or below freezing. They work from 2 months before winter to 1 month " +
+                    "after, until the trail has 2 m (6.5 ft) of snow. A higher value means a longer season. Default 3.3 °C (6 " +
+                    "°F)."
                 },
                 // --- Runs ---
                 { m_Setting.GetOptionGroupLocaleID(SkiResortSettings.GroupRuns), "Trails" },
@@ -402,12 +395,8 @@ namespace SkiResortMod.Settings
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.ShowSnowLineWhilePlacing)),
-                    "When enabled, drawing a ski trail or placing a Ski Area Welcome Sign draws two lines on the terrain. One " +
-                    "is the average winter snow line, where the December-February average climate reaches freezing, even in " +
-                    "summer. A fainter one below it shows where snow guns start to work. The tooltip gives both heights and " +
-                    "the height under the cursor. While you place a sign, it also gives the lowest and highest dry ground " +
-                    "within the ski area radius. It adds the vertical above the snow line and how much ground lies above it. " +
-                    "Default on."
+                    "While you draw a trail or place a Welcome Sign, two lines show on the terrain: the average winter snow " +
+                    "line, and a fainter one below it where snow guns start to work. Default on."
                 },
                 // The slope overlay
                 {
@@ -437,9 +426,8 @@ namespace SkiResortMod.Settings
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.ShowRunNamesOnTheHill)),
-                    "When enabled, each ski trail's name appears on the ground at the trail's center, in its difficulty color. " +
-                    "This happens while the camera is at piste-map distance. Handy in summer, when the trails carry no snow. The " +
-                    "names step aside while you draw or edit a trail. Default on."
+                    "Each trail's name lies on the ground in its difficulty color, seen from piste-map distance. With the hub " +
+                    "open every name shows. With the hub closed, only trails with snow show theirs. Default on."
                 },
                 // The setting is thickness only (no corner rule, no snapping)
                 {
@@ -458,19 +446,17 @@ namespace SkiResortMod.Settings
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.SnowGunPlumes)),
-                    "Snow guns on trails and cat tracks show a vapor plume while they run. They run when " +
-                    "it is cold enough at the gun and the trail's snow is below the depth where the guns stop. Look only: snow " +
-                    "and upkeep do not change. Default on."
+                    "Snow guns show a plume while they run. Look only. Default on."
                 },
                 // Look only. The machine never changes snow, rating or upkeep
                 {
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.Groomers)),
-                    "Snow groomers"
+                    "Show snow groomers"
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.Groomers)),
-                    "From dusk to dawn, one snow groomer drives each linked cat track and groomed trail that is open. Look only: snow, rating " +
-                    "and upkeep do not change. Default on."
+                    "Snow groomers stand at the grooming shed by day and drive the trails at night. Off hides them all. Look " +
+                    "only: trails are groomed either way. Default on."
                 },
                 // Look only . Snow and the bill never read the ribbon
                 {
@@ -500,10 +486,8 @@ namespace SkiResortMod.Settings
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.ShowTrailNumbers)),
-                    "Puts each trail's number before its name in the hub's trail rows and on the trail map, as in 12 Falcon Plunge. " +
-                    "A trail with a plain Trail N name uses its number as N. Trail signs follow the grading: " +
-                    "European signs always show the number, North American signs never do. " +
-                    "Look only: snow, rating and upkeep do not change. Default on."
+                    "Shows each trail's number before its name in the hub and on the trail map, as in 12 Falcon Plunge. Signs do " +
+                    "not change: European signs show the number, North American signs do not. Default on."
                 },
                 // V2 A29: one global density over the per-kind spacings. The flags, not the count, decide snow and the bill
                 {
@@ -579,10 +563,8 @@ namespace SkiResortMod.Settings
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.LiftBuildAids)),
-                    "Shows a guide line and an offset readout while you place a station. The bulldozer " +
-                    "warns what a click on a lift removes. A ring marks the low-voltage stub where a base station takes power, " +
-                    "orange until a wire reaches it. It shows during placement, with the power line tool or the electricity view, and " +
-                    "on a selected station. Default on."
+                    "Guides while you build lifts: a guide line and distance while you place a station, the planned towers of a " +
+                    "selected lift, a ring where a base station takes power, and a warning in the bulldozer. Default on."
                 },
                 {
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.LiftTowerPlanner)),
@@ -655,16 +637,17 @@ namespace SkiResortMod.Settings
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.DeleteAllResortContent)),
-                    "Deletes everything Modular Ski Resort placed in this city. That is lifts and their towers, stations, lodges, the ski " +
-                    "school, patrol huts, Welcome Signs, ski trails, cat tracks and safety fences. It also deletes the trees the tree tool " +
-                    "or the Resort Planner planted. Use it before you unsubscribe. Your own power lines, roads and buildings are not " +
-                    "touched. Terrain graded for cat tracks stays as it is. Snow already on the trails melts with the weather. Felled trees " +
-                    "do not come back. If one of your power lines ends at a base station, bulldoze that last span first. This cannot be " +
-                    "undone: save your city first. Available only in a loaded city."
+                    "Deletes everything Modular Ski Resort placed in this city: lifts, stations, lodges, ski schools, patrol " +
+                    "huts, grooming sheds, pump houses, ski bus depots, Welcome Signs, trails, cat tracks, snow guns, lights and " +
+                    "safety fences. It also deletes trees planted by the tree tool or the Resort Planner, and all season passes. " +
+                    "Use it before you unsubscribe. Your own roads, power lines and buildings stay. Changed terrain and felled " +
+                    "trees stay as they are. If one of your power lines ends at a base station, bulldoze that last span first. " +
+                    "This cannot be undone: save your city first."
                 },
                 {
                     m_Setting.GetOptionWarningLocaleID(nameof(SkiResortSettings.DeleteAllResortContent)),
-                    "Delete every lift, station, lodge, trail, cat track and fence of Modular Ski Resort in this city? This cannot be undone."
+                    "Delete every lift, station, building, trail, cat track and fence of Modular Ski Resort in this city? This " +
+                    "cannot be undone."
                 },
 
                 // --- Key bindings (glade tool) ---
@@ -693,12 +676,11 @@ namespace SkiResortMod.Settings
                 { m_Setting.GetBindingKeyHintLocaleID(SkiResortSettings.ActToggleLiftLine), "Lift tool" },
                 {
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.BuildLiftLineBinding)),
-                    "Lift tool: build"
+                    "Build (lift, trail and planner tools)"
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.BuildLiftLineBinding)),
-                    "Builds the line the lift tool shows, with exactly the towers on screen. Only while the tool " +
-                    "is open. In the trail tool it creates the pending trail. Default Enter."
+                    "Builds what the open tool shows: the lift line, the pending trail or the plan. Default Enter."
                 },
                 { m_Setting.GetBindingKeyLocaleID(SkiResortSettings.ActBuildLiftLine), "Build lift line" },
                 { m_Setting.GetBindingKeyHintLocaleID(SkiResortSettings.ActBuildLiftLine), "Build line" },
@@ -720,8 +702,7 @@ namespace SkiResortMod.Settings
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.ToggleSlopeOverlayBinding)),
-                    "Turns the slope colors around the cursor on or off. The Trails option \"Show slope colors around the cursor\" " +
-                    "and the hub's Slope colors toggle do the same. No key by default."
+                    "Turns the slope colors around the cursor on or off, like the hub's Slope colors button. No key by default."
                 },
                 { m_Setting.GetBindingKeyLocaleID(SkiResortSettings.ActToggleSlopeOverlay), "Toggle slope colors" },
                 { m_Setting.GetBindingKeyHintLocaleID(SkiResortSettings.ActToggleSlopeOverlay), "Slope colors" },

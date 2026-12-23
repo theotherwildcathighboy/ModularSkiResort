@@ -117,7 +117,7 @@ export const HUB_LOC = {
   statusSettling: ["SkiResort.Hub.STATUS_SETTLING", "Resort numbers fill in once time runs"],
   statusTipRule: ["SkiResort.Hub.STATUS_TIP_RULE", "<mark:open> Open: snow top to bottom and on 60% of the trail, then down to 40%. <mark:patchy> Patchy: in between. <mark:closed> Closed: below 40%."],
   statusTipEstimated: ["SkiResort.Hub.STATUS_TIP_ESTIMATED", "Some trails are estimated from the day's temperature until their snow can be measured."],
-  statusTipGating: ["SkiResort.Hub.STATUS_TIP_GATING", "Snow & season gating is off in Options, so every trail counts as open."],
+  statusTipGating: ["SkiResort.Hub.STATUS_TIP_GATING", "\"Trails need snow to open\" is off in Options, so every trail counts as open."],
   statusTipVisuals: ["SkiResort.Hub.STATUS_TIP_VISUALS", "Snow is hidden in your Gameplay settings. Trails still open and close on the snow the game keeps."],
   /* the hint slot at powder >= 0.5 (hubRules.statusHint) */
   powderDay: ["SkiResort.Hub.POWDER_DAY", "Powder day"],
@@ -397,7 +397,7 @@ export const HUB_LOC = {
   runGroomNoShed: ["SkiResort.Hub.RUN_GROOMED[NoShed]", "Not groomed: no grooming shed in this ski area"],
   runGroomShedOff: ["SkiResort.Hub.RUN_GROOMED[ShedOff]", "Not groomed: the grooming shed is deactivated"],
   runGroomNoGroomer: ["SkiResort.Hub.RUN_GROOMED[NoGroomer]", "Not groomed: no groomer free"],
-  runOpenGating: ["SkiResort.Hub.RUN_OPEN_GATING", "Counts as open: Snow & season gating is off in Options."],
+  runOpenGating: ["SkiResort.Hub.RUN_OPEN_GATING", "Counts as open: \"Trails need snow to open\" is off in Options."],
   runOpenNone: ["SkiResort.Hub.RUN_OPEN_NONE", "Not linked: no open or closed state."],
   /* a closed trail in the calendar's closed season (seasonHint ClosedForSummer): no share or morning check applies (RunList trailState) */
   runOpenSeason: ["SkiResort.Hub.RUN_OPEN_SEASON", "Closed: off-season"],
@@ -1813,7 +1813,7 @@ export const SEASON_HINT_TEXT: ReadonlyArray<LocEntry | null> = [
   ["SkiResort.Hub.SEASON_HINT[Thawing]", "Thawing"],
   ["SkiResort.Hub.SEASON_HINT[WaitingForSnow]", "Waiting for snow"],
   ["SkiResort.Hub.SEASON_HINT[TooWarm]", "Too warm for snow"],
-  ["SkiResort.Hub.SEASON_HINT[GatingOff]", "Snow & season gating off"],
+  ["SkiResort.Hub.SEASON_HINT[GatingOff]", "Trails open without snow"],
   ["SkiResort.Hub.SEASON_HINT[ClosedForSummer]", "Closed for the summer"],
 ];
 
