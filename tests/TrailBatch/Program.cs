@@ -130,6 +130,7 @@ namespace TrailBatch
             SnowToneTests();   // TB-S: the snow look in every light and season (SnowTones.cs)
             SnowSeasonTests();   // TB-R125: the season rules (the thaw, the morning check, the open season, the guns by day) (SnowSeasons.cs)
             BaseApronTests();   // TB-BA: the base apron (BaseApron.cs)
+            StationGroundTests();   // TB-SG: the groomed ground at lift stations (StationGround.cs)
             NaturalBarTests();   // TB-NB: the natural open bar, 20 in without snow guns (NaturalBar.cs)
             TooltipFlipTests();   // TB-R126: the draw tooltip flips above the cursor near the bottom, warnings first, five lines (TooltipFlip.cs)
             OpenTruthTests();   // TB-R132: one open truth, the gun rate, the spring thaw, a new trail's first look (OpenTruth.cs)
