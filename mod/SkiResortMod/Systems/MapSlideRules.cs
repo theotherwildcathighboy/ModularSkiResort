@@ -4,8 +4,7 @@
 //            shared out over the hours of the year in which the snow is dangerous. A dry year has fewer.
 //   Slide    a path of the danger map with its own size: a smaller slide is the same path, ended where that size ends (SlideOn).
 //   Damage   as the game's storms do it: a load against the building's structural integrity, less toward the side, added to the damage it
-//            has. At 100 % it collapses. The load falls with the slide's speed, which is highest in the middle of the path (Force).
-// The numbers: EngineNotes/SkiMapSlideSystem.md.
+//            has. At 100 % it collapses. It follows the speed (Force). Numbers: EngineNotes/SkiMapSlideSystem.md.
 
 using System;
 using System.Collections.Generic;
