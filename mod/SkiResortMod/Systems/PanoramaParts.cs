@@ -554,53 +554,83 @@ namespace SkiResortMod.Systems
         /// <summary>A part's record in the names list: name (PartName), number (0 the first of its name, then 2, 3, ...), the middle x, height, z.</summary>
         public const int NameStride = 5;
 
-        /// <summary>Renumbers the parts of b.Own (the main part first, then from the lowest to the highest) and writes a NameStride record per
-        /// part. The main part has the base where most lifts start together (ties: the lowest), so a new trail never makes another part the main one. A part far above it is the upper mountain, the highest of
-        /// several the summit; the rest go by the compass from the main part.</summary>
-        public static void OrderAndName<TH, TF, TT, TL, TP>(ref TH hf, ref TP pts, ref TT trails, ref TL lifts, ref Buffers<TF> b, int parts, ref TF names)
+        /// <summary>Per element of a split (every trail, then every lift's base and top): the middle x, height, z, and 1 (0 = a trail without points).</summary>
+        public const int AtStride = 4;
+
+        /// <summary>What a split needs of the terrain once it is made: <paramref name="at"/> (AtStride) and per trail its highest and its lowest
+        /// point (x, z, x, z).</summary>
+        public static void Elements<TH, TF, TT, TL, TP>(ref TH hf, ref TP pts, ref TT trails, ref TL lifts, ref TF at, ref TF ends)
             where TH : struct, PanoramaRules.IHeightField where TF : struct, PanoramaPasses.IFloats
             where TT : struct, PanoramaPasses.IItems<PanoTrail> where TL : struct, PanoramaPasses.IItems<PanoLift> where TP : struct, PanoramaPasses.IItems<float2>
         {
-            int nt = trails.Count, n = nt + 2 * lifts.Count;
+            at.Clear();
+            ends.Clear();
+            void Put(ref TH heights, ref TF to, float2 p, float has)
+            {
+                to.Add(p.x);
+                to.Add(has > 0f ? heights.Height(p.x, p.y) : 0f);
+                to.Add(p.y);
+                to.Add(has);
+            }
+            for (int t = 0; t < trails.Count; t++)
+            {
+                PanoTrail tr = trails.Get(t);
+                float2 mid = float2.zero, top = float2.zero, low = float2.zero;
+                float hi = float.MinValue, lo = float.MaxValue;
+                for (int i = 0; i < tr.Count; i++)
+                {
+                    float2 p = pts.Get(tr.First + i);
+                    float h = hf.Height(p.x, p.y);
+                    mid += p / tr.Count;
+                    if (h > hi) { hi = h; top = p; }
+                    if (h < lo) { lo = h; low = p; }
+                }
+                Put(ref hf, ref at, mid, tr.Count > 0 ? 1f : 0f);
+                ends.Add(top.x);
+                ends.Add(top.y);
+                ends.Add(low.x);
+                ends.Add(low.y);
+            }
+            for (int l = 0; l < lifts.Count; l++)
+            {
+                Put(ref hf, ref at, lifts.Get(l).Base, 1f);
+                Put(ref hf, ref at, lifts.Get(l).Top, 1f);
+            }
+        }
+
+        /// <summary>Renumbers the parts of <paramref name="own"/> (the main part first, then from the lowest to the highest) and writes a NameStride record per
+        /// part. The main part has the base where most lifts start together (ties: the lowest), so a new trail never makes another part the main one. A part far above it is the upper mountain, the highest of
+        /// several the summit; the rest go by the compass from the main part.</summary>
+        public static void OrderAndName<TF>(ref TF at, ref TF own, int nt, int parts, ref TF tmp, ref TF names)
+            where TF : struct, PanoramaPasses.IFloats
+        {
+            int n = at.Count / AtStride;
             // per part: middle x, height, z, weight, the most lift bases that stand together, the new number, their height
             const int stride = 7;
-            b.Tmp.Resize(parts * stride);
+            tmp.Resize(parts * stride);
             for (int i = 0; i < parts * stride; i++)
-                b.Tmp.Set(i, i % stride == 6 ? float.MaxValue : 0f);
+                tmp.Set(i, i % stride == 6 ? float.MaxValue : 0f);
+            float3 El(ref TF a, int e) => new float3(a.Get(e * AtStride), a.Get(e * AtStride + 1), a.Get(e * AtStride + 2));
             for (int e = 0; e < n; e++)
             {
-                float2 at;
-                float w = 1f;
-                if (e < nt)
-                {
-                    PanoTrail tr = trails.Get(e);
-                    if (tr.Count == 0)
-                        continue;
-                    at = float2.zero;
-                    for (int i = 0; i < tr.Count; i++)
-                        at += pts.Get(tr.First + i) / tr.Count;
-                }
-                else
-                {
-                    PanoLift lift = lifts.Get((e - nt) / 2);
-                    at = ((e - nt) & 1) == 0 ? lift.Base : lift.Top;
-                }
-                int r = (int)b.Own.Get(e) * stride;
-                b.Tmp.Set(r, b.Tmp.Get(r) + at.x);
-                b.Tmp.Set(r + 1, b.Tmp.Get(r + 1) + hf.Height(at.x, at.y));
-                b.Tmp.Set(r + 2, b.Tmp.Get(r + 2) + at.y);
-                b.Tmp.Set(r + 3, b.Tmp.Get(r + 3) + w);
+                if (at.Get(e * AtStride + 3) < 0.5f)
+                    continue;
+                float3 p = El(ref at, e);
+                int r = (int)own.Get(e) * stride;
+                for (int f = 0; f < 3; f++)
+                    tmp.Set(r + f, tmp.Get(r + f) + p[f]);
+                tmp.Set(r + 3, tmp.Get(r + 3) + 1f);
                 if (e >= nt && ((e - nt) & 1) == 0)
                 {
                     int near = 0;
-                    for (int l = 0; l < lifts.Count; l++)
-                        if (math.distance(lifts.Get(l).Base, at) <= BaseAreaRules.LinkM)
+                    for (int l = nt; l < n; l += 2)
+                        if (math.distance(El(ref at, l).xz, p.xz) <= BaseAreaRules.LinkM)
                             near++;
-                    float h = hf.Height(at.x, at.y);
-                    if (near > b.Tmp.Get(r + 4) || near == b.Tmp.Get(r + 4) && h < b.Tmp.Get(r + 6))
+                    float h = p.y;
+                    if (near > tmp.Get(r + 4) || near == tmp.Get(r + 4) && h < tmp.Get(r + 6))
                     {
-                        b.Tmp.Set(r + 4, near);
-                        b.Tmp.Set(r + 6, h);
+                        tmp.Set(r + 4, near);
+                        tmp.Set(r + 6, h);
                     }
                 }
             }
@@ -608,44 +638,44 @@ namespace SkiResortMod.Systems
             for (int p = 0; p < parts; p++)
             {
                 int r = p * stride, m = main * stride;
-                float w = math.max(b.Tmp.Get(r + 3), 1f);
+                float w = math.max(tmp.Get(r + 3), 1f);
                 for (int f = 0; f < 3; f++)
-                    b.Tmp.Set(r + f, b.Tmp.Get(r + f) / w);
-                if (b.Tmp.Get(r + 4) > b.Tmp.Get(m + 4) || b.Tmp.Get(r + 4) == b.Tmp.Get(m + 4) && b.Tmp.Get(r + 6) < b.Tmp.Get(m + 6))
+                    tmp.Set(r + f, tmp.Get(r + f) / w);
+                if (tmp.Get(r + 4) > tmp.Get(m + 4) || tmp.Get(r + 4) == tmp.Get(m + 4) && tmp.Get(r + 6) < tmp.Get(m + 6))
                     main = p;
             }
             int upper = 0, top = main;
             for (int p = 0; p < parts; p++)
             {
                 int before = 0;
-                float h = b.Tmp.Get(p * stride + 1);
+                float h = tmp.Get(p * stride + 1);
                 for (int q = 0; q < parts; q++)
                 {
-                    float o = b.Tmp.Get(q * stride + 1);
+                    float o = tmp.Get(q * stride + 1);
                     if (q != p && (q == main || p != main && (o < h || o == h && q < p)))
                         before++;
                 }
-                b.Tmp.Set(p * stride + 5, p == main ? 0f : before);
-                if (h - b.Tmp.Get(main * stride + 1) >= UpperM)
+                tmp.Set(p * stride + 5, p == main ? 0f : before);
+                if (h - tmp.Get(main * stride + 1) >= UpperM)
                 {
                     upper++;
-                    if (h > b.Tmp.Get(top * stride + 1))
+                    if (h > tmp.Get(top * stride + 1))
                         top = p;
                 }
             }
             names.Resize(parts * NameStride);
-            float3 At(ref TF t, int p) => new float3(t.Get(p * stride), t.Get(p * stride + 1), t.Get(p * stride + 2));
-            float3 mid = At(ref b.Tmp, main);
+            float3 Mid(ref TF t, int p) => new float3(t.Get(p * stride), t.Get(p * stride + 1), t.Get(p * stride + 2));
+            float3 mid = Mid(ref tmp, main);
             for (int p = 0; p < parts; p++)
             {
-                float3 at = At(ref b.Tmp, p);
-                PartName name = p == main ? PartName.Main : at.y - mid.y >= UpperM ? (upper > 1 && p == top ? PartName.Summit : PartName.Upper) : PartName.North + (BaseAreaRules.Compass(at.xz - mid.xz) - BaseName.North);
-                int r = (int)b.Tmp.Get(p * stride + 5) * NameStride;
+                float3 c = Mid(ref tmp, p);
+                PartName name = p == main ? PartName.Main : c.y - mid.y >= UpperM ? (upper > 1 && p == top ? PartName.Summit : PartName.Upper) : PartName.North + (BaseAreaRules.Compass(c.xz - mid.xz) - BaseName.North);
+                int r = (int)tmp.Get(p * stride + 5) * NameStride;
                 names.Set(r, (int)name);
                 names.Set(r + 1, 0f);
-                names.Set(r + 2, at.x);
-                names.Set(r + 3, at.y);
-                names.Set(r + 4, at.z);
+                names.Set(r + 2, c.x);
+                names.Set(r + 3, c.y);
+                names.Set(r + 4, c.z);
             }
             for (int p = 0; p < parts; p++)
             {
@@ -656,7 +686,7 @@ namespace SkiResortMod.Systems
                 names.Set(p * NameStride + 1, same > 0 ? same + 1 : 0f);
             }
             for (int e = 0; e < n; e++)
-                b.Own.Set(e, b.Tmp.Get((int)b.Own.Get(e) * stride + 5));
+                own.Set(e, tmp.Get((int)own.Get(e) * stride + 5));
         }
     }
 }

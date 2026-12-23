@@ -1,6 +1,6 @@
 // PanoramaAreaMap.cs - the areas of one ski area as the trail map shows them: the automatic split (PanoramaParts) with the player's edits
 // (PanoramaAreaEdits) applied, each area's automatic name, and which trails and lift ends belong to it. Managed and pure; the painting's
-// thread builds one, the hub and the poster read it. Also the boxes a name on a printed picture is clicked in.
+// thread and the hub build it, the poster reads it. Also the boxes a name on a printed picture is clicked in.
 
 using System;
 using System.Collections.Generic;
@@ -15,6 +15,8 @@ namespace SkiResortMod.Systems
         public long Geo;
         public int Parts;
         public float[] Own = new float[0], Names = new float[0];
+        /// <summary>PanoramaParts.Elements: what the areas' names and the edits need of the terrain, so both work without it afterwards.</summary>
+        public float[] At = new float[0], Ends = new float[0];
         /// <summary>The trails and lifts it was made for, by key: a later split of the same ski area starts from it (KeptFor).</summary>
         public long[] Trails = new long[0], Lifts = new long[0];
 
@@ -82,32 +84,25 @@ namespace SkiResortMod.Systems
             return h;
         }
 
-        /// <summary>The split's rows of the lifts and trails, for the edits.</summary>
-        public static void Rows(PanoramaSplit s, IReadOnlyList<long> liftKeys, IReadOnlyList<PanoLift> lifts, IReadOnlyList<PanoTrail> trails, IReadOnlyList<float2> pts, Func<float2, float> height,
-            List<PanoramaAreaEdits.LiftNow> liftsNow, List<PanoramaAreaEdits.TrailNow> trailsNow)
+        /// <summary>The lifts as the edits see them, with the areas the split puts them in.</summary>
+        public static List<PanoramaAreaEdits.LiftNow> LiftsOf(PanoramaSplit s)
         {
-            for (int l = 0; l < lifts.Count; l++)
-                liftsNow.Add(new PanoramaAreaEdits.LiftNow { Key = liftKeys[l], Base = lifts[l].Base, Top = lifts[l].Top, AutoBase = (int)s.Own[trails.Count + 2 * l], AutoTop = (int)s.Own[trails.Count + 2 * l + 1] });
-            for (int t = 0; t < trails.Count; t++)
-            {
-                float2 top = pts[trails[t].First], low = top;
-                float hi = height(top), lo = hi;
-                for (int i = 1; i < trails[t].Count; i++)
-                {
-                    float2 p = pts[trails[t].First + i];
-                    float h = height(p);
-                    if (h > hi) { hi = h; top = p; }
-                    if (h < lo) { lo = h; low = p; }
-                }
-                trailsNow.Add(new PanoramaAreaEdits.TrailNow { Top = top, Bottom = low, Auto = (int)s.Own[t] });
-            }
+            var list = new List<PanoramaAreaEdits.LiftNow>();
+            int nt = s.Trails.Length;
+            for (int l = 0; l < s.Lifts.Length; l++)
+                list.Add(new PanoramaAreaEdits.LiftNow { Key = s.Lifts[l], Base = Plan(s, nt + 2 * l), Top = Plan(s, nt + 2 * l + 1), AutoBase = (int)s.Own[nt + 2 * l], AutoTop = (int)s.Own[nt + 2 * l + 1] });
+            return list;
         }
 
-        /// <summary>The areas to show. <paramref name="edits"/> is brought up to date with the lifts there are (give a copy to keep the saved rows).
-        /// <paramref name="nameAgain"/> orders and names a split that is not the automatic one (PanoramaParts.OrderAndName: Own and the number of
-        /// parts in, Own renumbered and the names out).</summary>
-        public static PanoramaAreaMap Of(PanoramaSplit s, PanoramaAreaEdits edits, List<PanoramaAreaEdits.LiftNow> lifts, List<PanoramaAreaEdits.TrailNow> trails, Func<float[], int, float[]> nameAgain)
+        private static float2 Plan(PanoramaSplit s, int element) => new float2(s.At[element * PanoramaParts.AtStride], s.At[element * PanoramaParts.AtStride + 2]);
+
+        /// <summary>The areas to show. <paramref name="edits"/> is brought up to date with the lifts there are (give a copy to keep the saved rows).</summary>
+        public static PanoramaAreaMap Of(PanoramaSplit s, PanoramaAreaEdits edits)
         {
+            List<PanoramaAreaEdits.LiftNow> lifts = LiftsOf(s);
+            var trails = new List<PanoramaAreaEdits.TrailNow>();
+            for (int t = 0; t < s.Trails.Length; t++)
+                trails.Add(new PanoramaAreaEdits.TrailNow { Top = new float2(s.Ends[4 * t], s.Ends[4 * t + 1]), Bottom = new float2(s.Ends[4 * t + 2], s.Ends[4 * t + 3]), Auto = (int)s.Own[t] });
             PanoramaAreaEdits.Resolved r = edits.Resolve(lifts, trails, s.Parts);
             var m = new PanoramaAreaMap { Trail = r.Trail, LiftBase = r.LiftBase, LiftTop = r.LiftTop, Edited = edits.Any };
             // the areas with something in them, numbered without gaps for the names
@@ -129,17 +124,19 @@ namespace SkiResortMod.Systems
                     own[trails.Count + 2 * l] = dense[r.LiftBase[l]];
                     own[trails.Count + 2 * l + 1] = dense[r.LiftTop[l]];
                 }
-                var before = (float[])own.Clone();
-                names = nameAgain(own, used);
+                PlaceFloats Of(IEnumerable<float> v) => new PlaceFloats { L = new List<float>(v) };
+                PlaceFloats where = Of(s.At), now = Of(own), tmp = Of(new float[0]), named = Of(new float[0]);
+                PanoramaParts.OrderAndName(ref where, ref now, trails.Count, used, ref tmp, ref named);
+                names = named.L.ToArray();
                 for (int e = 0; e < own.Length; e++)
-                    at[(int)before[e]] = (int)own[e];
+                    at[(int)own[e]] = (int)now.L[e];
             }
             for (int a = 0; a < dense.Length; a++)
             {
                 PanoramaAreaEdits.AreaRow row = r.Areas[a];
                 int k = dense[a] < 0 ? -1 : at[dense[a]] * PanoramaParts.NameStride;
-                bool named = k >= 0 && k + 1 < names.Length;
-                m.Areas.Add(new Area { Id = row.Id, Name = row.Name, Auto = named ? (PartName)(int)names[k] : PartName.Empty, Number = named ? (int)names[k + 1] : row.Id, Ends = r.Ends[a], PictureOff = row.PictureOff, View = row.View });
+                bool has = k >= 0 && k + 1 < names.Length;
+                m.Areas.Add(new Area { Id = row.Id, Name = row.Name, Auto = has ? (PartName)(int)names[k] : PartName.Empty, Number = has ? (int)names[k + 1] : row.Id, Ends = r.Ends[a], PictureOff = row.PictureOff, View = row.View });
                 m.Shown += r.Ends[a] > 0 ? 1 : 0;
             }
             return m;

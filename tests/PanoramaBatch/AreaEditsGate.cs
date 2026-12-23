@@ -54,19 +54,9 @@ namespace PanoramaBatch
         /// <summary>PanoramaAreaMap over a scene, as the painting's thread builds it.</summary>
         internal static PanoramaAreaMap MapOf(Hill h, PanoramaAreaEdits e)
         {
-            var s = new PanoramaSplit { Parts = h.Auto.Count, Own = h.Auto.Own, Names = h.Auto.NameRows };
-            Field f = h.S.Field();
-            var pts = new List<float2>();
-            var trails = new List<PanoTrail>();
-            foreach (TrailIn t in h.S.Trails)
-            {
-                trails.Add(new PanoTrail { First = pts.Count, Count = t.Pts.Length });
-                pts.AddRange(t.Pts);
-            }
-            var lifts = new List<PanoramaAreaEdits.LiftNow>();
-            var rows = new List<PanoramaAreaEdits.TrailNow>();
-            PanoramaAreaMap.Rows(s, h.Lifts.Select(l => l.Key).ToList(), h.S.Lifts.Select(l => new PanoLift { Base = l.Base, Top = l.Top }).ToList(), trails, pts, p => f.Height(p.x, p.y), lifts, rows);
-            return PanoramaAreaMap.Of(s, e, lifts, rows, (own, n) => Parts.NameAgain(h.S, own, n));
+            var s = new PanoramaSplit { Parts = h.Auto.Count, Own = h.Auto.Own, Names = h.Auto.NameRows, At = h.Auto.At, Ends = h.Auto.Ends,
+                Trails = Enumerable.Range(0, h.S.Trails.Count).Select(i => (long)i).ToArray(), Lifts = h.Lifts.Select(l => l.Key).ToArray() };
+            return PanoramaAreaMap.Of(s, e);
         }
 
         private static string NamesOf(PanoramaAreaMap m) => string.Join(", ", m.Areas.Select(a => (a.Name ?? Parts.NameText(a.Auto, a.Number)) + " " + a.Ends));

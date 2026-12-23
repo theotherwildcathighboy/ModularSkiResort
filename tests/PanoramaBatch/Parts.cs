@@ -35,7 +35,7 @@ namespace PanoramaBatch
         {
             public int Count;
             public int[] Trail, LiftBase, LiftTop;
-            public float[] Own, NameRows;
+            public float[] Own, NameRows, At, Ends;
             public string[] Names;
             public float Gain;
             public double Ms;
@@ -48,21 +48,6 @@ namespace PanoramaBatch
                 return "Area " + number;
             string s = n == PartName.Main ? "Main base" : n == PartName.Upper ? "Upper mountain" : n == PartName.Summit ? "Summit" : n + " side";
             return number > 1 ? s + " " + number : s;
-        }
-
-        /// <summary>PanoramaParts.OrderAndName over a split that is not the automatic one: <paramref name="own"/> renumbered, the names returned.</summary>
-        public static float[] NameAgain(Scene s, float[] own, int parts)
-        {
-            Field f = s.Field();
-            Lists(s, out HItems<float2> pts, out HItems<PanoTrail> trails, out HItems<PanoLift> lifts);
-            var b = new PanoramaParts.Buffers<HFloats> { Own = HFloats.New(), Tmp = HFloats.New() };
-            foreach (float v in own)
-                b.Own.Add(v);
-            HFloats names = HFloats.New();
-            PanoramaParts.OrderAndName(ref f, ref pts, ref trails, ref lifts, ref b, parts, ref names);
-            for (int i = 0; i < own.Length; i++)
-                own[i] = b.Own.Get(i);
-            return Enumerable.Range(0, names.Count).Select(names.Get).ToArray();
         }
 
         private static void Lists(Scene s, out HItems<float2> pts, out HItems<PanoTrail> trails, out HItems<PanoLift> lifts)
@@ -91,10 +76,13 @@ namespace PanoramaBatch
                     b.Own.Add(v);
             var sw = Stopwatch.StartNew();
             var r = new Split { Count = PanoramaParts.Split(ref f, ref pts, ref trails, ref lifts, ref b, kept != null, out float gain) };
-            HFloats names = HFloats.New();
-            PanoramaParts.OrderAndName(ref f, ref pts, ref trails, ref lifts, ref b, r.Count, ref names);
+            HFloats names = HFloats.New(), at = HFloats.New(), ends = HFloats.New();
+            PanoramaParts.Elements(ref f, ref pts, ref trails, ref lifts, ref at, ref ends);
+            PanoramaParts.OrderAndName(ref at, ref b.Own, trails.Count, r.Count, ref b.Tmp, ref names);
             r.Ms = sw.Elapsed.TotalMilliseconds;
             r.Names = Enumerable.Range(0, r.Count).Select(k => NameText((PartName)(int)names.Get(k * PanoramaParts.NameStride), (int)names.Get(k * PanoramaParts.NameStride + 1))).ToArray();
+            r.At = Enumerable.Range(0, at.Count).Select(at.Get).ToArray();
+            r.Ends = Enumerable.Range(0, ends.Count).Select(ends.Get).ToArray();
             r.NameRows = Enumerable.Range(0, names.Count).Select(names.Get).ToArray();
             r.Own = Enumerable.Range(0, b.Own.Count).Select(k => b.Own.Get(k)).ToArray();
             r.Gain = gain;
