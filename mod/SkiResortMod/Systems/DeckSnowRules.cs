@@ -2,8 +2,7 @@
 // TrailRibbonSystem.Deck.cs). Look only: the wear and the track speed slow the traffic, this shows why.
 //   Where   the deck's own surface (its curve, slope and height profile across), inside the parapets, where the drawn slide crosses it
 //           (its line plus SpreadM) and the slide reaches the deck (Reach over the edge's 9 samples). The outline is ragged.
-//   Height  uneven, about MeanM; pressed down in the wheel tracks of each lane, to the bare road in places, deeper on the walkways. The
-//           noise reads world meters, so two edges of one bridge meet without a step.
+//   Height  uneven, about MeanM; pressed down in the wheel tracks, deeper on the walkways; the noise reads world meters (no step at joints).
 // Engine notes: EngineNotes/DeckSnowRules.md
 
 using System;
