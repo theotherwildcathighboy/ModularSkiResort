@@ -1184,6 +1184,25 @@ namespace SkiResortMod.Systems
             }
         }
 
+        /// <summary>The lines from the discs that stand off their trails: under every label, so that none crosses another trail's number.</summary>
+        private void DrawLeaders()
+        {
+            for (int o = m_Places; o + PlaceStride <= Best.Count; o += PlaceStride)
+            {
+                float2 off = new float2(Best.Get(o + 3), Best.Get(o + 4));
+                if ((int)Best.Get(o) != PrintRules.SetNumber || math.lengthsq(off) <= 1f)
+                    continue;
+                int r = (int)Best.Get(o + 1);
+                float2 c = PointAt(r, Best.Get(o + 2));
+                for (int pass = 0; pass < 2; pass++)
+                {
+                    Segs.Clear();
+                    PosterText.AddStroke(ref Segs, c, c + off, 0.6f * L.TrailW + (pass == 0 ? 2f * L.CasingW : 0f));
+                    Paint(pass == 0 ? PrintRules.Halo : PrintRules.Ink((int)MarkOf((int)Rec(r, 1), 4)), 0f, 0f);
+                }
+            }
+        }
+
         private void DrawPlace(int o)
         {
             int set = (int)Best.Get(o), r = (int)Best.Get(o + 1), kind = (int)Rec(r, 0), index = (int)Rec(r, 1), lines = (int)Best.Get(o + 5), slot = SlotOf(kind, index);
@@ -1198,17 +1217,7 @@ namespace SkiResortMod.Systems
             float3 ink = kind == PrintRules.KindLift ? PrintRules.LiftInk : PrintRules.Ink((int)MarkOf(index, 4));
             if (set == PrintRules.SetNumber)
             {
-                float2 c = PointAt(r, Best.Get(o + 2)), off = new float2(Best.Get(o + 3), Best.Get(o + 4));
-                if (math.lengthsq(off) > 1f)
-                {
-                    for (int pass = 0; pass < 2; pass++)
-                    {
-                        Segs.Clear();
-                        PosterText.AddStroke(ref Segs, c, c + off, 0.6f * L.TrailW + (pass == 0 ? 2f * L.CasingW : 0f));
-                        Paint(pass == 0 ? PrintRules.Halo : ink, 0f, 0f);
-                    }
-                    c += off;
-                }
+                float2 c = PointAt(r, Best.Get(o + 2)) + new float2(Best.Get(o + 3), Best.Get(o + 4));
                 int f = First(NumSlot + index), n = Count(NumSlot + index);
                 Segs.Clear();
                 if (n == 0)
@@ -1393,6 +1402,7 @@ namespace SkiResortMod.Systems
             DrawLifts();
             if (!names)
                 return;
+            DrawLeaders();
             DrawPoints(false);
             for (int o = m_Places; o + PlaceStride <= Best.Count; o += PlaceStride)
                 DrawPlace(o);
