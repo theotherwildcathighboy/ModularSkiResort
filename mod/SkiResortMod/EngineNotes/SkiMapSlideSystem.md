@@ -1,0 +1,77 @@
+# SkiMapSlideSystem: avalanches outside the ski areas
+
+Engine citations are `Game.X/File.cs:line` or the class in the decompile 1.7.0f1. The rules are in `MapSlideRules.cs`.
+
+## How the game's disasters decide what is hit
+
+| Step | The game | A map slide |
+|---|---|---|
+| Target | `Building`, not `Placeholder`, not `Destroyed` (WeatherPhenomenonSystem) | the same, and never `Game.Objects.OutsideConnection` |
+| Strength | the storm's intensity against the building's structural integrity (WeatherDamageSystem) | the load of its size, times its speed at that place, against the same integrity |
+| Never destroyed | integrity of 100,000,000 or more | the same |
+| City | `CityModifierType.DisasterDamageRate` | the same |
+| Damage | added to `Damaged`. It stays until the building is rebuilt | the same event (`Game.Objects.Damage`) |
+| Collapse | at 100 % the `Destroy` event and the destroyed icon | the same |
+
+Integrity: `DestructibleObjectData`, or for zoned buildings 12,000 to 16,000 by level, or 15,000 for all others.
+
+## The numbers
+
+| Size | Load | Damage to a building of 15,000 in the middle of the path |
+|---|---|---|
+| 1 | 0 | none |
+| 2 | 4,000 | 27 % |
+| 3 | 12,500 | 83 % (a level 1 house of 12,000 collapses) |
+| 4 | 20,000 | it collapses |
+| 5 | 30,000 | it collapses, also well away from the center line |
+
+The load grows over the first 35 % of the path after the start zone and falls to nothing over the last 35 %. It falls with the square of
+the distance from the center line. Less than 3 % is no damage. These are design numbers, not measured ones.
+
+One update hits 8 buildings at most, so a slide in a town is spread over its run. There is no limit per slide.
+
+## When a slide starts
+
+The danger is the one of a trail: new snow of the last 24 hours, warm hours, the start zone's steepness. It is counted once per 100 m of
+height for all 288 hours of the climate year. `SlidesPerYear` (1.5) and `SmallPerYear` (3) are shared out by the danger of the hours. A
+year with less than 4 hours of full danger has fewer slides. The option "Hazard frequency" scales both.
+
+The dice comes from the hour and the map. The first hour after a load brings none, so a player cannot get a slide by loading again and
+again.
+
+## The warning
+
+| Part | The game's | Used |
+|---|---|---|
+| Lead time | `CityModifierType.DisasterWarningTime`, 0 without an Early Disaster Warning System | yes |
+| Siren | `EarlyDisasterWarningDuration` on that building | yes |
+| Evacuation | `Endanger` event, then `InDanger` on the building | yes |
+| Event journal, event icon | need an event prefab, and an event entity that a save keeps | no |
+
+The game drops `InDanger` when its event has no `Duration` that still runs. So the city entity carries a `Duration` while a slide is due or
+runs. It is a component of the game with plain numbers. A save without the mod loads it, and nothing reads it there.
+
+The people stay away for 30 seconds after the start at the latest, and come back when the slide is down.
+
+## After a collapse
+
+- People inside are trapped. The game's rescue flow and death rate apply.
+- A building that needs a road waits for a fire engine that clears the ruin (`CollapsedBuildingSystem`).
+- A zoned building then disappears and the lot builds again. A placed building stays as a ruin with the game's own rebuild button.
+
+## Clock
+
+Damage and debris follow the simulation clock (ResortBatch AV-C15). The look follows the pace of `SkiAvalancheCloudSystem`. In a city that
+runs at a quarter of its speed the cloud is down first and the buildings fall some seconds later.
+
+## Saved data
+
+`SkiMapSlide`, a buffer on the city entity, only while a slide is due, runs or lies. A running slide keeps how far it has come, so a load
+in the middle does not hit a building twice. What it did to the city is the game's own data. Without the mod the buffer is an unknown type
+and the game skips it.
+
+## Cost
+
+Option off: one test every 16 frames. Option on: a few comparisons. After a load or a
+scan each update counts one height band of the year's danger, the longest single step. Each slide starts one worker job that finds what
+stands in its path. `hazard mapslide` of the test bridge replies `maxMs`.

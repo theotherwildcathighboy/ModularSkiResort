@@ -259,7 +259,8 @@ namespace ResortBatch
             }
             // a look only: which files of the mod know the pace, and that nothing of it is saved
             var may = new System.Collections.Generic.HashSet<string> { "AvalancheCloudRules.cs", "SkiAvalancheCloudSystem.cs", "SkiAvalancheCloudWindSystem.cs",
-                                                                       "SkiHazardSystem.Look.cs", "SkiHazardSystem.Slide.cs", "SkiHazardSystem.Path.cs" };
+                                                                       "SkiHazardSystem.Look.cs", "SkiHazardSystem.Slide.cs", "SkiHazardSystem.Path.cs",
+                                                                       "SkiHazardSystem.MapSlide.cs" };   // hands the look's pace to a slide outside the ski areas
             foreach (string file in Directory.GetFiles("mod/SkiResortMod", "*.cs", SearchOption.AllDirectories))
             {
                 string code = Code(File.ReadAllText(file)), name = Path.GetFileName(file);

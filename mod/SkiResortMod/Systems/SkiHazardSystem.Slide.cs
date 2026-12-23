@@ -662,7 +662,7 @@ namespace SkiResortMod.Systems
         // ------------------------------------------------------------------------------------------------ facts and names
 
         private string NameOf(Entity trail) =>
-            m_Catalog.TryGetRow(trail, out SkiRunCatalogSystem.RunRow row) && row.Name != null ? row.Name : $"trail {trail.Index}";
+            IsMapSlide(trail) ? $"map slide {-1 - trail.Index}" : m_Catalog.TryGetRow(trail, out SkiRunCatalogSystem.RunRow row) && row.Name != null ? row.Name : $"trail {trail.Index}";
 
         /// <summary>The lift's name as the hub's Lifts list shows it (SkiResortStatsSystem's row: the custom name, else the default "Lift N"),
         /// so a log line and the hub name the same lift (not a raw entity id). Before the stats'

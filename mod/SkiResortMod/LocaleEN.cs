@@ -2401,7 +2401,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.STAFF_CARD[Area]", "Jobs for the ski area" },
                 { "SkiResort.Hub.STAFF_CARD[Note]", "The lifts, the patrol and the buildings without a road have their jobs at this lodge." },
                 { "SkiResort.Hub.AVALANCHE_LEGEND[Title]", "Avalanche danger" },
-                { "SkiResort.Hub.AVALANCHE_LEGEND[Areas]", "Slopes where an avalanche can reach a building, a road or a track." },
+                { "SkiResort.Hub.AVALANCHE_LEGEND[Areas]", "Slopes where an avalanche can reach a building, a road or a track. It can destroy buildings of every kind, and people can die. Ski areas are not shown." },
                 { "SkiResort.Hub.AVALANCHE_LEGEND[Largest]", "The largest avalanche that can arrive there" },
                 { "SkiResort.Hub.AVALANCHE_LEGEND[Small]", "Small" },
                 { "SkiResort.Hub.AVALANCHE_LEGEND[Large]", "Large" },

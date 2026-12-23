@@ -189,6 +189,10 @@ namespace SkiResortMod.Systems
             // free season of the operations buildings; the other bits reserved. Spare rule: SkiNoticesClosed.With.
             new Layout("SkiNoticesClosed", "NoticesClosed", KindComponent,
                 new LayoutVersion(1, 9, "m_Flags:i32 m_Spare:i32")),
+            // 1.2 (avalanches across the whole map): the slides outside the ski areas that are due, run or lie, on the CITY entity, a NEW
+            // buffer type. Absent = nothing going on. m_Flags bit 0 = a small slide that reaches nothing. Spare rule: the row is changed in place.
+            new Layout("SkiMapSlide", "MapSlide", KindBuffer,
+                new LayoutVersion(1, 39, "m_State:u8 m_Size:u8 m_Flags:i32 m_ReleaseXCm:i32 m_ReleaseZCm:i32 m_LengthCm:i32 m_HalfWidthCm:i32 m_StartFrame:i32 m_UntilFrame:i32 m_FrontCm:i32 m_Spare:i32")),
         };
         // FROZEN-END
 

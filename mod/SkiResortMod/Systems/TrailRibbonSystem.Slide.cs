@@ -102,6 +102,8 @@ namespace SkiResortMod.Systems
             public ReliefMesh Curb, Pile0, Pile1;
             public Mesh Pile0Mesh;      // uploaded at stage 6, attached at stage 7
             public int Stage;
+
+            public bool JobsDone => (Curb == null || Curb.Job.IsCompleted) && (Pile0 == null || Pile0.Job.IsCompleted) && (Pile1 == null || Pile1.Job.IsCompleted);
             public double LayMs, CurbMs, Pile0Ms, Pile1Ms;
 
             public void Dispose()
@@ -277,7 +279,8 @@ namespace SkiResortMod.Systems
         {
             ReliefBuild b = m_Relief;
             Entity e = b.Trail;
-            if (!m_Trails.IsLiveTrail(e) || !m_Ribbons.TryGetValue(e, out Ribbon r) || r != b.R)
+            Ribbon r = b.R;
+            if (!IsLiveSlide(e, r))
             {
                 DropRelief(false);   // deleted or cleared meanwhile: Sync drops the ribbon (and its parts)
                 return;
@@ -492,6 +495,11 @@ namespace SkiResortMod.Systems
             ReliefBuild b = m_Relief;
             m_Relief = null;
             b.Dispose();
+            if (m_MapSlides.TryGetValue(b.Trail, out MapSlide map))
+            {
+                map.Key = 0;   // laid again
+                return;
+            }
             if (requeue && b.R != null)
             {
                 b.R.ShapeKey = 0;

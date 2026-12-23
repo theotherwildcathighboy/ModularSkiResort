@@ -66,14 +66,20 @@ namespace SkiResortMod.Systems
         /// comes closest; on the building itself, the largest. 0 also where only a size 1 slide arrives, which hurts nothing: at the
         /// start of a path (a building on the ridge above the slide) and at its very end.</summary>
         public static byte Arrives<P>(ref P pts, in AvalancheZone z, float2 c0, float2 c1, float2 c2, float2 c3) where P : struct, IZonePoints =>
-            Arrives(ref pts, z, c0, c1, c2, c3, false);
+            Arrives(ref pts, z, c0, c1, c2, c3, false, out _, out _);
+
+        /// <summary>The same, with what a slide of this path does there: its <paramref name="force"/> (0 to 1, MapSlideRules.Force) where it is
+        /// highest on the building, and how far down the path that is (m).</summary>
+        public static byte Arrives<P>(ref P pts, in AvalancheZone z, float2 c0, float2 c1, float2 c2, float2 c3, out float force, out float alongM) where P : struct, IZonePoints =>
+            Arrives(ref pts, z, c0, c1, c2, c3, false, out force, out alongM);
 
         /// <summary>The same for a point of a road or a track.</summary>
-        public static byte Arrives<P>(ref P pts, in AvalancheZone z, float2 p) where P : struct, IZonePoints => Arrives(ref pts, z, p, p, p, p, true);
+        public static byte Arrives<P>(ref P pts, in AvalancheZone z, float2 p) where P : struct, IZonePoints => Arrives(ref pts, z, p, p, p, p, true, out _, out _);
 
-        private static byte Arrives<P>(ref P pts, in AvalancheZone z, float2 c0, float2 c1, float2 c2, float2 c3, bool point) where P : struct, IZonePoints
+        private static byte Arrives<P>(ref P pts, in AvalancheZone z, float2 c0, float2 c1, float2 c2, float2 c3, bool point, out float force, out float alongM) where P : struct, IZonePoints
         {
-            float near = z.ReachM * z.ReachM, arc = 0f;
+            float reach2 = z.ReachM * z.ReachM, near = reach2, arc = 0f;
+            force = alongM = 0f;
             byte size = 0;
             for (int i = z.From; i + 1 < z.From + z.Count; i++)
             {
@@ -86,9 +92,17 @@ namespace SkiResortMod.Systems
                     float d2 = point ? math.distancesq(p.xz, c0) : HazardSlideRules.InQuad(p.xz, c0, c1, c2, c3) ? 0f :
                         math.min(math.min(HazardSlideRules.PointSegDist2(p.xz, c0, c1), HazardSlideRules.PointSegDist2(p.xz, c1, c2)),
                                  math.min(HazardSlideRules.PointSegDist2(p.xz, c2, c3), HazardSlideRules.PointSegDist2(p.xz, c3, c0)));
+                    if (d2 > reach2)
+                        continue;
+                    float m = arc + len * k / steps, f = MapSlideRules.Force(m, z.LengthM, d2 / math.max(1e-3f, reach2));
+                    if (f > force)
+                    {
+                        force = f;
+                        alongM = m;
+                    }
                     if (d2 > near)
                         continue;
-                    byte s = SizeAt(z, arc + len * k / steps, p.y);
+                    byte s = SizeAt(z, m, p.y);
                     size = d2 < near ? s : (byte)math.max((int)size, s);
                     near = d2;
                 }

@@ -4038,8 +4038,8 @@ function run(srcDir) {
         [R.infoviewMenuRem([{ group: 1 }, { group: 2 }, { group: 2 }, { group: 2 }]), R.infoviewMenuRem([]), R.infoviewMenuRem(null)], [125, 20, 20]);
       const words = read(path.join("hub", "hubText.ts")), tx = (k) => (words.match(new RegExp("\\b" + k + ': \\["[^"]+", "([^"]*)"\\]')) || [, ""])[1];
       const optionCs = fs.readFileSync(path.join(csDir, "Settings", "LocaleEN.cs"), "utf8");
-      const areas = tx("avaLegendAreas").replace(/^Slopes |\.$/g, "");
-      eq("T-legend.5 the legend uses the option's words", [optionCs.includes(areas), optionCs.includes(tx("avaLegendLargest").replace(/^The/, "the")),
+      const areas = tx("avaLegendAreas").replace(/^Slopes |\..*$/g, ""), danger = "buildings of every kind, and people can die";
+      eq("T-legend.5 the legend uses the option's words", [optionCs.includes(areas) && optionCs.includes(danger) && tx("avaLegendAreas").includes(danger), optionCs.includes(tx("avaLegendLargest").replace(/^The/, "the")),
         ["yellow is small", "red is large", "purple is very large"].every((w) => optionCs.includes(w)), ["avaLegendSmall", "avaLegendLarge", "avaLegendVeryLarge"].map(tx)],
         [true, true, true, ["Small", "Large", "Very large"]]);
     }

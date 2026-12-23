@@ -149,7 +149,7 @@ namespace SkiResortMod.Settings
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.AvalanchesWholeMap)),
-                    "The game's Disaster Control view shows every slope of the map where an avalanche can reach a building, a road or a track. The color is the largest avalanche that can arrive there: yellow is small, red is large, purple is very large. Snow and forest do not change the areas. Avalanches still start only on trails. Needs Mountain hazards and Avalanches on. Off by default."
+                    "Avalanches also come down steep slopes outside your ski areas. A snowy winter brings one or two, plus a few small ones that reach nothing. They can destroy or damage buildings of every kind, and people can die. Their debris slows roads and tracks until it is cleared. An Early Disaster Warning System warns people before a slide. The game's Disaster Control view shows every slope where an avalanche can reach a building, a road or a track. The color is the largest avalanche that can arrive there: yellow is small, red is large, purple is very large. With \"Avalanches can injure people\" off, buildings with people inside stay standing. Needs Mountain hazards, Avalanches and the city's Natural disasters setting on. Off by default."
                 },
                 {
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.StormHolds)),

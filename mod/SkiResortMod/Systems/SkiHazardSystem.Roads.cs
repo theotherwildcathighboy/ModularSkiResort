@@ -134,8 +134,8 @@ namespace SkiResortMod.Systems
             bool changed = false;
             var hit = new List<Entity>(4);   // the edges this slide put debris on, in scan order
             m_DeckFinds.Clear();
-            using (NativeArray<Entity> edges = m_RoadQuery.ToEntityArray(Allocator.Temp))
-            using (NativeArray<Curve> curves = m_RoadQuery.ToComponentDataArray<Curve>(Allocator.Temp))
+            using (NativeArray<Entity> edges = EdgesIn(m_RoadQuery, out NativeArray<Curve> curves))
+            using (curves)
             {
                 for (int i = 0; i < edges.Length; i++)
                 {
@@ -207,6 +207,25 @@ namespace SkiResortMod.Systems
             int until = AvalancheRules.FrameIn(now, hours);
             LayDecks(trail, m.Slide.Until(until), m.Anchor, until, loaded: false);
             bridges.Log(NameOf(trail), m_GroundMissing);
+        }
+
+        /// <summary>The query's edges and their curves; for a map slide only those the avalanche map found in its path (m_OnlyEdges).</summary>
+        private NativeArray<Entity> EdgesIn(EntityQuery query, out NativeArray<Curve> curves)
+        {
+            if (m_OnlyEdges == null)
+            {
+                curves = query.ToComponentDataArray<Curve>(Allocator.Temp);
+                return query.ToEntityArray(Allocator.Temp);
+            }
+            EntityQueryMask mask = query.GetEntityQueryMask();
+            var some = new List<Entity>();
+            foreach (Entity e in m_OnlyEdges)
+                if (EntityManager.Exists(e) && mask.MatchesIgnoreFilter(e))
+                    some.Add(e);
+            curves = new NativeArray<Curve>(some.Count, Allocator.Temp);
+            for (int i = 0; i < some.Count; i++)
+                curves[i] = EntityManager.GetComponentData<Curve>(some[i]);   // perf-sync-ok: per edge in a map slide's path (rare); written only when a road is built
+            return new NativeArray<Entity>(some.ToArray(), Allocator.Temp);
         }
 
         /// <summary>How high a deck one slide reaches (HazardWorldRules.ClearanceM). Only a size 4 or 5 slide needs its path here: its size at
