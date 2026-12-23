@@ -118,6 +118,21 @@ namespace SkiResortMod.Systems
         /// <summary>The life (s) of the point at fraction <paramref name="f"/> of the path (0 the start zone, 1 the runout end).</summary>
         public static float LifeAt(float pathM, float f) => math.lerp(LifeTopS, LifeS(pathM), math.saturate(f));
 
+        // ---- the pace: a computer or a city too slow for the normal speed would stretch the slide's story (16 s) to over a minute
+        public const float PaceMin = 0.2f, PaceFull = 0.9f;   // slower counts as PaceMin; from PaceFull on the pace is 1
+
+        /// <summary>The share of the normal speed the city really runs at, 0.2 to 1: a slide's look takes so much of its simulation frames.
+        /// <paramref name="smoothSpeed"/> is SimulationSystem.smoothSpeed: game seconds per real second, so it holds the speed the player
+        /// picked too. Speed 3 in a fast city is 3 and gives 1. A slow motion the player picked (under 1) is divided out. Paused: 1.</summary>
+        public static float Pace(float smoothSpeed, float selectedSpeed)
+        {
+            float rate = smoothSpeed / math.min(1f, selectedSpeed);
+            return !(selectedSpeed > 0f) || !(smoothSpeed > 0f) || !(rate < PaceFull) ? 1f : math.max(PaceMin, rate);
+        }
+
+        /// <summary>The story's second <paramref name="frames"/> simulation frames after the release, at the slide's pace.</summary>
+        public static float StoryS(int frames, float pace) => frames / (FramesPerSecond * pace);
+
         /// <summary>The admission of one slide's cloud, in this order: options, readiness, path, the trail's live set, the frame cap, the
         /// live cap.</summary>
         public static CloudAdmit Admit(bool hazardsOn, bool avalanchesOn, bool ready, float pathM, bool trailHasLive, int setsThisFrame,
@@ -140,14 +155,15 @@ namespace SkiResortMod.Systems
 
         /// <summary>The cloud's points along <paramref name="path"/> (start zone first, runout end last): PointCount points evenly spaced
         /// by plan length, the stagger and life in simulation frames, the rumble on the point nearest the middle. Empty when the path is
-        /// shorter than MinPathM. <paramref name="bigWidthM"/>: BigWidthM, or 0 for the plain count.</summary>
-        public static CloudPoint[] Plan(float3[] path, float bigWidthM = 0f)
+        /// shorter than MinPathM. <paramref name="bigWidthM"/>: BigWidthM, or 0 for the plain count.
+        /// <paramref name="pace"/>: Pace, the share of the frames the delays and lives take.</summary>
+        public static CloudPoint[] Plan(float3[] path, float bigWidthM = 0f, float pace = 1f)
         {
             float l = PathLength(path);
             if (!(l >= MinPathM))
                 return Array.Empty<CloudPoint>();
             int n = BigPointCount(l, bigWidthM);
-            int stagger = (int)math.round(StaggerS(l) * FramesPerSecond);
+            float second = FramesPerSecond * pace, stagger = StaggerS(l) * second;
             var pts = new CloudPoint[n];
             int mid = n / 2;   // n >= 3: the middle point (the lower of the two middles for an even n)
             for (int i = 0; i < n; i++)
@@ -159,7 +175,7 @@ namespace SkiResortMod.Systems
                     Position = pos,
                     YawRad = math.lengthsq(dir) > 1e-6f ? math.atan2(dir.x, dir.y) : 0f,
                     DelayFrames = (int)math.round(stagger * f),
-                    LifeFrames = (int)math.round(LifeAt(l, f) * FramesPerSecond),
+                    LifeFrames = (int)math.round(LifeAt(l, f) * second),
                     Rumble = i == mid,
                 };
             }

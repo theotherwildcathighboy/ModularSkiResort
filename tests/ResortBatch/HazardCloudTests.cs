@@ -16,7 +16,7 @@
 //   AV-C10 r21 source gate: the ribbon system (both files) never calls Mesh.RecalculateTangents / RecalculateBounds / RecalculateNormals
 //          (test slot 14: 5.2 ms of the main thread on Corwen's cold load); every mesh takes its tangents from MeshFrameJob. The slide's
 //          objects are no entities (nothing can reach a save).
-//   AV-C14 Large slides: more points, no gap wider than a cloud, the live cap, and a camera that shows the whole slide sees the cloud.
+//   AV-C14 Large slides: points, gaps, live cap, sight.  AV-C15 A slow city: one pace for the cloud, the bed, the pile and the graph; a look only.
 
 using System;
 using System.IO;
@@ -42,6 +42,7 @@ namespace ResortBatch
             OptionsOff();
             Budget();
             BigSlides();
+            SlowCity();
             Source();
             ControlPath();
             FallLineCloud();
@@ -236,6 +237,46 @@ namespace ResortBatch
             int reach = step == null ? -1 : step.IndexOf("Reach(set.ReachM)", StringComparison.Ordinal);
             Check(reach >= 0 && reach < step.IndexOf("Spawn(", StringComparison.Ordinal), "AV-C14", "the reach is not set before the point is made");
             Check(asset.Contains("m_SourceSize = new float3(sizeM)") && !asset.Contains("AudioSourceData"), "AV-C14", "the reach is gone, or the cloud's effect became a sound");
+        }
+
+        private static void SlowCity()
+        {
+            // the pace: what smoothSpeed and the selected speed give
+            foreach ((float smooth, float selected, float want, string what) in new[]
+                     {
+                         (1f, 1f, 1f, "a fast computer"), (0.95f, 1f, 1f, "a computer just under the normal speed"), (0.23f, 1f, 0.23f, "14 frames a second"),
+                         (3f, 3f, 1f, "speed 3"), (8f, 8f, 1f, "speed 8"), (0.23f, 3f, 0.23f, "speed 3 in a city that manages 14 frames a second"),
+                         (0f, 0f, 1f, "a release while paused"), (0f, 1f, 1f, "the first frame after a pause"), (0.05f, 1f, 0.2f, "a crawl"),
+                         (0.5f, 0.5f, 1f, "a slow motion the player picked"), (0.1f, 0.5f, 0.2f, "a slow motion in a slow city"), (float.NaN, 1f, 1f, "no reading"),
+                     })
+                Check(Math.Abs(AvalancheCloudRules.Pace(smooth, selected) - want) < 1e-4f, "AV-C15", $"{what}: pace {AvalancheCloudRules.Pace(smooth, selected)}, want {want}");
+            // the front keeps the story's time at every pace (the bed and the pile: tests/TrailBatch/SlideStory.cs)
+            foreach (float pace in new[] { 1f, 0.5f, 0.23f, 0.2f })
+            {
+                CloudPoint[] p = AvalancheCloudRules.Plan(Line(830f), 90f, pace);
+                float last = AvalancheCloudRules.StoryS(p[p.Length - 1].DelayFrames, pace);
+                Check(Math.Abs(last - AvalancheCloudRules.StaggerS(830f)) < 0.1f && p[0].LifeFrames > 0, "AV-C15", $"at pace {pace} the cloud's front leaves the bed and the pile");
+            }
+            // a look only: which files of the mod know the pace, and that nothing of it is saved
+            var may = new System.Collections.Generic.HashSet<string> { "AvalancheCloudRules.cs", "SkiAvalancheCloudSystem.cs", "SkiAvalancheCloudWindSystem.cs",
+                                                                       "SkiHazardSystem.Look.cs", "SkiHazardSystem.Slide.cs", "SkiHazardSystem.Path.cs" };
+            foreach (string file in Directory.GetFiles("mod/SkiResortMod", "*.cs", SearchOption.AllDirectories))
+            {
+                string code = Code(File.ReadAllText(file)), name = Path.GetFileName(file);
+                if (code.Contains("m_LookPace") || code.Contains("PaceOf()") || code.Contains("SlidePace") || code.Contains("GraphPace") || code.Contains("StoryS("))
+                    Check(may.Contains(name), "AV-C15", name + " reads a slide's pace: closures, damage and debris keep the simulation clock");
+            }
+            string slide = Code(File.ReadAllText(Path.Combine(SystemsDir, "SkiHazardSystem.Slide.cs"))), path = Code(File.ReadAllText(Path.Combine(SystemsDir, "SkiHazardSystem.Path.cs"))),
+                   look = Code(File.ReadAllText(Path.Combine(SystemsDir, "SkiHazardSystem.Look.cs"))), wind = Code(File.ReadAllText(Path.Combine(SystemsDir, "SkiAvalancheCloudWindSystem.cs"))),
+                   sys = Code(File.ReadAllText(Path.Combine(SystemsDir, "SkiAvalancheCloudSystem.cs")));
+            Check(Count(slide, "m_LookPace") == 2 && slide.Contains("m_LookPace[trail] = PaceOf();") && (Body(slide, "private void Cloud(") ?? "").Contains("m_LookPace[trail]"),
+                  "AV-C15", "the slide file uses the pace for more than its note and the cloud");
+            Check(Count(path, "m_LookPace") == 1 && path.Contains("m_LookPace[c.Trail] = PaceOf();"), "AV-C15", "the path file uses the pace for more than its note");
+            Check(Count(look, "StoryS(") == 1 && (Body(look, "private static void Stage(") ?? "").Contains("StoryS(frames, pace)") && (Body(look, "private void ResetLook(") ?? "").Contains("m_LookPace.Clear()"),
+                  "AV-C15", "the pace is read outside the look's stage, or a load keeps it (a loaded slide shows its final state)");
+            Check(wind.Contains("m_Vfx.playRate /= cloud.GraphPace"), "AV-C15", "the graph does not take the clouds' pace: in a slow city the puffs end before they grow");
+            Check(Count(sys, "GraphPace = ") == 2 && sys.Contains("m_Sets.Count > 0 ? GraphPace : AvalancheCloudRules.Pace(") && sys.Contains("m_Sets.Count > 0 ? GraphPace : pace"),
+                  "AV-C15", "a new cloud changes the pace of one that burns");
         }
 
         private static void LookSource()

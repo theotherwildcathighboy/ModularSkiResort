@@ -78,6 +78,15 @@ namespace SkiResortMod.Systems
         /// <summary>Changes whenever a cloud set starts or ends (SkiAvalancheCloudWindSystem rebuilds its field on a change).</summary>
         internal int Revision { get; private set; }
 
+        /// <summary>The pace of the burning clouds, kept after the last one so its puffs fade evenly (SkiAvalancheCloudWindSystem gives it to
+        /// the graph). Memory only.</summary>
+        internal float GraphPace { get; private set; } = 1f;
+
+        /// <summary>The pace of a slide that releases now (AvalancheCloudRules.Pace). While a cloud burns, a new slide takes that cloud's
+        /// pace: all clouds share one graph, and its rate never changes in the middle of a cloud. A look only.</summary>
+        internal float SlidePace() =>
+            m_Sets.Count > 0 ? GraphPace : AvalancheCloudRules.Pace(m_Simulation.smoothSpeed, m_Simulation.selectedSpeed);
+
         /// <summary>The paths of the burning cloud sets (main thread).</summary>
         internal void LivePaths(List<float3[]> into)
         {
@@ -134,6 +143,7 @@ namespace SkiResortMod.Systems
         {
             base.OnGameLoadingComplete(purpose, mode);
             m_Sets.Clear();   // the load cleared every entity (ClearSystem); nothing of ours was saved
+            GraphPace = 1f;
             Revision++;
             m_Disabled = false;
             m_SetsThisFrame = m_Clouds = m_Refused = m_PointsSpawned = 0;
@@ -293,8 +303,8 @@ namespace SkiResortMod.Systems
         /// <summary>A slide released on <paramref name="trail"/> (SkiHazardSystem.Slide, main thread, simulation phase). <paramref name="path"/>:
         /// the start zone, then the runout polyline, with terrain heights. Plans and queues the cloud (or says why not); the first point
         /// starts at the next update. <paramref name="slide"/> gives the size and the width (a large slide takes more points and shows
-        /// from farther away). Returns the summary (also the diagnostics line and the bridge's reply).</summary>
-        internal string Request(Entity trail, string name, float3[] path, in SkiTrailSlide slide)
+        /// from farther away), <paramref name="pace"/> is the slide's (SlidePace). Returns the summary (also the diagnostics line and the bridge's reply).</summary>
+        internal string Request(Entity trail, string name, float3[] path, in SkiTrailSlide slide, float pace)
         {
             uint now = m_Simulation.frameIndex;
             if (m_SetsFrame != now)
@@ -316,7 +326,9 @@ namespace SkiResortMod.Systems
             else
             {
                 float bigM = AvalancheCloudRules.BigWidthM(slide.m_Size, slide.HalfWidthM);
-                CloudPoint[] pts = AvalancheCloudRules.Plan(path, BigLive() ? 0f : bigM);
+                CloudPoint[] pts = AvalancheCloudRules.Plan(path, BigLive() ? 0f : bigM, m_Sets.Count > 0 ? GraphPace : pace);
+                if (m_Sets.Count == 0)
+                    GraphPace = pace;
                 Entity carrier = AvalancheCloudAsset.Carrier(m_Prefabs);
                 Entity rumble = RumbleOn ? AvalancheCloudAsset.RumbleCarrier(m_Prefabs) : Entity.Null;
                 var set = new CloudSet
@@ -344,7 +356,7 @@ namespace SkiResortMod.Systems
                 m_Clouds++;
                 float staggerS = AvalancheCloudRules.StaggerS(pathM), lifeS = AvalancheCloudRules.LifeS(pathM);
                 summary = $"\"{name}\": size {slide.m_Size}, {pts.Length} points, effect {AvalancheCloudRules.Graph} (scale " +
-                          $"{AvalancheCloudRules.BaseScale:F2}), stagger {staggerS:F1} s, life {AvalancheCloudRules.LifeTopS:F0}-{lifeS:F1} s (start zone to runout), path {pathM:F0} m, " +
+                          $"{AvalancheCloudRules.BaseScale:F2}), stagger {staggerS:F1} s, life {AvalancheCloudRules.LifeTopS:F0}-{lifeS:F1} s (start zone to runout), path {pathM:F0} m, pace {GraphPace:F2}, " +
                           $"rumble {(rumble != Entity.Null ? "on" : "off")}; {m_Sets.Count} cloud(s) burning";
                 if (SkiResortSettings.DiagnosticsOn)
                 {

@@ -469,6 +469,7 @@ namespace SkiResortMod.Systems
                          $"along the trail, cleared in {hours:F0} h ({(patrol ? "a patrol building in the area" : "no patrol building in the area")}); " +
                          $"danger {m.H:F2}, dice {dice:F3} < chance {chance:F3}; {lifts.Count} lift(s) and {destroy.Count} building(s) in its path");
             m_SlideFrame[trail] = now;   // TrailSystem's undo keeps this newer debris (TrailHazardEditRules.Restored)
+            m_LookPace[trail] = PaceOf();
             SkiResortDaySystem.Current?.NoteHazardEvent(m.Gate, SkiDayEventKind.Avalanche, trail, m_PendingHurt,
                 cutOff: size >= AvalancheSizeRules.Large);   // the ledger kind 13 (Count = skiers hurt, 0 in the morning; flag 1 = a very large one)
             if (size > AvalancheSizeRules.Min)
@@ -497,7 +498,7 @@ namespace SkiResortMod.Systems
         {
             try
             {
-                SkiAvalancheCloudSystem.Current?.Request(trail, NameOf(trail), CloudPath(m.Slide), m.Slide);
+                SkiAvalancheCloudSystem.Current?.Request(trail, NameOf(trail), CloudPath(m.Slide), m.Slide, m_LookPace[trail]);
             }
             catch (Exception ex)
             {
