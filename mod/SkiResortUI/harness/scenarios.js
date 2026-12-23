@@ -123,7 +123,7 @@
     passesSoldMonth: 0,
     // Contract 62 (T284): the area follows the Options defaults (ticket 65, pass 260 on the 1.0.3 calendar). February = season month 7:
     // this season's sale ran (locked), the winter is December to March (positions 5..9), 40 % of it left.
-    areaTicket: 65, ticketOwn: false, passEarly: 260, passRisePct: 15, passSaleMask: 0x1e, passRiseMask: 0x8,
+    areaTicket: 65, ticketOwn: false, areaLesson: 98, lessonDefault: 98, lessonOwn: false, passEarly: 260, passRisePct: 15, passSaleMask: 0x1e, passRiseMask: 0x8,
     passNextEarly: 260, passNextRisePct: 15, passNextSaleMask: 0x1e, passNextRiseMask: 0x8, planOwn: false, planLocked: true, planOnDefault: true,
     passNow: 0, passDemandPct: -1, valueLeftPct: 40, seasonMonth: 7, seasonFirstMonth: 7, winterStart: 5, winterEnd: 9,
     // Contract 48 (T200): the snow report, a 760 m vertical, the summit below freezing, a storm in the last day.
@@ -488,7 +488,7 @@
   // contract 113: grooming sheds and pump houses. No area has one in the base; the "shed and pump house" scenarios below do.
   const operations = { needed: true, notice: false, startMonth: 9, open: true, gunSeason: true, groomerBuy: 45000, groomerSell: 22500, groomerUpkeep: 750,
     pumpBuy: 40000, pumpSell: 20000, pumpUpkeep: 1000, canBuyGroomer: true, canBuyPump: true, areas: [] };
-  const base = { hubOpen: false, contract: 120, operations, skiDay, residentSkiers, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
+  const base = { hubOpen: false, contract: 124, operations, skiDay, residentSkiers, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
     resorts: [], resortLive: [], selectedResort: NULL, runs: [], runLive: [], lifts: [], problems: [], city, pisteMap: true, follow: 0, history: [],
     liftLine: { available: true, active: false, state: "PickBase", type: "" }, quickRuns, lodgeParking, lodgeSeats, buildings,
     joinRefused: { trail: { index: 0, version: 0 }, partly: false, why: "", shortM: 0 },

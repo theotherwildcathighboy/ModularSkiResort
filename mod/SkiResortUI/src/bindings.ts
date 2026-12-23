@@ -22,7 +22,7 @@ export const GROUP = "skiResort";
  * only when C#'s `contract` equals this. On a mismatch, the panel shows the Build strip and the tree controls (CORE only) and
  * says why.
  */
-export const HUB_CONTRACT = 120;
+export const HUB_CONTRACT = 124;
 
 /** The `contract` value while the C# binding is absent (the fallback). Real contracts start at 1. */
 export const CONTRACT_ABSENT = 0;
@@ -1356,6 +1356,12 @@ export interface ResortLive {
   areaTicket: number;
   /** The ticket is the area's own (not the Options default). */
   ticketOwn: boolean;
+  /** What a lesson costs at the area, in money. 0 = no lessons (tickets off, or the Options share is 0). */
+  areaLesson: number;
+  /** What a lesson costs there without an own price, in money: demand is judged against it (hubRules.lessonFactor). 0 = no lessons, -1 unknown. */
+  lessonDefault: number;
+  /** The lesson price is the area's own, else the Options default (it follows the ticket). */
+  lessonOwn: boolean;
   /** The plan in force: early price, rise per step (0-50 %), the season months on sale and the months a rise starts (bits 0..11, 0 = the
    *  season's first month). */
   passEarly: number;
@@ -2229,6 +2235,7 @@ export const TRIGGER = {
   setPassPrice: "setPassPrice",  // the Money view's season pass slider
   setSlopeOverlay: "setSlopeOverlay",  // the Runs tab's Slope colors chip
   setAreaTicket: "setAreaTicket",  // the area's ticket slider (sign, price)
+  setAreaLesson: "setAreaLesson",  // the area's lesson price (sign, price)
   setAreaPassEarly: "setAreaPassEarly",  // the area's early pass price (sign, price)
   setAreaPassRise: "setAreaPassRise",  // the area's rise per step (sign, percent)
   setAreaPassMonths: "setAreaPassMonths",  // the area's month strip (sign, saleMask | riseMask << 12)
@@ -2552,6 +2559,8 @@ export const hubTriggers = {
   setPassPrice: (price: number): void => fire(TRIGGER.setPassPrice, price),
   /** The area's own day ticket. C# snaps it (0-200 step 5) and stores it on the sign. */
   setAreaTicket: (sign: Entity, price: number): void => fire(TRIGGER.setAreaTicket, wire(sign), Math.round(price)),
+  /** The area's own lesson price in money. C# snaps it (step 5, at most twice the default price) and stores it on the sign. */
+  setAreaLesson: (sign: Entity, price: number): void => fire(TRIGGER.setAreaLesson, wire(sign), Math.round(price)),
   /** The area's own early pass price (20-2,000 step 20). It starts the area's own plan from the plan it has now. */
   setAreaPassEarly: (sign: Entity, price: number): void => fire(TRIGGER.setAreaPassEarly, wire(sign), Math.round(price)),
   /** The area's rise per step (0-50 %, step 5). */
@@ -2559,8 +2568,8 @@ export const hubTriggers = {
   /** The area's months: the sale months and the rise months, one int (saleMask | riseMask << 12: hubRules.planMonthsArg). C# sanitizes
    *  them (SkiPassPlanRules.Sanitize). */
   setAreaPassMonths: (sign: Entity, masks: number): void => fire(TRIGGER.setAreaPassMonths, wire(sign), Math.round(masks)),
-  /** Back to the Options default: part 1 the ticket, 2 the pass plan (from the next season once this season's sale started). */
-  setAreaUseDefault: (sign: Entity, part: 1 | 2): void => fire(TRIGGER.setAreaUseDefault, wire(sign), part),
+  /** Back to the Options default: part 1 the ticket, 2 the pass plan (from the next season once this season's sale started), 3 the lesson price. */
+  setAreaUseDefault: (sign: Entity, part: 1 | 2 | 3): void => fire(TRIGGER.setAreaUseDefault, wire(sign), part),
   /** List this lift's riders in liftRiders$ (a lift row's entity = its base station). Null = none (the view unmounts). */
   ridersOpen: (lift: Entity): void => fire(TRIGGER.ridersOpen, wire(lift)),
   /** Select a rider (RiderRow.entity): the game's citizen panel opens. C# refuses a creature that is gone. */

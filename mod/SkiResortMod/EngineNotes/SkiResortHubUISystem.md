@@ -581,6 +581,11 @@ Appended fields and bindings by contract:
   The census lot groups of 10 or more spaces are places too. So are the vanilla hotels, clinics, restrooms and stops of the places scan.
   The map signature now holds the grading scheme and the unit setting. A switch with the map open rebuilds the map. Every path
   writes every field.
+- 124 (lesson demand): `ResortLive` has `lessonDefault` after `areaLesson`: the lesson price without an own one, and demand is judged
+  against it. 0 = no lessons, -1 unknown. Every path writes it.
+- 123 (lesson price of a ski area): `ResortLive` has `areaLesson` and `lessonOwn` after `ticketOwn`. `areaLesson` is what a lesson costs
+  there, in money: 0 = no lessons (tickets off, or the Options share is 0), -1 unknown. `lessonOwn` = the area's own price. New trigger
+  `setAreaLesson(sign, price)`, and `setAreaUseDefault` takes part 3. Every path writes both fields.
 - 120 (Even slope): `DrawRun.evenSlope` after `skiWay`, and the `setDrawRun` key "evenSlope". It is the option `CatTrackGradeConstant`, which the
   options page hides. The check writes and saves it.
 - 118 (legend of the avalanche areas): new binding `avalancheLegend` (`AvalancheLegendState`): `shown`, `computing` and the three area

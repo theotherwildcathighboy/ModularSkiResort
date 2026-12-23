@@ -28,7 +28,7 @@ Notes...
 ## 1.2.0 (unreleased)
 
 - Save compatible with previous: yes
-- Layout versions: Binding 1, TreeMember 2, SeasonPass 1, HistoryMonth 2, MonthInProgress 2, RunPropMember 1, RunPropSettings 1, LodgeNumber 1, TrackSnow 1, RunName 1, MergedLodge 1, TrackPack 2, RulesStamp 1, PassPlan 1, PassArea 1, CustodyVehicle 1, LiftService 1, Trail 1, TrailPoint 1, TrailSnow 1, CoverageRow 1, Converted 1, Ability 1, TrailHazard 1, TrailNumber 1, TrailFeature 1, SeasonOpened 1, LiftNumber 1, MapArea 1, MapLift 1, GroomingShed 1, PumpHouse 1, OperationsGrace 1, TrailSlide 1, SnowOrder 1, NoticesClosed 1, MapSlide 1
+- Layout versions: Binding 1, TreeMember 2, SeasonPass 1, HistoryMonth 2, MonthInProgress 2, RunPropMember 1, RunPropSettings 1, LodgeNumber 1, TrackSnow 1, RunName 1, MergedLodge 1, TrackPack 2, RulesStamp 1, PassPlan 1, PassArea 1, CustodyVehicle 1, LiftService 1, Trail 1, TrailPoint 1, TrailSnow 1, CoverageRow 1, Converted 1, Ability 1, TrailHazard 1, TrailNumber 1, TrailFeature 1, SeasonOpened 1, LiftNumber 1, MapArea 1, MapLift 1, GroomingShed 1, PumpHouse 1, OperationsGrace 1, TrailSlide 1, SnowOrder 1, NoticesClosed 1, MapSlide 1, LessonPrice 1
 - Do not load in older versions: yes
 
 **New buildings: grooming shed and pump house:**
@@ -94,8 +94,9 @@ Notes...
 
 **Options:**
 - The options are now on six tabs: General, Guests, Mountain, Appearance, Building and Controls.
-- The page shows 30 options instead of 56. The game's Show Advanced button at the top right shows 12 more.
-- 15 options are no longer on the page. A value you changed keeps its effect. "Reset all options to defaults" puts it back.
+- The page shows 30 options instead of 56. The game's Show Advanced button at the top right shows 23 more.
+- 4 options are no longer on the page, because the hub or a tool sets them. A value you changed keeps its effect. "Reset all options to defaults" puts it back.
+- The price of a ski lesson is now in the Finances view of each ski area, beside the lift ticket and the season pass. It is an amount of money, not a multiple of the ticket. A higher price loses students, a lower one brings a few more. Without your change, the price and the number of lessons stay as before.
 - "Constant grade" for cat tracks is now the "Even slope" check in the trail tool's Cat track mode.
 - An option that does nothing because another one is off is gray.
 - "Copy diagnostics" now lists every option you changed.

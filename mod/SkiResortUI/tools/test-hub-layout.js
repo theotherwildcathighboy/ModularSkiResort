@@ -598,6 +598,8 @@ const R3PRICE = [
   ["p09-pass-260-tip-1080", 1080, { scenario: ASH, view: 5, fold: 0, hoverSel: PRICE_TEXT, hoverIdx: 1 }],
   ["p11-price-120-tip-maxed-1080", 1080, { scenario: "Ash Flat, luxury lodge (price tolerance at its maximum)", view: 5, fold: 0, drag: [0, 0.5, 0.6, true], hoverSel: PRICE_TEXT }],
   ["p12-pass-drag-held-1200-1080", 1080, { scenario: ASH, view: 5, fold: 0, drag: [1, PASS_AT(260), PASS_AT(1200), false] }],
+  ["p13-lesson-tip-1080", 1080, { scenario: ASH, view: 5, fold: 0, hoverSel: PRICE_TEXT, hoverIdx: 2 }],
+  ["p14-lesson-130-tip-1080", 1080, { scenario: ASH, view: 5, fold: 0, drag: [3, 0.5, 0.66, true], hoverSel: PRICE_TEXT, hoverIdx: 2 }],
   ["p10-money-price-pass-2160", 2160, { scenario: ASH, view: 5, fold: 0 }],
 ];
 const R2VIEWS = [];
