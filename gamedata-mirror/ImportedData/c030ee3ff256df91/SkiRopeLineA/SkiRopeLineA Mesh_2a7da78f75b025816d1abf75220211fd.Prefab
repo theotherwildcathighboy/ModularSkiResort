@@ -1,0 +1,76 @@
+{
+    "$id": 0,
+    "$type": "0|Game.Prefabs.RenderPrefab, Game",
+    "name": "SkiRopeLineA Mesh",
+    "active": true,
+    "version": 1,
+    "m_prefabFormat": 0,
+    "components": {
+        "$id": 1,
+        "$type": "1|System.Collections.Generic.List`1[[Game.Prefabs.ComponentBase, Game]], mscorlib",
+        "$rlength": 2,
+        "$rcontent": [
+            {
+                "$id": 2,
+                "$type": "2|Game.Prefabs.LodProperties, Game",
+                "name": "LodProperties",
+                "active": true,
+                "m_Bias": 0,
+                "m_ShadowBias": 0,
+                "m_LodMeshes": {
+                    "$id": 3,
+                    "$type": "3|Game.Prefabs.RenderPrefab[], Game",
+                    "$rlength": 1,
+                    "$rcontent": [
+                        $fstrref:"CID:f194ac42bc247fd1a3ede036316eec69"
+                    ]
+                }
+            },
+            {
+                "$id": 900,
+                "$type": "4|Game.Prefabs.CurveProperties, Game",
+                "name": "CurveProperties",
+                "active": true,
+                "m_TilingCount": 1,
+                "m_OverrideLength": 0,
+                "m_SmoothingDistance": 0,
+                "m_GeometryTiling": true,
+                "m_StraightTiling": true,
+                "m_InvertCurve": false,
+                "m_SubFlow": false,
+                "m_HangingSwaying": false
+            }
+        ]
+    },
+    "m_GeometryAsset": $fstrref:"CID:da065a1ffe16fc4eddbc7af1fa9cffc9",
+    "m_SurfaceAssets": {
+        "$id": 4,
+        "$type": "5|Colossal.IO.AssetDatabase.AssetReference`1[[Colossal.IO.AssetDatabase.SurfaceAsset, Colossal.IO.AssetDatabase, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null]][], Colossal.IO.AssetDatabase",
+        "$rlength": 1,
+        "$rcontent": [
+            $fstrref:"CID:f467e40e9a8bbb4413d6fae132532c21"
+        ]
+    },
+    "m_Bounds": {
+        "$type": "6|Colossal.Mathematics.Bounds3, Colossal.Mathematics",
+        "min": {
+            "$type": "7|Unity.Mathematics.float3, Unity.Mathematics",
+            "x": -0.0365999676,
+            "y": -0.600000143,
+            "z": -2
+        },
+        "max": {
+            "$type": 7,
+            "x": 0.0345999859,
+            "y": 1.20000017,
+            "z": 2
+        }
+    },
+    "m_SurfaceArea": 0.8324863,
+    "m_IndexCount": 204,
+    "m_IndexCountLODOverride": 0,
+    "m_VertexCount": 152,
+    "m_MeshCount": 1,
+    "m_IsImpostor": false,
+    "m_ManualVTRequired": false
+}

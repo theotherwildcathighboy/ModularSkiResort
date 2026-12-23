@@ -123,12 +123,12 @@ namespace LiftBatch
             new NameOracle("SkiRunNightA", S, CatalogKind.Run, "runNight", true),
             new NameOracle("SkiRunCatTrackA", S, CatalogKind.Run, "runCatTrack", true),
             new NameOracle("SkiSafetyFence", F, CatalogKind.Fence, "safetyFence", true),
-            new NameOracle("SkiRopeLine", F, CatalogKind.Fence, "ropeLine", false),   // pending until the Editor import
+            new NameOracle("SkiRopeLine", F, CatalogKind.Fence, "ropeLine", true),
             new NameOracle("SkiSnowShed08", H, CatalogKind.Shed, "snowShed08", true),  // the snow sheds (r24): hub-only nets
             new NameOracle("SkiSnowShed16", H, CatalogKind.Shed, "snowShed16", true),
             new NameOracle("SkiSnowShed24", H, CatalogKind.Shed, "snowShed24", true),
             new NameOracle("SkiGroomingShed", B, CatalogKind.Operations, "groomingShed", true),
-            new NameOracle("SkiPumpHouse", B, CatalogKind.Operations, "pumpHouse", true),  // 43 names (the rope line pending), 34 items
+            new NameOracle("SkiPumpHouse", B, CatalogKind.Operations, "pumpHouse", true),  // 43 names, 34 items
         };
 
         // ================================================================== CT-1
@@ -209,10 +209,10 @@ namespace LiftBatch
                     expected++;
             }
             Eq(34, withItem, W, "names with a build item id (the 34 strip items: 25 + runCatTrack + safetyFence + ropeLine + busDepot + 3 sheds + 2 operations)");
-            Eq(42, expected, W, "expected names");
-            Eq(1, all.Count - expected, W, "pending names (the rope line)");
-            Eq(42, SkiCatalog.ExpectedNameCount, W, "ExpectedNameCount");
-            Eq(1, SkiCatalog.PendingNameCount, W, "PendingNameCount");
+            Eq(43, expected, W, "expected names");
+            Eq(0, all.Count - expected, W, "pending names");
+            Eq(43, SkiCatalog.ExpectedNameCount, W, "ExpectedNameCount");
+            Eq(0, SkiCatalog.PendingNameCount, W, "PendingNameCount");
             // The four type constants are the Game type names (the system asserts nameof() at OnCreate. They are literal here).
             Eq("PowerLinePrefab", SkiCatalog.TypeLine, W, "TypeLine");
             Eq("StaticObjectPrefab", SkiCatalog.TypeCarrier, W, "TypeCarrier");
@@ -1575,7 +1575,7 @@ namespace LiftBatch
                     Check(n.Pending == !entry.Expected, W, "'" + n.Name + "': NAMES token " + (n.Pending ? "pending" : "(none)") +
                           " but its row flag says Expected = " + entry.Expected + " (flip both in one edit)");
             }
-            Eq(1, pending, W, "pending tokens in the NAMES block (1: the rope line until its import; 0 since the grip surgery, 2026-11-03; the four grips before it; 0 since the S1 lift flip, 2026-10-13; 5 after the first S1 flip, 19 before)");
+            Eq(0, pending, W, "pending tokens in the NAMES block (0 since the rope line import, 2026-12-23; 0 since the grip surgery, 2026-11-03; the four grips before it; 0 since the S1 lift flip, 2026-10-13; 5 after the first S1 flip, 19 before)");
             // Each row's Expected is derived from its names.
             foreach (LiftTypeDef d in SkiCatalog.Lifts)
             {

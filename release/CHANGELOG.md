@@ -301,6 +301,7 @@ Notes...
 - A slide that reaches a road leaves debris on it. Cars drive at half speed until a road crew clears it, at the latest after 24 hours. While debris blocks the road to a Welcome Sign or a base station, no new guests arrive at that ski area, and the hub names the road.
 - A slide that reaches a railway or tram track halves the trains' speed there until a crew clears it. Debris on a footpath does not slow walkers.
 - Snow sheds come in three widths, 8, 16 and 24 m: a concrete gallery over a road, railway or path. A slide leaves no debris under a shed, nor on a road, railway or path more than 5 m above the ground, such as a bridge.
+- A snow shed can follow a road or track onto a bridge.
 - During a storm, lifts high on the mountain stop and run again after it. Chairs stop first and trams last.
 - The hub says why a trail or lift is closed and when it reopens. The Today list names each slide, closure and storm stop.
 

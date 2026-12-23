@@ -714,7 +714,7 @@ namespace SkiResortMod.Systems
             public const string RunNight = "SkiRunNightA"; // SurfacePrefab, item runNight
             public const string RunCatTrack = "SkiRunCatTrackA"; // SurfacePrefab, item runCatTrack
             public const string SafetyFence = "SkiSafetyFence"; // NetFencePrefab, item safetyFence
-            public const string RopeLine = "SkiRopeLine"; // NetFencePrefab, item ropeLine, pending
+            public const string RopeLine = "SkiRopeLine"; // NetFencePrefab, item ropeLine
             public const string SnowShed08 = "SkiSnowShed08"; // FencePrefab, item snowShed08
             public const string SnowShed16 = "SkiSnowShed16"; // FencePrefab, item snowShed16
             public const string SnowShed24 = "SkiSnowShed24"; // FencePrefab, item snowShed24
@@ -1176,7 +1176,7 @@ namespace SkiResortMod.Systems
                                new[]
                                {
                                    new CatalogName(Names.SafetyFence, TypeFence, CatalogKind.Fence, "safetyFence", true),
-                                   new CatalogName(Names.RopeLine, TypeFence, CatalogKind.Fence, "ropeLine", false),
+                                   new CatalogName(Names.RopeLine, TypeFence, CatalogKind.Fence, "ropeLine", true),
                                }, depots,
                                new[]
                                {
