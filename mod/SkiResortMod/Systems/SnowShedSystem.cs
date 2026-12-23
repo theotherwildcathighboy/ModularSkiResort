@@ -394,7 +394,7 @@ namespace SkiResortMod.Systems
                 for (int side = 0; side < 2; side++)
                 {
                     bool atEnd = side == 1;
-                    ShedEnd end = EndOf(e, atEnd, out Entity node, out int n);
+                    ShedEnd end = EndOf(e, atEnd, out Entity node, out int n, out float3 next);
                     bool real = SnowShedRules.RealEnd(n);
                     if (real)
                         ends++;
@@ -410,7 +410,15 @@ namespace SkiResortMod.Systems
                     outward = math.normalizesafe(outward, new float3(0f, 0f, 1f));
                     quaternion rot = quaternion.LookRotationSafe(outward, math.up());
                     bool right = SnowShedRules.PortalWallRight(atEnd, e.Inverted);
-                    float3 pos = (atEnd ? b.d : b.a) + SnowShedRules.PortalShift(n, end.Portal, outward, right);
+                    float3 pos = atEnd ? b.d : b.a;
+                    if (!real && m_ClassOf.TryGetValue(e.Prefab, out ShedClass cls))
+                    {
+                        float run = math.length(next.xz);
+                        float3 flat = math.normalizesafe(new float3(next.x, 0f, next.z), outward);
+                        ShedPose pose = SnowShedLineRules.JointPose(end.Portal, pos, outward, flat, run > 1e-3f ? next.y / run : 0f, right, cls);
+                        pos = pose.Position;
+                        rot = pose.Rotation;
+                    }
                     m_Portals.Add(Spawn(right ? pp.R : pp.L, right ? pp.LiveR : pp.LiveL, right ? pp.ArchR : pp.ArchL, pos, rot,
                         (ushort)(1 + ((node.Index * 7) & 0x7FFF))));
                 }
@@ -424,9 +432,11 @@ namespace SkiResortMod.Systems
                          $"node(s), {m_Portals.Count} portal(s) standing, {jointPortals} of them at joints (never saved; rebuild {Rebuilds} this load)");
         }
 
-        /// <summary>One end of a shed edge by SnowShedRules.EndAt: its node, the shed edges there (0 once the edge is gone) and the answer.</summary>
-        private ShedEnd EndOf(ShedEdgeInfo e, bool atEnd, out Entity node, out int shedEdges)
+        /// <summary>One end of a shed edge by SnowShedRules.EndAt: its node, the shed edges there (0 once the edge is gone), the direction from
+        /// the node into the other edge and the answer.</summary>
+        private ShedEnd EndOf(ShedEdgeInfo e, bool atEnd, out Entity node, out int shedEdges, out float3 into)
         {
+            into = default;
             node = Entity.Null;
             shedEdges = 0;
             if (!EntityManager.TryGetComponent(e.Edge, out Edge edge))
@@ -439,8 +449,12 @@ namespace SkiResortMod.Systems
                     if (!m_EdgeAt.TryGetValue(connected[i].m_Edge, out int at))
                         continue;
                     shedEdges++;
-                    if (connected[i].m_Edge != e.Edge && EntityManager.TryGetComponent(connected[i].m_Edge, out Edge next))
-                        other = Face(m_Edges[at], next.m_End == node);
+                    if (connected[i].m_Edge == e.Edge || !EntityManager.TryGetComponent(connected[i].m_Edge, out Edge next))
+                        continue;
+                    bool itsEnd = next.m_End == node;
+                    other = Face(m_Edges[at], itsEnd);
+                    Bezier4x3 b = EntityManager.GetComponentData<Curve>(connected[i].m_Edge).m_Bezier;
+                    into = itsEnd ? -MathUtils.EndTangent(b) : MathUtils.StartTangent(b);
                 }
             return SnowShedRules.EndAt(shedEdges, Face(e, atEnd), other);
         }
@@ -465,7 +479,7 @@ namespace SkiResortMod.Systems
         {
             if (!m_EdgeAt.TryGetValue(edge, out int at))
                 return "not scanned yet";
-            ShedEnd end = EndOf(m_Edges[at], atEnd, out _, out _);
+            ShedEnd end = EndOf(m_Edges[at], atEnd, out _, out _, out _);
             return end.Portal == ShedPortal.None ? "none" : end.Portal + (SnowShedRules.PortalWallRight(atEnd, m_Edges[at].Inverted) ? " R" : " L");
         }
 
@@ -521,7 +535,7 @@ namespace SkiResortMod.Systems
                     s = new Strip();
                     m_Strips[e.Edge] = s;
                 }
-                int ends = (EndOf(e, false, out _, out _).SnowEnds ? 1 : 0) | (EndOf(e, true, out _, out _).SnowEnds ? 2 : 0);
+                int ends = (EndOf(e, false, out _, out _, out _).SnowEnds ? 1 : 0) | (EndOf(e, true, out _, out _, out _).SnowEnds ? 2 : 0);
                 if (s.Mesh == null || s.Key != e.Key || s.Thickness != thick || s.Ends != ends)
                 {
                     if (!Build(e, s, thick, ends, mat))

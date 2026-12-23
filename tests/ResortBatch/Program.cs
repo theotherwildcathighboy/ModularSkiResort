@@ -111,6 +111,7 @@ namespace ResortBatch
             AvalancheSizeTests.Run(Check);   // the sizes 1 to 5 and what they do (AV-Z)
             HazardWorldTests.Run(Check);   // 1.1 r21/avaworld: daytime slides, injuries, road debris, cut off (AV-D)
             SnowShedTests.Run(Check);      // 1.1 r24/snowshed: the shed net (SH-1..SH-9)
+            SnowShedLineTests.Run(Check);   // the shed's height, bends and joint portals (SH-12..SH-14)
             PlanSheetAreaTests.Run(Check);   // r37: the plan sheet shows on its own area (PS-1..3)
             SharedHelperTests.Run(Check);    // r99: shared helpers (SH-*)
             HubGainTests.Run(Check);         // r103: B5b problem gains and T147 plan band counts (HG-*)

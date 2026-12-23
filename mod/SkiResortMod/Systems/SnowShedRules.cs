@@ -50,6 +50,8 @@ namespace SkiResortMod.Systems
         public string DeckPortalR, DeckPortalL;   // the same two for an edge that draws the deck piece (no wing wall, closes the trough)
         public float WidthM;         // the host class: roads up to this wide fit under; the debris band half width is WidthM / 2
         public float NetWidthM;      // the piece and net width (NetPieceData.m_Width): the whole structure, fascia to wedge toe, both sides
+        public float WallFaceM, WallM, ValleyM;   // from the line: to the wall's road face, the wall's thickness, to the roof's valley edge
+        public float WallBackM => WallFaceM + WallM;
         public float2[] Roof;        // the roof top across the piece, valley edge first: (x in m from the piece center, y in m above the edge)
     }
 
@@ -111,14 +113,17 @@ namespace SkiResortMod.Systems
         {
             new ShedClass { Net = "SkiSnowShed08", PortalR = "SkiSnowShed08PortalR", PortalL = "SkiSnowShed08PortalL",
                             DeckPortalR = "SkiSnowShed08DeckPortalR", DeckPortalL = "SkiSnowShed08DeckPortalL", WidthM = 8f, NetWidthM = 25.2f,
+                            WallFaceM = 4.5f, WallM = 0.8f, ValleyM = 5.6f,
                             Roof = new[] { new float2(-5.50f, 8.321f), new float2(-3.36f, 8.776f), new float2(-1.22f, 9.231f), new float2(0.92f, 9.686f),
                                            new float2(3.06f, 10.141f), new float2(5.20f, 10.596f) } },
             new ShedClass { Net = "SkiSnowShed16", PortalR = "SkiSnowShed16PortalR", PortalL = "SkiSnowShed16PortalL",
                             DeckPortalR = "SkiSnowShed16DeckPortalR", DeckPortalL = "SkiSnowShed16DeckPortalL", WidthM = 16f, NetWidthM = 34.9f,
+                            WallFaceM = 8.5f, WallM = 0.9f, ValleyM = 9.7f,
                             Roof = new[] { new float2(-9.60f, 8.518f), new float2(-5.82f, 9.184f), new float2(-2.04f, 9.851f), new float2(1.74f, 10.517f),
                                            new float2(5.52f, 11.184f), new float2(9.30f, 11.850f) } },
             new ShedClass { Net = "SkiSnowShed24", PortalR = "SkiSnowShed24PortalR", PortalL = "SkiSnowShed24PortalL",
                             DeckPortalR = "SkiSnowShed24DeckPortalR", DeckPortalL = "SkiSnowShed24DeckPortalL", WidthM = 24f, NetWidthM = 44.3f,
+                            WallFaceM = 12.5f, WallM = 1.1f, ValleyM = 13.8f,
                             Roof = new[] { new float2(-13.70f, 8.914f), new float2(-8.26f, 9.679f), new float2(-2.82f, 10.443f), new float2(2.62f, 11.208f),
                                            new float2(8.06f, 11.972f), new float2(13.50f, 12.737f) } },
         };
@@ -177,12 +182,6 @@ namespace SkiResortMod.Systems
         /// <summary>At a joint the wing wall of a ground portal reaches into the deck piece, its face in the plane of that piece's inner
         /// wall. The portal stands this far toward the wall, so the two faces do not flicker. The generator keeps the same 1 cm (HIDE).</summary>
         public const float JointShiftM = 0.01f;
-
-        /// <summary>The shift of a portal: none at a real end and for a deck portal. <paramref name="outward"/> is flat, length 1.</summary>
-        public static float3 PortalShift(int shedEdges, ShedPortal portal, float3 outward, bool wallRight) =>
-            RealEnd(shedEdges) || portal != ShedPortal.Ground
-                ? default
-                : math.cross(math.up(), outward) * (wallRight ? JointShiftM : -JointShiftM);
 
         /// <summary>The wall side of an edge in the drawing direction: right unless the composition is inverted.</summary>
         public static bool WallRightOfDrawing(bool compositionInverted) => !compositionInverted;
