@@ -1072,7 +1072,7 @@ function run(srcDir) {
     const byCid = {};
     for (const f of fs.readdirSync(iconDir).filter((f) => f.endsWith(".png.cid"))) byCid[fs.readFileSync(path.join(iconDir, f), "utf8").trim()] = f.slice(0, -4);
     // The rope line's icons join the mirror with its import; until then their ids come from the staged files.
-    const staged = path.join(srcDir, "..", "..", "..", "tools", "r290", "icons");
+    const staged = path.join(mirror, "..", "..", "tools", "r290", "icons");
     if (fs.existsSync(staged)) for (const f of fs.readdirSync(staged).filter((f) => f.endsWith(".png.cid"))) byCid[fs.readFileSync(path.join(staged, f), "utf8").trim()] ??= f.slice(0, -4);
     const hubFiles = Object.entries(ITEMS.BUILD_ITEM_ICON).map(([id, url]) => [id, byCid[String(url).replace("assetdb://global/", "")] || "(no file)"]);
     const notCard = hubFiles.filter(([, f]) => !f.endsWith("Card.png")).map(([id, f]) => id + " -> " + f);
