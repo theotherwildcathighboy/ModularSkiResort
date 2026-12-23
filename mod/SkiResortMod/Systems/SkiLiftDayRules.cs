@@ -23,6 +23,10 @@ namespace SkiResortMod.Systems
     /// <summary>What a day rider does at the top.</summary>
     public enum TopExit : byte { Lap = 0, Leave = 1 }
 
+    /// <summary>What the intercept does with a walker near its lodge (SkiLiftDayRules.DoorStepOf). Wait: it walks on to the door, watched.
+    /// Door, Arrived, Stalled: taken now, at the door, inside by vanilla's rule, or where it stopped getting closer. Left: off the list.</summary>
+    public enum DoorStep : byte { Wait = 0, Door = 1, Arrived = 2, Stalled = 3, Left = 4, Count = 5 }
+
     public static class SkiLiftDayRules
     {
         /// <summary>Simulation frames per carrier-second (the mover's m/s clock).</summary>
@@ -35,8 +39,38 @@ namespace SkiResortMod.Systems
         /// of a trail against the lift line.</summary>
         public const float SkiDownMps = 9f, RunDetour = 1.3f;
 
-        /// <summary>Within this distance (m) of its lodge a claimed walker is taken into custody (the arrival intercept).</summary>
+        /// <summary>Within this distance (m) of its lodge the arrival intercept sees a claimed walker and watches it to the door
+        /// (DoorStepOf). A patroller is taken at this distance.</summary>
         public const float InterceptRadiusM = 60f;
+
+        /// <summary>A watched walker this close (m) to a door point of its lodge is taken into custody: a walk of about 215 simulation
+        /// frames, more than three door checks at sim speed 8 (8 render frames of 8 simulation frames each), so nobody slips past into the
+        /// building between two checks.</summary>
+        public const float DoorRadiusM = 6f;
+
+        /// <summary>A watched walker that came no DoorProgressM closer to the door for this many simulation frames (20 s of walking) is taken
+        /// where it is: its path ends elsewhere or it goes around the building.</summary>
+        public const uint DoorStallFrames = 1200;
+        public const float DoorProgressM = 0.5f;
+
+        /// <summary>One check of a walker on its way to its lodge's door. <paramref name="bestM"/> and <paramref name="bestAt"/>: the nearest
+        /// it came and when (start with float.MaxValue and now). A family is judged by its leader.</summary>
+        public static DoorStep DoorStepOf(float toLodgeM, float toDoorM, bool arrived, uint now, ref float bestM, ref uint bestAt)
+        {
+            if (arrived)
+                return DoorStep.Arrived;
+            if (toDoorM <= DoorRadiusM)
+                return DoorStep.Door;
+            if (!(toLodgeM <= InterceptRadiusM))
+                return DoorStep.Left;   // walked away again (the next intercept sees it when it comes back)
+            if (toDoorM < float.MaxValue && (bestM == float.MaxValue || toDoorM <= bestM - DoorProgressM))
+            {
+                bestM = toDoorM;
+                bestAt = now;
+                return DoorStep.Wait;
+            }
+            return (int)(now - bestAt) >= (int)DoorStallFrames ? DoorStep.Stalled : DoorStep.Wait;
+        }
 
         /// <summary>The intercept pass's main-thread budget in one frame (ms). Past it the pass stops before its next take and goes on in the next frame
         /// from the same walker, in the same order (InterceptGoesOn).</summary>

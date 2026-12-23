@@ -546,7 +546,7 @@ namespace ResortBatch
             Check(Count(g, "m_Riders.OutingSkierDeadline(") == 2, "OT-SRC", "both carrier deadline reads take the outing stay");
             Check(d.Contains("SkiOutingRules.AdoptsAsOuting") == false && o.Contains("SkiOutingRules.AdoptsAsOuting(false, has,") &&
                   d.Contains("if (!AdoptsOuting(r.Citizen, r.Lodge))"), "OT-SRC", "AdoptDay falls back to the outing adoption");
-            Check(d.Contains("OutingTick(now);") && d.IndexOf("OutingTick(now);", StringComparison.Ordinal) < d.IndexOf("if (!hours)", StringComparison.Ordinal),
+            Check(d.Contains("OutingTick(now);") && d.IndexOf("OutingTick(now);", StringComparison.Ordinal) < d.IndexOf("if (!IntakeHours())", StringComparison.Ordinal),
                   "OT-SRC", "the day roll runs before the hours gate (the line is logged at midnight; silence is impossible)");
             Check(o.Contains("LogAfterFrame($\"Riders [outings] {m_OutingDay.Day}:"), "OT-SRC", "the day line (r101: after the frame's timer)");
             // the follow-up's risk 1: no main-thread wait on MeetingSystem's jobs (the snapshot is read in a job on the Dependency)

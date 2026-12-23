@@ -138,6 +138,7 @@
     <!-- r83: the call for the walk, the car at the send, the driver check, night 2 replayed, the route step stop (PS83-*, BW83-*). -->
     <Compile Include="PatrolSendTests.cs" />
     <Compile Include="InterceptBudgetTests.cs" />
+    <Compile Include="DoorTests.cs" />
     <!-- r104: the walker roster at 13:00, the r85 / r100 nights replayed at the 14:45 and the 13:00 roster (PS104-*). -->
     <Compile Include="PatrolRosterTests.cs" />
     <!-- r106: the patrol call after a load (PS106-*), the lunch seats re-read when vanilla re-creates the deck props. -->

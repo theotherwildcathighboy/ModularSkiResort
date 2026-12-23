@@ -2,8 +2,8 @@
 // lift day (SkiRiderSystem.Day.cs).
 //   scan       every intercept pass (InterceptEvery, 05:00-21:00), after the claimed ski days: each vanilla CoordinatedMeeting on its way
 //              (Waiting / Traveling) to one of our lodges (a lodge prefab, not a depot) with a tourist household; each attendee whose
-//              creature walks toward that lodge within InterceptRadiusM is "seen" (the day measure). With the option on it is taken like a
-//              day skier (TakeSolo, or InterceptGroup for a walking family) with Rider.Outing and a stay (SkiOutingRules.Deadline). With it
+//              creature walks toward that lodge within InterceptRadiusM is "seen" (the day measure). With the option on it is taken at the
+//              door like a day skier (SkiRiderSystem.Door.cs; TakeSolo, or InterceptGroup for a walking family) with Rider.Outing and a stay (SkiOutingRules.Deadline). With it
 //              off nobody is taken (exactly the ski day without outings) and the line still shows how many came by. A party the ticket price
 //              turns away rides no lift; it visits the lodge as vanilla and the gate turns it away again there (the same roll).
 //   release    an outing skier leaves custody like a day skier (at its lodge past its deadline, or by the closing); its release never ends
@@ -216,6 +216,12 @@ namespace SkiResortMod.Systems
                     if (taken >= InterceptCap)
                         continue;   // the next pass (a burst of arrivals spreads over passes)
                     bool group = m_GroupGuard && InWalkingGroup(em, creature);
+                    // a solo walks on to the door under watch (a family: InterceptGroup), its reason open until it is taken
+                    if (!group && WatchToDoor(creature, citizen, lodge, at, toLodge, OutingDeadline(citizen, lodge), true, false, now))
+                    {
+                        m_OutingSkip[citizen] = OutingSkip.Other;
+                        continue;
+                    }
                     // a take only when it still fits the frame's budget; else this row again in the next frame (Seen and Again are sets: a
                     // row read twice counts once)
                     if (!SkiLiftDayRules.InterceptGoesOn(!first, SkiFrameCost.Ms(t0), TakeEstimate(group)))
@@ -225,7 +231,8 @@ namespace SkiResortMod.Systems
                     {
                         int before = taken;
                         InterceptGroup(creature, lodge, now, ref taken);   // a family: taken whole or it walks on (ClassifyGroup)
-                        why = m_Riders.ContainsKey(creature) ? OutingSkip.None : OutingSkip.Group;
+                        why = m_Riders.ContainsKey(creature) ? OutingSkip.None :
+                              m_DoorWatched.Contains(GroupLeaderOf(em, creature)) ? OutingSkip.Other : OutingSkip.Group;
                         if (taken > before)
                             NoteTake(true, SkiFrameCost.Ms(u0));
                     }

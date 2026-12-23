@@ -71,6 +71,7 @@ namespace SkiResortMod.Systems
         private CameraUpdateSystem m_Camera;
         private SkiRiderSystem.BootWalkStartFn m_BootStart;
         private Func<Entity, Entity, float> m_BootLength;
+        private Func<Entity, Entity, float2> m_BootDoor;
         private bool m_WalkOn = true;   // dev seam (bridge op skier "walk off"): the hidden walk only
         private uint m_WalkStartFrame;
         private int m_WalkStartsThisFrame;
@@ -109,6 +110,8 @@ namespace SkiResortMod.Systems
         {
             m_BootStart = m_BootStart ?? StartBootWalk;
             m_BootLength = m_BootLength ?? BootRouteLength;
+            m_BootDoor = m_BootDoor ?? BootDoorOf;
+            m_Riders.BootDoor = armed ? m_BootDoor : null;
             m_Riders.BootWalkStart = armed ? m_BootStart : null;
             m_Riders.BootRouteLength = armed ? m_BootLength : null;
         }
@@ -157,6 +160,15 @@ namespace SkiResortMod.Systems
                 Mod.Log.Error($"Skiers [walk]: route EXCEPTION — boot walks off until the next load (the hidden walk runs):\n{e}");
                 return -1f;
             }
+        }
+
+        /// <summary>The rider system's hook: the lodge's door toward this base station's line (the point the boot walk comes out of); NaN
+        /// without one. No route is built for it.</summary>
+        private float2 BootDoorOf(Entity lodge, Entity baseStation)
+        {
+            if (!m_Armed || m_Disabled || !Live(lodge) || !Live(baseStation))
+                return new float2(float.NaN);
+            return DoorOf(lodge, baseStation, out float2 door, out _, out _) ? door : new float2(float.NaN);
         }
 
         /// <summary>The kept route of the pair, built when missing, stale or of an older lift list. at most
@@ -436,18 +448,31 @@ namespace SkiResortMod.Systems
             r.BlockBy = Entity.Null;
             r.Why = null;
             r.Roads = r.Crosswalks = 0;
+            if (!DoorOf(lodge, baseStation, out float2 door, out float2 approach, out r.Why))
+                return false;
+            r.Door = door;
+            r.Approach = approach;
+            return true;
+        }
+
+        /// <summary>The lodge's door toward the base station's corral, and the corral point the route ends at. False with the reason in
+        /// <paramref name="why"/>.</summary>
+        private bool DoorOf(Entity lodge, Entity baseStation, out float2 door, out float2 approach, out string why)
+        {
+            door = approach = default;
+            why = null;
             if (!m_Riders.CorralOf(baseStation, out Transform corral, out float sideM))
             {
-                r.Why = "the base station has no corral pose";
+                why = "the base station has no corral pose";
                 return false;
             }
             if (!BuildingOf(lodge, out WalkBox lodgeBox))   // the door on the building, not on its lot's edge
             {
-                r.Why = "the lodge has no footprint";
+                why = "the lodge has no footprint";
                 return false;
             }
             float2 fwd = math.forward(corral.m_Rotation).xz;
-            float2 approach = BootWalkRules.CorralToWorld(corral.m_Position.xz, fwd, BootWalkRules.ApproachLocal(sideM));
+            approach = BootWalkRules.CorralToWorld(corral.m_Position.xz, fwd, BootWalkRules.ApproachLocal(sideM));
             // The corral point stands outside the station's lot (the corral itself may lie inside it: the last leg is exempt)
             if (FootprintOf(baseStation, out WalkBox station))
             {
@@ -456,14 +481,12 @@ namespace SkiResortMod.Systems
                 for (int k = 0; k < 20 && BootWalkRules.InBox(approach, grown); k++)
                     approach += back * 2f;
             }
-            float2 door = BootWalkRules.DoorPoint(lodgeBox, approach);
+            door = BootWalkRules.DoorPoint(lodgeBox, approach);
             if (math.any(math.isnan(door)))
             {
-                r.Why = FormattableString.Invariant($"the corral point ({approach.x:F1}, {approach.y:F1}) lies inside the lodge");
+                why = FormattableString.Invariant($"the corral point ({approach.x:F1}, {approach.y:F1}) lies inside the lodge");
                 return false;
             }
-            r.Door = door;
-            r.Approach = approach;
             return true;
         }
 
