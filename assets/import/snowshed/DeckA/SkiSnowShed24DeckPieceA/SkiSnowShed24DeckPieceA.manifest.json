@@ -1,19 +1,19 @@
 {
   "name": "SkiSnowShed24DeckPieceA",
-  "written_utc": "2026-12-23T17:46:08Z",
+  "written_utc": "2026-12-23T18:12:29Z",
   "blender": "5.3.1",
   "files": {
     "SkiSnowShed24DeckPieceA.fbx": {
       "bytes": 79692,
-      "sha1": "4a18843cf4609290aa472a413ed18da47fce6763"
+      "sha1": "b7e2e649b3219ee24a857d9123eb273a865ce087"
     },
     "SkiSnowShed24DeckPieceA_LOD1.fbx": {
       "bytes": 53868,
-      "sha1": "2ee56c6465c7606ae9f42b404eca9503bdd8426c"
+      "sha1": "b23bd8e2e9f11d297bb7f4224f5dd31258475d2d"
     },
     "SkiSnowShed24DeckPieceA_LOD2.fbx": {
       "bytes": 34492,
-      "sha1": "824c27c820f439079a679dfd16c6a6975af76d91"
+      "sha1": "c3943431d6b81170d9277c1072ff25c903b16d7b"
     },
     "settings.json": {
       "bytes": 1568,

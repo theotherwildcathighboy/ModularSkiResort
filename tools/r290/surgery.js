@@ -2,7 +2,8 @@
 /*
  * Prefab work after the rope line and bridge shed import (all rights reserved, see LICENSE). New prefabs copy shipped ones, with fixed ids.
  *   node tools/r290/surgery.js --data <ImportedData> [--stage rope,shed-new,surfaces] [--write --backup <folder>]     default: dry run
- * rope: tiling, 5 prefabs, 2 icons. shed-new: 3 net pieces, 6 portals. surfaces: 15 surfaces draw the shipped sheet.
+ * rope: tiling, 5 prefabs, 2 icons. shed-new: 3 net pieces, 6 portals. surfaces: 18 surfaces draw the shipped sheet.
+ * joint-box (only when named): 3 objects. joint-box-remove (alone): the box objects and the box import move to the backup folder.
  * shed-switch (only when named): 3 sections and 3 nets draw the deck piece high above the ground. OLD SAVES CHANGE HERE.
  * Nothing is written when a check fails: shipped names, types and ids, double ids, parse, type table, $rlength, $id, CIDs. Exit 0 / 1.
  */
@@ -20,9 +21,10 @@ for (let i = 0; i < argv.length; i++) {
     else die("unknown argument " + argv[i]);
 }
 function die(m) { console.error("r290 surgery: " + m); process.exit(1); }
-const STAGES = ["rope", "shed-new", "surfaces", "shed-switch"];
+const STAGES = ["rope", "shed-new", "surfaces", "shed-switch", "joint-box", "joint-box-remove"];
 const stages = opt.stage.split(",");
 for (const s of stages) if (!STAGES.includes(s)) die(`unknown stage ${s} (${STAGES.join(", ")})`);
+if (stages.includes("joint-box-remove") && stages.length > 1) die("joint-box-remove runs alone");
 if (!opt.data || !fs.existsSync(path.join(opt.data, "c030ee3ff256df91"))) die("--data must name an ImportedData folder that holds c030ee3ff256df91");
 if (opt.write && !opt.backup) die("--write needs --backup <folder>");
 // a copy elsewhere (a test) is not read by a running game
@@ -36,6 +38,7 @@ const read = (rel) => fs.readFileSync(at(rel), "utf8");
 const fixedId = (name) => crypto.createHash("md5").update("ski-r290:" + name).digest("hex");
 const out = new Map();     // rel -> Buffer: what the stages want on disk
 const notes = [];
+const moves = [];          // rel: files that leave the library for the backup folder
 const put = (rel, data) => out.set(rel, Buffer.isBuffer(data) ? data : Buffer.from(data, "utf8"));
 const have = (rel) => out.has(rel) || fs.existsSync(at(rel));
 const cidOf = (rel) => (out.has(rel + ".cid") ? out.get(rel + ".cid").toString() : read(rel + ".cid")).trim();
@@ -157,8 +160,8 @@ function rope() {
 }
 
 // ---- sheds -------------------------------------------------------------------------------------------------------------------
-const SHEDS = { "08": { tris: [1248, 624, 312], portal: 86, width: 11.2 }, 16: { tris: [1632, 816, 408], portal: 96, width: 19.4 },
-    24: { tris: [1984, 992, 496], portal: 108, width: 27.6 } };
+const SHEDS = { "08": { tris: [1248, 624, 312], portal: 150, width: 11.2 }, 16: { tris: [1632, 816, 408], portal: 178, width: 19.4 },
+    24: { tris: [1984, 992, 496], portal: 202, width: 27.6 } };
 const shedKeys = ["08", "16", "24"];
 const BODY = /    "m_GeometryAsset": [\s\S]*?"m_ManualVTRequired": (?:true|false)/;
 
@@ -188,6 +191,20 @@ function shedNew() {
             newPrefab(to, sub(swap(p.text, `\n    "name": "${from}",`, `\n    "name": "${to}",`), /CID:[0-9a-f]{32}/, "CID:" + pm.cid), p.crlf);
         }
     }
+}
+
+function jointBox() {
+    for (const w of shedKeys) {
+        const m = mesh(`SkiSnowShed${w}JointBoxA`), from = `SkiSnowShed${w}PortalR`, to = `SkiSnowShed${w}JointBox`;
+        expectTris(to, open(m.rel).text, 12);
+        const p = open(`${from}/${from}.Prefab`);
+        newPrefab(to, sub(swap(p.text, `\n    "name": "${from}",`, `\n    "name": "${to}",`), /CID:[0-9a-f]{32}/, "CID:" + m.cid), p.crlf);
+    }
+}
+function jointBoxRemove() {
+    for (const rel of walk(opt.data)) if (/^(c030ee3ff256df91\/)?SkiSnowShed\d\dJointBox(A?[_/]|A?\.)/.test(rel)) moves.push(rel);
+    if (!moves.length) notes.push("no joint box is in this folder");
+    notes.push("take the 3 JointBox rows out of tools/surface-shares.json, else surface-retarget.js --check fails");
 }
 
 // NetPieceRequirements: Elevated 11, Raised 13 (the piece's own right side), OppositeRaised 66 (its left side). Raised means 4 m above
@@ -240,10 +257,9 @@ ${arr("m_RequireNone", none)},
 }
 
 // ---- surfaces ----------------------------------------------------------------------------------------------------------------
-const moves = [];
 function surfaces() {
-    const spec = JSON.parse(fs.readFileSync(path.join(repo, "tools", "surface-shares.json"), "utf8")).shares.filter((s) => /^SkiSnowShed\d\dDeck/.test(s.surface));
-    if (spec.length !== 15) die(`tools/surface-shares.json lists ${spec.length} deck surfaces, not 15`);
+    const spec = JSON.parse(fs.readFileSync(path.join(repo, "tools", "surface-shares.json"), "utf8")).shares.filter((s) => /^SkiSnowShed\d\d(Deck|JointBox)/.test(s.surface));
+    if (spec.length !== 18 && spec.length !== 15) die(`tools/surface-shares.json lists ${spec.length} deck surfaces, not 18 (15 without the joint boxes)`);
     const dir = at(LIB), all = fs.readdirSync(dir);
     const nib = (b) => ((b & 15) << 4) | (b >> 4);
     const one = (re, what) => { const h = all.filter((f) => re.test(f)); if (h.length !== 1) die(`${what}: ${h.length} files, not 1`); return h[0]; };
@@ -265,7 +281,7 @@ function surfaces() {
         const b = out.get(`${LIB}/${f}`) || fs.readFileSync(path.join(dir, f));
         if (ids.some((i) => b.indexOf(i) >= 0)) die(`${f} still draws a placeholder texture`);
     }
-    for (const f of old) moves.push(f);
+    for (const f of old) moves.push(`${LIB}/${f}`);
     if (old.length) notes.push(`${old.length / 2} placeholder textures (+ .cid) move to the backup folder`);
 }
 
@@ -298,7 +314,7 @@ function finalText(rel) { return out.has(rel) ? out.get(rel).toString("utf8") : 
 function check() {
     const files = walk(opt.data), known = new Map();
     for (const rel of new Set([...files, ...out.keys()])) {
-        if (!rel.endsWith(".cid") || moves.includes(path.basename(rel))) continue;
+        if (!rel.endsWith(".cid") || moves.includes(rel)) continue;
         const c = (out.has(rel) ? out.get(rel).toString() : read(rel)).trim();
         if (known.has(c) && (out.has(rel) || out.has(known.get(c)))) die(`id ${c} is used by ${rel} and ${known.get(c)}`);
         known.set(c, rel);
@@ -321,6 +337,8 @@ if (stages.includes("rope")) rope();
 if (stages.includes("shed-new")) shedNew();
 if (stages.includes("surfaces")) surfaces();
 if (stages.includes("shed-switch")) shedSwitch();
+if (stages.includes("joint-box")) jointBox();
+if (stages.includes("joint-box-remove")) jointBoxRemove();
 check();
 let nu = 0, ch = 0, same = 0;
 for (const [rel, b] of out) {
@@ -338,12 +356,13 @@ for (const [rel, b] of out) {
     fs.writeFileSync(p, b);
 }
 for (const f of moves) {
-    console.log(`move    ${LIB}/${f}`);
+    console.log(`move    ${f}`);
     if (!opt.write) continue;
-    const k = path.join(opt.backup, "placeholders", f);
+    const k = path.join(opt.backup, "removed", f);
     fs.mkdirSync(path.dirname(k), { recursive: true });
-    fs.copyFileSync(at(LIB, f), k);
-    fs.unlinkSync(at(LIB, f));
+    fs.copyFileSync(at(f), k);
+    fs.unlinkSync(at(f));
+    if (!fs.readdirSync(path.dirname(at(f))).length) fs.rmdirSync(path.dirname(at(f)));
 }
 for (const n of notes) console.log("note    " + n);
 console.log(`r290 surgery [${stages.join(", ")}]: ${nu} new, ${ch} changed, ${same} already right, ${moves.length} moved` + (opt.write ? `. Written, backup in ${opt.backup}` : ". Dry run, nothing written"));

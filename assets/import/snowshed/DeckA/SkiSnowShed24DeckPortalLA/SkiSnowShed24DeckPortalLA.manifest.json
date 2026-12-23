@@ -1,11 +1,11 @@
 {
   "name": "SkiSnowShed24DeckPortalLA",
-  "written_utc": "2026-12-23T17:46:08Z",
+  "written_utc": "2026-12-23T18:12:29Z",
   "blender": "5.3.1",
   "files": {
     "SkiSnowShed24DeckPortalLA.fbx": {
-      "bytes": 18844,
-      "sha1": "77fd54334f408af8d072c40fb1ce83e74ac0e926"
+      "bytes": 24956,
+      "sha1": "1fe08f4f40c59c9bfbc72c244b6bc28fc68fb311"
     },
     "settings.json": {
       "bytes": 487,
@@ -22,13 +22,15 @@
   "class": "24",
   "part": "DeckPortalL",
   "tris": [
-    108
+    202
   ],
   "cap": 250,
   "parts_faces": {
     "pier": 20,
     "lintel": 17,
-    "end": 17
+    "end": 17,
+    "sleeve": 40,
+    "cover": 7
   },
   "game_bounds_m": {
     "x": [
@@ -40,7 +42,7 @@
       12.75
     ],
     "z": [
-      -1.0,
+      -1.5,
       -0.0
     ]
   }

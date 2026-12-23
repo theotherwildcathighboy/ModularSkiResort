@@ -1,11 +1,11 @@
 {
   "name": "SkiSnowShed16DeckPieceA",
-  "written_utc": "2026-12-23T17:46:08Z",
+  "written_utc": "2026-12-23T18:12:29Z",
   "blender": "5.3.1",
   "files": {
     "SkiSnowShed16DeckPieceA.fbx": {
       "bytes": 69484,
-      "sha1": "c8dac23072269e3b99d29fcbc14f4e5b53ad4856"
+      "sha1": "65722b3b945f44b2908c19757418e2afda3152c6"
     },
     "SkiSnowShed16DeckPieceA_BaseColor.png": {
       "bytes": 6168,
@@ -17,11 +17,11 @@
     },
     "SkiSnowShed16DeckPieceA_LOD1.fbx": {
       "bytes": 43804,
-      "sha1": "2db28b733524f73cd9953aa9d84e4880b42cf1ab"
+      "sha1": "3bb03c39b7ef366fbc4a8eeb097b200fd792716e"
     },
     "SkiSnowShed16DeckPieceA_LOD2.fbx": {
       "bytes": 31164,
-      "sha1": "5ef749a132fdb570d346ec46fc04e5927ccdd828"
+      "sha1": "5b9cdbce03a425586b4d7913e312784367518587"
     },
     "SkiSnowShed16DeckPieceA_MaskMap.png": {
       "bytes": 5806,

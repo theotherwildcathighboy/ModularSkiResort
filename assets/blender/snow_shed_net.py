@@ -18,7 +18,8 @@ THE SET, per width class W in 08 / 16 / 24 (the covered host width, SnowShedRule
                             piece stretches with its edge; the frame does not. It overlaps 0.3 m into the beam and the slab, so
                             a grade (the frame stands upright, the piece shears) shows no gap.
     SkiSnowShed<W>DeckPiece, DeckPortalR / L   the same shed on a bridge: no earth wedge, a concrete trough under the deck.
-                            --deck --export ../import/snowshed/DeckA builds these nine alone, with placeholder maps.
+    SkiSnowShed<W>JointBox  a plain box under the wedge's end, where a ground shed runs onto a deck.
+                            --deck --export ../import/snowshed/DeckA builds these twelve alone, with placeholder maps.
     SkiSnowShed<W>PortalR   the portal at a real end (code places it, SnowShedSystem.Restand): pier, lintel, the end faces of
     SkiSnowShed<W>PortalL   the beam / slab, a wing wall that retains the backfill. Local +z = out of the shed. R: wall at
                             local +x (right of the outward direction), L: its mirror (SnowShedRules.PortalWallRight).
@@ -93,7 +94,7 @@ CLASSES = {
     "24": dict(SS.CLASSES["M"], rib=(0.7, 0.7)),
 }
 SS.CLASSES.update(CLASSES)
-CAPS = {"Piece": {"08": 1300, "16": 1700, "24": 2000}, "Frame": 120, "Portal": 250}   # proposed LOD0 caps (new family)
+CAPS = {"Piece": {"08": 1300, "16": 1700, "24": 2000}, "Frame": 120, "Portal": 250, "JointBox": 12}   # proposed LOD0 caps (new family)
 OWNER = "SkiSnowShed16Piece"
 OWNER_CLS = "16"
 
@@ -302,7 +303,8 @@ TROUGH_OUT = 0.15       # the trough's valley face stands this far outside the c
 TROUGH_STRIP = 7.0      # the trough's flat faces: one 2 m texture strip covers up to this many meters across (hidden or seen from below)
 DECK_SHEET = "SkiSnowShed16PieceC"     # the shipped sheet the deck meshes draw (tools/surface-shares.json; surface-retarget after the import)
 DECK_PLACEHOLDER_PX = 512              # flat maps for the import only (cs2_validate min_texture)
-DECK_PARTS = ("DeckPiece", "DeckPortalR", "DeckPortalL")
+DECK_PARTS = ("DeckPiece", "DeckPortalR", "DeckPortalL", "JointBox")
+BOX_BOT = -6.0          # the joint box reaches from the wedge's toe (-SKIRT) down to here
 
 
 def deck_name(cls, part):
@@ -314,10 +316,10 @@ def deck_width(s):
     return math.ceil(2.0 * max(-s["xe0"], s["xb"]) * 10.0 - 1e-6) / 10.0
 
 
-def _wide(B, part, y, x0, x1, out):
+def _wide(B, part, y, x0, x1, out, z0=-HALF_L, z1=HALF_L):
     """A flat trough face, few texture strips across: q runs in units of (x1 - x0) / (2 n) m, so n strips cover it."""
     n = max(1, math.ceil((x1 - x0) / TROUGH_STRIP))
-    B.rect(part, (x0, y, 0), GZ, ((x1 - x0) / (U_T * n), 0.0, 0.0), -HALF_L, HALF_L, 0.0, U_T * n, out, "conc")
+    B.rect(part, (x0, y, 0), GZ, ((x1 - x0) / (U_T * n), 0.0, 0.0), z0, z1, 0.0, U_T * n, out, "conc")
 
 
 def build_deck_piece(cls, seg=SEG, name=None):
@@ -346,8 +348,8 @@ def build_deck_piece(cls, seg=SEG, name=None):
 
 
 def build_deck_portal(cls, hand):
-    """The end of a deck piece, hand and frame as build_portal: pier, lintel and the end faces of beam, slab, wall and trough. No wing
-    wall (nothing to retain) and no sleeve."""
+    """The end of a deck piece, hand and frame as build_portal: pier, lintel and the end faces of beam, slab, wall and trough, and
+    the sleeve (see build_portal) behind roof, fascia, walls and trough. No wing wall (nothing to retain)."""
     s = section(cls)
     B = Builder(deck_name(cls, "DeckPortal" + hand), mirror_x=(hand == "L"))
     zt, zs = SS.ztop, SS.zsof
@@ -360,6 +362,35 @@ def build_deck_portal(cls, hand):
                  [(xw, TROUGH_BOT), (xb, TROUGH_BOT), (xb, s["zb"]), (xw, zt(s, xw))],
                  [(xo, TROUGH_BOT), (xw, TROUGH_BOT), (xw, TROUGH_TOP), (xo, TROUGH_TOP)]):
         B.face("end", (0, 0, 0), GX, GY, poly, GZ, "conc")
+    z0 = -SLEEVE
+    Qr, qr, up_roof, _dn = _roof(s)
+    B.rect("sleeve", (0, zt(s, 0.0) - HIDE, 0), GZ, Qr, z0, 0.0, qr(xe0), qr(xb), up_roof, "earth")
+    B.rect("sleeve", (xe0 + HIDE, s["ztop0"], 0), GZ, NGY, z0, 0.0, 0.0, s["edge_h"], NGX, "drip")
+    B.rect("sleeve", (xw + HIDE, 0, 0), GZ, GY, z0, 0.0, TROUGH_TOP, zs(s, xw), NGX, "wall")
+    B.rect("sleeve", (xb - HIDE, s["zb"], 0), GZ, NGY, z0, 0.0, 0.0, s["zb"] - TROUGH_BOT, GX, "drip")
+    B.rect("sleeve", (xo + HIDE, 0, 0), GZ, GY, z0, 0.0, TROUGH_BOT, TROUGH_TOP, NGX, "conc")
+    _wide(B, "sleeve", TROUGH_TOP - HIDE, xo, xw, GY, z0, 0.0)
+    _wide(B, "sleeve", TROUGH_BOT + HIDE, xo, xb, NGY, z0, 0.0)
+    # A ground portal back to back with this one reaches wall_t into the deck shed, and its wing wall's road face lies in the deck's
+    # inner wall. This strip stands HIDE in front of both.
+    B.rect("cover", (xw - HIDE, 0, 0), GZ, GY, -s["wall_t"] - 2 * HIDE, 0.0, TROUGH_TOP, zs(s, xw), NGX, "wall")
+    return B, s
+
+
+def build_joint_box(cls):
+    """A plain box that closes the hollow under the earth wedge where a ground shed runs onto a deck: from the inner wall to the wedge's
+    toe, wall_t thick. Origin: the middle of the box in x and z, y = 0 at the shed line. The same mesh serves both sides."""
+    s = section(cls)
+    B = Builder(deck_name(cls, "JointBox"))
+    hw, hz = (s["x_bskirt"] - s["xw"]) / 2.0, s["wall_t"] / 2.0
+    y0, y1 = BOX_BOT, -SS.SKIRT
+    up = (0.0, (y1 - y0) / U_T, 0.0)    # one 2 m texture strip covers the height
+    for z, out in ((hz, GZ), (-hz, NGZ)):
+        B.rect("box", (0, y0, z), GX, up, -hw, hw, 0.0, U_T, out, "conc")
+    for x, out in ((hw, GX), (-hw, NGX)):
+        B.rect("box", (x, 0, -hz), GY, GZ, y0, y1, 0.0, 2.0 * hz, out, "conc")
+    for y, out in ((y1, GY), (y0, NGY)):
+        B.rect("box", (0, y, -hz), GX, GZ, -hw, hw, 0.0, 2.0 * hz, out, "conc")
     return B, s
 
 
@@ -955,7 +986,7 @@ def render_scene(name, spec, built, tex_dir, out_dir, samples, shots_only=None):
 def parse_args(argv):
     ap = argparse.ArgumentParser(prog="snow_shed_net.py")
     ap.add_argument("--out", help="scratch folder (needed without --deck)")
-    ap.add_argument("--deck", action="store_true", help="build and export only the bridge deck pieces and portals; needs --export")
+    ap.add_argument("--deck", action="store_true", help="build and export only the bridge deck pieces, portals and joint boxes; needs --export")
     ap.add_argument("--tex-root", default=os.path.join(HERE, "..", "textures"))
     ap.add_argument("--previews")
     ap.add_argument("--samples", type=int, default=32)
@@ -1045,10 +1076,10 @@ def build_deck_set():
     for cls in CLASSES:
         s = section(cls)
         for part in DECK_PARTS:
-            B, _s = build_deck_piece(cls) if part == "DeckPiece" else build_deck_portal(cls, part[-1])
+            B, _s = build_deck_piece(cls) if part == "DeckPiece" else build_joint_box(cls) if part == "JointBox" else build_deck_portal(cls, part[-1])
             obj = finish(B)
             name, tris = deck_name(cls, part), tri_count(obj)
-            cap = CAPS["Piece"][cls] if part == "DeckPiece" else CAPS["Portal"]
+            cap = CAPS["Piece"][cls] if part == "DeckPiece" else CAPS.get(part, CAPS["Portal"])
             row = {"class": cls, "part": part, "tris": [tris], "cap": cap, "parts_faces": B.parts, "game_bounds_m": game_bounds(obj)}
             chain = []
             if part == "DeckPiece":
