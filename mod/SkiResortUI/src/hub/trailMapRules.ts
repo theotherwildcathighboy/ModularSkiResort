@@ -1224,7 +1224,7 @@ export function areaCardRem(fs: number, lay: MapLayout, sbs: boolean): number {
   return partsRem({ rem: 17 + 7, em: SHARE_ROW_EM + mapStatRows(s) * mapStatRowEm(s) + lay.legendRows * LEGEND_ROW_EM, fsRem: 0 }, s);
 }
 export function areaListRows(fs: number, lay: MapLayout, sbs: boolean, own: boolean): number {
-  const s = fs > 0 ? fs : 1, over = own && !sbs ? 0 : ((own ? 3 : 1) * AREA_ROW_REM + AREA_BUTTONS_REM) * s;
+  const s = fs > 0 ? fs : 1, over = own && !sbs ? 0 : ((own ? 3 : sbs ? 2 : 1) * AREA_ROW_REM + AREA_BUTTONS_REM) * s;
   return Math.max(1, Math.floor((areaCardRem(s, lay, sbs) - AREA_PAD_REM - over) / (AREA_LINE_REM * s)) - 1);
 }
 

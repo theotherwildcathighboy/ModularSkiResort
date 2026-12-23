@@ -151,13 +151,18 @@ export function AreaCard({ t, map, area, heightRem, rows, sbs, onDone }: { t: Tr
       </>
   );
   const style = STYLE_NAMES[map.panoStyle] ? map.panoStyle : 0;
+  const styleLabel = <div className={cx(styles.mapAreaLabel, styles.mapStyleLabel)}>{t(HUB_LOC.mapStyle)}</div>;
+  // one column is too narrow for the label beside its three chips (trailMapRules.areaListRows counts both rows)
   const look = !area && (
-    <div className={styles.mapAreaRow}>
-      <div className={cx(styles.mapAreaLabel, styles.mapStyleLabel)}>{t(HUB_LOC.mapStyle)}</div>
-      {STYLE_NAMES.map((name, i) => (
-        <Chip key={i} label={t(name)} next={i > 0} on={i === style} onSelect={() => { if (i !== style) hubTriggers.trailMapStyle(i); }} />
-      ))}
-    </div>
+    <>
+      {sbs && <div className={styles.mapAreaRow}>{styleLabel}</div>}
+      <div className={styles.mapAreaRow}>
+        {!sbs && styleLabel}
+        {STYLE_NAMES.map((name, i) => (
+          <Chip key={i} label={t(name)} next={i > 0} on={i === style} onSelect={() => { if (i !== style) hubTriggers.trailMapStyle(i); }} />
+        ))}
+      </div>
+    </>
   );
   const split = map.panoAreas.length > 0;
   const buttons = (

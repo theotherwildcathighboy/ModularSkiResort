@@ -1023,7 +1023,7 @@
     if (!bar || !mapBox) { fail("no view chips row or no map box"); return; }
     const br = bar.getBoundingClientRect(), mb = mapBox.getBoundingClientRect();
     for (const row of qa(cls("mapBar"), p)) if (row.getBoundingClientRect().bottom > mb.top + 0.5) fail("a view chips row overlaps the map box");
-    const chips = qa(cls("mapViewChip"), p);
+    const chips = qa(`${cls("mapBar")} ${cls("mapViewChip")}`, p);
     const wantChips = /, areas \(/.test(name) ? 5 : 2;
     if (chips.length !== wantChips) fail(`${chips.length} view chips (want ${wantChips})`);
     for (const c of chips) {
@@ -1040,6 +1040,14 @@
         for (const e of qa(`${cls("mapAreaRow")}, ${cls("mapAreaLine")}, ${cls("mapAreaButtons")} button`, box)) {
           const r = e.getBoundingClientRect();
           if (r.right > b.right + 0.5 || r.left < b.left - 0.5 || r.bottom > b.bottom + 0.5 || r.top < b.top - 0.5) fail(`the area card cuts "${e.textContent.trim()}"`);
+        }
+        // the whole mountain's card holds the art styles: three chips, each inside the card with its whole word
+        const looks = qa(cls("mapViewChip"), box);
+        const wantLooks = /whole mountain/.test(name) ? 3 : 0;
+        if (looks.length !== wantLooks) fail(`${looks.length} art style chips (want ${wantLooks})`);
+        for (const c of looks) {
+          const r = c.getBoundingClientRect();
+          if (r.right > b.right + 0.5 || r.bottom > b.bottom + 0.5 || c.scrollWidth > c.clientWidth + 1) fail(`the art style chip "${c.textContent.trim()}" is cut`);
         }
         if (qa(`${cls("mapAreaList")} button`, box).length === 0) fail("the area card lists no lift");
       }
