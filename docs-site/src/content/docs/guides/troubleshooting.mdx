@@ -17,7 +17,7 @@ Start with the hub's problem line. If the hub shows nothing, or a hub line point
 | *Lodges in no ski area: N* / *Ski schools in no ski area: N* | Out of range of every Welcome Sign, so they add nothing (a school teaches nobody). Move them closer or place a sign. |
 | *No lodge* | Build one near the sign from the hub's Lodges family. |
 | *All lodges deactivated* / *Lodges deactivated: N* | A lodge counts only while it is active. Reactivate it in its own info panel. |
-| *Lodge or school: road required* / *Welcome Sign: road required* | The lodge or sign needs a road. An off-road A-Frame, Chalet or Grand also passes with a cat track within 25 m chained to a lodge with a road or the Ski Bus Depot ([Guest Requirements](/guides/lodges-school-patrol/#guest-requirements)). The sign's line shows only while no active lodge of the ski area has a road, because the sign then employs the hill staff. Move the sign with **Relocate** in its info panel: bulldozing it deletes every trail linked to it. |
+| *Not connected: Chalet* / *Welcome Sign: road required* | The building needs a road. An off-road A-Frame, Chalet or Grand also passes with a cat track that enters its base area or comes within 25 m, chained to a lodge with a road or the Ski Bus Depot ([Guest Requirements](/guides/lodges-school-patrol/#guest-requirements)). The sign's line shows only while no active lodge of the ski area has a road, because the sign then employs the hill staff. Move the sign with **Relocate** in its info panel: bulldozing it deletes every trail linked to it. |
 | *Efficiency 74 %: …* / *Welcome Sign stopped: …* | Efficiency of the sign and its lodges below **100 %** (at **0 %**: stopped). Causes: staff, power, water, sewage, garbage, budget. The largest cause is named. The tooltip lists the others. |
 | *No lift yet* / *Trails without a lift: N* | A trail counts less until a running lift reaches its top: within **150 m** of the line, at most **15 m** above the top station ([Lift Service](/guides/runs-and-snow/#lift-service)). |
 | *Lift X: no power* | Connect a low-voltage line to the base station. Upkeep is still charged. |
@@ -35,7 +35,7 @@ Start with the hub's problem line. If the hub shows nothing, or a hub line point
 | *N trail ends stop short of another trail* | Trails meet only within **25 m** of each other's edges, and skiers change trails only where they meet. Press **Connect** on the trail ([Trail Joins](/guides/runs-and-snow/#trail-joins)). |
 | *Lodges closed until the old runs are converted: N* / *Old runs wait* | A save from 1.0 still has its painted runs. Press Convert, then Keep trails ([Old Saves](/guides/migration/)). |
 | *Trails closed for avalanche danger: N* | No patrol covers these trails. They reopen when the danger falls ([Hazards](/guides/hazards/#morning-decision)). |
-| *Trails buried by an avalanche: N* | A slide closed these trails. They reopen when the debris is cleared, in **12** hours with a patrol building in the ski area and **36** without. |
+| *Trails buried by an avalanche: N* | A slide closed these trails. They reopen when the debris is cleared. How long that takes depends on the size of the slide and is shorter with an active patrol building ([Sizes](/guides/hazards/#sizes)). |
 | *Cut off: avalanche debris on a road* | New guests cannot arrive until a road crew clears the debris, in **24** hours at most. Skiers already there stay. |
 | *Ski school: no green trail or cat track* (European: *no green or blue trail or cat track*) | Ski School adds to score only while a green trail or a cat track counts (European: green or blue). With *no open*, they exist but all are closed. |
 
@@ -76,7 +76,7 @@ Tickets missing from the Economy panel: check the log first, then [Economy](/gui
 
 ## Common Cases
 
-- **Trail never opens.** Open requires **91 cm** of snow (**50 cm** without snow guns) on **60 %** of the trail and snow from top to bottom ([Snow Conditions](/guides/runs-and-snow/#snow-conditions)). When the trail's tooltip says the snow is too thin at the bottom, the lower end is too warm. End the trail higher up. Fixes: turn on the trail's **Snow guns** or raise *Snowmaking margin*. On a map without winter, turn off **Snow & season gating**. Both options are in Options > Modular Ski Resort > Snow.
+- **Trail never opens.** Open requires **50 cm** of snow on **60 %** of the trail and snow from top to bottom ([Snow Conditions](/guides/runs-and-snow/#snow-conditions)). When the trail's tooltip says the snow is too thin at the bottom, the lower end is too warm. End the trail higher up. Fixes: turn on the trail's **Snow guns** or raise *Snowmaking margin*. On a map without winter, turn off **Snow & season gating**. Both options are in Options > Modular Ski Resort > Snow.
 - **Chairs stopped.** Hub: *Lift X: chairs stopped*. The lift still counts. Log: `Lifts [state]`, `Lift [power]`.
 - **Hub button missing.** Options > Modular Ski Resort > Ski Resort hub. The hub is always in the Universal Mod Panel.
 - **DLL and UI version mismatch notice.** Reinstall the mod. Building works. Resort statistics stay hidden until both halves match.

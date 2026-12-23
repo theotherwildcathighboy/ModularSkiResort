@@ -1,6 +1,6 @@
 ---
 title: Trails and Snow
-description: Trail drawing, difficulty rating, trail features with fees and upkeep, and the snow conditions for open, patchy and closed.
+description: Trail drawing, difficulty rating, trail features with fees and upkeep, opening hours, grooming, snowmaking and the snow conditions for open, patchy and closed.
 ---
 
 import { Aside, Tabs, TabItem } from '@astrojs/starlight/components'
@@ -37,7 +37,8 @@ Skiers change trails only where trails meet. Two trails meet when their edges co
 - **When you build:** a new trail or cat track bends the loose ends of existing trails that lie within reach of it onto itself. The preview shows each join before you build, and **Ctrl+Z** takes the trail and its joins back in one step. A join is free. The trail keeps what it paid and its rating.
 - **Where it shows:** a trail with a loose end shows a warning triangle in the Trails list. The hub's problem line counts *trail ends stop short of another trail*. Each row names the end (*top ends short of* or *bottom ends short of*) and the trail it could join.
 - **Connect:** on the selected trail, joins every loose end that has a trail in reach. It is free and one undo step, and it works on trails from older saves and after later edits.
-- **Never moved:** the ends of a cat track and of a bowl stay where they are. A bowl takes no joins. The trails of one converted run do not join each other.
+- **Cat tracks:** a new trail does not bend an existing cat track. **Connect** does: it joins a loose end to the trail or cat track in reach and grades only the new stretch. It is refused where that stretch would be too steep, cross a highway or reach a building's lot, and the trail's row gives the reason. An end beside a lift station, a lodge or another building of the resort is not loose.
+- **Never moved:** the ends of a bowl. A bowl takes no joins. The trails of one converted run do not join each other.
 
 ## Rating
 
@@ -61,7 +62,7 @@ Rating = slope of the **hardest unavoidable pitch**: the crux of the easiest lin
 
 ## Trail Features
 
-While the **Trail** tile is active, the **New trail** rows at the top of the Trails view set the next trail's features. **Groomed**: On or Off. **Snowmaking** and **Night lights**: a slider, Off or the distance between them. Both need Groomed. For a built trail, select it in the Trails list to change them.
+While the **Trail** tile is active, the **New trail** rows at the top of the Trails view set the next trail's features: **Groomed**, **Snowmaking** and **Night lights**, each on or off. The last two need Groomed. For a built trail, its row in the Trails list has the same three switches.
 
 <Tabs>
   <TabItem label="Natural">
@@ -71,28 +72,28 @@ While the **Trail** tile is active, the **New trail** rows at the top of the Tra
   </TabItem>
   <TabItem label="Groomed">
     <Icon name="run-groomed" alt="Groomed trail icon" />
-    **Surface:** groomed snow. **Value:** full when open.
+    **Surface:** groomed snow. **Value:** full when open. Needs a [grooming shed](#grooming).
     **Build fee:** 2,000 + 1,000 per ha. **Upkeep:** 150 per ha per month while snow-covered, also while its snow guns are stopped because the snow is deep enough.
   </TabItem>
   <TabItem label="Snowmaking">
     <Icon name="run-snowmaking" alt="Snow guns icon" />
-    **Adds:** snow guns where the air is cold enough: the trail opens earlier and stays open longer.
+    **Adds:** snow guns where the air is cold enough: the trail opens earlier and stays open longer. Needs a [pump house](#snowmaking).
     **Build fee:** +2,000 + 3,000 per ha. **Upkeep:** +350 per ha per month where the guns make snow.
   </TabItem>
   <TabItem label="Night lights">
     <Icon name="run-night" alt="Lights icon" />
-    **Adds:** floodlights. They turn on at dusk, when the sky gets dark, like the street lights. With the game's day/night cycle off, they follow the game's 18:00 to 06:00 night. **Value:** ×**1.25** of groomed.
+    **Adds:** floodlights, and lift hours until **22:00** ([Opening Hours](#opening-hours)). They turn on at dusk, when the sky gets dark, like the street lights. With the game's day/night cycle off, they follow the game's 18:00 to 06:00 night. **Value:** ×**1.25** of groomed.
     **Build fee:** +2,000 + 3,000 per ha. **Upkeep:** +300 per ha per month while snow-covered.
   </TabItem>
   <TabItem label="Cat track">
     <Icon name="run-cat-track" alt="Cat track icon" />
     **Role:** link across the hill. It carries lift service to the trails it meets lower down (see [Lift Service](#lift-service)). Graded no steeper than **14°** by the [cat track tool](#cat-track-tool), so always rated **green** (European: green or blue). It counts **a quarter** of a trail its size in score and capacity, and crosses other trails without changing them.
-    **Pricing:** as groomed. **Upkeep**, per ha of plan area per month: grooming **150** while its guns can trail. Snowmaking **+350** for the part of the track where the guns make snow now. Lights add **300** in its snow season, guns on or off, and change only the look.
+    **Pricing:** as groomed. **Upkeep**, per ha of plan area per month: grooming **150** while its guns can run. Snowmaking **+350** for the part of the track where the guns make snow now. Lights add **300** in its snow season, guns on or off, and change only the look.
     **Snow guns:** on one side of the ribbon. Their snow counts toward opening the track but is not painted on it: the game's snow map is too coarse for a track this narrow.
   </TabItem>
 </Tabs>
 
-- **Paid once:** a feature's fee is charged the first time it is on, by the trail's area. Turning it off refunds nothing. Turning it on again, changing a distance and reshaping a trail are free.
+- **Paid once:** a feature's fee is charged the first time it is on, by the trail's area. Turning it off refunds nothing. Turning it on again is free.
 - **Groomed on a built trail:** the trail keeps its name, ski area, snow guns, lights and trees.
 - **Names:** a new trail gets a trail name that fits it from a list of **200** (a black *Chute*, a green *Meadow*, a cat track *Road*, *Upper …* near the top). No two trails share a name while one is free, then it is *Trail N*. A rename wins.
 
@@ -100,23 +101,83 @@ While the **Trail** tile is active, the **New trail** rows at the top of the Tra
 
 <Shot src="night-snowmaking.jpg" label="Snow guns at work on a cold night. A lit trail climbs the middle, with the lodges at its foot." />
 
+## Opening Hours
+
+| | Opens | Closes |
+|---|---|---|
+| Trail without lights | 09:00, or sunrise when that is later | Sunset, 22:00 at the latest |
+| Trail with lights | 09:00 | 22:00 |
+
+- **Lifts:** a lift that leads only to trails without lights stops boarding at sunset ([Closing Times](/guides/lifts/#closing-times)).
+- **Skiers on the way:** skiers on a closing trail ski out. Skiers on the lift ride up and ski down.
+- **Today page:** the row *Unlit trails close* gives today's time.
+- **No daylight:** on a day without a sunrise, trails without lights stay closed. Trail line: *Closed: no daylight*.
+- **Day/night cycle off:** sunrise counts as **7:00** and sunset as **16:30**.
+- **Unchanged after dark:** score and upkeep.
+
+## Grooming
+
+Trails are groomed by the snow groomers of a **grooming shed** (hub > **Services** family). It needs no road.
+
+- **Capacity:** **1** to **4** groomers per shed. Each one grooms about **6 ha** a night, less on trails far from the shed. The sheds of a ski area share the work.
+- **Groomers:** one comes with the shed. Buy and sell the others in the shed's row in the [Buildings](/guides/hub-panel/#buildings) view.
+- **Way over the snow:** groomers reach the trails within **250 m** of the shed and every trail connected to those. A trail without such a connection is groomed too, but the way there counts twice.
+- **Order:** the trails nearest to the shed first, the easier ones first among trails at the same distance. The last trail that fits is groomed in part.
+- **Time:** each trail once a night, after it closes: from half an hour after sunset, or from **22:30** on a lit trail, until **08:00**.
+- **Not groomed:** a closed trail, and a stretch with less than **15 cm** of snow.
+- **Cat tracks:** groomed without a shed. Bowls and natural trails are not groomed.
+- **In sight:** the groomers stand in front of the shed by day and drive the trails at night. They keep clear of park features, signs, trees and buildings. Option *Show snow groomers* hides them. The trails are groomed either way.
+
+Coverage colors on the trails while a shed or pump house is placed or selected:
+
+| Color | Trail |
+|---|---|
+| Green | Covered now |
+| Bright blue | Covered with the first unit of a new building, or the next unit of the selected one |
+| Light blue | Covered with all four units |
+| Dark gray, narrower | Not covered |
+
+<Aside type="note" title="First Season">
+A city from before 1.2 grooms and makes snow without the two buildings until its next ski season opens, one month before winter. A line at the top of the hub names the month. A new city needs them from the start.
+</Aside>
+
+## Snowmaking
+
+Snow guns need water from a **pump house** (hub > **Services** family). It needs no road.
+
+- **Capacity:** **1** to **4** pumps per pump house. Colder air makes more snow from the same water:
+
+  | Air on the trails | Guns fed by one pump |
+  |---|---|
+  | 0 °C and warmer | 3 ha |
+  | -4 °C | 6 ha |
+  | -8 °C and colder | 9 ha |
+
+- **Shared water:** the pump houses of a ski area work together. The distance to a trail does not count.
+- **Pumps:** one comes with the pump house. Buy and sell the others in its row in the [Buildings](/guides/hub-panel/#buildings) view.
+- **Default order:** green trails, cat tracks, blue, black, double black. Within a color, trails with a lift first, then the smaller ones.
+- **Your order:** the **Snowmaking order** in the Buildings view, with *Earlier* and *Later* on each trail. A trail short of its opening depth gets snow before every other trail.
+- **Trail line without water:** *Snow guns off: no pump free, number 3 in line*, or *no pump house in this ski area*.
+
+Temperature, season and depth: [Snow Conditions](#snow-conditions).
+
 ## Cat Track Tool
 
-Lay out the track and press **Enter**. The tool cuts and fills the ground so the track never climbs steeper than the max slope you set, then builds the cat track on the graded strip.
+Draw the track and press **Enter**. The tool cuts and fills the ground so the track never climbs steeper than the max slope you set, then builds the cat track on the graded strip.
 
-- **Open:** hub **Trails** family > **Cat track**, or **Ctrl+Shift+K**. Click points up the hill. Right click or **Esc** steps back one point. Neither ever removes a built track.
-- **Branch:** a click on an existing cat track starts a new track there.
+- **Open:** hub **Trails** family > **Cat track**, or **Mode** > **Cat track** in the trail tool. It draws in strokes like a trail, with one width for all of them. **Ctrl** + mouse wheel sets the width.
+- **Branch:** a stroke that starts on an existing cat track starts a new track there.
 - **Stations:** either end of a track snaps to either station of a lift.
 - **Buildings:** a track can pass a building. The ground under the building stays, and the track blends in around it.
 - **Snow guns:** a new track gets snow guns. A check in the dock turns this off.
-- **Delete:** the cat track tool's **Delete** option in the hub, or **Ctrl+Shift+D** while the tool is open. Click a track once to arm it (red), again to delete it. Or the trash button on its row in the Trails list, clicked twice within 4 seconds. The ground stays as graded and the fee is not refunded. The bulldozer cannot pick a cat track.
+- **Delete:** the trash button on its row in the Trails list, clicked twice. Everything it paid is refunded and the ground stays graded. A cat track from a 1.0 save that is not converted refunds nothing.
 - **Dig only (steep slopes):** a check under **More options** in the hub, called *Ski way* before 1.1.1. The track is cut into the uphill side with a 1:1 bank and nothing is filled. Use it on steep faces, where fill would spill far down the hill. **Ctrl** + mouse wheel sets its width from **8** to **12 m**, starting at **10 m**. Your max slope still applies. The width, cut and fill settings do not. The normal track and Dig only each keep their own width. The check stays on until you switch it off or load a save.
 - **Settings** (Options > Modular Ski Resort > Trails):
 
   | Setting | Default | Range |
   |---|---|---|
   | Max slope | 14° | 3 to 14°, step 0.5 |
-  | Width | 20 m | 8 to 32 m |
+  | Width at the start of a new track | 20 m | 8 to 32 m |
   | Cut slope | 1:1.5 | 1 to 3 |
   | Fill slope | 1:2 | 1 to 4 |
 
@@ -162,33 +223,33 @@ On steep ground expect mostly black trails and few greens. Roads and buildings i
 
 ## Snow Conditions
 
-Snow is measured per trail from the game's snow simulation, as settled snow. Fresh snow packs down to about a third of its depth in a few days. Every rating has the same rule. A trail without snow guns (natural, a bowl, or snowmaking off) opens on less snow than a trail with them.
+Snow is measured per trail from the game's snow simulation, as settled snow. Fresh snow packs down to about a third of its depth in a few days. Every trail and bowl has the same rule, with or without snow guns. Only a run area from 1.0 that is not converted needs **91 cm** to open and **30 cm** to stay open.
 
 | State | Snow on the trail |
 |---|---|
-| Open | at least 91 cm on 60 % of the trail (50 cm without snow guns), and snow from top to bottom |
+| Open | at least 50 cm on 60 % of the trail, and snow from top to bottom |
 | Patchy | between open and closed. Counts part of its value. |
-| Closed | an open trail closes once less than 30 cm (16 cm without snow guns) covers 40 % of it, or a stretch with too little snow. It opens again at its open depth. |
+| Closed | an open trail closes once less than 40 % of it has 16 cm, or a stretch has too little snow. It opens again at its open depth. |
 
 <Shot src="spring-melt.jpg" label="Spring melt: made snow lasts longest on the trails while the slopes around them turn green." />
 
-- **Top to bottom:** the trail's height is split into stretches from top to bottom. A trail opens only when half of every stretch has at least **30 cm** (**16 cm** without snow guns). An open trail closes when a stretch falls under a quarter. The bottom is usually the warmest part. The trail's tooltip says where the snow is too thin. Cat tracks do not use it.
-- **Snow guns:** work where the air is at most **3.3 °C** above freezing (option *Snowmaking margin*). Higher margin: longer season, higher snowmaking bill.
-- **Gun depth:** the guns build a **2 m** base, then stop, and start again when the snow falls under **1.95 m**. They do not trail where the snow is already that deep, natural snow included. Made snow melts like natural snow: at least about **33 cm** a game hour while the air is above freezing, faster when it is thin. The deep base is what keeps a trail open through a thaw.
-- **Gun season:** from **2 months before winter to 1 month after** (October 1 to April 1 for a December to February winter). No guns, bill or plume outside it. Where the game's own season reads Winter the guns trail, where it reads Summer they do not, whatever the date.
-- **Spacing:** guns, hydrants and floodlights stand along a trail's edge: Off or **20** to **200 m**, per trail, set with a slider. A cat track starts with snow guns at **60 m** and lights Off. Off means no guns or lights and no upkeep for them. Snow already made stays until it melts. Each prop can be bulldozed and stays gone until the outline or a value changes.
+- **Morning check:** at **07:00**. A closed trail opens there once it has held its open depth for **6 hours**, from one month before winter to three months after. An open trail closes there too. By day it closes at once only when less than **20 %** of it has enough snow.
+- **Top to bottom:** the trail's height is split into stretches from top to bottom. A trail opens only when half of every stretch has at least **16 cm**. An open trail closes when a stretch falls under a quarter. The bottom is usually the warmest part. The trail's tooltip says where the snow is too thin. Cat tracks do not use it.
+- **Snow guns:** at night they work where the air is at most **3.3 °C** above freezing (option *Snowmaking margin*), by day only at or below freezing. Never in rain above freezing. They need a [pump house](#snowmaking). Higher margin: longer season, higher snowmaking bill.
+- **Gun depth:** the guns build a **2 m** base, then stop, and start again when the snow falls under **1.95 m**. They do not run where the snow is already that deep, natural snow included. The deep base keeps a trail open through a thaw.
+- **Gun season:** from **2 months before winter to 1 month after** (October 1 to April 1 for a December to February winter). No guns, bill or plume outside it. Where the game's own season reads Winter the guns run, where it reads Summer they do not, whatever the date.
+- **Along the edges:** option *Guns and lights along trails* sets how many guns and light masts stand there. Look only. A trail with snowmaking or lights off has none and pays nothing for them. Snow already made stays until it melts. Each prop can be bulldozed and stays gone until the outline or a value changes.
 - **Cat tracks:** the same open and close depths as a trail, without the top-to-bottom rule. Its made snow is not drawn but counts. It builds and melts by the trail rule. So a cat track and a trail over the same height open and close together, at any game speed.
-- **Groomers:** option *Snow groomers* (default on) sends one groomer to each open linked cat track, from dusk to dawn. They arrive one after another, nearest to the camera first, and leave at dawn. A groomer leaves a track whose snow cover falls under **80 %** and returns at **87.5 %**. On a short track it rests at each end. With the game's day/night cycle off, groomers work from 17:00 to 07:00. Look only: snow, rating and upkeep do not change.
 - **Powder day:** fresh snow in the last 24 hours. More locals go skiing. See [Passes and Lessons](/guides/passes-and-lessons/).
-- **Units:** the docs are metric. The hub shows snow depth and temperature in the units of option **Weather** (Auto follows the game's setting).
-- **Trail text:** an open trail's line names the depth that keeps it open: *Open: 100 % of it has at least 30 cm of snow*. A closed trail's line names the depth that opens it. A patchy trail's line names no depth.
+- **Units:** the docs are metric. The hub shows snow depth and temperature in the units of option **Units: temperature and snow depth** (Auto follows the game's setting).
+- **Trail text:** *Open · 100 %*, *Patchy: 45 % of it has enough snow to ski*, or *Closed: 40 % of it has 50 cm of snow. It opens at 60%*. Once the depth is reached: *It opens at the next morning check*.
 - **Estimated snow:** after a save load, or for a new sign, snow is estimated from the day's temperature until the first measurement. Marked **≈**, and the trail line says *estimated from the day's temperature*.
 - **No open trail:** the ski area counts as summer sightseeing. Lodges and lifts count at a reduced share. After one game hour with no open trail, chairlifts and gondolas stop. The aerial tram keeps running as sightseeing.
 
 <Shot src="snow-guns.jpg" label="Early season: snow guns build a base on the lower trails while natural snow covers only the summit." />
 
 <Aside type="note" title="Snow Gating Off">
-Option **Snow & season gating** off: every trail counts as open all year. Upkeep is paid only while grooming or snow guns trail, so a warm map with gating off has **0** upkeep.
+Option **Trails need snow to open** off: every trail counts as open all year. Upkeep is paid only while grooming or snow guns run, so a warm map with gating off has **0** upkeep.
 </Aside>
 
 ## Snow Report
@@ -205,7 +266,7 @@ The snow report is a board with two columns, **Summit** and **Base**. They are t
 - **What counts as snowfall:** every game hour with precipitation and air at or below freezing at that elevation adds about **33 cm**, whatever the precipitation. A light snowfall adds as much as a heavy one, as the game's own snow map does. A warmer hour adds none.
 - **Season start:** two months before the climate's winter, the same day the snow guns' season starts: October 1 for a December winter.
 - **Snow stake:** a ruler at the summit. The snow up to the depth line is the depth row. The band on top is the last 24 hours' snow. The scale runs to **300 cm** (**120 in**). It switches to **800 cm** (**320 in**) when the snow is deeper, because the snow map holds at most **8 m**. Only the depth picks the scale, so a storm does not rescale the ruler.
-- **Units:** snow and temperature follow option **Weather**, elevations option **Lengths and elevation**.
+- **Units:** snow and temperature follow option **Units: temperature and snow depth**, elevations option **Units: lengths and elevation**.
 - **No estimates:** the report never guesses. Before the first measurement the depth rows read a dash.
 
 ## Lift Service
