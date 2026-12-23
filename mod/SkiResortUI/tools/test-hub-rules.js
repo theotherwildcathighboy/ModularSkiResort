@@ -362,6 +362,8 @@ function run(srcDir) {
   const sd = (state, limit = 0, extra = {}) => Object.assign({ skiDaysState: state, skiDaysLimit: limit, skiDaysCap: 154 }, extra);
   eq("T9.1 skiDayLine states", [0, 1, 2, 3, 4, 5, 7, 99].map((s) => R.skiDayLine(sd(s))), ["unknown", "off", "signOff", "noRun", "noLodge", "night", "full", "unknown"]);
   eq("T9.2 skiDayLine room by limit", [R.skiDayLine(sd(6, 1)), R.skiDayLine(sd(6, 2)), R.skiDayLine(sd(6, 3)), R.skiDayLine(sd(6, 0)), R.skiDayLine(null)], ["roomRuns", "roomLodges", "roomParking", "room", "unknown"]);
+  eq("T9.2b skiDayCarRoom", [R.skiDayCarRoom({ skiDaysCap: 480, skiDaysNow: 310 }), R.skiDayCarRoom({ skiDaysCap: 310, skiDaysNow: 310 }), R.skiDayCarRoom({ skiDaysCap: 300, skiDaysNow: 310 }),
+    R.skiDayCarRoom({ skiDaysCap: -1, skiDaysNow: 310 }), R.skiDayCarRoom({ skiDaysCap: 480, skiDaysNow: -1 }), R.skiDayCarRoom(null)], [170, 0, 0, -1, -1, -1]);
   eq("T9.3 skiDayWalk", [R.skiDayWalk({ skiDaysSent: 52, skiDaysSentCar: 41, skiDaysSentNoCar: 3 }), R.skiDayWalk({ skiDaysSent: 5, skiDaysSentCar: 4, skiDaysSentNoCar: 3 }),
     R.skiDayWalk({ skiDaysSent: -1, skiDaysSentCar: -1, skiDaysSentNoCar: -1 }), R.skiDayWalk(null)], [8, 0, -1, -1]);
   eq("T9.4 skiDayTip", [R.skiDayTip(sd(1)), R.skiDayTip(sd(4)), R.skiDayTip(sd(6, 1)), R.skiDayTip(sd(7, 2)), R.skiDayTip(sd(5)), R.skiDayTip(sd(6, 0)), R.skiDayTip(sd(6, 3)), R.skiDayTip(sd(7, 3))],

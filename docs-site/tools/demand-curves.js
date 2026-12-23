@@ -332,7 +332,7 @@ function buildBlocks(c, f) {
   ].join('\n');
 
   B['season-pass'] = [
-    `**Equation:** the share of would-be buyers who buy is (${c.passFullAt + c.passSpan} × ticket - pass price) / (${c.passSpan} × ticket), held between 0 and 1. Everyone buys up to **${c.passFullAt} ×** the ticket price. Nobody buys from **${c.passFullAt + c.passSpan} ×**. The pass price is judged against the ticket price, so raising the ticket moves the whole curve right. The ticket counts up to the best price for ticket income. That is **${c.priceFullAt / 2}** at an attraction of ${c.parAttraction} or less, and more at a [better resort](#what-a-better-resort-can-charge).`,
+    `**Equation:** the share of would-be buyers who buy is (${c.passFullAt + c.passSpan} × ticket - pass price) / (${c.passSpan} × ticket), held between 0 and 1. Everyone buys up to **${c.passFullAt} ×** the ticket price. Nobody buys from **${c.passFullAt + c.passSpan} ×**. The pass price is judged against the ticket price, so raising the ticket moves the whole curve right. The ticket counts up to the best price for ticket income. That is **${c.priceFullAt / 2}** at an attraction of ${c.parAttraction} or less with an A-Frame. It is more at a [better resort](#what-a-better-resort-can-charge).`,
     '',
     tableMd(['Pass price', 'Households that still buy'], range(c.passFullAt, c.passFullAt + c.passSpan, 2).map((m) => [`${m} × the ticket`, pctFmt(f.passFactor(m * 100, 100))])),
   ].join('\n');

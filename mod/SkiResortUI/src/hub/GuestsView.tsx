@@ -14,7 +14,7 @@ import type { Entity } from "cs2/utils";
 import { useT } from "../l10n";
 import type { Translate } from "../l10n";
 import {
-  areaTicketOf, guestBarParts, guestBarScale, lastMonthMark, lessonsShown, liveOf, passesShown, priceTurnedShown, seatTotals, skiDayLine, skiDayTip, skiDayWalk, ticketNote,
+  areaTicketOf, guestBarParts, guestBarScale, lastMonthMark, lessonsShown, liveOf, passesShown, priceTurnedShown, seatTotals, skiDayCarRoom, skiDayLine, skiDayTip, skiDayWalk, ticketNote,
   RULE_DIST_M, SLOPESIDE_M, tripPlannerNote,
 } from "./hubRules";
 import type { LastMonthMark, TicketNote, TripPlannerNote } from "./hubRules";
@@ -79,7 +79,7 @@ function skiDaysBlocked(l: ResortLive | null, trip: TripPlannerNote): trip is "k
 }
 
 /*
- * The ski-day state line as ONE text node per branch. N = the capacity at once (skiDaysCap). The blocked case renders
+ * The ski-day state line as ONE text node per branch. N = the capacity at once (skiDaysCap), with parking the free car room. The blocked case renders
  * TripPlannerNoteText.
  */
 function SkiDayLineText({ l, t, trip, tripName }: { l: ResortLive | null; t: Translate; trip: TripPlannerNote; tripName: string }): JSX.Element {
@@ -96,7 +96,7 @@ function SkiDayLineText({ l, t, trip, tripName }: { l: ResortLive | null; t: Tra
     case "cutOff": return l && l.cutOffRoad ? <LocText entry={HUB_FMT.skiDaysCutOff} args={{ ROAD: l.cutOffRoad }} /> : <>{t(HUB_LOC.skiDaysCutOffNoRoad)}</>;
     case "roomRuns": return <LocText entry={HUB_FMT.skiDaysRoomRuns} args={{ N }} />;
     case "roomLodges": return <LocText entry={HUB_FMT.skiDaysRoomLodges} args={{ N }} />;
-    case "roomParking": return <LocText entry={HUB_FMT.skiDaysRoomParking} args={{ N }} />;
+    case "roomParking": return <LocText entry={HUB_FMT.skiDaysRoomParking} args={{ N: numArg(skiDayCarRoom(l), Unit.Integer) }} />;
     case "roomLifts": return <LocText entry={HUB_FMT.skiDaysRoomLifts} args={{ N }} />;
     case "room": return <LocText entry={HUB_FMT.skiDaysRoom} args={{ N }} />;
     default: return <>{DASH}</>;

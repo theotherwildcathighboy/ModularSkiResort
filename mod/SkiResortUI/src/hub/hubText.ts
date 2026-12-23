@@ -1483,7 +1483,7 @@ export const HUB_FMT = {
   /* {N} = skiDaysCap, the capacity at once */
   skiDaysRoomRuns: ["SkiResort.Hub.SKI_DAYS[RoomRuns]", "Trails limit it to {N}"],
   skiDaysRoomLodges: ["SkiResort.Hub.SKI_DAYS[RoomLodges]", "Lodges limit it to {N}"],
-  skiDaysRoomParking: ["SkiResort.Hub.SKI_DAYS[RoomParking]", "Parking limits it to {N}"],
+  skiDaysRoomParking: ["SkiResort.Hub.SKI_DAYS[RoomParking]", "Parking: {N} more by car"],
   skiDaysRoomLifts: ["SkiResort.Hub.SKI_DAYS[RoomLifts]", "Lifts limit it to {N}"],
   skiDaysRoom: ["SkiResort.Hub.SKI_DAYS[Room]", "Room for {N}"],
   /* The Ski days row's tooltip: the three classes partition {SENT} ("close by" = the walk class). */
