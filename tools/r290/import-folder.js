@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /*
- * Lays the 11 asset folders of the rope line and bridge shed import side by side (all rights reserved, see LICENSE).
+ * Lays the 14 asset folders of the rope line and bridge shed import side by side (all rights reserved, see LICENSE).
  *   node tools/r290/import-folder.js            check the sources against their manifests, change nothing
  *   node tools/r290/import-folder.js --write    also copy them to assets/staging/r290/import (git-ignored)
  * The shed meshes share "../SkiSnowShed16DeckPieceA/...", so all must be siblings in one import action.
@@ -16,7 +16,7 @@ const target = path.join(repo, "assets", "staging", "r290", "import");
 const write = process.argv.includes("--write");
 const sources = [
     ["assets/import/fences/A", ["SkiRopeLineA", "SkiRopePostA"]],
-    ["assets/import/snowshed/DeckA", ["08", "16", "24"].flatMap((w) => ["DeckPieceA", "DeckPortalRA", "DeckPortalLA"].map((p) => `SkiSnowShed${w}${p}`))],
+    ["assets/import/snowshed/DeckA", ["08", "16", "24"].flatMap((w) => ["DeckPieceA", "DeckPortalRA", "DeckPortalLA", "JointBoxA"].map((p) => `SkiSnowShed${w}${p}`))],
 ];
 const sha1 = (p) => crypto.createHash("sha1").update(fs.readFileSync(p)).digest("hex");
 let bad = 0, files = 0, bytes = 0;

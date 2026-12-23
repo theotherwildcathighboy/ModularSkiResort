@@ -1,11 +1,11 @@
 {
   "name": "SkiSnowShed08DeckPortalRA",
-  "written_utc": "2026-12-23T17:46:08Z",
+  "written_utc": "2026-12-23T18:12:29Z",
   "blender": "5.3.1",
   "files": {
     "SkiSnowShed08DeckPortalRA.fbx": {
-      "bytes": 17884,
-      "sha1": "77521ce332374eb9e8ecf70872c29c6f7711f16f"
+      "bytes": 22220,
+      "sha1": "4dc4a82f9c25e400236810f28c3e603c92447b17"
     },
     "settings.json": {
       "bytes": 487,
@@ -22,13 +22,15 @@
   "class": "08",
   "part": "DeckPortalR",
   "tris": [
-    86
+    150
   ],
   "cap": 250,
   "parts_faces": {
     "pier": 20,
     "lintel": 8,
-    "end": 15
+    "end": 15,
+    "sleeve": 26,
+    "cover": 6
   },
   "game_bounds_m": {
     "x": [
@@ -40,7 +42,7 @@
       10.62
     ],
     "z": [
-      -1.0,
+      -1.5,
       -0.0
     ]
   }

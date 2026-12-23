@@ -80,15 +80,17 @@ namespace ResortBatch
             string shipped = File.ReadAllText("tools/shipped-prefabs.json");
             // The 1.1 pack froze 18 shed prefabs (none existed in 1.0): each class's net, section, piece, frame and portals. The LOD
             // import added each class's PieceC Mesh (the section's piece now, PieceB stays shipped): 7 per class. The bridge
-            // deck set (deck piece, two deck portals) joins as a whole at its freeze: nothing else under the prefix.
-            int shedLines = 0, deckLines = 0;
+            // deck set (deck piece, two deck portals) joins as a whole at its freeze, and so do the joint boxes: nothing else under the prefix.
+            int shedLines = 0, deckLines = 0, boxLines = 0;
             for (int i = shipped.IndexOf("\"name\": \"" + SnowShedRules.NamePrefix, StringComparison.Ordinal); i >= 0;
                  i = shipped.IndexOf("\"name\": \"" + SnowShedRules.NamePrefix, i + 1, StringComparison.Ordinal))
             {
                 if (shipped.Substring(i, shipped.IndexOf('\n', i) - i).Contains("Deck")) deckLines++;
+                else if (shipped.Substring(i, shipped.IndexOf('\n', i) - i).Contains("JointBox")) boxLines++;
                 else shedLines++;
             }
             Check(deckLines == 0 || deckLines == 3 * SnowShedRules.Classes.Length, "SH-2", $"the shipped list holds {deckLines} shed deck prefabs, not 0 or 3 per class");
+            Check(boxLines == 0 || boxLines == SnowShedRules.Classes.Length, "SH-2", $"the shipped list holds {boxLines} joint boxes, not 0 or 1 per class");
             Check(shedLines == 7 * SnowShedRules.Classes.Length, "SH-2", $"the shipped list holds {shedLines} SkiSnowShed* prefabs, not 7 per class");
             foreach (ShedClass c in SnowShedRules.Classes)
                 foreach (string n in new[] { c.Net, c.Net + "Section", c.Net + "PieceB Mesh", c.Net + "PieceC Mesh", c.Net + SnowShedRules.FrameSuffix, c.PortalR, c.PortalL })
