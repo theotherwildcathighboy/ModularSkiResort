@@ -1674,8 +1674,8 @@ export const RULE_DIST_M = {
   liftServe: 150,
   /** and at most this above the top station, a height (C# SkiCatalog.FixedGrip.TopMarginM) */
   liftTopMargin: 15,
-  /** an off-road lodge links to a cat track within this (C# LiftServedRule.LinkMeters) */
-  catTrackLink: 25,
+  /** a cat track this near an off-road lodge's middle is in its base area and links to it (C# BaseAreaRules.OutlineM) */
+  catTrackLink: 125,
   /** a patrol building covers trail tops within this (C# SkiCatalog.Patrol.RadiusM) */
   patrol: 1000,
   /** the slope colors' radius around the cursor (C# SkiSlopeOverlaySystem.Tuning.RadiusM) */

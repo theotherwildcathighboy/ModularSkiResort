@@ -1257,14 +1257,14 @@ function run(srcDir) {
     // {TIME}" beside "Last ride", plus a margin. lifts 2750 -> 2790 for the tram row's storm fact ("Stops only in the strongest storms.", 35 over, plus a margin).
     // overview 19300 adds the folded loose-end line and the depth labels that name what they average. 19200 held the loose-end band row (two forms and its two-line tip) and the snow stake's units, plus a margin.
     // overview 19300 -> 19400 for "Closed: waiting for snow" and its two Today notes, and the 24 h snow row's month fact (59 over, plus a margin).
-    // tools 13300: 13200 held the halfpipe earthworks notices (the bed depth, water, a building, another trail, the ground; the Earthworks line)
-    // and the measured value with its limit in the slope, bend and evenness notices; 13300 adds the park wait lines and the morning-check closed line.
+    // tools: 13200 held the halfpipe earthworks notices (the bed depth, water, a building, another trail, the ground; the Earthworks line)
+    // and the measured value with its limit in the slope, bend and evenness notices; 13300 adds the park wait lines and the morning-check closed line. 13400: the other station's name twice in the "faces away" lines.
     // buildings 355 holds the staff line and the split of a lodge that carries the ski area's jobs and a margin.
     // Merged rounds: overview 19400 -> 19500 (the staff line beside the season texts, 27 over) and money 5250 -> 5300 (the off-season tip names the lifts, 24 over).
     // build 3400 holds the trail tool's Snapping check (its name and its one tip, which says what still joins when it is off; the
     // tip is 92 characters), plus a small margin.
     // overview 19500 -> 19600: the row and the two tips of a lodge whose cat track stops short (how far, and of what), 74 over.
-    const HUB_TEXT_BUDGET = { overview: 19600, trails: 10500, lifts: 2790, guests: 5650, buildings: 355, money: 5300, history: 2250, build: 3400, tools: 13300 };
+    const HUB_TEXT_BUDGET = { overview: 19600, trails: 10500, lifts: 2790, guests: 5650, buildings: 355, money: 5300, history: 2250, build: 3400, tools: 13400 };
     const VIEW_FILES = {
       overview: ["OverviewView", "StatusBlock", "ViewTiles", "SyncCard", "MergeCard", "MergedFold", "SnowReport", "TodayCard", "HubHeader", "StartCard", "BusCard"],
       trails: ["RunsView", "RunList", "RunPropControls", "QuickRunsControls", "ConvertCard", "TrailMap", "TreeControls"],
@@ -1356,7 +1356,7 @@ function run(srcDir) {
       ["summitTrail", /public const float SummitRunRadiusM = (\d+)f;/.exec(catalog)],
       ["liftServe", /public const float ServeRadiusM = (\d+)f;/.exec(fixedGrip)],
       ["liftTopMargin", /public const float TopMarginM = (\d+)f;/.exec(fixedGrip)],
-      ["catTrackLink", /public const float LinkMeters = (\d+)f;/.exec(cs("LiftServedRule.cs"))],
+      ["catTrackLink", ((m) => m && /OutlineM = 0\.5f \* LinkM;/.test(cs("BaseAreaRules.cs")) ? [m[0], String(m[1] / 2)] : null)(/public const float LinkM = (\d+)f;/.exec(cs("BaseAreaRules.cs")))],
       ["patrol", /public const float RadiusM = (\d+)f;/.exec(patrolBlock)],
       ["slopeOverlay", /public static class Tuning[\s\S]*?public const float RadiusM = (\d+)f;/.exec(tuning)],
       ["plannerScanSide", /public const float MaxScanSideM = (\d+)f;/.exec(cs("PlanGeometry.cs"))],   // r36: QUICK_STATUS[TooLarge]
@@ -1673,7 +1673,7 @@ function run(srcDir) {
       "problemClickable", "problemDim", "problemMoreButton", "problemMoreOn", "rowTrashArmed", "segButtonNext", "tileOn",
       // r25 hubbuild: state and spacing modifiers of the family and dock buttons
       "famButtonOn", "famButtonEmpty", "rowToggleOn", "rowToggleIdle", "dockChipOn", "dockChipNext", "dockGlyphButtonOn", "dockMoreOn",
-      "mapLabel", "mapLabelDisc", "toolButtonOn", "tileWide",
+      "mapLabel", "mapLabelDisc", "mapLabelBase", "toolButtonOn", "tileWide",
       // r31: the History header button while its view shows (a headerButton modifier)
       "headerButtonOn",
       // r28: the area list's New ski area row (an overlayItem with a top hairline)
@@ -3003,7 +3003,7 @@ function run(srcDir) {
         [fn("panoLeadTrails") ? [...TM.panoLeadTrails(lines4)].sort() : null, pano4], [[2, 4], [2, 4, 3]]);
       eq("T-num.6 source: TrailMap.tsx takes its labels and count from planLabels / planDropped and rings a halo disc on both views",
         [mapSrcNum.includes("planLabels({ trails: trailsS, lifts: map.lifts, spots, numbersOn: !!map.numbersOn, scale: fs, barU: bar ? bar.u : null })"),
-          mapSrcNum.includes("planDropped(map.trails, map.lifts, labels, !!map.numbersOn)"), (mapSrcNum.match(/\{k\.halo && <div style=\{haloStyle\(/g) || []).length],
+          mapSrcNum.includes("planDropped(map.trails, map.lifts, labels, !!map.numbersOn, map.bases ?? [], baseNames.length)"), (mapSrcNum.match(/\{k\.halo && <div style=\{haloStyle\(/g) || []).length],
         [true, true, 2]);
       // DECISIONS 808 item b (r11 batch 3: the Ash Flat panel callout leader ran behind the Maximiliana tickets badge): no drawn callout
       // leader (anchor to the nearest box edge, TrailMap.tsx) meets a badge on the harness Ash Flat panel
@@ -3735,9 +3735,9 @@ function run(srcDir) {
       [seatsTsx.includes("seatBarParts(r.inside, r.seats)"), seatsTsx.includes("HUB_FMT.seatsOf"), /opacity/.test(seatsTsx), bldTsx.includes("hubTriggers.focusBuilding(r.building)")],
       [true, true, false, true]);
     const seatsCs = fs.readFileSync(path.join(csDir, "Systems", "SeatRules.cs"), "utf8");
-    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88; r15 hazfix: 89; T355c: 90; T352f: 91; r23 hub: 92; r25 hubbuild: 93; r29 objectactions: 94; r30 buildings: 95; r65 liftfeed: 96; r70 fixes: 97; r112 picking: 98; r113 drawconfirm: 99; r114 signs: 100; r143 people in line: 101; r152 season hold: 102; r154 lodge season: 103; r206 loose ends: 104; r228 park wait: 105; r229 night hours: 106; r247 cat track mode: 107; r254 open season + r257 lodge jobs + r255 trail tool checks: 108)",
+    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88; r15 hazfix: 89; T355c: 90; T352f: 91; r23 hub: 92; r25 hubbuild: 93; r29 objectactions: 94; r30 buildings: 95; r65 liftfeed: 96; r70 fixes: 97; r112 picking: 98; r113 drawconfirm: 99; r114 signs: 100; r143 people in line: 101; r152 season hold: 102; r154 lodge season: 103; r206 loose ends: 104; r228 park wait: 105; r229 night hours: 106; r247 cat track mode: 107; r254 open season + r257 lodge jobs + r255 trail tool checks: 108; r264 base areas: 109; r268 connect refused: 110)",
       [/MonthFrames = 262144\.0/.test(seatsCs), BIND.HUB_CONTRACT, new RegExp("HubContract = " + BIND.HUB_CONTRACT + ";").test(fs.readFileSync(path.join(csDir, "Systems", "SkiResortHubUISystem.cs"), "utf8"))],
-      [true, 108, true]);
+      [true, 110, true]);
     // 1.1 T351b: the harness scenarios of the lunch break: a roadless linked row, a roadless unlinked row, the break off (header tip), the Today row
     const lunchSc = (n) => sc["Ash Flat (runs, lifts, problems), " + n];
     eq("T-seats.15 harness (T351b): roadless linked and roadless unlinked rows exist in the scenarios; the lunch off scenario turns every row off and has no lunches",
@@ -4065,6 +4065,21 @@ function run(srcDir) {
       [[0, 1, 7], 5, [TM.PICTO.Parking], [TM.PICTO.PaidParking], []]);
     const row = (x, y, facts) => ({ x, y, facts, spaces: 0, members: 1, kind: 0, rank: 0 });
     const many = Array.from({ length: 14 }, (_, i) => row(40 + (i % 7) * 140, 200 + Math.floor(i / 7) * 400, 2));
+    // The base names on the Plan: under the outline first, off boxes, off lines when a spot allows it, left out without a free spot
+    const ring = (x, y, r) => [[x - r, y, x, y - r, x + r, y, x, y + r, x - r, y]];
+    const b1 = { entity: { index: 1, version: 1 }, name: "Main base", lines: ring(500, 500, 80) };
+    const bn = (bases, boxes, lines) => TM.planBaseNames(bases, boxes, lines, 1);
+    const plain = bn([b1], [], [])[0];
+    const under = { x: 380, y: 582, w: 240, h: 60 };
+    const boxed = bn([b1], [under], [])[0], lined = bn([b1], [], [[0, 595, 1000, 595]])[0];
+    eq("T-base.1 planBaseNames: centered under the outline; above it when a name or a line is there; two bases on one spot keep apart",
+      [Math.abs(plain.x + plain.w / 2 - 500) < 0.01, plain.y > 580, boxed.y < 420, lined.y < 420, (([p0, p1]) => p0.y !== p1.y || Math.abs(p0.x - p1.x) >= p0.w)(bn([b1, b1], [], []))],
+      [true, true, true, true, true]);
+    eq("T-base.2 planBaseNames: over a line rather than not at all; none on a full map, without a name or without an outline",
+      [bn([b1], [], [[0, 595, 1000, 595], [0, 405, 1000, 405], [0, 500, 1000, 500], [0, 410, 1000, 410]]).length, bn([b1], [{ x: 0, y: 0, w: 1000, h: 1000 }], []).length,
+        bn([{ ...b1, name: "" }], [], []).length, bn([{ ...b1, lines: [] }], [], []).length], [1, 0, 0, 0]);
+    eq("T-base.3 planDropped: a named base without a spot counts, a nameless one does not",
+      [TM.planDropped([], [], [], true, [b1, b1, { ...b1, name: "" }], 1), TM.planDropped([], [], [], true, [b1], 1), TM.planDropped([], [], [], true)], [1, 0, 0]);
     const pl = TM.planBadges(many, [], []);
     const over = (a, b) => Math.abs(a.x - b.x) * 2 < a.w + b.w && Math.abs(a.y - b.y) * 2 < a.h + b.h;
     eq("T-picto.5 planBadges: at most PICTO_PLAN_ROWS building rows, no two rows overlap, every row inside the map",

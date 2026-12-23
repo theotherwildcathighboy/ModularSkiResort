@@ -62,6 +62,7 @@ $tabH: calc(24rem * var(--fontScale));
   --hubMapLift: rgba(64, 68, 78, 1);       // lift lines and stations
   --hubMapThin: rgba(150, 105, 60, 1);     // a stretch with too little snow (the ground shows)
   --hubMapIcy: rgba(120, 210, 250, 1);     // an icy stretch
+  --hubMapBase: rgba(118, 82, 190, 1);     // a base area's outline and name chip
   --hubMapLabelBg: rgba(255, 255, 255, 0.78);
   --hubMapLabelText: rgba(20, 24, 32, 1);
   --hubMapLabelBgOn: rgba(255, 255, 255, 1);       // a name chip under the pointer
@@ -5676,6 +5677,14 @@ $tabH: calc(24rem * var(--fontScale));
   border-right-color: var(--hubMapLift);
   border-bottom-color: var(--hubMapLift);
   border-left-color: var(--hubMapLift);
+}
+
+.mapLabelBase {
+  color: var(--hubMapBase);
+  border-top-color: var(--hubMapBase);
+  border-right-color: var(--hubMapBase);
+  border-bottom-color: var(--hubMapBase);
+  border-left-color: var(--hubMapBase);
 }
 
 .mapLabel:hover {

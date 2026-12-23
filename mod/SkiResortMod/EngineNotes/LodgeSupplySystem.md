@@ -8,9 +8,30 @@ The A-frame, Chalet and Grand rows are `LodgeRoadRule.RoadOptional`. `LodgeRoadS
 their prefab entities at every Game-mode load (and restores the game's flags for the Editor). So the game no longer asks for a road.
 Per building:
 - Road edge (`Building.m_RoadEdge`): vanilla's consumers, plus mail and crime (below).
-- No road edge, but a cat track within `LiftServedRule.LinkMeters` (25 m) of the lot. The chain of tracks must reach a road lodge, or a Ski Bus
-  Depot with a road edge, in the same ski area. Then power, water, garbage, mail and crime are off, with their icons and efficiency factors.
-- Neither: vanilla's consumers stay, so the game's warnings and the lower efficiency apply.
+- No road edge, but a cat track that arrives (`LodgeSupplyRule.Arrives`). It comes within `LiftServedRule.LinkMeters` (25 m) of the lot, or
+  enters the outline of the lodge's base area (BaseLinkRules.md). The chain of tracks must arrive the same way at a root of its ski area.
+  A root is a road lodge, or a Ski Bus Depot with a road edge. The depot is no base member. It takes the base whose outline holds the middle of
+  its lot. Then power, water, garbage, mail and crime are off, with their icons and efficiency factors.
+- Neither: vanilla's consumers stay, so the lower efficiency applies. One "Lodge not connected" icon stands in for the game's utility
+  icons (next section).
+
+## The "not connected" icon
+An unsupplied off-road lodge shows `SkiLodgeNotConnected` (LiftLineIconAsset, LiftLineIconSystem.md) in place of six vanilla icons: no
+electricity, building bottleneck, water, sewage, dirty water, garbage. In practice vanilla raises water, sewage and later garbage. The
+three prefabs carry `OptionalElectricity`, so the game never warns about their power (see B5 below), at a road neither.
+- Which lodge: `LodgeSupplyRule.ReplacesUtilityIcons`, true only for `Unsupplied`. A lodge at a road is never touched.
+- Order: the dispatch systems run in GameSimulation. SimulationSystem runs in LateUpdate (SystemOrder.cs:74, 1.7.0f1), after MainLoop.
+  Their icon buffers wait for the next frame's IconCommandSystem at ModificationEnd. This system runs in Modification1 of that next
+  frame, so its buffer has the higher index and its Remove wins (IconCommandSystem.cs:106-160). No GameSimulation anchor is needed.
+- When: on a mode change, on a frame after a water or electricity dispatch (`DispatchRan`: interval 128, offsets 62 and 126), and
+  every 64 updates. Garbage raises its icon on a frame of its own, so that icon can show for up to 64 updates.
+- Coming back: vanilla adds an icon only when the warning flips (DispatchElectricitySystem `SetWarning`, DispatchWaterSystem
+  `HandleCooldown`, GarbageAccumulationSystem `AddWarningIfNeeded`). An icon removed while its warning lasts never returns by itself. So
+  when a road arrives, `IconsToRestore` reads the consumers and raises each icon whose warning still stands. The game then removes it
+  at its next dispatch once the service flows, as it always did.
+- On a chain the consumers go, so nothing is raised again.
+- The record that vanilla's icons were taken is our icon on the lodge. The save holds it, so no saved type is needed.
+- When the icon cannot be registered ("!!! LodgeSupply [icon]"), the game's icons stay.
 
 ## The chain (SkiResortAttractivenessSystem)
 The walk lives in the attractiveness recompute because it already holds every input. The inputs are the member runs' outlines, areas and the cat track
@@ -18,7 +39,7 @@ mask (`m_RunOutlines`, `m_RunAreas`, `m_TrackRuns`) and the run link graph (`Lif
 - Roots: live, standing road lodges and depots with a road edge, by their lot rectangle. A road lodge is `LodgeSupplyRule.IsRoadLodge`: a Base or
   road-optional row with a road edge. A switched-off lodge still counts, because it still has its road. The lot rectangle comes from
   `BuildingUtils.CalculateCorners` (Game.Buildings BuildingUtils.cs:72). A Grand lot is 80 x 72 m, so the 25 m is measured from the lot, not the center.
-- `LodgeSupplyRule.Reach`: tracks within 25 m of a root, then along the links over tracks only. A lodge is supplied when a reached track
+- `LodgeSupplyRule.Reach`: tracks that arrive at a root, then along the links over tracks only. A lodge is supplied when a reached track
   of its area is within 25 m of its lot.
 - The walk runs only when its inputs change. The inputs are a signature over the link graph's rebuild count, the track mask, and every root's and off-road
   lodge's lot and area. For everyone else, the answer is a dictionary read (`IsSupplied`).

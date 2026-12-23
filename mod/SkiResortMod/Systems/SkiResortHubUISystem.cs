@@ -43,7 +43,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The contract number (bindings.ts HUB_CONTRACT). Bump both together whenever a binding, trigger, field or meaning
         /// changes (Engine notes: Near HubContract lists what each number appended).</summary>
-        public const int HubContract = 108;   // Engine notes: EngineNotes/SkiResortHubUISystem.md (Near HubContract) lists what each number appended
+        public const int HubContract = 110;   // Engine notes: EngineNotes/SkiResortHubUISystem.md (Near HubContract) lists what each number appended
 
         /// <summary>The `contract` value the UI reads as "C# absent" (bindings.ts CONTRACT_ABSENT). Pushed after the one-shot "!!!"
         /// until the next load: the UI then shows its "not connected" notice instead of launchers that do nothing.</summary>
@@ -201,6 +201,34 @@ namespace SkiResortMod.Systems
             public bool Equals(HubRunReplaced other) => Seq == other.Seq && From == other.From && To == other.To;
             public override bool Equals(object obj) => obj is HubRunReplaced o && Equals(o);
             public override int GetHashCode() => Seq;
+        }
+
+        /// <summary>Why Connect left a cat track's end as it was (TrailSystem.JoinRefusal): the reason's key after GradeMsg.Prefix ("" = none) and
+        /// its {SHORT} in meters.</summary>
+        public struct HubJoinRefused : IJsonWritable, IEquatable<HubJoinRefused>
+        {
+            public Entity Trail;
+            public bool Partly;
+            public string Why;
+            public float ShortM;
+
+            public void Write(IJsonWriter writer)
+            {
+                writer.TypeBegin("SkiResortMod.JoinRefused");
+                writer.PropertyName("trail");
+                UnityWriters.Write(writer, Trail);
+                writer.PropertyName("partly");
+                writer.Write(Partly);
+                writer.PropertyName("why");
+                writer.Write(Why ?? "");
+                writer.PropertyName("shortM");
+                writer.Write(ShortM);
+                writer.TypeEnd();
+            }
+
+            public bool Equals(HubJoinRefused other) => Trail == other.Trail && Partly == other.Partly && (Why ?? "") == (other.Why ?? "") && ShortM == other.ShortM;
+            public override bool Equals(object obj) => obj is HubJoinRefused o && Equals(o);
+            public override int GetHashCode() => Trail.GetHashCode();
         }
 
         public struct HubBusCardState : IJsonWritable, IEquatable<HubBusCardState>
@@ -633,6 +661,7 @@ namespace SkiResortMod.Systems
         private ValueBinding<int> m_DisplayUnitsBinding;   // the resolved unit and slope choices (DisplayUnits.PackUnits). Always observed, a compare per frame
         private ValueBinding<HubRunReplaced> m_RunReplaced;   // not a panel binding (HubPanel moves its focus)
         private int m_RunReplacedSeq;
+        private ValueBinding<HubJoinRefused> m_JoinRefused;   // panel binding (the picked trail's rows), no Demand
         // Custom names of re-emitted runs, set here at UIUpdate. NameSystem.SetCustomName takes an EndFrameBarrier buffer. The
         // Modification phases may not create it (SafeCommandBufferSystem.CreateCommandBuffer throws there, NameSystem.cs:236-239).
         private readonly List<KeyValuePair<Entity, string>> m_PendingNames = new List<KeyValuePair<Entity, string>>(2);
@@ -878,6 +907,7 @@ namespace SkiResortMod.Systems
             AddBinding(m_BusCard = new ValueBinding<HubBusCardState>(Group, "busCard", default));   // not a panel binding
             AddBinding(m_LodgeParking);   // panel binding (the Guests view), no Demand
             AddBinding(m_RunReplaced = new ValueBinding<HubRunReplaced>(Group, "runReplaced", default));
+            AddBinding(m_JoinRefused = new ValueBinding<HubJoinRefused>(Group, "joinRefused", default));
             AddBinding(m_DrawRunBinding = new ValueBinding<HubDrawRun>(Group, "drawRun",
                 new HubDrawRun { Groomed = true, Signs = true, ParkTrailName = "" }));   // the Run tile's option row (.DrawRun.cs)
             AddBinding(m_KeyHintsBinding = new ValueBinding<HubKeyHints>(Group, "keyHints", default));   // panel binding, no Demand (.KeyHints.cs)
@@ -1062,6 +1092,7 @@ namespace SkiResortMod.Systems
                 ResetSkiDay();   // no resident scan known, fresh day pushes
                 m_RunReplacedSeq = 0;
                 m_RunReplaced.Update(default);
+                m_JoinRefused.Update(default);
                 ResetWorldPick();   // no pick, no world hover
                 ResetSignTool();    // no sign kind armed
                 FollowsSuppressedClosed = FollowsSuppressedRule = FollowsSuppressedUser = FollowsSuppressedSoon = 0;
@@ -1184,6 +1215,12 @@ namespace SkiResortMod.Systems
 
                 // Setting → binding (a bool read, the binding pushes only on a change).
                 m_ShowHubButton.Update(Mod.Settings == null || Mod.Settings.ShowHubButton);
+                TrailSystem.TrackJoinRefusal refused = Trails?.JoinRefusal ?? default;
+                m_JoinRefused.Update(refused.Why.IsEmpty ? default : new HubJoinRefused
+                {
+                    Trail = refused.Trail, Partly = refused.Partly, Why = refused.Why.Key,
+                    ShortM = refused.Why.Args != null && refused.Why.Args.Length > 0 ? refused.Why.Args[0].Value : 0f,   // TOO_STEEP's {SHORT}, the only one
+                });
                 m_SlopeOverlayBinding.Update(SkiSlopeOverlaySystem.IsOn);   // the key and the Options page change it too
                 // The run grading: re-resolved only when the option or the city theme changes (DisplayState.Refresh).
                 m_GradeSchemeBinding.Update((int)DisplayState.Refresh(m_CityConfigForScheme, m_PrefabSystem,

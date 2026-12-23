@@ -47,6 +47,8 @@ namespace SkiResortMod.Systems
         public double2 RateOrigin;
         public float RateTexel;
         public GradeCancel Cancel;
+        /// <summary>The ground the grade of an end stretch keeps (null: none). Its corridors are in Obstacles.Runs too.</summary>
+        public GradeHold Hold;
     }
 
     public sealed class GradeSolveResult
@@ -119,6 +121,7 @@ namespace SkiResortMod.Systems
                 pa.InsideMaxM = a;
                 prof = GradeProfile.Solve(path, inp.Ground, pa, GradeRaster.PinTolerance(path, runs, pa), lotPins);
                 raster = GradeRaster.Build(map, inp.Rect, path, prof, pa, inp.Reach, baseHeight, runs, lots);
+                inp.Hold?.Apply(map, raster);
                 if (!crossing)
                     return true;
                 if (bandsBefore == null)

@@ -1,4 +1,4 @@
-// Mouse tooltip for the two refusal systems. While a preview holds a refusal, one error line says why: PowerJoinRefusalSystem (a vanilla
+// Mouse tooltip for refusals no vanilla tooltip explains. While a preview holds a refusal, one error line says why: PowerJoinRefusalSystem (a vanilla
 // HV line joining a lift, SkiResort.PowerJoin.REFUSED) and StationFacingRefusalSystem (a station snapped onto a lift line end facing away
 // from it, SkiResort.StationFacing.REFUSED). The vanilla tooltips show no text for our Error. It carries no ErrorType icon. The pattern is
 // the same as TrailTooltipSystem.

@@ -99,6 +99,12 @@ namespace TrailBatch
             Check(!TrailEditRules.SnapStart(new float2(30f, 5f), tops, null, -1).Snapped, W, "a trail never starts at a bottom station");
             Check(TrailEditRules.Held(bottoms[0], true, tops, bottoms, null, -1, null, true).Snapped && !TrailEditRules.Held(bottoms[0], true, tops, bottoms, null, -1).Snapped,
                   W, "a cat track's start is held at a bottom station, a trail's is not");
+            var at = new TrailEndTargets { LiftTops = tops, LiftBottoms = bottoms };
+            const byte Cat = TrailRules.TrailCatTrack, Trail = TrailRules.TrailGroomed;
+            Check(TrailEndRules.Snap(true, nearBottom, 20f, -1, Cat, at).Kind == SnapKind.LiftBottom && TrailEndRules.Snap(false, nearTop, 20f, -1, Cat, at).Kind == SnapKind.LiftTop &&
+                  TrailEndRules.Snap(true, nearBottom, 20f, -1, Trail, at).Kind == SnapKind.LiftTop && TrailEndRules.Snap(false, nearTop, 20f, -1, Trail, at).Kind == SnapKind.LiftBottom,
+                  W, "the shared end rule gives the same snaps by kind");
+            Check(TrailEndRules.OnHost(true, bottoms[0], -1, Cat, at) && !TrailEndRules.OnHost(true, bottoms[0], -1, Trail, at), W, "and the same held ends");
         }
 
         private static void CatTrackGuns()
@@ -126,9 +132,10 @@ namespace TrailBatch
             string[] files = { "TrailStrokeToolSystem.cs", "TrailStrokeToolSystem.Pending.cs", "TrailStrokeToolSystem.Area.cs", "TrailStrokeToolSystem.Grade.cs" };
             Check(files.All(f => !CtSrc(f).Contains("RequestDelete")), W, "the trail tool and the bowl brush never request a delete");
             string tool = CtSrc("TrailStrokeToolSystem.cs"), pend = CtSrc("TrailStrokeToolSystem.Pending.cs");
-            Check(tool.Split(new[] { "TrailEditRules.SnapStart(" }, StringSplitOptions.None).Length == 2 &&
-                  tool.Split(new[] { "TrailEditRules.SnapEnd(" }, StringSplitOptions.None).Length == 2 && !pend.Contains("TrailEditRules.SnapStart("), W,
+            Check(tool.Split(new[] { "TrailEndRules.Snap(" }, StringSplitOptions.None).Length == 2 && !pend.Contains("TrailEndRules.Snap("), W,
                   "one place snaps a start or an end (SnapFor, behind the Snapping check)");
+            Check(!new[] { tool, pend }.Any(s => s.Contains("TrailEditRules.SnapStart(") || s.Contains("TrailEditRules.SnapEnd(") || s.Contains("TrailEditRules.Held(")), W,
+                  "the tool asks the shared end rule (TrailEndRules) which station takes which end");
             Check(pend.Contains("m_PendingJoins = Snapping ? m_Trails.JoinsOnto(") && pend.Contains("m_PendingJoinsSnap == Snapping"), W,
                   "no loose end joins on Create with Snapping off, and the cached joins follow the check");
             Check(pend.Contains("m_Trails.CatTrackFlags = NewFlags;") && CtSrc("TrailSystem.TrackEarth.cs").Contains("Flags = CatTrackFlags"), W,

@@ -16,8 +16,7 @@ Verified against `PrefabUISystem.GetTitleAndDescription` (PrefabUISystem.cs:1498
   csproj's `SkiUiBuild` target).
 - Glyphs: a `SkiResort.Hub.*` value may use printable ASCII plus the allowlist `SAFE_GLYPHS` in `check-bundle.js` (`← → ↑ ↓ … · – × ° ² ≈`
   and NBSP, with no em dash). The list is the set that renders in every in-game font chain. Keys outside `SkiResort.Hub.*`
-  (`SkiResort.LiftTooltip.*`, `SkiResort.Tooltip.*`) are not glyph-checked. `ALIGN_STRAIGHT`'s em dash renders correctly in game, so
-  `ALIGN_FACING_AWAY` reuses it.
+  (`SkiResort.LiftTooltip.*`, `SkiResort.Tooltip.*`) are not glyph-checked.
 - Tooltips (`*TIP*`) are at most 25 words (`tools/test-hub-rules.js` T18.4). Exemption: `MONEY_TIP[Lifts]` and `MONEY_TIP[LiftsTypes]` carry
   live figures ({BASE} / {PERKM}, {FULL}, {REDUCED}) and the billing rule. Each has a cap at its current length (42 and 44 words, `wc -w`).
   `tests/ResortBatch` CatalogGuardTests CG-T8 (g) fails if either grows.

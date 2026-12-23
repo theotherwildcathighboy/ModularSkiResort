@@ -4018,7 +4018,7 @@ namespace SkiResortMod.Systems
                         subject = m_PLoose[p.Item].Trail;
                         subjectTop = m_PLoose[p.Item].Host;
                     }
-                    // LodgeNoRoad: the lodge's cat track stops short. Detail = the gap in meters, the top = what it stops short of (Null: a linked track)
+                    // LodgeNoRoad: the lodge's cat track stops short. Detail = the meters it lacks, the top = what it stops short of (Null: a linked track)
                     int detail = p.Detail;
                     if (p.Code == HubProblemCode.LodgeNoRoad && work.LodgesNoRoad > 0)
                         detail = m_Attractiveness.SupplyGapOf(subject, out subjectTop);
@@ -4095,9 +4095,12 @@ namespace SkiResortMod.Systems
             m_LodgeInfo.Clear();
         }
 
+        private SkiBaseAreaSystem m_BaseAreas;
+        private readonly List<bool> m_TopInBase = new List<bool>(8);   // per lift of m_AreaServeLifts
+
         /// <summary>The "if fixed" A of the LodgesAllOff row = the model's A with EVERY lodge the sign lists switched on. It is the ladder
         /// (SkiResortScore.LodgeBase) over their tiers in the Result's season. Each lodge counts as summit-served when a complete, powered
-        /// lift top of this ski area is within Ladder.SummitServedRadiusM (LiftServedRule.SummitServed over this area's serve lifts). The
+        /// lift top of this ski area is within Ladder.SummitServedRadiusM or in its base area (LiftServedRule.SummitServed over this area's serve lifts). The
         /// call goes through HubRules.AttractionWithLodgeApplied. Computed only for an area whose lodges are all switched off (the only row
         /// that shows it). -1 otherwise. Reads each lodge's Transform (the rebuild's existing sync point, at most a handful per area).</summary>
         private int IfLodgesOnApplied(int s, Entity sign, in SkiResortScore.Result r)
@@ -4126,7 +4129,9 @@ namespace SkiResortMod.Systems
                 bool served = false;
                 if (def.MuSummit > def.Mu && EntityManager.TryGetComponent(lodge, out Game.Objects.Transform t))
                 {
-                    served = LiftServedRule.SummitServed(t.m_Position.xz, m_AreaServeLifts, SkiCatalog.Ladder.SummitServedRadiusM);
+                    m_BaseAreas ??= World.GetExistingSystemManaged<SkiBaseAreaSystem>();
+                    m_BaseAreas?.TopsInBaseOf(lodge, m_AreaServeLifts, m_TopInBase);
+                    served = LiftServedRule.SummitServed(t.m_Position.xz, m_AreaServeLifts, SkiCatalog.Ladder.SummitServedRadiusM, m_BaseAreas != null ? m_TopInBase : null);
                     for (int run = 0; !served && run < m_RunOutlines.Count && run < m_RunAreas.Count && run < m_ServedRoot.Count; run++)
                         served = m_RunAreas[run] == s && m_ServedRoot[run] >= 0 &&
                                  LiftServedRule.OutlineWithin(t.m_Position.xz, m_RunOutlines[run], SkiCatalog.Ladder.SummitRunRadiusM);

@@ -12,10 +12,11 @@ The rows, by `StationAlign.Classify` (see the READOUT CLASS notes in the Station
 - Numbers: ALIGN_OFFSET (FloatTooltip, unit "length", signed: + left / - right of the partner's axis seen from the partner,
   StationAlign SIGN CONVENTION), ALIGN_ANGLE (unit "angle", signed), ALIGN_DISTANCE (length), ALIGN_RISE (length, signed).
 - Straight: ALIGN_STRAIGHT (StringTooltip, Success) + ALIGN_DISTANCE + ALIGN_RISE.
-- FacingAway: ALIGN_OFFSET + ALIGN_FACING_AWAY (StringTooltip, Warning, in place of the angle: |yaw| > 90 degrees would read
+- FacingAway: ALIGN_OFFSET + ALIGN_AWAY[ThisBase] or [ThisTop] (StringTooltip, Warning, in place of the angle: |yaw| > 90 degrees would read
   "-180 deg", the same 180 as the green "Straight - 180 deg") + ALIGN_DISTANCE + ALIGN_RISE.
-- PartnerFacingAway: ALIGN_OFFSET + ALIGN_PARTNER_AWAY (Warning: the subject sits behind the OTHER station's stub, and turning the
-  subject cannot fix it) + ALIGN_DISTANCE + ALIGN_RISE.
+- PartnerFacingAway: ALIGN_OFFSET + ALIGN_AWAY[OtherBase] or [OtherTop] (Warning: the subject sits behind the OTHER station's stub, and turning the
+  subject cannot fix it) + ALIGN_DISTANCE + ALIGN_RISE. When both stations face away (`StationAlign.BothFaceAway`), the [This...] row
+  shows too.
 
 ### Where the rows go
 
@@ -60,7 +61,7 @@ ALIGN_NO_PARTNER goes on the MOUSE (StringTooltip, Warning). Its {DIST} is `SkiS
 unit (`DisplayText.Length`, set at show time by `NoPartnerText`, r34). It shows in two cases:
 
 - The subject is a TOP station.
-- A free station of the other kind exists but is behind / too far.
+- A free station of the other kind exists but is too far. One that faces away is a partner.
 
 In the guided base-first order, a base has nothing to align with yet. The same WHERE rule applies.
 

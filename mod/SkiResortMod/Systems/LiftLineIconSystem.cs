@@ -117,14 +117,14 @@ namespace SkiResortMod.Systems
         protected override void OnGamePreload(Purpose purpose, GameMode mode)
         {
             base.OnGamePreload(purpose, mode);
-            if (m_RegisterFailed || LiftLineIconAsset.Find(m_PrefabSystem) != Entity.Null)
+            if (m_RegisterFailed || LiftLineIconAsset.Find(m_PrefabSystem, LiftLineIconAsset.LiftLineNeeded) != Entity.Null)
                 return;
             try
             {
                 Entity reference = m_ElectricityConfigQuery.IsEmptyIgnoreFilter
                     ? Entity.Null
                     : m_ElectricityConfigQuery.GetSingleton<ElectricityParameterData>().m_HighVoltageNotConnectedPrefab;
-                bool ok = LiftLineIconAsset.Register(m_PrefabSystem, EntityManager, reference, out m_RegisterReport);
+                bool ok = LiftLineIconAsset.Register(m_PrefabSystem, EntityManager, reference, LiftLineIconAsset.LiftLineNeeded, out m_RegisterReport);
                 m_RegisterFailed = !ok;
                 if (ok)
                     Mod.Log.Info($"LiftIcon [prefab]: {m_RegisterReport}");
@@ -146,7 +146,7 @@ namespace SkiResortMod.Systems
             m_Frame = m_LogLines = 0;
             m_TriggerPasses = m_Polls = m_HvRemovesQueued = m_HvFoundByPoll = m_Shown = m_Cleared = 0;
             m_LastNeed.Clear();
-            m_IconPrefab = LiftLineIconAsset.Find(m_PrefabSystem);
+            m_IconPrefab = LiftLineIconAsset.Find(m_PrefabSystem, LiftLineIconAsset.LiftLineNeeded);
             m_HvIcon = m_ElectricityConfigQuery.IsEmptyIgnoreFilter
                 ? Entity.Null
                 : m_ElectricityConfigQuery.GetSingleton<ElectricityParameterData>().m_HighVoltageNotConnectedPrefab;

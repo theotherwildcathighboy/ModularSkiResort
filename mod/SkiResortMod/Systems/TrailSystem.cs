@@ -96,6 +96,8 @@ namespace SkiResortMod.Systems
             public int Charged;
             /// <summary>Changed holds trails whose ends joined the created trail (TrailSystem.Joins.cs), not the trail a piece was cut from.</summary>
             public bool Joins;
+            /// <summary>The ground a cat track's Connect wrote (TrailSystem.TrackEarth.cs): the undo takes it back too.</summary>
+            public readonly List<GroundPatch> Ground = new List<GroundPatch>();
         }
 
         private enum Op : byte { Create, Delete, Undo, Rename, Edit, Split, Join, Cut, Features, Bowl, BowlMask, Planned, Park, JoinEnds, CatTracks }
@@ -564,6 +566,13 @@ namespace SkiResortMod.Systems
                 m_Undo.Add(step);   // keep it: the player may undo once the money is there
                 Notice("REFUSE_UNDO_MONEY", -back);
                 Mod.Log.Info($"{Tag} [undo] refused: undoing the {step.What} charges back {-back}, the city has {money} ({source})");
+                return;
+            }
+            if (!TakeGroundBack(step, source))
+            {
+                if (back < 0)
+                    AddMoney(-back);
+                m_Undo.Add(step);   // keep it: the trail and its ground come back together or not at all
                 return;
             }
             if (back > 0)

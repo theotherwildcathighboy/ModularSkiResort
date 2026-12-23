@@ -293,11 +293,11 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>A lodge at <paramref name="lodgeXz"/> is summit-served when any lift of <paramref name="lifts"/> Serves (complete,
-        /// powered, chords &gt; 0, TopY finite) and its TopXZ lies within <paramref name="radiusM"/> (inclusive) of the lodge. The caller
-        /// passes the lifts of the lodge's ski area (SkiCatalog.Ladder.SummitServedRadiusM = 300). The result is false for a non-finite
+        /// powered, chords &gt; 0, TopY finite) and its TopXZ lies within <paramref name="radiusM"/> (inclusive) of the lodge, or its top
+        /// station stands in the lodge's base area (<paramref name="topInBase"/>, as lifts; null = no base known). The caller passes the lifts of the lodge's ski area (SkiCatalog.Ladder.SummitServedRadiusM = 300). The result is false for a non-finite
         /// lodge position, an empty or null list, a NaN TopXZ (top not in the build), or a radius that is not &gt;= 0.
         /// Allocation-free.</summary>
-        public static bool SummitServed(float2 lodgeXz, List<Lift> lifts, float radiusM)
+        public static bool SummitServed(float2 lodgeXz, List<Lift> lifts, float radiusM, List<bool> topInBase = null)
         {
             if (lifts == null || !math.all(math.isfinite(lodgeXz)) || !(radiusM >= 0f))
                 return false;
@@ -307,7 +307,7 @@ namespace SkiResortMod.Systems
                 Lift lift = lifts[l];
                 if (!lift.Serves || !math.all(math.isfinite(lift.TopXZ)))
                     continue;
-                if (math.lengthsq(lodgeXz - lift.TopXZ) <= r2)
+                if (math.lengthsq(lodgeXz - lift.TopXZ) <= r2 || (topInBase != null && l < topInBase.Count && topInBase[l]))
                     return true;
             }
             return false;
@@ -1694,7 +1694,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>ClosedForLift with the tram's summer intake: a Shuttle runs off-season only while it can take riders, that is while a
-        /// lodge stands within SkiLiftSpreadRules.TramReachM of its base (<paramref name="sightseeingIntake"/>: the sightseers come from
+        /// summer lodge stands (SkiLiftSpreadRules.SummerLodge, <paramref name="sightseeingIntake"/>: the sightseers come from
         /// there; the off-season keeps that lodge open, OffSeasonRules.CloseActionOf). A tram with no such lodge would turn empty all
         /// summer: it holds like a chairlift (and bills the held share). Loop types ignore the intake.</summary>
         public static bool ClosedForLift(bool areaClosed, LiftTypeDef type, bool sightseeingIntake)

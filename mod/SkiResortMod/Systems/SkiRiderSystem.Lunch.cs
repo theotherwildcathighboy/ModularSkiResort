@@ -233,7 +233,10 @@ namespace SkiResortMod.Systems
 
         // ================================================================ links
 
-        /// <summary>Rebuilds the station -> linked lodges map when the lifts or the lodge list changed, or every LunchLinkRebuildFrames.</summary>
+        private SkiBaseAreaSystem m_LunchBases;
+        private int m_LinkBaseRev;
+
+        /// <summary>Rebuilds the station -> linked lodges map when the lifts, the lodge list or the base areas changed, or every LunchLinkRebuildFrames.</summary>
         private void RefreshLunchLinks(uint now)
         {
             if (m_LunchShare == null)
@@ -242,13 +245,15 @@ namespace SkiResortMod.Systems
                 m_LunchAttract = World.GetExistingSystemManaged<SkiResortAttractivenessSystem>();
             if (m_LunchShare == null || m_LunchAttract == null)
                 return;
-            int lodgeRev = m_LunchShare.LunchLodgeRevision, liftRev = LiftsRevision;
+            m_LunchBases ??= World.GetExistingSystemManaged<SkiBaseAreaSystem>();
+            int lodgeRev = m_LunchShare.LunchLodgeRevision, liftRev = LiftsRevision, baseRev = m_LunchBases != null ? m_LunchBases.Revision : 0;
             int age = (int)(now - m_LinkBuiltAt);
-            if (m_LinksBuilt && lodgeRev == m_LinkLodgeRev && liftRev == m_LinkLiftsRev && age >= 0 && age < (int)LunchLinkRebuildFrames)
+            if (m_LinksBuilt && lodgeRev == m_LinkLodgeRev && liftRev == m_LinkLiftsRev && baseRev == m_LinkBaseRev && age >= 0 && age < (int)LunchLinkRebuildFrames)
                 return;
             m_LinksBuilt = true;
             m_LinkLodgeRev = lodgeRev;
             m_LinkLiftsRev = liftRev;
+            m_LinkBaseRev = baseRev;
             m_LinkBuiltAt = now;
             m_LunchLinks.Clear();
             m_LinkedLodges.Clear();
@@ -286,7 +291,7 @@ namespace SkiResortMod.Systems
                                 m_LunchAttract.TryGetTopLevelLink(lodge, out Entity sign) && sign != Entity.Null && SetArea(sign, out area);
                 if (m_LinkEligible[i] && !eligible)
                     unknown++;
-                m_LinkLodgeIn.Add(new LunchLodgeIn(pos, area, eligible, lodge.Index));
+                m_LinkLodgeIn.Add(new LunchLodgeIn(pos, area, eligible, lodge.Index, m_LunchBases != null ? m_LunchBases.BaseOf(lodge) : 0));
             }
             foreach (LunchStationIn st in m_LinkStationIn)
                 if (st.Area < 0)
@@ -342,7 +347,7 @@ namespace SkiResortMod.Systems
             if (!Live(station) || !m_LinkStationSet.Add(station) || !EntityManager.TryGetComponent(station, out Transform t))
                 return;
             m_LinkStations.Add(station);
-            m_LinkStationIn.Add(new LunchStationIn(t.m_Position, m_StationArea.TryGetValue(station, out int area) ? area : -1));
+            m_LinkStationIn.Add(new LunchStationIn(t.m_Position, m_StationArea.TryGetValue(station, out int area) ? area : -1, m_LunchBases != null ? m_LunchBases.BaseOf(station) : 0));
         }
 
         // ================================================================ the decision

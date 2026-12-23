@@ -128,7 +128,7 @@ export const HUB_LOC = {
   problemLodgesAllOff: ["SkiResort.Hub.PROBLEM[LodgesAllOff]", "All lodges deactivated"],
   problemNoRuns: ["SkiResort.Hub.PROBLEM[NoRuns]", "No trails yet"],
   problemSignNoRoad: ["SkiResort.Hub.PROBLEM[SignNoRoad]", "Welcome Sign: road required"],
-  problemLodgeNoRoad: ["SkiResort.Hub.PROBLEM[LodgeNoRoad]", "Lodge or school: road required"],
+  problemLodgeNoRoad: ["SkiResort.Hub.PROBLEM[LodgeNoRoad]", "Lodge or school not connected"],
   problemSkiDaysCannotReach: ["SkiResort.Hub.PROBLEM[SkiDaysCannotReach]", "Ski-day cars not arriving"],
   problemDepotNoHillLodge: ["SkiResort.Hub.PROBLEM[DepotNoHillLodge]", "Bus depot: no hill lodge"],
   problemDepotNoRoad: ["SkiResort.Hub.PROBLEM[DepotNoRoad]", "Bus depot: road required"],
@@ -673,7 +673,7 @@ export const HUB_LOC = {
   buildShortPatrol: ["SkiResort.Hub.BUILD_SHORT[Patrol]", "Covers the steep trails nearby."],
   buildTipDepot: ["SkiResort.Hub.BUILD_TIP_DEPOT", "1,500 per month + 300 per km (straight line) to the nearest hill lodge. No skier room, no score."],
   buildTipSchool: ["SkiResort.Hub.BUILD_TIP_SCHOOL", "+12 score while a <icon:green> trail or cat track is <icon:openpatchy>. Residents ski 20% more often."],
-  /* the A-frame, Chalet and Grand tiles (buildItems.ts ROAD_OPTIONAL_LODGES): LodgeSupplyRule, LiftServedRule.LinkMeters */
+  /* the A-frame, Chalet and Grand tiles (buildItems.ts ROAD_OPTIONAL_LODGES): LodgeSupplyRule, BaseAreaRules.OutlineM */
   buildTipOnce: ["SkiResort.Hub.BUILD_TIP_ONCE", "One-time"],
   buildTipMonth: ["SkiResort.Hub.BUILD_TIP_MONTH", "Per month"],
   buildMonthNone: ["SkiResort.Hub.BUILD_MONTH_NONE", "Nothing"],
@@ -903,6 +903,25 @@ export const HUB_LOC = {
   trailEdit: ["SkiResort.Hub.TRAIL_EDIT", "Edit"],
   trailJoinEnd: ["SkiResort.Hub.TRAIL_JOIN_END", "Connect"],
   trailJoinEndTip: ["SkiResort.Hub.TRAIL_JOIN_END_TIP", "Free."],
+  joinRefused: ["SkiResort.CatTrack.JOIN_REFUSED", "The cat track was not connected."],
+  joinPartly: ["SkiResort.CatTrack.JOIN_PARTLY", "One end of the cat track was connected, the other was not."],
+  joinWhyGuardTooLarge: ["SkiResort.CatTrack.GUARD_TOO_LARGE", "This track covers too much ground to grade. Use a shorter track."],
+  joinWhyGuardRunShape: ["SkiResort.CatTrack.GUARD_RUN_SHAPE", "The track's edges touch. Spread the switchback legs apart or make the track narrower."],
+  joinWhyGuardCrossingSteep: ["SkiResort.CatTrack.GUARD_CROSSING_STEEP", "The track crosses a trail where the ground is too steep for it. Cross somewhere more level."],
+  joinWhyGuardCrossedRunBand: ["SkiResort.CatTrack.GUARD_CROSSED_RUN_BAND", "This crossing would change how hard the crossed trail is rated. Cross it somewhere else."],
+  joinWhyGuardLot: ["SkiResort.CatTrack.GUARD_LOT", "The ground beside a building or station stays, which makes the track too steep there. Move it farther away or make it longer."],
+  joinWhyGuardLotBank: ["SkiResort.CatTrack.GUARD_LOT_BANK", "The track would leave a cliff beside a building or station. Move it farther away."],
+  joinWhyGuardLiftLine: ["SkiResort.CatTrack.GUARD_LIFT_LINE", "The track would fill the ground too close under a lift's rope. Cross where the rope is higher."],
+  joinWhyGuardLiftTower: ["SkiResort.CatTrack.GUARD_LIFT_TOWER", "The track would move the ground at the foot of a lift tower. Move it clear."],
+  joinWhyGuardWater: ["SkiResort.CatTrack.GUARD_WATER", "The track would be graded into water. Move it clear."],
+  joinWhyGuardOffMap: ["SkiResort.CatTrack.GUARD_OFF_MAP", "The track leaves the map. Keep it inside the map."],
+  joinWhyNoGrading: ["SkiResort.CatTrack.NO_GRADING", "Grading is not available on this map."],
+  joinWhyTooSteepSpot: ["SkiResort.CatTrack.TOO_STEEP_SPOT", "Too steep at one spot. Move the track to more level ground there."],
+  joinWhyTerrainUnread: ["SkiResort.CatTrack.TERRAIN_UNREAD", "The terrain could not be read. Try again."],
+  joinWhyJoinHighway: ["SkiResort.CatTrack.JOIN_HIGHWAY", "The way there crosses a highway or a major road."],
+  joinWhyJoinShape: ["SkiResort.CatTrack.JOIN_SHAPE", "The track cannot take the longer shape."],
+  joinWhyWriteFailed: ["SkiResort.CatTrack.WRITE_FAILED", "The terrain could not be changed, so nothing was graded. Try again."],
+  trailJoinEndTrackTip: ["SkiResort.Hub.TRAIL_JOIN_END_TIP[CatTrack]", "Free. The end of the track is graded again to meet it."],
   trailDelete: ["SkiResort.Hub.TRAIL_DELETE", "Delete this trail"],
   trailDeleteTip: ["SkiResort.Hub.TRAIL_DELETE_TIP", "Everything it paid is refunded."],
   trailDeleteConfirm: ["SkiResort.Hub.TRAIL_DELETE_CONFIRM", "Click again to delete this trail."],
@@ -1198,6 +1217,7 @@ export const HUB_FMT = {
   problemLiftLongLine: ["SkiResort.Hub.PROBLEM[LiftLongLine]", "{NAME}: {N} in line"],
   problemTrailLooseEndTop: ["SkiResort.Hub.PROBLEM[TrailLooseEndTop]", "{NAME}: top ends short of {HOST}"],
   problemTrailLooseEndBottom: ["SkiResort.Hub.PROBLEM[TrailLooseEndBottom]", "{NAME}: bottom ends short of {HOST}"],
+  joinWhyTooSteep: ["SkiResort.CatTrack.TOO_STEEP", "Too steep: the track needs about {SHORT} more length. Add a switchback."],
   trailJoinEndTop: ["SkiResort.Hub.TRAIL_JOIN_END[Top]", "Top ends short of {NAME}."],
   trailJoinEndBottom: ["SkiResort.Hub.TRAIL_JOIN_END[Bottom]", "Bottom ends short of {NAME}."],
   problemMixedLiftTypes: ["SkiResort.Hub.PROBLEM[MixedLiftTypes]", "{NAME} mixes lift types"],
@@ -1221,13 +1241,13 @@ export const HUB_FMT = {
      player's name for it, else its LODGE_BUILDING word or LODGE_BUILDING_NUMBERED. {N} = the other lodges without parking */
   problemNoParkingAt: ["SkiResort.Hub.PROBLEM[NoParkingAt]", "No parking: {NAME}"],
   /* the road row, named the same way (its building from the buildings$ rows, a ski school too) */
-  problemLodgeNoRoadAt: ["SkiResort.Hub.PROBLEM[LodgeNoRoadAt]", "Road required: {NAME}"],
-  problemLodgeNoRoadAtMore: ["SkiResort.Hub.PROBLEM[LodgeNoRoadAtMore]", "Road required: {NAME} and {N} more"],
+  problemLodgeNoRoadAt: ["SkiResort.Hub.PROBLEM[LodgeNoRoadAt]", "Not connected: {NAME}"],
+  problemLodgeNoRoadAtMore: ["SkiResort.Hub.PROBLEM[LodgeNoRoadAtMore]", "Not connected: {NAME} and {N} more"],
   /* the road row of a lodge whose cat track stops short (C# detail = the gap in meters, subjectTop = what it stops short of).
-     {GAP} = the gap, {HOST} = the road lodge or depot, {DIST} = RULE_DIST_M.catTrackLink */
+     {GAP} = the meters the track lacks to link, {HOST} = the road lodge or depot */
   problemLodgeTrackShort: ["SkiResort.Hub.PROBLEM[LodgeTrackShort]", "{NAME}: cat track stops short"],
-  problemTipLodgeTrackShortHost: ["SkiResort.Hub.PROBLEM_TIP[LodgeTrackShortHost]", "Its cat track ends {GAP} from {HOST}. Bring it within {DIST}."],
-  problemTipLodgeTrackShort: ["SkiResort.Hub.PROBLEM_TIP[LodgeTrackShort]", "A linked cat track is {GAP} away. Bring it within {DIST}."],
+  problemTipLodgeTrackShortHost: ["SkiResort.Hub.PROBLEM_TIP[LodgeTrackShortHost]", "Its cat track is {GAP} too short to reach {HOST}."],
+  problemTipLodgeTrackShort: ["SkiResort.Hub.PROBLEM_TIP[LodgeTrackShort]", "A linked cat track is {GAP} too far away."],
   problemNoParkingAtMore: ["SkiResort.Hub.PROBLEM[NoParkingAtMore]", "No parking: {NAME} and {N} more"],
   problemSummitLodgeNotLiftServed: ["SkiResort.Hub.PROBLEM[SummitLodgeNotLiftServed]", "Summit lodges unreached: {N}"],
   problemRunsUnserved: ["SkiResort.Hub.PROBLEM[RunsUnserved]", "Trails without a lift: {N}"],
@@ -2278,3 +2298,23 @@ export const EU_TEXT_ENTRIES: readonly LocEntry[] = [
 
 /** EU_TEXT_ENTRIES by key. */
 export const EU_TEXT: Readonly<Record<string, string>> = EU_TEXT_ENTRIES.reduce<Record<string, string>>((m, e) => { m[e[0]] = e[1]; return m; }, {});
+
+/** JoinRefused.why -> its line. TOO_STEEP carries a length: HUB_FMT.joinWhyTooSteep. */
+export const JOIN_WHY: Readonly<Record<string, LocEntry>> = {
+  GUARD_TOO_LARGE: HUB_LOC.joinWhyGuardTooLarge,
+  GUARD_RUN_SHAPE: HUB_LOC.joinWhyGuardRunShape,
+  GUARD_CROSSING_STEEP: HUB_LOC.joinWhyGuardCrossingSteep,
+  GUARD_CROSSED_RUN_BAND: HUB_LOC.joinWhyGuardCrossedRunBand,
+  GUARD_LOT: HUB_LOC.joinWhyGuardLot,
+  GUARD_LOT_BANK: HUB_LOC.joinWhyGuardLotBank,
+  GUARD_LIFT_LINE: HUB_LOC.joinWhyGuardLiftLine,
+  GUARD_LIFT_TOWER: HUB_LOC.joinWhyGuardLiftTower,
+  GUARD_WATER: HUB_LOC.joinWhyGuardWater,
+  GUARD_OFF_MAP: HUB_LOC.joinWhyGuardOffMap,
+  NO_GRADING: HUB_LOC.joinWhyNoGrading,
+  TOO_STEEP_SPOT: HUB_LOC.joinWhyTooSteepSpot,
+  TERRAIN_UNREAD: HUB_LOC.joinWhyTerrainUnread,
+  JOIN_HIGHWAY: HUB_LOC.joinWhyJoinHighway,
+  JOIN_SHAPE: HUB_LOC.joinWhyJoinShape,
+  WRITE_FAILED: HUB_LOC.joinWhyWriteFailed,
+};

@@ -41,6 +41,7 @@
     <Compile Include="..\..\mod\SkiResortMod\Systems\CoverageRules.cs" Link="CoverageRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\TrailEditRules.cs" Link="TrailEditRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\TrailJoinRules.cs" Link="TrailJoinRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\TrailEndRules.cs" Link="TrailEndRules.cs" />
     <!-- T3 look (TrailLook.cs): the ribbon, the props along the walls (with the area walk's table and mast aim) and the groomer's spine path -->
     <Compile Include="TrailLook.cs" />
     <!-- 1.1 T354e: the debris look of a slide (TB-R12) -->
@@ -77,9 +78,17 @@
     <Compile Include="..\..\mod\SkiResortMod\Systems\AvalancheSlabRules.cs" Link="AvalancheSlabRules.cs" />
     <!-- T6 (TrailMap.cs): the hub's trail map and the run rows' snow marks -->
     <Compile Include="TrailMap.cs" />
+    <!-- BaseAreas.cs: the base areas of two real cities -->
+    <Compile Include="BaseAreas.cs" />
+    <!-- BaseLinks.cs: what those base areas link, with the rules that ask -->
+    <Compile Include="BaseLinks.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\BaseLinkRules.cs" Link="BaseLinkRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\LodgeSupplyRule.cs" Link="LodgeSupplyRule.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiLunchRules.cs" Link="SkiLunchRules.cs" />
     <!-- T328 (Relief.cs): the map relief texture, per pixel, and the harness picture -->
     <Compile Include="Relief.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\TrailMapRules.cs" Link="TrailMapRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\BaseAreaRules.cs" Link="BaseAreaRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\TrailRibbonRules.cs" Link="TrailRibbonRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\TrailLightRules.cs" Link="TrailLightRules.cs" />
     <!-- r109 P6: the skiers stand on the ribbon (SR-1..SR-4, SkierRibbon.cs); SkiCarrierRules for the gear pose (SC-12R / SC-16R) -->
@@ -153,6 +162,7 @@
     <Compile Include="..\..\mod\SkiResortMod\Systems\CatTrackModeRules.cs" Link="CatTrackModeRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\CatTrackGrade.cs" Link="CatTrackGrade.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\CatTrackGradeSolve.cs" Link="CatTrackGradeSolve.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\CatTrackGradeHold.cs" Link="CatTrackGradeHold.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiRunAutoPlanner.Snapshot.cs" Link="SkiRunAutoPlanner.Snapshot.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiTrailFeature.cs" Link="SkiTrailFeature.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\PlannerTrailRules.cs" Link="PlannerTrailRules.cs" />

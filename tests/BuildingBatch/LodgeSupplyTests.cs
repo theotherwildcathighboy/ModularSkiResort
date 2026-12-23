@@ -3,9 +3,9 @@
 // - LS4-LS9: the chain walk over real RunLinks
 // - LS10: the hold
 // - LS11-LS13: the switch's decisions and the per-building road test
-// - LS14: an off-grid lodge loses its power consumer (else its windows stay dark), the three prefabs carry OptionalElectricity
-// - LC1-LC6: the carrier rule (b1)
-// - LC7: the SignNoRoad row
+// - LS15-LS18: the "not connected" icon and the vanilla icons it stands in for. LS14: an off-grid lodge loses its power consumer (else its windows stay dark), the three prefabs carry OptionalElectricity
+// - LC1-LC6: the carrier rule (b1). LC7: the SignNoRoad row
+// - LG1-LG8: how much a cat track lacks. LB1-LB5: the base areas (BaseLinkRules) at both ends of the chain
 // - LN1-LN12: the same-tier lodge numbers and the custom name shown instead (LodgeNumberRule).
 
 using System;
@@ -40,6 +40,8 @@ namespace BuildingBatch
             public readonly List<bool> IsTrack = new List<bool>();
             public readonly List<float2[]> Roots = new List<float2[]>();
             public readonly List<int> RootAreas = new List<int>();
+            public readonly List<BasePlace> RootPlaces = new List<BasePlace>();
+            public BasePlace LodgePlace;
             private readonly LiftServedRule.RunLinks m_Links = new LiftServedRule.RunLinks();
             private readonly List<bool> m_Reached = new List<bool>();
             private readonly List<int> m_Stack = new List<int>();
@@ -60,8 +62,9 @@ namespace BuildingBatch
                 return this;
             }
 
-            public Scene Root(float x, float z, int area = AreaA)
+            public Scene Root(float x, float z, int area = AreaA, BasePlace place = null)
             {
+                RootPlaces.Add(place);
                 Roots.Add(Lot(x, z));
                 RootAreas.Add(area);
                 return this;
@@ -70,14 +73,14 @@ namespace BuildingBatch
             public LodgeSupplyGap Gap(float x, float z, int area = AreaA)
             {
                 Supplied(x, z, area);
-                return LodgeSupplyRule.Gap(Lot(x, z), area, Outlines, Areas, IsTrack, m_Links, Roots, RootAreas, m_Reached, new List<bool>(), m_Stack);
+                return LodgeSupplyRule.Gap(Lot(x, z), area, Outlines, Areas, IsTrack, m_Links, Roots, RootAreas, m_Reached, new List<bool>(), m_Stack, RootPlaces, LodgePlace);
             }
 
             public bool Supplied(float x, float z, int area = AreaA)
             {
                 m_Links.Build(Outlines, Areas);
-                LodgeSupplyRule.Reach(Outlines, Areas, IsTrack, m_Links, Roots, RootAreas, m_Reached, m_Stack);
-                return LodgeSupplyRule.Supplied(Lot(x, z), area, Outlines, Areas, m_Reached);
+                LodgeSupplyRule.Reach(Outlines, Areas, IsTrack, m_Links, Roots, RootAreas, m_Reached, m_Stack, RootPlaces);
+                return LodgeSupplyRule.Supplied(Lot(x, z), area, Outlines, Areas, m_Reached, LodgePlace);
             }
         }
 
@@ -132,11 +135,11 @@ namespace BuildingBatch
             s = new Scene().Root(0f, 0f);
             // LG: the gap of a cat track that stops short (Lot = 16 x 16 m, Strip ends at x0 / x1)
             var g = new Scene().Track(100f, 200f, 0f).Root(38f, 0f).Root(-300f, 0f).Gap(220f, 0f);
-            check(g.Kind == LodgeSupplyGapKind.ToRoot && g.Root == 0 && Math.Abs(g.Meters - 54f) < 0.01f, "LG1", $"the track ends 54 m from the nearest road lodge ({g.Kind}, {g.Meters:0.0} m)");
+            check(g.Kind == LodgeSupplyGapKind.ToRoot && g.Root == 0 && Math.Abs(g.Meters - 29f) < 0.01f, "LG1", $"the track ends 54 m from the nearest road lodge, 29 m too short ({g.Kind}, {g.Meters:0.0} m)");
             g = new Scene().Track(100f, 200f, 0f).Track(0f, 60f, 0f).Root(-16f, 0f).Gap(220f, 0f);
-            check(g.Kind == LodgeSupplyGapKind.ToLinkedTrack && Math.Abs(g.Meters - 40f) < 0.01f, "LG2", $"the track ends 40 m from a linked track ({g.Kind}, {g.Meters:0.0} m)");
+            check(g.Kind == LodgeSupplyGapKind.ToLinkedTrack && Math.Abs(g.Meters - 15f) < 0.01f, "LG2", $"the track ends 40 m from a linked track, 15 m too short ({g.Kind}, {g.Meters:0.0} m)");
             g = new Scene().Track(0f, 100f, 0f).Root(-16f, 0f).Gap(168f, 0f);
-            check(g.Kind == LodgeSupplyGapKind.ToLodge && Math.Abs(g.Meters - 60f) < 0.01f, "LG3", $"a linked track ends 60 m from the lodge ({g.Kind}, {g.Meters:0.0} m)");
+            check(g.Kind == LodgeSupplyGapKind.ToLodge && Math.Abs(g.Meters - 35f) < 0.01f, "LG3", $"a linked track ends 60 m from the lodge, 35 m too short ({g.Kind}, {g.Meters:0.0} m)");
             check(new Scene().Track(0f, 100f, 0f).Root(-16f, 0f).Gap(600f, 0f).Kind == LodgeSupplyGapKind.None &&
                   new Scene().Root(0f, 0f).Gap(300f, 0f).Kind == LodgeSupplyGapKind.None, "LG4", "a far linked track, or no track: no gap to name");
             check(new Scene().Track(0f, 200f, 0f).Root(-16f, 0f).Gap(220f, 0f).Kind == LodgeSupplyGapKind.None, "LG5", "a supplied lodge has no gap");
@@ -235,6 +238,59 @@ namespace BuildingBatch
                 }
             }
 
+            // LS15: our icon only off-road with no chain. A lodge at a road keeps the game's, with power or without.
+            check(LodgeSupplyRule.ReplacesUtilityIcons(LodgeSupplyRule.ModeOf(false, false)) && !LodgeSupplyRule.ReplacesUtilityIcons(LodgeSupplyRule.ModeOf(true, false)) &&
+                  !LodgeSupplyRule.ReplacesUtilityIcons(LodgeSupplyRule.ModeOf(false, true)) && !LodgeSupplyRule.ReplacesUtilityIcons(LodgeSupplyRule.ModeOf(true, true)),
+                  "LS15", "the icon stands in only for an off-road lodge with no chain");
+
+            // LS16: a road arrives. The game adds an icon only on a flip, so each warning that still stands is raised again, and no other.
+            const int alert = 2;
+            const float maxPollution = 0.1f;
+            var dry = new LodgeUtilityState { NoElectricity = true, FreshCooldown = 255, SewageCooldown = alert, GarbagePiledUp = true };
+            check(LodgeSupplyRule.IconsToRestore(LodgeSupplyMode.Road, true, dry, alert, maxPollution) ==
+                  (LodgeUtilityIcons.NoElectricity | LodgeUtilityIcons.Water | LodgeUtilityIcons.Sewage | LodgeUtilityIcons.Garbage), "LS16", "at a road with nothing on it: power, water, sewage, garbage back");
+            check(LodgeSupplyRule.IconsToRestore(LodgeSupplyMode.Road, true, new LodgeUtilityState { FreshCooldown = alert - 1 }, alert, maxPollution) == LodgeUtilityIcons.None,
+                  "LS16b", "below the alert the game itself raises it later: none from us");
+            check(LodgeSupplyRule.IconsToRestore(LodgeSupplyMode.Road, true, new LodgeUtilityState { Pollution = 0.2f, BuildingBottleneck = true }, alert, maxPollution) ==
+                  (LodgeUtilityIcons.DirtyWater | LodgeUtilityIcons.BuildingBottleneck), "LS16c", "dirty water and bottleneck");
+            check(LodgeSupplyRule.IconsToRestore(LodgeSupplyMode.Road, false, dry, alert, maxPollution) == LodgeUtilityIcons.None, "LS16d",
+                  "our icon was never there (a road lodge from an old save): the game's icons are untouched");
+
+            // LS16e: missing workers come back at a road. Not on a chain (the jobs move to the road lodge), and not while it is not connected.
+            var empty = new LodgeUtilityState { Workers = true, EducatedWorkers = true };
+            const LodgeUtilityIcons both = LodgeUtilityIcons.Workers | LodgeUtilityIcons.EducatedWorkers;
+            check(LodgeSupplyRule.IconsToRestore(LodgeSupplyMode.Road, true, empty, alert, maxPollution) == both &&
+                  LodgeSupplyRule.IconsToRestore(LodgeSupplyMode.OffGrid, true, empty, alert, maxPollution) == LodgeUtilityIcons.None &&
+                  LodgeSupplyRule.IconsToRestore(LodgeSupplyMode.Unsupplied, true, empty, alert, maxPollution) == LodgeUtilityIcons.None &&
+                  LodgeSupplyRule.IconsToRestore(LodgeSupplyMode.Road, false, empty, alert, maxPollution) == LodgeUtilityIcons.None, "LS16e", "the missing-worker icons come back only at a road");
+
+            // LS17: on a chain the consumers go, and while not connected nothing comes back.
+            check(LodgeSupplyRule.IconsToRestore(LodgeSupplyMode.OffGrid, true, dry, alert, maxPollution) == LodgeUtilityIcons.None &&
+                  LodgeSupplyRule.IconsToRestore(LodgeSupplyMode.Unsupplied, true, dry, alert, maxPollution) == LodgeUtilityIcons.None, "LS17", "no icon back on a chain or without a supply");
+
+            // LS18: a dispatch frame in (last, now], against a frame by frame count, over several speeds and the counter's wrap.
+            bool same = true;
+            foreach (uint start in new[] { 0u, 1000u, uint.MaxValue - 700u })
+            {
+                foreach (uint step in new[] { 0u, 1u, 3u, 8u, 63u, 64u, 128u, 200u })
+                {
+                    uint last = start;
+                    for (int k = 0; k < 400; k++)
+                    {
+                        uint now = unchecked(last + step);
+                        bool hit = false;
+                        for (uint s1 = 1; s1 <= step; s1++)
+                        {
+                            uint f = unchecked(last + s1) & 127u;
+                            hit |= f == LodgeSupplyRule.DispatchWaterOffset || f == LodgeSupplyRule.DispatchElectricityOffset;
+                        }
+                        same &= hit == LodgeSupplyRule.DispatchRan(last, now);
+                        last = now;
+                    }
+                }
+            }
+            check(same, "LS18", "DispatchRan sees every water and electricity dispatch frame, and no other");
+
             // LC1: the pick: nearest to the sign, ties by entity.
             EntityRef a = new EntityRef(10, 1), b = new EntityRef(20, 1);
             check(MountainJobsRules.BetterCarrier(100f, a, float.PositiveInfinity, EntityRef.Null), "LC1", "the first candidate wins over none");
@@ -273,6 +329,45 @@ namespace BuildingBatch
             var rows = new Dictionary<EntityRef, int>();
             MountainJobsRules.SumBySign(new[] { new EntityRef(1, 1) }, new[] { mid }, new[] { true }, rows);
             check(rows[new EntityRef(1, 1)] == 8, "LC6", "no carrier lodge: an off-road Chalet's 8 on the sign");
+            // LB: the base areas. The Chalet case: the track ends 66 m from the road lodge's lot, inside its base's outline.
+            BasePlace Base(params float[] xz)
+            {
+                var centers = new float2[xz.Length / 2];
+                for (int i = 0; i < centers.Length; i++)
+                    centers[i] = new float2(xz[2 * i], xz[2 * i + 1]);
+                return BasePlace.Of(centers);
+            }
+            Scene lb = new Scene().Track(74f, 400f, 0f).Root(0f, 0f);
+            check(!lb.Supplied(420f, 0f), "LB1", "66 m from the lot, no base known: not reached");
+            lb = new Scene().Track(74f, 400f, 0f).Root(0f, 0f, AreaA, Base(0f, 0f));
+            check(lb.Supplied(420f, 0f), "LB1", "the same track in the road lodge's base: reached");
+            check(!lb.Supplied(420f, 0f, AreaB), "LB1", "a lodge of the ski area next door is not supplied");
+            lb = new Scene().Track(74f, 400f, 0f, AreaB).Root(0f, 0f, AreaA, Base(0f, 0f));
+            check(!lb.Supplied(420f, 0f, AreaB), "LB1", "a track of the ski area next door is not reached through the base");
+            // the lodge's end: 100 m past the track's end, in its own base
+            lb = new Scene().Track(20f, 400f, 0f).Root(0f, 0f);
+            check(!lb.Supplied(500f, 0f), "LB2", "92 m from the lodge's lot, no base known: not supplied");
+            lb.LodgePlace = Base(500f, 0f);
+            check(lb.Supplied(500f, 0f), "LB2", "the track enters the lodge's base: supplied");
+            lb.LodgePlace = Base(900f, 0f, 700f, 0f, 510f, 0f);
+            check(lb.Supplied(900f, 0f), "LB2", "the track enters the base at another member's end: supplied");
+            check(!new Scene { LodgePlace = Base(0f, 0f, 40f, 0f) }.Root(0f, 0f, AreaA, Base(0f, 0f, 40f, 0f)).Supplied(40f, 0f), "LB3", "a shared base with no track supplies nothing");
+            // the missing meters count to the outline, and that much more track links
+            lb = new Scene().Track(160f, 400f, 0f).Root(0f, 0f, AreaA, Base(0f, 0f));
+            g = lb.Gap(420f, 0f);
+            check(g.Kind == LodgeSupplyGapKind.ToRoot && Math.Abs(g.Meters - 35f) < 1.1f, "LG8", $"the track ends 35 m short of the base's outline ({g.Kind}, {g.Meters:0.0} m)");
+            float to = 160f - (float)Math.Ceiling(g.Meters);
+            check(new Scene().Track(to, 400f, 0f).Root(0f, 0f, AreaA, Base(0f, 0f)).Supplied(420f, 0f), "LG8", "extended by the shown meters it links");
+            // a ghost: its own circle, and a base it would join
+            var strip = new[] { Strip(100f, 300f, 0f) };
+            check(!LodgeSupplyRule.NearReached(Lot(0f, 0f), strip, new[] { true }) && LodgeSupplyRule.NearReached(Lot(0f, 0f), strip, new[] { true }, float2.zero, true) &&
+                  !LodgeSupplyRule.NearReached(Lot(0f, 0f), strip, new[] { false }, float2.zero, true), "LB4", "a ghost's own circle takes a linked track 100 m away");
+            var supplied = new[] { Base(300f, 0f) };
+            check(LodgeSupplyRule.NearReached(Lot(60f, 0f), new float2[0][], new bool[0], new float2(60f, 0f), true, supplied) &&
+                  !LodgeSupplyRule.NearReached(Lot(40f, 0f), new float2[0][], new bool[0], new float2(40f, 0f), true, supplied), "LB4", "a ghost within 250 m of a supplied base joins it");
+            check(!BaseLinkRules.SameBase(0, 0) && !BaseLinkRules.SameBase(0, 3) && BaseLinkRules.SameBase(3, 3) && !BaseLinkRules.SameBase(3, 4) &&
+                  !BaseLinkRules.Inside(null, float2.zero) && !BaseLinkRules.Enters(null, Lot(0f, 0f)) && !BaseLinkRules.Enters(Base(0f, 0f), null), "LB5", "no base, or none derived yet, links nothing");
+
             // LS (r257): a lodge being placed off-road, near a reached track, an unreached one or none.
             var lot = new[] { new float2(0, 0), new float2(20, 0), new float2(20, 20), new float2(0, 20) };
             var near = new[] { new float2(30, 0), new float2(60, 0), new float2(60, 5), new float2(30, 5) };

@@ -1135,7 +1135,7 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 # ---- 12c2b. CODEMADE: the code-made prefab names (saved by name) are still made by the source (layout freeze review F3) --------
-# tools/shipped-prefabs.json "codeMade" pins SkiSkierCarrierA, SkiLiftLineNeeded and the 18 chirp / account prefabs; the gate scans the
+# tools/shipped-prefabs.json "codeMade" pins SkiSkierCarrierA, SkiLiftLineNeeded, SkiLodgeNotConnected and the 18 chirp / account prefabs; the gate scans the
 # source for them. A pinned name the source no longer makes = FAIL; a made name that is not pinned yet = WARN (tools/freeze-shipped.ps1 adds it).
 $cmSelf = @(Invoke-Node (Join-Path $PSScriptRoot "check-code-made.js") --self-test)
 if ($LASTEXITCODE -ne 0) { foreach ($l in $cmSelf) { $rows.Add("FAIL  CODEMADE self-test: $l"); $failures++ } }

@@ -72,6 +72,8 @@
     <Compile Include="PartyTests.cs" />
     <!-- The skier lunch break (1.1 T351a): links, timing, seats, the party memo, the end, the off plan (LU-1..LU-8). -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiLunchRules.cs" Link="SkiLunchRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\BaseAreaRules.cs" Link="BaseAreaRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\BaseLinkRules.cs" Link="BaseLinkRules.cs" />
     <Compile Include="LunchTests.cs" />
     <!-- r12: a day of lunch decisions over many skiers and seeds, the old rule against the lead rule (LT-1..LT-4). -->
     <Compile Include="LunchSimTests.cs" />

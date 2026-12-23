@@ -80,6 +80,8 @@ namespace LiftBatch
                   $"weights at 167 m extra: chair 0, tram {w167:F3} (between the floor and {w0:F3})");
             check(SkiLiftSpreadRules.EntryWeight(100f, 30f, true) == SkiLiftSpreadRules.EntryWeight(100f, 30f), W,
                   "a tram inside EntryExtraM weighs like any lift");
+            check(SkiLiftSpreadRules.SummerLodge(SkiLiftSpreadRules.TramReachM, false) && !SkiLiftSpreadRules.SummerLodge(SkiLiftSpreadRules.TramReachM + 1f, false) &&
+                  SkiLiftSpreadRules.SummerLodge(SkiLiftSpreadRules.TramReachM + 1f, true), W, "a summer lodge stands within TramReachM or in the tram's base area");
             check(SkiLiftSpreadRules.EntryWeight(5000f, 0f, true) >= SkiLiftSpreadRules.EntryFloor, W, "a tram's weight goes below the floor");
         }
 

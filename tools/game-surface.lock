@@ -645,11 +645,11 @@ type Game.Rendering.ObjectColorSystem class 028cddc878
 type Game.Rendering.ObjectInterpolateSystem class 7db1379fbe
 type Game.Rendering.OverlayInfomodeSystem class 66b0d14fa2
 type Game.Rendering.OverlayRenderSystem class e9faffedcc
-type Game.Rendering.OverlayRenderSystem.BoundsData struct e9faffedcc burst:r:SkiPisteMapSystem,SkiRunDrawFeedbackSystem,SkiRunOutlineSystem,SkiSlopeContourBuilder,TrailOverlayBurst m_CurveBounds:Bounds3
-type Game.Rendering.OverlayRenderSystem.Buffer struct e9faffedcc burst:r:SkiPisteMapSystem,SkiRunDrawFeedbackSystem,SkiRunOutlineSystem,SkiSlopeContourBuilder,TrailOverlayBurst m_ProjectedCurves:NativeList<CurveData> m_AbsoluteCurves:NativeList<CurveData> m_CustomMeshes:NativeList<CustomMeshdData> m_TextMeshes:NativeList<TextMeshData> m_Bounds:NativeValue<BoundsData> m_PositionY:float m_ScaleY:float
-type Game.Rendering.OverlayRenderSystem.CurveData struct e9faffedcc burst:r:SkiPisteMapSystem,SkiRunDrawFeedbackSystem,SkiRunOutlineSystem,SkiSlopeContourBuilder,TrailOverlayBurst m_Matrix:Matrix4x4 m_InverseMatrix:Matrix4x4 m_Curve:Matrix4x4 m_OutlineColor:Color m_FillColor:Color m_Size:float2 m_DashLengths:float2 m_Roundness:float2 m_OutlineWidth:float m_FillStyle:float m_DepthFadeStyle:float
-type Game.Rendering.OverlayRenderSystem.CustomMeshdData struct e9faffedcc burst:r:SkiPisteMapSystem,SkiRunDrawFeedbackSystem,SkiRunOutlineSystem,SkiSlopeContourBuilder,TrailOverlayBurst m_Matrix:Matrix4x4 m_InverseMatrix:Matrix4x4 m_FillColor:Color m_Size:float2 m_CustomMeshType:int
-type Game.Rendering.OverlayRenderSystem.TextMeshData struct e9faffedcc burst:r:SkiPisteMapSystem,SkiRunDrawFeedbackSystem,SkiRunOutlineSystem,SkiSlopeContourBuilder,TrailOverlayBurst m_Matrix:Matrix4x4 m_Entity:Entity m_CameraFacing:bool
+type Game.Rendering.OverlayRenderSystem.BoundsData struct e9faffedcc burst:r:BaseOutlineBurst,SkiPisteMapSystem,SkiRunDrawFeedbackSystem,SkiRunOutlineSystem,SkiSlopeContourBuilder,TrailOverlayBurst m_CurveBounds:Bounds3
+type Game.Rendering.OverlayRenderSystem.Buffer struct e9faffedcc burst:r:BaseOutlineBurst,SkiPisteMapSystem,SkiRunDrawFeedbackSystem,SkiRunOutlineSystem,SkiSlopeContourBuilder,TrailOverlayBurst m_ProjectedCurves:NativeList<CurveData> m_AbsoluteCurves:NativeList<CurveData> m_CustomMeshes:NativeList<CustomMeshdData> m_TextMeshes:NativeList<TextMeshData> m_Bounds:NativeValue<BoundsData> m_PositionY:float m_ScaleY:float
+type Game.Rendering.OverlayRenderSystem.CurveData struct e9faffedcc burst:r:BaseOutlineBurst,SkiPisteMapSystem,SkiRunDrawFeedbackSystem,SkiRunOutlineSystem,SkiSlopeContourBuilder,TrailOverlayBurst m_Matrix:Matrix4x4 m_InverseMatrix:Matrix4x4 m_Curve:Matrix4x4 m_OutlineColor:Color m_FillColor:Color m_Size:float2 m_DashLengths:float2 m_Roundness:float2 m_OutlineWidth:float m_FillStyle:float m_DepthFadeStyle:float
+type Game.Rendering.OverlayRenderSystem.CustomMeshdData struct e9faffedcc burst:r:BaseOutlineBurst,SkiPisteMapSystem,SkiRunDrawFeedbackSystem,SkiRunOutlineSystem,SkiSlopeContourBuilder,TrailOverlayBurst m_Matrix:Matrix4x4 m_InverseMatrix:Matrix4x4 m_FillColor:Color m_Size:float2 m_CustomMeshType:int
+type Game.Rendering.OverlayRenderSystem.TextMeshData struct e9faffedcc burst:r:BaseOutlineBurst,SkiPisteMapSystem,SkiRunDrawFeedbackSystem,SkiRunOutlineSystem,SkiSlopeContourBuilder,TrailOverlayBurst m_Matrix:Matrix4x4 m_Entity:Entity m_CameraFacing:bool
 type Game.Rendering.PreCullingSystem class e9fec4e152
 type Game.Rendering.ProceduralUploadSystem class a30866798e
 type Game.Rendering.RelativeObjectSystem class e3a2a73dda
@@ -737,6 +737,7 @@ type Game.Simulation.CollapsedBuildingSystem class 324df92b89
 type Game.Simulation.CompanyMoveAwaySystem class 33626c5571
 type Game.Simulation.CountHouseholdDataSystem class 9aafa12cac
 type Game.Simulation.DispatchElectricitySystem class 8f5bd731ad
+type Game.Simulation.DispatchWaterSystem class 5526804063
 type Game.Simulation.ElectricityBuildingGraphSystem class 17f76155b9
 type Game.Simulation.ElectricityFlowSystem class f6194a731a
 type Game.Simulation.ElectricityNodeConnection struct 3c2c21af40 m_ElectricityNode:Entity
@@ -975,6 +976,7 @@ anchor ResortPlanMarksSystem before Game.Rendering.OverlayRenderSystem Rendering
 anchor ResortTourismBonusSystem after Game.Simulation.CityModifierUpdateSystem GameSimulation interval{return 256;}
 anchor SkiAreaRingOverlaySystem before Game.Rendering.OverlayRenderSystem Rendering
 anchor SkiAvalancheCloudWindSystem after Game.Effects.VFXSystem Rendering
+anchor SkiBaseAreaOverlaySystem before Game.Rendering.OverlayRenderSystem Rendering
 anchor SkiBuildingLightsSystem after Game.Simulation.CitizenPresenceSystem GameSimulation interval{return 64;}
 anchor SkiCatTrackDeleteSystem before Game.Objects.SubElementDeleteSystem PostTool
 anchor SkiCoachLiverySystem after Game.Serialization.RequiredComponentSystem Deserialize
@@ -1078,6 +1080,7 @@ guid UnityGUID:fc058a3d03b337e4794c432a84170316 m_Object
 guid UnityObjectsMap:0f7db8761506813468a9bb7b91f145be m_Effect
 guid UnityObjectsMap:a1b9ab64e2f648a4da17231062c1e066 m_Material
 burstsystem AccrualDebitBurst
+burstsystem BaseOutlineBurst
 burstsystem BullwheelBoneSystem
 burstsystem ChairPinSystem
 burstsystem GameLayoutGuardSystem

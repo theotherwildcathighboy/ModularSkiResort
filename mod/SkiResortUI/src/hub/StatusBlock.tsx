@@ -20,7 +20,7 @@ import { ownWord } from "./BuildingsView";
 import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
 import {
-  BAND_SLOTS, LIFTS_OPEN_MIN, areaLifts, bandRowsShown, liftReasons, liftsIdleNow, liftsLimited, nightLiftIds, closedSeasonLine, convertWaiting, bandRowsOf, bandSlots, groupClick, groupCount, closedRuns, factorRowsOf, foldBandRows, gainShown, liftNameList, liveOf, noLiftRuns,
+  isCatTrackRow, BAND_SLOTS, LIFTS_OPEN_MIN, areaLifts, bandRowsShown, liftReasons, liftsIdleNow, liftsLimited, nightLiftIds, closedSeasonLine, convertWaiting, bandRowsOf, bandSlots, groupClick, groupCount, closedRuns, factorRowsOf, foldBandRows, gainShown, liftNameList, liveOf, noLiftRuns,
   problemClick, problemIcon, problemVariant, RULE_DIST_M, SLOPESIDE_M, seasonOpenMonth, statusCondition, statusHint, statusSnowShown, statusVariant,
   statusWord, todayAvailable, todaySummer, trailsNightClosed,
 } from "./hubRules";
@@ -225,7 +225,7 @@ function ParkingProblemText({ p, t }: { p: ProblemRow; t: Translate }): JSX.Elem
     : <LocText entry={HUB_FMT.problemNoParkingAt} args={{ NAME }} />;
 }
 
-/** The road row names its building the same way, a ski school too (C#'s subject, found in the buildings rows): "Road required: Chalet 2". */
+/** The road row names its building the same way, a ski school too (C#'s subject, found in the buildings rows): "Not connected: Chalet 2". */
 function NoRoadProblemText({ p, t }: { p: ProblemRow; t: Translate }): JSX.Element {
   const rows = useValue(buildings$);
   const r = (rows ?? []).find((x) => x && sameEntity(x.building, p.subject));
@@ -238,18 +238,24 @@ function NoRoadProblemText({ p, t }: { p: ProblemRow; t: Translate }): JSX.Eleme
       : <LocText entry={HUB_FMT.problemLodgeNoRoadAt} args={{ NAME }} />;
 }
 
-/** The road row's tooltip. A lodge whose cat track stops short (detail = the gap) first reads how far it ends from a road lodge or depot
- *  (subjectTop). Else a linked cat track is that far from the lodge (subjectTop = subject) or from the lodge's own track (Null). */
+/** The road row's tooltip. A lodge whose cat track stops short (detail = the meters it lacks) first reads how much it lacks to a road lodge or
+ *  depot (subjectTop). Else a linked cat track lacks that much to the lodge (subjectTop = subject) or to the lodge's own track (Null). */
 function NoRoadTip({ p, t }: { p: ProblemRow; t: Translate }): JSX.Element {
   const rows = useValue(buildings$);
   const rule = t(HUB_LOC.problemTipLodgeNoRoad);
   if (p.detail <= 0) return <>{rule}</>;
-  const dist = { GAP: numArg(p.detail, Unit.Length), DIST: numArg(RULE_DIST_M.catTrackLink, Unit.Length) };
+  const dist = { GAP: numArg(p.detail, Unit.Length) };
   const host = (rows ?? []).find((x) => x && sameEntity(x.building, p.subjectTop));
   const gap = host && !sameEntity(p.subjectTop, p.subject)
     ? <LocText key="g" entry={HUB_FMT.problemTipLodgeTrackShortHost} args={{ ...dist, HOST: host.name !== "" ? host.name : ownWord(host, t) }} />
     : <LocText key="g" entry={HUB_FMT.problemTipLodgeTrackShort} args={dist} />;
   return <TipLines lines={[gap, rule]} />;
+}
+
+/** Skiers do not count for a cat track: its tip is the lever alone. */
+function LooseEndTip({ p, t }: { p: ProblemRow; t: Translate }): JSX.Element {
+  const run = (useValue(runs$) ?? []).find((x) => x && sameEntity(x.entity, p.subject));
+  return <TipLines lines={[!(run && isCatTrackRow(run)) && t(HUB_LOC.problemTipTrailLooseEnd), t(HUB_LOC.problemTipTrailLooseEndLever)]} />;
 }
 
 /** The loose-end row names its trail and the trail it stops short of (C#'s subject and subjectTop, their names from the runs rows):
@@ -356,7 +362,7 @@ function problemTip(p: ProblemRow, factors: readonly ProblemRow[], live: ResortL
     case "liftNoRidersWay": case "liftNoRidersUnfed": body = t(HUB_LOC.problemTipLiftNoRiders); break;
     case "liftLongLine": body = <TipLines lines={[t(HUB_LOC.problemTipLiftLongLine), t(HUB_LOC.problemTipLiftLongLineLever)]} />; break;
     case "trailLooseEndTop": case "trailLooseEndBottom":
-      body = <TipLines lines={[t(HUB_LOC.problemTipTrailLooseEnd), t(HUB_LOC.problemTipTrailLooseEndLever)]} />;
+      body = <LooseEndTip p={p} t={t} />;
       break;
     case "runsUnserved": body = <LocText entry={HUB_FMT.problemTipRunsUnserved} args={{ PCT, DIST: LIFT_SERVE, RISE: LIFT_RISE }} />; break;
     case "runsUnrateable": body = t(HUB_LOC.problemTipRunsUnrateable); break;

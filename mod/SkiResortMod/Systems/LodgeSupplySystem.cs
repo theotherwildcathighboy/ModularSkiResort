@@ -1,9 +1,9 @@
 // The road-optional lodges' city utilities (A-frame, Chalet, Grand: LodgeSupplyRule). Every frame, Game mode only, the system handles each
 // lodge of the attractiveness system's watch list. At a road: vanilla's consumers plus mail and crime. Off-road with a cat track chain (the
 // cached answer, SkiResortAttractivenessSystem.IsSupplied): the road-only consumers off (water, garbage, mail, crime; power too unless the
-// prefab has OptionalElectricity), with their icons and efficiency factors
-// cleaned. Off-road with no chain: vanilla's consumers and warnings. A missing consumer comes back through vanilla's own path: an Updated
-// tag that Game.Buildings.InitializeSystem reads in Modification2. InitializeSystem.cs:178-208 re-adds power, water and garbage when the
+// prefab has OptionalElectricity), with their icons and efficiency factors cleaned. Off-road with no chain: vanilla's consumers, and our one "not connected" icon in place of theirs (Icons below).
+// A missing consumer comes back through vanilla's own path: an Updated tag that Game.Buildings.InitializeSystem reads in
+// Modification2. InitializeSystem.cs:178-208 re-adds power, water and garbage when the
 // prefab's archetype has them. It re-adds mail and crime only with RequireRoad (:143-153), which LodgeRoadSystem clears, so the road branch adds those
 // two itself.
 // Phase Modification1 is load-bearing (see Mod.cs). The component check runs every frame because vanilla re-adds a consumer on any Updated
@@ -20,9 +20,11 @@ using Colossal.Entities;
 using Colossal.Serialization.Entities;
 using Game;
 using Game.Buildings;
+using Game.Companies;
 using Game.Common;
 using Game.Notifications;
 using Game.Prefabs;
+using Game.Simulation;
 using Game.Tools;
 using Unity.Entities;
 
@@ -59,7 +61,16 @@ namespace SkiResortMod.Systems
         private EntityQuery m_ElectricityParamQuery;
         private EntityQuery m_WaterParamQuery;
         private EntityQuery m_GarbageParamQuery;
+        private EntityQuery m_WorkParamQuery;
         private EntityQuery m_TrafficParamQuery;
+
+        // The "not connected" icon.
+        private PrefabSystem m_PrefabSystem;
+        private SimulationSystem m_Simulation;
+        private Entity m_IconPrefab;               // Entity.Null when not registered: vanilla's icons then stay
+        private bool m_RegisterFailed;
+        private uint m_IconFrame;                  // the sim frame of the last look
+        private int m_IconPoll, m_IconsShown, m_IconsCleared, m_IconsRestored;
 
         private bool m_Armed, m_Disabled;
         private ErrorLatch m_Error;
@@ -74,16 +85,47 @@ namespace SkiResortMod.Systems
             base.OnCreate();
             m_Attractiveness = World.GetOrCreateSystemManaged<SkiResortAttractivenessSystem>();
             m_IconCommands = World.GetOrCreateSystemManaged<IconCommandSystem>();
+            m_PrefabSystem = World.GetOrCreateSystemManaged<PrefabSystem>();
+            m_Simulation = World.GetOrCreateSystemManaged<SimulationSystem>();
             m_ElectricityParamQuery = GetEntityQuery(ComponentType.ReadOnly<ElectricityParameterData>());
             m_WaterParamQuery = GetEntityQuery(ComponentType.ReadOnly<WaterPipeParameterData>());
             m_GarbageParamQuery = GetEntityQuery(ComponentType.ReadOnly<GarbageParameterData>());
+            m_WorkParamQuery = GetEntityQuery(ComponentType.ReadOnly<WorkProviderParameterData>());
             m_TrafficParamQuery = GetEntityQuery(ComponentType.ReadOnly<TrafficConfigurationData>());
             Mod.Log.Info($"{nameof(LodgeSupplySystem)} created (road-optional lodges: off-road on a cat track chain, city utilities off)");
+        }
+
+        /// <summary>Before the save's prefab list is resolved, so a saved icon finds its prefab (LiftLineIconSystem does the same).</summary>
+        protected override void OnGamePreload(Purpose purpose, GameMode mode)
+        {
+            base.OnGamePreload(purpose, mode);
+            if (m_RegisterFailed || LiftLineIconAsset.Find(m_PrefabSystem, LiftLineIconAsset.LodgeNotConnected) != Entity.Null)
+                return;
+            string report;
+            try
+            {
+                Entity reference = m_ElectricityParamQuery.IsEmptyIgnoreFilter
+                    ? Entity.Null
+                    : m_ElectricityParamQuery.GetSingleton<ElectricityParameterData>().m_ElectricityNotificationPrefab;
+                m_RegisterFailed = !LiftLineIconAsset.Register(m_PrefabSystem, EntityManager, reference, LiftLineIconAsset.LodgeNotConnected, out report);
+            }
+            catch (Exception e)
+            {
+                m_RegisterFailed = true;
+                report = "registration threw: " + e;
+            }
+            if (m_RegisterFailed)
+                Mod.Log.Error($"!!! LodgeSupply [icon]: {report} — a lodge that is not connected keeps the game's utility icons this session");
+            else
+                Mod.Log.Info($"LodgeSupply [icon]: {report}");
         }
 
         protected override void OnGameLoadingComplete(Purpose purpose, GameMode mode)
         {
             base.OnGameLoadingComplete(purpose, mode);
+            m_IconPrefab = LiftLineIconAsset.Find(m_PrefabSystem, LiftLineIconAsset.LodgeNotConnected);
+            m_IconFrame = m_Simulation.frameIndex;
+            m_IconPoll = m_IconsShown = m_IconsCleared = m_IconsRestored = 0;
             m_Armed = mode == GameMode.Game;
             m_Disabled = false;
             m_Revision = -1;   // ids remap at a load: the watch list is rebuilt from the attractiveness system's (limit 8)
@@ -92,8 +134,9 @@ namespace SkiResortMod.Systems
             m_State.Clear();
             if (m_Armed)
                 SkiLog.Armed("LodgeSupply", "LodgeSupply: ARMED — A-frame, chalet and grand lodge: at a road, the city's utilities (plus mail and crime); " +
-                             $"off-road with a cat track within {LiftServedRule.LinkMeters:0} m whose chain reaches a road lodge or a bus depot, " +
-                             "power, water, garbage, mail and crime off (no warnings, no fee); with neither, the game's warnings. A lost chain " +
+                             $"off-road with a cat track within {LiftServedRule.LinkMeters:0} m of the lot or in the lodge's base area, whose chain reaches a road lodge or a bus depot the same way, " +
+                             "power, water, garbage, mail and crime off (no warnings, no fee); with neither, " +
+                             (m_IconPrefab != Entity.Null ? "the \"not connected\" icon in place of the game's" : "the game's warnings") + ". A lost chain " +
                              $"holds for {LodgeSupplyRule.HoldFrames} sim frames (one game hour)");
         }
 
@@ -138,6 +181,11 @@ namespace SkiResortMod.Systems
                 for (int i = 0; i < m_Gone.Count; i++)
                     m_State.Remove(m_Gone[i]);
             }
+            if (m_Watch.Count == 0)
+                return;
+            uint simFrame = m_Simulation.frameIndex;
+            bool iconLook = ++m_IconPoll % LodgeSupplyRule.IconPollUpdates == 0 || LodgeSupplyRule.DispatchRan(m_IconFrame, simFrame);
+            m_IconFrame = simFrame;
             for (int i = 0; i < m_Watch.Count; i++)
             {
                 Entity lodge = m_Watch[i];
@@ -203,6 +251,12 @@ namespace SkiResortMod.Systems
                         if (mail || crime)
                             did = (did == null ? string.Empty : did + ", ") + (mail && crime ? "mail and crime added" : mail ? "mail added" : "crime added");
                     }
+                }
+                if (m_IconPrefab != Entity.Null && (changed || (iconLook && LodgeSupplyRule.ReplacesUtilityIcons(mode))))
+                {
+                    string icons = Icons(lodge, mode);
+                    if (icons != null)
+                        did = did == null ? icons : did + ", " + icons;
                 }
                 if (changed)
                 {
@@ -284,13 +338,110 @@ namespace SkiResortMod.Systems
                 icons.Remove(lodge, m_TrafficParamQuery.GetSingleton<TrafficConfigurationData>().m_RoadConnectionNotification);
         }
 
+        /// <summary>Not connected: our icon on, the game's utility icons off. Any other mode: our icon off, and at a road the game's icons
+        /// whose warning still stands on again (LodgeSupplyRule.IconsToRestore). Our icon on the lodge is the record that the game's were
+        /// taken, and the save holds it. The game queues its icons in GameSimulation, which runs in LateUpdate (SystemOrder.cs:74), and
+        /// IconCommandSystem plays them back at the next ModificationEnd. This runs in Modification1 between the two, so its buffer comes later
+        /// and its command wins (IconCommandSystem.cs:106-160). Returns the log words for a change, else null.</summary>
+        private string Icons(Entity lodge, LodgeSupplyMode mode)
+        {
+            bool ours = HasOurIcon(lodge);
+            if (LodgeSupplyRule.ReplacesUtilityIcons(mode))
+            {
+                ClearIcons(lodge);
+                ClearWorkerIcons(lodge);
+                if (ours)
+                    return null;
+                m_IconCommands.CreateCommandBuffer().Add(lodge, m_IconPrefab, IconPriority.Warning);
+                m_IconsShown++;
+                return "\"not connected\" icon on";
+            }
+            if (!ours)
+                return null;
+            IconCommandBuffer icons = m_IconCommands.CreateCommandBuffer();
+            icons.Remove(lodge, m_IconPrefab);
+            m_IconsCleared++;
+            LodgeUtilityIcons back = Restore(lodge, mode, icons);
+            return "\"not connected\" icon off" + (back != LodgeUtilityIcons.None ? $", the game's icons back: {back}" : string.Empty);
+        }
+
+        /// <summary>The two missing-worker icons. WorkProvider keeps its own record of them (UpdateNotification), so Restore can read it.</summary>
+        private void ClearWorkerIcons(Entity lodge)
+        {
+            if (m_WorkParamQuery.IsEmptyIgnoreFilter)
+                return;
+            WorkProviderParameterData work = m_WorkParamQuery.GetSingleton<WorkProviderParameterData>();
+            IconCommandBuffer icons = m_IconCommands.CreateCommandBuffer();
+            icons.Remove(lodge, work.m_UneducatedNotificationPrefab);
+            icons.Remove(lodge, work.m_EducatedNotificationPrefab);
+        }
+
+        private bool HasOurIcon(Entity lodge)
+        {
+            if (!EntityManager.TryGetBuffer(lodge, isReadOnly: true, out DynamicBuffer<IconElement> icons))
+                return false;
+            for (int i = 0; i < icons.Length; i++)
+            {
+                Entity icon = icons[i].m_Icon;
+                if (!EntityManager.HasComponent<Deleted>(icon) && EntityManager.TryGetComponent(icon, out PrefabRef pr) && pr.m_Prefab == m_IconPrefab)
+                    return true;
+            }
+            return false;
+        }
+
+        private LodgeUtilityIcons Restore(Entity lodge, LodgeSupplyMode mode, IconCommandBuffer icons)
+        {
+            if (m_ElectricityParamQuery.IsEmptyIgnoreFilter || m_WaterParamQuery.IsEmptyIgnoreFilter || m_GarbageParamQuery.IsEmptyIgnoreFilter ||
+                m_WorkParamQuery.IsEmptyIgnoreFilter)
+                return LodgeUtilityIcons.None;
+            var state = new LodgeUtilityState();
+            if (EntityManager.TryGetComponent(lodge, out ElectricityConsumer power))
+            {
+                state.NoElectricity = (power.m_Flags & ElectricityConsumerFlags.NoElectricityWarning) != 0;
+                state.BuildingBottleneck = (power.m_Flags & ElectricityConsumerFlags.BottleneckWarning) != 0;
+            }
+            if (EntityManager.TryGetComponent(lodge, out WaterConsumer water))
+            {
+                state.FreshCooldown = water.m_FreshCooldownCounter;
+                state.SewageCooldown = water.m_SewageCooldownCounter;
+                state.Pollution = water.m_Pollution;
+            }
+            if (EntityManager.TryGetComponent(lodge, out GarbageProducer garbage))
+                state.GarbagePiledUp = (garbage.m_Flags & GarbageProducerFlags.GarbagePilingUpWarning) != 0;
+            if (EntityManager.TryGetComponent(lodge, out WorkProvider work))
+            {
+                state.Workers = work.m_UneducatedNotificationEntity != Entity.Null;
+                state.EducatedWorkers = work.m_EducatedNotificationEntity != Entity.Null;
+            }
+            WorkProviderParameterData workIcons = m_WorkParamQuery.GetSingleton<WorkProviderParameterData>();
+            ElectricityParameterData electricityIcons = m_ElectricityParamQuery.GetSingleton<ElectricityParameterData>();
+            WaterPipeParameterData waterIcons = m_WaterParamQuery.GetSingleton<WaterPipeParameterData>();
+            LodgeUtilityIcons back = LodgeSupplyRule.IconsToRestore(mode, true, state, DispatchWaterSystem.kAlertCooldown, waterIcons.m_MaxToleratedPollution);
+            void Raise(LodgeUtilityIcons icon, Entity prefab)
+            {
+                if ((back & icon) == 0)
+                    return;
+                icons.Add(lodge, prefab, IconPriority.Problem);   // the priority the game's own writers use
+                m_IconsRestored++;
+            }
+            Raise(LodgeUtilityIcons.NoElectricity, electricityIcons.m_ElectricityNotificationPrefab);
+            Raise(LodgeUtilityIcons.BuildingBottleneck, electricityIcons.m_BuildingBottleneckNotificationPrefab);
+            Raise(LodgeUtilityIcons.Water, waterIcons.m_WaterNotification);
+            Raise(LodgeUtilityIcons.Sewage, waterIcons.m_SewageNotification);
+            Raise(LodgeUtilityIcons.DirtyWater, waterIcons.m_DirtyWaterNotification);
+            Raise(LodgeUtilityIcons.Garbage, m_GarbageParamQuery.GetSingleton<GarbageParameterData>().m_GarbageNotificationPrefab);
+            Raise(LodgeUtilityIcons.Workers, workIcons.m_UneducatedNotificationPrefab);
+            Raise(LodgeUtilityIcons.EducatedWorkers, workIcons.m_EducatedNotificationPrefab);
+            return back;
+        }
+
         private static string Word(LodgeSupplyMode mode)
         {
             switch (mode)
             {
                 case LodgeSupplyMode.Road: return "road";
                 case LodgeSupplyMode.OffGrid: return "off-grid (cat track chain)";
-                default: return "off-road, no chain (the game's warnings)";
+                default: return "off-road, no chain (not connected)";
             }
         }
 
@@ -306,7 +457,9 @@ namespace SkiResortMod.Systems
         internal void AppendDump(StringBuilder sb)
         {
             sb.Append("  lodge supply: armed ").Append(m_Armed).Append(", disabled ").Append(m_Disabled).Append(", switches ").Append(m_Switches)
-              .Append(", chain walks ").Append(m_Attractiveness.SupplyWalks).Append(';');
+              .Append(", chain walks ").Append(m_Attractiveness.SupplyWalks)
+              .Append(", icon ").Append(m_IconPrefab != Entity.Null ? "ready" : "missing").Append(" (shown ").Append(m_IconsShown).Append(", cleared ")
+              .Append(m_IconsCleared).Append(", the game's icons put back ").Append(m_IconsRestored).Append(");");
             if (m_Watch.Count == 0)
                 sb.Append(" no road-optional lodge");
             for (int i = 0; i < m_Watch.Count; i++)

@@ -22,7 +22,7 @@ export const GROUP = "skiResort";
  * only when C#'s `contract` equals this. On a mismatch, the panel shows the Build strip and the tree controls (CORE only) and
  * says why.
  */
-export const HUB_CONTRACT = 108;
+export const HUB_CONTRACT = 110;
 
 /** The `contract` value while the C# binding is absent (the fallback). Real contracts start at 1. */
 export const CONTRACT_ABSENT = 0;
@@ -377,6 +377,15 @@ export interface RunReplaced {
   to: Entity;
 }
 
+/** Why Connect left a cat track's end as it was. `why` = the reason's key (hubText JOIN_WHY), "" = none. `shortM` = TOO_STEEP's missing
+ *  length in meters. `partly` = the other end was connected. */
+export interface JoinRefused {
+  trail: Entity;
+  partly: boolean;
+  why: string;
+  shortM: number;
+}
+
 /** WorldPick.kind. */
 export const WORLD_PICK_KIND = { Trail: 1 } as const;
 
@@ -593,6 +602,16 @@ export interface TrailMapSpot {
   kind: number;
 }
 
+/** One base area on the trail map: the lodges and lift stations that stand together (C# BaseAreaRules). */
+export interface TrailMapBase {
+  /** The building the name flies to (hubTriggers.focusBuilding). */
+  entity: Entity;
+  /** In the player's language. */
+  name: string;
+  /** The outline: one flat x, y list per arc, map units, not clamped to the map. */
+  lines: number[][];
+}
+
 /** The trail map of the shown area (SkiResortHubUISystem.TrailMap.cs). C# owns `open` (trailMapOpen) and builds
  *  the rest only while open: `ready` false = nothing built yet. The box is the square the map shows (m); `shade` = `grid` x `grid`
  *  characters, rows from the north edge: one base-36 code per cell, tone x 3 + elevation band (C# TrailMapRules.Shade,
@@ -651,6 +670,7 @@ export interface TrailMapState {
   lifts: TrailMapLift[];
   spots: TrailMapSpot[];
   more: number;
+  bases: TrailMapBase[];
 }
 
 /** The merge card beside the game's selected-info panel. Sent while the city has a ski area and one of these is selected:
@@ -2034,6 +2054,7 @@ export const BINDING = {
   lodgeParking: "lodgeParking",  // car spaces per road lodge
   lodgeSeats: "lodgeSeats",  // seats and people inside per lodge
   runReplaced: "runReplaced",  // a re-emitted run's old and new entity
+  joinRefused: "joinRefused",  // why Connect left a cat track as it was
   worldPick: "worldPick",  // a world click on a trail (always observed: HubRoot)
   signTool: "signTool",  // the Signs dock (offered kinds, costs, the active kind)
   drawRun: "drawRun",  // the Run tile's option row
@@ -2199,6 +2220,7 @@ export const FALLBACK = {
   lodgeParking: EMPTY_LODGE_PARKING,
   lodgeSeats: EMPTY_LODGE_SEATS,
   runReplaced: { seq: 0, from: NULL_ENTITY, to: NULL_ENTITY } as RunReplaced,
+  joinRefused: { trail: NULL_ENTITY, partly: false, why: "", shortM: 0 } as JoinRefused,
   worldPick: { seq: 0, kind: 0, entity: NULL_ENTITY } as WorldPick,
   signTool: { active: "", kinds: [], costs: [] } as SignToolState,
   drawRun: { active: false, bowl: false, groomed: true, guns: false, lights: false, park: false, parkPick: 0, signs: true, parkPicking: false, parkTrail: NULL_ENTITY, parkTrailName: "", pending: false, pendingBlock: "", catTrack: false, skiWay: false, trackGuns: true, snap: true } as DrawRun,
@@ -2212,7 +2234,7 @@ export const FALLBACK = {
   staffCard: { shown: false, jobs: 0, staff: 0, carried: 0 } as StaffCardState,
   liftRiders: { ready: false, sign: { index: 0, version: 0 }, lifts: [], open: { index: 0, version: 0 }, riders: [], more: 0 } as LiftRidersState,
   convert: { phase: 0, open: false, runs: 0, done: 0, total: 0, corridors: 0, networks: 0, bowls: 0, lost: 0, trails: 0, refund: 0, bandsKept: 0, featuresDropped: 0, backupFailed: false, backupName: "", undone: false, trailsLost: 0, refused: false, rows: [], more: 0 } as ConvertState,
-  trailMap: { open: false, ready: false, minX: 0, minZ: 0, sizeM: 0, grid: 48, shade: "", relief: "", reliefMinX: 0, reliefMinZ: 0, reliefSizeM: 0, reliefLayers: 0, view: 0, pano: "", panoState: 0, panoAzDeg: 0, panoBack: false, panoLines: [], panoSpots: [], numbersOn: false, places: [], panoPlaces: [], lotSpaces: 0, streetSpaces: 0, exportState: 0, exportFile: "", exportFail: 0, trails: [], lifts: [], spots: [], more: 0, summitM: -1, baseM: -1 } as TrailMapState,
+  trailMap: { open: false, ready: false, minX: 0, minZ: 0, sizeM: 0, grid: 48, shade: "", relief: "", reliefMinX: 0, reliefMinZ: 0, reliefSizeM: 0, reliefLayers: 0, view: 0, pano: "", panoState: 0, panoAzDeg: 0, panoBack: false, panoLines: [], panoSpots: [], numbersOn: false, places: [], panoPlaces: [], lotSpaces: 0, streetSpaces: 0, exportState: 0, exportFile: "", exportFail: 0, trails: [], lifts: [], spots: [], more: 0, bases: [], summitM: -1, baseM: -1 } as TrailMapState,
   skiDay: { ready: false, areas: [] } as SkiDayState,
   residentSkiers: { known: false, seasonKnown: false, rows: -1, onSkis: -1, skiedThisSeason: -1, lessonThisSeason: -1, movedUp: -1, grewUp: -1, advancedPlus: -1, localAdvanced: -1 } as ResidentSkiersState,
 } as const;
@@ -2273,6 +2295,7 @@ export const lodgeParking$: ValueBinding<readonly LodgeParkingRow[]> = bindValue
 export const lodgeSeats$: ValueBinding<readonly LodgeSeatRow[]> = bindValue<readonly LodgeSeatRow[]>(GROUP, BINDING.lodgeSeats, FALLBACK.lodgeSeats);
 /** The last re-emitted run (HubPanel moves the focus to the new entity). */
 export const runReplaced$: ValueBinding<RunReplaced> = bindValue<RunReplaced>(GROUP, BINDING.runReplaced, FALLBACK.runReplaced);
+export const joinRefused$: ValueBinding<JoinRefused> = bindValue<JoinRefused>(GROUP, BINDING.joinRefused, FALLBACK.joinRefused);
 /** The last world click on a trail. Not a panel binding: HubRoot reads it with the hub closed. */
 export const worldPick$: ValueBinding<WorldPick> = bindValue<WorldPick>(GROUP, BINDING.worldPick, FALLBACK.worldPick);
 /** The Signs dock. Panel only (no Demand): the build strip reads it. */

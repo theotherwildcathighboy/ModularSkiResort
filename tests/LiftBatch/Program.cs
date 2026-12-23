@@ -170,6 +170,7 @@ namespace LiftBatch
             AlignFacesAwayBoundaries();
             AlignClassifyBoundaries();
             AlignClassifyFieldCases();
+            AlignWrongWay();
             AlignReadoutPlace();
 
             MoveEpisodeTopStationSettle();
@@ -1266,6 +1267,52 @@ namespace LiftBatch
             //     instead of showing small numbers.
             var behind = StationAlign.Measure(baseTip, baseAxis, new float3(0.1f, 0f, -588f), new float2(0f, -1f));
             Eq(StationAlign.Readout.PartnerFacingAway, StationAlign.Classify(behind), W, "behind, small offset/yaw → partner faces away");
+        }
+
+        /// <summary>The wrong-way guide: which station faces away, the red state, the pick among stations that face away, the arrow head.</summary>
+        private static void AlignWrongWay()
+        {
+            const string W = "align/wrong-way";
+            float2 north = new float2(0f, 1f), south = new float2(0f, -1f);
+            float3 baseTip = new float3(0f, 0f, 0f), topTip = new float3(0f, 100f, 600f);
+            // The base is the partner, the top is placed 600 m north of it. Right: base north, top south.
+            StationAlign.Result M(float2 baseAxis, float2 topAxis) => StationAlign.Measure(baseTip, baseAxis, topTip, topAxis);
+            var good = M(north, south);
+            Check(!StationAlign.WrongWay(StationAlign.Classify(good)) && !StationAlign.BothFaceAway(good), W, "facing each other: not the wrong way");
+            var baseAway = M(south, south);
+            Eq(StationAlign.Readout.PartnerFacingAway, StationAlign.Classify(baseAway), W, "base turned: the partner faces away");
+            Check(StationAlign.WrongWay(StationAlign.Classify(baseAway)) && !StationAlign.BothFaceAway(baseAway), W, "base turned: only the base is named");
+            var topAway = M(north, north);
+            Eq(StationAlign.Readout.FacingAway, StationAlign.Classify(topAway), W, "top turned: the subject faces away");
+            Check(StationAlign.WrongWay(StationAlign.Classify(topAway)) && !StationAlign.BothFaceAway(topAway), W, "top turned: only the top is named");
+            var both = M(south, north);
+            Eq(StationAlign.Readout.PartnerFacingAway, StationAlign.Classify(both), W, "both turned: the partner's class");
+            Check(StationAlign.BothFaceAway(both), W, "both turned: both are named");
+            Check(!StationAlign.WrongWay(StationAlign.Readout.Numbers) && !StationAlign.WrongWay(StationAlign.Readout.Straight), W, "numbers and straight are not red");
+            // What BothFaceAway promises: after the partner turns around, the subject's own class is FacingAway exactly when it said so.
+            for (int d = 0; d < 360; d += 7)
+            {
+                float a = math.radians(d);
+                float2 axis = new float2(math.sin(a), math.cos(a));
+                bool said = StationAlign.BothFaceAway(M(south, axis));
+                Eq(StationAlign.Classify(M(north, axis)) == StationAlign.Readout.FacingAway, said, W, $"top at {d} deg: named with the base = still away once the base turned");
+            }
+            // The pick: the nearest wins, the current one holds until another is AwaySwitchM nearer.
+            Check(StationAlign.AwayRank(500f, false) < StationAlign.AwayRank(600f, false), W, "the nearer station wins");
+            Check(StationAlign.AwayRank(510f, true) < StationAlign.AwayRank(500f, false), W, "10 m nearer does not take the place");
+            Check(StationAlign.AwayRank(530f, true) > StationAlign.AwayRank(500f, false), W, "30 m nearer does");
+            // The chevrons: in a row along the axis, each symmetric with its middle in front, none touching the next, and fading.
+            float last = 0f;
+            for (int i = 0; i < StationAlign.ChevronCount; i++)
+            {
+                StationAlign.Chevron(new float2(0f, 60f), north, i, out float2 p0, out float2 p1, out float2 p2, out float2 p3);
+                float2 mid = (p0 + 3f * p1 + 3f * p2 + p3) / 8f;
+                Check(math.distance(mid, new float2(0f, 60f + StationAlign.ChevronFirstM + i * StationAlign.ChevronStepM)) < 1e-3f, W, $"chevron {i}: its middle is at {mid}");
+                Check(math.abs(p0.x + p3.x) < 1e-4f && math.abs(p0.y - p3.y) < 1e-4f && math.abs(mid.y - p0.y - StationAlign.ChevronDepthM) < 1e-3f, W, $"chevron {i}: symmetric, the ends behind the middle");
+                Check(i == 0 || p0.y > last, W, $"chevron {i} starts past the one before it");
+                Check(StationAlign.ChevronFade(i) > 0.2f && StationAlign.ChevronFade(i) <= 1f, W, $"chevron {i} is visible");
+                last = mid.y - StationAlign.ChevronDepthM * 0.5f;
+            }
         }
 
         /// <summary>Where the readout goes for every (preview, just moved, default tool) combination</summary>

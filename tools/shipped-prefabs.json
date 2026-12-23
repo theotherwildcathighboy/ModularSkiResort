@@ -311,6 +311,7 @@
   "codeMade": [
     { "name": "SkiSkierCarrierA", "type": "StaticObjectPrefab", "maker": "SkiSkierCarrier.cs", "since": "1.1.0" },
     { "name": "SkiLiftLineNeeded", "type": "NotificationIconPrefab", "maker": "LiftLineIconAsset.cs", "since": "1.0.0" },
+    { "name": "SkiLodgeNotConnected", "type": "NotificationIconPrefab", "maker": "LiftLineIconAsset.cs", "since": "1.2.0" },
     { "name": "SkiChirpNoPowerRider", "type": "ChirpPrefab", "maker": "SkiChirpCatalog.cs", "since": "1.1.0" },
     { "name": "SkiChirpNoPowerPatrol", "type": "ServiceChirpPrefab", "maker": "SkiChirpCatalog.cs", "since": "1.1.0" },
     { "name": "SkiChirpSeasonOpen", "type": "ServiceChirpPrefab", "maker": "SkiChirpCatalog.cs", "since": "1.1.0" },

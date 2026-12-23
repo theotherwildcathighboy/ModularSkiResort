@@ -228,6 +228,9 @@ namespace SkiResortMod
                 // scheme in the info panel's notification tooltip.
                 { "Notifications.TITLE[SkiLiftLineNeeded]", "Lift line needed" },
                 { "Notifications.DESCRIPTION[SkiLiftLineNeeded]", "No lift line is attached at this lift end. A lift runs only when its line reaches from the base station to the top station." },
+                // The "not connected" notification icon of an off-road A-frame, Chalet or Grand with no supply (LodgeSupplySystem).
+                { "Notifications.TITLE[SkiLodgeNotConnected]", "Lodge not connected" },
+                { "Notifications.DESCRIPTION[SkiLodgeNotConnected]", "This lodge has no road, and no cat track connects it to a road lodge or bus depot of its ski area. It has no power, water, sewage or garbage service." },
                 { "Assets.NAME[SkiBeaconRed]", "Warning Beacon (Red, Blinking)" },
                 { "Assets.DESCRIPTION[SkiBeaconRed]", "A red aircraft-warning light that blinks day and night. Tall lift towers carry one." },
 
@@ -1206,6 +1209,19 @@ namespace SkiResortMod
                 { "SkiResort.Label.PLAN_POD", "Trails from {ID}: {CLASS}" },
                 { "SkiResort.Label.PLAN_OTHER", "Other trails" },
                 { "SkiResort.Label.PLAN_TRACK", "Cat track" },
+                // The base areas (BaseAreaRules.BaseName), on the ground and on the trail map
+                { "SkiResort.Label.BASE_AREA[Main]", "Main base" },
+                { "SkiResort.Label.BASE_AREA[Summit]", "Summit" },
+                { "SkiResort.Label.BASE_AREA[Mid]", "Mid-mountain" },
+                { "SkiResort.Label.BASE_AREA[North]", "North base" },
+                { "SkiResort.Label.BASE_AREA[Northeast]", "Northeast base" },
+                { "SkiResort.Label.BASE_AREA[East]", "East base" },
+                { "SkiResort.Label.BASE_AREA[Southeast]", "Southeast base" },
+                { "SkiResort.Label.BASE_AREA[South]", "South base" },
+                { "SkiResort.Label.BASE_AREA[Southwest]", "Southwest base" },
+                { "SkiResort.Label.BASE_AREA[West]", "West base" },
+                { "SkiResort.Label.BASE_AREA[Northwest]", "Northwest base" },
+                { "SkiResort.Label.BASE_AREA_NUMBERED", "{NAME} {N}" },
                 { "SkiResort.Hub.RESORT_DEFAULT", "Ski area {N}" },
                 { "SkiResort.Hub.RESORT_FLY", "Fly to the Welcome Sign" },
                 // Header selector: caption, the open list's note, an item's counts.
@@ -1274,6 +1290,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.TRAIL_EDIT", "Edit" },
                 { "SkiResort.Hub.TRAIL_JOIN_END", "Connect" },
                 { "SkiResort.Hub.TRAIL_JOIN_END_TIP", "Free." },
+                { "SkiResort.Hub.TRAIL_JOIN_END_TIP[CatTrack]", "Free. The end of the track is graded again to meet it." },
                 { "SkiResort.Hub.TRAIL_JOIN_END[Top]", "Top ends short of {NAME}." },
                 { "SkiResort.Hub.TRAIL_JOIN_END[Bottom]", "Bottom ends short of {NAME}." },
                 { "SkiResort.Hub.TRAIL_DELETE", "Delete this trail" },
@@ -1576,7 +1593,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.PROBLEM[NoRuns]", "No trails yet" },
                 // The two road rows (C# HubProblemCode SignNoRoad, LodgeNoRoad).
                 { "SkiResort.Hub.PROBLEM[SignNoRoad]", "Welcome Sign: road required" },
-                { "SkiResort.Hub.PROBLEM[LodgeNoRoad]", "Lodge or school: road required" },
+                { "SkiResort.Hub.PROBLEM[LodgeNoRoad]", "Lodge or school not connected" },
                 // The ski-day rows (C# HubProblemCode SkiDaysCannotReach, NoParkingNearLodge, LodgeNotSlopeside). SkiDaysCannotReach's row
                 // is about ski-day guests with a car who never arrived (most never left home), not an unreachable lodge; the [reach] log
                 // line reads the row text from the active dictionary, so it follows these texts.
@@ -2219,12 +2236,12 @@ namespace SkiResortMod
                 { "SkiResort.Hub.PROBLEM[SummitLodgeNotLiftServed]", "Summit lodges unreached: {N}" },
                 { "SkiResort.Hub.PROBLEM[NoParkingAt]", "No parking: {NAME}" },
                 { "SkiResort.Hub.PROBLEM[NoParkingAtMore]", "No parking: {NAME} and {N} more" },
-                { "SkiResort.Hub.PROBLEM[LodgeNoRoadAt]", "Road required: {NAME}" },
-                { "SkiResort.Hub.PROBLEM[LodgeNoRoadAtMore]", "Road required: {NAME} and {N} more" },
+                { "SkiResort.Hub.PROBLEM[LodgeNoRoadAt]", "Not connected: {NAME}" },
+                { "SkiResort.Hub.PROBLEM[LodgeNoRoadAtMore]", "Not connected: {NAME} and {N} more" },
                 { "SkiResort.Hub.PROBLEM[LodgeTrackShort]", "{NAME}: cat track stops short" },
-                // {GAP} = the distance, {HOST} = the road lodge or depot, {DIST} = LiftServedRule.LinkMeters.
-                { "SkiResort.Hub.PROBLEM_TIP[LodgeTrackShortHost]", "Its cat track ends {GAP} from {HOST}. Bring it within {DIST}." },
-                { "SkiResort.Hub.PROBLEM_TIP[LodgeTrackShort]", "A linked cat track is {GAP} away. Bring it within {DIST}." },
+                // {GAP} = the meters the track lacks to link, {HOST} = the road lodge or depot.
+                { "SkiResort.Hub.PROBLEM_TIP[LodgeTrackShortHost]", "Its cat track is {GAP} too short to reach {HOST}." },
+                { "SkiResort.Hub.PROBLEM_TIP[LodgeTrackShort]", "A linked cat track is {GAP} too far away." },
                 { "SkiResort.Hub.PROBLEM[RunsUnserved]", "Trails without a lift: {N}" },
                 { "SkiResort.Hub.PROBLEM[RunsUnrateable]", "Trails that cannot be rated: {N}" },
                 { "SkiResort.Hub.PROBLEM[RunsRating]", "Trails being rated: {N}" },
@@ -2711,7 +2728,7 @@ namespace SkiResortMod
 
                 // --- Lift tooltips --------------------------------------------------------------------------
                 // Read by SkiLiftTooltipSystem through LocalizedString.Id(key), built once. These are not SkiResort.Hub.* keys, so the UI
-                // gate's glyph check does not cover them (ALIGN_STRAIGHT's em dash renders in game; ALIGN_FACING_AWAY reuses it).
+                // gate's glyph check does not cover them.
                 // Details: EngineNotes/LocaleEN.md
                 { "SkiResort.LiftTooltip.ALIGN_OFFSET", "Offset from the straight line" },
                 { "SkiResort.LiftTooltip.ALIGN_ANGLE", "Angle off straight" },
@@ -2719,10 +2736,12 @@ namespace SkiResortMod
                 { "SkiResort.LiftTooltip.ALIGN_RISE", "Rise" },
                 { "SkiResort.LiftTooltip.ALIGN_STRAIGHT", "Straight: 180°" },
                 { "SkiResort.LiftTooltip.ALIGN_NO_PARTNER", "No free station of the other kind within {DIST}" },
-                // In place of the angle row when the yaw is beyond 90°, and when this station sits behind
-                // the other one's stub (StationAlign READOUT CLASS).
-                { "SkiResort.LiftTooltip.ALIGN_FACING_AWAY", "Facing away from the other station: turn it around" },
-                { "SkiResort.LiftTooltip.ALIGN_PARTNER_AWAY", "The other station faces away from this one" },
+                // In place of the angle row, naming the station that faces away: THIS = the station being placed, moved or selected
+                // (yaw beyond 90°), OTHER = its partner (this station sits behind the partner's stub, StationAlign READOUT CLASS).
+                { "SkiResort.LiftTooltip.ALIGN_AWAY[ThisBase]", "This base station faces away from the top station. Turn it around." },
+                { "SkiResort.LiftTooltip.ALIGN_AWAY[ThisTop]", "This top station faces away from the base station. Turn it around." },
+                { "SkiResort.LiftTooltip.ALIGN_AWAY[OtherBase]", "The base station faces away from this one. Turn the base station around." },
+                { "SkiResort.LiftTooltip.ALIGN_AWAY[OtherTop]", "The top station faces away from this one. Turn the top station around." },
                 { "SkiResort.LiftTooltip.BULLDOZE_SECTION", "Removes 1 lift section. The lift stops until you redraw it." },
                 { "SkiResort.LiftTooltip.BULLDOZE_TOWER", "Removes every section attached to this tower." },
                 // A bulldozer drag over several cables is not "a tower".
@@ -2846,6 +2865,10 @@ namespace SkiResortMod
                 { "SkiResort.CatTrack.TOO_STEEP", "Too steep: the track needs about {SHORT} more length. Add a switchback." },
                 { "SkiResort.CatTrack.TOO_STEEP_SPOT", "Too steep at one spot. Move the track to more level ground there." },
                 { "SkiResort.CatTrack.TERRAIN_UNREAD", "The terrain could not be read. Try again." },
+                { "SkiResort.CatTrack.JOIN_REFUSED", "The cat track was not connected." },
+                { "SkiResort.CatTrack.JOIN_PARTLY", "One end of the cat track was connected, the other was not." },
+                { "SkiResort.CatTrack.JOIN_HIGHWAY", "The way there crosses a highway or a major road." },
+                { "SkiResort.CatTrack.JOIN_SHAPE", "The track cannot take the longer shape." },
                 { "SkiResort.CatTrack.WRITE_FAILED", "The terrain could not be changed, so nothing was graded. Try again." },
                 // SkiRunGateCascadeSystem.Confirm, the dialog before a Welcome Sign with bound runs is bulldozed. {COUNT} is an integer.
                 { "SkiResort.SignDelete.CONFIRM_ONE", "Bulldozing this Welcome Sign also deletes the 1 ski trail linked to it, with its glade trees and border props. There is no refund and no undo. Lifts and buildings stay. To move the sign, use Relocate in its info panel. To remove everything this mod placed in the city, use Delete all ski resort content in Options > Modular Ski Resort > Reset. Bulldoze it?" },
@@ -2861,7 +2884,7 @@ namespace SkiResortMod
                 // SkiParkingRingTooltipSystem, the line under the cursor while a road lodge is placed. {RADIUS} is a length (m / yd, km / mi
                 // by the unit setting). SkiParkingRules.RadiusM is the radius.
                 { "SkiResort.Tooltip.PARKING_RING", "Guests who drive need car spaces inside the bright blue ring, {RADIUS} around this lodge." },
-                // The same line while the lodge stands off-road: no ring. {DIST} is a length (LiftServedRule.LinkMeters). The second one while
+                // The same line while the lodge stands off-road: no ring. {DIST} is a length (BaseAreaRules.OutlineM). The second one while
                 // such a cat track is already there.
                 { "SkiResort.Tooltip.LODGE_OFF_ROAD", "No road here. This lodge needs a cat track within {DIST} linked to a road lodge or bus depot." },
                 { "SkiResort.Tooltip.LODGE_SUPPLIED", "No road here. The cat track supplies this lodge, and it needs no parking." },

@@ -64,6 +64,8 @@
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiCustodyVehicle.cs" Link="SkiCustodyVehicle.cs" />
     <!-- 1.1 T351a SL-LU: the lunch job rule across a save (pure: System + Unity.Mathematics) -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiLunchRules.cs" Link="SkiLunchRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\BaseAreaRules.cs" Link="BaseAreaRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\BaseLinkRules.cs" Link="BaseLinkRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiLiftService.cs" Link="SkiLiftService.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiLiftDayRules.cs" Link="SkiLiftDayRules.cs" />
     <!-- SL-CV4: the pure custody rules mirror the kinds; PowerDebounce reads LiftLoopHold's LoopGate. -->

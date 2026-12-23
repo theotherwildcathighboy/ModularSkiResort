@@ -156,15 +156,7 @@ namespace SkiResortMod.Systems
         /// <summary>The settings' grade knobs (Options are in degrees; 14 = 25 %), at the width of the profile in use.</summary>
         private GradeParams GradeParamsNow()
         {
-            var p = new GradeParams();
-            var s = Mod.Settings;
-            if (s != null)
-            {
-                p.MaxGrade = DisplayUnits.CatTrackMaxGrade(s.CatTrackGradeMaxDeg);
-                p.CutRun = math.clamp(s.CatTrackGradeCutRun, 1f, 3f);
-                p.FillRun = math.clamp(s.CatTrackGradeFillRun, 1f, 4f);
-                p.Mode = s.CatTrackGradeConstant ? GradeProfileMode.ConstantGrade : GradeProfileMode.FollowGround;
-            }
+            GradeParams p = TrailSystem.TrackSettings();
             if (SkiWay)
                 return GradeParams.SkiWay(p, CatPieceWidthM);
             p.TopWidthM = CatPieceWidthM;

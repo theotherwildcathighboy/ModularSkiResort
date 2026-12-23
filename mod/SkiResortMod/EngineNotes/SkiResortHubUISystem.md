@@ -581,6 +581,11 @@ Appended fields and bindings by contract:
   The census lot groups of 10 or more spaces are places too. So are the vanilla hotels, clinics, restrooms and stops of the places scan.
   The map signature now holds the grading scheme and the unit setting. A switch with the map open rebuilds the map. Every path
   writes every field.
+- 110 (Connect refused): `joinRefused` {trail, partly, why, shortM}: why Connect left a cat track's end as it was (`TrailSystem.JoinRefusal`).
+  `why` is the key after `GradeMsg.Prefix`, "" = none. It goes with the next edit of any trail. The picked trail's rows show it.
+- 109 (base areas): `TrailMapState` appends `bases`, the shown area's bases (`SkiBaseAreaSystem`). A row is `TrailMapBase` {entity, name,
+  lines}. `entity` is the building the name flies to (a lodge, else a lift bottom). `lines` is the outline in map units, one flat x, y list
+  per arc, not clamped to the map. The map's base height does not come from it. Every path writes it.
 - 108 (open season): `ResortLive` appends `openSeason`: the calendar's open season runs (`SkiSnowInjectionSystem.OpenSeasonForTrails`).
   With no open trail the hub then says "waiting for snow", never "summer" or "off-season". False on the Not linked row. Every path
   writes it.
@@ -604,7 +609,8 @@ Appended fields and bindings by contract:
   (-1 not read). `parkWaitNeedCm` is the trail's open depth. Every path writes every field.
 - 104 (loose trail ends): `RunRow` appends `joinTop` and `joinBottom`: the trails the row's loose top / bottom stops short of
   (TrailSystem.LooseEndsOf, rule TrailJoinRules.LooseEnds), Entity.Null when none. New trigger `joinLooseEnd` (trail): the row's Join
-  loose end (TrailSystem.RequestJoinLooseEnds, free, one undo step). Problem code 37 `TrailLooseEnd`: `detail` 0 top / 1 bottom,
+  loose end (TrailSystem.RequestJoinLooseEnds, free, one undo step). A cat track's row carries them too. Its Connect grades the end stretch
+  again (EngineNotes/TrailSystem.TrackEarth.md). Problem code 37 `TrailLooseEnd`: `detail` 0 top / 1 bottom,
   `subject` the trail, `subjectTop` the other trail, at most TrailSystem.MaxLooseRows per area. Every path writes every field.
 - 103 (season lodge base): `ResortLive` appends `lodgeSeason`: the season of the lodge base (SkiResortScore.LodgeSeason).
   0 is full and 1 is summer with a lift running. 2 is spring, 3 is the fall, 4 is summer with no lift running, 5 is a winter

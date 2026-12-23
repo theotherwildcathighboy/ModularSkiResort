@@ -450,7 +450,7 @@
   // Contract 70 (1.1 T6): the trail map, closed in every scenario but the trail map ones at the end of this file.
   const trailMapClosed = { open: false, ready: false, minX: 0, minZ: 0, sizeM: 0, grid: 96, shade: "", relief: "", reliefMinX: 0, reliefMinZ: 0, reliefSizeM: 0,
     reliefLayers: 0, view: 0, pano: "", panoState: 0, panoAzDeg: 0, panoBack: false, summitM: -1, baseM: -1, panoLines: [], panoSpots: [], numbersOn: true, exportState: 0, exportFile: "",
-    exportFail: 0, trails: [], lifts: [], spots: [], more: 0, places: [], panoPlaces: [], lotSpaces: 0, streetSpaces: 0 };
+    exportFail: 0, trails: [], lifts: [], spots: [], more: 0, bases: [], places: [], panoPlaces: [], lotSpaces: 0, streetSpaces: 0 };
   // Contract 66 (1.1 T5): the old-run conversion card. Hidden (phase 0) in every scenario but the three at the end of this file.
   const convertNone = { phase: 0, open: false, runs: 0, done: 0, total: 0, corridors: 0, networks: 0, bowls: 0, lost: 0, trails: 0, refund: 0,
     bandsKept: 0, featuresDropped: 0, backupFailed: false, backupName: "", undone: false, trailsLost: 0, refused: false, rows: [], more: 0 };
@@ -478,9 +478,10 @@
   const SIGNS_NA = ["naGreen", "naBlue", "naBlack", "naDouble", "caution", "slow", "merge", "rope"];
   const SIGNS_EU = ["euGreen", "euBlue", "euRed", "euBlack", "euRoute", "caution", "slow", "merge", "rope"];
   const signTool = (kinds, active) => ({ active: active || "", kinds, costs: kinds.map((k) => (k === "rope" ? 100 : 50)) });
-  const base = { hubOpen: false, contract: 108, skiDay, residentSkiers, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
+  const base = { hubOpen: false, contract: 110, skiDay, residentSkiers, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
     resorts: [], resortLive: [], selectedResort: NULL, runs: [], runLive: [], lifts: [], problems: [], city, pisteMap: true, follow: 0, history: [],
     liftLine: { available: true, active: false, state: "PickBase", type: "" }, quickRuns, lodgeParking, lodgeSeats, buildings,
+    joinRefused: { trail: { index: 0, version: 0 }, partly: false, why: "", shortM: 0 },
     runReplaced: { seq: 0, from: { index: 0, version: 0 }, to: { index: 0, version: 0 } },
     drawRun: { active: false, bowl: false, groomed: true, guns: false, lights: false, park: false, parkPick: 0, signs: true, parkPicking: false, parkTrail: NULL, parkTrailName: "", pending: false, pendingBlock: "", catTrack: false, skiWay: false, trackGuns: true, snap: true }, mergedLodges, mergeCard,
     mergeOverlay: { armed: false, allowed: 0, tooSmall: 0, geometry: true, reachM: 800 }, snowCard: snowCardHidden, staffCard: staffCardHidden,
@@ -940,6 +941,19 @@
   for (const p of spotCands) if (mapSpots.length < 3 && mapSpots.every((k) => Math.hypot(k.x - p.x, k.y - p.y) >= 80)) mapSpots.push(p);
   // Contract 74 (T328): the relief image. The harness cannot load live://, so it shows a static PNG of the same C# rule over this same
   // ground (TrailBatch TB-M9 renders it from TrailMapRules.ReliefPixelOf and fails when the committed file is stale).
+  const mapBase = (name, id, at) => {
+    const R = 125 * 1000 / BOX_M, lines = [];
+    for (const [x, y] of at) {
+      let run = [];
+      for (let k = 0; k <= 48; k++) {
+        const px = x + R * Math.cos(k * Math.PI / 24), py = y + R * Math.sin(k * Math.PI / 24);
+        if (at.every(([u, v]) => Math.hypot(px - u, py - v) >= R - 0.01)) run.push(Math.round(px), Math.round(py));
+        else { if (run.length > 2) lines.push(run); run = []; }
+      }
+      if (run.length > 2) lines.push(run);
+    }
+    return { entity: E(id), name, lines };
+  };
   const trailMapOpen = { open: true, ready: true, minX: -800, minZ: -800, sizeM: BOX_M, grid: G, shade, relief: "/harness/relief-ashflat.png", more: 2,
     // Contract 75 (T337): the box the image was built for, and its layers (forest 1, water 2) for the legend.
     reliefMinX: -800, reliefMinZ: -800, reliefSizeM: BOX_M, reliefLayers: 3,
@@ -952,6 +966,8 @@
     // Contract 79 (P3a), r9: the area's summit and base (C#: the hub's Mountain values, summit - base = the area row's verticalM)
     summitM: AREA_SUMMIT_M, baseM: AREA_BASE_M,
     spots: mapSpots,
+    // The base areas as C# derives them (125 m around each member: 78 units on this map)
+    bases: [mapBase("Main base", 501, [[300, 845], [340, 860], [270, 800]]), mapBase("East base", 302, [[780, 880]]), mapBase("Mid-mountain", 502, [[455, 430]])],
     // T353c (contract 85, T353b): the Plan's merged place rows (map units; facts: tickets 1, food 2, school 4, first aid 8, restroom 16, bus 128,
     // parking 512, paid 1024), synthetic: the base lodge with its bus stop, a free and a paid lot, the school, the patrol hut, a mid hut
     places: [
@@ -1237,6 +1253,10 @@
       problems: [
         { sign: SIGN, code: 37, severity: 1, subject: E(202), subjectTop: E(205), name: "", count: -1, pct: -1, factor: "", more: 0, detail: 1, ifFixed: -1, buildItem: "" },
       ] });
+    // Connect left the end as it was: the picked trail's title has the reason under it (a fixed one, one with a length)
+    const refusedJoin = (partly, why, shortM) => Object.assign({}, S["Ash Flat, no tool on (runs, lifts, problems), loose trail end"], { joinRefused: { trail: E(202), partly, why, shortM } });
+    S["Ash Flat, no tool on (runs, lifts, problems), loose trail end refused"] = refusedJoin(false, "GUARD_CROSSED_RUN_BAND", 0);
+    S["Ash Flat, no tool on (runs, lifts, problems), loose trail end too steep"] = refusedJoin(true, "TOO_STEEP", 48);
     // Ten loose trail ends in one area (a converted Corwen save). C# sends at most MaxBandRows (8) rows and `count` = all ten on each: the band
     // folds them into ONE row, "10 trail ends stop short of another trail".
     S["Ash Flat, no tool on (runs, lifts, problems), ten loose trail ends"] = Object.assign({}, pick, {

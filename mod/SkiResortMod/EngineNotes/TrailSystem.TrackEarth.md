@@ -32,7 +32,33 @@ No Trail* file names `HeightmapWriter`. A door file names its own writer only. T
 Every path sets `LastCatTracks` (`CatTracksResult`: the request's sequence, the pieces built, the join index of the refused or
 failed piece). The first line of the apply sets "nothing built", so an exception also reports. The tool keeps the pieces not built.
 
-The ground stays graded after an undo or a delete. There is no terrain undo.
+The ground stays graded after the undo or the delete of a created track. Only Connect takes its ground back.
+
+## JoinTrackEnds (Connect)
+
+The hub's Connect on a cat track (`Op.JoinEnds`, `TrailSystem.JoinLooseEnds`) comes here with the track's loose ends.
+
+1. Each end bends onto its host (`TrailEditRules.BendEnd`, at most 45 % of the track). The points past the bend stay bit for bit.
+   `TrailEndRules.Seam` finds where the moved stretch starts.
+2. `PlanTrackEnd` solves that stretch only: `GradeSolver.Run` on the live heights, then `TrackBed.PlanOn` on the base map. The params are the
+   settings' (`TrackSettings`) at the track's own width, always following the ground. A track does not save that it was built with Dig
+   only, so its new end is graded with cut and fill.
+3. `GradeHold` keeps the rest. A raster ends in a round cap at both ends of its path. The cap at the seam would flatten the track's own bed, and
+   the cap at the host the host's bed. So a texel nearer to the kept center line than to the stretch keeps its height, and so does every
+   texel on another cat track. The other cat tracks also count as crossed runs in this solve, so the bench fades into their ground.
+4. All ends are planned before the first write. An end that cannot be graded stays as it is, and the other one still joins. On a track so
+   short that the two bends would meet, one end joins per click.
+5. The writes, one terrain epoch, then the shape (`JoinShape`: free, m_Paid kept). One undo step holds the snapshot and a `GroundPatch`
+   per write.
+
+The undo (`TakeGroundBack`, `TrackBed.TakeBack`) puts a texel back only while it still holds the height the write gave it. Ground changed
+since then stays. If the map refuses the write, the step stays on the stack and the track keeps its shape.
+
+A refusal sets `JoinRefusal`. `RefusalTooltipSystem` shows it at the pointer once the pointer is back over the map, because the game draws
+no mouse tooltip over the panel.
+
+A trail built beside a loose cat track end does not move it (`TrailJoinRules.JoinsAtBuild`). That would grade another track unasked. The
+hub lists the end, and Connect joins it. Nothing runs on load.
 
 ## Preview vs. Create
 
@@ -41,7 +67,7 @@ meets its trunk, the built grade can differ a little from the preview.
 
 ## Logs
 
-One `Trail [track]` line per apply (GRADED, PARTLY GRADED) and per refusal, with each piece's plan line.
+One `Trail [track]` line per apply (GRADED, PARTLY GRADED), per Connect (CONNECTED, PARTLY CONNECTED, NOT CONNECTED) and per refusal, with each piece's plan line.
 The GRADED line gives the phase times (dry pass, writes, trails). Each plan line gives its stage times (pre-image read, obstacles,
 raster, guards, bands and after-image).
 

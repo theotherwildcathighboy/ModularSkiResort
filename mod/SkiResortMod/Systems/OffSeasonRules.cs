@@ -153,8 +153,8 @@ namespace SkiResortMod.Systems
             return CloseAction.None;
         }
 
-        /// <summary>CloseActionOf with the summer lodge: a lodge within SkiLiftSpreadRules.TramReachM of a tram's base
-        /// (<paramref name="servesTram"/>) is the tram's sightseers' lodge. It is never closed off-season (half staff still applies), and one
+        /// <summary>CloseActionOf with the summer lodge: a lodge near a tram's base station or in its base area (SkiLiftSpreadRules.SummerLodge,
+        /// <paramref name="servesTram"/>) is the tram's sightseers' lodge. It is never closed off-season (half staff still applies), and one
         /// the resort closed before (a save from an older build, or a tram built in summer) opens again. The summer tram's riders are vanilla
         /// sightseeing tourists heading to our lodges (SkiOutingRules): a closed lodge draws none, and the tram would run empty all
         /// summer.</summary>

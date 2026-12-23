@@ -1,6 +1,8 @@
 // Loose trail ends join a new trail at build time and through the hub's Connect button (TrailJoinRules: JoinsOnto, LooseEnds, Same).
 // Cases TB-JL1..TB-JL9: the owner's cat track case both ways, the reach, held ends, kinds, the preview with no side effect, apply and
 // undo, the button rule, pending pieces, both ends. TB-JL10: the box skip (TrailBox) gives the scan's answer bit for bit.
+// TB-JL11..TB-JL14: a cat track's loose ends: listed and joined by Connect only, held by either station or a resort building, the stretch
+// the join moves (TrailEndRules.Seam, Side).
 
 using System;
 using System.Collections.Generic;
@@ -21,6 +23,8 @@ namespace TrailBatch
             JlButtonRule();
             JlPieces();
             JlBoxSkip();
+            JlCatTracks();
+            JlStretch();
         }
 
         private const byte JlG = TrailRules.TrailGroomed, JlC = TrailRules.TrailCatTrack, JlB = TrailRules.TrailBowl;
@@ -120,12 +124,12 @@ namespace TrailBatch
             }
             Check(!liftMoved, "TB-JL4", "an end at a lift's base station stays (the skiers take the lift there)");
             Check(!branchMoved, "TB-JL4", "an end on another trail stays (it already joins that trail)");
-            Check(TrailJoinRules.Held(atLift.Pos[0], true, JlNone, bottoms, shapes, 0) == false &&
-                  TrailJoinRules.Held(atLift.Pos[atLift.Count - 1], false, JlNone, bottoms, shapes, 0), "TB-JL4",
+            var at = new TrailEndTargets { LiftTops = JlNone, LiftBottoms = bottoms, Trails = shapes };
+            Check(!TrailEndRules.Held(true, atLift.Pos[0], 40f, 0, JlG, at) && TrailEndRules.Held(false, atLift.Pos[atLift.Count - 1], 40f, 0, JlG, at), "TB-JL4",
                   "a base station holds an end, not a top (each end has its own role)");
         }
 
-        // TB-JL5: a cat track's ends never move, a bowl's neither; a new bowl hosts nothing
+        // TB-JL5: a trail built beside them never moves a cat track's ends or a bowl's; a new bowl hosts nothing
         private static void JlKinds()
         {
             float d = JlReachM - 0.5f;
@@ -134,7 +138,7 @@ namespace TrailBatch
             TrailShape bowl = TrailRules.Line(new float2(100f, 600f), new float2(100f, d), 60f);
             List<LooseJoin> js = TrailJoinRules.JoinsOnto(new List<TrailShape> { oldTrack, bowl }, new byte[] { JlC, JlB }, new[] { track }, JlC,
                                                          JlNone, JlNone);
-            Check(js.Count == 0, "TB-JL5", "an old cat track and a bowl keep their ends (a cat track stays on the ground it was graded on)");
+            Check(js.Count == 0, "TB-JL5", "an old cat track and a bowl keep their ends (no build grades another track again)");
             TrailShape run = TrailRules.Line(new float2(0f, 600f), new float2(0f, d), 40f);
             Check(TrailJoinRules.JoinsOnto(new List<TrailShape> { run }, new byte[] { JlG }, new[] { track }, JlB, JlNone, JlNone).Count == 0,
                   "TB-JL5", "a new bowl takes no joined end (its mask has no spine)");
@@ -249,10 +253,11 @@ namespace TrailBatch
                     bottoms.Add(s.Pos[s.Count - 1] + new float2((float)rng.NextDouble() * 40f - 20f, (float)rng.NextDouble() * 40f - 20f));
                 }
                 fastTime.Start();
-                List<LooseJoin> fast = TrailJoinRules.LooseEnds(shapes, kinds, groups, tops, bottoms);
+                var lots = new List<float2[]> { JlLot(shapes[rng.Next(n)].Pos[0] + 30f) };
+                List<LooseJoin> fast = TrailJoinRules.LooseEnds(shapes, kinds, groups, tops, bottoms, buildings: lots);
                 fastTime.Stop();
                 fullTime.Start();
-                List<LooseJoin> full = TrailJoinRules.LooseEnds(shapes, kinds, groups, tops, bottoms, prune: false);
+                List<LooseJoin> full = TrailJoinRules.LooseEnds(shapes, kinds, groups, tops, bottoms, prune: false, buildings: lots);
                 fullTime.Stop();
                 if (!JlSameJoins(fast, full))
                     bad++;
@@ -269,6 +274,82 @@ namespace TrailBatch
                               $"{fullTime.Elapsed.TotalMilliseconds:F1} ms scanning every trail; {joins} join(s)");
             Check(bad == 0 && joins >= 40, "TB-JL10",
                   $"the box skip equals the full scan on {layouts} random layouts ({ends} trail ends, {joins} joins found): {bad} differ");
+        }
+
+        /// <summary>A 40 x 40 m lot.</summary>
+        private static float2[] JlLot(float2 c) =>
+            new[] { c + new float2(-20f, -20f), c + new float2(20f, -20f), c + new float2(20f, 20f), c + new float2(-20f, 20f) };
+
+        // TB-JL11: a cat track's loose end is listed; unknown buildings list none. TB-JL12: either station holds either end.
+        // TB-JL13: a resort building within the supply distance of the track holds its end, one farther off does not.
+        private static void JlCatTracks()
+        {
+            float reach = TrailEditRules.TouchReachM(40f, 12f), d = reach - 1f;
+            TrailShape trail = TrailRules.Line(new float2(-400f, 0f), new float2(400f, 0f), 40f);
+            TrailShape track = TrailRules.Line(new float2(0f, 600f), new float2(0f, d), 12f);
+            var shapes = new List<TrailShape> { trail, track };
+            var kinds = new byte[] { JlG, JlC };
+            var groups = new long[] { 0, 1 };
+            var noLots = new List<float2[]>();
+            List<LooseJoin> Ends(List<float2> tops, List<float2> bottoms, List<float2[]> lots) =>
+                TrailJoinRules.LooseEnds(shapes, kinds, groups, tops, bottoms, buildings: lots);
+            List<LooseJoin> ends = Ends(JlNone, JlNone, noLots);
+            Check(ends.Count == 1 && ends[0].Trail == 1 && !ends[0].AtStart && ends[0].Host == 0 && JlOnSpine(ends[0].Shape.Pos[ends[0].Shape.Count - 1], trail) &&
+                  JlKeptPastBend(track, ends[0].Shape, false), "TB-JL11", $"a cat track that ends {d:F0} m short of a trail has one loose end ({ends.Count})");
+            Check(Ends(JlNone, JlNone, null).Count == 0, "TB-JL11", "before the resort buildings are known no cat track end is called loose");
+            if (ends.Count == 1)
+            {
+                shapes[1] = ends[0].Shape;
+                Check(Ends(JlNone, JlNone, noLots).Count == 0, "TB-JL11", "after Connect nothing is left to join");
+                shapes[1] = track;
+            }
+            var near = new List<float2> { new float2(15f, d) };
+            Check(Ends(near, JlNone, noLots).Count == 0 && Ends(JlNone, near, noLots).Count == 0, "TB-JL12", "a top or a base station at a cat track's end holds it");
+            float beside = TrailEndRules.StationReachM + 6f + TrailEndRules.BuildingLinkM;
+            Check(Ends(new List<float2> { new float2(beside - 0.5f, d) }, JlNone, noLots).Count == 0, "TB-JL12", $"a cat track that ends {beside - 0.5f:F0} m from a station is beside it");
+            Check(Ends(new List<float2> { new float2(beside + 0.5f, d) }, JlNone, noLots).Count == 1, "TB-JL12", "a station farther off holds nothing");
+            kinds[1] = JlG;
+            Check(Ends(near, JlNone, noLots).Count == 1 && Ends(JlNone, near, noLots).Count == 0, "TB-JL12", "a trail's bottom is held by a base station only");
+            Check(Ends(JlNone, JlNone, new List<float2[]> { JlLot(new float2(30f, d)) }).Count == 1, "TB-JL13", "a building holds no trail end");
+            kinds[1] = JlC;
+            float hold = 6f + TrailEndRules.BuildingLinkM;
+            Check(Ends(JlNone, JlNone, new List<float2[]> { JlLot(new float2(20f + hold - 0.5f, d)) }).Count == 0, "TB-JL13", "a cat track that ends at a lodge keeps its end");
+            Check(Ends(JlNone, JlNone, new List<float2[]> { JlLot(new float2(20f + hold + 0.5f, d)) }).Count == 1, "TB-JL13", "a lodge out of supply distance holds nothing");
+            Check(Ends(JlNone, JlNone, new List<float2[]> { JlLot(new float2(0f, d)) }).Count == 0, "TB-JL13", "an end on the lot is held");
+            Check(TrailEndRules.BuildingLinkM == LiftServedRule.LinkMeters, "TB-JL13", "the building distance is the lodge supply's");
+        }
+
+        // TB-JL14: the stretch a join moves: from the seam to the end; every point on the kept side is the old one, bit for bit
+        private static void JlStretch()
+        {
+            var rng = new System.Random(266);
+            int bad = 0, n = 0;
+            for (int i = 0; i < 200; i++)
+            {
+                TrailShape s = JlBent(rng, null);
+                bool atStart = rng.Next(2) == 0;
+                int k = atStart ? 0 : s.Count - 1;
+                float2 to = s.Pos[k] + new float2((float)rng.NextDouble() * 80f - 40f, (float)rng.NextDouble() * 80f - 40f);
+                TrailShape j = TrailEditRules.BendEnd(s, atStart, to);
+                int seam = TrailEndRules.Seam(s, j, atStart);
+                if (seam < 0)
+                {
+                    bad++;
+                    continue;
+                }
+                List<float2> moved = TrailEndRules.Side(j, seam, atStart, true), kept = TrailEndRules.Side(j, seam, atStart, false);
+                bool ok = moved.Count + kept.Count == j.Count + 1 && moved.Count >= 2;
+                ok &= atStart ? moved[0].Equals(to) && moved[moved.Count - 1].Equals(kept[0]) : moved[moved.Count - 1].Equals(to) && moved[0].Equals(kept[kept.Count - 1]);
+                for (int q = 0; ok && q < kept.Count; q++)
+                    ok &= kept[q].Equals(s.Pos[atStart ? s.Count - kept.Count + q : q]);
+                float length = 0f;
+                for (int q = 1; q < moved.Count; q++)
+                    length += math.distance(moved[q - 1], moved[q]);
+                ok &= length <= TrailEditRules.BendLengthM(math.distance(s.Pos[k], to), TrailRules.LengthM(s)) + math.distance(s.Pos[k], to) + 2f * TrailRules.PointStepM;
+                n++;
+                bad += ok ? 0 : 1;
+            }
+            Check(bad == 0, "TB-JL14", $"the moved stretch and the kept side split the joined trail at the seam on {n} random joins: {bad} wrong");
         }
 
         /// <summary>A bent trail of 3-5 straight legs, 12-60 m wide, inside a 3 km square; near <paramref name="near"/> (its end within about
