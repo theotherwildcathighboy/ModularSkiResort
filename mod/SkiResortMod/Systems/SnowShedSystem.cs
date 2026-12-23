@@ -185,6 +185,7 @@ namespace SkiResortMod.Systems
                     EntityManager.SetComponentData(p, net);
                     geo.m_MergeLayers = Layer.None;
                     geo.m_EdgeLengthRange.max = SnowShedRules.EdgeLengthMaxM;
+                    geo.m_ElevatedLength = SnowShedRules.EdgeLengthMaxM;   // the tool splits a raised course by this one (CourseSplitSystem.cs:3532)
                     EntityManager.SetComponentData(p, geo);
                     string mirror = "no PlaceableNetData";
                     if (EntityManager.TryGetComponent(p, out PlaceableNetData place))
