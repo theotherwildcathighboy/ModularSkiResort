@@ -903,7 +903,7 @@ namespace SkiResortMod.Systems
         /// <summary>The hub's read of one trail: its reason, the clock minute (0..1439) the closure ends (-1 none or unknown) and the danger
         /// word 0..4 (-1 unknown: a cat track, a 1.0.x area, a trail with no start zone). <paramref name="nowFrame"/> and
         /// <paramref name="nowMinute"/> place the until frame on the clock.</summary>
-        internal HazardReason TrailHub(Entity trail, uint nowFrame, int nowMinute, out int untilMinute, out int dangerLevel)
+        internal HazardReason TrailHub(Entity trail, uint nowFrame, double nowMinute, out int untilMinute, out int dangerLevel)
         {
             untilMinute = -1;
             dangerLevel = -1;

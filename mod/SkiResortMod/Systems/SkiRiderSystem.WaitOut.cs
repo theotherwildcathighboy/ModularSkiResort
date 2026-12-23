@@ -33,6 +33,12 @@ namespace SkiResortMod.Systems
                     m_TopOpensAt[kv.Key] = kv.Value;
         }
 
+        /// <summary>The clock minute (0..1439) the lift at this base opens after avalanche control, -1 when it does not wait or the time is not
+        /// known. The same clock as the trail's own "until" (SkiHazardSystem.TrailHub).</summary>
+        internal int OpensMinuteOf(Entity baseStation) =>
+            m_Time == null || !m_TopOpensAt.TryGetValue(baseStation, out uint opens) ? -1
+                : AvalancheRules.MinuteOfFrame((int)opens, m_Simulation.frameIndex, SkiDayRules.HourOf(m_Time.normalizedTime) * 60.0);
+
         /// <summary>Day rider <paramref name="r"/>, ready in the line of a lift that waits for avalanche control, leaves it now. True: the line
         /// pass is done with it (it left, or the pass has no budget left and the next one asks again).</summary>
         private bool LeavesTheWait(Rider r, uint now)

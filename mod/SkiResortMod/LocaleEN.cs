@@ -1562,7 +1562,7 @@ namespace SkiResortMod
                 // A lift without a base station stores its name on the top.
                 { "SkiResort.Hub.LIFT_NAME_TIP", "The name is stored on the base station, or on the top station while there is no base." },
                 { "SkiResort.Hub.LIFT_TIP[TramStorm]", "Stops only in the strongest storms." },
-                { "SkiResort.Hub.LIFT_SIGN_TIP", "A lift is linked to the ski area of its base station. A trail stays linked to the ski area it was drawn for." },
+                { "SkiResort.Hub.LIFT_SIGN_TIP", "A lift is linked to the ski area of its base station." },
                 // The picked lift's rider rows in the Lifts view (hubText.ts, LiftRiders.tsx).
                 { "SkiResort.Hub.LIFT_CLOSE", "Close lift" },
                 { "SkiResort.Hub.LIFT_CLOSE_TIP", "Boarding stops. Chairs stop when the last rider arrives. Saved with the city." },
@@ -1947,9 +1947,9 @@ namespace SkiResortMod
                 // CG-T2: {SEATS} and {SPEED}, no digit; a placeholder text, LiftRow.seats / speedMps per lift type (hubText.ts
                 // HUB_FMT.liftCapacityTip). CG-T7: no "spaced"; a tram row's capacity includes its station stops
                 // (HubRules.ShuttleCapacityPerHour). An unpowered lift shows capacity – (SkiResortStatsSystem, HubRules.LiftCapacityShown).
-                { "SkiResort.Hub.LIFT_CAPACITY_TIP", "{SEATS} seats per chair or cabin at {SPEED}. Tram: time at stops included. None while closed, without power or without an open trail." },
+                { "SkiResort.Hub.LIFT_CAPACITY_TIP", "{SEATS} seats per chair or cabin at {SPEED}. Tram: time at stops included. None without power or an open trail." },
                 // The Lifts view's totals row (it sums several lift types: no {SEATS} / {SPEED}); the area total sums only the lifts that carry.
-                { "SkiResort.Hub.LIFTS_TOTAL_CAPACITY_TIP", "Lifts that take riders now (power, an open trail, not closed), and lifts closed only for the night. Tram: time at station stops included." },
+                { "SkiResort.Hub.LIFTS_TOTAL_CAPACITY_TIP", "Lifts that take riders now. None without power. Tram: time at station stops included." },
                 { "SkiResort.Hub.LIFT_RUNS", "Trails it serves" },
                 { "SkiResort.Hub.LIFT_COST", "Upkeep" },
                 // A lift without power pays a quarter, or a tenth while its ski area has no open trail (SkiMoneyRules.LiftChargeBillingOf):
@@ -2447,8 +2447,8 @@ namespace SkiResortMod
                 { "SkiResort.Hub.TODAY[Danger]", "Avalanche danger" },
                 { "SkiResort.Hub.TODAY_TIP[Danger]", "Highest danger on any trail here, from fresh snow and warm spells on steep start zones." },
                 { "SkiResort.Hub.TODAY_EVENT[PowderRush]", "Powder rush: {N} skiers in line at {NAME}" },
-                { "SkiResort.Hub.TODAY_EVENT[Control]", "Avalanche control: {N} trails opened late" },
-                { "SkiResort.Hub.TODAY_EVENT[ControlOne]", "Avalanche control: 1 trail opened late" },
+                { "SkiResort.Hub.TODAY_EVENT[Control]", "Avalanche control: {N} trails open late" },
+                { "SkiResort.Hub.TODAY_EVENT[ControlOne]", "Avalanche control: 1 trail opens late" },
                 { "SkiResort.Hub.TODAY_EVENT[HazardClosed]", "{NAME} closed: avalanche danger" },
                 { "SkiResort.Hub.TODAY_EVENT[Avalanche]", "Avalanche on {NAME}" },
                 { "SkiResort.Hub.TODAY_EVENT[AvalancheHurt]", "Avalanche on {NAME} injured {N} skiers" },
@@ -2468,8 +2468,15 @@ namespace SkiResortMod
                 { "SkiResort.Hub.PROBLEM_TIP[HazardClosed]", "No patrol covers these trails. They reopen when the danger falls." },
                 { "SkiResort.Hub.PROBLEM_TIP[HazardDebris]", "A slide closed these trails. They reopen when the debris is cleared." },
                 { "SkiResort.Hub.LIFT_SERVICE_FMT[Why]", "{WORD}: {REASON}" },
-                { "SkiResort.Hub.LIFT_WHY[NoTrail]", "no open trail" },
+                { "SkiResort.Hub.LIFT_WHY[NoTrail]", "no open trail at the top" },
                 { "SkiResort.Hub.LIFT_WHY[Destroyed]", "destroyed" },
+                // Line 2 of a closed lift row (hubRules.liftClosedLine), the words of LIFT_WHY.
+                { "SkiResort.Hub.LIFT_CLOSED[Control]", "Avalanche control until {TIME}" },
+                { "SkiResort.Hub.LIFT_CLOSED[ControlNoTime]", "Avalanche control" },
+                { "SkiResort.Hub.LIFT_CLOSED[NoTrail]", "No open trail at the top" },
+                { "SkiResort.Hub.LIFT_CLOSED[Player]", "Closed by you" },
+                { "SkiResort.Hub.LIFT_CLOSED[Power]", "No power at the base station" },
+                { "SkiResort.Hub.LIFT_CLOSED[Reopens]", "Opens within the hour" },
                 { "SkiResort.Hub.LIFT_WHY[Debris]", "avalanche debris" },
                 { "SkiResort.Hub.LIFT_WHY[Opening]", "avalanche control" },
                 { "SkiResort.Hub.LIFT_WHY[Storm]", "storm" },

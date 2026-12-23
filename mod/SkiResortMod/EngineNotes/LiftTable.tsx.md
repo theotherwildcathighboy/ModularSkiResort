@@ -18,6 +18,18 @@ Line 2 ends with the lift's clock (`hubRules.liftClock`), right-aligned beside t
 - "Opens 08:00" before the first chair.
 - Nothing while it is stopped or closed for another reason.
 
+A closed lift without a clock says why on line 2 (`hubRules.liftClosedLine`). The words are those of the picked lift's Close row:
+
+- Avalanche control: "Avalanche control until 13:00". Without a known time: "Avalanche control".
+- Every trail in reach of the top is closed: "No open trail at the top".
+- A storm, debris or a ruin: "Closed: storm", "Closed: avalanche debris", "Closed: destroyed".
+- The player's Close: "Closed by you".
+- No power: "No power at the base station".
+- The area's hold after a trail opened (at most one game hour): "Opens within the hour".
+- The night with no clock to show: "Closed for the night".
+
+"Chairs stopped" with no reason from C# keeps an empty line 2, because its status word says all that is known.
+
 A lift that runs without riders keeps its capacity on line 2 in the warning tone. Its tooltip and the band's LiftNoRiders row say why.
 
 `hubRules.liftCostReason` gives the "billed at 25 %" reason, and `liftCostReducedEntry` maps it to its text.

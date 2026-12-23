@@ -646,13 +646,17 @@ namespace SkiResortMod.Systems
             return carries ? capacity : -1f;
         }
 
-        /// <summary>the capacity a lift row adds to "Capacity, all lifts" and the Overview's "Uphill capacity", and shows on its
-        /// row: <paramref name="capacity"/> while the lift takes riders now or is closed only for the night (outside the lift hours, or in the dark: the
-        /// figure is what opens at the first chair, so it never drops to 0 every evening); −1 while the player's Close, a storm hold,
+        /// <summary>The capacity a lift row shows: <paramref name="capacity"/> while the lift takes riders now or is closed only for the
+        /// night (outside the lift hours, or in the dark: its tooltip keeps the figure); −1 while the player's Close, a storm hold,
         /// debris, a ruin, a blocked top or a timed opening keeps it shut (it carries nobody, as the Lifts tile counts it). A lift
         /// that carries nothing already has −1 (LiftCapacityShown). HK-r146.</summary>
         public static float LiftCapacityNow(float capacity, LiftClosedWhy closedWhy) =>
             closedWhy == LiftClosedWhy.None || closedWhy == LiftClosedWhy.Night || closedWhy == LiftClosedWhy.Dark ? capacity : -1f;
+
+        /// <summary>What a lift adds to "Capacity, running lifts" (Lifts view, Overview): <paramref name="capacity"/> while it takes riders
+        /// now (LiftCarriesNow, the Lifts tile's rule), else −1. With no lift running the total is unknown ("–"): with the night's lifts in
+        /// it, a morning with every other top closed read one tram's figure beside "0 / 9".</summary>
+        public static float RunningCapacity(float capacity, bool takesRiders) => takesRiders ? capacity : -1f;
 
         /// <summary>A complete lift row (state 0 Running or 1 chairs stopped) carries riders now: it carries (LiftServedRule.Carries:
         /// powered, not held for no open run), its chairs or cabins run (state 0) and nothing closes its boarding (closedWhy None: no

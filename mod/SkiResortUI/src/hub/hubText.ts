@@ -495,7 +495,7 @@ export const HUB_LOC = {
   liftCapacity: ["SkiResort.Hub.LIFT_CAPACITY", "Capacity"],
   // LIFT_RIDE_TIP and LIFT_CAPACITY_TIP are in HUB_FMT ({SPEED}, {SEATS} per lift type). The totals row of the Lifts view sums
   // several types, so it takes this plain tip. The total sums only the lifts that carry.
-  liftsTotalCapacityTip: ["SkiResort.Hub.LIFTS_TOTAL_CAPACITY_TIP", "Lifts that take riders now (power, an open trail, not closed), and lifts closed only for the night. Tram: time at station stops included."],
+  liftsTotalCapacityTip: ["SkiResort.Hub.LIFTS_TOTAL_CAPACITY_TIP", "Lifts that take riders now. None without power. Tram: time at station stops included."],
   liftRuns: ["SkiResort.Hub.LIFT_RUNS", "Trails it serves"],
   liftCost: ["SkiResort.Hub.LIFT_COST", "Upkeep"],
   // Power does not lower the bill, so a reduced row whose status is No power is billed reduced only for NoOpenRun.
@@ -515,7 +515,7 @@ export const HUB_LOC = {
   liftTowerRemoved: ["SkiResort.Hub.LIFT_TOWER_REMOVED", "A tower was removed by another tool."],
   liftNameTip: ["SkiResort.Hub.LIFT_NAME_TIP", "The name is stored on the base station, or on the top station while there is no base."],
   liftTramStorm: ["SkiResort.Hub.LIFT_TIP[TramStorm]", "Stops only in the strongest storms."],
-  liftSignTip: ["SkiResort.Hub.LIFT_SIGN_TIP", "A lift is linked to the ski area of its base station. A trail stays linked to the ski area it was drawn for."],
+  liftSignTip: ["SkiResort.Hub.LIFT_SIGN_TIP", "A lift is linked to the ski area of its base station."],
   // The picked lift's rider rows (LiftRiders.tsx). Riders are citizens in custody (SkiRiderSystem).
   // This text says what the player gets from Close lift: boarding stops, the chairs run empty, then stop.
   liftClose: ["SkiResort.Hub.LIFT_CLOSE", "Close lift"],
@@ -1194,17 +1194,23 @@ export const HUB_LOC = {
   dangerExtreme: ["SkiResort.Hub.DANGER[Extreme]", "Extreme"],
   todayDanger: ["SkiResort.Hub.TODAY[Danger]", "Avalanche danger"],
   todayTipDanger: ["SkiResort.Hub.TODAY_TIP[Danger]", "Highest danger on any trail here, from fresh snow and warm spells on steep start zones."],
-  todayEventControlOne: ["SkiResort.Hub.TODAY_EVENT[ControlOne]", "Avalanche control: 1 trail opened late"],
+  todayEventControlOne: ["SkiResort.Hub.TODAY_EVENT[ControlOne]", "Avalanche control: 1 trail opens late"],
   runHazardControlNoTime: ["SkiResort.Hub.RUN_HAZARD[ControlNoTime]", "Closed for avalanche control."],
   runHazardDanger: ["SkiResort.Hub.RUN_HAZARD[Danger]", "Closed for avalanche danger. It reopens when the danger falls."],
   runHazardDebris: ["SkiResort.Hub.RUN_HAZARD[Debris]", "Buried by an avalanche. It reopens when the debris is cleared."],
   problemTipHazardClosed: ["SkiResort.Hub.PROBLEM_TIP[HazardClosed]", "No patrol covers these trails. They reopen when the danger falls."],
   problemTipHazardDebris: ["SkiResort.Hub.PROBLEM_TIP[HazardDebris]", "A slide closed these trails. They reopen when the debris is cleared."],
-  liftWhyNoTrail: ["SkiResort.Hub.LIFT_WHY[NoTrail]", "no open trail"],
+  liftWhyNoTrail: ["SkiResort.Hub.LIFT_WHY[NoTrail]", "no open trail at the top"],
   liftWhyDestroyed: ["SkiResort.Hub.LIFT_WHY[Destroyed]", "destroyed"],
   liftWhyDebris: ["SkiResort.Hub.LIFT_WHY[Debris]", "avalanche debris"],
   liftWhyOpening: ["SkiResort.Hub.LIFT_WHY[Opening]", "avalanche control"],
   liftWhyStorm: ["SkiResort.Hub.LIFT_WHY[Storm]", "storm"],
+  /* line 2 of a closed lift row (hubRules.liftClosedLine), the words of LIFT_WHY */
+  liftClosedControl: ["SkiResort.Hub.LIFT_CLOSED[ControlNoTime]", "Avalanche control"],
+  liftClosedNoTrail: ["SkiResort.Hub.LIFT_CLOSED[NoTrail]", "No open trail at the top"],
+  liftClosedPlayer: ["SkiResort.Hub.LIFT_CLOSED[Player]", "Closed by you"],
+  liftClosedPower: ["SkiResort.Hub.LIFT_CLOSED[Power]", "No power at the base station"],
+  liftClosedReopens: ["SkiResort.Hub.LIFT_CLOSED[Reopens]", "Opens within the hour"],
   /* the cut-off state line, the slide's roads, the injuries, the evening sweep */
   skiDaysCutOffNoRoad: ["SkiResort.Hub.SKI_DAYS[CutOffNoRoad]", "Cut off: avalanche debris on its road"],
   skiDaysTipCutOff: ["SkiResort.Hub.SKI_DAYS_TIP[CutOff]", "New day skiers cannot arrive until a road crew clears the debris, at most 24 hours. Skiers already here stay."],
@@ -1415,7 +1421,7 @@ export const HUB_FMT = {
   // LiftRow.seats / speedMps per lift type. Both texts hold for the tram too
   liftRideTip: ["SkiResort.Hub.LIFT_RIDE_TIP", "Base to top at {SPEED} line speed, at 1× game speed."],
   // an unpowered lift counts none
-  liftCapacityTip: ["SkiResort.Hub.LIFT_CAPACITY_TIP", "{SEATS} seats per chair or cabin at {SPEED}. Tram: time at stops included. None while closed, without power or without an open trail."],
+  liftCapacityTip: ["SkiResort.Hub.LIFT_CAPACITY_TIP", "{SEATS} seats per chair or cabin at {SPEED}. Tram: time at stops included. None without power or an open trail."],
   capacityValue: ["SkiResort.Hub.CAPACITY_VALUE", "{CAP} skiers/h"],
   /* a summer total of trams only: riders, not skiers (the tram row says riders/h too) */
   capacityValueRiders: ["SkiResort.Hub.CAPACITY_VALUE[Riders]", "{CAP} riders/h"],
@@ -1660,6 +1666,7 @@ export const HUB_FMT = {
   liftLastRide: ["SkiResort.Hub.LIFT_FMT[LastRide]", "Last ride {TIME}"],
   /* The lift row's clock while it takes riders (its posted last ride) and while it is closed for the night before any ride */
   liftOpens: ["SkiResort.Hub.LIFT_FMT[Opens]", "Opens {TIME}"],
+  liftClosedControlUntil: ["SkiResort.Hub.LIFT_CLOSED[Control]", "Avalanche control until {TIME}"],
   /* Line 2 of a lift that runs but gets no riders (the reason is its tooltip's and the band's) */
   liftDetailNoRiders: ["SkiResort.Hub.LIFT_FMT[NoRiders]", "{CAP} skiers/h · no riders"],
   /* a tram open in summer (hubRules.liftLine2Shown) */
@@ -1745,7 +1752,7 @@ export const HUB_FMT = {
    * here from SENT_KEYS: NoticeLines fills it, every other status stays a plain sent key. */
   quickStatusTooLarge: ["SkiResort.Tooltip.QUICK_STATUS[TooLarge]", "Over the size limit shown beside it, or wider than about {DIST} across."],
   todayEventPowderRush: ["SkiResort.Hub.TODAY_EVENT[PowderRush]", "Powder rush: {N} skiers in line at {NAME}"],
-  todayEventControl: ["SkiResort.Hub.TODAY_EVENT[Control]", "Avalanche control: {N} trails opened late"],
+  todayEventControl: ["SkiResort.Hub.TODAY_EVENT[Control]", "Avalanche control: {N} trails open late"],
   todayEventHazardClosed: ["SkiResort.Hub.TODAY_EVENT[HazardClosed]", "{NAME} closed: avalanche danger"],
   todayEventAvalanche: ["SkiResort.Hub.TODAY_EVENT[Avalanche]", "Avalanche on {NAME}"],
   /* a daytime slide; the kind 13 event count = the skiers it hurt (0 for a morning slide: the plain line) */
