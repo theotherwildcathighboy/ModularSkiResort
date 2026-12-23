@@ -44,8 +44,8 @@ road nodes it snaps in plan only. `CourseSplitSystem` then cuts the drawing into
 
 - **Host:** a road, track or path that runs along the shed (under 35 degrees) and lies under its line. Tunnels do not count.
 - **Several levels:** the one nearest to the height the player set. A road that crosses under the shed does not count.
-- **Whole edge:** the curve goes through the host's height at one and two thirds. Where it would still leave the host by more than 15 cm, the
-  edge is cut at the host's node, or 8 m from the end when that node is closer to it.
+- **Whole edge:** the curve goes through the host's height at one and two thirds. An edge that would still leave the host by more than 15 cm is
+  cut at the host's node. When that node is closer than 8 m to the end, the cut is 8 m from the end.
 - **Unchanged:** a shed with no host, and the height of a standing node. An edge between two standing nodes follows the host in one piece.
 - **Same node, same bits:** `GenerateNodesSystem` joins two courses only at an equal position. The height of a node is found once per place.
 - **Elevation:** computed again as `CourseSplitSystem.CalculateElevation` does, but a part on a host keeps its value under 4 m, at least 1 cm.
