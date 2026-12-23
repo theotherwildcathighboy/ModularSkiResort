@@ -355,15 +355,16 @@ namespace SkiResortMod.Systems
 
         /// <summary>A decision point (the top unload, a base line arrival): day rider <paramref name="r"/> at <paramref name="station"/> (a
         /// top when <paramref name="top"/>) of the lift at <paramref name="baseStation"/> goes to lunch at a linked lodge now. True when it was
-        /// seated on the lodge's lunch seat or walks to it (the caller is done with it). Never throws (an exception turns the lunch break off).</summary>
-        private bool TryLunch(Rider r, Entity station, bool top, Entity baseStation)
+        /// seated on the lodge's lunch seat or walks to it (the caller is done with it). Never throws (an exception turns the lunch break off).
+        /// <paramref name="waited"/>: it gives up a long wait in line (LeavesTheWait), so it is hungry now, a taker or not.</summary>
+        private bool TryLunch(Rider r, Entity station, bool top, Entity baseStation, bool waited = false)
         {
             if (!SkiOutingRules.MayLunch(r.Day, r.Outing) || r.Leaving || r.HomeWait || r.Citizen == Entity.Null || !LunchOn)   // no outing lunch
                 return false;
             try
             {
                 LunchThrowAt("decide");
-                return TryLunchCore(r, station, top, baseStation);
+                return TryLunchCore(r, station, top, baseStation, waited);
             }
             catch (Exception e)
             {
@@ -372,7 +373,7 @@ namespace SkiResortMod.Systems
             }
         }
 
-        private bool TryLunchCore(Rider r, Entity station, bool top, Entity baseStation)
+        private bool TryLunchCore(Rider r, Entity station, bool top, Entity baseStation, bool waited)
         {
             uint now = m_Simulation.frameIndex;
             if (top)
@@ -392,9 +393,9 @@ namespace SkiResortMod.Systems
                 return links != null ? JoinLunch(r, memo, links, station, top, baseStation, now) : RefuseJoin(r, memo, now);   // no link
             // one decision per party: its key's hash (the party's hungry minute and stay), else the citizen's
             int key = p != null ? p.Key : r.Citizen.Index, version = p != null ? -1 : r.Citizen.Version;
-            if (!SkiLunchRules.IsTaker(key, version, day))
+            if (!waited && !SkiLunchRules.IsTaker(key, version, day))
                 return false;
-            int hungry = SkiLunchRules.HungryMinute(key, version, day);
+            int hungry = waited ? minute : SkiLunchRules.HungryMinute(key, version, day);
             if (minute > SkiLunchRules.LastStartMinute)
             {
                 // a taker that found no lunch by 13:45 (one per citizen or party a day). "missed" only when it was asked inside the window

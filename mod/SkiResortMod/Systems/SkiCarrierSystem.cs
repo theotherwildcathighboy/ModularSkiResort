@@ -1595,9 +1595,10 @@ namespace SkiResortMod.Systems
         /// <summary>CandidatesAt's test (StartsAtTop) without the open filter: <paramref name="all"/> runs a skier could start
         /// from this top station whatever their state, <paramref name="open"/> of them open (= CandidatesAt's count). Main thread, at a
         /// graph build only (HazardRules.TopBlocksBoarding).</summary>
-        private void CountAtTop(Entity topStation, out int all, out int open, out int timed, out int unlit)
+        private void CountAtTop(Entity topStation, out int all, out int open, out int timed, out int unlit, out uint opensAt)
         {
             all = open = timed = unlit = 0;
+            opensAt = 0u;   // the first end of a timed control (LineWaitRules.OpensSoon)
             if (!Live(topStation) || !EntityManager.HasComponent<Transform>(topStation))
                 return;
             foreach (Candidate k in TopReachAt(topStation))   // the cached reach, no NearestArc per closure
@@ -1605,7 +1606,10 @@ namespace SkiResortMod.Systems
                 // the pure tally (HazardRules.TallyTopRun, LiftBatch LD-H-12). A player-closed trail stays in the reach with Open false.
                 // closed only by a timed morning Control: it opens by itself (read only for a closed run).
                 bool runOpen = k.Spine.Owner.Open;
-                HazardRules.TallyTopRun(runOpen, !runOpen && TrailRunSource.ClosedOnlyTimed(EntityManager, k.Spine.Owner.Run), ref all, ref open, ref timed);
+                bool closedTimed = !runOpen && TrailRunSource.ClosedOnlyTimed(EntityManager, k.Spine.Owner.Run);
+                HazardRules.TallyTopRun(runOpen, closedTimed, ref all, ref open, ref timed);
+                if (closedTimed)
+                    opensAt = SkiRunGraphRules.EarlierOpening(opensAt, TrailRunSource.ControlEndsAt(EntityManager, k.Spine.Owner.Run));
                 if (runOpen && !k.Spine.Owner.Lit)
                     unlit++;   // the sunset rule (DaylightRules.TopUnlit)
             }

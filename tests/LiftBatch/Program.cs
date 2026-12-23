@@ -223,6 +223,9 @@ namespace LiftBatch
             foreach (string line in BootWalkTests.Report)
                 Console.WriteLine("WALK  " + line);
             LunchTests.Run(Check);
+            LineWaitTests.Run(Check);   // a line that waits for avalanche control for too long (LW-1..LW-6)
+            foreach (string line in LineWaitTests.Report)
+                Console.WriteLine("LINEWAIT " + line);
             LunchWalkTests.Run(Check);   // the visible walk to lunch (LK-1..LK-7)
             foreach (string line in LunchWalkTests.Report)
                 Console.WriteLine("LUNCHWALK " + line);

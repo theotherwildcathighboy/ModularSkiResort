@@ -192,6 +192,10 @@ namespace SkiResortMod.Systems
             run != Entity.Null && em.TryGetComponent(run, out SkiTrail t) &&
             HazardRules.ClosedOnlyTimed(t.m_Flags, SkiHazardSystem.On, SkiHazardSystem.ReasonOf(run));
 
+        /// <summary>The frame the control on the trail ends, 0 = none. Main thread (the graph build).</summary>
+        internal static uint ControlEndsAt(EntityManager em, Entity run) =>
+            run != Entity.Null && em.TryGetComponent(run, out SkiTrailHazard hz) ? (uint)hz.m_UntilFrame : 0u;
+
         /// <summary>The view with Open = HazardRules.TakesSkiers (the player's Close, and a hazard closure while "Mountain hazards"
         /// is on). O(1): one dictionary read in SkiHazardSystem.</summary>
         private static RunSourceView WithHazard(RunSourceView v, int trailFlags)

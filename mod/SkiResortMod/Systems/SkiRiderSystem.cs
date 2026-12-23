@@ -164,6 +164,7 @@ namespace SkiResortMod.Systems
             public int GatePlace = -1;
             public bool WalkRetry;
             public int WalkRetryMember = -1, WalkTries;
+            public uint WaitCheckAt;   // it stayed in a waiting line for a near opening: asked again from this frame (SkiRiderSystem.WaitOut.cs)
         }
 
         private sealed class Anchor

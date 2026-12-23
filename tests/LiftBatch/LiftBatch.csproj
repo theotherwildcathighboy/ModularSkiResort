@@ -78,6 +78,9 @@
     <!-- The visible walk to lunch: the gate, the door, the held seats, a full lunch hour (LK-1..LK-7). -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\LunchWalkRules.cs" Link="LunchWalkRules.cs" />
     <Compile Include="LunchWalkTests.cs" />
+    <!-- A line that waits for avalanche control for too long (LW-1..LW-6). -->
+    <Compile Include="..\..\mod\SkiResortMod\Systems\LineWaitRules.cs" Link="LineWaitRules.cs" />
+    <Compile Include="LineWaitTests.cs" />
     <!-- r12: a day of lunch decisions over many skiers and seeds, the old rule against the lead rule (LT-1..LT-4). -->
     <Compile Include="LunchSimTests.cs" />
     <!-- r14/lunch3: the slot 8 fixture (the Gully alone, a load at 10:53), LT-7. -->
