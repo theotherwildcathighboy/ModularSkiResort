@@ -48,8 +48,11 @@
     <Compile Include="..\..\mod\SkiResortMod\Systems\PrintSheet.cs" Link="PrintSheet.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\PanoramaAreaEdits.cs" Link="PanoramaAreaEdits.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\PrintWork.cs" Link="PrintWork.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\PrintMap.cs" Link="PrintMap.cs" />
     <Compile Include="PartsGate.cs" />
     <Compile Include="AreaEditsGate.cs" />
+    <Compile Include="BackgroundGate.cs" />
+    <Compile Include="CrowdGate.cs" />
     <Compile Include="PrintGate.cs" />
     <Compile Include="PartsPoster.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\PanoramaPlaces.cs" Link="PanoramaPlaces.cs" />

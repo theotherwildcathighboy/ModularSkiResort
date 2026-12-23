@@ -19,16 +19,24 @@ namespace PanoramaBatch
         {
             public HItems<uint> Canvas;
             public int W, H, Along, Beside, Numbers;
-            public List<string> Lost = new List<string>(), NumberNames = new List<string>(), Overlaps;
+            public List<string> Lost = new List<string>(), NumberNames = new List<string>(), Crossing = new List<string>(), Overlaps;
             public double PaintMs, PrintMs;
             public PanoramaState St;
             public Printer Work;
+            public int Drawn;
+            public PosterWork<HItems<byte>, HItems<int>, HFloats, HItems<uint>> Letters;
             public bool Cartouche;
             public HFloats Lines;
             /// <summary>The painting before its lines and names, and the boxes the caller asked to keep free.</summary>
             public HItems<uint> Bare;
             public float4[] Kept;
+            public float[] Ground;
+            public List<float2> Icons;
         }
+
+        /// <summary>The Old Tappan capture has no buildings: its lodges and its gate, from the city's positions (tests/TrailBatch BaseAreas).</summary>
+        private static readonly float3[] s_TappanLodges = { new float3(-119.6f, 719.1f, 2162.1f), new float3(-253.9f, 719.2f, 2189.1f), new float3(410.5f, 1040.4f, 2701.1f),
+            new float3(-847.1f, 1456f, 3597.8f), new float3(-185.4f, 1231f, 3944.8f), new float3(128.2f, 719.1f, 2091.3f) };
 
         /// <summary>The named bases of a scene: the game's outlines when the capture has them, else BaseAreaRules over the lifts and lodges. The
         /// height: the lowest lift bottom that belongs to the base, else its highest lift top, else the ground at its middle.</summary>
@@ -37,7 +45,8 @@ namespace PanoramaBatch
             if (s.Bases.Count > 0)
                 return;
             Field f = s.Field();
-            if (s.BaseRings.Count > 0)
+            bool tappan = s.Name.StartsWith("panorama-tappan");
+            if (s.BaseRings.Count > 0 && !tappan)
             {
                 foreach ((string name, float2[] ring) in s.BaseRings)
                 {
@@ -68,6 +77,8 @@ namespace PanoramaBatch
                     members.Add(new BaseMember { At = At(new float2(b.X, b.Z)), Kind = BaseMemberKind.Sign });
                 else if (b.Name.StartsWith("SkiLodge") || b.Name.Contains("AFrameDayLodge") || b.Name.StartsWith("Lodge"))
                     members.Add(new BaseMember { At = At(new float2(b.X, b.Z)), Kind = BaseMemberKind.Lodge, Road = b.Name.Contains("Grand") || b.Name.Contains("AFrame") });
+            for (int i = 0; tappan && i < s_TappanLodges.Length; i++)
+                members.Add(new BaseMember { At = s_TappanLodges[i], Kind = i == 5 ? BaseMemberKind.Sign : BaseMemberKind.Lodge, Road = i < 2 });
             foreach (BaseGroup g in BaseAreaRules.Derive(members, out _))
                 if (g.Name != BaseName.None)
                 {
@@ -79,7 +90,7 @@ namespace PanoramaBatch
 
         /// <summary>One painting with printed lines and names. <paramref name="overview"/>: with title, compass, peaks and road names.
         /// <paramref name="share"/>: the type size as a share of the height. <paramref name="keep"/>: the boxes no name may cover, from the view's lines and the boxes taken already.</summary>
-        internal static Printed Print(Scene s, float az, int w, int h, bool overview, float share, PosterRules.Facts fx, Func<float[], List<float4>, float4[]> keep, HItems<byte> font, bool eu, int typeH = 0)
+        internal static Printed Print(Scene s, float az, int w, int h, bool overview, float share, PosterRules.Facts fx, Func<float[], List<float4>, float[], List<float2>, float4[]> keep, HItems<byte> font, bool eu, int typeH = 0)
         {
             var r = new Printed { W = w, H = h };
             var sw = Stopwatch.StartNew();
@@ -123,9 +134,9 @@ namespace PanoramaBatch
                 points.AddRange(new[] { kind, p.x, p.y, strings.Count - 2, strings.Count - 1 });
             }
             Bases(s);
-            foreach ((string name, float2 at, float m) in s.Bases)
+            foreach ((string name, float2 at, float m) in s.Bases.OrderBy(b => b.Name == "Main base" ? 0 : 1))
                 if (overview || s.Lifts.Any(l => l.Shows != PanoramaParts.LiftPale && (l.Shows != PanoramaParts.LiftTop && math.distance(l.Base, at) < BaseAreaRules.LinkM || l.Shows != PanoramaParts.LiftBase && math.distance(l.Top, at) < BaseAreaRules.LinkM)))
-                    Point(Printer.PointBase, at, m, name);
+                    Point(name == "Main base" ? Printer.PointMain : Printer.PointBase, at, m, name);
             foreach (float4 p in new[] { ap.Summit, ap.PeakA, ap.PeakB })
                 if (p.w > 0f && (overview || s.Lifts.Any(l => l.Shows != PanoramaParts.LiftPale && l.Shows != PanoramaParts.LiftBase && math.distance(l.Top, p.xy) < BaseAreaRules.LinkM)) && !s.Bases.Any(b => math.distance(b.At, p.xy) < BaseAreaRules.LinkM))   // its marker says the height
                     Point(Printer.PointPeak, p.xy, p.z, "");
@@ -150,10 +161,18 @@ namespace PanoramaBatch
             var taken = new List<float4>();
             for (int i = 0; i < reserved.Count; i += 4)
                 taken.Add(new float4(reserved[i], reserved[i + 1], reserved[i + 2], reserved[i + 3]));
-            r.Kept = keep?.Invoke(Arr(wk.OvLines), taken) ?? new float4[0];
+            var icons = new List<float2>();
+            for (int i = 0; i + PanoramaPlaces.OvStride <= wk.OvPlaces.Count; i += PanoramaPlaces.OvStride)
+                if (wk.OvPlaces.Get(i + 5) > 0.5f)
+                    icons.Add(new float2(wk.OvPlaces.Get(i + 1), wk.OvPlaces.Get(i + 2)) * new float2(w, h) / TrailMapRules.MapUnits);
+            r.Kept = keep?.Invoke(Arr(wk.OvLines), taken, Arr(wk.OvGround), icons) ?? new float4[0];
+            r.Ground = Arr(wk.OvGround);
+            r.Icons = icons;
             foreach (float4 e in r.Kept)
                 reserved.AddRange(new[] { e.x, e.y, e.z, e.w });
-            var pw = Writer(r.Canvas, w, h, h, strings, cmd, reserved, font, lt, HFloats.New());
+            HFloats glyphs = HFloats.New();
+            Pictos.Table(ref glyphs);
+            var pw = Writer(r.Canvas, w, h, h, strings, cmd, reserved, font, lt, glyphs);
             HFloats marks = HFloats.New(), pts = HFloats.New();
             foreach (TrailIn t in s.Trails)
             {
@@ -171,12 +190,34 @@ namespace PanoramaBatch
             var print = new Printer
             {
                 Font = font, FontBase0 = bases[0], FontBase1 = bases[1], FontBase2 = bases[2], FontBase3 = bases[3], Text = pw.Text, Str = pw.Str, Lines = wk.OvLines, Marks = marks,
-                Points = pts, Reserved = pw.Reserved, TrailSlot = 0, LiftSlot = liftSlot, NumSlot = numSlot, W = w, H = h, L = style, Names = 1,
+                Points = pts, Reserved = HFloats.New(), Ground = wk.OvGround, TrailSlot = 0, LiftSlot = liftSlot, NumSlot = numSlot, W = w, H = h, L = style, Names = 1,
                 Poly = HFloats.New(), Recs = HFloats.New(), Raw = HFloats.New(), Mask = HFloats.New(), Segs = HFloats.New(), Pts = HFloats.New(), Cov = HFloats.New(), Hal = HFloats.New(),
-                Boxes = HFloats.New(), Best = HFloats.New(), Now = HFloats.New(), Order = HFloats.New(), House = HFloats.New(), Dots = HFloats.New(), Tmp = HFloats.New(), Off = HFloats.New(),
+                Boxes = HFloats.New(), Best = HFloats.New(), Order = HFloats.New(), House = HFloats.New(), Dots = HFloats.New(), Tmp = HFloats.New(),
                 Canvas = r.Canvas, OutBoxes = HFloats.New(), OutNames = HFloats.New(),
             };
-            print.Run();
+            pw.Str.Add(0);
+            pw.Str.Add(0);
+            int none = pw.Str.Count / 2 - 1;
+            pw.Marks = HFloats.New();
+            for (int i = 0; i < s.Trails.Count; i++)
+            {
+                pw.Marks.Add(PosterRules.MarkNone);
+                pw.Marks.Add(0f);
+                pw.Marks.Add(0f);
+                pw.Marks.Add(0f);
+            }
+            pw.Lines = wk.OvLines;
+            pw.Places = wk.OvPlaces;
+            pw.Spots = wk.OvSpots;
+            pw.FontBase4 = hand ? bases[4] : -1;
+            pw.Labels = 1;
+            pw.TrailSlot = pw.LiftSlot = pw.NumSlot = pw.SummitSlot = pw.BaseSlot = pw.PeakSlot = pw.LowSlot = none;
+            pw.Numbers = 0;
+            pw.RoadSlot = overview ? roadSlot : none;
+            PrintMap.Run(ref print, ref pw);
+            r.Canvas = pw.Canvas;
+            r.Letters = pw;
+            r.Drawn = pw.Out.Get(PosterWork<HItems<byte>, HItems<int>, HFloats, HItems<uint>>.OutDrawnMask);
             r.PrintMs = sw.Elapsed.TotalMilliseconds;
             for (int o = 0; o + Printer.NameStride <= print.OutNames.Count; o += Printer.NameStride)
             {
@@ -189,51 +230,14 @@ namespace PanoramaBatch
                     r.Lost.Add(name);
                 if (set == PrintRules.SetNumber)
                     r.NumberNames.Add(name);
+                else if (set != PrintRules.SetLost && print.OutNames.Get(o + 3) >= (kind == PrintRules.KindLift ? PrintRules.CostLiftOverTrail : PrintRules.CostCross))
+                    r.Crossing.Add(name);
             }
             r.Work = print;
             var owners = new List<string>();
             for (int o = 0; o + Printer.NameStride <= print.OutNames.Count; o += Printer.NameStride)
                 owners.Add((int)print.OutNames.Get(o) == PrintRules.KindLift ? s.Lifts[(int)print.OutNames.Get(o + 1)].Name : s.Trails[(int)print.OutNames.Get(o + 1)].Name);
             r.Overlaps = PrintGate.Overlaps(print.OutBoxes, Printer.BoxStride, k => k < 0 ? "a base or peak" : owners[k]);
-            if (overview)
-            {
-                // the roads and the frame's own type keep off the printed names
-                for (int k = 0; k + Printer.BoxStride <= print.OutBoxes.Count; k += Printer.BoxStride)
-                {
-                    float2 c = new float2(print.OutBoxes.Get(k), print.OutBoxes.Get(k + 1)), e = new float2(print.OutBoxes.Get(k + 2), print.OutBoxes.Get(k + 3)), u = math.abs(new float2(print.OutBoxes.Get(k + 4), print.OutBoxes.Get(k + 5)));
-                    float2 half = new float2(u.x * e.x + u.y * e.y, u.y * e.x + u.x * e.y);
-                    pw.Reserved.Add(c.x - half.x);
-                    pw.Reserved.Add(c.y - half.y);
-                    pw.Reserved.Add(2f * half.x);
-                    pw.Reserved.Add(2f * half.y);
-                }
-                pw.Str.Add(0);
-                pw.Str.Add(0);
-                int none = pw.Str.Count / 2 - 1;
-                pw.Marks = HFloats.New();
-                for (int i = 0; i < s.Trails.Count; i++)
-                {
-                    pw.Marks.Add(PosterRules.MarkNone);
-                    pw.Marks.Add(0f);
-                    pw.Marks.Add(0f);
-                    pw.Marks.Add(0f);
-                }
-                var roads = HFloats.New();   // only the roads: the names of trails and lifts are set
-                for (int at = 0; at + 2 < wk.OvLines.Count; at += 3 + 3 * (int)wk.OvLines.Get(at + 2))
-                    if ((int)wk.OvLines.Get(at) == PanoramaPasses.LineRoad)
-                        for (int i = 0; i < 3 + 3 * (int)wk.OvLines.Get(at + 2); i++)
-                            roads.Add(wk.OvLines.Get(at + i));
-                pw.Lines = roads;
-                pw.Spots = HFloats.New();
-                pw.FontBase4 = hand ? bases[4] : -1;
-                pw.Labels = 1;
-                pw.LiftSlot = pw.NumSlot = pw.SummitSlot = pw.BaseSlot = pw.PeakSlot = pw.LowSlot = none;
-                pw.Numbers = 0;
-                pw.RoadSlot = roadSlot;
-                pw.Canvas = r.Canvas;
-                pw.Run();
-                r.Canvas = pw.Canvas;
-            }
             r.Lines = wk.OvLines;
             return r;
         }
@@ -253,14 +257,26 @@ namespace PanoramaBatch
             }
         }
 
+        /// <summary>The boxes (x, y, w, h) of the pictogram rows a writer drew.</summary>
+        internal static List<float4> BadgeBoxes(this PosterWork<HItems<byte>, HItems<int>, HFloats, HItems<uint>> w)
+        {
+            var list = new List<float4>();
+            HFloats all = HFloats.New();
+            w.PlanBadges(ref all);
+            for (int k = 0; k + 3 < all.Count; k += 4)
+                list.Add(new float4(all.Get(k), all.Get(k + 1), all.Get(k + 2), all.Get(k + 3)));
+            return list;
+        }
+
         private static void Save(Printed p, string outDir, string name) =>
             File.WriteAllBytes(Path.Combine(outDir, name + ".png"), Png.EncodeRgb(Rgb(p.Canvas, p.W * p.H), p.W, p.H));
 
         private static void Tell(Printed p, string what, Action<bool, string, string> check, Action<string> info)
         {
             info($"{what}: {p.W} x {p.H}, scale {p.St.V.Scale:F3} px/m, az {p.St.V.AzDeg:F0}, names along {p.Along} beside {p.Beside}, numbers {p.Numbers} ({string.Join(", ", p.NumberNames)}), paint {p.PaintMs:F0} ms, lines and names {p.PrintMs:F0} ms");
-            check(p.Lost.Count == 0, "PR-names", $"{what}: every lift and trail is named or numbered (without: {string.Join(", ", p.Lost)})");
-            check(p.Overlaps.Count == 0, "PR-overlap", $"{what}: no name lies on another ({string.Join(", ", p.Overlaps)})");
+            if (p.Crossing.Count > 0)
+                info($"{what}: over a line, with no other place free: {string.Join(", ", p.Crossing)}");
+            CheckLabels(p, what, check);
         }
 
         private static string LengthText(float m) => s_Imperial ? (m * 1.09361f < 500f ? $"{Math.Round(m * 1.09361f):#,0} yd" : $"{m / 1609.344f:0.0} mi") : m < 1000f ? $"{Math.Round(m):#,0} m" : $"{m / 1000f:0.0} km";
@@ -328,10 +344,10 @@ namespace PanoramaBatch
             {
                 int mw = PrintSheet.MainW(layout, n, W);
                 bool all = true;
-                main = Print(scene, az, mw, paintH, true, PrintRules.PosterShare, fx, (lines, taken) =>
+                main = Print(scene, az, mw, paintH, true, PrintRules.PosterShare, fx, (lines, taken, ground, icons) =>
                 {
                     if (n > 0 && layout == PrintSheet.Over)
-                        all = PrintSheet.Place(W, paintH, n, lines, taken, boxes);
+                        all = PrintSheet.Place(W, paintH, n, lines, ground, icons, taken, boxes);
                     var keep = new List<float4>();
                     if (layout == PrintSheet.Over && all)
                         keep.AddRange(boxes.Select(b => new float4(b.X, b.Y, b.W, b.H)));
@@ -354,13 +370,15 @@ namespace PanoramaBatch
                 canvas.Set(i, paper);
             Copy(main.Canvas, main.W, main.H, canvas, W, 0, 0);
             float[] whole = Arr(main.Lines);
+            int drawn = main.Drawn;
             for (int k = 0; k < n; k++)
             {
                 PosterRules.InsetLayout lay = boxes[k];
                 Scene ps = scene.PartOf(k, split.Trail, split.LiftBase, split.LiftTop);
-                Printed small = Print(ps, float.NaN, lay.PicW, lay.PicH, false, PrintRules.PosterShare * PrintSheet.SmallType, fx, (lines, taken) => new[] { PrintSheet.LocatorBox(lay.PicW, lay.PicH, main.W / (float)main.H, lines) }, font, eu, paintH);
+                Printed small = Print(ps, float.NaN, lay.PicW, lay.PicH, false, PrintRules.PosterShare * PrintSheet.SmallType, fx, (lines, taken, ground, icons) => new[] { PrintSheet.LocatorBox(lay.PicW, lay.PicH, main.W / (float)main.H, lines) }, font, eu, paintH);
                 Tell(small, $"{what} \"{split.Names[k]}\"", check, info);
                 Copy(small.Canvas, small.W, small.H, canvas, W, (int)lay.PicX, (int)lay.PicY);
+                drawn |= small.Drawn;
                 float4 at = small.Kept[0] + new float4(lay.PicX, lay.PicY, 0f, 0f);
                 PrintSheet.Thumb(ref main.Bare, main.W, main.H, ref canvas, W, (int4)at, 0.35f);
                 PosterRules.DrawInset(cmd, strings, lay, split.Names[k], new float2(-1f));
@@ -372,7 +390,7 @@ namespace PanoramaBatch
             var line = cmd.GetRange(0, PosterRules.Stride * 12);
             cmd.RemoveRange(0, line.Count);
             cmd.AddRange(line);
-            Finish(canvas, W, H, paintH, strings, cmd, font, Path.Combine(outDir, $"poster-{tag}-{(layout == PrintSheet.Over ? "over" : "beside")}.png"));
+            Finish(canvas, W, H, paintH, strings, cmd, font, drawn, Path.Combine(outDir, $"poster-{tag}-{(layout == PrintSheet.Over ? "over" : "beside")}.png"));
             float share = (main.W * (float)paintH - (layout == PrintSheet.Over ? boxes.Sum(b => b.W * b.H) : 0f)) / (W * (float)H);
             info($"{what}: the whole mountain covers {100f * share:F0} % of the sheet ({100f * main.W * paintH / (W * (float)H):F0} % with what lies over it), band {H - paintH} px, trails {p.Trails.Count}{(PrintSheet.OwnSheet(p.Trails.Count) ? " on a sheet of their own" : "")}");
             if (PrintSheet.OwnSheet(p.Trails.Count))
@@ -389,14 +407,15 @@ namespace PanoramaBatch
             var strings = new List<string>();
             PrintSheet.TrailSheet(fx, p, W, H, strings, cmd);
             PosterRules.Neatline(cmd, new List<float>(), new PosterRules.Size { W = W, PaintH = H, H = H });
-            Finish(canvas, W, H, H, strings, cmd, font, path);
+            Finish(canvas, W, H, H, strings, cmd, font, 0, path);
         }
 
-        private static void Finish(HItems<uint> canvas, int w, int h, int paintH, List<string> strings, List<float> cmd, HItems<byte> font, string path)
+        private static void Finish(HItems<uint> canvas, int w, int h, int paintH, List<string> strings, List<float> cmd, HItems<byte> font, int drawn, string path)
         {
             var glyphs = HFloats.New();
             Pictos.Table(ref glyphs);
             var frame = Writer(canvas, w, h, paintH, strings, cmd, new List<float>(), font, PosterRules.LetteringOf(paintH), glyphs);
+            frame.DrawnBefore = drawn;
             frame.Run();
             File.WriteAllBytes(path, Png.EncodeRgb(Rgb(frame.Canvas, w * h), w, h));
         }
@@ -442,7 +461,7 @@ namespace PanoramaBatch
         }
 
         /// <summary>The whole mountain, both poster layouts and the parts. <paramref name="eu"/>: the poster alone, in European grading.</summary>
-        public static void PrintPictures(Scene scene, string tag, string outDir, Action<bool, string, string> check, Action<string> info, bool eu = false)
+        public static void PrintPictures(Scene scene, string tag, string outDir, Action<bool, string, string> check, Action<string> info, bool eu = false, string only = null)
         {
             string dir = FontDir();
             if (dir == null || !LoadFonts(dir, out HItems<byte> font, out _))
@@ -457,14 +476,19 @@ namespace PanoramaBatch
                 return;
             }
             PosterRules.Facts fx = FactsOf(scene, scene.Field(), out _, out _);
-            Printed whole = Print(scene, GameAzimuth(scene), 2560, 1800, true, PrintRules.PosterShare * 1.05f, fx, null, font, false);
-            Tell(whole, tag + " whole", check, info);
-            Save(whole, outDir, $"print-{tag}-whole");
-            PrintPoster(scene, tag, PrintSheet.Beside, outDir, font, check, info);
-            if (Parts.Of(scene).Count > 1)
-                PrintPoster(scene, tag, PrintSheet.Over, outDir, font, check, info);
+            bool Want(string what) => only == null || only == what;
+            if (Want("whole"))
+            {
+                Printed whole = Print(scene, GameAzimuth(scene), 2560, 1800, true, PrintRules.PosterShare * 1.05f, fx, null, font, false);
+                Tell(whole, tag + " whole", check, info);
+                Save(whole, outDir, $"print-{tag}-whole");
+            }
             Parts.Split split = Parts.Of(scene);
-            for (int k = 0; split.Count > 1 && k < split.Count; k++)
+            if (Want("beside"))
+                PrintPoster(scene, tag, PrintSheet.Beside, outDir, font, check, info);
+            if (split.Count > 1 && Want("over"))
+                PrintPoster(scene, tag, PrintSheet.Over, outDir, font, check, info);
+            for (int k = 0; Want("parts") && split.Count > 1 && k < split.Count; k++)
             {
                 Scene ps = scene.PartOf(k, split.Trail, split.LiftBase, split.LiftTop);
                 Printed p = Print(ps, float.NaN, 1400, 1100, false, PrintRules.HubShare, fx, null, font, false);

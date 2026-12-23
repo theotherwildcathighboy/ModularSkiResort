@@ -108,12 +108,15 @@ namespace SkiResortMod.Systems
         public const float OverAspect = 1.38f;
 
         /// <summary>Over: a place for each of n small pictures of one size along the left and right edges, clear of the lines (overlay records), of the
-        /// taken boxes and of one another. False when not all fit at any size; the caller takes the layout Beside then.</summary>
-        public static bool Place(int w, int paintH, int n, float[] lines, IReadOnlyList<float4> taken, PosterRules.InsetLayout[] into)
+        /// taken boxes and of one another, off the pictograms' places and off water and shores (<paramref name="ground"/>:
+        /// PanoramaWork.OvGround) where other ground is free. False when not all fit at any size without hiding a lake; the caller takes the
+        /// layout Beside then.</summary>
+        public static bool Place(int w, int paintH, int n, float[] lines, float[] ground, IReadOnlyList<float2> icons, IReadOnlyList<float4> taken, PosterRules.InsetLayout[] into)
         {
-            float k = paintH / 1900f, edge = PosterRules.NeatlineReserve * k + 14f * k, gap = 18f * k, clear = 30f * k;
-            foreach (float share in OverShares)
+            float k = paintH / 1900f, edge = PosterRules.NeatlineReserve * k + 14f * k, gap = 18f * k, clear = 30f * k, least = float.MaxValue;
+            for (int size = 0; size < OverShares.Length; size++)
             {
+                float share = OverShares[size], hides = 0f;
                 float bw = w * share, bh = bw / OverAspect;
                 var boxes = new List<float4>();
                 foreach (float4 t in taken)
@@ -123,31 +126,62 @@ namespace SkiResortMod.Systems
                 {
                     float best = float.MaxValue;
                     float2 at = default;
+                    float over = 0f;
                     for (int side = 0; side < 2; side++)
                         for (float y = paintH - edge - bh; y >= edge; y -= 12f * k)
                         {
                             float x = side == 0 ? w - edge - bw : edge;
                             // low on the sheet, where the ground is empty; the right edge before the left
-                            float cost = (paintH - y) / paintH + 0.35f * side;
-                            if (cost < best && Free(new float4(x, y, bw, bh), boxes, gap, lines, w, paintH, clear))
+                            var box = new float4(x, y, bw, bh);
+                            float covers = Covers(box, ground, w, paintH), cost = (paintH - y) / paintH + 0.35f * side + CostWater * covers;
+                            if (cost < best && covers < MostWater && Free(box, boxes, gap, lines, w, paintH, clear) && !AnyIn(icons, box, 2f * clear))
                             {
                                 best = cost;
+                                over = covers;
                                 at = new float2(x, y);
                             }
                         }
                     if (best == float.MaxValue)
                         break;
                     boxes.Add(new float4(at, bw, bh));
+                    hides += over;
                 }
-                if (placed < n)
+                // a smaller size only when it leaves clearly more of the water in sight
+                if (placed < n || hides + 0.1f * size >= least)
                     continue;
+                least = hides + 0.1f * size;
                 // in reading order: the left edge from the top, then the right one
                 boxes.RemoveRange(0, taken.Count);
                 boxes.Sort((a, b) => a.x != b.x ? a.x.CompareTo(b.x) : a.y.CompareTo(b.y));
                 for (int i = 0; i < n; i++)
                     into[i] = Box(boxes[i].x, boxes[i].y, bw, bh, paintH);
-                return true;
             }
+            return least < float.MaxValue;
+        }
+
+        /// <summary>What a small picture over water costs beside its other wishes, and the most of it one may cover (Covers).</summary>
+        public const float CostWater = 4f, MostWater = 0.22f;
+
+        /// <summary>How much of the background's water a box hides: the mean of the ground cells under it.</summary>
+        public static float Covers(float4 b, float[] ground, int w, int h)
+        {
+            const int cols = PanoramaPasses.GroundCols, rows = PanoramaPasses.GroundRows;
+            if (ground == null || ground.Length < cols * rows)
+                return 0f;
+            int2 a = math.clamp((int2)math.floor(b.xy / new float2(w, h) * new float2(cols, rows)), 0, new int2(cols, rows) - 1);
+            int2 e = math.clamp((int2)math.floor((b.xy + b.zw) / new float2(w, h) * new float2(cols, rows)), 0, new int2(cols, rows) - 1);
+            float sum = 0f;
+            for (int y = a.y; y <= e.y; y++)
+                for (int x = a.x; x <= e.x; x++)
+                    sum += ground[y * cols + x];
+            return sum / ((e.x - a.x + 1) * (e.y - a.y + 1));
+        }
+
+        private static bool AnyIn(IReadOnlyList<float2> points, float4 b, float clear)
+        {
+            for (int i = 0; points != null && i < points.Count; i++)
+                if (math.all(points[i] > b.xy - clear) && math.all(points[i] < b.xy + b.zw + clear))
+                    return true;
             return false;
         }
 

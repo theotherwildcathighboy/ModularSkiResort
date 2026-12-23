@@ -52,6 +52,11 @@ namespace SkiResortMod.Systems
             return azimuthScore * (1f + DownLoss * agree * math.min(0f, uphillCos)) * math.sqrt(math.clamp(size, 0.05f, 1f) * math.clamp(spread, 0.05f, 1f));
         }
 
+        /// <summary>A lake or a river in sight makes a view worth up to WaterGain more, all of it from this share of the picture on.</summary>
+        public const float WaterGain = 0.20f, WaterFull = 0.08f;
+
+        public static float WaterWorth(float share) => 1f + WaterGain * math.saturate(share / WaterFull);
+
         /// <summary>A distance <paramref name="s"/> past a knee, drawn at scale 1 easing to <paramref name="keep"/> over <paramref name="ease"/>.</summary>
         public static float Ease(float s, float keep, float ease) =>
             s <= 0f ? s : s < ease ? s - (1f - keep) * s * s / (2f * ease) : ease * (1f + keep) * 0.5f + keep * (s - ease);

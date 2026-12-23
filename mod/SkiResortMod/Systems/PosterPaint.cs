@@ -38,6 +38,10 @@ namespace SkiResortMod.Systems
         public TF Marks;
         /// <summary>Boxes no name may cover: x, y, w, h (px).</summary>
         public TF Reserved;
+        /// <summary>1: the names of trails, lifts, bases and peaks are drawn already (PrintWork) and stand in Reserved; no leader crosses them.</summary>
+        public int Printed;
+        /// <summary>The pictograms the pictures on the sheet drew (Out[OutDrawnMask] of their writers): the key explains them.</summary>
+        public int DrawnBefore;
         /// <summary>The painting's overlay (PanoramaPasses.Overlay: OvLines records, OvSpots 5 floats each; map units over the painting).</summary>
         public TF Lines, Spots;
         /// <summary>Scratch.</summary>
@@ -146,18 +150,38 @@ namespace SkiResortMod.Systems
 
         // ---- the whole pass -------------------------------------------------------------------------------------------------------------------
 
+        /// <summary>Where the pictograms go when no name is placed yet: their boxes and leaders (x, y, w, h) join <paramref name="boxes"/>.
+        /// Nothing is drawn.</summary>
+        public void PlanBadges(ref TF boxes)
+        {
+            Open();
+            Stations();
+            PlaceBadges();
+            for (int k = 0; k + PlacedStride - 1 < Placed.Count; k += PlacedStride)
+            {
+                if ((int)Placed.Get(k) != KindBadge)
+                    continue;
+                float2 c = new float2(Placed.Get(k + 2), Placed.Get(k + 3)), half = 0.5f * new float2(Placed.Get(k + 4), Placed.Get(k + 5)) + 0.15f * PictoPx;
+                boxes.Add(c.x - half.x);
+                boxes.Add(c.y - half.y);
+                boxes.Add(2f * half.x);
+                boxes.Add(2f * half.y);
+                float2 a = new float2(Placed.Get(k + 9), Placed.Get(k + 10)), e = math.clamp(a, c - half, c + half);
+                int steps = a.x < 0f ? 0 : (int)math.ceil(math.distance(a, e) / (0.3f * PictoPx));
+                for (int i = 0; i < steps; i++)
+                {
+                    float2 p = math.lerp(a, e, i / (float)steps), q = math.lerp(a, e, (i + 1) / (float)steps), lo = math.min(p, q);
+                    boxes.Add(lo.x);
+                    boxes.Add(lo.y);
+                    boxes.Add(math.abs(q.x - p.x) + 1f);
+                    boxes.Add(math.abs(q.y - p.y) + 1f);
+                }
+            }
+        }
+
         public void Run()
         {
-            while (Out.Count < OutCount)
-                Out.Add(0);
-            m_Faces = new PosterFaces
-            {
-                Regular = PosterText.Open(ref Font, FontBase0),
-                Bold = PosterText.Open(ref Font, FontBase1),
-                RegularFallback = PosterText.Open(ref Font, FontBase2),
-                BoldFallback = PosterText.Open(ref Font, FontBase3),
-                Hand = PosterText.Open(ref Font, FontBase4),
-            };
+            Open();
             bool fonts = m_Faces.Regular.Ok != 0 && m_Faces.Bold.Ok != 0;
             Out.Set(3, fonts ? 1 : 0);
             Out.Set(6, m_Faces.Hand.Ok);
@@ -169,6 +193,20 @@ namespace SkiResortMod.Systems
                 PaintLabels();
             }
             Commands();
+        }
+
+        private void Open()
+        {
+            while (Out.Count < OutCount)
+                Out.Add(0);
+            m_Faces = new PosterFaces
+            {
+                Regular = PosterText.Open(ref Font, FontBase0),
+                Bold = PosterText.Open(ref Font, FontBase1),
+                RegularFallback = PosterText.Open(ref Font, FontBase2),
+                BoldFallback = PosterText.Open(ref Font, FontBase3),
+                Hand = PosterText.Open(ref Font, FontBase4),
+            };
         }
 
         // ---- strings ------------------------------------------------------------------------------------------------------------------------------
@@ -625,6 +663,12 @@ namespace SkiResortMod.Systems
         /// <summary>Is a leader a - b fit to draw? It crosses at most LeaderMaxCross other trails' painted lines and none of the names placed so far.</summary>
         private bool LeaderOk(int index, float2 a, float2 b)
         {
+            for (int k = 0; Printed != 0 && k + 3 < Reserved.Count; k += 4)
+            {
+                float2 half = 0.5f * new float2(Reserved.Get(k + 2), Reserved.Get(k + 3)), c = new float2(Reserved.Get(k), Reserved.Get(k + 1)) + half;
+                if (PosterRules.SegmentInBox(a - c, b - c, half.x, half.y))
+                    return false;
+            }
             int cross = 0;
             const int Shown = PanoramaPasses.FlagVisible | PanoramaPasses.FlagOpen;
             for (int at = 0; at + 2 < Lines.Count; at += 3 + 3 * (int)Lines.Get(at + 2))
@@ -887,6 +931,30 @@ namespace SkiResortMod.Systems
 
         public void PlaceLabels()
         {
+            Stations();
+            m_Legend = float4.zero;
+            int named = 0;
+            // the elevations come first (the summit above its peak, the base below, the secondary peaks, the lowest point), so no name
+            // takes their room; every name placed after them keeps off them
+            PlaceSpots();
+            // lift names (clean spots first: off every other lift line)
+            for (int at = 0; at + 2 < Lines.Count; at += 3 + 3 * (int)Lines.Get(at + 2))
+            {
+                if ((int)Lines.Get(at) != PanoramaPasses.LineLift)
+                    continue;
+                int index = (int)Lines.Get(at + 1);
+                if (Count(LiftSlot + index) == 0 || !AnyVisible(at))
+                    continue;
+                named++;
+                if (!LiftName(at, index, true))
+                    LiftName(at, index, false);
+            }
+            PlaceTrailNames(named);
+        }
+
+        /// <summary>Clears what is placed and takes in the points every label keeps off: the elevations' points, the lifts' stations and lines.</summary>
+        private void Stations()
+        {
             Discs.Clear();
             LiftSegs.Clear();
             Placed.Clear();
@@ -899,8 +967,6 @@ namespace SkiResortMod.Systems
                     Discs.Add(Spots.Get(i + 2) * PaintH / TrailMapRules.MapUnits);
                     Discs.Add(L.NamePx * 0.4f);
                 }
-            m_Legend = float4.zero;
-            int named = 0;
             for (int at = 0; at + 2 < Lines.Count; at += 3 + 3 * (int)Lines.Get(at + 2))
             {
                 if ((int)Lines.Get(at) != PanoramaPasses.LineLift)
@@ -927,21 +993,10 @@ namespace SkiResortMod.Systems
                         LiftSegs.Add(b.y);
                     }
             }
-            // the elevations come first (the summit above its peak, the base below, the secondary peaks, the lowest point), so no name
-            // takes their room; every name placed after them keeps off them
-            PlaceSpots();
-            // lift names (clean spots first: off every other lift line)
-            for (int at = 0; at + 2 < Lines.Count; at += 3 + 3 * (int)Lines.Get(at + 2))
-            {
-                if ((int)Lines.Get(at) != PanoramaPasses.LineLift)
-                    continue;
-                int index = (int)Lines.Get(at + 1);
-                if (Count(LiftSlot + index) == 0 || !AnyVisible(at))
-                    continue;
-                named++;
-                if (!LiftName(at, index, true))
-                    LiftName(at, index, false);
-            }
+        }
+
+        private void PlaceTrailNames(int named)
+        {
             int liftsNamed = named;
             // trail names: label hierarchy, each lift's lead trail first (IsLead, trailMapRules panoLeadTrails), then the rest;
             // each group by its longest open stretch (a selection order: n is small)
@@ -2416,7 +2471,7 @@ namespace SkiResortMod.Systems
         /// half's rows, then down the right half. Words in string slots <paramref name="slot0"/> + id.</summary>
         private void KeyPictos(int mask, int slot0, float keyX, float keyW, float leftW, float leftY, float keyTop, float rowH, float bodyPx, float k, int leftRows, float inkPacked)
         {
-            int drawn = Labels != 0 && Out.Count > OutDrawnMask ? Out.Get(OutDrawnMask) : 0, shown = mask & drawn;
+            int drawn = Labels != 0 && Out.Count > OutDrawnMask ? Out.Get(OutDrawnMask) : DrawnBefore, shown = mask & drawn;
             if (Out.Count > OutKeyMask)
                 Out.Set(OutKeyMask, shown);
             int glyphs = PosterRules.PictoRows(shown), rows = PosterRules.KeyRows(leftRows, glyphs), inLeft = math.max(0, glyphs - rows), g = 0;

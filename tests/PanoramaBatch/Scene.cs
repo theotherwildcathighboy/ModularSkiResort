@@ -436,6 +436,23 @@ namespace PanoramaBatch
             }
         }
 
+        /// <summary>Fills the capture's basins with open water up to a level (m): a capture taken without water gets its lake back.</summary>
+        public void Flood(float level)
+        {
+            foreach (HeightGrid g in new[] { Main, Back })
+            {
+                if (g == null)
+                    continue;
+                g.W ??= new float[g.H.Length];
+                for (int i = 0; i < g.H.Length; i++)
+                    if (level - g.H[i] > PanoramaRules.WaterMinDepthM)
+                    {
+                        g.W[i] = PanoramaRules.WaterCode(level - g.H[i], 1f, level, 0f, false);
+                        g.H[i] = level;
+                    }
+            }
+        }
+
         /// <summary>T352c: writes one grid's water codes (ReadWater's format) and its JSON entry.</summary>
         public static void WriteWater(string dir, string file, HeightGrid g, Utf8JsonWriter j)
         {

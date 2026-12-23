@@ -1110,6 +1110,19 @@ namespace PanoramaBatch
             return count;
         }
 
+        /// <summary>The share of the view that shows water (PanoramaWork.WaterShare).</summary>
+        private static float WaterShare(Prepared p, ViewResult r)
+        {
+            const int n = 48;
+            int wet = 0;
+            for (int i = 0; p.F.HasW && i < n * n; i++)
+            {
+                int at = (int)((i / n + 0.5f) * r.V.Height / n) * r.V.Width + (int)((i % n + 0.5f) * r.V.Width / n);
+                wet += !PanoramaRules.IsSky(r.Depth[at]) && p.F.WaterCoverAt(r.Wx[at], r.Wz[at]) > 0.5f ? 1 : 0;
+            }
+            return wet / (float)(n * n);
+        }
+
         public static List<ViewResult> ScanAzimuths(Prepared p, int w, int h, int steps)
         {
             float up = UphillAz(p), agree = UphillAgree(p), trailM = 0f;
@@ -1126,7 +1139,7 @@ namespace PanoramaBatch
                 r.Score = PanoramaRules.AzimuthScore(r.VisibleWeighted, r.ScoreUphill, r.HiddenLiftEnds);
                 r.Cells = CellsOf(p, r);
                 if (Framing == PanoramaFraming.Fitted)
-                    r.Score = PanoramaFraming.ViewScore(r.Score, r.Cells, trailM, r.ScoreUphill, agree, r.V);
+                    r.Score = PanoramaFraming.ViewScore(r.Score, r.Cells, trailM, r.ScoreUphill, agree, r.V) * PanoramaFraming.WaterWorth(WaterShare(p, r));
                 r.Depth = r.Wx = r.Wz = r.Wh = null;
                 list.Add(r);
             }

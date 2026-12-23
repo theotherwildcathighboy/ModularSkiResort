@@ -263,6 +263,12 @@ namespace PanoramaBatch
             s_HarnessDir = Arg(args, "--harness");
             Directory.CreateDirectory(outDir);
 
+            if (Array.IndexOf(args, "--crowd") >= 0)
+            {
+                Poster.Crowd(Array.IndexOf(args, "--pictures") >= 0 ? outDir : null, Check, Info, Arg(args, "--only"));
+                Console.WriteLine($"SUMMARY PanoramaBatch (crowd): {s_Checks} checks, {s_Failures} failure(s)");
+                return Environment.ExitCode = s_Failures;
+            }
             if (Array.IndexOf(args, "--parts") >= 0)
                 goto scenes;
             ViewTests();
@@ -304,6 +310,18 @@ namespace PanoramaBatch
                     Parts.Pictures(scene, tag, outDir, Check, Info);
                 if (Array.IndexOf(args, "--print") >= 0)
                 {
+                    if (float.TryParse(Arg(args, "--flood"), NumberStyles.Float, CultureInfo.InvariantCulture, out float level))
+                    {
+                        scene.Flood(level);
+                        tag += "-lake";
+                    }
+                    if (Array.IndexOf(args, "--background") >= 0)
+                    {
+                        Poster.SheetWater(Check);
+                        Poster.Background(scene, tag, outDir, Check, Info);
+                        Console.WriteLine($"SUMMARY PanoramaBatch (background): {s_Checks} checks, {s_Failures} failure(s)");
+                        return Environment.ExitCode = s_Failures;
+                    }
                     if (int.TryParse(Arg(args, "--trails"), out int want))
                     {
                         Poster.Lengthen(scene, want);   // a made-up long list: the longest trails cut in two
@@ -314,7 +332,7 @@ namespace PanoramaBatch
                     else
                     {
                         scene.Imperial |= Array.IndexOf(args, "--imperial") >= 0;
-                        Poster.PrintPictures(scene, tag, outDir, Check, Info, Array.IndexOf(args, "--eu") >= 0);
+                        Poster.PrintPictures(scene, tag, outDir, Check, Info, Array.IndexOf(args, "--eu") >= 0, Arg(args, "--only"));
                     }
                     Console.WriteLine($"SUMMARY PanoramaBatch (print): {s_Checks} checks, {s_Failures} failure(s)");
                     return Environment.ExitCode = s_Failures;

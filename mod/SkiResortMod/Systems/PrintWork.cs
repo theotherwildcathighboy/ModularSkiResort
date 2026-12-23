@@ -2,9 +2,9 @@
 // trails that are areas, the names along them, the base areas' markers and the peaks' heights. It runs on the painting (PanoramaState.Print 1
 // leaves the lines out) before the poster's commands. One struct over the caller's buffers, no allocation, no engine call: a Burst job and the
 // host run the same code.
-// How names find a place: every name lists the places its line offers, each with a price (PrintRules.Cost*); names are placed one after the
-// other, lifts first. A name that found none goes to the front, or the lift name in its way moves off its line, and everything is placed
-// again; the cheapest of PrintRules.Rounds arrangements is drawn.
+// How labels find a place, as web maps do it: every label has a rank (lifts, the main base, trails by length, the other bases, peaks) and is
+// placed once, in that order, at the cheapest free place its line offers (PrintRules.Cost*). A trail whose name finds none shows its number,
+// then may ask the one label in its way to move. No round trades one label for a better sum, so a small change to the resort stays local.
 
 using Unity.Mathematics;
 
@@ -26,11 +26,14 @@ namespace SkiResortMod.Systems
         /// <summary>Per trail: mark shape, r, g, b, PanoramaPasses.Ink*, 1 = an area.</summary>
         public TF Marks;
         public const int MarkStride = 6;
-        /// <summary>Points with a label: PointBase or PointPeak, x, y (px), the string slots of the name and the height (an empty one is left out).</summary>
+        /// <summary>Points with a label, the higher rank first: PointMain (the main base), PointBase or PointPeak, x, y (px), the string slots of the name and the height (an empty one is left out).</summary>
         public TF Points;
-        public const int PointStride = 5, PointBase = 0, PointPeak = 1;
+        public const int PointStride = 5, PointBase = 0, PointPeak = 1, PointMain = 2;
         /// <summary>Boxes no name may cover: x, y, w, h (px).</summary>
         public TF Reserved;
+        /// <summary>What a label covers of the picture's background (PanoramaPasses.Ground*): GroundCols x GroundRows cells, 0 = nothing worth seeing,
+        /// 1 = a shore or a village. Empty: nothing known.</summary>
+        public TF Ground;
         /// <summary>The first slot of the trail names, the lift names and the trail numbers (by overlay index). A number's slot is empty for a
         /// trail without one.</summary>
         public int TrailSlot, LiftSlot, NumSlot;
@@ -40,21 +43,21 @@ namespace SkiResortMod.Systems
         public int Names;
 
         // ---- scratch ------------------------------------------------------------------------------------------------------------------
-        public TF Poly, Recs, Raw, Mask, Segs, Pts, Cov, Hal, Boxes, Best, Now, Order, House, Dots, Tmp, Off;
+        public TF Poly, Recs, Raw, Mask, Segs, Pts, Cov, Hal, Boxes, Best, Order, House, Dots, Tmp;
 
         // ---- out ----------------------------------------------------------------------------------------------------------------------
         public TP Canvas;
         /// <summary>The placed names' boxes (cx, cy, half w, half h, cos, sin, owner), OutBox floats each: the poster's other type keeps off them.</summary>
         public TF OutBoxes;
         public const int BoxStride = 7;
-        /// <summary>Per name: PrintRules.Kind*, overlay index, PrintRules.Set*, price.</summary>
+        /// <summary>Per name: PrintRules.Kind*, overlay index, PrintRules.Set*, price, where along its line (0 .. 1).</summary>
         public TF OutNames;
-        public const int NameStride = 4;
+        public const int NameStride = 5;
 
         private PosterFaces m_F;
         private const int DotStride = 4;     // x, y, and the way the lift runs on where its line only stops (0, 0 = a station)
         private const int PolyStride = 3;    // x, y, 1 = visible
-        private const int RecStride = 7;     // kind, index, first point, points, length, step, 1 = hidden for the most part
+        private const int RecStride = 11;    // kind, index, first point, points, length, step, 1 = hidden for the most part, 2 = all of it, the line's box (x, y, x, y)
         private const int PlaceStride = 10;  // set, rec, s0, s1, reverse, x, y, align (-1 left of x, 0 centered, 1 right), lines, price
         private const int ObstStep = 3;
 
@@ -182,7 +185,17 @@ namespace SkiResortMod.Systems
                 Recs.Add(m);
                 Recs.Add(len);
                 Recs.Add(m > 1 ? len / (m - 1) : 1f);
-                Recs.Add(2 * hidden > m ? 1f : 0f);
+                Recs.Add(hidden == m ? 2f : 2 * hidden > m ? 1f : 0f);
+                float2 lo = new float2(float.MaxValue), hi = new float2(float.MinValue);
+                for (int i = 0; i < m; i++)
+                {
+                    lo = math.min(lo, PolyPt(first + i));
+                    hi = math.max(hi, PolyPt(first + i));
+                }
+                Recs.Add(lo.x);
+                Recs.Add(lo.y);
+                Recs.Add(hi.x);
+                Recs.Add(hi.y);
             }
         }
 
@@ -269,19 +282,24 @@ namespace SkiResortMod.Systems
         /// line the name belongs to (-1 none); ownPrice: what its line costs under the box.</summary>
         private float BoxCost(float2 c, float hx, float hy, float2 u, int own, float ownPrice, float limit)
         {
-            float ex = math.abs(u.x) * hx + math.abs(u.y) * hy, ey = math.abs(u.y) * hx + math.abs(u.x) * hy, pad = 0.35f * L.TrailPx;
+            float ex = math.abs(u.x) * hx + math.abs(u.y) * hy, ey = math.abs(u.y) * hx + math.abs(u.x) * hy, pad = 0.35f * L.TrailPx, pushed = 0f;
             if (c.x - ex < pad || c.y - ey < pad || c.x + ex > W - pad || c.y + ey > H - pad)
                 return Never;
             for (int k = 0; k + BoxStride <= Boxes.Count; k += BoxStride)
-                if (Hits(c, hx, hy, u, k))
-                    return Never;
+                if ((int)Boxes.Get(k + 6) != m_Skip && Hits(c, hx, hy, u, k))
+                {
+                    int who = (int)Boxes.Get(k + 6);
+                    if (m_Push <= 0f || who < 0)
+                        return Never;
+                    pushed += m_Push;
+                }
             for (int k = 0; k + 3 < Reserved.Count; k += 4)
             {
                 float2 lo = new float2(Reserved.Get(k), Reserved.Get(k + 1)), hi = lo + new float2(Reserved.Get(k + 2), Reserved.Get(k + 3));
                 if (c.x + ex > lo.x && c.x - ex < hi.x && c.y + ey > lo.y && c.y - ey < hi.y)
                     return Never;
             }
-            float cost = 0f;
+            float cost = pushed + GroundCost(c, hx, hy, u);
             for (int k = 0; k + 3 < House.Count; k += 4)
             {
                 float2 lo = math.max(new float2(House.Get(k), House.Get(k + 1)), c - new float2(ex, ey)), hi = math.min(new float2(House.Get(k + 2), House.Get(k + 3)), c + new float2(ex, ey));
@@ -300,7 +318,7 @@ namespace SkiResortMod.Systems
             for (int r = 0; r < RecCount && cost < limit; r++)
             {
                 int first = (int)Rec(r, 2), m = (int)Rec(r, 3), kind = (int)Rec(r, 0);
-                if (r == own && ownPrice <= 0f)
+                if (r == own && ownPrice <= 0f || c.x + ex + near < Rec(r, 7) || c.x - ex - near > Rec(r, 9) || c.y + ey + near < Rec(r, 8) || c.y - ey - near > Rec(r, 10))
                     continue;
                 bool hit = false, close = false, dashed = kind == PrintRules.KindLift;
                 for (int i = 0; i + 1 < m && !hit; i += ObstStep)
@@ -320,16 +338,35 @@ namespace SkiResortMod.Systems
                         close = true;
                 }
                 if (hit)
-                    cost += r == own ? ownPrice : kind == PrintRules.KindLift ? PrintRules.CostLiftCross : liftName ? PrintRules.CostLiftOverTrail : kind == PrintRules.KindArea ? 0.6f * PrintRules.CostTrailCross : PrintRules.CostTrailCross;
+                    cost += r == own ? ownPrice : kind == PrintRules.KindArea ? PrintRules.CostAreaCross : m_Number ? PrintRules.CostNumberCross : liftName && kind == PrintRules.KindTrail ? PrintRules.CostLiftOverTrail : PrintRules.CostCross;
                 else if (close && r != own && kind != PrintRules.KindArea)
                     cost += liftName ? 0f : PrintRules.CostNear;
             }
             return cost;
         }
 
+        /// <summary>What of the background a box covers: the mean of a few samples.</summary>
+        private float GroundCost(float2 c, float hx, float hy, float2 u)
+        {
+            if (Ground.Count < PanoramaPasses.GroundCols * PanoramaPasses.GroundRows)
+                return 0f;
+            float2 n = new float2(-u.y, u.x), scale = new float2(PanoramaPasses.GroundCols, PanoramaPasses.GroundRows) / new float2(W, H);
+            float sum = 0f;
+            for (int i = -2; i <= 2; i++)
+                for (int j = -1; j <= 1; j++)
+                {
+                    int2 q = math.clamp((int2)((c + u * (hx * 0.5f * i) + n * (hy * j)) * scale), 0, new int2(PanoramaPasses.GroundCols, PanoramaPasses.GroundRows) - 1);
+                    sum += Ground.Get(q.y * PanoramaPasses.GroundCols + q.x);
+                }
+            return PrintRules.CostGround * sum / 15f;
+        }
+
         // ---- the places of one name -----------------------------------------------------------------------------------------------------
 
         private float m_Price;
+        private int m_Skip;     // the owner whose boxes do not count
+        private float m_Push;   // over 0: a place under other names costs this much a box instead of being taken
+        private bool m_Number;
         private float4 m_A, m_B;   // the best place so far (set, s0 or x, s1 or y, reverse or align), (lines, -, -, -)
 
         private void Offer(float price, int set, float a, float b, float c, float lines)
@@ -423,7 +460,11 @@ namespace SkiResortMod.Systems
                 float2 c = PointAt(r, s);
                 float at = PrintRules.CostOff * math.abs(q / 24f - 0.5f);
                 if (!lift)
+                {
+                    m_Number = true;   // the mark stands on its own line: another line close by does not hide it, as with a number
                     at += BoxCost(c, 0.5f * markW + up, 0.5f * L.MarkPx + up, new float2(1f, 0f), r, 0f, m_Price);
+                    m_Number = false;
+                }
                 if (at >= m_Price)
                     continue;
                 for (int lines = 1; lines <= two; lines++)
@@ -521,12 +562,12 @@ namespace SkiResortMod.Systems
             if (m_Price < Never * 0.5f)
                 return;
             // the line lies under other names: the number stands off it, on a leader
-            for (int q = 0; q <= 12; q++)
+            for (int q = 0; q <= 24; q++)
             {
-                float s = len * q / 12f;
+                float s = len * q / 24f;
                 if (!Visible(r, s, s))
                     continue;
-                for (int k = 0; k < 48; k++)
+                for (int k = 0; k < 108; k++)
                 {
                     float reach = (2.2f + 1.1f * (k / 12)) * L.DiscR;
                     math.sincos(math.radians(30f * (k % 12)), out float sin, out float cos);
@@ -536,13 +577,14 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>The best place of record r's name; its boxes join Boxes, the place joins Now. Returns the price.</summary>
-        private float Place(int r)
+        /// <summary>The best free place of record r's label into m_Price, m_A and m_B: its name, else its number. False: none.</summary>
+        private bool Find(int r, bool number)
         {
             int kind = (int)Rec(r, 0), index = (int)Rec(r, 1), slot = SlotOf(kind, index);
             float px = SizeOf(kind);
             m_Price = Never;
             m_A = m_B = default;
+            m_Number = false;
             int first = First(slot), count = Count(slot);
             float markW = kind == PrintRules.KindLift ? 0f : PosterRules.MarkWidth((int)MarkOf(index, 0), L.MarkPx), gap = markW > 0f ? L.GapPx : 0f;
             if (count > 0)
@@ -551,33 +593,48 @@ namespace SkiResortMod.Systems
                     InsideArea(r, slot, px);
                 else
                 {
-                    if (Off.Get(r) != 1f)
-                        Along(r, px, Wide(first, count, px), markW, gap);
+                    Along(r, px, Wide(first, count, px), markW, gap);
                     if (m_Price > (kind == PrintRules.KindLift ? PrintRules.CostLiftBeside : PrintRules.CostBeside))
                         Beside(r, slot, px, markW);
                 }
             }
-            bool numbered = kind == PrintRules.KindTrail && Count(NumSlot + index) > 0;
-            if (numbered && m_Price > PrintRules.NameLimit)
+            if (number && kind != PrintRules.KindLift && m_Price > PrintRules.NameLimit)
             {
                 m_Price = Never;
+                m_Number = true;
                 Number(r);
+                m_Number = false;
             }
-            bool lost = m_Price >= Never * 0.5f;
-            Now.Add(lost ? PrintRules.SetLost : m_A.x);
-            Now.Add(r);
-            Now.Add(m_A.y);
-            Now.Add(m_A.z);
-            Now.Add(m_A.w);
-            Now.Add(m_B.x);
-            Now.Add(0f);
-            Now.Add(0f);
-            Now.Add(0f);
-            float price = lost ? PrintRules.CostLost : m_Price;
-            Now.Add(price);
-            if (!lost)
-                AddBoxes(ref Boxes, Now.Count - PlaceStride, ref Now);
-            return price;
+            return m_Price < Never * 0.5f;
+        }
+
+        /// <summary>Writes the place found last as the label of slot i of the order; its boxes join Boxes.</summary>
+        private void Put(int i, int r, bool found)
+        {
+            int o = m_Places + i * PlaceStride;
+            Best.Set(o, found ? m_A.x : PrintRules.SetLost);
+            Best.Set(o + 1, r);
+            Best.Set(o + 2, m_A.y);
+            Best.Set(o + 3, m_A.z);
+            Best.Set(o + 4, m_A.w);
+            Best.Set(o + 5, m_B.x);
+            Best.Set(o + PlaceStride - 1, found ? m_Price : PrintRules.CostLost);
+            if (found)
+                AddBoxes(ref Boxes, o, ref Best);
+        }
+
+        private void Remove(int owner)
+        {
+            int to = 0;
+            for (int k = 0; k + BoxStride <= Boxes.Count; k += BoxStride)
+            {
+                if ((int)Boxes.Get(k + 6) == owner)
+                    continue;
+                for (int f = 0; f < BoxStride && to != k; f++)
+                    Boxes.Set(to + f, Boxes.Get(k + f));
+                to += BoxStride;
+            }
+            Boxes.Resize(to);
         }
 
         private float2 BesideCenter(int r, float s, int p, float2 size, float markW)
@@ -649,22 +706,40 @@ namespace SkiResortMod.Systems
             return 0f;
         }
 
-        /// <summary>Places the base markers and the peaks (Best holds their centers); their boxes join Boxes and stay through every round.</summary>
-        private void PlacePoints()
+        /// <summary>Places the points of one kind (Best holds their centers); their boxes join Boxes. A base right beside one of higher rank gets no
+        /// marker.</summary>
+        private void PlacePoints(int kind)
         {
-            for (int o = 0; o + PointStride <= Points.Count; o += PointStride)
+            for (int o = 0, b = 0; o + PointStride <= Points.Count; o += PointStride, b += 3)
             {
+                if ((int)Points.Get(o) != kind)
+                    continue;
                 float2 at = new float2(Points.Get(o + 1), Points.Get(o + 2)), size = PointSize(o), best = at;
-                bool peak = (int)Points.Get(o) == PointPeak;
+                bool peak = kind == PointPeak, hidden = false;
+                for (int p = 0; p < o && !peak; p += PointStride)
+                    hidden |= Best.Get(p / PointStride * 3) > 0.5f && (int)Points.Get(p) != PointPeak && math.distance(at, new float2(Points.Get(p + 1), Points.Get(p + 2))) < PrintRules.BaseApartEm * L.BasePx;
+                if (hidden)
+                {
+                    Best.Set(b, -1f);
+                    continue;
+                }
                 float price = Never;
-                for (int ring = 0; ring < 5; ring++)
-                    for (int k = 0; k < 12; k++)
+                for (int ring = 0; ring < 12; ring++)
+                    for (int k = 0; k < 24; k++)
                     {
-                        float a = math.radians(30f * k);
+                        float a = math.radians(15f * k);
                         float2 dir = new float2(math.sin(a), peak ? -math.cos(a) : math.cos(a));   // a peak's label starts above, a base's below
                         float out_ = (peak ? L.DotR + 0.4f * L.SpotPx : 1.1f * L.BasePx) + ring * 0.9f * L.TrailPx;
                         float2 c = at + dir * out_ + new float2(math.clamp(dir.x * 1.6f, -1f, 1f) * 0.5f * size.x, dir.y * 0.5f * size.y);
-                        float cost = 0.5f * ring + (k > 6 ? 12 - k : k) * (peak ? 0.45f : 0.12f) + (peak ? Astray(at, c, 0.5f * size) : 0f);
+                        float cost = 0.5f * ring + (k > 12 ? 24 - k : k) * (peak ? 0.22f : 0.06f) + (peak ? Astray(at, c, 0.5f * size) : 0f);
+                        if (!peak && Tip(at, c, size, out float2 tc, out float2 tu, out float th))
+                        {
+                            m_Number = true;
+                            cost += 0.6f * BoxCost(tc, th, 0.12f * L.BasePx, tu, -1, 0f, Never);
+                            m_Number = false;
+                            if (cost >= price)
+                                continue;
+                        }
                         cost += BoxCost(c, 0.5f * size.x + 0.5f * L.HaloPx, 0.5f * size.y + 0.5f * L.HaloPx, new float2(1f, 0f), -1, 0f, price - cost);
                         if (cost < price)
                         {
@@ -672,145 +747,134 @@ namespace SkiResortMod.Systems
                             best = c;
                         }
                     }
-                Best.Add(price < Never * 0.5f ? 1f : 0f);
-                Best.Add(best.x);
-                Best.Add(best.y);
+                Best.Set(b, price < Never * 0.5f ? 1f : 0f);
+                Best.Set(b + 1, best.x);
+                Best.Set(b + 2, best.y);
                 if (price >= Never * 0.5f)
                     continue;
-                PushBox(ref Boxes, best, 0.5f * size.x + 0.2f * L.SpotPx, 0.5f * size.y + 0.15f * L.SpotPx, new float2(1f, 0f), -1);
-                float2 tip = at - math.clamp(at, best - 0.5f * size, best + 0.5f * size);
-                float reach = math.length(tip);
-                if (!peak && reach > L.BasePx)   // no name across the marker's tip
-                    PushBox(ref Boxes, at - 0.6f * tip, 0.35f * reach, 0.12f * L.BasePx, tip / reach, -1);
+                int owner = -1 - o / PointStride;
+                PushBox(ref Boxes, best, 0.5f * size.x + 0.2f * L.SpotPx, 0.5f * size.y + 0.15f * L.SpotPx, new float2(1f, 0f), owner);
+                if (!peak && Tip(at, best, size, out float2 t, out float2 u, out float half))
+                    PushBox(ref Boxes, t, half, 0.12f * L.BasePx, u, owner);
             }
+        }
+
+        /// <summary>The part of a base marker's tip no name may cross, false when the marker stands right at its base.</summary>
+        private bool Tip(float2 at, float2 c, float2 size, out float2 middle, out float2 dir, out float half)
+        {
+            float2 tip = at - math.clamp(at, c - 0.5f * size, c + 0.5f * size);
+            float reach = math.length(tip);
+            middle = at - 0.6f * tip;
+            dir = tip / math.max(reach, 1e-3f);
+            half = 0.35f * reach;
+            return reach > L.BasePx;
         }
 
         // ---- the arrangement ------------------------------------------------------------------------------------------------------------
 
-        private void Arrange(int points)
+        /// <summary>The order of the labels: record, key. Lifts first, then trails and areas; the longer first, in steps of a quarter, so two
+        /// trails of about one length keep the order they were built in.</summary>
+        private int Rank()
         {
-            int n = RecCount, fixedBoxes = Boxes.Count;
             Order.Clear();
-            for (int r = 0; r < n; r++)
+            int lifts = 0;
+            for (int r = 0; r < RecCount; r++)
             {
-                int kind = (int)Rec(r, 0), slot = SlotOf(kind, (int)Rec(r, 1));
-                if (Count(slot) == 0 && Count(NumSlot + (int)Rec(r, 1)) == 0)
+                int kind = (int)Rec(r, 0), index = (int)Rec(r, 1);
+                if (Count(SlotOf(kind, index)) == 0 && (kind == PrintRules.KindLift || Count(NumSlot + index) == 0))
                     continue;
-                // lifts first, then areas, then trails; within a kind the name with the least room for its length
-                float room = Rec(r, 4) / math.max(1f, Wide(First(slot), Count(slot), SizeOf(kind)));
+                if (kind != PrintRules.KindLift && Rec(r, 6) > 1.5f)
+                    continue;   // behind the mountain from end to end: nothing of it is drawn
+                float len = math.max(Rec(r, 4) * (kind == PrintRules.KindArea ? 0.5f : 1f) / W, 1e-4f);
                 Order.Add(r);
-                Order.Add((kind == PrintRules.KindLift ? 0f : kind == PrintRules.KindArea ? 1000f : 2000f) + math.min(room, 900f));
+                Order.Add((kind == PrintRules.KindLift ? 0f : 1000f) - math.floor(math.log2(len) / PrintRules.RankStep));
+                lifts += kind == PrintRules.KindLift ? 1 : 0;
             }
-            int m = Order.Count / 2, lifts = 0;
-            for (int i = 0; i < m; i++)
-                lifts += (int)Rec((int)Order.Get(2 * i), 0) == PrintRules.KindLift ? 1 : 0;
-            for (int i = 1; i < m; i++)
+            for (int i = 1; i < Order.Count / 2; i++)
                 for (int j = i; j > 0 && Order.Get(2 * j + 1) < Order.Get(2 * j - 1); j--)
-                    Swap(j, j - 1);
-            Off.Resize(n);
-            for (int r = 0; r < n; r++)
-                Off.Set(r, 0f);
-            float best = float.MaxValue;
-            int moving = -1;
-            for (int round = 0; round < PrintRules.Rounds; round++)
-            {
-                Boxes.Resize(fixedBoxes);
-                Now.Clear();
-                float sum = 0f;
-                for (int i = 0; i < m; i++)
-                    sum += Place((int)Order.Get(2 * i));
-                if (sum < best)
-                {
-                    best = sum;
-                    Best.Resize(points);
-                    for (int i = 0; i < Now.Count; i++)
-                        Best.Add(Now.Get(i));
-                }
-                else if (moving >= 0)
-                    Off.Set(moving, 2f);   // no gain: the name goes back onto its line and stays there
-                moving = round % 2 == 1 ? Blocking(m, fixedBoxes) : -1;
-                bool moved = false;
-                if (moving >= 0)
-                    Off.Set(moving, 1f);
-                else
-                    moved = Promote(m, lifts);
-                if (!moved && moving < 0 && (round % 2 == 1 || Blocking(m, fixedBoxes) < 0))
-                    break;
-            }
+                    for (int f = 0; f < 2; f++)
+                    {
+                        float t = Order.Get(2 * j + f);
+                        Order.Set(2 * j + f, Order.Get(2 * j - 2 + f));
+                        Order.Set(2 * j - 2 + f, t);
+                    }
+            return lifts;
         }
 
-        /// <summary>The dearest names go first next time; a trail never goes before a lift, whose line offers less choice.</summary>
-        private bool Promote(int m, int lifts)
+        private void Arrange()
         {
-            bool moved = false;
-            int front = 0;
-            for (int i = 0; i < m; i++)
+            int lifts = Rank(), n = Order.Count / 2;
+            m_Skip = int.MinValue;
+            m_Push = 0f;
+            Best.Resize(m_Places + n * PlaceStride);
+            for (int i = 0; i < Best.Count; i++)
+                Best.Set(i, 0f);
+            for (int i = 0; i < n; i++)
             {
                 if (i == lifts)
-                    front = lifts;
-                if (Now.Get(i * PlaceStride + PlaceStride - 1) <= PrintRules.CostBeside + 2f)
-                    continue;
-                for (int j = i; j > front; j--)
-                {
-                    Swap(j, j - 1);
-                    for (int f = 0; f < PlaceStride; f++)
-                    {
-                        float t = Now.Get(j * PlaceStride + f);
-                        Now.Set(j * PlaceStride + f, Now.Get((j - 1) * PlaceStride + f));
-                        Now.Set((j - 1) * PlaceStride + f, t);
-                    }
-                }
-                moved |= i > front;
-                front++;
+                    PlacePoints(PointMain);
+                int r = (int)Order.Get(2 * i);
+                Put(i, r, Find(r, true));
             }
-            return moved;
+            if (n == lifts)
+                PlacePoints(PointMain);
+            PlacePoints(PointBase);
+            PlacePoints(PointPeak);
+            for (int pass = 0; pass < 2; pass++)
+                for (int i = 0; i < n; i++)
+                    if ((int)Best.Get(m_Places + i * PlaceStride) >= PrintRules.SetNumber || Best.Get(m_Places + i * PlaceStride + PlaceStride - 1) > PrintRules.NameLimit)
+                        MakeRoom(i, n);
         }
 
-        /// <summary>The lift whose name on its line covers the most of a trail that got no name, -1 = none (each lift is tried once).</summary>
-        private int Blocking(int m, int fixedBoxes)
+        /// <summary>A label without a good place takes one under a single other name when that one has another good place.</summary>
+        private void MakeRoom(int i, int n)
         {
-            int worst = -1, most = 0;
-            for (int i = 0; i < m; i++)
+            int r = (int)Order.Get(2 * i), o = m_Places + i * PlaceStride;
+            Remove(r);
+            m_Push = PrintRules.CostPush;
+            bool found = Find(r, false) && m_Price < PrintRules.NameLimit;
+            m_Push = 0f;
+            if (found)
             {
-                int r = (int)Now.Get(i * PlaceStride + 1);
-                if (Now.Get(i * PlaceStride + PlaceStride - 1) < PrintRules.CostDisc || (int)Rec(r, 0) != PrintRules.KindTrail)
-                    continue;
-                int first = (int)Rec(r, 2), n = (int)Rec(r, 3);
-                for (int o = 0; o < m; o++)
+                // who stands there
+                int before = Boxes.Count, other = -1;
+                float4 a = m_A, b = m_B;
+                float price = m_Price;
+                float4 oldA = new float4(Best.Get(o), Best.Get(o + 2), Best.Get(o + 3), Best.Get(o + 4)), oldB = new float4(Best.Get(o + 5), 0f, 0f, 0f);
+                float oldPrice = Best.Get(o + PlaceStride - 1);
+                Put(i, r, true);
+                for (int k = 0; k < before && other > -2; k += BoxStride)
+                    for (int m = before; m + BoxStride <= Boxes.Count; m += BoxStride)
+                        if ((int)Boxes.Get(k + 6) != other && Hits(new float2(Boxes.Get(m), Boxes.Get(m + 1)), Boxes.Get(m + 2), Boxes.Get(m + 3), new float2(Boxes.Get(m + 4), Boxes.Get(m + 5)), k))
+                            other = other == -1 && (int)Boxes.Get(k + 6) >= 0 ? (int)Boxes.Get(k + 6) : -2;
+                if (other == -1)
+                    return;
+                for (int j = 0; j < n && other >= 0; j++)
                 {
-                    int l = (int)Now.Get(o * PlaceStride + 1);
-                    if ((int)Rec(l, 0) != PrintRules.KindLift || (int)Now.Get(o * PlaceStride) != PrintRules.SetAlong || Off.Get(l) != 0f)
+                    int q = m_Places + j * PlaceStride;
+                    if ((int)Order.Get(2 * j) != other)
                         continue;
-                    int hits = 0;
-                    for (int k = fixedBoxes; k + BoxStride <= Boxes.Count; k += BoxStride)
-                    {
-                        if ((int)Boxes.Get(k + 6) != l)
-                            continue;
-                        float2 c = new float2(Boxes.Get(k), Boxes.Get(k + 1)), u = new float2(Boxes.Get(k + 4), Boxes.Get(k + 5));
-                        for (int q = 0; q < n; q++)
-                        {
-                            float2 d = PolyPt(first + q) - c;
-                            hits += PolyVis(first + q) && math.abs(math.dot(d, u)) < Boxes.Get(k + 2) + L.TrailPx && math.abs(d.y * u.x - d.x * u.y) < Boxes.Get(k + 3) + 0.6f * L.TrailPx ? 1 : 0;
-                        }
-                    }
-                    if (hits > most)
-                    {
-                        most = hits;
-                        worst = l;
-                    }
+                    m_Skip = other;
+                    bool moved = Find(other, (int)Best.Get(q) == PrintRules.SetNumber) && m_Price <= math.max(Best.Get(q + PlaceStride - 1) + 1f, (int)Best.Get(q) == PrintRules.SetNumber ? PrintRules.CostDisc + PrintRules.CostLeader + 3f : 0.6f * PrintRules.NameLimit);
+                    m_Skip = int.MinValue;
+                    if (!moved)
+                        break;
+                    Remove(other);
+                    Put(j, other, true);
+                    return;
                 }
+                Remove(r);
+                m_A = oldA;
+                m_B = oldB;
+                m_Price = oldPrice;
             }
-            return worst;
-        }
-
-        private void Swap(int a, int b)
-        {
-            for (int f = 0; f < 2; f++)
+            else
             {
-                float t = Order.Get(2 * a + f);
-                Order.Set(2 * a + f, Order.Get(2 * b + f));
-                Order.Set(2 * b + f, t);
+                m_A = new float4(Best.Get(o), Best.Get(o + 2), Best.Get(o + 3), Best.Get(o + 4));
+                m_B = new float4(Best.Get(o + 5), 0f, 0f, 0f);
+                m_Price = Best.Get(o + PlaceStride - 1);
             }
+            Put(i, r, (int)m_A.x != PrintRules.SetLost);
         }
 
         // ---- drawing ----------------------------------------------------------------------------------------------------------------------
@@ -1144,10 +1208,16 @@ namespace SkiResortMod.Systems
                     }
                     c += off;
                 }
+                int f = First(NumSlot + index), n = Count(NumSlot + index);
+                Segs.Clear();
+                if (n == 0)
+                {
+                    MarkSegs((int)MarkOf(index, 0), c, L.MarkPx);
+                    Paint(ink, 0.6f * L.HaloPx, 0.95f);
+                    return;
+                }
                 Disc(c, L.DiscR + 1.4f * L.CasingW, PrintRules.Halo);
                 Disc(c, L.DiscR, ink);
-                Segs.Clear();
-                int f = First(NumSlot + index), n = Count(NumSlot + index);
                 Level(f, n, (n > 2 ? 0.7f : 0.88f) * px, c);
                 Paint(PrintRules.Halo, 0f, 0f);
                 return;
@@ -1271,11 +1341,8 @@ namespace SkiResortMod.Systems
             bool names = Names != 0 && m_F.Bold.Ok != 0;
             if (names)
             {
-                PlacePoints();
-                m_Places = Best.Count;
-                int fixedBoxes = Boxes.Count;
-                Arrange(m_Places);
-                Boxes.Resize(fixedBoxes);
+                m_Places = Points.Count / PointStride * 3;
+                Arrange();
                 for (int o = m_Places; o + PlaceStride <= Best.Count; o += PlaceStride)
                 {
                     int r = (int)Best.Get(o + 1);
@@ -1283,8 +1350,7 @@ namespace SkiResortMod.Systems
                     OutNames.Add(Rec(r, 1));
                     OutNames.Add(Best.Get(o));
                     OutNames.Add(Best.Get(o + PlaceStride - 1));
-                    if ((int)Best.Get(o) != PrintRules.SetLost)
-                        AddBoxes(ref Boxes, o, ref Best);
+                    OutNames.Add((int)Rec(r, 0) == PrintRules.KindArea ? 0.5f : ((int)Best.Get(o) == PrintRules.SetAlong ? 0.5f * (Best.Get(o + 2) + Best.Get(o + 3)) : Best.Get(o + 2)) / math.max(Rec(r, 4), 1f));
                 }
                 for (int i = 0; i < Boxes.Count; i++)
                     OutBoxes.Add(Boxes.Get(i));

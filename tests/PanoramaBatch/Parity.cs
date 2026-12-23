@@ -247,6 +247,7 @@ namespace PanoramaBatch
             Stamp();
             wk.Roads(st);
             wk.Strokes(ref st);
+            wk.GroundMap(st);
             Stamp();
             for (int y = 0; y < h; y++)
                 wk.ForegroundRow(st, y);

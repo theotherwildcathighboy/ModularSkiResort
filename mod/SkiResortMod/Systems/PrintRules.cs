@@ -49,18 +49,22 @@ namespace SkiResortMod.Systems
         /// size and over the whole name (degrees).</summary>
         public const float PathSmoothEm = 1.5f, TurnPerEmDeg = 17f, TurnMaxDeg = 80f;
 
-        /// <summary>What a place costs. Under 1 is a clean place. A name never covers another name; everything else is a price.</summary>
-        public const float CostLiftCross = 4f, CostTrailCross = 2.2f, CostNear = 0.9f, CostHouse = 2f, CostDot = 5f, CostSteep = 0.8f, CostTurn = 1.4f,
-            CostOff = 0.9f, CostBeside = 4.2f, CostLiftBeside = 9f, CostLiftOverTrail = 0.45f, CostOwnCross = 2.5f, CostTwoLines = 0.3f;
+        /// <summary>What a place costs. Under 1 is a clean place. A name never covers another name. A place across a lift line or another trail
+        /// (CostCross) costs more than any other fault together, so it is taken only when no other place is free.</summary>
+        public const float CostCross = 60f, CostLiftOverTrail = 12f, CostNumberCross = 3f, CostAreaCross = 1.3f, CostGround = 3f, CostNear = 0.9f, CostHouse = 2f, CostDot = 5f, CostSteep = 0.8f, CostTurn = 1.4f,
+            CostOff = 0.9f, CostBeside = 4.2f, CostLiftBeside = 9f, CostOwnCross = 2.5f, CostTwoLines = 0.3f;
 
-        /// <summary>Above this price a name with a number becomes its number.</summary>
-        public const float NameLimit = 11f;
+        /// <summary>Above this price a trail's name becomes its number.</summary>
+        public const float NameLimit = 14f;
 
-        /// <summary>What a number, a lost name and a lost lift name cost a whole arrangement (PrintWork keeps the cheapest).</summary>
-        public const float CostDisc = 16f, CostLeader = 4f, CostLost = 60f;
+        /// <summary>The price of a number, of a leader to it, of no place at all, and of a place that another name must leave first.</summary>
+        public const float CostDisc = 16f, CostLeader = 4f, CostLost = 200f, CostPush = 0.7f;
 
-        /// <summary>How many arrangements of the names are tried.</summary>
-        public const int Rounds = 12;
+        /// <summary>Lengths within this many octaves have one rank.</summary>
+        public const float RankStep = 0.25f;
+
+        /// <summary>Two bases closer than this (sizes of the marker's type) share the marker of the higher rank.</summary>
+        public const float BaseApartEm = 2.2f;
 
         /// <summary>A hidden stretch of a lift is dashed (on, period in line widths); a short one stays solid (px in type sizes).</summary>
         public const float HiddenDash = 2.2f, HiddenPeriod = 3.8f, HiddenSolidEm = 1.2f;

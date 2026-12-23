@@ -112,6 +112,10 @@ namespace SkiResortMod.Systems
         /// with a leader to a trail the inset cannot show).</summary>
         public const float InsetNameShare = 0.50f;
 
+        /// <summary>The cells of a picture's ground map (PanoramaWork.GroundMap): what of the background is worth seeing.</summary>
+        public const int GroundCols = 96, GroundRows = 64;
+        public const float GroundWater = 0.4f;
+
         public const float StationRopeM = 9f;
         public const int LightStride = 7;
         /// <summary>The light grids' cells per side at most (LightGrid.Build: extent / 640 main, / 320 backdrop): the parallel jobs are
@@ -1196,6 +1200,8 @@ namespace SkiResortMod.Systems
         public TF RoadPts, RoadAggs;
         // the places (PanoramaPlaces: world records in, PlaceStride; overlay records out, OvStride, one per world record)
         public TF Places, OvPlaces;
+        /// <summary>The picture's ground map (GroundMap; empty without PanoramaState.Print): GroundCols x GroundRows cells.</summary>
+        public TF OvGround;
         /// <summary>1 while GPx holds the road corridor (Roads sets it, Strokes reads and clears it in the same step).</summary>
         public int RoadKeepOn;
 
@@ -2014,7 +2020,21 @@ namespace SkiResortMod.Systems
             float trailM = 0f;
             for (int t = 0; t < nt; t++)
                 trailM += TrailLenM.Get(t);
-            return PanoramaFraming.ViewScore(score, Cells(v), trailM, uphillCos, agree, v);
+            return PanoramaFraming.ViewScore(score, Cells(v), trailM, uphillCos, agree, v) * PanoramaFraming.WaterWorth(WaterShare(v));
+        }
+
+        /// <summary>The share of the marched view that shows water (a coarse sample).</summary>
+        private float WaterShare(in PanoramaRules.View v)
+        {
+            const int n = 48;
+            int wet = 0;
+            for (int i = 0; F.HasW != 0 && i < n * n; i++)
+            {
+                int at = (int)((i / n + 0.5f) * v.Height / n) * v.Width + (int)((i % n + 0.5f) * v.Width / n);
+                if (!PanoramaRules.IsSky(Depth.Get(at)) && F.WaterCoverAt(Wx.Get(at), Wz.Get(at)) > 0.5f)
+                    wet++;
+            }
+            return wet / (float)(n * n);
         }
 
         /// <summary>The view only (Frame's first part; the scan's frame): the foreground band, the best of five pitches, the winner's tables.</summary>
@@ -3355,6 +3375,31 @@ namespace SkiResortMod.Systems
             st.TreesDrawn = drawn;
             st.TreesSkipped = skipped;
             Trees.Resize(keep);
+        }
+
+        /// <summary>What of the background a label or a small picture would hide, per cell of the picture: 1 = a shore, GroundWater = open water, 0 =
+        /// plain ground or sky. After the strokes, while the water is still held.</summary>
+        public void GroundMap(in PanoramaState st)
+        {
+            OvGround.Clear();
+            if (st.Print == 0)
+                return;
+            int w = st.Width, h = st.Height;
+            const int n = 4;
+            for (int r = 0; r < PanoramaPasses.GroundRows; r++)
+                for (int c = 0; c < PanoramaPasses.GroundCols; c++)
+                {
+                    int wet = 0, all = 0;
+                    for (int k = 0; F.HasW != 0 && k < n * n; k++)
+                    {
+                        int x = math.min(w - 1, (int)((c - 0.5f + 2f * (k % n + 0.5f) / n) * w / PanoramaPasses.GroundCols)), y = math.min(h - 1, (int)((r - 0.5f + 2f * (k / n + 0.5f) / n) * h / PanoramaPasses.GroundRows));
+                        if (x < 0 || y < 0 || PanoramaRules.IsSky(Depth.Get(y * w + x)))
+                            continue;
+                        all++;
+                        wet += F.WaterCoverAt(Wx.Get(y * w + x), Wz.Get(y * w + x)) > 0.5f ? 1 : 0;
+                    }
+                    OvGround.Add(wet == 0 ? 0f : wet == all ? PanoramaPasses.GroundWater : 1f);
+                }
         }
 
         /// <summary>One row of the foreground wash (Renderer.ForegroundWash: the bottom 40 % of the frame).</summary>
