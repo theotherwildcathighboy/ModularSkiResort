@@ -2510,17 +2510,20 @@ function run(srcDir) {
 
   // T317: the guests' own budgets (C# SkiBudgetRules; ResortBatch BudgetTests GB-7 and GB-8 hold the same rows)
   {
-    const start = [0, 198, 117, 153, 126, 108, 81, 54, 63, 18, 10, 9, 10, 10, 9, 8, 8, 18], prices = [100, 130, 160, 200, 300, 400];
+    const start = [144, 72, 63, 117, 108, 99, 90, 207, 26, 7, 8, 8, 7, 7, 8, 29], prices = [100, 130, 160, 200, 300, 400];
     const pct = (b, tol, q) => prices.map((p) => R.factorPct(R.guestPriceFactor(b, p, tol, q)));
-    eq("T317.1 the average guest at attraction 200 and on a small hill", [pct(start, 40, 2), pct(start, 0, 1)], [[100, 95, 87, 76, 49, 24], [73, 59, 45, 26, 1, 0]]);
+    eq("T317.1 the average guest at attraction 200 and on a small hill", [pct(start, 40, 2), pct(start, 0, 1)], [[100, 97, 91, 81, 56, 33], [70, 55, 40, 20, 0, 0]]);
     eq("T317.2 without the shares the plain curve", [pct([], 40, 1.88), pct(undefined, 40, 1)], [prices.map((p) => R.priceFactorPct(p, 40, 1.88)), prices.map((p) => R.priceFactorPct(p, 40, 1))]);
-    eq("T317.3 nobody's day is worth less than 1", [R.guestWorth(2, 0.7), R.guestWorth(1.2, 0.7), R.guestWorth(1, 0.6), R.guestWorth(1, 1.4), R.guestWorth(1.88, 1), R.guestWorth(1.88, NaN)], [1.4, 1, 1, 1.4, 1.88, 1.88]);
+    eq("T317.3 a guest's worth lies between 1 and the area's worth squared", [R.guestWorth(2, 0.7), R.guestWorth(1.2, 0.7), R.guestWorth(1, 0.6), R.guestWorth(1, 1.4), R.guestWorth(1.88, 1), R.guestWorth(1.88, NaN)], [1.4, 1, 1, 1, 1.88, 1.88]);
     eq("T317.4 the price that turns nobody away is the smallest budget's", [R.guestPriceFull(start, 40, 2), R.guestPriceFull(start, 0, 1), R.guestPriceFull([], 40, 2), R.guestPartyPriceFull(start, 40, 2), R.guestPartyPriceFull(start, 0, 1)],
-      [88, 40, 120, 160, 100]);
-    eq("T317.5 and up to it the track stays green, above it not", [88, 95, 100].map((p) => R.guestPriceFactor(start, p, 40, 2) === 1), [true, false, false]);
-    eq("T317.6 a budget that hardly a guest has does not set that price", [R.budgetRange([5, 995, 0, 0, 0, 0, 0, 0, 0], false), R.budgetRange(start, true), R.budgetRange([], false)].map((r) => r.map((v) => Math.round(v * 10))), [[7, 7], [6, 14], [10, 10]]);
+      [96, 40, 120, 180, 100]);
+    const both = [0, 0, 0, 500, 0, 0, 0, 0, 500, 0, 0, 0, 0, 0, 0, 0];   // average residents, poor tourists
+    eq("T317.4b the tourists count as well as the residents", [R.guestPriceFull(both, 40, 2), Math.round(1000 * R.guestPriceFactor(both, 200, 40, 2)),
+      Math.round(500 * (R.priceFactor(200, 40, 2) + R.priceFactor(200, 40, 1.4)))], [96, 714, 714]);
+    eq("T317.5 and up to it the track stays green, above it not", [96, 98, 105].map((p) => R.guestPriceFactor(start, p, 40, 2) === 1), [true, false, false]);
+    eq("T317.6 a budget that hardly a guest has does not set that price", [R.budgetRange([5, 995, 0, 0, 0, 0, 0, 0], false), R.budgetRange(start, true), R.budgetRange([], false)].map((r) => r.map((v) => Math.round(v * 10))), [[8, 8], [7, 14], [10, 10]]);
     eq("T317.7 the ticket a household judges its pass by", [R.guestPassTicket(200, 2, 0.7), R.guestPassTicket(200, 2, 1.4), R.guestPassTicket(200, 1.2, 0.7), R.guestPassTicket(200, 2, 1)], [140, 280, 167, 200]);
-    eq("T317.8 the pass demand is the residents' average", [R.factorPct(R.guestPassDemand(start, 800, 200, 1, 2)), R.factorPct(R.guestPassDemand([], 800, 200, 1, 2)), R.factorPct(R.guestPassDemand(start, 400, 100, 1, 1)), R.guestPriceFactor(start, -1)], [93, 100, 100, -1]);
+    eq("T317.8 the pass demand is the residents' average", [R.factorPct(R.guestPassDemand(start, 800, 200, 1, 2)), R.factorPct(R.guestPassDemand([], 800, 200, 1, 2)), R.factorPct(R.guestPassDemand(start, 400, 100, 1, 1)), R.guestPriceFactor(start, -1)], [95, 100, 100, -1]);
     const rules = fs.readFileSync(path.join(srcDir, "..", "..", "SkiResortMod", "Systems", "SkiBudgetRules.cs"), "utf8");
     eq("T317.9 the steps are the C# ones", [rules.includes("Steps = " + R.BUDGET_STEPS + ", Rows = 2 * Steps"), rules.includes("StepFirst = " + R.BUDGET_FIRST + ", StepSize = " + R.BUDGET_STEP)], [true, true]);
   }

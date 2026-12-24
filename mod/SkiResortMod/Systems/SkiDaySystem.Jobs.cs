@@ -2151,7 +2151,8 @@ namespace SkiResortMod.Systems
                 bool bestRides = false;          // the winner leaves the car at home: every lot in reach was full
                 bool leaving = false;
                 double budget = 0.0;   // read once, at the first area that has room for this guest
-                int judgedA = -1;      // the first area that worked out a chance, also a chance of 0
+                int judgedA = -1;      // the first area whose ticket price this guest judged, also with a chance of 0
+                bool bestOnPass = false;   // the winner's price is paid: no part in the hub's mix of guests who judge the ticket
                 for (int a = 0; a < areaCount; a++)
                 {
                     ClaimOut co = Out[a];
@@ -2235,7 +2236,7 @@ namespace SkiResortMod.Systems
                     bool onPass = holderHere || (tourist && DestPassAt(hh, aj, co.PriceTolerance));
                     double p = SkiDayRules.Chance(who, aj.Attraction, d / 1000.0, aj.OpenShare, aj.Powder, aj.Ticket,
                                                   co.PriceTolerance, aj.SchoolFactor, SkiDayRules.Confidence(cls, t), Knobs, onPass, aj.GroomFactor, aj.Worth, guestWorth);
-                    if (judgedA < 0)
+                    if (judgedA < 0 && !onPass)
                         judgedA = a;
                     p = SkiDayRules.WithTilt(p, TiltOf(who, aj));   // exactly p with the tilt off (and for tourists)
                     double p0 = p;   // the rush's base: the chance with the tilt, without the rush (SkiDays [rush] measures the rush alone)
@@ -2255,6 +2256,7 @@ namespace SkiResortMod.Systems
                     bestRides = lotsFull;
                     bestCarlessDepot = carlessDepot;
                     bestCls = (byte)cls;
+                    bestOnPass = onPass;
                     bestP = p;
                     bestD = d;
                     bestSign = aj.SignRef;
@@ -2290,7 +2292,8 @@ namespace SkiResortMod.Systems
                         }
                         won.Pool++;   // a decision enters a pool once: at its claim or at its last sighting
                         won.PoolChanceSum += bestP;   // the pool's mean chance
-                        MeasureWrite.Bump(Measure, bestA * CM.Count + CM.Budget + SkiBudgetRules.Row(tourist, budget));
+                        if (!bestOnPass)
+                            MeasureWrite.Bump(Measure, bestA * CM.Count + CM.Budget + SkiBudgetRules.Row(tourist, budget));
                         if (tourist)
                             won.PoolTourists++;
                         Out[bestA] = won;
@@ -2362,7 +2365,8 @@ namespace SkiResortMod.Systems
                 });
                 won.Pool++;
                 won.PoolChanceSum += bestP;
-                MeasureWrite.Bump(Measure, bestA * CM.Count + CM.Budget + SkiBudgetRules.Row(tourist, budget));
+                if (!bestOnPass)
+                    MeasureWrite.Bump(Measure, bestA * CM.Count + CM.Budget + SkiBudgetRules.Row(tourist, budget));
                 if (rushed)
                 {
                     won.RushDecisions++;

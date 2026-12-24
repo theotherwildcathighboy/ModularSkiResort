@@ -1450,7 +1450,7 @@ export interface ResortLive {
   /** Capacity at once without the parking term: the room for all guests, also those who walk or take transit. skiDaysCap is lower while
    *  parking binds. -1 unknown. */
   skiDaysRoom: number;
-  /** The guests who decided lately by their own budget, parts of 1,000 (C# SkiBudgetRules.Shares): 9 steps of residents (0.6 to 1.4), then 9
+  /** The guests who decided lately by their own budget, parts of 1,000 (C# SkiBudgetRules.Shares): 8 steps of residents (0.7 to 1.4), then 8
    *  of tourists. The demand words and track colors are the average over them (hubRules.guestPriceFactor, guestPassDemand). Empty = not known: the plain curves. */
   budgets: number[];
 }

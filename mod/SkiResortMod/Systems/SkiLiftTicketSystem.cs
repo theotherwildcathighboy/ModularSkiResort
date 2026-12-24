@@ -48,7 +48,7 @@ namespace SkiResortMod.Systems
         // SpendPerPerson = the lodge spend per paying guest of this request (0 = none). The main thread fills it. Spends / SpendIncome =
         // the guests who spent and the ₵ moved for it.
         // Outing = a game-sent tourist party (a vanilla attraction outing from the meeting scan, not a leisure arrival): it passes
-        // the party price check at the gate (SkiDayRules.PartyStays).
+        // the party price check at the gate (SkiDayRules.PartyStays). 0 for a party that a lodge door let in today (LetInAtDoor).
         // Covered = the guest is on the game's park district visit, whose entry fee the game booked: no ticket, pass sale, lesson or lodge spend
         // from us (DistrictCoverRule). Only ever set while a LeisureDistrict exists.
         // Citizen = the one citizen of a leisure-scan arrival (People 1), Null for a party: a resident's paid lesson raises that
@@ -310,6 +310,7 @@ namespace SkiResortMod.Systems
             m_SlotGate.Clear();
             m_PassWrites.Clear();
             m_PassLog.Reset();   // flushed in OnGamePreload. Nothing carries over
+            m_LetInAtDoor.Clear();
             m_LessonToday.Clear();   // Memory only (a load may sell a resident a second lesson that day)
             m_LessonTodayKey = int.MinValue;
             m_LessonRepeatsSkipped = 0;
@@ -577,7 +578,7 @@ namespace SkiResortMod.Systems
                     Household = a.Household,
                     People = a.People,
                     Tourist = (byte)(a.Tourist ? 1 : 0),
-                    Outing = (byte)(a.Tourist && !a.OnLeisure ? 1 : 0),
+                    Outing = (byte)(a.Tourist && !a.OnLeisure && !LetInAtDoor(a.Household, a.Sign) ? 1 : 0),
                     SpendPerPerson = spendPerPerson,
                     LunchLater = (byte)(owes ? 1 : 0),
                     SpendMultiplier = multiplier,
@@ -653,17 +654,37 @@ namespace SkiResortMod.Systems
         /// area: true = it walks away at the price (it rides no lift; vanilla's visit goes on, and the gate turns it away again when it walks
         /// in). The ticket job's inputs and rule (TicketJob: the gate open, the destination pass roll, PartyWalksAway on the area's ticket and
         /// price tolerance, the job's season and day keys), through SkiOutingRules.TurnedAwayByPrice. The party's money and size are the meeting
-        /// snapshot's (SkiOutingSnapSystem), so the main thread waits for no job. Size 0 = not known, a budget of 1. Main thread.</summary>
+        /// snapshot's (SkiOutingSnapSystem), so the main thread waits for no job. Size 0 = not known, a budget of 1. The purse can fall before
+        /// the gate reads it, so a party that stays is noted, and door and gate keep that answer for the day. Main thread.</summary>
         internal bool OutingWalksAway(Entity sign, Entity household, int partyMoney, int partySize)
         {
-            if (sign == Entity.Null || household == Entity.Null || m_TimeSystem == null || m_Attractiveness == null)
+            if (sign == Entity.Null || household == Entity.Null || m_TimeSystem == null || m_Attractiveness == null || LetInAtDoor(household, sign))
                 return false;
             AreaPrice ap = AreaPriceOf(sign);
             bool open = ap.WorthKnown && AreaGateNow(sign, ap.R.Ticket, out _, out _, out _) == SkiMoneyRules.TicketGate.Open;
             bool onDest = ap.DestFee > 0 && SkiPassRules.OnDestPass(household.Index, household.Version, JobSeasonKeyNow(), DestShareAt(sign, ap));
             int tolerance = m_SkiDay != null ? m_SkiDay.PriceToleranceOf(sign) : 0;
             double worth = m_SkiDay != null ? SkiBudgetRules.GuestWorth(ap.Worth, SkiBudgetRules.Tourist(partyMoney, partySize, m_SkiDay.BudgetRefs)) : ap.Worth;
-            return SkiOutingRules.TurnedAwayByPrice(open, onDest, ap.R.Ticket, tolerance, worth, household.Index, household.Version, JobDayKeyNow());
+            bool turned = SkiOutingRules.TurnedAwayByPrice(open, onDest, ap.R.Ticket, tolerance, worth, household.Index, household.Version, JobDayKeyNow());
+            if (open && !onDest && !turned)
+                m_LetInAtDoor[household] = sign;   // LetInAtDoor above moved the day on already
+            return turned;
+        }
+
+        // The parties that a lodge door let in at the ticket price on day m_LetInKey, with the area. Memory only: after a load the gate judges again.
+        private readonly Dictionary<Entity, Entity> m_LetInAtDoor = new Dictionary<Entity, Entity>();
+        private int m_LetInKey = int.MinValue;
+
+        /// <summary>True when a lodge door of <paramref name="sign"/>'s area let this party in today (OutingWalksAway).</summary>
+        private bool LetInAtDoor(Entity household, Entity sign)
+        {
+            int day = JobDayKeyNow();
+            if (day != m_LetInKey)
+            {
+                m_LetInAtDoor.Clear();
+                m_LetInKey = day;
+            }
+            return m_LetInAtDoor.TryGetValue(household, out Entity at) && at == sign;
         }
 
         private void ScheduleJob()

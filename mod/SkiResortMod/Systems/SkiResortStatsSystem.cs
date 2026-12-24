@@ -172,7 +172,7 @@ namespace SkiResortMod.Systems
         public int DayWorthPct, PassLimit, PassesInForce, PassLimitBy, PassTicket;
         // The skier capacity at once without the parking term (SkiDayAreaView.Room), -1 unknown. SkiDaysCap is lower while parking binds.
         public int SkiDaysRoom;
-        // The guests by budget (SkiBudgetRules.Shares, parts of 1,000: 9 steps of residents, 9 of tourists). Null = not known (the plain curves).
+        // The guests by budget (SkiBudgetRules.Shares, parts of 1,000: 8 steps of residents, 8 of tourists). Null = not known (the plain curves).
         public int[] Budgets;
         // The sign alone, as its vanilla info panel shows it (HubSignPanel). Unknown on the
         // Not linked row.

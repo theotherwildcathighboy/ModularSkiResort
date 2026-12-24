@@ -1005,9 +1005,9 @@ export function priceFullWith(tolerance: number, worth = 1): number {
   return Math.floor(PRICE_NO_EFFECT_MAX * worthOf(worth) + 1e-9) + toleranceOf(tolerance);
 }
 
-/** The guests' own budgets (C# SkiBudgetRules). A budget moves the price a guest accepts: its worth of a day is the area's x the budget, never
- *  below 1. `budgets` = ResortLive.budgets: 9 steps of residents, then 9 of tourists, any scale. Empty or missing = everybody at 1. */
-export const BUDGET_STEPS = 9, BUDGET_FIRST = 0.6, BUDGET_STEP = 0.1;
+/** The guests' own budgets (C# SkiBudgetRules). A budget moves the price a guest accepts: its worth of a day is the area's x the budget, between
+ *  1 and the area's worth squared. `budgets` = ResortLive.budgets: 8 steps of residents, then 8 of tourists, any scale. Empty or missing = everybody at 1. */
+export const BUDGET_STEPS = 8, BUDGET_FIRST = 0.7, BUDGET_STEP = 0.1;
 /** A step counts for "nobody is turned away up to" from this part of its group on. */
 export const BUDGET_MIN_PART = 0.02;
 export type Budgets = readonly number[] | null | undefined;
@@ -1016,7 +1016,7 @@ export function stepBudget(row: number): number {
 }
 export function guestWorth(worth: number, budget: number): number {
   const q = worthOf(worth);
-  return Number.isFinite(budget) && budget > 0 && budget !== 1 ? Math.max(1, q * budget) : q;
+  return Number.isFinite(budget) && budget > 0 && budget !== 1 ? Math.max(1, Math.min(q * q, q * budget)) : q;
 }
 /** The average of `of(budget)` over the rows [from, to), `of(1)` without any guest there. */
 function overBudgets(budgets: Budgets, from: number, to: number, of: (budget: number) => number): number {

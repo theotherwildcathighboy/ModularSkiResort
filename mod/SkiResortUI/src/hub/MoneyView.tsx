@@ -370,7 +370,9 @@ function PriceLine({ sign, own, price, tolerance, worth, budgets, passPrice, pas
   const pct = factorPct(factor);
   const full = guestPriceFull(budgets, tol, worth);
   const tip = <TipLines lines={[
-    known && <LocText key="a" entry={HUB_FMT.moneyPriceTipAbove} args={{ FULL: numArg(full, Unit.Money) }} />,
+    // At a worth of 1 every budget decides alike.
+    known && worth > 1 && <LocText key="a" entry={HUB_FMT.moneyPriceTipAbove} args={{ FULL: numArg(full, Unit.Money) }} />,
+    known && worth <= 1 && <LocText key="a" entry={HUB_FMT.moneyPriceTipAboveAll} args={{ FULL: numArg(full, Unit.Money) }} />,
     // game-sent tourist groups check the price on their own, gentler curve.
     known && <LocText key="o" entry={HUB_FMT.moneyPriceTipOutings} args={{ FULL: numArg(guestPartyPriceFull(budgets, tol, worth), Unit.Money) }} />,
     known && now > full && pct >= 0 && pct < DEMAND_EXAMPLE_BELOW && <LocText key="e" entry={HUB_FMT.moneyPriceTipExample} args={{

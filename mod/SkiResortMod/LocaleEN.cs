@@ -2642,8 +2642,9 @@ namespace SkiResortMod
                 // PRICE = the early price (the slider's). The [Demand] variant is drawn while the sale months are not known.
                 { "SkiResort.Hub.MONEY_PASS_LINE", "Season pass, early price {PRICE}" },
                 { "SkiResort.Hub.MONEY_PASS_LINE[Demand]", "Season pass, early price {PRICE} · {WORD}" },
-                { "SkiResort.Hub.MONEY_PRICE_TIP[Above]", "Above {FULL}, guests with little money stay away first." },
-                { "SkiResort.Hub.MONEY_PRICE_TIP[Outings]", "Tourist groups on an outing put up with more: none turn away up to {FULL}." },
+                { "SkiResort.Hub.MONEY_PRICE_TIP[Above]", "Above {FULL}, poor guests stay away first." },
+                { "SkiResort.Hub.MONEY_PRICE_TIP[AboveAll]", "Above {FULL}, fewer guests come." },
+                { "SkiResort.Hub.MONEY_PRICE_TIP[Outings]", "On an outing, almost all tourist groups stay up to {FULL}." },
                 { "SkiResort.Hub.MONEY_PRICE_TIP[Example]", "At {PRICE}, about {PCT} fewer guests ski than at {FULL}." },
                 { "SkiResort.Hub.MONEY_PASS_TIP[Above]", "Above {FULL}, fewer households buy a pass." },
                 { "SkiResort.Hub.MONEY_PASS_TIP[Example]", "At {PRICE}, about {PCT} fewer households buy than at {FULL}." },

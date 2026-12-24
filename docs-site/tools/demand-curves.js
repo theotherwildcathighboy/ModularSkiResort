@@ -56,10 +56,8 @@ function readConstants(src) {
     parAttraction: num(src.worth, 'ParAttraction', SRC.worth),
     maxAttraction: num(src.worth, 'MaxAttraction', SRC.worth),
     judgedAtPar: num(src.worth, 'JudgedTicketAtPar', SRC.worth),
-    budgetResidentMin: num(src.budget, 'ResidentMin', SRC.budget),
-    budgetResidentMax: num(src.budget, 'ResidentMax', SRC.budget),
-    budgetTouristMin: num(src.budget, 'TouristMin', SRC.budget),
-    budgetTouristMax: num(src.budget, 'TouristMax', SRC.budget),
+    budgetMin: num(src.budget, 'Min', SRC.budget),
+    budgetMax: num(src.budget, 'Max', SRC.budget),
     ticketDefault: num(src.money, 'TicketPriceDefault', SRC.money),
     ticketMax: num(src.money, 'TicketPriceMax', SRC.money),
     passFullAt: num(src.money, 'PassFullAt', SRC.money),
@@ -97,8 +95,8 @@ const PINS = [
   ['worth', 'JudgedTicket', 'math.min(ticket, (int)math.floor(JudgedTicketAtPar * Clean(worth) + 0.5))'],
   ['worth', 'BestTicket', 'math.min(SkiDayRules.PriceMax, (int)math.floor((SkiDayRules.PriceFullAt * Clean(worth) + math.max(0, tolerance)) / 2.0 + 0.5))'],
   ['worth', 'PassTicket', 'ticket <= 0 ? 0 : math.min(ticket, BestTicket(tolerance, worth))'],
-  ['budget', 'GuestWorth', 'return budget > 0.0 && math.isfinite(budget) && budget != 1.0 ? math.max(1.0, q * budget) : q;'],
-  ['budget', 'Resident', 'return math.clamp(math.sqrt(left / refs.Resident), ResidentMin, ResidentMax);'],
+  ['budget', 'GuestWorth', 'return budget > 0.0 && math.isfinite(budget) && budget != 1.0 ? math.clamp(q * budget, 1.0, q * q) : q;'],
+  ['budget', 'Resident', 'return math.clamp(math.sqrt(left / refs.Resident), Min, Max);'],
   ['money', 'PassFactor', 'long num = (long)(PassFullAt + PassSpan) * ticketPrice - passPrice; long den = (long)PassSpan * ticketPrice; return num >= den ? 1.0 : num <= 0 ? 0.0 : num / (double)den;'],
   ['money', 'LessonFactor', 'long num = (long)LessonCurveAt0 * defaultPrice - (long)LessonCurveSlope * lessonPrice; long den = (long)LessonCurveUnit * defaultPrice; return num <= 0 ? 0.0 : math.min(LessonFactorMax, num / (double)den);'],
   ['money', 'LodgeSpend', 'double v = (double)setting * multiplier * math.sqrt((double)ClampTicketPrice(ticketPrice) / TicketPriceDefault); return (int)math.floor(v + 0.5);'],
@@ -338,13 +336,13 @@ function buildBlocks(c, f) {
     `Of the residents close by, at most **${pctFmt(c.residentCap)}** ski on a normal day at an attraction of ${c.parAttraction}, **${pctFmt(c.residentCap * f.worth(150))}** at 150 and **${pctFmt(c.residentCap * f.worth(200))}** at 200.`,
   ].join('\n');
 
-  const guest = (price, a, w) => pctFmt(f.priceFactor(price, top, Math.max(1, f.worth(a) * w)));
+  const guest = (price, a, w) => pctFmt(f.priceFactor(price, top, clamp(f.worth(a) * w, 1, f.worth(a) ** 2)));
   B['guest-budget'] = [
-    `**Equation:** a guest's worth of a day is the worth of the ski area × the budget, never below 1. The budget is **${c.budgetResidentMin}** to **${c.budgetResidentMax}** for residents and **${c.budgetTouristMin}** to **${c.budgetTouristMax}** for tourists. An average guest has **1**.`,
+    `**Equation:** a guest's worth of a day is the worth of the ski area × the budget. The limits are 1 and the worth of the ski area squared. The budget is **${c.budgetMin}** to **${c.budgetMax}**. An average guest has about **1**.`,
     '',
     `The table is for residents at an attraction of **${c.maxAttraction}** with a **${TIER_NAMES[top]}**.`,
     '',
-    tableMd(['Ticket price', 'Poor household', 'Middle household', 'Rich household'], [100, 200, 300].map((p) => [String(p), guest(p, c.maxAttraction, c.budgetResidentMin), guest(p, c.maxAttraction, 1), guest(p, c.maxAttraction, c.budgetResidentMax)])),
+    tableMd(['Ticket price', 'Poor household', 'Middle household', 'Rich household'], [100, 200, 300].map((p) => [String(p), guest(p, c.maxAttraction, c.budgetMin), guest(p, c.maxAttraction, 1), guest(p, c.maxAttraction, c.budgetMax)])),
   ].join('\n');
 
   B['season-pass'] = [
