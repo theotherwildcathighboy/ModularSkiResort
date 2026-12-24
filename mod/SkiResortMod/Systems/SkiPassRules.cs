@@ -84,6 +84,19 @@ namespace SkiResortMod.Systems
         /// <summary>How many more can be sold: limit − held, never below 0. No limit (-1): int.MaxValue.</summary>
         public static int PassesLeft(int limit, int held) => limit < 0 ? int.MaxValue : math.max(0, limit - math.max(0, held));
 
+        // ---- Which area asks a household before the season (SaleJob) ----
+
+        /// <summary>The nearest area that sells asks: this one, <paramref name="ownM"/> away, unless another selling area is nearer
+        /// (<paramref name="sellingM"/>, a tie stays in both). An area that is sold out leaves its households to the next selling area in
+        /// reach and keeps those that have none; it takes none from a nearer area (<paramref name="otherM"/>, selling or not). With one area the
+        /// other distances are infinite: every household in reach is its own.</summary>
+        public static bool AskedHere(float ownM, bool soldOutHere, float sellingM, bool sellingInReach, float otherM)
+            => soldOutHere ? !sellingInReach && !(otherM < ownM) : !(sellingM < ownM);
+
+        /// <summary>A "no" stands for the season only at the household's nearest area (<paramref name="otherM"/> = the nearest other one, selling or
+        /// not). One asked elsewhere, because its own area does not sell now, is still asked there later.</summary>
+        public static bool NoStands(float ownM, float otherM) => !(otherM < ownM);
+
         // ---- Sale window (residents' season pass) ----
         // The dates for the map's own season. The player's season months move them (SkiPassSeasonRules.SaleOf).
         // Season months (0 = the season's first month, SkiMoneyRules.SeasonFirstMonthOf: July for a December winter):

@@ -55,7 +55,7 @@ descending. Rows without a top come last. Ties go by Id (Index, Version).
 
 `SmallestFreeOrdinal` is THE "Ski area N" pick, the smallest N >= 1 whose formatted name is not taken. The sign auto-name
 (`SkiRunBindTriggerSystem`) and a hub rename to "" use it. A rename to "" writes a fresh auto-name instead of removing the name.
-`FallbackOrdinals` is the hub's display-only backstop for a sign that still has no name. It makes one pass over the signs in stable
-order. Each unnamed sign gets the smallest N whose name is neither a live sign's custom name nor an earlier unnamed sign's fallback.
-Custom names always win, so the hub never shows two resorts with one name. Positional labels collided with the auto-name, which counts
-only custom names.
+`FallbackOrdinals` is the hub's display-only backstop for a sign that still has no name. It numbers the unnamed signs
+from west to east, because the entity order can change over a load. Each gets the smallest N that no custom name and no sign further west uses.
+Custom names always win, so the hub never shows two resorts with one name. The auto-name of a new sign counts these labels as taken. So a new
+sign does not push an unnamed area to another number.

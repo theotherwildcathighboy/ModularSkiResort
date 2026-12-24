@@ -391,6 +391,9 @@ namespace SkiResortMod.Systems
         /// read.</summary>
         internal int BindGeneration => m_BindGeneration;
 
+        /// <summary>TrailSystem.MoveToSign wrote bindings: every reader of BindGeneration looks again.</summary>
+        internal void NoteBindingsMoved() => m_BindGeneration++;
+
         /// <summary>A live Ski Area Welcome Sign: not Null, exists, not Deleted, PrefabRef in the sign set. A Destroyed (disaster) sign
         /// is still live (Rebuild keeps the entity). Main thread only.</summary>
         internal bool IsLiveGate(Entity gate)

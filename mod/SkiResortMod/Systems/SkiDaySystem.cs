@@ -458,12 +458,27 @@ namespace SkiResortMod.Systems
             {
                 AreaMemory mem = pair.Value;
                 bool unknown = seasons != null && !mem.NightKnown ? seasons.IsOpen(pair.Key) : nightWhenUnknown;
-                if (mem.HasPass && DarkSignalRules.LiftSession(DarkSignalRules.SessionNightRun(mem.NightKnown, mem.NightRunOpen, unknown),
-                                                               offSeason != null && offSeason.IsOffSeason(pair.Key), hour, leadHours, lagHours, dayClose))
+                if (InSession(pair.Key, mem, offSeason, hour, leadHours, lagHours, unknown, dayClose))
                     return true;
             }
             return false;
         }
+
+        /// <summary>AnyLiftSession for one area. A sign no pass has read yet (new, or gone) is in no session.</summary>
+        internal bool LiftSessionOf(Entity sign, OffSeasonStaffSystem offSeason, double hour, double leadHours, double lagHours, bool nightWhenUnknown)
+        {
+            if (!IsArmed)
+                return false;
+            double dayClose = Daylight.DayClose;
+            if (!m_AreasRead)
+                return DarkSignalRules.SessionBeforeAreasRead(nightWhenUnknown, hour, leadHours, lagHours, dayClose);
+            return m_State.TryGetValue(sign, out AreaMemory mem) && InSession(sign, mem, offSeason, hour, leadHours, lagHours, nightWhenUnknown, dayClose);
+        }
+
+        private static bool InSession(Entity sign, AreaMemory mem, OffSeasonStaffSystem offSeason, double hour, double leadHours, double lagHours,
+                                      bool nightWhenUnknown, double dayClose) =>
+            mem.HasPass && DarkSignalRules.LiftSession(DarkSignalRules.SessionNightRun(mem.NightKnown, mem.NightRunOpen, nightWhenUnknown),
+                                                       offSeason != null && offSeason.IsOffSeason(sign), hour, leadHours, lagHours, dayClose);
 
         /// <summary>The areas are read this load: a pass applied (every area of the snapshot has one) or the snapshot holds no area. Before
         /// that AnyLiftSession reads DarkSignalRules.SessionBeforeAreasRead. True while not armed (no session at all).</summary>

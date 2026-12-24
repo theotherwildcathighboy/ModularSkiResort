@@ -584,6 +584,7 @@ namespace SkiResortMod.Systems
         // Rebuild scratch (cleared, never shrunk).
         private readonly SkiResortIndex m_Index = new SkiResortIndex();
         private readonly List<Entity> m_SignEntities = new List<Entity>(4);       // index order
+        private readonly List<float2> m_SignXz = new List<float2>(4);             // aligned: where each stands (FallbackOrdinals)
         private readonly List<Entity> m_SignPrefabs = new List<Entity>(4);        // parallel
         private readonly List<Entity> m_LodgeEntities = new List<Entity>(4); // every live lodge building
         private readonly Dictionary<Entity, int> m_LodgeResort = new Dictionary<Entity, int>(); // lodge -> resort index
@@ -1861,12 +1862,14 @@ namespace SkiResortMod.Systems
         private void FillSignLists()
         {
             m_SignEntities.Clear();
+            m_SignXz.Clear();
             m_SignPrefabs.Clear();
             m_PrefabRefLookup.Update(this);   // read-only: a sign's PrefabRef is never job-written; EntityManager would wait for PrefabRef's writers
             for (int i = 0; i < m_Index.Count; i++)
             {
                 Entity sign = ToEntity(m_Index.SignAt(i));
                 m_SignEntities.Add(sign);
+                m_SignXz.Add(m_Index.PositionAt(i));
                 m_SignPrefabs.Add(m_PrefabRefLookup.TryGetComponent(sign, out PrefabRef pr) ? pr.m_Prefab : Entity.Null);
             }
         }
@@ -3128,12 +3131,12 @@ namespace SkiResortMod.Systems
             int lodgeSpendSetting = SkiMoneyRules.ClampLodgeSpend(settings != null ? settings.LodgeSpendPerGuest
                                                                                      : SkiMoneyRules.LodgeSpendDefault);
 
-            // Names: custom names first. An unnamed sign's display-only label is the smallest "Ski area N" that no custom name and no earlier
-            // unnamed sign's label uses (SkiResortAggregate.FallbackOrdinals), never a duplicate.
+            // Names: custom names first. An unnamed sign's display-only label is the smallest "Ski area N" that no custom name and no unnamed
+            // sign further west uses (SkiResortAggregate.FallbackOrdinals), never a duplicate.
             m_SignCustomNames.Clear();
             for (int s = 0; s < resorts; s++)
                 m_SignCustomNames.Add(TryCustomName(m_SignEntities[s], out string cn) ? cn : null);
-            SkiResortAggregate.FallbackOrdinals(m_SignCustomNames, m_ResortDefaultFormat, m_NameScratch, m_SignFallbackN,
+            SkiResortAggregate.FallbackOrdinals(m_SignCustomNames, m_SignXz, m_ResortDefaultFormat, m_NameScratch, m_SignFallbackN,
                 ResortNameMaxN);
 
             for (int s = 0; s <= resorts; s++)

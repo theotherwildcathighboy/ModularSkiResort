@@ -212,14 +212,17 @@ namespace SkiResortMod.Systems
                 gate == LightGate.Vanilla ? "on the game's 18:00-06:00 Night flag" : gate == LightGate.On ? "on" : "off"));
         }
 
-        /// <summary>Some armed area is in its lift hours now, from <paramref name="leadHours"/> before its opening to <paramref name="lagHours"/>
-        /// after its closing (DarkSignalRules.LiftSession). The groomers' park window (GroomerRules.WorkNow). Main thread, no allocation.</summary>
-        public bool LiftHoursNow(double leadHours, double lagHours) =>
+        /// <summary>The area is in its lift hours now, from <paramref name="leadHours"/> before its opening to <paramref name="lagHours"/> after
+        /// its closing (DarkSignalRules.LiftSession). The park window of its groomers (GroomerRules.WorkNow). Main thread, no allocation.</summary>
+        public bool LiftHoursNow(Entity sign, double leadHours, double lagHours) =>
             m_SkiDay != null && m_Time != null &&
-            m_SkiDay.AnyLiftSession(m_OffSeason, SkiDayRules.HourOf(m_Time.normalizedTime), leadHours, lagHours, true);   // an unknown night run parks them
+            m_SkiDay.LiftSessionOf(sign, m_OffSeason, SkiDayRules.HourOf(m_Time.normalizedTime), leadHours, lagHours, true);   // an unknown night run parks them
 
-        /// <summary>A patrol sweep is still out (SkiPatrolSweepSystem.AnyOut): the floods stay lit, the groomers stay parked. Main thread.</summary>
+        /// <summary>A patrol sweep of some area is still out (SkiPatrolSweepSystem.AnyOut): the floods stay lit. Main thread.</summary>
         public bool SweepOutNow => SkiPatrolSweepSystem.Current != null && SkiPatrolSweepSystem.Current.AnyOut();
+
+        /// <summary>This area's patrol sweep is still out: its groomers stay parked. Main thread.</summary>
+        public bool SweepOutAt(Entity sign) => SkiPatrolSweepSystem.Current != null && SkiPatrolSweepSystem.Current.AnyOutOf(sign);
 
         /// <summary>Some armed area is in its flood session now (DarkSignalRules.FloodSession over SkiDaySystem's areas: its lift hours plus
         /// FloodGraceHours). Main thread.</summary>

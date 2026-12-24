@@ -1441,6 +1441,61 @@ namespace SkiResortMod.Systems
             return true;
         }
 
+        /// <summary>Does this lift serve an open run of another ski area than its own? It reaches the run itself, or the directly served run the
+        /// run is reached from downhill (<paramref name="servedRoot"/>, AssignLinked). Such a lift is not held for its own closed area
+        /// (LiftClosedRule.ClosedWith). Power is not read: a lift without power has its own hold. The lists run per run, but for
+        /// <paramref name="chords"/>. With one ski area it is always false.</summary>
+        public static bool ServesOpenElsewhere(in Lift lift, int area, List<Chord> chords, List<float3> runTops, List<int> runAreas,
+            List<bool> runOpen, List<int> servedRoot)
+        {
+            for (int r = 0; r < runTops.Count; r++)
+            {
+                if (runAreas[r] == area || !runOpen[r])
+                    continue;
+                if (Reaches(runTops[r], in lift, chords, true, out _))
+                    return true;
+                int root = servedRoot[r];
+                if (root >= 0 && root != r && Reaches(runTops[root], in lift, chords, true, out _))
+                    return true;
+            }
+            return false;
+        }
+
+        /// <summary>A new Welcome Sign took the lifts of <paramref name="ofNewSign"/> (per lift). The runs that hang on them follow: served by
+        /// those lifts and by no other lift of the city (another area's, or one of no area), directly or downhill, every finished lift read as
+        /// powered. So a run that stays keeps every run it is reached from, and no run loses its service. A run already in
+        /// <paramref name="newArea"/> is not listed. Once per placed sign: it allocates.</summary>
+        public static void FollowNewSign(List<float3> runTops, RunLinks links, List<int> runAreas, int newArea, List<Lift> lifts,
+            List<bool> ofNewSign, List<Chord> chords, List<bool> catTracks, List<int> into)
+        {
+            into.Clear();
+            var powered = new List<Lift>(lifts.Count);
+            AllPowered(lifts, powered);
+            List<int> own = RootsOf(runTops, links, powered, ofNewSign, true, chords, catTracks);
+            List<int> others = RootsOf(runTops, links, powered, ofNewSign, false, chords, catTracks);
+            for (int r = 0; r < runTops.Count; r++)
+            {
+                if (runAreas[r] != newArea && own[r] >= 0 && others[r] < 0)
+                    into.Add(r);
+            }
+        }
+
+        /// <summary>AssignLinked's served roots with only the lifts whose <paramref name="mask"/> value is <paramref name="want"/>.</summary>
+        private static List<int> RootsOf(List<float3> runTops, RunLinks links, List<Lift> lifts, List<bool> mask, bool want,
+            List<Chord> chords, List<bool> catTracks)
+        {
+            var some = new List<Lift>(lifts);
+            for (int l = 0; l < some.Count; l++)
+            {
+                Lift lift = some[l];
+                lift.Complete &= mask[l] == want;
+                some[l] = lift;
+            }
+            var roots = new List<int>(runTops.Count);
+            AssignLinked(runTops, links, some, chords, new List<int>(), new List<float>(), new List<int>(), roots, new List<int>(), catTracks);
+            return roots;
+        }
+
         /// <summary>The served rule with downhill run-to-run links. The attraction and stats paths both call it, so they cannot disagree.
         /// It runs <c>Assign</c> first (servingLift / servingDistanceM / servedCount stay DIRECT). Then a work-list pass runs over
         /// <paramref name="links"/> (Build it first. A graph of another size is ignored). Every served run carries a CAP: the highest a
@@ -1695,6 +1750,20 @@ namespace SkiResortMod.Systems
         public static bool ClosedFor(bool linked, in AreaClosedState s)
         {
             return linked && s.Known && s.Closed;
+        }
+
+        /// <summary>The area's closed flag for one lift: a lift that serves an open run of another area (<paramref name="servesElsewhere"/>,
+        /// LiftServedRule.ServesOpenElsewhere) runs on. <paramref name="s"/> is that lift's own state, default for a lift that has served
+        /// none since its area closed. It opens at once at the first such run; after that the area's hysteresis holds (Step). Without another
+        /// area the answer is <paramref name="areaClosed"/> and the state stays default.</summary>
+        public static bool ClosedWith(bool areaClosed, bool servesElsewhere, ref AreaClosedState s, uint nowFrame)
+        {
+            if (!areaClosed)
+            {
+                s = default;
+                return false;
+            }
+            return !servesElsewhere && !s.Known || Step(ref s, servesElsewhere, nowFrame);
         }
 
         /// <summary>A Shuttle type (the tram) is exempt from the no-open-run hold, since trams keep running in summer as sightseeing. Loop

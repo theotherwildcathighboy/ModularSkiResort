@@ -187,6 +187,7 @@
     <Compile Include="ResidentFactsTests.cs" />
     <!-- Runs linked to a served run are served. -->
     <Compile Include="ServedLinkTests.cs" />
+    <Compile Include="TwoAreaTests.cs" />
     <!-- The pure tower planner and its tests. -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\LiftTowerPlanner.cs" Link="LiftTowerPlanner.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiFrameCost.Ms.cs" Link="SkiFrameCost.Ms.cs" />

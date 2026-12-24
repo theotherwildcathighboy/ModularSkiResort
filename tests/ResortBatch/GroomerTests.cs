@@ -647,9 +647,9 @@ namespace ResortBatch
             C(G.DecideWork(true, false, true, true, G.MaxGroomers - 1) == GroomerWork.Spawn, "GM-10 last slot", "63");
             C(G.MaxGroomers == 64, "GM-10 the cap stays 64", $"{G.MaxGroomers}");
             C(G.SpawnGapS > 0f && 1f / G.SpawnGapS <= 5f, "GM-10 a few per second", $"{1f / G.SpawnGapS:F1} per s");
-            // The work window is dark AND no area in its lift hours (parked an hour before the first chair, out half an hour after the last)
+            // The work window is dark AND the area not in its lift hours (parked an hour before the first chair, out half an hour after the last)
             C(G.WorkNow(true, false) && !G.WorkNow(true, true) && !G.WorkNow(false, false) && !G.WorkNow(false, true), "GM-10 r124 dark and lifts closed",
-              "work only in the dark with every area's lifts closed");
+              "work only in the dark with the area's lifts closed");
             C(G.ParkLeadHours == 1.0 && G.SweepLagHours == 0.5, "GM-10 r124 park window", $"lead {G.ParkLeadHours} h, lag {G.SweepLagHours} h");
             // 16:10 on a gloomy day (dark from 13:48): lifts run, no work; 08:01: parked; 17:00: out; 06:59: still out
             C(!G.WorkNow(true, DarkSignalRules.LiftSession(false, false, 16.17, G.ParkLeadHours, G.SweepLagHours)), "GM-10 r124 16:10", "lifts run: no cats");
@@ -660,7 +660,7 @@ namespace ResortBatch
               "a night session runs: no cats");
             // GM-12: a patrol sweep still out holds the cats (never a groomer climbing behind a sweeping patroller)
             C(G.WorkNow(true, false, false) && !G.WorkNow(true, false, true) && !G.WorkNow(true, true, false) && !G.WorkNow(false, false, false),
-              "GM-12 sweep out", "work only in the dark, every area's lifts closed and no patroller out");
+              "GM-12 sweep out", "work only in the dark, the area's lifts closed and none of its patrollers out");
             C(!G.WorkNow(true, DarkSignalRules.LiftSession(DarkSignalRules.SessionNightRun(false, false, true), false, 20.75, G.ParkLeadHours, G.SweepLagHours), false),
               "GM-12 20:45 load", "night run not known yet: parked (never on an open lit trail)");
             // GM-13: the load minute before the first ski-day pass (no area read yet): the same park rule, not "no lift hours"
@@ -669,6 +669,15 @@ namespace ResortBatch
             C(G.WorkNow(true, DarkSignalRules.SessionBeforeAreasRead(true, 23.0, G.ParkLeadHours, G.SweepLagHours), false) &&
               G.WorkNow(true, DarkSignalRules.SessionBeforeAreasRead(true, 3.0, G.ParkLeadHours, G.SweepLagHours), false),
               "GM-13 23:00 and 03:00 loads", "past 21:30 and before 08:00: work at once, no wait for the first pass");
+            // GM-14: two areas at 20:00, a night run open at one: each area's own hours and its own sweep decide (SkiGroomerSystem.WorkAt)
+            {
+                bool lit = DarkSignalRules.LiftSession(true, false, 20.0, G.ParkLeadHours, G.SweepLagHours);
+                bool dark = DarkSignalRules.LiftSession(false, false, 20.0, G.ParkLeadHours, G.SweepLagHours);
+                C(!G.WorkNow(true, lit, false) && G.WorkNow(true, dark, false), "GM-14 two areas, night skiing at one", "the other area's machines are out");
+                C(G.WorkNow(true, lit || dark, false) == G.WorkNow(true, lit, false), "GM-14 the old rule", "any area in its lift hours held both");
+                bool after = DarkSignalRules.LiftSession(true, false, 22.75, G.ParkLeadHours, G.SweepLagHours);
+                C(!G.WorkNow(true, after, true) && G.WorkNow(true, dark, false), "GM-14 the night area's sweep", "it holds its own area only");
+            }
             // the lights: strong ahead, small behind
             C(G.FrontLightIntensity >= 1f && G.RearLightIntensity <= 0.35f * G.FrontLightIntensity && G.IsFrontLight(2.36f) && !G.IsFrontLight(-3.6f),
               "GM-10 r124 lights", $"front {G.FrontLightIntensity} at +2.36 m, rear {G.RearLightIntensity} at -3.6 m (the prefab's flood rows)");

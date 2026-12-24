@@ -321,7 +321,7 @@ namespace SkiResortMod.Systems
             // ParkingRides: residents and tourists sent without their car because every lot in reach was full.
             public int CapacityCarless, ParkingPeople, ParkingRedirected, ParkingRefused, ParkingRides;
             public int TooLateLine;  // decisions refused for time on the way to a lodge with a line stop near it
-            public int TooLong;      // decisions refused for time whose trip the best speed would make (SkiDayRules.MostTooLong)
+            public int TooLong;      // decisions refused for time whose trip the best speed would make, no other area in time (SkiDayRules.MostTooLong)
             public int LiftPeople;   // the lift term (-1 = ungated), the hub's limit row reads it with Limit == Lifts
             public byte ParkingFull;   // 1.0.5: every gated pool of the area's target lodges had no room at this pass (measure)
             // the rolled decisions whose best area had a rush factor above 1 (a miss counted at its last sighting, as the pool), the claims
@@ -2260,6 +2260,8 @@ namespace SkiResortMod.Systems
                 double budget = 0.0;   // read once, at the first area that has room for this guest
                 int judgedA = -1;      // the first area whose ticket price this guest judged, also with a chance of 0
                 bool bestOnPass = false;   // the winner's price is paid: no part in the hub's mix of guests who judge the ticket
+                bool inTime = false;       // some area's trip fits this guest's day
+                var tooLong = new FixedList128Bytes<int>();   // the areas whose trip is too long for it (counted after the loop)
                 for (int a = 0; a < areaCount; a++)
                 {
                     ClaimOut co = Out[a];
@@ -2300,11 +2302,13 @@ namespace SkiResortMod.Systems
                     double guestWorth = SkiBudgetRules.GuestWorth(aj.Worth, budget);
                     if (!pick.Fits)
                     {
-                        if (last)
-                            TooLate(a, pick, who, aj, guestWorth, ownDeadline, co.ClosingFrame,
-                                    holderHere || (tourist && DestPassAt(hh, aj, co.PriceTolerance)));   // measure only
+                        if (last && TooLate(a, pick, who, aj, guestWorth, ownDeadline, co.ClosingFrame,
+                                            holderHere || (tourist && DestPassAt(hh, aj, co.PriceTolerance))) &&   // measure only
+                            tooLong.Length < tooLong.Capacity)
+                            tooLong.Add(a);
                         continue;
                     }
+                    inTime = true;
                     // The area's price tolerance and school factor. A tourist party on a destination pass this season (SkiPassRules, the
                     // area's tolerance prices its fee) gets P = 1 like a resident holder: the ticket price does not deter it.
                     bool onPass = holderHere || (tourist && DestPassAt(hh, aj, co.PriceTolerance));
@@ -2340,6 +2344,12 @@ namespace SkiResortMod.Systems
                 }
                 if (leaving && last)
                     PassStats[Stat.LeavingToday]++;
+                for (int i = 0; i < tooLong.Length; i++)
+                {
+                    ClaimOut far = Out[tooLong[i]];
+                    far.TooLong += SkiDayRules.CountsTooLong(true, inTime) ? 1 : 0;
+                    Out[tooLong[i]] = far;
+                }
                 if (bestA < 0 || bestLi < 0 || bestLi >= Lodges.Length)
                 {
                     // Priced out in full (a chance of 0): still one of the guests the hub's average counts
@@ -2514,7 +2524,8 @@ namespace SkiResortMod.Systems
             /// <paramref name="a"/> but whose trip + the stay reserve (TripKnobs.StayHours, 2 h by default) does not fit. The measure counts it
             /// once at its last sighting (as the pool counts it), by the deadline that is too early (FitVerdict) and class. It uses the chance
             /// the decision would have had here (the same Chance call as an accepted decision). A decision refused here and sent to another area
-            /// counts here too, so "expected ski days lost" is an upper bound.</summary>
+            /// counts here too, so "expected ski days lost" is an upper bound. Returns whether the learned trip is what is too long (the best speed
+            /// would make it): the caller counts it (CountsTooLong) once it knows whether another area is in time.</summary>
             /// <summary>The deadline the fit check and the claim read: vanilla's, raised to bedtime for a worker or student on a day off
             /// (SkiDayRules.OffDayDeadline). IsTodayOffDay is also the student coin (StudentSystem.cs:316). Worker first, as vanilla reads them.</summary>
             private uint OwnDeadline(Entity e, Citizen z, uint vanilla)
@@ -2541,7 +2552,7 @@ namespace SkiResortMod.Systems
                 return SkiPassRules.OnDestPass(hh.Index, hh.Version, SeasonKey, share);
             }
 
-            private void TooLate(int a, in SkiDayPick pick, SkiDayRules.GuestKind who, in AreaJob aj, double guestWorth,
+            private bool TooLate(int a, in SkiDayPick pick, SkiDayRules.GuestKind who, in AreaJob aj, double guestWorth,
                                  uint vanillaDeadline, uint closingFrame, bool passHolder)
             {
                 SkiDayRules.TravelClass cls = pick.Class;
@@ -2550,14 +2561,14 @@ namespace SkiResortMod.Systems
                 MeasureWrite.Bump(Measure, a * CM.Count + (fit == SkiDayRules.Fit.NoTimeBeforeOwnDeadline ? CM.TooLateOwn : CM.TooLateClosing) + (int)cls);
                 ClaimOut co = Out[a];
                 co.TooLateLine += pick.Line ? 1 : 0;
-                if (SkiDayRules.ClaimFits(Now, vanillaDeadline, closingFrame, SkiDayRules.BestTripHours(d, cls) + pick.CoachHours, TripKnobs.StayHours))
-                    co.TooLong++;
+                bool tooLong = SkiDayRules.ClaimFits(Now, vanillaDeadline, closingFrame, SkiDayRules.BestTripHours(d, cls) + pick.CoachHours, TripKnobs.StayHours);
                 double p = SkiDayRules.WithRush(SkiDayRules.WithTilt(
                     SkiDayRules.Chance(who, aj.Attraction, d / 1000.0, aj.OpenShare, aj.Powder, aj.Ticket,
                                        co.PriceTolerance, aj.SchoolFactor, pick.Trust, Knobs, passHolder, aj.GroomFactor, aj.Worth, guestWorth), TiltOf(who, aj)),
                     RushOf(who, aj));
                 co.TooLateChanceSum += who == SkiDayRules.GuestKind.Resident ? SkiDayRules.WithDraw(p, SkiDayRules.DrawNow(co.Draw, co.DrawPlaces)) : p;
                 Out[a] = co;
+                return tooLong;
             }
 
             /// <summary>The rush factor of this pass for the area (1 = none). The clock is the pass's TimeOfDay in hours.</summary>

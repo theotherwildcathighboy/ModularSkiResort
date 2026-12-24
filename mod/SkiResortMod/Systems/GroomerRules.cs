@@ -138,12 +138,12 @@ namespace SkiResortMod.Systems
         /// <summary>And they come out this long after the last chair (SkiDayRules.CloseHourOf): the patrol sweep comes first.</summary>
         public const double SweepLagHours = 0.5;
 
-        /// <summary>The work window: dark, and no area in its lift hours (SkiDaySystem.AnyLiftSession with ParkLeadHours and
-        /// SweepLagHours). Dark alone is not enough: on a gloomy winter day the signal says dark from early afternoon, and the cats would drive
+        /// <summary>The work window of one ski area: dark, and not in its lift hours (SkiDaySystem.LiftSessionOf with ParkLeadHours and
+        /// SweepLagHours). Another area's night skiing does not hold it. Dark alone is not enough: on a gloomy winter day the signal says dark from early afternoon, and the cats would drive
         /// among open lifts.</summary>
         public static bool WorkNow(bool dark, bool liftHours) => dark && !liftHours;
 
-        /// <summary>WorkNow, and no patrol sweep still out (<paramref name="sweepOut"/>, SkiPatrolSweepSystem.AnyOut): a groomer never
+        /// <summary>WorkNow, and no patrol sweep of the area still out (<paramref name="sweepOut"/>, SkiPatrolSweepSystem.AnyOutOf): a groomer never
         /// climbs a trail behind a sweeping patroller. SweepLagHours is the least wait; a sweep that runs longer holds the machines.</summary>
         public static bool WorkNow(bool dark, bool liftHours, bool sweepOut) => WorkNow(dark, liftHours) && !sweepOut;
 

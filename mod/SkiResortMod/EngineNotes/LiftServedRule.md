@@ -90,6 +90,14 @@ consts. ServeRadiusM and TopMarginM alias SkiCatalog.FixedGrip, as compile-time 
 The file has no state. Assign is allocation-free after its lists grow. RunLinks holds the graph and AssignLinked's scratch (one instance
 per caller).
 
+## Two ski areas
+The served rule does not look at areas: a lift serves every trail in its reach. But a lift is held when its own area has no open trail.
+- `ServesOpenElsewhere` finds the lifts that serve an open trail of another area. `LiftClosedRule.ClosedWith` lets them run.
+- `FollowNewSign` lists the trails that a new Welcome Sign takes with its lifts. They are served by those lifts and by no other lift of the city.
+  So a trail that both areas reach stays, and no trail loses its service.
+- `SkiResortAttractivenessSystem.TwoAreas.cs` runs it once, at the first recompute that knows the placed sign. `TrailSystem.MoveToSign` writes the new sign.
+  The list of placed signs is memory only, so a load moves nothing.
+
 ## Near AssignLinked
 The served rule with downhill run-to-run links. The attraction path and the stats path both call it, so the two cannot disagree.
 - `AssignLinked` runs `Assign` first. servingLift / servingDistanceM / servedCount keep their meaning (the DIRECT test of each run's top

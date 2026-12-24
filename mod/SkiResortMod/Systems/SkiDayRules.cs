@@ -939,6 +939,10 @@ namespace SkiResortMod.Systems
             return bad + good >= LateMinGuests && bad >= TooLongTimes * good;
         }
 
+        /// <summary>A decision refused for a trip too long counts against an area only when the guest had no area in time: one who skis at the
+        /// near area is not a guest the far one lost.</summary>
+        public static bool CountsTooLong(bool tooLongHere, bool inTimeElsewhere) => tooLongHere && !inTimeElsewhere;
+
         /// <summary>The careful start after a load is over: enough trips have ended to teach the trip time, or a small hill has waited long enough.
         /// <paramref name="guestDays"/> = days on which a ski day ended.</summary>
         public static bool DrawStartOver(int endedSinceLoad, int guestDays) => endedSinceLoad >= DrawStartGuests || guestDays >= DrawStartDays;

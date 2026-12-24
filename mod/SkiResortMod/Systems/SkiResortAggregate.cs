@@ -236,33 +236,40 @@ namespace SkiResortMod.Systems
             return -1;
         }
 
-        /// <summary><paramref name="customNames"/>[i] is sign i's custom name in
-        /// stable sign order (null or empty = unnamed). ordinals[i] = the N of its display-only
+        /// <summary><paramref name="customNames"/>[i] is sign i's custom name (null or empty = unnamed), <paramref name="xz"/>[i] where it
+        /// stands: the unnamed ones are numbered from west to east (null = in list order), because a load can change the order of the
+        /// entities, not their places. ordinals[i] = the N of its display-only
         /// fallback for an unnamed sign (−1 when none is free up to maxN), 0 for a named one.
         /// <paramref name="taken"/> is caller-owned scratch (cleared here).</summary>
-        public static void FallbackOrdinals(List<string> customNames, Func<int, string> format, HashSet<string> taken,
+        public static void FallbackOrdinals(List<string> customNames, List<float2> xz, Func<int, string> format, HashSet<string> taken,
             List<int> ordinals, int maxN)
         {
+            const int Open = int.MinValue;
             taken.Clear();
             ordinals.Clear();
             for (int i = 0; i < customNames.Count; i++)
             {
-                if (!string.IsNullOrEmpty(customNames[i]))
+                bool named = !string.IsNullOrEmpty(customNames[i]);
+                ordinals.Add(named ? 0 : Open);
+                if (named)
                     taken.Add(customNames[i]);
             }
-            for (int i = 0; i < customNames.Count; i++)
+            while (true)
             {
-                if (!string.IsNullOrEmpty(customNames[i]))
-                {
-                    ordinals.Add(0);
-                    continue;
-                }
+                int next = -1;
+                for (int i = 0; i < ordinals.Count; i++)
+                    if (ordinals[i] == Open && (next < 0 || (xz != null && WestOf(xz[i], xz[next]))))
+                        next = i;
+                if (next < 0)
+                    return;
                 int n = SmallestFreeOrdinal(taken, format, maxN);
-                ordinals.Add(n);
+                ordinals[next] = n;
                 if (n > 0)
                     taken.Add(format(n));
             }
         }
+
+        private static bool WestOf(float2 a, float2 b) => a.x != b.x ? a.x < b.x : a.y < b.y;
 
         /// <summary>Index comparer over the caller's lift list (one cached instance: no allocation
         /// per call, not re-entrant). LiftOrdinals is called from the main thread only.</summary>
