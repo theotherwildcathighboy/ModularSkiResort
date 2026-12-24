@@ -89,7 +89,6 @@ namespace SkiResortMod.Systems
         private SkiPrefabCatalogSystem m_PrefabCatalog;
         private OffSeasonStaffSystem m_OffSeason;
         private SkiResortAttractivenessSystem m_Attractiveness;   // GroomDemandOf: what each open trail is worth now
-        private SkiSnowInjectionSystem m_Injection;
         private PrefabSystem m_Prefabs;
         private CitySystem m_City;
         private TimeSystem m_Time;
@@ -110,8 +109,10 @@ namespace SkiResortMod.Systems
         private bool m_Game, m_Disabled;
         private bool m_HasGrace;         // the city entity holds SkiOperationsGrace
         private int m_LastFreeKey;
-        private int m_SeasonKey;
-        private bool m_InForce, m_SeasonRead;
+        private bool m_InForce, m_SeasonRead;   // in force: in some ski area (InForceFor: in one)
+        private int m_ForceSig;                 // the areas in force
+        private SkiSeasonSystem m_Seasons;
+        private readonly List<Entity> m_SeasonAreas = new List<Entity>();
         private int m_TrailVersion = -1;
         private long m_CatalogRebuilds = -1L;
         private bool m_Rated;            // every trail has its rating (or the wait is over)
@@ -127,8 +128,8 @@ namespace SkiResortMod.Systems
             m_Ownership = World.GetOrCreateSystemManaged<SkiRunOwnershipSystem>();
             m_PrefabCatalog = World.GetOrCreateSystemManaged<SkiPrefabCatalogSystem>();
             m_OffSeason = World.GetOrCreateSystemManaged<OffSeasonStaffSystem>();
+            m_Seasons = World.GetOrCreateSystemManaged<SkiSeasonSystem>();
             m_Attractiveness = World.GetOrCreateSystemManaged<SkiResortAttractivenessSystem>();
-            m_Injection = World.GetOrCreateSystemManaged<SkiSnowInjectionSystem>();
             m_Prefabs = World.GetOrCreateSystemManaged<PrefabSystem>();
             m_City = World.GetOrCreateSystemManaged<CitySystem>();
             m_Time = World.GetOrCreateSystemManaged<TimeSystem>();
@@ -168,6 +169,7 @@ namespace SkiResortMod.Systems
             m_Night = int.MinValue;
             m_BuildMsMax = m_PlanMsMax = 0.0;
             m_InForce = m_SeasonRead = false;
+            m_ForceSig = 0;
             m_HasGrace = false;
             m_LastFreeKey = 0;
             m_Meter.Load(mode == GameMode.Game);   // its charge fold was flushed in OnGamePreload
@@ -255,31 +257,44 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>The season's key against the last free one. A save from before the buildings stores the season it is in, once
-        /// (<paramref name="store"/>: from the simulation only).</summary>
+        /// <summary>Each area's season key against the last free one. A save from before the buildings stores the latest season one of its
+        /// areas is in, once (<paramref name="store"/>: from the simulation only), so no area needs a building in a season that runs.</summary>
         private void ReadSeason(bool store = true)
         {
-            bool open = m_Injection.OpenSeasonForTrails;   // reads the climate's winter, which the key needs
-            m_SeasonKey = m_Injection.OpenSeasonKey;
+            m_Seasons.Areas(m_SeasonAreas);
             if (!m_HasGrace)
             {
                 if (!store)
                     return;
-                StoreGrace(m_City.City, OperationsRules.FirstValue(false, m_SeasonKey));
+                int latest = m_Seasons.ClimateKey;
+                for (int i = 0; i < m_SeasonAreas.Count; i++)
+                    latest = Math.Max(latest, m_Seasons.KeyOf(m_SeasonAreas[i]));
+                StoreGrace(m_City.City, OperationsRules.FirstValue(false, latest));
                 if (!m_HasGrace)
                     return;
-                Mod.Log.Info($"{Tag} [grace] stored: season {m_LastFreeKey} is free, grooming needs a shed and snowmaking a pump house from the next one on " +
-                             $"(open season now {open})");
+                Mod.Log.Info($"{Tag} [grace] stored: season {m_LastFreeKey} is free, grooming needs a shed and snowmaking a pump house from the next one on");
             }
             m_SeasonRead = true;
-            bool force = OperationsRules.InForce(m_LastFreeKey, m_SeasonKey);
-            if (force == m_InForce)
+            int sig = 0;
+            bool any = false;
+            for (int i = 0; i < m_SeasonAreas.Count; i++)
+            {
+                if (!ForceOf(m_SeasonAreas[i]))
+                    continue;
+                any = true;
+                unchecked { sig += (m_SeasonAreas[i].Index * 397 ^ m_SeasonAreas[i].Version) * 31 + 1; }
+            }
+            if (any == m_InForce && sig == m_ForceSig)
                 return;
-            m_InForce = force;
+            m_InForce = any;
+            m_ForceSig = sig;
+            ForgetLooks();
             Revision++;
-            Mod.Log.Info($"{Tag} [grace] season {m_SeasonKey}, last free {(m_LastFreeKey == OperationsRules.NeverFree ? "none" : m_LastFreeKey.ToString())}: " +
-                         (force ? "grooming needs a shed, snowmaking a pump house" : "no building needed"));
+            Mod.Log.Info($"{Tag} [grace] season {m_Seasons.ClimateKey}, last free {(m_LastFreeKey == OperationsRules.NeverFree ? "none" : m_LastFreeKey.ToString())}: " +
+                         (any ? "grooming needs a shed, snowmaking a pump house (in the areas whose next season has opened)" : "no building needed"));
         }
+
+        private bool ForceOf(Entity sign) => OperationsRules.InForceFor(m_LastFreeKey, m_Seasons.KeyOf(sign), m_Seasons.ClimateKey);
 
         private int Tonight() =>
             OperationsRules.NightOf(SkiDayRules.DayKey(m_Time.year, m_Time.normalizedDate, m_Time.daysPerYear), SkiDayRules.HourOf(m_Time.normalizedTime));
@@ -536,13 +551,13 @@ namespace SkiResortMod.Systems
             m_PlanMsMax = Math.Max(m_PlanMsMax, SkiFrameCost.Ms(t1));
             ForgetLooks();
             Revision++;
-            if (m_Rated && m_InForce && m_Night != int.MinValue)
+            if (m_Rated && InForceFor(a.Gate) && m_Night != int.MinValue)
                 LogNight(a);
         }
 
         private void LogNight(Area a)
         {
-            if (a.Plan == null || (a.Net.Order.Length == 0 && a.Sheds.Count == 0 && a.Pumps == 0))
+            if (!InForceFor(a.Gate) || a.Plan == null || (a.Net.Order.Length == 0 && a.Sheds.Count == 0 && a.Pumps == 0))
                 return;
             int groomers = 0;
             foreach (Unit u in a.Sheds)
@@ -582,9 +597,14 @@ namespace SkiResortMod.Systems
                 foreach (KeyValuePair<Entity, TrailSnowModel> kv in models)
                 {
                     TrailSnowModel m = kv.Value;
+                    m_Facts.TryGetValue(kv.Key, out TrailFacts t);
+                    if (!InForceFor(t != null ? t.Area.Gate : m_Seasons.AreaOf(kv.Key)))
+                    {
+                        NoLimits(m);     // its area is still in its free season
+                        continue;
+                    }
                     m.FreeTopUp = false;
                     m.BilledAtBuildings = true;
-                    m_Facts.TryGetValue(kv.Key, out TrailFacts t);
                     // a cat track is a road: groomed without a shed
                     m.GroomLimited = !m.Features.IsCatTrack;
                     m.GroomFromM = m.GroomToM = 0f;

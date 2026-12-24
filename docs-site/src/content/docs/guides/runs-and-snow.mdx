@@ -144,7 +144,7 @@ Coverage colors on the trails while a shed or pump house is placed or selected:
 <Shot label="A grooming shed being placed below the trails. Green, blue and gray trails show what it covers, and the groomers stand in front of it." />
 
 <Aside type="note" title="First Season">
-A city from before 1.2 grooms and makes snow without the two buildings until its next ski season opens, one month before winter. A line at the top of the hub names the month. A new city needs them from the start. More: [New in 1.2 for Existing Cities](/guides/migration/#new-in-12-for-existing-cities).
+A city from before 1.2 grooms and makes snow without the two buildings until its next [ski season](#ski-season) opens. A line at the top of the hub names the month. A new city needs them from the start. More: [New in 1.2 for Existing Cities](/guides/migration/#new-in-12-for-existing-cities).
 </Aside>
 
 ## Snowmaking
@@ -233,11 +233,11 @@ Snow is measured per trail from the game's snow simulation, as settled snow. Fre
 
 <Shot src="spring-melt.jpg" label="Spring melt: made snow lasts longest on the trails while the slopes around them turn green." />
 
-- **Morning check:** at **07:00**. A closed trail opens there once it has held its open depth for **6 hours**, from one month before winter to three months after. An open trail closes there too. By day it closes at once only when less than **20 %** of it has enough snow.
+- **Morning check:** at **07:00**. A closed trail opens there once it has held its open depth for **6 hours**, in the months of the [ski season](#ski-season). An open trail closes there too. By day it closes at once only when less than **20 %** of it has enough snow.
 - **Top to bottom:** the trail's height is split into stretches from top to bottom. A trail opens only when half of every stretch has at least **16 cm**. An open trail closes when a stretch falls under a quarter. The bottom is usually the warmest part. The trail's tooltip says where the snow is too thin. Cat tracks do not use it.
 - **Snow guns:** at night they work where the air is at most **3.3 °C** above freezing (option *Snowmaking margin*). By day they work only at or below freezing. Never in rain above freezing. They need a [pump house](#snowmaking). Higher margin: longer season, higher snowmaking bill.
 - **Gun depth:** the guns build a **2 m** base, then stop, and start again when the snow falls under **1.95 m**. They do not run where the snow is already that deep, natural snow included. The deep base keeps a trail open through a thaw.
-- **Gun season:** from **2 months before winter to 1 month after** (October 1 to April 1 for a December to February winter). No guns, bill or plume outside it. Where the game's own season reads Winter the guns run, where it reads Summer they do not, whatever the date.
+- **Gun season:** from **2 months before winter to 1 month after** (October 1 to April 1 for a December to February winter). A ski area that opens earlier has its guns from one month before its opening month. With [months that you set](#ski-season) they run from one month before the opening month to the last month. They pause from April to September, but not in a season that opened after the winter or in one of all year. No guns, bill or plume outside these times. Where the game's own season reads Winter the guns run. Where it reads Summer they do not, except in a longer season or in months that you set.
 - **Along the edges:** option *Guns and lights along trails* sets how many guns and light masts stand there. Look only. A trail with snowmaking or lights off has none and pays nothing for them. Snow already made stays until it melts. Each prop can be bulldozed and stays gone until the outline or a value changes.
 - **Cat tracks:** the same open and close depths as a trail, without the top-to-bottom rule. Its made snow is not drawn but counts. It builds and melts by the trail rule. So a cat track and a trail over the same height open and close together, at any game speed.
 - **Powder day:** fresh snow in the last 24 hours. More locals go skiing. See [Passes and Lessons](/guides/passes-and-lessons/).
@@ -252,6 +252,22 @@ Snow is measured per trail from the game's snow simulation, as settled snow. Fre
 Option **Trails need snow to open** off: every trail counts as open all year. Upkeep is paid only while grooming or snow guns run, so a warm map with gating off has **0** upkeep.
 </Aside>
 
+## Ski Season
+
+A closed trail opens only in the months of the ski season, and only with enough snow. Each ski area has its own dates. The line *Ski season* in the hub's Trails view shows the opening month and the last month, and changes them.
+
+| | Months |
+|---|---|
+| **The map's months** (default) | From one month before the map's winter to three months after it: November to May for a December to February winter. A cold mountain adds months at both ends. |
+| **Your months** | From the opening month to the last month, both included. They can run over the New Year or cover all year. |
+
+- **Cold months:** a month next to the season joins it when it is cold enough at the area's trails. Its average air must be **5 °C** (9 °F) or more below freezing. A month the climate calls summer counts too. The height is the average of all trails of the area. Large trails count more. Cat tracks do not count. In the Lakeland climate, October joins from about 570 m above the climate's base height. In the Mountain Village climate it joins from about 1,570 m.
+- **Your months:** the first change saves both months for that ski area. They then stay when you build trails higher or lower. The tooltip names the map's months. Set those two again, and the season follows the map as before.
+- **End of the season:** with the map's months, an open trail stays open while its snow holds. With your months, every trail closes at the first morning check after the last month, whatever snow is left.
+- **All year:** for example June to May. The season has no last day, so only the snow opens and closes the trails. On a map with a warm summer the lodges and the Ski School go to half staff on June 1, as with the map's months. The first snow ends that. An area with an open trail in June keeps its staff and its lodges through a snowless July. The grooming sheds, the pump houses and the patrol buildings do not close for the summer and cost their full upkeep.
+- **Off-season:** once the season is over and no trail is open, the buildings close. See [Off-season closing](/guides/lodges-school-patrol/).
+- **Season passes:** their sale months do not move with the season. They are in the Finances view.
+
 ## Snow Report
 
 The snow report is a board with two columns, **Summit** and **Base**. They are the highest and the lowest point of the ski area's trails, with their elevations. Cat tracks do not count. The board shows on the Welcome Sign's card when you select the sign, and on the hub's **Today** page ([History](/guides/hub-panel/#history)). A snow stake stands beside the rows. A ski area with no trail yet shows *No trails yet.* Nothing is saved. The report is rebuilt from the date, the climate and the snow on the map.
@@ -265,7 +281,7 @@ The snow report is a board with two columns, **Summit** and **Base**. They are t
 | **Season snowfall** | All the snow that fell since the first day of the ski season, as it fell: melt and packing do not reduce it. The note under the board names the day, for example *October 1*. It is never less than the depth row. |
 
 - **What counts as snowfall:** every game hour with precipitation and air at or below freezing at that elevation adds about **33 cm**, whatever the precipitation. A light snowfall adds as much as a heavy one, as the game's own snow map does. A warmer hour adds none.
-- **Season start:** two months before the climate's winter, the same day the snow guns' season starts: October 1 for a December winter.
+- **Season start:** two months before the climate's winter, the same day the snow guns' season starts: October 1 for a December winter. When the ski area opens in an earlier month, the count starts on the first of that month.
 - **Snow stake:** a ruler at the summit. The snow up to the depth line is the depth row. The band on top is the last 24 hours' snow. The scale runs to **300 cm** (**120 in**). It switches to **800 cm** (**320 in**) when the snow is deeper, because the snow map holds at most **8 m**. Only the depth picks the scale, so a storm does not rescale the ruler.
 - **Units:** snow and temperature follow option **Units: temperature and snow depth**, elevations option **Units: lengths and elevation**.
 - **No estimates:** the report never guesses. Before the first measurement the depth rows read a dash.

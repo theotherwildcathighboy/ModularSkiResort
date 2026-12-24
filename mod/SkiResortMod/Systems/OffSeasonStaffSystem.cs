@@ -48,7 +48,8 @@ namespace SkiResortMod.Systems
         private MountainJobsSystem m_MountainJobs;  // what a carrier lodge carries
         private SimulationSystem m_Simulation;
         private IconCommandSystem m_IconCommands;
-        private SkiSnowInjectionSystem m_Injection;    // the calendar's open season (OpenSeasonForTrails, OpenSeasonKey)
+        private SkiSnowInjectionSystem m_Injection;    // a trail's snow (the patrol's work)
+        private SkiSeasonSystem m_Seasons;             // each area's open season, its key and its gun season
         private SkiLiftChargeSystem m_Charge;          // lazily: the tram lodges (ServesTram)
         private SkiOperationsSystem m_Operations;      // the grooming sheds and pump houses, and whether they have work
         private SkiRunCatalogSystem m_Catalog;         // the trails of an area (SnowOnTrails)
@@ -162,6 +163,7 @@ namespace SkiResortMod.Systems
             m_Simulation = World.GetOrCreateSystemManaged<SimulationSystem>();
             m_IconCommands = World.GetOrCreateSystemManaged<IconCommandSystem>();
             m_Injection = World.GetOrCreateSystemManaged<SkiSnowInjectionSystem>();
+            m_Seasons = World.GetOrCreateSystemManaged<SkiSeasonSystem>();
             m_Catalog = World.GetOrCreateSystemManaged<SkiRunCatalogSystem>();
             // Vanilla singleton query (CityServiceWorkplaceInitializeSystem.__AssignQueries: IncludeSystems), as MountainJobsSystem
             m_EfficiencyParamQuery = GetEntityQuery(new EntityQueryDesc
@@ -470,7 +472,6 @@ namespace SkiResortMod.Systems
             EntityCommandBuffer commands = default;
             bool haveCommands = false;
             bool heldThisPoll = false;   // the loop below only continues: the count after it sees every hold of this poll
-            bool gunSeason = m_Injection.GunSeasonForTrails, openSeason = m_Injection.OpenSeasonForTrails;
             m_TramAreas.Clear();
             for (int i = 0; i < m_FirstUnit && i < m_Buildings.Count; i++)
                 if (m_Signs[i] != Entity.Null && TramLodge(m_Buildings[i]))
@@ -492,7 +493,7 @@ namespace SkiResortMod.Systems
                 bool off = known && m_Areas[sign].Off;
                 bool service = kind != OffSeasonRules.CloseKind.Lodge && kind != OffSeasonRules.CloseKind.School;
                 bool due = linked && (service ? m_ServiceDue.Contains((sign, kind)) : m_CloseDue.Contains(sign));
-                bool workSeason = OffSeasonRules.WorkSeason(kind, gunSeason, openSeason);
+                bool workSeason = OffSeasonRules.WorkSeason(kind, m_Seasons.GunsMayRun(sign), m_Seasons.IsOpen(sign));
                 StaffBurst.Row row = m_Rows[i];
                 bool inactive = row.Inactive != 0;
                 bool ours = row.ClosedByResort != 0;
@@ -739,8 +740,8 @@ namespace SkiResortMod.Systems
             m_Areas.TryGetValue(sign, out OffSeasonState st);
             bool wasKnown = st.Known, wasOff = st.Off;
             bool noRun = v.Result.SeasonRuns == 0;   // The area-season state
-            bool inOpenSeason = m_Injection.OpenSeasonForTrails;
-            int seasonKey = m_Injection.OpenSeasonKey;
+            bool inOpenSeason = m_Seasons.IsOpen(sign);
+            int seasonKey = m_Seasons.KeyOf(sign);
             bool marked = EntityManager.HasComponent<SkiSeasonOpened>(sign);
             int openedKey = marked ? EntityManager.GetComponentData<SkiSeasonOpened>(sign).m_OpenKey
                 : noRun && inOpenSeason && SavedOpened(sign) ? seasonKey : OffSeasonRules.NeverOpened;
@@ -807,7 +808,7 @@ namespace SkiResortMod.Systems
         private void StepRests(Entity sign, bool offSeason, bool openSeason, bool wasKnown)
         {
             bool closedInSave = !wasKnown && offSeason && AnyClosedInSave(sign);
-            bool gunSeason = m_Injection.GunSeasonForTrails;
+            bool gunSeason = m_Seasons.GunsMayRun(sign);
             foreach (OffSeasonRules.CloseKind kind in s_ServiceKinds)
             {
                 m_Rests.TryGetValue((sign, kind), out OffSeasonRules.RestState rest);

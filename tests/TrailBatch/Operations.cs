@@ -4,6 +4,7 @@
 //          for good; saved and loaded again in between changes nothing. TB-OP2 a new city needs them from its first day.
 //   TB-OP3 one night has one number from noon to noon, over midnight and the New Year, and the next night the next number.
 //   TB-OP5 a trail the player closed asks for no groomer; opened again it does. A natural trail and a cat track never do.
+//   TB-OP6 per ski area: from the day its own next season opens, for good.
 //   TB-OP4 a trail is under its bar while it is closed and too little of it is covered; an unknown share counts as not covered.
 
 using System;
@@ -68,8 +69,79 @@ namespace TrailBatch
 
             Check(OperationsRules.UnderBar(false, 0.2f, 0.95f) && OperationsRules.UnderBar(false, float.NaN, 0.95f) && !OperationsRules.UnderBar(true, 0.2f, 0.95f) &&
                   !OperationsRules.UnderBar(false, 0.95f, 0.95f), "TB-OP4", "under the bar = closed and not covered");
+            OperationsAreas(winter);
             OperationsBill();
             GroomDemand();
+        }
+
+        /// <summary>TB-OP6: the free season per ski area. A save stores the latest key of its areas; each area then needs the buildings from the
+        /// day its own next season opens, at the latest from the climate's next opening on, never in the season that runs. FreeUntilMonth names
+        /// that month. Then the same with other months from any later day on: no change gives the free season back after the climate's opening.</summary>
+        private static void OperationsAreas(float winter)
+        {
+            var climate = new SeasonClimate { WinterStart = winter, WinterEnd = 14f / 12f };
+            int wrong = 0;
+            for (int open = 0; open < 12; open++)
+                for (int close = 0; close < 12; close++)
+                    for (int load = 0; load < 12; load++)
+                    {
+                        SeasonWindow w = SeasonWindowRules.OwnMonths(climate, open, close);
+                        int Key(int m) => SeasonWindowRules.Key(w, 2030 + m / 12, m % 12 / 12f);
+                        int Climate(int m) => SnowGunPlumeRules.OpenSeasonKey(2030 + m / 12, m % 12 / 12f, winter);
+                        int stored = OperationsRules.FirstValue(false, Math.Max(Key(load), Climate(load)));
+                        bool was = false;
+                        for (int m = load; m < load + 40; m++)
+                        {
+                            bool force = OperationsRules.InForceFor(stored, Key(m), Climate(m));
+                            if (Key(m) < Climate(m) - 1 || Key(m) > Climate(m) + 1)
+                                wrong++;
+                            if ((was && !force) || (force && !was && m % 12 != SeasonWindowRules.FreeUntilMonth(w)) || (force && m == load) || (!force && m >= load + 12))
+                                wrong++;
+                            was = force;
+                        }
+                    }
+            Check(wrong == 0, "TB-OP6", wrong + " months where an area needs the buildings too early, at a day that is no opening, or not for good");
+            Check(OperationsRules.InForceFor(7, 7, 8) && OperationsRules.InForceFor(7, 8, 7) && !OperationsRules.InForceFor(7, 7, 7) &&
+                  OperationsRules.InForceFor(OperationsRules.NeverFree, -5, -5), "TB-OP6", "moving the dates later gives an area a second free season, or a new city one");
+            Check(SeasonWindowRules.FreeUntilMonth(SeasonWindowRules.Automatic(climate, 0)) == 10 && SeasonWindowRules.FreeUntilMonth(SeasonWindowRules.OwnMonths(climate, 1, 0)) == 10 &&
+                  SeasonWindowRules.FreeUntilMonth(SeasonWindowRules.OwnMonths(climate, 5, 4)) == 5 && SeasonWindowRules.FreeUntilMonth(new SeasonWindow { WinterStart = winter }) == 10,
+                  "TB-OP6", "the hub names another month than the one the free season ends in");
+
+            // the months change after the value is stored: first automatic or one of 24 pairs, then every pair, from each of the next 15 months on
+            int again = 0;
+            var before = new System.Collections.Generic.List<SeasonWindow> { SeasonWindowRules.Automatic(climate, 0) };
+            for (int open = 0; open < 12; open++)
+            {
+                before.Add(SeasonWindowRules.OwnMonths(climate, open, (open + 4) % 12));
+                before.Add(SeasonWindowRules.OwnMonths(climate, open, (open + 11) % 12));
+            }
+            foreach (SeasonWindow a in before)
+                for (int pair = 0; pair < 144; pair++)
+                {
+                    SeasonWindow b = SeasonWindowRules.OwnMonths(climate, pair / 12, pair % 12);
+                    int KeyOf(in SeasonWindow w, int m) => SeasonWindowRules.Key(w, 2030 + m / 12, m % 12 / 12f);
+                    int Climate(int m) => SnowGunPlumeRules.OpenSeasonKey(2030 + m / 12, m % 12 / 12f, winter);
+                    for (int load = 0; load < 12; load++)
+                    {
+                        int stored = OperationsRules.FirstValue(false, Math.Max(KeyOf(a, load), Climate(load)));
+                        for (int change = load + 1; change <= load + 15; change++)
+                        {
+                            bool was = false;
+                            for (int m = change; m < change + 14; m++)
+                            {
+                                bool force = OperationsRules.InForceFor(stored, KeyOf(b, m), Climate(m));
+                                if ((was && !force) || (!force && Climate(m) > stored))
+                                    again++;
+                                was = force;
+                            }
+                        }
+                    }
+                }
+            Check(again == 0, "TB-OP6", again + " months in which an area with new months is free again although the next season has opened");
+            // the reported case: a 1.1 save loaded in July, needed from November 1, then the months May to April
+            SeasonWindow mayToApril = SeasonWindowRules.OwnMonths(climate, 4, 3);
+            Check(OperationsRules.InForceFor(SeasonWindowRules.Key(before[0], 2030, 6.5f / 12f), SeasonWindowRules.Key(mayToApril, 2030, 10.5f / 12f),
+                  SnowGunPlumeRules.OpenSeasonKey(2030, 10.5f / 12f, winter)), "TB-OP6", "May to April gives the free season back in November");
         }
 
         /// <summary>TB-GD1, the four plans. TB-GD2, a trail groomed in part lies between its plan and never. TB-GD3, the area's mean: by
@@ -117,7 +189,11 @@ namespace TrailBatch
             Check(jobs.Split(new[] { "aj.GroomFactor, aj.Worth, guestWorth)" }, StringSplitOptions.None).Length == 3, "TB-GD4", "the claim and its measure do not both take the area's factor");
             string answers = System.IO.File.ReadAllText(System.IO.Path.Combine(dir, "SkiOperationsSystem.Answers.cs"));
             string demand = answers.Substring(answers.IndexOf("internal double GroomDemandOf", StringComparison.Ordinal), 700);
-            Check(demand.Contains("if (!InForce || !m_Rated ||") && !demand.Contains("Ready()"), "TB-GD6", "the free season is judged, or the claim pass reads the buildings");
+            string force = answers.Substring(answers.IndexOf("internal bool InForceFor(Entity gate)", StringComparison.Ordinal), 1100);   // with InForceForTrail and InForce
+            Check(demand.Contains("if (!InForceFor(gate) || !m_Rated ||") && force.StartsWith("internal bool InForceFor(Entity gate) => InForce && ForceOf(gate);", StringComparison.Ordinal) &&
+                  force.Contains("ReadSeason(store: false);"), "TB-GD6", "the claim pass judges an area in its free season");
+            Check(!demand.Contains("Ready()") && !demand.Contains("ReadBuildings") && !force.Contains("Ready()") && !force.Contains("ReadBuildings"), "TB-GD6",
+                  "the claim pass reads the buildings");
             string text = System.IO.File.ReadAllText(System.IO.Path.Combine("mod", "SkiResortMod", "LocaleEN.cs"));
             Check(text.Contains($"never groomed draws {100 - (int)Math.Round(100 * GroomDemandRules.Never)}% fewer guests"), "TB-GD5", "the tooltip names other numbers than the rule");
             Check(OperationsPrices.SnowmakingPerHaMonth(true) == 88 && OperationsPrices.SnowmakingPerHaMonth(false) == 350, "TB-OP8", "the Trail tile names another snowmaking charge than the bill");

@@ -48,6 +48,7 @@ SkiMergeSystem.cs GuardSerials 2 | the merge charge interval: the merged list an
 SkiMergeSystem.cs LowerTierIfShrunk 2 | the merge charge interval: only a merged lot that shrank
 SkiLiftTicketSystem.Prices.cs EditArea 2 | a player price edit in the hub
 SkiLiftTicketSystem.Prices.cs EditLesson 2 | a player lesson price edit in the hub
+SkiSeasonSystem.cs Edit 4 | a player edit of the season months in the hub
 SkiOperationsSystem.Money.cs ChangeUnits 6 | a player buys or sells a groomer or a pump (one click): one money read and write, one building
 SkiOperationsSystem.Money.cs MoveSnow 2 | a player moves a trail in the snowmaking order (one click): the gun trails of one ski area
 SkiOperationsSystem.Money.cs CloseGraceNotice 1 | the player closes the notice, once per city

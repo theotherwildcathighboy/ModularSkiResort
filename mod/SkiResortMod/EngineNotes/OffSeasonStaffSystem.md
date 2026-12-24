@@ -8,8 +8,8 @@ Decompile baseline `Game.dll` 1.6.0f1. The pure rules and the wage/upkeep reason
   knows it and it is not `WriteHeld`. noOpenRun = `Result.SeasonRuns == 0`. An area with no released score is not stepped and reads in season.
 - The same poll steps the waiting clock (`StepWaiting`): 12 hours without an open run in season. `IsHalf` and the staff target ask
   `IsQuiet` = off-season or waiting. `IsOff`, which closes buildings, asks the season alone.
-- An area that has opened stays in season until the calendar's open season ends (`OffSeasonRules.StaysInSeason`). The sign keeps the
-  season it opened in as `SkiSeasonOpened` (saved), so a save made while every trail is closed by a thaw loads in season.
+- An area that has opened stays in season until its own open season ends (`OffSeasonRules.StaysInSeason`, `SkiSeasonSystem.IsOpen`). The sign keeps the
+  season it opened in (`SkiSeasonSystem.KeyOf`) as `SkiSeasonOpened` (saved), so a save made while every trail is closed by a thaw loads in season.
   - A sign from an older save has no `SkiSeasonOpened`. Its first look reads the saved buildings (`OffSeasonRules.OpenedBySavedBuildings`):
     the older builds closed the lodges on the off-season edge. No lodge closed by the resort and one switched on means it was in season.
   - Two cases give no answer or a wrong one. With closing turned off, the 12-hour rule's first look stands. An area whose only lodges serve

@@ -587,6 +587,11 @@ Appended fields and bindings by contract:
   The demand words, the full prices and the track colors are the average over them. An empty array means not known, and the hub shows the plain curves.
 - 127 (room without parking): `ResortLive` has `skiDaysRoom` after `passTicket`. It is the capacity at once without the parking term
   (`SkiDayAreaView.Room`), -1 unknown. The state (Full or Room) reads it, because full lots hold back only guests who drive.
+- 130 (season months of a ski area): `ResortLive` has `seasonOpen`, `seasonClose` and `seasonOwn` after `openSeason`: the opening and the last
+  month in force. `seasonMapOpen` and `seasonMapClose` are the map's own. The months are 0 to 11, and -1 = the climate has no ski season.
+  `seasonOwn` = the player's own months. New trigger `setAreaSeason(sign, months)`: opening month | last month << 4. The map's own two months
+  make the area automatic again. Every path writes all five fields. `operations$` keeps its shape, but `needed`, `notice`, `startMonth`,
+  `open` and `gunSeason` are those of the shown ski area. `startMonth` is the month its free season ends in.
 - 126 (worth of a day, pass limit): `ResortLive` has `dayWorthPct`, `passLimit`, `passesInForce`, `passLimitBy` and `passTicket` after `openSeason`. `dayWorthPct` is
   `AreaPrice.Worth` x 100 (100 to 300), -1 before the first score of the area. The hub's words and slider colors read it, so they follow
   the area's own curve. `passLimit` is the most season passes the area sells this season, -1 = no limit known. `passesInForce` is
@@ -636,7 +641,7 @@ Appended fields and bindings by contract:
 - 109 (base areas): `TrailMapState` appends `bases`, the shown area's bases (`SkiBaseAreaSystem`). A row is `TrailMapBase` {entity, name,
   lines}. `entity` is the building the name flies to (a lodge, else a lift bottom). `lines` is the outline in map units, one flat x, y list
   per arc, not clamped to the map. The map's base height does not come from it. Every path writes it.
-- 108 (open season): `ResortLive` appends `openSeason`: the calendar's open season runs (`SkiSnowInjectionSystem.OpenSeasonForTrails`).
+- 108 (open season): `ResortLive` appends `openSeason`: the calendar's open season runs (`SkiSeasonSystem.IsOpen` of the area).
   With no open trail the hub then says "waiting for snow", never "summer" or "off-season". False on the Not linked row. Every path
   writes it.
 - 108 (r257 lodge jobs): `BuildingRow` appends `jobs`, `staff` and `carried`. `jobs` is the building's workplaces now

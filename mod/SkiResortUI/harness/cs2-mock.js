@@ -200,6 +200,7 @@
     setAreaPassEarly: (sign, n) => editLive(sign, (l) => nextPlan(l, { passNextEarly: Math.min(2000, Math.max(20, Math.round(n / 20) * 20)) })),
     setAreaPassRise: (sign, n) => editLive(sign, (l) => nextPlan(l, { passNextRisePct: Math.min(50, Math.max(0, Math.round(n / 5) * 5)) })),
     setAreaPassMonths: (sign, v) => editLive(sign, (l) => nextPlan(l, { passNextSaleMask: v & 0xfff, passNextRiseMask: (v >> 12) & 0xfff })),
+    setAreaSeason: (sign, n) => editLive(sign, () => ({ seasonOwn: n !== (10 | (4 << 4)), seasonOpen: n & 15, seasonClose: (n >> 4) & 15 })),
     setAreaUseDefault: (sign, part) => editLive(sign, (l) => {
       const c = get("city") || {};
       if (part === 1) return { ticketOwn: false, areaTicket: c.ticketPrice };

@@ -57,7 +57,7 @@ namespace SkiResortMod.Systems
         private bool m_AppliedValid, m_LeaseApplied;
         private SkiDaySystem m_SkiDay;
         private OffSeasonStaffSystem m_OffSeason;
-        private SkiSnowInjectionSystem m_SeasonCalendar;   // the trails' open season: an area's night session before it is known
+        private SkiSeasonSystem m_Seasons;   // the ski areas' open seasons: an area's night session before it is known
         private bool m_AnySession, m_SessionKnown;
         private int m_SessionFrames;
 
@@ -92,7 +92,7 @@ namespace SkiResortMod.Systems
             m_PrefabSystem = World.GetOrCreateSystemManaged<PrefabSystem>();
             m_SkiDay = World.GetOrCreateSystemManaged<SkiDaySystem>();
             m_OffSeason = World.GetOrCreateSystemManaged<OffSeasonStaffSystem>();
-            m_SeasonCalendar = World.GetOrCreateSystemManaged<SkiSnowInjectionSystem>();
+            m_Seasons = World.GetOrCreateSystemManaged<SkiSeasonSystem>();
         }
 
         protected override void OnGameLoadingComplete(Purpose purpose, GameMode mode)
@@ -226,8 +226,10 @@ namespace SkiResortMod.Systems
         private bool AnyFloodSession(float normalizedTime)
         {
             double hour = SkiDayRules.HourOf(normalizedTime);
-            bool openSeason = m_SeasonCalendar == null || m_SeasonCalendar.OpenSeasonForTrails;   // an unknown night run: lit in the open season
-            return m_SkiDay != null && m_SkiDay.AnyLiftSession(m_OffSeason, hour, 0.0, DarkSignalRules.FloodGraceHours, openSeason);
+            if (m_SkiDay == null)
+                return false;
+            // An unknown night run: lit while the area's season is open; before the areas are read, while any is
+            return m_SkiDay.AnyLiftSession(m_OffSeason, hour, 0.0, DarkSignalRules.FloodGraceHours, m_SkiDay.AreasRead || m_Seasons.AnyOpen(), m_Seasons);
         }
 
         private void Resolve()

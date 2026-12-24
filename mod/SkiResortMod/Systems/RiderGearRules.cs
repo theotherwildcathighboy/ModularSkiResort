@@ -37,7 +37,7 @@ namespace SkiResortMod.Systems
         /// <summary>Whether a lift station is out of season for its riders' gear and outfits (summer sightseers wear street clothes and carry
         /// nothing). Once the station's ski area is known (<paramref name="areaKnown"/>) its published state decides
         /// (<paramref name="areaClosed"/>). Before that, the first minute or so after a load, the calendar decides: out of the trails' open
-        /// season (<paramref name="openSeason"/>, SkiSnowInjectionSystem.OpenSeasonForTrails) reads closed, so a summer load never shows
+        /// season (<paramref name="openSeason"/>, SkiSeasonSystem.IsOpen) reads closed, so a summer load never shows
         /// skis.</summary>
         public static bool SeasonClosed(bool areaKnown, bool areaClosed, bool openSeason) => areaKnown ? areaClosed : !openSeason;
 

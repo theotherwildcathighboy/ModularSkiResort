@@ -1,5 +1,5 @@
-// Serializable mark on a Welcome Sign: the open season (SnowGunPlumeRules.OpenSeasonKey) in which its ski area last had an open run. An area
-// that has opened this season stays in season until the calendar's open season ends (OffSeasonRules.StaysInSeason), so a save made while
+// Serializable mark on a Welcome Sign: the open season (SeasonWindowRules.Key) in which its ski area last had an open run. An area
+// that has opened this season stays in season until its open season ends (OffSeasonRules.StaysInSeason), so a save made while
 // every trail is closed by a thaw loads with its staff and lodges as they were. OffSeasonStaffSystem is the one writer and reader.
 // Absent = a save made before this type existed, or a sign not looked at yet (OffSeasonRules.OpenedBySavedBuildings decides).
 // An older build skips this unknown type (ComponentSerializer.cs:51-73): its 12-hour rule then applies.
@@ -18,7 +18,7 @@ namespace SkiResortMod.Systems
         /// <summary>Layout version written by this build.</summary>
         public const byte CurrentVersion = 1;
 
-        /// <summary>SnowGunPlumeRules.OpenSeasonKey of the last season with an open run, or OffSeasonRules.NeverOpened.</summary>
+        /// <summary>SeasonWindowRules.Key of the last season with an open run, or OffSeasonRules.NeverOpened.</summary>
         public int m_OpenKey;
 
         /// <summary>Layout version this value was created with or loaded from (not written: Serialize writes CurrentVersion).</summary>

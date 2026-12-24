@@ -56,7 +56,7 @@ namespace SkiResortMod.Systems
         private SkiDaySystem m_SkiDays;
         private SkiDaylightSystem m_Daylight;
         private SkiLiftChargeSystem m_LiftCharge;   // a lift closed with its ski area (StormEvent)
-        private TrailSnowSystem m_TrailSnow;   // the open season for TrailThin (SkiResortDayRules.ThinEvent)
+        private SkiSeasonSystem m_Seasons;     // the area's open season for TrailThin (SkiResortDayRules.ThinEvent)
         private SkiSnowReportSystem m_SnowReport;
 
         private bool m_Armed, m_Disabled, m_DayKnown, m_DaySinceLoad, m_MapBuilt;
@@ -928,10 +928,10 @@ namespace SkiResortMod.Systems
                     {
                         int at = SkiResortDayRules.MinuteAt(minute, frame, w.StateSince);
                         long subject = KeyOf(trail);
-                        if (m_TrailSnow == null)
-                            m_TrailSnow = World.GetExistingSystemManaged<TrailSnowSystem>();
+                        if (m_Seasons == null)
+                            m_Seasons = World.GetExistingSystemManaged<SkiSeasonSystem>();
                         if (!isOpen && SkiResortDayRules.ThinEvent(SkiResortDayRules.InLiftHours(SkiResortDayRules.HourOf((float)(at / 1440.0)), night, m_Daylight.DayClose),
-                                                                   m_TrailSnow == null || m_TrailSnow.OpenSeason))
+                                                                   m_Seasons == null || m_Seasons.IsOpen(sign)))
                         {
                             AddEvent(sign, area, SkiDayEventKind.TrailThin, at, subject);
                             area.StoppedToday.Add(subject);

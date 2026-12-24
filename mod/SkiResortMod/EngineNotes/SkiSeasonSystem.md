@@ -1,0 +1,77 @@
+# SkiSeasonSystem and SeasonWindowRules: the season of each ski area
+
+## Two ways to get the dates
+
+- Automatic: one month before the climate's winter to three months after it (`SnowGunPlumeRules.InOpenSeason`). The climate's
+  "SeasonSummer" cuts it. Then it grows month by month at both ends, while the neighboring month is cold on the area's mountain.
+- Own: `SkiSeasonDates` on the Welcome Sign, the opening month to the end of the last month. It replaces the automatic dates.
+
+A missing or switched-off `SkiSeasonDates`, a month outside 0 to 11, and a trail without an area all read automatic.
+
+There is no switch between the two. `Edit` gets two months. Months that differ from the automatic ones are saved, both of them. Months equal to the
+automatic ones (`SameMonths`) remove the component, or only clear its flag when a later build has put more into it. The compare runs at an edit
+only: own months stay when higher trails make the automatic months equal to them. `AutomaticOf` gives the hub the map's months at any time.
+
+## Why the gate exists
+
+Without dates, thin October snow opened a trail at the morning check and closed it the same day. The dates keep a normal map as it was.
+On a cold mountain the snow of that month does not thaw, so the reason for the gate is gone there.
+
+## The cold month
+
+A month is cold when its mean air is 5 C or more below freezing at the mean height of the area's trails.
+
+- The curve is `ClimatePrefab.m_Temperature`, averaged per calendar month (24 samples), without the game's override. The lapse rate and
+  the base height are the game's own (`SnowLineSystem`), 1 C per 100 m.
+- In the vanilla climates the warmest hour of a month is 4.4 C above its mean (median), 7.2 C at the 90th percentile.
+- Hours above freezing in a month of 24: 5.3 at a mean of -3 C, 3.1 at -4 C, 1.7 at -5 C. At -6 C: 0.9.
+- So at -5 C the snow of the month stays.
+- With a drop of 1,000 m, the low end of the trails is about 5 C warmer than the mean height. Its month still averages at freezing.
+- The height is the mean ground height of the trails, weighted by surface. The summit alone would open an area whose slopes are green. The
+  base alone would keep a glacier closed because of its lowest trail. Cat tracks are roads and do not count.
+
+The month before the season joins from this height above the base (October, or April with a June winter):
+
+| Climate | Height |
+|---|---|
+| Tampere | 390 m |
+| Lakeland | 570 m |
+| Great Highlands | 1,020 m |
+| Windy Fjords | 1,030 m |
+| Twin Mountain | 1,200 m |
+| Mountain Village | 1,570 m |
+
+SW-9 in tests/ResortBatch prints it for the recorded curves.
+
+## The key
+
+`SeasonWindowRules.Key` numbers the season of an area. It steps on the day the area's season opens. Its anchor is the start of the
+climate's own window. For the automatic dates it is `SnowGunPlumeRules.OpenSeasonKey` inside that window, the number older saves hold. An own
+opening after the climate's winter counts for the coming winter: March to October on a December winter. An automatic one counts for it from
+June on. `SkiSeasonOpened` holds the key, and so does `SkiOperationsGrace`.
+
+A change to months that open in spring or summer can raise the key on the day of the change:
+
+- Staff: the key of `SkiSeasonOpened` no longer matches. With an open trail the next poll writes the new key, so nothing happens. With no open
+  trail for 12 hours the area goes off-season, as on the first day of any new season.
+- The free season without shed and pump house ends at once (`SkiOperationsSystem.md`).
+- Season passes have their own key (`SkiMoneyRules`) and do not move.
+
+## The snow guns
+
+Own months: from one month before the opening to the last month. Inside the season they pause between two gun seasons of
+the climate (April to September on a December winter). There is no pause in a season that opened after the winter, or in one of all year.
+The temperature still decides in every hour.
+
+## The end
+
+`IsOver` is true only with own months, on every day outside them. An open trail then closes at the next morning check, never before
+(`TrailSnowRules.GatedState`). A load, an edit or a new area of the trail closes nothing at once. A bowl and a 1.0.x run do the same: they keep the
+hour of their last read (`PassedMorningCheck`). Their state is not saved, so after a load outside the months they read closed at once. A season of
+all year is never over. In automatic an open trail stays open while its snow holds.
+
+## The cache
+
+One `SeasonWindow` per sign, `Entity.Null` for the trails without an area. It is cleared when the trails, their signs, the ground, the climate,
+or the player's months change. Each answer is then a few compares. The heights of the ground are not up at once
+after a load: until then the automatic dates are those without a cold month.

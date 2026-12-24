@@ -2884,25 +2884,27 @@ export function convertWaiting(c: ConvertState | null | undefined): boolean {
 /** Which closed-season line the status line and the Today card say while todaySummer holds (an old save in February at -15 C
  *  read "Closed for the summer"). The score's summer mode means only "no trail counts"; the lodge season (C# LodgeSeasonOf, the
  *  calendar) and openSeason say why: "convert" in the open season while the old runs wait for the conversion, "snow" in the open season
- *  with no open trail (it waits for snow: a November before the first snow read "Closed for the summer"), "autumn" one or two months before the open season (todayAutumn), else "summer". */
+ *  with no open trail (it waits for snow: a November before the first snow read "Closed for the summer"), "autumn" one or two months before the open season (todayAutumn) and always
+ *  outside the player's own months (they can end in a winter), else "summer". */
 export type ClosedSeasonLine = "convert" | "snow" | "autumn" | "summer";
 export function closedSeasonLine(l: ResortLive | null | undefined, waiting: boolean): ClosedSeasonLine {
   const season = l ? l.lodgeSeason : -1;
-  const open = season === LODGE_SEASON.Winter || (!!l && l.openSeason === true);
+  const own = !!l && l.seasonOwn === true;
+  const open = (season === LODGE_SEASON.Winter && !own) || (!!l && l.openSeason === true);
   if (waiting && (open || season === LODGE_SEASON.Spring)) return "convert";
   if (open) return "snow";
-  return l && todayAutumn(l) ? "autumn" : "summer";
+  return l && (own || todayAutumn(l)) ? "autumn" : "summer";
 }
 
 /** Months before the climate winter a trail may open (C# SnowGunPlumeRules.OpenMonthsBeforeWinter). */
 export const OPEN_MONTHS_BEFORE_WINTER = 1;
 
-/** The off-season note is the autumn one: the season month (0..11) is one or two months before the open season (the climate
- *  winter's start position less OPEN_MONTHS_BEFORE_WINTER), so the note says the season comes, never "summer". false while unknown. */
+/** The off-season note is the autumn one: the month is one or two months before the area's opening month (seasonOpenMonth), so the
+ *  note says the season comes, never "summer". false while unknown. */
 export function todayAutumn(l: ResortLive | null): boolean {
-  if (!l || !(l.seasonMonth >= 0) || !Number.isFinite(l.winterStart) || !(l.winterStart >= 0)) return false;
-  const openAt = Math.floor(l.winterStart) - OPEN_MONTHS_BEFORE_WINTER;
-  const ahead = (((openAt - Math.floor(l.seasonMonth)) % 12) + 12) % 12;
+  const open = seasonOpenMonth(l);
+  if (!l || open < 0 || !(l.seasonMonth >= 0) || !(l.seasonFirstMonth >= 1)) return false;
+  const ahead = (((open - (l.seasonFirstMonth - 1) - Math.floor(l.seasonMonth)) % 12) + 12) % 12;
   return ahead >= 1 && ahead <= 2;
 }
 
@@ -3379,9 +3381,44 @@ export function statusSnowShown(row: ResortRow | null, live: ResortLive | null):
   return live.snowDepthCm >= 0 || live.snowPct >= 0;
 }
 
-/** The calendar month (0..11) the ski season opens in: the climate winter's month (the season's first month 1..12 plus the winter's
- *  start, months into the season) less OPEN_MONTHS_BEFORE_WINTER. -1 while unknown. The Today card's summer note reads the same. */
-export function seasonOpenMonth(l: { seasonFirstMonth: number; winterStart: number } | null | undefined): number {
+/** A season's opening and last month (0..11, -1 = the climate has none): those in force (C# ResortLive.seasonOpen / seasonClose) or the
+ *  map's own (seasonMapOpen / seasonMapClose). */
+export interface SeasonMonths { open: number; close: number }
+
+const seasonNone = (s: SeasonMonths): boolean => !(s.open >= 0) || !(s.close >= 0);
+
+/** The next months after a click on an arrow: that month moves by one. A climate without a season gets November to April first. */
+export function seasonStep(s: SeasonMonths, part: "open" | "close", by: number): SeasonMonths {
+  if (seasonNone(s)) return { open: 10, close: 3 };
+  const step = (m: number): number => (((m + by) % 12) + 12) % 12;
+  return { open: part === "open" ? step(s.open) : s.open, close: part === "close" ? step(s.close) : s.close };
+}
+
+/** The trigger's one int (C# RequestKind.SetAreaSeason): opening month | last month << 4. The map's own two months give the automatic
+ *  dates back (C# SkiSeasonSystem.Edit). */
+export function seasonArg(s: SeasonMonths): number {
+  return s.open | (s.close << 4);
+}
+
+/** What the pickers' tooltips say. "last", what the last month does: "map" (the map's months: an open trail stays open on its snow),
+ *  "own" (the trails close after it), "year" (the season never ends). "map": the map's own months while the area has others, "none" =
+ *  the climate has none, "" = they are the area's. */
+export function seasonTips(now: SeasonMonths, map: SeasonMonths): { last: "map" | "own" | "year"; map: "" | "months" | "none" } {
+  const same = seasonNone(now) || (now.open === map.open && now.close === map.close);
+  const year = !seasonNone(now) && (now.close + 1) % 12 === now.open;
+  return { last: year ? "year" : same ? "map" : "own", map: same ? "" : seasonNone(map) ? "none" : "months" };
+}
+
+/** The area is closed by its own months, whatever the weather: no season text about the air fits. */
+export function seasonOwnOver(l: ResortLive | null | undefined): boolean {
+  return !!l && l.seasonOwn === true && l.openSeason === false && l.seasonHint === SEASON_HINT.ClosedForSummer;
+}
+
+/** The calendar month (0..11) the area's ski season opens in (C# ResortLive.seasonOpen). Without that number: the climate winter's
+ *  month (the season's first month 1..12 plus the winter's start, months into the season) less OPEN_MONTHS_BEFORE_WINTER. -1 while
+ *  unknown. The Today card's summer note reads the same. */
+export function seasonOpenMonth(l: { seasonFirstMonth: number; winterStart: number; seasonOpen?: number } | null | undefined): number {
+  if (l && typeof l.seasonOpen === "number") return l.seasonOpen >= 0 ? l.seasonOpen : -1;
   if (!l || !(l.seasonFirstMonth >= 1) || !Number.isFinite(l.winterStart) || !(l.winterStart >= 0)) return -1;
   return (((l.seasonFirstMonth - 1 + Math.floor(l.winterStart) - OPEN_MONTHS_BEFORE_WINTER) % 12) + 12) % 12;
 }

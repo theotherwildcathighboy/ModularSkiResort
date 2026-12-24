@@ -19,7 +19,8 @@ otherwise.
    GunRestartBandM.
 3. The pack is not already that deep from natural snow (the measure clamps each texel at its own target).
 4. It is the gun season (`InGunSeason`, 2 months before the winter of the climate to 1 month after: October to March for a December
-   winter, April to September for a June one). Without this rule, a high run on a warm-base night can have a few cold texels at the
+   winter, April to September for a June one). `SeasonWindowRules.Guns` starts them one month before an earlier
+   opening. Own season months have their own rule (`SkiSeasonSystem.md`, "The snow guns"). Without this rule, a high run on a warm-base night can have a few cold texels at the
    top. The guns could never open the run (it opens on 60 % of its texels). So they would bill and plume for nothing. Out of season
    the fold raises nothing and no plume shows. The state still steps.
 

@@ -1344,12 +1344,14 @@ function run(srcDir) {
     // overview 19600 -> 19720: the row "Guests not arriving in time" with its tip, and the Top resort mark (86 over), plus a small margin.
     // overview 19720 -> 19770, buildings 1320 -> 1360: what snowmaking misses (no pump house, or off on every trail), found in a first town played
     // from zero: the pump house read "Open", the hub "No problems", and no snow came.
+    // overview 19770 -> 19800: the status tooltip of an area closed by its own season months (25 over).
+    // trails 10700 -> 11010: the season line, its two months and their tooltips (292 over), plus a small margin.
     // City limits: tools 13400 -> 13640 (the refusals of a trail, bowl, cat track and halfpipe outside the city, and Connect's "no other trail";
     // 180 over), build 3480 -> 3520 (the dock's Create reason, 8 over), trails 10560 -> 10700 (why Connect left a trail's end loose, 81 over).
-    const HUB_TEXT_BUDGET = { overview: 19770, trails: 10700, lifts: 2820, guests: 5650, buildings: 1360, money: 5800, history: 2250, build: 3520, tools: 13640 };
+    const HUB_TEXT_BUDGET = { overview: 19800, trails: 11010, lifts: 2820, guests: 5650, buildings: 1360, money: 5800, history: 2250, build: 3520, tools: 13640 };
     const VIEW_FILES = {
       overview: ["OverviewView", "StatusBlock", "ViewTiles", "SyncCard", "MergeCard", "MergedFold", "SnowReport", "TodayCard", "HubHeader", "StartCard", "BusCard"],
-      trails: ["RunsView", "RunList", "RunPropControls", "QuickRunsControls", "ConvertCard", "TrailMap", "TreeControls"],
+      trails: ["RunsView", "RunList", "RunPropControls", "QuickRunsControls", "ConvertCard", "TrailMap", "TreeControls", "SeasonDates"],
       lifts: ["LiftsView", "LiftTable", "LiftRiders"],
       guests: ["GuestsView", "LodgeSeats", "SkierFolds"],
       buildings: ["BuildingsView", "Operations"],
@@ -3228,9 +3230,40 @@ function run(srcDir) {
         [/statusLineSnow: \["[^"]+", "Closed: waiting for snow"\]/.test(texts), /schoolClosedNoTrail: \["[^"]+", "Closed: waiting for snow"\]/.test(texts),
           src("StatusBlock.tsx").includes('kind === "snow") return <>{t(HUB_LOC.statusLineSnow)}</>'), src("TodayCard.tsx").includes("HUB_LOC.todayWinterTram : HUB_LOC.todayWinterClosed"),
           /todayTipNewSnow: \[.*stands for a whole month/.test(texts) && src("SnowReport.tsx").includes("HUB_LOC.snowReportNew24Tip"),
-          cs254("SkiResortStatsSystem.cs").includes("m_OffSeason.IsOffSeason(sign), live.OpenSeason)") && cs254("SkiResortStatsSystem.cs").includes("h = Mix(h, r.OpenSeason ? 1u : 0u);"),
+          cs254("SkiResortStatsSystem.cs").includes("m_OffSeason.IsOffSeason(sign), live.OpenSeason,") && cs254("SkiResortStatsSystem.cs").includes("h = Mix(h, (r.OpenSeason ? 1u : 0u) | (r.SeasonOwn ? 2u : 0u)"),
           cs254("SkiResortHubUISystem.cs").includes('writer.PropertyName("openSeason");')],
         [true, true, true, true, true, true, true]);
+    }
+    // The ski season of an area: the map's months or the player's
+    {
+      const w = BIND.LODGE_SEASON.Winter, area = (o) => Object.assign(ls(w, 8), { seasonOpen: 10, seasonClose: 1, seasonOwn: true, openSeason: false }, o);
+      eq("T-r330.1 closed by the player's months: never waiting for snow or summer, in a winter too; with the climate's dates as before",
+        [R.closedSeasonLine(area({}), false), R.closedWhy(area({}), false), R.closedSeasonLine(area({ lodgeSeason: BIND.LODGE_SEASON.Summer, seasonMonth: 0 }), false),
+          R.closedSeasonLine(area({ openSeason: true }), false), R.closedSeasonLine(area({ seasonOwn: false }), false)],
+        ["autumn", "offSeason", "autumn", "snow", "snow"]);
+      const at = (seasonMonth, seasonOpen) => R.todayAutumn(area({ seasonOwn: false, seasonMonth, seasonOpen }));
+      eq("T-r330.2 the month in the texts is the area's opening month; the note before the season follows it",
+        [R.seasonOpenMonth(area({ seasonOpen: 8 })), R.seasonOpenMonth(area({ seasonOpen: -1 })), R.seasonOpenMonth({ seasonFirstMonth: 7, winterStart: 5 }),
+          at(0, 8), at(1, 8), at(2, 8), at(3, 10), at(4, 10), at(2, -1)],
+        [8, -1, 10, true, true, false, true, false, false]);
+      const m = (open, close) => ({ open, close }), map = m(10, 4), none = m(-1, -1);
+      eq("T-r330.3 the pickers' tooltips: the map's months are named only while the area has others; the last month ends a season of the player's own, not one of all year",
+        [R.seasonTips(map, map), R.seasonTips(m(11, 4), map), R.seasonTips(m(5, 4), map), R.seasonTips(m(10, 9), m(10, 9)), R.seasonTips(none, none), R.seasonTips(m(10, 3), none)],
+        [{ last: "map", map: "" }, { last: "own", map: "months" }, { last: "year", map: "months" }, { last: "year", map: "" }, { last: "map", map: "" }, { last: "own", map: "none" }]);
+      eq("T-r330.4 a click moves one month from the dates in force, over the New Year too, and back to them; a climate without a season gets November to April",
+        [R.seasonStep(map, "open", 1), R.seasonStep(m(11, 4), "open", -1), R.seasonStep(m(11, 4), "open", 1), R.seasonStep(m(11, 0), "close", -1), R.seasonStep(none, "close", 1)],
+        [m(11, 4), map, m(0, 4), m(11, 11), m(10, 3)]);
+      const tsx = fs.readFileSync(path.join(srcDir, "hub", "SeasonDates.tsx"), "utf8"), hub = fs.readFileSync(path.join(srcDir, "..", "..", "SkiResortMod", "Systems", "SkiResortHubUISystem.cs"), "utf8");
+      eq("T-r330.5 the trigger's one int on both sides: opening month | last month << 4; C# writes the five fields",
+        [R.seasonArg(m(11, 4)) === 75 && tsx.includes("hubTriggers.setAreaSeason(sign, seasonArg(next))"), hub.includes("m_Seasons.Edit(r.Entity, r.Int & 15, r.Int >> 4,"),
+          ["seasonOpen", "seasonClose", "seasonOwn", "seasonMapOpen", "seasonMapClose"].every((x) => hub.includes('writer.PropertyName("' + x + '");'))], [true, true, true]);
+      const H = BIND.SEASON_HINT, over = (o) => R.seasonOwnOver(area(Object.assign({ seasonHint: H.ClosedForSummer }, o)));
+      eq("T-r330.6 a cold winter closed by the player's months never says it is too warm; the climate's summer keeps its own text",
+        [over({}), over({ seasonOwn: false }), over({ openSeason: true }), over({ seasonHint: H.SnowSeason }), R.seasonOwnOver(null),
+          /seasonTip = seasonOwnOver\(live\) \? HUB_LOC\.seasonOwnOver : SEASON_TIP_TEXT/.test(fs.readFileSync(path.join(srcDir, "hub", "StatusBlock.tsx"), "utf8"))],
+        [true, false, false, false, false, true]);
+      eq("T-r330.7 with 'Trails need snow to open' off the months do nothing, so the line is not drawn",
+        fs.readFileSync(path.join(srcDir, "hub", "RunsView.tsx"), "utf8").includes("{gating && seasonLive && <SeasonDates"), true);
     }
     // r160 O1: the old save in a closed February read "Closed: off-season" for the school and "Lodges closed for the off-season"
     eq("T-life.4e closedWhy / schoolFlagOf / lodgesClosedKey: winter with no open trail is no off-season; the waiting conversion says so",
@@ -3674,9 +3707,9 @@ function run(srcDir) {
       [seatsTsx.includes("seatBarParts(r.inside, r.seats)"), seatsTsx.includes("HUB_FMT.seatsOf"), /opacity/.test(seatsTsx), bldTsx.includes("hubTriggers.focusBuilding(r.building)")],
       [true, true, false, true]);
     const seatsCs = fs.readFileSync(path.join(csDir, "Systems", "SeatRules.cs"), "utf8");
-    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88; r15 hazfix: 89; T355c: 90; T352f: 91; r23 hub: 92; r25 hubbuild: 93; r29 objectactions: 94; r30 buildings: 95; r65 liftfeed: 96; r70 fixes: 97; r112 picking: 98; r113 drawconfirm: 99; r114 signs: 100; r143 people in line: 101; r152 season hold: 102; r154 lodge season: 103; r206 loose ends: 104; r228 park wait: 105; r229 night hours: 106; r247 cat track mode: 107; r254 open season + r257 lodge jobs + r255 trail tool checks: 108; r264 base areas: 109; r268 connect refused: 110; trail map areas: 111; r277 grooming sheds and pump houses: 113; r279 sunset: 114; r286 grooming demand: 115; r293 snowfall now and danger cause: 116; r295 lift reason: 117; r296 avalanche legend: 118; r304 even slope: 120; r310 lesson price: 123; r311 lesson demand: 124; r307 map slide line: 122; r301 art style: 125; worth of a day: 126; room without parking: 127; budgets: 128; out of time: 129)",
+    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88; r15 hazfix: 89; T355c: 90; T352f: 91; r23 hub: 92; r25 hubbuild: 93; r29 objectactions: 94; r30 buildings: 95; r65 liftfeed: 96; r70 fixes: 97; r112 picking: 98; r113 drawconfirm: 99; r114 signs: 100; r143 people in line: 101; r152 season hold: 102; r154 lodge season: 103; r206 loose ends: 104; r228 park wait: 105; r229 night hours: 106; r247 cat track mode: 107; r254 open season + r257 lodge jobs + r255 trail tool checks: 108; r264 base areas: 109; r268 connect refused: 110; trail map areas: 111; r277 grooming sheds and pump houses: 113; r279 sunset: 114; r286 grooming demand: 115; r293 snowfall now and danger cause: 116; r295 lift reason: 117; r296 avalanche legend: 118; r304 even slope: 120; r310 lesson price: 123; r311 lesson demand: 124; r307 map slide line: 122; r301 art style: 125; worth of a day: 126; room without parking: 127; budgets: 128; out of time: 129; season months: 130)",
       [/MonthFrames = 262144\.0/.test(seatsCs), BIND.HUB_CONTRACT, new RegExp("HubContract = " + BIND.HUB_CONTRACT + ";").test(fs.readFileSync(path.join(csDir, "Systems", "SkiResortHubUISystem.cs"), "utf8"))],
-      [true, 129, true]);
+      [true, 130, true]);
     // 1.1 T351b: the harness scenarios of the lunch break: a roadless linked row, a roadless unlinked row, the break off (header tip), the Today row
     const lunchSc = (n) => sc["Ash Flat (runs, lifts, problems), " + n];
     eq("T-seats.15 harness (T351b): roadless linked and roadless unlinked rows exist in the scenarios; the lunch off scenario turns every row off and has no lunches",

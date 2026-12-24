@@ -398,7 +398,7 @@ namespace SkiResortMod.Systems
                     Mod.Log.Info($"{Tag} snow {SnowLine(snow, e.Entity)}");
                     n++;
                 }
-                return $"{n} trail(s) to the log; {snow.TrailCount} model(s), gun season {snow.GunSeason}";
+                return $"{n} trail(s) to the log; {snow.TrailCount} model(s), automatic gun season {World.GetOrCreateSystemManaged<SkiSeasonSystem>().GunsMayRun(Entity.Null)}";
             }
             return SnowLine(snow, t.Length > 1 ? Target(t[1]) : m_Trails.LastCreated);
         }

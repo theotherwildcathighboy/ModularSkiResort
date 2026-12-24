@@ -37,6 +37,7 @@
     <Compile Include="..\..\mod\SkiResortMod\Systems\RunSnowRules.cs" Link="RunSnowRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SnowGunPlumeRules.cs" Link="SnowGunPlumeRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SnowLineRules.cs" Link="SnowLineRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SeasonWindowRules.cs" Link="SeasonWindowRules.cs" />
     <Compile Include="Bowl.cs" />
     <!-- T4 (Bowl.cs): the bowl mask rules -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\CoverageRules.cs" Link="CoverageRules.cs" />
@@ -62,6 +63,7 @@
     <Compile Include="TrailLot.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\TrailLotRules.cs" Link="TrailLotRules.cs" />
     <Compile Include="SnowSeasons.cs" />
+    <Compile Include="JuneToMay.cs" />
     <Compile Include="BaseApron.cs" />
     <Compile Include="StationGround.cs" />
     <Compile Include="NaturalBar.cs" />

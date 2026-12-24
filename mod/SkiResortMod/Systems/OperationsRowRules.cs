@@ -50,10 +50,10 @@ namespace SkiResortMod.Systems
 
         internal sealed class State
         {
-            public bool Needed;           // the season's rule: grooming needs a shed and snowmaking a pump house now
+            public bool Needed;           // the shown ski area's rule: grooming needs a shed and snowmaking a pump house now
             public bool Notice;           // the free season's notice shows
-            public int StartMonth;        // 0..11: the month an open season begins in
-            public bool Open, GunSeason;  // the calendar's open season and the guns' season run now
+            public int StartMonth;        // 0..11: the month its free season ends in (SeasonWindowRules.FreeUntilMonth)
+            public bool Open, GunSeason;  // its open season and its guns' season run now
             public bool CanBuyGroomer, CanBuyPump;   // the city has the money
             public readonly List<Area> Areas = new List<Area>(2);
 

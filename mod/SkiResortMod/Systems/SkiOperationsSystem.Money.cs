@@ -116,30 +116,20 @@ namespace SkiResortMod.Systems
             return true;
         }
 
-        /// <summary>The month (0..11) the next open season begins in: the end of the free one.</summary>
-        internal int SeasonStartMonth => m_Injection.OpenSeasonStartMonth;
-
-        /// <summary>The calendar's open season, and the snow guns' season, run now.</summary>
-        internal bool OpenSeason => m_Injection.OpenSeasonForTrails;
-        internal bool GunSeason => m_Injection.GunSeasonForTrails;
-
-        /// <summary>An older city in its free season whose player has not closed the notice.</summary>
-        internal bool GraceNotice
+        /// <summary>An older city whose ski area is in its free season and whose player has not closed the notice.</summary>
+        internal bool GraceNotice(Entity gate)
         {
-            get
-            {
-                if (!InGrace || !m_HasGrace)
-                    return false;
-                Entity city = m_City.City;
-                return city != Entity.Null && !(EntityManager.TryGetComponent(city, out SkiNoticesClosed closed) &&
-                                                (closed.m_Flags & SkiNoticesClosed.OperationsGrace) != 0);
-            }
+            if (!InGraceFor(gate) || !m_HasGrace)
+                return false;
+            Entity city = m_City.City;
+            return city != Entity.Null && !(EntityManager.TryGetComponent(city, out SkiNoticesClosed closed) &&
+                                            (closed.m_Flags & SkiNoticesClosed.OperationsGrace) != 0);
         }
 
         internal void CloseGraceNotice(string source)
         {
             Entity city = m_City.City;
-            if (city == Entity.Null || !GraceNotice)
+            if (city == Entity.Null)
                 return;
             if (EntityManager.TryGetComponent(city, out SkiNoticesClosed closed))
                 EntityManager.SetComponentData(city, closed.With(SkiNoticesClosed.OperationsGrace));

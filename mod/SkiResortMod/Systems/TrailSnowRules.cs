@@ -19,7 +19,7 @@ namespace SkiResortMod.Systems
         public float LapsePerM;        // degrees per meter of height
         public float FreezingC;        // ClimateSystem.freezingTemperature
         public float MarginC;          // the gun margin above freezing (ClampMargin of the setting)
-        public bool GunSeason;         // the gun season (SnowGunPlumeRules.InGunSeason)
+        public bool GunSeason;         // the gun season of the trail's ski area (SeasonWindowRules.Guns)
         public float DtHours;          // game hours since the last pass (0 on the first pass of a load)
         public uint Frame;             // the simulation frame (stamps)
         public bool SnapshotKnown;     // this pass has a usable snow-map snapshot (the natural read below is from it)
@@ -33,9 +33,10 @@ namespace SkiResortMod.Systems
         // the season rules (below; the system sets them, a host sim that leaves Seasons off runs the plain pass rules).
         public bool Seasons;           // the season rules on
         public bool MorningCheck;      // this pass crossed MorningCheckHour (the patrol's daily open / close decision)
-        public bool OpenSeason;        // the date lets a closed trail open (SnowGunPlumeRules.InOpenSeason: from a month before winter)
+        public bool OpenSeason;        // the date lets a closed trail of the ski area open (SeasonWindowRules.Open)
+        public bool SeasonOver;        // the date is outside the area's own months (SeasonWindowRules.Over): an open trail closes at MorningCheck
         public bool Raining;           // it rains: the live precipitation at or over SkiDayRules.SnowPrecipMin (no gun where the air is above freezing)
-        public bool NoPisteOpen;       // no piste of the city is open (the cat tracks step after the pistes; CatTrackCloses; false = no effect)
+        public bool NoPisteOpen;       // no piste of the ski area is open (the cat tracks step after the pistes; CatTrackCloses; false = no effect)
     }
 
     /// <summary>One trail's live snow: the segment arrays and the trail's state. Runtime only; SkiTrailSnow saves the segment fields.</summary>
@@ -621,7 +622,7 @@ namespace SkiResortMod.Systems
             }
             if (e.Seasons)
             {
-                Measure(m, e.Continuity && f.IsPiste, e.MorningCheck, e.OpenSeason, dt, e.Day);   // the patrol's daily decision (GatedState)
+                Measure(m, e.Continuity && f.IsPiste, e.MorningCheck, e.OpenSeason, dt, e.Day, e.SeasonOver);   // the patrol's daily decision (GatedState)
                 if (m.State == RunSnowState.Open && CatTrackCloses(f.IsCatTrack, e.MorningCheck, e.OpenSeason, e.NoPisteOpen))
                 {
                     m.State = RunSnowState.Closed;   // out of season it melts no later than the pistes it serves
@@ -647,7 +648,8 @@ namespace SkiResortMod.Systems
 
         /// <summary>Measure with the season state gate (GatedState): the share as Measure reads it, the state from the patrol's morning
         /// check.</summary>
-        public static void Measure(TrailSnowModel m, bool continuity, bool morningCheck, bool openSeason, float dtHours, bool daylight = true)
+        public static void Measure(TrailSnowModel m, bool continuity, bool morningCheck, bool openSeason, float dtHours, bool daylight = true,
+            bool seasonOver = false)
         {
             RunSnowState before = m.State;
             Measure(m, continuity);
@@ -660,7 +662,7 @@ namespace SkiResortMod.Systems
                 return;
             }
             float held = m.OpenHeldHours;
-            m.State = GatedState(before, m.OpenShare, ref held, dtHours, morningCheck, openSeason, daylight);
+            m.State = GatedState(before, m.OpenShare, ref held, dtHours, morningCheck, openSeason, daylight, seasonOver);
             m.OpenHeldHours = held;
         }
 
@@ -898,9 +900,10 @@ namespace SkiResortMod.Systems
         /// <paramref name="openShare"/> the measured share (RunSnowRules.NextState reads it), <paramref name="heldHours"/> the hours a closed
         /// trail has held the open bar (in and out). Unknown (no state yet): the share decides at once, but never open out of the open
         /// season. Closed: opens only at a morning check in the open season after OpenHoldHours at the bar. Open: closes at a morning check
-        /// under the keep bar, or under HardCloseShare at once in <paramref name="daylight"/> (in the dark it waits for the check).</summary>
+        /// under the keep bar, or under HardCloseShare at once in <paramref name="daylight"/> (in the dark it waits for the check).
+        /// <paramref name="seasonOver"/> (the player's own season, SeasonWindowRules.Over): closes at the morning check, whatever snow lies.</summary>
         public static RunSnowState GatedState(RunSnowState previous, float openShare, ref float heldHours, float dtHours, bool morningCheck,
-            bool openSeason, bool daylight = true)
+            bool openSeason, bool daylight = true, bool seasonOver = false)
         {
             RunSnowState raw = RunSnowRules.NextState(previous, openShare);
             float dt = dtHours > 0f ? dtHours : 0f;
@@ -912,6 +915,8 @@ namespace SkiResortMod.Systems
                         ? RunSnowState.Open : RunSnowState.Closed;
                 case RunSnowState.Open:
                     heldHours = 0f;
+                    if (morningCheck && seasonOver)
+                        return RunSnowState.Closed;
                     if (raw == RunSnowState.Closed && (morningCheck || (daylight && !(openShare >= HardCloseShare))))
                         return RunSnowState.Closed;
                     return RunSnowState.Open;
@@ -931,6 +936,11 @@ namespace SkiResortMod.Systems
                 return hourBefore < MorningCheckHour && hourNow >= MorningCheckHour;
             return hourBefore < MorningCheckHour || hourNow >= MorningCheckHour;   // the day rolled at midnight
         }
+
+        /// <summary>CrossedMorningCheck for a source that is read less often than once a pass (a bowl, a 1.0.x run): a gap of a day or more
+        /// (<paramref name="hours"/>) holds a check too.</summary>
+        public static bool PassedMorningCheck(double hourBefore, double hourNow, double hours) =>
+            !double.IsNaN(hourBefore) && !double.IsNaN(hourNow) && (hours >= 24.0 || CrossedMorningCheck(hourBefore, hourNow, (float)hours));
 
         /// <summary>The trail's warmth is smoothed over this many game hours: a sunny spring day frays the edges, a night frost does not
         /// grow them back (snow does not come back by itself; only snow on the ground, the guns or a snowfall do, through the depth).</summary>
@@ -975,7 +985,7 @@ namespace SkiResortMod.Systems
         /// MeltDeepM or deeper takes at full warmth.</summary>
         public const float MeltEdgeFloor = 0.4f;
 
-        /// <summary>A cat track serves the pistes: out of the open season, with no piste of the city open, it closes at the patrol's
+        /// <summary>A cat track serves the pistes: out of the open season, with no piste of its ski area open, it closes at the patrol's
         /// morning check (before the lifts open: no "closed: thin snow" event). A summit cat track at a cold height kept its snow, so it
         /// stayed open and white into June and July while the pistes it serves were bare.</summary>
         public static bool CatTrackCloses(bool catTrack, bool morningCheck, bool openSeason, bool noPisteOpen) =>

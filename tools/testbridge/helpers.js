@@ -52,6 +52,7 @@ window.__TRIG_TABLE = {
   "skiResort.setAreaPassEarly": ["Entity","int"],
   "skiResort.setAreaPassMonths": ["Entity","int"],
   "skiResort.setAreaPassRise": ["Entity","int"],
+  "skiResort.setAreaSeason": ["Entity","int"],
   "skiResort.setAreaTicket": ["Entity","int"],
   "skiResort.setAreaUseDefault": ["Entity","int"],
   "skiResort.setDrawRun": ["string","int"],

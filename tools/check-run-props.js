@@ -181,12 +181,12 @@ need(!/Names\.RunCatTrack/.test(injection), "R7 SkiSnowInjectionSystem.cs names 
 // One estimate rule for runs and cat tracks. The table's unmeasured run and GetRunSnow's estimate (every cat track) both
 // call RunSnowRules.EstimatedRunShare with this pass's gun season. The injection has no other estimate.
 const estimates = injection.split("RunSnowRules.EstimatedRunShare(").slice(1).map((p) => p.slice(0, p.indexOf(";")));
-need(estimates.length === 2 && estimates.every((e) => e.includes("m_GunSeasonKnown && m_PassGunSeason")),
-     `R7 SkiSnowInjectionSystem.cs: ${estimates.length} RunSnowRules.EstimatedRunShare call(s), expected 2, each with m_GunSeasonKnown && m_PassGunSeason (one estimate rule for runs and cat tracks; no guns credited before the season is known)`);
+need(estimates.length === 2 && estimates.every((e) => e.includes("m_GunSeasonKnown && GunSeasonOf(")),
+     `R7 SkiSnowInjectionSystem.cs: ${estimates.length} RunSnowRules.EstimatedRunShare call(s), expected 2, each with m_GunSeasonKnown && GunSeasonOf(run) (one estimate rule for runs and cat tracks; no guns credited before the season is known)`);
 const stepTrack = body(injection, "private float StepTrack(") || "";
 // One pack step for runs and tracks.
 need(injection.split("RunSnowRules.StepTrackPack(").length === 2 && stepTrack.includes("RunSnowRules.StepTrackPack(ref made, RunSnowRules.PackParams.For(freezing, margin),") &&
-     stepTrack.includes("bool inSeason = m_GunSeasonKnown && m_PassGunSeason;") &&
+     stepTrack.includes("bool inSeason = m_GunSeasonKnown && GunSeasonOf(input.Run);") &&
      stepTrack.includes("RunSnowRules.GunsMakeSnow(RunKind.CatTrack, inSeason, input.GunsOn)") &&
      stepTrack.includes("RunSnowRules.GunsMakeSnow(RunKind.CatTrack, inSeason, true)"),
      "R7 SkiSnowInjectionSystem.cs: a cat track's made snow must come from one RunSnowRules.StepTrackPack call in StepTrack, with the live pack parameters, the known season, its switch for the guns and switch on for the reach (T222)");
