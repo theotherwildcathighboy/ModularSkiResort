@@ -90,6 +90,22 @@ consts. ServeRadiusM and TopMarginM alias SkiCatalog.FixedGrip, as compile-time 
 The file has no state. Assign is allocation-free after its lists grow. RunLinks holds the graph and AssignLinked's scratch (one instance
 per caller).
 
+## Two ski areas
+The served rule does not look at areas: a lift serves every trail in its reach. But a lift is held when its own area has no open trail.
+- `ServesElsewhere` says what a lift serves of the other areas: nothing, a trail not known yet, an open one, or an open lit one.
+  `LiftClosedRule.ClosedWith` lets a lift with an open one run. `LiftClosedRule.NightOf` gives a lift with a lit one that night session.
+- Not known: the other area is held for its ratings after a load. The lift then has no season state yet. It does not read closed.
+- `FollowNewSign` lists the trails that a new Welcome Sign takes with its lifts. They are served by those lifts and by no other lift of the city.
+  So a trail that both areas reach stays.
+- Links never cross areas. A side trail can hang on a new lift only through a long trail that stays, because an old lift reaches its lower half.
+  So `FollowNewSign` solves the split hill on a copy (`RunLinks.WithAreas`). It drops every moved trail without a lift, until none drops.
+  If a trail that stayed lost its lift, the moved trails the fewest links away stay too. Then it looks again. So no trail loses its service.
+- `AreasWithoutSign` makes the same check when a sign goes. There a dropped trail would be deleted. So the linked trails go to one sign instead,
+  the one with the most trails that a lift reaches directly. The trails of one converted network also go together, each one judged by its own top.
+- `NotJudged`: a trail has no outline yet, or it has no lift and can hang on such a trail. That is not "no lift".
+- `SkiResortAttractivenessSystem.TwoAreas.cs` runs it once, at the first recompute that knows the placed sign. `TrailSystem.MoveToSign` writes the new sign.
+  The list of placed signs is memory only, so a load moves nothing.
+
 ## Near AssignLinked
 The served rule with downhill run-to-run links. The attraction path and the stats path both call it, so the two cannot disagree.
 - `AssignLinked` runs `Assign` first. servingLift / servingDistanceM / servedCount keep their meaning (the DIRECT test of each run's top

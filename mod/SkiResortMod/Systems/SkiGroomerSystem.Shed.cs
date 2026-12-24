@@ -262,7 +262,7 @@ namespace SkiResortMod.Systems
                 {
                     // the sweep skis down first
                     double held = timeS - n.AnchorS;
-                    if (!n.FromLoad && m_Dark.SweepOutNow && n.HeldS + held < SweepHoldS)
+                    if (!n.FromLoad && m_Dark.SweepOutAt(n.Gate) && n.HeldS + held < SweepHoldS)
                     {
                         n.HeldS += held;
                         n.AnchorS = timeS;

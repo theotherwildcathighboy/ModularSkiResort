@@ -19,7 +19,9 @@ order) in three cases:
 - 25 %: the lift is complete and has had no power past the debounce (NoPower, `LiftClosedRule.NoPowerHeld`): it cannot run. A blip shorter
   than the debounce keeps the full rate.
 
-A lift that runs while its area has no counted run bills in full. That is the summer tram. A Loop lift also bills in full until
+A lift that runs while its area has no counted run bills in full. That is the summer tram, and a lift that serves an open trail of another area
+(`LiftClosedRule.ClosedWith`). A lift that serves a lit open trail of another area closes at 22:00 (`LiftCharge.NightElsewhere`). The hub, the junction signs,
+the riders and the station lights read the same flag. A Loop lift also bills in full until
 the published closed state follows the run count (`LiftClosedRule.Step`, at most one game hour). The night hold (`LiftHoursRules.OutOfHours` and `Rests`) is no billing input. Within a season day, a lift held for
 the night bills in full.
 

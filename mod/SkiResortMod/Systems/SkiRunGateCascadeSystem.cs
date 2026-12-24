@@ -1,5 +1,5 @@
-// When a sign is deleted, our own code deletes its bound runs: run areas and trails. Runs carry no Owner and the sign has no SubArea
-// buffer, so vanilla's delete cascades ignore the relation. The link is SkiRunBinding.m_Gate and this system walks it.
+// When a sign is deleted, its runs (run areas and trails) whose lifts join another sign move there with them. Our own code deletes the
+// rest. Runs carry no Owner and the sign has no SubArea buffer, so vanilla's delete cascades ignore the relation: SkiRunBinding.m_Gate is the link.
 // The system runs at Modification2, anchored BEFORE SkiGladeCleanupSystem so the glade cleanup sees the deleted runs the same frame (Mod.cs).
 // Only Deleted triggers it, not Destroyed: a disaster keeps the sign, so its runs stay bound.
 // An exception must not switch the cascade off (degraded mode stays "runs go with their sign"). The ownership sweep reports runs
@@ -31,6 +31,7 @@ namespace SkiResortMod.Systems
 
         private SkiRunOwnershipSystem m_Ownership;
         private TrailSystem m_Trails;
+        private SkiResortAttractivenessSystem m_Attractiveness;
         private PrefabSystem m_PrefabSystem;
 
         private EntityQuery m_DeletedGates;
@@ -38,6 +39,8 @@ namespace SkiResortMod.Systems
 
         // Scratch, reused every use
         private readonly HashSet<Entity> m_DeletedSigns = new HashSet<Entity>();
+        private readonly List<Entity> m_RunsAtStake = new List<Entity>();
+        private readonly Dictionary<Entity, List<Entity>> m_Staying = new Dictionary<Entity, List<Entity>>();   // sign left -> the runs it takes
 
         // Per-load state, reset at OnGameLoadingComplete
         private bool m_Armed;
@@ -49,6 +52,7 @@ namespace SkiResortMod.Systems
             base.OnCreate();
             m_Ownership = World.GetOrCreateSystemManaged<SkiRunOwnershipSystem>();
             m_Trails = World.GetOrCreateSystemManaged<TrailSystem>();
+            m_Attractiveness = World.GetOrCreateSystemManaged<SkiResortAttractivenessSystem>();
             m_PrefabSystem = World.GetOrCreateSystemManaged<PrefabSystem>();
 
             m_DeletedGates = GetEntityQuery(new EntityQueryDesc
@@ -103,7 +107,7 @@ namespace SkiResortMod.Systems
             WrapBulldozeConfirm();
             SkiLog.Armed("RunCascade", "RunCascade: ARMED — Modification2 before glade cleanup: a Deleted " +
                          "(non-Temp) Ski Area Welcome Sign deletes every run whose SkiRunBinding " +
-                         "points at it (plain Deleted, the vanilla owner-cascade shape, no refund), " +
+                         "points at it, but for the runs whose lifts join another sign and move there (plain Deleted, the vanilla owner-cascade shape, no refund), " +
                          "so its member trees go in the same frame and its border props at " +
                          "Modification4B; not on Destroyed (a disaster keeps the sign, D5); gated " +
                          "per frame on the ownership prefab sets (not on the sweep's state); idle " +
@@ -139,6 +143,7 @@ namespace SkiResortMod.Systems
                 if (m_DeletedSigns.Count == 0)
                     return;                      // some other building was deleted
 
+                MoveWithLifts();
                 Cascade();
             }
             catch (Exception e)
@@ -164,6 +169,42 @@ namespace SkiResortMod.Systems
                         m_DeletedSigns.Add(entities[i]);
                 }
             }
+        }
+
+        /// <summary>The runs bound to <paramref name="signs"/> that a player sees. A hidden old area (converted: its trails stand for it) is left
+        /// out: it goes with its trails.</summary>
+        private void CollectRunsAtStake(HashSet<Entity> signs)
+        {
+            m_RunsAtStake.Clear();
+            if (m_BoundRuns.IsEmptyIgnoreFilter)
+                return;
+            using (var entities = m_BoundRuns.ToEntityArray(Allocator.Temp))
+            using (var bindings = m_BoundRuns.ToComponentDataArray<SkiRunBinding>(Allocator.Temp))
+            {
+                int n = Math.Min(entities.Length, bindings.Length);
+                for (int i = 0; i < n; i++)
+                {
+                    if (signs.Contains(bindings[i].m_Gate) && !m_Trails.IsShadowedArea(entities[i]))
+                        m_RunsAtStake.Add(entities[i]);
+                }
+            }
+        }
+
+        /// <summary>Before the delete: the runs whose lifts join a remaining sign are bound to it, so the cascade no longer finds them. The lifts
+        /// need no write, they link live to the nearest sign. Nothing with Delete all: its runs carry Deleted and no sign is left.</summary>
+        private void MoveWithLifts()
+        {
+            CollectRunsAtStake(m_DeletedSigns);
+            m_Attractiveness.RunsThatStay(m_DeletedSigns, m_RunsAtStake, m_Staying);
+            foreach (KeyValuePair<Entity, List<Entity>> pair in m_Staying)
+            {
+                int moved = m_Trails.MoveToSign(pair.Value, pair.Key);
+                if (moved == 0)
+                    continue;
+                m_Attractiveness.NoteRunsMoved(pair.Key);
+                Mod.Log.Info($"RunCascade: {moved} run(s) of a deleted sign moved with their lifts to sign {Label(pair.Key)}");
+            }
+            m_Staying.Clear();
         }
 
         /// <summary>Collect the bound runs first, mutate after (structural changes invalidate chunks), then one line per sign.</summary>

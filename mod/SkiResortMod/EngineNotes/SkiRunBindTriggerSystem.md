@@ -98,6 +98,13 @@ the player renames a sign to "". The hub then writes a fresh "Ski area N" instea
 keep showing one name. Removing the name made the panel show the vanilla default while the hub showed a positional label, and that label could
 equal another sign's auto-name.
 
+The pick counts the shown names of all live signs. An unnamed sign shows the label of `FallbackOrdinals`, so that number is taken too.
+
+### The trails of a new sign's lifts
+
+A sign placed after the load guard also goes to `SkiResortAttractivenessSystem.NotePlacedSign`. At the next recompute the trails on the lifts it
+took move to it, once ([`LiftServedRule.md`](LiftServedRule.md), Two ski areas). A sign of the load is never noted.
+
 ### Load guard
 
 Whether loaded entities still carry Created on the first frames after a load is unverified. A sign Created within

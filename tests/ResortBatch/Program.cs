@@ -590,12 +590,12 @@ namespace ResortBatch
             var ordinals = new List<int>();
             names.Add("Ski area 2");
             names.Add(null);
-            SkiResortAggregate.FallbackOrdinals(names, fmt, taken, ordinals, 100);
+            SkiResortAggregate.FallbackOrdinals(names, null, fmt, taken, ordinals, 100);
             Check(ordinals.Count == 2 && ordinals[0] == 0 && ordinals[1] == 1, W, $"[named 2, unnamed] → [0, {Get(ordinals, 1)}] (want 0, 1)");
             names.Clear();
             names.Add(null);
             names.Add("Ski area 1");
-            SkiResortAggregate.FallbackOrdinals(names, fmt, taken, ordinals, 100);
+            SkiResortAggregate.FallbackOrdinals(names, null, fmt, taken, ordinals, 100);
             Check(ordinals[0] == 2 && ordinals[1] == 0, W, $"[unnamed, named 1] → [{Get(ordinals, 0)}, 0] (want 2, 0)");
             names.Clear();
             names.Add(null);
@@ -603,9 +603,31 @@ namespace ResortBatch
             names.Add(null);
             names.Add("");
             names.Add("Copper");
-            SkiResortAggregate.FallbackOrdinals(names, fmt, taken, ordinals, 100);
+            SkiResortAggregate.FallbackOrdinals(names, null, fmt, taken, ordinals, 100);
             Check(ordinals.Count == 5 && ordinals[0] == 1 && ordinals[1] == 0 && ordinals[2] == 3 && ordinals[3] == 4 && ordinals[4] == 0, W,
                 $"[_, 'Ski area 2', _, '', 'Copper'] → [{Get(ordinals, 0)}, {Get(ordinals, 1)}, {Get(ordinals, 2)}, {Get(ordinals, 3)}, {Get(ordinals, 4)}] (want 1, 0, 3, 4, 0)");
+            // Two areas without a name keep their labels when a load turns the entity order around, and a third sign takes the next number
+            names.Clear();
+            names.Add(null);
+            names.Add(null);
+            var xz = new List<float2> { new float2(900f, 0f), new float2(-400f, 0f) };
+            SkiResortAggregate.FallbackOrdinals(names, xz, fmt, taken, ordinals, 100);
+            Check(ordinals[0] == 2 && ordinals[1] == 1, W, $"unnamed east, west → [{Get(ordinals, 0)}, {Get(ordinals, 1)}] (want 2, 1)");
+            Check(SkiResortAggregate.SmallestFreeOrdinal(taken, fmt, 100) == 3, W, "a sign placed beside two unnamed areas → 'Ski area 3', their labels count as taken");
+            xz.Reverse();
+            SkiResortAggregate.FallbackOrdinals(names, xz, fmt, taken, ordinals, 100);
+            Check(ordinals[0] == 1 && ordinals[1] == 2, W, "the same two after a load in the other order: each keeps its label");
+            names.Insert(0, "Ski area 3");
+            xz.Insert(0, new float2(-2000f, 0f));
+            SkiResortAggregate.FallbackOrdinals(names, xz, fmt, taken, ordinals, 100);
+            Check(ordinals[0] == 0 && ordinals[1] == 1 && ordinals[2] == 2, W, "the third sign, west of both and first in the list: they keep 1 and 2");
+            names.Clear();
+            names.Add(null);
+            names.Add("Ski area 2");
+            names.Add(null);
+            names.Add("");
+            names.Add("Copper");
+            SkiResortAggregate.FallbackOrdinals(names, null, fmt, taken, ordinals, 100);
             // No label is ever shown twice: every unnamed label differs from every custom name and each other
             var shown = new HashSet<string>(StringComparer.Ordinal);
             bool unique = true;

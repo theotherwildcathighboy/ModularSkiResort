@@ -2288,6 +2288,16 @@ namespace ResortBatch
                   "the careful start ends after 20 ended ski days, or after two days with guests");
             Check(Rules.MostTooLong(80, 20) && !Rules.MostTooLong(79, 21) && Rules.MostTooLong(20, 0) && !Rules.MostTooLong(19, 0) && !Rules.MostTooLong(0, 0) && !Rules.MostTooLong(-5, -5), w,
                   "the way is too long for nearly all: four times as many as fit, of at least 20 decisions");
+            // Two areas: 200 town guests in time for the near one and too far from the other, 10 homes near the far one, 5 homes with no area in time
+            int far = 0, farAlone = 0, fit = 10;
+            for (int i = 0; i < 200; i++)
+                far += Rules.CountsTooLong(true, true) ? 1 : 0;
+            for (int i = 0; i < 5; i++)
+                far += Rules.CountsTooLong(true, false) ? 1 : 0;
+            for (int i = 0; i < 205; i++)
+                farAlone += Rules.CountsTooLong(true, false) ? 1 : 0;
+            Check(far == 5 && !Rules.MostTooLong(far, 4 * fit) && !Rules.MostTooLong(far, fit), w, $"the far area lost {far} guests, not the town that skis at the near one");
+            Check(farAlone == 205 && Rules.MostTooLong(farAlone, fit) && !Rules.CountsTooLong(false, false), w, "the same city with the far area alone: every one counts, the row shows");
             Check(Near(Rules.BestTripHours(2900.0, TC.Car), 2.9 * 1.3 / 8.0, 1e-12) && Near(Rules.BestTripHours(900.0, TC.Walk), 1.17, 1e-12), w, "best speed: car 8, walk 1 km an hour");
             Check(Rules.ManyTooLate(557, 555, 465) && !Rules.ManyTooLate(254, 113, 84), w, "a day with 50 percent arrived says it, one with 69 percent does not");
             Check(!Rules.ManyTooLate(600, 400, 400) && Rules.ManyTooLate(599, 401, 401), w, "60 percent is enough");

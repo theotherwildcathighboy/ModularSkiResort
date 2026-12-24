@@ -1,5 +1,5 @@
 // One snow groomer per bound cat track, driving back and forth along the track's centerline while the track is open, in the dark while
-// no area runs its lifts (GroomerRules.WorkNow). A prop, not a vehicle: no pathfinding or traffic; no effect on snow, rating or upkeep.
+// their area does not run its lifts (GroomerRules.WorkNow). A prop, not a vehicle: no pathfinding or traffic; no effect on snow, rating or upkeep.
 // The trip is a pure function of the render clock (GroomerRules); the path is the run's outline or a trail's spine (GroomerCenterline).
 // Poses are computed on the main thread; one Burst job on Dependency writes them (Transform + CullingInfo).
 // No search tree (not clickable, no bulldoze, no overlap) and never saved: the system respawns the machines from the catalog after a load.
@@ -44,6 +44,7 @@ namespace SkiResortMod.Systems
         private sealed class Track
         {
             public Entity Run;
+            public Entity Gate;          // its ski area's sign
             public string Name;
             public int Kind;
             public float BottomM, TopM;
@@ -161,8 +162,8 @@ namespace SkiResortMod.Systems
         private double m_NextLightS;
         private double m_NextSpawnRealS;
         private double m_NextDawnRealS;
-        private bool m_HaveWork;
-        private bool m_LastWork;
+        private readonly Dictionary<Entity, bool> m_WorkOf = new Dictionary<Entity, bool>();     // this pass: the area's work window
+        private readonly Dictionary<Entity, bool> m_LastWorkOf = new Dictionary<Entity, bool>(); // the last logged one
         private int m_WaveSpawned, m_WaveRemoved;   // staggered changes since the wave began, logged once when it ends
         private readonly List<GroomerCenterline.LiftPiece> m_LiftPieces = new List<GroomerCenterline.LiftPiece>();
         private uint m_LiftKey;
@@ -265,7 +266,7 @@ namespace SkiResortMod.Systems
             m_LightPasses = 0;
             m_NextSpawnRealS = 0.0;
             m_NextDawnRealS = 0.0;
-            m_HaveWork = false;
+            m_LastWorkOf.Clear();
             m_WaveSpawned = 0;
             m_WaveRemoved = 0;
             m_CostCount = 0;
@@ -495,6 +496,7 @@ namespace SkiResortMod.Systems
                     m_TrackByRun.Add(row.Entity, track);
                 }
                 track.Seen = true;
+                track.Gate = row.Gate;
                 track.Name = row.Name;
                 track.BottomM = row.NodeBottomM;
                 track.TopM = row.NodeTopM;
@@ -697,24 +699,45 @@ namespace SkiResortMod.Systems
 
         // ---- spawn and remove (the only structural changes, all before the job) -------------------------------------------------------
 
+        /// <summary>The work window of one area, once per pass: dark AND the area not in its lift hours (parked ParkLeadHours before the first
+        /// chair, out SweepLagHours after the last) AND none of its patrol sweep still out. One log line when it changes.</summary>
+        private bool WorkAt(Entity gate, bool ready)
+        {
+            if (m_WorkOf.TryGetValue(gate, out bool work))
+                return work;
+            work = ready && GroomerRules.WorkNow(m_Dark.DarkNow, m_Dark.LiftHoursNow(gate, GroomerRules.ParkLeadHours, GroomerRules.SweepLagHours),
+                                                 m_Dark.SweepOutAt(gate));
+            m_WorkOf[gate] = work;
+            bool had = m_LastWorkOf.TryGetValue(gate, out bool last);
+            if (ready && (!had || work != last))
+            {
+                if (had)
+                    Mod.Log.Info($"Groomers [work]: ski area {SkiLog.Ent(gate)}: {(work ? "dark, the lifts closed and the sweep done, machines come out" : "light, lift hours or a sweep out, machines go home")} " +
+                                 $"({m_Groomers} on the tracks; signal {(m_Dark.Known ? m_Dark.Source.ToString() : "failed, clock")})");
+                m_LastWorkOf[gate] = work;
+            }
+            return work;
+        }
+
+        /// <summary>A machine at work whose way is not made clear yet, null when there is none.</summary>
+        private Track ToClear()
+        {
+            for (int i = 0; i < m_Tracks.Count; i++)
+            {
+                Track t = m_Tracks[i];
+                if (t.Prop != Entity.Null && !t.Cleared && m_WorkOf.TryGetValue(t.Gate, out bool work) && work)
+                    return t;
+            }
+            return null;
+        }
+
         /// <summary>The work window. Removals that are not the window's (option, season, path) happen at once. A spawn and a dawn
         /// removal each wait SpawnGapS of real time since the last one, so the structural changes spread over frames. The spawn goes to the
         /// waiting track nearest the camera, the dawn removal to the farthest machine that may leave (DawnLeaveNow).</summary>
         private void Reconcile(double timeS)
         {
             bool ready = m_Dark.Ready;
-            // dark AND no area in its lift hours (parked ParkLeadHours before the first chair, out SweepLagHours after the last) AND no
-            // patrol sweep still out
-            bool work = ready && GroomerRules.WorkNow(m_Dark.DarkNow, m_Dark.LiftHoursNow(GroomerRules.ParkLeadHours, GroomerRules.SweepLagHours),
-                                                      m_Dark.SweepOutNow);
-            if (ready && (!m_HaveWork || work != m_LastWork))
-            {
-                if (m_HaveWork)
-                    Mod.Log.Info($"Groomers [work]: {(work ? "dark, the lifts closed and the sweep done, machines come out" : "light, lift hours or a sweep out, machines go home")} " +
-                                 $"({m_Groomers} on the tracks; signal {(m_Dark.Known ? m_Dark.Source.ToString() : "failed, clock")})");
-                m_HaveWork = true;
-                m_LastWork = work;
-            }
+            m_WorkOf.Clear();
             double realS = Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency;
             bool haveCamera = m_Camera != null && m_Camera.TryGetViewer(out _);
             float2 camera = haveCamera ? m_Camera.position.xz : float2.zero;
@@ -725,6 +748,7 @@ namespace SkiResortMod.Systems
             {
                 Track track = m_Tracks[i];
                 bool baseWanted = GroomerRules.Wanted(m_OptionOn, true, track.SeasonOpen, track.Path != null);
+                bool work = WorkAt(track.Gate, ready);
                 switch (GroomerRules.DecideWork(baseWanted, track.Prop != Entity.Null, ready, work, m_Groomers))
                 {
                     case GroomerWork.Remove:
@@ -768,7 +792,7 @@ namespace SkiResortMod.Systems
             if ((nearest != null || farthest != null) && m_WaveSpawned == 0 && m_WaveRemoved == 0)
                 m_WaveStartRealS = realS;
             // its way is made clear before it comes out; a machine that got a new path at work, too
-            Track clear = m_Clearing != null && m_Tracks.Contains(m_Clearing) ? m_Clearing : work ? m_Tracks.Find(t => t.Prop != Entity.Null && !t.Cleared) ?? nearest : null;
+            Track clear = m_Clearing != null && m_Tracks.Contains(m_Clearing) ? m_Clearing : ToClear() ?? nearest;
             if (clear != null)
                 ClearTrack(clear, timeS);
             if (nearest != null && nearest.Cleared && realS >= m_NextSpawnRealS && Spawn(nearest, timeS))

@@ -29,6 +29,7 @@ namespace ResortBatch
             Cap(check);
             Room(check);
             Limit(check);
+            TwoAreaSale(check);
             SaleWithReload(check);
             Carrier(check);
             OnePlace(check);
@@ -154,6 +155,55 @@ namespace ResortBatch
                     .OrderByDescending(p => (long)p * SkiPassRules.PassLimit(100000, SkiMoneyRules.PassFactor(p, ticket))).First();
                 check(Math.Abs(best - 6 * ticket) <= 20, "W-7 the best pass price of a full hill at ticket " + ticket, "got " + best);
             }
+        }
+
+        /// <summary>Two areas on one line, A at 2 km and B at 6 km of a home at 0 (and other homes): which one asks before the season.</summary>
+        private static void TwoAreaSale(Func<bool, string, string, bool> check)
+        {
+            const float A = 2000f, B = 6000f;
+            const int ReachKm = 7;
+            // Who asks a home at x: 1 = A, 2 = B, 3 = both, 0 = nobody
+            int Asks(float x, bool aSells, bool aSoldOut, bool bSells, bool bSoldOut, bool twoAreas = true)
+            {
+                SkiPassRules.OtherAreas ofA = SkiPassRules.OtherAreas.None, ofB = SkiPassRules.OtherAreas.None;
+                if (twoAreas)
+                    ofA.Add(Math.Abs(x - B), bSells && !bSoldOut, bSoldOut);
+                ofB.Add(Math.Abs(x - A), aSells && !aSoldOut, aSoldOut);
+                bool byA = aSells && Math.Abs(x - A) <= ReachKm * 1000f && ofA.AskedHere(Math.Abs(x - A), aSoldOut, ReachKm);
+                bool byB = twoAreas && bSells && Math.Abs(x - B) <= ReachKm * 1000f && ofB.AskedHere(Math.Abs(x - B), bSoldOut, ReachKm);
+                return (byA ? 1 : 0) | (byB ? 2 : 0);
+            }
+            // The pass B sells a home at x, both areas on the default plan: where it is good, 1 = A, 2 = B, 3 = both
+            int GoodAt(float x, bool aSoldOut, byte pool = SkiPassPlanRules.AreaFlagPool)
+            {
+                SkiPassRules.OtherAreas ofB = SkiPassRules.OtherAreas.None;
+                ofB.Add(Math.Abs(x - A), !aSoldOut, aSoldOut);
+                byte flags = ofB.PassFlags(pool, Math.Abs(x - B));
+                return (SkiPassPlanRules.PassValidAt(true, flags, false, true) ? 1 : 0) | (SkiPassPlanRules.PassValidAt(true, flags, true, true) ? 2 : 0);
+            }
+            check(Asks(0f, true, true, true, false) == 2 && GoodAt(0f, true) == 2, "TA-4 A is sold out: the pass B sells A's household is good at B only", "got " + GoodAt(0f, true));
+            check(Asks(4000f, true, true, true, false) == 2 && GoodAt(4000f, true) == 2, "TA-4 the same at a home halfway", "");
+            check(Asks(5000f, true, true, true, false) == 2 && GoodAt(5000f, true) == 3, "TA-4 B's own household: good at both, A sold out or not", "");
+            check(GoodAt(0f, false) == 3 && GoodAt(5000f, false) == 3, "TA-4 A has some left: good at both", "");
+            check(GoodAt(0f, false, 0) == 2 && GoodAt(5000f, true, 0) == 2, "TA-4 an area with its own plan sells passes for itself only", "");
+            check(SkiPassRules.OtherAreas.None.PassFlags(SkiPassPlanRules.AreaFlagPool, 6000f) == SkiPassPlanRules.AreaFlagPool, "TA-4 one area: its passes are as before", "");
+            string job = File.ReadAllText(Path.Combine("mod", "SkiResortMod", "Systems", "SkiLiftTicketSystem.Presale.cs"));
+            check(job.Contains("others.AskedHere(d, SoldOut != 0, Inputs.Knobs.ReachKm)") && job.Contains("Pool = others.PassFlags(Pool, d)") && job.Contains("others.NoStands(d)"),
+                  "TA-4 the sale job asks the same rule", "");
+            check(Asks(0f, true, false, true, false) == 1 && Asks(5000f, true, false, true, false) == 2 && Asks(4000f, true, false, true, false) == 3,
+                  "TA-4 both sell: the nearest asks, a tie stays in both", "");
+            check(Asks(0f, true, true, true, false) == 2, "TA-4 A is sold out: B asks its households", "");
+            check(Asks(0f, false, false, true, false) == 2, "TA-4 A does not sell now: B asks", "");
+            check(Asks(-3000f, true, true, true, false) == 1, "TA-4 A is sold out and B out of reach: A keeps the household on its list", "");
+            check(Asks(0f, true, true, true, true) == 1 && Asks(5000f, true, true, true, true) == 2, "TA-4 both sold out: each keeps its own", "");
+            check(Asks(0f, false, false, true, true) == 0, "TA-4 A does not sell now and B is sold out: nobody asks", "");
+            bool same = true;
+            for (float x = -6000f; x <= 10000f; x += 250f)
+                foreach (bool soldOut in new[] { false, true })
+                    same &= Asks(x, true, soldOut, false, false, false) == (Math.Abs(x - A) <= ReachKm * 1000f ? 1 : 0);
+            check(same, "TA-4 one area asks everybody in its reach, sold out or not", "");
+            check(SkiPassRules.NoStands(2000f, 6000f) && SkiPassRules.NoStands(2000f, 2000f) && SkiPassRules.NoStands(2000f, float.PositiveInfinity) &&
+                  !SkiPassRules.NoStands(6000f, 2000f), "TA-4 a no at the far area leaves the near one its question", "");
         }
 
         /// <summary>The hourly sale with the count taken from the standings every run: a load between two runs changes nothing, a dearer price

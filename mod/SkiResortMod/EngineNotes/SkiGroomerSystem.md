@@ -131,9 +131,9 @@ Seen in game with `SkiGroomerA`: the non-`Static` `Stopped` shape renders and fa
 ## Work window and lights
 
 - The dark signal alone is not enough: on a gloomy winter day it says dark from early afternoon, while the lifts run. So the window
-  is `GroomerRules.WorkNow`: dark AND no area in its lift hours
-  (`SkiDarkSignalSystem.LiftHoursNow` with `ParkLeadHours` 1 h before the opening and `SweepLagHours` 0.5 h after the closing).
-- No patrol sweep may be out (`SkiDarkSignalSystem.SweepOutNow`). A groomer never climbs behind a sweeping patroller.
+  is `GroomerRules.WorkNow`: dark AND the track's own area not in its lift hours.
+  Those hours come from `SkiDarkSignalSystem.LiftHoursNow(sign)`: `ParkLeadHours` 1 h before the opening to `SweepLagHours` 0.5 h after the closing.
+- No patrol sweep of that area may be out (`SkiDarkSignalSystem.SweepOutAt`). Night skiing at one area does not hold the machines of another. A sign placed in the evening counts as having a night run until its first pass (`DarkSignalRules.AreaSession`). A groomer never climbs behind a sweeping patroller.
 - After a load, the night run of an area is not known for about a game minute. Until then the area counts as having one. So no
   machine drives onto a lit trail that is still open.
 - The prefab's two `SkiGroomerFloodSource` rows were equal (an hourglass of light). `TrailLightLookSystem` writes
@@ -147,7 +147,7 @@ Seen in game with `SkiGroomerA`: the non-`Static` `Stopped` shape renders and fa
 A groomed trail drives its spine instead of an outline guess (`GroomerCenterline.FromSpine`). A groomed trail is a groomed piste on a
 grooming plan, or a cat track drawn as a trail. Its season is the trail snow model's: `SkiSnowInjectionSystem.GetRunSnow` reads `TrailSnowSystem` first.
 
-The machines work in the dark while no area runs its lifts (`GroomerRules.WorkNow`, from `SkiDarkSignalSystem`'s dark signal). They are
+The machines work in the dark while their area does not run its lifts (`GroomerRules.WorkNow`, from `SkiDarkSignalSystem`'s dark signal). They are
 parked `ParkLeadHours` before the first chair and come out `SweepLagHours` after the last one. They come in at most `SpawnGapS` apart,
 nearest to the camera first, and leave the same way. A machine on a short drive finishes it first. The ground comes from the terrain's CPU
 heights.

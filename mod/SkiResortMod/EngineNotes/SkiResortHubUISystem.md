@@ -143,6 +143,7 @@ each with one "Hub [select]" line:
    - a run that newly bound
    - a station newly placed
    - a lift that newly closed
+   - a lodge, school, patrol hut or bus depot newly placed (`NoticeBuildings`, not one whose area changed with a sign)
 
    The hub then switches to that area, through `HubRules.FollowCheck`'s guards:
    - only while the hub is open
@@ -150,14 +151,14 @@ each with one "Hub [select]" line:
    - not within `FollowQuietAfterUserS` (2 s) of the player's own switch (rules 2 and 3 stamp it)
    - at most one follow per `FollowMinIntervalS` (2 s)
 
-   Each pass has one candidate, the most deliberate act first (a lift closed, then a station placed, then a run bound). The follow
+   Each pass has one candidate, the most deliberate act first (a lift closed, then a station or a building placed, then a run bound). The follow
    writes one "Hub [follow]" line instead of the "Hub [select]" line. It bumps the `follow` binding (the UI's "Now showing ..."
    notice). It never moves the camera and never ends a lodge on the cursor. A suppressed follow writes nothing (the bind / lift
    notice of the pass names the event). The hub counts a suppressed follow per reason (DUMP `hub v3:`). The hub sees builds made
    while it was closed at its next open (one follow).
 
 Switching resort in the hub never selects anything in the world. Rules 1, 4, 5, 6 run only when `ResortsRevision` moved. Rule 7's
-candidates run only when `LiftsRevision` or `RunsRevision` moved (event-driven, never per frame). With no candidate, rule 7 is two
+candidates run only when `LiftsRevision`, `RunsRevision` or `TopLinksRevision` moved (event-driven, never per frame). With no candidate, rule 7 is two
 field writes.
 
 ## Bind notices

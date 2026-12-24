@@ -279,6 +279,7 @@ namespace SkiResortMod.Systems
         // reads its runs. Service and scoring keep the power-gated count (m_ServedCount)
         public float RideTimeS; public int RunsServed, CostMonth; public bool BilledReduced;
         public bool SeasonClosed;   // never saved, not on the wire: the area is closed for the season (no "Last ride")
+        public bool NightElsewhere;   // the same: SkiLiftChargeSystem.LiftCharge.NightElsewhere
         // the last minute of the day a day rider may board (SkiLiftDayRules.LastRideMinute), -1 = none shown (no
         // area, no ski days armed yet, an unfinished lift or no ride known)
         public int LastRideMin;
@@ -584,6 +585,7 @@ namespace SkiResortMod.Systems
         // Rebuild scratch (cleared, never shrunk).
         private readonly SkiResortIndex m_Index = new SkiResortIndex();
         private readonly List<Entity> m_SignEntities = new List<Entity>(4);       // index order
+        private readonly List<float2> m_SignXz = new List<float2>(4);             // aligned: where each stands (FallbackOrdinals)
         private readonly List<Entity> m_SignPrefabs = new List<Entity>(4);        // parallel
         private readonly List<Entity> m_LodgeEntities = new List<Entity>(4); // every live lodge building
         private readonly Dictionary<Entity, int> m_LodgeResort = new Dictionary<Entity, int>(); // lodge -> resort index
@@ -1861,12 +1863,14 @@ namespace SkiResortMod.Systems
         private void FillSignLists()
         {
             m_SignEntities.Clear();
+            m_SignXz.Clear();
             m_SignPrefabs.Clear();
             m_PrefabRefLookup.Update(this);   // read-only: a sign's PrefabRef is never job-written; EntityManager would wait for PrefabRef's writers
             for (int i = 0; i < m_Index.Count; i++)
             {
                 Entity sign = ToEntity(m_Index.SignAt(i));
                 m_SignEntities.Add(sign);
+                m_SignXz.Add(m_Index.PositionAt(i));
                 m_SignPrefabs.Add(m_PrefabRefLookup.TryGetComponent(sign, out PrefabRef pr) ? pr.m_Prefab : Entity.Null);
             }
         }
@@ -2713,12 +2717,13 @@ namespace SkiResortMod.Systems
                 // carriers agree. Read before Carries.
                 int costMonth = -1;
                 bool reduced = false;
-                bool closed = false, seasonClosed = false;
+                bool closed = false, seasonClosed = false, nightElsewhere = false;
                 if (m_LiftCharge.TryGetLift(id, topStation, out SkiLiftChargeSystem.LiftCharge lc))
                 {
                     costMonth = RoundToInt(lc.RatePerMonth);
                     reduced = lc.Billing != SkiMoneyRules.LiftBilling.Full;
                     closed = lc.Closed;
+                    nightElsewhere = lc.NightElsewhere;
                     seasonClosed = lc.SeasonClosed;   // its area is closed for the season (the summer tram included)
                 }
                 bool carries = LiftServedRule.Carries(complete, powered, closed);
@@ -2797,6 +2802,7 @@ namespace SkiResortMod.Systems
                     // closed now (the night, a hold) still serves the trails in its reach: "Trails it serves" read 0 on every closed lift.
                     RunsServed = HubRules.LiftRunsServedShown(seasonClosed && resort >= 0 && SummerOf(m_SignEntities[resort]), serveRow && k < m_InReachCount.Count ? m_InReachCount[k] : 0),
                     SeasonClosed = seasonClosed,
+                    NightElsewhere = nightElsewhere,
                     CostMonth = costMonth,
                     BilledReduced = reduced,
                     // The row's type, mixed flag, seats and speed.
@@ -2960,13 +2966,14 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>the lift row's "Last ride" minute, SkiLiftDayRules.LastRideMinute at its area's closing today
-        /// (the night run's 22:00 when it was open at the area's last ski-day pass, else sunset; sunset too for a lift with unlit trails only) and the ride the boarding rule reads
+        /// (the night run's 22:00 when it was open at the area's last ski-day pass or the lift serves one of another area, else sunset; sunset too for a lift with unlit trails only) and the ride the boarding rule reads
         /// (SkiRiderSystem, else the row's ride time). -1 without an area, before the area's first pass, for an unfinished lift or with no
         /// ride known.</summary>
         private int LastRideMinOf(in LiftStats l, Entity baseStation)
         {
             if (l.Sign == Entity.Null || !l.HasBase || l.State >= 3 || m_SkiDays == null || !m_SkiDays.TryNightRunOpen(l.Sign, out bool night))
                 return -1;
+            night |= l.NightElsewhere;
             // a lift closed for the season, held, or without power has no last ride today (no "Last ride 16:10" in July)
             if (l.SeasonClosed || l.Status != (int)HubLiftStatus.Running)
                 return -1;
@@ -3128,12 +3135,12 @@ namespace SkiResortMod.Systems
             int lodgeSpendSetting = SkiMoneyRules.ClampLodgeSpend(settings != null ? settings.LodgeSpendPerGuest
                                                                                      : SkiMoneyRules.LodgeSpendDefault);
 
-            // Names: custom names first. An unnamed sign's display-only label is the smallest "Ski area N" that no custom name and no earlier
-            // unnamed sign's label uses (SkiResortAggregate.FallbackOrdinals), never a duplicate.
+            // Names: custom names first. An unnamed sign's display-only label is the smallest "Ski area N" that no custom name and no unnamed
+            // sign further west uses (SkiResortAggregate.FallbackOrdinals), never a duplicate.
             m_SignCustomNames.Clear();
             for (int s = 0; s < resorts; s++)
                 m_SignCustomNames.Add(TryCustomName(m_SignEntities[s], out string cn) ? cn : null);
-            SkiResortAggregate.FallbackOrdinals(m_SignCustomNames, m_ResortDefaultFormat, m_NameScratch, m_SignFallbackN,
+            SkiResortAggregate.FallbackOrdinals(m_SignCustomNames, m_SignXz, m_ResortDefaultFormat, m_NameScratch, m_SignFallbackN,
                 ResortNameMaxN);
 
             for (int s = 0; s <= resorts; s++)
@@ -4660,7 +4667,7 @@ namespace SkiResortMod.Systems
                 h = MixS(h, r.Name);
                 h = Mix(h, (uint)r.State | (r.CustomName ? 1u << 8 : 0u) | (r.AlignKnown ? 1u << 9 : 0u) | (r.HasBase ? 1u << 10 : 0u) |
                            (r.HasTop ? 1u << 11 : 0u) | (r.Powered ? 1u << 12 : 0u) | (r.Counted ? 1u << 13 : 0u) |
-                           (r.BilledReduced ? 1u << 14 : 0u) | (r.SeasonClosed ? 1u << 15 : 0u));
+                           (r.BilledReduced ? 1u << 14 : 0u) | (r.SeasonClosed ? 1u << 15 : 0u) | (r.NightElsewhere ? 1u << 16 : 0u));
                 h = Mix(h, (uint)r.Sections);
                 h = Mix(h, (uint)r.Towers);
                 h = Mix(h, (uint)r.Chairs);

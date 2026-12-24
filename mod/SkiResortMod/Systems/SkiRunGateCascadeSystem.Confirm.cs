@@ -20,6 +20,7 @@ namespace SkiResortMod.Systems
     {
         public const string KeyConfirmOneRun = "SkiResort.SignDelete.CONFIRM_ONE";
         public const string KeyConfirmRuns = "SkiResort.SignDelete.CONFIRM_MANY";
+        public const string KeyConfirmSome = "SkiResort.SignDelete.CONFIRM_SOME";   // some of its runs move with their lifts to another sign
 
         private BulldozeToolSystem m_Bulldozer;
         private EntityQuery m_TempBuildings;
@@ -65,12 +66,12 @@ namespace SkiResortMod.Systems
 
         private void OnBulldozeConfirmRequested()
         {
-            int runs = 0;
+            int runs = 0, moving = 0;
             try
             {
                 // Disabled cascade: the runs stay as orphans, so "deletes" would be false
                 if (m_Armed && !m_Disabled)
-                    runs = RunsInBulldozerPreview();
+                    runs = RunsInBulldozerPreview(out moving);
             }
             catch (Exception e)
             {
@@ -84,8 +85,11 @@ namespace SkiResortMod.Systems
                 return;
             }
 
-            Mod.Log.Info($"SignConfirm: {m_SignsInPreview.Count} sign(s) in the bulldozer, {runs} bound run(s) at stake: own dialog");
-            LocalizedString message = runs == 1
+            Mod.Log.Info($"SignConfirm: {m_SignsInPreview.Count} sign(s) in the bulldozer, {runs} bound run(s) at stake, {moving} move with their lifts: own dialog");
+            LocalizedString message = moving > 0
+                ? LocalizedString.Id(KeyConfirmSome, ("COUNT", new LocalizedNumber<int>(runs, "integer")),
+                                     ("TOTAL", new LocalizedNumber<int>(runs + moving, "integer")))
+                : runs == 1
                 ? LocalizedString.Id(KeyConfirmOneRun)
                 : LocalizedString.Id(KeyConfirmRuns, ("COUNT", new LocalizedNumber<int>(runs, "integer")));
             // Same dialog shape and answer as ToolUISystem.cs:447-455, with vanilla's Warning title
@@ -100,10 +104,12 @@ namespace SkiResortMod.Systems
             m_Bulldozer.ConfirmAction(msg == 0);
         }
 
-        /// <summary>Runs bound to the signs the bulldozer's preview would delete: its Temp copies carry TempFlags.Delete and the sign itself
-        /// in m_Original (GenerateObjectsSystem.cs:989-1009), the flag ConfirmationNeeded reads (BulldozeToolSystem.cs:1594-1608).</summary>
-        private int RunsInBulldozerPreview()
+        /// <summary>Runs the cascade would delete with the signs in the bulldozer's preview, and those that move with their lifts to another sign
+        /// (<paramref name="moving"/>, the same question as MoveWithLifts). A converted trail counts once, without its hidden old area.
+        /// The preview: its Temp copies carry TempFlags.Delete and the sign itself in m_Original (GenerateObjectsSystem.cs:989-1009), the flag ConfirmationNeeded reads (BulldozeToolSystem.cs:1594-1608).</summary>
+        private int RunsInBulldozerPreview(out int moving)
         {
+            moving = 0;
             m_SignsInPreview.Clear();
             using (var temps = m_TempBuildings.ToComponentDataArray<Temp>(Allocator.Temp))
             using (var prefabRefs = m_TempBuildings.ToComponentDataArray<PrefabRef>(Allocator.Temp))
@@ -118,16 +124,12 @@ namespace SkiResortMod.Systems
             if (m_SignsInPreview.Count == 0)
                 return 0;
 
-            int runs = 0;
-            using (var bindings = m_BoundRuns.ToComponentDataArray<SkiRunBinding>(Allocator.Temp))
-            {
-                for (int i = 0; i < bindings.Length; i++)
-                {
-                    if (m_SignsInPreview.Contains(bindings[i].m_Gate))
-                        runs++;
-                }
-            }
-            return runs;
+            CollectRunsAtStake(m_SignsInPreview);
+            m_Attractiveness.RunsThatStay(m_SignsInPreview, m_RunsAtStake, m_Staying);
+            foreach (List<Entity> stay in m_Staying.Values)
+                moving += stay.Count;
+            m_Staying.Clear();
+            return m_RunsAtStake.Count - moving;
         }
     }
 }

@@ -327,7 +327,7 @@ namespace SkiResortMod.Systems
         private long m_OutingPeopleSeen, m_OutingPartiesSeen, m_OutingAtLodgeSeen;
         private bool m_LastPassKnown, m_CensusKnown;
         // AreasRead: a pass applied this load, or the snapshot holds no area; AreasReadCapFrames after the arm it is read regardless
-        private bool m_AreasRead;
+        private bool m_AreasRead, m_AreasReadCapped;   // capped: read without a pass (AreasReadCap)
         private uint m_ArmedFrame;
         private long m_PassesLoad, m_WalkPassesLoad, m_Rebuilds, m_SiteJobs;
         private int m_TrackedLast, m_OnTheWayLast, m_OnSiteLast;
@@ -458,12 +458,30 @@ namespace SkiResortMod.Systems
             {
                 AreaMemory mem = pair.Value;
                 bool unknown = seasons != null && !mem.NightKnown ? seasons.IsOpen(pair.Key) : nightWhenUnknown;
-                if (mem.HasPass && DarkSignalRules.LiftSession(DarkSignalRules.SessionNightRun(mem.NightKnown, mem.NightRunOpen, unknown),
-                                                               offSeason != null && offSeason.IsOffSeason(pair.Key), hour, leadHours, lagHours, dayClose))
+                if (InSession(pair.Key, mem, offSeason, hour, leadHours, lagHours, unknown, dayClose))
                     return true;
             }
             return false;
         }
+
+        /// <summary>AnyLiftSession for one area. A sign no pass has read yet (just placed) answers as before the areas are read; after the cap
+        /// without a pass (AreasReadCap) it is in no session.</summary>
+        internal bool LiftSessionOf(Entity sign, OffSeasonStaffSystem offSeason, double hour, double leadHours, double lagHours, bool nightWhenUnknown)
+        {
+            if (!IsArmed)
+                return false;
+            AreaMemory mem = null;
+            bool read = m_AreasRead && m_State.TryGetValue(sign, out mem) && mem.HasPass;
+            if (!read && m_AreasReadCapped)
+                return false;
+            return DarkSignalRules.AreaSession(read, read && mem.NightKnown, read && mem.NightRunOpen, read && offSeason != null && offSeason.IsOffSeason(sign),
+                                               nightWhenUnknown, hour, leadHours, lagHours, Daylight.DayClose);
+        }
+
+        private static bool InSession(Entity sign, AreaMemory mem, OffSeasonStaffSystem offSeason, double hour, double leadHours, double lagHours,
+                                      bool nightWhenUnknown, double dayClose) =>
+            mem.HasPass && DarkSignalRules.LiftSession(DarkSignalRules.SessionNightRun(mem.NightKnown, mem.NightRunOpen, nightWhenUnknown),
+                                                       offSeason != null && offSeason.IsOffSeason(sign), hour, leadHours, lagHours, dayClose);
 
         /// <summary>The areas are read this load: a pass applied (every area of the snapshot has one) or the snapshot holds no area. Before
         /// that AnyLiftSession reads DarkSignalRules.SessionBeforeAreasRead. True while not armed (no session at all).</summary>
@@ -474,7 +492,7 @@ namespace SkiResortMod.Systems
         {
             if (m_AreasRead || m_Simulation.frameIndex - m_ArmedFrame < Tuning.AreasReadCapFrames)
                 return;
-            m_AreasRead = true;
+            m_AreasRead = m_AreasReadCapped = true;
             Mod.Log.Warn(Invariant($"SkiDays: no pass applied {Tuning.AreasReadCapFrames} frames after the arm; the floods and the groomers ") +
                          "read the areas as they are now (none with a pass: no lift hours)");
         }
@@ -1180,7 +1198,7 @@ namespace SkiResortMod.Systems
             m_RingValid = false;
             m_PassFrame = m_LastPassFrame = m_CensusFrame = m_CensusAppliedFrame = 0;
             m_LastPassKnown = m_CensusKnown = false;
-            m_AreasRead = false;
+            m_AreasRead = m_AreasReadCapped = false;
             m_PassesLoad = m_WalkPassesLoad = m_Rebuilds = m_SiteJobs = 0;
             m_TrackedLast = m_OnTheWayLast = m_OnSiteLast = 0;
             m_LoadSent = m_LoadCars = m_LoadArrived = m_LoadGone = m_LoadRetargeted = m_LoadRetargetedAtOrigin = 0;
@@ -1539,6 +1557,7 @@ namespace SkiResortMod.Systems
                 if (!work)
                 {
                     m_AreasRead = true;   // no area: no session to wait for
+                    m_AreasReadCapped = false;
                     SetIdle();                      // 7. no ski area. Claims in flight still resolve (as orphans)
                     if (m_Claims.Length == 0)
                     {
@@ -1851,6 +1870,7 @@ namespace SkiResortMod.Systems
                              "until some finish (measure only; warned once per load)");
             }
             m_AreasRead = true;   // every area of the snapshot now has a pass
+            m_AreasReadCapped = false;
             if (changed)
                 Revision++;
         }

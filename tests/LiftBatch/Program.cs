@@ -304,6 +304,7 @@ namespace LiftBatch
                 Console.WriteLine("PATROL " + line);
             ResidentFactsTests.Run(Check);
             ServedLinkTests.Run(Check);
+            TwoAreaTests.Run(Check);
             LiftPlannerTests.Run(Check);
             foreach (string line in LiftPlannerTests.Report)
                 Console.WriteLine("PLAN  " + line);

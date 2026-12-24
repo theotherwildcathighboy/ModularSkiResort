@@ -254,6 +254,7 @@ namespace SkiResortMod.Systems
             public readonly Dictionary<Entity, int> SlotOfSign = new Dictionary<Entity, int>();
             public readonly Dictionary<Entity, RunScoreView> Runs = new Dictionary<Entity, RunScoreView>();
             public readonly Dictionary<LiftKey, LiftScoreView> Lifts = new Dictionary<LiftKey, LiftScoreView>();
+            public readonly Dictionary<LiftKey, ElsewhereRuns> Elsewhere = new Dictionary<LiftKey, ElsewhereRuns>();   // lifts that serve runs of another area
             public readonly Dictionary<Entity, int> WriteValues = new Dictionary<Entity, int>();   // lodge → value written every tick
             public readonly Dictionary<Entity, Entity> LodgeArea = new Dictionary<Entity, Entity>(); // written lodge → its sign
             public int LiveLodges, Chords, LiftCount;
@@ -264,6 +265,7 @@ namespace SkiResortMod.Systems
                 SlotOfSign.Clear();
                 Runs.Clear();
                 Lifts.Clear();
+                Elsewhere.Clear();
                 WriteValues.Clear();
                 LodgeArea.Clear();
                 LiveLodges = Chords = LiftCount = 0;
@@ -419,6 +421,7 @@ namespace SkiResortMod.Systems
         private Dictionary<EntityRef, SchoolLinkRules.Link> m_TopLinksNext = new Dictionary<EntityRef, SchoolLinkRules.Link>();
         private readonly Dictionary<EntityRef, byte> m_TopKindOf = new Dictionary<EntityRef, byte>();
         private readonly List<SchoolLinkRules.Change> m_TopLinkChanges = new List<SchoolLinkRules.Change>(4);
+        internal int TopLinksRevision { get; private set; }   // CopyTopLevelLinks changed: a building came, went or changed its sign (never reset)
         private int m_TopLinkLines;   // this load (DUMP)
         private float[] m_LodgeFactorValues = new float[16];
         private readonly List<LiftServedRule.Lift> m_AreaServeLifts = new List<LiftServedRule.Lift>(8);   // one area's lifts (SummitServed)
@@ -444,6 +447,7 @@ namespace SkiResortMod.Systems
         private readonly List<LiftServedRule.Lift> m_FullLifts = new List<LiftServedRule.Lift>(16);  // m_ServeLifts, every one powered
         private readonly List<LiftServedRule.Lift> m_AreaFullLifts = new List<LiftServedRule.Lift>(8);
         private readonly List<RunRef> m_RunRefs = new List<RunRef>(32);
+        private readonly List<ElsewhereRuns> m_RunsElsewhere = new List<ElsewhereRuns>(32);   // per run ref: what it is to another area's lift (FindRunsElsewhere)
         private readonly List<bool> m_TrackRuns = new List<bool>(32);  // per run ref, RunKindRules.IsCatTrackLink (the cat track mask)
         // LodgeSupplyRule state:
         // - the road-optional lodges (the switch's watch list),
@@ -1060,6 +1064,8 @@ namespace SkiResortMod.Systems
             m_LodgeSetRevision++;  // the lists were emptied (consumers re-copy)
             m_EfficiencyLinesSkipped = 0;
             m_AreaStates.Clear();
+            m_PlacedSigns.Clear();
+            m_RunsComing.Clear();
             m_HeldValues.Clear();
             m_LastRatings.Clear();
             m_RunAliases.Clear();
@@ -1514,6 +1520,7 @@ namespace SkiResortMod.Systems
 
             // 5. Score each area, holds, write lists, views, area logs.
             ScoreAreas(next, k, backcountry, gating, reason);
+            FindRunsElsewhere(next, censusArmed);
 
             // 6. Orphan lodges (listed by no live sign) carry no provider.
             foreach (Entity lodge in m_LiveLodges)
@@ -1541,6 +1548,8 @@ namespace SkiResortMod.Systems
             m_StateHash = stateHash;
             m_WhatIfCensusArmed = censusArmed;
             m_WhatIfReady = true;   // m_RunRefs / m_RunTops / m_ServeLifts now describe m_Cur
+            if (m_PlacedSigns.Count > 0 && censusArmed)
+                MoveRunsToPlacedSigns();
 
             // 8. Cost. The first recompute of a load pays one-off costs (Mono JIT of this call tree on the
             // session's first load, the first sync on the park query after the load, the first-call log lines
@@ -2073,6 +2082,8 @@ namespace SkiResortMod.Systems
             if (next == null)
                 return;
             SchoolLinkRules.Diff(m_TopLinks, m_TopLinksNext, m_TopLinkChanges);
+            if (m_TopLinkChanges.Count > 0)
+                TopLinksRevision++;
             for (int i = 0; i < m_TopLinkChanges.Count; i++)
                 LogTopLink(m_TopLinkChanges[i]);
             Dictionary<EntityRef, SchoolLinkRules.Link> swap = m_TopLinks;
@@ -3275,7 +3286,7 @@ namespace SkiResortMod.Systems
         private static bool SnapshotChanged(Snapshot cur, Snapshot next)
         {
             if (cur.SlotCount != next.SlotCount || cur.Runs.Count != next.Runs.Count || cur.Lifts.Count != next.Lifts.Count ||
-                cur.WriteValues.Count != next.WriteValues.Count)
+                cur.WriteValues.Count != next.WriteValues.Count || !SameElsewhere(cur, next))
                 return true;
             for (int s = 0; s < next.SlotCount; s++)
             {

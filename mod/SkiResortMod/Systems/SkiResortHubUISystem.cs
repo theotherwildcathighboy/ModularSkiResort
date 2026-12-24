@@ -766,6 +766,10 @@ namespace SkiResortMod.Systems
         private FollowCandidate m_FollowCandidate;
         private bool m_StationBaselineSet;
         private HashSet<Entity> m_StationsKnown = new HashSet<Entity>(), m_StationsScratch = new HashSet<Entity>();
+        // The same for the lodges, schools, patrol huts and bus depots.
+        private bool m_BuildingBaselineSet;
+        private int m_NoticedLinksRevision;
+        private HashSet<Entity> m_BuildingsKnown = new HashSet<Entity>(), m_BuildingsScratch = new HashSet<Entity>();
 
         // uiLayout.
         private string m_LastLayout;
@@ -1123,6 +1127,8 @@ namespace SkiResortMod.Systems
                 m_FollowCandidate = default;
                 m_StationBaselineSet = false;
                 m_StationsKnown.Clear();
+                m_BuildingBaselineSet = false;
+                m_BuildingsKnown.Clear();
                 m_LastLayout = null;
                 m_LayoutLines = 0;
                 m_LayoutCapLogged = false;
@@ -2119,7 +2125,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>Rules 1, 4, 5, 6, the bind notices and rule 7 run only when the stats rows changed
         /// (event-driven: three int compares and rule 7's two field writes per frame otherwise). The method collects rule 7's
-        /// candidates in this order (a lift closed, a station placed, a run bound, and the first found wins) and applies them last.
+        /// candidates in this order (a lift closed, a station placed, a building placed, a run bound, and the first found wins) and applies them last.
         /// So a follow can never undo a rule-1/4/5/6 switch of the
         /// same pass.</summary>
         private void ReconcileSelection()
@@ -2136,6 +2142,12 @@ namespace SkiResortMod.Systems
                 m_NoticedLiftsRevision = liftsRevision;
                 NoticeLiftCloses();
                 NoticeStations();
+            }
+            int linksRevision = m_Attractiveness.TopLinksRevision;
+            if ((linksRevision != m_NoticedLinksRevision || !m_BuildingBaselineSet) && m_Attractiveness.ParkLodgesReady)
+            {
+                m_NoticedLinksRevision = linksRevision;
+                NoticeBuildings();
             }
             int runsRevision = m_Stats.RunsRevision;
             if (runsRevision != m_NoticedRunsRevision)
@@ -2377,6 +2389,26 @@ namespace SkiResortMod.Systems
                 return;
             if (sign != Entity.Null && sign != m_SelectedResort && m_Ownership.IsLiveGate(sign))
                 OfferFollow(sign, $"station {SkiLog.Ent(station)} placed in it");
+        }
+
+        /// <summary>Rule 7 for a lodge, school, patrol hut or bus depot placed in another area than the shown one (the score's links). A building
+        /// that only changed its area, because a sign came or went, is no candidate. The first call of a load is the baseline.</summary>
+        private void NoticeBuildings()
+        {
+            bool baseline = !m_BuildingBaselineSet;
+            m_BuildingBaselineSet = true;
+            m_BuildingsScratch.Clear();
+            m_Attractiveness.CopyTopLevelLinks(m_SchoolScratch, m_SchoolSignScratch);
+            for (int i = 0; i < m_SchoolScratch.Count; i++)
+            {
+                Entity building = m_SchoolScratch[i], sign = m_SchoolSignScratch[i];
+                m_BuildingsScratch.Add(building);
+                if (!baseline && sign != Entity.Null && sign != m_SelectedResort && !m_BuildingsKnown.Contains(building) && m_Ownership.IsLiveGate(sign))
+                    OfferFollow(sign, $"building {SkiLog.Ent(building)} placed in it");
+            }
+            HashSet<Entity> swap = m_BuildingsKnown;
+            m_BuildingsKnown = m_BuildingsScratch;
+            m_BuildingsScratch = swap;
         }
 
         /// <summary>LiftStats.State 0 Running or 1 Static: the census row is Complete (SkiResortStatsSystem

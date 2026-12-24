@@ -859,13 +859,19 @@ namespace SkiResortMod.Systems
 
         // ------------------------------------------------------------------------------------------------------------ signs
 
+        private static bool TryMiddle(TrailShape shape, out float2 mid)
+        {
+            mid = default;
+            if (shape == null || shape.Count < 2)
+                return false;
+            float[] arc = TrailRules.Arc(shape.Pos);
+            mid = TrailRules.PointAt(shape.Pos, arc, arc[arc.Length - 1] * 0.5f);
+            return true;
+        }
+
         private Entity NearestGate(TrailShape shape)
         {
-            if (shape == null || shape.Count < 2)
-                return Entity.Null;
-            float[] arc = TrailRules.Arc(shape.Pos);
-            float2 mid = TrailRules.PointAt(shape.Pos, arc, arc[arc.Length - 1] * 0.5f);
-            return m_Ownership.TryNearestGateEntity(mid, out Entity gate, out float d) && d <= SkiRunOwnershipSystem.TetherMeters ? gate : Entity.Null;
+            return TryMiddle(shape, out float2 mid) && m_Ownership.TryNearestGateEntity(mid, out Entity gate, out float d) && d <= SkiRunOwnershipSystem.TetherMeters ? gate : Entity.Null;
         }
 
         private void SweepGates()

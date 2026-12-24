@@ -2,7 +2,7 @@
 // the sale window of the residents' season pass (an opening price, a price step, a sales end, and each household's own buy hour).
 // Consumers: SkiLiftTicketSystem (the ticket job and the hourly sale, Burst), SkiDaySystem (the send: a party on a destination pass gets P = 1),
 // the hub (SkiResortHubUISystem; hubRules.ts mirrors these numbers, gate HubRulesTests). Tests: tests/ResortBatch PassRulesTests.
-// Pure file: `using Unity.Mathematics;` and SkiMoneyRules only. Every method is static, allocation-free and Burst-callable. No state is saved
+// Pure file: `using Unity.Mathematics;`, SkiMoneyRules and SkiDayRules only. Every method is static, allocation-free and Burst-callable. No state is saved
 // for any of it: the destination roll and the buy hour are hashes of (household, season), so a load gives the same answers.
 
 using Unity.Mathematics;
@@ -83,6 +83,48 @@ namespace SkiResortMod.Systems
 
         /// <summary>How many more can be sold: limit − held, never below 0. No limit (-1): int.MaxValue.</summary>
         public static int PassesLeft(int limit, int held) => limit < 0 ? int.MaxValue : math.max(0, limit - math.max(0, held));
+
+        // ---- Which area asks a household before the season (SaleJob) ----
+
+        /// <summary>The nearest area that sells asks: this one, <paramref name="ownM"/> away, unless another selling area is nearer
+        /// (<paramref name="sellingM"/>, a tie stays in both). An area that is sold out leaves its households to the next selling area in
+        /// reach and keeps those that have none; it takes none from a nearer area (<paramref name="otherM"/>, selling or not). With one area the
+        /// other distances are infinite: every household in reach is its own.</summary>
+        public static bool AskedHere(float ownM, bool soldOutHere, float sellingM, bool sellingInReach, float otherM)
+            => soldOutHere ? !sellingInReach && !(otherM < ownM) : !(sellingM < ownM);
+
+        /// <summary>A "no" stands for the season only at the household's nearest area (<paramref name="otherM"/> = the nearest other one, selling or
+        /// not). One asked elsewhere, because its own area does not sell now, is still asked there later.</summary>
+        public static bool NoStands(float ownM, float otherM) => !(otherM < ownM);
+
+        /// <summary>The other ski areas as one household sees them, by the distance of their nearest lodge. SaleJob adds every lodge of another
+        /// area once; None = no other area.</summary>
+        public struct OtherAreas
+        {
+            public float NearestM, SellingM, SoldOutM;   // the nearest of all / that sells now and has some left / that is sold out
+
+            public static OtherAreas None =>
+                new OtherAreas { NearestM = float.PositiveInfinity, SellingM = float.PositiveInfinity, SoldOutM = float.PositiveInfinity };
+
+            public void Add(float toM, bool selling, bool soldOut)
+            {
+                NearestM = math.min(NearestM, toM);
+                if (selling)
+                    SellingM = math.min(SellingM, toM);
+                if (soldOut)
+                    SoldOutM = math.min(SoldOutM, toM);
+            }
+
+            /// <summary>AskedHere for this area, <paramref name="ownM"/> away.</summary>
+            public bool AskedHere(float ownM, bool soldOutHere, int reachKm) =>
+                SkiPassRules.AskedHere(ownM, soldOutHere, SellingM, SkiDayRules.WithinReach(SellingM, reachKm), NearestM);
+
+            public bool NoStands(float ownM) => SkiPassRules.NoStands(ownM, NearestM);
+
+            /// <summary>The pass this area sells the household (SkiSeasonPassArea.m_Flags): <paramref name="pool"/>, the area's own kind. A sold-out
+            /// area as near or nearer: 0, good only here. A pool pass would be good there too, past that area's limit.</summary>
+            public byte PassFlags(byte pool, float ownM) => SoldOutM <= ownM ? (byte)0 : pool;
+        }
 
         // ---- Sale window (residents' season pass) ----
         // The dates for the map's own season. The player's season months move them (SkiPassSeasonRules.SaleOf).

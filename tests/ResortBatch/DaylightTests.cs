@@ -135,7 +135,7 @@ namespace ResortBatch
         private static readonly string[] s_Callers =
         {
             "TryClosingFrame", "CloseHourOf", "InClaimWindow", "AreaStateOf", "MorningTilt", "TiltScale", "TiltWindowEnd", "InLiftHours", "GroomTonight", "LiftSession",
-            "SessionBeforeAreasRead", "PullDeadline", "SnowcatWindow.StartOf", "SnowcatWindow.Evening",
+            "SessionBeforeAreasRead", "AreaSession", "PullDeadline", "SnowcatWindow.StartOf", "SnowcatWindow.Evening",
         };
 
         private static void Sources()

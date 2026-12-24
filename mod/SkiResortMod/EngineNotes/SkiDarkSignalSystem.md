@@ -65,12 +65,12 @@ Citations: decompile 1.6.4f1. The cited files are byte-identical in 1.6.2f1.
   assumptions hold from the first frame. A city with no ski area is read once the snapshot holds none. If a pass never applies, the areas count as read
   after 2,048 frames, with one WARN.
 - A patrol sweep still out (`SkiPatrolSweepSystem.AnyOut`, a patroller called or on the hill) keeps the floods wanted past the grace
-  (`DarkSignalRules.FloodsWanted`) and the groomers parked (`GroomerRules.WorkNow` with sweepOut). The sweep's hard end finishes it.
+  (`DarkSignalRules.FloodsWanted`). It keeps the groomers of its own area parked (`SweepOutAt`, `GroomerRules.WorkNow` with sweepOut). The sweep's hard end finishes it.
 - The session is polled every 64 frames. One `DarkSignal [floods]` line per start and end. `SkiNightLightSystem` re-stamps the run props on
   a flip of `LightsOn` or `FloodsOn`.
 - City-wide, not per trail: the effect is one shared prefab. A closed lit trail lights while another area's session runs. Accepted.
   Groomer lights and gun beacons keep the dark gate (groomers work at night).
-- The groomers read the same rule through `LiftHoursNow`, with their own lead and lag (`GroomerRules.ParkLeadHours` 1 h,
+- The groomers read the same rule per ski area through `LiftHoursNow(sign)`, with their own lead and lag (`GroomerRules.ParkLeadHours` 1 h,
   `SweepLagHours` 0.5 h). They park before the first chair and come out after the sweep.
 
 ## Registration

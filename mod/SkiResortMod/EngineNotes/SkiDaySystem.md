@@ -67,7 +67,7 @@ arrivals of about the last two days. The fit check refuses a trip that would end
 The hub row "Guests not arriving in time" (problem 38) comes from the same place. `TripDay` counts the ski days that ended since 05:00: arrived, failed, out of
 time. The next morning `SkiDayRules.ManyTooLate` judges them. Where hardly anybody can go, few set out and few fail. So `MostTooLong` looks at the decisions too:
 four times as many with a trip too long for the day as with one that fits. A trip that even the best speed cannot make does not count, so an evening
-says nothing. With fewer than 20 the counts run on to the next day. The car row's last 40 outcomes
+says nothing. A guest who can reach another ski area in time does not count either (`CountsTooLong`). With fewer than 20 the counts run on to the next day. The car row's last 40 outcomes
 would be the wrong source: the trips of a day run out of time together, at closing.
 
 The claims are memory only. So `FindBeforeLoadJob` runs once per load, on the first pass with a lodge. It lists the residents whose leisure trip

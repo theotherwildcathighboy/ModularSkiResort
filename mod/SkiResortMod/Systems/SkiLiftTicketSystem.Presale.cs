@@ -52,6 +52,9 @@ namespace SkiResortMod.Systems
         // Every area's target lodges (xz) with the area's sign, for the nearest-area pool; copied once per game hour (m_AllTargetsHour).
         private NativeList<float2> m_AllTargets;
         private NativeList<Entity> m_AllTargetSigns;
+        private NativeList<byte> m_AllSelling;   // aligned: 1 = the area sells passes this hour and has some left
+        private NativeList<byte> m_AllSoldOut;   // aligned: 1 = the area has none left (m_SoldOutSigns)
+        private readonly System.Collections.Generic.HashSet<Entity> m_SoldOutSigns = new System.Collections.Generic.HashSet<Entity>();
         private long m_AllTargetsHour = long.MinValue;
         private double m_AllTargetsMs;
         private readonly System.Collections.Generic.List<Entity> m_AllTargetScratchSigns = new System.Collections.Generic.List<Entity>(4);
@@ -120,6 +123,8 @@ namespace SkiResortMod.Systems
             m_SaleTargetLines = new NativeList<byte>(8, Allocator.Persistent);
             m_AllTargets = new NativeList<float2>(16, Allocator.Persistent);
             m_AllTargetSigns = new NativeList<Entity>(16, Allocator.Persistent);
+            m_AllSelling = new NativeList<byte>(16, Allocator.Persistent);
+            m_AllSoldOut = new NativeList<byte>(16, Allocator.Persistent);
             m_AllTargetScratch = new NativeList<float2>(8, Allocator.Persistent);
             m_SaleResult = new NativeArray<SaleResult>(1, Allocator.Persistent);
             JobChunkExtensions.EarlyJobInit<SaleJob>();
@@ -143,6 +148,8 @@ namespace SkiResortMod.Systems
             if (m_SaleTargetLines.IsCreated) m_SaleTargetLines.Dispose();
             if (m_AllTargets.IsCreated) m_AllTargets.Dispose();
             if (m_AllTargetSigns.IsCreated) m_AllTargetSigns.Dispose();
+            if (m_AllSelling.IsCreated) m_AllSelling.Dispose();
+            if (m_AllSoldOut.IsCreated) m_AllSoldOut.Dispose();
             if (m_AllTargetScratch.IsCreated) m_AllTargetScratch.Dispose();
             if (m_SaleResult.IsCreated) m_SaleResult.Dispose();
         }
@@ -158,6 +165,9 @@ namespace SkiResortMod.Systems
             m_SaleTargetLines.Clear();
             m_AllTargets.Clear();
             m_AllTargetSigns.Clear();
+            m_AllSelling.Clear();
+            m_AllSoldOut.Clear();
+            m_SoldOutSigns.Clear();
             m_AllTargetsHour = long.MinValue;
             m_SaleHourOf.Clear();
             m_SaleWindowPos = -1.0;
@@ -258,8 +268,9 @@ namespace SkiResortMod.Systems
                 m_PassHeld[sign] = (h.Season, h.Held + sold, h.Room, h.By);
         }
 
-        /// <summary>Every live area's target lodges with their sign, once per game hour (TryCopyPresaleInputs, a sync point per area).
-        /// An area that is not ready is left out this hour (its households then fall to the areas that are).</summary>
+        /// <summary>Every live area's target lodges with their sign and whether the area sells passes now (AllSelling), once per game hour
+        /// (TryCopyPresaleInputs, a sync point per area). An area that is not ready is left out this hour (its households then fall to the
+        /// areas that are).</summary>
         private void CopyAllTargets(long hour)
         {
             if (m_AllTargetsHour == hour)
@@ -268,6 +279,9 @@ namespace SkiResortMod.Systems
             m_AllTargetsHour = hour;
             m_AllTargets.Clear();
             m_AllTargetSigns.Clear();
+            m_AllSelling.Clear();
+            m_AllSoldOut.Clear();
+            m_SoldOutSigns.Clear();
             m_AllTargetScratchSigns.Clear();
             foreach (var pair in m_WatchGate)
                 m_AllTargetScratchSigns.Add(pair.Key);
@@ -276,10 +290,16 @@ namespace SkiResortMod.Systems
                 Entity sign = m_AllTargetScratchSigns[i];
                 if (m_SkiDay.TryCopyPresaleInputs(sign, m_AllTargetScratch, out SkiDayPresaleInputs _) != PresaleCopy.Ready)
                     continue;
+                AreaPrice ap = AreaPriceOf(sign);
+                bool soldOut = PassesLeftAt(sign, ap) <= 0;
+                if (soldOut)
+                    m_SoldOutSigns.Add(sign);
                 for (int k = 0; k < m_AllTargetScratch.Length; k++)
                 {
                     m_AllTargets.Add(m_AllTargetScratch[k]);
                     m_AllTargetSigns.Add(sign);
+                    m_AllSelling.Add((byte)(ap.SalePrice > 0 && !soldOut ? 1 : 0));
+                    m_AllSoldOut.Add((byte)(soldOut ? 1 : 0));
                 }
             }
             m_AllTargetsMs = SkiFrameCost.Ms(t0);
@@ -328,6 +348,9 @@ namespace SkiResortMod.Systems
                 TargetLines = m_SaleTargetLines.AsArray(),
                 AllTargets = m_AllTargets.AsArray(),
                 AllTargetSigns = m_AllTargetSigns.AsArray(),
+                AllSelling = m_AllSelling.AsArray(),
+                AllSoldOut = m_AllSoldOut.AsArray(),
+                SoldOut = (byte)(m_SoldOutSigns.Contains(sign) ? 1 : 0),
                 Sign = sign,
                 Pool = m_SalePool,
                 Rows = rows.AsParallelWriter(),
@@ -596,6 +619,9 @@ namespace SkiResortMod.Systems
             [ReadOnly] public NativeArray<byte> TargetLines;         // aligned with Targets: 1 = a line stop near the lodge
             [ReadOnly] public NativeArray<float2> AllTargets;        // every ready area's targets ...
             [ReadOnly] public NativeArray<Entity> AllTargetSigns;    // ... and their sign (aligned)
+            [ReadOnly] public NativeArray<byte> AllSelling;          // aligned: 1 = that area sells passes now and has some left
+            [ReadOnly] public NativeArray<byte> AllSoldOut;          // aligned: 1 = that area had none left at the start of the hour
+            public byte SoldOut;                                     // the area of this run had none left at the start of the hour
             public Entity Sign;                                      // the area of this run
             public byte Pool;                                        // SkiPassPlanRules.AreaFlagPool when the area is on the default plan
             public NativeQueue<PassWrite>.ParallelWriter Rows;
@@ -646,14 +672,15 @@ namespace SkiResortMod.Systems
                     }
                     if (!SkiDayRules.WithinReach(d, Inputs.Knobs.ReachKm))
                         continue;   // not in this area's pool
-                    // In exactly one area's pool, the nearest one (a tie stays in both: the first run decides it).
-                    float other = float.PositiveInfinity;
+                    // In exactly one area's pool, the nearest one that sells (a tie stays in both: the first run decides it).
+                    SkiPassRules.OtherAreas others = SkiPassRules.OtherAreas.None;
                     for (int k = 0; k < AllTargets.Length; k++)
+                    {
                         if (AllTargetSigns[k] != Sign)
-                            other = math.min(other, SkiDayRules.DistanceXZ(origin, AllTargets[k]));
-                    if (other < d)
-                        continue;   // another area is nearer: its pool
-                    res.Pool++;
+                            others.Add(SkiDayRules.DistanceXZ(origin, AllTargets[k]), AllSelling[k] != 0, AllSoldOut[k] != 0);
+                    }
+                    if (!others.AskedHere(d, SoldOut != 0, Inputs.Knobs.ReachKm))
+                        continue;   // another area's pool
                     bool hasCar = OwnedVehicles.TryGetBuffer(hh, out DynamicBuffer<Game.Vehicles.OwnedVehicle> cars) && cars.Length > 0;
                     SkiDayRules.TravelClass cls = SkiDayRules.ClassOf(d, false, hasCar, hasCar);
                     double conf = SkiDayRules.SaleConfidence(cls, line, Inputs.ConfidenceWalk, Inputs.ConfidenceCar, Inputs.ConfidenceNoCar, Inputs.ConfidenceLine);
@@ -662,7 +689,6 @@ namespace SkiResortMod.Systems
                     // The household's budget counts here, in what it pays for the pass, and never again at the gate (a holder has P = 1)
                     double budget = SkiBudgetRules.Resident(households[i].m_Income, renters[i].m_Rent, members[i].Length, Budget);
                     double p = SkiMoneyRules.PresaleProbability(PassShare, chance, SkiBudgetRules.PassDemand(PassPrice, PassTicket, ValueLeft, Worth, budget));
-                    res.ChanceSum += p;
                     int money = 0;
                     bool hasBuffer = HouseholdResources.TryGetBuffer(hh, out DynamicBuffer<GameResources> buffer);
                     if (hasBuffer)
@@ -670,13 +696,17 @@ namespace SkiResortMod.Systems
                     SkiMoneyRules.PassSaleResult sale = cityOk
                         ? SkiMoneyRules.PresaleDecision(hh.Index, SeasonKey, p, PassPrice, money)
                         : SkiMoneyRules.PassSaleResult.Declined;
+                    if ((sale != SkiMoneyRules.PassSaleResult.Bought || !hasBuffer) && !others.NoStands(d))
+                        continue;   // no answer kept, the household of a nearer area that does not sell now
+                    res.Pool++;
+                    res.ChanceSum += p;
                     if (sale == SkiMoneyRules.PassSaleResult.Bought && hasBuffer)
                     {
                         res.Offered++;
                         res.Bought++;
                         res.Income += PassPrice;
                         res.Booked += PassPrice;
-                        Rows.Enqueue(new PassWrite { Household = hh, SeasonKey = SeasonKey, PricePaid = PassPrice, Sign = Sign, Pool = Pool });
+                        Rows.Enqueue(new PassWrite { Household = hh, SeasonKey = SeasonKey, PricePaid = PassPrice, Sign = Sign, Pool = others.PassFlags(Pool, d) });
                     }
                     else
                     {
