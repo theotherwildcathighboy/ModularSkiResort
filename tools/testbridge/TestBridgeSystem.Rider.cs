@@ -16,7 +16,7 @@
 //   read   SkiRiderSystem.DevRead + orphaned EngagedInActivity + other cart riders + the heal's last line.
 //   follow  {radius (150)}: the drawn follow error of riders near the camera: rider InterpolatedTransform vs vehicle InterpolatedTransform
 //           x Relative (both from the last Rendering pass: this op runs at UIUpdate, before Rendering).
-//   vanish  {n (1)}: Deleted on the citizens of n riders (HouseholdAndCitizenRemoveSystem then deletes the seated creature, the game's path).
+//   vanish  {n (1)}: Deleted on the citizens of n riders, next frame (HouseholdAndCitizenRemoveSystem then deletes the creature, the game's path).
 //   leisure checks every custody rider's citizen: TravelPurpose Leisure and the creature's Target a building of ours (save / load assert).
 //   release releases every rider of ours through SkiRiderSystem.Release.
 //   hold    {on (true)}: SkiRiderSystem.DevHold: the loop with the most chair riders reads as held (no power or closed) in its PowerPass;
@@ -414,10 +414,11 @@ namespace SkiTestBridge
                 Entity z = em.GetComponentData<Game.Creatures.Resident>(r.creature).m_Citizen;
                 if (z == Entity.Null || !em.Exists(z) || em.HasComponent<Deleted>(z))
                     continue;
-                em.AddComponent<Deleted>(z);
+                if (!DeleteNextFrame(z))
+                    continue;
                 done.Add($"{EntityId(r.creature)} citizen {EntityId(z)} on {r.name}");
             }
-            Mod.Log.Info($"RiderOp vanish: {done.Count} citizens deleted at frame {m_Simulation.frameIndex}");
+            Mod.Log.Info($"RiderOp vanish: {done.Count} citizens queued for deletion at frame {m_Simulation.frameIndex}");
             return new JObject { ["deleted"] = done.Count, ["which"] = done };
         }
 
