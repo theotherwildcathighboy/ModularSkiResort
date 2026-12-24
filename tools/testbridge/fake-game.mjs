@@ -11,6 +11,63 @@ const FRAMES_PER_HOUR = 262144 / 24;
 // The ops of the real bridge, from its dispatch: a script that calls an op the bridge lacks fails here too.
 const REAL_OPS = new Set([...fs.readFileSync(new URL('./TestBridgeSystem.cs', import.meta.url), 'utf8').matchAll(/^\s*case "(\w+)":/gm)].map((x) => x[1]));
 
+/** Ground to build on, for __place and __net: a camera that looks down, a tool with a preview, and the test's own rule for what is allowed.
+ *  refuse(x, z, yaw) returns the game's words or null. The cursor's scale: `zoom` meters are half the screen height. */
+export class BuildWorld {
+    constructor(refuse = () => null) {
+        this.refuse = refuse; this.rows = []; this.clicks = []; this.seq = { done: true, results: [] };
+        this.cam = { x: 0, z: 0, zoom: 100 }; this.at = null; this.yaw = 0; this.tool = null; this.elevation = 0; this.net = []; this.next = 100;
+        this.known = ['Depot', 'Road']; this.panel = null; this.blind = false; this.noCanApply = false;
+    }
+    client(x, z) { const k = 1080 / this.cam.zoom; return [Math.round(1920 + (x - this.cam.x) * k), Math.round(1080 - (z - this.cam.z) * k)]; }
+    why() { return this.tool && this.at ? this.refuse(this.at[0], this.at[1], this.yaw) : null; }
+    tips() { return this.tool && this.at ? [this.tool, this.why() ?? 'Place'] : []; }
+    turned() { const h = this.yaw * Math.PI / 360; return { m_Position: { x: this.at[0], y: 0, z: this.at[1] }, m_Rotation: { value: { x: 0, y: Math.sin(h), z: 0, w: Math.cos(h) } } }; }
+    hover() {
+        const h = { mouseOverUI: this.panel !== null && this.at !== null && this.client(...this.at)[0] > this.panel, cursor: this.at ? this.client(...this.at) : [0, 0], prefab: this.tool, hit: this.at ? { position: [this.at[0], 0, this.at[1]] } : undefined };
+        return this.noCanApply ? h : { ...h, canApply: !this.why() };
+    }
+    step(s) {
+        if (s.op === 'camera') this.cam = { x: s.wx, z: s.wz, zoom: s.zoom };
+        else if (s.op === 'move' && s.wx !== undefined) {
+            const [x, y] = this.client(s.wx, s.wz);
+            if (x < 115 || x > 3725 || y < 65 || y > 2095) throw new Error('world point is off screen or in the edge-scroll band');
+            this.at = [s.wx, s.wz]; this.x = x;
+        } else if (s.op === 'move') { if (this.right) this.yaw = (this.yaw + (s.x - this.x) * 0.72 + 360) % 360; this.x = s.x; }
+        else if (s.op === 'down') this.right = true;
+        else if (s.op === 'up') this.right = false;
+        else if (s.op === 'hover') this.seq.results.push({ hover: this.hover() });
+        else if (s.op === 'click') {
+            if (this.hover().mouseOverUI) throw new Error('the UI is under the cursor at a world target');
+            this.clicks.push([...this.at, this.elevation]);
+            if (this.why() || this.blind) return;
+            if (this.tool === 'Road') { this.net.push(this.at); if (this.net.length > 1) this.rows.push({ entity: `${this.next++}:1`, prefab: this.tool, comp: 'Edge' }); }
+            else this.rows.push({ entity: `${this.next++}:1`, prefab: this.tool, comp: 'Transform', Transform: this.turned() });
+        } else if (s.op === 'key' && s.keys === 'esc') this.net = [];
+    }
+    op(q) {
+        if (q.op === 'seq') {
+            this.seq = { done: true, results: [] };
+            for (const s of q.steps) { try { this.step(s); } catch (e) { this.seq.error = e.message; break; } }
+            return { ok: true };
+        }
+        if (q.op === 'seqStatus') return { ...this.seq, ok: true };
+        if (q.op === 'pointer') return { ok: true, held: !!this.held };
+        if (q.op === 'hover') return { ...this.hover(), ok: true };
+        if (q.op === 'project') { const c = this.client(q.wx, q.wz); return { ok: true, client: c, inFront: true, safe: true }; }
+        if (q.op === 'tool') {
+            if (q.prefab && !this.known.includes(q.prefab)) return { ok: false, error: `no prefab '${q.prefab}'` };
+            this.tool = q.prefab ?? null; this.at = null; return { ok: true };
+        }
+        if (q.op === 'dump') {
+            if (!this.known.includes(q.prefab)) return { ok: false, error: `no prefab '${q.prefab}'` };
+            const rows = q.all.includes('Game.Tools.Temp') ? (this.at ? [{ entity: '1:1', prefab: this.tool, Transform: this.turned() }] : []) : this.rows.filter((r) => r.prefab === q.prefab && q.all[0].endsWith(r.comp));
+            return { ok: true, count: rows.length, rows };
+        }
+        return undefined;
+    }
+}
+
 export class FakeGame {
     /** hoursPerSecond: game hours per real second at speed 8. opMs: how long an op takes to answer (a frame or two in the game). */
     constructor(fx, { hoursPerSecond = 20, startHours, opMs = 16 } = {}) {
@@ -57,13 +114,14 @@ export class FakeGame {
             case 'perf':
                 if (q.action === 'mod') return this.hasMeter ? ok({ frames: this.meter.frames, modSumMs: this.meter.ms, modMaxMs: 5, frameSumMs: this.meter.all, worstFrameMs: 90, hitches: 0 }) : { ok: false, error: "unknown perf action 'mod'" };
                 return q.action === 'read' ? ok(fx.perf) : ok({ started: q.label });
-            default: return { ok: false, error: `unknown op '${q.op}'` };
+            default: return this.world?.op(q) ?? { ok: false, error: `unknown op '${q.op}'` };
         }
     }
     raise(log, message, stack = '') { this.errors.push({ serial: ++this.serial, time: '00:00:01.000', level: 'Error', log, message, stack }); }
 
     /** The hub's rows by month: closed with no snow in November, open in the winter, closed again in April. */
     value(name) {
+        if (name === 'tool.elevation' && this.world) return this.world.elevation;
         const fx = this.fx, m = this.month(), winter = m === 12 || m <= 3;
         const live = fx.resortLive.map((l, i) => (i ? l : { ...l, status: winter ? 3 : 1, runsOpen: winter ? 9 : 0, runsPartly: winter ? 2 : 0, runsClosed: winter ? 1 : 0, seasonHint: winter ? 1 : 4, jobsFilled: winter ? 40 : 17 }));
         switch (name) {
@@ -89,6 +147,7 @@ export class FakeGame {
                 game.triggers.push([n, ...a]);
                 const m = /^(.+)\.(subscribe|unsubscribe)$/.exec(n);
                 if (n === 'skiResort.selectResort') game.shown = a[0];
+                if (n === 'tool.elevationUp' || n === 'tool.elevationDown') game.world.elevation = Math.min(20, game.world.elevation + (n === 'tool.elevationUp' ? 5 : -5));
                 if (!m) return;
                 game.subs[m[1]] = (game.subs[m[1]] || 0) + (m[2] === 'subscribe' ? 1 : -1);
                 const push = () => { const v = game.value(m[1].replace(/^skiResort\./, '')); if (v !== undefined) for (const f of handlers[m[1] + '.update'] || []) f(v); };
@@ -102,7 +161,7 @@ export class FakeGame {
             return b;
         };
         const ctx = { engine, setTimeout, clearTimeout, console, innerWidth: 3840, innerHeight: 2160, MouseEvent: class { }, Event: class { }, HTMLInputElement: class { },
-            document: { body: {}, addEventListener() { }, elementFromPoint: () => null, querySelectorAll: () => (game.popup ? [button(game.popup)] : []) } };
+            document: { body: {}, addEventListener() { }, elementFromPoint: () => null, querySelectorAll: () => (game.popup ? [button(game.popup)] : (game.world?.tips() ?? []).map(button)) } };
         ctx.window = ctx;
         return vm.createContext(ctx);
     }

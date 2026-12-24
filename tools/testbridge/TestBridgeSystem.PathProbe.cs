@@ -129,19 +129,27 @@ namespace SkiTestBridge
                     p.m_MaxCost = v == 0 ? cap : ProbeFreeCost;
                     if (v == 2)
                         p.m_PathfindFlags |= PathfindFlags.IgnoreFlow;
-                    Entity request = EntityManager.CreateEntity();
-                    EntityManager.AddComponentData(request, new PathInformation { m_State = PathFlags.Pending });
-                    EntityManager.AddBuffer<PathElement>(request);
-                    prefabRefs.Update(this);   // a structural change invalidates the lookups
-                    geometry.Update(this);
-                    probe.Requests[v] = request;
                     SetupQueueTarget origin = new SetupQueueTarget { m_Type = SetupTargetType.CurrentLocation, m_Methods = PathMethod.Pedestrian, m_Entity = home, m_RandomCost = 30f };
                     SetupQueueTarget destination = new SetupQueueTarget { m_Type = SetupTargetType.CurrentLocation, m_Methods = PathMethod.Pedestrian, m_Entity = to, m_RandomCost = 30f };
-                    queue.Enqueue(new SetupQueueItem(request, p, origin, destination));
+                    probe.Requests[v] = PathRequest(queue, p, origin, destination);
+                    prefabRefs.Update(this);   // a structural change invalidates the lookups
+                    geometry.Update(this);
                 }
                 m_PathProbes.Add(probe);
             }
             return new JObject { ["residents"] = m_PathProbes.Count, ["requests"] = m_PathProbes.Count * s_ProbeVariants.Length, ["baseMaxCost"] = priorities.m_BaseMaxCost };
+        }
+
+        /// <summary>Asks the game's pathfinder. The answer comes some frames later in the PathInformation and the PathElement buffer of the returned
+        /// entity, which the caller destroys.</summary>
+        private Entity PathRequest(NativeQueue<SetupQueueItem> queue, PathfindParameters parameters, SetupQueueTarget origin, SetupQueueTarget destination)
+        {
+            Entity request = EntityManager.CreateEntity();
+            EntityManager.AddComponentData(request, new PathInformation { m_State = PathFlags.Pending });
+            EntityManager.AddBuffer<PathElement>(request);
+            EntityManager.AddComponent<LivePath>(request);   // the saver leaves these out (SerializerSystem.cs:200-212)
+            queue.Enqueue(new SetupQueueItem(request, parameters, origin, destination));
+            return request;
         }
 
         private JObject PathProbeStatus()

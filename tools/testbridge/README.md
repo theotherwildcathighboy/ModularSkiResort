@@ -43,9 +43,9 @@ node tools\testbridge\br.mjs js "@probe.js" --with planner-helpers.js --out repl
 | Call | Does |
 |---|---|
 | `now` | one line: date, speed, frame, temperature, money, focus, errors, bridge build |
-| `<op> key=value ...` | any op: `rider action=day`, `skier action=read`, `perf action=mod`, `time minutes=1440`, `sim speed=0` |
+| `<op> key=value ...` | any op: `transit`, `rider action=day`, `skier action=read`, `perf action=mod`, `time minutes=1440`, `sim speed=0` |
 | `read <group.name>` | one UI binding: `skiResort.lifts`, `.runs`, `.runLive`, `.resorts`, `.resortLive`, `.problems`, `.buildings`, `.city`, `.liftRiders` (the shown area only) |
-| `js <expression or @file>` | a page expression, promises awaited, up to `--timeout` seconds |
+| `js <script or @file>` | an expression or statements in the page (the last value comes back), promises awaited, up to `--timeout` seconds |
 | `popups`, `run <speed>`, `focus`, `errors since=<serial>`, `wait <s>`, `quit` | see above |
 
 - `--pick a.b,c.0.d,list.*.name` keeps those paths. A whole `status` is 1.2 KB, `resortLive` 7 KB: pick.
@@ -92,7 +92,8 @@ Older notes cite this README by section name. Each section kept its name:
 | [ref/ops.md](ref/ops.md) | Calling it: every op with its arguments and reply |
 | [ref/saves.md](ref/saves.md) | Save and load (unlock dialogs, without window focus, a save copied into Saves). Test saves. Save at an instant. Old-save load check |
 | [ref/filming.md](ref/filming.md) | Names in a photo. Filming: `campath`, `glide`, `ui`, `overlay`, `fps`, `terrain`, Move It, Fitting a building, `wind` |
-| [ref/building.md](ref/building.md) | Building a test city. Building a city from scratch. The Resort Planner Build / fee / Undo. Replay a field map |
+| [ref/building.md](ref/building.md) | Building a test city. Placing (`__place`, `__net`). Building a city from scratch. The Resort Planner Build / fee / Undo. Replay a field map |
+| [ref/playing.md](ref/playing.md) | How the game works, for testing: time, a citizen's day, leisure, tourists, car or transit, lines and depots, parking, services |
 | [ref/measuring.md](ref/measuring.md) | Soak of a saved city. Perf budget gate. Custody riders |
 | [ref/release.md](ref/release.md) | Editor import. Packaging the release .cok |
 

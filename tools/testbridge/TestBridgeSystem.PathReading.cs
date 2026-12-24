@@ -1,0 +1,173 @@
+// Reads a path that the game's pathfinder made (the PathElement buffer) for the ops "why" and "trip": meters by way, the lines it rides, the
+// waits at their stops, where the car is left, and the time. The driving time is the pathfinder's own (PathUtils.CalculateSpeed, decompile
+// 1.7.0f1): length by speed limit, less the traffic it has learned. The game's PathInformation.m_Duration holds only that: waits are part of
+// the cost, not of the time. So `Wait` adds what the pathfinder expects at a stop (PathUtils.GetTransportStopSpecification). Read only.
+
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Colossal.Entities;
+using Colossal.Mathematics;
+using Game.Buildings;
+using Game.Common;
+using Game.Pathfind;
+using Game.Prefabs;
+using Game.Routes;
+using Newtonsoft.Json.Linq;
+using Unity.Entities;
+using Unity.Mathematics;
+
+namespace SkiTestBridge
+{
+    public partial class TestBridgeSystem
+    {
+        private const float PathWalkSpeed = 5.555556f;    // PersonalCarAISystem.cs:751, the game's value for a person it does not know
+        private const float PathCarSpeed = 277.77777f;    // no limit of its own: the lane's limit counts
+
+        /// <summary>One path, or the rest of one. Seconds are simulation seconds (60 frames).</summary>
+        private sealed class PathReading
+        {
+            public int Elements;
+            public double WalkM, DriveM, RideM, Moving, Wait;
+            public float3? Parks;
+            public readonly List<string> Lines = new List<string>();
+
+            public double Meters => WalkM + DriveM + RideM;
+            public double Seconds => Moving + Wait;
+
+            /// <summary>The way of travel in plain words. A path does not tell a car from a taxi or a bicycle: all three use car lanes.</summary>
+            public string Way
+            {
+                get
+                {
+                    var parts = new List<string>();
+                    if (DriveM > 0.0)
+                        parts.Add("road vehicle");
+                    parts.AddRange(Lines);
+                    return parts.Count > 0 ? string.Join(" + ", parts) : WalkM > 0.0 ? "on foot" : "no path";
+                }
+            }
+
+            public JObject Row() => new JObject
+            {
+                ["way"] = Way, ["m"] = Math.Round(Meters), ["walkM"] = Math.Round(WalkM), ["driveM"] = Math.Round(DriveM), ["rideM"] = Math.Round(RideM),
+                ["movingS"] = Math.Round(Moving), ["waitS"] = Math.Round(Wait), ["s"] = Math.Round(Seconds), ["clockMin"] = Math.Round(Seconds * TransitClockMinutesPerSecond),
+                ["lines"] = new JArray(Lines), ["parksAt"] = Parks == null ? null : new JArray(Math.Round(Parks.Value.x), Math.Round(Parks.Value.z)),
+            };
+
+            public string Words() => $"{Way}, {PathMeters(Meters)} ({PathMeters(WalkM)} on foot), {Seconds * TransitClockMinutesPerSecond:0} min on the clock" +
+                (Wait > 0.0 ? $", {Wait * TransitClockMinutesPerSecond:0} of them at stops" : "");
+        }
+
+        private static string PathMeters(double m) => m < 1000.0 ? $"{m:0} m" : $"{m / 1000.0:0.0} km";
+
+        private PathReading ReadPath(Entity owner, float walkSpeed = PathWalkSpeed, float carSpeed = PathCarSpeed)
+        {
+            var path = new PathReading();
+            if (!EntityManager.TryGetBuffer(owner, true, out DynamicBuffer<PathElement> elements))
+                return path;
+            int from = EntityManager.TryGetComponent(owner, out PathOwner state) ? math.max(0, state.m_ElementIndex) : 0;   // before it: already done
+            for (int i = from; i < elements.Length; i++)
+            {
+                path.Elements++;
+                ReadPathElement(elements[i], path, walkSpeed, carSpeed);
+            }
+            return path;
+        }
+
+        private void ReadPathElement(PathElement element, PathReading path, float walkSpeed, float carSpeed)
+        {
+            Entity target = element.m_Target;
+            float part = math.abs(element.m_TargetDelta.y - element.m_TargetDelta.x);
+            if (EntityManager.HasComponent<Segment>(target))
+            {
+                if (EntityManager.TryGetComponent(target, out RouteInfo ride))
+                {
+                    path.RideM += ride.m_Distance * part;
+                    path.Moving += ride.m_Duration * part;
+                }
+                return;
+            }
+            if (EntityManager.HasComponent<Waypoint>(target))
+            {
+                if (element.m_TargetDelta.y > element.m_TargetDelta.x)   // forward = from the street into the vehicle, backward = out of it
+                    ReadPathStop(target, path);
+                return;
+            }
+            if (!EntityManager.TryGetComponent(target, out Game.Net.Curve curve))
+                return;
+            float m = curve.m_Length * part;
+            if (EntityManager.HasComponent<Game.Net.ParkingLane>(target) || EntityManager.HasComponent<Game.Net.GarageLane>(target))
+            {
+                path.Parks = MathUtils.Position(curve.m_Bezier, element.m_TargetDelta.y);
+            }
+            else if (EntityManager.HasComponent<Game.Net.PedestrianLane>(target))
+            {
+                path.WalkM += m;
+                path.Moving += m / math.max(0.1f, walkSpeed);
+            }
+            else if (EntityManager.TryGetComponent(target, out Game.Net.CarLane road))
+            {
+                float speed = math.min(carSpeed, road.m_SpeedLimit);
+                path.DriveM += m;
+                path.Moving += m / math.max(0.1f, speed - road.m_FlowOffset / 256f * speed);
+            }
+            else if (EntityManager.TryGetComponent(target, out Game.Net.ConnectionLane link) &&
+                     (link.m_Flags & (Game.Net.ConnectionLaneFlags.Inside | Game.Net.ConnectionLaneFlags.Area)) != 0)
+            {
+                // Ways over a lot. The other links have no length for the pathfinder (PathUtils.cs:1401-1409)
+                bool onFoot = (link.m_Flags & Game.Net.ConnectionLaneFlags.Pedestrian) != 0;
+                path.Moving += m / (onFoot ? math.min(walkSpeed, PathWalkSpeed) : 3f);
+                if (onFoot)
+                    path.WalkM += m;
+                else
+                    path.DriveM += m;
+            }
+        }
+
+        /// <summary>Getting in at a stop: the line, and the larger of half its interval and the mean wait measured there.</summary>
+        private void ReadPathStop(Entity waypoint, PathReading path)
+        {
+            if (!EntityManager.TryGetComponent(waypoint, out Owner owner) || !EntityManager.TryGetComponent(owner.m_Owner, out TransportLine line))
+                return;
+            float measured = EntityManager.TryGetComponent(waypoint, out WaitingPassengers waiting) ? waiting.m_AverageWaitingTime : 0f;
+            path.Wait += math.max(line.m_VehicleInterval * 0.5f, measured);
+            path.Lines.Add(TransitName(owner.m_Owner));
+        }
+
+        /// <summary>Where something is: its own place, else the building it rents (a company, a household) or belongs to.</summary>
+        private bool PlaceOf(Entity e, out float3 at)
+        {
+            at = default;
+            for (int i = 0; i < 4 && e != Entity.Null; i++)
+            {
+                if (EntityManager.TryGetComponent(e, out Game.Objects.Transform transform))
+                {
+                    at = transform.m_Position;
+                    return true;
+                }
+                if (EntityManager.TryGetComponent(e, out Position position))
+                {
+                    at = position.m_Position;
+                    return true;
+                }
+                e = EntityManager.TryGetComponent(e, out PropertyRenter renter) ? renter.m_Property : EntityManager.TryGetComponent(e, out Owner owner) ? owner.m_Owner : Entity.Null;
+            }
+            return false;
+        }
+
+        /// <summary>A place for a reply: name, x, z. Null for nothing.</summary>
+        private JObject PlaceRow(Entity e)
+        {
+            if (e == Entity.Null || !EntityManager.Exists(e))
+                return null;
+            var row = new JObject { ["name"] = MarketName(e) };
+            if (PlaceOf(e, out float3 at))
+            {
+                row["x"] = Math.Round(at.x);
+                row["z"] = Math.Round(at.z);
+            }
+            return row;
+        }
+    }
+}

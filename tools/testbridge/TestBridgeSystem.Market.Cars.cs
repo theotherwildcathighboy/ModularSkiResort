@@ -71,6 +71,17 @@ namespace SkiTestBridge
         /// <summary>Who the car belongs to. A resident counts by the way from home to the nearest lodge.</summary>
         private string MarketCarOwner(Entity car, List<float2> lodges, double radius)
         {
+            string group = MarketCarGroup(car, out Entity home);
+            if (group != null)
+                return group;
+            double m = MarketNearest(lodges, MarketXz(home));
+            return m <= radius ? "residents, home beside the lodge" : m <= 1500.0 ? "residents, home within 1.5 km" : "residents, home farther away";
+        }
+
+        /// <summary>The kind of owner, or null and the home when the car belongs to residents with one. Shared with op "parking".</summary>
+        private string MarketCarGroup(Entity car, out Entity home)
+        {
+            home = Entity.Null;
             if (!EntityManager.HasComponent<PersonalCar>(car))
                 return "company or city service";
             Entity household = EntityManager.HasComponent<Owner>(car) ? EntityManager.GetComponentData<Owner>(car).m_Owner : Entity.Null;
@@ -80,11 +91,10 @@ namespace SkiTestBridge
                 return "tourists";
             if (EntityManager.HasComponent<CommuterHousehold>(household))
                 return "commuters from outside";
-            Entity home = EntityManager.HasComponent<PropertyRenter>(household) ? EntityManager.GetComponentData<PropertyRenter>(household).m_Property : Entity.Null;
+            home = EntityManager.HasComponent<PropertyRenter>(household) ? EntityManager.GetComponentData<PropertyRenter>(household).m_Property : Entity.Null;
             if (home == Entity.Null || !EntityManager.HasComponent<Game.Objects.Transform>(home))
                 return "residents without a home";
-            double m = MarketNearest(lodges, MarketXz(home));
-            return m <= radius ? "residents, home beside the lodge" : m <= 1500.0 ? "residents, home within 1.5 km" : "residents, home farther away";
+            return null;
         }
 
         /// <summary>What the driver (the car's keeper) does now. No keeper = the car waits for its household, as at home.</summary>

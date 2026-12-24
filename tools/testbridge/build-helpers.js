@@ -1,27 +1,131 @@
 // Generic build helpers for player-like city building through the bridge `tool` op + real clicks (citybuilder round).
-// __net(prefab, pts): a straight net (road, pipe, power line) through the points, one click per point, Esc at the end.
-// __net and __put refuse while `pointer hold` is on (see __heldRefusal). Refuse, not release: a release would drop the held pixel and
-// its deadline that the test chose, and the clicks of both helpers are real input that needs the window focus the hold stands in for.
+// __place(prefab, x, z, {yaw, tries, step, turn}): one object. __net(prefab, [[x, z, height?], ...], mode): a net, one click per point.
+// Both frame the camera from above first, read the game's verdict before every click and click only when it allows the object. Both return
+// {ok, ...} with the game's own words in `refused` when it does not. They refuse while `pointer hold` is on (__heldRefusal). Refuse,
+// not release: a release would drop the held pixel and its deadline that the test chose, and the clicks are real input that needs the
+// window focus the hold stands in for.
 window.__heldRefusal = async (what) => {
   const p = JSON.parse(await __cmd({ op: "pointer" }));
-  return p.held ? what + " refused: pointer hold is on (the net and put clicks are real input and the hold fakes only the cursor); run {op:\"pointer\",hold:false} first, focus the game (focus-game.ps1), then build" : null;
+  return p.held ? what + " refused: pointer hold is on (the net and place clicks are real input and the hold fakes only the cursor); run {op:\"pointer\",hold:false} first, focus the game (focus-game.ps1), then build" : null;
 };
+// Looks down on the points so that each sits in the middle of the screen, clear of the toolbar, the panels and the edge-scroll band.
+// From above the preview also sits where the cursor is: the raycast of a tall object lands beside it at a low tilt (ObjectToolSystem.cs:3190).
+// Returns null, or what went wrong.
+window.__frame = async (pts, zoom) => {
+  const xs = pts.map(p => p[0]), zs = pts.map(p => p[1]);
+  const wx = (Math.min(...xs) + Math.max(...xs)) / 2, wz = (Math.min(...zs) + Math.max(...zs)) / 2;
+  let far = zoom || Math.max(300, 1.6 * Math.hypot(Math.max(...xs) - Math.min(...xs), Math.max(...zs) - Math.min(...zs))), out = null;
+  for (let i = 0; i < 8 && far <= 10000; i++, far *= 1.4) {
+    const r = JSON.parse(await __st({ op: "seq", steps: [{ op: "camera", wx, wz, zoom: far, tilt: 88, yaw: 0 }, { op: "settle" }] }));
+    if (r.error) return "camera: " + r.error;
+    out = null;
+    for (const [x, z] of pts) {
+      const p = JSON.parse(await __cmd({ op: "project", wx: x, wz: z }));
+      if (!p.inFront || p.client[0] < innerWidth * 0.25 || p.client[0] > innerWidth * 0.75 || p.client[1] < innerHeight * 0.12 || p.client[1] > innerHeight * 0.72) out = [x, z];
+    }
+    if (!out) return null;
+  }
+  return "point " + out + " does not fit in the middle of the screen: split the job into shorter parts";
+};
+// The verdict of the active tool at a point: {ok, hit, words}. `canApply` (hover op) is the game's own test and knows no language. A bridge
+// without it leaves the tooltip: the game shows the hint "Place" only while a click counts (InputHintsTooltipSystem.cs:75-85).
+window.__verdict = async (x, z, frames = 25) => {
+  const r = JSON.parse(await __st({ op: "seq", steps: [{ op: "move", wx: x, wz: z, frames: 3 }, { op: "wait", frames }, { op: "hover" }] }));
+  if (r.error) return { ok: false, words: [r.error], stop: true };
+  const h = r.results[0].hover;
+  if (h.mouseOverUI) return { ok: false, words: ["the UI is under the cursor"], stop: true };
+  if (!h.prefab) return { ok: false, words: ["no tool is active"], stop: true };
+  const words = __tips().split(" | ").map(t => t.split("@")[0]).slice(-8);
+  return { ok: !!h.hit && (h.canApply === undefined ? words.includes("Place") : h.canApply), hit: h.hit, words, prefab: h.prefab };
+};
+window.__ofPrefab = async (prefab, comp) => JSON.parse(await __cmd({ op: "dump", all: [comp], none: ["Game.Common.Deleted", "Game.Tools.Temp"], show: [comp], prefab, limit: 20000 }));
+// tries: how many spots, the wanted one first, then rings around it with `step` meters between them (default 1 try, 8 m).
+// yaw: degrees; the tool keeps the last rotation, so without yaw the object comes as the last one stood. turn: true tries four rotations
+// at each spot. A spot by a road can still turn or move the object: `x`, `z` and `yaw` of the reply are what stands there.
+window.__place = async (prefab, x, z, { yaw = null, tries = 1, step = 8, turn = false } = {}) => {
+  const refused = await __heldRefusal("__place"); if (refused) return { ok: false, prefab, refused };
+  const spots = [[x, z]];
+  for (let ring = 1; spots.length < tries; ring++) for (let i = 0; i < 8 * ring && spots.length < tries; i++) {
+    const a = i / (8 * ring) * 2 * Math.PI; spots.push([Math.round((x + Math.sin(a) * ring * step) * 10) / 10, Math.round((z + Math.cos(a) * ring * step) * 10) / 10]);
+  }
+  const yawOf = (t) => { const q = t.m_Rotation.value; return (2 * Math.atan2(q.y, q.w) * 180 / Math.PI + 360) % 360; };
+  const said = [];
+  const say = (w) => { const s = w.filter(t => t && t !== "Place").join("; "); if (s && !said.includes(s)) said.push(s); };
+  const before = await __ofPrefab(prefab, "Game.Objects.Transform"); if (!before.ok) return { ok: false, prefab, refused: before.error };
+  const camera = await __frame(spots); if (camera) return { ok: false, prefab, refused: camera };
+  const t = JSON.parse(await __cmd({ op: "tool", prefab })); if (!t.ok) return { ok: false, prefab, refused: t.error };
+  // Right drag: 250 pixels are half a turn (ObjectToolSystem.cs:3554)
+  const rotate = async (px, at) => {
+    const h = JSON.parse(await __cmd({ op: "hover" }));
+    const r = JSON.parse(await __st({ op: "seq", steps: [{ op: "down", button: "right" }, { op: "move", x: h.cursor[0] + px, y: h.cursor[1], frames: 8 }, { op: "up", button: "right" }] }));
+    return r.error ? { ok: false, words: [r.error], stop: true } : __verdict(at[0], at[1]);
+  };
+  let tried = 0, clicked = false;
+  try {
+    search: for (const at of spots) {
+      let v = await __verdict(at[0], at[1]);
+      if (yaw !== null && !v.stop) {
+        const d = JSON.parse(await __cmd({ op: "dump", all: ["Game.Objects.Transform", "Game.Tools.Temp"], show: ["Game.Objects.Transform"], prefab, limit: 1 }));
+        const turnBy = d.rows && d.rows[0] ? ((yaw - yawOf(d.rows[0].Transform)) % 360 + 540) % 360 - 180 : 0;
+        if (Math.abs(turnBy) > 0.7) v = await rotate(Math.round(turnBy / 0.72), at);
+      }
+      for (let k = 0; ; k++) {
+        tried++;
+        if (v.ok) {
+          const c = JSON.parse(await __st({ op: "seq", steps: [{ op: "click", after: 20 }] }));
+          if (!c.error) { clicked = true; break search; }
+          v = { ok: false, words: [c.error], stop: true };
+        }
+        say(v.words);
+        if (v.stop) break search;
+        if (!turn || yaw !== null || k === 3) break;
+        v = await rotate(125, at);
+      }
+    }
+  } finally {
+    await __st({ op: "seq", steps: [{ op: "key", keys: "esc", after: 10 }] }); await __cmd({ op: "tool" });
+  }
+  if (!clicked) return { ok: false, prefab, tried, refused: said.join(" / ") || "the game gave no reason" };
+  const old = new Set(before.rows.map(r => r.entity)), made = (await __ofPrefab(prefab, "Game.Objects.Transform")).rows.filter(r => !old.has(r.entity));
+  if (!made.length) return { ok: false, prefab, tried, refused: "clicked, but no new " + prefab + " stands in the city" };
+  const p = made[0].Transform.m_Position;
+  return { ok: true, prefab, entity: made[0].entity, x: Math.round(p.x * 10) / 10, z: Math.round(p.z * 10) / 10, yaw: Math.round(yawOf(made[0].Transform)), tried };
+};
+// Sets the height of the net tool above the ground with the panel's own steps. Returns the height it reached.
+window.__netHeight = async (height) => {
+  let now = await __dbinding("tool", "elevation");
+  for (let i = 0; i < 40 && now !== undefined && Math.abs(height - now) > 0.6; i++) {
+    const was = now;
+    engine.trigger(height > now ? "tool.elevationUp" : "tool.elevationDown"); await __sleep(60);
+    now = await __dbinding("tool", "elevation");
+    if (now === was || Math.abs(height - now) >= Math.abs(height - was)) break;   // the net's limit, or a step too coarse to get closer
+  }
+  return now;
+};
+// A point is [x, z] or [x, z, height above the ground]. `built` counts the new pieces of that prefab (a net that meets a road splits it, so more
+// than points - 1 is normal). The game takes the pieces up to a refused point: `stoppedAt` is its index.
 window.__net = async (prefab, pts, mode = "Straight") => {
-  const refused = await __heldRefusal("__net"); if (refused) return refused;
-  const t = JSON.parse(await __cmd({ op: "tool", prefab, mode })); if (!t.ok) return "tool " + JSON.stringify(t);
-  const steps = []; for (const p of pts) steps.push({ op: "move", wx: p[0], wz: p[1], frames: 3 }, { op: "wait", frames: 10 }, { op: "click", after: 12 });
-  steps.push({ op: "key", keys: "esc", after: 10 });
-  const r = JSON.parse(await __st({ op: "seq", steps })); await __cmd({ op: "tool" });
-  return prefab + " " + (r.error || "ok");
-};
-// __put(prefab, x, z): hover, optional rotation by mouse wheel-free keys is not used; returns what the tool hit + the result.
-window.__put = async (prefab, x, z) => {
-  const refused = await __heldRefusal("__put"); if (refused) return refused;
-  const t = JSON.parse(await __cmd({ op: "tool", prefab })); if (!t.ok) return "tool " + JSON.stringify(t);
-  const r = JSON.parse(await __st({ op: "seq", steps: [{ op: "move", wx: x, wz: z, frames: 3 }, { op: "wait", frames: 20 }, { op: "hover" }, { op: "click", after: 20 }, { op: "key", keys: "esc", after: 10 }] }));
-  await __cmd({ op: "tool" });
-  const h = (r.results[0] || {}).hover || {};
-  return prefab + " " + (r.error || "ok") + " hit " + JSON.stringify(h.hit || h).slice(0, 160);
+  const refused = await __heldRefusal("__net"); if (refused) return { ok: false, prefab, refused };
+  const before = await __ofPrefab(prefab, "Game.Net.Edge"); if (!before.ok) return { ok: false, prefab, refused: before.error };
+  const camera = await __frame(pts); if (camera) return { ok: false, prefab, refused: camera };
+  const t = JSON.parse(await __cmd({ op: "tool", prefab, mode })); if (!t.ok) return { ok: false, prefab, refused: t.error };
+  let stop = null; const heights = [], high = pts.some(p => p[2] !== undefined);
+  try {
+    for (let i = 0; i < pts.length && !stop; i++) {
+      if (high) heights.push(await __netHeight(pts[i][2] || 0));
+      const v = await __verdict(pts[i][0], pts[i][1], 12);
+      // The tooltip's word is another one for a net, so an older bridge gets the click and the count below tells
+      const ok = v.ok || (!v.stop && v.hit && JSON.parse(await __cmd({ op: "hover" })).canApply === undefined);
+      const c = ok ? JSON.parse(await __st({ op: "seq", steps: [{ op: "click", after: 14 }] })) : null;
+      if (!ok || c.error) stop = { stoppedAt: i, refused: ok ? c.error : v.words.join("; ") };
+    }
+  } finally {
+    await __st({ op: "seq", steps: [{ op: "key", keys: "esc", after: 10 }, { op: "key", keys: "esc", after: 10 }] }); await __cmd({ op: "tool" });
+  }
+  const old = new Set(before.rows.map(r => r.entity)), built = (await __ofPrefab(prefab, "Game.Net.Edge")).rows.filter(r => !old.has(r.entity)).length;
+  // Below ground the game builds another prefab, so a tunnel counts 0 here
+  if (!stop && !built && !pts.some(p => p[2] < 0)) stop = { refused: "clicked every point, but no new " + prefab + " stands in the city" };
+  return Object.assign({ ok: !stop, prefab, built }, high ? { heights } : {}, stop);
 };
 window.__count = async (comp, match) => { const r = JSON.parse(await __cmd({ op: "dump", all: [comp], limit: 500 })); return (r.rows || []).filter(x => !match || new RegExp(match).test(x.prefab)).map(x => x.prefab + "@" + (x.entity || x.id || "")).join(", ") + " (" + r.count + ")"; };
 // Bulldoze the object at (x, z) with the vanilla bulldozer (B), confirming the tooltip's "Yes" when it asks.
