@@ -19,6 +19,9 @@ ones for the hub: `__hubB` (Buildings tab), `__track` (cat track), `__placeYaw` 
 - **Lift power.** Start the low-voltage line on the base station's `SkiLiftMarkerLV` node, then leave it sideways (perpendicular to
   the lift bearing). Along the bearing the line fails with "Clearance too low" (lift cable). Backward, it fails with "Overlapping
   items" (station). Then run it to a road. High-voltage lines are refused at the marker.
+  `__net('Low-voltage Line', [marker, sideways, beside the road, on the road])` does the same and says what refuses it. Check with
+  `why building=<base station>`; the feed helper names the first station of that type, which can be the one of another hill.
+- **A whole hill in ten calls:** road, `__place` base and top station, `__skiLift(base, top)`, two `__trail`, power, `lodge`, parking lot, `sign`.
 - **From the hub's own buttons:** `engine.trigger('skiResort.launch', id)` with `sign`, `lodge`, `baseStation`, `topStation`, `lift`, `runGroomed`... (the item ids in
   SkiCatalog.cs). For a building: `__place(prefab, x, z, { yaw, start: () => engine.trigger('skiResort.launch', id) })`. The line: `launch lift`, click base,
   click top, Enter.
