@@ -416,8 +416,10 @@ namespace SkiTestBridge
         private void TransitDepot(Entity entity, TransportDepotData data, TransitDepots pool)
         {
             Game.Buildings.TransportDepot depot = EntityManager.GetComponentData<Game.Buildings.TransportDepot>(entity);
+            // Through a lookup: with one argument the compiler also looks at the Span overload, which the game's mscorlib does not know (CS7069)
+            BufferLookup<Efficiency> lookup = GetBufferLookup<Efficiency>(true);
             float efficiency = EntityManager.TryGetBuffer(entity, true, out DynamicBuffer<Efficiency> factors)
-                ? math.min(BuildingUtils.GetEfficiency(factors), BuildingUtils.GetImmediateEfficiency(factors)) : 1f;
+                ? math.min(BuildingUtils.GetEfficiency(entity, ref lookup), BuildingUtils.GetImmediateEfficiency(factors)) : 1f;
             int usable = BuildingUtils.GetVehicleCapacity(efficiency, data.m_VehicleCapacity);
             int maintenance = data.m_MaintenanceDuration > 0f ? Math.Max(0, (int)math.ceil(depot.m_MaintenanceRequirement - 0.001f)) : 0;
             int driving = 0;
