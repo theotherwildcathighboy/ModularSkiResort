@@ -4,7 +4,8 @@ Part of the test bridge's reference (list of all sections: [README.md](../README
 
 How the simulation works, as far as a test needs it. Each rule was read in the decompile of 1.7.0f1 and cites the file and line; folder names
 are left out (`TransportLineSystem.cs` is `Game.Simulation/TransportLineSystem.cs`). A number called "default" is the prefab class's: the
-shipped asset can hold another one, so read it in the game before you build on it. What was not checked says so.
+shipped asset can hold another one, so read it in the game before you build on it. "Asset" is the shipped value, read from the game's files of
+1.7.0f1; a game mode or a mod can still change it. What was not checked says so.
 
 ## The most important fact: one second of moving is 20 seconds on the clock
 
@@ -33,8 +34,8 @@ People and cars move in real seconds, the clock runs 19.8 times as fast: **1 sec
 A citizen without a purpose is asked every 256 frames and takes the first that applies (`CitizenBehaviorSystem.cs:874-950`): go to work or
 school, sleep, shop for the household, leisure, go home.
 
-- **Most workers have the day off.** On a given day the chance to work is min(40, 100 / sqrt(0.0004 x population)) percent
-  (`WorkerSystem.cs:371-380`; 0.0004 is the default `m_TrafficReduction`). 100,000 people: 16 %. Students follow the same rule
+- **Most workers have the day off.** On a given day the chance to work is min(40, 100 / sqrt(0.0005 x population)) percent
+  (`WorkerSystem.cs:371-380`; 0.0005 is the asset's `m_TrafficReduction`). Up to 12,500 people: 40 %; 100,000: 14 %. Students follow the same rule
   (`StudentSystem.cs:337-345`). So rush hours grow far slower than the city.
 - **Work** starts at the economy setting's hour, moved per person by up to one hour each way, plus 8 h for the evening and 16 h for the night shift
   (`WorkerSystem.cs:366-424`). People leave earlier by the length of their last commute.
@@ -49,8 +50,8 @@ school, sleep, shop for the household, leisure, go home.
 
 - **Who looks for leisure:** the leisure counter (0 to 15) must be 13 or lower and leisure wellbeing below 76 (defaults,
   `LeisureConfigPrefab.cs:137-141`), then a roll; a failed roll blocks for 20,000 frames = 1.8 h (`CitizenBehaviorSystem.cs:515-525`, `:1162`).
-- **Big cities go out less:** the outing happens with min(80, 200 / sqrt(0.0004 x population)) percent (`:528-533`). When that fails the counter
-  is filled to 15, as if the person had been out. 100,000 people: 32 %.
+- **Big cities go out less:** the outing happens with min(80, 200 / sqrt(0.0005 x population)) percent (`:528-533`). When that fails the counter
+  is filled to 15, as if the person had been out. 100,000 people: 28 %.
 - **How far:** the search ends at the smaller of a cost by need and time value x time left x 0.5 (`TripPriorityParametersData.cs:89-103`),
   and the way there and back plus the stay must fit into 1.2 x the time left (`LeisureSystem.cs:506-511`).
   - In a test: few guests in the evening is this rule, not a missing path. `pathprobe` tells the two apart for many
@@ -180,8 +181,8 @@ Read with `transit`, change with `transit action=set line="Tram 1" vehicles=17`,
 
 ## Services
 
-- **Nothing comes by a timetable.** A building asks when its need passes a limit, for garbage 100 units by default (`GarbageAccumulationSystem.cs:232`,
-  `GarbagePrefab.cs:22`). The dispatchers look every 16 frames, each request in its turn; one that finds nobody waits twice as long after each failure
+- **Nothing comes by a timetable.** A building asks when its need passes a limit, for garbage 400 units (`GarbageAccumulationSystem.cs:232`,
+  asset). The dispatchers look every 16 frames, each request in its turn; one that finds nobody waits twice as long after each failure
   (`SimulationUtils.cs:170-188`). So after a fix (road, power, a new depot) the old requests can take a while: give it three hours on the clock (255 rounds of
   128 frames at most).
 - **Everything runs on efficiency:** staff, power, water, budget and upgrades lower the vehicles a building can send, in the same way as above for
@@ -195,17 +196,17 @@ Read with `transit`, change with `transit action=set line="Tram 1" vehicles=17`,
 
 They form a loop: services and transit raise land value, land value raises rents, rents push out who cannot pay, and free homes lower demand.
 
-- **Homes, the wish to move in** (at most 200) is a sum (`ResidentialDemandSystem.cs:113-141`; numbers are defaults of `DemandPrefab.cs`):
-  - about 20 always, and 2 per point of happiness above 45 (below 45 it takes away, at most 30);
-  - 10 less the average tax rate, and 20 less the unemployment in %;
-  - up to 5 for free study places, and up to 40 for free simple jobs or 20 for skilled ones. Jobs count from more than 10 % free, and a few above that
+- **Homes, the wish to move in** (at most 200) is a sum (`ResidentialDemandSystem.cs:113-141`; numbers of the asset):
+  - about 20 always, and 2 per point of happiness above 50 (below 50 it takes away, at most 40);
+  - twice (10 less the average tax rate), and 15 less the unemployment in %;
+  - up to 10 for free study places (1 per 100), and up to 40 for free simple jobs or 20 for skilled ones. Jobs count from more than 10 % free, and a few above that
     give all of it;
-  - homeless households take away, up to 40 at 50 of them.
-- **Homes, the bar per density** = half of that wish + the same reasons again + twice the free homes: 100 x (10 % of all homes - free homes) / (10 %
-  of all homes) (`:142-145`, `:164-166`, `:185`). With more than one home in ten free, this term is below 0 and the reasons no longer count again.
-  With one in five free the demand of that density is 0, however happy the city is.
+  - homeless households take away 10 each, up to 20; in the bar of dense homes they add up to 15.
+- **Homes, the bar per density** = half of that wish + the same reasons again + twice the free homes: 100 x (7 % of all homes - free homes) / (7 %
+  of all homes) (`:142-145`, `:164-166`, `:185`). With more than 7 homes in 100 free, this term is below 0 and the reasons no longer count again.
+  With 14 in 100 free the demand of that density is 0, however happy the city is.
   - In a test: no homes are built = look at the empty ones first. `demand` (Unlimited demands) hides all of this.
-- **Shops:** each good asks for shops when the stores hold less than 45 % of their stock, x (1 - 5 % per point of tax above 10), and only when no free
+- **Shops:** each good asks for shops when the stores hold less than 40 % of their stock (asset), x (1 - 5 % per point of tax above 10), and only when no free
   shop fits it (`CommercialDemandSystem.cs:180-201`). Hotels ask when half the number of tourists exceeds the rooms (`:187-190`).
 - **Where a building grows:** any demand of 1 or more is enough; then size, fit and the score of the place decide (`ZoneSpawnSystem.cs:315-346`). The
   score of homes falls with pollution, with missing shops and jobs near by, and with land value per home (`ZoneEvaluationUtils.cs:221-227`). So dear
@@ -213,8 +214,8 @@ They form a loop: services and transit raise land value, land value raises rents
 - **Land value has two forms.** A road edge has the value of its services: health, schools, police, shops, buses, and tram or subway with ten times
   the weight of buses (`LandValueSystem.cs:175-213`, weights `LandValuePrefab.cs:14-50`), 32 times a day by 60 % of the difference. The map cell,
   which the info view shows, adds attractiveness, view and telecom, less pollution (`:98-145`).
-- **Rent** = (land value of the building's road edge x 0.5 + 1 x level) x lot cells x space factor / homes in it; shops 0.7 and 2, industry 0.3 and
-  0.8 (`PropertyUtils.cs:445-463`, `RentAdjustSystem.cs:248-277`, defaults `EconomyPrefab.cs:119-122`), set 16 times a day. The pollution of the cell
+- **Rent** = (land value of the building's road edge x 0.35 + 0.5 x level) x lot cells x space factor / homes in it; shops 0.7 and 3, industry 0.5
+  and 0.8 (`PropertyUtils.cs:445-463`, `RentAdjustSystem.cs:248-277`, numbers of the asset), set 16 times a day. The pollution of the cell
   does not lower a rent directly, a subway stop raises it.
 - **When rent hurts:** a building shows "High rent" when over 70 % of its renters cannot pay it from a day's income and savings and it has free homes
   (`RentAdjustSystem.cs:325-331`). A household looks for another home most often when rent is far outside 30 to 70 % of its income
@@ -233,20 +234,113 @@ They form a loop: services and transit raise land value, land value raises rents
 - **Expenses** (`:133-209`):
   - upkeep of services. The budget slider scales only the money part of the buildings' upkeep. Roads, tracks and pipes and the bought goods cost the
     same at any slider (`:600-617`, `:1194-1208`). Too many or too wide roads are a loss that no slider takes back.
-  - loan interest per day: 2 % of the debt for a small loan up to 20 % for one as large as the credit line (`LoanSystem.cs:152-172`, defaults
-    `EconomyPrefab.cs:170`). The interest pays nothing back.
+  - loan interest per day: 2 % of the debt for a small loan up to 20 % for one as large as the credit line (`LoanSystem.cs:152-172`, numbers of
+    the asset). The interest pays nothing back.
   - power, water and sewer from outside, a tax rate below 0 (a subsidy), police, ambulances, garbage, hearses and fire engines from outside when that
     option is on, and the upkeep of bought map tiles.
 - **So the usual loss** (reasoned) is a city that builds for more people than it has: most of the upkeep starts on the first day, while taxes come
-  with people and companies. A lower slider also lowers efficiency (`CityServiceEfficiencySystem.cs:59`), and with it the vehicles of a depot ("What a
+  with people and companies. A lower slider also lowers efficiency (`CityServiceEfficiencySystem.cs:59`; asset: 50 % of the money gives 25 % efficiency,
+  150 % gives 125 %), and with it the vehicles of a depot ("What a
   depot can send").
   - In a test: read `money` twice, one game day apart, with nothing built in between. That difference is the balance; the panel is an estimate.
 
+## The first hour of a new city
+
+Read, not measured: the code with its line, the numbers of the shipped assets, and sums marked as reasoned. How to start one:
+[start.md](start.md), "A new city". `br city` shows where it stands.
+
+**Money.** The city starts with 1,000,000 (asset; `CitySystem.cs:105`), every tax at 10 % (`TaxSystem.cs:319`), no debt and no credit. There is **no
+subsidy** in the normal mode: only a mode with `m_EnableGovernmentSubsidies` pays a share of the expenses, and only while the balance is under its
+threshold (`GameModeGovernmentSubsidiesSystem.cs:75-91`; off in NormalMode, on in EasyMode). A month is one game day.
+
+**Milestones** come from XP (`MilestoneSystem.cs:71-92`). The reward is added to the balance at once, the credit line grows by the credit (`:100-106`).
+
+| | XP in all | Reward | Credit | Points | Tiles | Opens |
+|---|---|---|---|---|---|---|
+| start | 0 | | 0 | 0 | the start tiles | small roads, low density homes and shops, industry, farms and forestry, power, water and sewer |
+| 1 | 750 | 25,000 | 100,000 | 1 | 3 | **taxes, loans, service budgets**, statistics, map tiles; row houses, medium roads; garbage; health and deathcare |
+| 2 | 2,500 | 50,000 | 150,000 | 2 | 4 | medium homes; schools; parks |
+| 3 | 4,800 | 75,000 | 200,000 | 3 | 5 | police; fire |
+| 4 | 8,300 | 100,000 | 250,000 | 4 | 6 | offices, low rent homes; transit; policies, districts; landmarks; natural disasters |
+| 5 | 13,600 | 125,000 | 400,000 | 5 | 7 | mixed homes; post and telecom |
+| 8, 9, 10 | 46,700, 65,700, 89,700 | 200,000 to 250,000 | 700,000 to 900,000 | 8 to 10 | 10 to 15 | dense homes, dense shops, dense offices |
+
+A service opens with its first building; the others cost development points (`DevTreeSystem.cs:35-43`), for example crematorium, battery, roundabouts 1 each.
+
+- **XP** (`XPAccumulationSystem.cs:41-76`, asset): 1.5 per inhabitant above the highest number so far, and from 10 people on 22.4 x happiness a day,
+  about 1,100 at happiness 50. A service building gives its own once built (50 to 300, `XPBuiltSystem.cs:52-79`), the first powered consumer 25
+  (`:172`), roads and lines a little per 112 m (`NetXPSystem.cs:254`; deleting first and building in one step nets out).
+  - In a test: milestones 1 to 3 need little more than waiting: power, water and sewer are about 250 to 300 XP, 500 people 750, two days 2,200 (reasoned).
+
+**What the first 1,000 people need, in this order:**
+
+1. **A road from the highway.** People, goods and trucks come in by it. A house needs its road at the front ("Services").
+2. **Power.** Wind turbines feed the low-voltage line, so roads carry it at once (their connection is low voltage). The coal plant and power from outside come
+   at high voltage: that needs the transformer (30,000, 3,000 a month). Without power: 20 wellbeing lost over 32 updates, and shops lose half their
+   efficiency (assets).
+3. **Water and sewer**, at the same time. No water costs 20 health and 20 wellbeing, no sewer 10 and 20. No map has water from outside, so the pump must do it.
+   The outlet belongs downstream of the pump. A water tower needs neither river nor ground water nor power.
+4. **Homes, then a little industry and shops.** Jobs keep the unemployment under 15 %, where it starts to lower demand.
+5. **Garbage and a clinic at milestone 1.** A person makes about 28 units a day (`GarbageAccumulationSystem.cs:535-558`, asset), a house asks for a truck at 400
+   and the people mind from 1,500 on, so this can wait days. While garbage is locked it does no harm (`CitizenHappinessSystem.cs:1388-1398`).
+6. **School at 2, police and fire at 3.** One small building each. Transit opens at 4.
+
+**What it costs** (assets; every worker adds a wage of 1,200 to 3,000 a month by schooling, `CityServiceUpkeepSystem.cs:628-642`):
+
+| | Build | Month | Jobs | Makes |
+|---|---|---|---|---|
+| Wind turbine, 3 sizes | 8,500 / 17,000 / 25,000 | 2,500 / 5,000 / 7,500 | 0 | up to 20,000 / 40,000 / 60,000, in weak wind far less (third power, `PowerPlantAISystem.cs:542-547`) |
+| Small coal plant | 100,000 | 5,000 and its coal, 20,000 units at full output | 37 | 200,000 |
+| Water tower, 3 sizes | 20,000 / 30,000 / 60,000 | 5,000 / 7,500 / 15,000 | 0 | 10,000 / 15,000 / 30,000 |
+| Surface pump, ground water pump | 25,000, 40,000 | 5,000, 10,000 | 8, 16 | 100,000, 75,000 |
+| Sewage outlet | 25,000 | 10,000 | 0 | 100,000 |
+| Landfill | 70,000 | 15,000 | 30 | |
+| Clinic small, large | 30,000, 60,000 | 10,000, 20,000 | 6, 18 | |
+| Cemetery | 42,000 | 12,000 | 10 | |
+| Elementary school small, large | 40,000, 100,000 | 5,000, 12,500 | 20, 50 | |
+| Fire house | 120,000 | 10,000 | 12 | |
+| Police station small | 100,000 | 15,000 | 8 | |
+| Pocket park | 1,500 | 400 | 0 | |
+| Taxi depot small, bus depot | 35,000, 150,000 | 3,500, 31,000 | 8, 40 | |
+
+Roads and lines cost per 8 m, to build and per month (`NetUtils.cs:641-652`); the tool's tooltip has the price. What is torn down pays back 25 % within the first
+hour on the clock, 10 % within 12 hours, 5 % within a day, then nothing (asset).
+
+- **Use:** a person in a level 1 house takes about 15 units of power without schooling and 10 with some, and 2.5 of water (`FlowUtils.cs:27-66`, assets), power
+  twice as much at -18 C (`AdjustElectricityConsumptionSystem.cs:153-155`). So the smallest turbine in full wind carries 1,300 people in mild weather
+  and half in deep winter; build for the winter (reasoned).
+
+**What a person brings** (reasoned from the assets): power 0.2 per unit = 2 to 3 a month, water and sewer 0.5 each = 2.5, and from wages the tax on what is over 1,000 a
+month (`PayWageSystem.cs:154-162`, asset): 20 to 200 per worker at 10 %. Shops and industry pay on their profit. So 1,000 people bring some tens of thousands a month: enough
+for the first power, water and sewer (about 30,000 with wages), hardly for a staffed service. Until then the start money pays, and that is normal.
+
+**When demand appears and goes.** The rules are in "Zoning demand, land value, rents". For an empty city they give: homes 100 at once, because no home is free; shops and industry
+high too, because every good is missing (`CommercialDemandSystem.cs:176-179`, `IndustrialDemandSystem.cs:155`). It goes when more than 7 homes in 100 stand empty, when more than 15 % have no job, when
+happiness falls under 50, or when a tax passes 10 %. The bar shows no reason for a missing road or pump: that shows at the building.
+  - In a test: zone in small steps. A big area fills only as fast as people arrive, and empty homes switch the demand off.
+
+**Loans and taxes** open at milestone 1. The first line is 100,000. Interest is 2 % a month for a small part of the line and 20 % for all of it: 100,000 borrowed costs 20,000 a month, 50,000
+costs 5,500 (`LoanSystem.cs:152-172`). The line grows with each milestone and the rate falls with it. Taxes go from -10 to 30 % (asset); each point over 10
+takes 2 from the wish to move in, and 5 % of the demand for shops.
+
+**How a new city goes broke** (reasoned). Nothing closes at a balance below 0: no rule was found that asks for it. But whatever costs more than the balance
+cannot be built (`ValidationSystem.cs:1459-1478`), so a city without income is stuck.
+
+- **Services before people.** Clinic, school, fire house and police, the smallest of each, are 40,000 a month and some 70,000 more in wages (46 jobs), for 1,000 people
+  or for 10,000.
+- **Power from outside.** It costs 1 per unit and sells at 0.2 (assets), so each imported unit loses 0.8. Selling own power abroad brings 0.25.
+- **A large plant early.** The small coal plant, fully sold in the city, takes in 40,000 a month and pays 37 wages, coal and 5,000.
+- **Too much road, and bought tiles.** Tiles cost a monthly upkeep that rises with their number (`MapTilePurchaseSystem.cs:425-428`; the start tiles are free). No slider lowers either.
+- **A loan at the full line**, taken to pay the running loss.
+- **Cure:** stop building, look at the expenses in `br city`, let homes fill, set the budget of half-used services to 75 to 90 %, a tax point or two, and only then a loan.
+
 ## Not verified
+
+- "The first hour of a new city" as a whole: nothing in it was played yet. First to check: XP per day, the income of the first 1,000 people, and whether shops do ask in an empty city.
 
 - Industry and office demand, the choice of an industry by its goods, and how exports weigh in.
 - How the lanes of a crossing are put into groups of a light, and which of them may extend a green.
-- The curve from service budget to efficiency, and the size of the ticket slider (both are data of the shipped assets).
+- The size of the ticket slider (data of the shipped asset).
 - Whether a depot's vehicles cost upkeep of their own beside the building's.
 - That fares count twice: read in the code, not measured. Test: one paid line, `money` twice a day apart, with the ticket policy on and off.
 - Whether the bonus of an attraction counts against the cost cap of its trip.
