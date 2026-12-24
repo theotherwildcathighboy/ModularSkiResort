@@ -683,7 +683,7 @@ export const HUB_LOC = {
   guestsTipPassHolders: ["SkiResort.Hub.GUESTS_TIP[PassHolders]", "Residents on a season pass and tourists on a destination pass."],
   // lessons, the pre-season sale, the city-income estimate (shown under Tourism Overhaul too)
   moneyTipLessons: ["SkiResort.Hub.MONEY_TIP[Lessons]", "One lesson per guest. Share: advanced Options."],
-  moneyTipPassesPre: ["SkiResort.Hub.MONEY_TIP[PassesPre]", "One sale before the season opens. Counts in the net of the sale month."],
+  moneyTipPassesPre: ["SkiResort.Hub.MONEY_TIP[PassesPre]", "Passes that households bought at home, not on a ski day. Counts in the net of the sale month."],
   moneyRowCityIncome: ["SkiResort.Hub.MONEY_ROW[CityIncome]", "Tourist spending drawn"],
   guestsRowLessons: ["SkiResort.Hub.GUESTS_ROW[Lessons]", "Lessons"],
   guestsRowPriceTurned: ["SkiResort.Hub.GUESTS_ROW[PriceTurned]", "Turned away by price"],
@@ -1525,7 +1525,7 @@ export const HUB_FMT = {
   moneyRowPasses: ["SkiResort.Hub.MONEY_ROW[Passes]", "Season passes sold · {N}"],
   moneyRowPassHolders: ["SkiResort.Hub.MONEY_ROW[PassHolders]", "Pass holder visits, {MONTH}"],
   /* {N} = the pre-season sale's passes (Integer) / the lessons taken this month (Integer) */
-  moneyRowPassesPre: ["SkiResort.Hub.MONEY_ROW[PassesPre]", "Pre-season passes · {N}"],
+  moneyRowPassesPre: ["SkiResort.Hub.MONEY_ROW[PassesPre]", "Passes bought from home · {N}"],
   moneyRowLessons: ["SkiResort.Hub.MONEY_ROW[Lessons]", "Lessons · {N}"],
   moneyFactBus: ["SkiResort.Hub.MONEY_FACT[Bus]", "Depots {N} · guests by bus {GUESTS} · bill {RATE}"],
   moneyTicketsPrice: ["SkiResort.Hub.MONEY_TICKETS_PRICE", "Lift ticket price now: {PRICE}"],
@@ -1574,9 +1574,8 @@ export const HUB_FMT = {
   moneyPassNext: ["SkiResort.Hub.MONEY_PASS_NEXT", "Next season: early {PRICE}, on sale {MONTH} to {MONTH2}"],
   /* {N} = the passes in force, {MAX} = the most the area sells this season (ResortLive.passLimit). {N} can be above it: passes sold before stay good */
   moneySaleTipRoom: ["SkiResort.Hub.MONEY_SALE_TIP[Room]", "A pass covers a household. This area has sold {N} so far, and the sale stops at {MAX}."],
-  moneySaleTipSeasonLeft: ["SkiResort.Hub.MONEY_SALE_TIP[SeasonLeft]", "{PCT} of the ski season is left, by its months with snow. The less is left, the fewer households buy."],
   moneyPassTipSeasonWorth: ["SkiResort.Hub.MONEY_PASS_TIP[SeasonWorth]", "With this ski season, a pass is worth {PCT} of one for the map's own season."],
-  moneySaleTipValueLeft: ["SkiResort.Hub.MONEY_SALE_TIP[ValueLeft]", "{PCT} of the winter is left. The less is left, the fewer households buy."],
+  moneySaleTipValueLeft: ["SkiResort.Hub.MONEY_SALE_TIP[ValueLeft]", "A pass bought now is worth {PCT} of one for the whole season. The less it is worth, the fewer households buy."],
   /* {FULL} = priceFullWith(the luxury tolerance 40) = 80 */
   buildTipLuxury: ["SkiResort.Hub.BUILD_TIP_LUXURY", "Luxury lodge. Ski days come in full numbers at any lift ticket price up to {FULL}."],
   moneyRowNatural: ["SkiResort.Hub.MONEY_ROW[Natural]", "Natural trails · {HA}"],

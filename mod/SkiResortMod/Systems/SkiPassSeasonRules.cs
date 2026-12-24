@@ -16,6 +16,7 @@ namespace SkiResortMod.Systems
         public double Worth;          // of a pass against one for the map's own season, WorthMin to WorthMax. Exactly 1 in automatic
         public int SaleMask, RiseMask;   // the default plan's months, bits of the pass year (0 = the month its key turns)
         public int FullUntil;         // the pass-year month up to whose start a pass has its full value
+        public bool Later;            // it has snow after the map's last month: a late buyer has more left than with the map's dates
         public double[] Ahead;        // the snow months of each pass-year month of the season (12), null in automatic
     }
 
@@ -49,12 +50,16 @@ namespace SkiResortMod.Systems
             SaleOf(w, first, out s.SaleMask, out s.RiseMask, out bool atTurn);
             s.FullUntil = atTurn ? 1 : OpeningOf(w, first) + 1;
             double sum = 0.0;
+            int lastSnow = -1, lastMap = -1;
             for (int i = 0; i < Months; i++)
             {
                 int m = (first + i) % Months;
                 s.Ahead[i] = InMonth(w, m) ? SnowMonth(c, m, map, elevationM, baseHeightM, lapsePerM) : 0.0;
                 sum += i >= s.FullUntil ? s.Ahead[i] : 0.0;
+                lastSnow = s.Ahead[i] > 0.0 ? i : lastSnow;
+                lastMap = InMonth(map, m) ? i : lastMap;
             }
+            s.Later = lastSnow > lastMap;
             for (int i = 0; i < Months && !(sum > 0.0); i++)   // no snow to expect in any month left: every month counts the same
                 s.Ahead[i] = InMonth(w, (first + i) % Months) ? 1.0 : 0.0;
             return s;
@@ -89,12 +94,13 @@ namespace SkiResortMod.Systems
 
         /// <summary>The default plan's sale months, bits of the pass year: the four months that end with the opening month, or fewer when the
         /// year turns in between. The rise starts halfway. <paramref name="atTurn"/>: the season opens in the month the year turns, or at least half
-        /// of it lies behind the next turn. A pass sold up to that opening would run out soon after it, so the sale takes the year's first four months.</summary>
+        /// of it lies behind the next turn. A pass sold up to that opening would run out soon after it, so the sale takes the year's first four months, up
+        /// to the season's last month at most. A sale of one month has no rise.</summary>
         public static void SaleOf(in SeasonWindow w, int turnMonth, out int sale, out int rise, out bool atTurn)
         {
             int open = OpeningOf(w, turnMonth), length = (int)math.round(w.Span * Months);
             atTurn = open == 0 || 2 * (Months - open) <= length;
-            int last = atTurn ? SaleMonths - 1 : open, first = math.max(0, last - (SaleMonths - 1));
+            int last = atTurn ? math.min(SaleMonths - 1, (open + length - 1) % Months) : open, first = math.max(0, last - (SaleMonths - 1));
             sale = rise = 0;
             for (int m = first; m <= last; m++)
                 sale |= 1 << m;
@@ -103,8 +109,10 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The share of the player's season still ahead at a position in the pass year, by its snow months: 1 up to the end of the opening
-        /// month (FullUntil), 0 from the end of the last month or of the pass year on. Own months only.</summary>
-        public static double ValueLeft(in PassSeason s, double position)
+        /// month (FullUntil), 0 from the end of the last month or of the pass year on. After the opening month never more than with the map's dates
+        /// (SkiPassPlanRules.ValueLeft of <paramref name="winterStart"/>, <paramref name="winterEnd"/>), unless the season has snow after the map's
+        /// last month. Own months only.</summary>
+        public static double ValueLeft(in PassSeason s, double position, double winterStart, double winterEnd)
         {
             if (!math.isfinite(position) || s.Ahead == null)
                 return 0.0;
@@ -116,7 +124,8 @@ namespace SkiResortMod.Systems
                 all += s.Ahead[i];
                 left += s.Ahead[i] * math.saturate(i + 1 - position);
             }
-            return all > 0.0 ? left / all : 0.0;
+            double own = all > 0.0 ? left / all : 0.0;
+            return s.Later ? own : math.min(own, SkiPassPlanRules.ValueLeft(position, winterStart, winterEnd));
         }
 
         /// <summary>The ticket a household judges the season pass against: SkiWorthRules.PassTicket (or BestTicket) x the pass's worth. A worth of 1

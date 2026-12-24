@@ -2,6 +2,7 @@
 // PS-1 with the map's own dates everything is as before, bit for bit. PS-2 the worth of a pass, by hand. PS-3 the worth of every month pair:
 // more months never lower it, June to May sells no more than the months with snow. PS-4 the default plan's sale months, every pair, in both
 // hemispheres. PS-5 the value left, every pair. PS-6 months changed while a season's sale runs or is over: the lock holds, no second sale.
+// PS-7 an own plan with only a price follows the season, months picked on the strip stay.
 
 using System;
 using System.Linq;
@@ -27,6 +28,7 @@ namespace ResortBatch
             Sales();
             ValueLeft();
             Locked();
+            OwnPrice();
             s_Check = null;
         }
 
@@ -137,19 +139,23 @@ namespace ResortBatch
             Check(Of(9, 4) == (0x00F, 0x004) && Of(8, 4) == (0x007, 0x004) && Of(7, 4) == (0x003, 0x002), "PS-4", "October, September and August start at the turn and end at the opening");
             Check(Of(6, 4) == (0x00F, 0x004) && Of(5, 4) == (0x00F, 0x004) && Of(4, 3) == (0x00F, 0x004) && Of(2, 9) == (0x00F, 0x004), "PS-4", "a season that runs over the turn sells from the turn on");
             Check(Of(3, 5) == (0x3C0, 0x100) && Of(5, 5) == (0xF00, 0x400), "PS-4", "a short spring season does not sell before its opening");
-            int wrong = 0, south = 0;
+            Check(Of(6, 7) == (0x003, 0x002) && Of(6, 6) == (0x001, 0) && Of(5, 6) == (0x001, 0) && Of(4, 7) == (0x003, 0x002) && Of(5, 8) == (0x007, 0x004), "PS-4", "a short summer season sells after its last month");
+            int wrong = 0, south = 0, closed = 0;
             for (int open = 0; open < 12; open++)
                 for (int close = 0; close < 12; close++)
                 {
                     PassSeason s = Own(December(Normal), 0f, open, close), j = Own(June(Normal), 0f, (open + 6) % 12, (close + 6) % 12);
                     Plan p = SkiPassPlanRules.DefaultPlan(400, s.SaleMask, s.RiseMask);
                     if (!SkiPassPlanRules.Sanitize(p).SameAs(p) || SkiPassPlanRules.Count(s.SaleMask) > SkiPassSeasonRules.SaleMonths ||
-                        SkiPassPlanRules.Count(s.RiseMask) != 1 || SkiPassPlanRules.Count(s.SaleMask) < 2)
+                        SkiPassPlanRules.Count(s.SaleMask) < 1 || SkiPassPlanRules.Count(s.RiseMask) != (SkiPassPlanRules.Count(s.SaleMask) > 1 ? 1 : 0))
                         wrong++;
+                    if (!SeasonWindowRules.InDates(SeasonWindowRules.OwnMonths(December(Normal), open, close), ((6 + SkiPassPlanRules.LastBit(s.SaleMask)) % 12 + 0.5f) / 12f))
+                        closed++;
                     if (s.SaleMask != j.SaleMask || s.RiseMask != j.RiseMask || Math.Abs(s.Worth - j.Worth) > 1e-6)
                         south++;
                 }
-            Check(wrong == 0, "PS-4", wrong + " month pairs without a sale of two to four months at two prices");
+            Check(wrong == 0, "PS-4", wrong + " month pairs without a sale of one to four months, at two prices from two months on");
+            Check(closed == 0, "PS-4", closed + " month pairs sell passes after the area closed");
             Check(south == 0, "PS-4", south + " month pairs differ on a June winter");
         }
 
@@ -157,7 +163,10 @@ namespace ResortBatch
         {
             foreach (SeasonClimate c in new[] { December(Normal), December(Arctic), June(Normal) })
             {
-                int first = SkiMoneyRules.SeasonFirstMonthOf(c.WinterStart) - 1, wrong = 0, early = 0;
+                int first = SkiMoneyRules.SeasonFirstMonthOf(c.WinterStart) - 1, wrong = 0, early = 0, more = 0;
+                SkiPassPlanRules.WinterSpan(c.WinterStart, c.WinterEnd, first + 1, out double ws, out double we);
+                SeasonWindow map = Map(c, 300f);
+                int mapLast = Enumerable.Range(0, 12).Last(i => SeasonWindowRules.InDates(map, ((first + i) % 12 + 0.5f) / 12f));
                 for (int open = 0; open < 12; open++)
                     for (int close = 0; close < 12; close++)
                     {
@@ -166,7 +175,9 @@ namespace ResortBatch
                         double was = 1.0;
                         for (int k = 0; k <= 12 * 24; k++)
                         {
-                            double pos = k / 24.0, v = SkiPassSeasonRules.ValueLeft(s, pos);
+                            double pos = k / 24.0, v = SkiPassSeasonRules.ValueLeft(s, pos, ws, we);
+                            if (pos >= s.FullUntil && start <= last && last <= mapLast && v > SkiPassPlanRules.ValueLeft(pos, ws, we))
+                                more++;
                             if (!(v >= 0.0 && v <= was + 1e-12) || (pos < s.FullUntil && v != 1.0))
                                 wrong++;
                             // the sale before an opening: no buyer of the default plan weighs a part of a season
@@ -177,16 +188,56 @@ namespace ResortBatch
                                 wrong++;
                             was = v;
                         }
-                        if (SkiPassSeasonRules.ValueLeft(s, 12.0) != 0.0 || SkiPassSeasonRules.ValueLeft(s, double.NaN) != 0.0)
+                        if (SkiPassSeasonRules.ValueLeft(s, 12.0, ws, we) != 0.0 || SkiPassSeasonRules.ValueLeft(s, double.NaN, ws, we) != 0.0)
                             wrong++;
                     }
                 Check(wrong == 0, "PS-5", wrong + " positions where the value left rises, is not full before the season or not 0 after it");
+                Check(more == 0, "PS-5", more + " positions where a season that closes no later than the map's has more left for a late buyer");
                 Check(early == 0, "PS-5", early + " positions of a sale before the opening with less than the full value");
             }
-            PassSeason april = Own(December(Normal), 0f, 10, 3);   // November to April: December to February 1 each, March 0.69, April 0.25
-            Check(Math.Abs(SkiPassSeasonRules.ValueLeft(april, 6.0) - 2.94 / 3.94) < 0.001 && Math.Abs(SkiPassSeasonRules.ValueLeft(april, 9.0) - 0.25 / 3.94) < 0.001 &&
-                  SkiPassSeasonRules.ValueLeft(april, 10.0) == 0.0, "PS-5", "November to April: January 1, April 1 and May 1");
-            Check(SkiPassSeasonRules.ValueLeft(Own(December(Normal), 0f, 5, 4), 3.0) == 1.0, "PS-5", "June to May on a normal map: the snowless summer months count down");
+            double Left(PassSeason s, double pos) => SkiPassSeasonRules.ValueLeft(s, pos, 5.0, 8.0);
+            PassSeason april = Own(December(Normal), 0f, 10, 3);   // the winter counts, as with the map's dates
+            Check(Math.Abs(Left(april, 7.5) - 1.0 / 6.0) < 1e-9 && Left(april, 8.0) == 0.0 && Left(april, 4.9) == 1.0, "PS-5", "November to April: February as with the map's months");
+            PassSeason june = Own(December(Arctic), 600f, 8, 5);   // September to June: October to May 1 each, June 0.9
+            Check(june.Later && Math.Abs(Left(june, 8.0) - 3.9 / 8.9) < 0.001 && Math.Abs(Left(june, 11.0) - 0.9 / 8.9) < 0.001, "PS-5", "arctic, September to June: March 1 and June 1");
+            Check(!Own(December(Normal), 0f, 10, 5).Later, "PS-5", "a June without snow leaves a late buyer more");
+            PassSeason january = Own(December(Normal), 0f, 0, 2);
+            Check(Left(january, 6.9) == 1.0 && Left(january, 7.0) <= 1.0 / 3.0 + 1e-9, "PS-5", "January to March: all of it is ahead up to the opening month");
+            Check(Left(Own(December(Normal), 0f, 5, 4), 3.0) == 1.0, "PS-5", "June to May on a normal map: the snowless summer months count down");
+        }
+
+        private static void OwnPrice()
+        {
+            const byte own = SkiPassPlanRules.FlagOwnPlan;
+            PassSeason year = Own(December(Normal), 0f, 5, 4), map = SkiPassSeasonRules.Automatic;
+            SkiPassPlanRules.Resolved At(Plan p, PassSeason s) => SkiPassPlanRules.Resolve(true, own, 0, p, SkiPassPlanRules.NoLock, default, 2030, 100, 400, s.SaleMask, s.RiseMask);
+            // a plan of 1.0.x to 1.1.x: a price of the area's own, the months of that time
+            var old = new Plan(300, 20, 0x01E, 0x008);
+            Check(At(old, map).Plan.SameAs(old), "PS-7", "an old plan sells as before with the map's months");
+            Check(At(old, year).Plan.SameAs(new Plan(300, 20, 0x00F, 0x004)) && At(old, year).OnDefault == 0, "PS-7", "an old plan with only a price does not follow June to May");
+            // June to May first, then a price, then a rise, then back to the map's months
+            var next = SkiPassPlanRules.Resolve(false, 0, 0, default, SkiPassPlanRules.NoLock, default, 2030, 100, 400, year.SaleMask, year.RiseMask).Next;
+            Plan p1 = SkiPassPlanRules.EditSeed(false, default, next);
+            p1.Early = 500;
+            Plan p2 = SkiPassPlanRules.EditSeed(true, SkiPassPlanRules.Sanitize(p1), next);
+            p2.RisePct = 0;
+            p2 = SkiPassPlanRules.Sanitize(p2);
+            Check(At(p2, year).Plan.SameAs(new Plan(500, 0, 0x00F, 0x004)), "PS-7", "a price and a rise set in June to May");
+            Check(At(p2, map).Plan.SameAs(new Plan(500, 0, 0x01E, 0x008)), "PS-7", "back to the map's months: August to November");
+            // months from the strip stay, whatever the season and the later price edits
+            var strip = new Plan(500, 15, 0x01C, 0x008);
+            Plan p3 = SkiPassPlanRules.EditSeed(true, strip, next);
+            Check(SkiPassPlanRules.MonthsSet(strip) && p3.SameAs(strip) && At(strip, year).Plan.SameAs(strip) && At(strip, map).Plan.SameAs(strip), "PS-7", "the player's own months moved");
+            // with the map's months every plan resolves to itself
+            int moved = 0;
+            for (int sale = 0; sale < 4096; sale++)
+                for (int rise = 0; rise < 4096; rise += 4)
+                {
+                    Plan p = SkiPassPlanRules.Sanitize(new Plan(260, 15, sale, rise));
+                    if (!At(p, map).Plan.SameAs(p))
+                        moved++;
+                }
+            Check(moved == 0, "PS-7", moved + " own plans move with the map's months");
         }
 
         private static void Locked()

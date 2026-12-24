@@ -63,6 +63,19 @@ namespace SkiResortMod.Systems
         public static Plan DefaultPlan(int optionsPassPrice, int saleMask = DefaultSaleMask, int riseMask = DefaultRiseMask)
             => new Plan(SkiMoneyRules.ClampPassPrice(optionsPassPrice), DefaultRisePct, saleMask, riseMask);
 
+        /// <summary>The player picked the sale months. A plan with exactly the default months counts as one that did not: every price or rise edit
+        /// stores those (EditSeed, and the versions before the season dates), so its sale follows the area's season.</summary>
+        public static bool MonthsSet(Plan p) => p.SaleMask != DefaultSaleMask || p.RiseMask != DefaultRiseMask;
+
+        /// <summary>The plan a hub edit starts from: the saved own plan, else the next season's with the default months in place of the season's.
+        /// So only an edit of the months themselves fixes them.</summary>
+        public static Plan EditSeed(bool ownPlan, Plan saved, Plan next)
+            => ownPlan ? Sanitize(saved) : new Plan(next.Early, next.RisePct, DefaultSaleMask, DefaultRiseMask);
+
+        /// <summary>A sanitized own plan as it sells: with the season's months while the player set none.</summary>
+        public static Plan OnSeason(Plan own, int saleMask, int riseMask)
+            => MonthsSet(own) ? own : new Plan(own.Early, own.RisePct, saleMask, riseMask);
+
         /// <summary>A rise size as stored: clamped to 0-50 and snapped to the nearest 5 (half up).</summary>
         public static int ClampRisePct(int pct)
             => math.min(RiseMaxPct, (math.clamp(pct, 0, RiseMaxPct) + RiseStepPct / 2) / RiseStepPct * RiseStepPct);
@@ -199,7 +212,8 @@ namespace SkiResortMod.Systems
         /// - Plan in force: the locked plan when m_LockSeason == season (OnDefault = FlagLockedDefault), else the own plan with FlagOwnPlan,
         ///   else the default plan (OnDefault 1).
         /// - Next: the own plan with FlagOwnPlan, else the default plan.
-        /// <paramref name="saleMask"/>, <paramref name="riseMask"/> = the default plan's months at this area (PassSeason).</summary>
+        /// <paramref name="saleMask"/>, <paramref name="riseMask"/> = the sale months by the area's season (PassSeason), for the default plan and
+        /// an own plan without months of its own (OnSeason).</summary>
         public static Resolved Resolve(bool has, byte flags, int ticketPrice, Plan own, int lockSeason, Plan locked, int season,
                                        int optionsTicket, int optionsPassPrice, int saleMask = DefaultSaleMask, int riseMask = DefaultRiseMask)
         {
@@ -210,7 +224,7 @@ namespace SkiResortMod.Systems
             r.OwnPlan = (byte)(ownPlan ? 1 : 0);
             r.Ticket = ownTicket ? SkiMoneyRules.ClampTicketPrice(ticketPrice) : SkiMoneyRules.ClampTicketPrice(optionsTicket);
             Plan def = DefaultPlan(optionsPassPrice, saleMask, riseMask);
-            r.Next = ownPlan ? Sanitize(own) : def;
+            r.Next = ownPlan ? OnSeason(Sanitize(own), saleMask, riseMask) : def;
             if (has && lockSeason == season && lockSeason != NoLock)
             {
                 r.Plan = Sanitize(locked);

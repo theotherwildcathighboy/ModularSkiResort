@@ -196,7 +196,7 @@ namespace SkiResortMod.Systems
                 WinterEnd = we,
                 Phase = SkiPassPlanRules.PhaseAt(r.Plan, pos),
                 SalePrice = SkiPassPlanRules.SalePrice(r.Plan, r.Ticket, pos),
-                ValueLeft = ps.Own ? SkiPassSeasonRules.ValueLeft(ps, pos) : SkiPassPlanRules.ValueLeft(pos, ws, we),
+                ValueLeft = ps.Own ? SkiPassSeasonRules.ValueLeft(ps, pos, ws, we) : SkiPassPlanRules.ValueLeft(pos, ws, we),
                 WindowPos = SkiPassPlanRules.WindowPosition(r.Plan, pos),
                 DestFee = SkiPassRules.DestFee(r.Plan.Early, r.Ticket),
                 LessonPrice = LessonShare > 0 ? SkiMoneyRules.AreaLessonPrice(lesson.IsOwn, lesson.m_Price, LessonMultiplier, r.Ticket) : 0,
@@ -211,7 +211,7 @@ namespace SkiResortMod.Systems
         internal enum AreaEdit : byte { Ticket = 0, TicketDefault = 1, PassEarly = 2, PassRise = 3, PassMonths = 4, PlanDefault = 5, Lesson = 6, LessonDefault = 7 }
 
         /// <summary>A hub edit of one area's prices (main thread, SkiResortHubUISystem). Locks the season's plan first when its sale has
-        /// started (so the edit is the next season's), seeds the own plan from the plan the next season would get, applies the edit
+        /// started (so the edit is the next season's), seeds the own plan (SkiPassPlanRules.EditSeed), applies the edit
         /// (sanitized), writes the SkiPassPlan and refreshes the area's cache entry. Returns the log text, or null when the sign is gone.
         /// Ticket: <paramref name="value"/> = the price (snapped, SkiMoneyRules.SnapTicketPrice). PassEarly: the early price (ClampPassPrice).
         /// PassRise: the rise % (ClampRisePct). PassMonths: sale mask | rise mask &lt;&lt; 12. TicketDefault / PlanDefault: follow the Options
@@ -237,7 +237,7 @@ namespace SkiResortMod.Systems
                                                     : c.m_Flags & ~SkiPassPlanRules.FlagLockedDefault);
                 locked = $"; season {season} locked first at {PlanText(r.Plan)}";
             }
-            SkiPassPlanRules.Plan own = (c.m_Flags & SkiPassPlanRules.FlagOwnPlan) != 0 ? SkiPassPlanRules.Sanitize(c.Own) : r.Next;
+            SkiPassPlanRules.Plan own = SkiPassPlanRules.EditSeed((c.m_Flags & SkiPassPlanRules.FlagOwnPlan) != 0, c.Own, r.Next);
             string what;
             switch (edit)
             {
@@ -265,7 +265,8 @@ namespace SkiResortMod.Systems
                     own = SkiPassPlanRules.Sanitize(own);
                     c.SetOwn(own);
                     c.m_Flags |= SkiPassPlanRules.FlagOwnPlan;
-                    what = $"pass plan -> {PlanText(own)} (the area's own)";
+                    what = $"pass plan -> {PlanText(SkiPassPlanRules.OnSeason(own, ps.SaleMask, ps.RiseMask))} (the area's own" +
+                           (SkiPassPlanRules.MonthsSet(own) ? ")" : ", months by the season)");
                     break;
                 case AreaEdit.PlanDefault:
                     c.m_Flags = (byte)(c.m_Flags & ~SkiPassPlanRules.FlagOwnPlan);

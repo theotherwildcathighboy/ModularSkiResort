@@ -240,7 +240,7 @@ function PassesMonthRow({ l, city, samples, t }: { l: ResortLive | null; city: C
   );
 }
 
-/** The "Also" block's pass rows: the season's pass sales, the pre-season part, the pass holders skiing. */
+/** The "Also" block's pass rows: the season's pass sales, the part households bought at home (the hourly sale), the pass holders skiing. */
 function PassRows({ l, month, samples, t }: { l: ResortLive | null; month: string; samples: NumberSamples; t: Translate }): JSX.Element {
   const sold = l ? l.passesSoldSeason : -1;
   const holders = l ? l.passHoldersThisMonth : -1;
@@ -556,7 +556,7 @@ function PassLine({ sign, city, l, t }: { sign: Entity; city: CityStats; l: Reso
         winterMask={l ? winterMonthMask(l.winterStart, l.winterEnd) : 0}
         onPick={(p) => hubTriggers.setAreaPassMonths(sign, planMonthsArg(p))} t={t} />
       <SaleLine win={win} ticketsOff={ticketsOff} nextOpen={calendarMonthOf(firstBit(plan.saleMask), firstMonth)} risePct={inForce.risePct}
-        word={word} valueLeftPct={open && l ? l.valueLeftPct : 100} own={!!l && l.seasonOwn}
+        word={word} valueLeftPct={open && l ? l.valueLeftPct : 100}
         held={l && l.passLimit >= 0 ? l.passesInForce : -1} limit={l ? l.passLimit : -1} limitBy={l ? l.passLimitBy : 0} t={t} />
       <div className={styles.priceRowText}>
         <LocText entry={HUB_FMT.moneyPassNext} args={{
@@ -579,11 +579,11 @@ const LIMIT_BY: Readonly<Record<number, LocEntry>> = { 1: HUB_LOC.moneySaleTipTr
  *  now and the last month it holds, with the demand word of that price. Opening: the early price. Stepped: the risen price with its rise
  *  over the early price. Before the run: when it opens; after it: when the next season's sale opens (`nextOpen`). The tooltip names the
  *  next rise, the passes in force with their limit (`held`, `limit`), what sets that limit (`limitBy`: only the trails, the lodges or the
- *  lifts can raise it while a sale runs, its price is locked) and, late in the sale, the share of
- *  the winter left, or of the player's own season (`own`). the line always holds its place: "–" while the season's months
+ *  lifts can raise it while a sale runs, its price is locked) and, late in the sale, what a pass
+ *  is still worth (`valueLeftPct`). the line always holds its place: "–" while the season's months
  *  are not known, and with lift tickets off the line says there is no pass sale. */
-function SaleLine({ win, ticketsOff, nextOpen, risePct, word, valueLeftPct, own, held, limit, limitBy, t }: {
-  win: PlanWindow | null; ticketsOff: boolean; nextOpen: number; risePct: number; word: string; valueLeftPct: number; own: boolean;
+function SaleLine({ win, ticketsOff, nextOpen, risePct, word, valueLeftPct, held, limit, limitBy, t }: {
+  win: PlanWindow | null; ticketsOff: boolean; nextOpen: number; risePct: number; word: string; valueLeftPct: number;
   held: number; limit: number; limitBy: number; t: Translate;
 }): JSX.Element {
   if (ticketsOff) return <div className={styles.priceRowText}>{t(HUB_LOC.moneySaleTicketsOff)}</div>;
@@ -602,9 +602,7 @@ function SaleLine({ win, ticketsOff, nextOpen, risePct, word, valueLeftPct, own,
       t(HUB_LOC.moneySaleTip),
       open && win.next > 0 && <LocText key="s" entry={HUB_FMT.moneySaleTipStep} args={{
         PCT: numArg(risePct, Unit.Percentage), MONTH: monthName(win.through, t), PRICE2: numArg(win.next, Unit.Money) }} />,
-      open && !own && valueLeftPct >= 0 && valueLeftPct < 100 && <LocText key="v" entry={HUB_FMT.moneySaleTipValueLeft} args={{
-        PCT: numArg(valueLeftPct, Unit.Percentage) }} />,
-      open && own && valueLeftPct >= 0 && valueLeftPct < 100 && <LocText key="v" entry={HUB_FMT.moneySaleTipSeasonLeft} args={{
+      open && valueLeftPct >= 0 && valueLeftPct < 100 && <LocText key="v" entry={HUB_FMT.moneySaleTipValueLeft} args={{
         PCT: numArg(valueLeftPct, Unit.Percentage) }} />,
       open && held >= 0 && limit >= 0 && <LocText key="r" entry={HUB_FMT.moneySaleTipRoom} args={{
         N: numArg(held, Unit.Integer), MAX: numArg(limit, Unit.Integer) }} />,

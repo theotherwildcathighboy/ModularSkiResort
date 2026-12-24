@@ -208,8 +208,14 @@ cached. With the map's own dates it is `Automatic`: worth 1, the default masks, 
   keeps `PassTicket`: a party stays for days, not for a season.
 - **Sale months** of the default plan: the four months that end with the opening month, never before the turn of the pass year. The rise starts
   halfway. Two kinds of season sell in months 0 to 3 instead. One opens in the month of the turn. Of the other, at least half lies behind the turn.
-  A pass sold up to such an opening would run out soon after it. An own plan keeps its own months.
+  A pass sold up to such an opening would run out soon after it. The sale ends with the
+  season's last month, so July to August sells in July and August. A sale of one month has no rise.
+- **An own plan** follows the season too, until the player edits the month strip. Every price or rise edit stores the default masks (`EditSeed`), as the
+  versions before 1.2 did. `Resolve` reads exactly those masks as "no months set" (`OnSeason`). So nothing new is saved. A player who picks
+  exactly those months on the strip also follows the season.
 - **Value left** with the player's dates: 1 up to the end of the opening month, then the snow months still ahead over all of them.
+  After the opening month it is at most the value with the map's dates. Only a season with snow after the map's last month has more left.
+  The limit does not hold in the opening month: the whole season is still ahead then.
 - **A change in the middle.** The lock of a season holds the plan with its masks. So new months move the next sale, and no season sells twice. The
   worth and the value left follow at once for households that did not decide yet. The key of the pass year never moves.
 
