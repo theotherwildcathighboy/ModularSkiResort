@@ -150,10 +150,58 @@ window.__net = async (prefab, pts, mode = "Straight") => {
   if (!stop && !built && !pts.some(p => p[2] < 0)) stop = { refused: "clicked every point, but no new " + prefab + " stands in the city" };
   return Object.assign({ ok: !stop, prefab, built }, high ? { heights } : {}, raised.length ? { offTheGround: raised } : {}, stop);
 };
+// Replaces a standing street by another of the same width, with the game's Replace mode: a real drag from a to b along it, both inside the street. The
+// drag gives a one-way street its direction, so clicks alone leave it to chance. Houses stay. Check the lanes and `city` (Pathfind Failed) after it.
+window.__replace = async (prefab, a, b) => {
+  const refused = await __heldRefusal("__replace"); if (refused) return { ok: false, prefab, refused };
+  const camera = await __frame([a, b]); if (camera) return { ok: false, prefab, refused: camera };
+  const t = JSON.parse(await __cmd({ op: "tool", prefab, mode: "Replace" })); if (!t.ok) return { ok: false, prefab, refused: t.error };
+  await __sleep(400);
+  const steps = [{ op: "move", wx: a[0], wz: a[1], frames: 4 }, { op: "wait", frames: 14 }, { op: "down" }, { op: "wait", frames: 6 }];
+  const n = Math.max(2, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 60));
+  for (let i = 1; i <= n; i++) steps.push({ op: "move", wx: a[0] + (b[0] - a[0]) * i / n, wz: a[1] + (b[1] - a[1]) * i / n, frames: 8 });
+  steps.push({ op: "wait", frames: 20 }, { op: "up" }, { op: "wait", frames: 20 });
+  const r = JSON.parse(await __st({ op: "seq", steps }));
+  await __esc(); await __cmd({ op: "tool" });
+  return Object.assign({ ok: !r.error, prefab }, r.error ? { refused: r.error } : {});
+};
+// Takes the traffic lights off crossings (on: true puts them there) with the game's Traffic Lights upgrade: left click adds, right click removes. The game
+// adds lights by itself where a medium or large road meets another. nodes: [x, z] of each crossing. Reply: per point what stands there after it.
+window.__lights = async (nodes, on = false) => {
+  const refused = await __heldRefusal("__lights"); if (refused) return { ok: false, refused };
+  const near = async (p) => (JSON.parse(await __cmd({ op: "dump", all: ["Game.Net.TrafficLights", "Game.Net.Node"], none: ["Game.Common.Deleted", "Game.Tools.Temp"], show: ["Game.Net.Node"], limit: 2000 })).rows || [])
+    .some(r => Math.hypot(r.Node.m_Position.x - p[0], r.Node.m_Position.z - p[1]) < 14);
+  const rows = [];
+  try {
+    for (const p of nodes) {
+      if (await near(p) === on) { rows.push({ at: p, lights: on, changed: false }); continue; }
+      const camera = await __frame([p], 120); if (camera) { rows.push({ at: p, refused: camera }); continue; }
+      const t = JSON.parse(await __cmd({ op: "tool", prefab: "Traffic Lights" })); if (!t.ok) return { ok: false, refused: t.error, rows };
+      await __st({ op: "seq", steps: [{ op: "move", wx: p[0], wz: p[1], frames: 4 }, { op: "wait", frames: 20 }, { op: "click", button: on ? "left" : "right", after: 30 }] });
+      const now = await near(p); rows.push({ at: p, lights: now, changed: now === on });
+    }
+  } finally { await __esc(); await __cmd({ op: "tool" }); }
+  return { ok: rows.every(r => r.lights === on), rows };
+};
 // Zones the free cells of a rectangle, corner to corner, with the vanilla zone tool's marquee and a real drag. The rectangle follows the street under
-// the first corner, and it replaces an older zone. a, b: [x, z], both on cells beside a street. `cells` = the cells that changed to this zone.
-window.__zone = async (prefab, a, b) => {
+// the first corner, and it replaces an older zone. Cells under a building refuse the call, since another zone condemns the building: over: true zones anyway. a, b: [x, z], both on cells beside a street. `cells` = the cells that changed to this zone.
+window.__zone = async (prefab, a, b, { over = false } = {}) => {
   const refused = await __heldRefusal("__zone"); if (refused) return { ok: false, prefab, refused };
+  if (!over) {
+    const d = JSON.parse(await __cmd({ op: "dump", all: ["Game.Zones.Cell", "Game.Zones.Block"], none: ["Game.Common.Deleted", "Game.Tools.Temp"], show: ["Game.Zones.Cell", "Game.Zones.Block"], limit: 20000 }));
+    const x0 = Math.min(a[0], b[0]) - 4, x1 = Math.max(a[0], b[0]) + 4, z0 = Math.min(a[1], b[1]) - 4, z1 = Math.max(a[1], b[1]) + 4;
+    let built = 0;
+    for (const r of d.rows || []) {   // ZoneUtils.GetCellPosition; Right(d) = (d.y, -d.x)
+      const k = r.Block, w = k.m_Size.x, h = k.m_Size.y;
+      r.Cell.elements.forEach((e, i) => {
+        if (!e.m_Zone.m_Index || !/Occupied/.test(e.m_State)) return;
+        const u = (w - 2 * (i % w) - 1) * 4, v = (h - 2 * Math.floor(i / w) - 1) * 4;
+        const x = k.m_Position.x + k.m_Direction.x * v + k.m_Direction.y * u, z = k.m_Position.z + k.m_Direction.y * v - k.m_Direction.x * u;
+        if (x > x0 && x < x1 && z > z0 && z < z1) built++;
+      });
+    }
+    if (built) return { ok: false, prefab, cells: 0, refused: built + " cells there stand under buildings, and another zone would condemn them; over: true zones anyway" };
+  }
   const count = async () => {
     const d = JSON.parse(await __cmd({ op: "dump", all: ["Game.Zones.Cell"], none: ["Game.Common.Deleted", "Game.Tools.Temp"], show: ["Game.Zones.Cell"], limit: 20000 })), n = {};
     for (const r of d.rows || []) for (const c of r.Cell.elements) if (c.m_Zone.m_Index && /Visible/.test(c.m_State)) n[c.m_Zone.m_Index] = (n[c.m_Zone.m_Index] || 0) + 1;
