@@ -386,6 +386,12 @@ cannot be built (`ValidationSystem.cs:1459-1478`), so a city without income is s
   on the crossing in front of it (the game puts one there by itself), cleared it.
 - **Two bus lines fill at once.** A depot (150,000) and two one-way round lines of 9 stops with 5 buses each: after 8 hours 230 people wait, one line
   is over its seats. All of it costs 93,000 a month, wages included.
+- **A line fills when it joins homes and jobs directly.** Two lines with a detour to an attraction ran empty for months, three direct ones had riders in an hour.
+  Read where homes, jobs and shops stand (`dump` of residential buildings and of `Game.Companies.WorkProvider`) before you draw a line.
+- **The interval of an empty line does not move.** The game takes the travel time between stops from buses that board there (`TransportLineSystem.cs:468`). After a jam
+  an empty line can keep a bad value. A new line starts fresh.
+- **Every crossing with a medium road gets a traffic light by itself.** In a small town they cause the evening jam: `__lights` takes them off.
+- **Shops belong next to the homes.** With all shops on the far side of town the whole population drives there on top of the way to work.
 - **Importing power stays the cheap way** for a town of 10,000: 77,000 a month for half of it, while the gas plant costs 300,000 a month plus its gas.
 - **A zone that reaches over the front row** of another zone condemns those houses at once (17 of them, twice). End it behind the row.
 - **An attraction outside the center gets few people on foot:** 1.2 km were 3.2 hours on the clock. A bus line past it is the first thing it needs.
