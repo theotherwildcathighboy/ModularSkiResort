@@ -30,29 +30,26 @@ namespace SkiResortMod.Systems
     {
         /// <summary>Straight line from the lodge to the nearest point of a parking lane, or to a garage's entrance lane. Vanilla has no
         /// parking radius. A car trip is ONE pathfind (drive, park, walk to the door) with a capped cost. So the walk from the car is
-        /// what the radius stands for. 600 m is the largest round 100 m that fits. Its walk on foot (x SkiDayRules.DetourFactor) costs a
-        /// mid-weight tourist at most half the tourist trip budget (WalkCost, TouristMaxCost). The other half pays the drive in from the
-        /// border. 700 m costs 51 %. Field: residents with no closer parking walked about 790 m from the car to the near hill (2.6 game
-        /// hours at 0.30 km per hour).</summary>
+        /// what the radius stands for. Its walk on foot (x SkiDayRules.DetourFactor) costs a mid-weight resident 38 % of the budget of a
+        /// leisure trip (WalkCost, LeisureMaxCost). The rest pays the drive across town. A tourist's budget is half of that: the walk alone
+        /// takes 76 %, so tourists by car need parking closer to the door. Field: residents with no closer parking walked about 790 m from
+        /// the car to the near hill (2.6 game hours at 0.30 km per hour).</summary>
         public const float RadiusM = 600f;
         /// <summary>The system looks at a parking facility when its building center is within RadiusM + this. Its garage entrance lanes are
         /// then measured one by one (a big hall's entrance can sit well off its center).</summary>
         public const float FacilityReachM = 250f;
-        // The walk's pathfind cost, vanilla 1.6.0f1 (identical in 1.6.2f1). Cost = (length / speed x time weight + comfort cost x comfort
-        // weight) x random 0.5-1 (PathUtils.cs:28-35). Walking cost is 0.01 comfort per m (PedestrianPathfind.cs:10), added by length at
-        // PathUtils.cs:1304. Walk speed 6 km/h (HumanPrefab.cs:14, :43). Time weight 5 x (4 - 3.75 x leisure counter / 255), comfort
-        // weight 1 + 2 x random (CitizenUtils.cs:81-89): "mid" = leisure counter 128, comfort 2, random 0.75. Tourist budget = base
-        // 17,000 x tourist priority 64 / 128 (TripPriorityParametersPrefab.cs:12, :35 and TripPriorityParametersData.cs:83-86). The trip
-        // sets it at TripNeededSystem.cs:1403 and seeks attractions at :1441-1442. Class defaults: the shipped prefab values are unverified.
+        // The walk's pathfind cost, vanilla 1.7.0f1. Cost = (length / speed x time weight + comfort cost x comfort weight) x random 0.5-1
+        // (PathUtils.cs:28-35). The numbers are those of the shipped assets, not the class defaults. Walking costs 1 comfort per m, added by
+        // length. Walk speed 6 km/h. Time weight 5 x (2 - 1.75 x leisure counter / 15), comfort weight 1 + 2 x random (CitizenUtils.cs:83):
+        // "mid" = leisure counter 8, comfort 2, random 0.75. Budget = base 8,000 x priority / 128: tourist sights 64, a leisure trip 64 to
+        // 192 by need, mid 128 (TripPriorityParametersData.cs). In the game the walk measures 4.0 to 4.3 a meter, WalkCost says 3.9.
         public const float WalkSpeedMs = 6f / 3.6f;
-        public const float WalkComfortPerM = 0.01f;
-        // TODO 1.7.0: game 1.7.0f1 changed the time weight to 5 x (2 - 1.75 x counter / 15), counter 0-15 (CitizenUtils.cs:83). A mid
-        // counter (8) now gives 5.33, about half of 10.59, so the same budget pays roughly twice the walk. Kept at the 1.6 value: whether
-        // RadiusM follows is a design call, not a rebuild fix.
-        public const float MidTimeWeight = 5f * (4f - 3.75f * 128f / 255f);   // 10.59
+        public const float WalkComfortPerM = 1f;
+        public const float MidTimeWeight = 5f * (2f - 1.75f * 8f / 15f);      // 5.33
         public const float MidComfortWeight = 2f;
         public const float MeanRandom = 0.75f;
-        public const float TouristMaxCost = 17000f * 64f / 128f;            // 8,500
+        public const float TouristMaxCost = 8000f * 64f / 128f;             // 4,000
+        public const float LeisureMaxCost = 8000f * 128f / 128f;            // 8,000, mid need
         public const int BackstopTicks = 256;  // × 16 frames = 4,096
         public const int SignatureTicks = 16;              // parking-count check every 256 frames
         public const int MaxOwnerDepth = 8;

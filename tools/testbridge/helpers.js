@@ -419,6 +419,14 @@ window.__dsave = async (name) => {
     return "saved " + name + " resume " + (rs ? 1 : 0) + " target " + tg.previous + " | " + log.join(" | ");
   } finally { await __cmd({ op: "saveTarget", name: tg.previous }); }
 };
+// Leaves the city for the main menu without saving: pause menu, "Exit", "Exit To Main Menu". Answers before the load screen comes.
+window.__menu = async () => {
+  const log = [await __dpause()];
+  if (!__dtext("Exit")) return "no Exit in the menu | " + log.join(" | ");
+  await __sleep(1200);
+  if (!(__dtext("Exit To Main Menu") || __dtext("Exit to Main Menu"))) return "no Exit To Main Menu | " + log.join(" | ");
+  return log.concat("Exit", "Exit To Main Menu").join(" | ");
+};
 // Quit to the desktop. In a city: pause menu, "Exit", then "Exit To Desktop" in the dialog (1.6.4f1). At the main menu and in the
 // Editor there is no such path (the main menu's "Exit" opens a question that stayed open), and with a blank UI there is no menu at all:
 // those quit with app.exitApplication (GameManager.QuitGame), as does a menu path that misses a step. A timer armed first triggers it

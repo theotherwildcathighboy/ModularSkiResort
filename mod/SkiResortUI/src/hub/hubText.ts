@@ -736,6 +736,7 @@ export const HUB_LOC = {
   opsMissed: ["SkiResort.Hub.OPERATIONS[Missed]", "Trails missed tonight"],
   opsGuestLoss: ["SkiResort.Hub.OPERATIONS[GuestLoss]", "Guests lost to missed grooming"],
   opsSnowNow: ["SkiResort.Hub.OPERATIONS[SnowNow]", "Making snow now"],
+  opsNoGuns: ["SkiResort.Hub.OPERATIONS[NoGuns]", "Snowmaking is off on every trail."],
   opsNeeded: ["SkiResort.Hub.OPERATIONS[Needed]", "Needed from"],
   opsAreaTip: ["SkiResort.Hub.OPERATIONS_TIP[Area]", "All working grooming sheds of this ski area together."],
   opsAreaPumpTip: ["SkiResort.Hub.OPERATIONS_TIP[AreaPumps]", "All working pump houses of this ski area together."],
@@ -1151,6 +1152,7 @@ export const HUB_LOC = {
   todayConvert: ["SkiResort.Hub.CONVERT_LINE[Today]", "The old runs stay closed until they are converted."],
   statusLineSnow: ["SkiResort.Hub.STATUS_LINE_SNOW", "Closed: waiting for snow"],
   todayWinterClosed: ["SkiResort.Hub.TODAY[WinterClosed]", "The trails wait for snow. Each opens at a morning check."],
+  todayWinterPump: ["SkiResort.Hub.TODAY[WinterPump]", "Pump houses make snow in cold air."],
   todayWinterTram: ["SkiResort.Hub.TODAY[WinterTram]", "Only trams are open, for sightseeing. The trails wait for snow."],
   todayTipLiftsOpen: ["SkiResort.Hub.TODAY_TIP[LiftsOpen]", "The first chair of the day."],
   /* the sunset rule (ResortLive.unlitCloseMin) */

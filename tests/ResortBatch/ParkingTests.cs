@@ -32,27 +32,26 @@ namespace ResortBatch
                   w, "P$ from half the spaces with a fee: 5 of 10 yes, 4 of 10 no, 10 of 10 yes, none no, an empty group no");
         }
 
-        // P8: the radius is the largest round 100 m whose walk (x 1.3 detour) costs a mid tourist at most half the tourist budget.
+        // P8: the walk of the radius (x 1.3 detour) leaves a mid resident over half the leisure budget for the drive; for a tourist it does not.
         private static void RadiusFromWalkCost(Func<bool, string, string, bool> check)
         {
             const string w = "parking P8 (radius from the walk cost)";
             check(Math.Abs(SkiParkingRules.WalkSpeedMs - 1.6666666f) < 1e-5f, w, "walk speed 6 km/h = 1.667 m/s, got " + SkiParkingRules.WalkSpeedMs);
-            // 5 x (4 - 3.75 x 128 / 255) = 5 x (4 - 1.882353) = 10.588235
-            check(Math.Abs(SkiParkingRules.MidTimeWeight - 10.588235f) < 1e-4f, w, "mid time weight 10.588, got " + SkiParkingRules.MidTimeWeight);
-            check(SkiParkingRules.TouristMaxCost == 8500f, w, "tourist budget 17,000 x 64 / 128 = 8,500, got " + SkiParkingRules.TouristMaxCost);
-            // 100 m at time 10, comfort 2: (100 / 1.6667 x 10 + 100 x 0.01 x 2) x 0.75 = (600 + 2) x 0.75 = 451.5
+            // 5 x (2 - 1.75 x 8 / 15) = 5 x (2 - 0.933333) = 5.333333
+            check(Math.Abs(SkiParkingRules.MidTimeWeight - 5.333333f) < 1e-4f, w, "mid time weight 5.333, got " + SkiParkingRules.MidTimeWeight);
+            check(SkiParkingRules.TouristMaxCost == 4000f && SkiParkingRules.LeisureMaxCost == 8000f, w, "budgets: tourist 8,000 x 64 / 128 = 4,000, leisure 8,000, got "
+                  + SkiParkingRules.TouristMaxCost + ", " + SkiParkingRules.LeisureMaxCost);
+            // 100 m at time 10, comfort 2: (100 / 1.6667 x 10 + 100 x 1 x 2) x 0.75 = (600 + 200) x 0.75 = 600
             float c100 = SkiParkingRules.WalkCost(100f, 10f, 2f);
-            check(Math.Abs(c100 - 451.5f) < 0.05f, w, "WalkCost(100, 10, 2) = 451.5, got " + c100);
+            check(Math.Abs(c100 - 600f) < 0.05f, w, "WalkCost(100, 10, 2) = 600, got " + c100);
             check(SkiParkingRules.WalkCost(0f, 10f, 2f) == 0f, w, "WalkCost(0) = 0");
             check(float.IsNaN(SkiParkingRules.WalkCost(-1f, 10f, 2f)) && float.IsNaN(SkiParkingRules.WalkCost(float.NaN, 10f, 2f)), w,
                   "WalkCost of a negative or NaN length is NaN");
-            // 600 m x 1.3 = 780 m: (780 / 1.6667 x 10.588 + 780 x 0.02) x 0.75 = (4955.3 + 15.6) x 0.75 = 3728.2
+            // 600 m x 1.3 = 780 m: (780 / 1.6667 x 5.3333 + 780 x 2) x 0.75 = (2496 + 1560) x 0.75 = 3042
             float c600 = SkiParkingRules.MidWalkCost(SkiParkingRules.RadiusM);
-            check(Math.Abs(c600 - 3728.2f) < 1f, w, "MidWalkCost(600) = 3,728, got " + c600);
-            check(c600 <= SkiParkingRules.TouristMaxCost / 2f, w, $"the radius's walk {c600:F0} is at most half the budget");
-            // 700 m x 1.3 = 910 m: (910 / 1.6667 x 10.588 + 18.2) x 0.75 = 4349.5 > 4,250
-            float c700 = SkiParkingRules.MidWalkCost(SkiParkingRules.RadiusM + 100f);
-            check(c700 > SkiParkingRules.TouristMaxCost / 2f, w, $"100 m more ({c700:F0}) is over half the budget: the radius is the largest round 100 m");
+            check(Math.Abs(c600 - 3042f) < 1f, w, "MidWalkCost(600) = 3,042, got " + c600);
+            check(c600 <= SkiParkingRules.LeisureMaxCost / 2f, w, $"the radius's walk {c600:F0} leaves a resident over half the budget for the drive");
+            check(c600 > SkiParkingRules.TouristMaxCost / 2f && c600 < SkiParkingRules.TouristMaxCost, w, $"a tourist can walk it ({c600:F0} of 4,000) but keeps under half for the drive");
             check(SkiParkingRules.RadiusM % 100f == 0f, w, "the radius is a round 100 m");
         }
 

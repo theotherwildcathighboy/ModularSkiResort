@@ -266,7 +266,7 @@ They form a loop: services and transit raise land value, land value raises rents
 
 ## The first hour of a new city
 
-Read, not measured: the code with its line, the numbers of the shipped assets, and sums marked as reasoned. How to start one:
+Read first (the code with its line, the numbers of the shipped assets, sums marked as reasoned), then played once: "As played" below. How to start one:
 [start.md](start.md), "A new city". `br city` shows where it stands.
 
 **Money.** The city starts with 1,000,000 (asset; `CitySystem.cs:105`), every tax at 10 % (`TaxSystem.cs:319`), no debt and no credit. There is **no
@@ -354,9 +354,30 @@ cannot be built (`ValidationSystem.cs:1459-1478`), so a city without income is s
 - **A loan at the full line**, taken to pay the running loss.
 - **Cure:** stop building, look at the expenses in `br city`, let homes fill, set the budget of half-used services to 75 to 90 %, a tax point or two, and only then a loan.
 
-## Not verified
+**As played** (one city in the normal mode, map Mountain Village, December 2026; a month is a game day):
 
-- "The first hour of a new city" as a whole: nothing in it was played yet. First to check: XP per day, the income of the first 1,000 people, and whether shops do ask in an empty city.
+| Game time | People | Balance a month | What changed |
+|---|---|---|---|
+| 1.5 hours | 23 | -23,000 | power, water and sewer stand, homes fill at once |
+| day 3, 02:00 | 750 | +48,000 | milestone 3; half of the workers without a job |
+| day 3, 13:00 | 870 | +89,000 | an industry quarter: everybody has a job |
+| day 3, 24:00 | 1,830 | -72,000 | large clinic, cemetery, landfill, large school, police, fire: 285,000 a month in services |
+| day 4, 09:00 | 3,600 | +172,000 | more industry, shops and offices; police, fire and garbage at 75 % |
+
+- **Industry pays for the town:** 263,000 of 503,000 income with 3,600 people, homes 102,000, shops 77,000, offices 28,000. Zone it before the second service.
+- **The largest of each service is a trap.** `tool` and `__place` take the name with 01, which is often the large one (school 100,000 instead of
+  40,000, police 160,000 instead of 100,000). `prefabs match=School facts=true` shows price, upkeep and LOCKED first.
+- **Unemployment jumps with each quarter of homes** (0 to 25 % in some hours) and falls a few hours after industry and shops are zoned.
+- **Wind in a valley** gives 5 to 30 % of the plate. The regional power line is the better source: a transformer beside it (30,000, 3,000 a month) and one
+  high-voltage piece to its pylon, then 1 per unit: 17,000 a month for a third of the power of 1,500 people.
+- **A shortage of power shows at the last buildings**, not at the plant. `city` says `power makes, used`; look there first when a lift or a pump says "no power".
+- **A low-voltage line needs its end ON the street**, past the curb. At the curb it says "Powerline not connected".
+- **Zoning over a street that has homes** also changes the lots behind them: those houses are condemned. Zone the old type again and they stay.
+- **A milestone stops the clock** with its window. `run 8` closes it; `watch` does so after a minute.
+- **The fee income in the economy panel jumps.** It is the money of the last 1/128 day times 128: one sale of 960 shows as 122,880 a month
+  (`ServiceFeeSystem.cs`, `FeeToCityJob`). The balance gets the right sum.
+
+## Not verified
 
 - Industry and office demand, the choice of an industry by its goods, and how exports weigh in.
 - How the lanes of a crossing are put into groups of a light, and which of them may extend a green.

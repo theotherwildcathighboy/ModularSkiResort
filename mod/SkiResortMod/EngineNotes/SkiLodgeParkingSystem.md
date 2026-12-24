@@ -17,23 +17,22 @@ door. The pathfinder takes the cheapest whole route under the cost cap of the tr
 
 - Tourist parties: TripNeededSystem.cs:1403 sets `m_MaxCost = GetMaxCost(priority)`, and :1441-1442 seek `SetupTargetType.Attraction`,
   whose targets get -100 x attractiveness x random (CitizenPathfindSetup.cs:369).
-- GetMaxCost = 17,000 x priority / 128 (TripPriorityParametersData.cs:83-86). The tourist priority is 64
-  (TripPriorityParametersPrefab.cs:12, :35). This gives 8,500.
+- GetMaxCost = 8,000 x priority / 128 (TripPriorityParametersData.cs:91-94, shipped asset 1.7.0f1. The class default is 17,000). Tourist
+  sights have priority 64 = 4,000. A leisure trip has 64 to 192 by need: 4,000 to 12,000, with 8,000 at a middle need.
 - A car whose spot is taken re-paths with car + parking + walking at `kMaxPathfindCost` 17,000 (PersonalCarAISystem.cs:787-799). So once
   under way it parks at the cheapest free spot, which is the nearest one: walking dominates.
 - The cost of a lane = (length / speed x time weight + its own costs . weights) x random 0.5-1 (PathUtils.cs:28-35). Walking adds
-  0.01 comfort per m (PedestrianPathfind.cs:10, PathUtils.cs:1304) at 6 km/h (HumanPrefab.cs:14, :43).
-- The weights are in CitizenUtils.cs:81-89 (time 5 x (4 - 3.75 x leisure counter / 255), comfort 1 + 2 x random). A mid tourist
-  (leisure counter 128, comfort 2, random 0.75) pays 4.78 per m on foot, about 10 times a gravel road's (research
-  far-resort-travel-2026-10-31.md section 1).
+  1 comfort per m (shipped asset, class default 0.01) at 6 km/h.
+- The weights are in CitizenUtils.cs:83 (time 5 x (2 - 1.75 x leisure counter / 15), comfort 1 + 2 x random). A middle person
+  (leisure counter 8, comfort 2, random 0.75) pays 3.9 per m on foot. Measured with the game's pathfinder in a large city: 4.0 to 4.3.
 
 `SkiParkingRules.WalkCost` / `MidWalkCost` hold that model. 600 m straight x 1.3 detour (`SkiDayRules.DetourFactor`) = 780 m on
-foot = 3,728, 44 % of 8,500. 700 m = 4,350, 51 %. So 600 m is the largest round 100 m whose walk costs a mid tourist at most half
-the budget. That leaves the other half for the drive in from the border (TouristSpawnSystem.cs:105-111 starts the party at an
-outside connection). Field anchor: residents with no closer parking walked about 790 m from the car to the near hill. The walk took 2.6 game
-hours at 0.30 km per hour (research far-resort-travel-2026-10-31.md section 2). All are 1.6.0f1 lines, identical in 1.6.2f1.
-Unverified: the shipped TripPriorityParameters and HumanPrefab values (we read the class defaults). Also unverified: how a tourist party
-without a held car gets the car it parks (the effect is field-proven, DECISIONS 489).
+foot = 3,042: 38 % of a resident's leisure budget, 76 % of a tourist's. So the radius says what residents accept. A tourist who drives
+needs parking closer to the door, but in a large city the drive alone can be dearer than the tourist budget (measured: 5,451 for 6.9 km
+through town, parked at the door), so a smaller radius alone would not bring them. Field anchor: residents with no closer parking walked
+about 790 m from the car to the near hill. The walk took 2.6 game hours at 0.30 km per hour (research far-resort-travel-2026-10-31.md
+section 2).
+Unverified: how a tourist party without a held car gets the car it parks (the effect is field-proven, DECISIONS 489).
 
 What the row means: spaces inside the radius make arrivals possible, not certain (the drive and the competing attractions decide
 the rest, "necessary, not sufficient"). Spaces just outside the radius still draw some parties, fewer the farther they are. The row and

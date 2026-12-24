@@ -35,7 +35,7 @@ const M = (x) => (typeof x === 'number' ? Math.round(x / 1e6) : '?');
 
 /** One map in two lines, amounts in millions of the game's units, over the whole map. */
 export function mapLines(m) {
-    const c = m.connections ?? {}, r = m.resources ?? {}, has = Object.keys(c).filter((k) => c[k]), not = Object.keys(c).filter((k) => !c[k]);
+    const c = m.connections ?? {}, r = m.resources ?? {}, has = Object.keys(c).filter((k) => k !== '__Type' && c[k]), not = Object.keys(c).filter((k) => k !== '__Type' && !c[k]);
     return [`${m.name} | ${m.theme} | latitude ${n1(m.lat)} | ${n1(m.temp?.min)} to ${n1(m.temp?.max)} C | cloud ${Math.round(100 * m.cloud)} %, rain ${Math.round(100 * m.rain)} % | buildable ${m.area ? Math.round(100 * m.land / m.area) : '?'} %` +
             (m.locked ? ' | LOCKED' : '') + (m.needs?.length ? ` | needs ${m.needs.join(', ')}` : ''),
         `    ground water ${M(m.groundWater)}, fertile ${M(r.fertile)}, forest ${M(r.forest)}, oil ${M(r.oil)}, ore ${M(r.ore)}, fish ${M(r.fish)} | outside: ${has.join(', ') || 'none'}${not.length ? `; not: ${not.join(', ')}` : ''}`];

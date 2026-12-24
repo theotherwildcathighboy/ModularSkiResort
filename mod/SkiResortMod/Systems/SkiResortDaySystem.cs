@@ -55,6 +55,7 @@ namespace SkiResortMod.Systems
         private SkiResortAttractivenessSystem m_Attractiveness;
         private SkiDaySystem m_SkiDays;
         private SkiDaylightSystem m_Daylight;
+        private SkiLiftChargeSystem m_LiftCharge;   // a lift closed with its ski area (StormEvent)
         private TrailSnowSystem m_TrailSnow;   // the open season for TrailThin (SkiResortDayRules.ThinEvent)
         private SkiSnowReportSystem m_SnowReport;
 
@@ -472,7 +473,7 @@ namespace SkiResortMod.Systems
                     m_SkiDays.TryNightRunOpen(sign, out bool night);
                     bool held = kind == SkiDayEventKind.StormStop;
                     if (!SkiResortDayRules.StormEvent(SkiResortDayRules.InLiftHours(SkiResortDayRules.HourOf(m_Time.normalizedTime), night, m_Daylight.DayClose),
-                                                      area.StoppedToday.Contains(key), held))
+                                                      area.StoppedToday.Contains(key), held, LiftClosedAt(subject)))
                         return;
                     if (held)
                         area.StoppedToday.Add(key);
@@ -857,7 +858,8 @@ namespace SkiResortMod.Systems
                 {
                     long held = KeyOf(v.Base);
                     m_SkiDays.TryNightRunOpen(v.Sign, out bool nightHold);
-                    if (!area.StoppedToday.Contains(held) && SkiResortDayRules.StormEvent(SkiResortDayRules.InLiftHours(hour, nightHold, m_Daylight.DayClose), false, true))
+                    if (!area.StoppedToday.Contains(held) && SkiResortDayRules.StormEvent(SkiResortDayRules.InLiftHours(hour, nightHold, m_Daylight.DayClose), false, true,
+                                                                                                  LiftClosed(v.Base, v.Top)))
                     {
                         AddEvent(v.Sign, area, SkiDayEventKind.StormStop, minute, held);
                         area.StoppedToday.Add(held);
@@ -875,6 +877,23 @@ namespace SkiResortMod.Systems
             foreach (Entity s in m_Signs)
                 m_KnownSigns.Add(s);
             m_MapBuilt = m_Views.Count > 0 || m_Signs.Count > 0;
+        }
+
+        /// <summary>The lift's ski area has no open trail, so the lift is held anyway (SkiLiftChargeSystem.IsLiftClosed; a tram with sightseers never).</summary>
+        private bool LiftClosed(Entity baseStation, Entity top)
+        {
+            if (m_LiftCharge == null)
+                m_LiftCharge = World.GetExistingSystemManaged<SkiLiftChargeSystem>();
+            return m_LiftCharge != null && m_LiftCharge.IsLiftClosed(baseStation, top);
+        }
+
+        /// <summary>LiftClosed of the lift with this base station.</summary>
+        private bool LiftClosedAt(Entity baseStation)
+        {
+            foreach (SkiResortAttractivenessSystem.LiftScoreView v in m_Views)
+                if (v.Base == baseStation)
+                    return LiftClosed(v.Base, v.Top);
+            return false;
         }
 
         /// <summary>Trail open state (TrailThin / TrailBack, debounced; the player's Close resets the watch: no event), open trails per area,
