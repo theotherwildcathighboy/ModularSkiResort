@@ -97,7 +97,7 @@ namespace SkiResortMod.Systems
         /// not). One asked elsewhere, because its own area does not sell now, is still asked there later.</summary>
         public static bool NoStands(float ownM, float otherM) => !(otherM < ownM);
 
-        /// <summary>The other ski areas as one household sees them, by the distance of their nearest lodge. SaleJob adds every lodge of another
+        /// <summary>The other ski areas as one household sees them, by the distance of their nearest lodge. SaleJob and TicketJob add every lodge of another
         /// area once; None = no other area.</summary>
         public struct OtherAreas
         {
@@ -122,8 +122,9 @@ namespace SkiResortMod.Systems
             public bool NoStands(float ownM) => SkiPassRules.NoStands(ownM, NearestM);
 
             /// <summary>The pass this area sells the household (SkiSeasonPassArea.m_Flags): <paramref name="pool"/>, the area's own kind. A sold-out
-            /// area as near or nearer: 0, good only here. A pool pass would be good there too, past that area's limit.</summary>
-            public byte PassFlags(byte pool, float ownM) => SoldOutM <= ownM ? (byte)0 : pool;
+            /// area as near or nearer: 0, good only here. A pool pass would be good there too, past that area's limit. No other area sold
+            /// out (infinite): the pool, also when this area's own distance is not known (infinite).</summary>
+            public byte PassFlags(byte pool, float ownM) => SoldOutM < float.PositiveInfinity && SoldOutM <= ownM ? (byte)0 : pool;
         }
 
         // ---- Sale window (residents' season pass) ----

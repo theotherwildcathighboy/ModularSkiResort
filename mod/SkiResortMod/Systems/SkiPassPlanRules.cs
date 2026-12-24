@@ -257,6 +257,12 @@ namespace SkiResortMod.Systems
             return sameSign;
         }
 
+        /// <summary>A household that did not buy this season (<paramref name="flags"/>: SkiSeasonPass.m_Flags) is asked once more at its first
+        /// arrival at an area where that pass would not have been good (<paramref name="validHere"/>: PassValidAt of the standing). With one
+        /// area it never is.</summary>
+        public static bool AsksOnceMore(SkiMoneyRules.PassStanding standing, byte flags, bool validHere)
+            => standing == SkiMoneyRules.PassStanding.Declined && !validHere && (flags & SkiMoneyRules.PassFlagAskedTwice) == 0;
+
         // ---- Value left (steep pass demand in the winter) ----
 
         /// <summary>The climate winter in season positions: <paramref name="start"/> at or after ValueLeftEarliest, <paramref name="end"/>
