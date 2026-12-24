@@ -104,6 +104,7 @@ Notes...
 - Arrows on the ground show which way a lift station faces while you place it. They turn red when the station faces the wrong way.
 - You can no longer build trails, cat tracks or bowls outside the city limits. The trail turns red there while you draw. Trails you already have there stay.
 - Undo brings a deleted trail back with its snow and grooming. Splitting, cutting and joining trails keeps the snow where it lies.
+- A line at the cursor now says where to build the Ski Bus Depot. It warns you when a lodge is within walking distance.
 
 **Hub:**
 - The Fence tile now also draws a rope line: an orange rope with pennants on bamboo poles. It replaces the 12 m rope among the signs, and ropes you already placed stay.

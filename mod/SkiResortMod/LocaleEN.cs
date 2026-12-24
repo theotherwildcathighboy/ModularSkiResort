@@ -3040,6 +3040,10 @@ namespace SkiResortMod
                 // such a cat track is already there.
                 { "SkiResort.Tooltip.LODGE_OFF_ROAD", "No road here. This lodge needs a cat track within {DIST} linked to a road lodge or bus depot." },
                 { "SkiResort.Tooltip.LODGE_SUPPLIED", "No road here. The cat track supplies this lodge, and it needs no parking." },
+                // The same system while a Ski Bus Depot is placed. {DIST} is a length to the nearest road lodge (SkiDayRules.WalkMaxM).
+                { "SkiResort.Tooltip.DEPOT_NEAR_LODGE", "Too near a lodge: {DIST}. Build the Ski Bus Depot in town, near homes far from every lodge." },
+                { "SkiResort.Tooltip.DEPOT_IN_TOWN", "Guests without a car who live far from the lodge start their ski day here." },
+                { "SkiResort.Tooltip.DEPOT_NO_LODGE", "The Ski Bus Depot needs a lodge near a trail or lift first." },
                 // SnowShedTooltipSystem, the line under the cursor while a snow shed is drawn: a road, track or path near it runs more
                 // than SnowShedRules.BandDyM above or below the shed along a quarter of its length or more. {HEIGHT} is the median height
                 // difference (m / ft by the unit setting).
