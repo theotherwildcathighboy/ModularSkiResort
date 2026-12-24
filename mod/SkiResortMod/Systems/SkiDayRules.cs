@@ -257,7 +257,8 @@ namespace SkiResortMod.Systems
 
         /// <summary>A Ski Bus Depot's verdict. It uses CheckLodge's order with its road always required. IsSlopeside is replaced by "the
         /// area has a passing hill lodge". <paramref name="passingHillLodges"/> counts the area's real lodges passing CheckLodge. A
-        /// mountain lodge counts. A lodge gated only by the missing leisure tag counts, as step A keeps it in capacity.</summary>
+        /// mountain lodge counts. A lodge gated only by the missing leisure tag counts, as step A keeps it in capacity. The depot's own
+        /// leisure tag is not asked: ResortParkRulesSystem removes it from every depot (P4), so a depot never has one.</summary>
         public static LodgeReject CheckDepot(in LodgeFacts l, int passingHillLodges)
         {
             if (!l.IsLodgePrefab)
@@ -268,8 +269,6 @@ namespace SkiResortMod.Systems
                 return LodgeReject.Inactive;
             if (l.Destroyed)
                 return LodgeReject.Destroyed;
-            if (!l.LeisureTagged)
-                return LodgeReject.NoLeisureTag;
             if (!l.HasRoad)
                 return LodgeReject.NoRoad;
             return passingHillLodges > 0 ? LodgeReject.None : LodgeReject.NoHillLodge;

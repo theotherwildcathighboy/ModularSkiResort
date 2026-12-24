@@ -24,10 +24,8 @@ namespace SkiResortMod.Systems
             return BillFixedPerMonth + BillPerKmPerMonth * km;
         }
 
-        /// <summary>The coach runs while the depot passes its claim check. NoLeisureTag keeps it running: a Tourism Overhaul gate is the
-        /// busy park's temporary state (SkiDaySystem step A keeps such a lodge counted too), not a depot that went away.</summary>
-        public static bool IsBilled(SkiDayRules.LodgeReject verdict)
-            => verdict == SkiDayRules.LodgeReject.None || verdict == SkiDayRules.LodgeReject.NoLeisureTag;
+        /// <summary>The coach runs, and is paid, only while the depot can receive guests.</summary>
+        public static bool IsBilled(SkiDayRules.LodgeReject verdict) => verdict == SkiDayRules.LodgeReject.None;
 
         /// <summary>The depot stands but can send nobody up: the hub's one depot problem row.</summary>
         public static bool CannotWork(SkiDayRules.LodgeReject verdict)

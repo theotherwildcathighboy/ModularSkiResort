@@ -206,7 +206,7 @@ namespace ResortBatch
             x.UpkeepRate = gun.Total + lit.Total + groomed.Total + track.Total;
 
             // Depots: none until 3 %; area 1 gets a depot 3.2 km out and one whose distance is not finite (the fixed part only), area 2
-            // one 12.7 km out. The second is gated by the leisure tag for a while (still billed), then loses its hill lodge; area 2's
+            // one 12.7 km out. The second loses its hill lodge for a while; area 2's
             // loses its road; ski days off for a spell (the list is empty); all three without a hill lodge late in the year.
             var depots = new List<Depot>(3);
             bool daysOff = t >= 0.55 && t < 0.555;
@@ -217,8 +217,7 @@ namespace ResortBatch
                 depots.Add(new Depot
                 {
                     Sign = 1, DistanceM = float.NaN,
-                    Verdict = noHill || (t >= 0.40 && t < 0.45) ? SkiDayRules.LodgeReject.NoHillLodge
-                            : t >= 0.20 && t < 0.22 ? SkiDayRules.LodgeReject.NoLeisureTag : SkiDayRules.LodgeReject.None,
+                    Verdict = noHill || (t >= 0.40 && t < 0.45) ? SkiDayRules.LodgeReject.NoHillLodge : SkiDayRules.LodgeReject.None,
                 });
             if (!daysOff && t >= 0.05)
                 depots.Add(new Depot

@@ -108,10 +108,10 @@ namespace ResortBatch
         private static void Verdicts()
         {
             const string w = "bus C";
-            s_Check(SkiBusRules.IsBilled(LodgeReject.None) && SkiBusRules.IsBilled(LodgeReject.NoLeisureTag), w, "None and the temporary leisure gate bill");
+            s_Check(SkiBusRules.IsBilled(LodgeReject.None), w, "a working depot bills");
             foreach (LodgeReject v in Enum.GetValues(typeof(LodgeReject)))
             {
-                if (v != LodgeReject.None && v != LodgeReject.NoLeisureTag)
+                if (v != LodgeReject.None)
                     s_Check(!SkiBusRules.IsBilled(v), w, v + " bills nothing");
                 s_Check(SkiBusRules.CannotWork(v) == (v == LodgeReject.NoHillLodge || v == LodgeReject.NoRoad), w, v + ": the hub's depot row only for no hill lodge or no road");
             }
@@ -143,7 +143,8 @@ namespace ResortBatch
             l = GoodDepot(); l.NoRoadNeeded = true; l.HasRoad = false;
             s_Check(Rules.CheckDepot(l, 1) == LodgeReject.NoRoad, w, "NoRoadNeeded never excuses a depot: it needs its own road");
             l = GoodDepot(); l.LeisureTagged = false;
-            s_Check(Rules.CheckDepot(l, 0) == LodgeReject.NoLeisureTag, w, "no leisure tag first, as for a lodge");
+            s_Check(Rules.CheckDepot(l, 1) == LodgeReject.None, w, "a depot without a leisure tag works: ResortParkRulesSystem removes the tag from every depot");
+            s_Check(Rules.CheckDepot(l, 0) == LodgeReject.NoHillLodge, w, "without a tag the other checks still count");
             l = GoodDepot(); l.IsLodgePrefab = false; l.Destroyed = true;
             s_Check(Rules.CheckDepot(l, 1) == LodgeReject.NotLodge, w, "not a target + destroyed: NotLodge (the lodge order)");
             l = GoodDepot(); l.OnLiveSign = false;
