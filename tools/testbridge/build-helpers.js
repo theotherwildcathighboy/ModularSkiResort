@@ -165,6 +165,24 @@ window.__replace = async (prefab, a, b) => {
   await __esc(); await __cmd({ op: "tool" });
   return Object.assign({ ok: !r.error, prefab }, r.error ? { refused: r.error } : {});
 };
+// Takes the traffic lights off crossings (on: true puts them there) with the game's Traffic Lights upgrade: left click adds, right click removes. The game
+// adds lights by itself where a medium or large road meets another. nodes: [x, z] of each crossing. Reply: per point what stands there after it.
+window.__lights = async (nodes, on = false) => {
+  const refused = await __heldRefusal("__lights"); if (refused) return { ok: false, refused };
+  const near = async (p) => (JSON.parse(await __cmd({ op: "dump", all: ["Game.Net.TrafficLights", "Game.Net.Node"], none: ["Game.Common.Deleted", "Game.Tools.Temp"], show: ["Game.Net.Node"], limit: 2000 })).rows || [])
+    .some(r => Math.hypot(r.Node.m_Position.x - p[0], r.Node.m_Position.z - p[1]) < 14);
+  const rows = [];
+  try {
+    for (const p of nodes) {
+      if (await near(p) === on) { rows.push({ at: p, lights: on, changed: false }); continue; }
+      const camera = await __frame([p], 120); if (camera) { rows.push({ at: p, refused: camera }); continue; }
+      const t = JSON.parse(await __cmd({ op: "tool", prefab: "Traffic Lights" })); if (!t.ok) return { ok: false, refused: t.error, rows };
+      await __st({ op: "seq", steps: [{ op: "move", wx: p[0], wz: p[1], frames: 4 }, { op: "wait", frames: 20 }, { op: "click", button: on ? "left" : "right", after: 30 }] });
+      const now = await near(p); rows.push({ at: p, lights: now, changed: now === on });
+    }
+  } finally { await __esc(); await __cmd({ op: "tool" }); }
+  return { ok: rows.every(r => r.lights === on), rows };
+};
 // Zones the free cells of a rectangle, corner to corner, with the vanilla zone tool's marquee and a real drag. The rectangle follows the street under
 // the first corner, and it replaces an older zone. a, b: [x, z], both on cells beside a street. `cells` = the cells that changed to this zone.
 window.__zone = async (prefab, a, b) => {
