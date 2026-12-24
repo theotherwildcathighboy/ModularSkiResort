@@ -61,7 +61,8 @@ with one log line. The switch between Trail and Cat track keeps it, with its und
 The map tile purchase keeps the pending trail too, because a refusal sends the player there ("Buy the map tile first"). The vanilla button
 sets `MapTilePurchaseSystem.selecting`, which makes `SelectionToolSystem` the active tool with `SelectionType.MapTiles`. ToolSystem then stops
 our tool, and `ClosedByStop` sees that tool as the active one. It keeps the pieces and their undo steps and drops the solves. The next start of the
-trail tool shows them again, whatever tool ran in between. Bowl, Park and a load drop them. A graded create that waits for its report is not
+trail tool shows them again. Any other tool drops them (`ToolSystem.EventToolChanged`), but not the selection
+tool or the default tool. A hub row's Edit, Bowl, Park and a load drop them too. A graded create that waits for its report is not
 kept. The purchase ends in the default tool, so the player opens the trail tool again. Not proven in the game.
 
 ## Look

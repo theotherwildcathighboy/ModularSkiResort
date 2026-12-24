@@ -1,7 +1,7 @@
 // The city limits for our own tools: the map tiles the city has not bought. Vanilla refuses buildings, nets and areas there
 // (Game.Areas/ValidationHelpers.cs, ExceedsCityLimits); our trails, bowls and terrain writes never pass that validation.
 //   * A trail is judged by its corridor (spine and both walls), a bowl by its cells, a terrain write by its texels.
-//   * An edit is refused only when it puts more of the trail on land outside the city than before: a trail a save holds there stays editable.
+//   * An edit is refused only when it covers land outside the city that the trail did not cover before: what a save holds there stays editable.
 //   * Of() gives null when every tile is owned: every caller then skips the check.
 // Immutable (the cat track solve reads it on a worker). Pure: System + Unity.Mathematics. The tiles come from TrailSystem.Land.cs.
 // Tests: tests/TrailBatch/CityLand.cs. Engine notes: EngineNotes/TrailStrokeToolSystem.md (City limits)
@@ -20,9 +20,12 @@ namespace SkiResortMod.Systems
         /// and a third of the narrowest trail.</summary>
         public const float SlackM = 2f;
 
-        /// <summary>The corridor area (m2) that never counts as outside: the rounding of the stored points (1 cm). The area is exact, so a node put
-        /// into a trail or taken out leaves it as it is, and one edit can add no more than this (2 cm of a 30 m trail).</summary>
-        public const float SpareM2 = 0.5f;
+        /// <summary>An edit may reach this far (m) past the old corridor on land outside the city: the points stored to 1 cm and what the resampling of
+        /// a section still moves (at most 0.3 m, see the engine notes). It counts per edit.</summary>
+        public const float NewLandM = 0.5f;
+
+        /// <summary>The largest step (m) between two samples of a corridor, along the trail and across it. Half a terrain texel.</summary>
+        private const float SampleM = 2f;
 
         private const int GridN = 32;
 
@@ -163,122 +166,163 @@ namespace SkiResortMod.Systems
             return false;
         }
 
-        /// <summary>True when more than SpareM2 of a trail's corridor lies outside the city.</summary>
-        public bool AnyOutside(TrailShape s) => OutsideM2(s) > SpareM2;
-
-        /// <summary>The corridor area of a trail outside the city (m2): each segment's quad cut by each unowned tile. Exact, so splitting a segment
-        /// changes nothing. A tile that is no box counts whole, without the slack (the game's tiles are boxes).</summary>
-        public double OutsideM2(TrailShape s)
+        /// <summary>True when <paramref name="unowned"/> are the tiles of <paramref name="land"/> (null: none), in any order.</summary>
+        public static bool SameTiles(CityLand land, IReadOnlyList<float2[]> unowned)
         {
-            double sum = 0.0;
-            double2[] poly = null, work = null;
-            int n = s == null ? 0 : s.Count;
+            int n = 0;
+            for (int i = 0; unowned != null && i < unowned.Count; i++)
+            {
+                if (unowned[i] == null || unowned[i].Length < 3)
+                    continue;
+                if (land == null || !land.Holds(unowned[i]))
+                    return false;
+                n++;
+            }
+            return n == (land == null ? 0 : land.Count);
+        }
+
+        private bool Holds(float2[] ring)
+        {
+            int2 g = CellOf(ring[0]);
+            int c = g.y * GridN + g.x;
+            for (int k = m_First[c]; k < m_First[c + 1]; k++)
+            {
+                float2[] own = m_Rings[m_Items[k]];
+                bool same = own.Length == ring.Length;
+                for (int i = 0; i < ring.Length && same; i++)
+                    same = math.all(own[i] == ring[i]);
+                if (same)
+                    return true;
+            }
+            return false;
+        }
+
+        // ---- a trail's corridor
+
+        /// <summary>True when a part of a trail's corridor lies outside the city.</summary>
+        public bool AnyOutside(TrailShape s) => Reaches(s, null, null, false);
+
+        /// <summary>True when the corridor of <paramref name="s"/> covers land outside the city that neither <paramref name="a"/> nor
+        /// <paramref name="b"/> covers (both null: any land there). The corridor is sampled wall to wall. <paramref name="ends"/>: the old trails stop
+        /// at their end points, else each end counts with the half circle around it. The points that s shares with the start of a and with the end of
+        /// b (a alone: of a) are skipped, so an edit costs its own sections only.</summary>
+        private bool Reaches(TrailShape s, TrailShape a, TrailShape b, bool ends)
+        {
+            int n = s == null ? 0 : s.Count, first = 0, last = n - 1;
+            if (a != null)
+            {
+                while (first < n - 1 && first < a.Count - 1 && SamePoint(s, first, a, first) && SamePoint(s, first + 1, a, first + 1))
+                    first++;
+                TrailShape tail = b ?? a;
+                int shift = tail.Count - n;
+                while (last > first && last + shift > 0 && SamePoint(s, last, tail, last + shift) && SamePoint(s, last - 1, tail, last - 1 + shift))
+                    last--;
+            }
+            int atA = 0, atB = 0;
+            for (int i = first; i < last; i++)
+            {
+                float2 p = s.Pos[i], q = s.Pos[i + 1];
+                float wide = math.max(s.Width[i], s.Width[i + 1]), len = math.distance(p, q);
+                if (!(len > 1e-3f) || !Touches(math.min(p, q) - 0.5f * wide, math.max(p, q) + 0.5f * wide))
+                    continue;
+                float2 side = new float2(p.y - q.y, q.x - p.x) / len;
+                int along = math.max(1, (int)math.ceil(len / SampleM)), across = 2 * math.max(1, (int)math.ceil(0.5f * wide / SampleM));
+                for (int j = 0; j <= along; j++)
+                {
+                    float f = (float)j / along, w = math.lerp(s.Width[i], s.Width[i + 1], f);
+                    float2 mid = math.lerp(p, q, f);
+                    for (int k = 0; k <= across; k++)
+                    {
+                        float2 at = mid + side * (w * ((float)k / across - 0.5f));
+                        if (Outside(at) && !Covered(a, at, mid, ends, ref atA) && !Covered(b, at, mid, ends, ref atB))
+                            return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        private static bool SamePoint(TrailShape s, int i, TrailShape o, int k) => math.all(s.Pos[i] == o.Pos[k]) && s.Width[i] == o.Width[k];
+
+        /// <summary>True when the corridor of <paramref name="o"/> covers <paramref name="at"/>, to NewLandM. <paramref name="mid"/> is the spine point of
+        /// the sample's cross-section. <paramref name="hint"/> is the segment that covered the last sample: it is asked first.</summary>
+        private static bool Covered(TrailShape o, float2 at, float2 mid, bool ends, ref int hint)
+        {
+            int n = o == null ? 0 : o.Count;
+            bool near = hint + 1 < n && Near(o, hint, at);
+            for (int i = 0; i + 1 < n && !near; i++)
+                if (Near(o, i, at))
+                {
+                    near = true;
+                    hint = i;
+                }
+            return near && (!ends || !PastEnd(o, mid, out float2 end, out float2 dir) || math.dot(at - end, dir) <= NewLandM || InSegments(o, at));
+        }
+
+        /// <summary>Segment i with the round joints at its ends, or the chord from point i over the next one: a resampled section cuts the inside of a
+        /// bend, and the chord covers that cut.</summary>
+        private static bool Near(TrailShape o, int i, float2 at) =>
+            Beyond(at, o.Pos[i], o.Pos[i + 1], 0.5f * o.Width[i], 0.5f * o.Width[i + 1]) <= NewLandM ||
+            (i + 2 < o.Count && Beyond(at, o.Pos[i], o.Pos[i + 2], 0.5f * o.Width[i], 0.5f * o.Width[i + 2]) <= NewLandM);
+
+        /// <summary>How far <paramref name="at"/> lies outside the circles along the segment p-q, their radius running from <paramref name="hp"/> to
+        /// <paramref name="hq"/>. A narrowed trail lies inside the old trail's circles at every point: the spine moves by half of what the width
+        /// loses. So a narrowing passes at any bend and any taper.</summary>
+        private static float Beyond(float2 at, float2 p, float2 q, float hp, float hq)
+        {
+            float2 v = at - p, d = q - p;
+            float len = math.length(d), slope = len > 1e-3f ? (hq - hp) / len : 1f;
+            if (math.abs(slope) >= 1f)
+                return math.min(math.length(v) - hp, math.distance(at, q) - hq);   // one end's circle holds the other
+            d /= len;
+            float x = math.dot(v, d), y = math.abs(v.x * d.y - v.y * d.x);
+            float t = math.clamp(x + y * slope / math.sqrt(1f - slope * slope), 0f, len);
+            return math.length(new float2(x - t, y)) - (hp + slope * t);
+        }
+
+        /// <summary>True when the spine point <paramref name="mid"/> lies past an end of the old trail: that end is the nearest point of the old spine,
+        /// and mid is more than NewLandM in front of it. <paramref name="dir"/> points out of the trail.</summary>
+        private static bool PastEnd(TrailShape o, float2 mid, out float2 end, out float2 dir)
+        {
+            int n = o.Count, at = -1;
+            float best = float.MaxValue;
             for (int i = 0; i + 1 < n; i++)
             {
-                float2 a = s.Pos[i], b = s.Pos[i + 1];
-                float ha = 0.5f * s.Width[i], hb = 0.5f * s.Width[i + 1], h = math.max(ha, hb);
-                float2 lo = math.min(a, b) - h, hi = math.max(a, b) + h;
-                if (!(math.distance(a, b) > 1e-3f) || !Touches(lo, hi))
+                float2 v = mid - o.Pos[i], d = o.Pos[i + 1] - o.Pos[i];
+                float t = math.saturate(math.dot(v, d) / math.max(1e-6f, math.lengthsq(d))), far = math.lengthsq(v - d * t);
+                if (far >= best)
                     continue;
-                if (poly == null)
-                {
-                    poly = new double2[ClipPoints];
-                    work = new double2[ClipPoints];
-                }
-                double2 pa = new double2(a.x, a.y), pb = new double2(b.x, b.y), d = pb - pa;
-                double2 side = new double2(-d.y, d.x) / math.length(d);
-                double2 q0 = pa + side * (double)ha, q1 = pb + side * (double)hb, q2 = pb - side * (double)hb, q3 = pa - side * (double)ha;
-                CellsOf(lo, hi, out int2 g0, out int2 g1);
-                for (int y = g0.y; y <= g1.y; y++)
-                    for (int x = g0.x; x <= g1.x; x++)
-                    {
-                        int c = y * GridN + x;
-                        for (int k = m_First[c]; k < m_First[c + 1]; k++)
-                        {
-                            int t = m_Items[k];
-                            if (!(math.all(hi >= m_Lo[t]) && math.all(lo <= m_Hi[t])))
-                                continue;
-                            int2 first = math.max(g0, CellOf(m_Lo[t]));
-                            if (first.x != x || first.y != y)
-                                continue;   // a tile over several grid cells counts once
-                            if (m_Box[t])
-                                sum += InBox(m_InLo[t], m_InHi[t], q0, q1, q2, q3, poly, work);
-                            else
-                                sum += InRing(m_Rings[t], q0, q1, q2, q3, poly, work);
-                        }
-                    }
+                best = far;
+                at = i == 0 && t <= 0f ? 0 : i == n - 2 && t >= 1f ? n - 1 : -1;
             }
-            return sum;
+            end = dir = float2.zero;
+            if (at < 0)
+                return false;
+            end = o.Pos[at];
+            dir = end - o.Pos[at == 0 ? 1 : n - 2];
+            float len = math.length(dir);
+            if (!(len > 1e-3f))
+                return false;
+            dir /= len;
+            return math.dot(mid - end, dir) > NewLandM;
         }
 
-        /// <summary>A quad cut by four edges has at most eight corners; the rest is room for rounding.</summary>
-        private const int ClipPoints = 24;
-
-        private static double InBox(float2 lo, float2 hi, double2 q0, double2 q1, double2 q2, double2 q3, double2[] poly, double2[] work)
+        /// <summary>True when a segment of the trail covers the point without the round joints, to NewLandM.</summary>
+        private static bool InSegments(TrailShape o, float2 at)
         {
-            poly[0] = q0;
-            poly[1] = q1;
-            poly[2] = q2;
-            poly[3] = q3;
-            double2 l = new double2(lo.x, lo.y), h = new double2(hi.x, hi.y);
-            int n = Cut(poly, 4, work, l, new double2(1.0, 0.0));
-            n = Cut(work, n, poly, h, new double2(-1.0, 0.0));
-            n = Cut(poly, n, work, l, new double2(0.0, 1.0));
-            n = Cut(work, n, poly, h, new double2(0.0, -1.0));
-            return math.abs(Area2(poly, n)) * 0.5;
-        }
-
-        /// <summary>The part of a quad inside any simple ring: the sum over the ring's fan of triangles, each with its turn's sign.</summary>
-        private static double InRing(float2[] ring, double2 q0, double2 q1, double2 q2, double2 q3, double2[] poly, double2[] work)
-        {
-            double sum = 0.0;
-            double2 a = new double2(ring[0].x, ring[0].y);
-            for (int i = 1; i + 1 < ring.Length; i++)
+            for (int i = 0; i + 1 < o.Count; i++)
             {
-                double2 b = new double2(ring[i].x, ring[i].y), c = new double2(ring[i + 1].x, ring[i + 1].y);
-                double turn = (b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y);
-                if (turn == 0.0)
+                float2 v = at - o.Pos[i], d = o.Pos[i + 1] - o.Pos[i];
+                float len = math.length(d);
+                if (!(len > 1e-3f))
                     continue;
-                double sign = turn > 0.0 ? 1.0 : -1.0;
-                poly[0] = q0;
-                poly[1] = q1;
-                poly[2] = q2;
-                poly[3] = q3;
-                int n = Cut(poly, 4, work, a, Inward(a, b, sign));
-                n = Cut(work, n, poly, b, Inward(b, c, sign));
-                n = Cut(poly, n, work, c, Inward(c, a, sign));
-                sum += sign * math.abs(Area2(work, n)) * 0.5;
+                d /= len;
+                float x = math.dot(v, d);
+                if (x >= -NewLandM && x <= len + NewLandM &&
+                    math.abs(v.x * d.y - v.y * d.x) <= 0.5f * math.lerp(o.Width[i], o.Width[i + 1], math.saturate(x / len)) + NewLandM)
+                    return true;
             }
-            return math.abs(sum);
-        }
-
-        private static double2 Inward(double2 a, double2 b, double sign) => new double2(a.y - b.y, b.x - a.x) * sign;
-
-        /// <summary>The part of a convex polygon on the inward side of the line through <paramref name="at"/>. Returns its corner count.</summary>
-        private static int Cut(double2[] from, int n, double2[] to, double2 at, double2 inward)
-        {
-            int m = 0;
-            for (int i = 0; i < n; i++)
-            {
-                double2 a = from[i], b = from[i + 1 < n ? i + 1 : 0];
-                double da = math.dot(a - at, inward), db = math.dot(b - at, inward);
-                if (da >= 0.0 && m < to.Length)
-                    to[m++] = a;
-                if ((da >= 0.0) != (db >= 0.0) && m < to.Length)
-                    to[m++] = a + (b - a) * (da / (da - db));
-            }
-            return m;
-        }
-
-        private static double Area2(double2[] p, int n)
-        {
-            double sum = 0.0;
-            for (int i = 1; i + 1 < n; i++)
-            {
-                double2 a = p[i] - p[0], b = p[i + 1] - p[0];
-                sum += a.x * b.y - b.x * a.y;
-            }
-            return sum;
+            return false;
         }
 
         /// <summary>The bowl cells outside the city (cells at or above CoverageRules.InsideValue).</summary>
@@ -301,25 +345,23 @@ namespace SkiResortMod.Systems
 
         // ---- the refusals (null = allowed; land null = the city owns every tile)
 
-        /// <summary>RefuseTrail for a new trail with any part outside the city, and for an edit of <paramref name="old"/> that puts more of
-        /// the trail there. Called after TrailRules.Refusal (the shape is finite).</summary>
+        /// <summary>RefuseTrail for a new trail with any part outside the city, and for an edit of <paramref name="old"/> that covers land there that
+        /// old does not cover. Called after TrailRules.Refusal (the shape is finite).</summary>
         public static string Refusal(CityLand land, TrailShape s, TrailShape old = null)
         {
-            double now = land == null ? 0.0 : land.OutsideM2(s);
-            return now <= SpareM2 || (old != null && now <= land.OutsideM2(old) + SpareM2) ? null : RefuseTrail;
+            if (land == null || s == null || s.Count < 2)
+                return null;
+            // a longer trail: only then the half circle at the old end is new land (a narrowed end moves sideways and turns inside it)
+            bool longer = old != null && old.Count >= 2 &&
+                          ((PastEnd(old, s.Pos[0], out float2 top, out float2 _) && math.all(top == old.Pos[0])) ||
+                           (PastEnd(old, s.Pos[s.Count - 1], out float2 bottom, out float2 _) && math.all(bottom == old.Pos[old.Count - 1])));
+            return land.Reaches(s, old, null, longer) ? RefuseTrail : null;
         }
 
-        /// <summary>The same for the join of two trails into one: what both had outside the city before counts. Where they were outside, the joint
-        /// may close a gap of SlackM at its own width (the two ends rarely have the same width). A join uses up a trail, so this cannot add up.</summary>
-        public static string JoinRefusal(CityLand land, TrailShape joined, TrailShape a, TrailShape b)
-        {
-            double now = land == null ? 0.0 : land.OutsideM2(joined);
-            if (now <= SpareM2)
-                return null;
-            double before = land.OutsideM2(a) + land.OutsideM2(b);
-            double joint = before > SpareM2 ? SlackM * 0.5 * (a.Width[a.Count - 1] + b.Width[0]) : 0.0;
-            return now <= before + joint + SpareM2 ? null : RefuseTrail;
-        }
+        /// <summary>The same for the join of two trails into one: what one of them covers already is no new land. Two ends within SlackM count with
+        /// their half circles, because they rarely have the same width. A wider gap outside the city is new land.</summary>
+        public static string JoinRefusal(CityLand land, TrailShape joined, TrailShape a, TrailShape b) =>
+            land != null && land.Reaches(joined, a, b, math.distance(a.Pos[a.Count - 1], b.Pos[0]) > SlackM) ? RefuseTrail : null;
 
         /// <summary>RefuseBowl for a bowl with more cells outside the city than <paramref name="old"/> (null: a new bowl).</summary>
         public static string BowlRefusal(CityLand land, CoverageMask mask, CoverageMask old)

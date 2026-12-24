@@ -76,13 +76,22 @@ The tool runs in the ToolUpdate phase (`Mod.cs`: `ToolSystem` runs only the acti
   Game.Areas/ValidationHelpers.cs). Our trails, bowls and terrain writes never pass that validation, so `CityLand` (pure) checks them.
 - An unowned tile is `MapTile` + `Native`. `TrailSystem.Land()` caches the tiles by their count, so a purchase counts at once. It is null
   when the city owns every tile, and then nothing is checked.
-- The trail tool reads the tiles again when it starts (`ForgetLand`). This covers a change that keeps the count.
-- A trail is judged by the area of its corridor outside the city (`OutsideM2`). Each segment is cut exactly by each tile, so the points along
-  the trail do not change the area. Ground within `SlackM` (2 m) of an owned tile counts as inside.
-- An edit is refused only when it puts more of the trail outside than before. So a trail that a save holds outside the city stays, and
-  it can be renamed, deleted, given features and edited. Undo and the conversion of old runs never ask.
-- The comparison allows `SpareM2` (0.5 m2) for the rounding of the saved points. It is the same for every trail, so many edits in a row
-  add at most that much each.
+- The trail tool reads the tiles again when it starts (`ForgetLand`). This covers a change that keeps the count. `LandRevision` rises only
+  when the tiles differ (`CityLand.SameTiles`), so the hub's Connect reason stays when the tool opens.
+- The corridor is sampled wall to wall, every 2 m or closer. Ground within `SlackM` (2 m) of an owned tile counts as inside.
+- A new trail is refused for any sample outside. An edit is refused for a sample outside that the old corridor did not cover. So a trail that
+  a save holds there stays, and it can be renamed, deleted, given features and edited. A sideways move there covers new land and is refused.
+  Undo and the conversion of old runs never ask.
+- The old corridor is the circles along its spine, with the half width as the radius (`CityLand.Beyond`). A narrowing moves the spine by
+  half of what the width loses, so its circles lie inside the old ones. A narrowing is never refused, at any bend.
+- `TrailEditRules` resamples the two sections beside the node to 10 m, which cuts the inside of a bend. So the old corridor also counts the
+  chord over each point. Without the chord the cut reads up to 1.8 m, with it 0.3 m.
+- `NewLandM` (0.5 m) covers that rest and the 1 cm rounding of the saved points. It counts per edit, so 20 edits can creep 10 m. On the
+  inside of a bend one edit can also gain the chord's height (50 / radius, in meters).
+- Past the end of the old trail the circles do not count when the edit moves that end outward. An end that stays or turns in place can cover
+  the half circle around it, once.
+- A join compares with both old trails. Ends within `SlackM` join at any widths. A wider gap outside the city is new land.
+- Only the changed sections are sampled, so a handle drag stays cheap on a long trail.
 - The keys are `REFUSE_LAND` and `REFUSE_BOWL_LAND`. The readout, the red look, the dock's Create button and the notice show them while
   the player draws or drags. A handle drag of a built trail shows `DragRefusal`, the verdict that `TrailSystem.Edit` will give.
 - A loose end that would bend out of the city is not joined on Create (`TrailSystem.JoinsOnto`) or by Connect. The trail's other end still

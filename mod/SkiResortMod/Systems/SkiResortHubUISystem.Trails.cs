@@ -293,6 +293,7 @@ namespace SkiResortMod.Systems
                     }
                     ApplyDrawToTool();
                     string why = "hub edit" + SourceSuffix(r.Source);
+                    tool.DropKeptForTiles(why);   // the player wants this trail now, not the pending one from before a map tile purchase
                     string opened = bowl ? tool.ActivateArea(0f, why) : tool.ActivateStroke(why);
                     m_DrawBowl = bowl;
                     ApplyFocusRun(r.Entity, r.Source);   // fly to it: the handles show under the cursor

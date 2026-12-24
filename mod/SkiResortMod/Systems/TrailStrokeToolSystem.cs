@@ -92,6 +92,7 @@ namespace SkiResortMod.Systems
             public UnityEngine.Color[] Seg;
         }
 
+        private Action<ToolBaseSystem> m_ToolChangedHandler;   // TrailStrokeToolSystem.Pending.cs
         private OverlayRenderSystem m_Overlay;
         private TerrainSystem m_TerrainSystem;
         private TrailSystem m_Trails;
@@ -217,6 +218,8 @@ namespace SkiResortMod.Systems
             m_SnowLine = World.GetOrCreateSystemManaged<SkiSnowLineOverlaySystem>();
             OverlayJobCreate();   // the draw job's arrays (TrailStrokeToolSystem.OverlayJob.cs)
             PendingCreate();
+            m_ToolChangedHandler = OnToolChanged;   // TrailStrokeToolSystem.Pending.cs
+            m_ToolSystem.EventToolChanged += m_ToolChangedHandler;
             Mod.Log.Info($"{nameof(TrailStrokeToolSystem)} created (trail tool: own ToolBaseSystem, terrain raycast only; brush stroke with snaps, " +
                          "pending until Create, node and edge handles, split / join / section cut, right click = one stroke back, Ctrl+Z undo)");
         }
@@ -251,6 +254,8 @@ namespace SkiResortMod.Systems
 
         protected override void OnDestroy()
         {
+            if (m_ToolChangedHandler != null && m_ToolSystem != null)
+                m_ToolSystem.EventToolChanged -= m_ToolChangedHandler;
             m_ZoomBarrier?.Dispose();
             OverlayJobDestroy();
             base.OnDestroy();

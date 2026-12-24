@@ -1,10 +1,10 @@
 // The city limits (Systems/CityLand.cs): no new trail, bowl or grading on map tiles the city does not own. Cases TB-LA:
 // - 1 no unowned tile: nothing is refused. 2 Outside: the tiles, the slack at the border, no gap between two unowned tiles, the map's edge
 // - 3 a new trail: inside, across the border, by one wall only, along the border within the slack
-// - 4 edits of a trail a save holds outside: more is refused, a wide run-out inside gives a neck outside nothing, 20 edits do not add up
-// - 5 the join of two trails counts what both had outside. 6 bowls by their cells
+// - 4 edits of a trail a save holds outside: new land is refused, narrowing never is, 20 small edits stay within the tolerance per edit
+// - 5 the join of two trails may cover what one of them had. 6 bowls by their cells
 // - 7 the Create button's reason: the shape and highway refusals first, a bought tile, the kept verdicts
-// - 8 rings that are no boxes, the lookup grid against a plain scan. 9 the tools ask the rule (source)
+// - 8 rings that are no boxes, the same tiles in another order, the lookup grid against a plain scan. 9 the tools ask the rule (source)
 // - 10 an end whose join or snap would leave the city keeps its place, the other end still joins or snaps
 
 using System;
@@ -76,14 +76,14 @@ namespace TrailBatch
             Check(CityLand.Refusal(land, far) == trail, w, "a trail outside the city");
             Check(CityLand.Refusal(land, LaTrail(590f, 100f, 590f, 500f)) == trail, w, "the spine inside, one wall 5 m over the border");
             Check(CityLand.Refusal(land, LaTrail(586f, 100f, 586f, 500f)) == null, w, "a trail along the border, its wall 1 m over it");
-            Check(land.OutsideM2(LaTrail(100f, 300f, 500f, 300f)) == 0.0 && Math.Abs(land.OutsideM2(far) - 400.0 * 30.0) < 0.1, w, $"the area outside: {land.OutsideM2(far):F1} m2");
+            Check(!land.AnyOutside(LaTrail(100f, 300f, 500f, 300f)) && land.AnyOutside(far) && land.AnyOutside(LaTrail(100f, 300f, 900f, 300f)), w, "any part outside");
 
             // TB-LA4
             w = "TB-LA4";
             TrailShape old = LaTrail(100f, 300f, 900f, 300f);
             Check(CityLand.Refusal(land, old, old) == null, w, "no change");
             Check(CityLand.Refusal(land, LaTrail(100f, 300f, 800f, 300f), old) == null, w, "shorter outside");
-            Check(CityLand.Refusal(land, LaTrail(100f, 340f, 900f, 340f), old) == null, w, "moved along the border");
+            Check(CityLand.Refusal(land, LaTrail(100f, 340f, 900f, 340f), old) == trail, w, "moved aside: other land outside, although no more of it");
             Check(CityLand.Refusal(land, LaTrail(100f, 300f, 900f, 300f, 20f), old) == null, w, "narrower");
             Check(CityLand.Refusal(land, LaTrail(100f, 300f, 500f, 300f), old) == null, w, "back into the city");
             Check(CityLand.Refusal(land, LaTrail(100f, 300f, 1000f, 300f), old) == trail, w, "longer outside");
@@ -94,11 +94,9 @@ namespace TrailBatch
             for (float at = 480f; at <= 520f; at += 1.7f)
             {
                 TrailShape node = TrailEditRules.InsertNode(old, at, out int _);
-                Check(node != null && CityLand.Refusal(land, node, old) == null && Math.Abs(land.OutsideM2(node) - land.OutsideM2(old)) < 0.1, w,
-                      $"a node put in at {at:F1} m, beside the border");
+                Check(node != null && CityLand.Refusal(land, node, old) == null, w, $"a node put in at {at:F1} m, beside the border");
             }
             TrailShape neck = LaNeck(800f);
-            Check(Math.Abs(land.OutsideM2(neck) - 198.0 * 10.0) < 0.1, w, $"100 m wide in the city, a 10 m neck outside: {land.OutsideM2(neck):F1} m2");
             Check(CityLand.Refusal(land, neck, neck) == null && CityLand.Refusal(land, LaNeck(801f), neck) == trail && CityLand.Refusal(land, LaNeck(810f), neck) == trail, w,
                   "the neck gets no room from the wide run-out");
             TrailShape now = neck, slant = TrailRules.Line(new float2(400f, 200f), new float2(800f, 370f), 30f), split = slant;
@@ -115,11 +113,60 @@ namespace TrailBatch
                 split = more1;
             }
             Check(refused == 20 && ReferenceEquals(now, neck), w, $"20 edits in a row, 1 m longer each: {refused} refused");
-            Check(Math.Abs(land.OutsideM2(split) - land.OutsideM2(slant)) < 0.2, w, "20 nodes put in: the area outside is the same");
+            Check(CityLand.Refusal(land, split, slant) == null, w, "20 nodes put in: the same land as before");
             for (int k = 1; k <= 20; k++)
-                if (CityLand.Refusal(land, LaNeck(800f + 0.04f * k), now) == null)
-                    now = LaNeck(800f + 0.04f * k);
-            Check(land.OutsideM2(now) - land.OutsideM2(neck) <= 20.0 * CityLand.SpareM2, w, $"20 edits of 4 cm add {land.OutsideM2(now) - land.OutsideM2(neck):F1} m2 at most");
+                if (CityLand.Refusal(land, LaNeck(800f + 0.4f * k), now) == null)
+                    now = LaNeck(800f + 0.4f * k);
+            float crept = now.Pos[now.Count - 1].x - 800f;
+            Check(crept > 7.9f && crept <= 20f * CityLand.NewLandM, w, $"20 edits of 0.4 m creep {crept:F1} m: the tolerance counts per edit");
+            Check(CityLand.Refusal(land, now, neck) == trail, w, "the same 8 m in one edit is refused");
+
+            // the edge handle on a straight trail that crosses the border at an angle, and on a bend (radius 80 m) over the border and back
+            TrailShape bow = TrailRules.Smooth(Raw(d => new float2(540f + 80f * math.sin(d / 80f), 280f - 80f * math.cos(d / 80f)), 226f, 30f));
+            foreach (TrailShape line in new[] { slant, bow })
+            {
+                string which = ReferenceEquals(line, bow) ? "the bend" : "the straight trail";
+                Check(land.AnyOutside(line), w, which + " is partly outside");
+                int narrowed = 0, widened = 0, wideRefused = 0, wrongIn = 0;
+                float[] arc = TrailRules.Arc(line.Pos);
+                for (float at = 0f; at <= arc[arc.Length - 1]; at += 7.3f)
+                {
+                    TrailShape node = TrailEditRules.InsertNode(line, at, out int k);
+                    for (int side = 0; side < 2; side++)
+                        foreach (float inward in new[] { 1f, 4f, 10f })
+                        {
+                            narrowed++;
+                            if (CityLand.Refusal(land, TrailEditRules.EdgeDrag(node, k, side == 0, -inward, false, out int _, out float _), line) != null)
+                                wrongIn++;
+                        }
+                    if (node.Pos[k].x < 606f)
+                        continue;
+                    widened++;   // the right wall is the outer one of the bend
+                    if (CityLand.Refusal(land, TrailEditRules.EdgeDrag(node, k, false, 4f, false, out int _, out float _), line) == trail)
+                        wideRefused++;
+                }
+                Check(wrongIn == 0 && narrowed > 100, w, $"{which}: a node put in and its wall dragged 1, 4 and 10 m inward, {wrongIn} of {narrowed} refused");
+                Check(wideRefused == widened && widened > 5, w, $"{which}: the wall outside dragged 4 m outward, {wideRefused} of {widened} refused");
+                TrailShape wide = line;
+                int nodeK = 0;
+                foreach (int k in TrailEditRules.Controls(line))
+                    if (k < line.Count - 1 && line.Pos[k].x > 606f && nodeK == 0)
+                        nodeK = k;
+                float width = line.Width[nodeK];
+                for (int k = 0; k < 20; k++)
+                {
+                    TrailShape next = TrailEditRules.EdgeDrag(wide, nodeK, false, 0.4f, false, out int nextK, out float _);
+                    if (CityLand.Refusal(land, next, wide) != null)
+                        continue;
+                    wide = next;
+                    nodeK = nextK;
+                }
+                float grown = wide.Width[nodeK] - width;
+                Check(grown > 7.9f && grown <= 20f * CityLand.NewLandM, w, $"{which}: 20 drags of 0.4 m outward add {grown:F1} m, at most the tolerance each");
+                Check(CityLand.Refusal(land, wide, line) == trail, w, which + ": the same in one edit is refused");
+            }
+            TrailShape swept = TrailEditRules.MoveNode(old, old.Count - 1, new float2(901f, 300f), out int _);
+            Check(CityLand.Refusal(land, swept, old) == trail, w, "the end 1 m farther out: its half circle is no land of the old trail");
 
             // TB-LA5
             w = "TB-LA5";
@@ -127,6 +174,10 @@ namespace TrailBatch
             Check(joined != null && CityLand.JoinRefusal(land, joined, a, b) == null, w, "two trails outside the city join: no more of them is outside");
             TrailShape thin = LaTrail(700f, 300f, 1100f, 300f, 12f), uneven = TrailEditRules.Join(a, thin);
             Check(uneven != null && CityLand.JoinRefusal(land, uneven, a, thin) == null, w, "two trails of other widths join there too");
+            TrailShape gapped = LaTrail(708f, 300f, 1100f, 300f);
+            Check(CityLand.JoinRefusal(land, TrailEditRules.Join(a, gapped), a, gapped) == trail, w, "a join that closes a gap of 8 m outside the city");
+            TrailShape near1 = LaTrail(100f, 300f, 500f, 300f), near2 = LaTrail(508f, 300f, 900f, 300f);
+            Check(CityLand.JoinRefusal(land, TrailEditRules.Join(near1, near2), near1, near2) == null, w, "the same gap inside the city");
             Check(CityLand.JoinRefusal(land, old, LaTrail(100f, 300f, 400f, 300f), LaTrail(420f, 300f, 580f, 300f)) == trail, w, "a join that reaches out of the city");
 
             // TB-LA6
@@ -185,10 +236,12 @@ namespace TrailBatch
             }
             Check(wrong == 0, w, $"{wrong} of 20000 points read the wrong owner");
 
-            double cut = wedge.OutsideM2(LaTrail(700f, 50f, 1100f, 50f, 20f));   // the wedge holds z < x - 600: all of it here
-            Check(Math.Abs(cut - 400.0 * 20.0) < 0.1, w, $"a corridor inside the three-cornered tile: {cut:F1} m2");
-            cut = wedge.OutsideM2(LaTrail(700f, 100f, 1100f, 100f, 20f));   // its edge runs from (690, 90) to (710, 110)
-            Check(Math.Abs(cut - (400.0 * 20.0 - 0.5 * 10.0 * 10.0)) < 0.1, w, $"a corridor across its slanted edge: {cut:F1} m2");
+            Check(wedge.AnyOutside(LaTrail(700f, 50f, 1100f, 50f, 20f)), w, "a corridor inside the three-cornered tile (z < x - 600)");
+            Check(!wedge.AnyOutside(LaTrail(620f, 100f, 680f, 100f, 20f)) && wedge.AnyOutside(LaTrail(620f, 100f, 720f, 100f, 20f)), w, "a corridor before and across its slanted edge");
+            var turned = new List<float2[]> { tiles[2], LaTile(600f, 0f, 600f), null, tiles[1] };
+            Check(CityLand.SameTiles(land, turned) && CityLand.SameTiles(null, new List<float2[]>()) && CityLand.SameTiles(null, null), w, "the same tiles, in any order");
+            Check(!CityLand.SameTiles(land, new List<float2[]> { tiles[1], tiles[2] }) && !CityLand.SameTiles(null, tiles) && !CityLand.SameTiles(land, null) &&
+                  !CityLand.SameTiles(land, new List<float2[]> { tiles[1], tiles[2], LaTile(1200f, 0f, 600f) }), w, "one tile less, none, or another one");
 
             // TB-LA10
             w = "TB-LA10";
@@ -229,6 +282,13 @@ namespace TrailBatch
             Check(pend.Contains("m_PendingJoinsLand == m_Trails.LandRevision") && tool.Contains("m_Trails?.ForgetLand();"), w, "a bought tile refreshes the joins, the tool's start the tiles");
             Check(pend.Contains("selection.selectionType == Game.Tools.SelectionType.MapTiles") && tool.Contains("ClosedByStop();") && tool.Contains("Closed(kept);"), w,
                   "the map tile purchase keeps the pending trail");
+            Check(tool.Contains("m_ToolSystem.EventToolChanged += m_ToolChangedHandler;") && tool.Contains("m_ToolSystem.EventToolChanged -= m_ToolChangedHandler;") &&
+                  pend.Contains("DropKeptForTiles(\"another tool opened\")") && CtSrc("SkiResortHubUISystem.Trails.cs").Contains("tool.DropKeptForTiles(why);"), w,
+                  "another tool and a hub row's Edit drop the kept trail");
+            string limits = CtSrc("TrailSystem.Land.cs");
+            int guard = limits.IndexOf("if (!CityLand.SameTiles(m_Land, rings))", StringComparison.Ordinal);
+            Check(CtCount(limits, "m_LandRevision++;") == 1 && guard > 0 && limits.IndexOf("m_LandRevision++;", StringComparison.Ordinal) > guard, w,
+                  "the revision changes only with the tiles");
             Check(CtSrc("QuickRunsToolSystem.Trails.cs").Contains("TrailRules.Refusal(s, roads) ?? CityLand.Refusal(land, s)"), w, "the planner's snaps ask what the build asks");
             Check(track.Contains("CityLand.Refusal(Land(), s)") && track.Contains("CityLand.Refusal(Land(), end.Shape, old)") &&
                   CtSrc("TrackBed.cs").Contains("obs.Outside = land.Outside;"), w, "cat tracks: the trail and the graded banks");
