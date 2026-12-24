@@ -1,5 +1,7 @@
 # Playing the game
 
+Part of the test bridge's reference (list of all sections: [README.md](../README.md)). Building by script: [building.md](building.md).
+
 How the simulation works, as far as a test needs it. Each rule was read in the decompile of 1.7.0f1 and cites the file and line; folder names
 are left out (`TransportLineSystem.cs` is `Game.Simulation/TransportLineSystem.cs`). A number called "default" is the prefab class's: the
 shipped asset can hold another one, so read it in the game before you build on it. What was not checked says so.
@@ -63,7 +65,7 @@ school, sleep, shop for the household, leisure, go home.
   (`TourismSystem.cs:92-104`), every 32,768 frames = 3 h. Squares: one 100 counts as much as four 50s, and past an S of about 10 more adds little.
 - **Tourists wanted:** 15 x attractiveness up to 100, then 1,500 + 100 x log10(1 + excess) (`:171-180`). One household can come every 16 frames.
   The chance is 1 below 55 % of the target, falls to 0.05 at the target and is attractiveness / 1,000 above it, all x weather 0.5 to 1.5 (`:182-232`).
-  - In a test: a resort in a city that is already at 100 brings no more tourists, it only changes where they go. `tourism` reads all of it.
+  - In a test: one more attraction in a city that is already at 100 brings no more tourists, it only changes where they go.
 - **Where they stay:** a free hotel room beats every attraction (-5,000 against +5,000 cost), more free rooms are better, the price counts up to
   500 (`CitizenPathfindSetup.cs:65-95`). Without a hotel they leave after 19:12, without money for it after 16:48 (`TouristLeaveSystem.cs:62-69`).
 - **Which attraction:** each gets a bonus of 100 x attractiveness x a random number from 0 to 1 against the path cost
@@ -128,7 +130,7 @@ Read with `transit`, change with `transit action=set line="Tram 1" vehicles=17`,
 - **Cars of the household stay where they were parked** until that person comes back; at home the game may move one that stands too far away
   (`CitizenBehaviorSystem.cs:568-588`).
   - In a test: a full lot at night means nobody drove home. `parking near=x,z,radius` counts spaces, free places and whose cars
-    stand there; `market` has `parkingFull`.
+    stand there.
 
 ## Services
 
@@ -143,4 +145,4 @@ Read with `transit`, change with `transit action=set line="Tram 1" vehicles=17`,
 - Whether the bonus of an attraction counts against the cost cap of its trip.
 - Whether a driver changes the way in a jam, and what a car does when its chosen place was taken meanwhile.
 - The shipped assets' values where "default" is written, and the depot's vehicle counts by building.
-- How mods change these systems: Tourism Overhaul replaces the tourist spawner (`tourism` says so), others may replace more.
+- How mods change these systems: Tourism Overhaul replaces the tourist spawner, others may replace more.

@@ -1,4 +1,4 @@
-// Op "market": who the ski areas' guests are and what they can pay, in one read. Actions and arguments: ref/ops.md. It writes no
+// Op "market": who the ski areas' guests are and what they can pay, in one read. Actions and arguments: ref/ops-ski.md. It writes no
 // component, no setting and nothing into the save; the watch (`start`) is bridge memory. The mod's numbers come by reflection, and a field
 // that a build does not have reads null, so the same op compares two builds. A snapshot is a sync point: one slow frame. A game month is
 // one day, so the *LastMonth numbers of the hub rows right after midnight are the whole day before.

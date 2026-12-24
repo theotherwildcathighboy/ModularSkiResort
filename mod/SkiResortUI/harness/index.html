@@ -202,7 +202,7 @@
     const txt = await (await fetch("../build/SkiResortMod.mjs")).text();
     const m = /Build: (\S+)/.exec(txt); bundleStamp = m ? m[1] : "";
     applyScenario();
-    // r17: ?mapDump=<url> replays a trailMap payload the bridge op trailMap wrote (tools/testbridge/ref/building.md "Replay a field map").
+    // r17: ?mapDump=<url> replays a trailMap payload the bridge op trailMap wrote (tools/testbridge/ref/our-cities.md "Replay a field map").
     // The live relief / panorama images exist only in the game: the replay shows Plan on the cells.
     const mapDump = new URLSearchParams(location.search).get("mapDump");
     if (mapDump) {

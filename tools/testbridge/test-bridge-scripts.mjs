@@ -147,6 +147,8 @@ test('the general bridge knows no mod: no name of ours outside Ski/, no use of a
     const ours = members(general), theirs = [...members(ski)].filter((n) => !ours.has(n) && n.length > 5 && n !== 'readonly');
     assert.ok(theirs.length > 300, `${theirs.length} members of Ski/ found`);
     for (const { f, text } of general) { const words = new Set(code(text).match(/\w+/g)); assert.deepEqual(theirs.filter((n) => words.has(n)), [], f); }
+    // The two "how to play" pages and the general op table: for a reader who knows neither our mod nor our cities
+    for (const f of ['playing.md', 'building.md', 'ops.md']) assert.doesNotMatch(fs.readFileSync(path.join(here, 'ref', f), 'utf8').replaceAll('SkiTestBridge', '').replaceAll('ops-ski.md', ''), /\b[Ss]ki\b|\bSki[A-Z]\w+|\b[Ll]odge|\b[Rr]esort|Lakeland|Ash Flat/, f);
     const a = opsOf('./TestBridgeSystem.cs'), b = opsOf('./Ski/TestBridgeSystem.Ski.cs');
     assert.deepEqual(a.filter((op) => b.includes(op)), []); assert.equal(new Set([...a, ...b]).size, a.length + b.length);
 });

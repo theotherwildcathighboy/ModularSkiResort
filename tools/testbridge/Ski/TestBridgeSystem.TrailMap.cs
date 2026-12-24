@@ -5,7 +5,7 @@
 // binding builds only while open and observed); the op pushes the binding once first, so the file is the current layout.
 // {op: "trailMap", action: "read"}: the same payload inline (small maps; the file is the usual route).
 // The load counterpart is the harness: mod/SkiResortUI/harness/index.html?mapDump=<url> shows the dumped payload in the "Trail map open"
-// scenario (ref/building.md "Replay a field map"). Read-only: nothing is written into the game, nothing is saved.
+// scenario (ref/our-cities.md "Replay a field map"). Read-only: nothing is written into the game, nothing is saved.
 using System;
 using System.IO;
 using Newtonsoft.Json;
