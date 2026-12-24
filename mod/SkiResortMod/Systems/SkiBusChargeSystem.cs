@@ -1,4 +1,4 @@
-// The coach bill of the Ski Bus Depots. Every depot that SkiDaySystem reads as working (SkiBusRules.IsBilled) bills
+// The coach bill of the Ski Bus Depots, only while depots take guests (SkiDepotRules.DepotTakesGuests). Every depot that SkiDaySystem reads as working (SkiBusRules.IsBilled) bills
 // SkiBusRules.MonthlyBill(straight-line distance to its area's nearest hill lodge) per month. The bill accrues on an AccrualMeter (the
 // lift charge's and the run upkeep's too) and is debited from PlayerMoney. Each depot's share is booked in the ledger under its ski area
 // (SkiResortLedger.AddBusCharge).

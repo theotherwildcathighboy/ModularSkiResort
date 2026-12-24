@@ -41,7 +41,7 @@ Draw lifts up your mountain and trails down it. Your citizens and tourists line 
 - **Night on the mountain.** Floodlights at dusk, groomers on the trails at night, lit lodge windows. A lit trail keeps the resort open into the evening.
 - **Resort Planner.** Outline a mountainside and get a plan of linked trails, cat tracks and lifts.
 - **Seasons.** Snow melts in spring, trails close, and chairlifts and gondolas stop. The aerial tram keeps running for summer sightseeing. Northern and Southern Hemisphere maps both work.
-- **Lodges, Ski School, Ski Patrol and a Ski Bus Depot.** Five lodges, a school, two patrol buildings, and a coach stop in town for a hill too far away. A landmark, signature or recreation building near the trails can join the resort as a lodge.
+- **Lodges, Ski School, Ski Patrol and a Ski Bus Depot.** Five lodges, a school, two patrol buildings, and a bus depot with 10 buses for the bus line from town to your lodge. A landmark, signature or recreation building near the trails can join the resort as a lodge.
 - **One hub.** Build, run and watch the resort from one window: attraction, trails, lifts, guests, finances and history, with every problem, its cause and what fixing it is worth. Today has a snow report.
 - **A resort economy.** Tickets, season passes, lessons and lodge spend against running costs. The resort tourism bonus raises the whole city's Tourist Appeal, as an airport does.
 

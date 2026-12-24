@@ -1,5 +1,8 @@
 # SkiCoachSystem: the depots' visual coach
 
+**No coach drives while `SkiDepotRules.DepotTakesGuests` is off.** `SkiDaySystem.CopyDepots` is then empty, and the system deletes the coaches
+that an older save holds. The rest of this page says what the code does when the switch is on.
+
 Citations: `tools/decompile/1.6.2f1/`. Research and rejected options: docs/research/ski-bus-visual-2026-10-31.md.
 
 Each working depot (`SkiBusRules.IsBilled`, plus a far end, below) gets one `Bus01` with `PublicTransportFlags.DummyTraffic`. The bus

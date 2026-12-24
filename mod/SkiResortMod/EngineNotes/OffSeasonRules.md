@@ -40,7 +40,7 @@ except when the saved staff reads half (`ReadsHalf`, `WaitingAtLoad`). So a load
 | Building | Closes | Opens |
 | --- | --- | --- |
 | Lodge, Ski School | The area turns off-season | The area is back in season |
-| Bus depot | As a lodge | As a lodge. It stays open in an area whose tram runs in summer |
+| Bus depot | Never (`SkiDepotRules.StaysOpen`): its buses run the city's lines all year | At once, when the resort closed it in an older save |
 | Grooming shed | Off-season, outside the guns' season and the open season | There is snow to groom, or the area is back in season |
 | Pump house | Off-season, outside the guns' season | Its guns want water, or the area is back in season |
 | Ski Patrol | Off-season, outside the guns' season and the open season, also in an area whose tram runs in summer: it has no work there | `PatrolWork`, or the area is back in season |
@@ -61,4 +61,4 @@ except when the saved staff reads half (`ReadsHalf`, `WaitingAtLoad`). So a load
 - After a load the edge is unknown. The buildings close only when no building of the area carries the marker (a save from before the
   rule). Otherwise the open ones are the player's. One case stays open. When the player
   switches on the only closed building of an area, no marker is left there. That building closes once more after a load.
-- A shed or a depot built off-season stays on until the next close.
+- A shed built off-season stays on until the next close.

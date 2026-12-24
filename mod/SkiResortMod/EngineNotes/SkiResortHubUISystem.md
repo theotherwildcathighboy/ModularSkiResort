@@ -582,6 +582,7 @@ Appended fields and bindings by contract:
   The census lot groups of 10 or more spaces are places too. So are the vanilla hotels, clinics, restrooms and stops of the places scan.
   The map signature now holds the grading scheme and the unit setting. A switch with the map open rebuilds the map. Every path
   writes every field.
+- Problem code 39 `DepotNoLine` has no contract step: a bus depot stands and no line stops at a lodge of its area. Its `subject` is the depot. No field was added.
 - 129 (out of time): problem code 38 `SkiDaysOutOfTime`. Many guests of the last day ran out of time on the way, by any way to travel (`SkiDayRules.ManyTooLate`).
   Its `subject` is the sign. It stands for row 20 when that row has the cause 4 (out of time). No field was added.
 - 128 (budgets): `ResortLive` ends with `budgets`, 16 parts of 1,000 (`SkiBudgetRules.Shares`). The first 8 are residents by budget (0.7 to 1.4), the last 8 are tourists.

@@ -78,7 +78,7 @@ Ski days send skiers to a lodge, so they need one. Any tier works if it meets th
 - **Parking:** car spaces of any kind within **600 m**, counted per lodge with a road. Tourist parties from outside the city drive, and none arrive at a lodge with 0 spaces. The nearer the spaces, the more come. Hotel guests within **900 m** walk. A blue ring shows the 600 m when you place or select a lodge with a road. Hub line: *Lodge without parking* (*No parking: Lodge X*). The hub's **Guests** view shows each lodge's count.
 - **Parking limit:** the car spaces in reach also cap how many skiers come by car each day. When every lot is full, the hub's ski-day row says *Parking: 0 more by car*. From then on, a guest whose car stands at home leaves it there and walks or takes transit. A guest who is out with the car does not come. Skiers who walk or come by bus are not limited by parking.
 - **Off-season staff:** after **12 game hours** with no open trail, lodges and the Ski School keep **half** their staff (rounded up) and wages until an hour after a trail opens. This also applies in winter, for example when a long thaw closes every trail. Staff on the job host halve too. An open patrol building keeps all its staff. Upkeep stays. Advanced option *Half staff with no open trail*, default on.
-- **Off-season closing:** a resort that has opened stays in season until the open season ends, also while a thaw closes every trail. With a December winter that is November to May, longer on a cold mountain or as you set it ([Ski Season](/guides/runs-and-snow/#ski-season)). When a ski area turns off-season, its lodges, Ski School, Ski Bus Depot, grooming sheds, pump houses and patrol buildings close. They pay a tenth of the upkeep and no wages. They open again an hour after a trail opens. A pump house opens when its snow guns start, a grooming shed when there is snow to groom. The patrol opens early, see [Ski Patrol](#ski-patrol). The lodge of a tram that runs in summer stays open, and so does that ski area's depot. A building you deactivate or activate yourself stays as you set it, and so does a lodge built off-season. The hub does not list the lodges it closed as a problem: the Attraction view shows *Lodges closed for the off-season: N*. A lodge you deactivate yourself is still a problem (*Lodges deactivated*). Option *Close buildings off-season*, default on.
+- **Off-season closing:** a resort that has opened stays in season until the open season ends, also while a thaw closes every trail. With a December winter that is November to May, longer on a cold mountain or as you set it ([Ski Season](/guides/runs-and-snow/#ski-season)). When a ski area turns off-season, its lodges, Ski School, grooming sheds, pump houses and patrol buildings close. They pay a tenth of the upkeep and no wages. They open again an hour after a trail opens. A pump house opens when its snow guns start, a grooming shed when there is snow to groom. The patrol opens early, see [Ski Patrol](#ski-patrol). The lodge of a tram that runs in summer stays open. The [Ski Bus Depot](#ski-bus-depot) never closes, because its buses run the city's lines all year. A building you deactivate or activate yourself stays as you set it, and so does a lodge built off-season. The hub does not list the lodges it closed as a problem: the Attraction view shows *Lodges closed for the off-season: N*. A lodge you deactivate yourself is still a problem (*Lodges deactivated*). Option *Close buildings off-season*, default on.
 - **Job host:** the active lodge with a road nearest the Welcome Sign, else the sign, employs the staff of the buildings without staff of their own (Hut, Summit, both patrol buildings, an off-road lodge) and of the lifts: a fixed grip 1, a detachable or a gondola 2, a tram 3. Off-season only a tram that runs keeps its staff. They take the job host's education mix.
 
 ## Guests at a Far Hill
@@ -88,7 +88,7 @@ Residents only take ski days within the longest ski-day trip (**7 km** by defaul
 - **Faster access roads:** the trip has to fit before closing.
 - **Hotels:** only tourists staying in a hotel take ski days. Without hotels, tourist parties still come on leisure if the lodge has parking.
 - **Parking at the lodge:** one far hill went from 0 tourists to about 200 a month with a single 41-space lot.
-- **A [Ski Bus Depot](#ski-bus-depot) in town.**
+- **A bus line that stops within 300 m** (985 ft) of a lodge. A [Ski Bus Depot](#ski-bus-depot) supplies its buses.
 
 ## Ski School
 
@@ -114,18 +114,19 @@ Two buildings: <Icon name="building-patrol-hut" alt="Ski Patrol Hut icon" /> **S
 
 ## Ski Bus Depot
 
-<Icon name="building-bus-depot" alt="Ski Bus Depot icon" /> Few ski-day guests make a trip beyond about **7 km**, so a good hill beyond that draws almost nobody. The depot is a coach stop in town: a guest who starts there needs only the time from home to the depot. Each guest compares the depot with the nearest lodge. The whole trip counts, with the wait and the coach ride there and back. It also counts how many guests arrived before. A lodge beyond the reach never wins. Guests at a depot need no parking space at a lodge. In testing, about 1 in 10 carless trips to a lodge 3 to 5 km away arrived. About 19 in 20 trips to the depot arrived. In testing, it took an out-of-reach hill from **0** ski-day guests to about **20 %** of its potential, like a hill beside town, and the hill earned about **5** times the coach bill.
+<Icon name="building-bus-depot" alt="Ski Bus Depot icon" /> A bus depot with **10** buses for the city's bus lines. Draw a bus line from town to a lodge, and guests ride it to the ski area. The depot brings no guests by itself.
 
-<Shot src="ski-bus-depot.jpg" label="A Ski Bus Depot at night. Its panels show the ski area, the guests by bus this month and the coach bill." />
-
-- **Link:** the nearest Welcome Sign at **any distance**. It is the only building without the radius limit.
-- **Requirements:** its own road, and at least one active hill lodge (a Mountain Hut or Swanky Summit Lodge counts).
-- **Placing it:** a line at the cursor warns when a lodge with a road is within **900 m**. Build the depot in town, near homes far from every lodge.
-- **Guests:** count as the area's guests and pay tickets, lessons and passes, but no lodge spend.
+- **Buses:** every bus line of the city can use them, not only a line to the ski area. The lines share the buses of all bus depots.
+- **Unlocks:** the depot opens bus stops and bus lines, like the Bus Depot of the base game.
+- **The stop:** a line counts when it stops within **300 m** (985 ft) of a lodge and has vehicles. More guests without a car then set out for that lodge ([The Trip to the Ski Area](/guides/how-demand-works/#the-trip-to-the-ski-area)).
+- **Cost:** **60,000** to build and **12,000** a month. It has no coach bill.
+- **Requirements:** its own road.
+- **Summer:** it stays open when the season ends, so your lines keep their buses.
 - **Skier room and score:** adds neither.
-- **Coach bill:** **1,500** a month plus **300** per straight-line km to the area's nearest hill lodge, shown as *Ski bus* in the hub's Finances view. A depot that cannot work, or is closed for the off-season, bills nothing.
-- **Hub lines:** *Bus depot: road required*, *Bus depot: no hill lodge*.
-- **The coach:** a SKI BUS coach drives between the depot and the nearest lodge with a road. It carries nobody: guests make the trip themselves.
+- **Lodges without a road:** a cat track that reaches the depot supplies them ([Guest Requirements](#guest-requirements)).
+- **Link:** the nearest Welcome Sign at **any distance**. It is the only building without the radius limit.
+- **Hub line:** *Ski bus depot: no bus line stops at a lodge*. It shows while a depot stands and no line stops within 300 m of a lodge of its ski area. A tram line at the lodge counts too.
+- **Older saves:** a depot that already stands gets its buses when you load the city.
 
 ## Ticket Tolerance
 

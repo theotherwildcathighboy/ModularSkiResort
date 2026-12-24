@@ -1,5 +1,8 @@
 # SkiBusChargeSystem: the Ski Bus Depot, its claim path and its coach bill
 
+**The claim path, the coach and the bill are switched off** (`SkiDepotRules.DepotTakesGuests`). The depot supplies buses for the city's bus
+lines (EngineNotes/SkiDepotPartsSystem.md). The rest of this page says what the code does when the switch is on. The link applies always.
+
 The depot is a road-side building in town (`SkiBusDepot`, `SkiCatalog.Depots`, deliberately not a row of `SkiCatalog.Lodges`). It
 is a ski-day claim target and nothing else: no capacity, no score weight, no lodge spend, no lodge count, no lodge problem line.
 

@@ -74,7 +74,8 @@ So a line drawn again gets no fresh trust. A day without such guests leaves them
   as trips teach (`LineStartShare`), so a learned long trip counts in full. With a closing before 15:00 the farthest homes still do not fit.
 - A claim remembers which of the two it was made with (`SkiDayClaim.Line`). Its outcome, its lesson and its expected hours all use that.
 
-`SkiDayTargets.Pick` compares the nearest road lodge with the nearest depot, for every guest with both in reach:
+`SkiDayTargets.Pick` compares the nearest road lodge with the nearest depot, for every guest with both in reach. No depot is a target while
+`SkiDepotRules.DepotTakesGuests` is off, so the nearest road lodge wins then. With the switch on:
 - The number compared is the hours over the trust, so the hours for each guest who arrives. A quick way on which 1 in 10 guests arrives does not win.
 - The depot's hours are the way there, the wait, the coach ride up and the ride back (`CoachDayHours`).
 - Without a car and beyond 900 m, the longer of `TripHours` and `LineTripHours` counts. The plain start of 1.2 km per game hour is far too fast.

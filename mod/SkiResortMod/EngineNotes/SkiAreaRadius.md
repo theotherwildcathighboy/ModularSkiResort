@@ -44,8 +44,8 @@ A selected lodge with a census row: bright around it (its Transform), faint arou
 `ToEntityArray` over Temp buildings, only while a road lodge is being placed (a handful of entities). It uses the same option. Nothing
 per frame goes to the log. The ARMED line names both layers. Why 600 m: EngineNotes/SkiLodgeParkingSystem.md "The radius".
 
-**The bus depot line** (`DecideDepot`, no ring, not gated by `ShowSkiAreaRadius`). While the object tool holds the depot prefab, the
-ghost is compared with the lodges of the attraction recompute (`CopySigns`, `CopyActiveLodgeInfo` and `CopyInactiveLodgeInfo`, so
+**The bus depot line** (`DecideDepot`, no ring, not gated by `ShowSkiAreaRadius`). While the object tool holds the depot prefab, one line at the
+cursor says what the depot is for, wherever it stands. With `SkiDepotRules.DepotTakesGuests` on, the ghost is compared with the lodges of the attraction recompute (`CopySigns`, `CopyActiveLodgeInfo` and `CopyInactiveLodgeInfo`, so
 off-season closed lodges count). Near = a road lodge of any area within `SkiDayRules.WalkMaxM`. The need for a lodge reads the area of
 the ghost's nearest sign. It does not test slope-side (800 m of a trail or lift). Move and Upgrade give no prefab, so no line.
 `SkiParkingRingTooltipSystem` shows it.

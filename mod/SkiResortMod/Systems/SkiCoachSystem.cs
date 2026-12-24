@@ -1,4 +1,4 @@
-// The Ski Bus Depots' coach: one SkiCoachBus (Bus01 with a decal) per working depot, in the fixed CoachColor oxblood, driving real lanes between the depot and the
+// The Ski Bus Depots' coach, only while depots take guests (SkiDepotRules.DepotTakesGuests; off: it deletes the coaches of a save): one SkiCoachBus (Bus01 with a decal) per working depot, in the fixed CoachColor oxblood, driving real lanes between the depot and the
 // far end, back and forth. The far end is the hill lodge when it has a road, else the road nearest it within SkiBusRules.CoachRoadRadiusM (a
 // road edge as the target: the pathfinder takes its car lanes at their middle), else the nearest billed lodge with a road (SkiBusRules.CoachEnd). A visual: DummyTraffic carries nobody, belongs to no line, bills nothing.
 // Guests, tickets and the coach bill never read it (SkiDaySystem, SkiBusChargeSystem). No citizen routes through it.

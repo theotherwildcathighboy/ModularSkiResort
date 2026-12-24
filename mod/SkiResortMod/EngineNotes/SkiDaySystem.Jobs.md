@@ -98,7 +98,7 @@ catalog row.
   - Capacity = sum of `Capacity` over passing lodges (`SkiDayRules.Capacity`'s per-tier overload).
   - Targets = passing lodges that need a road (claims, `TargetLodges`, `AreaFacts.SkiDayLodges`, `SkiDayTargets`). A mountain or off-road
     lodge holds skiers but is never a claim target.
-  - `SkiDayTargets.Pick` picks the target, its parking space and the trip. Without a depot it is the nearest road lodge. With one, the better of
+  - `SkiDayTargets.Pick` picks the target, its parking space and the trip. Without a depot target (`SkiDepotRules.DepotTakesGuests` off) it is the nearest road lodge. With one, the better of
     the two wins (see the notes of SkiDayRules). The class, fit check and chance use the winner's distance. The job works out each area's trips
     and trusts once per pass (`SkiDayWays`), so no guest copies a track. With `m_LineTrustOn` off a guest without a car beyond `WalkMaxM` always
     takes the depot, and the others take the nearest target. The month line counts depot claims past a nearer lodge
