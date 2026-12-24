@@ -58,8 +58,8 @@ node tools\testbridge\br.mjs line action=delete line="Bus 3" stops=true
   stop) and `placed`, the new stops that stay without a line.
 - Subway stations have one stop per direction: `dump all=["Game.Routes.TransportStop","Game.Routes.SubwayStop"]` lists them. Give the ids in the order of the
   round, out on the right-hand track, back on the other. The helper looks at a platform from the side in the underground view, since the entrance hides it from above.
-- No vehicle comes though the depot has some: every failed request doubles the wait for the next one, up to about a minute at speed 8. Look first at the
-  depot's `m_RoadEdge` (0:0 = no road at the middle of its front), then at the track (next section).
+- No vehicle comes though the depot has some: `why line="Bus 3"` names the cause: no road at the middle of the depot's front, no free vehicle, a track that does
+  not join the line's. Every failed call doubles the wait for the next one, up to 255 rounds = 3 hours on the clock (68 s at a true speed 8): after a fix, wait.
 - The line starts empty: vehicles come from the depots while the simulation runs. Look at `transit` before you add one, all lines of a type share them.
 
 ## A subway

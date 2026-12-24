@@ -1,5 +1,5 @@
 // Op "why": why does this citizen do what it does. `citizen=<id>` reads one person: purpose, home, work or school hours, car, time left, target,
-// way of travel, cost and time. `near=x,z,radius` counts everybody on the way to a place. Read only, one look per call, no watch.
+// way of travel, cost and time. `near=x,z,radius` counts everybody on the way to a place; buildings and lines: Why.Building.cs. Read only.
 // The hours come from the game's own rules (CitizenBehaviorSystem.DoLeisure and GetSleepTime, WorkerSystem, StudentSystem,
 // decompile 1.7.0f1). A trip's cost exists only until the person leaves: TripNeededSystem.cs:1584 drops it, and `why` then reads the rest of
 // the path instead. A mod's part adds its own numbers (WhyPersonExtra, WhyCrowdExtra). Arguments and reply: ref/ops.md.
@@ -47,8 +47,13 @@ namespace SkiTestBridge
                 throw new InvalidOperationException("no city loaded");
             if (args["citizen"] != null)
                 return WhyCitizen(WhyPerson(ParseEntity((string)args["citizen"])));
+            if (args["building"] != null)
+                return WhyBuilding(args["building"] is JArray at ? string.Join(",", at.Select(v => Convert.ToString(((JValue)v).Value, System.Globalization.CultureInfo.InvariantCulture))) : (string)args["building"]);
+            if (args["line"] != null)
+                return WhyLine((string)args["line"]);
             float3? near = TransitNear(args["near"]);
-            return near != null ? WhyNear(near.Value) : throw new ArgumentException("why: citizen=index:version, or near=x,z,radius (or an id or prefab name)");
+            return near != null ? WhyNear(near.Value)
+                : throw new ArgumentException("why: citizen=index:version, building=(an id, a prefab name or x,z), line=(a name), or near=x,z,radius (or an id or prefab name)");
         }
 
         /// <summary>The citizen behind a creature on the street or behind a car, so the id of what one sees works too.</summary>

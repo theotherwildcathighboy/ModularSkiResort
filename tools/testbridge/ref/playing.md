@@ -136,9 +136,14 @@ Read with `transit`, change with `transit action=set line="Tram 1" vehicles=17`,
 
 - **Nothing comes by a timetable.** A building asks when its need passes a limit, for garbage 100 units by default (`GarbageAccumulationSystem.cs:232`,
   `GarbagePrefab.cs:22`). The dispatchers look every 16 frames, each request in its turn; one that finds nobody waits twice as long after each failure
-  (`SimulationUtils.cs:170-188`). So after a fix (road, power, a new depot) the old requests can take a while: give it an hour.
+  (`SimulationUtils.cs:170-188`). So after a fix (road, power, a new depot) the old requests can take a while: give it three hours on the clock (255 rounds of
+  128 frames at most).
 - **Everything runs on efficiency:** staff, power, water, budget and upgrades lower the vehicles a building can send, in the same way as above for
   depots (`BuildingUtils.cs:456-459`). `usable` below `owned` in `transit` is this.
+- **The road carries everything:** a building joins the road whose edge lies within 8.4 m of the middle of its front (`RoadConnectionSystem.cs:516`), and
+  without a power line or pipe of its own it takes power, water and sewer from that road (`DispatchElectricitySystem.cs:94-114`). One missing
+  road gives three complaints.
+  - In a test: `why building=<id>` gives the cause, not the complaint: the distance to the nearest road, a cable that is full, a city that makes too little.
 
 ## Not verified
 

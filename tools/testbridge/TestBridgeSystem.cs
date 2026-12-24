@@ -160,7 +160,7 @@ namespace SkiTestBridge
                 case "playset": return PlaysetCommand(args);
                 case "transit": return TransitCommand(args);   // public transport lines and depots, and a line's vehicles (TestBridgeSystem.Transit.cs)
                 case "line": return LineCommand(args);   // a new line's prefabs and stops, the route tool, delete a line (TestBridgeSystem.Line.cs)
-                case "why": return WhyCommand(args);   // one citizen's reasons, or everybody on the way to a place (TestBridgeSystem.Why.cs)
+                case "why": return WhyCommand(args);   // reasons: a citizen, the people on the way to a place, a building, a line (Why.cs, Why.Building.cs)
                 case "trip": return TripCommand(args);   // one way by car, transit and on foot: start, then read (TestBridgeSystem.Trip.cs)
                 case "parking": return ParkingCommand(args);   // car places around a point and whose cars stand there (TestBridgeSystem.Parking.cs)
                 case "denyNames": return DenyNamesCommand(args);   // visible names against the local deny list before a photo (TestBridgeSystem.DenyNames.cs)
