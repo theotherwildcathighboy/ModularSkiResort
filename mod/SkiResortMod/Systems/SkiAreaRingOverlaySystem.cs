@@ -17,7 +17,7 @@
 // Sign positions: SkiRunOwnershipSystem.CollectGatePositions (its sign cache: O(signs)) on activation and every RescanFrames.
 // Phase: Rendering, anchored UpdateBefore<SkiAreaRingOverlaySystem, Game.Rendering.OverlayRenderSystem> (Mod.cs, load-bearing like the snow
 // line's: the renderer uploads and clears its lists in the same frame).
-// Logs: one INFO line per load (ARMED). A one-shot `!!!` switches it off until the next load. Nothing per frame.
+// Logs: one INFO line per load (ARMED). A one-shot `!!!` switches it off until the next load. Nothing per frame. Also decides a placed bus depot's mouse line (DecideDepot).
 // Engine notes: EngineNotes/SkiAreaRadius.md (both layers), EngineNotes/SkiLodgeParkingSystem.md (the parking radius)
 
 using System;
@@ -73,7 +73,9 @@ namespace SkiResortMod.Systems
 
         private PrefabBase m_AreaPrefabRef, m_ObjectPrefabRef;
         private Entity m_ObjectPrefabEntity;
-        private bool m_AreaPrefabIsRun, m_ObjectIsSign, m_ObjectIsLinked, m_ObjectIsRoadLodge;
+        private bool m_AreaPrefabIsRun, m_ObjectIsSign, m_ObjectIsLinked, m_ObjectIsRoadLodge, m_ObjectIsDepot;
+        private readonly List<Entity> m_DepotSigns = new List<Entity>(8);
+        private readonly List<SkiResortAttractivenessSystem.LodgeInfo> m_DepotLodges = new List<SkiResortAttractivenessSystem.LodgeInfo>(8);
         private readonly List<Entity> m_ParkLodges = new List<Entity>(8);
         private readonly List<float2> m_ParkPositions = new List<float2>(8);
 
@@ -86,6 +88,9 @@ namespace SkiResortMod.Systems
         /// <summary>The modes drawn this frame and the counters (dev tab / DUMP).</summary>
         public RingMode Mode { get; private set; }
         public ParkingRingMode ParkingMode { get; private set; }
+        /// <summary>The bus depot ghost's verdict, and in NearLodge the shown distance in meters.</summary>
+        public SkiDayRules.DepotSpot DepotSpot { get; private set; }
+        public int DepotLodgeM { get; private set; }
         public int Draws, Scans, ParkingDraws;
 
         public string StateText()
@@ -133,11 +138,12 @@ namespace SkiResortMod.Systems
             m_LastScanFrame = int.MinValue;
             m_AreaPrefabRef = m_ObjectPrefabRef = null;
             m_ObjectPrefabEntity = Entity.Null;
-            m_AreaPrefabIsRun = m_ObjectIsSign = m_ObjectIsLinked = m_ObjectIsRoadLodge = false;
+            m_AreaPrefabIsRun = m_ObjectIsSign = m_ObjectIsLinked = m_ObjectIsRoadLodge = m_ObjectIsDepot = false;
             m_ParkLodges.Clear();
             m_ParkPositions.Clear();
             Mode = RingMode.None;
             ParkingMode = ParkingRingMode.None;
+            DepotSpot = SkiDayRules.DepotSpot.None;
             Draws = Scans = ParkingDraws = 0;
             if (m_Game)
                 SkiLog.Armed("SkiAreaRing", $"SkiAreaRing: ARMED — draws the ski area radius ({SkiRunOwnershipSystem.TetherMeters:F0} m, option " +
@@ -167,6 +173,8 @@ namespace SkiResortMod.Systems
                 ParkingRingMode parking = DecideParking(out float2 parkAt, out Entity parkLodge);
                 Mode = mode;
                 ParkingMode = parking;
+                DepotSpot = DecideDepot(out int depotM);
+                DepotLodgeM = depotM;
                 if (mode == RingMode.None)
                     m_Active = false;
                 bool parkingRings = parking == ParkingRingMode.PlacingLodge || parking == ParkingRingMode.LodgeSelected;
@@ -187,6 +195,7 @@ namespace SkiResortMod.Systems
                 m_Disabled = true;
                 Mode = RingMode.None;
                 ParkingMode = ParkingRingMode.None;
+                DepotSpot = SkiDayRules.DepotSpot.None;
                 m_Error.Fail(nameof(SkiAreaRingOverlaySystem), " — the ski area and parking rings are off until the next game load", e);
             }
         }
@@ -289,6 +298,63 @@ namespace SkiResortMod.Systems
             return ParkingRingMode.None;
         }
 
+        /// <summary>The bus depot ghost's verdict. None without a ghost or before the first recompute. The depot's area is that of its
+        /// nearest sign (the game links it there at any distance). Lodges closed off-season or switched off still stand, so both lists
+        /// count. <paramref name="shownM"/>: the nearest road lodge of any area, rounded, only in NearLodge.</summary>
+        private SkiDayRules.DepotSpot DecideDepot(out int shownM)
+        {
+            shownM = 0;
+            if (m_ToolSystem.activeTool != m_ObjectTool || !m_Ownership.PrefabSetsReady)
+                return SkiDayRules.DepotSpot.None;
+            RefreshObjectPrefab();
+            if (!m_ObjectIsDepot || !m_Attractiveness.IsActive || !m_Attractiveness.HasSnapshot ||
+                !TryGhost(m_ObjectPrefabEntity, out _, out float2 at))
+                return SkiDayRules.DepotSpot.None;
+            float nearest = float.PositiveInfinity, signDistance = float.PositiveInfinity;
+            int areaLodges = 0;
+            m_Attractiveness.CopySigns(m_DepotSigns);
+            for (int s = 0; s < m_DepotSigns.Count; s++)
+            {
+                Entity sign = m_DepotSigns[s];
+                if (!EntityManager.Exists(sign) || !EntityManager.TryGetComponent(sign, out Game.Objects.Transform signAt))
+                    continue;
+                int serving = 0;
+                m_Attractiveness.CopyActiveLodgeInfo(sign, m_DepotLodges);
+                ReadDepotLodges(at, ref nearest, ref serving);
+                m_Attractiveness.CopyInactiveLodgeInfo(sign, m_DepotLodges);
+                ReadDepotLodges(at, ref nearest, ref serving);
+                float d = SkiDayRules.DistanceXZ(at, signAt.m_Position.xz);
+                if (d < signDistance)
+                {
+                    signDistance = d;
+                    areaLodges = serving;
+                }
+            }
+            SkiDayRules.DepotSpot spot = SkiDayRules.DepotSpotOf(nearest, areaLodges);
+            if (spot == SkiDayRules.DepotSpot.NearLodge)
+                shownM = SkiDayRules.DepotShownM(nearest);
+            return spot;
+        }
+
+        /// <summary>Over m_DepotLodges: the nearest road lodge (the ski days' target and the parking census' row), and how many lodges
+        /// can serve a depot (at a road, or needing none).</summary>
+        private void ReadDepotLodges(float2 at, ref float nearest, ref int serving)
+        {
+            for (int i = 0; i < m_DepotLodges.Count; i++)
+            {
+                SkiResortAttractivenessSystem.LodgeInfo info = m_DepotLodges[i];
+                if (!EntityManager.Exists(info.Lodge) || !EntityManager.TryGetComponent(info.Lodge, out Game.Objects.Transform t))
+                    continue;
+                int li = info.LodgeIndex;
+                bool noRoadNeeded = li >= 0 && li < SkiCatalog.Lodges.Count &&
+                                    LodgeSupplyRule.NoRoadNeeded(SkiCatalog.Lodges[li].RoadRule, info.HasRoad, info.Supplied);
+                if (info.HasRoad || info.Merged || noRoadNeeded)
+                    serving++;
+                if (SkiLodgeParkingSystem.IsRoadLodge(info))
+                    nearest = SkiDayRules.NearestOf(nearest, SkiDayRules.DistanceXZ(at, t.m_Position.xz));
+            }
+        }
+
         /// <summary>The object tool's ghost of <paramref name="prefab"/> (a Temp building) and its plan position. False when there is none.</summary>
         private bool TryGhost(Entity prefab, out Entity ghost, out float2 position)
         {
@@ -313,7 +379,7 @@ namespace SkiResortMod.Systems
             return false;
         }
 
-        /// <summary>The object tool's prefab, classified once per change: a Welcome Sign, a linked building or station, a road lodge.</summary>
+        /// <summary>The object tool's prefab, classified once per change: a Welcome Sign, a linked building or station, a road lodge, a bus depot.</summary>
         private void RefreshObjectPrefab()
         {
             PrefabBase prefab = m_ObjectTool.GetPrefab();                       // null in Upgrade / Move (ObjectToolSystem.cs:2836-2847)
@@ -321,11 +387,12 @@ namespace SkiResortMod.Systems
                 return;
             m_ObjectPrefabRef = prefab;
             m_ObjectPrefabEntity = Entity.Null;
-            m_ObjectIsSign = m_ObjectIsLinked = m_ObjectIsRoadLodge = false;
+            m_ObjectIsSign = m_ObjectIsLinked = m_ObjectIsRoadLodge = m_ObjectIsDepot = false;
             if (ReferenceEquals(prefab, null) || !m_PrefabSystem.TryGetEntity(prefab, out Entity e))
                 return;
             m_ObjectPrefabEntity = e;
             m_ObjectIsSign = m_Ownership.IsGatePrefab(e);
+            m_ObjectIsDepot = m_Catalog.DepotPrefabSet.Contains(e);
             m_ObjectIsLinked = !m_ObjectIsSign && (m_Catalog.IsUpgradeBuilding(e) || m_Catalog.IsStation(e));
             m_ObjectIsRoadLodge = m_Catalog.LodgeDefs.TryGetValue(e, out LodgeDef def) && LodgeSupplyRule.IsRoadLodge(def.RoadRule, true);
         }

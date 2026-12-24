@@ -62,6 +62,15 @@ namespace ResortBatch
                     "no depot (NaN or negative): keep the lodge");
             s_Check(Rules.PreferDepot(false, double.PositiveInfinity, 500.0, 7), w, "no road lodge at all: the depot");
             s_Check(!Rules.PreferDepot(false, 3500.0, 13000.0, 50), w, "the reach is clamped to 12 km: a 13 km depot is out");
+            // The mouse line of a depot being placed (DepotSpotOf, DepotShownM).
+            s_Check(Rules.DepotSpotOf(400.0, 1) == Rules.DepotSpot.NearLodge && Rules.DepotSpotOf(Rules.WalkMaxM, 1) == Rules.DepotSpot.NearLodge, w,
+                    "placing: 400 m and exactly 900 m are too near");
+            s_Check(Rules.DepotSpotOf(901.0, 1) == Rules.DepotSpot.InTown && Rules.DepotSpotOf(double.PositiveInfinity, 1) == Rules.DepotSpot.InTown &&
+                    Rules.DepotSpotOf(double.NaN, 1) == Rules.DepotSpot.InTown, w, "placing: past the walk, no road lodge and NaN are in town");
+            s_Check(Rules.DepotSpotOf(double.PositiveInfinity, 0) == Rules.DepotSpot.NoLodge && Rules.DepotSpotOf(100.0, 0) == Rules.DepotSpot.NoLodge, w,
+                    "placing: no lodge in the depot's area wins");
+            s_Check(Rules.DepotShownM(424.0) == 400 && Rules.DepotShownM(426.0) == 450 && Rules.DepotShownM(900.0) == 900 && Rules.DepotShownM(3.0) == 50 &&
+                    Rules.DepotShownM(double.NaN) == 0 && Rules.DepotShownM(double.PositiveInfinity) == 0, w, "placing: the distance in 50 m steps");
             // The trip to the depot is classed by its own distance: a depot 600 m from a carless home is a walk.
             s_Check(Rules.ClassOf(600.0, false, false, false) == Rules.TravelClass.Walk &&
                     Rules.ClassOf(3500.0, false, false, false) == Rules.TravelClass.NoCarFar, w,

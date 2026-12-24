@@ -411,6 +411,24 @@ namespace SkiResortMod.Systems
         public static bool PreferDepot(bool withCar, double nearestLodgeM, double nearestDepotM, int reachKm)
             => !withCar && nearestLodgeM > WalkMaxM && nearestDepotM >= 0.0 && WithinReach(nearestDepotM, reachKm);
 
+        /// <summary>Where a bus depot being placed stands (the mouse line).</summary>
+        public enum DepotSpot : byte { None = 0, NearLodge = 1, InTown = 2, NoLodge = 3 }
+
+        /// <summary><paramref name="areaLodges"/>: the lodges of the depot's ski area that can serve it (a mountain lodge counts).
+        /// <paramref name="nearestRoadLodgeM"/>: the straight line to the nearest road lodge of any area. Within WalkMaxM (inclusive) is
+        /// too near, as PreferDepot never sends those guests past it. NaN and +inf (no road lodge) are not near.</summary>
+        public static DepotSpot DepotSpotOf(double nearestRoadLodgeM, int areaLodges)
+        {
+            if (areaLodges <= 0)
+                return DepotSpot.NoLodge;
+            return nearestRoadLodgeM <= WalkMaxM ? DepotSpot.NearLodge : DepotSpot.InTown;
+        }
+
+        /// <summary>The distance the too-near line shows: steps of 50 m, at least 50, so the text holds while the cursor moves. 0 for no
+        /// finite distance.</summary>
+        public static int DepotShownM(double distanceM)
+            => distanceM >= 0.0 && distanceM < double.PositiveInfinity ? (int)math.max(50.0, math.round(distanceM / 50.0) * 50.0) : 0;
+
         /// <summary>A ski day's drive, for the hub's "nobody near" row: the reach setting, at most the default 7 km. Measured: at the 12 km
         /// reach a hill with homes 9.5 km and more away got 1 guest sent in a month. The reasons: the trip alone takes about 6 game hours
         /// (TravelHours at StartSpeedCar), and the chance falls with distance (DistanceFactor).</summary>
