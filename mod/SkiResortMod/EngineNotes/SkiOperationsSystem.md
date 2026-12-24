@@ -37,7 +37,9 @@ After a load the first plan waits until every trail has its rating, one game hou
 - New city: `OperationsRules.NeverFree`, written when the load ends.
 - Save of 1.0.0 to 1.1.2: no component. The first simulation poll stores the season's key of that moment. The buildings are needed when
   the key is higher.
-- The stored value is one number for the city: the latest key of all ski areas and of the climate (`SeasonWindowRules.Key`). Each area
+- The stored value is one number for the city: the latest key of all ski areas and of the climate (`SeasonWindowRules.Key`), by the map's
+  own dates (`AutomaticKeyOf`). A player can change the months while the loaded city is still paused, before the first poll. With the player's
+  months the stored key could then be one too high, and the next winter free. Each area
   needs the buildings from the day its own season with a higher key opens (`InForceFor`, `OperationsRules.InForceFor`). The latest day is
   the one on which the climate's next season opens. The other areas keep their free season meanwhile. After the climate's opening no change of
   the months gives the free season back. The hub's notice names the month (`SeasonWindowRules.FreeUntilMonth`).
@@ -85,7 +87,7 @@ Missed grooming costs guests once the buildings are needed (`GroomDemandRules`).
 ## The notice of the free season
 
 `GraceNotice` is on from the load until the player closes it (`SkiNoticesClosed` on the city, saved) or the buildings are needed. The
-month it names is the opening month of the ski area the hub shows (`SeasonWindowRules.OpenMonth`).
+month it names is the opening month of the ski area the hub shows (`SeasonWindowRules.FreeUntilMonth`).
 
 ## Readers
 

@@ -3280,8 +3280,8 @@ namespace SkiResortMod.Systems
                 live.TopTempC = live.TopTempKnown ? topTemp : 0f;
                 live.Snow = m_SnowReport.GetReport(sign);
                 live.OpenSeason = m_Seasons.IsOpen(sign);
-                SeasonWindow dates = m_Seasons.WindowOf(sign);
-                live.SeasonOwn = dates.Own;
+                live.SeasonOwn = m_Seasons.WindowOf(sign).Own;   // in force, like OpenSeason
+                SeasonWindow dates = m_Seasons.SavedOf(sign);     // a click shows at once
                 live.SeasonOpen = SeasonWindowRules.OpenMonth(dates);
                 live.SeasonClose = SeasonWindowRules.CloseMonth(dates);
                 SeasonWindow map = m_Seasons.AutomaticOf(sign);

@@ -3400,13 +3400,18 @@ export function seasonArg(s: SeasonMonths): number {
   return s.open | (s.close << 4);
 }
 
+/** C# has answered the clicked months. The answer to an older click has other months: the line keeps the clicked ones. */
+export function seasonAnswered(sent: SeasonMonths, live: SeasonMonths): boolean {
+  return sent.open === live.open && sent.close === live.close;
+}
+
 /** What the pickers' tooltips say. "last", what the last month does: "map" (the map's months: an open trail stays open on its snow),
  *  "own" (the trails close after it), "year" (the season never ends). "map": the map's own months while the area has others, "none" =
- *  the climate has none, "" = they are the area's. */
+ *  the climate has none (also while the area has none), "" = they are the area's. */
 export function seasonTips(now: SeasonMonths, map: SeasonMonths): { last: "map" | "own" | "year"; map: "" | "months" | "none" } {
   const same = seasonNone(now) || (now.open === map.open && now.close === map.close);
   const year = !seasonNone(now) && (now.close + 1) % 12 === now.open;
-  return { last: year ? "year" : same ? "map" : "own", map: same ? "" : seasonNone(map) ? "none" : "months" };
+  return { last: year ? "year" : same ? "map" : "own", map: seasonNone(map) ? "none" : same ? "" : "months" };
 }
 
 /** The area is closed by its own months, whatever the weather: no season text about the air fits. */

@@ -74,56 +74,59 @@ namespace TrailBatch
             GroomDemand();
         }
 
-        /// <summary>TB-OP6: the free season per ski area. A save stores the latest key of its areas; each area then needs the buildings from the
-        /// day its own next season opens, at the latest from the climate's next opening on, never in the season that runs. FreeUntilMonth names
-        /// that month. Then the same with other months from any later day on: no change gives the free season back after the climate's opening.</summary>
+        /// <summary>TB-OP6: the free season per ski area. A save stores the latest key of its areas by the map's own dates (AutomaticKeyOf). The
+        /// player's months join after that, on the same day at the earliest: each area then needs the buildings from the day its own next season
+        /// opens (FreeUntilMonth), at once when that has opened already, and from the climate's next opening on in any case. No months set before
+        /// the value is stored, and no later change, buy another free winter.</summary>
         private static void OperationsAreas(float winter)
         {
             var climate = new SeasonClimate { WinterStart = winter, WinterEnd = 14f / 12f };
-            int wrong = 0;
+            int KeyOf(in SeasonWindow w, int m) => SeasonWindowRules.Key(w, 2030 + m / 12, m % 12 / 12f);
+            int Climate(int m) => SnowGunPlumeRules.OpenSeasonKey(2030 + m / 12, m % 12 / 12f, winter);
+            // the map's dates: a normal mountain, October to May, September to June, all year
+            SeasonWindow[] maps = new[] { 0, 1 << 9 | 1 << 4, 1 << 8 | 1 << 9 | 1 << 4 | 1 << 5, 0xFFF }.Select(cold => SeasonWindowRules.Automatic(climate, cold)).ToArray();
+            int wrong = 0, bought = 0;
+            foreach (SeasonWindow map in maps)
             for (int open = 0; open < 12; open++)
                 for (int close = 0; close < 12; close++)
                     for (int load = 0; load < 12; load++)
                     {
                         SeasonWindow w = SeasonWindowRules.OwnMonths(climate, open, close);
-                        int Key(int m) => SeasonWindowRules.Key(w, 2030 + m / 12, m % 12 / 12f);
-                        int Climate(int m) => SnowGunPlumeRules.OpenSeasonKey(2030 + m / 12, m % 12 / 12f, winter);
-                        int stored = OperationsRules.FirstValue(false, Math.Max(Key(load), Climate(load)));
+                        int Key(int m) => KeyOf(w, m);
+                        int stored = OperationsRules.FirstValue(false, Math.Max(KeyOf(map, load), Climate(load)));
+                        if (OperationsRules.InForceFor(stored, KeyOf(map, load), Climate(load)))
+                            wrong++;   // before the player's months: the season that runs is free
                         bool was = false;
                         for (int m = load; m < load + 40; m++)
                         {
                             bool force = OperationsRules.InForceFor(stored, Key(m), Climate(m));
                             if (Key(m) < Climate(m) - 1 || Key(m) > Climate(m) + 1)
                                 wrong++;
-                            if ((was && !force) || (force && !was && m % 12 != SeasonWindowRules.FreeUntilMonth(w)) || (force && m == load) || (!force && m >= load + 12))
+                            if ((was && !force) || (force && !was && m > load && m % 12 != SeasonWindowRules.FreeUntilMonth(w)) ||
+                                (force && m == load && Key(load) <= stored) || (!force && m >= load + (map.Earlier ? 14 : 12)))   // a map that opens in September: loaded there, the November after next
                                 wrong++;
+                            if (!force && Climate(m) > stored)
+                                bought++;
                             was = force;
                         }
                     }
             Check(wrong == 0, "TB-OP6", wrong + " months where an area needs the buildings too early, at a day that is no opening, or not for good");
+            Check(bought == 0, "TB-OP6", bought + " months of a free winter bought by own months set before the value was stored");
             Check(OperationsRules.InForceFor(7, 7, 8) && OperationsRules.InForceFor(7, 8, 7) && !OperationsRules.InForceFor(7, 7, 7) &&
                   OperationsRules.InForceFor(OperationsRules.NeverFree, -5, -5), "TB-OP6", "moving the dates later gives an area a second free season, or a new city one");
             Check(SeasonWindowRules.FreeUntilMonth(SeasonWindowRules.Automatic(climate, 0)) == 10 && SeasonWindowRules.FreeUntilMonth(SeasonWindowRules.OwnMonths(climate, 1, 0)) == 10 &&
                   SeasonWindowRules.FreeUntilMonth(SeasonWindowRules.OwnMonths(climate, 5, 4)) == 5 && SeasonWindowRules.FreeUntilMonth(new SeasonWindow { WinterStart = winter }) == 10,
                   "TB-OP6", "the hub names another month than the one the free season ends in");
 
-            // the months change after the value is stored: first automatic or one of 24 pairs, then every pair, from each of the next 15 months on
+            // the months change later: every pair, from each of the next 15 months on
             int again = 0;
-            var before = new System.Collections.Generic.List<SeasonWindow> { SeasonWindowRules.Automatic(climate, 0) };
-            for (int open = 0; open < 12; open++)
-            {
-                before.Add(SeasonWindowRules.OwnMonths(climate, open, (open + 4) % 12));
-                before.Add(SeasonWindowRules.OwnMonths(climate, open, (open + 11) % 12));
-            }
-            foreach (SeasonWindow a in before)
+            foreach (SeasonWindow map in maps)
                 for (int pair = 0; pair < 144; pair++)
                 {
                     SeasonWindow b = SeasonWindowRules.OwnMonths(climate, pair / 12, pair % 12);
-                    int KeyOf(in SeasonWindow w, int m) => SeasonWindowRules.Key(w, 2030 + m / 12, m % 12 / 12f);
-                    int Climate(int m) => SnowGunPlumeRules.OpenSeasonKey(2030 + m / 12, m % 12 / 12f, winter);
                     for (int load = 0; load < 12; load++)
                     {
-                        int stored = OperationsRules.FirstValue(false, Math.Max(KeyOf(a, load), Climate(load)));
+                        int stored = OperationsRules.FirstValue(false, Math.Max(KeyOf(map, load), Climate(load)));
                         for (int change = load + 1; change <= load + 15; change++)
                         {
                             bool was = false;
@@ -140,8 +143,13 @@ namespace TrailBatch
             Check(again == 0, "TB-OP6", again + " months in which an area with new months is free again although the next season has opened");
             // the reported case: a 1.1 save loaded in July, needed from November 1, then the months May to April
             SeasonWindow mayToApril = SeasonWindowRules.OwnMonths(climate, 4, 3);
-            Check(OperationsRules.InForceFor(SeasonWindowRules.Key(before[0], 2030, 6.5f / 12f), SeasonWindowRules.Key(mayToApril, 2030, 10.5f / 12f),
+            Check(OperationsRules.InForceFor(SeasonWindowRules.Key(maps[0], 2030, 6.5f / 12f), SeasonWindowRules.Key(mayToApril, 2030, 10.5f / 12f),
                   SnowGunPlumeRules.OpenSeasonKey(2030, 10.5f / 12f, winter)), "TB-OP6", "May to April gives the free season back in November");
+            // the same months set while the loaded city is still paused in July: the value comes from the map's dates, so November needs the buildings
+            string poll = System.IO.File.ReadAllText(System.IO.Path.Combine("mod", "SkiResortMod", "Systems", "SkiOperationsSystem.cs"));
+            int begin = poll.IndexOf("int latest = m_Seasons.ClimateKey;", StringComparison.Ordinal), end = begin < 0 ? -1 : poll.IndexOf("StoreGrace(", begin, StringComparison.Ordinal);
+            string store = end > begin ? poll.Substring(begin, end - begin) : string.Empty;
+            Check(store.Contains("m_Seasons.AutomaticKeyOf(") && !store.Contains("m_Seasons.KeyOf("), "TB-OP6", "the stored season comes from the player's months");
         }
 
         /// <summary>TB-GD1, the four plans. TB-GD2, a trail groomed in part lies between its plan and never. TB-GD3, the area's mean: by

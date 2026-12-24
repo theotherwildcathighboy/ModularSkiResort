@@ -82,7 +82,7 @@ namespace SkiResortMod.Systems
             s.Needed = m_Operations.InForceFor(shown);
             s.Notice = m_Operations.GraceNotice(shown);
             s.Open = m_Seasons.IsOpen(shown);
-            s.StartMonth = SeasonWindowRules.FreeUntilMonth(m_Seasons.WindowOf(shown));
+            s.StartMonth = SeasonWindowRules.FreeUntilMonth(m_Seasons.SavedOf(shown));
             s.GunSeason = m_Seasons.GunsMayRun(shown);
             m_OpsShown = shown;
             s.CanBuyGroomer = money >= OperationsPrices.Buy(true);

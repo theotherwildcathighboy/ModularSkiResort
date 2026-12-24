@@ -1,5 +1,5 @@
 // Serializable season dates of a ski area, on its Welcome Sign beside SkiPassPlan. A saved component: its type name and layout are a
-// save-format contract (SaveLayouts). SkiSeasonSystem.Edit is the one writer. Absent, without the own flag or with a month out of range =
+// save-format contract (SaveLayouts). SkiSeasonSystem is the one writer. Absent, without the own flag or with a month out of range =
 // automatic, as in every older save. An older build skips this unknown type (ComponentSerializer.cs:51-73).
 // Layout v1 (17 bytes): it never changes once released.
 // SPARE RULE: a later build gives other bits and m_Spare a meaning WITHOUT a version bump, so a writer changes the value as read (Own,

@@ -258,7 +258,8 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>Each area's season key against the last free one. A save from before the buildings stores the latest season one of its
-        /// areas is in, once (<paramref name="store"/>: from the simulation only), so no area needs a building in a season that runs.</summary>
+        /// areas is in by the map's own dates, once (<paramref name="store"/>: from the simulation only). The player's months do not count
+        /// here: a change made while the loaded city is still paused must not buy a free winter.</summary>
         private void ReadSeason(bool store = true)
         {
             m_Seasons.Areas(m_SeasonAreas);
@@ -268,7 +269,7 @@ namespace SkiResortMod.Systems
                     return;
                 int latest = m_Seasons.ClimateKey;
                 for (int i = 0; i < m_SeasonAreas.Count; i++)
-                    latest = Math.Max(latest, m_Seasons.KeyOf(m_SeasonAreas[i]));
+                    latest = Math.Max(latest, m_Seasons.AutomaticKeyOf(m_SeasonAreas[i]));
                 StoreGrace(m_City.City, OperationsRules.FirstValue(false, latest));
                 if (!m_HasGrace)
                     return;

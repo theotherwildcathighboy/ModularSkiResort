@@ -9,8 +9,25 @@
 A missing or switched-off `SkiSeasonDates`, a month outside 0 to 11, and a trail without an area all read automatic.
 
 There is no switch between the two. `Edit` gets two months. Months that differ from the automatic ones are saved, both of them. Months equal to the
-automatic ones (`SameMonths`) remove the component, or only clear its flag when a later build has put more into it. The compare runs at an edit
-only: own months stay when higher trails make the automatic months equal to them. `AutomaticOf` gives the hub the map's months at any time.
+automatic ones (`SameMonths`) remove the component, or only clear its flag when a later build has put more into it. `AutomaticOf` gives the hub
+the map's months at any time.
+
+The two can also become equal without an edit: the player builds trails higher up. `SeasonWindowRules.InForce` then answers with the automatic
+dates at once. The next update of the system removes the component (`DropEqual`), not before the heights and the climate are known. From then on
+the area follows its trails again. So the months, the tooltip and the saved value never say different things.
+
+While "Trails need snow to open" is off, `InForce` gives the automatic dates to every reader. The months would open and close nothing, but their
+longer gun season would still cost money. The saved months stay and count again when the option is on.
+
+## A new month joins after an hour
+
+`Edit` saves the months at once, and the hub shows them at once (`SavedOf`). `WindowOf` keeps the dates from before the first click. The new
+ones join when they have been unchanged for one game hour (`EditFrames`). A click on an arrow moves one month, so a player passes months on the way.
+Without the wait, a month on the way could end the season. The next staff poll then sent an area without an open trail to half staff and closed
+its lodges. The wait is in the season system, so trails, guns, staff and the free season all change in the same moment. In a paused game it does not run. It is
+not saved: after a load the saved months are in force at once.
+
+`ResortLive.seasonOwn` and `openSeason` are the dates in force. `seasonOpen` and `seasonClose` are the saved ones.
 
 ## Why the gate exists
 
@@ -50,11 +67,11 @@ climate's own window. For the automatic dates it is `SnowGunPlumeRules.OpenSeaso
 opening after the climate's winter counts for the coming winter: March to October on a December winter. An automatic one counts for it from
 June on. `SkiSeasonOpened` holds the key, and so does `SkiOperationsGrace`.
 
-A change to months that open in spring or summer can raise the key on the day of the change:
+A change to months that open in spring or summer can raise the key when the new months join:
 
 - Staff: the key of `SkiSeasonOpened` no longer matches. With an open trail the next poll writes the new key, so nothing happens. With no open
   trail for 12 hours the area goes off-season, as on the first day of any new season.
-- The free season without shed and pump house ends at once (`SkiOperationsSystem.md`).
+- The free season without shed and pump house ends (`SkiOperationsSystem.md`).
 - Season passes have their own key (`SkiMoneyRules`) and do not move.
 
 ## The snow guns
@@ -73,5 +90,5 @@ all year is never over. In automatic an open trail stays open while its snow hol
 ## The cache
 
 One `SeasonWindow` per sign, `Entity.Null` for the trails without an area. It is cleared when the trails, their signs, the ground, the climate,
-or the player's months change. Each answer is then a few compares. The heights of the ground are not up at once
+the option or the player's months change. Each answer is then a few compares. The heights of the ground are not up at once
 after a load: until then the automatic dates are those without a cold month.
