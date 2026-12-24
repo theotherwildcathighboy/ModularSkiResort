@@ -147,10 +147,26 @@ section** when it rewrites the .coc files on exit (measured in round 622, icons2
 puts an older file back (a .coc restore after a session does; start-game.ps1 sets it again at the next start). Turn it on (`-On`) only to see a UI file edit in a running game; deploys happen with the game closed anyway.
 UNVERIFIED: whether this prevents the silent exits (0 exits in the launches since, too few to tell).
 
-## Crash dumps (ProcDump)
+## Crash dumps
 
 ProcDump (Sysinternals) is at `..\tools\procdump\procdump64.exe` beside the repo (outside it, not tracked). For a bridge session,
 start it once the game is READY, in the background: `procdump64 -accepteula -mp -e <Cities2 PID> <dump dir>`. It writes a minidump
 with full memory only on an unhandled exception (`-e`). Point the dump dir at the session's field folder `logs\`. A dump is large
 (several GB): keep it out of git and delete it after the triage. Origin: r56 had a native 0xC0000005 crash with no stack and no dump.
 `soak-save.mjs --procdump` does this for a soak.
+
+The game also keeps its own small dumps, without ProcDump:
+`%USERPROFILE%\AppData\LocalLow\Colossal Order\Cities Skylines II\.cache\backtrace\crashpad\reports\*.dmp`. Read one with the game
+open or closed (nothing talks to the game):
+
+```powershell
+node tools\testbridge\minidump.mjs --jobs            # the newest dump; or give a file
+node tools\testbridge\jobname.cjs 0x97c3df           # one address in lib_burst_generated.dll
+```
+
+`minidump.mjs` prints the exception, the registers and the module addresses on the crashed thread's stack. With `--jobs` it adds the
+Burst job of each address in the game's library, and a `job:` line for the first address that only one job reaches. "A helper that
+859 jobs share" says nothing about the cause: read the next address. The first use builds the list of names in about 10 s from the
+installed game and the Burst package of the modding toolchain (`jobname-map.ps1`). The list lies in `Library/jobnames/`, which git
+ignores. It holds names of the game, so never commit it. A game patch rebuilds it. A dump from before the patch gets a NOTE: its names
+are wrong. Exception `0x0517a7ed` is Crashpad's own report at start-up, not a crash.
