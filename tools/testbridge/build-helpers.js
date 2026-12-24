@@ -30,6 +30,14 @@ window.__frame = async (pts, zoom) => {
 };
 // The verdict of the active tool at a point: {ok, hit, words}. `canApply` (hover op) is the game's own test and knows no language. A bridge
 // without it leaves the tooltip: the game shows the hint "Place" only while a click counts (InputHintsTooltipSystem.cs:75-85).
+// Esc, only while a tool is up: with no tool the key opens the pause menu, and everything after it clicks into that menu.
+window.__esc = async (times = 1) => {
+  for (let i = 0; i < times; i++) {
+    const r = JSON.parse(await __st({ op: "seq", steps: [{ op: "hover" }] }));
+    if (r.error || !r.results[0].hover.prefab) return;
+    await __st({ op: "seq", steps: [{ op: "key", keys: "esc", after: 10 }] });
+  }
+};
 window.__verdict = async (x, z, frames = 25) => {
   const look = async () => JSON.parse(await __st({ op: "seq", steps: [{ op: "move", wx: x, wz: z, frames: 3 }, { op: "wait", frames }, { op: "hover" }] }));
   let r = await look();
@@ -51,6 +59,7 @@ window.__ofPrefab = async (prefab, comp) => JSON.parse(await __cmd({ op: "dump",
 // at each spot. A spot by a road can still turn or move the object: `x`, `z` and `yaw` of the reply are what stands there. `warned`: what the
 // tooltip said beside the hints; the game takes a click in spite of a warning ("Not on shoreline", "Wind speed too low").
 window.__place = async (prefab, x, z, { yaw = null, tries = 1, step = 8, turn = false, start = null } = {}) => {
+  let locked = null;
   const refused = await __heldRefusal("__place"); if (refused) return { ok: false, prefab, refused };
   const spots = [[x, z]];
   for (let ring = 1; spots.length < tries; ring++) for (let i = 0; i < 8 * ring && spots.length < tries; i++) {
@@ -63,7 +72,7 @@ window.__place = async (prefab, x, z, { yaw = null, tries = 1, step = 8, turn = 
   const camera = await __frame(spots); if (camera) return { ok: false, prefab, refused: camera };
   // start: a mod's own button instead of the bridge's tool op, a function that arms the tool for this prefab
   if (start) { await start(); await __sleep(600); }
-  else { const t = JSON.parse(await __cmd({ op: "tool", prefab })); if (!t.ok) return { ok: false, prefab, refused: t.error }; }
+  else { const t = JSON.parse(await __cmd({ op: "tool", prefab })); if (!t.ok) return { ok: false, prefab, refused: t.error }; if (t.locked) locked = "still locked in the toolbar"; }
   // Right drag: 250 pixels are half a turn (ObjectToolSystem.cs:3554)
   const rotate = async (px, at) => {
     const h = JSON.parse(await __cmd({ op: "hover" }));
@@ -83,7 +92,7 @@ window.__place = async (prefab, x, z, { yaw = null, tries = 1, step = 8, turn = 
         tried++;
         if (v.ok) {
           const c = JSON.parse(await __st({ op: "seq", steps: [{ op: "click", after: 20 }] }));
-          if (!c.error) { clicked = true; warned = v.words.filter(w => /[a-z]{3}/.test(w) && !/^(Place|Rotate|Shift|Precise Rotation|Snapping|Overlays|Anarchy|\+|¢)/.test(w)); break search; }
+          if (!c.error) { clicked = true; warned = v.words.concat(locked || []).filter(w => /[a-z]{3}/.test(w) && !/^(Place|Rotate|Shift|Precise Rotation|Snapping|Overlays|Anarchy|\+|¢)/.test(w)); break search; }
           v = { ok: false, words: [c.error], stop: true };
         }
         say(v.words);
@@ -93,7 +102,7 @@ window.__place = async (prefab, x, z, { yaw = null, tries = 1, step = 8, turn = 
       }
     }
   } finally {
-    await __st({ op: "seq", steps: [{ op: "key", keys: "esc", after: 10 }] }); await __cmd({ op: "tool" });
+    await __esc(); await __cmd({ op: "tool" });
   }
   if (!clicked) return { ok: false, prefab, tried, refused: said.join(" / ") || "the game gave no reason" };
   const old = new Set(before.rows.map(r => r.entity)), made = (await __ofPrefab(prefab, "Game.Objects.Transform")).rows.filter(r => !old.has(r.entity));
@@ -131,7 +140,7 @@ window.__net = async (prefab, pts, mode = "Straight") => {
       if (!ok || c.error) stop = { stoppedAt: i, refused: ok ? c.error : v.words.join("; ") };
     }
   } finally {
-    await __st({ op: "seq", steps: [{ op: "key", keys: "esc", after: 10 }, { op: "key", keys: "esc", after: 10 }] }); await __cmd({ op: "tool" });
+    await __esc(2); await __cmd({ op: "tool" });
   }
   const old = new Set(before.rows.map(r => r.entity)), made = (await __ofPrefab(prefab, "Game.Net.Edge")).rows.filter(r => !old.has(r.entity)), built = made.length;
   // A road that should lie on the ground and does not gets no zones: say so
@@ -155,7 +164,7 @@ window.__zone = async (prefab, a, b) => {
   engine.trigger("tool.selectToolMode", 1); await __sleep(150);
   const r = JSON.parse(await __st({ op: "seq", steps: [{ op: "move", wx: a[0], wz: a[1], frames: 4 }, { op: "wait", frames: 12 }, { op: "down" }, { op: "wait", frames: 4 },
     { op: "move", wx: (a[0] + b[0]) / 2, wz: (a[1] + b[1]) / 2, frames: 8 }, { op: "move", wx: b[0], wz: b[1], frames: 8 }, { op: "wait", frames: 12 }, { op: "up" }, { op: "wait", frames: 20 }] }));
-  await __st({ op: "seq", steps: [{ op: "key", keys: "esc", after: 10 }] }); await __cmd({ op: "tool" });
+  await __esc(); await __cmd({ op: "tool" });
   const after = await count(), cells = Math.max(0, ...Object.keys(after).map(k => after[k] - (before[k] || 0)));
   return Object.assign({ ok: !r.error && cells > 0, prefab, cells }, r.error ? { refused: r.error } : cells ? {} : { refused: "no cell took the zone: wrong corners, or the zone is locked" });
 };
@@ -277,7 +286,7 @@ window.__doze = async (x, z) => {
   const y = [...document.querySelectorAll("button")].filter(e => /^Yes$/i.test((e.textContent || "").trim()) && e.getBoundingClientRect().width > 0);
   let res = "no confirm";
   if (y.length) { const r = y[0].getBoundingClientRect(); await __clk(Math.round(r.x + r.width / 2), Math.round(r.y + r.height / 2)); res = "confirmed"; }
-  await new Promise(r => setTimeout(r, 400)); await __st({ op: "seq", steps: [{ op: "key", keys: "esc", after: 10 }] }); await __cmd({ op: "tool" });
+  await new Promise(r => setTimeout(r, 400)); await __esc(); await __cmd({ op: "tool" });
   return res;
 };
 // Hub lift station tile opener for __placeYaw: Lifts tab, the lift type chip, then the tile (Base station / Top station).
@@ -344,6 +353,6 @@ window.__trail = async (pts, { item = "runGroomed", create = true } = {}) => {
   if (r.error || !create) return { ok: !r.error, said, refused: r.error };
   await __st({ op: "seq", steps: [{ op: "key", keys: "enter", after: 60 }] }); await __sleep(1500);
   const now = await count(), after = __tips().split(" | ").filter(t => /[a-z]{3}/.test(t)).slice(-4);
-  await __st({ op: "seq", steps: [{ op: "key", keys: "esc", after: 10 }] }); await __cmd({ op: "tool" });
+  await __esc(); await __cmd({ op: "tool" });
   return { ok: now > was, said, trails: now, refused: now > was ? undefined : after };
 };

@@ -124,7 +124,12 @@ namespace SkiTestBridge
                     throw new ArgumentException("mode applies only to the net tool");
                 net.mode = (NetToolSystem.Mode)Enum.Parse(typeof(NetToolSystem.Mode), (string)args["mode"]);
             }
-            return new JObject { ["tool"] = m_Tools.activeTool.toolID, ["prefab"] = m_Tools.activePrefab?.name };
+            var reply = new JObject { ["tool"] = m_Tools.activeTool.toolID, ["prefab"] = m_Tools.activePrefab?.name };
+            // The tool takes what the toolbar still hides: say it, so a played city stays honest
+            if (m_Tools.activePrefab != null && m_Prefabs.TryGetEntity(m_Tools.activePrefab, out Entity armed) &&
+                EntityManager.HasEnabledComponent<Locked>(armed))
+                reply["locked"] = true;
+            return reply;
         }
 
         /// <summary>{match, optional facts}: prefab names holding this text, any case, with the prefab's class. facts: only what a player can

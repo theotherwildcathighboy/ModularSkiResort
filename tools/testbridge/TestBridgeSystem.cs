@@ -131,6 +131,7 @@ namespace SkiTestBridge
                 case "errors": return Errors(args);
                 case "tool": return ActivateTool(args);
                 case "prefabs": return FindPrefabs(args);
+                case "devtree": return DevTreeCommand(args);
                 case "unlock": return UnlockAll();
                 case "milestone": return NextMilestone();
                 case "demand": return UnlimitedDemand();
