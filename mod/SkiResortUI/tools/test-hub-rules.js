@@ -1044,9 +1044,9 @@ function run(srcDir) {
   const busesInCode = /Vehicles = (\d+);/.exec(fs.readFileSync(path.join(csDir, "Systems", "SkiDepotRules.cs"), "utf8"))?.[1];
   const localeCs = fs.readFileSync(path.join(csDir, "LocaleEN.cs"), "utf8");
   const depotTexts = localeCs.split("\n").filter((l) => /DESCRIPTION\[SkiBusDepot\]|BUILD_TIP_DEPOT"|Tooltip\.DEPOT_IN_TOWN|\[DepotNoLine\]|BUILD_SHORT\[Depot\]/.test(l));
-  eq("T22.1c the depot's texts say its 10 buses and promise no guests, coach or bill of its own",
-    [busesInCode, depotTexts.length, depotTexts.filter((l) => l.includes(" 10 buses ")).length, depotTexts.filter((l) => /coach|start|bill|per month|sends/i.test(l)).length],
-    ["10", 6, 2, 0]);
+  eq("T22.1c the depot's texts say its 6 buses and promise no guests, coach or bill of its own",
+    [busesInCode, depotTexts.length, depotTexts.filter((l) => l.includes(" 6 buses ")).length, depotTexts.filter((l) => /coach|start|bill|per month|sends/i.test(l)).length],
+    ["6", 6, 2, 0]);
   eq("T22.2 netRowsTotal: 4250 - 1400 = 2850; an unknown row (-1) reads 0; all unknown = 0",
     [R.netRowsTotal(lv(3, false, N8)), R.netRowsTotal(lv(3, false, Object.assign({}, N8, { lodgeIncomeMonth: -1, wagesSoFar: -1 }))),
       R.netRowsTotal(lv(3, false, Object.fromEntries(Object.keys(N8).map((k) => [k, -1]))))], [2850, 3250, 0]);

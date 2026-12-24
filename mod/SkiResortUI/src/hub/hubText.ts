@@ -704,7 +704,7 @@ export const HUB_LOC = {
   buildShortPatrol: ["SkiResort.Hub.BUILD_SHORT[Patrol]", "Covers the steep trails nearby."],
   buildShortGroomingShed: ["SkiResort.Hub.BUILD_SHORT[GroomingShed]", "The snow groomers' garage and workshop."],
   buildShortPumpHouse: ["SkiResort.Hub.BUILD_SHORT[PumpHouse]", "Houses the snowmaking pumps."],
-  buildTipDepot: ["SkiResort.Hub.BUILD_TIP_DEPOT", "It has 10 buses for the city's bus lines. Guests ride a line that stops at a lodge. No skier room, no score."],
+  buildTipDepot: ["SkiResort.Hub.BUILD_TIP_DEPOT", "It has 6 buses for the city's bus lines. Guests ride a line that stops at a lodge. No skier room, no score."],
   buildTipSchool: ["SkiResort.Hub.BUILD_TIP_SCHOOL", "+12 score while a <icon:green> trail or cat track is <icon:openpatchy>. Residents ski 20% more often."],
   /* the A-frame, Chalet and Grand tiles (buildItems.ts ROAD_OPTIONAL_LODGES): LodgeSupplyRule, BaseAreaRules.OutlineM */
   buildTipOnce: ["SkiResort.Hub.BUILD_TIP_ONCE", "One-time"],

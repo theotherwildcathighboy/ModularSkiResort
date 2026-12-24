@@ -51,7 +51,7 @@ namespace ResortBatch
                         Has(SkiDepotRules.Parts.Efficiency, efficiency)) == SkiDepotRules.Parts.None, w, $"case {m}: complete after one load");
             }
             s_Check(SkiDepotRules.Missing(false, false, true, true) == (SkiDepotRules.Parts.Depot | SkiDepotRules.Parts.Dispatch), w, "a depot of an old save has its vehicle list and efficiency");
-            s_Check(SkiDepotRules.Vehicles == 10 && SkiDepotRules.RequirementName == "Bus Depot Built Req", w, "10 buses, the base game's requirement by its name");
+            s_Check(SkiDepotRules.Vehicles == 6 && SkiDepotRules.RequirementName == "Bus Depot Built Req", w, "6 buses, the base game's requirement by its name");
         }
 
         // The hub row needs a depot, a road lodge and two looks at the stops without a line.

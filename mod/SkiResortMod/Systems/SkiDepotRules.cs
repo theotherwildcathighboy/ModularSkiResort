@@ -15,7 +15,7 @@ namespace SkiResortMod.Systems
         public static bool DepotTakesGuests => false;
 
         /// <summary>The buses a depot holds at full efficiency (Bus Depot of the base game: 25).</summary>
-        public const int Vehicles = 10;
+        public const int Vehicles = 6;
         /// <summary>TransportDepotData.m_MaintenanceDuration of the base game's BusDepot01.</summary>
         public const float MaintenanceDuration = 0.01f;
         /// <summary>The base game's requirement "a bus depot stands" (ObjectBuiltRequirementPrefab). It opens the bus stops and the bus line tool.</summary>
@@ -42,7 +42,8 @@ namespace SkiResortMod.Systems
         public static int NextNoLine(int passes, bool anyLine) => anyLine ? 0 : Math.Min(NoLinePasses, Math.Max(0, passes) + 1);
 
         /// <summary>The hub row "no bus line stops at a lodge": a working depot stands, its area has a lodge at a road, and no line has stopped at
-        /// any lodge of the area for NoLinePasses passes.</summary>
+        /// any lodge of the area for NoLinePasses passes. A line is any passenger line. With a tram or a train at a lodge the guests have their line, and the
+        /// depot supplies the bus lines of the city, so there is nothing to report. The row therefore only says "no bus line" where no line stops at all.</summary>
         public static bool NoLineRow(int activeDepots, int roadLodges, int noLinePasses)
             => activeDepots > 0 && roadLodges > 0 && noLinePasses >= NoLinePasses;
     }

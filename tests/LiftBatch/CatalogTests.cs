@@ -651,7 +651,7 @@ namespace LiftBatch
                 Eq("SkiBusDepot", depot.Prefab, W, "depot Prefab (save identity, never rename)");
                 Eq("busDepot", depot.BuildItemId, W, "depot item");
                 Eq(60000, depot.BuildCost, W, "depot BuildCost");
-                Eq(12000, depot.Upkeep, W, "depot Upkeep (in game)");
+                Eq(7000, depot.Upkeep, W, "depot Upkeep (in game)");
                 Eq(2000, depot.PrefabUpkeep, W, "depot PrefabUpkeep (the file)");
                 Eq(LodgeRoadRule.Base, depot.RoadRule, W, "depot RoadRule (it needs its own road)");
                 Eq(true, depot.Expected, W, "depot Expected");

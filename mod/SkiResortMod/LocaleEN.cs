@@ -39,7 +39,7 @@ namespace SkiResortMod
                 { "Assets.NAME[SkiLodgeGrand]", "Swanky Grand Lodge" },
                 { "Assets.DESCRIPTION[SkiLodgeGrand]", "The flagship base lodge. Needs a road, or a cat track." },
                 { "Assets.NAME[SkiBusDepot]", "Ski Bus Depot" },
-                { "Assets.DESCRIPTION[SkiBusDepot]", "A bus depot with 10 buses for the city's bus lines. Draw a bus line from town to a lodge, and guests ride it to the ski area." },
+                { "Assets.DESCRIPTION[SkiBusDepot]", "A bus depot with 6 buses for the city's bus lines. Draw a bus line from town to a lodge, and guests ride it to the ski area." },
                 { "Assets.NAME[SkiCoachBus]", "Ski Bus" },
                 { "Assets.DESCRIPTION[SkiCoachBus]", "A bus with the ski bus paint." },
                 // The cat track groomer (SkiGroomerSystem places it; never selectable, so the name shows in the Editor and in mods that list
@@ -2142,7 +2142,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.BUILD_SHORT[School]", "Teaches on green trails and cat tracks." },
                 { "SkiResort.Hub.BUILD_SHORT[School]@EU", "Teaches on green and blue trails and cat tracks." },
                 { "SkiResort.Hub.BUILD_SHORT[Depot]", "Buses for your bus lines." },
-                { "SkiResort.Hub.BUILD_TIP_DEPOT", "It has 10 buses for the city's bus lines. Guests ride a line that stops at a lodge. No skier room, no score." },
+                { "SkiResort.Hub.BUILD_TIP_DEPOT", "It has 6 buses for the city's bus lines. Guests ride a line that stops at a lodge. No skier room, no score." },
                 { "SkiResort.Hub.BUILD_SHORT[Patrol]", "Covers the steep trails nearby." },
                 { "SkiResort.Hub.BUILD_SHORT[GroomingShed]", "The snow groomers' garage and workshop." },
                 { "SkiResort.Hub.BUILD_SHORT[PumpHouse]", "Houses the snowmaking pumps." },
