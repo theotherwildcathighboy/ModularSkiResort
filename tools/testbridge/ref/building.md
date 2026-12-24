@@ -41,6 +41,23 @@ node tools\testbridge\br.mjs js "__net('Medium Road', [[0,0],[120,0],[120,90]])"
 - A job that takes more than a few seconds: `--timeout` (60 s by default). Points farther apart than one view: split them.
 - `br.mjs prefabs match=Depot` finds the exact names. What the game allows is `canApply` of `hover`. A tile picked in the hub has other helpers: `__placeYaw`, `__hubB`.
 
+## A transit line
+
+```powershell
+node tools\testbridge\br.mjs line action=create type=Bus "stops=[[1200,-340],[2400,900],[1900,1500]]" vehicles=8
+node tools\testbridge\br.mjs line action=delete line="Bus 3" stops=true
+```
+
+- The stops in the order of the round; the line closes at the first one by itself. A stop is `[x,z]`, or as text `stops="1200,-340;346188:3;SkiLodgeGrand"`:
+  a point, the id of a stop or a building, a prefab name. A building stands for the street beside it.
+- A stop of the type within `reach` (40 m) is used again, else a new one is placed by the nearest road, on the side where the point lies. Vehicles
+  drive on one side, so the way back needs its own stops across the street. `reach=0` always places new ones.
+- It uses the route tool with real clicks (`__line` in `build-helpers.js`): the game must be in front, the simulation may be paused. Before a click it
+  checks that the tool holds the right stop, that the path search is over and that the game allows it.
+- The reply: `ok`, `line`, `entity`, `stops` (`new` or not), `target`, `max`, `warnings`, `text` from `transit`. Refused: `refused`, `stoppedAt` (index of the
+  stop) and `placed`, the new stops that stay without a line.
+- The line starts empty: vehicles come from the depots while the simulation runs. Look at `transit` before you add one, all lines of a type share them.
+
 ## Building a city from scratch (citybuilder, 2026-11-15)
 
 Helper files, loaded into the game UI with `node tools/testbridge/cdp-eval.mjs --page gameui --file <file>` after

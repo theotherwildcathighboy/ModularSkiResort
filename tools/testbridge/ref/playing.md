@@ -98,7 +98,7 @@ One search over all ways at once; the cheapest total wins. Cost = time x a + beh
 
 ## Transit lines and depots
 
-Read with `transit`, change with `transit action=set line="Tram 1" vehicles=17`.
+Read with `transit`, change with `transit action=set line="Tram 1" vehicles=17`, build with `line action=create` (ref/building.md, "A transit line").
 
 - **The slider sets the interval, not the vehicles.** Target = round(round-trip time / interval), at least 1 (`TransportLineSystem.cs:906-914`), and
   the panel cuts a wish at the slider's end without a word (`RouteModifierInitializeSystem.cs:131-134`). A longer or slower line gets another target

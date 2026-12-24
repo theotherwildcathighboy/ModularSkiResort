@@ -174,6 +174,7 @@ namespace SkiTestBridge
                 case "tourism": return TourismCommand(args);
                 case "market": return MarketCommand(args);   // who the guests are and what they can pay (TestBridgeSystem.Market.cs)
                 case "transit": return TransitCommand(args);   // public transport lines and depots, and a line's vehicles (TestBridgeSystem.Transit.cs)
+                case "line": return LineCommand(args);   // a new line's prefabs and stops, the route tool, delete a line (TestBridgeSystem.Line.cs)
                 case "why": return WhyCommand(args);   // one citizen's reasons, or everybody on the way to a place (TestBridgeSystem.Why.cs)
                 case "trip": return TripCommand(args);   // one way by car, transit and on foot: start, then read (TestBridgeSystem.Trip.cs)
                 case "parking": return ParkingCommand(args);   // car places around a point and whose cars stand there (TestBridgeSystem.Parking.cs)
