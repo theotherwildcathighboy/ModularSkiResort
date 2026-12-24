@@ -86,7 +86,8 @@ namespace SkiResortMod.Systems
         /// - When that is a lodge and he comes by car: a space for it. Its own lot, else the better of the next lodge with a space and the
         ///   depot. When all lots are full: the better of the trip without the car and the depot. Who holds a car already can then only go to
         ///   the depot. A depot needs no space at a lodge.
-        /// - When the trip does not fit into the day: the other of the two, if that one fits.</summary>
+        /// - When the trip does not fit into the day: the other of the two, if that one fits with its honest hours. The plain start trip is far
+        ///   too short, and a second choice must not send guests who arrive after closing.</summary>
         public SkiDayPick Pick(in SkiDayGuest g, in SkiDayWays w)
         {
             bool withCar = g.HoldsCar || g.FreeCar;
@@ -125,10 +126,14 @@ namespace SkiResortMod.Systems
                 bool parks = !other.ToDepot && other.Class == SkiDayRules.TravelClass.Car;
                 if (parks && g.RoomByCar && FreeLodge != Lodge)
                     other = Option(FreeLodge, FreeLodgeM, FreeLodgeLine, false, true, g, w);
-                if (other.Target >= 0 && other.Fits && (!parks || g.RoomByCar))
+                if (other.Target >= 0 && (!parks || g.RoomByCar) &&
+                    SkiDayRules.ClaimFits(g.Now, g.OwnDeadline, g.ClosingFrame, other.HonestHours + other.CoachHours, g.StayHours))
                 {
-                    other.LeavesCar = !other.ToDepot && other.Class != SkiDayRules.TravelClass.Car && best.LeavesCar;
-                    other.Redirected = best.Redirected || (parks && other.Target != Lodge);
+                    // Told from the new target: a lodge beyond walking distance without the car means that it stays at home
+                    other.LeavesCar = withCar && !other.ToDepot && other.Class == SkiDayRules.TravelClass.NoCarFar;
+                    other.Redirected = withCar && !other.LeavesCar && Lodge >= 0 && LodgeM > SkiDayRules.WalkMaxM && (!g.RoomByCar || FreeLodge != Lodge);
+                    byCar = withCar && !other.LeavesCar;
+                    other.Fits = true;
                     best = other;
                 }
             }
@@ -154,7 +159,8 @@ namespace SkiResortMod.Systems
             double coach = toDepot && g.LineRule ? SkiDayRules.CoachFitHours(DepotRide) : 0.0;
             return new SkiDayPick
             {
-                Target = target, DistanceM = distanceM, Class = cls, ToDepot = toDepot, Line = line, Hours = hours + coach, CoachHours = coach, Trust = way.Trust,
+                Target = target, DistanceM = distanceM, Class = cls, ToDepot = toDepot, Line = line, Hours = hours + coach, HonestHours = honest, CoachHours = coach,
+                Trust = way.Trust,
                 Cost = (honest + (toDepot ? SkiDayRules.CoachDayHours(DepotRide) : 0.0)) / way.Trust,
                 Fits = SkiDayRules.ClaimFits(g.Now, g.OwnDeadline, g.ClosingFrame, hours + coach, g.StayHours),
             };
@@ -196,5 +202,6 @@ namespace SkiResortMod.Systems
         public bool LeavesCar;    // every lot was full: the car stays at home
         public bool NoSpace;
         public double Hours, CoachHours, Trust, Cost;   // Hours: what the fit check read, CoachHours included
+        public double HonestHours;   // the way there as the comparison counts it: never shorter than a trip by line, without a car and beyond 900 m
     }
 }

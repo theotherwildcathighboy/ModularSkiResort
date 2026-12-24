@@ -426,12 +426,22 @@ namespace SkiResortMod.Systems
             [ReadOnly] public NativeArray<LodgeJob> Lodges;
             [ReadOnly] public NativeArray<SiteOut> Sites;
             public NativeArray<byte> Out;   // aligned with Lodges, 1 = a served stop within SkiDayRules.LineStopM
+            [ReadOnly] public NativeArray<Entity> Closed;   // the lodges closed now (off-season, switched off): only the pass sale asks for them
+            [ReadOnly] public ComponentLookup<Game.Objects.Transform> Transforms;
+            public NativeArray<byte> ClosedOut;             // aligned with Closed
 
             public void Execute()
             {
                 int n = math.min(Out.Length, math.min(Lodges.Length, Sites.Length));
                 for (int li = 0; li < Out.Length; li++)
                     Out[li] = 0;
+                int closed = math.min(Closed.Length, ClosedOut.Length);
+                var closedXz = new NativeArray<float2>(closed, Allocator.Temp);
+                for (int k = 0; k < closed; k++)
+                {
+                    ClosedOut[k] = 0;
+                    closedXz[k] = Transforms.TryGetComponent(Closed[k], out Game.Objects.Transform t) ? t.m_Position.xz : new float2(float.NaN, float.NaN);
+                }
                 for (int c = 0; c < Chunks.Length; c++)
                 {
                     NativeArray<Game.Routes.Position> positions = Chunks[c].GetNativeArray(ref PositionType);
@@ -452,8 +462,18 @@ namespace SkiResortMod.Systems
                                 break;
                             Out[li] = 1;
                         }
+                        for (int k = 0; k < closed && served != 0; k++)
+                        {
+                            if (ClosedOut[k] != 0 || !SkiDayRules.LineStopNear(SkiDayRules.DistanceXZ(stop, closedXz[k])))
+                                continue;
+                            if (served < 0)
+                                served = Served(owners[i].m_Owner, connected[i].m_Connected) ? 1 : 0;
+                            if (served != 0)
+                                ClosedOut[k] = 1;
+                        }
                     }
                 }
+                closedXz.Dispose();
             }
 
             /// <summary>SkiDayRules.LineServes from the line's own data. By day: TransportLineSystem.RefreshLineSegments writes InactiveDay into every

@@ -1,6 +1,6 @@
 // LineStopTests - tests for tests/ResortBatch: guests without a car and a lodge with a line stop near it (SkiDayRules.LineConfidence,
 // LineTripHours, LineServes), the target the claim job picks (SkiDayTargets.Pick: lodge, depot, parking, fit), the coach hours, and the parking
-// term beside a depot (ParksGuests). A `public static class LineStopTests` with `Run(check)`. Program.Main calls it. LS-1..LS-10.
+// term beside a depot (ParksGuests). A `public static class LineStopTests` with `Run(check)`. Program.Main calls it. LS-1..LS-11.
 
 using System;
 using System.Globalization;
@@ -33,6 +33,8 @@ namespace ResortBatch
             Depot(check);
             DepotByCar(check);
             DepotFit(check);
+            SecondChoice(check);
+            PassSale(check);
             Coach(check);
             Serves(check);
             Parking(check);
@@ -468,6 +470,54 @@ namespace ResortBatch
             check(!Choose(both, Guest(freeCar: true, hoursLeft: 5.0), slowWalk, unsure, start).Fits, "LS-7 not to a lodge without a space", "");
         }
 
+        /// <summary>The second choice needs an honest trip that fits, and its log flags are those of the new target.</summary>
+        private static void SecondChoice(Func<bool, string, string, bool> check)
+        {
+            D.ClassTrack walk = D.NewTrack(TC.Walk), car = D.NewTrack(TC.Car), start = D.NewTrack(TC.NoCarFar), slowWalk = Taught(TC.Walk, 400, 3.0, 0.9);
+            // 5 hours left. The walk to the depot takes 4, the plain start to a lodge 2 km away 2.2, the honest trip 5.7
+            Place[] both = { Lodge(2000.0), Depot(700.0, 1500.0) };
+            SkiDayPick p = Choose(both, Guest(hoursLeft: 5.0), slowWalk, car, start);
+            check(D.ClaimFits(Now, After(5.0), After(5.0), D.TripHours(2000.0, start)) && p.ToDepot && !p.Fits, "LS-7 no second choice that only looks quick enough", $"{p.Target}, {S(p.Hours)}");
+            both[1] = Depot(890.0, 1500.0);
+            p = Choose(both, Guest(hoursLeft: 5.0), walk, car, Taught(TC.NoCarFar, 400, 0.5, 2.0));
+            check(p.ToDepot && !p.Fits, "LS-7 nor with learned plain trips while the line trip is longer", "");
+            D.ClassTrack goodLine = Taught(TC.NoCarFar, 400, 0.5, 2.0, true);
+            for (int i = 0; i < 900; i++)
+                D.RecordOutcome(ref goodLine, false, true);
+            both = new[] { Lodge(2000.0, true), Depot(700.0, 1500.0) };
+            p = Choose(both, Guest(hoursLeft: 5.0), slowWalk, car, goodLine);
+            check(Choose(both, Guest(), slowWalk, car, goodLine).ToDepot && !p.ToDepot && p.Line && p.Fits && !p.LeavesCar && !p.Redirected && !p.PastLodge,
+                  "LS-7 an honest trip that fits is taken", S(p.HonestHours));
+            // The lots are full and the car stays at home: from the depot to the lodge by line
+            p = Choose(new[] { Lodge(2000.0, true, false), Depot(700.0, 1500.0) }, Guest(freeCar: true, lots: false, hoursLeft: 5.0), slowWalk, car, goodLine);
+            check(!p.ToDepot && p.Fits && p.LeavesCar && !p.Redirected && !p.PastLodge, "LS-7 swapped to the lodge without the car: the car stays at home", $"{p.Target} {p.LeavesCar} {p.Redirected}");
+            // And back: the line wins, but only the drive to the depot fits
+            D.ClassTrack line = Taught(TC.NoCarFar, 400, 4.0, 4.0, true), jam = D.NewTrack(TC.Car);
+            for (int i = 0; i < 900; i++)
+                D.RecordOutcome(ref jam, false);
+            Place[] far = { Lodge(2000.0, true, false), Depot(2500.0, 1500.0) };
+            check(Choose(far, Guest(freeCar: true, lots: false), walk, jam, line).LeavesCar, "LS-7 (the line wins while there is time)", "");
+            p = Choose(far, Guest(freeCar: true, lots: false, hoursLeft: 5.0), walk, jam, line);
+            check(p.ToDepot && p.Class == TC.Car && p.Fits && !p.LeavesCar && p.Redirected && !p.PastLodge, "LS-7 swapped to the depot by car: no car left at home, and sent on from a full lot", $"{p.Target} {p.LeavesCar} {p.Redirected}");
+            // From the depot to the next lodge with a space, and to one with a space of its own
+            p = Choose(new[] { Lodge(3000.0, carFits: false), Lodge(4000.0), Depot(700.0, 1500.0) }, Guest(freeCar: true, hoursLeft: 5.0), slowWalk, jam, start);
+            check(p.Target == 1 && p.Redirected && !p.LeavesCar, "LS-7 swapped to the next lodge with a space: sent on", p.Target.ToString());
+            p = Choose(new[] { Lodge(3000.0), Lodge(4000.0), Depot(700.0, 1500.0) }, Guest(freeCar: true, hoursLeft: 5.0), slowWalk, jam, start);
+            check(p.Target == 0 && !p.Redirected && !p.LeavesCar, "LS-7 swapped to the nearest lodge with a space: not sent on", p.Target.ToString());
+        }
+
+        /// <summary>The pass sale rates a home without a car by the trips to a lodge with a line stop when its nearest lodge has one.</summary>
+        private static void PassSale(Func<bool, string, string, bool> check)
+        {
+            D.ClassTrack t = D.NewTrack(TC.NoCarFar);
+            for (int i = 0; i < 200; i++)
+                D.RecordOutcome(ref t, i % 5 != 0, true);
+            double plain = D.Confidence(TC.NoCarFar, t), line = D.LineConfidence(t);
+            check(Same(D.SaleConfidence(TC.NoCarFar, false, 0.9, 0.8, plain, line), plain) && plain == 0.1, "LS-11 without a line the sale reads the same number as before", S(plain));
+            check(Same(D.SaleConfidence(TC.NoCarFar, true, 0.9, 0.8, plain, line), line) && line > 0.75, "LS-11 with a line that works it reads the trust of those trips", S(line));
+            check(D.SaleConfidence(TC.Walk, true, 0.9, 0.8, plain, line) == 0.9 && D.SaleConfidence(TC.Car, true, 0.9, 0.8, plain, line) == 0.8, "LS-11 homes that walk or have a car: no change", "");
+        }
+
         private static void Coach(Func<bool, string, string, bool> check)
         {
             check(Near(D.CoachRideHours(3300.0), 1.3) && Near(D.CoachDayHours(D.CoachRideHours(3300.0)), 3.1), "LS-7 3.3 km: 1.3 h by coach, and 3.1 h with the wait and the ride back", "");
@@ -536,6 +586,9 @@ namespace ResortBatch
                   Count(jobs, "c.Line != 0").ToString());
             check(jobs.Contains("(state.m_Flags & Game.Routes.StopFlags.Active) != 0") && jobs.Contains("info.m_Distance > 0f && info.m_Duration > 0f"), "LS-10 a closed stop and a broken path are read", "");
             check(Count(jobs, ".Pick(new SkiDayGuest") == 1 && Count(jobs, "near.Add(li,") == 1, "LS-10 the claim job asks SkiDayTargets, nothing else picks a target", "");
+            string sale = Read("SkiLiftTicketSystem.Presale.cs");
+            check(Count(days, "m_PresaleLines.Add(") == Count(days, "targetXz.Add(") && Count(sale, "m_SaleTargetLines.CopyFrom(m_SkiDay.PresaleTargetLines);") == 1 &&
+                  sale.Contains("TargetLines = m_SaleTargetLines.AsArray(),") && sale.Contains("SkiDayRules.SaleConfidence(cls, line, "), "LS-11 every target of the sale brings its line stop, a closed lodge too", "");
             check(days.Contains("LineText(mem, m) +"), "LS-10 the day line reports the stops", "");
             check(!Read("SaveLayouts.cs").Contains("Line" + "Trust") && !Read("SaveLayouts.cs").Contains("LineStop"), "LS-10 nothing new in a save", "");
         }

@@ -80,7 +80,11 @@ So a line drawn again gets no fresh trust. A day without such guests leaves them
 - Without a car and beyond 900 m, the longer of `TripHours` and `LineTripHours` counts. The plain start of 1.2 km per game hour is far too fast.
 - The fit check of a depot claim reads the way to the depot alone. No coach carries guests yet, and a guest at the depot skis at once.
   `CoachRidesRun` adds the wait and both rides once it does (`CoachFitHours`).
-- When the winner does not fit into the day and the other does, the guest takes the other. A lodge by car then needs a parking space.
+- When the winner does not fit into the day and the other does, the guest takes the other. Its honest hours have to fit, not the plain start.
+  A lodge by car then needs a parking space.
+
+The pass sale rates a home without a car by `LineConfidence` when its nearest lodge has a line stop (`SaleConfidence`). `LineStopJob` also
+looks at the lodges that are closed for the summer, because the sale runs then.
 
 The day of the lessons runs from 05:00 to 05:00 (`LearnDayKey`). A night hill closes at 22:00, and late guests are watched until 04:00.
 

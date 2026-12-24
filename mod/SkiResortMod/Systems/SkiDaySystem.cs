@@ -203,6 +203,9 @@ namespace SkiResortMod.Systems
         private NativeList<LodgeJob> m_Lodges;
         private NativeList<SiteOut> m_SiteOut;
         private NativeList<byte> m_LineStops;   // LineStopJob: 1 = a served line stop near the lodge, aligned with m_Lodges
+        private NativeList<Entity> m_ClosedLodges;     // the areas' lodges closed now, for the pass sale ...
+        private NativeList<byte> m_ClosedLineStops;    // ... and LineStopJob's answer for them
+        private NativeList<byte> m_PresaleLines;       // TryCopyPresaleInputs: a line stop near the target, aligned with its positions
         private NativeList<float> m_CoachRide;  // ClaimJob: a depot's ride to its hill lodge in hours, aligned with m_Lodges
         private NativeList<Entity> m_SiteRuns, m_SiteStations;
         // T2c: a trail member has no Geometry / Node. Its outline ring (the catalog row's OutlineXZ) goes to the site job here: per site run
@@ -677,10 +680,14 @@ namespace SkiResortMod.Systems
         /// asks first and tries again at its next update instead of waiting (the first pass of a load waits for vanilla jobs).</summary>
         internal bool PassJobDone => m_PassHandle.IsCompleted;
 
+        /// <summary>1 = a served line stop near the target, aligned with the positions of the last TryCopyPresaleInputs. Copy it before the next.</summary>
+        internal NativeArray<byte> PresaleTargetLines => m_PresaleLines.AsArray();
+
         internal PresaleCopy TryCopyPresaleInputs(Entity sign, NativeList<float2> targetXz, out SkiDayPresaleInputs inputs)
         {
             inputs = default;
             targetXz.Clear();
+            m_PresaleLines.Clear();
             if (!IsArmed || !m_AreaOfSign.TryGetValue(sign, out int a) || a < 0 || a >= m_Areas.Length)
                 return PresaleCopy.NotReady;
             // The sale rates the area as if fully open (SkiResortAttractivenessSystem.ComputePresale): a household buys for the coming
@@ -701,7 +708,10 @@ namespace SkiResortMod.Systems
                 lodgeRoom += lj.Capacity;                              // ... and for the room
                 SiteOut so = m_SiteOut[li];
                 if (lj.NoRoadNeeded == 0 && so.HasPosition != 0)
+                {
                     targetXz.Add(so.Xz);                               // SkiDayTargets's set
+                    m_PresaleLines.Add((byte)(m_LineTrustOn && li < m_LineStops.Length ? m_LineStops[li] : 0));
+                }
             }
             // The area's inactive lodges (closed for the off-season, or switched off) are not in the ski days' lodge list at all. The sale
             // counts them as if open: a road lodge that is not destroyed is a target, every one counts for the tolerance. The slope-side
@@ -722,16 +732,23 @@ namespace SkiResortMod.Systems
                 tolerance = math.max(tolerance, lj.PriceTolerance);
                 lodgeRoom += lj.Capacity;
                 if (lj.NoRoadNeeded == 0 && m_LodgeTransformRO.TryGetComponent(lodge, out Game.Objects.Transform lodgeAt))
+                {
                     targetXz.Add(lodgeAt.m_Position.xz);
+                    int closed = m_LineTrustOn ? m_ClosedLodges.AsArray().IndexOf(lodge) : -1;   // -1 also until the next snapshot: no line known
+                    m_PresaleLines.Add(closed >= 0 && closed < m_ClosedLineStops.Length ? m_ClosedLineStops[closed] : (byte)0);
+                }
             }
             if (targetXz.Length == 0)
                 return PresaleCopy.NoTarget;
             double[] conf = new double[3];
+            double byLine = SkiDayRules.PriorNoCarLine;
             for (int c = 0; c < 3; c++)
             {
                 int ti = SkiDayTiming.TrackIndex(a, (byte)c);
                 SkiDayRules.ClassTrack t = ti >= 0 && ti < m_Tracks.Length ? m_Tracks[ti] : SkiDayRules.NewTrack((SkiDayRules.TravelClass)c);
                 conf[c] = SkiDayRules.Confidence((SkiDayRules.TravelClass)c, t);
+                if (c == (int)SkiDayRules.TravelClass.NoCarFar)
+                    byLine = SkiDayRules.LineConfidence(t);
             }
             inputs = new SkiDayPresaleInputs
             {
@@ -741,6 +758,7 @@ namespace SkiResortMod.Systems
                 ConfidenceWalk = conf[(int)SkiDayRules.TravelClass.Walk],
                 ConfidenceCar = conf[(int)SkiDayRules.TravelClass.Car],
                 ConfidenceNoCar = conf[(int)SkiDayRules.TravelClass.NoCarFar],
+                ConfidenceLine = byLine,
                 Knobs = m_Knobs,
                 Room = SkiDayRules.FullDayRoom(view.PresaleResult.RunsCapacity, lodgeRoom, targetXz.Length,
                                                LiftPeopleOf(aj.StationStart, aj.StationStart + aj.StationCount, evenClosed: true), out SkiDayLimit roomBy),
@@ -979,6 +997,9 @@ namespace SkiResortMod.Systems
             m_SiteOut = new NativeList<SiteOut>(8, Allocator.Persistent);
             m_LineStops = new NativeList<byte>(8, Allocator.Persistent);
             m_CoachRide = new NativeList<float>(8, Allocator.Persistent);
+            m_ClosedLodges = new NativeList<Entity>(4, Allocator.Persistent);
+            m_ClosedLineStops = new NativeList<byte>(4, Allocator.Persistent);
+            m_PresaleLines = new NativeList<byte>(8, Allocator.Persistent);
             m_SiteRuns = new NativeList<Entity>(32, Allocator.Persistent);
             m_SiteStations = new NativeList<Entity>(16, Allocator.Persistent);
             m_SiteRunRings = new NativeList<int2>(32, Allocator.Persistent);
@@ -1055,6 +1076,9 @@ namespace SkiResortMod.Systems
             if (m_SiteOut.IsCreated) m_SiteOut.Dispose();
             if (m_LineStops.IsCreated) m_LineStops.Dispose();
             if (m_CoachRide.IsCreated) m_CoachRide.Dispose();
+            if (m_ClosedLodges.IsCreated) m_ClosedLodges.Dispose();
+            if (m_ClosedLineStops.IsCreated) m_ClosedLineStops.Dispose();
+            if (m_PresaleLines.IsCreated) m_PresaleLines.Dispose();
             if (m_SiteRuns.IsCreated) m_SiteRuns.Dispose();
             if (m_SiteStations.IsCreated) m_SiteStations.Dispose();
             if (m_SiteRunRings.IsCreated) m_SiteRunRings.Dispose();
@@ -1214,6 +1238,9 @@ namespace SkiResortMod.Systems
             m_SiteOut.Clear();
             m_LineStops.Clear();
             m_CoachRide.Clear();
+            m_ClosedLodges.Clear();
+            m_ClosedLineStops.Clear();
+            m_PresaleLines.Clear();
             m_SiteRuns.Clear();
             m_SiteStations.Clear();
             m_SiteRunRings.Clear();
@@ -3828,6 +3855,7 @@ namespace SkiResortMod.Systems
             m_AreaOfSign.Clear();
             m_LodgeIndex.Clear();
             m_AreaInfo.Clear();
+            m_ClosedLodges.Clear();
 
             m_Attraction.CopySigns(m_SignScratch);
             bool setChanged = false;
@@ -3860,6 +3888,9 @@ namespace SkiResortMod.Systems
                     if (m_LodgeIndex.TryAdd(lodge, m_Lodges.Length))
                         m_Lodges.Add(LodgeJobOf(lodge, a, info));
                 }
+                m_Attraction.CopyInactiveLodgeInfo(sign, m_PresaleInactive);
+                for (int i = 0; i < m_PresaleInactive.Count; i++)
+                    m_ClosedLodges.Add(m_PresaleInactive[i].Lodge);
                 // The bus depots join the area's contiguous lodge range after its lodges: SkiDayTargets, the presale and the reach census pick
                 // them up with no code of their own.
                 m_Attraction.CopyActiveDepots(sign, m_DepotScratch);
@@ -3934,6 +3965,7 @@ namespace SkiResortMod.Systems
             m_SiteOut.Resize(lodges, NativeArrayOptions.ClearMemory);
             m_LineStops.Resize(lodges, NativeArrayOptions.ClearMemory);
             m_CoachRide.Resize(lodges, NativeArrayOptions.ClearMemory);
+            m_ClosedLineStops.Resize(m_ClosedLodges.Length, NativeArrayOptions.ClearMemory);
             m_LodgeReject.Resize(lodges, NativeArrayOptions.ClearMemory);
             m_LodgeCarFails.Resize(lodges, NativeArrayOptions.ClearMemory);
             m_LodgePresale.Resize(lodges, NativeArrayOptions.ClearMemory);
@@ -4426,6 +4458,7 @@ namespace SkiResortMod.Systems
             m_TransportLineLookup.Update(this);
             m_RouteInfoLookup.Update(this);
             m_LineStopStateLookup.Update(this);
+            m_TransformLookup.Update(this);
             m_RouteSegmentLookup.Update(this);
             m_RouteVehicleLookup.Update(this);
             NativeList<ArchetypeChunk> chunks = m_LineStopQuery.ToArchetypeChunkListAsync(Allocator.TempJob, out JobHandle chunksHandle);
@@ -4443,6 +4476,9 @@ namespace SkiResortMod.Systems
                 Lodges = lodges,
                 Sites = sites,
                 Out = stops,
+                Closed = m_ClosedLodges.AsArray(),
+                Transforms = m_TransformLookup,
+                ClosedOut = m_ClosedLineStops.AsArray(),
             }.Schedule(JobHandle.CombineDependencies(h, chunksHandle));
             all = h;
             chunks.Dispose(h);
@@ -5758,6 +5794,7 @@ namespace SkiResortMod.Systems
         public double SchoolFactor;
         public int PriceTolerance;
         public double ConfidenceWalk, ConfidenceCar, ConfidenceNoCar;
+        public double ConfidenceLine;   // without a car, to a lodge with a line stop near it (SkiDayRules.LineConfidence)
         public SkiDayRules.Knobs Knobs;
         public int Room;   // SkiDayRules.FullDayRoom: guests on one full day with everything open (the pass limit)
         public SkiDayLimit RoomBy;   // what sets it: the trails, the lodges or the lifts
