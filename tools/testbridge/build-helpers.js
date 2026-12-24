@@ -1,6 +1,6 @@
 // Generic build helpers for player-like city building through the bridge `tool` op + real clicks (citybuilder round).
 // __place(prefab, x, z, {yaw, tries, step, turn}): one object. __net(prefab, [[x, z, height?], ...], mode): a net, one click per point.
-// __line(type, stops, {vehicles}): a transit line with its stops.
+// __line(type, stops, {vehicles}): a transit line with its stops. __zone(prefab, a, b): zones a rectangle. __tiles(points, buy): map tiles, price first.
 // They frame the camera from above first, read the game's verdict before every click and click only when it allows the object. They return
 // {ok, ...} with the game's own words in `refused` when it does not. They refuse while `pointer hold` is on (__heldRefusal). Refuse,
 // not release: a release would drop the held pixel and its deadline that the test chose, and the clicks are real input that needs the
@@ -48,7 +48,8 @@ window.__verdict = async (x, z, frames = 25) => {
 window.__ofPrefab = async (prefab, comp) => JSON.parse(await __cmd({ op: "dump", all: [comp], none: ["Game.Common.Deleted", "Game.Tools.Temp"], show: [comp], prefab, limit: 20000 }));
 // tries: how many spots, the wanted one first, then rings around it with `step` meters between them (default 1 try, 8 m).
 // yaw: degrees; the tool keeps the last rotation, so without yaw the object comes as the last one stood. turn: true tries four rotations
-// at each spot. A spot by a road can still turn or move the object: `x`, `z` and `yaw` of the reply are what stands there.
+// at each spot. A spot by a road can still turn or move the object: `x`, `z` and `yaw` of the reply are what stands there. `warned`: what the
+// tooltip said beside the hints; the game takes a click in spite of a warning ("Not on shoreline", "Wind speed too low").
 window.__place = async (prefab, x, z, { yaw = null, tries = 1, step = 8, turn = false } = {}) => {
   const refused = await __heldRefusal("__place"); if (refused) return { ok: false, prefab, refused };
   const spots = [[x, z]];
@@ -67,7 +68,7 @@ window.__place = async (prefab, x, z, { yaw = null, tries = 1, step = 8, turn = 
     const r = JSON.parse(await __st({ op: "seq", steps: [{ op: "down", button: "right" }, { op: "move", x: h.cursor[0] + px, y: h.cursor[1], frames: 8 }, { op: "up", button: "right" }] }));
     return r.error ? { ok: false, words: [r.error], stop: true } : __verdict(at[0], at[1]);
   };
-  let tried = 0, clicked = false;
+  let tried = 0, clicked = false, warned = null;
   try {
     search: for (const at of spots) {
       let v = await __verdict(at[0], at[1]);
@@ -80,7 +81,7 @@ window.__place = async (prefab, x, z, { yaw = null, tries = 1, step = 8, turn = 
         tried++;
         if (v.ok) {
           const c = JSON.parse(await __st({ op: "seq", steps: [{ op: "click", after: 20 }] }));
-          if (!c.error) { clicked = true; break search; }
+          if (!c.error) { clicked = true; warned = v.words.filter(w => /[a-z]{3}/.test(w) && !/^(Place|Rotate|Shift|Precise Rotation|Snapping|Overlays|Anarchy|\+|¢)/.test(w)); break search; }
           v = { ok: false, words: [c.error], stop: true };
         }
         say(v.words);
@@ -96,7 +97,7 @@ window.__place = async (prefab, x, z, { yaw = null, tries = 1, step = 8, turn = 
   const old = new Set(before.rows.map(r => r.entity)), made = (await __ofPrefab(prefab, "Game.Objects.Transform")).rows.filter(r => !old.has(r.entity));
   if (!made.length) return { ok: false, prefab, tried, refused: "clicked, but no new " + prefab + " stands in the city" };
   const p = made[0].Transform.m_Position;
-  return { ok: true, prefab, entity: made[0].entity, x: Math.round(p.x * 10) / 10, z: Math.round(p.z * 10) / 10, yaw: Math.round(yawOf(made[0].Transform)), tried };
+  return { ok: true, prefab, entity: made[0].entity, x: Math.round(p.x * 10) / 10, z: Math.round(p.z * 10) / 10, yaw: Math.round(yawOf(made[0].Transform)), tried, warned };
 };
 // Sets the height of the net tool above the ground with the panel's own steps. Returns the height it reached.
 window.__netHeight = async (height) => {
@@ -133,6 +134,38 @@ window.__net = async (prefab, pts, mode = "Straight") => {
   // Below ground the game builds another prefab, so a tunnel counts 0 here
   if (!stop && !built && !pts.some(p => p[2] < 0)) stop = { refused: "clicked every point, but no new " + prefab + " stands in the city" };
   return Object.assign({ ok: !stop, prefab, built }, high ? { heights } : {}, stop);
+};
+// Zones the free cells of a rectangle, corner to corner, with the vanilla zone tool's marquee and a real drag. The rectangle follows the street under
+// the first corner, and it replaces an older zone. a, b: [x, z], both on cells beside a street. `cells` = the cells that changed to this zone.
+window.__zone = async (prefab, a, b) => {
+  const refused = await __heldRefusal("__zone"); if (refused) return { ok: false, prefab, refused };
+  const count = async () => {
+    const d = JSON.parse(await __cmd({ op: "dump", all: ["Game.Zones.Cell"], none: ["Game.Common.Deleted", "Game.Tools.Temp"], show: ["Game.Zones.Cell"], limit: 20000 })), n = {};
+    for (const r of d.rows || []) for (const c of r.Cell.elements) if (c.m_Zone.m_Index && /Visible/.test(c.m_State)) n[c.m_Zone.m_Index] = (n[c.m_Zone.m_Index] || 0) + 1;
+    return n;
+  };
+  const before = await count(), camera = await __frame([a, b]); if (camera) return { ok: false, prefab, refused: camera };
+  const t = JSON.parse(await __cmd({ op: "tool", prefab })); if (!t.ok) return { ok: false, prefab, refused: t.error };
+  engine.trigger("tool.selectToolMode", 1); await __sleep(150);
+  const r = JSON.parse(await __st({ op: "seq", steps: [{ op: "move", wx: a[0], wz: a[1], frames: 4 }, { op: "wait", frames: 12 }, { op: "down" }, { op: "wait", frames: 4 },
+    { op: "move", wx: (a[0] + b[0]) / 2, wz: (a[1] + b[1]) / 2, frames: 8 }, { op: "move", wx: b[0], wz: b[1], frames: 8 }, { op: "wait", frames: 12 }, { op: "up" }, { op: "wait", frames: 20 }] }));
+  await __st({ op: "seq", steps: [{ op: "key", keys: "esc", after: 10 }] }); await __cmd({ op: "tool" });
+  const after = await count(), cells = Math.max(0, ...Object.keys(after).map(k => after[k] - (before[k] || 0)));
+  return Object.assign({ ok: !r.error && cells > 0, prefab, cells }, r.error ? { refused: r.error } : cells ? {} : { refused: "no cell took the zone: wrong corners, or the zone is locked" });
+};
+// Map tiles as a player buys them: opens the map tile view, clicks each point's tile and reads the price. buy: true pays. points: [x, z] inside each tile.
+window.__tiles = async (points, buy = false) => {
+  const g = (n) => __dbinding("mapTiles", n);
+  engine.trigger("mapTiles.setMapTileViewActive", true); await __sleep(1500);
+  try {
+    const free = await g("expansionPermits"), camera = await __frame(points); if (camera) return { ok: false, refused: camera };
+    for (const [x, z] of points) { const r = JSON.parse(await __st({ op: "seq", steps: [{ op: "move", wx: x, wz: z, frames: 5 }, { op: "wait", frames: 15 }, { op: "click", after: 20 }] })); if (r.error) return { ok: false, refused: r.error }; }
+    await __sleep(600);
+    const o = { ok: true, permits: free, selected: await g("expansionPermitCost"), price: await g("purchasePrice"), upkeepPerMonth: await g("purchaseUpkeep"), flags: await g("purchaseFlags"), bought: false };
+    if (o.selected !== points.length) return Object.assign(o, { ok: false, refused: "the game took " + o.selected + " of " + points.length + " tiles: a click on a tile already chosen takes it back" });
+    if (buy) { if (o.flags) return Object.assign(o, { ok: false, refused: "purchaseFlags " + o.flags }); engine.trigger("mapTiles.purchaseMapTiles"); await __sleep(800); o.bought = (await g("expansionPermits")) < free; o.ok = o.bought; }
+    return o;
+  } finally { engine.trigger("mapTiles.setMapTileViewActive", false); await __sleep(500); }
 };
 // A whole transit line through the game's route tool: finds or places the stops, clicks them in order, closes the round at the first one, sets the
 // vehicles and reads the line back. stops: [x, z], a stop's or building's id, or a prefab name. A stop of the type within `reach` meters is used
