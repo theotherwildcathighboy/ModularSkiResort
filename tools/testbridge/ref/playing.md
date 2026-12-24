@@ -39,7 +39,8 @@ school, sleep, shop for the household, leisure, go home.
   is filled to 15, as if the person had been out. 100,000 people: 32 %.
 - **How far:** the search ends at the smaller of a cost by need and time value x time left x 0.5 (`TripPriorityParametersData.cs:89-103`),
   and the way there and back plus the stay must fit into 1.2 x the time left (`LeisureSystem.cs:506-511`).
-  - In a test: few guests in the evening is this rule, not a missing path. `pathprobe` tells the two apart.
+  - In a test: few guests in the evening is this rule, not a missing path. `pathprobe` tells the two apart for many
+    residents, `trip citizen=<id> to=<building>` for one.
 - **What kind:** 20 % a leisure district, else by age and income (`LeisureSystem.cs:902-941`). Tourists: 30 % an attraction first (default).
 
 ## Attractiveness and tourists
@@ -75,6 +76,7 @@ One search over all ways at once; the cheapest total wins. Cost = time x a + beh
 - **The cost of a trip is gone once it starts** (`TripNeededSystem.cs:1582-1586`), only the path stays. `why` then adds up the path that is left.
 - **The time in the game's answer has no waits**: `PathInformation.m_Duration` is length by speed; waiting at stops is only in the cost. `why` adds
   the expected wait (`waitS`).
+  - In a test: `trip from=x,z to=x,z` (then `trip`) gives cost and time by car, transit and on foot. Ask it before and after a change, at the same hour.
 - **Traffic is learned slowly.** The search uses a lane's measured speed (`PathUtils.cs:61`), kept in four slots around 0, 6, 12 and 18 h
   and mixed in 32 times a day by at most one eighth (`TrafficFlowSystem.cs:68-73`, `:315-317`, `:320`). After a change of the roads a slot is about
   63 % there after one game day.
