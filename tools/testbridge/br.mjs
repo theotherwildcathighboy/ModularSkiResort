@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { connect, PortError, sleep } from './cdp.mjs';
 import { lastExit, exitLine } from './game-exit.mjs';
 import { focusGame } from './focus-game.mjs';
+import { newCity, parseNewCity, runWaitReady } from './newcity.mjs';
 import { parseWatch, watch } from './watch.mjs';
 import { gamePid, pidAlive, gameDate, pick } from './run-lib.mjs';
 
@@ -18,6 +19,8 @@ A call is one of:
   '{"op":"..."}'               the same as raw JSON (PowerShell 5.1 strips the quotes: use key=value or @file there)
   js <script | @file | ->      an expression or several statements in the page, promises awaited; prints the value of the last statement.
                                helpers.js is put into the page first when it is missing or older
+  city [top=6]                 the player's overview, one line each: date and money with the largest items a month, people, jobs, homes, demand with
+                               its reasons, power and water, next milestone, problem icons with one example place, land. --pick for the fields
   read <group.name>            the value of one UI binding, for example skiResort.resortLive
   wait <seconds>               a pause between calls
   popups                       closes the OK / Close / Continue popups that hold the simulation, and says what they were
@@ -29,6 +32,10 @@ A call is one of:
   watch [every=30] [for=24h] [out=<csv>] ["until=<column> > 5"] <what> ...
                                follows values by the game clock into a CSV. What: line=Bus 3, depot=Subway, citizen=12:3, building=12:3, or any
                                op as "name: op key='a b' > path". ref/measuring.md "Follow values over time"
+  newcity                      in the main menu: the maps with climate, latitude, resources and outside connections (custom=true: the player's own)
+  newcity map="River Valley" [name="Test Town"] [mode=NormalMode] [dry=true]
+                               starts a city as a new player does and waits until it is ready: the mode's starting money, nothing unlocked, autosave
+                               and tutorials off. Other words: money, unlockall, tiles, disasters, lefthand, tutorials, autosave (true / false), theme
   focus                        focus-game.ps1
   quit                         Exit to Desktop through the menu, waits for the process to end, prints how it ended
 
@@ -155,6 +162,14 @@ async function main() {
                 console.log(exitLine(e));
                 return e && e.kind !== 'quit' ? 1 : 0;
             }
+            if (head === 'newcity') {
+                await helpers();
+                await newCity(parseNewCity(rest, toRequest), {
+                    js: (x) => page.js(x, timeoutMs), op: (req) => page.op(req, timeoutMs), log: (l) => console.log(l), waitReady: runWaitReady,
+                    again: async () => { page.close(); page = await connect(link); await helpers(); },
+                });
+                continue;
+            }
             if (head === 'watch') {
                 // A load or a stall can drop the socket: each question connects again instead of ending a run of hours
                 const again = async (f) => {
@@ -186,6 +201,7 @@ async function main() {
                 continue;
             }
             const reply = await page.op(request, timeoutMs);
+            if (request.op === 'city' && reply.ok !== false && !c.pick && !opts.out) { console.log(reply.text.join('\n')); continue; }
             show(label, reply, reply.ok === false ? null : c.pick);
             if (reply.ok === false) return 1;
         }

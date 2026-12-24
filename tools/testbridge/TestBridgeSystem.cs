@@ -164,6 +164,7 @@ namespace SkiTestBridge
                 case "sites": return SitesCommand(args);   // free spots of a lot size beside roads (TestBridgeSystem.Ground.cs)
                 case "net": return NetCommand(args);   // what crosses a planned line, and at which height (TestBridgeSystem.Ground.cs)
                 case "doze": return DozeCommand(args);   // remove a building, net or fixed object by id or point (TestBridgeSystem.Ground.cs)
+                case "city": return CityCommand(args);   // the player's overview: money, people, demand, milestone, problem icons, land (TestBridgeSystem.CityLook.cs)
                 case "trip": return TripCommand(args);   // one way by car, transit and on foot: start, then read (TestBridgeSystem.Trip.cs)
                 case "parking": return ParkingCommand(args);   // car places around a point and whose cars stand there (TestBridgeSystem.Parking.cs)
                 case "denyNames": return DenyNamesCommand(args);   // visible names against the local deny list before a photo (TestBridgeSystem.DenyNames.cs)

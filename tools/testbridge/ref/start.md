@@ -1,6 +1,6 @@
 # Starting, stopping and focus
 
-Part of the test bridge's reference (quick start and the list of all sections: [README.md](../README.md)). Here: install, start-game.ps1, playset, focus, READY, live reload, exit codes, crash dumps.
+Part of the test bridge's reference (quick start and the list of all sections: [README.md](../README.md)). Here: install, start-game.ps1, playset, a new city, focus, READY, live reload, exit codes, crash dumps.
 
 ## Install
 
@@ -63,6 +63,53 @@ using System;using System.Runtime.InteropServices;
 public class W{[DllImport("user32.dll")]public static extern bool SetForegroundWindow(IntPtr h);[DllImport("user32.dll")]public static extern bool ShowWindow(IntPtr h,int c);[DllImport("user32.dll")]public static extern void keybd_event(byte k,byte s,uint f,UIntPtr e);}
 "@; $h=(Get-Process Cities2).MainWindowHandle; [W]::keybd_event(0x12,0,0,[UIntPtr]::Zero); [W]::keybd_event(0x12,0,2,[UIntPtr]::Zero); [W]::ShowWindow($h,9) | Out-Null; [W]::SetForegroundWindow($h)
 ```
+
+## A new city
+
+In the main menu (READY, no city loaded):
+
+```powershell
+node tools\testbridge\br.mjs newcity                                            # the maps: climate, latitude, resources, outside connections
+node tools\testbridge\br.mjs newcity map="River Valley" name="Test Town" dry=true   # checks the words and prints the trigger, changes nothing
+node tools\testbridge\br.mjs newcity map="River Valley" name="Test Town"            # starts, waits for READY, checks what loaded
+```
+
+Without more words the city starts as a new player's: the mode's own starting money, nothing unlocked, the start tiles only, natural
+disasters on (they unlock at milestone 4), right-hand traffic, NormalMode, the map's theme. `money`, `unlockall`, `tiles`, `disasters`, `lefthand`
+(true / false), `mode` and `theme` change that. `custom=true` lists the player's own maps. Autosave goes off as after `load-save.ps1`
+(`autosave=true` keeps it). The next step is [playing.md](playing.md), "The first hour of a new city".
+
+- It sends the New Game screen's own trigger, `menu.newGame {mapId, cityName, theme, options, gameMode}` (MenuUISystem.cs:71-100, :484, :761-795). A
+  wrong map id only logs an error there, so the command checks every word against `menu.maps` and `menu.gameModes` first.
+- **The game keeps the five switches** as the defaults of the next New Game screen (MenuUISystem.cs:833-866). The command prints which ones it changes.
+- **Tutorials go off** (a setting of the game, also printed): while their introduction list is open, no milestone is reached (MilestoneSystem.cs:73), and most
+  zones and tools stay locked behind it. `tutorials=true` leaves them on.
+- **There is no switch for seasons.** The climate belongs to the map. Every city starts in the year the map names, else this year.
+- Which mods run is the playset's matter: "base game plus our mod" is a playset, set before the start (`start-game.ps1 -Playset`).
+
+The maps that come with the game, read from their files (1.7.0f1). No map has an outside water connection, so water cannot be bought, and
+all have road, air and electricity. Amounts are millions of the game's units over the **whole** map.
+
+| Map | Latitude | Temperature C | Buildable | Ground water | Fertile / forest / oil / ore / fish | No |
+|---|---|---|---|---|---|---|
+| Archipelago | 37 | 8 to 30 | 16 % | 38 | 17 / 284 / 43 / 23 / 363 | |
+| Barrier Island | -27 | 10 to 31 | 40 % | 25 | 33 / 168 / 62 / 12 / 306 | |
+| Coast | 65 | -4 to 15 | 39 % | 21 | 18 / 174 / 28 / 22 / 211 | train |
+| Corral Riches | 35 | 3 to 34 | 77 % | 84 | 47 / 172 / 81 / 64 / 124 | |
+| Delta | 32 | -5 to 33 | 42 % | 32 | 33 / 421 / 18 / 30 / 87 | |
+| Fjords | -52 | -6 to 18 | 21 % | 42 | 12 / 381 / 23 / 20 / 189 | |
+| Highlands | 57 | -3 to 19 | 41 % | 38 | 29 / 179 / 30 / 26 / 139 | |
+| Lakeland | 62 | -15 to 26 | 49 % | 29 | 29 / 468 / 27 / 26 / 177 | ship |
+| Mountain Village | 47 | -12 to 27 | 21 % | 27 | 25 / 275 / 15 / 14 / 8 | ship |
+| Plains | -44 | -4 to 23 | 31 % | 30 | 17 / 227 / 34 / 17 / 111 | |
+| River Valley | 39 | -5 to 35 | 53 % | 29 | 24 / 305 / 18 / 19 / 8 | |
+| San Francisco (needs its set) | 38 | 5 to 28 | 42 % | 34 | 18 / 69 / 38 / 23 / 147 | |
+| Sunshine Peninsula | 0 | 11 to 27 | 60 % | 50 | 65 / 256 / 75 / 56 / 121 | |
+| Tampere (needs the landmark set) | 61 | -13 to 24 | 66 % | 25 | 35 / 423 / 23 / 11 / 104 | |
+
+Not known without the game, because nothing here has run yet: whether `menu.newGame` takes the object from a script as it does from the
+screen (its fields are read in this order), whether a dialog of the new city holds the simulation (`br popups`), and where the
+start tiles lie and what they hold. The map's list adds up all tiles; after the start `br city` names the start tiles.
 
 ## Wait for ready
 

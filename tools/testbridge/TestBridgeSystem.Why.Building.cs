@@ -469,6 +469,7 @@ namespace SkiTestBridge
                 problems.Add($"no depot with {line.Type} vehicles");
             else if (line.Active < line.Target && pool.Free == 0)
                 problems.Add($"no free vehicle in {pool.Count} depots: {pool.Out} out, {pool.InMaintenance} in maintenance, {pool.Usable} of {pool.Owned} usable");
+            o["overload"] = TransitOverload(line, problems);
             TrackTypes track = WhyTrackType(line.Type);
             if (track != TrackTypes.None && pool != null)
             {

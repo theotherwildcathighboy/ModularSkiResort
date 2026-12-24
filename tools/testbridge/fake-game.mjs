@@ -106,6 +106,23 @@ export class LineWorld extends BuildWorld {
     }
 }
 
+/** The New Game screen: the bindings by name, and what menu.newGame does with an argument as the game reads it (a wrong map id starts nothing). */
+export class MenuWorld {
+    constructor() {
+        const map = (id, displayName, o = {}) => ({ id, displayName, thumbnail: 'x'.repeat(500), theme: 'European', temperatureRange: { min: -5.4, max: 35.36 }, cloudiness: 0.16, precipitation: 0.037, latitude: 38.75, area: 205521900,
+            buildableLand: 108997900, surfaceWaterAvailability: 0, groundWaterAvailability: 28967250, resources: { fertile: 24115130, forest: 304563900, oil: 18076480, ore: 19057320, fish: 7566505 },
+            connections: { road: true, train: true, air: true, ship: true, electricity: true, water: false }, contentPrerequisites: null, locked: false, startingYear: -1, ...o });
+        this.maps = [map('a1', 'River Valley'), map('b2', 'River Bend', { theme: 'North American' }), map('c3', 'Shut', { locked: true, contentPrerequisites: ['SomeSet'] })];
+        this.activeScreen = 0; this.availableMapFilters = [0, 1]; this.selectedMapFilter = 0; this.gameModes = [{ id: 'NormalMode' }, { id: 'EasyMode' }]; this.showTutorials = true;
+        this.defaultGameOptions = { leftHandTraffic: false, naturalDisasters: true, unlockAll: false, unlimitedMoney: true, unlockMapTiles: false };
+    }
+    start(game, a) {
+        for (const k of ['mapId', 'cityName', 'theme', 'options', 'gameMode']) if (a[k] === undefined) return;
+        const m = this.maps.find((x) => x.id === a.mapId);
+        if (m) { game.city = a; this.mapName = m.displayName; this.gameOptions = { ...a.options, usedMods: ['Some Mod'] }; }
+    }
+}
+
 export class FakeGame {
     /** hoursPerSecond: game hours per real second at speed 8. opMs: how long an op takes to answer (a frame or two in the game). */
     constructor(fx, { hoursPerSecond = 20, startHours, opMs = 16 } = {}) {
@@ -143,10 +160,11 @@ export class FakeGame {
         const fx = this.fx, ok = (o) => ({ ...o, ok: true });
         if (!REAL_OPS.has(q.op)) return { ok: false, error: `unknown op '${q.op}'` };
         switch (q.op) {
-            case 'status': return ok({ ...fx.status, errorSerial: this.serial, focused: true, sim: { speed: this.popup ? 0 : this.speed, frameIndex: this.frame }, time: { dateTime: this.dateTime() } });
+            case 'status': return ok({ ...fx.status, ...(this.menu ? { gameMode: this.city ? 'Game' : 'MainMenu', money: 1000000 } : {}), errorSerial: this.serial, focused: true, sim: { speed: this.popup ? 0 : this.speed, frameIndex: this.frame }, time: { dateTime: this.dateTime() } });
             case 'sim': if (this.popup) return ok({ speed: 0, held: true, frameIndex: this.frame }); this.speed = q.speed; return ok({ speed: this.speed, frameIndex: this.frame });
             case 'time': this.hours += q.minutes / 60; return ok({ dateTime: this.dateTime() });
             case 'autosave': return ok({ enabled: q.on });
+            case 'city': return ok({ money: { balance: 5 }, text: ['2029-01 05:00: money 5, -3 a month', '  in 1: TaxResidential 1'] });
             case 'errors': return ok({ serial: this.serial, errors: this.errors });
             case 'rider': return q.action === 'day' ? ok({ lifts: fx.lifts.map((l, i) => ({ base: `${l.entity.index}:${l.entity.version}`, service: 'Open', line: i, carriers: 2, onTheWay: 0, skiing: 0, loadKnown: true, areaClosed: false })) }) : ok(fx.rider);
             case 'perf':
@@ -160,6 +178,7 @@ export class FakeGame {
     /** The hub's rows by month: closed with no snow in November, open in the winter, closed again in April. */
     value(name) {
         if (name === 'tool.elevation' && this.world) return this.world.elevation;
+        if (/^(menu|game)\./.test(name)) return this.menu?.[name.replace(/^\w+\./, '')];
         const fx = this.fx, m = this.month(), winter = m === 12 || m <= 3;
         const live = fx.resortLive.map((l, i) => (i ? l : { ...l, status: winter ? 3 : 1, runsOpen: winter ? 9 : 0, runsPartly: winter ? 2 : 0, runsClosed: winter ? 1 : 0, seasonHint: winter ? 1 : 4, jobsFilled: winter ? 40 : 17 }));
         switch (name) {
@@ -185,6 +204,7 @@ export class FakeGame {
                 game.triggers.push([n, ...a]);
                 const m = /^(.+)\.(subscribe|unsubscribe)$/.exec(n);
                 if (n === 'skiResort.selectResort') game.shown = a[0];
+                if (n === 'menu.newGame') game.menu.start(game, a[0]);
                 if (n === 'tool.elevationUp' || n === 'tool.elevationDown') game.world.elevation = Math.min(20, game.world.elevation + (n === 'tool.elevationUp' ? 5 : -5));
                 if (!m) return;
                 game.subs[m[1]] = (game.subs[m[1]] || 0) + (m[2] === 'subscribe' ? 1 : -1);
