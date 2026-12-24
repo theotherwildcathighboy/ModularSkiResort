@@ -144,6 +144,7 @@ namespace SkiResortMod.Systems
             public int PresaleTolerance;   // the best price tolerance of the lodges near the runs, open or closed
             public readonly List<Entity> PatrolEntities = new List<Entity>(2);
             public readonly List<Entity> DepotActive = new List<Entity>(1);   // bus depots: never in Active / ActiveInfo, no score, no capacity
+            public readonly List<bool> DepotRoad = new List<bool>(1);   // per entry of DepotActive: it has a road
             public readonly List<float2> PatrolXz = new List<float2>(2);
             public readonly List<int> ServeLifts = new List<int>(8);
             public bool SchoolActive;
@@ -202,6 +203,7 @@ namespace SkiResortMod.Systems
                 PatrolFullXz.Clear();
                 PatrolEntities.Clear();
                 DepotActive.Clear();
+                DepotRoad.Clear();
                 PatrolXz.Clear();
                 ServeLifts.Clear();
                 SchoolActive = false;
@@ -882,14 +884,19 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The active bus depots linked to <paramref name="sign"/> (the nearest live sign at any distance, not Inactive, NOT filtered
-        /// for Destroyed: CheckDepot does). Clears <paramref name="into"/>. Returns the count (0 for an unknown sign). Main thread, plain copy.</summary>
-        internal int CopyActiveDepots(Entity sign, List<Entity> into)
+        /// for Destroyed: CheckDepot does). Clears <paramref name="into"/> and <paramref name="roads"/> (per depot: it has a road). Returns the count
+        /// (0 for an unknown sign). Main thread, plain copy.</summary>
+        internal int CopyActiveDepots(Entity sign, List<Entity> into, List<bool> roads = null)
         {
             into.Clear();
+            roads?.Clear();
             if (m_Cur.TryGetSlot(sign, out AreaSlot slot))
             {
                 for (int i = 0; i < slot.DepotActive.Count; i++)
+                {
                     into.Add(slot.DepotActive[i]);
+                    roads?.Add(slot.DepotRoad[i]);
+                }
             }
             return into.Count;
         }
@@ -2020,7 +2027,10 @@ namespace SkiResortMod.Systems
                 else if (kind == SchoolLinkRules.KindDepot)
                 {
                     if (active)
+                    {
                         slot.DepotActive.Add(building);
+                        slot.DepotRoad.Add(hasRoad);
+                    }
                 }
                 else if (merged)
                 {
@@ -3303,7 +3313,7 @@ namespace SkiResortMod.Systems
                 }
                 // A published LodgeInfo that changed (tier, SummitServed) moves
                 // Generation even when the score did not (e.g. SummitServed flipping in winter).
-                if (a.ActiveInfo.Count != b.ActiveInfo.Count || !SameEntities(a.DepotActive, b.DepotActive) || a.Carrier != b.Carrier)
+                if (a.ActiveInfo.Count != b.ActiveInfo.Count || !SameDepots(a, b) || a.Carrier != b.Carrier)
                     return true;
                 for (int i = 0; i < a.ActiveInfo.Count; i++)
                 {
@@ -3339,6 +3349,7 @@ namespace SkiResortMod.Systems
         /// - the slot count,
         /// - a sign of <paramref name="next"/> with no slot in <paramref name="cur"/>,
         /// - a sign's Active list in count or element order,
+        /// - a sign's bus depots, or the road of one,
         /// - an active lodge's road edge or supply (the ski-day targets and the parking census hang on them).
         /// Compared per sign through SlotOfSign, so a slot reorder (chunk order) is not a change.</summary>
         private static bool LodgeSetChanged(Snapshot cur, Snapshot next)
@@ -3348,7 +3359,7 @@ namespace SkiResortMod.Systems
             for (int s = 0; s < next.SlotCount; s++)
             {
                 AreaSlot a = next.Slots[s];
-                if (!cur.TryGetSlot(a.Sign, out AreaSlot b) || a.Active.Count != b.Active.Count || !SameEntities(a.DepotActive, b.DepotActive))
+                if (!cur.TryGetSlot(a.Sign, out AreaSlot b) || a.Active.Count != b.Active.Count || !SameDepots(a, b))
                     return true;
                 for (int i = 0; i < a.Active.Count; i++)
                 {
@@ -3362,6 +3373,19 @@ namespace SkiResortMod.Systems
                 }
             }
             return false;
+        }
+
+        /// <summary>The same bus depots in the same order, each with or without a road as before.</summary>
+        private static bool SameDepots(AreaSlot a, AreaSlot b)
+        {
+            if (!SameEntities(a.DepotActive, b.DepotActive))
+                return false;
+            for (int i = 0; i < a.DepotRoad.Count; i++)
+            {
+                if (a.DepotRoad[i] != b.DepotRoad[i])
+                    return false;
+            }
+            return true;
         }
 
         private static bool SameEntities(List<Entity> a, List<Entity> b)

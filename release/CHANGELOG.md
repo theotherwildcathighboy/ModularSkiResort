@@ -97,7 +97,7 @@ Notes...
 - The depot now costs 7,000 a month, before it was 2,000 plus the coach bill. The price to build it stays 60,000.
 - Depots in your saves get their buses when you load the city.
 - The depot stays open in summer, so your bus lines keep their buses.
-- The hub says so when a depot stands and no line stops near a lodge of its ski area.
+- The hub says so when a depot stands and no line serves a lodge, and when a depot has no road.
 
 **Prices and passes:**
 - A better resort can now charge more. From an attraction of 100 up, guests accept higher ticket prices, the highest at 300. The lift ticket now goes up to 500, before it was 200, and the season pass up to 3,000, before it was 2,000.

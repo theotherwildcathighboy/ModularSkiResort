@@ -1657,9 +1657,8 @@ namespace SkiResortMod
                 // line reads the row text from the active dictionary, so it follows these texts.
                 { "SkiResort.Hub.PROBLEM[SkiDaysCannotReach]", "Ski-day cars not arriving" },
                 { "SkiResort.Hub.PROBLEM[SkiDaysOutOfTime]", "Guests not arriving in time" },
-                { "SkiResort.Hub.PROBLEM[DepotNoHillLodge]", "Bus depot: no hill lodge" },
                 { "SkiResort.Hub.PROBLEM[DepotNoRoad]", "Bus depot: road required" },
-                { "SkiResort.Hub.PROBLEM[DepotNoLine]", "Ski bus depot: no bus line stops at a lodge" },
+                { "SkiResort.Hub.PROBLEM[DepotNoLine]", "Ski bus depot: no bus line serves a lodge" },
                 { "SkiResort.Hub.PROBLEM[SkiDaysNoGuestsNear]", "Nearest guests: {KM}" },
                 { "SkiResort.Hub.PROBLEM[NoParkingNearLodge]", "Lodge without parking" },
                 { "SkiResort.Hub.PROBLEM[LodgeNotSlopeside]", "Lodge is far from the trails" },
@@ -1702,9 +1701,8 @@ namespace SkiResortMod
                 { "SkiResort.Hub.PROBLEM_TIP[SkiDaysCannotReachStuck]", "Most recent car trips lost their route or got stuck on the way. Fewer are sent." },
                 { "SkiResort.Hub.PROBLEM_TIP[SkiDaysCannotReachNeverLeft]", "Most recent car guests never left home. Fewer are sent." },
                 { "SkiResort.Hub.PROBLEM_TIP[SkiDaysCannotReachOutOfTime]", "Most recent car trips were still on the way when their ski day ran out. Fewer are sent." },
-                { "SkiResort.Hub.PROBLEM_TIP[DepotNoHillLodge]", "The ski area of this depot has no working hill lodge." },
                 { "SkiResort.Hub.PROBLEM_TIP[DepotNoRoad]", "This depot has no road, so its buses cannot leave." },
-                { "SkiResort.Hub.PROBLEM_TIP[DepotNoLine]", "The depot has buses. Guests reach a lodge by bus only on a line that stops near it." },
+                { "SkiResort.Hub.PROBLEM_TIP[DepotNoLine]", "A line serves a lodge when it is complete, has buses, operates by day and stops near the lodge." },
                 // The cat track supply rule (LodgeSupplyRule: a track within 25 m, its chain reaching a road lodge or depot).
                 { "SkiResort.Hub.PROBLEM_TIP[LodgeNoRoad]", "Schools need a road. The A-Frame, Chalet and Grand need a road, or a cat track to a road lodge or bus depot." },
                 { "SkiResort.Hub.PROBLEM_TIP[SignNoRoad]", "No active lodge with a road. The sign hosts the lift, Hut, Summit, patrol and off-road lodge jobs, so their staff come by road." },

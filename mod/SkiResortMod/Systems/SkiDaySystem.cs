@@ -205,7 +205,7 @@ namespace SkiResortMod.Systems
         private NativeList<byte> m_LineStops;   // LineStopJob: 1 = a served line stop near the lodge, aligned with m_Lodges
         private NativeList<Entity> m_ClosedLodges;     // the areas' lodges closed now, for the pass sale ...
         private NativeList<byte> m_ClosedLineStops;    // ... and LineStopJob's answer for them
-        private readonly List<(int Area, bool NeedsRoad)> m_ClosedAreas = new List<(int, bool)>(4);   // aligned with m_ClosedLodges
+        private readonly List<bool> m_ClosedNeedsRoad = new List<bool>(4);   // aligned with m_ClosedLodges
         private NativeList<byte> m_PresaleLines;       // TryCopyPresaleInputs: a line stop near the target, aligned with its positions
         private NativeList<float> m_CoachRide;  // ClaimJob: a depot's ride to its hill lodge in hours, aligned with m_Lodges
         private NativeList<Entity> m_SiteRuns, m_SiteStations;
@@ -220,6 +220,7 @@ namespace SkiResortMod.Systems
         private NativeList<ResolveOut> m_ResolveOut;           // areas + 1 (orphan row)
         private NativeList<byte> m_LodgeReject;
         private readonly List<Entity> m_DepotScratch = new List<Entity>(2);
+        private readonly List<bool> m_DepotRoadScratch = new List<bool>(2);
         private readonly List<DepotView> m_DepotViews = new List<DepotView>(2);
         private readonly List<float2> m_HillXzScratch = new List<float2>(4);
         private readonly List<Entity> m_HillScratch = new List<Entity>(4);
@@ -310,6 +311,7 @@ namespace SkiResortMod.Systems
         private bool m_SnapshotValid, m_SiteDue, m_CensusDue;
         private bool m_LineDue;   // LineStopJob runs in the next pass with an area
         private int m_LinePasses;
+        private int m_NoLinePasses;   // passes in a row with no line at any lodge of the city (SkiDepotRules.NextNoLine)
         // A developer switch for a comparison in one build (bridge op `market`, `lineTrust`): false = no line stop counts, a depot in reach always
         // wins and its coach takes no time. Not an option, not saved, and a load keeps it.
         private bool m_LineTrustOn = true;
@@ -1191,6 +1193,7 @@ namespace SkiResortMod.Systems
             m_SiteDue = false;
             m_LineDue = false;
             m_LinePasses = 0;
+            m_NoLinePasses = 0;
             m_CensusDue = true; // the first pass after a load
             m_SnapGeneration = m_SnapLodgeRevision = m_SnapLiftRevision = 0;
             m_SnapHourKey = -1;
@@ -1258,7 +1261,7 @@ namespace SkiResortMod.Systems
             m_LineStops.Clear();
             m_CoachRide.Clear();
             m_ClosedLodges.Clear();
-            m_ClosedAreas.Clear();
+            m_ClosedNeedsRoad.Clear();
             m_ClosedLineStops.Clear();
             m_PresaleLines.Clear();
             m_SiteRuns.Clear();
@@ -1690,6 +1693,17 @@ namespace SkiResortMod.Systems
             }
             PublishDepots();
 
+            // A depot's buses run the lines of the whole city: every lodge of every area counts, open or closed, and whether a line serves it.
+            var cityLodges = new SkiDepotRules.CityLodges();
+            for (int li = 0; li < m_DumpLodges.Count; li++)
+            {
+                if (!m_DumpLodges[li].IsDepot)
+                    cityLodges.Add(!m_DumpLodges[li].NoRoadNeeded, li < m_LineStops.Length && m_LineStops[li] != 0);
+            }
+            for (int k = 0; k < m_ClosedNeedsRoad.Count; k++)
+                cityLodges.Add(m_ClosedNeedsRoad[k], k < m_ClosedLineStops.Length && m_ClosedLineStops[k] != 0);
+            m_NoLinePasses = SkiDepotRules.NextNoLine(m_NoLinePasses, cityLodges.AnyLine);
+
             m_DumpSigns.Clear();
             bool knobsOn = m_Knobs.LocalsPct > 0 || m_Knobs.TouristsPct > 0;
             bool changed = false;
@@ -1782,22 +1796,15 @@ namespace SkiResortMod.Systems
                 mem.GuestsThisHour |= ro.OnSite + ro.Following > 0; // the hourly `[near]` line
 
                 // Lodge-derived view fields (rows 21 and 22, and ReachLodge).
-                int notSlopeside = 0, noParking = 0, reachFails = 0, depots = 0, depotsNoHill = 0, depotsNoRoad = 0;
-                Entity firstNotSlopeside = Entity.Null, firstNoParking = Entity.Null, reachLodge = Entity.Null, firstDepotProblem = Entity.Null;
+                int notSlopeside = 0, noParking = 0, reachFails = 0, depots = 0;
+                Entity firstNotSlopeside = Entity.Null, firstNoParking = Entity.Null, reachLodge = Entity.Null;
                 int lodgeEnd = Math.Min(aj.LodgeStart + aj.LodgeCount, m_DumpLodges.Count);
                 for (int li = Math.Max(0, aj.LodgeStart); li < lodgeEnd; li++)
                 {
                     DumpLodge dl = m_DumpLodges[li];
                     if (dl.IsDepot)
                     {
-                        // A depot is in no lodge row (not slope-side, no parking). Its own row reads these.
-                        depots++;
-                        if (dl.Reject == (byte)SkiDayRules.LodgeReject.NoHillLodge)
-                            depotsNoHill++;
-                        else if (dl.Reject == (byte)SkiDayRules.LodgeReject.NoRoad)
-                            depotsNoRoad++;
-                        if (SkiBusRules.CannotWork((SkiDayRules.LodgeReject)dl.Reject))
-                            firstDepotProblem = Lower(firstDepotProblem, dl.Lodge);
+                        depots++;   // in no lodge row (not slope-side, no parking)
                     }
                     else if (dl.Reject == (byte)SkiDayRules.LodgeReject.NotSlopeside)
                     {
@@ -1818,31 +1825,14 @@ namespace SkiResortMod.Systems
                     }
                 }
 
-                // A depot's buses need a line to the ski area: the lodges of the area, open or closed, and whether a line stops at one of them.
-                int roadLodges = 0;
-                bool anyLine = false;
-                for (int li = Math.Max(0, aj.LodgeStart); li < lodgeEnd; li++)
-                {
-                    if (m_DumpLodges[li].IsDepot)
-                        continue;
-                    roadLodges += m_DumpLodges[li].NoRoadNeeded ? 0 : 1;
-                    anyLine |= li < m_LineStops.Length && m_LineStops[li] != 0;
-                }
-                for (int k = 0; k < m_ClosedAreas.Count; k++)
-                {
-                    if (m_ClosedAreas[k].Area != a)
-                        continue;
-                    roadLodges += m_ClosedAreas[k].NeedsRoad ? 1 : 0;
-                    anyLine |= k < m_ClosedLineStops.Length && m_ClosedLineStops[k] != 0;
-                }
-                mem.NoLinePasses = SkiDepotRules.NextNoLine(mem.NoLinePasses, anyLine);
-                bool depotNoLine = SkiDepotRules.NoLineRow(info.Depots, roadLodges, mem.NoLinePasses);
+                bool depotNoLine = SkiDepotRules.NoLineRow(info.Depots, cityLodges, m_NoLinePasses);
                 if (depotNoLine != mem.DepotNoLine)
                 {
                     mem.DepotNoLine = depotNoLine;
-                    Mod.Log.Info($"SkiDays [depot] ski area {SkiLog.Ent(sign)}{NameSuffix(sign)}: {info.Depots} bus depots, " +
-                                 (depotNoLine ? $"no line stops within {SkiDayRules.LineStopM:F0} m of its {roadLodges} road lodges"
-                                     : anyLine ? "a line stops at a lodge now" : "no row any more (no depot or no road lodge)"));
+                    Mod.Log.Info($"SkiDays [depot] ski area {SkiLog.Ent(sign)}{NameSuffix(sign)}: {info.Depots.WithRoad} bus depots with a road, " +
+                                 $"{info.Depots.NoRoad} without, " +
+                                 (depotNoLine ? $"no line serves a lodge of the city ({cityLodges.AtRoad} at a road)"
+                                     : cityLodges.AnyLine ? "a line serves a lodge now" : "no row any more (no depot with a road, or no lodge at one)"));
                 }
 
                 FirstLines(mem, sign, co, ro);
@@ -1874,9 +1864,8 @@ namespace SkiResortMod.Systems
                     LodgesNoParking = noParking,
                     FirstLodgeNoParking = firstNoParking,
                     Depots = depots,
-                    DepotsNoHillLodge = depotsNoHill,
-                    DepotsNoRoad = depotsNoRoad,
-                    FirstDepotProblem = firstDepotProblem,
+                    DepotsNoRoad = info.Depots.NoRoad,
+                    FirstDepotProblem = info.FirstDepotNoRoad,
                     DepotNoLine = depotNoLine ? info.FirstDepot : Entity.Null,
                 };
                 SetMonthFields(ref view, mem);
@@ -3906,7 +3895,7 @@ namespace SkiResortMod.Systems
             m_LodgeIndex.Clear();
             m_AreaInfo.Clear();
             m_ClosedLodges.Clear();
-            m_ClosedAreas.Clear();
+            m_ClosedNeedsRoad.Clear();
 
             m_Attraction.CopySigns(m_SignScratch);
             bool setChanged = false;
@@ -3944,13 +3933,13 @@ namespace SkiResortMod.Systems
                 {
                     SkiResortAttractivenessSystem.LodgeInfo closed = m_PresaleInactive[i];
                     m_ClosedLodges.Add(closed.Lodge);
-                    m_ClosedAreas.Add((a, LodgeJobOf(closed.Lodge, a, closed).NoRoadNeeded == 0));
+                    m_ClosedNeedsRoad.Add(LodgeJobOf(closed.Lodge, a, closed).NoRoadNeeded == 0);
                 }
                 // While depots take guests (SkiDepotRules.DepotTakesGuests), they join the area's contiguous lodge range after its lodges:
                 // SkiDayTargets, the presale and the reach census pick them up with no code of their own. Otherwise no row of a pass is a depot,
-                // so no claim, trust, coach, bill or depot problem comes from one.
-                m_Attraction.CopyActiveDepots(sign, m_DepotScratch);
-                int activeDepots = m_DepotScratch.Count;
+                // so no claim, trust, coach or bill comes from one. The hub's depot rows read AreaInfo.Depots.
+                m_Attraction.CopyActiveDepots(sign, m_DepotScratch, m_DepotRoadScratch);
+                SkiDepotRules.AreaDepots depots = SkiDepotRules.DepotsOf(m_DepotRoadScratch);
                 for (int i = 0; i < m_DepotScratch.Count && SkiDepotRules.DepotTakesGuests; i++)
                 {
                     Entity depot = m_DepotScratch[i];
@@ -4016,7 +4005,9 @@ namespace SkiResortMod.Systems
                 m_AreaInfo.Add(new AreaInfo
                 {
                     SnowHours = snowHours, TopKnown = topKnown, TopM = topKnown ? r.TopM : 0.0,
-                    Depots = activeDepots, FirstDepot = activeDepots > 0 ? m_DepotScratch[0] : Entity.Null,
+                    Depots = depots,
+                    FirstDepot = depots.WithRoad > 0 ? m_DepotScratch[depots.FirstWithRoad] : Entity.Null,
+                    FirstDepotNoRoad = depots.NoRoad > 0 ? m_DepotScratch[depots.FirstNoRoad] : Entity.Null,
                 });
             }
             if (kept != m_SnapSigns.Count)
@@ -5607,7 +5598,6 @@ namespace SkiResortMod.Systems
             public byte State, Limit;
             public int Attraction, Capacity, TargetLodges, OnTheWay, OnSite, SnowHours = -1;
             public int LineLodges = -1;       // target lodges with a line stop near them at the last pass, -1 = no pass yet
-            public int NoLinePasses;          // passes in a row with no line stop at any lodge of the area (SkiDepotRules.NextNoLine)
             public bool DepotNoLine;          // the hub shows the depot row
             public int LodgeCapacity, PriceTolerance; // step A's lodge side and price tolerance (DUMP)
             public double SchoolFactor = 1.0; // the area's school factor at the last pass (DUMP)
@@ -5816,8 +5806,8 @@ namespace SkiResortMod.Systems
             public int SnowHours;   // −1 unknown
             public bool TopKnown;
             public double TopM;
-            public int Depots;          // the working depots that stand, whether they take guests or not
-            public Entity FirstDepot;   // the first of them, Null without one
+            public SkiDepotRules.AreaDepots Depots;       // the working depots that stand, whether they take guests or not
+            public Entity FirstDepot, FirstDepotNoRoad;   // the first with a road and the first without one, Null without one
         }
 
         /// <summary>One lodge of the last applied pass (DUMP, rows 21-22, the `[lodges]` line).</summary>
@@ -5887,9 +5877,9 @@ namespace SkiResortMod.Systems
         public bool ManyTooLate;              // SkiDayRules.ManyTooLate or MostTooLong of the last learning day with enough guests, every way to travel
         public int LodgesNoParking; // every pass
         public Entity FirstLodgeNoParking;
-        public int Depots, DepotsNoHillLodge, DepotsNoRoad;   // the depots that take guests (SkiDepotRules). Those CheckDepot rejects for the hub's row
-        public Entity FirstDepotProblem;                       // lowest (Index, Version) of the two. Null if none
-        public Entity DepotNoLine;                             // a working depot while no line stops at a lodge of the area (SkiDepotRules.NoLineRow), else Null
+        public int Depots, DepotsNoRoad;                       // the depots that take guests (SkiDepotRules). The working depots without a road
+        public Entity FirstDepotProblem;                       // the first depot without a road, else Null
+        public Entity DepotNoLine;                             // a depot with a road while no line serves a lodge of the city (SkiDepotRules.NoLineRow), else Null
         public int DepotArrivedThisMonth;                      // ski days that arrived at a depot (a subset of ArrivedThisMonth)
 
         /// <summary>Field by field. Powder is compared via SkiDayTiming.SameBits (NaN == NaN). A != on NaN would move Revision every pass,
@@ -5903,7 +5893,7 @@ namespace SkiResortMod.Systems
                    SentCarThisMonth == o.SentCarThisMonth && SentNoCarThisMonth == o.SentNoCarThisMonth &&
                    ArrivedThisMonth == o.ArrivedThisMonth && ArrivedLastMonth == o.ArrivedLastMonth &&
                    CannotReach == o.CannotReach && ReachCause == o.ReachCause && ReachLodge == o.ReachLodge && ManyTooLate == o.ManyTooLate && LodgesNoParking == o.LodgesNoParking &&
-                   FirstLodgeNoParking == o.FirstLodgeNoParking && Depots == o.Depots && DepotsNoHillLodge == o.DepotsNoHillLodge &&
+                   FirstLodgeNoParking == o.FirstLodgeNoParking && Depots == o.Depots &&
                    DepotsNoRoad == o.DepotsNoRoad && FirstDepotProblem == o.FirstDepotProblem && DepotNoLine == o.DepotNoLine &&
                    DepotArrivedThisMonth == o.DepotArrivedThisMonth;
         }

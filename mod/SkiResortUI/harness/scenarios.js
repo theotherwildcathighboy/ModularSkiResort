@@ -851,7 +851,7 @@
       { sign: SIGN, code: 38, severity: 2, subject: SIGN, subjectTop: NULL, name: "", count: -1, pct: -1, factor: "", more: 0, detail: 0, ifFixed: -1, buildItem: "" },
       problems[2],
     ] });
-  // Code 39 DepotNoLine: a bus depot stands and no line stops at a lodge of the area. The click flies to the depot.
+  // Code 39 DepotNoLine: a bus depot with a road stands and no line serves a lodge of any ski area. The click flies to the depot.
   window.SkiScenarios["Ash Flat (runs, lifts, problems), a bus depot without a line"] = Object.assign({}, base, { hubOpen: true, resorts,
     resortLive: [live, live2], selectedResort: SIGN, runs, runLive, lifts, history, build: buildItems({ built: ["school"] }), liftRiders,
     problems: [

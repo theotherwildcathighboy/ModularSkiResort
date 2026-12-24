@@ -65,7 +65,8 @@ namespace SkiResortMod.Systems
         MixedLiftTypes = 23, SummitLodgeNotLiftServed = 24, SchoolNoGreenRun = 25,
         SchoolsNotLinked = 26,  // top-level ski schools on no sign, Not linked entry only
         SkiDaysNoGuestsNear = 27,  // an open hill with almost no homes or hotels within a ski day's drive. Detail = the nearest, tenths of a km
-        DepotNoHillLodge = 28, DepotNoRoad = 29,  // a bus depot that cannot work: the area has no passing hill lodge / it has no road. Count
+        DepotNoHillLodge = 28,  // no row uses it: the number stays taken
+        DepotNoRoad = 29,  // a bus depot has no road, so no bus leaves it. Count
         LiftBend = 30,  // a complete or open lift's sharpest tower bend in plan is over LiftAlignMath.BendWarnDeg. Count = the tower's number, Detail = tenths of a degree
         LiftTrainLimit = 31,  // a complete or open lift has a tower whose rope goes past what its sheave train follows (a half past its pitch limit or the 40 deg break). Count = the tower's number
         LiftLowSpan = 32,  // a complete or open lift has a span whose carriers pass under the floor (LiftClearanceSystem). Count / More = the tower numbers at its ends (0 = a station), Detail = the carriers' height above the ground in tenths (rounded down, 0 at or below it), Pct = 1 cabins / 0 chairs
@@ -84,7 +85,7 @@ namespace SkiResortMod.Systems
         // Many guests of the last day ran out of time on the way, by any way to travel, or the way was too long for nearly all
         // (SkiDayRules.ManyTooLate, MostTooLong). It stands for the car row with the same cause.
         SkiDaysOutOfTime = 38,
-        // A working bus depot stands and no line stops at a lodge of its area (SkiDepotRules.NoLineRow). One row per area.
+        // A bus depot with a road stands and no line serves a lodge of any ski area (SkiDepotRules.NoLineRow). One row per area with such a depot.
         DepotNoLine = 39,
     }
 
@@ -170,8 +171,8 @@ namespace SkiResortMod.Systems
         public int NoGuestsNearTenthsKm;  // SkiDayRules.NoGuestsNear on an open hill: the nearest home or hotel in tenths of a km. 0 = no row
         public int LodgesNoParking;  // ski-day lodges with 0 car spaces within 600 m
         public int LodgesNotSlopeside;  // active lodges more than 800 m from the area's runs and stations
-        public int DepotsNoHillLodge, DepotsNoRoad;  // active bus depots CheckDepot rejects for these. These depots are never in a lodge count
-        public bool DepotNoLine;  // a working bus depot stands and no line stops at a lodge of the area
+        public int DepotsNoRoad;  // active bus depots without a road. A depot is never in a lodge count
+        public bool DepotNoLine;  // a bus depot with a road stands and no line serves a lodge of any ski area
         // The band showed the Efficiency row on this area's previous build (hysteresis state).
         public bool EfficiencyRowWasOn;
         // Active lodges whose row counts more when summit-served (MuSummit > Mu) and that no complete, powered lift top reaches
@@ -1376,12 +1377,9 @@ namespace SkiResortMod.Systems
                     output.Add(Row(HubProblemCode.LodgeNotSlopeside, 1, count: lodgesFar));
             }
 
-            // 8b. A bus depot that cannot work, on its own row: never in the lodge rows above. No hill lodge is dim (the hill's own lodge
-            // rows already warn). No road stops the depot itself.
+            // 8b. The bus depots, on their own rows: never in the lodge rows above. No road stops the depot itself.
             if (input.DepotsNoRoad > 0)
                 output.Add(Row(HubProblemCode.DepotNoRoad, 2, count: input.DepotsNoRoad));
-            if (input.DepotsNoHillLodge > 0)
-                output.Add(Row(HubProblemCode.DepotNoHillLodge, 1, count: input.DepotsNoHillLodge));
             if (input.DepotNoLine)
                 output.Add(Row(HubProblemCode.DepotNoLine, 1));
 

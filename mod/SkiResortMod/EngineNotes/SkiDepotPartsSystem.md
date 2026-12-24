@@ -33,7 +33,13 @@ It runs once per load, in Deserialize after `RequiredComponentSystem`. The prefa
 
 - The four parts on a building are components of the base game, and the save holds them.
 - Without the mod, or with an older version of it, the prefab has no `TransportDepotData`. `TransportDepotAISystem` checks for it.
-  The capacity is then 0. The depot then sends nobody and its parked buses go away. Nothing throws.
+  The capacity is then 0. The depot then sends nobody and its parked buses go away.
+- Two other systems of the base game read `TransportDepotData` of the building's prefab without a check, so they can fail there:
+  - `Game.Events/InitializeSystem.cs:154` (`CheckDepotType`), while an event picks a depot of a transport type as its target.
+  - `TransportPathfindSetup.cs:285` (the taxi setup), only for a depot with `HasAvailableVehicles`. The save holds that flag. The first depot
+    tick after the load clears it. A customer request also needs `HasDispatchCenter`, which this depot never has.
+- Neither case was tried in the game. Both need a city that opens without this version of the mod. With it, the prefab has
+  its data at the end of the load, before the simulation runs.
 - Coaches in an older save go away: `SkiCoachSystem` sees an empty depot list and deletes them. It takes only buses with `DummyTraffic`
   that a Ski Bus Depot owns. The bus of a line stays.
 - A line never gets a `SkiCoachBus`. Its prefab has `m_Purposes` 0, and `TransportVehicleSelectData.GetRandomVehicle` skips a bus without the
@@ -42,12 +48,17 @@ It runs once per load, in Deserialize after `RequiredComponentSystem`. The prefa
 
 ## The hub row
 
-`DepotNoLine` (39): a working depot stands and its area has a lodge at a road. No line stops within 300 m of any lodge of the area.
-- The lodge may be open or closed. The stops come from `LineStopJob`, the check that the ski-day trust uses. It takes every passenger line.
-- A tram or train line at a lodge keeps the row away. The guests have their line then, and the depot supplies the bus lines of the city.
-  So the row says "no bus line" only where no line stops at all.
+`DepotNoLine` (39): a working depot with a road stands and the city has a lodge at a road. No line serves a lodge of any ski area.
+- A depot belongs to the nearest sign at any distance, and its buses run the lines of the whole city. So `CityLodges` counts the lodges of all areas.
+- The row shows in each area that has such a depot. Its subject is the first depot with a road.
+- The lodge may be open or closed. `LineStopJob` gives the answer, the check that the ski-day trust uses (`SkiDayRules.LineServes`).
+- A line serves a lodge when it is complete, has buses, operates by day and stops within 300 m. A line without buses serves nobody.
+- Every passenger line counts. A tram or train line at a lodge keeps the row away, because the guests have their line then.
 - The row waits for 40 passes without a line, about 15 game minutes. The job looks every 16 passes, so one missed look shows no row.
 - It clears at the first pass with a line. `SkiDays [depot]` logs each change.
+
+`DepotNoRoad` (29): a depot without a road, because no bus leaves it. It counts for no other row. The road comes from `AreaSlot.DepotRoad`,
+and a new or lost road makes a new snapshot. `SkiDepotRules.DepotsOf` sorts the depots of an area by their road.
 
 ## Not verified in the game
 

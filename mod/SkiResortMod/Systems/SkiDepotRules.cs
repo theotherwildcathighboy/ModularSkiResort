@@ -1,11 +1,12 @@
 // The Ski Bus Depot as a bus depot of the city. It holds buses for the city's bus lines. Guests start no ski day there and ride no coach.
 // - DepotTakesGuests: the one switch. While it is off, the depot is no ski-day target, has no coach and no coach bill, and never closes.
 // - The numbers of its depot part, and which parts a building still lacks (SkiDepotPartsSystem writes them).
-// - The hub's row for a depot while no line stops at a lodge of its ski area.
+// - The hub's row for a depot while no line serves a lodge of any ski area, and what that row is worked out from.
 // Pure file: System only (tests/ResortBatch links it).
 // Engine notes: EngineNotes/SkiDepotPartsSystem.md
 
 using System;
+using System.Collections.Generic;
 
 namespace SkiResortMod.Systems
 {
@@ -41,10 +42,50 @@ namespace SkiResortMod.Systems
         /// <summary>One pass's answer: true resets the count, false raises it (it stops at NoLinePasses).</summary>
         public static int NextNoLine(int passes, bool anyLine) => anyLine ? 0 : Math.Min(NoLinePasses, Math.Max(0, passes) + 1);
 
-        /// <summary>The hub row "no bus line stops at a lodge": a working depot stands, its area has a lodge at a road, and no line has stopped at
-        /// any lodge of the area for NoLinePasses passes. A line is any passenger line. With a tram or a train at a lodge the guests have their line, and the
-        /// depot supplies the bus lines of the city, so there is nothing to report. The row therefore only says "no bus line" where no line stops at all.</summary>
-        public static bool NoLineRow(int activeDepots, int roadLodges, int noLinePasses)
-            => activeDepots > 0 && roadLodges > 0 && noLinePasses >= NoLinePasses;
+        /// <summary>The lodges of the whole city, open and closed, as the depot row sees them. A depot belongs to the nearest sign at any distance, but
+        /// its buses run the lines of every ski area. So the lodges are counted over all areas.</summary>
+        public struct CityLodges
+        {
+            public int AtRoad;     // lodges that need a road, so a bus can come
+            public bool AnyLine;   // a passenger line serves one of all lodges (SkiDayRules.LineServes)
+
+            public void Add(bool needsRoad, bool served)
+            {
+                AtRoad += needsRoad ? 1 : 0;
+                AnyLine |= served;
+            }
+        }
+
+        /// <summary>The working depots of one ski area, with a road and without. First* = the index of the first one, -1 without one.</summary>
+        public struct AreaDepots
+        {
+            public int WithRoad, NoRoad, FirstWithRoad, FirstNoRoad;
+        }
+
+        /// <summary>The depots of an area by their road (one entry per working depot). Without a road no bus leaves, so such a depot has its own
+        /// hub row and counts for no other.</summary>
+        public static AreaDepots DepotsOf(IReadOnlyList<bool> hasRoad)
+        {
+            var d = new AreaDepots { FirstWithRoad = -1, FirstNoRoad = -1 };
+            for (int i = 0; i < hasRoad.Count; i++)
+            {
+                if (hasRoad[i])
+                {
+                    if (d.WithRoad++ == 0)
+                        d.FirstWithRoad = i;
+                }
+                else if (d.NoRoad++ == 0)
+                {
+                    d.FirstNoRoad = i;
+                }
+            }
+            return d;
+        }
+
+        /// <summary>The hub row "no bus line serves a lodge": the area has a depot with a road, the city has a lodge at a road, and no line has
+        /// served any lodge of any area for NoLinePasses passes. A line is any passenger line: with a tram at a lodge the guests have their line, and the
+        /// depot supplies the bus lines of the city, so there is nothing to report.</summary>
+        public static bool NoLineRow(in AreaDepots depots, in CityLodges lodges, int noLinePasses)
+            => depots.WithRoad > 0 && lodges.AtRoad > 0 && noLinePasses >= NoLinePasses;
     }
 }

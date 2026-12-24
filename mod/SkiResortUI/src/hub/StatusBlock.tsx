@@ -175,7 +175,6 @@ export function ProblemText({ p, t }: { p: ProblemRow; t: Translate }): JSX.Elem
     case "noParkingNearLodge": return <ParkingProblemText p={p} t={t} />;
     case "trailLooseEndTop": case "trailLooseEndBottom": return <LooseEndProblemText p={p} t={t} />;
     case "lodgeNotSlopeside": return <>{t(HUB_LOC.problemLodgeNotSlopeside)}</>;
-    case "depotNoHillLodge": return <>{t(HUB_LOC.problemDepotNoHillLodge)}</>;
     case "depotNoRoad": return <>{t(HUB_LOC.problemDepotNoRoad)}</>;
     case "depotNoLine": return <>{t(HUB_LOC.problemDepotNoLine)}</>;
     // Codes 23-25
@@ -379,7 +378,6 @@ function problemTip(p: ProblemRow, factors: readonly ProblemRow[], live: ResortL
       body = <LocText entry={HUB_FMT.problemTipNoParkingNearLodge} args={{ PARK: numArg(RULE_DIST_M.parking, Unit.Length), WALK: numArg(RULE_DIST_M.walk, Unit.Length) }} />;
       break;
     case "lodgeNotSlopeside": body = <LocText entry={HUB_FMT.problemTipLodgeNotSlopeside} args={{ DIST: numArg(SLOPESIDE_M, Unit.Length) }} />; break;
-    case "depotNoHillLodge": body = t(HUB_LOC.problemTipDepotNoHillLodge); break;
     case "depotNoRoad": body = t(HUB_LOC.problemTipDepotNoRoad); break;
     case "depotNoLine": body = t(HUB_LOC.problemTipDepotNoLine); break;
     case "signNoRoad": body = t(HUB_LOC.problemTipSignNoRoad); break;

@@ -4064,7 +4064,6 @@ namespace SkiResortMod.Systems
                                            SkiDayRules.NoGuestsNear(near.Households, near.Near) ? SkiDayRules.TenthsKm(near.NearestM) : 0,
                     LodgesNoParking = skiDayRows ? d.LodgesNoParking : 0,
                     LodgesNotSlopeside = skiDayRows ? d.LodgesNotSlopeside : 0,
-                    DepotsNoHillLodge = skiDayRows ? d.DepotsNoHillLodge : 0,
                     DepotsNoRoad = skiDayRows ? d.DepotsNoRoad : 0,
                     DepotNoLine = skiDayRows && d.DepotNoLine != Entity.Null,
                     // Did the band show the Efficiency row on this area's previous build?
@@ -4105,7 +4104,7 @@ namespace SkiResortMod.Systems
                         subject = d.FirstLodgeNoParking;
                     else if (p.Code == HubProblemCode.LodgeNotSlopeside)
                         subject = d.FirstLodgeNotSlopeside;
-                    else if (p.Code == HubProblemCode.DepotNoHillLodge || p.Code == HubProblemCode.DepotNoRoad)
+                    else if (p.Code == HubProblemCode.DepotNoRoad)
                         subject = d.FirstDepotProblem;
                     else if (p.Code == HubProblemCode.DepotNoLine)
                         subject = d.DepotNoLine;

@@ -27,10 +27,6 @@ namespace SkiResortMod.Systems
         /// <summary>The coach runs, and is paid, only while the depot can receive guests.</summary>
         public static bool IsBilled(SkiDayRules.LodgeReject verdict) => verdict == SkiDayRules.LodgeReject.None;
 
-        /// <summary>The depot stands but can send nobody up: the hub's one depot problem row.</summary>
-        public static bool CannotWork(SkiDayRules.LodgeReject verdict)
-            => verdict == SkiDayRules.LodgeReject.NoHillLodge || verdict == SkiDayRules.LodgeReject.NoRoad;
-
         /// <summary>A hill lodge without a road (a Mountain Hut, a Swanky Summit Lodge up the hill) gets its coach end at the nearest road
         /// within this straight distance (m) of it. Farther, the coach takes the fallback end: the nearest billed lodge with a road.</summary>
         public const float CoachRoadRadiusM = 400f;

@@ -143,13 +143,16 @@ function run(srcDir) {
     eq("T319.2 the row and its tip are drawn", [st.includes('case "skiDaysOutOfTime": return <>{t(HUB_LOC.problemSkiDaysOutOfTime)}</>;'), st.includes('case "skiDaysOutOfTime": body = t(HUB_LOC.problemTipSkiDaysOutOfTime); break;')], [true, true]);
   }
 
-  // A bus depot stands and no line stops at a lodge of its area (code 39)
+  // A bus depot with a road stands and no line serves a lodge of any ski area (code 39). Code 28 has no text and no row.
   {
     const cs = fs.readFileSync(path.join(srcDir, "..", "..", "SkiResortMod", "Systems", "HubRules.cs"), "utf8");
     const st = fs.readFileSync(path.join(srcDir, "hub", "StatusBlock.tsx"), "utf8");
     eq("T337.1 code 39 DepotNoLine: the C# enum value, its variant, a click to the depot, the info glyph, the row and its tip",
       [BIND.PROBLEM.DepotNoLine, /DepotNoLine = (\d+),/.exec(cs)?.[1], R.problemVariant(P(A, 39, 1)), R.problemClick(P(A, 39, 1)), R.problemIcon(P(A, 39, 1)).tone,
         st.includes("HUB_LOC.problemDepotNoLine)"), st.includes("HUB_LOC.problemTipDepotNoLine)")], [39, "39", "depotNoLine", "sign", "info", true, true]);
+    eq("T337.2 code 29 DepotNoRoad has its row; the number 28 stays taken and draws nothing",
+      [R.problemVariant(P(A, 29, 2)), R.problemClick(P(A, 29, 2)), BIND.PROBLEM.DepotNoHillLodge, R.problemVariant(P(A, 28, 1)), R.problemClick(P(A, 28, 1))],
+      ["depotNoRoad", "sign", 28, null, null]);
   }
 
   // T4 status line

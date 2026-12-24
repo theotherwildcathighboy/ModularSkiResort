@@ -50,8 +50,8 @@ the carry and the PlayerMoney debit. It writes the `Bus [charge]` lines (a round
 one `Bus [idle]` line per reason transition (no working depot). Shares go to `SkiResortLedger.AddBusCharge` on every pass, paid or not, as the lift charge books its own.
 An exception disables the bill until the next load and clears the per-sign rates the hub reads (`MonthlyRateOf`).
 
-Ski days off or disarmed: `CopyDepots` is empty, so there is no bill. A depot with `NoHillLodge` or `NoRoad` bills nothing and raises
-the hub's own rows (`DepotNoHillLodge`, `DepotNoRoad`).
+Ski days off or disarmed: `CopyDepots` is empty, so there is no bill. A depot with `NoHillLodge` or `NoRoad` bills nothing.
+The hub's row `DepotNoRoad` does not come from here (EngineNotes/SkiDepotPartsSystem.md).
 
 Off-season the depot closes with the lodges (`OffSeasonRules.ServiceActionOf`): a tenth of its upkeep, and no coach drives, so no bill.
 The coach had no bill in those months before either, because the hill lodges were closed. An area whose tram runs in summer keeps its

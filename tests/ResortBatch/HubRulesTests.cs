@@ -912,14 +912,13 @@ namespace ResortBatch
             Expect("T100d Not linked: free lodges, then the unlinked schools; road inputs ignored", x, o,
                 P(HubProblemCode.FreeLodges, 1, count: 1),
                 P(HubProblemCode.SchoolsNotLinked, 1, count: 2));
-            // A bus depot that cannot work has its own rows and moves no lodge row: the rows without depots, plus these two.
+            // A bus depot without a road has its own row and moves no lodge row: the rows without depots, plus this one.
             HubProblemInput noDepot = In(2, 2, 100, 1, 3);
             noDepot.LodgesNotSlopeside = 1;
             var without = new List<HubProblem>();
             HubProblems.Build(in noDepot, without);
             HubProblemInput withDepot = noDepot;
-            withDepot.DepotsNoRoad = 1;
-            withDepot.DepotsNoHillLodge = 2;
+            withDepot.DepotsNoRoad = 2;
             var with = new List<HubProblem>();
             HubProblems.Build(in withDepot, with);
             int depotRows = 0, sameRows = 0;
@@ -928,21 +927,16 @@ namespace ResortBatch
                 if (row.Code == HubProblemCode.DepotNoRoad)
                 {
                     depotRows++;
-                    Check(row.Severity == 2 && row.Count == 1, "hub C", "DepotNoRoad: severity 2, count 1");
-                }
-                else if (row.Code == HubProblemCode.DepotNoHillLodge)
-                {
-                    depotRows++;
-                    Check(row.Severity == 1 && row.Count == 2, "hub C", "DepotNoHillLodge: severity 1, count 2");
+                    Check(row.Severity == 2 && row.Count == 2, "hub C", "DepotNoRoad: severity 2, count 2");
                 }
                 else if (without.Exists(r => r.Code == row.Code && r.Count == row.Count))
                 {
                     sameRows++;
                 }
             }
-            Check(depotRows == 2 && sameRows == without.Count && with.Count == without.Count + 2, "hub C",
-                  $"the depot rows add 2 and change none: {Text(without)} / {Text(with)}");
-            // No line stops at a lodge while a bus depot stands: one quiet row, off-season too, and no other row changes.
+            Check(depotRows == 1 && sameRows == without.Count && with.Count == without.Count + 1, "hub C",
+                  $"the depot row adds 1 and changes none: {Text(without)} / {Text(with)}");
+            // No line serves a lodge while a bus depot stands: one quiet row, off-season too, and no other row changes.
             foreach (bool off in new[] { false, true })
             {
                 HubProblemInput plain = noDepot;

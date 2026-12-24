@@ -9,6 +9,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Text;
 using SkiResortMod.Systems;
 using Unity.Mathematics;
 using Rules = SkiResortMod.Systems.SkiDayRules;
@@ -54,18 +55,57 @@ namespace ResortBatch
             s_Check(SkiDepotRules.Vehicles == 6 && SkiDepotRules.RequirementName == "Bus Depot Built Req", w, "6 buses, the base game's requirement by its name");
         }
 
-        // The hub row needs a depot, a road lodge and two looks at the stops without a line.
+        /// <summary>The lodges of a city, area by area: per lodge whether it needs a road and whether a line serves it.</summary>
+        private static SkiDepotRules.CityLodges City(params (bool NeedsRoad, bool Served)[][] areas)
+        {
+            var city = new SkiDepotRules.CityLodges();
+            foreach (var area in areas)
+            {
+                foreach ((bool needsRoad, bool served) in area)
+                    city.Add(needsRoad, served);
+            }
+            return city;
+        }
+
+        private static SkiDepotRules.AreaDepots Depots(params bool[] hasRoad) => SkiDepotRules.DepotsOf(hasRoad);
+
+        // The hub row needs a depot with a road, a road lodge and two looks at the stops without a line at any lodge of the city.
         private static void NoLine()
         {
             const string w = "bus depot no line";
             const int all = SkiDepotRules.NoLinePasses;
-            s_Check(SkiDepotRules.NoLineRow(1, 1, all) && SkiDepotRules.NoLineRow(3, 2, all), w, "a depot, a road lodge, no line: the row");
-            s_Check(!SkiDepotRules.NoLineRow(0, 1, all) && !SkiDepotRules.NoLineRow(1, 0, all) && !SkiDepotRules.NoLineRow(1, 1, all - 1), w, "no depot, no road lodge or too early: none");
+            SkiDepotRules.AreaDepots one = Depots(true), none = Depots(), roadless = Depots(false), mixed = Depots(false, true, true, false);
+            var bare = new[] { (true, false) };
+            var served = new[] { (true, false), (true, true) };
+            var hut = new[] { (false, false) };
+            SkiDepotRules.CityLodges dry = City(bare);
+            s_Check(SkiDepotRules.NoLineRow(one, dry, all) && SkiDepotRules.NoLineRow(Depots(true, true), City(bare, bare), all), w, "a depot, a road lodge, no line: the row");
+            s_Check(!SkiDepotRules.NoLineRow(none, dry, all) && !SkiDepotRules.NoLineRow(one, City(hut), all) && !SkiDepotRules.NoLineRow(one, City(), all) &&
+                    !SkiDepotRules.NoLineRow(one, dry, all - 1), w, "no depot, no road lodge or too early: none");
+
+            // Two ski areas. The depot belongs to the first, and a line serves a lodge of the second.
+            SkiDepotRules.CityLodges other = City(bare, served);
+            s_Check(dry.AtRoad == 1 && !dry.AnyLine && other.AtRoad == 3 && other.AnyLine && City(served, bare).AnyLine, w, "a line at one lodge of any area counts for the city");
+            int two = all;
+            two = SkiDepotRules.NextNoLine(two, other.AnyLine);
+            s_Check(two == 0 && !SkiDepotRules.NoLineRow(one, other, two), w, "two areas, a line in the other one: no row");
+            two = all;
+            two = SkiDepotRules.NextNoLine(two, City(bare, bare).AnyLine);
+            s_Check(SkiDepotRules.NoLineRow(one, City(bare, bare), two) && !SkiDepotRules.NoLineRow(none, City(bare, bare), two), w, "two areas without a line: the row, only in the area with the depot");
+            s_Check(SkiDepotRules.NoLineRow(one, City(hut, bare), two), w, "the depot's own area has no road lodge, the other one has: the row");
+            s_Check(City(new[] { (false, true) }).AnyLine, w, "a line at a lodge that needs no road counts too");
+
+            // A depot without a road has its own row (DepotNoRoad) and never this one.
+            s_Check(roadless.NoRoad == 1 && roadless.WithRoad == 0 && roadless.FirstNoRoad == 0 && roadless.FirstWithRoad == -1 && !SkiDepotRules.NoLineRow(roadless, dry, all), w,
+                    "a depot without a road: counted as such, no line row");
+            s_Check(mixed.NoRoad == 2 && mixed.WithRoad == 2 && mixed.FirstNoRoad == 0 && mixed.FirstWithRoad == 1 && SkiDepotRules.NoLineRow(mixed, dry, all), w,
+                    "with and without a road: both rows, each with its own depot");
+            s_Check(none.NoRoad == 0 && none.WithRoad == 0 && none.FirstNoRoad == -1 && none.FirstWithRoad == -1, w, "no depot: no row and no depot");
             int passes = 0, shownAt = -1;
             for (int i = 1; i <= 100 && shownAt < 0; i++)
             {
                 passes = SkiDepotRules.NextNoLine(passes, anyLine: false);
-                if (SkiDepotRules.NoLineRow(1, 1, passes))
+                if (SkiDepotRules.NoLineRow(one, dry, passes))
                     shownAt = i;
             }
             s_Check(shownAt == 40, w, $"first shown at pass 40, not {shownAt}");
@@ -73,7 +113,7 @@ namespace ResortBatch
                 passes = SkiDepotRules.NextNoLine(passes, false);
             s_Check(passes == all, w, "the count stops at its limit");
             passes = SkiDepotRules.NextNoLine(passes, anyLine: true);
-            s_Check(passes == 0 && !SkiDepotRules.NoLineRow(1, 1, passes), w, "a line at a lodge clears the row at once");
+            s_Check(passes == 0 && !SkiDepotRules.NoLineRow(one, dry, passes), w, "a line at a lodge clears the row at once");
         }
 
         // A depot that supplies the city's lines never closes. One that the resort closed in an old save opens again once, whatever the season or the setting.
@@ -93,7 +133,70 @@ namespace ResortBatch
             }
         }
 
-        // The places that ask the one switch. Each source file must hold its test, or a depot would take guests again.
+        /// <summary>C# source without its comments, every run of white space as one space.</summary>
+        private static string Code(string source)
+        {
+            var sb = new StringBuilder(source.Length);
+            bool block = false;
+            foreach (string line in source.Split('\n'))
+            {
+                bool text = false;
+                for (int i = 0; i < line.Length; i++)
+                {
+                    char c = line[i], next = i + 1 < line.Length ? line[i + 1] : '\0';
+                    if (block)
+                    {
+                        if (c == '*' && next == '/')
+                        {
+                            block = false;
+                            i++;
+                        }
+                        continue;
+                    }
+                    if (text)
+                    {
+                        sb.Append(c);
+                        if (c == '\\' && next != '\0')
+                        {
+                            sb.Append(next);
+                            i++;
+                        }
+                        text = c != '"';
+                        continue;
+                    }
+                    if (c == '\'' && next == '"')   // the character literal of a quote opens no text
+                    {
+                        i += 2;
+                        continue;
+                    }
+                    if (c == '/' && next == '/')
+                        break;
+                    if (c == '/' && next == '*')
+                    {
+                        block = true;
+                        i++;
+                        continue;
+                    }
+                    text = c == '"';
+                    sb.Append(c);
+                }
+                sb.Append(' ');
+            }
+            return string.Join(" ", sb.ToString().Split((char[])null, StringSplitOptions.RemoveEmptyEntries));
+        }
+
+        /// <summary>The source with one line commented out: the one that holds <paramref name="text"/>, <paramref name="below"/> lines further down.</summary>
+        private static string Without(string source, string text, int below)
+        {
+            string[] lines = source.Split('\n');
+            int at = Array.FindIndex(lines, l => Code(l).Contains(text));
+            if (at >= 0 && at + below < lines.Length)
+                lines[at + below] = "//" + lines[at + below];
+            return string.Join("\n", lines);
+        }
+
+        // The places that ask the one switch. Each source file must hold the question and what hangs on it, as code and in one piece, or a
+        // depot would take guests again. The two mutants per place comment out the question and the line under it.
         private static void Switch()
         {
             const string w = "bus depot switch";
@@ -102,16 +205,30 @@ namespace ResortBatch
             while (root != null && !Directory.Exists(Path.Combine(root, "mod", "SkiResortMod", "Systems")))
                 root = Path.GetDirectoryName(root);
             string Read(string f) => File.ReadAllText(Path.Combine(root ?? ".", "mod", "SkiResortMod", "Systems", f));
-            foreach ((string file, string text) in new[]
+            foreach ((string file, string ask, string whole) in new[]
             {
-                ("SkiDaySystem.cs", "i < m_DepotScratch.Count && SkiDepotRules.DepotTakesGuests; i++)"),
-                ("SkiGuestCounterSystem.cs", "if (!SkiDepotRules.DepotTakesGuests)"),
-                ("OffSeasonStaffSystem.cs", "SkiDepotRules.StaysOpen(SkiDepotRules.DepotTakesGuests, m_TramAreas.Contains(sign))"),
-                ("SkiResortHubUISystem.cs", "if (!SkiDepotRules.DepotTakesGuests)"),
-                ("SkiAreaRingOverlaySystem.cs", "if (!SkiDepotRules.DepotTakesGuests)"),
+                ("SkiDaySystem.cs", "i < m_DepotScratch.Count && SkiDepotRules.DepotTakesGuests; i++)",
+                 "for (int i = 0; i < m_DepotScratch.Count && SkiDepotRules.DepotTakesGuests; i++) { Entity depot = m_DepotScratch[i]; " +
+                 "if (depot != Entity.Null && m_LodgeIndex.TryAdd(depot, m_Lodges.Length)) m_Lodges.Add(new LodgeJob {"),
+                ("SkiGuestCounterSystem.cs", "if (!SkiDepotRules.DepotTakesGuests)",
+                 "if (depotPrefabs.Contains(pr.m_Prefab)) { if (!SkiDepotRules.DepotTakesGuests) continue;"),
+                ("OffSeasonStaffSystem.cs", "SkiDepotRules.StaysOpen(SkiDepotRules.DepotTakesGuests, m_TramAreas.Contains(sign))",
+                 ": kind == OffSeasonRules.CloseKind.Depot && SkiDepotRules.StaysOpen(SkiDepotRules.DepotTakesGuests, m_TramAreas.Contains(sign)); " +
+                 "OffSeasonRules.CloseAction ActionOf(bool isInactive, bool isOurs) => service " +
+                 "? OffSeasonRules.ServiceActionOf(enabled, linked, known, off, workSeason, work, due, isInactive, isOurs, tram)"),
+                ("SkiResortHubUISystem.cs", "if (!SkiDepotRules.DepotTakesGuests)",
+                 "private Entity BusCardDepotOf(Entity selected) { if (!SkiDepotRules.DepotTakesGuests) return Entity.Null;"),
+                ("SkiAreaRingOverlaySystem.cs", "if (!SkiDepotRules.DepotTakesGuests)",
+                 "if (!SkiDepotRules.DepotTakesGuests) return SkiDayRules.DepotSpot.InTown;"),
             })
-                s_Check(Read(file).Contains(text), w, file + " asks the switch");
-            s_Check(Read("SkiDaySystem.cs").Split(new[] { "IsDepot = 1" }, StringSplitOptions.None).Length == 2, w, "one place makes a depot row of a pass, behind the switch");
+            {
+                string source = Read(file);
+                s_Check(Code(source).Contains(whole), w, file + " asks the switch");
+                for (int below = 0; below <= 1; below++)
+                    s_Check(!Code(Without(source, ask, below)).Contains(whole), w, $"{file}: the check sees a commented line ({below} under the question)");
+            }
+            s_Check(Code(Read("SkiDaySystem.cs")).Split(new[] { "IsDepot = 1" }, StringSplitOptions.None).Length == 2, w, "one place makes a depot row of a pass, behind the switch");
+            s_Check(Code("a = \"// b\"; // c\n/* d\ne */ f = '\"'; // g") == "a = \"// b\"; f = ;", w, "comments go, a text with slashes stays");
         }
 
         // T153: the visual coach's far end (SkiBusRules.CoachEnd)
@@ -196,7 +313,6 @@ namespace ResortBatch
             {
                 if (v != LodgeReject.None)
                     s_Check(!SkiBusRules.IsBilled(v), w, v + " bills nothing");
-                s_Check(SkiBusRules.CannotWork(v) == (v == LodgeReject.NoHillLodge || v == LodgeReject.NoRoad), w, v + ": the hub's depot row only for no hill lodge or no road");
             }
             s_Check((int)LodgeReject.NoHillLodge == 8, w, "LodgeReject.NoHillLodge = 8 (append only)");
             s_Check(SkiDayTiming.FlagToDepot == 128, w, "the claim's depot flag = 128");

@@ -154,7 +154,7 @@ export const PROBLEM = {
   SchoolNoGreenRun: 25,  // the ski school is on but no green run or cat track counts (sev 1). `detail` 1 = such runs exist, none open. `subject` = the top-level school
   SchoolsNotLinked: 26,  // top-level ski schools on no sign, Not linked entry (sev 1). Uses `count`. `subject` = the first
   SkiDaysNoGuestsNear: 27,  // an open hill with almost no homes or hotels within a ski day's drive (sev 2). `detail` = the nearest in tenths of a km
-  DepotNoHillLodge: 28,  // a bus depot's area has no passing hill lodge (sev 1). Uses `count`. `subject` = the first such depot
+  DepotNoHillLodge: 28,  // no row uses it: the number stays taken
   DepotNoRoad: 29,  // a bus depot has no road (sev 2). Uses `count`. `subject` = the first such depot
   LiftBend: 30,  // a complete or open lift's sharpest tower bend in plan is over 5 deg (sev 1). `count` = the tower number. `detail` = tenths of a degree. `subject` = the tower's net node, `subjectTop` null
   LiftTrainLimit: 31,  // a complete or open lift has a tower whose rope goes past what its sheave train follows (sev 1). `count` = the tower number. `subject` = the tower's net node, `subjectTop` null
@@ -165,7 +165,7 @@ export const PROBLEM = {
   LiftLongLine: 36,  // a running lift whose line held long (sev 1). `detail` = the people in line. `subject` = its base station
   TrailLooseEnd: 37,  // a trail end that stops short of another trail its corridor touches (sev 1). `detail` 0 = its top, 1 = its bottom. `subject` = the trail, `subjectTop` = the other trail
   SkiDaysOutOfTime: 38,  // many guests of the last day ran out of time on the way, by any way to travel (sev 2). `subject` = the sign. Replaces row 20 with the cause OutOfTime
-  DepotNoLine: 39,  // a working bus depot stands and no line stops at a lodge of its area (sev 1). `subject` = the first such depot
+  DepotNoLine: 39,  // a bus depot with a road stands and no line serves a lodge of any ski area (sev 1). `subject` = the first such depot
 } as const;
 
 /** ProblemRow.detail of PROBLEM.SkiDaysCannotReach: C# SkiDayRules.ReachCause, the cause that holds at least half of
