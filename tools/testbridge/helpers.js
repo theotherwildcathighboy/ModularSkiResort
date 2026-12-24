@@ -420,7 +420,7 @@ window.__dsave = async (name) => {
   } finally { await __cmd({ op: "saveTarget", name: tg.previous }); }
 };
 // Leaves the city for the main menu without saving: pause menu, "Exit", "Exit To Main Menu". Answers before the load screen comes.
-window.__menu = async () => {
+window.__leaveCity = async () => {
   const log = [await __dpause()];
   if (!__dtext("Exit")) return "no Exit in the menu | " + log.join(" | ");
   await __sleep(1200);

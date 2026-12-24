@@ -99,7 +99,7 @@ Helper files, loaded into the page with `br.mjs js ... --with <file>` (or `bridg
 load, see "Helpers after a load" in [calling.md](calling.md)):
 
 - `build-helpers.js`: `__net` (draw a net), `__place` (place an object; both above, "Placing"), `__line` (a transit line), `__doze` (bulldoze with the tooltip Yes),
-  `__count`.
+  `__count`. A new zone that reaches over standing houses of another zone condemns them at once: look where the front row ends first.
 - `pm-helpers.js` drives the mod Placemaker (`__pmBuild(recipe, preset, outline)`): about 10 s per zoned grid, the fastest way to a town.
 - `cdp-eval.mjs` evaluates JS in one page chosen by a part of its address. The in-game Paradox Mods screen is a second page (`modsui`), and playsets
   are switched there by MouseEvents (Gameface has no `PointerEvent`). Adding a mod to the active playset freezes the game for up to 2 minutes.
