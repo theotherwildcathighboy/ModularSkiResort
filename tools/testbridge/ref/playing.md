@@ -123,7 +123,8 @@ Read with `transit`, change with `transit action=set line="Tram 1" vehicles=17`,
 - **The interval in the panel counts the target.** With fewer vehicles the real one is interval x target / active: `intervalNowS`.
 - **What a waiting cim expects:** the larger of half the interval and the measured average wait at that stop, minus the stop time
   (`PathUtils.cs:1571-1573`). So a stop with a bad past stays unpopular until its average falls, and a new line needs some hours to fill.
-- **A line can have all its vehicles and still be too small:** the last lines of `transit` name the queues that its free seats cannot take.
+- **A line can have all its vehicles and still be too small:** the last lines of `transit` name the queues that its free seats cannot
+  take, and `why line=` says what helps. A shorter route alone does not: the most vehicles shrink with the round, so the seats per hour stay.
 - **The ticket** counts twice. In the choice of the way it costs 10 x price x the money weight at every boarding (`PathUtils.cs:1575`,
   `TransportPathfind.cs` default; money weight in "Car, walking or transit"). In money, the household pays the full price at each boarding, a change
   of lines too, and the city gets it at once (`ResidentAISystem.cs:3185`, `:4116-4131`). The budget adds the fares of the day once more (last

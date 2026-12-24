@@ -164,6 +164,7 @@ export class FakeGame {
             case 'sim': if (this.popup) return ok({ speed: 0, held: true, frameIndex: this.frame }); this.speed = q.speed; return ok({ speed: this.speed, frameIndex: this.frame });
             case 'time': this.hours += q.minutes / 60; return ok({ dateTime: this.dateTime() });
             case 'autosave': return ok({ enabled: q.on });
+            case 'city': return ok({ money: { balance: 5 }, text: ['2029-01 05:00: money 5, -3 a month', '  in 1: TaxResidential 1'] });
             case 'errors': return ok({ serial: this.serial, errors: this.errors });
             case 'rider': return q.action === 'day' ? ok({ lifts: fx.lifts.map((l, i) => ({ base: `${l.entity.index}:${l.entity.version}`, service: 'Open', line: i, carriers: 2, onTheWay: 0, skiing: 0, loadKnown: true, areaClosed: false })) }) : ok(fx.rider);
             case 'perf':

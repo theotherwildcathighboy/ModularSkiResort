@@ -192,7 +192,8 @@ test('newcity: the list, the trigger it would send, refusals, a start as a new p
         const x = await go(...bad); assert.equal(x.code, 1, x.out); assert.match(x.out, why);
     }
     assert.deepEqual(sent('menu.newGame'), []);
-    r = await go('map=a1', 'name=Test Town'); assert.equal(r.code, 0, r.out); assert.match(r.out, /started: Test Town on River Valley, money 1000000, mods the city knows: Some Mod/); assert.match(r.out, /autosave off/);
+    r = await go('map=a1', 'name=Test Town'); assert.equal(r.code, 0, r.out); assert.match(r.out, /started: Test Town on River Valley, money 1000000, mods the city knows: Some Mod/); assert.match(r.out, /autosave off/); assert.match(r.out, /money 5, -3 a month\n {2}in 1: TaxResidential 1/);
+    const look = async (...a) => (await run('br.mjs', ['city', ...a], w.env)).out.trim(); assert.equal(await look(), '2029-01 05:00: money 5, -3 a month\n  in 1: TaxResidential 1'); assert.equal(await look('--pick', 'money.balance'), '5');
     assert.equal(JSON.stringify(sent('menu.newGame')), JSON.stringify([[args, false]])); assert.equal(JSON.stringify(sent('menu.applyTutorialSettings')), '[[false,false]]'); assert.match(fs.readFileSync(w.calls, 'utf8'), /^wait-ready\.ps1 -Load -Since \d{4}-\d\d-\d\dT[\d:.]+$/m);
     r = await go(); assert.equal(r.code, 1); assert.match(r.out, /mode Game, not in the main menu/);
     assert.equal(findMap([{ id: '1', name: 'Bay' }, { id: '2', name: 'Bay West' }], 'bay').id, '1'); assert.equal(mapLines({ name: 'X', theme: 'Y' }).length, 2); assert.deepEqual(parseNewCity([], toRequest), {});

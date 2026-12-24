@@ -155,10 +155,41 @@ namespace SkiTestBridge
         /// <summary>The free seats that pass a stop of the line in one hour on the clock, as full as its vehicles are now. Who gets out frees more.</summary>
         private static int TransitFreeSeatsPerHour(TransitLine line)
         {
-            if (line.Active == 0 || line.Duration <= 0f)
-                return 0;
-            double vehicles = 60.0 / TransitClockMinutesPerSecond * line.Active / line.Duration;
-            return (int)Math.Round(vehicles * Math.Max(0, line.Capacity - line.Riders) / line.Active);
+            double round = TransitRoundNow(line);
+            return line.Active == 0 || round <= 0.0 ? 0 : (int)Math.Round(60.0 / TransitClockMinutesPerSecond / round * Math.Max(0, line.Capacity - line.Riders));
+        }
+
+        /// <summary>Seconds of a round as the vehicles drive it now: the game's interval is the measured round shared by the target (TransportLineSystem.cs:190).</summary>
+        private static double TransitRoundNow(TransitLine line) => Math.Max(line.Duration, (double)line.Interval * line.Target);
+
+        /// <summary>More people wait than the free seats take in an hour: how much more, and what helps. Null when the line can cope, or when no vehicle runs.</summary>
+        private static JObject TransitOverload(TransitLine line, List<string> problems)
+        {
+            int waiting = line.Stops.Sum(s => s.Waiting), free = TransitFreeSeatsPerHour(line);
+            if (line.Cargo || line.Active == 0 || waiting <= free)
+                return null;
+            double round = TransitRoundNow(line), use = line.Capacity > 0 ? 100.0 * line.Riders / line.Capacity : 0.0;
+            int seats = (int)Math.Round(60.0 / TransitClockMinutesPerSecond / round * line.Capacity);
+            TransitStop worst = line.Stops.OrderByDescending(s => s.Waiting).First();
+            var help = new List<string>();
+            if (line.Active < line.Target)
+                help.Add($"the {line.Target - line.Active} vehicles that are missing");
+            if (line.Target < line.Most)
+                help.Add($"more vehicles: transit action=set vehicles={line.Most} (now {line.Target})");
+            if (round > 1.3 * line.Duration)
+                help.Add($"a free road: a round takes {round:0} s, without delays {line.Duration:0} s");
+            // The most vehicles follow the length of the round, so a shorter route alone keeps the same seats per hour
+            help.Add("a second line over the busiest stops, or this one split in two: each gets its own vehicles");
+            help.Add($"larger vehicles (now {line.Capacity / line.Active} seats each), or a type that carries more");
+            if (line.Target >= line.Most)
+                help.Add("NOT the vehicle slider, it is at its end; a shorter route alone gets fewer vehicles and the same seats per hour");
+            problems.Add($"overloaded: {waiting} people wait, and {free} free seats pass a stop in an hour ({seats} seats, {use:0} % taken); " +
+                $"worst stop {worst.Waiting} at {worst.Position.x:0},{worst.Position.z:0}. What helps: {string.Join("; ", help)}");
+            return new JObject
+            {
+                ["waiting"] = waiting, ["freeSeatsPerHour"] = free, ["seatsPerHour"] = seats, ["usePct"] = Math.Round(use, 1), ["hoursForTheQueue"] = free > 0 ? (JToken)Math.Round((double)waiting / free, 1) : null,
+                ["roundS"] = Math.Round(line.Duration), ["roundNowS"] = Math.Round(round), ["max"] = line.Most, ["help"] = new JArray(help),
+            };
         }
 
         /// <summary>Where the people wait: the five longest queues, and every line that cannot take its own within an hour.</summary>

@@ -19,6 +19,8 @@ A call is one of:
   '{"op":"..."}'               the same as raw JSON (PowerShell 5.1 strips the quotes: use key=value or @file there)
   js <script | @file | ->      an expression or several statements in the page, promises awaited; prints the value of the last statement.
                                helpers.js is put into the page first when it is missing or older
+  city [top=6]                 the player's overview, one line each: date and money with the largest items a month, people, jobs, homes, demand with
+                               its reasons, power and water, next milestone, problem icons with one example place, land. --pick for the fields
   read <group.name>            the value of one UI binding, for example skiResort.resortLive
   wait <seconds>               a pause between calls
   popups                       closes the OK / Close / Continue popups that hold the simulation, and says what they were
@@ -199,6 +201,7 @@ async function main() {
                 continue;
             }
             const reply = await page.op(request, timeoutMs);
+            if (request.op === 'city' && reply.ok !== false && !c.pick && !opts.out) { console.log(reply.text.join('\n')); continue; }
             show(label, reply, reply.ok === false ? null : c.pick);
             if (reply.ok === false) return 1;
         }

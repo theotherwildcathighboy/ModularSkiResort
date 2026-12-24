@@ -44,6 +44,7 @@ node tools\testbridge\br.mjs js "@probe.js" --with planner-helpers.js --out repl
 |---|---|
 | `now` | one line: date, speed, frame, temperature, money, focus, errors, bridge build |
 | `<op> key=value ...` | any op: `transit`, `rider action=day`, `skier action=read`, `perf action=mod`, `time minutes=1440`, `sim speed=0` |
+| `city` | the player's overview: money by item, people, jobs, demand with reasons, milestone, problem icons with a place, land |
 | `read <group.name>` | one UI binding: `skiResort.lifts`, `.runs`, `.runLive`, `.resorts`, `.resortLive`, `.problems`, `.buildings`, `.city`, `.liftRiders` (the shown area only) |
 | `js <script or @file>` | an expression or statements in the page (the last value comes back), promises awaited, up to `--timeout` seconds |
 | `watch every=30 "line=Bus 3" depot=Bus "until=Bus3.waiting > 500"` | values by the game clock into a CSV, stops on the condition ([ref/measuring.md](ref/measuring.md)) |
