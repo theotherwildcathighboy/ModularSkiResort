@@ -343,6 +343,8 @@ namespace SkiResortMod.Systems
                              $"({m.LengthM:F0} m at {m.StepM:F1} m)");
             }
             TrailSnowRules.LoadMeasure(m, true);   // the share alone does not decide a new or loaded trail before its first read
+            m.MadeShows = have != null && have.MadeShows;   // the latch of the trail before the edit
+            m.MadeShows = TrailSnowRules.MadeShowsNext(m);
             return m;
         }
 

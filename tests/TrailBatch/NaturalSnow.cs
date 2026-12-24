@@ -3,7 +3,7 @@
 //   TB-NS2 the look of a trail kind; DrawsNothing. TB-NS3 None: nothing on a natural trail with snow, chop and ice. TB-NS4 None with a
 //   slide: only the slide's bed (Debris), the same area as in the Sheet look, skirted. TB-NS6 the skiers on a natural trail (BareLift):
 //   0, but on a groomed neighbor's ribbon where the trail ends inside it. TB-NL8 an open trail's first build after a load (ProvisionalDepthM).
-//   TB-NS10 made snow on a trail never groomed draws once the game's snow is gone.
+//   TB-NS10, TB-NS11 made snow on a trail never groomed draws once the game's snow is gone; edits and passes carry it.
 //   TB-NS7 a groomed trail before its first grooming pass draws nothing (None); after it, the groomed plan of TB-NS1.
 // With TB_PREVIEW_DIR set: plan views of one natural trail on vanilla snow, Sheet and None.
 
@@ -146,14 +146,37 @@ namespace TrailBatch
                 return TrailRibbonRules.NaturalLookOf(TrailRules.TrailGroomed, TrailRibbonRules.OwnSnow(m)) == TrailRibbonRules.NaturalSheet;
             }
             keys = true;
-            bool loading = At(0f, 1.3f);     // no natural read since the load: not known to be bare
+            bool loading = At(0f, 1.3f);     // open, no natural read since the load: drawn
+            m.State = RunSnowState.Closed;
+            bool loadingClosed = At(0f, 1.3f);
+            m.State = RunSnowState.Open;
             m.NaturalKnown = true;
             bool winter = At(1f, 1.3f), thaw = At(0f, 1.3f), dusting = At(0.15f, 1.3f), fresh = At(0.3f, 1.3f), dustingAgain = At(0.15f, 1.3f);
             bool summer = At(0f, 0f), thinMade = At(0f, 0.05f);
             bool natural = At(0f, 1.3f) && TrailRibbonRules.NaturalLookOf(TrailRules.TrailNatural, true) == TrailRibbonRules.NaturalNone;
+            // an edit takes the look along: a piece of the trail, laid anew while the game is paused
+            m.LengthM = 300f;
+            At(0.15f, 1.3f);
+            m.MadeShows = true;
+            var saved = new SkiTrailSnow[m.Count];
+            TrailSnowRules.Write(m, saved, null);
+            TrailSnowModel piece = TrailSnowRules.Rebuild(new[] { new TrailSnowPart { Snow = saved, LengthM = 300f, Live = m } }, 0f, 150f,
+                TrailRules.Line(float2.zero, new float2(0f, 150f), 30f), TrailRules.DefaultStepCm, TrailRules.TrailGroomed, TrailRules.FlagOpen, null, 0f,
+                RunSnowRules.DefaultSnowmakingMarginC, out _);
+            // a pass of the snow model sets it and moves the look version
+            TrailSnowModel step = SnowLine(300f, 30f, TrailRules.TrailGroomed, 0, 1000f, 30f);
+            TrailSnowRules.Step(step, SnowEnv(5f, 970f, true, false, 100000u), Fill(step.Count, 1f), null);
+            for (int i = 0; i < step.Count; i++)
+                step.Made[i] = 1.3f;
+            bool before = step.MadeShows;
+            int version = step.LookVersion;
+            for (int k = 1; k <= 40; k++)
+                TrailSnowRules.Step(step, SnowEnv(5f, 970f, true, false, 100000u + (uint)k * 512u), Fill(step.Count, 0f), null);
+            bool passes = !before && step.MadeShows && step.LookVersion != version && piece.MadeShows;
             TrailSnowRules.ClearSnow(m, 100u);
-            Check(!loading && !winter && thaw && dusting && !fresh && !dustingAgain && !summer && !thinMade && natural && !m.MadeShows && keys, "TB-NS10",
-                  $"never groomed, 1.3 m made: drawn while loading {loading}, in 1 m natural {winter}, natural gone {thaw}, then 0.15 m {dusting}, " +
+            Check(passes, "TB-NS11", $"a split piece keeps the look ({piece.MadeShows}); a thaw pass turns it on ({before} -> {step.MadeShows}) and moves the look version");
+            Check(loading && !loadingClosed && !winter && thaw && dusting && !fresh && !dustingAgain && !summer && !thinMade && natural && !m.MadeShows && keys, "TB-NS10",
+                  $"never groomed, 1.3 m made: drawn while loading, open {loading}, closed {loadingClosed}, in 1 m natural {winter}, natural gone {thaw}, then 0.15 m {dusting}, " +
                   $"0.3 m {fresh}, 0.15 m again {dustingAgain}; no made snow {summer}, 5 cm made {thinMade}; both look keys move with it {keys}");
         }
 

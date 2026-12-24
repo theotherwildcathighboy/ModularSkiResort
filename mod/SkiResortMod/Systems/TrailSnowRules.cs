@@ -206,6 +206,7 @@ namespace SkiResortMod.Systems
                 m.Natural[i] = from.Natural[k];
                 m.RawNatural[i] = from.RawNatural[k];
                 known &= from.NaturalKnown;
+                m.MadeShows |= from.MadeShows;
                 if (!any)
                     m.NaturalFrame = from.NaturalFrame;
                 any = true;
@@ -213,6 +214,7 @@ namespace SkiResortMod.Systems
             m.NaturalKnown = known && any;
             RunSnowState state = (trailFlags & TrailRules.FlagOpen) != 0 ? RunSnowState.Open : RunSnowState.Closed;
             m.State = state;
+            m.MadeShows = MadeShowsNext(m);
             Measure(m, true);
             m.State = state;
             return m;
@@ -808,12 +810,13 @@ namespace SkiResortMod.Systems
         /// <summary>True when a segment holds made snow (BareDepthM or more) while the game's own snow there is gone (under BareDepthM; once
         /// true, until it is MadeShowsOffM deep, so a dusting does not flip the look). A trail no groomer has worked shows the game's snow
         /// (TrailRibbonRules.NaturalLookOf): with only a pump house it would stand green, open and skied on in a thaw. So it draws its
-        /// own snow while this holds. False before the first natural read (a load does not know the natural snow yet).</summary>
+        /// own snow while this holds. Before the first natural read (a load) an open trail with made snow draws it: its natural snow is not
+        /// known yet, and an open trail must not stand green in a paused thaw.</summary>
         public static bool MadeShowsNext(TrailSnowModel m)
         {
-            if (m == null || !m.NaturalKnown)
+            if (m == null || (!m.NaturalKnown && m.State != RunSnowState.Open))
                 return false;
-            float under = m.MadeShows ? MadeShowsOffM : BareDepthM;
+            float under = !m.NaturalKnown ? float.PositiveInfinity : m.MadeShows ? MadeShowsOffM : BareDepthM;
             for (int i = 0; i < m.Count; i++)
                 if (m.Made[i] >= BareDepthM && !(m.Natural[i] >= under))
                     return true;

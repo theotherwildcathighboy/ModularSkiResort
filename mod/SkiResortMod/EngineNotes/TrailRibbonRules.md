@@ -27,7 +27,8 @@ gate: TB-NL8.
 ## Natural trails over the game's snow
 A natural trail shows the game's own snow. `NaturalLookOf` gives the natural look of a trail kind:
 - `NaturalSheet` draws the Natural surface: the segments of a groomed trail the groomer has not worked yet, once it has worked any.
-  A groomed trail before its first grooming pass is `NaturalNone` (`GroomedOnce`).
+  A groomed trail before its first grooming pass is `NaturalNone`, unless its made snow lies where the game's snow is gone
+  (`OwnSnow`: `GroomedOnce` or `TrailSnowModel.MadeShows`).
 - `NaturalNone` is the look of a natural trail. Nothing draws, but a slide's bed. `BareField` takes the slide's distance into the
   outline field. So the bed gets its own outline and skirt. All of it is Debris.
 - In None the Natural surface never draws. A sliver at a band line goes with it.

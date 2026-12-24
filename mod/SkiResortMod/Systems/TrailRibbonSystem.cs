@@ -200,7 +200,8 @@ namespace SkiResortMod.Systems
             public uint TerrainSig;                  // of the terrain at the last build; 0 = unknown
             public float2[] SigPoints;               // the plan points of that signature
             public float BuiltAt = -1e9f;
-            public bool Urgent;                      // a queued shape, keep-clear or terrain change (MinRebuildS, else LookRebuildS)
+            public bool Urgent;                      // a queued shape, keep-clear, terrain or natural-look change (MinRebuildS, else LookRebuildS)
+            public byte Natural;                     // the natural look at the last build (NaturalLook)
             public int Triangles;
         }
 
@@ -467,7 +468,8 @@ namespace SkiResortMod.Systems
                     Enqueue(t.Entity, r, true);
                 else if (r.LookKey != TrailRibbonRules.DrawKey(m_Snow.ModelOf(t.Entity)))
                 {
-                    if (Enqueue(t.Entity, r, false))
+                    // a trail that starts or stops drawing its own snow does not wait: the skiers' table has switched already
+                    if (Enqueue(t.Entity, r, r.Natural != NaturalLook(t.Entity, t.Trail.m_Kind)))
                         m_LookQueued++;
                 }
             }
@@ -666,6 +668,7 @@ namespace SkiResortMod.Systems
                 m_Ribbons[e] = r;
             }
             // the keys of the state being built: a change while it builds queues the trail again (Sync compares with these)
+            r.Natural = natural;
             r.ShapeKey = ShapeKey(new TrailSystem.Entry { Entity = e, Shape = shape, Trail = trail });
             r.JoinKey = JoinKeyOf(e, lenM);
             float show = ShowOf(e);
