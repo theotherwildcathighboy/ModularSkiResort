@@ -1441,6 +1441,9 @@ export interface ResortLive {
   seasonClose: number;
   /** The dates are the player's own. false: the climate at the height of the area's trails sets them. */
   seasonOwn: boolean;
+  /** The map's own dates, also while the player's are in force. -1 = the climate has no ski season. */
+  seasonMapOpen: number;
+  seasonMapClose: number;
   /** What a day at the area is worth to a guest in percent, 100..300 (C# SkiWorthRules.DayWorth: its attraction when fully open, 100 at
    *  least). The price curves stretch by it (hubRules.priceFactor and the others take it as a factor). -1 unknown. */
   dayWorthPct: number;
@@ -2264,7 +2267,7 @@ export const TRIGGER = {
   setSlopeOverlay: "setSlopeOverlay",  // the Runs tab's Slope colors chip
   setAreaTicket: "setAreaTicket",  // the area's ticket slider (sign, price)
   setAreaLesson: "setAreaLesson",  // the area's lesson price (sign, price)
-  setAreaSeason: "setAreaSeason",  // the area's season months (sign, opening month | last month << 4, -1 = by the climate)
+  setAreaSeason: "setAreaSeason",  // the area's season months (sign, opening month | last month << 4)
   setAreaPassEarly: "setAreaPassEarly",  // the area's early pass price (sign, price)
   setAreaPassRise: "setAreaPassRise",  // the area's rise per step (sign, percent)
   setAreaPassMonths: "setAreaPassMonths",  // the area's month strip (sign, saleMask | riseMask << 12)
@@ -2591,7 +2594,7 @@ export const hubTriggers = {
   setAreaTicket: (sign: Entity, price: number): void => fire(TRIGGER.setAreaTicket, wire(sign), Math.round(price)),
   /** The area's own lesson price in money. C# snaps it (step 5, at most twice the default price) and stores it on the sign. */
   setAreaLesson: (sign: Entity, price: number): void => fire(TRIGGER.setAreaLesson, wire(sign), Math.round(price)),
-  /** The area's own season months, one int (hubRules.seasonArg: opening month | last month << 4), or -1: the climate sets the dates. */
+  /** The area's season months, one int (hubRules.seasonArg: opening month | last month << 4). The map's own months make it automatic again. */
   setAreaSeason: (sign: Entity, months: number): void => fire(TRIGGER.setAreaSeason, wire(sign), Math.round(months)),
   /** The area's own early pass price (20-3,000 step 20). It starts the area's own plan from the plan it has now. */
   setAreaPassEarly: (sign: Entity, price: number): void => fire(TRIGGER.setAreaPassEarly, wire(sign), Math.round(price)),

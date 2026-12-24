@@ -32,13 +32,13 @@ namespace SkiResortMod.Systems
         private TimeSystem m_Time;
         private PrefabSystem m_Prefabs;
 
-        private readonly Dictionary<Entity, SeasonWindow> m_Windows = new Dictionary<Entity, SeasonWindow>();
+        private readonly Dictionary<Entity, SeasonWindow> m_Windows = new Dictionary<Entity, SeasonWindow>();     // the dates in force
+        private readonly Dictionary<Entity, SeasonWindow> m_Automatic = new Dictionary<Entity, SeasonWindow>();   // the map's own dates
         private readonly Dictionary<Entity, Mountain> m_Mountains = new Dictionary<Entity, Mountain>();
-        private readonly Dictionary<Entity, double> m_ChangedAt = new Dictionary<Entity, double>();   // the player's edits of this load
 
         // What the windows were computed from
         private bool m_Built;
-        private int m_TrailVersion, m_Binds, m_TerrainKey, m_DaysPerYear;
+        private int m_TrailVersion, m_Binds, m_TerrainKey;
         private Entity m_ClimateOf;
         private float m_BaseHeight, m_LapsePerM;
         // The date the last check ran at, and the climate's own answers for it
@@ -64,13 +64,17 @@ namespace SkiResortMod.Systems
         protected override void OnUpdate()
         {
             long perfT0 = SkiPerfMeter.Begin();
+            OnUpdateBody();
             SkiPerfMeter.End(ref m_PerfSlot, nameof(SkiSeasonSystem), perfT0);
+        }
+
+        private void OnUpdateBody()
+        {
         }
 
         protected override void OnGameLoadingComplete(Purpose purpose, GameMode mode)
         {
             base.OnGameLoadingComplete(purpose, mode);
-            m_ChangedAt.Clear();
             Forget();
         }
 
@@ -79,6 +83,7 @@ namespace SkiResortMod.Systems
         {
             m_Built = false;
             m_Windows.Clear();
+            m_Automatic.Clear();
         }
 
         // ------------------------------------------------------------------------------------------------ the answers
@@ -92,19 +97,26 @@ namespace SkiResortMod.Systems
             Check();
             if (m_Windows.TryGetValue(sign, out SeasonWindow w))
                 return w;
-            SeasonClimate climate = SkiClimateCalendar.Seasons(m_Climate, m_Prefabs);
-            if (TryOwn(sign, out int open, out int close))
-                w = SeasonWindowRules.OwnMonths(climate, open, close);
-            else
-            {
-                float height = HeightOf(sign);
-                int cold = SeasonWindowRules.ColdMonths(climate, height, m_BaseHeight, m_LapsePerM);
-                w = SeasonWindowRules.Automatic(climate, cold);
-                SkiLog.OnChange($"{Tag}.{sign.Index}", $"{Tag} [dates] ski area {SkiLog.Ent(sign)}: automatic, months {SeasonWindowRules.OpenMonth(w) + 1} to " +
-                                                       $"{SeasonWindowRules.CloseMonth(w) + 1}{(w.Earlier ? " (opens early)" : "")}, mean trail height {height:F0} m, " +
-                                                       $"cold months mask 0x{cold:X3}");
-            }
+            w = TryOwn(sign, out int open, out int close)
+                ? SeasonWindowRules.OwnMonths(SkiClimateCalendar.Seasons(m_Climate, m_Prefabs), open, close) : AutomaticOf(sign);
             m_Windows[sign] = w;
+            return w;
+        }
+
+        /// <summary>The map's own dates for the area, also while the player's months are in force.</summary>
+        internal SeasonWindow AutomaticOf(Entity sign)
+        {
+            Check();
+            if (m_Automatic.TryGetValue(sign, out SeasonWindow w))
+                return w;
+            SeasonClimate climate = SkiClimateCalendar.Seasons(m_Climate, m_Prefabs);
+            float height = HeightOf(sign);
+            int cold = SeasonWindowRules.ColdMonths(climate, height, m_BaseHeight, m_LapsePerM);
+            w = SeasonWindowRules.Automatic(climate, cold);
+            SkiLog.OnChange($"{Tag}.{sign.Index}", $"{Tag} [dates] ski area {SkiLog.Ent(sign)}: the map's months are {SeasonWindowRules.OpenMonth(w) + 1} to " +
+                                                   $"{SeasonWindowRules.CloseMonth(w) + 1}{(w.Earlier ? " (opens early)" : "")}, mean trail height {height:F0} m, " +
+                                                   $"cold months mask 0x{cold:X3}");
+            m_Automatic[sign] = w;
             return w;
         }
 
@@ -151,12 +163,11 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>The player's season of this area is over: its trails close, whatever snow lies. Never in automatic.</summary>
+        /// <summary>The date is outside the area's own months: its open trails close at the next morning check. Never in automatic.</summary>
         internal bool IsOver(Entity sign)
         {
             SeasonWindow w = WindowOf(sign);
-            return w.Own && SeasonWindowRules.Over(w, m_Year, m_Date, m_ChangedAt.TryGetValue(sign, out double at) ? at : double.NegativeInfinity,
-                                                   m_DaysPerYear, TrailSnowRules.MorningCheckHour);
+            return SeasonWindowRules.Over(w, m_Date);
         }
 
         /// <summary>Fills <paramref name="into"/> with the areas that have trails, and Entity.Null.</summary>
@@ -184,23 +195,27 @@ namespace SkiResortMod.Systems
             return true;
         }
 
-        /// <summary>Gives the area its own months (0..11), or the automatic dates back (<paramref name="own"/> false). A player edit.</summary>
-        internal void Edit(Entity sign, bool own, int openMonth, int closeMonth, string source)
+        /// <summary>The player sets the area's months (0..11). Months equal to the map's own give the automatic dates back, and the saved
+        /// value goes, unless a later build has put more into it.</summary>
+        internal void Edit(Entity sign, int openMonth, int closeMonth, string source)
         {
-            if (!EntityManager.LiveObject(sign) || (own && !SeasonWindowRules.ValidMonths(openMonth, closeMonth)))
+            if (!EntityManager.LiveObject(sign) || !SeasonWindowRules.ValidMonths(openMonth, closeMonth))
                 return;
+            SeasonWindow map = AutomaticOf(sign);
+            bool own = !SeasonWindowRules.SameMonths(map, openMonth, closeMonth);
             bool has = EntityManager.TryGetComponent(sign, out SkiSeasonDates v);
             if (own && has)
                 EntityManager.SetComponentData(sign, v.Own(openMonth, closeMonth));
             else if (own)
                 EntityManager.AddComponentData(sign, new SkiSeasonDates(openMonth, closeMonth));   // SPARE-OK: the sign has none yet
+            else if (has && v.Automatic().IsEmpty)
+                EntityManager.RemoveComponent<SkiSeasonDates>(sign);
             else if (has)
                 EntityManager.SetComponentData(sign, v.Automatic());
             else
                 return;
-            m_ChangedAt[sign] = m_Time.year + (double)m_Time.normalizedDate;
             Forget();
-            Mod.Log.Info($"{Tag} [dates] ski area {SkiLog.Ent(sign)}: {(own ? $"own months {openMonth + 1} to {closeMonth + 1}" : "automatic")} ({source})");
+            Mod.Log.Info($"{Tag} [dates] ski area {SkiLog.Ent(sign)}: {(own ? "own months" : "automatic, the map's months")} {openMonth + 1} to {closeMonth + 1} ({source})");
         }
 
         // ------------------------------------------------------------------------------------------------ the cache
@@ -215,8 +230,8 @@ namespace SkiResortMod.Systems
                 return;
             Entity climate = m_Climate.currentClimate;
             float baseHeight = m_SnowLine.GetBaseHeight(), lapse = m_SnowLine.GetLapsePerM();
-            int terrain = m_Trails.TerrainKey, days = Math.Max(1, m_Time.daysPerYear);
-            if (!m_Built || trails != m_TrailVersion || binds != m_Binds || terrain != m_TerrainKey || climate != m_ClimateOf || days != m_DaysPerYear ||
+            int terrain = m_Trails.TerrainKey;
+            if (!m_Built || trails != m_TrailVersion || binds != m_Binds || terrain != m_TerrainKey || climate != m_ClimateOf ||
                 baseHeight != m_BaseHeight || lapse != m_LapsePerM)
             {
                 m_Built = true;
@@ -224,10 +239,10 @@ namespace SkiResortMod.Systems
                 m_Binds = binds;
                 m_TerrainKey = terrain;
                 m_ClimateOf = climate;
-                m_DaysPerYear = days;
                 m_BaseHeight = baseHeight;
                 m_LapsePerM = lapse;
                 m_Windows.Clear();
+                m_Automatic.Clear();
                 ReadMountains();
             }
             m_Date = date;

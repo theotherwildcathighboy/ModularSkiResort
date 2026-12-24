@@ -1344,12 +1344,14 @@ function run(srcDir) {
     // overview 19600 -> 19720: the row "Guests not arriving in time" with its tip, and the Top resort mark (86 over), plus a small margin.
     // overview 19720 -> 19770, buildings 1320 -> 1360: what snowmaking misses (no pump house, or off on every trail), found in a first town played
     // from zero: the pump house read "Open", the hub "No problems", and no snow came.
+    // overview 19770 -> 19800: the status tooltip of an area closed by its own season months (25 over).
+    // trails 10700 -> 11010: the season line, its two months and their tooltips (292 over), plus a small margin.
     // City limits: tools 13400 -> 13640 (the refusals of a trail, bowl, cat track and halfpipe outside the city, and Connect's "no other trail";
     // 180 over), build 3480 -> 3520 (the dock's Create reason, 8 over), trails 10560 -> 10700 (why Connect left a trail's end loose, 81 over).
-    const HUB_TEXT_BUDGET = { overview: 19770, trails: 10700, lifts: 2820, guests: 5650, buildings: 1360, money: 5800, history: 2250, build: 3520, tools: 13640 };
+    const HUB_TEXT_BUDGET = { overview: 19800, trails: 11010, lifts: 2820, guests: 5650, buildings: 1360, money: 5800, history: 2250, build: 3520, tools: 13640 };
     const VIEW_FILES = {
       overview: ["OverviewView", "StatusBlock", "ViewTiles", "SyncCard", "MergeCard", "MergedFold", "SnowReport", "TodayCard", "HubHeader", "StartCard", "BusCard"],
-      trails: ["RunsView", "RunList", "RunPropControls", "QuickRunsControls", "ConvertCard", "TrailMap", "TreeControls"],
+      trails: ["RunsView", "RunList", "RunPropControls", "QuickRunsControls", "ConvertCard", "TrailMap", "TreeControls", "SeasonDates"],
       lifts: ["LiftsView", "LiftTable", "LiftRiders"],
       guests: ["GuestsView", "LodgeSeats", "SkierFolds"],
       buildings: ["BuildingsView", "Operations"],
@@ -3232,7 +3234,7 @@ function run(srcDir) {
           cs254("SkiResortHubUISystem.cs").includes('writer.PropertyName("openSeason");')],
         [true, true, true, true, true, true, true]);
     }
-    // The area's own season months
+    // The ski season of an area: the map's months or the player's
     {
       const w = BIND.LODGE_SEASON.Winter, area = (o) => Object.assign(ls(w, 8), { seasonOpen: 10, seasonClose: 1, seasonOwn: true, openSeason: false }, o);
       eq("T-r330.1 closed by the player's months: never waiting for snow or summer, in a winter too; with the climate's dates as before",
@@ -3244,18 +3246,24 @@ function run(srcDir) {
         [R.seasonOpenMonth(area({ seasonOpen: 8 })), R.seasonOpenMonth(area({ seasonOpen: -1 })), R.seasonOpenMonth({ seasonFirstMonth: 7, winterStart: 5 }),
           at(0, 8), at(1, 8), at(2, 8), at(3, 10), at(4, 10), at(2, -1)],
         [8, -1, 10, true, true, false, true, false, false]);
-      const m = (own, open, close) => ({ own, open, close });
-      eq("T-r330.3 the fold's header: months, over the New Year, one month, all year, none",
-        [m(false, 10, 4), m(true, 1, 3), m(true, 6, 6), m(true, 0, 11), m(false, 10, 9), m(false, -1, -1)].map((x) => R.seasonDates(x)),
-        ["months", "months", "months", "year", "year", "none"]);
-      eq("T-r330.4 a click: own months start from the dates in force, a step wraps over the New Year, a climate without a season starts in November",
-        [R.seasonStep(m(false, 10, 4), "own", 0), R.seasonStep(m(true, 10, 4), "own", 0), R.seasonStep(m(true, 11, 4), "open", 1), R.seasonStep(m(true, 11, 0), "close", -1),
-          R.seasonStep(m(false, -1, -1), "own", 0)],
-        [m(true, 10, 4), m(false, 10, 4), m(true, 0, 4), m(true, 11, 11), m(true, 10, 3)]);
+      const m = (open, close) => ({ open, close }), map = m(10, 4), none = m(-1, -1);
+      eq("T-r330.3 the pickers' tooltips: the map's months are named only while the area has others; the last month ends a season of the player's own, not one of all year",
+        [R.seasonTips(map, map), R.seasonTips(m(11, 4), map), R.seasonTips(m(5, 4), map), R.seasonTips(m(10, 9), m(10, 9)), R.seasonTips(none, none), R.seasonTips(m(10, 3), none)],
+        [{ last: "map", map: "" }, { last: "own", map: "months" }, { last: "year", map: "months" }, { last: "year", map: "" }, { last: "map", map: "" }, { last: "own", map: "none" }]);
+      eq("T-r330.4 a click moves one month from the dates in force, over the New Year too, and back to them; a climate without a season gets November to April",
+        [R.seasonStep(map, "open", 1), R.seasonStep(m(11, 4), "open", -1), R.seasonStep(m(11, 4), "open", 1), R.seasonStep(m(11, 0), "close", -1), R.seasonStep(none, "close", 1)],
+        [m(11, 4), map, m(0, 4), m(11, 11), m(10, 3)]);
       const tsx = fs.readFileSync(path.join(srcDir, "hub", "SeasonDates.tsx"), "utf8"), hub = fs.readFileSync(path.join(srcDir, "..", "..", "SkiResortMod", "Systems", "SkiResortHubUISystem.cs"), "utf8");
-      eq("T-r330.5 the trigger's one int on both sides: opening month | last month << 4, -1 by the climate",
-        [R.seasonArg(m(true, 11, 4)) === 75 && R.seasonArg(m(false, 11, 4)) === -1 && tsx.includes("hubTriggers.setAreaSeason(sign, seasonArg(next))"), hub.includes("r.Int >= 0, r.Int & 15, (r.Int >> 4) & 15"),
-          ["seasonOpen", "seasonClose", "seasonOwn"].every((x) => hub.includes('writer.PropertyName("' + x + '");'))], [true, true, true]);
+      eq("T-r330.5 the trigger's one int on both sides: opening month | last month << 4; C# writes the five fields",
+        [R.seasonArg(m(11, 4)) === 75 && tsx.includes("hubTriggers.setAreaSeason(sign, seasonArg(next))"), hub.includes("m_Seasons.Edit(r.Entity, r.Int & 15, r.Int >> 4,"),
+          ["seasonOpen", "seasonClose", "seasonOwn", "seasonMapOpen", "seasonMapClose"].every((x) => hub.includes('writer.PropertyName("' + x + '");'))], [true, true, true]);
+      const H = BIND.SEASON_HINT, over = (o) => R.seasonOwnOver(area(Object.assign({ seasonHint: H.ClosedForSummer }, o)));
+      eq("T-r330.6 a cold winter closed by the player's months never says it is too warm; the climate's summer keeps its own text",
+        [over({}), over({ seasonOwn: false }), over({ openSeason: true }), over({ seasonHint: H.SnowSeason }), R.seasonOwnOver(null),
+          /seasonTip = seasonOwnOver\(live\) \? HUB_LOC\.seasonOwnOver : SEASON_TIP_TEXT/.test(fs.readFileSync(path.join(srcDir, "hub", "StatusBlock.tsx"), "utf8"))],
+        [true, false, false, false, false, true]);
+      eq("T-r330.7 with 'Trails need snow to open' off the months do nothing, so the line is not drawn",
+        fs.readFileSync(path.join(srcDir, "hub", "RunsView.tsx"), "utf8").includes("{gating && seasonLive && <SeasonDates"), true);
     }
     // r160 O1: the old save in a closed February read "Closed: off-season" for the school and "Lodges closed for the off-season"
     eq("T-life.4e closedWhy / schoolFlagOf / lodgesClosedKey: winter with no open trail is no off-season; the waiting conversion says so",

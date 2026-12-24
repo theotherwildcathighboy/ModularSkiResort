@@ -1,6 +1,7 @@
 // The dates of a ski area's season. Pure (System, SnowGunPlumeRules and SnowLineRules only).
 // Automatic: SnowGunPlumeRules' open season around the climate's winter, longer by the neighboring months that are cold on the area's
 // mountain (ColdMonths). Own: the player's opening month to the end of the player's last month, on the Welcome Sign (SkiSeasonDates).
+// Months equal to the automatic ones are never own (SameMonths).
 // SkiSeasonSystem builds one window per ski area and answers from it.
 // Engine notes: EngineNotes/SkiSeasonSystem.md
 
@@ -110,47 +111,52 @@ namespace SkiResortMod.Systems
         /// season never falls short of.</summary>
         public static bool Open(in SeasonWindow w, float normalizedDate, bool today) => InDates(w, normalizedDate) || (!w.Own && today);
 
-        /// <summary>The player's season is over and a morning check (<paramref name="checkHour"/>) has passed since its last day, or since
-        /// the player changed the dates (<paramref name="changedAt"/>, year + date; negative infinity = not this load): an open trail
-        /// closes, whatever snow lies. Never in automatic.</summary>
-        public static bool Over(in SeasonWindow w, int year, float normalizedDate, double changedAt, int daysPerYear, double checkHour)
-        {
-            if (!w.Own || w.Span >= 1f - Slack || InDates(w, normalizedDate))
-                return false;
-            double now = year + (double)normalizedDate, days = Math.Max(1, daysPerYear);
-            double since = Math.Max(now - Wrap(normalizedDate - ((double)w.Start + w.Span) + Eps), changedAt);
-            return Math.Floor(now * days - checkHour / 24.0) > Math.Floor(since * days - checkHour / 24.0);
-        }
+        /// <summary>The date is outside the player's own months: an open trail closes at the next morning check, whatever snow lies
+        /// (TrailSnowRules.GatedState). Never in automatic, never with a season of all year.</summary>
+        public static bool Over(in SeasonWindow w, float normalizedDate) => w.Own && !InDates(w, normalizedDate);
 
-        /// <summary>One number per season of the area. It steps on the day the area's season opens, and belongs to a winter: an opening
-        /// after the last day of SnowGunPlumeRules' open season counts for the coming winter. So inside that open season it is the number
-        /// SnowGunPlumeRules.OpenSeasonKey gives once the area's season has opened, and for the automatic dates of a normal map it is that
-        /// number on every day.</summary>
+        /// <summary>The player's months are the ones the window has already: the area then needs no own months.</summary>
+        public static bool SameMonths(in SeasonWindow w, int openMonth, int closeMonth) => OpenMonth(w) == openMonth && CloseMonth(w) == closeMonth;
+
+        /// <summary>One number per season of the area. It steps on the day the area's season opens, and belongs to a winter: the player's
+        /// opening after the climate's winter counts for the coming winter, an automatic one from the last day of SnowGunPlumeRules' open
+        /// season on. It is never more than one from the number SnowGunPlumeRules.OpenSeasonKey gives, and for the automatic dates of a
+        /// normal map it is that number on every day.</summary>
         public static int Key(in SeasonWindow w, int year, float normalizedDate)
         {
-            double from = w.WinterStart - (double)(SnowGunPlumeRules.OpenMonthsBeforeWinter / Months);
-            double opening = Near(w.Start - from);   // the opening, counted from today's start (0..1)
-            bool coming = opening > 0.0 && opening >= TodaySpan(w) - Slack;
+            bool coming = ForComingWinter(w, out double opening);
             if (!w.Own && !coming)
                 opening = 0.0;
-            return (int)Math.Floor(year + (double)normalizedDate + Eps - from - opening) + (coming ? 1 : 0);
+            return (int)Math.Floor(year + (double)normalizedDate + Eps - TodayStart(w) - opening) + (coming ? 1 : 0);
+        }
+
+        /// <summary>The month (0..11) in which the larger of Key and SnowGunPlumeRules.OpenSeasonKey steps: an area's free season without a
+        /// grooming shed and a pump house ends then (OperationsRules.InForceFor).</summary>
+        public static int FreeUntilMonth(in SeasonWindow w) => ForComingWinter(w, out _) ? OpenMonth(w) : MonthAt(TodayStart(w));
+
+        /// <summary>The area's opening counts for the winter after it. <paramref name="opening"/>: the opening, counted from today's start (0..1).</summary>
+        private static bool ForComingWinter(in SeasonWindow w, out double opening)
+        {
+            opening = w.Span > 0f ? Near(w.Start - TodayStart(w)) : 0.0;
+            return opening > 0.0 && opening >= (w.Own ? w.WinterEnd - TodayStart(w) : TodaySpan(w)) - Slack;
         }
 
         /// <summary>The snow guns of the area may run (the temperature then decides). <paramref name="today"/>: SnowGunPlumeRules.InGunSeason.
-        /// They may from one month before the area's opening, never later than <paramref name="today"/> allows it, and not after the last
-        /// month of the player's own season. An automatic season that opens no earlier keeps <paramref name="today"/>.</summary>
+        /// Own months: from one month before the opening to the end of the last month, and in any month when they cover the whole year.
+        /// Inside a season they pause only from the end of the winter's gun season to the start of the next one, and not when the season
+        /// opened after the winter. An automatic season that opens earlier: from one month before its opening. Any other one keeps
+        /// <paramref name="today"/>.</summary>
         public static bool Guns(in SeasonWindow w, float normalizedDate, bool today)
         {
+            if (w.Own && w.Span >= 1f - Slack)
+                return true;
             if (!w.Own && !w.Earlier)
                 return today;
-            double at = PlaceInYear(w, normalizedDate + Eps), opening = Near(PlaceInYear(w, w.Start));
-            bool open = InDates(w, normalizedDate);
-            if (today && (!w.Own || open || at < opening))
-                return true;
-            double ahead = Near(w.Start - (double)normalizedDate - Eps);
-            if (w.Span < 1f - Slack && !open && ahead <= Month)
-                return true;
-            return open && at >= opening && at < PlaceInYear(w, w.WinterStart - SnowGunPlumeRules.MonthsBeforeWinter / Months);
+            if (!InDates(w, normalizedDate))
+                return Near(w.Start - (double)normalizedDate - Eps) <= Month || (!w.Own && today);
+            double gunSeason = w.WinterStart - (double)(SnowGunPlumeRules.MonthsBeforeWinter / Months);
+            bool afterWinter = Near(w.Start - TodayStart(w)) >= w.WinterEnd - TodayStart(w) - Slack;
+            return today || (afterWinter && Wrap(normalizedDate - (double)w.Start + Eps) < Near(gunSeason - w.Start));
         }
 
         /// <summary>The month (1..12) a snow report counts the season from: <paramref name="todayFirst"/> (SnowReportRules.SeasonFirstMonthOf),

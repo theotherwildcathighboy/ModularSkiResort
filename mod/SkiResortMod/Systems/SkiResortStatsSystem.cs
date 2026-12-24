@@ -211,9 +211,10 @@ namespace SkiResortMod.Systems
         // The area's open season runs (SkiSeasonSystem.IsOpen): a resort with no open trail waits for snow then, it is not closed for the
         // summer. false on the Not linked row.
         public bool OpenSeason;
-        // Its dates in force: the opening and the last month (0..11, -1 = never open) and whether they are the player's own.
+        // Its dates in force: the opening and the last month (0..11, -1 = never open) and whether they are the player's own. The map's own dates.
         public int SeasonOpen, SeasonClose;
         public bool SeasonOwn;
+        public int SeasonMapOpen, SeasonMapClose;
 
         /// <summary>The terms NetMonth was computed from (-1 unknown).</summary>
         public HubMonthMoney NetTerms => new HubMonthMoney
@@ -3283,6 +3284,9 @@ namespace SkiResortMod.Systems
                 live.SeasonOwn = dates.Own;
                 live.SeasonOpen = SeasonWindowRules.OpenMonth(dates);
                 live.SeasonClose = SeasonWindowRules.CloseMonth(dates);
+                SeasonWindow map = m_Seasons.AutomaticOf(sign);
+                live.SeasonMapOpen = SeasonWindowRules.OpenMonth(map);
+                live.SeasonMapClose = SeasonWindowRules.CloseMonth(map);
                 live.SeasonHint = (int)HubRules.Season(gating, row.Runs, live.Summer ? 0 : live.RunsOpen + live.RunsPartly, work.AnyGunRun,
                     gunsLive, injectionOn && work.AnyGunOn, live.TopTempKnown, topTemp, freezing, margin, m_OffSeason.IsOffSeason(sign), live.OpenSeason,
                     live.SeasonOwn && !live.OpenSeason);
@@ -3623,7 +3627,7 @@ namespace SkiResortMod.Systems
                 // no ski area: no prices of its own.
                 AreaTicket = -1, AreaLesson = -1, LessonDefault = -1, PassEarly = -1, PassRisePct = -1, PassSaleMask = -1, PassRiseMask = -1,
                 PassNextEarly = -1, PassNextRisePct = -1, PassNextSaleMask = -1, PassNextRiseMask = -1,
-                PassNow = -1, PassDemandPct = -1, ValueLeftPct = -1, SeasonMonth = -1, SeasonFirstMonth = -1, SeasonOpen = -1, SeasonClose = -1,
+                PassNow = -1, PassDemandPct = -1, ValueLeftPct = -1, SeasonMonth = -1, SeasonFirstMonth = -1, SeasonOpen = -1, SeasonClose = -1, SeasonMapOpen = -1, SeasonMapClose = -1,
                 WinterStart = -1f, WinterEnd = -1f, DayWorthPct = -1, PassLimit = -1, PassesInForce = -1, PassTicket = -1,
             };
             if (m_LiftCharge.TryGetResort(Entity.Null, out SkiLiftChargeSystem.ResortLiftCharge charge))
@@ -4543,7 +4547,8 @@ namespace SkiResortMod.Systems
                 h = Mix(h, (uint)(r.LodgeSeason + 1));
                 h = Mix(h, r.OutOfHours ? 1u : 0u);
                 h = Mix(h, (r.Dark ? 1u : 0u) | ((uint)(r.UnlitOpenMin + 1) << 1) | ((uint)(r.UnlitCloseMin + 1) << 16));
-                h = Mix(h, (r.OpenSeason ? 1u : 0u) | (r.SeasonOwn ? 2u : 0u) | ((uint)(r.SeasonOpen + 1) << 4) | ((uint)(r.SeasonClose + 1) << 8));
+                h = Mix(h, (r.OpenSeason ? 1u : 0u) | (r.SeasonOwn ? 2u : 0u) | ((uint)(r.SeasonOpen + 1) << 4) | ((uint)(r.SeasonClose + 1) << 8) |
+                           ((uint)(r.SeasonMapOpen + 1) << 12) | ((uint)(r.SeasonMapClose + 1) << 16));
                 h = Mix(h, (uint)(r.DayWorthPct + 1));
                 h = Mix(h, (uint)r.PassLimit);
                 h = Mix(h, (uint)r.PassLimitBy);

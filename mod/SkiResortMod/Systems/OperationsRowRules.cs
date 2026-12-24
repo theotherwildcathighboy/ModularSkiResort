@@ -52,7 +52,7 @@ namespace SkiResortMod.Systems
         {
             public bool Needed;           // the shown ski area's rule: grooming needs a shed and snowmaking a pump house now
             public bool Notice;           // the free season's notice shows
-            public int StartMonth;        // 0..11: the month its open season begins in
+            public int StartMonth;        // 0..11: the month its free season ends in (SeasonWindowRules.FreeUntilMonth)
             public bool Open, GunSeason;  // its open season and its guns' season run now
             public bool CanBuyGroomer, CanBuyPump;   // the city has the money
             public readonly List<Area> Areas = new List<Area>(2);

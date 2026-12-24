@@ -131,6 +131,7 @@ namespace TrailBatch
             NightWashTests();   // TB-L: the night wash and the corduroy (NightWash.cs)
             SnowToneTests();   // TB-S: the snow look in every light and season (SnowTones.cs)
             SnowSeasonTests();   // TB-R125: the season rules (the thaw, the morning check, the open season, the guns by day) (SnowSeasons.cs)
+            JuneToMayTests();   // TB-JM: a ski area open from June to May (JuneToMay.cs)
             BaseApronTests();   // TB-BA: the base apron (BaseApron.cs)
             StationGroundTests();   // TB-SG: the groomed ground at lift stations (StationGround.cs)
             NaturalBarTests();   // TB-NB: the natural open bar, 20 in without snow guns (NaturalBar.cs)

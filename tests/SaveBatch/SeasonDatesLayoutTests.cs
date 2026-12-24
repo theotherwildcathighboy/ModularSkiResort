@@ -40,8 +40,10 @@ namespace SaveBatch
                     SkiSeasonDates off = back.Automatic(), on = off.Own(9, 5);
                     check(!off.IsOwn && off.m_Flags == 0x40000000 && off.m_Spare == spare && on.IsOwn && on.m_OpenMonth == 9 && on.m_CloseMonth == 5 &&
                           on.m_Flags == (0x40000000 | 1) && on.m_Spare == spare, "SL-SD2", "Own or Automatic loses a later build's bits or spare");
+                    check(!off.IsEmpty && !on.IsEmpty, "SL-SD2", "the way back to automatic removes a value that a later build uses");
                 }
             check(!default(SkiSeasonDates).IsOwn, "SL-SD2", "an empty value reads as own months");
+            check(new SkiSeasonDates(5, 4).Automatic().IsEmpty && !new SkiSeasonDates(5, 4).IsEmpty, "SL-SD2", "the way back to automatic keeps the value");   // SPARE-OK: test
             object[] alias = typeof(SkiSeasonDates).GetCustomAttributes(typeof(FormerlySerializedAsAttribute), false);
             check(alias.Length == 1 && ((FormerlySerializedAsAttribute)alias[0]).oldName == "SkiResortMod.Systems.SkiSeasonDates, SkiResortMod", "SL-SD2",
                 "the self-alias is missing or not the stripped saved AQN");

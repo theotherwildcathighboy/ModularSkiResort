@@ -1,5 +1,5 @@
 /*
- * src/hub/RunsView.tsx - the Runs view: one context area, the season fold, the piste-map toggle and the run list of the shown ski area.
+ * src/hub/RunsView.tsx - the Runs view: one context area, the season line, the piste-map toggle and the run list of the shown ski area.
  * One list, no pager (this view and Lifts are the two that may scroll).
  * The piste-map check box shows C#'s value (pisteMap$), never a guess: a click sends setPisteMap(!value), and C# pushes the answer.
  * RunLine sends hoverRun on enter (dedup); leaving the list and unmounting send Null once (HubPanel covers the area switch and unmount).
@@ -125,7 +125,7 @@ export function RunsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): J
           <Divider />
         </>
       )}
-      {seasonLive && <SeasonDates key={entityId(selected)} sign={selected} live={seasonLive} t={t} />}
+      {gating && seasonLive && <SeasonDates key={entityId(selected)} sign={selected} live={seasonLive} t={t} />}
       {/* The ground colors toggle is a control of the list, right aligned above it, not a column header. the key to the toggle
           columns at its left (only with rows to read) */}
       <div className={styles.pisteRow}>{rows.length > 0 ? <ToggleLegend t={t} /> : null}{toggle}</div>

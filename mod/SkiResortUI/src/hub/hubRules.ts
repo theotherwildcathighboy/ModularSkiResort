@@ -3381,28 +3381,37 @@ export function statusSnowShown(row: ResortRow | null, live: ResortLive | null):
   return live.snowDepthCm >= 0 || live.snowPct >= 0;
 }
 
-/** The area's season months as the player sets them (C# ResortLive.seasonOpen / seasonClose / seasonOwn). */
-export interface SeasonMonths { own: boolean; open: number; close: number }
+/** A season's opening and last month (0..11, -1 = the climate has none): those in force (C# ResortLive.seasonOpen / seasonClose) or the
+ *  map's own (seasonMapOpen / seasonMapClose). */
+export interface SeasonMonths { open: number; close: number }
 
-/** What the season fold's header says: "none" (a climate without a ski season), "year" (the last month is the one before the opening
- *  month), else "months". */
-export function seasonDates(s: SeasonMonths): "none" | "year" | "months" {
-  if (!(s.open >= 0) || !(s.close >= 0)) return "none";
-  return (s.close + 1) % 12 === s.open % 12 ? "year" : "months";
-}
+const seasonNone = (s: SeasonMonths): boolean => !(s.open >= 0) || !(s.close >= 0);
 
-/** The next months after a click: "own" turns the own months on or off, "open" and "close" move that month by one. They start from the
- *  dates in force; a climate without a season starts from November to April. */
-export function seasonStep(s: SeasonMonths, part: "own" | "open" | "close", by: number): SeasonMonths {
-  const none = seasonDates(s) === "none", open = none ? 10 : s.open, close = none ? 3 : s.close;
-  if (part === "own") return { own: !s.own, open, close };
+/** The next months after a click on an arrow: that month moves by one. A climate without a season gets November to April first. */
+export function seasonStep(s: SeasonMonths, part: "open" | "close", by: number): SeasonMonths {
+  if (seasonNone(s)) return { open: 10, close: 3 };
   const step = (m: number): number => (((m + by) % 12) + 12) % 12;
-  return { own: true, open: part === "open" ? step(open) : open, close: part === "close" ? step(close) : close };
+  return { open: part === "open" ? step(s.open) : s.open, close: part === "close" ? step(s.close) : s.close };
 }
 
-/** The trigger's one int (C# RequestKind.SetAreaSeason): opening month | last month << 4, -1 = the climate sets the dates. */
+/** The trigger's one int (C# RequestKind.SetAreaSeason): opening month | last month << 4. The map's own two months give the automatic
+ *  dates back (C# SkiSeasonSystem.Edit). */
 export function seasonArg(s: SeasonMonths): number {
-  return s.own ? s.open | (s.close << 4) : -1;
+  return s.open | (s.close << 4);
+}
+
+/** What the pickers' tooltips say. "last", what the last month does: "map" (the map's months: an open trail stays open on its snow),
+ *  "own" (the trails close after it), "year" (the season never ends). "map": the map's own months while the area has others, "none" =
+ *  the climate has none, "" = they are the area's. */
+export function seasonTips(now: SeasonMonths, map: SeasonMonths): { last: "map" | "own" | "year"; map: "" | "months" | "none" } {
+  const same = seasonNone(now) || (now.open === map.open && now.close === map.close);
+  const year = !seasonNone(now) && (now.close + 1) % 12 === now.open;
+  return { last: year ? "year" : same ? "map" : "own", map: same ? "" : seasonNone(map) ? "none" : "months" };
+}
+
+/** The area is closed by its own months, whatever the weather: no season text about the air fits. */
+export function seasonOwnOver(l: ResortLive | null | undefined): boolean {
+  return !!l && l.seasonOwn === true && l.openSeason === false && l.seasonHint === SEASON_HINT.ClosedForSummer;
 }
 
 /** The calendar month (0..11) the area's ski season opens in (C# ResortLive.seasonOpen). Without that number: the climate winter's

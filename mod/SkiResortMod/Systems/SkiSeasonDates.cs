@@ -54,6 +54,9 @@ namespace SkiResortMod.Systems
             return v;
         }
 
+        /// <summary>Nothing in it that this or a later build reads: the sign needs no such value.</summary>
+        public bool IsEmpty => m_Flags == 0 && m_Spare == 0;
+
         /// <summary>This value back on the automatic dates; everything else as read.</summary>
         public SkiSeasonDates Automatic()
         {

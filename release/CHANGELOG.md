@@ -45,8 +45,9 @@ Notes...
 **Ski season:**
 - On a cold mountain the ski season is now longer. A month beside the normal season counts too when its average air at the height of your trails is 5 °C (9 °F) or more below freezing. On an arctic map, trails can open in September or October.
 - On all other mountains the season keeps its dates, for example November to May with a December winter.
-- Each ski area can have its own opening month and last month. The Trails view of the hub has a new row "Ski season" for them, and it always shows the months in force.
-- With your own months, the trails close at the end of the last month, even with snow left. A trail still opens only with enough snow.
+- The Trails view of the hub has a new line "Ski season" with the opening month and the last month of the ski area. You can change both. Until then they are the map's own months.
+- With other months than the map's, the trails close at the end of the last month, even with snow left. A trail still opens only with enough snow.
+- A season of all year, for example June to May, never closes the ski area. Its trails open and close with the snow.
 - When a ski area opens earlier, its snow guns can start one month before the opening month.
 
 **Trail map:**

@@ -16,7 +16,8 @@ snow, and without the note the player could not tell that they still work.
 
 ## The season fold
 
-`SeasonDates` stands above the list for every ski area with a sign. Its header shows the months in force, also while the climate sets them.
+`SeasonDates` is one line above the list for every ski area with a sign: the opening month and the last month between arrows. It shows the months in
+force, also while the climate sets them. It is not drawn while snow gating is off, because the months do nothing then.
 The list below is what the months open and close, so the control is here and not in Finances. It is keyed by the sign, so clicked months that
 C# has not answered yet never show on another area.
 

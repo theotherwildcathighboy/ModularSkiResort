@@ -698,6 +698,8 @@ shape ResortLive.scoreVerticalM : number
 shape ResortLive.seasonClose : number
 shape ResortLive.seasonFirstMonth : number
 shape ResortLive.seasonHint : number
+shape ResortLive.seasonMapClose : number
+shape ResortLive.seasonMapOpen : number
 shape ResortLive.seasonMonth : number
 shape ResortLive.seasonOpen : number
 shape ResortLive.seasonOwn : boolean

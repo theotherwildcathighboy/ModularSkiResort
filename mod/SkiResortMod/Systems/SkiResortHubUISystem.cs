@@ -573,7 +573,7 @@ namespace SkiResortMod.Systems
             SetTicketPrice,                  // the default ticket price (Int = price; the bridge sends it, the Money view's slider sends setAreaTicket)
             SetPassPrice,                    // the Money view's season pass slider (Int = the price in money)
             SetAreaPrice,                    // one area's prices (Entity = sign, Bool unused, Int = value, Text = the edit kind)
-            SetAreaSeason,                   // one area's season months (Entity = sign, Int = opening month | last month << 4, -1 = automatic)
+            SetAreaSeason,                   // one area's season months (Entity = sign, Int = opening month | last month << 4)
             RidersOpen, SelectRider, FollowSkier, SetLiftClosed,   // the lift riders (SkiResortHubUISystem.Riders.cs)
             ConvertCard, ConvertRun, ConvertKeep, ConvertUndo,   // the old-run conversion card (SkiResortHubUISystem.Convert.cs)
             SetTrailFeature, DeleteTrail, EditTrail,   // the trail rows (SkiResortHubUISystem.Trails.cs; Int = the flag, Bool = on)
@@ -1742,7 +1742,8 @@ namespace SkiResortMod.Systems
         private void ApplyAreaSeason(in Request r)
         {
             LastTriggerText = $"season months {SkiLog.Ent(r.Entity)} {r.Int}";
-            m_Seasons.Edit(r.Entity, r.Int >= 0, r.Int & 15, (r.Int >> 4) & 15, "hub" + SourceSuffix(r.Source));
+            if (r.Int >= 0)
+                m_Seasons.Edit(r.Entity, r.Int & 15, r.Int >> 4, "hub" + SourceSuffix(r.Source));
             m_Stats.RequestRebuild("hub season months");
             m_OpsTicks = 0;
         }
@@ -4312,13 +4313,17 @@ namespace SkiResortMod.Systems
                 writer.Write(r.UnlitCloseMin);
                 writer.PropertyName("openSeason");
                 writer.Write(r.OpenSeason);
-                // The season's dates in force (months 0..11, -1 = never open), and whether they are the player's own. Every path writes all three.
+                // The season's dates in force (months 0..11, -1 = never open), whether they are the player's own, and the map's. Every path writes all five.
                 writer.PropertyName("seasonOpen");
                 writer.Write(r.SeasonOpen);
                 writer.PropertyName("seasonClose");
                 writer.Write(r.SeasonClose);
                 writer.PropertyName("seasonOwn");
                 writer.Write(r.SeasonOwn);
+                writer.PropertyName("seasonMapOpen");
+                writer.Write(r.SeasonMapOpen);
+                writer.PropertyName("seasonMapClose");
+                writer.Write(r.SeasonMapClose);
                 // The worth of a day, the pass limit and the passes in force. Every path writes all three.
                 writer.PropertyName("dayWorthPct");
                 writer.Write(r.DayWorthPct);

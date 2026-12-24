@@ -21,7 +21,7 @@ import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
 import {
   isCatTrackRow, BAND_SLOTS, LIFTS_OPEN_MIN, areaLifts, bandRowsShown, liftReasons, liftsIdleNow, liftsLimited, nightLiftIds, closedSeasonLine, convertWaiting, bandRowsOf, bandSlots, groupClick, groupCount, closedRuns, factorRowsOf, foldBandRows, gainShown, liftNameList, liveOf, noLiftRuns,
-  problemClick, problemIcon, problemVariant, RULE_DIST_M, SLOPESIDE_M, seasonOpenMonth, statusCondition, statusHint, statusSnowShown, statusVariant,
+  problemClick, problemIcon, problemVariant, RULE_DIST_M, SLOPESIDE_M, seasonOpenMonth, seasonOwnOver, statusCondition, statusHint, statusSnowShown, statusVariant,
   statusWord, todayAvailable, todaySummer, trailsNightClosed,
 } from "./hubRules";
 import type { BandRow, ProblemClick, ProblemVariant, TodayLifts } from "./hubRules";
@@ -94,7 +94,7 @@ function StatusMark({ row, live, liftsOff }: { row: ResortRow | null; live: Reso
 
 function statusTip(row: ResortRow | null, live: ResortLive | null, city: CityStats, t: Translate, inches: boolean): JSX.Element | undefined {
   if (!row || row.kind === 1 || !live || live.runsOpen < 0 || (row.runs | 0) <= 0) return undefined;
-  const seasonTip = SEASON_TIP_TEXT[live.seasonHint] ?? null;
+  const seasonTip = seasonOwnOver(live) ? HUB_LOC.seasonOwnOver : SEASON_TIP_TEXT[live.seasonHint] ?? null;
   // The hint word one layer down when the slot shows the snow. The snow pair here when the slot shows a word instead
   const hint = statusHint(row, live);
   const seasonWord = statusCondition(row, live) !== "warn" && hint !== "season" && !todaySummer(live) && seasonTip ? SEASON_HINT_TEXT[live.seasonHint] ?? null : null;

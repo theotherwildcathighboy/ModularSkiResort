@@ -38,9 +38,9 @@ After a load the first plan waits until every trail has its rating, one game hou
 - Save of 1.0.0 to 1.1.2: no component. The first simulation poll stores the season's key of that moment. The buildings are needed when
   the key is higher.
 - The stored value is one number for the city: the latest key of all ski areas and of the climate (`SeasonWindowRules.Key`). Each area
-  needs the buildings from the day its own season with a higher key opens (`InForceFor`, `OperationsRules.InForceFor`). The other areas
-  keep their free season meanwhile. A player who moves the months later cannot stretch it: one year after the climate's own next season
-  opens, every area needs them.
+  needs the buildings from the day its own season with a higher key opens (`InForceFor`, `OperationsRules.InForceFor`). The latest day is
+  the one on which the climate's next season opens. The other areas keep their free season meanwhile. After the climate's opening no change of
+  the months gives the free season back. The hub's notice names the month (`SeasonWindowRules.FreeUntilMonth`).
 - During the grace no plan is made, unless the hub or the colors ask.
 
 The city entity has no PrefabRef. `LeftoverRecords.Query` (LeftoverClearSystem.cs) destroys entities with a saved type of ours and no

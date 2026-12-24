@@ -1277,14 +1277,14 @@ for (const [h, fs] of LARGEST_SIZES) {
     [`23-legend-${ft}`, h, { scenario: "Avalanche legend", hub: 0, whole: 1, fs }], [`24-map-${ft}`, h, at({ scenario: "Trail map open, Ash Flat (runs, lifts, problems)", view: 1, whole: 1 })]);
 }
 const R330 = [];
-// The season fold above the trail list: the climate's dates, own months, a winter closed by them. `--list=r330`.
+// The season line above the trail list: the map's months, own months, all year, a winter closed by them, snow not needed. `--list=r330`.
 for (const fs of [1, 1.5]) {
   const ft = fs > 1 ? "-largest" : "";
   R330.push(
-    [`r330-01-closed${ft}`, 1080, { scenario: ASH, view: 1, fs }],
-    [`r330-02-climate${ft}`, 1080, { scenario: ASH, view: 1, foldText: "Ski season", hover: "Own season months", fs }],
-    [`r330-03-own${ft}`, 1080, { scenario: `${ASH}, own season months`, view: 1, foldText: "Ski season", hover: "Last month", fs }],
-    [`r330-04-own-over${ft}`, 1080, { scenario: `${ASH}, own season over`, view: 1, foldText: "Ski season", fs }],
+    [`r330-01-map${ft}`, 1080, { scenario: ASH, view: 1, hover: "May", fs }],
+    [`r330-02-own${ft}`, 1080, { scenario: `${ASH}, own season months`, view: 1, hover: "March", fs }],
+    [`r330-03-year${ft}`, 1080, { scenario: `${ASH}, season all year`, view: 1, hover: "May", fs }],
+    [`r330-04-own-over${ft}`, 1080, { scenario: `${ASH}, own season over`, view: 1, hover: "Closed for the season", fs }],
   );
 }
 const R277 = [];

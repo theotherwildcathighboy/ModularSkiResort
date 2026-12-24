@@ -810,6 +810,7 @@ namespace SkiResortMod.Systems
         }
         private int m_GunSeasonLogged = -1;          // the last season state logged (-1 none this load)
         private uint m_PackLastFrame;                // the frame of the last refresh that stepped the cat track packs
+        private double m_PackLastHour;               // its hour of the day (the morning check that ends the player's own season)
         private bool m_PackFrameValid;
         private double m_MadeLoggedTotalM3;          // the Snow [made] line is written only when the total moved
 
@@ -1219,7 +1220,7 @@ namespace SkiResortMod.Systems
                 {
                     Kind = kind,
                     Source = RunSnowSource.Estimated,
-                    State = RunSnowRules.SeasonGate(previous, RunSnowRules.NextState(previous, share), m_Seasons.IsOpen(sign), m_Seasons.IsOver(sign)),
+                    State = RunSnowRules.SeasonGate(previous, RunSnowRules.NextState(previous, share), m_Seasons.IsOpen(sign)),
                     Share = share,
                     OpenShare = share,
                     WorstBand = float.NaN,
@@ -2408,7 +2409,10 @@ namespace SkiResortMod.Systems
             // game hours since the last refresh (capped), for the cat tracks' pack step. 0 on the first refresh of a load: the step then
             // decides the gun state from the saved depth and melts and builds nothing.
             float packDtHours = m_PackFrameValid ? RunSnowRules.FramesToHours(frame - m_PackLastFrame) : 0f;
+            double hour = SkiDayRules.HourOf(m_TimeSystem.normalizedTime);
+            bool morning = m_PackFrameValid && TrailSnowRules.PassedMorningCheck(m_PackLastHour, hour, (frame - m_PackLastFrame) / RunSnowRules.FramesPerGameHour);
             m_PackLastFrame = frame;
+            m_PackLastHour = hour;
             m_PackFrameValid = true;
             double naturalDepthW = 0.0, naturalFootprintW = 0.0;
             for (int i = 0; i < m_RunSnowInputs.Count; i++)
@@ -2510,7 +2514,7 @@ namespace SkiResortMod.Systems
                 next.Gap = RunSnowRules.Gap(share, openShare, worstIsBottom);
                 // the area's season gate and the one truth (RunSnowRules.SeasonGate / OpenFactor): the factor is 0 unless the state is Open
                 Entity sign = m_Seasons.AreaOf(input.Run);
-                next.State = RunSnowRules.SeasonGate(prevState, RunSnowRules.NextState(prevState, openShare), m_Seasons.IsOpen(sign), m_Seasons.IsOver(sign));
+                next.State = RunSnowRules.SeasonGate(prevState, RunSnowRules.NextState(prevState, openShare), m_Seasons.IsOpen(sign), morning && m_Seasons.IsOver(sign));
                 if (isTrack)
                     QueueTrackSave(input.Run, next.State);
                 float m = RunSnowRules.OpenFactor(next.State, openShare);

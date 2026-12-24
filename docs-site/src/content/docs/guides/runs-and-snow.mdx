@@ -237,7 +237,7 @@ Snow is measured per trail from the game's snow simulation, as settled snow. Fre
 - **Top to bottom:** the trail's height is split into stretches from top to bottom. A trail opens only when half of every stretch has at least **16 cm**. An open trail closes when a stretch falls under a quarter. The bottom is usually the warmest part. The trail's tooltip says where the snow is too thin. Cat tracks do not use it.
 - **Snow guns:** at night they work where the air is at most **3.3 °C** above freezing (option *Snowmaking margin*). By day they work only at or below freezing. Never in rain above freezing. They need a [pump house](#snowmaking). Higher margin: longer season, higher snowmaking bill.
 - **Gun depth:** the guns build a **2 m** base, then stop, and start again when the snow falls under **1.95 m**. They do not run where the snow is already that deep, natural snow included. The deep base keeps a trail open through a thaw.
-- **Gun season:** from **2 months before winter to 1 month after** (October 1 to April 1 for a December to February winter). A ski area that opens earlier has its guns from one month before its opening month. With [own season months](#ski-season) they stop with the last month. No guns, bill or plume outside it. Where the game's own season reads Winter the guns run, where it reads Summer they do not, except in a longer or own season.
+- **Gun season:** from **2 months before winter to 1 month after** (October 1 to April 1 for a December to February winter). A ski area that opens earlier has its guns from one month before its opening month. With [months that you set](#ski-season) they run from one month before the opening month to the last month. They pause from April to September, but not in a season that opened after the winter or in one of all year. No guns, bill or plume outside these times. Where the game's own season reads Winter the guns run. Where it reads Summer they do not, except in a longer season or in months that you set.
 - **Along the edges:** option *Guns and lights along trails* sets how many guns and light masts stand there. Look only. A trail with snowmaking or lights off has none and pays nothing for them. Snow already made stays until it melts. Each prop can be bulldozed and stays gone until the outline or a value changes.
 - **Cat tracks:** the same open and close depths as a trail, without the top-to-bottom rule. Its made snow is not drawn but counts. It builds and melts by the trail rule. So a cat track and a trail over the same height open and close together, at any game speed.
 - **Powder day:** fresh snow in the last 24 hours. More locals go skiing. See [Passes and Lessons](/guides/passes-and-lessons/).
@@ -254,15 +254,17 @@ Option **Trails need snow to open** off: every trail counts as open all year. Up
 
 ## Ski Season
 
-A closed trail opens only in the months of the ski season, and only with enough snow. Each ski area has its own dates. The row *Ski season* in the hub's Trails view shows them.
+A closed trail opens only in the months of the ski season, and only with enough snow. Each ski area has its own dates. The line *Ski season* in the hub's Trails view shows the opening month and the last month, and changes them.
 
 | | Months |
 |---|---|
-| **By the climate** (default) | From one month before the map's winter to three months after it: November to May for a December to February winter. A cold mountain adds months at both ends. |
-| **Own season months** | From the opening month to the last month, both included. They can run over the New Year or cover all year. |
+| **The map's months** (default) | From one month before the map's winter to three months after it: November to May for a December to February winter. A cold mountain adds months at both ends. |
+| **Your months** | From the opening month to the last month, both included. They can run over the New Year or cover all year. |
 
 - **Cold months:** a month next to the season joins it when it is cold enough at the area's trails. Its average air must be **5 °C** (9 °F) or more below freezing. A month the climate calls summer counts too. The height is the average of all trails of the area. Large trails count more. Cat tracks do not count. In the Lakeland climate, October joins from about 570 m above the climate's base height. In the Mountain Village climate it joins from about 1,570 m.
-- **End of the season:** by the climate, an open trail stays open while its snow holds. With own months, every trail closes at the first morning check after the last month, whatever snow is left.
+- **Your months:** the first change saves both months for that ski area. They then stay when you build trails higher or lower. The tooltip names the map's months. Set those two again, and the season follows the map as before.
+- **End of the season:** with the map's months, an open trail stays open while its snow holds. With your months, every trail closes at the first morning check after the last month, whatever snow is left.
+- **All year:** for example June to May. The season has no last day, so only the snow opens and closes the trails. On a map with a warm summer the lodges and the Ski School go to half staff on June 1, as with the map's months. The first snow ends that. An area with an open trail in June keeps its staff and its lodges through a snowless July. The grooming sheds, the pump houses and the patrol buildings do not close for the summer and cost their full upkeep.
 - **Off-season:** once the season is over and no trail is open, the buildings close. See [Off-season closing](/guides/lodges-school-patrol/).
 - **Season passes:** their sale months do not move with the season. They are in the Finances view.
 

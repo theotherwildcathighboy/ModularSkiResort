@@ -5474,14 +5474,23 @@ $tabH: calc(24rem * var(--fontScale));
   min-width: 0rem;
 }
 
-// The season fold's month between its two arrows, and its toggle row (the toggle's own inset replaces the row's).
+// The season line above the trail list: two months, each between its two arrows.
+.seasonPicker {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  flex-shrink: 0;
+}
+
 .seasonMonth {
   margin-left: 4rem;
   margin-right: 3rem;
 }
 
-.seasonOwnRow {
-  padding-left: 18rem;
+.seasonDash {
+  flex-shrink: 0;
+  margin-left: 5rem;
+  margin-right: 4rem;
 }
 
 .orderMoves {

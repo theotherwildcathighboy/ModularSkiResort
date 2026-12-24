@@ -145,7 +145,7 @@
     outOfHours: false,
     // Contract 114: the sunset rule (a December day at 47 degrees north)
     dark: false, unlitOpenMin: 540, unlitCloseMin: 972,
-    openSeason: true, seasonOpen: 10, seasonClose: 4, seasonOwn: false,
+    openSeason: true, seasonOpen: 10, seasonClose: 4, seasonOwn: false, seasonMapOpen: 10, seasonMapClose: 4,
     // a small hill (attraction 44): a day is worth 1, its passes in force and their limit
     dayWorthPct: 100, passLimit: 430, passesInForce: 420, passLimitBy: 1, passTicket: 65, skiDaysRoom: 480,
     budgets: [144, 72, 63, 117, 108, 99, 90, 207, 26, 7, 8, 8, 7, 7, 8, 29],
@@ -746,9 +746,11 @@
   window.SkiScenarios["Ash Flat (runs, lifts, problems), a quiet summer, lodges open"] = Object.assign({}, window.SkiScenarios["Ash Flat, closed for the summer"], {
     resortLive: [Object.assign({}, window.SkiScenarios["Ash Flat, closed for the summer"].resortLive[0],
       { lodgesActive: 2, lodgesOffSeason: 0, lodgeSeason: 4, lodgePart: 6, attraction: 18, attractionFull: 22 }), live2] });
-  // The area's own season months: December to March, and a January closed because they ended in December.
+  // The area's own season months: December to March, all year from June, and a January closed because they ended in December.
   window.SkiScenarios["Ash Flat (runs, lifts, problems), own season months"] = Object.assign({}, window.SkiScenarios["Ash Flat (runs, lifts, problems)"], {
     resortLive: [Object.assign({}, live, { seasonOwn: true, seasonOpen: 11, seasonClose: 2 }), live2] });
+  window.SkiScenarios["Ash Flat (runs, lifts, problems), season all year"] = Object.assign({}, window.SkiScenarios["Ash Flat (runs, lifts, problems)"], {
+    resortLive: [Object.assign({}, live, { seasonOwn: true, seasonOpen: 5, seasonClose: 4 }), live2] });
   window.SkiScenarios["Ash Flat (runs, lifts, problems), own season over"] = Object.assign({}, window.SkiScenarios["Ash Flat, closed for the summer"], {
     city: Object.assign({}, city, { month: 0 }),
     resortLive: [Object.assign({}, window.SkiScenarios["Ash Flat, closed for the summer"].resortLive[0],

@@ -17,6 +17,7 @@ namespace SkiResortMod.Systems
         private struct BowlSnow
         {
             public uint Frame;
+            public double Hour;            // the hour of the day of that frame (the morning check)
             public int Version;
             public float Share, DepthM;
             public RunSnowState State;
@@ -74,9 +75,11 @@ namespace SkiResortMod.Systems
             share = CoverageRules.SnowShare(samples, m_BowlDepths, bar, out depthM);
             RunSnowState prevBowl = had ? b.State : RunSnowState.Unknown;
             Entity sign = m_Seasons.AreaOf(run);
+            double hour = SkiDayRules.HourOf(m_TimeSystem.normalizedTime);
+            bool morning = had && TrailSnowRules.PassedMorningCheck(b.Hour, hour, (frame - b.Frame) / RunSnowRules.FramesPerGameHour);
             // out of the open season a bowl does not open (one truth with the trails, RunSnowRules.SeasonGate)
             state = float.IsNaN(share) ? RunSnowState.Unknown
-                : RunSnowRules.SeasonGate(prevBowl, RunSnowRules.NextState(prevBowl, share), m_Seasons.IsOpen(sign), m_Seasons.IsOver(sign));
+                : RunSnowRules.SeasonGate(prevBowl, RunSnowRules.NextState(prevBowl, share), m_Seasons.IsOpen(sign), morning && m_Seasons.IsOver(sign));
             AreaClosedState route = had ? b.Route : default;
             if (state != RunSnowState.Unknown)
             {
@@ -84,7 +87,7 @@ namespace SkiResortMod.Systems
                 if (LiftClosedRule.Step(ref route, state == RunSnowState.Open, frame) != was)
                     BowlRouteVersion++;
             }
-            m_BowlSnow[run] = new BowlSnow { Route = route, Frame = frame, Version = m_Trails.Version, Share = share, DepthM = depthM, State = state, Raw = raw, Settled = settled };
+            m_BowlSnow[run] = new BowlSnow { Route = route, Frame = frame, Hour = hour, Version = m_Trails.Version, Share = share, DepthM = depthM, State = state, Raw = raw, Settled = settled };
             return !float.IsNaN(share);
         }
 

@@ -1,7 +1,7 @@
 // The season dates of a ski area (SeasonWindowRules.cs). The oracle of "today" is SnowGunPlumeRules, the dates every older save has.
 // SW-1 a normal map keeps its dates, keys and gun months. SW-2 a cold mountain opens longer, loses no day and keeps the old key inside the
-// old window. SW-3 own months: every pair. SW-4 an own season ends at a morning check. SW-5 its key steps once a year, on the opening day.
-// SW-6 the guns: from the month before the opening, never later than before, never after an own season. SW-7 the snow report's first month.
+// old window. SW-3 own months: every pair. SW-4 an own season is over outside its months. SW-5 its key steps once a year, on the opening day.
+// SW-6 the guns, every pair and hour: from the month before the opening to the last month. SW-7 the snow report's first month.
 // SW-8 the climate's named summer. SW-9 the trail heights from which the vanilla curves add a month.
 
 using System;
@@ -60,8 +60,6 @@ namespace ResortBatch
         }
 
         private static double Frac(double v) => v - Math.Floor(v);
-        /// <summary>A month counted from the end of the old open season (June = 0 on a December winter).</summary>
-        private static int SkiMonth(SeasonClimate c, int month) => (month - (int)Math.Round(c.WinterEnd * 12f) - 3 + 24) % 12;
         private static bool WasOpen(SeasonClimate c, float d) => SnowGunPlumeRules.InOpenSeason(NameAt(c, d), d, c.WinterStart, c.WinterEnd);
         private static bool HadGuns(SeasonClimate c, float d) => SnowGunPlumeRules.InGunSeason(NameAt(c, d), d, c.WinterStart, c.WinterEnd);
         private static SeasonWindow Auto(SeasonClimate c, float height) => SeasonWindowRules.Automatic(c, SeasonWindowRules.ColdMonths(c, height, 0f, Lapse));
@@ -142,9 +140,9 @@ namespace ResortBatch
                     {
                         bool want = (i / 24 - open + 12) % 12 < months;
                         same &= SeasonWindowRules.Open(w, Day(i), true) == want && SeasonWindowRules.Open(w, Day(i), false) == want;
-                        if (want || months == 12)
-                            same &= !SeasonWindowRules.Over(w, 2030, Day(i), double.NegativeInfinity, 12, 7.0);
+                        same &= SeasonWindowRules.Over(w, Day(i)) == !want;
                     }
+                    same &= SeasonWindowRules.SameMonths(w, open, close) && !SeasonWindowRules.SameMonths(w, (open + 1) % 12, close) && !SeasonWindowRules.SameMonths(w, open, (close + 1) % 12);
                     if (!same)
                         bad++;
                 }
@@ -156,14 +154,13 @@ namespace ResortBatch
         {
             SeasonClimate c = December(Normal);
             SeasonWindow w = SeasonWindowRules.OwnMonths(c, 10, 2);   // November to March: over on April 1
-            bool Over(float month, double changed) => SeasonWindowRules.Over(w, 2030, month / 12f, changed, 12, 7.0);
-            Check(!Over(2.99f, double.NegativeInfinity) && !Over(3.01f, double.NegativeInfinity) && !Over(3f + 6.8f / 24f, double.NegativeInfinity) &&
-                  Over(3f + 7.2f / 24f, double.NegativeInfinity) && Over(9.9f, double.NegativeInfinity) && !Over(10.01f, double.NegativeInfinity),
-                "SW-4", "the trails do not close at the first morning check after the last month");
-            double change = 2030 + (6.0 + 12.0 / 24.0) / 12.0;   // the player sets these months at noon in July
-            Check(!Over(6f + 13f / 24f, change) && !Over(7f + 6f / 24f, change) && Over(7f + 7.5f / 24f, change), "SW-4", "a change out of the months does not wait for the next check");
+            Check(!SeasonWindowRules.Over(w, 2.99f / 12f) && SeasonWindowRules.Over(w, 3.01f / 12f) && SeasonWindowRules.Over(w, 9.99f / 12f) && !SeasonWindowRules.Over(w, 10.01f / 12f),
+                "SW-4", "the season is not over from the first hour after the last month to the opening");
             SeasonWindow auto = Auto(c, 0f);
-            Check(!SeasonWindowRules.Over(auto, 2030, 0.6f, double.NegativeInfinity, 12, 7.0), "SW-4", "an automatic season closed open trails");
+            Check(!SeasonWindowRules.Over(auto, 0.6f), "SW-4", "an automatic season closed open trails");
+            // the way back to automatic: only the map's own two months, and a map without a season has none
+            Check(SeasonWindowRules.SameMonths(auto, 10, 4) && !SeasonWindowRules.SameMonths(auto, 5, 4) && SeasonWindowRules.SameMonths(Auto(December(Arctic), 600f), 8, 4) &&
+                  !SeasonWindowRules.SameMonths(new SeasonWindow(), 0, 0), "SW-4", "the player's months that equal the map's are not automatic");
         }
 
         private static void OwnKeys()
@@ -182,9 +179,9 @@ namespace ResortBatch
                                 wrong++;
                             steps += key - last;
                             last = key;
-                            // opened, and still in the old window
-                            if (SkiMonth(c, i / 24) >= SkiMonth(c, open) && SeasonWindowRules.InDates(w, d) && WasOpen(c, d) &&
-                                key != SnowGunPlumeRules.OpenSeasonKey(year, d, c.WinterStart))
+                            // counted from the old opening (November on a December winter): an opening in its first 4 months is that winter's, a later one the next one's
+                            int old = (int)Math.Round(c.WinterStart * 12f) - 1, from = (open - old + 12) % 12, now = (i / 24 - old + 12) % 12;
+                            if (key != SnowGunPlumeRules.OpenSeasonKey(year, d, c.WinterStart) + (now >= from ? 0 : -1) + (from >= 4 ? 1 : 0))
                                 wrong++;
                         }
                         Check(steps == 2 && wrong == 0, "SW-5", $"months {open + 1}..{close + 1}: {steps} key steps in two years, {wrong} wrong");
@@ -193,28 +190,28 @@ namespace ResortBatch
 
         private static void Guns()
         {
-            SeasonClimate c = December(Normal);
-            int late = 0, lead = 0, after = 0;
-            for (int open = 0; open < 12; open++)
-                for (int close = 0; close < 12; close++)
-                {
-                    SeasonWindow w = SeasonWindowRules.OwnMonths(c, open, close);
-                    int months = (close - open + 12) % 12 + 1;
-                    bool Runs(int month) => SeasonWindowRules.Guns(w, (month + 0.5f) / 12f, HadGuns(c, (month + 0.5f) / 12f));
-                    int first = SkiMonth(c, open), final = SkiMonth(c, close), ahead = (open + 11) % 12;
-                    if (!Runs(ahead) && months < 12)
-                        lead++;
-                    for (int m = 0; m < 12; m++)
+            foreach (SeasonClimate c in new[] { December(Normal), June(Normal) })
+                for (int open = 0; open < 12; open++)
+                    for (int close = 0; close < 12; close++)
                     {
-                        if (SkiMonth(c, m) < first && HadGuns(c, (m + 0.5f) / 12f) && !Runs(m))
-                            late++;
-                        if (final >= first && SkiMonth(c, m) > final && m != ahead && Runs(m))
-                            after++;
+                        SeasonWindow w = SeasonWindowRules.OwnMonths(c, open, close);
+                        int months = (close - open + 12) % 12 + 1, wrong = 0;
+                        for (int i = 0; i < Steps; i++)
+                        {
+                            int m = i / 24;
+                            bool inMonths = (m - open + 12) % 12 < months, ahead = (m + 1) % 12 == open;
+                            // April to September (December winter): only a season that opened in this year's March or later
+                            int march = (int)Math.Round(c.WinterEnd * 12f) % 12;
+                            bool summer = (open - march + 12) % 12 <= (m - march + 12) % 12;
+                            bool want = months == 12 || ahead || (inMonths && (HadGuns(c, Day(i)) || summer));
+                            if (SeasonWindowRules.Guns(w, Day(i), HadGuns(c, Day(i))) != want)
+                                wrong++;
+                        }
+                        Check(wrong == 0, "SW-6", $"months {open + 1}..{close + 1}: the guns are wrong in {wrong} hours");
                     }
-                }
-            Check(lead == 0, "SW-6", $"{lead} month pairs have no guns in the month before the opening");
-            Check(late == 0, "SW-6", $"{late} months before an opening lost their guns");
-            Check(after == 0, "SW-6", $"{after} seasons run their guns after their last month");
+            SeasonWindow mayToJanuary = SeasonWindowRules.OwnMonths(December(Normal), 4, 0);
+            Check(!SeasonWindowRules.Guns(mayToJanuary, 1.5f / 12f, true) && !SeasonWindowRules.Guns(mayToJanuary, 2.5f / 12f, true) && SeasonWindowRules.Guns(mayToJanuary, 3.5f / 12f, false),
+                "SW-6", "May to January runs its guns in February or March, or not in April");
             SeasonWindow sept = Auto(December(Arctic), 600f);
             Check(SeasonWindowRules.Guns(sept, 7.5f / 12f, false) && SeasonWindowRules.Guns(sept, 8.5f / 12f, false) && !SeasonWindowRules.Guns(sept, 6.5f / 12f, false) &&
                   !SeasonWindowRules.Guns(sept, 4.5f / 12f, false), "SW-6", "an automatic September opening: guns from August, not in July or May");

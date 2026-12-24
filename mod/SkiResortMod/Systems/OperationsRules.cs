@@ -19,10 +19,9 @@ namespace SkiResortMod.Systems
         public static bool InForce(int lastFreeKey, int seasonKey) => seasonKey > lastFreeKey;
 
         /// <summary>The buildings are needed in a ski area whose season has the key <paramref name="areaKey"/>: from the day its next season
-        /// opens. At the latest a year after the climate's own next season (<paramref name="climateKey"/>), so a player who moves the dates
-        /// later wins at most the months until then, never a second free season after that.</summary>
-        public static bool InForceFor(int lastFreeKey, int areaKey, int climateKey) =>
-            InForce(lastFreeKey, areaKey) || InForce(lastFreeKey, climateKey - 1);
+        /// opens, at the latest from the day the climate's own next season opens (<paramref name="climateKey"/>). From that day on no
+        /// change of the months gives a free season back. The hub names the month: SeasonWindowRules.FreeUntilMonth.</summary>
+        public static bool InForceFor(int lastFreeKey, int areaKey, int climateKey) => InForce(lastFreeKey, Math.Max(areaKey, climateKey));
 
         /// <summary>What a city stores when it has no value yet: a new one is never free, a loaded one is free in the season it is in.</summary>
         public static int FirstValue(bool newCity, int seasonKey) => newCity ? NeverFree : seasonKey;
