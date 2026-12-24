@@ -19,6 +19,12 @@ ones for the hub: `__hubB` (Buildings tab), `__track` (cat track), `__placeYaw` 
 - **Lift power.** Start the low-voltage line on the base station's `SkiLiftMarkerLV` node, then leave it sideways (perpendicular to
   the lift bearing). Along the bearing the line fails with "Clearance too low" (lift cable). Backward, it fails with "Overlapping
   items" (station). Then run it to a road. High-voltage lines are refused at the marker.
+- **From the hub's own buttons:** `engine.trigger('skiResort.launch', id)` with `sign`, `lodge`, `baseStation`, `topStation`, `lift`, `runGroomed`... (the item ids in
+  SkiCatalog.cs). For a building: `__place(prefab, x, z, { yaw, start: () => engine.trigger('skiResort.launch', id) })`. The line: `launch lift`, click base,
+  click top, Enter.
+- `__trail([[x, z], ...], { item, create })` draws a trail from the top down and creates it. Start more than 15 m from an existing trail's corner points:
+  a drag that begins on one of its handles changes that trail instead.
+- **Stations face each other:** base yaw = bearing of the line + 180, top yaw = bearing. The tooltip of the second one says so when it is wrong.
 - **Hub as checklist.** The hub problem rows (`__hub()`) name each missing piece: no power, no parking, unreached lodge.
 - **Steep station: use a ground cable.** At the Lakeland gondola base on a steep shore, every overhead direction was refused.
   `__lvFeed(marker, pts, match, "Low-voltage Ground Cable")` from the marker to the road powered it.
