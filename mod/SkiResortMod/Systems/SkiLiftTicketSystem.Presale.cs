@@ -54,6 +54,7 @@ namespace SkiResortMod.Systems
         private NativeList<Entity> m_AllTargetSigns;
         private NativeList<byte> m_AllSelling;   // aligned: 1 = the area sells passes this hour and has some left
         private NativeList<byte> m_AllSoldOut;   // aligned: 1 = the area has none left (m_SoldOutSigns)
+        private NativeList<byte> m_ArrivalSoldOut;   // aligned: the same at this ticket job (CopyArrivalTargets)
         private readonly System.Collections.Generic.HashSet<Entity> m_SoldOutSigns = new System.Collections.Generic.HashSet<Entity>();
         private long m_AllTargetsHour = long.MinValue;
         private double m_AllTargetsMs;
@@ -125,6 +126,7 @@ namespace SkiResortMod.Systems
             m_AllTargetSigns = new NativeList<Entity>(16, Allocator.Persistent);
             m_AllSelling = new NativeList<byte>(16, Allocator.Persistent);
             m_AllSoldOut = new NativeList<byte>(16, Allocator.Persistent);
+            m_ArrivalSoldOut = new NativeList<byte>(16, Allocator.Persistent);
             m_AllTargetScratch = new NativeList<float2>(8, Allocator.Persistent);
             m_SaleResult = new NativeArray<SaleResult>(1, Allocator.Persistent);
             JobChunkExtensions.EarlyJobInit<SaleJob>();
@@ -150,6 +152,7 @@ namespace SkiResortMod.Systems
             if (m_AllTargetSigns.IsCreated) m_AllTargetSigns.Dispose();
             if (m_AllSelling.IsCreated) m_AllSelling.Dispose();
             if (m_AllSoldOut.IsCreated) m_AllSoldOut.Dispose();
+            if (m_ArrivalSoldOut.IsCreated) m_ArrivalSoldOut.Dispose();
             if (m_AllTargetScratch.IsCreated) m_AllTargetScratch.Dispose();
             if (m_SaleResult.IsCreated) m_SaleResult.Dispose();
         }
@@ -303,6 +306,24 @@ namespace SkiResortMod.Systems
                 }
             }
             m_AllTargetsMs = SkiFrameCost.Ms(t0);
+        }
+
+        /// <summary>The first-arrival sale's lists: the target lodges of the hour, and per area whether it has a pass left NOW. The hour's own
+        /// answer is from before its runs: after a load, or in the hour an area sells out, it still reads as open. Returns the length. Main
+        /// thread, with no job in flight.</summary>
+        private int CopyArrivalTargets()
+        {
+            CopyAllTargets(SaleHourKey());
+            m_ArrivalSoldOut.Clear();
+            byte soldOut = 0;
+            for (int k = 0; k < m_AllTargetSigns.Length; k++)
+            {
+                Entity sign = m_AllTargetSigns[k];
+                if (k == 0 || sign != m_AllTargetSigns[k - 1])   // an area's lodges stand together in the list
+                    soldOut = (byte)(PassesLeftAt(sign, AreaPriceOf(sign)) <= 0 ? 1 : 0);
+                m_ArrivalSoldOut.Add(soldOut);
+            }
+            return m_ArrivalSoldOut.Length;
         }
 
         /// <summary>The game hour as one key: SkiDayRules.DayKey × 24 + the hour of the day.</summary>

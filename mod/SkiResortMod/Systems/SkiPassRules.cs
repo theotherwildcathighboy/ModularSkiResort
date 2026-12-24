@@ -127,6 +127,33 @@ namespace SkiResortMod.Systems
             public byte PassFlags(byte pool, float ownM) => SoldOutM < float.PositiveInfinity && SoldOutM <= ownM ? (byte)0 : pool;
         }
 
+        /// <summary>One household at its first arrival: its own area and the others, by the lodges nearest to its home. Without a home every area
+        /// is equally near, so a sold-out one keeps the pass good here only. Add every target lodge of every area once.</summary>
+        public struct ArrivalView
+        {
+            public OtherAreas Others;
+            public float OwnM;   // to the nearest lodge of the area the household is at
+            private float2 m_Home;
+            private bool m_HasHome;
+
+            public static ArrivalView From(bool hasHome, float2 home) =>
+                new ArrivalView { Others = OtherAreas.None, OwnM = hasHome ? float.PositiveInfinity : 0f, m_Home = home, m_HasHome = hasHome };
+
+            /// <summary>A lodge of the area <paramref name="sign"/>; <paramref name="here"/> = the area the household is at.</summary>
+            public void Add<T>(float2 lodge, T sign, T here, bool soldOut) where T : struct, System.IEquatable<T>
+            {
+                float to = m_HasHome ? SkiDayRules.DistanceXZ(m_Home, lodge) : 0f;
+                if (sign.Equals(here))
+                    OwnM = math.min(OwnM, to);
+                else
+                    Others.Add(to, false, soldOut);
+            }
+
+            public byte PassFlags(byte pool) => Others.PassFlags(pool, OwnM);
+
+            public bool NoStands() => Others.NoStands(OwnM);
+        }
+
         // ---- Sale window (residents' season pass) ----
         // The dates for the map's own season. The player's season months move them (SkiPassSeasonRules.SaleOf).
         // Season months (0 = the season's first month, SkiMoneyRules.SeasonFirstMonthOf: July for a December winter):

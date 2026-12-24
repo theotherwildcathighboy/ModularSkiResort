@@ -205,25 +205,37 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>A standing lodge that guests arrive at, seen by a skier yet or not: at a road, not a merged building (it holds skiers, it
-        /// takes no arrivals), not destroyed, and open or closed by the resort for a while. One the player switched off feeds no lift.</summary>
-        public static bool TakesArrivals(bool hasRoad, bool merged, bool destroyed, bool open, bool closedByResort) =>
-            hasRoad && !merged && !destroyed && (open || closedByResort);
+        /// takes no arrivals), not destroyed, near the slopes as for a ski day (SkiDayRules.IsSlopeside), and open or closed by the resort for
+        /// a while. One the player switched off feeds no lift.</summary>
+        public static bool TakesArrivals(bool hasRoad, bool merged, bool destroyed, bool slopeside, bool open, bool closedByResort) =>
+            hasRoad && !merged && !destroyed && slopeside && (open || closedByResort);
 
-        /// <summary>The lifts a lodge would feed with every lift open: for each lodge spot the nearest base within the walk and the bases
-        /// FeedsEntry adds. With what the lodges fed so far (<paramref name="fedSoFar"/>) it is the lodge side of the layout's Feed: a base
-        /// lift the snow closed feeds nobody today, but its place is right.</summary>
+        /// <summary>The standing lodges are read again: not read yet this load, a lodge joined or left (<paramref name="set"/>), or the
+        /// attraction worked everything out again (<paramref name="recompute"/>: a lodge moved, or lost its road while closed).</summary>
+        public static bool ReadLodgesAgain(bool read, int set, int readSet, int recompute, int readRecompute) =>
+            !read || set != readSet || recompute != readRecompute;
+
+        /// <summary>The lodge side of the layout's Feed: for each lodge spot the nearest base within the walk and the bases FeedsEntry adds. A
+        /// base lift the snow, the night or the season closed feeds nobody now, but its place is right. One out of service (<paramref name="outOfService"/>:
+        /// the player closed it, or it has no power) is passed over for the nearest, as the guests walk on to the next one. It stays fed itself.
+        /// With every lift in reach out of service the nearest counts.</summary>
         public static bool[] LodgeFedByLayout(IReadOnlyList<float2> lodges, IReadOnlyList<GraphLift> lifts, IReadOnlyList<bool> shuttle,
-                                              IReadOnlyList<bool> fedSoFar)
+                                              IReadOnlyList<bool> outOfService)
         {
             int nl = lifts?.Count ?? 0;
             var fed = new bool[nl];
-            for (int l = 0; l < nl; l++)
-                fed[l] = fedSoFar != null && l < fedSoFar.Count && fedSoFar[l];
             for (int k = 0; lodges != null && k < lodges.Count; k++)
             {
-                float nearest = float.MaxValue;
+                float nearest = float.MaxValue, nearestRuns = float.MaxValue;
                 for (int l = 0; l < nl; l++)
-                    nearest = math.min(nearest, math.distance(lodges[k], lifts[l].Base));
+                {
+                    float d = math.distance(lodges[k], lifts[l].Base);
+                    nearest = math.min(nearest, d);
+                    if (outOfService == null || l >= outOfService.Count || !outOfService[l])
+                        nearestRuns = math.min(nearestRuns, d);
+                }
+                if (nearestRuns <= SkiLiftDayRules.LiftReachM)
+                    nearest = nearestRuns;
                 if (nearest > SkiLiftDayRules.LiftReachM)
                     continue;
                 for (int l = 0; l < nl; l++)

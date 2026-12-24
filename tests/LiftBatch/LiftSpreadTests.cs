@@ -10,7 +10,7 @@
 // - LS-1 weights: LineFactor (1 empty, 0.5 at a wait as long as the ride, the floor), LiftFactor's products, OptionWeight (a chain the band
 //        does not fit weighs 0), EntryWeight (1 next door, 0.5 at 150 m, 0 past it), Pick (proportional, deterministic, -1 with no weight).
 // - LS-2 the graph: NearBases (the LiftBase exit's lift first, then the base area), LeadLift, Reachable unchanged by default.
-// - LS-3 feed: A by a lodge, B and C by skiing, D only from unfed lifts, E no way in. LS-3Q: a lodge no guest came to yet. LS-3S: a lift fed only through a branch (a Split).
+// - LS-3 feed: A by a lodge, B and C by skiing, D only from unfed lifts, E no way in. LS-3Q: a lodge no guest came to yet. LS-3O: a lift out of service. LS-3S: a lift fed only through a branch (a Split).
 // - LS-4 a day on main (lodge -> nearest lift, lap the nearest base): every ride on A.
 // - LS-5 a day with the hill rules (r62 at the tops and the run ends): riders reach B and C, D and E stay empty, skiers ride more than one
 //        lift and move between lifts; greens keep to green runs and never reach C (no green way there).
@@ -199,6 +199,7 @@ namespace LiftBatch
             Ls3LodgeText();
             Ls3Layout();
             Ls3Quiet();
+            Ls3OutOfService();
         }
 
         /// <summary>LS-3Q: a standing lodge feeds its lift before the first guest. D is the lift of a second ski area with its lodge 100 m away, C a
@@ -207,37 +208,64 @@ namespace LiftBatch
         {
             const string W = "spread/LS-3Q";
             Resort rs = Build();
-            var seen = new List<bool> { true, false, false, false, false };
             var ofA = new List<float2> { Lodge };
             var all = new List<float2> { Lodge, new float2(3000f, -100f) };
-            LiftFeed[] before = SkiLiftSpreadRules.Feed(rs.G, rs.Lg, SkiLiftSpreadRules.LodgeFedByLayout(ofA, rs.Lifts, null, seen));
-            LiftFeed[] after = SkiLiftSpreadRules.Feed(rs.G, rs.Lg, SkiLiftSpreadRules.LodgeFedByLayout(all, rs.Lifts, null, seen));
+            LiftFeed[] before = SkiLiftSpreadRules.Feed(rs.G, rs.Lg, SkiLiftSpreadRules.LodgeFedByLayout(ofA, rs.Lifts, null, null));
+            LiftFeed[] after = SkiLiftSpreadRules.Feed(rs.G, rs.Lg, SkiLiftSpreadRules.LodgeFedByLayout(all, rs.Lifts, null, null));
             s_Check(before[D] == LiftFeed.NoWayIn, W, $"without its lodge D has no way in ({before[D]})");
             s_Check(after[D] == LiftFeed.Lodge, W, $"two areas: the quiet lodge at D feeds it ({after[D]})");
             s_Check(after[E] == LiftFeed.NoWayIn, W, $"a lift with no lodge and no trail still reports ({after[E]})");
             for (int l = 0; l <= C; l++)
                 s_Check(after[l] == before[l], W, $"{Names[l]}: the first area reads as before ({after[l]})");
-            // no guest yet after a load: the same answer
-            LiftFeed[] loaded = SkiLiftSpreadRules.Feed(rs.G, rs.Lg, SkiLiftSpreadRules.LodgeFedByLayout(all, rs.Lifts, null, null));
-            for (int l = 0; l < NL; l++)
-                s_Check(loaded[l] == after[l], W, $"{Names[l]}: right after a load the same ({loaded[l]})");
             var noRuns = new List<GraphRun>();
             var noTops = new List<List<int>>();
             for (int l = 0; l < NL; l++)
                 noTops.Add(new List<int>());
             RunGraph g = SkiRunGraphRules.Build(noRuns, rs.Lifts);
             LiftGraph lg = SkiRunGraphRules.BuildLifts(rs.Lifts, noTops, g, noRuns);
-            LiftFeed[] one = SkiLiftSpreadRules.Feed(g, lg, SkiLiftSpreadRules.LodgeFedByLayout(ofA, rs.Lifts, null, seen));
-            LiftFeed[] two = SkiLiftSpreadRules.Feed(g, lg, SkiLiftSpreadRules.LodgeFedByLayout(new List<float2> { Lodge, new float2(760f, -300f) }, rs.Lifts, null, seen));
+            LiftFeed[] one = SkiLiftSpreadRules.Feed(g, lg, SkiLiftSpreadRules.LodgeFedByLayout(ofA, rs.Lifts, null, null));
+            LiftFeed[] two = SkiLiftSpreadRules.Feed(g, lg, SkiLiftSpreadRules.LodgeFedByLayout(new List<float2> { Lodge, new float2(760f, -300f) }, rs.Lifts, null, null));
             s_Check(one[C] == LiftFeed.NoWayIn && two[C] == LiftFeed.Lodge, W, $"second base: C {one[C]} without its lodge, {two[C]} with it");
 
-            s_Check(SkiLiftSpreadRules.TakesArrivals(true, false, false, true, false) && SkiLiftSpreadRules.TakesArrivals(true, false, false, false, true), W,
+            s_Check(SkiLiftSpreadRules.TakesArrivals(true, false, false, true, true, false) && SkiLiftSpreadRules.TakesArrivals(true, false, false, true, false, true), W,
                     "a lodge at a road counts, also while the resort keeps it closed");
-            s_Check(!SkiLiftSpreadRules.TakesArrivals(false, false, false, true, false) && !SkiLiftSpreadRules.TakesArrivals(true, true, false, true, false) &&
-                    !SkiLiftSpreadRules.TakesArrivals(true, false, true, true, false) && !SkiLiftSpreadRules.TakesArrivals(true, false, false, false, false), W,
-                    "no road, merged, destroyed or switched off by the player: no");
+            s_Check(!SkiLiftSpreadRules.TakesArrivals(false, false, false, true, true, false) && !SkiLiftSpreadRules.TakesArrivals(true, true, false, true, true, false) &&
+                    !SkiLiftSpreadRules.TakesArrivals(true, false, true, true, true, false) && !SkiLiftSpreadRules.TakesArrivals(true, false, false, false, true, false) &&
+                    !SkiLiftSpreadRules.TakesArrivals(true, false, false, true, false, false), W,
+                    "no road, merged, destroyed, too far from the slopes or switched off by the player: no");
+            s_Check(SkiLiftSpreadRules.ReadLodgesAgain(false, 1, 1, 5, 5) && SkiLiftSpreadRules.ReadLodgesAgain(true, 2, 1, 5, 5) &&
+                    SkiLiftSpreadRules.ReadLodgesAgain(true, 1, 1, 6, 5) && !SkiLiftSpreadRules.ReadLodgesAgain(true, 1, 1, 5, 5), W,
+                    "the lodges are read once a load, at a new set and after every recompute (a moved lodge, a road cut at a closed one)");
             string src = System.IO.File.ReadAllText(CatalogTests.RepoFile("mod/SkiResortMod/Systems/SkiCarrierSystem.Spread.cs"));
-            s_Check(src.Contains("m_LodgeSpots.AddRange(m_StandingLodges);") && src.Contains("if (!m_StandingRead)"), W, "the feed reads the standing lodges, and waits for them");
+            s_Check(src.Contains("LodgeFedByLayout(m_StandingLodges, m_GraphLifts, m_GraphLiftShuttle, m_LiftsOut)") && src.Contains("LayoutFeed();") &&
+                    src.Contains("if (!m_StandingRead)"), W, "the layout reads the lodges as they stand, never the ones seen this load, and waits for them");
+            s_Check(src.Contains("ReadLodgesAgain(m_StandingRead, set, m_StandingSetRev, recompute, m_StandingRecompute)") && src.Contains("!lodgesMoved && !liftsMoved"), W,
+                    "the feed follows the recomputes and the lifts out of service");
+        }
+
+        /// <summary>LS-3O: guests walk past a lift the player closed or one without power. The lodge has lift 0 at 60 m, lift 1 at 400 m, lift 2 at
+        /// 500 m and lift 3 out of reach.</summary>
+        private static void Ls3OutOfService()
+        {
+            const string W = "spread/LS-3O";
+            var lifts = new List<GraphLift>
+            {
+                L(60, 0, 1000, 0, 1000, 1400), L(400, 0, 1000, 400, 1000, 1400), L(-500, 0, 1000, -500, 1000, 1400), L(1700, 0, 1000, 1700, 1000, 1400),
+            };
+            var lodge = new List<float2> { float2.zero };
+            string Fed(IReadOnlyList<bool> stops)
+            {
+                bool[] fed = SkiLiftSpreadRules.LodgeFedByLayout(lodge, lifts, null, stops);
+                return string.Concat(Array.ConvertAll(fed, x => x ? "1" : "0"));
+            }
+            s_Check(Fed(null) == "1000" && Fed(new List<bool> { false, false, false, false }) == "1000", W, $"every lift in service: the nearest only ({Fed(null)})");
+            s_Check(Fed(new List<bool> { true, false, false, false }) == "1110", W, "the nearest is closed: the next one and the one 100 m farther are fed, the closed one keeps its place");
+            s_Check(Fed(new List<bool> { false, true, true, false }) == "1000", W, "a farther one is closed: nothing changes");
+            s_Check(Fed(new List<bool> { true, true, true, false }) == "1000", W, "all in reach are closed: the nearest counts, the one out of reach never");
+            s_Check(Fed(new List<bool> { true }) == "1110", W, "a short list: the rest is in service");
+            string riders = System.IO.File.ReadAllText(CatalogTests.RepoFile("mod/SkiResortMod/Systems/SkiRiderSystem.Day.cs"));
+            s_Check(riders.Contains("IsPlayerClosed(baseStation) || IsPlayerClosed(top) || (m_Charge != null && top != Entity.Null && m_Charge.IsNoPowerHeld(baseStation, top))"), W,
+                    "out of service: the player or the power, not the snow, the night or the season");
         }
 
         /// <summary>LS-3L: the hub's "no skiers reach it" is a fault of the layout, never of the snow. With every way to C closed today's feed
@@ -262,8 +290,8 @@ namespace LiftBatch
             s_Check(layout[B] == LiftFeed.Skiing && layout[C] == LiftFeed.Skiing, W, $"a snow closure reads as a layout fault: B {layout[B]}, C {layout[C]}");
             s_Check(layout[D] == LiftFeed.NoWayIn && layout[E] == LiftFeed.NoWayIn, W, $"a real island is quiet: D {layout[D]}, E {layout[E]}");
             var spots = new List<float2> { new float2(-60f, 0f) };
-            bool[] fed = SkiLiftSpreadRules.LodgeFedByLayout(spots, rs.Lifts, null, new List<bool> { false, false, false, true, false });
-            s_Check(fed[A] && fed[B] && !fed[C] && fed[D] && !fed[E], W, "the lodge's nearest base and the one 120 m farther, plus what it fed so far");
+            bool[] fed = SkiLiftSpreadRules.LodgeFedByLayout(spots, rs.Lifts, null, null);
+            s_Check(fed[A] && fed[B] && !fed[C] && !fed[D] && !fed[E], W, "the lodge's nearest base and the one 120 m farther");
             s_Check(!Array.Exists(SkiLiftSpreadRules.LodgeFedByLayout(new List<float2> { new float2(0f, -9000f) }, rs.Lifts, null, null), x => x), W,
                     "a lodge past the walk feeds nothing");
         }

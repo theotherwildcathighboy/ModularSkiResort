@@ -860,7 +860,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The plan spots of the lodges of every ski area that take arrivals (SkiLiftSpreadRules.TakesArrivals), from the
-        /// recompute's own position cache: no Transform read here. Clears <paramref name="into"/>. Main thread.</summary>
+        /// recompute's own positions, runs and stations: no Transform read here. Clears <paramref name="into"/>. Main thread.</summary>
         internal void CopyArrivalSpots(OffSeasonStaffSystem offSeason, List<float2> into)
         {
             into.Clear();
@@ -872,7 +872,7 @@ namespace SkiResortMod.Systems
                     bool open = i < slot.ActiveInfo.Count;
                     LodgeInfo info = open ? slot.ActiveInfo[i] : slot.InactiveInfo[i - slot.ActiveInfo.Count];
                     if (m_TopXz.TryGetValue(info.Lodge, out float2 xz) && EntityManager.Exists(info.Lodge) &&
-                        SkiLiftSpreadRules.TakesArrivals(info.HasRoad, info.Merged, EntityManager.HasComponent<Destroyed>(info.Lodge), open,
+                        SkiLiftSpreadRules.TakesArrivals(info.HasRoad, info.Merged, EntityManager.HasComponent<Destroyed>(info.Lodge), Slopeside(info.Lodge, s, slot), open,
                                                          !open && offSeason != null && offSeason.IsClosedByResort(info.Lodge)))
                         into.Add(xz);
                 }

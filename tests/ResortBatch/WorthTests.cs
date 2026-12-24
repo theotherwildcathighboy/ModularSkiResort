@@ -223,6 +223,29 @@ namespace ResortBatch
             check(noHome.PassFlags(Pool, 0f) == 0 && noHome.NoStands(0f), "TA-8 a household without a home: good here only while another area is full", "");
             check(!open.NoStands(6000f) && open.NoStands(1000f), "TA-8 a no at the farther area is not kept", "");
 
+            // The household at B (sign 2), 6 km from B's nearest lodge and 2 km from A's (sign 1). Areas stand in the list as they come.
+            SkiPassRules.ArrivalView At(int here, bool aFull, bool bFull, bool home = true, bool twoAreas = true)
+            {
+                SkiPassRules.ArrivalView v = SkiPassRules.ArrivalView.From(home, new float2(0f, 0f));
+                v.Add(new float2(9000f, 0f), 2, here, bFull);
+                v.Add(new float2(0f, 6000f), 2, here, bFull);
+                if (twoAreas)
+                {
+                    v.Add(new float2(-2000f, 0f), 1, here, aFull);
+                    v.Add(new float2(-3000f, 0f), 1, here, aFull);
+                }
+                return v;
+            }
+            SkiPassRules.ArrivalView atB = At(2, true, false), atA = At(1, true, false);
+            check(atB.OwnM == 6000f && atB.Others.NearestM == 2000f && atB.Others.SoldOutM == 2000f, "TA-8 at B: B is its own area, 6 km away, A the other one", "got " + S(atB.OwnM));
+            check(atA.OwnM == 2000f && atA.Others.NearestM == 6000f && float.IsPositiveInfinity(atA.Others.SoldOutM), "TA-8 at A the two change places", "got " + S(atA.OwnM));
+            check(atB.PassFlags(Pool) == 0 && !atB.NoStands() && atA.PassFlags(Pool) == Pool && atA.NoStands(), "TA-8 A is full: B's pass is good at B only, its no is not kept", "");
+            check(At(2, false, false).PassFlags(Pool) == Pool && At(1, false, true).PassFlags(Pool) == Pool, "TA-8 nobody full, or the farther area: a pool pass", "");
+            check(At(2, true, false, false).PassFlags(Pool) == 0 && At(2, false, false, false).PassFlags(Pool) == Pool && At(2, true, false, false).NoStands(), "TA-8 no home: every area is as near", "");
+            check(At(2, false, true, true, false).PassFlags(Pool) == Pool && At(2, false, true, false, false).PassFlags(Pool) == Pool && At(2, false, true, true, false).NoStands(),
+                  "TA-8 one area: always a pool pass and a kept no", "");
+            check(SkiPassRules.ArrivalView.From(true, new float2(0f, 0f)).PassFlags(Pool) == Pool, "TA-8 no lodge listed: a pool pass", "");
+
             // The standing A left, seen from B: asked again?
             bool Again(byte flags, byte pool, bool sameSign, bool onDefault, bool hasArea = true) =>
                 SkiPassPlanRules.AsksOnceMore(SkiMoneyRules.PassStandingOf(true, 2030, flags, 2030), flags, SkiPassPlanRules.PassValidAt(hasArea, pool, sameSign, onDefault));
@@ -235,7 +258,9 @@ namespace ResortBatch
             check(!Again(0, 0, false, true), "TA-8 a holder is not asked again", "");
             check(!SkiPassPlanRules.AsksOnceMore(SkiMoneyRules.PassStandingOf(true, 2029, No, 2030), No, false), "TA-8 last season's no is no answer: the plain first question", "");
             string job = File.ReadAllText(Path.Combine("mod", "SkiResortMod", "Systems", "SkiLiftTicketSystem.cs"));
-            check(job.Contains("pool = others.PassFlags(pool, ownM);") && job.Contains("if (again || others.NoStands(ownM))") &&
+            check(job.Contains("pool = view.PassFlags(pool);") && job.Contains("if (again || view.NoStands())") &&
+                  job.Contains("ViewOf(q.Household, qs.Sign)") && job.Contains("view.Add(AllTargets[k], AllTargetSigns[k], here, AllSoldOut[k] != 0);") &&
+                  job.Contains("AllSoldOut = m_ArrivalSoldOut.AsArray(),") &&
                   job.Contains("SkiPassPlanRules.AsksOnceMore(standing, flags, validHere)"), "TA-8 the ticket job asks the same rules", "");
         }
 

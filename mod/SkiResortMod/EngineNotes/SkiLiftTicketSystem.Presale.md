@@ -43,7 +43,8 @@ A yes stands wherever it was given. A no stands only at the nearest area (`NoSta
 With one area both rules are always true. Each bought pass writes SkiSeasonPassArea: the selling sign, and AreaFlagPool when the area is
 on the default plan. Exception: another area is sold out and as near or nearer. Then the flags are 0 and the pass is good only at the seller
 (`OtherAreas.PassFlags`). A pool pass would be good at the full area too, past its limit. The first-arrival sale (TicketJob) reads
-the same lists from the household's home. So `PassFlags` and `NoStands` hold there too. A household that said no to a pass which would not be
+the same lodges from the household's home (`SkiPassRules.ArrivalView`). It asks each area whether it is sold out at that moment, not at
+the start of the hour (`CopyArrivalTargets`). So `PassFlags` and `NoStands` hold there too. A household that said no to a pass which would not be
 good at the area it now skis at is asked once more there (`SkiPassPlanRules.AsksOnceMore`, `PassFlagAskedTwice`). Example: area A has
 its own dear plan, area B the default one. Two areas on the default plan sell the same pass, so one no counts for both. Demand is `SkiPassPlanRules.Demand(price, SeasonTicket, value left)`.
 

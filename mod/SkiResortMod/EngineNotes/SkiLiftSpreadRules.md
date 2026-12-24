@@ -48,5 +48,9 @@ An empty unfed lift is correct.
 
 The lodge side counts every standing lodge that takes arrivals (`TakesArrivals`), not only the ones a skier has reached. So the answer
 is right at once after a load, at a second base and in a second ski area. Before the attraction has its first result of a load, the
-feed is Unknown and no line is written. Lodges that a skier has reached stay in the list until the next load.
+feed is Unknown and no line is written. The list is copied again after every recompute (`ReadLodgesAgain`), so a lodge that is
+bulldozed, switched off or moved counts as it stands.
+
+Guests walk to the nearest lift that takes them. A lift the player closed or one without power is passed over (`IsOutOfService`), so the
+next one in reach is fed. Snow, night and season closures do not change the layout.
 The mod writes the line again only when the text changes. A different distance to the nearest lodge is not a change.
