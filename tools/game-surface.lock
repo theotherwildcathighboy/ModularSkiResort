@@ -876,6 +876,7 @@ type Game.Tools.OwnerDefinition struct e89ddbb05b m_Prefab:Entity m_Position:flo
 type Game.Tools.PlacementOverrides struct b25476e645 m_OverrideParentMesh:bool m_ParentMesh:int m_OverrideGroupIndex:bool m_GroupIndex:int m_OverrideProbability:bool m_Probability:int m_ColorVariationNumber:byte
 type Game.Tools.RouteToolSystem class 3ecf8ae05b
 type Game.Tools.SelectionToolSystem class 5e5d8a8443
+type Game.Tools.SelectionType enum 23cccb9372 None=0 ServiceDistrict=1 MapTiles=2
 type Game.Tools.Snap enum 538a239590 ExistingGeometry=1 CellLength=2 StraightDirection=4 NetSide=8 NetArea=16 OwnerSide=32 ObjectSide=64 NetMiddle=128 Shoreline=256 NearbyGeometry=512 GuideLines=1024 ZoneGrid=2048 NetNode=4096 ObjectSurface=8192 Upright=16384 LotGrid=32768 AutoParent=65536 PrefabType=131072 ContourLines=262144 Distance=524288 ShowDistricts=1048576 ShowOverlayDistricts=2097152 ShowZones=4194304 None=0 All=uint.MaxValue
 type Game.Tools.Temp struct 2a10e93f82 burst:r:SkiCarrierSystem,SkiGroomerSystem,SkiRunOutlineSystem m_Original:Entity m_CurvePosition:float m_Value:int m_Cost:int m_Flags:TempFlags
 type Game.Tools.TempFlags enum ba153b42f0 burst:r:SkiCarrierSystem,SkiGroomerSystem,SkiRunOutlineSystem Create=1 Delete=2 IsLast=4 Essential=8 Dragging=16 Select=32 Modify=64 Regenerate=128 Replace=256 Upgrade=512 Hidden=1024 Parent=2048 Combine=4096 RemoveCost=8192 Optional=16384 Cancel=32768 SubDetail=65536 Duplicate=131072

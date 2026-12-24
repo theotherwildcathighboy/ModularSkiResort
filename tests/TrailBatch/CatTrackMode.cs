@@ -67,7 +67,7 @@ namespace TrailBatch
             string grade = CtSrc("TrailStrokeToolSystem.Grade.cs"), pend = CtSrc("TrailStrokeToolSystem.Pending.cs");
             Check(grade.Contains("TrailShape built = CatTrackModeRules.BuiltShape(e) ?? m_Pending[i];") && !grade.Contains("TrailEditRules.FromLine("), W,
                   "Create builds the cached built shape");
-            Check(CtCount(pend, "m_Trails.MajorRoads(), m_Trails.Land(), PricedFn, out int fee)") == 2 && pend.Contains("preview != null ? preview : PricedPiece(i);"), W,
+            Check(CtCount(pend, "m_Trails.MajorRoads(), m_Trails.Land(), PricedFn, out int fee, m_LandVerdicts)") == 2 && pend.Contains("preview != null ? preview : PricedPiece(i);"), W,
                   "the dock block, the Create check and the readout total use the priced shapes");
             int cp = pend.IndexOf("internal string CreatePending(", StringComparison.Ordinal);
             Check(cp > 0 && pend.IndexOf("UpdateGrade();", cp, StringComparison.Ordinal) < pend.IndexOf("PricedFn, out int fee", cp, StringComparison.Ordinal) &&

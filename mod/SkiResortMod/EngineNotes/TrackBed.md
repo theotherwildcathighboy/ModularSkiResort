@@ -21,6 +21,7 @@ The grade holds the ground of lots, and the guards never let it reach towers, th
   raster applies only the limited along-track correction (EngineNotes/CatTrackGrade.md).
 - Water: the surface depth (`WaterUtils.SampleDepth`, WaterUtils.cs:80) above `WetDepthM` (0.1 m) on any texel the grade changes.
 - Land outside the city (`CityLand`): any changed texel there refuses, the banks included. The preview gets the same check on the worker.
+  Connect on an old cat track outside the city is refused by this too (EngineNotes/TrailSystem.TrackEarth.md).
 - Roads and other nets are not guarded. Their own `FlattenTerrain` overlay wins over the base map there.
 
 ## Solve inputs (`TryInput`)

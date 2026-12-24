@@ -272,7 +272,9 @@ namespace SkiResortMod.Systems
             Entity park = m_ParkOnStart;   // ActivatePark on a tool not yet running
             bool pick = m_ParkPickOnStart;   // BeginParkPick on a tool not yet running, the same reason
             m_ParkOnStart = Entity.Null;
-            Closed();
+            bool kept = TakeKeptForTiles() && park == Entity.Null && !pick;   // TrailStrokeToolSystem.Pending.cs
+            Closed(kept);
+            m_Trails?.ForgetLand();   // the city limits are read again
             ParkPicking = pick && park == Entity.Null;
             if (park != Entity.Null && m_Trails != null && m_Trails.IsLiveTrail(park))
             {
@@ -285,7 +287,7 @@ namespace SkiResortMod.Systems
         protected override void OnStopRunning()
         {
             LogOverlayCost();
-            Closed();   // a stroke, a drag or a pending trail cut by a tool switch is dropped, never built
+            ClosedByStop();   // a stroke, a drag or a pending trail cut by a tool switch is dropped, never built (kept for a map tile purchase)
             base.OnStopRunning();
         }
 
@@ -376,8 +378,8 @@ namespace SkiResortMod.Systems
 
         private void Closed() => Closed(false);
 
-        /// <summary>The stroke, drag, hover and caches end. <paramref name="keepPending"/> (Trail <-> Cat track only): the pending pieces
-        /// and their undo steps stay; every other close drops them.</summary>
+        /// <summary>The stroke, drag, hover and caches end. <paramref name="keepPending"/> (Trail <-> Cat track, the map tile purchase): the
+        /// pending pieces and their undo steps stay; every other close drops them.</summary>
         private void Closed(bool keepPending)
         {
             if (m_ZoomBarrier != null)

@@ -396,7 +396,7 @@ export interface RunReplaced {
   to: Entity;
 }
 
-/** Why Connect left a cat track's end as it was. `why` = the reason's key (hubText JOIN_WHY), "" = none. `shortM` = TOO_STEEP's missing
+/** Why Connect left a trail's or cat track's end as it was. `why` = the reason's key (hubText JOIN_WHY), "" = none. `shortM` = TOO_STEEP's missing
  *  length in meters. `partly` = the other end was connected. */
 export interface JoinRefused {
   trail: Entity;

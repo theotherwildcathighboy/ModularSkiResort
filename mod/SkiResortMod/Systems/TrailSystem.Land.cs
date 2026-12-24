@@ -1,6 +1,7 @@
 // TrailSystem.Land: the map tiles outside the city, read for the city limits rule (CityLand, pure). A tile the city does not own has
 // Game.Common.Native; a purchase takes it off at once (MapTilePurchaseSystem.UnlockTile). The tile count is the cache key, so a purchase
-// counts at the next call. When the city owns every tile, Land() is null and no caller checks anything.
+// counts at the next call; the trail tool's start reads the tiles again, for a change that keeps the count. When the city owns every tile,
+// Land() is null and no caller checks anything.
 // One "Trail [land]" line when the count changes. Nothing here runs at load or per frame: the tools and the trail edits ask.
 // Engine notes: EngineNotes/TrailStrokeToolSystem.md (City limits)
 
@@ -18,7 +19,7 @@ namespace SkiResortMod.Systems
         private EntityQuery m_LandQuery;
         private bool m_LandQueryMade;
         private CityLand m_Land;
-        private int m_LandCount = -1;
+        private int m_LandCount = -1, m_LandSaid = -1;
         private int m_LandRevision;
 
         /// <summary>The land outside the city, null when the city owns every map tile. Main thread; the result may go to a worker.</summary>
@@ -43,6 +44,9 @@ namespace SkiResortMod.Systems
                 for (int i = 0; i < tiles.Length; i++)
                     rings.Add(RunAreaEmit.ReadRing(EntityManager, tiles[i], out _));
             m_Land = CityLand.Of(rings);
+            if (count == m_LandSaid)
+                return m_Land;
+            m_LandSaid = count;
             Mod.Log.Info($"{Tag} [land] {count} map tile(s) outside the city: no new trail, bowl or grading there" + (m_Land == null ? " (none: no check)" : ""));
             return m_Land;
         }
@@ -57,8 +61,9 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>The load clears the cache: another city can have the same count.</summary>
-        private void ForgetLand()
+        /// <summary>The next Land() reads the tiles again. The load calls it (another city can have the same count) and the trail tool's start (one
+        /// tile bought and one lost by another mod leave the count as it is).</summary>
+        internal void ForgetLand()
         {
             m_Land = null;
             m_LandCount = -1;

@@ -5,7 +5,7 @@
 // A stroke joins the piece whose end it meets (TrailStrokeJoinRules), else it is one more piece. Each stroke and edit is one step back
 // (Ctrl+Z or a right click), all kept; past them the first stroke goes. Only Ctrl+Z goes on to the built trails (TrailRightClick).
 // Create is blocked by the first refusal of any piece (TrailRules.Refusal), an unknown kind, or a total fee the city cannot pay.
-// Never saved: it lives in the tool only. A load, a tool switch or a mode change drops it.
+// Never saved: it lives in the tool only. A load, a tool switch (but to the map tile purchase) or a mode change drops it.
 
 using System;
 using System.Collections.Generic;
@@ -221,9 +221,10 @@ namespace SkiResortMod.Systems
                                      Func<int, TrailShape> priced, out int fee)
             => Blocker(pieces, kind, flags, money, roads, null, priced, out fee);
 
-        /// <summary>As above, and "REFUSE_LAND" for a piece outside the city (<paramref name="land"/> null: the city owns every tile).</summary>
+        /// <summary>As above, and "REFUSE_LAND" for a piece outside the city (<paramref name="land"/> null: the city owns every tile).
+        /// <paramref name="known"/>: the caller's cache of that verdict, null = asked again.</summary>
         public static string Blocker(IReadOnlyList<TrailShape> pieces, byte kind, int flags, long money, IReadOnlyList<float2[]> roads,
-                                     CityLand land, Func<int, TrailShape> priced, out int fee)
+                                     CityLand land, Func<int, TrailShape> priced, out int fee, LandVerdicts known = null)
         {
             fee = 0;
             if (pieces == null || pieces.Count == 0)
@@ -231,7 +232,7 @@ namespace SkiResortMod.Systems
             long sum = 0;
             for (int i = 0; i < pieces.Count; i++)
             {
-                string refusal = TrailRules.Refusal(pieces[i], roads) ?? CityLand.Refusal(land, pieces[i]);
+                string refusal = TrailRules.Refusal(pieces[i], roads) ?? (known != null ? known.Of(land, pieces, i) : CityLand.Refusal(land, pieces[i]));
                 if (refusal != null)
                     return refusal;
                 int f = TrailRules.Fee(kind, flags, TrailRules.AreaM2(priced?.Invoke(i) ?? pieces[i]));
@@ -241,6 +242,43 @@ namespace SkiResortMod.Systems
             }
             fee = sum > int.MaxValue ? int.MaxValue : (int)sum;
             return TrailRules.CanPay(money, fee) ? null : "REFUSE_MONEY";
+        }
+    }
+
+    /// <summary>The city limits verdict of each pending piece. Create's check runs every frame, so a verdict holds while the piece and the land
+    /// are the same objects: a changed piece is a new shape, and TrailSystem.Land gives a new land when a tile was bought.</summary>
+    public sealed class LandVerdicts
+    {
+        private CityLand m_Land;
+        private readonly List<TrailShape> m_Of = new List<TrailShape>();
+        private readonly List<string> m_Why = new List<string>();
+
+        /// <summary>Verdicts worked out so far (tests).</summary>
+        public int Asked { get; private set; }
+
+        /// <summary>CityLand.Refusal of piece <paramref name="i"/>.</summary>
+        public string Of(CityLand land, IReadOnlyList<TrailShape> pieces, int i)
+        {
+            if (land == null)
+                return null;
+            if (!ReferenceEquals(land, m_Land) || m_Of.Count != pieces.Count)
+            {
+                m_Land = land;
+                m_Of.Clear();
+                m_Why.Clear();
+                for (int k = 0; k < pieces.Count; k++)
+                {
+                    m_Of.Add(null);
+                    m_Why.Add(null);
+                }
+            }
+            if (!ReferenceEquals(m_Of[i], pieces[i]))
+            {
+                m_Of[i] = pieces[i];
+                m_Why[i] = CityLand.Refusal(land, pieces[i]);
+                Asked++;
+            }
+            return m_Why[i];
         }
     }
 

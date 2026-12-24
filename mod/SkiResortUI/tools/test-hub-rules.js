@@ -1342,7 +1342,9 @@ function run(srcDir) {
     // money 5300 -> 5620: the lesson price of a ski area (its line, four tooltip lines and the button; 304 over), plus a small margin.
     // money 5620 -> 5800: what sets the pass limit (three lines, one shows), the two ways to charge more on their own lines (159 over).
     // overview 19600 -> 19720: the row "Guests not arriving in time" with its tip, and the Top resort mark (86 over), plus a small margin.
-    const HUB_TEXT_BUDGET = { overview: 19720, trails: 10560, lifts: 2820, guests: 5650, buildings: 1320, money: 5800, history: 2250, build: 3480, tools: 13400 };
+    // City limits: tools 13400 -> 13640 (the refusals of a trail, bowl, cat track and halfpipe outside the city, and Connect's "no other trail";
+    // 180 over), build 3480 -> 3520 (the dock's Create reason, 8 over), trails 10560 -> 10700 (why Connect left a trail's end loose, 81 over).
+    const HUB_TEXT_BUDGET = { overview: 19720, trails: 10700, lifts: 2820, guests: 5650, buildings: 1320, money: 5800, history: 2250, build: 3520, tools: 13640 };
     const VIEW_FILES = {
       overview: ["OverviewView", "StatusBlock", "ViewTiles", "SyncCard", "MergeCard", "MergedFold", "SnowReport", "TodayCard", "HubHeader", "StartCard", "BusCard"],
       trails: ["RunsView", "RunList", "RunPropControls", "QuickRunsControls", "ConvertCard", "TrailMap", "TreeControls"],

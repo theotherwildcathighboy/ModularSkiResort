@@ -101,7 +101,10 @@ namespace SkiResortMod.Systems
                 TrailSys.LiftStations(tops, bottoms);
             }
             var list = new List<TrailShape>(shapes);
-            m_PlanSnapped = PlannerTrailRules.SnapEnds(list, live, tops, bottoms);
+            IReadOnlyList<float2[]> roads = n > 0 ? TrailSys.MajorRoads() : null;
+            CityLand land = n > 0 ? TrailSys.Land() : null;
+            // what TrailSystem.Create will ask: a snap never makes a planned trail one that the build refuses
+            m_PlanSnapped = PlannerTrailRules.SnapEnds(list, live, tops, bottoms, s => (TrailRules.Refusal(s, roads) ?? CityLand.Refusal(land, s)) != null);
             m_PlanShapes = list.ToArray();
             for (int i = 0; i < n; i++)
                 m_PlanFees[i] = m_PlanShapes[i] == null ? -1 : PlannerTrailRules.FeeOf(m_PlanShapes[i], m_PlanKinds[i], m_PlanFlags[i]);

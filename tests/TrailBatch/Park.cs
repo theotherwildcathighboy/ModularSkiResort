@@ -1082,8 +1082,8 @@ private static void PkLive()
             string main = FindUp("mod/SkiResortMod/Systems/TrailStrokeToolSystem.cs"), park = FindUp("mod/SkiResortMod/Systems/TrailStrokeToolSystem.Park.cs");
             string a = main == null ? "" : File.ReadAllText(main).Replace("\r\n", "\n"), b = park == null ? "" : File.ReadAllText(park).Replace("\r\n", "\n");
             int start = a.IndexOf("protected override void OnStartRunning()", StringComparison.Ordinal);
-            string body = start < 0 ? "" : a.Substring(start, Math.Min(700, a.Length - start));
-            int stash = body.IndexOf("Entity park = m_ParkOnStart;", StringComparison.Ordinal), closed = body.IndexOf("Closed();", StringComparison.Ordinal),
+            string body = start < 0 ? "" : a.Substring(start, Math.Min(900, a.Length - start));
+            int stash = body.IndexOf("Entity park = m_ParkOnStart;", StringComparison.Ordinal), closed = body.IndexOf("Closed(kept);", StringComparison.Ordinal),
                 restore = body.IndexOf("ParkTarget = park;", StringComparison.Ordinal);
             int act = b.IndexOf("ParkTarget = trail;", StringComparison.Ordinal), keep = b.IndexOf("m_ParkOnStart = trail;", StringComparison.Ordinal);
             int pc = b.IndexOf("private void ParkClosed()", StringComparison.Ordinal);

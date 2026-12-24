@@ -109,7 +109,7 @@ as spine trails through TrailSystem. Files:
   - Right click or the hub Stop (`RequestStopBuild`) ends the build at the next chunk boundary.
   - Closing the tool keeps what is built; the chunk in flight is built by TrailSystem that frame and stays too.
   - Every chunk joins one batch, so Undo removes all of it.
-  - Notices: BUILT, STOPPED, PARTIAL_TRAILS (a trail refused by the trail rules or the money).
+  - Notices: BUILT, STOPPED, PARTIAL_TRAILS (a trail refused by the trail rules, a major road, the city limits or the money).
   - While building, every hub knob and Enter wait.
 - 150 frames after the build, the tool logs one bind line: trails bound, signs, paid (`m_Paid`), charged against the preview total.
 

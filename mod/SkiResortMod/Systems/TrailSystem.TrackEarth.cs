@@ -172,19 +172,6 @@ namespace SkiResortMod.Systems
 
         // ---- Connect
 
-        /// <summary>Why the last Connect of a cat track left an end as it was. It holds until the next edit of any trail (Version), as the
-        /// reason can be gone then.</summary>
-        internal struct TrackJoinRefusal
-        {
-            public Entity Trail;
-            public bool Partly;   // the other end was connected
-            public GradeMsg Why;
-            public int Version;
-        }
-
-        private TrackJoinRefusal m_JoinRefusal;
-        internal TrackJoinRefusal JoinRefusal => m_JoinRefusal.Version == Version ? m_JoinRefusal : default;
-
         /// <summary>One joined end ready to write: the track's shape with it (and the ends before it), and the grade of its stretch.</summary>
         private sealed class TrackEnd
         {
@@ -316,7 +303,7 @@ namespace SkiResortMod.Systems
 
         private void RefuseJoin(Entity e, GradeMsg why, bool partly, string line, string source)
         {
-            m_JoinRefusal = new TrackJoinRefusal { Trail = e, Partly = partly, Why = why.IsEmpty ? GradeMsg.Of("JOIN_SHAPE") : why, Version = Version };
+            SetJoinRefusal(e, why.IsEmpty ? GradeMsg.Of("JOIN_SHAPE") : why, partly);   // TrailSystem.Joins.cs
             TrackLine($"{(partly ? "PARTLY CONNECTED" : "NOT CONNECTED")} {SkiLog.Ent(e)}: {line}", source);
         }
 
