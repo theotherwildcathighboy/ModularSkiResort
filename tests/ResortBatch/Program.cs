@@ -70,6 +70,7 @@ namespace ResortBatch
             DensityTests.Run(Check);
             DisplayUnitsTests.Run(Check);
             SnowReportTests.Run(Check);
+            SeasonWindowTests.Run(Check);   // the season dates per ski area (SW-*)
             PlacerTests.Run(Check);
             CatalogGuardTests.Run(Check);
             LadderTests.Run(Check);

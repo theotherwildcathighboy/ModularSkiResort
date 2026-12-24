@@ -28,7 +28,7 @@ Notes...
 ## 1.2.0 (unreleased)
 
 - Save compatible with previous: yes
-- Layout versions: Binding 1, TreeMember 2, SeasonPass 1, HistoryMonth 2, MonthInProgress 2, RunPropMember 1, RunPropSettings 1, LodgeNumber 1, TrackSnow 1, RunName 1, MergedLodge 1, TrackPack 2, RulesStamp 1, PassPlan 1, PassArea 1, CustodyVehicle 1, LiftService 1, Trail 1, TrailPoint 1, TrailSnow 1, CoverageRow 1, Converted 1, Ability 1, TrailHazard 1, TrailNumber 1, TrailFeature 1, SeasonOpened 1, LiftNumber 1, MapArea 1, MapLift 1, GroomingShed 1, PumpHouse 1, OperationsGrace 1, TrailSlide 1, SnowOrder 1, NoticesClosed 1, MapSlide 1, LessonPrice 1, MapStyle 1
+- Layout versions: Binding 1, TreeMember 2, SeasonPass 1, HistoryMonth 2, MonthInProgress 2, RunPropMember 1, RunPropSettings 1, LodgeNumber 1, TrackSnow 1, RunName 1, MergedLodge 1, TrackPack 2, RulesStamp 1, PassPlan 1, PassArea 1, CustodyVehicle 1, LiftService 1, Trail 1, TrailPoint 1, TrailSnow 1, CoverageRow 1, Converted 1, Ability 1, TrailHazard 1, TrailNumber 1, TrailFeature 1, SeasonOpened 1, LiftNumber 1, MapArea 1, MapLift 1, GroomingShed 1, PumpHouse 1, OperationsGrace 1, TrailSlide 1, SnowOrder 1, NoticesClosed 1, MapSlide 1, LessonPrice 1, MapStyle 1, SeasonDates 1
 - Do not load in older versions: yes
 
 **New buildings: grooming shed and pump house:**
@@ -41,6 +41,13 @@ Notes...
 - The hub lists the trails with snow guns in the order they get snow. You can change that order.
 - Trails are groomed once a night, after they close.
 - Guests notice missed grooming. A trail that is never groomed draws 25 % fewer guests, and one that is groomed in part lies in between. The hub shows how many guests this costs and on which trails. Natural trails do not count.
+
+**Ski season:**
+- On a cold mountain the ski season is now longer. A month beside the normal season counts too when its average air at the height of your trails is 5 °C (9 °F) or more below freezing. On an arctic map, trails can open in September or October.
+- On all other mountains the season keeps its dates, for example November to May with a December winter.
+- Each ski area can have its own opening month and last month. The Trails view of the hub has a new row "Ski season" for them, and it always shows the months in force.
+- With your own months, the trails close at the end of the last month, even with snow left. A trail still opens only with enough snow.
+- When a ski area opens earlier, its snow guns can start one month before the opening month.
 
 **Trail map:**
 - The painted map now shows the names of the lifts, trails and base areas. Click a name to fly there.

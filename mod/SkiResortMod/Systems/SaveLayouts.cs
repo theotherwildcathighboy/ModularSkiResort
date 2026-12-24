@@ -201,6 +201,10 @@ namespace SkiResortMod.Systems
             // Spare rule: SkiMapStyle.WithStyle.
             new Layout("SkiMapStyle", "MapStyle", KindComponent,
                 new LayoutVersion(1, 9, "m_Style:i32 m_Spare:i32")),
+            // 1.2 (season): a ski area's own season months, on the Welcome Sign, a NEW type. Absent = the automatic dates. m_Flags bit 0 = own;
+            // the other bits reserved. A month out of 0..11 reads as automatic. Spare rule: SkiSeasonDates.Own and Automatic.
+            new Layout("SkiSeasonDates", "SeasonDates", KindComponent,
+                new LayoutVersion(1, 17, "m_Flags:i32 m_OpenMonth:i32 m_CloseMonth:i32 m_Spare:i32")),
         };
         // FROZEN-END
 
