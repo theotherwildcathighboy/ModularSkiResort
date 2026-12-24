@@ -473,7 +473,8 @@ function MonthStrip({ plan, seasonMonth, firstMonth, winterMask, off, onPick, t 
  *  as a "Next season" line. Drawn while passes are on (an Options setting). Without a live row (C# not sent yet) the Options price and
  *  the default plan stand in.
  *  Every row is drawn in every state, so
- *  no row comes or goes under the pointer and the view never re-pages from an edit. With lift tickets off (ticket 0) there is no pass
+ *  no row comes or goes under the pointer and the view never re-pages from an edit. The one exception is the sold-out line, which comes with
+ *  an hourly sale, not with an edit. With lift tickets off (ticket 0) there is no pass
  *  sale (C# SkiPassPlanRules.SalePrice): the controls stay in place, dimmed and dead, and the sale line says why. The next-season line
  *  and the destination line always hold their place; the "Use the default" button is dead while the area is on the default plan. */
 function PassLine({ sign, city, l, t }: { sign: Entity; city: CityStats; l: ResortLive | null; t: Translate }): JSX.Element | null {
@@ -509,8 +510,7 @@ function PassLine({ sign, city, l, t }: { sign: Entity; city: CityStats; l: Reso
     : factorPct(guestPassDemand(l?.budgets, judged, ticket, open ? valueLeft : 1, worth));
   const [least, most] = budgetRange(l?.budgets, false);
   const full = passFullPrice(guestPassTicket(ticket, worth, least));
-  const soldOut = open && !dragging && passesSoldOut(l);
-  const word = ticketsOff ? DASH : soldOut ? t(HUB_LOC.moneySaleSoldOut) : demandText(pct, "buyers", t);
+  const word = ticketsOff ? DASH : demandText(pct, "buyers", t);
   const tip = <TipLines lines={[
     <LocText key="a" entry={HUB_FMT.moneyPassTipAbove} args={{ FULL: numArg(full, Unit.Money) }} />,
     judged > full && pct >= 0 && pct < DEMAND_EXAMPLE_BELOW && <LocText key="e" entry={HUB_FMT.moneyPassTipExample} args={{
@@ -557,7 +557,8 @@ function PassLine({ sign, city, l, t }: { sign: Entity; city: CityStats; l: Reso
         onPick={(p) => hubTriggers.setAreaPassMonths(sign, planMonthsArg(p))} t={t} />
       <SaleLine win={win} ticketsOff={ticketsOff} nextOpen={calendarMonthOf(firstBit(plan.saleMask), firstMonth)} risePct={inForce.risePct}
         word={word} valueLeftPct={open && l ? l.valueLeftPct : 100}
-        held={l && l.passLimit >= 0 ? l.passesInForce : -1} limit={l ? l.passLimit : -1} limitBy={l ? l.passLimitBy : 0} t={t} />
+        held={l && l.passLimit >= 0 ? l.passesInForce : -1} limit={l ? l.passLimit : -1} limitBy={l ? l.passLimitBy : 0}
+        soldOut={passesSoldOut(l, win)} t={t} />
       <div className={styles.priceRowText}>
         <LocText entry={HUB_FMT.moneyPassNext} args={{
           PRICE: numArg(clampPassPrice(next.early), Unit.Money),
@@ -574,17 +575,23 @@ function PassLine({ sign, city, l, t }: { sign: Entity; city: CityStats; l: Reso
 
 /** What sets the pass limit, by ResortLive.passLimitBy (C# SkiDayLimit). */
 const LIMIT_BY: Readonly<Record<number, LocEntry>> = { 1: HUB_LOC.moneySaleTipTrails, 2: HUB_LOC.moneySaleTipLodges, 4: HUB_LOC.moneySaleTipLifts };
+/** The sold-out line, by the same number. */
+const SOLD_OUT_BY: Readonly<Record<number, (args: Record<string, string | JSX.Element>) => JSX.Element>> = {
+  1: (args) => <LocText entry={HUB_FMT.moneySaleOutTrails} args={args} />,
+  2: (args) => <LocText entry={HUB_FMT.moneySaleOutLodges} args={args} />,
+  4: (args) => <LocText entry={HUB_FMT.moneySaleOutLifts} args={args} />,
+};
 
 /** The residents' pass sale of this season's plan (hubRules.planWindow = C# SkiPassPlanRules): the price paid
  *  now and the last month it holds, with the demand word of that price. Opening: the early price. Stepped: the risen price with its rise
  *  over the early price. Before the run: when it opens; after it: when the next season's sale opens (`nextOpen`). The tooltip names the
  *  next rise, the passes in force with their limit (`held`, `limit`), what sets that limit (`limitBy`: only the trails, the lodges or the
  *  lifts can raise it while a sale runs, its price is locked) and, late in the sale, what a pass
- *  is still worth (`valueLeftPct`). the line always holds its place: "–" while the season's months
+ *  is still worth (`valueLeftPct`). Once the sale has stopped at the limit (`soldOut`) a second line says so with both numbers. The line always holds its place: "–" while the season's months
  *  are not known, and with lift tickets off the line says there is no pass sale. */
-function SaleLine({ win, ticketsOff, nextOpen, risePct, word, valueLeftPct, held, limit, limitBy, t }: {
+function SaleLine({ win, ticketsOff, nextOpen, risePct, word, valueLeftPct, held, limit, limitBy, soldOut, t }: {
   win: PlanWindow | null; ticketsOff: boolean; nextOpen: number; risePct: number; word: string; valueLeftPct: number;
-  held: number; limit: number; limitBy: number; t: Translate;
+  held: number; limit: number; limitBy: number; soldOut: boolean; t: Translate;
 }): JSX.Element {
   if (ticketsOff) return <div className={styles.priceRowText}>{t(HUB_LOC.moneySaleTicketsOff)}</div>;
   if (!win) return <div className={styles.priceRowText}>{DASH}</div>;
@@ -606,9 +613,17 @@ function SaleLine({ win, ticketsOff, nextOpen, risePct, word, valueLeftPct, held
         PCT: numArg(valueLeftPct, Unit.Percentage) }} />,
       open && held >= 0 && limit >= 0 && <LocText key="r" entry={HUB_FMT.moneySaleTipRoom} args={{
         N: numArg(held, Unit.Integer), MAX: numArg(limit, Unit.Integer) }} />,
+      open && held >= 0 && limit >= 0 && t(HUB_LOC.moneySaleTipMade),
       open && held >= 0 && limit >= 0 && LIMIT_BY[limitBy] && t(LIMIT_BY[limitBy]),
     ]} />}>
-      <div className={styles.priceRowText}>{line}</div>
+      <div>
+        <div className={styles.priceRowText}>{line}</div>
+        {soldOut && SOLD_OUT_BY[limitBy] && (
+          <div className={cx(styles.priceRowText, styles.soldOutText)}>
+            {SOLD_OUT_BY[limitBy]({ N: numArg(held, Unit.Integer), MAX: numArg(limit, Unit.Integer) })}
+          </div>
+        )}
+      </div>
     </Tip>
   );
 }

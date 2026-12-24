@@ -1563,10 +1563,11 @@ export function partyPriceFullWith(tolerance: number, worth = 1): number {
   return Math.floor((PARTY_PRICE_FULL_AT - PRICE_SPAN) * worthOf(worth) + 1e-9) + Math.max(0, tolerance);
 }
 
-/** The residents' pass sale has stopped at the area's limit (C# SkiPassRules.PassLimit): the sale line says "sold out" instead of how many
- *  the price puts off. Not while the price alone leaves no buyer (limit 0), and not while either number is unknown. */
-export function passesSoldOut(l: { passLimit: number; passesInForce: number } | null | undefined): boolean {
-  return !!l && l.passLimit > 0 && l.passesInForce >= l.passLimit;
+/** The residents' pass sale has stopped at the area's limit (C# SkiLiftTicketSystem.PassLimitOf, the numbers the sale itself stops by): the
+ *  Money view says so in a line of its own. Only in the sale months (`win`). Not while the area has no room or the price alone leaves no
+ *  buyer (limit 0), and not while either number is unknown. */
+export function passesSoldOut(l: { passLimit: number; passesInForce: number } | null | undefined, win: PlanWindow | null): boolean {
+  return !!l && !!win && (win.phase === "opening" || win.phase === "stepped") && l.passLimit > 0 && l.passesInForce >= l.passLimit;
 }
 
 /** The "sold before the season" pass row is drawn under the season's pass row once the pre-season sale sold a pass, and only while
