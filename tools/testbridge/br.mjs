@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { connect, PortError, sleep } from './cdp.mjs';
 import { lastExit, exitLine } from './game-exit.mjs';
 import { focusGame } from './focus-game.mjs';
+import { newCity, parseNewCity, runWaitReady } from './newcity.mjs';
 import { parseWatch, watch } from './watch.mjs';
 import { gamePid, pidAlive, gameDate, pick } from './run-lib.mjs';
 
@@ -29,6 +30,10 @@ A call is one of:
   watch [every=30] [for=24h] [out=<csv>] ["until=<column> > 5"] <what> ...
                                follows values by the game clock into a CSV. What: line=Bus 3, depot=Subway, citizen=12:3, building=12:3, or any
                                op as "name: op key='a b' > path". ref/measuring.md "Follow values over time"
+  newcity                      in the main menu: the maps with climate, latitude, resources and outside connections (custom=true: the player's own)
+  newcity map="River Valley" [name="Test Town"] [mode=NormalMode] [dry=true]
+                               starts a city as a new player does and waits until it is ready: the mode's starting money, nothing unlocked, autosave
+                               and tutorials off. Other words: money, unlockall, tiles, disasters, lefthand, tutorials, autosave (true / false), theme
   focus                        focus-game.ps1
   quit                         Exit to Desktop through the menu, waits for the process to end, prints how it ended
 
@@ -154,6 +159,14 @@ async function main() {
                 for (let i = 0; i < 20 && !e; i++) { e = lastExit({ pid }); if (!e) await sleep(1000); }
                 console.log(exitLine(e));
                 return e && e.kind !== 'quit' ? 1 : 0;
+            }
+            if (head === 'newcity') {
+                await helpers();
+                await newCity(parseNewCity(rest, toRequest), {
+                    js: (x) => page.js(x, timeoutMs), op: (req) => page.op(req, timeoutMs), log: (l) => console.log(l), waitReady: runWaitReady,
+                    again: async () => { page.close(); page = await connect(link); await helpers(); },
+                });
+                continue;
             }
             if (head === 'watch') {
                 // A load or a stall can drop the socket: each question connects again instead of ending a run of hours

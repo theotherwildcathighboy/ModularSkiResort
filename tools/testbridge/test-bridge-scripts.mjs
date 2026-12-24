@@ -10,7 +10,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 import { cell, holds, parseWatch, words } from './watch.mjs';
-import { BuildWorld, FakeGame, LineWorld, opsOf } from './fake-game.mjs';
+import { findMap, mapLines, parseNewCity } from './newcity.mjs';
+import { BuildWorld, FakeGame, MenuWorld, LineWorld, opsOf } from './fake-game.mjs';
 import { pageExpression } from './cdp.mjs';
 import { parseArgs as brArgs, toRequest } from './br.mjs';
 import { gameDate, dateOfHours, hubEnums, pick } from './run-lib.mjs';
@@ -175,6 +176,26 @@ test('watch: rows by the game clock, popups away, an error is a cell, the condit
     r = await go('every=60', 'for=2h', 'speed: status > sim.speed', 'until=speed = 0'); assert.equal(r.code, 3, r.out);
     game.popup = 'Nothing closes this'; r = await go('popups=false', 'speed: status > sim.speed'); assert.equal(r.code, 1, r.out); assert.match(r.out, /stands still \(speed 0\)/);
     r = await go('x: nosuchop > y'); assert.equal(r.code, 1, r.out); assert.match(r.out, /no value to follow: ERROR unknown op/);
+    w.end(); game.close();
+});
+
+test('newcity: the list, the trigger it would send, refusals, a start as a new player', async () => {
+    const game = await new FakeGame(fx, { startHours: at('2029-01-02 05:00') }).listen(), w = world('newcity', game);
+    game.menu = new MenuWorld();
+    const go = (...a) => run('br.mjs', ['newcity', ...a], w.env), sent = (n) => game.triggers.filter((t) => t[0] === n).map((t) => t.slice(1));
+    let r = await go(); assert.equal(r.code, 0, r.out);
+    assert.match(r.out, /River Valley \| European \| latitude 38\.8 \| -5\.4 to 35\.4 C \| cloud 16 %, rain 4 % \| buildable 53 %\n.*ore 19, fish 8 \| outside: road, train, air, ship, electricity; not: water/); assert.match(r.out, /Shut .*LOCKED \| needs SomeSet/);
+    r = await go('map=river valley', 'name=Test Town', 'dry=true'); assert.equal(r.code, 0, r.out);
+    const args = { mapId: 'a1', cityName: 'Test Town', theme: 'European', options: { unlimitedMoney: false, unlockAll: false, unlockMapTiles: false, naturalDisasters: true, leftHandTraffic: false }, gameMode: 'NormalMode' };
+    assert.ok(r.out.includes('dry: menu.newGame ' + JSON.stringify(args)), r.out); assert.match(r.out, /next New Game screen: unlimitedMoney true -> false\n/); assert.match(r.out, /"tutorials" true -> false/); assert.deepEqual(sent('menu.newGame'), []);
+    for (const [bad, why] of [[['map=River'], /fits several maps: River Valley, River Bend/], [['map=Shut'], /is locked/], [['map=Nowhere'], /There are: River Valley/], [['map=a1', 'mode=Hard'], /no game mode/], [['map=a1', 'money=1'], /true or false/], [['map=a1', 'seasons=true'], /unknown word/], [['dry=true'], /is missing/]]) {
+        const x = await go(...bad); assert.equal(x.code, 1, x.out); assert.match(x.out, why);
+    }
+    assert.deepEqual(sent('menu.newGame'), []);
+    r = await go('map=a1', 'name=Test Town'); assert.equal(r.code, 0, r.out); assert.match(r.out, /started: Test Town on River Valley, money 1000000, mods the city knows: Some Mod/); assert.match(r.out, /autosave off/);
+    assert.equal(JSON.stringify(sent('menu.newGame')), JSON.stringify([[args, false]])); assert.equal(JSON.stringify(sent('menu.applyTutorialSettings')), '[[false,false]]'); assert.match(fs.readFileSync(w.calls, 'utf8'), /^wait-ready\.ps1 -Load -Since \d{4}-\d\d-\d\dT[\d:.]+$/m);
+    r = await go(); assert.equal(r.code, 1); assert.match(r.out, /mode Game, not in the main menu/);
+    assert.equal(findMap([{ id: '1', name: 'Bay' }, { id: '2', name: 'Bay West' }], 'bay').id, '1'); assert.equal(mapLines({ name: 'X', theme: 'Y' }).length, 2); assert.deepEqual(parseNewCity([], toRequest), {});
     w.end(); game.close();
 });
 

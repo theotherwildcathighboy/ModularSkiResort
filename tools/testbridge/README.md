@@ -47,6 +47,7 @@ node tools\testbridge\br.mjs js "@probe.js" --with planner-helpers.js --out repl
 | `read <group.name>` | one UI binding: `skiResort.lifts`, `.runs`, `.runLive`, `.resorts`, `.resortLive`, `.problems`, `.buildings`, `.city`, `.liftRiders` (the shown area only) |
 | `js <script or @file>` | an expression or statements in the page (the last value comes back), promises awaited, up to `--timeout` seconds |
 | `watch every=30 "line=Bus 3" depot=Bus "until=Bus3.waiting > 500"` | values by the game clock into a CSV, stops on the condition ([ref/measuring.md](ref/measuring.md)) |
+| `newcity`, `newcity map="River Valley" [dry=true]` | in the main menu: the maps, or a new city started as a new player does ([ref/start.md](ref/start.md)) |
 | `popups`, `run <speed>`, `focus`, `errors since=<serial>`, `wait <s>`, `quit` | see above |
 
 - `--pick a.b,c.0.d,list.*.name` keeps those paths. A whole `status` is 1.2 KB, `resortLive` 7 KB: pick.
@@ -88,7 +89,7 @@ Older notes cite this README by section name. Each section kept its name:
 
 | File | Sections |
 |---|---|
-| [ref/start.md](ref/start.md) | Install. Starting the game without the launcher. Wait for ready. After any game exit: read the exit code. Turning live reload off. Crash dumps |
+| [ref/start.md](ref/start.md) | Install. Starting the game without the launcher. A new city. Wait for ready. After any game exit: read the exit code. Turning live reload off. Crash dumps |
 | [ref/calling.md](ref/calling.md) | Keep tests fast. Trigger guard. Sequence steps. Helpers after a load. The inline-text probe. Practical limits. Rules of use |
 | [ref/ops.md](ref/ops.md) | Calling it: every general op with its arguments and reply |
 | [ref/ops-ski.md](ref/ops-ski.md) | The ops for our mod (folder `Ski/`), and what it adds to the general ones |
