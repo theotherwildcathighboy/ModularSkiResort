@@ -43,7 +43,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The contract number (bindings.ts HUB_CONTRACT). Bump both together whenever a binding, trigger, field or meaning
         /// changes (Engine notes: Near HubContract lists what each number appended).</summary>
-        public const int HubContract = 129;   // Engine notes: EngineNotes/SkiResortHubUISystem.md (Near HubContract) lists what each number appended
+        public const int HubContract = 130;   // Engine notes: EngineNotes/SkiResortHubUISystem.md (Near HubContract) lists what each number appended
 
         /// <summary>The `contract` value the UI reads as "C# absent" (bindings.ts CONTRACT_ABSENT). Pushed after the one-shot "!!!"
         /// until the next load: the UI then shows its "not connected" notice instead of launchers that do nothing.</summary>
@@ -573,6 +573,7 @@ namespace SkiResortMod.Systems
             SetTicketPrice,                  // the default ticket price (Int = price; the bridge sends it, the Money view's slider sends setAreaTicket)
             SetPassPrice,                    // the Money view's season pass slider (Int = the price in money)
             SetAreaPrice,                    // one area's prices (Entity = sign, Bool unused, Int = value, Text = the edit kind)
+            SetAreaSeason,                   // one area's season months (Entity = sign, Int = opening month | last month << 4, -1 = automatic)
             RidersOpen, SelectRider, FollowSkier, SetLiftClosed,   // the lift riders (SkiResortHubUISystem.Riders.cs)
             ConvertCard, ConvertRun, ConvertKeep, ConvertUndo,   // the old-run conversion card (SkiResortHubUISystem.Convert.cs)
             SetTrailFeature, DeleteTrail, EditTrail,   // the trail rows (SkiResortHubUISystem.Trails.cs; Int = the flag, Bool = on)
@@ -934,6 +935,7 @@ namespace SkiResortMod.Systems
             AddBinding(m_WorldPickBinding = new ValueBinding<HubWorldPick>(Group, "worldPick", default));   // not a panel binding (HubRoot, .WorldPick.cs)
             AddBinding(m_SignToolBinding = new ValueBinding<HubSignTool>(Group, "signTool", default));   // panel binding, no Demand (.Signs.cs)
             m_Operations = World.GetOrCreateSystemManaged<SkiOperationsSystem>();
+            m_Seasons = World.GetOrCreateSystemManaged<SkiSeasonSystem>();
             AddBinding(m_OpsBinding = new RawValueBinding(Group, "operations", GuardWriter("operations", WriteOperations)));   // panel binding, no Demand (.Operations.cs)
 
             // Triggers (UI → C#): bindings.ts TRIGGER.
@@ -983,6 +985,7 @@ namespace SkiResortMod.Systems
             // One ski area's own prices (the Money view; the Options values stay the default of the other areas).
             AddBinding(new TriggerBinding<Entity, int>(Group, "setAreaTicket", OnSetAreaTicket));
             AddBinding(new TriggerBinding<Entity, int>(Group, "setAreaLesson", OnSetAreaLesson));
+            AddBinding(new TriggerBinding<Entity, int>(Group, "setAreaSeason", OnSetAreaSeason));
             AddBinding(new TriggerBinding<Entity, int>(Group, "setAreaPassEarly", OnSetAreaPassEarly));
             AddBinding(new TriggerBinding<Entity, int>(Group, "setAreaPassRise", OnSetAreaPassRise));
             AddBinding(new TriggerBinding<Entity, int>(Group, "setAreaPassMonths", OnSetAreaPassMonths));
@@ -1348,6 +1351,9 @@ namespace SkiResortMod.Systems
         private void OnSetAreaLesson(Entity sign, int price) =>
             Trigger("setAreaLesson", new Request { Kind = RequestKind.SetAreaPrice, Entity = sign, Int = price, Text = nameof(SkiLiftTicketSystem.AreaEdit.Lesson) });
 
+        private void OnSetAreaSeason(Entity sign, int months) =>
+            Trigger("setAreaSeason", new Request { Kind = RequestKind.SetAreaSeason, Entity = sign, Int = months });
+
         private void OnSetAreaPassEarly(Entity sign, int price) =>
             Trigger("setAreaPassEarly", new Request { Kind = RequestKind.SetAreaPrice, Entity = sign, Int = price, Text = nameof(SkiLiftTicketSystem.AreaEdit.PassEarly) });
 
@@ -1657,6 +1663,9 @@ namespace SkiResortMod.Systems
                 case RequestKind.SetAreaPrice:
                     ApplyAreaPrice(r);
                     break;
+                case RequestKind.SetAreaSeason:
+                    ApplyAreaSeason(r);
+                    break;
                 case RequestKind.RidersOpen:
                 case RequestKind.SelectRider:
                 case RequestKind.FollowSkier:
@@ -1728,6 +1737,14 @@ namespace SkiResortMod.Systems
                 return;
             }
             Mod.Log.Info($"Hub: {text}{SourceSuffix(r.Source)}");
+        }
+
+        private void ApplyAreaSeason(in Request r)
+        {
+            LastTriggerText = $"season months {SkiLog.Ent(r.Entity)} {r.Int}";
+            m_Seasons.Edit(r.Entity, r.Int >= 0, r.Int & 15, (r.Int >> 4) & 15, "hub" + SourceSuffix(r.Source));
+            m_Stats.RequestRebuild("hub season months");
+            m_OpsTicks = 0;
         }
 
         private SkiLiftTicketSystem m_LiftTicket;
@@ -3514,7 +3531,7 @@ namespace SkiResortMod.Systems
             RefreshLiftHint();
             int active = StripItem(ActiveItemIndex());
             int signature = HubRules.BuildSignature(active, m_ItemReason, m_ItemPrice, m_ItemSent, m_LiftNoPairByType);
-            int gunsRate = OperationsPrices.SnowmakingPerHaMonth(m_Operations != null && m_Operations.InForce);
+            int gunsRate = OperationsPrices.SnowmakingPerHaMonth(m_Operations != null && m_Operations.InForceFor(m_SelectedResort));
             if (rising || signature != m_BuildPushedSignature || active != m_ActiveItem || gunsRate != m_BuildGunsRate)
             {
                 m_ActiveItem = active;
@@ -4295,6 +4312,13 @@ namespace SkiResortMod.Systems
                 writer.Write(r.UnlitCloseMin);
                 writer.PropertyName("openSeason");
                 writer.Write(r.OpenSeason);
+                // The season's dates in force (months 0..11, -1 = never open), and whether they are the player's own. Every path writes all three.
+                writer.PropertyName("seasonOpen");
+                writer.Write(r.SeasonOpen);
+                writer.PropertyName("seasonClose");
+                writer.Write(r.SeasonClose);
+                writer.PropertyName("seasonOwn");
+                writer.Write(r.SeasonOwn);
                 // The worth of a day, the pass limit and the passes in force. Every path writes all three.
                 writer.PropertyName("dayWorthPct");
                 writer.Write(r.DayWorthPct);

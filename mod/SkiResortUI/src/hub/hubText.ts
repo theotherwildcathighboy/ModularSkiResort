@@ -747,6 +747,16 @@ export const HUB_LOC = {
   opsOrderNote: ["SkiResort.Hub.OPERATIONS[OrderNote]", "A trail short of its opening depth gets snow before every other trail."],
   opsUp: ["SkiResort.Hub.OPERATIONS[Up]", "Earlier"],
   opsDown: ["SkiResort.Hub.OPERATIONS[Down]", "Later"],
+  /* the season fold above the trail list (SeasonDates.tsx) */
+  seasonFold: ["SkiResort.Hub.SEASON[Fold]", "Ski season"],
+  seasonAllYear: ["SkiResort.Hub.SEASON[AllYear]", "All year"],
+  seasonNone: ["SkiResort.Hub.SEASON[None]", "None in this climate"],
+  seasonOwn: ["SkiResort.Hub.SEASON[Own]", "Own season months"],
+  seasonOwnTip: ["SkiResort.Hub.SEASON_TIP[Own]", "Off: the season follows the climate at the height of this ski area's trails."],
+  seasonOpens: ["SkiResort.Hub.SEASON[Opens]", "Opening month"],
+  seasonOpensTip: ["SkiResort.Hub.SEASON_TIP[Opens]", "A trail opens once it has enough snow."],
+  seasonLast: ["SkiResort.Hub.SEASON[Last]", "Last month"],
+  seasonLastTip: ["SkiResort.Hub.SEASON_TIP[Last]", "The trails close at the end of this month, even with snow left."],
   opsWordMaking: ["SkiResort.Hub.OPERATIONS_WORD[Making]", "Making snow"],
   opsWordWaiting: ["SkiResort.Hub.OPERATIONS_WORD[Waiting]", "Waiting"],
   opsWordDone: ["SkiResort.Hub.OPERATIONS_WORD[Done]", "Deep enough"],
@@ -1767,6 +1777,7 @@ export const HUB_FMT = {
   /* a merged building out of its area's reach (buildingRules.buildingStateTip "tooFar"); {DIST} = hubRules.SLOPESIDE_M in the player's unit */
   buildingsTipTooFar: ["SkiResort.Hub.BUILDINGS_TIP[TooFar]", "It counts only within {DIST} of the trails and lifts."],
   /* the grooming shed and pump house folds; the notice at the top of the panel ({MONTH} = monthName(operations.startMonth)) */
+  seasonMonths: ["SkiResort.Hub.SEASON_FMT[Months]", "{FROM} to {TO}"],
   opsGuestLossMore: ["SkiResort.Hub.OPERATIONS_FMT[GuestLossMore]", "{N} more trails"],
   opsCount: ["SkiResort.Hub.OPERATIONS_FMT[Count]", "{N} of {MAX}"],
   opsBuy: ["SkiResort.Hub.OPERATIONS_FMT[Buy]", "Buy one: {COST}"],

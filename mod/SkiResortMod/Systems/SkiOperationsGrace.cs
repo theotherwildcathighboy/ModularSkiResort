@@ -1,5 +1,5 @@
 // Serializable end of the free grooming and snowmaking of a city that is older than the grooming shed and the pump house, on the CITY
-// entity. m_LastFreeKey = the last open season (SnowGunPlumeRules.OpenSeasonKey) that needs neither building; from the next key on they
+// entity. m_LastFreeKey = the last open season (SeasonWindowRules.Key, the latest area's) that needs neither building; from the next key on they
 // are needed (OperationsRules.InForce). A new city holds OperationsRules.NeverFree.
 // Absent = a save of 1.0.0 to 1.1.2: SkiOperationsSystem adds it at the first load, with the season of that moment.
 // An older build skips this unknown type. Loaded here again, the city starts the grace once more.

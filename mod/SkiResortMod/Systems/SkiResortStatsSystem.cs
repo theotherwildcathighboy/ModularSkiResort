@@ -208,9 +208,12 @@ namespace SkiResortMod.Systems
         // close today. -1 = no daylight today: they stay closed.
         public bool Dark;
         public int UnlitOpenMin, UnlitCloseMin;
-        // The calendar's open season runs (SnowGunPlumeRules.InOpenSeason): a resort with no open trail waits for snow then, it is not
-        // closed for the summer. false on the Not linked row.
+        // The area's open season runs (SkiSeasonSystem.IsOpen): a resort with no open trail waits for snow then, it is not closed for the
+        // summer. false on the Not linked row.
         public bool OpenSeason;
+        // Its dates in force: the opening and the last month (0..11, -1 = never open) and whether they are the player's own.
+        public int SeasonOpen, SeasonClose;
+        public bool SeasonOwn;
 
         /// <summary>The terms NetMonth was computed from (-1 unknown).</summary>
         public HubMonthMoney NetTerms => new HubMonthMoney
@@ -456,6 +459,7 @@ namespace SkiResortMod.Systems
         private SkiResortAttractivenessSystem m_Attractiveness;
         private MountainJobsSystem m_MountainJobs;   // the SignNoRoad row: only while the sign carries jobs
         private OffSeasonStaffSystem m_OffSeason;   // IsOffSeason: the season hint "Closed for the summer"
+        private SkiSeasonSystem m_Seasons;          // each area's dates in force and its gun season
         private SkiSnowInjectionSystem m_Injection;
         private LiftCensusSystem m_Census;
         private ChairPinSystem m_ChairPin;
@@ -826,6 +830,7 @@ namespace SkiResortMod.Systems
             m_Attractiveness.RunLinks.Peer = m_RunLinks;
             m_MountainJobs = World.GetOrCreateSystemManaged<MountainJobsSystem>();
             m_OffSeason = World.GetOrCreateSystemManaged<OffSeasonStaffSystem>();
+            m_Seasons = World.GetOrCreateSystemManaged<SkiSeasonSystem>();
             m_Injection = World.GetOrCreateSystemManaged<SkiSnowInjectionSystem>();
             m_Census = World.GetOrCreateSystemManaged<LiftCensusSystem>();
             m_ChairPin = World.GetOrCreateSystemManaged<ChairPinSystem>();
@@ -2490,7 +2495,7 @@ namespace SkiResortMod.Systems
         private RunGunWhy TrailGunWhyOf(Entity trail, TrailSnowModel model, bool gunRun, out int pct, out int place)
         {
             PumpSupply pumps = m_Operations.PumpSupplyOf(trail, model, out place);
-            RunGunWhy why = HubRules.TrailGunWhyOf(gunRun, m_SnowLine.IsSnowGatingEnabled(), TrailSnow.GunSeason, model.NaturalKnown,
+            RunGunWhy why = HubRules.TrailGunWhyOf(gunRun, m_SnowLine.IsSnowGatingEnabled(), m_Seasons.GunsMayRun(m_Seasons.AreaOf(trail)), model.NaturalKnown,
                                                    TrailSnowRules.AnyMaking(model), model.ColdAreaM2 > 0f, pumps);
             if (why != RunGunWhy.NoPump)
                 place = 0;
@@ -2505,9 +2510,9 @@ namespace SkiResortMod.Systems
         {
             bool gating = m_SnowLine.IsSnowGatingEnabled();
             if (m_Injection.TryGetCatTrackModel(row.Entity, out RunSnowRules.TrackMadeSnow made))
-                return HubRules.TrackGunWhyOf(gunRun, gating, m_Injection.GunSeasonNow, m_Injection.GunSeasonKnown, made.GunShare,
+                return HubRules.TrackGunWhyOf(gunRun, gating, m_Injection.GunSeasonNow(row.Entity), m_Injection.GunSeasonKnown, made.GunShare,
                                               RunSnowRules.TrackGunsBuilding(made), false);
-            return HubRules.GunWhyOf(gunRun, gating, m_Injection.GunSeasonNow, m_Injection.GunSeasonKnown, true,
+            return HubRules.GunWhyOf(gunRun, gating, m_Injection.GunSeasonNow(row.Entity), m_Injection.GunSeasonKnown, true,
                                      gunRun && m_Injection.CatTrackGunsCanRun(row.Entity, row.NodeBottomM, row.NodeTopM));
         }
 
@@ -2519,7 +2524,7 @@ namespace SkiResortMod.Systems
             bool known = m_Injection.TryGetRunGunState(run, out SnowGunPlumeRules.GunState state, out float _) &&
                          state != SnowGunPlumeRules.GunState.Unknown;
             m_Injection.TryGetRunGunsRunning(run, out bool runningNow);
-            return HubRules.GunWhyOf(true, m_SnowLine.IsSnowGatingEnabled(), m_Injection.GunSeasonNow, known && m_Injection.GunSeasonKnown,
+            return HubRules.GunWhyOf(true, m_SnowLine.IsSnowGatingEnabled(), m_Injection.GunSeasonNow(run), known && m_Injection.GunSeasonKnown,
                                      state == SnowGunPlumeRules.GunState.Running, runningNow);
         }
 
@@ -3273,9 +3278,14 @@ namespace SkiResortMod.Systems
                 live.TopTempKnown = !float.IsNaN(topTemp);
                 live.TopTempC = live.TopTempKnown ? topTemp : 0f;
                 live.Snow = m_SnowReport.GetReport(sign);
-                live.OpenSeason = m_Injection.OpenSeasonForTrails;
+                live.OpenSeason = m_Seasons.IsOpen(sign);
+                SeasonWindow dates = m_Seasons.WindowOf(sign);
+                live.SeasonOwn = dates.Own;
+                live.SeasonOpen = SeasonWindowRules.OpenMonth(dates);
+                live.SeasonClose = SeasonWindowRules.CloseMonth(dates);
                 live.SeasonHint = (int)HubRules.Season(gating, row.Runs, live.Summer ? 0 : live.RunsOpen + live.RunsPartly, work.AnyGunRun,
-                    gunsLive, injectionOn && work.AnyGunOn, live.TopTempKnown, topTemp, freezing, margin, m_OffSeason.IsOffSeason(sign), live.OpenSeason);
+                    gunsLive, injectionOn && work.AnyGunOn, live.TopTempKnown, topTemp, freezing, margin, m_OffSeason.IsOffSeason(sign), live.OpenSeason,
+                    live.SeasonOwn && !live.OpenSeason);
 
                 // Share, estimate, jobs (the provider walk, the sign's workplace).
                 double sRes = 0.0;
@@ -3613,7 +3623,7 @@ namespace SkiResortMod.Systems
                 // no ski area: no prices of its own.
                 AreaTicket = -1, AreaLesson = -1, LessonDefault = -1, PassEarly = -1, PassRisePct = -1, PassSaleMask = -1, PassRiseMask = -1,
                 PassNextEarly = -1, PassNextRisePct = -1, PassNextSaleMask = -1, PassNextRiseMask = -1,
-                PassNow = -1, PassDemandPct = -1, ValueLeftPct = -1, SeasonMonth = -1, SeasonFirstMonth = -1,
+                PassNow = -1, PassDemandPct = -1, ValueLeftPct = -1, SeasonMonth = -1, SeasonFirstMonth = -1, SeasonOpen = -1, SeasonClose = -1,
                 WinterStart = -1f, WinterEnd = -1f, DayWorthPct = -1, PassLimit = -1, PassesInForce = -1, PassTicket = -1,
             };
             if (m_LiftCharge.TryGetResort(Entity.Null, out SkiLiftChargeSystem.ResortLiftCharge charge))
@@ -4533,7 +4543,7 @@ namespace SkiResortMod.Systems
                 h = Mix(h, (uint)(r.LodgeSeason + 1));
                 h = Mix(h, r.OutOfHours ? 1u : 0u);
                 h = Mix(h, (r.Dark ? 1u : 0u) | ((uint)(r.UnlitOpenMin + 1) << 1) | ((uint)(r.UnlitCloseMin + 1) << 16));
-                h = Mix(h, r.OpenSeason ? 1u : 0u);
+                h = Mix(h, (r.OpenSeason ? 1u : 0u) | (r.SeasonOwn ? 2u : 0u) | ((uint)(r.SeasonOpen + 1) << 4) | ((uint)(r.SeasonClose + 1) << 8));
                 h = Mix(h, (uint)(r.DayWorthPct + 1));
                 h = Mix(h, (uint)r.PassLimit);
                 h = Mix(h, (uint)r.PassLimitBy);

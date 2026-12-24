@@ -196,6 +196,11 @@ namespace ResortBatch
             Eq(HubRules.Season(true, 7, 0, true, false, false, true, 2.1f, 0f, 2f), SeasonHint.TooWarm, w, "Season(true,7,0,true,false,false,true,2.1,0,2)");
             Eq(HubRules.Season(true, 7, 0, false, false, false, true, 0.5f, 0f, 2f), SeasonHint.TooWarm, w, "Season(true,7,0,false,false,false,true,0.5,0,2)");
 
+            // out of the player's own months: closed for the season in any weather; an open trail still wins
+            Eq(HubRules.Season(true, 7, 0, true, true, true, true, -8f, 0f, 2f, false, false, true), SeasonHint.ClosedForSummer, w, "own months over, cold and guns on");
+            Eq(HubRules.Season(true, 7, 0, true, true, true, true, -8f, 0f, 2f, false, false, false), SeasonHint.WaitingForSnow, w, "automatic, cold and guns on");
+            Eq(HubRules.Season(true, 7, 2, true, true, true, true, -8f, 0f, 2f, false, false, true), SeasonHint.SnowSeason, w, "own months over, a trail still open");
+
             // NextStep
             Eq(HubRules.NextStep(0, 1, 3), NextStepKind.Lodge, w, "NextStep(0,1,3)");
             Eq(HubRules.NextStep(0, 0, 0), NextStepKind.Lodge, w, "NextStep(0,0,0)");

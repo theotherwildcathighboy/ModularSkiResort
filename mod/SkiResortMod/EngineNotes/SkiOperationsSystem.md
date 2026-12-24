@@ -36,7 +36,11 @@ After a load the first plan waits until every trail has its rating, one game hou
 
 - New city: `OperationsRules.NeverFree`, written when the load ends.
 - Save of 1.0.0 to 1.1.2: no component. The first simulation poll stores the season's key of that moment. The buildings are needed when
-  the key is higher: at the start of the next open season, one month before the climate's winter.
+  the key is higher.
+- The stored value is one number for the city: the latest key of all ski areas and of the climate (`SeasonWindowRules.Key`). Each area
+  needs the buildings from the day its own season with a higher key opens (`InForceFor`, `OperationsRules.InForceFor`). The other areas
+  keep their free season meanwhile. A player who moves the months later cannot stretch it: one year after the climate's own next season
+  opens, every area needs them.
 - During the grace no plan is made, unless the hub or the colors ask.
 
 The city entity has no PrefabRef. `LeftoverRecords.Query` (LeftoverClearSystem.cs) destroys entities with a saved type of ours and no
@@ -81,7 +85,7 @@ Missed grooming costs guests once the buildings are needed (`GroomDemandRules`).
 ## The notice of the free season
 
 `GraceNotice` is on from the load until the player closes it (`SkiNoticesClosed` on the city, saved) or the buildings are needed. The
-month it names is `SnowGunPlumeRules.OpenSeasonStartMonth` of the climate's winter.
+month it names is the opening month of the ski area the hub shows (`SeasonWindowRules.OpenMonth`).
 
 ## Readers
 
@@ -91,7 +95,7 @@ month it names is `SnowGunPlumeRules.OpenSeasonStartMonth` of the climate's wint
 | `SkiGroomerSystem` | `GetsMachine`, `Revision` |
 | Driving snowcats (`SkiGroomerSystem.Shed.cs`) | `Sheds`, `Rated`, `TryNightInput(gate, input, tours)` |
 | `SkiCoverageOverlaySystem` | `Coverage(shed, door, selected)` every frame, `LookVersion`, `CoverageOff` |
-| Hub (`SkiResortHubUISystem.Operations.cs`) | `InForce`, `GraceNotice`, `SeasonStartMonth`, `OpenSeason`, `GunSeason`, `TryArea`, `SnowOrder`, `Units`, and the player's `ChangeUnits`, `MoveSnow`, `CloseGraceNotice`, `GroomDemandOf` |
+| Hub (`SkiResortHubUISystem.Operations.cs`) | `InForceFor`, `GraceNotice`, `TryArea`, `SnowOrder`, `Units`, and the player's `ChangeUnits`, `MoveSnow`, `CloseGraceNotice`, `GroomDemandOf` |
 | `SkiResortStatsSystem` | `GroomWhyOf`, `PumpSupplyOf` (why a trail is not groomed, why its guns stand still), `Units`, `UnitUpkeepOf` |
 | `OffSeasonStaffSystem` | `AppendUnits`, `HasWork` (is there snow to groom, do the guns want water) |
 | `SkiDaySystem` | `GroomDemandOf` |

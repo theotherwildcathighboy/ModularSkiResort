@@ -109,6 +109,7 @@ namespace SkiResortMod.Systems
         private SkiRunCatalogSystem m_Catalog;
         private SkiSnowInjectionSystem m_Injection;
         private SnowLineSystem m_SnowLine;
+        private SkiSeasonSystem m_Seasons;
         private ClimateSystem m_Climate;
         private TimeSystem m_Time;
         private PrefabSystem m_Prefabs;
@@ -140,6 +141,7 @@ namespace SkiResortMod.Systems
             m_Catalog = World.GetOrCreateSystemManaged<SkiRunCatalogSystem>();
             m_Injection = World.GetOrCreateSystemManaged<SkiSnowInjectionSystem>();
             m_SnowLine = World.GetOrCreateSystemManaged<SnowLineSystem>();
+            m_Seasons = World.GetOrCreateSystemManaged<SkiSeasonSystem>();
             m_Climate = World.GetOrCreateSystemManaged<ClimateSystem>();
             m_Time = World.GetOrCreateSystemManaged<TimeSystem>();
             m_Prefabs = World.GetOrCreateSystemManaged<PrefabSystem>();
@@ -207,7 +209,7 @@ namespace SkiResortMod.Systems
                 int days = Math.Max(1, m_Time.daysPerYear);
                 RunSnowRules.HourAlignedDate((float)m_Climate.currentDate, days, out int hourKey);
                 SkiClimateCalendar.WinterWindow(m_Climate, m_Prefabs, out float winterStart, out float _);
-                int first = SnowReportRules.SeasonFirstMonthOf(winterStart);
+                int first = SeasonWindowRules.ReportFirstMonth(m_Seasons.WindowOf(sign), SnowReportRules.SeasonFirstMonthOf(winterStart));   // an early season counts its snow too
                 int seasonHours = SnowReportRules.SeasonHours(hourKey, SnowReportRules.MonthStartHour(first - 1, days), m_Precip.Length);
                 float baseH = m_SnowLine.GetBaseHeight(), lapse = m_SnowLine.GetLapsePerM(), freezing = m_SnowLine.GetFreezingTemperature();
                 r.SeasonFirstMonth = first;

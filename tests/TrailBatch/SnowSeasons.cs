@@ -134,6 +134,14 @@ namespace TrailBatch
                   TrailSnowRules.GatedState(RunSnowState.Unknown, 0.9f, ref h0, 0f, false, false) == RunSnowState.Closed &&
                   TrailSnowRules.GatedState(RunSnowState.Unknown, 0.2f, ref h0, 0f, false, true) == RunSnowState.Closed, "TB-R125-1e",
                   "Unknown: the share decides at once, never open out of the open season");
+            // the player's own season is over: closed at any hour, with any snow, and no source of a state opens
+            float h1 = 9f;
+            Check(TrailSnowRules.GatedState(RunSnowState.Open, 1f, ref h1, 0.1f, false, true, true, true) == RunSnowState.Closed && h1 == 0f &&
+                  TrailSnowRules.GatedState(RunSnowState.Unknown, 1f, ref h1, 0f, false, true, true, true) == RunSnowState.Closed &&
+                  RunSnowRules.SeasonGate(RunSnowState.Open, RunSnowState.Open, false, true) == RunSnowState.Closed &&
+                  RunSnowRules.SeasonGate(RunSnowState.Open, RunSnowState.Open, false) == RunSnowState.Open &&
+                  RunSnowRules.SeasonGate(RunSnowState.Closed, RunSnowState.Open, false) == RunSnowState.Closed, "TB-R330-1",
+                  "a trail stays open after the player's last month, or closes with the automatic dates while its snow holds");
             // the open season around a December to February winter (normalized: winter 11/12 to 14/12)
             float ws = 11f / 12f, we = 14f / 12f;
             bool Open(float month) => SnowGunPlumeRules.InOpenSeason("SeasonAutumn", (month - 1f) / 12f + 0.01f, ws, we);

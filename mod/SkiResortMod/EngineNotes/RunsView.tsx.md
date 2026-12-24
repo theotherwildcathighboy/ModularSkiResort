@@ -14,6 +14,12 @@ and the sheet has rows.
 While the game's Snow visuals option is off (`CityStats.snowVisualsOff`), one note sits above the list. The runs then draw almost no
 snow, and without the note the player could not tell that they still work.
 
+## The season fold
+
+`SeasonDates` stands above the list for every ski area with a sign. Its header shows the months in force, also while the climate sets them.
+The list below is what the months open and close, so the control is here and not in Finances. It is keyed by the sign, so clicked months that
+C# has not answered yet never show on another area.
+
 ## Joins
 
 Live run values join by entity id (`hubRules.runLiveMap`), and lift names join by `LiftRow.entity`. Both joins are memoized, so a live

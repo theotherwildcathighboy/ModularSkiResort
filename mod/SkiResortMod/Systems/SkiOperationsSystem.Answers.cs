@@ -60,7 +60,14 @@ namespace SkiResortMod.Systems
         /// <summary>++ when a plan, the season's rule or a load changed what a trail gets.</summary>
         internal int Revision { get; private set; }
 
-        /// <summary>Grooming needs a shed and snowmaking a pump house now.</summary>
+        /// <summary>Grooming needs a shed and snowmaking a pump house in this ski area now (Entity.Null: the trails without one).</summary>
+        internal bool InForceFor(Entity gate) => InForce && ForceOf(gate);
+
+        /// <summary>... for a trail: by the area it was read into, else by its sign.</summary>
+        private bool InForceForTrail(Entity trail) =>
+            InForce && ForceOf(m_Facts.TryGetValue(trail, out TrailFacts t) ? t.Area.Gate : m_Seasons.AreaOf(trail));
+
+        /// <summary>... in some ski area.</summary>
         internal bool InForce
         {
             get
@@ -71,14 +78,14 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>An older city in its free season: the hub's notice.</summary>
-        internal bool InGrace => m_Game && !m_Disabled && !InForce;
+        /// <summary>An older city whose ski area is in its free season: the hub's notice.</summary>
+        internal bool InGraceFor(Entity gate) => m_Game && !m_Disabled && !InForceFor(gate);
 
         /// <summary>The trail gets a machine of its own (SkiGroomerSystem): always without the limits and on a cat track, else when a groomer
         /// gets to it but has no way there over the snow. The others are driven by the snowcats of the sheds (TryNightInput). A trail that
         /// no plan holds yet waits: Revision moves with its plan.</summary>
         internal bool GetsMachine(Entity trail, bool catTrack) =>
-            catTrack || !InForce ||
+            catTrack || !InForceForTrail(trail) ||
             (m_Rated && m_Facts.TryGetValue(trail, out TrailFacts t) && t.Index >= 0 && t.Area.Plan != null && t.Area.Plan.Share[t.Index] > 0f &&
              !t.Area.Routed[t.Index]);
 
@@ -162,7 +169,7 @@ namespace SkiResortMod.Systems
         /// of an older city the guns need no pump house, so nothing is measured and the calendar alone decides.</summary>
         internal bool HasWork(Entity gate, OffSeasonRules.CloseKind kind)
         {
-            if (!m_Game || m_Disabled || !m_InForce)
+            if (!m_Game || m_Disabled || !m_InForce || !ForceOf(gate))
                 return true;
             return m_Areas.TryGetValue(gate, out Area a) && (kind == OffSeasonRules.CloseKind.PumpHouse ? a.WantM2 > 0f : a.SnowToGroom);
         }
@@ -174,7 +181,7 @@ namespace SkiResortMod.Systems
         internal double GroomDemandOf(Entity gate, List<Entity> runs, List<Entity> costs = null)
         {
             costs?.Clear();
-            if (!InForce || !m_Rated || !m_Areas.TryGetValue(gate, out Area a) || a.Plan == null || (a.Sheds.Count == 0 && a.ShedsResting > 0))
+            if (!InForceFor(gate) || !m_Rated || !m_Areas.TryGetValue(gate, out Area a) || a.Plan == null || (a.Sheds.Count == 0 && a.ShedsResting > 0))
                 return 1.0;
             var mean = new GroomDemandRules.Mean();
             m_CostOf.Clear();
@@ -212,7 +219,7 @@ namespace SkiResortMod.Systems
         /// and sheds. False with nothing to drive: the grace, no shed, no plan.</summary>
         internal bool TryNightInput(Entity gate, SnowcatNightInput into, out NightTours tours)
         {
-            tours = InForce && m_Rated ? ToursTonight(gate) : null;
+            tours = InForceFor(gate) && m_Rated ? ToursTonight(gate) : null;
             if (tours == null || tours.Tours.Count == 0 || !m_Areas.TryGetValue(gate, out Area a))
                 return false;
             into.Net = a.Net;
@@ -234,7 +241,7 @@ namespace SkiResortMod.Systems
             if (!Ready() || !m_Facts.TryGetValue(trail, out TrailFacts t) || t.Index < 0 || t.Area.Plan == null)
                 return false;
             GroomTrail g = t.Area.Facts[t.Index];
-            answer.Limited = InForce && g.NeedsGroomer;
+            answer.Limited = InForceFor(t.Area.Gate) && g.NeedsGroomer;
             answer.IntervalDays = g.IntervalDays;
             answer.Share = t.Area.Plan.Share[t.Index];
             int own = t.Area.Net.OfInput[t.Index];
@@ -260,7 +267,7 @@ namespace SkiResortMod.Systems
         internal PumpSupply PumpSupplyOf(Entity trail, TrailSnowModel model, out int place)
         {
             place = 0;
-            if (!InForce || !m_Facts.TryGetValue(trail, out TrailFacts t))
+            if (!m_Facts.TryGetValue(trail, out TrailFacts t) || !InForceFor(t.Area.Gate))
                 return PumpSupply.Enough;
             Area a = t.Area;
             PumpSupply supply = HubRules.PumpSupplyOf(a.PumpHouses, a.PumpHousesOff, model.WantAreaM2 > 0f, model.GunShare, a.PumpHousesResting);

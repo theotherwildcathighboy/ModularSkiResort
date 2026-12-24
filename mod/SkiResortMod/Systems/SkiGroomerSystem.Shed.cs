@@ -245,7 +245,7 @@ namespace SkiResortMod.Systems
                     return;   // just loaded: the plan waits for the trails' ratings
                 m_NightsMade = true;
                 foreach (Cat c in m_Cats)
-                    if (force && !m_Nights.Exists(n => n.Gate == c.Shed.Gate))
+                    if (force && m_Operations.InForceFor(c.Shed.Gate) && !m_Nights.Exists(n => n.Gate == c.Shed.Gate))
                         m_Nights.Add(new ShedNight { Gate = c.Shed.Gate, FromLoad = !m_ShedsShown });
             }
             bool all = true, busy = false;

@@ -164,6 +164,9 @@ namespace SkiResortMod.Systems
         /// season. False before the first snapshot. Main thread.</summary>
         internal bool IsSeasonKnownStation(Entity station) => station != Entity.Null && m_SeasonKnownStations.Contains(station);
 
+        /// <summary>The ski area of the lift <paramref name="station"/> belongs to, of the last snapshot; Entity.Null without one. Main thread.</summary>
+        internal Entity AreaOfStation(Entity station) => m_StationAreas.TryGetValue(station, out Entity sign) ? sign : Entity.Null;
+
         private const byte PairSeasonClosed = 1, PairOutOfHours = 2, PairRests = 4, PairNoPower = 8;
 
         /// <summary>The lift cannot run for want of power (LiftCharge.NoPowerHeld, past the debounce). Main thread.</summary>
@@ -231,6 +234,8 @@ namespace SkiResortMod.Systems
         private HashSet<Entity> m_SeasonStationsNext = new HashSet<Entity>();
         private HashSet<Entity> m_SeasonKnownStations = new HashSet<Entity>();   // Both stations of every complete lift whose season is known
         private HashSet<Entity> m_SeasonKnownStationsNext = new HashSet<Entity>();
+        private Dictionary<Entity, Entity> m_StationAreas = new Dictionary<Entity, Entity>();   // both stations of every linked lift
+        private Dictionary<Entity, Entity> m_StationAreasNext = new Dictionary<Entity, Entity>();
         // The first frame each complete lift was seen without power (carried snapshot to snapshot; a powered or gone row drops out)
         private Dictionary<LiftKey, uint> m_UnpoweredSince = new Dictionary<LiftKey, uint>();
         private Dictionary<LiftKey, uint> m_UnpoweredSinceNext = new Dictionary<LiftKey, uint>();
@@ -479,6 +484,7 @@ namespace SkiResortMod.Systems
             m_PairFlagsNext.Clear();
             m_SeasonStationsNext.Clear();
             m_SeasonKnownStationsNext.Clear();
+            m_StationAreasNext.Clear();
             m_UnpoweredSinceNext.Clear();
             m_TramLodgesNext.Clear();
             m_SightseeingLodgesNext.Clear();
@@ -573,6 +579,8 @@ namespace SkiResortMod.Systems
                     m_SeasonKnownStationsNext.Add(baseStation);
                     m_SeasonKnownStationsNext.Add(top);
                 }
+                if (lc.Sign != Entity.Null && !r.Base.IsNull && !r.Top.IsNull)
+                    m_StationAreasNext[baseStation] = m_StationAreasNext[top] = lc.Sign;
                 m_LiftsNext[new LiftKey(id, top)] = lc;
                 m_LiftListNext.Add(lc);
                 m_LiftBasesNext.Add(baseStation);
@@ -632,6 +640,7 @@ namespace SkiResortMod.Systems
             Swap(ref m_PairFlags, ref m_PairFlagsNext);
             Swap(ref m_SeasonStations, ref m_SeasonStationsNext);
             Swap(ref m_SeasonKnownStations, ref m_SeasonKnownStationsNext);
+            Swap(ref m_StationAreas, ref m_StationAreasNext);
             Swap(ref m_UnpoweredSince, ref m_UnpoweredSinceNext);
             Swap(ref m_TramLodges, ref m_TramLodgesNext);
             Swap(ref m_SightseeingLodges, ref m_SightseeingLodgesNext);
@@ -862,6 +871,8 @@ namespace SkiResortMod.Systems
             m_SeasonStationsNext.Clear();
             m_SeasonKnownStations.Clear();
             m_SeasonKnownStationsNext.Clear();
+            m_StationAreas.Clear();
+            m_StationAreasNext.Clear();
             m_UnpoweredSince.Clear();
             m_UnpoweredSinceNext.Clear();
             m_TramLodges.Clear();

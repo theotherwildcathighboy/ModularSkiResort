@@ -73,9 +73,10 @@ namespace SkiResortMod.Systems
             float bar = RunSnowRules.TrailOpenBarM(f);   // a bowl has no guns: the natural bar (20 in settled)
             share = CoverageRules.SnowShare(samples, m_BowlDepths, bar, out depthM);
             RunSnowState prevBowl = had ? b.State : RunSnowState.Unknown;
+            Entity sign = m_Seasons.AreaOf(run);
             // out of the open season a bowl does not open (one truth with the trails, RunSnowRules.SeasonGate)
             state = float.IsNaN(share) ? RunSnowState.Unknown
-                : RunSnowRules.SeasonGate(prevBowl, RunSnowRules.NextState(prevBowl, share), OpenSeasonForTrails);
+                : RunSnowRules.SeasonGate(prevBowl, RunSnowRules.NextState(prevBowl, share), m_Seasons.IsOpen(sign), m_Seasons.IsOver(sign));
             AreaClosedState route = had ? b.Route : default;
             if (state != RunSnowState.Unknown)
             {

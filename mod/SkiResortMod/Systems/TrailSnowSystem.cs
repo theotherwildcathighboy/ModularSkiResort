@@ -56,6 +56,7 @@ namespace SkiResortMod.Systems
         private TerrainSystem m_Terrain;
         private TimeSystem m_Time;            // the morning check
         private SkiOperationsSystem m_Operations;   // the limits of grooming and snowmaking
+        private SkiSeasonSystem m_Seasons;    // the season of each trail's ski area
         private SkiDaySystem m_SkiDays;       // the live precipitation (lazily: no update order between the two)
         private double m_LastHour = double.NaN;
         private int m_MorningChecks;
@@ -83,11 +84,6 @@ namespace SkiResortMod.Systems
         /// <summary>Trails with a live model (the injection keeps its measure readback alive for them).</summary>
         internal int TrailCount => m_Models.Count;
 
-        /// <summary>The gun season of the last pass.</summary>
-        internal bool GunSeason { get; private set; }
-        /// <summary>The open season at the last pass (SkiSnowInjectionSystem.OpenSeasonForTrails): the day log's TrailThin reads it.</summary>
-        internal bool OpenSeason { get; private set; }
-
         public override int GetUpdateInterval(SystemUpdatePhase phase) => 16;
 
         protected override void OnCreate()
@@ -102,6 +98,7 @@ namespace SkiResortMod.Systems
             m_Terrain = World.GetOrCreateSystemManaged<TerrainSystem>();
             m_Time = World.GetOrCreateSystemManaged<TimeSystem>();
             m_Operations = World.GetOrCreateSystemManaged<SkiOperationsSystem>();
+            m_Seasons = World.GetOrCreateSystemManaged<SkiSeasonSystem>();
             Mod.Log.Info($"{nameof(TrailSnowSystem)} created (per-segment trail snow: 1-D model, open state, bill, row 19)");
         }
 
@@ -168,10 +165,8 @@ namespace SkiResortMod.Systems
                 return;
             m_SnowLine.GetLocalTemperatureCoefficients(out float ambient, out float baseHeight, out float lapse);
             bool dark = m_Dark.Ready && m_Dark.DarkNow;
-            GunSeason = m_Injection.GunSeasonForTrails;
-            OpenSeason = m_Injection.OpenSeasonForTrails;
             bool snapKnown = m_Injection.TryGetSnapshotFrame(out uint snapFrame);
-            // the season rules: the patrol's morning check (TrailSnowRules.GatedState), the open season, the rain gate of the guns.
+            // the season rules: the patrol's morning check (TrailSnowRules.GatedState), the rain gate of the guns; the season itself per trail below.
             double hour = SkiDayRules.HourOf(m_Time.normalizedTime);
             bool check = TrailSnowRules.CrossedMorningCheck(m_LastHour, hour, dtHours);
             m_LastHour = hour;
@@ -187,7 +182,6 @@ namespace SkiResortMod.Systems
                 LapsePerM = lapse,
                 FreezingC = m_SnowLine.GetFreezingTemperature(),
                 MarginC = m_SnowLine.GetSnowmakingMarginC(),
-                GunSeason = GunSeason,
                 DtHours = dtHours,
                 Frame = frame,
                 SnapshotKnown = snapKnown,
@@ -199,7 +193,6 @@ namespace SkiResortMod.Systems
                 Continuity = true,   // The top-to-bottom rule is always on
                 Seasons = true,
                 MorningCheck = check,
-                OpenSeason = OpenSeason,
                 Raining = precip >= SkiDayRules.SnowPrecipMin,   // NaN (no ring yet) reads dry
             };
             // when: a trail without lights from its sunset close on, a lit one from 22:00 on
@@ -214,7 +207,7 @@ namespace SkiResortMod.Systems
             for (int phase = 0; phase < 2; phase++)
             {
                 if (phase == 1)
-                    env.NoPisteOpen = OpenPistes() == 0;
+                    CountOpenPistes();
                 foreach (KeyValuePair<Entity, TrailSnowModel> kv in m_Models)
                 {
                     Entity e = kv.Key;
@@ -230,6 +223,12 @@ namespace SkiResortMod.Systems
                     RunSnowState before = m.State;
                     int look = m.LookVersion;
                     env.Night = m.Features.Lights ? groomLit : groomUnlit;
+                    Entity sign = m_Seasons.AreaOf(e);
+                    env.GunSeason = m_Seasons.GunsMayRun(sign);
+                    env.OpenSeason = m_Seasons.IsOpen(sign);
+                    env.SeasonOver = m_Seasons.IsOver(sign);
+                    // a cat track without an area serves the whole city
+                    env.NoPisteOpen = phase == 1 && (sign == Entity.Null ? m_OpenPistes.Count == 0 : !m_OpenPistes.Contains(sign));
                     TrailSnowRules.Step(m, env, natural, traffic);
                     bool published = TrailSnowRules.Publish(m);
                     if (published || m.State != before)
@@ -251,14 +250,15 @@ namespace SkiResortMod.Systems
             m_Measured = measured;
         }
 
-        /// <summary>The pistes open now (TrailSnowEnv.NoPisteOpen).</summary>
-        private int OpenPistes()
+        private readonly HashSet<Entity> m_OpenPistes = new HashSet<Entity>();
+
+        /// <summary>The ski areas with a piste open now, Entity.Null among them for pistes without an area (TrailSnowEnv.NoPisteOpen).</summary>
+        private void CountOpenPistes()
         {
-            int n = 0;
-            foreach (TrailSnowModel m in m_Models.Values)
-                if (m.State == RunSnowState.Open && m.Features.IsPiste)
-                    n++;
-            return n;
+            m_OpenPistes.Clear();
+            foreach (KeyValuePair<Entity, TrailSnowModel> kv in m_Models)
+                if (kv.Value.State == RunSnowState.Open && kv.Value.Features.IsPiste)
+                    m_OpenPistes.Add(m_Seasons.AreaOf(kv.Key));
         }
 
         /// <summary>Adds models for new trails, drops removed ones, resamples a trail whose segment count changed.</summary>
@@ -366,12 +366,13 @@ namespace SkiResortMod.Systems
                 if (m.State == RunSnowState.Unknown)
                 {
                     bool snap = m_Injection.TryGetSnapshotFrame(out uint snapFrame);
-                    TrailSnowRules.FirstLook(m, snap ? NaturalOf(m) : null, snapFrame, true, m_Injection.OpenSeasonForTrails);
+                    bool openSeason = m_Seasons.IsOpen(m_Seasons.AreaOf(trail));
+                    TrailSnowRules.FirstLook(m, snap ? NaturalOf(m) : null, snapFrame, true, openSeason);
                     WriteThrough(trail, m);
                     m_LookVersion++;
                     m_Injection.NoteTrailSnowChanged();
                     Mod.Log.Info($"{Tag} [first] {SkiLog.Ent(trail)}: new trail, first look before its first pass: {m.State}, " +
-                                 $"mean {m.MeanDepthM:F2} m ({(snap ? "natural snow read" : "no snapshot yet")}, open season {m_Injection.OpenSeasonForTrails})");
+                                 $"mean {m.MeanDepthM:F2} m ({(snap ? "natural snow read" : "no snapshot yet")}, open season {openSeason})");
                 }
                 return m;
             }
@@ -552,9 +553,9 @@ namespace SkiResortMod.Systems
             Mod.Log.Info($"{Tag} [status] {n} trail(s), {segs} segment(s), {open} open ({noGunOpen} of {noGun} without guns, " +
                          $"open bar {RunSnowRules.NaturalSkiableDepthM:F2} m, keep {RunSnowRules.NaturalKeepDepthM:F2} m); " +
                          $"mean icy {icy / n:P0}, bare {bare / n:P0}; " +
-                         $"gun season {GunSeason}; pass mean {m_PassMsSum / Math.Max(1, m_Passes):F3} ms, max {m_PassMsMax:F3} ms; " +
+                         $"pass mean {m_PassMsSum / Math.Max(1, m_Passes):F3} ms, max {m_PassMsMax:F3} ms; " +
                          $"{m_Resampled} resample(s) since the load; natural snow deepest {natMax:F2} m settled ({rawMax:F2} m as fallen); " +
-                         $"open season {m_Injection.OpenSeasonForTrails}, {m_MorningChecks} morning check(s) since the load");
+                         $"{m_MorningChecks} morning check(s) since the load");
         }
 
         // ------------------------------------------------------------------------------------------------------------ reads (main thread)
@@ -607,7 +608,7 @@ namespace SkiResortMod.Systems
                 u = default;
                 return false;
             }
-            u = TrailSnowRules.Upkeep(m, GunSeason);
+            u = TrailSnowRules.Upkeep(m, m_Seasons.GunsMayRun(m_Seasons.AreaOf(trail)));
             return true;
         }
 

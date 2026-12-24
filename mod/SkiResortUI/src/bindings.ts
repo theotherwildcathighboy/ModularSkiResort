@@ -22,7 +22,7 @@ export const GROUP = "skiResort";
  * only when C#'s `contract` equals this. On a mismatch, the panel shows the Build strip and the tree controls (CORE only) and
  * says why.
  */
-export const HUB_CONTRACT = 129;
+export const HUB_CONTRACT = 130;
 
 /** The `contract` value while the C# binding is absent (the fallback). Real contracts start at 1. */
 export const CONTRACT_ABSENT = 0;
@@ -1434,8 +1434,13 @@ export interface ResortLive {
   /** The minutes after midnight those trails open and close today. -1 = no daylight today: they stay closed. */
   unlitOpenMin: number;
   unlitCloseMin: number;
-  /** The calendar's open season runs (C# SnowGunPlumeRules.InOpenSeason): with no open trail the resort waits for snow, never "summer". */
+  /** The area's open season runs (C# SkiSeasonSystem.IsOpen): with no open trail the resort waits for snow, never "summer". */
   openSeason: boolean;
+  /** The season's dates in force: the month (0..11) it opens in and the last month it is open. -1 = the climate has no ski season. */
+  seasonOpen: number;
+  seasonClose: number;
+  /** The dates are the player's own. false: the climate at the height of the area's trails sets them. */
+  seasonOwn: boolean;
   /** What a day at the area is worth to a guest in percent, 100..300 (C# SkiWorthRules.DayWorth: its attraction when fully open, 100 at
    *  least). The price curves stretch by it (hubRules.priceFactor and the others take it as a factor). -1 unknown. */
   dayWorthPct: number;
@@ -2259,6 +2264,7 @@ export const TRIGGER = {
   setSlopeOverlay: "setSlopeOverlay",  // the Runs tab's Slope colors chip
   setAreaTicket: "setAreaTicket",  // the area's ticket slider (sign, price)
   setAreaLesson: "setAreaLesson",  // the area's lesson price (sign, price)
+  setAreaSeason: "setAreaSeason",  // the area's season months (sign, opening month | last month << 4, -1 = by the climate)
   setAreaPassEarly: "setAreaPassEarly",  // the area's early pass price (sign, price)
   setAreaPassRise: "setAreaPassRise",  // the area's rise per step (sign, percent)
   setAreaPassMonths: "setAreaPassMonths",  // the area's month strip (sign, saleMask | riseMask << 12)
@@ -2585,6 +2591,8 @@ export const hubTriggers = {
   setAreaTicket: (sign: Entity, price: number): void => fire(TRIGGER.setAreaTicket, wire(sign), Math.round(price)),
   /** The area's own lesson price in money. C# snaps it (step 5, at most twice the default price) and stores it on the sign. */
   setAreaLesson: (sign: Entity, price: number): void => fire(TRIGGER.setAreaLesson, wire(sign), Math.round(price)),
+  /** The area's own season months, one int (hubRules.seasonArg: opening month | last month << 4), or -1: the climate sets the dates. */
+  setAreaSeason: (sign: Entity, months: number): void => fire(TRIGGER.setAreaSeason, wire(sign), Math.round(months)),
   /** The area's own early pass price (20-3,000 step 20). It starts the area's own plan from the plan it has now. */
   setAreaPassEarly: (sign: Entity, price: number): void => fire(TRIGGER.setAreaPassEarly, wire(sign), Math.round(price)),
   /** The area's rise per step (0-50 %, step 5). */

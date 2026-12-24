@@ -22,6 +22,8 @@ namespace SkiResortMod.Systems
         private readonly List<Entity> m_OpsRuns = new List<Entity>(32), m_OpsStations = new List<Entity>(16), m_OpsCosting = new List<Entity>(16);
         private readonly List<SkiOperationsSystem.UnitAnswer> m_OpsUnits = new List<SkiOperationsSystem.UnitAnswer>(4);
         private int m_OpsTicks;
+        private Entity m_OpsShown;   // the ski area the last push was for
+        private SkiSeasonSystem m_Seasons;
         private bool m_OpsWasActive;
 
         private void OnOperationsUnits(Entity building, bool buy) =>
@@ -60,7 +62,7 @@ namespace SkiResortMod.Systems
                 m_OpsWasActive = false;
                 return;
             }
-            if (m_OpsWasActive && --m_OpsTicks > 0)
+            if (m_OpsWasActive && --m_OpsTicks > 0 && m_OpsShown == m_SelectedResort)
                 return;
             m_OpsTicks = OpsRefreshFrames;
             FillOperations(m_OpsScratch);
@@ -76,11 +78,13 @@ namespace SkiResortMod.Systems
         private void FillOperations(OperationsRowRules.State s)
         {
             long money = MergeSystem.CityMoney();
-            s.Needed = m_Operations.InForce;
-            s.Notice = m_Operations.GraceNotice;
-            s.Open = m_Operations.OpenSeason;   // reads the climate's winter, which the start month needs
-            s.StartMonth = m_Operations.SeasonStartMonth;
-            s.GunSeason = m_Operations.GunSeason;
+            Entity shown = m_SelectedResort;      // the season's rules of the ski area the hub shows
+            s.Needed = m_Operations.InForceFor(shown);
+            s.Notice = m_Operations.GraceNotice(shown);
+            s.Open = m_Seasons.IsOpen(shown);
+            s.StartMonth = System.Math.Max(0, SeasonWindowRules.OpenMonth(m_Seasons.WindowOf(shown)));
+            s.GunSeason = m_Seasons.GunsMayRun(shown);
+            m_OpsShown = shown;
             s.CanBuyGroomer = money >= OperationsPrices.Buy(true);
             s.CanBuyPump = money >= OperationsPrices.Buy(false);
             s.Areas.Clear();
@@ -99,7 +103,7 @@ namespace SkiResortMod.Systems
                     m_Attractiveness.CopySiteMembers(sign, m_OpsRuns, m_OpsStations);
                     demand = m_Operations.GroomDemandOf(sign, m_OpsRuns, m_OpsCosting);
                 }
-                bool air = !float.IsNaN(a.PumpAirC) && s.Needed && order.Length > 0;
+                bool air = !float.IsNaN(a.PumpAirC) && m_Operations.InForceFor(sign) && order.Length > 0;
                 s.Areas.Add(new OperationsRowRules.Area
                 {
                     Sign = LiftCensusSystem.Ref(sign), Sheds = a.Sheds, ShedsOff = a.ShedsOff, Groomers = a.Groomers, PumpHouses = a.PumpHouses,

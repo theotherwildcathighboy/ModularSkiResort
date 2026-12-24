@@ -78,8 +78,8 @@ namespace SkiResortMod.Systems
         public const int NeverOpened = int.MinValue;
 
         /// <summary>The area stays in season without an open run: the calendar's open season runs (<paramref name="inOpenSeason"/>,
-        /// SnowGunPlumeRules.InOpenSeason) and the area has opened in it (<paramref name="openedKey"/> = <paramref name="seasonKey"/>,
-        /// SnowGunPlumeRules.OpenSeasonKey).</summary>
+        /// SkiSeasonSystem.IsOpen) and the area has opened in it (<paramref name="openedKey"/> = <paramref name="seasonKey"/>,
+        /// SeasonWindowRules.Key).</summary>
         public static bool StaysInSeason(bool inOpenSeason, int openedKey, int seasonKey) => inOpenSeason && openedKey == seasonKey;
 
         /// <summary>The area has opened this season: after a Step it is in season with an open run while the calendar's open season runs. A

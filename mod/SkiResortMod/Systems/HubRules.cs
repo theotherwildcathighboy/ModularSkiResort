@@ -418,10 +418,11 @@ namespace SkiResortMod.Systems
         /// is not active at all and injects nothing (the caller passes anyGunOn false then). anyGunOn = a bound snowmaking or night run had
         /// gun-gated texels at the last mask pass. Without the gates (from the load to the first mask pass) it uses the mean-based test
         /// instead. The 24-hour mean decides natural snow. Never "summer" while the calendar's open season runs
-        /// (<paramref name="openSeason"/>): a November before the first snow is too warm, not summer.</summary>
+        /// (<paramref name="openSeason"/>): a November before the first snow is too warm, not summer. Out of the player's own months
+        /// (<paramref name="ownClosed"/>) an area with no open trail is closed for the season in any weather.</summary>
         public static SeasonHint Season(bool gating, int runs, int runsOpenAny, bool anyGunRun, bool gunsLiveKnown,
                                         bool anyGunOn, bool topTempKnown, float topTempC, float freezingC, float marginC, bool offSeason = false,
-                                        bool openSeason = false)
+                                        bool openSeason = false, bool ownClosed = false)
         {
             if (!gating)
                 return SeasonHint.GatingOff;
@@ -432,6 +433,8 @@ namespace SkiResortMod.Systems
                                                    : topTempC <= freezingC + marginC);   // before the first mask pass
             if (runsOpenAny > 0)
                 return natural ? SeasonHint.SnowSeason : gun ? SeasonHint.SnowGunsOnly : SeasonHint.Thawing;
+            if (ownClosed)
+                return SeasonHint.ClosedForSummer;
             if (natural || gun)
                 return SeasonHint.WaitingForSnow;
             return offSeason && !openSeason ? SeasonHint.ClosedForSummer : SeasonHint.TooWarm;
@@ -449,7 +452,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The run tooltip's snow-gun line. <paramref name="gunRun"/> = a bound snowmaking or night run. <paramref name="gating"/>
-        /// = the snow gating setting is on. <paramref name="inSeason"/> = SnowGunPlumeRules.InGunSeason. <paramref name="stateKnown"/> /
+        /// = the snow gating setting is on. <paramref name="inSeason"/> = SkiSeasonSystem.GunsMayRun. <paramref name="stateKnown"/> /
         /// <paramref name="stateRunning"/> = the run's gun hysteresis state (Unknown = not known, Running vs Stopped).
         /// <paramref name="runningNow"/> = SnowGunPlumeRules.GunsRunning for the last pass (Running and a cold texel). Order: not a gun run, out of
         /// season, no measurement yet, making snow, too warm (Running but no texel cold enough), else stopped at the 3 ft depth (built, or

@@ -1,5 +1,5 @@
 /*
- * src/hub/RunsView.tsx - the Runs view: one context area, the piste-map toggle and the run list of the shown ski area.
+ * src/hub/RunsView.tsx - the Runs view: one context area, the season fold, the piste-map toggle and the run list of the shown ski area.
  * One list, no pager (this view and Lifts are the two that may scroll).
  * The piste-map check box shows C#'s value (pisteMap$), never a guess: a click sends setPisteMap(!value), and C# pushes the answer.
  * RunLine sends hoverRun on enter (dedup); leaving the list and unmounting send Null once (HubPanel covers the area switch and unmount).
@@ -24,6 +24,7 @@ import { CheckBox, Divider, Tip, cx, useFalling, useNumberSamples, useRowRename 
 import { RunHeader, RunLine, ToggleLegend, runTitle } from "./RunList";
 import { LiftSheetRows, QuickRunsRows, sheetShows } from "./QuickRunsControls";
 import { RunPropRows } from "./RunPropControls";
+import { SeasonDates } from "./SeasonDates";
 import { liftsOf, runsOf } from "./resortData";
 import styles from "./hub.module.scss";
 
@@ -69,6 +70,7 @@ export function RunsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): J
 
   const rows = useMemo(() => trailListOrder(runsOf(runs, selected)), [runs, selected]);   // Numbered trails by number
   const areaLive = useValue(resortLive$);
+  const seasonLive = isNullEntity(selected) ? null : liveOf(areaLive, selected);
   const offSeason = todaySummer(liveOf(areaLive, selected));   // On toggles read on-but-idle off-season
   // The area is closed for the night: the trail text leads with it. Not in the closed season
   // (hubRules.trailsNightClosed: the area's lift hours first, whatever the lifts do)
@@ -123,6 +125,7 @@ export function RunsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): J
           <Divider />
         </>
       )}
+      {seasonLive && <SeasonDates key={entityId(selected)} sign={selected} live={seasonLive} t={t} />}
       {/* The ground colors toggle is a control of the list, right aligned above it, not a column header. the key to the toggle
           columns at its left (only with rows to read) */}
       <div className={styles.pisteRow}>{rows.length > 0 ? <ToggleLegend t={t} /> : null}{toggle}</div>

@@ -4,6 +4,7 @@
 //          for good; saved and loaded again in between changes nothing. TB-OP2 a new city needs them from its first day.
 //   TB-OP3 one night has one number from noon to noon, over midnight and the New Year, and the next night the next number.
 //   TB-OP5 a trail the player closed asks for no groomer; opened again it does. A natural trail and a cat track never do.
+//   TB-OP6 per ski area: from the day its own next season opens, for good.
 //   TB-OP4 a trail is under its bar while it is closed and too little of it is covered; an unknown share counts as not covered.
 
 using System;
@@ -68,8 +69,37 @@ namespace TrailBatch
 
             Check(OperationsRules.UnderBar(false, 0.2f, 0.95f) && OperationsRules.UnderBar(false, float.NaN, 0.95f) && !OperationsRules.UnderBar(true, 0.2f, 0.95f) &&
                   !OperationsRules.UnderBar(false, 0.95f, 0.95f), "TB-OP4", "under the bar = closed and not covered");
+            OperationsAreas(winter);
             OperationsBill();
             GroomDemand();
+        }
+
+        /// <summary>TB-OP6: the free season per ski area. A save stores the latest key of its areas; each area then needs the buildings from the
+        /// day its own next season opens, never in the season that runs and never first in midsummer, whatever months the player gives it.</summary>
+        private static void OperationsAreas(float winter)
+        {
+            var climate = new SeasonClimate { WinterStart = winter, WinterEnd = 14f / 12f };
+            int wrong = 0;
+            for (int open = 0; open < 12; open++)
+                for (int close = 0; close < 12; close++)
+                    for (int load = 0; load < 12; load++)
+                    {
+                        SeasonWindow w = SeasonWindowRules.OwnMonths(climate, open, close);
+                        int Key(int m) => SeasonWindowRules.Key(w, 2030 + m / 12, m % 12 / 12f);
+                        int Climate(int m) => SnowGunPlumeRules.OpenSeasonKey(2030 + m / 12, m % 12 / 12f, winter);
+                        int stored = OperationsRules.FirstValue(false, Math.Max(Key(load), Climate(load)));
+                        bool was = false;
+                        for (int m = load; m < load + 40; m++)
+                        {
+                            bool force = OperationsRules.InForceFor(stored, Key(m), Climate(m));
+                            if ((was && !force) || (force && !was && m % 12 != open) || (force && m == load) || (!force && m > load + 24))
+                                wrong++;
+                            was = force;
+                        }
+                    }
+            Check(wrong == 0, "TB-OP6", wrong + " months where an area needs the buildings too early, at a day that is no opening, or not for good");
+            Check(OperationsRules.InForceFor(7, 7, 9) && !OperationsRules.InForceFor(7, 7, 8) && OperationsRules.InForceFor(OperationsRules.NeverFree, -5, -5),
+                  "TB-OP6", "moving the dates later gives a second free season, or a new city one");
         }
 
         /// <summary>TB-GD1, the four plans. TB-GD2, a trail groomed in part lies between its plan and never. TB-GD3, the area's mean: by

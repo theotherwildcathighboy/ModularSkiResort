@@ -1,7 +1,7 @@
 // OperationsRules: when the grooming shed and the pump house are needed, and which night it is. Pure (no engine types), tests/TrailBatch
 // runs it headless (TB-OP). SkiOperationsSystem feeds it; the capacities are in GroomCapacityRules and SnowCapacityRules.
-//   A city older than the buildings keeps its grooming and snowmaking until the next open season begins (one month before the climate's
-//   winter): SkiOperationsGrace holds the last free season (SnowGunPlumeRules.OpenSeasonKey). A new city needs them from the start.
+//   A city older than the buildings keeps its grooming and snowmaking until the ski area's next season opens:
+//   SkiOperationsGrace holds the last free season (SeasonWindowRules.Key). A new city needs them from the start.
 
 using System;
 
@@ -17,6 +17,12 @@ namespace SkiResortMod.Systems
 
         /// <summary>The buildings are needed in the season with this key.</summary>
         public static bool InForce(int lastFreeKey, int seasonKey) => seasonKey > lastFreeKey;
+
+        /// <summary>The buildings are needed in a ski area whose season has the key <paramref name="areaKey"/>: from the day its next season
+        /// opens. At the latest a year after the climate's own next season (<paramref name="climateKey"/>), so a player who moves the dates
+        /// later wins at most the months until then, never a second free season after that.</summary>
+        public static bool InForceFor(int lastFreeKey, int areaKey, int climateKey) =>
+            InForce(lastFreeKey, areaKey) || InForce(lastFreeKey, climateKey - 1);
 
         /// <summary>What a city stores when it has no value yet: a new one is never free, a loaded one is free in the season it is in.</summary>
         public static int FirstValue(bool newCity, int seasonKey) => newCity ? NeverFree : seasonKey;

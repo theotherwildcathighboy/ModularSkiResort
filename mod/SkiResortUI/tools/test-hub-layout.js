@@ -1276,6 +1276,17 @@ for (const [h, fs] of LARGEST_SIZES) {
     [`22-planner-${ft}`, h, at({ scenario: "Resort Planner plan, Ash Flat (runs, lifts, problems)", view: 1, tab: "trails" })],
     [`23-legend-${ft}`, h, { scenario: "Avalanche legend", hub: 0, whole: 1, fs }], [`24-map-${ft}`, h, at({ scenario: "Trail map open, Ash Flat (runs, lifts, problems)", view: 1, whole: 1 })]);
 }
+const R330 = [];
+// The season fold above the trail list: the climate's dates, own months, a winter closed by them. `--list=r330`.
+for (const fs of [1, 1.5]) {
+  const ft = fs > 1 ? "-largest" : "";
+  R330.push(
+    [`r330-01-closed${ft}`, 1080, { scenario: ASH, view: 1, fs }],
+    [`r330-02-climate${ft}`, 1080, { scenario: ASH, view: 1, foldText: "Ski season", hover: "Own season months", fs }],
+    [`r330-03-own${ft}`, 1080, { scenario: `${ASH}, own season months`, view: 1, foldText: "Ski season", hover: "Last month", fs }],
+    [`r330-04-own-over${ft}`, 1080, { scenario: `${ASH}, own season over`, view: 1, foldText: "Ski season", fs }],
+  );
+}
 const R277 = [];
 // The grooming shed and the pump house: their folds, the snowmaking order, the guests lost to missed grooming, the reasons in the Trails view, the notice of
 // the season without them, the one capacity line of the Overview and the Lifts view; at the normal and the largest text. `--list=r277`.
@@ -1959,6 +1970,7 @@ async function main() {
     if (shotsArg && process.argv.includes("--list=r37")) { await shots(b, base, path.resolve(shotsArg), R37); return 0; }
     if (shotsArg && process.argv.includes("--list=legend")) { await shots(b, base, path.resolve(shotsArg), LEGEND); return process.exitCode || 0; }
     if (shotsArg && process.argv.includes("--list=r304")) { await shots(b, base, path.resolve(shotsArg), R304); return 0; }
+    if (shotsArg && process.argv.includes("--list=r330")) { await shots(b, base, path.resolve(shotsArg), R330); return 0; }
     if (shotsArg && process.argv.includes("--list=r277")) { await shots(b, base, path.resolve(shotsArg), R277); return 0; }
     if (shotsArg && process.argv.includes("--list=r65")) { await shots(b, base, path.resolve(shotsArg), R65); return 0; }
     if (shotsArg && process.argv.includes("--list=r103")) { await shots(b, base, path.resolve(shotsArg), R103); return 0; }

@@ -438,9 +438,10 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The open season gate on a state step of any source (a bowl, a 1.0.x run, an estimate): out of the open season
-        /// (SnowGunPlumeRules.InOpenSeason) a run that was not Open does not open; an Open one keeps its snow rule.</summary>
-        public static RunSnowState SeasonGate(RunSnowState previous, RunSnowState next, bool openSeason) =>
-            next == RunSnowState.Open && previous != RunSnowState.Open && !openSeason ? RunSnowState.Closed : next;
+        /// (SeasonWindowRules.Open, per ski area) a run that was not Open does not open; an Open one keeps its snow rule. Once the player's
+        /// own season is over (<paramref name="seasonOver"/>, SeasonWindowRules.Over) none is open.</summary>
+        public static RunSnowState SeasonGate(RunSnowState previous, RunSnowState next, bool openSeason, bool seasonOver = false) =>
+            next == RunSnowState.Open && (seasonOver || (previous != RunSnowState.Open && !openSeason)) ? RunSnowState.Closed : next;
 
         /// <summary>A measured run's share. A closed run counts texels at the open bar (it opens at 3 ft). An open run counts them at the
         /// keep bar (it stays open on 1 ft). The first refresh of a load also counts them at the keep bar (Unknown: the label is not saved,
@@ -633,7 +634,7 @@ namespace SkiResortMod.Systems
         public static bool IsGunKind(RunKind kind) => RunFeatures.FromKind((int)kind).Snowmaking;
 
         /// <summary>Whether a run's snow guns can make snow now, one rule for snowmaking runs, night runs and cat tracks: it has snowmaking
-        /// and it is the gun season (SnowGunPlumeRules.InGunSeason. Out of it the injection's guns raise nothing, FoldRowsJob.GunGate
+        /// and it is the gun season (SkiSeasonSystem.GunsMayRun. Out of it the injection's guns raise nothing, FoldRowsJob.GunGate
         /// through SnowGunPlumeRules.RaisesThisPass). False for groomed and natural runs.</summary>
         public static bool GunsMakeSnow(RunFeatures f, bool inGunSeason) => f.Snowmaking && inGunSeason;
 

@@ -790,7 +790,7 @@ namespace SkiResortMod.Systems
         private readonly List<LedgerRun> m_LedgerRuns = new List<LedgerRun>();
         // This pass's frozen old runs (TrailConvertRules.LookOnly): injected for their look, never measured, booked or billed
         private readonly HashSet<Entity> m_LookOnlyRuns = new HashSet<Entity>();
-        private bool m_PassGunSeason = true;         // this pass is in the gun season (SnowGunPlumeRules.InGunSeason)
+        private SkiSeasonSystem m_Seasons;           // each run's season, by its ski area
         // The gun season is known only from the first evaluated pass of a load (the same idea as OffSeasonRules.AwaitsFirstObservation for
         // lodge staff). Until then the hub's gun line reads Waiting, no estimate credits the guns, and a cat track holds its saved made snow.
         private bool m_GunSeasonKnown;
@@ -809,8 +809,6 @@ namespace SkiResortMod.Systems
             public bool Open;
         }
         private int m_GunSeasonLogged = -1;          // the last season state logged (-1 none this load)
-        private float m_GunWinterStart = SnowLineRules.CalendarWinterStart;   // this climate's winter, read once per load
-        private float m_GunWinterEnd = SnowLineRules.CalendarWinterEnd;
         private uint m_PackLastFrame;                // the frame of the last refresh that stepped the cat track packs
         private bool m_PackFrameValid;
         private double m_MadeLoggedTotalM3;          // the Snow [made] line is written only when the total moved
@@ -961,48 +959,14 @@ namespace SkiResortMod.Systems
         /// <summary>++ whenever any run's guns-running flag changes or a run enters or leaves the map.</summary>
         internal int GunGeneration => m_GunGeneration;
 
-        /// <summary>Whether the last pass was in the gun season (the run tooltip's "out of season"). Before the first pass of a load
-        /// (GunSeasonKnown false) this is true. Callers then pass stateKnown false to HubRules.GunWhyOf, so it answers Waiting and never a
-        /// season it has not seen (the last load's value would be stale).</summary>
-        internal bool GunSeasonNow => !m_GunSeasonKnown || m_PassGunSeason;
+        /// <summary>Whether the run's ski area is in its gun season (the run tooltip's "out of season"). Before the first pass of a load
+        /// (GunSeasonKnown false) this is true. Callers then pass stateKnown false to HubRules.GunWhyOf, so it answers Waiting.</summary>
+        internal bool GunSeasonNow(Entity run) => !m_GunSeasonKnown || GunSeasonOf(run);
+
+        private bool GunSeasonOf(Entity run) => m_Seasons.GunsMayRun(m_Seasons.AreaOf(run));
 
         /// <summary>False from a load to its first evaluated pass: GunSeasonNow is not observed yet (the hub's gun line waits).</summary>
         internal bool GunSeasonKnown => m_GunSeasonKnown;
-
-        /// <summary>The gun season for the trail model: this pass's value once known, else the calendar rule on the climate's season and
-        /// date (the injection may be idle or off: a trail city with no polygon run never runs a real pass).</summary>
-        /// <summary>A closed trail may open now (SnowGunPlumeRules.InOpenSeason around this climate's winter, read at the injection's
-        /// first pass, else read here: the injection may never run a pass in a trail city). True before the systems are there.</summary>
-        internal bool OpenSeasonForTrails
-        {
-            get
-            {
-                if (m_ClimateSystem == null || m_TimeSystem == null)
-                    return true;
-                if (m_GunSeasonLogged < 0 && m_PrefabSystem != null)
-                    SkiClimateCalendar.WinterWindow(m_ClimateSystem, m_PrefabSystem, out m_GunWinterStart, out m_GunWinterEnd);   // cached per climate
-                return SnowGunPlumeRules.InOpenSeason(m_ClimateSystem.currentSeasonName, m_TimeSystem.normalizedDate, m_GunWinterStart, m_GunWinterEnd);
-            }
-        }
-
-        /// <summary>The open season OpenSeasonForTrails tests, as one number (SnowGunPlumeRules.OpenSeasonKey). Read after it.</summary>
-        internal int OpenSeasonKey =>
-            m_TimeSystem == null ? 0 : SnowGunPlumeRules.OpenSeasonKey(m_TimeSystem.year, m_TimeSystem.normalizedDate, m_GunWinterStart);
-
-        /// <summary>The month (0..11) an open season begins in on this climate. Read after OpenSeasonForTrails.</summary>
-        internal int OpenSeasonStartMonth => SnowGunPlumeRules.OpenSeasonStartMonth(m_GunWinterStart);
-
-        internal bool GunSeasonForTrails
-        {
-            get
-            {
-                if (m_GunSeasonKnown)
-                    return m_PassGunSeason;
-                if (m_ClimateSystem == null || m_TimeSystem == null)
-                    return true;
-                return SnowGunPlumeRules.InGunSeason(m_ClimateSystem.currentSeasonName, m_TimeSystem.normalizedDate, m_GunWinterStart, m_GunWinterEnd);
-            }
-        }
 
         /// <summary>The trails the measure-only readback keeps measured (their natural snow, TrySampleDepthM). Bowls are not in it (TrailSnowSystem
         /// skips them); every measure request adds BowlsToMeasure() next to it.</summary>
@@ -1020,13 +984,13 @@ namespace SkiResortMod.Systems
         internal bool CatTrackGunsCanRun(Entity run, float bottomY, float topY)
         {
             if (m_TrailSnow != null && m_TrailSnow.ModelOf(run) is TrailSnowModel tm)   // A cat-track trail's own model
-                return IsRunBound(run) && m_TrailSnow.GunSeason && tm.ColdAreaM2 > 0f && tm.Features.Snowmaking;
+                return IsRunBound(run) && GunSeasonOf(run) && tm.ColdAreaM2 > 0f && tm.Features.Snowmaking;
             if (!IsRunBound(run))
                 return false;
-            bool inSeason = m_GunSeasonKnown && m_PassGunSeason;
+            bool inSeason = m_GunSeasonKnown && GunSeasonOf(run);
             if (TryGetCatTrackModel(run, out RunSnowRules.TrackMadeSnow made))
                 return RunSnowRules.TrackGunsCanRun(inSeason, made);
-            return SnowGunPlumeRules.TrackGunsCanRun(inSeason, EstimateShare(RunKind.CatTrack, bottomY, topY));
+            return SnowGunPlumeRules.TrackGunsCanRun(inSeason, EstimateShare(run, RunKind.CatTrack, bottomY, topY));
         }
 
         /// <summary>Whether a cat track's guns make snow now (its plumes, SkiSnowGunPlumeSystem). While the injection runs and the track has a
@@ -1037,7 +1001,7 @@ namespace SkiResortMod.Systems
             if (m_TrailSnow != null && m_TrailSnow.ModelOf(run) != null)   // A cat-track trail's own model
                 return IsRunBound(run) && m_TrailSnow.GunsMaking(run);
             if (IsRunBound(run) && TryGetCatTrackModel(run, out RunSnowRules.TrackMadeSnow made))
-                return m_GunSeasonKnown && m_PassGunSeason && RunSnowRules.TrackGunsBuilding(made);
+                return m_GunSeasonKnown && GunSeasonOf(run) && RunSnowRules.TrackGunsBuilding(made);
             return CatTrackGunsCanRun(run, bottomY, topY);
         }
 
@@ -1058,7 +1022,7 @@ namespace SkiResortMod.Systems
         {
             if (m_TrailSnow != null && m_TrailSnow.ModelOf(run) is TrailSnowModel tm)   // A cat-track trail's own model
                 return tm.PlanAreaM2 > 0f ? tm.MakingAreaM2 / tm.PlanAreaM2 : 0f;
-            if (!m_GunSeasonKnown || !m_PassGunSeason || !m_TrackMade.TryGetValue(run, out RunSnowRules.TrackMadeSnow made))
+            if (!m_GunSeasonKnown || !GunSeasonOf(run) || !m_TrackMade.TryGetValue(run, out RunSnowRules.TrackMadeSnow made))
                 return 0f;
             return made.MakingShare;
         }
@@ -1087,7 +1051,7 @@ namespace SkiResortMod.Systems
             SnowGunPlumeRules.GunState before = run.GunState;
             SnowGunPlumeRules.GunState next = SnowGunPlumeRules.NextGunState(before, packM);
             m_GunStateNext[run.Run] = next;
-            m_GunRunningNext[run.Run] = SnowGunPlumeRules.GunsRunning(before, cold, m_PassGunSeason);
+            m_GunRunningNext[run.Run] = SnowGunPlumeRules.GunsRunning(before, cold, run.GunSeason);
             if (!float.IsNaN(packM))
                 m_GunPackM[run.Run] = packM;
             if (next == before)
@@ -1240,7 +1204,8 @@ namespace SkiResortMod.Systems
                     kind = runFeatures.SnowKind;
                 bool isTrack = kind == RunKind.CatTrack;
                 bool gunsOn = kind != RunKind.CatTrack || m_RunProps.CatTrackGunsOn(run);
-                float share = EstimateShare(kind, bottomY, topY, gunsOn);
+                float share = EstimateShare(run, kind, bottomY, topY, gunsOn);
+                Entity sign = m_Seasons.AreaOf(run);
                 // While the injection runs, a cat track's guns are its made-snow model (a pack built over game hours), and an estimate
                 // never opens it (TrackEstimatedSnowShare). Until its first refresh it reads its saved made snow and saved open state
                 // (SkiTrackSnow, SkiTrackPack v2), the same previous state its first refresh uses.
@@ -1254,7 +1219,7 @@ namespace SkiResortMod.Systems
                 {
                     Kind = kind,
                     Source = RunSnowSource.Estimated,
-                    State = RunSnowRules.SeasonGate(previous, RunSnowRules.NextState(previous, share), OpenSeasonForTrails),
+                    State = RunSnowRules.SeasonGate(previous, RunSnowRules.NextState(previous, share), m_Seasons.IsOpen(sign), m_Seasons.IsOver(sign)),
                     Share = share,
                     OpenShare = share,
                     WorstBand = float.NaN,
@@ -1397,6 +1362,7 @@ namespace SkiResortMod.Systems
             m_SimulationSystem = World.GetOrCreateSystemManaged<SimulationSystem>();
             m_TimeSystem = World.GetOrCreateSystemManaged<TimeSystem>();   // the Snow [day] key
             m_SnowLineSystem = World.GetOrCreateSystemManaged<SnowLineSystem>();
+            m_Seasons = World.GetOrCreateSystemManaged<SkiSeasonSystem>();
             m_PrefabSystem = World.GetOrCreateSystemManaged<PrefabSystem>();
             m_Ownership = World.GetOrCreateSystemManaged<SkiRunOwnershipSystem>();
             m_RunProps = World.GetOrCreateSystemManaged<SkiRunPropSystem>();
@@ -1827,19 +1793,18 @@ namespace SkiResortMod.Systems
             float freezing = m_SnowLineSystem.GetFreezingTemperature();
             float margin = m_SnowLineSystem.GetSnowmakingMarginC();   // the margin, once per pass
             NoteSettingChanges(margin);
-            if (m_GunSeasonLogged < 0)
-                SkiClimateCalendar.WinterWindow(m_ClimateSystem, m_PrefabSystem, out m_GunWinterStart, out m_GunWinterEnd);
-            // the gun season (around this climate's winter: a vanilla winter / summer name decides first). Out of it the guns raise,
-            // bill and plume nothing. One line per change.
-            m_PassGunSeason = SnowGunPlumeRules.InGunSeason(m_ClimateSystem.currentSeasonName, m_TimeSystem.normalizedDate, m_GunWinterStart, m_GunWinterEnd);
+            // The gun season, per ski area (SkiSeasonSystem). Out of it the guns raise, bill and plume nothing. One line per change of the
+            // automatic one.
             m_GunSeasonKnown = true;
-            if (m_GunSeasonLogged != (m_PassGunSeason ? 1 : 0))
+            bool gunSeason = m_Seasons.GunsMayRun(Entity.Null);
+            if (m_GunSeasonLogged != (gunSeason ? 1 : 0))
             {
-                Mod.Log.Info($"Snow [guns] season {(m_PassGunSeason ? "IN" : "OUT")} (season '{m_ClimateSystem.currentSeasonName}', date " +
-                             $"{m_TimeSystem.normalizedDate:F3}, winter {m_GunWinterStart:F3} to {m_GunWinterEnd:F3}): snow guns run " +
+                SeasonWindow window = m_Seasons.WindowOf(Entity.Null);
+                Mod.Log.Info($"Snow [guns] season {(gunSeason ? "IN" : "OUT")} (season '{m_ClimateSystem.currentSeasonName}', date " +
+                             $"{m_TimeSystem.normalizedDate:F3}, winter {window.WinterStart:F3} to {window.WinterEnd:F3}): snow guns run " +
                              $"{SnowGunPlumeRules.MonthsBeforeWinter:F0} months before winter to {SnowGunPlumeRules.MonthsAfterWinter:F0} after" +
                              (m_GunSeasonLogged < 0 ? " — first this load" : ""));
-                m_GunSeasonLogged = m_PassGunSeason ? 1 : 0;
+                m_GunSeasonLogged = gunSeason ? 1 : 0;
             }
 
             SnapshotChoice snap = ChooseSnapshot(frame);
@@ -2415,14 +2380,14 @@ namespace SkiResortMod.Systems
         private const int StuckRenderFrames = 120;
 
         /// <summary>The day-mean estimate for a run not in the table (RunSnowRules.EstimatedRunShare, the rule RefreshRunSnow uses for a run it
-        /// could not measure): freezing + the margin while a snowmaking run, night run or cat track can make snow (this pass's gun season, and
+        /// could not measure): freezing + the margin while a snowmaking run, night run or cat track can make snow (its area's gun season, and
         /// <paramref name="gunsOn"/>: a cat track's switch, true for a run), else freezing. A groomed run gets freezing + 0. CatTrackGunsCanRun asks with
         /// the guns on, as the guns' own reach.</summary>
-        private float EstimateShare(RunKind kind, float bottomY, float topY, bool gunsOn = true)
+        private float EstimateShare(Entity run, RunKind kind, float bottomY, float topY, bool gunsOn = true)
         {
             return RunSnowRules.EstimatedRunShare(kind, bottomY, topY, m_SnowLineSystem.GetDayMeanTemperature(),
                 m_SnowLineSystem.GetFreezingTemperature(), m_SnowLineSystem.GetSnowmakingMarginC(), m_SnowLineSystem.GetBaseHeight(),
-                m_SnowLineSystem.GetLapsePerM(), m_GunSeasonKnown && m_PassGunSeason, gunsOn);
+                m_SnowLineSystem.GetLapsePerM(), m_GunSeasonKnown && GunSeasonOf(run), gunsOn);
         }
 
         /// <summary>The per-run table, once per evaluated pass (right after BuildMask, before any early return). Per run: the measured share
@@ -2435,7 +2400,6 @@ namespace SkiResortMod.Systems
             m_OpenChanges.Clear();
             bool changed = false;
             float dayMean = float.NaN;   // fetched lazily (SnowLineSystem caches it per game hour)
-            bool openSeason = OpenSeasonForTrails;   // a closed run opens only in the open season (RunSnowRules.SeasonGate)
             float baseHeight = m_SnowLineSystem.GetBaseHeight();
             float lapse = m_SnowLineSystem.GetLapsePerM();
             int measured = 0, estimated = 0, open = 0, closed = 0, opening = 0, closing = 0;
@@ -2514,7 +2478,7 @@ namespace SkiResortMod.Systems
                     // model below (a pack built over game hours), so its estimate is natural snow only, and it never opens the track
                     // (TrackEstimatedSnowShare: no measured snow under it).
                     share = RunSnowRules.EstimatedRunShare(input.Kind, input.BottomY, input.TopY, dayMean, freezing, margin, baseHeight, lapse,
-                        m_GunSeasonKnown && m_PassGunSeason, !isTrack && input.GunsOn);
+                        m_GunSeasonKnown && GunSeasonOf(input.Run), !isTrack && input.GunsOn);
                     if (isTrack)
                         share = RunSnowRules.TrackEstimatedSnowShare(prevState, share);
                 }
@@ -2544,8 +2508,9 @@ namespace SkiResortMod.Systems
                 next.WorstIsBottom = worstIsBottom;
                 next.OpenShare = openShare;
                 next.Gap = RunSnowRules.Gap(share, openShare, worstIsBottom);
-                // the open season gate and the one truth (RunSnowRules.SeasonGate / OpenFactor): the factor is 0 unless the state is Open
-                next.State = RunSnowRules.SeasonGate(prevState, RunSnowRules.NextState(prevState, openShare), openSeason);
+                // the area's season gate and the one truth (RunSnowRules.SeasonGate / OpenFactor): the factor is 0 unless the state is Open
+                Entity sign = m_Seasons.AreaOf(input.Run);
+                next.State = RunSnowRules.SeasonGate(prevState, RunSnowRules.NextState(prevState, openShare), m_Seasons.IsOpen(sign), m_Seasons.IsOver(sign));
                 if (isTrack)
                     QueueTrackSave(input.Run, next.State);
                 float m = RunSnowRules.OpenFactor(next.State, openShare);
@@ -2690,7 +2655,7 @@ namespace SkiResortMod.Systems
         {
             if (m_LedgerRuns.Count == 0)
                 return;
-            int seasonKey = RunSnowRules.SnowSeasonKey(m_TimeSystem.year, m_TimeSystem.normalizedDate, m_GunWinterStart);
+            int seasonKey = RunSnowRules.SnowSeasonKey(m_TimeSystem.year, m_TimeSystem.normalizedDate, m_Seasons.WindowOf(Entity.Null).WinterStart);
             var partials = new List<NativeArray<float>>(m_LedgerRuns.Count);
             JobHandle chain = default;
             try
@@ -2758,7 +2723,7 @@ namespace SkiResortMod.Systems
                 made = SavedTrack(input.Run);
             // The air now, by elevation: GetLocalTemperature's own coefficients (ambient at the base height, minus the lapse above it).
             m_SnowLineSystem.GetLocalTemperatureCoefficients(out float airC, out float airBase, out float airLapse);
-            bool inSeason = m_GunSeasonKnown && m_PassGunSeason;
+            bool inSeason = m_GunSeasonKnown && GunSeasonOf(input.Run);
             bool gunsAvailable = RunSnowRules.GunsMakeSnow(RunKind.CatTrack, inSeason, input.GunsOn);
             bool reachAvailable = RunSnowRules.GunsMakeSnow(RunKind.CatTrack, inSeason, true);
             float before = made.Share;
@@ -2770,7 +2735,7 @@ namespace SkiResortMod.Systems
                 Mod.Log.Info($"Snow [track] cat track {input.Run.Index}:{input.Run.Version} " +
                              (made.Share > 0f ? "guns started: made snow on " : "made snow gone: ") +
                              $"{before * 100f:F0} % -> {made.Share * 100f:F0} % of the vertical, pack {made.DepthM:F2} m (guns " +
-                             $"{(input.GunsOn ? "on" : "Off")}, season {(m_GunSeasonKnown ? (m_PassGunSeason ? "IN" : "OUT") : "unknown")}, " +
+                             $"{(input.GunsOn ? "on" : "Off")}, season {(m_GunSeasonKnown ? (inSeason ? "IN" : "OUT") : "unknown")}, " +
                              $"air at the track {trackC:F1} C, day mean {dayMean:F1} C)");
             if (gunBefore != made.Gun && gunBefore != RunSnowRules.PackGun.Unknown)
                 Mod.Log.Info($"Snow [track] cat track {input.Run.Index}:{input.Run.Version} guns {made.Gun}: pack {made.DepthM:F2} m on " +
@@ -3324,6 +3289,7 @@ namespace SkiResortMod.Systems
             public int X0, Y0, X1, Y1;      // the run's texel bounds (the ledger job's box)
             public bool GunRun;             // a snowmaking or night run (its guns follow SnowGunPlumeRules)
             public SnowGunPlumeRules.GunState GunState;   // the state this pass's fold used
+            public bool GunSeason;          // its area's gun season when it was scheduled
         }
 
         /// <summary>margin = the snowmaking margin, snap = the snapshot this pass measures from, frame = this pass's sim frame. Fills
@@ -3988,6 +3954,7 @@ namespace SkiResortMod.Systems
             // Register for cleanup before scheduling, and reassign the caller's chain (by ref) after every ScheduleParallel: whatever throws
             // mid-way, BuildMask's catch-drain can always complete every scheduled job and dispose every buffer.
             ushort slot = (ushort)Math.Min(pending.Count + 1, ushort.MaxValue);   // the Owner plane value
+            bool gunSeason = gunRun && GunSeasonOf(run);
             pending.Add(new PendingRun
             {
                 Kind = kind,
@@ -4002,6 +3969,7 @@ namespace SkiResortMod.Systems
                 X0 = runX0, Y0 = runY0, X1 = runX1, Y1 = runY1,
                 GunRun = gunRun,
                 GunState = gunState,
+                GunSeason = gunSeason,
             });
 
             chain = new RasterizeRowsJob
@@ -4036,7 +4004,7 @@ namespace SkiResortMod.Systems
                 BarNorm = RunSnowRules.SkiableNorm,   // injected runs open at 3 ft (0.91 m), the bar of every run
                 Slot = slot,
                 Owner = m_Owner,
-                GunGate = gunRun && !SnowGunPlumeRules.RaisesThisPass(gunState, m_PassGunSeason),   // the guns raise only in the gun season
+                GunGate = gunRun && !SnowGunPlumeRules.RaisesThisPass(gunState, gunSeason),   // the guns raise only in the gun season
                 Bands = bands,
                 BandsOn = measure,
                 BandBottomY = bottomY,

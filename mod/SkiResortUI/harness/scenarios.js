@@ -145,7 +145,7 @@
     outOfHours: false,
     // Contract 114: the sunset rule (a December day at 47 degrees north)
     dark: false, unlitOpenMin: 540, unlitCloseMin: 972,
-    openSeason: true,
+    openSeason: true, seasonOpen: 10, seasonClose: 4, seasonOwn: false,
     // a small hill (attraction 44): a day is worth 1, its passes in force and their limit
     dayWorthPct: 100, passLimit: 430, passesInForce: 420, passLimitBy: 1, passTicket: 65, skiDaysRoom: 480,
     budgets: [144, 72, 63, 117, 108, 99, 90, 207, 26, 7, 8, 8, 7, 7, 8, 29],
@@ -491,7 +491,7 @@
   // contract 113: grooming sheds and pump houses. No area has one in the base; the "shed and pump house" scenarios below do.
   const operations = { needed: true, notice: false, startMonth: 9, open: true, gunSeason: true, groomerBuy: 45000, groomerSell: 22500, groomerUpkeep: 750,
     pumpBuy: 40000, pumpSell: 20000, pumpUpkeep: 1000, canBuyGroomer: true, canBuyPump: true, areas: [] };
-  const base = { hubOpen: false, contract: 129, operations, skiDay, residentSkiers, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
+  const base = { hubOpen: false, contract: 130, operations, skiDay, residentSkiers, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
     resorts: [], resortLive: [], selectedResort: NULL, runs: [], runLive: [], lifts: [], problems: [], city, pisteMap: true, follow: 0, history: [],
     liftLine: { available: true, active: false, state: "PickBase", type: "" }, quickRuns, lodgeParking, lodgeSeats, buildings,
     joinRefused: { trail: { index: 0, version: 0 }, partly: false, why: "", shortM: 0 },
@@ -746,6 +746,13 @@
   window.SkiScenarios["Ash Flat (runs, lifts, problems), a quiet summer, lodges open"] = Object.assign({}, window.SkiScenarios["Ash Flat, closed for the summer"], {
     resortLive: [Object.assign({}, window.SkiScenarios["Ash Flat, closed for the summer"].resortLive[0],
       { lodgesActive: 2, lodgesOffSeason: 0, lodgeSeason: 4, lodgePart: 6, attraction: 18, attractionFull: 22 }), live2] });
+  // The area's own season months: December to March, and a January closed because they ended in December.
+  window.SkiScenarios["Ash Flat (runs, lifts, problems), own season months"] = Object.assign({}, window.SkiScenarios["Ash Flat (runs, lifts, problems)"], {
+    resortLive: [Object.assign({}, live, { seasonOwn: true, seasonOpen: 11, seasonClose: 2 }), live2] });
+  window.SkiScenarios["Ash Flat (runs, lifts, problems), own season over"] = Object.assign({}, window.SkiScenarios["Ash Flat, closed for the summer"], {
+    city: Object.assign({}, city, { month: 0 }),
+    resortLive: [Object.assign({}, window.SkiScenarios["Ash Flat, closed for the summer"].resortLive[0],
+      { seasonOwn: true, seasonOpen: 10, seasonClose: 11, seasonMonth: 6, topTempC: -8, lodgeSeason: 5 }), live2] });
   // A November thaw after the opening: every trail closed, the lodges and their staff stay. Status line, Today note, price line and
   // the school's reason say "waiting for snow", never summer or off-season (ResortLive.openSeason). The second with the tram running.
   window.SkiScenarios["Ash Flat (runs, lifts, problems), waiting for snow"] = Object.assign({}, window.SkiScenarios["Ash Flat, closed for the summer"], {

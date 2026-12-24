@@ -425,9 +425,10 @@ namespace SkiResortMod.Systems
         /// from <paramref name="leadHours"/> before the opening to <paramref name="lagHours"/> after its own closing, 22:00 with its night
         /// run open, else sunset). The floods' gate (SkiDarkSignalSystem, lag FloodGraceHours) and the groomers' park window (SkiGroomerSystem). An area
         /// whose night run is not known yet (after a load, until a pass on a released score) reads <paramref name="nightWhenUnknown"/>
-        /// (DarkSignalRules.SessionNightRun); before the areas are read (AreasRead) one such area is assumed
-        /// (DarkSignalRules.SessionBeforeAreasRead). Main thread, no allocation.</summary>
-        internal bool AnyLiftSession(OffSeasonStaffSystem offSeason, double hour, double leadHours, double lagHours, bool nightWhenUnknown)
+        /// (DarkSignalRules.SessionNightRun), and with <paramref name="seasons"/> given, whether its own season is open; before the areas are
+        /// read (AreasRead) one such area is assumed (DarkSignalRules.SessionBeforeAreasRead). Main thread, no allocation.</summary>
+        internal bool AnyLiftSession(OffSeasonStaffSystem offSeason, double hour, double leadHours, double lagHours, bool nightWhenUnknown,
+                                     SkiSeasonSystem seasons = null)
         {
             if (!IsArmed)
                 return false;
@@ -437,7 +438,8 @@ namespace SkiResortMod.Systems
             foreach (KeyValuePair<Entity, AreaMemory> pair in m_State)
             {
                 AreaMemory mem = pair.Value;
-                if (mem.HasPass && DarkSignalRules.LiftSession(DarkSignalRules.SessionNightRun(mem.NightKnown, mem.NightRunOpen, nightWhenUnknown),
+                bool unknown = seasons != null && !mem.NightKnown ? seasons.IsOpen(pair.Key) : nightWhenUnknown;
+                if (mem.HasPass && DarkSignalRules.LiftSession(DarkSignalRules.SessionNightRun(mem.NightKnown, mem.NightRunOpen, unknown),
                                                                offSeason != null && offSeason.IsOffSeason(pair.Key), hour, leadHours, lagHours, dayClose))
                     return true;
             }

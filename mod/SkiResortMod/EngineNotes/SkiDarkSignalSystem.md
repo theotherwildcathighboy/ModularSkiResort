@@ -57,8 +57,8 @@ Citations: decompile 1.6.4f1. The cited files are byte-identical in 1.6.2f1.
   `SkiDaySystem.AnyLiftSession` loops the areas. So the floods of a station light on a dark evening while its lift runs, also on a day
   without a night run.
 - After a load the area score is held for about a game minute, so the night run is not known yet
-  (`DarkSignalRules.SessionNightRun`). The floods then assume a night run in the trails' open season
-  (`SkiSnowInjectionSystem.OpenSeasonForTrails`): a night session loaded at 20:45 is lit from the first frame. The groomers assume one
+  (`DarkSignalRules.SessionNightRun`). The floods then assume a night run in the open season of the station's ski area
+  (`SkiSeasonSystem.IsOpen`). So a night session loaded at 20:45 is lit from the first frame. The groomers assume one
   always: they stay parked until it is known.
 - Before that, until the first ski-day pass applies (`SkiDaySystem.AreasRead`, a few hundred frames), no area has a pass at all.
   `AnyLiftSession` then assumes one in-season area with an unknown night run (`DarkSignalRules.SessionBeforeAreasRead`), so the same
