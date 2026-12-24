@@ -176,6 +176,7 @@ namespace SkiTestBridge
                 case "transit": return TransitCommand(args);   // public transport lines and depots, and a line's vehicles (TestBridgeSystem.Transit.cs)
                 case "why": return WhyCommand(args);   // one citizen's reasons, or everybody on the way to a place (TestBridgeSystem.Why.cs)
                 case "trip": return TripCommand(args);   // one way by car, transit and on foot: start, then read (TestBridgeSystem.Trip.cs)
+                case "parking": return ParkingCommand(args);   // car places around a point and whose cars stand there (TestBridgeSystem.Parking.cs)
                 case "signs": return SignsCommand(args);   // hand-placed trail signs: state (TestBridgeSystem.Signs.cs)
                 case "worldpick": return WorldPickCommand(args);   // world pick: state, aimCim, aimTrail (TestBridgeSystem.WorldPick.cs)
                 case "shed": return ShedCommand(args);   // snow sheds: status, edges, hosts under, traffic under (TestBridgeSystem.Shed.cs)

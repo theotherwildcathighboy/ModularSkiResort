@@ -114,7 +114,8 @@ Read with `transit`, change with `transit action=set line="Tram 1" vehicles=17`.
   so read the asset before you say that a fee moves anybody.
 - **Cars of the household stay where they were parked** until that person comes back; at home the game may move one that stands too far away
   (`CitizenBehaviorSystem.cs:568-588`).
-  - In a test: a full lot at night means nobody drove home. Read `market` (`parkingFull`) and `ParkedCar` with `dump`.
+  - In a test: a full lot at night means nobody drove home. `parking near=x,z,radius` counts spaces, free places and whose cars
+    stand there; `market` has `parkingFull`.
 
 ## Services
 
