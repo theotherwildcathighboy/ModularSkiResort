@@ -144,6 +144,7 @@ Notes...
 - A new cat track shows the game's own snow until its first grooming.
 - With two ski areas, a lift no longer stops while it leads to an open trail of the other area.
 - A new Welcome Sign now also takes the trails of the lifts that join it. Until now they stayed with the old ski area, and the lifts stopped. A trail that lifts of both areas reach stays where it is.
+- When you bulldoze a Welcome Sign, trails whose lifts join another ski area now move there with them. Only the other trails are deleted. The dialog says how many.
 - When the nearest ski area is sold out or sells no passes, households now buy a season pass from the next one in reach.
 - "Guests not arriving in time" no longer appears because guests went to another ski area.
 - Night skiing at one ski area no longer keeps the snow groomers of the others at the shed.

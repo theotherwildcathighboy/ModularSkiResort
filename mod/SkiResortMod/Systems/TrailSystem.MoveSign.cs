@@ -1,5 +1,6 @@
-// Trails that change their ski area with the lifts they hang on (SkiResortAttractivenessSystem.TwoAreas.cs picks them): only the sign of the
-// saved SkiRunBinding changes, the fees and flags stay. No undo step: the sign is a building, which Ctrl+Z does not take back.
+// Trails that change their ski area with the lifts they hang on (SkiResortAttractivenessSystem.TwoAreas.cs picks them, when a
+// sign is placed or bulldozed): only the sign of the saved SkiRunBinding changes, the fees and flags stay. No undo step: the sign is a
+// building, which Ctrl+Z does not take back.
 
 using System.Collections.Generic;
 using Colossal.Entities;
@@ -10,36 +11,18 @@ namespace SkiResortMod.Systems
 {
     public sealed partial class TrailSystem
     {
-        /// <summary>Binds the runs (trails, or run areas of 1.0) to <paramref name="sign"/>. The trails of one converted network score as one run
-        /// and move together, and the old run area behind a trail goes with it. Returns how many runs a player sees moved.</summary>
+        /// <summary>Binds the runs (trails, or run areas of 1.0) and what moves with them (WithTheirGroups) to <paramref name="sign"/>. Returns
+        /// how many runs a player sees moved.</summary>
         internal int MoveToSign(List<Entity> runs, Entity sign)
         {
-            int moved = 0;
-            var groups = new HashSet<Entity>();
+            var all = new HashSet<Entity>();
             var sources = new HashSet<Entity>();
-            for (int i = 0; i < runs.Count; i++)
+            WithTheirGroups(runs, all, sources);
+            int moved = 0;
+            foreach (Entity run in all)
             {
-                if (!Bind(runs[i], sign))
-                    continue;
-                moved++;
-                if (!EntityManager.TryGetComponent(runs[i], out SkiTrail t))
-                    continue;
-                if (t.m_Source != Entity.Null)
-                    sources.Add(t.m_Source);
-                Entity group = GroupOf(t);
-                if (group != Entity.Null)
-                    groups.Add(group);
-            }
-            if (groups.Count > 0)
-            {
-                using (NativeArray<Entity> es = m_Trails.ToEntityArray(Allocator.Temp))
-                {
-                    for (int i = 0; i < es.Length; i++)
-                    {
-                        if (groups.Contains(GroupOf(EntityManager.GetComponentData<SkiTrail>(es[i]))) && Bind(es[i], sign))
-                            moved++;
-                    }
-                }
+                if (Bind(run, sign))
+                    moved++;
             }
             foreach (Entity source in sources)
                 Bind(source, sign);
@@ -49,6 +32,34 @@ namespace SkiResortMod.Systems
                 m_Ownership.NoteBindingsMoved();
             }
             return moved;
+        }
+
+        /// <summary>The trails of one converted network score as one run and move together (<paramref name="all"/>, the runs included), and the old
+        /// run area behind a trail goes with it (<paramref name="sources"/>). Both sets are added to.</summary>
+        internal void WithTheirGroups(List<Entity> runs, HashSet<Entity> all, HashSet<Entity> sources)
+        {
+            var groups = new HashSet<Entity>();
+            for (int i = 0; i < runs.Count; i++)
+            {
+                all.Add(runs[i]);
+                if (!EntityManager.TryGetComponent(runs[i], out SkiTrail t))
+                    continue;
+                if (t.m_Source != Entity.Null)
+                    sources.Add(t.m_Source);
+                Entity group = GroupOf(t);
+                if (group != Entity.Null)
+                    groups.Add(group);
+            }
+            if (groups.Count == 0)
+                return;
+            using (NativeArray<Entity> es = m_Trails.ToEntityArray(Allocator.Temp))
+            {
+                for (int i = 0; i < es.Length; i++)
+                {
+                    if (groups.Contains(GroupOf(EntityManager.GetComponentData<SkiTrail>(es[i]))))
+                        all.Add(es[i]);
+                }
+            }
         }
 
         /// <summary>The converted network a trail scores with (SkiResortAttractivenessSystem.CollectTrailRuns), Null for any other trail.</summary>

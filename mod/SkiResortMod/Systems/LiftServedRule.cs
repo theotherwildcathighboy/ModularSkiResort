@@ -1480,6 +1480,29 @@ namespace SkiResortMod.Systems
             }
         }
 
+        /// <summary>The Welcome Sign of some lifts goes. <paramref name="liftArea"/> = per lift the area it belongs to afterwards, -1 = none.
+        /// <paramref name="into"/> = per run the area it can move to: the one of the lift that serves it, directly or downhill, every finished
+        /// lift read as powered. -1 = no lift of a remaining area serves it. A chain goes where the run at its top goes, so no run loses its
+        /// service. The caller picks the runs of the sign that goes. Per event: it allocates.</summary>
+        public static void AreasWithoutSign(List<float3> runTops, RunLinks links, List<Lift> lifts, List<int> liftArea, List<Chord> chords,
+            List<bool> catTracks, List<int> into)
+        {
+            into.Clear();
+            var some = new List<Lift>(lifts.Count);
+            AllPowered(lifts, some);
+            for (int l = 0; l < some.Count; l++)
+            {
+                Lift lift = some[l];
+                lift.Complete &= liftArea[l] >= 0;
+                some[l] = lift;
+            }
+            var serving = new List<int>(runTops.Count);
+            var roots = new List<int>(runTops.Count);
+            AssignLinked(runTops, links, some, chords, serving, new List<float>(), new List<int>(), roots, new List<int>(), catTracks);
+            for (int r = 0; r < runTops.Count; r++)
+                into.Add(roots[r] >= 0 ? liftArea[serving[roots[r]]] : -1);
+        }
+
         /// <summary>AssignLinked's served roots with only the lifts whose <paramref name="mask"/> value is <paramref name="want"/>.</summary>
         private static List<int> RootsOf(List<float3> runTops, RunLinks links, List<Lift> lifts, List<bool> mask, bool want,
             List<Chord> chords, List<bool> catTracks)

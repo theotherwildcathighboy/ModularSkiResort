@@ -2,6 +2,23 @@
 
 When a sign (a `Building`) is deleted, our own code deletes the ski runs bound to it.
 
+Its runs whose lifts join another sign do not go: they move there first (below).
+
+## Runs that move with their lifts
+
+A second sign placed by mistake takes the trails of its lifts. So its bulldoze must give them back.
+
+* `MoveWithLifts` runs before the delete, in the same frame. It asks `SkiResortAttractivenessSystem.RunsThatStay` and binds the runs with `TrailSystem.MoveToSign`.
+  The cascade then finds only the rest.
+* Lifts link live to the nearest sign. So the question is: which sign is nearest to each lift's base station once this one is gone, within the tether?
+  `LiftServedRule.AreasWithoutSign` then gives each run the sign of the lift that serves it. A run that no such lift serves is deleted.
+* The served lists are those of the last recompute. The run's own sign is read from `SkiRunBinding` now, because a run can move after a recompute.
+* The last sign of the city, or a sign with no other sign near its lifts: every run is deleted, as before.
+* Delete all tags the runs and every sign `Deleted` in PostTool. No sign is left at Modification2, so nothing moves.
+* A relocated sign keeps its entity and is never `Deleted`. A sign placed in the same frame as the delete is not in the sign list yet and takes nothing.
+* Undo steps of a trail read the sign the trail has now, so an undo does not bring back a sign that is gone.
+* An exception here disables the cascade like any other: the runs stay as paid orphans.
+
 ## Why our own cascade
 
 Runs carry no `Owner` and the sign carries no `SubArea` buffer, so every vanilla cascade ignores the relation:
@@ -69,7 +86,8 @@ Vanilla already prompts for any non-spawnable building (`ConfirmationNeeded`, Bu
 * `BulldozeToolSystem.EventConfirmationRequested` is a public `Action` and `ConfirmAction` is public, so no Harmony and no reflection is needed.
   The chain moves into `m_VanillaConfirm` and our handler takes the field. As a result, the delegate removal in `ToolUISystem.OnDestroy` misses. This is harmless,
   because it only happens at world shutdown.
-* A sign with no bound run, or a preview with no sign, goes to the vanilla chain. So it is one prompt either way.
+* The dialog counts with the same question as the cascade. When some runs move, `CONFIRM_SOME` names how many of all are deleted.
+* A sign with no run to delete, or a preview with no sign, goes to the vanilla chain. So it is one prompt either way.
 * The tool sits in `State.Waiting` until `ConfirmAction` (BulldozeToolSystem.cs:1567-1573, 1610-1616). Every path must end in a dialog. Any
   exception falls back to the vanilla prompt.
 * The bulldozer is the only player route to a deleted sign. `ActionsSection.deletable` holds only for a District, a ServiceUpgrade or a

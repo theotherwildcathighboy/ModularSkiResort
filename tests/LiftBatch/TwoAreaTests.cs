@@ -2,6 +2,7 @@
 // - TA-1 the lift serves an open trail of the other area (LiftServedRule.ServesOpenElsewhere), never with one area
 // - TA-2 such a lift is not held with its own area (LiftClosedRule.ClosedWith), and the hold keeps its game hour
 // - TA-3 the trails of the lifts the new sign took follow it, a trail the other area's lifts reach stays, and none loses its service
+// - TA-5 a sign goes: its trails move with their lifts to the sign those join, the rest is deleted (LiftServedRule.AreasWithoutSign)
 
 using System;
 using System.Collections.Generic;
@@ -24,6 +25,7 @@ namespace LiftBatch
             Elsewhere();
             Hold();
             Follow();
+            SignGone();
             s_Check = null;
         }
 
@@ -85,6 +87,14 @@ namespace LiftBatch
                 var into = new List<int> { 99 };
                 LiftServedRule.FollowNewSign(Tops, Links, Areas, New, Lifts, new List<bool>(ofNewSign), Chords, null, into);
                 return into;
+            }
+
+            /// <summary>Per run the area it can move to when a sign goes, given the area each lift belongs to afterwards.</summary>
+            public string After(params int[] liftArea)
+            {
+                var into = new List<int> { 99 };
+                LiftServedRule.AreasWithoutSign(Tops, Links, Lifts, new List<int>(liftArea), Chords, null, into);
+                return string.Join(",", into);
             }
 
             public string Served()
@@ -172,6 +182,39 @@ namespace LiftBatch
             all.Lifts[0] = l;
             all.Solve();
             Check(all.Follow(false, true).Count == 2, W, "a power cut at the old area's lift gives none of its trails away");
+        }
+
+        private static void SignGone()
+        {
+            const string W = "two-areas/TA-5";
+            var h = new Hill();
+            string before = h.Served();
+            List<int> taken = h.Follow(false, true);
+            foreach (int r in taken)
+                h.Areas[r] = New;
+            h.Solve();
+            // The sign placed by mistake goes, both lifts belong to the old sign again
+            string after = h.After(Old, Old);
+            Check(after == "0,0,0,0,0,-1", W, "every served trail has the old sign to go to, the one without a lift has none, got " + after);
+            foreach (int r in taken)
+                h.Areas[r] = Old;
+            h.Solve();
+            Check(taken.Count == 2 && h.Served() == before, W, "sign placed and bulldozed: the hill is as it was, no trail lost");
+
+            var one = new Hill();
+            Check(one.After(-1, -1) == "-1,-1,-1,-1,-1,-1", W, "the last sign, or no other one near the lifts: every trail is deleted, as before");
+            Check(one.After(-1, New) == "1,1,-1,1,1,-1", W, "only lift 1 finds another sign: the trails out of its reach are deleted, got " + one.After(-1, New));
+            string split = one.After(Old, New);
+            Check(split.StartsWith("1,1,0,") && split.EndsWith(",-1"), W, "each lift joins another sign: a trail goes with the lift that serves it, got " + split);
+            Check(split == "1,1,0,0,0,-1" || split == "1,1,0,0,1,-1" || split == "1,1,0,1,0,-1" || split == "1,1,0,1,1,-1", W,
+                  "a trail both lifts reach goes to one of the two and is not deleted, got " + split);
+            LiftServedRule.Lift l = one.Lifts[1];
+            l.Power = LiftPower.NoPower;
+            one.Lifts[1] = l;
+            Check(one.After(-1, New) == "1,1,-1,1,1,-1", W, "a power cut does not cost a trail");
+            l.Complete = false;
+            one.Lifts[1] = l;
+            Check(one.After(-1, New) == "-1,-1,-1,-1,-1,-1", W, "an unfinished lift holds no trail");
         }
     }
 }
