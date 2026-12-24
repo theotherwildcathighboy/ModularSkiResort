@@ -1647,7 +1647,7 @@ namespace SkiResortMod.Systems
                     if (ti >= 0 && ti < m_Tracks.Length)
                         mem.Tracks[c] = m_Tracks[ti];
                 }
-                TripDay(mem, a, sign);
+                TripDay(mem, a, sign, ro);
                 RoomPass(mem, a, sign, co);
                 BudgetPass(mem, a);
                 SkiDayRules.ClassTrack car = mem.Tracks[(int)SkiDayRules.TravelClass.Car];
@@ -1780,9 +1780,10 @@ namespace SkiResortMod.Systems
                 Revision++;
         }
 
-        /// <summary>The learned trip times, once a day at 05:00 (SkiDayRules.LearnDayKey, EndTripDay), and the decisions this pass refused for time. Writes the
-        /// tracks in both places, as the pass does. Main thread, the pass is complete.</summary>
-        private void TripDay(AreaMemory mem, int a, Entity sign)
+        /// <summary>The learned trip times, once a day at 05:00 (SkiDayRules.LearnDayKey, EndTripDay), and the decisions this pass refused for time. The
+        /// part of the extra draw too, from the residents who arrived or failed on the way (EndDrawDay). Writes the tracks in both places, as the
+        /// pass does. Main thread, the pass is complete.</summary>
+        private void TripDay(AreaMemory mem, int a, Entity sign, in ResolveOut ro)
         {
             int day = SkiDayRules.LearnDayKey(m_PassDay, m_PassClock * 24.0);
             if (mem.TripDay == SkiDayRules.NoMonth || day > mem.TripDay)   // the game's date can round down at midnight for a moment
@@ -1804,7 +1805,11 @@ namespace SkiResortMod.Systems
                         m_Tracks[ti] = t;
                 }
                 Array.Clear(mem.RefusedForTime, 0, 3);
+                SkiDayRules.EndDrawDay(ref mem.Way, mem.WayArrived, mem.WayFailed);   // before the first day: no guest yet, so no change
+                mem.WayArrived = mem.WayFailed = 0;
             }
+            mem.WayArrived += ro.ArrivedWalk + ro.ArrivedCar + ro.ArrivedNoCar - ro.ArrivedTourists;
+            mem.WayFailed += ro.FailedOnTheWay;
             int row = a * CM.Count;
             for (int c = 0; c < 3 && row + CM.Count <= m_ClaimMeasure.Length; c++)
                 mem.RefusedForTime[c] += m_ClaimMeasure[row + CM.TooLateClosing + c] + m_ClaimMeasure[row + CM.TooLateOwn + c];
@@ -1857,6 +1862,7 @@ namespace SkiResortMod.Systems
                 }
             }
             aj.FreeRoom = mem.FreeRoom;
+            aj.DrawPart = mem.Way.Part;
             m_Areas[a] = aj;
         }
 
@@ -2331,7 +2337,7 @@ namespace SkiResortMod.Systems
         {
             SkiDayRules.ClassTrack car = mem.Tracks[(int)SkiDayRules.TravelClass.Car];
             string speeds = "trip time expected for guests with a car " + TripText(car) + Invariant($" (their arrivals alone {car.SpeedKmPerHour:F2} km per game hour)");
-            return Invariant($"draw x{mem.Draw:F2} (free room {mem.FreeRoom}, {PlacesText(mem.DrawPlaces)}); pool {m.Pool} (locals {m.Pool - m.PoolTourists}, tourists {m.PoolTourists}); sent {m.Sent} (walk {m.SentWalk}, car {m.SentCar}, ") +
+            return Invariant($"draw x{mem.Draw:F2} (free room {mem.FreeRoom}, {PlacesText(mem.DrawPlaces)}, {100.0 * mem.Way.Part:F0} % of the extra draw, {100.0 * mem.Way.Arrived / mem.Way.Ended:F0} % arrived lately); pool {m.Pool} (locals {m.Pool - m.PoolTourists}, tourists {m.PoolTourists}); sent {m.Sent} (walk {m.SentWalk}, car {m.SentCar}, ") +
                    Invariant($"no car {m.SentNoCar}; tourists {m.SentTourists}); arrived {m.Arrived} (tourists {m.ArrivedTourists}); failed ") +
                    Invariant($"{m.Gone + m.Retargeted + m.Expired} (gone {m.Gone}, retargeted {m.Retargeted}, expired {m.Expired}); mean trip h walk ") +
                    Mean(m.HoursWalk, m.ArrivedWalk) + " car " + Mean(m.HoursCar, m.ArrivedCar) + " no car " + Mean(m.HoursNoCar, m.ArrivedNoCar) +
@@ -3832,6 +3838,7 @@ namespace SkiResortMod.Systems
                     CutOff = (byte)(SkiHazardSystem.CutOffArea(sign) ? 1 : 0),   // debris on its road
                     FreeRoom = mem.FreeRoom,
                     BeforeLoad = mem.BeforeLoad,
+                    DrawPart = mem.Way.Part,
                 });
                 mem.RoomDue = true;   // worked out again once the pass on this snapshot is back (RoomPass)
                 for (int c = 0; c < 3; c++)
@@ -5352,6 +5359,9 @@ namespace SkiResortMod.Systems
             public bool RoomDue;
             public int FreeRoom, BeforeLoad, DrawPlaces = int.MaxValue;
             public double Draw = 1.0;
+            // the part of the extra draw, and the residents of the learning day in progress who arrived or whom the way stopped (memory only)
+            public SkiDayRules.DrawWay Way = SkiDayRules.NewDrawWay();
+            public int WayArrived, WayFailed;
             // the game day of the last RoomPass look and this month's tourist guests at its start (longer months only)
             public int TouristDay = SkiDayRules.NoMonth, TouristsBefore;
             public SkiDayMonth This = SkiDayMonth.Empty(), Last = SkiDayMonth.Empty();

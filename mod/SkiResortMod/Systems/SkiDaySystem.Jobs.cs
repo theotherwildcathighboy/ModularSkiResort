@@ -272,6 +272,7 @@ namespace SkiResortMod.Systems
             public double RushPowder;   // Powder when it is at the powder mark, else 0 (RushFactor reads it: 0 = no rush)
             public int FreeRoom;        // the full-day room minus a day's tourist guests, 0 = not known yet (SkiDayRules.FreeRoom)
             public int BeforeLoad;      // residents from before the load who are still on the way or here (CountBeforeLoadJob)
+            public double DrawPart;     // the part of the extra draw this hill gets (SkiDayRules.DrawWay)
             public byte CutOff;         // 1 = avalanche debris on the sign's or a base station's road (SkiHazardSystem.CutOffArea)
         }
 
@@ -333,6 +334,7 @@ namespace SkiResortMod.Systems
         {
             public int ArrivedDepot;   // of the arrivals, those whose claim target was a bus depot
             public int Residents;      // per-pass snapshot: of OnTheWay + OnSite, the residents (SkiDayRules.DrawPlaces)
+            public int FailedOnTheWay; // of the pass's failures, the residents whom the way stopped (SkiDayTiming.FailedOnTheWay)
             public int OnTheWay, OnSite, ArrivedWalk, ArrivedCar, ArrivedNoCar, ArrivedTourists, Gone,
                        Retargeted, RetargetedAtOrigin, Expired, Left, ArrivedNoLeisure;
             public double HoursWalk, HoursCar, HoursNoCar, FirstHours;
@@ -867,6 +869,11 @@ namespace SkiResortMod.Systems
                                 ro.Held++;
                         }
                     }
+                    SkiDayRules.ReachCause cause = !failure ? SkiDayRules.ReachCause.None
+                        : SkiDayRules.ReachCauseOf(failO, (c.Flags & ClaimFlag.Departed) != 0, c.MoveFrame != 0u, (c.Flags & ClaimFlag.PathFailedAtStart) != 0,
+                                                   (c.Flags2 & ClaimFlag2.WalkerPathFailed) != 0, (c.Flags2 & ClaimFlag2.VehiclePathFailed) != 0);
+                    if (failure && kind == (int)SkiDayRules.GuestKind.Resident && SkiDayTiming.FailedOnTheWay(failO, (SkiDayTiming.GoneWhy)c.GoneWhy, cause))
+                        ro.FailedOnTheWay++;
                     Out[r] = ro;
 
                     if (failure)
@@ -879,10 +886,7 @@ namespace SkiResortMod.Systems
                             SkiDayRules.ClassTrack t = Tracks[ti];
                             SkiDayRules.RecordOutcome(ref t, false);
                             // the failure's cause, faded in the same window (the hub tip names the dominant one)
-                            SkiDayRules.RecordCause(ref t, SkiDayRules.ReachCauseOf(failO, (c.Flags & ClaimFlag.Departed) != 0, c.MoveFrame != 0u,
-                                                                                    (c.Flags & ClaimFlag.PathFailedAtStart) != 0,
-                                                                                    (c.Flags2 & ClaimFlag2.WalkerPathFailed) != 0,
-                                                                                    (c.Flags2 & ClaimFlag2.VehiclePathFailed) != 0));
+                            SkiDayRules.RecordCause(ref t, cause);
                             if (failO == 0 || failO == 1)
                             {
                                 int k = SpeedKind.NoInformation;
@@ -1895,7 +1899,7 @@ namespace SkiResortMod.Systems
                 for (int a = 0; a < areaCount; a++)
                 {
                     AreaJob aj = Areas[a];
-                    double draw = SkiDayRules.Draw(letThrough, aj.FreeRoom);
+                    double draw = SkiDayRules.DrawPart(SkiDayRules.Draw(letThrough, aj.FreeRoom), aj.DrawPart);
                     // Targets = passing Base-road lodges and passing bus depots. Capacity and tolerance = passing lodges (every one holds
                     // skiers. A depot's Capacity and PriceTolerance are 0, so it adds to neither: capacity stays min(runs, hill lodges)).
                     int target = 0, tolerance = 0, claimable = 0;

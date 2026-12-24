@@ -1914,7 +1914,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.MONEY_PASS_TIP[Residents]", "Residents buy it before the winter." },
                 // Per-area prices.
                 { "SkiResort.Hub.MONEY_PRICE_TIP[Own]", "This area has its own ticket price." },
-                { "SkiResort.Hub.MONEY_PRICE_TIP[Default]", "This area uses the default ticket price from the Options." },
+                { "SkiResort.Hub.MONEY_PRICE_TIP[Default]", "This area uses the ticket price from the Options." },
                 { "SkiResort.Hub.MONEY_USE_DEFAULT[Ticket]", "Use the default ticket price" },
                 { "SkiResort.Hub.MONEY_USE_DEFAULT[Pass]", "Use the default pass plan" },
                 { "SkiResort.Hub.MONEY_USE_DEFAULT[Lesson]", "Use the default lesson price" },
@@ -2642,7 +2642,7 @@ namespace SkiResortMod
                 // PRICE = the early price (the slider's). The [Demand] variant is drawn while the sale months are not known.
                 { "SkiResort.Hub.MONEY_PASS_LINE", "Season pass, early price {PRICE}" },
                 { "SkiResort.Hub.MONEY_PASS_LINE[Demand]", "Season pass, early price {PRICE} · {WORD}" },
-                { "SkiResort.Hub.MONEY_PRICE_TIP[Above]", "Above {FULL}, poor guests stay away first." },
+                { "SkiResort.Hub.MONEY_PRICE_TIP[Above]", "Above {FULL}, guests on a tight budget stay away first." },
                 { "SkiResort.Hub.MONEY_PRICE_TIP[AboveAll]", "Above {FULL}, fewer guests come." },
                 { "SkiResort.Hub.MONEY_PRICE_TIP[Outings]", "On an outing, almost all tourist groups stay up to {FULL}." },
                 { "SkiResort.Hub.MONEY_PRICE_TIP[Example]", "At {PRICE}, about {PCT} fewer guests ski than at {FULL}." },

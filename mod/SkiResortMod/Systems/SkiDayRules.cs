@@ -87,6 +87,11 @@ namespace SkiResortMod.Systems
         public const int DrawRoomStep = 300;           // guests of free room per x1 of draw
         public const int DrawMinRoom = 360;            // up to this much room (one lift and an A-frame) the draw stays 1
         public const double DrawChanceTop = 0.8;       // a chance raised by the draw ends here
+        // The part of the extra draw a hill gets (DrawWay): all of it while enough guests of the last days arrived, none when too few did.
+        public const double DrawFullArrived = 0.7, DrawNoneArrived = 0.4;
+        public const double DrawStartPart = 0.5, DrawStartGuests = 100.0;   // after a load: half of it, held by this many guests of the share in between
+        public const double DrawWayKeep = 0.7;         // the older days fade by this at each day with guests
+        public const double DrawPartUp = 0.1, DrawPartDown = 0.2;   // a day moves the part no more than this
         // The settings' numbers:
         public const int LocalsPctDefault = 25, LocalsPctMin = 0, LocalsPctMax = 50;
         public const int TouristsPctDefault = 50, TouristsPctMin = 0, TouristsPctMax = 100;
@@ -832,6 +837,31 @@ namespace SkiResortMod.Systems
                 return 1.0;
             return math.max(1.0, math.min(DrawLetThroughMax / (double)letThroughPct, freeRoom / (double)DrawRoomStep));
         }
+
+        /// <summary>How the residents sent on a ski day arrived lately, per area, and the part of the extra draw that this allows. Memory only.</summary>
+        public struct DrawWay { public double Arrived, Ended, Part; }
+
+        public static DrawWay NewDrawWay() => new DrawWay
+        {
+            Arrived = DrawStartGuests * (DrawNoneArrived + DrawStartPart * (DrawFullArrived - DrawNoneArrived)), Ended = DrawStartGuests, Part = DrawStartPart,
+        };
+
+        /// <summary>The end of a learning day (LearnDayKey): the residents who arrived in time and those who failed on the way (SkiDayTiming.FailedOnTheWay). The
+        /// share is of guests, not of days, so a day with many weighs more. The steps are small, down faster than up: a single bad day, or bad and
+        /// good days in turn, make no swing. A day without guests (closed, summer) changes nothing.</summary>
+        public static void EndDrawDay(ref DrawWay w, int arrived, int failed)
+        {
+            int a = math.max(0, arrived), n = a + math.max(0, failed);
+            if (n == 0)
+                return;
+            w.Arrived = w.Arrived * DrawWayKeep + a;
+            w.Ended = w.Ended * DrawWayKeep + n;
+            double aim = Unit01((w.Arrived / w.Ended - DrawNoneArrived) / (DrawFullArrived - DrawNoneArrived));
+            w.Part = math.clamp(aim, w.Part - DrawPartDown, w.Part + DrawPartUp);
+        }
+
+        /// <summary>The draw with a part of what goes beyond 1: never below 1, so nobody comes less often than without the draw.</summary>
+        public static double DrawPart(double draw, double part) => draw > 1.0 && part < 1.0 ? 1.0 + (draw - 1.0) * Unit01(part) : draw;
 
         /// <summary>A resident's chance with the draw, the last factor of all: chance x draw, no higher than DrawChanceTop and never below the
         /// chance without it. A draw of 1 or less returns <paramref name="chance"/> unchanged (the same double).</summary>

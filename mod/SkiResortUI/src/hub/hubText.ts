@@ -477,7 +477,7 @@ export const HUB_LOC = {
    and where the area's passes are good. The month strip's tooltip says what its colors mean. The two buttons show only while the area
    has its own value: drawn always, live only then (no row comes or goes under the pointer). */
   moneyPriceTipOwn: ["SkiResort.Hub.MONEY_PRICE_TIP[Own]", "This area has its own ticket price."],
-  moneyPriceTipDefault: ["SkiResort.Hub.MONEY_PRICE_TIP[Default]", "This area uses the default ticket price from the Options."],
+  moneyPriceTipDefault: ["SkiResort.Hub.MONEY_PRICE_TIP[Default]", "This area uses the ticket price from the Options."],
   moneyUseDefaultTicket: ["SkiResort.Hub.MONEY_USE_DEFAULT[Ticket]", "Use the default ticket price"],
   moneyUseDefaultPass: ["SkiResort.Hub.MONEY_USE_DEFAULT[Pass]", "Use the default pass plan"],
   // the area's lesson price (LessonPrice.tsx)
@@ -1537,7 +1537,7 @@ export const HUB_FMT = {
   moneySaleClosed: ["SkiResort.Hub.MONEY_SALE_LINE[Closed]", "Pass sales open in {MONTH} · {WORD}"],
   /* {FULL} = hubRules.guestPriceFull or the pass price of the smallest budget (Money), {PRICE} = the slider price (Money),
    {PCT} = hubRules.fewerPct (Percentage, a multiple of 5), {N} = the times the ticket where the demand of the largest budget reaches 0 (Integer) */
-  moneyPriceTipAbove: ["SkiResort.Hub.MONEY_PRICE_TIP[Above]", "Above {FULL}, poor guests stay away first."],
+  moneyPriceTipAbove: ["SkiResort.Hub.MONEY_PRICE_TIP[Above]", "Above {FULL}, guests on a tight budget stay away first."],
   moneyPriceTipAboveAll: ["SkiResort.Hub.MONEY_PRICE_TIP[AboveAll]", "Above {FULL}, fewer guests come."],   // a worth of 1: all budgets decide alike
   /* {FULL} = the party price check's full-demand price (hubRules.guestPartyPriceFull) */
   moneyPriceTipOutings: ["SkiResort.Hub.MONEY_PRICE_TIP[Outings]", "On an outing, almost all tourist groups stay up to {FULL}."],

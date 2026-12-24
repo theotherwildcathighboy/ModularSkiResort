@@ -59,6 +59,11 @@ None of these states is ever on the way, on site, in `ActiveNow` or in a view. A
 limit), the area's saved history and the tourists of the guest ledger. `ClaimJob` reads the population once per pass and works out the draw per
 area in step A. The residents on the way or at the hill come from `ResolveJob` of the same pass. Nothing is read per citizen for it.
 
+Only a part of the extra draw counts (`SkiDayRules.DrawWay`). It follows the share of residents who arrived in time lately. From 70 percent on it is all of
+it, at 40 percent none. After a load it is half. `TripDay` moves it once a day at 05:00, by at most 0.1 up or 0.2 down. The share counts guests, not days. So a day with few
+guests cannot hide one on which many got stuck. `SkiDayTiming.FailedOnTheWay` says which failures count: the time ran out, or the route failed. Another
+place, illness, errands and changed plans do not. The part is memory only. The draw never falls below 1, so nobody comes less often than without it.
+
 The claims are memory only. So `FindBeforeLoadJob` runs once per load, on the first pass with a lodge. It lists the residents whose leisure trip
 aims at a lodge or a depot. `CountBeforeLoadJob` counts them each pass until the list is empty. A guest whose trip ended leaves the list and gives the
 place back. The tourists of the day come from the ledger, which a save
