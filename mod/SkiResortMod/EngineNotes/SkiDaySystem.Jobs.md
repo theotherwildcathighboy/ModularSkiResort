@@ -8,6 +8,12 @@ the cap). The ring record is 108.
 - `SiteJob` (at a snapshot rebuild and on the 4,096-frame backstop). Per lodge, it computes the lodge's xz and the distance to the nearest
   run outline or lift station of its ski area. The run outline is the `Game.Areas.Node` polygon, with the `Geometry` box as an exact skip.
   The job reads Transform / Geometry / Node through read-only lookups. It is a job edge after the move systems, never a main-thread read.
+- `LineStopJob` (at a snapshot rebuild and every `Tuning.LineStopPasses` passes, before `ClaimJob`). Per lodge: does a passenger line serve
+  a stop within `SkiDayRules.LineStopM`? It walks the waypoints with `WaitingPassengers`, `Connected`, `Position` and `Owner`.
+  - Cargo lines have no `WaitingPassengers` (`TransportLinePrefab.GetArchetypeComponents`). A point that a line only passes has no `Connected`.
+  - The line runs by day when its first segment has no `RouteInfoFlags.InactiveDay`. `TransportLineSystem.RefreshLineSegments` writes the flag for
+    a line that is switched off, runs at night only or has all its stations closed.
+  - A line without a vehicle counts until the game sets `TransportLineFlags.NotEnoughVehicles`. A day line has no vehicle at 05:00.
 - `ResolveJob` (every pass). Per tracked claim, `SkiDayTiming.Resolve` keeps or drops the claim. The job also handles arrivals, failures,
   learning (`SkiDayRules.RecordOutcome` / `LearnSpeed`), and the claims on the way + on site per area. Its one write to vanilla state is
   lowering a claim's own `Leisure.m_LastPossibleFrame` when the hill closes early (the deadline pull, below).
@@ -90,9 +96,9 @@ catalog row.
   - Capacity = sum of `Capacity` over passing lodges (`SkiDayRules.Capacity`'s per-tier overload).
   - Targets = passing lodges that need a road (claims, `TargetLodges`, `AreaFacts.SkiDayLodges`, `NearestTarget`). A mountain or off-road
     lodge holds skiers but is never a claim target.
-  - `NearestTarget` picks the nearest passing target (road lodge or bus depot). The carless rule is `SkiDayRules.PreferDepot`. A guest
-    with no car whose nearest road lodge is beyond `WalkMaxM` gets the nearest depot within reach. This holds even when a lodge is nearer. The
-    class, fit check and chance then use the depot's distance. With a car, or with no depot, the pick is unchanged. The month line counts
+  - `NearestTarget` picks the nearest passing target (road lodge or bus depot). The carless rule is `SkiDayRules.PickDepot`. A guest
+    with no car whose nearest road lodge is beyond `WalkMaxM` gets the nearest depot within reach when its whole trip is not longer. This holds
+    even when a lodge is nearer. With `m_LineTrustOn` off the depot always wins. The class, fit check and chance then use the depot's distance. With a car, or with no depot, the pick is unchanged. The month line counts
     these claims (`bus depots: sent N (M carless past a nearer lodge)`). Reason: the Ash Flat winter capture. There, carless trips to a lodge
     3-5 km away arrived 4 of 43. Depot trips arrived 77 of 81.
   - The area's `PriceTolerance` = max over passing lodges.
