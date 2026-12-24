@@ -32,7 +32,7 @@ Every reply is a JSON string with `ok`, and `error` when `ok` is false (the exce
 | `time` | `minutes` | advances the game clock (the dev menu's `DebugAdvanceTime`). The reply is the new time, also while paused. Citizens age across the jump with no sim frames to serve them: repeated jumps accumulate deaths and hearse icons, so never judge city health after them |
 | `money` | optional `add`, `unlimited` | new balance |
 | `tool` | `prefab`, optional `mode` (`Straight`, `SimpleCurve`, `ComplexCurve`, `Continuous`, `Grid`, `Replace`, `Point`) | active tool. No `prefab` returns to the default tool. For setup: a test of the hub or toolbar clicks the real buttons |
-| `prefabs` | `match` (part of a name) | matching prefab names and classes |
+| `prefabs` | `match` (part of a name), optional `facts=true` | matching prefab names and classes. With `facts`, `text` lists only buildings: price, monthly upkeep, lot in cells of 8 m, power and water use, LOCKED |
 | `unlock`, `milestone`, `demand` | | the dev menu's Unlock all, Next MS and Unlimited demands |
 | `tiles` | | unlocks every map tile (`MapTilePurchaseSystem.UnlockMapTiles`) |
 | `heights` | `x0`, `z0`, `x1`, `z1`, `step` | terrain height grid, `min`, `max`. Use it to pick test sites by slope without a screenshot |

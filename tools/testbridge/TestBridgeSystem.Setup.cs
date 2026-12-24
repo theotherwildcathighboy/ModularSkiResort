@@ -6,6 +6,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using Colossal.Entities;
 using Colossal.Logging;
 using Game.City;
 using Game.Prefabs;
@@ -126,7 +127,8 @@ namespace SkiTestBridge
             return new JObject { ["tool"] = m_Tools.activeTool.toolID, ["prefab"] = m_Tools.activePrefab?.name };
         }
 
-        /// <summary>{match}: prefab names holding this text, any case, with the prefab's class.</summary>
+        /// <summary>{match, optional facts}: prefab names holding this text, any case, with the prefab's class. facts: only what a player can
+        /// build, with its price, monthly upkeep, lot in cells and whether it is still locked.</summary>
         private JObject FindPrefabs(JObject args)
         {
             RefreshPrefabNames();
@@ -135,6 +137,8 @@ namespace SkiTestBridge
                 .Where(n => n.IndexOf(match, StringComparison.OrdinalIgnoreCase) >= 0)
                 .OrderBy(n => n)
                 .ToList();
+            if ((bool?)args["facts"] == true)
+                return PrefabFacts(names);
             var rows = new JArray();
             foreach (string name in names.Take(kMaxPrefabMatches))
             {
@@ -142,6 +146,27 @@ namespace SkiTestBridge
                 rows.Add(new JArray(name, prefab?.GetType().Name));
             }
             return new JObject { ["count"] = names.Count, ["prefabs"] = rows };
+        }
+
+        private JObject PrefabFacts(List<string> names)
+        {
+            var lines = new List<string>();
+            foreach (string name in names)
+            {
+                Entity e = m_PrefabEntities[name];
+                if (!EntityManager.TryGetComponent(e, out PlaceableObjectData place) || !EntityManager.HasComponent<BuildingData>(e))
+                    continue;
+                Unity.Mathematics.int2 lot = EntityManager.GetComponentData<BuildingData>(e).m_LotSize;
+                EntityManager.TryGetComponent(e, out ConsumptionData use);
+                string line = $"{name}: {place.m_ConstructionCost} to build, {use.m_Upkeep} a month, {lot.x} x {lot.y} cells";
+                if (use.m_ElectricityConsumption > 0f || use.m_WaterConsumption > 0f)
+                    line += $", power {use.m_ElectricityConsumption:0}, water {use.m_WaterConsumption:0}";
+                if (EntityManager.HasEnabledComponent<Locked>(e))
+                    line += ", LOCKED";
+                lines.Add(line);
+            }
+            int found = lines.Count;
+            return new JObject { ["count"] = found, ["text"] = string.Join("\n", lines.Take(kMaxPrefabMatches)) };
         }
 
         private Entity FindPrefabEntity(string name)
