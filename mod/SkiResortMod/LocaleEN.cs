@@ -1951,7 +1951,6 @@ namespace SkiResortMod
                 { "SkiResort.Hub.BUYERS_WORD[low]", "many buyers put off" },
                 { "SkiResort.Hub.BUYERS_WORD[veryLow]", "most buyers put off" },
                 // In place of the buyers' words once the passes in force reach the area's limit (SkiPassRules.PassLimit)
-                { "SkiResort.Hub.MONEY_SALE_LINE[SoldOut]", "sold out" },
                 { "SkiResort.Hub.MONEY_PRICE_LINE[Off]", "Lift tickets off · no ticket income" },
                 { "SkiResort.Hub.MONEY_SALE_LINE[TicketsOff]", "No pass sales while lift tickets are off" },
                 { "SkiResort.Hub.MONEY_RISE_LINE[None]", "No price rise" },
@@ -2669,6 +2668,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.MONEY_SALE_TIP", "Each household buys at its own time, most of them early." },
                 { "SkiResort.Hub.MONEY_SALE_TIP[Step]", "The price rises by {PCT} after {MONTH}, to {PRICE2}." },
                 // What sets the pass limit (SkiDayLimit of the full day's room)
+                { "SkiResort.Hub.MONEY_SALE_TIP[Made]", "The limit is the room for guests on one full day, less the share of buyers the early price puts off." },
                 { "SkiResort.Hub.MONEY_SALE_TIP[Trails]", "The trails set this limit. To raise it, add trails." },
                 { "SkiResort.Hub.MONEY_SALE_TIP[Lodges]", "The lodges set this limit. To raise it, add lodges." },
                 { "SkiResort.Hub.MONEY_SALE_TIP[Lifts]", "The lifts set this limit. To raise it, add lifts." },
@@ -2682,6 +2682,9 @@ namespace SkiResortMod
                 // The rise line, the next season's plan, the value left of a winter buyer.
                 { "SkiResort.Hub.MONEY_RISE_LINE", "Each price rise +{PCT}" },
                 { "SkiResort.Hub.MONEY_PASS_NEXT", "Next season: early {PRICE}, on sale {MONTH} to {MONTH2}" },
+                { "SkiResort.Hub.MONEY_SALE_OUT[Trails]", "Sold out: {N} passes · trails and price allow {MAX}" },
+                { "SkiResort.Hub.MONEY_SALE_OUT[Lodges]", "Sold out: {N} passes · lodges and price allow {MAX}" },
+                { "SkiResort.Hub.MONEY_SALE_OUT[Lifts]", "Sold out: {N} passes · lifts and price allow {MAX}" },
                 { "SkiResort.Hub.MONEY_SALE_TIP[Room]", "A pass covers a household. This area has sold {N} so far, and the sale stops at {MAX}." },
                 { "SkiResort.Hub.MONEY_PASS_TIP[SeasonWorth]", "With this ski season, a pass is worth {PCT} of one for the map's own season." },
                 { "SkiResort.Hub.MONEY_SALE_TIP[ValueLeft]", "A pass bought now is worth {PCT} of one for the whole season. The less it is worth, the fewer households buy." },

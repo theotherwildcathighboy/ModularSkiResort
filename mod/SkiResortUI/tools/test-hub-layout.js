@@ -1285,6 +1285,8 @@ for (const fs of [1, 1.5]) {
     [`r330-02-own${ft}`, 1080, { scenario: `${ASH}, own season months`, view: 1, hover: "March", fs }],
     [`r330-03-year${ft}`, 1080, { scenario: `${ASH}, season all year`, view: 1, hover: "May", fs }],
     [`r330-04-own-over${ft}`, 1080, { scenario: `${ASH}, own season over`, view: 1, hover: "Closed for the season", fs }],
+    [`r335-01-sold-out${ft}`, 1080, { scenario: `${ASH}, passes sold out`, view: 5, fold: 0, page: fs > 1 ? 3 : 1, fs }],
+    [`r335-02-sold-out-tip${ft}`, 1080, { scenario: `${ASH}, passes sold out`, view: 5, fold: 0, page: fs > 1 ? 3 : 1, hover: "Sold out", fs }],
     [`r334-01-pass-own${ft}`, 1080, { scenario: `${ASH}, own season months`, view: 5, fold: 0, hoverSel: '.h-panel [class*="sr-priceRowText_"]', hoverIdx: 1, fs }],
     [`r334-02-pass-year${ft}`, 1080, { scenario: `${ASH}, season all year`, view: 5, fold: 0, hoverSel: '.h-panel [class*="sr-priceRowText_"]', hoverIdx: 1, fs }],
   );
@@ -1930,7 +1932,7 @@ const DISC_CLASSES_SEEN = ["mapDiscSwatch", "mapLabelDisc", "bandShape"];
 const arg = (name) => { const a = process.argv.find((x) => x.startsWith(`--${name}=`)); return a ? a.slice(name.length + 3) : undefined; };
 
 // The check runs these at the game's top text scale too: every view, and the two docks with a long name beside a check box.
-const LARGE_CHECK = ["Ash Flat (runs, lifts, problems)", "r25 dock: trail", "r25 dock: cat track"];
+const LARGE_CHECK = ["Ash Flat (runs, lifts, problems)", "Ash Flat (runs, lifts, problems), passes sold out", "r25 dock: trail", "r25 dock: cat track"];
 
 async function main() {
   const shotsArg = arg("shots");

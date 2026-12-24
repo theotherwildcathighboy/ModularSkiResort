@@ -1349,7 +1349,8 @@ function run(srcDir) {
     // City limits: tools 13400 -> 13640 (the refusals of a trail, bowl, cat track and halfpipe outside the city, and Connect's "no other trail";
     // 180 over), build 3480 -> 3520 (the dock's Create reason, 8 over), trails 10560 -> 10700 (why Connect left a trail's end loose, 81 over).
     // money 5800 -> 5950: a pass by the player's season months (its worth, and the season left for a late buyer; 138 over).
-    const HUB_TEXT_BUDGET = { overview: 19800, trails: 11010, lifts: 2820, guests: 5650, buildings: 1360, money: 5950, history: 2250, build: 3520, tools: 13640 };
+    // money 5950 -> 6190: passes sold out, in a line of its own with the numbers (three lines, one shows), and what the limit is made of (197 over).
+    const HUB_TEXT_BUDGET = { overview: 19800, trails: 11010, lifts: 2820, guests: 5650, buildings: 1360, money: 6190, history: 2250, build: 3520, tools: 13640 };
     const VIEW_FILES = {
       overview: ["OverviewView", "StatusBlock", "ViewTiles", "SyncCard", "MergeCard", "MergedFold", "SnowReport", "TodayCard", "HubHeader", "StartCard", "BusCard"],
       trails: ["RunsView", "RunList", "RunPropControls", "QuickRunsControls", "ConvertCard", "TrailMap", "TreeControls", "SeasonDates"],
@@ -2568,8 +2569,11 @@ function run(srcDir) {
     eq("T314.13 the sale line names what limits the room and says nothing about the locked price", [saleLine.includes("LIMIT_BY[limitBy]"), saleLine.includes("moneyPassTipLower"), money.includes("locked && open ? null : judged > full")], [true, false, true]);
     eq("T314.14 the ticket track stays green until the worth of a day is known", [money.includes("const known = tolerance >= 0 && worth > 0;"), money.includes("demandHeat(known ? factorPct(guestPriceFactor(budgets, v, tol, worth)) : 100)"), money.includes("worth={l && l.dayWorthPct > 0 ? dayWorth(l) : 0} budgets={l?.budgets} passPrice")], [true, true, true]);
     eq("T314.15 each lever line shows only while it still raises something", [money.includes("known && worth < DAY_WORTH_MAX && t(HUB_LOC.moneyPriceTipAttraction)"), money.includes("known && tol < LUXURY_PRICE_TOLERANCE && t(HUB_LOC.moneyPriceTipLodges)"), money.includes("known && worth >= DAY_WORTH_MAX && tol >= LUXURY_PRICE_TOLERANCE && t(HUB_LOC.moneyPriceTipMax)")], [true, true, true]);
-    const sold = (passLimit, passesInForce) => R.passesSoldOut({ passLimit, passesInForce });
-    eq("T314.6 sold out: at the limit, above it, not below, not at limit 0 or unknown", [sold(400, 400), sold(400, 1319), sold(400, 399), sold(0, 5), sold(-1, 5), sold(400, -1)], [true, true, false, false, false, false]);
+    const salePlan = R.defaultPlan(260);   // on sale in season months 1 to 4, the rise in month 3
+    const sold = (passLimit, passesInForce, month = 1) => R.passesSoldOut({ passLimit, passesInForce }, R.planWindow(salePlan, month, 7));
+    eq("T314.6 sold out: at the limit, above it, not below, not at limit 0 (no trails, no lodge) or unknown", [sold(41, 41), sold(41, 60), sold(41, 40), sold(0, 0), sold(0, 5), sold(-1, 5), sold(41, -1)], [true, true, false, false, false, false, false]);
+    eq("R335 sold out only in the sale months, before and after the rise", [0, 1, 2, 3, 4, 5, 11].map((m) => sold(41, 41, m)), [false, true, true, true, true, false, false]);
+    eq("R335 no live row, no known month: no line", [R.passesSoldOut(null, R.planWindow(salePlan, 2, 7)), sold(41, 41, -1)], [false, false]);
     eq("T314.7 a dearer fee keeps more tourists on a pass where a day is worth more", [R.destSharePct(50, 1200, 200, 40, q) > R.destSharePct(50, 1200, 200, 40, 1), R.destSharePct(50, 400, 100, 0, 1) === R.destSharePct(50, 400, 100)], [true, true]);
   }
 

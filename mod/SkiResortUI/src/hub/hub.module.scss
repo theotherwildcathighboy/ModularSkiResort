@@ -3027,6 +3027,11 @@ $tabH: calc(24rem * var(--fontScale));
   white-space: nowrap;
 }
 
+// The pass sale has stopped at its limit (after .priceRowText, which it overrides).
+.soldOutText {
+  color: var(--hubCaution);
+}
+
 // T284: the "Use the default ..." button under an area's own price (MoneyView UseDefault), left-aligned, one text-button height.
 .priceDefaultRow {
   display: flex;
