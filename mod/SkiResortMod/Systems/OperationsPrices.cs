@@ -24,6 +24,11 @@ namespace SkiResortMod.Systems
         /// <summary>The part of the charge per hectare (SkiRunUpkeepRates) a trail pays while its groomer or its guns come from a building.</summary>
         public const float PerHaShare = 0.25f;
 
+        /// <summary>The month's charge per hectare that the Trail tile names for snowmaking: the part left on the trail once the buildings are
+        /// needed (<paramref name="inForce"/>), else the whole rate.</summary>
+        public static int SnowmakingPerHaMonth(bool inForce) =>
+            inForce ? (int)System.Math.Round(SkiRunUpkeepRates.SnowmakingStepPerHaMonth * PerHaShare, System.MidpointRounding.AwayFromZero) : SkiRunUpkeepRates.SnowmakingStepPerHaMonth;
+
         public static int Buy(bool shed) => shed ? GroomerBuy : PumpBuy;
 
         public static int Sell(bool shed) => Buy(shed) / 100 * SellPercent;

@@ -741,7 +741,7 @@ export const HUB_LOC = {
   opsAreaTip: ["SkiResort.Hub.OPERATIONS_TIP[Area]", "All working grooming sheds of this ski area together."],
   opsAreaPumpTip: ["SkiResort.Hub.OPERATIONS_TIP[AreaPumps]", "All working pump houses of this ski area together."],
   opsMissedLever: ["SkiResort.Hub.OPERATIONS_TIP[Missed]", "To groom every trail, add a groomer."],
-  opsGuestLossTip: ["SkiResort.Hub.OPERATIONS_TIP[GuestLoss]", "A trail groomed every 2nd night draws 5% fewer guests, every 4th 15%, never 25%."],
+  opsGuestLossTip: ["SkiResort.Hub.OPERATIONS_TIP[GuestLoss]", "A trail that is never groomed draws 25% fewer guests. A trail groomed in part loses fewer."],
   opsPumpLever: ["SkiResort.Hub.OPERATIONS_TIP[Pumps]", "To open sooner, add a pump."],
   opsOrder: ["SkiResort.Hub.OPERATIONS[Order]", "Snowmaking order"],
   opsOrderNote: ["SkiResort.Hub.OPERATIONS[OrderNote]", "A trail short of its opening depth gets snow before every other trail."],

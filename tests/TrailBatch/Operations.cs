@@ -119,8 +119,8 @@ namespace TrailBatch
             string demand = answers.Substring(answers.IndexOf("internal double GroomDemandOf", StringComparison.Ordinal), 700);
             Check(demand.Contains("if (!InForce || !m_Rated ||") && !demand.Contains("Ready()"), "TB-GD6", "the free season is judged, or the claim pass reads the buildings");
             string text = System.IO.File.ReadAllText(System.IO.Path.Combine("mod", "SkiResortMod", "LocaleEN.cs"));
-            Check(text.Contains($"every 2nd night draws {100 - (int)Math.Round(100 * GroomDemandRules.EverySecond)}% fewer guests, every 4th {100 - (int)Math.Round(100 * GroomDemandRules.EveryFourth)}%, " +
-                                $"never {100 - (int)Math.Round(100 * GroomDemandRules.Never)}%."), "TB-GD5", "the tooltip names other numbers than the rule");
+            Check(text.Contains($"never groomed draws {100 - (int)Math.Round(100 * GroomDemandRules.Never)}% fewer guests"), "TB-GD5", "the tooltip names other numbers than the rule");
+            Check(OperationsPrices.SnowmakingPerHaMonth(true) == 88 && OperationsPrices.SnowmakingPerHaMonth(false) == 350, "TB-OP8", "the Trail tile names another snowmaking charge than the bill");
             Check(SkiMoneyRules.LiftClosedShare == OperationsPrices.OffShare, "TB-OP7", "a closed lift and a closed building pay different parts");
         }
 

@@ -156,6 +156,7 @@ namespace SkiResortMod.Systems
         private readonly bool[] m_ItemLocked = new bool[ItemCount];
         private readonly byte[] m_ItemReason = new byte[ItemCount];
         private readonly int[] m_ItemPrice = new int[ItemCount];
+        private int m_BuildGunsRate = SkiRunUpkeepRates.SnowmakingStepPerHaMonth;   // the Trail tile's monthly snowmaking charge (OperationsPrices)
         // Per-item values read once at arm time (ReadItemValues). −1 = not applicable / unknown.
         private readonly int[] m_ItemPricePerHa = new int[ItemCount];
         private readonly int[] m_ItemCost = new int[ItemCount];
@@ -3513,9 +3514,11 @@ namespace SkiResortMod.Systems
             RefreshLiftHint();
             int active = StripItem(ActiveItemIndex());
             int signature = HubRules.BuildSignature(active, m_ItemReason, m_ItemPrice, m_ItemSent, m_LiftNoPairByType);
-            if (rising || signature != m_BuildPushedSignature || active != m_ActiveItem)
+            int gunsRate = OperationsPrices.SnowmakingPerHaMonth(m_Operations != null && m_Operations.InForce);
+            if (rising || signature != m_BuildPushedSignature || active != m_ActiveItem || gunsRate != m_BuildGunsRate)
             {
                 m_ActiveItem = active;
+                m_BuildGunsRate = gunsRate;
                 m_BuildPushedSignature = signature;
                 m_Build.Update();
                 PushDrawRun();
@@ -3850,7 +3853,7 @@ namespace SkiResortMod.Systems
                 writer.PropertyName("gunsPerHa");
                 writer.Write(steps ? SkiRunFees.SnowmakingStepPerHa : -1);
                 writer.PropertyName("gunsMonthlyPerHa");
-                writer.Write(steps ? SkiRunUpkeepRates.SnowmakingStepPerHaMonth : -1);
+                writer.Write(steps ? m_BuildGunsRate : -1);
                 writer.PropertyName("lightsPrice");
                 writer.Write(steps ? SkiRunFees.LightsStepBase : -1);
                 writer.PropertyName("lightsPerHa");

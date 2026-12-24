@@ -35,11 +35,12 @@ Notes...
 - The grooming shed's snow groomers groom your trails at night. It holds up to 4 groomers, and each grooms about 6 hectares a night.
 - The pump house gives the snow guns their water. It holds up to 4 pumps, and each supplies about 6 hectares, more in very cold air.
 - A new city needs both buildings to groom and to make snow. Your existing cities can do without them until their next ski season opens. The hub names the month.
+- The grooming shed costs 60,000 and the pump house 45,000. Once your city needs them, trails pay only a quarter of their monthly charge for grooming and snowmaking.
 - The groomers stand at the shed by day, drive to the trails after dark and come back. They go around park features, signs, trees and buildings.
 - While you place or select one of the two buildings, colors on the trails show which trails it covers.
 - The hub lists the trails with snow guns in the order they get snow. You can change that order.
 - Trails are groomed once a night, after they close.
-- Guests notice missed grooming. A trail groomed every 2nd night draws 5 % fewer guests, every 4th night 15 %, and one that is never groomed 25 %. The hub shows how many guests this costs and on which trails. Natural trails do not count.
+- Guests notice missed grooming. A trail that is never groomed draws 25 % fewer guests, and one that is groomed in part lies in between. The hub shows how many guests this costs and on which trails. Natural trails do not count.
 
 **Trail map:**
 - The painted map now shows the names of the lifts, trails and base areas. Click a name to fly there.
