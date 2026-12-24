@@ -143,6 +143,15 @@ function run(srcDir) {
     eq("T319.2 the row and its tip are drawn", [st.includes('case "skiDaysOutOfTime": return <>{t(HUB_LOC.problemSkiDaysOutOfTime)}</>;'), st.includes('case "skiDaysOutOfTime": body = t(HUB_LOC.problemTipSkiDaysOutOfTime); break;')], [true, true]);
   }
 
+  // A bus depot stands and no line stops at a lodge of its area (code 39)
+  {
+    const cs = fs.readFileSync(path.join(srcDir, "..", "..", "SkiResortMod", "Systems", "HubRules.cs"), "utf8");
+    const st = fs.readFileSync(path.join(srcDir, "hub", "StatusBlock.tsx"), "utf8");
+    eq("T337.1 code 39 DepotNoLine: the C# enum value, its variant, a click to the depot, the info glyph, the row and its tip",
+      [BIND.PROBLEM.DepotNoLine, /DepotNoLine = (\d+),/.exec(cs)?.[1], R.problemVariant(P(A, 39, 1)), R.problemClick(P(A, 39, 1)), R.problemIcon(P(A, 39, 1)).tone,
+        st.includes("HUB_LOC.problemDepotNoLine)"), st.includes("HUB_LOC.problemTipDepotNoLine)")], [39, "39", "depotNoLine", "sign", "info", true, true]);
+  }
+
   // T4 status line
   const row = (runs, kind = 0) => ({ kind, runs, liftRows: 3 });
   const lv = (status, est = false, extra = {}) => Object.assign({ status, snowEstimated: est, runsOpen: 4, runsPartly: 1, liftsComplete: 2, nextStep: 0, ticketGate: 0, ticketIncomeMonth: 8000, ticketIncomeEstimated: false, buildingsMonth: 6000, wagesMonth: 15000 }, extra);
@@ -1027,17 +1036,17 @@ function run(srcDir) {
     buildingsSoFar: 400, wagesSoFar: 600, busChargedMonth: 0 };
   eq("T22.1 netRows: the nine rows in the column's order, income +, costs -", [R.netRows(lv(3, false, N8)).map((r) => r.id), R.netRows(lv(3, false, N8)).map((r) => r.sign)],
     [["tickets", "lodge", "lessons", "passes", "lifts", "runs", "bus", "buildings", "wages"], [1, 1, 1, 1, -1, -1, -1, -1, -1]]);
-  eq("T22.1b the coach bill is in the Net; the Ski bus row shows with a depot or with money, never otherwise",
+  eq("T22.1b a coach bill booked earlier this month is in the Net; the Ski bus row shows only with money, not for a depot",
     [R.netRowsTotal(lv(3, false, Object.assign({}, N8, { busChargedMonth: 150 }))),
       R.netRowShown("bus", lv(3, false, { depots: 0, busChargedMonth: 0 }), { passShare: 0 }), R.netRowShown("bus", lv(3, false, { depots: 1, busChargedMonth: 0 }), { passShare: 0 }),
-      R.netRowShown("bus", lv(3, false, { depots: 0, busChargedMonth: 9 }), { passShare: 0 })], [2700, false, true, true]);
-  // The player text repeats the coach bill's numbers: SkiBusRules.cs is the truth.
-  const busRulesCs = fs.readFileSync(path.join(csDir, "Systems", "SkiBusRules.cs"), "utf8");
-  const billOf = (name) => { const m = new RegExp(name + " = (\\d+)f").exec(busRulesCs); return m ? Number(m[1]).toLocaleString("en-US") : "?"; };
-  const billText = read(path.join("hub", "hubText.ts"));
-  eq("T22.1c the depot tips say the coach bill's numbers (1,500 / 300)",
-    [billOf("BillFixedPerMonth"), billOf("BillPerKmPerMonth"), /BUILD_TIP_DEPOT[^\n]*1,500 per month \+ 300 per km \(straight line\)/.test(billText), /BusBooked[^\n]*1,500 per month per depot \+ 300 per km \(straight line\)/.test(billText)],
-    ["1,500", "300", true, true]);
+      R.netRowShown("bus", lv(3, false, { depots: 0, busChargedMonth: 9 }), { passShare: 0 })], [2700, false, false, true]);
+  // The player text repeats the number of buses: SkiDepotRules.cs is the truth.
+  const busesInCode = /Vehicles = (\d+);/.exec(fs.readFileSync(path.join(csDir, "Systems", "SkiDepotRules.cs"), "utf8"))?.[1];
+  const localeCs = fs.readFileSync(path.join(csDir, "LocaleEN.cs"), "utf8");
+  const depotTexts = localeCs.split("\n").filter((l) => /DESCRIPTION\[SkiBusDepot\]|BUILD_TIP_DEPOT"|Tooltip\.DEPOT_IN_TOWN|\[DepotNoLine\]|BUILD_SHORT\[Depot\]/.test(l));
+  eq("T22.1c the depot's texts say its 10 buses and promise no guests, coach or bill of its own",
+    [busesInCode, depotTexts.length, depotTexts.filter((l) => l.includes(" 10 buses ")).length, depotTexts.filter((l) => /coach|start|bill|per month|sends/i.test(l)).length],
+    ["10", 6, 2, 0]);
   eq("T22.2 netRowsTotal: 4250 - 1400 = 2850; an unknown row (-1) reads 0; all unknown = 0",
     [R.netRowsTotal(lv(3, false, N8)), R.netRowsTotal(lv(3, false, Object.assign({}, N8, { lodgeIncomeMonth: -1, wagesSoFar: -1 }))),
       R.netRowsTotal(lv(3, false, Object.fromEntries(Object.keys(N8).map((k) => [k, -1]))))], [2850, 3250, 0]);
@@ -1125,11 +1134,11 @@ function run(srcDir) {
     const work = bl.find((b) => b.name === "Workplace");
     const tf = bl.find((b) => b.name === "BuildingTerraformOverride");
     // The catalog row that names this build id (rows start at "new LodgeDef(" / "new PatrolDef(" / "new SchoolDef("), with its signJobs if any.
-    const rows = catalogCs.split(/new (?:LodgeDef|PatrolDef|SchoolDef)\(/).slice(1).map((r) => r.slice(0, r.indexOf(")")));
+    const rows = catalogCs.split(/new (?:LodgeDef|PatrolDef|SchoolDef|DepotDef)\(/).slice(1).map((r) => r.slice(0, r.indexOf(")")));
     const own = rows.find((r) => r.includes('"' + id + '"'));
     const sj = own ? /signJobs: (\d+)/.exec(own) : null;
     const signJobs = sj ? Number(sj[1]) : 0;
-    // r43: a lodge row with prefabUpkeep / prefabJobs bills its running Upkeep / Jobs (ResortParkRulesSystem P5 writes them over the
+    // a row with prefabUpkeep / prefabJobs bills its running Upkeep / Jobs (ResortParkRulesSystem P5 writes them over the
     // prefab at every load), so the tile shows the running numbers, not the shipped file's.
     const runUpkeep = own && /prefabUpkeep:/.test(own) ? Number(/ upkeep: (\d+)/.exec(own)[1]) : -1;
     // A base station shows the jobs of its finished lift (LiftTypeSpec.Jobs, in catalog order)
@@ -1144,7 +1153,7 @@ function run(srcDir) {
   const drawIds = Object.keys(ITEMS.BUILDING_DRAW);
   const buildingIds = ITEMS.BUILD_ITEMS.filter((m) => m.kind !== "line" && m.kind !== "run" && m.kind !== "fence" && m.kind !== "shed").map((m) => m.id);
   eq("T29.1 BUILDING_DRAW has one row per building tile (sign, lodges, school, patrol, stations, operations), none for lines, runs, the fence or the sheds", drawIds, buildingIds);
-  eq("T29.2 every BUILDING_DRAW row equals its prefab (consumption, billed upkeep, workers / SignJobs, terrain state level / cut / slope; a lodge's running upkeep / jobs from SkiCatalog, r43)",
+  eq("T29.2 every BUILDING_DRAW row equals its prefab (consumption, billed upkeep, workers / SignJobs, terrain state level / cut / slope; a lodge's and the bus depot's running numbers from SkiCatalog)",
     drawIds.filter((id) => JSON.stringify(prefabDraw(id, ITEMS.BUILDING_DRAW[id].prefab)) !== JSON.stringify(ITEMS.BUILDING_DRAW[id]))
       .map((id) => id + " prefab " + JSON.stringify(prefabDraw(id, ITEMS.BUILDING_DRAW[id].prefab))), []);
   const linkText = [...tuples.entries()].filter(([, v]) => /join(s|ed)? (this ski area's |the )?Welcome Sign|(near|on) (this ski area's |the |a )?(selected )?Welcome Sign|needs staff/i.test(v)).map(([k]) => k);

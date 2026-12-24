@@ -87,7 +87,7 @@ export type ProblemVariant =
   | "signNoRoad" | "lodgeNoRoad"
   | "skiDaysCannotReach" | "skiDaysOutOfTime" | "skiDaysNoGuestsNear" | "noParkingNearLodge" | "lodgeNotSlopeside"
   | "mixedLiftTypes" | "summitLodgeNotLiftServed" | "schoolNoGreenRun" | "schoolsNotLinked"
-  | "depotNoHillLodge" | "depotNoRoad" | "liftBend" | "liftTrainLimit" | "liftLowSpan" | "hazardClosed" | "hazardDebris"
+  | "depotNoHillLodge" | "depotNoRoad" | "depotNoLine" | "liftBend" | "liftTrainLimit" | "liftLowSpan" | "hazardClosed" | "hazardDebris"
   | "liftNoRidersWay" | "liftNoRidersUnfed" | "liftLongLine" | "trailLooseEndTop" | "trailLooseEndBottom";
 
 export function problemVariant(p: ProblemRow): ProblemVariant | null {
@@ -123,6 +123,7 @@ export function problemVariant(p: ProblemRow): ProblemVariant | null {
     case PROBLEM.SkiDaysNoGuestsNear: return "skiDaysNoGuestsNear";
     case PROBLEM.DepotNoHillLodge: return "depotNoHillLodge";
     case PROBLEM.DepotNoRoad: return "depotNoRoad";
+    case PROBLEM.DepotNoLine: return "depotNoLine";
     case PROBLEM.LiftBend: return "liftBend";
     case PROBLEM.LiftTrainLimit: return "liftTrainLimit";
     case PROBLEM.LiftLowSpan: return "liftLowSpan";
@@ -193,6 +194,7 @@ export function problemClick(p: ProblemRow): ProblemClick {
     case PROBLEM.SkiDaysCannotReach: case PROBLEM.NoParkingNearLodge: case PROBLEM.LodgeNotSlopeside:
     case PROBLEM.SummitLodgeNotLiftServed: case PROBLEM.SchoolNoGreenRun: case PROBLEM.SchoolsNotLinked:
     case PROBLEM.SkiDaysNoGuestsNear: case PROBLEM.SkiDaysOutOfTime: case PROBLEM.DepotNoHillLodge: case PROBLEM.DepotNoRoad:
+    case PROBLEM.DepotNoLine:
       return "sign";
     case PROBLEM.LiftNoPower: case PROBLEM.LiftSectionMissing: case PROBLEM.LiftUnfinished:
     case PROBLEM.StationsOnly: case PROBLEM.LiftChairsStopped: case PROBLEM.MixedLiftTypes: case PROBLEM.LiftBend:
@@ -1649,7 +1651,7 @@ export function netRowShown(id: NetRowId, l: ResortLive, city: CityStats): boole
     case "lodge": return lodgeSpendShown(l) || l.lodgeIncomeMonth > 0;
     case "lessons": return lessonsShown(l) || l.lessonIncomeMonth > 0;
     case "passes": return passesShown(l, city) || l.passIncomeMonth > 0;
-    case "bus": return l.depots > 0 || l.busChargedMonth > 0;
+    case "bus": return l.busChargedMonth > 0;   // only a bill booked earlier this month: a bus depot has none
     default: return true;
   }
 }

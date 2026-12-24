@@ -1215,10 +1215,11 @@ namespace SkiResortMod.Systems
                 if (sign == Entity.Null || !m_LiveSigns.Contains(Ref(sign)) || !EntityManager.Exists(lodge) ||
                     EntityManager.HasComponent<Deleted>(lodge) || !m_LodgePrefabRO.TryGetComponent(lodge, out PrefabRef pr))
                     continue;
-                // A bus depot counts its arrivals as the area's guests. These are the ski days it was claimed for and, with its leisure tag, the vanilla
-                // leisure visitors who pick it. Outside the lodge counts below.
+                // A bus depot is in no lodge count. Only while it takes guests (SkiDepotRules.DepotTakesGuests), its arrivals are the area's guests.
                 if (depotPrefabs.Contains(pr.m_Prefab))
                 {
+                    if (!SkiDepotRules.DepotTakesGuests)
+                        continue;
                     // a destroyed depot counts no arrivals (DestroyedRules.VenueOff, as a switched-off one)
                     if (m_LodgeBuildingRO.TryGetComponent(lodge, out Building depotBuilding) &&
                         !DestroyedRules.VenueOff(BuildingUtils.CheckOption(depotBuilding, BuildingOption.Inactive), EntityManager.HasComponent<Destroyed>(lodge)) &&

@@ -53,9 +53,9 @@ namespace EconomyModel
             GroomPlan two = SnowYear.PlanOf(large, 2, 1, out _);
             Row("CHECK-1.2", "groomed ha a night by 2 groomers", "11.6", F(two.DoneHa, "0.0"));
             Row("CHECK-1.2", "ha fed by 2 pumps at -9.7 C", "18.0", F(SnowCapacityRules.CapacityM2(2, -9.7f) / 10000.0, "0.0"));
-            // one shed and two pump houses stand there: 36,079 before and 36,829 after one groomer was bought
+            // one shed and two pump houses stand there, the bus depot at the 2,000 it cost in that month: 36,079 before and 36,829 after one groomer was bought
             double b = new[] { "grand", "aFrame", "mid", "summit", "hut" }.Sum(id => (double)SkiCatalog.Lodges.First(d => d.Id == id).Upkeep) + SkiCatalog.Schools[0].Upkeep +
-                       3 * SkiCatalog.Patrols[0].Upkeep + SkiCatalog.Depots[0].Upkeep + SkiCatalog.Operations[0].Upkeep + 2 * SkiCatalog.Operations[1].Upkeep;
+                       3 * SkiCatalog.Patrols[0].Upkeep + SkiCatalog.Depots[0].PrefabUpkeep + SkiCatalog.Operations[0].Upkeep + 2 * SkiCatalog.Operations[1].Upkeep;
             Row("CHECK-1.2", "buildings a month", "36079", F(b * TestCity.Budget));
             Row("CHECK-1.2", "wages a month, 65 of 65 filled", "99900", F(65 * TestCity.WagePerJob));
             Row("CHECK-1.2", "buildings a month after one groomer was bought", "36829", F(b * TestCity.Budget + OperationsPrices.UnitUpkeep(true, 2, true)));

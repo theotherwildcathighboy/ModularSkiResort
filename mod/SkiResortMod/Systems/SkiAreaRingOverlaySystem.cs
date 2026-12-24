@@ -298,7 +298,7 @@ namespace SkiResortMod.Systems
             return ParkingRingMode.None;
         }
 
-        /// <summary>The bus depot ghost's verdict. None without a ghost or before the first recompute. The depot's area is that of its
+        /// <summary>The bus depot ghost's verdict, InTown everywhere while depots take no guests. None without a ghost or before the first recompute. The depot's area is that of its
         /// nearest sign (the game links it there at any distance). Lodges closed off-season or switched off still stand, so both lists
         /// count. <paramref name="shownM"/>: the nearest road lodge of any area, rounded, only in NearLodge.</summary>
         private SkiDayRules.DepotSpot DecideDepot(out int shownM)
@@ -310,6 +310,8 @@ namespace SkiResortMod.Systems
             if (!m_ObjectIsDepot || !m_Attractiveness.IsActive || !m_Attractiveness.HasSnapshot ||
                 !TryGhost(m_ObjectPrefabEntity, out _, out float2 at))
                 return SkiDayRules.DepotSpot.None;
+            if (!SkiDepotRules.DepotTakesGuests)
+                return SkiDayRules.DepotSpot.InTown;   // one line, wherever it stands
             float nearest = float.PositiveInfinity, signDistance = float.PositiveInfinity;
             int areaLodges = 0;
             m_Attractiveness.CopySigns(m_DepotSigns);

@@ -84,6 +84,8 @@ namespace SkiResortMod.Systems
         // Many guests of the last day ran out of time on the way, by any way to travel, or the way was too long for nearly all
         // (SkiDayRules.ManyTooLate, MostTooLong). It stands for the car row with the same cause.
         SkiDaysOutOfTime = 38,
+        // A working bus depot stands and no line stops at a lodge of its area (SkiDepotRules.NoLineRow). One row per area.
+        DepotNoLine = 39,
     }
 
     /// <summary>bindings.ts SKI_DAY_STATE (gate R17): ResortLive.skiDaysState, the Guests view's state line. The hub's display state.
@@ -169,6 +171,7 @@ namespace SkiResortMod.Systems
         public int LodgesNoParking;  // ski-day lodges with 0 car spaces within 600 m
         public int LodgesNotSlopeside;  // active lodges more than 800 m from the area's runs and stations
         public int DepotsNoHillLodge, DepotsNoRoad;  // active bus depots CheckDepot rejects for these. These depots are never in a lodge count
+        public bool DepotNoLine;  // a working bus depot stands and no line stops at a lodge of the area
         // The band showed the Efficiency row on this area's previous build (hysteresis state).
         public bool EfficiencyRowWasOn;
         // Active lodges whose row counts more when summit-served (MuSummit > Mu) and that no complete, powered lift top reaches
@@ -1379,6 +1382,8 @@ namespace SkiResortMod.Systems
                 output.Add(Row(HubProblemCode.DepotNoRoad, 2, count: input.DepotsNoRoad));
             if (input.DepotsNoHillLodge > 0)
                 output.Add(Row(HubProblemCode.DepotNoHillLodge, 1, count: input.DepotsNoHillLodge));
+            if (input.DepotNoLine)
+                output.Add(Row(HubProblemCode.DepotNoLine, 1));
 
             // 8c. Summit lodges no working lift top reaches (they count their summit-served summer share only within 300 m), counted up to
             // the area's lodges. The ski school without a counted green run (its +12 and its demand factor need one). Both dim (severity

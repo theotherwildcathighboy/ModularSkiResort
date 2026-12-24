@@ -3508,8 +3508,8 @@ namespace SkiResortMod.Systems
                     live.LiftsBilled = charge.Lifts;
                     live.LiftsBilledReduced = charge.Reduced;
                 }
-                // The bus depots: the ski days' view when it has one. Else the attraction snapshot's active depots.
-                live.Depots = has ? d.Depots : m_Attractiveness.CopyActiveDepots(sign, m_DepotScratch);
+                // The working bus depots of the area, whether they take guests or not.
+                live.Depots = m_Attractiveness.CopyActiveDepots(sign, m_DepotScratch);
                 live.BusGuestsMonth = has ? d.DepotArrivedThisMonth : -1;
                 live.BusBillMonth = RoundToInt(SkiMath.Fin(m_BusCharge.MonthlyRateOf(sign)));
                 bool gateKnown = hasResult && !v.WriteHeld;
@@ -4066,6 +4066,7 @@ namespace SkiResortMod.Systems
                     LodgesNotSlopeside = skiDayRows ? d.LodgesNotSlopeside : 0,
                     DepotsNoHillLodge = skiDayRows ? d.DepotsNoHillLodge : 0,
                     DepotsNoRoad = skiDayRows ? d.DepotsNoRoad : 0,
+                    DepotNoLine = skiDayRows && d.DepotNoLine != Entity.Null,
                     // Did the band show the Efficiency row on this area's previous build?
                     EfficiencyRowWasOn = !notLinked && m_EffRowOn.Contains(sign),
                     // Rows 24 and 25. School: active, runs count, none of them a counted green or cat track. Closed: such a run
@@ -4106,6 +4107,8 @@ namespace SkiResortMod.Systems
                         subject = d.FirstLodgeNotSlopeside;
                     else if (p.Code == HubProblemCode.DepotNoHillLodge || p.Code == HubProblemCode.DepotNoRoad)
                         subject = d.FirstDepotProblem;
+                    else if (p.Code == HubProblemCode.DepotNoLine)
+                        subject = d.DepotNoLine;
                     else if (p.Code == HubProblemCode.SummitLodgeNotLiftServed)
                         subject = work.SummitNotServedLodge; // the lowest such lodge
                     else if (p.Code == HubProblemCode.SchoolNoGreenRun)

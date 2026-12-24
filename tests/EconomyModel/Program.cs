@@ -110,8 +110,8 @@ namespace EconomyModel
             one = Policy.Before("lift tenth");
             one.LiftTenth = true;
             yield return one;
-            one = Policy.Before("depot rests");
-            one.DepotRests = true;
+            one = Policy.Before("bus depot");
+            one.CoachBill = false;
             yield return one;
             one = Policy.Before("waiting");
             one.WaitingHalf = true;

@@ -204,8 +204,8 @@
     const i = h.flags.length - 1;
     const rows = { ticketsThisMonth: h.ticketIncome[i], lodgeIncomeMonth: h.lodgeIncome[i], lessonIncomeMonth: h.lessonIncome[i],
       passIncomeMonth: h.passIncome[i], passesSoldMonth: Math.round(h.passIncome[i] / 1100), passIncomePreMonth: 0, liftChargedMonth: h.liftCost[i], runCostMonth: h.runCost[i],
-      // One depot on the live area. The bill reads 0 booked, so its rows still add up to the month in History (no bus column there).
-      busChargedMonth: 0, depots: 1, busGuestsMonth: 86, busBillMonth: 3600,
+      // One bus depot on the live area. It has no coach bill, so the Ski bus row is hidden.
+      busChargedMonth: 0, depots: 1, busGuestsMonth: 0, busBillMonth: 0,
       buildingsSoFar: h.buildingsCost[i], wagesSoFar: h.wagesCost[i], monthShare: 0.45 };
     // contract 38: the two sides C# sends with it (HubRules.IncomeMonth / CostsMonth)
     rows.incomeMonth = rows.ticketsThisMonth + rows.lodgeIncomeMonth + rows.lessonIncomeMonth + rows.passIncomeMonth;
@@ -850,6 +850,12 @@
     problems: [
       { sign: SIGN, code: 38, severity: 2, subject: SIGN, subjectTop: NULL, name: "", count: -1, pct: -1, factor: "", more: 0, detail: 0, ifFixed: -1, buildItem: "" },
       problems[2],
+    ] });
+  // Code 39 DepotNoLine: a bus depot stands and no line stops at a lodge of the area. The click flies to the depot.
+  window.SkiScenarios["Ash Flat (runs, lifts, problems), a bus depot without a line"] = Object.assign({}, base, { hubOpen: true, resorts,
+    resortLive: [live, live2], selectedResort: SIGN, runs, runLive, lifts, history, build: buildItems({ built: ["school"] }), liftRiders,
+    problems: [
+      { sign: SIGN, code: 39, severity: 1, subject: E(445), subjectTop: NULL, name: "", count: -1, pct: -1, factor: "", more: 0, detail: 0, ifFixed: -1, buildItem: "" },
     ] });
   // Code 32 LiftLowSpan: Meadow Quad's chairs pass 1.2 m above the ground between towers 12 and 13 (the longest WHERE). r122: no band
   // row (a geometry fact); Meadow Quad's row tooltip in the Lifts view lists it. subject = the span's net edge, no top (focusLift flies to the low point).

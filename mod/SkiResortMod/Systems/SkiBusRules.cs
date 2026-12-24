@@ -1,6 +1,6 @@
-// The Ski Bus Depot's pure rules: the coach bill, the hill lodge a depot serves, what a claim verdict means for the bill and the hub.
-// The depot itself is a claim target (SkiDayRules.CheckDepot). Nothing here moves a vehicle: the visual coach (SkiCoachSystem) reads
-// SkiDaySystem.CopyDepots and asks CoachEnd where its far end is.
+// The rules of a Ski Bus Depot that takes guests: the coach bill, the hill lodge it serves, what a claim verdict means for the bill and the hub.
+// SkiDepotRules.DepotTakesGuests is off, so no depot is a claim target (SkiDayRules.CheckDepot) and no bill or coach comes from here.
+// Nothing here moves a vehicle: the visual coach (SkiCoachSystem) reads SkiDaySystem.CopyDepots and asks CoachEnd where its far end is.
 // Pure file: System, System.Collections.Generic and Unity.Mathematics only (tests/ResortBatch links it).
 // Engine notes: EngineNotes/SkiBusChargeSystem.md
 

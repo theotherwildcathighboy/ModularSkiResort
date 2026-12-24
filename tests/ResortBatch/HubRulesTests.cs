@@ -942,6 +942,20 @@ namespace ResortBatch
             }
             Check(depotRows == 2 && sameRows == without.Count && with.Count == without.Count + 2, "hub C",
                   $"the depot rows add 2 and change none: {Text(without)} / {Text(with)}");
+            // No line stops at a lodge while a bus depot stands: one quiet row, off-season too, and no other row changes.
+            foreach (bool off in new[] { false, true })
+            {
+                HubProblemInput plain = noDepot;
+                plain.OffSeason = off;
+                HubProblems.Build(in plain, without);
+                HubProblemInput noLine = plain;
+                noLine.DepotNoLine = true;
+                HubProblems.Build(in noLine, with);
+                HubProblem row = with.Find(r => r.Code == HubProblemCode.DepotNoLine);
+                Check(with.Count == without.Count + 1 && row.Code == HubProblemCode.DepotNoLine && row.Severity == 1 && row.Count == 0 &&
+                      without.TrueForAll(a => with.Exists(b => b.Code == a.Code && b.Count == a.Count)), "hub C",
+                      $"DepotNoLine, off-season {off}: one row, severity 1: {Text(without)} / {Text(with)}");
+            }
             x = In(1, 1, 100, 1, 3);
             x.Lifts = Ls(L(0, true, true, true));
             x.FreeSchools = 3;
@@ -1381,8 +1395,8 @@ namespace ResortBatch
             Eq((int)HubProblemCode.TrailLooseEnd, 37, w, "HubProblemCode.TrailLooseEnd");
             Eq((int)HubProblemCode.SkiDaysOutOfTime, 38, w, "HubProblemCode.SkiDaysOutOfTime");
             Eq((int)SkiDayRules.ReachCause.OutOfTime, 4, w, "the cause that HubProblems knows by number");
-            Eq(Enum.GetValues(typeof(HubProblemCode)).Length, 39, w, "HubProblemCode has 39 values, 0 to 38 (append only)");
-            Eq((int)HubProblemCode.SkiDaysOutOfTime, 38, w, "SkiDaysOutOfTime is the last one");
+            Eq(Enum.GetValues(typeof(HubProblemCode)).Length, 40, w, "HubProblemCode has 40 values, 0 to 39 (append only)");
+            Eq((int)HubProblemCode.DepotNoLine, 39, w, "DepotNoLine is the last one");
             Eq((int)HubSkiDayState.Full, 7, w, "HubSkiDayState.Full");
             Eq((int)HubSkiDayState.CutOff, 8, w, "HubSkiDayState.CutOff (r23/hub)");
             Eq(Enum.GetValues(typeof(HubSkiDayState)).Length, 9, w, "HubSkiDayState has 9 values");

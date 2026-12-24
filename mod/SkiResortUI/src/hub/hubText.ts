@@ -137,8 +137,10 @@ export const HUB_LOC = {
   problemSkiDaysCannotReach: ["SkiResort.Hub.PROBLEM[SkiDaysCannotReach]", "Ski-day cars not arriving"],
   problemDepotNoHillLodge: ["SkiResort.Hub.PROBLEM[DepotNoHillLodge]", "Bus depot: no hill lodge"],
   problemDepotNoRoad: ["SkiResort.Hub.PROBLEM[DepotNoRoad]", "Bus depot: road required"],
-  problemTipDepotNoHillLodge: ["SkiResort.Hub.PROBLEM_TIP[DepotNoHillLodge]", "A depot sends guests only while its ski area has a working hill lodge. A Hut or Summit counts. It bills nothing until then."],
-  problemTipDepotNoRoad: ["SkiResort.Hub.PROBLEM_TIP[DepotNoRoad]", "A depot with no road sends nobody and bills nothing."],
+  problemTipDepotNoHillLodge: ["SkiResort.Hub.PROBLEM_TIP[DepotNoHillLodge]", "The ski area of this depot has no working hill lodge."],
+  problemTipDepotNoRoad: ["SkiResort.Hub.PROBLEM_TIP[DepotNoRoad]", "This depot has no road, so its buses cannot leave."],
+  problemDepotNoLine: ["SkiResort.Hub.PROBLEM[DepotNoLine]", "Ski bus depot: no bus line stops at a lodge"],
+  problemTipDepotNoLine: ["SkiResort.Hub.PROBLEM_TIP[DepotNoLine]", "The depot has buses. Guests reach a lodge by bus only on a line that stops near it."],
   problemTipLodgeNoRoad: ["SkiResort.Hub.PROBLEM_TIP[LodgeNoRoad]", "Schools need a road. The A-Frame, Chalet and Grand need a road, or a cat track to a road lodge or bus depot."],
   /* the row shows only while the sign carries jobs (MountainJobsRules.SignNoRoadRow): no active road lodge in the area */
   problemTipSignNoRoad: ["SkiResort.Hub.PROBLEM_TIP[SignNoRoad]", "No active lodge with a road. The sign hosts the lift, Hut, Summit, patrol and off-road lodge jobs, so their staff come by road."],
@@ -175,7 +177,7 @@ export const HUB_LOC = {
   problemTipSkiDaysCannotReachStuck: ["SkiResort.Hub.PROBLEM_TIP[SkiDaysCannotReachStuck]", "Most recent car trips lost their route or got stuck on the way. Fewer are sent."],
   problemTipSkiDaysCannotReachNeverLeft: ["SkiResort.Hub.PROBLEM_TIP[SkiDaysCannotReachNeverLeft]", "Most recent car guests never left home. Fewer are sent."],
   problemTipSkiDaysCannotReachOutOfTime: ["SkiResort.Hub.PROBLEM_TIP[SkiDaysCannotReachOutOfTime]", "Most recent car trips were still on the way when their ski day ran out. Fewer are sent."],
-  problemTipSkiDaysNoGuestsNear: ["SkiResort.Hub.PROBLEM_TIP[SkiDaysNoGuestsNear]", "Ski-day guests come from homes and hotels within the longest ski-day trip in Options. To reach a farther town, build a Ski Bus Depot there."],
+  problemTipSkiDaysNoGuestsNear: ["SkiResort.Hub.PROBLEM_TIP[SkiDaysNoGuestsNear]", "Ski-day guests come from homes and hotels within the longest ski-day trip in Options."],
   problemTipMixedLiftTypes: ["SkiResort.Hub.PROBLEM_TIP[MixedLiftTypes]", "A line and its stations must be one lift type. Until then, the lift adds no points."],
   /* C# HubProblemCode LiftTrainLimit (LiftAlignMath.PoseTrain, relative to the mast). Conditions: a half past its 30 deg pitch
      limit (headed DQ / GD: head 20 + half 20), the halves past the 40 deg break, or a rope half past the carrier world-half
@@ -591,9 +593,9 @@ export const HUB_LOC = {
   seatsTipOverFull: ["SkiResort.Hub.SEATS_TIP[OverFull]", "Over full: skiers leave earlier, and visitors from town choose other places."],
   seatsTipLever: ["SkiResort.Hub.SEATS_TIP[Lever]", "To seat more guests, build another road lodge."],
   /* a lodge that takes no arrivals (the Hut, the Summit, an off-road lodge) */
-  seatsTipNoArrivals: ["SkiResort.Hub.SEATS_TIP[NoArrivals]", "Guests arrive only at road lodges and bus depots. Skiers come here for lunch from the lift stations nearby."],
+  seatsTipNoArrivals: ["SkiResort.Hub.SEATS_TIP[NoArrivals]", "Guests arrive only at road lodges. Skiers come here for lunch from the lift stations nearby."],
   /* the same lodge with the lunch break off in Options, and the header tip's line for that switch */
-  seatsTipNoArrivalsOff: ["SkiResort.Hub.SEATS_TIP[NoArrivalsOff]", "Guests arrive only at road lodges and bus depots, so no skier sits here while the lunch break is off."],
+  seatsTipNoArrivalsOff: ["SkiResort.Hub.SEATS_TIP[NoArrivalsOff]", "Guests arrive only at road lodges, so no skier sits here while the lunch break is off."],
   seatsTipLunchOff: ["SkiResort.Hub.SEATS_TIP[LunchOff]", "The lunch break is off in the advanced Options."],
   /* the header tip's extra line while no trail is open */
   seatsTipSummer: ["SkiResort.Hub.SEATS_TIP[Summer]", "No skiers while no trail is open. Visitors from town still come."],
@@ -659,7 +661,7 @@ export const HUB_LOC = {
   sectionIncome: ["SkiResort.Hub.SECTION[Income]", "Income"],
   moneyRowRuns: ["SkiResort.Hub.MONEY_ROW[Runs]", "Trails"],
   moneyRowBus: ["SkiResort.Hub.MONEY_ROW[Bus]", "Ski bus"],
-  moneyTipBusBooked: ["SkiResort.Hub.MONEY_TIP[BusBooked]", "1,500 per month per depot + 300 per km (straight line) to the nearest hill lodge."],
+  moneyTipBusBooked: ["SkiResort.Hub.MONEY_TIP[BusBooked]", "A coach bill from earlier this month. A Ski Bus Depot has no coach bill any more."],
   moneyTipRunsBooked: ["SkiResort.Hub.MONEY_TIP[RunsBooked]", "Trail upkeep. Today's rate per month, by kind:"],
   moneyRowBuildings: ["SkiResort.Hub.MONEY_ROW[Buildings]", "Building upkeep"],
   moneyRowWages: ["SkiResort.Hub.MONEY_ROW[Wages]", "Staff wages"],
@@ -696,13 +698,13 @@ export const HUB_LOC = {
   locked: ["SkiResort.Hub.LOCKED", "Not available yet"],
   buildHintSign: ["SkiResort.Hub.BUILD_HINT_SIGN", "Starts a ski area. Lifts and trails within its radius (straight line) join it."],
   buildShortSchool: ["SkiResort.Hub.BUILD_SHORT[School]", "Teaches on green trails and cat tracks."],
-  buildShortDepot: ["SkiResort.Hub.BUILD_SHORT[Depot]", "Ski days start here, in town."],
+  buildShortDepot: ["SkiResort.Hub.BUILD_SHORT[Depot]", "Buses for your bus lines."],
   buildHintFence: ["SkiResort.Hub.BUILD_HINT_FENCE", "Decorative only."],
   buildShortShed: ["SkiResort.Hub.BUILD_SHORT[Shed]", "Avalanche debris never lands on a road, track or path under it. Debris elsewhere halves car and train speed. On a ski area's own road it stops new ski days until cleared."],
   buildShortPatrol: ["SkiResort.Hub.BUILD_SHORT[Patrol]", "Covers the steep trails nearby."],
   buildShortGroomingShed: ["SkiResort.Hub.BUILD_SHORT[GroomingShed]", "The snow groomers' garage and workshop."],
   buildShortPumpHouse: ["SkiResort.Hub.BUILD_SHORT[PumpHouse]", "Houses the snowmaking pumps."],
-  buildTipDepot: ["SkiResort.Hub.BUILD_TIP_DEPOT", "1,500 per month + 300 per km (straight line) to the nearest hill lodge. No skier room, no score."],
+  buildTipDepot: ["SkiResort.Hub.BUILD_TIP_DEPOT", "It has 10 buses for the city's bus lines. Guests ride a line that stops at a lodge. No skier room, no score."],
   buildTipSchool: ["SkiResort.Hub.BUILD_TIP_SCHOOL", "+12 score while a <icon:green> trail or cat track is <icon:openpatchy>. Residents ski 20% more often."],
   /* the A-frame, Chalet and Grand tiles (buildItems.ts ROAD_OPTIONAL_LODGES): LodgeSupplyRule, BaseAreaRules.OutlineM */
   buildTipOnce: ["SkiResort.Hub.BUILD_TIP_ONCE", "One-time"],

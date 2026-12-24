@@ -165,6 +165,7 @@ export const PROBLEM = {
   LiftLongLine: 36,  // a running lift whose line held long (sev 1). `detail` = the people in line. `subject` = its base station
   TrailLooseEnd: 37,  // a trail end that stops short of another trail its corridor touches (sev 1). `detail` 0 = its top, 1 = its bottom. `subject` = the trail, `subjectTop` = the other trail
   SkiDaysOutOfTime: 38,  // many guests of the last day ran out of time on the way, by any way to travel (sev 2). `subject` = the sign. Replaces row 20 with the cause OutOfTime
+  DepotNoLine: 39,  // a working bus depot stands and no line stops at a lodge of its area (sev 1). `subject` = the first such depot
 } as const;
 
 /** ProblemRow.detail of PROBLEM.SkiDaysCannotReach: C# SkiDayRules.ReachCause, the cause that holds at least half of

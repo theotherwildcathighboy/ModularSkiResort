@@ -3364,9 +3364,12 @@ namespace SkiResortMod.Systems
             m_BusCard.Update(BusCardNow());
         }
 
-        /// <summary>The depot a selected entity shows on the card: itself, or a coach's owner. Null for anything else, a vanilla bus included.</summary>
+        /// <summary>The depot a selected entity shows on the card: itself, or a coach's owner. Null for anything else, a line's bus included, and
+        /// always while depots take no guests (SkiDepotRules): the game's own panel then says all, the buses included.</summary>
         private Entity BusCardDepotOf(Entity selected)
         {
+            if (!SkiDepotRules.DepotTakesGuests)
+                return Entity.Null;
             string name = PrefabNameOf(selected);
             if (name == SkiCatalog.Names.BusDepot)
                 return selected;

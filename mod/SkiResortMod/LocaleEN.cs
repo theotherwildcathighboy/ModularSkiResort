@@ -39,9 +39,9 @@ namespace SkiResortMod
                 { "Assets.NAME[SkiLodgeGrand]", "Swanky Grand Lodge" },
                 { "Assets.DESCRIPTION[SkiLodgeGrand]", "The flagship base lodge. Needs a road, or a cat track." },
                 { "Assets.NAME[SkiBusDepot]", "Ski Bus Depot" },
-                { "Assets.DESCRIPTION[SkiBusDepot]", "A coach stop in town for skiers who live nearer to it than to a lodge." },
+                { "Assets.DESCRIPTION[SkiBusDepot]", "A bus depot with 10 buses for the city's bus lines. Draw a bus line from town to a lodge, and guests ride it to the ski area." },
                 { "Assets.NAME[SkiCoachBus]", "Ski Bus" },
-                { "Assets.DESCRIPTION[SkiCoachBus]", "The coach between a Ski Bus Depot and the nearest hill lodge." },
+                { "Assets.DESCRIPTION[SkiCoachBus]", "A bus with the ski bus paint." },
                 // The cat track groomer (SkiGroomerSystem places it; never selectable, so the name shows in the Editor and in mods that list
                 // prefabs). Vanilla names its vehicles with the plain noun ("Snowplow").
                 { "Assets.NAME[SkiGroomerA]", "Snow Groomer" },
@@ -1659,6 +1659,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.PROBLEM[SkiDaysOutOfTime]", "Guests not arriving in time" },
                 { "SkiResort.Hub.PROBLEM[DepotNoHillLodge]", "Bus depot: no hill lodge" },
                 { "SkiResort.Hub.PROBLEM[DepotNoRoad]", "Bus depot: road required" },
+                { "SkiResort.Hub.PROBLEM[DepotNoLine]", "Ski bus depot: no bus line stops at a lodge" },
                 { "SkiResort.Hub.PROBLEM[SkiDaysNoGuestsNear]", "Nearest guests: {KM}" },
                 { "SkiResort.Hub.PROBLEM[NoParkingNearLodge]", "Lodge without parking" },
                 { "SkiResort.Hub.PROBLEM[LodgeNotSlopeside]", "Lodge is far from the trails" },
@@ -1701,12 +1702,13 @@ namespace SkiResortMod
                 { "SkiResort.Hub.PROBLEM_TIP[SkiDaysCannotReachStuck]", "Most recent car trips lost their route or got stuck on the way. Fewer are sent." },
                 { "SkiResort.Hub.PROBLEM_TIP[SkiDaysCannotReachNeverLeft]", "Most recent car guests never left home. Fewer are sent." },
                 { "SkiResort.Hub.PROBLEM_TIP[SkiDaysCannotReachOutOfTime]", "Most recent car trips were still on the way when their ski day ran out. Fewer are sent." },
-                { "SkiResort.Hub.PROBLEM_TIP[DepotNoHillLodge]", "A depot sends guests only while its ski area has a working hill lodge. A Hut or Summit counts. It bills nothing until then." },
-                { "SkiResort.Hub.PROBLEM_TIP[DepotNoRoad]", "A depot with no road sends nobody and bills nothing." },
+                { "SkiResort.Hub.PROBLEM_TIP[DepotNoHillLodge]", "The ski area of this depot has no working hill lodge." },
+                { "SkiResort.Hub.PROBLEM_TIP[DepotNoRoad]", "This depot has no road, so its buses cannot leave." },
+                { "SkiResort.Hub.PROBLEM_TIP[DepotNoLine]", "The depot has buses. Guests reach a lodge by bus only on a line that stops near it." },
                 // The cat track supply rule (LodgeSupplyRule: a track within 25 m, its chain reaching a road lodge or depot).
                 { "SkiResort.Hub.PROBLEM_TIP[LodgeNoRoad]", "Schools need a road. The A-Frame, Chalet and Grand need a road, or a cat track to a road lodge or bus depot." },
                 { "SkiResort.Hub.PROBLEM_TIP[SignNoRoad]", "No active lodge with a road. The sign hosts the lift, Hut, Summit, patrol and off-road lodge jobs, so their staff come by road." },
-                { "SkiResort.Hub.PROBLEM_TIP[SkiDaysNoGuestsNear]", "Ski-day guests come from homes and hotels within the longest ski-day trip in Options. To reach a farther town, build a Ski Bus Depot there." },
+                { "SkiResort.Hub.PROBLEM_TIP[SkiDaysNoGuestsNear]", "Ski-day guests come from homes and hotels within the longest ski-day trip in Options." },
                 { "SkiResort.Hub.PROBLEM_TIP[NoParkingNearLodge]", "No car spaces within {PARK}. Tourists from outside the city drive here, so none arrive. Hotel guests within {WALK} walk." },
                 { "SkiResort.Hub.PROBLEM_TIP[LodgeNotSlopeside]", "Ski-day guests only go to a lodge within {DIST} of this ski area's trails or lift stations." },
                 // C# HubProblemCode MixedLiftTypes and SummitLodgeNotLiftServed (summit-served 300 m = SkiCatalog.Ladder
@@ -2009,8 +2011,8 @@ namespace SkiResortMod
                 { "SkiResort.Hub.GUESTS_TIP[SeatsAll]", "People inside each lodge now, of its seats. Lunch skiers and other visitors share the seats." },
                 { "SkiResort.Hub.SEATS_TIP[OverFull]", "Over full: skiers leave earlier, and visitors from town choose other places." },
                 { "SkiResort.Hub.SEATS_TIP[Lever]", "To seat more guests, build another road lodge." },
-                { "SkiResort.Hub.SEATS_TIP[NoArrivals]", "Guests arrive only at road lodges and bus depots. Skiers come here for lunch from the lift stations nearby." },
-                { "SkiResort.Hub.SEATS_TIP[NoArrivalsOff]", "Guests arrive only at road lodges and bus depots, so no skier sits here while the lunch break is off." },
+                { "SkiResort.Hub.SEATS_TIP[NoArrivals]", "Guests arrive only at road lodges. Skiers come here for lunch from the lift stations nearby." },
+                { "SkiResort.Hub.SEATS_TIP[NoArrivalsOff]", "Guests arrive only at road lodges, so no skier sits here while the lunch break is off." },
                 { "SkiResort.Hub.SEATS_TIP[LunchOff]", "The lunch break is off in the advanced Options." },
                 { "SkiResort.Hub.SEATS_TIP[Summer]", "No skiers while no trail is open. Visitors from town still come." },
                 { "SkiResort.Hub.SEATS_FMT[Of]", "{N} of {SEATS}" },
@@ -2096,7 +2098,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.SECTION[Income]", "Income" },
                 { "SkiResort.Hub.MONEY_ROW[Runs]", "Trails" },
                 { "SkiResort.Hub.MONEY_ROW[Bus]", "Ski bus" },
-                { "SkiResort.Hub.MONEY_TIP[BusBooked]", "1,500 per month per depot + 300 per km (straight line) to the nearest hill lodge." },
+                { "SkiResort.Hub.MONEY_TIP[BusBooked]", "A coach bill from earlier this month. A Ski Bus Depot has no coach bill any more." },
                 { "SkiResort.Hub.MONEY_FACT[Bus]", "Depots {N} · guests by bus {GUESTS} · bill {RATE}" },
                 { "SkiResort.Hub.MONEY_TIP[RunsBooked]", "Trail upkeep. Today's rate per month, by kind:" },
                 { "SkiResort.Hub.MONEY_ROW[Buildings]", "Building upkeep" },
@@ -2139,8 +2141,8 @@ namespace SkiResortMod
                 // derives "+12", "20%" (School), "1 km", "15%", "70%" (Patrol) and "40" (the luxury PriceTolerance) from SkiCatalog.
                 { "SkiResort.Hub.BUILD_SHORT[School]", "Teaches on green trails and cat tracks." },
                 { "SkiResort.Hub.BUILD_SHORT[School]@EU", "Teaches on green and blue trails and cat tracks." },
-                { "SkiResort.Hub.BUILD_SHORT[Depot]", "Ski days start here, in town." },
-                { "SkiResort.Hub.BUILD_TIP_DEPOT", "1,500 per month + 300 per km (straight line) to the nearest hill lodge. No skier room, no score." },
+                { "SkiResort.Hub.BUILD_SHORT[Depot]", "Buses for your bus lines." },
+                { "SkiResort.Hub.BUILD_TIP_DEPOT", "It has 10 buses for the city's bus lines. Guests ride a line that stops at a lodge. No skier room, no score." },
                 { "SkiResort.Hub.BUILD_SHORT[Patrol]", "Covers the steep trails nearby." },
                 { "SkiResort.Hub.BUILD_SHORT[GroomingShed]", "The snow groomers' garage and workshop." },
                 { "SkiResort.Hub.BUILD_SHORT[PumpHouse]", "Houses the snowmaking pumps." },
@@ -3056,10 +3058,11 @@ namespace SkiResortMod
                 // such a cat track is already there.
                 { "SkiResort.Tooltip.LODGE_OFF_ROAD", "No road here. This lodge needs a cat track within {DIST} linked to a road lodge or bus depot." },
                 { "SkiResort.Tooltip.LODGE_SUPPLIED", "No road here. The cat track supplies this lodge, and it needs no parking." },
-                // The same system while a Ski Bus Depot is placed. {DIST} is a length to the nearest road lodge (SkiDayRules.WalkMaxM).
-                { "SkiResort.Tooltip.DEPOT_NEAR_LODGE", "Too near a lodge: {DIST}. Build the Ski Bus Depot in town, near homes far from every lodge." },
-                { "SkiResort.Tooltip.DEPOT_IN_TOWN", "Guests without a car who live far from the lodge start their ski day here." },
-                { "SkiResort.Tooltip.DEPOT_NO_LODGE", "The Ski Bus Depot needs a lodge near a trail or lift first." },
+                // The same system while a Ski Bus Depot is placed: DEPOT_IN_TOWN. The other two show only while depots take guests
+                // (SkiDepotRules.DepotTakesGuests). {DIST} is a length to the nearest road lodge (SkiDayRules.WalkMaxM).
+                { "SkiResort.Tooltip.DEPOT_NEAR_LODGE", "A lodge is {DIST} from here." },
+                { "SkiResort.Tooltip.DEPOT_IN_TOWN", "This depot supplies buses for bus lines. Draw a bus line from town to a lodge." },
+                { "SkiResort.Tooltip.DEPOT_NO_LODGE", "This ski area has no lodge." },
                 // SnowShedTooltipSystem, the line under the cursor while a snow shed is drawn: a road, track or path near it runs more
                 // than SnowShedRules.BandDyM above or below the shed along a quarter of its length or more. {HEIGHT} is the median height
                 // difference (m / ft by the unit setting).

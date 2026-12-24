@@ -270,10 +270,9 @@ namespace SkiResortMod.Settings
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.OffSeasonCloseLodges)),
-                    "When the season of a ski area is over, its lodges, ski school, bus depot, grooming sheds, pump houses and " +
-                    "patrol buildings close. They cost a tenth of their upkeep and pay no wages. They open again by themselves. A " +
-                    "lodge that serves a tram stays open, and so does the bus depot of that ski area. A building you switch on or " +
-                    "off yourself stays that way. Default on."
+                    "When the season of a ski area is over, its lodges, ski school, grooming sheds, pump houses and patrol " +
+                    "buildings close. They cost a tenth of their upkeep and pay no wages. They open again by themselves. A " +
+                    "lodge that serves a tram stays open. A building you switch on or off yourself stays that way. Default on."
                 },
                 {
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.OffSeasonHalfStaff)),

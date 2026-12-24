@@ -3,10 +3,12 @@
 // - SkiDayRules.CheckDepot (the lodge order with the road always required, no slope-side rule, a passing hill lodge required).
 // - The claim flag.
 // - The ledger's bus charge.
+// - SkiDepotRules: the switch, the parts of a standing depot, the off-season, the hub's row, and where the mod asks the switch.
 // It is a `public static class SkiBusTests` with `Run(check)`. Program.Main calls it. Oracles are literal hand values, floats +-0.01.
 
 using System;
 using System.Collections.Generic;
+using System.IO;
 using SkiResortMod.Systems;
 using Unity.Mathematics;
 using Rules = SkiResortMod.Systems.SkiDayRules;
@@ -29,6 +31,87 @@ namespace ResortBatch
             Carless();
             Ledger();
             CoachEnd();
+            Parts();
+            NoLine();
+            Season();
+            Switch();
+        }
+
+        // A standing depot gets what it lacks, and a second load finds nothing to add.
+        private static void Parts()
+        {
+            const string w = "bus depot parts";
+            for (int m = 0; m < 16; m++)
+            {
+                bool depot = (m & 1) != 0, dispatch = (m & 2) != 0, vehicles = (m & 4) != 0, efficiency = (m & 8) != 0;
+                SkiDepotRules.Parts missing = SkiDepotRules.Missing(depot, dispatch, vehicles, efficiency);
+                s_Check((int)missing == 15 - m, w, $"case {m}: missing {missing}");
+                bool Has(SkiDepotRules.Parts p, bool before) => before || (missing & p) != 0;
+                s_Check(SkiDepotRules.Missing(Has(SkiDepotRules.Parts.Depot, depot), Has(SkiDepotRules.Parts.Dispatch, dispatch), Has(SkiDepotRules.Parts.Vehicles, vehicles),
+                        Has(SkiDepotRules.Parts.Efficiency, efficiency)) == SkiDepotRules.Parts.None, w, $"case {m}: complete after one load");
+            }
+            s_Check(SkiDepotRules.Missing(false, false, true, true) == (SkiDepotRules.Parts.Depot | SkiDepotRules.Parts.Dispatch), w, "a depot of an old save has its vehicle list and efficiency");
+            s_Check(SkiDepotRules.Vehicles == 10 && SkiDepotRules.RequirementName == "Bus Depot Built Req", w, "10 buses, the base game's requirement by its name");
+        }
+
+        // The hub row needs a depot, a road lodge and two looks at the stops without a line.
+        private static void NoLine()
+        {
+            const string w = "bus depot no line";
+            const int all = SkiDepotRules.NoLinePasses;
+            s_Check(SkiDepotRules.NoLineRow(1, 1, all) && SkiDepotRules.NoLineRow(3, 2, all), w, "a depot, a road lodge, no line: the row");
+            s_Check(!SkiDepotRules.NoLineRow(0, 1, all) && !SkiDepotRules.NoLineRow(1, 0, all) && !SkiDepotRules.NoLineRow(1, 1, all - 1), w, "no depot, no road lodge or too early: none");
+            int passes = 0, shownAt = -1;
+            for (int i = 1; i <= 100 && shownAt < 0; i++)
+            {
+                passes = SkiDepotRules.NextNoLine(passes, anyLine: false);
+                if (SkiDepotRules.NoLineRow(1, 1, passes))
+                    shownAt = i;
+            }
+            s_Check(shownAt == 40, w, $"first shown at pass 40, not {shownAt}");
+            for (int i = 0; i < 1000; i++)
+                passes = SkiDepotRules.NextNoLine(passes, false);
+            s_Check(passes == all, w, "the count stops at its limit");
+            passes = SkiDepotRules.NextNoLine(passes, anyLine: true);
+            s_Check(passes == 0 && !SkiDepotRules.NoLineRow(1, 1, passes), w, "a line at a lodge clears the row at once");
+        }
+
+        // A depot that supplies the city's lines never closes. One that the resort closed in an old save opens again once, whatever the season or the setting.
+        private static void Season()
+        {
+            const string w = "bus depot season";
+            s_Check(SkiDepotRules.StaysOpen(false, false) && SkiDepotRules.StaysOpen(false, true) && SkiDepotRules.StaysOpen(true, true) && !SkiDepotRules.StaysOpen(true, false), w,
+                    "open all year, or only with a tram while it takes guests");
+            bool open = SkiDepotRules.StaysOpen(SkiDepotRules.DepotTakesGuests, false);
+            for (int m = 0; m < 64; m++)
+            {
+                bool enabled = (m & 1) != 0, linked = (m & 2) != 0, known = (m & 4) != 0, off = (m & 8) != 0, due = (m & 16) != 0, work = (m & 32) != 0;
+                OffSeasonRules.CloseAction Of(bool inactive, bool ours) => OffSeasonRules.ServiceActionOf(enabled, linked, known, off, false, work, due, inactive, ours, open);
+                s_Check(Of(false, false) == OffSeasonRules.CloseAction.None, w, $"case {m}: an open depot stays open");
+                s_Check(Of(true, false) == OffSeasonRules.CloseAction.None, w, $"case {m}: a depot the player switched off stays off");
+                s_Check(Of(true, true) == OffSeasonRules.CloseAction.Open, w, $"case {m}: a depot the resort closed opens again");
+            }
+        }
+
+        // The places that ask the one switch. Each source file must hold its test, or a depot would take guests again.
+        private static void Switch()
+        {
+            const string w = "bus depot switch";
+            s_Check(!SkiDepotRules.DepotTakesGuests, w, "off: no ski day starts at a depot");
+            string root = Path.GetDirectoryName(typeof(SkiBusTests).Assembly.Location) ?? ".";
+            while (root != null && !Directory.Exists(Path.Combine(root, "mod", "SkiResortMod", "Systems")))
+                root = Path.GetDirectoryName(root);
+            string Read(string f) => File.ReadAllText(Path.Combine(root ?? ".", "mod", "SkiResortMod", "Systems", f));
+            foreach ((string file, string text) in new[]
+            {
+                ("SkiDaySystem.cs", "i < m_DepotScratch.Count && SkiDepotRules.DepotTakesGuests; i++)"),
+                ("SkiGuestCounterSystem.cs", "if (!SkiDepotRules.DepotTakesGuests)"),
+                ("OffSeasonStaffSystem.cs", "SkiDepotRules.StaysOpen(SkiDepotRules.DepotTakesGuests, m_TramAreas.Contains(sign))"),
+                ("SkiResortHubUISystem.cs", "if (!SkiDepotRules.DepotTakesGuests)"),
+                ("SkiAreaRingOverlaySystem.cs", "if (!SkiDepotRules.DepotTakesGuests)"),
+            })
+                s_Check(Read(file).Contains(text), w, file + " asks the switch");
+            s_Check(Read("SkiDaySystem.cs").Split(new[] { "IsDepot = 1" }, StringSplitOptions.None).Length == 2, w, "one place makes a depot row of a pass, behind the switch");
         }
 
         // T153: the visual coach's far end (SkiBusRules.CoachEnd)

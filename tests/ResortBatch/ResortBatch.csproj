@@ -203,6 +203,7 @@
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiPassSeasonRules.cs" Link="SkiPassSeasonRules.cs" />
     <Compile Include="PlanRulesTests.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiBusRules.cs" Link="SkiBusRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiDepotRules.cs" Link="SkiDepotRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiDayTiming.cs" Link="SkiDayTiming.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiParkingRules.cs" Link="SkiParkingRules.cs" />
   </ItemGroup>

@@ -295,7 +295,7 @@ namespace SkiResortMod.Settings
         [SettingsUISection(TabGuests, GroupMoney)]
         public int LessonShare { get; set; }
 
-        /// <summary>On = when a ski area turns off-season, its lodges, ski school, bus depot, grooming sheds and pump houses are deactivated through vanilla's own Inactive option
+        /// <summary>On = when a ski area turns off-season, its lodges, ski school, grooming sheds, pump houses and patrol buildings are deactivated through vanilla's own Inactive option
         /// (a tenth of the upkeep, no wages), and the ones it deactivated are activated again when the area is in season (OffSeasonStaffSystem,
         /// OffSeasonRules.CloseActionOf, ServiceActionOf). A building the player deactivated or activated by hand is left alone. Read live (on when settings
         /// are not loaded). Default on.</summary>
