@@ -158,7 +158,7 @@ Each ski area (Welcome Sign) has its own day ticket and its own season pass plan
 - the rise per step (0-50 %, step 5).
 - the season months on sale (one unbroken run, bits 0..11, 0 = July on a December winter).
 - the months a rise starts (inside the run, never on its first month, at most 3).
-Prices rise compound, and each rise snaps to 20 (`PriceAfter`).
+Prices rise compound, and each rise snaps to 20 (`PriceAfter`). A rise ends at 2,000 (`PassRiseTop`), as before the slider went to 3,000. So a sale in progress and an old plan keep their prices. An early price above 2,000 does not rise.
 
 **Persisted state:**
 - On the sign: `SkiPassPlan` (36 bytes, v1). Its flags are FlagOwnTicket, FlagOwnPlan and FlagLockedDefault. The component holds the

@@ -146,15 +146,12 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The price after <paramref name="rises"/> rises: the early price × (100 + rise) / 100 per rise, each rounded half up and
-        /// snapped to the 20 step (SkiMoneyRules.ClampPassPrice), capped 3,000. One rise of 15 % is SkiPassRules.SteppedPrice.</summary>
+        /// snapped to the 20 step, up to 2,000 (SkiMoneyRules.RaisePassPrice). One rise of 15 % is SkiPassRules.SteppedPrice.</summary>
         public static int PriceAfter(Plan p, int rises)
         {
             int price = SkiMoneyRules.ClampPassPrice(p.Early);
             for (int k = 0; k < rises; k++)
-            {
-                long v = (long)price * (100 + math.clamp(p.RisePct, 0, RiseMaxPct));
-                price = SkiMoneyRules.ClampPassPrice((int)math.min((v + 50) / 100, (long)int.MaxValue));
-            }
+                price = SkiMoneyRules.RaisePassPrice(price, math.clamp(p.RisePct, 0, RiseMaxPct));
             return price;
         }
 

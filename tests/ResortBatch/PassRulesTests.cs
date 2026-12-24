@@ -146,7 +146,7 @@ namespace ResortBatch
 
         private static void Prices(Func<bool, string, string, bool> check)
         {
-            int[][] stepped = { new[] { 320, 360 }, new[] { 400, 460 }, new[] { 100, 120 }, new[] { 20, 20 }, new[] { 2000, 2300 }, new[] { 3000, 3000 } };
+            int[][] stepped = { new[] { 320, 360 }, new[] { 400, 460 }, new[] { 100, 120 }, new[] { 20, 20 }, new[] { 2000, 2000 }, new[] { 1900, 2000 }, new[] { 2400, 2400 }, new[] { 3000, 3000 } };
             foreach (int[] c in stepped)
             {
                 int got = SkiPassRules.SteppedPrice(c[0]);

@@ -2574,13 +2574,13 @@ export const hubTriggers = {
   syncKeep: (entity: Entity): void => fire(TRIGGER.syncKeep, wire(entity)),
   /** Sync the checked rows of the area. Free, no undo. */
   syncRun: (sign: Entity): void => fire(TRIGGER.syncRun, wire(sign)),
-  /** Set the lift ticket price (the Options setting, one price for every ski area). C# snaps it to 0-400 in steps of 5, saves the
+  /** Set the lift ticket price (the Options setting, one price for every ski area). C# snaps it to 0-500 in steps of 5, saves the
    *  options file and sends it back in city$.ticketPrice. */
   setTicketPrice: (price: number): void => fire(TRIGGER.setTicketPrice, price),
   /** Set the season pass price in money (the Options setting SeasonPassPrice, 20-3,000 step 20). C# snaps and clamps it, saves the
    *  options file and sends it back in city$.passPrice. */
   setPassPrice: (price: number): void => fire(TRIGGER.setPassPrice, price),
-  /** The area's own day ticket. C# snaps it (0-400 step 5) and stores it on the sign. */
+  /** The area's own day ticket. C# snaps it (0-500 step 5) and stores it on the sign. */
   setAreaTicket: (sign: Entity, price: number): void => fire(TRIGGER.setAreaTicket, wire(sign), Math.round(price)),
   /** The area's own lesson price in money. C# snaps it (step 5, at most twice the default price) and stores it on the sign. */
   setAreaLesson: (sign: Entity, price: number): void => fire(TRIGGER.setAreaLesson, wire(sign), Math.round(price)),

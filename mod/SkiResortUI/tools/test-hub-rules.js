@@ -2603,7 +2603,7 @@ function run(srcDir) {
     eq("R3B.2 dest share %: PASS-3 (50, 320, 80) = 40, pass 240 = 45, Chalet at 320 = 45, off, tickets off, 90 with a luxury lodge", [
       R.destSharePct(50, 320, 80), R.destSharePct(50, 240, 80), R.destSharePct(50, 320, 80, 20), R.destSharePct(0, 320, 80), R.destSharePct(50, 320, 0),
       R.destSharePct(100, 400, 200, 40), R.destSharePct(NaN, 320, 80)], [40, 45, 45, 0, 0, 90, -1]);
-    eq("R3B.3 stepped price +15 %, snapped to 20", [320, 400, 100, 20, 2000, 3000].map(R.steppedPassPrice), [360, 460, 120, 20, 2300, 3000]);
+    eq("R3B.3 stepped price +15 %, snapped to 20", [320, 400, 100, 20, 2000, 3000].map(R.steppedPassPrice), [360, 460, 120, 20, 2000, 3000]);
     eq("R3B.4 clamp pass price", [0, -5, 29, 30, 410, 5000].map(R.clampPassPrice), [20, 20, 20, 40, 420, 3000]);
     // a December winter (season starts in July = 7): Jul before, Aug-Sep opening, Oct-Nov stepped, Dec-Jun closed
     eq("R3B.5 phases, July season", [6, 7, 8, 9, 10, 11, 0, 5].map((m) => R.salePhaseOf(R.seasonMonthOf(m, 7))),
@@ -2617,7 +2617,7 @@ function run(srcDir) {
     eq("R3B.9 sale window, January season in December", R.saleWindow(11, 1, 400),
       { phase: "closed", open: 1, stepAt: 2, last: 4, price: 400, stepped: 460 });
     eq("T265.3 the step is 15 %", R.SALE_STEP_PCT, 15);
-    eq("T265.4 the rise shown is the real one (20 step snap, 3,000 cap)", [320, 100, 80, 3000, 20].map((p) => R.stepRisePct(R.saleWindow(7, 7, p))), [13, 20, 25, 0, 0]);
+    eq("T265.4 the rise shown is the real one (20 step snap, a rise ends at 2,000)", [320, 100, 80, 2400, 20].map((p) => R.stepRisePct(R.saleWindow(7, 7, p))), [13, 20, 25, 0, 0]);
     eq("T258.3 full-demand price = default ticket + tolerance", [R.partyPriceFullWith(0), R.partyPriceFullWith(40), R.partyPriceFullWith(-1)], [100, 140, 100]);
     eq("T258.6 turned-away row shown", [R.priceTurnedShown(null), R.priceTurnedShown({ priceTurnedThisMonth: 0, priceTurnedLastMonth: 0 }),
       R.priceTurnedShown({ priceTurnedThisMonth: 3, priceTurnedLastMonth: -1 }), R.priceTurnedShown({ priceTurnedThisMonth: -1, priceTurnedLastMonth: 2 })],
@@ -2634,6 +2634,9 @@ function run(srcDir) {
       [{ early: 400, risePct: 15, saleMask: 0x1e, riseMask: 0x1c }, { early: 400, risePct: 15, saleMask: 0xfff, riseMask: 0xe }]);
     eq("T284.3 compound rises, each snapped to 20, capped", [R.priceAfter(DEF, 0), R.priceAfter(DEF, 1), R.priceAfter(DEF, 2),
       R.priceAfter({ early: 3000, risePct: 50, saleMask: 0x1e, riseMask: 0x8 }, 3)], [400, 460, 520, 3000]);
+    eq("T320.1 a plan from before the 3,000 slider keeps its prices: 1,900 with 15 % rises, 800 with 50 % rises; an early price above 2,000 does not rise",
+      [[1900, 15], [800, 50], [2400, 15]].map(([early, risePct]) => [1, 2, 3].map((n) => R.priceAfter({ early, risePct, saleMask: 0x1e, riseMask: 0x1c }, n))),
+      [[2000, 2000, 2000], [1200, 1800, 2000], [2400, 2400, 2400]]);
     eq("T284.3 default plan phases by season month", Array.from({ length: 12 }, (_, m) => R.planPhaseAt(DEF, m)),
       ["before", "opening", "opening", "stepped", "stepped", "closed", "closed", "closed", "closed", "closed", "closed", "closed"]);
     {

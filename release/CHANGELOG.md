@@ -74,7 +74,7 @@ Notes...
 
 **Guests on the way:**
 - Fewer guests set out for a ski day they cannot reach in time. The mod now learns how long trips really take in your city, also from guests who arrive late or give up.
-- In a large city, more residents come to a ski area with a lot of room. Trails, lifts and lodges together make the room. On the first day after you load a city, half of the extra guests come. A small hill, and any ski area in a town, keeps its guests as before.
+- In a large city, more residents come to a ski area with a lot of room. Trails, lifts and lodges together make the room. For a day or two after you load a city, half of the extra guests come. A small hill, and any ski area in a town, keeps its guests as before.
 - When the lots near the lodges are full, guests with a car now leave it at home and walk or take transit. Before, they stayed home.
 
 **Prices and passes:**

@@ -2250,10 +2250,13 @@ namespace ResortBatch
                 Rules.EndTripDay(ref t, TC.Car, false, k);
                 return t;
             }
-            bool Has(in Rules.ClassTrack t, double arrived, double failed) => Near(t.DaysArrived, arrived, 1e-9) && Near(t.DaysFailed, failed, 1e-9) && t.EndedToday == 0;
+            bool Has(in Rules.ClassTrack t, double arrived, double failed) => Near(t.DaysArrived, arrived, 1e-9) && Near(t.DaysFailed, failed, 1e-9) && t.EndedToday == 0 && t.ArrivedToday == 0;
             Check(Has(Day(Rules.NewTrack(TC.Car), 600, 400), 240, 160), w, "1,000 guests go on as 400, with the same 60 percent");
             Check(Has(Day(Rules.NewTrack(TC.Car), 60, 40), 60, 40), w, "the first 100 guests stay 100");
-            Check(Has(Day(Day(Rules.NewTrack(TC.Car), 100, 0), 0, 100), 50, 50), w, "two days of 100 count the same the next morning");
+            Check(Has(Day(Day(Rules.NewTrack(TC.Car), 900, 0), 0, 100), 100, 100), w, "a day of 100 after one of 900 counts as much as that one");
+            Check(Has(Day(Day(Rules.NewTrack(TC.Car), 900, 0), 0, 4), 40.0 * 40 / 44, 40.0 * 4 / 44), w, "... but a day of 4 does not wipe it out");
+            Check(Has(Day(Day(Rules.NewTrack(TC.Car), 0, 300), 300, 0), 200, 200), w, "two days of 300 go on as 400, half and half");
+            Check(Has(Day(Day(Rules.NewTrack(TC.Car), 100, 0), 0, 100), 100, 100), w, "two days of 100 count the same the next morning");
             Check(Has(Day(Day(Rules.NewTrack(TC.Car), 32, 8), 0, 0), 32, 8), w, "a day without guests changes nothing");
             Rules.ClassTrack small = Rules.NewTrack(TC.Car);
             for (int day = 0; day < 20; day++)
@@ -2278,9 +2281,14 @@ namespace ResortBatch
         private static void DrawStart()
         {
             const string w = "skiday draw start";
-            Check(Rules.DrawStartPart == 0.5 && Rules.DrawPart(3.5, Rules.DrawStartPart) == 2.25, w, "after a load half of the extra draw: 3.5 to 2.25");
+            Check(Rules.DrawStartPart == 0.5 && Rules.DrawPart(3.5, Rules.DrawStartPart) == 2.25, w, "at first after a load half of the extra draw: 3.5 to 2.25");
             Check(Rules.DrawPart(3.5, 0.0) == 1.0 && Rules.DrawPart(3.5, 1.0) == 3.5 && Rules.DrawPart(1.0, 0.0) == 1.0 && Rules.DrawPart(3.5, -2.0) == 1.0 && Rules.DrawPart(3.5, double.NaN) >= 1.0, w,
                   "none is a draw of 1, all is the same number, a town keeps its 1, never below 1");
+            Check(!Rules.DrawStartOver(19, 1) && Rules.DrawStartOver(20, 1) && Rules.DrawStartOver(3, 2) && !Rules.DrawStartOver(0, 0), w,
+                  "the careful start ends after 20 ended ski days, or after two days with guests");
+            Check(Rules.MostTooLong(80, 20) && !Rules.MostTooLong(79, 21) && Rules.MostTooLong(20, 0) && !Rules.MostTooLong(19, 0) && !Rules.MostTooLong(0, 0) && !Rules.MostTooLong(-5, -5), w,
+                  "the way is too long for nearly all: four times as many as fit, of at least 20 decisions");
+            Check(Near(Rules.BestTripHours(2900.0, TC.Car), 2.9 * 1.3 / 8.0, 1e-12) && Near(Rules.BestTripHours(900.0, TC.Walk), 1.17, 1e-12), w, "best speed: car 8, walk 1 km an hour");
             Check(Rules.ManyTooLate(557, 555, 465) && !Rules.ManyTooLate(254, 113, 84), w, "a day with 50 percent arrived says it, one with 69 percent does not");
             Check(!Rules.ManyTooLate(600, 400, 400) && Rules.ManyTooLate(599, 401, 401), w, "60 percent is enough");
             Check(!Rules.ManyTooLate(8, 11, 11) && Rules.ManyTooLate(8, 12, 12) && !Rules.ManyTooLate(0, 0, 0) && !Rules.ManyTooLate(-5, -5, 3), w, "at least 20 ski days");
@@ -2325,10 +2333,11 @@ namespace ResortBatch
             {
                 var rng = new System.Random(104729 * run);
                 Rules.ClassTrack t = Rules.NewTrack(TC.NoCarFar);
-                int last = 0;
+                int last = 0, ended = 0, guestDays = 0;   // the careful start
                 for (int day = 0; day < Days; day++)
                 {
-                    double now = careful && day == 0 ? Rules.DrawPart(draw, Rules.DrawStartPart) : draw;
+                    int endedBefore = ended;
+                    double now = careful && !Rules.DrawStartOver(ended, guestDays) ? Rules.DrawPart(draw, Rules.DrawStartPart) : draw;
                     uint At2(double hour) => Now + (uint)((day * 24.0 + hour) * Rules.FramesPerHour);
                     uint close = At2(Close);
                     var hours = new List<double>();
@@ -2356,6 +2365,7 @@ namespace ResortBatch
                             {
                                 r.Told = true;
                                 road[g] = r;
+                                ended++;
                                 Rules.RecordOutcome(ref t, r.Due <= close);
                                 arrivedAll += r.Due <= close && day >= 8 ? 1 : 0;
                             }
@@ -2393,6 +2403,7 @@ namespace ResortBatch
                             road.Add(new RoadGuest { Claim = claim, Due = due, M = m, TurnsHome = rng.Next(2) == 0 });
                         }
                     }
+                    guestDays += ended > endedBefore ? 1 : 0;
                     Rules.EndTripDay(ref t, TC.NoCarFar, refused, k);
                     Rules.FitTrip(ref t, TC.NoCarFar, default, k);
                     if (day == 0)

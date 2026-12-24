@@ -59,12 +59,15 @@ None of these states is ever on the way, on site, in `ActiveNow` or in a view. A
 limit), the area's saved history and the tourists of the guest ledger. `ClaimJob` reads the population once per pass and works out the draw per
 area in step A. The residents on the way or at the hill come from `ResolveJob` of the same pass. Nothing is read per citizen for it.
 
-After a load only half of the extra draw counts (`SkiDayRules.DrawStartPart`), because the trip times are not learned yet. At 05:00 after the first day
-with guests the whole draw counts (`TripDay`). This is memory only. Two other rules act on bad trips. `Confidence` lowers every chance by the
+After a load only half of the extra draw counts (`SkiDayRules.DrawStartPart`), because the trip times are not learned yet. The whole draw counts from the
+first 05:00 at which 20 ski days have ended, or two days had guests (`DrawStartOver`, `TripDay`). So a load in the afternoon does not end it, and a small hill does not
+wait for long. This is memory only. Two other rules act on bad trips. `Confidence` lowers every chance by the
 arrivals of about the last two days. The fit check refuses a trip that would end too late.
 
 The hub row "Guests not arriving in time" (problem 38) comes from the same place. `TripDay` counts the ski days that ended since 05:00: arrived, failed, out of
-time. The next morning `SkiDayRules.ManyTooLate` judges them. With fewer than 20 the counts run on to the next day. The car row's last 40 outcomes
+time. The next morning `SkiDayRules.ManyTooLate` judges them. Where hardly anybody can go, few set out and few fail. So `MostTooLong` looks at the decisions too:
+four times as many with a trip too long for the day as with one that fits. A trip that even the best speed cannot make does not count, so an evening
+says nothing. With fewer than 20 the counts run on to the next day. The car row's last 40 outcomes
 would be the wrong source: the trips of a day run out of time together, at closing.
 
 The claims are memory only. So `FindBeforeLoadJob` runs once per load, on the first pass with a lodge. It lists the residents whose leisure trip

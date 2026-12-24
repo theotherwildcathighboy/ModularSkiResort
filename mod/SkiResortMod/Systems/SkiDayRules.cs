@@ -54,7 +54,7 @@ namespace SkiResortMod.Systems
         public const double PriorWeight = 4.0;
         public const double PriorWalk = 1.0, PriorCar = 1.0, PriorNoCar = 0.1;   // no car starts at 1 in 10
         public const double TrackKeep = 0.975;                       // = 1 − 1/40, the hub's car row and its causes
-        // The confidence remembers about two days: a new day starts with the older ones as many guests as ended yesterday, within these limits (EndTripDay).
+        // The confidence remembers about two days: the older days count as many guests as today, within these limits (EndTripDay).
         public const double ConfidenceGuestsMin = 40.0, ConfidenceGuestsMax = 400.0;
         public const int CannotReachMinResolved = 20;
         public const double CannotReachBelow = 0.5, CannotReachClearAt = 0.6;    // plus hysteresis
@@ -89,10 +89,15 @@ namespace SkiResortMod.Systems
         public const int DrawRoomStep = 300;           // guests of free room per x1 of draw
         public const int DrawMinRoom = 360;            // up to this much room (one lift and an A-frame) the draw stays 1
         public const double DrawChanceTop = 0.8;       // a chance raised by the draw ends here
-        public const double DrawStartPart = 0.5;       // until the first day with guests after a load is over, half of the extra draw counts (DrawPart)
+        // After a load half of the extra draw counts (DrawPart) until this many ski days have ended, or after this many days with guests (DrawStartOver).
+        public const double DrawStartPart = 0.5;
+        public const int DrawStartGuests = 20, DrawStartDays = 2;
         // "Many guests run out of time on the way" (ManyTooLate): of at least this many ski days, less than this share arrived.
         public const int LateMinGuests = 20;
         public const double LateBelow = 0.6;
+        // The same row where hardly anybody can go: this many times as many decisions with a trip too long for the day as with one that
+        // fits (MostTooLong).
+        public const double TooLongTimes = 4.0;
         // The settings' numbers:
         public const int LocalsPctDefault = 25, LocalsPctMin = 0, LocalsPctMax = 50;
         public const int TouristsPctDefault = 50, TouristsPctMin = 0, TouristsPctMax = 100;
@@ -162,7 +167,7 @@ namespace SkiResortMod.Systems
         {
             public double Arrived, Failed; public int Resolved; public double SpeedKmPerHour;   // Arrived, Failed: about the last 40 (TrackKeep)
             /// <summary>The outcomes that Confidence reads: all of today, and the older days as EndTripDay left them. Memory only.</summary>
-            public double DaysArrived, DaysFailed; public int EndedToday;
+            public double DaysArrived, DaysFailed; public int EndedToday, ArrivedToday;
             public bool CannotReachShown;
             /// <summary>The trip time the fit check reads (TripHours), worked out by FitTrip from every outcome: the hours that do not grow
             /// with the distance, and the speed of the rest.</summary>
@@ -535,6 +540,9 @@ namespace SkiResortMod.Systems
             return need <= vanillaDeadline - now && need <= closingFrame - now;
         }
 
+        /// <summary>The trip at the class's best speed, without a wait: what no traffic can beat.</summary>
+        public static double BestTripHours(double distanceM, TravelClass c) => TravelHours(distanceM, MaxSpeedOf(c));
+
         /// <summary>A worker's or student's deadline on a day off: bedtime alone. Vanilla's leisure deadline is the earlier of bedtime and
         /// the next work or school time with no off-day test (1.6.2 CitizenBehaviorSystem.cs:472-485). However, the game's own work and
         /// school checks skip an off day (WorkerSystem.cs:350, StudentSystem.cs:316: the same coin for both). The time left until
@@ -849,6 +857,18 @@ namespace SkiResortMod.Systems
             return a + f >= LateMinGuests && a < LateBelow * (a + f) && 2L * outOfTime >= f;
         }
 
+        /// <summary>The decisions of a learning day: was the learned trip too long for nearly all of them? Only trips count that the best speed
+        /// (BestTripHours) would make, so an evening or a guest who soon has to work says nothing. At least LateMinGuests decisions.</summary>
+        public static bool MostTooLong(int tooLong, int fit)
+        {
+            long bad = math.max(0, tooLong), good = math.max(0, fit);
+            return bad + good >= LateMinGuests && bad >= TooLongTimes * good;
+        }
+
+        /// <summary>The careful start after a load is over: enough trips have ended to teach the trip time, or a small hill has waited long enough.
+        /// <paramref name="guestDays"/> = days on which a ski day ended.</summary>
+        public static bool DrawStartOver(int endedSinceLoad, int guestDays) => endedSinceLoad >= DrawStartGuests || guestDays >= DrawStartDays;
+
         /// <summary>The draw with a part of what goes beyond 1: never below 1, so nobody comes less often than without the draw.</summary>
         public static double DrawPart(double draw, double part) => draw > 1.0 && part < 1.0 ? 1.0 + (draw - 1.0) * Unit01(part) : draw;
 
@@ -973,6 +993,7 @@ namespace SkiResortMod.Systems
             t.DaysArrived += arrived ? 1.0 : 0.0;
             t.DaysFailed += arrived ? 0.0 : 1.0;
             t.EndedToday++;
+            t.ArrivedToday += arrived ? 1 : 0;
             t.CauseNoRoute *= TrackKeep;
             t.CauseStuck *= TrackKeep;
             t.CauseNeverLeft *= TrackKeep;
@@ -1125,8 +1146,9 @@ namespace SkiResortMod.Systems
         /// <summary>The end of a learning day (LearnDayKey): today's trips join the older days'. A day that refused guests of this class for time
         /// (<paramref name="refusedForTime"/>) and taught by few guests loses trust in the older days, most of all when nobody was on the road:
         /// the trip time goes back toward the start values and the nearest try again. What their trips show then counts at once. A day that
-        /// refused nobody (closed, summer) keeps everything. The outcomes of all days so far go on as many guests as ended today, 40 to 400, with the same
-        /// share of arrivals, so a hill of any size remembers about two days or 40 guests (Confidence). Returns whether the day refused guests and nobody taught (for the log).</summary>
+        /// refused nobody (closed, summer) keeps everything. The outcomes of the older days (Confidence) are scaled down to as many
+        /// guests as ended today, at least 40, before today joins them, so a small day after a large one counts as much. Both together go on as 400 at most,
+        /// and as 40 on a small hill. Returns whether the day refused guests and nobody taught (for the log).</summary>
         public static bool EndTripDay(ref ClassTrack t, TravelClass c, bool refusedForTime, in TripKnobs k)
         {
             double taught = t.TripsToday.Guests;
@@ -1138,16 +1160,23 @@ namespace SkiResortMod.Systems
             t.TripsBefore = Sum(default, all, keep);
             t.TripsToday = default;
             FitTrip(ref t, c, default, k);
-            double ended = t.DaysArrived + t.DaysFailed;
-            double most = math.clamp(t.EndedToday, ConfidenceGuestsMin, ConfidenceGuestsMax);
-            if (t.EndedToday > 0 && ended > most)
+            if (t.EndedToday > 0)
             {
-                t.DaysArrived *= most / ended;
-                t.DaysFailed *= most / ended;
+                double failedToday = t.EndedToday - t.ArrivedToday;
+                double oldArrived = math.max(0.0, t.DaysArrived - t.ArrivedToday), oldFailed = math.max(0.0, t.DaysFailed - failedToday);
+                double older = ScaleTo(oldArrived + oldFailed, math.clamp(t.EndedToday, ConfidenceGuestsMin, ConfidenceGuestsMax));
+                t.DaysArrived = oldArrived * older + t.ArrivedToday;
+                t.DaysFailed = oldFailed * older + failedToday;
+                double both = ScaleTo(t.DaysArrived + t.DaysFailed, math.clamp(2.0 * t.EndedToday, ConfidenceGuestsMin, ConfidenceGuestsMax));
+                t.DaysArrived *= both;
+                t.DaysFailed *= both;
             }
-            t.EndedToday = 0;
+            t.EndedToday = t.ArrivedToday = 0;
             return few && taught == 0.0;
         }
+
+        /// <summary>The factor that brings a count down to <paramref name="most"/>, 1 when it is not above.</summary>
+        private static double ScaleTo(double count, double most) => count > most ? most / count : 1.0;
 
         /// <summary>A trip that can teach: a finite distance of 0 or more, and an end after its claim (frames compared as uint).</summary>
         private static bool TryTrip(double distanceM, uint claimFrame, uint endFrame, out double hours)

@@ -131,12 +131,8 @@ namespace SkiResortMod.Systems
         /// <summary>How far the window has run, [0, 1) inside it: (position − 1) / 4. Below 0 before it, 1 or more after it.</summary>
         public static double WindowPosition(double seasonPosition) => (seasonPosition - WindowFirstMonth) / WindowMonths;
 
-        /// <summary>The stepped pass price: the setting × (100 + StepPct) / 100, snapped to the 20 step and clamped (SkiMoneyRules.ClampPassPrice).</summary>
-        public static int SteppedPrice(int passPriceSetting)
-        {
-            long p = (long)SkiMoneyRules.ClampPassPrice(passPriceSetting) * (100 + StepPct);
-            return SkiMoneyRules.ClampPassPrice((int)math.min((p + 50) / 100, (long)int.MaxValue));
-        }
+        /// <summary>The stepped pass price: the setting × (100 + StepPct) / 100, as every rise (SkiMoneyRules.RaisePassPrice).</summary>
+        public static int SteppedPrice(int passPriceSetting) => SkiMoneyRules.RaisePassPrice(passPriceSetting, StepPct);
 
         /// <summary>The pass price a resident pays now: the setting while Opening, SteppedPrice while Stepped, 0 when sales are not open or
         /// tickets are off (a pass is judged against day tickets, SkiMoneyRules.SalePassPrice).</summary>

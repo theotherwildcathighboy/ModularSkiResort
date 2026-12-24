@@ -81,8 +81,8 @@ namespace SkiResortMod.Systems
         // the trail, SubjectTop = the other trail, Count = every loose end of the area. One row per end, at most TrailSystem.MaxLooseRows per
         // area; the hub folds them into one line (FoldedCodes).
         TrailLooseEnd = 37,
-        // Many guests of the last day ran out of time on the way, by any way to travel (SkiDayRules.ManyTooLate). It stands for the car row with
-        // the same cause.
+        // Many guests of the last day ran out of time on the way, by any way to travel, or the way was too long for nearly all
+        // (SkiDayRules.ManyTooLate, MostTooLong). It stands for the car row with the same cause.
         SkiDaysOutOfTime = 38,
     }
 
@@ -164,7 +164,7 @@ namespace SkiResortMod.Systems
         // Set by the stats system only while ski days are on (not Off) and the area has a view.
         public bool SkiDaysCannotReach;  // car confidence < 0.5 after ≥ 20 car claims
         public int SkiDaysReachCause;    // SkiDayRules.ReachCause of the row (0 none, 1 no route, 2 stuck, 3 never left, 4 out of time)
-        public bool SkiDaysOutOfTime;    // SkiDayRules.ManyTooLate
+        public bool SkiDaysOutOfTime;    // SkiDayRules.ManyTooLate or MostTooLong
         public int NoGuestsNearTenthsKm;  // SkiDayRules.NoGuestsNear on an open hill: the nearest home or hotel in tenths of a km. 0 = no row
         public int LodgesNoParking;  // ski-day lodges with 0 car spaces within 600 m
         public int LodgesNotSlopeside;  // active lodges more than 800 m from the area's runs and stations

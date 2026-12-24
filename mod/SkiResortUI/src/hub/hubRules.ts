@@ -1284,9 +1284,16 @@ export const SALE_STEP_MONTH = 3;
 export const SALE_STEP_PCT = 15;
 export type SalePhase = "before" | "opening" | "stepped" | "closed";
 
-/** The stepped pass price (C# SkiPassRules.SteppedPrice): clampPassPrice(p) × (100 + SALE_STEP_PCT) / 100, half up, then clampPassPrice. */
+/** A pass price after one rise (C# SkiMoneyRules.RaisePassPrice): half up, snapped to the step. A rise ends at PASS_RISE_TOP, an early price above it stays. */
+export const PASS_RISE_TOP = 2000;
+function raisePassPrice(passPrice: number, pct: number): number {
+  const from = clampPassPrice(passPrice);
+  return Math.min(clampPassPrice(Math.floor((from * (100 + pct) + 50) / 100)), Math.max(from, PASS_RISE_TOP));
+}
+
+/** The stepped pass price (C# SkiPassRules.SteppedPrice): one rise of SALE_STEP_PCT. */
 export function steppedPassPrice(passPrice: number): number {
-  return clampPassPrice(Math.floor((clampPassPrice(passPrice) * (100 + SALE_STEP_PCT) + 50) / 100));
+  return raisePassPrice(passPrice, SALE_STEP_PCT);
 }
 
 /** The season month 0..11 of a calendar month index 0..11 (CityStats.month) for a season starting in seasonFirstMonth 1..12
@@ -1320,7 +1327,7 @@ export function saleWindow(month: number, seasonFirstMonth: number, passPrice: n
   };
 }
 
-/** The rise of the stepped price over the early price in whole percent (the 20 step snap and the 3,000 cap make it differ from
+/** The rise of the stepped price over the early price in whole percent (the 20 step snap and the end of a rise at 2,000 make it differ from
  *  SALE_STEP_PCT at most stops: 100 -> 120 is +20, 2,000 does not rise). 0 when it does not rise. */
 export function stepRisePct(win: SaleWindow): number {
   return win.price > 0 && win.stepped > win.price ? Math.round(((win.stepped - win.price) * 100) / win.price) : 0;
@@ -1385,11 +1392,11 @@ export function risesBy(p: PassPlan, month: number): number {
   for (let m = 0; m <= month && m < PLAN_MONTHS; m++) if (p.riseMask & (1 << m)) n++;
   return n;
 }
-/** C# PriceAfter: each rise × (100 + rise) / 100, half up, snapped to the 20 step and capped (clampPassPrice). */
+/** C# PriceAfter: each rise × (100 + rise) / 100, half up, snapped to the 20 step, up to 2,000 (raisePassPrice). */
 export function priceAfter(p: PassPlan, rises: number): number {
   let price = clampPassPrice(p.early);
   const r = Math.min(RISE_MAX_PCT, Math.max(0, p.risePct));
-  for (let k = 0; k < rises; k++) price = clampPassPrice(Math.floor((price * (100 + r) + 50) / 100));
+  for (let k = 0; k < rises; k++) price = raisePassPrice(price, r);
   return price;
 }
 export function priceInMonth(p: PassPlan, month: number): number {

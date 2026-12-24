@@ -1271,7 +1271,7 @@ namespace SkiResortMod.Systems
                 Invariant($"P at price {price} = {SkiDayRules.PriceFactor(price):F2} where a day is worth x1 (attraction 100 or less; x2 at 200, x3 at 300), tolerance ") + TierText(tolerance: true) +
                 Invariant($"; powder pull {k.PowderPct}%, capacity boost {SkiDayRules.PowderCapacityBoost}; skiers a day ") + TierText(tolerance: false) +
                 Invariant($"; slope-side <= {SkiDayRules.SlopesideMaxM} m; confidence prior weight {SkiDayRules.PriorWeight}, min {SkiDayRules.ConfidenceMin}, ") +
-                Invariant($"a new day starts with {SkiDayRules.ConfidenceGuestsMin} to {SkiDayRules.ConfidenceGuestsMax} older guests; cannot reach (keep {SkiDayRules.TrackKeep}) after {SkiDayRules.CannotReachMinResolved} below {SkiDayRules.CannotReachBelow}, clears at ") +
+                Invariant($"the older days count as much as the last one, {SkiDayRules.ConfidenceGuestsMin} to {SkiDayRules.ConfidenceGuestsMax} guests; cannot reach (keep {SkiDayRules.TrackKeep}) after {SkiDayRules.CannotReachMinResolved} below {SkiDayRules.CannotReachBelow}, clears at ") +
                 Invariant($"{SkiDayRules.CannotReachClearAt}; learned speeds from {tk.FloorWalk} / {tk.FloorCar} / {tk.FloorNoCar} ") +
                 Invariant($"to {SkiDayRules.MaxSpeedWalk} / {SkiDayRules.MaxSpeedCar} / {SkiDayRules.MaxSpeedNoCar}, today's guests replace the older by 3 / (3 + n)") +
                 Invariant($"; claims cap {Tuning.ClaimsCap}, follow cap {Tuning.FollowCap}, near scan every {Tuning.NearScanPasses} passes within ") +
@@ -1647,7 +1647,7 @@ namespace SkiResortMod.Systems
                     if (ti >= 0 && ti < m_Tracks.Length)
                         mem.Tracks[c] = m_Tracks[ti];
                 }
-                TripDay(mem, a, sign, ro);
+                TripDay(mem, a, sign, co, ro);
                 RoomPass(mem, a, sign, co);
                 BudgetPass(mem, a);
                 SkiDayRules.ClassTrack car = mem.Tracks[(int)SkiDayRules.TravelClass.Car];
@@ -1782,9 +1782,10 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The learned trip times, once a day at 05:00 (SkiDayRules.LearnDayKey, EndTripDay), and the decisions this pass refused for time.
-        /// After the first day with guests the whole extra draw counts. The day's outcomes say whether many ran out of time on the way (ManyTooLate);
-        /// a day with only a few guests waits for the next one. Writes the tracks in both places, as the pass does. Main thread, the pass is complete.</summary>
-        private void TripDay(AreaMemory mem, int a, Entity sign, in ResolveOut ro)
+        /// Then too the careful start after a load can end (DrawStartOver). The day's outcomes say whether many ran out of time on the way (ManyTooLate), its
+        /// decisions whether nearly all trips were too long (MostTooLong); a day with only a few of them waits for the next one.
+        /// Writes the tracks in both places, as the pass does. Main thread, the pass is complete.</summary>
+        private void TripDay(AreaMemory mem, int a, Entity sign, in ClaimOut co, in ResolveOut ro)
         {
             int day = SkiDayRules.LearnDayKey(m_PassDay, m_PassClock * 24.0);
             if (mem.TripDay == SkiDayRules.NoMonth || day > mem.TripDay)   // the game's date can round down at midnight for a moment
@@ -1806,18 +1807,30 @@ namespace SkiResortMod.Systems
                         m_Tracks[ti] = t;
                 }
                 Array.Clear(mem.RefusedForTime, 0, 3);
-                int ended = mem.DayArrived + mem.DayFailed;
-                if (ended > 0)
+                mem.StartDays += mem.StartToday > 0 ? 1 : 0;
+                mem.StartToday = 0;
+                if (SkiDayRules.DrawStartOver(mem.StartEnded, mem.StartDays))
                     mem.DrawPart = 1.0;
-                if (ended >= SkiDayRules.LateMinGuests)
+                if (mem.DayArrived + mem.DayFailed >= SkiDayRules.LateMinGuests)
                 {
-                    mem.ManyTooLate = SkiDayRules.ManyTooLate(mem.DayArrived, mem.DayFailed, mem.DayOutOfTime);
+                    mem.LateOnTheWay = SkiDayRules.ManyTooLate(mem.DayArrived, mem.DayFailed, mem.DayOutOfTime);
                     mem.DayArrived = mem.DayFailed = mem.DayOutOfTime = 0;
                 }
+                if (mem.DayTooLong + mem.DayFit >= SkiDayRules.LateMinGuests)
+                {
+                    mem.WayTooLong = SkiDayRules.MostTooLong(mem.DayTooLong, mem.DayFit);
+                    mem.DayTooLong = mem.DayFit = 0;
+                }
+                mem.ManyTooLate = mem.LateOnTheWay || mem.WayTooLong;
             }
             mem.DayArrived += ro.ArrivedWalk + ro.ArrivedCar + ro.ArrivedNoCar;
             mem.DayFailed += ro.Gone + ro.Retargeted + ro.Expired;
             mem.DayOutOfTime += ro.OutOfTime;
+            mem.DayTooLong += co.TooLong;
+            mem.DayFit += co.Pool;
+            int endedNow = ro.ArrivedWalk + ro.ArrivedCar + ro.ArrivedNoCar + ro.Gone + ro.Retargeted + ro.Expired;
+            mem.StartToday += endedNow;
+            mem.StartEnded = Math.Min(mem.StartEnded + endedNow, SkiDayRules.DrawStartGuests);
             int row = a * CM.Count;
             for (int c = 0; c < 3 && row + CM.Count <= m_ClaimMeasure.Length; c++)
                 mem.RefusedForTime[c] += m_ClaimMeasure[row + CM.TooLateClosing + c] + m_ClaimMeasure[row + CM.TooLateOwn + c];
@@ -5370,7 +5383,9 @@ namespace SkiResortMod.Systems
             // the part of the extra draw, the ski days that ended in the learning day in progress, and what the last one said (memory only)
             public double DrawPart = SkiDayRules.DrawStartPart;
             public int DayArrived, DayFailed, DayOutOfTime;
-            public bool ManyTooLate;
+            // the decisions of that day whose trip was too long or fitted, and the ski days that ended since the load and today (the careful start)
+            public int DayTooLong, DayFit, StartEnded, StartToday, StartDays;
+            public bool ManyTooLate, LateOnTheWay, WayTooLong;   // ManyTooLate = one of the other two
             // the game day of the last RoomPass look and this month's tourist guests at its start (longer months only)
             public int TouristDay = SkiDayRules.NoMonth, TouristsBefore;
             public SkiDayMonth This = SkiDayMonth.Empty(), Last = SkiDayMonth.Empty();
@@ -5653,7 +5668,7 @@ namespace SkiResortMod.Systems
         public bool CannotReach;              // UpdateCannotReach(car track)
         public SkiDayRules.ReachCause ReachCause;   // DominantCause(car track) while CannotReach, else None
         public Entity ReachLodge;             // most car failures this load. Null allowed
-        public bool ManyTooLate;              // SkiDayRules.ManyTooLate of the last learning day with enough guests, every way to travel
+        public bool ManyTooLate;              // SkiDayRules.ManyTooLate or MostTooLong of the last learning day with enough guests, every way to travel
         public int LodgesNoParking; // every pass
         public Entity FirstLodgeNoParking;
         public int Depots, DepotsNoHillLodge, DepotsNoRoad;   // the area's active bus depots. Those CheckDepot rejects for the hub's row

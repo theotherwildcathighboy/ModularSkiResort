@@ -272,7 +272,7 @@ namespace SkiResortMod.Systems
             public double RushPowder;   // Powder when it is at the powder mark, else 0 (RushFactor reads it: 0 = no rush)
             public int FreeRoom;        // the full-day room minus a day's tourist guests, 0 = not known yet (SkiDayRules.FreeRoom)
             public int BeforeLoad;      // residents from before the load who are still on the way or here (CountBeforeLoadJob)
-            public double DrawPart;     // the part of the extra draw this hill gets (1, or SkiDayRules.DrawStartPart after a load)
+            public double DrawPart;     // the part of the extra draw this hill gets (1, or SkiDayRules.DrawStartPart at first after a load)
             public byte CutOff;         // 1 = avalanche debris on the sign's or a base station's road (SkiHazardSystem.CutOffArea)
         }
 
@@ -318,6 +318,7 @@ namespace SkiResortMod.Systems
             // sent past a full lot to another lodge in reach, and the car decisions refused because every lot in reach was full (last sighting).
             // ParkingRides: residents and tourists sent without their car because every lot in reach was full.
             public int CapacityCarless, ParkingPeople, ParkingRedirected, ParkingRefused, ParkingRides;
+            public int TooLong;      // decisions refused for time whose trip the best speed would make (SkiDayRules.MostTooLong)
             public int LiftPeople;   // the lift term (-1 = ungated), the hub's limit row reads it with Limit == Lifts
             public byte ParkingFull;   // 1.0.5: every gated pool of the area's target lodges had no room at this pass (measure)
             // the rolled decisions whose best area had a rush factor above 1 (a miss counted at its last sighting, as the pool), the claims
@@ -2473,6 +2474,8 @@ namespace SkiResortMod.Systems
                 SkiDayRules.Fit fit = SkiDayRules.FitVerdict(Now, vanillaDeadline, closingFrame, hours, TripKnobs.StayHours);
                 MeasureWrite.Bump(Measure, a * CM.Count + (fit == SkiDayRules.Fit.NoTimeBeforeOwnDeadline ? CM.TooLateOwn : CM.TooLateClosing) + (int)cls);
                 ClaimOut co = Out[a];
+                if (SkiDayRules.ClaimFits(Now, vanillaDeadline, closingFrame, SkiDayRules.BestTripHours(d, cls), TripKnobs.StayHours))
+                    co.TooLong++;
                 double p = SkiDayRules.WithRush(SkiDayRules.WithTilt(
                     SkiDayRules.Chance(who, aj.Attraction, d / 1000.0, aj.OpenShare, aj.Powder, aj.Ticket,
                                        co.PriceTolerance, aj.SchoolFactor, SkiDayRules.Confidence(cls, t), Knobs, passHolder, aj.GroomFactor, aj.Worth, guestWorth), TiltOf(who, aj)),

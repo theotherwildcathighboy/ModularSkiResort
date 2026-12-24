@@ -243,6 +243,7 @@ namespace SkiResortMod.Systems
         public const int PassPriceMin = 20;
         public const int PassPriceMax = 3000;
         public const int PassPriceStep = 20;
+        public const int PassRiseTop = 2000;   // a rise of the plan ends here (RaisePassPrice), so a plan sells at the prices it was made with
         public const int PassPriceDefault = 400;
         // Pass demand: judged against day tickets. Every household that would buy at the share buys up to
         // PassFullAt x the ticket price. Above it, each further ticket's worth takes 1/PassSpan of the share off: (12 t - p) / 8 t.
@@ -308,6 +309,15 @@ namespace SkiResortMod.Systems
         {
             long snapped = v < 0 ? 0 : ((long)v + PassPriceStep / 2) / PassPriceStep * PassPriceStep;
             return (int)math.clamp(snapped, (long)PassPriceMin, (long)PassPriceMax);
+        }
+
+        /// <summary>A pass price after one rise of <paramref name="pct"/> percent: half up, snapped to the step. A rise never goes above PassRiseTop, and an
+        /// early price above that stays as it is.</summary>
+        public static int RaisePassPrice(int price, int pct)
+        {
+            int from = ClampPassPrice(price);
+            long v = ((long)from * (100 + pct) + 50) / 100;
+            return math.min(ClampPassPrice((int)math.min(v, (long)int.MaxValue)), math.max(from, PassRiseTop));
         }
 
         /// <summary>The Options migration (1.0.2): the old SeasonPassMultiplier x the lift ticket price, as a SeasonPassPrice. A ticket price of 0
