@@ -1,21 +1,59 @@
 ---
-title: Old Saves and Keep Trails
-description: What happens to runs painted in version 1.0 when a save loads in 1.1. The Convert, Keep trails and Undo conversion choices. What carries over.
+title: Old Saves
+description: What changes in an existing city with version 1.2, and by when it needs a grooming shed and a pump house. How runs painted in version 1.0 become trails.
 ---
 
 {/* src:
 TrailConvertRules.cs: classes, the 2,500 m2 floor, what carries over.
 TrailConvertSystem.cs: phases, backup, freeze. TrailConvertSystem.Backup.cs: backup name.
-LocaleEN.cs: the hub's CONVERT_* strings. TrailRules.cs: width range. */}
+LocaleEN.cs: the hub's CONVERT_* and OPERATIONS_NOTICE strings. TrailRules.cs: width range.
+OperationsRules.cs, SnowGunPlumeRules.OpenSeasonKey: the free season. OperationsPrices.cs, SkiCatalog.cs: prices. */}
 
 import { Aside } from '@astrojs/starlight/components'
 import Shot from '../../../components/Shot.astro'
 
-Before 1.1 a ski run was a painted area. In 1.1 a run is a trail with a spine, or a bowl. A save made in 1.0.x holds painted runs, so the first 1.1 load of that save asks what to do with them. A new city never sees this.
+Saves from every earlier version load in 1.2. A save from 1.0 also has to [convert its runs](#runs-from-version-10).
+
+<Aside type="caution" title="Going back">
+Do not open a city that you saved in 1.2 with an older version of the mod.
+</Aside>
+
+## New in 1.2 for Existing Cities
+
+### Grooming Shed and Pump House
+
+Your trails now need a **grooming shed** to be groomed and a **pump house** to make snow. An existing city can do without them until its next ski season opens. That is one month before the map's winter, so November on a map with winter from December to February. A line at the top of the hub names the month: *From next season (November), grooming needs a grooming shed and snowmaking a pump house.* If you load the city shortly before that month, you have little time.
+
+| | Before that month | From that month on |
+|---|---|---|
+| Grooming without a shed | As before | None. A trail that is never groomed draws 25 % fewer guests |
+| Snow guns without a pump house | As before | Off. Trails open on natural snow only |
+| Monthly charge of a trail for grooming and snowmaking | As before | A quarter |
+
+1. **Plan the number.** One groomer covers about **6 ha** of trail a night, one pump about **6 ha** of snow guns. A building holds four.
+2. **Place the shed** near the trails and the pump house anywhere in the ski area (hub > **Services** family). Colors on the trails show what each one covers, also before the month begins.
+3. **Buy more groomers or pumps** in the hub's **Buildings** view when some trails are not covered.
+
+The shed costs **60,000** and the pump house **45,000**. All prices: [Grooming Shed and Pump House](/reference/buildings/#grooming-shed-and-pump-house).
+
+### What Else You Notice
+
+- **Closing times:** trails without lights close at sunset, and so do lifts that lead only to them. Turn on **Night lights** to keep a trail open until 22:00.
+- **Snow guns:** a trail with snow guns opens at **50 cm** of snow. Before, it needed 91 cm.
+- **Prices:** your ticket and pass prices stay. The sliders now go up to **500** and **3,000**. A better resort can ask more.
+- **Season passes:** a ski area sells only as many as it has room for. Passes you sold stay good until the end of their season.
+- **Avalanches:** they run down the slope and can close every trail they reach. They no longer destroy houses or city buildings. Avalanches outside your ski areas are an option that is off.
+- **Closed months:** the bus depot, grooming sheds, pump houses and patrol buildings close too when the season ends. A closed building or lift costs a tenth of its upkeep.
+- **City limits:** you cannot build new trails on land the city does not own. Trails you have there stay.
+- **Options:** they are on six tabs now. An option that is gone from the page keeps the value you gave it ([Settings](/reference/settings/)).
+
+## Runs from Version 1.0
+
+Before 1.1 a ski run was a painted area. Since 1.1 a run is a trail with a center line, or a bowl. A save made in 1.0.x holds painted runs, so its first load in a newer version asks what to do with them. A new city never sees this.
 
 <Shot label="The hub's Runs from an older version card on the first load of a 1.0 save. It shows the counts, the preview colors on the map and the Convert and Decide later buttons." />
 
-## The Offer
+### The Offer
 
 On the first load of a save with old runs, the hub opens on the card **Runs from an older version**. It plans every run first, then shows:
 
@@ -35,19 +73,19 @@ On the map, each old run shows as the trails it becomes. Green is one trail, blu
 The old runs earn nothing and draw no skiers. The ski area counts as closed: its lodges and Ski School close, and its lifts are held. The hub says why.
 </Aside>
 
-## How a Run Becomes Trails
+### How a Run Becomes Trails
 
 | The old run | It becomes |
 |---|---|
-| One trail matches its shape: area within **10 %** and the outline within **20 m** (or one mean width, if more) | **One trail** along its spine |
-| A trunk with branches matches (up to two levels of branches) | **Several trails**, one per spine |
+| One trail matches its shape: area within **10 %** and the outline within **20 m** (or one mean width, if more) | **One trail** along its center line |
+| A trunk with branches matches (up to two levels of branches) | **Several trails**, one per branch |
 | Fits neither, groomed, at least **2,500 m²** | **One trail** down the fall line, as wide as the outline (at most **400 m**), keeping grooming, snow guns and lights |
 | Fits neither, natural, at least **2,500 m²**, or a groomed run whose wide trail is refused | A **bowl**. A bowl is natural snow, so a groomed run loses its snow guns and lights, and the preview says so |
 | Fits neither and is under **2,500 m²**, a cat track that fails, or a bowl the bowl rules refuse | **Cannot convert** |
 
 **What carries over:** the name, the rating, the fee it paid (nothing is charged again), the snow, the glade trees and its features. A converted cat track keeps the ground that was graded for it. A rating stays pinned until the first time you reshape that trail. Widths are held to the trail tool's range, **6 m** to **400 m**. Trails that end within reach of another trail join it ([Trail Joins](/guides/runs-and-snow/#trail-joins)).
 
-## Keep or Undo
+### Keep or Undo
 
 After **Convert** the trails are built and the card changes to its review. The old runs stay on the map, out of service, and the bulldozer cannot remove them.
 
@@ -56,10 +94,10 @@ After **Convert** the trails are built and the card changes to its review. The o
 
 **Decide later** also works in the review. The old runs then stay out of service until you choose.
 
-## Going Back to 1.0
+### Going Back to 1.0
 
 Trails do not load in older versions. Keep the backup save the conversion wrote: it is the way back to 1.0 with every run as it was.
 
 <Aside title="Opening a 1.1 save in 1.0.5">
-A 1.1 save still loads in 1.0.5 without errors, but its trails are gone, and glade trees and snow guns lose their trail. The next time that save loads in 1.1, the hub says how many trails were lost.
+A 1.1 save still loads in 1.0.5 without errors, but its trails are gone, and glade trees and snow guns lose their trail. The next time that save loads in a newer version, the hub says how many trails were lost.
 </Aside>
