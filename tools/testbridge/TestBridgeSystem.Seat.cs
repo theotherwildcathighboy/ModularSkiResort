@@ -576,6 +576,26 @@ namespace SkiTestBridge
             catch (Exception e) { m_CycleArgs = null; m_CycleLog.Add(new JObject { ["error"] = e.Message }); Mod.Log.Info($"SeatOp cycle failed: {e}"); }
         }
 
+        private readonly HashSet<Entity> m_DeleteQueued = new HashSet<Entity>();
+        private int m_DeleteFrame = -1;
+
+        /// <summary>Deletes a game entity from an op, the way the game's own UI does: EndFrameBarrier adds the tag at the start of the next
+        /// frame, before the Modification phases. A tag added directly in UIUpdate is destroyed in that same frame, and no clean-up system
+        /// sees it. False: already queued in this frame.</summary>
+        private bool DeleteNextFrame(Entity e)
+        {
+            int frame = UnityEngine.Time.frameCount;
+            if (m_DeleteFrame != frame)
+            {
+                m_DeleteFrame = frame;
+                m_DeleteQueued.Clear();
+            }
+            if (!m_DeleteQueued.Add(e))
+                return false;
+            World.GetOrCreateSystemManaged<EndFrameBarrier>().CreateCommandBuffer().AddComponent(e, default(Deleted));
+            return true;
+        }
+
         private readonly List<Entity> m_SeatGear = new List<Entity>();
 
         private int SeatDropGear()
@@ -585,8 +605,8 @@ namespace SkiTestBridge
             {
                 if (!EntityManager.Exists(e) || EntityManager.HasComponent<Deleted>(e))
                     continue;
-                EntityManager.AddComponent<Deleted>(e);
-                dropped++;
+                if (DeleteNextFrame(e))
+                    dropped++;
             }
             m_SeatGear.Clear();
             return dropped;
@@ -634,11 +654,10 @@ namespace SkiTestBridge
             var spawned = new List<Entity>();
             using (NativeArray<Entity> all = q.ToEntityArray(Allocator.Temp))
                 spawned.AddRange(all.Where(e => (PrefabNameOf(e) ?? "").StartsWith("Ski")));
-            foreach (Entity e in spawned)
-                EntityManager.AddComponent<Deleted>(e);
+            int deleted = spawned.Count(DeleteNextFrame);
             ForgetSeats();
-            Mod.Log.Info($"SeatOp released {riders.Count}, deleted {spawned.Count} vehicles, left {foreign} other cart riders at frame {m_Simulation.frameIndex}");
-            return new JObject { ["released"] = riders.Count, ["vehiclesDeleted"] = spawned.Count, ["otherCartRiders"] = foreign };
+            Mod.Log.Info($"SeatOp released {riders.Count}, deleted {deleted} vehicles, left {foreign} other cart riders at frame {m_Simulation.frameIndex}");
+            return new JObject { ["released"] = riders.Count, ["vehiclesDeleted"] = deleted, ["otherCartRiders"] = foreign };
         }
 
         // ---------------------------------------------------------------- fixture

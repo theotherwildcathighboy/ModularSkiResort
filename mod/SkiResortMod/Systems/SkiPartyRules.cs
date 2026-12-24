@@ -161,6 +161,35 @@ namespace SkiResortMod.Systems
         /// follower keeps its path (custody owns it until the release resets the walker).</summary>
         public static bool CutResetsPath(bool followerInVehicle) => !followerInVehicle;
 
+        /// <summary>The vehicle a creature sits in is gone (or goes this frame), or the controller that vanilla boards instead is
+        /// (ResidentAISystem.cs:1392-1399, 1.7.0f1). A follower that boards it reads a destroyed entity: an access violation.</summary>
+        public static bool VehicleGone(bool inVehicle, bool vehicleStands, bool hasController, bool controllerStands) =>
+            inVehicle && (!vehicleStands || (hasController && !controllerStands));
+
+        /// <summary>Who leaves the group when the leader's vehicle is gone: each resident that still walks. A follower already in a vehicle
+        /// boards nothing, and a pet's boarding checks the Passenger buffer first (PetAISystem.TryEnterVehicle), so vanilla keeps both.</summary>
+        public static bool CutsOnVehicleGone(bool leaderVehicleGone, bool followerIsResident, bool followerInVehicle) =>
+            leaderVehicleGone && followerIsResident && !followerInVehicle;
+
+        /// <summary>The log lines about removed vehicles in one game day; more are only counted.</summary>
+        public const int GoneLinesPerDay = 5;
+
+        /// <summary>True when a removed vehicle at <paramref name="frame"/> gets a line of its own (the first GoneLinesPerDay of its game
+        /// day). <paramref name="day"/> and <paramref name="linesToday"/> are the caller's memory, 0 at load.</summary>
+        public static bool GoneLogs(uint frame, ref uint day, ref int linesToday)
+        {
+            uint today = frame / 262144u;   // TimeSystem.kTicksPerDay
+            if (today != day)
+            {
+                day = today;
+                linesToday = 0;
+            }
+            if (linesToday >= GoneLinesPerDay)
+                return false;
+            linesToday++;
+            return true;
+        }
+
         // ------------------------------------------------------------ the dissolve (risks 1 and 2)
 
         /// <summary>The writes that dissolve a group, all or nothing: every member (index 0 = the leader) is checked first; any refusal leaves
