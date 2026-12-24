@@ -196,6 +196,25 @@ lock is due. It seeds the own plan from the next plan, sanitizes it, writes the 
 ahead. The winter start is never earlier than position 5, so the default calendar never sees it. `Demand = s x
 clamp01((12 t s - p) / (8 t s))`, and at s = 1 this is exactly PassFactor. There is no hard cap on late sales.
 
+## The pass and the season dates
+
+`SkiPassSeasonRules.cs` (1.2). `SkiSeasonSystem.PassSeasonOf(sign)` gives a `PassSeason` for the dates in force. It is worked out once per change and
+cached. With the map's own dates it is `Automatic`: worth 1, the default masks, and the value left of the climate winter. So nothing changes there.
+
+- **Snow months.** A calendar month counts from 0 to 1 by its mean air at the mean height of the trails. It is 1 at 5 C below freezing and 0 at
+  5 C above. A month of the map's own season counts at least 0.25, because the winter's snow still melts then.
+- **Worth** = the snow months of the player's season / those of the map's season, from 0.5 to 1.25. An unknown height gives 1.
+- **SeasonTicket** = `PassTicket` x worth. The season pass is judged against it (demand, `LimitDemand`, SaleJob, TicketJob). The destination pass
+  keeps `PassTicket`: a party stays for days, not for a season.
+- **Sale months** of the default plan: the four months that end with the opening month, never before the turn of the pass year. The rise starts
+  halfway. Two kinds of season sell in months 0 to 3 instead. One opens in the month of the turn. Of the other, at least half lies behind the turn.
+  A pass sold up to such an opening would run out soon after it. An own plan keeps its own months.
+- **Value left** with the player's dates: 1 up to the end of the opening month, then the snow months still ahead over all of them.
+- **A change in the middle.** The lock of a season holds the plan with its masks. So new months move the next sale, and no season sells twice. The
+  worth and the value left follow at once for households that did not decide yet. The key of the pass year never moves.
+
+## Worth of a day and the guests' budgets
+
 **Worth of a day (1.2, `SkiWorthRules.cs`).** `Compose` works out `AreaPrice.Worth` = Q = clamp(attraction, 100, 300) / 100, in this one
 place. The attraction is the one of the fully open area (`PresaleResult`), so it does not move with thaw, closed trails, staffing or a
 power cut. Nothing is smoothed or saved. While the area has no score (the first ticks after a load), `WorthKnown` is false and Q is
@@ -205,7 +224,7 @@ power cut. Nothing is smoothed or saved. While the area has no score (the first 
   they are the old ones for every price up to 200. The slider goes to 500, where the price is held.
 - The residents' cap is 0.20 Q (`Chance`). The tourists' cap stays 0.30.
 - `Judged` = min(ticket, 200 Q) is the ticket that lesson demand and lodge spend are judged against.
-- `PassTicket` = min(ticket, `BestTicket`) is the ticket that the season pass and the destination pass are judged against. `BestTicket` =
+- `PassTicket` = min(ticket, `BestTicket`) is the ticket that the destination pass is judged against, and the season pass after the worth of the season. `BestTicket` =
   (240 Q + tolerance) / 2 earns the most from the ski-day curve. The pass plan locks when the sale starts, the ticket does not. Without this
   bound a player sets a ticket nobody pays, sells dear passes and lowers the ticket (+52 % in Old Tappan). The tolerance is the best one of
   the lodges near the runs, open or closed (`PresaleTolerance`), so a lodge closed for the summer moves nothing.

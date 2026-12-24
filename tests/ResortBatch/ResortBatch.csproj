@@ -122,6 +122,7 @@
     <Compile Include="SnowReportTests.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SeasonWindowRules.cs" Link="SeasonWindowRules.cs" />
     <Compile Include="SeasonWindowTests.cs" />
+    <Compile Include="PassSeasonTests.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\RunOutlineRules.cs" Link="RunOutlineRules.cs" />
   </ItemGroup>
   <!-- Ski days -->
@@ -197,6 +198,7 @@
     <Compile Include="BudgetTests.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiPassRules.cs" Link="SkiPassRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiPassPlanRules.cs" Link="SkiPassPlanRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiPassSeasonRules.cs" Link="SkiPassSeasonRules.cs" />
     <Compile Include="PlanRulesTests.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiBusRules.cs" Link="SkiBusRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiDayTiming.cs" Link="SkiDayTiming.cs" />

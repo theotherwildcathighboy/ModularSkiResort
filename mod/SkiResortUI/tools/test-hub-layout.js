@@ -1285,6 +1285,8 @@ for (const fs of [1, 1.5]) {
     [`r330-02-own${ft}`, 1080, { scenario: `${ASH}, own season months`, view: 1, hover: "March", fs }],
     [`r330-03-year${ft}`, 1080, { scenario: `${ASH}, season all year`, view: 1, hover: "May", fs }],
     [`r330-04-own-over${ft}`, 1080, { scenario: `${ASH}, own season over`, view: 1, hover: "Closed for the season", fs }],
+    [`r334-01-pass-own${ft}`, 1080, { scenario: `${ASH}, own season months`, view: 5, fold: 0, hoverSel: '.h-panel [class*="sr-priceRowText_"]', hoverIdx: 1, fs }],
+    [`r334-02-pass-year${ft}`, 1080, { scenario: `${ASH}, season all year`, view: 5, fold: 0, hoverSel: '.h-panel [class*="sr-priceRowText_"]', hoverIdx: 1, fs }],
   );
 }
 const R277 = [];

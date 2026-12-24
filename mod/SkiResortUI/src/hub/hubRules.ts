@@ -960,13 +960,18 @@ export function judgedShare(l: { areaTicket: number; dayWorthPct: number }): num
 export function bestTicket(tolerance: number, worth: number): number {
   return Math.min(PRICE_MAX, Math.floor((PRICE_FULL_AT * worthOf(worth) + toleranceOf(tolerance)) / 2 + 0.5));
 }
-/** The ticket a season pass and a destination pass are judged against (C# SkiWorthRules.PassTicket): the ticket, at most bestTicket. */
+/** The ticket a destination pass is judged against, and a season pass for the map's own season (C# SkiWorthRules.PassTicket): the ticket, at most bestTicket. */
 export function passTicket(ticket: number, tolerance = 0, worth = 1): number {
   return ticket > 0 ? Math.min(ticket, bestTicket(tolerance, worth)) : 0;
 }
 /** The same from the live row, which counts closed lodges too. Without a row, the ticket itself. */
 export function passTicketOf(l: { passTicket: number } | null | undefined, ticket: number): number {
   return l && l.passTicket >= 0 ? l.passTicket : ticket;
+}
+
+/** The ticket a season pass is judged against (C# AreaPrice.SeasonTicket: the pass ticket x the worth of the area's season). */
+export function seasonPassTicketOf(l: { passTicket: number; seasonPassTicket: number } | null | undefined, ticket: number): number {
+  return l && l.seasonPassTicket >= 0 ? l.seasonPassTicket : passTicketOf(l, ticket);
 }
 
 /** The price the hub shows: city.ticketPrice once C# has sent the city (known), else -1 (unknown, "–").

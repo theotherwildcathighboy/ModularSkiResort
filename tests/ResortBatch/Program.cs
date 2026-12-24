@@ -71,6 +71,7 @@ namespace ResortBatch
             DisplayUnitsTests.Run(Check);
             SnowReportTests.Run(Check);
             SeasonWindowTests.Run(Check);   // the season dates per ski area (SW-*)
+            PassSeasonTests.Run(Check);     // the season pass by those dates (PS-*)
             PlacerTests.Run(Check);
             CatalogGuardTests.Run(Check);
             LadderTests.Run(Check);

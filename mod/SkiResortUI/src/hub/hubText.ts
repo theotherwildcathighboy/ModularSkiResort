@@ -447,7 +447,7 @@ export const HUB_LOC = {
   moneySaleTipLifts: ["SkiResort.Hub.MONEY_SALE_TIP[Lifts]", "The lifts set this limit. To raise it, add lifts."],
   moneySaleTip: ["SkiResort.Hub.MONEY_SALE_TIP", "Each household buys at its own time, most of them early."],
   moneyPassTipLocked: ["SkiResort.Hub.MONEY_PASS_TIP[Locked]", "Price locked at the sale."],
-  moneyPassTipResidents: ["SkiResort.Hub.MONEY_PASS_TIP[Residents]", "Residents buy it before the winter."],
+  moneyPassTipResidents: ["SkiResort.Hub.MONEY_PASS_TIP[Residents]", "Only residents buy it."],
   // the demand of a price in plain words (hubRules.demandWord bands): the guests a ticket price turns away, the
   // households a pass price puts off. The price tip lines without a placeholder follow.
   guestsWordUnaffected: ["SkiResort.Hub.GUESTS_WORD[unaffected]", "no guests turned away"],
@@ -677,7 +677,7 @@ export const HUB_LOC = {
   moneyRowPassesMonth: ["SkiResort.Hub.MONEY_ROW[PassesMonth]", "Passes"],
   moneyTipLodgeSpend: ["SkiResort.Hub.MONEY_TIP[LodgeSpend]", "What ski guests spend at the lodges. Per guest: advanced Options."],
   // rows drawn while passes are on or used (hubRules.passesShown)
-  moneyTipPasses: ["SkiResort.Hub.MONEY_TIP[Passes]", "Sold before the winter. Holders ski free all season and come more often. Share: advanced Options."],
+  moneyTipPasses: ["SkiResort.Hub.MONEY_TIP[Passes]", "Holders ski free all season and come more often. Share: advanced Options."],
   moneyTipPassHolders: ["SkiResort.Hub.MONEY_TIP[PassHolders]", "Visits by guests on a pass, not passes sold. A season pass pays nothing now, a destination pass pays its day fee."],
   guestsRowPassHolders: ["SkiResort.Hub.GUESTS_ROW[PassHolders]", "On a pass"],
   guestsTipPassHolders: ["SkiResort.Hub.GUESTS_TIP[PassHolders]", "Residents on a season pass and tourists on a destination pass."],
@@ -1574,6 +1574,8 @@ export const HUB_FMT = {
   moneyPassNext: ["SkiResort.Hub.MONEY_PASS_NEXT", "Next season: early {PRICE}, on sale {MONTH} to {MONTH2}"],
   /* {N} = the passes in force, {MAX} = the most the area sells this season (ResortLive.passLimit). {N} can be above it: passes sold before stay good */
   moneySaleTipRoom: ["SkiResort.Hub.MONEY_SALE_TIP[Room]", "A pass covers a household. This area has sold {N} so far, and the sale stops at {MAX}."],
+  moneySaleTipSeasonLeft: ["SkiResort.Hub.MONEY_SALE_TIP[SeasonLeft]", "{PCT} of the ski season is left, by its months with snow. The less is left, the fewer households buy."],
+  moneyPassTipSeasonWorth: ["SkiResort.Hub.MONEY_PASS_TIP[SeasonWorth]", "With this ski season, a pass is worth {PCT} of one for the map's own season."],
   moneySaleTipValueLeft: ["SkiResort.Hub.MONEY_SALE_TIP[ValueLeft]", "{PCT} of the winter is left. The less is left, the fewer households buy."],
   /* {FULL} = priceFullWith(the luxury tolerance 40) = 80 */
   buildTipLuxury: ["SkiResort.Hub.BUILD_TIP_LUXURY", "Luxury lodge. Ski days come in full numbers at any lift ticket price up to {FULL}."],

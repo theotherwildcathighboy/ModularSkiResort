@@ -72,7 +72,7 @@ namespace SkiResortMod.Systems
         // the limit needs no saved number of its own and survives a load in mid-sale. Sold passes stay good when the limit falls below them.
 
         /// <summary>The share of the room the season's sale can fill: the pass demand at the plan's early price, judged against the area's own
-        /// BestTicket, for a full winter. Not the ticket set now: a ticket cut in mid-sale puts off buyers (SkiPassPlanRules.Demand), but it
+        /// BestTicket (x the season's worth, SkiPassSeasonRules.Ticket), for a full season. Not the ticket set now: a ticket cut in mid-sale puts off buyers (SkiPassPlanRules.Demand), but it
         /// takes no room away. 0 with tickets off.</summary>
         public static double LimitDemand(int earlyPrice, int ticketPrice, int bestTicket)
             => ticketPrice <= 0 ? 0.0 : SkiMoneyRules.PassFactor(SkiMoneyRules.ClampPassPrice(earlyPrice), bestTicket);
@@ -85,6 +85,7 @@ namespace SkiResortMod.Systems
         public static int PassesLeft(int limit, int held) => limit < 0 ? int.MaxValue : math.max(0, limit - math.max(0, held));
 
         // ---- Sale window (residents' season pass) ----
+        // The dates for the map's own season. The player's season months move them (SkiPassSeasonRules.SaleOf).
         // Season months (0 = the season's first month, SkiMoneyRules.SeasonFirstMonthOf: July for a December winter):
         //   0      Before   no pass sales (the season has just rolled over)
         //   1-2    Opening  the slider price

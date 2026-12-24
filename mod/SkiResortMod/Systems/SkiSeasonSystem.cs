@@ -44,6 +44,7 @@ namespace SkiResortMod.Systems
 
         private readonly Dictionary<Entity, SeasonWindow> m_Windows = new Dictionary<Entity, SeasonWindow>();     // the dates in force
         private readonly Dictionary<Entity, SeasonWindow> m_Automatic = new Dictionary<Entity, SeasonWindow>();   // the map's own dates
+        private readonly Dictionary<Entity, PassSeason> m_Passes = new Dictionary<Entity, PassSeason>();          // what the season passes read of them
         private readonly Dictionary<Entity, Mountain> m_Mountains = new Dictionary<Entity, Mountain>();
         private readonly Dictionary<Entity, PendingEdit> m_Edits = new Dictionary<Entity, PendingEdit>();         // not saved: a load applies the months
         private readonly HashSet<Entity> m_Equal = new HashSet<Entity>();   // saved months equal to the map's: the next update drops them
@@ -101,6 +102,7 @@ namespace SkiResortMod.Systems
             {
                 m_Edits.Remove(m_Scratch[i]);
                 m_Windows.Remove(m_Scratch[i]);
+                m_Passes.Remove(m_Scratch[i]);
                 Mod.Log.Info($"{Tag} [dates] ski area {SkiLog.Ent(m_Scratch[i])}: the new months are in force");
             }
         }
@@ -132,8 +134,14 @@ namespace SkiResortMod.Systems
         internal void Forget()
         {
             m_Built = false;
+            ClearWindows();
+        }
+
+        private void ClearWindows()
+        {
             m_Windows.Clear();
             m_Automatic.Clear();
+            m_Passes.Clear();
             m_Equal.Clear();
         }
 
@@ -185,6 +193,22 @@ namespace SkiResortMod.Systems
                                                    $"cold months mask 0x{cold:X3}");
             m_Automatic[sign] = w;
             return w;
+        }
+
+        /// <summary>What the season pass reads of the area's dates in force: its worth, the default plan's sale months and the value left.</summary>
+        internal PassSeason PassSeasonOf(Entity sign)
+        {
+            SeasonWindow w = WindowOf(sign);
+            if (m_Passes.TryGetValue(sign, out PassSeason p))
+                return p;
+            SeasonWindow map = AutomaticOf(sign);
+            p = SkiPassSeasonRules.Of(w, map, SkiClimateCalendar.Seasons(m_Climate, m_Prefabs), w.Own ? HeightOf(sign) : float.NaN, m_BaseHeight, m_LapsePerM,
+                                      SkiMoneyRules.SeasonFirstMonthOf(w.WinterStart));
+            m_Passes[sign] = p;
+            if (p.Own)
+                SkiLog.OnChange($"{Tag}.pass.{sign.Index}", $"{Tag} [pass] ski area {SkiLog.Ent(sign)}: months {SeasonWindowRules.OpenMonth(w) + 1} to {SeasonWindowRules.CloseMonth(w) + 1}, " +
+                                                            $"a pass is worth {p.Worth * 100.0:F0} % of one for the map's season, default sale mask 0x{p.SaleMask:X3}, rise 0x{p.RiseMask:X3}");
+            return p;
         }
 
         /// <summary>A closed trail of the area may open now.</summary>
@@ -330,9 +354,7 @@ namespace SkiResortMod.Systems
                 m_ClimateOf = climate;
                 m_BaseHeight = baseHeight;
                 m_LapsePerM = lapse;
-                m_Windows.Clear();
-                m_Automatic.Clear();
-                m_Equal.Clear();
+                ClearWindows();
                 ReadMountains();
             }
             m_Date = date;

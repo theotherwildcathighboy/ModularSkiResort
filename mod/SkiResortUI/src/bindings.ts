@@ -1387,7 +1387,8 @@ export interface ResortLive {
   passNow: number;
   /** The share of would-be buyers who buy at passNow, value left counted, whole percent. -1 while not on sale. */
   passDemandPct: number;
-  /** The share of the winter still ahead, whole percent (100 before the winter). */
+  /** The share of the winter still ahead, whole percent (100 before the winter). With the player's season months (seasonOwn): of that season,
+   *  by its months with snow. */
   valueLeftPct: number;
   /** The season month now (0..11) and the season's first calendar month (1..12, 7 = July). */
   seasonMonth: number;
@@ -1454,9 +1455,14 @@ export interface ResortLive {
   passesInForce: number;
   /** What sets the limit (C# SkiDayLimit): 1 the trails, 2 the lodges, 4 the lifts. 0 unknown. */
   passLimitBy: number;
-  /** The lift ticket a pass and a destination pass are judged against (C# SkiWorthRules.PassTicket): the area's ticket, at most the one
-   *  that earns the most from ski days there. -1 unknown. */
+  /** The lift ticket a destination pass is judged against (C# SkiWorthRules.PassTicket): the area's ticket, at most the one that earns the
+   *  most from ski days there. -1 unknown. */
   passTicket: number;
+  /** The same for a season pass: passTicket x the worth of the area's season (passSeasonPct). -1 unknown. */
+  seasonPassTicket: number;
+  /** What a season pass is worth against one for the map's own season, whole percent, 50 to 125 (C# SkiPassSeasonRules.Worth). 100 while the
+   *  area has the map's months, -1 unknown. */
+  passSeasonPct: number;
   /** Capacity at once without the parking term: the room for all guests, also those who walk or take transit. skiDaysCap is lower while
    *  parking binds. -1 unknown. */
   skiDaysRoom: number;

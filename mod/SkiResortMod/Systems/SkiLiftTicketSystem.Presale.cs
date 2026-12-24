@@ -332,7 +332,7 @@ namespace SkiResortMod.Systems
                 Worth = ap.Worth,
                 PassPrice = passPrice,
                 PassShare = PassShare,
-                PassTicket = ap.PassTicket,
+                PassTicket = ap.SeasonTicket,
                 ValueLeft = ap.ValueLeft,
                 WindowPos = m_SaleWindowPos,
             };
@@ -595,8 +595,8 @@ namespace SkiResortMod.Systems
             [NativeDisableParallelForRestriction] public NativeArray<SaleResult> ChunkResults;   // one slot per unfilteredChunkIndex
             public SkiDayPresaleInputs Inputs;
             public int SeasonKey, Price, PassPrice, PassShare;
-            public int PassTicket;      // the ticket a household with a budget of 1 judges the pass against (AreaPrice.PassTicket)
-            public double ValueLeft;    // the winter still ahead (SkiBudgetRules.PassDemand)
+            public int PassTicket;      // the ticket a household with a budget of 1 judges the pass against (AreaPrice.SeasonTicket)
+            public double ValueLeft;    // the season still ahead (SkiBudgetRules.PassDemand)
             public double Worth;        // what a day here is worth (AreaPrice.Worth): the residents' cap grows with it
             public double WindowPos;    // only households whose buy hour is at or before it (SkiPassRules.HourCome)
 

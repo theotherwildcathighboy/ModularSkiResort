@@ -71,7 +71,7 @@ namespace SkiResortMod.Systems
         // PriceTolerance = the area's best lodge's tolerance for the party price check (SkiDaySystem.PriceToleranceOf, as the ski days),
         // Worth = what a day there is worth (AreaPrice.Worth). The job multiplies it with the guest's budget (SkiBudgetRules).
         // Per-area prices (SkiLiftTicketSystem.Prices.cs AreaPriceOf, filled by BuildSlots): Ticket = the area's day ticket (0 =
-        // tickets off there), LessonPrice, LessonDemand = the lesson demand at it, SalePrice = its pass price now (0 = not on sale), PassTicket and ValueLeft = what a household judges it by (SkiBudgetRules.PassDemand),
+        // tickets off there), LessonPrice, LessonDemand = the lesson demand at it, SalePrice = its pass price now (0 = not on sale), PassTicket (AreaPrice.SeasonTicket) and ValueLeft = what a household judges it by (SkiBudgetRules.PassDemand),
         // AppliedPos = the area's last applied hourly sale window position this season (-1 none), OnDefault = the area's plan in force is the
         // Options default (it sells and honors pool passes).
         private struct TicketSlot
@@ -200,6 +200,7 @@ namespace SkiResortMod.Systems
             m_SimulationSystem = World.GetOrCreateSystemManaged<SimulationSystem>();
             m_TimeSystem = World.GetOrCreateSystemManaged<TimeSystem>();
             m_ClimateSystem = World.GetOrCreateSystemManaged<ClimateSystem>();
+            m_Seasons = World.GetOrCreateSystemManaged<SkiSeasonSystem>();
             m_PrefabSystem = World.GetOrCreateSystemManaged<PrefabSystem>();
             m_CitySystem = World.GetOrCreateSystemManaged<CitySystem>();
             m_ServiceFeeSystem = World.GetOrCreateSystemManaged<ServiceFeeSystem>();
@@ -623,7 +624,7 @@ namespace SkiResortMod.Systems
                 LessonPrice = ap.LessonPrice,
                 LessonDemand = ap.LessonDemand,
                 SalePrice = ap.SalePrice,
-                PassTicket = ap.PassTicket,
+                PassTicket = ap.SeasonTicket,
                 ValueLeft = ap.ValueLeft,
                 // a run of an earlier season says nothing about this one: no first-arrival sale until this season's first hourly run
                 AppliedPos = AppliedSalePos(sign, ap.Season),

@@ -1,7 +1,7 @@
 # SkiLiftTicketSystem.Presale: how the pre-season pass sale pools households and why a sale tick drains no arrivals
 
 The pre-season pass sale is the ticket system's second job. It runs once per (ski area, season key). It starts at the first ticket
-tick from the season's second month on (`SkiMoneyRules.PresaleDue`: August for a December winter). The gate does not need to be open.
+tick of the first month on sale (August for the map's own season and a December winter). The gate does not need to be open.
 A household buys for the coming season. So the sale rates the area as if fully open (`SkiResortAttractivenessSystem.ComputePresale`:
 snow gating off, every installed lodge and the school active, efficiency 1). It pools by every lodge that passes, or that would
 pass if it were active. A lodge closed when the snapshot was taken is not in the ski days lodge list. It comes from
@@ -40,16 +40,16 @@ Each area sells at its own plan: `AreaPrice.SalePrice`, phase and window positio
 still sets it. `CopyAllTargets(hour)` caches every area's target lodges once per game hour. A household is pooled only at its NEAREST
 area: the SaleJob skips it when another area's lodge is closer (`if (other < d) continue`). So a household that lives between two
 areas is rolled once, at the nearer one. Each bought pass writes SkiSeasonPassArea: the selling sign, and AreaFlagPool when the area is
-on the default plan. Demand is `SkiPassPlanRules.Demand(price, PassTicket, value left)`.
+on the default plan. Demand is `SkiPassPlanRules.Demand(price, SeasonTicket, value left)`.
 
 ### Limit (1.2)
 
 An area sells at most `SkiPassRules.PassLimit(room, LimitDemand)` passes a season. Room = `SkiDayRules.FullDayRoom`: the least of the runs'
 capacity (`PresaleResult.RunsCapacity`), the installed lodges' day capacity and what the lifts carry, also closed ones. A side the area does
 not have is left out, so a tram without trails has the room of its lodges and cabins. No powder, no parking.
-- **LimitDemand** = `PassFactor(early price, BestTicket)`, for a full winter. The factor keeps the price a choice: with a fixed limit, a
+- **LimitDemand** = `PassFactor(early price, BestTicket x worth of the season)`, for a full season. The factor keeps the price a choice: with a fixed limit, a
   full hill earns most at the end of the slider. With this one it earns most at 6 x the ticket.
-- **It holds all through a sale.** The early price is locked, and `BestTicket` moves only when the area is built. A rise, a ticket cut or a
+- **It holds all through a sale.** The early price is locked, and `BestTicket` moves only when the area is built. New season months can move the limit too. A rise, a ticket cut or a
   shorter winter puts off buyers (`Demand`). They do not lower the limit under what is sold, so no sale stops with room free.
 - **The hub** shows what sets the room (`RoomBy`), because only that can raise the limit while the price is locked.
 - **Count.** Every run counts the households that hold a pass of this area for this season, from the saved `SkiSeasonPass` and

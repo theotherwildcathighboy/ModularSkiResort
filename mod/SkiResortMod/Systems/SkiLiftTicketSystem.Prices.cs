@@ -2,7 +2,7 @@
 // (main thread, before the gate watch and the sale) reads the SkiPassPlan of every live Welcome Sign (attractiveness CopySigns, Temp and
 // Deleted skipped), resolves it against the Options defaults (SkiPassPlanRules.Resolve), LOCKS the plan in force when the season's sale has
 // started (no price cuts within a season: a later edit or Options change is the next season's), and caches the area's numbers: ticket,
-// sale price now, pass demand now (steep value left in the winter), window position, destination fee, lesson price, the pool flag.
+// sale price now, pass demand now (worth and value left by the season dates), window position, destination fee, lesson price, the pool flag.
 // SkiDaySystem's area snapshot and SkiResortStatsSystem's per-area rows read this cache (AreaPriceOf); Revision moves when a value they
 // use changes. The lock is the feature's only structural write on an untouched save: once per sign, a SkiPassPlan with flags 0 (follows
 // the default), then SetComponentData once a season. Prices, calendar and demand stay the 1.0.3 values until the player edits an area.
@@ -28,8 +28,8 @@ namespace SkiResortMod.Systems
             public double WinterStart, WinterEnd;   // SkiPassPlanRules.WinterSpan, season positions
             public SkiPassRules.SalePhase Phase;
             public int SalePrice;         // the pass price now, 0 = not on sale (or tickets off)
-            public double ValueLeft;      // SkiPassPlanRules.ValueLeft now
-            public double Demand;         // SkiPassPlanRules.Demand(SalePrice, PassTicket, ValueLeft)
+            public double ValueLeft;      // SkiPassPlanRules.ValueLeft now, with the player's months SkiPassSeasonRules.ValueLeft
+            public double Demand;         // SkiPassPlanRules.Demand(SalePrice, SeasonTicket, ValueLeft)
             public double LimitDemand;    // SkiPassRules.LimitDemand: the pass limit's share of the room, the same all through a sale
             public double WindowPos;      // SkiPassPlanRules.WindowPosition now
             public int DestFee;           // SkiPassRules.DestFee(the early price in force, ticket)
@@ -40,9 +40,12 @@ namespace SkiResortMod.Systems
             public double Worth;          // SkiWorthRules.DayWorth of the area when fully open: every price curve reads it. SkiWorthRules.UnknownWorth while not known
             public bool WorthKnown;       // the area has a score past the first-write hold
             public int Judged;            // SkiWorthRules.JudgedTicket(ticket, Worth): what the lesson and the lodge spend are judged against
-            public int PassTicket;        // SkiWorthRules.PassTicket: what the season pass and the destination pass are judged against
+            public int PassTicket;        // SkiWorthRules.PassTicket: what the destination pass is judged against, and the season pass at a SeasonWorth of 1
+            public int SeasonTicket;      // PassTicket x SeasonWorth: what the season pass is judged against
+            public double SeasonWorth;    // PassSeason.Worth: the player's season against the map's own, 1 in automatic
         }
 
+        private SkiSeasonSystem m_Seasons;
         private readonly Dictionary<Entity, AreaPrice> m_AreaPrices = new Dictionary<Entity, AreaPrice>();
         private readonly List<Entity> m_PriceSigns = new List<Entity>(4);
         private ulong m_PriceHash;
@@ -103,6 +106,7 @@ namespace SkiResortMod.Systems
                 h = HashMix(h, (ulong)(uint)ap.Season);
                 h = HashMix(h, (ulong)System.BitConverter.DoubleToInt64Bits(ap.Worth));
                 h = HashMix(h, (ulong)(uint)ap.PassTicket);
+                h = HashMix(h, (ulong)(uint)ap.SeasonTicket);
                 h = HashMix(h, ap.WorthKnown ? 1UL : 0UL);
             }
             h = HashMix(h, (ulong)(uint)PassShare);
@@ -141,8 +145,9 @@ namespace SkiResortMod.Systems
             bool has = sign != Entity.Null && EntityManager.Exists(sign) && EntityManager.HasComponent<SkiPassPlan>(sign);
             SkiPassPlan c = has ? EntityManager.GetComponentData<SkiPassPlan>(sign) : SkiPassPlan.FollowDefault();
             int optTicket = ReadPrice(), optPass = ReadPassPrice();
+            PassSeason ps = m_Seasons.PassSeasonOf(sign);
             SkiPassPlanRules.Resolved r = SkiPassPlanRules.Resolve(has, c.m_Flags, c.m_TicketPrice, c.Own, c.m_LockSeason, c.LockedPlan, season,
-                                                                   optTicket, optPass);
+                                                                   optTicket, optPass, ps.SaleMask, ps.RiseMask);
             if (lockNow && SkiPassPlanRules.LockDue(r, pos))
             {
                 // The season's sale has started: its plan stays as it is now (no cuts within a season).
@@ -154,7 +159,7 @@ namespace SkiResortMod.Systems
                 else
                     EntityManager.AddComponentData(sign, c);   // structural: once per sign
                 has = true;
-                r = SkiPassPlanRules.Resolve(true, c.m_Flags, c.m_TicketPrice, c.Own, c.m_LockSeason, c.LockedPlan, season, optTicket, optPass);
+                r = SkiPassPlanRules.Resolve(true, c.m_Flags, c.m_TicketPrice, c.Own, c.m_LockSeason, c.LockedPlan, season, optTicket, optPass, ps.SaleMask, ps.RiseMask);
                 Mod.Log.Info($"Passes [plan] ski area {SkiLog.Ent(sign)} season {season}: the sale started, plan locked for the season: {PlanText(r.Plan)}" +
                              (r.OnDefault != 0 ? " (the Options default: pool passes, good at every area on the default plan)" : " (the area's own plan: its passes are good here only)") +
                              "; a later edit applies from the next season");
@@ -171,13 +176,18 @@ namespace SkiResortMod.Systems
             bool known = sign != Entity.Null && m_Attractiveness.TryGetAreaScore(sign, out view) && !view.WriteHeld;
             double worth = known ? SkiWorthRules.DayWorth(view.PresaleResult.Attraction) : SkiWorthRules.UnknownWorth(r.Ticket);
             int judged = SkiWorthRules.JudgedTicket(r.Ticket, worth);
+            PassSeason ps = m_Seasons.PassSeasonOf(sign);
+            int passTicket = known ? SkiWorthRules.PassTicket(r.Ticket, view.PresaleTolerance, worth) : judged;
             var ap = new AreaPrice
             {
                 Worth = worth,
                 WorthKnown = known,
                 Judged = judged,
-                PassTicket = known ? SkiWorthRules.PassTicket(r.Ticket, view.PresaleTolerance, worth) : judged,
-                LimitDemand = known ? SkiPassRules.LimitDemand(r.Plan.Early, r.Ticket, SkiWorthRules.BestTicket(view.PresaleTolerance, worth)) : 0.0,
+                PassTicket = passTicket,
+                SeasonTicket = SkiPassSeasonRules.Ticket(passTicket, ps.Worth),
+                SeasonWorth = ps.Worth,
+                LimitDemand = known ? SkiPassRules.LimitDemand(r.Plan.Early, r.Ticket,
+                    SkiPassSeasonRules.Ticket(SkiWorthRules.BestTicket(view.PresaleTolerance, worth), ps.Worth)) : 0.0,
                 R = r,
                 Season = season,
                 SeasonPos = pos,
@@ -186,7 +196,7 @@ namespace SkiResortMod.Systems
                 WinterEnd = we,
                 Phase = SkiPassPlanRules.PhaseAt(r.Plan, pos),
                 SalePrice = SkiPassPlanRules.SalePrice(r.Plan, r.Ticket, pos),
-                ValueLeft = SkiPassPlanRules.ValueLeft(pos, ws, we),
+                ValueLeft = ps.Own ? SkiPassSeasonRules.ValueLeft(ps, pos) : SkiPassPlanRules.ValueLeft(pos, ws, we),
                 WindowPos = SkiPassPlanRules.WindowPosition(r.Plan, pos),
                 DestFee = SkiPassRules.DestFee(r.Plan.Early, r.Ticket),
                 LessonPrice = LessonShare > 0 ? SkiMoneyRules.AreaLessonPrice(lesson.IsOwn, lesson.m_Price, LessonMultiplier, r.Ticket) : 0,
@@ -194,7 +204,7 @@ namespace SkiResortMod.Systems
                 LessonOwn = lesson.IsOwn,
             };
             ap.LessonDemand = SkiMoneyRules.LessonFactor(ap.LessonPrice, SkiMoneyRules.LessonPrice(LessonMultiplier, judged));
-            ap.Demand = SkiPassPlanRules.Demand(ap.SalePrice, ap.PassTicket, ap.ValueLeft);
+            ap.Demand = SkiPassPlanRules.Demand(ap.SalePrice, ap.SeasonTicket, ap.ValueLeft);
             return ap;
         }
 
@@ -216,8 +226,9 @@ namespace SkiResortMod.Systems
             bool has = EntityManager.HasComponent<SkiPassPlan>(sign);
             SkiPassPlan c = has ? EntityManager.GetComponentData<SkiPassPlan>(sign) : SkiPassPlan.FollowDefault();
             int optTicket = ReadPrice(), optPass = ReadPassPrice();
+            PassSeason ps = m_Seasons.PassSeasonOf(sign);
             SkiPassPlanRules.Resolved r = SkiPassPlanRules.Resolve(has, c.m_Flags, c.m_TicketPrice, c.Own, c.m_LockSeason, c.LockedPlan, season,
-                                                                   optTicket, optPass);
+                                                                   optTicket, optPass, ps.SaleMask, ps.RiseMask);
             string locked = "";
             if (SkiPassPlanRules.LockDue(r, pos))
             {
@@ -258,7 +269,7 @@ namespace SkiResortMod.Systems
                     break;
                 case AreaEdit.PlanDefault:
                     c.m_Flags = (byte)(c.m_Flags & ~SkiPassPlanRules.FlagOwnPlan);
-                    what = $"pass plan -> the Options default ({PlanText(SkiPassPlanRules.DefaultPlan(optPass))})";
+                    what = $"pass plan -> the Options default ({PlanText(SkiPassPlanRules.DefaultPlan(optPass, ps.SaleMask, ps.RiseMask))})";
                     break;
                 default:
                     return null;
@@ -268,7 +279,7 @@ namespace SkiResortMod.Systems
             else
                 EntityManager.AddComponentData(sign, c);   // structural: once per sign
             SkiPassPlanRules.Resolved now = SkiPassPlanRules.Resolve(true, c.m_Flags, c.m_TicketPrice, c.Own, c.m_LockSeason, c.LockedPlan, season,
-                                                                     optTicket, optPass);
+                                                                     optTicket, optPass, ps.SaleMask, ps.RiseMask);
             m_AreaPrices[sign] = Compose(sign, now, season, pos, firstMonth, ws, we);
             AreaEditCount++;
             string when = now.Locked != 0 && edit != AreaEdit.Ticket && edit != AreaEdit.TicketDefault

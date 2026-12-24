@@ -215,7 +215,7 @@ namespace ResortBatch
             string gate = File.ReadAllText(Path.Combine(dir, "SkiLiftTicketSystem.cs")), days = File.ReadAllText(Path.Combine(dir, "SkiDaySystem.cs"));
             check(gate.Contains("RunStateKnown = (byte)(known && ap.WorthKnown ? 1 : 0)") && gate.Contains("bool open = ap.WorthKnown && AreaGateNow(") &&
                   days.Contains("(v.WriteHeld || !areaPrice.WorthKnown)"), "W-15 no guest meets the price before the worth is known", "");
-            check(prices.Contains("Demand(ap.SalePrice, ap.PassTicket, ap.ValueLeft)") && gate.Contains("DestShare(PassShare, ap.R.Plan.Early, ap.PassTicket,") &&
+            check(prices.Contains("Demand(ap.SalePrice, ap.SeasonTicket, ap.ValueLeft)") && prices.Contains("SeasonTicket = SkiPassSeasonRules.Ticket(passTicket, ps.Worth)") && gate.Contains("DestShare(PassShare, ap.R.Plan.Early, ap.PassTicket,") &&
                   sale.Contains("PassLimit(h.Room, ap.LimitDemand)") && sale.Contains("PassLimit(inputs.Room, ap.LimitDemand)") && !sale.Contains(".Room, ap.Demand)"),
                   "W-12 the sale, the limit and the destination pass read the counted ticket", "");
         }

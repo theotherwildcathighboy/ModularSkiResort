@@ -58,9 +58,10 @@ namespace SkiResortMod.Systems
             public bool SameAs(Plan o) => Early == o.Early && RisePct == o.RisePct && SaleMask == o.SaleMask && RiseMask == o.RiseMask;
         }
 
-        /// <summary>The Options default plan: the clamped Options price and the 1.0.3 calendar.</summary>
-        public static Plan DefaultPlan(int optionsPassPrice)
-            => new Plan(SkiMoneyRules.ClampPassPrice(optionsPassPrice), DefaultRisePct, DefaultSaleMask, DefaultRiseMask);
+        /// <summary>The Options default plan: the clamped Options price and the 1.0.3 calendar, or the sale months of the area's own season
+        /// (SkiPassSeasonRules.SaleOf).</summary>
+        public static Plan DefaultPlan(int optionsPassPrice, int saleMask = DefaultSaleMask, int riseMask = DefaultRiseMask)
+            => new Plan(SkiMoneyRules.ClampPassPrice(optionsPassPrice), DefaultRisePct, saleMask, riseMask);
 
         /// <summary>A rise size as stored: clamped to 0-50 and snapped to the nearest 5 (half up).</summary>
         public static int ClampRisePct(int pct)
@@ -197,9 +198,10 @@ namespace SkiResortMod.Systems
         /// - Ticket: m_TicketPrice with FlagOwnTicket, else the Options ticket.
         /// - Plan in force: the locked plan when m_LockSeason == season (OnDefault = FlagLockedDefault), else the own plan with FlagOwnPlan,
         ///   else the default plan (OnDefault 1).
-        /// - Next: the own plan with FlagOwnPlan, else the default plan.</summary>
+        /// - Next: the own plan with FlagOwnPlan, else the default plan.
+        /// <paramref name="saleMask"/>, <paramref name="riseMask"/> = the default plan's months at this area (PassSeason).</summary>
         public static Resolved Resolve(bool has, byte flags, int ticketPrice, Plan own, int lockSeason, Plan locked, int season,
-                                       int optionsTicket, int optionsPassPrice)
+                                       int optionsTicket, int optionsPassPrice, int saleMask = DefaultSaleMask, int riseMask = DefaultRiseMask)
         {
             var r = new Resolved();
             bool ownTicket = has && (flags & FlagOwnTicket) != 0;
@@ -207,7 +209,7 @@ namespace SkiResortMod.Systems
             r.OwnTicket = (byte)(ownTicket ? 1 : 0);
             r.OwnPlan = (byte)(ownPlan ? 1 : 0);
             r.Ticket = ownTicket ? SkiMoneyRules.ClampTicketPrice(ticketPrice) : SkiMoneyRules.ClampTicketPrice(optionsTicket);
-            Plan def = DefaultPlan(optionsPassPrice);
+            Plan def = DefaultPlan(optionsPassPrice, saleMask, riseMask);
             r.Next = ownPlan ? Sanitize(own) : def;
             if (has && lockSeason == season && lockSeason != NoLock)
             {
