@@ -1344,7 +1344,9 @@ function run(srcDir) {
     // overview 19600 -> 19720: the row "Guests not arriving in time" with its tip, and the Top resort mark (86 over), plus a small margin.
     // overview 19720 -> 19770, buildings 1320 -> 1360: what snowmaking misses (no pump house, or off on every trail), found in a first town played
     // from zero: the pump house read "Open", the hub "No problems", and no snow came.
-    const HUB_TEXT_BUDGET = { overview: 19770, trails: 10560, lifts: 2820, guests: 5650, buildings: 1360, money: 5800, history: 2250, build: 3480, tools: 13400 };
+    // City limits: tools 13400 -> 13640 (the refusals of a trail, bowl, cat track and halfpipe outside the city, and Connect's "no other trail";
+    // 180 over), build 3480 -> 3520 (the dock's Create reason, 8 over), trails 10560 -> 10700 (why Connect left a trail's end loose, 81 over).
+    const HUB_TEXT_BUDGET = { overview: 19770, trails: 10700, lifts: 2820, guests: 5650, buildings: 1360, money: 5800, history: 2250, build: 3520, tools: 13640 };
     const VIEW_FILES = {
       overview: ["OverviewView", "StatusBlock", "ViewTiles", "SyncCard", "MergeCard", "MergedFold", "SnowReport", "TodayCard", "HubHeader", "StartCard", "BusCard"],
       trails: ["RunsView", "RunList", "RunPropControls", "QuickRunsControls", "ConvertCard", "TrailMap", "TreeControls"],

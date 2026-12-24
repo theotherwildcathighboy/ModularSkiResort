@@ -45,7 +45,7 @@ next Ctrl+Z undoes built trails. A right click never does. A graded create that 
 
 `PendingLive` is the hovered or last edited piece. Its fee is the total of all pieces. It is computed again when the pieces, the dock's
 kind or flags, or a pending drag change. `PendingBlock` (`TrailPending.Blocker`) is computed every frame, so the money gate follows the
-city.
+city. The city limits verdict of a piece is kept while the piece and the land are the same objects (`LandVerdicts`). While a handle is dragged, the dragged piece counts as previewed, so the refusal and the red look follow the drag.
 
 ## Create and Cancel
 
@@ -57,6 +57,12 @@ undo step each. A refused (blocked) Create says why and keeps the pending trail.
 
 Any close runs `Closed()`: Esc (the frontend's Back), another tool, the hub tile, Bowl or Park, or a load. The pending trail is dropped
 with one log line. The switch between Trail and Cat track keeps it, with its undo steps (EngineNotes/TrailStrokeToolSystem.Grade.md). It is never saved and leaves nothing behind, because the overlay is drawn per frame.
+
+The map tile purchase keeps the pending trail too, because a refusal sends the player there ("Buy the map tile first"). The vanilla button
+sets `MapTilePurchaseSystem.selecting`, which makes `SelectionToolSystem` the active tool with `SelectionType.MapTiles`. ToolSystem then stops
+our tool, and `ClosedByStop` sees that tool as the active one. It keeps the pieces and their undo steps and drops the solves. The next start of the
+trail tool shows them again, whatever tool ran in between. Bowl, Park and a load drop them. A graded create that waits for its report is not
+kept. The purchase ends in the default tool, so the player opens the trail tool again. Not proven in the game.
 
 ## Look
 

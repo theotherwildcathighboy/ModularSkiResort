@@ -940,6 +940,8 @@ export const HUB_LOC = {
   dockCreateShort: ["SkiResort.Hub.DOCK[CreateShort]", "Too short"],
   /* a drawn trail across a highway or a major road (C# TrailRules REFUSE_HIGHWAY) */
   dockCreateHighway: ["SkiResort.Hub.DOCK[CreateHighway]", "Crosses a highway"],
+  /* a drawn trail partly on a map tile the city does not own (C# CityLand REFUSE_LAND) */
+  dockCreateLand: ["SkiResort.Hub.DOCK[CreateLand]", "Leaves the city limits"],
   dockFamilyEmpty: ["SkiResort.Hub.DOCK[FamilyEmpty]", "Nothing to build in this group yet."],
   /* the build half's lead on its top hairline (the family row's names repeat the view tiles' words) */
   buildLead: ["SkiResort.Hub.BUILD_LEAD", "Build"],
@@ -961,6 +963,10 @@ export const HUB_LOC = {
   trailEdit: ["SkiResort.Hub.TRAIL_EDIT", "Edit"],
   trailJoinEnd: ["SkiResort.Hub.TRAIL_JOIN_END", "Connect"],
   trailJoinEndTip: ["SkiResort.Hub.TRAIL_JOIN_END_TIP", "Free."],
+  trailJoinRefused: ["SkiResort.Hub.TRAIL_JOIN_REFUSED", "The trail was not connected."],
+  trailJoinPartly: ["SkiResort.Hub.TRAIL_JOIN_REFUSED[Partly]", "One end of the trail was connected, the other was not."],
+  trailJoinWhyLand: ["SkiResort.Hub.TRAIL_JOIN_REFUSED[Land]", "The trail would leave the city limits. Buy the map tile first."],
+  trailJoinWhyShape: ["SkiResort.Hub.TRAIL_JOIN_REFUSED[Shape]", "The trail cannot take the longer shape."],
   joinRefused: ["SkiResort.CatTrack.JOIN_REFUSED", "The cat track was not connected."],
   joinPartly: ["SkiResort.CatTrack.JOIN_PARTLY", "One end of the cat track was connected, the other was not."],
   joinWhyGuardTooLarge: ["SkiResort.CatTrack.GUARD_TOO_LARGE", "This track covers too much ground to grade. Use a shorter track."],
@@ -973,11 +979,13 @@ export const HUB_LOC = {
   joinWhyGuardLiftTower: ["SkiResort.CatTrack.GUARD_LIFT_TOWER", "The track would move the ground at the foot of a lift tower. Move it clear."],
   joinWhyGuardWater: ["SkiResort.CatTrack.GUARD_WATER", "The track would be graded into water. Move it clear."],
   joinWhyGuardOffMap: ["SkiResort.CatTrack.GUARD_OFF_MAP", "The track leaves the map. Keep it inside the map."],
+  joinWhyGuardCityLimits: ["SkiResort.CatTrack.GUARD_CITY_LIMITS", "The track leaves the city limits. Buy the map tile first."],
   joinWhyNoGrading: ["SkiResort.CatTrack.NO_GRADING", "Grading is not available on this map."],
   joinWhyTooSteepSpot: ["SkiResort.CatTrack.TOO_STEEP_SPOT", "Too steep at one spot. Move the track to more level ground there."],
   joinWhyTerrainUnread: ["SkiResort.CatTrack.TERRAIN_UNREAD", "The terrain could not be read. Try again."],
   joinWhyJoinHighway: ["SkiResort.CatTrack.JOIN_HIGHWAY", "The way there crosses a highway or a major road."],
   joinWhyJoinShape: ["SkiResort.CatTrack.JOIN_SHAPE", "The track cannot take the longer shape."],
+  joinWhyJoinNone: ["SkiResort.CatTrack.JOIN_NONE", "No other trail is close enough to connect to."],
   joinWhyWriteFailed: ["SkiResort.CatTrack.WRITE_FAILED", "The terrain could not be changed, so nothing was graded. Try again."],
   trailJoinEndTrackTip: ["SkiResort.Hub.TRAIL_JOIN_END_TIP[CatTrack]", "Free. The end of the track is graded again to meet it."],
   trailDelete: ["SkiResort.Hub.TRAIL_DELETE", "Delete this trail"],
@@ -2453,10 +2461,18 @@ export const JOIN_WHY: Readonly<Record<string, LocEntry>> = {
   GUARD_LIFT_TOWER: HUB_LOC.joinWhyGuardLiftTower,
   GUARD_WATER: HUB_LOC.joinWhyGuardWater,
   GUARD_OFF_MAP: HUB_LOC.joinWhyGuardOffMap,
+  GUARD_CITY_LIMITS: HUB_LOC.joinWhyGuardCityLimits,
   NO_GRADING: HUB_LOC.joinWhyNoGrading,
   TOO_STEEP_SPOT: HUB_LOC.joinWhyTooSteepSpot,
   TERRAIN_UNREAD: HUB_LOC.joinWhyTerrainUnread,
   JOIN_HIGHWAY: HUB_LOC.joinWhyJoinHighway,
   JOIN_SHAPE: HUB_LOC.joinWhyJoinShape,
+  JOIN_NONE: HUB_LOC.joinWhyJoinNone,
   WRITE_FAILED: HUB_LOC.joinWhyWriteFailed,
+};
+
+/** The reasons that read differently on a trail that is no cat track; the others are JOIN_WHY's. */
+export const TRAIL_JOIN_WHY: Readonly<Record<string, LocEntry>> = {
+  GUARD_CITY_LIMITS: HUB_LOC.trailJoinWhyLand,
+  JOIN_SHAPE: HUB_LOC.trailJoinWhyShape,
 };

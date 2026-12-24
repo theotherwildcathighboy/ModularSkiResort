@@ -203,7 +203,7 @@ namespace SkiResortMod.Systems
             public override int GetHashCode() => Seq;
         }
 
-        /// <summary>Why Connect left a cat track's end as it was (TrailSystem.JoinRefusal): the reason's key after GradeMsg.Prefix ("" = none) and
+        /// <summary>Why Connect left a trail's or cat track's end as it was (TrailSystem.JoinRefusal): the reason's key after GradeMsg.Prefix ("" = none) and
         /// its {SHORT} in meters.</summary>
         public struct HubJoinRefused : IJsonWritable, IEquatable<HubJoinRefused>
         {
@@ -1233,7 +1233,7 @@ namespace SkiResortMod.Systems
 
                 // Setting → binding (a bool read, the binding pushes only on a change).
                 m_ShowHubButton.Update(Mod.Settings == null || Mod.Settings.ShowHubButton);
-                TrailSystem.TrackJoinRefusal refused = Trails?.JoinRefusal ?? default;
+                TrailSystem.EndJoinRefusal refused = Trails?.JoinRefusal ?? default;
                 m_JoinRefused.Update(refused.Why.IsEmpty ? default : new HubJoinRefused
                 {
                     Trail = refused.Trail, Partly = refused.Partly, Why = refused.Why.Key,

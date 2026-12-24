@@ -139,6 +139,7 @@ function modeCell(draw: DrawRun, t: Translate): DockCell {
  * stroke too long or not finite, which a brush stroke hardly makes, has no tip: the cursor tooltip names every refusal). */
 const CREATE_BLOCK: Readonly<Record<string, LocEntry>> = {
   REFUSE_SHORT: HUB_LOC.dockCreateShort, REFUSE_MONEY: HUB_LOC.mergeCardNoMoney, REFUSE_HIGHWAY: HUB_LOC.dockCreateHighway,
+  REFUSE_LAND: HUB_LOC.dockCreateLand,
 };
 function pendingCells(draw: DrawRun, buildKey: string, t: Translate): DockCell[] {
   const block = draw.pendingBlock;

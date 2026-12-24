@@ -110,8 +110,9 @@ namespace SkiResortMod.Systems
             }
             if (RefuseBowl(e, what, source))
                 return;
-            // An edit may not add a major road crossing; one a save holds stays (the old shape's crossings count)
-            string refusal = TrailRules.Refusal(shape, MajorRoads(true), ShapeOf(e));
+            // An edit may not add a major road crossing, nor ground outside the city; what a save holds stays (the old shape's count)
+            TrailShape old = ShapeOf(e);
+            string refusal = TrailRules.Refusal(shape, MajorRoads(true), old) ?? CityLand.Refusal(Land(), shape, old);
             if (refusal != null)
             {
                 Refuse(refusal, 0, $"[{what}] {SkiLog.Ent(e)}: {refusal}", source);
@@ -237,7 +238,7 @@ namespace SkiResortMod.Systems
                                                $"0x{bitsB:X} or source {SkiLog.Ent(ta.m_Source)}/{SkiLog.Ent(tb.m_Source)} differ", source);
                 return;
             }
-            string refusal = TrailRules.Refusal(j);
+            string refusal = TrailRules.Refusal(j) ?? CityLand.JoinRefusal(Land(), j, sa, sb);
             if (refusal != null)
             {
                 Refuse(refusal, 0, $"[join] {SkiLog.Ent(a)} + {SkiLog.Ent(b)}: {refusal}", source);

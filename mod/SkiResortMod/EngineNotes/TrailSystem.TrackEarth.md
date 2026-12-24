@@ -18,7 +18,7 @@ No Trail* file names `HeightmapWriter`. A door file names its own writer only. T
 
 ## ApplyCatTracks
 
-1. Each piece passes the trail rules (`TrailRules.Refusal`), and the city pays the fee of all pieces (`CanPay`). A refusal shows the
+1. Each piece passes the trail rules (`TrailRules.Refusal`) and the city limits (`CityLand.Refusal`), and the city pays the fee of all pieces (`CanPay`). A refusal shows the
    trail notice and changes nothing.
 2. `TrackBed.TryMap` finds the base map. Else NO_GRADING, and nothing changes.
 3. The dry pass, in join order: `TrackBed.PlanOn` re-rasters each piece and runs every guard. The ground is the base map as it
@@ -54,8 +54,11 @@ The hub's Connect on a cat track (`Op.JoinEnds`, `TrailSystem.JoinLooseEnds`) co
 The undo (`TakeGroundBack`, `TrackBed.TakeBack`) puts a texel back only while it still holds the height the write gave it. Ground changed
 since then stays. If the map refuses the write, the step stays on the stack and the track keeps its shape.
 
-A refusal sets `JoinRefusal`. `RefusalTooltipSystem` shows it at the pointer once the pointer is back over the map, because the game draws
-no mouse tooltip over the panel.
+A refusal sets `JoinRefusal`, and the trail's row in the hub shows it (`joinRefused`). A normal trail's Connect sets it too.
+
+The bed guard refuses any change of the ground outside the city. So Connect refuses an old cat track there, even when the bend adds no trail
+area outside (`CityLand.Refusal` lets it go). This is on purpose. Connect grades the end again, and that writes terrain on land the city
+does not own. The player buys the tile first.
 
 A trail built beside a loose cat track end does not move it (`TrailJoinRules.JoinsAtBuild`). That would grade another track unasked. The
 hub lists the end, and Connect joins it. Nothing runs on load.

@@ -76,9 +76,9 @@ namespace SkiResortMod.Systems
     public enum ParkRefusal : byte
     {
         None = 0, NotGroomed, Unknown, Cap, OffTrail, Narrow, Gap, Flat, Steep, PipeBend, PipeUneven, PipeGuns, Station, LiftLine,
-        // the halfpipe's earthworks (PipeEarthworks): the bed too deep, its skirt reaches water, a building or another trail, the ground
-        // could not be shaped
-        PipeDeep, PipeWater, PipeBuilding, PipeGround, PipeTrail,
+        // the halfpipe's earthworks (PipeEarthworks): the bed too deep, its skirt reaches water, a building, another trail or land outside
+        // the city, the ground could not be shaped
+        PipeDeep, PipeWater, PipeBuilding, PipeGround, PipeTrail, PipeLand,
     }
 
     /// <summary>How Check judges a halfpipe's ground. Earthworks: the pipe will shape its bed (PipeEarthworks), so only the bed's depth
@@ -1209,6 +1209,7 @@ namespace SkiResortMod.Systems
                 case ParkRefusal.PipeBuilding: return "PIPE_BUILDING";
                 case ParkRefusal.PipeGround: return "PIPE_GROUND";
                 case ParkRefusal.PipeTrail: return "PIPE_TRAIL";
+                case ParkRefusal.PipeLand: return "PIPE_LAND";
             }
             return null;
         }

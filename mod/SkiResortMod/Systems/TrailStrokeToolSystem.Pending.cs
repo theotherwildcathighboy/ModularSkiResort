@@ -2,7 +2,8 @@
 // nothing is charged, no tree falls, no sign or name, until Create.
 // The pending trail has the built trail's handles and edit rules (TrailEditRules); each edit is one Ctrl+Z step. Create sends every piece
 // to TrailSystem.RequestCreate with the dock's kind and flags and the built trails' loose ends it joins (PendingJoins, in the overlay); a
-// refused Create keeps it. Any close (Esc, another tool, the hub tile, Bowl or Park, a load) drops it, never saved; Trail <-> Cat track keeps it.
+// refused Create keeps it. Any close (Esc, another tool, the hub tile, Bowl or Park, a load) drops it, never saved; Trail <-> Cat track and the
+// map tile purchase keep it.
 // Logs: "Trail tool [pending]" on every start, edit, undo, create, cancel and discard (player actions, never in a timed region).
 // Engine notes: EngineNotes/TrailStrokeToolSystem.Pending.md
 
@@ -27,6 +28,9 @@ namespace SkiResortMod.Systems
         private List<TrailSystem.EndJoin> m_PendingJoins = new List<TrailSystem.EndJoin>();
         private int m_PendingJoinsRev = -1, m_PendingJoinsVersion = -1, m_PendingJoinsKind = -1;
         private bool m_PendingJoinsSnap;
+        private int m_PendingJoinsLand = -1;
+        private readonly LandVerdicts m_LandVerdicts = new LandVerdicts();
+        private bool m_KeptForTiles;           // the map tile purchase closed the tool: the next start keeps the pending trail
 
         /// <summary>A trail is pending (drawn, not created).</summary>
         internal bool HasPending => m_Pending.Count > 0;
@@ -61,12 +65,13 @@ namespace SkiResortMod.Systems
                 return;
             }
             if (m_PendingJoinsRev == m_Pending.Revision && m_PendingJoinsVersion == m_Trails.Version && m_PendingJoinsKind == BuildKind &&
-                m_PendingJoinsSnap == Snapping)
+                m_PendingJoinsSnap == Snapping && m_PendingJoinsLand == m_Trails.LandRevision)
                 return;
             m_PendingJoinsRev = m_Pending.Revision;
             m_PendingJoinsVersion = m_Trails.Version;
             m_PendingJoinsKind = BuildKind;
             m_PendingJoinsSnap = Snapping;
+            m_PendingJoinsLand = m_Trails.LandRevision;
             m_PendingJoins = Snapping ? m_Trails.JoinsOnto(m_Pending.Pieces, BuildKind) : new List<TrailSystem.EndJoin>();
         }
 
@@ -146,7 +151,7 @@ namespace SkiResortMod.Systems
             }
             if (CatTrackMode)
                 UpdateGrade();   // the book holds every piece as it is now: the fee below prices each graded center line
-            string block = TrailPending.Blocker(m_Pending.Pieces, BuildKind, NewFlags, m_Trails.CityMoney, m_Trails.MajorRoads(), PricedFn, out int fee);
+            string block = TrailPending.Blocker(m_Pending.Pieces, BuildKind, NewFlags, m_Trails.CityMoney, m_Trails.MajorRoads(), m_Trails.Land(), PricedFn, out int fee, m_LandVerdicts);
             if (block != null)
             {
                 int cost = block == "REFUSE_MONEY" ? fee : 0;
@@ -194,6 +199,36 @@ namespace SkiResortMod.Systems
             m_PendingLivePreview = null;
         }
 
+        /// <summary>The tool stops for the map tile purchase (its button makes the selection tool the active one, MapTilePurchaseSystem.selecting).
+        /// "Buy the map tile first" sends the player there, so the pending trail waits for the next start of this tool (TakeKeptForTiles).</summary>
+        private bool StopsForTiles() =>
+            HasPending && !CatCreateInFlight && m_ToolSystem.activeTool is Game.Tools.SelectionToolSystem selection &&
+            selection.selectionType == Game.Tools.SelectionType.MapTiles;
+
+        /// <summary>OnStopRunning. The solves go, the pieces and their undo steps stay when the player went to buy a tile.</summary>
+        private void ClosedByStop()
+        {
+            if (!StopsForTiles())
+            {
+                Closed();
+                return;
+            }
+            Closed(true);
+            GradeBookClear();   // the next start solves the pieces again
+            m_KeptForTiles = true;
+            Mod.Log.Info($"{Tag} [pending] kept while the player buys map tiles: {m_Pending.Count} piece(s), {m_Pending.UndoDepth} undo step(s)");
+        }
+
+        /// <summary>True once at the first start after ClosedByStop kept the pending trail.</summary>
+        private bool TakeKeptForTiles()
+        {
+            bool kept = m_KeptForTiles && HasPending;
+            m_KeptForTiles = false;
+            if (kept)
+                Mod.Log.Info($"{Tag} [pending] back after the map tile purchase: {m_Pending.Count} piece(s) wait for Create");
+            return kept;
+        }
+
         /// <summary>Closed(): a close, a tool switch, a bowl or park mode or a load drops the pending trail (one line when there was one).</summary>
         private void DiscardPendingOnClose()
         {
@@ -208,6 +243,7 @@ namespace SkiResortMod.Systems
         private void DropPending()
         {
             m_Pending.Clear();
+            m_KeptForTiles = false;
             GradeClosed();   // every solve dropped, the job in flight canceled (TrailStrokeToolSystem.Grade.cs)
             m_PendingJoins = new List<TrailSystem.EndJoin>();   // a new list: a create already queued keeps its own
             m_PendingJoinsRev = -1;
@@ -437,6 +473,19 @@ namespace SkiResortMod.Systems
 
         // ------------------------------------------------------------------------------------------------------------ readout
 
+        private readonly List<TrailShape> m_PiecesShown = new List<TrailShape>();
+
+        /// <summary>The pending pieces with the dragged one as previewed: the block and its red look follow the drag, not only its release.</summary>
+        private IReadOnlyList<TrailShape> PiecesShown(TrailShape preview)
+        {
+            if (preview == null || m_DragPiece >= m_Pending.Count)
+                return m_Pending.Pieces;
+            m_PiecesShown.Clear();
+            for (int i = 0; i < m_Pending.Count; i++)
+                m_PiecesShown.Add(i == m_DragPiece ? preview : m_Pending[i]);
+            return m_PiecesShown;
+        }
+
         /// <summary>Every update: the block (money follows the city), and the readout when the pieces, the focus, the dock's kind / flags
         /// or a pending drag's preview changed.</summary>
         private void UpdatePendingReadout()
@@ -448,10 +497,10 @@ namespace SkiResortMod.Systems
                 PendingFee = 0;
                 return;
             }
-            PendingBlock = TrailPending.Blocker(m_Pending.Pieces, BuildKind, NewFlags, m_Trails.CityMoney, m_Trails.MajorRoads(), PricedFn, out int fee);
+            TrailShape preview = m_DragPiece >= 0 ? DragPreview : null;
+            PendingBlock = TrailPending.Blocker(PiecesShown(preview), BuildKind, NewFlags, m_Trails.CityMoney, m_Trails.MajorRoads(), m_Trails.Land(), PricedFn, out int fee, m_LandVerdicts);
             PendingFee = fee;
             int focus = math.clamp(m_FocusPiece, 0, m_Pending.Count - 1);
-            TrailShape preview = m_DragPiece >= 0 ? DragPreview : null;
             bool previewMoved = preview != m_PendingLivePreview;
             bool changed = m_PendingLiveRev != m_Pending.Revision || m_PendingLiveFocus != focus || m_PendingLiveKind != BuildKind ||
                            m_PendingLiveFlags != NewFlags || (previewMoved && m_Frame % LiveEveryFrames == 0);

@@ -101,6 +101,7 @@ Notes...
 - A cat track supplies every lodge of the base area it reaches. It no longer has to end right beside the lodge.
 - A lodge without a road or a cat track shows one icon, "Lodge not connected". Until now it showed several.
 - Arrows on the ground show which way a lift station faces while you place it. They turn red when the station faces the wrong way.
+- You can no longer build trails, cat tracks or bowls outside the city limits. The trail turns red there while you draw. Trails you already have there stay.
 - Undo brings a deleted trail back with its snow and grooming. Splitting, cutting and joining trails keeps the snow where it lies.
 
 **Hub:**

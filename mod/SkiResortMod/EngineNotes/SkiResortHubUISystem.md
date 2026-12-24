@@ -631,7 +631,7 @@ Appended fields and bindings by contract:
   `panoMask`, `panoBusy`, `panoArea`, `panoWanted`, `panoAreas`, `panoCanEdit`, `panoEdited` and `exportList`. New in
   `TrailMapLift`: `area` and `areaTop`. New triggers: `trailMapArea`, `trailMapAreaName`, `trailMapAreaPoster`, `trailMapAreaTurn`,
   `trailMapAreaLift` and `trailMapAreaReset`. Gone: `panoBack`, `panoLines`, `panoSpots`, `panoPlaces` and the Back view.
-- 110 (Connect refused): `joinRefused` {trail, partly, why, shortM}: why Connect left a cat track's end as it was (`TrailSystem.JoinRefusal`).
+- 110 (Connect refused): `joinRefused` {trail, partly, why, shortM}: why Connect left a trail's or cat track's end as it was (`TrailSystem.JoinRefusal`).
   `why` is the key after `GradeMsg.Prefix`, "" = none. It goes with the next edit of any trail. The picked trail's rows show it.
 - 109 (base areas): `TrailMapState` appends `bases`, the shown area's bases (`SkiBaseAreaSystem`). A row is `TrailMapBase` {entity, name,
   lines}. `entity` is the building the name flies to (a lodge, else a lift bottom). `lines` is the outline in map units, one flat x, y list

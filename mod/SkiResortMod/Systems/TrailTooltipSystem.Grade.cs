@@ -38,8 +38,8 @@ namespace SkiResortMod.Systems
 
         /// <summary>The Cat track mode's lines (nothing in another mode), two at most: the plan, then the first of the guard, the create
         /// notice, "Checking the ground", the steep bank and Dig only. A drag or a stroke being drawn shows no plan: the plan is of the
-        /// focus piece as it is.</summary>
-        private void GradeLines(bool noPlan)
+        /// focus piece as it is. <paramref name="refusal"/>: the readout's; it already says that the trail leaves the city.</summary>
+        private void GradeLines(bool noPlan, string refusal)
         {
             if (!m_Tool.CatTrackMode)
                 return;
@@ -70,6 +70,8 @@ namespace SkiResortMod.Systems
             }
             GradeMsg guard = solved ? GradeGuards.Reason(g.Guard) : GradeMsg.Empty;
             GradeMsg notice = m_Trails.FreshGradeNotice;
+            if (solved && g.Guard == GradeGuardKind.CityLimits && refusal == CityLand.RefuseTrail)
+                return;
             if (!guard.IsEmpty)
                 GradeLine(m_GradeGuard, guard);
             else if (!notice.IsEmpty)

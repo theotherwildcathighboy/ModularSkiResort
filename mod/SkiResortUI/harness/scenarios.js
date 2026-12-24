@@ -1279,10 +1279,13 @@
       problems: [
         { sign: SIGN, code: 37, severity: 1, subject: E(202), subjectTop: E(205), name: "", count: -1, pct: -1, factor: "", more: 0, detail: 1, ifFixed: -1, buildItem: "" },
       ] });
-    // Connect left the end as it was: the picked trail's title has the reason under it (a fixed one, one with a length)
-    const refusedJoin = (partly, why, shortM) => Object.assign({}, S["Ash Flat, no tool on (runs, lifts, problems), loose trail end"], { joinRefused: { trail: E(202), partly, why, shortM } });
-    S["Ash Flat, no tool on (runs, lifts, problems), loose trail end refused"] = refusedJoin(false, "GUARD_CROSSED_RUN_BAND", 0);
-    S["Ash Flat, no tool on (runs, lifts, problems), loose trail end too steep"] = refusedJoin(true, "TOO_STEEP", 48);
+    // Connect left the end as it was: the picked trail's title has the reason under it (Trail 2: the city limits; the Cat Track: a fixed one, one with a length)
+    const looseEnd = S["Ash Flat, no tool on (runs, lifts, problems), loose trail end"];
+    const looseTrack = Object.assign({}, looseEnd, { runs: pick.runs.map((r) => (r.entity.index === 205 ? Object.assign({}, r, { joinTop: E(202) }) : r)) });
+    const refusedJoin = (on, trail, partly, why, shortM) => Object.assign({}, on, { joinRefused: { trail, partly, why, shortM } });
+    S["Ash Flat, no tool on (runs, lifts, problems), loose trail end refused"] = refusedJoin(looseEnd, E(202), false, "GUARD_CITY_LIMITS", 0);
+    S["Ash Flat, no tool on (runs, lifts, problems), loose cat track end refused"] = refusedJoin(looseTrack, E(205), false, "GUARD_CROSSED_RUN_BAND", 0);
+    S["Ash Flat, no tool on (runs, lifts, problems), loose cat track end too steep"] = refusedJoin(looseTrack, E(205), true, "TOO_STEEP", 48);
     // Ten loose trail ends in one area (a converted Corwen save). C# sends at most MaxBandRows (8) rows and `count` = all ten on each: the band
     // folds them into ONE row, "10 trail ends stop short of another trail".
     S["Ash Flat, no tool on (runs, lifts, problems), ten loose trail ends"] = Object.assign({}, pick, {
@@ -1398,6 +1401,7 @@
     S["r25 dock: trail, pending"] = ashWith({ build: onTile("runGroomed"), drawRun: dr({ pending: true }) });
     S["r25 dock: trail, pending, too short"] = ashWith({ build: onTile("runGroomed"), drawRun: dr({ pending: true, pendingBlock: "REFUSE_SHORT" }) });
     S["r25 dock: trail, pending, no money"] = ashWith({ build: onTile("runGroomed"), drawRun: dr({ pending: true, pendingBlock: "REFUSE_MONEY" }) });
+    S["r25 dock: trail, pending, outside the city"] = ashWith({ build: onTile("runGroomed"), drawRun: dr({ pending: true, pendingBlock: "REFUSE_LAND" }) });
     S["r25 dock: park, picking a trail"] = ashWith({ runs: parkRuns, build: onTile("runGroomed"), drawRun: dr({ park: true, parkPicking: true, parkPick: 1 }) }, parkLive);
     S["r25 dock: park on a trail"] = ashWith({ runs: parkRuns, build: onTile("runGroomed"),
       drawRun: dr({ park: true, parkPick: 2, parkTrail: E(201), parkTrailName: "Ash Flat Meadow" }) }, parkLive);

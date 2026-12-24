@@ -162,10 +162,21 @@ namespace SkiResortMod.Systems
             string refusal = mask == null ? "REFUSE_BOWL_SMALL" : CoverageRules.Refusal(facts);
             if (refusal != null)
                 return refusal;
+            refusal = LandRefusalOf(mask, except);
+            if (refusal != null)
+                return refusal;
             lines = CoverageRules.FallLines(CoverageRules.Grid(mask), HeightFunc());
             if (lines == null || TrailRules.Refusal(lines.Main) != null)
                 return "REFUSE_BOWL_FLAT";
             return null;
+        }
+
+        /// <summary>"REFUSE_BOWL_LAND" when <paramref name="mask"/> has cells outside the city, for the bowl <paramref name="edited"/> more than
+        /// it has now (Entity.Null: a new bowl). The brush's readout and the build ask the same.</summary>
+        internal string LandRefusalOf(CoverageMask mask, Entity edited)
+        {
+            CityLand land = Land();
+            return land == null ? null : CityLand.BowlRefusal(land, mask, edited != Entity.Null ? InfoOf(edited)?.Mask : null);
         }
 
         /// <summary>Takes the cells other live bowls hold (at or above CoverageRules.InsideValue) out of <paramref name="mask"/>. Returns

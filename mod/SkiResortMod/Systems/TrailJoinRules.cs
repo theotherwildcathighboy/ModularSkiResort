@@ -4,6 +4,7 @@
 // loose ends are listed and Connect joins them (graded, TrailSystem.TrackEarth.cs), but a trail built beside it never moves them.
 // Pure file: System + Unity.Mathematics (tests/TrailBatch LooseJoin.cs, tests/MigrationBatch JoinEnds.cs).
 
+using System;
 using System.Collections.Generic;
 using Unity.Mathematics;
 
@@ -49,9 +50,11 @@ namespace SkiResortMod.Systems
         /// shapes (<paramref name="added"/>, the trail or the pending pieces) bends onto the nearest. A new bowl hosts nothing. Trails in
         /// order, one entry per trail: a trail whose two ends join gets one entry with both bends (Both; the bends are at most 45 % of the
         /// trail each, so they never overlap). <paramref name="prune"/> false: every trail is scanned for every end (the reference the box
-        /// skip must equal, tests only).</summary>
+        /// skip must equal, tests only). <paramref name="refused"/> (a trail's index and its joined shape): true leaves that end loose, the
+        /// other end still joins.</summary>
         public static List<LooseJoin> JoinsOnto(IReadOnlyList<TrailShape> shapes, IReadOnlyList<byte> kinds, IReadOnlyList<TrailShape> added,
-                                                byte addedKind, IReadOnlyList<float2> liftTops, IReadOnlyList<float2> liftBottoms, bool prune = true)
+                                                byte addedKind, IReadOnlyList<float2> liftTops, IReadOnlyList<float2> liftBottoms, bool prune = true,
+                                                Func<int, TrailShape, bool> refused = null)
         {
             var r = new List<LooseJoin>();
             int n = shapes == null ? 0 : shapes.Count;
@@ -69,8 +72,12 @@ namespace SkiResortMod.Systems
                 TrailShape top = null, both = null;
                 if (!TrailEndRules.Held(true, s.Pos[0], s.Width[0], i, kinds[i], targets))
                     top = JoinOnto(s, true, added, out snapTop, addedBoxes);
+                if (top != null && refused != null && refused(i, top))
+                    top = null;
                 if (!TrailEndRules.Held(false, s.Pos[n1], s.Width[n1], i, kinds[i], targets))
                     both = JoinOnto(top ?? s, false, added, out snapBottom, addedBoxes);
+                if (both != null && refused != null && refused(i, both))
+                    both = null;
                 if (top != null)
                     r.Add(new LooseJoin { Trail = i, AtStart = true, Both = both != null, Host = snapTop.Target, Snap = snapTop, Shape = both ?? top });
                 else if (both != null)
@@ -102,11 +109,11 @@ namespace SkiResortMod.Systems
         /// shape (the hub applies both in one edit; the bends are at most 45 % of the trail each, so they never overlap). Returns how many.
         /// <paramref name="boxes"/> (TrailBox.Of(shapes)) with <paramref name="hostBoxes"/> (a scratch list) skip the trails out of reach:
         /// the same answer; null scans every trail. <paramref name="buildings"/>: the lots of the resort buildings (TrailEndTargets); null =
-        /// not known yet, and then no end of a cat track counts as loose, since it may serve one.</summary>
+        /// not known yet, and then no end of a cat track counts as loose, since it may serve one. <paramref name="refused"/>: as in JoinsOnto.</summary>
         public static int LooseEndsOf(int i, IReadOnlyList<TrailShape> shapes, IReadOnlyList<byte> kinds, IReadOnlyList<long> groups,
                                       IReadOnlyList<float2> liftTops, IReadOnlyList<float2> liftBottoms, List<TrailShape> hosts, List<int> map,
                                       List<LooseJoin> into, bool chain, IReadOnlyList<TrailBox> boxes = null, List<TrailBox> hostBoxes = null,
-                                      IReadOnlyList<float2[]> buildings = null)
+                                      IReadOnlyList<float2[]> buildings = null, Func<int, TrailShape, bool> refused = null)
         {
             TrailShape s = shapes[i];
             byte kind = kinds[i];
@@ -127,7 +134,7 @@ namespace SkiResortMod.Systems
                 if (TrailEndRules.Held(atStart, s.Pos[k], s.Width[k], i, kind, targets))
                     continue;
                 TrailShape j = JoinOnto(s, atStart, hosts, out SnapPoint snap, hostBoxes);
-                if (j == null)
+                if (j == null || (refused != null && refused(i, j)))
                     continue;
                 into.Add(new LooseJoin { Trail = i, AtStart = atStart, Host = map[snap.Target], Snap = snap, Shape = j });
                 found++;

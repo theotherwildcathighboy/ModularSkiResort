@@ -197,8 +197,8 @@ namespace SkiResortMod.Systems
             m_DigWheel.Tick();   // a spin right before the check switched still lands on its own profile
             m_Pending.OneWidth(CatPieceWidthM);
             GradeParams p = GradeParamsNow();
-            // the world under the solves: a trail built or changed, or a terrain epoch, re-solves every piece
-            long world = CatTrackModeRules.WorldStamp(m_Trails.Version, m_Trails.TerrainKey);
+            // the world under the solves: a trail built or changed, a terrain epoch or a bought map tile re-solves every piece
+            long world = CatTrackModeRules.WorldStamp(m_Trails.Version, m_Trails.TerrainKey, m_Trails.LandRevision);
             if (m_BookRevision != m_Pending.Revision || !CatTrackModeRules.SameParams(p, m_BookParams) || m_BookWorld != world)
             {
                 m_BookRevision = m_Pending.Revision;

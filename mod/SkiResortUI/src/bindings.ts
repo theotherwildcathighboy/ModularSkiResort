@@ -396,7 +396,7 @@ export interface RunReplaced {
   to: Entity;
 }
 
-/** Why Connect left a cat track's end as it was. `why` = the reason's key (hubText JOIN_WHY), "" = none. `shortM` = TOO_STEEP's missing
+/** Why Connect left a trail's or cat track's end as it was. `why` = the reason's key (hubText JOIN_WHY), "" = none. `shortM` = TOO_STEEP's missing
  *  length in meters. `partly` = the other end was connected. */
 export interface JoinRefused {
   trail: Entity;
@@ -446,7 +446,8 @@ export interface DrawRun {
   parkTrailName: string;
   /** A drawn trail waits for Create (the dock shows Create and Cancel). */
   pending: boolean;
-  /** Why Create is off, a C# TrailRules refusal key ("REFUSE_SHORT", "REFUSE_LONG", "REFUSE_SHAPE", "REFUSE_MONEY", "REFUSE_HIGHWAY"); "" = it may go. */
+  /** Why Create is off, a C# TrailRules refusal key ("REFUSE_SHORT", "REFUSE_LONG", "REFUSE_SHAPE", "REFUSE_MONEY", "REFUSE_HIGHWAY",
+   *  "REFUSE_LAND"); "" = it may go. */
   pendingBlock: string;
   /** The tool is in Cat track mode (graded tracks, one width, several pieces graded on Create). */
   catTrack: boolean;

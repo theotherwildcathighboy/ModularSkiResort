@@ -188,6 +188,9 @@
     <!-- r29 objectactions (Closed.cs, TB-CL1..TB-CL5): the Closed check's FlagClosed writer on the real SkiTrail and its save codec -->
     <Compile Include="Closed.cs" />
     <Compile Include="NaturalRoads.cs" />
+    <!-- CityLand.cs, TB-LA1..TB-LA9: the city limits (the mod's CityLand.cs, linked under another name) -->
+    <Compile Include="CityLand.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\CityLand.cs" Link="Systems\CityLand.cs" />
     <!-- Pending.cs, TB-PD1..TB-PD8: the trail tool's pending trail (TrailPendingRules.cs) -->
     <Compile Include="Pending.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\TrailPendingRules.cs" Link="TrailPendingRules.cs" />

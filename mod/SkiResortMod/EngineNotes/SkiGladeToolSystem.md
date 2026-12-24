@@ -158,6 +158,17 @@ m_PlacementOffset.y, m_IsDecoration = true}` + Updated. A felled / removed tree 
 apply's new trees never collide with the trees it removes. Both kinds of definition go through ToolOutputBarrier's ECB
 (ObjectToolBaseSystem.cs:2446-2451).
 
+The glade tool has no city limits check of its own. It applies only after `GetAllowApply`, so it relies on the vanilla validation of its Temps
+(`ExceedsCityLimits`). From the source (1.7.0f1):
+
+- A planted tree is validated.
+- A felled tree is validated only when the tree has `Native`. ValidationSystem.cs:913 skips `TempFlags.Delete` in chunks without `Native`.
+  GenerateObjectsSystem.cs:1322 gives the delete Temp `Native` when its original has it. A new game tags every tree of the map
+  (Game.Common/NativeSystem.cs).
+- A tree without `Native` outside the city, such as one planted there, can be felled. No vanilla check sees it.
+
+This is read from the source only. It is unproven in the game.
+
 ## Census
 
 The tool reads trees from SearchSystem's static tree on the main thread (GetStaticSearchTree(readOnly) + Complete,

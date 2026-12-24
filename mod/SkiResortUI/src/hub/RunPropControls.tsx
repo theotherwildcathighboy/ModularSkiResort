@@ -14,7 +14,7 @@ import type { DrawRun, JoinRefused, RunLive, RunRow } from "../bindings";
 import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
 import { RUN_PROP_SPACING_STOPS, isCatTrackRow } from "./hubRules";
-import { HUB_FMT, HUB_LOC, JOIN_WHY } from "./hubText";
+import { HUB_FMT, HUB_LOC, JOIN_WHY, TRAIL_JOIN_WHY } from "./hubText";
 import { Act, BandMarker, Caption, LocText, Tip, TipLines, ToggleAct, TrashButton, cx, depthValue, numArg, useUnits } from "./parts";
 import { Slider } from "./Slider";
 import { reshapeRun$ } from "./hubState";
@@ -147,13 +147,14 @@ function DetailTitle({ row, children }: { row: RunRow; children?: ReactNode }): 
   );
 }
 
-/* Why Connect left the picked cat track's end as it was. */
-function JoinRefusedNote({ r }: { r: JoinRefused }): JSX.Element {
+/* Why Connect left the picked trail's or cat track's end as it was. */
+function JoinRefusedNote({ r, catTrack }: { r: JoinRefused; catTrack: boolean }): JSX.Element {
   const t = useT();
-  const why = JOIN_WHY[r.why];
+  const why = (catTrack ? undefined : TRAIL_JOIN_WHY[r.why]) ?? JOIN_WHY[r.why];
+  const title = catTrack ? (r.partly ? HUB_LOC.joinPartly : HUB_LOC.joinRefused) : r.partly ? HUB_LOC.trailJoinPartly : HUB_LOC.trailJoinRefused;
   return (
     <div className={styles.noteArea}>
-      <div className={styles.note1}>{t(r.partly ? HUB_LOC.joinPartly : HUB_LOC.joinRefused)}</div>
+      <div className={styles.note1}>{t(title)}</div>
       <div className={styles.note1}>
         {why ? t(why) : <LocText entry={HUB_FMT.joinWhyTooSteep} args={{ SHORT: numArg(r.shortM, Unit.Length) }} />}
       </div>
@@ -191,7 +192,7 @@ function TrailPropRows({ row, editing, draw, parkWhy, stats, joins }: { row: Run
         )}
         <TrashButton lines={del} armed={armed} setArmed={setArmed} onDelete={() => hubTriggers.deleteTrail(row.entity)} />
       </DetailTitle>
-      {joins.refused && (joins.top !== null || joins.bottom !== null) && <JoinRefusedNote r={joins.refused} />}
+      {joins.refused && (joins.top !== null || joins.bottom !== null) && <JoinRefusedNote r={joins.refused} catTrack={catTrack} />}
       <div className={styles.quickRow}>
         <ToggleAct label={t(HUB_LOC.trailClose)} tip={t(HUB_LOC.trailClosedTip)} on={!!row.closed}
           onSelect={() => hubTriggers.setTrailClosed(row.entity, !row.closed)} />

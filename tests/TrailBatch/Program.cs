@@ -125,6 +125,7 @@ namespace TrailBatch
             RibbonSurfaceTests();   // natural snow, vanilla color, joins, patchy wear and ice (RibbonSurface.cs)
             NaturalSwitchTests();   // the switch to natural clears guns + lights; billing; the join bits (NaturalRoads.cs)
             MajorRoadTests();   // no new trail across a highway or a major road (NaturalRoads.cs)
+            CityLandTests();   // TB-LA: no new trail, bowl or grading outside the city limits (CityLand.cs)
             ChopMeltTests();   // TB-Y: chop, shown share, settled depth, sag at the outline, melt edge, light pools (ChopMelt.cs)
             SnowSettleTests();   // TB-ST: the natural snow settles in the model (SnowSettle.cs)
             NightWashTests();   // TB-L: the night wash and the corduroy (NightWash.cs)

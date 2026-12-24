@@ -2,8 +2,8 @@
 //   * At build: the trail tool and the cat track tool hand the joins they previewed (JoinsOnto) to RequestCreate; they are applied after
 //     the create, on the create's own undo step (one Ctrl+Z takes the trail and its joins back). A join whose trail changed since the
 //     preview is skipped.
-//   * The hub's Connect (RequestJoinLooseEnds): every loose end of one trail, one undo step. A cat track's end stretch is graded again
-//     with it (TrailSystem.TrackEarth.cs, JoinTrackEnds).
+//   * The hub's Connect (RequestJoinLooseEnds): every loose end of one trail, one undo step; the hub's row shows a refusal (JoinRefusal). A
+//     cat track's end stretch is graded again with it (TrailSystem.TrackEarth.cs, JoinTrackEnds).
 // A join is free and keeps m_Paid and the pinned band (it only bends an end, as the conversion's joins do); the park features follow the new
 // shape (a dropped one is refunded), the trees on the ground it gained fall as in a handle edit.
 
@@ -56,7 +56,11 @@ namespace SkiResortMod.Systems
             if (added == null || added.Count == 0)
                 return r;
             IReadOnlyList<Entry> trails = JoinInputs();
-            List<LooseJoin> js = TrailJoinRules.JoinsOnto(m_JoinShapes, m_JoinKinds, added, kind, m_JoinTops, m_JoinBottoms);
+            CityLand land = Land();
+            System.Func<int, TrailShape, bool> outside = null;
+            if (land != null)
+                outside = (i, s) => CityLand.Refusal(land, s, trails[i].Shape) != null;   // an end that would bend out of the city stays loose
+            List<LooseJoin> js = TrailJoinRules.JoinsOnto(m_JoinShapes, m_JoinKinds, added, kind, m_JoinTops, m_JoinBottoms, refused: outside);
             foreach (LooseJoin j in js)
                 r.Add(new EndJoin { Trail = trails[j.Trail].Entity, AtStart = j.AtStart, Both = j.Both, Host = j.Host, Base = trails[j.Trail].Shape, Shape = j.Shape });
             return r;
@@ -163,6 +167,25 @@ namespace SkiResortMod.Systems
 
         private static string EndsText(EndJoin j) => j.Both ? "top and bottom" : j.AtStart ? "top" : "bottom";
 
+        // ------------------------------------------------------------------------------------------------------------ Connect's refusal
+
+        /// <summary>Why the last Connect left an end of a trail or cat track as it was: the hub's row shows it. It holds until the next edit of any
+        /// trail (Version) or a change of the city limits (LandRevision), as the reason can be gone then.</summary>
+        internal struct EndJoinRefusal
+        {
+            public Entity Trail;
+            public bool Partly;   // the other end was connected
+            public GradeMsg Why;
+            public int Version, Land;
+        }
+
+        private EndJoinRefusal m_JoinRefusal;
+        internal EndJoinRefusal JoinRefusal =>
+            m_JoinRefusal.Trail != Entity.Null && m_JoinRefusal.Version == Version && m_JoinRefusal.Land == LandRevision ? m_JoinRefusal : default;
+
+        private void SetJoinRefusal(Entity e, GradeMsg why, bool partly) =>
+            m_JoinRefusal = new EndJoinRefusal { Trail = e, Partly = partly, Why = why, Version = Version, Land = LandRevision };
+
         // ------------------------------------------------------------------------------------------------------------ requests
 
         /// <summary>Queues a new trail with the joins its preview showed (applied on the create's undo step).</summary>
@@ -201,7 +224,8 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>Connect: the trail's loose ends now (TrailJoinRules.LooseEndsOf, chained), one undo step. A cat track: JoinTrackEnds.</summary>
+        /// <summary>Connect: the trail's loose ends now (TrailJoinRules.LooseEndsOf, chained), one undo step. An end that would leave the city stays
+        /// loose. A cat track: JoinTrackEnds.</summary>
         private void JoinLooseEnds(Entity e, string source)
         {
             if (!IsLiveTrail(e))
@@ -213,8 +237,18 @@ namespace SkiResortMod.Systems
             int i = IndexOf(e);
             BuildingLotsRevision();   // finds the building source
             var found = new List<LooseJoin>();
+            CityLand land = Land();
+            bool outside = false;
+            System.Func<int, TrailShape, bool> leaves = null;
+            if (land != null && i >= 0 && m_JoinKinds[i] != TrailRules.TrailCatTrack)
+                leaves = (k, s) =>
+                {
+                    bool r = CityLand.Refusal(land, s, trails[k].Shape) != null;
+                    outside |= r;
+                    return r;
+                };
             int n = i < 0 ? 0 : TrailJoinRules.LooseEndsOf(i, m_JoinShapes, m_JoinKinds, m_JoinGroups, m_JoinTops, m_JoinBottoms,
-                                                            new List<TrailShape>(), new List<int>(), found, true, buildings: m_LotSource?.BuildingLots);
+                                                            new List<TrailShape>(), new List<int>(), found, true, buildings: m_LotSource?.BuildingLots, refused: leaves);
             if (n > 0 && m_JoinKinds[i] == TrailRules.TrailCatTrack)
             {
                 JoinTrackEnds(e, found, trails, source);   // TrailSystem.TrackEarth.cs
@@ -222,7 +256,11 @@ namespace SkiResortMod.Systems
             }
             if (n == 0)
             {
-                Refuse("REFUSE_JOIN", 0, $"[join] {SkiLog.Ent(e)} has no loose end another trail can take", source);
+                SetJoinRefusal(e, outside ? GradeGuards.Reason(GradeGuardKind.CityLimits) : GradeMsg.Of("JOIN_NONE"), false);
+                if (outside)
+                    Refuse(CityLand.RefuseTrail, 0, $"[join] {SkiLog.Ent(e)}: the way there leaves the city limits", source);
+                else
+                    Refuse("REFUSE_JOIN", 0, $"[join] {SkiLog.Ent(e)} has no loose end another trail can take", source);
                 return;
             }
             var step = new UndoStep { What = "join loose end" };
@@ -231,11 +269,18 @@ namespace SkiResortMod.Systems
             foreach (LooseJoin j in found)
                 hosts += (hosts.Length > 0 ? ", " : "") + JoinText(j, trails);
             if (!JoinShape(e, last, step, "join loose end", source))
+            {
+                SetJoinRefusal(e, GradeMsg.Of("JOIN_SHAPE"), false);
+                Refuse("REFUSE_SHAPE", 0, $"[join] {SkiLog.Ent(e)}: the joined shape was not written", source);
                 return;
+            }
             PushUndo(step);
             Version++;
+            m_JoinRefusal = default;
             Notice("JOINED_FREE", 0);
-            Mod.Log.Info($"{Tag} [join] {SkiLog.Ent(e)}: {hosts}; free, one undo step ({source})");
+            Mod.Log.Info($"{Tag} [join] {SkiLog.Ent(e)}: {hosts}; free, one undo step{(outside ? "; the other end stays loose: the way there leaves the city limits" : "")} ({source})");
+            if (outside)
+                SetJoinRefusal(e, GradeGuards.Reason(GradeGuardKind.CityLimits), true);
         }
 
         private static string JoinText(LooseJoin j, IReadOnlyList<Entry> trails) =>

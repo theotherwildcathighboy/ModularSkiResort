@@ -118,10 +118,12 @@ namespace SkiResortMod.Systems
 
         /// <summary>Snaps the ends of every planned shape (in list order) like the trail tool's stroke ends: a start onto an existing lift
         /// top or another trail, an end onto a lift bottom or another trail (the plan's other shapes, as already snapped, then the live
-        /// trails). A shape whose snapped version the trail rules refuse keeps its ends. Null entries are skipped. Returns the number of ends
-        /// moved. <paramref name="planned"/> is changed in place (snapped shapes are new objects).</summary>
+        /// trails). A shape whose snapped version the trail rules refuse keeps its ends. <paramref name="refused"/> (null: none) asks what the
+        /// build asks beyond them, the city limits and the major roads: an end whose snap it refuses keeps its place, the other one still snaps.
+        /// Null entries are skipped. Returns the number of ends moved. <paramref name="planned"/> is changed in place (snapped shapes are new
+        /// objects).</summary>
         public static int SnapEnds(IList<TrailShape> planned, IReadOnlyList<TrailShape> live, IReadOnlyList<float2> liftTops,
-                                   IReadOnlyList<float2> liftBottoms)
+                                   IReadOnlyList<float2> liftBottoms, Func<TrailShape, bool> refused = null)
         {
             if (planned == null)
                 return 0;
@@ -146,12 +148,26 @@ namespace SkiResortMod.Systems
                 TrailShape c = Reline(s, a, b);
                 if (c == null || TrailRules.Refusal(c) != null)
                     continue;
+                if (refused != null && refused(c))
+                {
+                    if (!a.Snapped || !b.Snapped)
+                        continue;
+                    SnapPoint a0 = SnapPoint.None(s.Pos[0]), b0 = SnapPoint.None(s.Pos[s.Count - 1]);
+                    if (Goes(c = Reline(s, a, b0), refused))
+                        b = b0;
+                    else if (Goes(c = Reline(s, a0, b), refused))
+                        a = a0;
+                    else
+                        continue;
+                }
                 planned[i] = c;
                 all[i] = c;
                 moved += (a.Snapped && math.distance(a.Pos, s.Pos[0]) > 0f ? 1 : 0) + (b.Snapped && math.distance(b.Pos, s.Pos[s.Count - 1]) > 0f ? 1 : 0);
             }
             return moved;
         }
+
+        private static bool Goes(TrailShape c, Func<TrailShape, bool> refused) => c != null && TrailRules.Refusal(c) == null && !refused(c);
 
         /// <summary>The shape with its ends on the snaps, without a fold: a snapped end replaces the points behind its projection onto the
         /// spine (a start pulled 20 m down a trail drops the points it passed instead of doubling back over them), then the line is

@@ -236,7 +236,7 @@ namespace SkiResortMod.Systems
                 AreaM2 = facts.AreaM2,
                 Holes = facts.Holes,
                 Editing = PaintTarget != Entity.Null,
-                Refusal = CoverageRules.Refusal(facts),
+                Refusal = CoverageRules.Refusal(facts) ?? m_Trails.LandRefusalOf(m_Paint, PaintTarget),
                 Band = SlopeBand.Flat,
             };
             int fee = TrailRules.Fee(TrailRules.TrailBowl, 0, facts.AreaM2);
@@ -336,6 +336,12 @@ namespace SkiResortMod.Systems
                 return;
             var work = new UnityEngine.Color(1f, 1f, 1f, 0.95f);
             var workHatch = new UnityEngine.Color(1f, 1f, 1f, 0.35f);
+            if (AreaCurrent?.Refusal == CityLand.RefuseBowl)
+            {
+                UnityEngine.Color err = PendingError();   // the pending trail's look while Create is off
+                work = new UnityEngine.Color(err.r, err.g, err.b, 0.95f);
+                workHatch = new UnityEngine.Color(err.r, err.g, err.b, 0.35f);
+            }
             foreach (float2[] loop in m_PaintOutline)
                 DrawLoop(buffer, Drape(ref hd, loop, true), work, 1.8f, true);
             if (m_PaintHatch != null)
