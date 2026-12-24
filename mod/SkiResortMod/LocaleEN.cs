@@ -2720,6 +2720,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.OPERATIONS[Missed]", "Trails missed tonight" },
                 { "SkiResort.Hub.OPERATIONS[GuestLoss]", "Guests lost to missed grooming" },
                 { "SkiResort.Hub.OPERATIONS[SnowNow]", "Making snow now" },
+                { "SkiResort.Hub.OPERATIONS[NoGuns]", "Snowmaking is off on every trail." },
                 { "SkiResort.Hub.OPERATIONS[Needed]", "Needed from" },
                 { "SkiResort.Hub.OPERATIONS_TIP[Area]", "All working grooming sheds of this ski area together." },
                 { "SkiResort.Hub.OPERATIONS_TIP[AreaPumps]", "All working pump houses of this ski area together." },

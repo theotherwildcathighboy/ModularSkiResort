@@ -104,10 +104,12 @@ export function operationsReady(area: OperationsArea | null): boolean {
   return !!area && area.sheds + area.shedsOff > 0 && area.pumpHouses + area.pumpHousesOff > 0;
 }
 
-/** The area is known to have no pump house, on or off. */
-export function noPumpHouse(state: OperationsState | null | undefined, sign: Entity | null | undefined): boolean {
+/** What snowmaking misses in this area: a pump house (on or off), or a trail with snowmaking on. null = nothing, or not known. */
+export function snowmakingMisses(state: OperationsState | null | undefined, sign: Entity | null | undefined): "pump" | "guns" | null {
+  if (!state || !state.needed || state.pumpBuy <= 0 || !sign) return null;
   const area = operationsAreaOf(state, sign);
-  return !!state && state.needed && state.pumpBuy > 0 && !!sign && (!area || area.pumpHouses + area.pumpHousesOff === 0);
+  if (!area || area.pumpHouses + area.pumpHousesOff === 0) return "pump";
+  return area.order.length === 0 ? "guns" : null;
 }
 
 /** The snowmaking order shows: a pump house stands there, and there is something to order. */

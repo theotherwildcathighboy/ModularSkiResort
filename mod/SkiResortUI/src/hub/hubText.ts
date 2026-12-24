@@ -736,6 +736,7 @@ export const HUB_LOC = {
   opsMissed: ["SkiResort.Hub.OPERATIONS[Missed]", "Trails missed tonight"],
   opsGuestLoss: ["SkiResort.Hub.OPERATIONS[GuestLoss]", "Guests lost to missed grooming"],
   opsSnowNow: ["SkiResort.Hub.OPERATIONS[SnowNow]", "Making snow now"],
+  opsNoGuns: ["SkiResort.Hub.OPERATIONS[NoGuns]", "Snowmaking is off on every trail."],
   opsNeeded: ["SkiResort.Hub.OPERATIONS[Needed]", "Needed from"],
   opsAreaTip: ["SkiResort.Hub.OPERATIONS_TIP[Area]", "All working grooming sheds of this ski area together."],
   opsAreaPumpTip: ["SkiResort.Hub.OPERATIONS_TIP[AreaPumps]", "All working pump houses of this ski area together."],

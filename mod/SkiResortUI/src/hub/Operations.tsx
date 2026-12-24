@@ -101,6 +101,7 @@ function PumpWork({ area, season, units, t }: { area: OperationsArea; season: bo
   const known = season && area.pumpEachHa > 0;   // C# read the air at the pump house; out of season the line names the reference
   return (
     <>
+      {area.order.length === 0 && <div className={styles.opsNote}>{t(HUB_LOC.opsNoGuns)}</div>}
       {season ? (
         <InfoLine sub label={t(HUB_LOC.opsSnowNow)}
           value={<LocText entry={HUB_FMT.opsCount} args={{ N: areaArg(area.pumpHa, imperial), MAX: areaArg(Math.max(area.pumpCanHa, area.pumpHa), imperial) }} />}

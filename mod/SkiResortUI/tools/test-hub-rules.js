@@ -1342,7 +1342,9 @@ function run(srcDir) {
     // money 5300 -> 5620: the lesson price of a ski area (its line, four tooltip lines and the button; 304 over), plus a small margin.
     // money 5620 -> 5800: what sets the pass limit (three lines, one shows), the two ways to charge more on their own lines (159 over).
     // overview 19600 -> 19720: the row "Guests not arriving in time" with its tip, and the Top resort mark (86 over), plus a small margin.
-    const HUB_TEXT_BUDGET = { overview: 19720, trails: 10560, lifts: 2820, guests: 5650, buildings: 1320, money: 5800, history: 2250, build: 3480, tools: 13400 };
+    // overview 19720 -> 19770, buildings 1320 -> 1360: what snowmaking misses (no pump house, or off on every trail), found in a first town played
+    // from zero: the pump house read "Open", the hub "No problems", and no snow came.
+    const HUB_TEXT_BUDGET = { overview: 19770, trails: 10560, lifts: 2820, guests: 5650, buildings: 1360, money: 5800, history: 2250, build: 3480, tools: 13400 };
     const VIEW_FILES = {
       overview: ["OverviewView", "StatusBlock", "ViewTiles", "SyncCard", "MergeCard", "MergedFold", "SnowReport", "TodayCard", "HubHeader", "StartCard", "BusCard"],
       trails: ["RunsView", "RunList", "RunPropControls", "QuickRunsControls", "ConvertCard", "TrailMap", "TreeControls"],
@@ -4113,6 +4115,12 @@ function run(srcDir) {
       eq("TB.15b the season's notice leaves an area with a shed and a pump house (on or off), not one that misses either",
         [ready({ sheds: 1, pumpHouses: 1 }), ready({ shedsOff: 1, pumpHousesOff: 1 }), ready({ sheds: 2 }), ready({ pumpHouses: 1 }), BR.operationsReady(null),
           read(path.join("hub", "HubPanel.tsx")).includes("!operationsReady(operationsAreaOf(operations, shownSign))")], [true, true, false, false, false, true]);
+      // what snowmaking misses: no pump house first, then no trail with snowmaking on; nothing before the operations are known or needed
+      const S1 = { index: 7, version: 1 };
+      const misses = (o, top) => BR.snowmakingMisses(Object.assign({ needed: true, pumpBuy: 40000, areas: o ? [Object.assign({ sign: S1, pumpHouses: 0, pumpHousesOff: 0, order: [] }, o)] : [] }, top), S1);
+      eq("T-r326.1 the snow note: pump house, then snowmaking on a trail, then nothing",
+        [misses(null), misses({}), misses({ pumpHouses: 1 }), misses({ pumpHousesOff: 1 }), misses({ pumpHouses: 1, order: [S1] }), misses(null, { needed: false }), misses(null, { pumpBuy: 0 }), BR.snowmakingMisses(null, S1)],
+        ["pump", "pump", "guns", "guns", null, null, null, null]);
       eq("TB.16 the snowmaking order shows with a pump house (on or off) and two or more trails with snow guns; operationsAreaOf finds the sign's area",
         [BR.snowOrderShown(area({})), BR.snowOrderShown(area({ pumpHouses: 0, pumpHousesOff: 1 })), BR.snowOrderShown(area({ pumpHouses: 0 })), BR.snowOrderShown(area({ order: [E(1)] })), BR.snowOrderShown(null),
           BR.operationsAreaOf({ areas: [area({ sign: s2 }), area({})] }, s1) !== null, BR.operationsAreaOf({ areas: [area({ sign: s2 })] }, s1), BR.operationsAreaOf(null, s1)],
