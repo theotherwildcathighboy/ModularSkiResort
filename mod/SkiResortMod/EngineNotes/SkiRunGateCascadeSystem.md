@@ -13,7 +13,10 @@ A second sign placed by mistake takes the trails of its lifts. So its bulldoze m
 * Lifts link live to the nearest sign. So the question is: which sign is nearest to each lift's base station once this one is gone, within the tether?
   `LiftServedRule.AreasWithoutSign` then gives each run the sign of the lift that serves it. If that split would cut a run from its lift, its linked runs
   go to one sign together. A run that no such lift serves is deleted.
-* The served lists are those of the last recompute. The run's own sign is read from `SkiRunBinding` now, because a run can move after a recompute.
+* Runs, bindings and lifts are read at the event (`SkiRunCatalogSystem.TryGetRunFacts`, `LiftCensusSystem.CopyServeLifts`), not from the last recompute.
+* A run that cannot be judged goes to the nearest sign left within the tether. Examples: drawn while paused, or the first moments after a load.
+  Old areas that wait for the conversion are judged like any run. Only a judged run without a lift is deleted.
+* A hidden old area goes with its trails. The dialog does not count it.
 * The last sign of the city, or a sign with no other sign near its lifts: every run is deleted, as before.
 * Delete all tags the runs and every sign `Deleted` in PostTool. No sign is left at Modification2, so nothing moves.
 * A relocated sign keeps its entity and is never `Deleted`. A sign placed in the same frame as the delete is not in the sign list yet and takes nothing.

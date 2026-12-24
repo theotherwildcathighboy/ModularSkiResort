@@ -28,7 +28,6 @@ namespace SkiResortMod.Systems
 
         // Scratch, reused every use
         private readonly HashSet<Entity> m_SignsInPreview = new HashSet<Entity>();
-        private readonly HashSet<Entity> m_StayingRuns = new HashSet<Entity>();
 
         private void CreateConfirm()
         {
@@ -106,8 +105,8 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>Runs the cascade would delete with the signs in the bulldozer's preview, and those that move with their lifts to another sign
-        /// (<paramref name="moving"/>, the same question as MoveWithLifts). The preview: its Temp copies carry TempFlags.Delete and the sign itself
-        /// in m_Original (GenerateObjectsSystem.cs:989-1009), the flag ConfirmationNeeded reads (BulldozeToolSystem.cs:1594-1608).</summary>
+        /// (<paramref name="moving"/>, the same question as MoveWithLifts). A converted trail counts once, without its hidden old area.
+        /// The preview: its Temp copies carry TempFlags.Delete and the sign itself in m_Original (GenerateObjectsSystem.cs:989-1009), the flag ConfirmationNeeded reads (BulldozeToolSystem.cs:1594-1608).</summary>
         private int RunsInBulldozerPreview(out int moving)
         {
             moving = 0;
@@ -125,28 +124,12 @@ namespace SkiResortMod.Systems
             if (m_SignsInPreview.Count == 0)
                 return 0;
 
-            m_StayingRuns.Clear();
-            m_Attractiveness.RunsThatStay(m_SignsInPreview, m_Staying);
+            CollectRunsAtStake(m_SignsInPreview);
+            m_Attractiveness.RunsThatStay(m_SignsInPreview, m_RunsAtStake, m_Staying);
             foreach (List<Entity> stay in m_Staying.Values)
-                m_Trails.WithTheirGroups(stay, m_StayingRuns, m_StayingRuns);
+                moving += stay.Count;
             m_Staying.Clear();
-
-            int runs = 0;
-            using (var entities = m_BoundRuns.ToEntityArray(Allocator.Temp))
-            using (var bindings = m_BoundRuns.ToComponentDataArray<SkiRunBinding>(Allocator.Temp))
-            {
-                int n = Math.Min(entities.Length, bindings.Length);
-                for (int i = 0; i < n; i++)
-                {
-                    if (!m_SignsInPreview.Contains(bindings[i].m_Gate))
-                        continue;
-                    if (m_StayingRuns.Contains(entities[i]))
-                        moving++;
-                    else
-                        runs++;
-                }
-            }
-            return runs;
+            return m_RunsAtStake.Count - moving;
         }
     }
 }

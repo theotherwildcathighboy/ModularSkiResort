@@ -1486,7 +1486,7 @@ namespace SkiResortMod.Systems
         /// <summary>A new Welcome Sign took the lifts of <paramref name="ofNewSign"/> (per lift). The runs that hang on them follow: served by
         /// those lifts and by no other lift of the city (another area's, or one of no area), directly or downhill, every finished lift read as
         /// powered. Links never cross areas, so the split hill is solved again: a run that would lose its service in the new area stays, and
-        /// with it what its service comes through. No run loses its service. A run already in <paramref name="newArea"/> is not listed. Once per
+        /// with it the nearest moved runs its service can come through. No run loses its service. A run already in <paramref name="newArea"/> is not listed. Once per
         /// placed sign: it allocates.</summary>
         public static void FollowNewSign(List<float3> runTops, RunLinks links, List<int> runAreas, int newArea, List<Lift> lifts,
             List<bool> ofNewSign, List<Chord> chords, List<bool> catTracks, List<int> into)
@@ -1518,8 +1518,8 @@ namespace SkiResortMod.Systems
                 {
                     if (before[r] < 0 || after[r] >= 0)
                         continue;
-                    HashSet<int> hill = LinkedTo(links, r);   // a run that stayed was reached through one that moved: the linked runs stay together
-                    dropped = into.RemoveAll(hill.Contains) > 0;
+                    HashSet<int> near = NearestOf(links, r, into);   // a run that stayed was reached through one that moved: that one stays too
+                    dropped = into.RemoveAll(near.Contains) > 0;
                 }
             }
         }
@@ -1528,9 +1528,11 @@ namespace SkiResortMod.Systems
         /// <paramref name="into"/> = per run the area it can move to: the one of the lift that serves it, directly or downhill, every finished
         /// lift read as powered. -1 = no lift of a remaining area serves it. The split hill is solved again: where a run would lose its
         /// service, its linked runs all go to one area, the one with the most directly served runs of them. A run left out would be deleted,
-        /// so none is. The caller picks the runs of the sign that goes. Per event: it allocates.</summary>
+        /// so none is. <paramref name="groups"/> = per run its converted network (-1 = none, null = no networks): its runs go together, with the
+        /// first of them a lift serves. NotJudged = the run has no outline yet (a NaN top), or no lift serves it and a run of its own area has
+        /// none, which it can hang on. Only the caller can place such a run. Per event: it allocates.</summary>
         public static void AreasWithoutSign(List<float3> runTops, RunLinks links, List<Lift> lifts, List<int> liftArea, List<Chord> chords,
-            List<bool> catTracks, List<int> into)
+            List<bool> catTracks, List<int> groups, List<int> into)
         {
             into.Clear();
             var some = new List<Lift>(lifts.Count);
@@ -1546,8 +1548,52 @@ namespace SkiResortMod.Systems
             AssignLinked(runTops, links, some, chords, serving, new List<float>(), new List<int>(), roots, new List<int>(), catTracks);
             for (int r = 0; r < runTops.Count; r++)
                 into.Add(roots[r] >= 0 ? liftArea[serving[roots[r]]] : -1);
-            if (links == null || links.Count != runTops.Count)
+            KeepGroups(groups, into);
+            KeepSplitServed(runTops, links, some, liftArea, chords, catTracks, groups, roots, into);
+            MarkNotJudged(runTops, links, into);
+            KeepGroups(groups, into);
+        }
+
+        /// <summary>AreasWithoutSign: nothing says yet whether a lift serves this run.</summary>
+        public const int NotJudged = -2;
+
+        private static void MarkNotJudged(List<float3> runTops, RunLinks links, List<int> into)
+        {
+            var open = new HashSet<int>();   // the areas with a run that has no outline yet
+            for (int r = 0; r < into.Count; r++)
+            {
+                if (!math.all(math.isfinite(runTops[r])))
+                    open.Add(links.AreaOf(r));
+            }
+            for (int r = 0; r < into.Count; r++)
+            {
+                if (into[r] < 0 && open.Contains(links.AreaOf(r)))
+                    into[r] = NotJudged;
+            }
+        }
+
+        /// <summary>The runs of one converted network go where its first run with an area goes.</summary>
+        private static void KeepGroups(List<int> groups, List<int> into)
+        {
+            if (groups == null)
                 return;
+            var area = new Dictionary<int, int>();
+            for (int r = 0; r < into.Count; r++)
+            {
+                if (groups[r] >= 0 && into[r] >= 0 && !area.ContainsKey(groups[r]))
+                    area.Add(groups[r], into[r]);
+            }
+            for (int r = 0; r < into.Count; r++)
+            {
+                if (groups[r] >= 0 && area.TryGetValue(groups[r], out int a))
+                    into[r] = a;
+            }
+        }
+
+        /// <summary>AreasWithoutSign's second look: the linked runs of one that the split cuts from its lift go to one area.</summary>
+        private static void KeepSplitServed(List<float3> runTops, RunLinks links, List<Lift> lifts, List<int> liftArea, List<Chord> chords,
+            List<bool> catTracks, List<int> groups, List<int> roots, List<int> into)
+        {
             int areaCount = 1;
             for (int l = 0; l < liftArea.Count; l++)
                 areaCount = math.max(areaCount, liftArea[l] + 1);
@@ -1555,13 +1601,13 @@ namespace SkiResortMod.Systems
             var split = new List<int>(into.Count);
             for (int r = 0; r < into.Count; r++)
                 split.Add(into[r] >= 0 && links.AreaOf(r) >= 0 ? links.AreaOf(r) * areaCount + into[r] : -1);
-            List<int> after = ServedRoots(runTops, links.WithAreas(split), some, chords, catTracks);
+            List<int> after = ServedRoots(runTops, links.WithAreas(split), lifts, chords, catTracks);
             var done = new HashSet<int>();
             for (int r = 0; r < into.Count; r++)
             {
-                if (into[r] < 0 || after[r] >= 0 || done.Contains(r))
+                if (into[r] < 0 || roots[r] < 0 || after[r] >= 0 || done.Contains(r))
                     continue;
-                HashSet<int> hill = LinkedTo(links, r);
+                HashSet<int> hill = LinkedTo(links, r, groups);
                 done.UnionWith(hill);
                 var direct = new int[areaCount];
                 int best = into[r];
@@ -1583,13 +1629,46 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>Every run linked to <paramref name="run"/>, over any number of links, itself included.</summary>
-        private static HashSet<int> LinkedTo(RunLinks links, int run)
+        /// <summary>The runs of <paramref name="moved"/> the fewest links away from <paramref name="run"/>. Empty when none is linked to it.</summary>
+        private static HashSet<int> NearestOf(RunLinks links, int run, List<int> moved)
+        {
+            var seen = new HashSet<int> { run };
+            var ring = new List<int> { run };
+            var near = new HashSet<int>();
+            while (ring.Count > 0 && near.Count == 0)
+            {
+                var next = new List<int>();
+                for (int i = 0; i < ring.Count; i++)
+                {
+                    links.NeighboursOf(ring[i], out int first, out int count);
+                    for (int k = first; k < first + count; k++)
+                    {
+                        int m = links.Neighbour(k);
+                        if (!seen.Add(m))
+                            continue;
+                        next.Add(m);
+                        if (moved.Contains(m))
+                            near.Add(m);
+                    }
+                }
+                ring = next;
+            }
+            return near;
+        }
+
+        /// <summary>Every run linked to <paramref name="run"/>, over any number of links and converted networks, itself included.</summary>
+        private static HashSet<int> LinkedTo(RunLinks links, int run, List<int> groups)
         {
             var hill = new HashSet<int> { run };
             var open = new List<int> { run };
             for (int head = 0; head < open.Count; head++)
             {
+                int group = groups != null ? groups[open[head]] : -1;
+                for (int m = 0; group >= 0 && m < groups.Count; m++)
+                {
+                    if (groups[m] == group && hill.Add(m))
+                        open.Add(m);
+                }
                 links.NeighboursOf(open[head], out int first, out int count);
                 for (int k = first; k < first + count; k++)
                 {

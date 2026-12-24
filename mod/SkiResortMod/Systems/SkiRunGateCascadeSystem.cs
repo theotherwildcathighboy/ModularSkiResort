@@ -39,6 +39,7 @@ namespace SkiResortMod.Systems
 
         // Scratch, reused every use
         private readonly HashSet<Entity> m_DeletedSigns = new HashSet<Entity>();
+        private readonly List<Entity> m_RunsAtStake = new List<Entity>();
         private readonly Dictionary<Entity, List<Entity>> m_Staying = new Dictionary<Entity, List<Entity>>();   // sign left -> the runs it takes
 
         // Per-load state, reset at OnGameLoadingComplete
@@ -170,11 +171,31 @@ namespace SkiResortMod.Systems
             }
         }
 
+        /// <summary>The runs bound to <paramref name="signs"/> that a player sees. A hidden old area (converted: its trails stand for it) is left
+        /// out: it goes with its trails.</summary>
+        private void CollectRunsAtStake(HashSet<Entity> signs)
+        {
+            m_RunsAtStake.Clear();
+            if (m_BoundRuns.IsEmptyIgnoreFilter)
+                return;
+            using (var entities = m_BoundRuns.ToEntityArray(Allocator.Temp))
+            using (var bindings = m_BoundRuns.ToComponentDataArray<SkiRunBinding>(Allocator.Temp))
+            {
+                int n = Math.Min(entities.Length, bindings.Length);
+                for (int i = 0; i < n; i++)
+                {
+                    if (signs.Contains(bindings[i].m_Gate) && !m_Trails.IsShadowedArea(entities[i]))
+                        m_RunsAtStake.Add(entities[i]);
+                }
+            }
+        }
+
         /// <summary>Before the delete: the runs whose lifts join a remaining sign are bound to it, so the cascade no longer finds them. The lifts
         /// need no write, they link live to the nearest sign. Nothing with Delete all: its runs carry Deleted and no sign is left.</summary>
         private void MoveWithLifts()
         {
-            m_Attractiveness.RunsThatStay(m_DeletedSigns, m_Staying);
+            CollectRunsAtStake(m_DeletedSigns);
+            m_Attractiveness.RunsThatStay(m_DeletedSigns, m_RunsAtStake, m_Staying);
             foreach (KeyValuePair<Entity, List<Entity>> pair in m_Staying)
             {
                 int moved = m_Trails.MoveToSign(pair.Value, pair.Key);

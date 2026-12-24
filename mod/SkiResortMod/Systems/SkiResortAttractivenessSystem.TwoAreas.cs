@@ -79,13 +79,14 @@ namespace SkiResortMod.Systems
             return true;
         }
 
-        /// <summary>The Welcome Signs <paramref name="gone"/> go: their runs that move with their lifts, per sign that takes them. The lifts are
-        /// linked as in CollectLifts, to the nearest sign left within the tether. Nothing without another sign, or before the lifts are known.
-        /// The runs stand as of the last recompute, their signs as saved now. Event time only (the bulldozer's dialog, the cascade).</summary>
-        internal void RunsThatStay(HashSet<Entity> gone, Dictionary<Entity, List<Entity>> into)
+        /// <summary>The Welcome Signs <paramref name="gone"/> go: which of <paramref name="bound"/>, their runs, stay, per sign that takes them. The
+        /// lifts are linked as in CollectLifts, to the nearest sign left within the tether. A run goes with the lift that serves it; one that
+        /// cannot be judged yet (just drawn, or the lifts are not known after a load) goes to the nearest sign left within the tether. The runs
+        /// and lifts are read now, not from the last recompute. Event time only (the bulldozer's dialog, the cascade).</summary>
+        internal void RunsThatStay(HashSet<Entity> gone, List<Entity> bound, Dictionary<Entity, List<Entity>> into)
         {
             into.Clear();
-            if (m_Disabled || !m_WhatIfReady || !m_WhatIfCensusArmed)
+            if (bound.Count == 0)
                 return;
             var signs = new List<Entity>();
             var signXz = new List<float2>();
@@ -99,32 +100,74 @@ namespace SkiResortMod.Systems
             }
             if (signs.Count == 0)
                 return;
-            var liftArea = new List<int>(m_ServeLifts.Count);
-            for (int l = 0; l < m_ServeLifts.Count; l++)
+            var lifts = new List<LiftServedRule.Lift>();
+            var chords = new List<LiftServedRule.Chord>();
+            bool liftsKnown = !m_Disabled && m_Census.IsArmed && m_Census.Builds > 0;
+            if (liftsKnown)
+                m_Census.CopyServeLifts(lifts, chords);
+            var liftArea = new List<int>(lifts.Count);
+            for (int l = 0; l < lifts.Count; l++)
             {
-                Entity station = LiftCensusSystem.Ent(m_ServeLifts[l].Base);
-                int area = -1;
-                if (IsLiveBuilding(station) && IsLiveBuilding(LiftCensusSystem.Ent(m_ServeLifts[l].Top)) && m_BaseXz.TryGetValue(station, out float2 xz))
-                {
-                    area = PerfScaleRules.NearestGate(signXz, xz, out float d);
-                    if (d > SkiRunOwnershipSystem.TetherMeters)
-                        area = -1;
-                }
-                liftArea.Add(area);
+                Entity station = LiftCensusSystem.Ent(lifts[l].Base);
+                liftArea.Add(IsLiveBuilding(station) && IsLiveBuilding(LiftCensusSystem.Ent(lifts[l].Top)) &&
+                             ReadTransform(station, out Game.Objects.Transform at) ? NearestInTether(signXz, at.m_Position.xz) : -1);
             }
-            var areas = new List<int>(m_RunRefs.Count);
-            LiftServedRule.AreasWithoutSign(m_RunTops, m_RunLinks, m_ServeLifts, liftArea, m_Chords, m_TrackRuns, areas);
+
+            var tops = new List<float3>(bound.Count);
+            var outlines = new List<float2[]>(bound.Count);
+            var heights = new List<float[]>(bound.Count);
+            var ofSign = new List<int>(bound.Count);
+            var tracks = new List<bool>(bound.Count);
+            var groups = new List<int>(bound.Count);
+            var signIds = new Dictionary<Entity, int>();
+            var groupIds = new Dictionary<Entity, int>();
+            for (int i = 0; i < bound.Count; i++)
+            {
+                EntityManager.TryGetComponent(bound[i], out SkiRunBinding b);
+                ofSign.Add(IdOf(signIds, b.m_Gate));
+                Entity network = m_Trails.NetworkOf(bound[i]);
+                groups.Add(network != Entity.Null ? IdOf(groupIds, network) : -1);
+                bool judged = m_Catalog.TryGetRunFacts(bound[i], out SkiRunCatalogSystem.RunFacts facts) && liftsKnown &&
+                              facts.OutlineXZ != null && facts.OutlineXZ.Length > 0;
+                tops.Add(judged ? facts.TopNode : new float3(float.NaN));
+                outlines.Add(judged ? facts.OutlineXZ : null);
+                heights.Add(judged ? facts.OutlineY : null);
+                tracks.Add(judged && RunKindRules.IsCatTrackLink(facts.Features));
+            }
+            var links = new LiftServedRule.RunLinks { Peer = m_RunLinks };
+            links.Build(outlines, heights, ofSign);
+            var areas = new List<int>(bound.Count);
+            LiftServedRule.AreasWithoutSign(tops, links, lifts, liftArea, chords, tracks, groups, areas);
+
+            var groupArea = new Dictionary<int, int>();   // a converted network that is not judged stays together
             for (int i = 0; i < areas.Count; i++)
             {
-                Entity run = m_Cur.Slots[m_RunRefs[i].Slot].RunEntities[m_RunRefs[i].Index];
-                if (areas[i] < 0 || !EntityManager.Exists(run) || EntityManager.HasComponent<Deleted>(run) ||
-                    !EntityManager.TryGetComponent(run, out SkiRunBinding b) || !gone.Contains(b.m_Gate))
+                int area = areas[i];
+                if (area == LiftServedRule.NotJudged && (groups[i] < 0 || !groupArea.TryGetValue(groups[i], out area)))
+                {
+                    area = m_Trails.TryTetherPoint(bound[i], out float2 at) ? NearestInTether(signXz, at) : -1;
+                    if (groups[i] >= 0)
+                        groupArea.Add(groups[i], area);
+                }
+                if (area < 0)
                     continue;
-                Entity sign = signs[areas[i]];
-                if (!into.TryGetValue(sign, out List<Entity> runs))
-                    into.Add(sign, runs = new List<Entity>());
-                runs.Add(run);
+                if (!into.TryGetValue(signs[area], out List<Entity> runs))
+                    into.Add(signs[area], runs = new List<Entity>());
+                runs.Add(bound[i]);
             }
+        }
+
+        private static int NearestInTether(List<float2> signXz, float2 at)
+        {
+            int nearest = PerfScaleRules.NearestGate(signXz, at, out float d);
+            return d <= SkiRunOwnershipSystem.TetherMeters ? nearest : -1;
+        }
+
+        private static int IdOf(Dictionary<Entity, int> ids, Entity e)
+        {
+            if (!ids.TryGetValue(e, out int id))
+                ids.Add(e, id = ids.Count);
+            return id;
         }
 
         /// <summary>TrailSystem.MoveToSign moved runs to this sign: RunsComing until its score holds them.</summary>

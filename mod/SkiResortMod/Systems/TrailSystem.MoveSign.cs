@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using Colossal.Entities;
 using Unity.Collections;
 using Unity.Entities;
+using Unity.Mathematics;
 
 namespace SkiResortMod.Systems
 {
@@ -36,7 +37,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The trails of one converted network score as one run and move together (<paramref name="all"/>, the runs included), and the old
         /// run area behind a trail goes with it (<paramref name="sources"/>). Both sets are added to.</summary>
-        internal void WithTheirGroups(List<Entity> runs, HashSet<Entity> all, HashSet<Entity> sources)
+        private void WithTheirGroups(List<Entity> runs, HashSet<Entity> all, HashSet<Entity> sources)
         {
             var groups = new HashSet<Entity>();
             for (int i = 0; i < runs.Count; i++)
@@ -60,6 +61,19 @@ namespace SkiResortMod.Systems
                         all.Add(es[i]);
                 }
             }
+        }
+
+        /// <summary>GroupOf for any run: Null for a run area too.</summary>
+        internal Entity NetworkOf(Entity run) => EntityManager.TryGetComponent(run, out SkiTrail t) ? GroupOf(t) : Entity.Null;
+
+        /// <summary>The point the ski area radius is measured from: the middle of a trail's line, the center of a run area.</summary>
+        internal bool TryTetherPoint(Entity run, out float2 at)
+        {
+            if (EntityManager.HasBuffer<SkiTrailPoint>(run))
+                return TryMiddle(ShapeOf(run), out at);
+            bool area = EntityManager.TryGetComponent(run, out Game.Areas.Geometry g);
+            at = area ? g.m_CenterPosition.xz : default;
+            return area;
         }
 
         /// <summary>The converted network a trail scores with (SkiResortAttractivenessSystem.CollectTrailRuns), Null for any other trail.</summary>

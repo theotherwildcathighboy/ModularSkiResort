@@ -4,6 +4,7 @@
 // - TA-2 such a lift is not held with its own area (LiftClosedRule.ClosedWith), and the hold keeps its game hour
 // - TA-3 the trails of the lifts the new sign took follow it, a trail the other area's lifts reach stays, and none loses its service
 // - TA-5 a sign goes: its trails move with their lifts to the sign those join, the rest is deleted (LiftServedRule.AreasWithoutSign)
+// - TA-6 a trail without an outline, or before the lifts are known, is not judged; TA-7 a converted network goes together
 
 using System;
 using System.Collections.Generic;
@@ -28,6 +29,8 @@ namespace LiftBatch
             Night();
             Follow();
             SignGone();
+            NotJudged();
+            Networks();
             s_Check = null;
         }
 
@@ -48,6 +51,15 @@ namespace LiftBatch
         private static Hill ForkBelow() => new Hill(
             new[] { s_At0, s_At1, s_Away, s_Away },
             new[] { Rect(-90f, 400f, 275f, 430f), Rect(290f, 0f, 330f, 90f), Rect(290f, 105f, 330f, 600f), Rect(345f, 150f, 380f, 330f) });
+
+        /// <summary>ForkBelow with a trail 4 of lift 1 beside trail 1. Lift 1 reaches its top.</summary>
+        private static Hill ForkWide() => new Hill(
+            new[] { s_At0, s_At1, s_Away, s_Away, s_At1 },
+            new[]
+            {
+                Rect(-90f, 400f, 275f, 430f), Rect(290f, 0f, 330f, 90f), Rect(290f, 105f, 330f, 600f), Rect(345f, 150f, 380f, 330f),
+                Rect(250f, 0f, 275f, 60f),
+            });
 
         private sealed class Hill
         {
@@ -128,10 +140,13 @@ namespace LiftBatch
             }
 
             /// <summary>Per run the area it can move to when a sign goes, given the area each lift belongs to afterwards.</summary>
-            public string After(params int[] liftArea)
+            public string After(params int[] liftArea) => After(null, liftArea);
+
+            /// <summary>The same with converted networks (per run its network, -1 = none).</summary>
+            public string After(List<int> networks, int[] liftArea)
             {
                 var into = new List<int> { 99 };
-                LiftServedRule.AreasWithoutSign(Tops, Links, Lifts, new List<int>(liftArea), Chords, null, into);
+                LiftServedRule.AreasWithoutSign(Tops, Links, Lifts, new List<int>(liftArea), Chords, null, networks, into);
                 return string.Join(",", into);
             }
 
@@ -269,6 +284,56 @@ namespace LiftBatch
                 g.Solve();
                 Check(g.Root[g.Areas.Count - 1] < 0, W, "fork " + f + ": the side trail alone would have none");
             }
+
+            // Only what the side trail needs stays: the other trail of lift 1 on the same linked hill still follows
+            Hill wide = ForkWide();
+            string all5 = wide.Served();
+            List<int> one = wide.Follow(false, true);
+            Check(all5 == "11111" && one.Count == 1 && one[0] == 4, W, "the trail beside the fork follows alone, got [" + string.Join(", ", one) + "]");
+            foreach (int r in one)
+                wide.Areas[r] = New;
+            wide.Solve();
+            Check(wide.Served() == all5, W, "and no trail lost its lift, got " + wide.Served());
+        }
+
+        private static void NotJudged()
+        {
+            const string W = "two-areas/TA-6";
+            var nan = new float3(float.NaN);
+            // The first trail is just drawn: no outline yet. It and what may hang on it are not judged, so they are not deleted
+            var h = new Hill();
+            h.Tops[OfNew] = nan;
+            string to = h.After(Old, New);
+            Check(to.StartsWith("-2,-2,0,") && to.EndsWith(",-2"), W, "not listed is not 'no lift', got " + to);
+            // Such a trail in another area says nothing about this one
+            h.Areas[OfNew] = New;
+            h.Solve();
+            to = h.After(Old, New);
+            Check(to.StartsWith("-2,-1,0,") && to.EndsWith(",-1"), W, "each area by itself, got " + to);
+            // After a load no lift and no outline is known
+            for (int r = 0; r < h.Tops.Count; r++)
+                h.Tops[r] = nan;
+            Check(h.After(-1, -1) == "-2,-2,-2,-2,-2,-2", W, "before the lifts are known nothing is judged, got " + h.After(-1, -1));
+            Check(new Hill().After(-1, -1) == "-1,-1,-1,-1,-1,-1", W, "all judged and no lift left: every trail is deleted");
+        }
+
+        private static void Networks()
+        {
+            const string W = "two-areas/TA-7";
+            int[] split = { Old, New };
+            // The first trail of a converted network has no lift, another one has: the network stays together
+            var h = new Hill();
+            string to = h.After(new List<int> { -1, -1, 7, -1, -1, 7 }, split);
+            Check(to.StartsWith("1,1,0,") && to.EndsWith(",0"), W, "a network goes with its trail that a lift serves, got " + to);
+            h.Tops[NoLift] = new float3(float.NaN);
+            to = h.After(new List<int> { -1, -1, 7, -1, -1, 7 }, split);
+            Check(to.EndsWith(",0"), W, "also when one of its trails is not judged, got " + to);
+            // The network pulls the side trail from the long one: the linked trails go together
+            Hill fork = Fork();
+            to = fork.After(new List<int> { 3, -1, 3 }, split);
+            Check(to == "0,0,0", W, "a network does not cut a trail from its lift, got " + to);
+            fork.Move(to);
+            Check(fork.Served() == "111", W, "and none lost its lift, got " + fork.Served());
         }
 
         private static void SignGone()

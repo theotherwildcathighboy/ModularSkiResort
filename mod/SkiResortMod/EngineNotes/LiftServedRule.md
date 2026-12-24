@@ -99,9 +99,10 @@ The served rule does not look at areas: a lift serves every trail in its reach. 
   So a trail that both areas reach stays.
 - Links never cross areas. A side trail can hang on a new lift only through a long trail that stays, because an old lift reaches its lower half.
   So `FollowNewSign` solves the split hill on a copy (`RunLinks.WithAreas`). It drops every moved trail without a lift, until none drops.
-  If a trail that stayed lost its lift, all trails linked to it stay. So no trail loses its service.
+  If a trail that stayed lost its lift, the moved trails the fewest links away stay too. Then it looks again. So no trail loses its service.
 - `AreasWithoutSign` makes the same check when a sign goes. There a dropped trail would be deleted. So the linked trails go to one sign instead,
-  the one with the most trails that a lift reaches directly.
+  the one with the most trails that a lift reaches directly. The trails of one converted network also go together, each one judged by its own top.
+- `NotJudged`: a trail has no outline yet, or it has no lift and can hang on such a trail. That is not "no lift".
 - `SkiResortAttractivenessSystem.TwoAreas.cs` runs it once, at the first recompute that knows the placed sign. `TrailSystem.MoveToSign` writes the new sign.
   The list of placed signs is memory only, so a load moves nothing.
 
