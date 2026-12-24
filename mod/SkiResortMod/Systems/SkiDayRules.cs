@@ -1055,6 +1055,11 @@ namespace SkiResortMod.Systems
         /// PriorNoCarLine. 16 failed trips without an arrival bring it to the floor.</summary>
         public static double LineConfidence(in ClassTrack t) => ConfidenceOf(PriorNoCarLine, t.LineArrived, t.LineFailed);
 
+        /// <summary>The trust the pass sale rates a home with, by the way it travels to its nearest lodge. <paramref name="line"/>: that lodge has a
+        /// line stop near it, so a home without a car reads <paramref name="byLine"/>, the trust of those trips (LineConfidence).</summary>
+        public static double SaleConfidence(TravelClass c, bool line, double walk, double car, double noCar, double byLine)
+            => c == TravelClass.Walk ? walk : c == TravelClass.Car ? car : line ? byLine : noCar;
+
         /// <summary>The same for about the last 40 outcomes: the hub's car row (UpdateCannotReach).</summary>
         public static double RecentConfidence(TravelClass c, in ClassTrack t) => ConfidenceOf(PriorOf(c), t.Arrived, t.Failed);
 
