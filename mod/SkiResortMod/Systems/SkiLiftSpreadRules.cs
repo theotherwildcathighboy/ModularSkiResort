@@ -204,6 +204,11 @@ namespace SkiResortMod.Systems
             return feed;
         }
 
+        /// <summary>A standing lodge that guests arrive at, seen by a skier yet or not: at a road, not a merged building (it holds skiers, it
+        /// takes no arrivals), not destroyed, and open or closed by the resort for a while. One the player switched off feeds no lift.</summary>
+        public static bool TakesArrivals(bool hasRoad, bool merged, bool destroyed, bool open, bool closedByResort) =>
+            hasRoad && !merged && !destroyed && (open || closedByResort);
+
         /// <summary>The lifts a lodge would feed with every lift open: for each lodge spot the nearest base within the walk and the bases
         /// FeedsEntry adds. With what the lodges fed so far (<paramref name="fedSoFar"/>) it is the lodge side of the layout's Feed: a base
         /// lift the snow closed feeds nobody today, but its place is right.</summary>
@@ -234,13 +239,13 @@ namespace SkiResortMod.Systems
         /// l): seeds stay marked, so l counts only when the spread reached it.</summary>
         public static bool WayInFromOthers(int l, bool[] fromOthers) => fromOthers != null && l >= 0 && l < fromOthers.Length && fromOthers[l];
 
-        /// <summary>Why no lodge feeds a lift, for the "Skiers [lifts]" line: no lodge seen yet (<paramref name="nearestM"/> null), the
+        /// <summary>Why no lodge feeds a lift, for the "Skiers [lifts]" line: no lodge stands (<paramref name="nearestM"/> null), the
         /// nearest lodge beyond the walk, or a nearer lift takes its skiers. Without <paramref name="distance"/> it is the line's compare
         /// key: a nearest-lodge distance that wobbles does not rewrite the line.</summary>
         public static string LodgeText(float? nearestM, bool distance)
         {
             if (nearestM == null)
-                return "no skier reached a lodge yet this load";
+                return "no lodge stands at a road";
             float best = nearestM.Value;
             string d = distance ? best.ToString("F0", CultureInfo.InvariantCulture) : "~";
             return best > SkiLiftDayRules.LiftReachM

@@ -704,7 +704,7 @@ namespace SkiResortMod.Systems
                 UpdateGraph();
                 long tFeed = System.Diagnostics.Stopwatch.GetTimestamp();
                 m_SpineSplit.GraphMs = SkiFrameCost.TicksMs(tFeed - tGraph);
-                MaybeLogLiftFeed();   // "Skiers [lifts]" when the graph or the lodges seen changed
+                MaybeLogLiftFeed();   // "Skiers [lifts]" when the graph or the lodges changed
                 m_SpineSplit.FeedMs = SkiFrameCost.Ms(tFeed);
                 m_Sections.Lap(SecSpines);
                 AdvanceRoute();   // a boot walk route build under way takes its next step (SkiCarrierSystem.BootWalk.cs)
