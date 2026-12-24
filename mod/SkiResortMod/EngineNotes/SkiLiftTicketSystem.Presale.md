@@ -64,6 +64,7 @@ not have is left out, so a tram without trails has the room of its lodges and ca
 - **Trim.** SaleCollectJob drops the buyers beyond the limit in the order of the household index. They pay nothing and get NO standing,
   so they pay day tickets and are asked again next hour. They buy when the limit rises.
 - **Passes above the limit** (sold by an older version, or before a lodge was removed) stay good to the end of the season.
+- After a load, an area whose sale months are over has no count of its passes, so it reads as not sold out (accepted).
 - An area without a lodge that takes arrivals has no room to read and no limit (it sells nothing in the pool either).
 
 ## Ordering

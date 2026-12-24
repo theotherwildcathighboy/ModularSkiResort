@@ -10,7 +10,7 @@
 // - LS-1 weights: LineFactor (1 empty, 0.5 at a wait as long as the ride, the floor), LiftFactor's products, OptionWeight (a chain the band
 //        does not fit weighs 0), EntryWeight (1 next door, 0.5 at 150 m, 0 past it), Pick (proportional, deterministic, -1 with no weight).
 // - LS-2 the graph: NearBases (the LiftBase exit's lift first, then the base area), LeadLift, Reachable unchanged by default.
-// - LS-3 feed: A by a lodge, B and C by skiing, D only from unfed lifts, E no way in. LS-3Q: a lodge no guest came to yet. LS-3O: a lift out of service. LS-3S: a lift fed only through a branch (a Split).
+// - LS-3 feed: A by a lodge, B and C by skiing, D only from unfed lifts, E no way in. LS-3Q: a lodge no guest came to yet. LS-3O: a lift out of service. LS-3R: a lift with riders. LS-3S: a lift fed only through a branch (a Split).
 // - LS-4 a day on main (lodge -> nearest lift, lap the nearest base): every ride on A.
 // - LS-5 a day with the hill rules (r62 at the tops and the run ends): riders reach B and C, D and E stay empty, skiers ride more than one
 //        lift and move between lifts; greens keep to green runs and never reach C (no green way there).
@@ -200,6 +200,29 @@ namespace LiftBatch
             Ls3Layout();
             Ls3Quiet();
             Ls3OutOfService();
+            Ls3Ridden();
+        }
+
+        /// <summary>LS-3R: a lift with a rider today never reads as unreached; the riders of the day before count until the first lift hour is
+        /// over.</summary>
+        private static void Ls3Ridden()
+        {
+            const string W = "spread/LS-3R";
+            const double Noon = 12.0, Midnight = 0.0, End = SkiLiftSpreadRules.RiddenUntilHour;
+            foreach (LiftFeed no in new[] { LiftFeed.NoWayIn, LiftFeed.OnlyFromUnfed })
+            {
+                s_Check(SkiLiftSpreadRules.FeedShown(no, true, false, Noon) == LiftFeed.Unknown, W, $"{no}: a rider today");
+                s_Check(SkiLiftSpreadRules.FeedShown(no, false, false, Noon) == no && SkiLiftSpreadRules.FeedShown(no, false, false, Midnight) == no, W, $"{no}: no rider, it reports");
+                s_Check(SkiLiftSpreadRules.FeedShown(no, false, true, Midnight) == LiftFeed.Unknown &&
+                        SkiLiftSpreadRules.FeedShown(no, false, true, SkiDayRules.LiftsOpenHour) == LiftFeed.Unknown, W, $"{no}: after midnight the day before counts");
+                s_Check(SkiLiftSpreadRules.FeedShown(no, false, true, End) == no && SkiLiftSpreadRules.FeedShown(no, true, true, End) == LiftFeed.Unknown, W,
+                        $"{no}: from the end of the first lift hour only today counts");
+            }
+            foreach (LiftFeed f in new[] { LiftFeed.Unknown, LiftFeed.Lodge, LiftFeed.Skiing })
+                s_Check(SkiLiftSpreadRules.FeedShown(f, true, true, Noon) == f && SkiLiftSpreadRules.FeedShown(f, false, false, Noon) == f, W, $"{f}: as it is");
+            string src = System.IO.File.ReadAllText(CatalogTests.RepoFile("mod/SkiResortMod/Systems/SkiCarrierSystem.Spread.cs"));
+            s_Check(src.Contains("FeedShown(f, m_LiftDay.ContainsKey(baseStation), m_RiddenYesterday.Contains(baseStation), hour)") &&
+                    src.Contains("day == m_SpreadDay + 1u"), W, "FeedOf asks it with the day's rides and the day before's");
         }
 
         /// <summary>LS-3Q: a standing lodge feeds its lift before the first guest. D is the lift of a second ski area with its lodge 100 m away, C a

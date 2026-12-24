@@ -204,6 +204,19 @@ namespace SkiResortMod.Systems
             return feed;
         }
 
+        /// <summary>The riders of the day before count until this hour: the first hour of the lifts, when the first riders of the day are still
+        /// in the line or on the way up (a ride counts at the top).</summary>
+        public const double RiddenUntilHour = SkiDayRules.LiftsOpenHour + 1.0;
+
+        /// <summary>What the hub hears of a lift's layout feed. A lift that had a rider today never reads as unreached, whatever way the rider
+        /// came (the nearest lift closed by snow, a lodge that is gone): Unknown then. After midnight the riders of the day before count until
+        /// RiddenUntilHour, so the row does not come at night.</summary>
+        public static LiftFeed FeedShown(LiftFeed layout, bool riddenToday, bool riddenYesterday, double hour)
+        {
+            bool ridden = riddenToday || (riddenYesterday && hour < RiddenUntilHour);
+            return ridden && (layout == LiftFeed.NoWayIn || layout == LiftFeed.OnlyFromUnfed) ? LiftFeed.Unknown : layout;
+        }
+
         /// <summary>A standing lodge that guests arrive at, seen by a skier yet or not: at a road, not a merged building (it holds skiers, it
         /// takes no arrivals), not destroyed, near the slopes as for a ski day (SkiDayRules.IsSlopeside), and open or closed by the resort for
         /// a while. One the player switched off feeds no lift.</summary>

@@ -48,6 +48,7 @@ namespace SkiResortMod.Systems
 
         private readonly Dictionary<Entity, SkierDay> m_SkierDay = new Dictionary<Entity, SkierDay>();
         private readonly Dictionary<Entity, LiftDay> m_LiftDay = new Dictionary<Entity, LiftDay>();
+        private readonly HashSet<Entity> m_RiddenYesterday = new HashSet<Entity>();   // the lifts with a ride on the day before m_SpreadDay
         private readonly Dictionary<Entity, LiftNow> m_LiftNow = new Dictionary<Entity, LiftNow>();   // per frame: base -> its numbers
         private int m_LiftNowFrame = -1;
         private uint m_SpreadDay = uint.MaxValue, m_SpreadHour = uint.MaxValue;
@@ -82,6 +83,7 @@ namespace SkiResortMod.Systems
         {
             m_SkierDay.Clear();
             m_LiftDay.Clear();
+            m_RiddenYesterday.Clear();
             m_LiftNow.Clear();
             m_LiftNowFrame = -1;
             m_SpreadDay = m_SpreadHour = uint.MaxValue;
@@ -107,12 +109,15 @@ namespace SkiResortMod.Systems
         /// <summary>Whether the layout brings the lift at this base station riders, for the hub's lift row (LiftRiderCount.feed, LIFT_FEED): read
         /// with every run open (LayoutFeed), so a snow closure is never a "no skiers reach it", and
         /// with the lodges as they stand, so neither is a lodge no guest has come to yet. Unknown with no graph, the skiers off, no lodge in
-        /// the city, or before the lodges are known after a load.</summary>
+        /// the city, before the lodges are known after a load, or while guests ride a lift the layout leaves out (FeedShown).</summary>
         public byte FeedOf(Entity baseStation)
         {
             if (!m_Armed || m_Disabled || !m_StandingRead || m_StandingLodges.Count == 0 || baseStation == Entity.Null)
                 return (byte)LiftFeed.Unknown;
-            return m_FeedByBase.TryGetValue(baseStation, out LiftFeed f) ? (byte)f : (byte)LiftFeed.Unknown;
+            if (!m_FeedByBase.TryGetValue(baseStation, out LiftFeed f))
+                return (byte)LiftFeed.Unknown;
+            double hour = m_SpreadTime != null ? SkiDayRules.HourOf(m_SpreadTime.normalizedTime) : 0.0;
+            return (byte)SkiLiftSpreadRules.FeedShown(f, m_LiftDay.ContainsKey(baseStation), m_RiddenYesterday.Contains(baseStation), hour);
         }
 
         // ================================================================ the memory
@@ -146,6 +151,10 @@ namespace SkiResortMod.Systems
                 return;
             if (m_SpreadDay != uint.MaxValue && m_DayRides > 0)
                 Mod.Log.Info($"Skiers [spread] day ended: {SpreadText(m_SpreadDay)}");
+            m_RiddenYesterday.Clear();
+            if (m_SpreadDay != uint.MaxValue && day == m_SpreadDay + 1u)
+                foreach (Entity b in m_LiftDay.Keys)
+                    m_RiddenYesterday.Add(b);
             m_SpreadDay = day;
             m_SkierDay.Clear();
             m_LiftDay.Clear();
@@ -472,7 +481,7 @@ namespace SkiResortMod.Systems
             {
                 string name = LiftNameOf(m_GraphLiftBase[l]);
                 named &= name[0] == '\'';
-                bool reached = l < layout.Length && (layout[l] == LiftFeed.Lodge || layout[l] == LiftFeed.Skiing);   // as the hub says it
+                bool reached = l < layout.Length && (layout[l] == LiftFeed.Lodge || layout[l] == LiftFeed.Skiing);   // by the layout, as the hub reads it
                 if (reached && feed[l] == LiftFeed.Lodge)
                     lodge.Add(name);
                 else if (reached && feed[l] == LiftFeed.Skiing)
