@@ -41,6 +41,19 @@ node tools\testbridge\br.mjs js "__net('Medium Road', [[0,0],[120,0],[120,90]])"
 - A job that takes more than a few seconds: `--timeout` (60 s by default). Points farther apart than one view: split them.
 - `br.mjs prefabs match=Depot` finds the exact names. What the game allows is `canApply` of `hover`.
 
+## Where to build, and what is in the way
+
+```powershell
+node tools\testbridge\br.mjs sites near=1200,-340,800 prefab=TramDepot01 --pick text
+node tools\testbridge\br.mjs net "points=[[0,0,-20],[600,0,-32]]" "prefab=Double Subway Track" --pick text
+node tools\testbridge\br.mjs doze at=1200,-340 dry=true --pick text
+```
+
+- `sites` gives `x`, `z` and `yaw` for `__place`: the lot stands beside the road with its front to it. A spot with something in the way names it, so
+  `doze id=...` can clear it.
+- `net` reads before you draw: each tunnel, street and pipe on the way with its height above or below the planned line. `bodyFromLineM` is the room it takes.
+- `doze` works without the window in front and below the ground. `__doze(x, z)` in `build-helpers.js` is the player's way: the tool, a click, the question.
+
 ## A transit line
 
 ```powershell
@@ -64,12 +77,12 @@ node tools\testbridge\br.mjs line action=delete line="Bus 3" stops=true
 
 ## A subway
 
-- `SubwayStation01`: 24 x 16 m by a road, platform 200 m long, 20 m deep, along the building's own x axis. A building in the way has to go first (`__doze`).
+- `SubwayStation01`: 24 x 16 m by a road, platform 200 m long, 20 m deep, along the building's own x axis. A building in the way has to go first (`doze`).
 - `SubwayYard01`: 352 x 160 m, road along the middle of its front. Its tracks are four separate groups. Seen from the front, the ends lie 30 m behind the
   middle and closer. The trains stand on the three groups in front; the double track at the back holds none. Connect a group with trains.
 - Track: `__net('Double Subway Track', [[x,z,-20],[x,z,-32.5]])`. The third value is the depth below the ground at that point, 50 m at most; the slope limit is 20 %.
   First `engine.trigger('tool.setElevationStep', 2.5)`. Curves: `'SimpleCurve'` with start, corner, end; the corner has to keep to the slope limit too.
-- "Overlapping items" below the ground is a tunnel: `dump` the edges and look at their height. Leave more than 10 m between a subway and a road tunnel.
+- "Overlapping items" below the ground is a tunnel: `net` names it with its height. Leave more than 10 m between a subway and a road tunnel.
 - `heights` reads the city that is loaded now. Check with `now` which one that is.
 
 ## Building a city from scratch
