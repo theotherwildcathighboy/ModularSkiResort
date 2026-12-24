@@ -1341,7 +1341,7 @@ function run(srcDir) {
     // buildings 1240 -> 1320: what missed grooming costs in guests, with the rule in its tooltip (76 over).
     // money 5300 -> 5620: the lesson price of a ski area (its line, four tooltip lines and the button; 304 over), plus a small margin.
     // money 5620 -> 5800: what sets the pass limit (three lines, one shows), the two ways to charge more on their own lines (159 over).
-    // overview 19600 -> 19720: the row "Guests not arriving in time" with its tip, and the World-class mark (86 over), plus a small margin.
+    // overview 19600 -> 19720: the row "Guests not arriving in time" with its tip, and the Top resort mark (86 over), plus a small margin.
     const HUB_TEXT_BUDGET = { overview: 19720, trails: 10560, lifts: 2820, guests: 5650, buildings: 1320, money: 5800, history: 2250, build: 3480, tools: 13400 };
     const VIEW_FILES = {
       overview: ["OverviewView", "StatusBlock", "ViewTiles", "SyncCard", "MergeCard", "MergedFold", "SnowReport", "TodayCard", "HubHeader", "StartCard", "BusCard"],
@@ -4192,7 +4192,7 @@ function run(srcDir) {
       [157, 50, 0, 350, 9.6, -1, NaN, null].map((v) => sh(R.scoreTickRow(v))),
       ["_10 t10 _40 t50 _70 t120 _37 v157 _83 t240 _60", "_10 t10 _40 v50 _70 t120 _120 t240 _60", "v0 _10 t10 _40 t50 _70 t120 _120 t240 _60", "_10 t10 _40 t50 _70 t120 _120 t240 _60 v300",
         "_10 v10 _40 t50 _70 t120 _120 t240 _60", "_10 t10 _40 t50 _70 t120 _120 t240 _60", "_10 t10 _40 t50 _70 t120 _120 t240 _60", "_10 t10 _40 t50 _70 t120 _120 t240 _60"]);
-    eq("T126.7 scoreLabelCells: Park [0, 20], Attraction [30, 70], Landmark [85, 155], World-class [180, 300] of 300 (each centered on its tick)",
+    eq("T126.7 scoreLabelCells: Park [0, 20], Attraction [30, 70], Landmark [85, 155], Top resort [180, 300] of 300 (each centered on its tick)",
       [sh(R.scoreLabelCells()), sh(R.scoreLabelCells([100], 200)), sh(R.scoreLabelCells([0, 200], 200)), R.SCORE_TICKS, R.SCORE_MAX],
       ["L0:20 _10 L1:40 _15 L2:70 _25 L3:120", "L0:200", "L0:0 _200 L1:0", [10, 50, 120, 240], 300]);
     eq("T126.8 multiplierPct: 1.15 -> 115, 1.625 -> 163, 1 -> 100; unknown -> -1", [1.15, 1.625, 1, 0, -1, NaN].map(R.multiplierPct), [115, 163, 100, 0, -1, -1]);

@@ -53,7 +53,9 @@ namespace SkiResortMod.Systems
         public const double ConfidenceMin = 0.1;
         public const double PriorWeight = 4.0;
         public const double PriorWalk = 1.0, PriorCar = 1.0, PriorNoCar = 0.1;   // no car starts at 1 in 10
-        public const double TrackKeep = 0.975;                       // = 1 − 1/40
+        public const double TrackKeep = 0.975;                       // = 1 − 1/40, the hub's car row and its causes
+        // The confidence remembers about two days: a new day starts with the older ones as many guests as ended yesterday, within these limits (EndTripDay).
+        public const double ConfidenceGuestsMin = 40.0, ConfidenceGuestsMax = 400.0;
         public const int CannotReachMinResolved = 20;
         public const double CannotReachBelow = 0.5, CannotReachClearAt = 0.6;    // plus hysteresis
         public const double ResidentCap = 0.20, TouristCap = 0.30;
@@ -158,7 +160,9 @@ namespace SkiResortMod.Systems
 
         public struct ClassTrack                        // per area x class, in memory
         {
-            public double Arrived, Failed; public int Resolved; public double SpeedKmPerHour;
+            public double Arrived, Failed; public int Resolved; public double SpeedKmPerHour;   // Arrived, Failed: about the last 40 (TrackKeep)
+            /// <summary>The outcomes that Confidence reads: all of today, and the older days as EndTripDay left them. Memory only.</summary>
+            public double DaysArrived, DaysFailed; public int EndedToday;
             public bool CannotReachShown;
             /// <summary>The trip time the fit check reads (TripHours), worked out by FitTrip from every outcome: the hours that do not grow
             /// with the distance, and the speed of the rest.</summary>
@@ -945,21 +949,30 @@ namespace SkiResortMod.Systems
         public static ClassTrack NewTrack(TravelClass c) => new ClassTrack { SpeedKmPerHour = StartSpeedOf(c), RideKmPerHour = StartSpeedOf(c) };
 
         /// <summary>clamp((A + 4 × prior) / (A + F + 4), 0.1, 1), A and F floored at 0 (NaN gives 0). A NaN ratio reads the floor. Start:
-        /// Walk / Car 1, NoCarFar 0.1.</summary>
-        public static double Confidence(TravelClass c, in ClassTrack t)
+        /// Walk / Car 1, NoCarFar 0.1. It reads today and the older days (EndTripDay). The order within a day does not count: all trips that
+        /// run out of time end together, at closing.</summary>
+        public static double Confidence(TravelClass c, in ClassTrack t) => ConfidenceOf(c, t.DaysArrived, t.DaysFailed);
+
+        /// <summary>The same for about the last 40 outcomes: the hub's car row (UpdateCannotReach).</summary>
+        public static double RecentConfidence(TravelClass c, in ClassTrack t) => ConfidenceOf(c, t.Arrived, t.Failed);
+
+        private static double ConfidenceOf(TravelClass c, double arrived, double failed)
         {
-            double a = t.Arrived > 0.0 ? t.Arrived : 0.0;
-            double f = t.Failed > 0.0 ? t.Failed : 0.0;
+            double a = arrived > 0.0 ? arrived : 0.0;
+            double f = failed > 0.0 ? failed : 0.0;
             double conf = (a + PriorWeight * PriorOf(c)) / (a + f + PriorWeight);
             return conf > 1.0 ? 1.0 : (conf >= ConfidenceMin ? conf : ConfidenceMin);
         }
 
-        /// <summary>Both counts decay by 0.975 (a window of about 40 outcomes). The outcome adds 1 to its side. Resolved counts outcomes
-        /// (saturating). A failure is a claim whose Leisure lost the lodge without arriving, or whose deadline passed.</summary>
+        /// <summary>The outcome adds 1 to its side. The recent counts decay by 0.975 (about 40 outcomes), the days' counts only at the end of a day
+        /// (EndTripDay). Resolved counts outcomes (saturating). A failure is a claim whose Leisure lost the lodge without arriving, or whose deadline passed.</summary>
         public static void RecordOutcome(ref ClassTrack t, bool arrived)
         {
             t.Arrived = t.Arrived * TrackKeep + (arrived ? 1.0 : 0.0);
             t.Failed = t.Failed * TrackKeep + (arrived ? 0.0 : 1.0);
+            t.DaysArrived += arrived ? 1.0 : 0.0;
+            t.DaysFailed += arrived ? 0.0 : 1.0;
+            t.EndedToday++;
             t.CauseNoRoute *= TrackKeep;
             t.CauseStuck *= TrackKeep;
             t.CauseNeverLeft *= TrackKeep;
@@ -1112,7 +1125,8 @@ namespace SkiResortMod.Systems
         /// <summary>The end of a learning day (LearnDayKey): today's trips join the older days'. A day that refused guests of this class for time
         /// (<paramref name="refusedForTime"/>) and taught by few guests loses trust in the older days, most of all when nobody was on the road:
         /// the trip time goes back toward the start values and the nearest try again. What their trips show then counts at once. A day that
-        /// refused nobody (closed, summer) keeps everything. Returns whether the day refused guests and nobody taught (for the log).</summary>
+        /// refused nobody (closed, summer) keeps everything. The outcomes of all days so far go on as many guests as ended today, 40 to 400, with the same
+        /// share of arrivals, so a hill of any size remembers about two days or 40 guests (Confidence). Returns whether the day refused guests and nobody taught (for the log).</summary>
         public static bool EndTripDay(ref ClassTrack t, TravelClass c, bool refusedForTime, in TripKnobs k)
         {
             double taught = t.TripsToday.Guests;
@@ -1124,6 +1138,14 @@ namespace SkiResortMod.Systems
             t.TripsBefore = Sum(default, all, keep);
             t.TripsToday = default;
             FitTrip(ref t, c, default, k);
+            double ended = t.DaysArrived + t.DaysFailed;
+            double most = math.clamp(t.EndedToday, ConfidenceGuestsMin, ConfidenceGuestsMax);
+            if (t.EndedToday > 0 && ended > most)
+            {
+                t.DaysArrived *= most / ended;
+                t.DaysFailed *= most / ended;
+            }
+            t.EndedToday = 0;
             return few && taught == 0.0;
         }
 
@@ -1180,7 +1202,7 @@ namespace SkiResortMod.Systems
                 car.CannotReachShown = false;
                 return false;
             }
-            double conf = Confidence(TravelClass.Car, car);
+            double conf = RecentConfidence(TravelClass.Car, car);
             if (conf < CannotReachBelow)
                 car.CannotReachShown = true;
             else if (conf >= CannotReachClearAt)

@@ -1271,7 +1271,7 @@ namespace SkiResortMod.Systems
                 Invariant($"P at price {price} = {SkiDayRules.PriceFactor(price):F2} where a day is worth x1 (attraction 100 or less; x2 at 200, x3 at 300), tolerance ") + TierText(tolerance: true) +
                 Invariant($"; powder pull {k.PowderPct}%, capacity boost {SkiDayRules.PowderCapacityBoost}; skiers a day ") + TierText(tolerance: false) +
                 Invariant($"; slope-side <= {SkiDayRules.SlopesideMaxM} m; confidence prior weight {SkiDayRules.PriorWeight}, min {SkiDayRules.ConfidenceMin}, ") +
-                Invariant($"keep {SkiDayRules.TrackKeep}; cannot reach after {SkiDayRules.CannotReachMinResolved} below {SkiDayRules.CannotReachBelow}, clears at ") +
+                Invariant($"a new day starts with {SkiDayRules.ConfidenceGuestsMin} to {SkiDayRules.ConfidenceGuestsMax} older guests; cannot reach (keep {SkiDayRules.TrackKeep}) after {SkiDayRules.CannotReachMinResolved} below {SkiDayRules.CannotReachBelow}, clears at ") +
                 Invariant($"{SkiDayRules.CannotReachClearAt}; learned speeds from {tk.FloorWalk} / {tk.FloorCar} / {tk.FloorNoCar} ") +
                 Invariant($"to {SkiDayRules.MaxSpeedWalk} / {SkiDayRules.MaxSpeedCar} / {SkiDayRules.MaxSpeedNoCar}, today's guests replace the older by 3 / (3 + n)") +
                 Invariant($"; claims cap {Tuning.ClaimsCap}, follow cap {Tuning.FollowCap}, near scan every {Tuning.NearScanPasses} passes within ") +
@@ -4643,7 +4643,7 @@ namespace SkiResortMod.Systems
             SkiDayRules.ClassTrack car = mem.Tracks[(int)SkiDayRules.TravelClass.Car];
             double total = car.Arrived + car.Failed;
             double pct = total > 0.0 ? 100.0 * car.Arrived / total : 0.0;
-            double conf = SkiDayRules.Confidence(SkiDayRules.TravelClass.Car, car);
+            double conf = SkiDayRules.RecentConfidence(SkiDayRules.TravelClass.Car, car);
             int window = (int)Math.Round(1.0 / (1.0 - SkiDayRules.TrackKeep));
             m_ReachLog.Offer(
                   Invariant($"ski area {SkiLog.Ent(sign)}") + NameSuffix(sign) +

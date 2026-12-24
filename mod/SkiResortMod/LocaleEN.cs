@@ -1734,7 +1734,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.SCORE_TICK[Park]", "Park" },
                 { "SkiResort.Hub.SCORE_TICK[Attraction]", "Attraction" },
                 { "SkiResort.Hub.SCORE_TICK[Landmark]", "Landmark" },
-                { "SkiResort.Hub.SCORE_TICK[WorldClass]", "World-class" },
+                { "SkiResort.Hub.SCORE_TICK[TopResort]", "Top resort" },
                 { "SkiResort.Hub.RECEIPT[LodgeBase]", "Lodge base" },
                 { "SkiResort.Hub.RECEIPT[LodgeBaseHalf]", "Lodge base in summer" },
                 // the off-season lodge base (SkiResortScore.OffSeasonLodgeShare), named by its season

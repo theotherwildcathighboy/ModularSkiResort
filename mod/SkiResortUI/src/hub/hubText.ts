@@ -233,7 +233,7 @@ export const HUB_LOC = {
   scoreTickPark: ["SkiResort.Hub.SCORE_TICK[Park]", "Park"],
   scoreTickAttraction: ["SkiResort.Hub.SCORE_TICK[Attraction]", "Attraction"],
   scoreTickLandmark: ["SkiResort.Hub.SCORE_TICK[Landmark]", "Landmark"],
-  scoreTickWorldClass: ["SkiResort.Hub.SCORE_TICK[WorldClass]", "World-class"],
+  scoreTickTopResort: ["SkiResort.Hub.SCORE_TICK[TopResort]", "Top resort"],
   receiptLodgeBase: ["SkiResort.Hub.RECEIPT[LodgeBase]", "Lodge base"],
   receiptLodgeBaseHalf: ["SkiResort.Hub.RECEIPT[LodgeBaseHalf]", "Lodge base in summer"],
   /* the off-season lodge base (a quarter of the winter value), named by its season */

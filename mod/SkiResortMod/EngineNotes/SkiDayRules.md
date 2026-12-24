@@ -102,7 +102,10 @@ The hub row "Ski-day cars not arriving" (`UpdateCannotReach`) now names a cause.
   4. OutOfTime: moved off, no path marker, and the deadline passed (outcome Expired).
   5. None: gone or retargeted after moving off with no marker (the guest changed plans). No cause is claimed.
 - `RecordCause` adds 1 to the cause. `RecordOutcome` fades the four counters with `Arrived` and `Failed` (x 0.975 per outcome). So the
-  causes use the same window as the trigger.
+  causes use the same window as the trigger (`RecentConfidence`).
+- `Confidence`, the factor on every chance, has its own counters `DaysArrived` and `DaysFailed`. They do not fade within a day. At 05:00 `EndTripDay`
+  scales them down to as many guests as ended that day, 40 to 400. So a large hill remembers about two days. A hill with 8 guests a day remembers
+  about 40 guests. A fade per outcome let the last trips of a day decide, and those are the ones that ran out of time.
 - `DominantCause`: the largest counter wins. It must be at least 5 and at least half of the faded `Failed`. Else None, and the hub shows
   the plain tip.
 - The counters are on `ClassTrack`, in memory only. Nothing is saved. A load starts them at 0, as it does the trigger.

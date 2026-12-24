@@ -65,6 +65,7 @@ namespace ResortBatch
             MeasureCore();
             Learning();
             DrawRules();
+            ConfidenceDays();
             DrawStart();
             DrawDays();
             TripSystems();
@@ -223,6 +224,7 @@ namespace ResortBatch
             Check(Rules.ConfidenceMin == 0.1 && Rules.PriorWeight == 4.0 && Rules.PriorWalk == 1.0 && Rules.PriorCar == 1.0 && Rules.PriorNoCar == 0.1, w,
                   "ConfidenceMin 0.1, PriorWeight 4, priors 1 / 1 / 0.1");
             Check(Rules.TrackKeep == 0.975 && Near(Rules.TrackKeep, 1.0 - 1.0 / 40.0, 1e-15), w, "TrackKeep 0.975 (= 1 − 1/40)");
+            Check(Rules.ConfidenceGuestsMin == 40.0 && Rules.ConfidenceGuestsMax == 400.0, w, "the confidence starts a day with 40 to 400 older guests");
             Check(Rules.CannotReachMinResolved == 20 && Rules.CannotReachBelow == 0.5 && Rules.CannotReachClearAt == 0.6, w, "cannot-reach 20 / 0.5 / 0.6");
             Check(Rules.ResidentCap == 0.20 && Rules.TouristCap == 0.30 && Rules.TouristPowderShare == 0.25, w, "caps 0.2 / 0.3, tourist powder share 0.25");
             Check(Rules.PriceFullAt == 240 && Rules.PriceSpan == 200 && Rules.PriceMax == 500, w, "price 240 / 200 / 500");
@@ -776,11 +778,11 @@ namespace ResortBatch
                 Rules.RecordOutcome(ref car, false);
             Check(car.Arrived == 0 && Near(car.Failed, 15.274351, 1e-6) && Near(car.Failed, (1 - Math.Pow(0.975, 19)) / 0.025, 1e-9) && car.Resolved == 19, w,
                   $"19 failures: F {R(car.Failed)}, expected (1 − 0.975^19)/0.025 = 15.274351");
-            Check(Near(Rules.Confidence(TC.Car, car), 0.207529679, 1e-9), w, $"19 failures: confidence {R(Rules.Confidence(TC.Car, car))}, expected 0.207529679");
+            Check(Near(Rules.RecentConfidence(TC.Car, car), 0.207529679, 1e-9), w, $"19 failures: confidence {R(Rules.RecentConfidence(TC.Car, car))}, expected 0.207529679");
             Check(!Rules.UpdateCannotReach(ref car), w, "19 failures: not shown (Resolved 19 < 20)");
             Rules.RecordOutcome(ref car, false);
             Check(car.Arrived == 0 && Near(car.Failed, 15.892492791, 1e-9) && car.Resolved == 20, w, $"20 failures: F {R(car.Failed)}, expected 15.892492791");
-            Check(Near(Rules.Confidence(TC.Car, car), 0.201080882, 1e-9), w, $"20 failures: confidence {R(Rules.Confidence(TC.Car, car))}, expected 0.201080882");
+            Check(Near(Rules.RecentConfidence(TC.Car, car), 0.201080882, 1e-9), w, $"20 failures: confidence {R(Rules.RecentConfidence(TC.Car, car))}, expected 0.201080882");
             Check(Rules.UpdateCannotReach(ref car) && car.CannotReachShown, w, "20 failures: shown");
             // Then arrivals until cleared: still shown after 14 (conf < 0.6), cleared at 15 (0.604841618).
             int clearedAt = -1;
@@ -791,7 +793,7 @@ namespace ResortBatch
                 if (!Rules.UpdateCannotReach(ref car))
                 {
                     clearedAt = i;
-                    confAtClear = Rules.Confidence(TC.Car, car);
+                    confAtClear = Rules.RecentConfidence(TC.Car, car);
                 }
             }
             Check(clearedAt == 15 && Near(confAtClear, 0.604841618, 1e-9), w, $"cleared after {clearedAt} arrival(s) at {R(confAtClear)}, expected 15 at 0.604841618");
@@ -801,35 +803,36 @@ namespace ResortBatch
             for (int i = 0; i < 20; i++)
                 Rules.RecordOutcome(ref car, i % 3 == 0);
             Check(Near(car.Arrived, 5.497218871, 1e-9) && Near(car.Failed, 10.395273920, 1e-9), w, $"7 of 20: A {R(car.Arrived)} F {R(car.Failed)}, expected 5.497218871 / 10.395273920");
-            Check(Near(Rules.Confidence(TC.Car, car), 0.477427287, 1e-9) && Rules.UpdateCannotReach(ref car), w,
-                  $"7 of 20: confidence {R(Rules.Confidence(TC.Car, car))} (expected 0.477427287), shown");
+            Check(Near(Rules.RecentConfidence(TC.Car, car), 0.477427287, 1e-9) && Rules.UpdateCannotReach(ref car), w,
+                  $"7 of 20: confidence {R(Rules.RecentConfidence(TC.Car, car))} (expected 0.477427287), shown");
             // Car, 10 arrive then 10 fail.
             car = Rules.NewTrack(TC.Car);
             for (int i = 0; i < 20; i++)
                 Rules.RecordOutcome(ref car, i < 10);
             Check(Near(car.Arrived, 6.945677625, 1e-9) && Near(car.Failed, 8.946815166, 1e-9), w, $"10 then 10: A {R(car.Arrived)} F {R(car.Failed)}, expected 6.945677625 / 8.946815166");
-            Check(Near(Rules.Confidence(TC.Car, car), 0.550241628, 1e-9) && !Rules.UpdateCannotReach(ref car), w,
-                  $"10 then 10: confidence {R(Rules.Confidence(TC.Car, car))} (expected 0.550241628), not shown (between 0.5 and 0.6, unchanged)");
+            Check(Near(Rules.RecentConfidence(TC.Car, car), 0.550241628, 1e-9) && !Rules.UpdateCannotReach(ref car), w,
+                  $"10 then 10: confidence {R(Rules.RecentConfidence(TC.Car, car))} (expected 0.550241628), not shown (between 0.5 and 0.6, unchanged)");
             // Between the thresholds a shown row stays shown.
             car.CannotReachShown = true;
             Check(Rules.UpdateCannotReach(ref car), w, "confidence 0.55 keeps a shown row (hysteresis)");
 
             // NoCarFar arrivals and failures.
             far = Rules.NewTrack(TC.NoCarFar);
-            double[] farConf = { 0.28, 0.397489540, 0.480191318, 0.541546366, 0.588861446 };
+            double[] farConf = { 0.28, 0.4, 0.485714286, 0.55, 0.6 };
+            double[] farRecent = { 0.28, 0.397489540, 0.480191318, 0.541546366, 0.588861446 };
             for (int i = 0; i < farConf.Length; i++)
             {
                 Rules.RecordOutcome(ref far, true);
                 double c = Rules.Confidence(TC.NoCarFar, far);
-                Check(Near(c, farConf[i], 1e-9), w, $"NoCarFar after {i + 1} arrival(s): {R(c)}, expected {farConf[i]}");
+                Check(Near(c, farConf[i], 1e-9) && Near(Rules.RecentConfidence(TC.NoCarFar, far), farRecent[i], 1e-9), w, $"NoCarFar after {i + 1} arrival(s): {R(c)}, expected {farConf[i]}");
             }
             far = Rules.NewTrack(TC.NoCarFar);
             for (int i = 0; i < 5; i++)
                 Rules.RecordOutcome(ref far, false);
             Check(Rules.Confidence(TC.NoCarFar, far) == 0.1, w, "NoCarFar, 5 failures: 0.1 (floor)");
             // Guards: NaN counts read 0. Resolved saturates.
-            var odd = new Rules.ClassTrack { Arrived = double.NaN, Failed = double.NaN, Resolved = int.MaxValue };
-            Check(Rules.Confidence(TC.Car, odd) == 1.0, w, "NaN counts read 0");
+            var odd = new Rules.ClassTrack { Arrived = double.NaN, Failed = double.NaN, DaysArrived = double.NaN, DaysFailed = double.NaN, Resolved = int.MaxValue };
+            Check(Rules.Confidence(TC.Car, odd) == 1.0 && Rules.RecentConfidence(TC.Car, odd) == 1.0, w, "NaN counts read 0");
             Rules.RecordOutcome(ref odd, true);
             Check(odd.Resolved == int.MaxValue, w, "Resolved saturates at int.MaxValue");
 
@@ -1692,7 +1695,7 @@ namespace ResortBatch
             for (int i = 0; i < 13; i++)
                 Rules.RecordOutcome(ref car, false);
             Check(car.Resolved == 21, w + " U3", $"8 + 13 outcomes: Resolved {car.Resolved}, expected 21");
-            Check(Near(Rules.Confidence(TC.Car, car), 0.452648659, 1e-9), w + " U3", $"8 then 13: confidence {R(Rules.Confidence(TC.Car, car))}, expected 0.452648659");
+            Check(Near(Rules.RecentConfidence(TC.Car, car), 0.452648659, 1e-9), w + " U3", $"8 then 13: confidence {R(Rules.RecentConfidence(TC.Car, car))}, expected 0.452648659");
             Check(Rules.UpdateCannotReach(ref car), w + " U3", "8 then 13: the row is on (below 0.5 after 20)");
             car = Rules.NewTrack(TC.Car);
             for (int i = 0; i < 8; i++)
@@ -1701,8 +1704,8 @@ namespace ResortBatch
                 Rules.RecordOutcome(ref car, false);
             for (int i = 0; i < 4; i++)
                 Rules.RecordOutcome(ref car, true);
-            Check(Near(Rules.Confidence(TC.Car, car), 0.640618918, 1e-9), w + " U3",
-                  $"8, 9 failures, 4 on arrival: confidence {R(Rules.Confidence(TC.Car, car))}, expected 0.640618918");
+            Check(Near(Rules.RecentConfidence(TC.Car, car), 0.640618918, 1e-9), w + " U3",
+                  $"8, 9 failures, 4 on arrival: confidence {R(Rules.RecentConfidence(TC.Car, car))}, expected 0.640618918");
             Check(!Rules.UpdateCannotReach(ref car), w + " U3", "8, 9, 4: the row is off (from 0.6)");
         }
 
@@ -2235,6 +2238,42 @@ namespace ResortBatch
                   "both at the top: the higher attraction, then the distance; below the top the distance");
         }
 
+        /// <summary>The confidence remembers about two days of a large hill and about 40 guests of a small one (EndTripDay).</summary>
+        private static void ConfidenceDays()
+        {
+            const string w = "skiday confidence days";
+            Rules.TripKnobs k = Rules.DefaultTripKnobs();
+            Rules.ClassTrack Day(Rules.ClassTrack t, int arrived, int failed)
+            {
+                for (int i = 0; i < arrived + failed; i++)
+                    Rules.RecordOutcome(ref t, i < arrived);
+                Rules.EndTripDay(ref t, TC.Car, false, k);
+                return t;
+            }
+            bool Has(in Rules.ClassTrack t, double arrived, double failed) => Near(t.DaysArrived, arrived, 1e-9) && Near(t.DaysFailed, failed, 1e-9) && t.EndedToday == 0;
+            Check(Has(Day(Rules.NewTrack(TC.Car), 600, 400), 240, 160), w, "1,000 guests go on as 400, with the same 60 percent");
+            Check(Has(Day(Rules.NewTrack(TC.Car), 60, 40), 60, 40), w, "the first 100 guests stay 100");
+            Check(Has(Day(Day(Rules.NewTrack(TC.Car), 100, 0), 0, 100), 50, 50), w, "two days of 100 count the same the next morning");
+            Check(Has(Day(Day(Rules.NewTrack(TC.Car), 32, 8), 0, 0), 32, 8), w, "a day without guests changes nothing");
+            Rules.ClassTrack small = Rules.NewTrack(TC.Car);
+            for (int day = 0; day < 20; day++)
+                small = Day(small, 8, 0);
+            Check(Has(small, 40, 0), w, "a hill with 8 guests a day remembers 40");
+            int days = 0;
+            for (; days < 20 && Rules.Confidence(TC.Car, small) >= 0.5; days++)
+                small = Day(small, 0, 8);
+            Check(days == 5, w, $"... and notices a broken way after {days} days, expected 5");
+            // the same day in another order: at closing the failures come together
+            Rules.ClassTrack mixed = Rules.NewTrack(TC.Car), late = Rules.NewTrack(TC.Car);
+            for (int i = 0; i < 300; i++)
+            {
+                Rules.RecordOutcome(ref mixed, i % 3 != 0);
+                Rules.RecordOutcome(ref late, i < 200);
+            }
+            Check(Near(Rules.Confidence(TC.Car, mixed), Rules.Confidence(TC.Car, late), 1e-12) && Near(Rules.Confidence(TC.Car, late), 204.0 / 304.0, 1e-9) &&
+                  Rules.RecentConfidence(TC.Car, late) < 0.2, w, "the order of a day does not count for the chance; the car row looks at the last 40");
+        }
+
         /// <summary>The careful start after a load, and the morning's look at yesterday's trips (the hub row "Guests not arriving in time").</summary>
         private static void DrawStart()
         {
@@ -2250,8 +2289,7 @@ namespace ResortBatch
 
         /// <summary>Thirty days of a city whose buses take only so many guests an hour, with the learned trip time, the fit check and the confidence in
         /// the loop, as in the game: no extra draw, all of it, and all of it after the careful start. The first day, then days 9 to 30 of ten runs. The
-        /// swing (sent today against yesterday) is printed, not judged: it comes from the confidence, whose last 40 outcomes are the trips that ran out of
-        /// time together at closing.</summary>
+        /// swing = sent today against yesterday.</summary>
         private static void DrawDays()
         {
             const string w = "skiday draw days";
@@ -2267,10 +2305,12 @@ namespace ResortBatch
                 DrawDaysOf(Draw, true, seats, out int first, out int sent, out int arrived, out double swing);
                 string line = $"{name}: first day {first} sent (all of the draw {fullFirst}); later arrived/sent {arrived}/{sent}, without the draw {plainArrived}/{plainSent}, all of it {fullArrived}/{fullSent}; the guests sent move {R(swing)} of a day";
                 Check(first < 0.8 * fullFirst, w, line + "; a careful first day");
-                Check(arrived > 0.75 * fullArrived, w, line + "; and no fewer guests after it");
-                Check(sent >= plainSent && arrived > 0.9 * plainArrived, w, line + "; the draw loses no guests");
+                Check(arrived > 0.9 * fullArrived, w, line + "; and no fewer guests after it");
+                Check(sent >= plainSent && arrived > plainArrived, w, line + "; the draw loses no guests");
+                if (name != "bad days in turn")
+                    Check(swing < 0.25, w, line + "; the days are alike");
                 if (name == "good network")
-                    Check(arrived > 1.5 * plainArrived, w, line + "; a good network gets many more");
+                    Check(arrived > 2.5 * plainArrived, w, line + "; a good network gets many more");
             }
         }
 

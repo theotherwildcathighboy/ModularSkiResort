@@ -60,11 +60,11 @@ limit), the area's saved history and the tourists of the guest ledger. `ClaimJob
 area in step A. The residents on the way or at the hill come from `ResolveJob` of the same pass. Nothing is read per citizen for it.
 
 After a load only half of the extra draw counts (`SkiDayRules.DrawStartPart`), because the trip times are not learned yet. At 05:00 after the first day
-with guests the whole draw counts (`TripDay`). This is memory only. Two other rules act on bad trips. `Confidence` lowers every chance by the last
-arrivals. The fit check refuses a trip that would end too late.
+with guests the whole draw counts (`TripDay`). This is memory only. Two other rules act on bad trips. `Confidence` lowers every chance by the
+arrivals of about the last two days. The fit check refuses a trip that would end too late.
 
 The hub row "Guests not arriving in time" (problem 38) comes from the same place. `TripDay` counts the ski days that ended since 05:00: arrived, failed, out of
-time. The next morning `SkiDayRules.ManyTooLate` judges them. With fewer than 20 the counts run on to the next day. The last 40 outcomes of a track
+time. The next morning `SkiDayRules.ManyTooLate` judges them. With fewer than 20 the counts run on to the next day. The car row's last 40 outcomes
 would be the wrong source: the trips of a day run out of time together, at closing.
 
 The claims are memory only. So `FindBeforeLoadJob` runs once per load, on the first pass with a lodge. It lists the residents whose leisure trip

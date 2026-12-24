@@ -36,7 +36,7 @@ import styles from "./hub.module.scss";
 
 const DASH = "–";
 /** The score bar's tick words in SCORE_TICKS order */
-const SCORE_TICK_TEXT = [HUB_LOC.scoreTickPark, HUB_LOC.scoreTickAttraction, HUB_LOC.scoreTickLandmark, HUB_LOC.scoreTickWorldClass] as const;
+const SCORE_TICK_TEXT = [HUB_LOC.scoreTickPark, HUB_LOC.scoreTickAttraction, HUB_LOC.scoreTickLandmark, HUB_LOC.scoreTickTopResort] as const;
 
 
 const BAND_SEGMENT = ["segFlat", "segGreen", "segBlue", "segBlack", "segDoubleBlack"] as const;
