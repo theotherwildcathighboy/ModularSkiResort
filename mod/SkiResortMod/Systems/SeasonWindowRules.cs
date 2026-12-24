@@ -1,4 +1,4 @@
-// The dates of a ski area's season. Pure (System, SnowGunPlumeRules and SnowLineRules only).
+// The dates of a ski area's season. Pure (System, SnowGunPlumeRules, SnowLineRules and RunSnowRules only).
 // Automatic: SnowGunPlumeRules' open season around the climate's winter, longer by the neighboring months that are cold on the area's
 // mountain (ColdMonths). Own: the player's opening month to the end of the player's last month, on the Welcome Sign (SkiSeasonDates).
 // Months equal to the automatic ones are never own (SameMonths).
@@ -101,6 +101,18 @@ namespace SkiResortMod.Systems
             WinterStart = c.WinterStart, WinterEnd = c.WinterEnd, Own = true, Start = (float)(openMonth * Month),
             Span = (float)(((closeMonth - openMonth + Months) % Months + 1) * Month),
         };
+
+        /// <summary>The area's dates with the player's months <paramref name="openMonth"/> and <paramref name="closeMonth"/>, or none (-1).
+        /// The map's dates count while the player has none, while they are the map's own months, and while "Trails need snow to open" is off
+        /// (<paramref name="gating"/>): the months open and close nothing then, so they must not run the guns either.</summary>
+        public static SeasonWindow InForce(in SeasonWindow map, SeasonClimate c, bool gating, int openMonth, int closeMonth) =>
+            gating && ValidMonths(openMonth, closeMonth) && !SameMonths(map, openMonth, closeMonth) ? OwnMonths(c, openMonth, closeMonth) : map;
+
+        /// <summary>New months take effect when the player has not changed them for this long: one game hour.</summary>
+        public const uint EditFrames = (uint)RunSnowRules.FramesPerGameHour;
+
+        /// <summary>The last change of the months, at <paramref name="editFrame"/>, is old enough.</summary>
+        public static bool EditDone(uint editFrame, uint now) => unchecked(now - editFrame) >= EditFrames;
 
         public static bool ValidMonths(int openMonth, int closeMonth) => openMonth >= 0 && openMonth < Months && closeMonth >= 0 && closeMonth < Months;
 

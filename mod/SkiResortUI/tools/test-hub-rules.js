@@ -3249,7 +3249,7 @@ function run(srcDir) {
       const m = (open, close) => ({ open, close }), map = m(10, 4), none = m(-1, -1);
       eq("T-r330.3 the pickers' tooltips: the map's months are named only while the area has others; the last month ends a season of the player's own, not one of all year",
         [R.seasonTips(map, map), R.seasonTips(m(11, 4), map), R.seasonTips(m(5, 4), map), R.seasonTips(m(10, 9), m(10, 9)), R.seasonTips(none, none), R.seasonTips(m(10, 3), none)],
-        [{ last: "map", map: "" }, { last: "own", map: "months" }, { last: "year", map: "months" }, { last: "year", map: "" }, { last: "map", map: "" }, { last: "own", map: "none" }]);
+        [{ last: "map", map: "" }, { last: "own", map: "months" }, { last: "year", map: "months" }, { last: "year", map: "" }, { last: "map", map: "none" }, { last: "own", map: "none" }]);
       eq("T-r330.4 a click moves one month from the dates in force, over the New Year too, and back to them; a climate without a season gets November to April",
         [R.seasonStep(map, "open", 1), R.seasonStep(m(11, 4), "open", -1), R.seasonStep(m(11, 4), "open", 1), R.seasonStep(m(11, 0), "close", -1), R.seasonStep(none, "close", 1)],
         [m(11, 4), map, m(0, 4), m(11, 11), m(10, 3)]);
@@ -3264,6 +3264,12 @@ function run(srcDir) {
         [true, false, false, false, false, true]);
       eq("T-r330.7 with 'Trails need snow to open' off the months do nothing, so the line is not drawn",
         fs.readFileSync(path.join(srcDir, "hub", "RunsView.tsx"), "utf8").includes("{gating && seasonLive && <SeasonDates"), true);
+      // two clicks from November: December, January. C# answers December first, then January
+      eq("T-r330.8 the answer to an older click does not end the clicked months; the answer to the last one does, and so does a time without one",
+        [R.seasonAnswered(m(0, 4), m(11, 4)), R.seasonAnswered(m(0, 4), m(0, 3)), R.seasonAnswered(m(0, 4), m(0, 4)),
+          tsx.includes("seasonAnswered(s, { open: seasonOpen, close: seasonClose }) ? null : s)), [seasonOpen, seasonClose])"),
+          tsx.includes("useResetAfter(sent !== null, () => setSent(null), ANSWER_MS, [sent])"), (tsx.match(/setSent\(null\)/g) || []).length],
+        [false, false, true, true, true, 1]);
     }
     // r160 O1: the old save in a closed February read "Closed: off-season" for the school and "Lodges closed for the off-season"
     eq("T-life.4e closedWhy / schoolFlagOf / lodgesClosedKey: winter with no open trail is no off-season; the waiting conversion says so",

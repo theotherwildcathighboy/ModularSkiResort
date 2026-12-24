@@ -181,7 +181,7 @@ namespace SkiResortMod
             // snowmaking margin, the ambient and the cached 24-hour day mean. It logs the climate constants once per load.
             updateSystem.UpdateAt<SnowLineSystem>(SystemUpdatePhase.GameSimulation);
 
-            // The ski areas' season dates: pull-based like SnowLineSystem (Enabled = false, no per-tick work).
+            // The ski areas' season dates: the readers pull them. Its own update puts the player's new months in force.
             updateSystem.UpdateAt<SkiSeasonSystem>(SystemUpdatePhase.GameSimulation);
 
             // Snow report: pull-based like SnowLineSystem (Enabled = false, no per-tick work). The stats rebuild and the Welcome

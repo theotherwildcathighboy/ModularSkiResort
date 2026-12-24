@@ -2,7 +2,7 @@
  * src/hub/SeasonDates.tsx - the ski season of the shown area, one line above the trail list (RunsView): the opening month and the last
  * month, each between two arrows (trigger setAreaSeason; C# SkiSeasonSystem.Edit). They are the map's own months until the player moves one.
  * Every number is C#'s (ResortLive.seasonOpen / seasonClose, seasonMapOpen / seasonMapClose). Until C# answers a click the line shows the
- * clicked months, so two quick clicks move two months. The parent keys it by ski area.
+ * clicked months, so two quick clicks move two months. An answer to an older click does not end that. The parent keys it by ski area.
  */
 import { useEffect, useState } from "react";
 import { Button } from "cs2/ui";
@@ -11,12 +11,15 @@ import type { Entity } from "cs2/utils";
 import { hubTriggers } from "../bindings";
 import type { ResortLive } from "../bindings";
 import type { Translate } from "../l10n";
-import { seasonArg, seasonStep, seasonTips } from "./hubRules";
+import { seasonAnswered, seasonArg, seasonStep, seasonTips } from "./hubRules";
 import type { SeasonMonths } from "./hubRules";
 import { HUB_FMT, HUB_LOC, allMonthNames, monthName } from "./hubText";
-import { Glyph, LocText, StableWidth, Tip, TipLines, cx } from "./parts";
+import { Glyph, LocText, StableWidth, Tip, TipLines, cx, useResetAfter } from "./parts";
 import type { TipLine } from "./parts";
 import styles from "./hub.module.scss";
+
+/** A click that C# never answers (the ski area is gone) stops showing after this long. */
+const ANSWER_MS = 3000;
 
 function MonthPicker({ lines, month, onStep, t }: { lines: ReadonlyArray<TipLine>; month: number; onStep: (by: -1 | 1) => void; t: Translate }): JSX.Element {
   const button = (by: -1 | 1): JSX.Element => (
@@ -38,7 +41,8 @@ function MonthPicker({ lines, month, onStep, t }: { lines: ReadonlyArray<TipLine
 export function SeasonDates({ sign, live, t }: { sign: Entity; live: ResortLive; t: Translate }): JSX.Element {
   const { seasonOpen, seasonClose } = live;
   const [sent, setSent] = useState<SeasonMonths | null>(null);
-  useEffect(() => setSent(null), [seasonOpen, seasonClose]);
+  useEffect(() => setSent((s) => (s && seasonAnswered(s, { open: seasonOpen, close: seasonClose }) ? null : s)), [seasonOpen, seasonClose]);
+  useResetAfter(sent !== null, () => setSent(null), ANSWER_MS, [sent]);
   const now: SeasonMonths = sent ?? { open: seasonOpen, close: seasonClose };
   const map: SeasonMonths = { open: live.seasonMapOpen, close: live.seasonMapClose };
   const step = (part: "open" | "close") => (by: -1 | 1): void => {

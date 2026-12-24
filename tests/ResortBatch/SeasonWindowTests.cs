@@ -2,7 +2,8 @@
 // SW-1 a normal map keeps its dates, keys and gun months. SW-2 a cold mountain opens longer, loses no day and keeps the old key inside the
 // old window. SW-3 own months: every pair. SW-4 an own season is over outside its months. SW-5 its key steps once a year, on the opening day.
 // SW-6 the guns, every pair and hour: from the month before the opening to the last month. SW-7 the snow report's first month.
-// SW-8 the climate's named summer. SW-9 the trail heights from which the vanilla curves add a month.
+// SW-8 the climate's named summer. SW-9 the trail heights from which the vanilla curves add a month. SW-10 whose months are in force: never
+// the player's while they equal the map's or while snow gating is off. SW-11 new months wait one game hour after the last click.
 
 using System;
 using System.Globalization;
@@ -35,6 +36,8 @@ namespace ResortBatch
             Report();
             Summers();
             VanillaCurves();
+            InForce();
+            EditWait();
             s_Check = null;
         }
 
@@ -243,6 +246,48 @@ namespace ResortBatch
             Check(SeasonWindowRules.OpenMonth(w) == -1 && SeasonWindowRules.CloseMonth(w) == -1 && !SeasonWindowRules.Open(w, 0.95f, false) && !SeasonWindowRules.Guns(w, 0.95f, false),
                 "SW-8", "a climate of one summer opens");
             Check(SeasonWindowRules.Open(SeasonWindowRules.OwnMonths(single, 0, 1), 0.05f, false), "SW-8", "own months do not open on a climate of one summer");
+        }
+
+        private static void InForce()
+        {
+            foreach (SeasonClimate c in new[] { December(Normal), December(Arctic), June(Normal), new SeasonClimate { SummerStart = new[] { 0f }, SummerSpan = new[] { 1f }, MonthC = Mild } })
+                foreach (float height in new[] { 0f, 300f, 600f, 2500f })
+                {
+                    SeasonWindow map = Auto(c, height);
+                    int wrong = 0, same = 0;
+                    for (int open = -1; open < 13; open++)
+                        for (int close = -1; close < 13; close++)
+                        {
+                            bool valid = open >= 0 && open < 12 && close >= 0 && close < 12;
+                            bool equal = valid && open == SeasonWindowRules.OpenMonth(map) && close == SeasonWindowRules.CloseMonth(map);
+                            same += equal ? 1 : 0;
+                            SeasonWindow off = SeasonWindowRules.InForce(map, c, false, open, close), on = SeasonWindowRules.InForce(map, c, true, open, close);
+                            if (!off.Equals(map) || on.Own != (valid && !equal) || (!on.Own && !on.Equals(map)))
+                                wrong++;
+                            for (int i = 0; i < Steps; i += 12)   // the guns and their bill, the closing and the season's number: the map's
+                            {
+                                bool had = HadGuns(c, Day(i));
+                                if (SeasonWindowRules.Guns(off, Day(i), had) != SeasonWindowRules.Guns(map, Day(i), had) || SeasonWindowRules.Over(off, Day(i)) ||
+                                    (equal && SeasonWindowRules.Over(on, Day(i))) || SeasonWindowRules.Key(off, 2030, Day(i)) != SeasonWindowRules.Key(map, 2030, Day(i)))
+                                    wrong++;
+                            }
+                        }
+                    Check(wrong == 0, "SW-10", $"map {Text(map)}: {wrong} cases with the wrong months in force");
+                    Check(same == (map.Span > 0f ? 1 : 0), "SW-10", $"map {Text(map)}: {same} pairs equal the map's months");
+                }
+            // the player's October to May, then trails so high that the map says the same: automatic, also when the heights change again
+            SeasonClimate arctic = December(Arctic);
+            SeasonWindow low = SeasonWindowRules.InForce(Auto(arctic, -600f), arctic, true, 9, 4), high = SeasonWindowRules.InForce(Auto(arctic, 300f), arctic, true, 9, 4);
+            Check(low.Own && !high.Own && SeasonWindowRules.OpenMonth(high) == 9 && SeasonWindowRules.CloseMonth(high) == 4, "SW-10", $"own October to May: low {Text(low)}, high {Text(high)}");
+        }
+
+        private static void EditWait()
+        {
+            uint hour = SeasonWindowRules.EditFrames;
+            Check(hour == 10922u || hour == 10923u, "SW-11", $"the wait is {hour} frames, want one game hour");
+            Check(!SeasonWindowRules.EditDone(1000u, 1000u) && !SeasonWindowRules.EditDone(1000u, 1000u + hour - 1u) && SeasonWindowRules.EditDone(1000u, 1000u + hour),
+                "SW-11", "new months join too early or not at all");
+            Check(!SeasonWindowRules.EditDone(uint.MaxValue - 5u, 100u) && SeasonWindowRules.EditDone(uint.MaxValue - 5u, hour), "SW-11", "the frame counter's turn breaks the wait");
         }
 
         private static void VanillaCurves()
