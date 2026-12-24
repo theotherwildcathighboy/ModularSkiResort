@@ -21,7 +21,7 @@ All lines are LocaleEN keys `SkiResort.Trail.*`. They use the player's units (`D
   may go. It never shows over a refusal.
 - On a hovered trail: its name, its rating (the ring rater, the hub band) and the refund that its delete (the hub's trash) gives. A pinned band says so.
 - The prompt names the handle under the cursor (node, wall, body). While drawing, it also shows the snaps. While a handle is dragged, it
-  shows the new width and the fee of the edit.
+  shows the new width and the fee of the edit, and why the release would be refused (`DragRefusal`).
 - A notice shows for `NoticeSeconds` after a create, delete, undo or refusal (`TrailSystem.NoticeKey`).
 - In the tool's area mode (the bowl brush), the lines of `TrailTooltipSystem.Bowls.cs` show instead.
 

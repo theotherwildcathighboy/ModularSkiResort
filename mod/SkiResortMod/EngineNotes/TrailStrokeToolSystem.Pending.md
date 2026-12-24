@@ -45,7 +45,7 @@ next Ctrl+Z undoes built trails. A right click never does. A graded create that 
 
 `PendingLive` is the hovered or last edited piece. Its fee is the total of all pieces. It is computed again when the pieces, the dock's
 kind or flags, or a pending drag change. `PendingBlock` (`TrailPending.Blocker`) is computed every frame, so the money gate follows the
-city.
+city. While a handle is dragged, the dragged piece counts as previewed, so the refusal and the red look follow the drag.
 
 ## Create and Cancel
 

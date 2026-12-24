@@ -209,6 +209,14 @@ namespace SkiResortMod.Systems
                 m_EditFee.value = m_Tool.DragCharge;
                 m_EditFee.color = TrailRules.CanPay(m_Trails.CityMoney, m_Tool.DragCharge) ? TooltipColor.Info : TooltipColor.Error;
                 AddMouseTooltip(m_EditFee);
+                string refused = m_Tool.DragRefusal;
+                if (refused != null)
+                {
+                    m_Warn.value = refused == "REFUSE_SHORT"
+                        ? LocalizedString.Id(Prefix + "TOO_SHORT", ("MIN", DisplayText.Length(TrailRules.MinLengthM)))
+                        : LocalizedString.Id(Prefix + "NOTICE_" + refused);
+                    AddMouseTooltip(m_Warn);
+                }
             }
 
             int gradeAt = -1;   // Cat track mode: the grade lines go right after the rating line
@@ -261,7 +269,7 @@ namespace SkiResortMod.Systems
                 {
                     if (notice != live.Refusal)   // the notice line says the same refusal: once
                     {
-                        m_Warn.value = LocalizedString.Id(Prefix + "NOTICE_" + live.Refusal);   // REFUSE_LONG, REFUSE_SHAPE: no argument
+                        m_Warn.value = LocalizedString.Id(Prefix + "NOTICE_" + live.Refusal);   // REFUSE_LONG, REFUSE_SHAPE, REFUSE_HIGHWAY, REFUSE_LAND: no argument
                         AddMouseTooltip(m_Warn);
                     }
                 }
@@ -300,7 +308,7 @@ namespace SkiResortMod.Systems
             if (readout || m_Tool.HasPending)
             {
                 int from = m_Lines.Count;
-                GradeLines(dragging || drawing);
+                GradeLines(dragging || drawing, readout ? live.Refusal : null);
                 for (int i = from; gradeAt >= 0 && i < m_Lines.Count; i++)
                 {
                     IWidget w = m_Lines[i];

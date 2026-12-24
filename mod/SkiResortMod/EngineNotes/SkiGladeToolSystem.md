@@ -158,6 +158,9 @@ m_PlacementOffset.y, m_IsDecoration = true}` + Updated. A felled / removed tree 
 apply's new trees never collide with the trees it removes. Both kinds of definition go through ToolOutputBarrier's ECB
 (ObjectToolBaseSystem.cs:2446-2451).
 
+The city limits need no check of ours. Planted and felled trees are Temps that vanilla validates (`ExceedsCityLimits`), and the tool applies
+only after `GetAllowApply`.
+
 ## Census
 
 The tool reads trees from SearchSystem's static tree on the main thread (GetStaticSearchTree(readOnly) + Complete,

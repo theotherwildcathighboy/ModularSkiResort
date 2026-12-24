@@ -50,6 +50,7 @@ namespace SkiResortMod.Systems
             min -= reach;
             max += reach;
             List<float2[]> glades = GladeRingsBut(self);
+            CityLand land = Land();   // a tree outside the city beside the trail stays, its crown over the trail or not
             if (m_ObjectSearch == null)
                 m_ObjectSearch = World.GetOrCreateSystemManaged<Game.Objects.SearchSystem>();
             NativeQuadTree<Entity, QuadTreeBoundsXZ> tree = m_ObjectSearch.GetStaticSearchTree(readOnly: true, out JobHandle deps);
@@ -79,8 +80,11 @@ namespace SkiResortMod.Systems
                     float crown = CrownOf(e);
                     if (TrailTreeRules.Fells(tr.m_Position.xz, crown, tag, ring, before, glades))
                     {
+                        bool inside = TrailTreeRules.Inside(ring, tr.m_Position.xz);
+                        if (!inside && land != null && land.Outside(tr.m_Position.xz))
+                            continue;
                         doomed.Add(e);
-                        if (!TrailTreeRules.Inside(ring, tr.m_Position.xz))
+                        if (!inside)
                             crowns++;
                     }
                 }

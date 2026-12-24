@@ -1010,6 +1010,7 @@ namespace SkiResortMod.Systems
         CrossedRunBand, // even with no correction inside, the grade would change a crossed run's rated band
         LotBank, // a bank steeper than GradeRaster.MaxLotBank beside a lot
         LiftTower, // a change at the foot of a lift tower
+        CityLimits, // a change on land outside the city (CityLand)
     }
 
     /// <summary>What the engine half found in the rect (pipeline 4).</summary>
@@ -1070,9 +1071,12 @@ namespace SkiResortMod.Systems
         public readonly HashSet<int2> WetTexels = new HashSet<int2>();
         /// <summary>The outlines (xz) of the other runs in the rect: crossings keep their ground (GradeRaster.Build keep).</summary>
         public readonly List<float2[]> Runs = new List<float2[]>();
+        /// <summary>True for a point on land outside the city (CityLand.Outside). Null: none in the rect. A worker calls it.</summary>
+        public Func<float2, bool> Outside;
 
         public void Clear()
         {
+            Outside = null;
             Lots.Clear();
             Lines.Clear();
             Towers.Clear();
@@ -1311,6 +1315,12 @@ namespace SkiResortMod.Systems
                         where = c;
                         return GradeGuardKind.Water;
                     }
+                    // a raster without heights (the halfpipe's shell) changes every texel of its zones
+                    if (obs.Outside != null && (r.After == null || r.After[j * r.W + i] != r.Before[j * r.W + i]) && obs.Outside(c))
+                    {
+                        where = c;
+                        return GradeGuardKind.CityLimits;
+                    }
                     for (int k = 0; r.LotHeld == null && k < obs.Lots.Count; k++)
                     {
                         GradeObstacles.Lot lot = obs.Lots[k];
@@ -1383,6 +1393,7 @@ namespace SkiResortMod.Systems
                 case GradeGuardKind.LiftTower: return GradeMsg.Of("GUARD_LIFT_TOWER");
                 case GradeGuardKind.Water: return GradeMsg.Of("GUARD_WATER");
                 case GradeGuardKind.OffMap: return GradeMsg.Of("GUARD_OFF_MAP");
+                case GradeGuardKind.CityLimits: return GradeMsg.Of("GUARD_CITY_LIMITS");
                 default: return GradeMsg.Empty;
             }
         }

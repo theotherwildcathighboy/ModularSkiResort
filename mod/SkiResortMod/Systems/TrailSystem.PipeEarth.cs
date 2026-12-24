@@ -103,7 +103,7 @@ namespace SkiResortMod.Systems
                 plan.Raster = PipeEarthworks.Raster(plan.Bed, map.Offset, map.Cell, rect, (i, j) => h(map.TexelCenter(i, j)));
             }
             plan.Cost = PipeEarthworks.Cost(plan.Raster.CutM3, plan.Raster.FillM3);
-            plan.Guard = EarthGuards(map, plan.Raster, c.Lines, water, out plan.GuardAt);
+            plan.Guard = EarthGuards(c, map, plan.Raster, water, out plan.GuardAt);
             if (plan.Guard == ParkRefusal.None && OtherTrailIn(c.Trail, map, plan.Raster, out plan.GuardAt))
                 plan.Guard = ParkRefusal.PipeTrail;
             plan.WaterChecked = water;
@@ -112,12 +112,16 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The cat track's guards over the changed texels: water (when <paramref name="water"/>), building lots and their windows,
-        /// lift line chords (EarthLiftClearanceM). The first one tripped as a park refusal.</summary>
-        private ParkRefusal EarthGuards(GradeMap map, PipeEarthRaster r, IList<float4> chords, bool water, out float2 at)
+        /// lift line chords (EarthLiftClearanceM), and the land outside the city. A trail a save holds partly outside the city keeps its
+        /// features there, so its bed may reach there too. The first one tripped as a park refusal.</summary>
+        private ParkRefusal EarthGuards(ParkContext c, GradeMap map, PipeEarthRaster r, bool water, out float2 at)
         {
             var obs = new GradeObstacles();
-            if (chords != null)
-                foreach (float4 l in chords)
+            CityLand land = Land();
+            if (land != null && land.Touches(map.TexelCenter(r.X0, r.Z0), map.TexelCenter(r.X0 + r.W - 1, r.Z0 + r.H - 1)) && !land.AnyOutside(c.Shape))
+                obs.Outside = land.Outside;
+            if (c.Lines != null)
+                foreach (float4 l in c.Lines)
                     obs.Lines.Add(new GradeObstacles.Line { A = l.xy, B = l.zw, Clearance = EarthLiftClearanceM });
             int4 rect = new int4(r.X0, r.Z0, r.W, r.H);
             EarthWriter.CollectLots(PipeBedWriter.WorldBounds(map, rect), obs.Lots);
@@ -130,6 +134,7 @@ namespace SkiResortMod.Systems
                 case GradeGuardKind.Water: return ParkRefusal.PipeWater;
                 case GradeGuardKind.Lot: return ParkRefusal.PipeBuilding;
                 case GradeGuardKind.LiftLine: return ParkRefusal.LiftLine;
+                case GradeGuardKind.CityLimits: return ParkRefusal.PipeLand;
                 default: return ParkRefusal.None;
             }
         }

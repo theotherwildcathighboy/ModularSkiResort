@@ -18,7 +18,7 @@ No Trail* file names `HeightmapWriter`. A door file names its own writer only. T
 
 ## ApplyCatTracks
 
-1. Each piece passes the trail rules (`TrailRules.Refusal`), and the city pays the fee of all pieces (`CanPay`). A refusal shows the
+1. Each piece passes the trail rules (`TrailRules.Refusal`) and the city limits (`CityLand.Refusal`), and the city pays the fee of all pieces (`CanPay`). A refusal shows the
    trail notice and changes nothing.
 2. `TrackBed.TryMap` finds the base map. Else NO_GRADING, and nothing changes.
 3. The dry pass, in join order: `TrackBed.PlanOn` re-rasters each piece and runs every guard. The ground is the base map as it

@@ -352,7 +352,24 @@ namespace GradeBatch
             obs.WetTexels.Add((int2)math.round(Map.ToTexel(new float2(120, 200))));
             Check(GradeGuards.Check(Map, s.Raster, obs, out _) == GradeGuardKind.None, "GR-10 water clear", "water 200 m off");
 
-            foreach (GradeGuardKind g in new[] { GradeGuardKind.Lot, GradeGuardKind.LiftLine, GradeGuardKind.Water, GradeGuardKind.OffMap, GradeGuardKind.TooLarge })
+            // the city limits (CityLand.Outside): only a texel the grade changes counts
+            obs.Clear();
+            obs.Outside = xz => xz.x > 250f;
+            k = GradeGuards.Check(Map, s.Raster, obs, out at);
+            Check(k == GradeGuardKind.CityLimits && at.x > 250f, "GR-10 city limits", $"{k} at {at}");
+            obs.Outside = xz => math.abs(xz.y) > 200f;
+            Check(GradeGuards.Check(Map, s.Raster, obs, out _) == GradeGuardKind.None, "GR-10 city limits clear", "the land outside the city is 200 m off");
+            obs.Outside = xz => true;
+            var same = new GradeRaster { X0 = s.Raster.X0, Z0 = s.Raster.Z0, W = s.Raster.W, H = s.Raster.H, Zone = s.Raster.Zone,
+                                         Before = s.Raster.Before, After = s.Raster.Before };
+            Check(GradeGuards.Check(Map, same, obs, out _) == GradeGuardKind.None, "GR-10 city limits, no change", "a grade that moves no ground is no write outside the city");
+            var shell = new GradeRaster { X0 = s.Raster.X0, Z0 = s.Raster.Z0, W = s.Raster.W, H = s.Raster.H, Zone = s.Raster.Zone };
+            Check(GradeGuards.Check(Map, shell, obs, out _) == GradeGuardKind.CityLimits, "GR-10 city limits, halfpipe", "a raster without heights is judged by its zones");
+            obs.Clear();
+            Check(obs.Outside == null, "GR-10 city limits, reset", "Clear drops the limits too");
+
+            foreach (GradeGuardKind g in new[] { GradeGuardKind.Lot, GradeGuardKind.LiftLine, GradeGuardKind.Water, GradeGuardKind.OffMap, GradeGuardKind.TooLarge,
+                                                 GradeGuardKind.CityLimits })
                 Check(!GradeGuards.Reason(g).IsEmpty, "GR-10 reason", g.ToString());
 
             // GR-10b: a pad-cutting base station holds its runway past the lot (2026-11-09 banks-pass). DQ base numbers: lot 2 x 4 cells

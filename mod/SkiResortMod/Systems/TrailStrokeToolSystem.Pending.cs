@@ -146,7 +146,7 @@ namespace SkiResortMod.Systems
             }
             if (CatTrackMode)
                 UpdateGrade();   // the book holds every piece as it is now: the fee below prices each graded center line
-            string block = TrailPending.Blocker(m_Pending.Pieces, BuildKind, NewFlags, m_Trails.CityMoney, m_Trails.MajorRoads(), PricedFn, out int fee);
+            string block = TrailPending.Blocker(m_Pending.Pieces, BuildKind, NewFlags, m_Trails.CityMoney, m_Trails.MajorRoads(), m_Trails.Land(), PricedFn, out int fee);
             if (block != null)
             {
                 int cost = block == "REFUSE_MONEY" ? fee : 0;
@@ -437,6 +437,19 @@ namespace SkiResortMod.Systems
 
         // ------------------------------------------------------------------------------------------------------------ readout
 
+        private readonly List<TrailShape> m_PiecesShown = new List<TrailShape>();
+
+        /// <summary>The pending pieces with the dragged one as previewed: the block and its red look follow the drag, not only its release.</summary>
+        private IReadOnlyList<TrailShape> PiecesShown(TrailShape preview)
+        {
+            if (preview == null || m_DragPiece >= m_Pending.Count)
+                return m_Pending.Pieces;
+            m_PiecesShown.Clear();
+            for (int i = 0; i < m_Pending.Count; i++)
+                m_PiecesShown.Add(i == m_DragPiece ? preview : m_Pending[i]);
+            return m_PiecesShown;
+        }
+
         /// <summary>Every update: the block (money follows the city), and the readout when the pieces, the focus, the dock's kind / flags
         /// or a pending drag's preview changed.</summary>
         private void UpdatePendingReadout()
@@ -448,10 +461,10 @@ namespace SkiResortMod.Systems
                 PendingFee = 0;
                 return;
             }
-            PendingBlock = TrailPending.Blocker(m_Pending.Pieces, BuildKind, NewFlags, m_Trails.CityMoney, m_Trails.MajorRoads(), PricedFn, out int fee);
+            TrailShape preview = m_DragPiece >= 0 ? DragPreview : null;
+            PendingBlock = TrailPending.Blocker(PiecesShown(preview), BuildKind, NewFlags, m_Trails.CityMoney, m_Trails.MajorRoads(), m_Trails.Land(), PricedFn, out int fee);
             PendingFee = fee;
             int focus = math.clamp(m_FocusPiece, 0, m_Pending.Count - 1);
-            TrailShape preview = m_DragPiece >= 0 ? DragPreview : null;
             bool previewMoved = preview != m_PendingLivePreview;
             bool changed = m_PendingLiveRev != m_Pending.Revision || m_PendingLiveFocus != focus || m_PendingLiveKind != BuildKind ||
                            m_PendingLiveFlags != NewFlags || (previewMoved && m_Frame % LiveEveryFrames == 0);

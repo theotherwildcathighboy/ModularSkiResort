@@ -175,6 +175,7 @@ namespace SkiResortMod.Systems
             base.OnCreate();
             TakeEditTypes();   // FIRSTSYNC: TrailSystem.Edit.cs
             TakeRoadsTypes();   // FIRSTSYNC: TrailSystem.Roads.cs
+            TakeLandTypes();    // FIRSTSYNC: TrailSystem.Land.cs
             m_City = World.GetOrCreateSystemManaged<CitySystem>();
             m_Time = World.GetOrCreateSystemManaged<TimeSystem>();
             m_Terrain = World.GetOrCreateSystemManaged<TerrainSystem>();
@@ -207,6 +208,7 @@ namespace SkiResortMod.Systems
             m_PendingNames.Clear();
             m_PlannedOut.Clear();   // a planner build never spans a load
             ForgetMajorRoads();      // The road cache is the city's (TrailSystem.Roads.cs)
+            ForgetLand();            // so are the city limits (TrailSystem.Land.cs)
             m_Undo.Clear();   // undo never crosses a load
             PipeEarthOnLoad();      // pending beds never cross a load; the heightmap gate logs again (TrailSystem.PipeEarth.cs)
             TrackEarthOnLoad();     // the cat track grade gate logs again, no grade notice (TrailSystem.TrackEarth.cs)
@@ -398,7 +400,8 @@ namespace SkiResortMod.Systems
 
         private Entity Create(TrailShape shape, byte kind, int flags, string source, bool pushUndo)
         {
-            string refusal = TrailRules.Refusal(shape, MajorRoads(true));   // No new trail across a major road
+            // No new trail across a major road, none outside the city
+            string refusal = TrailRules.Refusal(shape, MajorRoads(true)) ?? CityLand.Refusal(Land(), shape);
             if (refusal != null)
             {
                 Notice(refusal, 0);

@@ -22,6 +22,7 @@ Revalidate always judges a kept pipe `Natural`, on the ground it stands on. So a
    - a building lot, stations included: `PipeBuilding`.
    - a lift line chord within 6 m: `LiftLine`.
    - water deeper than 0.1 m: `PipeWater`.
+   - land outside the city: `PipeLand`. A trail that is itself partly outside the city (an old save) skips this guard.
 3. `OtherTrailIn`: a changed texel on another trail refuses `PipeTrail`. This covers cat tracks, and bowls by their mask.
    It is the rule of every terrain write: another run keeps its ground and its band. Roads are not guarded.
 4. Parity: the log line gives the largest gap between the CPU heights and the pre-image over the bed.

@@ -18,6 +18,8 @@ SearchSystem.cs:421-425). A `TreeBoundsIterator` runs over the ring's bounds, gr
 of `MaxCrownM`). A trunk outside the ring falls when its grown crown hangs over the skied width. The crown is the radius from the lift
 corridor's `GrowthScaleData`.
 
+A tree that stands outside the city beside the trail stays, its crown over the trail or not (`CityLand`). Inside the trail's ring it falls.
+
 The filter is the planner's: a Tree, with no Owner (sub-objects stay), not Deleted, not Temp, and with a Transform.
 
 ## The end state

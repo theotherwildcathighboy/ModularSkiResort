@@ -92,7 +92,7 @@ namespace SkiResortMod.Systems
             for (int k = 0; k < n; k++)
             {
                 TrailShape s = pieces[k].Shape;
-                string why = TrailRules.Refusal(s, MajorRoads(true));
+                string why = TrailRules.Refusal(s, MajorRoads(true)) ?? CityLand.Refusal(Land(), s);
                 if (why != null)
                 {
                     Notice(why, 0);
@@ -215,10 +215,11 @@ namespace SkiResortMod.Systems
                 var end = new TrackEnd { Join = j, Shape = TrailEditRules.BendEnd(from, j.AtStart, j.Snap.Pos) };
                 end.Seam = TrailEndRules.Seam(from, end.Shape, j.AtStart);
                 string refused;
-                string key = TrailRules.Refusal(end.Shape, MajorRoads(true), old);
+                string key = TrailRules.Refusal(end.Shape, MajorRoads(true), old) ?? CityLand.Refusal(Land(), end.Shape, old);
                 if (key != null)
                 {
-                    why = key == "REFUSE_HIGHWAY" ? GradeMsg.Of("JOIN_HIGHWAY") : GradeMsg.Of("JOIN_SHAPE");
+                    why = key == "REFUSE_HIGHWAY" ? GradeMsg.Of("JOIN_HIGHWAY")
+                        : key == CityLand.RefuseTrail ? GradeGuards.Reason(GradeGuardKind.CityLimits) : GradeMsg.Of("JOIN_SHAPE");
                     refused = key;
                 }
                 else if (end.Seam < 0 || (plans.Count > 0 && end.Seam < plans[plans.Count - 1].Seam))

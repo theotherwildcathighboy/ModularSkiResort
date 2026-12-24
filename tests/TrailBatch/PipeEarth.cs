@@ -261,7 +261,7 @@ namespace TrailBatch
                 "a kept pipe is not re-checked Natural");
             Check(tool.Contains("ParkEarthHover(c, live, spec);") && tool.Contains("DrawParkEarth(buffer, ref hd, live);"), W, "the tool does not preview the bed");
             // the guards of every terrain write: lift lines, buildings, water, and another run keeps its ground
-            Check(earth.Contains("EarthGuards(map, plan.Raster, c.Lines, water, out plan.GuardAt)") && earth.Contains("OtherTrailIn(c.Trail, map, plan.Raster, out plan.GuardAt)") &&
+            Check(earth.Contains("EarthGuards(c, map, plan.Raster, water, out plan.GuardAt)") && earth.Contains("OtherTrailIn(c.Trail, map, plan.Raster, out plan.GuardAt)") &&
                   earth.Contains("TrailRules.Hits(e.Shape, p, 0f, out _)") && earth.Contains("CoverageRules.Hits(mask, p)"), W, "the bed is not guarded against other trails");
             string locale = File.ReadAllText(FindUp(Path.Combine("mod", "SkiResortMod", "LocaleEN.cs")));
             bool texts = true;

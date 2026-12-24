@@ -67,7 +67,7 @@ namespace TrailBatch
             string grade = CtSrc("TrailStrokeToolSystem.Grade.cs"), pend = CtSrc("TrailStrokeToolSystem.Pending.cs");
             Check(grade.Contains("TrailShape built = CatTrackModeRules.BuiltShape(e) ?? m_Pending[i];") && !grade.Contains("TrailEditRules.FromLine("), W,
                   "Create builds the cached built shape");
-            Check(CtCount(pend, "m_Trails.MajorRoads(), PricedFn, out int fee)") == 2 && pend.Contains("preview != null ? preview : PricedPiece(i);"), W,
+            Check(CtCount(pend, "m_Trails.MajorRoads(), m_Trails.Land(), PricedFn, out int fee)") == 2 && pend.Contains("preview != null ? preview : PricedPiece(i);"), W,
                   "the dock block, the Create check and the readout total use the priced shapes");
             int cp = pend.IndexOf("internal string CreatePending(", StringComparison.Ordinal);
             Check(cp > 0 && pend.IndexOf("UpdateGrade();", cp, StringComparison.Ordinal) < pend.IndexOf("PricedFn, out int fee", cp, StringComparison.Ordinal) &&
@@ -77,7 +77,7 @@ namespace TrailBatch
                   !TrailRules.ReadoutSkiers("REFUSE_SHORT", TrailRules.TrailGroomed), W, "the skiers line: trails that price, never a cat track");
             string tip = CtSrc("TrailTooltipSystem.cs");
             int rate = tip.IndexOf("if (!PlanShows(dragging || drawing))", StringComparison.Ordinal);
-            Check(rate > 0 && rate < tip.IndexOf("AddMouseTooltip(m_Rating);", StringComparison.Ordinal) && tip.Contains("GradeLines(dragging || drawing);") &&
+            Check(rate > 0 && rate < tip.IndexOf("AddMouseTooltip(m_Rating);", StringComparison.Ordinal) && tip.Contains("GradeLines(dragging || drawing, readout ? live.Refusal : null);") &&
                   tip.Contains("TrailRules.ReadoutSkiers(live.Refusal, live.Kind)"), W, "the rating stays off while the plan line shows; the plan follows the same rule");
         }
 
@@ -217,6 +217,9 @@ namespace TrailBatch
             Check(book.Sync(pend.Pieces, p, CatTrackModeRules.WorldStamp(6, 7)) && !book[0].Quick, W, "a trail built or changed re-solves the piece");
             book[0].Quick = true;
             Check(book.Sync(pend.Pieces, p, CatTrackModeRules.WorldStamp(6, 8)) && !book[0].Quick, W, "a terrain epoch re-solves the piece");
+            book[0].Quick = true;
+            Check(book.Sync(pend.Pieces, p, CatTrackModeRules.WorldStamp(6, 8, 1)) && !book[0].Quick, W, "a bought map tile re-solves the piece");
+            Check(CatTrackModeRules.WorldStamp(6, 8, 0) == CatTrackModeRules.WorldStamp(6, 8), W, "the stamp without the city limits is unchanged");
             Check(CatTrackModeRules.WorldStamp(1, 0) != CatTrackModeRules.WorldStamp(0, 1) && CatTrackModeRules.WorldStamp(0, -1) != CatTrackModeRules.WorldStamp(-1, 0),
                   W, "the version and the epoch never alias");
             Check(CtSrc("TrailStrokeToolSystem.Grade.cs").Contains("m_Book.Sync(m_Pending.Pieces, p, world)"), W, "the tool keys the book on the world stamp");

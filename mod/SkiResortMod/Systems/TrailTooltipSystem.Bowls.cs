@@ -65,6 +65,7 @@ namespace SkiResortMod.Systems
                 string warn = live.Refusal == "REFUSE_BOWL_SMALL" ? "BOWL_SMALL"
                             : live.Refusal == "REFUSE_BOWL_LARGE" ? "BOWL_LARGE"
                             : live.Refusal == "REFUSE_BOWL_SPLIT" ? "BOWL_SPLIT"
+                            : live.Refusal == CityLand.RefuseBowl ? "NOTICE_REFUSE_BOWL_LAND"
                             : !live.CanPay ? "NO_MONEY"
                             : !live.HasGate && !live.Editing ? "NO_SIGN"
                             : null;

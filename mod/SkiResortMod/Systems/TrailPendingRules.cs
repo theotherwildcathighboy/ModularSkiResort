@@ -219,6 +219,11 @@ namespace SkiResortMod.Systems
         /// when null. Cat track mode prices the graded center line that Create builds (CatTrackModeRules.PricedShape).</summary>
         public static string Blocker(IReadOnlyList<TrailShape> pieces, byte kind, int flags, long money, IReadOnlyList<float2[]> roads,
                                      Func<int, TrailShape> priced, out int fee)
+            => Blocker(pieces, kind, flags, money, roads, null, priced, out fee);
+
+        /// <summary>As above, and "REFUSE_LAND" for a piece outside the city (<paramref name="land"/> null: the city owns every tile).</summary>
+        public static string Blocker(IReadOnlyList<TrailShape> pieces, byte kind, int flags, long money, IReadOnlyList<float2[]> roads,
+                                     CityLand land, Func<int, TrailShape> priced, out int fee)
         {
             fee = 0;
             if (pieces == null || pieces.Count == 0)
@@ -226,7 +231,7 @@ namespace SkiResortMod.Systems
             long sum = 0;
             for (int i = 0; i < pieces.Count; i++)
             {
-                string refusal = TrailRules.Refusal(pieces[i], roads);
+                string refusal = TrailRules.Refusal(pieces[i], roads) ?? CityLand.Refusal(land, pieces[i]);
                 if (refusal != null)
                     return refusal;
                 int f = TrailRules.Fee(kind, flags, TrailRules.AreaM2(priced?.Invoke(i) ?? pieces[i]));

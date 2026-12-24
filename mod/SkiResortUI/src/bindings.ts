@@ -446,7 +446,8 @@ export interface DrawRun {
   parkTrailName: string;
   /** A drawn trail waits for Create (the dock shows Create and Cancel). */
   pending: boolean;
-  /** Why Create is off, a C# TrailRules refusal key ("REFUSE_SHORT", "REFUSE_LONG", "REFUSE_SHAPE", "REFUSE_MONEY", "REFUSE_HIGHWAY"); "" = it may go. */
+  /** Why Create is off, a C# TrailRules refusal key ("REFUSE_SHORT", "REFUSE_LONG", "REFUSE_SHAPE", "REFUSE_MONEY", "REFUSE_HIGHWAY",
+   *  "REFUSE_LAND"); "" = it may go. */
   pendingBlock: string;
   /** The tool is in Cat track mode (graded tracks, one width, several pieces graded on Create). */
   catTrack: boolean;

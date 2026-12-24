@@ -57,8 +57,10 @@ namespace SkiResortMod.Systems
                 return r;
             IReadOnlyList<Entry> trails = JoinInputs();
             List<LooseJoin> js = TrailJoinRules.JoinsOnto(m_JoinShapes, m_JoinKinds, added, kind, m_JoinTops, m_JoinBottoms);
+            CityLand land = Land();
             foreach (LooseJoin j in js)
-                r.Add(new EndJoin { Trail = trails[j.Trail].Entity, AtStart = j.AtStart, Both = j.Both, Host = j.Host, Base = trails[j.Trail].Shape, Shape = j.Shape });
+                if (CityLand.Refusal(land, j.Shape, trails[j.Trail].Shape) == null)   // an end that would bend out of the city stays loose
+                    r.Add(new EndJoin { Trail = trails[j.Trail].Entity, AtStart = j.AtStart, Both = j.Both, Host = j.Host, Base = trails[j.Trail].Shape, Shape = j.Shape });
             return r;
         }
 
@@ -227,6 +229,12 @@ namespace SkiResortMod.Systems
             }
             var step = new UndoStep { What = "join loose end" };
             TrailShape last = found[found.Count - 1].Shape;   // chained: the last join holds every bend
+            string outside = CityLand.Refusal(Land(), last, ShapeOf(e));
+            if (outside != null)
+            {
+                Refuse(outside, 0, $"[join] {SkiLog.Ent(e)}: {outside}", source);
+                return;
+            }
             string hosts = "";
             foreach (LooseJoin j in found)
                 hosts += (hosts.Length > 0 ? ", " : "") + JoinText(j, trails);

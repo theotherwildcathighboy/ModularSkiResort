@@ -199,6 +199,9 @@ namespace SkiResortMod.Systems
         internal TrailShape DragPreview { get; private set; }
         internal float DragWidthM { get; private set; }
         internal int DragCharge { get; private set; }
+        /// <summary>Why the release of a built trail's handle would be refused (the key TrailSystem.Edit gives), null when it may go.</summary>
+        internal string DragRefusal { get; private set; }
+        private TrailShape m_DragOld;   // the dragged built trail as it is
 
         /// <summary>Strokes finished this load (the dev report) and handle edits sent.</summary>
         internal int Strokes, Edits;
@@ -766,7 +769,7 @@ namespace SkiResortMod.Systems
         /// ring rater is about a frame on a long trail, too much at every readout of a drag).</summary>
         private Live Readout(TrailShape shape, bool rate)
         {
-            var live = new Live { Shape = shape, Refusal = TrailRules.Refusal(shape, m_Trails.MajorRoads()), Kind = BuildKind, Flags = NewFlags };
+            var live = new Live { Shape = shape, Refusal = TrailRules.Refusal(shape, m_Trails.MajorRoads()) ?? CityLand.Refusal(m_Trails.Land(), shape), Kind = BuildKind, Flags = NewFlags };
             Func<float2, float> height = Height();
             live.Profile = TrailRules.Profile(shape, height);
             // the band and steepest the built trail will show: the same ring rater the catalog and Create use
@@ -805,7 +808,7 @@ namespace SkiResortMod.Systems
         private void BeginDrag(Mode mode, Entity trail, int node, bool left)
         {
             m_DragTrail = trail;
-            m_DragBase = m_Trails.ShapeOf(trail);
+            m_DragBase = m_DragOld = m_Trails.ShapeOf(trail);
             m_DragNode = node;
             m_DragLeft = left;
             m_DragSelf = m_Trails.IndexOf(trail);
@@ -816,6 +819,7 @@ namespace SkiResortMod.Systems
             DragPreview = null;
             DragWidthM = m_DragBase.Width[node];
             DragCharge = 0;
+            DragRefusal = null;
             ClearHover();
         }
 
@@ -860,8 +864,10 @@ namespace SkiResortMod.Systems
                 DragWidthM = preview != null ? preview.Width[k] : DragWidthM;
             }
             DragPreview = preview;
+            DragRefusal = null;
             if (preview != null && m_Trails.IsLiveTrail(m_DragTrail))
             {
+                DragRefusal = TrailRules.Refusal(preview, m_Trails.MajorRoads(), m_DragOld) ?? CityLand.Refusal(m_Trails.Land(), preview, m_DragOld);
                 SkiTrail t = EntityManager.GetComponentData<SkiTrail>(m_DragTrail);
                 DragCharge = TrailRules.EditCharge(TerrainParkRules.GeometryPaid(t.m_Paid, m_Trails.FeaturesPaid(m_DragTrail)),   // geometry share
                     TrailRules.Fee(t.m_Kind, t.m_Flags, TrailRules.AreaM2(preview)), out int _);
@@ -891,10 +897,11 @@ namespace SkiResortMod.Systems
             m_Mode = m_Mode == Mode.Drawing ? Mode.Drawing : Mode.Idle;
             m_DragTrail = Entity.Null;
             m_DragPiece = -1;
-            m_DragBase = null;
+            m_DragBase = m_DragOld = null;
             m_DragSelf = -1;
             DragPreview = null;
             DragCharge = 0;
+            DragRefusal = null;
             EndSnap = SnapPoint.None(float2.zero);
         }
 
@@ -1178,7 +1185,7 @@ namespace SkiResortMod.Systems
                     if (m_DragPiece >= 0)
                         DrawPendingPiece(buffer, Lines(ref m_DragLines, ref hd, DragPreview));   // a pending piece keeps its pending look while dragged
                     else
-                        DrawShape(buffer, Lines(ref m_DragLines, ref hd, DragPreview), 0.95f);
+                        DrawShape(buffer, Lines(ref m_DragLines, ref hd, DragPreview), 0.95f, DragRefusal != null);
                     DrawHandles(buffer, ref hd, DragPreview);
                 }
                 DrawSnap(buffer, ref hd, EndSnap);
@@ -1198,7 +1205,7 @@ namespace SkiResortMod.Systems
             m_LinesStroke = math.max(0, m_Raw.Count - from);
             if (live == null)
                 return;
-            DrawShape(buffer, Lines(ref m_LiveLines, ref hd, live.Shape), 0.85f);
+            DrawShape(buffer, Lines(ref m_LiveLines, ref hd, live.Shape), 0.85f, live.Refusal != null && live.Refusal != "REFUSE_SHORT");
             DrawSteepest(buffer, ref hd, live.Shape, live.Profile);
         }
 
@@ -1382,12 +1389,18 @@ namespace SkiResortMod.Systems
             return cache;
         }
 
-        /// <summary>A shape being drawn, dragged or parked: the spine in grade-band colors and two white walls.</summary>
-        private void DrawShape(TrailOverlayQueue buffer, ShapeLines g, float alpha)
+        /// <summary>A shape being drawn, dragged or parked: the spine in grade-band colors and two white walls, in the vanilla
+        /// error color when it would be <paramref name="refused"/>.</summary>
+        private void DrawShape(TrailOverlayQueue buffer, ShapeLines g, float alpha, bool refused = false)
         {
             var projected = OverlayRenderSystem.StyleFlags.Projected;
             var round = new float2(1f, 1f);
             var edge = new UnityEngine.Color(1f, 1f, 1f, 0.6f);
+            if (refused)
+            {
+                edge = PendingError();
+                edge.a = 0.95f;
+            }
             for (int i = 0; i < g.Seg.Length; i++)
             {
                 UnityEngine.Color c = g.Seg[i];

@@ -69,3 +69,16 @@ The tool runs in the ToolUpdate phase (`Mod.cs`: `ToolSystem` runs only the acti
   that a save holds across a highway stays, and it stays editable. Nothing runs at load.
 - The Cat track mode checks the same rule before it grades (`TrailSystem.ApplyCatTracks`, nothing graded on a refusal). The planner, the legacy run convert
   and the bowl brush use the shape-only `Refusal`. `TrailSystem.Create` refuses a planned trail across a major road.
+
+## City limits
+
+- Vanilla refuses buildings, nets and areas on a map tile the city does not own (`ErrorType.ExceedsCityLimits`,
+  Game.Areas/ValidationHelpers.cs). Our trails, bowls and terrain writes never pass that validation, so `CityLand` (pure) checks them.
+- An unowned tile is `MapTile` + `Native`. `TrailSystem.Land()` caches the tiles by their count, so a purchase counts at once. It is null
+  when the city owns every tile, and then nothing is checked.
+- A trail is judged by its corridor, wall to wall, in 2 m samples. Ground within `SlackM` (2 m) of an owned tile counts as inside.
+- An edit is refused only when it puts more of the trail outside than before. So a trail that a save holds outside the city stays, and
+  it can be renamed, deleted, given features and edited. Undo and the conversion of old runs never ask.
+- The keys are `REFUSE_LAND` and `REFUSE_BOWL_LAND`. The readout, the red look, the dock's Create button and the notice show them while
+  the player draws or drags. A handle drag of a built trail shows `DragRefusal`, the verdict that `TrailSystem.Edit` will give.
+- A loose end that would bend out of the city is not joined on Create (`TrailSystem.JoinsOnto`). Connect refuses it.

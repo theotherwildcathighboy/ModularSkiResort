@@ -269,8 +269,10 @@ namespace SkiResortMod.Systems
             a != null && b != null && a.MaxGrade == b.MaxGrade && a.TopWidthM == b.TopWidthM && a.CutRun == b.CutRun && a.FillRun == b.FillRun &&
             a.Mode == b.Mode && a.NoFill == b.NoFill;
 
-        /// <summary>The world a solve was made on: the trails' version and the terrain epoch. A change re-solves every piece.</summary>
-        public static long WorldStamp(int trailsVersion, int terrainEpoch) => ((long)trailsVersion << 32) | (uint)terrainEpoch;
+        /// <summary>The world a solve was made on: the trails' version, the terrain epoch and the city limits (TrailSystem.LandRevision: a map
+        /// tile was bought). A change re-solves every piece.</summary>
+        public static long WorldStamp(int trailsVersion, int terrainEpoch, int landRevision = 0) =>
+            (((long)trailsVersion << 32) | (uint)terrainEpoch) ^ ((long)landRevision << 48);
 
         /// <summary>The pending pieces after a graded create reported <paramref name="r"/>. <paramref name="sent"/> = the pending pieces of
         /// that create, in join order. The built ones (the first r.Built) leave the pending trail. Every other piece stays.

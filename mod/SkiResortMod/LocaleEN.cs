@@ -510,6 +510,7 @@ namespace SkiResortMod
                 { "SkiResort.Trail.NOTICE_REFUSE_LONG", "Not built: the trail is too long" },
                 { "SkiResort.Trail.NOTICE_REFUSE_SHAPE", "Not built: the stroke could not become a trail" },
                 { "SkiResort.Trail.NOTICE_REFUSE_HIGHWAY", "Not built: the trail crosses a highway or a major road" },
+                { "SkiResort.Trail.NOTICE_REFUSE_LAND", "This trail leaves the city limits. Buy the map tile first." },
                 { "SkiResort.Trail.NOTICE_REFUSE_MONEY", "Not built: it costs {MONEY}, more than the city has" },
                 { "SkiResort.Trail.NOTICE_REFUSE_UNDO_MONEY", "Not restored: it costs {MONEY}, more than the city has" },
                 // The bowl brush (the trail tool's area mode; TrailTooltipSystem.Bowls.cs, TrailSystem.Bowls.cs)
@@ -529,6 +530,7 @@ namespace SkiResortMod
                 { "SkiResort.Trail.NOTICE_REFUSE_BOWL_SMALL", "Not done: a bowl covers at least {MINAREA}" },
                 { "SkiResort.Trail.NOTICE_REFUSE_BOWL_LARGE", "Not done: a bowl covers at most {MAXAREA}" },
                 { "SkiResort.Trail.NOTICE_REFUSE_BOWL_SPLIT", "Not done: a bowl must stay one connected area" },
+                { "SkiResort.Trail.NOTICE_REFUSE_BOWL_LAND", "This bowl leaves the city limits. Buy the map tile first." },
                 { "SkiResort.Trail.NOTICE_REFUSE_BOWL_FLAT", "Not done: no way down fits through this bowl" },
                 { "SkiResort.Trail.NOTICE_REFUSE_BOWL_EDIT", "A bowl changes with the bowl brush only" },
                 // Terrain parks (the trail tool's park mode; TrailTooltipSystem.Park.cs, TrailSystem.Park.cs). The REFUSE_PARK_*
@@ -581,6 +583,7 @@ namespace SkiResortMod
                 { "SkiResort.Trail.NOTICE_REFUSE_PARK_PIPE_BUILDING", "Not built: the earthworks reach a building" },
                 { "SkiResort.Trail.NOTICE_REFUSE_PARK_PIPE_GROUND", "Not built: the ground here cannot be shaped" },
                 { "SkiResort.Trail.NOTICE_REFUSE_PARK_PIPE_TRAIL", "Not built: the earthworks reach another trail" },
+                { "SkiResort.Trail.NOTICE_REFUSE_PARK_PIPE_LAND", "Not built: the earthworks leave the city limits" },
                 // {MONEY} the earth cost (in the feature fee), {VOL} the cut plus fill, {DEPTH} the deepest cut or fill
                 { "SkiResort.Trail.PARK_EARTH", "Earthworks {MONEY}: {VOL} moved, up to {DEPTH} deep. The ground stays if the halfpipe goes" },
                 { "SkiResort.Trail.NOTICE_REFUSE_PARK_AUTO_NONE", "Nothing built: no more features fit on this trail" },
@@ -2212,6 +2215,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.DOCK[Cancel]", "Cancel" },
                 { "SkiResort.Hub.DOCK[CreateShort]", "Too short" },
                 { "SkiResort.Hub.DOCK[CreateHighway]", "Crosses a highway" },
+                { "SkiResort.Hub.DOCK[CreateLand]", "Leaves the city limits" },
                 { "SkiResort.Hub.DOCK[FamilyEmpty]", "Nothing to build in this group yet." },
                 { "SkiResort.Hub.BUILD_LEAD", "Build" },
                 { "SkiResort.Hub.DOCK_FMT[More]", "More options ({N})" },
@@ -3000,6 +3004,7 @@ namespace SkiResortMod
                 { "SkiResort.CatTrack.GUARD_LIFT_TOWER", "The track would move the ground at the foot of a lift tower. Move it clear." },
                 { "SkiResort.CatTrack.GUARD_WATER", "The track would be graded into water. Move it clear." },
                 { "SkiResort.CatTrack.GUARD_OFF_MAP", "The track leaves the map. Keep it inside the map." },
+                { "SkiResort.CatTrack.GUARD_CITY_LIMITS", "The track leaves the city limits. Buy the map tile first." },
                 { "SkiResort.CatTrack.MODE_SKI_WAY", "Dig only: the track is cut into the uphill side and nothing is filled." },
                 { "SkiResort.CatTrack.NO_GRADING", "Grading is not available on this map." },
                 { "SkiResort.CatTrack.TOO_STEEP", "Too steep: the track needs about {SHORT} more length. Add a switchback." },

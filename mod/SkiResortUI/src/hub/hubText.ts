@@ -939,6 +939,8 @@ export const HUB_LOC = {
   dockCreateShort: ["SkiResort.Hub.DOCK[CreateShort]", "Too short"],
   /* a drawn trail across a highway or a major road (C# TrailRules REFUSE_HIGHWAY) */
   dockCreateHighway: ["SkiResort.Hub.DOCK[CreateHighway]", "Crosses a highway"],
+  /* a drawn trail partly on a map tile the city does not own (C# CityLand REFUSE_LAND) */
+  dockCreateLand: ["SkiResort.Hub.DOCK[CreateLand]", "Leaves the city limits"],
   dockFamilyEmpty: ["SkiResort.Hub.DOCK[FamilyEmpty]", "Nothing to build in this group yet."],
   /* the build half's lead on its top hairline (the family row's names repeat the view tiles' words) */
   buildLead: ["SkiResort.Hub.BUILD_LEAD", "Build"],
@@ -972,6 +974,7 @@ export const HUB_LOC = {
   joinWhyGuardLiftTower: ["SkiResort.CatTrack.GUARD_LIFT_TOWER", "The track would move the ground at the foot of a lift tower. Move it clear."],
   joinWhyGuardWater: ["SkiResort.CatTrack.GUARD_WATER", "The track would be graded into water. Move it clear."],
   joinWhyGuardOffMap: ["SkiResort.CatTrack.GUARD_OFF_MAP", "The track leaves the map. Keep it inside the map."],
+  joinWhyGuardCityLimits: ["SkiResort.CatTrack.GUARD_CITY_LIMITS", "The track leaves the city limits. Buy the map tile first."],
   joinWhyNoGrading: ["SkiResort.CatTrack.NO_GRADING", "Grading is not available on this map."],
   joinWhyTooSteepSpot: ["SkiResort.CatTrack.TOO_STEEP_SPOT", "Too steep at one spot. Move the track to more level ground there."],
   joinWhyTerrainUnread: ["SkiResort.CatTrack.TERRAIN_UNREAD", "The terrain could not be read. Try again."],
@@ -2451,6 +2454,7 @@ export const JOIN_WHY: Readonly<Record<string, LocEntry>> = {
   GUARD_LIFT_TOWER: HUB_LOC.joinWhyGuardLiftTower,
   GUARD_WATER: HUB_LOC.joinWhyGuardWater,
   GUARD_OFF_MAP: HUB_LOC.joinWhyGuardOffMap,
+  GUARD_CITY_LIMITS: HUB_LOC.joinWhyGuardCityLimits,
   NO_GRADING: HUB_LOC.joinWhyNoGrading,
   TOO_STEEP_SPOT: HUB_LOC.joinWhyTooSteepSpot,
   TERRAIN_UNREAD: HUB_LOC.joinWhyTerrainUnread,

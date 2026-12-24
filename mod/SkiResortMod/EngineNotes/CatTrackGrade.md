@@ -61,6 +61,7 @@ One solve per change, never per frame.
    - lift lines: a rope with the highest ground allowed under it. For a halfpipe: a segment + clearance.
    - lift tower feet
    - water (texels flagged wet)
+   - land outside the city (`GradeObstacles.Outside`), only where the grade changes the ground
 
    The first hit refuses the grade with its kind and place.
 5. `GradeRibbon.Build`: the outline of the cat-track run = the flat top as one closed ring (left edge forward, right edge
