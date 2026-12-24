@@ -303,9 +303,9 @@ namespace SkiResortMod.Systems
         private int m_Bare;           // natural trail and bowl builds left to the game's snow (no mesh)
 
         /// <summary>The natural look of trail <paramref name="e"/> now (TrailRibbonRules.NaturalLookOf with its snow model: a groomed
-        /// trail or cat track before its first grooming pass shows the game's snow).</summary>
+        /// trail or cat track with no snow of its own yet shows the game's snow, TrailRibbonRules.OwnSnow).</summary>
         private byte NaturalLook(Entity e, byte kind) =>
-            TrailRibbonRules.NaturalLookOf(kind, TrailRibbonRules.GroomedOnce(m_Snow.ModelOf(e)));
+            TrailRibbonRules.NaturalLookOf(kind, TrailRibbonRules.OwnSnow(m_Snow.ModelOf(e)));
 
         /// <summary>True when trail <paramref name="e"/> draws no snow surface of its own (a natural trail; a groomed one or a cat track
         /// before its first pass): its skiers stand on the terrain, or on a joined neighbor's ribbon (SkiCarrierSystem.Ribbon).</summary>

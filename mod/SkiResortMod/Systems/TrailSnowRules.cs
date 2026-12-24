@@ -64,6 +64,7 @@ namespace SkiResortMod.Systems
         public float Share, OpenShare = float.NaN, WorstBand = float.NaN, MeanDepthM, Published = float.NaN;
         public bool WorstIsBottom;
         public float MakingAreaM2, ColdAreaM2, IcyShare, BareShare;
+        public bool MadeShows;         // runtime only: made snow lies where the game's own snow is gone (TrailSnowRules.MadeShowsNext)
         public int LookVersion;        // ++ when the ribbon would draw something else (depth quantum, ice, bare, groom, melt step)
         public float Warmth = float.NaN;   // runtime only: the air above freezing (C), area weighted, smoothed (TrailSnowRules.WarmthTauHours)
         public float OpenHeldHours;        // runtime only: game hours a closed trail has held the open bar (TrailSnowRules.GatedState)
@@ -227,6 +228,7 @@ namespace SkiResortMod.Systems
         // ---- tuning
         public const float TexelAreaM2 = (14336f / 1024f) * (14336f / 1024f);   // one snow-map texel (196 m2): the weight unit of the band rules
         public const float BareDepthM = 0.10f;           // under this the ground shows (the ribbon draws it bare)
+        public const float MadeShowsOffM = 0.25f;        // MadeShows ends once the natural snow covers every made segment this deep (it starts under BareDepthM)
         public const float IceUngroomedHours = 12f;      // a groomed surface does not ice within this
         public const float IceSteepGrade = 0.40f;        // steeper scrapes off to ice (40 %: a red pitch)
         public const float IceWearPermille = 400f;       // or this worn
@@ -624,6 +626,7 @@ namespace SkiResortMod.Systems
             }
             else
                 Measure(m, e.Continuity && f.IsPiste);   // cat tracks keep the area rule (1.0.x)
+            m.MadeShows = MadeShowsNext(m);
             if (LookKey(m) != lookBefore)
                 m.LookVersion++;
         }
@@ -682,6 +685,7 @@ namespace SkiResortMod.Systems
             }
             for (int i = 0; i < m.Count; i++)
                 m.Flags[i] = m.Depth(i) >= BareDepthM ? m.Flags[i] & ~SegBare : m.Flags[i] | SegBare;
+            m.MadeShows = MadeShowsNext(m);
             Measure(m, continuity, false, openSeason, 0f);
             Publish(m);
             m.LookVersion++;
@@ -716,6 +720,7 @@ namespace SkiResortMod.Systems
             m.TrailGun = RunSnowRules.PackGun.Stopped;
             m.OpenHeldHours = 0f;
             m.MakingAreaM2 = 0f;
+            m.MadeShows = false;
             m.State = RunSnowState.Closed;
             Measure(m, true);
             m.State = RunSnowState.Closed;
@@ -796,8 +801,23 @@ namespace SkiResortMod.Systems
                     h = h * 31 + (q | ((m.Flags[i] & (SegIcy | SegBare)) << 8));
                 }
                 // the first natural read ends the ribbon's provisional depth (TrailRibbonRules.ProvisionalDepthM)
-                return (h * 31 + MeltStep(m)) * 2 + (m.NaturalKnown ? 1 : 0);
+                return ((h * 31 + MeltStep(m)) * 2 + (m.NaturalKnown ? 1 : 0)) * 2 + (m.MadeShows ? 1 : 0);
             }
+        }
+
+        /// <summary>True when a segment holds made snow (BareDepthM or more) while the game's own snow there is gone (under BareDepthM; once
+        /// true, until it is MadeShowsOffM deep, so a dusting does not flip the look). A trail no groomer has worked shows the game's snow
+        /// (TrailRibbonRules.NaturalLookOf): with only a pump house it would stand green, open and skied on in a thaw. So it draws its
+        /// own snow while this holds. False before the first natural read (a load does not know the natural snow yet).</summary>
+        public static bool MadeShowsNext(TrailSnowModel m)
+        {
+            if (m == null || !m.NaturalKnown)
+                return false;
+            float under = m.MadeShows ? MadeShowsOffM : BareDepthM;
+            for (int i = 0; i < m.Count; i++)
+                if (m.Made[i] >= BareDepthM && !(m.Natural[i] >= under))
+                    return true;
+            return false;
         }
 
         // ---- the season rules (TrailSnowEnv.Seasons)

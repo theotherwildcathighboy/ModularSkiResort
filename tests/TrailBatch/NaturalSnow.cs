@@ -3,6 +3,7 @@
 //   TB-NS2 the look of a trail kind; DrawsNothing. TB-NS3 None: nothing on a natural trail with snow, chop and ice. TB-NS4 None with a
 //   slide: only the slide's bed (Debris), the same area as in the Sheet look, skirted. TB-NS6 the skiers on a natural trail (BareLift):
 //   0, but on a groomed neighbor's ribbon where the trail ends inside it. TB-NL8 an open trail's first build after a load (ProvisionalDepthM).
+//   TB-NS10 made snow on a trail never groomed draws once the game's snow is gone.
 //   TB-NS7 a groomed trail before its first grooming pass draws nothing (None); after it, the groomed plan of TB-NS1.
 // With TB_PREVIEW_DIR set: plan views of one natural trail on vanilla snow, Sheet and None.
 
@@ -126,7 +127,37 @@ namespace TrailBatch
                   $"a groomed trail before its first pass draws nothing ({tris} triangle(s), look {before}); after one pass the Sheet look " +
                   $"(look {after}) and the groomed plans are unchanged (hash {(unchanged ? "same" : "CHANGED")}); a cat track follows the same rule");
             NsCatTrackStamp();
+            NsMadeShows();
         }
+
+        // TB-NS10: a pump house and no grooming shed. In a thaw the game's snow goes and the made pack stays: the trail draws it.
+        private static void NsMadeShows()
+        {
+            var m = new TrailSnowModel(30) { StepM = 10f, State = RunSnowState.Open, Features = RunFeatures.Of(RunBase.Piste, true, false, false) };
+            bool At(float natural, float made)
+            {
+                for (int i = 0; i < m.Count; i++)
+                    m.Natural[i] = natural;
+                m.Made[3] = made;
+                int look = TrailSnowRules.LookKey(m), draw = TrailRibbonRules.DrawKey(m);
+                bool was = m.MadeShows;
+                m.MadeShows = TrailSnowRules.MadeShowsNext(m);
+                keys &= m.MadeShows == was || (TrailSnowRules.LookKey(m) != look && TrailRibbonRules.DrawKey(m) != draw);
+                return TrailRibbonRules.NaturalLookOf(TrailRules.TrailGroomed, TrailRibbonRules.OwnSnow(m)) == TrailRibbonRules.NaturalSheet;
+            }
+            keys = true;
+            bool loading = At(0f, 1.3f);     // no natural read since the load: not known to be bare
+            m.NaturalKnown = true;
+            bool winter = At(1f, 1.3f), thaw = At(0f, 1.3f), dusting = At(0.15f, 1.3f), fresh = At(0.3f, 1.3f), dustingAgain = At(0.15f, 1.3f);
+            bool summer = At(0f, 0f), thinMade = At(0f, 0.05f);
+            bool natural = At(0f, 1.3f) && TrailRibbonRules.NaturalLookOf(TrailRules.TrailNatural, true) == TrailRibbonRules.NaturalNone;
+            TrailSnowRules.ClearSnow(m, 100u);
+            Check(!loading && !winter && thaw && dusting && !fresh && !dustingAgain && !summer && !thinMade && natural && !m.MadeShows && keys, "TB-NS10",
+                  $"never groomed, 1.3 m made: drawn while loading {loading}, in 1 m natural {winter}, natural gone {thaw}, then 0.15 m {dusting}, " +
+                  $"0.3 m {fresh}, 0.15 m again {dustingAgain}; no made snow {summer}, 5 cm made {thinMade}; both look keys move with it {keys}");
+        }
+
+        private static bool keys;
 
         // TB-NS9: a cat track gets its first grooming stamp with no shed and no groomer limits, so it never stays plain for good
         private static void NsCatTrackStamp()

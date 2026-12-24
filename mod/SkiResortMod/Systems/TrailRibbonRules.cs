@@ -93,17 +93,18 @@ namespace SkiResortMod.Systems
 
         /// <summary>What a ribbon draws of its natural snow. Sheet: the Natural surface (a groomed trail's or cat track's segments the
         /// groomer has not worked yet, once it has worked any). None: a natural trail, or a groomed one or cat track before its first
-        /// pass, shows the game's own snow, only a slide's bed draws.</summary>
+        /// pass, shows the game's own snow, only a slide's bed draws. Made snow where the game's snow is gone draws the Sheet too
+        /// (OwnSnow).</summary>
         public const byte NaturalSheet = 0, NaturalNone = 1;
 
         /// <summary>The natural look of a trail kind: natural trails None, every other kind Sheet.</summary>
         public static byte NaturalLookOf(byte kind) => kind == TrailRules.TrailNatural ? NaturalNone : NaturalSheet;
 
-        /// <summary>The natural look of a trail with its snow: a groomed trail or cat track no groomer has worked yet (<paramref
-        /// name="groomedOnce"/> false: no segment has a grooming stamp) shows the game's snow, as a natural trail does (None), until its
+        /// <summary>The natural look of a trail with its snow: a groomed trail or cat track with no snow of its own to show (<paramref
+        /// name="ownSnow"/> false) shows the game's snow, as a natural trail does (None), until its
         /// first pass; else NaturalLookOf. A cat track needs no grooming shed for that pass.</summary>
-        public static byte NaturalLookOf(byte kind, bool groomedOnce) =>
-            (kind == TrailRules.TrailGroomed || kind == TrailRules.TrailCatTrack) && !groomedOnce ? NaturalNone : NaturalLookOf(kind);
+        public static byte NaturalLookOf(byte kind, bool ownSnow) =>
+            (kind == TrailRules.TrailGroomed || kind == TrailRules.TrailCatTrack) && !ownSnow ? NaturalNone : NaturalLookOf(kind);
 
         /// <summary>True when a groomer has worked any segment of the model (a grooming stamp, SkiTrailSnow.m_GroomFrame != 0). False for no
         /// model (a trail drawn since the snow system's last pass).</summary>
@@ -116,6 +117,10 @@ namespace SkiResortMod.Systems
                     return true;
             return false;
         }
+
+        /// <summary>True when a groomed trail or cat track draws its own snow: a groomer has worked it, or its made snow lies where the game's
+        /// snow is gone (TrailSnowRules.MadeShowsNext).</summary>
+        public static bool OwnSnow(TrailSnowModel m) => m != null && (m.MadeShows || GroomedOnce(m));
 
         /// <summary>True when a ribbon in this natural look has nothing to draw: None with no slide on the trail.</summary>
         public static bool DrawsNothing(byte natural, bool slide) => natural == NaturalNone && !slide;
@@ -1925,7 +1930,7 @@ namespace SkiResortMod.Systems
                     int lift = (int)math.round(math.min(MaxDepthLiftM, DepthLiftPerM * math.max(0f, s.DepthM)) / LookLiftStepM);
                     h = h * 31 + (surface | (cover << 8) | (lift << 12) | (wear << 20));
                 }
-                return h * 31 + TrailSnowRules.MeltStep(m);   // the melt look
+                return (h * 31 + TrailSnowRules.MeltStep(m)) * 2 + (m.MadeShows ? 1 : 0);   // the melt look; the made snow drawn or not
             }
         }
 
