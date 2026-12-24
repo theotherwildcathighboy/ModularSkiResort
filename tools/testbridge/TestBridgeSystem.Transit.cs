@@ -240,6 +240,20 @@ namespace SkiTestBridge
             return EntityManager.TryGetComponent(line, out RouteNumber number) ? number.m_Number : 0;
         }
 
+        private string TransitTypeAndNumber(Entity line, TransportLineData data)
+        {
+            return (data.m_CargoTransport ? "Cargo " : "") + data.m_TransportType + " " + TransitNumber(line);
+        }
+
+        /// <summary>The name the player gave the line, else "Tram 1".</summary>
+        private string TransitName(Entity line)
+        {
+            if (World.GetOrCreateSystemManaged<NameSystem>().TryGetCustomName(line, out string custom))
+                return custom;
+            return EntityManager.TryGetComponent(line, out PrefabRef prefab) && EntityManager.TryGetComponent(prefab.m_Prefab, out TransportLineData data)
+                ? TransitTypeAndNumber(line, data) : "line " + EntityId(line);
+        }
+
         private TransitLine TransitLineOf(Entity entity, TransitPolicy policy)
         {
             TransportLineData data = EntityManager.GetComponentData<TransportLineData>(EntityManager.GetComponentData<PrefabRef>(entity).m_Prefab);
@@ -250,7 +264,7 @@ namespace SkiTestBridge
                 Entity = entity,
                 Type = data.m_TransportType,
                 Cargo = data.m_CargoTransport,
-                TypeAndNumber = (data.m_CargoTransport ? "Cargo " : "") + data.m_TransportType + " " + TransitNumber(entity),
+                TypeAndNumber = TransitTypeAndNumber(entity, data),
                 Runs = RouteUtils.CheckOption(route, RouteOption.Inactive) ? "off" : RouteUtils.CheckOption(route, RouteOption.Day) ? "day"
                     : RouteUtils.CheckOption(route, RouteOption.Night) ? "night" : "always",
                 Short = (state.m_Flags & TransportLineFlags.NotEnoughVehicles) != 0,
@@ -259,7 +273,7 @@ namespace SkiTestBridge
                 Interval = state.m_VehicleInterval,
                 StopCount = TransportUIUtils.GetStopCount(EntityManager, entity),
             };
-            line.Name = World.GetOrCreateSystemManaged<NameSystem>().TryGetCustomName(entity, out string custom) ? custom : line.TypeAndNumber;
+            line.Name = TransitName(entity);
             line.Active = TransportUIUtils.GetRouteVehiclesCount(EntityManager, entity, ref line.Riders, ref line.Capacity);
             float interval = data.m_DefaultVehicleInterval;
             if (EntityManager.TryGetBuffer(entity, true, out DynamicBuffer<RouteModifier> modifiers))

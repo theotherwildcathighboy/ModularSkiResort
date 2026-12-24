@@ -27,7 +27,9 @@ school, sleep, shop for the household, leisure, go home.
 - **Sleep** is about 21:00 to 04:12 plus up to 4.8 h per person, earlier for children and the old (`CitizenBehaviorSystem.cs:1219-1267`), and
   moves around the shift. Leisure trips are cut to the time left until sleep or work (`:487-560`).
 - **The car:** adults and teens take a free car of the household when they leave (`:55-108`); it comes back to the household only at home (`:568-588`).
-  - In a test: "has no car" in a trip record often means "another member has it". Count `CarKeeper`, not households with a car.
+  - In a test: ask the person. `why citizen=<id>` gives hours, car, target and what is left of the trip in one line; `why near=x,z,radius` counts
+    everybody on the way to a place.
+  - "Has no car" in a trip record often means "another member has it". Count `CarKeeper`, not households with a car.
 
 ## Leisure and outings
 
@@ -70,6 +72,9 @@ One search over all ways at once; the cheapest total wins. Cost = time x a + beh
   the ticket price as money.
 - **The cap:** a trip above 17,000 x priority / 128 finds no path: going home 25,500, work 12,750, shopping and tourist sights 8,500, leisure 4,250 to
   12,750 (`TripPriorityParametersPrefab.cs`, defaults). At a time value of 10 that is 850 s = 4.7 game hours for 8,500.
+- **The cost of a trip is gone once it starts** (`TripNeededSystem.cs:1582-1586`), only the path stays. `why` then adds up the path that is left.
+- **The time in the game's answer has no waits**: `PathInformation.m_Duration` is length by speed; waiting at stops is only in the cost. `why` adds
+  the expected wait (`waitS`).
 - **Traffic is learned slowly.** The search uses a lane's measured speed (`PathUtils.cs:61`), kept in four slots around 0, 6, 12 and 18 h
   and mixed in 32 times a day by at most one eighth (`TrafficFlowSystem.cs:68-73`, `:315-317`, `:320`). After a change of the roads a slot is about
   63 % there after one game day.

@@ -93,6 +93,8 @@ test('br arguments: key=value, raw JSON, + and --pick per call', () => {
     assert.deepEqual([p.calls.length, p.calls[0].pick, p.calls[1].pick, p.opts.max], [2, ['x.y', 'z'], null, '5']);
 });
 test('br arguments: a line name with a space, a point with a radius', () => {
+    assert.deepEqual(toRequest(['why', 'citizen=123456:7']), { op: 'why', citizen: '123456:7' }, 'an entity id stays text');
+    assert.deepEqual(toRequest(['why', 'near=-100,250.5,400']), { op: 'why', near: '-100,250.5,400' });
     assert.deepEqual(toRequest(['transit', 'action=set', 'line=Tram 1', 'vehicles=17', 'near=10,-20.5,300']), { op: 'transit', action: 'set', line: 'Tram 1', vehicles: 17, near: '10,-20.5,300' });
 });
 test('br js: a semicolon, a comment, statements, await and return; a typing error names its line', async () => {
