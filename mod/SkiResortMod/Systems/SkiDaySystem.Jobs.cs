@@ -1876,7 +1876,6 @@ namespace SkiResortMod.Systems
                         OnLiveSign = true,
                         Active = hasB && !BuildingUtils.CheckOption(b, BuildingOption.Inactive),
                         Destroyed = Destroyeds.HasComponent(l) || Deleteds.HasComponent(l) || !hasB,
-                        LeisureTagged = LeisureProviders.HasComponent(l),
                         HasRoad = hasB && b.m_RoadEdge != Entity.Null,
                     };
                     int hills = hillArea >= 0 && hillArea < areaCount ? hillLodges[hillArea] : 0;
@@ -1884,11 +1883,6 @@ namespace SkiResortMod.Systems
                     LodgeReject[li] = (byte)verdict;
                     if (li < LodgePresale.Length)
                         LodgePresale[li] = 0;   // the pre-season sale pools households by the real lodges only
-                    if (verdict == SkiDayRules.LodgeReject.NoLeisureTag)
-                    {
-                        facts.LeisureTagged = true;
-                        gated[li] = (byte)(SkiDayRules.CheckDepot(facts, hills) == SkiDayRules.LodgeReject.None ? 1 : 0);
-                    }
                 }
                 hillLodges.Dispose();
 

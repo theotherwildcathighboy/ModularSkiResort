@@ -34,14 +34,14 @@ A claim carries `SkiDayTiming.FlagToDepot` (claim Flags bit 128). `SentDepot` / 
 
 `SkiGuestCounterSystem.RebuildMap` adds an active linked depot to the target map, outside the lodge counters (`Guests [targets]` prints
 `N bus depot(s) counted`). Arrivals there count as the area's guests and pay tickets, lessons and passes through the usual ticket
-pass. No lodge spend: `SkiLiftTicketSystem` reads spend only from `LodgeDefs`. The depot keeps its LeisureProvider, because `CheckLodge`'s tag
-rule wants it and vanilla's `LeisureSystem` searches on it. So a vanilla leisure visitor who picks the depot also counts and pays
-(DECISIONS 505).
+pass. No lodge spend: `SkiLiftTicketSystem` reads spend only from `LodgeDefs`. The depot has no LeisureProvider:
+ResortParkRulesSystem (P4) removes the tag and the prefab data, so vanilla leisure seekers skip it. `CheckDepot` therefore never asks for
+the tag. From 1.0.5 to 1.1.3 it did, and no depot received a guest.
 
 ## Bill
 
-Every 1,024 sim frames (the lift charge's cadence) `Charge` reads `SkiDaySystem.CopyDepots`. Each depot whose verdict is `SkiBusRules.IsBilled` (None,
-or NoLeisureTag: a temporary gate) bills `SkiBusRules.MonthlyBill(DistanceM)` = 1,500 + 300 per straight-line km to the area's nearest
+Every 1,024 sim frames (the lift charge's cadence) `Charge` reads `SkiDaySystem.CopyDepots`. Each depot whose verdict is `SkiBusRules.IsBilled` (only
+None) bills `SkiBusRules.MonthlyBill(DistanceM)` = 1,500 + 300 per straight-line km to the area's nearest
 hill lodge. The bill accrues on an `AccrualMeter` (tag `Bus`), like the lift charge and the run upkeep. The meter keeps the pass gate,
 the carry and the PlayerMoney debit. It writes the `Bus [charge]` lines (a rounded-rate change, a heartbeat, a folded burst). It writes
 one `Bus [idle]` line per reason transition (no working depot). Shares go to `SkiResortLedger.AddBusCharge` on every pass, paid or not, as the lift charge books its own.
