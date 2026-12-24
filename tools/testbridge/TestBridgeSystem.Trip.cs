@@ -55,7 +55,7 @@ namespace SkiTestBridge
 
         private JObject TripCommand(JObject args)
         {
-            string action = (string)args["action"] ?? (args["to"] != null ? "start" : "read");
+            string action = (string)args["action"] ?? (args["to"] != null || args["from"] != null || args["citizen"] != null ? "start" : "read");
             switch (action)
             {
                 case "start": return TripStart(args);
@@ -97,7 +97,7 @@ namespace SkiTestBridge
                 throw new ArgumentException("trip: to (x,z or index:version)");
 
             TripClear();
-            var trip = new TripAsk { Frame = m_Simulation.frameIndex, WalkSpeed = PathWalkSpeed };
+            var trip = new TripAsk { Frame = m_Simulation.frameIndex, WalkSpeed = PeopleWalkSpeed() };
             m_Trip = trip;   // from here on `clear` and the next start remove what was made
             TripEnd from = args["from"] != null ? TripEndOf(trip, (string)args["from"], reach) : TripPlaceOf(trip, citizen, reach);
             TripEnd to = TripEndOf(trip, goal, reach);

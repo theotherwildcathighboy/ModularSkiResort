@@ -4,11 +4,23 @@ How the simulation works, as far as a test needs it. Each rule was read in the d
 are left out (`TransportLineSystem.cs` is `Game.Simulation/TransportLineSystem.cs`). A number called "default" is the prefab class's: the
 shipped asset can hold another one, so read it in the game before you build on it. What was not checked says so.
 
+## The most important fact: one second of moving is 20 seconds on the clock
+
+People and cars move in real seconds, the clock runs 19.8 times as fast: **1 second of the simulation = 0.33 minutes on the clock**
+(262,144 frames a day, `TimeSystem.cs:18`; 60 frames a second). So distance costs far more of the day than it looks:
+
+| 1 km | Speed | Seconds | On the clock |
+|---|---|---|---|
+| on foot | 6 km/h, the default (`HumanPrefab.cs:14`, `:43`) | 600 | **198 min** |
+| by car or bus, no traffic and no stops | 50 km/h | 72 | 24 min |
+
+- In a test: a stop 500 m from the door costs 99 minutes on foot before any wait. A line that comes every 300 s comes every 99 minutes on the clock.
+  Judge a trip by the clock minutes of `trip` or `why`, never by the look of the map.
+
 ## Time
 
-- **262,144 sim frames are one game day, and one game day is one month** (`TimeSystem.cs:18`). 60 frames are 1 second of the simulation. One
-  game hour is 10,923 frames = 182 s, one second is 0.33 minutes on the clock. Path times, waits and line intervals are in these seconds.
-  - In a test: a 30 minute trip on the clock is only 91 s of driving. A "daily" number is a month's number.
+- **262,144 sim frames are one game day, and one game day is one month** (`TimeSystem.cs:18`). One game hour is 10,923 frames = 182 s. Path times,
+  waits and line intervals are in these seconds. A "daily" number is a month's number.
 - **At most 8 steps run per picture** and never more than speed x 2 (`SimulationSystem.cs:255`), and steps also wait for path results
   (`:231-246`). So speed 8 at 10 pictures per second gives 80 steps, not 480. Read `perf` `simFramesPerSecond`, not the speed.
 - **What stands still:** speed 0, a dialog with the pause barrier, a window without focus (`TimeUISystem.cs:119-150`), a load. Placing, bulldozing

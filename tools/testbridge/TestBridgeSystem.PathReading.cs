@@ -14,6 +14,7 @@ using Game.Pathfind;
 using Game.Prefabs;
 using Game.Routes;
 using Newtonsoft.Json.Linq;
+using Unity.Collections;
 using Unity.Entities;
 using Unity.Mathematics;
 
@@ -21,7 +22,7 @@ namespace SkiTestBridge
 {
     public partial class TestBridgeSystem
     {
-        private const float PathWalkSpeed = 5.555556f;    // PersonalCarAISystem.cs:751, the game's value for a person it does not know
+        private const float PathFootLimit = 5.555556f;    // the lanes' limit on foot (PathUtils.cs:1404). People are slower: PeopleWalkSpeed
         private const float PathCarSpeed = 277.77777f;    // no limit of its own: the lane's limit counts
 
         /// <summary>One path, or the rest of one. Seconds are simulation seconds (60 frames).</summary>
@@ -61,9 +62,25 @@ namespace SkiTestBridge
 
         private static string PathMeters(double m) => m < 1000.0 ? $"{m:0} m" : $"{m / 1000.0:0.0} km";
 
-        private PathReading ReadPath(Entity owner, float walkSpeed = PathWalkSpeed, float carSpeed = PathCarSpeed)
+        private float m_PeopleWalkSpeed;
+
+        /// <summary>Meters per second on foot: the middle of the resident prefabs (6 km/h by default, HumanPrefab.cs:14).</summary>
+        private float PeopleWalkSpeed()
+        {
+            if (m_PeopleWalkSpeed > 0f)
+                return m_PeopleWalkSpeed;
+            using EntityQuery query = EntityManager.CreateEntityQuery(ComponentType.ReadOnly<HumanData>(), ComponentType.ReadOnly<ResidentData>());
+            using NativeArray<HumanData> people = query.ToComponentDataArray<HumanData>(Allocator.Temp);
+            List<float> speeds = people.Select(p => p.m_WalkSpeed).Where(s => s > 0f).OrderBy(s => s).ToList();
+            return speeds.Count == 0 ? 6f / 3.6f : m_PeopleWalkSpeed = speeds[speeds.Count / 2];
+        }
+
+        /// <summary>walkSpeed 0 = that of most people.</summary>
+        private PathReading ReadPath(Entity owner, float walkSpeed = 0f, float carSpeed = PathCarSpeed)
         {
             var path = new PathReading();
+            if (walkSpeed <= 0f)
+                walkSpeed = PeopleWalkSpeed();
             if (!EntityManager.TryGetBuffer(owner, true, out DynamicBuffer<PathElement> elements))
                 return path;
             int from = EntityManager.TryGetComponent(owner, out PathOwner state) ? math.max(0, state.m_ElementIndex) : 0;   // before it: already done
@@ -104,7 +121,7 @@ namespace SkiTestBridge
             else if (EntityManager.HasComponent<Game.Net.PedestrianLane>(target))
             {
                 path.WalkM += m;
-                path.Moving += m / math.max(0.1f, walkSpeed);
+                path.Moving += m / math.clamp(walkSpeed, 0.1f, PathFootLimit);
             }
             else if (EntityManager.TryGetComponent(target, out Game.Net.CarLane road))
             {
@@ -117,7 +134,7 @@ namespace SkiTestBridge
             {
                 // Ways over a lot. The other links have no length for the pathfinder (PathUtils.cs:1401-1409)
                 bool onFoot = (link.m_Flags & Game.Net.ConnectionLaneFlags.Pedestrian) != 0;
-                path.Moving += m / (onFoot ? math.min(walkSpeed, PathWalkSpeed) : 3f);
+                path.Moving += m / (onFoot ? math.clamp(walkSpeed, 0.1f, PathFootLimit) : 3f);
                 if (onFoot)
                     path.WalkM += m;
                 else
