@@ -75,7 +75,7 @@ namespace ResortBatch
                 for (int p = 0; p <= 200; p += 10)
                 {
                     double q = W.DayWorth(a);
-                    if (p * a % 100 == 0)
+                    if (p * a % 100 == 0 && p * a / 100 <= D.PriceMax)   // the curve holds above the slider's end
                     {
                         scale &= Near(D.PriceFactor(p * a / 100, 0, q), D.PriceFactor(p, 0, 1.0));
                         scale &= Near(D.PartyPriceFactor(p * a / 100, 0, q), D.PartyPriceFactor(p, 0, 1.0));

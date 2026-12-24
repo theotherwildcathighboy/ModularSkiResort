@@ -114,7 +114,7 @@ namespace TrailBatch
                   GroomDemandRules.LossPct(double.NaN) == 0, "TB-GD5", "the percent the hub shows");
             string dir = System.IO.Path.Combine("mod", "SkiResortMod", "Systems");
             string jobs = System.IO.File.ReadAllText(System.IO.Path.Combine(dir, "SkiDaySystem.Jobs.cs"));
-            Check(jobs.Split(new[] { "aj.GroomFactor, aj.Worth)" }, StringSplitOptions.None).Length == 3, "TB-GD4", "the claim and its measure do not both take the area's factor");
+            Check(jobs.Split(new[] { "aj.GroomFactor, aj.Worth, guestWorth)" }, StringSplitOptions.None).Length == 3, "TB-GD4", "the claim and its measure do not both take the area's factor");
             string answers = System.IO.File.ReadAllText(System.IO.Path.Combine(dir, "SkiOperationsSystem.Answers.cs"));
             string demand = answers.Substring(answers.IndexOf("internal double GroomDemandOf", StringComparison.Ordinal), 700);
             Check(demand.Contains("if (!InForce || !m_Rated ||") && !demand.Contains("Ready()"), "TB-GD6", "the free season is judged, or the claim pass reads the buildings");

@@ -1376,7 +1376,8 @@ namespace ResortBatch
             Eq((int)HubProblemCode.TrailLooseEnd, 37, w, "HubProblemCode.TrailLooseEnd");
             Eq((int)HubProblemCode.SkiDaysOutOfTime, 38, w, "HubProblemCode.SkiDaysOutOfTime");
             Eq((int)SkiDayRules.ReachCause.OutOfTime, 4, w, "the cause that HubProblems knows by number");
-            Eq(Enum.GetValues(typeof(HubProblemCode)).Length, 38, w, "HubProblemCode has 38 values (append only)");
+            Eq(Enum.GetValues(typeof(HubProblemCode)).Length, 39, w, "HubProblemCode has 39 values, 0 to 38 (append only)");
+            Eq((int)HubProblemCode.SkiDaysOutOfTime, 38, w, "SkiDaysOutOfTime is the last one");
             Eq((int)HubSkiDayState.Full, 7, w, "HubSkiDayState.Full");
             Eq((int)HubSkiDayState.CutOff, 8, w, "HubSkiDayState.CutOff (r23/hub)");
             Eq(Enum.GetValues(typeof(HubSkiDayState)).Length, 9, w, "HubSkiDayState has 9 values");
