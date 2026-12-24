@@ -671,6 +671,7 @@ shape ResortLive.passNow : number
 shape ResortLive.passRiseMask : number
 shape ResortLive.passRisePct : number
 shape ResortLive.passSaleMask : number
+shape ResortLive.passSeasonPct : number
 shape ResortLive.passTicket : number
 shape ResortLive.passesInForce : number
 shape ResortLive.passesPreSeason : number
@@ -703,6 +704,7 @@ shape ResortLive.seasonMapOpen : number
 shape ResortLive.seasonMonth : number
 shape ResortLive.seasonOpen : number
 shape ResortLive.seasonOwn : boolean
+shape ResortLive.seasonPassTicket : number
 shape ResortLive.sharePct : number
 shape ResortLive.sign : Entity
 shape ResortLive.signPanel : SignPanel

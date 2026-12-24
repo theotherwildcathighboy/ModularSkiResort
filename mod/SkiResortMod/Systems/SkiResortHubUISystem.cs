@@ -4336,6 +4336,10 @@ namespace SkiResortMod.Systems
                 writer.Write(r.PassLimitBy);
                 writer.PropertyName("passTicket");
                 writer.Write(r.PassTicket);
+                writer.PropertyName("seasonPassTicket");
+                writer.Write(r.SeasonPassTicket);
+                writer.PropertyName("passSeasonPct");
+                writer.Write(r.PassSeasonPct);
                 writer.PropertyName("skiDaysRoom");
                 writer.Write(r.SkiDaysRoom);
                 writer.PropertyName("budgets");

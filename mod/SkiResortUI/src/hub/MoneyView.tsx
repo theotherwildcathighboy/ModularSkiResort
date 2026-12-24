@@ -22,7 +22,7 @@ import {
   DEMAND_EXAMPLE_BELOW, PASS_FULL_AT, destFee, destSharePct, PASS_PRICE_STOPS, PASS_SPAN, PRICE_STOPS, RISE_STOPS, areaTicketOf, calendarMonthOf,
   cityIncomeShown, clampPassPrice, clampRisePct, cycleMonth, defaultPlan, demandHeat, demandWord, fewerPct, firstBit, hubPrice, lastBit, liveOf, monthChip,
   netRowShown, passFullPrice, passesShown, planMonthsArg, planOf, planWindow, presaleShown, priceInMonth, priceLineMode, sightseeingFare, dayWorth, DAY_WORTH_MAX,
-  judgedShare, passTicketOf, passesSoldOut, sanitizePlan, schoolBuiltOf, schoolClosedKey, schoolState, closedWhy, convertWaiting, seasonMonthOf, ticketsRow,
+  judgedShare, passTicketOf, seasonPassTicketOf, passesSoldOut, sanitizePlan, schoolBuiltOf, schoolClosedKey, schoolState, closedWhy, convertWaiting, seasonMonthOf, ticketsRow,
   winterMonthMask, guestPriceFactor, guestPriceFull, guestPartyPriceFull, guestPassDemand, guestPassTicket, guestWorth, budgetRange, factorPct,
 } from "./hubRules";
 import type { Budgets, ClosedWhy, PassPlan, PlanWindow, SchoolState } from "./hubRules";
@@ -240,7 +240,7 @@ function PassesMonthRow({ l, city, samples, t }: { l: ResortLive | null; city: C
   );
 }
 
-/** The "Also" block's pass rows: the season's pass sales, the pre-season part, the pass holders skiing. */
+/** The "Also" block's pass rows: the season's pass sales, the part households bought at home (the hourly sale), the pass holders skiing. */
 function PassRows({ l, month, samples, t }: { l: ResortLive | null; month: string; samples: NumberSamples; t: Translate }): JSX.Element {
   const sold = l ? l.passesSoldSeason : -1;
   const holders = l ? l.passHoldersThisMonth : -1;
@@ -469,7 +469,7 @@ function MonthStrip({ plan, seasonMonth, firstMonth, winterMask, off, onPick, t 
  *  the first slider sets the EARLY price of the NEXT plan (the plan the area's controls edit: this season's while its sale has
  *  not started, else the next season's). Under it: the rise per step (0-50 %) and the 12-month strip (on sale / rise months). The sale
  *  line says the price paid now in THIS season's plan and how long it holds, with the demand word of that price (hubRules.planDemand =
- *  C# SkiPassPlanRules.Demand: value left counted in the winter). Once this season's sale started its plan is locked, so a change shows
+ *  C# SkiPassPlanRules.Demand: value left counted in the winter, or in the player's own season). Once this season's sale started its plan is locked, so a change shows
  *  as a "Next season" line. Drawn while passes are on (an Options setting). Without a live row (C# not sent yet) the Options price and
  *  the default plan stand in.
  *  Every row is drawn in every state, so
@@ -487,7 +487,8 @@ function PassLine({ sign, city, l, t }: { sign: Entity; city: CityStats; l: Reso
   const [rise, setRise] = useState({ v: riseNow, base: riseNow });
   const onRise = useCallback((v: number) => setRise((p) => (p.v === v && p.base === riseNow ? p : { v, base: riseNow })), [riseNow]);
   const paid = areaTicketOf(l, city);
-  const ticket = passTicketOf(l, paid);   // what the pass is judged against, by a household with a budget of 1
+  const counted = passTicketOf(l, paid);
+  const ticket = seasonPassTicketOf(l, paid);   // what the pass is judged against, by a household with a budget of 1
   const worth = dayWorth(l);
   if (!(city.passShare > 0)) return null;
   const ticketsOff = !(paid > 0);
@@ -518,7 +519,8 @@ function PassLine({ sign, city, l, t }: { sign: Entity; city: CityStats; l: Reso
     // The lever line: above the limit fewer buy; below it as many buy at a lower price; at it, none (either way trades). None while the
     // price of the running sale is locked.
     locked && open ? null : judged > full ? t(HUB_LOC.moneyPassTipLower) : judged < full ? t(HUB_LOC.moneyPassTipRaise) : null,
-    <LocText key="l" entry={HUB_FMT.moneyPassTipLimit} args={{ N: numArg(Math.ceil((PASS_FULL_AT + PASS_SPAN) * guestWorth(worth, most) / worth - 1e-9), Unit.Integer) }} />,
+    <LocText key="l" entry={HUB_FMT.moneyPassTipLimit} args={{ N: numArg(Math.ceil((PASS_FULL_AT + PASS_SPAN) * guestWorth(worth, most) / worth * (counted > 0 ? ticket / counted : 1) - 1e-9), Unit.Integer) }} />,
+    !!l && l.passSeasonPct >= 0 && l.passSeasonPct !== 100 && <LocText key="w" entry={HUB_FMT.moneyPassTipSeasonWorth} args={{ PCT: numArg(l.passSeasonPct, Unit.Percentage) }} />,
     t(HUB_LOC.moneyPassTipLocked),
     locked && t(HUB_LOC.moneyPassTipSeason),
     !!l && t(l.planOnDefault ? HUB_LOC.moneyPassTipPool : HUB_LOC.moneyPassTipOwnPlan),
@@ -563,7 +565,7 @@ function PassLine({ sign, city, l, t }: { sign: Entity; city: CityStats; l: Reso
           MONTH2: monthName(calendarMonthOf(lastBit(plan.saleMask), firstMonth), t),
         }} />
       </div>
-      <DestLine city={city} ticket={paid} price={inForce.early} tolerance={l && l.dayWorthPct > 0 ? l.priceTolerance : -1} worth={worth} counted={ticket} t={t} />
+      <DestLine city={city} ticket={paid} price={inForce.early} tolerance={l && l.dayWorthPct > 0 ? l.priceTolerance : -1} worth={worth} counted={counted} t={t} />
       <UseDefault label={t(HUB_LOC.moneyUseDefaultPass)} live={!!l && l.planOwn} onSelect={() => hubTriggers.setAreaUseDefault(sign, 2)} />
     </div>
     </>
@@ -577,8 +579,8 @@ const LIMIT_BY: Readonly<Record<number, LocEntry>> = { 1: HUB_LOC.moneySaleTipTr
  *  now and the last month it holds, with the demand word of that price. Opening: the early price. Stepped: the risen price with its rise
  *  over the early price. Before the run: when it opens; after it: when the next season's sale opens (`nextOpen`). The tooltip names the
  *  next rise, the passes in force with their limit (`held`, `limit`), what sets that limit (`limitBy`: only the trails, the lodges or the
- *  lifts can raise it while a sale runs, its price is locked) and, in the winter, the share of
- *  the winter left. the line always holds its place: "–" while the season's months
+ *  lifts can raise it while a sale runs, its price is locked) and, late in the sale, what a pass
+ *  is still worth (`valueLeftPct`). the line always holds its place: "–" while the season's months
  *  are not known, and with lift tickets off the line says there is no pass sale. */
 function SaleLine({ win, ticketsOff, nextOpen, risePct, word, valueLeftPct, held, limit, limitBy, t }: {
   win: PlanWindow | null; ticketsOff: boolean; nextOpen: number; risePct: number; word: string; valueLeftPct: number;

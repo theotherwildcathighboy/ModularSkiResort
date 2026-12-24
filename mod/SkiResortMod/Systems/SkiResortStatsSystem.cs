@@ -156,7 +156,7 @@ namespace SkiResortMod.Systems
         // season's first month) and the plan the next season gets (PassNext*). PlanOwn = the next plan is the area's own; PlanLocked = the
         // plan in force is locked (its sale started); PlanOnDefault = the plan in force is the Options default (pool passes).
         // PassNow = the pass price now (0 = not on sale), PassDemandPct = the pass demand now in percent (value left), ValueLeftPct = the
-        // share of the winter still ahead, SeasonMonth = the season month now (0..11), SeasonFirstMonth = the calendar month (1..12) of
+        // share of the winter (with the player's months, of that season) still ahead, SeasonMonth = the season month now (0..11), SeasonFirstMonth = the calendar month (1..12) of
         // season month 0, WinterStart / WinterEnd = the winter in season positions. -1 on the Not linked row.
         public int AreaTicket; public bool TicketOwn;
         public int AreaLesson, LessonDefault; public bool LessonOwn;
@@ -168,8 +168,9 @@ namespace SkiResortMod.Systems
         // DayWorthPct = what a day at the area is worth to a guest, 100..300 (SkiWorthRules.DayWorth in percent): the price curves stretch
         // by it. PassLimit = the most season passes the area can have in force this season, PassesInForce = how many it has (both from
         // its last hourly sale run; the sale stops at the limit). -1 unknown. PassLimitBy = what sets the limit (SkiDayLimit: 1 trails,
-        // 2 lodges, 4 lifts, 0 unknown). PassTicket = the ticket a pass is judged against (SkiWorthRules.PassTicket), -1 unknown.
-        public int DayWorthPct, PassLimit, PassesInForce, PassLimitBy, PassTicket;
+        // 2 lodges, 4 lifts, 0 unknown). PassTicket = the ticket a destination pass is judged against (SkiWorthRules.PassTicket),
+        // SeasonPassTicket = the one for a season pass (AreaPrice.SeasonTicket), PassSeasonPct = the season's worth behind it (100 in automatic). -1 unknown.
+        public int DayWorthPct, PassLimit, PassesInForce, PassLimitBy, PassTicket, SeasonPassTicket, PassSeasonPct;
         // The skier capacity at once without the parking term (SkiDayAreaView.Room), -1 unknown. SkiDaysCap is lower while parking binds.
         public int SkiDaysRoom;
         // The guests by budget (SkiBudgetRules.Shares, parts of 1,000: 8 steps of residents, 8 of tourists). Null = not known (the plain curves).
@@ -3628,7 +3629,7 @@ namespace SkiResortMod.Systems
                 AreaTicket = -1, AreaLesson = -1, LessonDefault = -1, PassEarly = -1, PassRisePct = -1, PassSaleMask = -1, PassRiseMask = -1,
                 PassNextEarly = -1, PassNextRisePct = -1, PassNextSaleMask = -1, PassNextRiseMask = -1,
                 PassNow = -1, PassDemandPct = -1, ValueLeftPct = -1, SeasonMonth = -1, SeasonFirstMonth = -1, SeasonOpen = -1, SeasonClose = -1, SeasonMapOpen = -1, SeasonMapClose = -1,
-                WinterStart = -1f, WinterEnd = -1f, DayWorthPct = -1, PassLimit = -1, PassesInForce = -1, PassTicket = -1,
+                WinterStart = -1f, WinterEnd = -1f, DayWorthPct = -1, PassLimit = -1, PassesInForce = -1, PassTicket = -1, SeasonPassTicket = -1, PassSeasonPct = -1,
             };
             if (m_LiftCharge.TryGetResort(Entity.Null, out SkiLiftChargeSystem.ResortLiftCharge charge))
             {
@@ -3682,7 +3683,7 @@ namespace SkiResortMod.Systems
             live.PlanLocked = ap.R.Locked != 0;
             live.PlanOnDefault = ap.R.OnDefault != 0;
             live.PassNow = ap.SalePrice;
-            live.PassDemandPct = ap.SalePrice > 0 ? HubRules.Percent(SkiBudgetRules.MeanPassDemand(live.Budgets, ap.SalePrice, ap.PassTicket, ap.ValueLeft, ap.Worth)) : -1;
+            live.PassDemandPct = ap.SalePrice > 0 ? HubRules.Percent(SkiBudgetRules.MeanPassDemand(live.Budgets, ap.SalePrice, ap.SeasonTicket, ap.ValueLeft, ap.Worth)) : -1;
             live.ValueLeftPct = HubRules.Percent(ap.ValueLeft);
             live.SeasonMonth = SkiPassPlanRules.MonthOf(ap.SeasonPos);
             live.SeasonFirstMonth = ap.FirstMonth;
@@ -3690,6 +3691,8 @@ namespace SkiResortMod.Systems
             live.WinterEnd = (float)ap.WinterEnd;
             live.DayWorthPct = ap.WorthKnown ? HubRules.Percent(ap.Worth) : -1;
             live.PassTicket = ap.PassTicket;
+            live.SeasonPassTicket = ap.SeasonTicket;
+            live.PassSeasonPct = (int)math.round(100.0 * ap.SeasonWorth);   // up to 125, HubRules.Percent stops at 100
         }
 
         /// <summary>The Net rows (and the two earlier rows that are Net terms: TicketsThisMonth, LessonIncomeMonth) from the terms
@@ -4553,6 +4556,8 @@ namespace SkiResortMod.Systems
                 h = Mix(h, (uint)r.PassLimit);
                 h = Mix(h, (uint)r.PassLimitBy);
                 h = Mix(h, (uint)r.PassTicket);
+                h = Mix(h, (uint)r.SeasonPassTicket);
+                h = Mix(h, (uint)r.PassSeasonPct);
                 h = Mix(h, (uint)r.PassesInForce);
                 h = Mix(h, (uint)r.SkiDaysRoom);
                 for (int b = 0; r.Budgets != null && b < r.Budgets.Length; b++)
@@ -4958,7 +4963,7 @@ namespace SkiResortMod.Systems
               .Append(" rise 0x").Append(l.PassRiseMask.ToString("X3")).Append(l.PlanLocked ? " locked" : "").Append(l.PlanOnDefault ? " default" : " own")
               .Append(", next early ").Append(l.PassNextEarly).Append(" +").Append(l.PassNextRisePct).Append(" % sale 0x").Append(l.PassNextSaleMask.ToString("X3"))
               .Append(" rise 0x").Append(l.PassNextRiseMask.ToString("X3")).Append(", pass now ").Append(l.PassNow).Append(" demand ").Append(l.PassDemandPct)
-              .Append(" %, value left ").Append(l.ValueLeftPct).Append(" %, a day is worth ").Append(l.DayWorthPct)
+              .Append(" %, season worth ").Append(l.PassSeasonPct).Append(" %, value left ").Append(l.ValueLeftPct).Append(" %, a day is worth ").Append(l.DayWorthPct)
               .Append(" %, passes in force ").Append(l.PassesInForce).Append(" of ").Append(l.PassLimit)
               .Append(", turned away by price this month ").Append(l.PriceTurnedThisMonth).Append(" / last ").Append(l.PriceTurnedLastMonth)
               .Append("; pre-season passes ").Append(l.PassesPreSeason).Append(" +").Append(l.PassIncomePreSeason)

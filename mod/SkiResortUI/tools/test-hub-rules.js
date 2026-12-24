@@ -1348,7 +1348,8 @@ function run(srcDir) {
     // trails 10700 -> 11010: the season line, its two months and their tooltips (292 over), plus a small margin.
     // City limits: tools 13400 -> 13640 (the refusals of a trail, bowl, cat track and halfpipe outside the city, and Connect's "no other trail";
     // 180 over), build 3480 -> 3520 (the dock's Create reason, 8 over), trails 10560 -> 10700 (why Connect left a trail's end loose, 81 over).
-    const HUB_TEXT_BUDGET = { overview: 19800, trails: 11010, lifts: 2820, guests: 5650, buildings: 1360, money: 5800, history: 2250, build: 3520, tools: 13640 };
+    // money 5800 -> 5950: a pass by the player's season months (its worth, and the season left for a late buyer; 138 over).
+    const HUB_TEXT_BUDGET = { overview: 19800, trails: 11010, lifts: 2820, guests: 5650, buildings: 1360, money: 5950, history: 2250, build: 3520, tools: 13640 };
     const VIEW_FILES = {
       overview: ["OverviewView", "StatusBlock", "ViewTiles", "SyncCard", "MergeCard", "MergedFold", "SnowReport", "TodayCard", "HubHeader", "StartCard", "BusCard"],
       trails: ["RunsView", "RunList", "RunPropControls", "QuickRunsControls", "ConvertCard", "TrailMap", "TreeControls", "SeasonDates"],
@@ -2558,6 +2559,8 @@ function run(srcDir) {
     eq("T314.9 the ticket that earns the most", [[0, 1], [40, 1], [20, 1.5], [40, 1.88], [40, 2]].map(([tol, w]) => R.bestTicket(tol, w)), [120, 140, 190, 246, 260]);
     eq("T314.10 a pass counts the ticket only up to there", [[100, 0, 1], [200, 0, 1], [400, 0, 1], [246, 40, q], [400, 40, q], [0, 40, q]].map(([p, tol, w]) => R.passTicket(p, tol, w)), [100, 120, 120, 246, 246, 0]);
     eq("T314.11 the live row's pass ticket wins, the ticket stands in before it", [R.passTicketOf({ passTicket: 120 }, 200), R.passTicketOf({ passTicket: -1 }, 200), R.passTicketOf(null, 90)], [120, 200, 90]);
+    eq("R334 the season pass is judged against its own ticket, the pass ticket stands in before it",
+      [R.seasonPassTicketOf({ passTicket: 100, seasonPassTicket: 58 }, 200), R.seasonPassTicketOf({ passTicket: 100, seasonPassTicket: -1 }, 200), R.seasonPassTicketOf(null, 90)], [58, 100, 90]);
     eq("T314.12 a ticket above the best one sells no destination pass more", [R.destSharePct(50, 700, 400, 0, 1), R.destSharePct(50, 700, 400, 0, 1, 120), R.destSharePct(50, 700, 400, 0, 1, 200)], [13, 13, 16]);
     // The Money view: a price that cannot change now gives no advice, and an unknown worth draws no red track
     const money = fs.readFileSync(path.join(srcDir, "hub", "MoneyView.tsx"), "utf8");

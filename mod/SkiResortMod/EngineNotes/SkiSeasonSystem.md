@@ -72,7 +72,8 @@ A change to months that open in spring or summer can raise the key when the new 
 - Staff: the key of `SkiSeasonOpened` no longer matches. With an open trail the next poll writes the new key, so nothing happens. With no open
   trail for 12 hours the area goes off-season, as on the first day of any new season.
 - The free season without shed and pump house ends (`SkiOperationsSystem.md`).
-- Season passes have their own key (`SkiMoneyRules`) and do not move.
+- Season passes have their own key (`SkiMoneyRules`), and it does not move. Their worth and the sale months of the default plan follow the
+  dates (`PassSeasonOf`, `SkiLiftTicketSystem.md`).
 
 ## The snow guns
 

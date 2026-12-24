@@ -49,6 +49,10 @@ Notes...
 - With other months than the map's, the trails close at the end of the last month, even with snow left. A trail still opens only with enough snow.
 - A season of all year, for example June to May, never closes the ski area. Its trails open and close with the snow.
 - When a ski area opens earlier, its snow guns can start one month before the opening month.
+- The season pass follows the ski season you set, unless you pick the sale months yourself. It is sold in the months up to the opening month.
+- A season that is open on July 1 with at least half of it still ahead, for example June to May, sells its passes from July. This is for a December winter.
+- A pass is worth less to residents in a shorter season and more in a longer one, from 50 % to 125 % of one for the map's own season. Only months with snow count. You still set the price.
+- With the map's own months, the season pass sells as before.
 
 **Trail map:**
 - The painted map now shows the names of the lifts, trails and base areas. Click a name to fly there.
