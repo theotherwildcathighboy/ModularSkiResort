@@ -564,7 +564,7 @@ namespace SkiResortMod.Systems
             JunctionSystems();
             service = LiftServiceState.Open;
             lastRideMin = -1;
-            bool complete = true, powered = true, areaClosed = false, seasonClosed = false;
+            bool complete = true, powered = true, areaClosed = false, seasonClosed = false, nightElsewhere = false;
             Entity sign = Entity.Null;
             if (m_Charge != null && m_Charge.TryGetLift(baseStation, top, out SkiLiftChargeSystem.LiftCharge charge))
             {
@@ -572,6 +572,7 @@ namespace SkiResortMod.Systems
                 powered = charge.Powered;
                 areaClosed = charge.Closed;
                 seasonClosed = charge.SeasonClosed;
+                nightElsewhere = charge.NightElsewhere;
                 sign = charge.Sign;
             }
             bool playerClosed = false;
@@ -582,7 +583,8 @@ namespace SkiResortMod.Systems
                 service = m_Riders.ServiceOf(baseStation);
                 ride = m_Riders.RideFramesAtBase(baseStation);
             }
-            bool known = NightOf(sign, out bool night);
+            bool known = NightOf(sign, out bool night) || nightElsewhere;
+            night |= nightElsewhere;
             m_Daylight ??= World.GetOrCreateSystemManaged<SkiDaylightSystem>();
             Daylight sun = m_Daylight.Today;
             double dayClose = DaylightRules.DayCloseHour(sun), close = SkiDayRules.CloseHourOf(night, dayClose);

@@ -48,7 +48,7 @@ namespace SkiResortMod.Systems
         private readonly List<Row> m_Rows = new List<Row>(16);
         // the lift stations' pass (SyncStations)
         private SkiLiftChargeSystem m_Charge;
-        private readonly List<(Entity Base, Entity Top, Entity Sign, bool Runs)> m_StationLifts = new List<(Entity, Entity, Entity, bool)>(16);
+        private readonly List<(Entity Base, Entity Top, Entity Sign, bool Runs, bool NightElsewhere)> m_StationLifts = new List<(Entity, Entity, Entity, bool, bool)>(16);
         private readonly Dictionary<Entity, int> m_StationTarget = new Dictionary<Entity, int>(32);
         private readonly Dictionary<Entity, (Entity Sign, double Close, bool Runs)> m_StationSign = new Dictionary<Entity, (Entity, double, bool)>(32);
 
@@ -329,9 +329,9 @@ namespace SkiResortMod.Systems
             m_Charge.CopyStationLifts(m_StationLifts);
             m_StationTarget.Clear();
             m_StationSign.Clear();
-            foreach ((Entity Base, Entity Top, Entity Sign, bool Runs) l in m_StationLifts)
+            foreach ((Entity Base, Entity Top, Entity Sign, bool Runs, bool NightElsewhere) l in m_StationLifts)
             {
-                bool night = l.Sign != Entity.Null && m_Day.TryNightRunOpen(l.Sign, out bool nightOpen) && nightOpen;
+                bool night = l.NightElsewhere || l.Sign != Entity.Null && m_Day.TryNightRunOpen(l.Sign, out bool nightOpen) && nightOpen;
                 double close = SkiDayRules.CloseHourOf(night, m_Daylight.DayClose);
                 int target = BuildingLightRules.TargetPresence(BuildingLightKind.Station, hour, SkiDayRules.ClaimStartHour, SkiDayRules.LiftsOpenHour,
                                                                close, l.Runs, -1, -1);

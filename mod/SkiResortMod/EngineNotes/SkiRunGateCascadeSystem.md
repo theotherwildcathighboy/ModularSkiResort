@@ -11,7 +11,8 @@ A second sign placed by mistake takes the trails of its lifts. So its bulldoze m
 * `MoveWithLifts` runs before the delete, in the same frame. It asks `SkiResortAttractivenessSystem.RunsThatStay` and binds the runs with `TrailSystem.MoveToSign`.
   The cascade then finds only the rest.
 * Lifts link live to the nearest sign. So the question is: which sign is nearest to each lift's base station once this one is gone, within the tether?
-  `LiftServedRule.AreasWithoutSign` then gives each run the sign of the lift that serves it. A run that no such lift serves is deleted.
+  `LiftServedRule.AreasWithoutSign` then gives each run the sign of the lift that serves it. If that split would cut a run from its lift, its linked runs
+  go to one sign together. A run that no such lift serves is deleted.
 * The served lists are those of the last recompute. The run's own sign is read from `SkiRunBinding` now, because a run can move after a recompute.
 * The last sign of the city, or a sign with no other sign near its lifts: every run is deleted, as before.
 * Delete all tags the runs and every sign `Deleted` in PostTool. No sign is left at Modification2, so nothing moves.

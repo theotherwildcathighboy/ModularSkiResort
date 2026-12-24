@@ -1934,7 +1934,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.MONEY_LESSON_TIP[Default]", "The default lesson price follows the lift ticket price." },
                 { "SkiResort.Hub.MONEY_LESSON_TIP[Off]", "Lessons need lift tickets, and a lesson share above 0 (advanced Options)." },
                 { "SkiResort.Hub.MONEY_PASS_TIP[Season]", "Changes apply from the next season." },
-                { "SkiResort.Hub.MONEY_PASS_TIP[Pool]", "This area's passes are good at every area on the default plan." },
+                { "SkiResort.Hub.MONEY_PASS_TIP[Pool]", "This area's passes are good at every area on the default plan, or only here if a nearer one was sold out." },
                 { "SkiResort.Hub.MONEY_PASS_TIP[OwnPlan]", "This area's passes are good only here." },
                 { "SkiResort.Hub.MONEY_MONTHS_TIP", "Green months are on sale. Amber months start a price rise. Underlined months are winter." },
                 { "SkiResort.Hub.MONEY_MONTHS_TIP[Run]", "The months on sale form one unbroken trail, with at most 3 price rises." },

@@ -1729,8 +1729,9 @@ namespace SkiResortMod.Systems
             m_SkiDays ??= World.GetExistingSystemManaged<SkiDaySystem>();
             if (m_Charge == null || m_SkiDays == null || !TopOf(baseStation, out Entity top) ||
                 !m_Charge.TryGetLift(baseStation, top, out SkiLiftChargeSystem.LiftCharge lift) || lift.Sign == Entity.Null ||
-                !m_SkiDays.TryNightRunKnown(lift.Sign, out bool night))
+                !m_SkiDays.TryNightRunKnown(lift.Sign, out bool night) && !lift.NightElsewhere)
                 return null;
+            night |= lift.NightElsewhere;
             return SkiDayRules.TryClosingFrame(now, m_Time.normalizedTime, night, out uint closing, DaylightSystem.DayClose) ? closing : now - 1u;
         }
 

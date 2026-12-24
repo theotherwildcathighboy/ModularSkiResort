@@ -674,9 +674,20 @@ namespace ResortBatch
                 bool lit = DarkSignalRules.LiftSession(true, false, 20.0, G.ParkLeadHours, G.SweepLagHours);
                 bool dark = DarkSignalRules.LiftSession(false, false, 20.0, G.ParkLeadHours, G.SweepLagHours);
                 C(!G.WorkNow(true, lit, false) && G.WorkNow(true, dark, false), "GM-14 two areas, night skiing at one", "the other area's machines are out");
-                C(G.WorkNow(true, lit || dark, false) == G.WorkNow(true, lit, false), "GM-14 the old rule", "any area in its lift hours held both");
                 bool after = DarkSignalRules.LiftSession(true, false, 22.75, G.ParkLeadHours, G.SweepLagHours);
                 C(!G.WorkNow(true, after, true) && G.WorkNow(true, dark, false), "GM-14 the night area's sweep", "it holds its own area only");
+                // One answer for the whole city (any area in its lift hours) kept the dark area's machines in at 20:00: the two must differ
+                C(lit && !dark, "GM-14 one answer for the city", "is wrong for one of the two areas");
+                // A sign placed at 20:45, no pass yet (SkiDaySystem.LiftSessionOf, a night run not known parks them)
+                bool Placed(double hour, bool read) => DarkSignalRules.AreaSession(read, read, false, false, true, hour, G.ParkLeadHours, G.SweepLagHours);
+                C(!G.WorkNow(true, Placed(20.75, false), false) && G.WorkNow(true, Placed(23.0, false), false), "GM-14 a new sign", "parked until its first pass, out after 22:00");
+                C(G.WorkNow(true, Placed(20.75, true), false), "GM-14 its first pass", "no night skiing: out at 20:45");
+                bool same = true;
+                for (double hour = 0.0; hour < 24.0; hour += 0.25)
+                    foreach (bool night in new[] { false, true })
+                        same &= DarkSignalRules.AreaSession(true, true, night, false, true, hour, G.ParkLeadHours, G.SweepLagHours) ==
+                                DarkSignalRules.LiftSession(night, false, hour, G.ParkLeadHours, G.SweepLagHours);
+                C(same, "GM-14 a read area", "its own hours, as before");
             }
             // the lights: strong ahead, small behind
             C(G.FrontLightIntensity >= 1f && G.RearLightIntensity <= 0.35f * G.FrontLightIntensity && G.IsFrontLight(2.36f) && !G.IsFrontLight(-3.6f),

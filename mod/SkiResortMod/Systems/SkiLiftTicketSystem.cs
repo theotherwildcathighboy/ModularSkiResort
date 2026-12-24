@@ -89,8 +89,8 @@ namespace SkiResortMod.Systems
         private struct TicketResult { public int Paid, Unpaid, Free, Income, Spends, SpendIncome, Booked, PassSold, PassIncome, PassHolders, PassSeason, Lessons, LessonIncome, DestPaid, DestIncome, DestUnpaid, PriceTurned, Covered, SightseeingFare; public byte NoCity; }
         // One SkiSeasonPass to add or overwrite on the main thread (Flags 0 = a pass bought, else Declined.
         // CannotPay 1 = Declined because the household could not afford the pass it rolled).
-        // Sign = the area whose sale decided it, Pool = SkiPassPlanRules.AreaFlagPool (the area was on the default plan): written as
-        // SkiSeasonPassArea with the standing.
+        // Sign = the area whose sale decided it, Pool = SkiPassPlanRules.AreaFlagPool (the area was on the default plan, and
+        // SkiPassRules.OtherAreas.PassFlags) or 0: written as SkiSeasonPassArea with the standing.
         private struct PassWrite { public Entity Household; public int SeasonKey; public int PricePaid; public byte Flags; public byte CannotPay; public Entity Sign; public byte Pool; }
 
         /// <summary>The Options default lift ticket (clamped, live): the ticket of every area without its own (AreaPriceOf).</summary>

@@ -189,6 +189,7 @@ lock is due. It seeds the own plan from the next plan, sanitizes it, writes the 
 **Validity (`PassValidAt`).**
 - A pass sold by an area on the default plan is a pool pass. It is good at every area whose plan in force is the default one that
   season. Membership comes from LockedDefault while locked, else from !OwnPlan. The code reads the flags, never HasComponent.
+- A pass sold because a nearer area is sold out is good only at the seller, like an own-plan pass (SkiLiftTicketSystem.Presale.md).
 - An own-plan pass is good only at its own sign. A bulldozed sign loads as Null, so the pass is good nowhere.
 - At another area, a holder pays the ticket (TicketJob `holder = standing == Holder && validHere`, ClaimJob `holderHere`).
 

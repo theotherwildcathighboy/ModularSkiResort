@@ -32,7 +32,7 @@ Decompile baseline `Game.dll` 1.7.0f1. The pure rules live in `Systems/BuildingL
 ## Inputs
 
 - Hour: `TimeSystem.normalizedTime` (`SkiDayRules.HourOf`).
-- Lift close: `SkiDayRules.CloseHourOf(SkiDaySystem.TryNightRunOpen(sign))`, the sign from `SkiResortAttractivenessSystem.CopyTopLevelLinks`.
+- Lift close: `SkiDayRules.CloseHourOf(SkiDaySystem.TryNightRunOpen(sign))`, 22:00 also with `LiftCharge.NightElsewhere`, the sign from `SkiResortAttractivenessSystem.CopyTopLevelLinks`.
 - Open: not `BuildingOption.Inactive` and not `OffSeasonStaffSystem.IsOffSeason(sign)`.
 - Guests: `SkiDayLunchShareSystem.TryGetSeat`: the seats (vanilla's capacity) and the LocationVisitor count its own job reads each ski-day
   pass, with or without the hub open. Not known yet (a load, a new lodge): half full.

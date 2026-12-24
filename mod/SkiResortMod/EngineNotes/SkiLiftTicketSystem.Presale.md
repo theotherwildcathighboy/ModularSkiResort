@@ -41,7 +41,9 @@ still sets it. `CopyAllTargets(hour)` caches every area's target lodges once per
 area that sells now (`SkiPassRules.AskedHere`). An area without a sale, or a sold-out one, leaves it to the next selling area in reach.
 A yes stands wherever it was given. A no stands only at the nearest area (`NoStands`), so that area can still ask later.
 With one area both rules are always true. Each bought pass writes SkiSeasonPassArea: the selling sign, and AreaFlagPool when the area is
-on the default plan. Demand is `SkiPassPlanRules.Demand(price, SeasonTicket, value left)`.
+on the default plan. Exception: another area is sold out and as near or nearer. Then the flags are 0 and the pass is good only at the seller
+(`OtherAreas.PassFlags`). A pool pass would be good at the full area too, past its limit. The first-arrival sale does not read distances and keeps
+the pool flag. Demand is `SkiPassPlanRules.Demand(price, SeasonTicket, value left)`.
 
 ### Limit (1.2)
 

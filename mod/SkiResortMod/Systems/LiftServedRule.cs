@@ -28,6 +28,16 @@ namespace SkiResortMod.Systems
                        // powered (IsPowered false), shown as no outage (Power != NoPower). The caller fails it open after PendingMaxFrames
     }
 
+    /// <summary>What a run is to the lift of another ski area (LiftServedRule.ServesElsewhere), least to most. None: it does not count, or its area
+    /// is closed for skiing. Unknown: its area is held for its ratings after a load. OpenLit: open, with a night session.</summary>
+    public enum ElsewhereRuns : byte
+    {
+        None = 0,
+        Unknown = 1,
+        Open = 2,
+        OpenLit = 3,
+    }
+
     public static class LiftServedRule
     {
         // The lift type's numbers have one source: SkiCatalog.FixedGrip. tests/ResortBatch CatalogGuardTests CG-1 pins alias == row ==
@@ -596,6 +606,18 @@ namespace SkiResortMod.Systems
 
             /// <summary>The run count of the last Build.</summary>
             public int Count => m_Areas.Count;
+
+            /// <summary>The ski area id the last Build got for run <paramref name="run"/>.</summary>
+            internal int AreaOf(int run) => m_Areas[run];
+
+            /// <summary>A graph of its own over the same runs with other area ids: the split of a hill between two signs, before any run moves.
+            /// The pairs both graphs hold are answered from this one's memo. It allocates.</summary>
+            internal RunLinks WithAreas(List<int> areas)
+            {
+                var split = new RunLinks { Peer = this };
+                split.Build(m_Outlines, m_HeightsIn, areas);
+                return split;
+            }
 
             /// <summary>Number of links the last Build found.</summary>
             public int LinkCount => m_PairA.Count;
@@ -1441,30 +1463,31 @@ namespace SkiResortMod.Systems
             return true;
         }
 
-        /// <summary>Does this lift serve an open run of another ski area than its own? It reaches the run itself, or the directly served run the
-        /// run is reached from downhill (<paramref name="servedRoot"/>, AssignLinked). Such a lift is not held for its own closed area
-        /// (LiftClosedRule.ClosedWith). Power is not read: a lift without power has its own hold. The lists run per run, but for
-        /// <paramref name="chords"/>. With one ski area it is always false.</summary>
-        public static bool ServesOpenElsewhere(in Lift lift, int area, List<Chord> chords, List<float3> runTops, List<int> runAreas,
-            List<bool> runOpen, List<int> servedRoot)
+        /// <summary>What this lift serves of the ski areas other than its own (<paramref name="runs"/> = the state of each run): the most of the
+        /// runs it reaches itself, or whose directly served run it reaches (<paramref name="servedRoot"/>, AssignLinked). Such a lift is not
+        /// held for its own closed area (LiftClosedRule.ClosedWith). Power is not read: a lift without power has its own hold. The lists run
+        /// per run, but for <paramref name="chords"/>. With one ski area it is always None.</summary>
+        public static ElsewhereRuns ServesElsewhere(in Lift lift, int area, List<Chord> chords, List<float3> runTops, List<int> runAreas,
+            List<ElsewhereRuns> runs, List<int> servedRoot)
         {
-            for (int r = 0; r < runTops.Count; r++)
+            var most = ElsewhereRuns.None;
+            for (int r = 0; r < runTops.Count && most != ElsewhereRuns.OpenLit; r++)
             {
-                if (runAreas[r] == area || !runOpen[r])
+                if (runAreas[r] == area || runs[r] <= most)
                     continue;
-                if (Reaches(runTops[r], in lift, chords, true, out _))
-                    return true;
                 int root = servedRoot[r];
-                if (root >= 0 && root != r && Reaches(runTops[root], in lift, chords, true, out _))
-                    return true;
+                if (Reaches(runTops[r], in lift, chords, true, out _) ||
+                    root >= 0 && root != r && Reaches(runTops[root], in lift, chords, true, out _))
+                    most = runs[r];
             }
-            return false;
+            return most;
         }
 
         /// <summary>A new Welcome Sign took the lifts of <paramref name="ofNewSign"/> (per lift). The runs that hang on them follow: served by
         /// those lifts and by no other lift of the city (another area's, or one of no area), directly or downhill, every finished lift read as
-        /// powered. So a run that stays keeps every run it is reached from, and no run loses its service. A run already in
-        /// <paramref name="newArea"/> is not listed. Once per placed sign: it allocates.</summary>
+        /// powered. Links never cross areas, so the split hill is solved again: a run that would lose its service in the new area stays, and
+        /// with it what its service comes through. No run loses its service. A run already in <paramref name="newArea"/> is not listed. Once per
+        /// placed sign: it allocates.</summary>
         public static void FollowNewSign(List<float3> runTops, RunLinks links, List<int> runAreas, int newArea, List<Lift> lifts,
             List<bool> ofNewSign, List<Chord> chords, List<bool> catTracks, List<int> into)
         {
@@ -1478,12 +1501,34 @@ namespace SkiResortMod.Systems
                 if (runAreas[r] != newArea && own[r] >= 0 && others[r] < 0)
                     into.Add(r);
             }
+            if (links == null || links.Count != runTops.Count)
+                return;
+            List<int> before = ServedRoots(runTops, links, powered, chords, catTracks);
+            var areas = new List<int>(runAreas.Count);
+            bool dropped = true;
+            while (dropped && into.Count > 0)
+            {
+                areas.Clear();
+                areas.AddRange(runAreas);
+                for (int i = 0; i < into.Count; i++)
+                    areas[into[i]] = newArea;
+                List<int> after = ServedRoots(runTops, links.WithAreas(areas), powered, chords, catTracks);
+                dropped = into.RemoveAll(r => after[r] < 0) > 0;
+                for (int r = 0; r < runTops.Count && !dropped; r++)
+                {
+                    if (before[r] < 0 || after[r] >= 0)
+                        continue;
+                    HashSet<int> hill = LinkedTo(links, r);   // a run that stayed was reached through one that moved: the linked runs stay together
+                    dropped = into.RemoveAll(hill.Contains) > 0;
+                }
+            }
         }
 
         /// <summary>The Welcome Sign of some lifts goes. <paramref name="liftArea"/> = per lift the area it belongs to afterwards, -1 = none.
         /// <paramref name="into"/> = per run the area it can move to: the one of the lift that serves it, directly or downhill, every finished
-        /// lift read as powered. -1 = no lift of a remaining area serves it. A chain goes where the run at its top goes, so no run loses its
-        /// service. The caller picks the runs of the sign that goes. Per event: it allocates.</summary>
+        /// lift read as powered. -1 = no lift of a remaining area serves it. The split hill is solved again: where a run would lose its
+        /// service, its linked runs all go to one area, the one with the most directly served runs of them. A run left out would be deleted,
+        /// so none is. The caller picks the runs of the sign that goes. Per event: it allocates.</summary>
         public static void AreasWithoutSign(List<float3> runTops, RunLinks links, List<Lift> lifts, List<int> liftArea, List<Chord> chords,
             List<bool> catTracks, List<int> into)
         {
@@ -1501,6 +1546,58 @@ namespace SkiResortMod.Systems
             AssignLinked(runTops, links, some, chords, serving, new List<float>(), new List<int>(), roots, new List<int>(), catTracks);
             for (int r = 0; r < runTops.Count; r++)
                 into.Add(roots[r] >= 0 ? liftArea[serving[roots[r]]] : -1);
+            if (links == null || links.Count != runTops.Count)
+                return;
+            int areaCount = 1;
+            for (int l = 0; l < liftArea.Count; l++)
+                areaCount = math.max(areaCount, liftArea[l] + 1);
+            // The links that stay: both runs of one sign now and of one sign afterwards
+            var split = new List<int>(into.Count);
+            for (int r = 0; r < into.Count; r++)
+                split.Add(into[r] >= 0 && links.AreaOf(r) >= 0 ? links.AreaOf(r) * areaCount + into[r] : -1);
+            List<int> after = ServedRoots(runTops, links.WithAreas(split), some, chords, catTracks);
+            var done = new HashSet<int>();
+            for (int r = 0; r < into.Count; r++)
+            {
+                if (into[r] < 0 || after[r] >= 0 || done.Contains(r))
+                    continue;
+                HashSet<int> hill = LinkedTo(links, r);
+                done.UnionWith(hill);
+                var direct = new int[areaCount];
+                int best = into[r];
+                for (int m = 0; m < into.Count; m++)
+                {
+                    if (into[m] >= 0 && roots[m] == m && hill.Contains(m))
+                        direct[into[m]]++;
+                }
+                for (int a = 0; a < areaCount; a++)
+                {
+                    if (direct[a] > direct[best])
+                        best = a;
+                }
+                for (int m = 0; m < into.Count; m++)
+                {
+                    if (into[m] >= 0 && hill.Contains(m))
+                        into[m] = best;
+                }
+            }
+        }
+
+        /// <summary>Every run linked to <paramref name="run"/>, over any number of links, itself included.</summary>
+        private static HashSet<int> LinkedTo(RunLinks links, int run)
+        {
+            var hill = new HashSet<int> { run };
+            var open = new List<int> { run };
+            for (int head = 0; head < open.Count; head++)
+            {
+                links.NeighboursOf(open[head], out int first, out int count);
+                for (int k = first; k < first + count; k++)
+                {
+                    if (hill.Add(links.Neighbour(k)))
+                        open.Add(links.Neighbour(k));
+                }
+            }
+            return hill;
         }
 
         /// <summary>AssignLinked's served roots with only the lifts whose <paramref name="mask"/> value is <paramref name="want"/>.</summary>
@@ -1514,8 +1611,14 @@ namespace SkiResortMod.Systems
                 lift.Complete &= mask[l] == want;
                 some[l] = lift;
             }
+            return ServedRoots(runTops, links, some, chords, catTracks);
+        }
+
+        /// <summary>AssignLinked's served roots alone.</summary>
+        private static List<int> ServedRoots(List<float3> runTops, RunLinks links, List<Lift> lifts, List<Chord> chords, List<bool> catTracks)
+        {
             var roots = new List<int>(runTops.Count);
-            AssignLinked(runTops, links, some, chords, new List<int>(), new List<float>(), new List<int>(), roots, new List<int>(), catTracks);
+            AssignLinked(runTops, links, lifts, chords, new List<int>(), new List<float>(), new List<int>(), roots, new List<int>(), catTracks);
             return roots;
         }
 
@@ -1775,19 +1878,32 @@ namespace SkiResortMod.Systems
             return linked && s.Known && s.Closed;
         }
 
-        /// <summary>The area's closed flag for one lift: a lift that serves an open run of another area (<paramref name="servesElsewhere"/>,
-        /// LiftServedRule.ServesOpenElsewhere) runs on. <paramref name="s"/> is that lift's own state, default for a lift that has served
+        /// <summary>The area's closed flag for one lift: a lift that serves an open run of another area (<paramref name="elsewhere"/>,
+        /// LiftServedRule.ServesElsewhere) runs on. <paramref name="s"/> is that lift's own state, default for a lift that has served
         /// none since its area closed. It opens at once at the first such run; after that the area's hysteresis holds (Step). Without another
-        /// area the answer is <paramref name="areaClosed"/> and the state stays default.</summary>
-        public static bool ClosedWith(bool areaClosed, bool servesElsewhere, ref AreaClosedState s, uint nowFrame)
+        /// area the answer is <paramref name="areaClosed"/> and the state stays default. While the other area is held for its ratings
+        /// (Unknown) nothing is observed: a lift with a state, or closed before (<paramref name="wasClosed"/>), stays as it is; any other one
+        /// is not known to be closed (<paramref name="known"/> false).</summary>
+        public static bool ClosedWith(bool areaClosed, ElsewhereRuns elsewhere, bool wasClosed, ref AreaClosedState s, uint nowFrame, out bool known)
         {
+            known = true;
             if (!areaClosed)
             {
                 s = default;
                 return false;
             }
-            return !servesElsewhere && !s.Known || Step(ref s, servesElsewhere, nowFrame);
+            if (elsewhere == ElsewhereRuns.Unknown)
+            {
+                known = s.Known || wasClosed;
+                return s.Known ? s.Closed : wasClosed;
+            }
+            bool serves = elsewhere >= ElsewhereRuns.Open;
+            return !serves && !s.Known || Step(ref s, serves, nowFrame);
         }
+
+        /// <summary>The lift has a night session: its own area's (<paramref name="areaNight"/>), or the one of another area whose lit open run it
+        /// serves. It then closes at 22:00 (SkiDayRules.CloseHourOf).</summary>
+        public static bool NightOf(bool areaNight, ElsewhereRuns elsewhere) => areaNight || elsewhere == ElsewhereRuns.OpenLit;
 
         /// <summary>A Shuttle type (the tram) is exempt from the no-open-run hold, since trams keep running in summer as sightseeing. Loop
         /// types (chairlifts, gondolas) and untyped rows (null) keep it.</summary>

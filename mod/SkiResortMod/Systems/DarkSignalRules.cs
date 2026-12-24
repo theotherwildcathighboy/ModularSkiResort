@@ -121,6 +121,13 @@ namespace SkiResortMod.Systems
                                                   double dayClose = SkiDayRules.CloseHour) =>
             LiftSession(SessionNightRun(false, false, whenUnknown), false, hour, leadHours, lagHours, dayClose);
 
+        /// <summary>One area's lift hours: LiftSession once a pass read it (<paramref name="areaRead"/>), else SessionBeforeAreasRead. A Welcome
+        /// Sign placed in the evening keeps its groomers parked until its first pass.</summary>
+        public static bool AreaSession(bool areaRead, bool nightKnown, bool nightRunOpen, bool offSeason, bool whenUnknown, double hour, double leadHours,
+                                       double lagHours, double dayClose = SkiDayRules.CloseHour) =>
+            areaRead ? LiftSession(SessionNightRun(nightKnown, nightRunOpen, whenUnknown), offSeason, hour, leadHours, lagHours, dayClose)
+                     : SessionBeforeAreasRead(whenUnknown, hour, leadHours, lagHours, dayClose);
+
         /// <summary>The floods are wanted: some area is in its flood session, or a patrol sweep is still out (a patroller called or on
         /// the hill, SkiPatrolSweepSystem.AnyOut). The sweep starts at the closing and can run past FloodGraceHours; it rides and skis
         /// in light until its last patroller is done.</summary>

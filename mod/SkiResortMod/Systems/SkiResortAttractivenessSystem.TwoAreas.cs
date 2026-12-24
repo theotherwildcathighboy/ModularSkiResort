@@ -1,5 +1,5 @@
 // What two ski areas in one city share, on the lists of a recompute (LiftServedRule holds the rules):
-//   * a lift that serves an open run of another area is not held with its own (SkiLiftChargeSystem reads ServesOpenRunElsewhere)
+//   * a lift that serves an open run of another area is not held with its own and has that run's night session (RunsElsewhere)
 //   * the runs that hang on the lifts a new Welcome Sign took move to it, once, at the first recompute that knows the sign
 //   * the runs of a sign that goes move with its lifts to the sign those join (SkiRunGateCascadeSystem asks, and deletes the rest)
 // The placed signs are memory only: a load moves nothing.
@@ -31,22 +31,26 @@ namespace SkiResortMod.Systems
                 m_PlacedSigns.Add(sign);
         }
 
-        /// <summary>The lift (census Row.Id and Row.Top) serves a run that counts in another ski area, open for skiing. Always false in a city
-        /// with one area.</summary>
-        internal bool ServesOpenRunElsewhere(Entity id, Entity top) => m_Cur.OpenElsewhere.Contains(new LiftKey(id, top));
+        /// <summary>What the lift (census Row.Id and Row.Top) serves of the other ski areas: runs that count in an area open for skiing. Unknown
+        /// while such an area is held for its ratings. Always None in a city with one area.</summary>
+        internal ElsewhereRuns RunsElsewhere(Entity id, Entity top) =>
+            m_Cur.Elsewhere.TryGetValue(new LiftKey(id, top), out ElsewhereRuns runs) ? runs : ElsewhereRuns.None;
 
-        private void FindOpenElsewhere(Snapshot next, bool censusArmed)
+        private void FindRunsElsewhere(Snapshot next, bool censusArmed)
         {
             if (!censusArmed || next.SlotCount < 2)
                 return;
-            m_RunOpen.Clear();
+            m_RunsElsewhere.Clear();
             bool any = false;
             for (int i = 0; i < m_RunRefs.Count; i++)
             {
                 AreaSlot slot = next.Slots[m_RunRefs[i].Slot];
-                bool open = !slot.Held && slot.Result.SeasonRuns > 0 && slot.Parts[m_RunRefs[i].Index].Counted;
-                m_RunOpen.Add(open);
-                any |= open;
+                int run = m_RunRefs[i].Index;
+                ElsewhereRuns state = slot.Held ? ElsewhereRuns.Unknown
+                    : slot.Result.SeasonRuns <= 0 || !slot.Parts[run].Counted ? ElsewhereRuns.None
+                    : SkiResortScore.CountsAsNight(RunFeatures.FromKind(slot.Runs[run].Kind)) ? ElsewhereRuns.OpenLit : ElsewhereRuns.Open;
+                m_RunsElsewhere.Add(state);
+                any |= state != ElsewhereRuns.None;
             }
             if (!any)
                 return;
@@ -56,10 +60,23 @@ namespace SkiResortMod.Systems
                 for (int i = 0; i < own.Count; i++)
                 {
                     LiftServedRule.Lift lift = m_ServeLifts[own[i]];
-                    if (LiftServedRule.ServesOpenElsewhere(in lift, s, m_Chords, m_RunTops, m_RunAreas, m_RunOpen, m_ServedRoot))
-                        next.OpenElsewhere.Add(new LiftKey(LiftCensusSystem.Ent(lift.Id), LiftCensusSystem.Ent(lift.Top)));
+                    ElsewhereRuns runs = LiftServedRule.ServesElsewhere(in lift, s, m_Chords, m_RunTops, m_RunAreas, m_RunsElsewhere, m_ServedRoot);
+                    if (runs != ElsewhereRuns.None)
+                        next.Elsewhere[new LiftKey(LiftCensusSystem.Ent(lift.Id), LiftCensusSystem.Ent(lift.Top))] = runs;
                 }
             }
+        }
+
+        private static bool SameElsewhere(Snapshot a, Snapshot b)
+        {
+            if (a.Elsewhere.Count != b.Elsewhere.Count)
+                return false;
+            foreach (KeyValuePair<LiftKey, ElsewhereRuns> pair in a.Elsewhere)
+            {
+                if (!b.Elsewhere.TryGetValue(pair.Key, out ElsewhereRuns runs) || runs != pair.Value)
+                    return false;
+            }
+            return true;
         }
 
         /// <summary>The Welcome Signs <paramref name="gone"/> go: their runs that move with their lifts, per sign that takes them. The lifts are

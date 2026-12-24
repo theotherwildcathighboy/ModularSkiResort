@@ -133,7 +133,7 @@ Seen in game with `SkiGroomerA`: the non-`Static` `Stopped` shape renders and fa
 - The dark signal alone is not enough: on a gloomy winter day it says dark from early afternoon, while the lifts run. So the window
   is `GroomerRules.WorkNow`: dark AND the track's own area not in its lift hours.
   Those hours come from `SkiDarkSignalSystem.LiftHoursNow(sign)`: `ParkLeadHours` 1 h before the opening to `SweepLagHours` 0.5 h after the closing.
-- No patrol sweep of that area may be out (`SkiDarkSignalSystem.SweepOutAt`). Night skiing at one area does not hold the machines of another. A groomer never climbs behind a sweeping patroller.
+- No patrol sweep of that area may be out (`SkiDarkSignalSystem.SweepOutAt`). Night skiing at one area does not hold the machines of another. A sign placed in the evening counts as having a night run until its first pass (`DarkSignalRules.AreaSession`). A groomer never climbs behind a sweeping patroller.
 - After a load, the night run of an area is not known for about a game minute. Until then the area counts as having one. So no
   machine drives onto a lit trail that is still open.
 - The prefab's two `SkiGroomerFloodSource` rows were equal (an hourglass of light). `TrailLightLookSystem` writes

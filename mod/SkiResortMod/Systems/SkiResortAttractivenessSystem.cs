@@ -254,7 +254,7 @@ namespace SkiResortMod.Systems
             public readonly Dictionary<Entity, int> SlotOfSign = new Dictionary<Entity, int>();
             public readonly Dictionary<Entity, RunScoreView> Runs = new Dictionary<Entity, RunScoreView>();
             public readonly Dictionary<LiftKey, LiftScoreView> Lifts = new Dictionary<LiftKey, LiftScoreView>();
-            public readonly HashSet<LiftKey> OpenElsewhere = new HashSet<LiftKey>();   // lifts that serve an open run of another area
+            public readonly Dictionary<LiftKey, ElsewhereRuns> Elsewhere = new Dictionary<LiftKey, ElsewhereRuns>();   // lifts that serve runs of another area
             public readonly Dictionary<Entity, int> WriteValues = new Dictionary<Entity, int>();   // lodge → value written every tick
             public readonly Dictionary<Entity, Entity> LodgeArea = new Dictionary<Entity, Entity>(); // written lodge → its sign
             public int LiveLodges, Chords, LiftCount;
@@ -265,7 +265,7 @@ namespace SkiResortMod.Systems
                 SlotOfSign.Clear();
                 Runs.Clear();
                 Lifts.Clear();
-                OpenElsewhere.Clear();
+                Elsewhere.Clear();
                 WriteValues.Clear();
                 LodgeArea.Clear();
                 LiveLodges = Chords = LiftCount = 0;
@@ -447,7 +447,7 @@ namespace SkiResortMod.Systems
         private readonly List<LiftServedRule.Lift> m_FullLifts = new List<LiftServedRule.Lift>(16);  // m_ServeLifts, every one powered
         private readonly List<LiftServedRule.Lift> m_AreaFullLifts = new List<LiftServedRule.Lift>(8);
         private readonly List<RunRef> m_RunRefs = new List<RunRef>(32);
-        private readonly List<bool> m_RunOpen = new List<bool>(32);   // per run ref: it counts, in an area open for skiing (FindOpenElsewhere)
+        private readonly List<ElsewhereRuns> m_RunsElsewhere = new List<ElsewhereRuns>(32);   // per run ref: what it is to another area's lift (FindRunsElsewhere)
         private readonly List<bool> m_TrackRuns = new List<bool>(32);  // per run ref, RunKindRules.IsCatTrackLink (the cat track mask)
         // LodgeSupplyRule state:
         // - the road-optional lodges (the switch's watch list),
@@ -1520,7 +1520,7 @@ namespace SkiResortMod.Systems
 
             // 5. Score each area, holds, write lists, views, area logs.
             ScoreAreas(next, k, backcountry, gating, reason);
-            FindOpenElsewhere(next, censusArmed);
+            FindRunsElsewhere(next, censusArmed);
 
             // 6. Orphan lodges (listed by no live sign) carry no provider.
             foreach (Entity lodge in m_LiveLodges)
@@ -3286,7 +3286,7 @@ namespace SkiResortMod.Systems
         private static bool SnapshotChanged(Snapshot cur, Snapshot next)
         {
             if (cur.SlotCount != next.SlotCount || cur.Runs.Count != next.Runs.Count || cur.Lifts.Count != next.Lifts.Count ||
-                cur.WriteValues.Count != next.WriteValues.Count || !cur.OpenElsewhere.SetEquals(next.OpenElsewhere))
+                cur.WriteValues.Count != next.WriteValues.Count || !SameElsewhere(cur, next))
                 return true;
             for (int s = 0; s < next.SlotCount; s++)
             {

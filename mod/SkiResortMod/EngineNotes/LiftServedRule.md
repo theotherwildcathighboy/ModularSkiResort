@@ -92,9 +92,16 @@ per caller).
 
 ## Two ski areas
 The served rule does not look at areas: a lift serves every trail in its reach. But a lift is held when its own area has no open trail.
-- `ServesOpenElsewhere` finds the lifts that serve an open trail of another area. `LiftClosedRule.ClosedWith` lets them run.
+- `ServesElsewhere` says what a lift serves of the other areas: nothing, a trail not known yet, an open one, or an open lit one.
+  `LiftClosedRule.ClosedWith` lets a lift with an open one run. `LiftClosedRule.NightOf` gives a lift with a lit one that night session.
+- Not known: the other area is held for its ratings after a load. The lift then has no season state yet. It does not read closed.
 - `FollowNewSign` lists the trails that a new Welcome Sign takes with its lifts. They are served by those lifts and by no other lift of the city.
-  So a trail that both areas reach stays, and no trail loses its service.
+  So a trail that both areas reach stays.
+- Links never cross areas. A side trail can hang on a new lift only through a long trail that stays, because an old lift reaches its lower half.
+  So `FollowNewSign` solves the split hill on a copy (`RunLinks.WithAreas`). It drops every moved trail without a lift, until none drops.
+  If a trail that stayed lost its lift, all trails linked to it stay. So no trail loses its service.
+- `AreasWithoutSign` makes the same check when a sign goes. There a dropped trail would be deleted. So the linked trails go to one sign instead,
+  the one with the most trails that a lift reaches directly.
 - `SkiResortAttractivenessSystem.TwoAreas.cs` runs it once, at the first recompute that knows the placed sign. `TrailSystem.MoveToSign` writes the new sign.
   The list of placed signs is memory only, so a load moves nothing.
 
