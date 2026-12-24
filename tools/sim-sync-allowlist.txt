@@ -18,7 +18,7 @@ LodgeRoadSystem.cs EdgeDistances 2 | the road report line: once per load and on 
 LodgeRoadSystem.cs RoadDetailLine 3 | the road report line: once per load and on a dev request
 LodgeRoadSystem.cs RoadOf 1 | the road report line: once per load and on a dev request
 LodgeRoadSystem.cs TryFrontPoint 1 | the road report line: once per load and on a dev request
-ResortParkRulesSystem.cs WriteRunningCosts 2 | once per load: writes our lodge prefabs' upkeep and workplace data
+ResortParkRulesSystem.cs WriteRunningCosts 1 | once per load: writes our lodge prefabs' workplace data
 SkiRunAreaTypeSystem.cs Apply 1 | once per Game load: writes the cat track prefab's area type
 SkiRunAreaTypeSystem.cs RestoreForEditor 1 | once per Editor load: restores the prefab's area type
 SkiLiftTicketSystem.Presale.cs SaleOnLoad 1 | on load: drains the sale job before its lists are reset

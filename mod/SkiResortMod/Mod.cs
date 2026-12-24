@@ -690,6 +690,10 @@ namespace SkiResortMod
             // write must land before culling builds the first coach batch (the material key is made once per mesh group).
             updateSystem.UpdateAfter<SkiCoachLiverySystem, Game.Serialization.RequiredComponentSystem>(SystemUpdatePhase.Deserialize);
 
+            // The Ski Bus Depot's bus depot parts, on its prefab and on the depots of the save. Deserialize is load-bearing: the game counts the
+            // standing buildings for its unlocks once, at the first ModificationEnd after the load, and a structural add belongs into the load.
+            updateSystem.UpdateAfter<SkiDepotPartsSystem, Game.Serialization.RequiredComponentSystem>(SystemUpdatePhase.Deserialize);
+
             // Low spans (hub row LiftLowSpan). AFTER the census at 4B for the same reason as the trains: the rope lanes LaneSystem built at
             // Modification4 are this frame's. The phase must stay Modification4B or the anchor is skipped.
             updateSystem.UpdateAfter<LiftClearanceSystem, LiftCensusSystem>(SystemUpdatePhase.Modification4B);

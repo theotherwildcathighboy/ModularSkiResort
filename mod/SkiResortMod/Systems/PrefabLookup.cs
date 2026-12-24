@@ -98,11 +98,49 @@ namespace SkiResortMod.Systems
                     var added = new List<ComponentType>(add);
                     List<ComponentType> swapped = SkiCarrierRules.SwapTypes(list, t => t.TypeIndex, ComponentType.ReadWrite<Static>(),
                         Plus(added, ComponentType.ReadWrite<LivePath>()));
-                    MethodInfo create = SkiCarrierSystem.NativeArchetypeOverload();
-                    if (create == null)
-                        return default;
-                    using (var native = new NativeArray<ComponentType>(swapped.ToArray(), Allocator.Temp))
-                        return (EntityArchetype)create.Invoke(em, new object[] { native });
+                    return ArchetypeOf(em, swapped);
+                }
+            }
+            catch (Exception)
+            {
+                return default;
+            }
+        }
+
+        private static EntityArchetype ArchetypeOf(EntityManager em, List<ComponentType> types)
+        {
+            MethodInfo create = SkiCarrierSystem.NativeArchetypeOverload();
+            if (create == null)
+                return default;
+            using (var native = new NativeArray<ComponentType>(types.ToArray(), Allocator.Temp))
+                return (EntityArchetype)create.Invoke(em, new object[] { native });
+        }
+
+        /// <summary>The archetype <paramref name="from"/> plus those of <paramref name="more"/> it lacks (<paramref name="added"/> of them), for
+        /// buildings that are saved like any other. The same archetype when it lacks none, default on any failure.</summary>
+        public static EntityArchetype WithTypes(EntityManager em, EntityArchetype from, List<ComponentType> more, out int added)
+        {
+            added = 0;
+            try
+            {
+                if (!from.Valid)
+                    return default;
+                using (NativeArray<ComponentType> types = from.GetComponentTypes(Allocator.Temp))
+                {
+                    var list = new List<ComponentType>(types.Length + more.Count);
+                    foreach (ComponentType t in types)
+                        list.Add(t);
+                    foreach (ComponentType m in more)
+                    {
+                        bool has = false;
+                        foreach (ComponentType t in list)
+                            has |= t.TypeIndex == m.TypeIndex;
+                        if (has)
+                            continue;
+                        list.Add(m);
+                        added++;
+                    }
+                    return added == 0 ? from : ArchetypeOf(em, list);
                 }
             }
             catch (Exception)

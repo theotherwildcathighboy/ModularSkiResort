@@ -490,7 +490,7 @@ namespace BuildingBatch
             PatrolDef p = SkiCatalog.PatrolByPrefab(prefab);
             if (p != null) { cost = p.BuildCost; jobs = p.Jobs; upkeep = p.Upkeep; return true; }
             DepotDef d = SkiCatalog.DepotByPrefab(prefab);
-            if (d != null) { cost = d.BuildCost; jobs = 0; upkeep = d.Upkeep; return true; }
+            if (d != null) { cost = d.BuildCost; jobs = 0; upkeep = d.PrefabUpkeep; return true; }   // the file; the running upkeep is written at load
             return false;
         }
 

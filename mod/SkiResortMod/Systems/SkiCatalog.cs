@@ -524,18 +524,20 @@ namespace SkiResortMod.Systems
         }
     }
 
-    /// <summary>The Ski Bus Depot: a road-side claim target in town that adds no capacity, no score and no spend. Deliberately not a row of
-    /// Lodges: every lodge count, score weight, capacity and problem line reads that list. Jobs 0 = no Workplace (the coach bill pays the
-    /// drivers, SkiBusRules). Its road comes from power / water / garbage (BuildingInitializeSystem.cs:209-300).</summary>
+    /// <summary>The Ski Bus Depot: a bus depot of the city (SkiDepotRules.Vehicles buses for its lines) that adds no capacity, no score and
+    /// no spend. Deliberately not a row of Lodges: every lodge count, score weight, capacity and problem line reads that list. Jobs 0 = no
+    /// Workplace. Its road comes from power / water / garbage (BuildingInitializeSystem.cs:209-300).</summary>
     public sealed class DepotDef
     {
         public readonly string Prefab, BuildItemId;
         public readonly int BuildCost, Upkeep;
+        public readonly int PrefabUpkeep;       // the shipped prefab file's m_Upkeep. ResortParkRulesSystem writes Upkeep over it at every load
         public readonly LodgeRoadRule RoadRule;
         public readonly bool Expected;
 
-        public DepotDef(string prefab, string buildItemId, int buildCost, int upkeep, LodgeRoadRule roadRule, bool expected)
+        public DepotDef(string prefab, string buildItemId, int buildCost, int upkeep, int prefabUpkeep, LodgeRoadRule roadRule, bool expected)
         {
+            PrefabUpkeep = prefabUpkeep;
             Prefab = prefab;
             BuildItemId = buildItemId;
             BuildCost = buildCost;
@@ -1125,10 +1127,11 @@ namespace SkiResortMod.Systems
                                  prefabJobs: 18, prefabUpkeep: 20000),
                 };
 
-                // The bus depot = SkiBusDepot.Prefab: a Base road row, jobs 0, upkeep 2,000, a 2 x 1 lot on mesh SkiBusDepotA.
+                // The bus depot = SkiBusDepot.Prefab: a Base road row, jobs 0, a 2 x 1 lot on mesh SkiBusDepotA. The file holds an upkeep of
+                // 2,000. In game it is 12,000 for the 10 buses.
                 depots = new[]
                 {
-                    new DepotDef(Names.BusDepot, "busDepot", buildCost: 60000, upkeep: 2000, roadRule: LodgeRoadRule.Base, expected: true),
+                    new DepotDef(Names.BusDepot, "busDepot", buildCost: 60000, upkeep: 12000, prefabUpkeep: 2000, roadRule: LodgeRoadRule.Base, expected: true),
                 };
 
                 // School and patrol (the school is a Base road row, patrol huts stay roadless and are not written)

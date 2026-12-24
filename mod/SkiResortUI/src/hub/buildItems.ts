@@ -219,7 +219,7 @@ export const BUILDING_DRAW: Readonly<Partial<Record<BuildItemId, BuildingDraw>>>
   lodgeMid: { prefab: "SkiLodgeMid", upkeep: 4000, power: 3500, water: 2300, garbage: 190, workers: 8, terrain: "slope" },
   lodgeSummit: { prefab: "SkiLodgeSummit", upkeep: 8000, power: 0, water: 0, garbage: 0, workers: 6, terrain: "slope" },
   lodgeGrand: { prefab: "SkiLodgeGrand", upkeep: 10000, power: 3500, water: 5000, garbage: 430, workers: 16, terrain: "level" },
-  busDepot: { prefab: "SkiBusDepot", upkeep: 2000, power: 1000, water: 600, garbage: 50, workers: 0, terrain: "level" },
+  busDepot: { prefab: "SkiBusDepot", upkeep: 12000, power: 1000, water: 600, garbage: 50, workers: 0, terrain: "level" },
   school: { prefab: "SkiSchool", upkeep: 3000, power: 2500, water: 1700, garbage: 130, workers: 6, terrain: "slope" },
   patrolHut: { prefab: "SkiPatrolHut", upkeep: 1500, power: 0, water: 0, garbage: 0, workers: 2, terrain: "slope" },
   patrolHQ: { prefab: "SkiPatrolHQ", upkeep: 1500, power: 0, water: 0, garbage: 0, workers: 2, terrain: "slope" },

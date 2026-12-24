@@ -98,6 +98,8 @@ type Game.Buildings.SpawnLocationElement struct 0b9d4a9042 m_SpawnLocation:Entit
 type Game.Buildings.SpawnLocationType enum cb2beab215 None=0 SpawnLocation=1 HangaroundLocation=2 ParkingLane=3
 type Game.Buildings.StorageProperty struct 2e8c83d9aa
 type Game.Buildings.Transformer struct 9e04ab252d
+type Game.Buildings.TransportDepot struct 4753d034ba m_TargetRequest:Entity m_Flags:TransportDepotFlags m_AvailableVehicles:byte m_MaintenanceRequirement:float
+type Game.Buildings.TransportDepotFlags enum 7565f936fc HasAvailableVehicles=1 HasDispatchCenter=2
 type Game.Buildings.ValidationHelpers class 0412a1cdc1
 type Game.Buildings.VisitorNotificationFlags enum 491ea38cdb burst:r:ResortParkRulesSystem None=0 Crowded=1 NoVisitors=2
 type Game.Buildings.VisitorNotifications struct d5c00009d5 burst:r:ResortParkRulesSystem m_Flags:VisitorNotificationFlags m_CrowdedOccupancy:short m_EmptyCounter:short
@@ -522,6 +524,8 @@ type Game.Prefabs.NetStatusType enum e74c432e2b Wear=0 TrafficFlow=1 NoisePollut
 type Game.Prefabs.NotificationIconData struct 779d9a6078 m_Archetype:EntityArchetype
 type Game.Prefabs.NotificationIconPrefab class f436893fc8
 type Game.Prefabs.NotificationIconPrefabSystem class 449bc0c7d4
+type Game.Prefabs.ObjectBuiltRequirementData struct c98539e303 m_MinimumCount:int
+type Game.Prefabs.ObjectBuiltRequirementPrefab class b3388333b8
 type Game.Prefabs.ObjectData struct 6d1cc80b7c m_Archetype:EntityArchetype
 type Game.Prefabs.ObjectGeometryData struct cd17a72fad burst:r:PanoramaSystem,SkiAvalancheMapSystem,SkiCarrierSystem,TrailRibbonSystem,TrailSignSystem m_Bounds:Bounds3 m_Size:float3 m_Pivot:float3 m_LegSize:float3 m_LegOffset:float2 m_Flags:GeometryFlags m_MinLod:int m_Layers:MeshLayer m_SubObjectMask:ObjectRequirementFlags
 type Game.Prefabs.ObjectGeometryPrefab class 356be72e10
@@ -613,6 +617,7 @@ type Game.Prefabs.TrainData struct 0ad4a6b307 m_TrackType:TrackTypes m_EnergyTyp
 type Game.Prefabs.TrainFlags enum 490ac735a7 MultiUnit=1 Pantograph=2
 type Game.Prefabs.TransformPrefab class 7cfaf70756
 type Game.Prefabs.TransformerData struct 0897600fda
+type Game.Prefabs.TransportDepotData struct 1b0fd213c0 m_TransportType:TransportType m_EnergyTypes:EnergyTypes m_SizeClass:SizeClass m_DispatchCenter:bool m_VehicleCapacity:int m_ProductionDuration:float m_MaintenanceDuration:float
 type Game.Prefabs.TransportStopData struct 85e55eedc1 burst:r:PanoramaSystem m_ComfortFactor:float m_LoadingFactor:float m_AccessDistance:float m_BoardingTime:float m_TransportType:TransportType m_PassengerTransport:bool m_CargoTransport:bool
 type Game.Prefabs.TransportType enum efcb4a1e1f burst:r:SkiCoachSystem None=-1 Bus=0 Train=1 Taxi=2 Tram=3 Ship=4 Post=5 Helicopter=6 Airplane=7 Subway=8 Rocket=9 Work=10 Ferry=11 Bicycle=12 Car=13 Count=14
 type Game.Prefabs.TransportVehicleSelectData struct df21f57855 m_PrefabChunks:NativeList<ArchetypeChunk> m_RequirementData:VehicleSelectRequirementData m_EntityType:EntityTypeHandle m_PublicTransportVehicleType:ComponentTypeHandle<PublicTransportVehicleData> m_CargoTransportVehicleType:ComponentTypeHandle<CargoTransportVehicleData> m_TrainType:ComponentTypeHandle<TrainData> m_TrainEngineType:ComponentTypeHandle<TrainEngineData> m_TrainCarriageType:ComponentTypeHandle<TrainCarriageData> m_MultipleUnitTrainType:ComponentTypeHandle<MultipleUnitTrainData> m_TaxiType:ComponentTypeHandle<TaxiData> m_CarType:ComponentTypeHandle<CarData> m_AircraftType:ComponentTypeHandle<AircraftData> m_AirplaneType:ComponentTypeHandle<AirplaneData> m_HelicopterType:ComponentTypeHandle<HelicopterData> m_WatercraftType:ComponentTypeHandle<WatercraftData> m_ObjectData:ComponentLookup<ObjectData> m_MovingObjectData:ComponentLookup<MovingObjectData> m_TrainObjectData:ComponentLookup<TrainObjectData> m_PublicTransportVehicleData:ComponentLookup<PublicTransportVehicleData> m_CargoTransportVehicleData:ComponentLookup<CargoTransportVehicleData> m_VehicleCarriages:BufferLookup<VehicleCarriageElement>
@@ -622,6 +627,8 @@ type Game.Prefabs.TripPriorityParametersData struct f8a9604821 m_BaseMaxCost:flo
 type Game.Prefabs.UIObject class 34a8051c40
 type Game.Prefabs.Unlock struct b0ca2e886c m_Prefab:Entity
 type Game.Prefabs.UnlockAllSystem class 6445ab9b98
+type Game.Prefabs.UnlockOnBuildData struct 56d2c2b07c m_Entity:Entity
+type Game.Prefabs.UnlockRequirementData struct e0a518414d m_Progress:int
 type Game.Prefabs.Unlockable class d79602a945
 type Game.Prefabs.UtilityLane class dd427facc7
 type Game.Prefabs.UtilityLaneData struct 1010ca490f m_LocalConnectionPrefab:Entity m_LocalConnectionPrefab2:Entity m_NodeObjectPrefab:Entity m_VisualCapacity:float m_Hanging:float m_UtilityTypes:UtilityTypes
@@ -809,6 +816,7 @@ type Game.Simulation.RandomTrafficDispatchSystem class 1f0175fd09
 type Game.Simulation.RemovedSystem class b483e9eb4c
 type Game.Simulation.ResidentAISystem class 08383f8bfd
 type Game.Simulation.ResourceBuyerSystem class 86d4e1739c
+type Game.Simulation.ServiceDispatch struct 2432f6ddca m_Request:Entity
 type Game.Simulation.ServiceFeeSystem class c49c98cc2e
 type Game.Simulation.SimulationSystem class cfc92968a1
 type Game.Simulation.SimulationUtils class 55f62ace1c
@@ -1025,6 +1033,7 @@ anchor SkiCoverageOverlaySystem before Game.Rendering.OverlayRenderSystem Render
 anchor SkiCustodyHeal before Game.Simulation.AmusementRideDeletedBuildingCleanupSystem Modification4B
 anchor SkiDaySystem after Game.Simulation.LeisureSystem GameSimulation interval{return 262144 / kUpdatePerDay;}
 anchor SkiDeleteAllSystem before Game.Objects.SubElementDeleteSystem PostTool
+anchor SkiDepotPartsSystem after Game.Serialization.RequiredComponentSystem Deserialize
 anchor SkiGladeTagSystem before Game.Tools.ApplyObjectsSystem ApplyTool
 anchor SkiGladeTooltipSystem after Game.UI.Tooltip.TempCostTooltipSystem UITooltip
 anchor SkiGuestCounterSystem after Game.Simulation.MeetingSystem GameSimulation interval{return 16;}
