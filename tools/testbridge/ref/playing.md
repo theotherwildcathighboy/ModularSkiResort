@@ -363,6 +363,10 @@ cannot be built (`ValidationSystem.cs:1459-1478`), so a city without income is s
 | day 3, 13:00 | 870 | +89,000 | an industry quarter: everybody has a job |
 | day 3, 24:00 | 1,830 | -72,000 | large clinic, cemetery, landfill, large school, police, fire: 285,000 a month in services |
 | day 4, 09:00 | 3,600 | +172,000 | more industry, shops and offices; police, fire and garbage at 75 % |
+| day 5, 15:00 | 6,070 | +409,000 | homes in the west, a second street from the highway |
+| month 9 (March) | 7,900 | +1,019,000 | nothing built for three months; the balance 0.9 to 3.9 million |
+| month 12 (June 1) | 9,870 | +848,000 | left alone; happiness 43, unemployment 8 % |
+| June, 11:00 | 10,200 | +872,000 | a quarter, more industry, two bus lines: unemployment 1.6 % |
 
 - **Industry pays for the town:** 263,000 of 503,000 income with 3,600 people, homes 102,000, shops 77,000, offices 28,000. Zone it before the second service.
 - **The largest of each service is a trap.** `tool` and `__place` take the name with 01, which is often the large one (school 100,000 instead of
@@ -376,6 +380,15 @@ cannot be built (`ValidationSystem.cs:1459-1478`), so a city without income is s
 - **A milestone stops the clock** with its window. `run 8` closes it; `watch` does so after a minute.
 - **The fee income in the economy panel jumps.** It is the money of the last 1/128 day times 128: one sale of 960 shows as 122,880 a month
   (`ServiceFeeSystem.cs`, `FeeToCityJob`). The balance gets the right sum.
+- **After the first 5,000 people money is no limit.** From then on the town earns more than one player builds. What stops growth is empty lots and jobs:
+  look at `city` once a month, zone homes while their demand is 100, and industry or offices when unemployment passes 7 %.
+- **The first queue on the highway comes with 3,500 people:** the whole town uses one crossing. A second street from the interchange, and no traffic light
+  on the crossing in front of it (the game puts one there by itself), cleared it.
+- **Two bus lines fill at once.** A depot (150,000) and two one-way round lines of 9 stops with 5 buses each: after 8 hours 230 people wait, one line
+  is over its seats. All of it costs 93,000 a month, wages included.
+- **Importing power stays the cheap way** for a town of 10,000: 77,000 a month for half of it, while the gas plant costs 300,000 a month plus its gas.
+- **A zone that reaches over the front row** of another zone condemns those houses at once (17 of them, twice). End it behind the row.
+- **An attraction outside the center gets few people on foot:** 1.2 km were 3.2 hours on the clock. A bus line past it is the first thing it needs.
 
 ## Not verified
 
