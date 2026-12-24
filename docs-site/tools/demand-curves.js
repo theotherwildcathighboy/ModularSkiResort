@@ -387,7 +387,7 @@ function buildBlocks(c, f) {
 
   const s = c.lodgeSpendDefault;
   B['lodge-spend'] = [
-    `**Equation:** spend per paying guest = *Lodge spend* setting × tier multiplier × square root of (ticket price / ${c.ticketDefault}), rounded to a whole number. The multiplier is ${M.map((m) => `**${m}** for ${SPEND_NAMES[m] ?? 'a lodge tier'}`).join(', ')}. At a ticket of **${c.ticketDefault}** the root is 1, so the table reads as the setting alone. The ticket counts up to **${c.judgedAtPar} × worth**: ${c.judgedAtPar} at an attraction of ${c.parAttraction} or less, ${c.judgedAtPar * 2} at ${c.maxAttraction}.`,
+    `**Equation:** spend per paying guest = *Lodge spend* setting × tier multiplier × square root of (ticket price / ${c.ticketDefault}), rounded to a whole number. The multiplier is ${M.map((m) => `**${m}** for ${SPEND_NAMES[m] ?? 'a lodge tier'}`).join(', ')}. At a ticket of **${c.ticketDefault}** the root is 1, so the table reads as the setting alone. The ticket counts up to **${c.judgedAtPar} × worth**: ${c.judgedAtPar} at an attraction of ${c.parAttraction} or less, the whole ticket (up to ${c.priceMax}) from ${c.priceMax / c.judgedAtPar * c.parAttraction} up.`,
     '',
     `The table is for the default setting of **${s}**. With tickets off there is no gate and no spend.`,
     '',
