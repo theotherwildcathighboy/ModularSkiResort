@@ -541,7 +541,6 @@ type Game.Prefabs.ParkingLaneData struct 76f9308a2e burst:r:SkiLodgeParkingSyste
 type Game.Prefabs.PathwayComposition struct 11581caee5 m_SpeedLimit:float
 type Game.Prefabs.PathwayData struct 88dc4a897d m_SpeedLimit:float m_LeisureProvider:bool
 type Game.Prefabs.PedestrianLane class d27502243a
-type Game.Prefabs.PedestrianPathfind class 80bd999622
 type Game.Prefabs.PlaceableNetData struct cc4055a279 m_ElevationRange:Bounds1 m_UndergroundPrefab:Entity m_PlacementFlags:PlacementFlags m_DefaultOffSnap:Snap m_SetUpgradeFlags:CompositionFlags m_UnsetUpgradeFlags:CompositionFlags m_DefaultConstructionCost:uint m_DefaultUpkeepCost:float m_SnapDistance:float m_MinWaterElevation:float m_XPReward:int
 type Game.Prefabs.PlaceableObjectData struct 353e71f99c m_PlacementOffset:float3 m_ConstructionCost:uint m_XPReward:int m_DefaultProbability:byte m_RotationSymmetry:RotationSymmetry m_SubReplacementType:SubReplacementType m_DefaultOffSnap:Snap m_Flags:Game.Objects.PlacementFlags
 type Game.Prefabs.PlaceholderBuildingData struct e06fe80643 m_ZonePrefab:Entity m_Type:BuildingType
@@ -619,7 +618,6 @@ type Game.Prefabs.TransportVehicleSelectData struct df21f57855 m_PrefabChunks:Na
 type Game.Prefabs.TreeData struct 4c64ad3aee m_WoodAmount:float
 type Game.Prefabs.TreeObject class d076dbd62f
 type Game.Prefabs.TripPriorityParametersData struct f8a9604821 m_BaseMaxCost:float m_PriorityGoingHome:byte m_PriorityGoingToWork:byte m_PriorityGoingToSchool:byte m_PriorityShopping:byte m_PriorityHospital:byte m_PrioritySafety:byte m_PriorityEscape:byte m_PriorityEmergencyShelter:byte m_PriorityDeathcare:byte m_PriorityMovingAway:byte m_PriorityTourist:byte m_PriorityCriminal:byte m_PrioritySendMail:byte m_LeisurePriorityMin:byte m_LeisurePriorityMax:byte m_LeisureTravelTimeShare:float
-type Game.Prefabs.TripPriorityParametersPrefab class 8bc7ba79bc
 type Game.Prefabs.UIObject class 34a8051c40
 type Game.Prefabs.Unlock struct b0ca2e886c m_Prefab:Entity
 type Game.Prefabs.UnlockAllSystem class 6445ab9b98
@@ -823,7 +821,6 @@ type Game.Simulation.TourismSystem class e99a955257
 type Game.Simulation.TouristFindTargetSystem class c6e5e5fff4
 type Game.Simulation.TouristHouseholdBehaviorSystem class e52a9d9678
 type Game.Simulation.TouristLeaveSystem class c64bf37678
-type Game.Simulation.TouristSpawnSystem class 0c1830a00d
 type Game.Simulation.TrafficSpawnerAISystem class e3b9ccf2bc
 type Game.Simulation.TrainLaneSpeedIterator struct 205a2faef6 m_TransformData:ComponentLookup<Transform> m_MovingData:ComponentLookup<Moving> m_CarData:ComponentLookup<Car> m_TrainData:ComponentLookup<Train> m_CurveData:ComponentLookup<Curve> m_TrackLaneData:ComponentLookup<Game.Net.TrackLane> m_ControllerData:ComponentLookup<Controller> m_LaneReservationData:ComponentLookup<LaneReservation> m_LaneSignalData:ComponentLookup<LaneSignal> m_CreatureData:ComponentLookup<Creature> m_PrefabRefData:ComponentLookup<PrefabRef> m_PrefabObjectGeometryData:ComponentLookup<ObjectGeometryData> m_PrefabCarData:ComponentLookup<CarData> m_PrefabTrainData:ComponentLookup<TrainData> m_LaneOverlapData:BufferLookup<LaneOverlap> m_LaneObjectData:BufferLookup<LaneObject> m_Controller:Entity m_Priority:int m_TimeStep:float m_SafeTimeStep:float m_CurrentSpeed:float m_PrefabTrain:TrainData m_PrefabObjectGeometry:ObjectGeometryData m_SpeedRange:Bounds1 m_RearPosition:float3 m_PushBlockers:bool m_MaxSpeed:float m_CurrentPosition:float3 m_Distance:float m_Blocker:Entity m_BlockerType:BlockerType m_Lane:Entity m_Curve:Curve m_CurveOffset:float2 m_PrevPosition:float3 m_PrevDistance:float
 type Game.Simulation.TransportCarAISystem class 7f218c6d58
