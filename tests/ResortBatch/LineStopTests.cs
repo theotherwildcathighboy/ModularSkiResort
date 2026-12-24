@@ -132,14 +132,14 @@ namespace ResortBatch
                   $"{S(D.LineConfidence(t))}, {S(D.Confidence(TC.NoCarFar, t))}");
         }
 
-        /// <summary>The start trip against the trips the mod learned in two cities with working lines (medians at 1.5 and 3 km: 6.0 and 7.1 hours with a
-        /// subway, 6.8 and 9.0 in the other city).</summary>
+        /// <summary>The start trip against the trips the mod learned in two cities with working lines (medians at 1.5 and 3 km: 5.9 and 6.9 hours with a
+        /// subway, 6.6 and 8.5 in the other city).</summary>
         private static void StartTrip(Func<bool, string, string, bool> check)
         {
             D.ClassTrack t = D.NewTrack(TC.NoCarFar);
             check(Near(D.LineTripHours(1500.0, t), 5.3) && Near(D.LineTripHours(3000.0, t), 6.6) && Near(D.LineTripHours(5000.0, t), 8.3333333333),
                   "LS-3 the start trip with a line: 1.5 km 5.3 h, 3 km 6.6 h, 5 km 8.3 h", $"{S(D.LineTripHours(1500.0, t))}, {S(D.LineTripHours(3000.0, t))}, {S(D.LineTripHours(5000.0, t))}");
-            check(D.LineTripHours(1500.0, t) < 6.0 && D.LineTripHours(1500.0, t) > 0.8 * 6.0 && D.LineTripHours(3000.0, t) < 7.1 && D.LineTripHours(3000.0, t) > 0.8 * 7.1,
+            check(D.LineTripHours(1500.0, t) < 5.9 && D.LineTripHours(1500.0, t) > 0.8 * 5.9 && D.LineTripHours(3000.0, t) < 6.9 && D.LineTripHours(3000.0, t) > 0.8 * 6.9,
                   "LS-3 a little under the measured trips of the better city, never far under", "");
             check(double.IsPositiveInfinity(D.LineTripHours(double.NaN, t)) && double.IsPositiveInfinity(D.LineTripHours(-1.0, t)), "LS-3 a bad distance never fits", "");
         }

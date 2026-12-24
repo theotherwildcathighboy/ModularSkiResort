@@ -67,7 +67,7 @@ One guest is one lesson:
 A lodge with a line stop near it has start values of its own for guests without a car (`LineTripHours`, `LineConfidence`):
 - Trust 0.5 instead of 0.1. The counters are the same, so 16 failed trips in a row bring it to 0.1.
 - A fixed part of 4 hours and a ride at 1.5 km per game hour. In 39 readings of two cities the learned fixed part had a median of 4.2 hours.
-  Trips of 1.5 and 3 km took a median of 6.0 and 7.1 hours in the better city. The start gives 5.3 and 6.6.
+  Trips of 1.5 and 3 km took a median of 5.9 and 6.9 hours in the city with a subway. The start gives 5.3 and 6.6.
 - `FitTrip` fits the same trips a second time, held by these values. The first fit keeps every number.
 - A claim remembers which of the two it was made with (`SkiDayClaim.Line`). A guest on the road is late only against his own expectation.
 
