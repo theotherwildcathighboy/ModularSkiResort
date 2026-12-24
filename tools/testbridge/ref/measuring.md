@@ -119,3 +119,19 @@ sim speeds 1 and 8, and puts the screen size back. `gear` stand-ins do not follo
 
 Probe LQ2: `loadcheck` `{action:"citizens"}` returns 100 citizens as `[index, version, m_PseudoRandom, m_BirthDay]`; sent back as
 `rows` after a save and load it counts the entity ids that still name the same citizen. `loadcheck.ps1 -Resave` reports it as info in (d).
+
+## Trips and traffic of two builds (`trip-compare.mjs`)
+
+Do more guests arrive, and do they slow the city down? Run `sheets/price-days.json` with each build on the same save, then:
+
+```
+node tools\testbridge\trip-compare.mjs --a ref:tappan --b <run>\market-100-day2.json <run>\market-100-start.json <game log>
+```
+
+- A side takes readings of op `market`, copies of `SkiResortMod.Mod.log` and the reference days `ref:tappan` and `ref:corwen`, in any mix.
+- A log fills in the day of a reading. It is the only source of the hours at stops, and of trip hours for builds before the ski-day part of `market`.
+- `--list` shows the days found, `--pick-a` and `--pick-b` take some of them. Several days are added up. Two days say more than one.
+- "with A's mix of guests" removes the effect of more guests without a car. They travel the longest, so they lower the share of all guests.
+- A verdict needs more than chance: two standard errors and 3 points for shares, 10 % and half an hour for trip hours, 1.5 points for traffic.
+- The traffic rows need a bridge with `city.traffic`. The save keeps the traffic numbers, so `market-<price>-start.json` shows the city before the run.
+- Compare the same hour of the day. The mod keeps no measured hours per distance, so those rows show what it expects.

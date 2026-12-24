@@ -1,0 +1,4 @@
+{
+ "tappan": {"month":"2028-12","sent":371,"arrived":193,"sentBy":{"walk":61,"car":187,"noCar":123},"arrivedBy":{"walk":43,"car":105,"noCar":45},"hoursBy":{"walk":246.23,"car":684.78,"noCar":293.64},"sentKm":[70,301,0,null,0],"gone":42,"retargeted":0,"expired":136,"parkingFull":1024,"drove":23,"byTransit":153,"stopWaitHours":341.28},
+ "corwen": {"month":"2029-02","sent":459,"arrived":386,"sentBy":{"walk":107,"car":259,"noCar":93},"arrivedBy":{"walk":98,"car":214,"noCar":74},"hoursBy":{"walk":163.56,"car":1122.52,"noCar":403.06},"sentKm":[111,347,1,null,0],"gone":35,"retargeted":6,"expired":32,"parkingFull":0,"drove":67,"byTransit":238,"stopWaitHours":446.74}
+}

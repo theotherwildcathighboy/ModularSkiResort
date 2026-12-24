@@ -33,7 +33,8 @@
           "op": {
             "op": "market"
           },
-          "as": "before"
+          "as": "before",
+          "file": "market-${price}-start.json"
         },
         {
           "do": "op",

@@ -123,6 +123,7 @@ namespace SkiTestBridge
             o["areas"] = areas;
             if (signs.Count == 0)
                 o["note"] = "the ski days know no area yet: let the simulation run for a game hour";
+            ((JObject)o["city"])["traffic"] = MarketTraffic(targets);
             o["touristParties"] = MarketTourists();
             o["attractions"] = MarketAttractions(targets);
             o["outingsNow"] = MarketOutingsNow();
