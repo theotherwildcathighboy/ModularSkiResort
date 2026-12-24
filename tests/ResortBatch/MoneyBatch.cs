@@ -578,6 +578,8 @@ namespace ResortBatch
             check(SkiMoneyRules.PassStandingOf(true, 2030, 0, 2030) == SkiMoneyRules.PassStanding.Holder, w, "this season's pass should be Holder");
             check(SkiMoneyRules.PassStandingOf(true, 2030, SkiMoneyRules.PassFlagDeclined, 2030) == SkiMoneyRules.PassStanding.Declined, w,
                   "this season's Declined flag should be Declined");
+            check(SkiMoneyRules.PassFlagAskedTwice == 2 && SkiMoneyRules.PassStandingOf(true, 2030, 3, 2030) == SkiMoneyRules.PassStanding.Declined &&
+                  SkiMoneyRules.PassStandingOf(true, 2029, 3, 2030) == SkiMoneyRules.PassStanding.None, w, "asked twice is the serialized bit 2 beside Declined");
             check(SkiMoneyRules.PassFlagDeclined == 1, w, "PassFlagDeclined is the serialized bit 1 (save-format contract)");
 
             // Sale: eligibility first, then the roll, then the money (never into debt).

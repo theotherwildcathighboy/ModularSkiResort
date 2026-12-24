@@ -103,6 +103,11 @@ namespace SkiResortMod.Systems
             return station != Entity.Null && em.Exists(station) && em.TryGetComponent(station, out SkiLiftService s) && s.CloseRequested;
         }
 
+        /// <summary>The lift stands still until the player acts: closed by the player at either station, or without power past the debounce.
+        /// Guests walk past it to the next lift (SkiLiftSpreadRules.LodgeFedByLayout). Snow, night and season closures are not in it.</summary>
+        internal bool IsOutOfService(Entity baseStation, Entity top) =>
+            IsPlayerClosed(baseStation) || IsPlayerClosed(top) || (m_Charge != null && top != Entity.Null && m_Charge.IsNoPowerHeld(baseStation, top));
+
         /// <summary>No new riders at this lift (HazardRules.IsClosedForRiders): the player's Close at either station, its top
         /// blocked (every run in the top's reach closed: SkiCarrierSystem's graph, SetTopBlocked), a destroyed base or top
         /// station (DestroyedRules, call 1 = B), or a slide's debris close on the base (HazardRules.LiftDebrisClosed). BOARDING readers
@@ -1152,25 +1157,16 @@ namespace SkiResortMod.Systems
         private readonly Dictionary<Entity, int> m_EntryLine = new Dictionary<Entity, int>();   // per pass: base -> line count (+ this pass's picks)
         private readonly List<float> m_EntryWeights = new List<float>();
         private readonly HashSet<Entity> m_LodgeFedBases = new HashSet<Entity>();               // this load: the bases a lodge fed
-        private readonly Dictionary<Entity, float2> m_LodgeSpots = new Dictionary<Entity, float2>();   // this load: the lodges seen, plan
         private readonly Dictionary<Entity, int> m_EntryToday = new Dictionary<Entity, int>();   // base -> skiers taken into its line today
         private uint m_EntryDay = uint.MaxValue;
         private int m_EntrySpread;   // this load: skiers sent to a lodge's lift other than its nearest
 
-        /// <summary>Bumped when a lodge or a lodge-fed base is seen for the first time this load (SkiCarrierSystem's "Skiers
+        /// <summary>Bumped when a lodge-fed base is seen for the first time this load (SkiCarrierSystem's "Skiers
         /// [lifts]").</summary>
         internal int LodgeFeedRevision { get; private set; }
 
         /// <summary>A lodge fed this base this load (one of its entry lifts).</summary>
         internal bool LodgeFeeds(Entity baseStation) => m_LodgeFedBases.Contains(baseStation);
-
-        /// <summary>The plan spots of the lodges seen this load.</summary>
-        internal void CopyLodgeSpots(List<float2> into)
-        {
-            into.Clear();
-            foreach (float2 p in m_LodgeSpots.Values)
-                into.Add(p);
-        }
 
         /// <summary>Skiers a lodge sent into this base's line on a game day (a SkiLiftSpreadRules.DayStamp): today or the day before, so
         /// the day-ended line still reads the day that ended after the next day's first entry rolled the count.</summary>
@@ -1198,7 +1194,6 @@ namespace SkiResortMod.Systems
             m_EntryPoolUsed = 0;
             m_EntryLine.Clear();
             m_LodgeFedBases.Clear();
-            m_LodgeSpots.Clear();
             m_EntryToday.Clear();
             m_EntryDay = uint.MaxValue;
             m_EntryPrev.Clear();
@@ -1231,11 +1226,6 @@ namespace SkiResortMod.Systems
             set.Extra.Add(0f);
             EntityManager em = EntityManager;
             float2 p = em.GetComponentData<Transform>(lodge).m_Position.xz;
-            if (!m_LodgeSpots.ContainsKey(lodge))
-            {
-                m_LodgeSpots[lodge] = p;
-                LodgeFeedRevision++;
-            }
             if (m_LodgeFedBases.Add(nearest))
                 LodgeFeedRevision++;
             if (ClosedForRiders(nearest))

@@ -115,7 +115,7 @@ the factor `PassFactor(pass price, the lift ticket now)` (1.0.2: fewer buy above
 
 - Bought -> the job takes the price from the household (never below 0). The arrival's people ski free (ledger PassHolders). The job books
   it like tickets (Book). FeeBookedThisLoad = tickets + passes + lessons + lodge spend.
-- Declined / CannotPay -> lift tickets as before and a Declined standing (not asked again this season).
+- Declined / CannotPay -> lift tickets as before and a Declined standing (not asked again this season). With two areas see SkiLiftTicketSystem.Presale.md, Per-area sale.
 - Share 0 / a tourist = nothing written.
 
 A holder pays 0 at the gate for the season and still takes lessons and spends at the lodge.

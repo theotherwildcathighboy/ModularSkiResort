@@ -48,6 +48,7 @@ namespace SkiResortMod.Systems
 
         private readonly Dictionary<Entity, SkierDay> m_SkierDay = new Dictionary<Entity, SkierDay>();
         private readonly Dictionary<Entity, LiftDay> m_LiftDay = new Dictionary<Entity, LiftDay>();
+        private readonly HashSet<Entity> m_RiddenYesterday = new HashSet<Entity>();   // the lifts with a ride on the day before m_SpreadDay
         private readonly Dictionary<Entity, LiftNow> m_LiftNow = new Dictionary<Entity, LiftNow>();   // per frame: base -> its numbers
         private int m_LiftNowFrame = -1;
         private uint m_SpreadDay = uint.MaxValue, m_SpreadHour = uint.MaxValue;
@@ -68,12 +69,21 @@ namespace SkiResortMod.Systems
         private int m_FeedWaitFrames;
         private const int FeedNameRetryFrames = 64;
         private const int FeedNameWaitFrames = 1800;
-        private readonly List<float2> m_LodgeSpots = new List<float2>();
+        // the lodges as they stand: the ones a skier reached this load go stale when one is bulldozed, switched off or moved
+        private List<float2> m_StandingLodges = new List<float2>(), m_StandingNext = new List<float2>();
+        private int m_StandingSetRev, m_StandingRecompute;
+        private bool m_StandingRead;   // the standing lodges are known (the attraction's first recompute of the load is done)
+        private readonly List<bool> m_LiftsOut = new List<bool>();   // per graph lift: SkiRiderSystem.IsOutOfService
+        private RunGraph m_LiftsOutGraph;
+        private int m_LiftsOutRev, m_LiftsOutFrame;
+        private SkiResortAttractivenessSystem m_Attract;
+        private OffSeasonStaffSystem m_OffSeason;
 
         private void ForgetSpread()
         {
             m_SkierDay.Clear();
             m_LiftDay.Clear();
+            m_RiddenYesterday.Clear();
             m_LiftNow.Clear();
             m_LiftNowFrame = -1;
             m_SpreadDay = m_SpreadHour = uint.MaxValue;
@@ -88,18 +98,26 @@ namespace SkiResortMod.Systems
             m_FeedGraph = null;
             m_FeedWaitFrames = 0;
             m_FeedByBase.Clear();
+            m_StandingLodges.Clear();
+            m_LiftsOut.Clear();
+            m_LiftsOutGraph = null;
+            m_StandingRead = false;
         }
 
         private readonly Dictionary<Entity, LiftFeed> m_FeedByBase = new Dictionary<Entity, LiftFeed>();
 
         /// <summary>Whether the layout brings the lift at this base station riders, for the hub's lift row (LiftRiderCount.feed, LIFT_FEED): read
-        /// with every run open (LayoutFeed), so a snow closure is never a "no skiers reach it". Unknown
-        /// with no graph, the skiers off, or before the first skier reached a lodge this load (the feed would be a guess then).</summary>
+        /// with every run open (LayoutFeed), so a snow closure is never a "no skiers reach it", and
+        /// with the lodges as they stand, so neither is a lodge no guest has come to yet. Unknown with no graph, the skiers off, no lodge in
+        /// the city, before the lodges are known after a load, or while guests ride a lift the layout leaves out (FeedShown).</summary>
         public byte FeedOf(Entity baseStation)
         {
-            if (!m_Armed || m_Disabled || m_LodgeSpots.Count == 0 || baseStation == Entity.Null)
+            if (!m_Armed || m_Disabled || !m_StandingRead || m_StandingLodges.Count == 0 || baseStation == Entity.Null)
                 return (byte)LiftFeed.Unknown;
-            return m_FeedByBase.TryGetValue(baseStation, out LiftFeed f) ? (byte)f : (byte)LiftFeed.Unknown;
+            if (!m_FeedByBase.TryGetValue(baseStation, out LiftFeed f))
+                return (byte)LiftFeed.Unknown;
+            double hour = m_SpreadTime != null ? SkiDayRules.HourOf(m_SpreadTime.normalizedTime) : 0.0;
+            return (byte)SkiLiftSpreadRules.FeedShown(f, m_LiftDay.ContainsKey(baseStation), m_RiddenYesterday.Contains(baseStation), hour);
         }
 
         // ================================================================ the memory
@@ -133,6 +151,10 @@ namespace SkiResortMod.Systems
                 return;
             if (m_SpreadDay != uint.MaxValue && m_DayRides > 0)
                 Mod.Log.Info($"Skiers [spread] day ended: {SpreadText(m_SpreadDay)}");
+            m_RiddenYesterday.Clear();
+            if (m_SpreadDay != uint.MaxValue && day == m_SpreadDay + 1u)
+                foreach (Entity b in m_LiftDay.Keys)
+                    m_RiddenYesterday.Add(b);
             m_SpreadDay = day;
             m_SkierDay.Clear();
             m_LiftDay.Clear();
@@ -355,6 +377,57 @@ namespace SkiResortMod.Systems
                 m_SpreadMaxUs = us;
         }
 
+        /// <summary>Which graph lifts are out of service, read at a new graph, a close or a reopening (ServiceRevision), else every
+        /// LiftServiceFrames (the power). True when one changed. Main thread.</summary>
+        private bool ReadLiftsOut()
+        {
+            int rev = m_Riders.ServiceRevision;
+            bool newGraph = !ReferenceEquals(m_LiftsOutGraph, m_Graph) || m_LiftsOut.Count != m_GraphLiftBase.Count;
+            if (!newGraph && rev == m_LiftsOutRev && m_Frame - m_LiftsOutFrame < LiftServiceFrames)
+                return false;
+            m_LiftsOutGraph = m_Graph;
+            m_LiftsOutRev = rev;
+            m_LiftsOutFrame = m_Frame;
+            if (newGraph)
+                m_LiftsOut.Clear();
+            bool changed = newGraph;
+            for (int l = 0; l < m_GraphLiftBase.Count; l++)
+            {
+                bool stops = m_Riders.IsOutOfService(m_GraphLiftBase[l], m_GraphLiftTop[l]);
+                if (newGraph)
+                    m_LiftsOut.Add(stops);
+                else if (m_LiftsOut[l] != stops)
+                {
+                    m_LiftsOut[l] = stops;
+                    changed = true;
+                }
+            }
+            return changed;
+        }
+
+        /// <summary>The standing lodges that take arrivals, copied when SkiLiftSpreadRules.ReadLodgesAgain says so. True when the list moved. Main thread.</summary>
+        private bool ReadStandingLodges()
+        {
+            m_Attract ??= World.GetExistingSystemManaged<SkiResortAttractivenessSystem>();
+            m_OffSeason ??= World.GetExistingSystemManaged<OffSeasonStaffSystem>();
+            if (m_Attract == null || !m_Attract.HasSnapshot)
+                return false;
+            int set = m_Attract.LodgeSetRevision, recompute = m_Attract.RecomputeCount;
+            if (!SkiLiftSpreadRules.ReadLodgesAgain(m_StandingRead, set, m_StandingSetRev, recompute, m_StandingRecompute))
+                return false;
+            m_StandingSetRev = set;
+            m_StandingRecompute = recompute;
+            m_Attract.CopyArrivalSpots(m_OffSeason, m_StandingNext);
+            bool same = m_StandingRead && m_StandingNext.Count == m_StandingLodges.Count;
+            for (int i = 0; same && i < m_StandingNext.Count; i++)
+                same = m_StandingNext[i].Equals(m_StandingLodges[i]);
+            m_StandingRead = true;
+            if (same)
+                return false;
+            (m_StandingLodges, m_StandingNext) = (m_StandingNext, m_StandingLodges);
+            return true;
+        }
+
         // ================================================================ the logs
 
         /// <summary>The lift's name as the hub's Lifts list shows it (SkiResortStatsSystem's row), else the station entity.</summary>
@@ -371,15 +444,19 @@ namespace SkiResortMod.Systems
             return $"lift {baseStation.Index}:{baseStation.Version}";
         }
 
-        /// <summary>"Skiers [lifts]" when the graph or the lodges seen changed and the text did: every lift fed by a lodge, reached by
-        /// skiing, or unfed with its reason and the nearest lodge seen. No line without lifts; one line per load once the lifts have their
+        /// <summary>"Skiers [lifts]" when the graph or the lodges changed and the text did: every lift fed by a lodge, reached by
+        /// skiing, or unfed with its reason and the nearest lodge. No line without lifts; one line per load once the lifts have their
         /// names (SkiLogLine.WaitForNames). Main thread, after UpdateGraph.</summary>
         private void MaybeLogLiftFeed()
         {
             if (m_LiftGraph == null || m_Graph == null)
                 return;
+            bool lodgesMoved = ReadStandingLodges();
+            if (!m_StandingRead)
+                return;
+            bool liftsMoved = ReadLiftsOut();
             int rev = m_Riders.LodgeFeedRevision;
-            if (rev == m_FeedLodgeRev && ReferenceEquals(m_FeedGraph, m_Graph) &&
+            if (!lodgesMoved && !liftsMoved && rev == m_FeedLodgeRev && ReferenceEquals(m_FeedGraph, m_Graph) &&
                 (m_FeedWaitFrames == 0 || ++m_FeedWaitFrames % FeedNameRetryFrames != 0))
                 return;
             m_FeedLodgeRev = rev;
@@ -389,14 +466,14 @@ namespace SkiResortMod.Systems
             for (int l = 0; l < n; l++)
                 lodgeFed[l] = m_Riders.LodgeFeeds(m_GraphLiftBase[l]);
             LiftFeed[] feed = SkiLiftSpreadRules.Feed(m_Graph, m_LiftGraph, lodgeFed);
-            m_Riders.CopyLodgeSpots(m_LodgeSpots);
-            LiftFeed[] layout = LayoutFeed(lodgeFed);
+            LiftFeed[] layout = LayoutFeed();
             m_FeedByBase.Clear();
             for (int l = 0; l < n && l < layout.Length; l++)
                 m_FeedByBase[m_GraphLiftBase[l]] = layout[l];
             var lodge = new List<string>();
             var skiing = new List<string>();
-            var waiting = new List<string>();   // the layout feeds it: a closed trail or lift is in the way today
+            var quiet = new List<string>();     // a lodge stands in reach, no skier came from it yet this load
+            var waiting = new List<string>();   // skiers reach it by the layout: a closed trail or a quiet lodge is in the way today
             var unfed = new List<string>();
             var unfedKey = new List<string>();
             bool named = true;
@@ -404,23 +481,27 @@ namespace SkiResortMod.Systems
             {
                 string name = LiftNameOf(m_GraphLiftBase[l]);
                 named &= name[0] == '\'';
-                if (feed[l] == LiftFeed.Lodge)
+                bool reached = l < layout.Length && (layout[l] == LiftFeed.Lodge || layout[l] == LiftFeed.Skiing);   // by the layout, as the hub reads it
+                if (reached && feed[l] == LiftFeed.Lodge)
                     lodge.Add(name);
-                else if (feed[l] == LiftFeed.Skiing)
+                else if (reached && feed[l] == LiftFeed.Skiing)
                     skiing.Add(name);
-                else if (l < layout.Length && (layout[l] == LiftFeed.Lodge || layout[l] == LiftFeed.Skiing))
+                else if (reached && layout[l] == LiftFeed.Lodge)
+                    quiet.Add(name);
+                else if (reached)
                     waiting.Add(name);
                 else if (unfed.Count < 12)
                 {
                     float? nearest = NearestLodgeM(m_GraphLifts[l].Base);
-                    string why = SkiLiftSpreadRules.WhyText(feed[l]);
+                    string why = SkiLiftSpreadRules.WhyText(l < layout.Length ? layout[l] : LiftFeed.Unknown);
                     unfed.Add($"{name} ({why}; {SkiLiftSpreadRules.LodgeText(nearest, true)})");
                     unfedKey.Add($"{name} ({why}; {SkiLiftSpreadRules.LodgeText(nearest, false)})");
                 }
             }
             string head = $"{n} lifts: fed by a lodge: {Names(lodge)}; reached by skiing: {Names(skiing)}; " +
-                          (waiting.Count > 0 ? $"reached once closed trails open: {Names(waiting)}; " : "");
-            string line = head + (unfed.Count > 0 ? $"unfed, no riders expected: {string.Join(", ", unfed)}" : waiting.Count > 0 ? "no fault in the layout" : "every lift is fed");
+                          (quiet.Count > 0 ? $"near a lodge, no skiers from it yet: {Names(quiet)}; " : "") +
+                          (waiting.Count > 0 ? $"reached once closed trails open or such a lodge has skiers: {Names(waiting)}; " : "");
+            string line = head + (unfed.Count > 0 ? $"unfed, no riders expected: {string.Join(", ", unfed)}" : waiting.Count + quiet.Count > 0 ? "no fault in the layout" : "every lift is fed");
             string key = head + string.Join(", ", unfedKey);   // without the lodge distances (SkiLiftSpreadRules.LodgeText)
             switch (SkiLogLine.WaitForNames(n, named, m_FeedWaitFrames, FeedNameWaitFrames))
             {
@@ -441,8 +522,8 @@ namespace SkiResortMod.Systems
 
         /// <summary>The feed with every run open: a lift nobody can reach in it is a fault of the layout (the hub's "no skiers reach it"); one
         /// that only a closed trail cuts off is not. Its runs are the geometry's and each top's whole reach, so it moves with the geometry,
-        /// never with the snow.</summary>
-        private LiftFeed[] LayoutFeed(bool[] lodgeFed)
+        /// the standing lodges and the lifts out of service, never with the snow.</summary>
+        private LiftFeed[] LayoutFeed()
         {
             RunGraph g = SkiRunGraphRules.WithOpen(m_Geometry, m_GraphRuns, everyRunOpen: true);
             var tops = new List<List<int>>(m_GraphLifts.Count);
@@ -456,18 +537,18 @@ namespace SkiResortMod.Systems
                 tops.Add(top);
             }
             LiftGraph lg = SkiRunGraphRules.BuildLifts(m_GraphLifts, tops, g, m_GraphRuns);
-            return SkiLiftSpreadRules.Feed(g, lg, SkiLiftSpreadRules.LodgeFedByLayout(m_LodgeSpots, m_GraphLifts, m_GraphLiftShuttle, lodgeFed));
+            return SkiLiftSpreadRules.Feed(g, lg, SkiLiftSpreadRules.LodgeFedByLayout(m_StandingLodges, m_GraphLifts, m_GraphLiftShuttle, m_LiftsOut));
         }
 
         private static string Names(List<string> names) => names.Count == 0 ? "none" : string.Join(", ", names);
 
-        /// <summary>The distance from a lift base to the nearest lodge seen this load (m), or null before a skier reached a lodge.</summary>
+        /// <summary>The distance from a lift base to the nearest lodge (m), or null when none stands.</summary>
         private float? NearestLodgeM(float2 baseXZ)
         {
-            if (m_LodgeSpots.Count == 0)
+            if (m_StandingLodges.Count == 0)
                 return null;
             float best = float.MaxValue;
-            foreach (float2 p in m_LodgeSpots)
+            foreach (float2 p in m_StandingLodges)
                 best = math.min(best, math.distance(p, baseXZ));
             return best;
         }

@@ -25,7 +25,7 @@ namespace SkiResortMod.Systems
         /// <summary>What the household paid for the pass (locked at the sale). 0 when Declined.</summary>
         public int m_PricePaid;
 
-        /// <summary>SkiMoneyRules.PassFlagDeclined or 0 (a holder).</summary>
+        /// <summary>0 (a holder) or SkiMoneyRules.PassFlagDeclined, with PassFlagAskedTwice after a second answer.</summary>
         public byte m_Flags;
 
         /// <summary>Layout version loaded or created with. Not written (Serialize always writes CurrentVersion).</summary>

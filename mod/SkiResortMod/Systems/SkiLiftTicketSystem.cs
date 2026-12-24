@@ -702,6 +702,7 @@ namespace SkiResortMod.Systems
             m_PlayerMoneyLookup.Update(this);
             m_PassLookup.Update(this);
             m_PassAreaLookup.Update(this);
+            int targets = AsksArrivals() ? CopyArrivalTargets() : 0;
             m_PassWrites.Clear();   // the previous job's rows were applied (or dropped) in ApplyResults
             // The fee queue and its dependency, as ResidentAISystem.cs:265 / :277 / :285 (ServiceFeeSystem.cs:443-452).
             NativeQueue<ServiceFeeSystem.FeeEvent> feeQueue = m_ServiceFeeSystem.GetFeeQueue(out JobHandle feeDeps);
@@ -742,6 +743,11 @@ namespace SkiResortMod.Systems
                 Passes = m_PassLookup,
                 PassAreas = m_PassAreaLookup,
                 PassWrites = m_PassWrites,
+                Transforms = GetComponentLookup<Game.Objects.Transform>(isReadOnly: true),
+                AllTargets = m_AllTargets.AsArray(),
+                AllTargetSigns = m_AllTargetSigns.AsArray(),
+                AllSoldOut = m_ArrivalSoldOut.AsArray(),
+                TargetCount = targets,
                 SeasonKey = seasonKey,
                 PassShare = PassShare,
                 LessonShare = LessonShare,
@@ -757,6 +763,17 @@ namespace SkiResortMod.Systems
             m_Handle = handle;
             m_JobInFlight = true;
             m_JobFrame = m_SimulationSystem.frameIndex;
+        }
+
+        /// <summary>With two or more areas: one of this tick's areas may sell a pass at an arrival, so the job needs every area's lodges.</summary>
+        private bool AsksArrivals()
+        {
+            if (m_WatchGate.Count < 2 || PassShare <= 0)
+                return false;
+            for (int i = 0; i < m_Slots.Length; i++)
+                if (m_Slots[i].SalePrice > 0 && m_Slots[i].AppliedPos >= 0.0 && m_Slots[i].PassesLeft > 0)
+                    return true;
+            return false;
         }
 
         /// <summary>Step 1: complete the job and book every request's result (ledger, the locals count). Then book the charged gate per slot
@@ -895,6 +912,7 @@ namespace SkiResortMod.Systems
             Entity firstBuyer = Entity.Null;
             int firstPrice = 0, season = m_PassSeasonKey;
             Entity firstSign = Entity.Null;
+            byte firstPool = 0;
             for (int i = 0; i < m_PassWrites.Length; i++)
             {
                 PassWrite w = m_PassWrites[i];
@@ -905,6 +923,7 @@ namespace SkiResortMod.Systems
                         firstBuyer = w.Household;
                         firstPrice = w.PricePaid;
                         firstSign = w.Sign;
+                        firstPool = w.Pool;
                     }
                 }
                 else if (w.CannotPay != 0)
@@ -932,9 +951,10 @@ namespace SkiResortMod.Systems
                     ? EntityManager.GetComponentData<PlayerMoney>(city).money.ToString()
                     : "n/a";
                 AreaPrice ap = AreaPriceOf(firstSign);
+                bool everywhere = (firstPool & SkiPassPlanRules.AreaFlagPool) != 0;
                 Mod.Log.Info($"Passes [first] resident household {SkiLog.Ent(firstBuyer)} bought the season-{season} pass of ski area {SkiLog.Ent(firstSign)} for {firstPrice} " +
                              $"(demand x{ap.Demand:0.###} at the lift ticket {ap.R.Ticket}, value left {ap.ValueLeft:P0}; share {PassShare} %): it pays 0 at the gate " +
-                             (ap.R.OnDefault != 0 ? "at every area on the default plan" : "at that area") + " until the season ends and skis " +
+                             (everywhere ? "at every area on the default plan" : "at that area") + " until the season ends and skis " +
                              $"with the full price factor there; booked as a public transportation fee (balance {balance})");
             }
             string body = $"{sold} pass(es) sold +{income} (first-arrival sales at each area's own price), {declined} household(s) rolled out, " +
@@ -1300,6 +1320,11 @@ namespace SkiResortMod.Systems
             [ReadOnly] public ComponentLookup<SkiSeasonPass> Passes;   // the household's standing (read only)
             [ReadOnly] public ComponentLookup<SkiSeasonPassArea> PassAreas;   // The standing's area (absent = good at every area)
             public NativeList<PassWrite> PassWrites;                   // appended here, applied on the main thread
+            [ReadOnly] public ComponentLookup<Game.Objects.Transform> Transforms;   // the household's home
+            [ReadOnly] public NativeArray<float2> AllTargets;          // every area's target lodges of the hour (CopyAllTargets) ...
+            [ReadOnly] public NativeArray<Entity> AllTargetSigns;      // ... their sign ...
+            [ReadOnly] public NativeArray<byte> AllSoldOut;            // ... and 1 = that area has no pass left now (CopyArrivalTargets)
+            public int TargetCount;                                    // 0 = one area, or no sale at the arrivals of this batch
             public int SeasonKey;                                      // SkiMoneyRules.SeasonKeyOfDate at the schedule
             public int PassShare;                                      // clamped setting (0 = no sales)
             public int LessonShare;                                    // clamped setting (0 = no lessons)
@@ -1395,14 +1420,17 @@ namespace SkiResortMod.Systems
                         {
                             SkiMoneyRules.PassStanding standing;
                             bool validHere = true;   // The pass is good at this area (SkiPassPlanRules.PassValidAt)
+                            byte flags = 0;
                             if (decided.TryGetValue(q.Household, out Decided seen))
                             {
                                 standing = seen.Kind == 1 ? SkiMoneyRules.PassStanding.Holder : SkiMoneyRules.PassStanding.Declined;
                                 validHere = SkiPassPlanRules.PassValidAt(true, seen.Pool, seen.Sign == qs.Sign, qs.OnDefault != 0);
+                                flags = seen.Flags;
                             }
                             else if (Passes.TryGetComponent(q.Household, out SkiSeasonPass have))
                             {
                                 standing = SkiMoneyRules.PassStandingOf(true, have.m_SeasonKey, have.m_Flags, SeasonKey);
+                                flags = have.m_Flags;
                                 bool hasArea = PassAreas.TryGetComponent(q.Household, out SkiSeasonPassArea area);
                                 validHere = SkiPassPlanRules.PassValidAt(hasArea, area.m_Flags, hasArea && area.m_Sign == qs.Sign, qs.OnDefault != 0);
                             }
@@ -1411,7 +1439,9 @@ namespace SkiResortMod.Systems
                             // A household whose own buy hour has not come by the last hourly sale is left to that sale (it pays the
                             // ticket today, undecided). One whose hour has come and still has no standing is not in a sale pool: it decides here.
                             // With no pass left at the area (the pass limit) nobody is asked: day tickets, as with the sale closed.
-                            if (standing == SkiMoneyRules.PassStanding.None && PassShare > 0 && passPrice > 0 && soldHere[q.Slot] < qs.PassesLeft &&
+                            // One that did not buy a pass which would be no good here is asked once more (AsksOnceMore).
+                            bool again = SkiPassPlanRules.AsksOnceMore(standing, flags, validHere);
+                            if ((standing == SkiMoneyRules.PassStanding.None || again) && PassShare > 0 && passPrice > 0 && soldHere[q.Slot] < qs.PassesLeft &&
                                 SkiPassRules.HourCome(q.Household.Index, SeasonKey, qs.AppliedPos))
                             {
                                 // Pass demand with value left, judged by the household's own budget (as SaleJob)
@@ -1420,6 +1450,8 @@ namespace SkiResortMod.Systems
                                 double passFactor = SkiBudgetRules.PassDemand(passPrice, qs.PassTicket, qs.ValueLeft, qs.Worth, budget);
                                 SkiMoneyRules.PassSaleResult sale =
                                     SkiMoneyRules.PassSale(true, PassShare, q.Household.Index, SeasonKey, passPrice, money, passFactor);
+                                byte pool = qs.OnDefault != 0 ? SkiPassPlanRules.AreaFlagPool : (byte)0;
+                                SkiPassRules.ArrivalView view = ViewOf(q.Household, qs.Sign);
                                 if (sale == SkiMoneyRules.PassSaleResult.Bought)
                                 {
                                     // Taken from the household (price ≤ money: never below 0) and booked exactly like tickets.
@@ -1430,25 +1462,28 @@ namespace SkiResortMod.Systems
                                     r.PassIncome = passPrice;
                                     r.PassSeason = SeasonKey;
                                     Book(ref r, passPrice, 1);
-                                    byte pool = qs.OnDefault != 0 ? SkiPassPlanRules.AreaFlagPool : (byte)0;
+                                    pool = view.PassFlags(pool);
                                     PassWrites.Add(new PassWrite { Household = q.Household, SeasonKey = SeasonKey, PricePaid = passPrice, Sign = qs.Sign, Pool = pool });
-                                    decided.TryAdd(q.Household, new Decided { Kind = 1, Pool = pool, Sign = qs.Sign });
+                                    decided[q.Household] = new Decided { Kind = 1, Pool = pool, Sign = qs.Sign };
                                     standing = SkiMoneyRules.PassStanding.Holder;
                                     validHere = true;
                                 }
                                 else if (sale != SkiMoneyRules.PassSaleResult.NotEligible)
                                 {
-                                    // Rolled out or could not afford the pass: day tickets all season, not asked again.
-                                    PassWrites.Add(new PassWrite
-                                    {
-                                        Household = q.Household,
-                                        SeasonKey = SeasonKey,
-                                        Flags = SkiMoneyRules.PassFlagDeclined,
-                                        CannotPay = (byte)(sale == SkiMoneyRules.PassSaleResult.CannotPay ? 1 : 0),
-                                        Sign = qs.Sign,
-                                        Pool = qs.OnDefault != 0 ? SkiPassPlanRules.AreaFlagPool : (byte)0,
-                                    });
-                                    decided.TryAdd(q.Household, new Decided { Kind = 2, Pool = 0, Sign = qs.Sign });
+                                    // Rolled out or could not afford the pass: day tickets. The answer is kept as in SaleJob: not from a
+                                    // household of a nearer area, which can still ask it later. A second answer always is.
+                                    byte no = (byte)(SkiMoneyRules.PassFlagDeclined | (again ? SkiMoneyRules.PassFlagAskedTwice : 0));
+                                    if (again || view.NoStands())
+                                        PassWrites.Add(new PassWrite
+                                        {
+                                            Household = q.Household,
+                                            SeasonKey = SeasonKey,
+                                            Flags = no,
+                                            CannotPay = (byte)(sale == SkiMoneyRules.PassSaleResult.CannotPay ? 1 : 0),
+                                            Sign = qs.Sign,
+                                            Pool = pool,
+                                        });
+                                    decided[q.Household] = new Decided { Kind = 2, Pool = pool, Flags = no, Sign = qs.Sign };
                                     standing = SkiMoneyRules.PassStanding.Declined;
                                 }
                             }
@@ -1523,8 +1558,19 @@ namespace SkiResortMod.Systems
 
             private bool SlotSchool(int slot) => Slots[slot].SchoolActive != 0;
 
-            /// <summary>A household decided in this batch: Kind 1 = bought, 2 = declined; the area that decided it and its pool flag.</summary>
-            private struct Decided { public byte Kind, Pool; public Entity Sign; }
+            /// <summary>A household decided in this batch: Kind 1 = bought, 2 = declined with its flags; the area that decided it and its pool flag.</summary>
+            private struct Decided { public byte Kind, Pool, Flags; public Entity Sign; }
+
+            /// <summary>The areas as the household at <paramref name="here"/> sees them from its home (SkiPassRules.ArrivalView).</summary>
+            private SkiPassRules.ArrivalView ViewOf(Entity household, Entity here)
+            {
+                Game.Objects.Transform at = default;
+                bool home = Renters.TryGetComponent(household, out PropertyRenter renter) && Transforms.TryGetComponent(renter.m_Property, out at);
+                SkiPassRules.ArrivalView view = SkiPassRules.ArrivalView.From(home, at.m_Position.xz);
+                for (int k = 0; k < TargetCount; k++)
+                    view.Add(AllTargets[k], AllTargetSigns[k], here, AllSoldOut[k] != 0);
+                return view;
+            }
 
             /// <summary>After the ticket or pass, in this order, each from what the household still has (never below 0):
             /// - the ski lessons (SkiMoneyRules.LessonsTaken over <paramref name="people"/>, paid up to LessonsPaid),

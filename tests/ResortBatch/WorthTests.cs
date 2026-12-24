@@ -30,6 +30,7 @@ namespace ResortBatch
             Room(check);
             Limit(check);
             TwoAreaSale(check);
+            TwoAreaArrival(check);
             SaleWithReload(check);
             Carrier(check);
             OnePlace(check);
@@ -204,6 +205,63 @@ namespace ResortBatch
             check(same, "TA-4 one area asks everybody in its reach, sold out or not", "");
             check(SkiPassRules.NoStands(2000f, 6000f) && SkiPassRules.NoStands(2000f, 2000f) && SkiPassRules.NoStands(2000f, float.PositiveInfinity) &&
                   !SkiPassRules.NoStands(6000f, 2000f), "TA-4 a no at the far area leaves the near one its question", "");
+        }
+
+        /// <summary>TA-8: the first-arrival sale with two areas. The pass is good where the hourly sale would make it good, and a household that
+        /// said no at one area is asked once more at an area where that pass would not be good.</summary>
+        private static void TwoAreaArrival(Func<bool, string, string, bool> check)
+        {
+            const byte Pool = SkiPassPlanRules.AreaFlagPool, No = SkiMoneyRules.PassFlagDeclined, Twice = SkiMoneyRules.PassFlagDeclined | SkiMoneyRules.PassFlagAskedTwice;
+            SkiPassRules.OtherAreas one = SkiPassRules.OtherAreas.None;
+            check(one.PassFlags(Pool, 0f) == Pool && one.PassFlags(Pool, float.PositiveInfinity) == Pool && one.NoStands(0f) && one.NoStands(float.PositiveInfinity),
+                  "TA-8 one area: a pool pass and a kept no, with a home or without", "");
+            SkiPassRules.OtherAreas full = SkiPassRules.OtherAreas.None, open = SkiPassRules.OtherAreas.None, noHome = SkiPassRules.OtherAreas.None;
+            full.Add(2000f, false, true);
+            open.Add(2000f, false, false);
+            noHome.Add(0f, false, true);
+            check(full.PassFlags(Pool, 6000f) == 0 && full.PassFlags(Pool, 1000f) == Pool && open.PassFlags(Pool, 6000f) == Pool, "TA-8 a nearer area without a pass left: good here only", "");
+            check(noHome.PassFlags(Pool, 0f) == 0 && noHome.NoStands(0f), "TA-8 a household without a home: good here only while another area is full", "");
+            check(!open.NoStands(6000f) && open.NoStands(1000f), "TA-8 a no at the farther area is not kept", "");
+
+            // The household at B (sign 2), 6 km from B's nearest lodge and 2 km from A's (sign 1). Areas stand in the list as they come.
+            SkiPassRules.ArrivalView At(int here, bool aFull, bool bFull, bool home = true, bool twoAreas = true)
+            {
+                SkiPassRules.ArrivalView v = SkiPassRules.ArrivalView.From(home, new float2(0f, 0f));
+                v.Add(new float2(9000f, 0f), 2, here, bFull);
+                v.Add(new float2(0f, 6000f), 2, here, bFull);
+                if (twoAreas)
+                {
+                    v.Add(new float2(-2000f, 0f), 1, here, aFull);
+                    v.Add(new float2(-3000f, 0f), 1, here, aFull);
+                }
+                return v;
+            }
+            SkiPassRules.ArrivalView atB = At(2, true, false), atA = At(1, true, false);
+            check(atB.OwnM == 6000f && atB.Others.NearestM == 2000f && atB.Others.SoldOutM == 2000f, "TA-8 at B: B is its own area, 6 km away, A the other one", "got " + S(atB.OwnM));
+            check(atA.OwnM == 2000f && atA.Others.NearestM == 6000f && float.IsPositiveInfinity(atA.Others.SoldOutM), "TA-8 at A the two change places", "got " + S(atA.OwnM));
+            check(atB.PassFlags(Pool) == 0 && !atB.NoStands() && atA.PassFlags(Pool) == Pool && atA.NoStands(), "TA-8 A is full: B's pass is good at B only, its no is not kept", "");
+            check(At(2, false, false).PassFlags(Pool) == Pool && At(1, false, true).PassFlags(Pool) == Pool, "TA-8 nobody full, or the farther area: a pool pass", "");
+            check(At(2, true, false, false).PassFlags(Pool) == 0 && At(2, false, false, false).PassFlags(Pool) == Pool && At(2, true, false, false).NoStands(), "TA-8 no home: every area is as near", "");
+            check(At(2, false, true, true, false).PassFlags(Pool) == Pool && At(2, false, true, false, false).PassFlags(Pool) == Pool && At(2, false, true, true, false).NoStands(),
+                  "TA-8 one area: always a pool pass and a kept no", "");
+            check(SkiPassRules.ArrivalView.From(true, new float2(0f, 0f)).PassFlags(Pool) == Pool, "TA-8 no lodge listed: a pool pass", "");
+
+            // The standing A left, seen from B: asked again?
+            bool Again(byte flags, byte pool, bool sameSign, bool onDefault, bool hasArea = true) =>
+                SkiPassPlanRules.AsksOnceMore(SkiMoneyRules.PassStandingOf(true, 2030, flags, 2030), flags, SkiPassPlanRules.PassValidAt(hasArea, pool, sameSign, onDefault));
+            check(Again(No, 0, false, true) && Again(No, 0, false, false), "TA-8 no to A's own plan: asked once more at B", "");
+            check(Again(No, Pool, false, false), "TA-8 no to the default plan at A: asked once more at B with its own plan", "");
+            check(!Again(No, Pool, false, true), "TA-8 both on the default plan: the same pass, one answer", "");
+            check(!Again(No, 0, true, false) && !Again(No, Pool, true, true), "TA-8 one area never asks again", "");
+            check(!Again(Twice, 0, false, true) && !Again(Twice, Pool, false, false), "TA-8 asked twice: no third question", "");
+            check(!Again(No, 0, false, true, false), "TA-8 a no from before the per-area prices counts everywhere", "");
+            check(!Again(0, 0, false, true), "TA-8 a holder is not asked again", "");
+            check(!SkiPassPlanRules.AsksOnceMore(SkiMoneyRules.PassStandingOf(true, 2029, No, 2030), No, false), "TA-8 last season's no is no answer: the plain first question", "");
+            string job = File.ReadAllText(Path.Combine("mod", "SkiResortMod", "Systems", "SkiLiftTicketSystem.cs"));
+            check(job.Contains("pool = view.PassFlags(pool);") && job.Contains("if (again || view.NoStands())") &&
+                  job.Contains("ViewOf(q.Household, qs.Sign)") && job.Contains("view.Add(AllTargets[k], AllTargetSigns[k], here, AllSoldOut[k] != 0);") &&
+                  job.Contains("AllSoldOut = m_ArrivalSoldOut.AsArray(),") &&
+                  job.Contains("SkiPassPlanRules.AsksOnceMore(standing, flags, validHere)"), "TA-8 the ticket job asks the same rules", "");
         }
 
         /// <summary>The hourly sale with the count taken from the standings every run: a load between two runs changes nothing, a dearer price

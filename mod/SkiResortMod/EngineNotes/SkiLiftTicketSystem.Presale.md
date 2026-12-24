@@ -42,8 +42,11 @@ area that sells now (`SkiPassRules.AskedHere`). An area without a sale, or a sol
 A yes stands wherever it was given. A no stands only at the nearest area (`NoStands`), so that area can still ask later.
 With one area both rules are always true. Each bought pass writes SkiSeasonPassArea: the selling sign, and AreaFlagPool when the area is
 on the default plan. Exception: another area is sold out and as near or nearer. Then the flags are 0 and the pass is good only at the seller
-(`OtherAreas.PassFlags`). A pool pass would be good at the full area too, past its limit. The first-arrival sale does not read distances and keeps
-the pool flag. Demand is `SkiPassPlanRules.Demand(price, SeasonTicket, value left)`.
+(`OtherAreas.PassFlags`). A pool pass would be good at the full area too, past its limit. The first-arrival sale (TicketJob) reads
+the same lodges from the household's home (`SkiPassRules.ArrivalView`). It asks each area whether it is sold out at that moment, not at
+the start of the hour (`CopyArrivalTargets`). So `PassFlags` and `NoStands` hold there too. A household that said no to a pass which would not be
+good at the area it now skis at is asked once more there (`SkiPassPlanRules.AsksOnceMore`, `PassFlagAskedTwice`). Example: area A has
+its own dear plan, area B the default one. Two areas on the default plan sell the same pass, so one no counts for both. Demand is `SkiPassPlanRules.Demand(price, SeasonTicket, value left)`.
 
 ### Limit (1.2)
 
@@ -61,6 +64,7 @@ not have is left out, so a tram without trails has the room of its lodges and ca
 - **Trim.** SaleCollectJob drops the buyers beyond the limit in the order of the household index. They pay nothing and get NO standing,
   so they pay day tickets and are asked again next hour. They buy when the limit rises.
 - **Passes above the limit** (sold by an older version, or before a lodge was removed) stay good to the end of the season.
+- After a load, an area whose sale months are over has no count of its passes, so it reads as not sold out (accepted).
 - An area without a lodge that takes arrivals has no room to read and no limit (it sells nothing in the pool either).
 
 ## Ordering

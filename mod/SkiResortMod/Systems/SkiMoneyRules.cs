@@ -260,6 +260,8 @@ namespace SkiResortMod.Systems
         public const int SeasonMonthsBeforeWinter = 5;
         /// <summary>SkiSeasonPass.Flags bit: the household was asked this season and did not buy (rolled out or could not pay).</summary>
         public const byte PassFlagDeclined = 1;
+        /// <summary>With PassFlagDeclined: a second area asked it too (SkiPassPlanRules.AsksOnceMore), so nobody asks again this season.</summary>
+        public const byte PassFlagAskedTwice = 2;
         /// <summary>The pre-season pass sale runs from this month of the season on (0 = its first month): August for a December winter.</summary>
         public const int PresaleMonthOfSeason = 1;
 
