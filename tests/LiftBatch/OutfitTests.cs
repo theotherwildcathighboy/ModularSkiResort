@@ -413,7 +413,7 @@ namespace LiftBatch
                   "the save's riders are dressed before the first season snapshot");
             check(outfits.Contains("MirrorDrift()") && outfits.Contains("s_GameMeshGroupReason = PseudoRandomSeed.kMeshGroup"), W,
                   "the vanilla mirrors are not checked at the table build");
-            string bridge = File.ReadAllText(CatalogTests.RepoFile("tools/testbridge/TestBridgeSystem.cs"), Encoding.UTF8);
+            string bridge = File.ReadAllText(CatalogTests.RepoFile("tools/testbridge/Ski/TestBridgeSystem.Ski.cs"), Encoding.UTF8);
             check(bridge.Contains("case \"outfits\": return OutfitsCommand(args);"), W, "the bridge op outfits is not registered");
             // outfit = seed + Cold: no mod file writes MeshGroup (vanilla rebuilds it from the seed and the flags)
             var writes = new List<string>();

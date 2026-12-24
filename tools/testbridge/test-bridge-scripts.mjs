@@ -9,7 +9,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
-import { BuildWorld, FakeGame, LineWorld } from './fake-game.mjs';
+import { BuildWorld, FakeGame, LineWorld, opsOf } from './fake-game.mjs';
 import { pageExpression } from './cdp.mjs';
 import { parseArgs as brArgs, toRequest } from './br.mjs';
 import { gameDate, dateOfHours, hubEnums, pick } from './run-lib.mjs';
@@ -134,6 +134,21 @@ test('the docs: short start page, every link and every cited section exists', ()
         }
     }
     assert.ok(cited >= 10, `${cited} citations found`);
+});
+
+test('the general bridge knows no mod: no name of ours outside Ski/, no use of a Ski/ helper, no op twice', () => {
+    const files = (d) => fs.readdirSync(d).filter((f) => f.endsWith('.cs')).map((f) => ({ f, text: fs.readFileSync(path.join(d, f), 'utf8') }));
+    const general = files(here), ski = files(path.join(here, 'Ski'));
+    assert.ok(general.length > 20 && ski.length > 20);
+    for (const { f, text } of general) assert.doesNotMatch(text.replaceAll('SkiTestBridge', ''), /SkiResort|\bSki[A-Z]\w+|ski mod/, f);
+    // A member declared only in Ski/ and used outside would compile here and break the bridge of another mod
+    const code = (t) => t.replace(/\/\/.*$/gm, '').replace(/"(?:[^"\\\n]|\\.)*"/g, '""');
+    const members = (list) => new Set(list.flatMap(({ text }) => [...code(text).matchAll(/^ {8}(?:(?:private|internal|public|static|readonly|const|sealed|unsafe) )+[^\n=;({]*?(\w+)(?:<[^(\n]*>)?\s*(?:\(|=|;|\{|$)/gm)].map((m) => m[1])));
+    const ours = members(general), theirs = [...members(ski)].filter((n) => !ours.has(n) && n.length > 5 && n !== 'readonly');
+    assert.ok(theirs.length > 300, `${theirs.length} members of Ski/ found`);
+    for (const { f, text } of general) { const words = new Set(code(text).match(/\w+/g)); assert.deepEqual(theirs.filter((n) => words.has(n)), [], f); }
+    const a = opsOf('./TestBridgeSystem.cs'), b = opsOf('./Ski/TestBridgeSystem.Ski.cs');
+    assert.deepEqual(a.filter((op) => b.includes(op)), []); assert.equal(new Set([...a, ...b]).size, a.length + b.length);
 });
 
 test('copy-save: one copy per content, reused, the original only read', async () => {

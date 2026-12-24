@@ -1804,7 +1804,7 @@ namespace LiftBatch
             // r20 (test slot 13): patrollers board ahead of the line; the sweep's pass never releases (the line pass does, in its budget)
             string rider = CatalogTests.RepoFile("mod/SkiResortMod/Systems/SkiRiderSystem.cs");
             string patrolRider = CatalogTests.RepoFile("mod/SkiResortMod/Systems/SkiRiderSystem.Patrol.cs");
-            string looks = CatalogTests.RepoFile("tools/testbridge/TestBridgeSystem.Looks.cs");
+            string looks = CatalogTests.RepoFile("tools/testbridge/Ski/TestBridgeSystem.Looks.cs");
             if (Check(rider != null && patrolRider != null && looks != null, "PS-SRC", "r20 source files not found"))
             {
                 Check(File.ReadAllText(rider).Contains("m_Scratch.Sort((a, b) => a.Patrol != b.Patrol ? (a.Patrol ? -1 : 1) : CompareLine(a, b, true));"),

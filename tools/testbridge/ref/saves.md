@@ -158,6 +158,6 @@ Player world part (a) also FAILs on any `Unknown prefab ID` line naming a Ski pr
 pack: its ids do not resolve) and on a `Duplicate prefab ID` line naming a Ski prefab with an asset other than the pack's own `.cok`.
 The pack's own duplicate lines (about 160 per start, asset `pdx_mods/167215_N/ModularSkiResort.cok`) are info. The op reports the exact
 counts as `logs.prefabIds` (`unknownSki`, `unknownSkiPreLoad`, `dupSkiPack`, `dupSkiForeign`, `dupSkiForeignPreLoad`, `dupOther`; code in
-`TestBridgeSystem.LoadCheck.cs`, in game since the next bridge deploy). A deployed bridge without that field falls back to the capped hit list.
+`Ski/TestBridgeSystem.LoadCheck.cs`, in game since the next bridge deploy). A deployed bridge without that field falls back to the capped hit list.
 The month detector (T196) follows the mod's own month key (`SkiGuestCounterSystem.Ledger.MonthKey`, since 1bee2e9f); a city with no Welcome
 Sign has no such key and the month cannot turn there.

@@ -1,8 +1,8 @@
 // Op "why": why does this citizen do what it does. `citizen=<id>` reads one person: purpose, home, work or school hours, car, time left, target,
-// way of travel, cost and time, and what the ski mod knows. `near=x,z,radius` counts everybody on the way to a place. Read only, one look per
-// call, no watch. The hours come from the game's own rules (CitizenBehaviorSystem.DoLeisure and GetSleepTime, WorkerSystem, StudentSystem,
+// way of travel, cost and time. `near=x,z,radius` counts everybody on the way to a place. Read only, one look per call, no watch.
+// The hours come from the game's own rules (CitizenBehaviorSystem.DoLeisure and GetSleepTime, WorkerSystem, StudentSystem,
 // decompile 1.7.0f1). A trip's cost exists only until the person leaves: TripNeededSystem.cs:1584 drops it, and `why` then reads the rest of
-// the path instead. The mod's numbers come by reflection (TestBridgeSystem.Why.Ski.cs). Arguments and reply: ref/ops.md.
+// the path instead. A mod's part adds its own numbers (WhyPersonExtra, WhyCrowdExtra). Arguments and reply: ref/ops.md.
 
 using System;
 using System.Collections.Generic;
@@ -60,7 +60,7 @@ namespace SkiTestBridge
                 return walker.m_Citizen;
             if (EntityManager.TryGetComponent(e, out Game.Vehicles.PersonalCar car) && EntityManager.HasComponent<Citizen>(car.m_Keeper))
                 return car.m_Keeper;
-            throw new ArgumentException($"{MarketName(e)} is no citizen, no person on the street and no car with a driver");
+            throw new ArgumentException($"{NameAndId(e)} is no citizen, no person on the street and no car with a driver");
         }
 
         // ---- One citizen ----
@@ -91,12 +91,12 @@ namespace SkiTestBridge
             Entity building = EntityManager.TryGetComponent(citizen, out CurrentBuilding inside) ? inside.m_CurrentBuilding : Entity.Null;
             bool placed = outside || PlaceOf(building, out move.At);
             o["now"] = outside ? new JObject { ["doing"] = move.Doing, ["x"] = Math.Round(move.At.x), ["z"] = Math.Round(move.At.z), ["pathFailed"] = move.PathFailed } : PlaceRow(building);
-            words.Add(outside ? move.Doing + (move.PathFailed ? ", PATH FAILED" : "") : building != Entity.Null ? "in " + MarketName(building) : "in no building and not on the street");
+            words.Add(outside ? move.Doing + (move.PathFailed ? ", PATH FAILED" : "") : building != Entity.Null ? "in " + NameAndId(building) : "in no building and not on the street");
             Entity target = WhyTarget(citizen, creature);
             JObject to = PlaceRow(target);
             if (to != null)
             {
-                bool there = !outside && MarketTop(PlaceBuilding(target)) == MarketTop(building);
+                bool there = !outside && TopOwner(PlaceBuilding(target)) == TopOwner(building);
                 string far = "";
                 if (placed && PlaceOf(target, out float3 goal))
                 {
@@ -114,7 +114,7 @@ namespace SkiTestBridge
                 words.Add("no home");
             o["hours"] = WhyHours(citizen, data, words);
             o["car"] = WhyCar(citizen, household, words);
-            o["ski"] = WhySki(citizen, household, kind == "tourist", words);
+            WhyPersonExtra(citizen, household, kind == "tourist", words, o);
             o["text"] = string.Join("; ", words);
             return o;
         }
@@ -196,7 +196,7 @@ namespace SkiTestBridge
                 }
                 else
                 {
-                    move.Doing = (ready ? "rides " : "boards ") + (EntityManager.TryGetComponent(lead, out CurrentRoute route) && EntityManager.Exists(route.m_Route) ? TransitName(route.m_Route) : MarketName(lead));
+                    move.Doing = (ready ? "rides " : "boards ") + (EntityManager.TryGetComponent(lead, out CurrentRoute route) && EntityManager.Exists(route.m_Route) ? TransitName(route.m_Route) : NameAndId(lead));
                 }
                 if (carries && EntityManager.TryGetBuffer(lead, true, out DynamicBuffer<PathElement> left) && left.Length > 0)
                     move.PathOf = lead;
@@ -361,7 +361,7 @@ namespace SkiTestBridge
             bool parked = EntityManager.TryGetComponent(held, out ParkedCar stands);
             row["parked"] = parked;
             if (parked)
-                row["parkedAt"] = MarketTopOwner(stands.m_Lane);
+                row["parkedAt"] = TopOwnerName(stands.m_Lane);
             o["holds"] = row;
             words.Add(parked ? $"car parked at {row["parkedAt"]} ({row["x"]}, {row["z"]})" : "car on the road");
             return o;
@@ -413,14 +413,13 @@ namespace SkiTestBridge
                 Entity target = WhyTarget(citizen, Entity.Null);
                 if (!Near(target))
                     continue;
-                if (MarketTop(EntityManager.GetComponentData<CurrentBuilding>(citizen).m_CurrentBuilding) == MarketTop(PlaceBuilding(target)))
+                if (TopOwner(EntityManager.GetComponentData<CurrentBuilding>(citizen).m_CurrentBuilding) == TopOwner(PlaceBuilding(target)))
                     insideThere++;
                 else
                     planned++;
             }
 
-            Dictionary<Entity, byte> sent = WhySkiDays();
-            int ski = 0, failed = 0, read = 0, step = math.max(1, (moving.Count + WhyPathsRead - 1) / WhyPathsRead);
+            int failed = 0, read = 0, step = math.max(1, (moving.Count + WhyPathsRead - 1) / WhyPathsRead);
             for (int i = 0; i < moving.Count; i++)
             {
                 (Entity citizen, Entity creature, Entity target) = moving[i];
@@ -430,10 +429,8 @@ namespace SkiTestBridge
                 WhyMove move = WhyMoveOf(creature);
                 Add(purposes, purpose);
                 Add(doing, move.Doing);
-                Add(targets, MarketName(target));
+                Add(targets, NameAndId(target));
                 failed += move.PathFailed ? 1 : 0;
-                bool onSkiDay = sent != null && sent.TryGetValue(citizen, out byte claim) && claim == 0;
-                ski += onSkiDay ? 1 : 0;
                 double away = math.distance(move.At.xz, near.xy) / 1000.0;
                 km.Add(away);
                 if (i % step != 0)
@@ -448,18 +445,24 @@ namespace SkiTestBridge
             JObject Rows(Dictionary<string, int> map, int top = 12) =>
                 new JObject(map.OrderByDescending(r => r.Value).ThenBy(r => r.Key, StringComparer.Ordinal).Take(top).Select(r => new JProperty(r.Key, r.Value)));
             string Top(Dictionary<string, int> map) => string.Join(", ", map.OrderByDescending(r => r.Value).ThenBy(r => r.Key, StringComparer.Ordinal).Take(5).Select(r => $"{r.Value} {r.Key}"));
-            JObject spread = MarketSpread(minutes);
+            JObject spread = Spread(minutes);
+            var extra = new JObject();
+            string extraWords = "";
+            WhyCrowdExtra(moving.Select(m => m.Citizen).ToList(), ref extraWords, extra);
             string text = $"{moving.Count} people on the way to within {near.z:0} m of {near.x:0},{near.y:0}" +
                 (moving.Count == 0 ? "" : $" ({Top(kinds)}): {Top(doing)}; for {Top(purposes)}; {spread["p50"]} min on the clock left at the median, {spread["p90"]} for the slowest tenth") +
-                (sent == null ? "" : $"; {ski} on a ski day of the mod") + (failed > 0 ? $"; {failed} with a FAILED PATH" : "") +
+                extraWords + (failed > 0 ? $"; {failed} with a FAILED PATH" : "") +
                 $"; {planned} more plan to come, {insideThere + there} are there";
-            return new JObject
+            var reply = new JObject
             {
                 ["text"] = text, ["time"] = TimeState()["dateTime"], ["onTheWay"] = moving.Count, ["planned"] = planned, ["there"] = insideThere + there,
                 ["kind"] = Rows(kinds), ["purpose"] = Rows(purposes), ["doing"] = Rows(doing), ["target"] = Rows(targets),
-                ["skiDays"] = sent == null ? null : (JToken)ski, ["pathFailed"] = failed, ["kmAway"] = MarketSpread(km), ["clockMinLeft"] = spread, ["pathsRead"] = read,
+                ["pathFailed"] = failed, ["kmAway"] = Spread(km), ["clockMinLeft"] = spread, ["pathsRead"] = read,
                 ["slowest"] = new JArray(slowest.OrderByDescending(s => s.Minutes).Take(5).Select(s => s.Text)),
             };
+            foreach (JProperty p in extra.Properties())
+                reply[p.Name] = p.Value;
+            return reply;
         }
 
         private Entity PlaceBuilding(Entity target) => EntityManager.TryGetComponent(target, out PropertyRenter renter) ? renter.m_Property : target;

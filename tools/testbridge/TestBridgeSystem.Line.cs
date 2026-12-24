@@ -74,7 +74,7 @@ namespace SkiTestBridge
             };
         }
 
-        /// <summary>[[x,z], "12:3", "SkiLodgeGrand"], or the same as text with ";" between the stops.</summary>
+        /// <summary>[[x,z], "12:3", "TrainStation01"], or the same as text with ";" between the stops.</summary>
         private static List<string> LineStops(JToken stops)
         {
             string Text(JToken stop) => stop is JArray pair ? string.Join(",", pair.Select(v => Convert.ToString(((JValue)v).Value, CultureInfo.InvariantCulture))) : (string)stop;
@@ -95,7 +95,7 @@ namespace SkiTestBridge
             {
                 Entity e = PlaceNamed(text);
                 if (!PlaceOf(e, out float3 place))
-                    throw new ArgumentException($"line: {MarketName(e)} has no place on the map");
+                    throw new ArgumentException($"line: {NameAndId(e)} has no place on the map");
                 at = place.xz;
                 if (standing.Contains(e))
                     stop = e;
@@ -277,7 +277,7 @@ namespace SkiTestBridge
             {
                 if (!EntityManager.TryGetComponent(waypoint.m_Waypoint, out Connected connected) || !EntityManager.HasComponent<Game.Routes.TransportStop>(connected.m_Connected) || gone.Contains(connected.m_Connected))
                     continue;
-                bool own = LineOnStop(connected.m_Connected).All(l => l == line) && !EntityManager.HasComponent<Building>(MarketTop(connected.m_Connected));
+                bool own = LineOnStop(connected.m_Connected).All(l => l == line) && !EntityManager.HasComponent<Building>(TopOwner(connected.m_Connected));
                 if (own && (bool?)args["stops"] == true)
                     gone.Add(connected.m_Connected);
                 else

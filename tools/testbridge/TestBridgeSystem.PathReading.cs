@@ -199,7 +199,7 @@ namespace SkiTestBridge
                 found.RemoveAll(e => !EntityManager.HasComponent<Building>(e));
             if (found.Count == 1)
                 return found[0];
-            string At(Entity e) => PlaceOf(e, out float3 at) ? $"{MarketName(e)} at {at.x:0},{at.z:0}" : MarketName(e);
+            string At(Entity e) => PlaceOf(e, out float3 at) ? $"{NameAndId(e)} at {at.x:0},{at.z:0}" : NameAndId(e);
             throw new ArgumentException(found.Count == 0 ? $"no '{text}' stands in the city"
                 : $"{found.Count} things in the city match '{text}', use an id: {string.Join("; ", found.Take(10).Select(At))}");
         }
@@ -209,7 +209,7 @@ namespace SkiTestBridge
         {
             if (e == Entity.Null || !EntityManager.Exists(e))
                 return null;
-            var row = new JObject { ["name"] = MarketName(e) };
+            var row = new JObject { ["name"] = NameAndId(e) };
             if (PlaceOf(e, out float3 at))
             {
                 row["x"] = Math.Round(at.x);

@@ -2,7 +2,7 @@
 // motion), `ui` (the whole UI view off for a take), `terrain` (small brush edits with a bit-exact snapshot, an undo and a log) and
 // `wind` (the wind simulation's constant wind). `campath`, `glide` and `ui` are sequence steps too, so a take is one `seq`.
 // Nothing here writes game state except `terrain` (the terrain tool's own brush, driven by real input; the undo writes the snapshot
-// back into the base heightmap, as the ski mod's HeightmapWriter does) and `wind` (a saved value: put it back before a save).
+// back into the base heightmap) and `wind` (a saved value: put it back before a save).
 
 using System;
 using System.Collections.Generic;
@@ -703,7 +703,7 @@ namespace SkiTestBridge
             return data.ToArray();
         }
 
-        /// <summary>The ski mod's HeightmapWriter.Write: a sub-rect copy into the base map, a verify readback, then the vanilla tail.</summary>
+        /// <summary>A sub-rect copy into the base map, a verify readback, then the vanilla tail.</summary>
         private int WriteHeights(int4 rect, ushort[] data)
         {
             var source = new Texture2D(rect.z, rect.w, GraphicsFormat.R16_UNorm, TextureCreationFlags.None)
@@ -829,7 +829,7 @@ namespace SkiTestBridge
         // --------------------------------------------------------------------------------------------------------------------- wind
 
         /// <summary>Op "wind": {x, y} sets WindSimulationSystem.constantWind (the wind the simulation drifts to; the default is
-        /// 0.275, 0.275). The simulation follows it over game days, not minutes (measured: no change at a lift after one game hour).
+        /// 0.275, 0.275). The simulation follows it over game days, not minutes (measured: no change at one place after one game hour).
         /// {x, y, force: true} also writes that velocity into every cell of the simulation, so the wind map shows it at its next
         /// update (512 simulation frames); the simulation then decays it slowly. Both are saved values: put them back, or do not save.
         /// {wx, wz} reads the wind map at a point.</summary>

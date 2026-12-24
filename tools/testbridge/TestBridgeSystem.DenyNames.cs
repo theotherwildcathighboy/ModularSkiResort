@@ -76,7 +76,7 @@ namespace SkiTestBridge
             if (deny.Count == 0)
                 result["why"] = $"no deny names: write them to {DenyNameRules.FileShown} (one per line) or pass extra; the check cannot pass without them";
             else if (!pass)
-                result["why"] = "a visible name matches the deny list: change the frame (another lift, another moment) before the photo";
+                result["why"] = "a visible name matches the deny list: change the frame (another place, another moment) before the photo";
             return result;
         }
     }
