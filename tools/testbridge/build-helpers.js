@@ -184,9 +184,24 @@ window.__lights = async (nodes, on = false) => {
   return { ok: rows.every(r => r.lights === on), rows };
 };
 // Zones the free cells of a rectangle, corner to corner, with the vanilla zone tool's marquee and a real drag. The rectangle follows the street under
-// the first corner, and it replaces an older zone. a, b: [x, z], both on cells beside a street. `cells` = the cells that changed to this zone.
-window.__zone = async (prefab, a, b) => {
+// the first corner, and it replaces an older zone. Cells under a building refuse the call, since another zone condemns the building: over: true zones anyway. a, b: [x, z], both on cells beside a street. `cells` = the cells that changed to this zone.
+window.__zone = async (prefab, a, b, { over = false } = {}) => {
   const refused = await __heldRefusal("__zone"); if (refused) return { ok: false, prefab, refused };
+  if (!over) {
+    const d = JSON.parse(await __cmd({ op: "dump", all: ["Game.Zones.Cell", "Game.Zones.Block"], none: ["Game.Common.Deleted", "Game.Tools.Temp"], show: ["Game.Zones.Cell", "Game.Zones.Block"], limit: 20000 }));
+    const x0 = Math.min(a[0], b[0]) - 4, x1 = Math.max(a[0], b[0]) + 4, z0 = Math.min(a[1], b[1]) - 4, z1 = Math.max(a[1], b[1]) + 4;
+    let built = 0;
+    for (const r of d.rows || []) {   // ZoneUtils.GetCellPosition; Right(d) = (d.y, -d.x)
+      const k = r.Block, w = k.m_Size.x, h = k.m_Size.y;
+      r.Cell.elements.forEach((e, i) => {
+        if (!e.m_Zone.m_Index || !/Occupied/.test(e.m_State)) return;
+        const u = (w - 2 * (i % w) - 1) * 4, v = (h - 2 * Math.floor(i / w) - 1) * 4;
+        const x = k.m_Position.x + k.m_Direction.x * v + k.m_Direction.y * u, z = k.m_Position.z + k.m_Direction.y * v - k.m_Direction.x * u;
+        if (x > x0 && x < x1 && z > z0 && z < z1) built++;
+      });
+    }
+    if (built) return { ok: false, prefab, cells: 0, refused: built + " cells there stand under buildings, and another zone would condemn them; over: true zones anyway" };
+  }
   const count = async () => {
     const d = JSON.parse(await __cmd({ op: "dump", all: ["Game.Zones.Cell"], none: ["Game.Common.Deleted", "Game.Tools.Temp"], show: ["Game.Zones.Cell"], limit: 20000 })), n = {};
     for (const r of d.rows || []) for (const c of r.Cell.elements) if (c.m_Zone.m_Index && /Visible/.test(c.m_State)) n[c.m_Zone.m_Index] = (n[c.m_Zone.m_Index] || 0) + 1;
