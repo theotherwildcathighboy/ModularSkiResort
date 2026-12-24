@@ -150,6 +150,21 @@ window.__net = async (prefab, pts, mode = "Straight") => {
   if (!stop && !built && !pts.some(p => p[2] < 0)) stop = { refused: "clicked every point, but no new " + prefab + " stands in the city" };
   return Object.assign({ ok: !stop, prefab, built }, high ? { heights } : {}, raised.length ? { offTheGround: raised } : {}, stop);
 };
+// Replaces a standing street by another of the same width, with the game's Replace mode: a real drag from a to b along it, both inside the street. The
+// drag gives a one-way street its direction, so clicks alone leave it to chance. Houses stay. Check the lanes and `city` (Pathfind Failed) after it.
+window.__replace = async (prefab, a, b) => {
+  const refused = await __heldRefusal("__replace"); if (refused) return { ok: false, prefab, refused };
+  const camera = await __frame([a, b]); if (camera) return { ok: false, prefab, refused: camera };
+  const t = JSON.parse(await __cmd({ op: "tool", prefab, mode: "Replace" })); if (!t.ok) return { ok: false, prefab, refused: t.error };
+  await __sleep(400);
+  const steps = [{ op: "move", wx: a[0], wz: a[1], frames: 4 }, { op: "wait", frames: 14 }, { op: "down" }, { op: "wait", frames: 6 }];
+  const n = Math.max(2, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 60));
+  for (let i = 1; i <= n; i++) steps.push({ op: "move", wx: a[0] + (b[0] - a[0]) * i / n, wz: a[1] + (b[1] - a[1]) * i / n, frames: 8 });
+  steps.push({ op: "wait", frames: 20 }, { op: "up" }, { op: "wait", frames: 20 });
+  const r = JSON.parse(await __st({ op: "seq", steps }));
+  await __esc(); await __cmd({ op: "tool" });
+  return Object.assign({ ok: !r.error, prefab }, r.error ? { refused: r.error } : {});
+};
 // Zones the free cells of a rectangle, corner to corner, with the vanilla zone tool's marquee and a real drag. The rectangle follows the street under
 // the first corner, and it replaces an older zone. a, b: [x, z], both on cells beside a street. `cells` = the cells that changed to this zone.
 window.__zone = async (prefab, a, b) => {

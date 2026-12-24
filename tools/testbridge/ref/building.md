@@ -38,6 +38,8 @@ node tools\testbridge\br.mjs js "__net('Medium Road', [[0,0],[120,0],[120,90]])"
   that a new object of the prefab stands in the city, not that a click was sent.
 - `__net(prefab, points, mode)`: a point is `[x, z]` or `[x, z, height above the ground]`. `built` counts the new pieces, `stoppedAt` is the point
   the game refused. The pieces before it stay.
+- `__replace(prefab, a, b)` changes a standing street (Small Road to Small Road Oneway) by a drag along it. The drag from a to b is the direction of a one-way
+  street. Two clicks keep the old direction of each piece: a bus line then has no way through and `city` says Pathfind Failed.
 - `__zone(prefab, a, b)` zones the rectangle between two corners with the marquee, replaces an older zone and returns `cells`. Low density in Europe is
   `EU Residential Low`; streets 112 m apart leave two rows of full lots (6 cells of 8 m each).
 - `__tiles([[x, z], ...], buy)` opens the map tile view, clicks each tile and returns `price` and `upkeepPerMonth`; `buy` = true pays. The upkeep is the
