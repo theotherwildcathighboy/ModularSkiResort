@@ -33,9 +33,10 @@ namespace SkiResortMod.Systems
     }
 
     // Cost of part 1: nothing runs while the city has no custody vehicle and no amusement ride cart (no vehicle a creature
-    // can sit in without a Passenger buffer). Otherwise a Burst job reads the changed chunks (the crash's test, on lookups) and hands the
-    // main thread only the followers to cut; it completes at once (the cut must land this frame). The first frame the gate opens is a
-    // full pass (the change filter lost the frames in between).
+    // can sit in without a Passenger buffer) and no vehicle with passengers was removed in the last 32 simulation steps. Otherwise a
+    // Burst job reads the changed chunks (the crash's test, on lookups) and hands the main thread only the followers to cut; it completes
+    // at once (the cut must land this frame). The first frame with a custody vehicle is a full pass (the change filter lost the frames
+    // in between).
     // Cost of part 2: one empty-query check per frame. A frame that removes vehicles reads the passengers of those vehicles only.
     public sealed partial class SkiGroupCutSystem : GameSystemBase
     {
@@ -43,7 +44,9 @@ namespace SkiResortMod.Systems
         private EntityQuery m_Custody;         // SkiCustodyVehicle: every vehicle of ours that seats a creature
         private EntityQuery m_Carts;           // AmusementRideCart: our chairs (and vanilla ride carts) carry no Passenger buffer
         private EntityQuery m_GoneVehicles;    // vehicles tagged Deleted this frame that can carry passengers
-        private bool m_GatedLastFrame;
+        private bool m_NoneLastFrame;          // the last frame had no custody vehicle and no cart
+        private bool m_AnyRemoved;             // a vehicle with passengers was removed, at step m_RemovedAt (or the load's first step)
+        private uint m_RemovedAt;
         private NativeList<Entity> m_Candidates;   // (follower, leader) pairs, flat
         private NativeArray<int> m_Read;           // members the job read
         private SkiRiderSystem m_Riders;
@@ -115,7 +118,9 @@ namespace SkiResortMod.Systems
             base.OnGameLoadingComplete(purpose, mode);
             m_InGame = mode == GameMode.Game;
             m_FullPending = m_InGame;
-            m_GatedLastFrame = false;
+            m_NoneLastFrame = false;
+            m_AnyRemoved = m_InGame;   // a save can hold the passengers of a removed vehicle
+            m_RemovedAt = m_Simulation.frameIndex;
             m_Frames = m_CutTotal = m_LeaderSeated = m_FollowerSeated = m_Ours = m_Pets = m_Lines = 0;
             m_Scanned = 0;
             m_GoneTotal = m_GoneFollowers = m_GoneLinesToday = m_GoneUnlogged = 0;
@@ -142,12 +147,12 @@ namespace SkiResortMod.Systems
             if (m_InGame && !m_GoneVehicles.IsEmptyIgnoreFilter)
                 CutOnVehicleGone();
             bool anyOurs = m_InGame && (!m_Custody.IsEmptyIgnoreFilter || !m_Carts.IsEmptyIgnoreFilter);
-            if (!PerfScaleRules.GroupCutRuns(m_InGame, anyOurs, m_GatedLastFrame, m_FullPending, out bool full))
-            {
-                m_GatedLastFrame = m_InGame;   // the change filter loses these frames: a full pass when the gate opens
+            bool holds = PerfScaleRules.GoneHolds(m_AnyRemoved, m_RemovedAt, m_Simulation.frameIndex);
+            bool runs = PerfScaleRules.GroupCutRuns(m_InGame, anyOurs, holds, m_NoneLastFrame, m_FullPending, out bool full);
+            m_AnyRemoved = holds;
+            m_NoneLastFrame = m_InGame && !anyOurs;   // a full pass when the first custody vehicle comes
+            if (!runs)
                 return;
-            }
-            m_GatedLastFrame = false;
             m_FullPending = false;
             if (full)
                 m_Members.ResetFilter();
@@ -199,6 +204,11 @@ namespace SkiResortMod.Systems
                     for (int i = 0; i < vehicles.Length; i++)
                     {
                         DynamicBuffer<Passenger> aboard = passengers[i];
+                        if (aboard.Length > 0)
+                        {
+                            m_AnyRemoved = true;   // a passenger can become a leader before vanilla deletes it: part 1 watches the new groups
+                            m_RemovedAt = m_Simulation.frameIndex;
+                        }
                         var gone = new GoneVehicle { Vehicle = vehicles[i] };
                         for (int p = 0; p < aboard.Length; p++)
                         {
@@ -248,8 +258,23 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>A save can hold a leader whose vehicle is gone (saved, or paused, before vanilla removed the leader). One pass over all
-        /// group members, before the first simulation step of the load.</summary>
+        /// group members, before the first simulation step of the load. A failure never stops the load: part 1 reads all members once more
+        /// in the first frame.</summary>
         private void CutStaleAtLoad()
+        {
+            try
+            {
+                CutStale();
+            }
+            catch (System.Exception e)
+            {
+                m_Cuts.Clear();
+                Mod.Log.Error($"!!! Riders [groupcut]: the load check failed ({e.GetType().Name}: {e.Message}); the load goes on, and the first " +
+                              "frame reads the groups again");
+            }
+        }
+
+        private void CutStale()
         {
             EntityManager em = EntityManager;
             long t0 = System.Diagnostics.Stopwatch.GetTimestamp();

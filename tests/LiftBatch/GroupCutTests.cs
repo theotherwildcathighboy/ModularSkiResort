@@ -135,6 +135,12 @@ namespace LiftBatch
             Check(s.Contains("m_GoneVehicles = GetEntityQuery(ComponentType.ReadOnly<Deleted>(), ComponentType.ReadOnly<Passenger>(), ComponentType.Exclude<Temp>());") &&
                   s.Contains("SkiPartyRules.CutsOnVehicleGone(true,") && s.Contains("SkiPartyRules.VehicleGone(true,") && s.Contains("CutStaleAtLoad();"), "GC-SRC",
                   "the removed vehicle part uses the pure rules, and a load checks every leader once");
+            Check(s.Contains("PerfScaleRules.GoneHolds(m_AnyRemoved, m_RemovedAt, m_Simulation.frameIndex)") && s.Contains("if (aboard.Length > 0)") &&
+                  !s.Contains("UnityEngine.Time"), "GC-SRC", "a removed vehicle with passengers holds the gate open, counted in simulation steps, not in frames");
+            int load0 = s.IndexOf("private void CutStaleAtLoad()", StringComparison.Ordinal), load1 = s.IndexOf("private void CutStale()", StringComparison.Ordinal);
+            string load = load0 > 0 && load1 > load0 ? s.Substring(load0, load1 - load0) : "";
+            Check(load.Contains("catch (System.Exception e)") && load.Contains("Mod.Log.Error(") && !load.Contains("throw"), "GC-SRC",
+                  "a failing load check writes one line and never stops the load");
             Check(s.Contains("was removed while a group was getting in") && s.Contains("SkiPartyRules.GoneLogs("), "GC-SRC",
                   "a line per removed vehicle, bounded per game day, without the diagnostics option");
             int c0 = g.IndexOf("internal int CutFromGroups(List<GroupCut> cuts)", StringComparison.Ordinal);

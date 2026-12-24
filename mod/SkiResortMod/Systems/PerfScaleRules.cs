@@ -108,15 +108,23 @@ namespace SkiResortMod.Systems
 
         // ------------------------------------------------------------ SkiGroupCutSystem
 
+        /// <summary>Simulation steps the group cut keeps reading after a vehicle with passengers was removed. A passenger lives up to 15
+        /// more steps (creatures tick in 16 groups) and can become the leader of a group in that time; twice that, for the frame delay.</summary>
+        public const uint GoneHoldSteps = 32;
+
+        /// <summary>The hold after a removed vehicle, in simulation steps (8x speed runs 8 in one frame, a pause none).</summary>
+        public static bool GoneHolds(bool anyRemoved, uint removedAt, uint now) => anyRemoved && now - removedAt <= GoneHoldSteps;
+
         /// <summary>The group cut reads changed GroupMember chunks only while a creature can sit in a vehicle of ours (a custody vehicle
-        /// exists). <paramref name="fullPass"/>: the first frame the gate opens after it was shut (the change filter lost the frames
-        /// between) or the load's first frame.</summary>
-        public static bool GroupCutRuns(bool inGame, bool anyCustodyVehicle, bool gatedLastFrame, bool fullPending, out bool fullPass)
+        /// exists) or in a removed one (<paramref name="removedHolds"/>, GoneHolds). <paramref name="fullPass"/>: the first frame with a
+        /// custody vehicle after frames without one (<paramref name="noneLastFrame"/>: the change filter lost them) or the load's first
+        /// frame. A removed vehicle needs no full pass: only a group that changes after the removal matters.</summary>
+        public static bool GroupCutRuns(bool inGame, bool anyCustodyVehicle, bool removedHolds, bool noneLastFrame, bool fullPending, out bool fullPass)
         {
             fullPass = false;
-            if (!inGame || !anyCustodyVehicle)
+            if (!inGame || !(anyCustodyVehicle || removedHolds))
                 return false;
-            fullPass = fullPending || gatedLastFrame;
+            fullPass = fullPending || (anyCustodyVehicle && noneLastFrame);
             return true;
         }
 

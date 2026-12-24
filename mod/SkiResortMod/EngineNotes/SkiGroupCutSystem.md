@@ -55,8 +55,17 @@ The order in one frame:
 So the system sees each vehicle in its last frame. The `CurrentVehicle` of a leader and its `Passenger` entry come from the same
 `BoardingJob`, so a leader is always in the buffer.
 
-**Limit:** a system that tags a vehicle through `EntityManager` after ModificationEnd and before Cleanup (for example in UIUpdate) is not
-seen. Vanilla does not do this: its UI uses `EndFrameBarrier`. Another mod could.
+**Not covered on purpose:** another mod that sets `Deleted` directly after ModificationEnd (for example in UIUpdate). Vanilla does not do
+this: its UI uses `EndFrameBarrier`.
+
+## A passenger that becomes the leader later
+
+A second member of the family can sit in the vehicle too. It also lives for up to 15 more steps. Vanilla can delete the leader first. Then
+`GroupSystem` can make the seated member the new leader, and a walking member follows it into the missing vehicle.
+
+So the change scan of the first case also runs for 32 simulation steps after a vehicle with passengers is deleted, in every city
+(`PerfScaleRules.GoneHolds`). It cuts a follower whose new leader sits in a vehicle that no longer exists. The time is counted in steps,
+because 8x speed runs 8 steps in one frame.
 
 ## What a cut follower does next
 
@@ -66,6 +75,9 @@ a path to the same target (`FindNewPath`, :3238), on foot, by transit or by taxi
 
 - No path: it goes home (`ReturnHome`, :2755). With no home, vanilla lets it wait or deletes it.
 - Stuck: vanilla deletes the creature.
+
+A follower that waits at a taxi pickup (`ParkingSpace`, `Taxi` and `EndReached` on its lane) first goes through `ParkingSpaceReached`
+(:3006). It gets a `RideNeeder` and calls its own taxi with an empty path. Vanilla leaves the same state after `RemoveGroupMember`.
 
 So nobody stands in the street for good. Without the cut, vanilla deletes the leader and makes the next member the leader
 (`GroupSystem.CheckDeletedGroupLeader`, :243). With the cut, the members walk on one by one. A follower that already sits in the vehicle
@@ -88,13 +100,12 @@ our riders cannot crash the boarding job. The paths that delete a vehicle of our
 - Custody switched off after an error: `ReleaseAllOnDisable`, then `SkiCustodyHeal`.
 - The lodge bus: dummy traffic without passengers. It has the buffer, so the second case would cover it.
 
-As a second net, the change scan also cuts a follower whose new leader sits in a vehicle that no longer exists.
-
 ## Load
 
 A save made in the few steps between the two deletions can hold such a leader. A paused game can stay there for long. The save format is
 not decompiled, so the check takes both a null vehicle and one that does not exist. So the system reads all group members once in `OnGameLoadingComplete`.
-That is before `GameManager` reports WorldReady, and `SimulationSystem` (:200-215) makes no step before that.
+That is before `GameManager` reports WorldReady, and `SimulationSystem` (:200-215) makes no step before that. If the check fails, it writes
+one error line and the load goes on. The change scan runs for the first 32 steps after a load, and its first pass reads all members.
 
 ## Cost
 
@@ -102,7 +113,8 @@ That is before `GameManager` reports WorldReady, and `SimulationSystem` (:200-21
 - **A frame with a deleted vehicle:** the passenger lists of those vehicles only.
 - **A frame that cuts:** one structural change, which completes the running jobs.
 - **Load:** one pass over the group members. The log line gives its time.
-- **The first case** runs only while the city has a vehicle of ours or a ride cart. A Burst job then reads the changed chunks.
+- **The change scan** runs while the city has a vehicle of ours or a ride cart. In every city it also runs for 32 steps after a vehicle
+  with passengers is deleted. A Burst job then reads the changed chunks.
 
 ## Log
 

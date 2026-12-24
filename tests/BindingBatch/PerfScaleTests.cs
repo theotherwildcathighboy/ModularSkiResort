@@ -13,6 +13,26 @@ namespace BindingBatch
 {
     internal static class PerfScaleTests
     {
+        /// <summary>A vehicle is removed at step 1000 with two passengers. Vanilla deletes the leader k steps later (k = 1..15) and the other
+        /// passenger at step 1016. The next frame sees each deletion, and a walking follower gets the other passenger as its leader. Returns
+        /// the cases in which the group cut does not run in that frame, so the follower boards the removed vehicle.</summary>
+        private static int NewLeaderBoards(uint speed, bool withHold)
+        {
+            const uint removedAt = 1000u, otherGoes = 1016u;
+            int boards = 0;
+            for (uint k = 1; k <= 15; k++)
+            {
+                uint frame = removedAt;
+                while (frame < removedAt + k)
+                    frame += speed;   // the steps of one frame
+                if (frame >= otherGoes)
+                    continue;         // both passengers go in this frame: no new leader sits in the vehicle
+                if (!PerfScaleRules.GroupCutRuns(true, false, withHold && PerfScaleRules.GoneHolds(true, removedAt, frame), true, false, out _))
+                    boards++;
+            }
+            return boards;
+        }
+
         internal static void Run(Func<bool, string, string, bool> check)
         {
             // the sign cache: walk only when invalid or unwatched
@@ -132,11 +152,26 @@ namespace BindingBatch
                 "a normal due scan never waits on the main thread");
 
             // the group cut
-            check(!PerfScaleRules.GroupCutRuns(true, false, false, true, out bool full) && !full, "perf groupcut", "no custody vehicle / cart: no pass");
-            check(!PerfScaleRules.GroupCutRuns(false, true, false, true, out full), "perf groupcut", "not in game: no pass");
-            check(PerfScaleRules.GroupCutRuns(true, true, true, false, out full) && full, "perf groupcut", "the gate opens: a full pass (the change filter lost the gap)");
-            check(PerfScaleRules.GroupCutRuns(true, true, false, true, out full) && full, "perf groupcut", "the load's first frame: a full pass");
-            check(PerfScaleRules.GroupCutRuns(true, true, false, false, out full) && !full, "perf groupcut", "steady state: changed chunks only");
+            check(!PerfScaleRules.GroupCutRuns(true, false, false, false, true, out bool full) && !full, "perf groupcut", "no custody vehicle / cart: no pass");
+            check(!PerfScaleRules.GroupCutRuns(false, true, true, false, true, out full), "perf groupcut", "not in game: no pass");
+            check(PerfScaleRules.GroupCutRuns(true, true, false, true, false, out full) && full, "perf groupcut", "the first custody vehicle: a full pass (the change filter lost the gap)");
+            check(PerfScaleRules.GroupCutRuns(true, true, false, false, true, out full) && full, "perf groupcut", "the load's first frame: a full pass");
+            check(PerfScaleRules.GroupCutRuns(true, true, false, false, false, out full) && !full, "perf groupcut", "steady state: changed chunks only");
+            check(PerfScaleRules.GroupCutRuns(true, false, true, true, false, out full) && !full, "perf groupcut",
+                "a removed vehicle with passengers opens the gate without a custody vehicle: changed chunks only");
+            check(PerfScaleRules.GroupCutRuns(true, true, true, true, false, out full) && full, "perf groupcut",
+                "the first custody vehicle inside the hold: still a full pass");
+            check(!PerfScaleRules.GoneHolds(false, 0u, 0u), "perf groupcut", "nothing was removed: no hold");
+            check(PerfScaleRules.GoneHolds(true, 1000u, 1032u) && !PerfScaleRules.GoneHolds(true, 1000u, 1033u), "perf groupcut",
+                "the hold ends after 32 simulation steps");
+            check(PerfScaleRules.GoneHolds(true, uint.MaxValue - 3u, 10u) && !PerfScaleRules.GoneHolds(true, 1000u, 900u), "perf groupcut",
+                "the step counter may wrap; an older step (another load) holds nothing");
+            foreach (uint speed in new[] { 1u, 2u, 4u, 8u })
+            {
+                check(NewLeaderBoards(speed, true) == 0, "perf groupcut", "a passenger of the removed vehicle becomes the leader: nobody follows it, speed " + speed);
+                check(NewLeaderBoards(speed, false) == 16 - (int)speed, "perf groupcut",
+                    "control without the hold: a follower boards unless both passengers go in the same frame, speed " + speed);
+            }
 
             // the custody heal
             check(PerfScaleRules.HealPassRuns(1, false, false, false, false), "perf heal", "the load pass always runs");
