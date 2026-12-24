@@ -5,20 +5,30 @@ description: Ski area attraction score from lodges, runs, lifts, Ski School, var
 
 import { Aside } from '@astrojs/starlight/components';
 
-Each ski area has an **attraction score** from **0** to **200**, shown in the hub's Attraction view. For scale: a large
+Each ski area has an **attraction score** from **0** to **300**, shown in the hub's Attraction view. For scale: a large
 park is about **10**, a tourist attraction **50**, a landmark **120**. The game converts the score to tourists.
 
 ## Equation
 
 ```text
-score = min( 200 , efficiency × ( lodge base + K × √S ) )
+score = min( 300 , efficiency × ( lodge base + K × √S ) )
 
 S     = ( runs + lifts + Ski School ) × variety × vertical
 ```
 
 - **K:** advanced option *Attraction strength*, default **4**. All runs open, full efficiency: small ski area about **50**, medium about **95**, large about **160**.
 - **Square root:** doubling runs and lifts does not double the score. The game squares each building's attraction score when counting tourists. So tourists scale in proportion to ski area size.
-- **Cap:** **200**.
+- **Cap:** **300**.
+
+What a score takes with *Attraction strength* 4, lodges for **64** points, all difficulties open and 600 vertical meters:
+
+| Score | Runs + lifts + Ski School |
+|---|---|
+| 200 | 503 |
+| 250 | 940 |
+| 300 | 1,513 |
+
+A black run of 20 ha adds **34**, a gondola **25**. The last 100 points take twice as much as the first 200.
 
 ## Lodge Base
 
@@ -112,7 +122,8 @@ Welcome Sign efficiency as in its info panel: staff, power, water, sewage, garba
 
 The score is the ski area's attraction score in the game's tourist formula.
 
-- **Lodge info panels:** show **0** (the ski area carries the score).
+- **Info panels:** a lodge's own panel shows **0**, because the ski area carries the score.
+- **Park districts:** a district adds up the buildings inside it. Only the lodge that carries the score adds to it, so a district without that lodge shows **0** for your ski area.
 - **Share of the city's tourist draw:** the game counts each building's score squared. The hub shows this ski area's share. It sets how many tourists come to the city.
 - **Where they go:** tourists on an outing choose a building by its own attraction. The best lodge of the ski area carries the whole score for them. A lodge with a road near the trails or lifts comes first, then one of the mod's own, then the biggest. The number of tourists in the city does not change with it.
 - **Prices:** from a score of **100** up, guests accept higher ticket prices. See [How Demand Works](/guides/how-demand-works/#what-a-better-resort-can-charge).

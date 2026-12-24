@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// test-bridge-scripts.mjs: br.mjs, bridge-call.mjs, cdp.mjs and soak-save.mjs against a stand-in for the game (fake-game.mjs). No game, no
+// test-bridge-scripts.mjs: br.mjs, bridge-call.mjs, cdp.mjs, soak-save.mjs and trip-compare.mjs against a stand-in for the game (fake-game.mjs). No game, no
 // build, no network beyond 127.0.0.1; saves, logs and the game process are stand-ins in a temp folder. About 40 seconds. Runs in CI and gates.ps1.
 //   node tools/testbridge/test-bridge-scripts.mjs [--only <text in the test name>] [--bench [<older bridge-call.mjs>]]
 import { spawn } from 'node:child_process';
@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { FakeGame } from './fake-game.mjs';
 import { parseArgs as brArgs, toRequest } from './br.mjs';
 import { gameDate, dateOfHours, hubEnums, pick } from './run-lib.mjs';
+import { compare, expectedHours, load, monthBefore, readLog, readMarket, shareVerdict, total } from './trip-compare.mjs';
 import { csvRow, endHours, estimate, modCost, monthsToRun, parseArgs, parseMonth } from './soak-save.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -238,6 +239,48 @@ test('soak: refuses a running game, a foreign copy name, a changed copy and a mi
     r = await go('--save', 'My City', '--dry'); assert.equal(r.code, 0); assert.match(r.out, /Cities2 IS RUNNING/); assert.equal(fs.readdirSync(w.saves).length, 3);
     w.end();
 }));
+
+// ---- trip-compare.mjs -------------------------------------------------------------------------------------------------------------------
+const dayLine = (month, note = '', draw = '') => `[t] [INFO]  SkiDays [day] ${month}${note} ski area 7:1 'Hill': ${draw}pool 90 (locals 80, tourists 10); sent 100 (walk 20, car 50, no car 30; tourists 4); arrived 60 (tourists 3); failed 40 (gone 9, retargeted 1, expired 30); parking: car guests sent past a full lot 0, sent without their car 7, car decisions refused (lots in reach full) 5`;
+const tripLine = (month) => `[t] [INFO]  SkiDays [trips] ${month}, all ski areas, morning tilt on: sent 100; trips (arrivals): walkers by foot 15: 1.00 / 0.50 / 0.00 / 0.00 h, waits 0.50 h, walk 9 m (15); car class by car 10 (held a car 10): 0.50 / 0.00 / 3.00 / 0.50 h, waits 0.00 h; car class by transit 20 (held a car 4): 1.00 / 2.00 / 2.00 / 1.00 h, waits 2.50 h; no car by transit 15: 1.00 / 1.00 / 2.00 / 0.00 h, waits 1.00 h; by hour`;
+const reading = (over = {}) => ({
+    time: { dateTime: '2029-01-01 00:28', normalizedDate: 0.0016 }, city: { population: 1000, traffic: { city: { speedPct: 60, jammedPct: 10, volume: 500, viewPct: 90 }, nearLodges: { speedPct: 50, jammedPct: 20, volume: 50, viewPct: 80 } } },
+    areas: [{ hub: { SkiDaysLastMonth: 60 }, skiDays: { trips: { walk: { fixedHours: 1, rideKmPerHour: 1.3 }, car: { kmPerHour: 1.3 }, noCar: {} }, lastMonth: { sent: { all: 100, byClass: { walk: 20, car: 50, noCar: 30 } }, arrived: { all: 60, byClass: { walk: 15, car: 30, noCar: 15 } }, byKm: { sent: [40, 60, 0, 0, 0], arrived: [30, 30, 0, 0, 0] }, notArrived: { gone: { all: 9 }, retargeted: { all: 1 }, expired: { all: 30 } }, decisions: { parkingFull: 5, sentWithoutTheirCar: 7 }, text: ['trip h (mean): walk claim to leaving home 0.5, leaving to arrival 1.0 (15; of it): x | car claim to leaving home 0.0, leaving to arrival 4.0 (30; x) | no car claim to leaving home 0.0, leaving to arrival 4.0 (15; x); all walk', 'modes seen at arrival: walk no car/transit/taxi/bike seen 15 | car by car 10, public transport 20 | no car public transport 15; public transport legs bus 99'] } } }], ...over,
+});
+test('trips: a log gives its whole days only, with the hours and the way the guests came', () => {
+    const days = readLog([dayLine('2028-11', ' (since load)'), tripLine('2028-11'), dayLine('2028-12', '', 'draw x3.50 (free room 9, 9 places left for it); '), tripLine('2028-12'), dayLine('2029-01', ' (until the load)')].join('\r\n'), 'log');
+    assert.equal(days.length, 1); const d = days[0];
+    assert.deepEqual([d.month, d.sent, d.arrived, d.gone, d.expired, d.leftCar, d.parkingFull], ['2028-12', 100, 60, 9, 30, 7, 5]);
+    assert.deepEqual([d.sentBy, d.arrivedBy], [{ walk: 20, car: 50, noCar: 30 }, { walk: 15, car: 30, noCar: 15 }]);
+    assert.deepEqual([d.hoursBy.walk, d.hoursBy.car, d.hoursBy.noCar, d.drove, d.byTransit, d.stopWaitHours], [22.5, 160, 60, 10, 35, 65]);
+});
+test('trips: a market reading gives the same day; an old one keeps the unknown numbers unknown', () => {
+    assert.equal(monthBefore({ dateTime: '2029-01-03 00:58', normalizedDate: 0.1701 }), '2029-02'); assert.equal(monthBefore(reading().time), '2028-12');
+    const { day } = readMarket(reading(), 'm');
+    assert.deepEqual([day.hoursBy, day.drove, day.byTransit, day.sentKm[1], day.arrivedKm[1], day.traffic.city.speedPct], [{ walk: 22.5, car: 120, noCar: 60 }, 10, 35, 60, 30, 60]);
+    assert.equal(expectedHours({ fixedHours: 2, rideKmPerHour: 1.3 }, 3), 5); assert.equal(expectedHours({ fixedHours: null, rideKmPerHour: null, kmPerHour: 1.3 }, 3), 3); assert.equal(expectedHours({}, 1), null);
+    const old = readMarket(reading({ city: undefined, areas: [{ hub: { SkiDaysLastMonth: 60 } }], watch: { residents: { sent: 96, byDistance: { '0-1': 40, '1-3': 56 } }, tourists: { sent: 4, byDistance: { '1-3': 4 } } } }), 'old').day;
+    assert.deepEqual([old.sent, old.arrived, old.sentKm.slice(0, 2), old.arrivedKm, old.sentBy.car, old.traffic], [100, 60, [40, 60], null, null, null]);
+    assert.equal(readMarket(reading({ areas: [] }), 'start').day, null);
+});
+test('trips: a log fills in the day of a reading, and the reference days load', () => {
+    const j = path.join(tmp, 'old.json'), l = path.join(tmp, 'mod.log'), st = path.join(tmp, 'start.json');
+    fs.writeFileSync(j, JSON.stringify(reading({ areas: [{ hub: { SkiDaysLastMonth: 60 } }], watch: { residents: { sent: 100, byDistance: {} } } })));
+    fs.writeFileSync(l, [dayLine('2028-12'), tripLine('2028-12'), dayLine('2029-02'), tripLine('2029-02')].join('\n')); fs.writeFileSync(st, JSON.stringify(reading({ areas: [] })));
+    const one = load([j, l, st]); assert.equal(one.days.length, 1); assert.equal(one.days[0].hoursBy.car, 160); assert.equal(one.start.city.speedPct, 60);
+    assert.equal(load([l]).days.length, 2); assert.equal(load([l], [2]).days[0].month, '2029-02'); assert.equal(total(load([l])).sent, 200);
+    const [t, c] = ['ref:tappan', 'ref:corwen'].map((f) => load([f]).days[0]);
+    assert.deepEqual([t.sent, t.arrived, c.sent, c.arrived], [371, 193, 459, 386]); assert.throws(() => load(['ref:nowhere']), /no such reference day/);
+});
+test('trips: worse, better and chance', () => {
+    assert.equal(shareVerdict(520, 1000, 400, 1000), 'WORSE'); assert.equal(shareVerdict(400, 1000, 520, 1000), 'better'); assert.equal(shareVerdict(10, 20, 9, 20), 'within chance'); assert.equal(shareVerdict(1, 2, null, 2), '');
+    const a = total({ days: [readMarket(reading(), 'a').day], start: null }), b = structuredClone(a), of = (rows, name) => rows.find((r) => r[0].trim() === name);
+    assert.ok(compare(a, b).every((r) => !/WORSE|MORE|better/.test(r[3])));
+    b.sent = 1000; b.arrived = 480; b.sentBy = { walk: 20, car: 50, noCar: 930 }; b.arrivedBy = { walk: 15, car: 30, noCar: 435 }; b.hoursBy.noCar = 435 * 6; b.sentBy.car = 90; b.arrivedBy.car = 54; b.traffic.city = { speedPct: 55, jammedPct: 14, volume: 600 };
+    const rows = compare(a, b);
+    assert.equal(of(rows, 'all guests')[3], 'WORSE'); assert.notEqual(of(rows, "with A's mix of guests")[3], 'WORSE');   // only the mix of guests changed
+    assert.equal(of(rows, 'guests sent who have a car')[3], 'MORE'); assert.equal(of(rows, 'whole city: speed %')[3], 'WORSE'); assert.equal(of(rows, 'whole city: driven in jams %')[3], 'WORSE');
+});
 
 // ---- how long a call takes --------------------------------------------------------------------------------------------------------------
 async function bench(old) {

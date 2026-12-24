@@ -266,7 +266,7 @@ namespace SkiResortMod.Systems
             if (m_Tickets == null)
                 m_Tickets = World.GetExistingSystemManaged<SkiLiftTicketSystem>();
             Entity sign = m_SkiDays != null ? m_SkiDays.SignOfLodge(lodge) : Entity.Null;
-            turned = m_Tickets != null && sign != Entity.Null && m_Tickets.OutingWalksAway(sign, row.Household);
+            turned = m_Tickets != null && sign != Entity.Null && m_Tickets.OutingWalksAway(sign, row.Household, row.PartyMoney, row.PartySize);
             m_OutingPriceMemo[row.Household] = turned;
             return turned;
         }

@@ -81,6 +81,9 @@ namespace SkiResortMod.Systems
         // the trail, SubjectTop = the other trail, Count = every loose end of the area. One row per end, at most TrailSystem.MaxLooseRows per
         // area; the hub folds them into one line (FoldedCodes).
         TrailLooseEnd = 37,
+        // Many guests of the last day ran out of time on the way, by any way to travel, or the way was too long for nearly all
+        // (SkiDayRules.ManyTooLate, MostTooLong). It stands for the car row with the same cause.
+        SkiDaysOutOfTime = 38,
     }
 
     /// <summary>bindings.ts SKI_DAY_STATE (gate R17): ResortLive.skiDaysState, the Guests view's state line. The hub's display state.
@@ -161,6 +164,7 @@ namespace SkiResortMod.Systems
         // Set by the stats system only while ski days are on (not Off) and the area has a view.
         public bool SkiDaysCannotReach;  // car confidence < 0.5 after ≥ 20 car claims
         public int SkiDaysReachCause;    // SkiDayRules.ReachCause of the row (0 none, 1 no route, 2 stuck, 3 never left, 4 out of time)
+        public bool SkiDaysOutOfTime;    // SkiDayRules.ManyTooLate or MostTooLong
         public int NoGuestsNearTenthsKm;  // SkiDayRules.NoGuestsNear on an open hill: the nearest home or hotel in tenths of a km. 0 = no row
         public int LodgesNoParking;  // ski-day lodges with 0 car spaces within 600 m
         public int LodgesNotSlopeside;  // active lodges more than 800 m from the area's runs and stations
@@ -1100,7 +1104,7 @@ namespace SkiResortMod.Systems
         /// <paramref name="hasView"/> = SkiDaySystem armed with a view of the area. <paramref name="scoreKnown"/>, <paramref name="signRunning"/>,
         /// <paramref name="runsCounted"/> come from the attraction view (a result and no first-write hold, efficiency &gt; 0, the Result's
         /// RunsCounted). The rest come from SkiDayAreaView. A capacity of 0 reads Full, as in the simulation. A negative capacity or count
-        /// means "before the first pass" (Unknown). <paramref name="cutOff"/> (SkiHazardSystem.CutOffArea) reads CutOff where the
+        /// means "before the first pass" (Unknown). <paramref name="cap"/> leaves out the parking (full lots stop only guests who drive). <paramref name="cutOff"/> (SkiHazardSystem.CutOffArea) reads CutOff where the
         /// simulation reads it (SkiDayRules.AreaStateOf: after NoLodge, before the claim window).</summary>
         public static HubSkiDayState SkiDayStateOf(bool off, bool hasView, bool scoreKnown, bool signRunning,
                                                    int runsCounted, int targetLodges, bool claimHours, int now, int cap, bool cutOff = false)
@@ -1350,7 +1354,10 @@ namespace SkiResortMod.Systems
             if (!SkiDayRowsMuted(input))
             {
                 // no car is sent while no trail is open, so the last trips of the open days are no fault to act on
-                if (input.SkiDaysCannotReach && !input.NoOpenRun)
+                bool outOfTime = input.SkiDaysOutOfTime && !input.NoOpenRun;
+                if (outOfTime)
+                    output.Add(Row(HubProblemCode.SkiDaysOutOfTime, 2));
+                if (input.SkiDaysCannotReach && !input.NoOpenRun && !(outOfTime && input.SkiDaysReachCause == ReachCauseOutOfTime))
                     output.Add(Row(HubProblemCode.SkiDaysCannotReach, 2, detail: input.SkiDaysReachCause));
                 if (input.NoGuestsNearTenthsKm > 0)
                     output.Add(Row(HubProblemCode.SkiDaysNoGuestsNear, 2, detail: input.NoGuestsNearTenthsKm));
@@ -1396,7 +1403,9 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>True while the ski-day problem rows (cannot reach, no guests near, no parking, far from the runs) are not listed: the area is
+        private const int ReachCauseOutOfTime = 4;   // SkiDayRules.ReachCause.OutOfTime (this file links without SkiDayRules)
+
+        /// <summary>True while the ski-day problem rows (cannot reach, out of time, no guests near, no parking, far from the runs) are not listed: the area is
         /// off-season (closed for the summer), so no ski day can fail. The one place of the rule (HubRulesTests P-offseason).</summary>
         public static bool SkiDayRowsMuted(in HubProblemInput input) => input.OffSeason;
 

@@ -220,7 +220,7 @@ namespace SkiResortMod.Settings
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.LiftTicketPrice)),
                     "What each guest pays on arrival where a ski area has no price of its own. Above ¢40 fewer guests choose a ski " +
                     "day: about 30% fewer at ¢100, 80% fewer at ¢200. With a Chalet Lodge this starts at ¢60, with a Swanky Summit " +
-                    "or Grand Lodge at ¢80. From an attraction of 100 up, guests accept higher prices, the highest at 200. 0 turns " +
+                    "or Grand Lodge at ¢80. From an attraction of 100 up, guests accept higher prices, the highest at 300. 0 turns " +
                     "tickets off in these areas. Default 100."
                 },
                 // Multipliers: SkiCatalog.LodgeDef.SpendMultiplier
@@ -303,7 +303,7 @@ namespace SkiResortMod.Settings
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.AttractivenessScaleK)),
-                    "How much trails and lifts add to a ski area's attraction score. The score is at most 200. Default 4: a small " +
+                    "How much trails and lifts add to a ski area's attraction score. The score is at most 300. Default 4: a small " +
                     "ski area scores about 50 in winter, a medium one 95, a large one 160."
                 },
                 {

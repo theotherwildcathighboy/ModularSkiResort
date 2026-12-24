@@ -165,11 +165,15 @@ namespace SkiResortMod.Systems
         public bool PlanOwn, PlanLocked, PlanOnDefault;
         public int PassNow, PassDemandPct, ValueLeftPct, SeasonMonth, SeasonFirstMonth;
         public float WinterStart, WinterEnd;
-        // DayWorthPct = what a day at the area is worth to a guest, 100..200 (SkiWorthRules.DayWorth in percent): the price curves stretch
+        // DayWorthPct = what a day at the area is worth to a guest, 100..300 (SkiWorthRules.DayWorth in percent): the price curves stretch
         // by it. PassLimit = the most season passes the area can have in force this season, PassesInForce = how many it has (both from
         // its last hourly sale run; the sale stops at the limit). -1 unknown. PassLimitBy = what sets the limit (SkiDayLimit: 1 trails,
         // 2 lodges, 4 lifts, 0 unknown). PassTicket = the ticket a pass is judged against (SkiWorthRules.PassTicket), -1 unknown.
         public int DayWorthPct, PassLimit, PassesInForce, PassLimitBy, PassTicket;
+        // The skier capacity at once without the parking term (SkiDayAreaView.Room), -1 unknown. SkiDaysCap is lower while parking binds.
+        public int SkiDaysRoom;
+        // The guests by budget (SkiBudgetRules.Shares, parts of 1,000: 8 steps of residents, 8 of tourists). Null = not known (the plain curves).
+        public int[] Budgets;
         // The sign alone, as its vanilla info panel shows it (HubSignPanel). Unknown on the
         // Not linked row.
         public HubSignPanel SignPanel;
@@ -310,7 +314,7 @@ namespace SkiResortMod.Systems
         public string TripPlanner;
         public bool TripPlannerBlocksSkiDays;   // LeisureSystem or CitizenBehaviorSystem off: ski days not armed
         public int PassShare; // SeasonPassShare, clamped 0..100 (0 = passes off)
-        public int PassPrice; // SeasonPassPrice, clamped 20..2,000 (money)
+        public int PassPrice; // SeasonPassPrice, clamped 20..3,000 (money)
         // the calendar month 0..11 of the game date, the month the guest ledger counts as "this month" (SkiMoneyRules.MonthKey, as
         // SkiGuestCounterSystem rolls it). The UI names it through vanilla Common.MONTH:<0-11>.
         public int Month;
@@ -3455,19 +3459,21 @@ namespace SkiResortMod.Systems
                     live.SkiDaysSentNoCar = d.SentNoCarThisMonth;
                     live.SkiDaysNow = d.OnTheWayOrOnSite;
                     live.SkiDaysCap = d.Capacity;
+                    live.SkiDaysRoom = d.Room;
+                    live.Budgets = d.Budgets;
                     live.SkiDaysLimit = (int)d.Limit;
                     live.SkiDaysPowderPct = HubRules.Percent(d.Powder);   // NaN (unknown) → −1
                 }
                 else
                 {
                     live.SkiDaysThisMonth = live.SkiDaysLastMonth = live.SkiDaysSent = live.SkiDaysSentCar = -1;
-                    live.SkiDaysSentNoCar = live.SkiDaysNow = live.SkiDaysCap = live.SkiDaysPowderPct = -1;
+                    live.SkiDaysSentNoCar = live.SkiDaysNow = live.SkiDaysCap = live.SkiDaysRoom = live.SkiDaysPowderPct = -1;
                     live.SkiDaysLimit = 0;
                 }
                 bool cutOff = SkiHazardSystem.CutOffArea(sign);   // avalanche debris on the area's road
                 live.SkiDaysState = (int)HubRules.SkiDayStateOf(m_SkiDaysOff, has, hasResult && !v.WriteHeld,
                     hasResult && r.Efficiency > 0.0, hasResult ? r.SeasonRuns : 0, has ? d.TargetLodges : 0, has && d.ClaimHours,
-                    live.SkiDaysNow, live.SkiDaysCap, cutOff);
+                    live.SkiDaysNow, live.SkiDaysRoom, cutOff);   // full lots are not a full hill
                 live.CutOffRoad = cutOff ? SkiHazardSystem.CutOffRoad(sign) : Entity.Null;
 
                 // Lift charge (Reduced counts NoOpenRun too) and the ticket gate (the ticket system's source and rule: known = a result present
@@ -3591,7 +3597,7 @@ namespace SkiResortMod.Systems
                 // no ski area, no ski days: State and Limit 0, the other eight -1.
                 SkiDaysState = 0, SkiDaysLimit = 0,
                 SkiDaysThisMonth = -1, SkiDaysLastMonth = -1, SkiDaysSent = -1, SkiDaysSentCar = -1, SkiDaysSentNoCar = -1,
-                SkiDaysNow = -1, SkiDaysCap = -1, SkiDaysPowderPct = -1,
+                SkiDaysNow = -1, SkiDaysCap = -1, SkiDaysRoom = -1, SkiDaysPowderPct = -1,
                 // no ski area: no best lodge, the counts 0, the lodge spend unknown.
                 LodgeBest = "", LodgeSpendMonth = -1,
                 // no ski area: no bus depot (one links to the nearest sign at any distance).
@@ -3662,7 +3668,7 @@ namespace SkiResortMod.Systems
             live.PlanLocked = ap.R.Locked != 0;
             live.PlanOnDefault = ap.R.OnDefault != 0;
             live.PassNow = ap.SalePrice;
-            live.PassDemandPct = ap.SalePrice > 0 ? HubRules.Percent(ap.Demand) : -1;
+            live.PassDemandPct = ap.SalePrice > 0 ? HubRules.Percent(SkiBudgetRules.MeanPassDemand(live.Budgets, ap.SalePrice, ap.PassTicket, ap.ValueLeft, ap.Worth)) : -1;
             live.ValueLeftPct = HubRules.Percent(ap.ValueLeft);
             live.SeasonMonth = SkiPassPlanRules.MonthOf(ap.SeasonPos);
             live.SeasonFirstMonth = ap.FirstMonth;
@@ -4029,6 +4035,7 @@ namespace SkiResortMod.Systems
                     // From SkiDaySystem's view (else false / 0 / 0).
                     SkiDaysCannotReach = skiDayRows && d.CannotReach,
                     SkiDaysReachCause = skiDayRows && d.CannotReach ? (int)d.ReachCause : 0,
+                    SkiDaysOutOfTime = skiDayRows && d.ManyTooLate,
                     NoGuestsNearTenthsKm = skiDayRows && hasResult && r.RunsCounted > 0 && m_ReachCensus.TryGetReading(sign, out SkiReachCensusSystem.Reading near) &&
                                            SkiDayRules.NoGuestsNear(near.Households, near.Near) ? SkiDayRules.TenthsKm(near.NearestM) : 0,
                     LodgesNoParking = skiDayRows ? d.LodgesNoParking : 0,
@@ -4060,7 +4067,8 @@ namespace SkiResortMod.Systems
                     // row: its census id. The lodge with the most car failures (else the sign), the first lodge with no parking, the first lodge far
                     // from the runs (lowest entity, SkiDaySystem's view). Else Null.
                     Entity subject = liftRow ? lift.Entity : Entity.Null;
-                    if ((code >= 1 && code <= 4) || p.Code == HubProblemCode.SignNoRoad || p.Code == HubProblemCode.SkiDaysNoGuestsNear)
+                    if ((code >= 1 && code <= 4) || p.Code == HubProblemCode.SignNoRoad || p.Code == HubProblemCode.SkiDaysNoGuestsNear ||
+                        p.Code == HubProblemCode.SkiDaysOutOfTime)
                         subject = sign;
                     else if (p.Code == HubProblemCode.LodgeNoRoad)
                         subject = work.LodgesNoRoad > 0 ? work.LodgeNoRoad : firstSchoolNoRoad; // a school alone
@@ -4531,6 +4539,9 @@ namespace SkiResortMod.Systems
                 h = Mix(h, (uint)r.PassLimitBy);
                 h = Mix(h, (uint)r.PassTicket);
                 h = Mix(h, (uint)r.PassesInForce);
+                h = Mix(h, (uint)r.SkiDaysRoom);
+                for (int b = 0; r.Budgets != null && b < r.Budgets.Length; b++)
+                    h = Mix(h, (uint)r.Budgets[b]);
             }
             return Mix(h, (uint)rows.Count);
         }
@@ -4864,7 +4875,7 @@ namespace SkiResortMod.Systems
                 // the ski-day fields the hub sent (signs only)
                 sb.Append("      ski days: ").Append(((HubSkiDayState)l.SkiDaysState).ToString()).Append(" (")
                   .Append(((SkiDayLimit)l.SkiDaysLimit).ToString()).Append(" limit, now ").Append(l.SkiDaysNow).Append(" of cap ")
-                  .Append(l.SkiDaysCap).Append("), arrived ").Append(l.SkiDaysThisMonth).Append(" this month / ")
+                  .Append(l.SkiDaysCap).Append(", room without parking ").Append(l.SkiDaysRoom).Append("), arrived ").Append(l.SkiDaysThisMonth).Append(" this month / ")
                   .Append(l.SkiDaysLastMonth).Append(" last").Append(l.SkiDaysLastMonth >= 0 && !l.LastMonthFull ? " (partial)" : "")
                   .Append(", sent ").Append(l.SkiDaysSent).Append(" (car ").Append(l.SkiDaysSentCar).Append(", no car ")
                   .Append(l.SkiDaysSentNoCar).Append("), powder ").Append(l.SkiDaysPowderPct).Append(" %\n");

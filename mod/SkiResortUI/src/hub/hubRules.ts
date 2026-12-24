@@ -85,7 +85,7 @@ export type ProblemVariant =
   | "stationsPair" | "stationsBaseOnly" | "stationsTopOnly" | "liftChairsStopped"
   | "runsUnserved" | "runsUnrateable" | "runsRating" | "freeLodges" | "runsFlat"
   | "signNoRoad" | "lodgeNoRoad"
-  | "skiDaysCannotReach" | "skiDaysNoGuestsNear" | "noParkingNearLodge" | "lodgeNotSlopeside"
+  | "skiDaysCannotReach" | "skiDaysOutOfTime" | "skiDaysNoGuestsNear" | "noParkingNearLodge" | "lodgeNotSlopeside"
   | "mixedLiftTypes" | "summitLodgeNotLiftServed" | "schoolNoGreenRun" | "schoolsNotLinked"
   | "depotNoHillLodge" | "depotNoRoad" | "liftBend" | "liftTrainLimit" | "liftLowSpan" | "hazardClosed" | "hazardDebris"
   | "liftNoRidersWay" | "liftNoRidersUnfed" | "liftLongLine" | "trailLooseEndTop" | "trailLooseEndBottom";
@@ -130,6 +130,7 @@ export function problemVariant(p: ProblemRow): ProblemVariant | null {
     case PROBLEM.HazardDebris: return "hazardDebris";
     case PROBLEM.LiftNoRiders: return p.detail === LIFT_FEED.OnlyFromUnfed ? "liftNoRidersUnfed" : "liftNoRidersWay";
     case PROBLEM.LiftLongLine: return "liftLongLine";
+    case PROBLEM.SkiDaysOutOfTime: return "skiDaysOutOfTime";
     case PROBLEM.TrailLooseEnd: return p.detail === 1 ? "trailLooseEndBottom" : "trailLooseEndTop";
     default: return null;
   }
@@ -191,7 +192,7 @@ export function problemClick(p: ProblemRow): ProblemClick {
     case PROBLEM.SignNoRoad: case PROBLEM.LodgeNoRoad:
     case PROBLEM.SkiDaysCannotReach: case PROBLEM.NoParkingNearLodge: case PROBLEM.LodgeNotSlopeside:
     case PROBLEM.SummitLodgeNotLiftServed: case PROBLEM.SchoolNoGreenRun: case PROBLEM.SchoolsNotLinked:
-    case PROBLEM.SkiDaysNoGuestsNear: case PROBLEM.DepotNoHillLodge: case PROBLEM.DepotNoRoad:
+    case PROBLEM.SkiDaysNoGuestsNear: case PROBLEM.SkiDaysOutOfTime: case PROBLEM.DepotNoHillLodge: case PROBLEM.DepotNoRoad:
       return "sign";
     case PROBLEM.LiftNoPower: case PROBLEM.LiftSectionMissing: case PROBLEM.LiftUnfinished:
     case PROBLEM.StationsOnly: case PROBLEM.LiftChairsStopped: case PROBLEM.MixedLiftTypes: case PROBLEM.LiftBend:
@@ -930,12 +931,13 @@ export function ticketsRow(live: ResortLive, price: number): TicketsRow {
  *  literal table. A change of the constants fails both and points at the hub texts. */
 export const PRICE_FULL_AT = 240;
 export const PRICE_SPAN = 200;
-export const PRICE_MAX = 400;
+export const PRICE_MAX = 500;
 /** The highest price with no effect on ski days at a worth of 1 (240 − 200 = 40). The default price is 100 (C#
  *  SkiMoneyRules.TicketPriceDefault), where the factor is 0.7. */
 export const PRICE_NO_EFFECT_MAX = PRICE_FULL_AT - PRICE_SPAN;
 
-/** What a day at the area is worth to a guest, 1..2 (C# SkiWorthRules.DayWorth): ResortLive.dayWorthPct as a factor. 1 while unknown. */
+/** What a day at the area is worth to a guest, 1..DAY_WORTH_MAX (C# SkiWorthRules.DayWorth): ResortLive.dayWorthPct as a factor. 1 while unknown. */
+export const DAY_WORTH_MAX = 3;   // at the highest attraction, SCORE_MAX
 export function dayWorth(live: { dayWorthPct: number } | null | undefined): number {
   return worthOf(live ? live.dayWorthPct / 100 : 1);
 }
@@ -980,7 +982,7 @@ function toleranceOf(tolerance: number | undefined): number {
   return typeof tolerance === "number" && Number.isFinite(tolerance) && tolerance > 0 ? tolerance : 0;
 }
 
-/** P = clamp01((240 Q + tolerance − min(price, 400)) / 200 Q): the factor on every ski-day chance (C#
+/** P = clamp01((240 Q + tolerance − min(price, 500)) / 200 Q): the factor on every ski-day chance (C#
  *  SkiDayRules.PriceFactor(price, tolerance, worth)), Q = `worth` (dayWorth, 1 when omitted). The tolerance is the counted lodges' price tolerance, ResortLive
  *  .priceTolerance: Luxury 40, Chalet 20, else 0. `tolerance` omitted = 0.
  *  -1 for an unknown price (negative or not finite). C# never sends one (ClampTicketPrice). C# would clamp a
@@ -1003,6 +1005,62 @@ export function priceFactorPct(price: number, tolerance = 0, worth = 1): number 
 /** The highest whole price with no effect on ski days: 40 Q + tolerance. */
 export function priceFullWith(tolerance: number, worth = 1): number {
   return Math.floor(PRICE_NO_EFFECT_MAX * worthOf(worth) + 1e-9) + toleranceOf(tolerance);
+}
+
+/** The guests' own budgets (C# SkiBudgetRules). A budget moves the price a guest accepts: its worth of a day is the area's x the budget, between
+ *  1 and the area's worth squared. `budgets` = ResortLive.budgets: 8 steps of residents, then 8 of tourists, any scale. Empty or missing = everybody at 1. */
+export const BUDGET_STEPS = 8, BUDGET_FIRST = 0.7, BUDGET_STEP = 0.1;
+/** A step counts for "nobody is turned away up to" from this part of its group on. */
+export const BUDGET_MIN_PART = 0.02;
+export type Budgets = readonly number[] | null | undefined;
+export function stepBudget(row: number): number {
+  return BUDGET_FIRST + BUDGET_STEP * (row % BUDGET_STEPS);
+}
+export function guestWorth(worth: number, budget: number): number {
+  const q = worthOf(worth);
+  return Number.isFinite(budget) && budget > 0 && budget !== 1 ? Math.max(1, Math.min(q * q, q * budget)) : q;
+}
+/** The average of `of(budget)` over the rows [from, to), `of(1)` without any guest there. */
+function overBudgets(budgets: Budgets, from: number, to: number, of: (budget: number) => number): number {
+  let sum = 0, all = 0;
+  for (let i = from; budgets && i < Math.min(to, budgets.length); i++) {
+    all += budgets[i];
+    sum += budgets[i] * of(stepBudget(i));
+  }
+  return all > 0 ? sum / all : of(1);
+}
+/** The smallest and the largest budget that a real part of the rows [from, to) has. [1, 1] without any guest there. */
+export function budgetRange(budgets: Budgets, tourists: boolean): readonly [number, number] {
+  const from = tourists ? BUDGET_STEPS : 0, rows = (budgets ?? []).slice(from, from + BUDGET_STEPS);
+  const all = rows.reduce((s, n) => s + n, 0);
+  const has = rows.map((n, i) => (all > 0 && n >= BUDGET_MIN_PART * all ? stepBudget(i) : -1)).filter((b) => b > 0);
+  return has.length ? [has[0], has[has.length - 1]] : [1, 1];
+}
+/** The average price factor of the area's guests (C# SkiBudgetRules.MeanPriceFactor), -1 for an unknown price. */
+export function guestPriceFactor(budgets: Budgets, price: number, tolerance = 0, worth = 1): number {
+  return overBudgets(budgets, 0, 2 * BUDGET_STEPS, (b) => priceFactor(price, tolerance, guestWorth(worth, b)));
+}
+/** The highest whole price that turns no guest away: the guests with the smallest budget decide it. */
+export function guestPriceFull(budgets: Budgets, tolerance: number, worth = 1): number {
+  const b = Math.min(budgetRange(budgets, false)[0], budgetRange(budgets, true)[0]);
+  return priceFullWith(tolerance, guestWorth(worth, b));
+}
+/** The same for tourist groups on an outing. */
+export function guestPartyPriceFull(budgets: Budgets, tolerance: number, worth = 1): number {
+  return partyPriceFullWith(tolerance, guestWorth(worth, budgetRange(budgets, true)[0]));
+}
+/** The ticket a household judges a season pass against (C# SkiBudgetRules.PassTicket). */
+export function guestPassTicket(passTicket: number, worth: number, budget: number): number {
+  const q = worthOf(worth), g = guestWorth(worth, budget);
+  return g === q ? passTicket : Math.floor(passTicket * (g / q) + 0.5);
+}
+/** The average pass demand of the area's residents (C# SkiBudgetRules.MeanPassDemand). */
+export function guestPassDemand(budgets: Budgets, passPrice: number, passTicket: number, valueLeft: number, worth = 1): number {
+  return overBudgets(budgets, 0, BUDGET_STEPS, (b) => planDemand(passPrice, guestPassTicket(passTicket, worth, b), valueLeft));
+}
+/** A factor 0..1 as a whole percent, half up. -1 for an unknown one. */
+export function factorPct(factor: number): number {
+  return factor >= 0 ? Math.round(Math.round(factor * 1e6) / 1e4) : -1;
 }
 
 /** The Options slider's step for the lift ticket price (C# SkiMoneyRules.TicketPriceStep). */
@@ -1089,8 +1147,17 @@ export function priceLineMode(row: ResortRow | null, live: ResortLive | null): "
   return lt && lt.open > 0 ? "tram" : live && live.openSeason ? "snow" : "off";
 }
 
-/** The price slider's stops, 0 to PRICE_MAX in PRICE_STEP (81 stops, as the Options slider). */
-export const PRICE_STOPS: readonly number[] = Array.from({ length: PRICE_MAX / PRICE_STEP + 1 }, (_, i) => i * PRICE_STEP);
+/** The price slider's stops: 0 to PRICE_COARSE_FROM in PRICE_STEP, then twice that step to PRICE_MAX. 81 stops, so one stop is about 4 rem wide
+ *  and the low prices stay easy to hit. A price between two stops (the Options slider has every step) keeps its place on the track (sliderPos). */
+export const PRICE_COARSE_FROM = 300;
+export const PRICE_STOPS: readonly number[] = stopsOf(0, PRICE_COARSE_FROM, PRICE_MAX, PRICE_STEP);
+
+/** min to coarseFrom in steps of `step`, then in steps twice as wide to max. */
+function stopsOf(min: number, coarseFrom: number, max: number, step: number): number[] {
+  const out: number[] = [];
+  for (let v = min; v <= max; v += v < coarseFrom ? step : 2 * step) out.push(v);
+  return out;
+}
 
 /** The step and the lowest value of an area's own lesson price (C# SkiMoneyRules.LessonPriceStep). */
 export const LESSON_PRICE_STEP = 5;
@@ -1122,13 +1189,14 @@ export function lessonFactorPct(price: number, normal: number): number {
   return f < 0 ? -1 : Math.round(f * 100);
 }
 
-/** The season pass price in money (C# SkiMoneyRules.PassPriceMin / Max / Step / Default), 100 stops. */
+/** The season pass price in money (C# SkiMoneyRules.PassPriceMin / Max / Step / Default). 100 stops, twice the step from
+ *  PASS_COARSE_FROM on (as PRICE_STOPS). */
 export const PASS_PRICE_MIN = 20;
-export const PASS_PRICE_MAX = 2000;
+export const PASS_PRICE_MAX = 3000;
 export const PASS_PRICE_STEP = 20;
 export const PASS_PRICE_DEFAULT = 400;
-export const PASS_PRICE_STOPS: readonly number[] =
-  Array.from({ length: (PASS_PRICE_MAX - PASS_PRICE_MIN) / PASS_PRICE_STEP + 1 }, (_, i) => PASS_PRICE_MIN + i * PASS_PRICE_STEP);
+export const PASS_COARSE_FROM = 1000;
+export const PASS_PRICE_STOPS: readonly number[] = stopsOf(PASS_PRICE_MIN, PASS_COARSE_FROM, PASS_PRICE_MAX, PASS_PRICE_STEP);
 
 /** The hub's one word for a demand factor (a whole percent: priceFactorPct, passFactorPct). The exact numbers
  *  live in the docs. Bands, lowest percent of each: unaffected 100, high 85, fair 60, low 40, very low below. ("unaffected", not "full":
@@ -1216,9 +1284,16 @@ export const SALE_STEP_MONTH = 3;
 export const SALE_STEP_PCT = 15;
 export type SalePhase = "before" | "opening" | "stepped" | "closed";
 
-/** The stepped pass price (C# SkiPassRules.SteppedPrice): clampPassPrice(p) × (100 + SALE_STEP_PCT) / 100, half up, then clampPassPrice. */
+/** A pass price after one rise (C# SkiMoneyRules.RaisePassPrice): half up, snapped to the step. A rise ends at PASS_RISE_TOP, an early price above it stays. */
+export const PASS_RISE_TOP = 2000;
+function raisePassPrice(passPrice: number, pct: number): number {
+  const from = clampPassPrice(passPrice);
+  return Math.min(clampPassPrice(Math.floor((from * (100 + pct) + 50) / 100)), Math.max(from, PASS_RISE_TOP));
+}
+
+/** The stepped pass price (C# SkiPassRules.SteppedPrice): one rise of SALE_STEP_PCT. */
 export function steppedPassPrice(passPrice: number): number {
-  return clampPassPrice(Math.floor((clampPassPrice(passPrice) * (100 + SALE_STEP_PCT) + 50) / 100));
+  return raisePassPrice(passPrice, SALE_STEP_PCT);
 }
 
 /** The season month 0..11 of a calendar month index 0..11 (CityStats.month) for a season starting in seasonFirstMonth 1..12
@@ -1252,7 +1327,7 @@ export function saleWindow(month: number, seasonFirstMonth: number, passPrice: n
   };
 }
 
-/** The rise of the stepped price over the early price in whole percent (the 20 step snap and the 2,000 cap make it differ from
+/** The rise of the stepped price over the early price in whole percent (the 20 step snap and the end of a rise at 2,000 make it differ from
  *  SALE_STEP_PCT at most stops: 100 -> 120 is +20, 2,000 does not rise). 0 when it does not rise. */
 export function stepRisePct(win: SaleWindow): number {
   return win.price > 0 && win.stepped > win.price ? Math.round(((win.stepped - win.price) * 100) / win.price) : 0;
@@ -1317,11 +1392,11 @@ export function risesBy(p: PassPlan, month: number): number {
   for (let m = 0; m <= month && m < PLAN_MONTHS; m++) if (p.riseMask & (1 << m)) n++;
   return n;
 }
-/** C# PriceAfter: each rise × (100 + rise) / 100, half up, snapped to the 20 step and capped (clampPassPrice). */
+/** C# PriceAfter: each rise × (100 + rise) / 100, half up, snapped to the 20 step, up to 2,000 (raisePassPrice). */
 export function priceAfter(p: PassPlan, rises: number): number {
   let price = clampPassPrice(p.early);
   const r = Math.min(RISE_MAX_PCT, Math.max(0, p.risePct));
-  for (let k = 0; k < rises; k++) price = clampPassPrice(Math.floor((price * (100 + r) + 50) / 100));
+  for (let k = 0; k < rises; k++) price = raisePassPrice(price, r);
   return price;
 }
 export function priceInMonth(p: PassPlan, month: number): number {
@@ -1676,18 +1751,18 @@ export function tripPlannerNote(city: CityStats | null | undefined): TripPlanner
 }
 
 
-/** Score bar (0-200): integer flex-grow of [fill, ghost, rest]. Unknown attraction -> [0, 0, 200]. */
+/** Score bar (0 to SCORE_MAX): integer flex-grow of [fill, ghost, rest]. Unknown attraction -> [0, 0, SCORE_MAX]. */
 export function scoreBarParts(attraction: number, full: number): [number, number, number] {
-  const clamp = (x: number): number => Math.min(200, Math.max(0, Math.round(x)));
-  if (!(attraction >= 0)) return [0, 0, 200];
+  const clamp = (x: number): number => Math.min(SCORE_MAX, Math.max(0, Math.round(x)));
+  if (!(attraction >= 0)) return [0, 0, SCORE_MAX];
   const a = clamp(attraction);
   const f = Math.max(a, full >= 0 ? clamp(full) : a);
-  return [a, f - a, 200 - f];
+  return [a, f - a, SCORE_MAX - f];
 }
 
-/** The score bar's ticks: the game's scale, a park about 10, a tourist attraction 50, a landmark 120 (out of 200). */
-export const SCORE_TICKS: readonly number[] = [10, 50, 120];
-export const SCORE_MAX = 200;
+/** The score bar's ticks: the game's scale, a park about 10, a tourist attraction 50, a landmark 120 (out of SCORE_MAX, C# SkiResortScore.MaxAttraction). */
+export const SCORE_TICKS: readonly number[] = [10, 50, 120, 240];
+export const SCORE_MAX = 300;
 
 export type ScoreTickItem = { kind: "space"; grow: number } | { kind: "tick"; at: number } | { kind: "value"; at: number };
 
@@ -1715,7 +1790,7 @@ export type ScoreLabelCell = { kind: "gap"; grow: number } | { kind: "label"; gr
 
 /** The label row as flex cells, each label's cell centered on its tick (a
  *  centered text then sits under the tick): half-width = the room to the nearer of the row's edge or the midpoint to the next tick.
- *  Park 10 [0, 20], Tourist attraction 50 [30, 70], Landmark 120 [85, 155] of 200. Gaps of 0 are left out. */
+ *  Park 10 [0, 20], Attraction 50 [30, 70], Landmark 120 [85, 155] of 300. Gaps of 0 are left out. */
 export function scoreLabelCells(ticks: readonly number[] = SCORE_TICKS, max: number = SCORE_MAX): ScoreLabelCell[] {
   const out: ScoreLabelCell[] = [];
   let prev = 0;

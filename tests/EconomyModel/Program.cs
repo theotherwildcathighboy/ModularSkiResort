@@ -78,6 +78,7 @@ namespace EconomyModel
                     Row("SUN", Rules, F(lat), F(m + 1), F(sun.Sunrise, "0.00"), F(sun.Sunset, "0.00"), F(Money.SetOutHours(sun) / Money.BaseHours, "0.00"));
                 }
 #if !RULES_113
+            Budgets.Run();
             // lights on every groomed trail: the lifts run to 22:00
             foreach (Resort r in Resort.All)
                 foreach (double lat in new[] { 47.0, 60.0 })

@@ -59,7 +59,7 @@ never recomputes.
 ```
 per member run v = band × size × type × served × open; counted ⇔ v > 0
 S = (Σ counted v, ascending + λ × 6 × complete-and-powered lifts) × variety × vertical
-A = N ≥ 1 ? clamp(round((lodgeBase(N) × μ + K × √S) × staffing factor), 0, 200) : 0
+A = N ≥ 1 ? clamp(round((lodgeBase(N) × μ + K × √S) × staffing factor), 0, 300) : 0
 staffing factor = the sign's efficiency, smoothed (AreaState.StaffingFactor); see the Tuning constants
 summer (no counted run): μ 0.5, λ 0.25
 ```

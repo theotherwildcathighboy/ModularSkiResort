@@ -53,13 +53,15 @@ namespace SkiResortMod.Systems
         public const double ConfidenceMin = 0.1;
         public const double PriorWeight = 4.0;
         public const double PriorWalk = 1.0, PriorCar = 1.0, PriorNoCar = 0.1;   // no car starts at 1 in 10
-        public const double TrackKeep = 0.975;                       // = 1 − 1/40
+        public const double TrackKeep = 0.975;                       // = 1 − 1/40, the hub's car row and its causes
+        // The confidence remembers about two days: the older days count as many guests as today, within these limits (EndTripDay).
+        public const double ConfidenceGuestsMin = 40.0, ConfidenceGuestsMax = 400.0;
         public const int CannotReachMinResolved = 20;
         public const double CannotReachBelow = 0.5, CannotReachClearAt = 0.6;    // plus hysteresis
         public const double ResidentCap = 0.20, TouristCap = 0.30;
         public const double TouristPowderShare = 0.25;
-        public const int PriceFullAt = 240, PriceSpan = 200, PriceMax = 400;     // P = (240 Q − price) / 200 Q, Q = the worth of a day (SkiWorthRules)
-        public const int MaxAttraction = 200;                        // = SkiResortScore.MaxAttraction
+        public const int PriceFullAt = 240, PriceSpan = 200, PriceMax = 500;     // P = (240 Q − price) / 200 Q, Q = the worth of a day (SkiWorthRules)
+        public const int MaxAttraction = 300;                        // = SkiResortScore.MaxAttraction
         public const float SnowPrecipMin = 0.1f;                     // SnowSystem.cs:487
         public const int SnowHourSamples = 24;
         // Powder follows the fresh snow of the last 24 game hours, not the count of snowy hours. Fresh is the sum of the precipitation
@@ -87,6 +89,15 @@ namespace SkiResortMod.Systems
         public const int DrawRoomStep = 300;           // guests of free room per x1 of draw
         public const int DrawMinRoom = 360;            // up to this much room (one lift and an A-frame) the draw stays 1
         public const double DrawChanceTop = 0.8;       // a chance raised by the draw ends here
+        // After a load half of the extra draw counts (DrawPart) until this many ski days have ended, or after this many days with guests (DrawStartOver).
+        public const double DrawStartPart = 0.5;
+        public const int DrawStartGuests = 20, DrawStartDays = 2;
+        // "Many guests run out of time on the way" (ManyTooLate): of at least this many ski days, less than this share arrived.
+        public const int LateMinGuests = 20;
+        public const double LateBelow = 0.6;
+        // The same row where hardly anybody can go: this many times as many decisions with a trip too long for the day as with one that
+        // fits (MostTooLong).
+        public const double TooLongTimes = 4.0;
         // The settings' numbers:
         public const int LocalsPctDefault = 25, LocalsPctMin = 0, LocalsPctMax = 50;
         public const int TouristsPctDefault = 50, TouristsPctMin = 0, TouristsPctMax = 100;
@@ -154,7 +165,9 @@ namespace SkiResortMod.Systems
 
         public struct ClassTrack                        // per area x class, in memory
         {
-            public double Arrived, Failed; public int Resolved; public double SpeedKmPerHour;
+            public double Arrived, Failed; public int Resolved; public double SpeedKmPerHour;   // Arrived, Failed: about the last 40 (TrackKeep)
+            /// <summary>The outcomes that Confidence reads: all of today, and the older days as EndTripDay left them. Memory only.</summary>
+            public double DaysArrived, DaysFailed; public int EndedToday, ArrivedToday;
             public bool CannotReachShown;
             /// <summary>The trip time the fit check reads (TripHours), worked out by FitTrip from every outcome: the hours that do not grow
             /// with the distance, and the speed of the rest.</summary>
@@ -527,6 +540,9 @@ namespace SkiResortMod.Systems
             return need <= vanillaDeadline - now && need <= closingFrame - now;
         }
 
+        /// <summary>The trip at the class's best speed, without a wait: what no traffic can beat.</summary>
+        public static double BestTripHours(double distanceM, TravelClass c) => TravelHours(distanceM, MaxSpeedOf(c));
+
         /// <summary>A worker's or student's deadline on a day off: bedtime alone. Vanilla's leisure deadline is the earlier of bedtime and
         /// the next work or school time with no off-day test (1.6.2 CitizenBehaviorSystem.cs:472-485). However, the game's own work and
         /// school checks skip an off day (WorkerSystem.cs:350, StudentSystem.cs:316: the same coin for both). The time left until
@@ -597,7 +613,7 @@ namespace SkiResortMod.Systems
         public static double PriceFactor(int ticketPrice, int tolerance) => PriceFactor(ticketPrice, tolerance, 1.0);
 
         /// <summary>P = clamp01((240 Q + max(0, tolerance) − clamp(price, 0, 400)) / 200 Q), Q = <paramref name="worth"/>, what a day here is
-        /// worth (SkiWorthRules.DayWorth: 1 to 2). The curve keeps its shape in units of Q: every price stretches with the attraction. The
+        /// worth (SkiWorthRules.DayWorth: 1 to 3). The curve keeps its shape in units of Q: every price stretches with the attraction. The
         /// area's best lodge's PriceTolerance (A-frame / hut 0, mid 20, luxury 40) moves it right by that much. At Q 1 and tolerance 40: 1 up
         /// to ₵80, 0.4 at ₵200, 0 from ₵280. Exact in double at Q 1 (whole numbers before the one division).</summary>
         public static double PriceFactor(int ticketPrice, int tolerance, double worth) => PriceCurve(PriceFullAt, ticketPrice, tolerance, worth);
@@ -773,13 +789,13 @@ namespace SkiResortMod.Systems
         public static double Chance(GuestKind who, int attraction, double distanceKm, double openShare, double powder,
                                     int ticketPrice, int priceTolerance, double schoolFactor, double confidence, in Knobs knobs,
                                     bool passHolder)
-            => ChanceAt(who, attraction, distanceKm, openShare, powder, ticketPrice, priceTolerance, schoolFactor, confidence, knobs, passHolder, 1.0);
+            => ChanceAt(who, attraction, distanceKm, openShare, powder, ticketPrice, priceTolerance, schoolFactor, confidence, knobs, passHolder, 1.0, 1.0);
 
-        /// <summary>The chance at a worth of a day Q: P is PriceFactor at Q, and the residents' cap is ResidentCap x Q, so an attraction above
+        /// <summary>The chance at a worth of a day Q: P is PriceFactor at the guest's own worth (<paramref name="guestWorth"/>, SkiBudgetRules.GuestWorth), and the residents' cap is ResidentCap x Q, so an attraction above
         /// 80 still brings more people from close by. The tourists' cap stays (they weigh the area against the whole city already).</summary>
         private static double ChanceAt(GuestKind who, int attraction, double distanceKm, double openShare, double powder,
                                        int ticketPrice, int priceTolerance, double schoolFactor, double confidence, in Knobs knobs,
-                                       bool passHolder, double worth)
+                                       bool passHolder, double worth, double guestWorth)
         {
             Knobs k = ClampKnobs(knobs);
             double d = DistanceFactor(distanceKm, k.ReachKm);
@@ -787,7 +803,7 @@ namespace SkiResortMod.Systems
             double b = who == GuestKind.Tourist
                 ? math.min(TouristCap, k.TouristsPct / 100.0 * a / 200.0 * d)
                 : math.min(ResidentCap * SkiWorthRules.Clean(worth), k.LocalsPct / 100.0 * a / 100.0 * d);
-            double p = b * SnowFactor(who, openShare, powder, k.PowderPct) * (passHolder ? 1.0 : PriceFactor(ticketPrice, priceTolerance, worth)) * Unit01(confidence);
+            double p = b * SnowFactor(who, openShare, powder, k.PowderPct) * (passHolder ? 1.0 : PriceFactor(ticketPrice, priceTolerance, guestWorth)) * Unit01(confidence);
             if (who == GuestKind.Resident && schoolFactor > 0.0 && schoolFactor != 1.0 && math.isfinite(schoolFactor))
                 p *= schoolFactor;   // last: with 1.0 (no school) p is today's bit for bit
             return Unit01(p);
@@ -801,8 +817,15 @@ namespace SkiResortMod.Systems
         public static double Chance(GuestKind who, int attraction, double distanceKm, double openShare, double powder,
                                     int ticketPrice, int priceTolerance, double schoolFactor, double confidence, in Knobs knobs,
                                     bool passHolder, double groomFactor, double worth)
+            => Chance(who, attraction, distanceKm, openShare, powder, ticketPrice, priceTolerance, schoolFactor, confidence, knobs, passHolder, groomFactor, worth, worth);
+
+        /// <summary>The same for a guest with a budget of its own: the price is judged at <paramref name="guestWorth"/> (SkiBudgetRules.GuestWorth). The
+        /// cap keeps the area's worth: a budget does not move people closer.</summary>
+        public static double Chance(GuestKind who, int attraction, double distanceKm, double openShare, double powder,
+                                    int ticketPrice, int priceTolerance, double schoolFactor, double confidence, in Knobs knobs,
+                                    bool passHolder, double groomFactor, double worth, double guestWorth)
         {
-            double p = ChanceAt(who, attraction, distanceKm, openShare, powder, ticketPrice, priceTolerance, schoolFactor, confidence, knobs, passHolder, worth);
+            double p = ChanceAt(who, attraction, distanceKm, openShare, powder, ticketPrice, priceTolerance, schoolFactor, confidence, knobs, passHolder, worth, guestWorth);
             return groomFactor >= 0.0 && groomFactor < 1.0 ? p * groomFactor : p;
         }
 
@@ -825,6 +848,29 @@ namespace SkiResortMod.Systems
                 return 1.0;
             return math.max(1.0, math.min(DrawLetThroughMax / (double)letThroughPct, freeRoom / (double)DrawRoomStep));
         }
+
+        /// <summary>The ski days of a learning day that ended: did many run out of time on the way? At least LateMinGuests of them, fewer than
+        /// LateBelow arrived, and at least half of the failures were still on the way when the time ran out (ReachCause.OutOfTime).</summary>
+        public static bool ManyTooLate(int arrived, int failed, int outOfTime)
+        {
+            long a = math.max(0, arrived), f = math.max(0, failed);
+            return a + f >= LateMinGuests && a < LateBelow * (a + f) && 2L * outOfTime >= f;
+        }
+
+        /// <summary>The decisions of a learning day: was the learned trip too long for nearly all of them? Only trips count that the best speed
+        /// (BestTripHours) would make, so an evening or a guest who soon has to work says nothing. At least LateMinGuests decisions.</summary>
+        public static bool MostTooLong(int tooLong, int fit)
+        {
+            long bad = math.max(0, tooLong), good = math.max(0, fit);
+            return bad + good >= LateMinGuests && bad >= TooLongTimes * good;
+        }
+
+        /// <summary>The careful start after a load is over: enough trips have ended to teach the trip time, or a small hill has waited long enough.
+        /// <paramref name="guestDays"/> = days on which a ski day ended.</summary>
+        public static bool DrawStartOver(int endedSinceLoad, int guestDays) => endedSinceLoad >= DrawStartGuests || guestDays >= DrawStartDays;
+
+        /// <summary>The draw with a part of what goes beyond 1: never below 1, so nobody comes less often than without the draw.</summary>
+        public static double DrawPart(double draw, double part) => draw > 1.0 && part < 1.0 ? 1.0 + (draw - 1.0) * Unit01(part) : draw;
 
         /// <summary>A resident's chance with the draw, the last factor of all: chance x draw, no higher than DrawChanceTop and never below the
         /// chance without it. A draw of 1 or less returns <paramref name="chance"/> unchanged (the same double).</summary>
@@ -923,21 +969,31 @@ namespace SkiResortMod.Systems
         public static ClassTrack NewTrack(TravelClass c) => new ClassTrack { SpeedKmPerHour = StartSpeedOf(c), RideKmPerHour = StartSpeedOf(c) };
 
         /// <summary>clamp((A + 4 × prior) / (A + F + 4), 0.1, 1), A and F floored at 0 (NaN gives 0). A NaN ratio reads the floor. Start:
-        /// Walk / Car 1, NoCarFar 0.1.</summary>
-        public static double Confidence(TravelClass c, in ClassTrack t)
+        /// Walk / Car 1, NoCarFar 0.1. It reads today and the older days (EndTripDay). The order within a day does not count: all trips that
+        /// run out of time end together, at closing.</summary>
+        public static double Confidence(TravelClass c, in ClassTrack t) => ConfidenceOf(c, t.DaysArrived, t.DaysFailed);
+
+        /// <summary>The same for about the last 40 outcomes: the hub's car row (UpdateCannotReach).</summary>
+        public static double RecentConfidence(TravelClass c, in ClassTrack t) => ConfidenceOf(c, t.Arrived, t.Failed);
+
+        private static double ConfidenceOf(TravelClass c, double arrived, double failed)
         {
-            double a = t.Arrived > 0.0 ? t.Arrived : 0.0;
-            double f = t.Failed > 0.0 ? t.Failed : 0.0;
+            double a = arrived > 0.0 ? arrived : 0.0;
+            double f = failed > 0.0 ? failed : 0.0;
             double conf = (a + PriorWeight * PriorOf(c)) / (a + f + PriorWeight);
             return conf > 1.0 ? 1.0 : (conf >= ConfidenceMin ? conf : ConfidenceMin);
         }
 
-        /// <summary>Both counts decay by 0.975 (a window of about 40 outcomes). The outcome adds 1 to its side. Resolved counts outcomes
-        /// (saturating). A failure is a claim whose Leisure lost the lodge without arriving, or whose deadline passed.</summary>
+        /// <summary>The outcome adds 1 to its side. The recent counts decay by 0.975 (about 40 outcomes), the days' counts only at the end of a day
+        /// (EndTripDay). Resolved counts outcomes (saturating). A failure is a claim whose Leisure lost the lodge without arriving, or whose deadline passed.</summary>
         public static void RecordOutcome(ref ClassTrack t, bool arrived)
         {
             t.Arrived = t.Arrived * TrackKeep + (arrived ? 1.0 : 0.0);
             t.Failed = t.Failed * TrackKeep + (arrived ? 0.0 : 1.0);
+            t.DaysArrived += arrived ? 1.0 : 0.0;
+            t.DaysFailed += arrived ? 0.0 : 1.0;
+            t.EndedToday++;
+            t.ArrivedToday += arrived ? 1 : 0;
             t.CauseNoRoute *= TrackKeep;
             t.CauseStuck *= TrackKeep;
             t.CauseNeverLeft *= TrackKeep;
@@ -1087,10 +1143,12 @@ namespace SkiResortMod.Systems
             t.RideKmPerHour = 1.0 / perKm;
         }
 
-        /// <summary>The end of a game day: today's trips join the older days'. A day that refused guests of this class for time
+        /// <summary>The end of a learning day (LearnDayKey): today's trips join the older days'. A day that refused guests of this class for time
         /// (<paramref name="refusedForTime"/>) and taught by few guests loses trust in the older days, most of all when nobody was on the road:
         /// the trip time goes back toward the start values and the nearest try again. What their trips show then counts at once. A day that
-        /// refused nobody (closed, summer) keeps everything. Returns whether the day refused guests and nobody taught (for the log).</summary>
+        /// refused nobody (closed, summer) keeps everything. The outcomes of the older days (Confidence) are scaled down to as many
+        /// guests as ended today, at least 40, before today joins them, so a small day after a large one counts as much. Both together go on as 400 at most,
+        /// and as 40 on a small hill. Returns whether the day refused guests and nobody taught (for the log).</summary>
         public static bool EndTripDay(ref ClassTrack t, TravelClass c, bool refusedForTime, in TripKnobs k)
         {
             double taught = t.TripsToday.Guests;
@@ -1102,8 +1160,23 @@ namespace SkiResortMod.Systems
             t.TripsBefore = Sum(default, all, keep);
             t.TripsToday = default;
             FitTrip(ref t, c, default, k);
+            if (t.EndedToday > 0)
+            {
+                double failedToday = t.EndedToday - t.ArrivedToday;
+                double oldArrived = math.max(0.0, t.DaysArrived - t.ArrivedToday), oldFailed = math.max(0.0, t.DaysFailed - failedToday);
+                double older = ScaleTo(oldArrived + oldFailed, math.clamp(t.EndedToday, ConfidenceGuestsMin, ConfidenceGuestsMax));
+                t.DaysArrived = oldArrived * older + t.ArrivedToday;
+                t.DaysFailed = oldFailed * older + failedToday;
+                double both = ScaleTo(t.DaysArrived + t.DaysFailed, math.clamp(2.0 * t.EndedToday, ConfidenceGuestsMin, ConfidenceGuestsMax));
+                t.DaysArrived *= both;
+                t.DaysFailed *= both;
+            }
+            t.EndedToday = t.ArrivedToday = 0;
             return few && taught == 0.0;
         }
+
+        /// <summary>The factor that brings a count down to <paramref name="most"/>, 1 when it is not above.</summary>
+        private static double ScaleTo(double count, double most) => count > most ? most / count : 1.0;
 
         /// <summary>A trip that can teach: a finite distance of 0 or more, and an end after its claim (frames compared as uint).</summary>
         private static bool TryTrip(double distanceM, uint claimFrame, uint endFrame, out double hours)
@@ -1158,7 +1231,7 @@ namespace SkiResortMod.Systems
                 car.CannotReachShown = false;
                 return false;
             }
-            double conf = Confidence(TravelClass.Car, car);
+            double conf = RecentConfidence(TravelClass.Car, car);
             if (conf < CannotReachBelow)
                 car.CannotReachShown = true;
             else if (conf >= CannotReachClearAt)
@@ -1479,6 +1552,10 @@ namespace SkiResortMod.Systems
             int d = math.isfinite(normalizedDate) ? (int)math.floor(normalizedDate * days) : 0;
             return year * days + math.clamp(d, 0, days - 1);
         }
+
+        /// <summary>The day the lessons belong to: from ClaimStartHour to ClaimStartHour. Guests of a night hill are out until 22:00 and watched for six
+        /// more hours, so their last lesson comes at 04:00. A day that ended at midnight would count them as nobody.</summary>
+        public static int LearnDayKey(int dayKey, double hour) => hour < ClaimStartHour ? dayKey - 1 : dayKey;
 
         /// <summary>A once-a-day measurement or WARN re-arms at the first tick at or after 12:00 of a day other than the one it was done on
         /// (SkiDaySystem.MaybeRearmCost). NaN time gives false. Also used by SkiResortAttractivenessSystem and

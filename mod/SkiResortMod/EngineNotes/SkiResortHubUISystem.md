@@ -471,7 +471,7 @@ Appended fields and bindings by contract:
   residents and tourists alike. Only a season pass holder skips it. The reach of the Welcome Sign is a straight line from the sign. The
   merge reach (`SlopesideMaxM`) is measured from the runs and lifts, not the sign.
 - 54 (r2/hub-views, T240, 1.0.2): the new trigger `setTicketPrice` (int). The Money view has a price stepper (– / +) on its price line.
-  C# snaps the price to the Options slider (0 to 200, step 5, `SkiMoneyRules.SnapTicketPrice`). It writes `LiftTicketPrice` and calls
+  C# snaps the price to the Options slider (0 to `TicketPriceMax` 500, step 5, `SkiMoneyRules.SnapTicketPrice`). It writes `LiftTicketPrice` and calls
   `ApplyAndSave`, so the Options page and the options file show the same value. One price applies to every ski area. The stats read the
   setting at each pass, so `city.ticketPrice` follows. The UI shows the asked price at once. It falls back to the binding after 3 s if C#
   does not answer. A "Full demand up to" row under it shows `priceFullWith(priceTolerance)`. No field changed.
@@ -507,7 +507,7 @@ Appended fields and bindings by contract:
   failure cause, `REACH_CAUSE` (C# `SkiDayRules.ReachCause`). Values: 1 no route, 2 stuck on the way, 3 never left home, 4 out of time,
   0 no clear cause.
   The tip names that cause (StatusBlock `reachTip`). No field was added. The meaning of `detail` on row 20 is new. See EngineNotes/SkiDayRules.md, "Reach causes".
-- 56 (1.0.2, r3/sliders, DECISIONS 677): `CityStats` appends `passPrice`, the Options `SeasonPassPrice` in money (20..2,000, step
+- 56 (1.0.2, r3/sliders, DECISIONS 677): `CityStats` appends `passPrice`, the Options `SeasonPassPrice` in money (20..3,000, step
   20). The contract adds the `setPassPrice(int)` trigger for the Money view's season pass slider. C# `ApplyPassPrice` clamps it with
   `ClampPassPrice` and saves the options file. The ticket price and the pass slider commit on release only.
 - 57 (1.0.3, R3-B, r4/dest-pass): `CityStats` appends `seasonFirstMonth`, the ski season's first calendar month 1..12
@@ -581,8 +581,14 @@ Appended fields and bindings by contract:
   The census lot groups of 10 or more spaces are places too. So are the vanilla hotels, clinics, restrooms and stops of the places scan.
   The map signature now holds the grading scheme and the unit setting. A switch with the map open rebuilds the map. Every path
   writes every field.
+- 129 (out of time): problem code 38 `SkiDaysOutOfTime`. Many guests of the last day ran out of time on the way, by any way to travel (`SkiDayRules.ManyTooLate`).
+  Its `subject` is the sign. It stands for row 20 when that row has the cause 4 (out of time). No field was added.
+- 128 (budgets): `ResortLive` ends with `budgets`, 16 parts of 1,000 (`SkiBudgetRules.Shares`). The first 8 are residents by budget (0.7 to 1.4), the last 8 are tourists.
+  The demand words, the full prices and the track colors are the average over them. An empty array means not known, and the hub shows the plain curves.
+- 127 (room without parking): `ResortLive` has `skiDaysRoom` after `passTicket`. It is the capacity at once without the parking term
+  (`SkiDayAreaView.Room`), -1 unknown. The state (Full or Room) reads it, because full lots hold back only guests who drive.
 - 126 (worth of a day, pass limit): `ResortLive` has `dayWorthPct`, `passLimit`, `passesInForce`, `passLimitBy` and `passTicket` after `openSeason`. `dayWorthPct` is
-  `AreaPrice.Worth` x 100 (100 to 200), -1 before the first score of the area. The hub's words and slider colors read it, so they follow
+  `AreaPrice.Worth` x 100 (100 to 300), -1 before the first score of the area. The hub's words and slider colors read it, so they follow
   the area's own curve. `passLimit` is the most season passes the area sells this season, -1 = no limit known. `passesInForce` is
   how many households hold one of its passes this season, -1 before the first sale run. `passLimitBy` says what sets the limit
   (`SkiDayLimit`: 1 trails, 2 lodges, 4 lifts, 0 unknown). `passTicket` is `AreaPrice.PassTicket`, -1 unknown. Every path writes all five.

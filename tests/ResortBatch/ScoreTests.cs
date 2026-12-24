@@ -230,7 +230,7 @@ namespace ResortBatch
                   w, "SummerLiftShare / LiftValue == SkiCatalog.Lifts[0] SummerShare / ScoreValue");
             Check(Score.SummerLodgeShare == 0.5, w, "SummerLodgeShare");
             Check(Score.SummerLiftShare == 0.25, w, "SummerLiftShare");
-            Check(Score.MaxAttraction == 200, w, "MaxAttraction");
+            Check(Score.MaxAttraction == 300, w, "MaxAttraction");
             Check(Score.MinK == 1 && Score.MaxK == 10, w, "MinK / MaxK");
             Check(Score.BandFlat == 0 && Score.BandGreen == 1 && Score.BandBlue == 2 && Score.BandBlack == 3 &&
                   Score.BandDoubleBlack == 4, w, "SlopeBand copies");
@@ -655,10 +655,10 @@ namespace ResortBatch
             Row("K1", Area(2, 1.0, 1), Medium(), Lifts(3), parts, 24, false, 133.913400012, 3, true,
                 500, 1.833333, 320.284085025, 41.896482476, 42, 42);
             Score.Result k10 = Row("K10", Area(2, 1.0, 10), Medium(), Lifts(3), parts, 24, false, 133.913400012, 3, true,
-                                   500, 1.833333, 320.284085025, 202.964824763, 200, 200);
-            Flags("K10", k10, Score.ScoreFlags.Clamped);
+                                   500, 1.833333, 320.284085025, 202.964824763, 203, 203);
+            Flags("K10", k10, Score.ScoreFlags.None);
             Score.Result k10l = Row("K10L", Area(3, 1.0, 10), Large(), Lifts(6), parts, 28, false, 436.411455391, 6, true,
-                                    800, 2.0, 1086.546347399, 357.628024810, 200, 200);
+                                    800, 2.0, 1086.546347399, 357.628024810, 300, 300);
             Flags("K10L", k10l, Score.ScoreFlags.Clamped);
 
             // G0: W2 (summer snow) with snow gating off.

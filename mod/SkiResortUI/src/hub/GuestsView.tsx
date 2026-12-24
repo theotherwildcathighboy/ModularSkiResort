@@ -222,8 +222,9 @@ function SignGuests({ sign, l, city, parking, seats, samples, t }: {
       !!l && l.skiDaysSent >= 0 && <LocText key="split" entry={HUB_FMT.skiDaysTipSplit} args={{
         WALK: numArg(skiDayWalk(l), Unit.Integer), CAR: numArg(l.skiDaysSentCar, Unit.Integer), FAR: numArg(l.skiDaysSentNoCar, Unit.Integer),
       }} />,
-      !!l && l.skiDaysCap >= 0 && l.skiDaysNow >= 0 && <LocText key="now" entry={HUB_FMT.skiDaysTipNow} args={{
-        NOW: numArg(l.skiDaysNow, Unit.Integer), CAP: numArg(l.skiDaysCap, Unit.Integer),
+      // the room for every guest: full lots hold back only those who drive (the state line says how many more can)
+      !!l && l.skiDaysRoom >= 0 && l.skiDaysNow >= 0 && <LocText key="now" entry={HUB_FMT.skiDaysTipNow} args={{
+        NOW: numArg(l.skiDaysNow, Unit.Integer), CAP: numArg(l.skiDaysRoom, Unit.Integer),
       }} />,
       lastNote,
     ]} />

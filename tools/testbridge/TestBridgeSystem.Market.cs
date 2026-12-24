@@ -37,7 +37,7 @@ namespace SkiTestBridge
             "TouristGroupsLastMonth", "PaidLastMonth", "TicketsLastMonth", "TicketIncomeMonth", "PriceTurnedThisMonth", "PriceTurnedLastMonth",
             "SkiDaysState", "SkiDaysSent", "SkiDaysThisMonth", "SkiDaysLastMonth", "IncomeMonth", "CostsMonth", "NetMonth", "LodgeIncomeMonth",
             "LessonIncomeMonth", "PassIncomeMonth", "PassIncomeSeason", "PassesSoldSeason", "PassesSoldMonth", "PassHoldersThisMonth", "PassHoldersLastMonth",
-            "PassNow", "PassDemandPct", "PassEarly", "PassLimit", "PassesInForce",
+            "PassNow", "PassDemandPct", "PassEarly", "PassLimit", "PassesInForce", "Budgets",
         };
 
         private bool m_MarketOn;
@@ -123,6 +123,7 @@ namespace SkiTestBridge
             o["areas"] = areas;
             if (signs.Count == 0)
                 o["note"] = "the ski days know no area yet: let the simulation run for a game hour";
+            ((JObject)o["city"])["traffic"] = MarketTraffic(targets);
             o["touristParties"] = MarketTourists();
             o["attractions"] = MarketAttractions(targets);
             o["outingsNow"] = MarketOutingsNow();
@@ -223,7 +224,7 @@ namespace SkiTestBridge
             return MarketToken(people.Invoke(people.IsStatic ? null : days, new object[] { start, start + count, true }));
         }
 
-        /// <summary>The share of guests who accept each ticket price at this area: ski days and tourist groups, percent.</summary>
+        /// <summary>The share of guests with an average budget who accept each ticket price at this area: ski days and tourist groups, percent.</summary>
         private static JObject MarketAccept(int tolerance, double worth)
         {
             Type rules = FindTypeByName("SkiResortMod.Systems.SkiDayRules");

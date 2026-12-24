@@ -36,7 +36,7 @@ import styles from "./hub.module.scss";
 
 const DASH = "–";
 /** The score bar's tick words in SCORE_TICKS order */
-const SCORE_TICK_TEXT = [HUB_LOC.scoreTickPark, HUB_LOC.scoreTickAttraction, HUB_LOC.scoreTickLandmark] as const;
+const SCORE_TICK_TEXT = [HUB_LOC.scoreTickPark, HUB_LOC.scoreTickAttraction, HUB_LOC.scoreTickLandmark, HUB_LOC.scoreTickTopResort] as const;
 
 
 const BAND_SEGMENT = ["segFlat", "segGreen", "segBlue", "segBlack", "segDoubleBlack"] as const;
@@ -297,7 +297,7 @@ function Receipt({ row, l, city, problems, build, areaRuns, waiting, t }: {
   return (
     <>
       {/* The score itself is the result row below and the tile above. The bar's ticks (park 10,
-          attraction 50, landmark 120) give the scale. The cap is in its tooltip: never "44 of 200", it read as 22 %. */}
+          attraction 50, landmark 120) give the scale. The cap is in its tooltip: never "44 of 300", it read as 15 %. */}
       <FlexBar
         className={styles.scoreBar}
         tip={barTip}

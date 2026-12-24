@@ -64,7 +64,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The area's share P this recompute writes into a merged building (its provider becomes round(sqrt(V^2 + P^2))).
-        /// False when the building is not merged or gets no write (not counted).</summary>
+        /// 0 for one that is not counted. False when the building is not merged or gets no write yet.</summary>
         internal bool TryGetMergedShare(Entity building, out int share)
         {
             share = 0;
@@ -225,6 +225,12 @@ namespace SkiResortMod.Systems
                     }
                 }
             }
+            // A merged building that is not counted carries no share: 0 at once, not at its next vanilla write. A ruin gets no vanilla write at all.
+            foreach (Entity building in m_MergedTier.Keys)
+            {
+                if (m_MergedViewsNext.TryGetValue(building, out MergedView seen) && seen.State != MergeRules.State.Counted)
+                    next.WriteValues[building] = 0;
+            }
             if (!SameMergedViews(m_MergedViews, m_MergedViewsNext))
                 m_MergedRevision++;
             Dictionary<Entity, MergedView> swap = m_MergedViews;
@@ -373,7 +379,7 @@ namespace SkiResortMod.Systems
                 uint slice = SimulationUtils.GetUpdateFrameWithInterval(m_Simulation.frameIndex, 16, 16);
                 ownSlice = MergeRules.IsOwnSlice(slice, EntityManager.GetSharedComponent<UpdateFrame>(building).m_Index);
             }
-            write = new ProviderWrite { Target = building, Value = share, Merged = true, OwnSlice = ownSlice };
+            write = new ProviderWrite { Target = building, Value = share, Merged = true, OwnSlice = ownSlice, Ruin = EntityManager.HasComponent<Destroyed>(building) };
             return true;
         }
     }

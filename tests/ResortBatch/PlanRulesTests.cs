@@ -111,7 +111,10 @@ namespace ResortBatch
             check(SkiPassPlanRules.PhaseAt(one, 8.9) == Phase.Before && SkiPassPlanRules.PhaseAt(one, 9.2) == Phase.Opening &&
                   SkiPassPlanRules.PhaseAt(one, 10.0) == Phase.Closed && Math.Abs(SkiPassPlanRules.WindowPosition(one, 9.25) - 0.25) < 1e-12,
                   "T284.3 a 1-month run (April)", "");
-            check(SkiPassPlanRules.PriceAfter(new Plan(2000, 50, 0x1E, 0), 3) == 2000, "T284.3 rises cap at 2,000", "");
+            check(SkiPassPlanRules.PriceAfter(new Plan(3000, 50, 0x1E, 0), 3) == 3000, "T284.3 an early price above 2,000 does not rise", "");
+            check(SkiPassPlanRules.PriceAfter(new Plan(1900, 15, 0x1E, 0), 1) == 2000 && SkiPassPlanRules.PriceAfter(new Plan(1900, 15, 0x1E, 0), 2) == 2000 &&
+                  SkiPassPlanRules.PriceAfter(new Plan(800, 50, 0x1E, 0), 2) == 1800 && SkiPassPlanRules.PriceAfter(new Plan(800, 50, 0x1E, 0), 3) == 2000,
+                  "T320.1 a plan from before the 3,000 slider keeps its prices", "");
             check(SkiPassPlanRules.PriceAfter(new Plan(400, 15, 0x1E, 0), 1) == SkiPassRules.SteppedPrice(400), "T284.3 one +15 % rise == SteppedPrice", "");
         }
 

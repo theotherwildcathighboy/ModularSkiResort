@@ -44,27 +44,28 @@ Up to a ticket of **40** plus the tolerance, everyone comes. Above that, each ti
 ## What a Better Resort Can Charge
 
 A day at a large resort is worth more to a guest than a day at a small hill. From an [attraction](/reference/attraction/) of **100** up,
-guests accept higher prices, the highest at **200**. The lift ticket goes up to **400**.
+guests accept higher prices, the highest at **300**. The lift ticket goes up to **500**.
 
 <DemandChart name="resort-worth" caption="Ski-day guests who still come, by lift ticket price, for three attractions. The dotted line marks the default ticket." />
 
 {/* DEMAND:begin resort-worth */}
-**Equation:** the worth of a day is the attraction / 100, held between 1 and 2. The share of ski-day guests who still come is (240 × worth + tolerance - ticket price) / (200 × worth), held between 0 and 1.
+**Equation:** the worth of a day is the attraction / 100, held between 1 and 3. The share of ski-day guests who still come is (240 × worth + tolerance - ticket price) / (200 × worth), held between 0 and 1.
 
 The table is for a ski area with a **Swanky Summit or Grand Lodge**.
 
-| Ticket price | Attraction 100 or less | Attraction 125 | Attraction 150 | Attraction 175 | Attraction 200 |
+| Ticket price | Attraction 100 or less | Attraction 150 | Attraction 200 | Attraction 250 | Attraction 300 |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| 100 | 90 % | 96 % | 100 % | 100 % | 100 % |
-| 150 | 65 % | 76 % | 83 % | 89 % | 93 % |
-| 200 | 40 % | 56 % | 67 % | 74 % | 80 % |
-| 250 | 15 % | 36 % | 50 % | 60 % | 68 % |
-| 300 | 0 % | 16 % | 33 % | 46 % | 55 % |
-| 350 | 0 % | 0 % | 17 % | 31 % | 43 % |
-| 400 | 0 % | 0 % | 0 % | 17 % | 30 % |
-| **Best price for ticket income** | **140** | **170** | **200** | **230** | **260** |
+| 100 | 90 % | 100 % | 100 % | 100 % | 100 % |
+| 150 | 65 % | 83 % | 93 % | 98 % | 100 % |
+| 200 | 40 % | 67 % | 80 % | 88 % | 93 % |
+| 250 | 15 % | 50 % | 68 % | 78 % | 85 % |
+| 300 | 0 % | 33 % | 55 % | 68 % | 77 % |
+| 350 | 0 % | 17 % | 43 % | 58 % | 68 % |
+| 400 | 0 % | 0 % | 30 % | 48 % | 60 % |
+| 500 | 0 % | 0 % | 5 % | 28 % | 43 % |
+| **Best price for ticket income** | **140** | **200** | **260** | **320** | **380** |
 
-Of the residents close by, at most **20 %** ski on a normal day at an attraction of 100, **30 %** at 150 and **40 %** at 200.
+Of the residents close by, at most **20 %** ski on a normal day at an attraction of 100, **40 %** at 200 and **60 %** at 300.
 {/* DEMAND:end resort-worth */}
 
 - **Which attraction:** the one the ski area has with every trail, lift and lodge open, powered and fully staffed. A thaw, a closed trail or a power cut does not change the price guests accept. It still brings fewer guests that day.
@@ -72,6 +73,28 @@ Of the residents close by, at most **20 %** ski on a normal day at an attraction
 - **Lessons and lodge spend:** follow the ticket, but only up to **200** × the worth of a day.
 - **Season passes and destination passes:** follow the ticket, but only up to the best price for ticket income in the table. A ticket above that sells no extra passes.
 - To charge more, build trails, lifts and lodges until the attraction is above 100.
+
+## What a Guest Can Afford
+
+Guests with more money accept higher prices. For residents, the income after rent and the size of the household decide. For tourists, the money per person decides.
+The other tables on this page are for a guest with an average budget.
+
+{/* DEMAND:begin guest-budget */}
+**Equation:** a guest's worth of a day is the worth of the ski area × the budget. The limits are 1 and the worth of the ski area squared. The budget is **0.7** to **1.4**. An average guest has about **1**.
+
+The table is for residents at an attraction of **200** with a **Swanky Summit or Grand Lodge**.
+
+| Ticket price | Poor household | Middle household | Rich household |
+| --- | ---: | ---: | ---: |
+| 100 | 99 % | 100 % | 100 % |
+| 200 | 63 % | 80 % | 91 % |
+| 300 | 27 % | 55 % | 74 % |
+{/* DEMAND:end guest-budget */}
+
+- **Small hills:** at an attraction of 100 or less, the budget does not count. Above that it counts more and more, in full from about 140.
+- **Season pass:** the budget counts when a household buys the pass. A holder does not look at prices again.
+- **Destination pass and ski lessons:** the budget does not count.
+- **Finances view:** the words under the price and the slider colors show the average of your latest guests.
 
 ## The Trip to the Ski Area
 
@@ -93,11 +116,13 @@ A ski area with a lot of room makes up for that. Residents choose a ski day ther
 - **The larger the city,** the more often its residents come.
 - **The more room,** the more often they come. Room is what trails, lifts and lodges can take on one full day, minus the tourists of a day. It takes room for 1,200 guests to draw four times as many.
 - **A small hill** with room for 360 guests or fewer draws no more than before. So does any ski area in a town.
+- **After you load a city,** half of the extra guests come at first. All of them come once the mod knows how long the way takes. That is after a day or two with guests.
+- **When too many are late,** fewer guests set out, and nobody sets out too late to arrive. The hub then says *Guests not arriving in time*.
 - **When the room is taken,** no more extra guests come. Those who would come anyway still do. Guests who go home make room for others.
 - **Two ski areas** that both draw as many as they can: residents choose the more attractive one, not the nearer one.
 - Price, snow, grooming and distance still count. At most **80 %** of the residents who decide will go.
 
-To get more guests from a large city, build trails, lifts and lodges together.
+To get more guests from a large city, build trails, lifts and lodges together, and give them a way that is fast enough.
 
 ## Grooming
 
@@ -226,7 +251,7 @@ at that lodge's tier. The rest is paid at the arrival lodge, and so is the lunch
 <DemandChart name="lodge-spend" caption="Lodge spend per paying guest, by lift ticket price, for each lodge tier." />
 
 {/* DEMAND:begin lodge-spend */}
-**Equation:** spend per paying guest = *Lodge spend* setting × tier multiplier × square root of (ticket price / 100), rounded to a whole number. The multiplier is **1** for Hut or A-frame, **1.25** for Chalet Lodge, **1.75** for Swanky Summit or Grand Lodge. At a ticket of **100** the root is 1, so the table reads as the setting alone. The ticket counts up to **200 × worth**: 200 at an attraction of 100 or less, 400 at 200.
+**Equation:** spend per paying guest = *Lodge spend* setting × tier multiplier × square root of (ticket price / 100), rounded to a whole number. The multiplier is **1** for Hut or A-frame, **1.25** for Chalet Lodge, **1.75** for Swanky Summit or Grand Lodge. At a ticket of **100** the root is 1, so the table reads as the setting alone. The ticket counts up to **200 × worth**: 200 at an attraction of 100 or less, the whole ticket (up to 500) from 250 up.
 
 The table is for the default setting of **80**. With tickets off there is no gate and no spend.
 

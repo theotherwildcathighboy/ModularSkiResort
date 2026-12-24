@@ -961,6 +961,19 @@ namespace ResortBatch
             Expect("P32c cannot reach, no open trail: quiet", x, o);
             x.NoOpenRun = false;
 
+            // P32d many guests out of time, by any way to travel: its own row, in place of the car row with the same cause
+            x.SkiDaysOutOfTime = true;
+            x.SkiDaysReachCause = 4;
+            Expect("P32d out of time stands for the car row with the same cause", x, o, P(HubProblemCode.SkiDaysOutOfTime, 2));
+            x.SkiDaysReachCause = 1;
+            Expect("P32e cars without a route stay a row of their own", x, o, P(HubProblemCode.SkiDaysCannotReach, 2, detail: 1), P(HubProblemCode.SkiDaysOutOfTime, 2));
+            x.SkiDaysReachCause = 4;
+            x.NoOpenRun = true;
+            Expect("P32f no open trail: quiet", x, o);
+            x.NoOpenRun = false;
+            x.OffSeason = true;
+            Expect("P32g closed for the season: quiet", x, o);
+
             // P33 the sort. First severity 2 by code (Efficiency 4, LiftNoPower 5, SkiDaysCannotReach 20, NoParkingNearLodge 21).
             // Then severity 1 by code (RunsFlat 17, LodgeNotSlopeside 22). Then the Factor row.
             x = In(1, 1, 50, 2, 3);
@@ -1361,6 +1374,8 @@ namespace ResortBatch
             Eq((int)HubProblemCode.LiftNoRiders, 35, w, "HubProblemCode.LiftNoRiders");
             Eq((int)HubProblemCode.LiftLongLine, 36, w, "HubProblemCode.LiftLongLine");
             Eq((int)HubProblemCode.TrailLooseEnd, 37, w, "HubProblemCode.TrailLooseEnd");
+            Eq((int)HubProblemCode.SkiDaysOutOfTime, 38, w, "HubProblemCode.SkiDaysOutOfTime");
+            Eq((int)SkiDayRules.ReachCause.OutOfTime, 4, w, "the cause that HubProblems knows by number");
             Eq(Enum.GetValues(typeof(HubProblemCode)).Length, 38, w, "HubProblemCode has 38 values (append only)");
             Eq((int)HubSkiDayState.Full, 7, w, "HubSkiDayState.Full");
             Eq((int)HubSkiDayState.CutOff, 8, w, "HubSkiDayState.CutOff (r23/hub)");
@@ -1743,9 +1758,9 @@ namespace ResortBatch
             // price, and MONEY_PRICE_TIP[Curve] through PRICE_NO_EFFECT_MAX). Checks: the no-effect edge 240 - 200, the default (100, and the factor at 100
             // is 0.7: "70 % at 100"), the cap.
             Check(SkiDayRules.PriceFullAt - SkiDayRules.PriceSpan == 40 && SkiMoneyRules.TicketPriceDefault == 100 &&
-                  SkiDayRules.PriceMax == 400 && SkiMoneyRules.TicketPriceMax == 400 &&
+                  SkiDayRules.PriceMax == 500 && SkiMoneyRules.TicketPriceMax == 500 &&
                   SkiDayRules.PriceFactor(SkiMoneyRules.TicketPriceDefault, 0) == 0.7,
-                  w, "H17 price edge 40, default 100 (factor 0.7; was 80, before that 60), cap 400 (the Options texts say 100 and 200)");
+                  w, "H17 price edge 40, default 100 (factor 0.7; was 80, before that 60), cap 500 (the Options texts say 100 and 200)");
 
             // H18: Season reads the live gun gates when known. Arguments (gating, runs,
             // open, anyGunRun, gunsLiveKnown, anyGunOn, topKnown, T, freezing 0, margin 2). Eight checks.
@@ -1829,8 +1844,8 @@ namespace ResortBatch
             Eq(HubRules.AttractionWithLodgeApplied(in s, -5.0), 72, w, "I3: a negative applied value reads 0 → 72");
             s.Efficiency = 0.5;
             Eq(HubRules.AttractionWithLodgeApplied(in s, 40.0), 56, w, "I3: 111.586 × 0.5 → 56");
-            var big = new SkiResortScore.Result { AOpen = 190.0, Efficiency = 1 };
-            Eq(HubRules.AttractionWithLodgeApplied(in big, 40.0), 200, w, "I3: clamped to MaxAttraction before rounding");
+            var big = new SkiResortScore.Result { AOpen = 290.0, Efficiency = 1 };
+            Eq(HubRules.AttractionWithLodgeApplied(in big, 40.0), 300, w, "I3: clamped to MaxAttraction before rounding");
             SkiResortScore.Result t2 = Score(2, 1.0, Medium(), 3, p);
             NearF(t2.LodgeApplied, 24.0, 1e-9, w, "I3: T2 (two A-frames, winter) LodgeApplied");
             Eq(HubRules.AttractionWithLodgeApplied(in t2, 44.0), 116, w, "I3: T2 with a Grand + an A-frame (44) → 116 (LD4)");

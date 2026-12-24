@@ -267,7 +267,7 @@ namespace SkiResortMod.Systems
             0x1000u,   // Game.Citizens.HealthProblem: SkiDaySystem
             0x1000u,   // Game.Citizens.HomelessHousehold: SkiDaySystem
             0xad000u,   // Game.Citizens.Household: SkiDaySystem, SkiGuestCounterSystem, SkiLiftTicketSystem, SkiOutingSnapSystem, SkiReachCensusSystem
-            0x1000u,   // Game.Citizens.HouseholdCitizen: SkiDaySystem
+            0x29000u,   // Game.Citizens.HouseholdCitizen: SkiDaySystem, SkiLiftTicketSystem, SkiOutingSnapSystem
             0x25000u,   // Game.Citizens.HouseholdMember: SkiDaySystem, SkiGuestCounterSystem, SkiOutingSnapSystem
             0x1000u,   // Game.Citizens.HouseholdNeed: SkiDaySystem
             0x5000u,   // Game.Citizens.Leisure: SkiDaySystem, SkiGuestCounterSystem
@@ -300,7 +300,7 @@ namespace SkiResortMod.Systems
             0x400u,   // Game.Creatures.HumanCurrentLane: SkiCustodyHeal
             0x1400u,   // Game.Creatures.Resident: SkiCustodyHeal, SkiDaySystem, SkiSeatScanBurst
             0x400u,   // Game.Creatures.RidePassengerAnimation: SkiCustodyHeal
-            0x8000u,   // Game.Economy.Resources: SkiLiftTicketSystem
+            0x29000u,   // Game.Economy.Resources: SkiDaySystem, SkiLiftTicketSystem, SkiOutingSnapSystem
             0x1000u,   // Game.Events.AttendingEvent: SkiDaySystem
             0x8u,   // Game.Net.Aggregated: PanoramaSystem
             0x8000040u,   // Game.Net.Composition: SkiAvalancheMapSystem, TrackSweepBurst, TrailRibbonSystem

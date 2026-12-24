@@ -329,10 +329,23 @@ namespace SkiResortMod.Systems
             return n;
         }
 
+        /// <summary>The provider without the ski area's share, now and not at the building's next vanilla write (up to 256 frames). Without a V
+        /// (just merged or loaded) the value stands until that write, but a ruin gets none (MergeRules.TryProvider).</summary>
+        private void DropShare(Entity building)
+        {
+            if (!EntityManager.TryGetComponent(building, out AttractivenessProvider provider))   // perf-sync-ok: an unmerge, one click; the removal below is a structural change anyway
+                return;
+            EntityManager.TryGetComponent(building, out SkiMergedVanillaAttraction v);
+            if (MergeRules.TryProvider(ref v.m_Value, ref v.m_Known, provider.m_Attractiveness, 0, false, EntityManager.HasComponent<Destroyed>(building), out int value))
+                EntityManager.SetComponentData(building, new AttractivenessProvider { m_Attractiveness = value });   // main-thread ok, perf-sync-ok: the same unmerge
+        }
+
         private void Strip(Entity building, in SkiMergedLodge tag)
         {
             if ((tag.m_Flags & SkiMergedLodge.FlagAddedProvider) != 0 && EntityManager.HasComponent<AttractivenessProvider>(building))
                 EntityManager.RemoveComponent<AttractivenessProvider>(building);
+            else
+                DropShare(building);
             EntityManager.RemoveComponent<SkiMergedVanillaAttraction>(building);
             EntityManager.RemoveComponent<SkiMergedLodge>(building);
             SkiRulesStampSystem.UnstampMerged(EntityManager, building);

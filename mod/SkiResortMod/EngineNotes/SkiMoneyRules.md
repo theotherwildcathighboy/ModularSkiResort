@@ -61,7 +61,7 @@ is `SkiDayRules.DayKey`. The day sets live in the counter.
   deterministic roll), `PassStandingOf` (what its `SkiSeasonPass` says this season), `PassSale` (NotEligible / Declined / Bought /
   CannotPay). The ticket job (Burst) calls them.
 - Pass price and pass demand (1.0.2, r3/sliders, DECISIONS 677). The pass is a money price, the Options `SeasonPassPrice`.
-  - Range: `PassPriceMin..Max` 20..2,000, step 20, default 400. `ClampPassPrice` snaps half up, then clamps.
+  - Range: `PassPriceMin..Max` 20..3,000, step 20, default 400. `ClampPassPrice` snaps half up, then clamps.
   - `SalePassPrice(setting, ticket)` is what a pass sells at. It is 0 while the ticket price is not > 0 (no pass with tickets off, as in 1.0.1).
   - Demand is judged against the day ticket: `PassFactor(price, ticket)` = clamp01((12 t - p) / (8 t)), with `PassFullAt` 4 and
     `PassSpan` 8. So it is 1 up to 4 x the ticket, 0.5 at 8 x, 0.25 at 10 x and 0 from 12 x. It is exact in long before the one division.

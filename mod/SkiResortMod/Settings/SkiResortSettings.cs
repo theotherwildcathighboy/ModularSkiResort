@@ -252,7 +252,7 @@ namespace SkiResortMod.Settings
         public static int SkiDayReachKmOf(SkiResortSettings s)
             => s == null ? DefaultSkiDayReachKm : Clamp(s.SkiDayReachKm, SkiDayRules.ReachKmMin, SkiDayRules.ReachKmMax);
 
-        /// <summary>Read live by SkiLiftTicketSystem (and by SkiResortStatsSystem for the hub). 0 = tickets off. The range is 0-400, step 5
+        /// <summary>Read live by SkiLiftTicketSystem (and by SkiResortStatsSystem for the hub). 0 = tickets off. The range is 0-500, step 5
         /// (SkiMoneyRules.TicketPriceMax / TicketPriceStep). The default is SkiMoneyRules.TicketPriceDefault. unit "money" =
         /// Game.UI.Unit.kMoney (Game.UI/Unit.cs:49, 1.6.0f1 and 1.6.2f1). Use "integer" instead if the Options row renders it badly
         /// (unverified).</summary>
@@ -276,7 +276,7 @@ namespace SkiResortMod.Settings
         [SettingsUISection(TabGuests, GroupMoney)]
         public int SeasonPassShare { get; set; }
 
-        /// <summary>What a season pass costs, in money (20-2,000, step 20, default 400), locked at the sale. Read live by
+        /// <summary>What a season pass costs, in money (20-3,000, step 20, default 400), locked at the sale. Read live by
         /// SkiLiftTicketSystem through SkiMoneyRules.ClampPassPrice. Sales soften above 4 x the lift ticket (SkiMoneyRules.PassFactor).
         /// Its first value comes from the legacy SeasonPassMultiplier x the lift ticket (Mod.MigrateSettings, once).</summary>
         [SettingsUISlider(min = SkiMoneyRules.PassPriceMin, max = SkiMoneyRules.PassPriceMax, step = SkiMoneyRules.PassPriceStep, unit = "money")]
@@ -323,7 +323,7 @@ namespace SkiResortMod.Settings
             => SkiAreaRadiusRules.MetersOf(s == null ? SkiAreaRadiusRules.DefaultKm : s.SkiAreaRadiusKm);
 
         /// <summary>K: A = lodge base + K x sqrt(runs and running lifts) x variety x vertical, x the Welcome Sign's efficiency, at most
-        /// 200. Read by SkiResortAttractivenessSystem as Mod.Settings?.AttractivenessScaleK ?? DefaultAttractivenessScaleK, clamped
+        /// 300. Read by SkiResortAttractivenessSystem as Mod.Settings?.AttractivenessScaleK ?? DefaultAttractivenessScaleK, clamped
         /// SkiResortScore.MinK..MaxK.</summary>
         [SettingsUISlider(min = 1f, max = 10f, step = 1f, unit = "integer")]
         [SettingsUIAdvanced]

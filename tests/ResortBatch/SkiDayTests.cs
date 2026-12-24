@@ -65,6 +65,9 @@ namespace ResortBatch
             MeasureCore();
             Learning();
             DrawRules();
+            ConfidenceDays();
+            DrawStart();
+            DrawDays();
             TripSystems();
             CatalogPhaseB();
             ReachCauses();
@@ -221,10 +224,11 @@ namespace ResortBatch
             Check(Rules.ConfidenceMin == 0.1 && Rules.PriorWeight == 4.0 && Rules.PriorWalk == 1.0 && Rules.PriorCar == 1.0 && Rules.PriorNoCar == 0.1, w,
                   "ConfidenceMin 0.1, PriorWeight 4, priors 1 / 1 / 0.1");
             Check(Rules.TrackKeep == 0.975 && Near(Rules.TrackKeep, 1.0 - 1.0 / 40.0, 1e-15), w, "TrackKeep 0.975 (= 1 − 1/40)");
+            Check(Rules.ConfidenceGuestsMin == 40.0 && Rules.ConfidenceGuestsMax == 400.0, w, "the confidence starts a day with 40 to 400 older guests");
             Check(Rules.CannotReachMinResolved == 20 && Rules.CannotReachBelow == 0.5 && Rules.CannotReachClearAt == 0.6, w, "cannot-reach 20 / 0.5 / 0.6");
             Check(Rules.ResidentCap == 0.20 && Rules.TouristCap == 0.30 && Rules.TouristPowderShare == 0.25, w, "caps 0.2 / 0.3, tourist powder share 0.25");
-            Check(Rules.PriceFullAt == 240 && Rules.PriceSpan == 200 && Rules.PriceMax == 400, w, "price 240 / 200 / 400");
-            Check(Rules.MaxAttraction == 200 && Rules.MaxAttraction == Score.MaxAttraction, w, "MaxAttraction 200 = SkiResortScore.MaxAttraction");
+            Check(Rules.PriceFullAt == 240 && Rules.PriceSpan == 200 && Rules.PriceMax == 500, w, "price 240 / 200 / 500");
+            Check(Rules.MaxAttraction == 300 && Rules.MaxAttraction == Score.MaxAttraction, w, "MaxAttraction 300 = SkiResortScore.MaxAttraction");
             Check(Rules.SnowPrecipMin == 0.1f && Rules.SnowHourSamples == 24 && Rules.SnowHourSamples == RunSnowRules.DayMeanSamples, w,
                   "SnowPrecipMin 0.1f, SnowHourSamples 24 = RunSnowRules.DayMeanSamples");
             Check(Rules.PowderStartSteps == 6 && Rules.PowderFullSteps == 12 && Rules.FreshStep == 0.5 && Rules.PowderMarkAt == 0.5, w, "T134 powder 6 / 12 steps of 0.5 / mark 0.5");
@@ -774,11 +778,11 @@ namespace ResortBatch
                 Rules.RecordOutcome(ref car, false);
             Check(car.Arrived == 0 && Near(car.Failed, 15.274351, 1e-6) && Near(car.Failed, (1 - Math.Pow(0.975, 19)) / 0.025, 1e-9) && car.Resolved == 19, w,
                   $"19 failures: F {R(car.Failed)}, expected (1 − 0.975^19)/0.025 = 15.274351");
-            Check(Near(Rules.Confidence(TC.Car, car), 0.207529679, 1e-9), w, $"19 failures: confidence {R(Rules.Confidence(TC.Car, car))}, expected 0.207529679");
+            Check(Near(Rules.RecentConfidence(TC.Car, car), 0.207529679, 1e-9), w, $"19 failures: confidence {R(Rules.RecentConfidence(TC.Car, car))}, expected 0.207529679");
             Check(!Rules.UpdateCannotReach(ref car), w, "19 failures: not shown (Resolved 19 < 20)");
             Rules.RecordOutcome(ref car, false);
             Check(car.Arrived == 0 && Near(car.Failed, 15.892492791, 1e-9) && car.Resolved == 20, w, $"20 failures: F {R(car.Failed)}, expected 15.892492791");
-            Check(Near(Rules.Confidence(TC.Car, car), 0.201080882, 1e-9), w, $"20 failures: confidence {R(Rules.Confidence(TC.Car, car))}, expected 0.201080882");
+            Check(Near(Rules.RecentConfidence(TC.Car, car), 0.201080882, 1e-9), w, $"20 failures: confidence {R(Rules.RecentConfidence(TC.Car, car))}, expected 0.201080882");
             Check(Rules.UpdateCannotReach(ref car) && car.CannotReachShown, w, "20 failures: shown");
             // Then arrivals until cleared: still shown after 14 (conf < 0.6), cleared at 15 (0.604841618).
             int clearedAt = -1;
@@ -789,7 +793,7 @@ namespace ResortBatch
                 if (!Rules.UpdateCannotReach(ref car))
                 {
                     clearedAt = i;
-                    confAtClear = Rules.Confidence(TC.Car, car);
+                    confAtClear = Rules.RecentConfidence(TC.Car, car);
                 }
             }
             Check(clearedAt == 15 && Near(confAtClear, 0.604841618, 1e-9), w, $"cleared after {clearedAt} arrival(s) at {R(confAtClear)}, expected 15 at 0.604841618");
@@ -799,35 +803,36 @@ namespace ResortBatch
             for (int i = 0; i < 20; i++)
                 Rules.RecordOutcome(ref car, i % 3 == 0);
             Check(Near(car.Arrived, 5.497218871, 1e-9) && Near(car.Failed, 10.395273920, 1e-9), w, $"7 of 20: A {R(car.Arrived)} F {R(car.Failed)}, expected 5.497218871 / 10.395273920");
-            Check(Near(Rules.Confidence(TC.Car, car), 0.477427287, 1e-9) && Rules.UpdateCannotReach(ref car), w,
-                  $"7 of 20: confidence {R(Rules.Confidence(TC.Car, car))} (expected 0.477427287), shown");
+            Check(Near(Rules.RecentConfidence(TC.Car, car), 0.477427287, 1e-9) && Rules.UpdateCannotReach(ref car), w,
+                  $"7 of 20: confidence {R(Rules.RecentConfidence(TC.Car, car))} (expected 0.477427287), shown");
             // Car, 10 arrive then 10 fail.
             car = Rules.NewTrack(TC.Car);
             for (int i = 0; i < 20; i++)
                 Rules.RecordOutcome(ref car, i < 10);
             Check(Near(car.Arrived, 6.945677625, 1e-9) && Near(car.Failed, 8.946815166, 1e-9), w, $"10 then 10: A {R(car.Arrived)} F {R(car.Failed)}, expected 6.945677625 / 8.946815166");
-            Check(Near(Rules.Confidence(TC.Car, car), 0.550241628, 1e-9) && !Rules.UpdateCannotReach(ref car), w,
-                  $"10 then 10: confidence {R(Rules.Confidence(TC.Car, car))} (expected 0.550241628), not shown (between 0.5 and 0.6, unchanged)");
+            Check(Near(Rules.RecentConfidence(TC.Car, car), 0.550241628, 1e-9) && !Rules.UpdateCannotReach(ref car), w,
+                  $"10 then 10: confidence {R(Rules.RecentConfidence(TC.Car, car))} (expected 0.550241628), not shown (between 0.5 and 0.6, unchanged)");
             // Between the thresholds a shown row stays shown.
             car.CannotReachShown = true;
             Check(Rules.UpdateCannotReach(ref car), w, "confidence 0.55 keeps a shown row (hysteresis)");
 
             // NoCarFar arrivals and failures.
             far = Rules.NewTrack(TC.NoCarFar);
-            double[] farConf = { 0.28, 0.397489540, 0.480191318, 0.541546366, 0.588861446 };
+            double[] farConf = { 0.28, 0.4, 0.485714286, 0.55, 0.6 };
+            double[] farRecent = { 0.28, 0.397489540, 0.480191318, 0.541546366, 0.588861446 };
             for (int i = 0; i < farConf.Length; i++)
             {
                 Rules.RecordOutcome(ref far, true);
                 double c = Rules.Confidence(TC.NoCarFar, far);
-                Check(Near(c, farConf[i], 1e-9), w, $"NoCarFar after {i + 1} arrival(s): {R(c)}, expected {farConf[i]}");
+                Check(Near(c, farConf[i], 1e-9) && Near(Rules.RecentConfidence(TC.NoCarFar, far), farRecent[i], 1e-9), w, $"NoCarFar after {i + 1} arrival(s): {R(c)}, expected {farConf[i]}");
             }
             far = Rules.NewTrack(TC.NoCarFar);
             for (int i = 0; i < 5; i++)
                 Rules.RecordOutcome(ref far, false);
             Check(Rules.Confidence(TC.NoCarFar, far) == 0.1, w, "NoCarFar, 5 failures: 0.1 (floor)");
             // Guards: NaN counts read 0. Resolved saturates.
-            var odd = new Rules.ClassTrack { Arrived = double.NaN, Failed = double.NaN, Resolved = int.MaxValue };
-            Check(Rules.Confidence(TC.Car, odd) == 1.0, w, "NaN counts read 0");
+            var odd = new Rules.ClassTrack { Arrived = double.NaN, Failed = double.NaN, DaysArrived = double.NaN, DaysFailed = double.NaN, Resolved = int.MaxValue };
+            Check(Rules.Confidence(TC.Car, odd) == 1.0 && Rules.RecentConfidence(TC.Car, odd) == 1.0, w, "NaN counts read 0");
             Rules.RecordOutcome(ref odd, true);
             Check(odd.Resolved == int.MaxValue, w, "Resolved saturates at int.MaxValue");
 
@@ -1690,7 +1695,7 @@ namespace ResortBatch
             for (int i = 0; i < 13; i++)
                 Rules.RecordOutcome(ref car, false);
             Check(car.Resolved == 21, w + " U3", $"8 + 13 outcomes: Resolved {car.Resolved}, expected 21");
-            Check(Near(Rules.Confidence(TC.Car, car), 0.452648659, 1e-9), w + " U3", $"8 then 13: confidence {R(Rules.Confidence(TC.Car, car))}, expected 0.452648659");
+            Check(Near(Rules.RecentConfidence(TC.Car, car), 0.452648659, 1e-9), w + " U3", $"8 then 13: confidence {R(Rules.RecentConfidence(TC.Car, car))}, expected 0.452648659");
             Check(Rules.UpdateCannotReach(ref car), w + " U3", "8 then 13: the row is on (below 0.5 after 20)");
             car = Rules.NewTrack(TC.Car);
             for (int i = 0; i < 8; i++)
@@ -1699,8 +1704,8 @@ namespace ResortBatch
                 Rules.RecordOutcome(ref car, false);
             for (int i = 0; i < 4; i++)
                 Rules.RecordOutcome(ref car, true);
-            Check(Near(Rules.Confidence(TC.Car, car), 0.640618918, 1e-9), w + " U3",
-                  $"8, 9 failures, 4 on arrival: confidence {R(Rules.Confidence(TC.Car, car))}, expected 0.640618918");
+            Check(Near(Rules.RecentConfidence(TC.Car, car), 0.640618918, 1e-9), w + " U3",
+                  $"8, 9 failures, 4 on arrival: confidence {R(Rules.RecentConfidence(TC.Car, car))}, expected 0.640618918");
             Check(!Rules.UpdateCannotReach(ref car), w + " U3", "8, 9, 4: the row is off (from 0.6)");
         }
 
@@ -1963,6 +1968,9 @@ namespace ResortBatch
             for (int i = 0; i < 40; i++)
                 Rules.LearnTrip(ref t, 1700, Now, At(12.0));
             Check(!Rules.EndTripDay(ref t, TC.Car, true, k), w + " W11", "a day with 40 lessons is no day without guests");
+            Check(Rules.LearnDayKey(100, 4.99) == 99 && Rules.LearnDayKey(100, 5.0) == 100 && Rules.LearnDayKey(99, 23.9) == 99 && Rules.LearnDayKey(100, 0.0) == 99, w + " W11",
+                  "a learning day runs from 05:00 to 05:00, so guests of a night hill still teach after midnight");
+            Check(Rules.NightCloseHour + SkiDayTiming.LateWatchFrames / Rules.FramesPerHour <= 24.0 + Rules.ClaimStartHour, w + " W11", "the last guest of a night hill teaches before the day ends");
             double before = Rules.TripHours(1700, t);
             Check(!Rules.EndTripDay(ref t, TC.Car, false, k) && Rules.TripHours(1700, t) == before, w + " W11", "nobody refused (closed, summer): the trip time stays");
             bool one = Rules.EndTripDay(ref t, TC.Car, true, k);
@@ -1995,25 +2003,43 @@ namespace ResortBatch
                     Check(fail == null, w + " W12", $"{q.name}, {perDay} a day: {line}{(fail != null ? "; first: " + fail : "")}");
                 }
             }
+            // A small hill: 8 guests a day, 1 in 20 never arrives. And a village just past the walking distance with a suburb 2.5 to 3.1 km away (1 guest in 5):
+            // the many near trips must not shut out the suburb.
+            for (int i = 0; i < cases.Length; i += 2)
+            {
+                var q = cases[i];
+                if (q.stops)
+                    continue;
+                string few = TenDaysOf(q.c, q.part, q.perKm, q.badPart, q.badPerKm, false, 8, false, false, k, out string fewLine, lost: 0.05, runs: 40);
+                Check(few == null, w + " W14", $"{q.name}, 8 a day, 5 percent lost: {fewLine}{(few != null ? "; first: " + few : "")}");
+                foreach (int perDay in new[] { 400, 40 })
+                {
+                    string fail = TenDaysOf(q.c, q.part, q.perKm, q.badPart, q.badPerKm, false, perDay, false, false, k, out string line, suburb: true);
+                    Check(fail == null, w + " W14", $"{q.name}, village and suburb, {perDay} a day: {line}{(fail != null ? "; first: " + fail : "")}");
+                }
+            }
             string zero = TenDaysOf(TC.NoCarFar, 4.5, 1.2, 5.5, 2.0, false, 400, true, false, k, out string zeroLine);
             Check(zero != null, w + " W13", $"a line through zero must fail the limits (guests closest to the hill make the others look too slow): {zeroLine}");
             string stuck = TenDaysOf(TC.NoCarFar, 4.5, 1.2, 14.0, 3.0, true, 400, false, true, k, out string stuckLine);
             Check(stuck != null, w + " W13", $"without the way back it must fail after the days nobody could arrive: {stuckLine}");
         }
 
-        private struct RoadGuest { public uint Claim, Due; public double M; public bool TurnsHome; }
+        private struct RoadGuest { public uint Claim, Due; public double M; public bool TurnsHome, Told; }
 
-        /// <summary>One case of TenDays, ten runs added up. Returns the first limit missed or null. <paramref name="line"/> = arrived / could
+        /// <summary>One case of TenDays, <paramref name="runs"/> runs added up. Returns the first limit missed or null. <paramref name="line"/> = arrived / could
         /// arrive / sent for each day.</summary>
         private static string TenDaysOf(TC c, double part, double perKm, double badPart, double badPerKm, bool stops, int perDay, bool throughZero, bool noWayBack,
-                                        in Rules.TripKnobs k, out string line)
+                                        in Rules.TripKnobs k, out string line, double lost = 0.0, bool suburb = false, int runs = 10)
         {
-            const int Days = 10, Runs = 10;
+            const int Days = 10;
+            const double Far = 1500.0;
             const double Close = 16.78, Step = 0.1, Watch = 6.0, Spread = 0.3;
             var sent = new int[Days];
             var arrived = new int[Days];
             var could = new int[Days];
-            for (int run = 1; run <= Runs; run++)
+            var farArrived = new int[Days];
+            var farCould = new int[Days];
+            for (int run = 1; run <= runs; run++)
             {
                 var rng = new System.Random(7919 * run);
                 Rules.ClassTrack t = Rules.NewTrack(c);
@@ -2047,7 +2073,10 @@ namespace ResortBatch
                             {
                                 Rules.LearnTrip(ref t, r.M, r.Claim, r.Due);
                                 if (r.Due <= close)
+                                {
                                     arrived[day]++;
+                                    farArrived[day] += r.M > Far ? 1 : 0;
+                                }
                                 road.RemoveAt(g);
                             }
                             else if (clock > Close + Watch)
@@ -2061,13 +2090,19 @@ namespace ResortBatch
                         Fit(ref t, c, onRoad, throughZero, k);
                         for (; next < hours.Count && hours[next] < clock + Step; next++)
                         {
-                            double m = 900.0 + 2000.0 * rng.NextDouble();
+                            double m = !suburb ? 900.0 + 2000.0 * rng.NextDouble()
+                                : rng.NextDouble() < 0.8 ? 950.0 + 450.0 * rng.NextDouble() : 2500.0 + 600.0 * rng.NextDouble();
                             double typical = f + s * m / 1000.0 * Rules.DetourFactor;
                             double z = Math.Sqrt(-2.0 * Math.Log(1.0 - rng.NextDouble())) * Math.Cos(2.0 * Math.PI * rng.NextDouble());
                             uint claim = At2(hours[next]);
                             uint due = claim + (uint)(typical * Math.Exp(z * Spread - Spread * Spread / 2.0) * Rules.FramesPerHour);
+                            if (lost > 0.0 && rng.NextDouble() < lost)
+                                due = uint.MaxValue;   // never arrives
                             if (Rules.ClaimFits(claim, close + 1u, close, typical, k.StayHours) && due <= close)
+                            {
                                 could[day]++;
+                                farCould[day] += m > Far ? 1 : 0;
+                            }
                             if (Rules.ClaimFits(claim, close + 1u, close, Rules.TripHours(m, t), k.StayHours))
                             {
                                 sent[day]++;
@@ -2085,15 +2120,20 @@ namespace ResortBatch
             var sb = new System.Text.StringBuilder("arrived/could arrive/sent");
             for (int d = 0; d < Days; d++)
             {
-                sb.Append(' ').Append(arrived[d] / Runs).Append('/').Append(could[d] / Runs).Append('/').Append(sent[d] / Runs);
+                sb.Append(' ').Append(arrived[d] / runs).Append('/').Append(could[d] / runs).Append('/').Append(sent[d] / runs);
                 // Days 3, 9 and 10 have known traffic. Day 8 is the second one after it got better. No day falls near zero when guests could come.
                 bool settled = d == 2 || d >= 8;
                 double least = settled ? 0.85 : d == 7 ? (stops ? 0.5 : 0.75) : d == 6 ? (stops ? 0.0 : 0.2) : stops && d >= 3 ? 0.0 : 0.85;
                 if (first == null && arrived[d] < least * could[d])
                     first = $"day {d + 1}: {arrived[d]} arrive, {could[d]} could, least {least}";
-                double share = settled || d == 7 ? 0.8 : stops ? 0.0 : 0.5;
+                double share = settled || d == 7 ? (perDay < 10 ? 0.65 : 0.8) : stops ? 0.0 : perDay < 10 ? 0.35 : 0.5;
                 if (first == null && arrived[d] < share * sent[d])
                     first = $"day {d + 1}: {arrived[d]} of {sent[d]} sent arrive, least {share}";
+            }
+            for (int d = 2; d < Days && suburb; d += d == 2 ? 6 : 1)
+            {
+                if (first == null && farArrived[d] < 0.8 * farCould[d])
+                    first = $"day {d + 1}: from the suburb {farArrived[d]} arrive, {farCould[d]} could";
             }
             if (first == null && Math.Max(arrived[8], arrived[9]) > 1.25 * Math.Min(arrived[8], arrived[9]))
                 first = $"it swings: {arrived[8]} and {arrived[9]} on days 9 and 10";
@@ -2196,6 +2236,187 @@ namespace ResortBatch
                   Rules.IsBetter(0.8, 900, one, 90, 0.8, 3000, two, 90) && Rules.IsBetter(0.3, 900, one, 90, 0.3, 3000, two, 180) &&
                   Rules.IsBetter(0.4, 3000, two, 90, 0.3, 900, one, 180) && !Rules.IsBetter(0.0, 900, one, 180, 0.0, 0, default, 0), w,
                   "both at the top: the higher attraction, then the distance; below the top the distance");
+        }
+
+        /// <summary>The confidence remembers about two days of a large hill and about 40 guests of a small one (EndTripDay).</summary>
+        private static void ConfidenceDays()
+        {
+            const string w = "skiday confidence days";
+            Rules.TripKnobs k = Rules.DefaultTripKnobs();
+            Rules.ClassTrack Day(Rules.ClassTrack t, int arrived, int failed)
+            {
+                for (int i = 0; i < arrived + failed; i++)
+                    Rules.RecordOutcome(ref t, i < arrived);
+                Rules.EndTripDay(ref t, TC.Car, false, k);
+                return t;
+            }
+            bool Has(in Rules.ClassTrack t, double arrived, double failed) => Near(t.DaysArrived, arrived, 1e-9) && Near(t.DaysFailed, failed, 1e-9) && t.EndedToday == 0 && t.ArrivedToday == 0;
+            Check(Has(Day(Rules.NewTrack(TC.Car), 600, 400), 240, 160), w, "1,000 guests go on as 400, with the same 60 percent");
+            Check(Has(Day(Rules.NewTrack(TC.Car), 60, 40), 60, 40), w, "the first 100 guests stay 100");
+            Check(Has(Day(Day(Rules.NewTrack(TC.Car), 900, 0), 0, 100), 100, 100), w, "a day of 100 after one of 900 counts as much as that one");
+            Check(Has(Day(Day(Rules.NewTrack(TC.Car), 900, 0), 0, 4), 40.0 * 40 / 44, 40.0 * 4 / 44), w, "... but a day of 4 does not wipe it out");
+            Check(Has(Day(Day(Rules.NewTrack(TC.Car), 0, 300), 300, 0), 200, 200), w, "two days of 300 go on as 400, half and half");
+            Check(Has(Day(Day(Rules.NewTrack(TC.Car), 100, 0), 0, 100), 100, 100), w, "two days of 100 count the same the next morning");
+            Check(Has(Day(Day(Rules.NewTrack(TC.Car), 32, 8), 0, 0), 32, 8), w, "a day without guests changes nothing");
+            Rules.ClassTrack small = Rules.NewTrack(TC.Car);
+            for (int day = 0; day < 20; day++)
+                small = Day(small, 8, 0);
+            Check(Has(small, 40, 0), w, "a hill with 8 guests a day remembers 40");
+            int days = 0;
+            for (; days < 20 && Rules.Confidence(TC.Car, small) >= 0.5; days++)
+                small = Day(small, 0, 8);
+            Check(days == 5, w, $"... and notices a broken way after {days} days, expected 5");
+            // the same day in another order: at closing the failures come together
+            Rules.ClassTrack mixed = Rules.NewTrack(TC.Car), late = Rules.NewTrack(TC.Car);
+            for (int i = 0; i < 300; i++)
+            {
+                Rules.RecordOutcome(ref mixed, i % 3 != 0);
+                Rules.RecordOutcome(ref late, i < 200);
+            }
+            Check(Near(Rules.Confidence(TC.Car, mixed), Rules.Confidence(TC.Car, late), 1e-12) && Near(Rules.Confidence(TC.Car, late), 204.0 / 304.0, 1e-9) &&
+                  Rules.RecentConfidence(TC.Car, late) < 0.2, w, "the order of a day does not count for the chance; the car row looks at the last 40");
+        }
+
+        /// <summary>The careful start after a load, and the morning's look at yesterday's trips (the hub row "Guests not arriving in time").</summary>
+        private static void DrawStart()
+        {
+            const string w = "skiday draw start";
+            Check(Rules.DrawStartPart == 0.5 && Rules.DrawPart(3.5, Rules.DrawStartPart) == 2.25, w, "at first after a load half of the extra draw: 3.5 to 2.25");
+            Check(Rules.DrawPart(3.5, 0.0) == 1.0 && Rules.DrawPart(3.5, 1.0) == 3.5 && Rules.DrawPart(1.0, 0.0) == 1.0 && Rules.DrawPart(3.5, -2.0) == 1.0 && Rules.DrawPart(3.5, double.NaN) >= 1.0, w,
+                  "none is a draw of 1, all is the same number, a town keeps its 1, never below 1");
+            Check(!Rules.DrawStartOver(19, 1) && Rules.DrawStartOver(20, 1) && Rules.DrawStartOver(3, 2) && !Rules.DrawStartOver(0, 0), w,
+                  "the careful start ends after 20 ended ski days, or after two days with guests");
+            Check(Rules.MostTooLong(80, 20) && !Rules.MostTooLong(79, 21) && Rules.MostTooLong(20, 0) && !Rules.MostTooLong(19, 0) && !Rules.MostTooLong(0, 0) && !Rules.MostTooLong(-5, -5), w,
+                  "the way is too long for nearly all: four times as many as fit, of at least 20 decisions");
+            Check(Near(Rules.BestTripHours(2900.0, TC.Car), 2.9 * 1.3 / 8.0, 1e-12) && Near(Rules.BestTripHours(900.0, TC.Walk), 1.17, 1e-12), w, "best speed: car 8, walk 1 km an hour");
+            Check(Rules.ManyTooLate(557, 555, 465) && !Rules.ManyTooLate(254, 113, 84), w, "a day with 50 percent arrived says it, one with 69 percent does not");
+            Check(!Rules.ManyTooLate(600, 400, 400) && Rules.ManyTooLate(599, 401, 401), w, "60 percent is enough");
+            Check(!Rules.ManyTooLate(8, 11, 11) && Rules.ManyTooLate(8, 12, 12) && !Rules.ManyTooLate(0, 0, 0) && !Rules.ManyTooLate(-5, -5, 3), w, "at least 20 ski days");
+            Check(Rules.ManyTooLate(40, 60, 30) && !Rules.ManyTooLate(40, 60, 29), w, "at least half of the failures were out of time");
+        }
+
+        /// <summary>Thirty days of a city whose buses take only so many guests an hour, with the learned trip time, the fit check and the confidence in
+        /// the loop, as in the game: no extra draw, all of it, and all of it after the careful start. The first day, then days 9 to 30 of ten runs. The
+        /// swing = sent today against yesterday.</summary>
+        private static void DrawDays()
+        {
+            const string w = "skiday draw days";
+            const double Draw = 3.5;
+            var cities = new (string name, Func<int, double> seats)[]
+            {
+                ("good network", d => 200.0), ("tight network", d => 45.0), ("bad days in turn", d => d % 2 == 0 ? 70.0 : 25.0),
+            };
+            foreach ((string name, Func<int, double> seats) in cities)
+            {
+                DrawDaysOf(1.0, false, seats, out _, out int plainSent, out int plainArrived, out _);
+                DrawDaysOf(Draw, false, seats, out int fullFirst, out int fullSent, out int fullArrived, out _);
+                DrawDaysOf(Draw, true, seats, out int first, out int sent, out int arrived, out double swing);
+                string line = $"{name}: first day {first} sent (all of the draw {fullFirst}); later arrived/sent {arrived}/{sent}, without the draw {plainArrived}/{plainSent}, all of it {fullArrived}/{fullSent}; the guests sent move {R(swing)} of a day";
+                Check(first < 0.8 * fullFirst, w, line + "; a careful first day");
+                Check(arrived > 0.9 * fullArrived, w, line + "; and no fewer guests after it");
+                Check(sent >= plainSent && arrived > plainArrived, w, line + "; the draw loses no guests");
+                if (name != "bad days in turn")
+                    Check(swing < 0.25, w, line + "; the days are alike");
+                if (name == "good network")
+                    Check(arrived > 2.5 * plainArrived, w, line + "; a good network gets many more");
+            }
+        }
+
+        private static void DrawDaysOf(double draw, bool careful, Func<int, double> seats, out int firstSent, out int sentAll, out int arrivedAll, out double swing)
+        {
+            const int Days = 30, Plain = 300, Runs = 10;
+            const double Close = 16.78, Step = 0.1, Watch = 6.0, Spread = 0.3;
+            Rules.TripKnobs k = Rules.DefaultTripKnobs();
+            firstSent = sentAll = arrivedAll = 0;
+            swing = 0.0;
+            for (int run = 1; run <= Runs; run++)
+            {
+                var rng = new System.Random(104729 * run);
+                Rules.ClassTrack t = Rules.NewTrack(TC.NoCarFar);
+                int last = 0, ended = 0, guestDays = 0;   // the careful start
+                for (int day = 0; day < Days; day++)
+                {
+                    int endedBefore = ended;
+                    double now = careful && !Rules.DrawStartOver(ended, guestDays) ? Rules.DrawPart(draw, Rules.DrawStartPart) : draw;
+                    uint At2(double hour) => Now + (uint)((day * 24.0 + hour) * Rules.FramesPerHour);
+                    uint close = At2(Close);
+                    var hours = new List<double>();
+                    while (hours.Count < (int)(Plain * now))
+                    {
+                        double h = 5.0 + rng.NextDouble() * (Close - 5.0);
+                        if (rng.NextDouble() * Rules.TiltMorningRatio < Rules.TiltRaw(h))
+                            hours.Add(h);
+                    }
+                    hours.Sort();
+                    var road = new List<RoadGuest>();
+                    int next = 0, sent = 0;
+                    bool refused = false;
+                    double seatFree = 5.0;   // when the next guest finds a seat
+                    for (int step = 0; step < 180; step++)
+                    {
+                        double clock = 5.0 + step * Step;
+                        uint frame = At2(clock);
+                        Rules.TripSums onRoad = default;
+                        for (int g = road.Count - 1; g >= 0; g--)
+                        {
+                            RoadGuest r = road[g];
+                            // The outcome, once: there in time, or at closing not there (the claim runs out)
+                            if (!r.Told && (r.Due <= close ? frame >= r.Due : frame >= close))
+                            {
+                                r.Told = true;
+                                road[g] = r;
+                                ended++;
+                                Rules.RecordOutcome(ref t, r.Due <= close);
+                                arrivedAll += r.Due <= close && day >= 8 ? 1 : 0;
+                            }
+                            if (frame >= r.Due && !(r.TurnsHome && r.Due > close))
+                            {
+                                Rules.LearnTrip(ref t, r.M, r.Claim, r.Due);
+                                road.RemoveAt(g);
+                            }
+                            else if (clock > Close + Watch)
+                            {
+                                Rules.LearnTripBound(ref t, r.M, r.Claim, r.TurnsHome ? close : frame);
+                                road.RemoveAt(g);
+                            }
+                            else
+                                Rules.CountOnRoad(ref onRoad, t, r.M, r.Claim, r.TurnsHome && frame > close ? close : frame);
+                        }
+                        Rules.FitTrip(ref t, TC.NoCarFar, onRoad, k);
+                        for (; next < hours.Count && hours[next] < clock + Step; next++)
+                        {
+                            if (rng.NextDouble() >= Rules.Confidence(TC.NoCarFar, t))
+                                continue;   // the chance follows the last arrivals
+                            double m = 900.0 + 2000.0 * rng.NextDouble();
+                            uint claim = At2(hours[next]);
+                            if (!Rules.ClaimFits(claim, close + 1u, close, Rules.TripHours(m, t), k.StayHours))
+                            {
+                                refused = true;
+                                continue;
+                            }
+                            sent++;
+                            double board = Math.Max(hours[next], seatFree);
+                            seatFree = board + 1.0 / seats(day);
+                            double z = Math.Sqrt(-2.0 * Math.Log(1.0 - rng.NextDouble())) * Math.Cos(2.0 * Math.PI * rng.NextDouble());
+                            double there = board + (1.5 + 1.2 * m / 1000.0 * Rules.DetourFactor) * Math.Exp(z * Spread - Spread * Spread / 2.0);
+                            uint due = rng.NextDouble() < 0.1 ? uint.MaxValue : At2(there);   // 1 in 10 never arrives
+                            road.Add(new RoadGuest { Claim = claim, Due = due, M = m, TurnsHome = rng.Next(2) == 0 });
+                        }
+                    }
+                    guestDays += ended > endedBefore ? 1 : 0;
+                    Rules.EndTripDay(ref t, TC.NoCarFar, refused, k);
+                    Rules.FitTrip(ref t, TC.NoCarFar, default, k);
+                    if (day == 0)
+                        firstSent += sent;
+                    if (day >= 8)
+                    {
+                        sentAll += sent;
+                        swing += Math.Abs(sent - last);
+                    }
+                    last = sent;
+                }
+            }
+            swing /= Math.Max(1, sentAll);
         }
 
         /// <summary>SkiTripSystems rows (literal oracles).</summary>

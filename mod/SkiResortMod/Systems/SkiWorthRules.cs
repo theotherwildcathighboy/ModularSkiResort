@@ -1,5 +1,5 @@
 // What a day at this ski area is worth to a guest: the one number (Q) every price rule reads. 1 at an attraction of 100 or less, then one
-// hundredth more per point, 2 at 200. A better resort can charge more; a small one keeps the plain curves.
+// hundredth more per point, 2 at 200, 3 at 300. A better resort can charge more; a small one keeps the plain curves.
 // Q comes from the attraction the area has when fully open (SkiResortAttractivenessSystem.ComputePresale): every trail, lodge, patrol hut and the
 // school open, full staffing, every finished lift powered. So only building and removing move it, never a thaw, a power cut or a missing worker.
 // What is open today still counts in full in the chance to come (SnowFactor). Nothing is saved.
@@ -14,12 +14,12 @@ namespace SkiResortMod.Systems
     public static class SkiWorthRules
     {
         /// <summary>The attraction worth exactly 1, and the most the score reaches (SkiResortScore.MaxAttraction).</summary>
-        public const int ParAttraction = 100, MaxAttraction = 200;
+        public const int ParAttraction = 100, MaxAttraction = 300;
 
         /// <summary>The highest day ticket a lesson is judged against, at a worth of 1 (it grows with the worth).</summary>
         public const int JudgedTicketAtPar = 200;
 
-        /// <summary>Q = clamp(attraction, 100, 200) / 100.</summary>
+        /// <summary>Q = clamp(attraction, 100, 300) / 100.</summary>
         public static double DayWorth(int attraction)
             => math.clamp(attraction, ParAttraction, MaxAttraction) / (double)ParAttraction;
 
@@ -32,7 +32,7 @@ namespace SkiResortMod.Systems
             => ticket <= 0 ? 0 : math.min(ticket, (int)math.floor(JudgedTicketAtPar * Clean(worth) + 0.5));
 
         /// <summary>The ticket that earns the most from ski days at the area: price x (240 Q + tolerance - price) is highest at half of the
-        /// price that leaves no guest. 120 at Q 1, 246 at Q 1.88 with a luxury lodge (tolerance 40).</summary>
+        /// price that leaves no guest. 120 at Q 1, 246 at Q 1.88 and 380 at Q 3 with a luxury lodge (tolerance 40).</summary>
         public static int BestTicket(int tolerance, double worth)
             => math.min(SkiDayRules.PriceMax, (int)math.floor((SkiDayRules.PriceFullAt * Clean(worth) + math.max(0, tolerance)) / 2.0 + 0.5));
 

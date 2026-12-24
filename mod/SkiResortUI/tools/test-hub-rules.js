@@ -133,6 +133,16 @@ function run(srcDir) {
   eq("T3.19 ski-day row icons", [R.problemIcon(P(A, 20, 2)), R.problemIcon(P(A, 21, 1)), R.problemIcon(P(A, 22, 1))],
     [{ kind: "img", src: "Media/Game/Notifications/PathfindFailed.svg" }, { kind: "img", src: "Media/Game/Icons/Parking.svg" }, { kind: "glyph", src: "Media/Glyphs/Info.svg", tone: "info" }]);
 
+  // T319 many guests ran out of time on the way, by any way to travel (code 38). It stands for the car row with the same cause
+  {
+    const cs = fs.readFileSync(path.join(srcDir, "..", "..", "SkiResortMod", "Systems", "HubRules.cs"), "utf8");
+    eq("T319.1 code 38 SkiDaysOutOfTime: the C# enum value, its variant, a click to the sign, the warning glyph, kept in the band",
+      [BIND.PROBLEM.SkiDaysOutOfTime, /SkiDaysOutOfTime = (\d+),/.exec(cs)?.[1], R.problemVariant(P(A, 38, 2)), R.problemClick(P(A, 38, 2)), R.problemIcon(P(A, 38, 2)).tone,
+        R.bandRowsOf([P(A, 38, 2)], A).length], [38, "38", "skiDaysOutOfTime", "sign", "warn", 1]);
+    const st = fs.readFileSync(path.join(srcDir, "hub", "StatusBlock.tsx"), "utf8");
+    eq("T319.2 the row and its tip are drawn", [st.includes('case "skiDaysOutOfTime": return <>{t(HUB_LOC.problemSkiDaysOutOfTime)}</>;'), st.includes('case "skiDaysOutOfTime": body = t(HUB_LOC.problemTipSkiDaysOutOfTime); break;')], [true, true]);
+  }
+
   // T4 status line
   const row = (runs, kind = 0) => ({ kind, runs, liftRows: 3 });
   const lv = (status, est = false, extra = {}) => Object.assign({ status, snowEstimated: est, runsOpen: 4, runsPartly: 1, liftsComplete: 2, nextStep: 0, ticketGate: 0, ticketIncomeMonth: 8000, ticketIncomeEstimated: false, buildingsMonth: 6000, wagesMonth: 15000 }, extra);
@@ -314,11 +324,11 @@ function run(srcDir) {
     ["full", "partial", "partial", "none", "none"]);
 
   // T7 bars
-  eq("T7.1 score Copper Bowl", R.scoreBarParts(34, 69), [34, 35, 131]);
-  eq("T7.2 score unknown", R.scoreBarParts(-1, -1), [0, 0, 200]);
-  eq("T7.3 score above full (budget > 100 %)", R.scoreBarParts(60, 48), [60, 0, 140]);
-  eq("T7.4 score clamp", R.scoreBarParts(250, 300), [200, 0, 0]);
-  eq("T7.5 score zero", R.scoreBarParts(0, 0), [0, 0, 200]);
+  eq("T7.1 score Copper Bowl", R.scoreBarParts(34, 69), [34, 35, 231]);
+  eq("T7.2 score unknown", R.scoreBarParts(-1, -1), [0, 0, 300]);
+  eq("T7.3 score above full (budget > 100 %)", R.scoreBarParts(60, 48), [60, 0, 240]);
+  eq("T7.4 score clamp", [R.scoreBarParts(350, 400), R.scoreBarParts(208, 250)], [[300, 0, 0], [208, 42, 50]]);
+  eq("T7.5 score zero", R.scoreBarParts(0, 0), [0, 0, 300]);
   eq("T7.6 guests", [R.guestBarParts(84, 210), R.guestBarParts(210, 210), R.guestBarParts(-1, 210), R.guestBarParts(0, 0)], [[84, 126], [210, 0], [0, 1], [0, 1]]);
   // The fixed ladder 50, 100, 200, 500, 1000, 2000, and two field-observed cases.
   eq("T7.7 guestBarScale", [R.guestBarScale(2, -1), R.guestBarScale(0, 0), R.guestBarScale(50, 46), R.guestBarScale(51, 0), R.guestBarScale(90, 46),
@@ -392,7 +402,7 @@ function run(srcDir) {
   eq("T10.1 priceFactor table", prices.map(pf), [1, 1, 1, 0.975, 0.8, 0.7, 0.6, 0.45, 0.2, 0.1, 0]);
   eq("T10.2 unknown price (priceFactor, priceFactorPct)", [[-1, -5, NaN, Infinity].map(pf), [-1, -5, NaN, Infinity].map(pfp)],
     [[-1, -1, -1, -1], [-1, -1, -1, -1]]);
-  eq("T10.3 price constants", [R.PRICE_FULL_AT, R.PRICE_SPAN, R.PRICE_MAX, R.PRICE_NO_EFFECT_MAX], [240, 200, 400, 40]);
+  eq("T10.3 price constants", [R.PRICE_FULL_AT, R.PRICE_SPAN, R.PRICE_MAX, R.PRICE_NO_EFFECT_MAX], [240, 200, 500, 40]);
   eq("T10.4 priceFactorPct table (45 rounds half up)", prices.map(pfp), [100, 100, 100, 98, 80, 70, 60, 45, 20, 10, 0]);
   eq("T10.6 hubPrice", [R.hubPrice({ known: true, ticketPrice: 40 }), R.hubPrice({ known: true, ticketPrice: 0 }),
     R.hubPrice({ known: false, ticketPrice: 0 }), R.hubPrice({ known: true, ticketPrice: -3 }), R.hubPrice(null)],
@@ -1331,7 +1341,8 @@ function run(srcDir) {
     // buildings 1240 -> 1320: what missed grooming costs in guests, with the rule in its tooltip (76 over).
     // money 5300 -> 5620: the lesson price of a ski area (its line, four tooltip lines and the button; 304 over), plus a small margin.
     // money 5620 -> 5800: what sets the pass limit (three lines, one shows), the two ways to charge more on their own lines (159 over).
-    const HUB_TEXT_BUDGET = { overview: 19600, trails: 10560, lifts: 2820, guests: 5650, buildings: 1320, money: 5800, history: 2250, build: 3480, tools: 13400 };
+    // overview 19600 -> 19720: the row "Guests not arriving in time" with its tip, and the Top resort mark (86 over), plus a small margin.
+    const HUB_TEXT_BUDGET = { overview: 19720, trails: 10560, lifts: 2820, guests: 5650, buildings: 1320, money: 5800, history: 2250, build: 3480, tools: 13400 };
     const VIEW_FILES = {
       overview: ["OverviewView", "StatusBlock", "ViewTiles", "SyncCard", "MergeCard", "MergedFold", "SnowReport", "TodayCard", "HubHeader", "StartCard", "BusCard"],
       trails: ["RunsView", "RunList", "RunPropControls", "QuickRunsControls", "ConvertCard", "TrailMap", "TreeControls"],
@@ -1817,7 +1828,7 @@ function run(srcDir) {
   // run", a trail name (RUN_NAME), the older-save conversion card (CONVERT_*, it names the legacy painted object) and the pinned hover line.
   {
     const KEEP_KEY = /^SkiResort\.(Hub\.CONVERT_|RUN_NAME:|Trail\.HOVER_PINNED$)/;
-    const KEEP_PHRASE = /rise over run|\b(chairs|guns|they|time|game|lift|line|rope|part|which|would|that|here)( still)? runs?\b/gi;
+    const KEEP_PHRASE = /rise over run|run out of time|\b(chairs|guns|they|time|game|lift|line|rope|part|which|would|that|here)( still)? runs?\b/gi;
     const nounRun = (k, v) => !KEEP_KEY.test(k) && /\b[Rr]uns?\b/.test(String(v).replace(KEEP_PHRASE, ""));
     eq("T44.0 the run-noun rule catches the noun and passes the verbs, names and the kept keys",
       [["a", "Runs open"], ["a", "No run is open"], ["a", "Natural runs · {HA}"], ["a", "the chairs run until the top"], ["a", "rise over run"], ["a", "Real lift lines: the rope runs off"],
@@ -2508,6 +2519,26 @@ function run(srcDir) {
         /<PassLine [^>]*\/>\s*\{l && school !== "none" && school !== "unknown" && \(\s*<LessonPrice /.test(mv)], [true, true, true]);
   }
 
+  // T317: the guests' own budgets (C# SkiBudgetRules; ResortBatch BudgetTests GB-7 and GB-8 hold the same rows)
+  {
+    const start = [144, 72, 63, 117, 108, 99, 90, 207, 26, 7, 8, 8, 7, 7, 8, 29], prices = [100, 130, 160, 200, 300, 400];
+    const pct = (b, tol, q) => prices.map((p) => R.factorPct(R.guestPriceFactor(b, p, tol, q)));
+    eq("T317.1 the average guest at attraction 200 and on a small hill", [pct(start, 40, 2), pct(start, 0, 1)], [[100, 97, 91, 81, 56, 33], [70, 55, 40, 20, 0, 0]]);
+    eq("T317.2 without the shares the plain curve", [pct([], 40, 1.88), pct(undefined, 40, 1)], [prices.map((p) => R.priceFactorPct(p, 40, 1.88)), prices.map((p) => R.priceFactorPct(p, 40, 1))]);
+    eq("T317.3 a guest's worth lies between 1 and the area's worth squared", [R.guestWorth(2, 0.7), R.guestWorth(1.2, 0.7), R.guestWorth(1, 0.6), R.guestWorth(1, 1.4), R.guestWorth(1.88, 1), R.guestWorth(1.88, NaN)], [1.4, 1, 1, 1, 1.88, 1.88]);
+    eq("T317.4 the price that turns nobody away is the smallest budget's", [R.guestPriceFull(start, 40, 2), R.guestPriceFull(start, 0, 1), R.guestPriceFull([], 40, 2), R.guestPartyPriceFull(start, 40, 2), R.guestPartyPriceFull(start, 0, 1)],
+      [96, 40, 120, 180, 100]);
+    const both = [0, 0, 0, 500, 0, 0, 0, 0, 500, 0, 0, 0, 0, 0, 0, 0];   // average residents, poor tourists
+    eq("T317.4b the tourists count as well as the residents", [R.guestPriceFull(both, 40, 2), Math.round(1000 * R.guestPriceFactor(both, 200, 40, 2)),
+      Math.round(500 * (R.priceFactor(200, 40, 2) + R.priceFactor(200, 40, 1.4)))], [96, 714, 714]);
+    eq("T317.5 and up to it the track stays green, above it not", [96, 98, 105].map((p) => R.guestPriceFactor(start, p, 40, 2) === 1), [true, false, false]);
+    eq("T317.6 a budget that hardly a guest has does not set that price", [R.budgetRange([5, 995, 0, 0, 0, 0, 0, 0], false), R.budgetRange(start, true), R.budgetRange([], false)].map((r) => r.map((v) => Math.round(v * 10))), [[8, 8], [7, 14], [10, 10]]);
+    eq("T317.7 the ticket a household judges its pass by", [R.guestPassTicket(200, 2, 0.7), R.guestPassTicket(200, 2, 1.4), R.guestPassTicket(200, 1.2, 0.7), R.guestPassTicket(200, 2, 1)], [140, 280, 167, 200]);
+    eq("T317.8 the pass demand is the residents' average", [R.factorPct(R.guestPassDemand(start, 800, 200, 1, 2)), R.factorPct(R.guestPassDemand([], 800, 200, 1, 2)), R.factorPct(R.guestPassDemand(start, 400, 100, 1, 1)), R.guestPriceFactor(start, -1)], [95, 100, 100, -1]);
+    const rules = fs.readFileSync(path.join(srcDir, "..", "..", "SkiResortMod", "Systems", "SkiBudgetRules.cs"), "utf8");
+    eq("T317.9 the steps are the C# ones", [rules.includes("Steps = " + R.BUDGET_STEPS + ", Rows = 2 * Steps"), rules.includes("StepFirst = " + R.BUDGET_FIRST + ", StepSize = " + R.BUDGET_STEP)], [true, true]);
+  }
+
   // T314: what a day at the area is worth (C# SkiWorthRules; ResortBatch WorthTests holds the same rows)
   {
     const q = R.dayWorth({ dayWorthPct: 188 });
@@ -2526,8 +2557,8 @@ function run(srcDir) {
     const money = fs.readFileSync(path.join(srcDir, "hub", "MoneyView.tsx"), "utf8");
     const saleLine = money.slice(money.indexOf("function SaleLine("), money.indexOf("function DestLine("));
     eq("T314.13 the sale line names what limits the room and says nothing about the locked price", [saleLine.includes("LIMIT_BY[limitBy]"), saleLine.includes("moneyPassTipLower"), money.includes("locked && open ? null : judged > full")], [true, false, true]);
-    eq("T314.14 the ticket track stays green until the worth of a day is known", [money.includes("const known = tolerance >= 0 && worth > 0;"), money.includes("demandHeat(known ? priceFactorPct(v, tol, worth) : 100)"), money.includes("worth={l && l.dayWorthPct > 0 ? dayWorth(l) : 0} passPrice")], [true, true, true]);
-    eq("T314.15 each lever line shows only while it still raises something", [money.includes("known && worth < 2 && t(HUB_LOC.moneyPriceTipAttraction)"), money.includes("known && tol < LUXURY_PRICE_TOLERANCE && t(HUB_LOC.moneyPriceTipLodges)"), money.includes("known && worth >= 2 && tol >= LUXURY_PRICE_TOLERANCE && t(HUB_LOC.moneyPriceTipMax)")], [true, true, true]);
+    eq("T314.14 the ticket track stays green until the worth of a day is known", [money.includes("const known = tolerance >= 0 && worth > 0;"), money.includes("demandHeat(known ? factorPct(guestPriceFactor(budgets, v, tol, worth)) : 100)"), money.includes("worth={l && l.dayWorthPct > 0 ? dayWorth(l) : 0} budgets={l?.budgets} passPrice")], [true, true, true]);
+    eq("T314.15 each lever line shows only while it still raises something", [money.includes("known && worth < DAY_WORTH_MAX && t(HUB_LOC.moneyPriceTipAttraction)"), money.includes("known && tol < LUXURY_PRICE_TOLERANCE && t(HUB_LOC.moneyPriceTipLodges)"), money.includes("known && worth >= DAY_WORTH_MAX && tol >= LUXURY_PRICE_TOLERANCE && t(HUB_LOC.moneyPriceTipMax)")], [true, true, true]);
     const sold = (passLimit, passesInForce) => R.passesSoldOut({ passLimit, passesInForce });
     eq("T314.6 sold out: at the limit, above it, not below, not at limit 0 or unknown", [sold(400, 400), sold(400, 1319), sold(400, 399), sold(0, 5), sold(-1, 5), sold(400, -1)], [true, true, false, false, false, false]);
     eq("T314.7 a dearer fee keeps more tourists on a pass where a day is worth more", [R.destSharePct(50, 1200, 200, 40, q) > R.destSharePct(50, 1200, 200, 40, 1), R.destSharePct(50, 400, 100, 0, 1) === R.destSharePct(50, 400, 100)], [true, true]);
@@ -2538,8 +2569,10 @@ function run(srcDir) {
     eq("T240.1 snap: below 0", R.snapTicketPrice(-5), 0);
     eq("T240.2 snap: 2 down, 3 up", [R.snapTicketPrice(2), R.snapTicketPrice(3)], [0, 5]);
     eq("T240.3 snap: on the step", R.snapTicketPrice(105), 105);
-    eq("T240.4 snap: 198 up, 999 to the max", [R.snapTicketPrice(198), R.snapTicketPrice(999)], [200, 400]);
-    eq("T240.5 price slider stops: 0..400 step 5 (as the Options slider)", [R.PRICE_STOPS.length, R.PRICE_STOPS[0], R.PRICE_STOPS[80]], [81, 0, 400]);
+    eq("T240.4 snap: 198 up, 999 to the max", [R.snapTicketPrice(198), R.snapTicketPrice(999)], [200, 500]);
+    eq("T240.5 price slider stops: 0..300 step 5, then step 10 to 500, so the low prices keep their width", [R.PRICE_STOPS.length, R.PRICE_STOPS[1], R.PRICE_STOPS[60], R.PRICE_STOPS[61], R.PRICE_STOPS[80]], [81, 5, 300, 310, 500]);
+    eq("T240.6 every price stop is one C# takes as it is", R.PRICE_STOPS.every((v) => R.snapTicketPrice(v) === v) && R.PASS_PRICE_STOPS.every((v) => R.clampPassPrice(v) === v), true);
+    eq("T240.7 an old price between two stops keeps its place: 305 of the Options slider, a pass at 1,020", [R.sliderPos(R.PRICE_STOPS, 305), R.sliderPos(R.PASS_PRICE_STOPS, 1020)], [60.5 / 80, 49.5 / 99]);
     eq("T240.9 full demand by tolerance (A-frame / hut 0, chalet 20, summit / grand 40)", [0, 20, 40].map((x) => R.priceFullWith(x)), [40, 60, 80]);
   }
 
@@ -2557,7 +2590,7 @@ function run(srcDir) {
     eq("R3S.4 fewer %: rounded to 5 (0.7 -> 30, 0.975 -> 5, 0.2 -> 80, 1 -> 0, unknown)", [0.7, 0.975, 0.2, 1, 0.3, -1].map(R.fewerPct), [30, 5, 80, 0, 70, -1]);
     eq("R3S.5 the price example: 120 with a Chalet = 30 % fewer than at 60", R.fewerPct(R.priceFactor(120, 20)), 30);
     eq("R3S.6 heat: green, amber at 60, red at 20, unknown green", [100, 60, 20, -1].map((p) => R.demandHeat(p)), [[0, 0], [1, 0], [1, 1], [0, 0]]);
-    eq("R3S.7 pass price stops: 20..2000 step 20", [R.PASS_PRICE_STOPS.length, R.PASS_PRICE_STOPS[0], R.PASS_PRICE_STOPS[99], R.PASS_PRICE_DEFAULT], [100, 20, 2000, 400]);
+    eq("R3S.7 pass price stops: 20..1000 step 20, then step 40 to 3000", [R.PASS_PRICE_STOPS.length, R.PASS_PRICE_STOPS[0], R.PASS_PRICE_STOPS[49], R.PASS_PRICE_STOPS[50], R.PASS_PRICE_STOPS[99], R.PASS_PRICE_DEFAULT], [100, 20, 1000, 1040, 3000, 400]);
     // ticket 100: full up to 400, 50 % at 800, 25 % at 1,000, 0 from 1,200; no ticket or no pass price = 0
     eq("R3S.8 pass factor % at ticket 100", [100, 400, 500, 600, 800, 1000, 1200, 2000].map((p) => R.passFactorPct(p, 100)), [100, 100, 88, 75, 50, 25, 0, 0]);
     eq("R3S.9 pass factor edges: no ticket, no price, unknown", [R.passFactor(400, 0), R.passFactor(0, 100), R.passFactor(NaN, 100)], [0, 0, -1]);
@@ -2570,8 +2603,8 @@ function run(srcDir) {
     eq("R3B.2 dest share %: PASS-3 (50, 320, 80) = 40, pass 240 = 45, Chalet at 320 = 45, off, tickets off, 90 with a luxury lodge", [
       R.destSharePct(50, 320, 80), R.destSharePct(50, 240, 80), R.destSharePct(50, 320, 80, 20), R.destSharePct(0, 320, 80), R.destSharePct(50, 320, 0),
       R.destSharePct(100, 400, 200, 40), R.destSharePct(NaN, 320, 80)], [40, 45, 45, 0, 0, 90, -1]);
-    eq("R3B.3 stepped price +15 %, snapped to 20", [320, 400, 100, 20, 2000].map(R.steppedPassPrice), [360, 460, 120, 20, 2000]);
-    eq("R3B.4 clamp pass price", [0, -5, 29, 30, 410, 5000].map(R.clampPassPrice), [20, 20, 20, 40, 420, 2000]);
+    eq("R3B.3 stepped price +15 %, snapped to 20", [320, 400, 100, 20, 2000, 3000].map(R.steppedPassPrice), [360, 460, 120, 20, 2000, 3000]);
+    eq("R3B.4 clamp pass price", [0, -5, 29, 30, 410, 5000].map(R.clampPassPrice), [20, 20, 20, 40, 420, 3000]);
     // a December winter (season starts in July = 7): Jul before, Aug-Sep opening, Oct-Nov stepped, Dec-Jun closed
     eq("R3B.5 phases, July season", [6, 7, 8, 9, 10, 11, 0, 5].map((m) => R.salePhaseOf(R.seasonMonthOf(m, 7))),
       ["before", "opening", "opening", "stepped", "stepped", "closed", "closed", "closed"]);
@@ -2584,7 +2617,7 @@ function run(srcDir) {
     eq("R3B.9 sale window, January season in December", R.saleWindow(11, 1, 400),
       { phase: "closed", open: 1, stepAt: 2, last: 4, price: 400, stepped: 460 });
     eq("T265.3 the step is 15 %", R.SALE_STEP_PCT, 15);
-    eq("T265.4 the rise shown is the real one (20 step snap, 2,000 cap)", [320, 100, 80, 2000, 20].map((p) => R.stepRisePct(R.saleWindow(7, 7, p))), [13, 20, 25, 0, 0]);
+    eq("T265.4 the rise shown is the real one (20 step snap, a rise ends at 2,000)", [320, 100, 80, 2400, 20].map((p) => R.stepRisePct(R.saleWindow(7, 7, p))), [13, 20, 25, 0, 0]);
     eq("T258.3 full-demand price = default ticket + tolerance", [R.partyPriceFullWith(0), R.partyPriceFullWith(40), R.partyPriceFullWith(-1)], [100, 140, 100]);
     eq("T258.6 turned-away row shown", [R.priceTurnedShown(null), R.priceTurnedShown({ priceTurnedThisMonth: 0, priceTurnedLastMonth: 0 }),
       R.priceTurnedShown({ priceTurnedThisMonth: 3, priceTurnedLastMonth: -1 }), R.priceTurnedShown({ priceTurnedThisMonth: -1, priceTurnedLastMonth: 2 })],
@@ -2600,7 +2633,10 @@ function run(srcDir) {
       [R.sanitizePlan({ early: 400, risePct: 15, saleMask: 0, riseMask: 0x3e }), R.sanitizePlan({ early: 400, risePct: 15, saleMask: 0xfff, riseMask: 0xffe })],
       [{ early: 400, risePct: 15, saleMask: 0x1e, riseMask: 0x1c }, { early: 400, risePct: 15, saleMask: 0xfff, riseMask: 0xe }]);
     eq("T284.3 compound rises, each snapped to 20, capped", [R.priceAfter(DEF, 0), R.priceAfter(DEF, 1), R.priceAfter(DEF, 2),
-      R.priceAfter({ early: 2000, risePct: 50, saleMask: 0x1e, riseMask: 0x8 }, 3)], [400, 460, 520, 2000]);
+      R.priceAfter({ early: 3000, risePct: 50, saleMask: 0x1e, riseMask: 0x8 }, 3)], [400, 460, 520, 3000]);
+    eq("T320.1 a plan from before the 3,000 slider keeps its prices: 1,900 with 15 % rises, 800 with 50 % rises; an early price above 2,000 does not rise",
+      [[1900, 15], [800, 50], [2400, 15]].map(([early, risePct]) => [1, 2, 3].map((n) => R.priceAfter({ early, risePct, saleMask: 0x1e, riseMask: 0x1c }, n))),
+      [[2000, 2000, 2000], [1200, 1800, 2000], [2400, 2400, 2400]]);
     eq("T284.3 default plan phases by season month", Array.from({ length: 12 }, (_, m) => R.planPhaseAt(DEF, m)),
       ["before", "opening", "opening", "stepped", "stepped", "closed", "closed", "closed", "closed", "closed", "closed", "closed"]);
     {
@@ -3634,9 +3670,9 @@ function run(srcDir) {
       [seatsTsx.includes("seatBarParts(r.inside, r.seats)"), seatsTsx.includes("HUB_FMT.seatsOf"), /opacity/.test(seatsTsx), bldTsx.includes("hubTriggers.focusBuilding(r.building)")],
       [true, true, false, true]);
     const seatsCs = fs.readFileSync(path.join(csDir, "Systems", "SeatRules.cs"), "utf8");
-    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88; r15 hazfix: 89; T355c: 90; T352f: 91; r23 hub: 92; r25 hubbuild: 93; r29 objectactions: 94; r30 buildings: 95; r65 liftfeed: 96; r70 fixes: 97; r112 picking: 98; r113 drawconfirm: 99; r114 signs: 100; r143 people in line: 101; r152 season hold: 102; r154 lodge season: 103; r206 loose ends: 104; r228 park wait: 105; r229 night hours: 106; r247 cat track mode: 107; r254 open season + r257 lodge jobs + r255 trail tool checks: 108; r264 base areas: 109; r268 connect refused: 110; trail map areas: 111; r277 grooming sheds and pump houses: 113; r279 sunset: 114; r286 grooming demand: 115; r293 snowfall now and danger cause: 116; r295 lift reason: 117; r296 avalanche legend: 118; r304 even slope: 120; r310 lesson price: 123; r311 lesson demand: 124; r307 map slide line: 122; r301 art style: 125)",
+    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88; r15 hazfix: 89; T355c: 90; T352f: 91; r23 hub: 92; r25 hubbuild: 93; r29 objectactions: 94; r30 buildings: 95; r65 liftfeed: 96; r70 fixes: 97; r112 picking: 98; r113 drawconfirm: 99; r114 signs: 100; r143 people in line: 101; r152 season hold: 102; r154 lodge season: 103; r206 loose ends: 104; r228 park wait: 105; r229 night hours: 106; r247 cat track mode: 107; r254 open season + r257 lodge jobs + r255 trail tool checks: 108; r264 base areas: 109; r268 connect refused: 110; trail map areas: 111; r277 grooming sheds and pump houses: 113; r279 sunset: 114; r286 grooming demand: 115; r293 snowfall now and danger cause: 116; r295 lift reason: 117; r296 avalanche legend: 118; r304 even slope: 120; r310 lesson price: 123; r311 lesson demand: 124; r307 map slide line: 122; r301 art style: 125; worth of a day: 126; room without parking: 127; budgets: 128; out of time: 129)",
       [/MonthFrames = 262144\.0/.test(seatsCs), BIND.HUB_CONTRACT, new RegExp("HubContract = " + BIND.HUB_CONTRACT + ";").test(fs.readFileSync(path.join(csDir, "Systems", "SkiResortHubUISystem.cs"), "utf8"))],
-      [true, 126, true]);
+      [true, 129, true]);
     // 1.1 T351b: the harness scenarios of the lunch break: a roadless linked row, a roadless unlinked row, the break off (header tip), the Today row
     const lunchSc = (n) => sc["Ash Flat (runs, lifts, problems), " + n];
     eq("T-seats.15 harness (T351b): roadless linked and roadless unlinked rows exist in the scenarios; the lunch off scenario turns every row off and has no lunches",
@@ -4156,12 +4192,12 @@ function run(srcDir) {
   {
     const sh = (xs) => xs.map((x) => x.kind === "space" ? "_" + x.grow : x.kind === "gap" ? "_" + x.grow : x.kind === "label" ? `L${x.index}:${x.grow}` : `${x.kind[0]}${x.at}`).join(" ");
     eq("T126.6 scoreTickRow: spaces in points, the ticks, the value marker (rounded, clamped, on a tick it replaces it); unknown: ticks only",
-      [157, 50, 0, 250, 9.6, -1, NaN, null].map((v) => sh(R.scoreTickRow(v))),
-      ["_10 t10 _40 t50 _70 t120 _37 v157 _43", "_10 t10 _40 v50 _70 t120 _80", "v0 _10 t10 _40 t50 _70 t120 _80", "_10 t10 _40 t50 _70 t120 _80 v200",
-        "_10 v10 _40 t50 _70 t120 _80", "_10 t10 _40 t50 _70 t120 _80", "_10 t10 _40 t50 _70 t120 _80", "_10 t10 _40 t50 _70 t120 _80"]);
-    eq("T126.7 scoreLabelCells: Park [0, 20], Tourist attraction [30, 70], Landmark [85, 155] of 200 (each centered on its tick)",
+      [157, 50, 0, 350, 9.6, -1, NaN, null].map((v) => sh(R.scoreTickRow(v))),
+      ["_10 t10 _40 t50 _70 t120 _37 v157 _83 t240 _60", "_10 t10 _40 v50 _70 t120 _120 t240 _60", "v0 _10 t10 _40 t50 _70 t120 _120 t240 _60", "_10 t10 _40 t50 _70 t120 _120 t240 _60 v300",
+        "_10 v10 _40 t50 _70 t120 _120 t240 _60", "_10 t10 _40 t50 _70 t120 _120 t240 _60", "_10 t10 _40 t50 _70 t120 _120 t240 _60", "_10 t10 _40 t50 _70 t120 _120 t240 _60"]);
+    eq("T126.7 scoreLabelCells: Park [0, 20], Attraction [30, 70], Landmark [85, 155], Top resort [180, 300] of 300 (each centered on its tick)",
       [sh(R.scoreLabelCells()), sh(R.scoreLabelCells([100], 200)), sh(R.scoreLabelCells([0, 200], 200)), R.SCORE_TICKS, R.SCORE_MAX],
-      ["L0:20 _10 L1:40 _15 L2:70 _45", "L0:200", "L0:0 _200 L1:0", [10, 50, 120], 200]);
+      ["L0:20 _10 L1:40 _15 L2:70 _25 L3:120", "L0:200", "L0:0 _200 L1:0", [10, 50, 120, 240], 300]);
     eq("T126.8 multiplierPct: 1.15 -> 115, 1.625 -> 163, 1 -> 100; unknown -> -1", [1.15, 1.625, 1, 0, -1, NaN].map(R.multiplierPct), [115, 163, 100, 0, -1, -1]);
     const ov126 = read(path.join("hub", "OverviewView.tsx"));
     eq("T126.9 the receipt: Variety and Vertical as percents, the sum and the diminishing step as rows (no \"counts as\"), no halved label",

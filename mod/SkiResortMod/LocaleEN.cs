@@ -1649,6 +1649,7 @@ namespace SkiResortMod
                 // is about ski-day guests with a car who never arrived (most never left home), not an unreachable lodge; the [reach] log
                 // line reads the row text from the active dictionary, so it follows these texts.
                 { "SkiResort.Hub.PROBLEM[SkiDaysCannotReach]", "Ski-day cars not arriving" },
+                { "SkiResort.Hub.PROBLEM[SkiDaysOutOfTime]", "Guests not arriving in time" },
                 { "SkiResort.Hub.PROBLEM[DepotNoHillLodge]", "Bus depot: no hill lodge" },
                 { "SkiResort.Hub.PROBLEM[DepotNoRoad]", "Bus depot: road required" },
                 { "SkiResort.Hub.PROBLEM[SkiDaysNoGuestsNear]", "Nearest guests: {KM}" },
@@ -1686,6 +1687,7 @@ namespace SkiResortMod
                 // Top-level ski schools on no Welcome Sign (C# HubProblemCode SchoolsNotLinked; its row text is FMT below).
                 { "SkiResort.Hub.PROBLEM_TIP[SchoolsNotLinked]", "Out of range of every Welcome Sign, so they teach nobody." },
                 // 600 m is the parking census radius (SkiParkingRules.RadiusM, CatalogGuard T6c), 800 m the slopeside distance.
+                { "SkiResort.Hub.PROBLEM_TIP[SkiDaysOutOfTime]", "Many guests run out of time on the way, so fewer set out." },
                 { "SkiResort.Hub.PROBLEM_TIP[SkiDaysCannotReach]", "Many recent car guests did not reach the lodge in time. Fewer are sent." },
                 // The tip names the dominant failure cause (the row's Detail, SkiDayRules.ReachCause). The plain tip above stays for no clear cause.
                 { "SkiResort.Hub.PROBLEM_TIP[SkiDaysCannotReachNoRoute]", "Most recent car trips found no route to the lodge. Fewer are sent." },
@@ -1719,7 +1721,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.TILE[Lifts]", "Lifts" },
                 { "SkiResort.Hub.TILE[Guests]", "Guests" },
                 { "SkiResort.Hub.TILE[Money]", "Finances" },
-                { "SkiResort.Hub.TILE_TIP[Attraction]", "The game's Tourist Appeal scale: a park is about 10, a landmark about 120. Maximum 200." },
+                { "SkiResort.Hub.TILE_TIP[Attraction]", "The game's Tourist Appeal scale: a park is about 10, a landmark about 120. Maximum 300." },
                 { "SkiResort.Hub.TILE_TIP_HELD", "Checking trails and snow after loading. The game keeps the saved score meanwhile." },
                 { "SkiResort.Hub.TILE_TIP[Runs]", "Trails fully open now, out of all trails in this ski area." },
                 // The carriers stop without power (ChairPinSystem hold, the tram Held), CG-T8.
@@ -1730,8 +1732,9 @@ namespace SkiResortMod
                 { "SkiResort.Hub.TILE_TIP_EST", "≈ Some income or costs are not counted yet. They show as 0." },
                 { "SkiResort.Hub.TILE_TIP_EST_BUILDINGS", "≈ The game's bill for buildings and wages is not known yet." },
                 { "SkiResort.Hub.SCORE_TICK[Park]", "Park" },
-                { "SkiResort.Hub.SCORE_TICK[Attraction]", "Tourist attraction" },
+                { "SkiResort.Hub.SCORE_TICK[Attraction]", "Attraction" },
                 { "SkiResort.Hub.SCORE_TICK[Landmark]", "Landmark" },
+                { "SkiResort.Hub.SCORE_TICK[TopResort]", "Top resort" },
                 { "SkiResort.Hub.RECEIPT[LodgeBase]", "Lodge base" },
                 { "SkiResort.Hub.RECEIPT[LodgeBaseHalf]", "Lodge base in summer" },
                 // the off-season lodge base (SkiResortScore.OffSeasonLodgeShare), named by its season
@@ -1783,7 +1786,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.RECEIPT_TIP[Efficiency]", "To raise it, give the Welcome Sign and its lodges staff, power, water, garbage pickup and budget. A one-day average, from 25% to 100%." },
                 { "SkiResort.Hub.RECEIPT[Result]", "Attraction" },
                 { "SkiResort.Hub.RECEIPT[ResultNoLodge]", "Attraction, no lodge" },
-                { "SkiResort.Hub.RECEIPT_TIP[Result]", "Up to 200. A lodge's own info panel shows 0: it does not show this score." },
+                { "SkiResort.Hub.RECEIPT_TIP[Result]", "Up to 300. A lodge's own info panel shows 0: it does not show this score." },
                 { "SkiResort.Hub.ICON[green]", "green" },
                 { "SkiResort.Hub.ICON[green]@EU", "green or blue" },
                 { "SkiResort.Hub.ICON[blue]", "blue" },
@@ -1914,7 +1917,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.MONEY_PASS_TIP[Residents]", "Residents buy it before the winter." },
                 // Per-area prices.
                 { "SkiResort.Hub.MONEY_PRICE_TIP[Own]", "This area has its own ticket price." },
-                { "SkiResort.Hub.MONEY_PRICE_TIP[Default]", "This area uses the default ticket price from the Options." },
+                { "SkiResort.Hub.MONEY_PRICE_TIP[Default]", "This area uses the ticket price from the Options." },
                 { "SkiResort.Hub.MONEY_USE_DEFAULT[Ticket]", "Use the default ticket price" },
                 { "SkiResort.Hub.MONEY_USE_DEFAULT[Pass]", "Use the default pass plan" },
                 { "SkiResort.Hub.MONEY_USE_DEFAULT[Lesson]", "Use the default lesson price" },
@@ -1950,7 +1953,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.MONEY_LEGEND[Winter]", "Winter" },
                 { "SkiResort.Hub.MONEY_LEGEND[Now]", "Now" },
                 { "SkiResort.Hub.MONEY_PRICE_TIP[Passes]", "Pass holders always come." },
-                { "SkiResort.Hub.MONEY_PRICE_TIP[Attraction]", "To charge more, raise the attraction. It counts from 100 to 200." },
+                { "SkiResort.Hub.MONEY_PRICE_TIP[Attraction]", "To charge more, raise the attraction. It counts from 100 to 300." },
                 { "SkiResort.Hub.MONEY_PRICE_TIP[Lodges]", "To charge more, build better lodges." },
                 { "SkiResort.Hub.MONEY_PRICE_TIP[Max]", "Guests accept the top prices here." },
                 { "SkiResort.Hub.MONEY_PASS_TIP[Lower]", "To sell more passes, lower the pass price." },
@@ -2565,7 +2568,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.TILE_TIP_PARTLY", "Patchy: {N}" },
                 { "SkiResort.Hub.TILE_TIP_UNFINISHED", "Not complete yet: {N}" },
                 { "SkiResort.Hub.TILE_TIP_LAST", "{MONTH}: {N}" },
-                { "SkiResort.Hub.SCORE_BAR_TIP", "{NOW} now, {FULL} at full efficiency, out of 200. A park is about 10, a tourist attraction 50, a landmark 120." },
+                { "SkiResort.Hub.SCORE_BAR_TIP", "{NOW} now, {FULL} at full efficiency, out of 300. A park is about 10, a tourist attraction 50, a landmark 120." },
                 { "SkiResort.Hub.RECEIPT_TIP_LODGES", "Active lodges: {N}" },
                 { "SkiResort.Hub.RECEIPT_PARTS", "(trails {RUNS} + lifts {LIFTS}) × variety {VARIETY} × vertical {VERTICAL}" },
                 // The parts line with the school term and the lodge base's best lodge
@@ -2642,8 +2645,9 @@ namespace SkiResortMod
                 // PRICE = the early price (the slider's). The [Demand] variant is drawn while the sale months are not known.
                 { "SkiResort.Hub.MONEY_PASS_LINE", "Season pass, early price {PRICE}" },
                 { "SkiResort.Hub.MONEY_PASS_LINE[Demand]", "Season pass, early price {PRICE} · {WORD}" },
-                { "SkiResort.Hub.MONEY_PRICE_TIP[Above]", "Above {FULL}, fewer guests choose a ski day." },
-                { "SkiResort.Hub.MONEY_PRICE_TIP[Outings]", "Tourist groups on an outing put up with more: none turn away up to {FULL}." },
+                { "SkiResort.Hub.MONEY_PRICE_TIP[Above]", "Above {FULL}, guests on a tight budget stay away first." },
+                { "SkiResort.Hub.MONEY_PRICE_TIP[AboveAll]", "Above {FULL}, fewer guests come." },
+                { "SkiResort.Hub.MONEY_PRICE_TIP[Outings]", "On an outing, almost all tourist groups stay up to {FULL}." },
                 { "SkiResort.Hub.MONEY_PRICE_TIP[Example]", "At {PRICE}, about {PCT} fewer guests ski than at {FULL}." },
                 { "SkiResort.Hub.MONEY_PASS_TIP[Above]", "Above {FULL}, fewer households buy a pass." },
                 { "SkiResort.Hub.MONEY_PASS_TIP[Example]", "At {PRICE}, about {PCT} fewer households buy than at {FULL}." },
@@ -2855,7 +2859,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.NEXT[Run]", "Natural trails have no upkeep. The others pay upkeep per hectare." },
                 // The Guests view's ski-day line when parking limits the room, and its tooltip.
                 { "SkiResort.Hub.SKI_DAYS[RoomParking]", "Parking: {N} more by car" },
-                { "SkiResort.Hub.SKI_DAYS_TIP[Parking]", "Car guests need free parking within {DIST} of a road lodge. To raise it, add parking there." },
+                { "SkiResort.Hub.SKI_DAYS_TIP[Parking]", "Guests who drive need free parking within {DIST} of a road lodge. Add parking there for more of them." },
                 // Park district note: the Finances view, under the ticket row, while any resort building stands in a vanilla park district.
                 { "SkiResort.Hub.MONEY_NOTE[District]", "A park district covers part of your resort. Guests who paid its entry fee skip the lift ticket." },
                 // The lift term of the skier room.

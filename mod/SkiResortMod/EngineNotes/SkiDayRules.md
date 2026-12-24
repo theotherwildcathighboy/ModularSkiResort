@@ -64,12 +64,14 @@ One guest is one lesson:
 - Older days fade as today's guests come in: 3 / (3 + today's guests). A new day starts with them as 16 guests at most.
 - The line shows the typical trip, not the slowest one. The two hours on the hill are the margin.
 
-The way back (`EndTripDay`, once a game day): arrivals teach the better traffic by themselves. A trip time so long that nobody is sent teaches
+The day of the lessons runs from 05:00 to 05:00 (`LearnDayKey`). A night hill closes at 22:00, and late guests are watched until 04:00.
+
+The way back (`EndTripDay`, once a day): arrivals teach the better traffic by themselves. A trip time so long that nobody is sent teaches
 nothing. So a day that refused guests for time and taught by fewer than 8 trusts the older days less. With no guest on the road, a quarter
 of their weight is left. In summer nothing moves.
 
-`SkiDayTests` runs ten days offline (`TenDays`): a fixed part of 1 and of 4.5 hours, traffic that gets worse and better again. The same days must fail
-with a line through zero and without the way back.
+`SkiDayTests` runs ten days offline (`TenDays`): a fixed part of 1 and of 4.5 hours, traffic that gets worse and better again. It also has
+8 guests a day with 1 in 20 lost, and a village with a far suburb. The same days must fail with a line through zero and without the way back.
 
 `SpeedKmPerHour` is the plain speed of the arrivals. Only the logs read it.
 
@@ -100,7 +102,10 @@ The hub row "Ski-day cars not arriving" (`UpdateCannotReach`) now names a cause.
   4. OutOfTime: moved off, no path marker, and the deadline passed (outcome Expired).
   5. None: gone or retargeted after moving off with no marker (the guest changed plans). No cause is claimed.
 - `RecordCause` adds 1 to the cause. `RecordOutcome` fades the four counters with `Arrived` and `Failed` (x 0.975 per outcome). So the
-  causes use the same window as the trigger.
+  causes use the same window as the trigger (`RecentConfidence`).
+- `Confidence`, the factor on every chance, has its own counters `DaysArrived` and `DaysFailed`. They do not fade within a day. At 05:00 `EndTripDay`
+  scales the older days down to as many guests as ended that day, 40 to 400. Then it adds the day. Both together go on as 400 at most. So a large hill remembers about two days. A hill with 8 guests a day remembers
+  about 40 guests. A fade per outcome let the last trips of a day decide, and those are the ones that ran out of time.
 - `DominantCause`: the largest counter wins. It must be at least 5 and at least half of the faded `Failed`. Else None, and the hub shows
   the plain tip.
 - The counters are on `ClassTrack`, in memory only. Nothing is saved. A load starts them at 0, as it does the trigger.

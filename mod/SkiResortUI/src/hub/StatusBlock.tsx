@@ -169,6 +169,7 @@ export function ProblemText({ p, t }: { p: ProblemRow; t: Translate }): JSX.Elem
     case "hazardDebris": return <LocText entry={HUB_FMT.problemHazardDebris} args={{ N }} />;
     case "signNoRoad": return <>{t(HUB_LOC.problemSignNoRoad)}</>;
     case "lodgeNoRoad": return <NoRoadProblemText p={p} t={t} />;
+    case "skiDaysOutOfTime": return <>{t(HUB_LOC.problemSkiDaysOutOfTime)}</>;
     case "skiDaysCannotReach": return <>{t(HUB_LOC.problemSkiDaysCannotReach)}</>;
     case "skiDaysNoGuestsNear": return <LocText entry={HUB_FMT.problemSkiDaysNoGuestsNear} args={{ KM: numArg(p.detail * 100, Unit.Length) }} />;
     case "noParkingNearLodge": return <ParkingProblemText p={p} t={t} />;
@@ -370,6 +371,7 @@ function problemTip(p: ProblemRow, factors: readonly ProblemRow[], live: ResortL
     case "freeLodges": body = t(HUB_LOC.problemTipFreeLodges); break;
     case "hazardClosed": body = t(HUB_LOC.problemTipHazardClosed); break;
     case "hazardDebris": body = t(HUB_LOC.problemTipHazardDebris); break;
+    case "skiDaysOutOfTime": body = t(HUB_LOC.problemTipSkiDaysOutOfTime); break;
     case "skiDaysCannotReach": body = t(reachTip(p.detail)); break;
     case "skiDaysNoGuestsNear": body = t(HUB_LOC.problemTipSkiDaysNoGuestsNear); break;
     case "noParkingNearLodge":

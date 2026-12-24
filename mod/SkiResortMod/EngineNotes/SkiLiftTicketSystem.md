@@ -154,11 +154,11 @@ of (household, season) or a standing that 1.0.2 already writes.
 ## Per-area prices (1.0.4, `SkiLiftTicketSystem.Prices.cs`, `SkiPassPlanRules.cs`)
 
 Each ski area (Welcome Sign) has its own day ticket and its own season pass plan. The plan has 4 parts:
-- the early price (20-2,000, step 20).
+- the early price (20-3,000, step 20).
 - the rise per step (0-50 %, step 5).
 - the season months on sale (one unbroken run, bits 0..11, 0 = July on a December winter).
 - the months a rise starts (inside the run, never on its first month, at most 3).
-Prices rise compound, and each rise snaps to 20 (`PriceAfter`).
+Prices rise compound, and each rise snaps to 20 (`PriceAfter`). A rise ends at 2,000 (`PassRiseTop`), as before the slider went to 3,000. So a sale in progress and an old plan keep their prices. An early price above 2,000 does not rise.
 
 **Persisted state:**
 - On the sign: `SkiPassPlan` (36 bytes, v1). Its flags are FlagOwnTicket, FlagOwnPlan and FlagLockedDefault. The component holds the
@@ -196,20 +196,40 @@ lock is due. It seeds the own plan from the next plan, sanitizes it, writes the 
 ahead. The winter start is never earlier than position 5, so the default calendar never sees it. `Demand = s x
 clamp01((12 t s - p) / (8 t s))`, and at s = 1 this is exactly PassFactor. There is no hard cap on late sales.
 
-**Worth of a day (1.2, `SkiWorthRules.cs`).** `Compose` works out `AreaPrice.Worth` = Q = clamp(attraction, 100, 200) / 100, in this one
+**Worth of a day (1.2, `SkiWorthRules.cs`).** `Compose` works out `AreaPrice.Worth` = Q = clamp(attraction, 100, 300) / 100, in this one
 place. The attraction is the one of the fully open area (`PresaleResult`), so it does not move with thaw, closed trails, staffing or a
 power cut. Nothing is smoothed or saved. While the area has no score (the first ticks after a load), `WorthKnown` is false and Q is
 `UnknownWorth(ticket)`, so the ticket reads as accepted. The gate, the outing check and the ski days wait for `WorthKnown`. The hub shows
 "–" and a green track until then.
 - The price curves stretch with it: `(240 Q + tolerance - price) / 200 Q` and `(300 Q + tolerance - price) / 200 Q` (`SkiDayRules`). At Q = 1
-  they are the old ones for every price up to 200. The slider goes to 400, where the price is held.
+  they are the old ones for every price up to 200. The slider goes to 500, where the price is held.
 - The residents' cap is 0.20 Q (`Chance`). The tourists' cap stays 0.30.
 - `Judged` = min(ticket, 200 Q) is the ticket that lesson demand and lodge spend are judged against.
 - `PassTicket` = min(ticket, `BestTicket`) is the ticket that the season pass and the destination pass are judged against. `BestTicket` =
   (240 Q + tolerance) / 2 earns the most from the ski-day curve. The pass plan locks when the sale starts, the ticket does not. Without this
   bound a player sets a ticket nobody pays, sells dear passes and lowers the ticket (+52 % in Old Tappan). The tolerance is the best one of
   the lodges near the runs, open or closed (`PresaleTolerance`), so a lodge closed for the summer moves nothing.
-- A guest's own factor (income) would multiply Q in the readers of `AreaPrice.Worth`.
+
+**A guest's own budget (1.2, `SkiBudgetRules.cs`).** The readers of `AreaPrice.Worth` judge the price at `GuestWorth` = Q x budget, held between 1 and Q x Q. The
+budget is a square root, so half the money does not mean half the price.
+- Residents: `Household.m_Income` minus `PropertyRenter.m_Rent`, over the square root of the household size, against 0.6 of the middle wage.
+  The game writes `m_Income` (wages after tax, benefits and pensions) and compares it with the rent itself. No income reads
+  the smallest budget, also for a new household before its first update.
+- Tourists: the money per person against half of the average purse of a new party (`m_TouristInitialWealthOffset`). The median party has spent
+  almost half of its purse.
+- `SkiDaySystem.BudgetRefs` reads both numbers from `EconomyParameterData` each pass, so economy mods and difficulties move them too.
+- Both budgets lie between 0.7 and 1.4. The two references are set on measured incomes and purses of two cities (Corwen, Old Tappan).
+  The average guest there accepts what the curve without budgets says, within 1.5 points at tickets of 130, 200 and 300.
+  A city with lower incomes comes out below the curve, a richer one above it.
+- The two limits protect small hills: at Q = 1 every guest has a worth of 1, as without budgets. The spread grows with Q, in full from about Q = 1.4, so
+  there is no jump at an attraction of 100. A lower limit alone would let only the rich guests differ there, and small hills would earn more.
+- The season pass is judged at the sale only (SaleJob, and TicketJob for the first arrival). A holder has P = 1 at the hill, so no budget counts twice.
+- The destination pass keeps the area's curve. `DestShare` must give the same answer on every day of a stay, and the purse falls during it.
+- The door check of an outing runs on the main thread. It gets the party's money and size from the rows of `SkiOutingSnapSystem`, so it waits for no job.
+  The gate reads the live purse, which can be smaller by then. So the gate accepts a party that the door let in that day (`LetInAtDoor`, memory only).
+- `ClaimJob` reads the money of the households, so it shares the `Resources` buffers with the vanilla systems that write them. The new waits, in either
+  direction, are with `CityServiceUpkeepSystem`, `FireSimulationSystem`, `PropertyRenterSystem`, `ResourceProducerSystem`, `ServiceFeeSystem`,
+  `StorageTransferSystem`, `TaxSystem` and `TradeSystem`. The cost is not measured yet.
 
 ## Ski lessons
 

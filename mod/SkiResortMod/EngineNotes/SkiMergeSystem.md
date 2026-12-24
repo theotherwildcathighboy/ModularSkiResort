@@ -47,6 +47,10 @@ AttractionData (AttractionSystem.cs:79-121).
 - On the tick of the building's own slice, the job reads V from the provider (vanilla wrote it this frame) into the runtime
   `SkiMergedVanillaAttraction` (never saved). Then it writes the combine.
 - On other ticks, it writes the combine of the cached V.
+- A merged building that is not counted gets the share 0, so its provider is V again at once. It can be switched off, too far, without an area or burned down.
+- Vanilla never writes a ruin, because its query leaves `Destroyed` out. TourismSystem still counts it. The provider of a ruin holds our own value, so V is not read there.
+  A ruin keeps the V read before the fire. After a load that V is not known, and the ruin gets 0.
+- An unmerge (`Strip`) writes V back in the same step (`DropShare`).
 
 The system writes nothing until V is known, so the saved value stands after a load. Only the simulation tick reads V (`m_SimTick`). A
 paused recompute's write would read back our own last value and grow it. P0 measured: 185 read, 210 written, no flicker over 1,215 UI

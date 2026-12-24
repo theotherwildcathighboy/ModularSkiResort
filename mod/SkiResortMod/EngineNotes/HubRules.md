@@ -115,6 +115,7 @@ rule R17 of mod/SkiResortUI/tools/check-bundle.js compares each name and value w
     - `NoLift` keeps "baseStation".
   - No lift, no runs, unserved, unrateable / rating / flat.
   - The ski-day rows:
+    - `SkiDaysOutOfTime` severity 2, by any way to travel. It replaces `SkiDaysCannotReach` with the cause "out of time".
     - `SkiDaysCannotReach` severity 2.
     - `NoParkingNearLodge` and `LodgeNotSlopeside` severity 1, count = `min(n, Lodges)`, none when 0.
     - `LodgeNotSlopeside` only when the area has runs (Runs > 0).
