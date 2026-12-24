@@ -22,7 +22,7 @@ window.__frame = async (pts, zoom) => {
     out = null;
     for (const [x, z] of pts) {
       const p = JSON.parse(await __cmd({ op: "project", wx: x, wz: z }));
-      if (!p.inFront || p.client[0] < innerWidth * 0.25 || p.client[0] > innerWidth * 0.75 || p.client[1] < innerHeight * 0.12 || p.client[1] > innerHeight * 0.72) out = [x, z];
+      if (!p.inFront || p.client[0] < innerWidth * 0.33 || p.client[0] > innerWidth * 0.75 || p.client[1] < innerHeight * 0.12 || p.client[1] > innerHeight * 0.66) out = [x, z];
     }
     if (!out) return null;
   }
@@ -31,7 +31,13 @@ window.__frame = async (pts, zoom) => {
 // The verdict of the active tool at a point: {ok, hit, words}. `canApply` (hover op) is the game's own test and knows no language. A bridge
 // without it leaves the tooltip: the game shows the hint "Place" only while a click counts (InputHintsTooltipSystem.cs:75-85).
 window.__verdict = async (x, z, frames = 25) => {
-  const r = JSON.parse(await __st({ op: "seq", steps: [{ op: "move", wx: x, wz: z, frames: 3 }, { op: "wait", frames }, { op: "hover" }] }));
+  const look = async () => JSON.parse(await __st({ op: "seq", steps: [{ op: "move", wx: x, wz: z, frames: 3 }, { op: "wait", frames }, { op: "hover" }] }));
+  let r = await look();
+  // The game keeps mouseOverUI until the mouse moves, so after a camera jump it can be left over from before: move away and look again
+  for (let k = 1; k <= 3 && !r.error && r.results[0].hover.mouseOverUI; k++) {
+    await __st({ op: "seq", steps: [{ op: "move", x: innerWidth * (0.4 + 0.05 * k), y: innerHeight * 0.4, frames: 4 }, { op: "wait", frames: 15 * k }] });
+    r = await look();
+  }
   if (r.error) return { ok: false, words: [r.error], stop: true };
   const h = r.results[0].hover;
   if (h.mouseOverUI) return { ok: false, words: ["the UI is under the cursor"], stop: true };
@@ -113,7 +119,7 @@ window.__net = async (prefab, pts, mode = "Straight") => {
   let stop = null; const heights = [], high = pts.some(p => p[2] !== undefined);
   try {
     for (let i = 0; i < pts.length && !stop; i++) {
-      if (high) heights.push(await __netHeight(pts[i][2] || 0));
+      const at = await __netHeight(pts[i][2] || 0); if (high) heights.push(at);   // the tool keeps the last height, so a road after a tunnel needs it too
       const v = await __verdict(pts[i][0], pts[i][1], 12);
       // The tooltip's word is another one for a net, so an older bridge gets the click and the count below tells
       const ok = v.ok || (!v.stop && v.hit && JSON.parse(await __cmd({ op: "hover" })).canApply === undefined);
@@ -148,7 +154,33 @@ window.__line = async (type, stops, { vehicles = null, reach = 40, prefab, stop,
   }
   const tool = await op({ op: "tool", prefab: plan.linePrefab }); if (!tool.ok) return fail(tool.error);
   // The cursor on the stop itself: a pole is thin, so a few spots around it. Then the paths, and the game's verdict.
+  // A platform below the ground: the entrance hides it from above, so the underground view and a camera that looks down along the track.
+  const deep = async (s) => {
+    if (s.deep === undefined) {
+      const c = ((await op({ op: "dump", all: ["Game.Routes.TransportStop", "Game.Objects.Transform"], none: ["Game.Common.Deleted", "Game.Tools.Temp"], show: ["Game.Objects.Transform"], limit: 5000 })).rows || []).find(r => r.entity === s.entity);
+      const ground = (await op({ op: "heights", x0: s.x, z0: s.z, x1: s.x + 1, z1: s.z, step: 1 })).min, t = c && c.Transform;
+      s.deep = t && ground - t.m_Position.y > 6 ? { y: t.m_Position.y, down: ground - t.m_Position.y, yaw: 2 * Math.atan2(t.m_Rotation.value.y, t.m_Rotation.value.w) * 180 / Math.PI } : null;
+    }
+    return s.deep;
+  };
+  const aimDeep = async (s, d) => {
+    let seen = "nothing", t = null;
+    engine.trigger("tool.setUndergroundMode", true); await __sleep(200);
+    for (const turn of [90, 270, 60, 120, 0, 180]) {
+      const yaw = (d.yaw + turn + 720) % 360, a = yaw * Math.PI / 180, back = d.down / Math.tan(40 * Math.PI / 180);
+      const r = JSON.parse(await __st({ op: "seq", steps: [{ op: "camera", wx: s.x - Math.sin(a) * back, wz: s.z - Math.cos(a) * back, zoom: 160, tilt: 40, yaw }, { op: "settle" }] })); if (r.error) return "camera: " + r.error;
+      const p = await op({ op: "project", wx: s.x, wz: s.z, wy: d.y + 0.3 }); if (!p.inFront) continue;
+      await __st({ op: "seq", steps: [{ op: "move", x: p.client[0], y: p.client[1], frames: 3 }, { op: "wait", frames: 15 }] });
+      t = await op({ op: "line", action: "tool" }); if (!t.ok) return t.error;
+      if (!t.last || t.last.stop !== s.entity) { seen = t.last && t.last.stop || "nothing"; continue; }
+      for (let k = 0; k < 60 && !(t.pathReady && t.canApply); k++) { await __sleep(250); t = await op({ op: "line", action: "tool" }); }
+      if (t.pathReady && t.canApply) return null;
+      return (t.pathReady ? __tips().split(" | ").map(w => w.split("@")[0]).slice(-6).join("; ") : "the tool's path search did not end") || "the game gave no reason";
+    }
+    return "the tool finds " + seen + " instead of the stop " + s.entity + " below " + s.x + "," + s.z;
+  };
   const aim = async (s) => {
+    const below = await deep(s); if (below) return aimDeep(s, below);
     const camera = await __frame([[s.x, s.z]], 160); if (camera) return camera;
     let words = [], t = null;
     for (const [dx, dz] of [[0, 0], [0.7, 0], [-0.7, 0], [0, 0.7], [0, -0.7], [1.5, 0], [-1.5, 0], [0, 1.5], [0, -1.5], [2.5, 2.5], [-2.5, -2.5], [2.5, -2.5], [-2.5, 2.5]]) {

@@ -56,7 +56,21 @@ node tools\testbridge\br.mjs line action=delete line="Bus 3" stops=true
   checks that the tool holds the right stop, that the path search is over and that the game allows it.
 - The reply: `ok`, `line`, `entity`, `stops` (`new` or not), `target`, `max`, `warnings`, `text` from `transit`. Refused: `refused`, `stoppedAt` (index of the
   stop) and `placed`, the new stops that stay without a line.
+- Subway stations have one stop per direction: `dump all=["Game.Routes.TransportStop","Game.Routes.SubwayStop"]` lists them. Give the ids in the order of the
+  round, out on the right-hand track, back on the other. The helper looks at a platform from the side in the underground view, since the entrance hides it from above.
+- No vehicle comes though the depot has some: every failed request doubles the wait for the next one, up to about a minute at speed 8. Look first at the
+  depot's `m_RoadEdge` (0:0 = no road at the middle of its front), then at the track (next section).
 - The line starts empty: vehicles come from the depots while the simulation runs. Look at `transit` before you add one, all lines of a type share them.
+
+## A subway
+
+- `SubwayStation01`: 24 x 16 m by a road, platform 200 m long, 20 m deep, along the building's own x axis. A building in the way has to go first (`__doze`).
+- `SubwayYard01`: 352 x 160 m, road along the middle of its front. Its tracks are four separate groups. Seen from the front, the ends lie 30 m behind the
+  middle and closer. The trains stand on the three groups in front; the double track at the back holds none. Connect a group with trains.
+- Track: `__net('Double Subway Track', [[x,z,-20],[x,z,-32.5]])`. The third value is the depth below the ground at that point, 50 m at most; the slope limit is 20 %.
+  First `engine.trigger('tool.setElevationStep', 2.5)`. Curves: `'SimpleCurve'` with start, corner, end; the corner has to keep to the slope limit too.
+- "Overlapping items" below the ground is a tunnel: `dump` the edges and look at their height. Leave more than 10 m between a subway and a road tunnel.
+- `heights` reads the city that is loaded now. Check with `now` which one that is.
 
 ## Building a city from scratch (citybuilder, 2026-11-15)
 
