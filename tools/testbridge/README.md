@@ -46,6 +46,7 @@ node tools\testbridge\br.mjs js "@probe.js" --with planner-helpers.js --out repl
 | `<op> key=value ...` | any op: `transit`, `rider action=day`, `skier action=read`, `perf action=mod`, `time minutes=1440`, `sim speed=0` |
 | `read <group.name>` | one UI binding: `skiResort.lifts`, `.runs`, `.runLive`, `.resorts`, `.resortLive`, `.problems`, `.buildings`, `.city`, `.liftRiders` (the shown area only) |
 | `js <script or @file>` | an expression or statements in the page (the last value comes back), promises awaited, up to `--timeout` seconds |
+| `watch every=30 "line=Bus 3" depot=Bus "until=Bus3.waiting > 500"` | values by the game clock into a CSV, stops on the condition ([ref/measuring.md](ref/measuring.md)) |
 | `popups`, `run <speed>`, `focus`, `errors since=<serial>`, `wait <s>`, `quit` | see above |
 
 - `--pick a.b,c.0.d,list.*.name` keeps those paths. A whole `status` is 1.2 KB, `resortLive` 7 KB: pick.
@@ -96,7 +97,7 @@ Older notes cite this README by section name. Each section kept its name:
 | [ref/building.md](ref/building.md) | Building a test city. Placing (`__place`, `__net`). A transit line. A subway. Building a city from scratch |
 | [ref/our-cities.md](ref/our-cities.md) | The mod and the game's rules. Building a ski area by script. The Resort Planner Build / fee / Undo. Replay a field map |
 | [ref/playing.md](ref/playing.md) | How the game works, for testing: time, a citizen's day, leisure, tourists, car or transit, lines and depots, parking, services |
-| [ref/measuring.md](ref/measuring.md) | Soak of a saved city. Perf budget gate. Custody riders |
+| [ref/measuring.md](ref/measuring.md) | Soak of a saved city. Follow values over time. Perf budget gate. Custody riders |
 | [ref/release.md](ref/release.md) | Editor import. Packaging the release .cok |
 
 A new fact goes into the file of its topic; this page takes only what every run needs. `test-bridge-scripts.mjs` checks the links, that this page stays

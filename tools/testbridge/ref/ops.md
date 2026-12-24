@@ -13,7 +13,7 @@ Through the gameface MCP, `game_eval` with `awaitPromise`:
 engine.call("skitest.cmd", JSON.stringify({ op: "status" }))
 ```
 
-Every reply is a JSON string with `ok`, and `error` when `ok` is false (the mod's own exception type and message, unwrapped from a reflection call). An op that held the main thread over 50 ms also carries `opMs` and writes one log line.
+Every reply is a JSON string with `ok`, and `error` when `ok` is false (the exception type and message, unwrapped from a reflection call). An op that held the main thread over 50 ms also carries `opMs` and writes one log line.
 
 | op | Arguments | Result |
 |---|---|---|
@@ -70,5 +70,5 @@ Every reply is a JSON string with `ok`, and `error` when `ok` is false (the mod'
 | `seqStatus` | | `done`, `step`, `error`, `results` |
 | `abort` | | stops the sequence and releases all held input |
 
-Component names may be short when they match one type (`SkiRun`), else full (`Game.Objects.Transform`). An ambiguous name returns the
+Component names may be short when they match one type (`TransportDepot`), else full (`Game.Objects.Transform`). An ambiguous name returns the
 candidates. `dump` leaves out `Deleted` entities unless `none` is given. Pass `none: []` to include them.

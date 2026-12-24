@@ -9,6 +9,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
+import { cell, holds, parseWatch, words } from './watch.mjs';
 import { BuildWorld, FakeGame, LineWorld, opsOf } from './fake-game.mjs';
 import { pageExpression } from './cdp.mjs';
 import { parseArgs as brArgs, toRequest } from './br.mjs';
@@ -151,6 +152,30 @@ test('the general bridge knows no mod: no name of ours outside Ski/, no use of a
     for (const f of ['playing.md', 'building.md', 'ops.md']) assert.doesNotMatch(fs.readFileSync(path.join(here, 'ref', f), 'utf8').replaceAll('SkiTestBridge', '').replaceAll('ops-ski.md', ''), /\b[Ss]ki\b|\bSki[A-Z]\w+|\b[Ll]odge|\b[Rr]esort|Lakeland|Ash Flat/, f);
     const a = opsOf('./TestBridgeSystem.cs'), b = opsOf('./Ski/TestBridgeSystem.Ski.cs');
     assert.deepEqual(a.filter((op) => b.includes(op)), []); assert.equal(new Set([...a, ...b]).size, a.length + b.length);
+});
+
+test('watch: short words, own columns, a condition, and what it refuses', () => {
+    const w = parseWatch(['every=2h', 'for=1d', 'line=Bus 3', "park: parking near='10,-20,600' > all.free", 'until=park < 5'], toRequest);
+    assert.deepEqual([w.every, w.total, w.cols], [120, 1440, ['Bus3.riders', 'Bus3.waiting', 'Bus3.active', 'Bus3.target', 'park']]);
+    assert.deepEqual(w.items.map((i) => i.req), [{ op: 'transit', line: 'Bus 3' }, { op: 'parking', near: '10,-20,600' }]);
+    assert.deepEqual(words(`transit line='Bus 3' near="1,2"`), ['transit', 'line=Bus 3', 'near=1,2']);
+    for (const [bad, why] of [[[], /nothing to follow/], [['line=Bus 3', 'until=riders > 1'], /the columns are/], [['every=x', 'line=1'], /minutes on the game clock/], [['line=Bus 3', 'line=Bus 3'], /two columns/], [['foo=1'], /unknown word/]]) assert.throws(() => parseWatch(bad, toRequest), why);
+    assert.deepEqual([cell([1, 2, [3]]), cell(['a', null, 'b']), cell({ x: 1 }), cell(null)], [6, 'a; b', '{"x":1}', null]);
+    assert.deepEqual([['>', '5', 6], ['>', '5', null], ['=', 'None', 'None'], ['~', 'road', 'no road'], ['!=', '3', 3], ['<=', '0', 0], ['=', '', '']].map(([op, value, v]) => holds({ op, value }, v)), [true, false, true, true, false, true, true]);
+});
+test('watch: rows by the game clock, popups away, an error is a cell, the condition ends it', async () => {
+    const game = await new FakeGame(fx, { hoursPerSecond: 5, startHours: at('2029-01-02 05:00') }).listen(), w = world('watch', game), file = path.join(w.dir, 'w.csv');
+    const go = (...a) => run('br.mjs', ['watch', `out=${file}`, ...a], { ...w.env, SRM_WATCH_POLL_MS: '10' });
+    game.speed = 8; game.hooks.push({ at: game.hours + 4, run: (g) => { g.popup = 'Close'; } });
+    let r = await go('every=60', 'for=10h', 'fps: perf action=read > fps', 'gone: nosuchop > x');
+    assert.equal(r.code, 0, r.out); assert.match(r.out, /stands still at 2029-02 .*\n/); assert.equal(game.closed, 1); assert.match(r.out, /the time is over at 2029-02 1[56]/);
+    const rows = fs.readFileSync(file, 'utf8').trim().split('\n');
+    assert.equal(rows[0], 'time,minute,fps,gone'); assert.ok(rows.length >= 8 && rows.length <= 12, rows.join('|')); assert.match(rows[1], /^2029-02 \d\d:\d\d,0,[\d.]+,ERROR unknown op 'nosuchop'$/);
+    r = await go('every=30', 'speed: status > sim.speed', 'until=speed = 8'); assert.equal(r.code, 0, r.out); assert.match(r.out, /speed = 8 holds .* 1 row/);
+    r = await go('every=60', 'for=2h', 'speed: status > sim.speed', 'until=speed = 0'); assert.equal(r.code, 3, r.out);
+    game.popup = 'Nothing closes this'; r = await go('popups=false', 'speed: status > sim.speed'); assert.equal(r.code, 1, r.out); assert.match(r.out, /stands still \(speed 0\)/);
+    r = await go('x: nosuchop > y'); assert.equal(r.code, 1, r.out); assert.match(r.out, /no value to follow: ERROR unknown op/);
+    w.end(); game.close();
 });
 
 test('copy-save: one copy per content, reused, the original only read', async () => {
