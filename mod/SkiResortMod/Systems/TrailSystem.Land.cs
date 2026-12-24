@@ -1,7 +1,7 @@
 // TrailSystem.Land: the map tiles outside the city, read for the city limits rule (CityLand, pure). A tile the city does not own has
 // Game.Common.Native; a purchase takes it off at once (MapTilePurchaseSystem.UnlockTile). The tile count is the cache key, so a purchase
-// counts at the next call; the trail tool's start reads the tiles again, for a change that keeps the count. When the city owns every tile,
-// Land() is null and no caller checks anything.
+// counts at the next call; the trail tool's start reads the tiles again, for a change that keeps the count. The same tiles keep the land object
+// and its revision. When the city owns every tile, Land() is null and no caller checks anything.
 // One "Trail [land]" line when the count changes. Nothing here runs at load or per frame: the tools and the trail edits ask.
 // Engine notes: EngineNotes/TrailStrokeToolSystem.md (City limits)
 
@@ -38,12 +38,15 @@ namespace SkiResortMod.Systems
             if (count == m_LandCount)
                 return m_Land;
             m_LandCount = count;
-            m_LandRevision++;
             var rings = new List<float2[]>(count);
             using (NativeArray<Entity> tiles = m_LandQuery.ToEntityArray(Allocator.Temp))
                 for (int i = 0; i < tiles.Length; i++)
                     rings.Add(RunAreaEmit.ReadRing(EntityManager, tiles[i], out _));
-            m_Land = CityLand.Of(rings);
+            if (!CityLand.SameTiles(m_Land, rings))
+            {
+                m_Land = CityLand.Of(rings);
+                m_LandRevision++;
+            }
             if (count == m_LandSaid)
                 return m_Land;
             m_LandSaid = count;
@@ -51,7 +54,7 @@ namespace SkiResortMod.Systems
             return m_Land;
         }
 
-        /// <summary>Changes when a map tile is bought (the cat track solves on the old limits are stale).</summary>
+        /// <summary>Changes when the set of unowned tiles changes, by a purchase or a load (the cat track solves on the old limits are stale).</summary>
         internal int LandRevision
         {
             get
@@ -62,10 +65,9 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The next Land() reads the tiles again. The load calls it (another city can have the same count) and the trail tool's start (one
-        /// tile bought and one lost by another mod leave the count as it is).</summary>
+        /// tile bought and one lost by another mod leave the count as it is). LandRevision changes only when the tiles differ.</summary>
         internal void ForgetLand()
         {
-            m_Land = null;
             m_LandCount = -1;
         }
 

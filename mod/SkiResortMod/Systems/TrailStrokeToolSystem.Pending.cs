@@ -200,7 +200,8 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The tool stops for the map tile purchase (its button makes the selection tool the active one, MapTilePurchaseSystem.selecting).
-        /// "Buy the map tile first" sends the player there, so the pending trail waits for the next start of this tool (TakeKeptForTiles).</summary>
+        /// "Buy the map tile first" sends the player there, so the pending trail waits for the next start of this tool (TakeKeptForTiles). Any other
+        /// tool drops it (OnToolChanged).</summary>
         private bool StopsForTiles() =>
             HasPending && !CatCreateInFlight && m_ToolSystem.activeTool is Game.Tools.SelectionToolSystem selection &&
             selection.selectionType == Game.Tools.SelectionType.MapTiles;
@@ -227,6 +228,28 @@ namespace SkiResortMod.Systems
             if (kept)
                 Mod.Log.Info($"{Tag} [pending] back after the map tile purchase: {m_Pending.Count} piece(s) wait for Create");
             return kept;
+        }
+
+        /// <summary>ToolSystem.EventToolChanged (the activeTool setter, only when the tool changes). The way back from the map tiles goes over the
+        /// selection tool and the default tool; with any other tool the player went on to something else.</summary>
+        private void OnToolChanged(Game.Tools.ToolBaseSystem tool)
+        {
+            if (m_KeptForTiles && tool != null && tool != this && tool != m_DefaultToolSystem && !(tool is Game.Tools.SelectionToolSystem))
+                DropKeptForTiles("another tool opened");
+        }
+
+        /// <summary>Drops the pending trail that waits since the map tile purchase; nothing else. The hub calls it when a row's Edit opens the tool
+        /// for a built trail.</summary>
+        internal void DropKeptForTiles(string why)
+        {
+            if (!m_KeptForTiles)
+                return;
+            if (HasPending)
+            {
+                PendingDiscarded++;
+                Mod.Log.Info($"{Tag} [pending] discarded: {why} after the map tile purchase ({m_Pending.Count} piece(s), never built)");
+            }
+            DropPending();
         }
 
         /// <summary>Closed(): a close, a tool switch, a bowl or park mode or a load drops the pending trail (one line when there was one).</summary>
