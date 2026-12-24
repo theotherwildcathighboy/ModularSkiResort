@@ -529,6 +529,8 @@ namespace SkiResortMod.Systems
                 m.Warmth = NextWarmth(m.Warmth, (float)(warmSum / warmW), dt);
             if (landed)
             {
+                if (!m.NaturalKnown)
+                    m.MadeShows = false;   // only a guess until now: the first read decides alone
                 m.NaturalKnown = true;
                 m.NaturalFrame = e.SnapshotKnown ? e.SnapshotFrame : e.Frame;
             }
@@ -682,6 +684,8 @@ namespace SkiResortMod.Systems
             }
             if (landed)
             {
+                if (!m.NaturalKnown)
+                    m.MadeShows = false;   // only a guess until now: the first read decides alone
                 m.NaturalKnown = true;
                 m.NaturalFrame = snapshotFrame;
             }

@@ -170,9 +170,18 @@ namespace TrailBatch
                 step.Made[i] = 1.3f;
             bool before = step.MadeShows;
             int version = step.LookVersion;
-            for (int k = 1; k <= 40; k++)
+            for (int k = 1; k <= 4; k++)   // an hour: 1.3 m is gone after about three
                 TrailSnowRules.Step(step, SnowEnv(5f, 970f, true, false, 100000u + (uint)k * 512u), Fill(step.Count, 0f), null);
             bool passes = !before && step.MadeShows && step.LookVersion != version && piece.MadeShows;
+            // a load draws the made snow until the first read; 15 cm of natural snow in that read end it (the 25 cm hold is for a known look)
+            TrailSnowModel load = SnowLine(300f, 30f, TrailRules.TrailGroomed, TrailRules.FlagOpen, 1000f, 30f);
+            for (int i = 0; i < load.Count; i++)
+                load.Made[i] = 1.3f;
+            load.State = RunSnowState.Open;
+            load.MadeShows = TrailSnowRules.MadeShowsNext(load);
+            bool guessed = load.MadeShows;
+            TrailSnowRules.Step(load, SnowEnv(-5f, 970f, true, false, 100000u), Fill(load.Count, 0.15f), null);
+            Check(guessed && load.NaturalKnown && !load.MadeShows, "TB-NS11", $"after a load: drawn {guessed}, after the first read of 15 cm {load.MadeShows}");
             TrailSnowRules.ClearSnow(m, 100u);
             Check(passes, "TB-NS11", $"a split piece keeps the look ({piece.MadeShows}); a thaw pass turns it on ({before} -> {step.MadeShows}) and moves the look version");
             Check(loading && !loadingClosed && !winter && thaw && dusting && !fresh && !dustingAgain && !summer && !thinMade && natural && !m.MadeShows && keys, "TB-NS10",
