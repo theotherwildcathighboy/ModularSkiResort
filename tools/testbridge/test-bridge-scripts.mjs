@@ -95,6 +95,7 @@ test('br arguments: key=value, raw JSON, + and --pick per call', () => {
 test('br arguments: a line name with a space, a point with a radius', () => {
     assert.deepEqual(toRequest(['why', 'citizen=123456:7']), { op: 'why', citizen: '123456:7' }, 'an entity id stays text');
     assert.deepEqual(toRequest(['why', 'near=-100,250.5,400']), { op: 'why', near: '-100,250.5,400' });
+    assert.deepEqual(toRequest(['why', 'near=346188:3,300']), { op: 'why', near: '346188:3,300' }); assert.equal(toRequest(['parking', 'near=SkiLodgeGrand']).near, 'SkiLodgeGrand');
     assert.deepEqual(toRequest(['trip', 'from=-120,340.5', 'to=98765:3']), { op: 'trip', from: '-120,340.5', to: '98765:3' }, 'a point and an id stay text');
     assert.deepEqual(toRequest(['trip', 'citizen=1940332:1']), { op: 'trip', citizen: '1940332:1' });
     assert.deepEqual(toRequest(['parking', 'near=10,-20,600']), { op: 'parking', near: '10,-20,600' });

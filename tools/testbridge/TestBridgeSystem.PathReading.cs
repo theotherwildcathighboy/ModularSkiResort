@@ -173,6 +173,37 @@ namespace SkiTestBridge
             return false;
         }
 
+        /// <summary>An entity by "index:version", or the one thing in the city whose prefab has this name (else: holds this text). Buildings go first.</summary>
+        private Entity PlaceNamed(string text)
+        {
+            if (text.Contains(":"))
+                return ParseEntity(text);
+            RefreshPrefabNames();
+            HashSet<Entity> Named(Func<string, bool> fits) => new HashSet<Entity>(m_PrefabEntities.Where(p => fits(p.Key)).Select(p => p.Value));
+            HashSet<Entity> prefabs = Named(n => string.Equals(n, text, StringComparison.OrdinalIgnoreCase));
+            if (prefabs.Count == 0)
+                prefabs = Named(n => n.IndexOf(text, StringComparison.OrdinalIgnoreCase) >= 0);
+            if (prefabs.Count == 0)
+                throw new ArgumentException($"no prefab has '{text}' in its name; an entity id has the form index:version");
+            using EntityQuery query = EntityManager.CreateEntityQuery(ComponentType.ReadOnly<PrefabRef>(), ComponentType.ReadOnly<Game.Objects.Transform>(),
+                ComponentType.Exclude<Deleted>(), ComponentType.Exclude<Game.Tools.Temp>());
+            using NativeArray<Entity> entities = query.ToEntityArray(Allocator.Temp);
+            using NativeArray<PrefabRef> refs = query.ToComponentDataArray<PrefabRef>(Allocator.Temp);
+            var found = new List<Entity>();
+            for (int i = 0; i < refs.Length; i++)
+            {
+                if (prefabs.Contains(refs[i].m_Prefab))
+                    found.Add(entities[i]);
+            }
+            if (found.Any(e => EntityManager.HasComponent<Building>(e)))
+                found.RemoveAll(e => !EntityManager.HasComponent<Building>(e));
+            if (found.Count == 1)
+                return found[0];
+            string At(Entity e) => PlaceOf(e, out float3 at) ? $"{MarketName(e)} at {at.x:0},{at.z:0}" : MarketName(e);
+            throw new ArgumentException(found.Count == 0 ? $"no '{text}' stands in the city"
+                : $"{found.Count} things in the city match '{text}', use an id: {string.Join("; ", found.Take(10).Select(At))}");
+        }
+
         /// <summary>A place for a reply: name, x, z. Null for nothing.</summary>
         private JObject PlaceRow(Entity e)
         {

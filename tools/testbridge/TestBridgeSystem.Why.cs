@@ -48,7 +48,7 @@ namespace SkiTestBridge
             if (args["citizen"] != null)
                 return WhyCitizen(WhyPerson(ParseEntity((string)args["citizen"])));
             float3? near = TransitNear(args["near"]);
-            return near != null ? WhyNear(near.Value) : throw new ArgumentException("why: citizen=index:version, or near=x,z,radius");
+            return near != null ? WhyNear(near.Value) : throw new ArgumentException("why: citizen=index:version, or near=x,z,radius (or an id or prefab name)");
         }
 
         /// <summary>The citizen behind a creature on the street or behind a car, so the id of what one sees works too.</summary>

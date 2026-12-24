@@ -91,10 +91,10 @@ namespace SkiTestBridge
                 throw new ArgumentException("trip: reach 1 to 1000 (meters from a point to the next street or path)");
             Entity citizen = args["citizen"] != null ? WhyPerson(ParseEntity((string)args["citizen"])) : Entity.Null;
             if (citizen == Entity.Null && args["from"] == null)
-                throw new ArgumentException("trip: from (x,z or index:version), or citizen=index:version to start where that person is");
+                throw new ArgumentException("trip: from (x,z, index:version or a prefab name), or citizen=index:version to start where that person is");
             string goal = (string)args["to"];
             if (goal == null && (citizen == Entity.Null || (goal = TripTargetOf(citizen)) == null))
-                throw new ArgumentException("trip: to (x,z or index:version)");
+                throw new ArgumentException("trip: to (x,z, index:version or a prefab name)");
 
             TripClear();
             var trip = new TripAsk { Frame = m_Simulation.frameIndex, WalkSpeed = PeopleWalkSpeed() };
@@ -136,7 +136,7 @@ namespace SkiTestBridge
             return new SetupQueueTarget { m_Type = SetupTargetType.CurrentLocation, m_Methods = methods, m_Entity = end.Entity, m_Value2 = end.Reach };
         }
 
-        /// <summary>"x,z" or an id. A company or household stands for the building it rents, what has no entrance of its own for its place.</summary>
+        /// <summary>"x,z", an id or a prefab name. A company or household stands for the building it rents, what has no entrance of its own for its place.</summary>
         private TripEnd TripEndOf(TripAsk trip, string text, float reach)
         {
             if (text.Contains(","))
@@ -146,7 +146,7 @@ namespace SkiTestBridge
                     throw new ArgumentException($"trip: '{text}' is no x,z");
                 return TripMark(trip, new float3(v[0], TerrainHeight(v[0], v[1]), v[1]), reach, $"{v[0]:0},{v[1]:0}");
             }
-            Entity e = ParseEntity(text);
+            Entity e = PlaceNamed(text);
             if (EntityManager.HasComponent<Citizen>(e))
                 return TripPlaceOf(trip, e, reach);
             return TripAtEntity(trip, PlaceBuilding(e), reach);

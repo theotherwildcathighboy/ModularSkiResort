@@ -113,6 +113,7 @@ Read with `transit`, change with `transit action=set line="Tram 1" vehicles=17`.
 - **The interval in the panel counts the target.** With fewer vehicles the real one is interval x target / active: `intervalNowS`.
 - **What a waiting cim expects:** the larger of half the interval and the measured average wait at that stop, minus the stop time
   (`PathUtils.cs:1571-1573`). So a stop with a bad past stays unpopular until its average falls, and a new line needs some hours to fill.
+- **A line can have all its vehicles and still be too small:** the last lines of `transit` name the queues that its free seats cannot take.
 - **Who gives up:** after 5,000 timer units at a stop (about 670 s by the game's own estimate) the person looks for a way without
   transit (`ResidentAISystem.cs:1631-1647`). People waiting for hours are the sign of missing vehicles, not of missing demand.
 - **Day and night:** a trip that starts between 05:30 and 21:30 uses lines that run by day, else lines that run by night (`RouteUtils.cs:575-583`). A
