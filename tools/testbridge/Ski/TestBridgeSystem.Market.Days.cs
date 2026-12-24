@@ -41,6 +41,7 @@ namespace SkiTestBridge
                         ["lineConfidence"] = c == 2 ? MarketToken(rules.GetMethod("LineConfidence", MarketAny)?.Invoke(null, new[] { t })) : null,
                         ["lineFixedHours"] = c == 2 ? MarketToken(MarketField(t, "LineFixedHours")) : null,
                         ["lineKmPerHour"] = c == 2 ? MarketToken(MarketField(t, "LineKmPerHour")) : null,
+                        ["lineLessonsToday"] = c == 2 ? MarketToken(MarketField(MarketField(t, "LineTripsToday"), "Guests")) : null,
                         ["rideKmPerHour"] = MarketToken(MarketField(t, "RideKmPerHour")),
                         ["lessonsToday"] = MarketToken(MarketField(MarketField(t, "TripsToday"), "Guests")),
                         // The one speed of the builds before: arrivals only (what their check reads, or a log value), and every outcome

@@ -58,8 +58,11 @@ namespace SkiResortMod.Systems
         public const double LineStopM = 300.0;
         public const double PriorNoCarLine = 0.5;
         public const double StartFixedLine = 4.0, StartSpeedLine = 1.5;
+        public const double StartLineMost = 8.0;   // hours: a day that closes at 15:00 or later lets the first guests of a far home try the line
         // The coach of a bus depot: the wait, and its speed on a mix of roads (km per game hour)
         public const double CoachWaitHours = 0.5, CoachKmPerHour = 3.3;
+        // The coach carries the guests: then the wait and both rides must fit into a depot guest's day (CoachFitHours). Off, he skis at once.
+        public const bool CoachRidesRun = false;
         public const double TrackKeep = 0.975;                       // = 1 − 1/40, the hub's car row and its causes
         // The confidence remembers about two days: the older days count as many guests as today, within these limits (EndTripDay).
         public const double ConfidenceGuestsMin = 40.0, ConfidenceGuestsMax = 400.0;
@@ -179,9 +182,11 @@ namespace SkiResortMod.Systems
             /// <summary>The trip time the fit check reads (TripHours), worked out by FitTrip from every outcome: the hours that do not grow
             /// with the distance, and the speed of the rest.</summary>
             public double FixedHours, RideKmPerHour;
-            /// <summary>The same for a lodge with a line stop near it (LineTripHours): the same trips, other start values. Only the class
-            /// without a car reads it.</summary>
-            public double LineFixedHours, LineKmPerHour;
+            /// <summary>The guests without a car who went to a lodge with a line stop near it have counts of their own, with other start values
+            /// (LineConfidence, LineTripHours). So a new line is not judged by the failures from before it. They stay when the line is
+            /// deleted, so a line drawn again brings no fresh trust. LineStartShare: how much the start values still weigh, 1 to 0.</summary>
+            public double LineArrived, LineFailed, LineFixedHours, LineKmPerHour, LineStartShare; public int LineEndedToday, LineArrivedToday;
+            public TripSums LineTripsToday, LineTripsBefore;
             /// <summary>The ended trips of today, and those of the days before (EndTripDay moves them over). Memory only.</summary>
             public TripSums TripsToday, TripsBefore;
             /// <summary>Failures by cause (ReachCause 1-4), faded with Arrived and Failed (TrackKeep per outcome). Memory only.</summary>
@@ -420,19 +425,6 @@ namespace SkiResortMod.Systems
         public static bool PreferDepot(bool withCar, double nearestLodgeM, double nearestDepotM, int reachKm)
             => !withCar && nearestLodgeM > WalkMaxM && nearestDepotM >= 0.0 && WithinReach(nearestDepotM, reachKm);
 
-        /// <summary>PreferDepot, and the trip over the depot (<paramref name="depotHours"/>: to the depot and CoachDayHours) takes no more of the
-        /// day than the trip to the nearest road lodge (<paramref name="lodgeHours"/>). So a guest gets the target that leaves him more hours on
-        /// the hill. A child cannot go to a lodge beyond walking distance, and nobody to one out of reach: then the depot, whatever its hours.</summary>
-        public static bool PickDepot(bool withCar, bool child, double nearestLodgeM, double nearestDepotM, int reachKm, double lodgeHours, double depotHours)
-            => PreferDepot(withCar, nearestLodgeM, nearestDepotM, reachKm) &&
-               (child || !WithinReach(nearestLodgeM, reachKm) || !(lodgeHours < depotHours));
-
-        /// <summary>The hours of a guest without a car from home to a target, for the comparison in PickDepot. Within walking distance the
-        /// learned walk. Beyond it LineTripHours, also without a stop near: the other start value is far too short, and it would make the
-        /// lodge without any line look like the fastest one.</summary>
-        public static double WayHours(double distanceM, in ClassTrack walk, in ClassTrack noCar)
-            => distanceM <= WalkMaxM ? TripHours(distanceM, walk) : LineTripHours(distanceM, noCar);
-
         /// <summary>The coach ride between a bus depot and the hill lodge <paramref name="depotToLodgeM"/> away (straight line). An unknown
         /// distance gives 0.</summary>
         public static double CoachRideHours(double depotToLodgeM)
@@ -442,11 +434,15 @@ namespace SkiResortMod.Systems
         /// depot, so the ride back falls into it. The way home from there comes after it, as for every lodge guest.</summary>
         public static double CoachDayHours(double rideHours) => CoachWaitHours + 2.0 * rideHours;
 
-        /// <summary>A line stop near a lodge that a line really serves. <paramref name="connected"/>: the line stops there (it does not just pass).
-        /// <paramref name="runsByDay"/>: the game's own answer (switched on, not a night line, not all of its stations closed).
-        /// Without a vehicle it counts only while the game does not report that it finds none, so a line just drawn and a day line at 05:00 count.</summary>
-        public static bool LineServes(bool connected, bool runsByDay, int vehicles, bool noVehicleFound)
-            => connected && runsByDay && (vehicles > 0 || !noVehicleFound);
+        /// <summary>The part of CoachDayHours that has to fit into the day: all of it once the coach carries the guests (CoachRidesRun).</summary>
+        public static double CoachFitHours(double rideHours) => CoachRidesRun ? CoachDayHours(rideHours) : 0.0;
+
+        /// <summary>A line stop near a lodge that a line really serves. <paramref name="stopOpen"/>: the line stops there (it does not just pass),
+        /// and the stop's own station is not switched off. <paramref name="runsByDay"/>: the game's own answer (switched on, not a night line, not
+        /// all of its stations closed). <paramref name="wholeWay"/>: every part of the line has a path. Without a vehicle it counts only while
+        /// the game does not report that it finds none, so a line just drawn and a day line at 05:00 count.</summary>
+        public static bool LineServes(bool stopOpen, bool runsByDay, bool wholeWay, int vehicles, bool noVehicleFound)
+            => stopOpen && runsByDay && wholeWay && (vehicles > 0 || !noVehicleFound);
 
         /// <summary>The straight line from a lodge to a line stop that counts as near, inclusive. NaN gives false.</summary>
         public static bool LineStopNear(double distanceM) => distanceM <= LineStopM;
@@ -548,9 +544,18 @@ namespace SkiResortMod.Systems
         /// TravelHours at the class's start speed, bit for bit. A bad distance gives +∞.</summary>
         public static double TripHours(double distanceM, in ClassTrack t) => TravelHours(distanceM, t.RideKmPerHour) + t.FixedHours;
 
-        /// <summary>TripHours for a guest without a car and a lodge with a line stop near it. The start is StartFixedLine and StartSpeedLine.
-        /// The trips that teach are the same, so after some guests both give about the same hours.</summary>
-        public static double LineTripHours(double distanceM, in ClassTrack t) => TravelHours(distanceM, t.LineKmPerHour) + t.LineFixedHours;
+        /// <summary>TripHours for a guest without a car and a lodge with a line stop near it, learned from those trips alone (LineHours).</summary>
+        public static double LineTripHours(double distanceM, in ClassTrack t) => LineHours(distanceM, t.LineFixedHours, t.LineKmPerHour, t.LineStartShare);
+
+        /// <summary>A learned trip time. <paramref name="lineShare"/> above 0: the part of a line's start values that no trip has replaced yet.
+        /// They take StartLineMost hours at most, so a far home tries the line once and its trips then tell. Share 0: the plain sum.</summary>
+        public static double LineHours(double distanceM, double fixedHours, double kmPerHour, double lineShare)
+        {
+            double hours = TravelHours(distanceM, kmPerHour) + fixedHours;
+            if (!(lineShare > 0.0) || !math.isfinite(hours))
+                return hours;
+            return hours - lineShare * math.max(0.0, TravelHours(distanceM, StartSpeedLine) + StartFixedLine - StartLineMost);
+        }
 
         /// <summary>The trip time a claim was made with: LineTripHours for a line claim, else TripHours.</summary>
         public static double ExpectedHours(double distanceM, in ClassTrack t, bool line) => line ? LineTripHours(distanceM, t) : TripHours(distanceM, t);
@@ -1038,6 +1043,7 @@ namespace SkiResortMod.Systems
         public static ClassTrack NewTrack(TravelClass c) => new ClassTrack
         {
             SpeedKmPerHour = StartSpeedOf(c), RideKmPerHour = StartSpeedOf(c), LineFixedHours = StartFixedLine, LineKmPerHour = StartSpeedLine,
+            LineStartShare = 1.0,
         };
 
         /// <summary>clamp((A + 4 × prior) / (A + F + 4), 0.1, 1), A and F floored at 0 (NaN gives 0). A NaN ratio reads the floor. Start:
@@ -1045,9 +1051,9 @@ namespace SkiResortMod.Systems
         /// run out of time end together, at closing.</summary>
         public static double Confidence(TravelClass c, in ClassTrack t) => ConfidenceOf(PriorOf(c), t.DaysArrived, t.DaysFailed);
 
-        /// <summary>Confidence for a guest without a car and a lodge with a line stop near it: the same outcomes, the start PriorNoCarLine.
-        /// 16 failed trips without an arrival bring it to the floor.</summary>
-        public static double LineConfidence(in ClassTrack t) => ConfidenceOf(PriorNoCarLine, t.DaysArrived, t.DaysFailed);
+        /// <summary>Confidence for a guest without a car and a lodge with a line stop near it: the outcomes of those trips alone, the start
+        /// PriorNoCarLine. 16 failed trips without an arrival bring it to the floor.</summary>
+        public static double LineConfidence(in ClassTrack t) => ConfidenceOf(PriorNoCarLine, t.LineArrived, t.LineFailed);
 
         /// <summary>The same for about the last 40 outcomes: the hub's car row (UpdateCannotReach).</summary>
         public static double RecentConfidence(TravelClass c, in ClassTrack t) => ConfidenceOf(PriorOf(c), t.Arrived, t.Failed);
@@ -1061,15 +1067,26 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The outcome adds 1 to its side. The recent counts decay by 0.975 (about 40 outcomes), the days' counts only at the end of a day
-        /// (EndTripDay). Resolved counts outcomes (saturating). A failure is a claim whose Leisure lost the lodge without arriving, or whose deadline passed.</summary>
-        public static void RecordOutcome(ref ClassTrack t, bool arrived)
+        /// (EndTripDay). Resolved counts outcomes (saturating). A failure is a claim whose Leisure lost the lodge without arriving, or whose deadline passed.
+        /// <paramref name="line"/>: the claim's Line. Its outcome joins the line's counts, not the days' of the plain trips.</summary>
+        public static void RecordOutcome(ref ClassTrack t, bool arrived, bool line = false)
         {
             t.Arrived = t.Arrived * TrackKeep + (arrived ? 1.0 : 0.0);
             t.Failed = t.Failed * TrackKeep + (arrived ? 0.0 : 1.0);
-            t.DaysArrived += arrived ? 1.0 : 0.0;
-            t.DaysFailed += arrived ? 0.0 : 1.0;
-            t.EndedToday++;
-            t.ArrivedToday += arrived ? 1 : 0;
+            if (line)
+            {
+                t.LineArrived += arrived ? 1.0 : 0.0;
+                t.LineFailed += arrived ? 0.0 : 1.0;
+                t.LineEndedToday++;
+                t.LineArrivedToday += arrived ? 1 : 0;
+            }
+            else
+            {
+                t.DaysArrived += arrived ? 1.0 : 0.0;
+                t.DaysFailed += arrived ? 0.0 : 1.0;
+                t.EndedToday++;
+                t.ArrivedToday += arrived ? 1 : 0;
+            }
             t.CauseNoRoute *= TrackKeep;
             t.CauseStuck *= TrackKeep;
             t.CauseNeverLeft *= TrackKeep;
@@ -1159,11 +1176,11 @@ namespace SkiResortMod.Systems
 
         /// <summary>One guest's whole trip, claim to arrival, also a late one: one lesson for the trip time. Returns false (no lesson) for a
         /// trip that is none (TryTrip).</summary>
-        public static bool LearnTrip(ref ClassTrack t, double distanceM, uint claimFrame, uint arrivalFrame)
+        public static bool LearnTrip(ref ClassTrack t, double distanceM, uint claimFrame, uint arrivalFrame, bool line = false)
         {
             if (!TryTrip(distanceM, claimFrame, arrivalFrame, out double hours))
                 return false;
-            AddTrip(ref t.TripsToday, distanceM, hours);
+            AddLesson(ref t, distanceM, hours, line);
             return true;
         }
 
@@ -1175,7 +1192,7 @@ namespace SkiResortMod.Systems
                 return BoundLearn.NoInformation;
             if (!(hours > ExpectedHours(distanceM, t, line)))
                 return BoundLearn.AlreadyMet;
-            AddTrip(ref t.TripsToday, distanceM, hours);
+            AddLesson(ref t, distanceM, hours, line);
             return BoundLearn.Longer;
         }
 
@@ -1191,15 +1208,23 @@ namespace SkiResortMod.Systems
         /// <summary>The line through the trips: hours = fixed part + km of road / speed. The least squares of today's trips, those on the road
         /// (<paramref name="road"/>) and the older days' (which fade as today's come in), held by the start values (TripStartGuests,
         /// TripStartSpread). So a few guests move the fixed part first. The speed moves only when near and far guests really differ, and far
-        /// guests are not judged by near ones. Without a trip: the start values. The class without a car gets a second line from the same trips,
-        /// held by the start values of a lodge with a line stop near it.</summary>
-        public static void FitTrip(ref ClassTrack t, TravelClass c, in TripSums road, in TripKnobs k)
+        /// guests are not judged by near ones. Without a trip: the start values. The class without a car gets a second line from the trips to a
+        /// lodge with a line stop near it (<paramref name="roadLine"/>: those on the road), held by that lodge's start values.</summary>
+        public static void FitTrip(ref ClassTrack t, TravelClass c, in TripSums road, in TripKnobs k, in TripSums roadLine = default)
         {
-            TripSums today = Sum(t.TripsToday, road, 1.0);
-            TripSums m = Sum(today, t.TripsBefore, TripRenewGuests / (TripRenewGuests + today.Guests));
-            LineThrough(m, 0.0, StartSpeedOf(c), c, k, out t.FixedHours, out t.RideKmPerHour);
-            if (c == TravelClass.NoCarFar)
-                LineThrough(m, StartFixedLine, StartSpeedLine, c, k, out t.LineFixedHours, out t.LineKmPerHour);
+            LineThrough(Lessons(t.TripsToday, road, t.TripsBefore), 0.0, StartSpeedOf(c), c, k, out t.FixedHours, out t.RideKmPerHour);
+            if (c != TravelClass.NoCarFar)
+                return;
+            TripSums m = Lessons(t.LineTripsToday, roadLine, t.LineTripsBefore);
+            LineThrough(m, StartFixedLine, StartSpeedLine, c, k, out t.LineFixedHours, out t.LineKmPerHour);
+            t.LineStartShare = TripStartGuests / (TripStartGuests + math.max(0.0, m.Guests));
+        }
+
+        /// <summary>The trips of today and those on the road, and the older days' faded by them.</summary>
+        private static TripSums Lessons(in TripSums ended, in TripSums road, in TripSums before)
+        {
+            TripSums today = Sum(ended, road, 1.0);
+            return Sum(today, before, TripRenewGuests / (TripRenewGuests + today.Guests));
         }
 
         /// <summary>FitTrip's least squares, held by <paramref name="startFixed"/> hours and <paramref name="startSpeed"/>.</summary>
@@ -1235,31 +1260,45 @@ namespace SkiResortMod.Systems
         /// the trip time goes back toward the start values and the nearest try again. What their trips show then counts at once. A day that
         /// refused nobody (closed, summer) keeps everything. The outcomes of the older days (Confidence) are scaled down to as many
         /// guests as ended today, at least 40, before today joins them, so a small day after a large one counts as much. Both together go on as 400 at most,
-        /// and as 40 on a small hill. Returns whether the day refused guests and nobody taught (for the log).</summary>
-        public static bool EndTripDay(ref ClassTrack t, TravelClass c, bool refusedForTime, in TripKnobs k)
+        /// and as 40 on a small hill. The trips to a lodge with a line stop near it end their day apart (<paramref name="refusedLine"/>: guests refused
+        /// for time on their way there). Returns whether the day refused guests and nobody taught (for the log).</summary>
+        public static bool EndTripDay(ref ClassTrack t, TravelClass c, bool refusedForTime, in TripKnobs k, bool refusedLine = false)
         {
-            double taught = t.TripsToday.Guests;
-            TripSums all = Sum(t.TripsToday, t.TripsBefore, TripRenewGuests / (TripRenewGuests + taught));
+            bool none = EndLessons(ref t.TripsToday, ref t.TripsBefore, refusedForTime);
+            none |= EndLessons(ref t.LineTripsToday, ref t.LineTripsBefore, refusedLine);
+            EndOutcomes(ref t.DaysArrived, ref t.DaysFailed, ref t.EndedToday, ref t.ArrivedToday);
+            EndOutcomes(ref t.LineArrived, ref t.LineFailed, ref t.LineEndedToday, ref t.LineArrivedToday);
+            FitTrip(ref t, c, default, k);
+            return none;
+        }
+
+        private static bool EndLessons(ref TripSums today, ref TripSums before, bool refusedForTime)
+        {
+            double taught = today.Guests;
+            TripSums all = Sum(today, before, TripRenewGuests / (TripRenewGuests + taught));
             bool few = refusedForTime && taught < TripFewGuests && all.Guests > 0.0;
             double keep = few ? TripFewKeep + (1.0 - TripFewKeep) * taught / TripFewGuests : 1.0;
             if (all.Guests * keep > TripOldGuests)
                 keep = TripOldGuests / all.Guests;
-            t.TripsBefore = Sum(default, all, keep);
-            t.TripsToday = default;
-            FitTrip(ref t, c, default, k);
-            if (t.EndedToday > 0)
-            {
-                double failedToday = t.EndedToday - t.ArrivedToday;
-                double oldArrived = math.max(0.0, t.DaysArrived - t.ArrivedToday), oldFailed = math.max(0.0, t.DaysFailed - failedToday);
-                double older = ScaleTo(oldArrived + oldFailed, math.clamp(t.EndedToday, ConfidenceGuestsMin, ConfidenceGuestsMax));
-                t.DaysArrived = oldArrived * older + t.ArrivedToday;
-                t.DaysFailed = oldFailed * older + failedToday;
-                double both = ScaleTo(t.DaysArrived + t.DaysFailed, math.clamp(2.0 * t.EndedToday, ConfidenceGuestsMin, ConfidenceGuestsMax));
-                t.DaysArrived *= both;
-                t.DaysFailed *= both;
-            }
-            t.EndedToday = t.ArrivedToday = 0;
+            before = Sum(default, all, keep);
+            today = default;
             return few && taught == 0.0;
+        }
+
+        private static void EndOutcomes(ref double arrived, ref double failed, ref int endedToday, ref int arrivedToday)
+        {
+            if (endedToday > 0)
+            {
+                double failedToday = endedToday - arrivedToday;
+                double oldArrived = math.max(0.0, arrived - arrivedToday), oldFailed = math.max(0.0, failed - failedToday);
+                double older = ScaleTo(oldArrived + oldFailed, math.clamp(endedToday, ConfidenceGuestsMin, ConfidenceGuestsMax));
+                arrived = oldArrived * older + arrivedToday;
+                failed = oldFailed * older + failedToday;
+                double both = ScaleTo(arrived + failed, math.clamp(2.0 * endedToday, ConfidenceGuestsMin, ConfidenceGuestsMax));
+                arrived *= both;
+                failed *= both;
+            }
+            endedToday = arrivedToday = 0;
         }
 
         /// <summary>The factor that brings a count down to <paramref name="most"/>, 1 when it is not above.</summary>
@@ -1273,6 +1312,14 @@ namespace SkiResortMod.Systems
                 return false;
             hours = (endFrame - claimFrame) / FramesPerHour;
             return true;
+        }
+
+        private static void AddLesson(ref ClassTrack t, double distanceM, double hours, bool line)
+        {
+            if (line)
+                AddTrip(ref t.LineTripsToday, distanceM, hours);
+            else
+                AddTrip(ref t.TripsToday, distanceM, hours);
         }
 
         private static void AddTrip(ref TripSums s, double distanceM, double hours)

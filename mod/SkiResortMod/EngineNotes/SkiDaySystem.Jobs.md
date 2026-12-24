@@ -11,7 +11,9 @@ the cap). The ring record is 108.
 - `LineStopJob` (at a snapshot rebuild and every `Tuning.LineStopPasses` passes, before `ClaimJob`). Per lodge: does a passenger line serve
   a stop within `SkiDayRules.LineStopM`? It walks the waypoints with `WaitingPassengers`, `Connected`, `Position` and `Owner`.
   - Cargo lines have no `WaitingPassengers` (`TransportLinePrefab.GetArchetypeComponents`). A point that a line only passes has no `Connected`.
-  - The line runs by day when its first segment has no `RouteInfoFlags.InactiveDay`. `TransportLineSystem.RefreshLineSegments` writes the flag for
+  - A stop counts only with `StopFlags.Active`. `TransportStopSystem` clears the flag when the station of the stop does not work.
+  - Every segment needs a distance and a duration above 0. Without them `PathUtils.GetTransportLineSpecification` gives riders no way along it.
+  - The line runs by day when no segment has `RouteInfoFlags.InactiveDay`. `TransportLineSystem.RefreshLineSegments` writes the flag for
     a line that is switched off, runs at night only or has all its stations closed.
   - A line without a vehicle counts until the game sets `TransportLineFlags.NotEnoughVehicles`. A day line has no vehicle at 05:00.
 - `ResolveJob` (every pass). Per tracked claim, `SkiDayTiming.Resolve` keeps or drops the claim. The job also handles arrivals, failures,
@@ -94,12 +96,13 @@ catalog row.
 - Step A:
   - `LodgeFacts.NoRoadNeeded` comes from the entry.
   - Capacity = sum of `Capacity` over passing lodges (`SkiDayRules.Capacity`'s per-tier overload).
-  - Targets = passing lodges that need a road (claims, `TargetLodges`, `AreaFacts.SkiDayLodges`, `NearestTarget`). A mountain or off-road
+  - Targets = passing lodges that need a road (claims, `TargetLodges`, `AreaFacts.SkiDayLodges`, `SkiDayTargets`). A mountain or off-road
     lodge holds skiers but is never a claim target.
-  - `NearestTarget` picks the nearest passing target (road lodge or bus depot). The carless rule is `SkiDayRules.PickDepot`. A guest
-    with no car whose nearest road lodge is beyond `WalkMaxM` gets the nearest depot within reach when its whole trip is not longer. This holds
-    even when a lodge is nearer. With `m_LineTrustOn` off the depot always wins. The class, fit check and chance then use the depot's distance. With a car, or with no depot, the pick is unchanged. The month line counts
-    these claims (`bus depots: sent N (M carless past a nearer lodge)`). Reason: the Ash Flat winter capture. There, carless trips to a lodge
+  - `SkiDayTargets.Pick` picks the target, its parking space and the trip. Without a depot it is the nearest road lodge. With one, the better of
+    the two wins (see the notes of SkiDayRules). The class, fit check and chance use the winner's distance. The job works out each area's trips
+    and trusts once per pass (`SkiDayWays`), so no guest copies a track. With `m_LineTrustOn` off a guest without a car beyond `WalkMaxM` always
+    takes the depot, and the others take the nearest target. The month line counts depot claims past a nearer lodge
+    (`bus depots: sent N (M carless past a nearer lodge)`). Reason: the Ash Flat winter capture. There, carless trips to a lodge
     3-5 km away arrived 4 of 43. Depot trips arrived 77 of 81.
   - The area's `PriceTolerance` = max over passing lodges.
 - Step B (and `TooLate`'s measure): `Chance(..., Price, the area's PriceTolerance, aj.SchoolFactor, ...)`.
@@ -115,10 +118,11 @@ and turns them into shares once a game hour. After a load the shares start from 
 
 ## Full lots
 
-The parking gate holds back cars, not people. When every lot in reach is full, a car guest takes the trip without the car (`lotsFull` in
-`Candidate`). The claim is then a walk or a no-car claim and enters no car reserve. The game offers a car only to a citizen with an enabled
+The parking gate holds back cars, not people. When every lot in reach is full, a car guest takes the trip without the car
+(`SkiDayPick.LeavesCar`). The claim is then a walk or a no-car claim and enters no car reserve. The game offers a car only to a citizen with an enabled
 `CarKeeper` (TripNeededSystem.cs:1518), so the trip is planned on foot and by transit. A guest who already holds a parked car would drive.
-That decision stays refused (`ParkingRefused`).
+That decision stays refused (`ParkingRefused`). A guest on the way to a bus depot needs no space at a lodge. So full lots never stop him, and a car
+guest without a space can drive to the depot.
 
 ## Near SkiDayClaim
 

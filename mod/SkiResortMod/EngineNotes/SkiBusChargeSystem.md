@@ -13,7 +13,7 @@ the guest counter's map follow a placement, a removal and an out-of-service swit
 ## Claim
 
 `SkiDaySystem.RebuildSnapshot` appends the depots to the area's contiguous lodge range after its lodges (`LodgeJob.IsDepot`, Capacity 0,
-PriceTolerance 0, NoRoadNeeded 0, LodgeIndex -1). So `NearestTarget` picks home to depot or home to lodge by straight line with no routing
+PriceTolerance 0, NoRoadNeeded 0, LodgeIndex -1). So `SkiDayTargets` picks home to depot or home to lodge by straight line with no routing
 code. Reach, distance factor, fit check, class, the presale and the reach census all measure home to depot through the same path.
 
 Step A runs the real lodges first (`CheckLodge`), then the depots (`SkiDayRules.CheckDepot`). The depot check follows the lodge order

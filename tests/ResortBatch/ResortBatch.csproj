@@ -140,6 +140,7 @@
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiChirpRules.cs" Link="SkiChirpRules.cs" />
     <Compile Include="ParkingTests.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiDayRules.cs" Link="SkiDayRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiDayTargets.cs" Link="SkiDayTargets.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiWorthRules.cs" Link="SkiWorthRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiBudgetRules.cs" Link="SkiBudgetRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\DaylightRules.cs" Link="DaylightRules.cs" />

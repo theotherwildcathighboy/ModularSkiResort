@@ -194,6 +194,7 @@ namespace SkiResortMod.Systems
         private ComponentTypeHandle<Game.Routes.Connected> m_ConnectedType;
         private ComponentTypeHandle<Owner> m_OwnerType;
         private ComponentLookup<Game.Routes.RouteInfo> m_RouteInfoLookup;
+        private ComponentLookup<Game.Routes.TransportStop> m_LineStopStateLookup;
         private BufferLookup<Game.Routes.RouteSegment> m_RouteSegmentLookup;
         private BufferLookup<Game.Routes.RouteVehicle> m_RouteVehicleLookup;
 
@@ -523,7 +524,7 @@ namespace SkiResortMod.Systems
         /// <summary>The ski-day inputs of a resident household's chance at the sign's area, for the pre-season pass sale. They are copied
         /// from the area snapshot the decision job reads, so the sale job rates a household with the same numbers. The inputs are:
         /// the attraction and school factor as if fully open (AreaScoreView.PresaleResult), price tolerance, the three class confidences,
-        /// the knobs, and the xz of every lodge that passes or would pass if it were active (Base road, with a position: NearestTarget's set
+        /// the knobs, and the xz of every lodge that passes or would pass if it were active (Base road, with a position: SkiDayTargets's set
         /// without the open-today test). The xz values go into <paramref name="targetXz"/> (cleared first). Main thread. It COMPLETES the
         /// pass handle (the jobs write LodgePresale, the site list and the tracks). This is a sync point, once per area per season.
         /// NotReady: unarmed or unknown sign, or no score yet (first-write hold). NoTarget: the area has no such lodge.</summary>
@@ -700,7 +701,7 @@ namespace SkiResortMod.Systems
                 lodgeRoom += lj.Capacity;                              // ... and for the room
                 SiteOut so = m_SiteOut[li];
                 if (lj.NoRoadNeeded == 0 && so.HasPosition != 0)
-                    targetXz.Add(so.Xz);                               // NearestTarget's set
+                    targetXz.Add(so.Xz);                               // SkiDayTargets's set
             }
             // The area's inactive lodges (closed for the off-season, or switched off) are not in the ski days' lodge list at all. The sale
             // counts them as if open: a road lodge that is not destroyed is a target, every one counts for the tolerance. The slope-side
@@ -968,6 +969,7 @@ namespace SkiResortMod.Systems
             m_ConnectedType = GetComponentTypeHandle<Game.Routes.Connected>(isReadOnly: true);
             m_OwnerType = GetComponentTypeHandle<Owner>(isReadOnly: true);
             m_RouteInfoLookup = GetComponentLookup<Game.Routes.RouteInfo>(isReadOnly: true);
+            m_LineStopStateLookup = GetComponentLookup<Game.Routes.TransportStop>(isReadOnly: true);
             m_RouteSegmentLookup = GetBufferLookup<Game.Routes.RouteSegment>(isReadOnly: true);
             m_RouteVehicleLookup = GetBufferLookup<Game.Routes.RouteVehicle>(isReadOnly: true);
 
@@ -1842,7 +1844,8 @@ namespace SkiResortMod.Systems
                     SkiDayRules.TravelClass cls = (SkiDayRules.TravelClass)c;
                     SkiDayRules.ClassTrack t = mem.Tracks[c];
                     string was = TripText(t);
-                    if (SkiDayRules.EndTripDay(ref t, cls, mem.RefusedForTime[c] > 0, m_TripKnobs))
+                    int line = cls == SkiDayRules.TravelClass.NoCarFar ? mem.RefusedLine : 0;   // to a lodge with a line stop near it
+                    if (SkiDayRules.EndTripDay(ref t, cls, mem.RefusedForTime[c] > line, m_TripKnobs, line > 0))
                         Mod.Log.Info(Invariant($"SkiDays [trips] ski area {SkiLog.Ent(sign)}") + NameSuffix(sign) +
                                      Invariant($": {ClassText((byte)c)} trip time {was} -> {TripText(t)}: no trip taught anything since 05:00 yesterday and ") +
                                      Invariant($"{mem.RefusedForTime[c]} decisions were refused for time, so the nearest try again"));
@@ -1852,6 +1855,7 @@ namespace SkiResortMod.Systems
                         m_Tracks[ti] = t;
                 }
                 Array.Clear(mem.RefusedForTime, 0, 3);
+                mem.RefusedLine = 0;
                 mem.StartDays += mem.StartToday > 0 ? 1 : 0;
                 mem.StartToday = 0;
                 if (SkiDayRules.DrawStartOver(mem.StartEnded, mem.StartDays))
@@ -1872,6 +1876,7 @@ namespace SkiResortMod.Systems
             mem.DayFailed += ro.Gone + ro.Retargeted + ro.Expired;
             mem.DayOutOfTime += ro.OutOfTime;
             mem.DayTooLong += co.TooLong;
+            mem.RefusedLine += co.TooLateLine;
             mem.DayFit += co.Pool;
             int endedNow = ro.ArrivedWalk + ro.ArrivedCar + ro.ArrivedNoCar + ro.Gone + ro.Retargeted + ro.Expired;
             mem.StartToday += endedNow;
@@ -2404,7 +2409,7 @@ namespace SkiResortMod.Systems
             return Invariant($"; line stops: {(m.LineLodges > 0 ? "found" : "none")} within {SkiDayRules.LineStopM:F0} m of {m.LineLodges} lodge(s) at most, ") +
                    Invariant($"{mem.LineLodges} now; guests without a car sent {m.SentNoCar}, arrived {m.ArrivedNoCar}, of them to a lodge with a stop sent {m.SentLine}, ") +
                    Invariant($"arrived {m.ArrivedLine} (trust {SkiDayRules.LineConfidence(far):F2}, trip time {far.LineFixedHours:F1} h + ") +
-                   Invariant($"{SkiDayRules.LineTripHours(1000.0, far) - far.LineFixedHours:F2} h a km)");
+                   Invariant($"{SkiDayRules.TravelHours(1000.0, far.LineKmPerHour):F2} h a km)");
         }
 
         /// <summary>One area's `[day]` line body: capacities, first Full clock, "arrived after the hill closed", "deadlines pulled in"
@@ -3855,7 +3860,7 @@ namespace SkiResortMod.Systems
                     if (m_LodgeIndex.TryAdd(lodge, m_Lodges.Length))
                         m_Lodges.Add(LodgeJobOf(lodge, a, info));
                 }
-                // The bus depots join the area's contiguous lodge range after its lodges: NearestTarget, the presale and the reach census pick
+                // The bus depots join the area's contiguous lodge range after its lodges: SkiDayTargets, the presale and the reach census pick
                 // them up with no code of their own.
                 m_Attraction.CopyActiveDepots(sign, m_DepotScratch);
                 for (int i = 0; i < m_DepotScratch.Count; i++)
@@ -4420,6 +4425,7 @@ namespace SkiResortMod.Systems
             m_OwnerType.Update(ref CheckedStateRef);
             m_TransportLineLookup.Update(this);
             m_RouteInfoLookup.Update(this);
+            m_LineStopStateLookup.Update(this);
             m_RouteSegmentLookup.Update(this);
             m_RouteVehicleLookup.Update(this);
             NativeList<ArchetypeChunk> chunks = m_LineStopQuery.ToArchetypeChunkListAsync(Allocator.TempJob, out JobHandle chunksHandle);
@@ -4433,6 +4439,7 @@ namespace SkiResortMod.Systems
                 Segments = m_RouteSegmentLookup,
                 Infos = m_RouteInfoLookup,
                 Vehicles = m_RouteVehicleLookup,
+                Stops = m_LineStopStateLookup,
                 Lodges = lodges,
                 Sites = sites,
                 Out = stops,
@@ -5471,6 +5478,7 @@ namespace SkiResortMod.Systems
             };
             // the learning day in progress (LearnDayKey), and that day's decisions refused for time per class (memory only)
             public int TripDay = SkiDayRules.NoMonth;
+            public int RefusedLine;   // of RefusedForTime without a car: to a lodge with a line stop near it
             public readonly int[] RefusedForTime = new int[3];
             // the budgets of the guests who decided (BudgetPass, memory only), and their shares as the hub gets them
             public double[] BudgetCounts;
