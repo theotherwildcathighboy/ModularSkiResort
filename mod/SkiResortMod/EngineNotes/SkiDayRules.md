@@ -64,6 +64,19 @@ One guest is one lesson:
 - Older days fade as today's guests come in: 3 / (3 + today's guests). A new day starts with them as 16 guests at most.
 - The line shows the typical trip, not the slowest one. The two hours on the hill are the margin.
 
+A lodge with a line stop near it has start values of its own for guests without a car (`LineTripHours`, `LineConfidence`):
+- Trust 0.5 instead of 0.1. The counters are the same, so 16 failed trips in a row bring it to 0.1.
+- A fixed part of 4 hours and a ride at 1.5 km per game hour. In 39 readings of two cities the learned fixed part had a median of 4.2 hours.
+  Trips of 1.5 and 3 km took a median of 5.9 and 6.9 hours in the city with a subway. The start gives 5.3 and 6.6.
+- `FitTrip` fits the same trips a second time, held by these values. The first fit keeps every number.
+- A claim remembers which of the two it was made with (`SkiDayClaim.Line`). A guest on the road is late only against his own expectation.
+
+`PickDepot` compares two whole trips for a guest without a car who lives more than 900 m from every lodge:
+- To the depot, the wait, the coach ride up and the ride back (`CoachDayHours`), against the trip to the nearest road lodge.
+- The ride back counts because the visit ends at the depot. It has to end before the lifts close. The fit check of a depot claim reads the same sum.
+- Beyond 900 m both sides read `LineTripHours`, also without a line stop. The plain start of 1.2 km per game hour is far too fast.
+  With it the comparison would send guests to a lodge that no line serves.
+
 The day of the lessons runs from 05:00 to 05:00 (`LearnDayKey`). A night hill closes at 22:00, and late guests are watched until 04:00.
 
 The way back (`EndTripDay`, once a day): arrivals teach the better traffic by themselves. A trip time so long that nobody is sent teaches

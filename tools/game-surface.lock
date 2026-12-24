@@ -170,7 +170,7 @@ type Game.Common.ModificationSystem class ea0a74a3b5
 type Game.Common.Native struct 65437664f7
 type Game.Common.NativeSystem class eb04ec5947
 type Game.Common.Overridden struct ba6380ad22
-type Game.Common.Owner struct eb6654f5df burst:r:SkiCarrierSystem,SkiCoachSystem,SkiCustodyHeal,SkiLodgeParkingSystem,SkiSnowInjectionSystem m_Owner:Entity
+type Game.Common.Owner struct eb6654f5df burst:r:SkiCarrierSystem,SkiCoachSystem,SkiCustodyHeal,SkiDaySystem,SkiLodgeParkingSystem,SkiSnowInjectionSystem m_Owner:Entity
 type Game.Common.PrepareCleanUpSystem class 3ca442c7f4
 type Game.Common.PseudoRandomSeed struct 2ceae343e9 m_Seed:ushort
 type Game.Common.QuadTreeBoundsXZ struct 4827c1d17d burst:r:PanoramaSystem,SkiAvalancheMapSystem,SkiCarrierSystem,SkiGroomerSystem,SkiLodgeParkingSystem,TrailMapReliefSystem,TrailRibbonSystem,TrailSignSystem m_Bounds:Bounds3 m_Mask:BoundsMask m_MinLod:byte m_MaxLod:byte
@@ -697,13 +697,18 @@ type Game.Rendering.WindTextureSystem class 36fe2c2ec2
 type Game.Routes.AccessLane struct 7b02834780 m_Lane:Entity m_CurvePos:float
 type Game.Routes.CarParking struct 10a21b7a4e burst:r:SkiLodgeParkingSystem
 type Game.Routes.Color struct 58f62b4d05 m_Color:Color32
+type Game.Routes.Connected struct 2cc0ce8426 burst:r:SkiDaySystem m_Connected:Entity
 type Game.Routes.CurrentRoute struct b3541dadf4 burst:r:SkiDaySystem m_Route:Entity
 type Game.Routes.InitializeSystem class 93852051f6
 type Game.Routes.LivePath struct c85c32c878 burst:r:TrailSignSystem
 type Game.Routes.Position struct 7ad4eac721 burst:r:SkiDaySystem m_Position:float3
 type Game.Routes.RaycastJobs class 2965754f9c
 type Game.Routes.ReferencesSystem class 72201a2b4c
+type Game.Routes.RouteInfo struct 0ba198ecca burst:r:SkiDaySystem m_Duration:float m_Distance:float m_Flags:RouteInfoFlags
+type Game.Routes.RouteInfoFlags enum 93e5db188e burst:r:SkiDaySystem InactiveDay=1 InactiveNight=2
+type Game.Routes.RouteSegment struct e6bcab9de0 burst:r:SkiDaySystem m_Segment:Entity
 type Game.Routes.RouteType enum 2e21841c73 None=-1 TransportLine=0 WorkRoute=1 Count=2
+type Game.Routes.RouteVehicle struct 8fc240869d burst:r:SkiDaySystem m_Vehicle:Entity
 type Game.Routes.SearchSystem class 5bb453c634
 type Game.Routes.SegmentCurveSystem class 7e4dbcc527
 type Game.Routes.StopFlags enum d5c8539c75 Active=1 AllowEnter=2
