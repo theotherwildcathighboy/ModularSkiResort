@@ -20,6 +20,7 @@ Hub > **Trails** family > **Trail** tile. Hold the left mouse button and draw a 
 - **Feedback:** each stretch of the stroke has the color of its slope, with a white line along each edge. The steepest **30 m** is marked on the trail with a thick bar. The tooltip shows the width, the rating with its steepest slope over **30 m**, length and drop. It also shows the one-time fee and the skiers a day the trail has room for. The rating changes as you draw. The built trail is rated as in Rating below.
 - **Colors:** the colors of the rating table below. North American: gray flat, green, blue, black, red for double black. European: gray flat, green, blue from 8.5°, red, black, orange for a ski route.
 - **Length:** a trail is at least **30 m** long. A shorter trail is not built.
+- **City limits:** you can build a trail only on map tiles that your city owns. The trail turns red where it leaves them, and the tooltip tells you to buy the tile first. The same rule holds for cat tracks, bowls and halfpipes. A trail that already lies outside stays. You can still edit it, but not move it onto more land outside.
 - **Money:** the fee row turns red when the city cannot pay it, and the tooltip says so. The trail is not built then.
 
 <Shot src="run-draw.jpg" label="A trail being drawn: each stretch in the color of its slope, the steepest 30 m marked, and the tooltip." />
@@ -56,7 +57,6 @@ Rating = slope of the **hardest unavoidable pitch**: the crux of the easiest lin
 
 - **Grading:** option **Trail grading** (Options > Modular Ski Resort > General): Auto (the city's map theme), North American or European. It changes names, markers and colors only. A European green and blue piste are the same band and score the same.
 - **Short steep pitches:** a borderline black or double black rates one band easier when little of the trail is that steep. A pitch whose own steep stretch is **40 m** or longer keeps it. A narrow steep spot, such as a cat track bank, does not keep the harder band. A trail averaging under 14° rates at most blue (European: red), unless its steep stretch is 40 m or longer.
-- **Since 1.0.2:** this rule replaced one that counted shorter pitches and narrow spots toward black. Trails built before may change band, mostly from black to blue, when a save loads.
 - **Cannot be rated:** outline too large, too thin or without terrain. Worth **3**.
 - **New trail:** counts **0** until rated. A reshaped trail keeps its last rating while it is rated again.
 - **Size factor:** bigger trails are worth more, with diminishing returns: **1** at 2 ha, the cap **2** at about 56 ha. Values: [Attraction Formula](/reference/attraction/#size-factor).
@@ -74,12 +74,12 @@ While the **Trail** tile is active, the **New trail** rows at the top of the Tra
   <TabItem label="Groomed">
     <Icon name="run-groomed" alt="Groomed trail icon" />
     **Surface:** groomed snow. **Value:** full when open. Needs a [grooming shed](#grooming).
-    **Build fee:** 2,000 + 1,000 per ha. **Upkeep:** 150 per ha per month while snow-covered, also while its snow guns are stopped because the snow is deep enough.
+    **Build fee:** 2,000 + 1,000 per ha. **Upkeep:** 37.50 per ha per month while snow-covered, also while its snow guns are stopped because the snow is deep enough. The part of a trail that no groomer reaches pays nothing.
   </TabItem>
   <TabItem label="Snowmaking">
     <Icon name="run-snowmaking" alt="Snow guns icon" />
     **Adds:** snow guns where the air is cold enough: the trail opens earlier and stays open longer. Needs a [pump house](#snowmaking).
-    **Build fee:** +2,000 + 3,000 per ha. **Upkeep:** +350 per ha per month where the guns make snow.
+    **Build fee:** +2,000 + 3,000 per ha. **Upkeep:** +87.50 per ha per month where the guns make snow.
   </TabItem>
   <TabItem label="Night lights">
     <Icon name="run-night" alt="Lights icon" />
@@ -89,11 +89,12 @@ While the **Trail** tile is active, the **New trail** rows at the top of the Tra
   <TabItem label="Cat track">
     <Icon name="run-cat-track" alt="Cat track icon" />
     **Role:** link across the hill. It carries lift service to the trails it meets lower down (see [Lift Service](#lift-service)). Graded no steeper than **14°** by the [cat track tool](#cat-track-tool), so always rated **green** (European: green or blue). It counts **a quarter** of a trail its size in score and capacity, and crosses other trails without changing them.
-    **Pricing:** as groomed. **Upkeep**, per ha of plan area per month: grooming **150** while its guns can run. Snowmaking **+350** for the part of the track where the guns make snow now. Lights add **300** in its snow season, guns on or off, and change only the look.
-    **Snow guns:** on one side of the ribbon. Their snow counts toward opening the track but is not painted on it: the game's snow map is too coarse for a track this narrow.
+    **Pricing:** as groomed. **Upkeep**, per ha of plan area per month: grooming **150** while its guns can run. Snowmaking **+87.50** for the part of the track where the guns make snow now. Lights add **300** in its snow season, guns on or off, and change only the look.
+    **Snow guns:** on one side of the track. Their snow counts toward opening the track but is not painted on it: the game's snow map is too coarse for a track this narrow.
   </TabItem>
 </Tabs>
 
+- **Older cities pay more at first:** until such a city needs a grooming shed and a pump house, its trails pay the full rates from before 1.2: **150** for grooming and **350** for snowmaking. After that the two buildings carry most of the cost ([New in 1.2](/guides/migration/#new-in-12-for-existing-cities)).
 - **Paid once:** a feature's fee is charged the first time it is on, by the trail's area. Turning it off refunds nothing. Turning it on again is free.
 - **Groomed on a built trail:** the trail keeps its name, ski area, snow guns, lights and trees.
 - **Names:** a new trail gets a trail name that fits it from a list of **200** (a black *Chute*, a green *Meadow*, a cat track *Road*, *Upper …* near the top). No two trails share a name while one is free, then it is *Trail N*. A rename wins.
@@ -121,11 +122,13 @@ While the **Trail** tile is active, the **New trail** rows at the top of the Tra
 Trails are groomed by the snow groomers of a **grooming shed** (hub > **Services** family). It needs no road.
 
 - **Capacity:** **1** to **4** groomers per shed. Each one grooms about **6 ha** a night, less on trails far from the shed. The sheds of a ski area share the work.
-- **Groomers:** one comes with the shed. Buy and sell the others in the shed's row in the [Buildings](/guides/hub-panel/#buildings) view.
+- **Groomers:** one comes with the shed. Buy and sell the others in the shed's row in the [Buildings](/guides/hub-panel/#buildings) view. Prices: [Grooming Shed and Pump House](/reference/buildings/#grooming-shed-and-pump-house).
 - **Way over the snow:** groomers reach the trails within **250 m** of the shed and every trail connected to those. A trail without such a connection is groomed too, but the way there counts twice.
 - **Order:** the trails nearest to the shed first, the easier ones first among trails at the same distance. The last trail that fits is groomed in part.
 - **Time:** each trail once a night, after it closes: from half an hour after sunset, or from **22:30** on a lit trail, until **08:00**.
 - **Not groomed:** a closed trail, and a stretch with less than **15 cm** of snow.
+- **Missed grooming:** an ungroomed trail stays open, but it draws up to **25 %** fewer guests ([Grooming and Guests](/guides/how-demand-works/#grooming)).
+- **Lift stations:** the groomed snow of a trail runs on to the lift stations it connects to.
 - **Cat tracks:** groomed without a shed. Bowls and natural trails are not groomed.
 - **In sight:** the groomers stand in front of the shed by day and drive the trails at night. They keep clear of park features, signs, trees and buildings. Option *Show snow groomers* hides them. The trails are groomed either way.
 
@@ -138,8 +141,10 @@ Coverage colors on the trails while a shed or pump house is placed or selected:
 | Light blue | Covered with all four units |
 | Dark gray, narrower | Not covered |
 
+<Shot label="A grooming shed being placed below the trails. Green, blue and gray trails show what it covers, and the groomers stand in front of it." />
+
 <Aside type="note" title="First Season">
-A city from before 1.2 grooms and makes snow without the two buildings until its next ski season opens, one month before winter. A line at the top of the hub names the month. A new city needs them from the start.
+A city from before 1.2 grooms and makes snow without the two buildings until its next ski season opens, one month before winter. A line at the top of the hub names the month. A new city needs them from the start. More: [New in 1.2 for Existing Cities](/guides/migration/#new-in-12-for-existing-cities).
 </Aside>
 
 ## Snowmaking
@@ -155,7 +160,7 @@ Snow guns need water from a **pump house** (hub > **Services** family). It needs
   | -8 °C and colder | 9 ha |
 
 - **Shared water:** the pump houses of a ski area work together. The distance to a trail does not count.
-- **Pumps:** one comes with the pump house. Buy and sell the others in its row in the [Buildings](/guides/hub-panel/#buildings) view.
+- **Pumps:** one comes with the pump house. Buy and sell the others in its row in the [Buildings](/guides/hub-panel/#buildings) view. Prices: [Grooming Shed and Pump House](/reference/buildings/#grooming-shed-and-pump-house).
 - **Default order:** green trails, cat tracks, blue, black, double black. Within a color, trails with a lift first, then the smaller ones.
 - **Your order:** the **Snowmaking order** in the Buildings view, with *Earlier* and *Later* on each trail. A trail short of its opening depth gets snow before every other trail.
 - **Trail line without water:** *Snow guns off: no pump free, number 3 in line*, or *no pump house in this ski area*.
@@ -177,7 +182,7 @@ Draw the track and press **Enter**. The tool cuts and fills the ground so the tr
 - **Banks:** a cut goes 1.5 m out for each meter down. A fill goes 2 m out for each meter up.
 
 - **Cost:** grading is free, like vanilla terraforming. The track pays the cat track fee.
-- **Refused:** a path that cannot stay under 14° (the tooltip gives the missing length: add a switchback), legs closer than the track width, a track too steep or with a cliff beside a building or station, a graded strip in water, fill that comes too close to a lift's rope, any change of the ground at a lift tower, and two overlapping cat tracks.
+- **Refused:** land outside the city limits, a path that cannot stay under 14° (the tooltip gives the missing length: add a switchback), legs closer than the track width, a track too steep or with a cliff beside a building or station, a graded strip in water, fill that comes too close to a lift's rope, any change of the ground at a lift tower, and two overlapping cat tracks.
 - **Even slope:** a check under **More options**, off by default and kept for the next game. On, the track has one slope from end to end. Off, it follows the ground and moves as little earth as it can.
 - **Crossing trails:** the crossed trail keeps its own slope and difficulty. It is graded at most **2 m** along the track, fading out toward its edges, and the grading fades in over the **15 m** before the trail. If that would change the trail's difficulty, the tool grades less or refuses. Where 2 m is not enough the plan turns red: cross more level, not down the fall line.
 - **Terrain:** trees in the corridor are removed (not inside a crossed trail). Trails are rated again after the terrain changes.
