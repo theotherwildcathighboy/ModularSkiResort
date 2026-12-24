@@ -105,6 +105,13 @@ Read with `transit`, change with `transit action=set line="Tram 1" vehicles=17`,
 - **The slider sets the interval, not the vehicles.** Target = round(round-trip time / interval), at least 1 (`TransportLineSystem.cs:906-914`), and
   the panel cuts a wish at the slider's end without a word (`RouteModifierInitializeSystem.cs:131-134`). A longer or slower line gets another target
   by itself.
+- **The round trip for the target is the one without delays**: each way at its path time plus one stop time per stop (`TransportLineSystem.cs:452`,
+  `:470`). So the slider's end is a shortest interval, and the most vehicles grow with the length of the line: twice the round, twice the most. A jam
+  never raises the target. It raises the interval, because that is the measured round (`:468-469`) shared by the target (`:189-190`), at most 10 times
+  the wanted one.
+  - In a test: a short line that is full at its maximum needs a second line, a longer round or larger vehicles, not the slider.
+  - Example: a round of 1,200 s with a shortest interval of 100 s allows 12 vehicles; the same line with 1,800 s of real round has 12 vehicles every
+    150 s.
 - **All lines of a type share all depots of that type**, wherever they are, when a way exists (`TransportPathfindSetup.cs:89-100`). A line asks for
   one vehicle at a time, every 256 frames, while it has fewer than its target (`TransportLineSystem.cs:220-228`). Vehicles too many leave the line,
   the one with the longest mileage first (`:314-360`).
@@ -116,10 +123,49 @@ Read with `transit`, change with `transit action=set line="Tram 1" vehicles=17`,
 - **What a waiting cim expects:** the larger of half the interval and the measured average wait at that stop, minus the stop time
   (`PathUtils.cs:1571-1573`). So a stop with a bad past stays unpopular until its average falls, and a new line needs some hours to fill.
 - **A line can have all its vehicles and still be too small:** the last lines of `transit` name the queues that its free seats cannot take.
+- **The ticket** counts twice. In the choice of the way it costs 10 x price x the money weight at every boarding (`PathUtils.cs:1575`,
+  `TransportPathfind.cs` default; money weight in "Car, walking or transit"). In money, the household pays the full price at each boarding, a change
+  of lines too, and the city gets it at once (`ResidentAISystem.cs:3185`, `:4116-4131`). The budget adds the fares of the day once more (last
+  section). Without the ticket policy the price is 0 (`TransportLineSystem.cs:179-185`).
+  - Example: price 10, a household of one that consumes 2,500 a day (weight 1): 100, the same as 10 s for a person in a hurry and 80 s for one with
+    time. With a consumption of 250 the weight is 10, and the ticket is worth 100 to 800 s. So a price drives away the poor, large families and short
+    rides first.
+  - No other rule reads the price: riders change only as far as another way (car, on foot, another line) becomes cheaper. A line without a rival keeps
+    them.
+  - In a test: change the price, then compare `riders` and `waiting` at the same hour of the next days. The income is the fee "public transport" in
+    the budget.
 - **Who gives up:** after 5,000 timer units at a stop (about 670 s by the game's own estimate) the person looks for a way without
   transit (`ResidentAISystem.cs:1631-1647`). People waiting for hours are the sign of missing vehicles, not of missing demand.
 - **Day and night:** a trip that starts between 05:30 and 21:30 uses lines that run by day, else lines that run by night (`RouteUtils.cs:575-583`). A
   line that switched off has a target of 0.
+
+## Traffic: lights, lanes, hierarchy
+
+- **Where lights stand:** at a node without roundabout and level crossing, when one of its roads prefers lights, at least three roads meet, two lead
+  in and one leads out; with a crosswalk two roads are enough (`CompositionSelectSystem.cs:565-588`, `:943-957`). The road upgrade removes them.
+- **One tick of a light is 64 frames = 1.07 s** (`TrafficLightSystem.cs:731-734`, `:750`). A green lasts at least 2 ticks. From then on it goes to a
+  group with a higher claim, and from 6 ticks to the next group in the round with the same claim (`:209-222`). Every change costs 4 ticks: ending 2,
+  changing 1, beginning 1 (`:271-330`, `:200-208`). A group with a lower claim than another waits, and one that nobody asks for is skipped
+  (`:360-438`).
+  - So with traffic from all sides a group has green for about 6 of every 10 ticks x the number of groups: 30 % with two groups, 15 % with four. Fewer
+    roads at a node, or fewer allowed turns, give more than another lane. A roundabout has no lights at all.
+- **What the pathfinder sees:** length by the smaller of the car's and the lane's speed, less the learned slowdown (`PathUtils.cs:54-63`), plus small
+  costs for turns, U-turns, curves and crossed lanes (`:926-960`, defaults `CarPathfind.cs:11-27`). There is no cost for the class of a road and none
+  for a light. So hierarchy works only through speed limits: traffic takes the short cut through a neighborhood whenever it is quicker by the clock,
+  and a light is known only from the time cars lost there.
+- **Lanes:** a car picks its lane by the vehicles ahead of it on each lane, and a change of lane costs 1, or 5 where the road does not allow one, x 7
+  before a turn (`CarLaneSelectIterator.cs:80`, `:157-162`). So cars sort themselves early and stand in the lane of their turn while the next lane is
+  free. More lanes help where cars go straight on, not where most of them turn into one lane.
+- **The slowdown of a road is shared by its lanes:** the lanes that run side by side get one value (`TrafficFlowSystem.cs:135-187`), learned slowly
+  ("Car, walking or transit").
+- **The jam icon** comes when at least 10 vehicles hold each other up in one group for some rounds of 64 frames (`TrafficBottleneckSystem.cs:237`,
+  `:371-392`, `:451-454`). It marks the front of the queue, so look at the node ahead of it.
+- **Stuck** is something else: a ring of vehicles that block each other, or a chain of 100, all nearly at rest (`StuckMovingObjectSystem.cs:99`,
+  `:171-204`). The game then clears it by force: buses and trucks are deleted, the truck's delivery is canceled, and a private car lets its people out
+  and is parked (`TransportCarAISystem.cs:352-363`, `DeliveryTruckAISystem.cs:720-744`, `PersonalCarAISystem.cs:290-322`). A line that loses vehicles
+  in a jam has this cause.
+  - In a test: read a jam in this order: the icon's node, how many roads and turns it has, `why citizen=` for a driver in the queue, then `trip`
+    through it at two hours of the day.
 
 ## Parking
 
@@ -145,8 +191,64 @@ Read with `transit`, change with `transit action=set line="Tram 1" vehicles=17`,
   road gives three complaints.
   - In a test: `why building=<id>` gives the cause, not the complaint: the distance to the nearest road, a cable that is full, a city that makes too little.
 
+## Zoning demand, land value, rents
+
+They form a loop: services and transit raise land value, land value raises rents, rents push out who cannot pay, and free homes lower demand.
+
+- **Homes, the wish to move in** (at most 200) is a sum (`ResidentialDemandSystem.cs:113-141`; numbers are defaults of `DemandPrefab.cs`):
+  - about 20 always, and 2 per point of happiness above 45 (below 45 it takes away, at most 30);
+  - 10 less the average tax rate, and 20 less the unemployment in %;
+  - up to 5 for free study places, and up to 40 for free simple jobs or 20 for skilled ones. Jobs count from more than 10 % free, and a few above that
+    give all of it;
+  - homeless households take away, up to 40 at 50 of them.
+- **Homes, the bar per density** = half of that wish + the same reasons again + twice the free homes: 100 x (10 % of all homes - free homes) / (10 %
+  of all homes) (`:142-145`, `:164-166`, `:185`). With more than one home in ten free, this term is below 0 and the reasons no longer count again.
+  With one in five free the demand of that density is 0, however happy the city is.
+  - In a test: no homes are built = look at the empty ones first. `demand` (Unlimited demands) hides all of this.
+- **Shops:** each good asks for shops when the stores hold less than 45 % of their stock, x (1 - 5 % per point of tax above 10), and only when no free
+  shop fits it (`CommercialDemandSystem.cs:180-201`). Hotels ask when half the number of tourists exceeds the rooms (`:187-190`).
+- **Where a building grows:** any demand of 1 or more is enough; then size, fit and the score of the place decide (`ZoneSpawnSystem.cs:315-346`). The
+  score of homes falls with pollution, with missing shops and jobs near by, and with land value per home (`ZoneEvaluationUtils.cs:221-227`). So dear
+  land builds dense houses first, single homes last.
+- **Land value has two forms.** A road edge has the value of its services: health, schools, police, shops, buses, and tram or subway with ten times
+  the weight of buses (`LandValueSystem.cs:175-213`, weights `LandValuePrefab.cs:14-50`), 32 times a day by 60 % of the difference. The map cell,
+  which the info view shows, adds attractiveness, view and telecom, less pollution (`:98-145`).
+- **Rent** = (land value of the building's road edge x 0.5 + 1 x level) x lot cells x space factor / homes in it; shops 0.7 and 2, industry 0.3 and
+  0.8 (`PropertyUtils.cs:445-463`, `RentAdjustSystem.cs:248-277`, defaults `EconomyPrefab.cs:119-122`), set 16 times a day. The pollution of the cell
+  does not lower a rent directly, a subway stop raises it.
+- **When rent hurts:** a building shows "High rent" when over 70 % of its renters cannot pay it from a day's income and savings and it has free homes
+  (`RentAdjustSystem.cs:325-331`). A household looks for another home most often when rent is far outside 30 to 70 % of its income
+  (`HouseholdBehaviorSystem.cs:206-227`) and leaves the city below -1,000 of savings plus income, when unhappy or without an adult (`:172-177`).
+- **Levels:** while the renters together can pay the upkeep, the condition rises until the next level, else it falls until the building is abandoned
+  (`BuildingUpkeepSystem.cs:185-292`). A higher level asks more rent.
+  - In a test: after a new line or school wait some game days for rents, then for levels. `entity` on a household shows its `PropertyRenter.m_Rent`.
+
+## What makes a city lose money
+
+- **The budget is paid in 1,024 small parts a day** (`BudgetApplySystem.cs:58`, `:74`): what the panel shows for a month is what one game day brings.
+  Fares seem to count twice: at once at the boarding, and again as the budget's income "public transport" (`ServiceFeeSystem.cs:195-196`,
+  `CityServiceBudgetSystem.cs:235-236`).
+- **Income:** taxes on homes, shops, industry and offices; fees for power, water, garbage, health care, schools, parking, transit and leisure;
+  exported power and water; the subsidy of a game mode (`CityServiceBudgetSystem.cs:211-262`).
+- **Expenses** (`:133-209`):
+  - upkeep of services. The budget slider scales only the money part of the buildings' upkeep. Roads, tracks and pipes and the bought goods cost the
+    same at any slider (`:600-617`, `:1194-1208`). Too many or too wide roads are a loss that no slider takes back.
+  - loan interest per day: 2 % of the debt for a small loan up to 20 % for one as large as the credit line (`LoanSystem.cs:152-172`, defaults
+    `EconomyPrefab.cs:170`). The interest pays nothing back.
+  - power, water and sewer from outside, a tax rate below 0 (a subsidy), police, ambulances, garbage, hearses and fire engines from outside when that
+    option is on, and the upkeep of bought map tiles.
+- **So the usual loss** (reasoned) is a city that builds for more people than it has: most of the upkeep starts on the first day, while taxes come
+  with people and companies. A lower slider also lowers efficiency (`CityServiceEfficiencySystem.cs:59`), and with it the vehicles of a depot ("What a
+  depot can send").
+  - In a test: read `money` twice, one game day apart, with nothing built in between. That difference is the balance; the panel is an estimate.
+
 ## Not verified
 
+- Industry and office demand, the choice of an industry by its goods, and how exports weigh in.
+- How the lanes of a crossing are put into groups of a light, and which of them may extend a green.
+- The curve from service budget to efficiency, and the size of the ticket slider (both are data of the shipped assets).
+- Whether a depot's vehicles cost upkeep of their own beside the building's.
+- That fares count twice: read in the code, not measured. Test: one paid line, `money` twice a day apart, with the ticket policy on and off.
 - Whether the bonus of an attraction counts against the cost cap of its trip.
 - Whether a driver changes the way in a jam, and what a car does when its chosen place was taken meanwhile.
 - The shipped assets' values where "default" is written, and the depot's vehicle counts by building.

@@ -96,7 +96,7 @@ Older notes cite this README by section name. Each section kept its name:
 | [ref/filming.md](ref/filming.md) | Names in a photo. Filming: `campath`, `glide`, `ui`, `overlay`, `fps`, `terrain`, Move It, Fitting a building, `wind` |
 | [ref/building.md](ref/building.md) | Building a test city. Placing (`__place`, `__net`). A transit line. A subway. Building a city from scratch |
 | [ref/our-cities.md](ref/our-cities.md) | The mod and the game's rules. Building a ski area by script. The Resort Planner Build / fee / Undo. Replay a field map |
-| [ref/playing.md](ref/playing.md) | How the game works, for testing: time, a citizen's day, leisure, tourists, car or transit, lines and depots, parking, services |
+| [ref/playing.md](ref/playing.md) | How the game works, for testing: time, a citizen's day, leisure, tourists, car or transit, lines and depots, parking, services, jams, zoning and rents, the budget |
 | [ref/measuring.md](ref/measuring.md) | Soak of a saved city. Follow values over time. Perf budget gate. Custody riders |
 | [ref/release.md](ref/release.md) | Editor import. Packaging the release .cok |
 
