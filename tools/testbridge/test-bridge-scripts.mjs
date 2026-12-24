@@ -200,6 +200,50 @@ test('newcity: the list, the trigger it would send, refusals, a start as a new p
     w.end(); game.close();
 });
 
+/** A serialized file as Unity writes it (format 22, no type trees). types: [[class, script index]], objects: [[id, type, bytes]]. */
+function unityFile({ types, objects, scripts = [], files = [] }) {
+    const int = (v) => { const b = Buffer.alloc(4); b.writeInt32LE(v); return b; }, long = (v) => { const b = Buffer.alloc(8); b.writeBigInt64LE(BigInt(v)); return b; }, z = (s) => Buffer.from(s + '\0');
+    let meta = Buffer.alloc(48), data = Buffer.alloc(0);
+    const put = (...b) => { meta = Buffer.concat([meta, ...b]); }, align = () => put(Buffer.alloc((4 - (meta.length & 3)) & 3));
+    put(z('2022.3.0f1'), int(19), Buffer.from([0]), int(types.length));
+    for (const [cls, script] of types) { const s = Buffer.alloc(2); s.writeInt16LE(script); put(int(cls), Buffer.from([0]), s, Buffer.alloc(cls === 114 ? 32 : 16)); }
+    put(int(objects.length));
+    for (const [id, type, bytes] of objects) { align(); put(long(id), long(data.length), int(bytes.length), int(type)); data = Buffer.concat([data, bytes, Buffer.alloc((4 - (bytes.length & 3)) & 3)]); }
+    put(int(scripts.length)); for (const [file, id] of scripts) { put(int(file)); align(); put(long(id)); }
+    put(int(files.length)); for (const f of files) put(z(''), Buffer.alloc(20), z(f));
+    align(); meta.writeUInt32BE(22, 8); meta.writeBigUInt64BE(BigInt(meta.length), 32);
+    return Buffer.concat([meta, data]);
+}
+test('asset-values: the layout from the class, values, class defaults, parts, and a class that does not fit gives no numbers', async () => {
+    const dir = path.join(tmp, 'asset-values'), data = path.join(dir, 'game', 'Cities2_Data'), cs = path.join(dir, 'cs');
+    fs.mkdirSync(data, { recursive: true });
+    for (const [f, s] of Object.entries({
+        'Game.Prefabs/ComponentBase.cs': 'public abstract class ComponentBase : ScriptableObject, IComparable\n{\n\tpublic bool active = true;\n\n\tpublic PrefabBase prefab { get; set; }\n}',
+        'Game.Prefabs/PrefabBase.cs': 'public class PrefabBase : ComponentBase\n{\n\tpublic ushort version;\n\n\t[SerializeField]\n\tprivate ushort m_prefabFormat;\n\n\tpublic List<ComponentBase> components = new List<ComponentBase>();\n\n\t[NonSerialized]\n\tpublic bool isDirty = true;\n}',
+        'Game.Prefabs/TownPrefab.cs': `using Game.City;\n\n[ComponentMenu("a; {", new Type[] { })]\npublic class TownPrefab : PrefabBase\n{\n\tpublic enum Size { Small, Big = 4 }\n\n\t[Serializable]\n\tpublic struct Cost\n\t{\n\t\tpublic float m_Time;\n\n\t\tpublic float m_Money;\n\t}\n\n\tpublic static readonly int kNot = 3;\n\n\t[Tooltip("one; two")]\n\tpublic int m_Start = 800;\n\n\tpublic float m_Same = 0.1f;\n\n\tpublic Size m_Size;\n\n\tpublic Kind[] m_Kinds;\n\n\tpublic Cost m_Cost = new Cost(1f, 2f);\n\n\tpublic string m_Text = "x";\n\n\tpublic AnimationCurve m_Curve;\n\n\tpublic PrefabBase m_Other;\n\n\tpublic Dictionary<int, int> m_Gone;\n\n\tprivate int m_Own;\n\n\tpublic int start => m_Start;\n\n\tpublic void Run() { int a = 1; }\n}`,
+        'Game.City/Kind.cs': 'public enum Kind : byte\n{\n\tNone,\n\tShop,\n\tFarm\n}',
+        'Game.Prefabs/Tax.cs': 'public class Tax : ComponentBase\n{\n\tpublic int2 m_Range = new int2(-5, 5);\n}',
+    })) { const p = path.join(cs, f); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, s); }
+    const i = (v) => { const b = Buffer.alloc(4); b.writeInt32LE(v); return b; }, f = (v) => { const b = Buffer.alloc(4); b.writeFloatLE(v); return b; }, ref = (id) => { const b = Buffer.alloc(12); b.writeBigInt64LE(BigInt(id), 4); return b; };
+    const s = (v) => Buffer.concat([i(v.length), Buffer.from(v), Buffer.alloc((4 - (v.length & 3)) & 3)]), head = (name) => Buffer.concat([ref(0), i(1), ref(0), s(name)]);
+    const town = (name, parts, ...more) => Buffer.concat([head(name), i(1), i(7), i(1), i(parts.length), ...parts.map(ref), i(1000), f(0.1), i(4), i(3), Buffer.from([1, 2, 9, 0]), f(1), f(5), s('hello'), i(1), f(0), f(2), Buffer.alloc(20), Buffer.alloc(12), ref(2), ...more]);
+    const script = (name, ns) => Buffer.concat([s(name), i(0), Buffer.alloc(16), s(name), s(ns), s('Game')]);
+    fs.writeFileSync(path.join(data, 'globalgamemanagers'), 'x2022.3.0f1 1.7.0f1 x');
+    fs.writeFileSync(path.join(data, 'globalgamemanagers.assets'), unityFile({ types: [[115, -1]], objects: [[10, 0, script('TownPrefab', 'Game.Prefabs')], [11, 0, script('Tax', 'Game.Prefabs')], [12, 0, script('Elsewhere', 'Unity')]] }));
+    fs.writeFileSync(path.join(data, 'resources.assets'), unityFile({ types: [[114, 0], [114, 1], [114, 2], [28, -1]], scripts: [[1, 10], [1, 11], [1, 12]], files: ['globalgamemanagers.assets'],
+        objects: [[1, 0, town('Small Town', [3])], [2, 0, town('Broken Town', [], i(5))], [3, 1, Buffer.concat([head(''), i(0), i(-10), i(30)])], [4, 2, head('E')], [5, 3, i(1)]] }));
+    const go = (...a) => run('asset-values.mjs', [...a, '--game', path.join(dir, 'game'), '--decompile', cs], {});
+    let r = await go('Town', 'small', '--json'); assert.equal(r.code, 0, r.out);
+    assert.deepEqual(Object.fromEntries(JSON.parse(r.out)[0].values.map((v) => [v.field, v.value])), { m_Start: 1000, m_Same: 0.1, m_Size: 'Big', m_Kinds: ['Shop', 'Farm', 9], m_Cost: { m_Time: 1, m_Money: 5 }, m_Text: 'hello', m_Curve: [[0, 2]], m_Other: 'Broken Town' });
+    r = await go('Small Town', '--differs'); assert.equal(r.code, 0, r.out);
+    assert.match(r.out, /^ {2}m_Start 1000 {3}\(class 800, TownPrefab\.cs:19\)$/m); assert.match(r.out, /m_Cost .*\(class new Cost\(1f, 2f\), TownPrefab\.cs:\d+\)/); assert.match(r.out, /m_Text "hello" {3}\(class "x"/); assert.doesNotMatch(r.out, /m_Same|m_Size/);
+    assert.match(r.out, /^Small Town \[Tax\] SWITCHED OFF\n {2}m_Range \[-10,30\] {3}\(class new int2\(-5, 5\), Tax\.cs:3\)$/m);
+    r = await go('Town', 'broken'); assert.equal(r.code, 1); assert.match(r.out, /NOT READ: 4 bytes are left/); assert.doesNotMatch(r.out, /m_Start/);
+    r = await go('check'); assert.match(r.out, /^2 of 4 assets read to the last byte/); assert.match(r.out, /not read: Elsewhere 1: class Unity\.Elsewhere is not in the decompile/);
+    r = await go('classes', 'tax'); assert.equal(r.out.trim(), 'Tax 1');
+    r = await go('own'); assert.equal(r.code, 1); assert.match(r.out, /Classes: TownPrefab\. Assets with it in their name: Small Town, Broken Town/);
+});
+
 test('copy-save: one copy per content, reused, the original only read', async () => {
     const data = path.join(tmp, 'copy-save'), dir = path.join(data, 'Saves', '1'), e = { SRM_GAME_DATA: data };
     fs.mkdirSync(dir, { recursive: true });

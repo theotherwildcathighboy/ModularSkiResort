@@ -76,5 +76,10 @@ Every reply is a JSON string with `ok`, and `error` when `ok` is false (the exce
 | `seqStatus` | | `done`, `step`, `error`, `results` |
 | `abort` | | stops the sequence and releases all held input |
 
+**Shipped values, offline:** `node tools/testbridge/asset-values.mjs EconomyPrefab` reads the game's files, not the game. A number in the decompile is only the
+class's default; the asset can hold another one, which the tool prints beside it with file and line. Also `classes [text]`, a part (`TransportDepot bus`), one asset with its
+parts (`BusDepot01`), `--fields`, `--differs`, `--json`, `--limit`; `check` after a game patch. It finds the game by `CSII_INSTALLATIONPATH` and needs the decompile of the
+same version. A game mode or a mod can still change a value while the game runs: `entity` reads that one.
+
 Component names may be short when they match one type (`TransportDepot`), else full (`Game.Objects.Transform`). An ambiguous name returns the
 candidates. `dump` leaves out `Deleted` entities unless `none` is given. Pass `none: []` to include them.

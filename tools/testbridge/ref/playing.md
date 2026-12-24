@@ -3,9 +3,9 @@
 Part of the test bridge's reference (list of all sections: [README.md](../README.md)). Building by script: [building.md](building.md).
 
 How the simulation works, as far as a test needs it. Each rule was read in the decompile of 1.7.0f1 and cites the file and line; folder names
-are left out (`TransportLineSystem.cs` is `Game.Simulation/TransportLineSystem.cs`). A number called "default" is the prefab class's: the
-shipped asset can hold another one, so read it in the game before you build on it. "Asset" is the shipped value, read from the game's files of
-1.7.0f1; a game mode or a mod can still change it. What was not checked says so.
+are left out (`TransportLineSystem.cs` is `Game.Simulation/TransportLineSystem.cs`). A number in a prefab class is only a
+default, and the shipped asset often holds another one. So "asset" marks the shipped value of 1.7.0f1, read with `node tools/testbridge/asset-values.mjs <class>`
+([ops.md](ops.md)); a game mode or a mod can still change it. What was not checked says so.
 
 ## The most important fact: one second of moving is 20 seconds on the clock
 
@@ -14,7 +14,7 @@ People and cars move in real seconds, the clock runs 19.8 times as fast: **1 sec
 
 | 1 km | Speed | Seconds | On the clock |
 |---|---|---|---|
-| on foot | 6 km/h, the default (`HumanPrefab.cs:14`, `:43`) | 600 | **198 min** |
+| on foot | 6 km/h (asset; `HumanPrefab.cs:43`) | 600 | **198 min** |
 | by car or bus, no traffic and no stops | 50 km/h | 72 | 24 min |
 
 - In a test: a stop 500 m from the door costs 99 minutes on foot before any wait. A line that comes every 300 s comes every 99 minutes on the clock.
@@ -37,7 +37,7 @@ school, sleep, shop for the household, leisure, go home.
 - **Most workers have the day off.** On a given day the chance to work is min(40, 100 / sqrt(0.0005 x population)) percent
   (`WorkerSystem.cs:371-380`; 0.0005 is the asset's `m_TrafficReduction`). Up to 12,500 people: 40 %; 100,000: 14 %. Students follow the same rule
   (`StudentSystem.cs:337-345`). So rush hours grow far slower than the city.
-- **Work** starts at the economy setting's hour, moved per person by up to one hour each way, plus 8 h for the evening and 16 h for the night shift
+- **Work** starts at the economy setting's hour (asset: 08:24, to 16:24), moved per person by up to one hour each way, plus 8 h for the evening and 16 h for the night shift
   (`WorkerSystem.cs:366-424`). People leave earlier by the length of their last commute.
 - **Sleep** is about 21:00 to 04:12 plus up to 4.8 h per person, earlier for children and the old (`CitizenBehaviorSystem.cs:1219-1267`), and
   moves around the shift. Leisure trips are cut to the time left until sleep or work (`:487-560`).
@@ -48,15 +48,15 @@ school, sleep, shop for the household, leisure, go home.
 
 ## Leisure and outings
 
-- **Who looks for leisure:** the leisure counter (0 to 15) must be 13 or lower and leisure wellbeing below 76 (defaults,
-  `LeisureConfigPrefab.cs:137-141`), then a roll; a failed roll blocks for 20,000 frames = 1.8 h (`CitizenBehaviorSystem.cs:515-525`, `:1162`).
+- **Who looks for leisure:** the leisure counter (0 to 15) must be 9 or lower and leisure wellbeing below 76 (assets), then a roll; a
+  failed roll blocks for 20,000 frames = 1.8 h (`CitizenBehaviorSystem.cs:512-525`, `:1162`).
 - **Big cities go out less:** the outing happens with min(80, 200 / sqrt(0.0005 x population)) percent (`:528-533`). When that fails the counter
   is filled to 15, as if the person had been out. 100,000 people: 28 %.
 - **How far:** the search ends at the smaller of a cost by need and time value x time left x 0.5 (`TripPriorityParametersData.cs:89-103`),
   and the way there and back plus the stay must fit into 1.2 x the time left (`LeisureSystem.cs:506-511`).
   - In a test: few guests in the evening is this rule, not a missing path. `pathprobe` tells the two apart for many
     residents, `trip citizen=<id> to=<building>` for one.
-- **What kind:** 20 % a leisure district, else by age and income (`LeisureSystem.cs:902-941`). Tourists: 30 % an attraction first (default).
+- **What kind:** 40 % a leisure district, else by age and income (`LeisureSystem.cs:902-941`). Tourists: 30 % an attraction, 40 % a district (assets).
 
 ## Attractiveness and tourists
 
@@ -83,11 +83,25 @@ One search over all ways at once; the cheapest total wins. Cost = time x a + beh
 | money | 2,500 x household size / its daily consumption (at least 250) | poor and large households avoid fares and fees |
 | comfort | 1 to 3, fixed per person | bad stops, turns, parking |
 
-- **A cim compares the whole trip:** walk to the car, drive, park, walk on. Transit is walk, wait, ride, walk. Default costs: `CarPathfind.cs`,
-  `PedestrianPathfind.cs`, `TransportPathfind.cs`. Parking costs 10 s plus the fee, a stop 5 s plus the wait and 10 x
-  the ticket price as money.
-- **The cap:** a trip above 17,000 x priority / 128 finds no path: going home 25,500, work 12,750, shopping and tourist sights 8,500, leisure 4,250 to
-  12,750 (`TripPriorityParametersPrefab.cs`, defaults). At a time value of 10 that is 850 s = 4.7 game hours for 8,500.
+- **A cim compares the whole trip:** walk to the car, drive, park, walk on. Transit is walk, wait, ride, walk. The costs besides the time
+  (assets `CarPathfind`, `PedestrianPathfind`, `TransportPathfind`, one set per kind of lane; the lane's prefab names its own):
+
+  | | Time | Behavior | Money | Comfort |
+  |---|---|---|---|---|
+  | walk 100 m on a sidewalk (on a path: half) | its seconds | | | 100 |
+  | cross at a crosswalk; without one | 0; 25 s | 0; 125 | | 20; 70 |
+  | drive 100 m | its seconds | | 1 | |
+  | park at the curb | 100 s | 100 | 10 x fee | up to 200 |
+  | park in a lot or a garage | 0 | 0 | 10 x fee | up to 200 |
+  | board at a stop, each time | 5 s and the wait | | 10 x ticket | 200 x (1 - comfort of the stop) |
+
+  - So walking is dear twice: 1 km costs 600 s and 1,000 comfort. A boarding at a plain stop costs 180 to 540 beside the wait.
+    A lot beats the curb by far.
+  - Comfort of a stop: 0.1 the plain bus and tram stops, 0.4 to 0.5 the better bus stops; a station covers mostly 0.3 to 0.5 of the rest, x its efficiency
+    (`TransportStopSystem.cs:69-78`, `TransportStationAISystem.cs:84`, assets). The better stop saves 60 to 240 per boarding; a ticket of 8 costs 80 x the money weight.
+- **The cap:** a trip above 8,000 x priority / 128 finds no path: going home 12,000, work and school 6,000, shopping and tourist sights 4,000, leisure
+  4,000 to 12,000 (`TripPriorityParametersData.cs:91-94`, asset). At a time value of 10 that is at most 400 s = 2.2 game hours for 4,000, and
+  less with what the trip costs beside the time: 1 km to a shop on foot is 7,000 and more for a person in a hurry, 1,750 to 3,750 for one with time.
 - **The cost of a trip is gone once it starts** (`TripNeededSystem.cs:1582-1586`), only the path stays. `why` then adds up the path that is left.
 - **The time in the game's answer has no waits**: `PathInformation.m_Duration` is length by speed; waiting at stops is only in the cost. `why` adds
   the expected wait (`waitS`).
@@ -117,21 +131,26 @@ Read with `transit`, change with `transit action=set line="Tram 1" vehicles=17`,
   one vehicle at a time, every 256 frames, while it has fewer than its target (`TransportLineSystem.cs:220-228`). Vehicles too many leave the line,
   the one with the longest mileage first (`:314-360`).
   - In a test: raising one line can empty another. Look at `warnings` and `free` before you call a line slow. More depots, not more target.
-- **What a depot can send:** capacity x efficiency - vehicles out - vehicles in maintenance (`TransportDepotAISystem.cs:240-353`). A vehicle past its
+- **What a depot can send:** capacity x efficiency - vehicles out - vehicles in maintenance (`TransportDepotAISystem.cs:240-353`). Capacity (assets, with all
+  extensions in brackets): bus depot 25 (35), tram 10 (15), subway yards 10 (15) and 5 (9), rail yards 10 (15) and 8 (16), ferry 20 (30), taxi 25 (35) and 8 (12). A vehicle past its
   maintenance distance leaves its line at a stop and goes home (`TransportTrainAISystem.cs:312-315`, `:925-933`), and the line asks for another one.
   With empty depots that one goes to whichever line asks first. That fits the seen loss of one line while another was raised (reasoned, not measured).
+- **The interval at the slider's middle** (100 %, asset `TransportLinePrefab`): bus and tram 45 s, subway 60, train and ferry 90, ship and plane 150. The end
+  (200 %) halves it, so a bus line has at most one bus every 22 s. Stop time: 1, 2,
+  4, 10 and 10, 30 and 30 s.
 - **The interval in the panel counts the target.** With fewer vehicles the real one is interval x target / active: `intervalNowS`.
 - **What a waiting cim expects:** the larger of half the interval and the measured average wait at that stop, minus the stop time
   (`PathUtils.cs:1571-1573`). So a stop with a bad past stays unpopular until its average falls, and a new line needs some hours to fill.
 - **A line can have all its vehicles and still be too small:** the last lines of `transit` name the queues that its free seats cannot
   take, and `why line=` says what helps. A shorter route alone does not: the most vehicles shrink with the round, so the seats per hour stay.
 - **The ticket** counts twice. In the choice of the way it costs 10 x price x the money weight at every boarding (`PathUtils.cs:1575`,
-  `TransportPathfind.cs` default; money weight in "Car, walking or transit"). In money, the household pays the full price at each boarding, a change
+  asset; money weight in "Car, walking or transit"). In money, the household pays the full price at each boarding, a change
   of lines too, and the city gets it at once (`ResidentAISystem.cs:3185`, `:4116-4131`). The budget adds the fares of the day once more (last
   section). Without the ticket policy the price is 0 (`TransportLineSystem.cs:179-185`).
   - Example: price 10, a household of one that consumes 2,500 a day (weight 1): 100, the same as 10 s for a person in a hurry and 80 s for one with
     time. With a consumption of 250 the weight is 10, and the ticket is worth 100 to 800 s. So a price drives away the poor, large families and short
     rides first.
+  - The slider goes from 1 to 50 and starts at 8 (asset `Route Ticket Price`).
   - No other rule reads the price: riders change only as far as another way (car, on foot, another line) becomes cheaper. A line without a rival keeps
     them.
   - In a test: change the price, then compare `riders` and `waiting` at the same hour of the next days. The income is the fee "public transport" in
@@ -152,8 +171,8 @@ Read with `transit`, change with `transit action=set line="Tram 1" vehicles=17`,
   - So with traffic from all sides a group has green for about 6 of every 10 ticks x the number of groups: 30 % with two groups, 15 % with four. Fewer
     roads at a node, or fewer allowed turns, give more than another lane. A roundabout has no lights at all.
 - **What the pathfinder sees:** length by the smaller of the car's and the lane's speed, less the learned slowdown (`PathUtils.cs:54-63`), plus small
-  costs for turns, U-turns, curves and crossed lanes (`:926-960`, defaults `CarPathfind.cs:11-27`). There is no cost for the class of a road and none
-  for a light. So hierarchy works only through speed limits: traffic takes the short cut through a neighborhood whenever it is quicker by the clock,
+  costs for turns, U-turns, curves and crossed lanes (`:926-960`, asset: comfort 1 a turn, 2 a crossed lane; a U-turn 10 and behavior 40, 600 where it is not
+  allowed). There is no cost for the class of a road and none for a light; only tiled streets cost 1 behavior and 0.1 comfort per meter. So hierarchy works only through speed limits: traffic takes the short cut through a neighborhood whenever it is quicker by the clock,
   and a light is known only from the time cars lost there.
 - **Lanes:** a car picks its lane by the vehicles ahead of it on each lane, and a change of lane costs 1, or 5 where the road does not allow one, x 7
   before a turn (`CarLaneSelectIterator.cs:80`, `:157-162`). So cars sort themselves early and stand in the lane of their turn while the next lane is
@@ -173,8 +192,8 @@ Read with `transit`, change with `transit action=set line="Tram 1" vehicles=17`,
 
 - **A car needs one free place that is long enough**; the search sees the free length of each lane at that time (`PathUtils.cs:1198-1229`). With
   no place near the goal it takes one farther away and the person walks. So full parking shows as long walks before it shows as failed trips.
-- **The fee counts as money** x the money part of the parking cost (`:1243-1245`, garages `:1390-1392`). That part is 0 in the class (`CarPathfind.cs:23`),
-  so read the asset before you say that a fee moves anybody.
+- **The fee counts as money** x the money part of the parking cost (`:1243-1245`, garages `:1390-1392`). That part is 10 for the curb, lots
+  and garages (assets), so a fee weighs as much as a ticket of the same price. The fee sliders go from 1 to 50 and start at 10.
 - **Cars of the household stay where they were parked** until that person comes back; at home the game may move one that stands too far away
   (`CitizenBehaviorSystem.cs:568-588`).
   - In a test: a full lot at night means nobody drove home. `parking near=x,z,radius` counts spaces, free places and whose cars
@@ -341,10 +360,8 @@ cannot be built (`ValidationSystem.cs:1459-1478`), so a city without income is s
 
 - Industry and office demand, the choice of an industry by its goods, and how exports weigh in.
 - How the lanes of a crossing are put into groups of a light, and which of them may extend a green.
-- The size of the ticket slider (data of the shipped asset).
 - Whether a depot's vehicles cost upkeep of their own beside the building's.
 - That fares count twice: read in the code, not measured. Test: one paid line, `money` twice a day apart, with the ticket policy on and off.
 - Whether the bonus of an attraction counts against the cost cap of its trip.
 - Whether a driver changes the way in a jam, and what a car does when its chosen place was taken meanwhile.
-- The shipped assets' values where "default" is written, and the depot's vehicle counts by building.
 - How mods change these systems: Tourism Overhaul replaces the tourist spawner, others may replace more.
