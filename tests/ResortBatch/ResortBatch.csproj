@@ -85,6 +85,7 @@
     <Compile Include="CatalogGuardTests.cs" />
     <Compile Include="DeleteAllTests.cs" />
     <Compile Include="SkiBusTests.cs" />
+    <Compile Include="LineStopTests.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\DeleteAllRules.cs" Link="DeleteAllRules.cs" />
   </ItemGroup>
   <!--

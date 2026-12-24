@@ -85,9 +85,21 @@ namespace SkiTestBridge
                 case "stop":
                     m_MarketOn = false;
                     return new JObject { ["stopped"] = true, ["guests"] = m_MarketGuests.Count, ["samples"] = m_MarketSamples };
+                case "lineTrust":
+                    return MarketLineTrust((bool?)args["on"]);
                 default:
-                    throw new ArgumentException("action: snapshot, start, read, stop");
+                    throw new ArgumentException("action: snapshot, start, read, stop, lineTrust");
             }
+        }
+
+        /// <summary>The mod's switch for a comparison in one build (SkiDaySystem.m_LineTrustOn). It holds for the session, a load keeps it.</summary>
+        private JObject MarketLineTrust(bool? on)
+        {
+            object days = MarketSystem("SkiDaySystem");
+            FieldInfo f = days.GetType().GetField("m_LineTrustOn", MarketAny) ?? throw new InvalidOperationException("this build has no m_LineTrustOn");
+            if (on != null)
+                f.SetValue(days, on.Value);
+            return new JObject { ["lineTrust"] = (bool)f.GetValue(days) };
         }
 
         private void TickMarket()

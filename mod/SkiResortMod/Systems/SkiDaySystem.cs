@@ -63,6 +63,9 @@ namespace SkiResortMod.Systems
             /// <summary>Passes with an area between walker scans (16 × 64 = 1,024 frames). A scan also runs on the hour and on the timed
             /// pass.</summary>
             public const int NearScanPasses = 16;
+            /// <summary>Passes with an area between two looks for line stops near the lodges (16 x 64 = 1,024 frames, about 6 game minutes). A new
+            /// snapshot looks at once.</summary>
+            public const int LineStopPasses = 16;
             /// <summary>Maximum trip-systems change lines written per load. A stop is always logged.</summary>
             public const int TripChangeLines = 8;
         }
@@ -179,7 +182,7 @@ namespace SkiResortMod.Systems
         private ComponentLookup<Game.Citizens.Student> m_StudentLookup;   // Game.Buildings has a Student too
         private ComponentLookup<Game.City.Population> m_PopulationLookup;
         private ComponentLookup<Game.Creatures.Resident> m_ResidentLookup;
-        private EntityQuery m_EconomyQuery, m_TimeDataQuery, m_PopulationQuery, m_TripPriorityQuery, m_WalkerQuery, m_StopPointQuery;
+        private EntityQuery m_EconomyQuery, m_TimeDataQuery, m_PopulationQuery, m_TripPriorityQuery, m_WalkerQuery, m_StopPointQuery, m_LineStopQuery;
         private ComponentTypeHandle<Game.Creatures.Resident> m_ResidentType;
         private ComponentTypeHandle<Game.Objects.Transform> m_TransformType;
         private ComponentTypeHandle<Game.Creatures.CurrentVehicle> m_CurrentVehicleType;
@@ -188,11 +191,18 @@ namespace SkiResortMod.Systems
         private ComponentTypeHandle<Game.Objects.Unspawned> m_UnspawnedType;
         private ComponentTypeHandle<Game.Routes.WaitingPassengers> m_WaitingPassengersType;
         private ComponentTypeHandle<Game.Routes.Position> m_RoutePositionType;
+        private ComponentTypeHandle<Game.Routes.Connected> m_ConnectedType;
+        private ComponentTypeHandle<Owner> m_OwnerType;
+        private ComponentLookup<Game.Routes.RouteInfo> m_RouteInfoLookup;
+        private BufferLookup<Game.Routes.RouteSegment> m_RouteSegmentLookup;
+        private BufferLookup<Game.Routes.RouteVehicle> m_RouteVehicleLookup;
 
         private NativeList<SkiDayClaim> m_Claims;
         private NativeList<AreaJob> m_Areas;
         private NativeList<LodgeJob> m_Lodges;
         private NativeList<SiteOut> m_SiteOut;
+        private NativeList<byte> m_LineStops;   // LineStopJob: 1 = a served line stop near the lodge, aligned with m_Lodges
+        private NativeList<float> m_CoachRide;  // ClaimJob: a depot's ride to its hill lodge in hours, aligned with m_Lodges
         private NativeList<Entity> m_SiteRuns, m_SiteStations;
         // T2c: a trail member has no Geometry / Node. Its outline ring (the catalog row's OutlineXZ) goes to the site job here: per site run
         // (aligned with m_SiteRuns) the span (start, count) in m_SiteRingPoints, count 0 for an area run.
@@ -293,6 +303,11 @@ namespace SkiResortMod.Systems
         private int m_PriceRevision = int.MinValue;   // SkiLiftTicketSystem.PriceRevision at the last snapshot
         private bool m_KnobsKnown;
         private bool m_SnapshotValid, m_SiteDue, m_CensusDue;
+        private bool m_LineDue;   // LineStopJob runs in the next pass with an area
+        private int m_LinePasses;
+        // A developer switch for a comparison in one build (bridge op `market`, `lineTrust`): false = no line stop counts, a depot in reach always
+        // wins and its coach takes no time. Not an option, not saved, and a load keeps it.
+        private bool m_LineTrustOn = true;
         private int m_SnapGeneration, m_SnapLodgeRevision, m_SnapLiftRevision, m_SnapHourKey, m_PassesSinceRebuild;
         private int m_HourKey = -1;
         private bool m_RingValid;
@@ -932,6 +947,16 @@ namespace SkiResortMod.Systems
                 All = new[] { ComponentType.ReadOnly<Game.Routes.WaitingPassengers>(), ComponentType.ReadOnly<Game.Routes.Position>() },
                 None = new[] { ComponentType.ReadOnly<Deleted>(), ComponentType.ReadOnly<Temp>() },
             });
+            m_LineStopQuery = GetEntityQuery(new EntityQueryDesc
+            {
+                // WaitingPassengers: a waypoint of a passenger line, never of a cargo line (TransportLinePrefab.GetArchetypeComponents)
+                All = new[]
+                {
+                    ComponentType.ReadOnly<Game.Routes.WaitingPassengers>(), ComponentType.ReadOnly<Game.Routes.Position>(),
+                    ComponentType.ReadOnly<Game.Routes.Connected>(), ComponentType.ReadOnly<Owner>(),
+                },
+                None = new[] { ComponentType.ReadOnly<Deleted>(), ComponentType.ReadOnly<Temp>() },
+            });
             m_ResidentType = GetComponentTypeHandle<Game.Creatures.Resident>(isReadOnly: true);
             m_TransformType = GetComponentTypeHandle<Game.Objects.Transform>(isReadOnly: true);
             m_CurrentVehicleType = GetComponentTypeHandle<Game.Creatures.CurrentVehicle>(isReadOnly: true);
@@ -940,11 +965,18 @@ namespace SkiResortMod.Systems
             m_UnspawnedType = GetComponentTypeHandle<Game.Objects.Unspawned>(isReadOnly: true);
             m_WaitingPassengersType = GetComponentTypeHandle<Game.Routes.WaitingPassengers>(isReadOnly: true);
             m_RoutePositionType = GetComponentTypeHandle<Game.Routes.Position>(isReadOnly: true);
+            m_ConnectedType = GetComponentTypeHandle<Game.Routes.Connected>(isReadOnly: true);
+            m_OwnerType = GetComponentTypeHandle<Owner>(isReadOnly: true);
+            m_RouteInfoLookup = GetComponentLookup<Game.Routes.RouteInfo>(isReadOnly: true);
+            m_RouteSegmentLookup = GetBufferLookup<Game.Routes.RouteSegment>(isReadOnly: true);
+            m_RouteVehicleLookup = GetBufferLookup<Game.Routes.RouteVehicle>(isReadOnly: true);
 
             m_Claims = new NativeList<SkiDayClaim>(256, Allocator.Persistent);
             m_Areas = new NativeList<AreaJob>(4, Allocator.Persistent);
             m_Lodges = new NativeList<LodgeJob>(8, Allocator.Persistent);
             m_SiteOut = new NativeList<SiteOut>(8, Allocator.Persistent);
+            m_LineStops = new NativeList<byte>(8, Allocator.Persistent);
+            m_CoachRide = new NativeList<float>(8, Allocator.Persistent);
             m_SiteRuns = new NativeList<Entity>(32, Allocator.Persistent);
             m_SiteStations = new NativeList<Entity>(16, Allocator.Persistent);
             m_SiteRunRings = new NativeList<int2>(32, Allocator.Persistent);
@@ -981,6 +1013,7 @@ namespace SkiResortMod.Systems
 
             // Job reflection data and JIT before the first Schedule (the counter's precedent). Schedules nothing.
             IJobExtensions.EarlyJobInit<SiteJob>();
+            IJobExtensions.EarlyJobInit<LineStopJob>();
             IJobExtensions.EarlyJobInit<ResolveJob>();
             IJobExtensions.EarlyJobInit<ClaimJob>();
             IJobExtensions.EarlyJobInit<FindBeforeLoadJob>();
@@ -1018,6 +1051,8 @@ namespace SkiResortMod.Systems
             if (m_Areas.IsCreated) m_Areas.Dispose();
             if (m_Lodges.IsCreated) m_Lodges.Dispose();
             if (m_SiteOut.IsCreated) m_SiteOut.Dispose();
+            if (m_LineStops.IsCreated) m_LineStops.Dispose();
+            if (m_CoachRide.IsCreated) m_CoachRide.Dispose();
             if (m_SiteRuns.IsCreated) m_SiteRuns.Dispose();
             if (m_SiteStations.IsCreated) m_SiteStations.Dispose();
             if (m_SiteRunRings.IsCreated) m_SiteRunRings.Dispose();
@@ -1109,6 +1144,8 @@ namespace SkiResortMod.Systems
             m_OutingPeopleSeen = m_OutingPartiesSeen = m_OutingAtLodgeSeen = 0;
             m_SnapshotValid = false;
             m_SiteDue = false;
+            m_LineDue = false;
+            m_LinePasses = 0;
             m_CensusDue = true; // the first pass after a load
             m_SnapGeneration = m_SnapLodgeRevision = m_SnapLiftRevision = 0;
             m_SnapHourKey = -1;
@@ -1173,6 +1210,8 @@ namespace SkiResortMod.Systems
             m_Areas.Clear();
             m_Lodges.Clear();
             m_SiteOut.Clear();
+            m_LineStops.Clear();
+            m_CoachRide.Clear();
             m_SiteRuns.Clear();
             m_SiteStations.Clear();
             m_SiteRunRings.Clear();
@@ -1667,6 +1706,10 @@ namespace SkiResortMod.Systems
                 mem.NightKnown = scoreKnown && !held;   // TryNightRunKnown
                 mem.Capacity = co.CapacityPeople;
                 mem.TargetLodges = co.TargetLodges;
+                if (co.LineLodges != mem.LineLodges && m_LineTrustOn)
+                    Mod.Log.Info(Invariant($"SkiDays [trips] ski area {SkiLog.Ent(sign)}") + NameSuffix(sign) +
+                                 Invariant($": a line stop within {SkiDayRules.LineStopM:F0} m of {co.LineLodges} of {co.TargetLodges} lodges and depots that take guests"));
+                mem.LineLodges = co.LineLodges;
                 mem.LodgeCapacity = co.LodgeCapacity;
                 mem.PriceTolerance = co.PriceTolerance;
                 mem.SchoolFactor = aj.SchoolFactor;
@@ -2354,6 +2397,16 @@ namespace SkiResortMod.Systems
 
         private static string PlacesText(int places) => places == int.MaxValue ? "no top" : Invariant($"{places} places left for it");
 
+        /// <summary>The guests without a car and the line stops near the lodges, with the trust and the trip time they start or have learned.</summary>
+        private static string LineText(AreaMemory mem, in SkiDayMonth m)
+        {
+            SkiDayRules.ClassTrack far = mem.Tracks[(int)SkiDayRules.TravelClass.NoCarFar];
+            return Invariant($"; line stops: {(m.LineLodges > 0 ? "found" : "none")} within {SkiDayRules.LineStopM:F0} m of {m.LineLodges} lodge(s) at most, ") +
+                   Invariant($"{mem.LineLodges} now; guests without a car sent {m.SentNoCar}, arrived {m.ArrivedNoCar}, of them to a lodge with a stop sent {m.SentLine}, ") +
+                   Invariant($"arrived {m.ArrivedLine} (trust {SkiDayRules.LineConfidence(far):F2}, trip time {far.LineFixedHours:F1} h + ") +
+                   Invariant($"{SkiDayRules.LineTripHours(1000.0, far) - far.LineFixedHours:F2} h a km)");
+        }
+
         /// <summary>One area's `[day]` line body: capacities, first Full clock, "arrived after the hill closed", "deadlines pulled in"
         /// (both always printed), the learned trip time by car or transit of guests who have a car, and their arrivals' plain speed.</summary>
         private static string DayBody(AreaMemory mem, in SkiDayMonth m)
@@ -2373,6 +2426,7 @@ namespace SkiResortMod.Systems
                          Invariant($"{m.OnSiteAtClose} on site)")
                        : "") +
                    Invariant($"; bus depots: sent {m.SentDepot} ({m.SentDepotCarless} carless past a nearer lodge), arrived {m.ArrivedDepot}") +
+                   LineText(mem, m) +
                    Invariant($"; deadlines pulled in {m.Pulled}; leisure counter held {m.Held} time(s), need met handed over {m.NeedMetHanded}") +
                    Invariant($"; parking: car guests sent past a full lot {m.ParkingRedirected}, sent without their car {m.ParkingRides}, car decisions refused (lots in reach full) {m.ParkingRefused}, ") +
                    Invariant($"parking the limit in {m.ParkingLimitPasses} of {m.Passes} passes, every lot in reach full in {m.ParkingFullPasses}, ") +
@@ -3873,6 +3927,8 @@ namespace SkiResortMod.Systems
 
             int areas = m_Areas.Length, lodges = m_Lodges.Length;
             m_SiteOut.Resize(lodges, NativeArrayOptions.ClearMemory);
+            m_LineStops.Resize(lodges, NativeArrayOptions.ClearMemory);
+            m_CoachRide.Resize(lodges, NativeArrayOptions.ClearMemory);
             m_LodgeReject.Resize(lodges, NativeArrayOptions.ClearMemory);
             m_LodgeCarFails.Resize(lodges, NativeArrayOptions.ClearMemory);
             m_LodgePresale.Resize(lodges, NativeArrayOptions.ClearMemory);
@@ -3883,6 +3939,7 @@ namespace SkiResortMod.Systems
             m_ResolveHours.Resize((areas + 1) * RH.Count, NativeArrayOptions.ClearMemory); // and m_ResolveOut do
             m_ActiveNow.Resize(areas, NativeArrayOptions.ClearMemory);
             m_SiteDue = true;
+            m_LineDue = true;   // the lodges can stand elsewhere, and a new list has no stops yet
 
             if (setChanged)
             {
@@ -4026,6 +4083,7 @@ namespace SkiResortMod.Systems
             NativeArray<AreaJob> areaArray = m_Areas.AsArray();
             NativeArray<LodgeJob> lodgeArray = m_Lodges.AsArray();
             NativeArray<SiteOut> siteArray = m_SiteOut.AsArray();
+            NativeArray<byte> lineArray = m_LineStops.AsArray();
             NativeArray<SkiDayRules.ClassTrack> trackArray = m_Tracks.AsArray();
             NativeArray<int> activeArray = m_ActiveNow.AsArray();
             NativeArray<ResolveOut> resolvedArray = m_ResolveOut.AsArray();
@@ -4054,6 +4112,10 @@ namespace SkiResortMod.Systems
                 m_SiteDue = false;
                 m_SiteJobs++;
             }
+            if (areas && ++m_LinePasses >= Tuning.LineStopPasses)
+                m_LineDue = true;
+            if (areas && m_LineDue)
+                ScheduleLineStops(ref h, ref all, lodgeArray, siteArray, lineArray);
 
             m_LeisureLookup.Update(this);
             m_CurrentBuildingLookup.Update(this);
@@ -4283,6 +4345,8 @@ namespace SkiResortMod.Systems
                     Areas = areaArray,
                     Lodges = lodgeArray,
                     Sites = siteArray,
+                    LineStops = lineArray,
+                    CoachRide = m_CoachRide.AsArray(),
                     Tracks = trackArray,
                     ActiveNow = activeArray,
                     Resolved = resolvedArray,
@@ -4301,6 +4365,7 @@ namespace SkiResortMod.Systems
                     Knobs = m_Knobs,
                     RushOn = (byte)(SkiResortSettings.PowderRushOn ? 1 : 0),
                     TiltOn = (byte)(m_PassTiltOn ? 1 : 0),                      // read once per pass, with the trip day's clock
+                    LineTrustOn = (byte)(m_LineTrustOn ? 1 : 0),
                     PassShare = m_Ticket.PassShare,          // 1.0.3 destination pass (read live by the ticket system); prices per area (AreaJob)
                     LeisureInterval = m_LeisureInterval,
                     BehaviorInterval = m_BehaviorInterval,
@@ -4341,6 +4406,39 @@ namespace SkiResortMod.Systems
                     m_NearPasses = 0;
                 }
             }
+        }
+
+        /// <summary>LineStopJob after SiteJob and before ClaimJob, so the claims of the same pass know the stops. A walk over the stops of the
+        /// passenger lines, a few hundred in a large city, every Tuning.LineStopPasses passes and at a new snapshot. So a line drawn,
+        /// deleted or switched off counts after at most 1,024 frames. A moved lodge counts at the next snapshot.</summary>
+        private void ScheduleLineStops(ref JobHandle h, ref JobHandle all, NativeArray<LodgeJob> lodges, NativeArray<SiteOut> sites, NativeArray<byte> stops)
+        {
+            m_LineDue = false;
+            m_LinePasses = 0;
+            m_RoutePositionType.Update(ref CheckedStateRef);
+            m_ConnectedType.Update(ref CheckedStateRef);
+            m_OwnerType.Update(ref CheckedStateRef);
+            m_TransportLineLookup.Update(this);
+            m_RouteInfoLookup.Update(this);
+            m_RouteSegmentLookup.Update(this);
+            m_RouteVehicleLookup.Update(this);
+            NativeList<ArchetypeChunk> chunks = m_LineStopQuery.ToArchetypeChunkListAsync(Allocator.TempJob, out JobHandle chunksHandle);
+            h = new LineStopJob
+            {
+                Chunks = chunks,
+                PositionType = m_RoutePositionType,
+                ConnectedType = m_ConnectedType,
+                OwnerType = m_OwnerType,
+                Lines = m_TransportLineLookup,
+                Segments = m_RouteSegmentLookup,
+                Infos = m_RouteInfoLookup,
+                Vehicles = m_RouteVehicleLookup,
+                Lodges = lodges,
+                Sites = sites,
+                Out = stops,
+            }.Schedule(JobHandle.CombineDependencies(h, chunksHandle));
+            all = h;
+            chunks.Dispose(h);
         }
 
         /// <summary>NearJob after <paramref name="all"/> (ClaimJob, and the census when due), in the census's pattern (chunk lists by
@@ -5403,6 +5501,7 @@ namespace SkiResortMod.Systems
             public bool NightKnown;   // the last pass ran on a known, released score (TryNightRunKnown)
             public byte State, Limit;
             public int Attraction, Capacity, TargetLodges, OnTheWay, OnSite, SnowHours = -1;
+            public int LineLodges = -1;       // target lodges with a line stop near them at the last pass, -1 = no pass yet
             public int LodgeCapacity, PriceTolerance; // step A's lodge side and price tolerance (DUMP)
             public double SchoolFactor = 1.0; // the area's school factor at the last pass (DUMP)
             public double GroomFactor = 1.0;  // ... and its grooming factor
@@ -5464,6 +5563,8 @@ namespace SkiResortMod.Systems
             public int SentDepot, ArrivedDepot;
             // Of SentDepot, the claims the carless rule sent to a depot past a nearer lodge (SkiDayRules.PreferDepot).
             public int SentDepotCarless;
+            // Of SentNoCar and ArrivedNoCar, the guests whose lodge had a line stop near it, and the most such lodges at a pass.
+            public int SentLine, ArrivedLine, LineLodges;
             // The highest capacity of the month with its limit and the clock of the first Full pass. The arrivals while the hill was closed
             // for the count, and the closings (no-counted-run edges) with the last one's clock and the guests on the way / on site then.
             // The deadlines pulled in.
@@ -5500,6 +5601,9 @@ namespace SkiResortMod.Systems
                 SentDepot += co.SentDepot;
                 SentDepotCarless += co.SentDepotCarless;
                 ArrivedDepot += ro.ArrivedDepot;
+                SentLine += co.SentLine;
+                ArrivedLine += ro.ArrivedLine;
+                LineLodges = math.max(LineLodges, co.LineLodges);
                 if (!double.IsNaN(powder))
                 {
                     PowderKnownPasses++;

@@ -37,6 +37,10 @@ namespace SkiTestBridge
                         ["confidence"] = MarketToken(confidence?.Invoke(null, new[] { Enum.ToObject(cls, c), t })),
                         // The trip time the fit check expects: fixedHours + km x 1.3 / rideKmPerHour. null on a build without it
                         ["fixedHours"] = MarketToken(MarketField(t, "FixedHours")),
+                        // The same for a guest without a car and a lodge with a line stop near it
+                        ["lineConfidence"] = c == 2 ? MarketToken(rules.GetMethod("LineConfidence", MarketAny)?.Invoke(null, new[] { t })) : null,
+                        ["lineFixedHours"] = c == 2 ? MarketToken(MarketField(t, "LineFixedHours")) : null,
+                        ["lineKmPerHour"] = c == 2 ? MarketToken(MarketField(t, "LineKmPerHour")) : null,
                         ["rideKmPerHour"] = MarketToken(MarketField(t, "RideKmPerHour")),
                         ["lessonsToday"] = MarketToken(MarketField(MarketField(t, "TripsToday"), "Guests")),
                         // The one speed of the builds before: arrivals only (what their check reads, or a log value), and every outcome
@@ -50,6 +54,8 @@ namespace SkiTestBridge
                 ["lastMonth"] = MarketDay(days, mem, "Last"),
                 ["thisMonth"] = MarketDay(days, mem, "This"),
                 ["trips"] = trips,
+                ["lineLodges"] = MarketToken(MarketField(mem, "LineLodges")),   // target lodges with a served line stop near them, null on a build without it
+                ["lineTrust"] = MarketToken(MarketField(days, "m_LineTrustOn")),   // the switch, action `lineTrust`
                 ["draw"] = MarketToken(MarketField(mem, "Draw")),           // the factor on the residents' chance, null on a build without it
                 ["drawPart"] = MarketToken(MarketField(mem, "DrawPart")),   // the part of the extra draw: 0.5 until 20 ski days have ended or two days had guests, then 1
                 ["dayArrived"] = MarketToken(MarketField(mem, "DayArrived")),     // the ski days that ended since 05:00: arrived, failed
@@ -89,8 +95,8 @@ namespace SkiTestBridge
                     ["parkingFull"] = N("ParkingRefused"),
                     ["sentWithoutTheirCar"] = N("ParkingRides"),
                 },
-                ["sent"] = new JObject { ["all"] = sent, ["tourists"] = N("SentTourists"), ["byClass"] = ByClass("SentWalk", "SentCar", "SentNoCar") },
-                ["arrived"] = new JObject { ["all"] = arrived, ["tourists"] = N("ArrivedTourists"), ["byClass"] = ByClass("ArrivedWalk", "ArrivedCar", "ArrivedNoCar") },
+                ["sent"] = new JObject { ["all"] = sent, ["tourists"] = N("SentTourists"), ["byClass"] = ByClass("SentWalk", "SentCar", "SentNoCar"), ["toLineLodge"] = N("SentLine"), ["toDepot"] = N("SentDepot") },
+                ["arrived"] = new JObject { ["all"] = arrived, ["tourists"] = N("ArrivedTourists"), ["byClass"] = ByClass("ArrivedWalk", "ArrivedCar", "ArrivedNoCar"), ["toLineLodge"] = N("ArrivedLine"), ["toDepot"] = N("ArrivedDepot") },
                 ["openAtTheRoll"] = sent - arrived - gone - retargeted - expired,
                 ["mostAtOnce"] = N("PeakActive"),
                 ["roomMost"] = N("CapacityMax"),
