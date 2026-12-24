@@ -404,3 +404,23 @@ window.__trail = async (pts, { item = "runGroomed", create = true } = {}) => {
   await __esc(); await __cmd({ op: "tool" });
   return { ok: now > was, said, trails: now, refused: now > was ? undefined : after };
 };
+// __skiLift(base, top, item): the line of a lift between two standing stations, a click on each and Enter. item: lift, liftDetachable, liftGondola,
+// liftTram. The reply says how many ski line pieces were added and what the tool said last.
+window.__skiLift = async (base, top, item = "liftDetachable") => {
+  const count = async () => JSON.parse(await __cmd({ op: "dump", all: ["Game.Net.Edge", "Game.Net.ElectricityConnection"], none: ["Game.Common.Deleted", "Game.Tools.Temp"], limit: 1 })).count;
+  const was = await count();
+  await __cmd({ op: "tool" }); engine.trigger("skiResort.setHubOpen", true); await __sleep(400);
+  engine.trigger("skiResort.launch", item); await __sleep(900);
+  const camera = await __frame([base, top]); if (camera) return { ok: false, refused: camera };
+  const verdicts = [];
+  for (const [x, z] of [base, top]) {
+    verdicts.push(await __verdict(x, z, 30));
+    await __st({ op: "seq", steps: [{ op: "click", after: 40 }] });
+  }
+  await __sleep(1500);
+  const said = __tips().split(" | ").filter(t => /[a-z]{3}/.test(t)).slice(-6);
+  await __st({ op: "seq", steps: [{ op: "key", keys: "enter", after: 60 }] }); await __sleep(1500);
+  const added = (await count()) - was;
+  await __cmd({ op: "tool" });
+  return { ok: added > 0, added, said, verdicts: added > 0 ? undefined : verdicts };
+};
