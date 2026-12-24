@@ -314,7 +314,7 @@ namespace SkiResortMod.Systems
         public string TripPlanner;
         public bool TripPlannerBlocksSkiDays;   // LeisureSystem or CitizenBehaviorSystem off: ski days not armed
         public int PassShare; // SeasonPassShare, clamped 0..100 (0 = passes off)
-        public int PassPrice; // SeasonPassPrice, clamped 20..2,000 (money)
+        public int PassPrice; // SeasonPassPrice, clamped 20..3,000 (money)
         // the calendar month 0..11 of the game date, the month the guest ledger counts as "this month" (SkiMoneyRules.MonthKey, as
         // SkiGuestCounterSystem rolls it). The UI names it through vanilla Common.MONTH:<0-11>.
         public int Month;
@@ -4035,6 +4035,7 @@ namespace SkiResortMod.Systems
                     // From SkiDaySystem's view (else false / 0 / 0).
                     SkiDaysCannotReach = skiDayRows && d.CannotReach,
                     SkiDaysReachCause = skiDayRows && d.CannotReach ? (int)d.ReachCause : 0,
+                    SkiDaysOutOfTime = skiDayRows && d.ManyTooLate,
                     NoGuestsNearTenthsKm = skiDayRows && hasResult && r.RunsCounted > 0 && m_ReachCensus.TryGetReading(sign, out SkiReachCensusSystem.Reading near) &&
                                            SkiDayRules.NoGuestsNear(near.Households, near.Near) ? SkiDayRules.TenthsKm(near.NearestM) : 0,
                     LodgesNoParking = skiDayRows ? d.LodgesNoParking : 0,
@@ -4066,7 +4067,8 @@ namespace SkiResortMod.Systems
                     // row: its census id. The lodge with the most car failures (else the sign), the first lodge with no parking, the first lodge far
                     // from the runs (lowest entity, SkiDaySystem's view). Else Null.
                     Entity subject = liftRow ? lift.Entity : Entity.Null;
-                    if ((code >= 1 && code <= 4) || p.Code == HubProblemCode.SignNoRoad || p.Code == HubProblemCode.SkiDaysNoGuestsNear)
+                    if ((code >= 1 && code <= 4) || p.Code == HubProblemCode.SignNoRoad || p.Code == HubProblemCode.SkiDaysNoGuestsNear ||
+                        p.Code == HubProblemCode.SkiDaysOutOfTime)
                         subject = sign;
                     else if (p.Code == HubProblemCode.LodgeNoRoad)
                         subject = work.LodgesNoRoad > 0 ? work.LodgeNoRoad : firstSchoolNoRoad; // a school alone

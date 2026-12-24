@@ -1649,6 +1649,7 @@ namespace SkiResortMod
                 // is about ski-day guests with a car who never arrived (most never left home), not an unreachable lodge; the [reach] log
                 // line reads the row text from the active dictionary, so it follows these texts.
                 { "SkiResort.Hub.PROBLEM[SkiDaysCannotReach]", "Ski-day cars not arriving" },
+                { "SkiResort.Hub.PROBLEM[SkiDaysOutOfTime]", "Guests not arriving in time" },
                 { "SkiResort.Hub.PROBLEM[DepotNoHillLodge]", "Bus depot: no hill lodge" },
                 { "SkiResort.Hub.PROBLEM[DepotNoRoad]", "Bus depot: road required" },
                 { "SkiResort.Hub.PROBLEM[SkiDaysNoGuestsNear]", "Nearest guests: {KM}" },
@@ -1686,6 +1687,7 @@ namespace SkiResortMod
                 // Top-level ski schools on no Welcome Sign (C# HubProblemCode SchoolsNotLinked; its row text is FMT below).
                 { "SkiResort.Hub.PROBLEM_TIP[SchoolsNotLinked]", "Out of range of every Welcome Sign, so they teach nobody." },
                 // 600 m is the parking census radius (SkiParkingRules.RadiusM, CatalogGuard T6c), 800 m the slopeside distance.
+                { "SkiResort.Hub.PROBLEM_TIP[SkiDaysOutOfTime]", "Many guests run out of time on the way, so fewer set out." },
                 { "SkiResort.Hub.PROBLEM_TIP[SkiDaysCannotReach]", "Many recent car guests did not reach the lodge in time. Fewer are sent." },
                 // The tip names the dominant failure cause (the row's Detail, SkiDayRules.ReachCause). The plain tip above stays for no clear cause.
                 { "SkiResort.Hub.PROBLEM_TIP[SkiDaysCannotReachNoRoute]", "Most recent car trips found no route to the lodge. Fewer are sent." },
@@ -1732,6 +1734,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.SCORE_TICK[Park]", "Park" },
                 { "SkiResort.Hub.SCORE_TICK[Attraction]", "Attraction" },
                 { "SkiResort.Hub.SCORE_TICK[Landmark]", "Landmark" },
+                { "SkiResort.Hub.SCORE_TICK[WorldClass]", "World-class" },
                 { "SkiResort.Hub.RECEIPT[LodgeBase]", "Lodge base" },
                 { "SkiResort.Hub.RECEIPT[LodgeBaseHalf]", "Lodge base in summer" },
                 // the off-season lodge base (SkiResortScore.OffSeasonLodgeShare), named by its season

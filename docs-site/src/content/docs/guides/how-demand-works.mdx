@@ -44,7 +44,7 @@ Up to a ticket of **40** plus the tolerance, everyone comes. Above that, each ti
 ## What a Better Resort Can Charge
 
 A day at a large resort is worth more to a guest than a day at a small hill. From an [attraction](/reference/attraction/) of **100** up,
-guests accept higher prices, the highest at **300**. The lift ticket goes up to **400**.
+guests accept higher prices, the highest at **300**. The lift ticket goes up to **500**.
 
 <DemandChart name="resort-worth" caption="Ski-day guests who still come, by lift ticket price, for three attractions. The dotted line marks the default ticket." />
 
@@ -62,6 +62,7 @@ The table is for a ski area with a **Swanky Summit or Grand Lodge**.
 | 300 | 0 % | 33 % | 55 % | 68 % | 77 % |
 | 350 | 0 % | 17 % | 43 % | 58 % | 68 % |
 | 400 | 0 % | 0 % | 30 % | 48 % | 60 % |
+| 500 | 0 % | 0 % | 5 % | 28 % | 43 % |
 | **Best price for ticket income** | **140** | **200** | **260** | **320** | **380** |
 
 Of the residents close by, at most **20 %** ski on a normal day at an attraction of 100, **40 %** at 200 and **60 %** at 300.
@@ -115,7 +116,8 @@ A ski area with a lot of room makes up for that. Residents choose a ski day ther
 - **The larger the city,** the more often its residents come.
 - **The more room,** the more often they come. Room is what trails, lifts and lodges can take on one full day, minus the tourists of a day. It takes room for 1,200 guests to draw four times as many.
 - **A small hill** with room for 360 guests or fewer draws no more than before. So does any ski area in a town.
-- **When too many are late,** fewer extra guests come. All of them come while about 70 % of the residents arrive in time, none at 40 %. The mod looks at the last days and changes it step by step. After you load a city, half of them come at first.
+- **After you load a city,** half of the extra guests come on the first day. The mod learns how long the way takes on that day.
+- **When too many are late,** fewer guests set out, and nobody sets out too late to arrive. The hub then says *Guests not arriving in time*.
 - **When the room is taken,** no more extra guests come. Those who would come anyway still do. Guests who go home make room for others.
 - **Two ski areas** that both draw as many as they can: residents choose the more attractive one, not the nearer one.
 - Price, snow, grooming and distance still count. At most **80 %** of the residents who decide will go.
@@ -249,7 +251,7 @@ at that lodge's tier. The rest is paid at the arrival lodge, and so is the lunch
 <DemandChart name="lodge-spend" caption="Lodge spend per paying guest, by lift ticket price, for each lodge tier." />
 
 {/* DEMAND:begin lodge-spend */}
-**Equation:** spend per paying guest = *Lodge spend* setting × tier multiplier × square root of (ticket price / 100), rounded to a whole number. The multiplier is **1** for Hut or A-frame, **1.25** for Chalet Lodge, **1.75** for Swanky Summit or Grand Lodge. At a ticket of **100** the root is 1, so the table reads as the setting alone. The ticket counts up to **200 × worth**: 200 at an attraction of 100 or less, the whole ticket (up to 400) from 200 up.
+**Equation:** spend per paying guest = *Lodge spend* setting × tier multiplier × square root of (ticket price / 100), rounded to a whole number. The multiplier is **1** for Hut or A-frame, **1.25** for Chalet Lodge, **1.75** for Swanky Summit or Grand Lodge. At a ticket of **100** the root is 1, so the table reads as the setting alone. The ticket counts up to **200 × worth**: 200 at an attraction of 100 or less, the whole ticket (up to 500) from 250 up.
 
 The table is for the default setting of **80**. With tickets off there is no gate and no spend.
 

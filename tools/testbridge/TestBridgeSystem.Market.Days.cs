@@ -51,9 +51,11 @@ namespace SkiTestBridge
                 ["thisMonth"] = MarketDay(days, mem, "This"),
                 ["trips"] = trips,
                 ["draw"] = MarketToken(MarketField(mem, "Draw")),           // the factor on the residents' chance, null on a build without it
-                ["drawPart"] = MarketToken(MarketField(MarketField(mem, "Way"), "Part")),           // the part of the extra draw, 0 to 1
-                ["wayArrived"] = MarketToken(MarketField(MarketField(mem, "Way"), "Arrived")),     // of wayEnded residents of the last days, faded
-                ["wayEnded"] = MarketToken(MarketField(MarketField(mem, "Way"), "Ended")),
+                ["drawPart"] = MarketToken(MarketField(mem, "DrawPart")),   // the part of the extra draw: 0.5 until the first day with guests is over, then 1
+                ["dayArrived"] = MarketToken(MarketField(mem, "DayArrived")),     // the ski days that ended since 05:00: arrived, failed
+                ["dayFailed"] = MarketToken(MarketField(mem, "DayFailed")),
+                ["dayOutOfTime"] = MarketToken(MarketField(mem, "DayOutOfTime")), // of dayFailed, still on the way when the time ran out
+                ["manyTooLate"] = MarketToken(MarketField(mem, "ManyTooLate")),
                 ["freeRoom"] = MarketToken(MarketField(mem, "FreeRoom")),
                 ["drawPlaces"] = MarketToken(MarketField(mem, "DrawPlaces")),     // residents who may still come with the draw, 2147483647 = no top
                 ["beforeLoad"] = MarketToken(MarketField(mem, "BeforeLoad")),     // residents from before the load who are not home yet

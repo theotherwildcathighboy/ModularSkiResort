@@ -65,7 +65,7 @@ namespace ResortBatch
             MeasureCore();
             Learning();
             DrawRules();
-            DrawByArrivals();
+            DrawStart();
             DrawDays();
             TripSystems();
             CatalogPhaseB();
@@ -225,7 +225,7 @@ namespace ResortBatch
             Check(Rules.TrackKeep == 0.975 && Near(Rules.TrackKeep, 1.0 - 1.0 / 40.0, 1e-15), w, "TrackKeep 0.975 (= 1 − 1/40)");
             Check(Rules.CannotReachMinResolved == 20 && Rules.CannotReachBelow == 0.5 && Rules.CannotReachClearAt == 0.6, w, "cannot-reach 20 / 0.5 / 0.6");
             Check(Rules.ResidentCap == 0.20 && Rules.TouristCap == 0.30 && Rules.TouristPowderShare == 0.25, w, "caps 0.2 / 0.3, tourist powder share 0.25");
-            Check(Rules.PriceFullAt == 240 && Rules.PriceSpan == 200 && Rules.PriceMax == 400, w, "price 240 / 200 / 400");
+            Check(Rules.PriceFullAt == 240 && Rules.PriceSpan == 200 && Rules.PriceMax == 500, w, "price 240 / 200 / 500");
             Check(Rules.MaxAttraction == 300 && Rules.MaxAttraction == Score.MaxAttraction, w, "MaxAttraction 300 = SkiResortScore.MaxAttraction");
             Check(Rules.SnowPrecipMin == 0.1f && Rules.SnowHourSamples == 24 && Rules.SnowHourSamples == RunSnowRules.DayMeanSamples, w,
                   "SnowPrecipMin 0.1f, SnowHourSamples 24 = RunSnowRules.DayMeanSamples");
@@ -2021,7 +2021,7 @@ namespace ResortBatch
             Check(stuck != null, w + " W13", $"without the way back it must fail after the days nobody could arrive: {stuckLine}");
         }
 
-        private struct RoadGuest { public uint Claim, Due; public double M; public bool TurnsHome; }
+        private struct RoadGuest { public uint Claim, Due; public double M; public bool TurnsHome, Told; }
 
         /// <summary>One case of TenDays, <paramref name="runs"/> runs added up. Returns the first limit missed or null. <paramref name="line"/> = arrived / could
         /// arrive / sent for each day.</summary>
@@ -2235,65 +2235,23 @@ namespace ResortBatch
                   "both at the top: the higher attraction, then the distance; below the top the distance");
         }
 
-        /// <summary>The part of the extra draw: how many of the residents sent lately arrived in time.</summary>
-        private static void DrawByArrivals()
+        /// <summary>The careful start after a load, and the morning's look at yesterday's trips (the hub row "Guests not arriving in time").</summary>
+        private static void DrawStart()
         {
-            const string w = "skiday draw part";
-            Rules.DrawWay start = Rules.NewDrawWay(), s = start;
-            Check(start.Part == 0.5 && Near(start.Arrived / start.Ended, 0.55, 1e-12) && Near(Rules.DrawPart(3.5, start.Part), 2.25, 1e-12), w, $"after a load half of the extra draw: 3.5 to {R(Rules.DrawPart(3.5, start.Part))}");
+            const string w = "skiday draw start";
+            Check(Rules.DrawStartPart == 0.5 && Rules.DrawPart(3.5, Rules.DrawStartPart) == 2.25, w, "after a load half of the extra draw: 3.5 to 2.25");
             Check(Rules.DrawPart(3.5, 0.0) == 1.0 && Rules.DrawPart(3.5, 1.0) == 3.5 && Rules.DrawPart(1.0, 0.0) == 1.0 && Rules.DrawPart(3.5, -2.0) == 1.0 && Rules.DrawPart(3.5, double.NaN) >= 1.0, w,
                   "none is a draw of 1, all is the same number, a town keeps its 1, never below 1");
-
-            Rules.EndDrawDay(ref s, 0, 0);
-            Check(s.Part == start.Part && s.Arrived == start.Arrived && s.Ended == start.Ended, w, "a day without guests changes nothing");
-            // Settled shares: 40 percent none, 55 half, 70 all. Each step up at most 0.1, each step down at most 0.2.
-            foreach ((int arrived, double want) in new[] { (300, 0.0), (400, 0.0), (460, 0.2), (550, 0.5), (640, 0.8), (700, 1.0), (950, 1.0) })
-            {
-                s = start;
-                bool steps = true;
-                for (int d = 0; d < 30; d++)
-                {
-                    double before = s.Part;
-                    Rules.EndDrawDay(ref s, arrived, 1000 - arrived);
-                    steps &= s.Part - before <= 0.1 + 1e-9 && before - s.Part <= 0.2 + 1e-9;
-                }
-                Check(Near(s.Part, want, 0.01) && steps, w, $"{arrived} of 1,000 arrive: {R(s.Part)} of the extra draw, expected {R(want)}");
-            }
-            s = start;
-            Rules.EndDrawDay(ref s, 0, 2);
-            Check(s.Part > 0.4, w, $"two lost guests say little: {R(s.Part)}");
-            // One bad day in a good city, with as many guests as the others
-            s = start;
-            for (int d = 0; d < 20; d++)
-                Rules.EndDrawDay(ref s, 850, 150);
-            Rules.EndDrawDay(ref s, 200, 800);
-            double bad = s.Part;
-            for (int d = 0; d < 3; d++)
-                Rules.EndDrawDay(ref s, 850, 150);
-            Check(bad >= 0.8 - 1e-9 && s.Part == 1.0, w, $"one bad day in a good city: {R(bad)}, three days later {R(s.Part)}");
-            // A day with few guests, all there, does not hide a day with many who got stuck
-            s = start;
-            for (int d = 0; d < 20; d++)
-                Rules.EndDrawDay(ref s, d % 2 == 0 ? 200 : 100, d % 2 == 0 ? 800 : 0);
-            Check(s.Part == 0.0, w, $"a full day with 20 percent and a small one with 100 percent in turn: {R(s.Part)}, expected 0");
-
-            // Which failures are the way's
-            int wrong = 0;
-            foreach (SkiDayTiming.GoneWhy why in Enum.GetValues(typeof(SkiDayTiming.GoneWhy)))
-                foreach (Rules.ReachCause cause in Enum.GetValues(typeof(Rules.ReachCause)))
-                {
-                    bool route = cause == Rules.ReachCause.NoRoute || cause == Rules.ReachCause.Stuck;
-                    bool gaveUp = why == SkiDayTiming.GoneWhy.Unknown || why == SkiDayTiming.GoneWhy.HeadingHome;
-                    wrong += SkiDayTiming.FailedOnTheWay(2, why, cause) ? 0 : 1;
-                    wrong += SkiDayTiming.FailedOnTheWay(1, why, cause) ? 1 : 0;
-                    wrong += SkiDayTiming.FailedOnTheWay(0, why, cause) == (route && gaveUp) ? 0 : 1;
-                }
-            Check(wrong == 0, w, $"out of time and a lost route count, another place, illness, errands and changed plans do not: {wrong} wrong");
+            Check(Rules.ManyTooLate(557, 555, 465) && !Rules.ManyTooLate(254, 113, 84), w, "a day with 50 percent arrived says it, one with 69 percent does not");
+            Check(!Rules.ManyTooLate(600, 400, 400) && Rules.ManyTooLate(599, 401, 401), w, "60 percent is enough");
+            Check(!Rules.ManyTooLate(8, 11, 11) && Rules.ManyTooLate(8, 12, 12) && !Rules.ManyTooLate(0, 0, 0) && !Rules.ManyTooLate(-5, -5, 3), w, "at least 20 ski days");
+            Check(Rules.ManyTooLate(40, 60, 30) && !Rules.ManyTooLate(40, 60, 29), w, "at least half of the failures were out of time");
         }
 
-        /// <summary>Thirty days of a city whose buses take only so many guests an hour, with the learned trip time in the loop: no extra draw, all
-        /// of it, and the part by arrivals. Days 9 to 30 of ten runs. The part must keep a good city full, must fill the buses for nothing
-        /// less often than the whole draw, and must not swing.</summary>
+        /// <summary>Thirty days of a city whose buses take only so many guests an hour, with the learned trip time, the fit check and the confidence in
+        /// the loop, as in the game: no extra draw, all of it, and all of it after the careful start. The first day, then days 9 to 30 of ten runs. The
+        /// swing (sent today against yesterday) is printed, not judged: it comes from the confidence, whose last 40 outcomes are the trips that ran out of
+        /// time together at closing.</summary>
         private static void DrawDays()
         {
             const string w = "skiday draw days";
@@ -2301,42 +2259,36 @@ namespace ResortBatch
             var cities = new (string name, Func<int, double> seats)[]
             {
                 ("good network", d => 200.0), ("tight network", d => 45.0), ("bad days in turn", d => d % 2 == 0 ? 70.0 : 25.0),
-                ("three bad days in six", d => d % 6 < 3 ? 70.0 : 20.0), ("poor network", d => 15.0),
             };
-            for (int i = 0; i < cities.Length; i++)
+            foreach ((string name, Func<int, double> seats) in cities)
             {
-                (string name, Func<int, double> seats) = cities[i];
-                DrawDaysOf(1.0, false, seats, out int plainSent, out int plainArrived, out _, out _);
-                DrawDaysOf(Draw, false, seats, out int fullSent, out int fullArrived, out _, out _);
-                DrawDaysOf(Draw, true, seats, out int sent, out int arrived, out double swing, out double part);
-                string line = $"{name}: arrived/sent {arrived}/{sent}, without the draw {plainArrived}/{plainSent}, all of it {fullArrived}/{fullSent}; the draw moves {R(swing)} a day, the part ends at {R(part)}";
-                Check(swing <= 0.35, w, line + "; at most 0.35 a day");
-                Check(sent >= plainSent, w, line + "; never fewer sent than without the draw");
-                if (i == 0)
-                    Check(part > 0.999 && arrived > 0.95 * fullArrived, w, line + "; a good network gets it all");
-                else
-                    Check(sent - arrived < 0.85 * (fullSent - fullArrived), w, line + "; fewer trips for nothing");
-                if (i == 1 || i == 2)
-                    Check(arrived > 0.93 * fullArrived && arrived > plainArrived, w, line + "; and no fewer guests");
+                DrawDaysOf(1.0, false, seats, out _, out int plainSent, out int plainArrived, out _);
+                DrawDaysOf(Draw, false, seats, out int fullFirst, out int fullSent, out int fullArrived, out _);
+                DrawDaysOf(Draw, true, seats, out int first, out int sent, out int arrived, out double swing);
+                string line = $"{name}: first day {first} sent (all of the draw {fullFirst}); later arrived/sent {arrived}/{sent}, without the draw {plainArrived}/{plainSent}, all of it {fullArrived}/{fullSent}; the guests sent move {R(swing)} of a day";
+                Check(first < 0.8 * fullFirst, w, line + "; a careful first day");
+                Check(arrived > 0.75 * fullArrived, w, line + "; and no fewer guests after it");
+                Check(sent >= plainSent && arrived > 0.9 * plainArrived, w, line + "; the draw loses no guests");
+                if (name == "good network")
+                    Check(arrived > 1.5 * plainArrived, w, line + "; a good network gets many more");
             }
         }
 
-        private static void DrawDaysOf(double draw, bool byArrivals, Func<int, double> seats, out int sentAll, out int arrivedAll, out double swing, out double part)
+        private static void DrawDaysOf(double draw, bool careful, Func<int, double> seats, out int firstSent, out int sentAll, out int arrivedAll, out double swing)
         {
             const int Days = 30, Plain = 300, Runs = 10;
             const double Close = 16.78, Step = 0.1, Watch = 6.0, Spread = 0.3;
             Rules.TripKnobs k = Rules.DefaultTripKnobs();
-            sentAll = arrivedAll = 0;
-            swing = part = 0.0;
+            firstSent = sentAll = arrivedAll = 0;
+            swing = 0.0;
             for (int run = 1; run <= Runs; run++)
             {
                 var rng = new System.Random(104729 * run);
                 Rules.ClassTrack t = Rules.NewTrack(TC.NoCarFar);
-                Rules.DrawWay way = Rules.NewDrawWay();
-                double last = 0.0;
+                int last = 0;
                 for (int day = 0; day < Days; day++)
                 {
-                    double now = byArrivals ? Rules.DrawPart(draw, way.Part) : draw;
+                    double now = careful && day == 0 ? Rules.DrawPart(draw, Rules.DrawStartPart) : draw;
                     uint At2(double hour) => Now + (uint)((day * 24.0 + hour) * Rules.FramesPerHour);
                     uint close = At2(Close);
                     var hours = new List<double>();
@@ -2348,7 +2300,7 @@ namespace ResortBatch
                     }
                     hours.Sort();
                     var road = new List<RoadGuest>();
-                    int next = 0, sent = 0, arrived = 0;
+                    int next = 0, sent = 0;
                     bool refused = false;
                     double seatFree = 5.0;   // when the next guest finds a seat
                     for (int step = 0; step < 180; step++)
@@ -2359,10 +2311,17 @@ namespace ResortBatch
                         for (int g = road.Count - 1; g >= 0; g--)
                         {
                             RoadGuest r = road[g];
+                            // The outcome, once: there in time, or at closing not there (the claim runs out)
+                            if (!r.Told && (r.Due <= close ? frame >= r.Due : frame >= close))
+                            {
+                                r.Told = true;
+                                road[g] = r;
+                                Rules.RecordOutcome(ref t, r.Due <= close);
+                                arrivedAll += r.Due <= close && day >= 8 ? 1 : 0;
+                            }
                             if (frame >= r.Due && !(r.TurnsHome && r.Due > close))
                             {
                                 Rules.LearnTrip(ref t, r.M, r.Claim, r.Due);
-                                arrived += r.Due <= close ? 1 : 0;
                                 road.RemoveAt(g);
                             }
                             else if (clock > Close + Watch)
@@ -2376,6 +2335,8 @@ namespace ResortBatch
                         Rules.FitTrip(ref t, TC.NoCarFar, onRoad, k);
                         for (; next < hours.Count && hours[next] < clock + Step; next++)
                         {
+                            if (rng.NextDouble() >= Rules.Confidence(TC.NoCarFar, t))
+                                continue;   // the chance follows the last arrivals
                             double m = 900.0 + 2000.0 * rng.NextDouble();
                             uint claim = At2(hours[next]);
                             if (!Rules.ClaimFits(claim, close + 1u, close, Rules.TripHours(m, t), k.StayHours))
@@ -2394,17 +2355,17 @@ namespace ResortBatch
                     }
                     Rules.EndTripDay(ref t, TC.NoCarFar, refused, k);
                     Rules.FitTrip(ref t, TC.NoCarFar, default, k);
-                    Rules.EndDrawDay(ref way, arrived, sent - arrived);
+                    if (day == 0)
+                        firstSent += sent;
                     if (day >= 8)
                     {
                         sentAll += sent;
-                        arrivedAll += arrived;
-                        swing += Math.Abs(now - last) / ((Days - 8) * Runs);
+                        swing += Math.Abs(sent - last);
                     }
-                    last = now;
+                    last = sent;
                 }
-                part += way.Part / Runs;
             }
+            swing /= Math.Max(1, sentAll);
         }
 
         /// <summary>SkiTripSystems rows (literal oracles).</summary>

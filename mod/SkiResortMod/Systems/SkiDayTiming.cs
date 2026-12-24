@@ -346,13 +346,6 @@ namespace SkiResortMod.Systems
         }
         public const int GoneWhyCount = 9;
 
-        /// <summary>Did this ski day fail because of the way? <paramref name="outcome"/> 0 gone, 1 retargeted, 2 expired. Yes: the time ran out, or
-        /// the guest gave up after the route failed. No: the game gave the guest something else to do or another place, illness, a move, a deleted
-        /// citizen, or a guest who changed plans with a good route. SkiDayRules.EndDrawDay counts them.</summary>
-        public static bool FailedOnTheWay(int outcome, GoneWhy why, SkiDayRules.ReachCause cause)
-            => outcome == 2 || (outcome == 0 && (why == GoneWhy.Unknown || why == GoneWhy.HeadingHome) &&
-                                (cause == SkiDayRules.ReachCause.NoRoute || cause == SkiDayRules.ReachCause.Stuck));
-
         /// <summary>First match: gone -> Deleted. Ill (HealthProblem) -> Ill. Household MovingAway -> MovingAway. TravelPurpose
         /// Sleeping -> Bedtime (CitizenBehaviorSystem's CheckSleep adds it in the pass that removes Leisure, 1.6.2 :329-341, :784).
         /// Sleeping applies only at home. Away from home, bedtime adds a GoingHome trip instead (:343-346), which reads HeadingHome here.

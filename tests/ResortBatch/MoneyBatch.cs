@@ -41,24 +41,24 @@ namespace ResortBatch
         }
 
         // ── T15b Season pass price and pass demand (r3/sliders, DECISIONS 677, 1.0.2) ──
-        // The pass is a money price (SeasonPassPrice 20..2,000 step 20). Demand is judged against the day ticket: full up to 4 x, 0 at 12 x.
+        // The pass is a money price (SeasonPassPrice 20..3,000 step 20). Demand is judged against the day ticket: full up to 4 x, 0 at 12 x.
         // The factor table is the same literal as test-hub-rules R3S.8 (hubRules.passFactor).
         private static void PassPricing(Func<bool, string, string, bool> check)
         {
             const string w = "money T15b";
-            check(SkiMoneyRules.PassPriceMin == 20 && SkiMoneyRules.PassPriceMax == 2000 && SkiMoneyRules.PassPriceStep == 20 &&
+            check(SkiMoneyRules.PassPriceMin == 20 && SkiMoneyRules.PassPriceMax == 3000 && SkiMoneyRules.PassPriceStep == 20 &&
                   SkiMoneyRules.PassPriceDefault == 400 && SkiMoneyRules.PassFullAt == 4 && SkiMoneyRules.PassSpan == 8, w, "pass price constants");
 
-            // Clamp: snap half up to 20, then 20..2,000.
-            int[] cin = { 400, 409, 410, 0, -50, 5, 1999, 2010, 99999, int.MaxValue };
-            int[] cout = { 400, 400, 420, 20, 20, 20, 2000, 2000, 2000, 2000 };
+            // Clamp: snap half up to 20, then 20..3,000.
+            int[] cin = { 400, 409, 410, 0, -50, 5, 1999, 2000, 2010, 2999, 3010, 99999, int.MaxValue };
+            int[] cout = { 400, 400, 420, 20, 20, 20, 2000, 2000, 2020, 3000, 3000, 3000, 3000 };
             for (int i = 0; i < cin.Length; i++)
                 check(SkiMoneyRules.ClampPassPrice(cin[i]) == cout[i], w, "ClampPassPrice(" + cin[i] + ") " + SkiMoneyRules.ClampPassPrice(cin[i]) + ", expected " + cout[i]);
 
             // The Options migration: the old multiplier x the ticket, once. Tickets off uses the default ticket (100), so 0 never comes out.
             check(SkiMoneyRules.PassPriceFromMultiplier(4, 100) == 400, w, "4 x 100 = 400");
             check(SkiMoneyRules.PassPriceFromMultiplier(4, 0) == 400 && SkiMoneyRules.PassPriceFromMultiplier(4, -5) == 400, w, "tickets off reads the default ticket 100");
-            check(SkiMoneyRules.PassPriceFromMultiplier(10, 200) == 2000, w, "10 x 200 = 2,000 (the top of both ranges)");
+            check(SkiMoneyRules.PassPriceFromMultiplier(10, 200) == 2000, w, "10 x 200 = 2,000 (the top of the old ranges)");
             check(SkiMoneyRules.PassPriceFromMultiplier(2, 5) == 20, w, "2 x 5 = 10 snaps up to the minimum 20: " + SkiMoneyRules.PassPriceFromMultiplier(2, 5));
             check(SkiMoneyRules.PassPriceFromMultiplier(4, 65) == 260 && SkiMoneyRules.PassPriceFromMultiplier(3, 65) == 200, w,
                   "4 x 65 = 260, 3 x 65 = 195 snaps to 200: " + SkiMoneyRules.PassPriceFromMultiplier(3, 65));
@@ -81,7 +81,7 @@ namespace ResortBatch
                   SkiMoneyRules.PassFactor(-20, 100) == 0, w, "no ticket or no pass price = factor 0");
             check(SkiMoneyRules.PassFactor(260, 65) == 1 && SkiMoneyRules.PassFactor(520, 65) == 0.5 && SkiMoneyRules.PassFactor(800, 200) == 1 &&
                   SkiMoneyRules.PassFactor(2000, 200) == 0.25, w,
-                  "the harness ticket 65 (limit 260, half at 520); ticket 200: full to 800, the top 2,000 = 10 x = 0.25");
+                  "the harness ticket 65 (limit 260, half at 520); ticket 200: full to 800, 2,000 = 10 x = 0.25");
 
             // The roll with demand: factor 1 = the 3-argument roll bit for bit (old saves roll as before), nested in the factor, and the rate.
             int[] shares = { 5, 25, 50, 75, 95, 100 };
@@ -866,7 +866,7 @@ namespace ResortBatch
             check(SkiMoneyRules.LiftReducedShare == 0.25f, w, "LiftReducedShare " + SkiMoneyRules.LiftReducedShare);
             check(SkiMoneyRules.LiftClosedShare == 0.1f, w, "LiftClosedShare " + SkiMoneyRules.LiftClosedShare);
             check(SkiMoneyRules.TicketPriceDefault == 100, w, "TicketPriceDefault " + SkiMoneyRules.TicketPriceDefault + " (100 since post-release round 1; 80 before, 60 before that)");
-            check(SkiMoneyRules.TicketPriceMax == 400 && SkiMoneyRules.TicketPriceMax == SkiDayRules.PriceMax, w, "TicketPriceMax " + SkiMoneyRules.TicketPriceMax);
+            check(SkiMoneyRules.TicketPriceMax == 500 && SkiMoneyRules.TicketPriceMax == SkiDayRules.PriceMax, w, "TicketPriceMax " + SkiMoneyRules.TicketPriceMax);
             check(SkiMoneyRules.TicketPriceStep == 5, w, "TicketPriceStep " + SkiMoneyRules.TicketPriceStep);
             check(SkiMoneyRules.TicksPerDay == 262144, w, "TicksPerDay " + SkiMoneyRules.TicksPerDay);
             check((int)Billing.Full == 0 && (int)Billing.NoPower == 1 && (int)Billing.Unfinished == 2 &&
@@ -961,14 +961,14 @@ namespace ResortBatch
             check(SkiMoneyRules.ClampTicketPrice(0) == 0, w, "ClampTicketPrice(0)");
             check(SkiMoneyRules.ClampTicketPrice(40) == 40, w, "ClampTicketPrice(40)");
             check(SkiMoneyRules.ClampTicketPrice(200) == 200, w, "ClampTicketPrice(200)");
-            check(SkiMoneyRules.ClampTicketPrice(999) == 400, w, "ClampTicketPrice(999)");
-            // T240: the hub stepper's price snaps to the slider's step of 5 and clamps to 0-200
+            check(SkiMoneyRules.ClampTicketPrice(999) == 500, w, "ClampTicketPrice(999)");
+            // T240: the hub stepper's price snaps to the slider's step of 5 and clamps to 0-500
             check(SkiMoneyRules.SnapTicketPrice(-5) == 0, w, "SnapTicketPrice(-5)");
             check(SkiMoneyRules.SnapTicketPrice(2) == 0, w, "SnapTicketPrice(2)");
             check(SkiMoneyRules.SnapTicketPrice(3) == 5, w, "SnapTicketPrice(3)");
             check(SkiMoneyRules.SnapTicketPrice(105) == 105, w, "SnapTicketPrice(105)");
             check(SkiMoneyRules.SnapTicketPrice(198) == 200, w, "SnapTicketPrice(198)");
-            check(SkiMoneyRules.SnapTicketPrice(999) == 400, w, "SnapTicketPrice(999)");
+            check(SkiMoneyRules.SnapTicketPrice(999) == 500, w, "SnapTicketPrice(999)");
 
             // Four arguments. Here known = score present and not held (a running lift alone does not open the gate).
             GateCase(check, w, 0, 1f, true, 3, Gate.Off);

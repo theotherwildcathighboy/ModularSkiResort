@@ -95,9 +95,9 @@ namespace ResortBatch
                 int best = Enumerable.Range(0, D.PriceMax + 1).OrderByDescending(p => p * D.PriceFactor(p, 0, W.DayWorth(a))).First();
                 check(Math.Abs(best - 120 * W.DayWorth(a)) <= 1, "W-3 the best ticket at attraction " + a, "got " + best);
             }
-            check(D.PriceMax == SkiMoneyRules.TicketPriceMax && D.PriceFactor(400, 40, 2.0) == 0.3 && D.PriceFactor(9999, 0, 2.0) == D.PriceFactor(400, 0, 2.0),
-                  "W-3 the slider's end is 400 and the curve holds there", "");
-            check(Near(D.PriceFactor(380, 40, 3.0), 380.0 / 600.0) && Near(D.PriceFactor(400, 40, 3.0), 0.6), "W-3 at attraction 300 the best ticket still turns guests away", "");
+            check(D.PriceMax == SkiMoneyRules.TicketPriceMax && D.PriceFactor(400, 40, 2.0) == 0.3 && D.PriceFactor(9999, 0, 3.0) == D.PriceFactor(500, 0, 3.0) && D.PriceFactor(500, 0, 3.0) < D.PriceFactor(400, 0, 3.0),
+                  "W-3 the slider's end is 500 and the curve holds there", "");
+            check(Near(D.PriceFactor(380, 40, 3.0), 380.0 / 600.0) && Near(D.PriceFactor(500, 40, 3.0), 260.0 / 600.0), "W-3 at attraction 300 the best ticket still turns guests away", "");
         }
 
         private static void Judged(Func<bool, string, string, bool> check)
@@ -108,7 +108,8 @@ namespace ResortBatch
             check(same, "W-4 a ticket up to 200 is judged as itself", "");
             check(W.JudgedTicket(400, 1.0) == 200 && W.JudgedTicket(400, 1.5) == 300 && W.JudgedTicket(400, 2.0) == 400 && W.JudgedTicket(-5, 2.0) == 0 &&
                   W.JudgedTicket(400, double.NaN) == 200, "W-4 above that no more than 200 x the worth", "");
-            check(4 * SkiMoneyRules.TicketPriceMax <= SkiMoneyRules.PassPriceMax, "W-4 the pass slider still reaches 4 x the dearest ticket", "");
+            check(6 * SkiMoneyRules.TicketPriceMax <= SkiMoneyRules.PassPriceMax, "W-4 the pass slider reaches 6 x the dearest ticket, where a full hill earns the most", "");
+            check(W.BestTicket(40, 3.0) < SkiMoneyRules.TicketPriceMax && 6 * W.BestTicket(40, 3.0) < SkiMoneyRules.PassPriceMax, "W-4 the best prices of the best resort lie inside the sliders", "");
         }
 
         private static void Cap(Func<bool, string, string, bool> check)
@@ -147,7 +148,7 @@ namespace ResortBatch
                   "W-7 sold passes above a new limit stay, and no more are sold", "");
             // Income of a sold-out hill = price x limit(price). With the limit x the demand it has its best price at 6 x the best ticket, not at the
             // slider's end (a fixed limit would earn most at 11 x).
-            foreach (int ticket in new[] { 60, 100, 200, 300 })
+            foreach (int ticket in new[] { 60, 100, 200, 300, 380 })
             {
                 int best = Enumerable.Range(1, SkiMoneyRules.PassPriceMax / 20).Select(i => i * 20)
                     .OrderByDescending(p => (long)p * SkiPassRules.PassLimit(100000, SkiMoneyRules.PassFactor(p, ticket))).First();
@@ -298,7 +299,7 @@ namespace ResortBatch
         /// <summary>Until the score is ready after a load, the ticket reads as accepted as 200 is at a worth of 1.</summary>
         private static void NotReadyYet(Func<bool, string, string, bool> check)
         {
-            check(W.UnknownWorth(100) == 1.0 && W.UnknownWorth(200) == 1.0 && Near(W.UnknownWorth(246), 1.23) && W.UnknownWorth(400) == 2.0 && W.UnknownWorth(0) == 1.0, "W-15 the worth before the first score", "");
+            check(W.UnknownWorth(100) == 1.0 && W.UnknownWorth(200) == 1.0 && Near(W.UnknownWorth(246), 1.23) && W.UnknownWorth(400) == 2.0 && W.UnknownWorth(500) == 2.5 && W.UnknownWorth(0) == 1.0, "W-15 the worth before the first score", "");
             bool judged = true;
             for (int t = 0; t <= D.PriceMax; t += 5)
                 judged &= W.JudgedTicket(t, W.UnknownWorth(t)) == t;

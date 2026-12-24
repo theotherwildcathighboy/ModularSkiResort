@@ -58,7 +58,7 @@ namespace SkiResortMod.Systems
         public const double CannotReachBelow = 0.5, CannotReachClearAt = 0.6;    // plus hysteresis
         public const double ResidentCap = 0.20, TouristCap = 0.30;
         public const double TouristPowderShare = 0.25;
-        public const int PriceFullAt = 240, PriceSpan = 200, PriceMax = 400;     // P = (240 Q − price) / 200 Q, Q = the worth of a day (SkiWorthRules)
+        public const int PriceFullAt = 240, PriceSpan = 200, PriceMax = 500;     // P = (240 Q − price) / 200 Q, Q = the worth of a day (SkiWorthRules)
         public const int MaxAttraction = 300;                        // = SkiResortScore.MaxAttraction
         public const float SnowPrecipMin = 0.1f;                     // SnowSystem.cs:487
         public const int SnowHourSamples = 24;
@@ -87,11 +87,10 @@ namespace SkiResortMod.Systems
         public const int DrawRoomStep = 300;           // guests of free room per x1 of draw
         public const int DrawMinRoom = 360;            // up to this much room (one lift and an A-frame) the draw stays 1
         public const double DrawChanceTop = 0.8;       // a chance raised by the draw ends here
-        // The part of the extra draw a hill gets (DrawWay): all of it while enough guests of the last days arrived, none when too few did.
-        public const double DrawFullArrived = 0.7, DrawNoneArrived = 0.4;
-        public const double DrawStartPart = 0.5, DrawStartGuests = 100.0;   // after a load: half of it, held by this many guests of the share in between
-        public const double DrawWayKeep = 0.7;         // the older days fade by this at each day with guests
-        public const double DrawPartUp = 0.1, DrawPartDown = 0.2;   // a day moves the part no more than this
+        public const double DrawStartPart = 0.5;       // until the first day with guests after a load is over, half of the extra draw counts (DrawPart)
+        // "Many guests run out of time on the way" (ManyTooLate): of at least this many ski days, less than this share arrived.
+        public const int LateMinGuests = 20;
+        public const double LateBelow = 0.6;
         // The settings' numbers:
         public const int LocalsPctDefault = 25, LocalsPctMin = 0, LocalsPctMax = 50;
         public const int TouristsPctDefault = 50, TouristsPctMin = 0, TouristsPctMax = 100;
@@ -838,26 +837,12 @@ namespace SkiResortMod.Systems
             return math.max(1.0, math.min(DrawLetThroughMax / (double)letThroughPct, freeRoom / (double)DrawRoomStep));
         }
 
-        /// <summary>How the residents sent on a ski day arrived lately, per area, and the part of the extra draw that this allows. Memory only.</summary>
-        public struct DrawWay { public double Arrived, Ended, Part; }
-
-        public static DrawWay NewDrawWay() => new DrawWay
+        /// <summary>The ski days of a learning day that ended: did many run out of time on the way? At least LateMinGuests of them, fewer than
+        /// LateBelow arrived, and at least half of the failures were still on the way when the time ran out (ReachCause.OutOfTime).</summary>
+        public static bool ManyTooLate(int arrived, int failed, int outOfTime)
         {
-            Arrived = DrawStartGuests * (DrawNoneArrived + DrawStartPart * (DrawFullArrived - DrawNoneArrived)), Ended = DrawStartGuests, Part = DrawStartPart,
-        };
-
-        /// <summary>The end of a learning day (LearnDayKey): the residents who arrived in time and those who failed on the way (SkiDayTiming.FailedOnTheWay). The
-        /// share is of guests, not of days, so a day with many weighs more. The steps are small, down faster than up: a single bad day, or bad and
-        /// good days in turn, make no swing. A day without guests (closed, summer) changes nothing.</summary>
-        public static void EndDrawDay(ref DrawWay w, int arrived, int failed)
-        {
-            int a = math.max(0, arrived), n = a + math.max(0, failed);
-            if (n == 0)
-                return;
-            w.Arrived = w.Arrived * DrawWayKeep + a;
-            w.Ended = w.Ended * DrawWayKeep + n;
-            double aim = Unit01((w.Arrived / w.Ended - DrawNoneArrived) / (DrawFullArrived - DrawNoneArrived));
-            w.Part = math.clamp(aim, w.Part - DrawPartDown, w.Part + DrawPartUp);
+            long a = math.max(0, arrived), f = math.max(0, failed);
+            return a + f >= LateMinGuests && a < LateBelow * (a + f) && 2L * outOfTime >= f;
         }
 
         /// <summary>The draw with a part of what goes beyond 1: never below 1, so nobody comes less often than without the draw.</summary>

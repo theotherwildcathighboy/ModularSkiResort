@@ -246,6 +246,26 @@ namespace SkiResortMod.Systems
             return c >= int.MaxValue ? int.MaxValue : (int)c;
         }
 
+        /// <summary>One tick of a merged building's provider: false = nothing to write. V is the building's own value. It is read from the
+        /// provider on the building's own slice, where vanilla has just written it, and else it is the V read there before. Vanilla never writes a
+        /// ruin (AttractionSystem's query leaves Destroyed out), so there the provider still holds our own last value: a ruin keeps the V read
+        /// before the fire, and one without a V (a load) counts 0 (TourismSystem's query does count ruins).</summary>
+        public static bool TryProvider(ref int vanilla, ref byte known, int provider, int share, bool ownSlice, bool ruin, out int value)
+        {
+            value = 0;
+            if (ruin && known == 0)
+                return true;
+            if (ownSlice && !ruin)
+            {
+                vanilla = provider;
+                known = 1;
+            }
+            if (known == 0)
+                return false;   // nothing written until V is known: the saved value stands
+            value = Combine(vanilla, share);
+            return true;
+        }
+
         /// <summary>The resort's part of a merged building's tourism term: P^2 / 10^4 (the game's a^2 / 10^4 per provider,
         /// TourismSystem.cs:101, with a^2 = V^2 + P^2 by Combine). Its own V stays the city's. 0 for no write or a negative P.</summary>
         public static double ShareTerm(int share)

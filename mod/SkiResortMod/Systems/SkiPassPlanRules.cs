@@ -42,7 +42,7 @@ namespace SkiResortMod.Systems
 
         public struct Plan
         {
-            public int Early;      // the early price, 20-2,000 step 20
+            public int Early;      // the early price, 20-3,000 step 20
             public int RisePct;    // each rise, 0-50 step 5
             public int SaleMask;   // one unbroken run of season months
             public int RiseMask;   // inside the run, not its first month, at most 3
@@ -146,7 +146,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The price after <paramref name="rises"/> rises: the early price × (100 + rise) / 100 per rise, each rounded half up and
-        /// snapped to the 20 step (SkiMoneyRules.ClampPassPrice), capped 2,000. One rise of 15 % is SkiPassRules.SteppedPrice.</summary>
+        /// snapped to the 20 step (SkiMoneyRules.ClampPassPrice), capped 3,000. One rise of 15 % is SkiPassRules.SteppedPrice.</summary>
         public static int PriceAfter(Plan p, int rises)
         {
             int price = SkiMoneyRules.ClampPassPrice(p.Early);

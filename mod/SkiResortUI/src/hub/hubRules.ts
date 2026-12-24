@@ -85,7 +85,7 @@ export type ProblemVariant =
   | "stationsPair" | "stationsBaseOnly" | "stationsTopOnly" | "liftChairsStopped"
   | "runsUnserved" | "runsUnrateable" | "runsRating" | "freeLodges" | "runsFlat"
   | "signNoRoad" | "lodgeNoRoad"
-  | "skiDaysCannotReach" | "skiDaysNoGuestsNear" | "noParkingNearLodge" | "lodgeNotSlopeside"
+  | "skiDaysCannotReach" | "skiDaysOutOfTime" | "skiDaysNoGuestsNear" | "noParkingNearLodge" | "lodgeNotSlopeside"
   | "mixedLiftTypes" | "summitLodgeNotLiftServed" | "schoolNoGreenRun" | "schoolsNotLinked"
   | "depotNoHillLodge" | "depotNoRoad" | "liftBend" | "liftTrainLimit" | "liftLowSpan" | "hazardClosed" | "hazardDebris"
   | "liftNoRidersWay" | "liftNoRidersUnfed" | "liftLongLine" | "trailLooseEndTop" | "trailLooseEndBottom";
@@ -130,6 +130,7 @@ export function problemVariant(p: ProblemRow): ProblemVariant | null {
     case PROBLEM.HazardDebris: return "hazardDebris";
     case PROBLEM.LiftNoRiders: return p.detail === LIFT_FEED.OnlyFromUnfed ? "liftNoRidersUnfed" : "liftNoRidersWay";
     case PROBLEM.LiftLongLine: return "liftLongLine";
+    case PROBLEM.SkiDaysOutOfTime: return "skiDaysOutOfTime";
     case PROBLEM.TrailLooseEnd: return p.detail === 1 ? "trailLooseEndBottom" : "trailLooseEndTop";
     default: return null;
   }
@@ -191,7 +192,7 @@ export function problemClick(p: ProblemRow): ProblemClick {
     case PROBLEM.SignNoRoad: case PROBLEM.LodgeNoRoad:
     case PROBLEM.SkiDaysCannotReach: case PROBLEM.NoParkingNearLodge: case PROBLEM.LodgeNotSlopeside:
     case PROBLEM.SummitLodgeNotLiftServed: case PROBLEM.SchoolNoGreenRun: case PROBLEM.SchoolsNotLinked:
-    case PROBLEM.SkiDaysNoGuestsNear: case PROBLEM.DepotNoHillLodge: case PROBLEM.DepotNoRoad:
+    case PROBLEM.SkiDaysNoGuestsNear: case PROBLEM.SkiDaysOutOfTime: case PROBLEM.DepotNoHillLodge: case PROBLEM.DepotNoRoad:
       return "sign";
     case PROBLEM.LiftNoPower: case PROBLEM.LiftSectionMissing: case PROBLEM.LiftUnfinished:
     case PROBLEM.StationsOnly: case PROBLEM.LiftChairsStopped: case PROBLEM.MixedLiftTypes: case PROBLEM.LiftBend:
@@ -930,7 +931,7 @@ export function ticketsRow(live: ResortLive, price: number): TicketsRow {
  *  literal table. A change of the constants fails both and points at the hub texts. */
 export const PRICE_FULL_AT = 240;
 export const PRICE_SPAN = 200;
-export const PRICE_MAX = 400;
+export const PRICE_MAX = 500;
 /** The highest price with no effect on ski days at a worth of 1 (240 − 200 = 40). The default price is 100 (C#
  *  SkiMoneyRules.TicketPriceDefault), where the factor is 0.7. */
 export const PRICE_NO_EFFECT_MAX = PRICE_FULL_AT - PRICE_SPAN;
@@ -981,7 +982,7 @@ function toleranceOf(tolerance: number | undefined): number {
   return typeof tolerance === "number" && Number.isFinite(tolerance) && tolerance > 0 ? tolerance : 0;
 }
 
-/** P = clamp01((240 Q + tolerance − min(price, 400)) / 200 Q): the factor on every ski-day chance (C#
+/** P = clamp01((240 Q + tolerance − min(price, 500)) / 200 Q): the factor on every ski-day chance (C#
  *  SkiDayRules.PriceFactor(price, tolerance, worth)), Q = `worth` (dayWorth, 1 when omitted). The tolerance is the counted lodges' price tolerance, ResortLive
  *  .priceTolerance: Luxury 40, Chalet 20, else 0. `tolerance` omitted = 0.
  *  -1 for an unknown price (negative or not finite). C# never sends one (ClampTicketPrice). C# would clamp a
@@ -1146,8 +1147,17 @@ export function priceLineMode(row: ResortRow | null, live: ResortLive | null): "
   return lt && lt.open > 0 ? "tram" : live && live.openSeason ? "snow" : "off";
 }
 
-/** The price slider's stops, 0 to PRICE_MAX in PRICE_STEP (81 stops, as the Options slider). */
-export const PRICE_STOPS: readonly number[] = Array.from({ length: PRICE_MAX / PRICE_STEP + 1 }, (_, i) => i * PRICE_STEP);
+/** The price slider's stops: 0 to PRICE_COARSE_FROM in PRICE_STEP, then twice that step to PRICE_MAX. 81 stops, so one stop is about 4 rem wide
+ *  and the low prices stay easy to hit. A price between two stops (the Options slider has every step) keeps its place on the track (sliderPos). */
+export const PRICE_COARSE_FROM = 300;
+export const PRICE_STOPS: readonly number[] = stopsOf(0, PRICE_COARSE_FROM, PRICE_MAX, PRICE_STEP);
+
+/** min to coarseFrom in steps of `step`, then in steps twice as wide to max. */
+function stopsOf(min: number, coarseFrom: number, max: number, step: number): number[] {
+  const out: number[] = [];
+  for (let v = min; v <= max; v += v < coarseFrom ? step : 2 * step) out.push(v);
+  return out;
+}
 
 /** The step and the lowest value of an area's own lesson price (C# SkiMoneyRules.LessonPriceStep). */
 export const LESSON_PRICE_STEP = 5;
@@ -1179,13 +1189,14 @@ export function lessonFactorPct(price: number, normal: number): number {
   return f < 0 ? -1 : Math.round(f * 100);
 }
 
-/** The season pass price in money (C# SkiMoneyRules.PassPriceMin / Max / Step / Default), 100 stops. */
+/** The season pass price in money (C# SkiMoneyRules.PassPriceMin / Max / Step / Default). 100 stops, twice the step from
+ *  PASS_COARSE_FROM on (as PRICE_STOPS). */
 export const PASS_PRICE_MIN = 20;
-export const PASS_PRICE_MAX = 2000;
+export const PASS_PRICE_MAX = 3000;
 export const PASS_PRICE_STEP = 20;
 export const PASS_PRICE_DEFAULT = 400;
-export const PASS_PRICE_STOPS: readonly number[] =
-  Array.from({ length: (PASS_PRICE_MAX - PASS_PRICE_MIN) / PASS_PRICE_STEP + 1 }, (_, i) => PASS_PRICE_MIN + i * PASS_PRICE_STEP);
+export const PASS_COARSE_FROM = 1000;
+export const PASS_PRICE_STOPS: readonly number[] = stopsOf(PASS_PRICE_MIN, PASS_COARSE_FROM, PASS_PRICE_MAX, PASS_PRICE_STEP);
 
 /** The hub's one word for a demand factor (a whole percent: priceFactorPct, passFactorPct). The exact numbers
  *  live in the docs. Bands, lowest percent of each: unaffected 100, high 85, fair 60, low 40, very low below. ("unaffected", not "full":
@@ -1309,7 +1320,7 @@ export function saleWindow(month: number, seasonFirstMonth: number, passPrice: n
   };
 }
 
-/** The rise of the stepped price over the early price in whole percent (the 20 step snap and the 2,000 cap make it differ from
+/** The rise of the stepped price over the early price in whole percent (the 20 step snap and the 3,000 cap make it differ from
  *  SALE_STEP_PCT at most stops: 100 -> 120 is +20, 2,000 does not rise). 0 when it does not rise. */
 export function stepRisePct(win: SaleWindow): number {
   return win.price > 0 && win.stepped > win.price ? Math.round(((win.stepped - win.price) * 100) / win.price) : 0;
@@ -1743,7 +1754,7 @@ export function scoreBarParts(attraction: number, full: number): [number, number
 }
 
 /** The score bar's ticks: the game's scale, a park about 10, a tourist attraction 50, a landmark 120 (out of SCORE_MAX, C# SkiResortScore.MaxAttraction). */
-export const SCORE_TICKS: readonly number[] = [10, 50, 120];
+export const SCORE_TICKS: readonly number[] = [10, 50, 120, 240];
 export const SCORE_MAX = 300;
 
 export type ScoreTickItem = { kind: "space"; grow: number } | { kind: "tick"; at: number } | { kind: "value"; at: number };

@@ -3440,6 +3440,9 @@ namespace SkiResortMod.Systems
         // The anchored write: every tick (interval 16, right after vanilla AttractionSystem).
         private void WriteProviders()
         {
+            // The writes go through a job on Dependency. On the main thread, SetComponentData waited for every vanilla job that touches
+            // AttractivenessProvider (measured 1.45 ms per tick in a city of 355,000).
+            NativeList<ProviderWrite> writes = new NativeList<ProviderWrite>(m_Cur.WriteValues.Count + m_ZeroSigns.Count + m_DropProvider.Count, Allocator.TempJob);
             // Switched-off and orphan lodges lose their provider once (a structural change, once per
             // lodge toggle, never per tick): through the tick's buffer, else (paused) on the main thread.
             if (m_DropProvider.Count > 0)
@@ -3454,7 +3457,11 @@ namespace SkiResortMod.Systems
                     if (EntityManager.HasComponent<Deleted>(drop.Lodge))
                         continue;
                     if (m_OnTick)
+                    {
                         m_TickBuffer.RemoveComponent<AttractivenessProvider>(drop.Lodge);
+                        // The buffer plays back at the next frame's start. Until then the lodge counts 0: another lodge may get the area's score now.
+                        writes.Add(new ProviderWrite { Target = drop.Lodge, Value = 0, OnlyIfNonzero = true });
+                    }
                     else
                         EntityManager.RemoveComponent<AttractivenessProvider>(drop.Lodge);   // perf-sync-ok: the paused path (ModificationEnd), a lodge toggle
                     Mod.Log.Info($"Attractiveness: provider removed from lodge {SkiLog.Ent(drop.Lodge)} — " +
@@ -3463,9 +3470,7 @@ namespace SkiResortMod.Systems
                 m_DropProvider.Clear();
             }
 
-            // The written lodges. The writes go through a job on Dependency. On the main thread, SetComponentData waited for every vanilla job that touches
-            // AttractivenessProvider (measured 1.45 ms per tick in a city of 355,000).
-            NativeList<ProviderWrite> writes = new NativeList<ProviderWrite>(m_Cur.WriteValues.Count + m_ZeroSigns.Count, Allocator.TempJob);
+            // The written lodges.
             Dictionary<Entity, int> values = m_Cur.WriteValues;
             if (values.Count > 0)
             {
@@ -3548,6 +3553,7 @@ namespace SkiResortMod.Systems
             // provider on the tick of its own update slice (vanilla wrote it this frame), else the V cached then (MergeRules.Combine).
             public bool Merged;
             public bool OwnSlice;
+            public bool Ruin;   // Destroyed: vanilla writes it no more (MergeRules.TryProvider)
         }
 
         /// <summary>WriteProviders' values, after this frame's vanilla writes (the system's anchor and Dependency put it there).</summary>
@@ -3570,16 +3576,12 @@ namespace SkiResortMod.Systems
                         if (!Vanilla.HasComponent(write.Target))
                             continue;
                         SkiMergedVanillaAttraction v = Vanilla[write.Target];
+                        bool known = MergeRules.TryProvider(ref v.m_Value, ref v.m_Known, Providers[write.Target].m_Attractiveness, write.Value,
+                                                            write.OwnSlice, write.Ruin, out int value);
                         if (write.OwnSlice)
-                        {
-                            v.m_Value = Providers[write.Target].m_Attractiveness;
-                            v.m_Known = 1;
                             Vanilla[write.Target] = v;
-                        }
-                        if (v.m_Known == 0)
-                            continue;   // nothing written until V is known: the saved value stands
-                        double own = math.max(0, v.m_Value), share = math.max(0, write.Value);
-                        Providers[write.Target] = new AttractivenessProvider { m_Attractiveness = (int)math.round(math.sqrt(own * own + share * share)) };
+                        if (known)
+                            Providers[write.Target] = new AttractivenessProvider { m_Attractiveness = value };
                         continue;
                     }
                     Providers[write.Target] = new AttractivenessProvider { m_Attractiveness = write.Value };

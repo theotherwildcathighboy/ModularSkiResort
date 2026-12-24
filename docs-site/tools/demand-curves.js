@@ -329,7 +329,7 @@ function buildBlocks(c, f) {
     `The table is for a ski area with a **${TIER_NAMES[top]}**.`,
     '',
     tableMd(['Ticket price', ...at.map((a, i) => (i === 0 ? `Attraction ${a} or less` : `Attraction ${a}`))], [
-      ...[100, 150, 200, 250, 300, 350, 400].filter((p) => p <= c.priceMax).map((p) => [String(p), ...at.map((a) => pctFmt(f.priceFactor(p, top, f.worth(a))))]),
+      ...[100, 150, 200, 250, 300, 350, 400, 500].filter((p) => p <= c.priceMax).map((p) => [String(p), ...at.map((a) => pctFmt(f.priceFactor(p, top, f.worth(a))))]),
       ['**Best price for ticket income**', ...at.map((a) => `**${best(a)}**`)],
     ]),
     '',

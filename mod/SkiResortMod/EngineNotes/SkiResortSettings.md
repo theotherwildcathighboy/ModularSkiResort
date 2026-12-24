@@ -38,7 +38,7 @@ The Default / Min / Max constants alias those of `SkiDayRules` (one source). tes
 
 ## Season pass price (1.0.2)
 
-`SeasonPassPrice` is a money slider: 20..2,000, step 20, default 400 (`SkiMoneyRules.PassPrice*`). It replaced the
+`SeasonPassPrice` is a money slider: 20..3,000, step 20, default 400 (`SkiMoneyRules.PassPrice*`). It replaced the
 `SeasonPassMultiplier` slider (2..10 times the lift ticket). The old property stays, hidden (`SettingsUIHidden`) and never renamed. So
 an old options file still reads.
 

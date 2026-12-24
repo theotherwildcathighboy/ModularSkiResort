@@ -154,7 +154,7 @@ of (household, season) or a standing that 1.0.2 already writes.
 ## Per-area prices (1.0.4, `SkiLiftTicketSystem.Prices.cs`, `SkiPassPlanRules.cs`)
 
 Each ski area (Welcome Sign) has its own day ticket and its own season pass plan. The plan has 4 parts:
-- the early price (20-2,000, step 20).
+- the early price (20-3,000, step 20).
 - the rise per step (0-50 %, step 5).
 - the season months on sale (one unbroken run, bits 0..11, 0 = July on a December winter).
 - the months a rise starts (inside the run, never on its first month, at most 3).
@@ -202,7 +202,7 @@ power cut. Nothing is smoothed or saved. While the area has no score (the first 
 `UnknownWorth(ticket)`, so the ticket reads as accepted. The gate, the outing check and the ski days wait for `WorthKnown`. The hub shows
 "–" and a green track until then.
 - The price curves stretch with it: `(240 Q + tolerance - price) / 200 Q` and `(300 Q + tolerance - price) / 200 Q` (`SkiDayRules`). At Q = 1
-  they are the old ones for every price up to 200. The slider goes to 400, where the price is held.
+  they are the old ones for every price up to 200. The slider goes to 500, where the price is held.
 - The residents' cap is 0.20 Q (`Chance`). The tourists' cap stays 0.30.
 - `Judged` = min(ticket, 200 Q) is the ticket that lesson demand and lodge spend are judged against.
 - `PassTicket` = min(ticket, `BestTicket`) is the ticket that the season pass and the destination pass are judged against. `BestTicket` =

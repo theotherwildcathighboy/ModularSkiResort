@@ -43,7 +43,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The contract number (bindings.ts HUB_CONTRACT). Bump both together whenever a binding, trigger, field or meaning
         /// changes (Engine notes: Near HubContract lists what each number appended).</summary>
-        public const int HubContract = 128;   // Engine notes: EngineNotes/SkiResortHubUISystem.md (Near HubContract) lists what each number appended
+        public const int HubContract = 129;   // Engine notes: EngineNotes/SkiResortHubUISystem.md (Near HubContract) lists what each number appended
 
         /// <summary>The `contract` value the UI reads as "C# absent" (bindings.ts CONTRACT_ABSENT). Pushed after the one-shot "!!!"
         /// until the next load: the UI then shows its "not connected" notice instead of launchers that do nothing.</summary>
@@ -422,7 +422,7 @@ namespace SkiResortMod.Systems
                 // The pass share (0 = passes off).
                 writer.PropertyName("passShare");
                 writer.Write(Fin(value.PassShare));
-                // The season pass price in money (Options SeasonPassPrice, 20..2,000), the Money view's pass slider.
+                // The season pass price in money (Options SeasonPassPrice, 20..3,000), the Money view's pass slider.
                 writer.PropertyName("passPrice");
                 writer.Write(Fin(value.PassPrice));
                 // The calendar month 0..11 (the UI names it with vanilla Common.MONTH:<n>).
@@ -1754,7 +1754,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The Money view's season pass slider writes the Options setting SeasonPassPrice (money,
-        /// every ski area) and saves the options file, as ApplyTicketPrice does. Snapped and clamped to 20..2,000 step 20
+        /// every ski area) and saves the options file, as ApplyTicketPrice does. Snapped and clamped to 20..3,000 step 20
         /// (SkiMoneyRules.ClampPassPrice). SkiLiftTicketSystem reads it live. A pass sold earlier keeps its locked price.</summary>
         private void ApplyPassPrice(int price, string source)
         {

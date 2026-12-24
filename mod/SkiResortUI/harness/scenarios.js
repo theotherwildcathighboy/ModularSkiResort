@@ -491,7 +491,7 @@
   // contract 113: grooming sheds and pump houses. No area has one in the base; the "shed and pump house" scenarios below do.
   const operations = { needed: true, notice: false, startMonth: 9, open: true, gunSeason: true, groomerBuy: 45000, groomerSell: 22500, groomerUpkeep: 750,
     pumpBuy: 40000, pumpSell: 20000, pumpUpkeep: 1000, canBuyGroomer: true, canBuyPump: true, areas: [] };
-  const base = { hubOpen: false, contract: 128, operations, skiDay, residentSkiers, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
+  const base = { hubOpen: false, contract: 129, operations, skiDay, residentSkiers, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
     resorts: [], resortLive: [], selectedResort: NULL, runs: [], runLive: [], lifts: [], problems: [], city, pisteMap: true, follow: 0, history: [],
     liftLine: { available: true, active: false, state: "PickBase", type: "" }, quickRuns, lodgeParking, lodgeSeats, buildings,
     joinRefused: { trail: { index: 0, version: 0 }, partly: false, why: "", shortM: 0 },
@@ -830,6 +830,13 @@
     problems: [
       { sign: SIGN, code: 36, severity: 1, subject: E(301), subjectTop: E(311), name: "Meadow Quad", count: -1, pct: -1, factor: "", more: 0, detail: 650, ifFixed: -1, buildItem: "" },
       problems[0],
+    ] });
+  // Code 38 SkiDaysOutOfTime: half of the guests of the last day ran out of time on the way. It stands for the car row (code 20).
+  window.SkiScenarios["Ash Flat (runs, lifts, problems), guests out of time"] = Object.assign({}, base, { hubOpen: true, resorts,
+    resortLive: [live, live2], selectedResort: SIGN, runs, runLive, lifts, history, build: buildItems({ built: ["school"] }), liftRiders,
+    problems: [
+      { sign: SIGN, code: 38, severity: 2, subject: SIGN, subjectTop: NULL, name: "", count: -1, pct: -1, factor: "", more: 0, detail: 0, ifFixed: -1, buildItem: "" },
+      problems[2],
     ] });
   // Code 32 LiftLowSpan: Meadow Quad's chairs pass 1.2 m above the ground between towers 12 and 13 (the longest WHERE). r122: no band
   // row (a geometry fact); Meadow Quad's row tooltip in the Lifts view lists it. subject = the span's net edge, no top (focusLift flies to the low point).

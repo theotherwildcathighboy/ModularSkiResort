@@ -168,6 +168,8 @@ export const HUB_LOC = {
   problemTipRunsRating: ["SkiResort.Hub.PROBLEM_TIP[RunsRating]", "Trails are rated one at a time. A new trail adds 0 until rated. A reshaped trail keeps its last rating."],
   problemTipFreeLodges: ["SkiResort.Hub.PROBLEM_TIP[FreeLodges]", "They are out of range of every Welcome Sign, so they add nothing to any ski area."],
   problemTipSchoolsNotLinked: ["SkiResort.Hub.PROBLEM_TIP[SchoolsNotLinked]", "Out of range of every Welcome Sign, so they teach nobody."],
+  problemSkiDaysOutOfTime: ["SkiResort.Hub.PROBLEM[SkiDaysOutOfTime]", "Guests not arriving in time"],
+  problemTipSkiDaysOutOfTime: ["SkiResort.Hub.PROBLEM_TIP[SkiDaysOutOfTime]", "Many guests run out of time on the way, so fewer set out."],
   problemTipSkiDaysCannotReach: ["SkiResort.Hub.PROBLEM_TIP[SkiDaysCannotReach]", "Many recent car guests did not reach the lodge in time. Fewer are sent."],
   problemTipSkiDaysCannotReachNoRoute: ["SkiResort.Hub.PROBLEM_TIP[SkiDaysCannotReachNoRoute]", "Most recent car trips found no route to the lodge. Fewer are sent."],
   problemTipSkiDaysCannotReachStuck: ["SkiResort.Hub.PROBLEM_TIP[SkiDaysCannotReachStuck]", "Most recent car trips lost their route or got stuck on the way. Fewer are sent."],
@@ -231,6 +233,7 @@ export const HUB_LOC = {
   scoreTickPark: ["SkiResort.Hub.SCORE_TICK[Park]", "Park"],
   scoreTickAttraction: ["SkiResort.Hub.SCORE_TICK[Attraction]", "Attraction"],
   scoreTickLandmark: ["SkiResort.Hub.SCORE_TICK[Landmark]", "Landmark"],
+  scoreTickWorldClass: ["SkiResort.Hub.SCORE_TICK[WorldClass]", "World-class"],
   receiptLodgeBase: ["SkiResort.Hub.RECEIPT[LodgeBase]", "Lodge base"],
   receiptLodgeBaseHalf: ["SkiResort.Hub.RECEIPT[LodgeBaseHalf]", "Lodge base in summer"],
   /* the off-season lodge base (a quarter of the winter value), named by its season */

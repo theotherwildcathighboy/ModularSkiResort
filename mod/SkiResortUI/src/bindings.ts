@@ -22,7 +22,7 @@ export const GROUP = "skiResort";
  * only when C#'s `contract` equals this. On a mismatch, the panel shows the Build strip and the tree controls (CORE only) and
  * says why.
  */
-export const HUB_CONTRACT = 128;
+export const HUB_CONTRACT = 129;
 
 /** The `contract` value while the C# binding is absent (the fallback). Real contracts start at 1. */
 export const CONTRACT_ABSENT = 0;
@@ -164,6 +164,7 @@ export const PROBLEM = {
   LiftNoRiders: 35,  // A running lift no skier can reach (sev 2 no way in, 1 only from lifts without riders). `detail` = LIFT_FEED. `subject` = its base station
   LiftLongLine: 36,  // a running lift whose line held long (sev 1). `detail` = the people in line. `subject` = its base station
   TrailLooseEnd: 37,  // a trail end that stops short of another trail its corridor touches (sev 1). `detail` 0 = its top, 1 = its bottom. `subject` = the trail, `subjectTop` = the other trail
+  SkiDaysOutOfTime: 38,  // many guests of the last day ran out of time on the way, by any way to travel (sev 2). `subject` = the sign. Replaces row 20 with the cause OutOfTime
 } as const;
 
 /** ProblemRow.detail of PROBLEM.SkiDaysCannotReach: C# SkiDayRules.ReachCause, the cause that holds at least half of
@@ -2085,7 +2086,7 @@ export interface CityStats {
   tripPlannerBlocksSkiDays: boolean;
   /** The Options setting Season pass share, 0-100 (0 = passes off). */
   passShare: number;
-  /** The Options setting Season pass price, money (20-2,000 step 20, SkiMoneyRules.PassPriceMin..Max). */
+  /** The Options setting Season pass price, money (20-3,000 step 20, SkiMoneyRules.PassPriceMin..Max). */
   passPrice: number;
   /** The calendar month of the game date, 0 = January .. 11 = December (C# SkiMoneyRules.MonthKey, the month the guest
    *  ledger counts). -1 = not known. The views name it through vanilla Common.MONTH:<n> (hubText.monthEntry). */
@@ -2576,14 +2577,14 @@ export const hubTriggers = {
   /** Set the lift ticket price (the Options setting, one price for every ski area). C# snaps it to 0-400 in steps of 5, saves the
    *  options file and sends it back in city$.ticketPrice. */
   setTicketPrice: (price: number): void => fire(TRIGGER.setTicketPrice, price),
-  /** Set the season pass price in money (the Options setting SeasonPassPrice, 20-2,000 step 20). C# snaps and clamps it, saves the
+  /** Set the season pass price in money (the Options setting SeasonPassPrice, 20-3,000 step 20). C# snaps and clamps it, saves the
    *  options file and sends it back in city$.passPrice. */
   setPassPrice: (price: number): void => fire(TRIGGER.setPassPrice, price),
   /** The area's own day ticket. C# snaps it (0-400 step 5) and stores it on the sign. */
   setAreaTicket: (sign: Entity, price: number): void => fire(TRIGGER.setAreaTicket, wire(sign), Math.round(price)),
   /** The area's own lesson price in money. C# snaps it (step 5, at most twice the default price) and stores it on the sign. */
   setAreaLesson: (sign: Entity, price: number): void => fire(TRIGGER.setAreaLesson, wire(sign), Math.round(price)),
-  /** The area's own early pass price (20-2,000 step 20). It starts the area's own plan from the plan it has now. */
+  /** The area's own early pass price (20-3,000 step 20). It starts the area's own plan from the plan it has now. */
   setAreaPassEarly: (sign: Entity, price: number): void => fire(TRIGGER.setAreaPassEarly, wire(sign), Math.round(price)),
   /** The area's rise per step (0-50 %, step 5). */
   setAreaPassRise: (sign: Entity, pct: number): void => fire(TRIGGER.setAreaPassRise, wire(sign), Math.round(pct)),

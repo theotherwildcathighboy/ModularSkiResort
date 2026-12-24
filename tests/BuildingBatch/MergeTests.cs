@@ -150,6 +150,27 @@ namespace BuildingBatch
             check(Math.Abs(sharePct - expected) < 1e-9 && Math.Abs(added - MergeRules.ShareTerm(100)) <= (2.0 * a + 1.0) / 10000.0, "MA7",
                   "a merged park's share = P^2 / sum(a^2) (" + sharePct.ToString("0.###") + " %); own tourism V stays the city's");
 
+            // MA8 to MA10: a tick of the provider. The area's share goes with the tick on which the building stops to count.
+            int maV = 185;
+            byte maKnown = 1;
+            check(MergeRules.TryProvider(ref maV, ref maKnown, 210, 0, false, false, out int maNow) && maNow == 185 && maV == 185, "MA8",
+                  "a building that is not counted any more is back at its own 185 on any tick");
+            int ruinV = 185;
+            byte ruinKnown = 1;
+            bool maSteady = true;
+            for (int tick = 0, provider = 210; tick < 5; tick++)
+            {
+                maSteady &= MergeRules.TryProvider(ref ruinV, ref ruinKnown, provider, 0, true, true, out int ruin) && ruin == 185 && ruinV == 185;
+                provider = ruin;
+            }
+            check(maSteady, "MA9", "a ruin's own slice never takes our 210 for its own value: vanilla writes no ruin");
+            int maLost = 0, maFresh = 0;
+            byte maLostKnown = 0, maFreshKnown = 0;
+            check(MergeRules.TryProvider(ref maLost, ref maLostKnown, 210, 0, true, true, out int maAfter) && maAfter == 0 &&
+                  !MergeRules.TryProvider(ref maFresh, ref maFreshKnown, 210, 100, false, false, out _) && maFreshKnown == 0 &&
+                  MergeRules.TryProvider(ref maFresh, ref maFreshKnown, 185, 100, true, false, out int maFirst) && maFirst == 210 && maFresh == 185, "MA10",
+                  "after a load a ruin counts 0; a building waits for its own slice, then 185 with a share of 100 writes 210");
+
             // MT: states.
             check(MergeRules.StateOf(false, true, false, false, true, true) == MergeRules.State.Unknown, "MT1", "unknown before the first recompute");
             check(MergeRules.StateOf(true, false, false, false, true, true) == MergeRules.State.AssetMissing, "MT2", "a prefab that no longer qualifies");

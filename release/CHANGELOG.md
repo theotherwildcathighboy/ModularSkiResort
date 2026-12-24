@@ -74,11 +74,11 @@ Notes...
 
 **Guests on the way:**
 - Fewer guests set out for a ski day they cannot reach in time. The mod now learns how long trips really take in your city, also from guests who arrive late or give up.
-- In a large city, more residents come to a ski area with a lot of room. Trails, lifts and lodges together make the room. When many of them do not arrive in time, fewer extra guests come. A small hill, and any ski area in a town, keeps its guests as before.
+- In a large city, more residents come to a ski area with a lot of room. Trails, lifts and lodges together make the room. On the first day after you load a city, half of the extra guests come. A small hill, and any ski area in a town, keeps its guests as before.
 - When the lots near the lodges are full, guests with a car now leave it at home and walk or take transit. Before, they stayed home.
 
 **Prices and passes:**
-- A better resort can now charge more. From an attraction of 100 up, guests accept higher ticket prices, the highest at 300. The lift ticket now goes up to 400, before it was 200.
+- A better resort can now charge more. From an attraction of 100 up, guests accept higher ticket prices, the highest at 300. The lift ticket now goes up to 500, before it was 200, and the season pass up to 3,000, before it was 2,000.
 - At such a resort, a guest's own money counts. Rich households and tourists accept higher ticket and pass prices, poor ones stay away sooner. In a normal city the two even out. The price slider in the hub shows the average of your real guests.
 - The attraction of a ski area now goes up to 300, before it was 200. Only a very large ski area gets above 200. It draws more tourists and can ask more for a ticket.
 - More of the people who live close by go skiing at a resort with an attraction above 100.

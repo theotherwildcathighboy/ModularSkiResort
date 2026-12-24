@@ -48,7 +48,7 @@ namespace SkiResortMod.Systems
         // SpendPerPerson = the lodge spend per paying guest of this request (0 = none). The main thread fills it. Spends / SpendIncome =
         // the guests who spent and the ₵ moved for it.
         // Outing = a game-sent tourist party (a vanilla attraction outing from the meeting scan, not a leisure arrival): it passes
-        // the party price check at the gate (SkiDayRules.PartyStays). 0 for a party that a lodge door let in today (LetInAtDoor).
+        // the party price check at the gate (SkiDayRules.PartyStays), unless a lodge door let it in today (LetIn, LetInAtDoor).
         // Covered = the guest is on the game's park district visit, whose entry fee the game booked: no ticket, pass sale, lesson or lodge spend
         // from us (DistrictCoverRule). Only ever set while a LeisureDistrict exists.
         // Citizen = the one citizen of a leisure-scan arrival (People 1), Null for a party: a resident's paid lesson raises that
@@ -58,7 +58,7 @@ namespace SkiResortMod.Systems
         // LunchBase at the arrival lodge when the window closed): the job takes only SpendPerPerson x People from what the household has.
         private struct TicketRequest
         {
-            public int Slot; public Entity Household; public int People; public byte Tourist; public byte Outing; public int SpendPerPerson; public byte Covered; public Entity Citizen;
+            public int Slot; public Entity Household; public int People; public byte Tourist; public byte Outing; public byte LetIn; public int SpendPerPerson; public byte Covered; public Entity Citizen;
             public byte LunchLater; public float SpendMultiplier; public byte Lunch;
             public byte LessonDone;   // A resident who took a lesson today already (m_LessonToday): no second lesson (ScheduleJob sets it)
             public byte TramLodge;    // Arrived at a lodge a running tram serves (SkiLiftChargeSystem.TakesSightseers): the sightseeing fare
@@ -101,7 +101,7 @@ namespace SkiResortMod.Systems
         /// <summary>The clamped SeasonPassShare read on the last tick (0 = passes off).</summary>
         internal int PassShare { get; private set; } = SkiMoneyRules.PassShareDefault;
 
-        /// <summary>The clamped SeasonPassPrice read on the last tick (1.0.2: money, 20-2,000): the Options default early price.</summary>
+        /// <summary>The clamped SeasonPassPrice read on the last tick (1.0.2: money, 20-3,000): the Options default early price.</summary>
         internal int PassPriceSetting { get; private set; } = SkiMoneyRules.PassPriceDefault;
 
         /// <summary>The clamped LessonShare read on the last tick (0 = lessons off).</summary>
@@ -578,7 +578,8 @@ namespace SkiResortMod.Systems
                     Household = a.Household,
                     People = a.People,
                     Tourist = (byte)(a.Tourist ? 1 : 0),
-                    Outing = (byte)(a.Tourist && !a.OnLeisure && !LetInAtDoor(a.Household, a.Sign) ? 1 : 0),
+                    Outing = (byte)(a.Tourist && !a.OnLeisure ? 1 : 0),
+                    LetIn = (byte)(a.Tourist && !a.OnLeisure && LetInAtDoor(a.Household, a.Sign) ? 1 : 0),
                     SpendPerPerson = spendPerPerson,
                     LunchLater = (byte)(owes ? 1 : 0),
                     SpendMultiplier = multiplier,
@@ -1478,8 +1479,9 @@ namespace SkiResortMod.Systems
                             // A game-sent party (a vanilla outing; the ski days already priced their own claims) checks the
                             // price on its own curve and may walk away: nothing is taken (no ticket, lesson or lodge spend). Destination-pass
                             // holders never get here (they paid above). At a factor of 1 there is no roll: the default price keeps today's numbers.
-                            double partyWorth = q.Outing != 0 ? SkiBudgetRules.GuestWorth(ds.Worth, SkiBudgetRules.Tourist(money, SizeOf(q.Household), Budget)) : ds.Worth;
-                            if (SkiDayRules.PartyWalksAway(q.Outing != 0, onDest, price, ds.PriceTolerance, partyWorth, q.Household.Index, q.Household.Version, LessonDay))
+                            bool asked = q.Outing != 0 && q.LetIn == 0;
+                            double partyWorth = asked ? SkiBudgetRules.GuestWorth(ds.Worth, SkiBudgetRules.Tourist(money, SizeOf(q.Household), Budget)) : ds.Worth;
+                            if (SkiDayRules.PartyWalksAway(asked, onDest, price, ds.PriceTolerance, partyWorth, q.Household.Index, q.Household.Version, LessonDay))
                             {
                                 r.PriceTurned = people;
                                 Results[i] = r;

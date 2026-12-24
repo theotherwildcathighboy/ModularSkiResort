@@ -272,7 +272,7 @@ namespace SkiResortMod.Systems
             public double RushPowder;   // Powder when it is at the powder mark, else 0 (RushFactor reads it: 0 = no rush)
             public int FreeRoom;        // the full-day room minus a day's tourist guests, 0 = not known yet (SkiDayRules.FreeRoom)
             public int BeforeLoad;      // residents from before the load who are still on the way or here (CountBeforeLoadJob)
-            public double DrawPart;     // the part of the extra draw this hill gets (SkiDayRules.DrawWay)
+            public double DrawPart;     // the part of the extra draw this hill gets (1, or SkiDayRules.DrawStartPart after a load)
             public byte CutOff;         // 1 = avalanche debris on the sign's or a base station's road (SkiHazardSystem.CutOffArea)
         }
 
@@ -334,7 +334,7 @@ namespace SkiResortMod.Systems
         {
             public int ArrivedDepot;   // of the arrivals, those whose claim target was a bus depot
             public int Residents;      // per-pass snapshot: of OnTheWay + OnSite, the residents (SkiDayRules.DrawPlaces)
-            public int FailedOnTheWay; // of the pass's failures, the residents whom the way stopped (SkiDayTiming.FailedOnTheWay)
+            public int OutOfTime;      // of the pass's failures, those still on the way when the time ran out (ReachCause.OutOfTime)
             public int OnTheWay, OnSite, ArrivedWalk, ArrivedCar, ArrivedNoCar, ArrivedTourists, Gone,
                        Retargeted, RetargetedAtOrigin, Expired, Left, ArrivedNoLeisure;
             public double HoursWalk, HoursCar, HoursNoCar, FirstHours;
@@ -872,8 +872,8 @@ namespace SkiResortMod.Systems
                     SkiDayRules.ReachCause cause = !failure ? SkiDayRules.ReachCause.None
                         : SkiDayRules.ReachCauseOf(failO, (c.Flags & ClaimFlag.Departed) != 0, c.MoveFrame != 0u, (c.Flags & ClaimFlag.PathFailedAtStart) != 0,
                                                    (c.Flags2 & ClaimFlag2.WalkerPathFailed) != 0, (c.Flags2 & ClaimFlag2.VehiclePathFailed) != 0);
-                    if (failure && kind == (int)SkiDayRules.GuestKind.Resident && SkiDayTiming.FailedOnTheWay(failO, (SkiDayTiming.GoneWhy)c.GoneWhy, cause))
-                        ro.FailedOnTheWay++;
+                    if (cause == SkiDayRules.ReachCause.OutOfTime)
+                        ro.OutOfTime++;
                     Out[r] = ro;
 
                     if (failure)
