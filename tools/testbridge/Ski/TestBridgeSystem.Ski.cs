@@ -33,6 +33,7 @@ namespace SkiTestBridge
                 case "leftovers": return LeftoversCommand(args);   // saved records without an object: count, plant (TestBridgeSystem.Leftovers.cs)
                 case "tourism": return TourismCommand(args);
                 case "market": return MarketCommand(args);   // who the guests are and what they can pay (TestBridgeSystem.Market.cs)
+                case "skidays": return SkiDaysCommand(args);   // the open ski days, by where they start (TestBridgeSystem.SkiDays.cs)
                 case "signs": return SignsCommand(args);   // hand-placed trail signs: state (TestBridgeSystem.Signs.cs)
                 case "worldpick": return WorldPickCommand(args);   // world pick: state, aimCim, aimTrail (TestBridgeSystem.WorldPick.cs)
                 case "shed": return ShedCommand(args);   // snow sheds: status, edges, hosts under, traffic under (TestBridgeSystem.Shed.cs)
