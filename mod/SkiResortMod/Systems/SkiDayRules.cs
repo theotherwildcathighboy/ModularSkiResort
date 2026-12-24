@@ -59,7 +59,7 @@ namespace SkiResortMod.Systems
         public const double ResidentCap = 0.20, TouristCap = 0.30;
         public const double TouristPowderShare = 0.25;
         public const int PriceFullAt = 240, PriceSpan = 200, PriceMax = 400;     // P = (240 Q − price) / 200 Q, Q = the worth of a day (SkiWorthRules)
-        public const int MaxAttraction = 200;                        // = SkiResortScore.MaxAttraction
+        public const int MaxAttraction = 300;                        // = SkiResortScore.MaxAttraction
         public const float SnowPrecipMin = 0.1f;                     // SnowSystem.cs:487
         public const int SnowHourSamples = 24;
         // Powder follows the fresh snow of the last 24 game hours, not the count of snowy hours. Fresh is the sum of the precipitation
@@ -602,7 +602,7 @@ namespace SkiResortMod.Systems
         public static double PriceFactor(int ticketPrice, int tolerance) => PriceFactor(ticketPrice, tolerance, 1.0);
 
         /// <summary>P = clamp01((240 Q + max(0, tolerance) − clamp(price, 0, 400)) / 200 Q), Q = <paramref name="worth"/>, what a day here is
-        /// worth (SkiWorthRules.DayWorth: 1 to 2). The curve keeps its shape in units of Q: every price stretches with the attraction. The
+        /// worth (SkiWorthRules.DayWorth: 1 to 3). The curve keeps its shape in units of Q: every price stretches with the attraction. The
         /// area's best lodge's PriceTolerance (A-frame / hut 0, mid 20, luxury 40) moves it right by that much. At Q 1 and tolerance 40: 1 up
         /// to ₵80, 0.4 at ₵200, 0 from ₵280. Exact in double at Q 1 (whole numbers before the one division).</summary>
         public static double PriceFactor(int ticketPrice, int tolerance, double worth) => PriceCurve(PriceFullAt, ticketPrice, tolerance, worth);

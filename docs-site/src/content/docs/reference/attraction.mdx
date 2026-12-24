@@ -5,20 +5,30 @@ description: Ski area attraction score from lodges, runs, lifts, Ski School, var
 
 import { Aside } from '@astrojs/starlight/components';
 
-Each ski area has an **attraction score** from **0** to **200**, shown in the hub's Attraction view. For scale: a large
+Each ski area has an **attraction score** from **0** to **300**, shown in the hub's Attraction view. For scale: a large
 park is about **10**, a tourist attraction **50**, a landmark **120**. The game converts the score to tourists.
 
 ## Equation
 
 ```text
-score = min( 200 , efficiency × ( lodge base + K × √S ) )
+score = min( 300 , efficiency × ( lodge base + K × √S ) )
 
 S     = ( runs + lifts + Ski School ) × variety × vertical
 ```
 
 - **K:** advanced option *Attraction strength*, default **4**. All runs open, full efficiency: small ski area about **50**, medium about **95**, large about **160**.
 - **Square root:** doubling runs and lifts does not double the score. The game squares each building's attraction score when counting tourists. So tourists scale in proportion to ski area size.
-- **Cap:** **200**.
+- **Cap:** **300**.
+
+What a score takes with *Attraction strength* 4, lodges for **64** points, all difficulties open and 600 vertical meters:
+
+| Score | Runs + lifts + Ski School |
+|---|---|
+| 200 | 503 |
+| 250 | 940 |
+| 300 | 1,513 |
+
+A black run of 20 ha adds **34**, a gondola **25**. The last 100 points take twice as much as the first 200.
 
 ## Lodge Base
 

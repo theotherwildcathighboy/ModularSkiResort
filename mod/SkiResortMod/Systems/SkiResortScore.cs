@@ -41,7 +41,7 @@ namespace SkiResortMod.Systems
         // sightseeing lift running): every lodge at a quarter of its winter value, half the A-frame's summer mu. Guests come for the
         // mountain in winter and for the lifts in summer; in the months between, little draws them.
         public const double OffSeasonLodgeShare = 0.25;
-        public const int MaxAttraction = 200;
+        public const int MaxAttraction = 300;
         public const int MinK = 1, MaxK = 10;
 
         // Ski-day capacity, skiers per hectare by band. Unrateable counts as black (conservative).
@@ -75,7 +75,7 @@ namespace SkiResortMod.Systems
             SnowGatingOff = 8, // the setting: every run counts fully open
             OpenEstimated = 16, // >= 1 open run's open factor comes from the temperature model
             EfficiencyZero = 32, // Efficiency <= 0 (or NaN): A = 0
-            Clamped = 64, // A_open x Efficiency > 200 (N >= 1)
+            Clamped = 64, // A_open x Efficiency > MaxAttraction (N >= 1)
             NoRuns = 128, // the area has no member run
             OffSeason = 256, // SummerMode outside the summer business (LodgeSeasonOf): the lodges draw OffSeasonLodgeShare of their winter value
         }
@@ -236,7 +236,7 @@ namespace SkiResortMod.Systems
         public struct Result : IEquatable<Result>
         {
             public int Attraction;
-            public int AttractionFullEfficiency; // N >= 1 ? clamp(round(A_open), 0, 200) : 0 - "at full efficiency"
+            public int AttractionFullEfficiency; // N >= 1 ? clamp(round(A_open), 0, MaxAttraction) : 0 - "at full efficiency"
             public int ActiveLodges, InactiveLodges;
             public double LodgeBase, LodgeShare; // LodgeBase(N), mu
             public double RunsValue;

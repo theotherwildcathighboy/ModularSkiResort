@@ -1829,8 +1829,8 @@ namespace ResortBatch
             Eq(HubRules.AttractionWithLodgeApplied(in s, -5.0), 72, w, "I3: a negative applied value reads 0 → 72");
             s.Efficiency = 0.5;
             Eq(HubRules.AttractionWithLodgeApplied(in s, 40.0), 56, w, "I3: 111.586 × 0.5 → 56");
-            var big = new SkiResortScore.Result { AOpen = 190.0, Efficiency = 1 };
-            Eq(HubRules.AttractionWithLodgeApplied(in big, 40.0), 200, w, "I3: clamped to MaxAttraction before rounding");
+            var big = new SkiResortScore.Result { AOpen = 290.0, Efficiency = 1 };
+            Eq(HubRules.AttractionWithLodgeApplied(in big, 40.0), 300, w, "I3: clamped to MaxAttraction before rounding");
             SkiResortScore.Result t2 = Score(2, 1.0, Medium(), 3, p);
             NearF(t2.LodgeApplied, 24.0, 1e-9, w, "I3: T2 (two A-frames, winter) LodgeApplied");
             Eq(HubRules.AttractionWithLodgeApplied(in t2, 44.0), 116, w, "I3: T2 with a Grand + an A-frame (44) → 116 (LD4)");

@@ -165,7 +165,7 @@ namespace SkiResortMod.Systems
         public bool PlanOwn, PlanLocked, PlanOnDefault;
         public int PassNow, PassDemandPct, ValueLeftPct, SeasonMonth, SeasonFirstMonth;
         public float WinterStart, WinterEnd;
-        // DayWorthPct = what a day at the area is worth to a guest, 100..200 (SkiWorthRules.DayWorth in percent): the price curves stretch
+        // DayWorthPct = what a day at the area is worth to a guest, 100..300 (SkiWorthRules.DayWorth in percent): the price curves stretch
         // by it. PassLimit = the most season passes the area can have in force this season, PassesInForce = how many it has (both from
         // its last hourly sale run; the sale stops at the limit). -1 unknown. PassLimitBy = what sets the limit (SkiDayLimit: 1 trails,
         // 2 lodges, 4 lifts, 0 unknown). PassTicket = the ticket a pass is judged against (SkiWorthRules.PassTicket), -1 unknown.

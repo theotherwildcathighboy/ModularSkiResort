@@ -21,7 +21,7 @@ import { BUILD_ITEMS, LUXURY_PRICE_TOLERANCE, findBuildItem } from "./buildItems
 import {
   DEMAND_EXAMPLE_BELOW, PASS_FULL_AT, destFee, destSharePct, PASS_PRICE_STOPS, PASS_SPAN, PRICE_STOPS, RISE_STOPS, areaTicketOf, calendarMonthOf,
   cityIncomeShown, clampPassPrice, clampRisePct, cycleMonth, defaultPlan, demandHeat, demandWord, fewerPct, firstBit, hubPrice, lastBit, liveOf, monthChip,
-  netRowShown, passFullPrice, passesShown, planMonthsArg, planOf, planWindow, presaleShown, priceInMonth, priceLineMode, sightseeingFare, dayWorth,
+  netRowShown, passFullPrice, passesShown, planMonthsArg, planOf, planWindow, presaleShown, priceInMonth, priceLineMode, sightseeingFare, dayWorth, DAY_WORTH_MAX,
   judgedShare, passTicketOf, passesSoldOut, sanitizePlan, schoolBuiltOf, schoolClosedKey, schoolState, closedWhy, convertWaiting, seasonMonthOf, ticketsRow,
   winterMonthMask, guestPriceFactor, guestPriceFull, guestPartyPriceFull, guestPassDemand, guestPassTicket, guestWorth, budgetRange, factorPct,
 } from "./hubRules";
@@ -378,11 +378,11 @@ function PriceLine({ sign, own, price, tolerance, worth, budgets, passPrice, pas
     known && now > full && pct >= 0 && pct < DEMAND_EXAMPLE_BELOW && <LocText key="e" entry={HUB_FMT.moneyPriceTipExample} args={{
       PRICE: numArg(now, Unit.Money), PCT: numArg(fewerPct(factor), Unit.Percentage), FULL: numArg(full, Unit.Money),
     }} />,
-    // The lever lines, each only while it still raises something: the attraction up to 200, the lodges up to the luxury tier (Summit, Grand
+    // The lever lines, each only while it still raises something: the attraction up to its maximum, the lodges up to the luxury tier (Summit, Grand
     // or a merged building of that tier). Both done: say so.
-    known && worth < 2 && t(HUB_LOC.moneyPriceTipAttraction),
+    known && worth < DAY_WORTH_MAX && t(HUB_LOC.moneyPriceTipAttraction),
     known && tol < LUXURY_PRICE_TOLERANCE && t(HUB_LOC.moneyPriceTipLodges),
-    known && worth >= 2 && tol >= LUXURY_PRICE_TOLERANCE && t(HUB_LOC.moneyPriceTipMax),
+    known && worth >= DAY_WORTH_MAX && tol >= LUXURY_PRICE_TOLERANCE && t(HUB_LOC.moneyPriceTipMax),
     t(HUB_LOC.moneyPriceTipPasses),
     // with passes on and the destination fee (pass / 4) below the shown ticket, the lever that lifts it.
     passShare > 0 && now > 0 && destFee(passPrice, now) < now && t(HUB_LOC.moneyDestTipRaise),

@@ -314,11 +314,11 @@ function run(srcDir) {
     ["full", "partial", "partial", "none", "none"]);
 
   // T7 bars
-  eq("T7.1 score Copper Bowl", R.scoreBarParts(34, 69), [34, 35, 131]);
-  eq("T7.2 score unknown", R.scoreBarParts(-1, -1), [0, 0, 200]);
-  eq("T7.3 score above full (budget > 100 %)", R.scoreBarParts(60, 48), [60, 0, 140]);
-  eq("T7.4 score clamp", R.scoreBarParts(250, 300), [200, 0, 0]);
-  eq("T7.5 score zero", R.scoreBarParts(0, 0), [0, 0, 200]);
+  eq("T7.1 score Copper Bowl", R.scoreBarParts(34, 69), [34, 35, 231]);
+  eq("T7.2 score unknown", R.scoreBarParts(-1, -1), [0, 0, 300]);
+  eq("T7.3 score above full (budget > 100 %)", R.scoreBarParts(60, 48), [60, 0, 240]);
+  eq("T7.4 score clamp", [R.scoreBarParts(350, 400), R.scoreBarParts(208, 250)], [[300, 0, 0], [208, 42, 50]]);
+  eq("T7.5 score zero", R.scoreBarParts(0, 0), [0, 0, 300]);
   eq("T7.6 guests", [R.guestBarParts(84, 210), R.guestBarParts(210, 210), R.guestBarParts(-1, 210), R.guestBarParts(0, 0)], [[84, 126], [210, 0], [0, 1], [0, 1]]);
   // The fixed ladder 50, 100, 200, 500, 1000, 2000, and two field-observed cases.
   eq("T7.7 guestBarScale", [R.guestBarScale(2, -1), R.guestBarScale(0, 0), R.guestBarScale(50, 46), R.guestBarScale(51, 0), R.guestBarScale(90, 46),
@@ -2547,7 +2547,7 @@ function run(srcDir) {
     const saleLine = money.slice(money.indexOf("function SaleLine("), money.indexOf("function DestLine("));
     eq("T314.13 the sale line names what limits the room and says nothing about the locked price", [saleLine.includes("LIMIT_BY[limitBy]"), saleLine.includes("moneyPassTipLower"), money.includes("locked && open ? null : judged > full")], [true, false, true]);
     eq("T314.14 the ticket track stays green until the worth of a day is known", [money.includes("const known = tolerance >= 0 && worth > 0;"), money.includes("demandHeat(known ? factorPct(guestPriceFactor(budgets, v, tol, worth)) : 100)"), money.includes("worth={l && l.dayWorthPct > 0 ? dayWorth(l) : 0} budgets={l?.budgets} passPrice")], [true, true, true]);
-    eq("T314.15 each lever line shows only while it still raises something", [money.includes("known && worth < 2 && t(HUB_LOC.moneyPriceTipAttraction)"), money.includes("known && tol < LUXURY_PRICE_TOLERANCE && t(HUB_LOC.moneyPriceTipLodges)"), money.includes("known && worth >= 2 && tol >= LUXURY_PRICE_TOLERANCE && t(HUB_LOC.moneyPriceTipMax)")], [true, true, true]);
+    eq("T314.15 each lever line shows only while it still raises something", [money.includes("known && worth < DAY_WORTH_MAX && t(HUB_LOC.moneyPriceTipAttraction)"), money.includes("known && tol < LUXURY_PRICE_TOLERANCE && t(HUB_LOC.moneyPriceTipLodges)"), money.includes("known && worth >= DAY_WORTH_MAX && tol >= LUXURY_PRICE_TOLERANCE && t(HUB_LOC.moneyPriceTipMax)")], [true, true, true]);
     const sold = (passLimit, passesInForce) => R.passesSoldOut({ passLimit, passesInForce });
     eq("T314.6 sold out: at the limit, above it, not below, not at limit 0 or unknown", [sold(400, 400), sold(400, 1319), sold(400, 399), sold(0, 5), sold(-1, 5), sold(400, -1)], [true, true, false, false, false, false]);
     eq("T314.7 a dearer fee keeps more tourists on a pass where a day is worth more", [R.destSharePct(50, 1200, 200, 40, q) > R.destSharePct(50, 1200, 200, 40, 1), R.destSharePct(50, 400, 100, 0, 1) === R.destSharePct(50, 400, 100)], [true, true]);
@@ -4176,12 +4176,12 @@ function run(srcDir) {
   {
     const sh = (xs) => xs.map((x) => x.kind === "space" ? "_" + x.grow : x.kind === "gap" ? "_" + x.grow : x.kind === "label" ? `L${x.index}:${x.grow}` : `${x.kind[0]}${x.at}`).join(" ");
     eq("T126.6 scoreTickRow: spaces in points, the ticks, the value marker (rounded, clamped, on a tick it replaces it); unknown: ticks only",
-      [157, 50, 0, 250, 9.6, -1, NaN, null].map((v) => sh(R.scoreTickRow(v))),
-      ["_10 t10 _40 t50 _70 t120 _37 v157 _43", "_10 t10 _40 v50 _70 t120 _80", "v0 _10 t10 _40 t50 _70 t120 _80", "_10 t10 _40 t50 _70 t120 _80 v200",
-        "_10 v10 _40 t50 _70 t120 _80", "_10 t10 _40 t50 _70 t120 _80", "_10 t10 _40 t50 _70 t120 _80", "_10 t10 _40 t50 _70 t120 _80"]);
-    eq("T126.7 scoreLabelCells: Park [0, 20], Tourist attraction [30, 70], Landmark [85, 155] of 200 (each centered on its tick)",
+      [157, 50, 0, 350, 9.6, -1, NaN, null].map((v) => sh(R.scoreTickRow(v))),
+      ["_10 t10 _40 t50 _70 t120 _37 v157 _143", "_10 t10 _40 v50 _70 t120 _180", "v0 _10 t10 _40 t50 _70 t120 _180", "_10 t10 _40 t50 _70 t120 _180 v300",
+        "_10 v10 _40 t50 _70 t120 _180", "_10 t10 _40 t50 _70 t120 _180", "_10 t10 _40 t50 _70 t120 _180", "_10 t10 _40 t50 _70 t120 _180"]);
+    eq("T126.7 scoreLabelCells: Park [0, 20], Attraction [30, 70], Landmark [85, 155] of 300 (each centered on its tick)",
       [sh(R.scoreLabelCells()), sh(R.scoreLabelCells([100], 200)), sh(R.scoreLabelCells([0, 200], 200)), R.SCORE_TICKS, R.SCORE_MAX],
-      ["L0:20 _10 L1:40 _15 L2:70 _45", "L0:200", "L0:0 _200 L1:0", [10, 50, 120], 200]);
+      ["L0:20 _10 L1:40 _15 L2:70 _145", "L0:200", "L0:0 _200 L1:0", [10, 50, 120], 300]);
     eq("T126.8 multiplierPct: 1.15 -> 115, 1.625 -> 163, 1 -> 100; unknown -> -1", [1.15, 1.625, 1, 0, -1, NaN].map(R.multiplierPct), [115, 163, 100, 0, -1, -1]);
     const ov126 = read(path.join("hub", "OverviewView.tsx"));
     eq("T126.9 the receipt: Variety and Vertical as percents, the sum and the diminishing step as rows (no \"counts as\"), no halved label",

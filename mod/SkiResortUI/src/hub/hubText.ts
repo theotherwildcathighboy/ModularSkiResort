@@ -218,7 +218,7 @@ export const HUB_LOC = {
   tileLifts: ["SkiResort.Hub.TILE[Lifts]", "Lifts"],
   tileGuests: ["SkiResort.Hub.TILE[Guests]", "Guests"],
   tileMoney: ["SkiResort.Hub.TILE[Money]", "Finances"],
-  tileTipAttraction: ["SkiResort.Hub.TILE_TIP[Attraction]", "The game's Tourist Appeal scale: a park is about 10, a landmark about 120. Maximum 200."],
+  tileTipAttraction: ["SkiResort.Hub.TILE_TIP[Attraction]", "The game's Tourist Appeal scale: a park is about 10, a landmark about 120. Maximum 300."],
   tileTipHeld: ["SkiResort.Hub.TILE_TIP_HELD", "Checking trails and snow after loading. The game keeps the saved score meanwhile."],
   tileTipRuns: ["SkiResort.Hub.TILE_TIP[Runs]", "Trails fully open now, out of all trails in this ski area."],
   tileTipLifts: ["SkiResort.Hub.TILE_TIP[Lifts]", "Open lifts of all lifts drawn, unfinished included. No power: the lift stops and adds nothing."],
@@ -229,7 +229,7 @@ export const HUB_LOC = {
 
   /* the words only, centered under their ticks (hubRules.scoreLabelCells); the numbers are in the bar's tooltip */
   scoreTickPark: ["SkiResort.Hub.SCORE_TICK[Park]", "Park"],
-  scoreTickAttraction: ["SkiResort.Hub.SCORE_TICK[Attraction]", "Tourist attraction"],
+  scoreTickAttraction: ["SkiResort.Hub.SCORE_TICK[Attraction]", "Attraction"],
   scoreTickLandmark: ["SkiResort.Hub.SCORE_TICK[Landmark]", "Landmark"],
   receiptLodgeBase: ["SkiResort.Hub.RECEIPT[LodgeBase]", "Lodge base"],
   receiptLodgeBaseHalf: ["SkiResort.Hub.RECEIPT[LodgeBaseHalf]", "Lodge base in summer"],
@@ -289,7 +289,7 @@ export const HUB_LOC = {
   receiptTipEfficiency: ["SkiResort.Hub.RECEIPT_TIP[Efficiency]", "To raise it, give the Welcome Sign and its lodges staff, power, water, garbage pickup and budget. A one-day average, from 25% to 100%."],
   receiptResult: ["SkiResort.Hub.RECEIPT[Result]", "Attraction"],
   receiptResultNoLodge: ["SkiResort.Hub.RECEIPT[ResultNoLodge]", "Attraction, no lodge"],
-  receiptTipResult: ["SkiResort.Hub.RECEIPT_TIP[Result]", "Up to 200. A lodge's own info panel shows 0: it does not show this score."],
+  receiptTipResult: ["SkiResort.Hub.RECEIPT_TIP[Result]", "Up to 300. A lodge's own info panel shows 0: it does not show this score."],
   /* icon scheme: each icon's word (the word form of <icon:NAME>, hubIcons.ts HUB_ICON) and the header legend */
   iconGreen: ["SkiResort.Hub.ICON[green]", "green"],
   iconBlue: ["SkiResort.Hub.ICON[blue]", "blue"],
@@ -468,7 +468,7 @@ export const HUB_LOC = {
   moneyLegendNow: ["SkiResort.Hub.MONEY_LEGEND[Now]", "Now"],
   moneyPriceTipPasses: ["SkiResort.Hub.MONEY_PRICE_TIP[Passes]", "Pass holders always come."],
   // lever lines ("To <goal>, <action>.", no amounts; "at its maximum" when maxed)
-  moneyPriceTipAttraction: ["SkiResort.Hub.MONEY_PRICE_TIP[Attraction]", "To charge more, raise the attraction. It counts from 100 to 200."],
+  moneyPriceTipAttraction: ["SkiResort.Hub.MONEY_PRICE_TIP[Attraction]", "To charge more, raise the attraction. It counts from 100 to 300."],
   moneyPriceTipLodges: ["SkiResort.Hub.MONEY_PRICE_TIP[Lodges]", "To charge more, build better lodges."],
   moneyPriceTipMax: ["SkiResort.Hub.MONEY_PRICE_TIP[Max]", "Guests accept the top prices here."],
   moneyPassTipLower: ["SkiResort.Hub.MONEY_PASS_TIP[Lower]", "To sell more passes, lower the pass price."],
@@ -1386,7 +1386,7 @@ export const HUB_FMT = {
   tileTipLast: ["SkiResort.Hub.TILE_TIP_LAST", "{MONTH}: {N}"],
   // {MONTH} = the month's name (monthName(city.month))
   tileTipGuests: ["SkiResort.Hub.TILE_TIP[Guests]", "{MONTH}: tourists who arrived at the lodges or the Welcome Sign, and residents who visited a lodge."],
-  scoreBarTip: ["SkiResort.Hub.SCORE_BAR_TIP", "{NOW} now, {FULL} at full efficiency, out of 200. A park is about 10, a tourist attraction 50, a landmark 120."],
+  scoreBarTip: ["SkiResort.Hub.SCORE_BAR_TIP", "{NOW} now, {FULL} at full efficiency, out of 300. A park is about 10, a tourist attraction 50, a landmark 120."],
   receiptTipLodges: ["SkiResort.Hub.RECEIPT_TIP_LODGES", "Active lodges: {N}"],
   receiptParts: ["SkiResort.Hub.RECEIPT_PARTS", "(trails {RUNS} + lifts {LIFTS}) × variety {VARIETY} × vertical {VERTICAL}"],
   /* RECEIPT_PARTS with the school term, while ResortLive.schoolValue > 0 (hubRules.receiptPartsVariant) */

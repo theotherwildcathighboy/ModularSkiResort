@@ -323,7 +323,7 @@ namespace SkiResortMod.Settings
             => SkiAreaRadiusRules.MetersOf(s == null ? SkiAreaRadiusRules.DefaultKm : s.SkiAreaRadiusKm);
 
         /// <summary>K: A = lodge base + K x sqrt(runs and running lifts) x variety x vertical, x the Welcome Sign's efficiency, at most
-        /// 200. Read by SkiResortAttractivenessSystem as Mod.Settings?.AttractivenessScaleK ?? DefaultAttractivenessScaleK, clamped
+        /// 300. Read by SkiResortAttractivenessSystem as Mod.Settings?.AttractivenessScaleK ?? DefaultAttractivenessScaleK, clamped
         /// SkiResortScore.MinK..MaxK.</summary>
         [SettingsUISlider(min = 1f, max = 10f, step = 1f, unit = "integer")]
         [SettingsUIAdvanced]

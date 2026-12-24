@@ -935,7 +935,8 @@ export const PRICE_MAX = 400;
  *  SkiMoneyRules.TicketPriceDefault), where the factor is 0.7. */
 export const PRICE_NO_EFFECT_MAX = PRICE_FULL_AT - PRICE_SPAN;
 
-/** What a day at the area is worth to a guest, 1..2 (C# SkiWorthRules.DayWorth): ResortLive.dayWorthPct as a factor. 1 while unknown. */
+/** What a day at the area is worth to a guest, 1..DAY_WORTH_MAX (C# SkiWorthRules.DayWorth): ResortLive.dayWorthPct as a factor. 1 while unknown. */
+export const DAY_WORTH_MAX = 3;   // at the highest attraction, SCORE_MAX
 export function dayWorth(live: { dayWorthPct: number } | null | undefined): number {
   return worthOf(live ? live.dayWorthPct / 100 : 1);
 }
@@ -1732,18 +1733,18 @@ export function tripPlannerNote(city: CityStats | null | undefined): TripPlanner
 }
 
 
-/** Score bar (0-200): integer flex-grow of [fill, ghost, rest]. Unknown attraction -> [0, 0, 200]. */
+/** Score bar (0 to SCORE_MAX): integer flex-grow of [fill, ghost, rest]. Unknown attraction -> [0, 0, SCORE_MAX]. */
 export function scoreBarParts(attraction: number, full: number): [number, number, number] {
-  const clamp = (x: number): number => Math.min(200, Math.max(0, Math.round(x)));
-  if (!(attraction >= 0)) return [0, 0, 200];
+  const clamp = (x: number): number => Math.min(SCORE_MAX, Math.max(0, Math.round(x)));
+  if (!(attraction >= 0)) return [0, 0, SCORE_MAX];
   const a = clamp(attraction);
   const f = Math.max(a, full >= 0 ? clamp(full) : a);
-  return [a, f - a, 200 - f];
+  return [a, f - a, SCORE_MAX - f];
 }
 
-/** The score bar's ticks: the game's scale, a park about 10, a tourist attraction 50, a landmark 120 (out of 200). */
+/** The score bar's ticks: the game's scale, a park about 10, a tourist attraction 50, a landmark 120 (out of SCORE_MAX, C# SkiResortScore.MaxAttraction). */
 export const SCORE_TICKS: readonly number[] = [10, 50, 120];
-export const SCORE_MAX = 200;
+export const SCORE_MAX = 300;
 
 export type ScoreTickItem = { kind: "space"; grow: number } | { kind: "tick"; at: number } | { kind: "value"; at: number };
 
@@ -1771,7 +1772,7 @@ export type ScoreLabelCell = { kind: "gap"; grow: number } | { kind: "label"; gr
 
 /** The label row as flex cells, each label's cell centered on its tick (a
  *  centered text then sits under the tick): half-width = the room to the nearer of the row's edge or the midpoint to the next tick.
- *  Park 10 [0, 20], Tourist attraction 50 [30, 70], Landmark 120 [85, 155] of 200. Gaps of 0 are left out. */
+ *  Park 10 [0, 20], Attraction 50 [30, 70], Landmark 120 [85, 155] of 300. Gaps of 0 are left out. */
 export function scoreLabelCells(ticks: readonly number[] = SCORE_TICKS, max: number = SCORE_MAX): ScoreLabelCell[] {
   const out: ScoreLabelCell[] = [];
   let prev = 0;

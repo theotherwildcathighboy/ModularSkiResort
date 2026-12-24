@@ -99,7 +99,7 @@ namespace ResortBatch
             double worst = 0.0;
             foreach (double w in new[] { 0.7, 0.85, 1.2, 1.4 })
                 for (int p = 0; p <= 400; p += 10)
-                    for (int a = 90; a < 200; a++)
+                    for (int a = 90; a < 300; a++)
                         worst = Math.Max(worst, Math.Abs(D.PriceFactor(p, 40, B.GuestWorth(SkiWorthRules.DayWorth(a + 1), w)) - D.PriceFactor(p, 40, B.GuestWorth(SkiWorthRules.DayWorth(a), w))));
             check(worst < 0.03, "GB-5 one more point of attraction moves nobody by 3 points", S(worst));
         }

@@ -196,7 +196,7 @@ lock is due. It seeds the own plan from the next plan, sanitizes it, writes the 
 ahead. The winter start is never earlier than position 5, so the default calendar never sees it. `Demand = s x
 clamp01((12 t s - p) / (8 t s))`, and at s = 1 this is exactly PassFactor. There is no hard cap on late sales.
 
-**Worth of a day (1.2, `SkiWorthRules.cs`).** `Compose` works out `AreaPrice.Worth` = Q = clamp(attraction, 100, 200) / 100, in this one
+**Worth of a day (1.2, `SkiWorthRules.cs`).** `Compose` works out `AreaPrice.Worth` = Q = clamp(attraction, 100, 300) / 100, in this one
 place. The attraction is the one of the fully open area (`PresaleResult`), so it does not move with thaw, closed trails, staffing or a
 power cut. Nothing is smoothed or saved. While the area has no score (the first ticks after a load), `WorthKnown` is false and Q is
 `UnknownWorth(ticket)`, so the ticket reads as accepted. The gate, the outing check and the ski days wait for `WorthKnown`. The hub shows

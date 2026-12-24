@@ -226,7 +226,7 @@ namespace ResortBatch
             Check(Rules.CannotReachMinResolved == 20 && Rules.CannotReachBelow == 0.5 && Rules.CannotReachClearAt == 0.6, w, "cannot-reach 20 / 0.5 / 0.6");
             Check(Rules.ResidentCap == 0.20 && Rules.TouristCap == 0.30 && Rules.TouristPowderShare == 0.25, w, "caps 0.2 / 0.3, tourist powder share 0.25");
             Check(Rules.PriceFullAt == 240 && Rules.PriceSpan == 200 && Rules.PriceMax == 400, w, "price 240 / 200 / 400");
-            Check(Rules.MaxAttraction == 200 && Rules.MaxAttraction == Score.MaxAttraction, w, "MaxAttraction 200 = SkiResortScore.MaxAttraction");
+            Check(Rules.MaxAttraction == 300 && Rules.MaxAttraction == Score.MaxAttraction, w, "MaxAttraction 300 = SkiResortScore.MaxAttraction");
             Check(Rules.SnowPrecipMin == 0.1f && Rules.SnowHourSamples == 24 && Rules.SnowHourSamples == RunSnowRules.DayMeanSamples, w,
                   "SnowPrecipMin 0.1f, SnowHourSamples 24 = RunSnowRules.DayMeanSamples");
             Check(Rules.PowderStartSteps == 6 && Rules.PowderFullSteps == 12 && Rules.FreshStep == 0.5 && Rules.PowderMarkAt == 0.5, w, "T134 powder 6 / 12 steps of 0.5 / mark 0.5");

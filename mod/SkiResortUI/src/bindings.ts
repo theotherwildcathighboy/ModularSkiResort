@@ -1434,7 +1434,7 @@ export interface ResortLive {
   unlitCloseMin: number;
   /** The calendar's open season runs (C# SnowGunPlumeRules.InOpenSeason): with no open trail the resort waits for snow, never "summer". */
   openSeason: boolean;
-  /** What a day at the area is worth to a guest in percent, 100..200 (C# SkiWorthRules.DayWorth: its attraction when fully open, 100 at
+  /** What a day at the area is worth to a guest in percent, 100..300 (C# SkiWorthRules.DayWorth: its attraction when fully open, 100 at
    *  least). The price curves stretch by it (hubRules.priceFactor and the others take it as a factor). -1 unknown. */
   dayWorthPct: number;
   /** The most season passes the area can have in force this season: its room for guests on one full day x the pass demand at the early

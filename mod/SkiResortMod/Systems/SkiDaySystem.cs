@@ -1268,7 +1268,7 @@ namespace SkiResortMod.Systems
                 Invariant($"claims from {(int)SkiDayRules.ClaimStartHour:D2}:00, lifts {(int)SkiDayRules.LiftsOpenHour:D2}:00 to sunset ({(int)SkiDayRules.NightCloseHour:D2}:00 with a night run), ") +
                 Invariant($"early-close grace {SkiDayTiming.HoursFor(SkiDayTiming.OnSiteGraceFrames):F0} h; ") +
                 Invariant($"locals min({SkiDayRules.ResidentCap}, {k.LocalsPct}%), school x {SchoolRule.DemandFactor}, tourists min({SkiDayRules.TouristCap}, {k.TouristsPct}%); ") +
-                Invariant($"P at price {price} = {SkiDayRules.PriceFactor(price):F2} where a day is worth x1 (attraction 100 or less; x2 at 200), tolerance ") + TierText(tolerance: true) +
+                Invariant($"P at price {price} = {SkiDayRules.PriceFactor(price):F2} where a day is worth x1 (attraction 100 or less; x2 at 200, x3 at 300), tolerance ") + TierText(tolerance: true) +
                 Invariant($"; powder pull {k.PowderPct}%, capacity boost {SkiDayRules.PowderCapacityBoost}; skiers a day ") + TierText(tolerance: false) +
                 Invariant($"; slope-side <= {SkiDayRules.SlopesideMaxM} m; confidence prior weight {SkiDayRules.PriorWeight}, min {SkiDayRules.ConfidenceMin}, ") +
                 Invariant($"keep {SkiDayRules.TrackKeep}; cannot reach after {SkiDayRules.CannotReachMinResolved} below {SkiDayRules.CannotReachBelow}, clears at ") +

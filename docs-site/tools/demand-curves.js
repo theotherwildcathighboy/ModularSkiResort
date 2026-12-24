@@ -120,7 +120,7 @@ const unit01 = (v) => clamp(v, 0, 1);
 function curves(c) {
   const curve = (fullAt, price, tol, q) => unit01((fullAt * q + clamp(tol, 0, c.priceMax) - clamp(price, 0, c.priceMax)) / (c.priceSpan * q));
   return {
-    // the worth of a day: 1 at an attraction of 100 or less, 2 at 200
+    // the worth of a day: 1 at an attraction of 100 or less, 2 at 200, 3 at 300
     worth: (attraction) => clamp(attraction, c.parAttraction, c.maxAttraction) / c.parAttraction,
     priceFactor: (price, tol, q = 1) => curve(c.priceFullAt, price, tol, q),
     partyFactor: (price, tol, q = 1) => curve(c.partyFullAt, price, tol, q),
@@ -321,7 +321,7 @@ function buildBlocks(c, f) {
     tableMd(['Ticket price', ...T.map(tn)], [40, 60, 80, 100, 120, 140, 160, 180, 200, 220, 240].filter((p) => p <= c.priceMax).map((p) => [String(p), ...T.map((t) => pctFmt(f.priceFactor(p, t)))])),
   ].join('\n');
 
-  const at = [c.parAttraction, 125, 150, 175, c.maxAttraction], top = T[T.length - 1];
+  const at = [c.parAttraction, 150, 200, 250, c.maxAttraction], top = T[T.length - 1];
   const best = (a) => range(0, c.priceMax, 5).reduce((m, p) => (p * f.priceFactor(p, top, f.worth(a)) > m * f.priceFactor(m, top, f.worth(a)) ? p : m), 0);
   B['resort-worth'] = [
     `**Equation:** the worth of a day is the attraction / ${c.parAttraction}, held between 1 and ${c.maxAttraction / c.parAttraction}. The share of ski-day guests who still come is (${c.priceFullAt} × worth + tolerance - ticket price) / (${c.priceSpan} × worth), held between 0 and 1.`,
@@ -333,16 +333,17 @@ function buildBlocks(c, f) {
       ['**Best price for ticket income**', ...at.map((a) => `**${best(a)}**`)],
     ]),
     '',
-    `Of the residents close by, at most **${pctFmt(c.residentCap)}** ski on a normal day at an attraction of ${c.parAttraction}, **${pctFmt(c.residentCap * f.worth(150))}** at 150 and **${pctFmt(c.residentCap * f.worth(200))}** at 200.`,
+    `Of the residents close by, at most **${pctFmt(c.residentCap)}** ski on a normal day at an attraction of ${c.parAttraction}, **${pctFmt(c.residentCap * f.worth(200))}** at 200 and **${pctFmt(c.residentCap * f.worth(c.maxAttraction))}** at ${c.maxAttraction}.`,
   ].join('\n');
 
+  const budgetAt = 200;   // the table's ski area
   const guest = (price, a, w) => pctFmt(f.priceFactor(price, top, clamp(f.worth(a) * w, 1, f.worth(a) ** 2)));
   B['guest-budget'] = [
     `**Equation:** a guest's worth of a day is the worth of the ski area × the budget. The limits are 1 and the worth of the ski area squared. The budget is **${c.budgetMin}** to **${c.budgetMax}**. An average guest has about **1**.`,
     '',
-    `The table is for residents at an attraction of **${c.maxAttraction}** with a **${TIER_NAMES[top]}**.`,
+    `The table is for residents at an attraction of **${budgetAt}** with a **${TIER_NAMES[top]}**.`,
     '',
-    tableMd(['Ticket price', 'Poor household', 'Middle household', 'Rich household'], [100, 200, 300].map((p) => [String(p), guest(p, c.maxAttraction, c.budgetMin), guest(p, c.maxAttraction, 1), guest(p, c.maxAttraction, c.budgetMax)])),
+    tableMd(['Ticket price', 'Poor household', 'Middle household', 'Rich household'], [100, 200, 300].map((p) => [String(p), guest(p, budgetAt, c.budgetMin), guest(p, budgetAt, 1), guest(p, budgetAt, c.budgetMax)])),
   ].join('\n');
 
   B['season-pass'] = [
@@ -367,7 +368,7 @@ function buildBlocks(c, f) {
   B['tourist-party'] = [
     `**Equation:** the share of parties that pay is (${c.partyFullAt} × worth + tolerance - ticket price) / (${c.priceSpan} × worth), held between 0 and 1. The numbers below are for an attraction of ${c.parAttraction} or less, where the worth is 1. There it is the ski-day curve moved **${c.partyFullAt - c.priceFullAt}** to the right, with the same slope.`,
     '',
-    `Up to a ticket of **${c.partyFullAt - c.priceSpan}** plus the tolerance, every party pays (the default ticket is **${c.ticketDefault}**). At **200** it is **${pctFmt(f.partyFactor(200, T[0]))}**, or **${pctFmt(f.partyFactor(200, tolHi))}** with a ${TIER_NAMES[tolHi] ?? 'top-tier lodge'}. At an attraction of **${c.maxAttraction}**, a party puts up with twice as much: everyone pays up to **${c.partyFullAt * 2 - c.priceSpan * 2}** plus the tolerance. A party that does not pay walks away: no ticket, no lesson, no lodge spend. Holders of a destination pass never walk away.`,
+    `Up to a ticket of **${c.partyFullAt - c.priceSpan}** plus the tolerance, every party pays (the default ticket is **${c.ticketDefault}**). At **200** it is **${pctFmt(f.partyFactor(200, T[0]))}**, or **${pctFmt(f.partyFactor(200, tolHi))}** with a ${TIER_NAMES[tolHi] ?? 'top-tier lodge'}. At an attraction of **200**, a party puts up with twice as much: everyone pays up to **${(c.partyFullAt - c.priceSpan) * f.worth(200)}** plus the tolerance. A party that does not pay walks away: no ticket, no lesson, no lodge spend. Holders of a destination pass never walk away.`,
     '',
     tableMd(['Ticket price', `Ski-day guests, ${tn(T[0])}`, ...T.map((t) => `Tourist parties, ${tn(t)}`)], [100, 120, 140, 160, 180, 200].filter((p) => p <= c.priceMax).map((p) => [String(p), pctFmt(f.priceFactor(p, T[0])), ...T.map((t) => pctFmt(f.partyFactor(p, t)))])),
   ].join('\n');

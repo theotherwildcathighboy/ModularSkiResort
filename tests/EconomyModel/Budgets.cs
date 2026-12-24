@@ -17,7 +17,8 @@ namespace EconomyModel
 
         private static readonly Case[] Cases =
         {
-            new Case { Id = "Old Tappan", Attraction = 200, Tolerance = 40, Residents = 0.96, Size = 2.36, Left = new double[] { 788, 1191, 2244, 3076, 4122 }, Purse = new double[] { 330, 800, 1750, 3050, 4770 } },
+            new Case { Id = "Old Tappan", Attraction = 208, Tolerance = 40, Residents = 0.96, Size = 2.36, Left = new double[] { 788, 1191, 2244, 3076, 4122 }, Purse = new double[] { 330, 800, 1750, 3050, 4770 } },
+            new Case { Id = "Old Tappan's guests at 300", Attraction = 300, Tolerance = 40, Residents = 0.96, Size = 2.36, Left = new double[] { 788, 1191, 2244, 3076, 4122 }, Purse = new double[] { 330, 800, 1750, 3050, 4770 } },
             new Case { Id = "Corwen", Attraction = 159, Tolerance = 40, Residents = 0.25, Size = 1.71, Left = CorwenLeft, Purse = new double[] { 389, 812, 1630, 2821, 4364 } },
             new Case { Id = "small hill, poor town", Attraction = 60, Tolerance = 0, Residents = 0.9, Size = 1.71, Left = CorwenLeft.Select(v => v / 2.0).ToArray(), Purse = new double[] { 389, 812, 1630, 2821, 4364 } },
         };

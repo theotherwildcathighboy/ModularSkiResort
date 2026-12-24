@@ -586,7 +586,7 @@ Appended fields and bindings by contract:
 - 127 (room without parking): `ResortLive` has `skiDaysRoom` after `passTicket`. It is the capacity at once without the parking term
   (`SkiDayAreaView.Room`), -1 unknown. The state (Full or Room) reads it, because full lots hold back only guests who drive.
 - 126 (worth of a day, pass limit): `ResortLive` has `dayWorthPct`, `passLimit`, `passesInForce`, `passLimitBy` and `passTicket` after `openSeason`. `dayWorthPct` is
-  `AreaPrice.Worth` x 100 (100 to 200), -1 before the first score of the area. The hub's words and slider colors read it, so they follow
+  `AreaPrice.Worth` x 100 (100 to 300), -1 before the first score of the area. The hub's words and slider colors read it, so they follow
   the area's own curve. `passLimit` is the most season passes the area sells this season, -1 = no limit known. `passesInForce` is
   how many households hold one of its passes this season, -1 before the first sale run. `passLimitBy` says what sets the limit
   (`SkiDayLimit`: 1 trails, 2 lodges, 4 lifts, 0 unknown). `passTicket` is `AreaPrice.PassTicket`, -1 unknown. Every path writes all five.
