@@ -120,6 +120,7 @@ Notes...
 - "Copy diagnostics" now lists every option you changed.
 
 **Fixes:**
+- The game could crash when a vehicle was removed while a family was still getting in. The mod now prevents this in every city, also without a ski area.
 - The snow cloud of an avalanche no longer stops at a small bump in the slope.
 - An avalanche no longer runs in slow motion when a large city slows the game down.
 - A new cat track shows the game's own snow until its first grooming.

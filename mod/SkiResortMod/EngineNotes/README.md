@@ -126,6 +126,7 @@ Long engine and design explanations moved out of the source headers. Each note s
 - [`SkiGladeToolSystem.md`](SkiGladeToolSystem.md) -> SkiGladeToolSystem: how the Glade tool hovers, previews, applies and checks itself
 - [`SkiGladeTooltipSystem.md`](SkiGladeTooltipSystem.md) -> SkiGladeTooltipSystem: what the Glade tool's mouse tooltip shows and how it stays allocation-free
 - [`SkiGroomerSystem.md`](SkiGroomerSystem.md) -> SkiGroomerSystem: the groomer prop's entity shape, why it is respawned and not saved, the trip, the ground and the lifecycle
+- [`SkiGroupCutSystem.md`](SkiGroupCutSystem.md) -> SkiGroupCutSystem: why a walking follower can crash the game when it boards, who leaves the group, and when
 - [`SkiGuestCounterSystem.md`](SkiGuestCounterSystem.md) -> SkiGuestCounterSystem: how ski-area guests are detected, counted once and booked into the ledger
 - [`SkiHazardSystem.Roads.md`](SkiHazardSystem.Roads.md) -> SkiHazardSystem.Roads: which road, track and path edges get avalanche debris, and why the terrain decides a bridge
 - [`SkiLiftChargeSystem.md`](SkiLiftChargeSystem.md) -> SkiLiftChargeSystem: how the monthly lift running charge is billed, resolved to a ski area and logged
