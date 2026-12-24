@@ -6,12 +6,42 @@
 // was most of the cost of a call.
 import fs from 'node:fs';
 import crypto from 'node:crypto';
+import vm from 'node:vm';
 
 const POLL_MS = [8, 12, 20, 30, 50, 80, 120];   // then every 150 ms
 const POLL_REST_MS = 150;
 const EVAL_TIMEOUT_MS = 15000;
 
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+const compiles = (code) => { try { new vm.Script(code); return true; } catch { return false; } };
+
+/** Any script as one expression with the value of its last statement: an expression, one with a semicolon or a comment behind it, or several
+ *  statements (`await` and `return` allowed). Throws with the line when it is no JavaScript. */
+export function pageExpression(source) {
+    const text = source.replace(/^\uFEFF/, '');
+    if (!text.trim()) throw new Error('the script is empty');
+    const whole = (t) => `(${t}\n)`, body = (t) => `(async () => {\n${t}\n})()`;
+    // Two brackets, or "a)+(b" would pass
+    const isValue = (t) => compiles(`async () => ${whole(t)}`) && compiles(`async () => [${t}\n]`);
+    if (isValue(text)) return whole(text);
+    try { new vm.Script(`(async () => {${text}\n})`, { filename: 'script' }); } catch (e) {
+        throw new Error(`the script does not compile: ${e.message} (line ${/^script:(\d+)/.exec(e.stack)?.[1] ?? '?'})`);
+    }
+    // The last cut where the part before is whole statements and the part behind is an expression: that one is the value
+    let end = text.replace(/[\s;]+$/, '');
+    for (let i = end.length - 1; i >= -1; i--) {
+        if (i >= 0 && !';}\n'.includes(end[i])) continue;
+        const head = end.slice(0, i + 1), tail = end.slice(i + 1);
+        if (!tail.trim()) continue;
+        if (compiles(`(async () => {${head} @@\n})`)) continue;                                    // the cut is inside a comment
+        if (!tail.replace(/\/\*[^]*?\*\/|\/\/[^\n]*/g, '').trim()) { end = head.replace(/[\s;]+$/, ''); i = end.length; continue; }
+        if (/^\s*(function|class|async\s+function)\b/.test(tail)) continue;
+        if (i >= 0 && end[i] !== ';' && /^\s*([-+*/%.,([`?:&|<>=^]|in\b|instanceof\b)/.test(tail)) continue;   // the statement goes on in the next line
+        if (compiles(`(async () => {${head}\n})`) && isValue(tail)) return body(`${head}\nreturn ${whole(tail)};`);
+    }
+    return body(text);
+}
 
 /** The debug port does not answer at all (no game, or still starting), as opposed to a call that failed. */
 export class PortError extends Error { }
@@ -112,9 +142,9 @@ export class Page {
     /** One bridge op, the reply parsed. {ok:false} is returned, not thrown. */
     async op(request, timeoutMs) { return JSON.parse(await this.opText(JSON.stringify(request), timeoutMs)); }
 
-    /** One page expression (a value or a promise), parsed when it is JSON. */
+    /** One page script (pageExpression: a value, a promise or statements), its value parsed when it is JSON. */
     async js(expression, timeoutMs) {
-        const v = await this.awaitExpression(expression, timeoutMs);
+        const v = await this.awaitExpression(pageExpression(expression), timeoutMs);
         try { return JSON.parse(v); } catch { return v; }
     }
 

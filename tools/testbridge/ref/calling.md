@@ -69,7 +69,7 @@ Two guards fail a sequence instead of letting it click on blindly:
 ## Helpers after a load (T327)
 
 Page helpers (`window.__...`) live in the UI page. A load that reloads the page drops them: the wave-5 slot found `__doze` undefined after a
-`LoadRo`. By design `load-save.ps1` injected only `helpers.js`; `build-helpers.js` (`__doze`, `__net`, `__put`, `__hubB`, `__track`) and
+`LoadRo`. By design `load-save.ps1` injected only `helpers.js`; `build-helpers.js` (`__doze`, `__net`, `__place`, `__hubB`, `__track`) and
 the other files are separate. Since T327 `load-save.ps1` injects `helpers.js` plus `-Extra` (default `build-helpers.js`, `power-helpers.js`,
 `planner-helpers.js`; `pm-helpers.js` only on request, it subscribes to Placemaker events) before the load and again after it. A slot that
 loads another way (`__dload` by hand, `sheet.mjs`, `loadcheck.ps1`) re-injects itself:

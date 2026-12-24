@@ -24,6 +24,23 @@ engine.call("skitest.cmd", JSON.stringify({ op: "seq", steps: [
 
 Then poll `seqStatus` until `done`.
 
+## Placing
+
+`__place` and `__net` (`build-helpers.js`) look straight down on the job, ask the game before every click and say why when it refuses.
+
+```powershell
+node tools\testbridge\br.mjs js "__place('TramDepot01', 1200, -340, {tries: 9, turn: true})" --with build-helpers.js
+node tools\testbridge\br.mjs js "__net('Medium Road', [[0,0],[120,0],[120,90]])" --with build-helpers.js
+```
+
+- `__place(prefab, x, z, {yaw, tries, step, turn})` returns `{ok, prefab, entity, x, z, yaw, tried}` or `{ok: false, refused}` with the tooltip's words
+  ("Overlapping items", "Road required"). `tries` spots in rings of `step` meters, `turn` = four rotations per spot, `yaw` = degrees. `ok` means
+  that a new object of the prefab stands in the city, not that a click was sent.
+- `__net(prefab, points, mode)`: a point is `[x, z]` or `[x, z, height above the ground]`. `built` counts the new pieces, `stoppedAt` is the point
+  the game refused. The pieces before it stay.
+- A job that takes more than a few seconds: `--timeout` (60 s by default). Points farther apart than one view: split them.
+- `br.mjs prefabs match=Depot` finds the exact names. What the game allows is `canApply` of `hover`. A tile picked in the hub has other helpers: `__placeYaw`, `__hubB`.
+
 ## Building a city from scratch (citybuilder, 2026-11-15)
 
 Helper files, loaded into the game UI with `node tools/testbridge/cdp-eval.mjs --page gameui --file <file>` after
@@ -33,7 +50,7 @@ Helper files, loaded into the game UI with `node tools/testbridge/cdp-eval.mjs -
   (`gameui`). The in-game Paradox Mods screen is a second page (`modsui`), and playsets are switched there by MouseEvent dispatch
   (Gameface has no `PointerEvent`). Adding a mod to the active playset freezes the game for up to ~2 minutes while it loads.
 - `pm-helpers.js` drives Placemaker (`__pmBuild(recipe, preset, outline)`): about 10 s per zoned grid, the fastest way to a town.
-- `build-helpers.js`: `__net` (draw a net), `__put` (place a building), `__doze` (bulldoze with the tooltip Yes), `__hubB` (hub
+- `build-helpers.js`: `__net` (draw a net), `__place` (place an object; both above, "Placing"), `__doze` (bulldoze with the tooltip Yes), `__hubB` (hub
   Buildings tab), `__track` (cat track), `__count`.
 - `power-helpers.js`: `__lvFeed(marker, pts, match)` powers a lift base station.
 - `planner-helpers.js`: `__plScan`, `__plBuild`, `__plUndo`, `__plProve` (the Resort Planner's Build / fee / Undo by data, see its section).

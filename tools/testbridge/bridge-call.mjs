@@ -14,7 +14,7 @@
 // Steam exit line of the game, see game-exit.mjs; it describes the LAST process, so it is only the cause when that process is the one you used).
 import fs from 'node:fs';
 import { lastExit, exitLine } from './game-exit.mjs';
-import { connect, PortError } from './cdp.mjs';
+import { connect, pageExpression, PortError } from './cdp.mjs';
 
 const args = process.argv.slice(2);
 const opt = (name, def) => { const i = args.indexOf('--' + name); return i >= 0 ? args[i + 1] : def; };
@@ -50,7 +50,7 @@ try {
     page.close();
     out(reply, 0);
   } else if (opt('js') != null) {
-    const v = await page.awaitExpression(b64(opt('js')), timeoutMs);
+    const v = await page.awaitExpression(pageExpression(b64(opt('js'))), timeoutMs);
     page.close();
     let value = v;
     try { value = JSON.parse(v); } catch { /* a plain string */ }

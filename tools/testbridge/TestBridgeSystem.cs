@@ -173,6 +173,7 @@ namespace SkiTestBridge
                 case "playset": return PlaysetCommand(args);
                 case "tourism": return TourismCommand(args);
                 case "market": return MarketCommand(args);   // who the guests are and what they can pay (TestBridgeSystem.Market.cs)
+                case "transit": return TransitCommand(args);   // public transport lines and depots, and a line's vehicles (TestBridgeSystem.Transit.cs)
                 case "signs": return SignsCommand(args);   // hand-placed trail signs: state (TestBridgeSystem.Signs.cs)
                 case "worldpick": return WorldPickCommand(args);   // world pick: state, aimCim, aimTrail (TestBridgeSystem.WorldPick.cs)
                 case "shed": return ShedCommand(args);   // snow sheds: status, edges, hosts under, traffic under (TestBridgeSystem.Shed.cs)
@@ -242,6 +243,7 @@ namespace SkiTestBridge
             {
                 result["tool"] = m_Tools.activeTool.toolID;
                 result["prefab"] = m_Tools.activePrefab?.name;
+                result["canApply"] = ToolCanApply();
             }
             if (m_City.City != Entity.Null && m_ToolRaycast.GetRaycastResult(out RaycastResult hit))
             {
@@ -254,6 +256,22 @@ namespace SkiTestBridge
                 };
             }
             return result;
+        }
+
+        /// <summary>Whether the game would take a click of the active tool now: no error on its preview (ToolBaseSystem.GetAllowApply).
+        /// Free of the language, unlike the tooltip. True without a preview too, so read `hit` with it.</summary>
+        private bool ToolCanApply()
+        {
+            EntityQuery errors = EntityManager.CreateEntityQuery(ComponentType.ReadOnly<Game.Tools.Error>());
+            try
+            {
+                return (m_Tools.ignoreErrors || errors.IsEmptyIgnoreFilter)
+                    && !World.GetOrCreateSystemManaged<OriginalDeletedSystem>().GetOriginalDeletedResult(0);
+            }
+            finally
+            {
+                errors.Dispose();
+            }
         }
 
         private JObject ProjectCommand(JObject args)

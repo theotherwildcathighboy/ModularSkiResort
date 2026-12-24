@@ -8,7 +8,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { FakeGame } from './fake-game.mjs';
+import vm from 'node:vm';
+import { BuildWorld, FakeGame } from './fake-game.mjs';
+import { pageExpression } from './cdp.mjs';
 import { parseArgs as brArgs, toRequest } from './br.mjs';
 import { gameDate, dateOfHours, hubEnums, pick } from './run-lib.mjs';
 import { compare, expectedHours, load, monthBefore, readLog, readMarket, shareVerdict, total } from './trip-compare.mjs';
@@ -90,6 +92,18 @@ test('br arguments: key=value, raw JSON, + and --pick per call', () => {
     const p = brArgs(['a', '--pick', 'x.y,z', '+', 'b', 'k=1', '--max', '5']);
     assert.deepEqual([p.calls.length, p.calls[0].pick, p.calls[1].pick, p.opts.max], [2, ['x.y', 'z'], null, '5']);
 });
+test('br arguments: a line name with a space, a point with a radius', () => {
+    assert.deepEqual(toRequest(['transit', 'action=set', 'line=Tram 1', 'vehicles=17', 'near=10,-20.5,300']), { op: 'transit', action: 'set', line: 'Tram 1', vehicles: 17, near: '10,-20.5,300' });
+});
+test('br js: a semicolon, a comment, statements, await and return; a typing error names its line', async () => {
+    const value = async (s) => JSON.stringify(await vm.runInNewContext(`Promise.resolve().then(() => (${pageExpression(s)}))`));
+    for (const [script, want] of [['1+1', 2], ['1+1;', 2], ['1+1; // x; y', 2], ['3 // end', 3], ['/* a; b */ 4;', 4], ['(()=>{return 4})();', 4], ['{a:1}', { a: 1 }], ['const a=2;\na*3;\n\n', 6], ['var a = 1\n + 4;\na', 5],
+        ['let s="a;b"; s;', 'a;b'], ['if (true) { 1 }\n9', 9], ['let q=5;\nq;\n/* done; */ // ok;', 5], ['const r=f(); function f(){return 3}\nr', 3], ['const r=f(); function f(){return 3}', undefined],
+        ['await Promise.resolve(8);', 8], ['const x=await Promise.resolve(8); x+1', 9], ['if(1) return 5; 6', 5], ['for (let i=0;i<3;i++) {}', undefined], ['// h\nconst f=(a)=>a+1;\nf(1);\n// tail', 2]]) {
+        assert.equal(await value(script), JSON.stringify(want), script);
+    }
+    assert.throws(() => pageExpression('let a=1;\nlet b=;'), /does not compile: .*line 2/); assert.throws(() => pageExpression('a)+(b'), /does not compile/); assert.throws(() => pageExpression(' \n'), /empty/);
+});
 test('--pick paths and CSV cells', () => {
     assert.deepEqual(pick({ a: [{ n: 1 }, { n: 2 }] }, ['a.*.n']), [1, 2]); assert.deepEqual(pick({ a: { b: 3 } }, ['a.b', 'c']), { 'a.b': 3, c: null });
     assert.equal(csvRow({ a: 'x, "y"', b: 0, c: '' }), '"x, ""y""",0,');
@@ -158,6 +172,49 @@ test('br: several calls on one connection, --pick, helpers put in once, a failed
     assert.equal(bad.code, 1); assert.match(bad.out, /unknown op/); assert.equal(g.ops.at(-1).op, 'nope');
     assert.equal((await run('br.mjs', ['now', '--retry', '0'], { ...e, GAMEFACE_PORT: '1' })).code, 2);
 }));
+test('br js @file: several statements and a semicolon at the end', () => withGame({ startHours: at('2028-01-11 10:00') }, async (g) => {
+    const e = { GAMEFACE_HOST: '127.0.0.1', GAMEFACE_PORT: String(g.port), SRM_STEAM_GAMEPROCESS_LOG: path.join(tmp, 'none.log') }, f = path.join(tmp, 'probe.js');
+    fs.writeFileSync(f, 'const s = JSON.parse(await __cmd({ op: "status" }));\n({ date: s.time.dateTime });\n');
+    const a = await run('br.mjs', ['js', '@' + f], e); assert.equal(a.code, 0, a.out); assert.deepEqual(JSON.parse(a.out), { date: '2028-01-11 10:00' });
+    fs.writeFileSync(f, 'let x = 1;\nx +;\n');
+    const b = await run('br.mjs', ['js', '@' + f], e); assert.equal(b.code, 1); assert.match(b.out, /does not compile: .*line 2/);
+}));
+
+/** Runs one build helper in the page against a BuildWorld. */
+const build = (world, call) => withGame({ startHours: at('2028-01-11 10:00'), opMs: 0 }, async (g) => {
+    g.world = world;
+    for (const f of ['helpers.js', 'build-helpers.js']) vm.runInContext(fs.readFileSync(path.join(here, f), 'utf8'), g.ctx);
+    return JSON.parse(JSON.stringify(await vm.runInContext(call, g.ctx)));
+});
+test('__place: clicks only when the game allows it, and reports what stands there', async () => {
+    let w = new BuildWorld(); let r = await build(w, "__place('Depot', 500, -300, { yaw: 90 })");
+    assert.deepEqual([r.ok, r.entity, r.x, r.z, r.yaw, w.clicks.length, w.tool], [true, '100:1', 500, -300, 90, 1, null], JSON.stringify(r));
+    w = new BuildWorld(() => 'Overlapping items'); r = await build(w, "__place('Depot', 0, 0, { tries: 3 })");
+    assert.deepEqual([r.ok, r.tried, w.clicks.length, w.tool], [false, 3, 0, null]); assert.match(r.refused, /Overlapping items/);
+    w = new BuildWorld((x) => (x > 9 ? null : 'Road required')); r = await build(w, "__place('Depot', 0, 0, { tries: 9, step: 10 })");
+    assert.deepEqual([r.ok, r.x, r.z, r.tried, w.clicks.length], [true, 10, 0, 4, 1], JSON.stringify(r));
+    w = new BuildWorld((x, z, yaw) => (Math.round(yaw) === 180 ? null : 'Overlapping items')); r = await build(w, "__place('Depot', 0, 0, { turn: true })");
+    assert.deepEqual([r.ok, r.yaw, r.tried], [true, 180, 3], JSON.stringify(r));
+});
+test('__place: an old bridge, a click that builds nothing, a wrong name, a held pointer, a panel in the way', async () => {
+    let w = new BuildWorld((x) => (x ? null : 'Road required')); w.noCanApply = true;
+    assert.deepEqual([(await build(w, "__place('Depot', 0, 0)")).ok, (await build(w, "__place('Depot', 5, 0)")).ok], [false, true]);
+    w = new BuildWorld(); w.blind = true; assert.match((await build(w, "__place('Depot', 0, 0)")).refused, /no new Depot/);
+    assert.match((await build(new BuildWorld(), "__place('Nope', 0, 0)")).refused, /no prefab 'Nope'/);
+    w = new BuildWorld(); w.held = true; assert.match((await build(w, "__place('Depot', 0, 0)")).refused, /pointer hold is on/); assert.equal(w.clicks.length, 0);
+    w = new BuildWorld(); w.panel = 1000; const r = await build(w, "__place('Depot', 0, 0, { tries: 9 })");
+    assert.match(r.refused, /UI is under the cursor/); assert.equal(r.tried, 1);
+});
+test('__net: every point in the middle of the view, heights, and the point the game refused', async () => {
+    let w = new BuildWorld(); let r = await build(w, "__net('Road', [[0, 0], [900, 0], [900, 700]])");
+    assert.deepEqual([r.ok, r.built, w.clicks.length], [true, 2, 3], JSON.stringify(r));
+    for (const p of [[0, 0], [900, 0], [900, 700]]) { const [x, y] = w.client(...p); assert.ok(x >= 960 && x <= 2880 && y >= 259 && y <= 1556, `${p} at ${x},${y}`); }
+    w = new BuildWorld(); r = await build(w, "__net('Road', [[0, 0, 0], [50, 0, 10], [90, 0, 60]])");
+    assert.deepEqual([r.ok, r.heights], [true, [0, 10, 20]]); assert.deepEqual(w.clicks.map((c) => c[2]), [0, 10, 20]);
+    w = new BuildWorld((x) => (x > 80 ? 'Too steep' : null)); r = await build(w, "__net('Road', [[0, 0], [50, 0], [90, 0]])");
+    assert.deepEqual([r.ok, r.stoppedAt, r.built, w.clicks.length], [false, 2, 1, 2]); assert.match(r.refused, /Too steep/);
+    assert.match((await build(new BuildWorld(), "__net('Road', [[0, 0], [9000, 0]])")).refused, /does not fit/);
+});
 test('popups: OK, Close and Continue are pressed, Exit is not', () => withGame({ startHours: at('2028-01-11 10:00') }, async (g) => {
     const e = { GAMEFACE_HOST: '127.0.0.1', GAMEFACE_PORT: String(g.port) };
     for (const [b, n] of [['OK', 1], ['Close', 1], ['CONTINUE', 1], ['Exit', 0]]) { g.popup = b; assert.match((await run('br.mjs', ['popups'], e)).out, new RegExp(`popups cleared: ${n}`), b); }

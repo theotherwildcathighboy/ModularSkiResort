@@ -15,7 +15,8 @@ A call is one of:
   <op> [key=value ...]         a bridge op: sim speed=8, perf action=read, look x=10 z=20 zoom=900. A value is JSON when it parses as
                                JSON (numbers, true, [1,2]), else text
   '{"op":"..."}'               the same as raw JSON (PowerShell 5.1 strips the quotes: use key=value or @file there)
-  js <expression | @file | ->  a page expression, promises awaited; helpers.js is put into the page first when it is missing or older
+  js <script | @file | ->      an expression or several statements in the page, promises awaited; prints the value of the last statement.
+                               helpers.js is put into the page first when it is missing or older
   read <group.name>            the value of one UI binding, for example skiResort.resortLive
   wait <seconds>               a pause between calls
   popups                       closes the OK / Close / Continue popups that hold the simulation, and says what they were

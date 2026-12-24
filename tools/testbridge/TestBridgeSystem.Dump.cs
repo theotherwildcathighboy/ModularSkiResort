@@ -29,8 +29,8 @@ namespace SkiTestBridge
 
         private readonly Dictionary<string, Type> m_TypeCache = new Dictionary<string, Type>();
 
-        /// <summary>{all: [names], none: [names], show: [names], limit, bufferLimit (elements per buffer, default 50)}. The query leaves out
-        /// deleted entities unless the call gives "none".</summary>
+        /// <summary>{all: [names], none: [names], show: [names], prefab (only this one), limit, bufferLimit (elements per buffer, default 50)}.
+        /// The query leaves out deleted entities unless the call gives "none".</summary>
         private JObject DumpQuery(JObject args)
         {
             ComponentType[] all = Names(args["all"]).Select(n => ComponentType.ReadOnly(FindType(n))).ToArray();
@@ -40,13 +40,15 @@ namespace SkiTestBridge
                 ? Names(args["none"]).Select(n => ComponentType.ReadOnly(FindType(n))).ToArray()
                 : new[] { ComponentType.ReadOnly<Deleted>() };
             Type[] show = Names(args["show"]).Select(FindType).ToArray();
+            Entity prefab = args["prefab"] != null ? FindPrefabEntity((string)args["prefab"]) : Entity.Null;
             int limit = (int?)args["limit"] ?? kDefaultLimit;
             int bufferLimit = (int?)args["bufferLimit"] ?? kDefaultLimit;
 
             EntityQuery query = EntityManager.CreateEntityQuery(new EntityQueryDesc { All = all, None = none });
             try
             {
-                using NativeArray<Entity> entities = query.ToEntityArray(Allocator.Temp);
+                using NativeArray<Entity> found = query.ToEntityArray(Allocator.Temp);
+                Entity[] entities = prefab == Entity.Null ? found.ToArray() : found.Where(e => IsOfPrefab(e, prefab)).ToArray();
                 var rows = new JArray();
                 foreach (Entity entity in entities.Take(limit))
                 {
@@ -61,6 +63,11 @@ namespace SkiTestBridge
             {
                 query.Dispose();
             }
+        }
+
+        private bool IsOfPrefab(Entity entity, Entity prefab)
+        {
+            return EntityManager.HasComponent<Game.Prefabs.PrefabRef>(entity) && EntityManager.GetComponentData<Game.Prefabs.PrefabRef>(entity).m_Prefab == prefab;
         }
 
         /// <summary>{id: "index:version", only: [names]}: the entity's component names, with values for those in "only" (all when absent).</summary>
