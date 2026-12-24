@@ -26,6 +26,24 @@ node tools\testbridge\soak-save.mjs --save "<save name>" --through April
 
 The scripts are tested against a stand-in for the game: `node tools/testbridge/test-bridge-scripts.mjs` (CI and gates).
 
+## Follow values over time
+
+`br.mjs watch` looks at values every N minutes on the game clock, writes a CSV row per look and ends with first, last, least, most and mean of each.
+Start it in a window of its own (or in the background) while the city runs; other `br` calls work beside it.
+
+```powershell
+node tools\testbridge\br.mjs watch every=30 for=2d "line=Subway 1" depot=Subway "until=Subway1.waiting > 800"
+node tools\testbridge\br.mjs watch every=10 for=6h out=yard.csv building=12345:6 citizen=98765:4 "until=12345:6.problems = "
+node tools\testbridge\br.mjs watch "near: transit near='1200,-340,500' > lines.*.waiting" "fps: perf action=read > fps"
+```
+
+- `line=`: `riders`, `waiting`, `active`, `target`. `depot=<type>`: `out`, `free`, `inMaintenance`, `short`. `citizen=`: `purpose`, `stage`, `now`, `target`.
+  `building=`: `problems`, `efficiency`. The column is the name without spaces, a dot and the value: `Subway1.waiting`.
+- Any other op: `"name: op key='a b' > path"`. A path with `*` adds up numbers and joins words.
+- `every` and `for` in minutes, or `6h`, `2d` (defaults 30 and 24 h). `until` may stand several times: one is enough. `>` `>=` `<` `<=` `=` `!=`, `~` = contains.
+- It sets no speed. When the clock stands still for a minute it closes the popups, and it gives up after one more minute (`popups=false`: without the second one).
+- Exit 0: the condition held, or the time ended without one. 3: the time ended and no condition held. The file holds every row up to a crash.
+
 ## Perf budget gate
 
 `tools/perf-budget.ps1` measures what the mod costs per simulation step on "SRM Huge City Test Case" at affinity 0x55 (4 cores), and says
@@ -99,7 +117,7 @@ docs/RELEASE-CHECKLIST.md section 8, step 5.4. The noise figures and the replay 
 
 ## Custody riders (seat and fixture)
 
-`TestBridgeSystem.Seat.cs` (ported from the skier ride spike). Riders are outdoor walkers first, then residents made for citizens who are
+`Ski/TestBridgeSystem.Seat.cs` (ported from the skier ride spike). Riders are outdoor walkers first, then residents made for citizens who are
 inside a building (`walkers:false` forces those). Vehicles are the riding lift carriers (`chairs`), or invisible tagged objects of a grip
 prefab (`anchors`: a line per object; `skis`: one rider each), placed at `at` or at the lowest carrier of each lift. `read` reports the
 riders in the world by vehicle prefab, and `vanished` (the game removed the citizen) and `gaps` (a held rider without a tagged vehicle)

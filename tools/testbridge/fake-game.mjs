@@ -8,8 +8,9 @@ import vm from 'node:vm';
 
 const FRAMES_PER_HOUR = 262144 / 24;
 
-// The ops of the real bridge, from its dispatch: a script that calls an op the bridge lacks fails here too.
-const REAL_OPS = new Set([...fs.readFileSync(new URL('./TestBridgeSystem.cs', import.meta.url), 'utf8').matchAll(/^\s*case "(\w+)":/gm)].map((x) => x[1]));
+// The ops of the real bridge, from its two dispatches (general, and the ski mod's): a script that calls an op the bridge lacks fails here too.
+export const opsOf = (file) => [...fs.readFileSync(new URL(file, import.meta.url), 'utf8').matchAll(/^\s*case "(\w+)": .*(?:return|SetCamera)/gm)].map((x) => x[1]);
+const REAL_OPS = new Set(['./TestBridgeSystem.cs', './Ski/TestBridgeSystem.Ski.cs'].flatMap(opsOf));
 
 /** Ground to build on, for __place and __net: a camera that looks down, a tool with a preview, and the test's own rule for what is allowed.
  *  refuse(x, z, yaw) returns the game's words or null. The cursor's scale: `zoom` meters are half the screen height. */

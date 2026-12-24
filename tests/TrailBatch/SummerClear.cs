@@ -74,7 +74,7 @@ namespace TrailBatch
             string root = FindRepoRoot();
             string sys = File.ReadAllText(Path.Combine(root, "mod", "SkiResortMod", "Systems", "TrailSnowSystem.cs"));
             string dev = File.ReadAllText(Path.Combine(root, "mod", "SkiResortMod", "Systems", "TrailSnowSystem.Dev.cs"));
-            string summer = File.ReadAllText(Path.Combine(root, "tools", "testbridge", "TestBridgeSystem.Summer.cs"));
+            string summer = File.ReadAllText(Path.Combine(root, "tools", "testbridge", "Ski", "TestBridgeSystem.Summer.cs"));
             Check(sys.Contains("TrailSnowRules.ReadAfterClear(snapFrame, m_ClearedAtFrame) ? NaturalOf(m) : null") && sys.Contains("m_ClearedAtFrame = 0;"),
                   "TB-R155d", "the pass ignores snapshots from before the clear; a load resets the clear frame");
             Check(dev.Contains("internal int DevClearSnow(out int deepestCm, out int failures, out string detail)") && dev.Contains("TrailSnowRules.ClearSnow(kv.Value, m_ClearedAtFrame)") &&

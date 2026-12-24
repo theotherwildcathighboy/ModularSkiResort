@@ -352,7 +352,7 @@ namespace LiftBatch
             s_Check(SkiCustodyRules.PickReleaseSpot(top, far, out _) == SkiCustodyRules.ReleaseSpot.Composed, W, "3-arg form has no base tier");
         }
 
-        /// <summary>CR-9: the vanish gate's statistics (tools/testbridge/VanishGate.cs): Wilson bounds, the one-sided 95 % bound of the
+        /// <summary>CR-9: the vanish gate's statistics (tools/testbridge/Ski/VanishGate.cs): Wilson bounds, the one-sided 95 % bound of the
         /// share difference against the 5-point margin.</summary>
         private static void Cr9VanishGate()
         {

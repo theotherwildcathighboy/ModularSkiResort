@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { connect, PortError, sleep } from './cdp.mjs';
 import { lastExit, exitLine } from './game-exit.mjs';
 import { focusGame } from './focus-game.mjs';
+import { parseWatch, watch } from './watch.mjs';
 import { gamePid, pidAlive, gameDate, pick } from './run-lib.mjs';
 
 const USAGE = `  node tools/testbridge/br.mjs <call> [+ <call>] ...            " + " (its own argument) separates the calls; the first failure stops
@@ -25,13 +26,16 @@ A call is one of:
   line action=create type=Bus stops=[[x,z],[x,z]] [vehicles=N] [reach=40]
                                a transit line, with new stops where none stand; ids and prefab names work as stops too (stops=x,z;12:3).
                                Real clicks, so the game must be in front. line action=delete line="Bus 3" [stops=true] is a normal op
+  watch [every=30] [for=24h] [out=<csv>] ["until=<column> > 5"] <what> ...
+                               follows values by the game clock into a CSV. What: line=Bus 3, depot=Subway, citizen=12:3, building=12:3, or any
+                               op as "name: op key='a b' > path". ref/measuring.md "Follow values over time"
   focus                        focus-game.ps1
   quit                         Exit to Desktop through the menu, waits for the process to end, prints how it ended
 
 Options anywhere: --pick a.b,c.0.d  keep only these paths of each reply (also after a + for one call)   --out <file>  write the full replies
   there and print one line   --max <n>  cut a printed reply at n characters (default 4000, 0 = no cut)   --timeout <s>  per call (default 60)
   --with <file,...>  more helper files (planner-helpers.js)   --retry <n>  connection tries, 5 s apart (default 3)   --host, --port
-Exit: 0 all calls ok, 1 a call failed, 2 the debug port does not answer (then the game's last exit line follows). br never starts the game.`;
+Exit: 0 all calls ok, 1 a call failed, 3 a watch ended without its condition, 2 the debug port does not answer (then the game's last exit line follows). br never starts the game.`;
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const OPTS = new Set(['pick', 'out', 'max', 'timeout', 'with', 'retry', 'host', 'port']);
@@ -150,6 +154,26 @@ async function main() {
                 for (let i = 0; i < 20 && !e; i++) { e = lastExit({ pid }); if (!e) await sleep(1000); }
                 console.log(exitLine(e));
                 return e && e.kind !== 'quit' ? 1 : 0;
+            }
+            if (head === 'watch') {
+                // A load or a stall can drop the socket: each question connects again instead of ending a run of hours
+                const again = async (f) => {
+                    for (let n = 0; ; n++) {
+                        try { return await f(); } catch (e) {
+                            if (n >= 5 || (!(e instanceof PortError) && !/timed out|no result within/.test(e.message))) throw e;
+                            console.error(`br: ${e.message}; asking again`);
+                            page.close();
+                            page = await connect(link);
+                        }
+                    }
+                };
+                const code = await watch(parseWatch(rest, toRequest), {
+                    ask: (req) => again(() => page.op(req, timeoutMs)),
+                    clearPopups: () => again(async () => { await helpers(); return page.js('__dclearPopups()', 120000); }),
+                    ...(process.env.SRM_WATCH_POLL_MS ? { pollMs: Number(process.env.SRM_WATCH_POLL_MS), stuckMs: 40 * Number(process.env.SRM_WATCH_POLL_MS) } : {}),
+                });
+                if (code) return code;
+                continue;
             }
             const request = toRequest(c.words);
             if (request.op === 'line' && request.action === 'create') {

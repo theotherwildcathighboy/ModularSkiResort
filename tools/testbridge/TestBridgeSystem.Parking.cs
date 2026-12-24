@@ -1,8 +1,8 @@
 // Op "parking": the car places around a point, by lot and by roadside: spaces, taken, free, fee, and whose cars stand there. A place counts when
 // the middle of its lane is within the radius. The spaces of a lane are the game's own count (NetUtils.GetParkingSlotCount, decompile 1.7.0f1),
 // a garage's its capacity; a roadside without marked slots has meters instead. Private, closed and service places are kept apart by the same
-// rules as the ski mod's census (SkiParkingRules.cs). Whose car it is: MarketCarGroup in TestBridgeSystem.Market.Cars.cs, shared with op
-// "market". Read only, one pass over the lanes and one over the parked cars per call. Arguments and reply: ref/ops.md.
+// rules in every call. Whose car it is: CarOwnerKind in TestBridgeSystem.Common.cs. Read only, one pass over the lanes and one over the parked
+// cars per call. Arguments and reply: ref/ops.md.
 
 using System;
 using System.Collections.Generic;
@@ -54,17 +54,17 @@ namespace SkiTestBridge
             foreach ((Entity car, ParkingPlace place) in ParkingCars(laneTo))
             {
                 place.Taken++;
-                string group = MarketCarGroup(car, out Entity home);
+                string group = CarOwnerKind(car, out Entity home);
                 if (group == null)
                 {
-                    double m = math.distance(MarketXz(home), near.xy);
+                    double m = math.distance(PositionXz(home), near.xy);
                     group = m <= nearby ? "live nearby" : "residents from farther away";
                     if (place.Access == "public")
                         homes.Add(m / 1000.0);
                 }
                 Tally(place.Owners, group);
                 if (place.Access == "public")
-                    Tally(drivers, MarketCarDriver(car));
+                    Tally(drivers, CarDriverDoing(car));
             }
 
             List<ParkingPlace> open = places.Values.Where(p => p.Access == "public").ToList();
@@ -80,7 +80,7 @@ namespace SkiTestBridge
                 ["text"] = $"public parking within {near.z:0} m of {near.x:0},{near.y:0}: {allWords}. Lots: {lotWords}. Roadside: {roadWords}" +
                     (whose == "" ? "" : $". Whose cars: {whose}") + $". Private besides: {kept["private"]["spaces"]} spaces, {kept["private"]["taken"]} taken",
                 ["time"] = TimeState()["dateTime"], ["all"] = all, ["lots"] = lots, ["roadside"] = roadside, ["notPublic"] = kept,
-                ["driver"] = Ranked(drivers), ["nearbyM"] = nearby, ["residentsHomeKm"] = MarketSpread(homes),
+                ["driver"] = Ranked(drivers), ["nearbyM"] = nearby, ["residentsHomeKm"] = Spread(homes),
                 ["places"] = new JArray(open.OrderByDescending(p => p.Spaces + p.Taken).ThenBy(p => p.Away).Take(20).Select(ParkingRow)),
                 ["placesLeftOut"] = Math.Max(0, open.Count - 20),
             };
@@ -182,13 +182,13 @@ namespace SkiTestBridge
         /// <summary>The place a lane belongs to: what stands on the map at the top of its owners (building, lot), else the street of its road.</summary>
         private ParkingPlace ParkingPlaceOf(Dictionary<(Entity, string), ParkingPlace> places, Entity lane, string access, double away, int fee)
         {
-            Entity top = MarketTop(lane);
+            Entity top = TopOwner(lane);
             bool lot = EntityManager.HasComponent<Game.Objects.Transform>(top);
             if (!lot && EntityManager.TryGetComponent(top, out Aggregated street) && EntityManager.Exists(street.m_Aggregate))
                 top = street.m_Aggregate;
             if (!places.TryGetValue((top, access), out ParkingPlace place))
             {
-                string name = lot || !EntityManager.HasComponent<Aggregate>(top) ? MarketName(top) : World.GetOrCreateSystemManaged<NameSystem>().GetRenderedLabelName(top);
+                string name = lot || !EntityManager.HasComponent<Aggregate>(top) ? NameAndId(top) : World.GetOrCreateSystemManaged<NameSystem>().GetRenderedLabelName(top);
                 places[(top, access)] = place = new ParkingPlace { Name = name, Access = access, Lot = lot };
             }
             place.Away = Math.Min(place.Away, away);

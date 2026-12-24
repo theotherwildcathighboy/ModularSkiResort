@@ -1,7 +1,7 @@
 <#
 .SYNOPSIS
   Old-save load check: loads a release's baseline save through the test bridge and checks it as far as a machine can
-  (docs/research/field/old-save-checklist.md; the bridge op `loadcheck`, tools/testbridge/TestBridgeSystem.LoadCheck.cs).
+  (docs/research/field/old-save-checklist.md; the bridge op `loadcheck`, tools/testbridge/Ski/TestBridgeSystem.LoadCheck.cs).
 
 .DESCRIPTION
   Needs a running game with the test bridge READY (--developerMode --uiDeveloperMode, live reload off). It never builds, deploys or

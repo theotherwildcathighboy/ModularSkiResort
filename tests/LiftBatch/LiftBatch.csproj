@@ -57,7 +57,7 @@
     <!-- The custody core's pure rules (1.1 L1): the state x event matrix, the removal policy, the power debounce (CR-1..CR-6). -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiCustodyRules.cs" Link="SkiCustodyRules.cs" />
     <Compile Include="CustodyRulesTests.cs" />
-    <Compile Include="..\..\tools\testbridge\VanishGate.cs" Link="VanishGate.cs" />
+    <Compile Include="..\..\tools\testbridge\Ski\VanishGate.cs" Link="VanishGate.cs" />
     <!-- The hub lift riders (1.1 L3): the wait grade, the list order, the follow pick (LR-1..LR-4). -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\LiftRiderRules.cs" Link="LiftRiderRules.cs" />
     <Compile Include="LiftRiderTests.cs" />

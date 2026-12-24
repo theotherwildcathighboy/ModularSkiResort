@@ -1,5 +1,5 @@
 // Measuring performance: this file measures frame times from one Stopwatch in OnUpdate, and memory. It also has a switch for the
-// ski mod's systems, for an A/B in one session on one camera (ref/ops.md, row perf).
+// systems of one mod (`namespace`), for an A/B in one session on one camera (ref/ops.md, row perf).
 // Nothing here allocates per frame. Never `dump` during a window.
 
 using System;
@@ -17,7 +17,6 @@ namespace SkiTestBridge
     public partial class TestBridgeSystem
     {
         private const int PerfCapacity = 216000; // an hour at 60 fps
-        private const string ModNamespace = "SkiResortMod";
 
         private readonly float[] m_PerfMs = new float[PerfCapacity];
         private readonly float[] m_PerfAt = new float[PerfCapacity];   // when each frame ended, s after the start (the worst frames' times)
@@ -98,13 +97,14 @@ namespace SkiTestBridge
 
         private JObject SystemCostStart(JObject args)
         {
+            string prefix = PerfNamespace(args);
             Dictionary<ComponentSystemBase, List<string>> registered = RegisteredPhases();
             List<ComponentSystemBase> systems = new List<ComponentSystemBase>();
             JArray skipped = new JArray();
             foreach (ComponentSystemBase system in World.Systems)
             {
                 string ns = system.GetType().Namespace;
-                if (ns == null || !ns.StartsWith(ModNamespace, StringComparison.Ordinal) || !system.Enabled)
+                if (ns == null || !ns.StartsWith(prefix, StringComparison.Ordinal) || !system.Enabled)
                     continue;
                 registered.TryGetValue(system, out List<string> phases);
                 string skip = SystemCostRules.SkipReason(phases);
@@ -180,8 +180,6 @@ namespace SkiTestBridge
                     return PerfRead(true);
                 case "memory":
                     return PerfMemory();
-                case "mod":
-                    return PerfMod();
                 case "modSystems":
                     return ModSystems(args);
                 case "systemCost":
@@ -189,7 +187,9 @@ namespace SkiTestBridge
                 case "systemCostRead":
                     return SystemCostRead();
                 default:
-                    throw new ArgumentException($"unknown perf action '{action}'");
+                    JObject result = null;
+                    PerfExtra(action, args, ref result);
+                    return result ?? throw new ArgumentException($"unknown perf action '{action}'");
             }
         }
 
@@ -256,24 +256,13 @@ namespace SkiTestBridge
         private static double Percentile(float[] sorted, double p)
             => sorted.Length == 0 ? 0 : Math.Round(sorted[Math.Min(sorted.Length - 1, (int)(sorted.Length * p))], 3);
 
-        /// <summary>The ski mod's own meter now (SkiPerfMeter.Window, the source of its "Perf [self-report]" log line): sums since the mod last
-        /// reset the window, every 300 s. A caller takes the difference of two reads; fewer frames than before means a new window. By name, so
-        /// a mod without the meter gives an error reply and nothing else.</summary>
-        private JObject PerfMod()
+        /// <summary>`namespace` of the call: the start of the names of the mod's systems, "MyMod" for MyMod.Systems.X.</summary>
+        private string PerfNamespace(JObject args)
         {
-            object w = WorldPickModType("SkiPerfMeter").GetField("Window", BindingFlags.Public | BindingFlags.Static)?.GetValue(null)
-                ?? throw new InvalidOperationException("perf mod: this build of the mod has no SkiPerfMeter.Window");
-            double Read(string name) => Convert.ToDouble((w.GetType().GetProperty(name)
-                ?? throw new InvalidOperationException($"perf mod: SkiPerfWindow has no {name}")).GetValue(w));
-            return new JObject
-            {
-                ["frames"] = (int)Read("Frames"),
-                ["modSumMs"] = Math.Round(Read("ModSumMs"), 3),
-                ["modMaxMs"] = Math.Round(Read("ModMaxMs"), 3),
-                ["frameSumMs"] = Math.Round(Read("FrameSumMs"), 1),
-                ["worstFrameMs"] = Math.Round(Read("WorstFrameMs"), 1),
-                ["hitches"] = (int)Read("Hitches"),
-            };
+            string prefix = (string)args["namespace"];
+            if (string.IsNullOrEmpty(prefix))
+                PerfNamespaceExtra(ref prefix);
+            return string.IsNullOrEmpty(prefix) ? throw new ArgumentException("perf: give namespace, the start of the namespace of the mod's systems") : prefix;
         }
 
         private JObject PerfMemory()
@@ -302,10 +291,11 @@ namespace SkiTestBridge
             return new JObject();
         }
 
-        /// <summary>Switches every system of the ski mod on or off. For the A half of an A/B only: while off the mod's state goes stale, and the
+        /// <summary>Switches every system of one mod on or off. For the A half of an A/B only: while off the mod's state goes stale, and the
         /// test save is thrown away afterward.</summary>
         private JObject ModSystems(JObject args)
         {
+            string prefix = PerfNamespace(args);
             bool? enabled = (bool?)args["enabled"];
             string match = (string)args["match"];
             System.Text.RegularExpressions.Regex filter = match != null ? new System.Text.RegularExpressions.Regex(match) : null;
@@ -314,7 +304,7 @@ namespace SkiTestBridge
             foreach (ComponentSystemBase system in World.Systems)
             {
                 string ns = system.GetType().Namespace;
-                if (ns == null || !ns.StartsWith(ModNamespace, StringComparison.Ordinal))
+                if (ns == null || !ns.StartsWith(prefix, StringComparison.Ordinal))
                     continue;
                 count++;
                 string name = system.GetType().Name;

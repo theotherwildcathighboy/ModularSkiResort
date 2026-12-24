@@ -155,10 +155,10 @@ namespace SkiTestBridge
         private TripEnd TripAtEntity(TripAsk trip, Entity e, float reach)
         {
             if (!PlaceOf(e, out float3 at))
-                throw new ArgumentException($"trip: {MarketName(e)} has no place on the map");
+                throw new ArgumentException($"trip: {NameAndId(e)} has no place on the map");
             if (!EntityManager.HasComponent<Building>(e))
-                return TripMark(trip, at, reach, MarketName(e));
-            return new TripEnd { Entity = e, At = at, Row = PlaceRow(e), Name = MarketName(e) };
+                return TripMark(trip, at, reach, NameAndId(e));
+            return new TripEnd { Entity = e, At = at, Row = PlaceRow(e), Name = NameAndId(e) };
         }
 
         /// <summary>Where a citizen is: the building, else the spot on the street.</summary>

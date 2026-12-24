@@ -9,7 +9,7 @@ using Game.Modding;
 
 namespace SkiTestBridge
 {
-    public sealed class Mod : IMod
+    public sealed partial class Mod : IMod
     {
         internal static readonly ILog Log = LogManager.GetLogger(nameof(SkiTestBridge)).SetShowsErrorsInUI(false);
 
@@ -26,10 +26,7 @@ namespace SkiTestBridge
             updateSystem.UpdateAt<TestBridgeSystem>(SystemUpdatePhase.UIUpdate);
             // Before InitializeSystem (Modification2): an Updated tag added in UIUpdate is cleaned up that same frame, unseen.
             updateSystem.UpdateAt<TestBridgeOffGridSystem>(SystemUpdatePhase.Modification1);
-            // L1 hook proof (TestBridgeSystem.Hook.cs): idle until the hook op arms it. The hook sits in vanilla's ride release slot; the
-            // test events where a bulldoze's Deleted stands (the SkiDeleteAllSystem slot).
-            updateSystem.UpdateBefore<TestBridgeCustodyHookSystem, Game.Simulation.AmusementRideDeletedBuildingCleanupSystem>(SystemUpdatePhase.Modification4B);
-            updateSystem.UpdateBefore<TestBridgeCustodyEventSystem, Game.Objects.SubElementDeleteSystem>(SystemUpdatePhase.PostTool);
+            RegisterExtra(updateSystem);
             Log.Info("Active: commands on engine.call(\"skitest.cmd\", json).");
         }
 

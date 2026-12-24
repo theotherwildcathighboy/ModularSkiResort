@@ -74,7 +74,7 @@ namespace SkiTestBridge
             };
         }
 
-        /// <summary>[[x,z], "12:3", "SkiLodgeGrand"], or the same as text with ";" between the stops.</summary>
+        /// <summary>[[x,z], "12:3", "TrainStation01"], or the same as text with ";" between the stops.</summary>
         private static List<string> LineStops(JToken stops)
         {
             string Text(JToken stop) => stop is JArray pair ? string.Join(",", pair.Select(v => Convert.ToString(((JValue)v).Value, CultureInfo.InvariantCulture))) : (string)stop;
@@ -95,7 +95,7 @@ namespace SkiTestBridge
             {
                 Entity e = PlaceNamed(text);
                 if (!PlaceOf(e, out float3 place))
-                    throw new ArgumentException($"line: {MarketName(e)} has no place on the map");
+                    throw new ArgumentException($"line: {NameAndId(e)} has no place on the map");
                 at = place.xz;
                 if (standing.Contains(e))
                     stop = e;
@@ -133,27 +133,11 @@ namespace SkiTestBridge
         private bool LineRoad(float2 point, out float2 spot)
         {
             spot = point;
-            using EntityQuery query = EntityManager.CreateEntityQuery(ComponentType.ReadOnly<Game.Net.Road>(), ComponentType.ReadOnly<Game.Net.Edge>(), ComponentType.ReadOnly<Game.Net.Curve>(),
-                ComponentType.Exclude<Deleted>(), ComponentType.Exclude<Temp>());
-            using NativeArray<Game.Net.Curve> roads = query.ToComponentDataArray<Game.Net.Curve>(Allocator.Temp);
-            float best = LineRoadReachM;
-            float2 middle = default;
-            foreach (Game.Net.Curve road in roads)
-            {
-                Bezier4x2 line = road.m_Bezier.xz;
-                if (math.distance(line.a, point) - road.m_Length > best)
-                    continue;
-                float m = MathUtils.Distance(line, point, out float t);
-                if (m < best)
-                {
-                    best = m;
-                    middle = MathUtils.Position(line, t);
-                }
-            }
-            if (best >= LineRoadReachM)
+            if (!RoadNear(point, LineRoadReachM, false, out Entity road, out float m, out float t))
                 return false;
-            if (best > LineRoadSideM)
-                spot = middle + (point - middle) / best * LineRoadSideM;
+            float2 middle = MathUtils.Position(EntityManager.GetComponentData<Game.Net.Curve>(road).m_Bezier.xz, t);
+            if (m > LineRoadSideM)
+                spot = middle + (point - middle) / m * LineRoadSideM;
             return true;
         }
 
@@ -277,7 +261,7 @@ namespace SkiTestBridge
             {
                 if (!EntityManager.TryGetComponent(waypoint.m_Waypoint, out Connected connected) || !EntityManager.HasComponent<Game.Routes.TransportStop>(connected.m_Connected) || gone.Contains(connected.m_Connected))
                     continue;
-                bool own = LineOnStop(connected.m_Connected).All(l => l == line) && !EntityManager.HasComponent<Building>(MarketTop(connected.m_Connected));
+                bool own = LineOnStop(connected.m_Connected).All(l => l == line) && !EntityManager.HasComponent<Building>(TopOwner(connected.m_Connected));
                 if (own && (bool?)args["stops"] == true)
                     gone.Add(connected.m_Connected);
                 else

@@ -11,7 +11,13 @@
 		<AssemblyName>SkiTestBridge</AssemblyName>
 		<RootNamespace>SkiTestBridge</RootNamespace>
 		<AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+		<!-- false = the general bridge alone, without the ops for Modular Ski Resort (folder Ski/, TestBridgeSystem.Extension.cs) -->
+		<BridgeSki Condition="'$(BridgeSki)' == ''">true</BridgeSki>
 	</PropertyGroup>
+
+	<ItemGroup Condition="'$(BridgeSki)' != 'true'">
+		<Compile Remove="Ski\**\*.cs" />
+	</ItemGroup>
 
 	<Import Project="$([System.Environment]::GetEnvironmentVariable('CSII_TOOLPATH', 'EnvironmentVariableTarget.User'))\Mod.props" />
 	<Import Project="$([System.Environment]::GetEnvironmentVariable('CSII_TOOLPATH', 'EnvironmentVariableTarget.User'))\Mod.targets" />

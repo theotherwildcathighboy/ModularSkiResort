@@ -1,4 +1,4 @@
-// The live:// spike's UI half (wave 4, TestBridgeSystem.LiveMap.cs). Evaluate in the game UI after `livemap {action: "on"}`:
+// The live:// spike's UI half (wave 4, Ski/TestBridgeSystem.LiveMap.cs). Evaluate in the game UI after `livemap {action: "on"}`:
 //   node tools/testbridge/cdp-eval.mjs --page gameui --await --file tools/testbridge/live-map-img.js
 // It adds (or reloads) one fixed 520 x 520 rem <img src="live://skiresorttrailmap/SkiResortTrailMap"> at the screen's top center, waits up
 // to 3 s for it, and returns what Gameface reports. The URL needs a path: Gameface lowercases the host and vanilla reads the image name from

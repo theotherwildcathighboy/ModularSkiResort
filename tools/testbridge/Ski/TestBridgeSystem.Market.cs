@@ -1,4 +1,4 @@
-// Op "market": who the ski areas' guests are and what they can pay, in one read. Actions and arguments: ref/ops.md. It writes no
+// Op "market": who the ski areas' guests are and what they can pay, in one read. Actions and arguments: ref/ops-ski.md. It writes no
 // component, no setting and nothing into the save; the watch (`start`) is bridge memory. The mod's numbers come by reflection, and a field
 // that a build does not have reads null, so the same op compares two builds. A snapshot is a sync point: one slow frame. A game month is
 // one day, so the *LastMonth numbers of the hub rows right after midnight are the whole day before.
@@ -274,7 +274,7 @@ namespace SkiTestBridge
                 }
             }
             q.Dispose();
-            var o = new JObject { ["season"] = season, ["inForce"] = here, ["people"] = people, ["ofOtherAreas"] = elsewhere, ["declinedHouseholds"] = declined, ["paid"] = MarketSpread(paid) };
+            var o = new JObject { ["season"] = season, ["inForce"] = here, ["people"] = people, ["ofOtherAreas"] = elsewhere, ["declinedHouseholds"] = declined, ["paid"] = Spread(paid) };
             MethodInfo limit = tickets.GetType().GetMethod("PassLimitOf", MarketAny);
             if (limit != null)
             {
@@ -344,11 +344,11 @@ namespace SkiTestBridge
                 }
             }
             q.Dispose();
-            o["income"] = MarketSpread(income);
-            o["rent"] = MarketSpread(rent);
-            o["incomeAfterRent"] = MarketSpread(left);
-            o["size"] = MarketSpread(size);
-            o["money"] = MarketSpread(money);
+            o["income"] = Spread(income);
+            o["rent"] = Spread(rent);
+            o["incomeAfterRent"] = Spread(left);
+            o["size"] = Spread(size);
+            o["money"] = Spread(money);
             o["capPct"] = Math.Round(100.0 * cap, 1);
             var byKm = new JArray();
             for (int i = 0; i <= bands; i++)
@@ -377,7 +377,7 @@ namespace SkiTestBridge
                 if (EntityManager.HasComponent<Game.Agents.MovingAway>(e))
                     leaving++;
             }
-            return new JObject { ["withHotel"] = hotel, ["leaving"] = leaving, ["size"] = MarketSpread(size), ["money"] = MarketSpread(money), ["moneyPerPerson"] = MarketSpread(each) };
+            return new JObject { ["withHotel"] = hotel, ["leaving"] = leaving, ["size"] = Spread(size), ["money"] = Spread(money), ["moneyPerPerson"] = Spread(each) };
         }
 
         /// <summary>The attractions a tourist on an outing can choose, best first, with the distance to our nearest lodge.</summary>
@@ -400,7 +400,7 @@ namespace SkiTestBridge
                         float2 at = EntityManager.GetComponentData<Transform>(e).m_Position.xz;
                         away = $", {targets.Min(t => math.distance(t, at)) / 1000.0:0.0} km from our lodges";
                     }
-                    rows.Add(new KeyValuePair<int, string>(a, $"{a} {MarketName(e)}{away}"));
+                    rows.Add(new KeyValuePair<int, string>(a, $"{a} {NameAndId(e)}{away}"));
                 }
             }
             q.Dispose();
@@ -456,7 +456,7 @@ namespace SkiTestBridge
 
         private void MarketCount(Dictionary<string, int[]> map, Entity target, int people)
         {
-            string key = MarketName(target);
+            string key = NameAndId(target);
             if (!map.TryGetValue(key, out int[] n))
                 map[key] = n = new int[3];
             n[0]++;
@@ -528,8 +528,8 @@ namespace SkiTestBridge
                     byKm[MarketBand(i)] = side.Count(g => g.Km <= (i < MarketBandsKm.Length ? MarketBandsKm[i] : double.MaxValue) && (i == 0 || g.Km > MarketBandsKm[i - 1]));
                 return new JObject
                 {
-                    ["sent"] = side.Count, ["onPass"] = side.Count(g => g.OnPass), ["byDistance"] = byKm, ["km"] = MarketSpread(side.Select(g => g.Km).ToList()),
-                    ["income"] = tourist ? null : MarketSpread(side.Select(g => (double)g.Income).ToList()), ["money"] = MarketSpread(side.Select(g => (double)g.Money).ToList()),
+                    ["sent"] = side.Count, ["onPass"] = side.Count(g => g.OnPass), ["byDistance"] = byKm, ["km"] = Spread(side.Select(g => g.Km).ToList()),
+                    ["income"] = tourist ? null : Spread(side.Select(g => (double)g.Income).ToList()), ["money"] = Spread(side.Select(g => (double)g.Money).ToList()),
                 };
             }
             return new JObject
@@ -577,19 +577,5 @@ namespace SkiTestBridge
 
         private static string MarketBand(int i)
             => i == 0 ? $"0-{MarketBandsKm[0]}" : i < MarketBandsKm.Length ? $"{MarketBandsKm[i - 1]}-{MarketBandsKm[i]}" : $">{MarketBandsKm[i - 1]}";
-
-        private string MarketName(Entity e)
-            => (EntityManager.HasComponent<PrefabRef>(e) ? m_Prefabs.GetPrefabName(EntityManager.GetComponentData<PrefabRef>(e).m_Prefab) : "?") + $" {e.Index}:{e.Version}";
-
-        /// <summary>count, mean and the 10 / 25 / 50 / 75 / 90 % points.</summary>
-        private static JObject MarketSpread(List<double> v)
-        {
-            v.Sort();
-            double Q(double f) => Math.Round(v[Math.Min(v.Count - 1, (int)(f * v.Count))], 2);
-            return v.Count == 0 ? new JObject { ["count"] = 0 } : new JObject
-            {
-                ["count"] = v.Count, ["mean"] = Math.Round(v.Average(), 2), ["p10"] = Q(0.1), ["p25"] = Q(0.25), ["p50"] = Q(0.5), ["p75"] = Q(0.75), ["p90"] = Q(0.9),
-            };
-        }
     }
 }

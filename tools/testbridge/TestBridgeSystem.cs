@@ -1,5 +1,6 @@
 // The command surface: one call binding, JSON in and out (ref/ops.md). Bindings run on the main thread, so commands read and write
-// directly, like the game's own debug menu buttons. Timed input runs as a step sequence in TestBridgeSystem.Steps.cs.
+// directly, like the game's own debug menu buttons. Timed input runs as a step sequence in TestBridgeSystem.Steps.cs. The files in this
+// folder know no mod. Ops for one mod live in a folder of their own (Ski/) and hang on the partial methods of TestBridgeSystem.Extension.cs.
 
 using System;
 using System.Reflection;
@@ -59,12 +60,8 @@ namespace SkiTestBridge
             TickSequence();
             TickTrailer();
             TickPointer();
-            TickLoadCheck();
-            TickTourism();
-            TickMarket();
-            TickSeat();
             TickSaveAt();
-            TickDestroyWatch();
+            TickExtra();
         }
 
         protected override void OnDestroy()
@@ -73,7 +70,7 @@ namespace SkiTestBridge
             DestroyReady();
             NativeInput.ReleaseAll();
             ReleasePointer();
-            ReleaseLiveMap();
+            ReleaseExtra();
             base.OnDestroy();
         }
 
@@ -118,10 +115,6 @@ namespace SkiTestBridge
                 case "ready": return ReadyState();
                 case "settings": return SettingsCommand(args);
                 case "roads": return RoadsCommand(args);   // road edges with kind, width and name in the panorama scene form (TestBridgeSystem.Roads.cs)
-                case "hazard": return HazardCommand(args);   // mountain hazards read, forced storm / slide / destroy (TestBridgeSystem.Hazard.cs)
-                case "modsetting": return ModSettingCommand(args);   // the ski mod's live settings (TestBridgeSystem.ModSetting.cs)
-                case "chairdump": return ChairDumpCommand(args);   // ChairPinSystem ride-view counters + its dev dump in the mod log (TestBridgeSystem.ChairDump.cs)
-                case "trailMap": return TrailMapCommand(args);   // the hub's trailMap payload to a file for the harness (TestBridgeSystem.TrailMap.cs)
                 case "hover": return Hover();
                 case "project": return ProjectCommand(args);
                 case "camera": SetCamera(args); return CameraState();
@@ -143,8 +136,6 @@ namespace SkiTestBridge
                 case "demand": return UnlimitedDemand();
                 case "heights": return Heights(args);
                 case "snow": return SnowCommand(args);
-                case "runSnow": return RunSnowCommand(args);
-                case "runTexels": return RunTexelsCommand(args);
                 case "perf": return PerfCommand(args);
                 case "tiles": return UnlockTiles();
                 case "pm": return PhotoMode(args);
@@ -157,7 +148,6 @@ namespace SkiTestBridge
                 case "saveat": return SaveAtCommand(args);   // save the instant a condition holds
                 case "pathprobe": return PathProbeCommand(args);   // why a home-to-building trip finds no route (TestBridgeSystem.PathProbe.cs)
                 case "areanodes": return AreaNodesCommand(args);   // reshape one area of a placed building (TestBridgeSystem.AreaNodes.cs)
-                case "trains": return TrainsCommand(args);
                 case "campath": return CamPathCommand(args);
                 case "ui": return UiCommand(args);
                 case "terrain": return TerrainCommand(args);
@@ -165,44 +155,22 @@ namespace SkiTestBridge
                 case "fps": return FpsCommand(args);
                 case "overlay": return OverlayCommand(args);
                 case "pointer": return PointerCommand(args);
-                case "package": return PackageCommand(args);
-                case "loadcheck": return LoadCheckCommand(args);
                 case "census": return CensusCommand(args);   // what differs between two loads (TestBridgeSystem.Census.cs)
-                case "leftovers": return LeftoversCommand(args);   // saved records without an object: count, plant (TestBridgeSystem.Leftovers.cs)
                 case "prefabalias": return PrefabAliasCommand(args);
                 case "playset": return PlaysetCommand(args);
-                case "tourism": return TourismCommand(args);
-                case "market": return MarketCommand(args);   // who the guests are and what they can pay (TestBridgeSystem.Market.cs)
                 case "transit": return TransitCommand(args);   // public transport lines and depots, and a line's vehicles (TestBridgeSystem.Transit.cs)
                 case "line": return LineCommand(args);   // a new line's prefabs and stops, the route tool, delete a line (TestBridgeSystem.Line.cs)
-                case "why": return WhyCommand(args);   // one citizen's reasons, or everybody on the way to a place (TestBridgeSystem.Why.cs)
+                case "why": return WhyCommand(args);   // reasons: a citizen, the people on the way to a place, a building, a line (Why.cs, Why.Building.cs)
+                case "sites": return SitesCommand(args);   // free spots of a lot size beside roads (TestBridgeSystem.Ground.cs)
+                case "net": return NetCommand(args);   // what crosses a planned line, and at which height (TestBridgeSystem.Ground.cs)
+                case "doze": return DozeCommand(args);   // remove a building, net or fixed object by id or point (TestBridgeSystem.Ground.cs)
                 case "trip": return TripCommand(args);   // one way by car, transit and on foot: start, then read (TestBridgeSystem.Trip.cs)
                 case "parking": return ParkingCommand(args);   // car places around a point and whose cars stand there (TestBridgeSystem.Parking.cs)
-                case "signs": return SignsCommand(args);   // hand-placed trail signs: state (TestBridgeSystem.Signs.cs)
-                case "worldpick": return WorldPickCommand(args);   // world pick: state, aimCim, aimTrail (TestBridgeSystem.WorldPick.cs)
-                case "shed": return ShedCommand(args);   // snow sheds: status, edges, hosts under, traffic under (TestBridgeSystem.Shed.cs)
-                case "lvstub": return LvStubCommand(args);   // the FG LV service and the old-save stub move (TestBridgeSystem.LvStub.cs)
-                case "windows": return WindowsCommand(args);   // _Win lit share (presence read / forced set, texture census; TestBridgeSystem.Windows.cs)
-                case "looks": return LooksCommand(args);   // look A/Bs: lodge mesh, tram-station lights (TestBridgeSystem.Looks.cs)
-                case "upkeep": return UpkeepCommand();
-                case "dayLedger": return DayLedgerCommand();   // SkiResortDaySystem.DevRead (per-area day rows)
-                case "dayKill": return DayKillCommand();   // one real exception inside a day ledger hook (kill switch)
-                case "lodgeSeats": return LodgeSeatsCommand();   // the Lodge seats fold's numbers and their age
-                case "summer": return SummerCommand(args);   // calendar to summer, climate overrides off, snow removed (TestBridgeSystem.Summer.cs)
-                case "ledgerAdd": return LedgerAddCommand(args);   // lesson income into the ledger (short money form)
-                case "seat": return SeatCommand(args);
-                case "fixture": return FixtureCommand(args);
-                case "hook": return HookCommand(args);
-                case "rider": return RiderCommand(args);
-                case "chirp": return ChirpCommand(args);   // TestBridgeSystem.Chirp.cs
-                case "patrol": return PatrolCommand(args);   // TestBridgeSystem.Patrol.cs
-                case "skier": return SkierCommand(args);
-                case "outfits": return OutfitsCommand(args);   // the winter outfits, the warm pools, the drawn pick check (TestBridgeSystem.Outfits.cs)
-                case "livemap": return LiveMapCommand(args);   // the live:// trail map texture spike (dev only)
-                case "labels": return LabelsCommand();   // trail and plan label counts (drawn, hidden as too narrow) and state (TestBridgeSystem.Labels.cs)
                 case "denyNames": return DenyNamesCommand(args);   // visible names against the local deny list before a photo (TestBridgeSystem.DenyNames.cs)
-                default: throw new ArgumentException($"unknown op '{op}'");
             }
+            JObject result = null;
+            RunExtra(op, args, ref result);
+            return result ?? throw new ArgumentException($"unknown op '{op}'");
         }
 
         private JObject Status(bool includeSequence = true)

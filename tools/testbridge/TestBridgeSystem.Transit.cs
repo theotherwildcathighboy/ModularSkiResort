@@ -357,7 +357,7 @@ namespace SkiTestBridge
             throw new ArgumentException($"no line '{name}'. Lines: {string.Join(", ", lines.Select(l => l.Name))}");
         }
 
-        /// <summary>"x,z,radius", or something that stands in the city, by id or prefab name, with or without a radius: "SkiLodgeGrand,500".
+        /// <summary>"x,z,radius", or something that stands in the city, by id or prefab name, with or without a radius: "TrainStation01,500".
         /// Returns x, z, radius. Shared by the ops transit, why and parking.</summary>
         private float3? TransitNear(JToken near)
         {
@@ -375,7 +375,7 @@ namespace SkiTestBridge
             {
                 Entity e = PlaceNamed(parts[0]);
                 if (!PlaceOf(e, out float3 at))
-                    throw new ArgumentException($"near: {MarketName(e)} has no place on the map");
+                    throw new ArgumentException($"near: {NameAndId(e)} has no place on the map");
                 found.xy = at.xz;
             }
             return found;

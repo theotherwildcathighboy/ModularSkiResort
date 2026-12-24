@@ -1,5 +1,5 @@
 // Reads ECS state as JSON by component name, for checking a test's result as data: what a query matches, and any entity's components.
-// Types come from every loaded assembly, including SkiResortMod. This read-only reflection is for this dev tool only.
+// Types come from every loaded assembly, the mods included. This read-only reflection is for this dev tool only.
 
 using System;
 using System.Collections;

@@ -5,7 +5,7 @@
 //
 // Op {op:"saveat", action:...}:
 //   start   {name (required, must start with "bridge": the bridge's own saves only, an existing bridge save of that name is replaced),
-//           transferring (N, default 2: wait until SkiCarrierSystem.DevRead reports transferring >= N; 0 = save at once),
+//           transferring (N, default 2: wait until the count of SaveAtCountExtra reaches N, from the mod's part; 0 = save at once),
 //           every (render frames between polls, default 3), timeoutSeconds (real time, default 300), pause (default true: the sim stops
 //           in the trigger frame, so the saved state is the one that met the condition), resume (default true: the speed comes back
 //           after the save)}. Replies at once with `waiting`; the result comes from `status`.
@@ -33,7 +33,6 @@ namespace SkiTestBridge
     public partial class TestBridgeSystem
     {
         private static readonly Regex s_SaveAtName = new Regex("^bridge[A-Za-z0-9_-]{0,60}$", RegexOptions.Compiled);
-        private static readonly Regex s_Transferring = new Regex("\"transferring\":(\\d+)", RegexOptions.Compiled);
 
         private string m_SaveAtPhase = "idle", m_SaveAtName, m_SaveAtError;
         private int m_SaveAtNeed, m_SaveAtEvery = 3, m_SaveAtPolls, m_SaveAtBest, m_SaveAtAtTrigger, m_SaveAtTick;
@@ -71,7 +70,7 @@ namespace SkiTestBridge
                         m_SaveAtError = null;
                         m_SaveAtWatch.Restart();
                         if (m_SaveAtNeed > 0)
-                            CarrierSystem();   // throws when the mod is older than 1.1 S1a
+                            SaveAtCount();   // throws now, not in the first poll, when nothing here can count
                         m_SaveAtPhase = "waiting";
                         Mod.Log.Info($"SaveAt: waiting for transferring >= {m_SaveAtNeed}, then saving '{name}' (every {m_SaveAtEvery} frames, timeout {m_SaveAtTimeout:0} s, pause {m_SaveAtPause})");
                         return SaveAtState();
@@ -127,8 +126,7 @@ namespace SkiTestBridge
                 {
                     try
                     {
-                        Match m = s_Transferring.Match((string)CarrierCall("DevRead"));
-                        count = m.Success ? int.Parse(m.Groups[1].Value) : 0;
+                        count = SaveAtCount();
                     }
                     catch (Exception e)
                     {
@@ -167,6 +165,13 @@ namespace SkiTestBridge
                 m_SaveAtPhase = m_SaveAtOk && m_SaveAtExists ? "done" : "failed";
                 Mod.Log.Info($"SaveAt: '{m_SaveAtName}' {m_SaveAtPhase} (saveOk {m_SaveAtOk}, exists {m_SaveAtExists}, transferring {m_SaveAtAtTrigger} at sim frame {m_SaveAtFrame}){(m_SaveAtError != null ? ", error " + m_SaveAtError : "")}");
             }
+        }
+
+        private int SaveAtCount()
+        {
+            int? count = null;
+            SaveAtCountExtra(ref count);
+            return count ?? throw new InvalidOperationException("saveat: this build has nothing to count: give transferring=0 to save at once");
         }
 
         private void BeginSave(int count)
