@@ -589,8 +589,9 @@ namespace SkiResortMod.Systems
 
         /// <summary>A storm hold (StormStop, held) or its release (StormOver) reaches the ledger only in the area's lift hours: a hold at night
         /// changes nothing a player sees (the lifts are shut anyway). The release only for a lift whose hold was recorded today (StoppedToday),
-        /// so an "open again" never shows without its "closed".</summary>
-        public static bool StormEvent(bool inLiftHours, bool stoppedToday, bool held) => inLiftHours && (held || stoppedToday);
+        /// so an "open again" never shows without its "closed". A lift that is closed anyway (<paramref name="closed"/>: its ski area has no
+        /// open trail) is not stopped by a storm.</summary>
+        public static bool StormEvent(bool inLiftHours, bool stoppedToday, bool held, bool closed) => inLiftHours && (held ? !closed : stoppedToday);
 
         /// <summary>A trail's danger closure (closing) or its reopening reaches the ledger only in the area's lift hours (the NoPower and TrailThin
         /// rule); a reopening also only for a trail stopped today.</summary>

@@ -1151,6 +1151,7 @@ export const HUB_LOC = {
   todayConvert: ["SkiResort.Hub.CONVERT_LINE[Today]", "The old runs stay closed until they are converted."],
   statusLineSnow: ["SkiResort.Hub.STATUS_LINE_SNOW", "Closed: waiting for snow"],
   todayWinterClosed: ["SkiResort.Hub.TODAY[WinterClosed]", "The trails wait for snow. Each opens at a morning check."],
+  todayWinterPump: ["SkiResort.Hub.TODAY[WinterPump]", "Pump houses make snow in cold air."],
   todayWinterTram: ["SkiResort.Hub.TODAY[WinterTram]", "Only trams are open, for sightseeing. The trails wait for snow."],
   todayTipLiftsOpen: ["SkiResort.Hub.TODAY_TIP[LiftsOpen]", "The first chair of the day."],
   /* the sunset rule (ResortLive.unlitCloseMin) */

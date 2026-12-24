@@ -2246,6 +2246,7 @@
   "SkiResort.Hub.CONVERT_LINE[Today]": "The old runs stay closed until they are converted.",
   "SkiResort.Hub.STATUS_LINE_SNOW": "Closed: waiting for snow",
   "SkiResort.Hub.TODAY[WinterClosed]": "The trails wait for snow. Each opens at a morning check.",
+  "SkiResort.Hub.TODAY[WinterPump]": "Pump houses make snow in cold air.",
   "SkiResort.Hub.TODAY[WinterTram]": "Only trams are open, for sightseeing. The trails wait for snow.",
   "SkiResort.Hub.TODAY_TIP[LiftsOpen]": "The first chair of the day.",
   "SkiResort.Hub.TODAY_TIP[NewSnow]": "Snowfall at the summit in the last 24 hours. One game day stands for a whole month. A powder day brings more skiers.",

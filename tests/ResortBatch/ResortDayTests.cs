@@ -306,10 +306,12 @@ namespace ResortBatch
             C(!R.InLiftHours(8.99, false) && R.InLiftHours(9.0, false) && R.InLiftHours(16.49, false) && !R.InLiftHours(16.5, false), W,
               "the lift hours are 09:00 to 16:30");
             C(R.InLiftHours(21.0, true) && !R.InLiftHours(22.0, true), W, "an open night run keeps them until 22:00");
-            C(R.StormEvent(true, false, true) && !R.StormEvent(false, false, true) && !R.StormEvent(false, true, true), W,
+            C(R.StormEvent(true, false, true, false) && !R.StormEvent(false, false, true, false) && !R.StormEvent(false, true, true, false), W,
               "r230: a storm hold (\"closed: storm\") only in lift hours, never at 01:00");
-            C(R.StormEvent(true, true, false) && !R.StormEvent(true, false, false) && !R.StormEvent(false, true, false), W,
+            C(R.StormEvent(true, true, false, false) && !R.StormEvent(true, false, false, false) && !R.StormEvent(false, true, false, false), W,
               "r230: \"open again\" only in lift hours and only after a closed was recorded that day");
+            C(!R.StormEvent(true, false, true, true) && R.StormEvent(true, true, false, true), W,
+              "r326: no \"closed: storm\" for a lift that waits for snow anyway; a storm that began before the area closed still ends");
             C(R.TrailHazardEvent(true, true, false) && !R.TrailHazardEvent(false, true, false) && R.TrailHazardEvent(true, false, true)
               && !R.TrailHazardEvent(true, false, false) && !R.TrailHazardEvent(false, false, true), W,
               "r230: a danger closure / reopening of a trail only in lift hours, a reopening only after its closure today");

@@ -17,12 +17,12 @@ door. The pathfinder takes the cheapest whole route under the cost cap of the tr
 
 - Tourist parties: TripNeededSystem.cs:1403 sets `m_MaxCost = GetMaxCost(priority)`, and :1441-1442 seek `SetupTargetType.Attraction`,
   whose targets get -100 x attractiveness x random (CitizenPathfindSetup.cs:369).
-- GetMaxCost = 8,000 x priority / 128 (TripPriorityParametersData.cs:91-94, shipped asset 1.7.0f1; the class default is 17,000). Tourist
-  sights have priority 64 = 4,000. A leisure trip has 64 to 192 by need: 4,000 to 12,000, 8,000 at a middle need.
+- GetMaxCost = 8,000 x priority / 128 (TripPriorityParametersData.cs:91-94, shipped asset 1.7.0f1. The class default is 17,000). Tourist
+  sights have priority 64 = 4,000. A leisure trip has 64 to 192 by need: 4,000 to 12,000, with 8,000 at a middle need.
 - A car whose spot is taken re-paths with car + parking + walking at `kMaxPathfindCost` 17,000 (PersonalCarAISystem.cs:787-799). So once
   under way it parks at the cheapest free spot, which is the nearest one: walking dominates.
 - The cost of a lane = (length / speed x time weight + its own costs . weights) x random 0.5-1 (PathUtils.cs:28-35). Walking adds
-  1 comfort per m (shipped asset; class default 0.01) at 6 km/h.
+  1 comfort per m (shipped asset, class default 0.01) at 6 km/h.
 - The weights are in CitizenUtils.cs:83 (time 5 x (2 - 1.75 x leisure counter / 15), comfort 1 + 2 x random). A middle person
   (leisure counter 8, comfort 2, random 0.75) pays 3.9 per m on foot. Measured with the game's pathfinder in a large city: 4.0 to 4.3.
 
