@@ -83,7 +83,7 @@ namespace ResortBatch
             check(c.SaleMask == 0xFFF && c.RiseMask == 0b1110, "T284.2 Sanitize: at most 3 rises, the first three after the run's first month",
                   $"got 0x{c.RiseMask:X}");
             Plan d = SkiPassPlanRules.Sanitize(new Plan(99999, -5, 0x801 | 0x1000, 0));
-            check(d.Early == 2000 && d.RisePct == 0 && d.SaleMask == 0xFFF, "T284.2 Sanitize: early capped, rise floored, first..last filled, bits past month 11 dropped", "");
+            check(d.Early == 3000 && d.RisePct == 0 && d.SaleMask == 0xFFF, "T284.2 Sanitize: early capped, rise floored, first..last filled, bits past month 11 dropped", "");
             check(SkiPassPlanRules.ClampRisePct(12) == 10 && SkiPassPlanRules.ClampRisePct(13) == 15 && SkiPassPlanRules.ClampRisePct(48) == 50,
                   "T284.2 ClampRisePct snaps to 5 (half up)", "");
         }

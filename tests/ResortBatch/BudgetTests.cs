@@ -218,7 +218,8 @@ namespace ResortBatch
             check(gate.Contains("DestShare(PassShare, ap.R.Plan.Early, ap.PassTicket,") && !gate.Contains("DestShare(PassShare, ap.R.Plan.Early, SkiBudget"), "GB-10 the destination pass stays the area's", "");
             check(jobs.Contains("if (judgedA < 0 && !onPass)") && jobs.Contains("bestOnPass = onPass;") && jobs.Split(new[] { "if (!bestOnPass)" }, StringSplitOptions.None).Length == 3,
                   "GB-10 a guest on a pass judges no ticket price, so the hub's mix leaves it out", "");
-            check(gate.Contains("a.Tourist && !a.OnLeisure && !LetInAtDoor(a.Household, a.Sign)"), "GB-10 the gate takes a party that the lodge door let in", "");
+            check(gate.Contains("LetIn = (byte)(a.Tourist && !a.OnLeisure && LetInAtDoor(a.Household, a.Sign) ? 1 : 0),") && gate.Contains("bool asked = q.Outing != 0 && q.LetIn == 0;") &&
+                  gate.Contains("PartyWalksAway(asked, "), "GB-10 the gate takes a party that the lodge door let in", "");
             check(!Read("SaveLayouts.cs").Contains("Budget"), "GB-10 nothing new in a save", "");
         }
     }

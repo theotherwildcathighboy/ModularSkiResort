@@ -534,7 +534,8 @@ namespace ResortBatch
                 string t = File.ReadAllText(tk);
                 Check(t.Contains("SkiOutingRules.TurnedAwayByPrice(open, onDest, ap.R.Ticket, tolerance, worth, household.Index, household.Version, JobDayKeyNow())") &&
                       t.Contains("int seasonKey = JobSeasonKeyNow();") && t.Contains("LessonDay = JobDayKeyNow(),") &&
-                      t.Contains("SkiDayRules.PartyWalksAway(q.Outing != 0, onDest, price, ds.PriceTolerance, partyWorth"), "OT-SRC",
+                      t.Contains("bool asked = q.Outing != 0 && q.LetIn == 0;") &&   // a party that the door let in is not asked again
+                      t.Contains("SkiDayRules.PartyWalksAway(asked, onDest, price, ds.PriceTolerance, partyWorth"), "OT-SRC",
                       "the door check reuses the gate's rule and the job's season and day keys");
                 Check(o.Contains("m_Tickets.OutingWalksAway(sign, row.Household, row.PartyMoney, row.PartySize)") && o.Contains("SkiOutingRules.DoorSkip(m_OutingPassOn, takenToday, m_OutingPassOn && !takenToday && OutingTurnedAway(citizen, lodge))"),
                       "OT-SRC", "the scan asks the ticket system at the door");

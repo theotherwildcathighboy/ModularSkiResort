@@ -612,7 +612,7 @@ namespace SkiResortMod.Systems
         /// <summary>PriceFactor at a worth of 1 (an attraction of 100 or less).</summary>
         public static double PriceFactor(int ticketPrice, int tolerance) => PriceFactor(ticketPrice, tolerance, 1.0);
 
-        /// <summary>P = clamp01((240 Q + max(0, tolerance) − clamp(price, 0, 400)) / 200 Q), Q = <paramref name="worth"/>, what a day here is
+        /// <summary>P = clamp01((240 Q + max(0, tolerance) − clamp(price, 0, 500)) / 200 Q), Q = <paramref name="worth"/>, what a day here is
         /// worth (SkiWorthRules.DayWorth: 1 to 3). The curve keeps its shape in units of Q: every price stretches with the attraction. The
         /// area's best lodge's PriceTolerance (A-frame / hut 0, mid 20, luxury 40) moves it right by that much. At Q 1 and tolerance 40: 1 up
         /// to ₵80, 0.4 at ₵200, 0 from ₵280. Exact in double at Q 1 (whole numbers before the one division).</summary>
@@ -626,7 +626,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>1.0.3: the share of game-sent tourist parties (vanilla attraction outings, not ski days) that pay the ticket instead of
-        /// walking away. P = clamp01((300 Q + max(0, tolerance) − clamp(price, 0, 400)) / 200 Q), Q = the worth of a day. At Q 1: 1 up to the
+        /// walking away. P = clamp01((300 Q + max(0, tolerance) − clamp(price, 0, 500)) / 200 Q), Q = the worth of a day. At Q 1: 1 up to the
         /// default ticket 100 (plus the area's best lodge's tolerance, as PriceFactor), 0.5 at 200 (0.7 with the luxury lodge's 40). It is the
         /// resident curve moved 60 to the right with the same slope, so its own-price elasticity just above 100 is −0.5 against −0.71 for
         /// PriceFactor there: a destination guest's ticket is a small part of the trip (travel and lodging), so it deters less. The −0.5 is a
