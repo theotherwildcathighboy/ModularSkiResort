@@ -6,7 +6,8 @@ description: Avalanche danger, patrol cover and morning control, avalanche sizes
 {/* src:
 AvalancheRules.cs: danger scale, terrain term, control hour, close and reopen levels.
 HazardSlideRules.cs: gate, chance, slope stop, building fates. AvalancheSizeRules.cs: the size table. SlidePathRules.cs: the path.
-HazardWorldRules.cs: day slides, injuries, road and track debris, bridges.
+HazardWorldRules.cs: day slides, injuries, road and track debris. AvalancheSizeRules.DeckReachM: bridges.
+MapSlideRules.cs and SkiMapSlideSystem: avalanches outside the ski areas.
 PatrolCoverageRules.cs: 12 and 24 ha, half share, 1 km.
 PatrolSweepRules.cs: laps, hours. StormRules.cs: storm classes and budget.
 SnowShedRules.cs. SkiResortSettings.cs and Settings/LocaleEN.cs: option names.
@@ -29,7 +30,7 @@ Options > Modular Ski Resort > **Mountain**. Details: [Settings](/reference/sett
 | Avalanches can injure people | On | Also lets a rare slide come down an open trail in lift hours. Off: slides come only before the lifts open, and resort buildings with people inside stay standing. |
 | Storm holds (advanced) | On | Lifts high on the mountain stop in storms. |
 
-The option **Avalanches across the whole map** is off by default. With it on, avalanches also come down steep slopes outside your ski areas. A snowy winter brings one or two, plus a few small ones that reach nothing. They can destroy or damage buildings of every kind, and people can die. A city with an Early Disaster Warning System gets a warning first. The game's Disaster Control view colors the slopes outside your ski areas where an avalanche can reach a building, a road or a track. A legend beside the panel names the colors. When such an avalanche hits buildings, the Today page and a post in Chirper name the district or street.
+| Avalanches across the whole map | Off | Avalanches also come down outside your ski areas ([below](#avalanches-outside-ski-areas)). |
 
 ## Danger
 
@@ -98,8 +99,9 @@ A slide runs down the slope from its start zone, not along the trail. It can lea
 
 - **Trails:** every trail the slide reaches closes until the debris is cleared.
 - **Lifts:** a lift whose line crosses the debris closes for the same time, once its carriers are empty. The debris zone reaches **10 m** past the debris at size 2 and **20 m** from size 3 on.
-- **Buildings:** a slide from a trail destroys only the resort's own buildings, the nearest to the middle of the slide first. Houses, city buildings, merged buildings and Welcome Signs stay standing. The option **Avalanches across the whole map** adds slides that can hit any building outside your ski areas. People inside a destroyed building can be trapped and die. A lift stops while its station is destroyed.
-- **Roads:** debris on a road halves car speed until a road crew clears it, **24 hours** at the latest. A road in a tunnel and a road more than **5 m** above the ground stay free.
+- **Buildings:** a slide from a trail destroys only the resort's own buildings, the nearest to the middle of the slide first. Houses, city buildings, merged buildings and Welcome Signs stay standing. People inside a destroyed building can be trapped and die. A lift stops while its station is destroyed.
+- **Roads:** debris on a road halves car speed until a road crew clears it, **24 hours** at the latest. A road in a tunnel stays free.
+- **Bridges:** a slide of size 1 to 3 passes under a road more than **5 m** above the ground. Size 4 also covers bridges up to **12 m** high, size 5 up to **22 m**. Traffic slows there until the snow is cleared. The bridge is never destroyed.
 - **Cut off:** while debris blocks the road to a Welcome Sign or a base station, no new guests arrive at that ski area. Skiers already there stay. The hub names the road.
 - **Rail and tram:** debris on a track halves the trains' speed there, for the same time. Footpaths are not slowed.
 - **Chirper:** each slide gets one post, at most two a day.
@@ -109,6 +111,33 @@ The Today page lists each slide, closure, debris road and when the road is clear
 ### Snow Sheds
 
 A **snow shed** is a gallery with an earth roof that carries a road, railway or footpath through a slide's path. A slide leaves no debris under it. The Safety family's **Snow shed** tile builds one in three widths: **8**, **16** or **24 m**. A shed covers only a road or track at its own height. It can follow the road or track onto a bridge. While you draw one, its tooltip names a road that runs above or below it.
+
+## Avalanches Outside Ski Areas
+
+With the option **Avalanches across the whole map** on, avalanches also come down steep slopes outside your ski areas. They need new snow and steep ground, like those on a trail. The option needs **Mountain hazards**, **Avalanches** and the city's **Natural disasters** on too.
+
+- **How often:** one or two in a snowy winter, plus about three small ones that reach nothing. *Hazard frequency* scales both. One storm can bring several.
+- **Never hit:** your trails, lifts, resort buildings and merged buildings.
+- **Warning:** a city with an **Early Disaster Warning System** gets the siren first, and people can leave the buildings in the path.
+- **Afterward:** fire engines clear the ruins. Zoned lots build again. A destroyed city building shows the game's rebuild button.
+- **News:** the Today page and a post in Chirper name the district or street where an avalanche hit buildings.
+
+| Size | A building in the middle of its path |
+|---|---|
+| 1 | no damage |
+| 2 | light damage |
+| 3 | heavy damage, and a level 1 house collapses |
+| 4 and 5 | collapses. People inside can be trapped and die |
+
+**Where the danger is:** open the game's **Disaster Control** info view. It colors the slopes where an avalanche can reach a building, a road or a track. The color shows the largest avalanche that can get there. Ski areas are not shown.
+
+| Color | Avalanche |
+|---|---|
+| Yellow | Small |
+| Red | Large |
+| Purple | Very large |
+
+<Shot label="The Disaster Control view with the option on: yellow, red and purple slopes above a town, and the legend Avalanche danger beside the panel." />
 
 ## Storms
 

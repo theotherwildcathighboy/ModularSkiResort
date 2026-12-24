@@ -100,6 +100,7 @@ export default defineConfig({
             { slug: 'guides/lodges-school-patrol' },
             { slug: 'guides/passes-and-lessons' },
             { slug: 'guides/hub-panel' },
+            { slug: 'guides/trail-map' },
             { slug: 'guides/economy-panel' },
             { slug: 'guides/how-demand-works' },
             { slug: 'guides/troubleshooting' },

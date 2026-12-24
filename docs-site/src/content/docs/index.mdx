@@ -1,6 +1,6 @@
 ---
 title: Welcome
-description: "Ski resorts: lifts and trails that fit your terrain, skiers on the snow, lodges, ski school and patrol, avalanches, a trail map, resort economics, and merging your own buildings into the resort."
+description: "Ski resorts: lifts and trails that fit your terrain, skiers, lodges, ski school, patrol, avalanches and a trail map. Your own buildings can join the resort."
 template: splash
 hero:
   title: Modular Ski Resort
@@ -41,13 +41,13 @@ Draw chairlifts, gondolas and an aerial tram up your mountain and trails down it
   <FeatureCard title="Mountain Hazards" icon="run-natural" alt="Natural snow trail icon">
     Avalanche danger, slides that bury trails and roads, snow sheds and storm stops on the lifts. The ski patrol sweeps the trails after closing.
   </FeatureCard>
-  <FeatureCard title="Lodges, Ski School, Patrol" icon="lodge-grand" alt="Swanky Grand Lodge icon">
-    Five lodges, a Ski School and two patrol buildings. The Welcome Sign starts the ski area.
+  <FeatureCard title="Buildings" icon="lodge-grand" alt="Swanky Grand Lodge icon">
+    Five lodges, a Ski School, two patrol buildings, a grooming shed and a pump house for the snow guns. The Welcome Sign starts the ski area.
     Residents and tourists ski, and a bigger resort draws more tourists to the city.
   </FeatureCard>
   <FeatureCard title="Hub" icon="glyph-history" alt="Hub History button glyph">
-    One panel with views for the attraction score, trails, lifts, guests, finances and history, plus every building tool.
-    Today has a snow report, and the trail map saves your mountain as a picture or a poster.
+    One panel with views for the attraction score, trails, lifts, buildings, guests, finances and history, plus every building tool.
+    Today has a snow report, and the [trail map](/guides/trail-map/) saves your mountain as a picture or a poster.
   </FeatureCard>
 </CardGrid>
 
@@ -86,12 +86,12 @@ Draw chairlifts, gondolas and an aerial tram up your mountain and trails down it
 ## Known Limitations
 
 - **Chair numbers:** towers are numbered. Chairs all show the same number.
-- **Old saves:** a save with 1.0 runs asks to convert them to trails on its first 1.1 load. Trails do not load in older versions. See [Old Saves and Keep Trails](/guides/migration/).
+- **Old saves:** a city from before 1.2 needs a grooming shed and a pump house from its next ski season. A save with 1.0 runs asks to convert them to trails. Do not open a city saved in 1.2 with an older version. See [Old Saves](/guides/migration/).
 - **Ground:** the Welcome Sign, the Bus Depot, the grooming shed, the pump house, the A-Frame and Grand lodges and the tram base level their ground, and most stations cut a level pad. The other lodges, the Ski School, both patrol buildings and the two top stations noted there keep the slope and are meant to be built into the hillside by hand. See [Ground and Slopes](/reference/buildings/#ground-and-slopes).
 - **Summer:** chairlifts and gondolas stop when no trail is open. The aerial tram keeps running as sightseeing.
 - **Power:** a lift needs a low-voltage line at its base station. The game refuses a city high-voltage line at a lift.
 - **Crossing lifts:** two lifts of the same type cannot cross. Other crossings need room from stations and towers and an angle of at least 15°. See [Lifts, Terrain](/guides/lifts/#terrain).
-- **Cat tracks and lifts:** a cat track cannot pass under a lift that is already built. Build cat tracks first.
+- **Cat tracks and lifts:** a cat track cannot raise the ground close under the rope of a lift that is already built, or change the ground at its towers. Build cat tracks first.
 - **Roads under lifts:** where the line leaves no other choice, a tower stands on a road and the game reports an overlap.
 - **Trees:** a lift fells the trees along its whole corridor, also where the rope runs high above them.
 - **Far hills:** a hill far from the city's homes and hotels gets few ski-day guests. A [Ski Bus Depot](/guides/lodges-school-patrol/#ski-bus-depot) in town helps.
@@ -103,6 +103,15 @@ Draw chairlifts, gondolas and an aerial tram up your mountain and trails down it
 ## Rough Roadmap
 
 *(Plans, not promises. The order can change.)*
+
+**New in 1.2, not released yet:**
+
+- A grooming shed and a pump house. Groomers drive out at night, and guests notice missed grooming ([Grooming](/guides/runs-and-snow/#grooming)).
+- Trails without lights close at sunset, lit trails stay open until 22:00 ([Opening Hours](/guides/runs-and-snow/#opening-hours)).
+- Avalanches in five sizes that run down the slope, and an option for the whole map ([Hazards](/guides/hazards/)).
+- A trail map with names, areas, three art styles and a better poster ([Trail Map](/guides/trail-map/)).
+- Attraction up to 300, higher prices for better resorts, and fewer options on six tabs.
+- What an existing city notices: [Old Saves](/guides/migration/#new-in-12-for-existing-cities).
 
 **New in 1.1:**
 
@@ -118,15 +127,9 @@ Draw chairlifts, gondolas and an aerial tram up your mountain and trails down it
 - The hub, the resort economy and the Resort Planner.
 - The [Changelog](/changelog/) has the full list.
 
-**Next, in 1.2:**
-
-- Lit trails that stay open into the evening, and unlit trails that close at sunset.
-- A grooming shed, and groomers that wait until the trails close and keep clear of the park features.
-- Avalanches on the whole map, in sizes, with sheds that follow a road onto a bridge.
-- Chair numbers.
-
 **Later, with no dates:**
 
+- Chair numbers.
 - Summer activities, for example mountain biking and hiking trails.
 - More lift types, for example T-bars and eight-seat chairlifts.
 
