@@ -22,6 +22,9 @@ A call is one of:
   popups                       closes the OK / Close / Continue popups that hold the simulation, and says what they were
   run <speed>                  popups away, game to the front, then the speed; says so when the game holds it
   errors [since=<serial>]      logged errors newer than the serial, one line each, ours marked
+  line action=create type=Bus stops=[[x,z],[x,z]] [vehicles=N] [reach=40]
+                               a transit line, with new stops where none stand; ids and prefab names work as stops too (stops=x,z;12:3).
+                               Real clicks, so the game must be in front. line action=delete line="Bus 3" [stops=true] is a normal op
   focus                        focus-game.ps1
   quit                         Exit to Desktop through the menu, waits for the process to end, prints how it ended
 
@@ -148,7 +151,17 @@ async function main() {
                 console.log(exitLine(e));
                 return e && e.kind !== 'quit' ? 1 : 0;
             }
-            const reply = await page.op(toRequest(c.words), timeoutMs);
+            const request = toRequest(c.words);
+            if (request.op === 'line' && request.action === 'create') {
+                const { op, action, type, stops, ...rest } = request;
+                await helpers();
+                await page.ensure(path.join(here, 'build-helpers.js'));
+                const made = await page.js(`__line(${JSON.stringify(type)}, ${JSON.stringify(stops)}, ${JSON.stringify(rest)})`, opts.timeout ? timeoutMs : 600000);
+                show(label, made, made.ok ? c.pick : null);
+                if (!made.ok) return 1;
+                continue;
+            }
+            const reply = await page.op(request, timeoutMs);
             show(label, reply, reply.ok === false ? null : c.pick);
             if (reply.ok === false) return 1;
         }

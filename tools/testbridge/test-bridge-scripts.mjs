@@ -9,7 +9,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
-import { BuildWorld, FakeGame } from './fake-game.mjs';
+import { BuildWorld, FakeGame, LineWorld } from './fake-game.mjs';
 import { pageExpression } from './cdp.mjs';
 import { parseArgs as brArgs, toRequest } from './br.mjs';
 import { gameDate, dateOfHours, hubEnums, pick } from './run-lib.mjs';
@@ -95,7 +95,9 @@ test('br arguments: key=value, raw JSON, + and --pick per call', () => {
 test('br arguments: a line name with a space, a point with a radius', () => {
     assert.deepEqual(toRequest(['why', 'citizen=123456:7']), { op: 'why', citizen: '123456:7' }, 'an entity id stays text');
     assert.deepEqual(toRequest(['why', 'near=-100,250.5,400']), { op: 'why', near: '-100,250.5,400' });
+    assert.deepEqual(toRequest(['why', 'near=346188:3,300']), { op: 'why', near: '346188:3,300' }); assert.equal(toRequest(['parking', 'near=SkiLodgeGrand']).near, 'SkiLodgeGrand');
     assert.deepEqual(toRequest(['trip', 'from=-120,340.5', 'to=98765:3']), { op: 'trip', from: '-120,340.5', to: '98765:3' }, 'a point and an id stay text');
+    assert.deepEqual(toRequest(['trip', 'citizen=1940332:1']), { op: 'trip', citizen: '1940332:1' });
     assert.deepEqual(toRequest(['parking', 'near=10,-20,600']), { op: 'parking', near: '10,-20,600' });
     assert.deepEqual(toRequest(['transit', 'action=set', 'line=Tram 1', 'vehicles=17', 'near=10,-20.5,300']), { op: 'transit', action: 'set', line: 'Tram 1', vehicles: 17, near: '10,-20.5,300' });
 });
@@ -209,6 +211,30 @@ test('__place: an old bridge, a click that builds nothing, a wrong name, a held 
     w = new BuildWorld(); w.panel = 1000; const r = await build(w, "__place('Depot', 0, 0, { tries: 9 })");
     assert.match(r.refused, /UI is under the cursor/); assert.equal(r.tried, 1);
 });
+test('__line: finds or places the stops, closes the round, sets the vehicles', async () => {
+    let w = new LineWorld(); const old = w.stand(20, 10); let r = await build(w, "__line('Bus', [[0, 0], [3000, -900], [2000, 500]], { vehicles: 12 })");
+    assert.deepEqual([r.ok, r.line, r.stops.length, r.stops[0].entity, r.placed.length, r.target, w.lines.length, w.tool], [true, 'Bus 1', 3, old, 2, 9, 1, null], JSON.stringify(r));
+    assert.deepEqual(w.lines[0].stops, r.stops.map((s) => s.entity)); assert.match(r.warnings.join(), /allows 1 to 9/);
+    w = new LineWorld(); w.drop = 1; r = await build(w, "__line('Bus', [[0, 0], [400, 0]])");   // the tool lets one click fall
+    assert.deepEqual([r.ok, w.lines[0].stops.length, w.clicks.length], [true, 2, 6], JSON.stringify(r));
+});
+test('__line: no line and a reason when a stop is refused, a road is missing or the tool finds no stop', async () => {
+    let w = new LineWorld((x) => (x > 300 ? 'Road required' : null)); let r = await build(w, "__line('Bus', [[0, 0], [400, 0]], { tries: 3 })");
+    assert.deepEqual([r.ok, r.stoppedAt, r.placed.length, w.lines.length], [false, 1, 1, 0], JSON.stringify(r)); assert.match(r.refused, /Road required/);
+    w = new LineWorld((x) => (w.tool === 'Bus Line' && x > 300 ? 'No path' : null)); w.stand(0, 0); w.stand(400, 0); r = await build(w, "__line('Bus', [[0, 0], [400, 0]])");
+    assert.deepEqual([r.ok, r.stoppedAt, w.lines.length, w.tool], [false, 1, 0, null], JSON.stringify(r)); assert.match(r.refused, /No path/);
+    w = new LineWorld(); w.pole = -1; w.stand(0, 0); w.stand(400, 0); r = await build(w, "__line('Bus', [[0, 0], [400, 0]])"); assert.equal(r.ok, false);
+    w = new LineWorld(); w.noStops = true; assert.match((await build(w, "__line('Bus', [[0, 0], [400, 0]])")).refused, /none that stands alone/);
+});
+test('br line action=create runs __line; the other actions are plain ops', () => withGame({ startHours: at('2028-01-11 10:00'), opMs: 0 }, async (g) => {
+    const e = { GAMEFACE_HOST: '127.0.0.1', GAMEFACE_PORT: String(g.port), SRM_STEAM_GAMEPROCESS_LOG: path.join(tmp, 'none.log') };
+    g.world = new LineWorld();
+    const a = await run('br.mjs', ['line', 'action=create', 'type=Bus', 'stops=[[0,0],[400,0]]', 'vehicles=4', '--pick', 'line,target'], e);
+    assert.equal(a.code, 0, a.out); assert.deepEqual(JSON.parse(a.out), { line: 'Bus 1', target: 4 });
+    g.world = new LineWorld(() => 'Road required');
+    const b = await run('br.mjs', ['line', 'action=create', 'type=Bus', 'stops=[[0,0],[400,0]]', 'tries=1', '--pick', 'line'], e);
+    assert.equal(b.code, 1, b.out); assert.match(b.out, /Road required/);
+}));
 test('__net: every point in the middle of the view, heights, and the point the game refused', async () => {
     let w = new BuildWorld(); let r = await build(w, "__net('Road', [[0, 0], [900, 0], [900, 700]])");
     assert.deepEqual([r.ok, r.built, w.clicks.length], [true, 2, 3], JSON.stringify(r));

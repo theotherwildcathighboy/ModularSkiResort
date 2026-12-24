@@ -92,7 +92,7 @@ Older notes cite this README by section name. Each section kept its name:
 | [ref/ops.md](ref/ops.md) | Calling it: every op with its arguments and reply |
 | [ref/saves.md](ref/saves.md) | Save and load (unlock dialogs, without window focus, a save copied into Saves). Test saves. Save at an instant. Old-save load check |
 | [ref/filming.md](ref/filming.md) | Names in a photo. Filming: `campath`, `glide`, `ui`, `overlay`, `fps`, `terrain`, Move It, Fitting a building, `wind` |
-| [ref/building.md](ref/building.md) | Building a test city. Placing (`__place`, `__net`). Building a city from scratch. The Resort Planner Build / fee / Undo. Replay a field map |
+| [ref/building.md](ref/building.md) | Building a test city. Placing (`__place`, `__net`). A transit line. Building a city from scratch. The Resort Planner Build / fee / Undo. Replay a field map |
 | [ref/playing.md](ref/playing.md) | How the game works, for testing: time, a citizen's day, leisure, tourists, car or transit, lines and depots, parking, services |
 | [ref/measuring.md](ref/measuring.md) | Soak of a saved city. Perf budget gate. Custody riders |
 | [ref/release.md](ref/release.md) | Editor import. Packaging the release .cok |

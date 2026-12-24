@@ -37,7 +37,7 @@ namespace SkiTestBridge
         {
             public string Doing;
             public float3 At;
-            public Entity PathOf;      // the creature, or the car that carries its path
+            public Entity Creature, PathOf;   // PathOf: the creature, or the car that carries its path
             public bool PathFailed;
         }
 
@@ -48,7 +48,7 @@ namespace SkiTestBridge
             if (args["citizen"] != null)
                 return WhyCitizen(WhyPerson(ParseEntity((string)args["citizen"])));
             float3? near = TransitNear(args["near"]);
-            return near != null ? WhyNear(near.Value) : throw new ArgumentException("why: citizen=index:version, or near=x,z,radius");
+            return near != null ? WhyNear(near.Value) : throw new ArgumentException("why: citizen=index:version, or near=x,z,radius (or an id or prefab name)");
         }
 
         /// <summary>The citizen behind a creature on the street or behind a car, so the id of what one sees works too.</summary>
@@ -171,7 +171,7 @@ namespace SkiTestBridge
 
         private WhyMove WhyMoveOf(Entity creature)
         {
-            var move = new WhyMove { Doing = "walks", PathOf = creature };
+            var move = new WhyMove { Doing = "walks", Creature = creature, PathOf = creature };
             PlaceOf(creature, out move.At);
             if (EntityManager.TryGetComponent(creature, out CurrentVehicle ride) && EntityManager.Exists(ride.m_Vehicle))
             {
@@ -217,7 +217,7 @@ namespace SkiTestBridge
         {
             if (outside)
             {
-                PathReading path = ReadPath(move.PathOf, WhyWalkSpeed(move.PathOf));
+                PathReading path = ReadPath(move.PathOf, WhyWalkSpeed(move.Creature));
                 JObject left = path.Row();
                 left["what"] = "left";
                 left["note"] = "the game drops the cost of a trip when it starts: `trip citizen=...` asks for it again from here";
@@ -246,7 +246,7 @@ namespace SkiTestBridge
         private float WhyWalkSpeed(Entity creature)
         {
             return EntityManager.TryGetComponent(creature, out PrefabRef prefab) && EntityManager.TryGetComponent(prefab.m_Prefab, out HumanData human) && human.m_WalkSpeed > 0f
-                ? human.m_WalkSpeed : PathWalkSpeed;
+                ? human.m_WalkSpeed : PeopleWalkSpeed();
         }
 
         private JObject WhyHousehold(Entity household)
@@ -439,7 +439,7 @@ namespace SkiTestBridge
                 if (i % step != 0)
                     continue;
                 read++;
-                PathReading path = ReadPath(move.PathOf, WhyWalkSpeed(move.PathOf));
+                PathReading path = ReadPath(move.PathOf, WhyWalkSpeed(creature));
                 double left = path.Seconds * TransitClockMinutesPerSecond;
                 minutes.Add(left);
                 slowest.Add((left, $"{EntityId(citizen)} {purpose}: {move.Doing}, {away:0.0} km away, {path.Words()}"));

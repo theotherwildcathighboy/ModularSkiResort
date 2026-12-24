@@ -31,6 +31,7 @@ namespace SkiTestBridge
     {
         /// <summary>One second of the simulation (60 frames) in minutes of the game clock: a day has 262,144 frames.</summary>
         private const double TransitClockMinutesPerSecond = 60.0 * 1440.0 / 262144.0;
+        private const float TransitNearDefaultM = 300f;
 
         private sealed class TransitLine
         {
@@ -120,6 +121,7 @@ namespace SkiTestBridge
 
             var rows = new JArray();
             var text = new JArray();
+            var queues = new List<(string Line, int Waiting, int Seats)>();
             foreach (TransitLine line in shown)
             {
                 List<TransitStop> stops = near == null ? line.Stops : line.Stops.Where(s => TransitDistance(s, near.Value) <= near.Value.z).ToList();
@@ -127,6 +129,8 @@ namespace SkiTestBridge
                     continue;
                 rows.Add(TransitRow(line, stops, withStops, near, out string words));
                 text.Add(words);
+                if (!line.Cargo)
+                    queues.Add((line.Name, stops.Sum(s => s.Waiting), TransitFreeSeatsPerHour(line)));
             }
             var pools = new JArray();
             var warnings = new JArray();
@@ -143,7 +147,30 @@ namespace SkiTestBridge
             }
             foreach (JToken warning in warnings)
                 text.Add("WARNING " + (string)warning);
+            foreach (string words in TransitQueues(queues))
+                text.Add(words);
             return new JObject { ["time"] = TimeState()["dateTime"], ["lines"] = rows, ["depots"] = pools, ["warnings"] = warnings, ["text"] = text };
+        }
+
+        /// <summary>The free seats that pass a stop of the line in one hour on the clock, as full as its vehicles are now. Who gets out frees more.</summary>
+        private static int TransitFreeSeatsPerHour(TransitLine line)
+        {
+            if (line.Active == 0 || line.Duration <= 0f)
+                return 0;
+            double vehicles = 60.0 / TransitClockMinutesPerSecond * line.Active / line.Duration;
+            return (int)Math.Round(vehicles * Math.Max(0, line.Capacity - line.Riders) / line.Active);
+        }
+
+        /// <summary>Where the people wait: the five longest queues, and every line that cannot take its own within an hour.</summary>
+        private static IEnumerable<string> TransitQueues(List<(string Line, int Waiting, int Seats)> queues)
+        {
+            List<(string Line, int Waiting, int Seats)> waiting = queues.Where(q => q.Waiting > 0).OrderByDescending(q => q.Waiting).ToList();
+            if (waiting.Count == 0)
+                yield break;
+            yield return "MOST PEOPLE WAITING: " + string.Join(", ", waiting.Take(5).Select(q => $"{q.Line} {q.Waiting}"));
+            string[] over = waiting.Where(q => q.Waiting > q.Seats).Select(q => $"{q.Line} ({q.Waiting} wait, {q.Seats} free seats)").ToArray();
+            if (over.Length > 0)
+                yield return "MORE WAITING THAN FREE SEATS PASS IN AN HOUR: " + string.Join(", ", over);
         }
 
         /// <summary>{line, vehicles: a number or "max"}. The target counts at once; vehicles come and go while the simulation runs.</summary>
@@ -330,15 +357,28 @@ namespace SkiTestBridge
             throw new ArgumentException($"no line '{name}'. Lines: {string.Join(", ", lines.Select(l => l.Name))}");
         }
 
-        private static float3? TransitNear(JToken near)
+        /// <summary>"x,z,radius", or something that stands in the city, by id or prefab name, with or without a radius: "SkiLodgeGrand,500".
+        /// Returns x, z, radius. Shared by the ops transit, why and parking.</summary>
+        private float3? TransitNear(JToken near)
         {
             if (near == null)
                 return null;
-            float[] v = near is JArray a ? a.Select(x => (float)x).ToArray()
-                : ((string)near).Split(',').Select(x => float.Parse(x.Trim(), CultureInfo.InvariantCulture)).ToArray();
-            if (v.Length != 3 || v[2] <= 0f)
-                throw new ArgumentException("near: x,z,radius in meters");
-            return new float3(v[0], v[1], v[2]);
+            string[] parts = near is JArray list ? list.Select(x => Convert.ToString(((JValue)x).Value, CultureInfo.InvariantCulture)).ToArray()
+                : ((string)near).Split(',').Select(p => p.Trim()).ToArray();
+            bool Number(string text, out float value) => float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out value);
+            float3 found = new float3(0f, 0f, TransitNearDefaultM);
+            bool point = Number(parts[0], out found.x);
+            bool good = point ? parts.Length == 3 && Number(parts[1], out found.y) && Number(parts[2], out found.z) : parts.Length == 1 || (parts.Length == 2 && Number(parts[1], out found.z));
+            if (!good || parts[0].Length == 0 || found.z <= 0f)
+                throw new ArgumentException("near: x,z,radius in meters, or an entity id or a prefab name with an optional radius (346188:3,300)");
+            if (!point)
+            {
+                Entity e = PlaceNamed(parts[0]);
+                if (!PlaceOf(e, out float3 at))
+                    throw new ArgumentException($"near: {MarketName(e)} has no place on the map");
+                found.xy = at.xz;
+            }
+            return found;
         }
 
         private static float TransitDistance(TransitStop stop, float3 near)
@@ -360,7 +400,7 @@ namespace SkiTestBridge
                 ["target"] = line.Target, ["active"] = line.Active, ["least"] = line.Least, ["max"] = line.Most, ["notEnoughVehicles"] = line.Short,
                 ["riders"] = line.Riders, ["capacity"] = line.Capacity, ["usePct"] = line.Capacity > 0 ? (JToken)Math.Round(100.0 * line.Riders / line.Capacity, 1) : null,
                 ["intervalS"] = Math.Round(line.Interval), ["intervalNowS"] = line.Active > 0 ? (JToken)Math.Round(real) : null,
-                ["roundS"] = Math.Round(line.Duration), ["stopCount"] = line.StopCount, ["waiting"] = waiting, ["waitS"] = Math.Round(wait),
+                ["roundS"] = Math.Round(line.Duration), ["stopCount"] = line.StopCount, ["waiting"] = waiting, ["freeSeatsPerHour"] = TransitFreeSeatsPerHour(line), ["waitS"] = Math.Round(wait),
                 ["worstStop"] = worst.Waiting > 0 ? TransitStopRow(worst, near) : null,
             };
             if (withStops)
@@ -401,6 +441,8 @@ namespace SkiTestBridge
                     if (!EntityManager.TryGetComponent(EntityManager.GetComponentData<PrefabRef>(entity).m_Prefab, out TransportDepotData data))
                         continue;
                     UpgradeUtils.TryCombineData(EntityManager, entity, ref data);
+                    if (data.m_TransportType == TransportType.None)
+                        continue;   // keeps vehicles for something else: no line can ask it
                     if (!pools.TryGetValue(data.m_TransportType, out TransitDepots pool))
                         pools[data.m_TransportType] = pool = new TransitDepots();
                     TransitDepot(entity, data, pool);

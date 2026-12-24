@@ -1,6 +1,7 @@
 // Generic build helpers for player-like city building through the bridge `tool` op + real clicks (citybuilder round).
 // __place(prefab, x, z, {yaw, tries, step, turn}): one object. __net(prefab, [[x, z, height?], ...], mode): a net, one click per point.
-// Both frame the camera from above first, read the game's verdict before every click and click only when it allows the object. Both return
+// __line(type, stops, {vehicles}): a transit line with its stops.
+// They frame the camera from above first, read the game's verdict before every click and click only when it allows the object. They return
 // {ok, ...} with the game's own words in `refused` when it does not. They refuse while `pointer hold` is on (__heldRefusal). Refuse,
 // not release: a release would drop the held pixel and its deadline that the test chose, and the clicks are real input that needs the
 // window focus the hold stands in for.
@@ -126,6 +127,68 @@ window.__net = async (prefab, pts, mode = "Straight") => {
   // Below ground the game builds another prefab, so a tunnel counts 0 here
   if (!stop && !built && !pts.some(p => p[2] < 0)) stop = { refused: "clicked every point, but no new " + prefab + " stands in the city" };
   return Object.assign({ ok: !stop, prefab, built }, high ? { heights } : {}, stop);
+};
+// A whole transit line through the game's route tool: finds or places the stops, clicks them in order, closes the round at the first one, sets the
+// vehicles and reads the line back. stops: [x, z], a stop's or building's id, or a prefab name. A stop of the type within `reach` meters is used
+// again (0 = always a new one). Every click waits for the tool's own paths, because it ignores a click before they are ready. On a refusal no
+// line exists; `placed` lists the new stops that stay.
+window.__line = async (type, stops, { vehicles = null, reach = 40, prefab, stop, tries = 25 } = {}) => {
+  const refused = await __heldRefusal("__line"); if (refused) return { ok: false, type, refused };
+  const op = async (o) => JSON.parse(await __cmd(o));
+  const planOf = () => op({ op: "line", action: "plan", type, stops, reach, prefab, stop });
+  const plan = await planOf(); if (!plan.ok) return { ok: false, type, refused: plan.error };
+  const placed = [], at = [];
+  const fail = (words, i) => Object.assign({ ok: false, type, refused: words, placed }, i === undefined ? {} : { stoppedAt: i });
+  for (const [i, s] of plan.stops.entries()) {
+    if (s.entity) { at.push(s); continue; }
+    if (!plan.stopPrefab) return fail("no " + type + " stop within " + reach + " m of " + s.wanted + ", and the game has none that stands alone", i);
+    const r = await __place(plan.stopPrefab, s.x, s.z, { tries, step: 4 });
+    if (!r.ok) return fail("stop at " + s.wanted + ": " + r.refused, i);
+    placed.push(r.entity); at.push({ entity: r.entity, x: r.x, z: r.z, wanted: s.wanted });
+  }
+  const tool = await op({ op: "tool", prefab: plan.linePrefab }); if (!tool.ok) return fail(tool.error);
+  // The cursor on the stop itself: a pole is thin, so a few spots around it. Then the paths, and the game's verdict.
+  const aim = async (s) => {
+    const camera = await __frame([[s.x, s.z]], 160); if (camera) return camera;
+    let words = [], t = null;
+    for (const [dx, dz] of [[0, 0], [0.7, 0], [-0.7, 0], [0, 0.7], [0, -0.7], [1.5, 0], [-1.5, 0], [0, 1.5], [0, -1.5], [2.5, 2.5], [-2.5, -2.5], [2.5, -2.5], [-2.5, 2.5]]) {
+      const v = await __verdict(s.x + dx, s.z + dz, 8); words = v.words; if (v.stop) return words.join("; ");
+      t = await op({ op: "line", action: "tool" }); if (!t.ok) return t.error;
+      if (!t.last || t.last.stop !== s.entity) continue;
+      for (let k = 0; k < 60 && !(t.pathReady && t.canApply); k++) { await __sleep(250); t = await op({ op: "line", action: "tool" }); }
+      if (t.pathReady && t.canApply) return null;
+      return (t.pathReady ? __tips().split(" | ").map(w => w.split("@")[0]).slice(-6).join("; ") : "the tool's path search did not end") || "the game gave no reason";
+    }
+    return "the tool finds no stop " + s.entity + " under the cursor at " + s.x + "," + s.z;
+  };
+  let made = null;
+  try {
+    for (let i = 0; i <= at.length; i++) {
+      const s = at[i % at.length], last = i === at.length, name = last ? "back to the first stop" : "stop " + (s.wanted || s.entity);
+      let done = false, words = "";
+      for (let k = 0; k < 3 && !done; k++) {
+        const no = await aim(s); if (no) return fail(name + ": " + no, i % at.length);
+        if (last && (await op({ op: "line", action: "tool" })).tooltip !== "CompleteRoute") { words = "the tool does not offer to close the line"; continue; }
+        const c = JSON.parse(await __st({ op: "seq", steps: [{ op: "click", after: 20 }] })); if (c.error) return fail(name + ": " + c.error, i % at.length);
+        const t = await op({ op: "line", action: "tool" });
+        if (last) { const now = await planOf(); made = now.ok ? now.lines.find(e => !plan.lines.includes(e)) : null; done = !!made; }
+        else done = t.state === "Create" && t.points === i + 2;
+        words = "the tool did not take the click (" + t.state + ", " + t.points + " points)";
+        if (!done && (last ? t.state !== "Create" : t.points !== Math.max(1, i + 1) || !/^(Default|Create)$/.test(t.state))) break;   // something else happened: a second click could change another line
+      }
+      if (!done) return fail(name + ": " + words, i % at.length);
+    }
+  } finally { await __cmd({ op: "tool" }); }
+  const warnings = [];
+  if (vehicles !== null) {
+    let r;
+    for (let k = 0; k < 20; k++) { r = await op({ op: "transit", action: "set", line: made, vehicles }); if (r.ok || !/travel time/.test(r.error)) break; await __sleep(500); }
+    if (r.ok) warnings.push(...r.warnings); else warnings.push("vehicles not set: " + r.error);
+  }
+  const read = await op({ op: "transit", line: made }), row = read.ok ? read.lines[0] : null;
+  if (!row) warnings.push("the line is there, but transit does not read it: " + read.error);
+  else if (row.stopCount !== at.length) warnings.push("the line has " + row.stopCount + " stops, " + at.length + " were asked");
+  return { ok: true, type, line: row ? row.line : made, entity: made, stops: at.map(s => ({ entity: s.entity, x: s.x, z: s.z, wanted: s.wanted, new: placed.includes(s.entity) })), placed, target: row && row.target, max: row && row.max, warnings, text: row ? read.text[0] : "" };
 };
 window.__count = async (comp, match) => { const r = JSON.parse(await __cmd({ op: "dump", all: [comp], limit: 500 })); return (r.rows || []).filter(x => !match || new RegExp(match).test(x.prefab)).map(x => x.prefab + "@" + (x.entity || x.id || "")).join(", ") + " (" + r.count + ")"; };
 // Bulldoze the object at (x, z) with the vanilla bulldozer (B), confirming the tooltip's "Yes" when it asks.

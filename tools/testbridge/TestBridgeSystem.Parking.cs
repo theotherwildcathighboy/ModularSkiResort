@@ -42,7 +42,7 @@ namespace SkiTestBridge
         {
             if (m_City.City == Entity.Null)
                 throw new InvalidOperationException("no city loaded");
-            float3 near = TransitNear(args["near"]) ?? throw new ArgumentException("parking: near=x,z,radius");
+            float3 near = TransitNear(args["near"]) ?? throw new ArgumentException("parking: near=x,z,radius (or an id or prefab name)");
             var places = new Dictionary<(Entity, string), ParkingPlace>();
             var laneTo = new Dictionary<Entity, ParkingPlace>();
             ParkingLanes(near, places, laneTo);

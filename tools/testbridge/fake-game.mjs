@@ -68,6 +68,43 @@ export class BuildWorld {
     }
 }
 
+/** The same ground with stops and the route tool, for __line. A stop is found only within half a meter of its pole; a click counts only when the
+ *  path search of the preview is over (`slow` reads later), as in the game. */
+export class LineWorld extends BuildWorld {
+    constructor(refuse) {
+        super(refuse); this.known = ['Bus Line', 'BusStop']; this.points = []; this.lines = []; this.slow = 2; this.wait = 0; this.vehicles = null; this.noTime = 1; this.drop = 0;
+    }
+    stand(x, z) { const entity = `${this.next++}:1`; this.rows.push({ entity, prefab: 'BusStop', comp: 'Transform', Transform: { m_Position: { x, y: 0, z }, m_Rotation: { value: { x: 0, y: 0, z: 0, w: 1 } } } }); return entity; }
+    stopAt(x, z, m) { return this.rows.find((r) => r.prefab === 'BusStop' && Math.hypot(r.Transform.m_Position.x - x, r.Transform.m_Position.z - z) <= m); }
+    under() { return this.at ? this.stopAt(...this.at, this.pole ?? 0.5) : null; }
+    step(s) {
+        if (this.tool !== 'Bus Line' || s.op !== 'click') { if (s.op === 'move') this.wait = this.slow; return super.step(s); }
+        this.clicks.push([...this.at]);
+        const stop = this.under()?.entity;
+        if (this.drop > 0) { this.drop--; return; }
+        if (!stop || this.why() || this.wait > 0) return;
+        if (this.points.length >= 2 && this.points[0] === stop) { this.lines.push({ entity: `${this.next++}:1`, stops: this.points }); this.points = []; } else this.points.push(stop);
+        this.wait = this.slow;
+    }
+    op(q) {
+        if (q.op === 'line' && q.action === 'plan') {
+            const stops = q.stops.map((p) => { const r = this.stopAt(p[0], p[1], q.reach); return r ? { wanted: String(p), entity: r.entity, x: r.Transform.m_Position.x, z: r.Transform.m_Position.z } : { wanted: String(p), entity: null, x: p[0], z: p[1] }; });
+            return { ok: true, linePrefab: 'Bus Line', stopPrefab: this.noStops ? null : 'BusStop', stops, lines: this.lines.map((l) => l.entity) };
+        }
+        if (q.op === 'line' && q.action === 'tool') {
+            const stop = this.under()?.entity ?? null;
+            return { ok: true, state: this.points.length ? 'Create' : 'Default', tooltip: this.points.length >= 2 && stop === this.points[0] ? 'CompleteRoute' : 'AddWaypoint', canApply: !this.why(), pathReady: this.wait-- <= 0, points: this.points.length + 1, last: this.at ? { x: this.at[0], z: this.at[1], stop } : null };
+        }
+        if (q.op === 'transit') {
+            const line = this.lines.find((l) => l.entity === q.line);
+            if (!line) return { ok: false, error: `no line '${q.line}'` };
+            if (q.action === 'set') { if (this.noTime-- > 0) return { ok: false, error: 'Bus 1 has no travel time yet (no path)' }; this.vehicles = Math.min(9, q.vehicles); return { ok: true, warnings: q.vehicles > 9 ? ['the game allows 1 to 9'] : [] }; }
+            return { ok: true, lines: [{ line: 'Bus 1', stopCount: line.stops.length, target: this.vehicles ?? 3, max: 9 }], text: ['Bus 1: 0 of 3 vehicles'] };
+        }
+        return super.op(q);
+    }
+}
+
 export class FakeGame {
     /** hoursPerSecond: game hours per real second at speed 8. opMs: how long an op takes to answer (a frame or two in the game). */
     constructor(fx, { hoursPerSecond = 20, startHours, opMs = 16 } = {}) {
