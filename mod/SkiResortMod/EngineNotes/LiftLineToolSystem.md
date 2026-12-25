@@ -245,8 +245,8 @@ The loose ends come from the census (`LineOwners`), like the ropes.
 
 ## Refused builds
 `RequestBuild` refuses ALONG, a crossing that cannot be built, a T-bar fault and BACKWARD. The game may still refuse the Temps. Then the
-notice follows the error type it flagged most (`LiftLineInput.RefusedKey`; lines of the 1.7.0f1 tree):
-- LowElevation: on a net that must be elevated, neither the edge nor one of its nodes stands at twice the elevation limit of the net
+notice follows the error type it flagged most (`LiftLineInput.RefusedKey`, code lines of 1.7.0f1):
+- LowElevation: the net must be elevated (RequireElevated). The edge and both of its nodes stand lower than twice its elevation limit
   (Game.Net/ValidationHelpers.cs:1551-1566).
 - NotEnoughClearance: the height boxes overlap only in the clearance zone (ValidationHelpers.cs:406-409).
 - InvalidShape and TightCurve: the edge or node geometry folds (ValidationHelpers.cs:1436-1450).
