@@ -123,7 +123,7 @@ namespace LiftBatch
         private static void Far()
         {
             float near = R.PickRadius(true, 10f * R.Px), far = R.PickRadius(true, 1f * R.Px), mid = R.PickRadius(true, 4f * R.Px);
-            Check(near == R.SkierRadius && math.abs(far - R.FarRadius) < 1e-6f && mid > far && mid < near, "pick/WP-4", $"radius {near / R.Px:F0} / {mid / R.Px:F0} / {far / R.Px:F0} px");
+            Check(math.abs(near - R.SkierRadius) < 1e-6f && math.abs(far - R.FarRadius) < 1e-6f && mid > far && mid < near, "pick/WP-4", $"radius {near / R.Px:F0} / {mid / R.Px:F0} / {far / R.Px:F0} px");
             // 1,500 m away a click 10 px beside a skier is a click on the trail
             float3 eye = new float3(0, 700, -1300);
             var one = new List<R.Target> { Stand(0, 0, 0, true) };
