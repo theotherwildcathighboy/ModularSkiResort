@@ -3154,7 +3154,7 @@ export const TRAIL_OPEN_SHARE_PCT = 60;
 
 /** At night a trail's detail leads with the night reason; its snow line follows only when the snow would still keep the trail shut in the
  *  morning: a patchy or estimated-closed trail, a gap in the snow (top-to-bottom rule), or a closed trail under the opening share. A
- *  trail open by its snow, or closed at the opening share or more (it waits for the morning check), keeps no snow line. */
+ *  trail open by its snow, or closed at the opening share or more (it opens in the morning), keeps no snow line. */
 export function nightSnowLineShown(live: Pick<RunLive, "openState" | "snowPct" | "snowGap" | "snowEstimated"> | null | undefined): boolean {
   if (!live) return false;
   if (live.openState === OPEN_STATE.Open || live.openState === OPEN_STATE.None) return false;
@@ -3163,8 +3163,8 @@ export function nightSnowLineShown(live: Pick<RunLive, "openState" | "snowPct" |
   return live.snowPct < TRAIL_OPEN_SHARE_PCT;
 }
 
-/** A closed trail whose snow already reaches the opening share (no gap in it) is not shut by its snow: it waits for the morning check (the
- *  patrol's daily decision, C# TrailSnowRules.GatedState: it opens only then, after holding the bar for hours), or for the season. Its row
+/** A closed trail whose snow already reaches the opening share (no gap in it) is not shut by its snow: it waits for the patrol
+ *  (C# TrailSnowRules.GatedState: it opens at 07:00 or a later full hour up to 12:00, after holding the bar for hours), or for the season. Its row
  *  must not say "It opens at 60%" while 71% of it has the snow. */
 export function closedWaitsForCheck(live: Pick<RunLive, "openState" | "snowPct" | "snowGap" | "snowEstimated"> | null | undefined): boolean {
   if (!live || live.openState !== OPEN_STATE.Closed || live.snowEstimated) return false;

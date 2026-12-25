@@ -59,7 +59,7 @@ namespace SkiResortMod.Systems
         /// <summary>A run the skier graph routes new skiers onto: it takes skiers (<paramref name="takesSkiers"/>, the
         /// catalog's Open, TakesSkiers) and its snow holds it open (FlagSnowOpen, the bit the trail signs read, TrailSignRules.ShowsClosed).
         /// The bit gates the pistes and the cat tracks (<paramref name="trailKind"/>; a bare cat track kept a lift running with nothing to
-        /// ski): the snow model writes it for each of them, once a day at the patrol's morning check (TrailSnowRules.GatedState), so it does
+        /// ski): the snow model writes it for each of them, at the patrol's checks in the morning (TrailSnowRules.GatedState), so it does
         /// not flip the graph each poll. A bowl has no snow-open bit: <paramref name="bowlSnowOpen"/> is its measured state with a one-hour
         /// hold (SkiSnowInjectionSystem.BowlRoutes; true until it is measured). A run with no SkiTrail (kind 0, a 1.0.x area run) is not
         /// gated.</summary>

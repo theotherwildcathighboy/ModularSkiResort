@@ -60,6 +60,7 @@ namespace SkiResortMod.Systems
         private SkiDaySystem m_SkiDays;       // the live precipitation (lazily: no update order between the two)
         private double m_LastHour = double.NaN;
         private int m_MorningChecks;
+        private readonly float[] m_AirAhead = new float[14];   // LastsTheDay's hours: 07:00 to 20:00 at most
 
         private readonly Dictionary<Entity, TrailSnowModel> m_Models = new Dictionary<Entity, TrailSnowModel>();
         private readonly Dictionary<Entity, float[]> m_Traffic = new Dictionary<Entity, float[]>();
@@ -169,6 +170,7 @@ namespace SkiResortMod.Systems
             // the season rules: the patrol's morning check (TrailSnowRules.GatedState), the rain gate of the guns; the season itself per trail below.
             double hour = SkiDayRules.HourOf(m_Time.normalizedTime);
             bool check = TrailSnowRules.CrossedMorningCheck(m_LastHour, hour, dtHours);
+            bool openCheck = TrailSnowRules.CrossedOpenCheck(m_LastHour, hour, dtHours);
             m_LastHour = hour;
             if (check)
                 m_MorningChecks++;
@@ -193,6 +195,9 @@ namespace SkiResortMod.Systems
                 Continuity = true,   // The top-to-bottom rule is always on
                 Seasons = true,
                 MorningCheck = check,
+                OpenCheck = openCheck,
+                AirAheadC = m_AirAhead,
+                AirAhead = openCheck && !check ? m_SnowLine.GetTemperaturesAhead(TrailSnowRules.DayEndHour - hour, m_AirAhead) : 0,
                 Raining = precip >= SkiDayRules.SnowPrecipMin,   // NaN (no ring yet) reads dry
             };
             // when: a trail without lights from its sunset close on, a lit one from 22:00 on
@@ -342,7 +347,7 @@ namespace SkiResortMod.Systems
                 Mod.Log.Info($"{Tag} [resample] {SkiLog.Ent(t.Entity)} ({from}): {saved.Length} -> {m.Count} segment(s) by arc length " +
                              $"({m.LengthM:F0} m at {m.StepM:F1} m)");
             }
-            TrailSnowRules.LoadMeasure(m, true);   // the share alone does not decide a new or loaded trail before its first read
+            TrailSnowRules.LoadMeasure(m, true, have == null && saved != null);   // the share alone does not decide a new or loaded trail before its first read
             m.MadeShows = have != null && have.MadeShows;   // the latch of the trail before the edit
             m.MadeShows = TrailSnowRules.MadeShowsNext(m);
             return m;
