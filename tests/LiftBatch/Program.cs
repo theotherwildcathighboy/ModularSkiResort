@@ -46,6 +46,15 @@ namespace LiftBatch
                 return s_Failures;
             }
 
+            if (Environment.GetEnvironmentVariable("LIFTBATCH_ONLY") == "numbers")
+            {
+                TowerNumberTests.Run(Check);
+                ChairNumberTests.Run(Check);
+                ChairNumberTests.Dump(Environment.GetEnvironmentVariable("CHAIR_NUMBERS_OUT"));   // for assets/blender/chair_numbers.py --preview
+                Console.WriteLine("SUMMARY  LiftBatch (TN + CN only) checks=" + s_Checks + " failures=" + s_Failures);
+                return s_Failures;
+            }
+
             if (Environment.GetEnvironmentVariable("LIFTBATCH_ONLY") == "look")
             {
                 LiftLookTests.Run(Check);
@@ -323,6 +332,7 @@ namespace LiftBatch
             foreach (string line in LiftPassTests.Report)
                 Console.WriteLine("PASS  " + line);
             TowerNumberTests.Run(Check);
+            ChairNumberTests.Run(Check);
             LoopPaceTests.Run(Check);
             AlignTests.Run(Check);
             WheelTests.Run(Check);
