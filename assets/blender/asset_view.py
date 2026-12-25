@@ -8,7 +8,7 @@ Previews only: reads the game's imported data, writes PNG files under --out, cha
 
 jobs.json is a list of {"key", "mesh": name or list | "vanilla": name | "built": folder of a new build ("mesh" then names the
 shipped mesh whose colors it takes), "shots": [...], "light": "day" | "dusk" | "snow",
-"ground": "snow" | "grass"}.
+"ground": "snow" | "grass", "slot1": [r, g, b] a trial color for recolor slot 1, in the values of the prefab}.
 A shot is [name, [dx, dy, dz], distance m, aim, width px, height px, tilt]. The picture shows what a 1080 px high game frame with
 its 45 degree lens shows at that distance, cropped to width x height, so a pixel here is a pixel in the game.
 aim: "center", "low" (1.5 m over the ground), or [x, y, z] in meters from the ground center of the bounds.
@@ -53,7 +53,7 @@ class Shipped:
         vlib.BENCH = cache
         self.cache = cache
         os.makedirs(cache, exist_ok=True)
-        self.by_cid = {}
+        self.by_cid, self.slot1 = {}, None
         for p in glob.glob(os.path.join(data, "**", "*.cid"), recursive=True):
             self.by_cid[open(p, encoding="ascii", errors="ignore").read().strip()] = p[:-4]
         self.images = {}
@@ -105,7 +105,7 @@ class Shipped:
         return {k: "".join(v[i + 1] + v[i] for i in range(0, 32, 2)) for k, v in s.items()}
 
     def tint(self, mesh):
-        """The first color set of the mesh prefab: three recolor slots."""
+        """The first color set of the mesh prefab: three recolor slots. A job can try another color for slot 1."""
         t = self.prefab(mesh)
         tint = [(1.0, 1.0, 1.0)] * 3
         j = t.find('"m_ColorVariations"')
@@ -114,6 +114,8 @@ class Shipped:
                               r'([-\d.eE+]+),\s*[-\d.eE+]+\s*\}', t[j:])
             if len(cols) >= 3:
                 tint = [tuple(srgb([float(v) for v in c])) for c in cols[:3]]
+        if self.slot1:
+            tint[0] = tuple(srgb(self.slot1))
         return tint
 
     def load(self, mesh):
@@ -479,6 +481,7 @@ def main():
             main.src = Shipped(a.data, a.scripts, a.cache)
         src = main.src
         src.images = {}
+        src.slot1 = j.get("slot1")
         try:
             objs = vanilla_objects(j["vanilla"], a.cache, a.scripts) if "vanilla" in j else []
             if "built" in j:

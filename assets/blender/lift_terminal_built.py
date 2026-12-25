@@ -4,8 +4,10 @@ The machine, the rope, the lot and every sub-object place stay as they are. This
 reads as a building: how each load comes down, how each roof sheds snow and which part is made of what.
 
 - Structure: each leg stands on its own concrete pier, with a gusseted base plate and anchor bolts.
-- Machine house: ribbed light sheet, dark corner trims, a low gable roof with an overhang, seams, rake boards, gutters and
-  larger operator windows with sills.
+- Machine house: ribbed light sheet, dark corner trims, a low gable roof with an overhang, seams and rake boards, and one
+  band of windows per side with sills. The widest band looks down the line.
+- Machine: the sheave trains are galvanized and the bullwheel is light gray, so both read against the painted frame.
+- Cabinets: light electrical gray, with doors, handles and warning labels.
 - Operator hut: the hut of the T-bar (plank siding, dark corner boards, green door, lean-to sheet roof, stovepipe).
 - Loading deck: boards on beams and posts, and a longer, flatter ramp with edge beams.
 
@@ -34,22 +36,21 @@ DROP = ("houseroof", "drip_", "ladder_roof", "lrung_roof", "cabwin_", "winframe_
         "beamdrum_")
 DROP_EXACT = ("house", "hut")
 
-_LOD1_GONE = ("roofseam", "winsill", "signframe", "conduit", "deckpost", "hutsill", "gutter", "downpipe", "anchor",
-              "basefin", "ladderstrut", "stovecap", "deckcore")
+_LOD1_GONE = ("roofseam", "winsill", "signframe", "conduit", "deckpost", "hutsill", "anchor", "basefin", "ladderstrut",
+              "stovecap", "deckcore", "cabinetdoor", "cabinethandle", "cabinetlabel", "hatchlabel", "makerplate")
 _LOD2_GONE = ("rakeboard", "corner", "hutcorner", "stovepipe", "roofvent", "deckbeam", "rampbeam", "ridgecap",
               "houseskirt")
 
 _CONTACTS = {
     "each leg stands on its pier on a gusseted base plate with anchor bolts":
         "beamdrum:beamdrum pad:pier flange:pier leg:pier anchor:flange anchor:pier basefin:flange basefin:leg",
-    "machine house: floor channel on the rails, corner trims, gable roof with rakes, ridge, seams, gutters and vent":
-        "house:houseskirt houseskirt:rail houseskirt:wheeldisc grate:houseskirt catbrk:houseskirt corner:house "
+    "machine house: floor channel on the rails, corner trims, gable roof with rakes, ridge, seams and vent":
+        "house:houseskirt houseskirt:rail grate:houseskirt catbrk:houseskirt corner:house "
         "corner:houseskirt corner:houseroof houseroof:rakeboard house:rakeboard houseroof:ridgecap houseroof:roofseam "
-        "ridgecap:roofseam gutter:houseroof gutter:rakeboard downpipe:gutter downpipe:house downpipe:corner "
-        "downpipe:houseskirt houseroof:roofvent ridgecap:roofvent roofseam:roofvent exhaust:roofseam rakeboard:ridgecap "
+        "ridgecap:roofseam winframe:winframe corner:winframe houseroof:roofvent ridgecap:roofvent roofseam:roofvent exhaust:roofseam rakeboard:ridgecap "
         "rakeboard:roofseam house:winsill winframe:winsill house:signframe signband:signframe door:houseskirt "
-        "corner:signframe antenna:roofseam gutter:roofseam corner:rakeboard houseroof:houseroof rakeboard:rakeboard "
-        "cabwin:winsill grate:downpipe downpipe:rail downpipe:downpipe downpipe:houseroof downpipe:post antenna:house "
+        "corner:signframe antenna:roofseam corner:rakeboard houseroof:houseroof rakeboard:rakeboard "
+        "cabwin:winsill antenna:house corner:winsill "
         "exhaust:house roofvent:roofvent corner:grate corner:post corner:rail",
     "operator hut: corner boards and sill on the walls, lean-to roof with seams, stovepipe through the roof":
         "hut:hutcorner hutbase:hutcorner hutcorner:hutroof hutcorner:hutsill hut:hutsill hutbase:hutsill door:hutsill "
@@ -59,6 +60,8 @@ _CONTACTS = {
         "deckbeam:loaddeck deckbeam:deckpost deckpost:pad deckpost:loaddeck deckcore:pad deckcore:loaddeck "
         "loadramp:rampbeam pad:rampbeam deckbeam:rampbeam deckpost:rampbeam loaddeck:rampbeam deckbeam:loadramp "
         "deckbeam:deckbeam deckpost:loadramp",
+    "cabinet doors with handle and label, a label on the house panel, a maker's plate on each front leg":
+        "cabinet:cabinetdoor cabinetdoor:cabinethandle cabinetdoor:cabinetlabel hatch:hatchlabel house:hatchlabel leg:makerplate",
     "conduits from the cabinet to the leg, struts from the main ladder to the rail end":
         "cabinet:conduit conduit:leg conduit:flange ladder:ladderstrut ladderstrut:railcap ladderstrut:rail",
 }
@@ -68,15 +71,15 @@ _NOT_WALKABLE = (
     ("ridgecap", "the ridge cap: sheet"), ("roofvent", "the ridge vent: sheet"),
     ("pier_", "the leg piers: 0.25 m concrete blocks under the base plates"),
     ("houseskirt", "the floor channel under the machine house: steel"),
-    ("gutter", "the gutters: sheet"),
     ("loadramp", "the walking ramp: a slope, not a level surface (M_RAMPS checks its slope, width and ends)"),
 )
 
 _DENSITY = {
     "house": 1.6, "houseroof": 1.3, "hutroof": 1.2, "pier_": 0.9, "loaddeck": 1.4, "loadramp": 1.3, "deckbeam": 0.8,
     "rampbeam": 0.8, "deckpost": 0.5, "deckcore": 0.3, "corner": 0.7, "hutcorner": 0.8, "hutsill": 0.6, "rakeboard": 0.7,
-    "roofseam": 0.5, "ridgecap": 0.7, "gutter": 0.6, "winsill": 0.6, "signframe": 0.6, "stovepipe": 0.6, "stovecap": 0.5,
+    "roofseam": 0.5, "ridgecap": 0.7, "winsill": 0.6, "signframe": 0.6, "stovepipe": 0.6, "stovecap": 0.5,
     "roofvent": 0.6, "conduit": 0.5, "ladderstrut": 0.5, "anchor": 0.6, "basefin": 0.6, "houseskirt": 0.8, "door_": 1.1,
+    "cabinetdoor": 0.9, "cabinethandle": 0.5, "cabinetlabel": 0.8, "hatchlabel": 0.8, "makerplate": 0.8,
 }
 
 _done = False
@@ -97,7 +100,8 @@ def install(L):
     L.M_BEVEL_EXCLUDE = L.M_BEVEL_EXCLUDE + ("house", "hutroof", "hutcorner", "hutsill")
     L.TP1_DENSITY = {**L.TP1_DENSITY, **_DENSITY}
     L.TP1_RIG_LOD0_CAP = {**L.TP1_RIG_LOD0_CAP, "drive": LOD0_CAP}
-    L.TP1_ROLES = {**L.TP1_ROLES, "hutdoor": "paint_metal", "sheet": "galv", "deckwood": "timber"}
+    L.TP1_ROLES = {**L.TP1_ROLES, "hutdoor": "paint_metal", "sheet": "galv", "zinc": "galv",
+                   "wheelpaint": "paint_metal", "elecgray": "paint_metal", "deckwood": "timber"}
     L.TP1_TONE = {**L.TP1_TONE,
                   "sheet": dict(mottle_m=0.60, mottle_stretch=2.0, mottle_amp=0.05, mottle_smooth=0.08),
                   "deckwood": dict(mottle_m=0.30, mottle_stretch=5.0, mottle_amp=0.09, mottle_smooth=0.04),
@@ -112,7 +116,10 @@ def materials(MS, L, grey):
         "hutclad": MS(**L.TP1_HUTCLAD, tint=(1.15, 0.98, 0.80)),
         "hutdoor": MS(albedo=L._lin_m((0.10, 0.32, 0.26)), metal=0.0, rough=0.55),
         "sheet": MS(texture_set="Metal032", metres_per_tile=2.0, metal=0.25, rough=0.60, tint=(1.45, 1.36, 1.28)),
-        "deckwood": MS(texture_set="PHWoodPlanksGray", metres_per_tile=1.8, metal=0.0, tint=(3.1, 2.55, 1.95)),
+        "zinc": MS(texture_set="Metal032", metres_per_tile=1.2, metal=0.25, rough=0.55, tint=(1.62, 1.58, 1.55)),
+        "wheelpaint": MS(albedo=L._lin_m((0.70, 0.71, 0.70)), metal=0.0, rough=0.50),
+        "elecgray": MS(albedo=L._lin_m((0.66, 0.68, 0.67)), metal=0.0, rough=0.50),
+        "deckwood": MS(texture_set="PHWoodPlanksGray", metres_per_tile=1.25, metal=0.0, tint=(3.1, 2.55, 1.95)),
     }
 
 
@@ -123,7 +130,8 @@ def details(D):
         "hutsill": D(), "houseskirt": D(), "door_house_leaf": D(seams_m=0.62, seam_depth_m=0.004, seam_axes="rings"),
         "door_hut_leaf": D(seams_m=0.62, seam_depth_m=0.004, seam_axes="rings"),
         "loaddeck": D(), "loadramp": D(),
-        "leg_": D(),          # a drawn tube: bolts across a round column read as dents
+        # a drawn tube with weld beads: bolts across a round column read as dents
+        "leg_": D(seams_m=1.9, seam_axes="rings", seam_width_m=0.03, seam_depth_m=-0.006),
         "rail_n": D(seams_m=2.4, seam_axes="rings", seam_width_m=0.03, seam_depth_m=0.003),
         "rail_p": D(seams_m=2.4, seam_axes="rings", seam_width_m=0.03, seam_depth_m=0.003),
     }
@@ -224,6 +232,21 @@ def _legs(L, B):
     return out
 
 
+def _band(L, plane, c, n, cuts, v0, v1, tag):
+    """A row of house windows as one band: one frame, and a mullion between two panes at each inner cut."""
+    out = [(L._frame_ring(f"winframe_{tag}", plane, c, n, cuts[0], cuts[-1], v0, v1, w=0.06, d=0.045), "darksteel")]
+    for k, (a, b) in enumerate(zip(cuts, cuts[1:])):
+        a, b = a + (0.03 if k else 0.0), b - (0.03 if k < len(cuts) - 2 else 0.0)
+        out.append((L._pane(f"cabwin_{tag}{k}", plane, c, n, a, b, v0, v1), "glass"))
+    lo, hi = sorted((c, c + n * 0.045))
+    back = ("-" if n > 0 else "+") + plane.upper()
+    for k, q in enumerate(cuts[1:-1]):
+        box = (lo, hi, q - 0.03, q + 0.03) if plane == "x" else (q - 0.03, q + 0.03, lo, hi)
+        out.append((L._mbox(f"winframe_{tag}m{k}", *box, v0, v1, drop=(back, "-Z", "+Z")), "darksteel"))
+    out.append((_sill(L, f"winsill_house_{tag}", plane, c, n, cuts[0], cuts[-1], v0), "paint1"))
+    return out
+
+
 def _windows(L, tag_prefix, plane, c, n, a, b, v0, v1, tag):
     out = [(L._pane(f"{tag_prefix}_{tag}", plane, c, n, a, b, v0, v1), "glass"),
            (L._frame_ring(f"winframe_{tag_prefix}{tag}", plane, c, n, a, b, v0, v1, w=0.06, d=0.045), "darksteel")]
@@ -261,36 +284,19 @@ def _house(L, B):
             z = lambda y: _gable(y) + t / 2.0 - 0.03
             out.append((_beam(L, f"rakeboard_{tag}{'f' if e < 0 else 'b'}", (x, 0.0, z(0.0)), (x, s * (oy + 0.02), z(oy + 0.02)),
                               0.045, 0.21), "paint1"))
-        zg = _gable(oy) + t - 0.02
-        y0, y1 = sorted((s * (oy - 0.01), s * (oy + 0.10)))
-        out.append((L._mbox(f"gutter_{tag}", ox0 + 0.03, ox1 - 0.03, y0, y1, zg - 0.11, zg), "galv"))
     out.append((_seam(L, "ridgecap", (ox0, 0.0, _gable(0.0) + t - 0.035), (ox1, 0.0, _gable(0.0) + t - 0.035), w=0.36, h=0.085),
                 "paint1"))
-    # downpipe on the uphill side: gutter -> back to the wall -> down over the rail
-    zg = _gable(oy) + t - 0.12
-    px = hx1 - 0.05
-    out.append((L._mcyl("downpipe_0", (px, -(oy + 0.04), zg + 0.02), (px, -(hw + 0.06), zg - 0.26), 0.035, 6, "none"), "galv"))
-    out.append((L._mcyl("downpipe_1", (px, -(hw + 0.06), zg - 0.24), (px, -(hw + 0.06), hz0 - 0.02), 0.035, 6, "bottom"),
-                "galv"))
     # ridge vent
     zr = _gable(0.0) + t
     out.append((L._mcyl("roofvent_0", (0.9, 0.0, zr - 0.05), (0.9, 0.0, zr + 0.26), 0.15, 10, "none"), "galv"))
     out.append((L._mcyl("roofvent_1", (0.9, 0.0, zr + 0.26), (0.9, 0.0, zr + 0.34), 0.23, 10, "both"), "galv"))
-    # windows: the operator end is glazed on three sides, one row of panes at one height
+    # windows: one band per side at one height, the widest one on the wall that looks down the line
     for s, tag in ((1.0, "p"), (-1.0, "n")):
-        for k, (a_, b_) in enumerate(((2.30, 3.08), (3.22, 4.02))):
-            out += _windows(L, "cabwin", "y", s * hw, s, a_, b_, 6.25, 7.20, f"{tag}{k}")
-        out.append((_sill(L, f"winsill_{tag}", "y", s * hw, s, 2.30, 4.02, 6.25), "paint1"))
-        for d in (-0.90, 3.80):
-            out.append((L._mcyl(f"wheeldisc_{tag}{'f' if d < 0 else 'b'}", (d, s * (hw + 0.035), hz0 + 0.08), (d, s * (hw + 0.10), hz0 + 0.08),
-                                0.14, 12, "both"), "wheelsteel"))
+        out += _band(L, "y", s * hw, s, (2.30, 3.16, 4.02), 6.25, 7.20, tag)
         out.append((L._frame_ring(f"signframe_{tag}", "y", s * hw, s, -1.20, 0.55, 6.35, 6.35 + L.sign_layout_m()["H"], w=0.05,
                                   d=0.04), "darksteel"))
-    out += _windows(L, "cabwin", "x", hx0, -1.0, -0.62, 0.62, 6.40, 7.10, "mx")
-    for k, (a_, b_) in enumerate(((-1.00, -0.07), (0.07, 1.00))):
-        out += _windows(L, "cabwin", "x", hx1, 1.0, a_, b_, 6.25, 7.20, f"px{k}")
-    out.append((_sill(L, "winsill_x0", "x", hx0, -1.0, -0.62, 0.62, 6.40), "paint1"))
-    out.append((_sill(L, "winsill_x1", "x", hx1, 1.0, -1.00, 1.00, 6.25), "paint1"))
+    out += _band(L, "x", hx0, -1.0, (-1.05, -0.35, 0.35, 1.05), 6.25, 7.20, "mx")
+    out += _band(L, "x", hx1, 1.0, (-1.00, 0.0, 1.00), 6.25, 7.20, "px")
     return out
 
 
@@ -364,6 +370,37 @@ def _fittings(L, B):
     return out
 
 
+def _cabinets(L, B):
+    """Doors, handles and labels on the pad cabinet, a label on the panel in the house wall, a plate on each front leg."""
+    ph, out = B["pad_h"], []
+    for s, y, tag in ((1.0, -3.00, "p"), (-1.0, -3.50, "n")):
+        back = "-Y" if s > 0 else "+Y"
+
+        def plate(name, x0, x1, z0, z1, a, b):
+            lo, hi = sorted((y + s * a, y + s * b))
+            return L._mbox(f"{name}_{tag}", x0, x1, lo, hi, ph + z0, ph + z1, drop=(back,))
+        out += [(plate("cabinetdoor", -2.35, -1.55, 0.08, 1.33, -0.002, 0.018), "elecgray"),
+                (plate("cabinethandle", -1.66, -1.62, 0.62, 0.86, 0.016, 0.050), "darksteel"),
+                (plate("cabinetlabel", -2.09, -1.87, 0.92, 1.12, 0.016, 0.024), "safety_yellow")]
+    hw = B["house"][2]
+    out.append((L._mbox("hatchlabel", 1.60, 1.78, -hw - 0.012, -hw + 0.005, 6.62, 6.78, drop=("+Y",)), "safety_yellow"))
+    for side, s in (("n", -1.0), ("p", 1.0)):
+        x, y = B["front_x"] - B["leg_r"], s * B["leg_y"]
+        out.append((L._mbox(f"makerplate_{side}", x - 0.012, x + 0.05, y - 0.13, y + 0.13, 2.05, 2.23, drop=("+X",)), "galv"))
+    return out
+
+
+def _machine_key(name, key):
+    """The material of a machine part that does not wear the paint of the frame."""
+    if name.startswith("sheave_hold_") and key == "paint1":
+        return "zinc"
+    if name.startswith("sheave_bull") or name.startswith("spoke_") and key == "galv":
+        return "wheelpaint"
+    if name.startswith(("cabinet", "hatch_")):
+        return "elecgray"
+    return key
+
+
 def rebuild(L, parts):
     """Swap the parts of build_base_m for the parts of this look. Returns [(obj, material key)] (names stay unique)."""
     import bpy
@@ -376,6 +413,6 @@ def rebuild(L, parts):
         if gone and "gusset" not in n:
             bpy.data.objects.remove(o, do_unlink=True)
             continue
-        out.append((o, k))
-    out += _legs(L, B) + _house(L, B) + _hut(L, B) + _deck(L, B) + _fittings(L, B)
+        out.append((o, _machine_key(n, k)))
+    out += _legs(L, B) + _house(L, B) + _hut(L, B) + _deck(L, B) + _fittings(L, B) + _cabinets(L, B)
     return out
