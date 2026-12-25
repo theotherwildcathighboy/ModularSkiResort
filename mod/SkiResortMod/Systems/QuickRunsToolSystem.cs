@@ -46,8 +46,8 @@ namespace SkiResortMod.Systems
 
         /// <summary>Region: corners (and a stale or no preview). Scanning: the planner runs a budget per frame. Preview: candidates shown,
         /// clicks toggle runs. Emitted: the run definitions are out, waiting for the game's Temp areas and validation. Retry: the frame
-        /// between a partial refusal's Clear and the survivors' re-emission. Applying: the frame after Apply.</summary>
-        internal enum ToolPhase : byte { Region, Scanning, Preview, Emitted, Retry, Applying }
+        /// between a partial refusal's Clear and the survivors' re-emission.</summary>
+        internal enum ToolPhase : byte { Region, Scanning, Preview, Emitted, Retry }
 
         /// <summary>Hub reason keys (root LocaleEN.cs) when the tool cannot open.</summary>
         internal const string ReasonOff = "SkiResort.Hub.QUICK_REASON[Off]";
@@ -691,13 +691,6 @@ namespace SkiResortMod.Systems
                 return "busy: scanning (wait for the preview, or right click to stop the scan)";
             switch (key)
             {
-                case "mix":
-                case "lifts":
-                case "home":
-                case "shuffle":
-                    // Runs-first has no mix presets, no lift cap, no way-home level and one deterministic layout
-                    Say($"QuickRuns [knobs]: {key} -> {value} ignored: the runs-first planner does not use it; {KnobsText(m_Knobs)}");
-                    return key + " ignored (runs-first)";
                 case "density":
                     return SetKnobs(m_Knobs.Density = QuickRunsRules.ClampDensity(value), "density");
                 case "kind":
@@ -780,7 +773,7 @@ namespace SkiResortMod.Systems
             m_Knobs.Kinds = QuickRunsRules.DefaultSnowmaking(m_Knobs.Kinds, m_SnowmakingPicked, house);
         }
 
-        private static string KnobsText(AutoPlanKnobs k) => $"density {k.Density}, kinds {k.Kinds} (mix, lifts, way home, shuffle: not used by runs-first)";
+        private static string KnobsText(AutoPlanKnobs k) => $"density {k.Density}, kinds {k.Kinds}";
 
         private static string NoticeKey(string name) => QuickRunsRules.TipPrefix + name;
 
@@ -811,7 +804,6 @@ namespace SkiResortMod.Systems
                     m_PlanCache.Clear();
                     m_DoneJob = null;
                     // The knobs and the tree settings live for the load (a reopened tool keeps them)
-                    m_Shuffle = 0;
                     m_Knobs = AutoPlanKnobs.Default(0);
                     m_SnowmakingPicked = false;
                     m_TreeLevel = SkiGladeCompose.DefaultLevel;

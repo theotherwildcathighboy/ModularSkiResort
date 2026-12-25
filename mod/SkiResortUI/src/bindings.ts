@@ -997,7 +997,7 @@ export interface QuickRunsState {
   active: boolean;
   /** A locale key explaining `available == false` (SkiResort.Hub.QUICK_REASON[*]), or "". */
   reason: string;
-  /** QuickRunsToolSystem.ToolPhase name: Region, Scanning, Preview, Emitted, Retry, Applying. */
+  /** QuickRunsToolSystem.ToolPhase name: Region, Scanning, Preview, Emitted, Retry. */
   phase: string;
   /** Region corners placed. */
   corners: number;
