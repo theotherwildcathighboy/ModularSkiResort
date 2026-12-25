@@ -826,6 +826,33 @@ namespace SkiResortMod.Systems
             }
         }
 
+        /// <summary>One complete lift as the season report reads it. FullPerMonth = its price at full billing, whatever it is billed now.</summary>
+        internal struct LiftSeasonRow
+        {
+            public Entity Base, Top, Sign; // Sign Null = Not linked
+            public bool Full, PlayerClosed;
+            public float FullPerMonth;
+        }
+
+        /// <summary>The season report's read (SkiSeasonReportSystem): every complete lift of the last snapshot. Main thread.</summary>
+        internal void CopyLiftSeason(List<LiftSeasonRow> into)
+        {
+            into.Clear();
+            for (int i = 0; i < m_LiftList.Count && i < m_LiftBases.Count; i++)
+            {
+                LiftCharge lc = m_LiftList[i];
+                Entity b = m_LiftBases[i];
+                if (lc.State != LiftCensus.State.Complete || b == Entity.Null)
+                    continue;
+                LiftTypeDef def = SkiCatalog.LiftByIndex(lc.Type) ?? SkiCatalog.Lifts[0];
+                into.Add(new LiftSeasonRow
+                {
+                    Base = b, Top = lc.Top, Sign = lc.Sign, Full = lc.Billing == SkiMoneyRules.LiftBilling.Full, PlayerClosed = PlayerClosed(b) || PlayerClosed(lc.Top),
+                    FullPerMonth = SkiMoneyRules.LiftFullRate(lc.LengthM, def.FixedPerMonth, def.PerKmPerMonth),
+                });
+            }
+        }
+
         /// <summary>The player's Close lift is on at this station (SkiLiftService bit 0, SkiRiderSystem.IsPlayerClosed's read).</summary>
         private bool PlayerClosed(Entity station) =>
             station != Entity.Null && EntityManager.Exists(station) && EntityManager.TryGetComponent(station, out SkiLiftService s) && s.CloseRequested;

@@ -1,0 +1,99 @@
+// Serializable month of a season report, one row per calendar month in a buffer, oldest first; the last row is the month that runs. It stands
+// on a Welcome Sign (the ski area) and on a lift's base station (that lift). SkiSeasonReportSystem is the one writer. No buffer = nothing
+// watched yet, as in every older save. An older build skips this unknown type.
+// Layout v1 (37 bytes): it never changes once released; a new field goes in a new type.
+// SPARE RULE: a later build gives m_Flags bits and m_Spare a meaning WITHOUT a version bump, so a writer adds to the row there is.
+// Never rename the type or move its namespace without [FormerlySerializedAs]. Gate: SaveBatch SL-SM.
+
+using Colossal.Serialization.Entities;
+using Unity.Entities;
+
+namespace SkiResortMod.Systems
+{
+    // Stripped saved AQN as a literal. Rules in SkiRunBinding.cs "SELF-ALIAS"
+    [FormerlySerializedAs("SkiResortMod.Systems.SkiSeasonMonth, SkiResortMod")]
+    [InternalBufferCapacity(0)]
+    public struct SkiSeasonMonth : IBufferElementData, ISerializable
+    {
+        /// <summary>Layout version written by this build.</summary>
+        public const byte CurrentVersion = 1;
+
+        /// <summary>SkiMoneyRules.MonthKey.</summary>
+        public int m_MonthKey;
+
+        /// <summary>Reserved, 0. Keep as read.</summary>
+        public int m_Flags;
+
+        /// <summary>Simulated frames in the lift hours while the area's season dates are open.</summary>
+        public int m_DayFrames;
+
+        /// <summary>Of these, without an open trail: in the area, or at this lift's top station while the area had one.</summary>
+        public int m_SnowFrames;
+
+        /// <summary>Of these, held by a storm. For an area the share of its lifts that stood.</summary>
+        public int m_StormFrames;
+
+        /// <summary>A lift: frames billed at its full price, at any hour.</summary>
+        public int m_FullFrames;
+
+        /// <summary>An area: frames in which a bus depot stood and no bus line served a lodge, at any hour.</summary>
+        public int m_DepotFrames;
+
+        /// <summary>Riders who boarded (a lift), the sum of its lifts (an area).</summary>
+        public int m_Rides;
+
+        /// <summary>Reserved, 0. Keep as read.</summary>
+        public int m_Spare;
+
+        /// <summary>Layout version this row was created with or loaded from (not written: Serialize writes CurrentVersion).</summary>
+        public byte m_Version;
+
+        /// <summary>A NEW month.</summary>
+        public static SkiSeasonMonth New(int monthKey) => new SkiSeasonMonth { m_MonthKey = monthKey, m_Version = CurrentVersion };
+
+        /// <summary>This row with more on it; every other field as read. A sum never wraps.</summary>
+        public SkiSeasonMonth Plus(int day, int snow, int storm, int full, int depot, int rides)
+        {
+            SkiSeasonMonth m = this;
+            m.m_DayFrames = Sum(m_DayFrames, day);
+            m.m_SnowFrames = Sum(m_SnowFrames, snow);
+            m.m_StormFrames = Sum(m_StormFrames, storm);
+            m.m_FullFrames = Sum(m_FullFrames, full);
+            m.m_DepotFrames = Sum(m_DepotFrames, depot);
+            m.m_Rides = Sum(m_Rides, rides);
+            return m;
+        }
+
+        private static int Sum(int a, int b) => (int)System.Math.Min((long)a + System.Math.Max(0, b), int.MaxValue);
+
+        public void Serialize<TWriter>(TWriter writer) where TWriter : IWriter
+        {
+            // Typed locals pin the IWriter.Write(byte) overload
+            byte version = CurrentVersion;
+            writer.Write(version);
+            writer.Write(m_MonthKey);
+            writer.Write(m_Flags);
+            writer.Write(m_DayFrames);
+            writer.Write(m_SnowFrames);
+            writer.Write(m_StormFrames);
+            writer.Write(m_FullFrames);
+            writer.Write(m_DepotFrames);
+            writer.Write(m_Rides);
+            writer.Write(m_Spare);
+        }
+
+        public void Deserialize<TReader>(TReader reader) where TReader : IReader
+        {
+            reader.Read(out m_Version);
+            reader.Read(out m_MonthKey);
+            reader.Read(out m_Flags);
+            reader.Read(out m_DayFrames);
+            reader.Read(out m_SnowFrames);
+            reader.Read(out m_StormFrames);
+            reader.Read(out m_FullFrames);
+            reader.Read(out m_DepotFrames);
+            reader.Read(out m_Rides);
+            reader.Read(out m_Spare);
+        }
+    }
+}

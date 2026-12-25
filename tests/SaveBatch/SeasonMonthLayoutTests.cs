@@ -1,0 +1,41 @@
+// SL-SM (1.2): the season report's months, a buffer on the Welcome Sign and on a lift's base station (SkiSeasonMonth).
+//   SL-SM1 one v1 buffer row of 37 bytes after SeasonDates.
+//   SL-SM2 every field survives save + reload, the version byte first; Plus adds, never wraps, and keeps a later build's bits and spare; the
+//          self-alias is the stripped saved AQN.
+
+using System;
+using Colossal.Serialization.Entities;
+using SkiResortMod.Systems;
+
+namespace SaveBatch
+{
+    public static class SeasonMonthLayoutTests
+    {
+        public static void Run(Func<bool, string, string, bool> check)
+        {
+            int at = Array.FindIndex(SaveLayouts.All, r => r.TypeName == "SkiSeasonMonth");
+            if (!check(at > Array.FindIndex(SaveLayouts.All, r => r.TypeName == "SkiSeasonDates"), "SL-SM1", "SkiSeasonMonth is missing from SaveLayouts.All or out of order"))
+                return;
+            SaveLayouts.Layout row = SaveLayouts.All[at];
+            check(row.Short == "SeasonMonth" && row.Kind == SaveLayouts.KindBuffer && row.Versions.Length == 1 && row.Current.Bytes == 37, "SL-SM1", "SkiSeasonMonth is not one buffer layout of 37 bytes");
+
+            SkiSeasonMonth a = SkiSeasonMonth.New(24336).Plus(512, 256, 128, 1024, 64, 7);   // SPARE-OK: test
+            a.m_Flags = 0x40000000;
+            a.m_Spare = 0x5A5A1234;
+            var w = new ByteWriter();
+            a.Serialize(w);
+            var back = new SkiSeasonMonth();
+            back.Deserialize(new ByteReader(w.Bytes));
+            check(w.Bytes.Count == 37 && w.Bytes[0] == SkiSeasonMonth.CurrentVersion && back.Equals(a), "SL-SM2", "SkiSeasonMonth wrote " + w.Bytes.Count + " bytes or a field did not come back");
+            check(back.m_MonthKey == 24336 && back.m_DayFrames == 512 && back.m_SnowFrames == 256 && back.m_StormFrames == 128 && back.m_FullFrames == 1024 && back.m_DepotFrames == 64 &&
+                  back.m_Rides == 7, "SL-SM2", "Plus put a number on the wrong field");
+            SkiSeasonMonth more = back.Plus(1, 2, 3, 4, int.MaxValue, -9);
+            check(more.m_DayFrames == 513 && more.m_SnowFrames == 258 && more.m_StormFrames == 131 && more.m_FullFrames == 1028 && more.m_DepotFrames == int.MaxValue && more.m_Rides == 7 &&
+                  more.m_Flags == 0x40000000 && more.m_Spare == 0x5A5A1234 && more.m_MonthKey == 24336, "SL-SM2", "Plus wraps, takes away, or loses a later build's bits or spare");
+            object[] alias = typeof(SkiSeasonMonth).GetCustomAttributes(typeof(FormerlySerializedAsAttribute), false);
+            check(alias.Length == 1 && ((FormerlySerializedAsAttribute)alias[0]).oldName == "SkiResortMod.Systems.SkiSeasonMonth, SkiResortMod", "SL-SM2",
+                "the self-alias is missing or not the stripped saved AQN");
+            Program.Info("SL-SM SeasonMonth v1 = 37 B");
+        }
+    }
+}

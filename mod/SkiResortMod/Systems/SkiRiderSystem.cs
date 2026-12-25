@@ -1265,7 +1265,10 @@ namespace SkiResortMod.Systems
             if (boarded > 0)
                 m_DirtyLines.Add(loop.Base);
             if (fromLine > 0)
+            {
                 SkiResortDaySystem.Current?.NoteBoarded(loop.Base, fromLine, lineSeen);
+                SkiSeasonReportSystem.Current?.NoteRides(loop.Base, fromLine);
+            }
             return m_Scratch.Count > boarded || waitingNotReady > 0;
         }
 

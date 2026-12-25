@@ -122,8 +122,10 @@
     <Compile Include="..\..\mod\SkiResortMod\Systems\SnowReportRules.cs" Link="SnowReportRules.cs" />
     <Compile Include="SnowReportTests.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SeasonWindowRules.cs" Link="SeasonWindowRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SeasonReportRules.cs" Link="SeasonReportRules.cs" />
     <Compile Include="SeasonWindowTests.cs" />
     <Compile Include="PassSeasonTests.cs" />
+    <Compile Include="SeasonReportTests.cs" />
     <Compile Include="PassDayTests.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\RunOutlineRules.cs" Link="RunOutlineRules.cs" />
   </ItemGroup>

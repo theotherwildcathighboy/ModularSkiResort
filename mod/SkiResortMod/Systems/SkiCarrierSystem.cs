@@ -1574,6 +1574,17 @@ namespace SkiResortMod.Systems
                 yield return (k.Spine.Owner.Run, k.Spine.Owner.Source == SourceArea, k.Spine.Owner.Open);
         }
 
+        /// <summary>How many of them there are and how many are open, without an allocation (SkiSeasonReportSystem). Main thread.</summary>
+        internal void TrailCountAtTop(Entity topStation, out int trails, out int open)
+        {
+            List<Candidate> list = TopReachAt(topStation);
+            trails = list.Count;
+            open = 0;
+            foreach (Candidate k in list)
+                if (k.Spine.Owner.Open)
+                    open++;
+        }
+
         /// <summary>The one reach test of CandidatesAt and CountAtTop (a drift between them would block or free a lift silently): the spine
         /// starts a run from a top station at <paramref name="top"/>, open or not. <paramref name="s"/> = the entry arc.</summary>
         private bool StartsAtTop(Spine sp, float3 top, ref TerrainHeightData heights, out float s)

@@ -31,6 +31,7 @@ The save must exercise every persisted thing:
 - a trail moved in the snowmaking order (SkiSnowOrder)
 - a ski area with its own lesson price (SkiLessonPrice)
 - a ski area with its own season months (SkiSeasonDates)
+- a ski area with a lift that ran for some hours (SkiSeasonMonth)
 - a city that had its season without the two buildings, its notice closed (SkiNoticesClosed): load a save of 1.1 for it
 - a trail map in another style than Classic (SkiMapStyle)
 
