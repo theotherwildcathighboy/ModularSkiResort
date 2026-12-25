@@ -18,7 +18,7 @@ Tiles (the file name is the prefab icon the hub shows, and keeping a name keeps 
                              raised bullwheel, two strands up to a lift tower, a chair, timber booth
     SkiTopStationBuilding    the same terminal mirrored on the summit plateau, the strands
                              arriving from a tower down the left flank, a chair
-    SkiChairliftLine         a chair (bent hanger, footrest) on the cable between two towers
+    SkiChairliftLine         a chair on a plain grip on the cable between two towers (--chairs A or B)
                              (new 2026-10-04, until then the lift tile reused SkiResortTab.png)
     SkiRunNaturalA           bumpy untracked snow, S-turn ski track down the fall line, two pines
     SkiRunGroomedA           four corduroy stripes along the slope, empty sky
@@ -49,7 +49,7 @@ docs/research/art/assets-2026-10/build/icons-round-2.md, each after the previews
     SkiDQBaseStationBuilding the "loaf" (a fat red round-ended housing on steel legs, dark drive
     SkiDQTopStationBuilding  frame) at the foot / on the summit, booth, strands to a tower, a
                              detachable quad (C-frame hanger, padded seat, bar down, footrest)
-    SkiDetachableLine        the detachable quad on the cable between two towers
+    SkiDetachableLine        the same with a wheeled grip and the safety bar down (--chairs A or B)
     SkiGondolaBaseStationBuilding / SkiGondolaTopStationBuilding
                              the station house (cedar over stone, red loaf roof, the portal in the
                              line-end face), the cable out of the portal to a tower, a red cabin
@@ -69,8 +69,8 @@ family scene (the same sky and the same white slope falling top-left to bottom-r
     SkiRunNightA             dark navy sky, lit slope, big cream crescent, two stars, a floodlight with big amber lamps
     SkiRunCatTrackA          a level green groomed ribbon with tread marks crossing the slope and a red snowcat on it
 Later additions, each listed apart from STRIP_ORDER: SkiSafetyFence (2026-10-26), SkiBusDepot (2026-11-01: the
-corten tower, the shed roof, the coach at the curb), SkiTBarLine (two riders on the snow, pulled by the
-red stick of a T-bar) and the snow sheds SkiSnowShed08 / 16 / 24 (r24, SHED_NEW: hub-only,
+corten tower, the shed roof, the coach at the curb), SkiTBarLine (one empty red T-bar, pulled
+uphill) and the snow sheds SkiSnowShed08 / 16 / 24 (r24, SHED_NEW: hub-only,
 written straight as <name>Card.png, no bare twin). The other 23 strip tiles regenerate byte-identical to the
 set installed on 2026-10-04 / 10-11. Previews: assets/preview/hub-icons-2026-10-17/ (make_sheet.py: old vs final
 at 28 px and 56 px).
@@ -760,90 +760,131 @@ def _lift_ground(x):
     return 226.0 - 76.0 * t ** 1.35
 
 
-def icon_lift():
-    ly = [sky(), step_corner()]
-    gsdf, g = ground(_lift_ground, 150)
-    ly.append(g)
-    ly.append(L(inter(gsdf, sd_polygon([(120, 300), (270, 120), (300, 300)])), SNOW_SHADE, 0.45,
-                mark=False))
-    l_x, l_head = 62.0, 108.0
-    r_x, r_head = 194.0, 48.0
-    ly.append(shadow(l_x, _lift_ground(l_x) + 2, 14, 4))
-    ly.append(shadow(r_x, _lift_ground(r_x) + 2, 14, 4))
-    ly += tower(l_x, _lift_ground(l_x), l_head, arm=28.0)
-    ly += tower(r_x, _lift_ground(r_x), r_head, arm=28.0)
-    # cable with a slight sag between the two tower heads
-    n = 24
-    cable = []
-    for k in range(n + 1):
-        t = k / n
-        cx = l_x + (r_x - l_x) * t
-        cy = l_head + (r_head - l_head) * t + 10.0 * 4 * t * (1 - t) - 1
-        cable.append((cx, cy))
-    ly.append(L(sd_polyline(cable, 7.0), STEEL_DARK))
-    # chair at t = 0.5: grip on the cable, one bent hanger, seat (back left = downhill), footrest
-    gx = 0.5 * (l_x + r_x)
-    gy = 0.5 * (l_head + r_head) + 10.0 - 1
-    ly += chair(gx, gy, 1.0)
-    return ly
+# The two chair lines and the T-bar line share the scene of the gondola line. The carrier hangs from GRIP. The chairs here are
+# drawn for these tiles only: chair() and chair_dq() stay as they are, the flat station tiles and the launcher use them.
+GRIP = (128.0, 87.0)
+SEAT_TOP = (232, 110, 88)           # a red cushion seen from above, lighter than its lit face
 
 
-# T-bar line (prefab SkiTBarLine): the scene of the lift line, but nothing hangs in the air. Two riders stand on the snow with the
-# crossbar behind their hips, and the red stick goes up between them to its spring box on the cable, ahead of them. The jackets
-# are green and amber: red is the stick alone.
-RIDER_GREEN, RIDER_AMBER = ((64, 178, 112), (36, 128, 80)), ((250, 186, 60), (206, 138, 36))
-RIDER_DARK, RIDER_SKIN = (44, 50, 64), (240, 200, 168)
-
-
-def tbar_rider(x, y, slope, jacket, k=1.0):
-    """A skier seen from the side who goes to the right, boots at (x, y) on a slope of `slope` px up per px. Leans back a little."""
-    lit, shade = jacket
-    ux, uy = 1.0 / np.hypot(1.0, slope), -slope / np.hypot(1.0, slope)
-    ski = sd_polyline([(x - 22 * k * ux, y - 22 * k * uy), (x + 24 * k * ux, y + 24 * k * uy),
-                       (x + 30 * k * ux + 1, y + 30 * k * uy - 4 * k)], max(5.0, 5.0 * k))
-    hip, sh = (x - 6 * k, y - 33 * k), (x - 3 * k, y - 55 * k)
-    legs = sd_polyline([(x - 1 * k, y - 5 * k), (x + 5 * k, y - 19 * k), hip], 12 * k)
-    torso = sd_segment(hip[0], hip[1] - 3 * k, sh[0], sh[1], 19 * k)
-    arm = sd_polyline([(sh[0] + 1 * k, sh[1] + 2 * k), (sh[0] + 7 * k, sh[1] + 15 * k), (sh[0] + 20 * k, sh[1] + 15 * k)], 7.5 * k)
-    hx, hy = x + 1 * k, y - 75 * k
-    head = sd_disk(hx, hy, 10.5 * k)
-    face = inter(head, -left_of(hx + 3 * k), below(hy - 1 * k))
-    return [L(ski, RIDER_DARK), L(legs, RIDER_DARK)] + two_tone(torso, left_of(sh[0] + 2 * k), lit, shade) + [
-        L(arm, shade), L(head, lit), L(face, RIDER_SKIN)]
-
-
-def icon_tbar_line():
+def line_scene():
+    """Sky, snow, two towers and the cable with a slight sag."""
     ly = [sky(), step_corner()]
     gsdf, g = ground(_lift_ground, 150)
     ly.append(g)
     ly.append(L(inter(gsdf, sd_polygon([(120, 300), (270, 120), (300, 300)])), SNOW_SHADE, 0.45, mark=False))
-    l_x, l_head, r_x, r_head = 56.0, 106.0, 198.0, 48.0
+    l_x, l_head, r_x, r_head = 62.0, 108.0, 194.0, 48.0
     for x, head in ((l_x, l_head), (r_x, r_head)):
         ly.append(shadow(x, _lift_ground(x) + 2, 14, 4))
         ly += tower(x, _lift_ground(x), head, arm=28.0)
+    cable = [(l_x + (r_x - l_x) * t, l_head + (r_head - l_head) * t + 40.0 * t * (1 - t) - 1)
+             for t in np.linspace(0, 1, 25)]
+    ly.append(L(sd_polyline(cable, 7.0), STEEL_DARK))
+    return ly
 
-    def rope(x):
-        t = (x - l_x) / (r_x - l_x)
-        return l_head + (r_head - l_head) * t + 6.0 * 4 * t * (1 - t) - 1
-    ly.append(L(sd_polyline([(x, rope(x)) for x in np.linspace(l_x, r_x, 25).tolist()], 7.0), STEEL_DARK))
-    # both riders on the lane in front of the towers: 12 px below the towers' ground line
-    def lane(x):
-        return _lift_ground(x) + 12.0
-    ax, bx, k = 101.0, 158.0, 1.10
-    slope = (lane(ax) - lane(bx)) / (bx - ax)
-    for x in (ax, bx):
-        ly.append(shadow(x + 2, lane(x) + 4, 26, 5))
-    ly += tbar_rider(bx, lane(bx), slope, RIDER_GREEN, k)
-    p0 = (ax - 18.0, lane(ax) - 33.0 * k + 4)                    # the crossbar behind the hips
-    p1 = (bx - 12.0, lane(bx) - 33.0 * k + 4)
-    mid = ((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2)
-    gx = 146.0
-    box_y = rope(gx) + 26.0
-    ly.append(L(sd_segment(*p0, *p1, 9.0), ROOF_SHADE))
-    ly.append(L(sd_segment(*mid, gx, box_y, 8.0), ROOF_LIT))
-    ly.append(L(union(sd_segment(gx, rope(gx), gx, box_y, 7.0), sd_disk(gx, box_y, 9.5),
-                      box(gx - 9, rope(gx) - 7, gx + 9, rope(gx) + 7, 3)), STEEL_DARK))
-    ly += tbar_rider(ax, lane(ax), slope, RIDER_AMBER, k)
+
+def clamp_fixed():
+    """The fixed grip: a plain block on the cable."""
+    x, y = GRIP
+    return box(x - 10, y - 8, x + 10, y + 8, 3)
+
+
+def clamp_detachable():
+    """The detachable grip: a wider block with two running wheels on top."""
+    x, y = GRIP
+    return union(box(x - 14, y - 8, x + 14, y + 8, 3), sd_disk(x - 8, y - 9, 5.5), sd_disk(x + 8, y - 9, 5.5))
+
+
+def chair_side(detachable):
+    """Design A: the chair from the side. A tall back, a short seat, a steel rail under it. The detachable one has thicker pads and
+    the safety bar down, with its footrest."""
+    top, depth, pad = (108, 160, 19) if detachable else (113, 162, 17)
+    out = [L(union(clamp_detachable() if detachable else clamp_fixed(),
+                   sd_polyline([(128, 90), (128, 101), (118, 110), (118, 124)], 8.5)), STEEL_DARK)]
+    back, seat = box(109, top, 109 + pad, 170, 7), box(109, 170 - pad, depth, 170, 7)
+    out.append(L(box(111, 166, depth - 5, 176, 3), STEEL_DARK))
+    out.append(L(union(back, seat), ROOF_SHADE))
+    out.append(L(union(box(109, top, 109 + pad * 0.62, 166, 6), box(109, 170 - pad, depth, 170 - pad * 0.42, 6)), ROOF_LIT))
+    if detachable:
+        out.append(L(union(sd_polyline([(119, 121), (164, 138), (170, 182)], 7.5), sd_segment(159, 182, 178, 182, 7.5)), STEEL_DARK))
+    return out
+
+
+def chair_row(detachable):
+    """Design B: the chair from the front at an angle, so its row of seats shows. Two seats on one stem for the fixed grip, four seats
+    in a wide bail with the safety bar down for the detachable one."""
+    n, pitch, tall, deep, x0, y0 = (4, 21.0, 40.0, 25.0, 165.0, 147.0) if detachable else (2, 29.0, 46.0, 28.0, 152.0, 150.0)
+    wide = n * pitch
+
+    def at(r, d, h):
+        """Along the row (from the far end), out over the seat, up. The far end lies to the upper right."""
+        return (x0 - r * 0.96 + d * 0.52, y0 + r * 0.17 + d * 0.50 - h)
+
+    def back(a, b, h0, h1, r):
+        """An upright cushion with round corners."""
+        return sd_polygon([at(a + r, 0, h1 - r), at(b - r, 0, h1 - r), at(b - r, 0, h0 + r), at(a + r, 0, h0 + r)]) - r
+
+    def flat(a, b, d0, d1, h, r):
+        """A cushion seen from above."""
+        return sd_polygon([at(a + r, d0 + r, h), at(b - r, d0 + r, h), at(b - r, d1 - r, h), at(a + r, d1 - r, h)]) - r
+
+    top = [at(0, 0, tall + 3), at(wide, 0, tall + 3)]
+    gx, gy = GRIP
+    out = []
+    if detachable:
+        yoke = (gx, gy + 14)
+        hang = union(clamp_detachable(), sd_segment(gx, gy, *yoke, 8.5), sd_polyline([at(-2, 0, 2), at(-2, 0, tall - 2), yoke, at(wide + 2, 0, tall - 2), at(wide + 2, 0, 2)], 7.0))
+    else:
+        mid = at(wide / 2, 0, tall)
+        hang = union(clamp_fixed(), sd_polyline([(gx, gy), (gx, gy + 14), mid], 8.5), sd_segment(*top[0], *top[1], 7.0))
+    out.append(L(hang, STEEL_DARK))
+    out.append(L(back(-4, wide + 4, -7, tall + 4, 4.0), STEEL_DARK))
+    out.append(L(flat(-4, wide + 4, -2, deep + 4, -5, 2.5), STEEL_DARK))
+    gap = 1.5 if detachable else 2.0
+    for k in range(n):
+        a, b = k * pitch + gap, (k + 1) * pitch - gap
+        out.append(L(back(a, b, 3, tall - 1, 3.5), ROOF_LIT))
+        out.append(L(union(flat(a, b, 6, deep, -7, 2.0), flat(a, b, 6, deep, -4, 2.0)), ROOF_SHADE))
+        out.append(L(flat(a, b, 3, deep, 0, 2.5), SEAT_TOP))
+    if detachable:
+        out.append(L(sd_polyline([at(-3, 0, 34), at(-3, deep + 3, 28), at(wide + 3, deep + 3, 28), at(wide + 3, 0, 34)], 5.5), STEEL_DARK))
+    return out
+
+
+CHAIR_DESIGN = "A"                  # --chairs: A = from the side, B = the row of seats
+
+
+def icon_lift():
+    """Fixed-grip lift line (SkiChairliftLine)."""
+    return line_scene() + (chair_row if CHAIR_DESIGN == "B" else chair_side)(False)
+
+
+def icon_dq_line():
+    """Detachable lift line (SkiDetachableLine): the wheeled grip and the safety bar tell it from the fixed-grip chair."""
+    return line_scene() + (chair_row if CHAIR_DESIGN == "B" else chair_side)(True)
+
+
+def icon_tbar_line():
+    """T-bar line (SkiTBarLine): one empty bar, pulled uphill, so the red stick leans. The crossbar is seen at an angle, a red pad for each
+    of its two riders, nearly straight. A level curved crossbar under a ring would read as an anchor."""
+    ly = line_scene()
+    gx = 150.0
+    gy = 108.0 - 60.0 * (gx - 62.0) / 132.0 + 40.0 * (gx - 62.0) * (194.0 - gx) / 132.0 ** 2 - 1.0       # on the cable
+    lean = np.radians(14.0)
+    ux, uy = -np.sin(lean), np.cos(lean)
+    drum = (gx + ux * 22, gy + uy * 22)
+    foot = (drum[0] + ux * 73, drum[1] + uy * 73)
+
+    def on_bar(a, up=0.0):
+        """A point of the crossbar, `a` px from its middle."""
+        t = np.radians(-12.0)
+        return (foot[0] + a * np.cos(t) + up * np.sin(t), foot[1] + a * np.sin(t) - up * np.cos(t))
+    grip = union(box(gx - 10, gy - 8, gx + 10, gy + 8, 3), sd_segment(gx, gy, *drum, 8.5), sd_disk(*drum, 14.0))
+    ly += two_tone(sd_segment(*drum, *foot, 11.0), upper_side(*drum, *foot), ROOF_LIT, ROOF_SHADE)
+    ly.append(L(union(grip, sd_segment(*on_bar(-12), *on_bar(12), 12.0)), STEEL_DARK))
+    for side in (-1, 1):
+        pad = [(11, 0), (38, 0), (46, 2)]
+        ly.append(L(sd_polyline([on_bar(side * a, u) for a, u in pad], 14.5), ROOF_SHADE))
+        ly.append(L(sd_polyline([on_bar(side * a, u + 3) for a, u in pad], 7.5), ROOF_LIT))
     return ly
 
 
@@ -2196,29 +2237,6 @@ def icon_dq_top():
     return ly
 
 
-def icon_dq_line():
-    """Detachable lift line (SkiDetachableLine): a detachable quad (C-frame hanger, padded seat,
-    safety bar down) on the cable between two towers - the fixed-grip line's scene."""
-    ly = [sky(), step_corner()]
-    gsdf, g = ground(_lift_ground, 150)
-    ly.append(g)
-    ly.append(L(inter(gsdf, sd_polygon([(120, 300), (270, 120), (300, 300)])), SNOW_SHADE, 0.45,
-                mark=False))
-    l_x, l_head = 62.0, 108.0
-    r_x, r_head = 194.0, 48.0
-    ly.append(shadow(l_x, _lift_ground(l_x) + 2, 14, 4))
-    ly.append(shadow(r_x, _lift_ground(r_x) + 2, 14, 4))
-    ly += tower(l_x, _lift_ground(l_x), l_head, arm=28.0)
-    ly += tower(r_x, _lift_ground(r_x), r_head, arm=28.0)
-    cable = [(l_x + (r_x - l_x) * t, l_head + (r_head - l_head) * t + 40.0 * t * (1 - t) - 1)
-             for t in np.linspace(0, 1, 25)]
-    ly.append(L(sd_polyline(cable, 7.0), STEEL_DARK))
-    gx = 0.5 * (l_x + r_x)
-    gyy = 0.5 * (l_head + r_head) + 10.0 - 1
-    ly += chair_dq(gx, gyy - 0.45, 0.90)
-    return ly
-
-
 # --- gondola ---------------------------------------------------------------------------------
 def icon_gd_base():
     """Gondola base station (SkiGondolaBaseStationBuilding): the station house - cedar walls over
@@ -2551,7 +2569,7 @@ def bare_mode():
 
 
 def main():
-    global VERBOSE
+    global VERBOSE, CHAIR_DESIGN
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--out", default=os.path.join(os.path.dirname(os.path.abspath(__file__)),
@@ -2564,9 +2582,11 @@ def main():
                     help="print geometry notes (chair clearance, plume path)")
     ap.add_argument("--bare", action="store_true",
                     help="T210: the prefab menu look (no sky, far range, step corner, foot or rim; lighter cables)")
+    ap.add_argument("--chairs", choices=("A", "B"), default=CHAIR_DESIGN, help="the design of the two chair line tiles")
     args = ap.parse_args(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv
                          else sys.argv[1:])
     VERBOSE = args.verbose
+    CHAIR_DESIGN = args.chairs
     if args.bare:
         bare_mode()
     only = [s.strip() for s in args.only.split(",") if s.strip()]
