@@ -185,6 +185,7 @@ const PANEL_BINDINGS = new Set([
   "liftRiders$",
   "operations$",   // the grooming sheds and pump houses
   "trailMap$",   // 1.1 T6 (contract 70): C# builds the map only while it is open
+  "seasonReport$",   // the season page and the row that opens it
   "skiDay$", "residentSkiers$",   // 1.1 hub life (contract 76): the resident scan job runs only while residentSkiers is observed
 ]);
 /**
@@ -201,7 +202,7 @@ const PANEL_FILES = new Set([
   "hub/HubPanel.tsx", "hub/HubHeader.tsx", "hub/StartCard.tsx", "hub/StatusBlock.tsx", "hub/ViewTiles.tsx",
   "hub/OverviewView.tsx", "hub/RunsView.tsx", "hub/RunList.tsx", "hub/LiftsView.tsx", "hub/LiftTable.tsx",
   "hub/GuestsView.tsx", "hub/MoneyView.tsx", "hub/BuildStrip.tsx", "hub/TreeControls.tsx",
-  "hub/HistoryView.tsx", "hub/HistoryChart.tsx",
+  "hub/HistoryView.tsx", "hub/HistoryChart.tsx", "hub/SeasonView.tsx", "hub/SeasonLink.tsx",
   "hub/LiftRiders.tsx",
   "hub/TrailMap.tsx",   // 1.1 T6
   "hub/SkierFolds.tsx", "hub/TodayCard.tsx",   // 1.1 hub life (H-B, H-C)

@@ -176,11 +176,12 @@ function run(srcDir) {
     [3, -1, 3, 3, 100, -1]);
   const cityF = R.sumAreas([F, F2]);
   eq("TH10.3 Whole city: depth is the mean of the areas that know it, like the coverage", [cityF.snowDepthCm, cityF.snowPct], [[150, 50, 40], [70, 70, 70]]);
-  // TH11 (T245): This season so far. Fixture S: Jul 2024 (24294) .. Oct 2025 (24309, the month in progress), 16 months. Season 2025
+  // TH11 (T245): a season's totals. Fixture S: Jul 2024 (24294) .. Oct 2025 (24309, the month in progress), 16 months. Season 2025
   // starts at i12 (Jul 2025). Tourists 10 + i, residents 5. Buildings 100 (unknown at i13), wages 50.
   const S = area(24294, 16, (i) => ({ flags: i === 15 ? 128 : 0, tourists: 10 + i, residents: 5, ticketsPaid: i + 1, ticketIncome: 100 * (i + 1),
     buildingsCost: i === 13 ? -1 : 100, wagesCost: 50 }));
-  const sS = R.seasonSoFar(S);
+  const newest = (a) => R.seasonTotals(a, R.seasonOf(R.lastKeyOf(a)));
+  const sS = newest(S);
   eq("TH11.1 season so far: season, months, guests (now incl. the month in progress, whole months, last season same months)",
     [sS.season, sS.now.months, sS.now.guests, sS.nowWhole.months, sS.nowWhole.guests, sS.before.months, sS.before.guests],
     [2025, 4, 114, 3, 84, 3, 48]);
@@ -190,10 +191,25 @@ function run(srcDir) {
   eq("TH11.4 ticket money and tickets sold so far", [sS.now.ticketIncome, sS.now.ticketsPaid], [5800, 58]);
   // A last season the area entered partway does not compare; the first month of a season has no whole month yet; no area: null
   eq("TH11.5 partial last season: no before (Fixture A); first month in progress: no whole month (Fixture E); null area",
-    [R.seasonSoFar(A).before, R.seasonSoFar(A).nowWhole.months, R.seasonSoFar(E).nowWhole, R.seasonSoFar(E).now.guests, R.seasonSoFar(null)],
+    [newest(A).before, newest(A).nowWhole.months, newest(E).nowWhole, newest(E).now.guests, R.seasonTotals(null, 2025)],
     [null, 11, null, 5, null]);
   eq("TH11.6 sharesPct: largest remainder, ties to the earlier part, negatives read 0, all 0",
     [R.sharesPct([3, 1, 0, 0]), R.sharesPct([1, 1, 1]), R.sharesPct([2, -5, 2]), R.sharesPct([0, 0])], [[75, 25, 0, 0], [34, 33, 33], [50, 0, 50], [0, 0]]);
+  // TH12: a season that is over, its months with trips, the lift hours and the month names of a finding
+  const T = area(24294, 28, (i) => ({ flags: i === 27 ? 128 : 0, tourists: i, residents: 0, skiDays: i % 12 >= 5 && i % 12 <= 8 ? 10 : 0 }));
+  const t1 = R.seasonTotals(T, 2025), t0 = R.seasonTotals(T, 2024);
+  eq("TH12.1 season 2025/26 of 28 months: twelve whole months against twelve, the best month, the first and last month with trips",
+    [t1.now.months, t1.nowWhole.months, t1.now.guests, t1.before.guests, t1.best.key, t1.firstTrips, t1.lastTrips], [12, 12, 210, 66, 24317, 24311, 24314]);
+  eq("TH12.2 the first season has none to compare with; no month of a season: null; the seasons on record",
+    [t0.before, R.seasonTotals(T, 2027), R.seasonTotals(T, 2020), R.seasonsOf(T), R.seasonsOf(null)], [null, null, null, { first: 2024, last: 2026 }, null]);
+  const w = (key, dayMin, snowMin, stormMin) => ({ key, dayMin, snowMin, stormMin });
+  eq("TH12.3 lift hours: percent of the season's months only, the three add up to 100",
+    [R.liftHours([w(24305, 900, 900, 0), w(24311, 500, 100, 20), w(24312, 500, 0, 30)], 2025), R.liftHours([w(24305, 900, 900, 0)], 2025)],
+    [{ snowPct: 10, stormPct: 5, openPct: 85 }, null]);
+  R.setSeasonFirstMonth0(6);
+  const span = (...m) => { const s = R.monthSpan(m.reduce((a, x) => a | (1 << x), 0)); return [s.kind, s.a, s.b, s.n]; };
+  eq("TH12.4 the months of a finding: one, two (November before January), a run over the new year, months with a gap",
+    [span(3), span(0, 10), span(10, 11, 0), span(10, 0, 3)], [["one", 3, 3, 1], ["two", 10, 0, 2], ["run", 10, 0, 3], ["count", 10, 3, 3]]);
   return { checks, failures };
 }
 

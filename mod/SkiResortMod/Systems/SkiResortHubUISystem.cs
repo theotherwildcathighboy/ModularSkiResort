@@ -43,7 +43,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The contract number (bindings.ts HUB_CONTRACT). Bump both together whenever a binding, trigger, field or meaning
         /// changes (Engine notes: Near HubContract lists what each number appended).</summary>
-        public const int HubContract = 133;   // Engine notes: EngineNotes/SkiResortHubUISystem.md (Near HubContract) lists what each number appended
+        public const int HubContract = 134;   // Engine notes: EngineNotes/SkiResortHubUISystem.md (Near HubContract) lists what each number appended
 
         /// <summary>The `contract` value the UI reads as "C# absent" (bindings.ts CONTRACT_ABSENT). Pushed after the one-shot "!!!"
         /// until the next load: the UI then shows its "not connected" notice instead of launchers that do nothing.</summary>
@@ -937,6 +937,7 @@ namespace SkiResortMod.Systems
             AddBinding(m_TrailMapBinding = new RawValueBinding(Group, "trailMap", GuardWriter("trailMap", WriteTrailMap)));   // panel binding, Demand while open
             AddBinding(m_SkiDayBinding = new RawValueBinding(Group, "skiDay", GuardWriter("skiDay", WriteSkiDayState)));   // the day ledger, panel binding, no Demand
             AddBinding(m_ResidentSkiersBinding = new RawValueBinding(Group, "residentSkiers", GuardWriter("residentSkiers", WriteResidentSkiersState)));   // the city scan, while observed
+            AddBinding(m_SeasonBinding = new RawValueBinding(Group, "seasonReport", GuardWriter("seasonReport", WriteSeasonReport)));   // the season report, panel binding, no Demand (.Season.cs)
             InitSkiDay();
             AddBinding(m_LodgeSeats);   // lodge seats and the people inside (the Guests view), panel binding, no Demand
             InitLodgeSeats();
@@ -1122,6 +1123,7 @@ namespace SkiResortMod.Systems
                 m_FollowBinding.Update(0);
                 ResetRiders();   // no open rider list, no remembered Close lift choice
                 ResetSkiDay();   // no resident scan known, fresh day pushes
+                m_SeasonWasActive = false;
                 m_RunReplacedSeq = 0;
                 m_RunReplaced.Update(default);
                 m_JoinRefused.Update(default);
@@ -2723,6 +2725,7 @@ namespace SkiResortMod.Systems
                 case "operations": return m_OpsBinding;
                 case "trailMap": return m_TrailMapBinding;
                 case "skiDay": return m_SkiDayBinding;
+                case "seasonReport": return m_SeasonBinding;
                 case "residentSkiers": return m_ResidentSkiersBinding;
                 default: return null;
             }
@@ -3483,6 +3486,7 @@ namespace SkiResortMod.Systems
             PushLiftRiders();   // after the lifts push (it reads the same stats rows)
             PushTrailMap();     // while open and observed
             PushSkiDay();       // the day ledger and the resident scan, while observed
+            PushSeason();       // the season report, while observed
             if (m_DrawRunBinding.active)
                 PushDrawRun();  // the trail tool's mode follows its toggle key too (ValueBinding dedups)
             PushKeyHints();     // the player's keys for the dock's status line, while observed

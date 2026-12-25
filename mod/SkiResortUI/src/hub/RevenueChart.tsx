@@ -2,7 +2,7 @@
  * src/hub/RevenueChart.tsx - the season's income and cost mix as ONE chart with the net and the passes' share of lift income.
  * Income bar and cost bar share ONE scale (the longer total fills the track), so the gap between their ends is the net: an outlined,
  * tinted box on the income bar for a loss, on the cost bar for a profit (a solid border: Gameface draws no dashed border).
- * Fed by historyRules.seasonSoFar (no C# change, no contract field). Pass share = passIncome / (ticketIncome + passIncome).
+ * Fed by historyRules.seasonTotals (no C# change, no contract field). Pass share = passIncome / (ticketIncome + passIncome).
  * Colors: each side's strongest part is exactly the Finances legend's Income / Costs color (HISTORY_COLOR), the others fainter steps
  * of that hue; the bar headers carry that legend swatch.
  * Gameface rules as the rest of the hub: flex only (no grid, no gap, no auto margins), HTML text. Rows render flat (fit.tsx pager).
@@ -12,7 +12,7 @@ import { Unit } from "cs2/l10n";
 import type { Translate } from "../l10n";
 import { HISTORY_COLOR, HISTORY_RGB } from "./HistoryChart";
 import { sharesPct } from "./historyRules";
-import type { SeasonSoFar } from "./historyRules";
+import type { SeasonTotals } from "./historyRules";
 import { HUB_FMT, HUB_LOC } from "./hubText";
 import { InfoLine, LocText, Num, SignedNum, Tip, TipLines, numArg } from "./parts";
 import styles from "./hub.module.scss";
@@ -110,7 +110,7 @@ function NetLine({ net, income, tip, t }: { net: number; income: number; tip: Re
   );
 }
 
-export function RevenueChart({ s, t }: { s: SeasonSoFar; t: Translate }): JSX.Element {
+export function RevenueChart({ s, t }: { s: SeasonTotals; t: Translate }): JSX.Element {
   const now = s.now;
   const income = mixOf(t(HUB_LOC.historyIncome), HISTORY_RGB.income, [
     { name: t(HUB_LOC.historyTickets), value: now.ticketIncome },

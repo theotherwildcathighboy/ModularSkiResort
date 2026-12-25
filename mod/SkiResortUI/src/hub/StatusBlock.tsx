@@ -592,7 +592,7 @@ export function StatusBlock({ statusRef, problemsRef }: {
             <Button focusKey={FOCUS_DISABLED} theme={{ button: cx(styles.statusButton, todayOpen && styles.buttonOn) }}
               onSelect={() => {
                 if (view === "history") view$.update(historyBack$.value);
-                else { historyBack$.update(view); view$.update("history"); }
+                else { if (view !== "season") historyBack$.update(view); view$.update("history"); }
               }}>
               {statusInner}
               <Glyph src={todayOpen ? "Media/Glyphs/ThickStrokeArrowUp.svg" : "Media/Glyphs/ThickStrokeArrowDown.svg"} className={styles.statusChevron} />

@@ -28,7 +28,7 @@ Long engine and design explanations moved out of the source headers. Each note s
 - [`HazardWorldRules.md`](HazardWorldRules.md) -> HazardWorldRules: the rules of daytime slides, road and track debris, forest anchor and resort cut-off
 - [`HeightmapWriter.md`](HeightmapWriter.md) -> HeightmapWriter: why the base terrain heightmap is the layer to write, and the exact write sequence
 - [`HistoryChart.tsx.md`](HistoryChart.tsx.md) -> HistoryChart.tsx: how the History view draws its charts as inline SVG, and why
-- [`HistoryView.tsx.md`](HistoryView.tsx.md) -> HistoryView.tsx: pages, controls, "This season so far" and why snow is never one number
+- [`HistoryView.tsx.md`](HistoryView.tsx.md) -> HistoryView.tsx: pages, controls, the season row and why snow is never one number
 - [`hub.module.scss.md`](hub.module.scss.md) -> hub.module.scss: the Gameface CSS rules the hub stylesheet follows, and the scrollbar-over-the-tile fix
 - [`HubCameraRules.md`](HubCameraRules.md) -> HubCameraRules: how the camera's pivot and zoom are read for the "already on this sign" test
 - [`HubHeader.tsx.md`](HubHeader.tsx.md) -> HubHeader.tsx: how the hub's title bar sits in the cs2/ui Panel (drag handle, title styles, focus keys)
@@ -75,6 +75,8 @@ Long engine and design explanations moved out of the source headers. Each note s
 - [`PanoramaSystem.Export.md`](PanoramaSystem.Export.md) -> PanoramaSystem.Export: why the picture export runs on its own threads, its memory design, Burst warm-up and the process-memory guard
 - [`parts.tsx.md`](parts.tsx.md) -> parts.tsx: engine facts of the cs2/ui and cs2/l10n bundle that the shared hub building blocks rely on
 - [`PatrolSweepRules.md`](PatrolSweepRules.md) -> PatrolSweepRules: the rules of the ski patrol sweep at closing
+- [`SeasonView.tsx.md`](SeasonView.tsx.md) -> SeasonView.tsx: the season page, the way in and out, and what each block compares
+- [`SkiSeasonReportSystem.md`](SkiSeasonReportSystem.md) -> SkiSeasonReportSystem, SeasonReportRules: the stored lift hours, and when a finding is shown
 - [`TrailSystem.PipeEarth.md`](TrailSystem.PipeEarth.md) -> PipeBedWriter: the halfpipe bed's one door to the heightmap (see TrailSystem.PipeEarth)
 - [`PipeEarthworks.md`](PipeEarthworks.md) -> PipeEarthworks: the halfpipe's bed plane, skirt falloff, cut/fill raster and earth cost (pure)
 - [`PlacedSignRules.md`](PlacedSignRules.md) -> PlacedSignRules: the hand-placed sign kinds, prefab names as save data, the disc color pick and the cost

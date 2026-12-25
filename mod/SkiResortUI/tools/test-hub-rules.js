@@ -554,11 +554,11 @@ function run(srcDir) {
     const histTsx = fs.readFileSync(path.join(srcDir, "hub", "HistoryView.tsx"), "utf8");
     const statusTsx = fs.readFileSync(path.join(srcDir, "hub", "StatusBlock.tsx"), "utf8");
     eq("T12.35 six view tiles; the History view opens from a lit header button that goes back on a second click; r111 (P21): its first page is Today on the mountain (then a page break), the status line opens it too",
-      [state.includes('export const HUB_VIEWS: readonly HubView[] = ["overview", "runs", "lifts", "buildings", "guests", "money", "history"];'),
-        state.includes('export const HUB_TILES: readonly HubView[] = HUB_VIEWS.filter((v) => v !== "history");'),
+      [state.includes('export const HUB_VIEWS: readonly HubView[] = ["overview", "runs", "lifts", "buildings", "guests", "money", "history", "season"];'),
+        state.includes('export const HUB_TILES: readonly HubView[] = HUB_VIEWS.filter((v) => v !== "history" && v !== "season");'),
         tilesTs.includes("{HUB_TILES.map((v) => {"), tilesTs.includes("HUB_VIEWS.map"),
-        header.includes('selected={view === "history"}'), header.includes("tip={<TipLines lines={[t(HUB_LOC.tileHistory), t(HUB_LOC.tileTipHistory)]} />}"),
-        header.includes('if (view === "history") view$.update(historyBack$.value);'), header.includes('else { historyBack$.update(view); view$.update("history"); }'),
+        header.includes('selected={view === "history" || view === "season"}'), header.includes("tip={<TipLines lines={[t(HUB_LOC.tileHistory), t(HUB_LOC.tileTipHistory)]} />}"),
+        header.includes('if (view === "history") view$.update(historyBack$.value);'), header.includes('else { if (view !== "season") historyBack$.update(view); view$.update("history"); }'),
         histTsx.indexOf("<TodayCard />") >= 0 && histTsx.indexOf("<TodayCard />") < histTsx.indexOf("<div className={styles.pageBreak} />") &&
           histTsx.indexOf("<div className={styles.pageBreak} />") < histTsx.indexOf("<PagePart name={t(HUB_LOC.pageHistoryGuests)} />"),
         statusTsx.includes('if (view === "history") view$.update(historyBack$.value);') && statusTsx.includes('const todayOpen = todayOk && view === "history";'),
@@ -1010,14 +1010,14 @@ function run(srcDir) {
   const csDir = path.resolve(__dirname, "..", "..", "SkiResortMod");
   const stateSrc = read(path.join("hub", "hubState.ts"));
   const viewsLit = (stateSrc.match(/export const HUB_VIEWS: readonly HubView\[\] = \[([^\]]*)\]/) || [, ""])[1].split(",").map((s) => s.trim().replace(/"/g, "")).filter(Boolean);
-  eq("T20.1 HUB_VIEWS: seven views, Buildings after Lifts (r30), history after money (Finances)", viewsLit,
-    ["overview", "runs", "lifts", "buildings", "guests", "money", "history"]);
+  eq("T20.1 HUB_VIEWS: eight views, Buildings after Lifts (r30), history after money (Finances), the season page last", viewsLit,
+    ["overview", "runs", "lifts", "buildings", "guests", "money", "history", "season"]);
   const locale = fs.readFileSync(path.join(csDir, "LocaleEN.cs"), "utf8");
   const csTuples = new Map();
   for (const m of locale.matchAll(/\{\s*"([^"]+)",\s*"((?:[^"\\]|\\.)*)"\s*\}/g)) csTuples.set(m[1], m[2]);
   const histKeys = [...tuples.keys()].filter((k) => /^SkiResort\.Hub\.(HISTORY|TILE\[History\]|TILE_TIP\[History\])/.test(k));
-  eq("T20.2 every HISTORY key of hubText.ts is in LocaleEN.cs with the same text (66 keys; Finances / Both went with the charts segment; T245 added 15; R3-A added 4; T266 added 1; r27 cut the revenue chart's tip; r146 added No data yet; the two unread mix labels went)",
-    [histKeys.length, histKeys.filter((k) => csTuples.get(k) !== tuples.get(k))], [66, []]);
+  eq("T20.2 every HISTORY key of hubText.ts is in LocaleEN.cs with the same text (65 keys; Finances / Both went with the charts segment; T245 added 15; R3-A added 4; T266 added 1; r27 cut the revenue chart's tip; r146 added No data yet; the two unread mix labels went)",
+    [histKeys.length, histKeys.filter((k) => csTuples.get(k) !== tuples.get(k))], [65, []]);
   const viewSrc = read(path.join("hub", "HistoryView.tsx"));
   const H = HR;
   eq("T20.3 three range options (12 months, this season vs last, by season), each with a label and a tooltip in HistoryView",
@@ -1034,7 +1034,7 @@ function run(srcDir) {
   csFlags.Current = Number((hubCs.match(/public const int HistoryFlagCurrent = (\d+);/) || [, "-1"])[1]);
   eq("T20.5 HISTORY_FLAG = C# HistoryFlags (stored bits) + HistoryFlagCurrent (binding only)", BIND.HISTORY_FLAG, csFlags);
   const historyUsers = allSrc.filter(([p, s]) => /\bhistory\$/.test(s) && !/bindings\.ts$/.test(p)).map(([p]) => path.relative(srcDir, p).split(path.sep).join("/"));
-  eq("T20.6 history$ is subscribed only by the History view (C# builds `history` only while it is observed)", historyUsers, ["hub/HistoryView.tsx"]);
+  eq("T20.6 history$ is subscribed only by the History view and the season page (C# builds `history` only while it is observed)", historyUsers.sort(), ["hub/HistoryView.tsx", "hub/SeasonView.tsx"]);
   // T142 B7b (contract 15): the store has the depth too, so the Attraction strip's hover names a month's snow, always as the pair
   // (both labels, both fields, in one conditional block: neither number alone). A chart still has no snow line or series.
   const snowBlock = (viewSrc.match(/hovered\.snowDepthCm >= 0 \|\| hovered\.snowPct >= 0\) \? \[([\s\S]*?)\] : \[\]/) || [, ""])[1];
@@ -1406,7 +1406,8 @@ function run(srcDir) {
     // tools 13640 -> 14290: why the ground does not suit a T-bar, one sentence each (eight reasons, one shows; 625 over).
     // overview 19800 -> 19900, tools 14290 -> 14400: a T-bar's rope that is low or high names bars, not chairs (71 and 76 over).
     // tools 14400 -> 14470: why a T-bar's bottom station needs flatter ground, a refusal of its own (60 over).
-    const HUB_TEXT_BUDGET = { overview: 19900, trails: 11010, lifts: 2850, guests: 5650, buildings: 1360, money: 6190, history: 2250, build: 3570, tools: 14470 };
+    // history 2250 -> 1420, season 2080: the season totals and the income and cost mix moved to the season page.
+    const HUB_TEXT_BUDGET = { overview: 19900, trails: 11010, lifts: 2850, guests: 5650, buildings: 1360, money: 6190, history: 1420, season: 2080, build: 3570, tools: 14470 };
     const VIEW_FILES = {
       overview: ["OverviewView", "StatusBlock", "ViewTiles", "SyncCard", "MergeCard", "MergedFold", "SnowReport", "TodayCard", "HubHeader", "StartCard", "BusCard"],
       trails: ["RunsView", "RunList", "RunPropControls", "QuickRunsControls", "ConvertCard", "TrailMap", "TreeControls", "SeasonDates"],
@@ -1414,7 +1415,8 @@ function run(srcDir) {
       guests: ["GuestsView", "LodgeSeats", "SkierFolds"],
       buildings: ["BuildingsView", "Operations"],
       money: ["MoneyView", "LessonPrice"],
-      history: ["HistoryView", "HistoryChart", "RevenueChart"],
+      history: ["HistoryView", "HistoryChart"],
+      season: ["SeasonView", "SeasonLink", "RevenueChart"],
       build: ["BuildDock", "BuildStrip", "buildTiles"],
     };
     const english = new Map();
@@ -1817,7 +1819,7 @@ function run(srcDir) {
       "histSegNext", "infoHeader", "lodgeRow", "mergeAction", "monthNow", "monthRise", "monthSale", "monthWinter", "overlayItemOn", "pagerButtonOff", "pagerButtonText", "pickerChipOn", "planRow", "planRowOff",
       "problemClickable", "problemDim", "problemMoreButton", "problemMoreOn", "rowTrashArmed", "segButtonNext", "tileOn",
       // r25 hubbuild: state and spacing modifiers of the family and dock buttons
-      "famButtonOn", "famButtonEmpty", "rowToggleOn", "rowToggleIdle", "dockChipOn", "dockChipNext", "dockGlyphButtonOn", "dockMoreOn",
+      "famButtonOn", "famButtonEmpty", "rowToggleOn", "rowToggleIdle", "rowToggleOff", "seasonLink", "dockChipOn", "dockChipNext", "dockGlyphButtonOn", "dockMoreOn",
       "mapLabel", "mapLabelDisc", "mapLabelBase", "toolButtonOn", "tileWide", "tileLong",
       // r31: the History header button while its view shows (a headerButton modifier)
       "headerButtonOn",
@@ -3816,9 +3818,9 @@ function run(srcDir) {
       [seatsTsx.includes("seatBarParts(r.inside, r.seats)"), seatsTsx.includes("HUB_FMT.seatsOf"), /opacity/.test(seatsTsx), bldTsx.includes("hubTriggers.focusBuilding(r.building)")],
       [true, true, false, true]);
     const seatsCs = fs.readFileSync(path.join(csDir, "Systems", "SeatRules.cs"), "utf8");
-    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88; r15 hazfix: 89; T355c: 90; T352f: 91; r23 hub: 92; r25 hubbuild: 93; r29 objectactions: 94; r30 buildings: 95; r65 liftfeed: 96; r70 fixes: 97; r112 picking: 98; r113 drawconfirm: 99; r114 signs: 100; r143 people in line: 101; r152 season hold: 102; r154 lodge season: 103; r206 loose ends: 104; r228 park wait: 105; r229 night hours: 106; r247 cat track mode: 107; r254 open season + r257 lodge jobs + r255 trail tool checks: 108; r264 base areas: 109; r268 connect refused: 110; trail map areas: 111; r277 grooming sheds and pump houses: 113; r279 sunset: 114; r286 grooming demand: 115; r293 snowfall now and danger cause: 116; r295 lift reason: 117; r296 avalanche legend: 118; r304 even slope: 120; r310 lesson price: 123; r311 lesson demand: 124; r307 map slide line: 122; r301 art style: 125; worth of a day: 126; room without parking: 127; budgets: 128; out of time: 129; season months: 130; end of the season: 131; automatic pass price: 132; T-bar: 133)",
+    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88; r15 hazfix: 89; T355c: 90; T352f: 91; r23 hub: 92; r25 hubbuild: 93; r29 objectactions: 94; r30 buildings: 95; r65 liftfeed: 96; r70 fixes: 97; r112 picking: 98; r113 drawconfirm: 99; r114 signs: 100; r143 people in line: 101; r152 season hold: 102; r154 lodge season: 103; r206 loose ends: 104; r228 park wait: 105; r229 night hours: 106; r247 cat track mode: 107; r254 open season + r257 lodge jobs + r255 trail tool checks: 108; r264 base areas: 109; r268 connect refused: 110; trail map areas: 111; r277 grooming sheds and pump houses: 113; r279 sunset: 114; r286 grooming demand: 115; r293 snowfall now and danger cause: 116; r295 lift reason: 117; r296 avalanche legend: 118; r304 even slope: 120; r310 lesson price: 123; r311 lesson demand: 124; r307 map slide line: 122; r301 art style: 125; worth of a day: 126; room without parking: 127; budgets: 128; out of time: 129; season months: 130; end of the season: 131; automatic pass price: 132; T-bar: 133; season report: 134)",
       [/MonthFrames = 262144\.0/.test(seatsCs), BIND.HUB_CONTRACT, new RegExp("HubContract = " + BIND.HUB_CONTRACT + ";").test(fs.readFileSync(path.join(csDir, "Systems", "SkiResortHubUISystem.cs"), "utf8"))],
-      [true, 133, true]);
+      [true, 134, true]);
     // 1.1 T351b: the harness scenarios of the lunch break: a roadless linked row, a roadless unlinked row, the break off (header tip), the Today row
     const lunchSc = (n) => sc["Ash Flat (runs, lifts, problems), " + n];
     eq("T-seats.15 harness (T351b): roadless linked and roadless unlinked rows exist in the scenarios; the lunch off scenario turns every row off and has no lunches",

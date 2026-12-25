@@ -19,6 +19,7 @@ import { operationsAreaOf, operationsReady } from "./buildingRules";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { GuestsView } from "./GuestsView";
 import { HistoryView } from "./HistoryView";
+import { SeasonView } from "./SeasonView";
 import { AreaList, HubHeader } from "./HubHeader";
 import { BuildingsView } from "./BuildingsView";
 import { NO_FOCUS, areaListOpen$, focused$, footerShape$, folds$, openFold, problemsOpen$, resetHoverRun, runToolSeen, sendHoverRun, syncCardOpen$, useHubConnection, view$ } from "./hubState";
@@ -189,6 +190,7 @@ function OkPanel({ onClose, stampNote }: HubPanelProps & { stampNote: string | n
       case "guests": shownView = <GuestsView />; break;
       case "money": shownView = <MoneyView />; break;
       case "history": shownView = <HistoryView />; break;
+      case "season": shownView = <SeasonView />; break;
       default: shownView = <OverviewView />; break;
     }
     body = (

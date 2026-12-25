@@ -32,16 +32,20 @@ export const editLift$ = bindLocalValue<string>("");
 
 /** The views under the tiles. Buildings joins the object views (Trails, Lifts, Buildings), before the
  *  metric ones. */
-export type HubView = "overview" | "runs" | "lifts" | "buildings" | "guests" | "money" | "history";
+export type HubView = "overview" | "runs" | "lifts" | "buildings" | "guests" | "money" | "history" | "season";
 
-export const HUB_VIEWS: readonly HubView[] = ["overview", "runs", "lifts", "buildings", "guests", "money", "history"];
+export const HUB_VIEWS: readonly HubView[] = ["overview", "runs", "lifts", "buildings", "guests", "money", "history", "season"];
 
 /** The views with a tile, in tile order. History left the row (seven tiles cut their captions at text scale 1.25): the
- *  header's History button (HubHeader.tsx) opens it. HUB_VIEWS keeps History last, so a view's index is the same in both lists. */
-export const HUB_TILES: readonly HubView[] = HUB_VIEWS.filter((v) => v !== "history");
+ *  header's History button (HubHeader.tsx) opens it. The season page opens from its row (SeasonLink.tsx). Both stand last, so a view's
+ *  index is the same in both lists. */
+export const HUB_TILES: readonly HubView[] = HUB_VIEWS.filter((v) => v !== "history" && v !== "season");
 
 /** The view the History button left. A second click on the lit button goes back there. Local only. */
 export const historyBack$ = bindLocalValue<HubView>("overview");
+
+/** The season page's season (the year of its first month). -1 = the one C# names first (SeasonReportArea.season). Local only. */
+export const seasonPick$ = bindLocalValue<number>(-1);
 
 /** The selected view. It is "overview" at UI load. It survives closing the hub. A UI reload resets it */
 export const view$ = bindLocalValue<HubView>("overview");

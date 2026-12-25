@@ -22,7 +22,7 @@ export const GROUP = "skiResort";
  * only when C#'s `contract` equals this. On a mismatch, the panel shows the Build strip and the tree controls (CORE only) and
  * says why.
  */
-export const HUB_CONTRACT = 133;
+export const HUB_CONTRACT = 134;
 
 /** The `contract` value while the C# binding is absent (the fallback). Real contracts start at 1. */
 export const CONTRACT_ABSENT = 0;
@@ -2187,6 +2187,50 @@ export interface HistoryArea {
   snowDepthCm: number[];
 }
 
+/** SeasonFinding.kind (C# SeasonFindingKind). */
+export const SEASON_FINDING = { EndEarlier: 1, OpenLater: 2, LiftNoTrail: 3, DepotNoLine: 4 } as const;
+
+/** What would have saved money in the last season that is over. Money in whole credits. */
+export interface SeasonFinding {
+  kind: number;
+  /** The calendar months it is about, bit 0 = January. */
+  monthMask: number;
+  /** EndEarlier: the new last month, OpenLater: the new first month (0..11). -1 for the others. */
+  month: number;
+  /** Guests of those months. */
+  guests: number;
+  /** What those months, that lift or that depot cost. */
+  cost: number;
+  /** What the change saves in a year. */
+  worth: number;
+  /** LiftNoTrail: the lift's base station (LiftRow.entity), else Entity.Null. */
+  lift: Entity;
+}
+
+/** One month's lift hours inside the season dates, in game minutes: all, of them without an open trail, of them held by a storm. */
+export interface SeasonWatchMonth {
+  key: number;
+  dayMin: number;
+  snowMin: number;
+  stormMin: number;
+}
+
+/** `seasonReport`: one row per ski area with a month on record. Its months are the `history` rows, so both show one number. */
+export interface SeasonReportArea {
+  sign: Entity;
+  /** The season to name first (the year of its first month): the last one until the next opens, then the one that runs. */
+  season: number;
+  /** The newest season whose dates are over: `findings` are about it. */
+  over: number;
+  /** Months of `season` on record, the one in progress too, and their result. */
+  months: number;
+  net: number;
+  /** At most three, the largest worth first. */
+  findings: SeasonFinding[];
+  /** The watched months, oldest first. Empty in a city that never ran with 1.2. */
+  watch: SeasonWatchMonth[];
+}
+
 /** CityStats.tripPlanner when a trip system is off and no known replacement is loaded. Manual parity with
  *  C# SkiTripSystems.UnknownLabel (no gate rule compares string constants. Both sides test the literal "?":
  *  tools/test-hub-rules.js T11.8 and ResortBatch SkiDayTests section X). */
@@ -2244,6 +2288,7 @@ export const BINDING = {
   convert: "convert",  // the old-run conversion card
   trailMap: "trailMap",  // the trail map
   skiDay: "skiDay",  // the day ledger per area
+  seasonReport: "seasonReport",  // the season report per area
   residentSkiers: "residentSkiers",  // the resident skier scan (runs while observed)
   operations: "operations",  // the grooming sheds and pump houses
 } as const;
@@ -2422,6 +2467,7 @@ export const FALLBACK = {
   convert: { phase: 0, open: false, runs: 0, done: 0, total: 0, corridors: 0, networks: 0, bowls: 0, lost: 0, trails: 0, refund: 0, bandsKept: 0, featuresDropped: 0, backupFailed: false, backupName: "", undone: false, trailsLost: 0, refused: false, rows: [], more: 0 } as ConvertState,
   trailMap: { open: false, ready: false, minX: 0, minZ: 0, sizeM: 0, grid: 48, shade: "", relief: "", reliefMinX: 0, reliefMinZ: 0, reliefSizeM: 0, reliefLayers: 0, view: 0, pano: "", panoState: 0, panoAzDeg: 0, panoBusy: false, panoArea: 0, panoWanted: 0, panoMask: 0, panoCanEdit: false, panoEdited: false, panoStyle: 0, panoAreas: [], panoNames: [], numbersOn: false, places: [], lotSpaces: 0, streetSpaces: 0, exportState: 0, exportFile: "", exportList: "", exportFail: 0, trails: [], lifts: [], spots: [], more: 0, bases: [], summitM: -1, baseM: -1 } as TrailMapState,
   skiDay: { ready: false, areas: [] } as SkiDayState,
+  seasonReport: [] as readonly SeasonReportArea[],
   residentSkiers: { known: false, seasonKnown: false, rows: -1, onSkis: -1, skiedThisSeason: -1, lessonThisSeason: -1, movedUp: -1, grewUp: -1, advancedPlus: -1, localAdvanced: -1 } as ResidentSkiersState,
   /** Needed until C# says otherwise: a new city has no free season, and no area draws nothing. */
   operations: { needed: true, notice: false, startMonth: 0, open: false, gunSeason: false, groomerBuy: 0, groomerSell: 0, groomerUpkeep: 0, pumpBuy: 0, pumpSell: 0, pumpUpkeep: 0, canBuyGroomer: false, canBuyPump: false, areas: [] } as OperationsState,
@@ -2516,6 +2562,7 @@ export const convert$: ValueBinding<ConvertState> = bindValue<ConvertState>(GROU
 export const trailMap$: ValueBinding<TrailMapState> = bindValue<TrailMapState>(GROUP, BINDING.trailMap, FALLBACK.trailMap);
 /** Today on the mountain, every area. Memory only; SkierFolds.tsx and TodayCard.tsx subscribe it. */
 export const skiDay$: ValueBinding<SkiDayState> = bindValue<SkiDayState>(GROUP, BINDING.skiDay, FALLBACK.skiDay);
+export const seasonReport$: ValueBinding<readonly SeasonReportArea[]> = bindValue<readonly SeasonReportArea[]>(GROUP, BINDING.seasonReport, FALLBACK.seasonReport);
 /** The resident skier facts. Observing it runs the scan job; subscribe only where it shows. */
 export const residentSkiers$: ValueBinding<ResidentSkiersState> = bindValue<ResidentSkiersState>(GROUP, BINDING.residentSkiers, FALLBACK.residentSkiers);
 /** The grooming sheds and pump houses. Panel only: the panel (its notice) and the Buildings view subscribe it (no Demand). */

@@ -493,8 +493,8 @@
   // contract 113: grooming sheds and pump houses. No area has one in the base; the "shed and pump house" scenarios below do.
   const operations = { needed: true, notice: false, startMonth: 9, open: true, gunSeason: true, groomerBuy: 45000, groomerSell: 22500, groomerUpkeep: 750,
     pumpBuy: 40000, pumpSell: 20000, pumpUpkeep: 1000, canBuyGroomer: true, canBuyPump: true, areas: [] };
-  const base = { hubOpen: false, contract: 133, operations, skiDay, residentSkiers, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
-    resorts: [], resortLive: [], selectedResort: NULL, runs: [], runLive: [], lifts: [], problems: [], city, pisteMap: true, follow: 0, history: [],
+  const base = { hubOpen: false, contract: 134, operations, skiDay, residentSkiers, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
+    resorts: [], resortLive: [], selectedResort: NULL, runs: [], runLive: [], lifts: [], problems: [], city, pisteMap: true, follow: 0, history: [], seasonReport: [],
     liftLine: { available: true, active: false, state: "PickBase", type: "" }, quickRuns, lodgeParking, lodgeSeats, buildings,
     joinRefused: { trail: { index: 0, version: 0 }, partly: false, why: "", shortM: 0 },
     runReplaced: { seq: 0, from: { index: 0, version: 0 }, to: { index: 0, version: 0 } },
@@ -1524,5 +1524,35 @@
       { displayUnits: 1, quickRuns: Object.assign({}, quickPlan, { planLifts: fieldRise(quickPlan.planLifts) }) });
     S["Resort Planner lifts, all built, imperial field rises, Ash Flat (runs, lifts, problems)"] = Object.assign({}, S["Resort Planner lifts, all built, Ash Flat (runs, lifts, problems)"],
       { displayUnits: 1, quickRuns: Object.assign({}, quickSheetBuilt, { sheet: Object.assign({}, quickSheetBuilt.sheet, { rows: fieldRise(quickSheetBuilt.sheet.rows) }) }) });
+  }
+
+  // seasonReport (contract 134): one row per `history` row. The newest month is February 2027, so season 2026/27 runs and the last one over is
+  // 2025/26: its findings show on that season's page. "season over" is June 2027 with every finding kind but one (at most three show).
+  {
+    const S = window.SkiScenarios;
+    const first = (h) => h.seasonFirstMonth0;
+    const seasonAt = (h, key) => Math.floor((key - first(h)) / 12);
+    const netAt = (h, i) => h.flags[i] & 16 ? null : h.ticketIncome[i] + h.lodgeIncome[i] + h.passIncome[i] + h.lessonIncome[i]
+      - h.liftCost[i] - h.runCost[i] - Math.max(0, h.buildingsCost[i]) - Math.max(0, h.wagesCost[i]);
+    const finding = (kind, months, month, guests, cost, worth, lift) =>
+      ({ kind, monthMask: months.reduce((a, m) => a | (1 << m), 0), month, guests, cost, worth, lift: lift || NULL });
+    const report = (h, over, findings) => {
+      const last = h.firstMonthKey + h.flags.length - 1, season = seasonAt(h, last), watch = [];
+      let months = 0, net = 0;
+      h.flags.forEach((f, i) => {
+        const key = h.firstMonthKey + i, m = ((key % 12) + 12) % 12, n = netAt(h, i);
+        if (n !== null && seasonAt(h, key) === season) { months++; net += n; }
+        if (seasonAt(h, key) >= season - 1 && (m >= 10 || m <= 4)) watch.push({ key, dayMin: 540, snowMin: m === 10 ? 320 : m === 4 ? 410 : 0, stormMin: m === 0 ? 60 : 0 });
+      });
+      return { sign: h.sign, season, over: over ? season : season - 1, months, net, findings, watch };
+    };
+    const two = [finding(1, [3, 4], 2, 0, 69200, 52200), finding(3, [2], -1, 0, 9000, 9000, E(302))];
+    for (const k of Object.keys(S)) if (S[k].history && S[k].history.length > 0) S[k].seasonReport = S[k].history.map((h, i) => report(h, false, i === 0 ? two : []));
+    const h = historyOf(SIGN, 2027 * 12 + 5 - 35, 36, 1, {});
+    S["Ash Flat, closed for the summer, season report"] = Object.assign({}, S["Ash Flat, closed for the summer"], { history: [h, S["Ash Flat, closed for the summer"].history[1]],
+      city: Object.assign({}, city, { month: 5 }),
+      resortLive: S["Ash Flat, closed for the summer"].resortLive.map((l, i) => (i === 0 ? moneyFrom(Object.assign({}, l), h) : l)),
+      seasonReport: [report(h, true, [finding(2, [10], 11, 34, 36800, 25400), finding(4, [6, 7, 8, 9, 10, 11, 0, 1, 2, 3, 4, 5], -1, 0, 48000, 48000), finding(1, [2, 3, 4], 1, 120, 98100, 71900)]
+        .sort((a, b) => b.worth - a.worth)), report(S["Ash Flat, closed for the summer"].history[1], false, [])] });
   }
 })();

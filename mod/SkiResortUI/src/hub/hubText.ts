@@ -211,7 +211,7 @@ export const HUB_LOC = {
   pageHistoryGuests: ["SkiResort.Hub.PAGE_NAME[History.Guests]", "Guests"],
   pageHistoryMoney: ["SkiResort.Hub.PAGE_NAME[History.Money]", "Income and costs"],
   pageHistoryAttraction: ["SkiResort.Hub.PAGE_NAME[History.Attraction]", "Attraction"],
-  pageHistorySeason: ["SkiResort.Hub.PAGE_NAME[History.Season]", "This season"],
+  pageSeasonYear: ["SkiResort.Hub.PAGE_NAME[Season.Year]", "Year"],
   liftTool: ["SkiResort.Hub.LIFT_TOOL", "Lift tool"],
 
   tileAttraction: ["SkiResort.Hub.TILE[Attraction]", "Attraction"],
@@ -795,16 +795,28 @@ export const HUB_LOC = {
   historyStaff: ["SkiResort.Hub.HISTORY[Staff]", "Buildings and wages"],
   historyNet: ["SkiResort.Hub.HISTORY[Net]", "Net"],
   /* the revenue chart's Net row tooltip, its first line (the income, costs and net rows follow it) */
-  historyNetTip: ["SkiResort.Hub.HISTORY[NetTip]", "Income minus costs this season so far. The percent is the net as a share of income."],
+  historyNetTip: ["SkiResort.Hub.HISTORY[NetTip]", "Income minus costs of the season. The percent is the net as a share of income."],
   historyIncome: ["SkiResort.Hub.HISTORY[Income]", "Income"],
   historyCosts: ["SkiResort.Hub.HISTORY[Costs]", "Costs"],
-  // the History view's "This season so far" block, lines without a placeholder
-  historySeasonHead: ["SkiResort.Hub.HISTORY_SEASON[Head]", "This season so far"],
+  // the season page's totals (SeasonView), lines without a placeholder
   historySeasonTip: ["SkiResort.Hub.HISTORY_SEASON[Tip]", "Season totals so far, this month included."],
   historySeasonNoCompare: ["SkiResort.Hub.HISTORY_SEASON[NoCompare]", "No change yet: last season has no data for the same months, or this season has no whole month."],
   historyBestMonth: ["SkiResort.Hub.HISTORY_SEASON[BestMonth]", "Best month"],
   historyAvgTicket: ["SkiResort.Hub.HISTORY_SEASON[AvgTicket]", "Average ticket"],
-  // the revenue chart under "This season so far"
+  // the season page and the row that opens it
+  seasonLinkTip: ["SkiResort.Hub.SEASON_PAGE[LinkTip]", "The season month by month, its totals, and what would have saved money."],
+  seasonTotals: ["SkiResort.Hub.SEASON_PAGE[Totals]", "Season totals"],
+  seasonTrips: ["SkiResort.Hub.SEASON_PAGE[Trips]", "Skiing"],
+  seasonTripsTip: ["SkiResort.Hub.SEASON_PAGE[TripsTip]", "The first and the last month with a ski-day trip."],
+  seasonLiftHours: ["SkiResort.Hub.SEASON_PAGE[LiftHours]", "Lifts open"],
+  seasonLiftHoursTip: ["SkiResort.Hub.SEASON_PAGE[LiftHoursTip]", "The share of the lift hours of the season with an open trail and no storm hold."],
+  seasonHoursNoTrail: ["SkiResort.Hub.SEASON_PAGE[HoursNoTrail]", "No open trail"],
+  seasonHoursStorm: ["SkiResort.Hub.SEASON_PAGE[HoursStorm]", "Storm hold"],
+  seasonFindings: ["SkiResort.Hub.SEASON_PAGE[Findings]", "Money to save"],
+  seasonFindingsTip: ["SkiResort.Hub.SEASON_PAGE[FindingsTip]", "What cost the most and brought no or few guests this season."],
+  seasonFindGuns: ["SkiResort.Hub.SEASON_PAGE[FindGuns]", "To keep it open, add snow guns to one of its trails."],
+  seasonFindBus: ["SkiResort.Hub.SEASON_PAGE[FindBus]", "To bring guests, draw a bus line to a lodge."],
+  // the revenue chart on the season page
   historyRevenueHead: ["SkiResort.Hub.HISTORY_SEASON[RevenueHead]", "Income and costs"],
   historyPassShareTip: ["SkiResort.Hub.HISTORY_SEASON[PassShareTip]", "Season pass money as a share of lift income: lift tickets plus season passes. Lodge spend and lessons are not lift income."],
   historyLastSeason: ["SkiResort.Hub.HISTORY[LastSeason]", "Last season"],
@@ -1636,15 +1648,26 @@ export const HUB_FMT = {
   /* {SEASON} = last season, "2025/26" (or "2025" where the season starts in January) */
   historySeasonVs: ["SkiResort.Hub.HISTORY_SEASON[Vs]", "vs {SEASON}"],
   /* {FROM} / {TO} = month names */
-  historySeasonCompared: ["SkiResort.Hub.HISTORY_SEASON[Compared]", "The change compares the whole months so far, {FROM} to {TO}, with the same months of last season."],
+  historySeasonCompared: ["SkiResort.Hub.HISTORY_SEASON[Compared]", "The change compares {FROM} to {TO} with the same months of last season."],
+  /* {A} / {B} = month names, {N} Integer */
+  seasonMonthsTwo: ["SkiResort.Hub.SEASON_PAGE[MonthsTwo]", "{A} and {B}"],
+  seasonMonthsRun: ["SkiResort.Hub.SEASON_PAGE[MonthsRun]", "{A} to {B}"],
+  seasonMonthsCount: ["SkiResort.Hub.SEASON_PAGE[MonthsCount]", "{N} months"],
+  /* {MONTHS} = one of the three above or a month name, {COST} / {MONEY} Money, {LIFT} = the lift's name */
+  seasonFindNone: ["SkiResort.Hub.SEASON_PAGE[FindNone]", "{MONTHS}: no guests, {COST} of costs."],
+  seasonFindFew: ["SkiResort.Hub.SEASON_PAGE[FindFew]", "{MONTHS}: {N} guests, {COST} of costs."],
+  seasonFindEnd: ["SkiResort.Hub.SEASON_PAGE[FindEnd]", "To save about {MONEY}, end the season in {MONTH}."],
+  seasonFindOpen: ["SkiResort.Hub.SEASON_PAGE[FindOpen]", "To save about {MONEY}, open the season in {MONTH}."],
+  seasonFindLift: ["SkiResort.Hub.SEASON_PAGE[FindLift]", "{LIFT}: no open trail in {MONTHS}, {COST} of costs."],
+  seasonFindDepot: ["SkiResort.Hub.SEASON_PAGE[FindDepot]", "Ski bus depot: no bus line to a lodge, {COST} of costs."],
   /* {N} = the figure, Integer or Money */
   historySeasonBefore: ["SkiResort.Hub.HISTORY_SEASON[Before]", "Last season over the same months: {N}"],
   /* {MONTH} = month name, {N} = its guests (Integer) */
   historyBestValue: ["SkiResort.Hub.HISTORY_SEASON[BestValue]", "{MONTH} · {N}"],
   /* {N} Integer, {NET} signed Money */
-  historyBestTip: ["SkiResort.Hub.HISTORY_SEASON[BestTip]", "{MONTH} {YEAR} had the most guests of this season: {N}. Its net: {NET}."],
+  historyBestTip: ["SkiResort.Hub.HISTORY_SEASON[BestTip]", "{MONTH} {YEAR} had the most guests of the season: {N}. Its net: {NET}."],
   /* {N} = tickets sold (Integer) */
-  historyAvgTicketTip: ["SkiResort.Hub.HISTORY_SEASON[AvgTicketTip]", "Lift ticket money this season divided by the tickets sold: {N}. Pass holders buy no ticket."],
+  historyAvgTicketTip: ["SkiResort.Hub.HISTORY_SEASON[AvgTicketTip]", "Lift ticket money of the season divided by the tickets sold: {N}. Pass holders buy no ticket."],
   /* {NAME} = the largest part's label, {PCT} = its share (Percentage) */
   historyMixTop: ["SkiResort.Hub.HISTORY_SEASON[MixTop]", "{NAME} {PCT}"],
   /* {AMOUNT} = Money, {PCT} = Percentage */

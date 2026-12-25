@@ -32,6 +32,7 @@ import type { NumberSamples } from "./parts";
 import { currentResort, resortEntries, runsOf } from "./resortData";
 import { Fold } from "./fit";
 import { LessonPrice } from "./LessonPrice";
+import { SeasonLink } from "./SeasonLink";
 import { Slider } from "./Slider";
 import styles from "./hub.module.scss";
 
@@ -704,6 +705,7 @@ function SignMoney({ row, l, city, build, feats, problems, samples, t }: {
     <>
       {/* the view's named parts (PagePart, the pager's forward button) */}
       <PagePart name={t(HUB_LOC.pageMoneyIncome)} />
+      <SeasonLink sign={row.sign} t={t} />
       <MoneyHeader l={l} month={month} samples={samples} t={t} />
       <Fold view="money" id="income" header label={t(HUB_LOC.sectionIncome)}
         value={<Cell samples={samples}>{incomeValue(l ? l.incomeMonth ?? -1 : -1)}</Cell>}>

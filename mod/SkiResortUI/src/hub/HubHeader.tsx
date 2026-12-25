@@ -229,10 +229,10 @@ export function HubHeader(): JSX.Element {
       <HeaderButton
         src={HISTORY_GLYPH}
         tip={<TipLines lines={[t(HUB_LOC.tileHistory), t(HUB_LOC.tileTipHistory)]} />}
-        selected={view === "history"}
+        selected={view === "history" || view === "season"}
         onSelect={() => {
           if (view === "history") view$.update(historyBack$.value);
-          else { historyBack$.update(view); view$.update("history"); }
+          else { if (view !== "season") historyBack$.update(view); view$.update("history"); }
         }}
       />
       {/* The icon legend (icon scheme): an Info glyph styled as a header button, whose tooltip is the symbol table. Hover only. */}

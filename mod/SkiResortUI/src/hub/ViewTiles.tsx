@@ -35,6 +35,7 @@ const CAPTION: Readonly<Record<HubView, LocEntry>> = {
   guests: HUB_LOC.tileGuests,
   money: HUB_LOC.tileMoney,
   history: HUB_LOC.tileHistory,   // the header's History button names it
+  season: HUB_LOC.tileHistory,    // no tile
 };
 
 const DASH = <span>{"–"}</span>;
