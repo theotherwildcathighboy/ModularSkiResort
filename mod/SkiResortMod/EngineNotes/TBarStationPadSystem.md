@@ -33,22 +33,35 @@ station is its downhill side, so the whole pad is cut. The front of a top statio
 than the station, and a cut does nothing there.
 
 So `StationAlign.LevelPlane` sets the height. Each meter of level ground in front of the wheel makes the bank behind it higher, so the level
-part is short. It goes 7 m before the wheel on a gentle hill and up to 4.5 m on a steep one. The riders step off about 9 m before the wheel and
-let go of the bar at 4.5 m at the latest.
+part is short. It goes 7 m before the wheel on a gentle hill and 4.5 m on a steep one. On the steepest hills, and on a hill that tilts across
+the line, it is 3 m. The riders step off about 9 m before the wheel and let go of the bar at 4.5 m at the latest.
 
 The rope limits the height. It leaves the station 3.4 m over the plane, and the highest tower holds it at 4.8 m, 12 m from the station or
-farther. Between them it must stay over the riders (`RopeClears`, the floor of the planner). A short level part is better for the rope too,
+farther. Between them it must stay over the riders (`RopeSpare`, the floor of the planner). A short level part is better for the rope too,
 because the edge of the hill then lies near the wheel.
 
 | Even slope | Level part | Bank, mean | Bank, steepest | Height of the bank |
 |---|---|---|---|---|
-| 10 % | 7.0 m | 26 % | 36 % | 2.1 m |
-| 15 % | 6.8 m | 38 % | 53 % | 3.0 m |
-| 22 % | 5.5 m | 52 % | 74 % | 4.2 m |
+| 10 % | 6.5 m | 25 % | 35 % | 2.0 m |
+| 15 % | 5.3 m | 35 % | 50 % | 2.8 m |
+| 22 % | 4.6 m | 50 % | 72 % | 4.0 m |
 
 The bank is 8 m wide. The steepest part is its upper end (LiftBatch TB-28 prints the mean).
 
 A level hilltop behind a slope is different. The rope would touch the edge of the hilltop, so the station goes down until the rope clears.
+
+## One height per place
+
+The rope clears at two heights of the station: a high one and one about 2 m deeper. Between them it never does, because the cut then has not
+reached the riders' feet but the rope is already lower. An earlier rule took the first height that cleared. On a hill of 20 % with a tilt of 5 %
+a few centimeters decided, so the station jumped 2 m between places 1 m apart. LiftBatch TB-38 holds that hill.
+
+- On an even or tilted slope the high place is right everywhere. A rope up to 0.05 m too low keeps it.
+- Over the edge of a hilltop the station goes down over the next 0.05 m of rope, not in one step. On a sharp edge this is less than 1 m of
+  drag. There the lift tool refuses the line on up to 2 m of the way.
+- The planner accepts a rope up to 0.10 m too low on the last 12 m before the top (`LiftTowerPlanner.FloorTol`), because no tower may stand there.
+- The rule wants 0.15 m of spare rope where the hill allows it. A line keeps its towers when its station moves away, so its rope hangs lower.
+- The rule has no memory. Nothing depends on the way that the station came.
 
 - `CalculateHeight` adds `PlaceableObjectData.m_PlacementOffset.y`. While the tool holds the top station, the system sets this offset
   so that the station stands at `StationAlign.LevelPlane`.
@@ -69,10 +82,14 @@ The terrain keeps the station's old pad until the move is done. The terrain's bu
 (`TerrainSystem.cs:2895`), and the tool calls `OnBuildingMoved` only after the apply (`ObjectToolSystem.cs:3671`). So a new place that
 overlaps the old one reads the old cut.
 
-`StationAlign.BareGround` gives the hill without that pad: a straight line along the old axis, between the ground just outside both ends of
-the old pad. Ground that lies under the old station was never cut, so it counts as it is. The pad system uses this hill for the height of both
-stations, the refusal uses it for the bank. A sharp crest under the old pad
-is cut off, so a station near it can stand up to 2 m lower. The next move does not add to it.
+The game keeps the ground without any building in its base height map (`TerrainSystem.heightmap`). `TBarBareHill` reads the part under the old
+pad once when a station is picked up, about 20 x 20 texels. `StationAlign.BareGround` uses it over the old pad, and the drawn terrain elsewhere.
+So a moved station gets the height of a new one at the same place. The pad system uses this hill for the height of both stations, the refusal
+uses it for the bank.
+
+If the map cannot be read, `BareGround` takes a straight line along the old axis, between the ground just outside both ends of the old pad.
+Ground that lies under the old station was never cut, so it counts as it is. A sharp crest under the old pad is then cut off, so a station
+near it can stand up to 2 m lower. The next move does not add to it.
 
 The offset is the difference between this height and the drawn terrain at the lot front, because the tool itself reads the drawn terrain.
 

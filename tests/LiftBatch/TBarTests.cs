@@ -1,11 +1,11 @@
-// The T-bar's pure rules (TBarRules.cs). Where-tags `tbar/...`, TB-1 to TB-37. Pinned:
+// The T-bar's pure rules (TBarRules.cs). Where-tags `tbar/...`, TB-1 to TB-38. Pinned:
 // - The pose: the crossbar 0.80 m over the feet, the feet on the snow, the rope point in the clamp, the riders upright (TB-1 to TB-4).
 // - The eases: no jump, ready before the board window, at rest before the top wheel; the unload window at game speed 8 (TB-5 to TB-9).
 // - The band, the station rope and the towers per grade (TB-10 to TB-13). The refusals: both sides, the order, the keys (TB-14 to TB-16).
 // - Whole lines on even and wavy slopes keep the feet on the snow under a sagging rope (TB-17), a row of empty bars (TB-18).
 // - The lift tool's plan holds the reach on every grade, over a bump and on deep snow (TB-19 to TB-21), and names what it refuses (TB-22).
 // - Bends, spans, the kept line, level stations, refusal counts, the bars per line (TB-25 to TB-31). The mover's pose on a loop (TB-32), the track (TB-33),
-//   stations in any order (TB-34), the placement of a base (TB-35), a station that is being moved (TB-36, TB-37).
+//   stations in any order (TB-34), a base's place (TB-35), a station being moved (TB-36, TB-37), one height per place at the top (TB-38).
 
 using System;
 using System.Collections.Generic;
@@ -61,6 +61,7 @@ namespace LiftBatch
             Tb35BasePlacement();
             Tb36MovedFromALine();
             Tb37MovedOffItsPad();
+            Tb38OneHeightPerPlace();
         }
 
         private static bool Check(bool cond, string where, string msg) => s_Check(cond, "tbar/" + where, msg);
@@ -748,8 +749,8 @@ namespace LiftBatch
                             continue;
                         }
                         float level = grade > 0f ? length + wheel - (12f + (plane - 100f) / grade) : TBarRules.LevelTopM;
-                        Check(level >= TBarRules.LevelTopMinM - 0.01f && level <= TBarRules.LevelTopM + 0.01f, "TB-28", $"{line}: level for {F(level)} m before the wheel");
-                        Check(math.abs(cut(length + wheel - TBarRules.LevelTopMinM, 0f) - plane) < 1e-3f, "TB-28", $"{line}: the pad is not level");
+                        Check(level >= TBarRules.LevelTopEndM - 0.01f && level <= TBarRules.LevelTopM + 0.01f, "TB-28", $"{line}: level for {F(level)} m before the wheel");
+                        Check(math.abs(cut(length + wheel - TBarRules.LevelTopEndM, 0f) - plane) < 1e-3f, "TB-28", $"{line}: the pad is not level");
                         Check(got == TBarRefusal.None && plan.Sound, "TB-28", $"{line}: {got}, {plan.Verdict}, towers {Towers(plan)}");
                         if (baseIsB)
                             continue;
@@ -768,6 +769,24 @@ namespace LiftBatch
                 (TBarRefusal crest, float _) = Of((s, r) => Even(s, length, below, 0f), false, out LiftTowerPlan _, out Hill _);
                 Check(crest == expect, "TB-28", $"a level hilltop behind {below * 100f:F0} %: {crest}, expected {expect}");
             }
+            // the station moves over the edge of a hilltop: the way down to its deeper place is the only stretch that takes no line
+            foreach ((float below, float most) in new[] { (0.10f, 0f), (0.15f, 1f), (0.20f, 2f), (0.23f, 2f) })
+                foreach (float round in new[] { 0.5f, 8f })
+                {
+                    float refused = 0f;
+                    for (float past = -10f; past <= 30f; past += 0.25f)
+                    {
+                        float edge = length + wheel - past;
+                        (TBarRefusal got, float _) = Of((s, r) =>
+                        {
+                            float u = math.clamp(s - edge + round, 0f, 2f * round);
+                            return 150f + below * math.min(s - edge + round, 0f) + below * u - below * u * u / (4f * round);
+                        }, false, out LiftTowerPlan _, out Hill _);
+                        refused += got == TBarRefusal.None ? 0f : 0.25f;
+                    }
+                    Report.Add($"over the edge of a hilltop behind {below * 100f:F0} %, rounded over {F(round)} m: no line on {F(refused)} m of 40 m");
+                    Check(refused <= most, "TB-28", $"over the edge of a hilltop behind {below * 100f:F0} %, rounded over {F(round)} m: no line on {F(refused)} m");
+                }
             // the hill gets flatter where the pad starts: no step at the edge, whatever the slope below it
             foreach ((float below, float on) in new[] { (0.23f, 0.15f), (0.22f, 0.10f), (0.20f, 0.05f) })
             {
@@ -775,7 +794,7 @@ namespace LiftBatch
                 Hill raw = (s, r) => 100f + below * math.min(s, edge) + on * math.max(0f, s - edge);
                 (TBarRefusal got, float plane) = Of(raw, false, out LiftTowerPlan plan, out Hill cut);
                 string line = $"{below * 100f:F0} % below the pad, {on * 100f:F0} % on it";
-                Check(plane <= raw(length + wheel - TBarRules.LevelTopMinM, 0f) + 1e-3f && plane >= raw(edge, 0f) - 1e-3f, "TB-28", $"{line}: the station stands {F(plane - raw(edge, 0f))} m over the start of its pad");
+                Check(plane <= raw(length + wheel - TBarRules.LevelTopEndM, 0f) + 1e-3f && plane >= raw(edge, 0f) - 1e-3f, "TB-28", $"{line}: the station stands {F(plane - raw(edge, 0f))} m over the start of its pad");
                 Check(got == TBarRefusal.None, "TB-28", $"{line}: {got}, {plan.Verdict}, towers {Towers(plan)}");
             }
             // the station that is queued stands at the same height as the open line end
@@ -1017,6 +1036,88 @@ namespace LiftBatch
                         return math.abs(k.x) <= 19.5f && math.abs(k.z) <= 19.5f ? old.y : Tilted(q);
                     });
                     Check(math.abs(got - Tilted(p)) < 0.01f, "TB-37", $"turned pad, {F(l.x)} across and {F(l.z)} along: {F(got)}, expected {F(Tilted(p))}");
+                }
+        }
+
+        /// <summary>The top station's height depends on the place alone and changes little from one meter to the next. The hill is one measured
+        /// in the game, with a tilt of 5 % across it: there a few centimeters of rope decided between two heights 2 m apart, and the pad the
+        /// station came from decided about those centimeters.</summary>
+        private static void Tb38OneHeightPerPlace()
+        {
+            StationDef top = SkiCatalog.StationOf(SkiCatalog.LiftById("tbar").Index, StationRole.Top);
+            quaternion ident = quaternion.identity;
+            var site = new[]
+            {
+                new float2(1860f, 672.3f), new float2(1880f, 676.8f), new float2(1890f, 678.9f), new float2(1895f, 680f), new float2(1900f, 681f), new float2(1905f, 682f),
+                new float2(1910f, 683f), new float2(1915f, 683.9f), new float2(1920f, 684.8f), new float2(1960f, 692.4f),
+            };
+            float Along(float z)
+            {
+                int i = 1;
+                while (i < site.Length - 1 && z > site[i].x)
+                    i++;
+                return math.lerp(site[i - 1].y, site[i].y, (z - site[i - 1].x) / (site[i].x - site[i - 1].x));
+            }
+            float At(Func<float3, float> ground, float z) => StationAlign.LevelPlane(top, new float3(0f, 0f, z), ident, ground);
+            Func<float, float> cells = Cells(Along, 1f);
+            float steepest = 0f, worst = 0f, worstLine = 0f, deepest = 0f;
+            foreach (float tilt in new[] { -0.10f, -0.05f, 0f, 0.02f, 0.05f, 0.06f, 0.08f, 0.10f })
+            {
+                Func<float3, float> hill = p => cells(p.z) + tilt * p.x;
+                float before = float.NaN;
+                for (float z = 1896f; z <= 1940f; z += 0.25f)
+                {
+                    float y = At(hill, z);
+                    deepest = math.max(deepest, hill(new float3(0f, 0f, z)) - y);
+                    if (math.isfinite(before))
+                        steepest = math.max(steepest, math.abs(y - before) / 0.25f);
+                    before = y;
+                }
+                // picked up at one place and moved to another
+                for (float stood = 1902f; stood <= 1916f; stood += 2f)
+                {
+                    float plane = At(hill, stood);
+                    Func<float3, float> drawn = p =>
+                    {
+                        float l = p.z - stood, raw = hill(p);
+                        return l < -16f || l > 13.5f ? raw : math.min(raw, math.lerp(plane, raw, math.saturate((l - TBarRules.TopPadFrontM) / 8f)));
+                    };
+                    for (float z = 1898f; z <= 1930f; z += 1f)
+                    {
+                        worst = math.max(worst, math.abs(At(p => StationAlign.BareGround(top, new float3(0f, plane, stood), ident, p, drawn, hill), z) - At(hill, z)));
+                        worstLine = math.max(worstLine, math.abs(At(p => StationAlign.BareGround(top, new float3(0f, plane, stood), ident, p, drawn), z) - At(hill, z)));
+                    }
+                }
+            }
+            Check(worst < 0.005f, "TB-38", $"a moved station stands {F(worst)} m off a new one at the same place");
+            Check(worstLine < 0.5f, "TB-38", $"without the base map a moved station stands {F(worstLine)} m off a new one");
+            Check(steepest < 0.35f, "TB-38", $"the height changes by {F(steepest)} m per meter on a hill of 20 %");
+            Check(deepest < 1.6f, "TB-38", $"the station stands {F(deepest)} m under the hill at its wheel");
+            Report.Add($"one height per place: at most {F(steepest)} m per meter, {F(deepest)} m under the hill, moved {F(worst)} m off (straight line {F(worstLine)} m)");
+
+            // over the edge of a hilltop: the station must go down there, and it does so without a jump
+            foreach (float below in new[] { 0.08f, 0.10f, 0.12f, 0.15f, 0.18f, 0.20f, 0.23f, 0.30f })
+                foreach (float round in new[] { 0.5f, 4f, 8f, 16f })
+                {
+                    float Edge(float z)
+                    {
+                        float u = math.clamp(z + round, 0f, 2f * round);
+                        return 100f + (z < -round ? below * (z + round) : 0f) + below * u - below * u * u / (4f * round);
+                    }
+                    Func<float, float> drawn = Cells(Edge, 0.7f);
+                    float High(float z) => At(p => drawn(p.z), z);
+                    float jump = 0f, most = 0f, down = 0f, last = High(-8f);
+                    for (float z = -7.98f; z <= 40f; z += 0.02f)
+                    {
+                        float y = High(z);
+                        jump = math.max(jump, math.abs(y - last));
+                        down = math.max(down, last - y);
+                        most = math.max(most, drawn(z) - y);
+                        last = y;
+                    }
+                    Check(jump < 0.4f, "TB-38", $"a hilltop behind {below * 100f:F0} %, rounded over {F(round)} m: {F(jump)} m in 2 cm");
+                    Check(math.abs(High(40f) - drawn(40f)) < 0.02f, "TB-38", $"a hilltop behind {below * 100f:F0} %: far behind the edge the station stands on the ground");
+                    Report.Add($"a hilltop behind {below * 100f:F0} %, rounded over {F(round)} m: at most {F(most)} m under the hill, {F(jump)} m in 2 cm");
                 }
         }
 

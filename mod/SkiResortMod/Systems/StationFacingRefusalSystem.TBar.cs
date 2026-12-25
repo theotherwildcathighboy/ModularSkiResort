@@ -2,7 +2,7 @@
 // The game stands the station on the ground at its lot front, so its cut leaves a bank on the line side. The verdict is
 // LiftLineInput.TBarBaseFits, the rule of the lift tool itself: a station that may stand here never gets TBAR_BASE from its line.
 // A station that joins a line's end is not judged (that line was accepted), nor is one that stands where it stood. A station that is
-// being moved is judged on the hill without its old pad (StationAlign.BareGround).
+// being moved is judged on the hill without its old pad (TBarBareHill).
 // The tooltip shows the lift tool's sentence (RefusalTooltipSystem). One plan per new position of the preview.
 
 using Colossal.Entities;
@@ -18,6 +18,7 @@ namespace SkiResortMod.Systems
     {
         private readonly LiftTowerPlanner m_BasePlanner = new LiftTowerPlanner();
         private TerrainSystem m_Terrain;
+        private TBarBareHill m_BareHill;
         private Transform m_JudgedAt;      // the last position judged, and its verdict
         private bool m_Judged, m_BaseFits;
         private PowerJoinEpisode m_BankEpisode;
@@ -42,10 +43,11 @@ namespace SkiResortMod.Systems
             float3 o = at.m_Position;
             quaternion r = at.m_Rotation;
             float Terrain(float3 p) => TerrainUtils.SampleHeight(ref hd, p);
+            System.Func<float3, float> bare = moved ? (m_BareHill ??= new TBarBareHill(World)).Under(def, original, in stood) : null;
             m_BaseFits = LiftLineInput.TBarBaseFits(def, o.y, (z, x) =>
             {
                 float3 p = o + math.mul(r, new float3(x, 0f, z));
-                return moved ? StationAlign.BareGround(def, stood.m_Position, stood.m_Rotation, p, Terrain) : Terrain(p);
+                return moved ? StationAlign.BareGround(def, stood.m_Position, stood.m_Rotation, p, Terrain, bare) : Terrain(p);
             }, m_BasePlanner);
             m_JudgedAt = at;
             m_Judged = true;

@@ -39,7 +39,7 @@ The limit is a slope of 65 % between the line's end and the station's front (`Ma
 | detachable, gondola | 20.8 m |
 | T-bar | 10.4 m |
 
-The top of a T-bar stands on a short level pad (`StationAlign.LevelPlane`). On even slopes of 10 to 28 % it is 0.1 to 0.8 m over the line's end.
+The top of a T-bar stands on a short level pad (`StationAlign.LevelPlane`). On even slopes of 10 to 28 % it is 0.2 to 1 m over the line's end.
 
 ## No join past the reach
 

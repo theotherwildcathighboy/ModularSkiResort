@@ -90,11 +90,13 @@ namespace SkiResortMod.Systems
         /// <summary>The first tower's distance from a station's stub tip, m: never nearer than the first (the game joins a span that ends
         /// within 11 m of the tip), and no farther than the second where the planner can choose.</summary>
         public const float FirstTowerM = 12f, FirstTowerMaxM = 20f;
-        /// <summary>The planner lets a station stand this much too low before it refuses the ground there, m.</summary>
+        /// <summary>The planner lets a station stand this much too low before it refuses the ground there, m. The rope on the last FirstTowerM before
+        /// the top may hang this much too low as well.</summary>
         public const float StationSlackM = 0.10f;
-        /// <summary>The top station's level part, m: LevelTopM before its wheel, LevelTopMinM on a steep hill, TopPadFrontM behind the wheel. The
-        /// last one is the end of the prefab's cut window (tools/r341/surgery.js), a short one keeps the bank low.</summary>
-        public const float LevelTopM = 7f, LevelTopMinM = 4.5f, TopPadFrontM = 5.5f;
+        /// <summary>The top station's level part, m: LevelTopM before its wheel, LevelTopMinM on a steep hill, LevelTopEndM where the rope needs
+        /// even that (the riders have let go by then), TopPadFrontM behind the wheel. The last one is the end of the prefab's cut window
+        /// (tools/r341/surgery.js), a short one keeps the bank low.</summary>
+        public const float LevelTopM = 7f, LevelTopMinM = 4.5f, LevelTopEndM = 3f, TopPadFrontM = 5.5f;
         /// <summary>Ground that rises more than this counts as not level.</summary>
         public const float LevelGrade = 0.05f;
         /// <summary>The station at the bottom cuts its ground level this far in front of its stub tip, soft edge included, m. The bank at the end

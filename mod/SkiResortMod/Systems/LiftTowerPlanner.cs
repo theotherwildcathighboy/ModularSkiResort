@@ -2216,6 +2216,18 @@ namespace SkiResortMod.Systems
             }
         }
 
+        /// <summary>How far a finished plan may be under its floor at sample <paramref name="k"/>, m. On the last meters before the T-bar's top
+        /// station no tower may stand, and the station's own height is the only help (StationAlign.LevelPlane). It is even over the edge of a
+        /// hilltop because the riders' feet may sink StationSlackM into the snow there. The search still looks for a line that is clear.</summary>
+        private float FloorTol(int k)
+        {
+            if (!m_C.FollowsGround)
+                return Tol;
+            bool topAtB = !(BaseAtB ?? m_RopeB < m_RopeA);
+            float toTop = topAtB ? (StationB ? m_Length - m_S[k] : float.PositiveInfinity) : StationA ? m_S[k] : float.PositiveInfinity;
+            return toTop < TBarRules.FirstTowerM - Tol ? TBarRules.StationSlackM + 1e-3f : Tol;
+        }
+
         /// <summary>The sample index nearest <paramref name="along"/> (fixed-node mode: every node has its own sample).</summary>
         private int SampleIndex(float along)
         {
@@ -5010,7 +5022,7 @@ namespace SkiResortMod.Systems
                 var span = new LiftPlanSpan { LengthM = d, MinFloorMarginM = float.PositiveInfinity, MaxRopeAboveM = float.NegativeInfinity };
                 // a lean can carry an anchor past its own node (a 25 deg FG20 moves it about 8 m downhill), so the leaned rope may hang
                 // over samples beyond the node range. The max rope height stays on the node range (the plumb chord)
-                bool tooHigh = false;
+                bool tooHigh = false, tooLow = false;
                 int qLo = i, qHi = j;
                 while (qLo > 0 && m_S[qLo - 1] >= sa - 1e-3f) qLo--;
                 while (qHi < m_N && m_S[qHi + 1] <= sa + ds + 1e-3f) qHi++;
@@ -5023,6 +5035,7 @@ namespace SkiResortMod.Systems
                         continue;   // under a leaned head (between its foot and its anchor): the tower overhangs there, not the rope
                     float r = LiftTowerEdit.SpanRopeY(sa, ri, sa + ds, rj, m_C.SagRatio, m_S[q]);
                     float margin = r - m_C.CarrierDropM - m_Floor[q] - m_High[q];
+                    tooLow |= margin < -FloorTol(q);
                     if (margin < span.MinFloorMarginM)
                     {
                         span.MinFloorMarginM = margin;
@@ -5046,7 +5059,7 @@ namespace SkiResortMod.Systems
                     span.MinFloorMarginM = 0f;
                     span.MaxRopeAboveM = 0f;
                 }
-                span.FloorViolated = span.MinFloorMarginM < -Tol;
+                span.FloorViolated = tooLow;
                 span.HeightViolated = m_C.MaxRopeAboveGroundM > 0f && tooHigh;
                 float ya = NodeY(i, nodes[s]), yb = NodeY(j, nodes[s + 1]);
                 span.EdgeSlope = d > 0f && math.isfinite(ya) && math.isfinite(yb) ? math.abs(yb - ya) / d : 0f;

@@ -1,7 +1,7 @@
 // TBarStationPadSystem: level ground at the T-bar's stations. The pad itself is prefab data (BuildingTerraformOverride. The game
 // draws it to 8 m past the lot. Both stations only cut, with a soft edge). Two things are missing in the vanilla tool, and this system adds them:
 // 1. Height: vanilla stands a building on the ground at its lot front, for a top station the uphill side. While the object tool holds a
-//    station with StationDef.LevelsApproach, the prefab's placement offset takes it down to StationAlign.LevelPlane. A station being moved: BareGround.
+//    station with StationDef.LevelsApproach, the prefab's placement offset takes it down to StationAlign.LevelPlane. A station being moved: TBarBareHill.
 // 2. Redraw: the game redraws the terrain over the lot only. The rest of the pad would show at the next load. So a built, moved or deleted
 //    T-bar station has its whole pad redrawn (TerrainSystem.OnAreaChanged), once per change.
 // Phase ModificationEnd is load-bearing: the frame's preview and the frame's new stations exist, and the tool reads the offset next frame.
@@ -37,6 +37,7 @@ namespace SkiResortMod.Systems
         private PrefabSystem m_PrefabSystem;
         private TerrainSystem m_Terrain;
         private LiftCensusSystem m_Census;
+        private TBarBareHill m_BareHill;
         private EntityQuery m_TempQuery, m_ChangedQuery, m_StationQuery;
         private readonly Dictionary<Entity, Transform> m_Standing = new Dictionary<Entity, Transform>();
         private Entity m_Held;          // the station prefab whose offset is ours now
@@ -53,6 +54,7 @@ namespace SkiResortMod.Systems
             m_PrefabSystem = World.GetOrCreateSystemManaged<PrefabSystem>();
             m_Terrain = World.GetOrCreateSystemManaged<TerrainSystem>();
             m_Census = World.GetOrCreateSystemManaged<LiftCensusSystem>();
+            m_BareHill = new TBarBareHill(World);
             m_TempQuery = GetEntityQuery(ComponentType.ReadOnly<Building>(), ComponentType.ReadOnly<Temp>(), ComponentType.ReadOnly<PrefabRef>(),
                                          ComponentType.ReadOnly<Transform>(), ComponentType.Exclude<Deleted>());
             m_StationQuery = GetEntityQuery(ComponentType.ReadOnly<Building>(), ComponentType.ReadOnly<PrefabRef>(), ComponentType.ReadOnly<Transform>(),
@@ -147,7 +149,8 @@ namespace SkiResortMod.Systems
             if (!hd.isCreated)
                 return;
             float Terrain(float3 p) => TerrainUtils.SampleHeight(ref hd, p);
-            float Hill(float3 p) => moved ? StationAlign.BareGround(def, stood.m_Position, stood.m_Rotation, p, Terrain) : Terrain(p);
+            Func<float3, float> bare = moved ? m_BareHill.Under(def, original, in stood) : null;
+            float Hill(float3 p) => moved ? StationAlign.BareGround(def, stood.m_Position, stood.m_Rotation, p, Terrain, bare) : Terrain(p);
             float3 frontAt = at.m_Position + math.mul(at.m_Rotation, new float3(0f, 0f, def.FrontLocalZ));
             // a new bottom station: both heights are one, so it keeps vanilla's
             float plane = def.LevelsApproach ? StationAlign.LevelPlane(def, at.m_Position, at.m_Rotation, Hill) : Hill(frontAt);
@@ -187,6 +190,7 @@ namespace SkiResortMod.Systems
                 EntityManager.SetComponentData(m_Held, data);
             }
             m_Held = Entity.Null;
+            m_BareHill.Forget();
         }
 
         // ================================================================ 2. the redraw

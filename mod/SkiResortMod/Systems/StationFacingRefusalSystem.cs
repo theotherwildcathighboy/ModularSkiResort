@@ -128,6 +128,7 @@ namespace SkiResortMod.Systems
                 Settle(0, null);
                 SettleBank(null);
                 m_Judged = false;
+                m_BareHill?.Forget();
                 return;
             }
             if (!m_ValidationComponents.m_ErrorMap.IsCreated)
