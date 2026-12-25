@@ -64,6 +64,8 @@ A person of a household with a pass plans a ski day by himself (rules: `SkiPassD
   possible that way. It is rare and accepted.
 - The room: the share is lowered so that the holders of an area plan at most `RoomShare` of its room. A counter of plans would not survive a load.
   A pass that is good at two areas counts its people in full at both, because all of them may prefer the same area.
+- `SkiDays [holders]` names the people through the gate on a season pass and the tourists on a destination pass apart
+  (`SkiLiftTicketSystem.PassVisitsOf`, counted since the load). The ledger's `PassHolders` adds the two up.
 - The people are counted over one round of 17 passes from 04:30 on. After a load nobody is planned for that round, about 6 game minutes.
 
 ## Tracking

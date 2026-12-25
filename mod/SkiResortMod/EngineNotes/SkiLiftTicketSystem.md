@@ -163,7 +163,9 @@ Prices rise compound, and each rise snaps to 20 (`PriceAfter`). A rise ends at 2
 **Persisted state:**
 - On the sign: `SkiPassPlan` (36 bytes, v1). Its flags are FlagOwnTicket, FlagOwnPlan and FlagLockedDefault. The component holds the
   own values and the plan locked for one season (m_LockSeason, NoLock = int.MinValue).
-- On the household: `SkiSeasonPassArea` (6 bytes, v1). It holds the sign that sold the pass and AreaFlagPool.
+- On the household: `SkiSeasonPassArea` (6 bytes, v1). It holds the sign that sold the pass and its flags: AreaFlagPool (bit 0) and
+  AreaFlagPriced (bit 1, the pass counts its price). A version before bit 1 reads only bit 0. The price is `SkiSeasonPass.m_PricePaid`. A
+  household that declined keeps the price it was offered there.
 
 **Old saves.** A missing component, or flags 0 with no lock, resolves exactly to today's behavior: the Options ticket and
 `DefaultPlan(Options pass price)`. This is the 1.0.3 calendar: on sale in months 1-4, +15 % from month 3. ResortBatch T284 sweeps it
@@ -183,12 +185,18 @@ destination fee and lesson price. `PriceRevision` (a hash) keys the gate watch a
 without the component then gets one with flags 0. From then on that season's prices follow only its planned rises. An edit (hub, or
 an Options change) goes to the NEXT plan, so a price cut applies from the next season. The lock logs `Passes [plan] ...`.
 
+**Automatic price.** With the Options price 0, the early price of the default plan is `DefaultEarly` = `AutoPassPrice(SeasonTicket)`, per area. It
+follows the ticket, the attraction and the season dates until the lock. `Settled` holds back the lock and the sale until the area has its
+first score, an attraction above 0 and a ticket. Otherwise a load would lock the stand-in 600. An own edit of the rise or the months stores
+the automatic price of that moment as the area's own early price.
+
 **Edits.** The hub triggers setAreaTicket / Lesson / PassEarly / PassRise / PassMonths / UseDefault call `EditArea`. It locks first if the
 lock is due. It seeds the own plan from the next plan, sanitizes it, writes the component and updates the cache.
 
 **Validity (`PassValidAt`).**
-- A pass sold by an area on the default plan is a pool pass. It is good at every area whose plan in force is the default one that
-  season. Membership comes from LockedDefault while locked, else from !OwnPlan. The code reads the flags, never HasComponent.
+- A pass sold by an area on the default plan is a pool pass. It is good at the area that sold it. It is also good at another area when two
+  things hold there. Its plan in force is the default one that season, and its early price is not above the price paid. A pass without AreaFlagPriced (sold before the
+  rule) ignores the price. Membership comes from LockedDefault while locked, else from !OwnPlan. The code reads the flags, never HasComponent.
 - A pass sold because a nearer area is sold out is good only at the seller, like an own-plan pass (SkiLiftTicketSystem.Presale.md).
 - An own-plan pass is good only at its own sign. A bulldozed sign loads as Null, so the pass is good nowhere.
 - At another area, a holder pays the ticket (TicketJob `holder = standing == Holder && validHere`, ClaimJob `holderHere`).

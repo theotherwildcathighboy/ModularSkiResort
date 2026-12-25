@@ -47,7 +47,7 @@ namespace ResortBatch
         {
             const string w = "money T15b";
             check(SkiMoneyRules.PassPriceMin == 20 && SkiMoneyRules.PassPriceMax == 3000 && SkiMoneyRules.PassPriceStep == 20 &&
-                  SkiMoneyRules.PassPriceDefault == 400 && SkiMoneyRules.PassFullAt == 4 && SkiMoneyRules.PassSpan == 8, w, "pass price constants");
+                  SkiMoneyRules.PassPriceDefault == SkiMoneyRules.AutoPassPrice(SkiMoneyRules.TicketPriceDefault) && SkiMoneyRules.PassPriceAuto == 0 && SkiMoneyRules.PassFullAt == 4 && SkiMoneyRules.PassSpan == 8, w, "pass price constants");
 
             // Clamp: snap half up to 20, then 20..3,000.
             int[] cin = { 400, 409, 410, 0, -50, 5, 1999, 2000, 2010, 2999, 3010, 99999, int.MaxValue };
@@ -56,17 +56,17 @@ namespace ResortBatch
                 check(SkiMoneyRules.ClampPassPrice(cin[i]) == cout[i], w, "ClampPassPrice(" + cin[i] + ") " + SkiMoneyRules.ClampPassPrice(cin[i]) + ", expected " + cout[i]);
 
             // The Options migration: the old multiplier x the ticket, once. Tickets off uses the default ticket (100), so 0 never comes out.
-            check(SkiMoneyRules.PassPriceFromMultiplier(4, 100) == 400, w, "4 x 100 = 400");
-            check(SkiMoneyRules.PassPriceFromMultiplier(4, 0) == 400 && SkiMoneyRules.PassPriceFromMultiplier(4, -5) == 400, w, "tickets off reads the default ticket 100");
+            check(SkiMoneyRules.PassPriceFromMultiplier(5, 100) == 500, w, "5 x 100 = 500");
+            check(SkiMoneyRules.PassPriceFromMultiplier(5, 0) == 500 && SkiMoneyRules.PassPriceFromMultiplier(5, -5) == 500, w, "tickets off reads the default ticket 100");
             check(SkiMoneyRules.PassPriceFromMultiplier(10, 200) == 2000, w, "10 x 200 = 2,000 (the top of the old ranges)");
             check(SkiMoneyRules.PassPriceFromMultiplier(2, 5) == 20, w, "2 x 5 = 10 snaps up to the minimum 20: " + SkiMoneyRules.PassPriceFromMultiplier(2, 5));
-            check(SkiMoneyRules.PassPriceFromMultiplier(4, 65) == 260 && SkiMoneyRules.PassPriceFromMultiplier(3, 65) == 200, w,
-                  "4 x 65 = 260, 3 x 65 = 195 snaps to 200: " + SkiMoneyRules.PassPriceFromMultiplier(3, 65));
+            check(SkiMoneyRules.PassPriceFromMultiplier(6, 65) == 400 && SkiMoneyRules.PassPriceFromMultiplier(3, 65) == 200, w,
+                  "6 x 65 = 390 snaps to 400, 3 x 65 = 195 snaps to 200: " + SkiMoneyRules.PassPriceFromMultiplier(3, 65));
             check(SkiMoneyRules.PassPriceFromMultiplier(99, 100) == 1000 && SkiMoneyRules.PassPriceFromMultiplier(1, 100) == 200, w,
                   "the old multiplier is clamped 2..10 first");
-            // The migration keeps the default game's price: default multiplier x default ticket = the new default.
-            check(SkiMoneyRules.PassPriceFromMultiplier(SkiMoneyRules.PassMultiplierDefault, SkiMoneyRules.TicketPriceDefault) == SkiMoneyRules.PassPriceDefault, w,
-                  "default multiplier x default ticket = PassPriceDefault");
+            // A multiplier the player never touched: the automatic price, on a fresh install too.
+            check(SkiMoneyRules.PassPriceFromMultiplier(SkiMoneyRules.PassMultiplierDefault, SkiMoneyRules.TicketPriceDefault) == SkiMoneyRules.PassPriceAuto &&
+                  SkiMoneyRules.PassPriceFromMultiplier(SkiMoneyRules.PassMultiplierDefault, 65) == SkiMoneyRules.PassPriceAuto, w, "the default multiplier becomes the automatic price");
 
             // The sale price: the setting, clamped, and 0 with tickets off (no pass without a ticket, as in 1.0.1).
             check(SkiMoneyRules.SalePassPrice(400, 100) == 400 && SkiMoneyRules.SalePassPrice(405, 100) == 400, w, "SalePassPrice is the clamped setting");
@@ -371,7 +371,7 @@ namespace ResortBatch
             check(prices.Contains("return EditLesson(sign, edit == AreaEdit.Lesson, value);") && editLesson > 0 && prices.IndexOf("AreaEditCount++;", editLesson, StringComparison.Ordinal) > 0 &&
                   prices.Contains("own ? c.Own(price) : c.Default()"), w, "a lesson price edit is not stored, or a paused hub does not show it");
             check(prices.Contains("h = HashMix(h, (ulong)(uint)ap.LessonPrice);") && prices.Contains("h = HashMix(h, (ulong)(uint)ap.LessonDefault);"), w, "PriceRevision misses the lesson price or its default");
-            check(prices.Contains("ap.LessonDemand = SkiMoneyRules.LessonFactor(ap.LessonPrice, SkiMoneyRules.LessonPrice(LessonMultiplier, judged));"), w, "the area's lesson demand is not the curve's");
+            check(prices.Contains("ap.LessonDemand = SkiMoneyRules.LessonFactor(ap.LessonPrice, SkiMoneyRules.LessonPrice(LessonMultiplier, w.Judged));"), w, "the area's lesson demand is not the curve's");
             string hub = System.IO.File.ReadAllText("mod/SkiResortMod/Systems/SkiResortHubUISystem.cs");
             check(hub.Contains("Group, \"setAreaLesson\", OnSetAreaLesson") && hub.Contains("nameof(SkiLiftTicketSystem.AreaEdit.Lesson) });") &&
                   hub.Contains("part == 3 ? nameof(SkiLiftTicketSystem.AreaEdit.LessonDefault)") && hub.Contains("writer.Write(Fin(r.AreaLesson));") && hub.Contains("writer.Write(Fin(r.LessonDefault));"), w,

@@ -17,7 +17,7 @@ namespace SkiResortMod.Systems
     public static class SkiPassDayRules
     {
         /// <summary>The part of the holders who plan a ski day on an ordinary day with the trails open: about one day in five each. A winter has
-        /// five or six game days.</summary>
+        /// five or six game days. It is the share that plans: about one in 15 to 18 holders skis on a normal day, the others are not free.</summary>
         public const double DayShare = 0.20;
 
         /// <summary>A full powder day (SkiDayRules.PowderOf 1) brings this much more, x1.75.</summary>

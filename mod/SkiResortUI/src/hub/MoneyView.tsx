@@ -19,7 +19,7 @@ import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
 import { BUILD_ITEMS, LUXURY_PRICE_TOLERANCE, findBuildItem } from "./buildItems";
 import {
-  DEMAND_EXAMPLE_BELOW, PASS_FULL_AT, destFee, destSharePct, PASS_PRICE_STOPS, PASS_SPAN, PRICE_STOPS, RISE_STOPS, areaTicketOf, calendarMonthOf,
+  DEMAND_EXAMPLE_BELOW, PASS_AUTO_TICKETS, PASS_FULL_AT, autoTicket, defaultEarly, destFee, destSharePct, PASS_PRICE_STOPS, PASS_SPAN, PRICE_STOPS, RISE_STOPS, areaTicketOf, calendarMonthOf,
   cityIncomeShown, clampPassPrice, clampRisePct, cycleMonth, defaultPlan, demandHeat, demandWord, fewerPct, firstBit, hubPrice, lastBit, liveOf, monthChip,
   netRowShown, passFullPrice, passesShown, planMonthsArg, planOf, planWindow, presaleShown, priceInMonth, priceLineMode, sightseeingFare, dayWorth, DAY_WORTH_MAX,
   judgedShare, passTicketOf, seasonPassTicketOf, passesSoldOut, sanitizePlan, schoolBuiltOf, schoolClosedKey, schoolState, closedWhy, convertWaiting, seasonMonthOf, ticketsRow,
@@ -479,23 +479,25 @@ function MonthStrip({ plan, seasonMonth, firstMonth, winterMask, off, onPick, t 
  *  and the destination line always hold their place; the "Use the default" button is dead while the area is on the default plan. */
 function PassLine({ sign, city, l, t }: { sign: Entity; city: CityStats; l: ResortLive | null; t: Translate }): JSX.Element | null {
   const sent = planOf(l, true);
-  const base = sent ? sent.early : clampPassPrice(city.passPrice);
+  const paid = areaTicketOf(l, city);
+  const ticket = seasonPassTicketOf(l, paid);   // what the pass is judged against, by a household with a budget of 1
+  const def = defaultPlan(defaultEarly(city.passPrice, ticket));   // stands in without a live row
+  const base = (sent ?? def).early;
   // The slider's shown value, tied to the price it was shown against (see PriceLine: nothing stale for a frame after a load)
   const [sh, setSh] = useState({ v: base, base });
   const onShown = useCallback((v: number) => setSh((p) => (p.v === v && p.base === base ? p : { v, base })), [base]);
   // The rise slider's shown value, so its line follows the drag ("No price rise" at 0)
-  const riseNow = clampRisePct((sent ?? defaultPlan(city.passPrice)).risePct);
+  const riseNow = clampRisePct((sent ?? def).risePct);
   const [rise, setRise] = useState({ v: riseNow, base: riseNow });
   const onRise = useCallback((v: number) => setRise((p) => (p.v === v && p.base === riseNow ? p : { v, base: riseNow })), [riseNow]);
-  const paid = areaTicketOf(l, city);
   const counted = passTicketOf(l, paid);
-  const ticket = seasonPassTicketOf(l, paid);   // what the pass is judged against, by a household with a budget of 1
   const worth = dayWorth(l);
   if (!(city.passShare > 0)) return null;
   const ticketsOff = !(paid > 0);
   const dragging = sh.base === base && sh.v !== base && PASS_PRICE_STOPS.indexOf(sh.v) >= 0;
   const early = dragging ? sh.v : base;
-  const next: PassPlan = { ...(sent ?? defaultPlan(city.passPrice)), early };
+  const next: PassPlan = { ...(sent ?? def), early };
+  const automatic = !dragging && !ticketsOff && !(city.passPrice > 0) && !(l && l.planOwn);
   const locked = !!l && l.planLocked;
   const inForce = locked ? planOf(l, false) ?? next : next;
   const seasonMonth = l && l.seasonMonth >= 0 ? l.seasonMonth : seasonMonthOf(city.month, city.seasonFirstMonth);
@@ -512,6 +514,7 @@ function PassLine({ sign, city, l, t }: { sign: Entity; city: CityStats; l: Reso
   const full = passFullPrice(guestPassTicket(ticket, worth, least));
   const word = ticketsOff ? DASH : demandText(pct, "buyers", t);
   const tip = <TipLines lines={[
+    automatic && t(HUB_LOC.moneyPassTipAuto),
     <LocText key="a" entry={HUB_FMT.moneyPassTipAbove} args={{ FULL: numArg(full, Unit.Money) }} />,
     judged > full && pct >= 0 && pct < DEMAND_EXAMPLE_BELOW && <LocText key="e" entry={HUB_FMT.moneyPassTipExample} args={{
       PRICE: numArg(judged, Unit.Money), PCT: numArg(fewerPct(guestPassDemand(l?.budgets, judged, ticket, 1, worth)), Unit.Percentage), FULL: numArg(full, Unit.Money),
@@ -526,8 +529,10 @@ function PassLine({ sign, city, l, t }: { sign: Entity; city: CityStats; l: Reso
     !!l && t(l.planOnDefault ? HUB_LOC.moneyPassTipPool : HUB_LOC.moneyPassTipOwnPlan),
     t(HUB_LOC.moneyPassTipResidents),
   ]} />;
-  // The season months are not known (no live row, no city month): the one line carries the word
-  const first = win
+  // An automatic price says how it came about. The season months are not known (no live row, no city month): the one line carries the word
+  const first = automatic && win
+    ? <LocText entry={HUB_FMT.moneyPassLineAuto} args={{ PRICE: numArg(early, Unit.Money), N: numArg(PASS_AUTO_TICKETS, Unit.Integer), TICKET: numArg(autoTicket(ticket), Unit.Money) }} />
+    : win
     ? <LocText entry={HUB_FMT.moneyPassLine} args={{ PRICE: numArg(early, Unit.Money) }} />
     : <LocText entry={HUB_FMT.moneyPassLineDemand} args={{ PRICE: numArg(early, Unit.Money), WORD: word }} />;
   // the track colors: the price paid now at a dragged early price while this season follows the slider, else that early price itself

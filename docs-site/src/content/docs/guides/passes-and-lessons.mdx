@@ -78,7 +78,7 @@ Pre-paid ski season. The season starts 5 months before the map's winter (July fo
 - **Setting:** *Locals who ski* at **0** turns these ski days off, and a higher value brings more.
 
 - **Who buys:** resident households, once per season. Tourists never buy a season pass. Chance = *Season pass share* (default **50 %**) × the household's chance of skiing there × pass demand. Share **0:** passes off.
-- **No debt:** a household buys only with money to pay for it. A household that declines pays day tickets and is not asked again that season. It is asked once more when it skis at another area that still sells passes and where that pass would not be good.
+- **No debt:** a household buys only with money to pay for it. A household that declines pays day tickets and is not asked again that season. It is asked once more when it skis at another area that still sells passes. That happens only where the declined pass would not be good, or where the pass costs less.
 - **Tickets off:** an area with a ticket price of 0 sells no pass.
 
 ### The Pass Plan of a Ski Area
@@ -88,13 +88,31 @@ Each ski area has its own pass plan in its Finances view. The plan has these par
 - **Early price:** **20** to **3,000**, in steps of **20**, in the hub **40** above **1,000**. The price in the first month on sale.
 - **Price rise:** **0** to **50 %**, in steps of **5**. Each rise adds this share to the price, and the price snaps to a step of **20**. A rise ends at **2,000**. An early price above that does not rise.
 - **12-month strip:** the months of the season, from its first month. Mark the months on sale as one unbroken run. Mark up to **3** months where a price rise starts. A rise cannot start in the first month on sale. Winter months are underlined.
-- **Default plan:** early price = *Default season pass price* (Options > Modular Ski Resort > Guests, advanced, default **400**). One rise of **15 %** starts in the fourth month of the season. The sale runs in months 2 to 5 (August to November for a December winter). With your own [ski season](/guides/runs-and-snow/#ski-season) the sale months move, see [The Pass and Your Ski Season](#the-pass-and-your-ski-season). A ski area uses it until you set a plan of its own. The button *Use the default pass plan* goes back to it.
+- **Default plan:** the early price is automatic, see [The Automatic Price](#the-automatic-price). One rise of **15 %** starts in the fourth month of the season. The sale runs in months 2 to 5 (August to November for a December winter). With your own [ski season](/guides/runs-and-snow/#ski-season) the sale months move, see [The Pass and Your Ski Season](#the-pass-and-your-ski-season). A ski area uses it until you set a plan of its own. The button *Use the default pass plan* goes back to it.
 
 Rules for a change:
 
 - **Next season:** the plan of a season is fixed when its sale starts. A change after that, in the hub or in Options, applies from the next season. A change before the sale starts applies to this season. The hub shows it as a *Next season* line.
-- **Where a pass is good:** a pass from an area on the default plan is good at every area on the default plan that season. A pass from an area with its own plan is good only there. At another area its holder pays the day ticket. When the nearest area is sold out, a household can buy its pass from the next one. That pass is good only at the area that sold it. A pass from before the per-area prices is good at every area.
+- **Where a pass is good:** a pass of the default plan is also good at other areas on the default plan that season. Their early price must not be higher than what the household paid. Example: a pass for 1,200 is good at an area that asks 260. A pass for 260 is not good at an area that asks 1,200. A pass from an area with its own plan is good only there. At another area its holder pays the day ticket. When the nearest area is sold out, a household can buy from the next one. Such a pass is good only there. A pass from before the per-area prices is good at every area. A pass sold before version 1.2.0 stays good everywhere it was.
 - **Words:** the pass slider says how many buyers a price puts off. It goes from *no buyers put off* to *most buyers put off*. When the sale has reached its limit, a line below says *Sold out*. It gives the passes sold, the limit and what sets it.
+
+### The Automatic Price
+
+The early price of the default plan is **6 day tickets** of the ski area, **1,200** at most. It snaps to a step of **20**. The hub shows it as *automatic*, with the ticket it counts.
+
+| Day ticket | Season pass |
+|---|---|
+| 60 | 360 |
+| 100 | 600 |
+| 130 | 780 |
+| 200 or more | 1,200 |
+
+- **Which ticket:** the one of the ski area, up to its best price for ticket income. A [season of your own](#the-pass-and-your-ski-season) counts too: at a worth of 70 %, a ticket of 60 gives **260**.
+- **When it changes:** with the ticket, until the sale starts. Then the price of that season is fixed.
+- **When it is known:** a new ski area sells no pass at the automatic price until it has an attraction and a ticket price.
+- **Your own price for one area:** move the pass slider in its Finances view. *Use the default pass plan* goes back to the automatic price.
+- **Your own price for all areas:** set *Default season pass price* (Options > Modular Ski Resort > Guests, advanced). At **0** it is automatic.
+- **Older versions:** the default was **400**. A price you never changed becomes automatic with the next season's sale. Options keeps only values that differ from the default. So a 400 that you chose on purpose cannot be told apart, and it becomes automatic too. To keep 400, set it again. Any other price stays.
 
 ### Pass Demand
 
@@ -163,7 +181,7 @@ A pass plan with your own price follows the season too. Only a change on the 12-
 
 A tourist party can hold a destination pass for the season. It pays a day fee at the ski area instead of the ticket, and the ticket price does not turn it away.
 
-- **Fee:** a quarter of the early price of the area's pass plan, never more than the ticket and never less than **1**. A cheap pass means a cheap day. The fee books as pass income.
+- **Fee:** a quarter of the early price of the area's pass plan, never more than the ticket and never less than **1**. A cheap pass means a cheap day. At the automatic price the fee is usually the same as the ticket. The fee books as pass income.
 - **Share:** *Season pass share* × the pass demand × the ski-day curve at the fee, by the best lodge of the area. Each party rolls once per season.
 - **Hub:** the Finances view shows the fee and the share of tourists on a pass. To raise the fee, raise the early price. Table: [How Demand Works](/guides/how-demand-works/#destination-pass).
 

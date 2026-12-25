@@ -44,7 +44,7 @@ namespace SkiResortMod.Systems
         private struct HolderDay
         {
             public int Picked, NotFree, NoTrip, NoRoom, Sent, Dropped, Arrived;
-            public int Gate;       // the pass visits the gate counted (the guest ledger: season and destination passes)
+            public int GateHolders, GateDestination;   // people the gate let in on a season pass, and tourists on a destination pass
             public double Share;   // the share at the last pass with plans, after the room
         }
 
@@ -56,7 +56,7 @@ namespace SkiResortMod.Systems
             public HolderDay Today, Last;
             public double People = -1.0, Homes = -1.0;   // counted over one round of slices, -1 = not yet
             public double RoundPeople, RoundHomes;
-            public int RoundTurns, GateSeen = -1;
+            public int RoundTurns, SeenHolders, SeenDestination;   // the gate's counts at the last pass (SkiLiftTicketSystem.PassVisitsOf)
         }
 
         private EndFrameBarrier m_EndFrameBarrier;
@@ -270,23 +270,23 @@ namespace SkiResortMod.Systems
             h.Today.Sent += co.HolderSent;
             h.Today.Dropped += co.HolderDropped;
             h.Today.Arrived += ro.ArrivedPlanned;
-            int month = m_Counter.TryGetMonth(sign, out SkiResortLedger.Entry e) ? System.Math.Max(0, e.This.PassHolderGuests) : 0;
-            if (h.GateSeen < 0)
-                h.GateSeen = SkiDayRules.DaysPerMonth(m_Time.daysPerYear) <= 1 ? 0 : month;   // a month of one day is today
-            h.Today.Gate += month < h.GateSeen ? month : month - h.GateSeen;   // a new month starts at 0
-            h.GateSeen = month;
+            (int holders, int destination) = m_Ticket.PassVisitsOf(sign);
+            h.Today.GateHolders += holders - h.SeenHolders;
+            h.Today.GateDestination += destination - h.SeenDestination;
+            h.SeenHolders = holders;
+            h.SeenDestination = destination;
         }
 
         private void HolderLine(HolderDays h, Entity sign)
         {
             HolderDay d = h.Today;
-            if (h.People <= 0.0 && d.Picked == 0 && d.Gate == 0)
+            if (h.People <= 0.0 && d.Picked == 0 && d.GateHolders == 0 && d.GateDestination == 0)
                 return;
             Mod.Log.Info(Invariant($"SkiDays [holders] ski area {SkiLog.Ent(sign)}") + NameSuffix(sign) +
                          Invariant($": yesterday{(h.SinceLoad ? " since the load" : "")}, {System.Math.Max(0.0, h.People):F0} people in {System.Math.Max(0.0, h.Homes):F0} ") +
                          Invariant($"households with a pass, {d.Share:P0} of them a day at the last look; picked {d.Picked}: not free {d.NotFree}, ") +
                          Invariant($"no trip in time {d.NoTrip}, no room {d.NoRoom}, sent {d.Sent} (arrived {d.Arrived}, {d.Dropped} asked again after ") +
-                         Invariant($"the hand-over found them busy); pass visits counted at the gate {d.Gate} (season and destination passes)"));
+                         Invariant($"the hand-over found them busy); at the gate {d.GateHolders} season pass holders and {d.GateDestination} tourists on a destination pass"));
         }
 
         /// <summary>The [cost] line's part.</summary>
@@ -296,25 +296,40 @@ namespace SkiResortMod.Systems
 
         private partial struct ClaimJob
         {
+            /// <summary>A household's pass: its price and, unless it is a 1.0.3 one, the area that sold it.</summary>
+            private struct HeldPass
+            {
+                public bool HasArea;
+                public SkiSeasonPassArea Area;
+                public int Price;
+            }
+
+            private HeldPass PassOf(Entity household, in SkiSeasonPass pass)
+            {
+                var held = new HeldPass { Price = pass.m_PricePaid };
+                held.HasArea = SeasonPassAreas.TryGetComponent(household, out held.Area);
+                return held;
+            }
+
             /// <summary>Where the household's pass is good (SkiPassPlanRules.PassValidAt).</summary>
-            private static bool ValidAt(in AreaJob aj, bool hasArea, in SkiSeasonPassArea area)
-                => SkiPassPlanRules.PassValidAt(hasArea, area.m_Flags, hasArea && area.m_Sign == aj.Sign, aj.OnDefault != 0);
+            private static bool ValidAt(in AreaJob aj, in HeldPass held)
+                => SkiPassPlanRules.PassValidAt(held.HasArea, held.Area.m_Flags, held.HasArea && held.Area.m_Sign == aj.Sign, aj.OnDefault != 0, held.Price, aj.PassEarly);
 
             /// <summary>The person plans a day at area <paramref name="a"/> today (SkiPassDayRules.Plans).</summary>
-            private bool PlansAt(int a, double roll, bool hasArea, in SkiSeasonPassArea area)
+            private bool PlansAt(int a, double roll, in HeldPass held)
             {
                 AreaJob aj = Areas[a];
                 return Knobs.LocalsPct > 0 &&
-                       SkiPassDayRules.Plans(ValidAt(aj, hasArea, area), (SkiDayRules.AreaState)Out[a].State, aj.LiftPeople, roll,
+                       SkiPassDayRules.Plans(ValidAt(aj, held), (SkiDayRules.AreaState)Out[a].State, aj.LiftPeople, roll,
                                              SkiPassDayRules.Capped(aj.HolderShare, aj.HolderPeople, Out[a].CapacityCarless));
             }
 
             /// <summary>The first area this person plans a day at, -1 = no plan today.</summary>
-            private int FirstPlan(int areaCount, double roll, bool hasArea, in SkiSeasonPassArea area)
+            private int FirstPlan(int areaCount, double roll, in HeldPass held)
             {
                 for (int a = 0; a < areaCount; a++)
                 {
-                    if (PlansAt(a, roll, hasArea, area))
+                    if (PlansAt(a, roll, held))
                         return a;
                 }
                 return -1;
@@ -340,15 +355,15 @@ namespace SkiResortMod.Systems
                         if (SkiMoneyRules.PassStandingOf(true, passes[i].m_SeasonKey, passes[i].m_Flags, SeasonKey) != SkiMoneyRules.PassStanding.Holder ||
                             !HouseholdCitizens.TryGetBuffer(hh, out DynamicBuffer<HouseholdCitizen> people))
                             continue;
-                        bool hasArea = SeasonPassAreas.TryGetComponent(hh, out SkiSeasonPassArea area);
+                        HeldPass held = PassOf(hh, passes[i]);
                         int good = 0;
                         for (int a = 0; a < areaCount; a++)
-                            good += ValidAt(Areas[a], hasArea, area) ? 1 : 0;
+                            good += ValidAt(Areas[a], held) ? 1 : 0;
                         if (good == 0)
                             continue;
                         for (int a = 0; a < areaCount; a++)
                         {
-                            if (!ValidAt(Areas[a], hasArea, area))
+                            if (!ValidAt(Areas[a], held))
                                 continue;
                             ClaimOut co = Out[a];
                             co.HolderHomes += 1.0 / good;
@@ -363,7 +378,7 @@ namespace SkiResortMod.Systems
                                 PassStats[Stat.CapReached] = 1;
                                 return;
                             }
-                            Ask(areaCount, hour, active, ways, promised, hh, people[k].m_Citizen, hasArea, area);
+                            Ask(areaCount, hour, active, ways, promised, hh, people[k].m_Citizen, held);
                         }
                     }
                 }
@@ -372,7 +387,7 @@ namespace SkiResortMod.Systems
             /// <summary>One person of a pass household. Picked today, not sent yet, and in the hour of the plan: free, in time and with room gives a
             /// plan. The last look of that hour books the reason why not.</summary>
             private void Ask(int areaCount, double hour, NativeArray<int> active, NativeArray<SkiDayWays> ways, NativeParallelHashMap<Entity, int> promised,
-                             Entity hh, Entity e, bool hasArea, in SkiSeasonPassArea area)
+                             Entity hh, Entity e, in HeldPass held)
             {
                 if (!EntityLookup.Exists(e))
                     return;
@@ -383,7 +398,7 @@ namespace SkiResortMod.Systems
                 Citizen citizen = chunk.GetNativeArray(ref CitizenType)[at.IndexInChunk];
                 ulong person = SkiPassDayRules.PersonKey(citizen.m_PseudoRandom, citizen.m_BirthDay);
                 double roll = SkiPassDayRules.DayRoll(person, DayKey);
-                int first = FirstPlan(areaCount, roll, hasArea, area);
+                int first = FirstPlan(areaCount, roll, held);
                 if (first < 0 || HolderSent.Contains(e))
                     return;
                 bool isWorker = Workers.TryGetComponent(e, out Worker worker);
@@ -404,7 +419,7 @@ namespace SkiResortMod.Systems
                         : isStudent ? StudentSystem.GetTimeToStudy(citizen, student, ref Economy).x : float.NaN;
                     uint deadline = OwnDeadline(e, citizen, SkiPassDayRules.LeisureDeadline(Now, TimeOfDay, sleep.x, duty));
                     uint bedtime = SkiPassDayRules.LeisureDeadline(Now, TimeOfDay, sleep.x, float.NaN);
-                    answer = PlanTrip(areaCount, active, ways, promised, hh, e, citizen, home, roll, deadline, bedtime, hasArea, area);
+                    answer = PlanTrip(areaCount, active, ways, promised, hh, e, citizen, home, roll, deadline, bedtime, held);
                 }
                 if (answer == HolderAnswer.Sent || !SkiPassDayRules.LastLook(hour, depart, SkiPassDayRules.StepHours(LeisureInterval)))
                     return;   // HandPlans books a plan
@@ -456,7 +471,7 @@ namespace SkiResortMod.Systems
             /// (SkiDayTargets.Pick), at the areas he plans for. With two the better one wins (SkiDayRules.Chance).</summary>
             private HolderAnswer PlanTrip(int areaCount, NativeArray<int> active, NativeArray<SkiDayWays> ways, NativeParallelHashMap<Entity, int> promised,
                                           Entity hh, Entity e, Citizen citizen, Entity home, double roll, uint ownDeadline, uint bedtime,
-                                          bool hasArea, in SkiSeasonPassArea area)
+                                          in HeldPass held)
             {
                 if (!Transforms.TryGetComponent(home, out Game.Objects.Transform originT))
                     return HolderAnswer.NoTrip;
@@ -471,7 +486,7 @@ namespace SkiResortMod.Systems
                 SkiDayPick best = default;
                 for (int a = 0; a < areaCount; a++)
                 {
-                    if (!PlansAt(a, roll, hasArea, area))
+                    if (!PlansAt(a, roll, held))
                         continue;
                     ClaimOut co = Out[a];
                     if (co.State != (byte)SkiDayRules.AreaState.Open)

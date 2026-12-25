@@ -217,7 +217,7 @@ namespace ResortBatch
                       $"shared pass, rooms 1100 and {roomB}: {atA:F0} and {atB:F0} plans a day, the caps are {R.RoomShare * 1100:F0} and {R.RoomShare * roomB:F0}");
             }
             // which pass is good where: the mod's one rule (own area; the shared plan's areas; an old pass everywhere)
-            Check(SkiPassPlanRules.PassValidAt(true, 0, true, false) && !SkiPassPlanRules.PassValidAt(true, 0, false, true), "PD-6", "an area's own pass is good there and nowhere else");
+            Check(SkiPassPlanRules.PassValidAt(true, 0, true, false, 0, 0) && !SkiPassPlanRules.PassValidAt(true, 0, false, true, 0, 0), "PD-6", "an area's own pass is good there and nowhere else");
         }
 
         private static void SliceMeetings()

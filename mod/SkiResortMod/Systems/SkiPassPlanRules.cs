@@ -35,7 +35,10 @@ namespace SkiResortMod.Systems
         public const byte FlagLockedDefault = 4;  // the lock copied the default plan (the area sells pool passes that season)
 
         // SkiSeasonPassArea.m_Flags bits
-        public const byte AreaFlagPool = 1;       // sold by an area on the default plan: valid at every area on the default plan that season
+        public const byte AreaFlagPool = 1;       // sold by an area on the default plan: valid at the areas on the default plan that season ...
+        public const byte AreaFlagPriced = 2;     // ... whose early price is not above the price of the pass. Passes sold before this flag have none
+        /// <summary>The flags of a standing decided by an area.</summary>
+        public static byte PoolFlags(bool onDefault) => onDefault ? (byte)(AreaFlagPool | AreaFlagPriced) : (byte)0;
 
         /// <summary>Never locked (SkiPassPlan.m_LockSeason).</summary>
         public const int NoLock = int.MinValue;
@@ -58,7 +61,16 @@ namespace SkiResortMod.Systems
             public bool SameAs(Plan o) => Early == o.Early && RisePct == o.RisePct && SaleMask == o.SaleMask && RiseMask == o.RiseMask;
         }
 
-        /// <summary>The Options default plan: the clamped Options price and the 1.0.3 calendar, or the sale months of the area's own season
+        /// <summary>The early price of the default plan at an area: the player's Options price, else the automatic one by the ticket its pass is judged
+        /// against (AreaPrice.SeasonTicket).</summary>
+        public static int DefaultEarly(int optionsPassPrice, int seasonTicket)
+            => optionsPassPrice > SkiMoneyRules.PassPriceAuto ? SkiMoneyRules.ClampPassPrice(optionsPassPrice) : SkiMoneyRules.AutoPassPrice(seasonTicket);
+
+        /// <summary>The early price can be sold and locked. An automatic price needs the area's score, something built there and a day ticket first.</summary>
+        public static bool Settled(bool ownPlan, int optionsPassPrice, bool worthKnown, int attraction, int ticket)
+            => ownPlan || optionsPassPrice > SkiMoneyRules.PassPriceAuto || (worthKnown && attraction > 0 && ticket > 0);
+
+        /// <summary>The Options default plan: the clamped price (DefaultEarly) and the 1.0.3 calendar, or the sale months of the area's own season
         /// (SkiPassSeasonRules.SaleOf).</summary>
         public static Plan DefaultPlan(int optionsPassPrice, int saleMask = DefaultSaleMask, int riseMask = DefaultRiseMask)
             => new Plan(SkiMoneyRules.ClampPassPrice(optionsPassPrice), DefaultRisePct, saleMask, riseMask);
@@ -206,24 +218,28 @@ namespace SkiResortMod.Systems
             public byte OwnTicket, OwnPlan;
         }
 
+        /// <summary>The area's day ticket: its own with FlagOwnTicket, else the Options ticket. 0 = tickets off.</summary>
+        public static int TicketOf(bool has, byte flags, int ticketPrice, int optionsTicket)
+            => SkiMoneyRules.ClampTicketPrice(has && (flags & FlagOwnTicket) != 0 ? ticketPrice : optionsTicket);
+
         /// <summary>Resolves an area. <paramref name="has"/> = the sign carries a SkiPassPlan (its fields follow). Without one, or with flags
-        /// 0 and no lock for this season, it is exactly the Options default: the Options ticket and DefaultPlan(Options pass price).
-        /// - Ticket: m_TicketPrice with FlagOwnTicket, else the Options ticket.
+        /// 0 and no lock for this season, it is exactly the Options default: the Options ticket and DefaultPlan(<paramref name="defaultEarly"/>, DefaultEarly).
+        /// - Ticket: TicketOf.
         /// - Plan in force: the locked plan when m_LockSeason == season (OnDefault = FlagLockedDefault), else the own plan with FlagOwnPlan,
         ///   else the default plan (OnDefault 1).
         /// - Next: the own plan with FlagOwnPlan, else the default plan.
         /// <paramref name="saleMask"/>, <paramref name="riseMask"/> = the sale months by the area's season (PassSeason), for the default plan and
         /// an own plan without months of its own (OnSeason).</summary>
         public static Resolved Resolve(bool has, byte flags, int ticketPrice, Plan own, int lockSeason, Plan locked, int season,
-                                       int optionsTicket, int optionsPassPrice, int saleMask = DefaultSaleMask, int riseMask = DefaultRiseMask)
+                                       int optionsTicket, int defaultEarly, int saleMask = DefaultSaleMask, int riseMask = DefaultRiseMask)
         {
             var r = new Resolved();
             bool ownTicket = has && (flags & FlagOwnTicket) != 0;
             bool ownPlan = has && (flags & FlagOwnPlan) != 0;
             r.OwnTicket = (byte)(ownTicket ? 1 : 0);
             r.OwnPlan = (byte)(ownPlan ? 1 : 0);
-            r.Ticket = ownTicket ? SkiMoneyRules.ClampTicketPrice(ticketPrice) : SkiMoneyRules.ClampTicketPrice(optionsTicket);
-            Plan def = DefaultPlan(optionsPassPrice, saleMask, riseMask);
+            r.Ticket = TicketOf(has, flags, ticketPrice, optionsTicket);
+            Plan def = DefaultPlan(defaultEarly, saleMask, riseMask);
             r.Next = ownPlan ? OnSeason(Sanitize(own), saleMask, riseMask) : def;
             if (has && lockSeason == season && lockSeason != NoLock)
             {
@@ -246,22 +262,28 @@ namespace SkiResortMod.Systems
 
         /// <summary>A holder's pass is good at this area:
         /// - no SkiSeasonPassArea (a 1.0.3 standing): at every area (as 1.0.3);
-        /// - a pool pass: at every area whose plan in force is the default one this season (<paramref name="areaOnDefault"/>);
+        /// - a pool pass: at the area that sold it and at every other one with an early price in force (<paramref name="areaEarly"/>) not above
+        ///   <paramref name="price"/> (SkiSeasonPass.m_PricePaid), while that area's plan in force is the default one this season
+        ///   (<paramref name="areaOnDefault"/>). Without AreaFlagPriced (sold before that flag) the price does not count;
         /// - an own-plan pass: only at the area that sold it (<paramref name="sameSign"/>; a bulldozed sign loads Null: nowhere).</summary>
-        public static bool PassValidAt(bool hasArea, byte areaFlags, bool sameSign, bool areaOnDefault)
+        public static bool PassValidAt(bool hasArea, byte areaFlags, bool sameSign, bool areaOnDefault, int price, int areaEarly)
         {
             if (!hasArea)
                 return true;
             if ((areaFlags & AreaFlagPool) != 0)
-                return areaOnDefault;
+                return areaOnDefault && (sameSign || (areaFlags & AreaFlagPriced) == 0 || price >= areaEarly);
             return sameSign;
         }
 
+        /// <summary>The pass here costs less now than the one the household said no to at another area on the default plan.</summary>
+        public static bool CheaperHere(byte areaFlags, bool sameSign, int offered, int priceNow)
+            => (areaFlags & AreaFlagPriced) != 0 && !sameSign && priceNow > 0 && priceNow < offered;
+
         /// <summary>A household that did not buy this season (<paramref name="flags"/>: SkiSeasonPass.m_Flags) is asked once more at its first
-        /// arrival at an area where that pass would not have been good (<paramref name="validHere"/>: PassValidAt of the standing). With one
-        /// area it never is.</summary>
-        public static bool AsksOnceMore(SkiMoneyRules.PassStanding standing, byte flags, bool validHere)
-            => standing == SkiMoneyRules.PassStanding.Declined && !validHere && (flags & SkiMoneyRules.PassFlagAskedTwice) == 0;
+        /// arrival at an area where that pass would not have been good (<paramref name="validHere"/>: PassValidAt of the standing), or where it
+        /// costs less (<paramref name="cheaperHere"/>). With one area it never is.</summary>
+        public static bool AsksOnceMore(SkiMoneyRules.PassStanding standing, byte flags, bool validHere, bool cheaperHere)
+            => standing == SkiMoneyRules.PassStanding.Declined && (!validHere || cheaperHere) && (flags & SkiMoneyRules.PassFlagAskedTwice) == 0;
 
         // ---- Value left (steep pass demand in the winter) ----
 

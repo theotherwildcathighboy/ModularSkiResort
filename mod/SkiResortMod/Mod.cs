@@ -56,7 +56,8 @@ namespace SkiResortMod
         /// <summary>One-shot moves of renamed options. A 1.0.0 cat track max grade in percent that the player
         /// changed becomes the new degrees option, and the hidden legacy value goes back to its default so this runs once.
         /// The season pass price becomes money. SeasonPassPrice takes the pass price the player had, the legacy
-        /// SeasonPassMultiplier x the lift ticket price (SkiMoneyRules.PassPriceFromMultiplier), once (SeasonPassPriceMigrated).
+        /// SeasonPassMultiplier x the lift ticket price (SkiMoneyRules.PassPriceFromMultiplier; automatic when he never changed it), once
+        /// (SeasonPassPriceMigrated).
         /// the cold tourism on / off option becomes the threshold slider (on = -30, off = -10), once (ColdThresholdMigrated).
         /// A lodge spend the player had set gets the default's raise, once (SkiMoneyRules.LodgeSpendFromOldScale, LodgeSpendMigrated).</summary>
         private static void MigrateSettings()
@@ -77,7 +78,7 @@ namespace SkiResortMod
                     Settings.SeasonPassPrice = SkiMoneyRules.PassPriceFromMultiplier(multiplier, ticket);
                     Settings.SeasonPassPriceMigrated = true;
                     Settings.ApplyAndSave();
-                    Log.Info($"Options: season pass price {multiplier} x the lift ticket {ticket} moved to {Settings.SeasonPassPrice} (1.0.2)");
+                    Log.Info($"Options: season pass price {multiplier} x the lift ticket {ticket} moved to {Settings.SeasonPassPrice} (0 = automatic)");
                 }
                 if (!Settings.ColdThresholdMigrated)
                 {

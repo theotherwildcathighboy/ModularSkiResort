@@ -323,7 +323,7 @@ namespace SkiResortMod.Systems
         public string TripPlanner;
         public bool TripPlannerBlocksSkiDays;   // LeisureSystem or CitizenBehaviorSystem off: ski days not armed
         public int PassShare; // SeasonPassShare, clamped 0..100 (0 = passes off)
-        public int PassPrice; // SeasonPassPrice, clamped 20..3,000 (money)
+        public int PassPrice; // SeasonPassPrice, 20..3,000 (money), or 0 = automatic
         // the calendar month 0..11 of the game date, the month the guest ledger counts as "this month" (SkiMoneyRules.MonthKey, as
         // SkiGuestCounterSystem rolls it). The UI names it through vanilla Common.MONTH:<0-11>.
         public int Month;
@@ -3954,7 +3954,7 @@ namespace SkiResortMod.Systems
                 TripPlannerBlocksSkiDays = m_SkiDays != null && m_SkiDays.TripPlannerBlocksSkiDays,
                 // the settings the ticket system reads
                 PassShare = SkiMoneyRules.ClampPassShare(settings != null ? settings.SeasonPassShare : SkiMoneyRules.PassShareDefault),
-                PassPrice = SkiMoneyRules.ClampPassPrice(settings != null ? settings.SeasonPassPrice : SkiMoneyRules.PassPriceDefault),
+                PassPrice = SkiMoneyRules.ClampPassSetting(settings != null ? settings.SeasonPassPrice : SkiMoneyRules.PassPriceAuto),
                 // the ledger month key's calendar month, 0..11 (MonthOfKey is 1..12)
                 Month = SkiMoneyRules.MonthOfKey(SkiMoneyRules.MonthKey(m_TimeSystem.year, m_TimeSystem.normalizedDate)) - 1,
                 TourismBonusPct = m_Bonus != null ? m_Bonus.AppliedPct : 0f,

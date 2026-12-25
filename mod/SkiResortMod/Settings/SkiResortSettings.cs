@@ -97,7 +97,7 @@ namespace SkiResortMod.Settings
         public const bool DefaultSightseeingSki = true;     // sightseeing tourists ski, on by default
         public const int DefaultSeasonPassShare = SkiMoneyRules.PassShareDefault;
         public const int DefaultSeasonPassMultiplier = SkiMoneyRules.PassMultiplierDefault;
-        public const int DefaultSeasonPassPrice = SkiMoneyRules.PassPriceDefault;
+        public const int DefaultSeasonPassPrice = SkiMoneyRules.PassPriceAuto;
         public const int DefaultLessonShare = SkiMoneyRules.LessonShareDefault;
         public const float DefaultLessonMultiplier = SkiMoneyRules.LessonMultiplierDefault;
         public const float DefaultSnowmakingBonusCelsius = RunSnowRules.DefaultSnowmakingMarginC;
@@ -276,10 +276,10 @@ namespace SkiResortMod.Settings
         [SettingsUISection(TabGuests, GroupMoney)]
         public int SeasonPassShare { get; set; }
 
-        /// <summary>What a season pass costs, in money (20-3,000, step 20, default 400), locked at the sale. Read live by
-        /// SkiLiftTicketSystem through SkiMoneyRules.ClampPassPrice. Sales soften above 4 x the lift ticket (SkiMoneyRules.PassFactor).
+        /// <summary>What a season pass costs, in money (20-3,000, step 20), locked at the sale. 0, the default = automatic, 6 day tickets of the
+        /// area (SkiMoneyRules.AutoPassPrice). Read live by SkiLiftTicketSystem through SkiMoneyRules.ClampPassSetting. Sales soften above 4 x the lift ticket (SkiMoneyRules.PassFactor).
         /// Its first value comes from the legacy SeasonPassMultiplier x the lift ticket (Mod.MigrateSettings, once).</summary>
-        [SettingsUISlider(min = SkiMoneyRules.PassPriceMin, max = SkiMoneyRules.PassPriceMax, step = SkiMoneyRules.PassPriceStep, unit = "money")]
+        [SettingsUISlider(min = SkiMoneyRules.PassPriceAuto, max = SkiMoneyRules.PassPriceMax, step = SkiMoneyRules.PassPriceStep, unit = "money")]
         [SettingsUIDisableByCondition(typeof(SkiResortSettings), nameof(NoSeasonPasses))]
         [SettingsUIAdvanced]
         [SettingsUISection(TabGuests, GroupMoney)]

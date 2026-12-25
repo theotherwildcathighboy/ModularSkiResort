@@ -238,13 +238,19 @@ namespace SkiResortMod.Systems
         public const int PassMultiplierMin = 2;
         public const int PassMultiplierMax = 10;
         public const int PassMultiplierDefault = 4;
-        // Season pass price: the player sets money (Options SeasonPassPrice, the hub's pass slider). 20-3,000, step
-        // 20, default 400 (= 4 x the default 100 ticket). The cap covers 6 x the dearest ticket (500), where a full hill earns the most. Passes off stays SeasonPassShare 0.
+        // Season pass price: automatic (AutoPassPrice), or the player's money (Options SeasonPassPrice, the hub's pass slider): 20-3,000, step
+        // 20. The top covers 6 x the dearest ticket (500), where a full hill earns the most. Passes off stays SeasonPassShare 0.
         public const int PassPriceMin = 20;
         public const int PassPriceMax = 3000;
         public const int PassPriceStep = 20;
         public const int PassRiseTop = 2000;   // a rise of the plan ends here (RaisePassPrice), so a plan sells at the prices it was made with
-        public const int PassPriceDefault = 400;
+        /// <summary>The Options value for the automatic price, and its default.</summary>
+        public const int PassPriceAuto = 0;
+        /// <summary>The automatic price in day tickets: while the pass limit binds, a price of 6 tickets earns the most. It ends at PassAutoMax:
+        /// many households do not hold more cash than that.</summary>
+        public const int PassAutoTickets = 6, PassAutoMax = 1200;
+        /// <summary>The automatic price at the default ticket of 100: what an area without a ticket of its own to judge by shows.</summary>
+        public const int PassPriceDefault = 600;
         // Pass demand: judged against day tickets. Every household that would buy at the share buys up to
         // PassFullAt x the ticket price. Above it, each further ticket's worth takes 1/PassSpan of the share off: (12 t - p) / 8 t.
         public const int PassFullAt = 4;   // = the default multiplier: a default city sells passes at 4 x the ticket
@@ -313,6 +319,14 @@ namespace SkiResortMod.Systems
             return (int)math.clamp(snapped, (long)PassPriceMin, (long)PassPriceMax);
         }
 
+        /// <summary>The Options price as stored: PassPriceAuto, or a price (ClampPassPrice).</summary>
+        public static int ClampPassSetting(int v) => v <= PassPriceAuto ? PassPriceAuto : ClampPassPrice(v);
+
+        /// <summary>The automatic early price of an area: PassAutoTickets x the ticket its pass is judged against (AreaPrice.SeasonTicket), snapped
+        /// to the step, at most PassAutoMax. Without a ticket (tickets off) PassPriceDefault.</summary>
+        public static int AutoPassPrice(int seasonTicket)
+            => seasonTicket <= 0 ? PassPriceDefault : ClampPassPrice(math.min(seasonTicket, PassAutoMax / PassAutoTickets) * PassAutoTickets);
+
         /// <summary>A pass price after one rise of <paramref name="pct"/> percent: half up, snapped to the step. A rise never goes above PassRiseTop, and an
         /// early price above that stays as it is.</summary>
         public static int RaisePassPrice(int price, int pct)
@@ -323,14 +337,16 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The Options migration (1.0.2): the old SeasonPassMultiplier x the lift ticket price, as a SeasonPassPrice. A ticket price of 0
-        /// (tickets off) uses the default ticket, so no 0 price comes out of it.</summary>
+        /// (tickets off) uses the default ticket. A multiplier the player never changed is no choice of a price: automatic.</summary>
         public static int PassPriceFromMultiplier(int multiplier, int ticketPrice)
         {
+            if (multiplier == PassMultiplierDefault)
+                return PassPriceAuto;
             int ticket = ticketPrice > 0 ? ClampTicketPrice(ticketPrice) : TicketPriceDefault;
             return ClampPassPrice(ClampPassMultiplier(multiplier) * ticket);
         }
 
-        /// <summary>What a pass sells at now: the clamped setting, locked at the sale. 0 when the ticket price is not &gt; 0: a pass is judged
+        /// <summary>What a pass sells at now: the clamped price, locked at the sale. 0 when the ticket price is not &gt; 0: a pass is judged
         /// against day tickets, so with tickets off no pass is sold (as in 1.0.1).</summary>
         public static int SalePassPrice(int passPriceSetting, int ticketPrice)
             => ticketPrice <= 0 ? 0 : ClampPassPrice(passPriceSetting);

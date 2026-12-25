@@ -491,7 +491,7 @@
   // contract 113: grooming sheds and pump houses. No area has one in the base; the "shed and pump house" scenarios below do.
   const operations = { needed: true, notice: false, startMonth: 9, open: true, gunSeason: true, groomerBuy: 45000, groomerSell: 22500, groomerUpkeep: 750,
     pumpBuy: 40000, pumpSell: 20000, pumpUpkeep: 1000, canBuyGroomer: true, canBuyPump: true, areas: [] };
-  const base = { hubOpen: false, contract: 131, operations, skiDay, residentSkiers, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
+  const base = { hubOpen: false, contract: 132, operations, skiDay, residentSkiers, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
     resorts: [], resortLive: [], selectedResort: NULL, runs: [], runLive: [], lifts: [], problems: [], city, pisteMap: true, follow: 0, history: [],
     liftLine: { available: true, active: false, state: "PickBase", type: "" }, quickRuns, lodgeParking, lodgeSeats, buildings,
     joinRefused: { trail: { index: 0, version: 0 }, partly: false, why: "", shortM: 0 },
@@ -750,6 +750,11 @@
   window.SkiScenarios["Ash Flat (runs, lifts, problems), passes sold out"] = Object.assign({}, window.SkiScenarios["Ash Flat (runs, lifts, problems)"], {
     city: Object.assign({}, city, { month: 8 }),
     resortLive: [Object.assign({}, live, { seasonMonth: 2, planLocked: true, passNow: 260, passDemandPct: 60, valueLeftPct: 100, passLimit: 1240, passesInForce: 1240, passLimitBy: 1 }), live2] });
+  // The automatic pass price: of the area's ticket, and at its top.
+  for (const [name, passTicket, early] of [["", 65, 400], [" at its top", 211, 1200]])
+    window.SkiScenarios["Ash Flat (runs, lifts, problems), automatic pass price" + name] = Object.assign({}, window.SkiScenarios["Ash Flat (runs, lifts, problems)"], {
+      city: Object.assign({}, city, { passPrice: 0 }),
+      resortLive: [Object.assign({}, live, { passEarly: early, passNextEarly: early, passTicket, seasonPassTicket: passTicket }), live2] });
   // The area's own season months: December to March, all year from June, and a January closed because they ended in December.
   window.SkiScenarios["Ash Flat (runs, lifts, problems), own season months"] = Object.assign({}, window.SkiScenarios["Ash Flat (runs, lifts, problems)"], {
     resortLive: [Object.assign({}, live, { seasonOwn: true, seasonOpen: 11, seasonClose: 2, seasonPassTicket: 46, passSeasonPct: 71 }), live2] });

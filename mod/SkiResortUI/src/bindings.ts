@@ -22,7 +22,7 @@ export const GROUP = "skiResort";
  * only when C#'s `contract` equals this. On a mismatch, the panel shows the Build strip and the tree controls (CORE only) and
  * says why.
  */
-export const HUB_CONTRACT = 131;
+export const HUB_CONTRACT = 132;
 
 /** The `contract` value while the C# binding is absent (the fallback). Real contracts start at 1. */
 export const CONTRACT_ABSENT = 0;
@@ -1382,7 +1382,7 @@ export interface ResortLive {
   planOwn: boolean;
   /** This season's plan is locked: its sale started. */
   planLocked: boolean;
-  /** The plan in force is the default one: the area's passes are good at every area on the default plan this season. */
+  /** The plan in force is the default one: the area's passes are good at every area on the default plan this season with an early price up to theirs. */
   planOnDefault: boolean;
   /** The pass price a resident pays now (0 = not on sale or tickets off). */
   passNow: number;
@@ -2107,7 +2107,7 @@ export interface CityStats {
   tripPlannerBlocksSkiDays: boolean;
   /** The Options setting Season pass share, 0-100 (0 = passes off). */
   passShare: number;
-  /** The Options setting Season pass price, money (20-3,000 step 20, SkiMoneyRules.PassPriceMin..Max). */
+  /** The Options setting Season pass price, money (20-3,000 step 20, SkiMoneyRules.PassPriceMin..Max). 0 = automatic (hubRules.defaultEarly). */
   passPrice: number;
   /** The calendar month of the game date, 0 = January .. 11 = December (C# SkiMoneyRules.MonthKey, the month the guest
    *  ledger counts). -1 = not known. The views name it through vanilla Common.MONTH:<n> (hubText.monthEntry). */
@@ -2377,7 +2377,7 @@ export const FALLBACK = {
   city: {
     known: false, daysPerYear: 0, scaleK: 4, backcountryPct: 40, ticketPrice: 0, snowGating: true,
     snowmakingMarginC: 2, snowVisualsOff: false, tourismOverhaul: false, realisticWorkplaces: false,
-    tripPlanner: "", tripPlannerBlocksSkiDays: false, passShare: 50, passPrice: 400, month: -1,
+    tripPlanner: "", tripPlannerBlocksSkiDays: false, passShare: 50, passPrice: 0, month: -1,
     tourismBonusPct: 0, tourismBonusSumPct: 0, tourismBonusCapPct: 10, touristsDayMean: -1, seasonFirstMonth: 0, parkDistrictBuildings: 0,
   } as CityStats,
   /** The piste map is on by default (C# owns the value). */
@@ -2599,7 +2599,7 @@ export const hubTriggers = {
   /** Set the lift ticket price (the Options setting, one price for every ski area). C# snaps it to 0-500 in steps of 5, saves the
    *  options file and sends it back in city$.ticketPrice. */
   setTicketPrice: (price: number): void => fire(TRIGGER.setTicketPrice, price),
-  /** Set the season pass price in money (the Options setting SeasonPassPrice, 20-3,000 step 20). C# snaps and clamps it, saves the
+  /** Set the season pass price in money (the Options setting SeasonPassPrice, 20-3,000 step 20, 0 = automatic). C# snaps and clamps it, saves the
    *  options file and sends it back in city$.passPrice. */
   setPassPrice: (price: number): void => fire(TRIGGER.setPassPrice, price),
   /** The area's own day ticket. C# snaps it (0-500 step 5) and stores it on the sign. */
