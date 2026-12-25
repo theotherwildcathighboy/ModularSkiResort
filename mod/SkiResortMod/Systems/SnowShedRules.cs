@@ -48,6 +48,7 @@ namespace SkiResortMod.Systems
         public string PortalR;       // the portal looking out, wall at +x
         public string PortalL;       // its mirror (wall on the left looking out); null: PortalR mirrored is not available, PortalR stands
         public string DeckPortalR, DeckPortalL;   // the same two for an edge that draws the deck piece (no wing wall, closes the trough)
+        public int CostPer8M;        // to build, per 8 m of length (the game's road unit, NetUtils.GetConstructionCost); no upkeep
         public float WidthM;         // the host class: roads up to this wide fit under; the debris band half width is WidthM / 2
         public float NetWidthM;      // the piece and net width (NetPieceData.m_Width): the whole structure, fascia to wedge toe, both sides
         public float WallFaceM, WallM, ValleyM;   // from the line: to the wall's road face, the wall's thickness, to the roof's valley edge
@@ -112,17 +113,17 @@ namespace SkiResortMod.Systems
         public static readonly ShedClass[] Classes =
         {
             new ShedClass { Net = "SkiSnowShed08", PortalR = "SkiSnowShed08PortalR", PortalL = "SkiSnowShed08PortalL",
-                            DeckPortalR = "SkiSnowShed08DeckPortalR", DeckPortalL = "SkiSnowShed08DeckPortalL", WidthM = 8f, NetWidthM = 25.2f,
+                            DeckPortalR = "SkiSnowShed08DeckPortalR", DeckPortalL = "SkiSnowShed08DeckPortalL", CostPer8M = 1000, WidthM = 8f, NetWidthM = 25.2f,
                             WallFaceM = 4.5f, WallM = 0.8f, ValleyM = 5.6f,
                             Roof = new[] { new float2(-5.50f, 8.321f), new float2(-3.36f, 8.776f), new float2(-1.22f, 9.231f), new float2(0.92f, 9.686f),
                                            new float2(3.06f, 10.141f), new float2(5.20f, 10.596f) } },
             new ShedClass { Net = "SkiSnowShed16", PortalR = "SkiSnowShed16PortalR", PortalL = "SkiSnowShed16PortalL",
-                            DeckPortalR = "SkiSnowShed16DeckPortalR", DeckPortalL = "SkiSnowShed16DeckPortalL", WidthM = 16f, NetWidthM = 34.9f,
+                            DeckPortalR = "SkiSnowShed16DeckPortalR", DeckPortalL = "SkiSnowShed16DeckPortalL", CostPer8M = 1500, WidthM = 16f, NetWidthM = 34.9f,
                             WallFaceM = 8.5f, WallM = 0.9f, ValleyM = 9.7f,
                             Roof = new[] { new float2(-9.60f, 8.518f), new float2(-5.82f, 9.184f), new float2(-2.04f, 9.851f), new float2(1.74f, 10.517f),
                                            new float2(5.52f, 11.184f), new float2(9.30f, 11.850f) } },
             new ShedClass { Net = "SkiSnowShed24", PortalR = "SkiSnowShed24PortalR", PortalL = "SkiSnowShed24PortalL",
-                            DeckPortalR = "SkiSnowShed24DeckPortalR", DeckPortalL = "SkiSnowShed24DeckPortalL", WidthM = 24f, NetWidthM = 44.3f,
+                            DeckPortalR = "SkiSnowShed24DeckPortalR", DeckPortalL = "SkiSnowShed24DeckPortalL", CostPer8M = 2000, WidthM = 24f, NetWidthM = 44.3f,
                             WallFaceM = 12.5f, WallM = 1.1f, ValleyM = 13.8f,
                             Roof = new[] { new float2(-13.70f, 8.914f), new float2(-8.26f, 9.679f), new float2(-2.82f, 10.443f), new float2(2.62f, 11.208f),
                                            new float2(8.06f, 11.972f), new float2(13.50f, 12.737f) } },
@@ -161,6 +162,20 @@ namespace SkiResortMod.Systems
         /// <summary>The net piece that an edge draws high above the ground on both sides (the section picks it, tools/r290/surgery.js).</summary>
         public static bool IsDeckPiece(string pieceName, ShedClass c) =>
             pieceName != null && c != null && pieceName.StartsWith(c.Net + "DeckPiece", StringComparison.Ordinal);
+
+        /// <summary>The class a net piece belongs to (its ground piece or its deck piece), or null. The game adds the prices of an edge's pieces
+        /// (NetCompositionHelpers.CalculatePlaceableData); an edge draws one of the two, so both carry the class's price.</summary>
+        public static ShedClass ClassOfPiece(string pieceName)
+        {
+            if (pieceName != null)
+                foreach (ShedClass c in Classes)
+                    if (IsDeckPiece(pieceName, c) || pieceName.StartsWith(c.Net + "Piece", StringComparison.Ordinal))
+                        return c;
+            return null;
+        }
+
+        /// <summary>The price of a shed net per km as the hub's tile shows it (125 units of 8 m), -1 for another name.</summary>
+        public static int CostPerKm(string netName) => ClassOf(netName) is ShedClass c ? c.CostPer8M * 125 : -1;
 
         /// <summary>What closes one edge at a node with <paramref name="shedEdges"/> shed edges. <paramref name="other"/> counts only when
         /// there are 2. A real end gets the portal of its own piece. Between two edges a portal stands only where a deck piece is involved:

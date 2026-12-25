@@ -3677,6 +3677,9 @@ namespace SkiResortMod.Systems
                         }
                         break;
                     }
+                    case BuildItemKind.Shed:
+                        m_ItemCostPerKm[i] = SnowShedRules.CostPerKm(item.Prefab);   // the same number SnowShedSystem.ForgePrice gives the net
+                        break;
                     case BuildItemKind.Fence:
                     {
                         // A net prefab prices by length, as vanilla's asset panel shows a road: the cost per km is the net's

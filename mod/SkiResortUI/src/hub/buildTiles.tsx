@@ -140,11 +140,9 @@ function netFacts(item: BuildItem, t: Translate): BuildFact[] {
 /* The cost facts of an item: one-time, then upkeep (a billed building) or per month. */
 export function costFacts(e: OrderedBuildItem, t: Translate): BuildFact[] {
   const k = kindOf(e.id);
-  if (k === "fence") return netFacts(e.item, t);
+  if (k === "fence" || k === "shed") return netFacts(e.item, t);   // nets: a price per km, the total at the cursor is the game's
   const draw = BUILDING_DRAW[e.id];
   const billed = !!draw && draw.upkeep > 0 && k !== "station";
-  // A snow shed is a net: C# sends no cost (-1) and vanilla's net tool shows the price per length while drawing, so no cost rows
-  if (k === "shed" && !((e.item.cost ?? -1) >= 0)) return [];
   return [
     { label: t(HUB_LOC.buildTipOnce), value: onceValue(e.id, e.item) },
     billed && draw ? { label: t(DRAW_LABEL.upkeep), value: numArg(draw.upkeep, Unit.MoneyPerMonth) }

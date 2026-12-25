@@ -5,7 +5,7 @@
 //     (the vanilla Reverse option and the Replace-mode flip, NetToolSystem.cs:5825, :3482, :3637-3640); each SkiSnowShed*Frame object
 //     prefab loses ObjectGeometryData's Overridable and gets IgnoreSecondaryCollision (SnowShedRules.IsFrameName). Same pattern as
 //     LiftLineToolSystem.SetTypeLayers (bits 24 + type; bit 30 is clear of them). The FencePrefab placement and geometry flags stay (OnGround, DisallowZoneOverlay; StrictNodes, BlockZone, FlattenTerrain:
-//     FlattenTerrain keeps the hill out of the shed interior between the host's edge and the wall).
+//     FlattenTerrain keeps the hill out of the shed interior between the host's edge and the wall). The price: ForgePrice.
 //   * Portals: never-saved props (PIPELINE "never-saved props": the archetype minus Static, plus Stopped, InterpolatedTransform, LivePath)
 //     where SnowShedRules.EndAt says so: every real end and, on a bridge, the joints of a deck piece. R or L by PortalWallRight.
 //     ClearSystem destroys them at a load; they stand again at the first pass. No DeadEnd node piece (every shed node is DeadEnd).
@@ -78,7 +78,7 @@ namespace SkiResortMod.Systems
         private PrefabSystem m_Prefabs;
         private SkiSnowInjectionSystem m_Snow;
         private TrailRibbonSystem m_Ribbons;
-        private EntityQuery m_EdgeQuery, m_NetPrefabQuery, m_ObjectPrefabQuery, m_PiecePrefabQuery;
+        private EntityQuery m_EdgeQuery, m_NetPrefabQuery, m_ObjectPrefabQuery, m_PiecePrefabQuery, m_CompositionQuery;
         private readonly HashSet<Entity> m_ShedPrefabs = new HashSet<Entity>();
         private readonly Dictionary<Entity, ShedClass> m_ClassOf = new Dictionary<Entity, ShedClass>();
         private readonly Dictionary<Entity, PortalPrefabs> m_PortalOf = new Dictionary<Entity, PortalPrefabs>();
@@ -127,6 +127,7 @@ namespace SkiResortMod.Systems
             m_NetPrefabQuery = GetEntityQuery(ComponentType.ReadOnly<PrefabData>(), ComponentType.ReadOnly<NetData>(), ComponentType.ReadOnly<NetGeometryData>());
             m_ObjectPrefabQuery = GetEntityQuery(ComponentType.ReadOnly<PrefabData>(), ComponentType.ReadOnly<ObjectData>());
             m_PiecePrefabQuery = GetEntityQuery(ComponentType.ReadOnly<PrefabData>(), ComponentType.ReadOnly<NetPieceData>());
+            m_CompositionQuery = GetEntityQuery(ComponentType.ReadOnly<PrefabRef>(), ComponentType.ReadWrite<PlaceableNetComposition>());
             Current = this;
             Mod.Log.Info($"{nameof(SnowShedSystem)} created (snow sheds: own net layer bit {SnowShedRules.LayerBit}, code portals, roof snow strips)");
         }
@@ -187,15 +188,17 @@ namespace SkiResortMod.Systems
                     geo.m_EdgeLengthRange.max = SnowShedRules.EdgeLengthMaxM;
                     geo.m_ElevatedLength = SnowShedRules.EdgeLengthMaxM;   // the tool splits a raised course by this one (CourseSplitSystem.cs:3532)
                     EntityManager.SetComponentData(p, geo);
+                    ShedClass cls = SnowShedRules.ClassOf(name);
                     string mirror = "no PlaceableNetData";
                     if (EntityManager.TryGetComponent(p, out PlaceableNetData place))
                     {
                         place.m_PlacementFlags |= Game.Net.PlacementFlags.AllowMirror;
+                        if (cls != null)
+                            place.m_DefaultConstructionCost = (uint)cls.CostPer8M;
                         EntityManager.SetComponentData(p, place);
                         mirror = "mirror on";
                     }
                     m_ShedPrefabs.Add(p);
-                    ShedClass cls = SnowShedRules.ClassOf(name);
                     if (cls != null)
                         m_ClassOf[p] = cls;
                     sb.Append(name).Append(" (was 0x").Append(((uint)was).ToString("X")).Append(", ").Append(mirror)
@@ -203,6 +206,7 @@ namespace SkiResortMod.Systems
                 }
             }
             Forged = m_ShedPrefabs.Count;
+            string price = ForgePrice();
             int frames = 0;
             using (NativeArray<Entity> all = m_ObjectPrefabQuery.ToEntityArray(Allocator.Temp))
             {
@@ -218,7 +222,42 @@ namespace SkiResortMod.Systems
             }
             Mod.Log.Info($"{Tag} [forge] {Forged} shed net prefab(s) on layer bit {SnowShedRules.LayerBit} (required = connect = 0x" +
                          $"{SnowShedRules.LayerMask:X}, merge None, edges up to {SnowShedRules.EdgeLengthMaxM:F0} m), " +
-                         $"{frames} frame prefab(s) not overridable, no secondary collision: {(Forged == 0 ? "none loaded" : sb.ToString())}");
+                         $"{frames} frame prefab(s) not overridable, no secondary collision, {price}: {(Forged == 0 ? "none loaded" : sb.ToString())}");
+        }
+
+        /// <summary>The price per 8 m on every shed piece, where the game reads it for a new composition, and on the compositions that exist
+        /// already: they outlive a city, and the first load makes some before the forge runs. The net tool, the money display, the refund
+        /// and the check for enough money are the game's own. A standing shed is never billed: the game charges the difference of a change.
+        /// No upkeep, so an old save pays nothing new.</summary>
+        private string ForgePrice()
+        {
+            int pieces = 0, compositions = 0;
+            using (NativeArray<Entity> all = m_PiecePrefabQuery.ToEntityArray(Allocator.Temp))
+            {
+                foreach (Entity p in all)
+                {
+                    ShedClass cls = SnowShedRules.ClassOfPiece(m_Prefabs.GetPrefabName(p));
+                    if (cls == null)
+                        continue;
+                    var data = new PlaceableNetPieceData { m_ConstructionCost = (uint)cls.CostPer8M };
+                    if (EntityManager.HasComponent<PlaceableNetPieceData>(p))
+                        EntityManager.SetComponentData(p, data);
+                    else
+                        EntityManager.AddComponentData(p, data);   // structural: once per piece and session
+                    pieces++;
+                }
+            }
+            using (NativeArray<Entity> all = m_CompositionQuery.ToEntityArray(Allocator.Temp))
+            {
+                foreach (Entity e in all)
+                {
+                    if (!m_ClassOf.TryGetValue(EntityManager.GetComponentData<PrefabRef>(e).m_Prefab, out ShedClass cls))
+                        continue;
+                    EntityManager.SetComponentData(e, new PlaceableNetComposition { m_ConstructionCost = (uint)cls.CostPer8M });
+                    compositions++;
+                }
+            }
+            return $"price on {pieces} piece(s) and {compositions} composition(s)";
         }
 
         /// <summary>The edge is a shed edge: its prefab carries the shed bit (after the forge). For other systems (the debris test).</summary>

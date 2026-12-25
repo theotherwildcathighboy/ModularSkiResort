@@ -12,7 +12,7 @@
     "baseStation", "topStation", "lift", "baseStationDetachable", "topStationDetachable", "liftDetachable",
     "baseStationGondola", "topStationGondola", "liftGondola", "baseStationTram", "topStationTram", "liftTram",
     "runGroomed", "safetyFence", "ropeLine",   // run types R3: the Run tile draws every piste. runNatural / runSnowmaking / runNight are not sent
-    "snowShed08", "snowShed16", "snowShed24",   // r24: nets, so C# sends no cost (-1)
+    "snowShed08", "snowShed16", "snowShed24",   // nets with a price per km (SnowShedRules.CostPerKm), no upkeep
     "groomingShed", "pumpHouse"];
   function buildItems(opts) {
     const o = opts || {};
@@ -33,6 +33,8 @@
         it.costPerKm = { lift: 180000, liftDetachable: 420000, liftGondola: 650000, liftTram: 900000 }[id];
         it.monthly = { lift: 1200, liftDetachable: 2600, liftGondola: 3800, liftTram: 5200 }[id];
         it.monthlyPerKm = { lift: 400, liftDetachable: 800, liftGondola: 1100, liftTram: 1500 }[id];
+      } else if (id.startsWith("snowShed")) {
+        Object.assign(it, { cost: -1, monthly: -1, costPerKm: { snowShed08: 125000, snowShed16: 187500, snowShed24: 250000 }[id], monthlyPerKm: -1 });
       } else if (id === "safetyFence" || id === "ropeLine") {
         // r26: C# sends a net's price per km in costPerKm / monthlyPerKm (SkiResortHubUISystem ReadItemValues, case Fence). Both shipped
         // fences are free (piece cost 0), so 0 / 0 draws no rows. o.fencePriced is a sample price (a road-like one) to see the rows.

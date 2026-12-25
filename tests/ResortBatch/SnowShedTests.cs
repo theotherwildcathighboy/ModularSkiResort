@@ -48,6 +48,26 @@ namespace ResortBatch
             Sources();
             HostOffset();
             BridgeEnds();
+            Price();
+        }
+
+        /// <summary>SH-15: the price per 8 m grows with the width, the ground and the deck piece of a class cost the same, no other piece has one.</summary>
+        private static void Price()
+        {
+            int last = 0;
+            foreach (ShedClass c in SnowShedRules.Classes)
+            {
+                Check(c.CostPer8M > last, "SH-15", $"{c.Net}: {c.CostPer8M} per 8 m is not above the narrower width's {last}");
+                last = c.CostPer8M;
+                foreach (string piece in new[] { "PieceB Mesh", "PieceC Mesh", "DeckPiece Mesh" })
+                    Check(SnowShedRules.ClassOfPiece(c.Net + piece) == c, "SH-15", $"{c.Net}{piece} has no price");
+                foreach (string other in new[] { "Section", SnowShedRules.FrameSuffix, "PortalR", "DeckPortalR" })
+                    Check(SnowShedRules.ClassOfPiece(c.Net + other) == null, "SH-15", $"{c.Net}{other} counts as a piece");
+            }
+            Check(SnowShedRules.Classes[0].CostPer8M == 1000 && SnowShedRules.CostPerKm("SkiSnowShed08") == 125000 && SnowShedRules.CostPerKm("SkiSnowShed24") == 250000,
+                  "SH-15", "the price per km is not 125 units of 8 m");
+            Check(SnowShedRules.CostPerKm("SkiSafetyFence") == -1 && SnowShedRules.ClassOfPiece(null) == null && SnowShedRules.ClassOfPiece("SkiSafetyFencePiece") == null,
+                  "SH-15", "another net has a shed's price");
         }
 
         /// <summary>One shed edge at a node: its class, its piece, whether the node is its end node, and left-hand traffic.</summary>

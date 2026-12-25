@@ -77,6 +77,7 @@ Notes...
 - Avalanches now run down the slope, not along the trail. They can reach other trails, and every trail they reach closes.
 - Avalanches come in five sizes. Most are small, and their snow is cleared within hours. A large one is rare. It runs farther, takes longer to clear and can destroy up to 5 buildings of your resort.
 - You can now see on the snow where an avalanche came down in a bowl.
+- Snow sheds now cost 1,000 per 8 m of length at 8 m wide, 1,500 at 16 m and 2,000 at 24 m. Until now they were free. They have no upkeep, and the sheds in your city cost nothing.
 - Large avalanches also cover low bridges with snow. Traffic slows there until the road is cleared. The bridge itself is never destroyed.
 - An avalanche from a trail no longer destroys houses or city buildings.
 - Resort buildings with people inside stay standing when the option "Avalanches can injure people" is off.
