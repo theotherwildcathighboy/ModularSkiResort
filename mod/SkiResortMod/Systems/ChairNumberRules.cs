@@ -58,6 +58,42 @@ namespace SkiResortMod.Systems
             return pa != pb ? pa < pb : keys[a] < keys[b];
         }
 
+        /// <summary>The numbers the carriers had. It holds them while a rope is open (a span bulldozed, not yet drawn again), so the carriers
+        /// that stay start from their old numbers when it closes. Only a carrier that no longer exists leaves it.</summary>
+        public sealed class Memory<T>
+        {
+            private readonly Dictionary<T, int> m_Number = new Dictionary<T, int>();
+            private readonly List<T> m_Gone = new List<T>();
+
+            public int Count => m_Number.Count;
+
+            public void Clear() => m_Number.Clear();
+
+            /// <summary>The carriers' last numbers, 0 = none (parallel lists).</summary>
+            public void Read(IReadOnlyList<T> carriers, List<int> previous)
+            {
+                previous.Clear();
+                for (int i = 0; i < carriers.Count; i++)
+                    previous.Add(m_Number.TryGetValue(carriers[i], out int was) ? was : 0);
+            }
+
+            public void Keep(IReadOnlyList<T> carriers, IReadOnlyList<int> numbers)
+            {
+                for (int i = 0; i < carriers.Count; i++)
+                    m_Number[carriers[i]] = numbers[i];
+            }
+
+            public void Prune(Func<T, bool> exists)
+            {
+                m_Gone.Clear();
+                foreach (T carrier in m_Number.Keys)
+                    if (!exists(carrier))
+                        m_Gone.Add(carrier);
+                foreach (T carrier in m_Gone)
+                    m_Number.Remove(carrier);
+            }
+        }
+
         // ---------------------------------------------------------------- the plates
 
         /// <summary>One plate of a carrier. Center lies on the metal, Normal points away from it.</summary>
@@ -191,6 +227,8 @@ namespace SkiResortMod.Systems
 
         /// <summary>The most carriers with a plate at one time: the nearest.</summary>
         public const int PoolSize = 64;
+        /// <summary>The most plates built in one frame, the nearest first. The rest follow in the next frames.</summary>
+        public const int BuildsPerFrame = 8;
         /// <summary>A plate shows while its digits are at least this tall on the screen.</summary>
         public const float MinDigitPx = 2f;
         public const float MinShowM = 20f, MaxShowM = 400f;

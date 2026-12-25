@@ -1,5 +1,5 @@
 // Headless tests for the numbers on chairs and cabins (ChairNumberRules.cs), cases CN-1..CN-8:
-// - CN-1 1 to N in the order in which the carriers pass a tower. CN-2 the numbers stay: a hold, a rebuild, a carrier that goes, a new section.
+// - CN-1 1 to N in the order in which the carriers pass a tower. CN-2 the numbers stay: a hold, a rebuild, a carrier that goes, an open rope.
 // - CN-3 two lifts side by side number on their own. CN-4 which lift types have plates.
 // - CN-5 a plate is one closed plane with a rim to the metal: no overlap, no gap, the reader's side, left to right. CN-6 the digits' picture.
 // - CN-7 the show distance goes by pixels. CN-8 the pool: the nearest carriers in the picture.
@@ -27,6 +27,7 @@ namespace LiftBatch
             s_Check = check;
             Order();
             Stay();
+            OpenStep();
             TwoLifts();
             Types();
             Planes();
@@ -120,6 +121,48 @@ namespace LiftBatch
             int[] newKeys = keys.Select((k, i) => previous[i] == 0 ? i : k).ToArray();
             List<int> redrawn = Assign(offsets, newKeys, previous);
             Check(redrawn[first.IndexOf(1)] == 1 && InPassingOrder(offsets, redrawn), "2", "a new carrier took number 1 or broke the order");
+        }
+
+        /// <summary>A span is bulldozed (its carriers go, the rope is open: no loop, no numbers) and drawn again with new carriers.</summary>
+        private static void OpenStep()
+        {
+            const int count = 60;
+            var memory = new ChairNumberRules.Memory<int>();
+            var previous = new List<int>();
+            List<int> Close(int[] carriers, double[] places)
+            {
+                memory.Read(carriers, previous);
+                List<int> n = Assign(places, carriers, previous);
+                memory.Keep(carriers, n);
+                memory.Prune(_ => true);
+                return n;
+            }
+
+            int[] ids = Enumerable.Range(0, count).Select(i => 900 + (i * 37) % count).ToArray();
+            double[] at = Enumerable.Range(0, count).Select(i => i * 50.0).ToArray();
+            List<int> first = Close(ids, at);
+            // the span held places 20 to 29. Number 1 is not in it
+            Check(first.GetRange(20, 10).All(x => x != 1), "2", "the test's span holds number 1");
+            var alive = new HashSet<int>(ids.Where((_, i) => i < 20 || i >= 30));
+            memory.Prune(alive.Contains);   // the build of the open rope: no loop
+            Check(memory.Count == count - 10, "2", $"{memory.Count} numbers while the rope is open");
+            memory.Prune(alive.Contains);   // and one more build before it closes
+            // the same number of new carriers, with lower indices than every old one
+            int[] redrawn = ids.Select((id, i) => i >= 20 && i < 30 ? i : id).ToArray();
+            List<int> again = Close(redrawn, at);
+            Check(Enumerable.Range(0, count).All(i => again[i] == first[i]), "2", "a span drawn again changed the numbers of the carriers that stayed");
+            // fewer new carriers: one row without a gap, and number 1 stays
+            var fewer = new ChairNumberRules.Memory<int>();
+            fewer.Keep(ids, first);
+            fewer.Prune(alive.Contains);
+            int[] left = Enumerable.Range(0, count).Where(i => i < 20 || i >= 27).ToArray();
+            int[] leftIds = left.Select(i => redrawn[i]).ToArray();
+            fewer.Read(leftIds, previous);
+            List<int> less = Assign(left.Select(i => at[i]).ToArray(), leftIds, previous);
+            Check(less[Array.FindIndex(left, i => first[i] == 1)] == 1 && InPassingOrder(left.Select(i => at[i]).ToArray(), less), "2",
+                  "after an open rope number 1 moved, or the row has a gap");
+            memory.Prune(_ => false);
+            Check(memory.Count == 0, "2", "dead carriers stay in the memory");
         }
 
         private static void TwoLifts()

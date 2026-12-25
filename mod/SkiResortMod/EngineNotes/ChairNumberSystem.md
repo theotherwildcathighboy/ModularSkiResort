@@ -22,6 +22,11 @@ So the numbers are a pool of 64 GameObjects, made at run time like the trail rib
 - The numbers follow the places on the rope. The chair ahead has the lower number.
 - Number 1 stays with its chair. After a hold, all places shift by the same amount, so the order stays. When that chair is gone, the chair with
   the lowest number becomes 1.
+- A bulldozed span opens the rope, and the loop is gone until the span is drawn again. The system keeps the numbers of all living carriers in
+  between (`ChairNumberRules.Memory`). It forgets a carrier only when its entity is gone.
+- The numbers follow the mover's places. The mover keeps the order when all chairs come from the last build at the same rope length
+  (`LiftMoverMath.PlanSlots`: Carry, EvenInOrder). It also keeps it when each chair stands on its own section (Seed). Otherwise it uses
+  its grid by entity index. The grid can change the order. Then number 1 stays with its chair and the others are counted again in the new order.
 - After a load no chair has a number yet. The mover lays the chairs on an even grid by entity index, and number 1 is the lowest index.
 - Each loop is numbered alone. Two lifts side by side never share a count.
 
@@ -50,7 +55,8 @@ it from farther, up to 400 m. At 2 pixels a plate is a few pixels wide, so its a
 - Border, field and digits lie side by side in one plane, 4 mm in front of the metal. Nothing overlaps, so nothing flickers.
 - A dark rim closes the 4 mm. The plate has the size and place of the plate painted on the model, so that one never shows from the side.
 - A plate on a new carrier has the motion of the camera alone for one frame. Without this it smears across the picture.
-- The colors are those of the plate on the models. Far away, the model's own blank plate shows.
+- The colors are those of the plate on the models. Beyond the distance the model's own plate shows. Its LOD2 body has no plate.
+- At most 8 plates are built in one frame, the nearest first. The digits' picture is made with the first numbered lift, at the load.
 
 ## Tests
 

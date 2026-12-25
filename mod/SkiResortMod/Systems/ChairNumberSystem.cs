@@ -117,14 +117,17 @@ namespace SkiResortMod.Systems
         private readonly List<int> m_Numbers = new List<int>();          // parallel to m_Carriers
         private readonly List<string> m_Types = new List<string>();      // per loop
         private readonly List<int2> m_LoopRange = new List<int2>();      // per loop: first carrier, count
-        private readonly Dictionary<Entity, int> m_NumberOf = new Dictionary<Entity, int>();
+        private readonly ChairNumberRules.Memory<Entity> m_Memory = new ChairNumberRules.Memory<Entity>();
+        private Func<Entity, bool> m_Exists;
         private readonly List<Entity> m_LoopCarriers = new List<Entity>();
         private readonly List<double> m_LoopOffsets = new List<double>();
         private readonly List<int> m_Keys = new List<int>(), m_Previous = new List<int>(), m_LoopNumbers = new List<int>();
 
         private readonly List<Slot> m_Slots = new List<Slot>();
         private readonly Dictionary<Entity, Slot> m_SlotOf = new Dictionary<Entity, Slot>();
-        private readonly List<int> m_New = new List<int>();
+        private readonly List<int> m_New = new List<int>();              // picks without a plate, nearest first
+        private Comparison<int> m_Nearest;
+        private int m_Builds;                                            // plates built this frame
         private readonly List<float3> m_Pos = new List<float3>(), m_Normal = new List<float3>();
         private readonly List<float2> m_Uv = new List<float2>();
         private readonly List<int> m_Tris = new List<int>();
@@ -150,6 +153,8 @@ namespace SkiResortMod.Systems
             m_Ranges = new NativeArray<int2>(16, Allocator.Persistent);
             m_Result = new NativeArray<Pick>(ChairNumberRules.PoolSize, Allocator.Persistent);
             m_Count = new NativeArray<int>(1, Allocator.Persistent);
+            m_Exists = e => EntityManager.Exists(e);
+            m_Nearest = (a, b) => m_Result[a].D2.CompareTo(m_Result[b].D2);
             Mod.Log.Info($"{nameof(ChairNumberSystem)} created (numbers on chairs and cabins: runtime plates, never saved)");
         }
 
@@ -190,7 +195,7 @@ namespace SkiResortMod.Systems
             m_Numbers.Clear();
             m_Types.Clear();
             m_LoopRange.Clear();
-            m_NumberOf.Clear();
+            m_Memory.Clear();
             HideAll();
             m_SeenBuilds = m_LoggedCarriers = m_LoggedLoops = -1;
         }
@@ -256,13 +261,11 @@ namespace SkiResortMod.Systems
                 }
                 numbered++;
                 m_Keys.Clear();
-                m_Previous.Clear();
                 foreach (Entity e in m_LoopCarriers)
-                {
                     m_Keys.Add(e.Index);
-                    m_Previous.Add(m_NumberOf.TryGetValue(e, out int was) ? was : 0);
-                }
+                m_Memory.Read(m_LoopCarriers, m_Previous);
                 ChairNumberRules.Assign(m_LoopOffsets, m_Keys, m_Previous, m_LoopNumbers);
+                m_Memory.Keep(m_LoopCarriers, m_LoopNumbers);
                 for (int i = 0; i < m_LoopCarriers.Count; i++)
                 {
                     m_Carriers.Add(new Carrier { Body = m_LoopCarriers[i], Loop = l });
@@ -270,9 +273,9 @@ namespace SkiResortMod.Systems
                 }
                 m_LoopRange.Add(new int2(first, m_LoopCarriers.Count));
             }
-            m_NumberOf.Clear();
-            for (int i = 0; i < m_Numbers.Count; i++)
-                m_NumberOf[m_Carriers[i].Body] = m_Numbers[i];
+            m_Memory.Prune(m_Exists);   // never cleared here: the carriers of an open rope are in no loop, and it closes again
+            if (numbered > 0)
+                PlateMaterial();   // the digits' picture is made with the first numbered lift (at the load), not when the camera arrives
             if (m_Ranges.Length < loops)
             {
                 m_Ranges.Dispose();
@@ -347,6 +350,7 @@ namespace SkiResortMod.Systems
                 foreach (Slot s in m_Slots)
                     s.Seen = false;
                 m_New.Clear();
+                m_Builds = 0;
                 for (int i = 0; i < count; i++)
                 {
                     if (m_SlotOf.TryGetValue(m_Carriers[m_Result[i].Index].Body, out Slot s))
@@ -360,9 +364,12 @@ namespace SkiResortMod.Systems
                         m_SlotOf.Remove(s.Body);
                         Free(s);
                     }
+                m_New.Sort(m_Nearest);
                 int free = 0;
                 foreach (int i in m_New)
                 {
+                    if (m_Builds >= ChairNumberRules.BuildsPerFrame)
+                        break;
                     while (free < m_Slots.Count && m_Slots[free].Body != Entity.Null)
                         free++;
                     if (free == m_Slots.Count)
@@ -398,6 +405,9 @@ namespace SkiResortMod.Systems
         {
             if (s.Number == number && s.Type == type)
                 return;
+            if (!s.Fresh && m_Builds >= ChairNumberRules.BuildsPerFrame)
+                return;   // a new number of the same carrier waits its turn
+            m_Builds++;
             s.Number = number;
             s.Type = type;
             ChairNumberRules.Build(ChairNumberRules.PlatesOf(type), number, m_Pos, m_Normal, m_Uv, m_Tris);
@@ -464,6 +474,7 @@ namespace SkiResortMod.Systems
     public sealed partial class ChairNumberPlaceSystem : GameSystemBase
     {
         private ChairNumberSystem m_Numbers;
+        private int m_PerfSlot;   // SkiPerfMeter: this system's slot in the perf self-report (0 until its first update)
 
         protected override void OnCreate()
         {
@@ -471,6 +482,11 @@ namespace SkiResortMod.Systems
             m_Numbers = World.GetOrCreateSystemManaged<ChairNumberSystem>();
         }
 
-        protected override void OnUpdate() => m_Numbers.Place();
+        protected override void OnUpdate()
+        {
+            long perfT0 = SkiPerfMeter.Begin();
+            m_Numbers.Place();
+            SkiPerfMeter.End(ref m_PerfSlot, nameof(ChairNumberPlaceSystem), perfT0);
+        }
     }
 }
