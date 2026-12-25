@@ -111,10 +111,17 @@ namespace SkiResortMod.Systems
         /// them are foreign. One of our edges on it (a lift line's loose end at a removed station) keeps it ours.</summary>
         public static bool StubBecomesPlain(int edges, int foreignEdges) => edges > 0 && foreignEdges >= edges;
 
-        /// <summary>SkiStubCleanupSystem: a node of a lift line or a station's stub that has no station and no edge is a leftover. Its tower
-        /// blocks a new line.</summary>
-        public static bool NodeIsLeftover(CatalogKind kind, bool owned, int edges) =>
-            (kind == CatalogKind.Line || kind == CatalogKind.Marker) && !owned && edges == 0;
+        /// <summary>SkiStubCleanupSystem: the nets whose leftover nodes go: the lift lines and the station's lift stub. Never the low voltage
+        /// stub: no lift line stands on it.</summary>
+        public static bool SweepsNodesOf(Target net) =>
+            net.Kind == CatalogKind.Line || net.Kind == CatalogKind.Marker && net.Name != ExtraMarkerLV;
+
+        /// <summary>SkiStubCleanupSystem: a node of such a net without a station, on which no edge ends, is a leftover. Its tower blocks a new
+        /// line. An edge that only passes the node does not hold it. A node that came with the map stays.</summary>
+        public static bool NodeIsLeftover(bool sweptNet, bool owned, bool ofMap, int endsOnIt) => sweptNet && !owned && !ofMap && endsOnIt == 0;
+
+        /// <summary>The edge ends at the node. The game's list of a node's edges (ConnectedEdge) also has those that touch it on their middle.</summary>
+        public static bool EndsAt<T>(T start, T end, T node) where T : struct, System.IEquatable<T> => start.Equals(node) || end.Equals(node);
 
         /// <summary>The button is live only in a loaded Game-mode city: not in the main menu, not in the Editor, not while loading.</summary>
         public static bool ButtonEnabled(bool gameMode, bool loading)
