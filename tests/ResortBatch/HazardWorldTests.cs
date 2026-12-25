@@ -204,52 +204,52 @@ namespace ResortBatch
             float2[] runout = { new float2(0f, 0f), new float2(0f, 100f), new float2(0f, 200f) };
             var road = Line(HazardWorldRules.EdgeSamples, 0f);
             float[] flat = Ground(HazardWorldRules.EdgeSamples, 0f);
-            HazardWorldRules.CountSamples(road, runout, 30f, null, flat, out int inside, out int under, out int bridged);
+            HazardWorldRules.CountSamples(road, In(road, runout, 30f), null, flat, out int inside, out int under, out int bridged);
             Check(inside == 1 && under == 0 && bridged == 0 && HazardWorldRules.EdgeFate(false, inside, under, bridged) == RoadEdgeFate.Debris, "AV-D6",
                   $"a road on the ground across the corridor is not worn (inside {inside}, bridged {bridged})");
             Check(HazardWorldRules.EdgeFate(true, inside, under, bridged) == RoadEdgeFate.Tunnel, "AV-D6", "a tunnel across the corridor is touched");
             // a road on raised terrain (the player's berm 30 m up, the road on it) is on the ground: debris
-            HazardWorldRules.CountSamples(Line(HazardWorldRules.EdgeSamples, 30f), runout, 30f, null, Ground(HazardWorldRules.EdgeSamples, 30f),
+            HazardWorldRules.CountSamples(Line(HazardWorldRules.EdgeSamples, 30f), In(Line(HazardWorldRules.EdgeSamples, 30f), runout, 30f), null, Ground(HazardWorldRules.EdgeSamples, 30f),
                 out inside, out under, out bridged);
             Check(inside == 1 && bridged == 0 && HazardWorldRules.EdgeFate(false, inside, under, bridged) == RoadEdgeFate.Debris, "AV-D6",
                   "a road on raised terrain counts as a bridge (the terrain under it is the measure, not its elevation)");
             // r24: a shed net edge along the road over the crossing (x -20..20, half width 8 m, at road height)
             ShedBand[] shed = { Band(new float3(-20f, 0f, 100f), new float3(20f, 0f, 100f), 8f) };
-            HazardWorldRules.CountSamples(road, runout, 30f, shed, flat, out inside, out under, out bridged);
+            HazardWorldRules.CountSamples(road, In(road, runout, 30f), shed, flat, out inside, out under, out bridged);
             Check(inside == 1 && under == 1 && HazardWorldRules.EdgeFate(false, inside, under, bridged) == RoadEdgeFate.Shed, "AV-D6",
                   "a snow shed edge over the crossing does not protect the edge");
             // a denser road (25 samples, 3 in the corridor) with a shed over the east half of the crossing only
             var dense = Line(25, 0f);
             ShedBand[] half = { Band(new float3(1f, 0f, 100f), new float3(40f, 0f, 100f), 8f) };
-            HazardWorldRules.CountSamples(dense, runout, 30f, half, Ground(25, 0f), out inside, out under, out bridged);
+            HazardWorldRules.CountSamples(dense, In(dense, runout, 30f), half, Ground(25, 0f), out inside, out under, out bridged);
             Check(inside == 3 && under == 1 && HazardWorldRules.EdgeFate(false, inside, under, bridged) == RoadEdgeFate.Debris, "AV-D6",
                   $"a shed over part of the crossing spares the edge (inside {inside}, under {under})");
             ShedBand[] far = { Band(new float3(500f, 0f, 100f), new float3(540f, 0f, 100f), 8f) };
-            HazardWorldRules.CountSamples(road, runout, 30f, far, flat, out inside, out under, out bridged);
+            HazardWorldRules.CountSamples(road, In(road, runout, 30f), far, flat, out inside, out under, out bridged);
             Check(inside == 1 && under == 0, "AV-D6", "a shed elsewhere protects the edge");
             // a shed crossing the road at right angles (x = 0, z 80..120): the crossing sample lies inside its band
             ShedBand[] across = { Band(new float3(0f, 0f, 80f), new float3(0f, 0f, 120f), 8f) };
-            HazardWorldRules.CountSamples(road, runout, 30f, across, flat, out inside, out under, out bridged);
+            HazardWorldRules.CountSamples(road, In(road, runout, 30f), across, flat, out inside, out under, out bridged);
             Check(inside == 1 && under == 1, "AV-D6", "a shed across the road over the crossing does not protect it");
             // a shed on a bridge 12 m above the road (the band's height test): no protection
             ShedBand[] above = { Band(new float3(-20f, 12f, 100f), new float3(20f, 12f, 100f), 8f) };
-            HazardWorldRules.CountSamples(road, runout, 30f, above, flat, out inside, out under, out bridged);
+            HazardWorldRules.CountSamples(road, In(road, runout, 30f), above, flat, out inside, out under, out bridged);
             Check(inside == 1 && under == 0, "AV-D6", "a shed 12 m above the road protects it (the band's height test)");
             // the shed beside the road (spine 10 m off, half width 8 m): no protection
             ShedBand[] beside = { Band(new float3(-20f, 0f, 110f), new float3(20f, 0f, 110f), 8f) };
-            HazardWorldRules.CountSamples(road, runout, 30f, beside, flat, out inside, out under, out bridged);
+            HazardWorldRules.CountSamples(road, In(road, runout, 30f), beside, flat, out inside, out under, out bridged);
             Check(inside == 1 && under == 0, "AV-D6", "a shed 10 m beside the road (half width 8 m) protects it");
             // r46 (r42 taken back): a road the net tool raised 4.5 m (retaining walls, under the bridge clearance) and a shed on the terrain
             // under it: the shed does not cover it (only BandDyM of the shed's own height counts) and it is no bridge: debris
             ShedBand[] onTerrain = { Band(new float3(-20f, 0f, 100f), new float3(20f, 0f, 100f), 8f) };
             var walled = Line(HazardWorldRules.EdgeSamples, 4.5f);
-            HazardWorldRules.CountSamples(walled, runout, 30f, onTerrain, flat, out inside, out under, out bridged);
+            HazardWorldRules.CountSamples(walled, In(walled, runout, 30f), onTerrain, flat, out inside, out under, out bridged);
             Check(inside == 1 && under == 0 && bridged == 0 && HazardWorldRules.EdgeFate(false, inside, under, bridged) == RoadEdgeFate.Debris, "AV-D6",
                   "a shed on the terrain covers a road raised 4.5 m over it (r42's widening must stay gone)");
             Check(!SnowShedRules.UnderShed(walled[4], onTerrain), "AV-D6", "UnderShed widens the band beyond BandDyM");
             // the same shed at the road's own height covers it
             ShedBand[] atRoad = { Band(new float3(-20f, 4.5f, 100f), new float3(20f, 4.5f, 100f), 8f) };
-            HazardWorldRules.CountSamples(walled, runout, 30f, atRoad, flat, out inside, out under, out bridged);
+            HazardWorldRules.CountSamples(walled, In(walled, runout, 30f), atRoad, flat, out inside, out under, out bridged);
             Check(inside == 1 && under == 1 && HazardWorldRules.EdgeFate(false, inside, under, bridged) == RoadEdgeFate.Shed, "AV-D6",
                   "a shed at the road's own height does not cover it");
             // slot 15b's road: raised 8 .. 17 m over terrain 0 (Elevation 8.0 / 17.07): a bridge sample (12.5 m at the crossing), spared as a
@@ -257,18 +257,18 @@ namespace ResortBatch
             var raised = new float3[HazardWorldRules.EdgeSamples];
             for (int k = 0; k < raised.Length; k++)
                 raised[k] = new float3(-200f + 400f * k / (raised.Length - 1), 8f + 9f * k / (raised.Length - 1), 100f);
-            HazardWorldRules.CountSamples(raised, runout, 30f, onTerrain, null, out inside, out under, out bridged);
+            HazardWorldRules.CountSamples(raised, In(raised, runout, 30f), onTerrain, null, out inside, out under, out bridged);
             Check(inside == 1 && under == 0 && bridged == 0 && HazardWorldRules.EdgeFate(false, inside, under, bridged) == RoadEdgeFate.Debris, "AV-D6",
                   "without terrain heights a shed on the terrain covers a road 12 m above it");
-            HazardWorldRules.CountSamples(raised, runout, 30f, onTerrain, flat, out inside, out under, out bridged);
+            HazardWorldRules.CountSamples(raised, In(raised, runout, 30f), onTerrain, flat, out inside, out under, out bridged);
             Check(inside == 1 && under == 0 && bridged == 1 && HazardWorldRules.EdgeFate(false, inside, under, bridged) == RoadEdgeFate.Bridge, "AV-D6",
                   $"a road 12.5 m over the terrain at the crossing is not spared as a bridge (under {under}, bridged {bridged})");
-            Check(Near(HazardWorldRules.LowestDeckM(raised, runout, 30f, flat), 12.5, 1e-4) && float.IsNaN(HazardWorldRules.LowestDeckM(road, runout, 30f, flat)),
+            Check(Near(HazardWorldRules.LowestDeckM(raised, In(raised, runout, 30f), flat), 12.5, 1e-4) && float.IsNaN(HazardWorldRules.LowestDeckM(road, In(road, runout, 30f), flat)),
                   "AV-D6", "the lowest deck is not the bridge sample's height over the terrain (NaN without one)");
             // a bridge whose corridor holds one sample on the ground (an abutment): debris
             var abutment = Line(25, 0f);
             abutment[12].y = 9f;   // x = 0 on a 9 m deck, x = -16.7 and 16.7 on the ground
-            HazardWorldRules.CountSamples(abutment, runout, 30f, null, Ground(25, 0f), out inside, out under, out bridged);
+            HazardWorldRules.CountSamples(abutment, In(abutment, runout, 30f), null, Ground(25, 0f), out inside, out under, out bridged);
             Check(inside == 3 && bridged == 1 && HazardWorldRules.EdgeFate(false, inside, under, bridged) == RoadEdgeFate.Debris, "AV-D6",
                   $"an edge with samples on the ground in the corridor is spared as a bridge (inside {inside}, bridged {bridged})");
             // r54 (r49 check: edge 57046:3, Elevation 8 / 12.3 m, got debris; its neighbor bridge 57044:3, lowest deck 7.0 m, was spared; the
@@ -284,25 +284,25 @@ namespace ResortBatch
                 valley[k] = 100f - clear57046[k];
             }
             float2[] gully = { new float2(20f, 0f), new float2(20f, 100f), new float2(20f, 200f) };
-            HazardWorldRules.CountSamples(deck, gully, 30f, null, valley, out inside, out under, out bridged, out int joints);
+            HazardWorldRules.CountSamples(deck, In(deck, gully, 30f), null, valley, out inside, out under, out bridged, out int joints);
             Check(inside == 2 && bridged == 2 && joints == 1 && HazardWorldRules.EdgeFate(false, inside, under, bridged) == RoadEdgeFate.Bridge, "AV-D6",
                   $"r54: the 57046 deck (8.0 / 10.2 m over the terrain, its rim joint on the ground) is not spared as a bridge (inside {inside}, " +
                   $"bridged {bridged}, joints {joints})");
-            string heights = HazardWorldRules.HeightsText(deck, valley, gully, 30f);
+            string heights = HazardWorldRules.HeightsText(deck, valley, In(deck, gully, 30f));
             Check(heights.StartsWith("0.0* 8.0* 10.", StringComparison.Ordinal) && heights.EndsWith(" 12.3 7.0", StringComparison.Ordinal) && heights.Split(' ').Length == 9 &&
-                  HazardWorldRules.AnyRaised(deck, valley) && !HazardWorldRules.AnyRaised(road, flat) && HazardWorldRules.HeightsText(deck, null, gully, 30f) == "-",
+                  HazardWorldRules.AnyRaised(deck, valley) && !HazardWorldRules.AnyRaised(road, flat) && HazardWorldRules.HeightsText(deck, null, In(deck, gully, 30f)) == "-",
                   "AV-D6", $"r54: the [raised] line's heights ({heights})");
             // the ground road on the rim (57045) ends at the same node, in the corridor: it keeps the debris (no bridge sample in its body)
             var rim = new float3[HazardWorldRules.EdgeSamples];
             for (int k = 0; k < rim.Length; k++)
                 rim[k] = new float3(-20f * (rim.Length - 1 - k), 100f, 100f);   // x -160 .. 0, the last sample on the shared node
-            HazardWorldRules.CountSamples(rim, gully, 30f, null, Ground(HazardWorldRules.EdgeSamples, 100f), out inside, out under, out bridged, out joints);
+            HazardWorldRules.CountSamples(rim, In(rim, gully, 30f), null, Ground(HazardWorldRules.EdgeSamples, 100f), out inside, out under, out bridged, out joints);
             Check(inside == 1 && joints == 0 && HazardWorldRules.EdgeFate(false, inside, under, bridged) == RoadEdgeFate.Debris, "AV-D6",
                   $"r54: the ground road whose end node alone lies in the corridor lost its debris (inside {inside}, joints {joints})");
             // a ramp whose body is still on the ground in the corridor (4.0 m at t = 1/8, under BridgeClearanceM): debris, as r46
             float[] ramp = (float[])valley.Clone();
             ramp[1] = 100f - 4.0f;
-            HazardWorldRules.CountSamples(deck, gully, 30f, null, ramp, out inside, out under, out bridged, out joints);
+            HazardWorldRules.CountSamples(deck, In(deck, gully, 30f), null, ramp, out inside, out under, out bridged, out joints);
             Check(inside == 2 && bridged == 1 && joints == 1 && HazardWorldRules.EdgeFate(false, inside, under, bridged) == RoadEdgeFate.Debris, "AV-D6",
                   $"r54: a ramp with a body sample on the ground in the corridor is spared (inside {inside}, bridged {bridged}, joints {joints})");
             // the joint rule needs both: a bridge sample in the body and an end on the ground
@@ -324,14 +324,14 @@ namespace ResortBatch
             float2[] from40 = { new float2(45f, 0f), new float2(300f, 0f) };   // half width 6: x 40 .. 80 in the corridor (t 0.50 .. 1)
             float2[] whole = { new float2(-10f, 0f), new float2(100f, 0f) };
             var low = new System.Collections.Generic.List<int>();
-            HazardWorldRules.CountSamples(span, from40, 6f, null, Under(h56882), out inside, out under, out bridged, out joints, low);
+            HazardWorldRules.CountSamples(span, In(span, from40, 6f), null, Under(h56882), out inside, out under, out bridged, out joints, low);
             string why = HazardWorldRules.DebrisSamplesText(span, Under(h56882), low);
             Check(inside == 5 && bridged == 4 && joints == 0 && low.Count == 1 && low[0] == 4 && why == "4.9 m at t 0.50" &&
                   HazardWorldRules.EdgeFate(false, inside, under, bridged) == RoadEdgeFate.Debris &&
-                  HazardWorldRules.HeightsText(span, Under(h56882), from40, 6f) == "2.0 2.1 2.3 2.5 4.9* 8.2* 11.5* 14.5* 19.0*", "AV-D6",
+                  HazardWorldRules.HeightsText(span, Under(h56882), In(span, from40, 6f)) == "2.0 2.1 2.3 2.5 4.9* 8.2* 11.5* 14.5* 19.0*", "AV-D6",
                   $"r58: edge 56882 as logged (4.9 m at t 0.50 in the corridor) is not debris decided by that one sample (inside {inside}, " +
                   $"bridged {bridged}, joints {joints}, samples '{why}')");
-            HazardWorldRules.CountSamples(span, whole, 6f, null, Under(h56883), out inside, out under, out bridged, out joints, low);
+            HazardWorldRules.CountSamples(span, In(span, whole, 6f), null, Under(h56883), out inside, out under, out bridged, out joints, low);
             why = HazardWorldRules.DebrisSamplesText(span, Under(h56883), low);
             Check(inside == 8 && bridged == 5 && joints == 1 && low.Count == 3 && low[0] == 5 && low[2] == 7 && why.StartsWith("4.7 m at t 0.6", StringComparison.Ordinal) &&
                   why.Contains(", 4.4 m at t 0.75, 3.7 m at t 0.8") && HazardWorldRules.EdgeFate(false, inside, under, bridged) == RoadEdgeFate.Debris, "AV-D6",
@@ -340,9 +340,9 @@ namespace ResortBatch
             float[] h56882up = (float[])h56882.Clone();
             h56882up[4] = 5.1f;
             float[] h56883up = { 19.0f, 23.2f, 20.7f, 13.7f, 8.0f, 5.1f, 5.1f, 5.1f, 1.8f };
-            HazardWorldRules.CountSamples(span, from40, 6f, null, Under(h56882up), out inside, out under, out bridged, out joints, low);
+            HazardWorldRules.CountSamples(span, In(span, from40, 6f), null, Under(h56882up), out inside, out under, out bridged, out joints, low);
             bool up82 = HazardWorldRules.EdgeFate(false, inside, under, bridged) == RoadEdgeFate.Bridge && low.Count == 0;
-            HazardWorldRules.CountSamples(span, whole, 6f, null, Under(h56883up), out inside, out under, out bridged, out joints, low);
+            HazardWorldRules.CountSamples(span, In(span, whole, 6f), null, Under(h56883up), out inside, out under, out bridged, out joints, low);
             Check(up82 && HazardWorldRules.EdgeFate(false, inside, under, bridged) == RoadEdgeFate.Bridge && joints == 1 && low.Count == 0 &&
                   HazardWorldRules.DebrisSamplesText(span, null, low) == "none", "AV-D6",
                   "r58: the two logged decks with their low corridor samples at 5.1 m are not spared (the joint rule and the 5 m rule together)");
@@ -350,7 +350,7 @@ namespace ResortBatch
             Check(File.ReadAllText(Path.Combine(SystemsDir, "SkiHazardSystem.Roads.cs")).Contains("out inside, out underShed, out bridged, out joints, onGround, decks.ClearM);") &&
                   File.ReadAllText(Path.Combine(SystemsDir, "SkiHazardSystem.Roads.cs")).Contains("Hazard [raised] edge") &&
                   File.ReadAllText(Path.Combine(SystemsDir, "SkiHazardSystem.Roads.cs")).Contains("DebrisSamplesText(samples, ground, onGround)") &&
-                  File.ReadAllText(Path.Combine(SystemsDir, "SkiHazardSystem.Roads.cs")).Contains("heights over the terrain (* in the corridor)"), "AV-D6",
+                  File.ReadAllText(Path.Combine(SystemsDir, "SkiHazardSystem.Roads.cs")).Contains("heights over the terrain (* in the snow)"), "AV-D6",
                   "source gate (r54): the road scan reads the joints and prints the [raised] heights");
             Check(System.Text.RegularExpressions.Regex.Matches(pathSrc, @"Log\.Info\(\$""Hazard \[path\]").Count == 1 && pathSrc.Contains("pathEdges++ == 0"), "AV-D6",
                   "source gate (r42): one Hazard [path] line per slide (count + first edge), not one per path edge");
@@ -392,7 +392,7 @@ namespace ResortBatch
                 var clear = new float[n];
                 for (int k = 0; k < n; k++)
                     clear[k] = HazardWorldRules.ClearanceM(size, size);
-                HazardWorldRules.CountSamples(Line(n, deckM), runout, 30f, sheds, flat, out int inside, out int under, out int bridged, out _, low, clear);
+                HazardWorldRules.CountSamples(Line(n, deckM), In(Line(n, deckM), runout, 30f), sheds, flat, out int inside, out int under, out int bridged, out _, low, clear);
                 return HazardWorldRules.EdgeFate(false, inside, under, bridged);
             }
             // the deck's height, and what each size does to it
@@ -430,7 +430,7 @@ namespace ResortBatch
                     clear[k] = HazardWorldRules.ClearanceM(size, at);
                     tally.Add(k == 0 || k == n - 1, size, inside ? at : (byte)0, up);
                 }
-                HazardWorldRules.CountSamples(line, runout, 30f, null, flat, out int ins, out int und, out int bri, out _, null, clear);
+                HazardWorldRules.CountSamples(line, In(line, runout, 30f), null, flat, out int ins, out int und, out int bri, out _, null, clear);
                 bool debris = HazardWorldRules.EdgeFate(false, ins, und, bri) == RoadEdgeFate.Debris;
                 differ += debris != (tally.Arrives != 0) ? 1 : 0;
                 hits += debris ? 1 : 0;
@@ -440,9 +440,18 @@ namespace ResortBatch
             // source: both scans of the slide and the map's job read the one clearance; nothing destroys a net
             string roads = File.ReadAllText(Path.Combine(SystemsDir, "SkiHazardSystem.Roads.cs")), tracks = File.ReadAllText(Path.Combine(SystemsDir, "SkiHazardSystem.Tracks.cs")),
                    map = File.ReadAllText(Path.Combine(SystemsDir, "SkiAvalancheMapSystem.Jobs.cs"));
-            Check(roads.Contains("decks.At(samples, ground);") && tracks.Contains("decks.At(samples, ground);") && roads.Contains("AvalancheAreaRules.Arrives(") &&
+            Check(roads.Contains("decks.At(samples, ground);") && tracks.Contains("decks.At(samples, ground);") && roads.Contains("m_Snow.Arrives(") &&
                   map.Contains("new HazardWorldRules.DeckTally()") && !roads.Contains("Destroyed>") && !tracks.Contains("Destroyed>"), "AV-D18",
                   "source gate: the road scan, the track scan or the map's job no longer uses the slide's clearance");
+        }
+
+        /// <summary>The samples within <paramref name="halfM"/> of a line: snow with straight sides.</summary>
+        private static bool[] In(float3[] samples, float2[] line, float halfM)
+        {
+            var hit = new bool[samples.Length];
+            for (int k = 0; k < hit.Length; k++)
+                hit[k] = HazardWorldRules.InCorridor(line, halfM, samples[k].xz);
+            return hit;
         }
 
         /// <summary>A road of n samples east-west at z = 100 from x -200 to 200, at height y.</summary>

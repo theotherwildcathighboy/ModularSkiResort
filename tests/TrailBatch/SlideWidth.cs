@@ -72,6 +72,7 @@ namespace TrailBatch
             }
             SlideWidthShape();
             SlideWidthCode();
+            SlideSnowTests();
         }
 
         /// <summary>One side of a track every 2 m (m from its middle line), measured for a rhythm: its bulges over 1 m (their gaps' spread over

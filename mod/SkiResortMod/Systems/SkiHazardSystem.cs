@@ -93,7 +93,8 @@ namespace SkiResortMod.Systems
             public SkiTrailSlide Slide;
             public int TopXCm, TopZCm;    // the top in cm (the dice seed)
             public float TopM, BottomM;   // The trail's highest and lowest height (the storm holds' area vertical)
-            public float HalfWidthM;
+            public float HalfWidthM;   // no reach is wider; what is really hit, Snow says
+            public SlideSnow Snow;
             public float2 Release;     // The start zone's first end on the spine (SteepFromM); the slide starts at the higher end
             public bool HasRelease;
             // The start zone's lower end on the spine (SteepToM) and its height (the skier trigger), the forest anchor zone's

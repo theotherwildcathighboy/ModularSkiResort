@@ -146,22 +146,33 @@ namespace SkiResortMod.Systems
         /// <summary>The same for a point of a road or a track.</summary>
         public static byte Arrives<R>(ref R rows, in AvalancheZone z, in SlideToe toe, float2 p) where R : struct, ISlideRows
         {
+            byte size = On(ref rows, z, toe, p, out float m, out float y) ? SizeAt(z, m, y) : (byte)0;
+            return AvalancheSizeRules.Harms(size) ? size : (byte)0;
+        }
+
+        /// <summary>The slide's snow lies on this point, whatever its size there.</summary>
+        public static bool Covers<R>(ref R rows, in AvalancheZone z, in SlideToe toe, float2 p) where R : struct, ISlideRows => On(ref rows, z, toe, p, out _, out _);
+
+        /// <summary>The place of the path (m down it, and its height) whose snow lies on this point. In a bend where two rows meet: the nearer one.</summary>
+        private static bool On<R>(ref R rows, in AvalancheZone z, in SlideToe toe, float2 p, out float m, out float y) where R : struct, ISlideRows
+        {
             float far = z.HalfM + SlideWidthRules.StepM, near = float.PositiveInfinity;
-            byte size = 0;
+            m = y = 0f;
             for (int i = z.RowFrom; i + 1 < z.RowFrom + z.RowCount; i++)
             {
                 SlideRow a = rows[i], b = rows[i + 1];
                 if (math.distancesq(a.Mid.xz, p) > far * far || !HazardSlideRules.InQuad(p, a.Left, a.Right, b.Right, b.Left))
                     continue;
                 float2 way = b.Mid.xz - a.Mid.xz;
-                float t = math.saturate(math.dot(p - a.Mid.xz, way) / math.max(1e-3f, math.lengthsq(way))), m = math.lerp(a.AtM, b.AtM, t);
+                float t = math.saturate(math.dot(p - a.Mid.xz, way) / math.max(1e-3f, math.lengthsq(way))), at = math.lerp(a.AtM, b.AtM, t);
                 float off = math.dot(p - math.lerp(a.Mid.xz, b.Mid.xz, t), math.normalizesafe(a.Right - a.Left));
-                if (toe.BackM(off) > z.LengthM - m || math.abs(off) > near)
+                if (toe.BackM(off) > z.LengthM - at || math.abs(off) > near)
                     continue;
                 near = math.abs(off);
-                size = SizeAt(z, m, math.lerp(a.Mid.y, b.Mid.y, t));
+                m = at;
+                y = math.lerp(a.Mid.y, b.Mid.y, t);
             }
-            return AvalancheSizeRules.Harms(size) ? size : (byte)0;
+            return near < float.PositiveInfinity;
         }
 
         /// <summary>The place on a row nearest to the path, within <paramref name="span"/> (m beside it), where the snow comes this far down.</summary>

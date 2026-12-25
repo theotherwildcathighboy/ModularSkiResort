@@ -116,7 +116,7 @@ namespace SkiResortMod.Systems
             float2[] path = SlidePathRules.Cut(v.Walk, v.LengthM);
             var m = new TrailMemo
             {
-                Path = path, Runout = SlidePathRules.Runout(path), HalfWidthM = v.HalfM, Slide = RecordOf(v), Anchor = 1f,
+                Path = path, Runout = SlidePathRules.Runout(path), HalfWidthM = v.HalfM, Snow = new SlideSnow(v.Zone, v.Rows), Slide = RecordOf(v), Anchor = 1f,
                 Gate = AreaNear(path[path.Length - 1], out float away),
             };
             m_FarSlide = away >= MapSlideRules.NewsReachM;

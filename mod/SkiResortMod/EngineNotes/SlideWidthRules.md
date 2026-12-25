@@ -44,7 +44,11 @@ ground. Nothing new is saved. If the player shapes the ground below, the outline
 `Rows` turns the sides into cross lines every 2 m. `AvalancheAreaRules.Arrives` tests a footprint against them, and the toe's fingers too.
 The danger map does not know which slide will come. So it shows each path as wide as its snow can be at most (`ReachM`).
 
-A slide of a resort trail keeps its corridor with the margin of its size for lodges, lifts, roads and skiers (`AvalancheSizeRules.MarginM`).
+`SlideSnow` holds the rows and the end of one slide for the game's tests. A slide of the map hands over the rows it was drawn with. A slide on
+a trail makes them from its saved record, as the look does. Its start zone hurts nothing: a hit is also within the slide's reach
+from the runout (half width plus `AvalancheSizeRules.MarginM`). That reach only cuts at the top, because the snow is never wider.
+
+Roads, tracks and paths ask `SlideSnow.Hits` (SkiHazardSystem.Roads.md).
 
 ## Cost
 
@@ -52,4 +56,4 @@ Once per slide on the main thread: about 0.25 ms for 660 m of path, on a fast de
 A trail's slide keeps its look until a trail or the terrain changes. The pile and the bed take about 10 ms.
 The test against the buildings runs in a worker job. Nothing runs per frame.
 
-Tests: TrailBatch AV-SW1 to AV-SW6. `TB_SLIDEWIDTH_DIR` draws the outlines.
+Tests: TrailBatch AV-SW1 to AV-SW6, and AV-SS1 and AV-SS2 for slides on trails. `TB_SLIDEWIDTH_DIR` draws the outlines.
