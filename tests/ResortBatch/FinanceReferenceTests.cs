@@ -200,14 +200,15 @@ namespace ResortBatch
             check(oldS150.Net < 0 && s150.Net >= 0 && s150.Net <= 15000, W,
                   $"FR14a small, 150 guests: net {s150.Net:0} in 0..15,000 (the same jobs on the old lodge spend: {oldS150.Net:0})");
             // A bus depot is no part a ski area must have. By hand, from the same month at the old costs (net 455, 2,000 upkeep and a
-            // coach bill of 2,448): 4,903 without a depot, -2,097 with one at 7,000. That is the income of about 30 guests.
+            // coach bill of 2,448): 4,903 without a depot, 903 with one at 4,000. The destination fee of 80 takes
+            // 1,646 of both. The depot costs the income of about 17 guests.
             Resort noDepot = MidReference();
             noDepot.Depots = 0;
             Month mid0 = Winter(noDepot, guests: 500, ticket: SkiMoneyRules.TicketPriceDefault);
             check(old500.Net < 0 && mid0.Net >= 0 && mid0.Net <= 25000, W,
                   $"FR14b mid-size without a bus depot, 500 guests: net {mid0.Net:0} in 0..25,000 (the same jobs on the old lodge spend: {old500.Net:0})");
-            check(m500.Net >= -3000 && m500.Net < 0 && Math.Abs(mid0.Net - m500.Net - SkiCatalog.Depots[0].Upkeep) < 0.5, W,
-                  $"FR14d mid-size with a bus depot, 500 guests: net {m500.Net:0} in -3,000..0, less by the depot's upkeep and nothing else");
+            check(m500.Net >= -2000 && m500.Net < 0 && Math.Abs(mid0.Net - m500.Net - SkiCatalog.Depots[0].Upkeep) < 0.5, W,
+                  $"FR14d mid-size with a bus depot, 500 guests: net {m500.Net:0} in -2,000..0, less by the depot's upkeep and nothing else");
             check(now784.Net >= 20000 && now784.Net <= 80000, W,
                   $"FR14c Corwen as built, 784 guests: net {now784.Net:0} in 20,000..80,000 (the measured month: {MeasuredNet:0})");
         }
@@ -332,7 +333,7 @@ namespace ResortBatch
                 m.Jobs += d.Jobs + d.SignJobs;
                 m.JobsBefore += JobsWithoutLiftStaff[id];
             }
-            // The measured months had a depot at 2,000 a month with a coach bill. Today's depot holds buses at 7,000 and has no coach.
+            // The measured months had a depot at 2,000 a month with a coach bill. Today's depot holds buses at 4,000 and has no coach.
             m.Upkeep += r.Schools * SkiCatalog.Schools[0].Upkeep + r.Patrols * SkiCatalog.Patrols[0].Upkeep +
                         r.Depots * (oldSpend ? SkiCatalog.Depots[0].PrefabUpkeep : SkiCatalog.Depots[0].Upkeep);
             m.Jobs += m.LiftJobs + r.Schools * SkiCatalog.Schools[0].Jobs + r.Patrols * (SkiCatalog.Patrols[0].Jobs + SkiCatalog.Patrols[0].SignJobs);
@@ -356,7 +357,7 @@ namespace ResortBatch
                 AddSpend(m, lodge, spenders * lunchRate * weight * SkiMoneyRules.LunchSpendOf(sd, MultiplierOf(lodge), ticket));
             m.Spend = SpendOf(m);
             m.PerGuest = PaidShare * ticket
-                         + PassShare * SkiPassRules.DestFee(passPrice, ticket)
+                         + PassShare * (oldSpend ? ticket : SkiPassRules.DestFee(passPrice, ticket))   // the measured months paid the full ticket
                          + (r.Schools > 0 ? LessonShare * SkiMoneyRules.LessonPrice(SkiMoneyRules.LessonMultiplierDefault, ticket) : 0)
                          + m.Spend / guests;
             m.Income = guests * m.PerGuest;

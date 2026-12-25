@@ -2698,10 +2698,10 @@ namespace SkiResortMod
                 { "SkiResort.Hub.MONEY_PASS_TIP[Example]", "At {PRICE}, about {PCT} fewer households buy than at {FULL}." },
                 // The destination pass line (FEE = its day fee, PCT = the share of tourists on one) and the pass sale window
                 // (PRICE / PRICE2 = the opening / stepped pass price, MONTH / MONTH2 = the last month at each price, or the month sales open).
-                { "SkiResort.Hub.MONEY_DEST_TIP[Fee]", "Day fee: a quarter of the season pass price, at most the lift ticket." },
+                { "SkiResort.Hub.MONEY_DEST_TIP[Fee]", "Day fee: a quarter of the pass price, at most 80% of the lift ticket." },
                 { "SkiResort.Hub.MONEY_DEST_TIP[Share]", "Fewer tourists hold one while the pass or its day fee is dear." },
                 { "SkiResort.Hub.MONEY_DEST_TIP[Raise]", "To raise destination fees, raise the pass price." },
-                { "SkiResort.Hub.MONEY_DEST_TIP[Full]", "Destination guests pay the full lift ticket." },
+                { "SkiResort.Hub.MONEY_DEST_TIP[Full]", "To raise destination fees, raise the lift ticket." },
                 { "SkiResort.Hub.MONEY_SALE_TIP", "Each household buys at its own time, most early." },
                 { "SkiResort.Hub.MONEY_SALE_TIP[Step]", "The price rises by {PCT} after {MONTH}, to {PRICE2}." },
                 // What sets the pass limit (SkiDayLimit of the full day's room)

@@ -31,6 +31,16 @@ Notes...
 - Layout versions: Binding 1, TreeMember 2, SeasonPass 1, HistoryMonth 2, MonthInProgress 2, RunPropMember 1, RunPropSettings 1, LodgeNumber 1, TrackSnow 1, RunName 1, MergedLodge 1, TrackPack 2, RulesStamp 1, PassPlan 1, PassArea 1, CustodyVehicle 1, LiftService 1, Trail 1, TrailPoint 1, TrailSnow 1, CoverageRow 1, Converted 1, Ability 1, TrailHazard 1, TrailNumber 1, TrailFeature 1, SeasonOpened 1, LiftNumber 1, MapArea 1, MapLift 1, GroomingShed 1, PumpHouse 1, OperationsGrace 1, TrailSlide 1, SnowOrder 1, NoticesClosed 1, MapSlide 1, LessonPrice 1, MapStyle 1, SeasonDates 1
 - Do not load in older versions: yes
 
+**New lift: T-bar:**
+- The T-bar pulls two guests at a time up the slope on their skis. It is the cheapest lift. The base station costs 30,000 and the top station 15,000. The upkeep is 650 a month plus 250 per km.
+- It is a good first lift for a small hill. It carries fewer guests than a chairlift, about 1,200 an hour, and its score value is 3. A fixed-grip chairlift has 6.
+- Storms never stop a T-bar.
+- A T-bar that serves a terrain park adds 4 to the score of its ski area.
+- The guests ride up on a track of packed snow under the rope. When no trail is open, and all summer, the T-bar stands still.
+- A T-bar needs even ground and can be up to 1,200 m long. The lift tool tells you when a slope is too steep, dips down or tilts too much to the side.
+- No road, track, path or water may cross its line. A bridge at least 7 m above the ground is fine.
+- A T-bar can pass under another lift, but not over one.
+
 **New buildings: grooming shed and pump house:**
 - The grooming shed's snow groomers groom your trails at night. It holds up to 4 groomers, and each grooms about 6 hectares a night.
 - The pump house gives the snow guns their water. It holds up to 4 pumps, and each supplies about 6 hectares, more in very cold air.
@@ -91,13 +101,13 @@ Notes...
 - In a large city, more residents come to a ski area with a lot of room. Trails, lifts and lodges together make the room. For a day or two after you load a city, half of the extra guests come. A small hill, and any ski area in a town, keeps its guests as before.
 - When the lots near the lodges are full, guests with a car now leave it at home and walk or take transit. Before, they stayed home.
 - A public transport stop within 300 m (985 ft) of a lodge now counts from the first ski day: more guests without a car set out for that lodge.
-- Residents with a season pass now plan their ski days. On a normal day about three in ten plan a ski day. More do after fresh snow, and fewer do in rain, in heavy snowfall or with few open trails.
+- Residents with a season pass now plan their ski days. On a normal day about three in ten plan a ski day. More do after fresh snow, and fewer do in rain, in heavy snowfall or with few open trails. Not everyone who plans can go, so about one in ten skis on a good day.
 - For a planned ski day they set out between 5:00 and 11:00, to the ski area of their pass. Most set out before 8:00. Whoever is not free then can go later in the morning. Planned ski days take less than half of the room there. Pass holders can still come without a plan, like other residents.
 
 **Ski Bus Depot:**
 - The Ski Bus Depot is now a real bus depot. It has 6 buses for the city's bus lines, and it opens bus stops and bus lines like the Bus Depot of the base game. Draw a bus line from town to a lodge, and guests ride it to the ski area.
 - Guests no longer start a ski day at the depot. The coach that carried nobody is gone, and so is its bill.
-- The depot now costs 7,000 a month, before it was 2,000 plus the coach bill. The price to build it stays 60,000.
+- The depot now costs 4,000 a month, before it was 2,000 plus the coach bill. The price to build it stays 60,000.
 - Depots in your saves get their buses when you load the city.
 - The depot stays open in summer, so your bus lines keep their buses.
 - The hub says so when a depot stands and no line serves a lodge, and when a depot has no road.
@@ -113,6 +123,7 @@ Notes...
 - A very high ticket no longer sells extra season passes. Guests compare a pass with the ticket price that earns your ski area the most, 120 to 380. So a ski area with a ticket above that sells somewhat fewer passes than before.
 - A ski area now sells only as many season passes as it has room for guests on one full day. While passes are on sale, the Finances view shows how many are sold, the limit and what sets it. When they are sold out, a line there says so, and guests pay day tickets.
 - Passes you already sold stay good until the end of their season, even if they are above the new limit.
+- Tourists on a destination pass now pay at most 80 % of the day ticket. Before, the highest day fee was the full ticket, also at the default prices.
 - Tourists on an outing now see the whole ski area when they choose where to go, not one small lodge of it. More of them visit a large resort. The city does not get more tourists from this.
 
 **Closed months cost less:**
@@ -163,7 +174,7 @@ Notes...
 - A lift station with its line can be moved up to 3 m along the line again without "Overlapping items".
 - A station placed at the end of a lift line no longer removes the line's nearest tower.
 - A lift station moved away from its line now leaves it for good. Before, the station could keep a broken link to the line's old end.
-- A station placed off its line in an older version leaves the line when you move it. Draw the line to it again.
+- A station placed too far from its line in an older version keeps the line when you move it closer. When you move it away or to the side, it leaves the line. Draw the line to it again.
 - A lift tower that was left without a line is gone after the city loads.
 - "Lift line needed" no longer stays over a finished lift whose line was drawn before its station.
 - After you load a city, closed trails with enough snow now open at the next opening hour. Until now they could stay closed for one more day.

@@ -1280,12 +1280,16 @@ export function defaultEarly(optionsPassPrice: number, seasonTicket: number): nu
 }
 
 /** The destination pass of tourist parties (C# SkiPassRules). The day fee per person is a quarter of the pass price (DEST_VISITS =
- *  PASS_FULL_AT, the residents' break-even), half up, at least 1, never above the ticket. 0 with tickets off. */
+ *  PASS_FULL_AT, the residents' break-even), half up, at least 1, at most destFeeMax (DEST_FEE_MAX_PCT of the ticket). 0 with tickets off. */
 export const DEST_VISITS = PASS_FULL_AT;
+export const DEST_FEE_MAX_PCT = 80;
+export function destFeeMax(ticketPrice: number): number {
+  return !Number.isFinite(ticketPrice) || ticketPrice <= 0 ? 0 : Math.max(1, Math.floor((ticketPrice * DEST_FEE_MAX_PCT + 50) / 100));
+}
 export function destFee(passPrice: number, ticketPrice: number): number {
   if (!Number.isFinite(ticketPrice) || ticketPrice <= 0) return 0;
   const quarter = Math.floor((clampPassPrice(passPrice) + Math.floor(DEST_VISITS / 2)) / DEST_VISITS);
-  return Math.min(ticketPrice, Math.max(1, quarter));
+  return Math.min(destFeeMax(ticketPrice), Math.max(1, quarter));
 }
 
 /** The share of tourist parties on a destination pass, 0..1 (C# SkiPassRules.DestShare with SkiDayRules.PriceFactor(fee, tolerance, worth)):
