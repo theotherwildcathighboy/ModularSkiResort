@@ -418,7 +418,7 @@ function PriceLine({ sign, own, price, tolerance, worth, budgets, passPrice, pas
  *  uses the default, so nothing moves with the first edit. */
 function UseDefault({ label, live, onSelect }: { label: string; live: boolean; onSelect: () => void }): JSX.Element {
   return (
-    <Tip tip={live ? label : null}>
+    <Tip tip={label} off={!live}>
       <Button focusKey={FOCUS_DISABLED} variant="icon" src="Media/Glyphs/ArrowCircular.svg" tinted className={cx(styles.priceDefault, !live && styles.hiddenKeepSpace)}
         disabled={!live} onSelect={() => { if (live) onSelect(); }} />
     </Tip>
