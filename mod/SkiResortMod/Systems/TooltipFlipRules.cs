@@ -45,14 +45,22 @@ namespace SkiResortMod.Systems
         /// <summary>The anchor (bottom edge of the lowest line) of the group above the cursor, screen pixels from the top; never below 0.</summary>
         public static float AboveY(float cursorY, float screenH) => Math.Max(0f, cursorY - GapAbovePx1080 * Scale(screenH));
 
-        /// <summary>The most lines the trail tool's Cat track readout shows (Cap after WarningsFirst).</summary>
+        /// <summary>The most lines the trail tool's tooltip shows (Cap after WarningsFirst).</summary>
         public const int MaxLines = 5;
 
-        /// <summary>Keeps the first <paramref name="max"/> lines (after WarningsFirst: the warnings, then the readout in its order).</summary>
-        public static void Cap<T>(List<T> lines, int max)
+        /// <summary>At most <paramref name="max"/> lines, in their order (after WarningsFirst: the warnings, then the readout). The last lines
+        /// go first; a line that <paramref name="keep"/> picks (the price) goes only when nothing else is left.</summary>
+        public static void Cap<T>(List<T> lines, int max, Func<T, bool> keep = null)
         {
-            if (lines != null && max >= 0 && lines.Count > max)
-                lines.RemoveRange(max, lines.Count - max);
+            if (lines == null || max < 0)
+                return;
+            while (lines.Count > max)
+            {
+                int drop = lines.Count - 1;
+                while (keep != null && drop >= 0 && keep(lines[drop]))
+                    drop--;
+                lines.RemoveAt(drop >= 0 ? drop : lines.Count - 1);
+            }
         }
 
         /// <summary>Moves the lines that `isWarning` picks to the front, in their own order; the others keep theirs (a stable partition).

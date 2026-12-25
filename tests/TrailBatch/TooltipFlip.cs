@@ -45,6 +45,13 @@ namespace TrailBatch
             Check(string.Join(",", l) == "!refused,!notice,prompt,rating,size,fee,skiers" && string.Join(",", none) == "a,b" &&
                   string.Join(",", all) == "!b,!a", "TB-R126-2", $"WarningsFirst: {string.Join(",", l)}");
 
+            // TB-R126-2b the cap holds in every mode, and the price stays while the lines behind the warnings go
+            var many = new List<string> { "!refused", "!lot", "snaps", "rating", "size", "$fee", "skiers", "notice" };
+            TooltipFlipRules.Cap(many, TooltipFlipRules.MaxLines, s => s.StartsWith("$"));
+            var kept = new List<string> { "$a", "$b", "c" };
+            TooltipFlipRules.Cap(kept, 1, s => s.StartsWith("$"));
+            Check(string.Join(",", many) == "!refused,!lot,snaps,rating,$fee" && string.Join(",", kept) == "$a", "TB-R126-2b", $"Cap: {string.Join(",", many)} / {string.Join(",", kept)}");
+
             // TB-R126-3a the folded lines' texts
             string root = FindRepoRoot();
             string loc = File.ReadAllText(Path.Combine(root, "mod", "SkiResortMod", "LocaleEN.cs"));

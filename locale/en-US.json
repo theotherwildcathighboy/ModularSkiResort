@@ -556,7 +556,6 @@
   "SkiResort.Trail.LOT_SIGN": "Crosses the lot of the Welcome Sign",
   "SkiResort.Trail.LOT_SIGN_MORE": "Crosses the lot of the Welcome Sign and {N} more",
   "SkiResort.Trail.HOVER": "{NAME}: {BAND}, steepest {SD}",
-  "SkiResort.Trail.HOVER_REFUND": "Deleting it refunds {MONEY}",
   "SkiResort.Trail.UNNAMED": "Trail",
   "SkiResort.Trail.NOTICE_BUILT": "{BAND} trail built for {MONEY}",
   "SkiResort.Trail.NOTICE_DELETED": "Trail deleted, {MONEY} refunded",

@@ -183,12 +183,11 @@ namespace SkiResortMod.Systems
         internal SnapPoint StartSnap { get; private set; }
         internal SnapPoint EndSnap { get; private set; }
 
-        /// <summary>The trail under the cursor (not while drawing or dragging) and its rating (the ring rater), refund and name.</summary>
+        /// <summary>The trail under the cursor (not while drawing or dragging) and its rating (the ring rater) and name.</summary>
         internal Entity Hover { get; private set; } = Entity.Null;
         internal TrailProfile HoverProfile { get; private set; }
         internal SlopeBand HoverBand { get; private set; }
         internal float HoverGrade { get; private set; }
-        internal int HoverRefund { get; private set; }
         internal SkiRunName HoverName { get; private set; }
         internal bool HoverHasName { get; private set; }
         internal string HoverCustomName { get; private set; }
@@ -1017,7 +1016,7 @@ namespace SkiResortMod.Systems
             SetHover(best, shape);
         }
 
-        /// <summary>The hovered trail's readout (profile, rating, refund, name), recomputed when the trail or Version changed.</summary>
+        /// <summary>The hovered trail's readout (profile, rating, name), recomputed when the trail or Version changed.</summary>
         private void SetHover(Entity best, TrailShape shape)
         {
             if (best == m_ProfiledHover && m_ProfiledVersion == m_Trails.Version)
@@ -1026,7 +1025,6 @@ namespace SkiResortMod.Systems
             m_ProfiledVersion = m_Trails.Version;
             Hover = best;
             SkiTrail t = EntityManager.GetComponentData<SkiTrail>(best);
-            HoverRefund = TrailRules.Refund(t.m_Paid);
             HoverProfile = m_Trails.ProfileOf(shape);
             // the hovered trail reads the ring rater's band (the hub's); a pinned band is what the catalog shows until an edit
             if (TrailEditRules.PinnedBand(t.m_Flags, t.m_Rating, out SlopeBand pinned))
