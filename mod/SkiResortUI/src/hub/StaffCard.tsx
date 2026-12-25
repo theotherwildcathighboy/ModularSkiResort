@@ -12,6 +12,7 @@ import { useT } from "../l10n";
 import styles from "./hub.module.scss";
 import { HUB_FMT, HUB_LOC } from "./hubText";
 import { InfoLine, LocText, numArg } from "./parts";
+import { SideCard } from "./SideCard";
 
 /** "{N} of {TOTAL}": the people employed of the jobs ("–" while the staff are not known). */
 export function staffOf(r: { staff: number; jobs: number }): JSX.Element {
@@ -23,12 +24,12 @@ export function StaffCard(): JSX.Element | null {
   const card = useValue(staffCard$);
   if (!card.shown) return null;
   return (
-    <div className={styles.busCard}>
+    <SideCard minRem={[300, 120]}>
       <div className={styles.busCardTitle}>{t(HUB_LOC.signRowStaff)}</div>
       <InfoLine label={t(HUB_LOC.staffCardFilled)} value={staffOf(card)} />
       <InfoLine label={t(HUB_LOC.staffCardOwn)} value={numArg(Math.max(0, card.jobs - card.carried), Unit.Integer)} />
       <InfoLine label={t(HUB_LOC.staffCardArea)} value={numArg(card.carried, Unit.Integer)} />
       <div className={styles.snowCardNote}>{t(HUB_LOC.staffCardNote)}</div>
-    </div>
+    </SideCard>
   );
 }

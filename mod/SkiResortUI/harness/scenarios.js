@@ -503,7 +503,7 @@
     joinRefused: { trail: { index: 0, version: 0 }, partly: false, why: "", shortM: 0 },
     runReplaced: { seq: 0, from: { index: 0, version: 0 }, to: { index: 0, version: 0 } },
     drawRun: { active: false, bowl: false, groomed: true, guns: false, lights: false, park: false, parkPick: 0, signs: true, parkPicking: false, parkTrail: NULL, parkTrailName: "", pending: false, pendingBlock: "", catTrack: false, skiWay: false, evenSlope: false, trackGuns: true, snap: true, gunTrails: 0, drawn: 0, gunsHa: -1, feedHa: 0, feedC: 0, feedOff: false }, mergedLodges, mergeCard,
-    mergeOverlay: { armed: false, allowed: 0, tooSmall: 0, geometry: true, reachM: 800 }, snowCard: snowCardHidden, staffCard: staffCardHidden, skierCard: skierCardHidden, avalancheLegend: avalancheLegend(false), infoviewPanel: null,
+    mergeOverlay: { armed: false, allowed: 0, tooSmall: 0, geometry: true, reachM: 800 }, snowCard: snowCardHidden, staffCard: staffCardHidden, skierCard: skierCardHidden, avalancheLegend: avalancheLegend(false), infoviewPanel: null, selectedPanel: null, busCard: { shown: false, area: "", state: "running", guestsMonth: 0, billMonth: 0, distanceM: 0 },
     liftRiders, convert: convertNone, trailMap: trailMapClosed, signTool: signTool(SIGNS_NA),
     // Contract 93 (r25 hubbuild): the player's own keys (the defaults of a fresh install; the trail tool's is Ctrl+Shift+T)
     keyHints: { trail: "Ctrl+Shift+T", liftLine: "Ctrl+Shift+L", build: "Enter",
@@ -622,6 +622,8 @@
     "Avalanche legend, computing": Object.assign({}, base, { mergeCard: Object.assign({}, mergeCard, { shown: false }), avalancheLegend: avalancheLegend(true, true), infoviewPanel: {} }),
     "Avalanche legend, menu open": Object.assign({}, base, { mergeCard: Object.assign({}, mergeCard, { shown: false }), avalancheLegend: avalancheLegend(true, true), infoviewPanel: { menu: true } }),
     "Avalanche legend, object selected": Object.assign({}, base, { mergeCard: Object.assign({}, mergeCard, { shown: false }), avalancheLegend: avalancheLegend(true), infoviewPanel: { selected: true } }),
+    "Ash Flat, bus card": Object.assign({}, base, { mergeCard: Object.assign({}, mergeCard, { shown: false }),
+      busCard: { shown: true, area: "Ash Flat", state: "noRoad", guestsMonth: 1240, billMonth: 18600, distanceM: 4200 } }),
     "Ash Flat, staff card": Object.assign({}, base, { mergeCard: Object.assign({}, mergeCard, { shown: false }), staffCard: { shown: true, jobs: 17, staff: 15, carried: 9 } }),
     "Ash Flat, skier card on a trail": Object.assign({}, base, { mergeCard: Object.assign({}, mergeCard, { shown: false }), skierCard: skierCard({}) }),
     "Ash Flat, skier card on a lift": Object.assign({}, base, { mergeCard: Object.assign({}, mergeCard, { shown: false }),

@@ -1496,6 +1496,74 @@
     await closeFolds();
   }
 
+  /** The cards beside the game's selected-info panel (src/hub/SideCard.tsx), with the longest words each one has. */
+  const CARD_SCENARIOS = ["Ash Flat, skier card on a lift", "Ash Flat, skier card after a load, long names", "Ash Flat, skier card, little known", "Ash Flat, bus card",
+    "Ash Flat, staff card", "Ash Flat, snow report card", "Ash Flat, merge card every tier", "Ash Flat, merge card too far"];
+  /** The game's panel: alone, with a scroll bar, behind the family list, behind the stops of a transit line, and as tall as it gets. */
+  const CARD_PANELS = [["alone", { side: "" }], ["scroll bar", { side: "", scroll: true }], ["family list", { side: "household" }], ["family list, scroll bar", { side: "household", scroll: true }],
+    ["line stops", { side: "line" }], ["family list, tall panel", { side: "household", rows: 20 }]];
+
+  /** The game shows no list beside a Welcome Sign: nobody lives there and no line stops there. */
+  const cardPanels = (name) => (/snow report/.test(name) ? CARD_PANELS.filter(([, v]) => !v.side) : CARD_PANELS);
+
+  /**
+   * No card may cover the game's panel, the list beside it or the hub, and none may cut its own words (a name the player chose may be cut).
+   * Then the list goes and comes back with the same person selected, and the card must follow. opts.fault: the card stays at the stylesheet's
+   * place, and the pass must fail.
+   */
+  async function cardPass(opts) {
+    const out = { cases: 0, places: [], fails: [] };
+    gameRem();
+    const names = new Set(opts.playerNames || []);
+    const side = document.getElementById("side");
+    side.style.display = "none"; document.getElementById("stage").style.left = "0px";
+    const fault = document.createElement("style");
+    if (opts.fault) { fault.textContent = cls("busCard") + " { left: calc(18rem + 400rem * (0.33333 + var(--fontScale) / 1.5)) !important; top: 60rem !important; }"; document.head.appendChild(fault); }
+    for (const name of CARD_SCENARIOS) for (const fs of opts.scales) {
+      await applyScenario(name);
+      setScale(fs);
+      const check = (what) => {
+        const u = rem(), fail = (m) => out.fails.push({ scenario: name + ", " + what, fs, what: "side card: " + m });
+        out.cases++;
+        const card = qa(cls("busCard")).find((e) => e.getBoundingClientRect().width > 0);
+        if (!card || getComputedStyle(card).visibility !== "visible") { fail("no card drawn"); return; }
+        const c = card.getBoundingClientRect(), game = q(".selected-info-panel_gG8").getBoundingClientRect();
+        const over = (r) => Math.min(c.right, r.right) - Math.max(c.left, r.left) > 0.5 && Math.min(c.bottom, r.bottom) - Math.max(c.top, r.top) > 0.5;
+        for (const p of qa("#h-selected .panel_YqS")) if (over(p.getBoundingClientRect())) fail(`covers the game's ${p.className.split(" ")[1]}`);
+        const hub = panel();
+        if (hub && over(hub.getBoundingClientRect())) fail("lies under the hub");
+        const right = Math.abs(c.left - game.right - 6 * u) < 1, under = Math.abs(c.top - game.bottom - 6 * u) < 1 && Math.abs(c.left - game.left) < 1;
+        if (!right && !under) fail(`stands neither beside nor under the panel (left ${c.left}, top ${c.top}; panel right ${game.right}, bottom ${game.bottom})`);
+        if (c.right > window.innerWidth || c.bottom > window.innerHeight) fail("runs off the screen");
+        for (const e of qa("*", card)) {
+          const text = (e.textContent || "").trim(), klass = (String(e.className).match(/sr-([A-Za-z0-9]+)_/) || [])[1];
+          if (!text || e.children.length > 0 || names.has(klass)) continue;
+          const slack = klass === "pickerLabel" ? 0.1 * e.clientWidth : 1;   // the game shrinks a tier's name to its box (coh-font-fit-mode)
+          if (getComputedStyle(e).overflowX !== "visible" && e.scrollWidth > e.clientWidth + slack) fail(`cuts "${text}" (+${e.scrollWidth - e.clientWidth} px)`);
+          const r = document.createRange(); r.selectNodeContents(e);
+          if (r.getBoundingClientRect().right > c.right + 0.5) fail(`"${text}" runs out of the box`);
+        }
+        out.places.push(`${name.replace("Ash Flat, ", "")}, ${what}, fs ${fs}: ${right ? "beside" : under ? "under" : "?"}, ${Math.round(c.width / u)} rem`);
+      };
+      for (const [what, v] of cardPanels(name)) {
+        H().set("selectedPanel", v);
+        await settle(); await frames(8); await settle();
+        check(what);
+      }
+      if (cardPanels(name) !== CARD_PANELS) { H().set("selectedPanel", null); continue; }
+      H().set("selectedPanel", { side: "household" });
+      await settle(); await frames(8); await settle();
+      const list = q("#h-selected .sidebar_fgt"), row = list.parentElement;
+      list.remove(); await settle(); check("the list goes");
+      row.insertBefore(list, row.firstChild); await settle(); check("the list comes back");
+      H().set("selectedPanel", null);
+    }
+    fault.remove();
+    setScale(1);
+    side.style.display = ""; document.getElementById("stage").style.left = "";
+    return out;
+  }
+
   /** The scenarios the check runs and those the tooltip pass runs, each in report order. */
   function checkScenarios() { return Object.keys(window.SkiScenarios).filter((n) => /Ash Flat \(runs|Big resort|Field case|^r25 dock|season report$/.test(n)); }
   function tipScenarios() { return Object.keys(window.SkiScenarios).filter((n) => /^Ash Flat \(runs|^Ash Flat, no black run open$|^Ash Flat, no ski school$|^Field case/.test(n)); }
@@ -1581,6 +1649,7 @@
       const b = q(cls("mapIconAct")); if (b) { b.click(); await settle(); }
       if (Number(p.get("mapEdit")) > 1) { const l = q(`${cls("mapAreaList")} ${cls("mapAreaPick")}`); if (l) { l.click(); await settle(); } }
     }
+    if (p.get("selPanel")) { H().set("selectedPanel", { alone: { side: "" }, tall: { side: "household", rows: 20 } }[p.get("selPanel")] || { side: p.get("selPanel") }); await settle(); await frames(8); await settle(); }
     if (p.get("free")) {   // debug aid, never in the check: let the panel grow to show what the Scrollable hid
       const pn = panel(); pn.style.maxHeight = "none"; pn.style.height = "auto";
     }
@@ -1610,5 +1679,5 @@
     }
   }
 
-  window.SkiLayout = { run, prime, pagerTrace, pagerFixture, checkScenarios, tipScenarios, edgeScenarios: () => EDGE_SCENARIOS.slice(), mapScenarios: () => MAP_SCENARIOS.slice(), TIP_SCALES, boot, shot, shrinkTexts, collisions, tileCuts, measure, setScale, stats };
+  window.SkiLayout = { run, cardPass, prime, pagerTrace, pagerFixture, checkScenarios, tipScenarios, edgeScenarios: () => EDGE_SCENARIOS.slice(), mapScenarios: () => MAP_SCENARIOS.slice(), TIP_SCALES, boot, shot, shrinkTexts, collisions, tileCuts, measure, setScale, stats };
 })();

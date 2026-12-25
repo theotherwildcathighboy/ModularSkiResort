@@ -16,6 +16,7 @@ import styles from "./hub.module.scss";
 import { SNOW_NOW_WORDS, snowStake } from "./hubRules";
 import { HUB_FMT, HUB_LOC, monthName } from "./hubText";
 import { LocText, Tip, cx, depthValue, numArg, useUnits } from "./parts";
+import { SideCard } from "./SideCard";
 
 /** A depth or a snowfall in whole cm as one text node, cm or in. Unknown (negative) gives "–". */
 function snowArg(cm: number, inches: boolean): JSX.Element | string {
@@ -137,9 +138,9 @@ export function SnowCard(): JSX.Element | null {
   const card = useValue(snowCard$);
   if (!card.shown) return null;
   return (
-    <div className={cx(styles.busCard, styles.snowCard)}>
+    <SideCard className={styles.snowCard} minRem={[370, 430]}>
       <div className={cx(styles.busCardTitle, styles.snowCardTitle)}>{t(HUB_LOC.snowReportTitle)}</div>
       <SnowReportBoard report={card.report} />
-    </div>
+    </SideCard>
   );
 }

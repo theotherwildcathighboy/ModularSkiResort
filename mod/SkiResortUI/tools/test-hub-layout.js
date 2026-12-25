@@ -38,7 +38,7 @@
 *            --workers=<n>   browsers in parallel  --no-wait   fail (exit 3) when another run holds the lock, instead of waiting
 *            --fixed-settle, --real-frames   to cross-check: fixed waits in settle(), the browser's own 60 Hz frames (20 times slower)
 *            --scales=1,1.25,1.5   the check's text scales (default 1,1.25)
-*            --map-fixtures   only the trail map pass's own fault fixtures (r11: each slot 5 defect rebuilt in the page must FAIL mapPass)
+*            --map-fixtures   only the trail map pass's own fault fixtures (r11: each slot 5 defect rebuilt in the page must FAIL mapPass); --cards-only   only cardPass: the cards beside the game's panel
 *          node tools/test-hub-layout.js --shots=<dir> [--before | --list=t142 | --list=intuitive | --list=merge | --list=merge2 | --list=tips | --list=icons | --list=icons2 | --list=tiers | --list=polish | --list=r1f | --list=r2b | --list=plantext | --list=r2hub | --list=r2fix | --list=r2views | --list=r3sliders | --list=r3price | --list=l3 | --list=t6map | --list=wave4map | --list=t328map | --list=r304 | --list=t337map | --list=hubui | --list=hubui2 | --list=hublife | --list=hubfix | --list=pano | --list=seats | --list=export | --list=s3map | --list=t353c | --list=r12s7 | --list=t355a | --list=r14 | --list=r15hz | --list=r23hub | --list=r25dock | --list=t355c | --list=t352f | --list=r15b7 | --list=r17 | --list=r29 | --list=r30 | --list=r31 | --list=r32 | --list=r33 | --list=r34 | --list=r36 | --list=r37 | --list=r47 | --list=r65 | --list=r103 | --list=r111 | --list=r114 | --list=r122 | --list=r126 | --list=r133 | --list=r141 | --list=r143 | --list=r146 | --list=r210 | --list=r214 | --list=r219 | --list=r277 | --list=r362 | --list=legend | --list=areas | --list=largest [--only=<regex>] [--probe]]   # the harness screenshots listed in SHOTS / BEFORE / T142
 * The harness is not the game's chrome (harness/README.md). The panel frame is a stand-in. So the report prints the smallest slack
 * (rem of content height left) next to the verdict.
@@ -1565,6 +1565,11 @@ for (const [h, tag] of [[1080, "1080"], [2160, "2160"]]) for (const fs of [1, 1.
     [`r370-04-home-${t}`, h, { scenario: "Ash Flat, skier card on the way home", whole: 1, fs }],
     [`r370-05-little-${t}`, h, { scenario: "Ash Flat, skier card, little known", whole: 1, fs }],
     [`r370-06-family-${t}`, h, { scenario: "Ash Flat, skier card, waiting for the family", whole: 1, fs }],
+    [`r370-07-panel-${t}`, h, { scenario: "Ash Flat, skier card on a lift", whole: 1, fs, selPanel: "alone" }],
+    [`r370-08-list-${t}`, h, { scenario: "Ash Flat, skier card on a lift", whole: 1, fs, selPanel: "household" }],
+    [`r370-09-bus-line-${t}`, h, { scenario: "Ash Flat, bus card", whole: 1, fs, selPanel: "line" }],
+    [`r370-10-merge-list-${t}`, h, { scenario: "Ash Flat, merge card every tier", whole: 1, fs, selPanel: "household" }],
+    [`r370-11-list-tall-${t}`, h, { scenario: "Ash Flat, skier card after a load, long names", whole: 1, fs, selPanel: "tall" }],
   );
 }
 
@@ -1951,6 +1956,30 @@ async function runMapFixtures(b, base, w, h) {
   return bad;
 }
 
+/**
+ * The cards beside the game's selected-info panel (harness/layout-check.js cardPass), at text scale 1, 1.25 and 1.5. Then the fault: the
+ * card at the stylesheet's place must fail behind the family list. Runs at the end of every full run and alone with --cards-only. Returns the
+ * number of failures.
+ */
+async function runCardPass(b, base, sizes) {
+  let bad = 0;
+  const pass = (o) => evalAsync(b, `window.SkiLayout.cardPass(${JSON.stringify(Object.assign({ playerNames: [...PLAYER_NAMES] }, o))})`, 300000);
+  for (const [w, h] of sizes) {
+    await open(b, base, w, h);
+    const r = await pass({ scales: [1, 1.25, 1.5] });
+    console.log(`  side cards ${w}x${h}: ${r.cases} case(s), ${r.fails.length} failure(s)`);
+    for (const f of r.fails) console.log(`  FAIL ${f.scenario} fs ${f.fs}: ${f.what}`);
+    if (process.argv.includes("--verbose")) for (const x of r.places) console.log(`    ${x}`);
+    if (r.cases === 0) { bad++; console.log("  FAIL side cards: nothing checked"); }
+    bad += r.fails.length;
+  }
+  await open(b, base, sizes[0][0], sizes[0][1]);
+  const blind = !(await pass({ scales: [1], fault: true })).fails.some((f) => /covers the game's/.test(f.what));
+  console.log(`  side card fixture (the card at a fixed place): ${blind ? "PASSED the fault: the gate is blind" : "FAILS as it must"}`);
+  await open(b, base, sizes[0][0], sizes[0][1]);
+  return bad + (blind ? 1 : 0);
+}
+
 /** r16: the disc classes the map pass must measure at text scale 1 and 1.5 on every size (harness/layout-check.js DISC_CLASSES). */
 const DISC_CLASSES_SEEN = ["mapDiscSwatch", "mapLabelDisc", "bandShape"];
 
@@ -2058,6 +2087,11 @@ async function main() {
     }
     const fast = async (w) => { if (!process.argv.includes("--real-frames")) await w.send("Page.addScriptToEvaluateOnNewDocument", { source: FAST_FRAMES }); return w; };
     await fast(b);
+    if (process.argv.includes("--cards-only")) {
+      const bad = await runCardPass(b, base, sizes);
+      console.log(`test-hub-layout: side cards ${bad === 0 ? "PASS" : "FAIL"} (${bad} failure(s))`);
+      return bad === 0 ? 0 : 1;
+    }
     const styleFails = styleFailures();
     console.log(`test-hub-layout: stylesheet: ${NOTE_CLASSES.length} note class(es) wrap, ${Object.keys(CUT_DECIDED).length} decided ellipsis class(es), ` +
       `${styleFails.length} failure(s)`);
@@ -2158,6 +2192,7 @@ async function main() {
       console.log(`test-hub-layout: map fixtures ${bad === 0 ? "PASS" : "FAIL"} (${MAP_FIXTURES.length - bad} of ${MAP_FIXTURES.length} fail as they must)`);
       failures += bad;
     }
+    if (!filter && !process.argv.includes("--edges-only") && !process.argv.includes("--map-only")) failures += await runCardPass(b, base, sizes);
     console.log(`test-hub-layout: ${failures === 0 ? "PASS" : "FAIL"} (${failures} failure(s))`);
     return failures === 0 ? 0 : 1;
   } finally {
