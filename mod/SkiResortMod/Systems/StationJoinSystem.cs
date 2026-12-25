@@ -1,7 +1,7 @@
 // A lift station joins the end of a lift line with the tip of its stub, on level and on steep ground.
-// 1. The object tool snaps only the tip onto a line's end (SnapByTip, prefab data in memory). The inner node would put the station 3 m into it.
-// 2. Before CourseSplitSystem, the stub of the station on the object tool gets its own place back: a move copies the offset of its old join.
-//    With a loose end of its own lift type in reach, the tip gets that end by name (Join), so no height band and no search of the game counts.
+// StationSnapSystem decides where the object tool snaps the station. This system makes the join.
+// Before CourseSplitSystem, the stub of the station on the object tool gets its own place back: a move copies the offset of its old join.
+// With a loose end of its own lift type in reach, the tip gets that end by name (Join), so no height band and no search of the game counts.
 // Out of reach in height it widens the stub's band as far as StationJoinRules allows. StationJoinRestoreSystem puts the values back right
 // after CourseSplitSystem. So no save, no other net and no other tool sees the wider band.
 // Engine notes: EngineNotes/StationJoinSystem.md
@@ -37,7 +37,6 @@ namespace SkiResortMod.Systems
         private Bounds1 m_Default, m_Elevated;   // its own bands
         private Entity m_SaidEnd;            // the last line end that got a log line
         private int m_SaidAhead;             // and how far it lay ahead of the stub's tip, whole meters
-        private int m_SnapGeneration = -1;   // the prefab catalog's generation whose stations snap by the tip
         private int m_PerfSlot;              // SkiPerfMeter: this system's slot in the perf self-report (0 until its first update)
 
         /// <summary>A loose end of a lift line under a stub.</summary>
@@ -72,7 +71,6 @@ namespace SkiResortMod.Systems
             base.OnGameLoadingComplete(purpose, mode);
             Restore();
             m_SaidEnd = Entity.Null;
-            m_SnapGeneration = -1;
         }
 
         protected override void OnStopRunning()
@@ -101,12 +99,6 @@ namespace SkiResortMod.Systems
                 return;
             try
             {
-                if (m_SnapGeneration != m_PrefabCatalog.Generation)
-                {
-                    m_SnapGeneration = m_PrefabCatalog.Generation;
-                    foreach (Entity station in m_PrefabCatalog.StationPrefabSet)
-                        SnapByTip(station);
-                }
                 if (!m_CourseQuery.IsEmptyIgnoreFilter && m_ToolSystem.activeTool is ObjectToolBaseSystem)
                     Reach();
             }
@@ -132,7 +124,6 @@ namespace SkiResortMod.Systems
                     if (defs[i].m_Prefab != marker || defs[i].m_Original != Entity.Null ||
                         !m_PrefabCatalog.TryGetStation(owners[i].m_Prefab, out StationDef def) || def == null)
                         continue;
-                    SnapByTip(owners[i].m_Prefab);
                     float stationY = owners[i].m_Position.y;
                     NetCourse course = courses[i];
                     float2 axis = StationAlign.Axis(owners[i].m_Rotation);
@@ -164,27 +155,6 @@ namespace SkiResortMod.Systems
                     else
                         Widen(marker, rise, maxRise, end);
                 }
-            }
-        }
-
-        /// <summary>The object tool snaps the station by its stub's tip only. Prefab data in memory: the game works it out again when it makes the
-        /// prefab, so a saved city and a game without the mod never see it.</summary>
-        private void SnapByTip(Entity station)
-        {
-            Entity marker = m_PrefabCatalog.MarkerEntity;
-            if (!EntityManager.TryGetBuffer(station, isReadOnly: true, out DynamicBuffer<Game.Prefabs.SubNet> rows))
-                return;
-            for (int i = 0; i < rows.Length; i++)
-            {
-                Game.Prefabs.SubNet row = rows[i];
-                if (row.m_Prefab != marker)
-                    continue;
-                bool2 snaps = StationJoinRules.TipSnap(row.m_Curve.a.xz, row.m_Curve.d.xz, row.m_Snapping);
-                if (math.all(snaps == row.m_Snapping))
-                    continue;
-                row.m_Snapping = snaps;
-                rows = EntityManager.GetBuffer<Game.Prefabs.SubNet>(station);
-                rows[i] = row;
             }
         }
 

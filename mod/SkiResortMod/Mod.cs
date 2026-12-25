@@ -771,6 +771,9 @@ namespace SkiResortMod
             // the active tool (ToolSystem.cs:312-327). Its dev trigger runs at UIUpdate (every frame, paused included), queues the call for
             // its own OnUpdate and ticks the placer's follow-up line while the tool is closed.
             updateSystem.UpdateAt<StationPlaceToolSystem>(SystemUpdatePhase.ToolUpdate);
+            // Which net node a lift station on the object tool may snap to. Anchor is load-bearing: the tool starts its snap job in this
+            // update and reads the station prefab's snap flags there, for the same cursor.
+            updateSystem.UpdateBefore<StationSnapSystem, Game.Tools.ObjectToolSystem>(SystemUpdatePhase.ToolUpdate);
             updateSystem.UpdateAt<StationPlaceProbeUISystem>(SystemUpdatePhase.UIUpdate);
 
             // Resort Planner lift side: the plan sheet's owner and the lift build queue. UIUpdate is load-bearing: it runs every frame,

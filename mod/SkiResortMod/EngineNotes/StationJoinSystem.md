@@ -97,8 +97,8 @@ line's first span, with a free node past the end. The game accepted a T-bar base
 
 The snap comes from `SubNet.m_Snapping` of the station's prefab entity: one flag per end of a net row. `ObjectInitializeSystem` (:125-140) sets it for
 every free end. `ObjectToolSystem.SnapJob` (:1107-1135) reads it, and also turns the station by the row's direction. At the inner node that direction
-is wrong: the station turns away from the line. `StationJoinSystem.SnapByTip` clears the flag of the inner node on every station prefab, once per
-load and again when a station is held. `SubNet` of a prefab is not saved, and the game makes it anew at each start.
+is wrong: the station turns away from the line. `StationSnapSystem` clears the flag of the inner node on the prefab of the station on the tool.
+`SubNet` of a prefab is not saved, and the game makes it anew at each start.
 
 The snapped station now stands 3 m farther from the line than with the inner node. On a slope of 43 % its height differs by 1.3 m from before.
 
@@ -111,6 +111,23 @@ The end must stay the stub node nearest to the tip's own place, because `LiftLin
 The line's end itself does not move, so the reach counts from there and not from the last move. The game's own join reaches farther: up to 8 m
 past the tip, or more for the tram. Such a move must stay refused, because the stub would run through the lot. So `StationMoveNodeSystem` keeps
 the owner only within the same reach.
+
+## Only a loose end snaps
+
+`SnapJob` takes every net node in a box of 16 m each way around the tip (`NetIterator` :566-715). It asks only for a shared layer. A new
+station near a line could snap to a tower inside the line. It could also snap to an end that has its station, or to a power line. A move was worse. The tool leaves out
+the nodes of the station that moves, so the next tower of its own line was the nearest one. Seen in game: a T-bar top moved by 1 m stood 12 m down
+the line. Its tip was on the first tower.
+
+`StationSnapSystem` runs before `ObjectToolSystem` in ToolUpdate. It scores the nodes as the tool does, with the same cursor hit, the same turn and
+`ToolUtils.CalculateSnapPriority`. The tip's flag stays on only when the winner is a loose end of the station's lift type, or when there is no
+node. Otherwise the flag goes off, and the station stands at the cursor.
+
+- The nodes of the moved station count here, although the tool leaves them out. So near its own line end the station moves freely, and the join by
+  name takes the end within its reach. It can still snap to the loose end of another line when that one is nearer.
+- The turn comes from the tool's last control point (`GetControlPoints`). `SnapJob` writes the snapped turn back to the tool (:1361-1366).
+- The flag has the right value in the same frame. The tool snaps again only when the cursor moves, so a late value would stay on the screen.
+- The station placer (`StationPlaceToolSystem`) has no snap job.
 
 Old stations that joined by the inner node keep their join. A move puts their stub right.
 

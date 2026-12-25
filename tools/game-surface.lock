@@ -1077,6 +1077,7 @@ anchor StationJoinRestoreSystem after Game.Tools.CourseSplitSystem PostTool
 anchor StationJoinSystem before Game.Tools.CourseSplitSystem PostTool
 anchor StationLvMarkerSystem before Game.Rendering.OverlayRenderSystem Rendering
 anchor StationMoveNodeSystem after Game.Tools.FindOwnersSystem2 Modification2B
+anchor StationSnapSystem before Game.Tools.ObjectToolSystem ToolUpdate
 anchor TowerLeanSystem after Game.Objects.AlignSystem Modification4
 anchor TrailClearSystem before Game.Serialization.ClearSystem Deserialize
 anchor TrailConvertOverlaySystem before Game.Rendering.OverlayRenderSystem Rendering

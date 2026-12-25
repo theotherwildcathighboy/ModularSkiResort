@@ -159,7 +159,7 @@ Notes...
 - A new cat track shows the game's own snow until its first grooming.
 - A lift station can now be placed at the end of a lift line on steep ground. Before, the game said "Overlapping items".
 - A lift station that snaps to the end of a lift line on gentle ground is no longer refused with "Invalid shape".
-- A lift station now always snaps to a lift line with its line side right at the line's end.
+- A lift station now snaps only to a free end of a lift line of its own type, with its line side right at the end. It no longer snaps to a tower inside a line.
 - A lift station with its line can be moved up to 3 m along the line again without "Overlapping items".
 - A station placed at the end of a lift line no longer removes the line's nearest tower.
 - "Lift line needed" no longer stays over a finished lift whose line was drawn before its station.

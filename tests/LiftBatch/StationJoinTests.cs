@@ -266,10 +266,9 @@ namespace LiftBatch
             foreach ((float z, bool want) in new[] { (1567.24f, true), (1570.24f, true), (1570.7f, true), (1571.5f, false), (1564f, true), (1563f, false) })
                 Check(StationJoinRules.Reaches(new float2(0f, z + 8f), new float2(0f, 1f), at1575) == want, W, "station at z " + F(z));
             // The stub's prefab row runs from the inner node to the tip. The other way around the start may snap.
-            bool2 both = new bool2(true, true);
-            Check(math.all(StationJoinRules.TipSnap(new float2(0f, -5f), new float2(0f, -8f), both) == new bool2(false, true)), W, "snap: the row's end is the tip");
-            Check(math.all(StationJoinRules.TipSnap(new float2(4f, -12f), new float2(4f, -9f), both) == new bool2(true, false)), W, "snap: the row's start is the tip");
-            Check(!math.any(StationJoinRules.TipSnap(new float2(0f, -5f), new float2(0f, -8f), new bool2(true, false))), W, "snap: a snap the game left out stays out");
+            Check(math.all(StationJoinRules.TipSnap(new float2(0f, -5f), new float2(0f, -8f), true) == new bool2(false, true)), W, "snap: the row's end is the tip");
+            Check(math.all(StationJoinRules.TipSnap(new float2(4f, -12f), new float2(4f, -9f), true) == new bool2(true, false)), W, "snap: the row's start is the tip");
+            Check(!math.any(StationJoinRules.TipSnap(new float2(0f, -5f), new float2(0f, -8f), false)), W, "snap: a node snaps while the tip must not");
         }
 
         /// <summary>Every combination: only the old stub of a station that joins the same end again gets the prefab, and only an end without an

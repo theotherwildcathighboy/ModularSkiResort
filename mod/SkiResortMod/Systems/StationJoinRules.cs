@@ -84,11 +84,12 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>Which end of the stub's prefab row (start, end) the object tool may snap: the tip only, the end further to the line side (local
-        /// -z). A snap of the inner node puts the station 3 m into the line and turns it away from the line.</summary>
-        public static bool2 TipSnap(float2 start, float2 end, bool2 snaps)
+        /// -z), and none when <paramref name="tipSnaps"/> is false. A snap of the inner node puts the station 3 m into the line and turns it away
+        /// from the line.</summary>
+        public static bool2 TipSnap(float2 start, float2 end, bool tipSnaps)
         {
             bool tipIsEnd = TipIsEnd(new float2(0f, -1f), start, end);
-            return snaps & new bool2(!tipIsEnd, tipIsEnd);
+            return tipSnaps & new bool2(!tipIsEnd, tipIsEnd);
         }
 
         /// <summary>The game's own join with the line's end ON the stub's tip takes the stub's inner node as well (CourseSplitSystem CheckNodeGeometry
