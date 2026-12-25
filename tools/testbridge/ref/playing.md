@@ -69,6 +69,8 @@ school, sleep, shop for the household, leisure, go home.
   - In a test: one more attraction in a city that is already at 100 brings no more tourists, it only changes where they go.
 - **Where they stay:** a free hotel room beats every attraction (-5,000 against +5,000 cost), more free rooms are better, the price counts up to
   500 (`CitizenPathfindSetup.cs:65-95`). Without a hotel they leave after 19:12, without money for it after 16:48 (`TouristLeaveSystem.cs:62-69`).
+- **When a hotel company closes,** its guests keep the dead company as their hotel and never look for a new one (`HouseholdBehaviorSystem.cs:519`
+  excludes tourists). In the big test city that was 413 of 480 parties. Check `m_Hotel` against the living `LodgingProvider`s before you judge tourists.
 - **Which attraction:** each gets a bonus of 100 x attractiveness x a random number from 0 to 1 against the path cost
   (`CitizenPathfindSetup.cs:912`). So a strong one wins often, never always, and distance counts through the path cost.
 
