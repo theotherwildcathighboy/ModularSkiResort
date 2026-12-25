@@ -1,11 +1,11 @@
-// The T-bar's pure rules (TBarRules.cs). Where-tags `tbar/...`, TB-1 to TB-33. Pinned:
-// - The pose: the crossbar 0.80 m over the riders' feet on every even grade, the feet on the snow, the rope point in the hanger's clamp,
-//   the riders upright on their seats (TB-1 to TB-4).
+// The T-bar's pure rules (TBarRules.cs). Where-tags `tbar/...`, TB-1 to TB-37. Pinned:
+// - The pose: the crossbar 0.80 m over the feet, the feet on the snow, the rope point in the clamp, the riders upright (TB-1 to TB-4).
 // - The eases: no jump, ready before the board window, at rest before the top wheel; the unload window at game speed 8 (TB-5 to TB-9).
 // - The band, the station rope and the towers per grade (TB-10 to TB-13). The refusals: both sides, the order, the keys (TB-14 to TB-16).
 // - Whole lines on even and wavy slopes keep the feet on the snow under a sagging rope (TB-17), a row of empty bars (TB-18).
 // - The lift tool's plan holds the reach on every grade, over a bump and on deep snow (TB-19 to TB-21), and names what it refuses (TB-22).
-// - Bends, spans, the kept line, level stations, refusal counts, the bars per line (TB-25 to TB-31). The mover's pose on a loop (TB-32), the track (TB-33).
+// - Bends, spans, the kept line, level stations, refusal counts, the bars per line (TB-25 to TB-31). The mover's pose on a loop (TB-32), the track (TB-33),
+//   stations in any order (TB-34), the placement of a base (TB-35), a station that is being moved (TB-36, TB-37).
 
 using System;
 using System.Collections.Generic;
@@ -59,6 +59,8 @@ namespace LiftBatch
             Tb33Track();
             Tb34BuildOrders();
             Tb35BasePlacement();
+            Tb36MovedFromALine();
+            Tb37MovedOffItsPad();
         }
 
         private static bool Check(bool cond, string where, string msg) => s_Check(cond, "tbar/" + where, msg);
@@ -886,6 +888,118 @@ namespace LiftBatch
                 if (i % 5 == 0 || i > 15 && i < 25)
                     Report.Add($"base on {i} %: {line}, may be placed {fits}");
             }
+        }
+
+        /// <summary>A station that is being moved touches the end of the line it leaves, at any distance. Only an end under its stub is a
+        /// join, so only then does the ground go unjudged.</summary>
+        private static void Tb36MovedFromALine()
+        {
+            StationDef bas = SkiCatalog.StationOf(SkiCatalog.LiftById("tbar").Index, StationRole.Base);
+            foreach (float yaw in new[] { 0f, 37f, 200f })
+            {
+                quaternion r = quaternion.RotateY(math.radians(yaw));
+                float3 at = new float3(120f, 0f, -80f);
+                float2 tip = StationAlign.StubTip(at, r, bas.StubTipLocalZ, bas.StubTipLocalX).xz, inner = StationAlign.StubInner(at, r, bas.StubTipLocalZ, bas.StubTipLocalX).xz;
+                bool Joins(params float2[] ends) => StationAlign.JoinsEnd(tip, inner, new List<float2>(ends));
+                foreach (float away in new[] { 1.5f, 8f, 50f, 400f })
+                    Check(!Joins(tip + away * Dir(yaw + 90f)), "TB-36", $"yaw {yaw:F0}: an end {F(away)} m away counts as joined");
+                Check(!Joins(), "TB-36", "no end at all counts as joined");
+                Check(Joins(tip) && Joins(inner) && Joins(tip + 0.9f * Dir(yaw + 90f)), "TB-36", $"yaw {yaw:F0}: an end under the stub does not count");
+                Check(Joins(tip + 50f * Dir(yaw), inner), "TB-36", $"yaw {yaw:F0}: the end it leaves hides the end it joins");
+            }
+        }
+
+        private static float2 Dir(float deg) => new float2(math.sin(math.radians(deg)), math.cos(math.radians(deg)));
+
+        /// <summary>A station that is being moved is measured on the hill without its old pad: the height of the new place and the verdict on a
+        /// base are those of the bare hill, wherever the old pad lies, also after many moves.</summary>
+        private static void Tb37MovedOffItsPad()
+        {
+            StationDef top = SkiCatalog.StationOf(SkiCatalog.LiftById("tbar").Index, StationRole.Top), bas = SkiCatalog.StationOf(top.LiftTypeIndex, StationRole.Base);
+            quaternion ident = quaternion.identity;
+            // the terrain with the pad of a station at z = stood (its axis along z), level to the line side's edge, soft on the other side
+            Func<float, float> Drawn(Func<float, float> hill, StationDef def, float stood, float plane) => Cells(z =>
+            {
+                float l = z - stood, raw = hill(z);
+                if (l < -16f || l > 16f)
+                    return raw;
+                float blend = def == top && l < 0f ? 0f : math.saturate((math.abs(l) - 8f) / 8f), y = math.lerp(plane, raw, blend);
+                return def == top ? y : math.min(raw, y);
+            });
+            float Height(Func<float, float> terrain, float at) => StationAlign.LevelPlane(top, new float3(0f, 0f, at), ident, p => terrain(p.z));
+            float Moved(Func<float, float> terrain, float stood, float at) => StationAlign.LevelPlane(top, new float3(0f, 0f, at), ident,
+                p => StationAlign.BareGround(top, new float3(0f, 0f, stood), ident, p, q => terrain(q.z)));
+
+            // the top station, up and down an even hill
+            float worst = 0f, worstOld = 0f;
+            for (int g = 5; g <= 30; g += 5)
+            {
+                Func<float, float> hill = z => 100f + g * 0.01f * z;
+                Func<float, float> terrain = Drawn(hill, top, 0f, Height(hill, 0f));
+                for (float d = -44f; d <= 44f; d += 2f)
+                {
+                    float want = Height(hill, d);
+                    worst = math.max(worst, math.abs(Moved(terrain, 0f, d) - want));
+                    worstOld = math.max(worstOld, math.abs(Height(terrain, d) - want));
+                }
+            }
+            Check(worst < 0.02f, "TB-37", $"a moved top station stands {F(worst)} m off the bare hill's height");
+            Check(worstOld > 1f, "TB-37", $"the old pad does not show in the terrain of this test: {F(worstOld)} m");
+            Report.Add($"a moved top station: {F(worst)} m off, on its old pad {F(worstOld)} m off");
+
+            // moves uphill, also over a sharp crest onto level ground. The line cuts the crest off, so a station near it stands lower, by 2.1 m
+            // at most. Past the crest nothing of that is left.
+            foreach (float crest in new[] { 1000f, 40f })
+            {
+                Func<float, float> hill = z => 100f + 0.2f * math.min(z, crest);
+                float at = 0f, y = Height(hill, 0f), off = 0f, last = 0f;
+                for (int i = 0; i < 16; i++)
+                {
+                    Func<float, float> terrain = Drawn(hill, top, at, y);
+                    y = Moved(terrain, at, at + 6f);
+                    at += 6f;
+                    last = y - Height(hill, at);
+                    Check(last < 0.02f, "TB-37", $"16 moves of 6 m, crest at {F(crest)}, at {F(at)}: {F(last)} m over the bare hill's height");
+                    off = math.max(off, -last);
+                }
+                Check(off < (crest > 200f ? 0.02f : 2.1f) && math.abs(last) < 0.02f, "TB-37", $"16 moves of 6 m, crest at {F(crest)}: up to {F(off)} m too low, {F(last)} m at the end");
+                Report.Add($"16 moves of 6 m, crest at {F(crest)}: up to {F(off)} m too low, {F(last)} m at the end");
+            }
+
+            // a bottom station: the height at its front and the verdict are those of the bare hill. Its front is downhill, its line goes up
+            int wrongOld = 0;
+            for (int g = 5; g <= 40; g += 5)
+                foreach (float d in new[] { -30f, -12f, -6f, 6f, 12f, 20f, 30f })
+                {
+                    // station-local z runs downhill, d meters uphill
+                    Func<float, float> hill = z => 100f - g * 0.01f * z;
+                    Func<float, float> terrain = Drawn(hill, bas, 0f, hill(8f));
+                    float Bare(float z) => StationAlign.BareGround(bas, float3.zero, ident, new float3(0f, 0f, z), q => terrain(q.z));
+                    float y = Bare(8f - d);
+                    Check(math.abs(y - hill(8f - d)) < 0.02f, "TB-37", $"{g} %, base moved {F(d)} m: its front reads {F(y)}, the bare hill {F(hill(8f - d))}");
+                    bool want = LiftLineInput.TBarBaseFits(bas, hill(8f - d), (z, x) => hill(z - d)), got = LiftLineInput.TBarBaseFits(bas, y, (z, x) => Bare(z - d));
+                    Check(got == want, "TB-37", $"{g} %, base moved {F(d)} m: may stand {got}, on the bare hill {want}");
+                    if (LiftLineInput.TBarBaseFits(bas, terrain(8f - d), (z, x) => terrain(z - d)) != want)
+                        wrongOld++;
+                }
+            Check(wrongOld > 0, "TB-37", "the old pad changes no verdict in this test");
+            Report.Add($"a moved bottom station: {wrongOld} of 56 verdicts are wrong on the old pad");
+
+            // turned, on a slope across the axis: no seam
+            quaternion turned = quaternion.RotateY(math.radians(33f));
+            float3 old = new float3(40f, 90f, -25f);
+            float Tilted(float3 p) => 100f + 0.17f * p.x - 0.08f * p.z;
+            for (float x = -30f; x <= 30f; x += 5f)
+                for (float z = -30f; z <= 30f; z += 5f)
+                {
+                    float3 p = old + new float3(x, 0f, z), l = math.mul(math.conjugate(turned), new float3(x, 0f, z));
+                    float got = StationAlign.BareGround(top, old, turned, p, q =>
+                    {
+                        float3 k = math.mul(math.conjugate(turned), new float3(q.x - old.x, 0f, q.z - old.z));
+                        return math.abs(k.x) <= 19.5f && math.abs(k.z) <= 19.5f ? 0f : Tilted(q);
+                    });
+                    Check(math.abs(got - Tilted(p)) < 0.01f, "TB-37", $"turned pad, {F(l.x)} across and {F(l.z)} along: {F(got)}, expected {F(Tilted(p))}");
+                }
         }
 
         private static void Tb29Counted()

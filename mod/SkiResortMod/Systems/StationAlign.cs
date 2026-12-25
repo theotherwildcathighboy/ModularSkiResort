@@ -245,6 +245,16 @@ namespace SkiResortMod.Systems
             return inner ? StubNode.Inner : StubNode.None;
         }
 
+        /// <summary>One of the station's stub nodes sits on one of these line ends (xz). A preview can touch an end without joining it:
+        /// a station that is being moved touches the end it leaves behind, at any distance.</summary>
+        internal static bool JoinsEnd(float2 stubTipXz, float2 stubInnerXz, List<float2> endsXz)
+        {
+            foreach (float2 end in endsXz)
+                if (StubNodeOn(stubTipXz, stubInnerXz, end) != StubNode.None)
+                    return true;
+            return false;
+        }
+
         /// <summary>A station preview snapped onto the END node of a built lift line (<paramref name="endXz"/>, under
         /// either of its stub nodes) while the line's next node (<paramref name="nextXz"/>) lies behind the stub, measured from the end
         /// node (LineLeavesBackward). The line would run back through the building.
@@ -467,6 +477,22 @@ namespace SkiResortMod.Systems
             float3 o = new float3(origin.x, 0f, origin.z);
             return LevelPlane(station, (z, x) => ground(o + math.mul(rotation, new float3(x, 0f, z))));
         }
+
+        /// <summary>The hill at <paramref name="p"/> without the drawn pad of a T-bar station that stands at <paramref name="stood"/>: the
+        /// terrain keeps that pad while the station is being moved. Over the pad and its edge (PadRimM) the hill runs straight between the
+        /// ground just outside the two ends of the pad, along the station's axis. Elsewhere it is <paramref name="ground"/>.</summary>
+        internal static float BareGround(StationDef station, float3 stood, quaternion stoodRotation, float3 p, Func<float3, float> ground)
+        {
+            float half = station.FrontLocalZ + TBarRules.PadApronM + PadRimM;   // the lot is square
+            float3 l = math.mul(math.conjugate(stoodRotation), new float3(p.x - stood.x, 0f, p.z - stood.z));
+            if (!(math.abs(l.x) < half && math.abs(l.z) < half))
+                return ground(p);
+            float3 End(float z) => new float3(stood.x, 0f, stood.z) + math.mul(stoodRotation, new float3(l.x, 0f, z));
+            return math.lerp(ground(End(-half)), ground(End(half)), (l.z + half) / (2f * half));
+        }
+
+        /// <summary>The edge of a drawn pad, m: one terrain cell of 3.5 m, across its corners.</summary>
+        private const float PadRimM = 5f;
 
         /// <summary>THE station height rule of the build queue, one pure function for the placer in game (StationPlaceToolSystem.ResolveY)
         /// and for the planner's and the realizer's tower checks (LiftLineInput.PlanQueueLine). The station stands at

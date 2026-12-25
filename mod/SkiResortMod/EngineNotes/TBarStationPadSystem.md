@@ -21,7 +21,8 @@ station fit it within 0.1 m (LiftBatch TB-34).
 A base on too steep ground leaves a bank that no T-bar line can cross (`TBAR_BASE`). `StationFacingRefusalSystem` refuses such a
 station while the player holds it, with the same sentence. It asks `LiftLineInput.TBarBaseFits`, which plans a test line of 120 m over the
 ground there and reads the answer of `TBarLine`. So a base that may stand never gets this refusal from its line. The limit is about 21 % on
-an even slope. A base that joins the end of a built line is not judged.
+an even slope. A base that joins the end of a built line is not judged. An end counts only when it lies under one of the station's stub
+nodes (`StationAlign.JoinsEnd`). A move also gives the end that the station leaves a preview copy, at any distance.
 
 ## The height in the object tool
 
@@ -43,6 +44,18 @@ The first tower stands 12 m from the station or farther. The highest tower holds
 
 `StationPlaceToolSystem.ResolveY` and `LiftLineToolSystem.EndRope` use the same plane, so a queued station and an open line end agree
 with a station placed by hand.
+
+## A station that is being moved
+
+The terrain keeps the station's old pad until the move is done. The terrain's building query excludes `Temp` and `Deleted`
+(`TerrainSystem.cs:2895`), and the tool calls `OnBuildingMoved` only after the apply (`ObjectToolSystem.cs:3671`). So a new place that
+overlaps the old one reads the old cut.
+
+`StationAlign.BareGround` gives the hill without that pad: a straight line along the old axis, between the ground just outside both ends of
+the old pad. The pad system uses it for the height of both stations, the refusal uses it for the bank. A sharp crest under the old pad
+is cut off, so a station near it can stand up to 2 m lower. The next move does not add to it.
+
+The offset is the difference between this height and the drawn terrain at the lot front, because the tool itself reads the drawn terrain.
 
 ## The redraw
 
