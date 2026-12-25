@@ -64,11 +64,13 @@ namespace SkiResortMod.Systems
 
         private AvalancheZone[] m_Asked;        // the question; null: none
         private float3[] m_AskedPoints;
+        private SlideRow[] m_AskedRows;
         private bool m_ReachRuns, m_ReachThere;
         private JobHandle m_ReachJob;
         private OwnLists m_ReachOwn;
         private NativeArray<AvalancheZone> m_ReachZones;
         private NativeArray<float3> m_ReachPoints;
+        private NativeArray<SlideRow> m_ReachRows, m_NoRows;   // the asked slides' snow; none (a job needs an array)
         private NativeArray<int> m_ReachExposed;
         private NativeHashSet<Entity> m_Inside;
 
@@ -76,6 +78,7 @@ namespace SkiResortMod.Systems
         {
             m_InsideQuery = GetEntityQuery(ComponentType.ReadOnly<Citizen>(), ComponentType.ReadOnly<CurrentBuilding>(), ComponentType.Exclude<Deleted>(), ComponentType.Exclude<Temp>());
             m_InsideType = GetComponentTypeHandle<CurrentBuilding>(true);
+            m_NoRows = new NativeArray<SlideRow>(0, Allocator.Persistent);
         }
 
         /// <summary>There are paths (after the first scan of a load, about a second with the option on).</summary>
@@ -119,14 +122,15 @@ namespace SkiResortMod.Systems
         /// <summary>A question waits for its answer, or the answer for its reader.</summary>
         internal bool Asked => m_Asked != null;
 
-        /// <summary>Asks what stands in the paths of <paramref name="slides"/> (MapSlideRules.Lay put their points into
-        /// <paramref name="points"/>). False while another question runs.</summary>
-        internal bool AskReach(List<AvalancheZone> slides, List<float3> points)
+        /// <summary>Asks what stands in the snow of <paramref name="slides"/> (MapSlideRules.Lay put their points into
+        /// <paramref name="points"/>, Cover their snow into <paramref name="rows"/>). False while another question runs.</summary>
+        internal bool AskReach(List<AvalancheZone> slides, List<float3> points, List<SlideRow> rows)
         {
             if (!Ready || m_Asked != null || slides.Count == 0)
                 return false;
             m_Asked = slides.ToArray();
             m_AskedPoints = points.ToArray();
+            m_AskedRows = rows.ToArray();
             return true;
         }
 
@@ -145,6 +149,7 @@ namespace SkiResortMod.Systems
             m_ReachOwn = OwnLists.Take(MapSlideHost.Current);
             m_ReachZones = new NativeArray<AvalancheZone>(m_Asked, Allocator.Persistent);
             m_ReachPoints = new NativeArray<float3>(m_AskedPoints, Allocator.Persistent);
+            m_ReachRows = new NativeArray<SlideRow>(m_AskedRows, Allocator.Persistent);
             m_ReachExposed = new NativeArray<int>(6, Allocator.Persistent);
             m_Inside = new NativeHashSet<Entity>(16, Allocator.Persistent);
             m_ReachRuns = true;
@@ -153,6 +158,7 @@ namespace SkiResortMod.Systems
             job.From = 0;
             job.To = m_ReachZones.Length;
             job.Points = m_ReachPoints;
+            job.Rows = m_ReachRows;
             job.Heights = m_Ground;
             job.Exposed = m_ReachExposed;
             job.List = true;
@@ -192,6 +198,7 @@ namespace SkiResortMod.Systems
                 m_ReachOwn.Dispose();
                 m_ReachZones.Dispose();
                 m_ReachPoints.Dispose();
+                m_ReachRows.Dispose();
                 m_ReachExposed.Dispose();
                 m_Inside.Dispose();
                 m_ReachOwn = null;
@@ -201,6 +208,7 @@ namespace SkiResortMod.Systems
             {
                 m_Asked = null;
                 m_AskedPoints = null;
+                m_AskedRows = null;
             }
         }
     }

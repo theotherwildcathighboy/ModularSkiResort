@@ -111,6 +111,101 @@ namespace SkiResortMod.Systems
             return AvalancheSizeRules.Harms(size) ? size : (byte)0;
         }
 
+        /// <summary>The same for one slide, by the rows of its own snow (SlideWidthRules.Rows): nothing beside the drawn snow or in a notch of its
+        /// end is hit, and the force is 0 at the snow's edge.</summary>
+        public static byte Arrives<R>(ref R rows, in AvalancheZone z, in SlideToe toe, float2 c0, float2 c1, float2 c2, float2 c3, out float force, out float alongM) where R : struct, ISlideRows
+        {
+            float2 mid = 0.25f * (c0 + c1 + c2 + c3);
+            float far = z.HalfM + math.sqrt(math.max(math.max(math.distancesq(mid, c0), math.distancesq(mid, c1)), math.max(math.distancesq(mid, c2), math.distancesq(mid, c3)))), near = float.PositiveInfinity;
+            force = alongM = 0f;
+            byte size = 0;
+            for (int i = z.RowFrom; i < z.RowFrom + z.RowCount; i++)
+            {
+                SlideRow r = rows[i];
+                if (math.distancesq(r.Mid.xz, mid) > far * far || !Crosses(r.Left, r.Right, mid, c0, c1, c2, c3, out float2 on))
+                    continue;
+                float left = math.distance(r.Mid.xz, r.Left), right = math.distance(r.Mid.xz, r.Right);
+                float2 span = on * (left + right) - left;   // the building's stretch of this row, m beside the path
+                if (!InSnow(toe, z.LengthM - r.AtM, span, out float off))
+                    continue;
+                float side = off / math.max(1e-3f, off < 0f ? left : right), side2 = side * side, f = MapSlideRules.Force(r.AtM, z.LengthM, side2);
+                if (f > force)
+                {
+                    force = f;
+                    alongM = r.AtM;
+                }
+                if (side2 > near)
+                    continue;
+                byte s = SizeAt(z, r.AtM, r.Mid.y);
+                size = side2 < near ? s : (byte)math.max((int)size, s);
+                near = side2;
+            }
+            return AvalancheSizeRules.Harms(size) ? size : (byte)0;
+        }
+
+        /// <summary>The same for a point of a road or a track.</summary>
+        public static byte Arrives<R>(ref R rows, in AvalancheZone z, in SlideToe toe, float2 p) where R : struct, ISlideRows
+        {
+            float far = z.HalfM + SlideWidthRules.StepM, near = float.PositiveInfinity;
+            byte size = 0;
+            for (int i = z.RowFrom; i + 1 < z.RowFrom + z.RowCount; i++)
+            {
+                SlideRow a = rows[i], b = rows[i + 1];
+                if (math.distancesq(a.Mid.xz, p) > far * far || !HazardSlideRules.InQuad(p, a.Left, a.Right, b.Right, b.Left))
+                    continue;
+                float2 way = b.Mid.xz - a.Mid.xz;
+                float t = math.saturate(math.dot(p - a.Mid.xz, way) / math.max(1e-3f, math.lengthsq(way))), m = math.lerp(a.AtM, b.AtM, t);
+                float off = math.dot(p - math.lerp(a.Mid.xz, b.Mid.xz, t), math.normalizesafe(a.Right - a.Left));
+                if (toe.BackM(off) > z.LengthM - m || math.abs(off) > near)
+                    continue;
+                near = math.abs(off);
+                size = SizeAt(z, m, math.lerp(a.Mid.y, b.Mid.y, t));
+            }
+            return AvalancheSizeRules.Harms(size) ? size : (byte)0;
+        }
+
+        /// <summary>The place on a row nearest to the path, within <paramref name="span"/> (m beside it), where the snow comes this far down.</summary>
+        private static bool InSnow(in SlideToe toe, float leftM, float2 span, out float off)
+        {
+            off = math.clamp(0f, span.x, span.y);
+            if (leftM >= toe.DeepestM || toe.BackM(off) <= leftM)
+                return true;
+            bool any = false;
+            float best = float.PositiveInfinity;
+            int n = math.max(1, (int)math.ceil(span.y - span.x));
+            for (int i = 0; i <= n; i++)
+            {
+                float o = math.lerp(span.x, span.y, i / (float)n);
+                if (math.abs(o) >= best || toe.BackM(o) > leftM)
+                    continue;
+                best = math.abs(o);
+                off = o;
+                any = true;
+            }
+            return any;
+        }
+
+        /// <summary>The part of the line from <paramref name="a"/> to <paramref name="b"/> (0 to 1) inside a convex footprint.</summary>
+        private static bool Crosses(float2 a, float2 b, float2 mid, float2 c0, float2 c1, float2 c2, float2 c3, out float2 part)
+        {
+            part = new float2(0f, 1f);
+            return Clip(a, b, mid, c0, c1, ref part) && Clip(a, b, mid, c1, c2, ref part) && Clip(a, b, mid, c2, c3, ref part) && Clip(a, b, mid, c3, c0, ref part);
+        }
+
+        private static bool Clip(float2 a, float2 b, float2 mid, float2 p, float2 q, ref float2 part)
+        {
+            float2 n = new float2(p.y - q.y, q.x - p.x);
+            n *= math.dot(mid - p, n) < 0f ? -1f : 1f;   // inward, for either order of the corners
+            float at = math.dot(a - p, n), to = math.dot(b - p, n);
+            if (at < 0f && to < 0f)
+                return false;
+            if (at < 0f)
+                part.x = math.max(part.x, at / (at - to));
+            else if (to < 0f)
+                part.y = math.min(part.y, at / (at - to));
+            return part.x <= part.y;
+        }
+
         /// <summary>Puts an exposed path into the raster: each cell of its corridor gets the class the slide has there, the highest one wins.</summary>
         public static void Paint<T, P>(ref T g, ref P pts, in AvalancheZone z) where T : struct, IAreaGrid where P : struct, IZonePoints
         {

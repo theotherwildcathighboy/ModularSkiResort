@@ -198,7 +198,7 @@ namespace SkiResortMod.Systems
             if (path == null)
                 return false;
             float len = SlidePathRules.Length(path);
-            look = LookOf(path, s, kind);
+            look = LookOf(path, s, kind, SlideWidthRules.Sides(h, path, s.HalfWidthM, SlideWidthRules.SeedOf(s.Release)));
             var over = new List<TrailShape>();
             foreach (TrailSystem.Entry e in m_Trails.Trails())
             {
@@ -226,14 +226,16 @@ namespace SkiResortMod.Systems
             return true;
         }
 
-        /// <summary>The look of a slide on its path, without the trails it crosses.</summary>
-        private static SlideLook LookOf(float2[] path, in SkiTrailSlide s, byte kind)
+        /// <summary>The look of a slide on its path with its snow's sides (SlideWidthRules.Sides), without the trails it crosses.</summary>
+        private static SlideLook LookOf(float2[] path, in SkiTrailSlide s, byte kind, float2[] sides)
         {
             float len = SlidePathRules.Length(path);
             SlideLook look = SlideLook.Of(SlidePathRules.AboveM + SlidePathRules.ZoneOf(len), SlidePathRules.AboveM + len, kind);
             look.Shape = SlidePathRules.Frame(path, s.HalfWidthM);
             look.HalfCapM = s.HalfWidthM / AvalancheSlabRules.DepositFan;
-            look.Seed = HazardSlideRules.Fmix32(math.hash(new int2(s.m_ReleaseXCm, s.m_ReleaseZCm)));
+            look.Seed = SlideWidthRules.SeedOf(s.Release);
+            look.Sides = sides;
+            look.Toe = SlideWidthRules.Toe(sides, len, look.Seed);
             look.Crossed = s.Crossed;
             look.SizeClass = kind == AvalancheLookRules.SlideNatural ? s.m_Size : (byte)0;
             return look;

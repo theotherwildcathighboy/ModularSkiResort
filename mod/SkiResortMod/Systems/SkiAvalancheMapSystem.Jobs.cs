@@ -148,6 +148,12 @@ namespace SkiResortMod.Systems
             public float3 this[int i] => A[i];
         }
 
+        private struct SnowRows : ISlideRows
+        {
+            [ReadOnly] public NativeArray<SlideRow> A;
+            public SlideRow this[int i] => A[i];
+        }
+
         /// <summary>Marks the paths From..To with a building's footprint, a road or a rail line in the corridor, and the size that arrives there. A tunnel does not
         /// count, and a bridge only when the slide reaches its deck (HazardWorldRules.ClearanceM, as for a trail's slide).</summary>
         [BurstCompile]
@@ -156,6 +162,7 @@ namespace SkiResortMod.Systems
             public NativeArray<AvalancheZone> Zones;
             public int From, To;
             [ReadOnly] public NativeArray<float3> Points;
+            [ReadOnly] public NativeArray<SlideRow> Rows;             // the snow of asked slides; the map's own paths have none
             [ReadOnly] public NativeArray<float> Heights;
             public NativeArray<int> Exposed;
             [ReadOnly] public NativeList<OwnStretch> OwnGround;       // the ski areas
@@ -218,7 +225,7 @@ namespace SkiResortMod.Systems
                     }
                     var search = new BoxSearch { Box = new Bounds2(lo - z.ReachM, hi + z.ReachM), Only = BoundsMask.HasLot, Found = found };
                     byte bits = 0, size = 0;
-                    z.Own = OnOwnGround(z, lo - z.ReachM, hi + z.ReachM) ? (byte)1 : (byte)0;
+                    z.Own = OnOwnGround(z, lo - z.ApartM, hi + z.ApartM) ? (byte)1 : (byte)0;
                     found.Clear();
                     Objects.Iterate(ref search);
                     for (int i = 0; i < found.Length; i++)
@@ -278,7 +285,7 @@ namespace SkiResortMod.Systems
                     if (math.any(math.max(own.A, own.B) + own.HalfM < lo) || math.any(math.min(own.A, own.B) - own.HalfM > hi))
                         continue;
                     for (int i = z.From; i + 1 < z.From + z.Count; i++)
-                        if (MapSlideRules.OnStretch(Points[i].xz, Points[i + 1].xz, z.ReachM, own))
+                        if (MapSlideRules.OnStretch(Points[i].xz, Points[i + 1].xz, z.ApartM, own))
                             return true;
                 }
                 return false;
@@ -293,7 +300,10 @@ namespace SkiResortMod.Systems
                     return 0;
                 prefab = p.m_Prefab;
                 HazardSlideRules.Footprint(t.m_Position, t.m_Rotation, g.m_Bounds.min.xz, g.m_Bounds.max.xz, out float2 c0, out float2 c1, out float2 c2, out float2 c3);
-                return AvalancheAreaRules.Arrives(ref pts, z, c0, c1, c2, c3, out force, out along);
+                if (z.RowCount == 0)
+                    return AvalancheAreaRules.Arrives(ref pts, z, c0, c1, c2, c3, out force, out along);
+                var rows = new SnowRows { A = Rows };
+                return AvalancheAreaRules.Arrives(ref rows, z, SlideWidthRules.Toe(ref rows, z), c0, c1, c2, c3, out force, out along);
             }
 
             private byte AtNet(ref PathPoints pts, in AvalancheZone z, Entity e)
@@ -308,11 +318,13 @@ namespace SkiResortMod.Systems
                     raised = (data.m_Flags.m_General & CompositionFlags.General.Elevated) != 0 || ((data.m_Flags.m_Left | data.m_Flags.m_Right) & CompositionFlags.Side.Raised) != 0;
                 }
                 const int last = HazardWorldRules.EdgeSamples - 1;
+                var rows = new SnowRows { A = Rows };
+                SlideToe toe = SlideWidthRules.Toe(ref rows, z);
                 var tally = new HazardWorldRules.DeckTally();
                 for (int i = 0; i <= last; i++)
                 {
                     float3 p = MathUtils.Position(c.m_Bezier, i / (float)last);
-                    byte arrives = AvalancheAreaRules.Arrives(ref pts, z, p.xz);
+                    byte arrives = z.RowCount == 0 ? AvalancheAreaRules.Arrives(ref pts, z, p.xz) : AvalancheAreaRules.Arrives(ref rows, z, toe, p.xz);
                     // the height only of a road on pillars or walls: the grid is too coarse for a road cut into a slope
                     tally.Add(i == 0 || i == last, z.Size, arrives, raised && arrives != 0 ? p.y - GroundAt(p.xz) : 0f);
                 }

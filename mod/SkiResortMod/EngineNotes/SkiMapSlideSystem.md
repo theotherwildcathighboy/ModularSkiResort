@@ -23,10 +23,13 @@ Integrity: `DestructibleObjectData`, or for zoned buildings 12,000 to 16,000 by 
 | 2 | 4,000 | 27 % |
 | 3 | 12,500 | 83 % (a level 1 house of 12,000 collapses) |
 | 4 | 20,000 | it collapses |
-| 5 | 30,000 | it collapses, also well away from the center line |
+| 5 | 30,000 | it collapses, also well away from the center line, but only in the snow |
 
 The load grows over the first 35 % of the path after the start zone and falls to nothing over the last 35 %. It falls with the square of
-the distance from the center line. Less than 3 % is no damage. These are design numbers, not measured ones.
+the distance from the center line and is 0 at the edge of the snow. Less than 3 % is no damage. These are design numbers, not measured ones.
+
+One shape decides all of these: the drawn snow, the buildings that are hit or spared, and the people that are warned
+(EngineNotes/SlideWidthRules.md).
 
 One update hits 8 buildings at most, so a slide in a town is spread over its run. There is no limit per slide.
 
