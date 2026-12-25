@@ -1,7 +1,8 @@
 // A lift station moved a little joins the same end of its line again. The game takes the station away from the preview of that end node,
 // because the node belongs to the station that moves (GenerateNodesSystem :1365-1380). Without an owner the validation tests the line's end
-// against the station's own building, and the apply takes the standing node from the station for good.
-// This system gives the preview node the preview station as its owner, as in a first placement. The apply then keeps the owner.
+// against the station's own building, and the apply takes the standing node from the station.
+// This system gives the preview node the preview station as its owner, as in a first placement. The apply then keeps the owner. Only for an
+// end that StationJoinSystem joins (Joins): a station moved farther stays refused, because the game would stretch its stub to the old end.
 // Phase (load-bearing): Modification2B, right after FindOwnersSystem2 (Mod.cs). Writes preview (Temp) entities only, so nothing is saved.
 // Engine notes: EngineNotes/StationJoinSystem.md
 
@@ -15,6 +16,7 @@ using Game.Prefabs;
 using Game.Tools;
 using Unity.Collections;
 using Unity.Entities;
+using Unity.Mathematics;
 
 namespace SkiResortMod.Systems
 {
@@ -65,12 +67,13 @@ namespace SkiResortMod.Systems
                             continue;
                         Entity station = EntityManager.GetComponentData<Owner>(stubs[i]).m_Owner;
                         if (!EntityManager.TryGetComponent(station, out Temp moved) || moved.m_Original == Entity.Null ||
-                            !EntityManager.TryGetComponent(station, out PrefabRef prefab) || !m_PrefabCatalog.IsStation(prefab.m_Prefab))
+                            !EntityManager.TryGetComponent(station, out PrefabRef prefab) || !m_PrefabCatalog.TryGetStation(prefab.m_Prefab, out StationDef def) || def == null ||
+                            !EntityManager.TryGetComponent(station, out Game.Objects.Transform at))
                             continue;
                         Edge stub = EntityManager.GetComponentData<Edge>(stubs[i]);
                         bool goes = ((EntityManager.GetComponentData<Temp>(stubs[i]).m_Flags | moved.m_Flags) & TempFlags.Delete) != 0;
-                        Keep(stub.m_Start, station, moved.m_Original, goes);
-                        Keep(stub.m_End, station, moved.m_Original, goes);
+                        Keep(stub.m_Start, station, moved.m_Original, goes, def, at);
+                        Keep(stub.m_End, station, moved.m_Original, goes, def, at);
                     }
             }
             catch (Exception ex)
@@ -80,12 +83,12 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>Gives the preview node <paramref name="node"/> the preview station as its owner, when the standing node belongs to the standing
-        /// station and the preview node has none.</summary>
-        private void Keep(Entity node, Entity station, Entity standing, bool stubGoes)
+        /// station, is an end that StationJoinSystem joins from the station's new place, and the preview node has no owner.</summary>
+        private void Keep(Entity node, Entity station, Entity standing, bool stubGoes, StationDef def, Game.Objects.Transform at)
         {
             if (!EntityManager.TryGetComponent(node, out Temp temp) || !EntityManager.TryGetComponent(temp.m_Original, out Owner owner) ||
                 !StationJoinRules.TakesOwner(EntityManager.HasComponent<Owner>(node), (temp.m_Flags & TempFlags.Delete) != 0, stubGoes,
-                    owner.m_Owner == standing))
+                    owner.m_Owner == standing) || !EntityManager.TryGetComponent(temp.m_Original, out Node end) || !Joins(def, at, end.m_Position))
                 return;
             EntityManager.AddComponentData(node, new Owner(station));   // perf-sync-ok: one node, only while a station moves along its own line
             if (m_SaidNode == temp.m_Original)
@@ -93,5 +96,11 @@ namespace SkiResortMod.Systems
             m_SaidNode = temp.m_Original;
             Mod.Log.Info($"StationJoin: moved station {SkiLog.Ent(standing)} keeps its line end {SkiLog.Ent(temp.m_Original)}");
         }
+
+        /// <summary>The same reach as StationJoinSystem's join by name.</summary>
+        private static bool Joins(StationDef def, Game.Objects.Transform at, float3 end) =>
+            StationJoinRules.Reaches(StationAlign.StubTip(at.m_Position, at.m_Rotation, def.StubTipLocalZ, def.StubTipLocalX).xz,
+                StationAlign.Axis(at.m_Rotation), end.xz) &&
+            StationJoinRules.InReach(at.m_Position.y - end.y, StationJoinRules.MaxRiseM(def.FrontLocalZ, def.StubTipLocalZ));
     }
 }

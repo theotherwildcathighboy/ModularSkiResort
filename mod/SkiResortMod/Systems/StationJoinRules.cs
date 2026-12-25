@@ -63,6 +63,34 @@ namespace SkiResortMod.Systems
         /// <summary>The stub's course ends at its tip. The tip is the node further along the station's axis (StationAlign.Axis, toward the line).</summary>
         public static bool TipIsEnd(float2 axis, float2 start, float2 end) => math.dot(end - start, axis) >= 0f;
 
+        /// <summary>A line's end this close to the stub's tip along the station's axis joins it, and to the side within AttachTolM. The object tool
+        /// snaps the tip right onto the end. A station placed without the snap or moved along its line stands up to this far off, and a station
+        /// joined by its inner node in an older version 3 m. Farther off the stub would run through the station's lot.</summary>
+        public const float JoinReachM = StationAlign.StubLengthM + 0.5f;
+
+        public static bool Reaches(float2 tip, float2 axis, float2 end)   // NaN compares false
+        {
+            float2 off = end - tip;
+            return math.abs(math.dot(off, axis)) <= JoinReachM && math.abs(off.x * axis.y - off.y * axis.x) <= StationAlign.AttachTolM;
+        }
+
+        /// <summary>The stub's inner node after its tip has gone to the line's end. It lies on the station's axis, at least the stub's length behind the
+        /// end, so the stub never lies on the line. And it stays farther from the tip's own place than the end: LiftLineToolSystem.TryStubNode
+        /// takes the nearest node for the tip.</summary>
+        public static float2 JoinedInner(float2 tip, float2 axis, float2 end)
+        {
+            float ahead = math.dot(end - tip, axis);
+            return tip + axis * math.min(ahead - StationAlign.StubLengthM, -math.max(StationAlign.StubLengthM, math.distance(tip, end) + 0.5f));
+        }
+
+        /// <summary>Which end of the stub's prefab row (start, end) the object tool may snap: the tip only, the end further to the line side (local
+        /// -z). A snap of the inner node puts the station 3 m into the line and turns it away from the line.</summary>
+        public static bool2 TipSnap(float2 start, float2 end, bool2 snaps)
+        {
+            bool tipIsEnd = TipIsEnd(new float2(0f, -1f), start, end);
+            return snaps & new bool2(!tipIsEnd, tipIsEnd);
+        }
+
         /// <summary>The game's own join with the line's end ON the stub's tip takes the stub's inner node as well (CourseSplitSystem CheckNodeGeometry
         /// :587): the end reaches back along the stub by half the width of the line's net, measured from 99 % of the stub.
         /// <paramref name="stubM"/> = the length of the stub on the ground, so it is longer on a slope.</summary>

@@ -1,6 +1,6 @@
 # StationJoinSystem: a station on steep ground joins the end of a line
 
-Engine citations are the 1.7.0f1 decompile. The rule is `StationJoinRules`, pure, tested by LiftBatch SJ-1 to SJ-8.
+Engine citations are the 1.7.0f1 decompile. The rule is `StationJoinRules`, pure, tested by LiftBatch SJ-1 to SJ-9.
 
 ## What went wrong
 
@@ -26,6 +26,8 @@ Without the merge the preview keeps the line's end node with its tower. The towe
 "Overlapping items".
 
 ## The fix
+
+This was the first fix. The join by name (below) now covers every rise in this table, so the wider band has no work left.
 
 The stub's band is wider while `CourseSplitSystem` reads it. Its lower limit is "top of the line's band minus the rise minus 3.5 m".
 Its upper limit is "bottom of the line's band minus the rise plus 3.5 m". The rise is negative for a station under the line's end. The band never gets narrower
@@ -67,17 +69,17 @@ A move does not keep the stub. The game marks the old one `Delete` (`CreationDef
 prefab and no original (`ObjectToolBaseSystem.cs:1835-1859, 1921-2000`, then `CreateSubNet` :1597). It takes the old node heights relative to the
 station. A top that had joined 17.8 m over an end then came with its outer node 17.8 m too low, also on level ground.
 
-- `StationJoinSystem` sets both ends of every marker course of a station to the station's height, near a loose end or not. All station prefabs have
-  their stub rows at y 0 (LiftBatch EI-48). The net is `StrictNodes` and `StraightEdges`, so the game makes the curve from these two points.
+- `StationJoinSystem` puts both ends of every marker course of a station to their places in the prefab, at the station's height. It does so near a
+  loose end or not. All station prefabs have their stub rows at y 0 (LiftBatch EI-48). The net is `StrictNodes` and `StraightEdges`, so the game makes the curve from these two points.
 - While a station moves, its old stub still hangs on the line's end. That edge does not count for "loose end", because the game deletes it.
 - A station that lost its line keeps the offset until a new line starts there. `GenerateNodesSystem` takes a standing node's own height, not the
-  height of the course. So `LiftLineToolSystem.LevelStub` puts the standing stub back when the station is picked. It does so only when
+  height of the course. So `LiftLineToolSystem.LevelStub` puts the standing stub back to its place when the station is picked. It does so only when
   nothing else hangs on the stub's nodes.
 
 ## The tip on the line's end
 
-The object tool snaps either node of the stub onto the line's end. With the INNER node there, the game joins that node, and the tip stands free
-3 m further along the line. With the TIP there, the game joined the inner node too, and left the tip as a node of its own at the same place. The
+The object tool of the game snaps either node of the stub onto the line's end. With the INNER node there, the game joins that node, and the tip stands
+free 3 m further along the line. See "Only the tip snaps". With the TIP there, the game joined the inner node too, and left the tip as a node of its own at the same place. The
 stub had no length, and the game said "Invalid shape".
 
 `CourseSplitSystem.CheckNodeGeometry` (:587) lets the end reach back along the stub. The reach is half the width of the line's net: 3 m, 4.1 m (gondola) or
@@ -85,8 +87,34 @@ stub had no length, and the game said "Invalid shape".
 then gives the end to the start of the course, which comes first. The tip gets nothing, because the game never merges the two ends of a course. On a slope over about 14 % the stub is just
 long enough for the narrow lines. There the tip joins. The gondola and the tram fail on every slope. The height bands play no part in it.
 
-`StationJoinSystem.JoinTip` writes the line's end into the tip's `CoursePos.m_Entity` and sets `DisableMerge` on both ends. Then
-`CourseSplitSystem` finds no overlaps for this course (:252) and passes it on. No band is widened. The inner node keeps its own place.
+`StationJoinSystem.Join` writes the line's end into the tip's `CoursePos.m_Entity` and sets `DisableMerge` on both ends. Then
+`CourseSplitSystem` finds no overlaps for this course (:252) and passes it on. No band is widened. The inner node of a snapped station keeps its own place.
+
+## Only the tip snaps
+
+A station that joined by its inner node was wrong, also when the game accepted it. The station stood 3 m into the line. Its stub lay on top of the
+line's first span, with a free node past the end. The game accepted a T-bar base at one place and refused it 0.5 m away.
+
+The snap comes from `SubNet.m_Snapping` of the station's prefab entity: one flag per end of a net row. `ObjectInitializeSystem` (:125-140) sets it for
+every free end. `ObjectToolSystem.SnapJob` (:1107-1135) reads it, and also turns the station by the row's direction. At the inner node that direction
+is wrong: the station turns away from the line. `StationJoinSystem.SnapByTip` clears the flag of the inner node on every station prefab, once per
+load and again when a station is held. `SubNet` of a prefab is not saved, and the game makes it anew at each start.
+
+The snapped station now stands 3 m farther from the line than with the inner node. On a slope of 43 % its height differs by 1.3 m from before.
+
+A station can also stand near an end without a snap: with the snap option off, or while it moves. The game never snaps a moved station to its own
+line (`m_IgnoreOwner`, :586). So a loose end joins by name within 3.5 m of the tip along the station's axis and 1 m to the side (`Reaches`). The building stays where the
+player holds it.
+The tip goes to the end, and the inner node goes behind it (`JoinedInner`). The stub then runs from 3 to 6.5 m and never lies on the line.
+The end must stay the stub node nearest to the tip's own place, because `LiftLineToolSystem.TryStubNode` picks the nearest one.
+
+The line's end itself does not move, so the reach counts from there and not from the last move. The game's own join reaches farther: up to 8 m
+past the tip, or more for the tram. Such a move must stay refused, because the stub would run through the lot. So `StationMoveNodeSystem` keeps
+the owner only within the same reach.
+
+Old stations that joined by the inner node keep their join. A move puts their stub right.
+
+## The first tower
 
 The game's edge search around the free stub node also renews the first two spans of the line (`GenerateNodesSystem.cs:347-433`). So
 `NodeReductionSystem` can merge them into one, and the first tower goes. Two conditions: the spans bend less than 1.8 degrees, and together they
@@ -107,7 +135,7 @@ old one holds. A station that leaves its line must not get this. The end would k
 
 `StationMoveNodeSystem` gives the preview node the preview station as its owner, right after `FindOwnersSystem2` in Modification2B. That is the state
 of a first placement. `ApplyNetSystem` (:143-176) then maps the owner back to the standing station, so the node and the station's `SubNet` list stay as
-they are. An old stub or a deleted station gives nothing. The preview node is made anew in each preview pass, because the game looks for the old one
+they are. An old stub, a deleted station or an end out of `Reaches` gives nothing. The preview node is made anew in each preview pass, because the game looks for the old one
 without an owner. Read in the decompile, not yet seen in game.
 
 ## What stays

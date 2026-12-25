@@ -1,10 +1,9 @@
-// A lift station on steep ground joins the end of a lift line. The game joins them only when their height bands touch. Without that the
-// line's end tower stays, stands in the station's lot, and the game says "Overlapping items".
-// Before CourseSplitSystem this system looks at the station on the object tool. When its stub lies on a loose end of its own lift type, it
-// widens the band of the stub's net prefab just enough (StationJoinRules). StationJoinRestoreSystem puts the values back right after
-// CourseSplitSystem, in the same frame. So no save, no other net and no other tool ever sees the wider band.
-// It also puts the stub of a moved station back to the station's height: a move copies the offset of its old join (StubY).
-// A stub whose TIP lies on the end gets that end by name, because the game would join the stub's inner node instead (JoinTip).
+// A lift station joins the end of a lift line with the tip of its stub, on level and on steep ground.
+// 1. The object tool snaps only the tip onto a line's end (SnapByTip, prefab data in memory). The inner node would put the station 3 m into it.
+// 2. Before CourseSplitSystem, the stub of the station on the object tool gets its own place back: a move copies the offset of its old join.
+//    With a loose end of its own lift type in reach, the tip gets that end by name (Join), so no height band and no search of the game counts.
+// Out of reach in height it widens the stub's band as far as StationJoinRules allows. StationJoinRestoreSystem puts the values back right
+// after CourseSplitSystem. So no save, no other net and no other tool sees the wider band.
 // Engine notes: EngineNotes/StationJoinSystem.md
 
 using System;
@@ -37,7 +36,8 @@ namespace SkiResortMod.Systems
         private Entity m_Widened;            // the marker prefab while its band is widened, else Null
         private Bounds1 m_Default, m_Elevated;   // its own bands
         private Entity m_SaidEnd;            // the last line end that got a log line
-        private StationAlign.StubNode m_SaidOn;   // and the stub node that lay on it
+        private int m_SaidAhead;             // and how far it lay ahead of the stub's tip, whole meters
+        private int m_SnapGeneration = -1;   // the prefab catalog's generation whose stations snap by the tip
         private int m_PerfSlot;              // SkiPerfMeter: this system's slot in the perf self-report (0 until its first update)
 
         /// <summary>A loose end of a lift line under a stub.</summary>
@@ -72,7 +72,7 @@ namespace SkiResortMod.Systems
             base.OnGameLoadingComplete(purpose, mode);
             Restore();
             m_SaidEnd = Entity.Null;
-            m_SaidOn = StationAlign.StubNode.None;
+            m_SnapGeneration = -1;
         }
 
         protected override void OnStopRunning()
@@ -97,18 +97,23 @@ namespace SkiResortMod.Systems
         private void OnUpdateBody()
         {
             Restore();   // a second net: the restore system has done it in the frame before
-            if (m_Error.Tripped || m_RestoreError.Tripped || m_CourseQuery.IsEmptyIgnoreFilter || !(m_ToolSystem.activeTool is ObjectToolBaseSystem) ||
-                !m_PrefabCatalog.IsResolved)
+            if (m_Error.Tripped || m_RestoreError.Tripped || !m_PrefabCatalog.IsResolved)
                 return;
             try
             {
-                Reach();
+                if (m_SnapGeneration != m_PrefabCatalog.Generation)
+                {
+                    m_SnapGeneration = m_PrefabCatalog.Generation;
+                    foreach (Entity station in m_PrefabCatalog.StationPrefabSet)
+                        SnapByTip(station);
+                }
+                if (!m_CourseQuery.IsEmptyIgnoreFilter && m_ToolSystem.activeTool is ObjectToolBaseSystem)
+                    Reach();
             }
             catch (Exception ex)
             {
                 Restore();
-                m_Error.Fail(nameof(StationJoinSystem), " — a station on steep ground does not join a line's end until the next game load " +
-                                                        "(level ground is untouched)", ex);
+                m_Error.Fail(nameof(StationJoinSystem), " — a station can be refused at a line's end until the next game load", ex);
             }
         }
 
@@ -127,47 +132,69 @@ namespace SkiResortMod.Systems
                     if (defs[i].m_Prefab != marker || defs[i].m_Original != Entity.Null ||
                         !m_PrefabCatalog.TryGetStation(owners[i].m_Prefab, out StationDef def) || def == null)
                         continue;
+                    SnapByTip(owners[i].m_Prefab);
                     float stationY = owners[i].m_Position.y;
                     NetCourse course = courses[i];
-                    if (StationJoinRules.OffStation(course.m_StartPosition.m_Position.y, stationY) ||
-                        StationJoinRules.OffStation(course.m_EndPosition.m_Position.y, stationY))
-                    {
-                        // The net is StrictNodes and StraightEdges: the game makes its curve from these two points.
-                        course.m_StartPosition.m_Position.y = course.m_EndPosition.m_Position.y = StationJoinRules.StubY(stationY);
-                        EntityManager.SetComponentData(entities[i], course);
-                    }
-                    if (m_Widened != Entity.Null || !TryFindEnd(def, owners[i], course, out LooseEnd end))   // one station is placed at a time
-                        continue;
                     float2 axis = StationAlign.Axis(owners[i].m_Rotation);
                     bool tipIsEnd = StationJoinRules.TipIsEnd(axis, course.m_StartPosition.m_Position.xz, course.m_EndPosition.m_Position.xz);
-                    float2 tip = (tipIsEnd ? course.m_EndPosition : course.m_StartPosition).m_Position.xz;
-                    float2 inner = (tipIsEnd ? course.m_StartPosition : course.m_EndPosition).m_Position.xz;
+                    float3 tip = StationAlign.StubTip(owners[i].m_Position, owners[i].m_Rotation, def.StubTipLocalZ, def.StubTipLocalX);
+                    float3 inner = StationAlign.StubInner(owners[i].m_Position, owners[i].m_Rotation, def.StubTipLocalZ, def.StubTipLocalX);
+                    tip.y = inner.y = StationJoinRules.StubY(stationY);
+                    if (math.distance((tipIsEnd ? course.m_EndPosition : course.m_StartPosition).m_Position, tip) > 0.01f ||
+                        math.distance((tipIsEnd ? course.m_StartPosition : course.m_EndPosition).m_Position, inner) > 0.01f)
+                        Place(entities[i], ref course, tipIsEnd, tip, inner);
+                    if (m_Widened != Entity.Null || !TryFindEnd(def, axis, tip.xz, out LooseEnd end))   // one station is placed at a time
+                        continue;
                     float rise = stationY - end.Pos.y, maxRise = StationJoinRules.MaxRiseM(def.FrontLocalZ, def.StubTipLocalZ);
-                    StationAlign.StubNode on = StationAlign.StubNodeOn(tip, inner, end.Pos.xz);
-                    bool named = on == StationAlign.StubNode.Tip && StationJoinRules.InReach(rise, maxRise);
-                    if (m_SaidEnd != end.Node || m_SaidOn != on)
+                    bool joins = StationJoinRules.InReach(rise, maxRise);
+                    float ahead = math.dot(end.Pos.xz - tip.xz, axis);
+                    if (m_SaidEnd != end.Node || m_SaidAhead != (int)math.round(ahead))
                     {
                         m_SaidEnd = end.Node;
-                        m_SaidOn = on;
-                        Mod.Log.Info($"{Tag}: {def.Prefab} on the loose line end {end.Node.Index}:{end.Node.Version}, {rise:F1} m over it (limit +-{maxRise:F1}), " +
-                                     $"line band {end.Line.min:F1}..{end.Line.max:F1}, stub node {on}{(named ? ", joined by name" : "")}");
+                        m_SaidAhead = (int)math.round(ahead);
+                        Mod.Log.Info($"{Tag}: {def.Prefab} at the loose line end {end.Node.Index}:{end.Node.Version}, {rise:F1} m over it (limit +-{maxRise:F1}), " +
+                                     $"line band {end.Line.min:F1}..{end.Line.max:F1}, the end {ahead:F1} m ahead of the stub's tip" +
+                                     $"{(joins ? ", joined by name" : "")}");
                     }
-                    if (StationJoinRules.InReach(rise, maxRise))
+                    if (joins)
+                    {
                         NameOldStub(marker, end.Node);
-                    if (named)
-                        JoinTip(entities[i], course, tipIsEnd, end);
+                        Join(entities[i], course, tipIsEnd, tip, axis, end);
+                    }
                     else
                         Widen(marker, rise, maxRise, end);
                 }
             }
         }
 
-        /// <summary>The loose end of a built line of the station's own lift type under either node of its stub, with the line ahead of it.</summary>
-        private bool TryFindEnd(StationDef def, OwnerDefinition owner, NetCourse course, out LooseEnd end)
+        /// <summary>The object tool snaps the station by its stub's tip only. Prefab data in memory: the game works it out again when it makes the
+        /// prefab, so a saved city and a game without the mod never see it.</summary>
+        private void SnapByTip(Entity station)
+        {
+            Entity marker = m_PrefabCatalog.MarkerEntity;
+            if (!EntityManager.TryGetBuffer(station, isReadOnly: true, out DynamicBuffer<Game.Prefabs.SubNet> rows))
+                return;
+            for (int i = 0; i < rows.Length; i++)
+            {
+                Game.Prefabs.SubNet row = rows[i];
+                if (row.m_Prefab != marker)
+                    continue;
+                bool2 snaps = StationJoinRules.TipSnap(row.m_Curve.a.xz, row.m_Curve.d.xz, row.m_Snapping);
+                if (math.all(snaps == row.m_Snapping))
+                    continue;
+                row.m_Snapping = snaps;
+                rows = EntityManager.GetBuffer<Game.Prefabs.SubNet>(station);
+                rows[i] = row;
+            }
+        }
+
+        /// <summary>The nearest loose end of a built line of the station's own lift type in reach of its stub's tip, with the line ahead of it.</summary>
+        private bool TryFindEnd(StationDef def, float2 axis, float2 tip, out LooseEnd end)
         {
             end = default;
-            float2 a = course.m_StartPosition.m_Position.xz, b = course.m_EndPosition.m_Position.xz, axis = StationAlign.Axis(owner.m_Rotation);
-            var area = new Bounds2(math.min(a, b) - StationAlign.AttachTolM, math.max(a, b) + StationAlign.AttachTolM);
+            bool any = false;
+            const float SearchM = StationJoinRules.JoinReachM + StationAlign.AttachTolM;   // over the corner of the reach
+            var area = new Bounds2(tip - SearchM, tip + SearchM);
             NativeQuadTree<Entity, QuadTreeBoundsXZ> tree = m_NetSearch.GetNetSearchTree(readOnly: true, out JobHandle deps);
             deps.Complete();
             var found = new NativeList<Entity>(16, Allocator.Temp);
@@ -183,22 +210,26 @@ namespace SkiResortMod.Systems
                         !m_PrefabCatalog.LiftLineTypes.TryGetValue(prefab.m_Prefab, out LiftTypeDef type) || type.Id != def.LiftTypeId ||
                         !EntityManager.TryGetComponent(e, out Composition composition))
                         continue;
-                    if (TryEnd(edge.m_Start, edge.m_End, composition.m_StartNode, axis, a, b, out end) ||
-                        TryEnd(edge.m_End, edge.m_Start, composition.m_EndNode, axis, a, b, out end))
-                        return true;
+                    if ((TryEnd(edge.m_Start, edge.m_End, composition.m_StartNode, axis, tip, out LooseEnd found1) ||
+                         TryEnd(edge.m_End, edge.m_Start, composition.m_EndNode, axis, tip, out found1)) &&
+                        (!any || math.distancesq(found1.Pos.xz, tip) < math.distancesq(end.Pos.xz, tip)))
+                    {
+                        end = found1;
+                        any = true;
+                    }
                 }
             }
             finally
             {
                 found.Dispose();
             }
-            return false;
+            return any;
         }
 
-        private bool TryEnd(Entity node, Entity next, Entity composition, float2 axis, float2 a, float2 b, out LooseEnd end)
+        private bool TryEnd(Entity node, Entity next, Entity composition, float2 axis, float2 tip, out LooseEnd end)
         {
             end = default;
-            if (!EntityManager.TryGetComponent(node, out Node at) || StationAlign.StubNodeOn(a, b, at.m_Position.xz) == StationAlign.StubNode.None ||
+            if (!EntityManager.TryGetComponent(node, out Node at) || !StationJoinRules.Reaches(tip, axis, at.m_Position.xz) ||
                 !EntityManager.TryGetComponent(next, out Node ahead) || StationAlign.LineLeavesBackward(axis, at.m_Position.xz, ahead.m_Position.xz) ||
                 !EntityManager.TryGetComponent(composition, out NetCompositionData data) || !IsLoose(node))
                 return false;
@@ -231,15 +262,27 @@ namespace SkiResortMod.Systems
             return false;
         }
 
-        /// <summary>Gives the stub's tip the line's end as its node and keeps the inner node free. DisableMerge on both ends makes CourseSplitSystem
-        /// leave the course as it is (:252), so no band matters here.</summary>
-        private void JoinTip(Entity definition, NetCourse course, bool tipIsEnd, LooseEnd end)
+        /// <summary>Gives the stub's tip the line's end as its node and keeps the inner node free, behind the end. DisableMerge on both ends makes
+        /// CourseSplitSystem leave the course as it is (:252), so no band matters here.</summary>
+        private void Join(Entity definition, NetCourse course, bool tipIsEnd, float3 tip, float2 axis, LooseEnd end)
         {
-            ref CoursePos tip = ref (tipIsEnd ? ref course.m_EndPosition : ref course.m_StartPosition);
-            tip.m_Entity = end.Node;
-            tip.m_Position = end.Pos;
+            if (tipIsEnd)
+                course.m_EndPosition.m_Entity = end.Node;
+            else
+                course.m_StartPosition.m_Entity = end.Node;
             course.m_StartPosition.m_Flags |= CoursePosFlags.DisableMerge;
             course.m_EndPosition.m_Flags |= CoursePosFlags.DisableMerge;
+            float2 inner = StationJoinRules.JoinedInner(tip.xz, axis, end.Pos.xz);
+            Place(definition, ref course, tipIsEnd, end.Pos, new float3(inner.x, tip.y, inner.y));
+        }
+
+        /// <summary>Puts the two nodes of the stub's course at these places, with a straight curve between them.</summary>
+        private void Place(Entity definition, ref NetCourse course, bool tipIsEnd, float3 tip, float3 inner)
+        {
+            course.m_StartPosition.m_Position = tipIsEnd ? inner : tip;
+            course.m_EndPosition.m_Position = tipIsEnd ? tip : inner;
+            course.m_Curve = NetUtils.StraightCurve(course.m_StartPosition.m_Position, course.m_EndPosition.m_Position);
+            course.m_Length = MathUtils.Length(course.m_Curve);
             EntityManager.SetComponentData(definition, course);
         }
 

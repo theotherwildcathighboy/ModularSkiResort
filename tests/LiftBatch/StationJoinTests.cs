@@ -5,7 +5,7 @@
 // SJ-3 the T-bar's top station. It stands on its level pad (StationAlign.LevelPlane), not at the height of the ground under its front edge.
 // SJ-4 the reach is no larger than needed: unchanged over the limit, never narrower than the prefab's own band, no lower one for the tram.
 // SJ-5 bad numbers change nothing. SJ-6 a moved station: its stub's offset from an old join would part the bands. SJ-8 it keeps its line end.
-// SJ-7 the stub's tip on the line's end: the game would join the inner node instead. The T-bar base refused in game ("Invalid shape").
+// SJ-7 the stub's tip on the line's end: the game would join the inner node instead ("Invalid shape"). SJ-9 every join is by the tip.
 
 using System;
 using System.Collections.Generic;
@@ -40,6 +40,7 @@ namespace LiftBatch
             Sj6Moved(stubMin, stubMax);
             Sj7Tip(stubMin, stubMax);
             Sj8Keeps();
+            Sj9ByTip();
         }
 
         private static bool Check(bool ok, string where, string msg) => s_Check(ok, where, msg);
@@ -229,6 +230,46 @@ namespace LiftBatch
                 Check(StationJoinRules.TipJoinTakesInner(Stub(0.43f), width) == width > 6.5f, W, type.Id + ": 43 %, only the wide lines (gondola, tram) take the inner node");
             }
             Check(!StationJoinRules.InReach(float.NaN, 10f) && !StationJoinRules.InReach(maxRise + 0.1f, maxRise) && !StationJoinRules.InReach(-maxRise - 0.1f, maxRise), W, "reach");
+        }
+
+        /// <summary>Every station type, placed up to the reach off a line's end along the line and to the side: the stub runs from behind to the
+        /// end, never on the line, and the end stays the stub node nearest the tip's own place. The object tool snaps the tip alone.</summary>
+        private static void Sj9ByTip()
+        {
+            const string W = "join/bytip";
+            foreach (StationDef def in SkiCatalog.Stations)
+                foreach (float yawDeg in new[] { 0f, 37f, 180f, 271f })
+                {
+                    quaternion yaw = quaternion.RotateY(math.radians(yawDeg));
+                    float2 axis = StationAlign.Axis(yaw), side = new float2(-axis.y, axis.x);
+                    float2 tip = StationAlign.StubTip(float3.zero, yaw, def.StubTipLocalZ, def.StubTipLocalX).xz;
+                    float2 own = StationAlign.StubInner(float3.zero, yaw, def.StubTipLocalZ, def.StubTipLocalX).xz;
+                    Check(math.distance(StationJoinRules.JoinedInner(tip, axis, tip), own) < 0.01f, W, def.Prefab + ": the snapped station's stub is not its own");
+                    for (float along = -4f; along <= 4f; along += 0.25f)
+                        foreach (float across in new[] { 0f, 0.9f, -0.9f, 1.2f, -3f })
+                        {
+                            float2 end = tip + axis * along + side * across;
+                            float off = math.length(new float2(along, across));
+                            string at = def.Prefab + ", the end " + F(along) + " m ahead of the tip and " + F(across) + " m aside: ";
+                            bool near = math.abs(along) < StationJoinRules.JoinReachM && math.abs(across) < StationAlign.AttachTolM;
+                            if (math.abs(math.abs(along) - StationJoinRules.JoinReachM) > Eps)
+                                Check(StationJoinRules.Reaches(tip, axis, end) == near, W, at + "reach");
+                            if (!near)
+                                continue;
+                            float2 inner = StationJoinRules.JoinedInner(tip, axis, end);
+                            Check(math.dot(end - inner, axis) >= StationAlign.StubLengthM - Eps, W, at + "the stub is " + F(math.dot(end - inner, axis)) + " m long");
+                            Check(math.distance(inner, tip) > off + 0.4f, W, at + "the inner node is nearer to the tip's place than the end");
+                        }
+                }
+            // The refused T-bar bases: the end at 1575.24, the station at 1570.2 to 1571.5 turned the right way.
+            float2 at1575 = new float2(0f, 1575.24f);
+            foreach ((float z, bool want) in new[] { (1567.24f, true), (1570.24f, true), (1570.7f, true), (1571.5f, false), (1564f, true), (1563f, false) })
+                Check(StationJoinRules.Reaches(new float2(0f, z + 8f), new float2(0f, 1f), at1575) == want, W, "station at z " + F(z));
+            // The stub's prefab row runs from the inner node to the tip. The other way around the start may snap.
+            bool2 both = new bool2(true, true);
+            Check(math.all(StationJoinRules.TipSnap(new float2(0f, -5f), new float2(0f, -8f), both) == new bool2(false, true)), W, "snap: the row's end is the tip");
+            Check(math.all(StationJoinRules.TipSnap(new float2(4f, -12f), new float2(4f, -9f), both) == new bool2(true, false)), W, "snap: the row's start is the tip");
+            Check(!math.any(StationJoinRules.TipSnap(new float2(0f, -5f), new float2(0f, -8f), new bool2(true, false))), W, "snap: a snap the game left out stays out");
         }
 
         /// <summary>Every combination: only the old stub of a station that joins the same end again gets the prefab, and only an end without an
