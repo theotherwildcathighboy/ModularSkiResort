@@ -9,7 +9,7 @@
 - Bowls and old run areas are tinted outlines.
 - Trails are their spines in the rating colors of the grading in use (North American or European). The width is at most STROKE_MAX_U.
 - Natural trails are dashed. They are separate polylines with butt caps, and the pattern scales to the stroke. Dash arrays are not proven in Gameface.
-- A closed trail is hollow in its rating color (paper core). Thin and icy stretches are drawn over the spine.
+- A closed trail is hollow in its rating color (paper core), also one closed for the night. The names keep their places at dusk. Thin and icy stretches are drawn over the spine.
 - Lifts are thin dark lines with a square base station and a round top station.
 - Spot heights (contract 73) are small HTML text. They are the summit (a triangle), the lowest lift base and the lift tops, at most 3 from C#. They are placed last, after every name. They use the game's height unit (Unit.Height follows its unit setting, as the scale bar's Unit.Length does).
 - The scale bar and the north mark are HTML corners. The scale bar sits on a label plate.

@@ -111,7 +111,7 @@ namespace SkiResortMod.Systems
             m_GeoTerrainEpoch = int.MinValue;
             m_GeoBuilds = m_OpenPasses = m_GeoSkips = 0;
             m_GeoMaxMs = m_OpenMaxMs = 0.0;
-            m_Riders?.SetTopOpensAt(null);
+            m_Riders?.SetTopOpensAt(null, null);
             m_Riders?.SetTopBlocked(null, null);   // no graph, no top rule (fail open)
             m_Riders?.SetTopUnlit(null);
             m_Riders?.SetTopOpen(null, null);
@@ -425,6 +425,7 @@ namespace SkiResortMod.Systems
             m_TopBlockedScratch.Clear();
             m_TopWaitsScratch.Clear();
             m_TopOpensAtScratch.Clear();
+            m_TopLitOpensAtScratch.Clear();
             m_TopUnlitScratch.Clear();
             m_TopOpenScratch.Clear();
             m_TopLitScratch.Clear();
@@ -434,7 +435,7 @@ namespace SkiResortMod.Systems
             {
                 var own = new TopTally();
                 if (m_GraphLiftTop[l] != Entity.Null)
-                    CountAtTop(m_GraphLiftTop[l], out own.Runs, out own.Open, out own.Timed, out own.Unlit, out own.OpensAt);
+                    CountAtTop(m_GraphLiftTop[l], out own.Runs, out own.Open, out own.Timed, out own.Unlit, out own.OpensAt, out own.LitOpensAt);
                 m_TopTallyScratch.Add(own);
                 m_LiftLeadsOn.Add(m_Riders.LeadsOn(m_GraphLiftBase[l], m_GraphLiftTop[l]));
             }
@@ -457,10 +458,11 @@ namespace SkiResortMod.Systems
                     {
                         m_TopWaitsScratch.Add(m_GraphLiftBase[l]);
                         m_TopOpensAtScratch[m_GraphLiftBase[l]] = reach.OpensAt;
+                        m_TopLitOpensAtScratch[m_GraphLiftBase[l]] = reach.LitOpensAt;
                     }
                 }
             }
-            m_Riders.SetTopOpensAt(m_TopOpensAtScratch);
+            m_Riders.SetTopOpensAt(m_TopOpensAtScratch, m_TopLitOpensAtScratch);
             m_Riders.SetTopBlocked(m_TopBlockedScratch, m_TopWaitsScratch);
             m_Riders.SetTopUnlit(m_TopUnlitScratch);
             m_Riders.SetTopOpen(m_TopOpenScratch, m_TopLitScratch);
@@ -468,7 +470,7 @@ namespace SkiResortMod.Systems
 
         private readonly HashSet<Entity> m_TopBlockedScratch = new HashSet<Entity>();
         private readonly HashSet<Entity> m_TopWaitsScratch = new HashSet<Entity>();
-        private readonly Dictionary<Entity, uint> m_TopOpensAtScratch = new Dictionary<Entity, uint>();   // of the waiting ones
+        private readonly Dictionary<Entity, uint> m_TopOpensAtScratch = new Dictionary<Entity, uint>(), m_TopLitOpensAtScratch = new Dictionary<Entity, uint>();   // of the waiting ones
         private readonly HashSet<Entity> m_TopUnlitScratch = new HashSet<Entity>();
         private readonly HashSet<Entity> m_TopOpenScratch = new HashSet<Entity>();   // tops with an open trail in reach (the ride down)
         private readonly HashSet<Entity> m_TopLitScratch = new HashSet<Entity>();    // tops with an open lit trail in reach, trams too

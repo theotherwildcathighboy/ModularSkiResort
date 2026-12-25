@@ -246,6 +246,22 @@ function run(srcDir) {
           R.liftClock({ status: LS.Closed, lastRideMin: 960 }, LW.Opening, false, true), R.liftClock({ status: LS.Running, lastRideMin: 960 }, LW.Opening, true, true)],
         ["", "", "", "control", "night", "night", null, null]);
       const every = Object.keys(LW).filter((k) => k !== "None").map((k) => cl(LS.Running, LW[k]));
+      {
+        // 19:11, unlit trails dark since 16:46, lit ones open until 22:00; 2 = open by the snow, 1 = partly, 0 = closed, -1 = not linked
+        const H = BIND.RUN_HAZARD, hz = (hazard, hazardUntilMin, night) => R.trailHazardShown({ hazard, hazardUntilMin }, night);
+        eq("T-r344.1 a trail closed for the night has the closed mark, whatever its snow says; by day its own; one without an area none",
+          [540, -1, R.TRAIL_SEASON_DONE, 0].map((night) => [2, 1, 0, -1].map((s) => R.trailStateShown(s, false, night))),
+          [[0, 0, 0, -1], [0, 0, 0, -1], [0, 0, 0, -1], [2, 1, 0, -1]]);
+        eq("T-r344.2 at night a control without a time says nothing; with one it lasts past the opening and shows; by day it always shows; danger and debris stay",
+          [hz(H.Control, -1, 540), hz(H.Control, 612, 540), hz(H.Control, -1, 0), hz(H.Danger, -1, 540), hz(H.Debris, 700, 540), R.trailHazardShown(null, 540)],
+          [H.None, H.Control, H.Control, H.Danger, H.Debris, H.None]);
+        const base = { index: 9, version: 1 }, row = [{ entity: base, status: LS.Running }], sign = { index: 5, version: 1 };
+        const riders = (why, s = sign) => ({ ready: true, sign: s, lifts: [{ entity: base, closed: false, closedWhy: why }] });
+        eq("T-r344.3 the area's night: its hours, or its lifts all closed for the night; the riders of another area do not count",
+          [R.areaTrailsNight({ outOfHours: true, seasonHint: 1 }, row, null, sign), R.areaTrailsNight({ outOfHours: false, seasonHint: 1 }, row, riders(LW.Dark), sign),
+            R.areaTrailsNight({ outOfHours: false, seasonHint: 1 }, row, riders(LW.Opening), sign), R.areaTrailsNight({ outOfHours: false, seasonHint: 1 }, row, riders(LW.Dark, base), sign)],
+          [true, true, false, false]);
+      }
       eq("T-r295.3 every closedWhy C# can send gives a reason while no clock shows", [every.length, every.every((x) => x !== "")], [8, true]);
       const tsx = fs.readFileSync(path.join(srcDir, "hub", "LiftTable.tsx"), "utf8"), view = fs.readFileSync(path.join(srcDir, "hub", "LiftsView.tsx"), "utf8");
       const words = fs.readFileSync(path.join(srcDir, "hub", "hubText.ts"), "utf8");
@@ -3336,7 +3352,7 @@ function run(srcDir) {
       const listSrc = fs.readFileSync(path.join(srcDir, "hub", "RunList.tsx"), "utf8"), viewSrc = fs.readFileSync(path.join(srcDir, "hub", "RunsView.tsx"), "utf8");
       eq("T-r201.2 the night line is the status line's entry; the trail's state and tooltip take night; RunsView reads the area's hours, then the lift state (r229)",
         [listSrc.includes("open: night ? nightLine : openLine"), listSrc.includes("HUB_FMT.statusLineNight"), listSrc.includes("trailState(p.row, p.live, p.gating, p.t, units, twelve, p.night, p.closedSeason)"),
-          viewSrc.includes("trailsNightClosed(liveOf(areaLive, selected)") && viewSrc.includes('areaLifts(liftsOf(lifts, selected)') && viewSrc.includes("night={nightOf(row)}") &&
+          viewSrc.includes("areaTrailsNight(liveOf(areaLive, selected), liftsOf(lifts, selected), riders, selected)") && viewSrc.includes("night={nightOf(row)}") &&
             viewSrc.includes("trailNightMin(night, liveOf(areaLive, selected), r.lightSpacingM > 0)")],
         [true, true, true, true]);
     }
@@ -3789,7 +3805,7 @@ function run(srcDir) {
     eq("T-r29.2 Closed: a check box (ToggleAct) that sends !row.closed",
       [/<ToggleAct label=\{t\(HUB_LOC\.trailClose\)\}[^]*?setTrailClosed\(row\.entity, !row\.closed\)/.test(propsTsx)], [true]);
     eq("T-r29.3 a closed trail reads Closed: the row state, the tooltip line, the memo, the map's openState from C#",
-      [listTsx.includes("const state = row.closed ? OPEN_STATE.Closed"), listTsx.includes("!!p.row.closed && p.t(HUB_LOC.trailClosed)"), listTsx.includes("sameFields(a, b, [\"row\", \"live\"])"),
+      [R.trailStateShown(2, true, 0) === 0, listTsx.includes("!!p.row.closed && p.t(HUB_LOC.trailClosed)"), listTsx.includes("sameFields(a, b, [\"row\", \"live\"])"),
         /mt\.OpenState = r\.Closed \? \(int\)RunOpenState\.Closed/.test(mapCs)],
       [true, true, true, true]);
     const rsc = harnessWin.SkiScenarios;

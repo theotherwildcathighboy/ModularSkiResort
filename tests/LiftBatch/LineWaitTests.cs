@@ -142,6 +142,10 @@ namespace LiftBatch
                     "the gondola below a controlled summit waits, and its opening is the summit's");
             tops[0] = new TopTally { Runs = 1, Timed = 1, OpensAt = At(11.0) };
             s_Check(SkiRunGraphRules.TopReachOf(lg, 0, tops).OpensAt == At(11.0), W, "the first opening in reach counts");
+            s_Check(SkiRunGraphRules.TopReachOf(lg, 0, tops).LitOpensAt == 0u, W, "a lit opening with no lit trail");
+            tops[1].LitOpensAt = At(15.0);
+            TopTally lit = SkiRunGraphRules.TopReachOf(lg, 0, tops);
+            s_Check(lit.OpensAt == At(11.0) && lit.LitOpensAt == At(15.0), W, "the first lit opening is not kept beside the first of all");
             tops[0] = new TopTally();
             tops[1] = new TopTally { Runs = 3, Timed = 2, OpensAt = At(13.0) };
             s_Check(SkiRunGraphRules.TopReachOf(lg, 0, tops).OpensAt == 0u, W, "a top with a real closed trail gave an opening");
@@ -167,7 +171,7 @@ namespace LiftBatch
                     Body(wait, "private Entity EntryLiftOf(").Contains("m_WaitGaveUp.Contains(citizen)"), W,
                     "a guest that gave up walks from its lodge back into the same line");
             s_Check(Body(lunch, "private bool TryLunchCore(").Contains("int hungry = waited ? minute"), W, "a guest that waited is not hungry now");
-            s_Check(Order(Body(graph, "private void PublishTopBlocked()"), "reach.OpensAt", "SetTopOpensAt(m_TopOpensAtScratch)"), W, "the opening is not published");
+            s_Check(Order(Body(graph, "private void PublishTopBlocked()"), "reach.OpensAt", "SetTopOpensAt(m_TopOpensAtScratch, "), W, "the opening is not published");
             s_Check(day.Contains("ForgetWaits();") && day.Contains("rerouted{WaitText()}") && day.Contains("sb.Append(WaitText());"), W, "not cleared at a load, or not logged");
         }
 

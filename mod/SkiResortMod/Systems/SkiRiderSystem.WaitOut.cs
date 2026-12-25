@@ -12,6 +12,7 @@ namespace SkiResortMod.Systems
     public partial class SkiRiderSystem
     {
         private readonly Dictionary<Entity, uint> m_TopOpensAt = new Dictionary<Entity, uint>();   // waiting base -> the control's end frame
+        private readonly Dictionary<Entity, uint> m_TopLitOpensAt = new Dictionary<Entity, uint>();   // the same, of its lit trails (0 = none)
         private readonly HashSet<Entity> m_WaitGaveUp = new HashSet<Entity>();   // citizens that went home from a wait on m_WaitDay
         private uint m_WaitDay = uint.MaxValue;
         private int m_WaitToLift, m_WaitToLunch, m_WaitHome;   // this load
@@ -19,24 +20,58 @@ namespace SkiResortMod.Systems
         private void ForgetWaits()
         {
             m_TopOpensAt.Clear();
+            m_TopLitOpensAt.Clear();
             m_WaitGaveUp.Clear();
             m_WaitDay = uint.MaxValue;
             m_WaitToLift = m_WaitToLunch = m_WaitHome = 0;
         }
 
         /// <summary>The frames the waiting lifts open (SkiCarrierSystem.PublishTopBlocked, each graph pass). Null: none.</summary>
-        internal void SetTopOpensAt(Dictionary<Entity, uint> opens)
+        internal void SetTopOpensAt(Dictionary<Entity, uint> opens, Dictionary<Entity, uint> litOpens)
         {
-            m_TopOpensAt.Clear();
-            if (opens != null)
-                foreach (KeyValuePair<Entity, uint> kv in opens)
-                    m_TopOpensAt[kv.Key] = kv.Value;
+            Copy(opens, m_TopOpensAt);
+            Copy(litOpens, m_TopLitOpensAt);
         }
 
-        /// <summary>The clock minute (0..1439) the lift at this base opens after avalanche control, -1 when it does not wait or the time is not
-        /// known. The same clock as the trail's own "until" (SkiHazardSystem.TrailHub).</summary>
-        internal int OpensMinuteOf(Entity baseStation) =>
-            m_Time == null || !m_TopOpensAt.TryGetValue(baseStation, out uint opens) ? -1
+        private static void Copy(Dictionary<Entity, uint> from, Dictionary<Entity, uint> to)
+        {
+            to.Clear();
+            if (from != null)
+                foreach (KeyValuePair<Entity, uint> kv in from)
+                    to[kv.Key] = kv.Value;
+        }
+
+        /// <summary>The clock minute (0..1439) the lift at this base opens after avalanche control, -1 when it does not wait, the time is not
+        /// known, or its trails are closed for the day by then (DaylightRules.ControlAtLift).</summary>
+        internal int OpensMinuteOf(Entity baseStation)
+        {
+            ControlAt(baseStation, out _, out int opensMin);
+            return opensMin;
+        }
+
+        /// <summary>The hub's reason of a lift that waits for avalanche control: Night or Dark once its trails are closed for the night and the
+        /// control ends before they open again. Display only, as ClosedWhyOf.</summary>
+        private LiftClosedWhy OpeningWhyOf(Entity baseStation) =>
+            ControlAt(baseStation, out bool night, out _) != ControlWords.Night ? LiftClosedWhy.Opening : night ? LiftClosedWhy.Night : LiftClosedWhy.Dark;
+
+        private ControlWords ControlAt(Entity baseStation, out bool night, out int opensMin)
+        {
+            TopOf(baseStation, out Entity top);
+            night = m_Charge != null && m_Charge.IsOutOfHours(baseStation, top);
+            if (m_Time == null)
+            {
+                opensMin = -1;
+                return ControlWords.Until;
+            }
+            m_Seasons ??= World.GetExistingSystemManaged<SkiSeasonSystem>();
+            bool over = m_Seasons != null && m_Charge != null && m_Seasons.IsOverByMorning(m_Charge.AreaOfStation(baseStation));
+            return DaylightRules.ControlAtLift(ControlMinute(m_TopOpensAt, baseStation), ControlMinute(m_TopLitOpensAt, baseStation),
+                                               SkiDayRules.HourOf(m_Time.normalizedTime), DaylightSystem.Today, night, over, out opensMin);
+        }
+
+        /// <summary>The same clock as the trail's own "until" (SkiHazardSystem.TrailHub).</summary>
+        private int ControlMinute(Dictionary<Entity, uint> opensAt, Entity baseStation) =>
+            !opensAt.TryGetValue(baseStation, out uint opens) ? -1
                 : AvalancheRules.MinuteOfFrame((int)opens, m_Simulation.frameIndex, SkiDayRules.HourOf(m_Time.normalizedTime) * 60.0);
 
         /// <summary>Day rider <paramref name="r"/>, ready in the line of a lift that waits for avalanche control, leaves it now. True: the line

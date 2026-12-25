@@ -17,14 +17,14 @@ import { FOCUS_DISABLED, InputActionConsumer } from "cs2/input";
 import { Unit } from "cs2/l10n";
 import {
   BAND, GRADE_SCHEME, LIFT_STATUS, LIFT_TYPE_IDS, OPEN_STATE, TRAIL_MAP_LAYER, TRAIL_MAP_PANO_STATE,
-  TRAIL_MAP_EXPORT, TRAIL_MAP_EXPORT_SIZE, TRAIL_MAP_SPOT, TRAIL_MAP_UNITS, TRAIL_MAP_VIEW, displayUnits$, gradeScheme$, hubTriggers, isNullEntity, lifts$, resortLive$, resorts$, runs$,
+  TRAIL_MAP_EXPORT, TRAIL_MAP_EXPORT_SIZE, TRAIL_MAP_SPOT, TRAIL_MAP_UNITS, TRAIL_MAP_VIEW, displayUnits$, entityId, gradeScheme$, hubTriggers, isNullEntity, liftRiders$, lifts$, resortLive$, resorts$, runs$,
   selectedResort$, trailMap$,
 } from "../bindings";
 import type { TrailMapLift, TrailMapTrail } from "../bindings";
 import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
 import { BAND_NAME, HUB_FMT, HUB_LOC, LIFT_TYPE, euClassEntry } from "./hubText";
-import { liveOf, mountainFacts, rootFontPx } from "./hubRules";
+import { areaTrailsNight, liveOf, mountainFacts, rootFontPx, trailNightMin, trailStateShown } from "./hubRules";
 import { BandMarker, LocText, Num, Tip, TipLines, ToggleAct, cx, numArg, useResetAfter } from "./parts";
 import { currentResort, liftsOf, resortEntries, runsOf } from "./resortData";
 import {
@@ -118,10 +118,9 @@ function PictoSwatch({ id }: { id: number }): JSX.Element {
   );
 }
 
-function Spine({ r, color, sizeM }: { r: TrailMapTrail; color: string; sizeM: number }): JSX.Element {
+function Spine({ r, color, sizeM, closed }: { r: TrailMapTrail; color: string; sizeM: number; closed: boolean }): JSX.Element {
   const w = strokeWidthU(r.widthM, sizeM, 5);
   const natural = r.trailKind === 2;
-  const closed = r.openState === OPEN_STATE.Closed;
   const { dash, gap } = dashPattern(w);
   const pieces = natural ? dashes(r.pts, dash, gap) : [r.pts];
   // dash pieces end square (a round cap would add half the stroke to each end and close every gap); a solid trail keeps round ends
@@ -169,8 +168,7 @@ function marks(pairs: readonly number[], pts: readonly number[]): number[][] {
 }
 
 /** A bowl or an old run area: a tinted outline; a closed one is the outline alone, no tint (hollow, like a closed spine). */
-function Outline({ r, color }: { r: TrailMapTrail; color: string }): JSX.Element {
-  const closed = r.openState === OPEN_STATE.Closed;
+function Outline({ r, color, closed }: { r: TrailMapTrail; color: string; closed: boolean }): JSX.Element {
   return (
     <polygon points={pointsAttr(r.pts)} fill={closed ? "none" : color} fillOpacity={0.28} stroke={color} strokeWidth={3} strokeLinejoin="round" />
   );
@@ -506,6 +504,7 @@ export function TrailMapPanel(): JSX.Element | null {
   const runs = useValue(runs$);
   const liftRows = useValue(lifts$);
   const liveRows = useValue(resortLive$);
+  const riders = useValue(liftRiders$);
 
   // The relief image, or the cells. C# hears a failed URL (it logs one line and sends "" for the rest of the load). The
   // cells are built only while they draw.
@@ -534,16 +533,26 @@ export function TrailMapPanel(): JSX.Element | null {
   // Trail and cat track lines are drawn (and named) smoothed (corner cutting, ends pinned); lifts stay straight cables
   const trailsS = useMemo(() => map.trails.map((r) => (isSpine(r.trailKind, r.loop) ? { ...r, pts: smoothLine(r.pts) } : r)), [map.trails]);
   const bar = useMemo(() => scaleBar(map.sizeM, units.lengthImperial, SCALE_MAX_U), [map.sizeM, units.lengthImperial]);
+  // The trails drawn closed: by the snow or the player (TrailMapTrail.openState), or for the night as in the Trails list. The names keep
+  // their places at dusk (planLabels reads openState).
+  const areaLive = liveOf(liveRows, selected);
+  const areaNight = areaTrailsNight(areaLive, liftsOf(liftRows, selected), riders, selected);
+  const litNight = trailNightMin(areaNight, areaLive, true), unlitNight = trailNightMin(areaNight, areaLive, false);
+  const shut = useMemo(() => {
+    const lit = new Set<string>();
+    for (const r of runs ?? []) if (r && r.lightSpacingM > 0) lit.add(entityId(r.entity));
+    return map.trails.map((r) => trailStateShown(r.openState, false, lit.has(entityId(r.entity)) ? litNight : unlitNight) === OPEN_STATE.Closed);
+  }, [map.trails, runs, litNight, unlitNight]);
   const has = useMemo<LegendHas>(() => ({
     natural: map.trails.some((r) => r.trailKind === 2 && isSpine(r.trailKind, r.loop)),
-    closed: map.trails.some((r) => r.openState === OPEN_STATE.Closed),
+    closed: shut.some((x) => x),
     bowl: map.trails.some((r) => !isSpine(r.trailKind, r.loop) && r.pts.length >= 6),
     thin: map.trails.some((r) => r.thin.length > 0),
     icy: map.trails.some((r) => r.icy.length > 0),
     park: map.trails.some((r) => (r.park ?? 0) > 0),
     forest: imgOn && reliefHas(map.reliefLayers ?? 0, TRAIL_MAP_LAYER.Forest),
     water: imgOn && reliefHas(map.reliefLayers ?? 0, TRAIL_MAP_LAYER.Water),
-  }), [map.trails, imgOn, map.reliefLayers]);
+  }), [map.trails, shut, imgOn, map.reliefLayers]);
   // The chips grow with the text scale (the map is a fixed square), so the placement estimate does too. A style read at render: a scale
   // change re-renders the hub (the panel remounts its text), so the next render picks it up.
   // The chips also grow with
@@ -729,9 +738,9 @@ export function TrailMapPanel(): JSX.Element | null {
             {[MAP_COLOR.edge, MAP_COLOR.base].map((color, pass) => (map.bases ?? []).map((b, i) => b.lines.map((l, j) => (
               <polyline key={`ba${pass}-${i}-${j}`} points={pointsAttr(l)} fill="none" stroke={color} strokeWidth={pass === 0 ? 6 : 2.5} strokeLinecap="round" strokeLinejoin="round" />))))}
             {trailsS.map((r, i) => (!isSpine(r.trailKind, r.loop) && r.pts.length >= 6
-              ? <Outline key={`o${i}`} r={r} color={MAP_COLOR[mapColorKey(r.band, scheme, r.gradePct)]} /> : null))}
+              ? <Outline key={`o${i}`} r={r} closed={shut[i]} color={MAP_COLOR[mapColorKey(r.band, scheme, r.gradePct)]} /> : null))}
             {trailsS.map((r, i) => (isSpine(r.trailKind, r.loop) && r.pts.length >= 4
-              ? <Spine key={`p${i}`} r={r} color={MAP_COLOR[mapColorKey(r.band, scheme, r.gradePct)]} sizeM={map.sizeM} /> : null))}
+              ? <Spine key={`p${i}`} r={r} closed={shut[i]} color={MAP_COLOR[mapColorKey(r.band, scheme, r.gradePct)]} sizeM={map.sizeM} /> : null))}
             {map.lifts.map((l, i) => <Lift key={`l${i}`} l={l} />)}
             {trailsS.map((r, i) => <ParkBadge key={`pk${i}`} r={r} />)}
             {labels.map((k) => (k.pin ? (

@@ -1732,21 +1732,30 @@ namespace SkiResortMod.Systems
         private void ApplyAreaPrice(in Request r)
         {
             SkiLiftTicketSystem.AreaEdit edit;
-            if (!Enum.TryParse(r.Text, out edit))
+            if (!Enum.TryParse(r.Text, out edit) || !IsSignRequest(r, $"area price {edit}({r.Int})"))
                 return;
             m_LiftTicket ??= World.GetOrCreateSystemManaged<SkiLiftTicketSystem>();
             string text = m_LiftTicket.EditArea(r.Entity, edit, r.Int);
-            LastTriggerText = $"area price {edit}({r.Int}) -> {(text ?? "refused: no such ski area")}";
-            if (text == null)
-            {
-                Mod.Log.Warn($"Hub: area price {edit}({r.Int}) refused, sign {r.Entity.Index}:{r.Entity.Version} is not a live ski area{SourceSuffix(r.Source)}");
-                return;
-            }
-            Mod.Log.Info($"Hub: {text}{SourceSuffix(r.Source)}");
+            LastTriggerText = $"area price {edit}({r.Int}) -> {text ?? "refused"}";
+            if (text != null)
+                Mod.Log.Info($"Hub: {text}{SourceSuffix(r.Source)}");
+        }
+
+        /// <summary>The request names a live Welcome Sign, else a WARN and false. An entity id is reused: a stale one can name any object of the
+        /// city, and an area's saved value must never go on it.</summary>
+        private bool IsSignRequest(in Request r, string what)
+        {
+            if (m_Ownership.IsLiveGate(r.Entity))
+                return true;
+            LastTriggerText = $"{what} -> refused: no such ski area";
+            Mod.Log.Warn($"Hub: {what} refused, sign {SkiLog.Ent(r.Entity)} is not a live ski area{SourceSuffix(r.Source)}");
+            return false;
         }
 
         private void ApplyAreaSeason(in Request r)
         {
+            if (!IsSignRequest(r, $"season months {r.Int}"))
+                return;
             LastTriggerText = $"season months {SkiLog.Ent(r.Entity)} {r.Int}";
             if (r.Int >= 0)
                 m_Seasons.Edit(r.Entity, r.Int & 15, r.Int >> 4, "hub" + SourceSuffix(r.Source));

@@ -1606,7 +1606,7 @@ export interface RunLive {
   icyM: number;
   /** RUN_HAZARD. 0 none (always 0 for a run area and with the switch off). */
   hazard: number;
-  /** The clock minute 0..1439 the hazard closure ends. -1 none or unknown. */
+  /** The clock minute 0..1439 the hazard closure ends. -1 none, unknown, or a control that ends when the trail is closed for the night. */
   hazardUntilMin: number;
   /** The trail's own danger word 0..4. -1 unknown (a cat track, a trail with no start zone). */
   hazardLevel: number;
@@ -1758,7 +1758,7 @@ export interface LiftRiderCount {
   feed: number;
   /** LIFT_CLOSED_WHY: why a Closing / Closed lift takes no riders. 0 none. */
   closedWhy: number;
-  /** closedWhy Opening: the clock minute (0..1439) avalanche control lets it open. -1 none or unknown. */
+  /** closedWhy Opening: the clock minute (0..1439) avalanche control lets it open. -1 none, unknown, or not before its trails close. */
   opensMin: number;
 }
 

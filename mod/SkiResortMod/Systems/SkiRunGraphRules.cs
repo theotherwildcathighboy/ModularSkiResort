@@ -115,7 +115,7 @@ namespace SkiResortMod.Systems
     public struct TopTally
     {
         public int Runs, Open, Timed, Unlit;
-        public uint OpensAt;   // the first end of a timed control, 0 = not known
+        public uint OpensAt, LitOpensAt;   // the first end of a timed control, and of one on a lit trail; 0 = none, or not known
     }
 
     public struct TopPick
@@ -890,6 +890,7 @@ namespace SkiResortMod.Systems
                 {
                     waits = true;
                     sum.OpensAt = EarlierOpening(sum.OpensAt, t.OpensAt);
+                    sum.LitOpensAt = EarlierOpening(sum.LitOpensAt, t.LitOpensAt);
                 }
             }
             sum.Timed = waits ? sum.Runs : 0;

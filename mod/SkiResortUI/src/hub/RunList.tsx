@@ -16,7 +16,7 @@ import type { RunLive, RunRow } from "../bindings";
 import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
 import { isRunKind } from "./buildItems";
-import { DANGER_WORDS, PATROL_RADIUS_M, TRAIL_SEASON_DONE, hectares, isCatTrackRow, closedWaitsForCheck, nightSnowLineShown, sameFields, snowBarsCm } from "./hubRules";
+import { DANGER_WORDS, PATROL_RADIUS_M, TRAIL_SEASON_DONE, hectares, isCatTrackRow, closedWaitsForCheck, nightSnowLineShown, sameFields, snowBarsCm, trailHazardShown, trailStateShown } from "./hubRules";
 import { clockText } from "./trailMapRules";
 import { sendHoverRun } from "./hubState";
 import { HUB_FMT, HUB_LOC, bandEntry, runFeaturesEntry } from "./hubText";
@@ -143,11 +143,11 @@ function trailState(row: RunRow, live: RunLive | undefined, gating: boolean, t: 
     : null;
   const gunLine = live ? gunLineOf(live, t) : null;
   // Why a trail takes no skiers for a hazard now, and its own danger word while it is Moderate or worse
-  const hz = live ? live.hazard : RUN_HAZARD.None;
+  const hz = trailHazardShown(live, night);
   const until = live ? clockText(live.hazardUntilMin, twelve) : null;
   // At night the trail reads the night first (the status line's words); its snow line follows only when the snow would still keep it
-  // shut in the morning (hubRules.nightSnowLineShown)
-  const nightLine = night === TRAIL_SEASON_DONE ? t(HUB_LOC.runOpenSeason) : night < 0 ? t(HUB_LOC.runOpenNoDaylight)
+  // shut in the morning (hubRules.nightSnowLineShown). A control that lasts past the opening names the time itself, so the night line goes
+  const nightLine = hz === RUN_HAZARD.Control && until ? null : night === TRAIL_SEASON_DONE ? t(HUB_LOC.runOpenSeason) : night < 0 ? t(HUB_LOC.runOpenNoDaylight)
     : night ? <LocText key="nt" entry={HUB_FMT.statusLineNight} args={{ TIME: clockText(night, twelve) ?? "–" }} /> : null;
   const snowAtNight = night && night !== TRAIL_SEASON_DONE && openLine && nightSnowLineShown(live) ? openLine : null;
   return {
@@ -348,9 +348,9 @@ function RunLineImpl(p: RunLineProps): JSX.Element {
   const typeName = isRunKind(row.kind) ? t(runFeaturesEntry(row.kind, row.gunSpacingM, row.lightSpacingM)) : "";
   const name = trailLabel(row.number, row.name || typeName);   // "12 Falcon Plunge" (number 0 = the name alone)
   const units = useUnits();   // the tooltip's area, slopes and snow depth (Options > Lengths and elevation, Slope, Weather)
-  // A trail the player closed reads Closed (the ring, the row dimmed) whatever its snow says
-  const state = row.closed ? OPEN_STATE.Closed : live ? live.openState : OPEN_STATE.None;
-  const hazard = live ? live.hazard : RUN_HAZARD.None;
+  // A trail the player closed, or one closed for the night, reads Closed (the ring, the row dimmed) whatever its snow says
+  const state = trailStateShown(live ? live.openState : OPEN_STATE.None, !!row.closed, p.night);
+  const hazard = trailHazardShown(live, p.night);
   const twelve = useTwelveHour();
   const inner = (
     <>

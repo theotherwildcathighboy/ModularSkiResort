@@ -7,7 +7,7 @@
  */
 import type { Entity } from "cs2/utils";
 import {
-  BUILD_ITEM_IDS, LIFT_TYPE_IDS, OPEN_STATE, GLADE_LEVEL_MAX, GLADE_LEVEL_MIN, LIFT_CLOSED_WHY, LIFT_FEED, LIFT_SERVICE, LIFT_STATE,QUICK_REJECT_BUCKETS, VARIETY_BAND, RUN_PROP_SPACING_OFF, RUN_SNOW_GAP, LIFT_STATUS, NEXT_STEP, PROBLEM, RESORT_STATUS, RUN_KIND, SEASON_HINT, LODGE_SEASON, SKI_DAY_LIMIT, SKI_DAY_STATE,
+  BUILD_ITEM_IDS, LIFT_TYPE_IDS, OPEN_STATE, GLADE_LEVEL_MAX, GLADE_LEVEL_MIN, LIFT_CLOSED_WHY, LIFT_FEED, LIFT_SERVICE, LIFT_STATE,QUICK_REJECT_BUCKETS, VARIETY_BAND, RUN_PROP_SPACING_OFF, RUN_HAZARD, RUN_SNOW_GAP, LIFT_STATUS, NEXT_STEP, PROBLEM, RESORT_STATUS, RUN_KIND, SEASON_HINT, LODGE_SEASON, SKI_DAY_LIMIT, SKI_DAY_STATE,
   TICKET_GATE, TRAIL_KIND, TRIP_PLANNER_UNKNOWN, CONVERT_PHASE, DANGER_CAUSE, entityId, sameEntity,
 } from "../bindings";
 import type {
@@ -3112,6 +3112,25 @@ export function trailNightMin(areaNight: boolean, live: (Pick<ResortLive, "dark"
   if (live && seasonDone(live)) return live.seasonOver === true && (dark || live.outOfHours === true) ? TRAIL_SEASON_DONE : 0;
   if (!areaNight && !dark) return 0;
   return lit || !live || !Number.isFinite(live.unlitOpenMin) ? LIFTS_OPEN_MIN : live.unlitOpenMin < 0 ? -1 : live.unlitOpenMin;
+}
+
+/** The state mark of a trail (the row's dot, the trail map): closed while it is closed for the night (`night` = trailNightMin) or by the
+ *  player, else its state by the snow (RunLive.openState, which does not move at dusk). */
+export function trailStateShown(openState: number, closedByPlayer: boolean, night: number): number {
+  return closedByPlayer || (night !== 0 && openState !== OPEN_STATE.None) ? OPEN_STATE.Closed : openState;
+}
+
+/** The hazard a trail's row names. At night a control without a time says nothing: it ends before the trail opens again (C#
+ *  DaylightRules.ControlWordsOf). */
+export function trailHazardShown(live: Pick<RunLive, "hazard" | "hazardUntilMin"> | null | undefined, night: number): number {
+  if (!live) return RUN_HAZARD.None;
+  return live.hazard === RUN_HAZARD.Control && night !== 0 && !(live.hazardUntilMin >= 0) ? RUN_HAZARD.None : live.hazard;
+}
+
+/** trailsNightClosed of the shown area, from its lift rows and the liftRiders snapshot (null = its counts are not there yet). */
+export function areaTrailsNight(live: ResortLive | null | undefined, lifts: readonly LiftRow[],
+  riders: { ready: boolean; sign: Entity; lifts: ReadonlyArray<{ entity: Entity; closed: boolean; closedWhy: number } | null | undefined> } | null | undefined, sign: Entity): boolean {
+  return trailsNightClosed(live, areaLifts(lifts, riders && riders.ready && sameEntity(riders.sign, sign) ? riders.lifts : null));
 }
 
 /** The share of a trail with enough snow that opens it (C# RunSnowRules.OpenAtShare 0.60; the "It opens at 60%" text). */

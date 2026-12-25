@@ -324,8 +324,14 @@ namespace SkiResortMod.Systems
         /// <summary>Why the lift takes no new riders, for the hub's word next to Closing / Closed (LiftClosedWhy,
         /// bindings LIFT_CLOSED_WHY). None while it takes riders. The order, a ruin first (HubRules.LiftClosedWhyOf): destroyed station, a
         /// slide's debris close, a storm hold, the player's Close, a timed morning control (the line waits), every trail at the top closed.
-        /// Read only.</summary>
+        /// A control that ends while the trails are closed for the night reads as the night (OpeningWhyOf). Read only.</summary>
         public LiftClosedWhy ClosedWhyOf(Entity baseStation)
+        {
+            LiftClosedWhy why = ClosedNowWhy(baseStation);
+            return why == LiftClosedWhy.Opening ? OpeningWhyOf(baseStation) : why;
+        }
+
+        private LiftClosedWhy ClosedNowWhy(Entity baseStation)
         {
             TopOf(baseStation, out Entity top);
             // Outside the lift hours the hub reads the lift closed for the night (lowest precedence: display only, boarding unchanged)

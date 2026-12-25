@@ -616,7 +616,7 @@ Appended fields and bindings by contract:
   colors `small`, `large`, `veryLarge` as "#rrggbb" from `AvalancheZoneColors`. Always observed, like `busCard`. It changes only when the
   view opens or closes and when the first scan ends. Every path writes every field.
 - 117 (why a lift is closed): `LiftRiderCount` has `opensMin` after `closedWhy`: the clock minute (0..1439) avalanche control lets the
-  lift open. It is -1 when the lift does not wait or the time is not known. `SkiRiderSystem.OpensMinuteOf` reads the frame that the graph
+  lift open. It is -1 when the lift does not wait, the time is not known, or its trails are closed by then (`DaylightRules.ControlAtLift`). `SkiRiderSystem.OpensMinuteOf` reads the frame that the graph
   pass published (`SetTopOpensAt`). The rider signature holds the reason and the minute.
 - 116 (snowfall now, danger cause): `SnowReport` appends `baseSnowNow` and `summitSnowNow` (`SnowNow`): -1 unknown, 0 none, 1 light,
   2 steady, 3 heavy. `ResortLive` has `dangerCause` after `dangerLevel` (`DangerCause`): 0 none, 1 new snow, 2 warm spell. It is the

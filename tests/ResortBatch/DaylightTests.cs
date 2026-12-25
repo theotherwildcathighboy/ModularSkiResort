@@ -29,6 +29,7 @@ namespace ResortBatch
             Hours();
             SkiDay();
             Word();
+            Control();
             Sources();
         }
 
@@ -130,6 +131,32 @@ namespace ResortBatch
                   Why(dark: true, player: true) == LiftClosedWhy.Player && Why(dark: true, storm: true) == LiftClosedWhy.Storm && Why() == LiftClosedWhy.None, "DL-5",
                   "Dark = 8, the lowest reason");
             Check(HubRules.LiftCapacityNow(1800f, LiftClosedWhy.Dark) == 1800f && !HubRules.LiftCarriesNow(0, true, LiftClosedWhy.Dark) && HubRules.LiftCarriesNow(0, true, LiftClosedWhy.None), "DL-5", "no guests now, its rated capacity stays");
+        }
+
+        /// <summary>DL-6: the words of an avalanche control beside the trail's own hours. Unlit trails close at 16:46, lit ones at 22:00.</summary>
+        private static void Control()
+        {
+            var day = new Daylight { Sunrise = 7.5, Sunset = 16.0 + 46.0 / 60.0 };
+            ControlWords W(int until, double hour, bool lit, bool areaClosed = false, bool over = false) =>
+                DaylightRules.ControlWordsOf(until, hour, lit, day, areaClosed, over);
+            const double evening = 19.0 + 11.0 / 60.0;
+            Check(W(660, 9.5, false) == ControlWords.Until && W(780, 11.0, true) == ControlWords.Until, "DL-6", "a control that ends by day names its end");
+            Check(W(1320, 10.0, false) == ControlWords.NoTime && W(1320, 10.0, true) == ControlWords.NoTime && W(1005, 15.0, false) == ControlWords.NoTime &&
+                  W(1005, 15.0, true) == ControlWords.Until, "DL-6", "a control up to the trail's close has no time: all day until 22:00, or 16:45 without lights");
+            Check(W(1320, evening, false) == ControlWords.Night && W(1260, evening, true) == ControlWords.Until && W(1320, evening, true) == ControlWords.NoTime &&
+                  W(1320, evening, true, areaClosed: true) == ControlWords.Night && W(30, 22.5, true) == ControlWords.Night, "DL-6",
+                  "19:11: without lights it is the night; a lit trail opens at 21:00, and not again with an end at 22:00");
+            Check(W(612, 6.0, true) == ControlWords.Until && W(612, 23.0, false) == ControlWords.Until && W(480, 6.0, false) == ControlWords.Night &&
+                  W(1320, 6.0, false) == ControlWords.NoTime, "DL-6", "past the morning's opening the end counts, before it the night, and a whole day has no time");
+            Check(W(1320, evening, false, over: true) == ControlWords.Night && W(612, 23.0, true, over: true) == ControlWords.Night && W(840, 13.0, false, over: true) == ControlWords.Until,
+                  "DL-6", "the last day: by day the end still counts, from the close on nothing opens");
+            var polar = new Daylight { Sunrise = 24.0, Sunset = 0.0 };
+            Check(DaylightRules.ControlWordsOf(660, 9.5, false, polar, false, false) == ControlWords.Night && W(-1, 12.0, false) == ControlWords.Until, "DL-6",
+                  "no daylight: never the control's end; an unknown end changes nothing");
+            ControlWords At(int any, int lit, double hour, out int min) => DaylightRules.ControlAtLift(any, lit, hour, day, false, false, out min);
+            Check(At(1320, -1, evening, out int a) == ControlWords.Night && a == -1 && At(1200, 1260, evening, out int b) == ControlWords.Until && b == 1260 &&
+                  At(660, 780, 9.5, out int c) == ControlWords.Until && c == 660 && At(1320, 1320, evening, out int d) == ControlWords.NoTime && d == -1, "DL-6",
+                  "a lift says the most any of its trails can: the lit trail's 21:00 after sunset, the first end by day");
         }
 
         private static readonly string[] s_Callers =

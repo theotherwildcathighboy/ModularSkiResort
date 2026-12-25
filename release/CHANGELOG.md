@@ -134,6 +134,8 @@ Notes...
 - The Today page keeps the same rows all day. Until now, lessons and lunches appeared only after the first one.
 - When snowmaking is off on every trail, the pump house and the snow note say so.
 - A closed lift now says why in the Lifts view, and when it opens after avalanche control. "Capacity, running lifts" no longer counts lifts that are closed for the night.
+- After closing time, the Trails view and the plan of the trail map now show every trail as closed.
+- Avalanche control no longer names a time after the trail's closing time.
 
 **Options:**
 - The options are now on six tabs: General, Guests, Mountain, Appearance, Building and Controls.

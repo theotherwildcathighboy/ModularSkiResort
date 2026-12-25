@@ -2445,6 +2445,10 @@ namespace SkiResortMod.Systems
                 if (trailKind > 0 && SkiHazardSystem.Current != null)
                     hazard = (int)SkiHazardSystem.Current.TrailHub(row.Entity, m_Simulation.frameIndex, SkiDayRules.HourOf(m_TimeSystem.normalizedTime) * 60.0,
                         out hazardUntil, out hazardLevel);
+                // the end of a control helps only when the trail takes skiers then (at night the hub's row then reads the night alone)
+                if (hazard == (int)HazardReason.Control && DaylightRules.ControlWordsOf(hazardUntil, SkiDayRules.HourOf(m_TimeSystem.normalizedTime),
+                        lightSpacing > 0, Daylight.Today, false, bound && m_Seasons.IsOverByMorning(row.Gate)) != ControlWords.Until)
+                    hazardUntil = -1;
                 if (bound && hazard == (int)HazardReason.Danger)
                     m_Work[resort].HazardClosed++;
                 else if (bound && hazard == (int)HazardReason.Debris)

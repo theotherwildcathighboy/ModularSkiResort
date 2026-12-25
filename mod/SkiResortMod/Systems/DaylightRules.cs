@@ -13,6 +13,10 @@ namespace SkiResortMod.Systems
     /// is not up yet: the line at its lift waits.</summary>
     public enum DarkPhase : byte { Day = 0, Evening = 1, Morning = 2 }
 
+    /// <summary>What the hub says of a closure by avalanche control: its end, the closure without a time (the trail opens no more today), or
+    /// only the night (it is closed for the night, and the control ends before it opens again).</summary>
+    public enum ControlWords : byte { Until = 0, NoTime = 1, Night = 2 }
+
     /// <summary>One day's sun, in hours of the game clock. Sunset 24 = the sun does not set, Sunrise 24 with Sunset 0 = it does not
     /// rise.</summary>
     public struct Daylight
@@ -111,6 +115,39 @@ namespace SkiResortMod.Systems
             if (close <= 0.0 || hour >= close || hour < SkiDayRules.ClaimStartHour)
                 return DarkPhase.Evening;
             return hour < day.Sunrise ? DarkPhase.Morning : DarkPhase.Day;
+        }
+
+        /// <summary>A control that ends later than this before the trail's close opens it no more that day (game hours).</summary>
+        public const double ControlUseHours = 0.25;
+
+        /// <summary>What a trail with lights (<paramref name="lit"/>) or without says of a control that ends at the clock minute
+        /// <paramref name="untilMin"/> (-1 = not known: Until). <paramref name="areaClosed"/> = the area is outside its lift hours,
+        /// <paramref name="seasonOver"/> = no trail of it opens in the coming morning.</summary>
+        public static ControlWords ControlWordsOf(int untilMin, double hour, bool lit, in Daylight day, bool areaClosed, bool seasonOver)
+        {
+            if (untilMin < 0 || double.IsNaN(hour))
+                return ControlWords.Until;
+            const double minute = 1.0 / 60.0;
+            double open = lit ? SkiDayRules.LiftsOpenHour : DayOpenHour(day), close = lit ? SkiDayRules.NightCloseHour : DayCloseHour(day);
+            double end = untilMin / 60.0;
+            if (end < hour - minute)
+                end += 24.0;   // tomorrow
+            if (close > 0.0 && hour >= open && hour < close)
+                return end < close - ControlUseHours ? ControlWords.Until : areaClosed ? ControlWords.Night : ControlWords.NoTime;
+            double next = hour < open ? 0.0 : 24.0;   // the day it opens again, from today's midnight
+            if (close <= 0.0 || seasonOver || end <= next + open + minute)
+                return ControlWords.Night;
+            return end < next + close - ControlUseHours ? ControlWords.Until : ControlWords.NoTime;
+        }
+
+        /// <summary>ControlWordsOf of a lift that waits for its trails: the most any of them can say. <paramref name="anyMin"/> = the first end
+        /// among them, <paramref name="litMin"/> = among the lit ones (-1 = none). <paramref name="opensMin"/> = the time to show, -1 = none.</summary>
+        public static ControlWords ControlAtLift(int anyMin, int litMin, double hour, in Daylight day, bool areaClosed, bool seasonOver, out int opensMin)
+        {
+            ControlWords any = ControlWordsOf(anyMin, hour, false, day, areaClosed, seasonOver);
+            ControlWords lit = litMin < 0 ? ControlWords.Night : ControlWordsOf(litMin, hour, true, day, areaClosed, seasonOver);
+            opensMin = any == ControlWords.Until ? anyMin : lit == ControlWords.Until ? litMin : -1;
+            return any < lit ? any : lit;
         }
 
         /// <summary>The trail takes no new skier for the dark: it has no lights and the sun is down.</summary>
