@@ -1,8 +1,27 @@
 # TBarStationPadSystem: level ground at the T-bar's stations
 
-A T-bar rider stands on the ground, so the last 12 m before the top wheel must be level. The station prefabs hold a pad for it
-(`BuildingTerraformOverride`): a cut to local z -20, 12 m past the lot's line side. The base cuts and never fills (`m_DontRaise`). The top cuts and fills.
+A T-bar rider stands on the ground, so the last meters before the top wheel must be level. The station prefabs hold a pad for it
+(`BuildingTerraformOverride`). The base cuts and never fills (`m_DontRaise`).
 Engine citations are `File.cs:line` against the Game.dll decompile 1.7.0f1.
+
+## How far the game draws a pad
+
+The terrain draws a lot out to its smoothing width past the lot: `max(8, |size| / 12)`, 8 m for these lots. The offsets of the prefab
+do not move this limit. A level part that reaches past it ends there with a hard edge, one terrain cell (3.5 m) wide. This is a reading of
+heights in the game, because the terrain shader is not in the decompile. The heights read beside a base and a top
+station fit it within 0.1 m (LiftBatch TB-34).
+
+- The top's level part goes to local z -20 in the prefab. The game draws it to -16, 8 m past the stub tip (`StationAlign.DrawnBackZ`).
+- The base's level part ends at its lot, local z -8. The next 8 m are the soft edge, a bank that the rope can follow. With a level part to
+  -20, a slope of 11 % gave a bank 2.4 m high in one cell. No tower could hold the rope over it.
+- The chair and gondola bases also have a level part of 12 m past the lot. The lift tool still plans with all of it.
+
+## The placement of the base
+
+A base on too steep ground leaves a bank that no T-bar line can cross (`TBAR_BASE`). `StationFacingRefusalSystem` refuses such a
+station while the player holds it, with the same sentence. It asks `LiftLineInput.TBarBaseFits`, which plans a test line of 120 m over the
+ground there and reads the answer of `TBarLine`. So a base that may stand never gets this refusal from its line. The limit is about 21 % on
+an even slope. A base that joins the end of a built line is not judged.
 
 ## The height in the object tool
 
@@ -10,28 +29,25 @@ Vanilla stands a road-side building on the ground at its lot front (`ObjectToolS
 station is its downhill side, so the whole pad is cut. The front of a top station is its uphill side. The approach then lies lower
 than the station, and a cut does nothing there.
 
-A pad that only cuts stands in a pit: on a slope of 22 % the top station was 6 m under the ground behind it. So the top station also fills.
-`StationAlign.FillM` gives the height over the lowest ground of the pad: half of the pad's rise. The filled edge makes a ramp of 8 m.
-This ramp stays under 42 % (`TBarRules.FillRampGrade`), so a steep hill gets less fill. The ramp lies outside the pad, on the
-line side, so the slope of the ground there sets the limit. At 22 % the fill is 1.6 m and the station is 4.6 m deep.
-The base station cannot do this. Its front stands at a road, and the game sets its height there.
+So the top station stands on the lowest ground of its drawn pad (`StationAlign.LevelPlane`). At 22 % it is 5.3 m under the ground behind it.
+A higher station would need a step at the pad's edge, because no ramp is drawn there. The rope would then pass too low over that step.
+The first tower stands 12 m from the station or farther. The highest tower holds the rope at 4.8 m.
 
 - `CalculateHeight` adds `PlaceableObjectData.m_PlacementOffset.y`. While the tool holds the top station, the system sets this offset
   so that the station stands at `StationAlign.LevelPlane`.
 - `ObjectToolSystem.InitializeRaycast` (:3328) also takes the offset out of the mouse ray. A new offset moves the point that the ray
   hits, so the offset goes half of the way per frame. It is exact when the rest is under 0.02 m.
 - The offset is prefab data in memory. It gets its own value back when the tool drops the prefab, at a load and at an error.
-- The station stands at most 6 m (`StationAlign.MaxSinkM`) under the highest ground of its pad. This covers an even slope up to about
-  28 % and a level hilltop behind a slope of 40 %. On a steeper hill the ramp up to the pad is steeper than 55 %, and the lift tool
-  refuses the line (`TBAR_TOP`).
+- The station stands at most 6 m (`StationAlign.MaxSinkM`) under the highest ground of its pad. The rope clears the pad's
+  edge on a slope up to about 24 %, also with a level hilltop behind it. On a steeper hill the lift tool refuses the line (`TBAR_TOP`).
 
 `StationPlaceToolSystem.ResolveY` and `LiftLineToolSystem.EndRope` use the same plane, so a queued station and an open line end agree
 with a station placed by hand.
 
 ## The redraw
 
-`TerrainSystem` draws a changed building's area from its lot bounds plus a small margin. The pad goes 12 m past the lot, and its soft
-edge 8 m more. That part would keep the old ground until the next load. So the system calls `TerrainSystem.OnAreaChanged` (:5365)
+`TerrainSystem` draws a changed building's area from its lot bounds plus a small margin. The pad goes 8 m past the
+lot. That part would keep the old ground until the next load. So the system calls `TerrainSystem.OnAreaChanged` (:5365)
 for the whole pad, once for each T-bar station that is built, moved or deleted. It remembers the transform of each station, so an
 update in place redraws nothing. After a load it only records the stations.
 

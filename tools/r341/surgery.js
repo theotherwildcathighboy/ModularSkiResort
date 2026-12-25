@@ -58,9 +58,9 @@ const LAMP = "cfc12fde01d9da24b86ddedd657eaae1";     // vanilla wall lamp
 const LOT_DEPTH = 2, STUB_Z = [-5, -6, -7, -8], RUNWAY = 12;
 const STATIONS = {
     SkiTBarBaseStationBuilding: { from: "SkiBaseStationBuilding", mesh: "SkiTBarBaseA", oldMesh: "SkiLiftBaseStationT", cost: [60000, 30000], upkeep: [3000, 1500], power: [1500, 700],
-        ropeZ: -3.26, lamp: [-4.46, 2.36, -2.31], lampRot: [0, 1, 0, 0], pad: true },
+        ropeZ: -3.26, lamp: [-4.46, 2.36, -2.31], lampRot: [0, 1, 0, 0], pad: 0 },
     SkiTBarTopStationBuilding: { from: "SkiTopStationBuilding", mesh: "SkiTBarTopA", oldMesh: "SkiLiftTopStationU", cost: [30000, 15000], upkeep: [1000, 500], power: [0, 0],
-        ropeZ: -2.28, lamp: [-4.13, 2.36, -0.17], lampRot: [0, 0, 0, 1], pad: true, fills: true },
+        ropeZ: -2.28, lamp: [-4.13, 2.36, -0.17], lampRot: [0, 0, 0, 1], pad: RUNWAY, fills: true },
 };
 const STATION_ROPE_Y = 3.4;
 const ASSETS = { SkiTBarHangerA: "chairs/O", SkiTBarStickA: "chairs/O", SkiTBarTower41A: "towers/P", SkiTBarTower44A: "towers/P", SkiTBarTower48A: "towers/P",
@@ -376,11 +376,12 @@ function station(name, c) {
     });
     if (!lamps) die(`${c.from}: no wall lamp row`);
     t = swap(t, "CID:" + mesh(c.oldMesh).cid, "CID:" + mesh(c.mesh).cid);
-    if (c.pad) {
-        // a level pad to 12 m behind the lot on the line side, as at every base: the level part is counted from the mesh, the soft edge from the lot.
-        // The fixed-grip top keeps the slope, so the T-bar's top opens its cut window here. The base only cuts, the top cuts and fills.
-        const back = -LOT_DEPTH * 4 - RUNWAY;
-        t = setVec(t, "m_SmoothMinOffset", [0, -RUNWAY]);
+    if (c.pad !== undefined) {
+        // a level pad to c.pad behind the lot on the line side: the level part is counted from the mesh, the soft edge from the lot.
+        // The game draws a pad to 8 m past the lot and no farther. The base ends its level part at the lot, so these 8 m are a soft bank that the
+        // rope can follow. The top stays level over them (riders let go there). The base only cuts, the top cuts and fills.
+        const back = -LOT_DEPTH * 4 - c.pad;
+        t = setVec(t, "m_SmoothMinOffset", [0, 0 - c.pad]);
         t = sub(t, /"m_DontLower": (?:true|false)/, '"m_DontLower": false');
         t = sub(t, /"m_DontRaise": (?:true|false)/, `"m_DontRaise": ${!c.fills}`);
         t = setVec(t, "m_LevelMinOffset", [0, r4(back - manifest(c.mesh).bounds_game.min[2])]);
