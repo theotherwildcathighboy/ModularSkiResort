@@ -50,8 +50,25 @@ namespace SkiTestBridge
                     };
                 }
             }
+            object holders = MarketField(mem, "Holders");
+            JObject Plans(string which)   // the pass holders' own plans of one day, 05:00 to 05:00
+            {
+                object day = MarketField(holders, which);
+                if (day == null)
+                    return null;
+                var row = new JObject();
+                foreach (string field in new[] { "Picked", "NotFree", "NoTrip", "NoRoom", "Sent", "Dropped", "Arrived", "Gate", "Share" })
+                    row[char.ToLowerInvariant(field[0]) + field.Substring(1)] = MarketToken(MarketField(day, field));
+                return row;
+            }
             return new JObject
             {
+                // null on a build without them. people, households: with a pass that is good here, -1 = not counted since the load
+                ["holders"] = holders == null ? null : new JObject
+                {
+                    ["people"] = MarketToken(MarketField(holders, "People")), ["households"] = MarketToken(MarketField(holders, "Homes")),
+                    ["today"] = Plans("Today"), ["lastDay"] = Plans("Last"),
+                },
                 ["lastMonth"] = MarketDay(days, mem, "Last"),
                 ["thisMonth"] = MarketDay(days, mem, "This"),
                 ["trips"] = trips,

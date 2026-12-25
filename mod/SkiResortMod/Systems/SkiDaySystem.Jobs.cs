@@ -4,7 +4,7 @@
 // Vanilla writes:
 // - ClaimJob: Leisure.m_TargetAgent + m_LastPossibleFrame, one TripNeeded and the car-reserve queue
 // - ResolveJob: the deadline pull (Leisure.m_LastPossibleFrame)
-// No structural change, no command buffer.
+// No structural change, no command buffer (a pass holder's own plan: SkiDaySystem.Holders.cs, on the main thread).
 // Burst rules: no managed type, string or exception. Every component read is a TryGetComponent / HasComponent / TryGetBuffer.
 // A destroyed lodge or a gone citizen is a normal input: Release builds run without collection checks, so an unguarded lookup reads a
 // dead chunk slot. Every index into a snapshot array is range-checked. One access mode per type per job. The jobs run on one chain.
@@ -72,6 +72,7 @@ namespace SkiResortMod.Systems
             // SkiDayTiming.TripPhasesOf books them as waits, not walks.
             public ushort WaitPassesBeforeRide, WaitPassesSinceRide;
             public byte Line;             // 1 = without a car to a lodge with a line stop near it (LineTripHours, LineConfidence)
+            public byte Planned;          // 1 = a pass holder's plan for today (SkiPassDayRules)
             public float FirstStopM;     // straight line from the origin to the first stop (first wait) or to the first vehicle (first ride)
             public int Fare;              // the first transit line's TransportLine.m_TicketPrice (FareOf), -1 = not read
         }
@@ -275,6 +276,8 @@ namespace SkiResortMod.Systems
             public int BeforeLoad;      // residents from before the load who are still on the way or here (CountBeforeLoadJob)
             public double DrawPart;     // the part of the extra draw this hill gets (1, or SkiDayRules.DrawStartPart at first after a load)
             public byte CutOff;         // 1 = avalanche debris on the sign's or a base station's road (SkiHazardSystem.CutOffArea)
+            public double HolderShare;  // the part of the pass holders who want to ski today (SkiPassDayRules.Share), before the room
+            public double HolderPeople; // the people in households whose pass is good here, -1 = not counted yet
         }
 
         /// <summary>One active lodge of the snapshot (the sign itself excluded). Lodges of one area are contiguous.
@@ -331,6 +334,10 @@ namespace SkiResortMod.Systems
             // The draw of this pass (SkiDayRules.Draw) and how many more residents may come with it (DrawPlaces, int.MaxValue without a draw).
             public double Draw;
             public int DrawPlaces;
+            // The pass holders' own plans (SkiDaySystem.Holders.cs): the slice's households and people whose pass is good here, and what became of
+            // the plans that ended in this pass. Dropped = not free any more at the hand-over, asked again.
+            public double HolderHomes, HolderPeople;
+            public int HolderPicked, HolderNotFree, HolderNoTrip, HolderNoRoom, HolderSent, HolderDropped;
         }
 
         /// <summary>ResolveJob's per-area outcome counters (one extra row for orphans).</summary>
@@ -338,6 +345,7 @@ namespace SkiResortMod.Systems
         {
             public int ArrivedDepot;   // of the arrivals, those whose claim target was a bus depot
             public int ArrivedLine;    // of ArrivedNoCar, those whose lodge had a line stop near it at the claim
+            public int ArrivedPlanned; // of the arrivals, the pass holders' own plans
             public int Residents;      // per-pass snapshot: of OnTheWay + OnSite, the residents (SkiDayRules.DrawPlaces)
             public int OutOfTime;      // of the pass's failures, those still on the way when the time ran out (ReachCause.OutOfTime)
             public int OnTheWay, OnSite, ArrivedWalk, ArrivedCar, ArrivedNoCar, ArrivedTourists, Gone,
@@ -391,6 +399,7 @@ namespace SkiResortMod.Systems
             public const int RejectBase = 4;   // + (int)SkiDayRules.Reject, 0..8 (4 = passed)
             public const int FreshLocals = 13, FreshTourists = 14, FreshWithCar = 15, ShoppingNeed = 16, LeavingToday = 17,
                              Claimed = 18, CapReached = 19, WalkRan = 20,
+                             HoldersLooked = 22,   // people of pass households in the slice of step C
                              OutOfReach = 21;   // citizens at home or in a hotel beyond every open area's reach: skipped before any household read (not in Walked)
             public const int Count = 24;
         }
@@ -738,6 +747,16 @@ namespace SkiResortMod.Systems
                     byte purpose = hasTp ? (byte)tp.m_Purpose : (byte)0;
                     ResolveOut ro = Out[r];
 
+                    if (c.ClaimFrame == Now)
+                    {
+                        // A holder's plan handed over in this frame (HandPlans): its Leisure and trip play back after this pass. It takes its room now.
+                        ro.OnTheWay++;
+                        ro.Residents++;
+                        ro.NotLeft++;
+                        Out[r] = ro;
+                        Claims[w++] = c;
+                        continue;
+                    }
                     if (c.State == 2)
                     {
                         // Exit watch: the visit is over. Is the guest out of the lodge yet? 0 keep watching, 1 recorded and dropped, 2 now followed
@@ -1220,6 +1239,8 @@ namespace SkiResortMod.Systems
                     ro.ArrivedDepot++;
                 if (c.Line != 0)
                     ro.ArrivedLine++;
+                if (c.Planned != 0)
+                    ro.ArrivedPlanned++;
                 if (ro.HasFirst == 0)
                 {
                     ro.HasFirst = 1;
@@ -1807,9 +1828,10 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>Step A (always): lodge verdicts, capacity, area state. Step B (an area Open, a knob on, under
-        /// ClaimsCap): the candidate walk over m_CandidateQuery's chunks and the claim.</summary>
+        /// ClaimsCap): the candidate walk over m_CandidateQuery's chunks and the claim. Step C (SkiDaySystem.Holders.cs): the pass holders'
+        /// own plans, after step B in the same room and the same lots.</summary>
         [BurstCompile]
-        private struct ClaimJob : IJob
+        private partial struct ClaimJob : IJob
         {
             // m_CandidateQuery's chunks and type handles. Leisure and TripNeeded are the claim's two writes.
             [ReadOnly] public NativeList<ArchetypeChunk> Chunks;
@@ -1868,6 +1890,16 @@ namespace SkiResortMod.Systems
             public NativeArray<int> Measure;        // areas × CM.Count, zeroed by the system before scheduling
             public NativeQueue<Entity>.ParallelWriter CarReserve;
 
+            // step C: the pass holders' own plans
+            [ReadOnly] public NativeList<ArchetypeChunk> HolderChunks;   // m_HolderQuery's, empty without a turn
+            [ReadOnly] public ComponentTypeHandle<SkiSeasonPass> HolderPassType;
+            [ReadOnly] public ComponentLookup<Game.Events.InDanger> Dangers;
+            [ReadOnly] public NativeList<HolderCar> PlanCars;            // the plans handed over before this pass that need a car
+            public NativeParallelHashSet<Entity> HolderSent;             // the holders sent today
+            public NativeList<HolderPlan> Plans;                         // out: handed over by the next pass (HandPlans)
+            public EntityQueryMask FreeMask;
+            public int Turn;                                             // the slice of this pass, -1 = none
+
             // pass inputs
             public uint Now;
             public float TimeOfDay;
@@ -1891,15 +1923,18 @@ namespace SkiResortMod.Systems
             public void Execute()
             {
                 int areaCount = math.min(Areas.Length, Out.Length);
-                bool anyOpen = StepA(areaCount);
-                if (!anyOpen || (Knobs.LocalsPct <= 0 && Knobs.TouristsPct <= 0))
+                bool walk = StepA(areaCount) && (Knobs.LocalsPct > 0 || Knobs.TouristsPct > 0);
+                for (int i = 0; i < PlanCars.Length; i++)
+                    CarReserve.Enqueue(PlanCars[i].Citizen);
+                if (!walk && Turn < 0)
                     return;
                 if (Claims.Length >= Tuning.ClaimsCap)
                 {
                     PassStats[Stat.CapReached] = 1;
                     return;
                 }
-                PassStats[Stat.WalkRan] = 1;
+                if (walk)
+                    PassStats[Stat.WalkRan] = 1;
                 var active = new NativeArray<int>(areaCount, Allocator.Temp);
                 for (int a = 0; a < areaCount; a++)
                     active[a] = a < ActiveNow.Length ? ActiveNow[a] : 0;
@@ -1907,7 +1942,12 @@ namespace SkiResortMod.Systems
                 for (int a = 0; a < areaCount; a++)
                     ways[a] = SkiDayWays.Of(TrackOf(a, SkiDayRules.TravelClass.Walk), TrackOf(a, SkiDayRules.TravelClass.Car), TrackOf(a, SkiDayRules.TravelClass.NoCarFar));
                 var promised = new NativeParallelHashMap<Entity, int>(16, Allocator.Temp);   // household → cars enqueued this pass
-                StepB(areaCount, active, ways, promised);
+                for (int i = 0; i < PlanCars.Length; i++)
+                    Promise(promised, PlanCars[i].Household);
+                if (walk)
+                    StepB(areaCount, active, ways, promised);
+                if (Turn >= 0)
+                    StepC(areaCount, active, ways, promised);
                 promised.Dispose();
                 ways.Dispose();
                 active.Dispose();
@@ -2221,17 +2261,7 @@ namespace SkiResortMod.Systems
                 // Car facts. FreeCars = HouseholdBehaviorSystem.GetFreeCar's test (:502-518, 1.6.2 :504-520)
                 // counted. The skip rules are the reserve job's (CitizenBehaviorSystem.cs:67, 1.6.2 :68).
                 bool child = age == CitizenAge.Child;
-                bool keeper = CarKeepers.TryGetEnabledComponent(e, out CarKeeper k);
-                bool holdsParkedCar = keeper && k.m_Car != Entity.Null && ParkedCars.HasComponent(k.m_Car);
-                bool bikeAway = BicycleOwners.TryGetEnabledComponent(e, out BicycleOwner bo) &&
-                                PersonalCars.TryGetComponent(bo.m_Bicycle, out Game.Vehicles.PersonalCar bike) &&
-                                (bike.m_State & Game.Vehicles.PersonalCarFlags.HomeTarget) == 0;
-                bool householdFreeCar = false;
-                if (!keeper && !child && !bikeAway)
-                {
-                    promised.TryGetValue(hh, out int already);
-                    householdFreeCar = FreeCars(hh) - already > 0;
-                }
+                CarFacts(e, hh, child, promised, out bool holdsParkedCar, out bool householdFreeCar);
                 bool withCar = holdsParkedCar || householdFreeCar;
                 if (last)
                     CountFresh(who, withCar);
@@ -2242,6 +2272,19 @@ namespace SkiResortMod.Systems
                 bool passHolder = who == SkiDayRules.GuestKind.Resident && SeasonPasses.TryGetComponent(hh, out SkiSeasonPass pass) &&
                                   SkiMoneyRules.PassStandingOf(true, pass.m_SeasonKey, pass.m_Flags, SeasonKey) == SkiMoneyRules.PassStanding.Holder;
                 bool passHasArea = SeasonPassAreas.TryGetComponent(hh, out SkiSeasonPassArea passArea);
+                // A holder skis once a day. One who plans a day today (SkiPassDayRules) goes for sure when his leisure time comes before the hour of
+                // the plan, and later than the plans not at all. Without a plan he decides as before.
+                bool planned = false;
+                double planRoll = 1.0;
+                if (passHolder)
+                {
+                    if (HolderSent.Contains(e))
+                        return false;
+                    planRoll = SkiPassDayRules.DayRoll(SkiPassDayRules.PersonKey(citizen.m_PseudoRandom, citizen.m_BirthDay), DayKey);
+                    planned = FirstPlan(areaCount, planRoll, passHasArea, passArea) >= 0;
+                    if (planned && !SkiPassDayRules.PlanHours(TimeOfDay * 24.0))
+                        return false;
+                }
 
                 uint ownDeadline = OwnDeadline(e, citizen, leisure.m_LastPossibleFrame);
 
@@ -2269,6 +2312,8 @@ namespace SkiResortMod.Systems
                         continue;
                     if ((who == SkiDayRules.GuestKind.Resident ? Knobs.LocalsPct : Knobs.TouristsPct) <= 0)
                         continue;   // a knob at 0 turns its kind off
+                    if (planned && !PlansAt(a, planRoll, passHasArea, passArea))
+                        continue;   // the plan is for the area of the pass
                     if (tourist && th.m_LeavingTime != 0 && th.m_LeavingTime <= co.ClosingFrame)
                     {
                         leaving = true;   // a Tourism Overhaul stay that ends before closing
@@ -2364,6 +2409,8 @@ namespace SkiResortMod.Systems
                     ? SkiDayRules.ResidentRoll(e.Index, e.Version, decisionFrame)
                     : SkiDayRules.TouristRoll(hh.Index, hh.Version, DayKey);
                 ClaimOut won = Out[bestA];
+                if (planned)
+                    bestP = bestP0 = 1.0;
                 bool rushed = bestP != bestP0;   // the rush moved this decision's chance (exactly equal with the rush off or outside it)
                 if (!SkiDayRules.Hit(roll, bestP))
                 {
@@ -2417,8 +2464,7 @@ namespace SkiResortMod.Systems
                 if (enqueue)
                 {
                     CarReserve.Enqueue(e);
-                    promised.TryGetValue(hh, out int n);
-                    promised[hh] = n + 1;
+                    Promise(promised, hh);
                     won.CarsEnqueued++;
                 }
                 if (bestA < active.Length)
@@ -2450,7 +2496,15 @@ namespace SkiResortMod.Systems
                     Line = (byte)(bestLine ? 1 : 0),
                     FirstStopM = float.NaN,   // not seen
                     Fare = -1,                // not read
+                    Planned = (byte)(planned ? 1 : 0),
                 });
+                if (passHolder)
+                    HolderSent.Add(e);
+                if (planned)
+                {
+                    won.HolderPicked++;
+                    won.HolderSent++;
+                }
                 won.Pool++;
                 won.PoolChanceSum += bestP;
                 if (!bestOnPass)

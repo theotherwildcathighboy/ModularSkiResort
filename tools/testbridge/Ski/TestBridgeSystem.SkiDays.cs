@@ -19,6 +19,8 @@ namespace SkiTestBridge
             Entity[] citizens = WhyColumn<Entity>(claims, "Citizen"), lodges = WhyColumn<Entity>(claims, "Lodge"), origins = WhyColumn<Entity>(claims, "Origin");
             uint[] sent = WhyColumn<uint>(claims, "ClaimFrame"), arrived = WhyColumn<uint>(claims, "ArrivalFrame"), ended = WhyColumn<uint>(claims, "EndFrame");
             byte[] states = WhyColumn<byte>(claims, "State"), classes = WhyColumn<byte>(claims, "Class"), kinds = WhyColumn<byte>(claims, "Kinds");
+            // 1 = a pass holder's own plan. null on a build without them
+            byte[] planned = claims.GetType().GetGenericArguments()[0].GetField("Planned", MarketAny) == null ? null : WhyColumn<byte>(claims, "Planned");
             var rows = new JArray();
             int unplaced = 0;
             for (int i = 0; i < citizens.Length; i++)
@@ -37,12 +39,12 @@ namespace SkiTestBridge
                 rows.Add(new JArray
                 {
                     $"{citizens[i].Index}:{sent[i]}", states[i], WhyName(s_WhyClaimClasses, classes[i]), WhyClockAt(sent[i]),
-                    arrived[i] == 0 ? null : WhyClockAt(arrived[i]), ended[i] == 0 ? null : WhyClockAt(ended[i]), kinds[i], $"{lodges[i].Index}:{lodges[i].Version}",
+                    arrived[i] == 0 ? null : WhyClockAt(arrived[i]), ended[i] == 0 ? null : WhyClockAt(ended[i]), kinds[i], $"{lodges[i].Index}:{lodges[i].Version}", planned?[i],
                 });
             }
             return new JObject
             {
-                ["columns"] = new JArray("key", "state", "sentAs", "sentAt", "arrivedAt", "endedAt", "kinds", "lodge"), ["all"] = citizens.Length,
+                ["columns"] = new JArray("key", "state", "sentAs", "sentAt", "arrivedAt", "endedAt", "kinds", "lodge", "planned"), ["all"] = citizens.Length,
                 ["unplaced"] = unplaced, ["rows"] = rows,
             };
         }

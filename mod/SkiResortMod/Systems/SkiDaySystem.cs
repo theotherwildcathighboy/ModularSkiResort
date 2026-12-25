@@ -977,6 +977,7 @@ namespace SkiResortMod.Systems
             m_TimeDataQuery = GetEntityQuery(ComponentType.ReadOnly<Game.Common.TimeData>());
             m_PopulationQuery = GetEntityQuery(ComponentType.ReadOnly<Game.City.Population>());
             m_TripPriorityQuery = GetEntityQuery(ComponentType.ReadOnly<Game.Prefabs.TripPriorityParametersData>());
+            CreateHolders();
             m_WalkerQuery = GetEntityQuery(new EntityQueryDesc
             {
                 All = new[] { ComponentType.ReadOnly<Game.Creatures.Resident>(), ComponentType.ReadOnly<Game.Objects.Transform>() },
@@ -1130,6 +1131,7 @@ namespace SkiResortMod.Systems
             if (m_NearTotals.IsCreated) m_NearTotals.Dispose();
             if (m_Custody.IsCreated) m_Custody.Dispose();
             if (m_BeforeLoadGuests.IsCreated) m_BeforeLoadGuests.Dispose();
+            DestroyHolders();
             base.OnDestroy();
         }
 
@@ -1254,6 +1256,7 @@ namespace SkiResortMod.Systems
             m_TripKnobs = SkiDayRules.DefaultTripKnobs(); // code constants
             m_CostByRearm = false;
 
+            ResetHolders();
             m_Claims.Clear();
             m_Areas.Clear();
             m_Lodges.Clear();
@@ -1531,6 +1534,7 @@ namespace SkiResortMod.Systems
                 long t0 = Stopwatch.GetTimestamp();
 
                 m_PassHandle.Complete();            // 1. scheduled one interval ago: already done
+                HandPlans();                        // 1b. the pass holders' plans of that pass (SkiDaySystem.Holders.cs)
                 if (m_PassInFlight)
                     ApplyPass();                    // 2.
                 m_StepAt[0] = Stopwatch.GetTimestamp();   // the step clock (the slowest pass's steps in the [cost] line)
@@ -1638,6 +1642,7 @@ namespace SkiResortMod.Systems
                              "some end (warned once per load)");
             }
             m_TrackedLast = m_Claims.Length;
+            m_HolderLookedMax = Math.Max(m_HolderLookedMax, m_LastPassStats[Stat.HoldersLooked]);
             CopyRing();
             TakeResidentNotes();
 
@@ -1754,6 +1759,7 @@ namespace SkiResortMod.Systems
                 }
                 TripDay(mem, a, sign, co, ro);
                 RoomPass(mem, a, sign, co);
+                HolderPass(mem, a, sign, co, ro);
                 BudgetPass(mem, a);
                 SkiDayRules.ClassTrack car = mem.Tracks[(int)SkiDayRules.TravelClass.Car];
                 bool cannot = SkiDayRules.UpdateCannotReach(ref car);
@@ -1943,7 +1949,7 @@ namespace SkiResortMod.Systems
             mem.DayOutOfTime += ro.OutOfTime;
             mem.DayTooLong += co.TooLong;
             mem.RefusedLine += co.TooLateLine;
-            mem.DayFit += co.Pool;
+            mem.DayFit += co.Pool;   // a holder's own plan is no leisure decision and does not count
             int endedNow = ro.ArrivedWalk + ro.ArrivedCar + ro.ArrivedNoCar + ro.Gone + ro.Retargeted + ro.Expired;
             mem.StartToday += endedNow;
             mem.StartEnded = Math.Min(mem.StartEnded + endedNow, SkiDayRules.DrawStartGuests);
@@ -3962,6 +3968,9 @@ namespace SkiResortMod.Systems
                 bool topKnown = known && r.TopKnown;
                 int snowHours = topKnown ? SnowHoursAt((float)r.TopM) : -1;
                 // Powder from the fresh snow of the last 24 game hours (snow-hours stay for the logs).
+                SkiSky sky = topKnown && m_RingValid
+                    ? SkiPassDayRules.SkyOf(m_Precip[0], SkiDayRules.IsSnowHour(m_Precip[0], m_Ambient[0], (float)r.TopM, m_BaseHeight, m_Lapse, m_Freezing))
+                    : SkiSky.Fair;
                 double powder = snowHours >= 0 ? SkiDayRules.PowderOf(SkiDayRules.FreshSteps(FreshAt((float)r.TopM))) : double.NaN;   // NaN unknown (0 in formulas)
                 m_Areas.Add(new AreaJob
                 {
@@ -3998,6 +4007,8 @@ namespace SkiResortMod.Systems
                     FreeRoom = mem.FreeRoom,
                     BeforeLoad = mem.BeforeLoad,
                     DrawPart = mem.DrawPart,
+                    HolderShare = known ? SkiPassDayRules.Share(SkiDayRules.OpenShare(r.RunsValue, r.RunsValueFull), powder, sky, m_Knobs.LocalsPct, m_Knobs.PowderPct) : 0.0,
+                    HolderPeople = mem.Holders.People,
                 });
                 mem.RoomDue = true;   // worked out again once the pass on this snapshot is back (RoomPass)
                 for (int c = 0; c < 3; c++)
@@ -4391,6 +4402,18 @@ namespace SkiResortMod.Systems
                 m_LeisureProviderLookup.Update(this);
                 m_SeasonPassLookup.Update(this);
                 m_SeasonPassAreaLookup.Update(this);
+                m_HolderPassType.Update(ref CheckedStateRef);
+                m_DangerLookup.Update(this);
+                if (m_HolderSentDay != m_PassDay)
+                {
+                    m_HolderSentDay = m_PassDay;
+                    m_HolderSent.Clear();   // nobody was sent yet today
+                }
+                int holderTurn = HolderTurn(now);
+                JobHandle holdersHandle = default;
+                NativeList<ArchetypeChunk> holderChunks = holderTurn >= 0
+                    ? m_HolderQuery.ToArchetypeChunkListAsync(Allocator.TempJob, out holdersHandle)
+                    : new NativeList<ArchetypeChunk>(0, Allocator.TempJob);
 
                 NativeList<ArchetypeChunk> chunks = m_CandidateQuery.ToArchetypeChunkListAsync(Allocator.TempJob, out JobHandle chunksHandle);
                 NativeQueue<Entity>.ParallelWriter reserve = m_Behavior.GetCarReserveQueue(out JobHandle reserveDeps);   // CBS :1094-1098, 1.6.2 :1126-1130
@@ -4448,6 +4471,14 @@ namespace SkiResortMod.Systems
                     PassStats = m_PassStats,
                     Measure = m_ClaimMeasure.AsArray(),
                     CarReserve = reserve,
+                    HolderChunks = holderChunks,
+                    HolderPassType = m_HolderPassType,
+                    Dangers = m_DangerLookup,
+                    PlanCars = m_PlanCars,
+                    HolderSent = m_HolderSent,
+                    Plans = m_Plans,
+                    FreeMask = m_FreeMask,
+                    Turn = holderTurn,
                     Now = now,
                     TimeOfDay = m_Time.normalizedTime,
                     DayKey = SkiDayRules.DayKey(m_Time.year, m_Time.normalizedDate, m_Time.daysPerYear),
@@ -4468,10 +4499,11 @@ namespace SkiResortMod.Systems
                     PopulationEntity = live ? m_PopulationQuery.GetSingletonEntity() : Entity.Null,
                     LiveKnown = (byte)(live ? 1 : 0),
                 };
-                h = claim.Schedule(JobHandle.CombineDependencies(h, chunksHandle, reserveDeps));
+                h = claim.Schedule(JobHandle.CombineDependencies(h, chunksHandle, JobHandle.CombineDependencies(reserveDeps, holdersHandle)));
                 all = h;
                 m_Behavior.AddCarReserveWriter(h);   // CBS :1100-1103, 1.6.2 :1132-1135
                 chunks.Dispose(h);
+                holderChunks.Dispose(h);
 
                 // The hourly census is measure only (read by the [day] line and the DUMP): behind Options > Diagnostics like the walker scan
                 // below (opt pass sim-04). Off, the [day] line says "census off".
@@ -4725,6 +4757,7 @@ namespace SkiResortMod.Systems
                              ? Invariant($"one synchronous pass (schedule to complete; also about the longest a game job that writes a type we read waits ") +
                                Invariant($"on a pass frame): {jobsMs:F3} ms; waited first for vanilla jobs {m_CostWaitMs:F3} ms (not ours); ")
                              : "synchronous pass not timed (Options > Diagnostics); ") +
+                         HolderCostText() +
                          Invariant($"measurement {m_CostMeasurements} this load, {MonthText(SkiMoneyRules.MonthKey(m_Time.year, m_Time.normalizedDate))} at ") +
                          ClockText(SkiDayTiming.MinuteOfDay(t)));
         }
@@ -5584,6 +5617,7 @@ namespace SkiResortMod.Systems
             public bool ManyTooLate, LateOnTheWay, WayTooLong;   // ManyTooLate = one of the other two
             // the game day of the last RoomPass look and this month's tourist guests at its start (longer months only)
             public int TouristDay = SkiDayRules.NoMonth, TouristsBefore;
+            public readonly HolderDays Holders = new HolderDays();   // the pass holders and their plans (SkiDaySystem.Holders.cs)
             public SkiDayMonth This = SkiDayMonth.Empty(), Last = SkiDayMonth.Empty();
             public bool FirstClaimLogged, FirstArrivalLogged, LodgesLogged;
             public byte StateKey; // the `[area]` line's last key (SkiDayRules.LogKey…, None = nothing written yet)
