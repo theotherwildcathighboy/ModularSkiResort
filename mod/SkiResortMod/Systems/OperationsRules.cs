@@ -37,7 +37,7 @@ namespace SkiResortMod.Systems
             return f.Groomed && f.IsPiste && !TrailRules.PlayerClosed(flags);
         }
 
-        /// <summary>A trail still under its opening bar: not open, and not enough of it covered to open at the next morning check.</summary>
+        /// <summary>A trail still under its opening bar: not open, and not enough of it covered to open in the morning.</summary>
         public static bool UnderBar(bool open, float openShare, float openAtShare) => !open && !(openShare >= openAtShare);
     }
 }

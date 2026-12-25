@@ -48,6 +48,7 @@ Notes...
 - The Trails view of the hub has a new line "Ski season" with the opening month and the last month of the ski area. You can change both. Until then they are the map's own months.
 - With other months than the map's, the trails close at the end of the last month, even with snow left. A trail still opens only with enough snow.
 - A season of all year, for example June to May, never closes the ski area. Its trails open and close with the snow.
+- A closed trail can now open at 7:00 or at any full hour until noon, once it has had enough snow for 6 hours. Until now it could open only at 7:00.
 - When a ski area opens earlier, its snow guns can start one month before the opening month.
 - The season pass follows the ski season you set, unless you pick the sale months yourself. It is sold in the months up to the opening month.
 - A season that is open on July 1 with at least half of it still ahead, for example June to May, sells its passes from July. This is for a December winter.
@@ -154,6 +155,8 @@ Notes...
 - The snow cloud of an avalanche no longer stops at a small bump in the slope.
 - An avalanche no longer runs in slow motion when a large city slows the game down.
 - A new cat track shows the game's own snow until its first grooming.
+- After you load a city, closed trails with enough snow now open at the next opening hour. Until now they could stay closed for one more day.
+- Renaming or editing a closed trail no longer opens it at night or out of season.
 - With two ski areas, a lift no longer stops while it leads to an open trail of the other area. If that trail is open at night, the lift runs until 22:00.
 - The hub no longer says "no skiers reach it" about a lift whose lodge has had no guest yet. That happened after a load, at a second base and in a second ski area.
 - A new Welcome Sign now also takes the trails of the lifts that join it. Until now they stayed with the old ski area, and the lifts stopped. A trail that lifts of both areas reach stays where it is.

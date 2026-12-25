@@ -3461,6 +3461,10 @@ function run(srcDir) {
       [R.closedWaitsForCheck(undefined), R.closedWaitsForCheck(rl(0, 71, 0, false)), R.closedWaitsForCheck(rl(0, 60, 0, false)), R.closedWaitsForCheck(rl(0, 59, 0, false)),
         R.closedWaitsForCheck(rl(0, 71, 1, false)), R.closedWaitsForCheck(rl(0, 71, 0, true)), R.closedWaitsForCheck(rl(2, 100, 0, false)), R.closedWaitsForCheck(rl(1, 70, 0, false))],
       [false, true, true, false, false, false, false, false]);
+    eq("T-r349.1 closedTrailsStay: out of the season a closed trail stays closed, also while another trail is still open",
+      [{ seasonHint: 1, summer: false, openSeason: false }, { seasonHint: 1, summer: true, openSeason: false }, { seasonHint: 1, summer: false, openSeason: true, seasonOver: true },
+        { seasonHint: 1, summer: false, openSeason: true }, { seasonHint: 1, summer: true, openSeason: true }, { seasonHint: 1 }, null].map((l) => R.closedTrailsStay(l)),
+      [true, true, true, false, false, false, false]);
     {
       const listSrc = fs.readFileSync(path.join(srcDir, "hub", "RunList.tsx"), "utf8"), parkSrc = fs.readFileSync(path.join(srcDir, "hub", "RunPropControls.tsx"), "utf8");
       eq("T-r228.2 the closed row picks the check text when the snow reaches the share; the park row shows why a feature waits, in the player's depth unit",

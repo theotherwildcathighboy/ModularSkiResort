@@ -411,7 +411,7 @@ export const HUB_LOC = {
   runOpenNone: ["SkiResort.Hub.RUN_OPEN_NONE", "Not linked: no open or closed state."],
   /* a trail without lights on a day the sun does not rise (hubRules.trailNightMin -1) */
   runOpenNoDaylight: ["SkiResort.Hub.RUN_OPEN_NO_DAYLIGHT", "Closed: no daylight"],
-  /* a closed trail out of the season (hubRules.seasonDone): no share or morning check applies (RunList trailState) */
+  /* a closed trail out of the season (hubRules.closedTrailsStay): no share or morning check applies (RunList trailState) */
   runOpenSeason: ["SkiResort.Hub.RUN_OPEN_SEASON", "Closed: off-season"],
   runServedAnon: ["SkiResort.Hub.RUN_SERVED_ANON", "A running lift reaches its top."],
   runEndNowhere: ["SkiResort.Hub.RUN_END_NOWHERE", "Leads to no lift, even through other trails. Skiers who finish it go home."],
@@ -1173,7 +1173,7 @@ export const HUB_LOC = {
   statusLineConvert: ["SkiResort.Hub.CONVERT_LINE[Status]", "Closed · old runs wait for conversion"],
   todayConvert: ["SkiResort.Hub.CONVERT_LINE[Today]", "The old runs stay closed until they are converted."],
   statusLineSnow: ["SkiResort.Hub.STATUS_LINE_SNOW", "Closed: waiting for snow"],
-  todayWinterClosed: ["SkiResort.Hub.TODAY[WinterClosed]", "The trails wait for snow. Each opens at a morning check."],
+  todayWinterClosed: ["SkiResort.Hub.TODAY[WinterClosed]", "The trails wait for snow. Each opens in the morning."],
   todayWinterPump: ["SkiResort.Hub.TODAY[WinterPump]", "Pump houses make snow in cold air."],
   todayWinterTram: ["SkiResort.Hub.TODAY[WinterTram]", "Only trams are open, for sightseeing. The trails wait for snow."],
   todayTipLiftsOpen: ["SkiResort.Hub.TODAY_TIP[LiftsOpen]", "The first chair of the day."],
@@ -1464,7 +1464,7 @@ export const HUB_FMT = {
   runOpenSnow: ["SkiResort.Hub.RUN_OPEN[Snow]", "Snow: {PCT} of it has at least {KEEP} of snow"],
   runOpenPartly: ["SkiResort.Hub.RUN_OPEN[Partly]", "Patchy: {PCT} of it has enough snow to ski"],
   runOpenClosed: ["SkiResort.Hub.RUN_OPEN[Closed]", "Closed: {PCT} of it has {OPEN} of snow. It opens at 60%"],
-  runOpenClosedCheck: ["SkiResort.Hub.RUN_OPEN[ClosedCheck]", "Closed: {PCT} of it has {OPEN} of snow. It opens at the next morning check"],
+  runOpenClosedCheck: ["SkiResort.Hub.RUN_OPEN[ClosedCheck]", "Closed: {PCT} of it has {OPEN} of snow. It opens in the morning"],
   runOpenClosedGap: ["SkiResort.Hub.RUN_OPEN[ClosedGap]", "Closed: {PCT} of it has {OPEN} of snow"],
   runNotServed: ["SkiResort.Hub.RUN_NOT_SERVED", "No lift to its top: counts {PCT}"],
   liftDetail: ["SkiResort.Hub.LIFT_DETAIL", "{CAP} skiers/h · {N} trails"],

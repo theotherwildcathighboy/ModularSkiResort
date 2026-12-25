@@ -39,6 +39,13 @@ with or without snow guns (`MeasuredShare`). The continuity walk runs over `Cont
 direction, so a bare run-out is a band at the end. The worst merged band is mapped onto the run scale (`OpenShare`). `NextState` adds the
 hysteresis.
 
+A closed trail opens at 07:00 or at a later full game hour up to 12:00 (`GatedState`, `CrossedOpenCheck`). It must hold the open bar for
+`OpenHoldHours` first. After 07:00 its snow must also last until 20:00 in the air of the hours ahead (`LastsTheDay`). So no trail opens at
+11:00 and closes in the warm afternoon. The hours at the bar are not saved. After a load, a closed trail whose first snow read is at the open
+bar counts as having held it (`HoldAtFirstRead`). TrailBatch TB-R349.
+An edit neither opens nor closes a trail (`EditMeasure`): the state and the hours at the bar go on. After a split or a join they are those of the
+part that held the bar the shortest (`Rebuild`).
+
 Weights are areas in texel units (`TexelAreaM2`). So the band minimums (`ContinuityMinBandTexels`) mean the same as on a run.
 
 ## The bill
