@@ -15,6 +15,7 @@
 using System;
 using System.Collections.Generic;
 using System.Text;
+using Colossal.Collections;
 using Colossal.Entities;
 using Colossal.Mathematics;
 using Colossal.Serialization.Entities;
@@ -177,6 +178,9 @@ namespace SkiResortMod.Systems
         private bool m_CrossRefused;       // a crossing with another type cannot be built: Build is refused
         private float m_CrossNeedM;        // the separation that crossing needs (CROSS_CLEARANCE's {M})
         private readonly List<LiftPlanCrossing> m_Crossings = new List<LiftPlanCrossing>();
+        private readonly List<Entity> m_NearEdges = new List<Entity>();     // CollectNear, per plan
+        private readonly List<Entity> m_LooseOwners = new List<Entity>();   // RefreshLooseEnds scratch
+        private Game.Net.SearchSystem m_NetSearch;
         // Road keep-outs: CollectKeepouts fills them before each plan. WarnKeepouts logs a tower the planner still put there.
         private readonly List<float2> m_Keepouts = new List<float2>();
         private bool m_RoadOnTrack;            // T-bar only: a road, track or path lies on the riders' track (CollectKeepouts, per plan)
@@ -202,6 +206,7 @@ namespace SkiResortMod.Systems
             m_Water = World.GetOrCreateSystemManaged<WaterSystem>();
             m_Overlay = World.GetOrCreateSystemManaged<OverlayRenderSystem>();
             m_Census = World.GetOrCreateSystemManaged<LiftCensusSystem>();
+            m_NetSearch = World.GetOrCreateSystemManaged<Game.Net.SearchSystem>();
             m_Catalog = World.GetOrCreateSystemManaged<SkiPrefabCatalogSystem>();
             m_DefinitionQuery = GetDefinitionQuery();   // All CreationDefinition, None Updated (ToolBaseSystem.cs:689-692)
             m_TempEdgeQuery = GetEntityQuery(new EntityQueryDesc
@@ -209,7 +214,7 @@ namespace SkiResortMod.Systems
                 All = new[] { ComponentType.ReadOnly<Temp>(), ComponentType.ReadOnly<Edge>(), ComponentType.ReadOnly<PrefabRef>() },
                 None = new[] { ComponentType.ReadOnly<Deleted>() },
             });
-            // Player-built line edges (a station's own stub edge carries Owner): the loose-end search
+            // Player-built edges (a station's own stub edge carries Owner): LineOwners' fallback while the census has not built
             m_LineEdgeQuery = GetEntityQuery(new EntityQueryDesc
             {
                 All = new[] { ComponentType.ReadOnly<Game.Net.Edge>(), ComponentType.ReadOnly<PrefabRef>() },
@@ -246,8 +251,8 @@ namespace SkiResortMod.Systems
                 SkiLog.Armed("LiftLine [tool]", $"LiftLine [tool]: ARMED — '{toolID}' (THE lift tool, opened by the hub's line tiles): click one end " +
                              "(station stub, loose line end, or open ground once the type is known), then the other; left click on the " +
                              "line adds a tower, drag moves one (released off the line: removed), right click steps back one action " +
-                             "(closes the tool when nothing is left), Build key builds, Esc closes. Objective: fewest towers (spans up " +
-                             "to FG 90 / DQ 245 / GD 245 / tram 1000 m), tall members where they save a tower");
+                             "(closes the tool when nothing is left), Build key builds, Esc closes. Objective: fewest towers, tall " +
+                             "members where they save a tower");
             }
             catch (Exception e)
             {
@@ -1455,24 +1460,22 @@ namespace SkiResortMod.Systems
 
         /// <summary>Every loose end of a player-built lift line: a node with exactly one lift-line edge that no station has, by its Owner or by the
         /// station's stub (StationJoinRules.IsLooseEnd). What bulldozing a section leaves at both sides, and the far end of a line drawn line-first. Refreshed every
-        /// LooseRefreshFrames while picking (a handful of lines: a main-thread walk).</summary>
+        /// LooseRefreshFrames while picking, from the census's line edges (LineOwners).</summary>
         private void RefreshLooseEnds()
         {
             if (m_Frame - m_LooseFrame < LooseRefreshFrames)
                 return;
             m_LooseFrame = m_Frame;
             m_LooseEnds.Clear();
-            using (var edges = m_LineEdgeQuery.ToEntityArray(Unity.Collections.Allocator.Temp))
+            LineOwners(m_LooseOwners);
+            for (int i = 0; i < m_LooseOwners.Count; i++)
             {
-                for (int i = 0; i < edges.Length; i++)
-                {
-                    Entity prefab = EntityManager.GetComponentData<PrefabRef>(edges[i]).m_Prefab;
-                    if (!m_Catalog.LiftLineTypes.TryGetValue(prefab, out LiftTypeDef def))
-                        continue;
-                    Game.Net.Edge ed = EntityManager.GetComponentData<Game.Net.Edge>(edges[i]);
-                    AddLoose(ed.m_Start, def);
-                    AddLoose(ed.m_End, def);
-                }
+                Entity edge = m_LooseOwners[i];
+                if (!EntityManager.TryGetComponent<Game.Net.Edge>(edge, out var ed) || !EdgeAlive(edge) || EntityManager.HasComponent<Owner>(edge) ||
+                    !EntityManager.TryGetComponent<PrefabRef>(edge, out var pr) || !m_Catalog.LiftLineTypes.TryGetValue(pr.m_Prefab, out LiftTypeDef def))
+                    continue;
+                AddLoose(ed.m_Start, def);
+                AddLoose(ed.m_End, def);
             }
         }
 
@@ -1738,6 +1741,7 @@ namespace SkiResortMod.Systems
             // points a line drawn from that end first reads. So the plan does not depend on which end was clicked first.
             LiftTerrainSampler fromB = (s, l) => TerrainUtils.SampleHeight(ref hd, edit.PointFromB(s, l));
             fromB = LiftLineInput.PadSampler(fromB, edit.LengthM, true, m_PadStationA, m_PadYA, m_PadStationB, m_PadYB);
+            CollectNear(edit);        // the built nets close to the line, for the three checks below
             CollectCrossings(edit);   // the planner keeps the box clearance at each crossing with another lift type
             CollectKeepouts(edit);    // and new towers off the roads, tracks and paths under the line
             var sw = System.Diagnostics.Stopwatch.StartNew();
@@ -1895,23 +1899,61 @@ namespace SkiResortMod.Systems
         private void WarnAlong(LiftLineEdit edit)
         {
             m_AlongStanding = false;
-            using (var edges = m_LineEdgeQuery.ToEntityArray(Unity.Collections.Allocator.Temp))
+            for (int i = 0; i < m_NearEdges.Count; i++)
             {
-                for (int i = 0; i < edges.Length; i++)
-                {
-                    Entity prefab = EntityManager.GetComponentData<PrefabRef>(edges[i]).m_Prefab;
-                    if (!m_Catalog.LiftLineTypes.TryGetValue(prefab, out LiftTypeDef def))
-                        continue;
-                    Game.Net.Curve curve = EntityManager.GetComponentData<Game.Net.Curve>(edges[i]);
-                    float m = LiftLineInput.AlongOverlapM(edit.A.xz, edit.B.xz, curve.m_Bezier.a.xz, curve.m_Bezier.d.xz, CrossEndMarginM);
-                    if (m <= LiftLineInput.AlongMinOverlapM)
-                        continue;
-                    m_AlongStanding = true;
-                    Mod.Log.Warn($"LiftLine [plan]: ALONG — the line runs along {def.Id} edge {edges[i].Index}:{edges[i].Version} for " +
-                                 $"{m:F0} m (within {LiftLineInput.AlongMaxOffsetM:F0} m, {LiftLineInput.AlongMaxAngleDeg:F0} deg); building " +
-                                 "would merge them, so Build is refused");
-                    return;
-                }
+                Entity edge = m_NearEdges[i];
+                if (!m_Catalog.LiftLineTypes.TryGetValue(EntityManager.GetComponentData<PrefabRef>(edge).m_Prefab, out LiftTypeDef def))
+                    continue;
+                Game.Net.Curve curve = EntityManager.GetComponentData<Game.Net.Curve>(edge);
+                float m = LiftLineInput.AlongOverlapM(edit.A.xz, edit.B.xz, curve.m_Bezier.a.xz, curve.m_Bezier.d.xz, CrossEndMarginM);
+                if (m <= LiftLineInput.AlongMinOverlapM)
+                    continue;
+                m_AlongStanding = true;
+                Mod.Log.Warn($"LiftLine [plan]: ALONG — the line runs along {def.Id} edge {edge.Index}:{edge.Version} for " +
+                             $"{m:F0} m (within {LiftLineInput.AlongMaxOffsetM:F0} m, {LiftLineInput.AlongMaxAngleDeg:F0} deg); building " +
+                             "would merge them, so Build is refused");
+                return;
+            }
+        }
+
+        /// <summary>The built, unowned net edges near the line into m_NearEdges: one read of the game's net search tree per plan
+        /// (NearLineCollector, LiftLineInput.BoxNearLine), instead of a walk over every edge of the city. CollectCrossings,
+        /// CollectKeepouts and WarnAlong judge these edges only. LiftLineInput.NearReachM covers the reach of all three (LiftBatch KO-4).
+        /// Entity order, so a plan does not depend on the tree's order.</summary>
+        private void CollectNear(LiftLineEdit edit)
+        {
+            m_NearEdges.Clear();
+            NativeQuadTree<Entity, QuadTreeBoundsXZ> tree = m_NetSearch.GetNetSearchTree(readOnly: true, out JobHandle deps);
+            deps.Complete();
+            var found = new Unity.Collections.NativeList<Entity>(256, Unity.Collections.Allocator.Temp);
+            try
+            {
+                var it = new NearLineCollector { A = edit.A.xz, B = edit.B.xz, Results = found };
+                tree.Iterate(ref it);
+                for (int i = 0; i < found.Length; i++)
+                    if (EntityManager.HasComponent<Game.Net.Edge>(found[i]) && EdgeAlive(found[i]) && EntityManager.HasComponent<PrefabRef>(found[i]) &&
+                        EntityManager.HasComponent<Game.Net.Curve>(found[i]) && !EntityManager.HasComponent<Owner>(found[i]))
+                        m_NearEdges.Add(found[i]);
+            }
+            finally
+            {
+                found.Dispose();
+            }
+            m_NearEdges.Sort();
+        }
+
+        private struct NearLineCollector : INativeQuadTreeIterator<Entity, QuadTreeBoundsXZ>, IUnsafeQuadTreeIterator<Entity, QuadTreeBoundsXZ>
+        {
+            public float2 A, B;
+            public Unity.Collections.NativeList<Entity> Results;
+
+            public bool Intersect(QuadTreeBoundsXZ bounds) =>
+                LiftLineInput.BoxNearLine(A, B, LiftLineInput.NearReachM, bounds.m_Bounds.min.xz, bounds.m_Bounds.max.xz);
+
+            public void Iterate(QuadTreeBoundsXZ bounds, Entity entity)
+            {
+                if (Intersect(bounds))
+                    Results.Add(entity);
             }
         }
 
@@ -1928,24 +1970,21 @@ namespace SkiResortMod.Systems
         {
             m_SameTypeCrossing = false;
             m_Crossings.Clear();
-            using (var edges = m_LineEdgeQuery.ToEntityArray(Unity.Collections.Allocator.Temp))
+            for (int i = 0; i < m_NearEdges.Count; i++)
             {
-                for (int i = 0; i < edges.Length; i++)
-                {
-                    Entity prefab = EntityManager.GetComponentData<PrefabRef>(edges[i]).m_Prefab;
-                    if (!m_Catalog.LiftLineTypes.TryGetValue(prefab, out LiftTypeDef def))
-                        continue;
-                    Game.Net.Curve curve = EntityManager.GetComponentData<Game.Net.Curve>(edges[i]);
-                    if (!edit.CrossAt(curve.m_Bezier.a.xz, curve.m_Bezier.d.xz, CrossEndMarginM, out float along, out float t))
-                        continue;
-                    // The same type goes to the planner too. CourseSplitSystem joins a crossing only
-                    // while neither box is wholly over the other at the intersection (IsOver / IsUnder, CourseSplitSystem.cs:2119-2185,
-                    // 2301-2312). With the tight box, a same-type line a few meters higher was "over" there (no join). The game's
-                    // validation over the whole overlap still found the boxes touching: "Clearance too low" and no join. When planned over
-                    // with the box rule, the game still split the drawn course beside the crossing (unjoined). So the planner refuses a
-                    // same-type crossing before planning (LiftCrossRefusal.SameType, CROSS_SAME_TYPE).
-                    m_Crossings.Add(Crossing(edit, edges[i], def, curve.m_Bezier, along, t));
-                }
+                Entity edge = m_NearEdges[i];
+                if (!m_Catalog.LiftLineTypes.TryGetValue(EntityManager.GetComponentData<PrefabRef>(edge).m_Prefab, out LiftTypeDef def))
+                    continue;
+                Game.Net.Curve curve = EntityManager.GetComponentData<Game.Net.Curve>(edge);
+                if (!edit.CrossAt(curve.m_Bezier.a.xz, curve.m_Bezier.d.xz, CrossEndMarginM, out float along, out float t))
+                    continue;
+                // The same type goes to the planner too. CourseSplitSystem joins a crossing only
+                // while neither box is wholly over the other at the intersection (IsOver / IsUnder, CourseSplitSystem.cs:2119-2185,
+                // 2301-2312). With the tight box, a same-type line a few meters higher was "over" there (no join). The game's
+                // validation over the whole overlap still found the boxes touching: "Clearance too low" and no join. When planned over
+                // with the box rule, the game still split the drawn course beside the crossing (unjoined). So the planner refuses a
+                // same-type crossing before planning (LiftCrossRefusal.SameType, CROSS_SAME_TYPE).
+                m_Crossings.Add(Crossing(edit, edge, def, curve.m_Bezier, along, t));
             }
             edit.Crossings = m_Crossings.Count > 0 ? m_Crossings.ToArray() : null;
         }
@@ -1962,36 +2001,34 @@ namespace SkiResortMod.Systems
             m_RoadOnTrack = false;
             float head = edit.C.HalfWidthM + LiftLineEdit.KeepoutClearM;
             TerrainHeightData hd = m_TerrainSystem.GetHeightData();
-            using (var edges = m_LineEdgeQuery.ToEntityArray(Unity.Collections.Allocator.Temp))
+            for (int i = 0; i < m_NearEdges.Count; i++)
             {
-                for (int i = 0; i < edges.Length; i++)
+                Entity edge = m_NearEdges[i];
+                Entity prefab = EntityManager.GetComponentData<PrefabRef>(edge).m_Prefab;
+                if (!EntityManager.HasComponent<RoadData>(prefab) && !EntityManager.HasComponent<TrackData>(prefab) &&
+                    !EntityManager.HasComponent<TaxiwayData>(prefab) && !EntityManager.HasComponent<PathwayData>(prefab))
+                    continue;
+                if (EntityManager.TryGetComponent<TaxiwayData>(prefab, out var taxi) && (taxi.m_Flags & TaxiwayFlags.Airspace) != 0)
+                    continue;   // an aircraft lane in the sky, not on the ground
+                float half = 4f;
+                if (EntityManager.TryGetComponent<Game.Net.Composition>(edge, out var comp) &&
+                    EntityManager.TryGetComponent<NetCompositionData>(comp.m_Edge, out var ncd))
                 {
-                    Entity prefab = EntityManager.GetComponentData<PrefabRef>(edges[i]).m_Prefab;
-                    if (!EntityManager.HasComponent<RoadData>(prefab) && !EntityManager.HasComponent<TrackData>(prefab) &&
-                        !EntityManager.HasComponent<TaxiwayData>(prefab) && !EntityManager.HasComponent<PathwayData>(prefab))
+                    if ((ncd.m_Flags.m_General & CompositionFlags.General.Tunnel) != 0)
                         continue;
-                    if (EntityManager.TryGetComponent<TaxiwayData>(prefab, out var taxi) && (taxi.m_Flags & TaxiwayFlags.Airspace) != 0)
-                        continue;   // an aircraft lane in the sky, not on the ground
-                    float half = 4f;
-                    if (EntityManager.TryGetComponent<Game.Net.Composition>(edges[i], out var comp) &&
-                        EntityManager.TryGetComponent<NetCompositionData>(comp.m_Edge, out var ncd))
-                    {
-                        if ((ncd.m_Flags.m_General & CompositionFlags.General.Tunnel) != 0)
-                            continue;
-                        half = 0.5f * ncd.m_Width;
-                    }
-                    Bezier4x3 curve = EntityManager.GetComponentData<Game.Net.Curve>(edges[i]).m_Bezier;
-                    float3 prev = curve.a;
-                    for (int q = 1; q <= 4; q++)
-                    {
-                        float3 next = MathUtils.Position(curve, q * 0.25f);
-                        if (edit.KeepoutOf(prev.xz, next.xz, half + head, out float2 stretch))
-                            m_Keepouts.Add(stretch);
-                        // riders ski under a high bridge
-                        m_RoadOnTrack |= edit.C.FollowsGround && edit.KeepoutOf(prev.xz, next.xz, half + TBarRules.TrackOuterM, out _) &&
-                                         (!hd.isCreated || TBarRules.RoadOnTrack(prev.y, TerrainUtils.SampleHeight(ref hd, prev), next.y, TerrainUtils.SampleHeight(ref hd, next)));
-                        prev = next;
-                    }
+                    half = 0.5f * ncd.m_Width;
+                }
+                Bezier4x3 curve = EntityManager.GetComponentData<Game.Net.Curve>(edge).m_Bezier;
+                float3 prev = curve.a;
+                for (int q = 1; q <= 4; q++)
+                {
+                    float3 next = MathUtils.Position(curve, q * 0.25f);
+                    if (edit.KeepoutOf(prev.xz, next.xz, half + head, out float2 stretch))
+                        m_Keepouts.Add(stretch);
+                    // riders ski under a high bridge
+                    m_RoadOnTrack |= edit.C.FollowsGround && edit.KeepoutOf(prev.xz, next.xz, half + TBarRules.TrackOuterM, out _) &&
+                                     (!hd.isCreated || TBarRules.RoadOnTrack(prev.y, TerrainUtils.SampleHeight(ref hd, prev), next.y, TerrainUtils.SampleHeight(ref hd, next)));
+                    prev = next;
                 }
             }
             LiftLineEdit.MergeStretches(m_Keepouts);

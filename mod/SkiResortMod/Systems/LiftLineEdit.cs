@@ -728,6 +728,19 @@ namespace SkiResortMod.Systems
             return bend > LiftAlignMath.BendWarnDeg ? bend : 0f;
         }
 
+        /// <summary>How far from the drawn line (xz) the tool reads built nets. A road counts within its half width + the tower head's half
+        /// width + LiftLineEdit.KeepoutClearM, a lift within AlongMaxOffsetM. So this covers every net up to 180 m wide.</summary>
+        public const float NearReachM = 100f;
+
+        /// <summary>The box <paramref name="min"/>..<paramref name="max"/> (xz) comes within <paramref name="reachM"/> of the line a..b,
+        /// measured per axis (a box grown by the reach). It may name a box a little farther off, never miss a nearer one.</summary>
+        public static bool BoxNearLine(float2 a, float2 b, float reachM, float2 min, float2 max)
+        {
+            float s0 = 0f, s1 = 1f;
+            return ClipLinear(a.x, b.x, min.x - reachM, max.x + reachM, ref s0, ref s1) &&
+                   ClipLinear(a.y, b.y, min.y - reachM, max.y + reachM, ref s0, ref s1);
+        }
+
         /// <summary>The text key for a build that the game refused, by the error type it flagged most (Game.Tools.ErrorType's name).
         /// ValidationSystem flags every costed Temp edge NotEnoughMoney when the city cannot pay (:1437-1468, :1598-1621).</summary>
         public static string RefusedKey(string type)
