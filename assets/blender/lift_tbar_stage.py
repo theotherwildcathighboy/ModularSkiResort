@@ -6,11 +6,14 @@ lift_tbar_stage.py - preview pictures of the T-bar models (lift_tbar.py). Previe
             [--bench <vanilla cache>] [--shots a,b] [--samples 32] [--old <earlier lift_tbar.py>] [--baked <assets/import>]
             [--level 0] [--game-colors] [--packs <folder>]
 
---packs writes <station>.blend for ski_icons_3d.py instead of pictures: the finished station with its maps, the line end toward
-+Y as in a cs2_review pack (cs2_review.py cannot import these files, they have bones), and one empty bar behind the bull wheel.
-The icons of the two stations, with the default camera (ICON_MODE=bare makes <name>.png, ICON_MODE=card makes <name>Card.png):
-    ski_icons_3d.py -- <folder>/SkiTBarBaseA.blend <out> SkiTBarBaseStationBuildingCard - line=base,y=3.25,z=3.4,lanes=-1.5;1.5,r=0.04
-    ski_icons_3d.py -- <folder>/SkiTBarTopA.blend <out> SkiTBarTopStationBuildingCard - line=top,y=2.28,z=3.4,lanes=-1.5;1.5,r=0.04
+--packs writes two files per station for ski_icons_3d.py instead of pictures: the finished station with its maps, the line end
+toward +Y as in a cs2_review pack (cs2_review.py cannot import these files, they have bones), and one empty bar on the bull wheel.
+<station>.blend is for the card, <station>_small.blend for the small transparent picture. They are made for the menu, not as a
+record of the model: see the PACK_ constants. The icons (ICON_MODE=card makes <name>Card.png, ICON_MODE=bare <name>.png):
+    card  -- <folder>/SkiTBarBaseA.blend <out> SkiTBarBaseStationBuildingCard -156 line=base,y=3.25,z=3.4,lanes=-1.5;1.5,r=0.04
+    bare  -- <folder>/SkiTBarBaseA_small.blend <out> SkiTBarBaseStationBuilding -156
+    card  -- <folder>/SkiTBarTopA.blend <out> SkiTBarTopStationBuildingCard -143 line=top,y=2.28,z=3.4,lanes=-1.5;1.5,r=0.04
+    bare  -- <folder>/SkiTBarTopA_small.blend <out> SkiTBarTopStationBuilding -143
 
 What is real and what is a stand-in
 -----------------------------------
@@ -28,6 +31,7 @@ import math
 import os
 import sys
 
+import bmesh
 import bpy
 import mathutils
 import numpy as np
@@ -62,9 +66,15 @@ GRADE = 0.20
 SLOPE_X0, SLOPE_X1 = 4.6, 80.0
 T1_X, T2_X, TOP_X = 26.0, 54.0, 84.0
 SAG = 0.18
-PACK_BAR_DEG = -50.0            # --packs: where the empty bar hangs on the bull wheel, 0 = straight behind it. Here the default
-                                # icon camera sees the full width of the crossbar, left of the wheel
-PACK_STICK_FAT = 0.035          # --packs: the stick and its crossbar are this much thicker on every side, to read at menu size
+# --packs: station -> where the empty bar hangs on the bull wheel, 0 = straight behind it
+PACK_BAR_DEG = {"SkiTBarBaseA": 18.0, "SkiTBarTopA": 225.0}
+PACK_STICK_FAT = 0.08           # the stick and its crossbar are this much thicker on every side, to read at menu size
+PACK_STICK = (0.58, 0.085, 0.04)  # linear. Stick and crossbar in one red as on the line tile, so the T reads at menu size
+PACK_WHEEL = 0.45               # the bull wheel is this much darker than in the game: under the icon light its paint goes white.
+PACK_WHEEL_SMALL = 0.8          # The same in the small pack, where it stands before a dark tile
+PACK_DRUM = 0.18                # the spring box of the hanger, dark
+PACK_WEIGHT_IN = 1.1            # the counterweight of the top station stands this much closer (m), so the wheel can be larger
+PACK_LIFT = (92, 99, 109)       # the small pack: no gray paint darker than this, it would vanish on the dark menu tile
 SUN_EL = 36.0
 WALL_LIGHT = "WallLightShortRange01"      # one variant of the vanilla placeholder WallLightShortRangeRandom01
 JACKETS = ((0.75, 0.13, 0.10), (0.08, 0.25, 0.55), (0.90, 0.62, 0.08), (0.10, 0.45, 0.35), (0.35, 0.12, 0.42))
@@ -850,11 +860,104 @@ class Stage:
         print(f"[stage] chair tower size x {min(p.x for p in zs):.2f}..{max(p.x for p in zs):.2f} y {min(p.y for p in zs):.2f}.."
               f"{max(p.y for p in zs):.2f} z {min(p.z for p in zs):.2f}..{max(p.z for p in zs):.2f}")
 
-    def pack(self, name, path):
-        """One station as an input of ski_icons_3d.py. The line end is -X in lift_tbar.py and +Y in a pack."""
+    @staticmethod
+    def _parts(o):
+        """The loose parts of a joined mesh: (lowest corner, highest corner, bone names, vertex numbers), in pack coordinates."""
+        me = o.data
+        up = list(range(len(me.vertices)))
+
+        def root(a):
+            while up[a] != a:
+                up[a] = up[up[a]]
+                a = up[a]
+            return a
+        seen = {}
+        for v in me.vertices:                        # split seams share a position
+            up[root(v.index)] = root(seen.setdefault(tuple(round(c, 3) for c in v.co), v.index))
+        for e in me.edges:
+            up[root(e.vertices[0])] = root(e.vertices[1])
+        parts = {}
+        for v in me.vertices:
+            parts.setdefault(root(v.index), []).append(v)
+        for vs in parts.values():
+            p = [o.matrix_world @ v.co for v in vs]
+            yield (Vector([min(q[i] for q in p) for i in range(3)]), Vector([max(q[i] for q in p) for i in range(3)]),
+                   {o.vertex_groups[g.group].name for v in vs for g in v.groups if g.weight > 0.5}, {v.index for v in vs})
+
+    def _pick(self, o, want):
+        bpy.context.view_layer.update()
+        return set().union(*(p[3] for p in self._parts(o) if want(p)))
+
+    def _repaint(self, o, want, k):
+        """The parts that `want` picks get a copy of their material, its color times k."""
+        pick = self._pick(o, want)
+        if not pick:
+            raise SystemExit(f"{o.name}: no part to repaint")
+        m = o.data.materials[0].copy()
+        self._between(m, "MULTIPLY", (k, k, k, 1.0))
+        o.data.materials.append(m)
+        for f in o.data.polygons:
+            if f.vertices[0] in pick:
+                f.material_index = len(o.data.materials) - 1
+
+    @staticmethod
+    def _shadowless(o):
+        """The repainted faces as their own object without a shadow: a second wheel on the snow competes with the real one."""
+        new = o.copy()
+        new.data = o.data.copy()
+        new.name = o.name + "_wheel"
+        o.users_collection[0].objects.link(new)
+        last = len(o.data.materials) - 1
+        for q, other in ((o, True), (new, False)):
+            bm = bmesh.new()
+            bm.from_mesh(q.data)
+            bmesh.ops.delete(bm, geom=[f for f in bm.faces if (f.material_index == last) == other], context="FACES")
+            bm.to_mesh(q.data)
+            bm.free()
+        new.visible_shadow = False
+        return new
+
+    def _drop(self, o, want):
+        pick = self._pick(o, want)
+        if not pick:
+            raise SystemExit(f"{o.name}: no part to hide")
+        bm = bmesh.new()
+        bm.from_mesh(o.data)
+        bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.index in pick], context="VERTS")
+        bm.to_mesh(o.data)
+        bm.free()
+
+    @staticmethod
+    def _between(m, kind, rgba):
+        """A mix node between the base color and its map."""
+        nt = m.node_tree
+        b = nt.nodes["Principled BSDF"].inputs["Base Color"]
+        mix = nt.nodes.new("ShaderNodeMixRGB")
+        mix.blend_type = kind
+        mix.inputs[0].default_value = 1.0
+        mix.inputs[2].default_value = rgba
+        nt.links.new(b.links[0].from_socket, mix.inputs[1])
+        nt.links.new(mix.outputs[0], b)
+        return mix
+
+    def _lift(self, m):
+        """Dark gray paint becomes PACK_LIFT. Colored paint and wood stay."""
+        rgb = [((c / 255.0 + 0.055) / 1.055) ** 2.4 for c in PACK_LIFT]
+        mix = self._between(m, "LIGHTEN", (*rgb, 1.0))
+        nt = m.node_tree
+        hsv, less = nt.nodes.new("ShaderNodeSeparateColor"), nt.nodes.new("ShaderNodeMath")
+        hsv.mode, less.operation = "HSV", "LESS_THAN"
+        less.inputs[1].default_value = 0.35
+        nt.links.new(mix.inputs[1].links[0].from_socket, hsv.inputs[0])
+        nt.links.new(hsv.outputs[1], less.inputs[0])
+        nt.links.new(less.outputs[0], mix.inputs[0])
+
+    def pack(self, name, path, small=False):
+        """One station as an input of ski_icons_3d.py. The line end is -X in lift_tbar.py and +Y in a pack. The fences stay out, they
+        shrink the wheel. `small` = for the transparent menu picture, the dark paint is lifted."""
         turn = Matrix.Rotation(-math.pi / 2, 4, "Z")
         inst = [self.put(name, turn)]
-        ang = math.radians(PACK_BAR_DEG)
+        ang = math.radians(PACK_BAR_DEG[name])
         rope = turn @ Vector((L.BULL_R * math.cos(ang), L.BULL_R * math.sin(ang), L.STATION_ROPE_Z))
         before = set(bpy.data.objects)
         self.bar(rope, ang, L.REACH_EMPTY, 0.0)
@@ -863,7 +966,24 @@ class Stage:
             if "Stick" in o.name:
                 for v in o.data.vertices:
                     v.co += v.normal * PACK_STICK_FAT
+                self._between(o.data.materials[0], "MIX", (*PACK_STICK, 1.0))
         inst += new
+        self._repaint(inst[0], lambda p: "Bullwheel" in p[2], PACK_WHEEL_SMALL if small else PACK_WHEEL)
+        inst.append(self._shadowless(inst[0]))
+        for o in new:
+            if "Hanger" in o.name:
+                self._repaint(o, lambda p: 2.1 < p[0].z and p[1].z < 2.6, PACK_DRUM)
+        if "Base" in name:
+            self._drop(inst[0], lambda p: p[1].z < 1.4 and (p[1].x < -1.4 or p[1].y < -2.9 or (p[0].x > 3.6 and p[1].y < -0.3)))
+        else:                                        # the stop switch and its red cord stand right behind the bar
+            self._drop(inst[0], lambda p: p[1].z < 1.2 and p[1].x < -0.2 and p[0].y > 1.2)
+            near = self._pick(inst[0], lambda p: p[1].y < -3.0)
+            for v in inst[0].data.vertices:
+                if v.index in near:
+                    v.co += inst[0].matrix_world.inverted().to_3x3() @ Vector((0, PACK_WEIGHT_IN, 0))
+        if small:
+            for m in {m for o in inst for m in o.data.materials}:
+                self._lift(m)
         for o in [q for q in bpy.data.objects if q not in inst]:
             bpy.data.objects.remove(o, do_unlink=True)
         for im in {n.image for o in inst for m in o.data.materials for n in m.node_tree.nodes if n.type == "TEX_IMAGE"}:
@@ -906,7 +1026,8 @@ def main():
             raise SystemExit("--packs shows the finished files: pass --baked")
         os.makedirs(a.packs, exist_ok=True)
         for n in L.STATIONS:                         # a pack removes everything else, so each one gets its own stage
-            Stage(a).pack(n, os.path.join(os.path.abspath(a.packs), n + ".blend"))
+            for small in (False, True):
+                Stage(a).pack(n, os.path.join(os.path.abspath(a.packs), n + ("_small" if small else "") + ".blend"), small)
         print("[stage] PASS")
         return
     want = a.shots.split(",") if a.shots else list(SHOTS)
