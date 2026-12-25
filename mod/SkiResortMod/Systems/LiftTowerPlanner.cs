@@ -261,9 +261,10 @@ namespace SkiResortMod.Systems
         /// <summary>The cap, in degrees of WHOLE bend (DeflectionDeg, in - out), of the line member's own <paramref name="kind"/> train
         /// (LiftAlignMath.TrainCapDeg: wheels x 4 deg, at most the 40 deg art fold). The values are FG 16 / 16 / 8, DQ 32 / 32 / 16, GD 40
         /// / 32 / 16 (support / hold-down / push-pull). Without trains (the tram's saddle) the cap is 2 x SaddleHalfCapDeg for every
-        /// kind.</summary>
+        /// kind. The T-bar's cap does not count its wheels (TBarRules.BendCapDeg).</summary>
         public float LineCapDeg(LiftTrainKind kind) =>
-            !HasTrains ? 2f * SaddleHalfCapDeg
+            FollowsGround ? TBarRules.BendCapDeg
+            : !HasTrains ? 2f * SaddleHalfCapDeg
             : LiftAlignMath.TrainCapDeg(kind == LiftTrainKind.HoldDown ? HoldWheels : kind == LiftTrainKind.PushPull ? ComboWheels : SupportWheels);
 
         /// <summary>The cap the planner judges a <paramref name="kind"/> train at. It is LineCapDeg, except for a support train on a type
@@ -278,6 +279,8 @@ namespace SkiResortMod.Systems
         /// by the line member's train).</summary>
         public float CapDeg(LiftTrainKind kind, LiftTowerHead head)
         {
+            if (FollowsGround)
+                return TBarRules.BendCapDeg;
             switch (head)
             {
                 case LiftTowerHead.Hold: return LiftAlignMath.TrainCapDeg(HoldWheels);

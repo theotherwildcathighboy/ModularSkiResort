@@ -78,6 +78,11 @@ namespace SkiResortMod.Systems
         /// <summary>Before the top station the ground must be level for this far, m: no tower may stand there to lift the rope over the edge of
         /// the hill. Steeper than LevelGrade counts as not level.</summary>
         public const float LevelTopM = 12f, LevelGrade = 0.05f;
+        /// <summary>The most a rope may bend at a tower, degrees, up or down. The chairs' rule is 4 degrees a wheel, which gives 8 for the two
+        /// wheels every T-bar tower has. But the bars fix the rope's height over the ground, so at the station's last tower the rope bends as
+        /// much as the hill does (45 % = 24 degrees, and the rope's own rise beside the station). No model has more wheels and no player can
+        /// change the hill there: the refusals judge the ground, and a line that passes them shows no tower warning.</summary>
+        public const float BendCapDeg = 40f;
         /// <summary>The empty bar keeps this over the snow in a span, m.</summary>
         public const float EmptyClearM = 0.50f;
         /// <summary>A built line stands as it is, and its spans do not read as low, while it is at most this much under its floor, m.</summary>

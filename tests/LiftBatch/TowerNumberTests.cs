@@ -369,9 +369,7 @@ namespace LiftBatch
                     string own = CatalogTests.RepoFile("assets/import/towers/P/" + p.Prefab + "/" + p.Prefab + ".manifest.json");
                     using JsonDocument m = JsonDocument.Parse(File.ReadAllText(own));
                     JsonElement g = m.RootElement.GetProperty("number_plate_game"), at = g.GetProperty("center"), z = g.GetProperty("faces_z"), size = g.GetProperty("size");
-                    TowerNumberTiles.TileClass k = TowerNumberTiles.Classes[p.Class["mod/SkiResortMod/Systems/TowerNumberTileSystem.cs","                TowerNumberTiles.PoseThroughHead(m_Desired, head.m_HeadPivot,","                if (plate.OnHead)
-                    TowerNumberTiles.PoseThroughHead(m_Desired, head.m_HeadPivot,"],
-];
+                    TowerNumberTiles.TileClass k = TowerNumberTiles.Classes[p.Class];
                     if (Math.Abs(at[0].GetDouble() - p.X) > 1e-3 || Math.Abs(at[1].GetDouble() - p.Y) > 1e-3 || Math.Abs(z[0].GetDouble() - p.ZPos) > 1e-3 ||
                         Math.Abs(z[1].GetDouble() - p.ZNeg) > 1e-3 || size[0].GetDouble() < 3f * k.CellW || size[1].GetDouble() < k.WinH)
                     {

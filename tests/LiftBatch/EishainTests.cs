@@ -692,14 +692,14 @@ namespace LiftBatch
             // 20 m floor next to the top end. Before, a tower 10 m from the end carried the rope over the crest (the game would refuse it,
             // LP-34). Now the last span stays low over the crest: PLAN_LOW, and the over-cap tower stays.
             Check(key == "PLAN_LOW" && !p.Sound && p.OverCapTowers >= 1, w + " over cap kept", "key " + key + ": " + Desc(p));
-            // PadGround per catalog row: bases hold 12 m past the stub tip, tops and the tram base 0, the FG top and tram top keep the slope.
+            // PadGround per catalog row: bases and the T-bar top hold 12 m past the stub tip, other tops and the tram base 0, the FG top and tram top keep the slope.
             foreach (LiftTypeDef def in SkiCatalog.Lifts)
                 foreach (StationRole role in new[] { StationRole.Base, StationRole.Top })
                 {
                     StationDef st = SkiCatalog.StationOf(def.Index, role);
                     float reach = LiftLineInput.PadReachM(st);
                     bool keeps = (def.Id == "fixedGrip" || def.Id == "tram") && role == StationRole.Top;
-                    float want = keeps ? float.NaN : role == StationRole.Base && def.Id != "tram" ? 12f : 0f;
+                    float want = keeps ? float.NaN : (role == StationRole.Base && def.Id != "tram") || st.LevelsApproach ? 12f : 0f;
                     Check(keeps ? !math.isfinite(reach) : math.abs(reach - want) < 1e-3f, w + " reach", st.Prefab + ": reach " + F(reach) + ", want " + F(want));
                 }
             Check(LiftLineInput.PadGround(110f, 0f, bas, 100f) == 100f && LiftLineInput.PadGround(110f, 12f, bas, 100f) == 100f &&

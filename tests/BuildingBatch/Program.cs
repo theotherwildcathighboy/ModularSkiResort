@@ -380,7 +380,7 @@ namespace BuildingBatch
             string perType = "";
             foreach (LiftTypeDef t in SkiCatalog.Lifts)
                 perType += t.Id + " " + t.Jobs + ";";
-            Check(perType == "fixedGrip 1;detachable 2;gondola 2;tram 3;", "J9", "jobs per lift type: " + perType);
+            Check(perType == "fixedGrip 1;detachable 2;gondola 2;tram 3;tbar 1;", "J9", "jobs per lift type: " + perType);
             Check(MountainJobsRules.LiftStaffed(false, false, true) && MountainJobsRules.LiftStaffed(false, true, false) &&
                   !MountainJobsRules.LiftStaffed(true, false, true) && MountainJobsRules.LiftStaffed(true, true, true) &&
                   !MountainJobsRules.LiftStaffed(true, true, false), "J9b",

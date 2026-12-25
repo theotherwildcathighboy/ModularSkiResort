@@ -131,7 +131,8 @@ function lodIndexCounts(text, cidIndex) {
 function towersOf(towerClass) {
   const src = fs.readFileSync(TOWER_SRC, "utf8");
   const out = [];
-  for (const m of src.matchAll(/new TowerPlate\("([A-Za-z0-9]+)", (\d+),/g)) if (Number(m[2]) === towerClass) out.push(m[1]);
+  // The T-bar's plate is no LOD0-only part (lift_tbar.py TOWER_LOD1_DROP keeps it), so it still stands where the tiles go.
+  for (const m of src.matchAll(/new TowerPlate\("([A-Za-z0-9]+)", (\d+),/g)) if (Number(m[2]) === towerClass && !m[1].startsWith("SkiTBar")) out.push(m[1]);
   if (!out.length) throw new Error(`no towers of class ${towerClass} in TowerNumberTiles.cs`);
   return out;
 }

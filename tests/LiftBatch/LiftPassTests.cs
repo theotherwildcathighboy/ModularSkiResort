@@ -435,7 +435,7 @@ namespace LiftBatch
             // PLAN_PITCH / TOWER_PITCH (a tower past the pitch cap): DECISIONS 600.
             // PLAN_SADDLE / TOWER_SADDLE (a tram saddle past its cap): 600 a.
             // PLAN_CLEARANCE / TOWER_CLEARANCE (a rope half past its carrier clearance): 600 c.
-            foreach (string k in new[] { "PLAN_CLEAR", "PLAN_BAND", "PLAN_LOW", "PLAN_STEEP", "PLAN_HIGH", "PLAN_TRAIN", "TOWER", "TOWER_PINNED", "TOWER_LOW",
+            foreach (string k in new[] { "PLAN_CLEAR", "PLAN_BAND", "PLAN_LOW", "PLAN_STEEP", "PLAN_HIGH", "PLAN_TRAIN", "TOWER", "TOWER_PINNED", "TOWER_LOW", "TOWER_BAND",
                                          "TOWER_TRAIN", "PLAN_PITCH", "TOWER_PITCH", "PLAN_SADDLE", "TOWER_SADDLE", "PLAN_CLEARANCE", "TOWER_CLEARANCE", "SUNK", "SUNK_END" })
                 used.Add(k);
             foreach (string path in codePaths)

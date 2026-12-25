@@ -717,8 +717,8 @@ namespace ResortBatch
             }
             check(same, w, "the fixed-grip overloads ≡ (…, 1250, 500): " + first);
 
-            // Every catalog row's rate at 1 km. The T-bar costs half a fixed-grip.
-            float[] perKm1 = { 1750f, 3500f, 5500f, 7750f, 875f };
+            // Every catalog row's rate at 1 km. The T-bar costs about half a fixed-grip (650 + 250 per km).
+            float[] perKm1 = { 1750f, 3500f, 5500f, 7750f, 900f };
             IReadOnlyList<LiftTypeDef> lifts = SkiCatalog.Lifts;
             check(lifts.Count == perKm1.Length, w, "SkiCatalog.Lifts has " + lifts.Count + " rows, the oracle " + perKm1.Length);
             for (int t = 0; t < lifts.Count && t < perKm1.Length; t++)

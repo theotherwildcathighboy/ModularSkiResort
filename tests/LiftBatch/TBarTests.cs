@@ -1,10 +1,11 @@
-// The T-bar's pure rules (TBarRules.cs). Where-tags `tbar/...`, TB-1 to TB-24. Pinned:
+// The T-bar's pure rules (TBarRules.cs). Where-tags `tbar/...`, TB-1 to TB-29. Pinned:
 // - The pose: the crossbar 0.80 m over the riders' feet on every even grade, the feet on the snow, the rope point in the hanger's clamp,
 //   the riders upright on their seats (TB-1 to TB-4).
 // - The eases: no jump, ready before the board window, at rest before the top wheel; the unload window at game speed 8 (TB-5 to TB-9).
 // - The band, the station rope and the towers per grade (TB-10 to TB-13). The refusals: both sides, the order, the keys (TB-14 to TB-16).
 // - Whole lines on even and wavy slopes keep the feet on the snow under a sagging rope (TB-17), a row of empty bars (TB-18).
 // - The lift tool's plan holds the reach on every grade, over a bump and on deep snow (TB-19 to TB-21), and names what it refuses (TB-22).
+// - Bends, spans, the kept line, the level top station, what a refusal counts (TB-25 to TB-29).
 
 using System;
 using System.Collections.Generic;
@@ -47,6 +48,11 @@ namespace LiftBatch
             Tb22Refusals();
             Tb23SameEitherWay();
             Tb24OtherTypes();
+            Tb25Bends();
+            Tb26Spans();
+            Tb27Keep();
+            Tb28LevelTop();
+            Tb29Counted();
         }
 
         private static bool Check(bool cond, string where, string msg) => s_Check(cond, "tbar/" + where, msg);
@@ -420,6 +426,7 @@ namespace LiftBatch
                 : new LiftLineEdit(c, low, high, yBase + TBarRules.StationRopeM, yTop + topRope) { AnchorRunA = runBase, AnchorRunB = runTop };
             LiftTerrainSampler at = (s, l) => { float3 p = edit.PointAt(s, l); return hill(p.z, p.x); };
             ground = at;
+            edit.BaseIsB = baseIsB;
             return edit.Replan(at, (s, l) => { float3 p = edit.PointFromB(s, l); return hill(p.z, p.x); });
         }
 
@@ -599,6 +606,161 @@ namespace LiftBatch
             LiftTowerPlanConstants c = LiftTowerPlanConstants.For("tbar");
             Check(LiftLineInput.MinLengthM(c, true) == 80f && LiftLineInput.MinLengthM(c, false) == 80f && LiftLineInput.MinLengthM(c, false, true) == 20f, "TB-23", "80 m, or 20 m for a section");
             Check(c.StubSnapM < TBarRules.FirstTowerM && c.StationClearM == TBarRules.FirstTowerM, "TB-23", "the first tower stands outside the station's snap distance");
+        }
+
+        /// <summary>The hills of TB-19 with waves, bumps and dips, at many lengths: every one that is not refused.</summary>
+        private static IEnumerable<(string Name, Hill Hill, float Length)> Lines()
+        {
+            foreach (float grade in new[] { 0.02f, 0.10f, 0.20f, 0.30f, 0.42f })
+                for (float length = 80f; length < 480f; length += 23.7f)
+                    foreach (float high in new[] { 0f, 0.8f, 1.6f, -0.8f })
+                    {
+                        float len = length, g = grade, h = high, at = 0.45f * length;
+                        yield return ($"{g * 100f:F0} %, {len:F1} m, bump {F(h)}", (s, r) => Even(s, len, g, 14f) + h * math.exp(-(s - at) * (s - at) / 144f), len);
+                    }
+        }
+
+        /// <summary>A line that can be built is sound: no tower is over its cap. The models have one wheel set, so there is nothing a player
+        /// could change about the bend.</summary>
+        private static void Tb25Bends()
+        {
+            float support = 0f, hold = 0f, pitch = 0f;
+            int built = 0;
+            string worst = "none";
+            foreach ((string name, Hill hill, float length) in Lines())
+            {
+                LiftTowerPlan plan = PlanOf(hill, length, out LiftTerrainSampler ground);
+                if (LiftLineInput.TBarLine(plan, false, false, ground, false, null) != TBarRefusal.None)
+                    continue;
+                built++;
+                for (int i = 1; i < plan.Nodes.Length - 1; i++)
+                {
+                    if (plan.Nodes[i].DeflectionDeg > support)
+                    {
+                        support = plan.Nodes[i].DeflectionDeg;
+                        worst = name + ", towers " + Towers(plan);
+                    }
+                    hold = math.min(hold, plan.Nodes[i].DeflectionDeg);
+                    pitch = math.max(pitch, math.abs(plan.Nodes[i].PitchDeg));
+                }
+                Check(plan.Sound, "TB-25", $"{name}: {plan.Verdict}, {LiftLineInput.PlanKey(plan, out float _)}");
+            }
+            Check(built > 200, "TB-25", $"only {built} lines were planned");
+            Report.Add($"bends of {built} lines: support up to {F(support)}, hold-down up to {F(-hold)}, rope pitch up to {F(pitch)} degrees; the most at {worst}");
+        }
+
+        private static void Tb26Spans()
+        {
+            foreach ((string name, Hill hill, float length) in Lines())
+            {
+                LiftTowerPlan plan = PlanOf(hill, length, out LiftTerrainSampler _);
+                for (int i = 0; i < plan.Spans.Length; i++)
+                    Check(plan.Spans[i].LengthM >= TBarRules.SpanMinM - 0.02f, "TB-26", $"{name}: a span of {F(plan.Spans[i].LengthM)} m, towers {Towers(plan)}");
+            }
+        }
+
+        /// <summary>The fit reads a built line from its first node, at the towers' own places. It keeps the tool's towers, read from either
+        /// end, and the hub's low-span row stays away from them. A line 0.2 m under its floor is not kept: 0.5 m would be its whole floor.</summary>
+        private static void Tb27Keep()
+        {
+            foreach ((string name, Hill hill, float length) in Lines())
+            {
+                LiftTowerPlan plan = PlanOf(hill, length, out LiftTerrainSampler ground);
+                if (LiftLineInput.TBarLine(plan, false, false, ground, false, null) != TBarRefusal.None)
+                    continue;
+                for (int way = 0; way < 2; way++)
+                {
+                    bool down = way == 1;
+                    var along = new List<float>();
+                    var members = new List<int>();
+                    for (int i = 1; i < plan.Nodes.Length - 1; i++)
+                    {
+                        LiftPlanNode n = plan.Nodes[down ? plan.Nodes.Length - 1 - i : i];
+                        along.Add(down ? length - n.AlongM : n.AlongM);
+                        members.Add(n.Member);
+                    }
+                    var planner = new LiftTowerPlanner
+                    {
+                        StationA = true, StationB = true, BaseAtB = down,
+                        EndAnchorRunA = down ? 5.72f : 4.74f, EndAnchorRunB = down ? 4.74f : 5.72f,
+                    };
+                    LiftTerrainSampler at = (s, l) => down ? hill(length - s, -l) : hill(s, l);
+                    float low = hill(0f, 0f) + 3.4f, high = hill(length, 0f) + 3.4f;
+                    LiftTowerFit fit = planner.Fit(at, length, down ? high : low, down ? low : high, plan.Constants, along, true, 50f, members);
+                    bool same = fit.Mode == LiftFitMode.Kept;
+                    for (int i = 0; same && i < members.Count; i++)
+                        same = fit.Plan.Nodes[i + 1].Member == members[i];
+                    Check(same, "TB-27", $"{name}{(down ? " read from the top" : "")}: {fit.Mode}, margin {F(fit.Plan.MinFloorMarginM)}, towers {Towers(fit.Plan)}, built {Towers(plan)}");
+                }
+            }
+            LiftTowerPlanConstants t = LiftTowerPlanConstants.For("tbar"), fg = LiftTowerPlanConstants.For("fixedGrip");
+            Check(LiftTowerPlanner.LowSpan(0.35f, t) && !LiftTowerPlanner.LowSpan(0.45f, t) && LiftTowerPlanner.LowSpan(0f, t), "TB-27", "an empty bar low over the ground is a low span");
+            Check(!LiftTowerPlanner.LowSpan(2.55f, fg) && LiftTowerPlanner.LowSpan(2.45f, fg) && LiftTowerPlanner.KeepTol(fg) == 0.5f, "TB-27", "a chairlift keeps its 0.5 m");
+        }
+
+        /// <summary>A hill that goes on up behind the top station. The station cuts its pad down to the lowest ground of its approach, and the
+        /// riders ski onto level snow. Too steep a hill stays refused.</summary>
+        private static void Tb28LevelTop()
+        {
+            StationDef top = SkiCatalog.StationOf(SkiCatalog.LiftById("tbar").Index, StationRole.Top), bas = SkiCatalog.StationOf(top.LiftTypeIndex, StationRole.Base);
+            Check(top.LevelsApproach && !bas.LevelsApproach && LiftLineInput.PadReachM(top) == 12f, "TB-28", "the top station levels 12 m in front of its stub tip");
+            foreach (StationDef st in SkiCatalog.Stations)
+                Check(st.LevelsApproach == (st == top), "TB-28", $"{st.Prefab}: levels its approach");
+            const float length = 242f;
+            (TBarRefusal, float) Of(Hill raw, bool baseIsB, out LiftTowerPlan plan, out Hill cut)
+            {
+                float plane = StationAlign.LevelPlane(top, (z, x) => raw(length + z - top.StubTipLocalZ, x));
+                Hill after = cut = (s, r) => LiftLineInput.PadGround(raw(s, r), math.abs(length - s), top, plane);
+                LiftTowerPlanConstants c = LiftTowerPlanConstants.For("tbar");
+                float3 low = new float3(0f, raw(0f, 0f), 0f), high = new float3(0f, raw(length, 0f), length);
+                float ropeTop = LiftLineInput.LevelEndRope(top, high.y, plane, out string _);
+                LiftLineEdit edit = baseIsB
+                    ? new LiftLineEdit(c, high, low, ropeTop, low.y + 3.4f) { AnchorRunA = top.RopeAnchorRunM, AnchorRunB = bas.RopeAnchorRunM, BaseIsB = true }
+                    : new LiftLineEdit(c, low, high, low.y + 3.4f, ropeTop) { AnchorRunA = bas.RopeAnchorRunM, AnchorRunB = top.RopeAnchorRunM, BaseIsB = false };
+                LiftTerrainSampler fromA = (s, l) => { float3 p = edit.PointAt(s, l); return raw(p.z, p.x); }, fromB = (s, l) => { float3 p = edit.PointFromB(s, l); return raw(p.z, p.x); };
+                fromA = LiftLineInput.PadSampler(fromA, length, false, baseIsB ? top : null, plane, baseIsB ? null : top, plane);
+                fromB = LiftLineInput.PadSampler(fromB, length, true, baseIsB ? top : null, plane, baseIsB ? null : top, plane);
+                plan = edit.Replan(fromA, fromB);
+                return (LiftLineInput.TBarLine(plan, baseIsB, false, fromA, false, null), plane);
+            }
+            foreach (float grade in new[] { 0f, 0.05f, 0.10f, 0.15f, 0.20f, 0.30f, 0.40f })
+                foreach (bool baseIsB in new[] { false, true })
+                {
+                    Hill raw = (s, r) => Even(s, length + 100f, grade, 0f);
+                    (TBarRefusal got, float plane) = Of(raw, baseIsB, out LiftTowerPlan plan, out Hill cut);
+                    string line = $"{grade * 100f:F0} % on past the top{(baseIsB ? ", drawn from the top" : "")}";
+                    if (grade > 0.25f)
+                    {
+                        Check(got == TBarRefusal.TopEdge, "TB-28", $"{line}: {got}, expected {TBarRefusal.TopEdge}");
+                        continue;
+                    }
+                    Check(math.abs(plane - raw(length - 12f, 0f)) < 0.01f, "TB-28", $"{line}: the station stands at {F(plane)}, its pad starts at {F(raw(length - 12f, 0f))}");
+                    Check(got == TBarRefusal.None && plan.Sound, "TB-28", $"{line}: {got}, {plan.Verdict}, towers {Towers(plan)}");
+                    if (baseIsB)
+                        continue;
+                    Reach(plan, cut, out float min, out float max);
+                    Check(Holds(min, max), "TB-28", $"{line}: reach {F(min)} to {F(max)}, towers {Towers(plan)}");
+                    Report.Add($"{line}: station {F(raw(length, 0f) - plane)} m under the ground at its stub tip, reach {F(min)} to {F(max)}, towers {Towers(plan)}");
+                }
+            // a level hilltop behind the steepest slope a T-bar may have
+            (TBarRefusal crest, float _) = Of((s, r) => Even(s, length, 0.43f, 0f), false, out LiftTowerPlan _, out Hill _);
+            Check(crest == TBarRefusal.None, "TB-28", $"a level hilltop behind 43 %: {crest}");
+            // the station that is queued stands at the same height as the open line end
+            float slope = 0.18f;
+            StationAlign.QueueStation q = StationAlign.PlaceStation(StationAlign.QueueHeightRule, top, new float3(0f, 0f, 300f), quaternion.identity, p => 100f + slope * p.z);
+            Check(math.abs(q.StationY - (100f + slope * 280f)) < 0.01f && math.abs(q.RopeY - q.StationY - 3.4f) < 1e-3f, "TB-28", $"the queued station stands at {F(q.StationY)}");
+            // a cliff: at most MaxSinkM under the highest ground
+            Check(math.abs(StationAlign.LevelPlane(top, (z, x) => z < -10f ? 80f : 100f) - (100f - StationAlign.MaxSinkM)) < 1e-3f, "TB-28", "the station sinks no deeper than its limit");
+        }
+
+        private static void Tb29Counted()
+        {
+            Hill hill = (s, r) => Even(s, 600f, 0.1f, 14f);
+            LiftTowerPlan plan = PlanOf(hill, 600f, out LiftTerrainSampler ground);
+            Check(LiftLineInput.TBarLine(plan, false, true, ground, false, null, 590f) == TBarRefusal.None, "TB-29", "600 m on a built line of 590 m");
+            Check(LiftLineInput.TBarLine(plan, false, true, ground, false, null, 610f) == TBarRefusal.TooLong, "TB-29", "600 m on a built line of 610 m is over 1,200 m");
+            Check(TBarRules.RoadOnTrack(100f, 100f, 100.5f, 100f) && TBarRules.RoadOnTrack(105f, 100f, 109f, 100f), "TB-29", "a road on the ground and a low bridge stand in the way");
+            Check(!TBarRules.RoadOnTrack(107.5f, 100f, 109f, 100f), "TB-29", "riders ski under a high bridge");
         }
 
         /// <summary>The other lift types keep one cap, one floor and the shortest member first.</summary>

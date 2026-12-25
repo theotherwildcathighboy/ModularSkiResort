@@ -148,7 +148,7 @@ namespace LiftBatch
             w.Build();
             s_Check(w.Census.Rows.Count == 1 && w.Census.Rows[0].State == LiftCensus.State.Complete && w.Census.Rows[0].Type == def.Index && !w.Census.Rows[0].Mixed,
                     W, "the saved line is one complete T-bar");
-            s_Check(def.FixedPerMonth > 0f && def.SpeedMps > 0f && LiftTowerPlanConstants.For(def) != null && StormRules.ClassOf(def.Id) > 0, W, "it runs, costs and closes by its own numbers");
+            s_Check(def.FixedPerMonth > 0f && def.SpeedMps > 0f && LiftTowerPlanConstants.For(def) != null && (StormRules.ClassOf(def.Id) > 0 || StormRules.RunsInStorms(def.Id)), W, "it runs, costs and meets a storm by its own numbers");
             // Every read of the switch, by file: the hub's build items. A read in a system that moves, scores or bills would stop the saved lift.
             string dir = System.IO.Path.Combine("mod", "SkiResortMod", "Systems"), catalog = System.IO.File.ReadAllText(System.IO.Path.Combine(dir, "SkiCatalog.cs"));
             foreach (string file in System.IO.Directory.GetFiles(dir, "*.cs"))

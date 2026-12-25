@@ -60,8 +60,16 @@ Differences to the other types:
 - The first tower stands 12 m or more from the stub tip (the game joins a nearer span to the station). A tower is worth its price when it
   brings the first span down to about 20 m (`EndCost`, at most two extra towers).
 - The 44 wins where several towers serve alike, then the 48, then the 41 (`MemberAt`). Phase (c) keeps a clear line as the search made it.
-- The hill must end about 12 m before the top station. The rope leaves the last tower for a fixed height at the station, and no tower may
-  stand at the edge. A slope that runs up to the station works to about 12 %. With 12 m of level ground every grade to 45 % works.
+- The ground must be level for about 12 m before the top station. The rope leaves the last tower for a fixed height at the station, and no
+  tower may stand at the edge. The station cuts this ground itself (TBarStationPadSystem.md), and the lift tool plans with the cut. A
+  hill that goes on up behind the station works to about 21 %, and a level hilltop works behind every grade to 45 %.
+- The bend cap is `TBarRules.BendCapDeg` (40) for every train. The chairs' cap counts wheels, 4 degrees each, and every T-bar tower has
+  two. But the band fixes the rope's height, so the rope bends as the hill does. The planned lines of LiftBatch TB-25 bend up to 31
+  degrees. A player could not change that, so the refusals judge the ground and the bend gives no warning.
+- `KeepTol` is 0.10 m, not 0.5 m, because the whole floor of an empty bar is 0.5 m. The fit, the hub's low-span row and the cat track read
+  the same number (`LowSpan`).
+- The extra samples break the 2.5 m grid. So the shortest span is also compared in meters (`TooNear`).
+- `BaseAtB` says which end is the base. Without it the planner takes the end with the lower rope.
 
 ## Phases
 - (a) Anchors: the planner splits the station-to-station chord (or a seed-to-seed span) that has a violation where the terrain forces it.

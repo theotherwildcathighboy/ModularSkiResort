@@ -392,7 +392,8 @@ namespace SkiResortMod.Systems
                         Key = TowerNumberTiles.BeaconKey, Class = -1, Glyph = TowerNumberTiles.Blank,
                         LocalPos = TowerNumberTiles.Beacons[bi].LocalPos, LocalRot = quaternion.identity,
                     });
-                TowerNumberTiles.PoseThroughHead(m_Desired, head.m_HeadPivot, head.m_HeadFrame, head.m_Head);
+                if (plate.OnHead)
+                    TowerNumberTiles.PoseThroughHead(m_Desired, head.m_HeadPivot, head.m_HeadFrame, head.m_Head);
             }
 
             m_Existing.Clear();

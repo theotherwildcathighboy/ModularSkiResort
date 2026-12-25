@@ -441,7 +441,7 @@ namespace SkiResortMod.Systems
         /// front to PadBackLocalZ, as wide as the riders' tracks, but no more than MaxSinkM under the highest. The pad only cuts, so ground
         /// lower than the station would stay a step. <paramref name="groundAt"/> reads the terrain by local z and x. NaN when it knows
         /// none.</summary>
-        internal static float LevelPlane(StationDef station, LiftTerrainSampler groundAt)
+        internal static float LevelPlane(StationDef station, Func<float, float, float> groundAt)
         {
             const int steps = 7;
             float lo = float.PositiveInfinity, hi = float.NegativeInfinity;

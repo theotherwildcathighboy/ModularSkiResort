@@ -19,7 +19,9 @@ number puts the Blank behind the digits (digits LayerM in front of it). A 3 digi
 
 ## Frame
 
-The frame was measured from the shipped LOD0 FBXs (number_tiles.py --measure-plates). Every numbered tower has two plates with center x 0.
+The frame was measured from the shipped LOD0 FBXs (number_tiles.py --measure-plates). Every chairlift, gondola and tram tower has two plates
+with center x 0, which turn with the head. The T-bar's plate hangs beside the post (`TowerPlate.X` 0.70) and does not turn (`OnHead`). It is
+blank, so its number stands in the middle of the plate (`WinU` 0). Its measurement is `number_plate_game` in the tower's manifest.
 The front quads face +Z and -Z. The +Z face's viewer-right is -X. The -Z face's viewer-right is +X. The tile prefab faces +Z with its text
 running along -X (number_tiles.py FRAME). So the +Z face takes the tile unrotated, and the -Z face takes it rotated 180 deg about Y.
 Plate rows hold the FRONT quad's center (6 mm proud of the host).
