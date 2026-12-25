@@ -14,20 +14,27 @@ namespace SkiResortMod.Systems
         // ---- Destination pass (tourist parties) ----
         // Share = SeasonPassShare % × PassFactor(pass, ticket) × PriceFactor(fee, the area's tolerance, its worth of a day): the same share knob and the same pass
         // demand as the residents' pass, and fewer pass holders when a day on the pass is dear. The fee per person and counted day is a quarter of
-        // the pass price (PassFullAt, the residents' break-even), never above the ticket. A party on a pass pays the fee instead of the ticket and
+        // the pass price (PassFullAt, the residents' break-even), at most DestFeeMaxPct of the ticket. A party on a pass pays the fee instead of the ticket and
         // is not deterred by the ticket price in the send (P = 1, as a resident holder). The money books as pass income.
 
         /// <summary>The pass price divided by this is the destination fee: the residents' break-even (4 days).</summary>
         public const int DestVisits = SkiMoneyRules.PassFullAt;
 
-        /// <summary>The destination fee per person and counted day: round(pass / 4), half up, never above the ticket. 0 with tickets off.</summary>
+        /// <summary>The destination fee is at most this percent of the day ticket. The automatic pass price is 6 tickets, so a quarter of it alone would be
+        /// more than the ticket.</summary>
+        public const int DestFeeMaxPct = 80;
+
+        /// <summary>The highest destination fee at a ticket: DestFeeMaxPct of it, half up, at least 1. 0 with tickets off.</summary>
+        public static int DestFeeMax(int ticketPrice) => ticketPrice <= 0 ? 0 : math.max(1, (ticketPrice * DestFeeMaxPct + 50) / 100);
+
+        /// <summary>The destination fee per person and counted day: round(pass / 4), half up, at least 1, at most DestFeeMax. 0 with tickets off.</summary>
         public static int DestFee(int passPriceSetting, int ticketPrice)
         {
             if (ticketPrice <= 0)
                 return 0;
             int pass = SkiMoneyRules.ClampPassPrice(passPriceSetting);
             int quarter = (pass + DestVisits / 2) / DestVisits;
-            return math.min(ticketPrice, math.max(1, quarter));
+            return math.min(DestFeeMax(ticketPrice), math.max(1, quarter));
         }
 
         /// <summary>The share of tourist parties on a destination pass, in [0, 1]: share/100 × PassFactor(pass, ticket) × feePriceFactor.

@@ -144,7 +144,7 @@ of (household, season) or a standing that 1.0.2 already writes.
 - **First arrivals** buy only inside the window, at the window's price (`TicketParams.SalePrice`). They buy only when their buy hour
   has come by `m_SaleAppliedPos`. Else the household waits for its pool run and pays the ticket today.
 - **Destination pass.** A tourist party rolls once a season (`DestRoll`, salt DEST) against `DestShare`. `DestShare` is share x
-  `PassFactor(pass, ticket)` x `PriceFactor(fee, the area's tolerance)`. One on a pass pays `DestFee = min(ticket, round(pass / 4))`
+  `PassFactor(pass, ticket)` x `PriceFactor(fee, the area's tolerance)`. One on a pass pays `DestFee = min(80 % of the ticket, round(pass / 4))`
   per person instead of the ticket, never into debt (`TicketsPaid`). Then it pays lessons and lodge spend as a paying guest. The fee
   books with `ledger.AddPasses(sign, 0, fee money, payers)`: pass income and guests on a pass, no season-sale fields.
   `TicketSlot.DestShare` / `DestFee` come from the main thread (BuildSlots, `DestShareAt` reads `SkiDaySystem.PriceToleranceOf`).

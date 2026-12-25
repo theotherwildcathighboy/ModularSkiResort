@@ -2675,11 +2675,12 @@ function run(srcDir) {
   }
   {
     // 1.0.3 R3-B: the destination pass and the sale window. The same literals as C# tests/ResortBatch/PassRulesTests.cs (parity).
-    eq("R3B.1 dest fee = round(pass / 4), at most the ticket, 0 tickets off", [[320, 80], [400, 80], [240, 80], [300, 80], [20, 80], [2000, 200], [400, 0]].map(([p, t]) => R.destFee(p, t)),
-      [80, 80, 60, 75, 5, 200, 0]);
-    eq("R3B.2 dest share %: PASS-3 (50, 320, 80) = 40, pass 240 = 45, Chalet at 320 = 45, off, tickets off, 90 with a luxury lodge", [
+    eq("R3B.1 dest fee = round(pass / 4), at most 80 % of the ticket, 0 tickets off", [[320, 80], [400, 80], [240, 80], [300, 80], [20, 80], [2000, 200], [400, 0], [400, 1], [780, 130], [1200, 400]]
+      .map(([p, t]) => R.destFee(p, t)), [64, 64, 60, 64, 5, 160, 0, 1, 104, 300]);
+    eq("R3B.1b the fee tooltip names the most of the rule", fs.readFileSync(path.join(srcDir, "hub", "hubText.ts"), "utf8").includes(`at most ${R.DEST_FEE_MAX_PCT}% of the lift ticket."`), true);
+    eq("R3B.2 dest share %: PASS-3 (50, 320, 80) = 44, pass 240 = 45, Chalet at 320 = 49, off, tickets off, 90 with a luxury lodge", [
       R.destSharePct(50, 320, 80), R.destSharePct(50, 240, 80), R.destSharePct(50, 320, 80, 20), R.destSharePct(0, 320, 80), R.destSharePct(50, 320, 0),
-      R.destSharePct(100, 400, 200, 40), R.destSharePct(NaN, 320, 80)], [40, 45, 45, 0, 0, 90, -1]);
+      R.destSharePct(100, 400, 200, 40), R.destSharePct(NaN, 320, 80)], [44, 45, 49, 0, 0, 90, -1]);
     eq("R3B.3 stepped price +15 %, snapped to 20", [320, 400, 100, 20, 2000, 3000].map(R.steppedPassPrice), [360, 460, 120, 20, 2000, 3000]);
     eq("R3B.4 clamp pass price", [0, -5, 29, 30, 410, 5000].map(R.clampPassPrice), [20, 20, 20, 40, 420, 3000]);
     // a December winter (season starts in July = 7): Jul before, Aug-Sep opening, Oct-Nov stepped, Dec-Jun closed
