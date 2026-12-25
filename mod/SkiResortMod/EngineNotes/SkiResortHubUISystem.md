@@ -590,7 +590,8 @@ Appended fields and bindings by contract:
 - 127 (room without parking): `ResortLive` has `skiDaysRoom` after `passTicket`. It is the capacity at once without the parking term
   (`SkiDayAreaView.Room`), -1 unknown. The state (Full or Room) reads it, because full lots hold back only guests who drive.
 - 134 (season report): the binding `seasonReport`, one row per ski area with a month on record (`SkiResortHubUISystem.Season.cs`).
-  It has the season to name first, its result, the findings of the last season that is over, and the watched lift hours.
+  It has the season to name first, its result, the findings of the last season that is over, and the watched lift hours. It is sent
+  again when the history, its month in progress (at most every `HistoryProgressPushS`) or the area set moves.
 - 133 (T-bar): `ResortLive` has `parkLiftValue` after `parksCounted`: 4 while a T-bar serves a counted terrain park, else 0. It is not in
   `parkValue`. Every path writes it. `build` can hold the ids `baseStationTbar`, `topStationTbar` and `liftTbar` (developer builds only).
 - 132 (automatic pass price): `CityStats.passPrice` 0 = automatic (`SkiPassPlanRules.DefaultEarly`, mirrored as `defaultEarly` in hubRules.ts), and

@@ -2190,7 +2190,7 @@ export interface HistoryArea {
 /** SeasonFinding.kind (C# SeasonFindingKind). */
 export const SEASON_FINDING = { EndEarlier: 1, OpenLater: 2, LiftNoTrail: 3, DepotNoLine: 4 } as const;
 
-/** What would have saved money in the last season that is over. Money in whole credits. */
+/** What cost money without need in the last season that is over. Money in whole credits. */
 export interface SeasonFinding {
   kind: number;
   /** The calendar months it is about, bit 0 = January. */
@@ -2201,18 +2201,20 @@ export interface SeasonFinding {
   guests: number;
   /** What those months, that lift or that depot cost. */
   cost: number;
-  /** What the change saves in a year. */
+  /** EndEarlier, OpenLater: what the change saves in a year, less the pass income it costs. 0 for the others: their change costs money too. */
   worth: number;
   /** LiftNoTrail: the lift's base station (LiftRow.entity), else Entity.Null. */
   lift: Entity;
 }
 
-/** One month's lift hours inside the season dates, in game minutes: all, of them without an open trail, of them held by a storm. */
+/** One month's lift hours inside the season dates, in game minutes: all, and of them without an open trail, held by a storm, and with the lifts
+ *  closed by the player or without power. */
 export interface SeasonWatchMonth {
   key: number;
   dayMin: number;
   snowMin: number;
   stormMin: number;
+  offMin: number;
 }
 
 /** `seasonReport`: one row per ski area with a month on record. Its months are the `history` rows, so both show one number. */
@@ -2225,7 +2227,7 @@ export interface SeasonReportArea {
   /** Months of `season` on record, the one in progress too, and their result. */
   months: number;
   net: number;
-  /** At most three, the largest worth first. */
+  /** At most three: the largest worth first, then by cost. */
   findings: SeasonFinding[];
   /** The watched months, oldest first. Empty in a city that never ran with 1.2. */
   watch: SeasonWatchMonth[];

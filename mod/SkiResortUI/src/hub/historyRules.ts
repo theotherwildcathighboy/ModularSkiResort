@@ -392,23 +392,24 @@ export function seasonTotals(area: HistoryArea | null, season: number): SeasonTo
   return { season, now, nowWhole, before, best, firstTrips, lastTrips, buildings: bKnown > 0 ? buildings : -1, wages: wKnown > 0 ? wages : -1 };
 }
 
-/** The lift hours of a season (bindings.ts SeasonWatchMonth): the whole percent with no open trail, and with a storm hold. null = none counted. */
-export function liftHours(watch: readonly SeasonWatchMonth[], season: number): { snowPct: number; stormPct: number; openPct: number } | null {
+/** The lift hours of a season (bindings.ts SeasonWatchMonth): the whole percent with no open trail, with a storm hold, with the lifts
+ *  closed by the player or without power, and the rest. null = none counted. */
+export function liftHours(watch: readonly SeasonWatchMonth[], season: number): { snowPct: number; stormPct: number; offPct: number; openPct: number } | null {
   const first = seasonFirstKey(season);
-  let day = 0, snow = 0, storm = 0;
-  for (const m of watch) if (m.key >= first && m.key < first + 12) { day += m.dayMin; snow += m.snowMin; storm += m.stormMin; }
+  let day = 0, snow = 0, storm = 0, off = 0;
+  for (const m of watch) if (m.key >= first && m.key < first + 12) { day += m.dayMin; snow += m.snowMin; storm += m.stormMin; off += m.offMin; }
   if (!(day > 0)) return null;
-  const [snowPct, stormPct, openPct] = sharesPct([snow, storm, Math.max(0, day - snow - storm)]);
-  return { snowPct, stormPct, openPct };
+  const [snowPct, stormPct, offPct, openPct] = sharesPct([snow, storm, off, Math.max(0, day - snow - storm - off)]);
+  return { snowPct, stormPct, offPct, openPct };
 }
 
-/** The months of a finding (bits 0..11 = January..) in the season's order: one, two, a run without a gap, else their number. */
+/** The months of a finding (bits 0..11 = January..) in the season's order: one, two, a run without a gap, else (and for all twelve) their number. */
 export function monthSpan(mask: number): { kind: "one" | "two" | "run" | "count"; a: number; b: number; n: number } {
   const m: number[] = [];
   for (let i = 0; i < 12; i++) if (mask & (1 << ((seasonFirstMonth0 + i) % 12))) m.push(i);
   const month = (i: number): number => (seasonFirstMonth0 + i) % 12;
   const n = m.length, a = n > 0 ? month(m[0]) : -1, b = n > 0 ? month(m[n - 1]) : -1;
-  return { kind: n <= 1 ? "one" : n === 2 ? "two" : m[n - 1] - m[0] === n - 1 ? "run" : "count", a, b, n };
+  return { kind: n <= 1 ? "one" : n === 2 ? "two" : n < 12 && m[n - 1] - m[0] === n - 1 ? "run" : "count", a, b, n };
 }
 
 /** Whole percents of each part (largest remainder, so they add up to 100; ties go to the earlier part). Parts below 0 read 0.

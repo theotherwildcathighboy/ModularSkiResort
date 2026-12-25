@@ -862,6 +862,7 @@ shape SeasonReportArea.sign : Entity
 shape SeasonReportArea.watch : SeasonWatchMonth[]
 shape SeasonWatchMonth.dayMin : number
 shape SeasonWatchMonth.key : number
+shape SeasonWatchMonth.offMin : number
 shape SeasonWatchMonth.snowMin : number
 shape SeasonWatchMonth.stormMin : number
 shape SignFactorRow.factor : string

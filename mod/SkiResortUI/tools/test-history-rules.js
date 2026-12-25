@@ -202,14 +202,14 @@ function run(srcDir) {
     [t1.now.months, t1.nowWhole.months, t1.now.guests, t1.before.guests, t1.best.key, t1.firstTrips, t1.lastTrips], [12, 12, 210, 66, 24317, 24311, 24314]);
   eq("TH12.2 the first season has none to compare with; no month of a season: null; the seasons on record",
     [t0.before, R.seasonTotals(T, 2027), R.seasonTotals(T, 2020), R.seasonsOf(T), R.seasonsOf(null)], [null, null, null, { first: 2024, last: 2026 }, null]);
-  const w = (key, dayMin, snowMin, stormMin) => ({ key, dayMin, snowMin, stormMin });
-  eq("TH12.3 lift hours: percent of the season's months only, the three add up to 100",
-    [R.liftHours([w(24305, 900, 900, 0), w(24311, 500, 100, 20), w(24312, 500, 0, 30)], 2025), R.liftHours([w(24305, 900, 900, 0)], 2025)],
-    [{ snowPct: 10, stormPct: 5, openPct: 85 }, null]);
+  const w = (key, dayMin, snowMin, stormMin, offMin = 0) => ({ key, dayMin, snowMin, stormMin, offMin });
+  eq("TH12.3 lift hours: percent of the season's months only, the four add up to 100",
+    [R.liftHours([w(24305, 900, 900, 0), w(24311, 500, 100, 20), w(24312, 500, 0, 30, 400)], 2025), R.liftHours([w(24305, 900, 900, 0)], 2025)],
+    [{ snowPct: 10, stormPct: 5, offPct: 40, openPct: 45 }, null]);
   R.setSeasonFirstMonth0(6);
   const span = (...m) => { const s = R.monthSpan(m.reduce((a, x) => a | (1 << x), 0)); return [s.kind, s.a, s.b, s.n]; };
-  eq("TH12.4 the months of a finding: one, two (November before January), a run over the new year, months with a gap",
-    [span(3), span(0, 10), span(10, 11, 0), span(10, 0, 3)], [["one", 3, 3, 1], ["two", 10, 0, 2], ["run", 10, 0, 3], ["count", 10, 3, 3]]);
+  eq("TH12.4 the months of a finding: one, two (November before January), a run over the new year, months with a gap, all twelve",
+    [span(3), span(0, 10), span(10, 11, 0), span(10, 0, 3), span(0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11)], [["one", 3, 3, 1], ["two", 10, 0, 2], ["run", 10, 0, 3], ["count", 10, 3, 3], ["count", 6, 5, 12]]);
   return { checks, failures };
 }
 

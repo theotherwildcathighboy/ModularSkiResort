@@ -9,8 +9,13 @@ part, one row for each month: 36 months on the Welcome Sign and 24 months on the
 - **No open trail:** the part of the lift hours without an open trail. For a lift it counts the trails at its top station, and only while the
   area has another open trail. A thaw that closes the whole area is not the fault of one lift.
 - **Storm:** the part of the lift hours with a storm hold. The area counts the share of its lifts that the storm holds.
+- **Closed or without power:** the part of the lift hours in which the player had closed the lift or it had no power. A storm hold comes first. The area
+  counts the share of its lifts. An area without a complete lift counts all of them.
 - **Full billing (lift):** frames billed at the full price, at any hour.
-- **Depot (area):** frames in which a bus depot stood and no bus line served a lodge.
+- **Depot (area):** frames in which a bus depot stood and no bus line served a lodge, and the upkeep of the depots in them. The cost is counted as it
+  runs up, so a depot built later does not raise the bill of the last season.
+- **Ski area (lift):** the Welcome Sign the lift belonged to. A lift that changes its area starts a second row in that month. The season page of an area
+  reads only the rows with its sign. The reference is remapped on load, like `SkiMapLift.m_Lift`, and is empty when the sign was gone at the save.
 - **Riders:** everyone who boarded.
 
 A pass runs every 512 frames. It counts the frames since the last pass, two passes at most. A pause counts nothing. A pass with nothing to add
@@ -23,15 +28,31 @@ runs. A city without a month of the last season on record shows the running one.
 
 ## Findings
 
-A finding must be true, have a lever and be worth money. It is worth at least 1,000 and at least 2 % of the costs of the season. The hub gets
-three at most, the largest first.
+A finding that could be wrong is not shown. The hub gets three at most: savings first, the largest first, then by cost.
 
-- **End earlier, open later:** months at the end or the start of the dates that lost more than a closed month costs. The newest month on record
-  outside the dates and without a guest is that closed month. The worth is the loss of those months above that cost. One unknown month ends the run,
-  and a month that pays for itself stays. Dates over the turn of the season and dates of all year get no such finding.
-- **Lift without an open trail:** nobody rode it in the month, and its trails were closed in 90 % of the lift hours. It was billed in full for at
-  least half the month. One of its groomed trails must have no snow guns, or the lever would not help.
-- **Depot without a line:** its upkeep in the months without a bus line to a lodge. It goes away once a line serves a lodge.
+**End earlier, open later.** Months at the end or the start of the dates that lost more than a closed month costs. The worth is that loss, at least
+1,000 and 2 % of the costs of the season. All of these must be true:
+
+- "Trails need snow to open" is on. Without it the dates do nothing.
+- The season is on record from its first month to its last, each month whole. Otherwise its pass income is not known.
+- A closed month after the last month is on record. It is the first one without a guest and without lift hours. An older closed month can be from
+  before the resort grew. So the finding comes a month after the season.
+- The month has watched lift hours. No open trail, storms and lifts that stood take less than half of them. So late snow or a resort that is still
+  being built never reads as "open later". This also covers dates the player changed since: a month that was closed then has no lift hours.
+- The month had guests, or nobody rode a lift in it. A month without guests in which lifts carried riders was a month of pass holders.
+
+Pass money is booked in the months of the sale, so it never counts as income of a month. It counts against the finding instead. Fewer months lower the
+worth of a pass (`PassSeason.Worth`), so `PassWorthWith` and `SkiPassSeasonRules.Kept` give the share of the pass income that stays. Of all the new
+dates the one that saves most counts. A later opening also keeps the snow guns: they run in the month before the opening, whichever that is.
+
+**Lift without an open trail.** Nobody rode it in the month, and its trails were closed in 98 % of the lift hours. It was billed in full for at least
+half the month, and it was not closed or without power. At least one of its groomed trails has no snow guns. Otherwise the lever would not help.
+
+**Depot without a line.** Its upkeep in the months without a bus line to a lodge. It goes away once a line serves a lodge. The depot may still supply
+other lines of the city, so the text says only that no line reaches a lodge.
+
+The last two name a cost, not a saving. Snow guns and a bus line cost money, and the lift or the depot is billed as before. Each needs a cost of
+1,000.
 
 ## What is left out, and why
 

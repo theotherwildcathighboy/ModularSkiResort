@@ -130,6 +130,14 @@ namespace SkiResortMod.Systems
             return h;
         }
 
+        /// <summary>The share of the area's pass income that stays when a pass is worth <paramref name="worth"/> (PassSeason.Worth) and not what it
+        /// is now (SkiPassSeasonRules.Kept).</summary>
+        internal double PassIncomeKept(Entity sign, double worth)
+        {
+            AreaPrice ap = AreaPriceOf(sign);
+            return ap.WorthKnown ? SkiPassSeasonRules.Kept(SkiPassPlanRules.Automatic(ap.R, ReadPassPrice()), ap.R.Plan.Early, ap.PassTicket, ap.SeasonWorth, worth) : double.NaN;
+        }
+
         /// <summary>The area's prices: this tick's cache entry, else resolved now without a lock (a sign the cache has not seen yet, the
         /// editor, a system that reads before the first tick). Main thread.</summary>
         internal AreaPrice AreaPriceOf(Entity sign)

@@ -1,6 +1,6 @@
 /*
- * src/hub/SeasonView.tsx - one ski season of a ski area: its year as a chart, its totals against the season before, and what would have
- * saved money (C# SeasonReportRules). The arrows in the head step through the seasons on record.
+ * src/hub/SeasonView.tsx - one ski season of a ski area: its year as a chart, its totals against the season before, and what to improve
+ * (C# SeasonReportRules). The arrows in the head step through the seasons on record.
  * The totals come from the history rows, the findings and the lift hours from seasonReport. The rows are flat, so the pager may split them.
  * Panel file (gate R11): subscribes history$, seasonReport$, resorts$, selectedResort$, lifts$.
  * Engine notes: EngineNotes/SeasonView.tsx.md
@@ -176,7 +176,8 @@ function Totals({ s, hours, samples, t }: { s: SeasonTotals; hours: ReturnType<t
         value={<Num value={hours.openPct} unit={Unit.Percentage} />}
         tip={<TipLines lines={[t(HUB_LOC.seasonLiftHoursTip),
           { label: t(HUB_LOC.seasonHoursNoTrail), value: <Num value={hours.snowPct} unit={Unit.Percentage} /> },
-          { label: t(HUB_LOC.seasonHoursStorm), value: <Num value={hours.stormPct} unit={Unit.Percentage} /> }]} />}
+          { label: t(HUB_LOC.seasonHoursStorm), value: <Num value={hours.stormPct} unit={Unit.Percentage} /> },
+          { label: t(HUB_LOC.seasonHoursOff), value: <Num value={hours.offPct} unit={Unit.Percentage} /> }]} />}
       />}
       <InfoLine
         label={t(HUB_LOC.historyAvgTicket)}
@@ -196,7 +197,7 @@ function monthsArg(mask: number, t: Translate): JSX.Element | string {
   return m.kind === "two" ? <LocText entry={HUB_FMT.seasonMonthsTwo} args={ends} /> : <LocText entry={HUB_FMT.seasonMonthsRun} args={ends} />;
 }
 
-/** One finding: the fact, then the change that would have saved the money. */
+/** One finding: the fact, then the change. Only new dates name a saving: snow guns and a bus line cost money. */
 function FindingRow({ f, lifts, t }: { f: SeasonFinding; lifts: readonly LiftRow[]; t: Translate }): JSX.Element {
   const cost = numArg(f.cost, Unit.Money), money = numArg(f.worth, Unit.Money);
   const months = monthsArg(f.monthMask, t);
@@ -208,7 +209,7 @@ function FindingRow({ f, lifts, t }: { f: SeasonFinding; lifts: readonly LiftRow
       lever = t(HUB_LOC.seasonFindGuns);
       break;
     case SEASON_FINDING.DepotNoLine:
-      fact = <LocText entry={HUB_FMT.seasonFindDepot} args={{ COST: cost }} />;
+      fact = <LocText entry={HUB_FMT.seasonFindDepot} args={{ MONTHS: months, COST: cost }} />;
       lever = t(HUB_LOC.seasonFindBus);
       break;
     default:

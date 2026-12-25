@@ -146,7 +146,7 @@ Notes...
 
 **Hub:**
 - Each ski season has a page now: the year as a chart, its totals against the season before, the best month, and how much of the lift hours the lifts were open.
-- The season page names up to three changes that would have saved money in the last season, for example an earlier end of the season, and how much.
+- The season page names up to three things to improve after the last season, for example months that cost more than they earned or a lift without snow.
 - The row "Ski season" in the Finances view and above the History charts opens the page. The block "This season so far" moved there.
 - The Fence tile now also draws a rope line: an orange rope with pennants on bamboo poles. It replaces the 12 m rope among the signs, and ropes you already placed stay.
 - The snow report shows how hard it snows right now.

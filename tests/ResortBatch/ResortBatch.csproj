@@ -123,6 +123,7 @@
     <Compile Include="SnowReportTests.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SeasonWindowRules.cs" Link="SeasonWindowRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SeasonReportRules.cs" Link="SeasonReportRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiSeasonMonthRow.cs" Link="SkiSeasonMonthRow.cs" />
     <Compile Include="SeasonWindowTests.cs" />
     <Compile Include="PassSeasonTests.cs" />
     <Compile Include="SeasonReportTests.cs" />

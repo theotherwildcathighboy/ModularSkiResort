@@ -208,7 +208,8 @@ namespace SkiResortMod.Systems
             // 1.2 (season report): what kept a ski area or a lift from running, one row per month, on the Welcome Sign and on a lift's base
             // station, a NEW buffer type. Absent = nothing watched yet. Spare rule: SkiSeasonMonth.Plus adds to the row there is.
             new Layout("SkiSeasonMonth", "SeasonMonth", KindBuffer,
-                new LayoutVersion(1, 37, "m_MonthKey:i32 m_Flags:i32 m_DayFrames:i32 m_SnowFrames:i32 m_StormFrames:i32 m_FullFrames:i32 m_DepotFrames:i32 m_Rides:i32 m_Spare:i32")),
+                new LayoutVersion(1, 49, "m_MonthKey:i32 m_Flags:i32 m_DayFrames:i32 m_SnowFrames:i32 m_StormFrames:i32 m_OffFrames:i32 m_FullFrames:i32 " +
+                                   "m_DepotFrames:i32 m_DepotCents:i32 m_Rides:i32 m_Area:entity m_Spare:i32")),
         };
         // FROZEN-END
 

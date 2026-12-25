@@ -213,6 +213,26 @@ namespace SkiResortMod.Systems
             return p;
         }
 
+        /// <summary>The dates open and close trails ("Trails need snow to open" is on). Off: the player's months do nothing.</summary>
+        internal bool DatesCount
+        {
+            get
+            {
+                Check();
+                return m_Gating;
+            }
+        }
+
+        /// <summary>PassSeason.Worth with other months (0..11) for the area. NaN while the height of its trails or the climate is not known.</summary>
+        internal double PassWorthWith(Entity sign, int openMonth, int closeMonth)
+        {
+            SeasonWindow map = AutomaticOf(sign), w = InForce(sign, openMonth, closeMonth);
+            SeasonClimate climate = SkiClimateCalendar.Seasons(m_Climate, m_Prefabs);
+            float height = HeightOf(sign);
+            return climate?.MonthC == null || !math.isfinite((height - m_BaseHeight) * m_LapsePerM) ? double.NaN
+                : SkiPassSeasonRules.Worth(w, map, climate, height, m_BaseHeight, m_LapsePerM);
+        }
+
         /// <summary>A closed trail of the area may open now.</summary>
         internal bool IsOpen(Entity sign)
         {

@@ -1542,17 +1542,17 @@
       h.flags.forEach((f, i) => {
         const key = h.firstMonthKey + i, m = ((key % 12) + 12) % 12, n = netAt(h, i);
         if (n !== null && seasonAt(h, key) === season) { months++; net += n; }
-        if (seasonAt(h, key) >= season - 1 && (m >= 10 || m <= 4)) watch.push({ key, dayMin: 540, snowMin: m === 10 ? 320 : m === 4 ? 410 : 0, stormMin: m === 0 ? 60 : 0 });
+        if (seasonAt(h, key) >= season - 1 && (m >= 10 || m <= 4)) watch.push({ key, dayMin: 540, snowMin: m === 10 ? 320 : m === 4 ? 410 : 0, stormMin: m === 0 ? 60 : 0, offMin: m === 1 ? 30 : 0 });
       });
       return { sign: h.sign, season, over: over ? season : season - 1, months, net, findings, watch };
     };
-    const two = [finding(1, [3, 4], 2, 0, 69200, 52200), finding(3, [2], -1, 0, 9000, 9000, E(302))];
+    const two = [finding(1, [3, 4], 2, 0, 69200, 52200), finding(3, [2], -1, 0, 9000, 0, E(302))];
     for (const k of Object.keys(S)) if (S[k].history && S[k].history.length > 0) S[k].seasonReport = S[k].history.map((h, i) => report(h, false, i === 0 ? two : []));
     const h = historyOf(SIGN, 2027 * 12 + 5 - 35, 36, 1, {});
     S["Ash Flat, closed for the summer, season report"] = Object.assign({}, S["Ash Flat, closed for the summer"], { history: [h, S["Ash Flat, closed for the summer"].history[1]],
       city: Object.assign({}, city, { month: 5 }),
       resortLive: S["Ash Flat, closed for the summer"].resortLive.map((l, i) => (i === 0 ? moneyFrom(Object.assign({}, l), h) : l)),
-      seasonReport: [report(h, true, [finding(2, [10], 11, 34, 36800, 25400), finding(4, [6, 7, 8, 9, 10, 11, 0, 1, 2, 3, 4, 5], -1, 0, 48000, 48000), finding(1, [2, 3, 4], 1, 120, 98100, 71900)]
+      seasonReport: [report(h, true, [finding(2, [10], 11, 34, 36800, 25400), finding(4, [6, 7, 8, 9, 10, 11, 0, 1, 2, 3, 4, 5], -1, 0, 48000, 0), finding(1, [2, 3, 4], 1, 120, 98100, 71900)]
         .sort((a, b) => b.worth - a.worth)), report(S["Ash Flat, closed for the summer"].history[1], false, [])] });
   }
 })();
