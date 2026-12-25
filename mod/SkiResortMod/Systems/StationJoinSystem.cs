@@ -1,8 +1,8 @@
 // A lift station on steep ground joins the end of a lift line. The game joins them only when their height bands touch. Without that the
 // line's end tower stays, stands in the station's lot, and the game says "Overlapping items".
 // Before CourseSplitSystem this system looks at the station on the object tool. When its stub lies on a loose end of its own lift type, it
-// lowers the band of the stub's net prefab just enough (StationJoinRules.BandMin). StationJoinRestoreSystem puts the value back right after
-// CourseSplitSystem, in the same frame. So no save, no other net and no other tool ever sees the lowered value.
+// widens the band of the stub's net prefab just enough (StationJoinRules). StationJoinRestoreSystem puts the values back right after
+// CourseSplitSystem, in the same frame. So no save, no other net and no other tool ever sees the wider band.
 // Untouched: a station away from a loose end, a standing stub (m_Original), a line that would run back through the building.
 // Engine notes: EngineNotes/StationJoinSystem.md
 
@@ -32,8 +32,8 @@ namespace SkiResortMod.Systems
         private SkiPrefabCatalogSystem m_PrefabCatalog;
         private EntityQuery m_CourseQuery;
         private ErrorLatch m_Error, m_RestoreError;   // tripped = off until the next load
-        private Entity m_Lowered;            // the marker prefab while its band is lowered, else Null
-        private float m_DefaultMin, m_ElevatedMin;
+        private Entity m_Widened;            // the marker prefab while its band is widened, else Null
+        private Bounds1 m_Default, m_Elevated;   // its own bands
         private Entity m_SaidEnd;            // the last line end that got a log line
         private int m_PerfSlot;              // SkiPerfMeter: this system's slot in the perf self-report (0 until its first update)
 
@@ -41,7 +41,8 @@ namespace SkiResortMod.Systems
         private struct LooseEnd
         {
             public Entity Node;
-            public float Y, LineMax;
+            public float Y;
+            public Bounds1 Line;   // the line's band there
         }
 
         protected override void OnCreate()
@@ -121,7 +122,7 @@ namespace SkiResortMod.Systems
                         continue;
                     if (!TryFindEnd(def, owners[i], courses[i], out LooseEnd end))
                         continue;
-                    Lower(marker, def, courses[i].m_StartPosition.m_Position.y, end);
+                    Widen(marker, def, courses[i].m_StartPosition.m_Position.y, end);
                     return;   // one station is placed at a time
                 }
             }
@@ -167,7 +168,7 @@ namespace SkiResortMod.Systems
                 !EntityManager.TryGetComponent(next, out Node ahead) || StationAlign.LineLeavesBackward(axis, at.m_Position.xz, ahead.m_Position.xz) ||
                 !EntityManager.TryGetComponent(composition, out NetCompositionData data) || !IsLoose(node))
                 return false;
-            end = new LooseEnd { Node = node, Y = at.m_Position.y, LineMax = data.m_HeightRange.max };
+            end = new LooseEnd { Node = node, Y = at.m_Position.y, Line = data.m_HeightRange };
             return true;
         }
 
@@ -184,45 +185,47 @@ namespace SkiResortMod.Systems
             return ends == 1;
         }
 
-        private void Lower(Entity marker, StationDef def, float stationY, LooseEnd end)
+        private void Widen(Entity marker, StationDef def, float stationY, LooseEnd end)
         {
             NetGeometryData geometry = EntityManager.GetComponentData<NetGeometryData>(marker);
-            float rise = stationY - end.Y, maxRise = StationJoinRules.MaxRiseM(def.FrontLocalZ, def.StubTipLocalZ), was = geometry.m_DefaultHeightRange.min;
-            float min = StationJoinRules.BandMin(was, end.LineMax, rise, maxRise);
+            float rise = stationY - end.Y, maxRise = StationJoinRules.MaxRiseM(def.FrontLocalZ, def.StubTipLocalZ);
+            Bounds1 was = geometry.m_DefaultHeightRange;
+            var band = new Bounds1(StationJoinRules.BandMin(was.min, end.Line.max, rise, maxRise),
+                                   StationJoinRules.BandMax(was.max, end.Line.min, rise, maxRise));
             if (m_SaidEnd != end.Node)
             {
                 m_SaidEnd = end.Node;
-                Mod.Log.Info($"{Tag}: {def.Prefab} on the loose line end {end.Node.Index}:{end.Node.Version}, {rise:F1} m over it (limit {maxRise:F1}), " +
-                             $"line band to {end.LineMax:F1}: stub band from {was:F1} to {min:F1}");
+                Mod.Log.Info($"{Tag}: {def.Prefab} on the loose line end {end.Node.Index}:{end.Node.Version}, {rise:F1} m over it (limit +-{maxRise:F1}), " +
+                             $"line band {end.Line.min:F1}..{end.Line.max:F1}: stub band {was.min:F1}..{was.max:F1} -> {band.min:F1}..{band.max:F1}");
             }
-            if (!(min < was))
+            if (!(band.min < was.min) && !(band.max > was.max))
                 return;
-            m_DefaultMin = was;
-            m_ElevatedMin = geometry.m_ElevatedHeightRange.min;
-            m_Lowered = marker;
-            geometry.m_DefaultHeightRange.min = min;
-            geometry.m_ElevatedHeightRange.min = math.min(m_ElevatedMin, min);
+            m_Default = was;
+            m_Elevated = geometry.m_ElevatedHeightRange;
+            m_Widened = marker;
+            geometry.m_DefaultHeightRange = band;
+            geometry.m_ElevatedHeightRange = new Bounds1(math.min(m_Elevated.min, band.min), math.max(m_Elevated.max, band.max));
             EntityManager.SetComponentData(marker, geometry);
         }
 
-        /// <summary>Puts the stub's own band back. Nothing to do when it is not lowered. Main thread: the write waits for the jobs that read it.</summary>
+        /// <summary>Puts the stub's own band back. Nothing to do when it is not widened. Main thread: the write waits for the jobs that read it.</summary>
         internal void Restore()
         {
-            if (m_Lowered == Entity.Null)
+            if (m_Widened == Entity.Null)
                 return;
-            Entity marker = m_Lowered;
-            m_Lowered = Entity.Null;
+            Entity marker = m_Widened;
+            m_Widened = Entity.Null;
             try
             {
                 if (!EntityManager.TryGetComponent(marker, out NetGeometryData geometry))
                     return;
-                geometry.m_DefaultHeightRange.min = m_DefaultMin;
-                geometry.m_ElevatedHeightRange.min = m_ElevatedMin;
+                geometry.m_DefaultHeightRange = m_Default;
+                geometry.m_ElevatedHeightRange = m_Elevated;
                 EntityManager.SetComponentData(marker, geometry);
             }
             catch (Exception ex)
             {
-                m_Lowered = marker;   // the next call tries again
+                m_Widened = marker;   // the next call tries again
                 m_RestoreError.Fail(nameof(StationJoinSystem), " — the stub of the lift stations keeps a longer reach; no further change until the next " +
                                                                "game load", ex);
             }

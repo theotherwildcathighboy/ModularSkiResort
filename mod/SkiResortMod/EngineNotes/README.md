@@ -201,7 +201,7 @@ Long engine and design explanations moved out of the source headers. Each note s
 - [`SnowLineSystem.md`](SnowLineSystem.md) -> SnowLineSystem: the shared climate oracle (ambient temperature, snow line, day mean) and why it samples the climate curve
 - [`SnowShedTooltipSystem.md`](SnowShedTooltipSystem.md) -> SnowShedTooltipSystem: the height line while a snow shed is drawn (a road, track or path out of the shed's height band)
 - [`StationAlign.md`](StationAlign.md) -> StationAlign: station stub-tip geometry, the sign convention, readout classes and place, and move episodes
-- [`StationJoinSystem.md`](StationJoinSystem.md) -> StationJoinSystem, StationJoinRules: why a station on steep ground did not join a line's end, and how its stub's height band is lowered for one frame
+- [`StationJoinSystem.md`](StationJoinSystem.md) -> StationJoinSystem, StationJoinRules: why a station on steep ground did not join a line's end, and how its stub's height band is widened for one frame
 - [`StationLvIconSystem.md`](StationLvIconSystem.md) -> StationLvIconSystem: how the stale "low voltage not connected" icon is removed from a wired lift station, and why it polls
 - [`StationPlaceToolSystem.md`](StationPlaceToolSystem.md) -> StationPlaceToolSystem: the station placer, the plan sheet, the lift build queue and the plan marks outside the planner
 - [`StatusBlock.tsx.md`](StatusBlock.tsx.md) -> StatusBlock.tsx: the status line's button form and closed-state wording, and the one-slot problems band

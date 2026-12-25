@@ -1,9 +1,9 @@
 // A station's stub joins the end of a lift line (StationJoinRules, StationJoinSystem). Where-tags `join/...`.
 // SJ-1 the game's test, against the placements seen in game when both bands were 6..20.
-// SJ-2 every lift type of the catalog: the band per type, and a top on every even slope up to MaxSlope joins with OverlapM to spare. The
+// SJ-2 every station of the catalog: the band per type, and a top and a base on every even slope up to MaxSlope join. The
 //      bands come from gamedata-mirror. A changed band, lot depth or stub fails here.
 // SJ-3 the T-bar (a line band of 1..5.1): a level lot and its half fill pad.
-// SJ-4 the reach is no larger than needed: unchanged over the limit, never above the prefab's own band, nothing for the tram.
+// SJ-4 the reach is no larger than needed: unchanged over the limit, never narrower than the prefab's own band, no lower one for the tram.
 // SJ-5 bad numbers change nothing.
 
 using System;
@@ -34,8 +34,8 @@ namespace LiftBatch
                 return;
             Sj2Types(stubMin, stubMax);
             Sj3TBar(stubMin, stubMax);
-            Sj4Limits(stubMin);
-            Sj5BadNumbers(stubMin);
+            Sj4Limits(stubMin, stubMax);
+            Sj5BadNumbers(stubMin, stubMax);
         }
 
         private static bool Check(bool ok, string where, string msg) => s_Check(ok, where, msg);
@@ -68,13 +68,15 @@ namespace LiftBatch
             Check(StationJoinRules.Joins(min, 20f, 3.8f, 9.5f, 17.8f), "join/seen", "the detachable top 17.8 m over the end joins with " + F(min));
         }
 
-        /// <summary>Lift type, the highest rise and the lowest band limit. Change a row only together with the band, the lot or the stub.</summary>
-        private static readonly (string Type, float MaxRise, float Lowest)[] Types =
+        /// <summary>Lift type, the most a station stands over or under the end, the lowest and the highest band limit. NeedsMaxFrom: the slope in
+        /// percent from which a base station needs the higher limit (101 = never up to MaxSlope). Change a row only together with the band, the
+        /// lot or the stub.</summary>
+        private static readonly (string Type, float MaxRise, float Lowest, float Highest, int NeedsMaxFrom)[] Types =
         {
-            ("fixedGrip", 15.6f, -10.6f),
-            ("detachable", 20.8f, -14.8f),
-            ("gondola", 20.8f, -12.8f),
-            ("tram", 15.6f, 6f),
+            ("fixedGrip", 15.6f, -10.6f, 23.1f, 101),
+            ("detachable", 20.8f, -14.8f, 28.1f, 51),
+            ("gondola", 20.8f, -12.8f, 28.3f, 51),
+            ("tram", 15.6f, 6f, 30.85f, 35),
         };
 
         private static void Sj2Types(float stubMin, float stubMax)
@@ -82,8 +84,6 @@ namespace LiftBatch
             const string W = "join/types";
             foreach (StationDef def in SkiCatalog.Stations)
             {
-                if (def.Role != StationRole.Top)
-                    continue;
                 int row = Array.FindIndex(Types, t => t.Type == def.LiftTypeId);
                 if (!Check(row >= 0, W, def.Prefab + ": no row for lift type " + def.LiftTypeId + " in StationJoinTests.Types"))
                     continue;
@@ -93,16 +93,27 @@ namespace LiftBatch
                 float lowest = StationJoinRules.LowestMin(stubMin, lineMax, maxRise);
                 Check(math.abs(maxRise - Types[row].MaxRise) <= Eps, W, def.Prefab + ": highest rise " + F(maxRise) + ", expected " + F(Types[row].MaxRise));
                 Check(math.abs(lowest - Types[row].Lowest) <= Eps, W, def.Prefab + ": lowest band limit " + F(lowest) + ", expected " + F(Types[row].Lowest));
+                float highest = StationJoinRules.HighestMax(stubMax, lineMin, maxRise);
+                Check(math.abs(highest - Types[row].Highest) <= Eps, W, def.Prefab + ": highest band limit " + F(highest) + ", expected " + F(Types[row].Highest));
+                // A top faces uphill and stands over the end, a base faces downhill and stands under it.
+                float side = def.Role == StationRole.Top ? 1f : -1f;
                 for (int i = 0; i <= 65; i++)
                 {
-                    float rise = math.min(maxRise, i * 0.01f * (def.FrontLocalZ - def.StubTipLocalZ));
-                    float min = StationJoinRules.BandMin(stubMin, lineMax, rise, maxRise);
-                    Check(StationJoinRules.Joins(min, stubMax, lineMin, lineMax, rise), W, def.Prefab + " on a slope of " + i + " %: no join");
-                    Check(lineMax - rise - min >= StationJoinRules.OverlapM - Eps, W, def.Prefab + " on a slope of " + i + " %: overlap " +
-                          F(lineMax - rise - min));
+                    float rise = side * math.min(maxRise, i * 0.01f * (def.FrontLocalZ - def.StubTipLocalZ));
+                    float min = StationJoinRules.BandMin(stubMin, lineMax, rise, maxRise), max = StationJoinRules.BandMax(stubMax, lineMin, rise, maxRise);
+                    string at = def.Prefab + " on a slope of " + i + " %: ";
+                    Check(StationJoinRules.Joins(min, max, lineMin, lineMax, rise), W, at + "no join");
+                    Check(lineMax - rise - min >= StationJoinRules.OverlapM - Eps, W, at + "overlap " + F(lineMax - rise - min) + " at the lower limit");
+                    Check(rise + max - lineMin >= StationJoinRules.OverlapM - Eps, W, at + "overlap " + F(rise + max - lineMin) + " at the upper limit");
+                    // Bands that only touch (within rounding) are left out.
+                    if (def.Role == StationRole.Base && math.abs(rise + stubMax - lineMin) > Eps)
+                        Check(StationJoinRules.Joins(stubMin, stubMax, lineMin, lineMax, rise) == i < Types[row].NeedsMaxFrom, W,
+                              at + "the prefab's own band " + (i < Types[row].NeedsMaxFrom ? "should be enough" : "should not be enough"));
                 }
-                s_Report.Add(def.LiftTypeId + ": line band " + F(lineMin) + ".." + F(lineMax) + ", joins up to " + F(maxRise) +
-                             " m over the end (prefab band: " + F(lineMax - stubMin) + "), stub band limit down to " + F(lowest));
+                if (def.Role == StationRole.Top)
+                    s_Report.Add(def.LiftTypeId + ": line band " + F(lineMin) + ".." + F(lineMax) + ", joins up to " + F(maxRise) + " m over or under the end " +
+                                 "(prefab band: " + F(lineMax - stubMin) + " over, " + F(stubMax - lineMin) + " under), stub band " + F(lowest) + ".." + F(highest) +
+                                 " at most");
             }
         }
 
@@ -115,6 +126,7 @@ namespace LiftBatch
             float maxRise = StationJoinRules.MaxRiseM(Front, Tip);
             Check(math.abs(maxRise - 10.4f) <= Eps, W, "highest rise " + F(maxRise) + ", expected 10.4");
             Check(math.abs(StationJoinRules.LowestMin(stubMin, LineMax, maxRise) + 8.8f) <= Eps, W, "lowest band limit, expected -8.8");
+            Check(StationJoinRules.HighestMax(stubMax, LineMin, maxRise) == stubMax, W, "a base needs no higher band");
             Check(!StationJoinRules.Joins(stubMin, stubMax, LineMin, LineMax, 0f), W, "on level ground the prefab's band does not reach this line");
             for (int i = 0; i <= 65; i++)
             {
@@ -126,26 +138,36 @@ namespace LiftBatch
                     float min = StationJoinRules.BandMin(stubMin, LineMax, rise, maxRise + Eps);
                     Check(StationJoinRules.Joins(min, stubMax, LineMin, LineMax, rise), W, "slope " + i + " %, " + F(rise) + " m over the end: no join");
                 }
+                // A base on an even slope: never deeper under the end than its front edge.
+                float fall = Tip * s - Front * s, low2 = StationJoinRules.BandMin(stubMin, LineMax, fall, maxRise + Eps);
+                Check(StationJoinRules.Joins(low2, StationJoinRules.BandMax(stubMax, LineMin, fall, maxRise + Eps), LineMin, LineMax, fall), W,
+                      "slope " + i + " %, " + F(-fall) + " m under the end: no join");
             }
         }
 
-        private static void Sj4Limits(float stubMin)
+        private static void Sj4Limits(float stubMin, float stubMax)
         {
             const string W = "join/limits";
             foreach (StationDef def in SkiCatalog.Stations)
             {
-                LiftTowerPlanConstants.NetHeightRange(def.LiftTypeId, out _, out float lineMax);
+                LiftTowerPlanConstants.NetHeightRange(def.LiftTypeId, out float lineMin, out float lineMax);
                 float maxRise = StationJoinRules.MaxRiseM(def.FrontLocalZ, def.StubTipLocalZ);
                 Check(StationJoinRules.BandMin(stubMin, lineMax, maxRise + 0.1f, maxRise) == stubMin, W, def.Prefab + ": lowered over the limit");
-                for (float rise = -30f; rise <= maxRise; rise += 0.5f)
-                    Check(StationJoinRules.BandMin(stubMin, lineMax, rise, maxRise) <= stubMin, W, def.Prefab + ": raised at " + F(rise));
+                Check(StationJoinRules.BandMax(stubMax, lineMin, -maxRise - 0.1f, maxRise) == stubMax, W, def.Prefab + ": raised under the limit");
+                Check(StationJoinRules.BandMax(stubMax, lineMin, 0f, maxRise) == stubMax, W, def.Prefab + ": raised on level ground");
+                for (float rise = -30f; rise <= 30f; rise += 0.5f)
+                {
+                    float min = StationJoinRules.BandMin(stubMin, lineMax, rise, maxRise), max = StationJoinRules.BandMax(stubMax, lineMin, rise, maxRise);
+                    Check(min <= stubMin && max >= stubMax, W, def.Prefab + ": narrower at " + F(rise));
+                    Check(min == stubMin || max == stubMax, W, def.Prefab + ": wider on both sides at " + F(rise));
+                }
                 Check(StationJoinRules.BandMin(stubMin, lineMax, 0f, maxRise) >= stubMin - 1f - Eps, W, def.Prefab + ": lowered over 1 m on level ground");
                 if (def.LiftTypeId == "tram")
                     Check(StationJoinRules.BandMin(stubMin, lineMax, maxRise, maxRise) == stubMin, W, def.Prefab + ": the tram needs no lower band");
             }
         }
 
-        private static void Sj5BadNumbers(float stubMin)
+        private static void Sj5BadNumbers(float stubMin, float stubMax)
         {
             const string W = "join/bad";
             Check(StationJoinRules.MaxRiseM(float.NaN, -12f) == 0f && StationJoinRules.MaxRiseM(-12f, 12f) == 0f, W, "MaxRiseM of unknown measures is 0");
@@ -153,6 +175,8 @@ namespace LiftBatch
             {
                 Check(StationJoinRules.BandMin(stubMin, 9.5f, bad, 20f) == stubMin, W, "rise " + bad);
                 Check(StationJoinRules.BandMin(stubMin, bad, 5f, 20f) == stubMin, W, "line band " + bad);
+                Check(StationJoinRules.BandMax(stubMax, 3.8f, bad, 20f) == stubMax, W, "upper limit, rise " + bad);
+                Check(StationJoinRules.BandMax(stubMax, bad, -20f, 20f) == stubMax, W, "upper limit, line band " + bad);
             }
         }
     }

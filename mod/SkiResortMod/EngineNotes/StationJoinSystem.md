@@ -19,31 +19,36 @@ The game puts a station at the height of the ground under its front edge (`Objec
 So on a slope it stands over the line's end. The rise is 32 m x slope for a detachable and 24 m x slope for a fixed grip. The line's band ends 8.5 to 11.5 m
 over its node, and the stub's band starts at 6 m. A rise of 2.5 m (fixed grip), 3.5 m (detachable) or 5.5 m (gondola) was enough to part them.
 
+A base station faces downhill and stands under the line's end by the same measures. The stub's band ends at 20 m, and the line's band starts at
+11.75 m (tram) or about 4 m (the others). So a tram base parted from the line on a slope over 34 %, a detachable or gondola base over 50 %.
+
 Without the merge the preview keeps the line's end node with its tower. The tower stands in the station's lot, and the validation says
 "Overlapping items".
 
 ## The fix
 
-The stub's band starts lower while `CourseSplitSystem` reads it. Its new lower limit is "top of the line's band minus the rise minus 3.5 m".
+The stub's band is wider while `CourseSplitSystem` reads it. Its lower limit is "top of the line's band minus the rise minus 3.5 m".
+Its upper limit is "bottom of the line's band minus the rise plus 3.5 m". The rise is negative for a station under the line's end. The band never gets narrower
+than the prefab's own 6 to 20 m, and only one of its two limits moves.
 
-| Lift | Highest rise (slope 65 %) | Lowest limit |
-|---|---|---|
-| fixed grip | 15.6 m | -10.6 m |
-| detachable | 20.8 m | -14.8 m |
-| gondola | 20.8 m | -12.8 m |
-| tram | 15.6 m | 6 m (unchanged, its line reaches 27.5 m) |
+| Lift | Most over or under the end (slope 65 %) | Lowest limit | Highest limit |
+|---|---|---|---|
+| fixed grip | 15.6 m | -10.6 m | 23.1 m |
+| detachable | 20.8 m | -14.8 m | 28.1 m |
+| gondola | 20.8 m | -12.8 m | 28.3 m |
+| tram | 15.6 m | 6 m (unchanged) | 30.85 m |
 
-Over the highest rise nothing changes, and the game refuses as before.
+Past that rise nothing changes, and the game refuses as before.
 
 ## Why it is changed for one frame only
 
 - `NetGeometryData` is a serializable component of a prefab entity. A value that stands between frames could get into a save.
-- A lower band also joins other nets that the stub passes over: another line, a high-voltage line. So the band is lowered only when the stub
+- A wider band also joins other nets that the stub passes over: another line, a high-voltage line. So the band is widened only when the stub
   lies on a loose end of a line of the station's own lift type. "On" means within 1 m of either node of the stub, with the line ahead of it.
 - The prefab file keeps its band: the game cuts the ground to the lower limit plus the piece's height offset.
 
 Order in PostTool: `StationJoinSystem`, `CourseSplitSystem`, `StationJoinRestoreSystem`. `EntityManager.SetComponentData` waits for the jobs that
-read the component, so the game's split jobs are done before the value goes back. That wait happens only in frames in which the band was lowered.
+read the component, so the game's split jobs are done before the value goes back. That wait happens only in frames in which the band was widened.
 A load, the start of a load, a stop and the end of the system also put it back.
 
 ## After the join
@@ -54,7 +59,6 @@ takes a rope or rider height from that node. They read the station's transform, 
 
 ## What stays
 
-- A base station faces downhill and stands under the line's end. The stub's band ends at 20 m, and that upper limit is not raised. So a tram base
-  still does not join on a slope over 34 %, a detachable or gondola base on one over 50 %.
-- While the band is lowered, another line that crosses the same 3 m of stub can still join it. The same is true for a high-voltage line.
+- A station on a slope over 65 % does not join.
+- While the band is widened, another line that crosses the same 3 m of stub can still join it. The same is true for a high-voltage line.
 - A station that is moved keeps its stub (`CreationDefinition.m_Original`), so it is not looked at.
