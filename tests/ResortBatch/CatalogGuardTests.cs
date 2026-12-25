@@ -57,6 +57,12 @@ namespace ResortBatch
         /// The reduced lift texts no longer say "at a quarter" flat (the tram bills half).</summary>
         private static void BuildingNumbers()
         {
+            // the uninstall texts name every place where a guest is in our hands at the save
+            foreach (string file in new[] { "mod/SkiResortMod/Settings/LocaleEN.cs", "docs-site/src/content/docs/guides/lifts.mdx", "docs-site/src/content/docs/index.mdx" })
+            {
+                string all = System.Text.RegularExpressions.Regex.Replace(File.ReadAllText(file), "\" \\+\\s+\"", "");
+                Check(all.Contains("on a lift, on a trail, in a lift line, at lunch or on the walk to a lift"), "uninstall", file + ": the uninstall text does not name every guest");
+            }
             const string W = "catalog-guard-building-numbers";
             string locale = RepoFile("mod/SkiResortMod/LocaleEN.cs");
             string guide = RepoFile("docs-site/src/content/docs/guides/lodges-school-patrol.mdx");

@@ -41,7 +41,7 @@ Lifts are power-line networks, so they follow power-line rules.
 - The base station acts as a transformer. Wire a **low-voltage line** into the stub near the base station's power pole. The line carries the power up the mountain. The top station needs no hookup.
 - No power, no lift. The panel lists it as a problem.
 - City high-voltage lines cannot join a lift tower, stub or lift line: the game refuses them. Low-voltage lines still power a lift.
-- **Before uninstalling the mod, bulldoze your lifts and runs** (or use Options > Modular Ski Resort > Controls > **Delete all ski resort content**). Then save the city. Otherwise the city still loads, but buildings and stations turn into placeholder blocks and runs stay as flat patches.
+- **Before uninstalling the mod, bulldoze your lifts and runs** (or use Options > Modular Ski Resort > Controls > **Delete all ski resort content**). Then save the city. Otherwise the city still loads, but buildings and stations turn into placeholder blocks, trails are gone, and every guest on a lift, on a trail, in a lift line, at lunch or on the walk to a lift is lost.
 
 ## Runs
 
