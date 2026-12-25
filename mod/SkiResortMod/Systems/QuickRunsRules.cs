@@ -383,6 +383,10 @@ namespace SkiResortMod.Systems
         /// <summary>Flip one feature chip. Groomed cannot be turned off.</summary>
         public static AutoKinds ToggleKind(AutoKinds kinds, AutoKinds kind) => ClampKinds((int)(ClampKinds((int)kinds) ^ (kind & AllKinds & ~AutoKinds.Groomed)));
 
+        /// <summary>The Snowmaking chip follows the ski area's pump house until the player sets it (<paramref name="picked"/>).</summary>
+        public static AutoKinds DefaultSnowmaking(AutoKinds kinds, bool picked, bool pumpHouse) =>
+            picked ? kinds : pumpHouse ? kinds | AutoKinds.Snowmaking : kinds & ~AutoKinds.Snowmaking;
+
         public const AutoKinds AllKinds = AutoKinds.Groomed | AutoKinds.Natural | AutoKinds.Snowmaking | AutoKinds.Night;
 
         /// <summary>The planner's reject histogram in the player's words (bindings.ts QuickRunsState.rejects, same order): 0 too short

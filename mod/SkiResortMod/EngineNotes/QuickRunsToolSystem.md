@@ -194,6 +194,10 @@ availability or activity moved. Every hub action is `quickRunsSet(key, value)` -
 undo, trees, plant, treesUndo, treeLine, group, species, level, stop). C# clamps every value and logs each call. While a build or a
 planting is in flight, it refuses every key but stop ("busy"). Progress fields: buildDone / buildTotal, planting, treesDone / treesTotal.
 
+The Snowmaking chip follows the pump house of the region's ski area until the player sets it (`DefaultSnowmaking`, `m_SnowmakingPicked`). The area
+is the nearest Welcome Sign of the region's middle. One region has one answer, also when its trails bind to two areas. It is worked out when the
+tool opens, when the corners change and at a scan. A plan on screen never changes by itself.
+
 ## Resort Planner hub side (task A7, `QuickRunsToolSystem.Plan.cs`, `QuickRunsPlanRules.cs`)
 - **Toggles**: `m_OffPods` / `m_OffLifts` hold plan keys (`PlanPod.Key`, `PlanLift.Key`), so they survive a new realize of the same plan. A new region and
   `ResetAll` clear them. `RefreshEnabled` (Scan.cs, one added test: `&& !PlanLeftOut(r, i)`) leaves a run out in these cases:
