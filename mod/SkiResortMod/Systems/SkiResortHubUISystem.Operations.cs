@@ -3,7 +3,7 @@
 // houses do now and the snowmaking order. The buildings are rows of `buildings` (.Buildings.cs); why a trail is not groomed or its guns
 // stand still is in `runLive`. SkiOperationsSystem decides everything; rules and writer: OperationsRowRules (BindingBatch tests it).
 // Rebuilt every OpsRefreshFrames while observed, at once after a click, and pushed only when it changed.
-// Triggers: operationsUnits (buy or sell a groomer or a pump), snowOrderMove, operationsNoticeClose.
+// Triggers: operationsUnits (buy or sell a groomer or a pump), snowOrderMove, addAreaGuns, operationsNoticeClose.
 
 using System.Collections.Generic;
 using Colossal.UI.Binding;
@@ -20,6 +20,7 @@ namespace SkiResortMod.Systems
         private OperationsRowRules.State m_OpsState = new OperationsRowRules.State(), m_OpsScratch = new OperationsRowRules.State();
         private readonly List<Entity> m_OpsSigns = new List<Entity>(4), m_OpsOrder = new List<Entity>(16);
         private readonly List<Entity> m_OpsRuns = new List<Entity>(32), m_OpsStations = new List<Entity>(16), m_OpsCosting = new List<Entity>(16);
+        private readonly List<Entity> m_OpsGunless = new List<Entity>(16);
         private readonly List<SkiOperationsSystem.UnitAnswer> m_OpsUnits = new List<SkiOperationsSystem.UnitAnswer>(4);
         private int m_OpsTicks;
         private Entity m_OpsShown;   // the ski area the last push was for
@@ -30,6 +31,8 @@ namespace SkiResortMod.Systems
             Trigger("operationsUnits", new Request { Kind = RequestKind.OperationsUnits, Entity = building, Bool = buy });
 
         private void OnSnowOrderMove(Entity trail, bool up) => Trigger("snowOrderMove", new Request { Kind = RequestKind.SnowOrderMove, Entity = trail, Bool = up });
+
+        private void OnAddAreaGuns(Entity sign) => Trigger("addAreaGuns", new Request { Kind = RequestKind.AddAreaGuns, Entity = sign });
 
         private void OnOperationsNoticeClose() => Trigger("operationsNoticeClose", new Request { Kind = RequestKind.OperationsNoticeClose });
 
@@ -47,6 +50,14 @@ namespace SkiResortMod.Systems
                     LastTriggerText = $"snowOrderMove {SkiLog.Ent(r.Entity)} {(r.Bool ? "up" : "down")}: " +
                                       (m_Operations.MoveSnow(r.Entity, r.Bool, source) ? "done" : "refused");
                     break;
+                case RequestKind.AddAreaGuns:
+                {
+                    bool any = m_Operations.TryGunless(r.Entity, m_OpsGunless, out int cost);
+                    if (any)
+                        Trails?.RequestSnowGuns(m_OpsGunless, source);
+                    LastTriggerText = $"addAreaGuns {SkiLog.Ent(r.Entity)}: " + (any ? $"{m_OpsGunless.Count} trail(s), {cost}" : "refused");
+                    break;
+                }
                 case RequestKind.OperationsNoticeClose:
                     m_Operations.CloseGraceNotice(source);
                     LastTriggerText = "operationsNoticeClose";
@@ -103,6 +114,7 @@ namespace SkiResortMod.Systems
                     m_Attractiveness.CopySiteMembers(sign, m_OpsRuns, m_OpsStations);
                     demand = m_Operations.GroomDemandOf(sign, m_OpsRuns, m_OpsCosting);
                 }
+                bool gunless = m_Operations.TryGunless(sign, m_OpsGunless, out int gunsCost);
                 bool air = !float.IsNaN(a.PumpAirC) && m_Operations.InForceFor(sign) && order.Length > 0;
                 s.Areas.Add(new OperationsRowRules.Area
                 {
@@ -114,6 +126,7 @@ namespace SkiResortMod.Systems
                     PumpEachHa = air ? OperationsRowRules.Tenth(SnowCapacityRules.CapacityM2(1, a.PumpAirC) / 10000f) : 0f,
                     AirC = air ? OperationsRowRules.Tenth(a.PumpAirC) : 0f, Order = order,
                     GuestLossPct = GroomDemandRules.LossPct(demand), Costing = RefsOf(m_OpsCosting),
+                    GunsCost = gunless ? gunsCost : -1, CanBuyGuns = gunless && money >= gunsCost,
                 });
             }
         }

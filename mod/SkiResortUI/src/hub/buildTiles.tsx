@@ -150,6 +150,14 @@ export function costFacts(e: OrderedBuildItem, t: Translate): BuildFact[] {
   ];
 }
 
+/** What a trail's feature costs, for its check in the dock: once and per month. null when C# sends no price. */
+export function stepCost(item: BuildItem | undefined, what: "guns" | "lights"): TipLine | null {
+  const [fee, perHa, rate] = what === "guns" ? [item?.gunsPrice, item?.gunsPerHa, item?.gunsMonthlyPerHa] : [item?.lightsPrice, item?.lightsPerHa, item?.lightsMonthlyPerHa];
+  if (!((fee ?? -1) >= 0)) return null;
+  const n = (v: number | undefined) => numArg(v ?? -1, Unit.Money);
+  return <LocText key="cost" entry={HUB_FMT.buildStepAdd} args={{ FEE: n(fee), PERHA: n(perHa), RATE: n(rate) }} />;
+}
+
 /* The Run tile's options: Groomed off, then the snowmaking and lights steps, each paid once per run. */
 function runStepRows(item: BuildItem, t: Translate): TipLine[] {
   const n = (v: number | undefined, unit: Unit) => numArg(v ?? -1, unit);

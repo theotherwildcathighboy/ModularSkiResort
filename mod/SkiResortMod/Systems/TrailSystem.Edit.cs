@@ -73,6 +73,10 @@ namespace SkiResortMod.Systems
         public void RequestFeatures(Entity trail, byte kind, int mask, int bits, string source) =>
             m_Requests.Add(new Request { Op = Op.Features, Target = trail, Kind = kind, Mask = mask, Flags = bits, Source = source });
 
+        /// <summary>Queues snow guns for every trail of the list that can have them and has none: one price, one undo step.</summary>
+        internal void RequestSnowGuns(List<Entity> trails, string source) =>
+            m_Requests.Add(new Request { Op = Op.SnowGuns, Targets = new List<Entity>(trails), Source = source });
+
         /// <summary>The hub's Closed check. FlagClosed set or clear through the features edit (KeepKind, mask
         /// FlagClosed alone: free, one undo step, Version bumps so the catalog's Open and the routing follow). Any trail kind. Free also
         /// when m_Paid lags the fee (TrailRules.FeaturesCharge: charge 0, m_Paid as it was).</summary>
@@ -429,6 +433,71 @@ namespace SkiResortMod.Systems
             Mod.Log.Info($"{Tag} [features] {SkiLog.Ent(e)}: kind {t.m_Kind} -> {k2}, flags 0x{t.m_Flags:X} -> 0x{f2:X}, fee {oldFee} -> {fee}" +
                          $"{(free ? " (not raised or paid before: free)" : "")}, charged {charge} " +
                          $"(m_Paid {t.m_Paid} -> {newPaid}){((f2 & TrailRules.FlagBandPinned) != 0 ? ", band pin kept" : "")} ({source})");
+        }
+
+        /// <summary>What snow guns on this trail cost now, as SetFeatures charges it. False for a trail that has them or cannot have them: a
+        /// natural trail, a bowl and a cat track (its guns are its own row's switch).</summary>
+        internal bool TrySnowGunsPrice(Entity e, out int charge)
+        {
+            charge = 0;
+            return IsLiveTrail(e) && TryGunsCharge(e, out _, out charge, out _, out _);
+        }
+
+        private bool TryGunsCharge(Entity e, out SkiTrail t, out int charge, out int newPaid, out bool free)
+        {
+            t = EntityManager.GetComponentData<SkiTrail>(e);
+            charge = newPaid = 0;
+            free = true;
+            if (t.m_Kind != TrailRules.TrailGroomed || (t.m_Flags & TrailRules.FlagSnowmaking) != 0)
+                return false;
+            int flags = t.m_Flags | TrailRules.FlagSnowmaking;
+            float area = TrailRules.AreaM2(ShapeOf(e));
+            int oldFee = TrailRules.Fee(t.m_Kind, t.m_Flags, area), fee = TrailRules.Fee(t.m_Kind, flags, area);
+            int featPaid = TerrainParkRules.PaidOf(FeaturesOf(e));
+            byte steps = EntityManager.TryGetComponent(e, out SkiRunBinding b) ? (byte)(b.m_Flags & SkiRunFees.PaidSteps) : (byte)0;
+            free = TrailRules.FeaturesFree(t.m_Kind, t.m_Flags, t.m_Kind, flags, oldFee, fee, steps);
+            charge = TrailRules.FeaturesCharge(t.m_Kind, t.m_Flags, t.m_Kind, flags, t.m_Paid, TerrainParkRules.GeometryPaid(t.m_Paid, featPaid), featPaid,
+                                               oldFee, fee, steps, out newPaid);
+            return true;
+        }
+
+        /// <summary>Snow guns for all of them, or for none when the city cannot pay the sum.</summary>
+        private void AddSnowGuns(List<Entity> trails, string source)
+        {
+            var on = new List<Entity>();
+            int sum = 0;
+            foreach (Entity e in trails)
+                if (!on.Contains(e) && TrySnowGunsPrice(e, out int one))
+                {
+                    on.Add(e);
+                    sum += one;
+                }
+            if (on.Count == 0)
+            {
+                Refuse("NOTHING", 0, "[guns] no trail here can get snow guns", source);
+                return;
+            }
+            if (!TryPay(sum, out long money))
+            {
+                Refuse("REFUSE_MONEY", sum, $"[guns] {on.Count} trail(s) cost {sum}, the city has {money}", source);
+                return;
+            }
+            var step = new UndoStep { What = "snow guns", Charged = TrailRules.ChargedForCost(sum) };
+            foreach (Entity e in on)
+            {
+                step.Changed.Add(new KeyValuePair<Entity, Snapshot>(e, Take(e)));
+                TryGunsCharge(e, out SkiTrail t, out _, out int newPaid, out bool free);
+                EntityManager.SetComponentData(e, t.WithFlags(TrailRules.FlagSnowmaking, TrailRules.FlagSnowmaking).WithPaid(newPaid));
+                if (!free && EntityManager.TryGetComponent(e, out SkiRunBinding b))
+                {
+                    b.m_Flags = (byte)(b.m_Flags | TrailRules.PaidStepsOf(t.m_Kind, t.m_Flags | TrailRules.FlagSnowmaking));
+                    EntityManager.SetComponentData(e, b);   // spare rule: only the paid steps
+                }
+            }
+            PushUndo(step);
+            Version++;
+            Notice(sum > 0 ? "FEATURES" : "FEATURES_FREE", sum);
+            Mod.Log.Info($"{Tag} [guns] snow guns on {on.Count} trail(s), charged {sum} ({source})");
         }
 
         private static bool Switchable(byte kind) => kind == TrailRules.TrailGroomed || kind == TrailRules.TrailNatural;

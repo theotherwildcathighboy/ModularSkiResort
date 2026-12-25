@@ -24,6 +24,10 @@ A row with facts is a fold (folds$ "buildings", one id per building, independent
   together. With two or more the tooltip says so. During the free season the work lines give way to "Needed from <month>". A destroyed
   building has no fold.
 
+While no trail of the area has snow guns, `GunlessLine` stands under the first pump house, also with the fold closed. Its button adds them
+to every groomed trail. The price is on the button (`gunsCost`). The click is one charge and one undo step (`TrailSystem.AddSnowGuns`). It is off
+when the city cannot pay the sum. Cat tracks with snow guns do not hide it.
+
 During the free season the panel shows its notice line above the Attraction, Trails and Buildings views (HubPanel `noticeShown`).
 
 ## The snowmaking order

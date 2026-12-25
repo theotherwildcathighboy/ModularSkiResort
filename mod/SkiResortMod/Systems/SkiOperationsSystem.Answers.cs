@@ -164,6 +164,59 @@ namespace SkiResortMod.Systems
             }
         }
 
+        /// <summary>Reads the buildings now: a pump house placed while the game is paused counts at once.</summary>
+        internal void RereadUnits()
+        {
+            if (!m_Game || m_Disabled)
+                return;
+            try
+            {
+                ReadBuildings();
+            }
+            catch (Exception ex)
+            {
+                Fail(ex);
+            }
+        }
+
+        /// <summary>A pump house stands in this ski area by the last poll: also one that is switched off or rests off-season, never a destroyed one.</summary>
+        internal bool HasPumpHouse(Entity gate)
+        {
+            if (gate == Entity.Null || !m_Game || m_Disabled)
+                return false;
+            for (int i = 0; i < m_Units.Count; i++)
+                if (!m_Units[i].Shed && m_Units[i].Gate == gate)
+                    return true;
+            return false;
+        }
+
+        /// <summary>The trails of a ski area with a pump house when none of them has snow guns, and what guns on all of them cost. False and an
+        /// empty list otherwise. Cat tracks do not count: nobody waits for one to open.</summary>
+        internal bool TryGunless(Entity gate, List<Entity> into, out int cost)
+        {
+            into.Clear();
+            cost = 0;
+            if (!HasPumpHouse(gate) || !Ready())
+                return false;
+            foreach (KeyValuePair<Entity, TrailFacts> kv in m_Facts)
+            {
+                TrailFacts t = kv.Value;
+                if (t.CatTrack || t.Area.Gate != gate)
+                    continue;
+                if (t.Guns)
+                {
+                    into.Clear();
+                    cost = 0;
+                    return false;
+                }
+                if (!m_Trails.TrySnowGunsPrice(kv.Key, out int one))
+                    continue;
+                into.Add(kv.Key);
+                cost += one;
+            }
+            return into.Count > 0;
+        }
+
         /// <summary>There is work for an area's buildings of one kind, from the last snow pass: snow guns that want water, or a trail that
         /// asks for a groomer with snow enough for one. The caller adds the calendar (OffSeasonRules.WorkSeason). During the free season
         /// of an older city the guns need no pump house, so nothing is measured and the calendar alone decides.</summary>

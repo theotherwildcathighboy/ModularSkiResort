@@ -97,8 +97,9 @@ month it names is the opening month of the ski area the hub shows (`SeasonWindow
 | `SkiGroomerSystem` | `GetsMachine`, `Revision` |
 | Driving snowcats (`SkiGroomerSystem.Shed.cs`) | `Sheds`, `Rated`, `TryNightInput(gate, input, tours)` |
 | `SkiCoverageOverlaySystem` | `Coverage(shed, door, selected)` every frame, `LookVersion`, `CoverageOff` |
-| Hub (`SkiResortHubUISystem.Operations.cs`) | `InForceFor`, `GraceNotice`, `TryArea`, `SnowOrder`, `Units`, and the player's `ChangeUnits`, `MoveSnow`, `CloseGraceNotice`, `GroomDemandOf` |
+| Hub (`SkiResortHubUISystem.Operations.cs`) | `InForceFor`, `GraceNotice`, `TryArea`, `SnowOrder`, `Units`, `TryGunless` (what snow guns on every trail cost while none has any), and the player's `ChangeUnits`, `MoveSnow`, `CloseGraceNotice`, `GroomDemandOf` |
 | `SkiResortStatsSystem` | `GroomWhyOf`, `PumpSupplyOf` (why a trail is not groomed, why its guns stand still), `Units`, `UnitUpkeepOf` |
+| Trail tool (`TrailStrokeToolSystem.Guns.cs`) | `HasPumpHouse`, `RereadUnits`, `InForceFor` |
 | `OffSeasonStaffSystem` | `AppendUnits`, `HasWork` (is there snow to groom, do the guns want water) |
 | `SkiDaySystem` | `GroomDemandOf` |
 

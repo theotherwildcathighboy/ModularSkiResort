@@ -167,9 +167,9 @@ namespace SkiResortMod.Systems
             int n = m_Pending.Count;
             int joins = PendingJoins.Count;
             for (int i = 0; i < n; i++)
-                m_Trails.RequestCreate(m_Pending[i], Kind, Flags, $"pending trail {i + 1}/{n}, stroke {Strokes} ({source})", JoinsOfPiece(i));
+                m_Trails.RequestCreate(m_Pending[i], Kind, NewFlags, $"pending trail {i + 1}/{n}, stroke {Strokes} ({source})", JoinsOfPiece(i));
             PendingCreated++;
-            Mod.Log.Info($"{Tag} [pending] create: {n} piece(s), kind {Kind} flags 0x{Flags:X}, fee {fee}, {joins} loose end(s) of built trails join it ({source})");
+            Mod.Log.Info($"{Tag} [pending] create: {n} piece(s), kind {Kind} flags 0x{NewFlags:X}, fee {fee}, {joins} loose end(s) of built trails join it ({source})");
             DropPending();
             return $"created {n} piece(s), fee {fee}";
         }

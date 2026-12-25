@@ -484,6 +484,7 @@ namespace SkiResortMod
                 { "SkiResort.Trail.SIZE_WIDTH", "Length {L} · drop {D} · width {W}" },
                 { "SkiResort.Trail.SNAPS", "{A} · {B}" },
                 { "SkiResort.Trail.FEE", "Trail fee (one-time)" },
+                { "SkiResort.Trail.FEE_GUNS", "Trail fee with snow guns (one-time)" },
                 { "SkiResort.Trail.SKIERS", "Room for {N} skiers a day" },
                 { "SkiResort.Trail.SKIERS_ONE", "Room for 1 skier a day" },   // TrailRules.SkiersCountSuffix: N = 1
                 // the draw tooltip's skiers and the winter snow on one line (TrailTooltipSystem, "SKIERS_" + TrailRules.SnowLineKey; the
@@ -2810,6 +2811,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.OPERATIONS_FMT[Count]", "{N} of {MAX}" },
                 { "SkiResort.Hub.OPERATIONS_FMT[Buy]", "Buy one: {COST}" },
                 { "SkiResort.Hub.OPERATIONS_FMT[Sell]", "Sell one: {COST}" },
+                { "SkiResort.Hub.OPERATIONS_FMT[AddGuns]", "Add snow guns: {COST}" },
                 { "SkiResort.Hub.OPERATIONS_FMT[GroomerTip]", "A groomer does about {AREA} a night, less on trails far from the shed. Upkeep {COST}." },
                 { "SkiResort.Hub.OPERATIONS_FMT[PumpTip]", "A pump feeds the guns of {AREA} at {TEMP}. Upkeep {COST}." },
                 { "SkiResort.Hub.OPERATIONS_FMT[PumpEach]", "One pump at {TEMP}" },

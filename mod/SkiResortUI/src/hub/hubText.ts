@@ -1838,6 +1838,7 @@ export const HUB_FMT = {
   opsCount: ["SkiResort.Hub.OPERATIONS_FMT[Count]", "{N} of {MAX}"],
   opsBuy: ["SkiResort.Hub.OPERATIONS_FMT[Buy]", "Buy one: {COST}"],
   opsSell: ["SkiResort.Hub.OPERATIONS_FMT[Sell]", "Sell one: {COST}"],
+  opsAddGuns: ["SkiResort.Hub.OPERATIONS_FMT[AddGuns]", "Add snow guns: {COST}"],
   opsGroomerTip: ["SkiResort.Hub.OPERATIONS_FMT[GroomerTip]", "A groomer does about {AREA} a night, less on trails far from the shed. Upkeep {COST}."],
   opsPumpTip: ["SkiResort.Hub.OPERATIONS_FMT[PumpTip]", "A pump feeds the guns of {AREA} at {TEMP}. Upkeep {COST}."],
   opsPumpEach: ["SkiResort.Hub.OPERATIONS_FMT[PumpEach]", "One pump at {TEMP}"],

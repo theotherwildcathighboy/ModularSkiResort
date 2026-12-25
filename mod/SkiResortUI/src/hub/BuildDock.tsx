@@ -28,7 +28,7 @@ import { STEP_TEXT, STEP_TIP, plannerNow } from "./QuickRunsControls";
 import { PARK_FEATURE_TEXT } from "./RunPropControls";
 import { featureTip } from "./RunList";
 import { Slider } from "./Slider";
-import { TileButton, costFacts, drawFacts, kindOf, labelEntry, terrainLine } from "./buildTiles";
+import { TileButton, costFacts, drawFacts, kindOf, labelEntry, stepCost, terrainLine } from "./buildTiles";
 import type { TileView } from "./buildTiles";
 import styles from "./hub.module.scss";
 
@@ -168,14 +168,15 @@ function snapCell(draw: DrawRun, t: Translate): DockCell {
     control: <Check on={draw.snap} tip={t(HUB_LOC.dockSnappingTip)} onSet={(on) => hubTriggers.setDrawRun("snap", on ? 1 : 0)} /> };
 }
 
-function trailCells(draw: DrawRun, t: Translate, buildKey: string): DockCell[] {
+function trailCells(draw: DrawRun, t: Translate, buildKey: string, active: OrderedBuildItem | null): DockCell[] {
   const needs = t(HUB_LOC.trailPropsNeedsGroomed);
+  const tip = (what: "guns" | "lights"): ReactNode => <TipLines lines={[featureTip(t, what, false), stepCost(active?.item, what)]} />;
   return [
     ...(draw.pending ? pendingCells(draw, buildKey, t) : [modeCell(draw, t)]),
     { key: "groomed", label: t(HUB_LOC.runPropsGroomed), control: <Check on={draw.groomed} tip={t(HUB_LOC.trailPropsGroomedTip)} onSet={(on) => hubTriggers.setDrawRun("groomed", on ? 1 : 0)} /> },
-    { key: "guns", label: t(HUB_LOC.runPropsGuns), room: true, control: <Check on={draw.groomed ? draw.guns : null} tip={draw.groomed ? featureTip(t, "guns", false) : needs} onSet={(on) => hubTriggers.setDrawRun("guns", on ? 1 : 0)} /> },
+    { key: "guns", label: t(HUB_LOC.runPropsGuns), room: true, control: <Check on={draw.groomed ? draw.guns : null} tip={draw.groomed ? tip("guns") : needs} onSet={(on) => hubTriggers.setDrawRun("guns", on ? 1 : 0)} /> },
     snapCell(draw, t),
-    { key: "lights", label: t(HUB_LOC.runPropsLights), control: <Check on={draw.groomed ? draw.lights : null} tip={draw.groomed ? featureTip(t, "lights", false) : needs} onSet={(on) => hubTriggers.setDrawRun("lights", on ? 1 : 0)} /> },
+    { key: "lights", label: t(HUB_LOC.runPropsLights), control: <Check on={draw.groomed ? draw.lights : null} tip={draw.groomed ? tip("lights") : needs} onSet={(on) => hubTriggers.setDrawRun("lights", on ? 1 : 0)} /> },
     { key: "signs", label: t(HUB_LOC.trailSigns), control: <Check on={draw.signs} tip={t(HUB_LOC.dockSigns)} onSet={(on) => hubTriggers.setDrawRun("signs", on ? 1 : 0)} /> },
   ];
 }
@@ -364,7 +365,7 @@ function vanillaCells(active: OrderedBuildItem, siblings: readonly OrderedBuildI
  *  the shed widths, or a lift item's role in each complete lift type (the lift tool without a lit tile: the line of each type). */
 export function dockCells(tool: DockTool, d: DockInfo | null, active: OrderedBuildItem | null, siblings: readonly OrderedBuildItem[], t: Translate): DockCell[] {
   switch (tool) {
-    case "trail": return d ? trailCells(d.draw, t, d.keys.build) : [];
+    case "trail": return d ? trailCells(d.draw, t, d.keys.build, active) : [];
     case "bowl": return d ? bowlCells(d.draw, t) : [];
     case "park": return d ? parkCells(d.draw, t) : [];
     case "catTrack": return d ? catTrackCells(d.draw, t, d.keys.build) : [];

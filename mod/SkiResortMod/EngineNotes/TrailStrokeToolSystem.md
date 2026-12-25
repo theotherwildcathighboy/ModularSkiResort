@@ -24,6 +24,23 @@ initialization order, so that path does not exist.
 - **Undo.** Ctrl+Z while the tool is open. It is raw keyboard input like Ctrl + wheel. Vanilla 1.7.0f1 has no undo action to clash with. The pending trail's steps come first. Then every create, delete and edit is one step.
 - **Raw input.** Shift, Alt, right click, Ctrl+Z and Ctrl + wheel are read raw. No vanilla action covers them.
 
+## New trails and snow guns
+
+`TrailStrokeToolSystem.Guns.cs`. `NewFlags` is the one place that says whether a new trail gets snow guns. The dock's check, the fee, the
+skiers line and Create all read it.
+
+- **The player's switch wins.** `GunsChoice` and `TrackGunsChoice` are null until the player sets the check. They stay for the session.
+- **Else the pump house decides.** Guns are on when a pump house stands in the ski area the trail will belong to. A pump house counts while it is
+  switched off or rests off-season. A destroyed one does not (`SkiOperationsSystem.HasPumpHouse`).
+- **The ski area** is the one of the trail's middle, as in `TrailSystem`. Before the stroke it is the one under the cursor, and before that the
+  one the hub shows. With several pending strokes each needs a pump house in its area.
+- **Cat tracks** also get guns while an older city can do without a pump house. Their guns work there and cost nothing to build.
+- The Resort Planner has a snowmaking check of its own. Conversions, splits, joins and cuts keep what a trail had. Natural trails and bowls
+  carry no guns.
+- Built trails never change by themselves. Without a pump house their guns stand still and cost no upkeep.
+
+The switch is worked out every `GunsEveryFrames`. The pump houses are read again when the tool opens, because the simulation may be paused.
+
 ## Readout and overlay
 
 - **Readout** (`TrailTooltipSystem`). While drawing, it shows the live shape every `LiveEveryFrames`. It covers the steepest window and where it lies. It also covers the length, the drop, the width, the fee, the skiers a day, the winter snow shares, a missing sign and the snaps. On a hovered trail it shows the rating from the ring rater (the hub's band), the refund and the name. While a handle is dragged, it shows the new width and the fee delta.

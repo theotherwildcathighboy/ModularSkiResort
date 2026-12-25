@@ -103,7 +103,7 @@ namespace SkiResortMod.Systems
             public readonly List<GroundPatch> Ground = new List<GroundPatch>();
         }
 
-        private enum Op : byte { Create, Delete, Undo, Rename, Edit, Split, Join, Cut, Features, Bowl, BowlMask, Planned, Park, JoinEnds, CatTracks }
+        private enum Op : byte { Create, Delete, Undo, Rename, Edit, Split, Join, Cut, Features, Bowl, BowlMask, Planned, Park, JoinEnds, CatTracks, SnowGuns }
 
         private sealed class Request
         {
@@ -121,6 +121,7 @@ namespace SkiResortMod.Systems
             public ParkAction Park;         // Op.Park (TrailSystem.Park.cs): the action, At / Lateral the place (m)
             public float At, Lateral;
             public List<EndJoin> Joins;     // Op.Create: the loose ends its preview joined (TrailSystem.Joins.cs)
+            public List<Entity> Targets;    // Op.SnowGuns
             public List<TrackPiece> Tracks; // Op.CatTracks: the graded pieces in join order, Index = its sequence (TrailSystem.TrackEarth.cs)
         }
 
@@ -389,6 +390,9 @@ namespace SkiResortMod.Systems
                     break;
                 case Op.JoinEnds:
                     JoinLooseEnds(r.Target, r.Source);   // TrailSystem.Joins.cs
+                    break;
+                case Op.SnowGuns:
+                    AddSnowGuns(r.Targets, r.Source);   // TrailSystem.Edit.cs
                     break;
                 case Op.CatTracks:
                     ApplyCatTracks(r.Tracks, r.Index, r.Flags, r.Source);   // TrailSystem.TrackEarth.cs
@@ -859,7 +863,7 @@ namespace SkiResortMod.Systems
 
         // ------------------------------------------------------------------------------------------------------------ signs
 
-        private static bool TryMiddle(TrailShape shape, out float2 mid)
+        internal static bool TryMiddle(TrailShape shape, out float2 mid)
         {
             mid = default;
             if (shape == null || shape.Count < 2)

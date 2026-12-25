@@ -160,6 +160,7 @@
       const order = a.order.slice(); order[i] = a.order[j]; order[j] = a.order[i];
       return Object.assign({}, a, { order });
     }) })); },
+    addAreaGuns: (sign) => { const o = get("operations"); if (o) set("operations", Object.assign({}, o, { areas: o.areas.map((a) => (a.sign.index === sign.index ? Object.assign({}, a, { gunsCost: -1, canBuyGuns: false }) : a)) })); },
     operationsNoticeClose: () => { const o = get("operations"); if (o) set("operations", Object.assign({}, o, { notice: false })); },
     trailMapOpen: (open) => { const g = get("trailMap"); if (g) set("trailMap", Object.assign({}, g, { open: !!open })); },
     // The painted view of the harness (scenarios.js SkiPanoramaView): the large resort for a map with areas, else Ash Flat. A failed image turns

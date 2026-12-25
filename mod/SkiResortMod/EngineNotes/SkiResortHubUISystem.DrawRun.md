@@ -19,12 +19,14 @@ The option row is the binding `drawRun` (bindings.ts `DrawRun`). It offers these
 
 - Trail or Bowl, the tool's mode.
 - Groomed, the trail kind.
-- The Snow guns and Lights features, each on or off. A trail's props follow the density option (`TrailPropRules`).
+- The Snow guns and Lights features, each on or off. Snow guns follow the ski area's pump house until the player sets the check
+  (EngineNotes/TrailStrokeToolSystem.md, New trails and snow guns). A trail's props follow the density option (`TrailPropRules`).
 - Signs, which sets a new trail's `FlagSignsOff`. Signs are on by default.
 - Snapping (`snap`), in Trail and Cat track mode. On by default (`TrailStrokeToolSystem.Snapping`).
 - Even slope in Cat track mode (`evenSlope`). It writes the option `CatTrackGradeConstant` and saves it, so it stays for the next game. The
   pending pieces re-solve at the next update (`UpdateGrade` compares the params).
-- Snowmaking in Cat track mode (`trackGuns`). On by default, for new tracks only. Existing tracks keep their flags. The build fee is the same.
+- Snowmaking in Cat track mode (`trackGuns`), for new tracks only. It follows the pump house too, with a check of its own. The build fee is the
+  same with and without.
 
 These options set the kind and flags that the tool builds with (`TrailStrokeToolSystem.Kind` / `Flags`). A natural trail and a bowl
 carry no features (`TrailRules.FeaturesOf`).

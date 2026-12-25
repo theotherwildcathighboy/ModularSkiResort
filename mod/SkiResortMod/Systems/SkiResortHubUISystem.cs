@@ -43,7 +43,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The contract number (bindings.ts HUB_CONTRACT). Bump both together whenever a binding, trigger, field or meaning
         /// changes (Engine notes: Near HubContract lists what each number appended).</summary>
-        public const int HubContract = 135;   // Engine notes: EngineNotes/SkiResortHubUISystem.md (Near HubContract) lists what each number appended
+        public const int HubContract = 136;   // Engine notes: EngineNotes/SkiResortHubUISystem.md (Near HubContract) lists what each number appended
 
         /// <summary>The `contract` value the UI reads as "C# absent" (bindings.ts CONTRACT_ABSENT). Pushed after the one-shot "!!!"
         /// until the next load: the UI then shows its "not connected" notice instead of launchers that do nothing.</summary>
@@ -593,7 +593,7 @@ namespace SkiResortMod.Systems
             EditLift, SetTrailClosed,        // the lift row's Edit (Entity2 = the top, may be Null), the trail's Closed (Bool)
             PlaceSign,                       // the Signs dock (Text = the kind id, "" = stop; SkiResortHubUISystem.Signs.cs)
             JoinLooseEnd,                    // the trail row's Connect button (TrailSystem.RequestJoinLooseEnds)
-            OperationsUnits, SnowOrderMove, OperationsNoticeClose,   // SkiResortHubUISystem.Operations.cs (Bool = buy, up)
+            OperationsUnits, SnowOrderMove, AddAreaGuns, OperationsNoticeClose,   // SkiResortHubUISystem.Operations.cs (Bool = buy, up)
         }
 
         private struct Request
@@ -970,6 +970,7 @@ namespace SkiResortMod.Systems
             AddBinding(new TriggerBinding(Group, "convertUndo", OnConvertUndo));
             AddBinding(new TriggerBinding<Entity, bool>(Group, "operationsUnits", OnOperationsUnits));   // grooming sheds and pump houses
             AddBinding(new TriggerBinding<Entity, bool>(Group, "snowOrderMove", OnSnowOrderMove));
+            AddBinding(new TriggerBinding<Entity>(Group, "addAreaGuns", OnAddAreaGuns));
             AddBinding(new TriggerBinding(Group, "operationsNoticeClose", OnOperationsNoticeClose));
             AddBinding(new TriggerBinding(Group, "gladeToggle", OnGladeToggle));
             AddBinding(new TriggerBinding<int>(Group, "gladeSetLevel", OnGladeSetLevel));
@@ -1488,6 +1489,7 @@ namespace SkiResortMod.Systems
                 case RequestKind.JoinLooseEnd:
                 case RequestKind.OperationsUnits:
                 case RequestKind.SnowOrderMove:
+                case RequestKind.AddAreaGuns:
                     return true;
                 case RequestKind.SelectResort:
                     return entity != Entity.Null;
@@ -1665,6 +1667,7 @@ namespace SkiResortMod.Systems
                     break;
                 case RequestKind.OperationsUnits:
                 case RequestKind.SnowOrderMove:
+                case RequestKind.AddAreaGuns:
                 case RequestKind.OperationsNoticeClose:
                     ApplyOperations(r);
                     break;

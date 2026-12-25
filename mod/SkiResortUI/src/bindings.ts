@@ -22,7 +22,7 @@ export const GROUP = "skiResort";
  * only when C#'s `contract` equals this. On a mismatch, the panel shows the Build strip and the tree controls (CORE only) and
  * says why.
  */
-export const HUB_CONTRACT = 135;
+export const HUB_CONTRACT = 136;
 
 /** The `contract` value while the C# binding is absent (the fallback). Real contracts start at 1. */
 export const CONTRACT_ABSENT = 0;
@@ -2052,6 +2052,10 @@ export interface OperationsArea {
   guestLossPct: number;
   /** The open trails it comes from, the dearest first. */
   costing: readonly Entity[];
+  /** A pump house stands and no trail has snow guns: what guns on all of them cost (0 = paid before). Else -1. Cat tracks do not count. */
+  gunsCost: number;
+  /** The city has that money. */
+  canBuyGuns: boolean;
 }
 
 /** The grooming sheds and pump houses (C# OperationsRowRules.State). */
@@ -2380,6 +2384,7 @@ export const TRIGGER = {
   placeSign: "placeSign",  // arm the object tool with a sign kind ("" = stop)
   operationsUnits: "operationsUnits",  // buy or sell a groomer or a pump (building, buy)
   snowOrderMove: "snowOrderMove",  // move a trail in the snowmaking order (trail, up)
+  addAreaGuns: "addAreaGuns",  // snow guns on every trail of an area without any (sign)
   operationsNoticeClose: "operationsNoticeClose",  // the notice of the free season, closed for good
 } as const;
 
@@ -2692,6 +2697,7 @@ export const hubTriggers = {
   operationsUnits: (building: Entity, buy: boolean): void => fire(TRIGGER.operationsUnits, wire(building), buy),
   /** Move a trail one place up (true) or down in its ski area's snowmaking order. */
   snowOrderMove: (trail: Entity, up: boolean): void => fire(TRIGGER.snowOrderMove, wire(trail), up),
+  addAreaGuns: (sign: Entity): void => fire(TRIGGER.addAreaGuns, wire(sign)),
   /** Close the free season's notice. The save keeps it closed. */
   operationsNoticeClose: (): void => fire(TRIGGER.operationsNoticeClose),
   /** Show (true) or hide (false) the conversion card. C# draws the map preview only while it shows. */

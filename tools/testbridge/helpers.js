@@ -13,6 +13,7 @@ window.__cmd=(o) => engine.call("skitest.cmd", JSON.stringify(o));
 // The table comes from the C# registrations: node tools/testbridge/trigger-table.mjs --write after a trigger change (--check in CI).
 // BEGIN TRIGGER TABLE (generated: node tools/testbridge/trigger-table.mjs --write; --check in CI and preflight TRIGGERS)
 window.__TRIG_TABLE = {
+  "skiResort.addAreaGuns": ["Entity"],
   "skiResort.armMergeOverlay": ["bool"],
   "skiResort.convertCard": ["bool"],
   "skiResort.convertKeep": [],

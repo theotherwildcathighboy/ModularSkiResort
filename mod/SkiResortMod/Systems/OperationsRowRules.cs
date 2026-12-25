@@ -26,13 +26,15 @@ namespace SkiResortMod.Systems
             public EntityRef[] Order;     // the trails with snow guns in the player's order
             public int GuestLossPct;      // the guests missed grooming costs now, in percent (GroomDemandRules.LossPct); 0 = none
             public EntityRef[] Costing;   // the open trails it comes from, the dearest first
+            public int GunsCost;          // a pump house stands and no trail has snow guns: what guns on all of them cost; else -1
+            public bool CanBuyGuns;       // the city has that money
 
             public bool SameAs(in Area o)
             {
                 if (!Sign.Equals(o.Sign) || Sheds != o.Sheds || ShedsOff != o.ShedsOff || Groomers != o.Groomers || PumpHouses != o.PumpHouses ||
                     PumpHousesOff != o.PumpHousesOff || Pumps != o.Pumps || GroomCanHa != o.GroomCanHa || GroomHa != o.GroomHa || Trails != o.Trails ||
                     Missed != o.Missed || PumpCanHa != o.PumpCanHa || PumpWantHa != o.PumpWantHa || PumpHa != o.PumpHa || PumpEachHa != o.PumpEachHa ||
-                    AirC != o.AirC || GuestLossPct != o.GuestLossPct)
+                    AirC != o.AirC || GuestLossPct != o.GuestLossPct || GunsCost != o.GunsCost || CanBuyGuns != o.CanBuyGuns)
                     return false;
                 return Same(Order, o.Order) && Same(Costing, o.Costing);
             }
@@ -151,6 +153,10 @@ namespace SkiResortMod.Systems
                 foreach (EntityRef trail in a.Costing)
                     entity(writer, trail);
                 writer.ArrayEnd();
+                writer.PropertyName("gunsCost");
+                writer.Write(a.GunsCost);
+                writer.PropertyName("canBuyGuns");
+                writer.Write(a.CanBuyGuns);
                 writer.TypeEnd();
             }
             writer.ArrayEnd();

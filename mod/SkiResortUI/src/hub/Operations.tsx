@@ -1,5 +1,5 @@
 /*
- * src/hub/Operations.tsx - the grooming sheds and pump houses in the Buildings view (OperationsFold, GuestLossLine, SnowOrderFold) and the notice line of
+ * src/hub/Operations.tsx - the grooming sheds and pump houses in the Buildings view (OperationsFold, GunlessLine, GuestLossLine, SnowOrderFold) and the notice line of
  * the season a city from an older version gets without them (OperationsNotice, at the top of the panel body).
  * A building's fold is its panel: how many groomers or pumps it has, buy and sell one, what they do tonight or now, its upkeep. The work
  * lines are the ski area's (its buildings of one kind work together); with two or more the tooltip says so.
@@ -101,7 +101,7 @@ function PumpWork({ area, season, units, t }: { area: OperationsArea; season: bo
   const known = season && area.pumpEachHa > 0;   // C# read the air at the pump house; out of season the line names the reference
   return (
     <>
-      {area.order.length === 0 && <div className={styles.opsNote}>{t(HUB_LOC.opsNoGuns)}</div>}
+      {area.order.length === 0 && area.gunsCost < 0 && <div className={styles.opsNote}>{t(HUB_LOC.opsNoGuns)}</div>}
       {season ? (
         <InfoLine sub label={t(HUB_LOC.opsSnowNow)}
           value={<LocText entry={HUB_FMT.opsCount} args={{ N: areaArg(area.pumpHa, imperial), MAX: areaArg(Math.max(area.pumpCanHa, area.pumpHa), imperial) }} />}
@@ -111,6 +111,28 @@ function PumpWork({ area, season, units, t }: { area: OperationsArea; season: bo
         value={areaArg(known ? area.pumpEachHa : PUMP_HA, imperial)}
         tip={<LocText entry={HUB_FMT.opsColdTip} args={{ WARM: areaArg(pumpHaAt(PUMP_WARM), imperial), WARMTEMP: temp(PUMP_WARM),
           COLD: areaArg(pumpHaAt(PUMP_COLD), imperial), COLDTEMP: temp(PUMP_COLD) }} />} />
+    </>
+  );
+}
+
+/** Under the pump house's row, also with its fold closed: no trail has snow guns, and the button that adds them for the price it names. The
+ *  tooltip names the trails. */
+export function GunlessLine({ area, trails, t }: { area: OperationsArea; trails: readonly RunRow[]; t: Translate }): JSX.Element {
+  const more = trails.length - LOSS_NAMES_MAX;
+  return (
+    <>
+      <div className={styles.opsNote}>{t(HUB_LOC.opsNoGuns)}</div>
+      <div className={styles.opsActions}>
+        <Tip tip={<TipLines lines={[
+          ...trails.slice(0, LOSS_NAMES_MAX).map((r) => runTitle(r, t)),
+          more > 0 && <LocText key="more" entry={HUB_FMT.opsGuestLossMore} args={{ N: numArg(more, Unit.Integer) }} />,
+        ]} />}>
+          <Button focusKey={FOCUS_DISABLED} variant="flat" className={styles.segButton} disabled={!area.canBuyGuns}
+            onSelect={() => hubTriggers.addAreaGuns(area.sign)}>
+            <LocText entry={HUB_FMT.opsAddGuns} args={{ COST: numArg(area.gunsCost, Unit.Money) }} />
+          </Button>
+        </Tip>
+      </div>
     </>
   );
 }

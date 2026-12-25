@@ -3,8 +3,8 @@
  * A row is a BuildingRow (bindings.ts); a lodge row joins its LodgeSeatRow / LodgeParkingRow by entity for the fold. Values only from
  * ../bindings (the hubRules purity rule; tools/test-hub-rules.js TB compiles this file and holds the literal oracles).
  */
-import { BUILDING_KIND, BUILDING_STATE, RUN_GUN_WHY, entityId, sameEntity } from "../bindings";
-import type { BuildingRow, LodgeParkingRow, LodgeSeatRow, OperationsArea, OperationsState, RunLive } from "../bindings";
+import { BUILDING_KIND, BUILDING_STATE, RUN_GUN_WHY, RUN_KIND, TRAIL_KIND, entityId, sameEntity } from "../bindings";
+import type { BuildingRow, LodgeParkingRow, LodgeSeatRow, OperationsArea, OperationsState, RunLive, RunRow } from "../bindings";
 import type { Entity } from "cs2/utils";
 
 /** The word a row shows: the binding's state, and "full" for an open lodge whose people inside reach its seats. */
@@ -108,8 +108,18 @@ export function operationsReady(area: OperationsArea | null): boolean {
 export function snowmakingMisses(state: OperationsState | null | undefined, sign: Entity | null | undefined): "pump" | "guns" | null {
   if (!state || !state.needed || state.pumpBuy <= 0 || !sign) return null;
   const area = operationsAreaOf(state, sign);
+  if (area && area.gunsCost >= 0) return "guns";
   if (!area || area.pumpHouses + area.pumpHousesOff === 0) return "pump";
   return area.order.length === 0 ? "guns" : null;
+}
+
+/** The trails the pump house has no use for yet: a pump house stands and none of the area's trails has snow guns (C# gunsCost). Empty also while
+ *  a run area of an older city makes snow. */
+export function gunlessTrails(area: OperationsArea | null, runs: readonly RunRow[]): readonly RunRow[] {
+  if (!area || area.gunsCost < 0) return [];
+  const own = runs.filter((r) => sameEntity(r.sign, area.sign));
+  if (own.some((r) => r.trailKind === TRAIL_KIND.Area && r.kind !== RUN_KIND.CatTrack && r.gunSpacingM > 0)) return [];
+  return own.filter((r) => r.trailKind === TRAIL_KIND.Groomed);
 }
 
 /** The snowmaking order shows: a pump house stands there, and there is something to order. */

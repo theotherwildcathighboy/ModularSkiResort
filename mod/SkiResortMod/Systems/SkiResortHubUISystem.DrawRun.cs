@@ -28,7 +28,7 @@ namespace SkiResortMod.Systems
             public bool CatTrack;         // the tool is in Cat track mode
             public bool SkiWay;           // Cat track mode's Dig only check (off at each load)
             public bool EvenSlope;        // Cat track mode: one straight ramp (the option CatTrackGradeConstant, saved)
-            public bool TrackGuns;        // a new cat track gets snowmaking (on at start)
+            public bool TrackGuns;        // a new cat track gets snowmaking (as Guns: the player's switch, else the ski area's pump house)
             public bool Snap;             // the tool snaps to lift stations and built trails (on at start)
 
             public void Write(IJsonWriter writer)
@@ -85,7 +85,7 @@ namespace SkiResortMod.Systems
         private const string RunItemId = "runGroomed", NaturalItemId = "runNatural";
 
         private ValueBinding<HubDrawRun> m_DrawRunBinding;
-        private bool m_DrawGroomed = true, m_DrawGuns, m_DrawLights, m_DrawBowl, m_DrawSigns = true, m_DrawCatTrack, m_DrawTrackGuns = true, m_DrawSnap = true;
+        private bool m_DrawGroomed = true, m_DrawLights, m_DrawBowl, m_DrawSigns = true, m_DrawCatTrack, m_DrawSnap = true;
         private Entity m_ParkNameOf = Entity.Null;   // the trail m_ParkName belongs to (RunName walks the run list: once per trail)
         private string m_ParkName = "";
         private TrailStrokeToolSystem m_TrailTool;
@@ -119,15 +119,14 @@ namespace SkiResortMod.Systems
                 return;
             tool.Kind = m_DrawGroomed ? TrailRules.TrailGroomed : TrailRules.TrailNatural;
             int flags = tool.Flags & ~TrailRules.FeatureMask;
-            if (m_DrawGroomed && m_DrawGuns)
-                flags |= TrailRules.FlagSnowmaking;
             if (m_DrawGroomed && m_DrawLights)
                 flags |= TrailRules.FlagLights;
             flags &= ~TrailRules.FlagSignsOff;
             if (!m_DrawSigns)
                 flags |= TrailRules.FlagSignsOff;
             tool.Flags = flags;
-            tool.CatGuns = m_DrawTrackGuns;
+            if (!TrailToolActive)
+                tool.GunsArea = m_SelectedResort;   // until the cursor is on the ground (TrailStrokeToolSystem.Guns.cs)
             tool.SetSnapping(m_DrawSnap, "hub row");
         }
 
@@ -169,7 +168,7 @@ namespace SkiResortMod.Systems
                 Active = active,
                 Bowl = m_DrawBowl,
                 Groomed = m_DrawGroomed,
-                Guns = m_DrawGuns,
+                Guns = active && m_TrailTool.GunsOn,
                 Lights = m_DrawLights,
                 // the park mode while it waits for its trail pick is park mode too (the dock shows Park lit)
                 Park = active && (m_TrailTool.ParkMode || m_TrailTool.ParkPicking),
@@ -183,7 +182,7 @@ namespace SkiResortMod.Systems
                 CatTrack = m_DrawCatTrack,
                 SkiWay = TrailTool?.SkiWay ?? false,
                 EvenSlope = Mod.Settings?.CatTrackGradeConstant ?? false,
-                TrackGuns = m_DrawTrackGuns,
+                TrackGuns = active && m_TrailTool.TrackGunsOn,
                 Snap = m_DrawSnap,
             });
         }
@@ -201,13 +200,15 @@ namespace SkiResortMod.Systems
                     m_DrawGroomed = on;
                     break;
                 case "guns":
-                    m_DrawGuns = on;
+                    if (TrailTool != null)
+                        m_TrailTool.GunsChoice = on;
                     break;
                 case "lights":
                     m_DrawLights = on;
                     break;
                 case "trackGuns":
-                    m_DrawTrackGuns = on;
+                    if (TrailTool != null)
+                        m_TrailTool.TrackGunsChoice = on;
                     break;
                 case "snap":
                     m_DrawSnap = on;
@@ -295,8 +296,8 @@ namespace SkiResortMod.Systems
                     return;
             }
             ApplyDrawToTool();
-            Mod.Log.Info($"Hub [draw] {key} = {value}: groomed {m_DrawGroomed}, guns {m_DrawGuns}, lights {m_DrawLights}, signs {m_DrawSigns}, bowl {m_DrawBowl}, " +
-                         $"cat track {m_DrawCatTrack}, dig only {TrailTool?.SkiWay ?? false}, even slope {Mod.Settings?.CatTrackGradeConstant ?? false}, track guns {m_DrawTrackGuns}, snapping {m_DrawSnap} ({source})");
+            Mod.Log.Info($"Hub [draw] {key} = {value}: groomed {m_DrawGroomed}, guns {TrailTool?.GunsOn}, lights {m_DrawLights}, signs {m_DrawSigns}, bowl {m_DrawBowl}, " +
+                         $"cat track {m_DrawCatTrack}, dig only {TrailTool?.SkiWay ?? false}, even slope {Mod.Settings?.CatTrackGradeConstant ?? false}, track guns {TrailTool?.TrackGunsOn}, snapping {m_DrawSnap} ({source})");
             LastTriggerText = $"setDrawRun {key} {value}";
             PushDrawRun();
         }

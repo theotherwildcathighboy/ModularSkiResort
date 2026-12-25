@@ -122,10 +122,18 @@ namespace SkiResortMod.Systems
             }
         }
 
+        /// <summary>The flags a new trail is built with: the tool's flags, with snowmaking as the switch says. Only a groomed trail and a cat
+        /// track carry guns, so a natural trail never keeps the bit.</summary>
+        public static int NewFlags(byte kind, int flags, bool guns) =>
+            guns && (kind == TrailGroomed || kind == TrailCatTrack) ? flags | FlagSnowmaking : flags & ~FlagSnowmaking;
+
         /// <summary>The build fee of a trail: the 1.0.x one-time run fee (SkiRunFees) by plan area = width x length, every feature step
         /// it has included. -1 for an unknown kind. The same rule as the refund table, so a converted run's paid fee and a
         /// drawn trail's fee agree within rounding.</summary>
         public static int Fee(byte kind, int flags, float areaM2) => SkiRunFees.Fee(FeaturesOf(kind, flags), areaM2);
+
+        /// <summary>The fee has the snowmaking step in it (a cat track pays nothing for its guns): the trail tool's fee line says so.</summary>
+        public static bool FeeHasGuns(byte kind, int flags) => (PaidStepsOf(kind, flags) & SkiRunFees.PaidSnowmaking) != 0;
 
         /// <summary>The paid-steps bits a new trail's SkiRunBinding carries (SkiRunFees.PaidSteps): every step its fee included.</summary>
         public static byte PaidStepsOf(byte kind, int flags) => SkiRunFees.StepsOf(FeaturesOf(kind, flags));

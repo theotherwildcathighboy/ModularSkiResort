@@ -17,7 +17,7 @@ r247 (DESIGN option A) folded the cat track tool into the trail tool. Cat track 
 - Hard corners stay. `CatTrackModeRules.SmoothCornered` cuts the stroke at each turn of 60 degrees or more and smooths each
   part alone. The corner point gets `PointControl | PointCorner`.
 - No edge handles in this mode. The control nodes move as in Trail mode.
-- The build kind is `TrailCatTrack` with `FlagTwoWay` (`BuildKind`, `BuildFlags`). The dock's groomed, guns and lights do not apply.
+- The build kind is `TrailCatTrack` with `FlagTwoWay` (`BuildKind`, `BuildFlags`). The dock's groomed and lights do not apply. The guns have a check of their own (`TrackGunsOn`).
 - Dig only (code name Ski way) is a check of the mode (`setDrawRun("skiWay")`). It stays on until the next load.
 
 ## Switch between Trail and Cat track

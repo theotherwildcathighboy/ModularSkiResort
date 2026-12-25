@@ -589,6 +589,9 @@ Appended fields and bindings by contract:
   The demand words, the full prices and the track colors are the average over them. An empty array means not known, and the hub shows the plain curves.
 - 127 (room without parking): `ResortLive` has `skiDaysRoom` after `passTicket`. It is the capacity at once without the parking term
   (`SkiDayAreaView.Room`), -1 unknown. The state (Full or Room) reads it, because full lots hold back only guests who drive.
+- 136 (snow guns for all): each area of `operations` ends with `gunsCost` and `canBuyGuns`. `gunsCost` is what snow guns on every groomed
+  trail cost while a pump house stands and no trail has any (0 = paid before), else -1. Cat tracks do not count. New trigger: `addAreaGuns`
+  (sign). `drawRun.guns` and `trackGuns` are now what the tool builds with: the player's switch, else the ski area's pump house.
 - 135 (closed lift): `LiftRow` ends with `costRunning`, `costClosed` and `billedClosed`. The two costs are a month while the lift runs and
   while the player has it closed (-1 = not complete). `billedClosed`: it is billed as closed by the player now.
 - 134 (season report): the binding `seasonReport`, one row per ski area with a month on record (`SkiResortHubUISystem.Season.cs`).
