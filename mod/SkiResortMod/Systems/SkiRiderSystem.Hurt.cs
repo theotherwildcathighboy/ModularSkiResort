@@ -39,6 +39,7 @@ namespace SkiResortMod.Systems
             {
                 m_Leaving++;
                 m_LeftDay++;
+                m_CardBook.End(citizen);   // no ski day any more: the skier card goes
             }
             if (EntityManager.HasComponent<CurrentVehicle>(creature))
             {

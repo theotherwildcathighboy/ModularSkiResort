@@ -84,6 +84,7 @@ namespace SkiResortMod.Systems
             ForgetGroups();
             ForgetParties();
             ForgetBootWalk();
+            m_CardBook.Clear();
         }
 
         protected override void OnDestroy()
@@ -1042,7 +1043,7 @@ namespace SkiResortMod.Systems
             Hide(r);
             if (exit == TopExit.Lap)
             {
-                r.ReadyAt = now + run;
+                r.ReadyAt = r.RunDownTo = now + run;
                 m_Laps++;
             }
             else
@@ -1640,6 +1641,7 @@ namespace SkiResortMod.Systems
             PlanBootWalk(r, lodge, now, r.ReadyAt - now, -1, false);   // the visible part of the walk (SkiRiderSystem.BootWalk.cs)
             m_DirtyLines.Add(lift);
             m_Intercepted++;
+            BookGuest(citizen, lodge, lift);
             if (outing)
                 NoteOutingTaken(citizen, false);
             NoteEntry(lift, nearest);
@@ -1660,6 +1662,7 @@ namespace SkiResortMod.Systems
             {
                 r.Day = true;
                 r.Deadline = DayDeadline(l.m_LastPossibleFrame);
+                m_CardBook.Adopt(EntryDayNow(), r.Citizen, r.Lodge);
                 return;
             }
             // a sightseeing tourist whose outing still heads to its lodge, or that arrived there (nothing saved: the meeting or its
@@ -1670,6 +1673,7 @@ namespace SkiResortMod.Systems
             r.Outing = true;
             r.Deadline = OutingDeadline(r.Citizen, r.Lodge);
             NoteOutingAdopted(r.Citizen);   // and taken today (never taken again at the door that day)
+            m_CardBook.Adopt(EntryDayNow(), r.Citizen, r.Lodge);
         }
 
         /// <summary>A day note (CarrierDay) back on a rider: its day, lodge, deadline and outing.</summary>

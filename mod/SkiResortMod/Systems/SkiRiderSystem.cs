@@ -164,6 +164,7 @@ namespace SkiResortMod.Systems
             public int GatePlace = -1;
             public bool WalkRetry;
             public int WalkRetryMember = -1, WalkTries;
+            public uint RunDownTo;     // = ReadyAt while its hidden way is a run down from the top (the skier card). Memory only
             public uint WaitCheckAt;   // it stayed in a waiting line for a near opening: asked again from this frame (SkiRiderSystem.WaitOut.cs)
         }
 
@@ -1403,6 +1404,8 @@ namespace SkiResortMod.Systems
                 if (!RiderLive(r))
                     continue;
                 NoteRide(loop.Base, r.BoardedAt);   // the observed ride of this lift
+                if (r.Day)
+                    m_CardBook.Ride(r.Citizen, SkiResortDaySystem.Current?.RiseOf(loop.Base) ?? 0f);
                 r.BoardedAt = 0;
                 // An area closed for the season hands nobody to a ski carrier (a summer tram's sightseers never ski the grass, a
                 // cat track included): a day rider takes the hidden way down, any other is released at the top
@@ -1713,6 +1716,8 @@ namespace SkiResortMod.Systems
             SkiWaitProbe.ReleaseMs += SkiFrameCost.Ms(r0);
             SkiWaitProbe.Releases++;
             TraceReleased(c, m_ResetPathOnRelease);
+            if (r.Day)
+                m_CardBook.Release(r.Citizen, m_Simulation.frameIndex);
             Forget(r);
             LeaveParty(c);   // out of custody = out of its party (a solo walker now)
             if ((m_DevDayOff & DayLogRelease) != 0)
