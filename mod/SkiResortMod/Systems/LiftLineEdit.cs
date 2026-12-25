@@ -657,22 +657,33 @@ namespace SkiResortMod.Systems
                     wet = math.max(wet, waterM(along, side * TBarRules.HalfGaugeM));
             }
             TBarRefusal line = TBarRules.LineRefusal(looseEnd ? math.max(length + builtM, TBarRules.MinLengthM) : length, mid, left, right, step, road, wet);
+            // Only the bank of the bottom station's cut is too steep, and the hill past it is not: name that place.
+            int cut = math.clamp((int)math.ceil(TBarRules.BaseCutM / step), 1, n);
+            if (line == TBarRefusal.Grade && !looseEnd && n - cut >= 1 &&
+                TBarRules.MaxGradeUp(mid, step, TBarRules.GradeWindowM, cut) <= TBarRules.MaxGrade)
+                return TBarRefusal.BaseEdge;
             if (line != TBarRefusal.None)
                 return line;
             int topSpan = baseIsB ? 0 : plan.Spans.Length - 1, bad = 0;
-            bool atTop = false;
+            bool atTop = false, atBase = false;
             for (int i = 0; i < plan.Spans.Length; i++)
                 if (plan.Spans[i].FloorViolated || plan.Spans[i].HeightViolated)
                 {
                     bad++;
                     atTop |= i == topSpan;
+                    // the span over the bank, or the one after the tower that stands on it
+                    atBase |= (baseIsB ? length - plan.Nodes[i + 1].AlongM : plan.Nodes[i].AlongM) < TBarRules.BaseCutM + TBarRules.SpanMinM;
                 }
             if (bad == 0)
                 return TBarRefusal.None;
-            // Only the last span is out, and the hill runs up to the station: name that place, the player can level it.
+            if (bad != 1 || looseEnd)
+                return TBarRefusal.Band;
+            // Only one span beside a station is out, and the hill runs up to the station or begins at its cut: name that place, the player
+            // can level it.
             int back = math.clamp((int)math.round(TBarRules.LevelTopM / step), 1, n);
-            bool hillAtTop = mid[n] - mid[n - back] > TBarRules.LevelGrade * back * step;
-            return bad == 1 && atTop && hillAtTop && !looseEnd ? TBarRefusal.TopEdge : TBarRefusal.Band;
+            if (atTop && mid[n] - mid[n - back] > TBarRules.LevelGrade * back * step)
+                return TBarRefusal.TopEdge;
+            return atBase && mid[cut] - mid[0] > TBarRules.LevelGrade * cut * step ? TBarRefusal.BaseEdge : TBarRefusal.Band;
         }
 
         /// <summary>The plan bend, in degrees, that the drawn line makes where it joins a built line at a loose end.

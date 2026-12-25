@@ -1788,6 +1788,7 @@ namespace SkiResortMod.Systems
                 case TBarRefusal.Road: return T("TBAR_ROAD");
                 case TBarRefusal.Water: return T("TBAR_WATER");
                 case TBarRefusal.TopEdge: return T("TBAR_TOP", ("MIN", M(TBarRules.LevelTopM)));
+                case TBarRefusal.BaseEdge: return T("TBAR_BASE");
                 default: return T("TBAR_BAND");
             }
         }

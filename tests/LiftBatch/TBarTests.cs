@@ -1,11 +1,11 @@
-// The T-bar's pure rules (TBarRules.cs). Where-tags `tbar/...`, TB-1 to TB-29. Pinned:
+// The T-bar's pure rules (TBarRules.cs). Where-tags `tbar/...`, TB-1 to TB-30. Pinned:
 // - The pose: the crossbar 0.80 m over the riders' feet on every even grade, the feet on the snow, the rope point in the hanger's clamp,
 //   the riders upright on their seats (TB-1 to TB-4).
 // - The eases: no jump, ready before the board window, at rest before the top wheel; the unload window at game speed 8 (TB-5 to TB-9).
 // - The band, the station rope and the towers per grade (TB-10 to TB-13). The refusals: both sides, the order, the keys (TB-14 to TB-16).
 // - Whole lines on even and wavy slopes keep the feet on the snow under a sagging rope (TB-17), a row of empty bars (TB-18).
 // - The lift tool's plan holds the reach on every grade, over a bump and on deep snow (TB-19 to TB-21), and names what it refuses (TB-22).
-// - Bends, spans, the kept line, the level top station, what a refusal counts (TB-25 to TB-29).
+// - Bends, spans, the kept line, the level top station, what a refusal counts, a base on a hill (TB-25 to TB-30).
 
 using System;
 using System.Collections.Generic;
@@ -53,6 +53,7 @@ namespace LiftBatch
             Tb27Keep();
             Tb28LevelTop();
             Tb29Counted();
+            Tb30BaseOnHill();
         }
 
         private static bool Check(bool cond, string where, string msg) => s_Check(cond, "tbar/" + where, msg);
@@ -761,6 +762,32 @@ namespace LiftBatch
             Check(LiftLineInput.TBarLine(plan, false, true, ground, false, null, 610f) == TBarRefusal.TooLong, "TB-29", "600 m on a built line of 610 m is over 1,200 m");
             Check(TBarRules.RoadOnTrack(100f, 100f, 100.5f, 100f) && TBarRules.RoadOnTrack(105f, 100f, 109f, 100f), "TB-29", "a road on the ground and a low bridge stand in the way");
             Check(!TBarRules.RoadOnTrack(107.5f, 100f, 109f, 100f), "TB-29", "riders ski under a high bridge");
+        }
+
+        /// <summary>A bottom station on a hill. The game stands it on the ground at its lot front, 16 m behind the line's end, so its cut leaves a
+        /// bank that is steeper than the hill. The refusal names the station, not the slope.</summary>
+        private static void Tb30BaseOnHill()
+        {
+            StationDef bas = SkiCatalog.StationOf(SkiCatalog.LiftById("tbar").Index, StationRole.Base);
+            const float length = 330f;
+            TBarRefusal Of(Hill raw, bool baseIsB, out float plane)
+            {
+                float front = LiftTowerPlanConstants.FrontDistM(bas), y = plane = LiftLineInput.GroundEndStationY(raw(0f, 0f), raw(-front, 0f));
+                Hill cut = (s, r) => LiftLineInput.PadGround(raw(s, r), s, bas, y);
+                LiftTowerPlan plan = PlanOf(cut, length, out LiftTerrainSampler ground, baseIsB);
+                return LiftLineInput.TBarLine(plan, baseIsB, false, ground, false, null);
+            }
+            // the ground of the first line drawn in the game: 24 % at the base, at most 31 % on the way, 12 % and then level at the top
+            Hill site = (s, r) => 608.95f + (s < 60f ? 0.24f * s : s < 160f ? 14.4f + 0.29f * (s - 60f) : 43.4f + 0.24f * (math.min(s, 316f) - 160f));
+            foreach (bool baseIsB in new[] { false, true })
+            {
+                Check(Of(site, baseIsB, out float plane) == TBarRefusal.BaseEdge, "TB-30", $"24 % at the base{(baseIsB ? ", drawn from the top" : "")}: {Of(site, baseIsB, out plane)}, the station {F(608.95f - plane)} m under the line's end");
+                Check(Of((s, r) => 100f + 0.18f * math.min(s, length - 14f), baseIsB, out plane) == TBarRefusal.BaseEdge, "TB-30", "18 % at the base: the bank is under 45 %, the rope over it does not fit");
+                Check(Of((s, r) => Even(s, length, 0.31f, 14f), baseIsB, out plane) == TBarRefusal.None, "TB-30", "31 % that begins past a level base");
+                Check(Of((s, r) => Even(s, length, 0.5f, 14f), baseIsB, out plane) == TBarRefusal.Grade, "TB-30", "50 % stays the slope's refusal");
+                foreach (float grade in new[] { 0.05f, 0.10f, 0.15f })
+                    Check(Of((s, r) => 100f + grade * math.min(s, length - 14f), baseIsB, out plane) == TBarRefusal.None, "TB-30", $"{grade * 100f:F0} % at the base: {Of((s, r) => 100f + grade * math.min(s, length - 14f), baseIsB, out plane)}");
+            }
         }
 
         /// <summary>The other lift types keep one cap, one floor and the shortest member first.</summary>

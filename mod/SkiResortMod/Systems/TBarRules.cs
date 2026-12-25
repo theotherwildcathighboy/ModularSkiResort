@@ -11,7 +11,7 @@ using Unity.Mathematics;
 namespace SkiResortMod.Systems
 {
     /// <summary>Why a T-bar line cannot be built. The names of the locale keys: TBarRules.KeyOf.</summary>
-    internal enum TBarRefusal : byte { None = 0, TooShort, TooLong, Grade, Downhill, Tilt, Road, Water, Band, TopEdge }
+    internal enum TBarRefusal : byte { None = 0, TooShort, TooLong, Grade, Downhill, Tilt, Road, Water, Band, TopEdge, BaseEdge }
 
     /// <summary>The ground under the riders' track (terrain plus the drawn track), as a struct so a Burst job can use the reach rule.</summary>
     internal interface ITBarGround
@@ -78,6 +78,9 @@ namespace SkiResortMod.Systems
         /// <summary>Before the top station the ground must be level for this far, m: no tower may stand there to lift the rope over the edge of
         /// the hill. Steeper than LevelGrade counts as not level.</summary>
         public const float LevelTopM = 12f, LevelGrade = 0.05f;
+        /// <summary>The station at the bottom cuts its ground level this far in front of its stub tip, soft edge included, m. The bank at the end
+        /// of the cut is steeper than the hill.</summary>
+        public const float BaseCutM = 20f;
         /// <summary>The most a rope may bend at a tower, degrees, up or down. The chairs' rule is 4 degrees a wheel, which gives 8 for the two
         /// wheels every T-bar tower has. But the bars fix the rope's height over the ground, so at the station's last tower the rope bends as
         /// much as the hill does (45 % = 24 degrees, and the rope's own rise beside the station). No model has more wheels and no player can
@@ -272,19 +275,20 @@ namespace SkiResortMod.Systems
         // ================================================================ the refusals
 
         /// <summary>The steepest rise over any stretch of <paramref name="windowM"/>, as a grade (negative: down everywhere). The heights
-        /// are <paramref name="stepM"/> apart; a line shorter than the window is measured from end to end.</summary>
-        public static float MaxGradeUp(float[] h, float stepM, float windowM) => Extreme(h, stepM, windowM, 1f);
+        /// are <paramref name="stepM"/> apart; a line shorter than the window is measured from end to end. <paramref name="from"/> = the
+        /// first height that counts.</summary>
+        public static float MaxGradeUp(float[] h, float stepM, float windowM, int from = 0) => Extreme(h, stepM, windowM, 1f, from);
 
         /// <summary>The steepest fall over any stretch of <paramref name="windowM"/>, as a positive grade.</summary>
         public static float MaxGradeDown(float[] h, float stepM, float windowM) => Extreme(h, stepM, windowM, -1f);
 
-        private static float Extreme(float[] h, float stepM, float windowM, float sign)
+        private static float Extreme(float[] h, float stepM, float windowM, float sign, int from = 0)
         {
-            if (h == null || h.Length < 2)
+            if (h == null || h.Length - from < 2)
                 return 0f;
-            int n = math.clamp((int)math.round(windowM / stepM), 1, h.Length - 1);
+            int n = math.clamp((int)math.round(windowM / stepM), 1, h.Length - 1 - from);
             float worst = float.MinValue;
-            for (int i = 0; i + n < h.Length; i++)
+            for (int i = from; i + n < h.Length; i++)
                 worst = math.max(worst, sign * (h[i + n] - h[i]) / (n * stepM));
             return worst;
         }
@@ -353,6 +357,7 @@ namespace SkiResortMod.Systems
                 case TBarRefusal.Water: return "TBAR_WATER";
                 case TBarRefusal.Band: return "TBAR_BAND";
                 case TBarRefusal.TopEdge: return "TBAR_TOP";
+                case TBarRefusal.BaseEdge: return "TBAR_BASE";
                 default: return null;
             }
         }

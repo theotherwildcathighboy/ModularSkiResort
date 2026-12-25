@@ -3027,6 +3027,7 @@ namespace SkiResortMod
                 { "SkiResort.LiftTool.TBAR_TILT", "Cannot build: the ground tilts too much to the side for a T-bar track." },
                 { "SkiResort.LiftTool.TBAR_BAND", "Cannot build: the rope is too low or too high over the red part. Move the line or its fixed towers." },
                 { "SkiResort.LiftTool.TBAR_TOP", "Cannot build: a T-bar needs {MIN} of level ground in front of its top station, where riders let go of the bar." },
+                { "SkiResort.LiftTool.TBAR_BASE", "Cannot build: the bottom station of a T-bar needs flatter ground. Its cut leaves a bank too steep for riders." },
                 { "SkiResort.LiftTool.TBAR_ROAD", "Cannot build: a road, track or path crosses the line, and T-bar riders ski on the ground." },
                 { "SkiResort.LiftTool.TBAR_WATER", "Cannot build: the line crosses water, and T-bar riders ski on the ground." },
                 { "SkiResort.LiftTool.TBAR_LONG", "Cannot build: a T-bar can be at most {MAX} long." },
