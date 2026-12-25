@@ -406,7 +406,7 @@ def mottle(n=512, seed=5):
 
 
 def ribs(n, count, slope, dark):
-    """(brightness, normal picture) of `count` raised ribs across a tile. The ribs run along u, as in the approved pictures. `slope` = the
+    """(brightness, normal picture) of `count` raised ribs across a tile. The ribs run along u. `slope` = the
     sides of a rib, `dark` = how much darker the foot of a rib is."""
     x = ((np.arange(n) + 0.5) / n * count) % 1.0                       # rows from the top of the picture
     side = np.where(x < 0.14, 1.0, 0.0) - np.where((x > 0.34) & (x < 0.48), 1.0, 0.0)
@@ -455,6 +455,8 @@ def sources(parts, a, work):
             n, count = 1024, 7 if k == "roof" else 36
             dark, nrm = ribs(n, count, 0.45 if k == "roof" else 0.20, 0.14 if k == "roof" else 0.25)
             im = cs2_preview._srgb_to_linear(load_map(src[i].base)[:n, :n, :3])
+            if k == "roof":                                      # both huts fall along y: the seams run down the slope, along v
+                dark, nrm = np.swapaxes(dark, 0, 1), np.swapaxes(nrm, 0, 1)[..., [1, 0, 2]]
             b, nn = os.path.join(work, f"{k}.png"), os.path.join(work, f"{k}n.png")
             _save_srgb(b, im * dark)
             _save_data(nn, nrm)

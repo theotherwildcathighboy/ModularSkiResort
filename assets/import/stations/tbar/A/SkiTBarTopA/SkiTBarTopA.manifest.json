@@ -1,15 +1,15 @@
 {
   "name": "SkiTBarTopA",
-  "written_utc": "2026-12-25T04:26:22Z",
+  "written_utc": "2026-12-25T04:33:35Z",
   "blender": "5.3.1",
   "files": {
     "SkiTBarTopA.fbx": {
       "bytes": 173068,
-      "sha1": "6dc8b70cf84e637c4c1469c93cd88565c0054808"
+      "sha1": "ff4ef13a3a7cda8d341697fbf7d0bc3982bdf27d"
     },
     "SkiTBarTopA_BaseColor.png": {
-      "bytes": 973112,
-      "sha1": "e288ffbf3033031310c3412b7f9490d1960bbc60"
+      "bytes": 975096,
+      "sha1": "bec449390312ca2aeeb469e1abb1a35cd225a9f2"
     },
     "SkiTBarTopA_ControlMask.png": {
       "bytes": 33591,
@@ -17,19 +17,19 @@
     },
     "SkiTBarTopA_LOD1.fbx": {
       "bytes": 94652,
-      "sha1": "f72a0e57ba65dc0de08a9a65d4429eebee58f77e"
+      "sha1": "06d1d205fcd47d3ce47128f340505134c609e5e6"
     },
     "SkiTBarTopA_LOD2.fbx": {
       "bytes": 57084,
-      "sha1": "fa35d4059ff7d2fdd47a76efd22c7f06d313ca00"
+      "sha1": "d4a542cc8e9d362507b97bc35cb73d42f2314a02"
     },
     "SkiTBarTopA_MaskMap.png": {
       "bytes": 68210,
       "sha1": "87c728acf38c8ee14c96310d8dfe136a27d66a00"
     },
     "SkiTBarTopA_Normal.png": {
-      "bytes": 440250,
-      "sha1": "c8327cfc6fc8a3074eba45c3bc79b6dcfc222844"
+      "bytes": 450044,
+      "sha1": "c210b6331de4f0dc731b7309e3b12b863bc7ebb8"
     },
     "settings.json": {
       "bytes": 674,
