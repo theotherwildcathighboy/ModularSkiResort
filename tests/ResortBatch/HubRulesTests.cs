@@ -946,7 +946,7 @@ namespace ResortBatch
                 noLine.DepotNoLine = true;
                 HubProblems.Build(in noLine, with);
                 HubProblem row = with.Find(r => r.Code == HubProblemCode.DepotNoLine);
-                Check(with.Count == without.Count + 1 && row.Code == HubProblemCode.DepotNoLine && row.Severity == 1 && row.Count == 0 &&
+                Check(with.Count == without.Count + 1 && row.Code == HubProblemCode.DepotNoLine && row.Severity == 1 && row.Count == -1 &&
                       without.TrueForAll(a => with.Exists(b => b.Code == a.Code && b.Count == a.Count)), "hub C",
                       $"DepotNoLine, off-season {off}: one row, severity 1: {Text(without)} / {Text(with)}");
             }

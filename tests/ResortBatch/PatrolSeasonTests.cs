@@ -199,7 +199,8 @@ namespace ResortBatch
             Check(!hut.Ours && hut.Closes == 2, "PC-4", "a patrol the player switched off in that storm got the resort's marker");
             string src = File.ReadAllText("mod/SkiResortMod/Systems/OffSeasonStaffSystem.cs");
             Check(src.Contains("OffSeasonRules.PatrolWork(workSeason, danger, openTrail,") && src.Contains("OffSeasonRules.PatrolCloseDue(due, urgent, ref held)") &&
-                  src.Contains("kind == OffSeasonRules.CloseKind.Lodge ? TramLodge(b) : kind == OffSeasonRules.CloseKind.Depot && m_TramAreas"), "PC-4",
+                  src.Contains("bool tram = kind == OffSeasonRules.CloseKind.Lodge ? TramLodge(b)") &&
+                  src.Contains(": kind == OffSeasonRules.CloseKind.Depot && SkiDepotRules.StaysOpen("), "PC-4",
                   "OffSeasonStaffSystem asks PatrolWork, holds the close, and keeps no patrol open for a tram");
         }
     }
