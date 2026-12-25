@@ -266,6 +266,10 @@ namespace AutoGenBatch
             // R3: Groomed is always on. The chips are Natural, Snowmaking and Night (DECISIONS 578).
             Check(QuickRunsRules.ClampKinds(0) == AutoKinds.Groomed && QuickRunsRules.ClampKinds(0x40) == AutoKinds.Groomed &&
                   QuickRunsRules.ClampKinds(4) == (AutoKinds.Groomed | AutoKinds.Snowmaking), W, "kinds clamp");
+            const AutoKinds withGuns = AutoKinds.Default | AutoKinds.Snowmaking;
+            Check(QuickRunsRules.DefaultSnowmaking(AutoKinds.Default, false, true) == withGuns && QuickRunsRules.DefaultSnowmaking(withGuns, false, false) == AutoKinds.Default &&
+                  QuickRunsRules.DefaultSnowmaking(AutoKinds.Default, true, true) == AutoKinds.Default && QuickRunsRules.DefaultSnowmaking(withGuns, true, false) == withGuns,
+                  W, "snowmaking follows the pump house until the player sets it");
             Check(QuickRunsRules.ToggleKind(AutoKinds.Default, AutoKinds.Snowmaking) == (AutoKinds.Default | AutoKinds.Snowmaking), W, "kind on");
             Check(QuickRunsRules.ToggleKind(AutoKinds.Default, AutoKinds.Natural) == AutoKinds.Groomed, W, "kind off");
             Check(QuickRunsRules.ToggleKind(AutoKinds.Groomed, AutoKinds.Groomed) == AutoKinds.Groomed, W, "Groomed stays on");

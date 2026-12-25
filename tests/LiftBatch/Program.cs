@@ -341,6 +341,8 @@ namespace LiftBatch
             LiftIconTests.Run(Check);
             RopePickTests.Run(Check);
             WorldPickTests.Run(Check);   // the world pick (WP-*)
+            foreach (string line in WorldPickTests.Report)
+                Console.WriteLine("PICK  " + line);
             BreakoverTests.Run(Check);
             foreach (string line in BreakoverTests.Report)
                 Console.WriteLine("ANGLE " + line);

@@ -122,10 +122,18 @@ namespace SkiResortMod.Systems
             }
         }
 
+        /// <summary>The flags a new trail is built with: the tool's flags, with snowmaking as the switch says. Only a groomed trail and a cat
+        /// track carry guns, so a natural trail never keeps the bit.</summary>
+        public static int NewFlags(byte kind, int flags, bool guns) =>
+            guns && (kind == TrailGroomed || kind == TrailCatTrack) ? flags | FlagSnowmaking : flags & ~FlagSnowmaking;
+
         /// <summary>The build fee of a trail: the 1.0.x one-time run fee (SkiRunFees) by plan area = width x length, every feature step
         /// it has included. -1 for an unknown kind. The same rule as the refund table, so a converted run's paid fee and a
         /// drawn trail's fee agree within rounding.</summary>
         public static int Fee(byte kind, int flags, float areaM2) => SkiRunFees.Fee(FeaturesOf(kind, flags), areaM2);
+
+        /// <summary>The fee has the snowmaking step in it (a cat track pays nothing for its guns): the trail tool's fee line says so.</summary>
+        public static bool FeeHasGuns(byte kind, int flags) => (PaidStepsOf(kind, flags) & SkiRunFees.PaidSnowmaking) != 0;
 
         /// <summary>The paid-steps bits a new trail's SkiRunBinding carries (SkiRunFees.PaidSteps): every step its fee included.</summary>
         public static byte PaidStepsOf(byte kind, int flags) => SkiRunFees.StepsOf(FeaturesOf(kind, flags));
@@ -239,6 +247,23 @@ namespace SkiResortMod.Systems
         /// <summary>The city money its undo books: the step's money reversed, +Charged. A cost comes back to the city; a refund is charged
         /// back, and the undo is refused when the city cannot pay it. Action + undo nets 0; doing the action again books StepMoney again.</summary>
         public static int UndoMoney(int charged) => charged;
+
+        /// <summary>An undo step whose trails are all gone does nothing: a delete without a step of its own (the Resort Planner's Undo) paid back
+        /// all they had paid. Not for a step that only bent loose ends (<paramref name="joins"/>): it also holds the trail they joined.</summary>
+        public static bool UndoIsVoid(bool joins, int changed, int live) => !joins && changed > 0 && live == 0;
+
+        /// <summary>The Charged an undo reverses. <paramref name="costs"/>: what each trail of the step paid, null or empty for a step of one trail.
+        /// A trail that is gone was refunded with everything it paid, so its cost stays out.</summary>
+        public static int LiveCharged(int charged, IReadOnlyList<int> costs, Func<int, bool> live)
+        {
+            if (costs == null || costs.Count == 0)
+                return charged;
+            int sum = 0;
+            for (int i = 0; i < costs.Count; i++)
+                if (live(i))
+                    sum += costs[i];
+            return ChargedForCost(sum);
+        }
 
         /// <summary>Can the city pay <paramref name="cost"/>? Unlimited money reads PlayerMoney.kMaxMoney. A free action always passes.</summary>
         public static bool CanPay(long money, int cost) => cost <= 0 || money >= cost;

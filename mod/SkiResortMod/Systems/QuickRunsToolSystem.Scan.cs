@@ -84,6 +84,7 @@ namespace SkiResortMod.Systems
                 return;
             }
             CollectObstacles(region);
+            DefaultSnowmaking();   // QuickRunsToolSystem.cs
             m_Knobs.Seed = PlanGeometry.SeedOf(region, m_Shuffle);
             // A fresh input per scan (the job holds it until the next launch): Resort mode, the realizer's input contract
             var input = new AutoPlanInput

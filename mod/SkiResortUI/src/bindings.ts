@@ -22,7 +22,7 @@ export const GROUP = "skiResort";
  * only when C#'s `contract` equals this. On a mismatch, the panel shows the Build strip and the tree controls (CORE only) and
  * says why.
  */
-export const HUB_CONTRACT = 135;
+export const HUB_CONTRACT = 137;
 
 /** The `contract` value while the C# binding is absent (the fallback). Real contracts start at 1. */
 export const CONTRACT_ABSENT = 0;
@@ -461,10 +461,19 @@ export interface DrawRun {
   skiWay: boolean;
   /** Cat track mode's Even slope check: one straight ramp (C# option CatTrackGradeConstant, saved). */
   evenSlope: boolean;
-  /** A new cat track gets snowmaking (on at start, kept for the session). */
+  /** A new cat track gets snowmaking (on at each load). */
   trackGuns: boolean;
   /** The trail tool snaps to lift stations and built trails (on at start, kept for the session). */
   snap: boolean;
+  /** Of `drawn` pending trails, how many get snow guns. */
+  gunTrails: number;
+  drawn: number;
+  /** Where the trails lie in one ski area with a pump house: its hectares with snow guns, the pending trails included. Else -1. */
+  gunsHa: number;
+  /** What the area's pumps feed at that air, and whether every pump house is off. */
+  feedHa: number;
+  feedC: number;
+  feedOff: boolean;
 }
 
 /** The player's current key for each of our actions ("Ctrl+Shift+T"; "" = unbound). Keys can be rebound, so the
@@ -2052,6 +2061,22 @@ export interface OperationsArea {
   guestLossPct: number;
   /** The open trails it comes from, the dearest first. */
   costing: readonly Entity[];
+  /** A pump house stands and open groomed trails have no snow guns: what guns on them cost (0 = paid before). Else -1. */
+  gunsCost: number;
+  /** The city has that money. */
+  canBuyGuns: boolean;
+  /** Those trails. */
+  gunless: readonly Entity[];
+  /** Trails without snow guns that the player has closed: not in the list or the price. */
+  gunlessClosed: number;
+  /** A trail of the area has snow guns (cat tracks do not count). */
+  gunsSome: boolean;
+  /** With an offer: hectares with snow guns after it (cat tracks count), and what the pumps feed at that air. */
+  gunsHa: number;
+  feedHa: number;
+  feedC: number;
+  /** With an offer: every pump house is switched off or without power. */
+  feedOff: boolean;
 }
 
 /** The grooming sheds and pump houses (C# OperationsRowRules.State). */
@@ -2380,6 +2405,7 @@ export const TRIGGER = {
   placeSign: "placeSign",  // arm the object tool with a sign kind ("" = stop)
   operationsUnits: "operationsUnits",  // buy or sell a groomer or a pump (building, buy)
   snowOrderMove: "snowOrderMove",  // move a trail in the snowmaking order (trail, up)
+  addAreaGuns: "addAreaGuns",  // snow guns on an area's open groomed trails without them (sign)
   operationsNoticeClose: "operationsNoticeClose",  // the notice of the free season, closed for good
 } as const;
 
@@ -2460,7 +2486,7 @@ export const FALLBACK = {
   joinRefused: { trail: NULL_ENTITY, partly: false, why: "", shortM: 0 } as JoinRefused,
   worldPick: { seq: 0, kind: 0, entity: NULL_ENTITY } as WorldPick,
   signTool: { active: "", kinds: [], costs: [] } as SignToolState,
-  drawRun: { active: false, bowl: false, groomed: true, guns: false, lights: false, park: false, parkPick: 0, signs: true, parkPicking: false, parkTrail: NULL_ENTITY, parkTrailName: "", pending: false, pendingBlock: "", catTrack: false, skiWay: false, evenSlope: false, trackGuns: true, snap: true } as DrawRun,
+  drawRun: { active: false, bowl: false, groomed: true, guns: false, lights: false, park: false, parkPick: 0, signs: true, parkPicking: false, parkTrail: NULL_ENTITY, parkTrailName: "", pending: false, pendingBlock: "", catTrack: false, skiWay: false, evenSlope: false, trackGuns: true, snap: true, gunTrails: 0, drawn: 0, gunsHa: -1, feedHa: 0, feedC: 0, feedOff: false } as DrawRun,
   keyHints: { trail: "", liftLine: "", build: "", glade: "", gladeDensity: "", gladeTarget: "", planner: "", slope: "" } as KeyHints,
   mergeCard: { shown: false, building: { index: 0, version: 0 }, name: "", area: "", tier: -1, allowedMask: 0, refusal: 0, state: 6, outcome: 0, charge: [], monthly: [], near: false, geometry: true, reachM: 0, affordMask: 0 } as MergeCardState,
   mergedLodges: EMPTY_MERGED,
@@ -2692,6 +2718,7 @@ export const hubTriggers = {
   operationsUnits: (building: Entity, buy: boolean): void => fire(TRIGGER.operationsUnits, wire(building), buy),
   /** Move a trail one place up (true) or down in its ski area's snowmaking order. */
   snowOrderMove: (trail: Entity, up: boolean): void => fire(TRIGGER.snowOrderMove, wire(trail), up),
+  addAreaGuns: (sign: Entity): void => fire(TRIGGER.addAreaGuns, wire(sign)),
   /** Close the free season's notice. The save keeps it closed. */
   operationsNoticeClose: (): void => fire(TRIGGER.operationsNoticeClose),
   /** Show (true) or hide (false) the conversion card. C# draws the map preview only while it shows. */

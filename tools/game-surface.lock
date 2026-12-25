@@ -252,6 +252,7 @@ type Game.Input.InputBarrier class 38458ffb06
 type Game.Input.InputConflictResolution class dc0f6de3c8
 type Game.Input.InputManager class 34241faca5
 type Game.Input.ProxyAction class 8dda5f1383
+type Game.Input.ProxyActionMap class 43c96dd6b7
 type Game.Input.ProxyBinding struct 5cbbd5f6f7 m_MapName:string m_ActionName:string m_Component:ActionComponent m_Name:string m_Device:InputManager.DeviceType m_Path:string m_Modifiers:ProxyModifier[] m_OriginalPath:string m_OriginalModifiers:ProxyModifier[] m_Source:CompositeInstance m_Alies:UIBaseInputAction m_HasConflictVersion:int m_HasConflicts:ConflictType m_ConflictVersion:int m_Conflicts:IList<ProxyBinding>
 type Game.Input.ProxyModifier struct 0268646996 m_Component:ActionComponent m_Name:string m_Path:string
 type Game.Input.UIBaseInputAction class e198818f3b
@@ -934,10 +935,12 @@ type Game.UI.InGame.EfficiencySection class cd6283df3b
 type Game.UI.InGame.ElectricityUIUtils class 3973e7560a
 type Game.UI.InGame.EmployeesSection class f7b973be3f
 type Game.UI.InGame.EmploymentData struct 4a5ac09c41 uneducated:int poorlyEducated:int educated:int wellEducated:int highlyEducated:int openPositions:int total:int
+type Game.UI.InGame.GamePanelUISystem class e228e32dc7
 type Game.UI.InGame.InfoviewsUISystem class 785e0a67fc
 type Game.UI.InGame.MilestoneUISystem class 72934ba305
 type Game.UI.InGame.Notification struct f3f32a6a38 entity:Entity target:Entity priority:IconPriority
 type Game.UI.InGame.NotificationsSection class 3074d5340c
+type Game.UI.InGame.PhotoModeUISystem class 737615497b
 type Game.UI.InGame.PoliciesUISystem class 91900a2fee
 type Game.UI.InGame.PrefabUISystem class a93c144ca8
 type Game.UI.InGame.RoadsInfoviewUISystem class 070563c361

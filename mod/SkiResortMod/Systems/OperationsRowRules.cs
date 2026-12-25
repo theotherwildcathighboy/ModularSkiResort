@@ -26,15 +26,23 @@ namespace SkiResortMod.Systems
             public EntityRef[] Order;     // the trails with snow guns in the player's order
             public int GuestLossPct;      // the guests missed grooming costs now, in percent (GroomDemandRules.LossPct); 0 = none
             public EntityRef[] Costing;   // the open trails it comes from, the dearest first
+            public int GunsCost;          // a pump house stands and open groomed trails have no snow guns: what guns on them cost; else -1
+            public bool CanBuyGuns;       // the city has that money
+            public EntityRef[] Gunless;   // those trails
+            public int GunlessClosed;     // trails without snow guns that the player has closed: not in the price
+            public bool GunsSome;         // a trail of the area has snow guns
+            public float GunsHa, FeedHa, FeedC;   // with an offer: the area with snow guns after it, what the pumps feed at that air
+            public bool FeedOff;          // with an offer: every pump house is off
 
             public bool SameAs(in Area o)
             {
                 if (!Sign.Equals(o.Sign) || Sheds != o.Sheds || ShedsOff != o.ShedsOff || Groomers != o.Groomers || PumpHouses != o.PumpHouses ||
                     PumpHousesOff != o.PumpHousesOff || Pumps != o.Pumps || GroomCanHa != o.GroomCanHa || GroomHa != o.GroomHa || Trails != o.Trails ||
                     Missed != o.Missed || PumpCanHa != o.PumpCanHa || PumpWantHa != o.PumpWantHa || PumpHa != o.PumpHa || PumpEachHa != o.PumpEachHa ||
-                    AirC != o.AirC || GuestLossPct != o.GuestLossPct)
+                    AirC != o.AirC || GuestLossPct != o.GuestLossPct || GunsCost != o.GunsCost || CanBuyGuns != o.CanBuyGuns ||
+                    GunlessClosed != o.GunlessClosed || GunsSome != o.GunsSome || GunsHa != o.GunsHa || FeedHa != o.FeedHa || FeedC != o.FeedC || FeedOff != o.FeedOff)
                     return false;
-                return Same(Order, o.Order) && Same(Costing, o.Costing);
+                return Same(Order, o.Order) && Same(Costing, o.Costing) && Same(Gunless, o.Gunless);
             }
 
             private static bool Same(EntityRef[] a, EntityRef[] b)
@@ -151,6 +159,27 @@ namespace SkiResortMod.Systems
                 foreach (EntityRef trail in a.Costing)
                     entity(writer, trail);
                 writer.ArrayEnd();
+                writer.PropertyName("gunsCost");
+                writer.Write(a.GunsCost);
+                writer.PropertyName("canBuyGuns");
+                writer.Write(a.CanBuyGuns);
+                writer.PropertyName("gunless");
+                writer.ArrayBegin(a.Gunless.Length);
+                foreach (EntityRef trail in a.Gunless)
+                    entity(writer, trail);
+                writer.ArrayEnd();
+                writer.PropertyName("gunlessClosed");
+                writer.Write(a.GunlessClosed);
+                writer.PropertyName("gunsSome");
+                writer.Write(a.GunsSome);
+                writer.PropertyName("gunsHa");
+                writer.Write(a.GunsHa);
+                writer.PropertyName("feedHa");
+                writer.Write(a.FeedHa);
+                writer.PropertyName("feedC");
+                writer.Write(a.FeedC);
+                writer.PropertyName("feedOff");
+                writer.Write(a.FeedOff);
                 writer.TypeEnd();
             }
             writer.ArrayEnd();

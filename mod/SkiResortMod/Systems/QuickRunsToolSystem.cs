@@ -112,6 +112,7 @@ namespace SkiResortMod.Systems
         private int m_Frame;
         private ToolPhase m_Phase;
         private JobHandle m_Deps;
+        private bool m_SnowmakingPicked;   // the player set the Snowmaking chip; lives for the load, as the knobs
         private readonly GradeEdit m_Edit = new GradeEdit();   // the region's corners (the cat track tool's point editor)
         private bool m_RegionClosed;   // the first corner was clicked again or a scan started: clicks past the region add nothing
         internal bool RegionClosed => m_RegionClosed && m_Edit.Count >= 3;
@@ -200,6 +201,8 @@ namespace SkiResortMod.Systems
             applyMode = ApplyMode.None;
             ResetAll(null);
             string kept = RestoreKeptRegion();
+            World.GetExistingSystemManaged<SkiOperationsSystem>()?.RereadUnits();   // a pump house may be new while the game is paused
+            DefaultSnowmaking();
             Mod.Log.Info($"QuickRuns [tool]: running — knobs {KnobsText(m_Knobs)}{kept}");
         }
 
@@ -593,6 +596,7 @@ namespace SkiResortMod.Systems
             m_TreeBatchFresh = false;
             m_StatusKey = null;
             UpdateReadout();
+            DefaultSnowmaking();
             Say($"QuickRuns [region]: {what}; {ReadoutText()}");
             if (rescan)
             {
@@ -697,6 +701,7 @@ namespace SkiResortMod.Systems
                 case "density":
                     return SetKnobs(m_Knobs.Density = QuickRunsRules.ClampDensity(value), "density");
                 case "kind":
+                    m_SnowmakingPicked |= (AutoKinds)value == AutoKinds.Snowmaking;
                     m_Knobs.Kinds = QuickRunsRules.ToggleKind(m_Knobs.Kinds, (AutoKinds)value);
                     return SetKnobs(m_Knobs.Kinds, "kinds");
                 case "pod":
@@ -753,6 +758,28 @@ namespace SkiResortMod.Systems
             return name;
         }
 
+        /// <summary>The Snowmaking chip as long as the player has not set it: on when the region's ski area has a pump house, as in the trail tool
+        /// (TrailStrokeToolSystem.Guns.cs). Without a corner the area is the one the hub shows.</summary>
+        private void DefaultSnowmaking()
+        {
+            Entity area = Entity.Null;
+            if (m_Edit.Count > 0)
+            {
+                float2 lo = m_Edit.Points[0], hi = lo;
+                for (int i = 1; i < m_Edit.Count; i++)
+                {
+                    lo = math.min(lo, m_Edit.Points[i]);
+                    hi = math.max(hi, m_Edit.Points[i]);
+                }
+                if (m_Ownership.TryNearestGateEntity((lo + hi) * 0.5f, out Entity gate, out float _))
+                    area = gate;
+            }
+            else
+                area = World.GetExistingSystemManaged<SkiResortHubUISystem>()?.ShownSign ?? Entity.Null;
+            bool house = World.GetExistingSystemManaged<SkiOperationsSystem>()?.HasPumpHouse(area) ?? false;
+            m_Knobs.Kinds = QuickRunsRules.DefaultSnowmaking(m_Knobs.Kinds, m_SnowmakingPicked, house);
+        }
+
         private static string KnobsText(AutoPlanKnobs k) => $"density {k.Density}, kinds {k.Kinds} (mix, lifts, way home, shuffle: not used by runs-first)";
 
         private static string NoticeKey(string name) => QuickRunsRules.TipPrefix + name;
@@ -786,6 +813,7 @@ namespace SkiResortMod.Systems
                     // The knobs and the tree settings live for the load (a reopened tool keeps them)
                     m_Shuffle = 0;
                     m_Knobs = AutoPlanKnobs.Default(0);
+                    m_SnowmakingPicked = false;
                     m_TreeLevel = SkiGladeCompose.DefaultLevel;
                     m_TreeGroup = GroupConifer;
                     m_SpeciesPick = -1;

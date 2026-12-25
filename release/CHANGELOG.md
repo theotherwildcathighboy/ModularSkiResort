@@ -49,6 +49,10 @@ Notes...
 - The groomers stand at the shed by day, drive to the trails after dark and come back. They go around park features, signs, trees and buildings.
 - While you place or select one of the two buildings, colors on the trails show which trails it covers.
 - The hub lists the trails with snow guns in the order they get snow. You can change that order.
+- New trails get snow guns automatically once their ski area has a pump house. The trail fee includes them, and the Snowmaking check turns them off.
+- In the Resort Planner, "Snowmaking near the base" starts checked when the ski area has a pump house.
+- When a pump house stands and open groomed trails have no snow guns, the Buildings view has a button that adds them. It shows the price, and a second click confirms.
+- Before you pay for snow guns, the tooltip shows the area they cover and the area that your pumps feed.
 - Trails are groomed once a night, after they close.
 - Guests notice missed grooming. A trail that is never groomed draws 25 % fewer guests, and one that is groomed in part lies in between. The hub shows how many guests this costs and on which trails. Natural trails do not count.
 
@@ -158,7 +162,7 @@ Notes...
 - The snow report shows how hard it snows right now.
 - At large text sizes, texts in the hub no longer overlap, and the snow report shows all its rows.
 - The Today page keeps the same rows all day. Until now, lessons and lunches appeared only after the first one.
-- When snowmaking is off on every trail, the pump house and the snow note say so.
+- When snowmaking is off on every trail, the snow note says so.
 - A closed lift now says why in the Lifts view, and when it opens after avalanche control. "Capacity, running lifts" no longer counts lifts that are closed for the night.
 - After closing time, the Trails view and the plan of the trail map now show every trail as closed.
 - After sunset, the Trails tile no longer counts trails without lights as open.
@@ -202,6 +206,7 @@ Notes...
 - Night skiing at one ski area no longer keeps the snow groomers of the others at the shed.
 - Ski areas without a name of their own keep their number when you place another Welcome Sign.
 - The hub now also switches to the ski area of a lodge, ski school, patrol building or bus depot you place, as it does for trails and lift stations.
+- In photo mode, a click on a skier or a trail no longer selects anything. Until now it could close photo mode or open the hub.
 - Several texts in the mod's options were wrong or hard to understand. They are corrected and shorter.
 
 ## 1.1.3 (PDX version 10, 2026-12-22)

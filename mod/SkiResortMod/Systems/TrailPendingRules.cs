@@ -222,9 +222,10 @@ namespace SkiResortMod.Systems
             => Blocker(pieces, kind, flags, money, roads, null, priced, out fee);
 
         /// <summary>As above, and "REFUSE_LAND" for a piece outside the city (<paramref name="land"/> null: the city owns every tile).
-        /// <paramref name="known"/>: the caller's cache of that verdict, null = asked again.</summary>
+        /// <paramref name="known"/>: the caller's cache of that verdict, null = asked again. <paramref name="flagsOf"/>: the flags of each piece,
+        /// null = <paramref name="flags"/> for all.</summary>
         public static string Blocker(IReadOnlyList<TrailShape> pieces, byte kind, int flags, long money, IReadOnlyList<float2[]> roads,
-                                     CityLand land, Func<int, TrailShape> priced, out int fee, LandVerdicts known = null)
+                                     CityLand land, Func<int, TrailShape> priced, out int fee, LandVerdicts known = null, Func<int, int> flagsOf = null)
         {
             fee = 0;
             if (pieces == null || pieces.Count == 0)
@@ -235,7 +236,7 @@ namespace SkiResortMod.Systems
                 string refusal = TrailRules.Refusal(pieces[i], roads) ?? (known != null ? known.Of(land, pieces, i) : CityLand.Refusal(land, pieces[i]));
                 if (refusal != null)
                     return refusal;
-                int f = TrailRules.Fee(kind, flags, TrailRules.AreaM2(priced?.Invoke(i) ?? pieces[i]));
+                int f = TrailRules.Fee(kind, flagsOf?.Invoke(i) ?? flags, TrailRules.AreaM2(priced?.Invoke(i) ?? pieces[i]));
                 if (f < 0)
                     return "REFUSE_SHAPE";
                 sum += f;

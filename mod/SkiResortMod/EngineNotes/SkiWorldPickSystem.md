@@ -32,6 +32,10 @@ cursor. Vanilla selection always wins. Pure rules: `WorldPickRules.cs` (tests/Li
   SkiMergeOverlaySystem idiom). No gamepad pick.
 - Gate: the default tool is active, and `ToolRaycastSystem.raycastFlags` has no DebugDisable or UIDisable (the default tool's own gate,
   :903). UIDisable mirrors `InputManager.controlOverWorld` (ToolRaycastSystem.cs:105-112). Game mode only.
+- Photo mode: the game closes its "Tool" action map there (PhotoModeUISystem.cs:115, :158) and behind every blocking panel
+  (GamePanelUISystem.cs:93). Its own tool gets no click then. We read the mouse directly, so `ToolInputOpen` asks for that map on a press.
+- Without that check a click on a skier closes photo mode: GamePanelUISystem closes its panel on any selection (NeedsClear).
+- FreeCameraDisable (photo mode with the interface hidden, PhotoModeUISystem.cs:171, :192) counts as "not over the world" too.
 - The ray: `ToolRaycastSystem.CalculateRaycastLine` (the tool raycast's own line), tan(fov / 2) as RaycastSystem.PerformRaycast.
 - Terrain: a march in steps of 0.4 x the height over the terrain (2-64 m), 16 bisections, at most 2048 steps.
 - A 63 degree ridge is not tunneled (WP-6). The terrain hit + 1.5 m limits the cim pick (never a cim behind a hill).
@@ -58,6 +62,13 @@ cursor. Vanilla selection always wins. Pure rules: `WorldPickRules.cs` (tests/Li
   shown area's trail under the cursor becomes `SetWorldHover`.
 - `HoveredRun` gives it to the piste map after a hub row hover. The piste map draws it twice as wide (its own hover emphasis).
 - It is tested again only when the camera ray or the catalog revision moved.
+
+## After the click
+
+- The selection is the creature. `SelectedInfoUISystem.FilterSelection` shows its citizen, resident or tourist alike.
+- The rider keeps the same creature on the slope, in line, on the lift and at a lodge. The panel and the follow camera stay.
+- When the creature is removed (at home, or out of the city), `Game.Tools.SelectedUpdateSystem` selects its citizen.
+- PostTool runs in a paused game too. The pose is the one of the last drawn frame.
 
 ## Cost and logs
 

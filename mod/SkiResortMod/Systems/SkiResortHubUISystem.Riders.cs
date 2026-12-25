@@ -2,8 +2,8 @@
 // custody (SkiRiderSystem, L1). The Lifts view shows, for the picked lift: Close lift (a check box), the riders on its chairs and in its
 // line, the skiers on a run after it (on ski carriers, visible), the skiers on the way (hidden), and up to LiftRiderRules.ListMax rider names. A name click selects that
 // citizen (vanilla SetSelection: the game's own citizen panel opens). The block's "Follow a skier" button selects a random rider of that lift
-// and starts the vanilla follow camera (SelectedInfoUISystem.Focus, the panel's own follow button: ActionsSection.cs:312-314, 1.7.0f1). A world click on
-// a rider is not offered: keeping 500 riders in the moving search tree costs 1.4 ms per tick (SPIKE-RESULTS Problem 4).
+// and starts the vanilla follow camera (SelectedInfoUISystem.Focus, the panel's own follow button: ActionsSection.cs:312-314, 1.7.0f1). A click on
+// a rider in the world is SkiWorldPickSystem.
 // Binding `liftRiders` (bindings.ts LiftRidersState): ready, sign, lifts [{entity, chair, line, held, way, skiing, wait, closed,
 // service, shared, topEnd}] for the shown area's lifts with a base station (one entry per base station), open, riders [{entity, name, state}] of the open lift, more. Panel binding, no Demand (it reads the
 // stats rows the Lifts view's lifts$ already demands). Snapshot every LiftRiderRules.RefreshFrames frames while observed, and at once after

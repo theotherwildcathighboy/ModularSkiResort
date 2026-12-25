@@ -34,9 +34,10 @@ namespace SkiResortMod.Systems
 
         /// <summary>A click picks only with the default tool in game mode, a fresh press of the left button and the cursor over the
         /// world (not over the hub or any panel: InputManager.controlOverWorld, the default tool's own UIDisable rule,
-        /// ToolRaycastSystem.cs:105-112).</summary>
-        public static bool ClickQualifies(bool gameMode, bool defaultToolActive, bool pressedThisFrame, bool overWorld) =>
-            gameMode && defaultToolActive && pressedThisFrame && overWorld;
+        /// ToolRaycastSystem.cs:105-112). toolInputOpen: the game lets its own tools read the mouse (not in photo mode, not behind a panel
+        /// that covers the city).</summary>
+        public static bool ClickQualifies(bool gameMode, bool defaultToolActive, bool pressedThisFrame, bool overWorld, bool toolInputOpen) =>
+            gameMode && defaultToolActive && pressedThisFrame && overWorld && toolInputOpen;
 
         /// <summary>The world hover outline of a trail: only while the hub is open with its piste map drawn (the outline is the piste
         /// map's own hover emphasis), the default tool active and the cursor over the world.</summary>
