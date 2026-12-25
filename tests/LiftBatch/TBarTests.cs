@@ -752,6 +752,18 @@ namespace LiftBatch
             // a level hilltop behind a steep slope: the pad fills its rounded edge, and the rope still clears it
             (TBarRefusal crest, float _) = Of((s, r) => Even(s, length, 0.40f, 0f), false, out LiftTowerPlan _, out Hill _);
             Check(crest == TBarRefusal.None, "TB-28", $"a level hilltop behind 40 %: {crest}");
+            // the hill gets flatter where the pad starts: the ramp lies on the steep part, so that part sets the fill
+            foreach ((float below, float on) in new[] { (0.30f, 0.15f), (0.36f, 0.10f), (0.40f, 0.05f) })
+            {
+                const float edge = length - 12f;
+                Hill raw = (s, r) => 100f + below * math.min(s, edge) + on * math.max(0f, s - edge);
+                (TBarRefusal got, float plane) = Of(raw, false, out LiftTowerPlan plan, out Hill cut);
+                string line = $"{below * 100f:F0} % below the pad, {on * 100f:F0} % on it";
+                float want = math.min(14f * on, (TBarRules.FillRampGrade - below) * 8f), over = plane - raw(edge, 0f), ramp = (cut(edge, 0f) - cut(edge - 8f, 0f)) / 8f;
+                Check(math.abs(over - want) < 0.01f, "TB-28", $"{line}: the station stands {F(over)} m over the start of its pad, expected {F(want)}");
+                Check(ramp <= TBarRules.FillRampGrade + 1e-3f, "TB-28", $"{line}: the ramp climbs {F(ramp)}");
+                Check(got == TBarRefusal.None, "TB-28", $"{line}: {got}, {plan.Verdict}, towers {Towers(plan)}");
+            }
             // the station that is queued stands at the same height as the open line end
             float slope = 0.18f;
             StationAlign.QueueStation q = StationAlign.PlaceStation(StationAlign.QueueHeightRule, top, new float3(0f, 0f, 300f), quaternion.identity, p => 100f + slope * p.z);

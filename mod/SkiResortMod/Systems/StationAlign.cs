@@ -444,8 +444,9 @@ namespace SkiResortMod.Systems
         {
             const int steps = 7;
             float lo = float.PositiveInfinity, hi = float.NegativeInfinity;
-            float low = groundAt(station.PadBackLocalZ, 0f), next = groundAt(station.PadBackLocalZ + TBarRules.PadApronM, 0f);
-            float climb = SkiMath.IsFinite(low) && SkiMath.IsFinite(next) ? math.max(0f, (next - low) / TBarRules.PadApronM) : 0f;
+            // the ramp lies outside the pad, on the line side. Unknown ground there: no fill.
+            float edge = groundAt(station.PadBackLocalZ, 0f), foot = groundAt(station.PadBackLocalZ - TBarRules.PadApronM, 0f);
+            float climb = SkiMath.IsFinite(edge) && SkiMath.IsFinite(foot) ? math.max(0f, (edge - foot) / TBarRules.PadApronM) : TBarRules.FillRampGrade;
             for (int i = 0; i <= steps; i++)
                 for (int side = -1; side <= 1; side++)
                 {
@@ -459,7 +460,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>How far a level station stands over the lowest ground of its pad, m: half cut and half fill on gentle ground. The ramp up
-        /// the filled edge is PadApronM long and starts on ground that climbs by <paramref name="climb"/>. It is not steeper than
+        /// the filled edge is PadApronM long and lies on ground that climbs by <paramref name="climb"/>. It is not steeper than
         /// FillRampGrade, so a steeper hill gets less fill.</summary>
         internal static float FillM(float riseM, float climb) =>
             math.clamp((TBarRules.FillRampGrade - climb) * TBarRules.PadApronM, 0f, 0.5f * math.max(0f, riseM));
