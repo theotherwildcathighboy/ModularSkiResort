@@ -70,6 +70,12 @@ rebuild with two bowls, because `DeepestPoint` tested 1152 samples against every
 A rebuild reads the rows (entity, name, band, center, outline), samples the terrain once per label, and rebuilds a label's text mesh only
 when its (clean text, band) changed. The fade is vertex alpha. The system rewrites it for every label only when the quantized step moves.
 
+The slope and the height under a name (`LabelLie`) stay in `RunLabelGround` until the next rebuild. One read takes 39 terrain heights.
+The answers are kept per text size, 16 sizes per doubling, and mixed between two sizes. So a zoom shows no jump. ResortBatch LG-1 to LG-3 compare
+this with a read in every frame. On rough ground the height differs by less than 0.2 % of the text's length, and the tilt by less than 0.1 degree.
+The game has no signal for a changed height. So one name per frame, in turn, reads its ground again, and every name while the terrain tool is active.
+A name with no direction faces the camera. It reads its ground in each frame in which the camera turns.
+
 ## Phase and cost
 
 Phase: Rendering, but NOT anchored to `OverlayRenderSystem` (nothing is written to its buffers: this is `Graphics.DrawMesh`).

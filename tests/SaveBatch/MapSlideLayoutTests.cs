@@ -14,7 +14,7 @@ namespace SaveBatch
     {
         public static void Run(Func<bool, string, string, bool> check)
         {
-            int at = Array.FindIndex(SaveLayouts.All, r => r.TypeName == "SkiMapSlide"), after = Array.FindIndex(SaveLayouts.All, r => r.TypeName == "SkiNoticesClosed");
+            int at = Array.FindIndex(SaveLayouts.All, r => r.TypeName == "SkiMapSlide"), after = Array.FindIndex(SaveLayouts.All, r => r.TypeName == "SkiSnowOrder");
             if (!check(at > after, "SL-MS1", "SkiMapSlide is missing from SaveLayouts.All or out of order"))
                 return;
             SaveLayouts.Layout row = SaveLayouts.All[at];

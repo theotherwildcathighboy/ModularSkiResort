@@ -15,7 +15,7 @@ namespace SaveBatch
         public static void Run(Func<bool, string, string, bool> check)
         {
             int at = Array.FindIndex(SaveLayouts.All, r => r.TypeName == "SkiSeasonMonth");
-            if (!check(at > Array.FindIndex(SaveLayouts.All, r => r.TypeName == "SkiSeasonDates"), "SL-SM1", "SkiSeasonMonth is missing from SaveLayouts.All or out of order"))
+            if (!check(at > Array.FindIndex(SaveLayouts.All, r => r.TypeName == "SkiMapSlide"), "SL-SM1", "SkiSeasonMonth is missing from SaveLayouts.All or out of order"))
                 return;
             SaveLayouts.Layout row = SaveLayouts.All[at];
             check(row.Short == "SeasonMonth" && row.Kind == SaveLayouts.KindBuffer && row.Versions.Length == 1 && row.Current.Bytes == 49, "SL-SM1", "SkiSeasonMonth is not one buffer layout of 49 bytes");

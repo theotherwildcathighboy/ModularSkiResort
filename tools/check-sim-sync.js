@@ -16,7 +16,7 @@ const modDir = path.join(repo, 'mod', 'SkiResortMod');
 
 const EM_CALLS = 'GetComponentData|GetComponentDataRW|GetBuffer|TryGetComponent|TryGetBuffer|SetComponentData|SetBuffer|AddComponent\\w*|AddBuffer|' +
     'RemoveComponent|DestroyEntity|CreateEntity|Instantiate|GetSharedComponent\\w*|SetSharedComponent\\w*|GetComponentObject|SetComponentEnabled|' +
-    'SetEnabled|GetAllEntities|IsComponentEnabled';   // IsComponentEnabled: taken as a wait for the type's writers (unverified)
+    'SetEnabled|GetAllEntities|IsComponentEnabled|SetSetting';   // IsComponentEnabled: taken as a wait for the type's writers (unverified)
 const EM_NAMES = ['EntityManager', 'em', 'entityManager', 'm_EntityManager'];
 // SystemAPI in a SystemBase: the source generator completes the dependency of T before the read or write. GetComponentLookup,
 // GetBufferLookup, *TypeHandle and Has* / IsComponentEnabled / Exists are not listed (no wait, like Has* on the EntityManager).
@@ -39,7 +39,7 @@ const RE_TYPE_HEAD = new RegExp('^\\s*(?:\\[[^\\]]*\\]\\s*)*(?:(?:public|private
 const RE_COMPLETE = /\.\s*Complete\s*\(\s*\)/;
 // An EntityManager structural change: EntityDataAccess.BeforeStructuralChange -> CompleteAllJobsAndInvalidateArrays (the game's
 // Unity.Entities.dll, 1.7.0f1). It waits for every job of the city, so our own types and prefab *Data types are no exception.
-const STRUCT_CALLS = 'AddComponent\\w*|AddBuffer|RemoveComponent|DestroyEntity|CreateEntity|Instantiate|SetSharedComponent\\w*|AddSharedComponent\\w*|SetArchetype';
+const STRUCT_CALLS = 'AddComponent\\w*|AddBuffer|RemoveComponent|DestroyEntity|CreateEntity|Instantiate|SetSharedComponent\\w*|AddSharedComponent\\w*|SetArchetype|SetSetting';   // SetSetting: SkiEntityExtensions, the first one adds a buffer
 const structRegex = (names) => new RegExp(`\\b(?:${names.join('|')})\\s*\\.\\s*(?:${STRUCT_CALLS})\\s*[<(]`);
 // CompleteDependency*, EntityManager.CompleteAllTrackedJobs, JobHandle.CompleteAll and an EntityCommandBuffer played back on the main
 // thread (Playback(EntityManager): structural, it completes every job) wait whatever the type

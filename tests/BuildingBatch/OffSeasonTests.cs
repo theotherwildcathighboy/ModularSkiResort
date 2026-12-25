@@ -159,6 +159,36 @@ namespace BuildingBatch
             string staffSrc = System.IO.File.ReadAllText(System.IO.Path.Combine("mod", "SkiResortMod", "Systems", "OffSeasonStaffSystem.cs"));
             check(staffSrc.Contains("OffSeasonRules.SameActionNow(action,") && staffSrc.Contains("InactiveNow(b), oursNow = ClosedByResortNow(b)"),
                   "OS9k", "SyncClosing re-reads the flags right before a close or an open");
+            // OS9p: the job's bits give the same answer as reading the state again and asking the rule, for every case
+            bool B(int bits, int i) => (bits >> i & 1) != 0;
+            int differs = 0, sent = 0;
+            for (int c = 0; c < 1 << 9; c++)
+            {
+                OffSeasonRules.CloseAction Lodge(bool inactive, bool ours) => OffSeasonRules.CloseActionOf(B(c, 0), B(c, 1), B(c, 2), B(c, 3), B(c, 4), inactive, ours, B(c, 5));
+                OffSeasonRules.CloseAction Service(bool inactive, bool ours) =>
+                    OffSeasonRules.ServiceActionOf(B(c, 0), B(c, 1), B(c, 2), B(c, 3), B(c, 6), B(c, 7), B(c, 4), inactive, ours, B(c, 5));
+                Func<bool, bool, OffSeasonRules.CloseAction> actionOf = B(c, 8) ? Lodge : (Func<bool, bool, OffSeasonRules.CloseAction>)Service;
+                for (int row = 0; row < 4; row++)
+                {
+                    OffSeasonRules.CloseAction action = actionOf(B(row, 0), B(row, 1));
+                    byte states = OffSeasonRules.StatesFor(action, actionOf);
+                    for (int now = 0; now < 4; now++)
+                    {
+                        bool want = OffSeasonRules.SameActionNow(action, actionOf(B(now, 0), B(now, 1)));
+                        bool got = (states & OffSeasonRules.StateBit(B(now, 0), B(now, 1))) != 0;
+                        differs += got == want ? 0 : 1;
+                        sent += got ? 1 : 0;
+                    }
+                }
+            }
+            check(differs == 0 && sent > 0, "OS9p", $"the job's answer differs from the rule in {differs} cases ({sent} sent)");
+            string jobSrc = System.IO.File.ReadAllText(System.IO.Path.Combine("mod", "SkiResortMod", "Systems", "StaffBurst.cs"));
+            check(staffSrc.Contains("Allowed = OffSeasonRules.StatesFor(action, ActionOf)") && jobSrc.Contains("(ask.Allowed & OffSeasonRules.StateBit(inactive, ours != 0)) != 0"),
+                  "OS9q", "the close job does not test the building's own state");
+            // OS9r: the areas step on the poll's rows, before the closes that they make due
+            int apply = staffSrc.IndexOf("private void Apply()", StringComparison.Ordinal), steps = staffSrc.IndexOf("StepAreas(m_Simulation.frameIndex, enabled);", StringComparison.Ordinal),
+                closes = staffSrc.IndexOf("SyncClosing(m_PollCloseEnabled);", StringComparison.Ordinal);
+            check(apply > 0 && steps > apply && closes > steps, "OS9r", "the areas do not step between the rows and the closes");
             // OS9m: a lodge's close waits for the tram lodges; the school's does not, and an open never waits
             check(OffSeasonRules.HoldsCloseForTram(Close, true, false, 0) && !OffSeasonRules.HoldsCloseForTram(Close, true, true, 0) &&
                   !OffSeasonRules.HoldsCloseForTram(Close, false, false, 0) && !OffSeasonRules.HoldsCloseForTram(Open, true, false, 0) &&

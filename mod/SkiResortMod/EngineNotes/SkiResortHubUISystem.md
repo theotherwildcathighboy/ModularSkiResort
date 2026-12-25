@@ -619,7 +619,7 @@ Appended fields and bindings by contract:
   how many households hold one of its passes this season, -1 before the first sale run. `passLimitBy` says what sets the limit
   (`SkiDayLimit`: 1 trails, 2 lodges, 4 lifts, 0 unknown). `passTicket` is `AreaPrice.PassTicket`, -1 unknown. Every path writes all five.
 - 125 (art style of the trail map): `TrailMapState` has `panoStyle` after `panoEdited` (`PanoramaStyle`: 0 Classic, 1 Alpine, 2
-  Watercolor), new trigger `trailMapStyle(int)`. The number is saved per ski area (`SkiMapStyle` on the Welcome Sign). The map's pen now also
+  Watercolor), new trigger `trailMapStyle(int)`. The number is saved per ski area (`SkiSetting.MapStyle` on the Welcome Sign). The map's pen now also
   shows for a ski area painted as one mountain, because the style row is there.
 - 124 (lesson demand): `ResortLive` has `lessonDefault` after `areaLesson`: the lesson price without an own one, and demand is judged
   against it. 0 = no lessons, -1 unknown. Every path writes it.

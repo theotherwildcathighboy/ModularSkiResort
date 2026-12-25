@@ -784,6 +784,88 @@ namespace ResortBatch
             Check(!HazardRules.DeferForTree(false, HazardRules.TreeDeferCap) && !HazardRules.DeferForTree(true, 0), "HZ-GATE",
                   "the tree skip is unbounded, or a ready tree skips");
             Check(HazardRules.TreeDeferCap >= 1 && HazardRules.TreeDeferCap <= 4, "HZ-GATE", "the tree skip cap is outside 1..4 updates of 256 frames");
+            Slices();
+        }
+
+        // ------------------------------------------------------------------------------------------------------------------------ HZ-SLICE
+
+        /// <summary>The first pass of a load in slices, with the update of SkiHazardSystem as a model: whatever each step costs and whenever a trail is
+        /// edited in between, the pass runs once, after the same steps in the same order as in one update.</summary>
+        private static void Slices()
+        {
+            var random = new System.Random(9);
+            int mostUpdates = 0;
+            for (int run = 0; run < 4000; run++)
+            {
+                bool slow = run % 4 != 0;
+                int edit = run % 3 == 0 ? random.Next(1, 8) : -1;   // the update before which a trail is edited
+                var log = new List<string>();
+                int factsAt = 0, seenFacts = -1, slices = 0, updates = 0;
+                bool forest = false, scales = false, replay = false, coverage = false, passed = false;
+                var owed = HazardRules.Owed.None;
+                while (!passed && updates < 20)
+                {
+                    updates++;
+                    if (updates == edit)
+                        factsAt++;
+                    double spent = slow ? 5.0 * random.NextDouble() : 0.0;
+                    bool Stop(bool on = true)
+                    {
+                        if (!HazardRules.SliceFirstPass(on, spent, slices))
+                            return false;
+                        slices++;
+                        return true;
+                    }
+                    bool Step(string name)
+                    {
+                        log.Add(name);
+                        spent += slow ? 6.0 * random.NextDouble() : 0.0;
+                        return Stop();
+                    }
+                    if (Stop(slices == 0))
+                        continue;
+                    if (factsAt != seenFacts)
+                    {
+                        seenFacts = factsAt;
+                        log.Clear();   // the steps before new facts count for nothing
+                        owed = HazardRules.Owed.All;
+                        if (Step("facts"))
+                            continue;
+                    }
+                    if (HazardRules.Take(ref owed, HazardRules.Owed.Forest) || !forest)
+                    {
+                        forest = true;
+                        if (Step("forest"))
+                            continue;
+                    }
+                    if (HazardRules.Take(ref owed, HazardRules.Owed.Scales) || !scales)
+                    {
+                        scales = true;
+                        if (Step("scales"))
+                            continue;
+                    }
+                    if (HazardRules.Take(ref owed, HazardRules.Owed.Replay) || !replay)
+                    {
+                        replay = true;
+                        if (Step("replay"))
+                            continue;
+                    }
+                    if (HazardRules.Take(ref owed, HazardRules.Owed.Coverage) || !coverage)
+                    {
+                        coverage = true;
+                        if (Step("coverage"))
+                            continue;
+                    }
+                    passed = true;
+                }
+                mostUpdates = Math.Max(mostUpdates, updates);
+                Check(passed && string.Join(" ", log) == "facts forest scales replay coverage", "HZ-SLICE", $"run {run}: the pass came after \"{string.Join(" ", log)}\" in {updates} update(s)");
+                Check(slow || updates == 1, "HZ-SLICE", $"run {run}: a fast first pass took {updates} updates");
+            }
+            Check(mostUpdates > 1 && mostUpdates <= HazardRules.SliceCap + 1, "HZ-SLICE", $"the first pass took up to {mostUpdates} updates");
+            Check(!HazardRules.SliceFirstPass(false, 1000.0, 0), "HZ-SLICE", "a later pass stops halfway");
+            string src = File.ReadAllText(Path.Combine(SystemsDir, "SkiHazardSystem.cs"));
+            Check(Count(src, "if (StopsHere(firstPass, tStart, now))") == 6 && Count(src, "m_Owed = HazardRules.Owed.All;") == 1, "HZ-SLICE", "a step of the first pass has no stop after it");
         }
 
         // ------------------------------------------------------------------------------------------------------------------------ HZ-SEASON

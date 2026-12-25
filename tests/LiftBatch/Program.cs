@@ -46,6 +46,15 @@ namespace LiftBatch
                 return s_Failures;
             }
 
+            if (Environment.GetEnvironmentVariable("LIFTBATCH_ONLY") == "jointable")
+            {
+                StationJoinTable.Run(Check);
+                foreach (string line in StationJoinTable.Rows)
+                    Console.WriteLine(line);
+                Console.WriteLine("SUMMARY  LiftBatch (JT only) checks=" + s_Checks + " failures=" + s_Failures);
+                return s_Failures;
+            }
+
             if (Environment.GetEnvironmentVariable("LIFTBATCH_ONLY") == "numbers")
             {
                 TowerNumberTests.Run(Check);
@@ -377,6 +386,7 @@ namespace LiftBatch
             StationJoinTests.Run(Check);
             foreach (string line in StationJoinTests.Report)
                 Console.WriteLine("JOIN  " + line);
+            StationJoinTable.Run(Check);
             DirectionTests.Run(Check);
             foreach (string line in DirectionTests.Report)
                 Console.WriteLine("DIR   " + line);

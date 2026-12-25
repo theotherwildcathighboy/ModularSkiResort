@@ -33,6 +33,7 @@ using Game.Simulation;
 using Game.Tools;
 using Unity.Collections;
 using Unity.Entities;
+using Unity.Jobs;
 
 namespace SkiResortMod.Systems
 {
@@ -100,11 +101,23 @@ namespace SkiResortMod.Systems
         private BufferLookup<Employee> m_EmployeeRO;
         private ComponentLookup<Building> m_BuildingRO;
         private BufferLookup<Policy> m_PolicyRO;
+        private BufferLookup<Efficiency> m_FactorsRW;    // DropProvider
         private ComponentLookup<PrefabRef> m_PrefabRO;   // our own lodges and the school: no job changes their prefab
         private EndFrameBarrier m_EndFrameBarrier;
         private bool m_ApplyDue, m_PollEnabled, m_PollCloseEnabled;
         private int m_Tick;
         private readonly List<StaffBurst.Write> m_StaffWrites = new List<StaffBurst.Write>(8);
+        // The closes and opens of the last apply (StaffBurst.CloseJob): what was asked, and what to note when the event was sent.
+        private struct AskedClose
+        {
+            public Entity Building;
+            public bool Close, HoldDanger;
+            public string Line;
+        }
+        private StaffCloses m_ClosesInFlight;
+        private readonly List<StaffBurst.CloseAsk> m_CloseAsks = new List<StaffBurst.CloseAsk>(8);
+        private readonly List<StaffBurst.CloseAnswer> m_CloseAnswers = new List<StaffBurst.CloseAnswer>(8);
+        private readonly List<AskedClose> m_AskedCloses = new List<AskedClose>(8);
         // IsClosedByResort: the buildings whose Inactive entry carries the mod's marker, as of the last rows plus our own close / open since.
         // Until the first rows of a load land, IsClosedByResort reads the Policy buffer itself.
         private readonly HashSet<Entity> m_ResortClosed = new HashSet<Entity>();
@@ -181,11 +194,13 @@ namespace SkiResortMod.Systems
             m_BuildingConfigQuery = GetEntityQuery(ComponentType.ReadOnly<BuildingConfigurationData>());
             m_PolicyEventArchetype = EntityManager.CreateArchetype(ComponentType.ReadWrite<Game.Common.Event>(), ComponentType.ReadWrite<Modify>());
             m_Rows = new StaffRows();
+            m_ClosesInFlight = new StaffCloses();
             m_ProviderRO = GetComponentLookup<WorkProvider>(isReadOnly: true);
             m_ProviderRW = GetComponentLookup<WorkProvider>(isReadOnly: false);
             m_EmployeeRO = GetBufferLookup<Employee>(isReadOnly: true);
             m_BuildingRO = GetComponentLookup<Building>(isReadOnly: true);
             m_PolicyRO = GetBufferLookup<Policy>(isReadOnly: true);
+            m_FactorsRW = GetBufferLookup<Efficiency>(isReadOnly: false);
             m_PrefabRO = GetComponentLookup<PrefabRef>(isReadOnly: true);
             m_EndFrameBarrier = World.GetOrCreateSystemManaged<EndFrameBarrier>();
             Mod.Log.Info($"{nameof(OffSeasonStaffSystem)} created (lodges and the ski school at half staff off-season, closed off-season)");
@@ -198,6 +213,8 @@ namespace SkiResortMod.Systems
             m_Disabled = false;
             m_Frame = m_Writes = m_Polls = m_Closes = m_Opens = 0;
             m_Rows.Drop();
+            m_ClosesInFlight.Drop();
+            m_AskedCloses.Clear();
             m_ApplyDue = false;
             m_Tick = 0;
             m_ResortClosed.Clear();
@@ -242,6 +259,7 @@ namespace SkiResortMod.Systems
         protected override void OnDestroy()
         {
             m_Rows?.Dispose();
+            m_ClosesInFlight?.Dispose();
             base.OnDestroy();
         }
 
@@ -264,6 +282,8 @@ namespace SkiResortMod.Systems
                 return;
             try
             {
+                if (m_ClosesInFlight.Count > 0)
+                    TakeCloses();
                 if (m_ApplyDue)
                 {
                     // the last poll's rows: its job finished before this update
@@ -295,7 +315,6 @@ namespace SkiResortMod.Systems
                 m_LastEnabled = enabled;
                 Mod.Log.Info($"OffSeason: setting turned {(enabled ? "on" : "off")} — staff follow on this poll");
             }
-            uint now = m_Simulation.frameIndex;
 
             m_Attractiveness.CopyTopLevelLinks(m_Buildings, m_Signs);
             m_FirstUnit = m_Buildings.Count;
@@ -303,7 +322,31 @@ namespace SkiResortMod.Systems
                 m_Operations = World.GetExistingSystemManaged<SkiOperationsSystem>();
             m_UnitKinds.Clear();
             m_Operations?.AppendUnits(m_Buildings, m_Signs, m_UnitKinds);   // the list of its own last poll
-            ResolveInactivePolicy();   // before the areas: a first look may read the saved buildings (SavedOpened)
+            ResolveInactivePolicy();
+            m_PollEnabled = enabled;
+            m_PollCloseEnabled = CloseSetting;
+
+            // The rows of the seasonal buildings: a Burst job on Dependency, taken at the next update (no wait for the hiring and efficiency
+            // jobs). After a game patch that resized one of its structs, read through EntityManager now.
+            if (GameLayoutGuardSystem.BurstOk(nameof(StaffBurst)))
+            {
+                m_ProviderRO.Update(this);
+                m_EmployeeRO.Update(this);
+                m_BuildingRO.Update(this);
+                m_PolicyRO.Update(this);
+                Dependency = m_Rows.Schedule(m_Buildings, m_InactivePolicy, m_ProviderRO, m_EmployeeRO, m_BuildingRO, m_PolicyRO, Dependency);
+                m_ApplyDue = true;
+            }
+            else
+            {
+                m_Rows.ReadManaged(EntityManager, m_Buildings, m_InactivePolicy);
+                Apply();
+            }
+        }
+
+        /// <summary>Steps every area of the poll. After the rows, because the first look at an area reads the buildings as the save left them.</summary>
+        private void StepAreas(uint now, bool enabled)
+        {
             m_SeenSigns.Clear();
             m_ObservedThisPoll.Clear();
             for (int i = 0; i < m_Signs.Count; i++)
@@ -334,7 +377,7 @@ namespace SkiResortMod.Systems
                     m_Rests.Remove((m_GoneSigns[i], kind));
             }
 
-            bool closeEnabled = CloseSetting;
+            bool closeEnabled = m_PollCloseEnabled;
             if (closeEnabled != m_LastCloseEnabled)
             {
                 m_LastCloseEnabled = closeEnabled;
@@ -353,29 +396,10 @@ namespace SkiResortMod.Systems
                     }
                 }
             }
-            m_PollEnabled = enabled;
-            m_PollCloseEnabled = closeEnabled;
-
-            // The rows of the seasonal buildings: a Burst job on Dependency, taken at the next update (no wait for the hiring and efficiency
-            // jobs). After a game patch that resized one of its structs, read through EntityManager now.
-            if (GameLayoutGuardSystem.BurstOk(nameof(StaffBurst)))
-            {
-                m_ProviderRO.Update(this);
-                m_EmployeeRO.Update(this);
-                m_BuildingRO.Update(this);
-                m_PolicyRO.Update(this);
-                Dependency = m_Rows.Schedule(m_Buildings, m_InactivePolicy, m_ProviderRO, m_EmployeeRO, m_BuildingRO, m_PolicyRO, Dependency);
-                m_ApplyDue = true;
-            }
-            else
-            {
-                m_Rows.ReadManaged(EntityManager, m_Buildings, m_InactivePolicy);
-                Apply();
-            }
         }
 
-        /// <summary>The second half of a poll, on the rows of its read: the closed set, closing and opening, then the workplace targets.
-        /// m_Buildings, m_Signs, the areas and m_CloseDue are the poll's (only Sync changes them).</summary>
+        /// <summary>The second half of a poll, on the rows of its read: the areas, the closed set, closing and opening, then the workplace targets.
+        /// m_Buildings and m_Signs are the poll's (only Sync changes them).</summary>
         private void Apply()
         {
             bool enabled = m_PollEnabled;
@@ -391,6 +415,7 @@ namespace SkiResortMod.Systems
                     m_ResortClosed.Add(m_Buildings[i]);
             }
             m_ResortClosedKnown = true;
+            StepAreas(m_Simulation.frameIndex, enabled);
             if (policyKnown)
                 SyncClosing(m_PollCloseEnabled);
             m_CloseDue.Clear();
@@ -471,6 +496,9 @@ namespace SkiResortMod.Systems
         {
             EntityCommandBuffer commands = default;
             bool haveCommands = false;
+            bool inJob = GameLayoutGuardSystem.BurstOk(nameof(StaffBurst));
+            m_CloseAsks.Clear();
+            m_AskedCloses.Clear();
             bool heldThisPoll = false;   // the loop below only continues: the count after it sees every hold of this poll
             m_TramAreas.Clear();
             for (int i = 0; i < m_FirstUnit && i < m_Buildings.Count; i++)
@@ -547,8 +575,28 @@ namespace SkiResortMod.Systems
                         ClearTurnedOffIcon(b);
                     continue;
                 }
-                // The rows are one poll old. A player's own switch in that window must win, so the two flags are read again now (a close or
-                // an open: a few per season). The resort acts only when the fresh state asks for the same action.
+                bool close = action == OffSeasonRules.CloseAction.Close;
+                bool holdDanger = !close && kind == OffSeasonRules.CloseKind.Patrol && off && restMonth;
+                string line = $"OffSeason [close] {name} {SkiLog.Ent(b)} " +
+                             (close
+                                 ? $"deactivated: ski area {SkiLog.Ent(sign)} off-season (vanilla Inactive: upkeep x0.1, no wages)"
+                                 : "activated again: " + (service && tram ? SkiDepotRules.DepotTakesGuests ? "its ski area's tram takes summer sightseers" : "its buses run the city's lines all year" : tram ? $"within {SkiLiftSpreadRules.TramReachM:F0} m of a tram's base station or in its base area (its summer sightseers)"
+                                     : !enabled ? "closing turned off" : !linked ? "not linked to a ski area" : !off ? $"ski area {SkiLog.Ent(sign)} in season"
+                                     : $"ski area {SkiLog.Ent(sign)} has work for it before its season" + (kind == OffSeasonRules.CloseKind.Patrol
+                                         ? $" (avalanche danger word {DangerWordOf(sign)}, open trail {(m_Areas[sign].Pending ? "yes" : "no")})" : string.Empty)));
+                // The rows are one poll old. A player's own switch in that window must win, so the two flags are read again (a close or
+                // an open: a few per season). The resort acts only when the fresh state asks for the same action. The job reads them, because a read
+                // here waits for every job that writes a building.
+                if (inJob)
+                {
+                    m_CloseAsks.Add(new StaffBurst.CloseAsk { Building = b, Allowed = OffSeasonRules.StatesFor(action, ActionOf), Close = (byte)(close ? 1 : 0) });
+                    m_AskedCloses.Add(new AskedClose { Building = b, Close = close, HoldDanger = holdDanger, Line = line });
+                    if (close)
+                        m_ResortClosed.Add(b);   // at once, as the event is sent; TakeCloses puts a refused one right
+                    else
+                        m_ResortClosed.Remove(b);
+                    continue;
+                }
                 bool inactiveNow = InactiveNow(b), oursNow = ClosedByResortNow(b);
                 if (!OffSeasonRules.SameActionNow(action, ActionOf(inactiveNow, oursNow)))
                 {
@@ -558,8 +606,6 @@ namespace SkiResortMod.Systems
                         m_ResortClosed.Remove(b);
                     continue;
                 }
-                m_IconCleared.Remove(b);
-                bool close = action == OffSeasonRules.CloseAction.Close;
                 // The panel's event through an EndFrameBarrier buffer: it plays back at the start of the next frame, and ModifiedSystem
                 // (Modification4) applies it in that frame, as it did for the EntityManager event (no structural change here).
                 if (!haveCommands)
@@ -569,28 +615,52 @@ namespace SkiResortMod.Systems
                 }
                 Entity e = commands.CreateEntity(m_PolicyEventArchetype);
                 commands.SetComponent(e, new Modify(b, m_InactivePolicy, close, close ? OffSeasonRules.CloseMarker : 0f));
-                if (close)
-                {
-                    m_Closes++;
-                    m_ResortClosed.Add(b);
-                }
-                else
-                {
-                    m_Opens++;
-                    m_ResortClosed.Remove(b);
-                    if (kind == OffSeasonRules.CloseKind.Patrol && off && restMonth)
-                        m_DangerHeld.Add(b);
-                }
-                Mod.Log.Info($"OffSeason [close] {name} {SkiLog.Ent(b)} " +
-                             (close
-                                 ? $"deactivated: ski area {SkiLog.Ent(sign)} off-season (vanilla Inactive: upkeep x0.1, no wages)"
-                                 : "activated again: " + (service && tram ? SkiDepotRules.DepotTakesGuests ? "its ski area's tram takes summer sightseers" : "its buses run the city's lines all year" : tram ? $"within {SkiLiftSpreadRules.TramReachM:F0} m of a tram's base station or in its base area (its summer sightseers)"
-                                     : !enabled ? "closing turned off" : !linked ? "not linked to a ski area" : !off ? $"ski area {SkiLog.Ent(sign)} in season"
-                                     : $"ski area {SkiLog.Ent(sign)} has work for it before its season" + (kind == OffSeasonRules.CloseKind.Patrol
-                                         ? $" (avalanche danger word {DangerWordOf(sign)}, open trail {(m_Areas[sign].Pending ? "yes" : "no")})" : string.Empty))));
+                NoteClose(new AskedClose { Building = b, Close = close, HoldDanger = holdDanger, Line = line });
             }
             if (heldThisPoll)
                 m_TramHoldPolls++;
+            if (m_CloseAsks.Count == 0)
+                return;
+            m_BuildingRO.Update(this);
+            m_PolicyRO.Update(this);
+            Dependency = m_ClosesInFlight.Schedule(m_CloseAsks, m_InactivePolicy, m_PolicyEventArchetype, m_EndFrameBarrier.CreateCommandBuffer(),
+                m_BuildingRO, m_PolicyRO, Dependency);
+            m_EndFrameBarrier.AddJobHandleForProducer(Dependency);
+        }
+
+        /// <summary>The answers of the last closes and opens: a sent event is counted and logged, a refused one (the player switched the building in
+        /// the poll window) takes the state that the job read.</summary>
+        private void TakeCloses()
+        {
+            m_ClosesInFlight.Take(m_CloseAnswers);
+            for (int i = 0; i < m_CloseAnswers.Count && i < m_AskedCloses.Count; i++)
+            {
+                if (m_CloseAnswers[i].Sent != 0)
+                    NoteClose(m_AskedCloses[i]);
+                else if (m_CloseAnswers[i].ClosedByResort != 0)
+                    m_ResortClosed.Add(m_AskedCloses[i].Building);
+                else
+                    m_ResortClosed.Remove(m_AskedCloses[i].Building);
+            }
+            m_AskedCloses.Clear();
+        }
+
+        private void NoteClose(in AskedClose asked)
+        {
+            m_IconCleared.Remove(asked.Building);
+            if (asked.Close)
+            {
+                m_Closes++;
+                m_ResortClosed.Add(asked.Building);
+            }
+            else
+            {
+                m_Opens++;
+                m_ResortClosed.Remove(asked.Building);
+                if (asked.HoldDanger)
+                    m_DangerHeld.Add(asked.Building);
+            }
+            Mod.Log.Info(asked.Line);
         }
 
         /// <summary>The area's avalanche danger word (DangerLevel) at the last hourly pass, -1 with the hazards off.</summary>
@@ -646,12 +716,12 @@ namespace SkiResortMod.Systems
         internal bool IsClosedByResort(Entity b) =>
             m_Armed && !m_Disabled && m_InactivePolicy != Entity.Null && (m_ResortClosedKnown ? m_ResortClosed.Contains(b) : ClosedByResortNow(b));
 
-        /// <summary>Building.m_OptionMask has BuildingOption.Inactive now. Read right before a close or an open only (SyncClosing).</summary>
+        /// <summary>Building.m_OptionMask has BuildingOption.Inactive now. Read right before a close or an open, with Burst off (SyncClosing).</summary>
         private bool InactiveNow(Entity b) =>
             EntityManager.TryGetComponent(b, out Building building) && (building.m_OptionMask & (1u << (int)BuildingOption.Inactive)) != 0;
 
         /// <summary>The Inactive policy entry this mod wrote (OffSeasonRules.ClosedByResort on the building's Policy buffer). Before the
-        /// first rows of a load (a few seconds), and once more right before a close or an open (SyncClosing): other reads come from the rows.</summary>
+        /// first rows of a load (a few seconds), and with Burst off right before a close or an open (SyncClosing): other reads come from the rows.</summary>
         private bool ClosedByResortNow(Entity b)
         {
             if (!EntityManager.TryGetBuffer(b, isReadOnly: true, out DynamicBuffer<Policy> policies))
@@ -721,15 +791,20 @@ namespace SkiResortMod.Systems
                 icons.Remove(b, p.m_UneducatedNotificationPrefab);
                 icons.Remove(b, p.m_EducatedNotificationPrefab);
             }
-            if (EntityManager.TryGetBuffer(b, isReadOnly: false, out DynamicBuffer<Efficiency> factors))
+            // In a job and a command buffer: a buffer write and two removals here waited for every job of the city. A vanilla tick in between
+            // changes nothing: with 0 workplaces it writes the same factors and adds no icon (WorkProviderSystem.UpdateNotificationAndEfficiency).
+            if (GameLayoutGuardSystem.BurstOk(nameof(StaffBurst)))
             {
-                BuildingUtils.SetEfficiencyFactor(factors, EfficiencyFactor.NotEnoughEmployees, 1f);
-                BuildingUtils.SetEfficiencyFactor(factors, EfficiencyFactor.SickEmployees, 1f);
-                BuildingUtils.SetEfficiencyFactor(factors, EfficiencyFactor.EmployeeHappiness, 1f);
+                m_FactorsRW.Update(this);
+                Dependency = new StaffBurst.FactorJob { Building = b, Factors = m_FactorsRW }.Schedule(Dependency);
             }
-            EntityManager.RemoveComponent<WorkProvider>(b);
-            if (EntityManager.HasComponent<FreeWorkplaces>(b))
-                EntityManager.RemoveComponent<FreeWorkplaces>(b);
+            else if (EntityManager.TryGetBuffer(b, isReadOnly: false, out DynamicBuffer<Efficiency> factors))
+            {
+                StaffBurst.ClearStaffFactors(factors);
+            }
+            EntityCommandBuffer commands = m_EndFrameBarrier.CreateCommandBuffer();
+            commands.RemoveComponent<WorkProvider>(b);
+            commands.RemoveComponent<FreeWorkplaces>(b);
             m_Writes++;
             Mod.Log.Info($"OffSeason [staff] {name} {SkiLog.Ent(b)} WorkProvider removed (0 workplaces, no staff listed; its jobs ride on the carrier)");
         }
@@ -798,9 +873,9 @@ namespace SkiResortMod.Systems
             m_PrefabRO.Update(this);
             for (int i = 0; i < m_FirstUnit && i < m_Buildings.Count; i++)
             {
-                if (m_Signs[i] == sign && m_PrefabRO.TryGetComponent(m_Buildings[i], out PrefabRef pr) && IsSeasonal(pr.m_Prefab, out _) &&
-                    EntityManager.TryGetComponent(pr.m_Prefab, out WorkplaceData wd) &&
-                    EntityManager.TryGetComponent(m_Buildings[i], out WorkProvider wp) && OffSeasonRules.ReadsHalf(wp.m_MaxWorkers, wd.m_MaxWorkers))   // perf-sync-ok: once per area and load
+                if (m_Signs[i] == sign && i < m_Rows.Count && m_Rows[i].HasProvider != 0 && m_PrefabRO.TryGetComponent(m_Buildings[i], out PrefabRef pr) &&
+                    IsSeasonal(pr.m_Prefab, out _) && EntityManager.TryGetComponent(pr.m_Prefab, out WorkplaceData wd) &&
+                    OffSeasonRules.ReadsHalf(m_Rows[i].Provider.m_MaxWorkers, wd.m_MaxWorkers))
                     return true;
             }
             return false;
@@ -823,8 +898,8 @@ namespace SkiResortMod.Systems
         /// <summary>The save holds a building of the area that the resort closed. Once per area and load.</summary>
         private bool AnyClosedInSave(Entity sign)
         {
-            for (int i = 0; i < m_Buildings.Count; i++)
-                if (m_Signs[i] == sign && ClosedByResortNow(m_Buildings[i]))
+            for (int i = 0; i < m_Buildings.Count && i < m_Rows.Count; i++)
+                if (m_Signs[i] == sign && m_Rows[i].ClosedByResort != 0)
                     return true;
             return false;
         }
@@ -835,14 +910,14 @@ namespace SkiResortMod.Systems
         {
             int closed = 0, on = 0;
             m_PrefabRO.Update(this);
-            for (int i = 0; i < m_Buildings.Count; i++)
+            for (int i = 0; i < m_Buildings.Count && i < m_Rows.Count; i++)
             {
                 Entity b = m_Buildings[i];
                 if (m_Signs[i] != sign || !m_PrefabRO.TryGetComponent(b, out PrefabRef pr) || !IsSeasonal(pr.m_Prefab, out _))
                     continue;
-                if (ClosedByResortNow(b))
+                if (m_Rows[i].ClosedByResort != 0)
                     closed++;
-                else if (!InactiveNow(b))
+                else if (m_Rows[i].Inactive == 0)
                     on++;
             }
             return OffSeasonRules.OpenedBySavedBuildings(m_SavedSigns.Contains(sign), CloseSetting && m_InactivePolicy != Entity.Null, closed, on);

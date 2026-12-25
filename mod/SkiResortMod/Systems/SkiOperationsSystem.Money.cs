@@ -122,8 +122,7 @@ namespace SkiResortMod.Systems
             if (!InGraceFor(gate) || !m_HasGrace)
                 return false;
             Entity city = m_City.City;
-            return city != Entity.Null && !(EntityManager.TryGetComponent(city, out SkiNoticesClosed closed) &&
-                                            (closed.m_Flags & SkiNoticesClosed.OperationsGrace) != 0);
+            return city != Entity.Null && !(EntityManager.TryGetSetting(city, SkiSetting.NoticesClosed, out int closed) && (closed & SkiSetting.NoticeOperationsGrace) != 0);
         }
 
         internal void CloseGraceNotice(string source)
@@ -131,10 +130,8 @@ namespace SkiResortMod.Systems
             Entity city = m_City.City;
             if (city == Entity.Null)
                 return;
-            if (EntityManager.TryGetComponent(city, out SkiNoticesClosed closed))
-                EntityManager.SetComponentData(city, closed.With(SkiNoticesClosed.OperationsGrace));
-            else
-                EntityManager.AddComponentData(city, new SkiNoticesClosed(SkiNoticesClosed.OperationsGrace));   // SPARE-OK: only without a value
+            EntityManager.TryGetSetting(city, SkiSetting.NoticesClosed, out int closed);
+            EntityManager.SetSetting(city, SkiSetting.NoticesClosed, closed | SkiSetting.NoticeOperationsGrace);
             Mod.Log.Info($"{Tag} [grace] notice closed for this city ({source})");
         }
 

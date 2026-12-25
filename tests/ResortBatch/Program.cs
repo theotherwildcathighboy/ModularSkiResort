@@ -47,6 +47,9 @@ namespace ResortBatch
             HubRulesTests.Run(Check);
             RunOutlineTests.Run(Check);
             RunLabelTests.Run(Check);
+            RunLabelGroundTests.Run(Check);
+            foreach (string line in RunLabelGroundTests.Report)
+                Console.WriteLine("LABEL " + line);
             DenyNameTests.Run(Check);   // r48: the test bridge's deny-name matching (tools/testbridge/DenyNameRules.cs)
             StatsWarmTests.Run(Check);   // the Stats rebuild's warm-up steps (SW-1..SW-4), the trail-edit trigger (SW-5..SW-9), the provider job, scoped index and job lifetime (SW-12..SW-15)
             ParkScopeTests.Run(Check);   // the attractiveness park scope replay equals a fresh walk (PSC-1..PSC-6)
