@@ -43,7 +43,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The contract number (bindings.ts HUB_CONTRACT). Bump both together whenever a binding, trigger, field or meaning
         /// changes (Engine notes: Near HubContract lists what each number appended).</summary>
-        public const int HubContract = 138;   // Engine notes: EngineNotes/SkiResortHubUISystem.md (Near HubContract) lists what each number appended
+        public const int HubContract = 139;   // Engine notes: EngineNotes/SkiResortHubUISystem.md (Near HubContract) lists what each number appended
 
         /// <summary>The `contract` value the UI reads as "C# absent" (bindings.ts CONTRACT_ABSENT). Pushed after the one-shot "!!!"
         /// until the next load: the UI then shows its "not connected" notice instead of launchers that do nothing.</summary>
@@ -946,6 +946,7 @@ namespace SkiResortMod.Systems
             InitBuildings();
             AddBinding(m_WorldPickBinding = new ValueBinding<HubWorldPick>(Group, "worldPick", default));   // not a panel binding (HubRoot, .WorldPick.cs)
             AddBinding(m_SignToolBinding = new ValueBinding<HubSignTool>(Group, "signTool", default));   // panel binding, no Demand (.Signs.cs)
+            AddBinding(m_ToolFactsBinding = new ValueBinding<HubToolFacts>(Group, "toolFacts", HubToolFacts.None));   // panel binding, no Demand (.ToolFacts.cs)
             m_Operations = World.GetOrCreateSystemManaged<SkiOperationsSystem>();
             m_Seasons = World.GetOrCreateSystemManaged<SkiSeasonSystem>();
             AddBinding(m_OpsBinding = new RawValueBinding(Group, "operations", GuardWriter("operations", WriteOperations)));   // panel binding, no Demand (.Operations.cs)
@@ -3501,6 +3502,7 @@ namespace SkiResortMod.Systems
             PushHints();        // the hidden hints, while observed
             if (m_DrawRunBinding.active)
                 PushDrawRun();  // the trail tool's mode follows its toggle key too (ValueBinding dedups)
+            PushToolFacts();    // the small card's numbers, while observed
             PushKeyHints();     // the player's keys for the dock's status line, while observed
             PushSignTool();     // the Signs dock, while observed
 

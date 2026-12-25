@@ -23,7 +23,7 @@ import { SeasonView } from "./SeasonView";
 import { AttractionView } from "./AttractionView";
 import { AreaList, HubHeader } from "./HubHeader";
 import { BuildingsView } from "./BuildingsView";
-import { NO_FOCUS, areaListOpen$, focused$, footerShape$, folds$, openFold, problemsOpen$, resetHoverRun, runToolSeen, sendHoverRun, syncCardOpen$, useHubConnection, view$ } from "./hubState";
+import { NO_FOCUS, areaListOpen$, cardOff$, focused$, footerShape$, folds$, openFold, problemsOpen$, resetHoverRun, runToolSeen, sendHoverRun, syncCardOpen$, toolOn$, useHubConnection, view$ } from "./hubState";
 import { FitContext, Pager, useViewPager } from "./fit";
 import type { HubConnection } from "./hubState";
 import { HUB_FMT, HUB_LOC } from "./hubText";
@@ -35,6 +35,7 @@ import { LocText, cx } from "./parts";
 import { RunsView } from "./RunsView";
 import { StartCard } from "./StartCard";
 import { StatusBlock } from "./StatusBlock";
+import { ToolCard } from "./ToolCard";
 import { HubEscape, TrailMapPanel } from "./TrailMap";
 import { TreesFoldout } from "./TreeControls";
 import { ViewTiles } from "./ViewTiles";
@@ -108,6 +109,13 @@ function OkPanel({ onClose, stampNote }: HubPanelProps & { stampNote: string | n
   // pages need the whole height.
   const noticeShown = operations.notice && resorts.some((r) => !sameEntity(r.sign, NULL_ENTITY)) && !convertShown && !convertLineShown(convert)
     && (view === "overview" || view === "runs" || view === "buildings") && !operationsReady(operationsAreaOf(operations, shownSign));
+  // A tool runs: the panel is a small card, so the mountain is free. The views stay mounted (display none), so the picked trail and lift, the
+  // page and the folds are as they were when the tool ends. The header's area list needs the room of the full panel.
+  const tool = useValue(toolOn$);
+  const cardOff = useValue(cardOff$);
+  const areasOpen = useValue(areaListOpen$);
+  const cardMay = hasSign && !convertShown;
+  const card = cardMay && tool !== "" && !cardOff && !areasOpen;
   const fixed = hasSign || (runs?.length ?? 0) > 0 || (lifts?.length ?? 0) > 0;
   const rows = view === "runs" ? runsOf(runs, shownSign).length : view === "lifts" ? liftsOf(lifts, shownSign).length : 0;
   useLayoutReport({
@@ -161,9 +169,9 @@ function OkPanel({ onClose, stampNote }: HubPanelProps & { stampNote: string | n
   if (foldSeen.current.view !== view) foldSeen.current = { view, fold, seq: foldSeen.current.seq };
   else if (foldSeen.current.fold !== fold) foldSeen.current = { view, fold, seq: foldSeen.current.seq + 1 };
   // The Today card is the History view's first page (HistoryView); its end is a page break (styles.pageBreak, fit.tsx breakClass)
-  const viewPager = useViewPager(viewRef, contentRef, hasSign && !convertShown && view !== "runs" && view !== "lifts",
+  const viewPager = useViewPager(viewRef, contentRef, hasSign && !convertShown && !card && view !== "runs" && view !== "lifts",
     `${view}|${fold}|${areaKey}`, styles.foldRow, `${footerShape}|${problemsListOpen ? "p" : ""}`, styles.foldRowLast, foldSeen.current.seq, styles.pagerKeepTail,
-    [], [], styles.divider, `${view}|${areaKey}`, styles.pageBreak, styles.infoHeader, styles.pagePart);
+    [], [], styles.divider, `${view}|${areaKey}|${card ? "card" : ""}`, styles.pageBreak, styles.infoHeader, styles.pagePart);
 
   // Plain markup only: an error-boundary fallback must not be able to throw
   const title = t(LOC.title);
@@ -228,21 +236,26 @@ function OkPanel({ onClose, stampNote }: HubPanelProps & { stampNote: string | n
       footer={
         <div ref={footerRef} className={styles.footerSlot}>
           {/* the pager at the top of the footer, over the tab row: its corners are where reading a page ends */}
-          {hasSign && !convertShown && viewPager.pages > 1 && <Pager fit={viewPager} />}
+          {hasSign && !convertShown && !card && viewPager.pages > 1 && <Pager fit={viewPager} />}
           <ErrorBoundary where="panel.build" fallback={failed}>
             {/* the conversion card shows the Trails family (the old runs become trails), never the remembered Safety tab */}
-            <OkFooter family={convertShown ? "trails" : undefined} />
+            <OkFooter family={convertShown ? "trails" : undefined} cardMay={cardMay} />
           </ErrorBoundary>
         </div>
       }
       onClose={onClose}
       initialPosition={HUB_PANEL_INITIAL_POSITION}
-      className={cx(styles.panel, fixed && styles.panelFixed)}
-      contentClassName={styles.panelContent}
+      className={cx(styles.panel, fixed && styles.panelFixed, card && styles.panelCard)}
+      contentClassName={cx(styles.panelContent, card && styles.panelContentCard)}
     >
       <FitContext.Provider value={contentRef}>
+        {card && (
+          <ErrorBoundary where="panel.toolCard" fallback={failed}>
+            <ToolCard tool={tool} />
+          </ErrorBoundary>
+        )}
         {/* the two views that scroll as a whole keep a right gutter for the bar (it draws over the content, no gutter of its own) */}
-        <div ref={contentRef} className={cx(styles.body, styles.bodyAnchor, hasSign && !convertShown && (view === "runs" || view === "lifts") && styles.bodyScrolls)}>
+        <div ref={contentRef} className={cx(styles.body, styles.bodyAnchor, card && styles.bodyHidden, hasSign && !convertShown && (view === "runs" || view === "lifts") && styles.bodyScrolls)}>
           {convertLineShown(convert) && (
             <ErrorBoundary where="panel.convertLine" fallback={failed}>
               <ConvertLine state={convert} />

@@ -11,6 +11,7 @@
 import { useEffect } from "react";
 import { reportUiError } from "./report";
 import { toggledFolds } from "./hubRules";
+import type { DockTool } from "./hubRules";
 import { bindLocalValue, useValue } from "cs2/api";
 import type { Entity } from "cs2/utils";
 import {
@@ -82,6 +83,11 @@ export const signLast$ = bindLocalValue<string>("");
 /** The lift type (LiftTypeDef.Id) started last. The Lifts tiles stand for it (hubRules.liftTileType); "" = none yet: the
  *  first complete type. Local only, nothing saved; a UI reload resets it. */
 export const liftTypeLast$ = bindLocalValue<string>("");
+
+/** The tool that runs (hubRules.DockTool, set by BuildStrip), "" = none. While one runs the panel is a small card (HubPanel). */
+export const toolOn$ = bindLocalValue<DockTool | "">("");
+/** The player wants the full panel while a tool runs. The choice stays until the player changes it or the UI reloads. */
+export const cardOff$ = bindLocalValue<boolean>(false);
 
 /** The footer's shape ("1" open, "0" closed, set by BuildStrip). When it changes, the view pager re-fits at once, not on its next poll. */
 export const footerShape$ = bindLocalValue<string>("");

@@ -22,7 +22,7 @@ export const GROUP = "skiResort";
  * only when C#'s `contract` equals this. On a mismatch, the panel shows the Build strip and the tree controls (CORE only) and
  * says why.
  */
-export const HUB_CONTRACT = 138;
+export const HUB_CONTRACT = 139;
 
 /** The `contract` value while the C# binding is absent (the fallback). Real contracts start at 1. */
 export const CONTRACT_ABSENT = 0;
@@ -2263,6 +2263,19 @@ export interface SeasonReportArea {
   watch: SeasonWatchMonth[];
 }
 
+/** `toolFacts`: what the trail tool or the lift tool has drawn, for the small card. -1 = not known. */
+export interface ToolFacts {
+  lengthM: number;
+  /** The trail's drop or the lift's rise. */
+  heightM: number;
+  /** The lift's line towers. -1 for a trail. */
+  towers: number;
+  /** What Create charges for the trail. -1 for a lift line. */
+  cost: number;
+  /** A C# TrailRules refusal key, "NO_SIGN" or a LiftLineInput plan key (ToolCard.tsx). "" = nothing is wrong. */
+  why: string;
+}
+
 /** `hiddenHints`: one row per ski area with a hint the player hid. A hint that shows again is not in it. */
 export interface HiddenHintsArea {
   sign: Entity;
@@ -2327,6 +2340,7 @@ export const BINDING = {
   trailMap: "trailMap",  // the trail map
   skiDay: "skiDay",  // the day ledger per area
   seasonReport: "seasonReport",  // the season report per area
+  toolFacts: "toolFacts",  // the small card's numbers
   hiddenHints: "hiddenHints",  // the hints the player hid on the Overview
   residentSkiers: "residentSkiers",  // the resident skier scan (runs while observed)
   operations: "operations",  // the grooming sheds and pump houses
@@ -2510,6 +2524,7 @@ export const FALLBACK = {
   trailMap: { open: false, ready: false, minX: 0, minZ: 0, sizeM: 0, grid: 48, shade: "", relief: "", reliefMinX: 0, reliefMinZ: 0, reliefSizeM: 0, reliefLayers: 0, view: 0, pano: "", panoState: 0, panoAzDeg: 0, panoBusy: false, panoArea: 0, panoWanted: 0, panoMask: 0, panoCanEdit: false, panoEdited: false, panoStyle: 0, panoAreas: [], panoNames: [], numbersOn: false, places: [], lotSpaces: 0, streetSpaces: 0, exportState: 0, exportFile: "", exportList: "", exportFail: 0, trails: [], lifts: [], spots: [], more: 0, bases: [], summitM: -1, baseM: -1 } as TrailMapState,
   skiDay: { ready: false, areas: [] } as SkiDayState,
   seasonReport: [] as readonly SeasonReportArea[],
+  toolFacts: { lengthM: -1, heightM: -1, towers: -1, cost: -1, why: "" } as ToolFacts,
   hiddenHints: [] as readonly HiddenHintsArea[],
   residentSkiers: { known: false, seasonKnown: false, rows: -1, onSkis: -1, skiedThisSeason: -1, lessonThisSeason: -1, movedUp: -1, grewUp: -1, advancedPlus: -1, localAdvanced: -1 } as ResidentSkiersState,
   /** Needed until C# says otherwise: a new city has no free season, and no area draws nothing. */
@@ -2607,6 +2622,7 @@ export const trailMap$: ValueBinding<TrailMapState> = bindValue<TrailMapState>(G
 export const skiDay$: ValueBinding<SkiDayState> = bindValue<SkiDayState>(GROUP, BINDING.skiDay, FALLBACK.skiDay);
 export const seasonReport$: ValueBinding<readonly SeasonReportArea[]> = bindValue<readonly SeasonReportArea[]>(GROUP, BINDING.seasonReport, FALLBACK.seasonReport);
 /** The hints the player hid. Panel only; the Overview subscribes it. */
+export const toolFacts$: ValueBinding<ToolFacts> = bindValue<ToolFacts>(GROUP, BINDING.toolFacts, FALLBACK.toolFacts);
 export const hiddenHints$: ValueBinding<readonly HiddenHintsArea[]> = bindValue<readonly HiddenHintsArea[]>(GROUP, BINDING.hiddenHints, FALLBACK.hiddenHints);
 /** The resident skier facts. Observing it runs the scan job; subscribe only where it shows. */
 export const residentSkiers$: ValueBinding<ResidentSkiersState> = bindValue<ResidentSkiersState>(GROUP, BINDING.residentSkiers, FALLBACK.residentSkiers);

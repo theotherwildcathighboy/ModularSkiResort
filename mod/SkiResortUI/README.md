@@ -101,6 +101,7 @@ src/hub/HubPanel.tsx  the panel: draggable cs2/ui Panel (header / content / foot
 src/hub/HubHeader.tsx, RenameField.tsx   the title-bar ski-area switcher and the one <input>
 src/hub/StatusBlock.tsx   the status line and the three-slot problems band (contract 3)
 src/hub/ViewTiles.tsx     the tiles = the navigation (Overview, Runs, Lifts, Guests, Finances; T77 renamed the Money tile, the file and keys keep "Money")
+src/hub/ToolCard.tsx   the small card while a tool runs: price, length, height and what is wrong with the drawn trail or lift line
 src/hub/OverviewPage.tsx, OverviewReason.tsx, WorthALook.tsx, SeasonNet.tsx, overviewRules.ts   the first page: faults and hints, the month against the last one, the season's chart
 src/hub/AttractionView.tsx  the page behind it: the score receipt and the mountain (difficulty bar and legend moved here)
 src/hub/RunsView.tsx, RunList.tsx, TreeControls.tsx   tree tool rows, piste-map toggle, run rows

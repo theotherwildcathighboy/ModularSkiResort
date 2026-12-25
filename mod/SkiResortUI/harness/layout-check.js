@@ -321,6 +321,37 @@
     }
     return out;
   }
+  /** While a tool runs the panel is a small card, but every state from before the card is about the full panel: the switch in the build half
+   *  picks it. The panel keeps the choice between scenarios. Only the "Card, " scenarios want the card. */
+  async function cardOf(want) {
+    const b = q(cls("cardSwitch"));
+    if (b && !!q(cls("panelCard")) !== want) { b.click(); await settle(); }
+  }
+  /** The small card: it fits, it is much lower than the panel, and neither the families nor the dock move when it opens or closes. */
+  async function cardPass(opts) {
+    const fails = [], done = [];
+    for (const name of Object.keys(window.SkiScenarios).filter((n) => /^Card, /.test(n))) for (const fs of opts.scales || [1, 1.5]) {
+      setScale(fs);
+      await applyScenario(name);
+      const at = () => [cls("famGrid"), "[data-dock]"].map((s) => { const e = q(s, panel()); return e ? Math.round(e.getBoundingClientRect().top) : null; }).join("/");
+      const shown = () => qa(":scope > div", panel()).reduce((a, e) => a + e.getBoundingClientRect().height, 0);
+      const say = (what) => fails.push(`${name} fs ${fs}: ${what}`);
+      if (!q(cls("panelCard"))) { say("no card"); continue; }
+      const m = measure(), small = shown(), place = at(), cut = [];
+      if (m.overPx > 0 && !/planner/.test(name)) say(`over by ${m.overPx} px`);
+      clippedText(name, cut);
+      if (cut.length) say("cut text " + JSON.stringify(cut.slice(0, 3)));
+      await cardOf(false);
+      if (q(cls("panelCard"))) say("the switch does not open the panel");
+      if (at() !== place) say(`the dock moves: ${place} -> ${at()}`);
+      const full = shown();
+      if (small >= full * 0.75 && !/planner/.test(name)) say(`the card is ${Math.round(small)} of ${Math.round(full)} px`);
+      await cardOf(true);
+      if (!q(cls("panelCard")) || at() !== place) say("the switch does not close the panel again in its place");
+      done.push(`${name} fs ${fs}: ${Math.round(small)} of ${Math.round(full)} px`);
+    }
+    return { fails, done };
+  }
   /** "name >card": the scenario with the trail map's card that changes the areas open. */
   async function applyScenario(fullName) {
     const name = fullName.replace(/ >card$/, "");
@@ -330,6 +361,7 @@
     sel.value = name; sel.onchange();
     H().set("hubOpen", true);
     await settle();
+    await cardOf(/^Card, /.test(name));
     const pen = q(`${cls("mapBar")} ${cls("mapIconAct")}`);
     if (pen && !!q(cls("mapAreaCard")) !== (name !== fullName)) { pen.click(); await settle(); }   // the panel keeps its state between scenarios
   }
@@ -1636,5 +1668,5 @@
     }
   }
 
-  window.SkiLayout = { run, prime, pagerTrace, pagerFixture, checkScenarios, tipScenarios, edgeScenarios: () => EDGE_SCENARIOS.slice(), mapScenarios: () => MAP_SCENARIOS.slice(), TIP_SCALES, boot, shot, shrinkTexts, collisions, tileCuts, measure, setScale, stats };
+  window.SkiLayout = { run, cardPass, prime, pagerTrace, pagerFixture, checkScenarios, tipScenarios, edgeScenarios: () => EDGE_SCENARIOS.slice(), mapScenarios: () => MAP_SCENARIOS.slice(), TIP_SCALES, boot, shot, shrinkTexts, collisions, tileCuts, measure, setScale, stats };
 })();

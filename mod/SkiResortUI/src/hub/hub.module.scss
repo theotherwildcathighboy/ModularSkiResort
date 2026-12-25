@@ -160,6 +160,52 @@ $tabH: calc(24rem * var(--fontScale));
   padding-bottom: 6rem;
 }
 
+// A tool runs: the panel's box keeps its size and place, and the card stands at its foot. So the dock and the families stay under the mouse,
+// and a dragged panel stays where it is. The box itself draws nothing (the game's panel colors its parts), so clicks above the card go to the map.
+.panelCard {
+  justify-content: flex-end;
+  pointer-events: none;
+}
+
+.panelCard > div {
+  pointer-events: auto;
+}
+
+.panelCard > .panelContentCard {
+  flex-grow: 0;
+  flex-shrink: 1;
+  flex-basis: auto;
+}
+
+.bodyHidden {
+  display: none;
+}
+
+.toolCard {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  padding: 6rem 0rem 6rem 0rem;
+}
+
+.toolWhy {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  padding: 4rem 10rem 2rem 10rem;
+}
+
+.toolWhyText {
+  flex-grow: 1;
+  flex-shrink: 1;
+  flex-basis: 0rem;
+  min-width: 0rem;
+  padding-left: 6rem;
+  font-size: var(--fontSizeS);
+  line-height: 130%;
+  color: var(--hubCaution);
+}
+
 // One line instead of the body: C# absent, or the contract-mismatch line.
 .notice {
   padding: 12rem 14rem;
@@ -1341,6 +1387,28 @@ $tabH: calc(24rem * var(--fontScale));
   height: 1rem;
   margin-left: 6rem;
   background-color: var(--hubEdge);
+}
+
+// Higher than its 14 rem row by 4 rem on each side (the row's own margins), so it is easy to hit.
+.cardSwitch {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  flex-shrink: 0;
+  height: calc(22rem * var(--fontScale));
+  padding: 0rem 4rem;
+  margin-left: 6rem;
+  font-size: var(--fontSizeXS);
+  line-height: calc(14rem * var(--fontScale));
+  color: var(--accentColorNormal);
+  white-space: nowrap;
+}
+
+.cardSwitchGlyph {
+  flex-shrink: 0;
+  width: calc(9rem * var(--fontScale));
+  height: calc(9rem * var(--fontScale));
+  margin-left: 4rem;
 }
 
 .famRow {

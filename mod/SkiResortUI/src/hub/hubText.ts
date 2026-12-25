@@ -1030,6 +1030,17 @@ export const HUB_LOC = {
   dockCreateHighway: ["SkiResort.Hub.DOCK[CreateHighway]", "Crosses a highway"],
   /* a drawn trail partly on a map tile the city does not own (C# CityLand REFUSE_LAND) */
   dockCreateLand: ["SkiResort.Hub.DOCK[CreateLand]", "Leaves the city limits"],
+  /* the small card while a tool runs (ToolCard.tsx) */
+  cardFull: ["SkiResort.Hub.TOOL_CARD[Full]", "Full panel"],
+  cardSmall: ["SkiResort.Hub.TOOL_CARD[Small]", "Small panel"],
+  whyLong: ["SkiResort.Hub.TOOL_WHY[Long]", "The trail is too long"],
+  whyShape: ["SkiResort.Hub.TOOL_WHY[Shape]", "This stroke gives no trail"],
+  whyNoSign: ["SkiResort.Hub.TOOL_WHY[NoSign]", "No Welcome Sign is near enough"],
+  whyLow: ["SkiResort.Hub.TOOL_WHY[Low]", "A part hangs too close to the ground"],
+  whySteep: ["SkiResort.Hub.TOOL_WHY[Steep]", "A part is too steep for this lift"],
+  whyHigh: ["SkiResort.Hub.TOOL_WHY[High]", "A part runs too high above the ground"],
+  whyBand: ["SkiResort.Hub.TOOL_WHY[Band]", "A part is too low or too high for the bars"],
+  whyTower: ["SkiResort.Hub.TOOL_WHY[Tower]", "One tower is past its limits, the lift still runs"],
   dockFamilyEmpty: ["SkiResort.Hub.DOCK[FamilyEmpty]", "Nothing to build in this group yet."],
   /* the build half's lead on its top hairline (the family row's names repeat the view tiles' words) */
   buildLead: ["SkiResort.Hub.BUILD_LEAD", "Build"],

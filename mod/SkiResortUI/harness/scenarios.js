@@ -493,7 +493,7 @@
   // contract 113: grooming sheds and pump houses. No area has one in the base; the "shed and pump house" scenarios below do.
   const operations = { needed: true, notice: false, startMonth: 9, open: true, gunSeason: true, groomerBuy: 45000, groomerSell: 22500, groomerUpkeep: 750,
     pumpBuy: 40000, pumpSell: 20000, pumpUpkeep: 1000, canBuyGroomer: true, canBuyPump: true, areas: [] };
-  const base = { hubOpen: false, contract: 138, hiddenHints: [], operations, skiDay, residentSkiers, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
+  const base = { hubOpen: false, contract: 139, hiddenHints: [], toolFacts: { lengthM: -1, heightM: -1, towers: -1, cost: -1, why: "" }, operations, skiDay, residentSkiers, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
     resorts: [], resortLive: [], selectedResort: NULL, runs: [], runLive: [], lifts: [], problems: [], city, pisteMap: true, follow: 0, history: [], seasonReport: [],
     liftLine: { available: true, active: false, state: "PickBase", type: "" }, quickRuns, lodgeParking, lodgeSeats, buildings,
     joinRefused: { trail: { index: 0, version: 0 }, partly: false, why: "", shortM: 0 },
@@ -1596,6 +1596,18 @@
       const day = (o, l) => Object.assign({}, one, { resorts: [row()], lifts: okLifts, problems: hints, operations: ops, seasonReport: withFound(found),
         resortLive: [Object.assign({}, one.resortLive[0], calm, l)] }, o);
       S["Overview, winter day"] = day({});
+      // The panel as a small card while a tool runs
+      const onTile = (id) => buildItems({ active: id, built: ["school"] });
+      const dr = (o) => Object.assign({}, base.drawRun, { active: true, guns: true }, o);
+      const tool = (o) => day(Object.assign({ build: onTile(""), glade: Object.assign({}, glade, { active: false }) }, o));
+      const drawn = (o) => Object.assign({ lengthM: 420, heightM: 88, towers: -1, cost: 11740, why: "" }, o);
+      S["Card, trail not started"] = tool({ build: onTile("runGroomed"), drawRun: dr({}) });
+      S["Card, trail drawn"] = tool({ build: onTile("runGroomed"), drawRun: dr({ pending: true, drawn: 1 }), toolFacts: drawn({}) });
+      S["Card, trail refused"] = tool({ build: onTile("runGroomed"), drawRun: dr({ pending: true, drawn: 1, pendingBlock: "REFUSE_HIGHWAY" }), toolFacts: drawn({ why: "REFUSE_HIGHWAY" }) });
+      S["Card, lift line too steep"] = tool({ build: onTile("lift"), liftLine: { available: true, active: true, state: "Edit", type: "fixedGrip" },
+        toolFacts: { lengthM: 540, heightM: 168, towers: 7, cost: -1, why: "PLAN_STEEP" } });
+      S["Card, lodge"] = tool({ build: onTile("lodge") });
+      S["Card, planner"] = tool({ quickRuns: quickPreview });
       S["Overview, hidden hints"] = day({ hiddenHints: [{ sign: SIGN, ids: ["groom", "p15"] }] });
       S["Overview, no hints"] = day({ problems: [], operations: Object.assign({}, ops, { areas: [] }), seasonReport: withFound([]) });
       const noTrail = okLifts.map((l) => Object.assign({}, l, { status: 0, capacityPerHour: 0, costMonth: Math.round(l.costMonth / 10) }));
@@ -1629,6 +1641,8 @@
       const LONG = "Kaiserschmarrn-Panoramasesselbahn Hinterwald";
       S["Overview, long texts"] = Object.assign({}, one, { problems: one.problems.map((p) => (p.name ? Object.assign({}, p, { name: LONG }) : p)), lifts: one.lifts.map((l) => Object.assign({}, l, { name: LONG })), operations: ops,
         resorts: one.resorts.map((r, i) => (i < 2 ? Object.assign({}, r, { name: "Garmisch-Partenkirchener Zugspitzgebiet " + (i + 1), customName: true }) : r)) });
+      for (const n of Object.keys(S)) if (/^Overview, /.test(n)) S[n] = Object.assign({}, S[n], {   // no tool runs there
+        build: S[n].build.map((b) => Object.assign({}, b, { active: false })), glade: Object.assign({}, S[n].glade, { active: false }) });
     }
   }
 })();

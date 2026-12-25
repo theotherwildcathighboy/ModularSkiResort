@@ -32,6 +32,17 @@ wrapper `uS` `@733600`). So the footer never scrolls. `DraggablePanel` places it
 `.panelFixed { height: 72vh; max-height: 780rem }` while a live sign, a run row or a lift row exists. Otherwise `max-height: 72vh` (the
 start card and the mismatch state are short panels, and their one change of height happens at a state change).
 
+## The small card while a tool runs
+
+- `BuildStrip` sets `toolOn$` to the tool that runs. Then `OkPanel` hides the body (`display: none`, still mounted) and draws `ToolCard`.
+- The body stays mounted for two reasons. An unmount of the Lifts view drops the picked lift. The mounted views notice the end of a tool
+  (`useFalling`). The pager is off meanwhile, and its settle key names the card, so the view comes back paged.
+- The panel's box keeps `.panelFixed` and the parts stand at its foot. A shorter box would move: top = y * (viewport - panel height).
+  At the foot, the dock and the families do not move under the mouse.
+- The game's panel box has no background: only its header, content and footer have one (`index.css@56622`). With `pointer-events: none` on
+  the box, a click above the card goes to the map [not tested in the game].
+- The switch "Full panel" / "Small panel" is in the build half's lead row (`cardOff$`). The header's area list opens the full panel.
+
 ## Near the Scrollable gutter
 
 The Scrollable reserves a 16rem gutter when its content overflows (`index.css@29300`

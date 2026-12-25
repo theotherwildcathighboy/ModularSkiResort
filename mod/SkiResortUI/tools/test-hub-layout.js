@@ -1322,6 +1322,8 @@ for (const [fs, h] of [[1, 1080], [1.5, 1080], [1, 2160]]) {
     [`r369-09-hidden-${tag}`, h, at({ scenario: "Overview, hidden hints", click: "2 hidden" })], [`r369-10-attraction-${tag}`, h, at({ scenario: "Overview, winter day", view: 8 })],
     [`r369-11-long-${tag}`, h, at({ scenario: "Overview, long texts" })], [`r369-12-first-winter-${tag}`, h, at({ scenario: "Overview, first winter" })],
     [`r369-13-page2-${tag}`, h, at({ scenario: "Overview, winter day", page: 2 })]);
+  R369.push([`r369-20-card-trail-${tag}`, h, { scenario: "Card, trail drawn", fs }], [`r369-21-card-refused-${tag}`, h, { scenario: "Card, trail refused", fs }],
+    [`r369-22-card-lift-${tag}`, h, { scenario: "Card, lift line too steep", fs }], [`r369-23-card-planner-${tag}`, h, { scenario: "Card, planner", fs }]);
 }
 
 const R277 = [];
@@ -2066,6 +2068,17 @@ async function main() {
     await open(b, base, sizes[0][0], sizes[0][1]);
     const lists = await evalAsync(b, "({ check: window.SkiLayout.checkScenarios(), tip: window.SkiLayout.tipScenarios(), edge: window.SkiLayout.edgeScenarios(), map: window.SkiLayout.mapScenarios(), tipScales: window.SkiLayout.TIP_SCALES })", 10000);
     let names = lists.check, tipNames = lists.tip, edgeNames = lists.edge, mapNames = lists.map;
+    // the small card while a tool runs (cardPass). --card-only: only this
+    if (!filter && !process.argv.includes("--edges-only") && !process.argv.includes("--map-only")) {
+      for (const [w, h] of sizes) {
+        await open(b, base, w, h);
+        const r = await evalAsync(b, "window.SkiLayout.cardPass({})", 300000);
+        for (const f of r.fails) console.log(`  FAIL card ${w}x${h}: ${f}`);
+        console.log(`test-hub-layout: card ${w}x${h}: ${r.done.length} state(s), ${r.fails.length} failure(s)`);
+        failures += r.fails.length + (r.done.length ? 0 : 1);
+      }
+      if (process.argv.includes("--card-only")) return failures ? 1 : 0;
+    }
     // --edges-only: only the T284 price edge pass (edgePass), for iteration on the Finances controls
     if (process.argv.includes("--edges-only")) { names = []; tipNames = []; mapNames = []; }
     // --map-only: only the wave-4 trail map case (mapPass)

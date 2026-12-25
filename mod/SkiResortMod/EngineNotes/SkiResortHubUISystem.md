@@ -589,6 +589,9 @@ Appended fields and bindings by contract:
   The demand words, the full prices and the track colors are the average over them. An empty array means not known, and the hub shows the plain curves.
 - 127 (room without parking): `ResortLive` has `skiDaysRoom` after `passTicket`. It is the capacity at once without the parking term
   (`SkiDayAreaView.Room`), -1 unknown. The state (Full or Room) reads it, because full lots hold back only guests who drive.
+- 139 (small card): the binding `toolFacts` is one object `{ lengthM, heightM, towers, cost, why }` for what the trail tool or the lift tool has
+  drawn (-1 = not known). `why` is a `TrailRules` refusal key, `NO_SIGN` or a `LiftLineInput` plan key. It has the numbers of the two
+  cursor readouts, which hide while the mouse is over the panel.
 - 138 (hidden hints): the binding `hiddenHints` has one row `{ sign, ids }` per ski area with a hint the player hid on the Overview. New triggers:
   `hideHint` (sign, id) and `showHint` (sign, id). The entries are in the hidden setting `HiddenHubHints` (`HiddenHintRules`).
 - 137 (pumps before the purchase): each area of `operations` ends with `gunless`, `gunlessClosed`, `gunsSome`, `gunsHa`, `feedHa`, `feedC` and
