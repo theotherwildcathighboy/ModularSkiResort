@@ -3,8 +3,8 @@ lift_tbar.py - the T-bar surface lift: hanger, stick with crossbar, line tower i
 
     blender --background --factory-startup -t 4 --python-exit-code 1 --python assets/blender/lift_tbar.py [-- <asset name> ...]
 
-This file builds the meshes and checks them (triangle caps, rope contact, hanger clearance on every rope grade). It exports nothing. The preview
-pictures come from lift_tbar_stage.py.
+This file builds the meshes and checks them (triangle caps, rope contact, hanger clearance on every rope grade). It exports nothing.
+lift_tbar_finish.py adds the bones, the maps and the export. The preview pictures come from lift_tbar_stage.py.
 
 AXES (meters, Z up, z 0 = grade)
 - Hanger and stick: origin on the rope axis. +X = travel. -Y = outboard (away from the other rope).
@@ -22,8 +22,9 @@ short cord under the box. It hides in the handle while the bar is up. The two co
 COLOR. Structure = "paint" (dark steel, recolor slot 1). Fittings = "galv". Wheels = the wheel of all our lifts (cs2_sheaves).
 Crash pad and stick handle = "pad" (orange, recolor slot 2). Huts = "hutclad" planks with dark steel trim and a galvanized roof.
 
-LODS (not built yet). LOD1 at most half of LOD0: 8-segment wheels, no bolts, rungs, gratings or bosses. LOD2: no wheels, box
-post, hut as three boxes. Hanger and stick: LOD1 with 4-segment tubes, LOD2 one box each.
+LODS. build(name, level=1 or 2) gives the lower levels of the hanger, the stick and the towers. Each keeps the marks that tell a
+T-bar from a chair lift: spring box, stick, crossbar, orange pad, two wheels for each rope. The stations get their lower levels from the
+finished mesh (lift_tbar_finish.py).
 """
 
 import math
@@ -125,6 +126,17 @@ CAPS = {"SkiTBarHangerA": 300, "SkiTBarStickA": 120, "SkiTBarTower41A": 1500, "S
         "SkiTBarTower48A": 1500, "SkiTBarTower41HoldA": 1500, "SkiTBarTower44HoldA": 1500, "SkiTBarBaseA": 4000,
         "SkiTBarTopA": 2000}
 CAP_SLACK = 1.05
+#: the share of the sides of every round part that a level keeps (at least three sides)
+LOD_SIDES = {0: 1.0, 1: 0.55, 2: 0.36}
+#: name starts that a lower level of a tower leaves out
+TOWER_LOD1_DROP = ("bolt_", "ladder_standoff", "stepbrk_", "platelug_", "conduit", "axle_", "horn_", "mastcap", "flange")
+TOWER_LOD2_DROP = TOWER_LOD1_DROP + ("guard_", "pivot_", "gusset", "ladder_rung", "jbox", "armcap_", "grate_",
+                                     "hazard_")
+_level = 0
+
+
+def _sides(n):
+    return n if _level == 0 else max(3, round(n * LOD_SIDES[_level]))
 
 
 # ------------------------------------------------------------------------------------------------ small builders
@@ -148,7 +160,7 @@ def bar(name, p0, p1, w, h, key, caps=True):
 def cyl(name, p0, p1, r, segs, key, caps="both", r2=None):
     a, b = Vector(p0), Vector(p1)
     rot = (b - a).to_track_quat("Z", "Y").to_euler()
-    return (K.add_cyl(name, r, (b - a).length, (a + b) / 2, rot, segs, caps, r2), key)
+    return (K.add_cyl(name, r, (b - a).length, (a + b) / 2, rot, _sides(segs), caps, r2), key)
 
 
 def tube(name, pts, r, segs, key, caps="none", bend=4, fillet=None):
@@ -280,6 +292,29 @@ def stick_parts():
             cyl("stickcord", (0, 0, HANDLE_L), (0, 0, STICK_L), 0.0060, 3, "rubber", "none")]
 
 
+def hanger_lod(level):
+    """The hanger with fewer sides: jaw, neck, spring box and cord. The highest and the lowest point stay."""
+    w = BOX_W / 2 + 0.018
+    neck = {1: dict(segs=4, bend=2, fillet=0.13), 2: dict(segs=3, bend=2, fillet=0.10)}[level]
+    P = [cyl("clamp", (0, 0.068, 0), (0, -0.150, 0), CLAMP_R, 10, "galv"),
+         tube("neck", list(NECK), 0.026, neck["segs"], "galv", bend=neck["bend"], fillet=neck["fillet"]),
+         cyl("drum", (0, -w, BOX_Z), (0, w, BOX_Z), BOX_R, 16, "alu"),
+         tube("cord", [(0, 0, BOX_Z - BOX_R), (0, 0, -CORD_END)], 0.0085, 3, "rubber")]
+    if level == 1:
+        P.append(box("drumear", (-0.034, -0.045, BOX_Z + BOX_R - 0.04), (0.034, 0.045, -STEM_TOP), "galv", drop=("-Z",)))
+    return P
+
+
+def stick_lod(level):
+    """The stick with fewer sides: the bowed crossbar, the orange handle and the cord."""
+    r = 0.029
+    pts = [(-0.045 * t * t, t * BAR_W / 2, 0.075 * abs(t) ** 3) for t in ((-1.0, -0.5, 0.5, 1.0) if level == 1 else (-1.0, 0.0, 1.0))]
+    P = [tube("crossbar", pts, r, 3, "rubber", bend=2, caps="both" if level == 1 else "none"),
+         tube("handle", [(0, 0, 0), (0, 0, HANDLE_L)], 0.022, 4 if level == 1 else 3, "pad"),
+         tube("stickcord", [(0, 0, HANDLE_L), (0, 0, STICK_L)], 0.0070, 3, "rubber")]
+    return P
+
+
 def check_slide():
     for s in (REACH_EMPTY, REACH_MAX):
         if CORD_END - (s - STICK_L) < CORD_LAP - 1e-6:
@@ -321,7 +356,7 @@ def wheel_unit(tag, cx, side, rope_z, over, arm_z, station=False):
     ry = side * RIG_Y
     P = []
     for k, dx in enumerate((-WHEEL_PITCH / 2, WHEEL_PITCH / 2)):
-        P += S.wheel(f"sheave_{tag}_{k}", f"liner_{tag}_{k}", WHEEL_R, WHEEL_W, (cx + dx, y, az))
+        P += (S.wheel if _level == 0 else lod_wheel)(f"sheave_{tag}_{k}", f"liner_{tag}_{k}", WHEEL_R, WHEEL_W, (cx + dx, y, az))
         P.append(cyl(f"axle_{tag}{k}", (cx + dx, ry, az), (cx + dx, y + side * (WHEEL_W / 2 + 0.028), az), 0.022, 6, "galv",
                      "both"))
     half = ROCKER_HALF
@@ -342,6 +377,29 @@ def wheel_unit(tag, cx, side, rope_z, over, arm_z, station=False):
         tip = az + up * 0.05 if station and sx < 0 else rope_z + up * 0.095
         P.append(bar(f"guard_{tag}{k}", (gx, ry, az), (gx, y + side * 0.075, tip), 0.05, 0.016, "galv"))
     return P
+
+
+def lod_wheel(name, liner, r, w, loc):
+    """The wheel of the lower levels: two flat discs and one dark band, 8 sides on level 1 and 6 on level 2."""
+    n = 8 if _level == 1 else 6
+    x, y, z = loc
+    ring = [(x + r * math.cos(2 * math.pi * (k + 0.5) / n), z + r * math.sin(2 * math.pi * (k + 0.5) / n)) for k in range(n)]
+    out = []
+    for nm, key, faces in ((name, S.WHEEL_KEY, "discs"), (liner, S.LINER_KEY, "band")):
+        bm = bmesh.new()
+        bm.loops.layers.uv.new("UVMap")
+        A, B = ([bm.verts.new((px, y + s * w / 2, pz)) for px, pz in ring] for s in (-1, 1))
+        if faces == "discs":
+            bm.faces.new(A)
+            bm.faces.new(list(reversed(B)))
+        else:
+            for k in range(n):
+                j = (k + 1) % n
+                bm.faces.new((A[j], A[k], B[k], B[j]))
+        bm.normal_update()
+        K._box_project_uv(bm)
+        out.append((K._new_obj(nm, bm), key))
+    return out
 
 
 #: the parts of a tower that turn with the rope. Names on 0 turn with the span toward -X, names on 1 with the span toward +X
@@ -412,6 +470,7 @@ def tower_parts(rope_z, hold=False):
 
 def crashpad(tag, z0, z1, r=0.36, t=0.07, segs=9, arc=270.0, at=(0.0, 0.0), turn=0.0):
     """Pad shell around a post, open toward -X (turned by `turn` degrees), with the yellow and black band of the chair towers."""
+    segs = _sides(segs)
     half = math.radians(arc) / 2
     ang = [math.radians(turn) - half + i * 2 * half / segs for i in range(segs + 1)]
 
@@ -757,8 +816,30 @@ def top_wheels(tag, cx, side, rope_z, arm_z):
 
 
 # ------------------------------------------------------------------------------------------------ all models
-def build(name, grades=None):
-    """(parts, info) of one model by its asset name. `grades` (back, front) turns the rockers of a tower to its two spans."""
+def tower_lod(name, level):
+    """A tower with fewer sides and without the small parts (TOWER_LOD1_DROP, TOWER_LOD2_DROP)."""
+    rope_z, hold = ALL_TOWERS[name], name in HOLD_TOWERS
+    drop = TOWER_LOD1_DROP if level == 1 else TOWER_LOD2_DROP
+    keep = []
+    for o, k in tower_parts(rope_z, hold):
+        if o.name.startswith(drop):
+            bpy.data.objects.remove(o, do_unlink=True)
+        else:
+            keep.append((o, k))
+    return keep
+
+
+def build(name, grades=None, level=0):
+    """(parts, info) of one model by its asset name. `grades` (back, front) turns the rockers of a tower to its two spans.
+    `level` 1 or 2 = the lower levels of the hanger, the stick and the towers."""
+    global _level
+    if level:
+        _level = level
+        try:
+            P = hanger_lod(level) if name == "SkiTBarHangerA" else stick_lod(level) if name == "SkiTBarStickA" else tower_lod(name, level)
+        finally:
+            _level = 0
+        return P, {}
     info = {}
     if name == "SkiTBarHangerA":
         P = hanger_parts()

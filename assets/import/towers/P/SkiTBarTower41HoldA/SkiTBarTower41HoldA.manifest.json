@@ -1,0 +1,318 @@
+{
+  "name": "SkiTBarTower41HoldA",
+  "written_utc": "2026-12-25T04:14:46Z",
+  "blender": "5.3.1",
+  "files": {
+    "SkiTBarTower41HoldA.fbx": {
+      "bytes": 110940,
+      "sha1": "da9f287bad5a89a0444c64b9cf9a1decbfb0aa68"
+    },
+    "SkiTBarTower41HoldA_LOD1.fbx": {
+      "bytes": 55308,
+      "sha1": "e2cea28c2b63755ee0af97dad7035def98b995ee"
+    },
+    "SkiTBarTower41HoldA_LOD2.fbx": {
+      "bytes": 37804,
+      "sha1": "d273124e71f967541f15bf18c5584048d17a449b"
+    },
+    "settings.json": {
+      "bytes": 1316,
+      "sha1": "cdf8c2c8aebeeb868085fa97effef8dce1a536e2"
+    }
+  },
+  "generator": "lift_tbar_finish.py",
+  "kind": "tower",
+  "caps": {
+    "kind": "tower",
+    "lod0_cap": 1575,
+    "lod1_ratio": 0.5,
+    "lod2_cap": 500,
+    "hero": false,
+    "expected_lods": [
+      1,
+      2
+    ],
+    "top_y": 5.570000171661377
+  },
+  "warnings": [],
+  "tris": {
+    "LOD0": 1356,
+    "LOD1": 578,
+    "LOD2": 276
+  },
+  "part_table": [
+    "pier",
+    "flange",
+    "mast",
+    "mastcap",
+    "bolt_0",
+    "bolt_1",
+    "bolt_2",
+    "bolt_3",
+    "crossarm",
+    "gusset_arm-1",
+    "armcap_-1",
+    "sheave_n_0",
+    "liner_n_0",
+    "axle_n0",
+    "sheave_n_1",
+    "liner_n_1",
+    "axle_n1",
+    "rocker_n0",
+    "horn_n0",
+    "rocker_n1",
+    "horn_n1",
+    "drop_n",
+    "pivot_n",
+    "guard_n0",
+    "guard_n1",
+    "liftpost_-1",
+    "grate_-1",
+    "stepbrk_-10",
+    "stepbrk_-11",
+    "gusset_arm1",
+    "armcap_1",
+    "sheave_p_0",
+    "liner_p_0",
+    "axle_p0",
+    "sheave_p_1",
+    "liner_p_1",
+    "axle_p1",
+    "rocker_p0",
+    "horn_p0",
+    "rocker_p1",
+    "horn_p1",
+    "drop_p",
+    "pivot_p",
+    "guard_p0",
+    "guard_p1",
+    "liftpost_1",
+    "grate_1",
+    "stepbrk_10",
+    "stepbrk_11",
+    "liftbar",
+    "ladder_rail_-1",
+    "ladder_standoff_-10",
+    "ladder_standoff_-11",
+    "ladder_standoff_-12",
+    "ladder_rail_1",
+    "ladder_standoff_10",
+    "ladder_standoff_11",
+    "ladder_standoff_12",
+    "ladder_rung_0",
+    "ladder_rung_1",
+    "ladder_rung_2",
+    "ladder_rung_3",
+    "ladder_rung_4",
+    "ladder_rung_5",
+    "ladder_rung_6",
+    "ladder_rung_7",
+    "ladder_rung_8",
+    "ladder_rung_9",
+    "ladder_rung_10",
+    "ladder_rung_11",
+    "ladder_rung_12",
+    "ladder_rung_13",
+    "plate",
+    "platelug_0",
+    "platelug_1",
+    "crashpad_mast",
+    "hazard_mast",
+    "jbox",
+    "conduit",
+    "sheave_hubn_0",
+    "sheave_hubn_1",
+    "sheave_hubp_0",
+    "sheave_hubp_1"
+  ],
+  "bounds_game": {
+    "min": [
+      -1.72,
+      -0.6,
+      -0.525
+    ],
+    "max": [
+      1.72,
+      5.57,
+      0.525
+    ]
+  },
+  "colors_srgb": [
+    [
+      0.25,
+      0.26,
+      0.275
+    ],
+    [
+      0.85,
+      0.25,
+      0.1
+    ],
+    [
+      1.0,
+      1.0,
+      1.0
+    ]
+  ],
+  "shared_from": "../SkiLiftTowerFG8P/SkiLiftTowerFG8P",
+  "atlas_px": 1024,
+  "bones": {
+    "heads_game": {
+      "Root": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "TrainFront": [
+        0.0,
+        4.1,
+        0.0
+      ],
+      "TrainBack": [
+        0.0,
+        4.1,
+        0.0
+      ]
+    },
+    "weights": {
+      "0": {
+        "Root": 538,
+        "TrainFront": 252,
+        "TrainBack": 252
+      },
+      "1": {
+        "Root": 288,
+        "TrainFront": 96,
+        "TrainBack": 96
+      },
+      "2": {
+        "Root": 106,
+        "TrainFront": 64,
+        "TrainBack": 64
+      }
+    },
+    "roundtrip": {
+      "0": {
+        "file": "SkiTBarTower41HoldA.fbx",
+        "verts": 1042,
+        "tris": 1356,
+        "groups": {
+          "Root": 538,
+          "TrainFront": 252,
+          "TrainBack": 252
+        },
+        "local_pos_cm": {
+          "Root": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "TrainFront": [
+            0.0,
+            410.0,
+            0.0
+          ],
+          "TrainBack": [
+            0.0,
+            410.0,
+            0.0
+          ]
+        },
+        "group_z_center_cm": {
+          "TrainFront": 23.15,
+          "TrainBack": -23.15
+        }
+      },
+      "1": {
+        "file": "SkiTBarTower41HoldA_LOD1.fbx",
+        "verts": 480,
+        "tris": 578,
+        "groups": {
+          "Root": 288,
+          "TrainFront": 96,
+          "TrainBack": 96
+        },
+        "local_pos_cm": {
+          "Root": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "TrainFront": [
+            0.0,
+            410.0,
+            0.0
+          ],
+          "TrainBack": [
+            0.0,
+            410.0,
+            0.0
+          ]
+        },
+        "group_z_center_cm": {
+          "TrainFront": 23.15,
+          "TrainBack": -23.15
+        }
+      },
+      "2": {
+        "file": "SkiTBarTower41HoldA_LOD2.fbx",
+        "verts": 234,
+        "tris": 276,
+        "groups": {
+          "Root": 106,
+          "TrainFront": 64,
+          "TrainBack": 64
+        },
+        "local_pos_cm": {
+          "Root": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "TrainFront": [
+            0.0,
+            410.0,
+            0.0
+          ],
+          "TrainBack": [
+            0.0,
+            410.0,
+            0.0
+          ]
+        },
+        "group_z_center_cm": {
+          "TrainFront": 23.15,
+          "TrainBack": -23.15
+        }
+      }
+    }
+  },
+  "anchors_game": {
+    "up": [
+      1.5,
+      4.1,
+      0.0
+    ],
+    "down": [
+      -1.5,
+      4.1,
+      0.0
+    ]
+  },
+  "number_plate_game": {
+    "center": [
+      0.7,
+      4.54,
+      0.0
+    ],
+    "faces_z": [
+      0.012,
+      -0.012
+    ],
+    "size": [
+      0.36,
+      0.2
+    ]
+  },
+  "hold_down": true
+}

@@ -3,11 +3,13 @@ lift_tbar_stage.py - preview pictures of the T-bar models (lift_tbar.py). Previe
 
     blender --background --factory-startup -t 4 --python-exit-code 1 --python assets/blender/lift_tbar_stage.py -- \
             --textures <assets/textures> --out <folder> [--chair <folder of SkiLiftTowerFG8Q>] [--scripts <vanilla scripts>] \
-            [--bench <vanilla cache>] [--shots a,b] [--samples 32] [--old <earlier lift_tbar.py>]
+            [--bench <vanilla cache>] [--shots a,b] [--samples 32] [--old <earlier lift_tbar.py>] [--baked <assets/import>]
+            [--level 0] [--game-colors]
 
 What is real and what is a stand-in
 -----------------------------------
-- Meshes: the LOD0 meshes of lift_tbar.py. Materials: our scan sets and colors, projected by box. The baked maps come later.
+- Meshes: the LOD0 meshes of lift_tbar.py. Materials: our scan sets and colors, projected by box. With --baked the pictures show
+  the FBX files and the maps of lift_tbar_finish.py instead, at the level of --level.
 - Stand-ins: the snow and grass ground, the riders (skier_gear mannequin), the tower numbers, the rope between the towers (the
   game draws its own cable) and the wall lamp (a vanilla prop, a sub-object row later).
 - The chair tower is the built FBX with its own maps.
@@ -28,6 +30,7 @@ from mathutils import Matrix, Vector
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
+import cs2_asset              # noqa: E402
 import cs2_liftdress as D    # noqa: E402
 import cs2_preview as P      # noqa: E402
 import cs2_sheaves as S      # noqa: E402
@@ -76,6 +79,7 @@ SHOTS = {
     "bar_empty": ("line", (14.8, 7.0, 4.2), (12.8, 1.5, 4.1), 36, Q),
     "summer": ("summer", (-14.0, 20.0, 9.0), (10.0, 0.0, 2.9), 30, W),
     "compare": ("compare", (-12.0, -20.0, 5.0), (0.0, 0.0, 4.1), 45, W),
+    "compare_100": ("compare", (-52.0, -84.0, 18.0), (0.0, 0.0, 4.0), 60, W),
     "old_new": ("oldnew", (20.0, 0.0, 2.7), (0.0, 0.0, 2.95), 60, W),
     "hold_down": ("hold", (-6.4, -9.6, 3.2), (0.0, -0.3, 2.95), 32, W),
     "hold_down_head": ("hold", (-2.7, -5.2, 4.4), (0.0, -1.2, 4.2), 40, Q),
@@ -115,6 +119,9 @@ def args_():
     ap.add_argument("--shots", default=None)
     ap.add_argument("--old", default=None, help="an earlier lift_tbar.py for the picture old_new")
     ap.add_argument("--samples", type=int, default=32)
+    ap.add_argument("--baked", default=None, help="assets/import: show the finished files")
+    ap.add_argument("--game-colors", action="store_true", help="with --baked: the recolor tints as the game reads them (sRGB)")
+    ap.add_argument("--level", type=int, default=0, help="with --baked: 1 or 2 = a lower level")
     return ap.parse_args(a)
 
 
@@ -370,7 +377,56 @@ class Stage:
         self.lamp = self._lamp()
         self.scene = None
 
+    def _baked(self, name, grades=None):
+        """The finished file of a model in the frame of lift_tbar.py, with its own maps. `grades` turns the train bones of a tower."""
+        import json
+        import tex_review as T
+        sub = "towers/P" if name in L.ALL_TOWERS else "stations/tbar/A" if name in L.STATIONS else "chairs/R"
+        root = os.path.join(self.a.baked, *sub.split("/"))
+        man = json.load(open(os.path.join(root, name, f"{name}.manifest.json"), encoding="utf-8"))
+        lv = self.a.level
+        o = T._import(os.path.join(root, name, f"{name}.fbx" if lv == 0 else f"{name}_LOD{lv}.fbx"))
+        bpy.context.view_layer.update()              # the files are in centimeters with Y up
+        m = (Matrix.Rotation(math.pi / 2, 4, "Z") @ Matrix.Rotation(math.pi / 2, 4, "X") @ Matrix.Scale(0.01, 4)) @ o.matrix_world
+        o.parent = None
+        o.modifiers.clear()
+        o.data.transform(m)
+        o.matrix_world = Matrix.Identity(4)
+        for arm in [q for q in bpy.data.objects if q.type == "ARMATURE"]:
+            bpy.data.objects.remove(arm, do_unlink=True)
+        if "pivot_game" in man:                      # hanger and stick: the origin moves back to the pivot
+            o.data.transform(Matrix.Translation((0, 0, -man["pivot_game"][1])))
+        if grades:
+            z = L.ALL_TOWERS[name]
+            turn = dict(zip(("TrainBack", "TrainFront"), grades))
+            names = {g.index: g.name for g in o.vertex_groups}
+            c = Matrix.Translation((0, 0, z))
+            rot = {k: c @ Matrix.Rotation(-math.atan(g), 4, "Y") @ c.inverted() for k, g in turn.items()}
+            for v in o.data.vertices:
+                g = next((names[q.group] for q in v.groups if q.weight > 0.5), "Root")
+                if g in rot:
+                    v.co = rot[g] @ v.co
+        owner = man["shared_from"].split("/")[-1] if "shared_from" in man else name
+        key = "baked:" + (name if name in ("SkiTBarHangerA", "SkiTBarStickA") else owner)
+        if key not in self.M:
+            # the orange of our lifts is lighter in our previews than in the game, on the chair towers too
+            tint = {c: (tuple(v) if tuple(v) == tuple(cs2_asset.PAD_RGB) and not self.a.game_colors else lin(v))
+                    for c, v in zip("RGB", man["colors_srgb"])}
+            self.M[key] = P._pbr_material(self.rig, os.path.join(root, owner), owner, tint)
+        P._assign(o, self.M[key])
+        o.name = name + "_baked"
+        o.hide_render = True
+        return o
+
     def _model(self, mod, name, key, *grades):
+        if self.a.baked and mod is L:
+            parts, info = L.build(name)
+            for q, _k in parts:
+                bpy.data.objects.remove(q, do_unlink=True)
+            ob = self._baked(name, *grades)
+            self.mesh[key], self.info[key] = ob, info
+            self.keep.add(ob)
+            return
         parts, info = mod.build(name, *grades)
         bpy.context.view_layer.update()
         ob = mod.join(name, parts, self.M)
@@ -775,7 +831,8 @@ class Stage:
         nm = next((f[:-len("_BaseColor.png")] for f in sorted(os.listdir(tex)) if f.endswith("_BaseColor.png")), None)
         print(f"[stage] chair tower maps: {nm}")
         if nm:
-            P._assign(o, P._pbr_material(self.rig, tex, nm, None))
+            tint = {"R": lin((0.25, 0.26, 0.275)), "G": lin(cs2_asset.PAD_RGB)} if self.a.game_colors else None
+            P._assign(o, P._pbr_material(self.rig, tex, nm, tint))
         o.matrix_world = m @ Matrix.Rotation(math.pi / 2, 4, "Z")
         bpy.context.view_layer.update()
         zs = [(o.matrix_world @ v.co) for v in o.data.vertices]

@@ -1,0 +1,87 @@
+{
+  "name": "SkiTBarStickA",
+  "written_utc": "2026-12-25T04:10:26Z",
+  "blender": "5.3.1",
+  "files": {
+    "SkiTBarStickA.fbx": {
+      "bytes": 22188,
+      "sha1": "4607632a277fde966f4c162b2e4ca63d116b3d3e"
+    },
+    "SkiTBarStickA_LOD1.fbx": {
+      "bytes": 17260,
+      "sha1": "3e0fa16cfbbf33001f8ec5e69b2797ce26af7942"
+    },
+    "SkiTBarStickA_LOD2.fbx": {
+      "bytes": 15612,
+      "sha1": "a14baf6b4c7a9835d0b3f575760ccb3e3d5b2b8e"
+    },
+    "settings.json": {
+      "bytes": 1161,
+      "sha1": "acb0c13a5655910535be4352f52fe04524a3205c"
+    }
+  },
+  "generator": "lift_tbar_finish.py",
+  "kind": "hanging",
+  "caps": {
+    "kind": "hanging",
+    "lod0_cap": 126,
+    "lod1_ratio": 0.5,
+    "lod2_cap": 100,
+    "expected_lods": [
+      1,
+      2
+    ]
+  },
+  "warnings": [],
+  "tris": {
+    "LOD0": 116,
+    "LOD1": 50,
+    "LOD2": 30
+  },
+  "part_table": [
+    "crossbar",
+    "handle",
+    "stickcord"
+  ],
+  "bounds_game": {
+    "min": [
+      -0.4674,
+      0.0,
+      -0.0597
+    ],
+    "max": [
+      0.4674,
+      1.968,
+      0.0312
+    ]
+  },
+  "colors_srgb": [
+    [
+      0.55,
+      0.55,
+      0.56
+    ],
+    [
+      1.0,
+      1.0,
+      1.0
+    ],
+    [
+      0.85,
+      0.25,
+      0.1
+    ]
+  ],
+  "shared_from": "../SkiLiftChair6R/SkiLiftChair6R",
+  "atlas_px": 512,
+  "pivot_game": [
+    0.0,
+    0.028,
+    0.0
+  ],
+  "reach_m": [
+    2.6,
+    4.46
+  ],
+  "rake_deg": 15.0
+}

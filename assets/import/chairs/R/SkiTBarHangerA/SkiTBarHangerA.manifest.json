@@ -1,0 +1,88 @@
+{
+  "name": "SkiTBarHangerA",
+  "written_utc": "2026-12-25T04:10:26Z",
+  "blender": "5.3.1",
+  "files": {
+    "SkiTBarHangerA.fbx": {
+      "bytes": 33116,
+      "sha1": "c308d6be694d13d7ece5b0ae758f1b0a8d8e1af6"
+    },
+    "SkiTBarHangerA_LOD1.fbx": {
+      "bytes": 22604,
+      "sha1": "7ab5ec9e78a91ac591f48b806dd79c3d531f21c9"
+    },
+    "SkiTBarHangerA_LOD2.fbx": {
+      "bytes": 18908,
+      "sha1": "23f4845373a5d08a8cfe6a640873edddc5958ee9"
+    },
+    "settings.json": {
+      "bytes": 1173,
+      "sha1": "5946b71568fdd62358d06714d717fca9f4e442c3"
+    }
+  },
+  "generator": "lift_tbar_finish.py",
+  "kind": "hanging",
+  "caps": {
+    "kind": "hanging",
+    "lod0_cap": 315,
+    "lod1_ratio": 0.5,
+    "lod2_cap": 100,
+    "expected_lods": [
+      1,
+      2
+    ]
+  },
+  "warnings": [],
+  "tris": {
+    "LOD0": 276,
+    "LOD1": 116,
+    "LOD2": 76
+  },
+  "part_table": [
+    "clamp",
+    "neck",
+    "drum",
+    "cord"
+  ],
+  "bounds_game": {
+    "min": [
+      -0.097,
+      0.0,
+      -0.1706
+    ],
+    "max": [
+      0.2618,
+      2.64,
+      0.1706
+    ]
+  },
+  "colors_srgb": [
+    [
+      0.98,
+      0.99,
+      1.0
+    ],
+    [
+      1.0,
+      1.0,
+      1.0
+    ],
+    [
+      0.55,
+      0.55,
+      0.56
+    ]
+  ],
+  "shared_from": "../SkiLiftChair6R/SkiLiftChair6R",
+  "atlas_px": 512,
+  "pivot_game": [
+    0.0,
+    2.58,
+    0.0
+  ],
+  "reach_m": [
+    2.6,
+    4.46
+  ],
+  "rake_deg": 15.0
+}
