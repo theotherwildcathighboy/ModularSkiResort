@@ -3,7 +3,7 @@
 // back to 1 after 200 (201 reads 1, 400 reads 200, 401 reads 1). The layout is at most 3 digits for every int.
 // TILES (assets/blender/number_tiles.py is the source of every constant below): per plate class 11 one-quad prefabs (Blank, N0..N9).
 // A number is 1-3 digit tiles centered in the plate window, so <= 3 tiles per face, 6 per tower.
-// FRAME: two plates per numbered tower, center x 0, facing +Z and -Z. The tile prefab faces +Z with its text along -X, so the -Z face
+// FRAME: two plates per numbered tower, center x 0 (the T-bar's beside its post), facing +Z and -Z. The tile prefab faces +Z with its text along -X, so the -Z face
 // takes it rotated 180 deg about Y.
 // Engine notes: EngineNotes/TowerNumberTiles.md
 
@@ -45,14 +45,24 @@ namespace SkiResortMod.Systems
             new TileClass("T3", 0.1200f, 0.300f, 0.248f),   // tram lattice: plate 0.56 x 0.26 (tram_tower.plate_layout)
         };
 
-        /// <summary>A numbered tower prefab's plates (prefab frame, meters): front-quad center y and the z of its +Z / -Z faces.</summary>
+        /// <summary>A numbered tower prefab's plates (prefab frame, meters): front-quad center y and the z of its +Z / -Z faces. X = the
+        /// plate's center beside the tower axis, on both faces. WinU = the numeral window's center right of the plate center (its class's,
+        /// 0 on a blank plate). OnHead = the plate turns with the head.</summary>
         public readonly struct TowerPlate
         {
             public readonly string Prefab;
             public readonly int Class;
-            public readonly float Y, ZPos, ZNeg;
-            public TowerPlate(string prefab, int cls, float y, float zPos, float zNeg)
+            public readonly float X, Y, ZPos, ZNeg, WinU;
+            public readonly bool OnHead;
+            public TowerPlate(string prefab, int cls, float y, float zPos, float zNeg) : this(prefab, cls, 0f, y, zPos, zNeg, Classes[cls].WinU, true)
             {
+            }
+
+            public TowerPlate(string prefab, int cls, float x, float y, float zPos, float zNeg, float winU, bool onHead)
+            {
+                X = x;
+                WinU = winU;
+                OnHead = onHead;
                 Prefab = prefab;
                 Class = cls;
                 Y = y;
@@ -110,6 +120,12 @@ namespace SkiResortMod.Systems
             new TowerPlate("SkiLiftTowerDQ16HoldA", 0, 16.3258f, 0.1548f, -0.1573f),
             new TowerPlate("SkiLiftTowerDQ20HoldA", 0, 20.3258f, 0.1548f, -0.1573f),
             new TowerPlate("SkiLiftTowerGD20HoldA", 0, 20.427f, 0.1560f, -0.1560f),
+            // The T-bar's towers: a blank plate of 0.36 x 0.20 on the arm over the up lane side (number_plate_game of their manifests).
+            new TowerPlate("SkiTBarTower41A", 0, 0.70f, 4.34f, 0.0120f, -0.0120f, 0f, false),
+            new TowerPlate("SkiTBarTower44A", 0, 0.70f, 4.64f, 0.0120f, -0.0120f, 0f, false),
+            new TowerPlate("SkiTBarTower48A", 0, 0.70f, 5.04f, 0.0120f, -0.0120f, 0f, false),
+            new TowerPlate("SkiTBarTower41HoldA", 0, 0.70f, 4.54f, 0.0120f, -0.0120f, 0f, false),
+            new TowerPlate("SkiTBarTower44HoldA", 0, 0.70f, 4.84f, 0.0120f, -0.0120f, 0f, false),
         };
 
         /// <summary>The GD gantry beacon (our StaticObjectPrefab, a lit prop). On a headed tower the tile system places it,
@@ -238,12 +254,12 @@ namespace SkiResortMod.Systems
                 for (int i = 0; i < scratch.Count; i++)
                 {
                     Slot sl = scratch[i];
-                    float u = c.WinU + sl.OffsetCells * c.CellW;   // toward the viewer's right: -X on +Z, +X on -Z
+                    float u = plate.WinU + sl.OffsetCells * c.CellW;   // toward the viewer's right: -X on +Z, +X on -Z
                     float depth = TileDepthM + (sl.Front ? LayerM : 0f);
                     into.Add(new TileSpec
                     {
                         Key = Key(plate.Class, sl.Glyph), Class = plate.Class, Glyph = sl.Glyph,
-                        LocalPos = new float3(-s * u, plate.Y, zFace + s * depth), LocalRot = rot,
+                        LocalPos = new float3(plate.X - s * u, plate.Y, zFace + s * depth), LocalRot = rot,
                     });
                 }
             }

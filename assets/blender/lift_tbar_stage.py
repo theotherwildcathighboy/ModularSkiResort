@@ -4,7 +4,13 @@ lift_tbar_stage.py - preview pictures of the T-bar models (lift_tbar.py). Previe
     blender --background --factory-startup -t 4 --python-exit-code 1 --python assets/blender/lift_tbar_stage.py -- \
             --textures <assets/textures> --out <folder> [--chair <folder of SkiLiftTowerFG8Q>] [--scripts <vanilla scripts>] \
             [--bench <vanilla cache>] [--shots a,b] [--samples 32] [--old <earlier lift_tbar.py>] [--baked <assets/import>]
-            [--level 0] [--game-colors]
+            [--level 0] [--game-colors] [--packs <folder>]
+
+--packs writes <station>.blend for ski_icons_3d.py instead of pictures: the finished station with its maps, the line end toward
++Y as in a cs2_review pack (cs2_review.py cannot import these files, they have bones), and one empty bar behind the bull wheel.
+The icons of the two stations, with the default camera (ICON_MODE=bare makes <name>.png, ICON_MODE=card makes <name>Card.png):
+    ski_icons_3d.py -- <folder>/SkiTBarBaseA.blend <out> SkiTBarBaseStationBuildingCard - line=base,y=3.25,z=3.4,lanes=-1.5;1.5,r=0.04
+    ski_icons_3d.py -- <folder>/SkiTBarTopA.blend <out> SkiTBarTopStationBuildingCard - line=top,y=2.28,z=3.4,lanes=-1.5;1.5,r=0.04
 
 What is real and what is a stand-in
 -----------------------------------
@@ -56,6 +62,9 @@ GRADE = 0.20
 SLOPE_X0, SLOPE_X1 = 4.6, 80.0
 T1_X, T2_X, TOP_X = 26.0, 54.0, 84.0
 SAG = 0.18
+PACK_BAR_DEG = -50.0            # --packs: where the empty bar hangs on the bull wheel, 0 = straight behind it. Here the default
+                                # icon camera sees the full width of the crossbar, left of the wheel
+PACK_STICK_FAT = 0.035          # --packs: the stick and its crossbar are this much thicker on every side, to read at menu size
 SUN_EL = 36.0
 WALL_LIGHT = "WallLightShortRange01"      # one variant of the vanilla placeholder WallLightShortRangeRandom01
 JACKETS = ((0.75, 0.13, 0.10), (0.08, 0.25, 0.55), (0.90, 0.62, 0.08), (0.10, 0.45, 0.35), (0.35, 0.12, 0.42))
@@ -122,6 +131,7 @@ def args_():
     ap.add_argument("--samples", type=int, default=32)
     ap.add_argument("--baked", default=None, help="assets/import: show the finished files")
     ap.add_argument("--game-colors", action="store_true", help="with --baked: the recolor tints as the game reads them (sRGB)")
+    ap.add_argument("--packs", default=None, help="write the station packs for ski_icons_3d.py to this folder, no pictures")
     ap.add_argument("--level", type=int, default=0, help="with --baked: 1 or 2 = a lower level")
     return ap.parse_args(a)
 
@@ -840,6 +850,27 @@ class Stage:
         print(f"[stage] chair tower size x {min(p.x for p in zs):.2f}..{max(p.x for p in zs):.2f} y {min(p.y for p in zs):.2f}.."
               f"{max(p.y for p in zs):.2f} z {min(p.z for p in zs):.2f}..{max(p.z for p in zs):.2f}")
 
+    def pack(self, name, path):
+        """One station as an input of ski_icons_3d.py. The line end is -X in lift_tbar.py and +Y in a pack."""
+        turn = Matrix.Rotation(-math.pi / 2, 4, "Z")
+        inst = [self.put(name, turn)]
+        ang = math.radians(PACK_BAR_DEG)
+        rope = turn @ Vector((L.BULL_R * math.cos(ang), L.BULL_R * math.sin(ang), L.STATION_ROPE_Z))
+        before = set(bpy.data.objects)
+        self.bar(rope, ang, L.REACH_EMPTY, 0.0)
+        new = [o for o in bpy.data.objects if o not in before]
+        for o in new:
+            if "Stick" in o.name:
+                for v in o.data.vertices:
+                    v.co += v.normal * PACK_STICK_FAT
+        inst += new
+        for o in [q for q in bpy.data.objects if q not in inst]:
+            bpy.data.objects.remove(o, do_unlink=True)
+        for im in {n.image for o in inst for m in o.data.materials for n in m.node_tree.nodes if n.type == "TEX_IMAGE"}:
+            im.pack()                                # the tinted base color exists only in memory
+        bpy.ops.wm.save_as_mainfile(filepath=path)
+        print(f"[stage] pack {name}: {len(inst)} objects")
+
     def shoot(self, shot):
         key, eye, tgt, lens, res = SHOTS[shot]
         self.set_scene(key)
@@ -870,6 +901,14 @@ def main():
     a = args_()
     a.out = os.path.abspath(a.out)
     os.makedirs(a.out, exist_ok=True)
+    if a.packs:
+        if not a.baked:
+            raise SystemExit("--packs shows the finished files: pass --baked")
+        os.makedirs(a.packs, exist_ok=True)
+        for n in L.STATIONS:                         # a pack removes everything else, so each one gets its own stage
+            Stage(a).pack(n, os.path.join(os.path.abspath(a.packs), n + ".blend"))
+        print("[stage] PASS")
+        return
     want = a.shots.split(",") if a.shots else list(SHOTS)
     for s in want:
         if s not in SHOTS:

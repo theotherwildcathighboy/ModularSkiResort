@@ -98,9 +98,9 @@ export const BUILD_ITEM_ICON: Readonly<Record<BuildItemId, string>> = {
   topStationTram: "assetdb://global/b87f9a333891d2a5e720c7c6a33e2278", // SkiTramTopStationBuildingCard.png
   liftTram: "assetdb://global/3e078fee5f882252a00a10562f1521c8", // SkiTramLineCard.png
   // The T-bar has no card art yet: the fixed-grip cards stand in
-  baseStationTbar: ICON_BASE,
-  topStationTbar: ICON_TOP,
-  liftTbar: ICON_LINE,
+  baseStationTbar: "assetdb://global/533cd2b63e3e4c54b0f99dd58e636c51", // SkiTBarBaseStationBuildingCard.png
+  topStationTbar: "assetdb://global/51b6e8091a30fa08cf6c5f72467d5bd3", // SkiTBarTopStationBuildingCard.png
+  liftTbar: "assetdb://global/0e77b0dd0280e6522f05f9d5cbd038ac", // SkiTBarLineCard.png
   runNatural: "assetdb://global/a47d45b182fdb2d96054e43a07a12567", // SkiRunNaturalACard.png
   runGroomed: "assetdb://global/39e0ea0cc6f2afc51df7d862cb4dc483", // SkiRunGroomedACard.png
   runSnowmaking: "assetdb://global/6ba85d68b4edba124b061e1aba603418", // SkiRunSnowmakingACard.png
@@ -243,7 +243,7 @@ export const BUILDING_DRAW: Readonly<Partial<Record<BuildItemId, BuildingDraw>>>
   baseStationTram: { prefab: "SkiTramBaseStationBuilding", upkeep: 0, power: 1500, water: 0, garbage: 0, workers: 3, terrain: "level" },
   topStationTram: { prefab: "SkiTramTopStationBuilding", upkeep: 0, power: 0, water: 0, garbage: 0, workers: 0, terrain: "slope" },
   baseStationTbar: { prefab: "SkiTBarBaseStationBuilding", upkeep: 0, power: 700, water: 0, garbage: 0, workers: 1, terrain: "cut" },
-  topStationTbar: { prefab: "SkiTBarTopStationBuilding", upkeep: 0, power: 0, water: 0, garbage: 0, workers: 0, terrain: "slope" },
+  topStationTbar: { prefab: "SkiTBarTopStationBuilding", upkeep: 0, power: 0, water: 0, garbage: 0, workers: 0, terrain: "cut" },
   groomingShed: { prefab: "SkiGroomingShed", upkeep: 1500, power: 0, water: 0, garbage: 0, workers: 0, terrain: "level" },
   pumpHouse: { prefab: "SkiPumpHouse", upkeep: 1500, power: 0, water: 0, garbage: 0, workers: 0, terrain: "level" },
 };

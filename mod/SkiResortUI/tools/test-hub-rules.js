@@ -1139,9 +1139,9 @@ function run(srcDir) {
     if (fs.existsSync(staged)) for (const f of fs.readdirSync(staged).filter((f) => f.endsWith(".png.cid"))) byCid[fs.readFileSync(path.join(staged, f), "utf8").trim()] ??= f.slice(0, -4);
     const hubFiles = Object.entries(ITEMS.BUILD_ITEM_ICON).map(([id, url]) => [id, byCid[String(url).replace("assetdb://global/", "")] || "(no file)"]);
     const notCard = hubFiles.filter(([, f]) => !f.endsWith("Card.png")).map(([id, f]) => id + " -> " + f);
-    // The eleven flat glyphs (lift lines, run types, cat track, fence, rope line) keep the card in the menu too (owner verdict G1, 2026-11-16):
+    // The twelve flat glyphs (lift lines, run types, cat track, fence, rope line) keep the card in the menu too (owner verdict G1, 2026-11-16):
     // their twin is byte-identical on purpose. Every other Card file must differ from its twin.
-    const KEEP_CARD = new Set(["SkiChairliftLine", "SkiDetachableLine", "SkiGondolaLine", "SkiTramLine", "SkiRunCatTrackA", "SkiRunGroomedA",
+    const KEEP_CARD = new Set(["SkiChairliftLine", "SkiDetachableLine", "SkiGondolaLine", "SkiTramLine", "SkiTBarLine", "SkiRunCatTrackA", "SkiRunGroomedA",
       "SkiRunNaturalA", "SkiRunNightA", "SkiRunSnowmakingA", "SkiSafetyFence", "SkiRopeLine"]);
     // The snow sheds have no prefab icon (no UIObject: the hub is their only menu), so their Card has no bare twin.
     const HUB_ONLY = new Set(["SkiSnowShed08", "SkiSnowShed16", "SkiSnowShed24"]);
@@ -1151,10 +1151,7 @@ function run(srcDir) {
       if (!fs.existsSync(b)) return true;
       const same = fs.readFileSync(b).equals(fs.readFileSync(path.join(iconDir, c)));
       return KEEP_CARD.has(base) ? !same : same; });
-    // The T-bar has no card yet: its three items show the fixed-grip's (buildItems.ts). Its own art ends this list.
-    const STAND_IN = { baseStationTbar: "baseStation", topStationTbar: "topStation", liftTbar: "lift" };
-    eq("T17.13b the T-bar shows the fixed-grip's cards", Object.entries(STAND_IN).filter(([id, as]) => ITEMS.BUILD_ITEM_ICON[id] !== ITEMS.BUILD_ITEM_ICON[as]), []);
-    eq("T17.13 (T210) the hub shows the Card set; each Card file has a twin (bare, other bytes; the eleven flat glyphs identical; the hub-only sheds none)", [notCard, twins, cards.length + (fs.existsSync(path.join(iconDir, "SkiRopeLineCard.png")) ? 0 : 1) >= hubFiles.length - Object.keys(STAND_IN).length], [[], [], true]);
+    eq("T17.13 (T210) the hub shows the Card set; each Card file has a twin (bare, other bytes; the twelve flat glyphs identical; the hub-only sheds none)", [notCard, twins, cards.length + (fs.existsSync(path.join(iconDir, "SkiRopeLineCard.png")) ? 0 : 1) >= hubFiles.length], [[], [], true]);
   }
   const blocksOf = (txt) => {
     const re = /"\$type": "\d+\|Game\.Prefabs\.(\w+), Game"/g; const at = []; let m;
