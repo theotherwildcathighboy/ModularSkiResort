@@ -50,6 +50,11 @@ namespace SkiResortMod.Systems
                 math.abs(off.x * axis.y - off.y * axis.x) <= StationAlign.AttachTolM;
         }
 
+        /// <summary>The station takes this line end when it is loose: in reach of the tip, and the line goes on ahead of the stub.</summary>
+        /// <param name="next">The line's node after the end.</param>
+        public static bool Takes(float2 tip, float2 axis, float2 end, float2 next, float heldAheadM = 0f) =>
+            Reaches(tip, axis, end, heldAheadM) && !StationAlign.LineLeavesBackward(axis, end, next);
+
         /// <summary>The farthest that a stub of versions before 1.2 reached: half the widths of the two nets, most for the tram.</summary>
         public const float OldReachM = 16f;
 
