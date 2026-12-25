@@ -191,9 +191,9 @@ export function ProblemText({ p, t }: { p: ProblemRow; t: Translate }): JSX.Elem
 }
 
 /** The LiftLowSpan row: "Lift 1: chairs pass 1.2 m above the ground". detail is the height in tenths (0 = the carriers touch the
- *  ground). pct 1 = cabins. The tip names the span (LowSpanTip). */
+ *  ground). pct 1 = cabins, 2 = a T-bar's bars. The tip names the span (LowSpanTip). */
 function LowSpanText({ p, t, NAME }: { p: ProblemRow; t: Translate; NAME: string }): JSX.Element {
-  const CARRIERS = t(p.pct === 1 ? HUB_LOC.carriersCabins : HUB_LOC.carriersChairs);
+  const CARRIERS = t(p.pct === 1 ? HUB_LOC.carriersCabins : p.pct === 2 ? HUB_LOC.carriersBars : HUB_LOC.carriersChairs);
   return p.detail > 0
     ? <LocText entry={HUB_FMT.problemLiftLowSpan} args={{ NAME, CARRIERS, M: numArg(p.detail / 10, Unit.Height) }} />
     : <LocText entry={HUB_FMT.problemLiftLowSpanGround} args={{ NAME, CARRIERS }} />;
@@ -206,6 +206,7 @@ function LowSpanTip({ p, t }: { p: ProblemRow; t: Translate }): JSX.Element {
     : p.count > 0 || p.more > 0
       ? <LocText entry={HUB_FMT.lowSpanStation} args={{ N: numArg(Math.max(p.count, p.more), Unit.Integer) }} />
       : t(HUB_LOC.lowSpanStations);
+  if (p.pct === 2) return <LocText entry={HUB_FMT.problemTipLiftLowSpanTBar} args={{ WHERE }} />;
   /* the planner floors (C# LiftTowerPlanConstants): 3 m chairs and cabins, 5 m tram cabins */
   return <LocText entry={HUB_FMT.problemTipLiftLowSpan} args={{ WHERE, CHAIR: numArg(3, Unit.Height), TRAM: numArg(5, Unit.Height) }} />;
 }

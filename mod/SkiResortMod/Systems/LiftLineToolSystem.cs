@@ -1228,6 +1228,8 @@ namespace SkiResortMod.Systems
             m_Edit = new LiftLineEdit(m_C, a, b, ropeA, ropeB, m_Base.Kind != LiftLineEndKind.LooseEnd, end.Kind != LiftLineEndKind.LooseEnd);
             m_Edit.AnchorRunA = runA;
             m_Edit.AnchorRunB = runB;
+            if (m_C.FollowsGround)
+                m_Edit.BaseIsB = LiftLineInput.BaseIsB(RoleOf(m_Base), RoleOf(end), ropeA, ropeB);
             // A loose end is a tower of the built line: its rope deflection is judged with the built neighbor's rope point beyond it.
             string outerA = OuterPoint(m_Base, a, out m_Edit.OuterDistA, out m_Edit.OuterRopeA);
             string outerB = OuterPoint(end, b, out m_Edit.OuterDistB, out m_Edit.OuterRopeB);
@@ -1443,7 +1445,19 @@ namespace SkiResortMod.Systems
                 padStation = st;
                 padY = LiftLineInput.GroundEndStationY(pos.y, frontY);
                 anchorRun = LiftLineInput.ComingStationAnchorRunM(st);
-                float groundRope = LiftLineInput.GroundEndRope(m_C, st, pos.y, frontY, out source);
+                float groundRope;
+                if (math.isfinite(frontY) && st.LevelsApproach)
+                {
+                    float2 o = math.normalize(outward), right = new float2(o.y, -o.x);
+                    padY = StationAlign.LevelPlane(st, (z, x) =>
+                    {
+                        float2 q = pos.xz + o * (z - st.StubTipLocalZ) + right * x;
+                        return TerrainUtils.SampleHeight(ref hd, new float3(q.x, 0f, q.y));
+                    });
+                    groundRope = LiftLineInput.LevelEndRope(st, pos.y, padY, out source);
+                }
+                else
+                    groundRope = LiftLineInput.GroundEndRope(m_C, st, pos.y, frontY, out source);
                 if (anchorRun != 0f)
                     source += $", anchored {anchorRun:F1} m past the node";
                 return groundRope;
@@ -1728,12 +1742,33 @@ namespace SkiResortMod.Systems
             WaterSurfaceData<SurfaceWater> water = m_Water.GetSurfaceData(out JobHandle deps);
             deps.Complete();
             LiftTerrainSampler depth = water.depths.IsCreated ? (s, l) => WaterUtils.SampleDepth(ref water, edit.PointAt(s, l)) : (LiftTerrainSampler)null;
-            bool baseIsB = LiftLineInput.BaseIsB(RoleOf(m_Base), RoleOf(m_Top), edit.RopeA, edit.RopeB);
+            bool baseIsB = edit.BaseIsB ?? edit.RopeB < edit.RopeA;
             bool looseEnd = m_Base.Kind == LiftLineEndKind.LooseEnd || m_Top.Kind == LiftLineEndKind.LooseEnd;
-            m_TBarRefusal = LiftLineInput.TBarLine(plan, baseIsB, looseEnd, ground, m_RoadOnTrack, depth);
+            m_TBarRefusal = LiftLineInput.TBarLine(plan, baseIsB, looseEnd, ground, m_RoadOnTrack, depth, BuiltLengthM());
             if (m_TBarRefusal != TBarRefusal.None)
                 Mod.Log.Warn($"LiftLine [plan]: {TBarRules.KeyOf(m_TBarRefusal)} — not a line for a T-bar ({m_TBarRefusal}; base at end " +
                              $"{(baseIsB ? "B" : "A")}), so Build is refused");
+        }
+
+        /// <summary>The plan length of the built lines at this line's loose ends, m (0 without one). A line that closes a gap counts its
+        /// two parts, and a lift met at both ends counts once.</summary>
+        private float BuiltLengthM()
+        {
+            float sum = 0f;
+            int first = -1;
+            foreach (LineEnd end in new[] { m_Base, m_Top })
+            {
+                if (end.Kind != LiftLineEndKind.LooseEnd || !EntityManager.Exists(end.Node) || !LineEdgesOf(end.Node))
+                    continue;
+                for (int i = 0; i < m_NodeEdges.Count; i++)
+                    if (m_Census.TryGetRowOfLine(m_NodeEdges[i], out int row, out float horizontalM) && row != first)
+                    {
+                        first = row;
+                        sum += horizontalM;
+                        break;
+                    }
+            }
+            return sum;
         }
 
         private StationRole? RoleOf(LineEnd end) =>
@@ -1864,6 +1899,7 @@ namespace SkiResortMod.Systems
             m_Keepouts.Clear();
             m_RoadOnTrack = false;
             float head = edit.C.HalfWidthM + LiftLineEdit.KeepoutClearM;
+            TerrainHeightData hd = m_TerrainSystem.GetHeightData();
             using (var edges = m_LineEdgeQuery.ToEntityArray(Unity.Collections.Allocator.Temp))
             {
                 for (int i = 0; i < edges.Length; i++)
@@ -1883,13 +1919,15 @@ namespace SkiResortMod.Systems
                         half = 0.5f * ncd.m_Width;
                     }
                     Bezier4x3 curve = EntityManager.GetComponentData<Game.Net.Curve>(edges[i]).m_Bezier;
-                    float2 prev = curve.a.xz;
+                    float3 prev = curve.a;
                     for (int q = 1; q <= 4; q++)
                     {
-                        float2 next = MathUtils.Position(curve, q * 0.25f).xz;
-                        if (edit.KeepoutOf(prev, next, half + head, out float2 stretch))
+                        float3 next = MathUtils.Position(curve, q * 0.25f);
+                        if (edit.KeepoutOf(prev.xz, next.xz, half + head, out float2 stretch))
                             m_Keepouts.Add(stretch);
-                        m_RoadOnTrack |= edit.C.FollowsGround && edit.KeepoutOf(prev, next, half + TBarRules.TrackOuterM, out _);
+                        // riders ski under a high bridge
+                        m_RoadOnTrack |= edit.C.FollowsGround && edit.KeepoutOf(prev.xz, next.xz, half + TBarRules.TrackOuterM, out _) &&
+                                         (!hd.isCreated || TBarRules.RoadOnTrack(prev.y, TerrainUtils.SampleHeight(ref hd, prev), next.y, TerrainUtils.SampleHeight(ref hd, next)));
                         prev = next;
                     }
                 }

@@ -130,13 +130,13 @@ namespace SkiResortMod.Systems
     /// tower's number. TrainTower = the number of the tower whose rope goes furthest past what its sheave train follows
     /// (LiftCensus.Row.TrainTower). 0 = every train follows its rope. LowSpan = a span's carriers pass under the floor
     /// (LiftCensus.Row.LowSpan). LowFrom / LowTo = its tower numbers (0 = a station). LowTenths = LiftCensus.LowTenths of their height
-    /// above the ground. Cabins = the lift's carriers are cabins (gondola, tram), not chairs. IfPowered = the area's attraction with this
+    /// above the ground. Carriers = 0 chairs, 1 cabins (gondola, tram), 2 a T-bar's bars. IfPowered = the area's attraction with this
     /// lift's base station powered (one row), or with every no-power lift of the area powered (folded rows), the raw what-if. −1 = none.
     /// Build keeps it only above the attraction (GainOrNone), so the struct default 0 reads "none" too.</summary>
     public struct HubProblemLift
     {
         public int State; public bool Powered, HasBase, HasTop, CustomName; public byte Type; public bool Mixed; public int BendTenths, BendTower, TrainTower;
-        public bool LowSpan, Cabins; public int LowFrom, LowTo, LowTenths;
+        public bool LowSpan; public byte Carriers; public int LowFrom, LowTo, LowTenths;
         public int IfPowered;
         public byte Feed;   // LiftFeed at its base station (SkiCarrierSystem.FeedOf), Unknown = 0 (the LiftNoRiders row)
         public bool LongLine; public int Line;   // the lift's line held long (LiftRiderRules.LongLineStep) and the people in it (the LiftLongLine row)
@@ -1326,10 +1326,10 @@ namespace SkiResortMod.Systems
                 if (l.State >= 0 && l.State <= 2 && l.TrainTower > 0)
                     output.Add(Row(HubProblemCode.LiftTrainLimit, 1, liftIndex: k, count: l.TrainTower));
                 // 4d. The same lines with a span whose carriers pass under the floor: dim (1), a fact only. Count / More = the
-                // tower numbers at its ends (0 = a station), Detail = tenths of a meter above the ground, Pct = 1 for cabins.
+                // tower numbers at its ends (0 = a station), Detail = tenths of a meter above the ground, Pct = Carriers.
                 if (l.State >= 0 && l.State <= 2 && l.LowSpan)
                     output.Add(Row(HubProblemCode.LiftLowSpan, 1, liftIndex: k, count: l.LowFrom, more: l.LowTo, detail: l.LowTenths,
-                                   pct: l.Cabins ? 1 : 0));
+                                   pct: l.Carriers));
             }
 
             // 5-8. Lifts and runs of the area.

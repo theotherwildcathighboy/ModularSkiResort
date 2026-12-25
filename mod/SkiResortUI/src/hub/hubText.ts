@@ -183,6 +183,7 @@ export const HUB_LOC = {
   /* the LiftLowSpan row's {CARRIERS} (pct 1 = cabins: gondola, tram) and its tip's {WHERE} when both ends are stations */
   carriersChairs: ["SkiResort.Hub.CARRIERS[Chairs]", "chairs"],
   carriersCabins: ["SkiResort.Hub.CARRIERS[Cabins]", "cabins"],
+  carriersBars: ["SkiResort.Hub.CARRIERS[Bars]", "empty bars"],
   lowSpanStations: ["SkiResort.Hub.LOW_SPAN[Stations]", "Between the stations"],
   problemTipLiftTrainLimit: ["SkiResort.Hub.PROBLEM_TIP[LiftTrainLimit]", "Wheels tilt 30° beyond the tower's lean (detachables, gondolas 40°, tram saddles 60°) and fold 40° (trams 60°). Past that the rope leaves them."],
   /* C# HubProblemCode LiftBend (over LiftAlignMath.BendWarnDeg, 5 deg). Shown only. The lift is unchanged */
@@ -1356,7 +1357,7 @@ export const HUB_FMT = {
   problemLiftBend: ["SkiResort.Hub.PROBLEM[LiftBend]", "{NAME}: rope turns {DEG} at tower {N}"],
   /* {N} = the number of the tower whose rope goes furthest past what its sheave train follows (count) */
   problemLiftTrainLimit: ["SkiResort.Hub.PROBLEM[LiftTrainLimit]", "{NAME}: tower {N}'s wheels cannot follow the rope"],
-  /* {CARRIERS} = CARRIERS[Chairs] or [Cabins], {M} = their height above the ground in tenths shown with one decimal (detail / 10). The
+  /* {CARRIERS} = CARRIERS[Chairs], [Cabins] or [Bars], {M} = their height above the ground in tenths shown with one decimal (detail / 10). The
      tip names the span (a 1080 band row fits about 49 characters) */
   problemLiftLowSpan: ["SkiResort.Hub.PROBLEM[LiftLowSpan]", "{NAME}: {CARRIERS} pass {M} above the ground"],
   /* the same at or below the ground (detail 0) */
@@ -1364,6 +1365,8 @@ export const HUB_FMT = {
   /* C# HubProblemCode LiftLowSpan (LiftClearanceSystem: the planner's floor, LiftTowerPlanConstants FloorM). Shown only. The lift is
      unchanged. {WHERE} = LOW_SPAN[Towers], [Station] or [Stations] */
   problemTipLiftLowSpan: ["SkiResort.Hub.PROBLEM_TIP[LiftLowSpan]", "{WHERE}. To raise it, redraw that section: the lift tool keeps chairs and cabins {CHAIR} clear, tram cabins {TRAM}."],
+  /* the same on a T-bar */
+  problemTipLiftLowSpanTBar: ["SkiResort.Hub.PROBLEM_TIP[LiftLowSpanTBar]", "{WHERE}. To raise it, redraw that section: the lift tool keeps the empty bars off the snow."],
   /* {A}, {B} = the tower numbers at the span's ends (count, more) */
   lowSpanTowers: ["SkiResort.Hub.LOW_SPAN[Towers]", "Between towers {A} and {B}"],
   /* {N} = the span's one tower (count or more: the other end is a station) */

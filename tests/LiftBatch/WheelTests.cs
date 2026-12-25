@@ -286,7 +286,7 @@ namespace LiftBatch
                 double stepDeg = rev * 360.0 / 30.0;
                 Check(stepDeg < 10.0, W, def.Id + ": " + F(stepDeg) + " deg per frame at 30 fps");
             }
-            Check(loops == 3, W, "loop lift types " + loops + " (want 3: fixed grip, detachable, gondola)");
+            Check(loops == 4, W, "loop lift types " + loops + " (want 4: fixed grip, detachable, gondola, T-bar)");
         }
 
         // ── SN-1: the outer nose half follows the first span's rope ──────────────────────────────────────────────────────────────

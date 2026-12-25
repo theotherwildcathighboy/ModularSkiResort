@@ -331,7 +331,7 @@ namespace LiftBatch
             // the catalog has only these chairs: a new chair type needs its seat numbers here (no 6-pack exists)
             int chairs = 0;
             foreach (LiftTypeDef d in SkiCatalog.Lifts)
-                if (d.Id != "gondola" && d.Id != "tram")
+                if (d.Id != "gondola" && d.Id != "tram" && d.Id != "tbar")   // T-bar riders stand on their skis
                 {
                     chairs++;
                     s_Check(d.Id == "fixedGrip" || d.Id == "detachable", W, "a chair type without gear poses: " + d.Id);

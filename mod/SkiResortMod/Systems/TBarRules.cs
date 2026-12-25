@@ -80,6 +80,10 @@ namespace SkiResortMod.Systems
         public const float LevelTopM = 12f, LevelGrade = 0.05f;
         /// <summary>The empty bar keeps this over the snow in a span, m.</summary>
         public const float EmptyClearM = 0.50f;
+        /// <summary>A built line stands as it is, and its spans do not read as low, while it is at most this much under its floor, m.</summary>
+        public const float KeepTolM = 0.10f;
+        /// <summary>A bridge whose deck is this far over the ground clears the tallest tower and the rope, m: it is no road on the track.</summary>
+        public const float BridgeClearM = 7f;
         /// <summary>The most the rope may bend up at a tower with hold-down wheels: 8 degrees (two wheels).</summary>
         public const float HoldMaxRad = 0.13962634f;
         /// <summary>A tower whose rope bends up by more than this needs the hold-down head (0.25 degrees: rounding of a straight rope).</summary>
@@ -299,6 +303,10 @@ namespace SkiResortMod.Systems
             }
             return worst;
         }
+
+        /// <summary>A stretch of road stands in the riders' way: it lies lower than BridgeClearM over the ground at one of its ends.</summary>
+        public static bool RoadOnTrack(float deckA, float groundA, float deckB, float groundB) =>
+            math.min(deckA - groundA, deckB - groundB) < BridgeClearM;
 
         /// <summary>The first reason that this line cannot be a T-bar, before any tower is planned. <paramref name="mid"/> = the ground along
         /// the up lane from the base to the top, <paramref name="left"/> and <paramref name="right"/> at the track's edges.

@@ -407,6 +407,7 @@ namespace SkiResortMod.Systems
             m_Planner.FootAlong = built ? inner : null;   // their feet hold any pedestal float already
             m_Planner.EndAnchorRunA = runA;
             m_Planner.EndAnchorRunB = runB;
+            m_Planner.BaseAtB = c.FollowsGround ? LiftLineInput.BaseIsB(m_Census?.RoleOfNode(path[0].Node), m_Census?.RoleOfNode(path[n - 1].Node), ropeA, ropeB) : (bool?)null;
             LiftTowerPlan before;
             LiftTowerFit fit;
             try
@@ -425,6 +426,7 @@ namespace SkiResortMod.Systems
                 m_Planner.PreviousHeads = null;
                 m_Planner.FootAlong = null;
                 m_Planner.EndAnchorRunA = m_Planner.EndAnchorRunB = 0f;
+                m_Planner.BaseAtB = null;
             }
             LiftTowerPlan plan = fit.Plan;
             m_Fitted++;
@@ -490,7 +492,7 @@ namespace SkiResortMod.Systems
             if (sunk > 0)
                 cutNote += $"; {sunk} built tower(s) stand up to {F(sunkMax, "F2")} m over the ground now under them (our own cut sank it): judged at their feet (FIX-LIST 57)";
             string clearText = plan.Clear ? "every span clear" + plan.OverCapNote   // Never "clear" alone with a tower over its cap
-                : fit.Mode == LiftFitMode.Kept ? $"within {LiftTowerPlanner.KeepTolM:F1} m of the floor, kept as it stands" + plan.OverCapNote
+                : fit.Mode == LiftFitMode.Kept ? $"within {LiftTowerPlanner.KeepTol(c):F1} m of the floor, kept as it stands" + plan.OverCapNote
                 : "VIOLATED";
             if (writes == 0)
             {

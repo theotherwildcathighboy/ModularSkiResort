@@ -1742,6 +1742,7 @@ namespace SkiResortMod
                 // C# HubProblemCode LiftLowSpan's {CARRIERS} and its tip's {WHERE} when both ends are stations.
                 { "SkiResort.Hub.CARRIERS[Chairs]", "chairs" },
                 { "SkiResort.Hub.CARRIERS[Cabins]", "cabins" },
+                { "SkiResort.Hub.CARRIERS[Bars]", "empty bars" },
                 { "SkiResort.Hub.LOW_SPAN[Stations]", "Between the stations" },
                 { "SkiResort.Hub.PROBLEM_TIP[LiftTrainLimit]", "Wheels tilt 30° beyond the tower's lean (detachables, gondolas 40°, tram saddles 60°) and fold 40° (trams 60°). Past that the rope leaves them." },
                 { "SkiResort.Hub.PROBLEM_TIP[LiftBend]", "Past 5° at a tower the rope runs off the outer wheels. The lift still runs and scores." },
@@ -2340,11 +2341,12 @@ namespace SkiResortMod
                 { "SkiResort.Hub.PROBLEM[LiftBend]", "{NAME}: rope turns {DEG} at tower {N}" },
                 { "SkiResort.Hub.PROBLEM[LiftTrainLimit]", "{NAME}: tower {N}'s wheels cannot follow the rope" },
                 // C# HubProblemCode LiftLowSpan: a span's carriers pass under the planner's floor (LiftClearanceSystem). Shown only.
-                // {CARRIERS} = CARRIERS[Chairs] / [Cabins], {M} = meters, one decimal, rounded down; the Ground text when the carriers are at
+                // {CARRIERS} = CARRIERS[Chairs] / [Cabins] / [Bars], {M} = meters, one decimal, rounded down; the Ground text when the carriers are at
                 // or below the ground. The tip names the span: {WHERE} = LOW_SPAN[Towers] / [Station] / [Stations].
                 { "SkiResort.Hub.PROBLEM[LiftLowSpan]", "{NAME}: {CARRIERS} pass {M} above the ground" },
                 { "SkiResort.Hub.PROBLEM[LiftLowSpanGround]", "{NAME}: {CARRIERS} touch the ground" },
                 { "SkiResort.Hub.PROBLEM_TIP[LiftLowSpan]", "{WHERE}. To raise it, redraw that section: the lift tool keeps chairs and cabins {CHAIR} clear, tram cabins {TRAM}." },
+                { "SkiResort.Hub.PROBLEM_TIP[LiftLowSpanTBar]", "{WHERE}. To raise it, redraw that section: the lift tool keeps the empty bars off the snow." },
                 { "SkiResort.Hub.LOW_SPAN[Towers]", "Between towers {A} and {B}" },
                 { "SkiResort.Hub.LOW_SPAN[Station]", "Between tower {N} and the station" },
                 { "SkiResort.Hub.PROBLEM[SummitLodgeNotLiftServed]", "Summit lodges unreached: {N}" },
@@ -2984,6 +2986,7 @@ namespace SkiResortMod
                 { "SkiResort.LiftTool.TOWER", "Tower {N} of {COUNT}: {HEIGHT} tall. Chairs and cabins pass {CLEAR} above the ground here." },
                 { "SkiResort.LiftTool.TOWER_PINNED", "Tower {N} of {COUNT}: {HEIGHT} tall, placed by you. Chairs and cabins pass {CLEAR} above the ground at the tower." },
                 { "SkiResort.LiftTool.TOWER_LOW", "Tower {N} of {COUNT}: {HEIGHT} tall. Chairs and cabins come too close to the ground next to it." },
+                { "SkiResort.LiftTool.TOWER_BAND", "Tower {N} of {COUNT}: {HEIGHT} tall. The rope next to it is too low or too high for the bars." },
                 { "SkiResort.LiftTool.TOWER_TRAIN", "Tower {N} of {COUNT}: {HEIGHT} tall. The rope bends {DEG} here, past the {CAP} its wheels can follow." },
                 { "SkiResort.LiftTool.TOWER_SADDLE", "Tower {N} of {COUNT}: {HEIGHT} tall. The rope bends {DEG} over its saddle, past the {CAP} tram saddles are built for." },
                 // The rope leaves the tower steeper than the art's carrier clearance for its head (the chair or cabin hangs plumb and meets the train).
@@ -3022,7 +3025,7 @@ namespace SkiResortMod
                 { "SkiResort.LiftTool.TBAR_GRADE", "Cannot build: part of this slope is steeper than 45%, too steep for a T-bar." },
                 { "SkiResort.LiftTool.TBAR_DOWN", "Cannot build: the track goes downhill on the way up, and riders would ski into their bar." },
                 { "SkiResort.LiftTool.TBAR_TILT", "Cannot build: the ground tilts too much to the side for a T-bar track." },
-                { "SkiResort.LiftTool.TBAR_BAND", "Cannot build: the ground under the red part is too uneven for the bars to reach the riders." },
+                { "SkiResort.LiftTool.TBAR_BAND", "Cannot build: the rope is too low or too high over the red part. Move the line or its fixed towers." },
                 { "SkiResort.LiftTool.TBAR_TOP", "Cannot build: a T-bar needs {MIN} of level ground in front of its top station, where riders let go of the bar." },
                 { "SkiResort.LiftTool.TBAR_ROAD", "Cannot build: a road, track or path crosses the line, and T-bar riders ski on the ground." },
                 { "SkiResort.LiftTool.TBAR_WATER", "Cannot build: the line crosses water, and T-bar riders ski on the ground." },

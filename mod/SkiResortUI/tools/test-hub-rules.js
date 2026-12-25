@@ -1678,7 +1678,7 @@ function run(srcDir) {
       [status.includes("HUB_FMT.problemLiftTrainLimit} args={{ NAME, N }}"), status.includes("HUB_LOC.problemTipLiftTrainLimit")],
       [true, true]);
   }
-  // T38 code 32 LiftLowSpan: a dim band row naming the lift, its carriers (pct 1 = cabins), their height (detail tenths, 0 = touching)
+  // T38 code 32 LiftLowSpan: a dim band row naming the lift, its carriers (pct 1 = cabins, 2 = bars), their height (detail tenths, 0 = touching)
   // and the span (count / more = tower numbers, 0 = a station). Its click flies to the low point (subject = the span's edge, no top).
   eq("T38.1 code 32: variant liftLowSpan, click lift, info glyph", [BIND.PROBLEM.LiftLowSpan,
     R.problemVariant(P(A, 32, 1, { count: 3 })), R.problemClick(P(A, 32, 1)), R.problemIcon(P(A, 32, 1)).tone],
@@ -1692,7 +1692,8 @@ function run(srcDir) {
         status.includes("t(HUB_LOC.lowSpanStations)"),
         status.includes("HUB_FMT.problemLiftLowSpan} args={{ NAME, CARRIERS, M: numArg(p.detail / 10, Unit.Height) }}"),
         status.includes("HUB_FMT.problemLiftLowSpanGround} args={{ NAME, CARRIERS }}"),
-        status.includes("p.pct === 1 ? HUB_LOC.carriersCabins : HUB_LOC.carriersChairs"),
+        status.includes("p.pct === 1 ? HUB_LOC.carriersCabins : p.pct === 2 ? HUB_LOC.carriersBars : HUB_LOC.carriersChairs") &&
+          status.includes("if (p.pct === 2) return <LocText entry={HUB_FMT.problemTipLiftLowSpanTBar} args={{ WHERE }} />;"),
         status.includes('case "liftLowSpan": body = <LowSpanTip p={p} t={t} />;') && status.includes("HUB_FMT.problemTipLiftLowSpan} args={{ WHERE, CHAIR: numArg(3, Unit.Height), TRAM: numArg(5, Unit.Height) }}")],
       [true, true, true, true, true, true, true, true]);
   }

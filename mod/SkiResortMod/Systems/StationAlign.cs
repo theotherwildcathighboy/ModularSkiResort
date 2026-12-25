@@ -433,6 +433,37 @@ namespace SkiResortMod.Systems
         public static StationTerrainKind CatalogKindOf(StationDef station) =>
             station != null && !SkiMath.IsFinite(station.PadBackLocalZ) ? StationTerrainKind.Slope : StationTerrainKind.Pad;
 
+        /// <summary>A station that levels its approach stands at most this far under the highest ground of its pad, m. On a steeper hill the
+        /// ground in front of it stays uneven, and the lift tool refuses the line.</summary>
+        public const float MaxSinkM = 6f;
+
+        /// <summary>The height of a station that levels its approach (StationDef.LevelsApproach): the lowest ground of its pad, from the lot
+        /// front to PadBackLocalZ, as wide as the riders' tracks, but no more than MaxSinkM under the highest. The pad only cuts, so ground
+        /// lower than the station would stay a step. <paramref name="groundAt"/> reads the terrain by local z and x. NaN when it knows
+        /// none.</summary>
+        internal static float LevelPlane(StationDef station, LiftTerrainSampler groundAt)
+        {
+            const int steps = 7;
+            float lo = float.PositiveInfinity, hi = float.NegativeInfinity;
+            for (int i = 0; i <= steps; i++)
+                for (int side = -1; side <= 1; side++)
+                {
+                    float g = groundAt(math.lerp(station.PadBackLocalZ, station.FrontLocalZ, i / (float)steps), side * TBarRules.TrackOuterM);
+                    if (!SkiMath.IsFinite(g))
+                        continue;
+                    lo = math.min(lo, g);
+                    hi = math.max(hi, g);
+                }
+            return float.IsPositiveInfinity(lo) ? float.NaN : math.max(lo, hi - MaxSinkM);
+        }
+
+        /// <summary>LevelPlane of a station that stands at <paramref name="origin"/> with <paramref name="rotation"/>.</summary>
+        internal static float LevelPlane(StationDef station, float3 origin, quaternion rotation, Func<float3, float> ground)
+        {
+            float3 o = new float3(origin.x, 0f, origin.z);
+            return LevelPlane(station, (z, x) => ground(o + math.mul(rotation, new float3(x, 0f, z))));
+        }
+
         /// <summary>THE station height rule of the build queue, one pure function for the placer in game (StationPlaceToolSystem.ResolveY)
         /// and for the planner's and the realizer's tower checks (LiftLineInput.PlanQueueLine). The station stands at
         /// <paramref name="origin"/> (xz) with <paramref name="rotation"/>. <paramref name="ground"/> gives the terrain at a world point
@@ -440,10 +471,11 @@ namespace SkiResortMod.Systems
         /// side (local z -lotDepthM), and takes StationY. The y falls back to the vanilla y, then to the origin. The stub tip is
         /// StubTip(origin, rotation, stubTipLocalZ, stubTipLocalX); a pad station cuts the ground there down to its plane and never fills,
         /// a slope station leaves it. The line tool reads the station's own rope lane anchor: StationY +
-        /// ropeAnchorLocalY (every queue line's end rope = station y + anchor, to 0.01 m).</summary>
+        /// ropeAnchorLocalY (every queue line's end rope = station y + anchor, to 0.01 m). A finite <paramref name="planeY"/> (LevelPlane)
+        /// takes the place of the rule.</summary>
         public static QueueStation PlaceStation(StationHeightRule rule, StationTerrainKind kind, float3 origin, quaternion rotation, float lotDepthM,
                                                 float stubTipLocalZ, float stubTipLocalX, float ropeAnchorLocalY, float placementOffsetY,
-                                                Func<float3, float> ground)
+                                                Func<float3, float> ground, float planeY = float.NaN)
         {
             var s = new QueueStation { Kind = kind };
             float3 o = new float3(origin.x, 0f, origin.z);
@@ -455,7 +487,8 @@ namespace SkiResortMod.Systems
                 s.LineSideGround = ground(o + math.mul(rotation, new float3(0f, 0f, -lotDepthM)));
             }
             float offset = SkiMath.IsFinite(placementOffsetY) ? placementOffsetY : 0f;
-            float y = StationY(rule, kind, s.FrontGround, s.OriginGround, s.LineSideGround, offset);
+            float y = SkiMath.IsFinite(planeY) && rule != StationHeightRule.VanillaFront ? planeY + offset
+                : StationY(rule, kind, s.FrontGround, s.OriginGround, s.LineSideGround, offset);
             if (!SkiMath.IsFinite(y))
             {
                 float vanilla = StationY(StationHeightRule.VanillaFront, kind, s.FrontGround, s.OriginGround, s.LineSideGround, offset);
@@ -475,7 +508,7 @@ namespace SkiResortMod.Systems
         public static QueueStation PlaceStation(StationHeightRule rule, StationDef station, float3 origin, quaternion rotation,
                                                 Func<float3, float> ground) =>
             PlaceStation(rule, CatalogKindOf(station), origin, rotation, station.FrontLocalZ, station.StubTipLocalZ, station.StubTipLocalX,
-                station.RopeAnchorLocalY, 0f, ground);
+                station.RopeAnchorLocalY, 0f, ground, station.LevelsApproach ? LevelPlane(station, origin, rotation, ground) : float.NaN);
 
         /// <summary>A planned lift as the queue builds it: PoseLift for the two stations, then PlaceStation at each. False (and default
         /// stations) when the pose is invalid or a row is missing.</summary>

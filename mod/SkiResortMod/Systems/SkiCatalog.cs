@@ -345,9 +345,12 @@ namespace SkiResortMod.Systems
         /// <summary>The back edge (prefab-local z, the line side) of the ground the station cuts down to its plane: its lot's cut window,
         /// the lot back edge + m_SmoothMinOffset.y of its BuildingTerraformOverride (BuildingUtils.cs:571-613; the flat zone stays inside
         /// it). A ground end plans with this pad (LiftLineInput.PadGround). Values: FG base -24, DQ / gondola base -28 (the 12 m runway),
-        /// DQ / gondola top -16, tram base -12 (no override: it levels its lot). NaN = the station keeps the slope (block A: FG top, tram
-        /// top). LiftBatch EI-48 compares it with the mirror.</summary>
+        /// T-bar base and top -20 (the same runway), DQ / gondola top -16, tram base -12 (no override: it levels its lot). NaN = the station
+        /// keeps the slope (FG top, tram top). LiftBatch EI-48 compares it with the mirror.</summary>
         public readonly float PadBackLocalZ;
+        /// <summary>A top station that levels the ground its line arrives over: its pad goes on past the stub tip (the T-bar's riders let go
+        /// of the bar there). A station cuts and never fills, so it stands as low as that ground (StationAlign.LevelPlane).</summary>
+        public bool LevelsApproach => Role == StationRole.Top && PadBackLocalZ < StubTipLocalZ - 0.5f;
 
         /// <summary>The LV stub (the station's own SkiLiftMarkerLV edge, the only way it takes power, PIPELINE §6), prefab-local, curve
         /// a and d. Base stations only: FG (5.7, 0, 4.5) -> (5.7, 0, 1.5) (1.1; 1.0.x shipped (6, 0, -7.5) -> (6, 0, -10.5), and
@@ -1140,7 +1143,7 @@ namespace SkiResortMod.Systems
                             new float3(-5.50f, 16.00f, -5.50f), new float3(5.50f, 16.00f, -5.50f), false, 0f, 16.00f, 12f, nan).WithRopeAnchorZ(-12f),
                     // The T-bar's lots are 16 x 16 m: the rope anchors lie close to the wheel, and the first tower must stand near them.
                     Station(lifts, Names.StationTBarBase, StationRole.Base, "tbar", new float3(0f, 3.40f, 0f), -8f, 30000, "baseStationTbar", false, 3.40f, 8f, -20f).WithLvStub(new float3(5.7f, 0f, 4.5f), new float3(5.7f, 0f, 1.5f)).WithRopeAnchorZ(-3.26f),
-                    Station(lifts, Names.StationTBarTop, StationRole.Top, "tbar", new float3(0f, 3.40f, 0f), -8f, 15000, "topStationTbar", false, 3.40f, 8f, nan).WithRopeAnchorZ(-2.28f),
+                    Station(lifts, Names.StationTBarTop, StationRole.Top, "tbar", new float3(0f, 3.40f, 0f), -8f, 15000, "topStationTbar", false, 3.40f, 8f, -20f).WithRopeAnchorZ(-2.28f),
                 };
 
                 // Lodge ladder. Jobs and Upkeep are the running numbers: ResortParkRulesSystem writes them over the prefab's at every load,

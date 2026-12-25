@@ -637,6 +637,13 @@ namespace SkiResortMod.Systems
         /// approach.</summary>
         internal bool IsStationNode(Entity node) => node != Entity.Null && StationOfNode(node) >= 0;
 
+        /// <summary>The role of the station whose connection node this is, or null.</summary>
+        internal StationRole? RoleOfNode(Entity node)
+        {
+            int s = node != Entity.Null ? StationOfNode(node) : -1;
+            return s < 0 ? (StationRole?)null : m_Stations[s].IsBase ? StationRole.Base : StationRole.Top;
+        }
+
         /// <summary>The first row (row order) whose tower past its train's limits stands on <paramref name="node"/> (LiftCensus.Row.TrainNode):
         /// the hub's LiftTrainLimit row sends that node to focusLift.</summary>
         internal bool TryGetRowOfTrainNode(Entity node, out LiftCensus.Row row)
@@ -2092,6 +2099,14 @@ namespace SkiResortMod.Systems
                 return ((long)row.Id.Index << 32 | (uint)row.Id.Version) * 1000003L ^
                        ((long)row.Top.Index << 32 | (uint)row.Top.Version);
             }
+        }
+
+        /// <summary>The row a line edge belongs to, and the row's plan length.</summary>
+        internal bool TryGetRowOfLine(Entity edge, out int row, out float horizontalM)
+        {
+            row = RowOfEdge(edge);
+            horizontalM = row >= 0 ? m_Census.Rows[row].HorizontalM : 0f;
+            return row >= 0;
         }
 
         private int RowOfEdge(Entity edge)

@@ -1,7 +1,7 @@
 // Every pure switch on a lift type id, called for EVERY catalog type (LI-1 to LI-3). A switch that forgets a new type answers its default
 // for an unknown id, and nothing in the game says so. So each type must either differ from the unknown id's answer, or stand here as a known
 // equal with its reason. LI-1: the switches. LI-2: the T-bar's own values. LI-3: a storm class or a named exception. LI-4: a park lift
-// counts for a park trail it reaches itself, with power and not closed.
+// counts for a park trail it reaches itself, with power and not closed. LI-5: a save with a T-bar in a build that does not offer it.
 
 using System;
 using System.Collections.Generic;
@@ -31,6 +31,7 @@ namespace LiftBatch
             Li2TBar();
             Li3Storms();
             Li4ParkLift();
+            Li5SwitchOff();
         }
 
         private static string S(double v) => v.ToString("R", CultureInfo.InvariantCulture);
@@ -53,7 +54,7 @@ namespace LiftBatch
             new Switch { Name = "LiftAlignMath.LeanFreeDeg", Of = id => S(LiftAlignMath.LeanFreeDeg(id)), SameAsUnknown = new[] { "detachable", "gondola" } },
             new Switch { Name = "LiftPitchRules.TerminalRunsM", Of = id => S(LiftPitchRules.TerminalRunsM(id)), SameAsUnknown = new[] { "tram" } },   // no loop
             new Switch { Name = "SkiLiftDayRules.LineSideM", Of = id => S(SkiLiftDayRules.LineSideM(id)) },
-            new Switch { Name = "LiftLineEdit.KnownType", Of = id => LiftLineEdit.KnownType(id).ToString() },
+            new Switch { Name = "LiftLineInput.KnownType", Of = id => LiftLineInput.KnownType(id).ToString() },
             new Switch { Name = "LiftTowerPlanConstants.For", Of = id => (LiftTowerPlanConstants.For(id) != null).ToString() },
             new Switch { Name = "LiftTowerPlanConstants.NetHeightRange", Of = Box, SameAsUnknown = new[] { "gondola" } },   // the default row is the gondola's
             new Switch { Name = "RiderGearRules.ModeFor", Of = id => RiderGearRules.ModeFor(KindOf(id), id, false, false, false).ToString(),
@@ -124,6 +125,41 @@ namespace LiftBatch
         {
             foreach (LiftTypeDef d in SkiCatalog.Lifts)
                 s_Check(StormRules.ClassOf(d.Id) > 0 != StormRules.RunsInStorms(d.Id), "LI-3", "\"" + d.Id + "\" has no storm class and is no named exception, or both");
+        }
+
+        /// <summary>A save with a T-bar, loaded in a build without the developer types. The switch only says what the menu offers: the names
+        /// resolve, the built line is a complete lift with its numbers, and no other code asks for the switch.</summary>
+        private static void Li5SwitchOff()
+        {
+            const string W = "LI-5";
+            LiftTypeDef def = SkiCatalog.LiftById("tbar");
+            s_Check(def != null && def.DevOnly, W, "the T-bar is no developer type any more: this test needs another one");
+            if (def == null)
+                return;
+            StationDef bas = SkiCatalog.StationByPrefab("SkiTBarBaseStationBuilding"), top = SkiCatalog.StationByPrefab("SkiTBarTopStationBuilding");
+            s_Check(bas != null && bas.LiftTypeIndex == def.Index && bas.Role == StationRole.Base && top != null && top.LiftTypeIndex == def.Index && top.Role == StationRole.Top,
+                    W, "the saved stations resolve to their catalog rows");
+            Program.World w = Program.StraightLift();
+            w.BeforeBuild = (edges, nodes, stations) =>
+            {
+                for (int i = 0; i < edges.Count; i++) { LiftCensus.Edge e = edges[i]; e.Type = (byte)def.Index; edges[i] = e; }
+                for (int i = 0; i < stations.Count; i++) { LiftCensus.Station s = stations[i]; s.Type = (byte)def.Index; stations[i] = s; }
+            };
+            w.Build();
+            s_Check(w.Census.Rows.Count == 1 && w.Census.Rows[0].State == LiftCensus.State.Complete && w.Census.Rows[0].Type == def.Index && !w.Census.Rows[0].Mixed,
+                    W, "the saved line is one complete T-bar");
+            s_Check(def.FixedPerMonth > 0f && def.SpeedMps > 0f && LiftTowerPlanConstants.For(def) != null && StormRules.ClassOf(def.Id) > 0, W, "it runs, costs and closes by its own numbers");
+            // Every read of the switch, by file: the hub's build items. A read in a system that moves, scores or bills would stop the saved lift.
+            string dir = System.IO.Path.Combine("mod", "SkiResortMod", "Systems"), catalog = System.IO.File.ReadAllText(System.IO.Path.Combine(dir, "SkiCatalog.cs"));
+            foreach (string file in System.IO.Directory.GetFiles(dir, "*.cs"))
+            {
+                string name = System.IO.Path.GetFileName(file);
+                if (System.IO.File.ReadAllText(file).Contains(".DevOnly"))
+                    s_Check(name == "SkiCatalog.cs" || name == "SkiResortHubUISystem.cs", W, name + " reads LiftTypeDef.DevOnly: a saved lift would depend on the build");
+            }
+            s_Check(!catalog.Contains("#if SKI_DEV"), W, "the catalog's rows do not depend on the build");
+            string hub = System.IO.File.ReadAllText(System.IO.Path.Combine(dir, "SkiResortHubUISystem.cs"));
+            s_Check(hub.Contains("(DevBuild || type == null || !type.DevOnly)") && hub.Contains("if (!m_ItemSent[item])"), W, "the hub neither shows nor starts its build items");
         }
 
         private static void Li4ParkLift()

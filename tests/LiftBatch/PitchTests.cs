@@ -50,6 +50,7 @@ namespace LiftBatch
             {
                 case "fixedGrip": lo = 120; hi = 1500; break;
                 case "detachable": lo = 180; hi = 2500; break;
+                case "tbar": lo = (int)TBarRules.MinLengthM; hi = (int)TBarRules.MaxLengthM; break;
                 default: lo = 500; hi = 3500; break;
             }
         }
@@ -111,6 +112,9 @@ namespace LiftBatch
                     case "detachable":
                         CheckNear(Check, t.DesignSpacingM, mean, 0.05 * t.DesignSpacingM, W, "detachable mean course pitch");
                         break;
+                    case "tbar":
+                        CheckNear(Check, t.DesignSpacingM, mean, 0.05 * t.DesignSpacingM, W, "tbar mean course pitch");
+                        break;
                     case "gondola":
                         // The field datum (a playtest log, ChairPinSystem OD-7 line): 56 cabins, 3,445 m.
                         CheckNear(Check, t.DesignSpacingM, 3445.0 / 56.0, 0.05 * t.DesignSpacingM, W, "gondola field pitch (12-11 playtest)");
@@ -167,6 +171,7 @@ namespace LiftBatch
                     case "fixedGrip": lo = 1200.0; hi = 2100.0; break;
                     case "detachable": lo = 1500.0; hi = 2700.0; break;
                     case "gondola": lo = 2000.0; hi = 3600.0; break;
+                    case "tbar": lo = 850.0; hi = 1500.0; break;   // two riders a bar, 1,200 by design; a short line has few bars
                     default: Check(false, W, "no band for '" + t.Id + "'"); continue;
                 }
                 Course(t, out double mean, out double min, out double max);

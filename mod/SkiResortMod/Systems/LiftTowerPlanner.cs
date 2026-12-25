@@ -1709,6 +1709,10 @@ namespace SkiResortMod.Systems
         /// caller's positions (NoteAt / NoteNode).</summary>
         private bool m_FromB;
 
+        /// <summary>The T-bar's base is end B (LiftLineInput.BaseIsB: the side its riders ski on). Null = the end with the lower
+        /// rope.</summary>
+        public bool? BaseAtB;
+
         /// <summary>Test hook (LiftBatch DirectionTests): Plan works from A as given, so the direction
         /// sweep shows that the rule binds (the plans differ by direction without it).</summary>
         internal bool AsGiven { get; set; }
@@ -1969,6 +1973,7 @@ namespace SkiResortMod.Systems
             (EndOuterDistA, EndOuterDistB) = (EndOuterDistB, EndOuterDistA);
             (EndOuterRopeA, EndOuterRopeB) = (EndOuterRopeB, EndOuterRopeA);
             (EndAnchorRunA, EndAnchorRunB) = (EndAnchorRunB, EndAnchorRunA);
+            BaseAtB = !BaseAtB;
         }
 
         /// <summary>A plan made from B, as seen from A. Nodes, spans and the profile are reversed, along = length - along (the "at" offsets
@@ -2138,6 +2143,7 @@ namespace SkiResortMod.Systems
                 }
             }
             m_N = m_Along.Count - 1;
+            m_NearM = m_C.FollowsGround ? m_C.MinSpanM - 0.01f : 0f;
             int count = m_N + 1;
             if (m_S.Length < count)
             {
@@ -2178,12 +2184,12 @@ namespace SkiResortMod.Systems
 
         /// <summary>The floor and the cap of a line whose riders stand on the ground (the T-bar). The rope over the up lane is where the
         /// bar reaches a rider's feet with its shortest and with its longest reach, each measured to the ground under those feet
-        /// (TBarRules.RideRopeY). An empty bar also clears the ground under both lanes. The up lane is the right one looking uphill, and
-        /// uphill is toward the end with the higher rope. The reach holds in every season: the floor counts the snow of a full winter on the
+        /// (TBarRules.RideRopeY). An empty bar also clears the ground under both lanes. The up lane is the right one looking from the
+        /// base to the top (BaseAtB). The reach holds in every season: the floor counts the snow of a full winter on the
         /// track (WinterLift), the cap counts none. The floor yields only at a station that stands too low, by up to StationSlackM.</summary>
         private void SampleBand(LiftTerrainSampler terrain)
         {
-            float up = m_RopeB >= m_RopeA ? 1f : -1f, lane = up * TBarRules.HalfGaugeM;
+            float up = BaseAtB ?? m_RopeB < m_RopeA ? -1f : 1f, lane = up * TBarRules.HalfGaugeM;
             float behindLo = TBarRules.FeetBehindM(TBarRules.RideReachMinM), behindHi = TBarRules.FeetBehindM(TBarRules.RideReachMaxM);
             for (int k = 0; k <= m_N; k++)
             {
@@ -2442,9 +2448,18 @@ namespace SkiResortMod.Systems
         /// reads under the shown floor (LiftBatch BT-12b).</summary>
         public const float LowSpanTolM = KeepTolM;
 
+        /// <summary>KeepTolM of a lift type. The T-bar's whole floor is 0.5 m, so its own tolerance is smaller (TBarRules.KeepTolM).</summary>
+        public static float KeepTol(LiftTowerPlanConstants c) => c.FollowsGround ? TBarRules.KeepTolM : KeepTolM;
+
+        /// <summary>LowSpanTolM of a lift type: its keep tolerance.</summary>
+        public static float LowSpanTol(LiftTowerPlanConstants c) => KeepTol(c);
+
         /// <summary>A span whose lowest carrier passes <paramref name="clearM"/> above the ground warns (LiftLowSpan) under the floor
         /// <paramref name="floorM"/> less LowSpanTolM. Warn only: the line is never changed.</summary>
         public static bool LowSpan(float clearM, float floorM) => clearM < floorM - LowSpanTolM;
+
+        /// <summary>LowSpan with the floor and the tolerance of a lift type.</summary>
+        public static bool LowSpan(float clearM, LiftTowerPlanConstants c) => clearM < c.FloorM - LowSpanTol(c);
 
         /// <summary>The signed xz offset of <paramref name="p"/> from the chord <paramref name="a"/> -> <paramref name="b"/> (left of
         /// the direction is positive). 0 for a chord shorter than 1 mm.</summary>
@@ -2476,7 +2491,7 @@ namespace SkiResortMod.Systems
         private static bool KeepClear(LiftTowerPlan p)
         {
             for (int i = 0; i < p.Spans.Length; i++)
-                if (p.Spans[i].HeightViolated || p.Spans[i].MinFloorMarginM < -KeepTolM)
+                if (p.Spans[i].HeightViolated || p.Spans[i].MinFloorMarginM < -KeepTol(p.Constants))
                     return false;
             return true;
         }
@@ -3016,7 +3031,7 @@ namespace SkiResortMod.Systems
                     // To the segment's end node.
                     float dEnd = m_S[j] - m_S[k];
                     float endViol = 0f;
-                    if (k > i && stop == j && (atNode || j - k >= minGap) && dEnd <= maxSpan && SlopeOk(k, mk, j, m_M[b]) &&
+                    if (k > i && stop == j && (atNode || (j - k >= minGap && !TooNear(k, j))) && dEnd <= maxSpan && SlopeOk(k, mk, j, m_M[b]) &&
                         (soft ? SoftArrive(k, rk, j, rj, out endViol)
                                 : SpanInterval(k, rk, j, out float lo, out float hi) && rj >= lo - Tol && rj <= hi + Tol))
                     {
@@ -3036,10 +3051,10 @@ namespace SkiResortMod.Systems
                     {
                         if (k2 == stop && stop < j)
                         {
-                            if (!atNode && k2 - k < minGap)
+                            if (!atNode && (k2 - k < minGap || TooNear(k, k2)))
                                 continue;
                         }
-                        else if (k2 > j - minGap || IsForbidden(k2) || NearStation(k2))
+                        else if (k2 > j - minGap || TooNear(k, k2) || TooNear(k2, j) || IsForbidden(k2) || NearStation(k2))
                             continue;
                         float lo2, hi2;
                         if (soft)
@@ -3328,7 +3343,7 @@ namespace SkiResortMod.Systems
                         rk = Rope(k, m);
                     }
                     // To the end node.
-                    if (k > i && j - k >= minGap && j - k <= maxGap && SpanInterval(k, rk, j, out float lo, out float hi) &&
+                    if (k > i && j - k >= minGap && !TooNear(k, j) && j - k <= maxGap && SpanInterval(k, rk, j, out float lo, out float hi) &&
                         rj >= lo - Tol && rj <= hi + Tol)
                     {
                         Cost c = from;
@@ -3342,7 +3357,7 @@ namespace SkiResortMod.Systems
                     // To an anchor (k2, m2).
                     for (int k2 = k + minGap; k2 <= math.min(j - minGap, k + maxGap); k2++)
                     {
-                        if (NearStation(k2) || !SpanInterval(k, rk, k2, out float lo2, out float hi2))
+                        if (NearStation(k2) || TooNear(k, k2) || TooNear(k2, j) || !SpanInterval(k, rk, k2, out float lo2, out float hi2))
                             continue;
                         int infill = InfillTowers(m_S[k2] - m_S[k]);
                         for (int m2 = 0; m2 < L; m2++)
@@ -3406,7 +3421,7 @@ namespace SkiResortMod.Systems
                     continue;
                 m_F[n] |= LiftPlanNodeFlags.Breakover;
                 int up = m_High[math.min(crest + 1, m_N)] >= m_High[math.max(crest - 1, 0)] ? crest + 1 : crest - 1;
-                if (up == k || up - i < minGap || j - up < minGap || NearStation(up) || IsForbidden(up))
+                if (up == k || up - i < minGap || j - up < minGap || TooNear(i, up) || TooNear(up, j) || NearStation(up) || IsForbidden(up))
                     continue;
                 if (InfillTowers(m_S[up] - m_S[i]) + InfillTowers(m_S[j] - m_S[up]) >
                     InfillTowers(m_S[k] - m_S[i]) + InfillTowers(m_S[j] - m_S[k]))
@@ -3451,7 +3466,7 @@ namespace SkiResortMod.Systems
                 // that leaves the halves no worse than the chosen split.
                 int up = m_High[math.min(crest + 1, m_N)] >= m_High[math.max(crest - 1, 0)] ? crest + 1 : crest - 1;
                 int minGap = MinGap();
-                if (up != k && up - i >= minGap && j - up >= minGap && !NearStation(up))
+                if (up != k && up - i >= minGap && j - up >= minGap && !TooNear(i, up) && !TooNear(up, j) && !NearStation(up))
                 {
                     int infill = InfillTowers(m_S[k] - m_S[i]) + InfillTowers(m_S[j] - m_S[k]);
                     int infillUp = InfillTowers(m_S[up] - m_S[i]) + InfillTowers(m_S[j] - m_S[up]);
@@ -3495,6 +3510,12 @@ namespace SkiResortMod.Systems
 
         private int MinGap() => math.max(1, (int)math.ceil(m_C.MinSpanM / m_C.StepM - 1e-4f));
 
+        /// <summary>Two samples nearer than the T-bar's shortest span. MinGap counts samples, and a T-bar's profile has one off the grid
+        /// (PlanCore), so there the meters decide too. Never true for the other types (m_NearM 0).</summary>
+        private bool TooNear(int a, int b) => m_S[b] - m_S[a] < m_NearM;
+
+        private float m_NearM;
+
         /// <summary>Sample k is inside a station's clearance (StationClearM from either end, in meters: the grid's last step is short, so a
         /// sample count alone let a tower stand 8 m from a 10 m-MinSpan station). Also true inside a crossed lift's corridor (InCrossBand).
         /// The NoClearance retry never lifts this part. It never lifts the floor at a station end either (StationFloorM: the
@@ -3514,7 +3535,7 @@ namespace SkiResortMod.Systems
             int minGap = MinGap();
             for (int k = i + minGap; k <= j - minGap; k++)
             {
-                if (NearStation(k))
+                if (NearStation(k) || TooNear(i, k) || TooNear(k, j))
                     continue;
                 int infill = InfillTowers(m_S[k] - m_S[i]) + InfillTowers(m_S[j] - m_S[k]);
                 for (int m = 0; m < m_C.Ladder.Length; m++)
@@ -3644,7 +3665,7 @@ namespace SkiResortMod.Systems
                 kHi = math.min(j - minGap, kHi);
                 for (int k = kLo; k <= kHi; k++)
                 {
-                    if (NearStation(k))
+                    if (NearStation(k) || TooNear(prev, k) || TooNear(k, j))
                         continue;
                     float sub = m_S[k] - m_S[prev];
                     float after = m_S[j] - m_S[k];
@@ -4254,6 +4275,7 @@ namespace SkiResortMod.Systems
                 {
                     if (k != k0 && NearStation(k)) { rej.Station++; continue; }
                     if (k != k0 && IsForbidden(k)) { rej.Removed++; continue; }
+                    if (k != k0 && (TooNear(m_K[n - 1], k) || TooNear(k, m_K[n + 1]))) { rej.Span++; continue; }
                     if (k != k0 && Grouped(n - 1, m_S[k], 0f, false, n + 1)) { rej.Group++; continue; }
                     for (int m = 0; m < L; m++)
                     {
@@ -4288,6 +4310,7 @@ namespace SkiResortMod.Systems
                     {
                         if (k1 != k0 && NearStation(k1)) { rej.Station++; continue; }
                         if (k1 != k0 && IsForbidden(k1)) { rej.Removed++; continue; }
+                        if (TooNear(m_K[n - 1], k1)) { rej.Span++; continue; }
                         int k2Lo = math.max(k0 - shiftS, k1 + pairMinS), k2Hi = math.min(m_K[n + 1] - minGap, k1 + pairMaxS);
                         for (int k2 = k2Lo; k2 <= k2Hi; k2++)
                         {
@@ -4296,6 +4319,7 @@ namespace SkiResortMod.Systems
                                 continue;
                             if (k2 != k0 && NearStation(k2)) { rej.Station++; continue; }
                             if (k2 != k0 && IsForbidden(k2)) { rej.Removed++; continue; }
+                            if (TooNear(k2, m_K[n + 1])) { rej.Span++; continue; }
                             if (Grouped(n - 1, m_S[k1], m_S[k2], true, n + 1)) { rej.Group++; continue; }
                             for (int m1 = 0; m1 < L; m1++)
                             {
@@ -4384,6 +4408,7 @@ namespace SkiResortMod.Systems
                                     continue;
                                 if (NearStation(k)) { rej.Station++; continue; }
                                 if (IsForbidden(k)) { rej.Removed++; continue; }
+                                if (side > 0 ? TooNear(k, m_K[far]) : TooNear(m_K[far], k)) { rej.Span++; continue; }
                                 if (side > 0 ? Grouped(n - 1, s0, m_S[k], true, far) : Grouped(far, m_S[k], s0, true, n == last ? -1 : n + 1))
                                 {
                                     rej.Group++;
@@ -4436,6 +4461,7 @@ namespace SkiResortMod.Systems
                                     continue;
                                 if (NearStation(k)) { rej.Station++; continue; }
                                 if (IsForbidden(k)) { rej.Removed++; continue; }
+                                if (side > 0 ? TooNear(k, m_K[q]) : TooNear(m_K[q], k)) { rej.Span++; continue; }
                                 if (side > 0 ? Grouped(n - 1, s0, m_S[k], true, q) : Grouped(q, m_S[k], s0, true, n == last ? -1 : n + 1))
                                 {
                                     rej.Group++;

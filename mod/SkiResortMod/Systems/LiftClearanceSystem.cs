@@ -225,7 +225,7 @@ namespace SkiResortMod.Systems
                                           OffChordM = LiftTowerPlanner.ChordOffsetM(ce.StartPos.xz, ce.EndPos.xz, rope.xz),
                                           LaneXzM = math.distance(curve.m_Bezier.a.xz, curve.m_Bezier.d.xz),
                                           ChordXzM = math.distance(ce.StartPos.xz, ce.EndPos.xz) };
-                    if (LiftTowerPlanner.LowSpan(clear, c.FloorM))
+                    if (LiftTowerPlanner.LowSpan(clear, c))
                         low = true;
                 }
             }
@@ -250,7 +250,7 @@ namespace SkiResortMod.Systems
                         we = kv.Key;
                     }
                 Mod.Log.Info($"Towers [clearance]: pass {m_Passes} ({m_PassWhy}) {m_Low.Count} span(s) whose carriers pass under the floor " +
-                             $"(3 m, tram 5 m, less {TolM:F1})" +
+                             $"(3 m, tram 5 m, less {TolM:F1}; T-bar {TBarRules.EmptyClearM:F1} m, less {TBarRules.KeepTolM:F1})" +
                              (m_Low.Count > 0 ? $", worst {w.ClearM:F2} m above the ground on edge {we.Index}:{we.Version} at " +
                                                 $"({w.At.x:F0}, {w.At.z:F0}) [{DetailText(we)}]" : string.Empty) +
                              $"; {m_PassLanes} rope lane(s), {m_PassSamples} samples, {ms:F2} ms over {m_PassFrames} frame(s), at most {maxMs:F2} " +

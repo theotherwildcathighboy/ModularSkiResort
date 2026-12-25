@@ -117,7 +117,9 @@ namespace LiftBatch
                     float drop = LiftMoverMath.CarrierDrop(c.HangM, c.GripTopAboveRopeM);
                     Check(math.abs(drop - (c.HangM - c.GripTopAboveRopeM)) < 1e-6f, "align/AL-1 " + c.Prefab,
                           "drop " + F(drop) + " != HangM " + F(c.HangM) + " - rope point " + F(c.GripTopAboveRopeM));
-                    Check(c.GripTopAboveRopeM > 0f && drop > 0f && drop < c.HangM, "align/AL-1 " + c.Prefab,
+                    // the T-bar's hanger clamps the rope at its own origin: nothing of the carrier is over the rope
+                    bool atRope = def.Id == "tbar" && c.GripTopAboveRopeM == 0f && drop == c.HangM;
+                    Check(atRope || (c.GripTopAboveRopeM > 0f && drop > 0f && drop < c.HangM), "align/AL-1 " + c.Prefab,
                           "rope point " + F(c.GripTopAboveRopeM) + " m below the grip top must be inside the carrier (drop " + F(drop) + ")");
                     n++;
                 }

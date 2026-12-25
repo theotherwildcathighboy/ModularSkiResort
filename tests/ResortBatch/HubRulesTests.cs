@@ -1218,7 +1218,7 @@ namespace ResortBatch
             x = In(1, 1, 100, 4, 2);
             HubProblemLift low = L(0, true, true, true); low.LowSpan = true; low.LowFrom = 3; low.LowTo = 4; low.LowTenths = 12;
             HubProblemLift lowCabins = L(1, true, true, true); lowCabins.LowSpan = true; lowCabins.LowFrom = 0; lowCabins.LowTo = 1;
-            lowCabins.Cabins = true; lowCabins.TrainTower = 2;
+            lowCabins.Carriers = 1; lowCabins.TrainTower = 2;
             HubProblemLift lowOpen = L(2, true, true, true); lowOpen.LowSpan = true; lowOpen.LowFrom = 5; lowOpen.LowTo = 0; lowOpen.LowTenths = 29;
             HubProblemLift lowUnfinished = L(3, true, true, false); lowUnfinished.LowSpan = true; lowUnfinished.LowFrom = 1; lowUnfinished.LowTo = 2;
             x.Lifts = Ls(low, lowCabins, lowOpen, lowUnfinished);

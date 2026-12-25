@@ -4025,7 +4025,7 @@ namespace SkiResortMod.Systems
                         BendTenths = l.BendTenths, BendTower = l.BendTower, // the LiftBend row
                         TrainTower = l.TrainTower,                          // the LiftTrainLimit row
                         LowSpan = l.LowSpan, LowFrom = l.LowFrom, LowTo = l.LowTo, LowTenths = l.LowTenths,   // the LiftLowSpan row
-                        Cabins = l.Type == "gondola" || l.Type == "tram",
+                        Carriers = l.Type == "gondola" || l.Type == "tram" ? (byte)1 : l.Type == "tbar" ? (byte)2 : (byte)0,
                         // The row's raw "if fixed" (HubProblems.Build keeps it only above the attraction)
                         IfPowered = !hasResult || !HubRules.ShowsNoPower(l.State, l.Powered) ? -1
                             : noPowerRows >= 2 ? ifAllPowered

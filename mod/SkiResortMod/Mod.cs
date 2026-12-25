@@ -649,6 +649,9 @@ namespace SkiResortMod
             // ResidentAISystem's BoardingJob adds the follower to the leader's vehicle without a HasBuffer check (:3984). In Modification4B
             // (GroupGuard) it came one frame late. A plain UpdateAt sorts after every vanilla Modification system.
             updateSystem.UpdateAt<SkiGroupCutSystem>(SystemUpdatePhase.ModificationEnd);
+            // The T-bar stations' level ground: the preview's height and the redraw of a built pad. ModificationEnd is load-bearing: the
+            // frame's preview and new stations exist, and the frame's Deleted ones are not destroyed yet.
+            updateSystem.UpdateAt<TBarStationPadSystem>(SystemUpdatePhase.ModificationEnd);
             // Ski carriers: skiers ski down the runs. Load-bearing: Modification4B, registered AFTER the SkiRiderSystem line (so
             // it sorts after SkiRiderSystem, whose top unload calls this system's TopHandoff) and BEFORE SkiCustodyHeal: a ski carrier
             // deleted this frame still carries Deleted here, and its skier must be moved onto a new carrier or released in this frame

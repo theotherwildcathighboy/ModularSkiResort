@@ -285,7 +285,7 @@ namespace LiftBatch
                     if (comp.TryGetProperty("m_Voltage", out JsonElement v))
                         voltage = v.GetInt32();
             Check(voltage == 0, w, "SkiLiftMarkerLV's ElectricityConnection m_Voltage is " + voltage + ", want 0 (Low)");
-            Check(bases == 4 && tops == 4, w, "4 base and 4 top stations checked; got " + bases + " / " + tops);
+            Check(bases == 5 && tops == 5, w, "5 base and 5 top stations checked; got " + bases + " / " + tops);
         }
 
         // LV-7 constants. The vanilla PowerLinePole8m01 mesh, its 3 insulators (mesh-local x, y, z; the vanilla dump) and the vanilla
@@ -405,7 +405,7 @@ namespace LiftBatch
                 }
                 s_Report.Add(line);
             }
-            Check(bases == 4, w, "4 base stations checked; got " + bases);
+            Check(bases == 5, w, "5 base stations checked; got " + bases);
         }
 
         private static string V(float3 v) => "(" + F(v.x) + ", " + F(v.y) + ", " + F(v.z) + ")";
@@ -459,7 +459,7 @@ namespace LiftBatch
                                  " m from the stub tip");
                 }
             }
-            Check(rows == 8, w, "8 catalog stations checked against the mirror; got " + rows);
+            Check(rows == 10, w, "10 catalog stations checked against the mirror; got " + rows);
         }
 
         // Tram 2 (Mod.log 1790-1846): ground (5448, -5687) -> ground (4835, -6201), 800 m, nodes y 1470.12 / 1608.99 (terrain 1469.99 /

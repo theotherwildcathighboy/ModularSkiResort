@@ -1,0 +1,4 @@
+{
+  "comment": "Name prefixes of prefabs that are in gamedata-mirror but must not ship yet: their catalog type is DevOnly. tools/freeze-shipped.ps1 leaves them out of shipped-prefabs.json, preflight SHIPPED does not ask for them. Gate: tools/check-unreleased.js. To release a type, take DevOnly off its catalog row and its prefix out of this list, then run the freeze.",
+  "prefixes": ["SkiTBar"]
+}

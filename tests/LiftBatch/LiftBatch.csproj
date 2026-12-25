@@ -217,6 +217,7 @@
     <Compile Include="..\..\mod\SkiResortMod\Systems\TBarRules.cs" Link="TBarRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\StormRules.cs" Link="StormRules.cs" />
     <Compile Include="TBarTests.cs" />
+    <Compile Include="LiftIdsTests.cs" />
     <!-- plan bends at towers (census row, hub number, tool joint): the LiftBend warning -->
     <Compile Include="BendTests.cs" />
     <!-- r61: the planner, the fit and the problem check on one rope model: the station rope anchor, the lanes inside the sides (LF). -->
