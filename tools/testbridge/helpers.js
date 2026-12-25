@@ -410,13 +410,16 @@ window.__dsave = async (name) => {
     let last;
     for (let t0 = Date.now(); Date.now() - t0 < 90000;) {
       await __sleep(1000);
-      if (__dfind("Yes").length) { log.push("Yes shown (overwrite?) NOT clicked"); return "stopped " + log.join(" | "); }
+      if (__dfind("Yes").length) {   // the name exists: answer No and close the menu, or the next load waits behind this window
+        log.push("Yes shown (overwrite?) NOT clicked, " + (__dtext("No") ? "No clicked" : "no No button")); await __sleep(800); engine.trigger("game.setActiveScreen", 0);
+        return "stopped " + log.join(" | ");
+      }
       last = await __dbinding("menu", "lastSaveName");
       if (last === name) break;
     }
     if (last !== name) return "not saved: lastSaveName reads " + JSON.stringify(last) + " after 90 s | " + log.join(" | ");
     await __sleep(1000);
-    const rs = __dtext("Resume Game");
+    const rs = engine.trigger("game.setActiveScreen", 0);
     return "saved " + name + " resume " + (rs ? 1 : 0) + " target " + tg.previous + " | " + log.join(" | ");
   } finally { await __cmd({ op: "saveTarget", name: tg.previous }); }
 };
