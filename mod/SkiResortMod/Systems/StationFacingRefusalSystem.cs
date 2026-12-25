@@ -100,6 +100,8 @@ namespace SkiResortMod.Systems
             m_Disabled = false;
             m_Episode.Reset();
             RefusingNow = false;
+            m_BankEpisode.Reset();
+            RefusingBankNow = m_Judged = false;
             if (m_Armed)
                 Mod.Log.Info(SkiLog.ArmedLine("StationFacing", "StationFacing: ARMED — a lift station preview snapped onto a built line's end node (either stub node) with the line behind " +
                       "its stub gets the game's Error (red preview, cannot be placed)"));
@@ -123,6 +125,8 @@ namespace SkiResortMod.Systems
             if (m_TempObjectQuery.IsEmptyIgnoreFilter || m_ToolSystem.activeTool is LiftLineToolSystem)
             {
                 Settle(0, null);
+                SettleBank(null);
+                m_Judged = false;
                 return;
             }
             if (!m_ValidationComponents.m_ErrorMap.IsCreated)
@@ -134,7 +138,7 @@ namespace SkiResortMod.Systems
             catch (Exception e)
             {
                 m_Disabled = true;
-                RefusingNow = false;
+                RefusingNow = RefusingBankNow = false;
                 m_Error.Fail(nameof(StationFacingRefusalSystem), " — the reversed-station refusal is off until the next game load (a " +
                                                                  "station can snap onto a line end facing away again). Please report this " +
                                                                  "stack", e);
@@ -146,7 +150,7 @@ namespace SkiResortMod.Systems
             if (!m_PrefabCatalog.IsResolved)
                 return;
             m_Refused.Clear();
-            string firstWhat = null;
+            string firstWhat = null, bank = null;
             using (NativeArray<Entity> objects = m_TempObjectQuery.ToEntityArray(Allocator.Temp))
             using (NativeArray<PrefabRef> prefabs = m_TempObjectQuery.ToComponentDataArray<PrefabRef>(Allocator.Temp))
             {
@@ -163,9 +167,17 @@ namespace SkiResortMod.Systems
                         ReadSnappedEnds();
                         endsRead = true;
                     }
-                    if (m_SnappedEnds.Count == 0)
-                        break;   // no built line end is part of this frame's preview: nothing can be refused
                     Transform t = EntityManager.GetComponentData<Transform>(s);
+                    if (m_SnappedEnds.Count == 0)
+                    {
+                        // no built line end is part of this frame's preview: only the ground can refuse the station
+                        if (RefusesBank(s, def, t))
+                        {
+                            m_Refused.Add(s);
+                            bank = $"{def.Prefab} at ({t.m_Position.x:F1}, {t.m_Position.y:F1}, {t.m_Position.z:F1})";
+                        }
+                        continue;
+                    }
                     float2 axis = StationAlign.Axis(t.m_Rotation);
                     float2 tip = StationAlign.StubTip(t.m_Position, t.m_Rotation, def.StubTipLocalZ, def.StubTipLocalX).xz;
                     float2 inner = StationAlign.StubInner(t.m_Position, t.m_Rotation, def.StubTipLocalZ, def.StubTipLocalX).xz;
@@ -187,7 +199,8 @@ namespace SkiResortMod.Systems
             }
 
             TempRefusal.MarkErrors(m_ValidationComponents, m_Refused);
-            Settle(m_Refused.Count, firstWhat);
+            Settle(firstWhat == null ? 0 : m_Refused.Count, firstWhat);
+            SettleBank(bank);
         }
 
         /// <summary>The station's yaw in degrees as the Temp dump prints it (local -Z = the stub axis).</summary>

@@ -222,9 +222,9 @@ namespace SkiResortMod.Systems
         /// neighbors never alike (the golden ratio sequence).</summary>
         public static float EmptyYaw(int index) => (2f * math.frac((index & 0xFFFF) * 0.61803399f + 0.5f) - 1f) * EmptyYawMaxRad;
 
-        /// <summary>The soft edge of a station's level ground, m (LiftLineInput.PadApronM). The ramp up to the top station's: how steep its fill makes
-        /// it (under MaxGrade, because the rope has to clear the edge too), and how steep it may be at all.</summary>
-        public const float PadApronM = 8f, FillRampGrade = 0.42f, MaxRampGrade = 0.55f;
+        /// <summary>The soft edge of a station's level ground, m (LiftLineInput.PadApronM), also the farthest the game draws a pad past its lot.
+        /// MaxRampGrade = how steep the last meters up to the top station's pad may be.</summary>
+        public const float PadApronM = 8f, MaxRampGrade = 0.55f;
 
         // ================================================================ a bar on its loop
 

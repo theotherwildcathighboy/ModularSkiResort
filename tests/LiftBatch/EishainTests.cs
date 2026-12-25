@@ -705,14 +705,14 @@ namespace LiftBatch
             // 20 m floor next to the top end. Before, a tower 10 m from the end carried the rope over the crest (the game would refuse it,
             // LP-34). Now the last span stays low over the crest: PLAN_LOW, and the over-cap tower stays.
             Check(key == "PLAN_LOW" && !p.Sound && p.OverCapTowers >= 1, w + " over cap kept", "key " + key + ": " + Desc(p));
-            // PadGround per catalog row: bases and the T-bar top hold 12 m past the stub tip, other tops and the tram base 0, the FG top and tram top keep the slope.
+            // PadGround per catalog row: bases hold 12 m past the stub tip, the T-bar top 8 m, the T-bar and tram bases and other tops 0, the FG top and tram top keep the slope.
             foreach (LiftTypeDef def in SkiCatalog.Lifts)
                 foreach (StationRole role in new[] { StationRole.Base, StationRole.Top })
                 {
                     StationDef st = SkiCatalog.StationOf(def.Index, role);
                     float reach = LiftLineInput.PadReachM(st);
                     bool keeps = (def.Id == "fixedGrip" || def.Id == "tram") && role == StationRole.Top;
-                    float want = keeps ? float.NaN : (role == StationRole.Base && def.Id != "tram") || st.LevelsApproach ? 12f : 0f;
+                    float want = keeps ? float.NaN : st.LevelsApproach ? 8f : role == StationRole.Base && def.Id != "tram" && def.Id != "tbar" ? 12f : 0f;
                     Check(keeps ? !math.isfinite(reach) : math.abs(reach - want) < 1e-3f, w + " reach", st.Prefab + ": reach " + F(reach) + ", want " + F(want));
                 }
             Check(LiftLineInput.PadGround(110f, 0f, bas, 100f) == 100f && LiftLineInput.PadGround(110f, 12f, bas, 100f) == 100f &&
@@ -720,7 +720,10 @@ namespace LiftBatch
                   LiftLineInput.PadGround(95f, 0f, bas, 100f) == 95f, w + " ground", "pad, runway edge, apron half, apron end, never fills");
             StationDef level = SkiCatalog.StationOf(SkiCatalog.LiftById("tbar").Index, StationRole.Top);
             Check(LiftLineInput.PadGround(95f, 0f, level, 100f) == 100f && LiftLineInput.PadGround(110f, 0f, level, 100f) == 100f &&
-                  math.abs(LiftLineInput.PadGround(90f, 16f, level, 100f) - 95f) < 1e-3f, w + " level", "the T-bar top's pad cuts and fills");
+                  LiftLineInput.PadGround(90f, 8f, level, 100f) == 100f && LiftLineInput.PadGround(90f, 8.01f, level, 100f) == 90f, w + " level", "the T-bar top's pad ends hard, 8 m past the lot");
+            StationDef soft = SkiCatalog.StationOf(SkiCatalog.LiftById("tbar").Index, StationRole.Base);
+            Check(LiftLineInput.PadGround(110f, 0f, soft, 100f) == 100f && math.abs(LiftLineInput.PadGround(110f, 4f, soft, 100f) - 105f) < 1e-3f &&
+                  LiftLineInput.PadGround(110f, 8f, soft, 100f) == 110f && LiftLineInput.PadGround(95f, 4f, soft, 100f) == 95f, w + " soft", "the T-bar base's bank is 8 m long, never fills");
             Check(LiftLineInput.PadGround(110f, 0f, SkiCatalog.StationOf(SkiCatalog.LiftById("fixedGrip").Index, StationRole.Top), 100f) == 110f,
                   w + " keeps slope", "the FG top keeps the slope: its ground end reads the raw ground");
             s_Report.Add("EI-55 pad: plane A node " + F(planeA - yA) + ", B node " + F(planeB - yB) + " | " + e.Describe() + " | key " + key +
