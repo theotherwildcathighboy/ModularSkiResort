@@ -466,6 +466,8 @@ export const HUB_LOC = {
   buyersWordVeryLow: ["SkiResort.Hub.BUYERS_WORD[veryLow]", "most buyers put off"],
   moneyPriceLineOff: ["SkiResort.Hub.MONEY_PRICE_LINE[Off]", "Lift tickets off · no ticket income"],
   moneySaleNone: ["SkiResort.Hub.MONEY_SALE_LINE[None]", "No pass sales yet"],
+  // every lift was kept closed for a full day (hubRules.passesNoLift)
+  moneySaleNoLift: ["SkiResort.Hub.MONEY_SALE_LINE[NoLift]", "None for sale: every lift closed for a full day"],
   moneySaleTicketsOff: ["SkiResort.Hub.MONEY_SALE_LINE[TicketsOff]", "No pass sales while lift tickets are off"],
   moneyRiseNone: ["SkiResort.Hub.MONEY_RISE_LINE[None]", "No price rise"],
   // the month strip legend (MoneyView MonthStrip)
@@ -526,6 +528,8 @@ export const HUB_LOC = {
   liftCostReducedNoOpenRun: ["SkiResort.Hub.LIFT_COST_REDUCED[NoOpenRun]", "A tenth: no open trail"],
   // the player's Close lift holds it (LiftRow.billedClosed)
   liftCostReducedClosed: ["SkiResort.Hub.LIFT_COST_REDUCED[Closed]", "A tenth: closed by you"],
+  // closed by the player, outside the lift hours, not yet for a full day (hubRules.liftCostFullClosed)
+  liftCostFullClosed: ["SkiResort.Hub.LIFT_COST_FULL_CLOSED", "Full price until closed for a full day"],
   liftsTotalLength: ["SkiResort.Hub.LIFTS_TOTAL_LENGTH", "Total lift length"],
   liftsTotalCapacity: ["SkiResort.Hub.LIFTS_TOTAL_CAPACITY", "Capacity, running lifts"],
   liftsRatedCapacity: ["SkiResort.Hub.LIFTS_TOTAL_CAPACITY_RATED", "All complete lifts"],
@@ -1460,7 +1464,7 @@ export const HUB_FMT = {
   runsMissingNoLift: ["SkiResort.Hub.RECEIPT_MISSING[Runs.NoLift]", "{N} no <icon:lift>"],
   liftsMissingNoPower: ["SkiResort.Hub.RECEIPT_MISSING[Lifts.NoPower]", "{N} without <icon:power>"],
   liftsMissingUnfinished: ["SkiResort.Hub.RECEIPT_MISSING[Lifts.Unfinished]", "{N} unfinished"],
-  liftsClosedForDay: ["SkiResort.Hub.RECEIPT_TIP[LiftsClosed]", "{N} you keep closed: no points."],
+  liftsClosedForDay: ["SkiResort.Hub.RECEIPT_TIP[LiftsClosed]", "{N} you kept closed: no points."],
   liftsMissingSeason: ["SkiResort.Hub.RECEIPT_MISSING[Lifts.Season]", "{N} off-season"],
   receiptMissingVertical: ["SkiResort.Hub.RECEIPT_MISSING[Vertical]", "To the full bonus: {M}"],
   receiptMissingLodges: ["SkiResort.Hub.RECEIPT_MISSING[LodgeBase]", "Other lodges: {E} of 24"],

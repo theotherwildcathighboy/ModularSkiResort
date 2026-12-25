@@ -167,7 +167,7 @@ namespace SkiResortMod.Systems
             // Appended: the player's Close lift is on at either station (SkiLiftService). A lift the player closed carries nobody;
             // in summer mode it adds nothing and is no sightseeing lift (LiftAdds). Default false = the old behavior.
             public bool PlayerClosed;
-            // Appended: the player closed it through one whole lift day and did not open it since (SkiLiftChargeSystem.IsClosedForDay). It
+            // Appended: the player closed it through one whole lift day, and no game hour open since (SkiLiftChargeSystem.IsClosedForDay). It
             // adds nothing in any season, nor to the as-if-open score. A shorter close keeps its winter value. Default false.
             public bool ClosedForDay;
         }

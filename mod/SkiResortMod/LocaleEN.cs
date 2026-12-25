@@ -1872,7 +1872,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.RECEIPT_MISSING[Runs.NoLift]", "{N} no <icon:lift>" },
                 { "SkiResort.Hub.RECEIPT_MISSING[Lifts.NoPower]", "{N} without <icon:power>" },
                 { "SkiResort.Hub.RECEIPT_MISSING[Lifts.Unfinished]", "{N} unfinished" },
-                { "SkiResort.Hub.RECEIPT_TIP[LiftsClosed]", "{N} you keep closed: no points." },
+                { "SkiResort.Hub.RECEIPT_TIP[LiftsClosed]", "{N} you kept closed: no points." },
                 { "SkiResort.Hub.RECEIPT_MISSING[Lifts.Season]", "{N} off-season" },
                 { "SkiResort.Hub.RECEIPT_MISSING[Vertical]", "To the full bonus: {M}" },
                 { "SkiResort.Hub.RECEIPT_MISSING[LodgeBase]", "Other lodges: {E} of 24" },
@@ -1985,6 +1985,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.BUYERS_WORD[veryLow]", "most buyers put off" },
                 // In place of the buyers' words once the passes in force reach the area's limit (SkiPassRules.PassLimit)
                 { "SkiResort.Hub.MONEY_PRICE_LINE[Off]", "Lift tickets off · no ticket income" },
+                { "SkiResort.Hub.MONEY_SALE_LINE[NoLift]", "None for sale: every lift closed for a full day" },
                 { "SkiResort.Hub.MONEY_SALE_LINE[TicketsOff]", "No pass sales while lift tickets are off" },
                 { "SkiResort.Hub.MONEY_RISE_LINE[None]", "No price rise" },
                 { "SkiResort.Hub.MONEY_LEGEND[Sale]", "On sale" },
@@ -2024,6 +2025,7 @@ namespace SkiResortMod
                 // A complete, powered lift whose ski area has no counted run (hubText.ts liftCostReducedNoOpenRun).
                 { "SkiResort.Hub.LIFT_COST_REDUCED[NoOpenRun]", "A tenth: no open trail" },
                 { "SkiResort.Hub.LIFT_COST_REDUCED[Closed]", "A tenth: closed by you" },
+                { "SkiResort.Hub.LIFT_COST_FULL_CLOSED", "Full price until closed for a full day" },
                 { "SkiResort.Hub.LIFTS_TOTAL_LENGTH", "Total lift length" },
                 { "SkiResort.Hub.LIFTS_TOTAL_CAPACITY", "Capacity, running lifts" },
                 { "SkiResort.Hub.LIFTS_TOTAL_CAPACITY_RATED", "All complete lifts" },

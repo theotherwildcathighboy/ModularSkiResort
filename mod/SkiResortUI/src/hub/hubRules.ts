@@ -1585,6 +1585,12 @@ export function passesSoldOut(l: { passLimit: number; passesInForce: number } | 
   return !!l && !!win && (win.phase === "opening" || win.phase === "stepped") && l.passLimit > 0 && l.passesInForce >= l.passLimit;
 }
 
+/** No pass is for sale because the player kept every lift closed for a full day: a limit of 0 set by the lifts (C# PassLimitOf names nothing
+ *  for a limit of 0 by the price). Only in the sale months. */
+export function passesNoLift(l: { passLimit: number; passLimitBy: number } | null | undefined, win: PlanWindow | null): boolean {
+  return !!l && !!win && (win.phase === "opening" || win.phase === "stepped") && l.passLimit === 0 && l.passLimitBy === SKI_DAY_LIMIT.Lifts;
+}
+
 /** The "sold before the season" pass row is drawn under the season's pass row once the pre-season sale sold a pass, and only while
  *  it is a part of the season's figure: before the lifts open every pass is a pre-season pass, and the Income head, the Passes
  *  row and this row read one figure three times. */
@@ -2139,6 +2145,12 @@ export function liftCostReason(row: LiftRow): LiftCostReason {
   return "noOpenRun";
 }
 
+/** A lift the player closed (LIFT_CLOSED_WHY, LIFT_SERVICE of its riders row) that is still billed in full: outside the lift hours (`night`),
+ *  before it was closed for a full day. */
+export function liftCostFullClosed(row: LiftRow, why: number, service: number, night: boolean): boolean {
+  return !!row && night && !row.billedReduced && row.costClosed >= 0 && why === LIFT_CLOSED_WHY.Player && service === LIFT_SERVICE.Closed;
+}
+
 export type LiftTone = "normal" | "warn" | "dim";
 
 export function liftMark(status: number): { ring: boolean; tone: LiftTone } {
@@ -2596,10 +2608,10 @@ export function verticalShort(l: ResortLive | null | undefined): number {
   return l.verticalShortM;
 }
 
-/** The area's lifts that add nothing because the player closed them for a whole lift day (LiftRow.counted false with power; not one held for
- *  the season, whose line names it). */
+/** The area's lifts that add nothing because the player closed them for a whole lift day (a complete lift not counted with power, one just
+ *  opened too until it was open for an hour; not one held for the season, whose line names it). */
 export function liftsClosedForDay(areaLifts: readonly LiftRow[]): number {
-  return areaLifts.filter((r) => r.billedClosed && r.powered && !r.counted && r.status !== LIFT_STATUS.Closed).length;
+  return areaLifts.filter((r) => r.costClosed >= 0 && r.powered && !r.counted && r.status !== LIFT_STATUS.Closed).length;
 }
 
 /** The Lifts row's missing counts: complete lifts without power, unfinished lines and lifts held for the season

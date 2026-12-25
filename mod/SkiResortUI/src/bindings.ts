@@ -1467,7 +1467,7 @@ export interface ResortLive {
   passLimit: number;
   /** The households that hold one of this season's passes from this area. -1 unknown. */
   passesInForce: number;
-  /** What sets the limit (C# SkiDayLimit): 1 the trails, 2 the lodges, 4 the lifts. 0 unknown. */
+  /** What sets the limit (C# SkiDayLimit): 1 the trails, 2 the lodges, 4 the lifts. 0 unknown, or the price alone (a limit of 0). */
   passLimitBy: number;
   /** The lift ticket a destination pass is judged against (C# SkiWorthRules.PassTicket): the area's ticket, at most the one that earns the
    *  most from ski days there. -1 unknown. */

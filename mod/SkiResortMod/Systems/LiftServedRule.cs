@@ -72,7 +72,7 @@ namespace SkiResortMod.Systems
             public float TopMarginM;      // ≤ 0 (struct default) = SkiCatalog.FixedGrip.TopMarginM
             public float2 TopXZ;          // the top station's HV stub tip xz. NaN when the top is not in the last build
             public bool ParkLift;         // the row's type adds to a terrain park it serves (LiftTypeDef.ParkLift)
-            // Closed by the player through a whole lift day (SkiLiftChargeSystem.MarkClosedForDay): it serves nothing until it opens again.
+            // Closed by the player through a whole lift day (SkiLiftChargeSystem.MarkClosedForDay): it serves nothing until it was open for a game hour.
             // Power does not change that, so the as-if-open pass (AllPowered) leaves it out too. Default false.
             public bool ClosedForDay;
 
@@ -1938,9 +1938,10 @@ namespace SkiResortMod.Systems
     {
         public bool Known;          // the lift has been observed at least once
         public bool InHours;        // the last observation lay in the lift hours of a season day
-        public bool SinceOpening;   // closed at every observation since this lift day opened
-        public bool WholeDay;       // closed through one whole lift day and not opened since: it counts for nothing
-        public bool Low;            // closed by the player, the lift costs the held share now (once its last rider is off)
+        public bool Shut, Ran;      // in this lift day: closed at an observation, open for LiftClosedRule.HoldFrames in the lift hours
+        public uint OpenSince;      // the sim frame since which it is open in the lift hours without a break
+        public bool WholeDay;       // closed through one whole lift day and not Ran since: it counts for nothing
+        public bool Low;            // while the player has it closed, the lift costs the held share (once its last rider is off)
     }
 
     /// <summary>The "closed" signal of a lift: its ski area has no open run. This is the state SkiLiftChargeSystem bills "at 25 %: no open
@@ -2065,32 +2066,45 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>One observation of the player's Close, once per charge snapshot. <paramref name="season"/>: the lift has lift days now (its
-        /// area is not held for the season); <paramref name="inHours"/>: inside its lift hours; <paramref name="storm"/>: a storm holds it.
-        /// WholeDay starts when the hours end of a lift day it was closed in from the opening on; the hours of a day without a season count
-        /// for nothing, and an open lift is never in it. Low follows the Close in the lift hours. Outside them it needs WholeDay, and in a storm it
-        /// stays as it was, so a lift that would stand anyway is not made cheaper by a click. Opening the lift ends both at once.
-        /// The first observation (a load, a new lift) takes <paramref name="playerClosed"/> for both.</summary>
-        public static void StepPlayerClose(ref PlayerCloseState s, bool playerClosed, bool season, bool inHours, bool storm)
+        /// area is not held for the season); <paramref name="offSeason"/>: its area is held and out of its season dates;
+        /// <paramref name="inHours"/>: inside its lift hours; <paramref name="storm"/>: a storm holds it.
+        /// Both states end once the lift is open for HoldFrames in the lift hours. A shorter opening changes nothing.
+        /// WholeDay starts when a lift day ends in which it was closed and did not run that long. It is never on in the off-season.
+        /// Low starts with a Close in the lift hours, or without a season. At the end of a lift day it is WholeDay. At night and in a storm it
+        /// stays as it was, so a lift that would stand anyway is not made cheaper by a click, and one closed all summer stays cheap in its first
+        /// night. The first observation (a load, a new lift) takes <paramref name="playerClosed"/>.</summary>
+        public static void StepPlayerClose(ref PlayerCloseState s, bool playerClosed, bool season, bool offSeason, bool inHours, bool storm, uint now)
         {
-            bool day = season && inHours, was = s.InHours, first = !s.Known;
+            bool was = s.InHours, first = !s.Known;
             s.Known = true;
-            s.InHours = day;
-            if (first || !playerClosed)
+            s.InHours = season && inHours;
+            if (first || playerClosed || !inHours)   // not s.InHours: with every lift closed the area can be held for want of a served trail
+                s.OpenSince = now;
+            if (first)
             {
-                s.SinceOpening = s.WholeDay = s.Low = playerClosed;
+                s.WholeDay = playerClosed && season && !offSeason;
+                s.Low = playerClosed;
+                s.Shut = s.InHours && playerClosed;
+                s.Ran = s.InHours && !playerClosed;
                 return;
             }
-            if (day && !was)
-                s.SinceOpening = true;
-            else if (!day)
+            if (unchecked(now - s.OpenSince) >= HoldFrames)
             {
-                s.WholeDay |= was && season && s.SinceOpening;
-                s.SinceOpening = false;
+                s.Ran = true;
+                s.WholeDay = s.Low = false;
             }
-            if (!season || (inHours && !storm))
+            if (s.InHours)
+                s.Shut |= playerClosed;
+            else
+            {
+                if (was && season)   // a lift day ended
+                    s.Low = s.WholeDay |= s.Shut && !s.Ran;
+                s.Shut = s.Ran = false;
+            }
+            if (playerClosed && (!season || (inHours && !storm)))
                 s.Low = true;
-            else if (!inHours)
-                s.Low = s.WholeDay;
+            if (offSeason)
+                s.WholeDay = false;
         }
 
         /// <summary>The billing's area state: a lift bills NoOpenRun only while its area has no counted

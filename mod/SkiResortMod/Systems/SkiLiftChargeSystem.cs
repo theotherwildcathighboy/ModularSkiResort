@@ -184,10 +184,15 @@ namespace SkiResortMod.Systems
 
         private const byte PairSeasonClosed = 1, PairOutOfHours = 2, PairRests = 4, PairNoPower = 8, PairClosedForDay = 16;
 
-        /// <summary>The player closed the lift through one whole lift day and did not open it since (PlayerCloseState.WholeDay): it adds nothing to
-        /// the attraction and serves no trail. Before the first snapshot of a load it is the saved Close, as in that snapshot. Main thread.</summary>
+        /// <summary>The player closed the lift through one whole lift day and did not open it for a game hour since (PlayerCloseState.WholeDay): it
+        /// adds nothing to the attraction and to the pass limit, and serves no trail. Never in the off-season. Before the first snapshot of a load
+        /// it is the saved Close while a ski area has its season. Main thread.</summary>
         internal bool IsClosedForDay(Entity stationA, Entity stationB) =>
-            m_Snapshots == 0 && !m_Disabled ? PlayerClosed(stationA) || PlayerClosed(stationB) : PairFlag(stationA, stationB, PairClosedForDay);
+            m_Snapshots == 0 && !m_Disabled ? (PlayerClosed(stationA) || PlayerClosed(stationB)) && Season.AnyOpen()
+                                            : PairFlag(stationA, stationB, PairClosedForDay);
+
+        private SkiSeasonSystem m_Season;
+        private SkiSeasonSystem Season => m_Season ??= World.GetOrCreateSystemManaged<SkiSeasonSystem>();
 
         /// <summary>Sets ClosedForDay on the served rule's lifts (the census fills everything else).</summary>
         internal void MarkClosedForDay(List<LiftServedRule.Lift> lifts)
@@ -585,8 +590,10 @@ namespace SkiResortMod.Systems
                 if (complete)
                 {
                     m_PlayerClose.TryGetValue(new LiftKey(id, top), out playerClose);
-                    LiftClosedRule.StepPlayerClose(ref playerClose, PlayerClosed(baseStation) || PlayerClosed(top), !areaClosed, !outOfHours,
-                                                   SkiHazardSystem.StormHeld(baseStation));
+                    bool observed = playerClose.Known;
+                    LiftClosedRule.StepPlayerClose(ref playerClose, PlayerClosed(baseStation) || PlayerClosed(top), !areaClosed,
+                                                   (seasonClosed || !areaKnown) && !Season.IsOpen(sign), !outOfHours, SkiHazardSystem.StormHeld(baseStation), frame);
+                    playerClose.Known = observed || areaKnown;   // after a load the area waits for its ratings: the first settled state is the first one
                     m_PlayerCloseNext[new LiftKey(id, top)] = playerClose;
                 }
                 SkiMoneyRules.LiftBilling billing = SkiMoneyRules.LiftChargeBillingOf(complete, noPowerHeld, areaOpen, playerHeld && playerClose.Low);

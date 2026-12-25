@@ -154,49 +154,77 @@ namespace LiftBatch
         private static void PlayerCloseDays(Func<bool, string, string, bool> check)
         {
             const string W = "season/TS125-CLOSE";
-            // closed(h), season(h) and storm(h) by the hour since midnight of the first day; the answer holds the state after each observation
-            PlayerCloseState[] Days(int hours, Func<double, bool> closed, Func<double, bool> season = null, Func<double, bool> storm = null)
+            // closed(h), season(h) and storm(h) by the hour since midnight of the first day; the answer holds the state after each observation.
+            // load(h): the state is new at this observation, as after a load
+            PlayerCloseState[] Days(int hours, Func<double, bool> closed, Func<double, bool> season = null, Func<double, bool> storm = null, Func<double, bool> load = null)
             {
                 var log = new PlayerCloseState[hours * 10];
                 PlayerCloseState s = default;
                 for (int i = 0; i < log.Length; i++)
                 {
                     double h = i / 10.0, day = h % 24.0;
-                    LiftClosedRule.StepPlayerClose(ref s, closed(h), season == null || season(h), day >= 9.0 && day < 16.0, storm != null && storm(h));
+                    bool open = season == null || season(h);
+                    if (load != null && load(h))
+                        s = default;
+                    LiftClosedRule.StepPlayerClose(ref s, closed(h), open, !open, day >= 9.0 && day < 16.0, storm != null && storm(h), (uint)(i * 1093));
                     log[i] = s;
                 }
                 return log;
             }
             PlayerCloseState At(PlayerCloseState[] log, double h) => log[(int)Math.Round(h * 10.0)];
-            double LowShare(PlayerCloseState[] log) => Array.FindAll(log, x => x.Low).Length / (double)log.Length;
+            // the share of ten days in which the lift is closed at the low price
+            double LowShare(Func<double, bool> closed)
+            {
+                PlayerCloseState[] log = Days(240, closed);
+                int n = 0;
+                for (int i = 0; i < log.Length; i++)
+                    n += log[i].Low && closed(i / 10.0) ? 1 : 0;
+                return n / (double)log.Length;
+            }
 
             PlayerCloseState[] kept = Days(72, h => h >= 10.0);
             check(!At(kept, 9.9).Low && At(kept, 10.0).Low && At(kept, 15.9).Low && !At(kept, 16.0).Low && !At(kept, 32.9).Low && At(kept, 33.0).Low && At(kept, 45.0).Low &&
                   At(kept, 71.9).Low, W, "closed at 10: the tenth in the lift hours, at night from the first whole day on");
             check(!At(kept, 20.0).WholeDay && !At(kept, 39.9).WholeDay && At(kept, 40.0).WholeDay && At(kept, 71.9).WholeDay, W,
                   "a lift closed at 10 counts for nothing before one whole lift day is over, or still counts after it");
-            check(LowShare(Days(240, h => h >= 16.1 && (h % 24.0 >= 16.1 || h % 24.0 < 8.9))) == 0.0, W, "closing every evening and opening every morning is cheaper");
-            check(LowShare(Days(240, h => h >= 15.8 && (h % 24.0 >= 15.8 || h % 24.0 < 9.2))) < 0.03, W, "closing just before the end of the lift hours makes the night cheaper");
+            check(LowShare(h => h >= 16.1 && (h % 24.0 >= 16.1 || h % 24.0 < 8.9)) == 0.0, W, "closing every evening and opening every morning is cheaper");
+            check(LowShare(h => h >= 15.8 && (h % 24.0 >= 15.8 || h % 24.0 < 9.2)) < 0.03, W, "closing just before the end of the lift hours makes the night cheaper");
             check(!Array.Exists(Days(240, h => h % 24.0 >= 12.0 && h % 24.0 < 15.0), x => x.WholeDay), W, "a lift closed every afternoon counts for nothing");
             check(!Array.Exists(Days(240, h => false, h => h < 60.0 || h >= 150.0), x => x.WholeDay || x.Low), W, "an open lift reads closed for a day, in the season or off it");
 
             PlayerCloseState[] summer = Days(120, h => h >= 10.0, h => h >= 96.0);
-            check(!Array.Exists(summer, x => x.WholeDay && !x.Low) && !At(summer, 95.9).WholeDay && !At(summer, 111.9).WholeDay && At(summer, 112.0).WholeDay, W,
+            check(!At(summer, 95.9).WholeDay && !At(summer, 111.9).WholeDay && At(summer, 112.0).WholeDay, W,
                   "days without a season count as days the lift was kept closed");
-            PlayerCloseState[] ended = Days(120, h => h >= 10.0, h => h < 48.0);
-            check(At(ended, 47.9).WholeDay && At(ended, 119.9).WholeDay, W, "the end of the season opens a lift the player kept closed");
+            check(!Array.Exists(summer, x => x.WholeDay && !x.Low) && Array.TrueForAll(summer[100..], x => x.Low), W,
+                  "a lift closed all summer pays in full in the first night of the season");
+            PlayerCloseState[] clicked = Days(120, h => h >= 98.0, h => h >= 96.0);
+            check(!At(clicked, 98.0).Low && !At(clicked, 104.9).Low && At(clicked, 105.0).Low, W, "a lift closed in the first night of the season is cheaper at once");
+            PlayerCloseState[] ended = Days(120, h => h >= 10.0, h => h < 48.0), reloaded = Days(120, h => h >= 10.0, h => h >= 96.0, null, h => h == 60.0);
+            check(At(ended, 47.9).WholeDay && !At(ended, 48.0).WholeDay && !At(ended, 119.9).WholeDay && At(ended, 119.9).Low, W,
+                  "a lift closed in the off-season counts as closed for a day");
+            check(Array.TrueForAll(new[] { 50.0, 60.0, 80.0, 96.0, 111.9, 112.0, 119.9 }, h => At(summer, h).WholeDay == At(reloaded, h).WholeDay && At(summer, h).Low == At(reloaded, h).Low), W,
+                  "a load in the off-season changes what a closed lift counts for or costs");
+            PlayerCloseState tram = default;
+            LiftClosedRule.StepPlayerClose(ref tram, true, true, true, true, false, 0u);
+            LiftClosedRule.StepPlayerClose(ref tram, true, true, true, false, false, 1000u);
+            check(!tram.WholeDay && tram.Low, W, "a summer tram kept closed counts as closed for a day in the off-season, or pays in full at night");
 
             Func<double, bool> gale = h => h >= 11.0 && h < 14.0;
             PlayerCloseState[] inStorm = Days(24, h => h >= 12.0, null, gale), before = Days(24, h => h >= 10.0, null, gale);
             check(!At(inStorm, 13.9).Low && At(inStorm, 14.0).Low, W, "a lift closed while a storm holds it is cheaper before the storm is over");
             check(At(before, 10.5).Low && At(before, 12.0).Low && At(before, 15.0).Low, W, "a storm ends the tenth of a lift closed before it");
 
-            PlayerCloseState[] opened = Days(72, h => h >= 10.0 && !(h >= 44.0 && h < 44.5));
-            check(At(opened, 43.9).WholeDay && !At(opened, 44.0).WholeDay && !At(opened, 50.0).Low && !At(opened, 50.0).WholeDay && At(opened, 64.0).WholeDay, W,
-                  "opening a lift does not end its closed day at once, or a click at night keeps the tenth");
+            PlayerCloseState[] opened = Days(96, h => h >= 10.0 && !(h >= 58.0 && h < 59.5));
+            check(At(opened, 58.8).WholeDay && !At(opened, 59.0).WholeDay && !At(opened, 59.0).Low && !At(opened, 66.0).Low && !At(opened, 87.9).WholeDay && At(opened, 88.0).WholeDay, W,
+                  "an hour open in the lift hours does not end the closed day, or a shorter time does");
+            PlayerCloseState[] blinks = Days(240, h => h >= 10.0 && !(h % 24.0 >= 12.0 && h % 24.0 < 12.4)), dusk = Days(240, h => h >= 10.0 && !(h % 24.0 >= 15.7 && h % 24.0 < 20.0));
+            check(Array.TrueForAll(blinks[400..], x => x.WholeDay && x.Low) && Array.TrueForAll(dusk[400..], x => x.WholeDay && x.Low), W,
+                  "a lift opened for a moment each day keeps its full value at the price of a closed one");
+            // every lift closed and no value without a lift: the area is held, and the hour still counts
+            check(!At(Days(96, h => h >= 10.0 && h < 57.5, h => h < 41.0 || h >= 59.0), 58.6).Low, W, "a lift in a held area never counts again");
             PlayerCloseState loaded = default, fresh = default;
-            LiftClosedRule.StepPlayerClose(ref loaded, true, true, false, false);
-            LiftClosedRule.StepPlayerClose(ref fresh, false, true, false, false);
+            LiftClosedRule.StepPlayerClose(ref loaded, true, true, false, false, false, 0u);
+            LiftClosedRule.StepPlayerClose(ref fresh, false, true, false, false, false, 0u);
             check(loaded.WholeDay && loaded.Low && !fresh.WholeDay && !fresh.Low, W, "a load at night does not take the saved Close");
 
             // what a lift closed for a day serves: nothing, with every lift powered too; a trail with another open lift keeps its service
