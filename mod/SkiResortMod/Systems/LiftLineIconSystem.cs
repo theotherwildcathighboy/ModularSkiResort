@@ -49,6 +49,7 @@ namespace SkiResortMod.Systems
         private EntityQuery m_StationQuery;        // every placed building with sub-nets; ours filtered by prefab
         private EntityQuery m_LooseNodeQuery;      // every node not owned by anything (a lift node is one)
         private EntityQuery m_IconNodeQuery;       // nodes carrying icons (the poll)
+        private EntityQuery m_AnyIconNodeQuery;    // the same, station stub nodes included (the poll's search for a stale icon of ours)
         private EntityQuery m_ElectricityConfigQuery;
 
         private Entity m_IconPrefab;               // SkiLiftLineNeeded, Entity.Null when not registered
@@ -109,6 +110,11 @@ namespace SkiResortMod.Systems
                 All = new[] { ComponentType.ReadOnly<Node>(), ComponentType.ReadOnly<PrefabRef>(), ComponentType.ReadOnly<IconElement>(),
                               ComponentType.ReadOnly<ConnectedEdge>() },
                 None = new[] { ComponentType.ReadOnly<Temp>(), ComponentType.ReadOnly<Deleted>(), ComponentType.ReadOnly<Owner>() },
+            });
+            m_AnyIconNodeQuery = GetEntityQuery(new EntityQueryDesc
+            {
+                All = new[] { ComponentType.ReadOnly<Node>(), ComponentType.ReadOnly<PrefabRef>(), ComponentType.ReadOnly<IconElement>() },
+                None = new[] { ComponentType.ReadOnly<Temp>(), ComponentType.ReadOnly<Deleted>() },
             });
             m_ElectricityConfigQuery = GetEntityQuery(ComponentType.ReadOnly<ElectricityParameterData>());
             Mod.Log.Info($"{nameof(LiftLineIconSystem)} created (our \"needs a lift line\" icon replaces the vanilla high-voltage icon on lifts)");
@@ -203,7 +209,10 @@ namespace SkiResortMod.Systems
                 else if (trigger)
                     LooseNodes(icb, m_UpdatedNodeQuery, true);
                 if (poll)
+                {
                     LooseNodes(icb, m_IconNodeQuery, false);
+                    StaleNodes(icb);
+                }
                 m_FullPass = false;
             }
             catch (Exception e)
@@ -290,6 +299,30 @@ namespace SkiResortMod.Systems
                             m_HvFoundByPoll += hv;
                     }
                     Apply(icb, node, need, ours, "lift node", $"{liftEdges} lift edge(s)");
+                }
+            }
+        }
+
+        /// <summary>Our icon goes from a node that a station took over (LiftLineIconRule.StaleOnNode), also one that a save brought along. The
+        /// vanilla icons are not touched here.</summary>
+        private void StaleNodes(IconCommandBuffer icb)
+        {
+            if (m_AnyIconNodeQuery.IsEmptyIgnoreFilter)
+                return;
+            HashSet<Entity> lines = m_Catalog.LiftLinePrefabSet;
+            using (NativeArray<Entity> entities = m_AnyIconNodeQuery.ToEntityArray(Allocator.Temp))
+            using (NativeArray<PrefabRef> prefabs = m_AnyIconNodeQuery.ToComponentDataArray<PrefabRef>(Allocator.Temp))
+            {
+                for (int i = 0; i < entities.Length; i++)
+                {
+                    Entity node = entities[i];
+                    IconsOf(node, out bool ours, out _);
+                    if (!LiftLineIconRule.StaleOnNode(lines.Contains(prefabs[i].m_Prefab), EntityManager.HasComponent<Owner>(node), ours))
+                        continue;
+                    icb.Remove(node, m_IconPrefab);
+                    m_Cleared++;
+                    m_LastNeed.Remove(node);
+                    Line($"LiftIcon [clear] net node {SkiLog.Ent(node)}: it is no loose end of a lift line any more (a station took it over)");
                 }
             }
         }

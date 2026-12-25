@@ -1,12 +1,12 @@
 // Tests for the lift's notification icon rules (LiftLineIconRule) and the icon texture codec (IconTextureCodec). Where-tags
-// `lift-icon/...`, LI-1..LI-8. Pinned:
+// `lift-icon/...`, LI-1..LI-9. Pinned:
 // - a station needs a line exactly while it has stub nodes and no outside lift edge at them, and a loose lift end exactly at one lift edge
 // - the show / clear command table
 // - which vanilla electricity icon the rule strips from which owner (the base station keeps its low-voltage icon and its own power
 //   warnings, and nothing else survives)
 // - every encoder round-trips through its decoder within a quality floor and keeps fully clear pixels clear
 // - mip chain sizes
-// - the icon files and their locale keys
+// - the icon files and their locale keys; our icon goes from a node that a station took over
 
 using System;
 using System.Collections.Generic;
@@ -31,6 +31,7 @@ namespace LiftBatch
             Li6EncodersRoundTrip();
             Li7Resize();
             Li8IconFilesAndText();
+            Li9StaleOnNode();
             s_Check = null;
         }
 
@@ -56,6 +57,18 @@ namespace LiftBatch
             Eq(true, LiftLineIconRule.LooseEndNeedsLine(1), w, "one edge (a cut end)");
             Eq(false, LiftLineIconRule.LooseEndNeedsLine(2), w, "two edges (a tower)");
             Eq(false, LiftLineIconRule.LooseEndNeedsLine(3), w, "three edges");
+        }
+
+        private static void Li9StaleOnNode()
+        {
+            const string w = "lift-icon/LI-9";
+            Eq(false, LiftLineIconRule.StaleOnNode(true, false, true), w, "a loose line node with our icon (the loose end rule decides)");
+            Eq(true, LiftLineIconRule.StaleOnNode(false, true, true), w, "a line node that became a station's stub node");
+            Eq(true, LiftLineIconRule.StaleOnNode(true, true, true), w, "a line node that a building owns");
+            Eq(true, LiftLineIconRule.StaleOnNode(false, false, true), w, "a node of any other net");
+            foreach (bool line in new[] { false, true })
+                foreach (bool owned in new[] { false, true })
+                    Eq(false, LiftLineIconRule.StaleOnNode(line, owned, false), w, $"no icon of ours (line {line}, owned {owned})");
         }
 
         private static void Li3Decide()
