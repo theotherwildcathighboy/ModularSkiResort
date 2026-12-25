@@ -1,0 +1,413 @@
+{
+  "name": "SkiTBarBaseA",
+  "written_utc": "2026-12-25T04:26:16Z",
+  "blender": "5.3.1",
+  "files": {
+    "SkiTBarBaseA.fbx": {
+      "bytes": 277116,
+      "sha1": "d58f4bc9fe1f382b6d0fbce57844bf7a595f6110"
+    },
+    "SkiTBarBaseA_BaseColor.png": {
+      "bytes": 1163204,
+      "sha1": "51b1959852bf3141da343612ad8e8ba0e0c54fe5"
+    },
+    "SkiTBarBaseA_ControlMask.png": {
+      "bytes": 33355,
+      "sha1": "54b8467622886b65f89f2133cd60910a2bdecf3b"
+    },
+    "SkiTBarBaseA_LOD1.fbx": {
+      "bytes": 150460,
+      "sha1": "8b11b59952641f823599d15a93fd10957d2d9b57"
+    },
+    "SkiTBarBaseA_LOD2.fbx": {
+      "bytes": 62892,
+      "sha1": "7f1833e22f50bc0e6468f831f0f48e7d3cc55296"
+    },
+    "SkiTBarBaseA_MaskMap.png": {
+      "bytes": 79082,
+      "sha1": "f7a08557c4ead2486bff446d4daa56abab852909"
+    },
+    "SkiTBarBaseA_Normal.png": {
+      "bytes": 573991,
+      "sha1": "6a103d91974eb6c2ab2d74988e29da6025ff8274"
+    },
+    "settings.json": {
+      "bytes": 690,
+      "sha1": "1029c705944fe472767742c2c251e49fd375b5ca"
+    }
+  },
+  "generator": "lift_tbar_finish.py",
+  "kind": "building",
+  "caps": {
+    "kind": "building",
+    "lod0_cap": 4200,
+    "lod2_cap": 500,
+    "hero": true,
+    "expected_lods": [
+      1,
+      2
+    ]
+  },
+  "warnings": [
+    "lod-bounds: LOD2 bounds drift 0.105 m vs LOD0 (LOD prefabs carry their own m_Bounds)"
+  ],
+  "tris": {
+    "LOD0": 3590,
+    "LOD1": 1605,
+    "LOD2": 478
+  },
+  "part_table": [
+    "bullrim",
+    "bullhub",
+    "bullcap",
+    "spoke_0",
+    "spoke_1",
+    "spoke_2",
+    "spoke_3",
+    "spoke_4",
+    "spoke_5",
+    "spoke_6",
+    "spoke_7",
+    "wheelrope",
+    "foot",
+    "baseplate",
+    "post",
+    "postbolt_00",
+    "postbolt_01",
+    "postbolt_10",
+    "postbolt_11",
+    "gusset_foot-1",
+    "gusset_footx-1",
+    "gusset_foot1",
+    "gusset_footx1",
+    "headbeam",
+    "headcap",
+    "headbrace",
+    "shaft",
+    "bearing",
+    "gearring",
+    "gearbox",
+    "gearring2",
+    "motor",
+    "motorfin_0",
+    "motorfin_1",
+    "motorfin_2",
+    "motorfan",
+    "motorbox",
+    "motorcable",
+    "postbox",
+    "conduitdown",
+    "brakedisc",
+    "brakecaliper",
+    "outfoot",
+    "outflange",
+    "outbolt_0",
+    "outbolt_1",
+    "outbolt_2",
+    "outbolt_3",
+    "outpost",
+    "outpostcap",
+    "crashpad_out",
+    "hazard_out",
+    "spine",
+    "outarm",
+    "gusset_outarm-1",
+    "outarmcap_-1",
+    "sheave_n_0",
+    "liner_n_0",
+    "axle_n0",
+    "sheave_n_1",
+    "liner_n_1",
+    "axle_n1",
+    "rocker_n0",
+    "horn_n0",
+    "rocker_n1",
+    "horn_n1",
+    "drop_n",
+    "pivot_n",
+    "guard_n0",
+    "guard_n1",
+    "gusset_outarm1",
+    "outarmcap_1",
+    "sheave_p_0",
+    "liner_p_0",
+    "axle_p0",
+    "sheave_p_1",
+    "liner_p_1",
+    "axle_p1",
+    "rocker_p0",
+    "horn_p0",
+    "rocker_p1",
+    "horn_p1",
+    "drop_p",
+    "pivot_p",
+    "guard_p0",
+    "guard_p1",
+    "board_track",
+    "label_track",
+    "board_load",
+    "label_load",
+    "board_load_post",
+    "estop_base_post",
+    "estop_base_box",
+    "estop_base_btn",
+    "fencepost_d0",
+    "fencepost_d1",
+    "fencerail_d20",
+    "fencerail_d21",
+    "fencepost_d2",
+    "fencepost_d3",
+    "fencerail_d40",
+    "fencerail_d41",
+    "fencepost_d4",
+    "fencepost_d5",
+    "fencepost_d6",
+    "fencerail_d70",
+    "fencerail_d71",
+    "fencepost_q0",
+    "fencepost_q1",
+    "fencepost_q2",
+    "fencerail_q30",
+    "fencerail_q31",
+    "hutslab",
+    "hutwall",
+    "corner_00",
+    "corner_01",
+    "corner_10",
+    "corner_11",
+    "skirt",
+    "win_front_pane",
+    "win_front_l",
+    "win_front_r",
+    "win_front_t",
+    "win_front_sill",
+    "win_front_bar0",
+    "win_side_pane",
+    "win_side_l",
+    "win_side_r",
+    "win_side_t",
+    "win_side_sill",
+    "door_hut_leaf",
+    "door_hut_jamb0",
+    "door_hut_jamb1",
+    "door_hut_head",
+    "door_hut_handle",
+    "door_hut_kick",
+    "doorstep",
+    "hutroof",
+    "drip_-1",
+    "drip_1",
+    "drip_f",
+    "drip_b",
+    "snowbar_0",
+    "snowbar_1",
+    "snowbrk_0",
+    "snowbrk_1",
+    "snowbrk_2",
+    "pipe",
+    "pipecap",
+    "board_ops",
+    "label_ops",
+    "ext_hut",
+    "ext_hut_brk",
+    "ext_hut_head",
+    "tool_hut_scraper",
+    "tool_hut_shovel",
+    "cabinet",
+    "cabinetdoor",
+    "cabinetlock",
+    "cabinetlabel",
+    "cabinetduct",
+    "sheave_hubn_0",
+    "sheave_hubn_1",
+    "sheave_hubp_0",
+    "sheave_hubp_1"
+  ],
+  "bounds_game": {
+    "min": [
+      -5.704,
+      0.0,
+      -3.525
+    ],
+    "max": [
+      3.5816,
+      4.14,
+      3.68
+    ]
+  },
+  "colors_srgb": [
+    [
+      0.25,
+      0.26,
+      0.275
+    ],
+    [
+      0.85,
+      0.25,
+      0.1
+    ],
+    [
+      1.0,
+      1.0,
+      1.0
+    ]
+  ],
+  "atlas_px": 1024,
+  "px_per_m_median": 50.4,
+  "ao_samples": 48,
+  "bones": {
+    "heads_game": {
+      "Root": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "Bullwheel": [
+        0.0,
+        3.4,
+        0.0
+      ]
+    },
+    "weights": {
+      "0": {
+        "Root": 2103,
+        "Bullwheel": 327
+      },
+      "1": {
+        "Root": 961,
+        "Bullwheel": 176
+      },
+      "2": {
+        "Root": 253,
+        "Bullwheel": 115
+      }
+    },
+    "roundtrip": {
+      "0": {
+        "file": "SkiTBarBaseA.fbx",
+        "verts": 2430,
+        "tris": 3590,
+        "groups": {
+          "Root": 2103,
+          "Bullwheel": 327
+        },
+        "local_pos_cm": {
+          "Root": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "Bullwheel": [
+            0.0,
+            340.0,
+            0.0
+          ]
+        },
+        "group_z_center_cm": {
+          "Bullwheel": 0.0
+        }
+      },
+      "1": {
+        "file": "SkiTBarBaseA_LOD1.fbx",
+        "verts": 1137,
+        "tris": 1601,
+        "groups": {
+          "Root": 961,
+          "Bullwheel": 176
+        },
+        "local_pos_cm": {
+          "Root": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "Bullwheel": [
+            0.0,
+            340.0,
+            0.0
+          ]
+        },
+        "group_z_center_cm": {
+          "Bullwheel": 0.0
+        }
+      },
+      "2": {
+        "file": "SkiTBarBaseA_LOD2.fbx",
+        "verts": 368,
+        "tris": 478,
+        "groups": {
+          "Root": 253,
+          "Bullwheel": 115
+        },
+        "local_pos_cm": {
+          "Root": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "Bullwheel": [
+            0.0,
+            340.0,
+            0.0
+          ]
+        },
+        "group_z_center_cm": {
+          "Bullwheel": 0.0
+        }
+      }
+    }
+  },
+  "anchors_game": {
+    "up": [
+      -1.5,
+      3.4,
+      -3.26
+    ],
+    "down": [
+      1.5,
+      3.4,
+      -3.26
+    ]
+  },
+  "points_game": {
+    "load": [
+      -1.5,
+      0.0,
+      -1.2
+    ],
+    "queue": [
+      [
+        -2.95,
+        0.0,
+        1.6
+      ],
+      [
+        -2.7,
+        0.0,
+        3.3
+      ],
+      [
+        -2.45,
+        0.0,
+        5.0
+      ],
+      [
+        -2.2,
+        0.0,
+        6.7
+      ]
+    ]
+  },
+  "wall_lamp_game": {
+    "at": [
+      -4.46,
+      2.36,
+      -2.31
+    ],
+    "faces": [
+      -0.0,
+      0.0,
+      -1.0
+    ]
+  }
+}

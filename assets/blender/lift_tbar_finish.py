@@ -8,7 +8,7 @@ What it writes
 --------------
 - Towers: <import root>/towers/P/<name>. They have no PNG of their own. Every map key points at ../SkiLiftTowerFG8P (the chair tower
   in the game). Bones Root, TrainFront and TrainBack, as lift_tower.py makes them.
-- Hanger and stick: <import root>/chairs/R/<name>, on the maps of ../SkiLiftChair6R. Rigid, no bones. The origin is the lowest point, as
+- Hanger and stick: <import root>/chairs/O/<name>, on the maps of ../SkiLiftChair6O. Rigid, no bones. The origin is the lowest point, as
   on our chairs. The colors of the two mesh prefabs differ from the chair (COLORS).
 - Stations: <import root>/stations/tbar/A/<name>, each with its own baked set. Bones Root and Bullwheel, as lift_terminal.py makes them.
   Nothing lies under z 0: the game continues the edges at z 0 down into the ground.
@@ -27,7 +27,7 @@ import sys
 import bmesh
 import bpy
 import numpy as np
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
@@ -44,8 +44,8 @@ import lift_tbar as L        # noqa: E402
 import lift_tbar_stage as ST  # noqa: E402  (the pictograms of the boards)
 
 REPO = os.path.normpath(os.path.join(HERE, "..", ".."))
-TOWER_DONOR, CARRIER_DONOR = "SkiLiftTowerFG8P", "SkiLiftChair6R"
-TOWER_DIR, CARRIER_DIR, STATION_DIR = "towers/P", "chairs/R", "stations/tbar/A"
+TOWER_DONOR, CARRIER_DONOR = "SkiLiftTowerFG8P", "SkiLiftChair6O"
+TOWER_DIR, CARRIER_DIR, STATION_DIR = "towers/P", "chairs/O", "stations/tbar/A"
 CARRIERS = ("SkiTBarHangerA", "SkiTBarStickA")
 SHADE = 66.0
 
@@ -158,7 +158,7 @@ def joined(name, parts, shift=(0.0, 0.0, 0.0)):
     t = bpy.context.active_object
     t.name = t.data.name = name
     if any(shift):
-        t.data.transform(__import__("mathutils").Matrix.Translation(shift))
+        t.data.transform(Matrix.Translation(shift))
     cs2_asset.store_part_table(t, table)
     cs2_asset.orient_for_net(t)
     cs2_asset.shade_by_angle(t, SHADE, weighted=False)
@@ -328,18 +328,18 @@ def carrier(name, a):
 BULL = ("bullrim", "bullhub", "bullcap", "spoke_")
 STATION_ATLAS = {"SkiTBarBaseA": 1024, "SkiTBarTopA": 1024}     # 55 and 70 px a meter, as our chair stations have
 #: more pixels for what the eye reads, fewer for what lies flat or hides
-DENSITY = {"label_": 3.2, "hutwall": 1.3, "hutroof": 0.9, "door": 1.3, "hazard_": 2.0, "crashpad_": 1.1, "bullrim": 0.8, "spoke_": 0.8,
+DENSITY = {"label_": 3.2, "hutwall": 1.3, "hutroof": 1.2, "door": 1.3, "hazard_": 2.0, "crashpad_": 1.1, "bullrim": 0.8, "spoke_": 0.8,
            "wheelrope": 0.6, "foot": 0.7, "hutslab": 0.6, "outfoot": 0.7, "cwfoot": 0.6, "cweight": 0.7, "shaft": 0.6}
 #: triangles for the round parts of LOD1 and LOD2
 REST = {"SkiTBarBaseA": (740, 235), "SkiTBarTopA": (300, 200)}
 LOD1_DROP = ("postbolt_", "outbolt_", "motorfin_", "motorcable", "motorfan", "gearring2", "gusset_foot", "snowbrk_", "cabinetlock",
              "cabinetlabel", "cabinetduct", "conduitdown", "postbox", "axle_", "horn_", "bullcap", "tool", "shovel", "broom")
-LOD2_DROP = LOD1_DROP + ("sheave_", "liner_", "guard_", "pivot_", "gusset_", "snowbar_", "pipe", "fencerail_q", "drip_", "win_front_bar",
+LOD2_DROP = LOD1_DROP + ("sheave_", "liner_", "guard_", "pivot_", "gusset_", "snowbar_", "pipe", "drip_", "win_front_bar",
                          "motorbox", "brakecaliper", "brakedisc", "gearring", "bearing", "door_hut_handle", "door_hut_kick", "shoe_",
                          "cwcheek_", "cwstrap_", "cwsheave", "cwlug", "cweye", "swivel", "cwarm", "corner_", "skirt", "outflange",
                          "baseplate", "doorstep", "estop", "wand", "hazard_", "ext", "win_front_l", "win_front_r", "win_front_t", "win_front_sill",
                          "win_side_l", "win_side_r", "win_side_t", "win_side_sill", "door_hut_jamb", "door_hut_head", "outarmcap_", "rocker_",
-                         "drop_", "cabinet", "board_ops", "board_track", "fencepost_q", "headcap", "outpostcap", "board_load",
+                         "drop_", "cabinet", "board_ops", "board_track", "headcap", "outpostcap", "board_load",
                          "label_load")
 
 
@@ -405,16 +405,15 @@ def mottle(n=512, seed=5):
     return 0.80 * (1.0 + 0.06 * np.clip(g / g.std(), -2.5, 2.5))
 
 
-def ribs(n, count, width, height):
-    """(darkening, normal picture) of `count` ribs across a tile. The ribs run along v."""
-    x = (np.arange(n) + 0.5) / n * count
-    d = np.abs(x - np.round(x)) / count                      # distance from the rib in tiles
-    prof = np.clip(1.0 - d / width, 0.0, 1.0)
-    dark = 1.0 - 0.30 * (np.clip(1.0 - np.abs(d - width) / (0.6 * width), 0, 1))
-    grad = (np.roll(prof, -1) - np.roll(prof, 1)) / 2.0 * n * height
-    nx = -grad / np.sqrt(grad ** 2 + 1.0)
-    nrm = np.stack([nx * 0.5 + 0.5, np.full(n, 0.5), np.sqrt(1.0 - nx ** 2) * 0.5 + 0.5], -1)
-    return np.broadcast_to(dark[None, :, None], (n, n, 1)), np.broadcast_to(nrm[None], (n, n, 3))
+def ribs(n, count, slope, dark):
+    """(brightness, normal picture) of `count` raised ribs across a tile. The ribs run along u, as in the approved pictures. `slope` = the
+    sides of a rib, `dark` = how much darker the foot of a rib is."""
+    x = ((np.arange(n) + 0.5) / n * count) % 1.0                       # rows from the top of the picture
+    side = np.where(x < 0.14, 1.0, 0.0) - np.where((x > 0.34) & (x < 0.48), 1.0, 0.0)
+    ny = slope * side / np.sqrt((slope * side) ** 2 + 1.0)
+    nrm = np.stack([np.full(n, 0.5), ny * 0.5 + 0.5, np.sqrt(1.0 - ny ** 2) * 0.5 + 0.5], -1)
+    bright = 1.0 - dark * (side < 0) + 0.4 * dark * (side > 0)
+    return np.broadcast_to(bright[:, None, None], (n, n, 1)), np.broadcast_to(nrm[:, None], (n, n, 3))
 
 
 def sources(parts, a, work):
@@ -454,7 +453,7 @@ def sources(parts, a, work):
             put(base=soft, tint=tuple(v / 0.80 ** 2.2 for v in c))
         elif k in ("roof", "grate"):
             n, count = 1024, 7 if k == "roof" else 36
-            dark, nrm = ribs(n, count, 0.006 if k == "roof" else 0.007, 0.0045 if k == "roof" else 0.002)
+            dark, nrm = ribs(n, count, 0.45 if k == "roof" else 0.20, 0.14 if k == "roof" else 0.25)
             im = cs2_preview._srgb_to_linear(load_map(src[i].base)[:n, :n, :3])
             b, nn = os.path.join(work, f"{k}.png"), os.path.join(work, f"{k}n.png")
             _save_srgb(b, im * dark)
@@ -498,7 +497,7 @@ def cut_ground(parts):
     bpy.context.view_layer.update()
     for o, _k in parts:
         o.data.transform(o.matrix_world)
-        o.matrix_world = __import__("mathutils").Matrix.Identity(4)
+        o.matrix_world = Matrix.Identity(4)
         bm = bmesh.new()
         bm.from_mesh(o.data)
         for v in bm.verts:
@@ -562,7 +561,7 @@ def station(name, a):
     ring = cs2_validate.ground_ring_report(t)
     check(ring["verdict"] == "OK" and not ring["blocked_edges"] and not ring["below_verts"], f"{name}: the edges at z 0 are open",
           str(ring))
-    rep = cs2_bake.bake_unique(t, out_dir, name, A, src, ao_samples=a.ao, src_uv="UVSeed", margin_px=max(2, A * 3 // 1024))
+    cs2_bake.bake_unique(t, out_dir, name, A, src, ao_samples=a.ao, src_uv="UVSeed", margin_px=max(2, A * 3 // 1024))
     dens = cs2_uv.face_px_per_m(t.data, t.data.uv_layers[cs2_uv.UNIQUE_LAYER], A)
     area = np.array([p.area for p in t.data.polygons])
     order = np.argsort(dens)
@@ -595,7 +594,7 @@ def station(name, a):
     finish_folder(name, out_dir, {"kind": "building", "lod0_cap": int(L.CAPS[name] * L.CAP_SLACK), "lod2_cap": 500, "hero": True,
                                   "expected_lods": (1, 2)}, {
         "tris": {f"LOD{i}": v for i, v in enumerate(n)}, "part_table": table, "bounds_game": b, "colors_srgb": FAMILY, "atlas_px": A,
-        "px_per_m_median": round(med, 1), "ao_samples": a.ao, "files": rep["files"],
+        "px_per_m_median": round(med, 1), "ao_samples": a.ao,
         "bones": {"heads_game": {k: [-h[0] + 0.0, h[2], -h[1] + 0.0] for k, h in heads.items()}, "weights": weights, "roundtrip": trip},
         "anchors_game": {k: game(v) for k, v in anchors.items()}, "points_game": pts,
         "wall_lamp_game": {"at": game(lamp), "faces": game(out)}}, levels)

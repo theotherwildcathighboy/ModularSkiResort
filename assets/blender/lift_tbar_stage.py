@@ -381,7 +381,7 @@ class Stage:
         """The finished file of a model in the frame of lift_tbar.py, with its own maps. `grades` turns the train bones of a tower."""
         import json
         import tex_review as T
-        sub = "towers/P" if name in L.ALL_TOWERS else "stations/tbar/A" if name in L.STATIONS else "chairs/R"
+        sub = "towers/P" if name in L.ALL_TOWERS else "stations/tbar/A" if name in L.STATIONS else "chairs/O"
         root = os.path.join(self.a.baked, *sub.split("/"))
         man = json.load(open(os.path.join(root, name, f"{name}.manifest.json"), encoding="utf-8"))
         lv = self.a.level

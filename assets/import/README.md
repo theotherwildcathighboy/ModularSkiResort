@@ -9,6 +9,10 @@ Export/import staging for CS2 Editor assets, organized `<category>/<generation l
 - **stations/`<lift type>`/** — terminal buildings, by lift type then letter: `fixedgrip/`,
   `detachable/A` and `gondola/A` (`lift_terminal_detach.py`, the gondola one = draft 1 of
   2026-10-11, pre-verdict), and `tram/A` (`tram_station.py`).
+- **T-bar** (`lift_tbar.py` builds the models, `lift_tbar_finish.py` exports them): `stations/tbar/A/SkiTBar{Base,Top}A` with their
+  own 1024 maps, `towers/P/SkiTBarTower{41,44,48,41Hold,44Hold}A` on the maps of `SkiLiftTowerFG8P`, `chairs/O/SkiTBar{Hanger,Stick}A` on the
+  maps of `SkiLiftChair6O`. For an import, `tools/r341/import-folder.js --write` lays the nine folders side by side with flat placeholders. The
+  rows in `tools/surface-shares.json` then point the surfaces at the shipped maps.
 - **chairs/** — carriers. Chair1–5 are in `legacy/` (pre-letter numbering). J = swan-neck Chair6.
   `M/` holds the fixed-grip triple (`SkiLiftChair6M`) and the detachable quad (`SkiLiftChairDQ4M`).
   The gondola and tram cabins are in the `cabins/` sibling.

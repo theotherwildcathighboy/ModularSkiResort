@@ -1,23 +1,23 @@
 {
   "name": "SkiTBarHangerA",
-  "written_utc": "2026-12-25T04:10:26Z",
+  "written_utc": "2026-12-25T04:24:55Z",
   "blender": "5.3.1",
   "files": {
     "SkiTBarHangerA.fbx": {
       "bytes": 33116,
-      "sha1": "c308d6be694d13d7ece5b0ae758f1b0a8d8e1af6"
+      "sha1": "82ec198a611132504b0a83a6f80cc5c2f4ec279b"
     },
     "SkiTBarHangerA_LOD1.fbx": {
       "bytes": 22604,
-      "sha1": "7ab5ec9e78a91ac591f48b806dd79c3d531f21c9"
+      "sha1": "0183e7447d25aafeba3d0f09e1234c36926aac09"
     },
     "SkiTBarHangerA_LOD2.fbx": {
-      "bytes": 18908,
-      "sha1": "23f4845373a5d08a8cfe6a640873edddc5958ee9"
+      "bytes": 18860,
+      "sha1": "019e2451c0d7559b5e01f442f59c5f055a4faacd"
     },
     "settings.json": {
       "bytes": 1173,
-      "sha1": "5946b71568fdd62358d06714d717fca9f4e442c3"
+      "sha1": "334fa557e036c957298073d5efb638adffb6b9f7"
     }
   },
   "generator": "lift_tbar_finish.py",
@@ -73,7 +73,7 @@
       0.56
     ]
   ],
-  "shared_from": "../SkiLiftChair6R/SkiLiftChair6R",
+  "shared_from": "../SkiLiftChair6O/SkiLiftChair6O",
   "atlas_px": 512,
   "pivot_game": [
     0.0,

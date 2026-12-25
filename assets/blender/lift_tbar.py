@@ -296,8 +296,9 @@ def hanger_lod(level):
     """The hanger with fewer sides: jaw, neck, spring box and cord. The highest and the lowest point stay."""
     w = BOX_W / 2 + 0.018
     neck = {1: dict(segs=4, bend=2, fillet=0.13), 2: dict(segs=3, bend=2, fillet=0.10)}[level]
+    path = list(NECK) if level == 1 else [*NECK[:-1], (0, 0, BOX_Z + BOX_R - 0.03)]          # no block on level 2: the neck ends in the box
     P = [cyl("clamp", (0, 0.068, 0), (0, -0.150, 0), CLAMP_R, 10, "galv"),
-         tube("neck", list(NECK), 0.026, neck["segs"], "galv", bend=neck["bend"], fillet=neck["fillet"]),
+         tube("neck", path, 0.026, neck["segs"], "galv", bend=neck["bend"], fillet=neck["fillet"]),
          cyl("drum", (0, -w, BOX_Z), (0, w, BOX_Z), BOX_R, 16, "alu"),
          tube("cord", [(0, 0, BOX_Z - BOX_R), (0, 0, -CORD_END)], 0.0085, 3, "rubber")]
     if level == 1:
@@ -740,7 +741,7 @@ def base_parts():
     H.append(box("cabinetdoor", (c0 + 0.03, w - 0.232, 0.88), (c0 + 0.49, w - 0.22, 1.62), "drive", ("+Y",)))
     H.append(cyl("cabinetlock", (c0 + 0.42, w - 0.23, 1.25), (c0 + 0.42, w - 0.255, 1.25), 0.022, 6, "wheelsteel", "top"))
     H.append(box("cabinetlabel", (c0 + 0.12, w - 0.238, 1.40), (c0 + 0.25, w - 0.23, 1.53), "safety_yellow", ("+Y",)))
-    H.append(box("cabinetduct", (c0 + 0.20, w - 0.12, 0.05), (c0 + 0.30, w, 0.85), "galv", ("-Z", "+Z", "+Y")))
+    H.append(box("cabinetduct", (c0 + 0.20, w - 0.13, 0.05), (c0 + 0.30, w, 0.85), "galv", ("-Z", "+Z", "+Y")))
     P += moved(H, info["m"])
     return P, info
 

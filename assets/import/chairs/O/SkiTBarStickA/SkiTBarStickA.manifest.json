@@ -1,23 +1,23 @@
 {
   "name": "SkiTBarStickA",
-  "written_utc": "2026-12-25T04:10:26Z",
+  "written_utc": "2026-12-25T04:21:43Z",
   "blender": "5.3.1",
   "files": {
     "SkiTBarStickA.fbx": {
       "bytes": 22188,
-      "sha1": "4607632a277fde966f4c162b2e4ca63d116b3d3e"
+      "sha1": "e3725572d75e68e6252fd6f19325cb09f89c7076"
     },
     "SkiTBarStickA_LOD1.fbx": {
       "bytes": 17260,
-      "sha1": "3e0fa16cfbbf33001f8ec5e69b2797ce26af7942"
+      "sha1": "79040479f52f68e0aee79884408db2562ac7f8d7"
     },
     "SkiTBarStickA_LOD2.fbx": {
       "bytes": 15612,
-      "sha1": "a14baf6b4c7a9835d0b3f575760ccb3e3d5b2b8e"
+      "sha1": "e14de64d8752ed71387bbd29d3c4c9d4bfc43911"
     },
     "settings.json": {
       "bytes": 1161,
-      "sha1": "acb0c13a5655910535be4352f52fe04524a3205c"
+      "sha1": "30061d8c4493d9c956092ec41bdbdb1e8df5a091"
     }
   },
   "generator": "lift_tbar_finish.py",
@@ -72,7 +72,7 @@
       0.1
     ]
   ],
-  "shared_from": "../SkiLiftChair6R/SkiLiftChair6R",
+  "shared_from": "../SkiLiftChair6O/SkiLiftChair6O",
   "atlas_px": 512,
   "pivot_game": [
     0.0,
