@@ -1548,11 +1548,37 @@
     };
     const two = [finding(1, [3, 4], 2, 0, 69200, 52200), finding(3, [2], -1, 0, 9000, 0, E(302))];
     for (const k of Object.keys(S)) if (S[k].history && S[k].history.length > 0) S[k].seasonReport = S[k].history.map((h, i) => report(h, false, i === 0 ? two : []));
-    const h = historyOf(SIGN, 2027 * 12 + 5 - 35, 36, 1, {});
+    // Three winters: a full Christmas to February, a thin November and spring, and only upkeep and part of the wages in the closed months
+    const h = historyOf(SIGN, 2027 * 12 + 5 - 35, 36, 1, {}), OPEN = { 10: 0.05, 11: 0.8, 0: 1, 1: 0.95, 2: 0.1, 3: 0.04, 4: 0.01 };
+    const guestRows = ["tourists", "residents", "skiDays", "ticketsPaid", "ticketIncome", "lodgeIncome", "lessonIncome"];
+    h.flags.forEach((_, i) => {
+      const m = (h.firstMonthKey + i) % 12, open = OPEN[m] || 0;
+      for (const k of guestRows) h[k][i] = Math.round(h[k][i] * open / Math.max(0.3, WINTER[m]) * (k === "skiDays" ? 0.9 : 1));
+      h.runCost[i] = open > 0 ? 29400 : 0; h.liftCost[i] = open > 0 ? 5500 : 0;
+      if (!open) h.wagesCost[i] = Math.round(h.wagesCost[i] / 4);
+      h.snowPct[i] = open > 0.5 ? 95 : open > 0 ? 40 : 0; h.snowDepthCm[i] = open > 0.5 ? 110 : open > 0 ? 25 : 0;
+    });
+    const of = (rows, months) => rows.reduce((a, k) => a + months.reduce((b, m) => b + h[k][h.flags.length - 12 + ((m + 6) % 12)], 0), 0);
+    const guestsIn = (months) => of(["tourists", "residents"], months), costIn = (months) => of(["liftCost", "runCost", "buildingsCost", "wagesCost"], months);
+    const spring = [2, 3, 4], lossIn = (months) => Math.round((costIn(months) - of(["ticketIncome", "lodgeIncome", "lessonIncome"], months)) * 0.8 / 100) * 100;
     S["Ash Flat, closed for the summer, season report"] = Object.assign({}, S["Ash Flat, closed for the summer"], { history: [h, S["Ash Flat, closed for the summer"].history[1]],
       city: Object.assign({}, city, { month: 5 }),
       resortLive: S["Ash Flat, closed for the summer"].resortLive.map((l, i) => (i === 0 ? moneyFrom(Object.assign({}, l), h) : l)),
-      seasonReport: [report(h, true, [finding(2, [10], 11, 34, 36800, 25400), finding(4, [6, 7, 8, 9, 10, 11, 0, 1, 2, 3, 4, 5], -1, 0, 48000, 0), finding(1, [2, 3, 4], 1, 120, 98100, 71900)]
+      seasonReport: [report(h, true, [finding(2, [10], 11, guestsIn([10]), costIn([10]), lossIn([10])), finding(4, [6, 7, 8, 9, 10, 11, 0, 1, 2, 3, 4, 5], -1, 0, 48000, 0), finding(1, spring, 1, guestsIn(spring), costIn(spring), lossIn(spring))]
         .sort((a, b) => b.worth - a.worth)), report(S["Ash Flat, closed for the summer"].history[1], false, [])] });
+    // One young ski area in April of its second season: the pass sale of August stands far over the winter, last season cost more than it earned
+    const y = historyOf(SIGN, 2027 * 12 + 3 - 21, 22, 1, {});
+    const PASS = { 6: 0, 7: 132000, 8: 6000, 9: 17000, 10: 6000, 11: 1000 }, WIN = { 0: 25000, 1: 54000, 2: 24000, 3: 1500 }, COST = { 11: 14000, 0: 46000, 1: 46000, 2: 47000, 3: 35000, 4: 35000 };
+    y.flags.forEach((f, i) => {
+      const m = (y.firstMonthKey + i) % 12, old = i < 12 ? 0.3 : 1;
+      for (const k of guestRows) y[k][i] = 0;
+      y.passIncome[i] = Math.round((PASS[m] || 0) * old); y.ticketIncome[i] = Math.round((WIN[m] || 0) * old); y.tourists[i] = Math.round((WIN[m] || 0) * old / 250);
+      y.skiDays[i] = Math.round(y.tourists[i] * 0.8); y.ticketsPaid[i] = Math.round(y.ticketIncome[i] / 135);
+      const c = (COST[m] || 9000) * (f & 1 ? 0.2 : 1);
+      y.liftCost[i] = Math.round(c * 0.2); y.runCost[i] = Math.round(c * 0.4); y.buildingsCost[i] = Math.round(c * 0.2); y.wagesCost[i] = Math.round(c * 0.2);
+    });
+    const one = S["Ash Flat (runs, lifts, problems)"];
+    S["Ash Flat, one ski area in April, season report"] = Object.assign({}, one, { history: [y], resorts: one.resorts.slice(0, 1), city: Object.assign({}, city, { month: 3 }), problems: [],
+      resortLive: [moneyFrom(Object.assign({}, one.resortLive[0], { liftsNoPower: 0 }), y)], seasonReport: [report(y, false, [])] });
   }
 })();

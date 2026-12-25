@@ -436,11 +436,30 @@ export function netChange(y: YearOnYear): number | null {
   return y.now && y.before ? y.now.net - y.before.net : null;
 }
 
-export function niceMax(v: number): number {
+const NICE = [1, 2, 2.5, 5, 10], NICE_FINE = [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10];
+
+/** The scale's end for a largest value `v`. `fine` = more steps, so the bars fill more of one large chart (132,000 ends at 150,000, not 200,000). */
+export function niceMax(v: number, fine = false): number {
   if (!(v > 0) || !Number.isFinite(v)) return 1;
   const p = Math.pow(10, Math.floor(Math.log10(v)));
-  for (const m of [1, 2, 2.5, 5, 10]) if (m * p >= v - 1e-9) return m * p;
+  for (const m of fine ? NICE_FINE : NICE) if (m * p >= v - 1e-9) return m * p;
   return 10 * p;
+}
+
+export const YEAR_H_MIN = 110, YEAR_H_MAX = 230;
+
+/** The plot height (rem) of the season page's year chart: what the first page has left beside the blocks that fit it with the chart at its
+ *  least height. The findings always count, then the totals, then the skiing. The text heights are the hub's own (a row = its padding + a
+ *  130 % line at `fs`), as Gameface draws them, a little taller than the harness: a wrong one moves a block to the next page and cuts nothing. `room` = the page (viewRoom$). */
+export function yearChartHeight(room: number, fs: number, scope: boolean, findings: number, skiRows: number): number {
+  const k = fs + 1.15 * Math.max(0, fs - 1);   // how the hub's text sizes grow with the text scale
+  const row = 12.5 + 18.5 * k;
+  let left = room - (scope ? 38 + 31 * k : 20 + 17 * k) - 36 * k - 10 - (findings > 0 ? row + findings * (11 + 38 * k) : 0);
+  for (const b of [4 * row, (1 + skiRows) * row]) {
+    if (left - b < YEAR_H_MIN) break;
+    left -= b;
+  }
+  return Math.round(Math.max(YEAR_H_MIN, Math.min(YEAR_H_MAX, left)));
 }
 
 export function bucketAt(x: number, count: number): number {

@@ -1283,7 +1283,8 @@ for (const [fs, h] of [[1, 1080], [1.25, 1080], [1, 1440]]) {
   const tag = `${h}${fs === 1 ? "" : "-fs125"}`, over = "Ash Flat, closed for the summer, season report";
   R359.push([`r359-1-over-${tag}`, h, { scenario: over, view: 7, fs }], [`r359-2-over-page2-${tag}`, h, { scenario: over, view: 7, page: 2, fs }],
     [`r359-3-runs-${tag}`, h, { scenario: ASH, view: 7, fs }], [`r359-4-finances-${tag}`, h, { scenario: ASH, view: 5, fs }],
-    [`r359-5-summer-history-${tag}`, h, { scenario: over, view: 6, fs }]);
+    [`r359-5-summer-history-${tag}`, h, { scenario: over, view: 6, fs }],
+    [`r359-6-one-area-${tag}`, h, { scenario: "Ash Flat, one ski area in April, season report", view: 7, chevron: 1, fs }]);
 }
 
 const R330 = [];
@@ -1836,10 +1837,11 @@ function mergeInto(r, u) {
   r.minSlackRem = r.cases.reduce((m, c) => Math.min(m, c.slackRem == null ? m : c.slackRem), 1e9);
   for (const k of ["ms", "settles", "frames", "capped"]) r.timing[k] += u.timing[k];
   if (u.timing.capped) r.timing.cappedWhere.push(`${u.timing.where}: ${u.timing.capped} settle(s), last change ${u.timing.lastCapped}`);
+  r.seasonPages += u.seasonPages || 0;
   r.tips.n += u.tips.n; r.tips.keys += u.tips.keys; r.tips.keyRows = Math.max(r.tips.keyRows, u.tips.keyRows);
   for (const n of u.tips.scenarios) if (!r.tips.scenarios.includes(n)) r.tips.scenarios.push(n);
 }
-const emptyResult = () => ({ remPx: 0, cases: [], fails: [], pagers: [], edges: [], maps: [], discs: [], buildings: [], liftsTile: [], band: [], liftTool: [], tabShape: [], areaNames: [], clipped: {}, fullest: {},
+const emptyResult = () => ({ remPx: 0, seasonPages: 0, cases: [], fails: [], pagers: [], edges: [], maps: [], discs: [], buildings: [], liftsTile: [], band: [], liftTool: [], tabShape: [], areaNames: [], clipped: {}, fullest: {},
   maxOverRem: 0, minSlackRem: 1e9, timing: { ms: 0, settles: 0, frames: 0, capped: 0, cappedWhere: [] }, tips: { n: 0, keys: 0, keyRows: 0, scenarios: [] } });
 
 /**
@@ -2110,6 +2112,9 @@ async function main() {
         console.log(`  discs (r16, aspect 0.95-1.05, Gameface model): ${DISC_CLASSES_SEEN.map(discLine).join("; ")}`);
         for (const c of DISC_CLASSES_SEEN) for (const fsv of [1, 1.5]) if (!filter && !r.discs.some((x) => x.cls === c && x.fs === fsv)) r.fails.push({ scenario: "discs", fs: fsv, what: `no ${c} measured at text scale ${fsv}: the disc check is blind there` });
       }
+      // the season page has no tile: checkOne fails a scenario with a report whose page did not open; no page at all = the check is blind
+      console.log(`  season page: opened and checked ${r.seasonPages} time(s)`);
+      if (!filter && names.length > 0 && r.seasonPages === 0) r.fails.push({ scenario: "season page", what: "no scenario opened the season page: the check is blind" });
       if (r.tips.n === 0 && tipNames.length > 0) r.fails.push({ scenario: "tooltip pass", what: "no tooltip opened: the pass checked nothing" });
       for (const f of r.fails) console.log(`  FAIL ${f.scenario || ""} fs ${f.fs || ""}: ${f.what}` + (f.overRem !== undefined ? ` (over ${f.overRem} rem, slack ${f.slackRem} rem)` : ""));
       if (process.argv.includes("--verbose")) for (const c of r.cases) console.log(`    ${c.scenario.slice(0, 22)} fs ${c.fs} view ${c.view} ${c.state}: over ${c.overRem} slack ${c.slackRem} header ${c.headerRem}`);

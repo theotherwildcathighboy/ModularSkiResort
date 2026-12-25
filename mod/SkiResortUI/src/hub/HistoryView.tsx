@@ -25,7 +25,7 @@ import {
 import type { HistoryBucket, HistoryRange } from "./historyRules";
 import { historyRange$, historyScope$ } from "./hubState";
 import { HUB_FMT, HUB_LOC, monthName, monthShortName } from "./hubText";
-import { InfoLine, LocText, Num, PagePart, SignedNum, StableWidth, Tip, TipLines, cx, depthValue, numArg, useNumberSamples, useUnits } from "./parts";
+import { Divider, InfoLine, LocText, Num, PagePart, SignedNum, StableWidth, Tip, TipLines, cx, depthValue, numArg, useNumberSamples, useUnits } from "./parts";
 import type { NumberSamples, TipLine } from "./parts";
 import { currentResort, resortEntries } from "./resortData";
 import { SeasonLink } from "./SeasonLink";
@@ -299,7 +299,7 @@ export function HistoryView(): JSX.Element {
         { key: "t", color: HISTORY_COLOR.tourists, label: t(HUB_LOC.historyTourists) },
         { key: "r", color: HISTORY_COLOR.residents, label: t(HUB_LOC.historyResidents) },
         { key: "s", color: HISTORY_COLOR.skiDays, label: t(HUB_LOC.historySkiDays), line: true },
-        ...(compare ? [{ key: "ls", color: HISTORY_COLOR.lastSeason, label: t(HUB_LOC.historyLastSeason) }] : []),
+        ...(compare ? [{ key: "ls", color: HISTORY_COLOR.lastSeasonBar, label: t(HUB_LOC.historyLastSeason) }] : []),
         ...gapLegend,
       ]} />
     </>
@@ -359,7 +359,7 @@ export function HistoryView(): JSX.Element {
         { key: "i", color: HISTORY_COLOR.income, label: t(HUB_LOC.historyIncome) },
         { key: "c", color: HISTORY_COLOR.costs, label: t(HUB_LOC.historyCosts) },
         { key: "n", color: HISTORY_COLOR.net, label: t(HUB_LOC.historyNet), line: true },
-        ...(compare ? [{ key: "ls", color: HISTORY_COLOR.lastSeason, label: t(HUB_LOC.historyLastSeason) }] : []),
+        ...(compare ? [{ key: "ls", color: HISTORY_COLOR.lastSeasonBar, label: t(HUB_LOC.historyLastSeason) }] : []),
         ...gapLegend,
       ]} />
     </>
@@ -393,6 +393,8 @@ export function HistoryView(): JSX.Element {
       {todayBreak && <div className={styles.pageBreak} />}
       {/* The view's named parts (PagePart, the pager's forward button) */}
       <PagePart name={t(HUB_LOC.pageHistoryGuests)} />
+      {/* in summer the row follows the day's events on one page: a line keeps it apart from them */}
+      {!todayBreak && <Divider />}
       {signRow && <SeasonLink sign={signRow.sign} t={t} />}
       {scopeRow}
       {rangeRow}

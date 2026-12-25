@@ -223,11 +223,35 @@
     const sw = q(cls("switcher"));
     const hb = sw ? qa(cls("headerButton"), sw) : [];
     if (!t.length || !hb.length) return t;
-    // the season page (view 7) has no button of its own: its row in Finances opens it. Only in a scenario with a season report.
-    const season = (H().get("seasonReport") || []).length > 0 && t.length === 6
-      ? [{ textContent: "", click() { t[5].click(); const link = q(cls("seasonLink"), panel()); if (link) link.click(); } }] : [];
-    return [...t, hb[hb.length - 1], ...season];
+    // the season page (view 7) has no button of its own: its row in Finances opens it (viewButton). Only while the shown area has a report.
+    return [...t, hb[hb.length - 1], ...(t.length === 6 && seasonReported() ? [SEASON_VIEW] : [])];
   }
+  const SEASON_VIEW = { textContent: "", season: true, click() { throw new Error("view 7 opens through viewButton()"); } };
+  /** The shown area has a season report with a month in it, so Finances must have the row that opens the season page. */
+  function seasonReported() {
+    const same = (a, b) => !!a && !!b && a.index === b.index && a.version === b.version;
+    const resorts = H().get("resorts") || [], sel = H().get("selectedResort");
+    const row = resorts.find((r) => r && same(r.sign, sel)) || resorts[0];
+    return !!row && row.kind === 0 && (H().get("seasonReport") || []).some((r) => same(r.sign, row.sign) && r.months > 0);
+  }
+  /** The element whose click opens view v. For the season page Finances opens first, and its row is there once React has drawn it.
+   *  null = no such row. */
+  async function viewButton(v) {
+    const t = tiles();
+    if (!t[v].season) return t[v];
+    t[5].click();
+    await settle();
+    return q(cls("seasonLink"), panel());
+  }
+  /** Opens view v. Returns "" or why it does not show: a season page that is not there must fail and never pass as Finances. */
+  async function openView(v) {
+    const b = await viewButton(v);
+    if (b) b.click();
+    await settle();
+    return viewFault(v, b);
+  }
+  const viewFault = (v, button) => (!tiles()[v] || !tiles()[v].season || q(cls("seasonHead"), panel()) ? ""
+    : button ? "the season row in Finances did not open the season page" : "Finances has no row that opens the season page");
   /**
    * r31 tile fit: every tile caption and value shows whole. tileCaption / tileValue shrink to fit in the game (coh-font-fit-mode), so the cut
    * text pass skips them; the harness has no shrink, so a cut here is the width the game would have to shrink away (r30: seven tiles cut
@@ -380,7 +404,8 @@
     const T = async (label, act) => { out.push(await traceAction(label, act, ms)); await settle(); };
     const n = tiles().length, statusBtn = () => q(cls("statusButton"), panel());
     for (let v = 0; v < n; v++) {
-      await T(`view ${v}`, () => tiles()[v].click());
+      const vb = await viewButton(v);
+      if (vb) await T(`view ${v}`, () => vb.click());
       if (statusBtn()) { await T(`view ${v}: top row -> Today`, () => statusBtn().click()); await T("Today: top row -> back", () => statusBtn().click()); }
       for (let i = 0; i < Math.min(folds().length, o.folds || 3); i++) {
         await T(`view ${v}: fold ${i} open`, () => folds()[i].click());
@@ -584,12 +609,16 @@
     });
     for (let v = 0; v < nViews; v++) {
       // go to another view first, so the switch is a real one
-      tiles()[(v + 1) % nViews].click();
-      await settle();
-      tiles()[v].click();
+      const from = await openView((v + 1) % nViews);
+      if (from) fail(from);
+      const button = await viewButton(v);
+      if (button) button.click();
       const flash = await switchFrames(v);
       if (flash.length) fail(`a frame after the switch to view ${v} showed rows past the box (T298): ${JSON.stringify(flash.slice(0, 3))}`);
       await settle();
+      const fault = viewFault(v, button);
+      if (fault) { fail(fault); continue; }
+      if (tiles()[v].season) out.seasonPages = (out.seasonPages || 0) + 1;
       if (!foldsTouched.has(v)) {
         await allPages(v, "first look (default folds)");
         // the open Prices fold must leave the month's result on the first page at the hub's normal size
@@ -654,10 +683,9 @@
     const NULL_SIGN = { index: 0, version: 0 };
     const shown = H().get("selectedResort") || NULL_SIGN;
     const linked = (H().get("resorts") || []).filter((r) => r && r.kind === 0 && r.sign);
-    const away = shown.index ? NULL_SIGN : (linked.length > 1 ? linked[linked.length - 1].sign : null);
+    const away = (H().get("resorts") || []).length < 2 ? null : shown.index ? NULL_SIGN : (linked.length > 1 ? linked[linked.length - 1].sign : null);
     for (let v = 0; away && v < nViews; v++) {
-      tiles()[v].click();
-      await settle();
+      await openView(v);
       const lift = q('button[class*="liftFly"]', panel());
       if (!lift) continue;
       lift.click();
@@ -1469,7 +1497,7 @@
   }
 
   /** The scenarios the check runs and those the tooltip pass runs, each in report order. */
-  function checkScenarios() { return Object.keys(window.SkiScenarios).filter((n) => /Ash Flat \(runs|Big resort|Field case|^r25 dock/.test(n)); }
+  function checkScenarios() { return Object.keys(window.SkiScenarios).filter((n) => /Ash Flat \(runs|Big resort|Field case|^r25 dock|season report$/.test(n)); }
   function tipScenarios() { return Object.keys(window.SkiScenarios).filter((n) => /^Ash Flat \(runs|^Ash Flat, no black run open$|^Ash Flat, no ski school$|^Field case/.test(n)); }
 
   /**
@@ -1536,7 +1564,10 @@
     setScale(Number(p.get("fs") || 1));
     await settle();
     if (p.get("hub") === "0") { H().set("hubOpen", false); await settle(); }   // a card without the hub
-    if (p.get("view")) { tiles()[Number(p.get("view"))].click(); await settle(); }
+    if (p.get("view")) {
+      const v = Number(p.get("view")), why = tiles()[v] ? await openView(v) : "this scenario has no such view";
+      if (why) throw new Error(`view ${v}: ${why}`);
+    }
     if (p.get("tab")) { const b = familyButton(p.get("tab")); if (b) await openTab(b); }   // r25: a family (data-family) or an old tab name
     if (p.get("fold")) { const f = folds()[Number(p.get("fold"))]; if (f) { f.click(); await settle(); } }
     // 1.1 hub life: open folds by their text (foldText, a regex; every match), or every fold of the view (allFolds), and the Today card.

@@ -809,7 +809,8 @@ export const HUB_LOC = {
   // the season page and the row that opens it
   seasonLinkTip: ["SkiResort.Hub.SEASON_PAGE[LinkTip]", "The season month by month, its totals, and what to improve."],
   seasonTotals: ["SkiResort.Hub.SEASON_PAGE[Totals]", "Season totals"],
-  seasonTrips: ["SkiResort.Hub.SEASON_PAGE[Trips]", "Skiing"],
+  seasonSkiing: ["SkiResort.Hub.SEASON_PAGE[Skiing]", "Skiing"],
+  seasonTrips: ["SkiResort.Hub.SEASON_PAGE[Trips]", "Ski months"],
   seasonTripsTip: ["SkiResort.Hub.SEASON_PAGE[TripsTip]", "The first and the last month with a ski-day trip."],
   seasonLiftHours: ["SkiResort.Hub.SEASON_PAGE[LiftHours]", "Lifts open"],
   seasonLiftHoursTip: ["SkiResort.Hub.SEASON_PAGE[LiftHoursTip]", "The share of the season's lift hours in which the lifts could operate."],
@@ -1657,12 +1658,12 @@ export const HUB_FMT = {
   seasonMonthsRun: ["SkiResort.Hub.SEASON_PAGE[MonthsRun]", "{A} to {B}"],
   seasonMonthsCount: ["SkiResort.Hub.SEASON_PAGE[MonthsCount]", "{N} months"],
   /* {MONTHS} = one of the three above or a month name, {COST} / {MONEY} Money, {LIFT} = the lift's name */
-  seasonFindNone: ["SkiResort.Hub.SEASON_PAGE[FindNone]", "{MONTHS}: no guests, {COST} of costs."],
-  seasonFindFew: ["SkiResort.Hub.SEASON_PAGE[FindFew]", "{MONTHS}: {N} guests, {COST} of costs."],
-  seasonFindEnd: ["SkiResort.Hub.SEASON_PAGE[FindEnd]", "To save about {MONEY} a year, end the season in {MONTH}."],
-  seasonFindOpen: ["SkiResort.Hub.SEASON_PAGE[FindOpen]", "To save about {MONEY} a year, open the season in {MONTH}."],
-  seasonFindLift: ["SkiResort.Hub.SEASON_PAGE[FindLift]", "{LIFT}: no open trail in {MONTHS}, {COST} of costs."],
-  seasonFindDepot: ["SkiResort.Hub.SEASON_PAGE[FindDepot]", "Ski bus depot: no bus line to a lodge in {MONTHS}, {COST} of costs."],
+  seasonFindNone: ["SkiResort.Hub.SEASON_PAGE[FindNone]", "{MONTHS}: no guests"],
+  seasonFindFew: ["SkiResort.Hub.SEASON_PAGE[FindFew]", "{MONTHS}: {N} guests"],
+  seasonFindEnd: ["SkiResort.Hub.SEASON_PAGE[FindEnd]", "To save about {MONEY}, end the season in {MONTH}."],
+  seasonFindOpen: ["SkiResort.Hub.SEASON_PAGE[FindOpen]", "To save about {MONEY}, open the season in {MONTH}."],
+  seasonFindLift: ["SkiResort.Hub.SEASON_PAGE[FindLift]", "{LIFT}: no open trail in {MONTHS}"],
+  seasonFindDepot: ["SkiResort.Hub.SEASON_PAGE[FindDepot]", "Ski bus depot: no bus line to a lodge in {MONTHS}"],
   /* {N} = the figure, Integer or Money */
   historySeasonBefore: ["SkiResort.Hub.HISTORY_SEASON[Before]", "Last season over the same months: {N}"],
   /* {MONTH} = month name, {N} = its guests (Integer) */

@@ -50,6 +50,10 @@ export const seasonPick$ = bindLocalValue<number>(-1);
 /** The selected view. It is "overview" at UI load. It survives closing the hub. A UI reload resets it */
 export const view$ = bindLocalValue<HubView>("overview");
 
+/** The height in rem the view pager (fit.tsx) has for a page's rows, from its last measurement (0 = none yet). It does not depend on the rows,
+ *  so a view may size a chart from it. */
+export const viewRoom$ = bindLocalValue<number>(0);
+
 /** The Trees foldout of the contract-mismatch panel only. It is expanded by default and remembered */
 export const treesOpen$ = bindLocalValue<boolean>(true);
 

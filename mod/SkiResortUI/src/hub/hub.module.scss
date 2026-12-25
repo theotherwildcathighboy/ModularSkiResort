@@ -4898,27 +4898,35 @@ $tabH: calc(24rem * var(--fontScale));
   opacity: 0.7;
 }
 
-// The season page's head: the season's name between two arrows.
+// The season page's head: the season's name between two arrows, its result at the right edge of the value column.
 .seasonHead {
   display: flex;
   flex-direction: row;
   align-items: center;
-  justify-content: center;
   flex-shrink: 0;
-  padding-top: 4rem;
-  padding-bottom: 4rem;
+  padding: 4rem 10rem;
 }
 
 .seasonHeadName {
   flex-shrink: 0;
-  margin-left: 12rem;
-  margin-right: 12rem;
+  margin-left: 8rem;
+  margin-right: 8rem;
   font-size: var(--fontSizeM);
   color: var(--normalTextColor);
   white-space: nowrap;
 }
 
-// One finding of the season page: its icon, the fact, the change under it. The text wraps, never cut.
+.seasonHeadNet {
+  display: flex;
+  flex-direction: row;
+  justify-content: flex-end;
+  flex-grow: 1;
+  flex-shrink: 0;
+  font-size: var(--fontSizeM);
+  white-space: nowrap;
+}
+
+// One finding of the season page: its icon, the fact with its cost in the value column, the change under it. The text wraps, never cut.
 .seasonFind {
   display: flex;
   flex-direction: row;
@@ -4943,6 +4951,24 @@ $tabH: calc(24rem * var(--fontScale));
   flex-basis: 0rem;
   min-width: 0rem;
   color: var(--normalTextColor);
+}
+
+.seasonFindFact {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+}
+
+.seasonFindWhat {
+  flex-grow: 1;
+  flex-shrink: 1;
+  flex-basis: 0rem;
+  min-width: 0rem;
+}
+
+.seasonFindCost {
+  flex-shrink: 0;
+  margin-left: 10rem;
 }
 
 .seasonFindLever {

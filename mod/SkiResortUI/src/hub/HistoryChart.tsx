@@ -26,6 +26,7 @@ export const HISTORY_COLOR = {
   net: "#f0fbff",
   attraction: "#9085e9",
   lastSeason: "#646c7e",
+  lastSeasonBar: "rgba(150, 160, 182, 0.38)",   // fainter than this season's bars: a month that has only a gray bar reads as last season's
 } as const;
 
 /** The income and costs colors as "r, g, b": the revenue chart shades them per part (HISTORY_COLOR above has one fixed alpha). */
@@ -141,10 +142,10 @@ function Gutter({ sizers, height, labels }: {
 }
 
 /** The scale labels of a plot with its zero line at zeroY: top value, "0", bottom value. The "0" stands on its line, above it when the bottom
- *  value needs the room below. A value that would still lie on the "0" is left out (digits have a quarter line of air, so they may share that). */
+ *  value needs the room below. A value that would still lie on the "0" is left out (digits have air above and below, so two values may share a tenth of a line). */
 function scaleLabels(scale: ChartScale, height: number, zeroY: number, topLabel: ReactNode, bottomLabel: ReactNode) {
-  const h = labelH(), under = height - zeroY, need = 0.75 * h;
-  const zeroAlign: "top" | "middle" | "bottom" = zeroY <= h / 2 ? "top" : under <= h / 2 || (scale.bottom > 0 && under - h / 2 < need && under >= need) ? "bottom" : "middle";
+  const h = labelH(), under = height - zeroY, need = 0.9 * h;
+  const zeroAlign: "top" | "middle" | "bottom" = zeroY <= h / 2 ? "top" : under <= h / 2 || (scale.bottom > 0 && under - h / 2 < h && under >= need) ? "bottom" : "middle";
   const zeroTop = zeroAlign === "top" ? zeroY : zeroAlign === "middle" ? zeroY - h / 2 : zeroY - h;
   const out: Array<{ key: string; y: number; align: "top" | "middle" | "bottom"; node: ReactNode }> = [];
   if (scale.top > 0 && zeroTop >= need) out.push({ key: "t", y: 0, align: "top", node: topLabel });
@@ -188,8 +189,8 @@ export function BarChart({ slots, up, down, line, behind, scale, height, hover, 
     for (let i = 0; i < n; i++) {
       const x = i * slotW + (slotW - backW) / 2;
       const u = behind.up[i], d = behind.down[i];
-      if (finite(u) && u > 0) marks.push(<rect key={`bu${i}`} x={x} y={zeroY - u * unit} width={backW} height={Math.max(0.5, u * unit)} fill={HISTORY_COLOR.lastSeason} />);
-      if (finite(d) && d > 0) marks.push(<rect key={`bd${i}`} x={x} y={zeroY} width={backW} height={Math.max(0.5, d * unit)} fill={HISTORY_COLOR.lastSeason} />);
+      if (finite(u) && u > 0) marks.push(<rect key={`bu${i}`} x={x} y={zeroY - u * unit} width={backW} height={Math.max(0.5, u * unit)} fill={HISTORY_COLOR.lastSeasonBar} />);
+      if (finite(d) && d > 0) marks.push(<rect key={`bd${i}`} x={x} y={zeroY} width={backW} height={Math.max(0.5, d * unit)} fill={HISTORY_COLOR.lastSeasonBar} />);
     }
   }
   for (let i = 0; i < n; i++) {
