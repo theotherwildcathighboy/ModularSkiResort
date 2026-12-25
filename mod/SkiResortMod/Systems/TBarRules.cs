@@ -222,6 +222,10 @@ namespace SkiResortMod.Systems
         /// neighbors never alike (the golden ratio sequence).</summary>
         public static float EmptyYaw(int index) => (2f * math.frac((index & 0xFFFF) * 0.61803399f + 0.5f) - 1f) * EmptyYawMaxRad;
 
+        /// <summary>The soft edge of a station's level ground, m (LiftLineInput.PadApronM). The ramp up to the top station's: how steep its fill makes
+        /// it (under MaxGrade, because the rope has to clear the edge too), and how steep it may be at all.</summary>
+        public const float PadApronM = 8f, FillRampGrade = 0.42f, MaxRampGrade = 0.55f;
+
         // ================================================================ a bar on its loop
 
         /// <summary>The distance between two baked reaches, m, and the reach before the first bake: a rope 4.40 m over flat ground.</summary>
@@ -324,19 +328,20 @@ namespace SkiResortMod.Systems
 
         /// <summary>The steepest rise over any stretch of <paramref name="windowM"/>, as a grade (negative: down everywhere). The heights
         /// are <paramref name="stepM"/> apart; a line shorter than the window is measured from end to end. <paramref name="from"/> = the
-        /// first height that counts.</summary>
-        public static float MaxGradeUp(float[] h, float stepM, float windowM, int from = 0) => Extreme(h, stepM, windowM, 1f, from);
+        /// first height that counts, <paramref name="to"/> = the last one.</summary>
+        public static float MaxGradeUp(float[] h, float stepM, float windowM, int from = 0, int to = int.MaxValue) => Extreme(h, stepM, windowM, 1f, from, to);
 
         /// <summary>The steepest fall over any stretch of <paramref name="windowM"/>, as a positive grade.</summary>
         public static float MaxGradeDown(float[] h, float stepM, float windowM) => Extreme(h, stepM, windowM, -1f);
 
-        private static float Extreme(float[] h, float stepM, float windowM, float sign, int from = 0)
+        private static float Extreme(float[] h, float stepM, float windowM, float sign, int from = 0, int to = int.MaxValue)
         {
-            if (h == null || h.Length - from < 2)
+            int last = h == null ? -1 : math.min(to, h.Length - 1);
+            if (last - from < 1)
                 return 0f;
-            int n = math.clamp((int)math.round(windowM / stepM), 1, h.Length - 1 - from);
+            int n = math.clamp((int)math.round(windowM / stepM), 1, last - from);
             float worst = float.MinValue;
-            for (int i = from; i + n < h.Length; i++)
+            for (int i = from; i + n <= last; i++)
                 worst = math.max(worst, sign * (h[i + n] - h[i]) / (n * stepM));
             return worst;
         }

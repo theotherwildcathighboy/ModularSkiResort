@@ -662,6 +662,10 @@ namespace SkiResortMod.Systems
             if (line == TBarRefusal.Grade && !looseEnd && n - cut >= 1 &&
                 TBarRules.MaxGradeUp(mid, step, TBarRules.GradeWindowM, cut) <= TBarRules.MaxGrade)
                 return TBarRefusal.BaseEdge;
+            // The same at the top station: the hill before its pad is not too steep, but the pad or the ramp up to it is.
+            if (!looseEnd && n - cut >= 1 && (line == TBarRefusal.Grade ? TBarRules.MaxGradeUp(mid, step, TBarRules.GradeWindowM, 0, n - cut) <= TBarRules.MaxGrade
+                                              : line == TBarRefusal.None && TBarRules.MaxGradeUp(mid, step, TBarRules.PadApronM, n - cut) > TBarRules.MaxRampGrade))
+                return TBarRefusal.TopEdge;
             if (line != TBarRefusal.None)
                 return line;
             int topSpan = baseIsB ? 0 : plan.Spans.Length - 1, bad = 0;
@@ -848,7 +852,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The engine's smoothing apron past a lot's cut window: GetTerrainSmoothingWidth = max(8, |lot size| / 12)
         /// (ObjectUtils.cs:1004-1007) = 8 m for every station lot. The blend inside it lives in the terrain shader [I]: modeled linear.</summary>
-        public const float PadApronM = 8f;
+        public const float PadApronM = TBarRules.PadApronM;
 
         /// <summary>How far past the stub tip, along the line, a station holds the ground at its plane (StationDef.PadBackLocalZ). NaN when
         /// the station keeps the slope or the row has no pad. Bases: 12 m (the runway). Tops and the tram base: 0 (the pad ends at the stub
@@ -864,7 +868,7 @@ namespace SkiResortMod.Systems
         /// <summary>The ground a GROUND end's coming station leaves under the line. A pad-cutting station cuts
         /// the ground above its plane <paramref name="stationY"/> and never fills: out to PadReachM from the stub tip the ground is
         /// min(raw, plane); over the next PadApronM it blends back to raw. A station that keeps the slope leaves raw. A built station's
-        /// cut is in the terrain the samplers read already; a ground end's is not, so without this the end planned with ground the station
+        /// cut is in the terrain the samplers read already (LevelsApproach: the pad fills too, up to the plane); a ground end's is not, so without this the end planned with ground the station
         /// will cut away (a false SUNK_END on a base runway). <paramref name="distM"/> = xz distance from the end node along the line.
         /// <paramref name="reachOverrideM"/> (finite) replaces PadReachM for a pad-cutting station: PlacedPadReachM for the queue line.</summary>
         public static float PadGround(float raw, float distM, StationDef station, float stationY, float reachOverrideM = float.NaN)
@@ -875,7 +879,8 @@ namespace SkiResortMod.Systems
             if (!math.isfinite(reach) || !math.isfinite(stationY) || distM >= reach + PadApronM)
                 return raw;
             float t = math.saturate((distM - reach) / PadApronM);
-            return math.min(raw, math.lerp(stationY, raw, t));
+            float leveled = math.lerp(stationY, raw, t);
+            return station.LevelsApproach ? leveled : math.min(raw, leveled);
         }
 
         /// <summary>The plane a GROUND end's coming station stands at: vanilla stands it on the terrain at its lot front

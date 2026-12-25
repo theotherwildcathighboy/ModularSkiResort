@@ -238,6 +238,17 @@ namespace LiftBatch
             return -lotDepth * 4f;
         }
 
+        /// <summary>Only a station that levels its approach may raise the ground (m_DontRaise false).</summary>
+        private static bool MirrorOnlyCuts(string prefab, string w)
+        {
+            JsonElement? root = MirrorJson(prefab, w);
+            if (root != null)
+                foreach (JsonElement comp in root.Value.GetProperty("components").GetProperty("$rcontent").EnumerateArray())
+                    if (comp.TryGetProperty("m_DontRaise", out JsonElement dr) && comp.TryGetProperty("m_SmoothMinOffset", out JsonElement _))
+                        return dr.GetBoolean();
+            return false;
+        }
+
         /// <summary>LV-6: the catalog's LV stub (StationDef.LvStubLocalA / B, the ghost mark of StationLvMarkerSystem) equals the mirror's
         /// SkiLiftMarkerLV curve on every base station; tops have none in either; the stub is 3 m and its net is LOW voltage (the probe
         /// counts only Low nets, StationLvStubProbe.IsLv; ElectricityConnection.Voltage Low = 0).</summary>
@@ -446,6 +457,8 @@ namespace LiftBatch
                           F(st.StubTipLocalX) + ", 0, " + F(st.StubTipLocalZ + StationAlign.StubLengthM) + ")");
                     // banks-pass 2026-11-09: the pad a ground end plans with is the prefab's cut window (LiftLineInput.PadGround).
                     float pad = MirrorPadBack(st.Prefab, w, lotDepth);
+                    if (st.LiftTypeId == "tbar")
+                        Check(MirrorOnlyCuts(st.Prefab, w) != st.LevelsApproach, w, who + ": m_DontRaise does not fit LevelsApproach (tools/r341/surgery.js)");
                     Check(math.isfinite(pad) == math.isfinite(st.PadBackLocalZ) && (!math.isfinite(pad) || math.abs(pad - st.PadBackLocalZ) <= 0.005f),
                           w, who + ": PadBackLocalZ " + F(st.PadBackLocalZ) + " but the mirror's BuildingTerraformOverride cuts to z " + F(pad) +
                           " (NaN = keeps the slope)");
@@ -705,6 +718,9 @@ namespace LiftBatch
             Check(LiftLineInput.PadGround(110f, 0f, bas, 100f) == 100f && LiftLineInput.PadGround(110f, 12f, bas, 100f) == 100f &&
                   math.abs(LiftLineInput.PadGround(110f, 16f, bas, 100f) - 105f) < 1e-3f && LiftLineInput.PadGround(110f, 20f, bas, 100f) == 110f &&
                   LiftLineInput.PadGround(95f, 0f, bas, 100f) == 95f, w + " ground", "pad, runway edge, apron half, apron end, never fills");
+            StationDef level = SkiCatalog.StationOf(SkiCatalog.LiftById("tbar").Index, StationRole.Top);
+            Check(LiftLineInput.PadGround(95f, 0f, level, 100f) == 100f && LiftLineInput.PadGround(110f, 0f, level, 100f) == 100f &&
+                  math.abs(LiftLineInput.PadGround(90f, 16f, level, 100f) - 95f) < 1e-3f, w + " level", "the T-bar top's pad cuts and fills");
             Check(LiftLineInput.PadGround(110f, 0f, SkiCatalog.StationOf(SkiCatalog.LiftById("fixedGrip").Index, StationRole.Top), 100f) == 110f,
                   w + " keeps slope", "the FG top keeps the slope: its ground end reads the raw ground");
             s_Report.Add("EI-55 pad: plane A node " + F(planeA - yA) + ", B node " + F(planeB - yB) + " | " + e.Describe() + " | key " + key +

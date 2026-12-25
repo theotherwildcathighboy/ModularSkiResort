@@ -1,5 +1,5 @@
-// TBarStationPadSystem: level ground at the T-bar's stations. The pad itself is prefab data (BuildingTerraformOverride: a cut to 12 m in
-// front of the lot on the line side, never a fill). Two things are missing in the vanilla tool, and this system adds them:
+// TBarStationPadSystem: level ground at the T-bar's stations. The pad itself is prefab data (BuildingTerraformOverride: 12 m past the
+// lot on the line side. The base only cuts, the top cuts and fills). Two things are missing in the vanilla tool, and this system adds them:
 // 1. Height: vanilla stands a building on the ground at its lot front, for a top station the uphill side. While the object tool holds a
 //    station with StationDef.LevelsApproach, the prefab's placement offset takes it down to StationAlign.LevelPlane. It is 0 again after.
 // 2. Redraw: the game redraws the terrain over the lot only. The rest of the pad would show at the next load. So a built, moved or deleted

@@ -701,8 +701,8 @@ namespace LiftBatch
             Check(!LiftTowerPlanner.LowSpan(2.55f, fg) && LiftTowerPlanner.LowSpan(2.45f, fg) && LiftTowerPlanner.KeepTol(fg) == 0.5f, "TB-27", "a chairlift keeps its 0.5 m");
         }
 
-        /// <summary>A hill that goes on up behind the top station. The station cuts its pad down to the lowest ground of its approach, and the
-        /// riders ski onto level snow. Too steep a hill stays refused.</summary>
+        /// <summary>A hill that goes on up behind the top station. The station's pad is cut into the hill behind it and filled up toward the line, and
+        /// the riders ski onto level snow. Too steep a hill stays refused.</summary>
         private static void Tb28LevelTop()
         {
             StationDef top = SkiCatalog.StationOf(SkiCatalog.LiftById("tbar").Index, StationRole.Top), bas = SkiCatalog.StationOf(top.LiftTypeIndex, StationRole.Base);
@@ -726,32 +726,35 @@ namespace LiftBatch
                 plan = edit.Replan(fromA, fromB);
                 return (LiftLineInput.TBarLine(plan, baseIsB, false, fromA, false, null), plane);
             }
-            foreach (float grade in new[] { 0f, 0.05f, 0.10f, 0.15f, 0.20f, 0.30f, 0.40f })
+            foreach (float grade in new[] { 0f, 0.05f, 0.10f, 0.15f, 0.20f, 0.22f, 0.26f, 0.30f, 0.40f })
                 foreach (bool baseIsB in new[] { false, true })
                 {
                     Hill raw = (s, r) => Even(s, length + 100f, grade, 0f);
                     (TBarRefusal got, float plane) = Of(raw, baseIsB, out LiftTowerPlan plan, out Hill cut);
                     string line = $"{grade * 100f:F0} % on past the top{(baseIsB ? ", drawn from the top" : "")}";
-                    if (grade > 0.25f)
+                    if (grade > 0.27f)
                     {
                         Check(got == TBarRefusal.TopEdge, "TB-28", $"{line}: {got}, expected {TBarRefusal.TopEdge}");
                         continue;
                     }
-                    Check(math.abs(plane - raw(length - 12f, 0f)) < 0.01f, "TB-28", $"{line}: the station stands at {F(plane)}, its pad starts at {F(raw(length - 12f, 0f))}");
+                    // half cut, half fill, but the ramp up to the pad is not steeper than the steepest ground of a T-bar
+                    float want = math.min(14f * grade, (TBarRules.FillRampGrade - grade) * 8f), over = plane - raw(length - 12f, 0f);
+                    Check(math.abs(over - want) < 0.01f, "TB-28", $"{line}: the station stands {F(over)} m over the start of its pad, expected {F(want)}");
+                    Check(math.abs(cut(length - 12f, 0f) - plane) < 1e-3f && math.abs(cut(length, 0f) - plane) < 1e-3f, "TB-28", $"{line}: the pad is not level");
                     Check(got == TBarRefusal.None && plan.Sound, "TB-28", $"{line}: {got}, {plan.Verdict}, towers {Towers(plan)}");
                     if (baseIsB)
                         continue;
                     Reach(plan, cut, out float min, out float max);
                     Check(Holds(min, max), "TB-28", $"{line}: reach {F(min)} to {F(max)}, towers {Towers(plan)}");
-                    Report.Add($"{line}: station {F(raw(length, 0f) - plane)} m under the ground at its stub tip, reach {F(min)} to {F(max)}, towers {Towers(plan)}");
+                    Report.Add($"{line}: station {F(raw(length + 16f, 0f) - plane)} m under the ground behind it, {F(plane - raw(length - 12f, 0f))} m over the start of its pad, reach {F(min)} to {F(max)}, towers {Towers(plan)}");
                 }
-            // a level hilltop behind the steepest slope a T-bar may have
-            (TBarRefusal crest, float _) = Of((s, r) => Even(s, length, 0.43f, 0f), false, out LiftTowerPlan _, out Hill _);
-            Check(crest == TBarRefusal.None, "TB-28", $"a level hilltop behind 43 %: {crest}");
+            // a level hilltop behind a steep slope: the pad fills its rounded edge, and the rope still clears it
+            (TBarRefusal crest, float _) = Of((s, r) => Even(s, length, 0.40f, 0f), false, out LiftTowerPlan _, out Hill _);
+            Check(crest == TBarRefusal.None, "TB-28", $"a level hilltop behind 40 %: {crest}");
             // the station that is queued stands at the same height as the open line end
             float slope = 0.18f;
             StationAlign.QueueStation q = StationAlign.PlaceStation(StationAlign.QueueHeightRule, top, new float3(0f, 0f, 300f), quaternion.identity, p => 100f + slope * p.z);
-            Check(math.abs(q.StationY - (100f + slope * 280f)) < 0.01f && math.abs(q.RopeY - q.StationY - 3.4f) < 1e-3f, "TB-28", $"the queued station stands at {F(q.StationY)}");
+            Check(math.abs(q.StationY - (100f + slope * 280f + (TBarRules.FillRampGrade - slope) * 8f)) < 0.01f && math.abs(q.RopeY - q.StationY - 3.4f) < 1e-3f, "TB-28", $"the queued station stands at {F(q.StationY)}");
             // a cliff: at most MaxSinkM under the highest ground
             Check(math.abs(StationAlign.LevelPlane(top, (z, x) => z < -10f ? 80f : 100f) - (100f - StationAlign.MaxSinkM)) < 1e-3f, "TB-28", "the station sinks no deeper than its limit");
         }

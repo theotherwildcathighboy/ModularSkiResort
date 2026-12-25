@@ -349,7 +349,7 @@ namespace SkiResortMod.Systems
         /// keeps the slope (FG top, tram top). LiftBatch EI-48 compares it with the mirror.</summary>
         public readonly float PadBackLocalZ;
         /// <summary>A top station that levels the ground its line arrives over: its pad goes on past the stub tip (the T-bar's riders let go
-        /// of the bar there). A station cuts and never fills, so it stands as low as that ground (StationAlign.LevelPlane).</summary>
+        /// of the bar there). This pad cuts and fills (StationAlign.LevelPlane). Every other pad only cuts.</summary>
         public bool LevelsApproach => Role == StationRole.Top && PadBackLocalZ < StubTipLocalZ - 0.5f;
 
         /// <summary>The LV stub (the station's own SkiLiftMarkerLV edge, the only way it takes power, PIPELINE §6), prefab-local, curve
@@ -1110,8 +1110,8 @@ namespace SkiResortMod.Systems
                         Pivots = new CarrierPivots(new float3(0f, 2.58f, 0f), new float3(0f, 2.58f, 0f), new float3(0f, 2.628f, 0f)),
                         // The skis stand 0.80 under the crossbar and 0.18 ahead of it (TBarRules.CrossbarM, FeetAheadM), in the stick's frame.
                         SeatTopM = -0.772f, SeatZM = 0.18f,
-                        // Two riders side by side, 0.6 m apart, one on each side of the stick.
-                        RoomHalfXM = 0.6f, RoomHalfZM = 0.25f,
+                        // Two riders side by side, 0.6 m apart, one on each side of the stick. The stick leans, so they stand 0.2 m off SeatZM.
+                        RoomHalfXM = 0.6f, RoomHalfZM = 0.36f,
                     },
                 };
                 lifts = new LiftTypeDef[specs.Length];

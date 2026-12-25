@@ -434,17 +434,18 @@ namespace SkiResortMod.Systems
             station != null && !SkiMath.IsFinite(station.PadBackLocalZ) ? StationTerrainKind.Slope : StationTerrainKind.Pad;
 
         /// <summary>A station that levels its approach stands at most this far under the highest ground of its pad, m. On a steeper hill the
-        /// ground in front of it stays uneven, and the lift tool refuses the line.</summary>
+        /// ramp up to it is too steep, and the lift tool refuses the line.</summary>
         public const float MaxSinkM = 6f;
 
-        /// <summary>The height of a station that levels its approach (StationDef.LevelsApproach): the lowest ground of its pad, from the lot
-        /// front to PadBackLocalZ, as wide as the riders' tracks, but no more than MaxSinkM under the highest. The pad only cuts, so ground
-        /// lower than the station would stay a step. <paramref name="groundAt"/> reads the terrain by local z and x. NaN when it knows
-        /// none.</summary>
+        /// <summary>The height of a station that levels its approach (StationDef.LevelsApproach): FillM over the lowest ground of its pad,
+        /// from the lot front to PadBackLocalZ, as wide as the riders' tracks, but no more than MaxSinkM under the highest. The pad cuts what
+        /// is higher and fills what is lower. <paramref name="groundAt"/> reads the terrain by local z and x. NaN when it knows none.</summary>
         internal static float LevelPlane(StationDef station, Func<float, float, float> groundAt)
         {
             const int steps = 7;
             float lo = float.PositiveInfinity, hi = float.NegativeInfinity;
+            float low = groundAt(station.PadBackLocalZ, 0f), next = groundAt(station.PadBackLocalZ + TBarRules.PadApronM, 0f);
+            float climb = SkiMath.IsFinite(low) && SkiMath.IsFinite(next) ? math.max(0f, (next - low) / TBarRules.PadApronM) : 0f;
             for (int i = 0; i <= steps; i++)
                 for (int side = -1; side <= 1; side++)
                 {
@@ -454,8 +455,14 @@ namespace SkiResortMod.Systems
                     lo = math.min(lo, g);
                     hi = math.max(hi, g);
                 }
-            return float.IsPositiveInfinity(lo) ? float.NaN : math.max(lo, hi - MaxSinkM);
+            return float.IsPositiveInfinity(lo) ? float.NaN : math.max(lo + FillM(hi - lo, climb), hi - MaxSinkM);
         }
+
+        /// <summary>How far a level station stands over the lowest ground of its pad, m: half cut and half fill on gentle ground. The ramp up
+        /// the filled edge is PadApronM long and starts on ground that climbs by <paramref name="climb"/>. It is not steeper than
+        /// FillRampGrade, so a steeper hill gets less fill.</summary>
+        internal static float FillM(float riseM, float climb) =>
+            math.clamp((TBarRules.FillRampGrade - climb) * TBarRules.PadApronM, 0f, 0.5f * math.max(0f, riseM));
 
         /// <summary>LevelPlane of a station that stands at <paramref name="origin"/> with <paramref name="rotation"/>.</summary>
         internal static float LevelPlane(StationDef station, float3 origin, quaternion rotation, Func<float3, float> ground)
