@@ -1,0 +1,15 @@
+{
+  "doc": "The default color of the lift steel (recolor slot 1 of the first color set) for the fixed-grip family and the T-bar. tools/steel-color.js writes it into the mesh prefabs of these objects. To turn it back, set \"use\" to \"previous\" and run the tool again. Values are the prefab's own (sRGB). A station that a player colored keeps the player's color.",
+  "use": "forest-green",
+  "colors": { "forest-green": [0.173, 0.42, 0.26], "previous": [0.25, 0.26, 0.275] },
+  "objects": [
+    "SkiBaseStationBuilding", "SkiTopStationBuilding", "SkiLiftTerminalTowerBase", "SkiLiftTerminalTowerTop",
+    "SkiLiftTowerPlaceholder", "SkiLiftTowerFG2", "SkiLiftTowerFG12", "SkiLiftTowerFG16", "SkiLiftTowerFG20",
+    "SkiLiftTowerFG8HoldA", "SkiLiftTowerFG8ComboA", "SkiLiftTowerFG8BreakA",
+    "SkiLiftTowerFG12HoldA", "SkiLiftTowerFG12ComboA", "SkiLiftTowerFG12BreakA",
+    "SkiLiftTowerFG16HoldA", "SkiLiftTowerFG16ComboA", "SkiLiftTowerFG16BreakA", "SkiLiftTowerFG20BreakA",
+    "SkiLiftChair4",
+    "SkiTBarBaseStationBuilding", "SkiTBarTopStationBuilding", "SkiTBarTowerPlaceholder", "SkiTBarTower41A", "SkiTBarTower41HoldA",
+    "SkiTBarTower44A", "SkiTBarTower44HoldA", "SkiTBarTower48A"
+  ]
+}

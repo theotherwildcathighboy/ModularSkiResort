@@ -5816,6 +5816,16 @@ TWIN_ATLAS = {"FG8": "Q/SkiLiftTowerFG8Q", "FG12": "R/SkiLiftTowerFG12R", "FG16"
               "GD12": "R/SkiLiftTowerGD12R", "GD16": "Q/SkiLiftTowerGD16Q",
               "DQ16": "Q/SkiLiftTowerDQ16Q", "DQ20": "Q/SkiLiftTowerDQ20Q",   # DQ16 / DQ20 Hold: art-601 (owner note 12)
               "GD20": "Q/SkiLiftTowerGD20Q"}   # GD20 Hold: art-601 round 2 (with FG16 Hold / Combo on the FG16 Q atlas)
+TWIN_ATLAS_ROOT = None       # --atlas-root: a scratch folder with <Name>/<Name>.fbx + maps in place of the import folders
+
+
+def twin_atlas_folder(member):
+    """The folder of the member whose atlas a twin reuses."""
+    if TWIN_ATLAS_ROOT:
+        return os.path.join(TWIN_ATLAS_ROOT, os.path.basename(TWIN_ATLAS[member]))
+    return os.path.join(_REPO, "assets", "import", "towers", *TWIN_ATLAS[member].split("/"))
+
+
 TWIN_HEAD = {"FG": "yan", "DQ": "ingest", "GD": "rebuild"}
 TWIN_GD_SHEAVES = {"atlas": 10, "twin": 8}      # shipped GD members 10 a side. Hold / Combo at the ETGD count (plan 3.3)
 # DQ / GD head raise, x crown seat. v2 (critic MUST-1, 2026-11-03): the Hold train is TRANSLATED (frame above the wheels as
@@ -5928,7 +5938,7 @@ def twin_atlas(member, head, keep_ref=False):
     if fam == "GD":
         SKIN_GD["sheaves"] = TWIN_GD_SHEAVES["atlas"]
     spec = skin_spec(VARIANTS[member])
-    folder = os.path.join(_REPO, "assets", "import", "towers", *TWIN_ATLAS[member].split("/"))
+    folder = twin_atlas_folder(member)
     name = os.path.basename(folder)
     clear_scene()
     t, table, _src, _info = build_tower_v2(spec, head, finish=False, name=name)
@@ -6574,7 +6584,7 @@ def twin_budgets(t, lods, tw, over_cap_ok=False):
     0.01, LOD2 <= family target x 1.10, every level tri-only."""
     spec = tw["twin"]
     n0 = cs2_asset.tri_count(t)
-    cap = spec.cap
+    cap = spec.cap + (LOOK_CAP if LOOK == "built" else 0)
     out = {"tris": {0: n0}, "cap": cap, "cap_raised_to": None, "over_cap": None, "drift": {}}
     if n0 > cap * TWIN_CAP_RAISE and over_cap_ok:
         out["over_cap"] = {"lod0": n0, "cap": cap, "over_pct": round(100.0 * (n0 / cap - 1.0), 1),
@@ -6656,7 +6666,7 @@ def stage_textures(member, asset_dir, name):
     """Preview staging only: the member's shipped maps under the twin's name in the scratch asset folder (the renderer
     reads <dir>/<name>_<map>.png). Nothing is baked. The twin mesh maps onto these exact files."""
     import shutil
-    src = os.path.join(_REPO, "assets", "import", "towers", *TWIN_ATLAS[member].split("/"))
+    src = twin_atlas_folder(member)
     sname = os.path.basename(src)
     os.makedirs(asset_dir, exist_ok=True)
     for m in ("BaseColor", "Normal", "MaskMap", "ControlMask"):
@@ -6888,6 +6898,10 @@ def parse_args_twin(argv):
     ap.add_argument("--over-cap-previews", action="store_true",
                     help="a LOD0 more than 5 %% over its cap is recorded (manifest over_cap), not raised: previews for "
                          "the owner's cap call only")
+    ap.add_argument("--look", choices=("classic", "built"), default="classic",
+                    help="built = the member's second look (lift_tower_built.py): needs --atlas-root, FG only")
+    ap.add_argument("--atlas-root", default=None,
+                    help="scratch folder with the built members as <Name stem>X/<Name stem>X.fbx and their maps")
     ap.add_argument("--carriers", default=None,
                     help="--grip: a carriers.json-shaped file (rows may name their grip FBX: a round's carriers before "
                          "their import); default catalog/carriers.json")
@@ -6971,6 +6985,13 @@ def main_twin(argv):
     args = parse_args_twin(argv)
     global TWIN_CARRIERS
     TWIN_CARRIERS = args.carriers
+    if args.look == "built":
+        global LOOK, TWIN_ATLAS_ROOT
+        member = TWINS[args.twin][0]
+        if VARIANTS[member].family != "FG" or not args.atlas_root or args.export:
+            raise SystemExit("--twin --look built: FG twins only, with --atlas-root, no --export")
+        LOOK, TWIN_ATLAS_ROOT = "built", os.path.abspath(args.atlas_root)
+        TWIN_ATLAS[member] = f"X/SkiLiftTower{member}X"
     S.set_wheels("v2")
     S.set_wheel_dress(True)
     set_skinned(True)

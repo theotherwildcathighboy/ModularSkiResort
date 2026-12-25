@@ -7,11 +7,13 @@ Previews only: reads the game's imported data, writes PNG files under --out, cha
             --out <folder> --jobs <jobs.json>
 
 jobs.json is a list of {"key", "mesh": name or list | "vanilla": name | "built": folder of a new build ("mesh" then names the
-shipped mesh whose colors it takes), "shots": [...], "light": "day" | "dusk" | "snow",
+shipped mesh whose colors it takes; "shipped_maps": true = its textures too),
+"shots": [...], "light": "day" | "dusk" | "snow",
 "ground": "snow" | "grass", "slot1": [r, g, b] a trial color for recolor slot 1, in the values of the prefab}.
 A shot is [name, [dx, dy, dz], distance m, aim, width px, height px, tilt]. The picture shows what a 1080 px high game frame with
 its 45 degree lens shows at that distance, cropped to width x height, so a pixel here is a pixel in the game.
-aim: "center", "low" (1.5 m over the ground), or [x, y, z] in meters from the ground center of the bounds.
+aim: "center" (distance 0 = frame the whole asset), "low" (1.5 m over the ground), "top2.5" (2.5 m under the top),
+or [x, y, z] in meters from the ground center of the bounds.
 Frame: Z up, the arrival side of a building faces -Y.
 """
 import argparse
@@ -442,6 +444,8 @@ class Stage:
             t = mathutils.Vector(c)
             if aim == "low":
                 t.z = max(lo[2], 0) + 1.5
+            elif isinstance(aim, str) and aim.startswith("top"):
+                t.z = hi[2] - float(aim[3:] or 0)
             elif aim != "center":
                 t = mathutils.Vector((c[0] + aim[0], c[1] + aim[1], max(lo[2], 0.0) + aim[2]))
             dv = mathutils.Vector(d).normalized()
@@ -486,6 +490,13 @@ def main():
             objs = vanilla_objects(j["vanilla"], a.cache, a.scripts) if "vanilla" in j else []
             if "built" in j:
                 objs += built_objects(j["built"], src.tint(j["mesh"]))
+                if j.get("shipped_maps"):           # the shipped textures on the new mesh: only the shading differs
+                    olds = src.load(j["mesh"])
+                    for new, old in zip(objs, olds):
+                        new.data.materials.clear()
+                        new.data.materials.append(old.data.materials[0])
+                    for old in olds:
+                        bpy.data.objects.remove(old)
             for name in ([] if "vanilla" in j or "built" in j else [j["mesh"]] if isinstance(j["mesh"], str) else j["mesh"]):
                 objs += src.load(name)
         except (KeyError, FileNotFoundError, AssertionError, RuntimeError) as e:
