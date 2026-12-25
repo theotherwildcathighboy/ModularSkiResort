@@ -245,12 +245,13 @@ namespace SkiResortMod.Systems
             return inner ? StubNode.Inner : StubNode.None;
         }
 
-        /// <summary>One of the station's stub nodes sits on one of these line ends (xz). A preview can touch an end without joining it:
-        /// a station that is being moved touches the end it leaves behind, at any distance.</summary>
+        /// <summary>One of the station's stub nodes sits on one of these line ends (xz), or its tip reaches one (StationJoinRules.Reaches). A
+        /// preview can touch an end without joining it: a station that is being moved touches the end it leaves behind, at any distance.</summary>
         internal static bool JoinsEnd(float2 stubTipXz, float2 stubInnerXz, List<float2> endsXz)
         {
+            float2 axis = math.normalize(stubTipXz - stubInnerXz);   // NaN for a stub without a length: reaches nothing
             foreach (float2 end in endsXz)
-                if (StubNodeOn(stubTipXz, stubInnerXz, end) != StubNode.None)
+                if (StubNodeOn(stubTipXz, stubInnerXz, end) != StubNode.None || StationJoinRules.Reaches(stubTipXz, axis, end))
                     return true;
             return false;
         }

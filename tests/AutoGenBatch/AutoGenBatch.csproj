@@ -105,6 +105,7 @@
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiFrameCost.Ms.cs" Link="SkiFrameCost.Ms.cs" />
     <!-- The queue station height rule and the queue line the tower checks plan (LiftLineInput.PlanQueueLine, task 2b-l) -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\StationAlign.cs" Link="StationAlign.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\StationJoinRules.cs" Link="StationJoinRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\LiftLineEdit.cs" Link="LiftLineEdit.cs" />
     <!-- the planner's phase (d) rope angles (LiftAlignMath.RopeAngles, the train kinds) -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\LiftAlignMath.cs" Link="LiftAlignMath.cs" />
