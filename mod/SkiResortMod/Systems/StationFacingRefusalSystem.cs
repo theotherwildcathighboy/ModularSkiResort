@@ -59,6 +59,7 @@ namespace SkiResortMod.Systems
         private readonly Dictionary<Entity, Entity> m_Ends = new Dictionary<Entity, Entity>(64);
         private readonly Dictionary<Entity, Entity> m_TempCopies = new Dictionary<Entity, Entity>(16);
         private readonly List<SnappedEnd> m_SnappedEnds = new List<SnappedEnd>(4);
+        private readonly List<float2> m_EndsXz = new List<float2>(4);   // their positions
         private readonly List<Entity> m_Refused = new List<Entity>(2);
 
         private struct SnappedEnd
@@ -168,9 +169,12 @@ namespace SkiResortMod.Systems
                         endsRead = true;
                     }
                     Transform t = EntityManager.GetComponentData<Transform>(s);
-                    if (m_SnappedEnds.Count == 0)
+                    float2 axis = StationAlign.Axis(t.m_Rotation);
+                    float2 tip = StationAlign.StubTip(t.m_Position, t.m_Rotation, def.StubTipLocalZ, def.StubTipLocalX).xz;
+                    float2 inner = StationAlign.StubInner(t.m_Position, t.m_Rotation, def.StubTipLocalZ, def.StubTipLocalX).xz;
+                    if (!StationAlign.JoinsEnd(tip, inner, m_EndsXz))
                     {
-                        // no built line end is part of this frame's preview: only the ground can refuse the station
+                        // the station joins no built line: only the ground can refuse it
                         if (RefusesBank(s, def, t))
                         {
                             m_Refused.Add(s);
@@ -178,9 +182,6 @@ namespace SkiResortMod.Systems
                         }
                         continue;
                     }
-                    float2 axis = StationAlign.Axis(t.m_Rotation);
-                    float2 tip = StationAlign.StubTip(t.m_Position, t.m_Rotation, def.StubTipLocalZ, def.StubTipLocalX).xz;
-                    float2 inner = StationAlign.StubInner(t.m_Position, t.m_Rotation, def.StubTipLocalZ, def.StubTipLocalX).xz;
                     for (int k = 0; k < m_SnappedEnds.Count; k++)
                     {
                         SnappedEnd e = m_SnappedEnds[k];
@@ -214,6 +215,7 @@ namespace SkiResortMod.Systems
         private void ReadSnappedEnds()
         {
             m_SnappedEnds.Clear();
+            m_EndsXz.Clear();
             m_TempCopies.Clear();
             using (NativeArray<Entity> nodes = m_TempNodeQuery.ToEntityArray(Allocator.Temp))
             using (NativeArray<Temp> temps = m_TempNodeQuery.ToComponentDataArray<Temp>(Allocator.Temp))
@@ -245,6 +247,7 @@ namespace SkiResortMod.Systems
                 if (!EntityManager.TryGetComponent(end.Key, out Node a) || !EntityManager.TryGetComponent(end.Value, out Node b))
                     continue;
                 m_SnappedEnds.Add(new SnappedEnd { End = end.Key, Copy = copy, EndXz = a.m_Position.xz, NextXz = b.m_Position.xz });
+                m_EndsXz.Add(a.m_Position.xz);
             }
         }
 

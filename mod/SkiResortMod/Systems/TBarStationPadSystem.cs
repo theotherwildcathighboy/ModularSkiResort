@@ -1,7 +1,7 @@
 // TBarStationPadSystem: level ground at the T-bar's stations. The pad itself is prefab data (BuildingTerraformOverride. The game
 // draws it to 8 m past the lot on the line side: level at the top, a soft bank at the base). Two things are missing in the vanilla tool, and this system adds them:
 // 1. Height: vanilla stands a building on the ground at its lot front, for a top station the uphill side. While the object tool holds a
-//    station with StationDef.LevelsApproach, the prefab's placement offset takes it down to StationAlign.LevelPlane. It is 0 again after.
+//    station with StationDef.LevelsApproach, the prefab's placement offset takes it down to StationAlign.LevelPlane. A station being moved: BareGround.
 // 2. Redraw: the game redraws the terrain over the lot only. The rest of the pad would show at the next load. So a built, moved or deleted
 //    T-bar station has its whole pad redrawn (TerrainSystem.OnAreaChanged), once per change.
 // Phase ModificationEnd is load-bearing: the frame's preview and the frame's new stations exist, and the tool reads the offset next frame.
@@ -129,7 +129,7 @@ namespace SkiResortMod.Systems
             Entity prefab = Entity.Null;
             StationDef def = null;
             if (m_ToolSystem.activeTool == m_ObjectTool && m_ObjectTool.prefab != null && m_PrefabSystem.TryGetEntity(m_ObjectTool.prefab, out Entity held) &&
-                m_Census.TryGetStationDef(held, out def) && def.LevelsApproach)
+                m_Census.TryGetStationDef(held, out def) && def.LiftTypeId == "tbar")
                 prefab = held;
             if (prefab != m_Held)
             {
@@ -140,34 +140,41 @@ namespace SkiResortMod.Systems
                     m_VanillaOffset = own.m_PlacementOffset.y;
                 }
             }
-            if (m_Held == Entity.Null || m_TempQuery.IsEmptyIgnoreFilter || !FindPreview(out Transform at))
+            if (m_Held == Entity.Null || m_TempQuery.IsEmptyIgnoreFilter || !FindPreview(out Transform at, out Entity original))
                 return;
+            bool moved = EntityManager.TryGetComponent(original, out Transform stood);
             TerrainHeightData hd = m_Terrain.GetHeightData();
             if (!hd.isCreated)
                 return;
-            float plane = StationAlign.LevelPlane(def, at.m_Position, at.m_Rotation, p => TerrainUtils.SampleHeight(ref hd, p));
-            float front = TerrainUtils.SampleHeight(ref hd, at.m_Position + math.mul(at.m_Rotation, new float3(0f, 0f, def.FrontLocalZ)));
+            float Terrain(float3 p) => TerrainUtils.SampleHeight(ref hd, p);
+            float Hill(float3 p) => moved ? StationAlign.BareGround(def, stood.m_Position, stood.m_Rotation, p, Terrain) : Terrain(p);
+            float3 frontAt = at.m_Position + math.mul(at.m_Rotation, new float3(0f, 0f, def.FrontLocalZ));
+            // a new bottom station: both heights are one, so it keeps vanilla's
+            float plane = def.LevelsApproach ? StationAlign.LevelPlane(def, at.m_Position, at.m_Rotation, Hill) : Hill(frontAt);
+            float front = Terrain(frontAt);   // the tool reads the terrain as it is drawn, with the old pad
             if (!math.isfinite(plane) || !math.isfinite(front))
                 return;
             PlaceableObjectData data = EntityManager.GetComponentData<PlaceableObjectData>(m_Held);
-            float want = m_VanillaOffset + plane - front, now = data.m_PlacementOffset.y;
+            float want = m_VanillaOffset + (plane - front), now = data.m_PlacementOffset.y;
             if (want == now)
                 return;
             data.m_PlacementOffset.y = math.abs(want - now) <= SettledM ? want : math.lerp(now, want, 0.5f);
             EntityManager.SetComponentData(m_Held, data);
         }
 
-        /// <summary>The held station's preview: a new one, or the one being moved.</summary>
-        private bool FindPreview(out Transform at)
+        /// <summary>The held station's preview: a new one, or the one being moved (<paramref name="original"/> = the standing station).</summary>
+        private bool FindPreview(out Transform at, out Entity original)
         {
             using (NativeArray<Entity> temps = m_TempQuery.ToEntityArray(Allocator.Temp))
                 foreach (Entity e in temps)
                     if (EntityManager.GetComponentData<PrefabRef>(e).m_Prefab == m_Held && (EntityManager.GetComponentData<Temp>(e).m_Flags & TempFlags.Delete) == 0)
                     {
                         at = EntityManager.GetComponentData<Transform>(e);
+                        original = EntityManager.GetComponentData<Temp>(e).m_Original;
                         return true;
                     }
             at = default;
+            original = Entity.Null;
             return false;
         }
 

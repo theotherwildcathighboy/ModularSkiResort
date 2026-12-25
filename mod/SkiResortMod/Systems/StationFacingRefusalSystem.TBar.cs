@@ -1,7 +1,8 @@
 // StationFacingRefusalSystem, the T-bar part: refuses a T-bar bottom station on a slope that its line could not leave.
 // The game stands the station on the ground at its lot front, so its cut leaves a bank on the line side. The verdict is
 // LiftLineInput.TBarBaseFits, the rule of the lift tool itself: a station that may stand here never gets TBAR_BASE from its line.
-// A station that joins a line's end is not judged (that line was accepted), nor is one that stands where it stood.
+// A station that joins a line's end is not judged (that line was accepted), nor is one that stands where it stood. A station that is
+// being moved is judged on the hill without its old pad (StationAlign.BareGround).
 // The tooltip shows the lift tool's sentence (RefusalTooltipSystem). One plan per new position of the preview.
 
 using Colossal.Entities;
@@ -29,7 +30,8 @@ namespace SkiResortMod.Systems
             if (def.LiftTypeId != "tbar" || def.Role != StationRole.Base)
                 return false;
             Entity original = EntityManager.GetComponentData<Temp>(station).m_Original;
-            if (original != Entity.Null && EntityManager.TryGetComponent(original, out Transform stood) && stood.Equals(at))
+            bool moved = EntityManager.TryGetComponent(original, out Transform stood);
+            if (moved && stood.Equals(at))
                 return false;
             if (m_Judged && m_JudgedAt.Equals(at))
                 return !m_BaseFits;
@@ -39,7 +41,12 @@ namespace SkiResortMod.Systems
                 return false;
             float3 o = at.m_Position;
             quaternion r = at.m_Rotation;
-            m_BaseFits = LiftLineInput.TBarBaseFits(def, o.y, (z, x) => TerrainUtils.SampleHeight(ref hd, o + math.mul(r, new float3(x, 0f, z))), m_BasePlanner);
+            float Terrain(float3 p) => TerrainUtils.SampleHeight(ref hd, p);
+            m_BaseFits = LiftLineInput.TBarBaseFits(def, o.y, (z, x) =>
+            {
+                float3 p = o + math.mul(r, new float3(x, 0f, z));
+                return moved ? StationAlign.BareGround(def, stood.m_Position, stood.m_Rotation, p, Terrain) : Terrain(p);
+            }, m_BasePlanner);
             m_JudgedAt = at;
             m_Judged = true;
             return !m_BaseFits;
