@@ -151,6 +151,8 @@ Notes...
 - You can no longer build trails, cat tracks or bowls outside the city limits. The trail turns red there while you draw. Trails you already have there stay.
 - Undo brings a deleted trail back with its snow and grooming. Splitting, cutting and joining trails keeps the snow where it lies.
 - A line at the cursor now says what the Ski Bus Depot is for while you place it.
+- A new trail that starts at the end of a built trail no longer bends that trail. To move the end, hold Alt and drag it.
+- The tooltip of the trail tool never has more than five lines.
 
 **Hub:**
 - Each ski season has a page now: the year as a chart, its totals against the season before, the best month, and how much of the lift hours the lifts were open.
@@ -175,6 +177,7 @@ Notes...
 - The price of a ski lesson is now in the Finances view of each ski area, beside the lift ticket and the season pass. It is an amount of money, not a multiple of the ticket. A higher price loses students, a lower one brings a few more. Without your change, the price and the number of lessons stay as before.
 - "Constant grade" for cat tracks is now the "Even slope" check in the trail tool's Cat track mode.
 - An option that does nothing because another one is off is gray.
+- "Outline width of 1.0 runs" shows only in a city that still has such runs.
 - "Copy diagnostics" now lists every option you changed.
 
 **Fixes:**
@@ -213,6 +216,12 @@ Notes...
 - A selected skier has a small card beside the game's panel. It shows the level, what the person does now, the lift rides of the day, the ticket and the favorite trail.
 - The card stays with the person from the way to the lodge until the way home. A click on a trail or lift name in it opens the hub there.
 - In photo mode, a click on a skier or a trail no longer selects anything. Until now it could close photo mode or open the hub.
+- When you merge two ski areas, the lodges on the card, the fee and the final count now always agree.
+- The build key no longer builds a lift line that runs back through its own station. The tooltip tells you to turn the station around.
+- When the game refuses a lift line, the tooltip now names the real cause, for example a line too close to the ground. Until now it often told you to move the towers away from something.
+- The lift tool plans a line faster in a large city.
+- The patrol hut and the patrol headquarters now say how much they cover: 12 ha (30 acres) and 24 ha (59 acres) of trails.
+- The text about uninstalling the mod now names every guest who is lost: on lifts and trails, in lift lines, at lunch and on the walk to a lift.
 - Several texts in the mod's options were wrong or hard to understand. They are corrected and shorter.
 
 ## 1.1.3 (PDX version 10, 2026-12-22)
