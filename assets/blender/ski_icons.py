@@ -18,7 +18,7 @@ Tiles (the file name is the prefab icon the hub shows, and keeping a name keeps 
                              raised bullwheel, two strands up to a lift tower, a chair, timber booth
     SkiTopStationBuilding    the same terminal mirrored on the summit plateau, the strands
                              arriving from a tower down the left flank, a chair
-    SkiChairliftLine         a chair on a plain grip on the cable between two towers (--chairs A or B)
+    SkiChairliftLine         a chair on a plain grip on the cable between two towers (--chairs B, or A = from the side)
                              (new 2026-10-04, until then the lift tile reused SkiResortTab.png)
     SkiRunNaturalA           bumpy untracked snow, S-turn ski track down the fall line, two pines
     SkiRunGroomedA           four corduroy stripes along the slope, empty sky
@@ -49,7 +49,7 @@ docs/research/art/assets-2026-10/build/icons-round-2.md, each after the previews
     SkiDQBaseStationBuilding the "loaf" (a fat red round-ended housing on steel legs, dark drive
     SkiDQTopStationBuilding  frame) at the foot / on the summit, booth, strands to a tower, a
                              detachable quad (C-frame hanger, padded seat, bar down, footrest)
-    SkiDetachableLine        the same with a wheeled grip and the safety bar down (--chairs A or B)
+    SkiDetachableLine        the same with a wheeled grip and the safety bar down (--chairs B, or A = from the side)
     SkiGondolaBaseStationBuilding / SkiGondolaTopStationBuilding
                              the station house (cedar over stone, red loaf roof, the portal in the
                              line-end face), the cable out of the portal to a tower, a red cabin
@@ -850,7 +850,7 @@ def chair_row(detachable):
     return out
 
 
-CHAIR_DESIGN = "A"                  # --chairs: A = from the side, B = the row of seats
+CHAIR_DESIGN = "B"                  # --chairs: A = from the side, B = the row of seats
 
 
 def icon_lift():
