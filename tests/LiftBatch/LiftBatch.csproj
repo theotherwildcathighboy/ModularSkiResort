@@ -213,6 +213,9 @@
     <!-- the carrier grip round: the two-object carrier pose (grip + body), the swing and the pairing math (CP-1..CP-14) -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\CarrierPose.cs" Link="CarrierPose.cs" />
     <Compile Include="CarrierPoseTests.cs" />
+    <!-- the T-bar: pose, reach, eases, band, towers, refusals (TB-1..TB-18) -->
+    <Compile Include="..\..\mod\SkiResortMod\Systems\TBarRules.cs" Link="TBarRules.cs" />
+    <Compile Include="TBarTests.cs" />
     <!-- plan bends at towers (census row, hub number, tool joint): the LiftBend warning -->
     <Compile Include="BendTests.cs" />
     <!-- r61: the planner, the fit and the problem check on one rope model: the station rope anchor, the lanes inside the sides (LF). -->
