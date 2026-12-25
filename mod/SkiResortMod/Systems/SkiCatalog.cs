@@ -1180,10 +1180,11 @@ namespace SkiResortMod.Systems
                 };
 
                 // The bus depot = SkiBusDepot.Prefab: a Base road row, jobs 0, a 2 x 1 lot on mesh SkiBusDepotA. The file holds an upkeep of
-                // 2,000. In game it is 7,000: about what the base game takes for 6 of the 25 buses of its depot (31,000).
+                // 2,000. In game it is 4,000: a little over half of what the base game takes for 6 of the 25 buses of its depot (31,000),
+                // so that a small ski area can carry it.
                 depots = new[]
                 {
-                    new DepotDef(Names.BusDepot, "busDepot", buildCost: 60000, upkeep: 7000, prefabUpkeep: 2000, roadRule: LodgeRoadRule.Base, expected: true),
+                    new DepotDef(Names.BusDepot, "busDepot", buildCost: 60000, upkeep: 4000, prefabUpkeep: 2000, roadRule: LodgeRoadRule.Base, expected: true),
                 };
 
                 // School and patrol (the school is a Base road row, patrol huts stay roadless and are not written)

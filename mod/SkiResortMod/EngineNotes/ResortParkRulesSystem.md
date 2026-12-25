@@ -42,7 +42,7 @@ whose prefab has ParkData. Game 1.7.0 gave every Park three rules that 1.6.4 did
 
 ## P5 running costs
 - The ski school's workplaces are written the same way (SchoolDef.Jobs, r257). Its upkeep is the file's.
-- The bus depot's upkeep is written the same way (DepotDef.Upkeep, 7,000 a month). The file holds 2,000. Its price is the file's 60,000.
+- The bus depot's upkeep is written the same way (DepotDef.Upkeep, 4,000 a month). The file holds 2,000. Its price is the file's 60,000.
 - Each lodge prefab entity's money upkeep and workplaces are set to its SkiCatalog row (LodgeDef.Upkeep / Jobs) at every Game load.
   So a released save keeps its buildings and bills the catalog.
 - Decompile 1.6.0f1: the budget and the upkeep payment read the prefab's ServiceUpkeepData buffer on every update

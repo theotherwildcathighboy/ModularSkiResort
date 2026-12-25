@@ -19,7 +19,7 @@ import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
 import { BUILD_ITEMS, LUXURY_PRICE_TOLERANCE, findBuildItem } from "./buildItems";
 import {
-  DEMAND_EXAMPLE_BELOW, PASS_AUTO_MAX, PASS_AUTO_TICKETS, PASS_FULL_AT, autoTicket, defaultEarly, destFee, destSharePct, PASS_PRICE_STOPS, PASS_SPAN, PRICE_STOPS, RISE_STOPS, areaTicketOf, calendarMonthOf,
+  DEMAND_EXAMPLE_BELOW, PASS_AUTO_MAX, PASS_AUTO_TICKETS, PASS_FULL_AT, autoTicket, defaultEarly, destFee, destFeeMax, destSharePct, PASS_PRICE_STOPS, PASS_SPAN, PRICE_STOPS, RISE_STOPS, areaTicketOf, calendarMonthOf,
   cityIncomeShown, clampPassPrice, clampRisePct, cycleMonth, defaultPlan, demandHeat, demandWord, fewerPct, firstBit, hubPrice, lastBit, liveOf, monthChip,
   netRowShown, passFullPrice, passPriceNow, passesShown, planMonthsArg, planOf, planWindow, presaleShown, priceInMonth, priceLineMode, sightseeingFare, dayWorth, DAY_WORTH_MAX,
   judgedShare, passTicketOf, seasonPassTicketOf, passesSoldOut, sanitizePlan, schoolBuiltOf, schoolClosedKey, schoolState, closedWhy, convertWaiting, seasonMonthOf, ticketsRow,
@@ -384,8 +384,8 @@ function PriceLine({ sign, own, price, tolerance, worth, budgets, passPrice, pas
     known && tol < LUXURY_PRICE_TOLERANCE && t(HUB_LOC.moneyPriceTipLodges),
     known && worth >= DAY_WORTH_MAX && tol >= LUXURY_PRICE_TOLERANCE && t(HUB_LOC.moneyPriceTipMax),
     t(HUB_LOC.moneyPriceTipPasses),
-    // with passes on and the destination fee (pass / 4) below the shown ticket, the lever that lifts it.
-    passShare > 0 && now > 0 && destFee(passPrice, now) < now && t(HUB_LOC.moneyDestTipRaise),
+    // with passes on and the destination fee (pass / 4) below its most at the shown ticket, the lever that lifts it.
+    passShare > 0 && now > 0 && destFee(passPrice, now) < destFeeMax(now) && t(HUB_LOC.moneyDestTipRaise),
     // whose price it is
     t(own ? HUB_LOC.moneyPriceTipOwn : HUB_LOC.moneyPriceTipDefault),
   ]} />;
@@ -641,8 +641,8 @@ function SaleLine({ win, now, ticketsOff, nextOpen, risePct, word, valueLeftPct,
 }
 
 /** The destination pass of tourist parties (hubRules.destFee / destSharePct = C# SkiPassRules): its day fee and the share of
- *  tourist parties on one at this area's price tolerance. Tooltip: the fee rule, the share rule, and the lever line (a fee at
- *  the ticket is maxed, say so). `ticket` = the area's ticket, `counted` = the part of it the pass is judged against, `price` = this season's early price (C# DestFee of the plan in force).
+ *  tourist parties on one at this area's price tolerance. Tooltip: the fee rule, the share rule, and the lever line (the pass
+ *  price, or the ticket once the fee is at destFeeMax). `ticket` = the area's ticket, `counted` = the part of it the pass is judged against, `price` = this season's early price (C# DestFee of the plan in force).
  *  the line always holds its place, with "–" for the fee and the share while there is none (lift tickets off). */
 function DestLine({ city, ticket, price, tolerance, worth, counted, t }: {
   city: CityStats; ticket: number; price: number; tolerance: number; worth: number; counted: number; t: Translate;
@@ -662,7 +662,7 @@ function DestLine({ city, ticket, price, tolerance, worth, counted, t }: {
   const tip = <TipLines lines={[
     t(HUB_LOC.moneyDestTipFee),
     t(HUB_LOC.moneyDestTipShare),
-    fee >= ticket ? t(HUB_LOC.moneyDestTipFull) : t(HUB_LOC.moneyDestTipRaise),
+    fee >= destFeeMax(ticket) ? t(HUB_LOC.moneyDestTipFull) : t(HUB_LOC.moneyDestTipRaise),
   ]} />;
   return (
     <Tip tip={tip}>

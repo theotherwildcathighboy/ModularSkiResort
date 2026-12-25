@@ -27,8 +27,9 @@ namespace ResortBatch
 
         private static void Fees(Func<bool, string, string, bool> check)
         {
-            int[][] cases = { new[] { 320, 80, 80 }, new[] { 400, 80, 80 }, new[] { 240, 80, 60 }, new[] { 300, 80, 75 },
-                              new[] { 20, 80, 5 }, new[] { 2000, 200, 200 }, new[] { 400, 0, 0 } };
+            int[][] cases = { new[] { 320, 80, 64 }, new[] { 400, 80, 64 }, new[] { 240, 80, 60 }, new[] { 300, 80, 64 },
+                              new[] { 20, 80, 5 }, new[] { 2000, 200, 160 }, new[] { 400, 0, 0 }, new[] { 400, 1, 1 },
+                              new[] { 780, 130, 104 }, new[] { 1200, 400, 300 } };
             foreach (int[] c in cases)
             {
                 int got = SkiPassRules.DestFee(c[0], c[1]);
@@ -42,9 +43,9 @@ namespace ResortBatch
             // share % = round(DestShare × 100), the fee's price factor at the area's tolerance (SkiDayRules.PriceFactor)
             (int share, int pass, int ticket, int tol, int want)[] cases =
             {
-                (50, 320, 80, 0, 40),    // PASS-3's year: fee 80, P 0.8
+                (50, 320, 80, 0, 44),    // PASS-3's year: fee 64, P 0.88
                 (50, 240, 80, 0, 45),    // fee 60, P 0.9
-                (50, 320, 80, 20, 45),   // a Chalet: P 0.9
+                (50, 320, 80, 20, 49),   // a Chalet: P 0.98
                 (0, 320, 80, 0, 0),      // passes off
                 (50, 320, 0, 0, 0),      // tickets off
                 (100, 400, 200, 40, 90), // fee 100 with a luxury lodge: P 0.9

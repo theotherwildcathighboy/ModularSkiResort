@@ -440,10 +440,10 @@ export const HUB_LOC = {
   runPropsFeeFirst: ["SkiResort.Hub.RUN_PROPS_TIP[FeeFirst]", "First time on: a one-time fee by trail area."],
   runPropsFeePaid: ["SkiResort.Hub.RUN_PROPS_TIP[FeePaid]", "Fee paid: on again costs nothing."],
   // the destination pass and pass sale tooltip lines
-  moneyDestTipFee: ["SkiResort.Hub.MONEY_DEST_TIP[Fee]", "Day fee: a quarter of the season pass price, at most the lift ticket."],
+  moneyDestTipFee: ["SkiResort.Hub.MONEY_DEST_TIP[Fee]", "Day fee: a quarter of the pass price, at most 80% of the lift ticket."],
   moneyDestTipShare: ["SkiResort.Hub.MONEY_DEST_TIP[Share]", "Fewer tourists hold one while the pass or its day fee is dear."],
   moneyDestTipRaise: ["SkiResort.Hub.MONEY_DEST_TIP[Raise]", "To raise destination fees, raise the pass price."],
-  moneyDestTipFull: ["SkiResort.Hub.MONEY_DEST_TIP[Full]", "Destination guests pay the full lift ticket."],
+  moneyDestTipFull: ["SkiResort.Hub.MONEY_DEST_TIP[Full]", "To raise destination fees, raise the lift ticket."],
   /* what sets the pass limit (ResortLive.passLimitBy), with the one thing that raises it */
   moneySaleTipTrails: ["SkiResort.Hub.MONEY_SALE_TIP[Trails]", "The trails set this limit. To raise it, add trails."],
   moneySaleTipLodges: ["SkiResort.Hub.MONEY_SALE_TIP[Lodges]", "The lodges set this limit. To raise it, add lodges."],

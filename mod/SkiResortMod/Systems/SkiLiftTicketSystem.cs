@@ -1048,7 +1048,7 @@ namespace SkiResortMod.Systems
             {
                 m_DestFirstLogged = true;
                 Mod.Log.Info($"Passes [destination] first: ski area {SkiLog.Ent(firstSign)}: {paid} tourist(s) on a destination pass paid the fee {fee} instead of the " +
-                             $"lift ticket {destTicket} (a quarter of the area's early pass price, never above the ticket; {shareText} of the tourist parties " +
+                             $"lift ticket {destTicket} (a quarter of the area's early pass price, at most {SkiPassRules.DestFeeMaxPct} % of the ticket; {shareText} of the tourist parties " +
                              "are on a pass this season, a stateless roll per party); booked as pass income, a public transportation fee each");
             }
             // The stream only with diagnostics on: Guests [month] carries the totals.
