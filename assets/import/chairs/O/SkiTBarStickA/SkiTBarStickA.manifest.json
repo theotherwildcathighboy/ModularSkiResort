@@ -21,6 +21,14 @@
     }
   },
   "generator": "lift_tbar_finish.py",
+  "args": {
+    "textures": "assets/textures",
+    "import_root": "assets/import",
+    "only": "SkiTBarHangerA,SkiTBarStickA",
+    "ao": 48,
+    "atlas": 0,
+    "work": "assets/preview/tbar-work"
+  },
   "kind": "hanging",
   "caps": {
     "kind": "hanging",

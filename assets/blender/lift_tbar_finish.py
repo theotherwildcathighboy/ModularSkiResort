@@ -197,6 +197,17 @@ def write_skinned(levels, table, bones, heads, out_dir, name):
     return arm, weights
 
 
+RUN_ARGS = {}       # the arguments of this run, for the manifests
+
+
+def run_args(a):
+    """vars(a) with each folder named from `assets` on: a manifest holds no path of this machine."""
+    def short(v):
+        v = v.replace("\\", "/")
+        return v[v.rindex("/assets/") + 1:] if "/assets/" in v else os.path.basename(v)
+    return {k: short(v) if k in ("textures", "import_root", "work") else v for k, v in vars(a).items()}
+
+
 def finish_folder(name, out_dir, spec, manifest, objs):
     """Validation and manifest of one asset folder. `objs` = the scene objects of the asset: renamed, so that the files can load."""
     for o in objs:
@@ -205,7 +216,7 @@ def finish_folder(name, out_dir, spec, manifest, objs):
     findings = cs2_validate.validate_asset_folder(out_dir, name, spec)
     warn = [f[1] + ": " + f[2] for f in findings if f[0] == "WARN"]
     print(f"[tbar-finish] {name}: 0 errors, {len(warn)} warnings " + " | ".join(w[:150] for w in warn))
-    cs2_validate.write_manifest(out_dir, name, {"generator": "lift_tbar_finish.py", "kind": spec["kind"], "caps": spec,
+    cs2_validate.write_manifest(out_dir, name, {"generator": "lift_tbar_finish.py", "args": RUN_ARGS, "kind": spec["kind"], "caps": spec,
                                                 "warnings": warn, **manifest})
 
 
@@ -616,6 +627,7 @@ def main():
     a = ap.parse_args(argv)
     for k in ("textures", "import_root", "work"):
         setattr(a, k, os.path.abspath(getattr(a, k)))
+    RUN_ARGS.update(run_args(a))
     only = a.only.split(",") if a.only else list(L.CAPS)
     rows = {}
     for name in only:

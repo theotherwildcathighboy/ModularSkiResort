@@ -37,6 +37,14 @@
     }
   },
   "generator": "lift_tbar_finish.py",
+  "args": {
+    "textures": "assets/textures",
+    "import_root": "assets/import",
+    "only": "SkiTBarBaseA,SkiTBarTopA",
+    "ao": 48,
+    "atlas": 0,
+    "work": "assets/preview/tbar-work"
+  },
   "kind": "building",
   "caps": {
     "kind": "building",
