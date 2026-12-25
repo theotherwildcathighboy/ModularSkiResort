@@ -1,11 +1,11 @@
 /*
- * src/hub/SeasonView.tsx - one ski season of a ski area: its year as a chart, its totals against the season before, and what to improve
- * (C# SeasonReportRules). The arrows in the head step through the seasons on record.
+ * src/hub/SeasonView.tsx - one ski season of a ski area: its result, its year as a chart, what to improve (C# SeasonReportRules), its totals
+ * against the season before, the skiing, and the money. The arrows in the head step through the seasons on record.
  * The totals come from the history rows, the findings and the lift hours from seasonReport. The rows are flat, so the pager may split them.
  * Panel file (gate R11): subscribes history$, seasonReport$, resorts$, selectedResort$, lifts$.
  * Engine notes: EngineNotes/SeasonView.tsx.md
  */
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { useValue } from "cs2/api";
 import { Button } from "cs2/ui";
@@ -15,16 +15,17 @@ import { SEASON_FINDING, history$, lifts$, resorts$, sameEntity, seasonReport$, 
 import type { LiftRow, SeasonFinding } from "../bindings";
 import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
-import { BarChart, HISTORY_COLOR, Legend } from "./HistoryChart";
+import { BarChart, HISTORY_COLOR, HISTORY_RGB, Legend } from "./HistoryChart";
 import type { ChartBehind, ChartSeries } from "./HistoryChart";
 import { Segment, axisLabels, bucketTitle, pad2, slotsOf, stateLine } from "./HistoryView";
 import {
   compareSeason, liftHours, linePoints, monthBuckets, monthOfKey, monthSpan, niceMax, pctChange, seasonFirstKey, seasonIsOneYear, seasonTotals, seasonsOf,
-  setSeasonFirstMonth0, sumAreas, yearOfKey,
+  setSeasonFirstMonth0, sumAreas, yearChartHeight, yearOfKey,
 } from "./historyRules";
 import type { HistoryBucket, SeasonTotals } from "./historyRules";
 import { HUB_ICON } from "./hubIcons";
-import { seasonPick$ } from "./hubState";
+import { textScale } from "./iconKey";
+import { seasonPick$, viewRoom$ } from "./hubState";
 import { HUB_FMT, HUB_LOC, monthName } from "./hubText";
 import { AssetIcon, Glyph, InfoLine, LocText, Num, PagePart, SignedNum, StableWidth, Tip, TipLines, cx, numArg, useNumberSamples } from "./parts";
 import type { NumberSamples, TipLine } from "./parts";
@@ -33,11 +34,11 @@ import { RevenueChart } from "./RevenueChart";
 import { SeasonName, seasonReportOf } from "./SeasonLink";
 import styles from "./hub.module.scss";
 
-/** The chart's plot height in rem. */
-const H_YEAR = 120;
 const DASH = "–";
 const round = (v: number): number => Math.round(v);
 const pos = (v: number): number => (v > 0 ? v : 0);
+/** A season's short name: "2027/28", or "2027" where the season starts in January. */
+const seasonShort = (season: number): string => (seasonIsOneYear() ? String(season) : `${season}/${pad2(season + 1)}`);
 
 const FINDING_ICON: Readonly<Record<number, string>> = {
   [SEASON_FINDING.EndEarlier]: "Media/Game/Icons/Calendar.svg",
@@ -46,8 +47,10 @@ const FINDING_ICON: Readonly<Record<number, string>> = {
   [SEASON_FINDING.DepotNoLine]: "Media/Game/Icons/BusLine.svg",
 };
 
-/** The head: the season's name between two arrows. An arrow without a season on its side is dim and does nothing. */
-function SeasonHead({ season, first, last, onPick }: { season: number; first: number; last: number; onPick: (s: number) => void }): JSX.Element {
+/** The head: the season's name between two arrows, and its result at the right. An arrow without a season on its side is dim and does nothing. */
+function SeasonHead({ season, first, last, net, onPick, t }: {
+  season: number; first: number; last: number; net: number | null; onPick: (s: number) => void; t: Translate;
+}): JSX.Element {
   const arrow = (by: -1 | 1): JSX.Element => {
     const ok = season + by >= first && season + by <= last;
     return (
@@ -61,12 +64,19 @@ function SeasonHead({ season, first, last, onPick }: { season: number; first: nu
       {arrow(-1)}
       <div className={styles.seasonHeadName}><SeasonName season={season} /></div>
       {arrow(1)}
+      {net !== null && (
+        <Tip tip={t(HUB_LOC.historyNet)}>
+          <div className={styles.seasonHeadNet} style={{ color: `rgb(${net < 0 ? HISTORY_RGB.costs : HISTORY_RGB.income})` }}><SignedNum value={round(net)} unit={Unit.Money} /></div>
+        </Tip>
+      )}
     </div>
   );
 }
 
-/** The year: income up, costs down, the net as a line, the season before in gray behind. */
-function YearChart({ now, before, samples, t }: { now: readonly HistoryBucket[]; before: readonly HistoryBucket[] | null; samples: NumberSamples; t: Translate }): JSX.Element {
+/** The year: income up, costs down, the net as a line, the bars of the season before in gray behind (one line only: a gray one beside it is noise). */
+function YearChart({ now, before, season, height, samples, t }: {
+  now: readonly HistoryBucket[]; before: readonly HistoryBucket[] | null; season: number; height: number; samples: NumberSamples; t: Translate;
+}): JSX.Element {
   const [hover, setHover] = useState(-1);
   let up = 0, down = 0;
   for (const x of before ? [...now, ...before] : now) {
@@ -74,71 +84,69 @@ function YearChart({ now, before, samples, t }: { now: readonly HistoryBucket[];
     up = Math.max(up, x.income, x.net);
     down = Math.max(down, x.costs, -x.net);
   }
-  const top = up > 0 ? niceMax(up) : 0, bottom = down > 0 ? niceMax(down) : 0;
+  const top = up > 0 ? niceMax(up, true) : 0, bottom = down > 0 ? niceMax(down, true) : 0;
   const topLabel = <Num value={top} unit={Unit.Money} />, bottomLabel = <SignedNum value={-bottom} unit={Unit.Money} />;
   const income: ChartSeries[] = [{ key: "i", color: HISTORY_COLOR.income, value: (i) => pos(now[i].income) }];
   const costs: ChartSeries[] = [{ key: "c", color: HISTORY_COLOR.costs, value: (i) => pos(now[i].costs) }];
   const net = (x: HistoryBucket): number => x.net;
   const behind: ChartBehind | null = before ? {
     up: before.map((x) => (x.none ? NaN : pos(x.income))), down: before.map((x) => (x.none ? NaN : pos(x.costs))),
-    line: { key: "pn", color: HISTORY_COLOR.lastSeason, points: linePoints(before, net) },
+    line: null,
   } : null;
   const h = hover >= 0 && hover < now.length ? now[hover] : null;
   const prev = before && h ? before[hover] : null;
   const money = (label: LocEntry, v: number): TipLine => ({ label: t(label), value: <StableWidth samples={samples.money} align="end"><SignedNum value={round(v)} unit={Unit.Money} /></StableWidth> });
-  const tip = !h ? t(HUB_LOC.historyTipChart) : <TipLines lines={h.none ? [bucketTitle(h, t), stateLine(h, t)] : [
+  const last = prev && !prev.none && <LocText key="ls" entry={HUB_FMT.historyTipBefore} args={{
+    MONTH: monthName(monthOfKey(prev.key), t), YEAR: String(yearOfKey(prev.key)), N: numArg(round(prev.net), Unit.Money, true) }} />;
+  // a month still to come has only last season's net; "Nothing recorded" is for a gap in the record
+  const tip = !h ? t(HUB_LOC.historyTipChart) : <TipLines lines={h.none ? [bucketTitle(h, t), (h.gap || h.current) && stateLine(h, t), last] : [
     bucketTitle(h, t), stateLine(h, t),
     { label: t(HUB_LOC.historyGuests), value: <Num value={round(h.guests)} unit={Unit.Integer} /> },
-    money(HUB_LOC.historyIncome, h.income), money(HUB_LOC.historyCosts, -h.costs), money(HUB_LOC.historyNet, h.net),
-    prev && !prev.none && <LocText key="ls" entry={HUB_FMT.historyTipBefore} args={{
-      MONTH: monthName(monthOfKey(prev.key), t), YEAR: String(yearOfKey(prev.key)), N: numArg(round(prev.net), Unit.Money, true) }} />,
+    money(HUB_LOC.historyIncome, h.income), money(HUB_LOC.historyCosts, -h.costs), money(HUB_LOC.historyNet, h.net), last,
   ]} />;
   const slots = slotsOf(now);
   return (
     <>
       <BarChart slots={slots} up={income} down={costs} line={{ key: "n", color: HISTORY_COLOR.net, points: linePoints(now, net) }} behind={behind} scale={{ top, bottom }}
-        height={H_YEAR} hover={hover} onHover={setHover} topLabel={topLabel} bottomLabel={bottomLabel} sizers={[topLabel, bottomLabel, "0"]} axis={axisLabels(now, t)} tip={tip} />
+        height={height} hover={hover} onHover={setHover} topLabel={topLabel} bottomLabel={bottomLabel} sizers={[topLabel, bottomLabel, "0"]} axis={axisLabels(now, t)} tip={tip} />
       <Legend items={[
         { key: "i", color: HISTORY_COLOR.income, label: t(HUB_LOC.historyIncome) },
         { key: "c", color: HISTORY_COLOR.costs, label: t(HUB_LOC.historyCosts) },
         { key: "n", color: HISTORY_COLOR.net, label: t(HUB_LOC.historyNet), line: true },
-        ...(before ? [{ key: "ls", color: HISTORY_COLOR.lastSeason, label: t(HUB_LOC.historyLastSeason) }] : []),
+        ...(before ? [{ key: "ls", color: HISTORY_COLOR.lastSeasonBar, label: seasonShort(season - 1) }] : []),
         ...(slots.some((x) => x.gap) ? [{ key: "g", color: "", label: t(HUB_LOC.historyGap), hatch: true }] : []),
       ]} />
     </>
   );
 }
 
-/** One total: label, the value, the change against the season before (a StableWidth cell each, so nothing jitters). */
-function TotalRow({ label, value, change, tip, wide }: {
-  label: string; value: JSX.Element | string; change: JSX.Element | string; tip: ReactNode; wide: readonly string[];
+/** One total: label, the value, the change against the season before. A StableWidth cell each: the changes share the widest one, so the values stand in one column. */
+function TotalRow({ label, value, change, tip, wide, wideChange }: {
+  label: string; value: JSX.Element | string; change: JSX.Element | string; tip: ReactNode; wide: readonly string[]; wideChange: readonly string[];
 }): JSX.Element {
   return (
     <Tip tip={tip}>
       <div className={styles.infoLine}>
         <div className={styles.infoLabel}>{label}</div>
         <StableWidth samples={wide} align="end" className={styles.valueCell}>{value}</StableWidth>
-        <div className={styles.histSeasonChange}>{change}</div>
+        <div className={styles.histSeasonChange}><StableWidth samples={wideChange} align="end">{change}</StableWidth></div>
       </div>
     </Tip>
   );
 }
 
-/** The season's name after "vs": "2027/28", or "2027" where the season starts in January. */
-const seasonShort = (season: number): string => (seasonIsOneYear() ? String(season) : `${season}/${pad2(season + 1)}`);
-
-function Totals({ s, hours, samples, t }: { s: SeasonTotals; hours: ReturnType<typeof liftHours>; samples: NumberSamples; t: Translate }): JSX.Element {
-  const { now, nowWhole: whole, before, best } = s;
+/** What the season before compares with. */
+function Totals({ s, samples, t }: { s: SeasonTotals; samples: NumberSamples; t: Translate }): JSX.Element {
+  const { now, nowWhole: whole, before } = s;
   const cmp = !!whole && !!before;
   const pct = (a: number, b: number): JSX.Element | string => {
     const p = cmp ? pctChange(a, b) : null;
-    return cmp ? <StableWidth samples={samples.percent} align="end">{p === null ? DASH : <SignedNum value={p} unit={Unit.Percentage} />}</StableWidth> : DASH;
+    return p === null ? DASH : <SignedNum value={p} unit={Unit.Percentage} />;
   };
   const tipOf = (label: LocEntry, v: number | null, unit: Unit): ReactNode => <TipLines lines={[t(label),
     cmp && v !== null && <LocText key="b" entry={HUB_FMT.historySeasonBefore} args={{ N: numArg(round(v), unit, unit === Unit.Money) }} />]} />;
   const name = (key: number): string => monthName(monthOfKey(key), t);
   const netDiff = cmp && whole && before ? whole.net - before.net : null;
-  const avgTicket = now.ticketsPaid > 0 ? now.ticketIncome / now.ticketsPaid : -1;
   return (
     <>
       <InfoLine
@@ -151,14 +159,25 @@ function Totals({ s, hours, samples, t }: { s: SeasonTotals; hours: ReturnType<t
           cmp && whole ? <LocText key="c" entry={HUB_FMT.historySeasonCompared} args={{ FROM: name(whole.firstKey), TO: name(whole.lastKey) }} /> : t(HUB_LOC.historySeasonNoCompare),
         ]} />}
       />
-      <TotalRow label={t(HUB_LOC.historyNet)} wide={samples.money} value={<SignedNum value={round(now.net)} unit={Unit.Money} />}
-        change={netDiff === null ? DASH : <StableWidth samples={samples.money} align="end"><SignedNum value={round(netDiff)} unit={Unit.Money} /></StableWidth>}
+      <TotalRow label={t(HUB_LOC.historyNet)} wideChange={samples.money} wide={samples.money} value={<SignedNum value={round(now.net)} unit={Unit.Money} />}
+        change={netDiff === null ? DASH : <SignedNum value={round(netDiff)} unit={Unit.Money} />}
         tip={tipOf(HUB_LOC.historyNet, before ? before.net : null, Unit.Money)} />
-      <TotalRow label={t(HUB_LOC.historyGuests)} wide={samples.count} value={<Num value={round(now.guests)} unit={Unit.Integer} />}
+      <TotalRow label={t(HUB_LOC.historyGuests)} wideChange={samples.money} wide={samples.count} value={<Num value={round(now.guests)} unit={Unit.Integer} />}
         change={pct(whole ? whole.guests : 0, before ? before.guests : 0)} tip={tipOf(HUB_LOC.historyGuests, before ? before.guests : null, Unit.Integer)} />
-      <TotalRow label={t(HUB_LOC.historySkiDays)} wide={samples.count} value={now.skiDays >= 0 ? <Num value={round(now.skiDays)} unit={Unit.Integer} /> : DASH}
+      <TotalRow label={t(HUB_LOC.historySkiDays)} wideChange={samples.money} wide={samples.count} value={now.skiDays >= 0 ? <Num value={round(now.skiDays)} unit={Unit.Integer} /> : DASH}
         change={whole && before && whole.skiDays >= 0 && before.skiDays >= 0 ? pct(whole.skiDays, before.skiDays) : DASH}
         tip={tipOf(HUB_LOC.historySkiDays, before && before.skiDays >= 0 ? before.skiDays : null, Unit.Integer)} />
+    </>
+  );
+}
+
+/** The skiing of the season: its best month, its first and last month, and how much of the lift hours the lifts were open. */
+function Skiing({ s, hours, t }: { s: SeasonTotals; hours: ReturnType<typeof liftHours>; t: Translate }): JSX.Element {
+  const best = s.best;
+  const name = (key: number): string => monthName(monthOfKey(key), t);
+  return (
+    <>
+      <InfoLine header className={styles.pagerKeepTail} label={t(HUB_LOC.seasonSkiing)} />
       <InfoLine
         label={t(HUB_LOC.historyBestMonth)}
         value={best && best.guests > 0 ? <LocText entry={HUB_FMT.historyBestValue} args={{ MONTH: name(best.key), N: numArg(round(best.guests), Unit.Integer) }} /> : DASH}
@@ -179,12 +198,19 @@ function Totals({ s, hours, samples, t }: { s: SeasonTotals; hours: ReturnType<t
           { label: t(HUB_LOC.seasonHoursStorm), value: <Num value={hours.stormPct} unit={Unit.Percentage} /> },
           { label: t(HUB_LOC.seasonHoursOff), value: <Num value={hours.offPct} unit={Unit.Percentage} /> }]} />}
       />}
-      <InfoLine
-        label={t(HUB_LOC.historyAvgTicket)}
-        value={avgTicket >= 0 ? <Num value={round(avgTicket)} unit={Unit.Money} /> : DASH}
-        tip={<LocText entry={HUB_FMT.historyAvgTicketTip} args={{ N: numArg(round(now.ticketsPaid), Unit.Integer) }} />}
-      />
     </>
+  );
+}
+
+/** The money of an average ticket, under the parts of the income. */
+function AverageTicket({ s, t }: { s: SeasonTotals; t: Translate }): JSX.Element {
+  const paid = s.now.ticketsPaid;
+  return (
+    <InfoLine
+      label={t(HUB_LOC.historyAvgTicket)}
+      value={paid > 0 ? <Num value={round(s.now.ticketIncome / paid)} unit={Unit.Money} /> : DASH}
+      tip={<LocText entry={HUB_FMT.historyAvgTicketTip} args={{ N: numArg(round(paid), Unit.Integer) }} />}
+    />
   );
 }
 
@@ -197,24 +223,24 @@ function monthsArg(mask: number, t: Translate): JSX.Element | string {
   return m.kind === "two" ? <LocText entry={HUB_FMT.seasonMonthsTwo} args={ends} /> : <LocText entry={HUB_FMT.seasonMonthsRun} args={ends} />;
 }
 
-/** One finding: the fact, then the change. Only new dates name a saving: snow guns and a bus line cost money. */
+/** One finding: the fact and what it cost, then the change. Only new dates name a saving: snow guns and a bus line cost money. */
 function FindingRow({ f, lifts, t }: { f: SeasonFinding; lifts: readonly LiftRow[]; t: Translate }): JSX.Element {
-  const cost = numArg(f.cost, Unit.Money), money = numArg(f.worth, Unit.Money);
+  const money = numArg(f.worth, Unit.Money);
   const months = monthsArg(f.monthMask, t);
   const lift = lifts.find((l) => sameEntity(l.entity, f.lift));
   let fact: JSX.Element, lever: JSX.Element | string;
   switch (f.kind) {
     case SEASON_FINDING.LiftNoTrail:
-      fact = <LocText entry={HUB_FMT.seasonFindLift} args={{ LIFT: lift ? lift.name : t(HUB_LOC.todaySomeLift), MONTHS: months, COST: cost }} />;
+      fact = <LocText entry={HUB_FMT.seasonFindLift} args={{ LIFT: lift ? lift.name : t(HUB_LOC.todaySomeLift), MONTHS: months }} />;
       lever = t(HUB_LOC.seasonFindGuns);
       break;
     case SEASON_FINDING.DepotNoLine:
-      fact = <LocText entry={HUB_FMT.seasonFindDepot} args={{ MONTHS: months, COST: cost }} />;
+      fact = <LocText entry={HUB_FMT.seasonFindDepot} args={{ MONTHS: months }} />;
       lever = t(HUB_LOC.seasonFindBus);
       break;
     default:
-      fact = f.guests > 0 ? <LocText entry={HUB_FMT.seasonFindFew} args={{ MONTHS: months, N: numArg(f.guests, Unit.Integer), COST: cost }} />
-        : <LocText entry={HUB_FMT.seasonFindNone} args={{ MONTHS: months, COST: cost }} />;
+      fact = f.guests > 0 ? <LocText entry={HUB_FMT.seasonFindFew} args={{ MONTHS: months, N: numArg(f.guests, Unit.Integer) }} />
+        : <LocText entry={HUB_FMT.seasonFindNone} args={{ MONTHS: months }} />;
       lever = f.kind === SEASON_FINDING.EndEarlier ? <LocText entry={HUB_FMT.seasonFindEnd} args={{ MONEY: money, MONTH: monthName(f.month, t) }} />
         : <LocText entry={HUB_FMT.seasonFindOpen} args={{ MONEY: money, MONTH: monthName(f.month, t) }} />;
   }
@@ -222,7 +248,10 @@ function FindingRow({ f, lifts, t }: { f: SeasonFinding; lifts: readonly LiftRow
     <div className={styles.seasonFind}>
       <AssetIcon src={FINDING_ICON[f.kind] ?? FINDING_ICON[SEASON_FINDING.EndEarlier]} className={styles.seasonFindIcon} />
       <div className={styles.seasonFindText}>
-        <div>{fact}</div>
+        <div className={styles.seasonFindFact}>
+          <div className={styles.seasonFindWhat}>{fact}</div>
+          <div className={styles.seasonFindCost}><SignedNum value={-f.cost} unit={Unit.Money} /></div>
+        </div>
         <div className={styles.seasonFindLever}>{lever}</div>
       </div>
     </div>
@@ -239,6 +268,7 @@ export function SeasonView(): JSX.Element {
   const selected = useValue(selectedResort$);
   const lifts = useValue(lifts$);
   const pick = useValue(seasonPick$);
+  const room = useValue(viewRoom$);
   const [city, setCity] = useState(false);
   const cur = currentResort(resortEntries(resorts), selected);
   const sign = cur.row && !cur.isUnlinked ? cur.row.sign : null;
@@ -266,21 +296,34 @@ export function SeasonView(): JSX.Element {
   return (
     <>
       <PagePart name={t(HUB_LOC.pageSeasonYear)} />
-      {range && <SeasonHead season={season} first={range.first} last={range.last} onPick={(s) => seasonPick$.update(s)} />}
+      {range && <SeasonHead season={season} first={range.first} last={range.last} net={totals ? totals.now.net : null}
+        onPick={(s) => seasonPick$.update(s)} t={t} />}
       {scope}
       {!totals ? <div className={styles.histNote}>{t(!sign && !city ? HUB_LOC.historyUnlinked : HUB_LOC.historyEmpty)}</div> : (
         <>
-          <YearChart now={year} before={before} samples={samples} t={t} />
-          <Totals s={totals} hours={hours} samples={samples} t={t} />
+          <YearChart now={year} before={before} season={season} height={yearChartHeight(room, textScale(), history.length > 1, findings.length, hours ? 3 : 2)}
+            samples={samples} t={t} />
+          {/* No keep block: at a large text scale the first lines stay under the chart, on the first page */}
           {findings.length > 0 && (
             <>
               <PagePart name={t(HUB_LOC.seasonFindings)} />
-              <InfoLine header className={styles.pagerKeepTail} label={t(HUB_LOC.seasonFindings)} tip={t(HUB_LOC.seasonFindingsTip)} />
-              {findings.map((f, i) => <FindingRow key={i} f={f} lifts={lifts} t={t} />)}
+              <InfoLine header label={t(HUB_LOC.seasonFindings)} tip={t(HUB_LOC.seasonFindingsTip)} />
+              {findings.map((f, i) => (
+                <Fragment key={i}>
+                  {/* a page that starts at a later line is still named after these lines */}
+                  {i > 0 && <PagePart name={t(HUB_LOC.seasonFindings)} />}
+                  <FindingRow f={f} lifts={lifts} t={t} />
+                </Fragment>
+              ))}
             </>
           )}
+          <PagePart name={t(HUB_LOC.seasonTotals)} />
+          <Totals s={totals} samples={samples} t={t} />
+          <PagePart name={t(HUB_LOC.seasonSkiing)} />
+          <Skiing s={totals} hours={hours} t={t} />
           <PagePart name={t(HUB_LOC.pageHistoryMoney)} />
           <RevenueChart s={totals} t={t} />
+          <AverageTicket s={totals} t={t} />
         </>
       )}
     </>

@@ -15,12 +15,12 @@ the vanilla UI draws its small charts as React SVG too.
 - Hover: the plot's own div tracks the pointer (`getBoundingClientRect`). The chart highlights the bucket under the pointer and reports it
   to `onHover` (-1 when the pointer leaves). The parent owns the tooltip.
 - Scale gutter: every chart is a row [gutter | plot + axis]. The gutter holds the top value, "0" on the zero line and the bottom value,
-  right-aligned, never over a mark. The chart drops a top / bottom value closer than `LABEL_ROOM` to the zero line (the "0" stays). `sizers`
+  right-aligned, never over a mark. The chart drops a top / bottom value that would lie on the "0" (`scaleLabels`). The "0" stays, and moves above its line when that makes room. `sizers`
   (every scale label of the view, laid out invisibly) sets the gutter width. So the gutters of the view's charts are equally wide, and their slots line up (the shared hover index).
 - Gaps: a slot with `gap` gets a faint band hatched at 45 deg (the dataviz texture channel), no bar. Empty slots without `gap` (before
   the area existed, the rest of this season) stay blank.
 - Line ends: lines take `historyRules.linePoints` (null = no point), so they end at the last whole month.
-- "This season vs last": `behind` draws last season's same months gray (`HISTORY_COLOR.lastSeason`) as wide bars behind this season's
+- "This season vs last": `behind` draws last season's same months gray and half clear (`HISTORY_COLOR.lastSeasonBar`) as wide bars behind this season's
   narrower colored ones (totals only: one gray bar up, one down). It also draws last season's line in gray.
 
 ## Colors
