@@ -54,12 +54,13 @@ function load(srcDir, ts) {
   // purity check is in tools/test-history-rules.js).
   return { rules, bindings: compile(path.join(srcDir, "bindings.ts")), items: compile(path.join(srcDir, "hub", "buildItems.ts")),
     history: compile(path.join(srcDir, "hub", "historyRules.ts")), units: compile(path.join(srcDir, "hub", "units.ts")),
-    map: compile(path.join(srcDir, "hub", "trailMapRules.ts")), bld: compile(path.join(srcDir, "hub", "buildingRules.ts")) };
+    map: compile(path.join(srcDir, "hub", "trailMapRules.ts")), bld: compile(path.join(srcDir, "hub", "buildingRules.ts")),
+    ov: compile(path.join(srcDir, "hub", "overviewRules.ts")) };
 }
 
 function run(srcDir) {
   const ts = require("typescript");
-  const { rules: R, bindings: BIND, items: ITEMS, history: HR, units: U, map: TM, bld: BR } = load(srcDir, ts);
+  const { rules: R, bindings: BIND, items: ITEMS, history: HR, units: U, map: TM, bld: BR, ov: OV } = load(srcDir, ts);
   const failures = [];
   let checks = 0;
   const eq = (name, got, want) => {
@@ -563,8 +564,8 @@ function run(srcDir) {
     const histTsx = fs.readFileSync(path.join(srcDir, "hub", "HistoryView.tsx"), "utf8");
     const statusTsx = fs.readFileSync(path.join(srcDir, "hub", "StatusBlock.tsx"), "utf8");
     eq("T12.35 six view tiles; the History view opens from a lit header button that goes back on a second click; r111 (P21): its first page is Today on the mountain (then a page break), the status line opens it too",
-      [state.includes('export const HUB_VIEWS: readonly HubView[] = ["overview", "runs", "lifts", "buildings", "guests", "money", "history", "season"];'),
-        state.includes('export const HUB_TILES: readonly HubView[] = HUB_VIEWS.filter((v) => v !== "history" && v !== "season");'),
+      [state.includes('export const HUB_VIEWS: readonly HubView[] = ["overview", "runs", "lifts", "buildings", "guests", "money", "history", "season", "attraction"];'),
+        state.includes('export const HUB_TILES: readonly HubView[] = HUB_VIEWS.filter((v) => v !== "history" && v !== "season" && v !== "attraction");'),
         tilesTs.includes("{HUB_TILES.map((v) => {"), tilesTs.includes("HUB_VIEWS.map"),
         header.includes('selected={view === "history" || view === "season"}'), header.includes("tip={<TipLines lines={[t(HUB_LOC.tileHistory), t(HUB_LOC.tileTipHistory)]} />}"),
         header.includes('if (view === "history") view$.update(historyBack$.value);'), header.includes('else { if (view !== "season") historyBack$.update(view); view$.update("history"); }'),
@@ -618,7 +619,7 @@ function run(srcDir) {
       R.receiptMaxed({ parkValue: 24, parkLiftValue: 4 }, "parks"), R.receiptMaxed({ parkValue: 20, parkLiftValue: 4 }, "parks")],
     [16, 12, 12, -1, true, false]);
   {
-    const over = fs.readFileSync(path.join(srcDir, "hub", "OverviewView.tsx"), "utf8"), table = fs.readFileSync(path.join(srcDir, "hub", "LiftTable.tsx"), "utf8");
+    const over = fs.readFileSync(path.join(srcDir, "hub", "AttractionView.tsx"), "utf8"), table = fs.readFileSync(path.join(srcDir, "hub", "LiftTable.tsx"), "utf8");
     const dock = fs.readFileSync(path.join(srcDir, "hub", "BuildDock.tsx"), "utf8"), tiles = fs.readFileSync(path.join(srcDir, "hub", "buildTiles.tsx"), "utf8");
     eq("T14.7f every T-bar text stands behind a T-bar: the sent item, a lift of the type, the bonus",
       [over.includes('!!findBuildItem(build, "liftTbar") && t(HUB_LOC.receiptTipLiftsTBar)'), over.includes("l.parkLiftValue > 0 && t(HUB_LOC.receiptTipParkLift)"),
@@ -790,7 +791,7 @@ function run(srcDir) {
   eq("T33.3 one plain-word text per bucket, the binding has the field and the fallback has the zeros",
     [rejectKeys, BIND.QUICK_REJECT_BUCKETS, BIND.FALLBACK.quickRuns.rejects.length, BIND.HUB_CONTRACT >= 20], [BIND.QUICK_REJECT_BUCKETS, 8, 8, true]);
   // T18 source checks over the texts and the Attraction view. (a) Snow is ALWAYS two numbers, depth in cm and run coverage in %:
-  // the MOUNTAIN snow entries name both, no "Snow now" label survives, and OverviewView.tsx renders both fields. (b) No wall of
+  // the MOUNTAIN snow entries name both, no "Snow now" label survives, and AttractionView.tsx renders both fields. (b) No wall of
   // text: every tooltip entry (a key with "TIP") is at most 25 words. A word is a token with a letter, a digit or a {PLACEHOLDER}
   // ("·", ">", "×", "%" do not count). The two lift-money tips carry live figures and a billing rule, so they are capped at
   // their own length (CG-T8 caps them at 42 / 44).
@@ -802,8 +803,8 @@ function run(srcDir) {
   eq("T18.1 MOUNTAIN snow: one entry names the depth, one the coverage", [/depth/i.test(depth), /coverage/i.test(cover)], [true, true]);
   eq("T18.2 no 'Snow now' label and no single-number snow key left", [[...tuples.values()].some((v) => /^Snow now/i.test(v)),
     ["SkiResort.Hub.MOUNTAIN[Snow]", "SkiResort.Hub.MOUNTAIN[SnowMeasured]", "SkiResort.Hub.MOUNTAIN[SnowEstimated]"].some((k) => tuples.has(k))], [false, false]);
-  const overview = fs.readFileSync(path.join(srcDir, "hub", "OverviewView.tsx"), "utf8");
-  eq("T18.3 OverviewView renders depth (snowDepthCm) and coverage (snowPct) with their labels",
+  const overview = fs.readFileSync(path.join(srcDir, "hub", "AttractionView.tsx"), "utf8");
+  eq("T18.3 AttractionView renders depth (snowDepthCm) and coverage (snowPct) with their labels",
     ["HUB_LOC.mountainSnowDepth", "HUB_LOC.mountainSnowCover", "snowDepthCm", "live.snowPct"].map((s) => overview.includes(s)), [true, true, true, true]);
   const words = (s) => s.split(/\s+/).filter((w) => /[A-Za-z0-9{]/.test(w)).length;
   const CAPS = { "SkiResort.Hub.MONEY_TIP[Lifts]": 32, "SkiResort.Hub.MONEY_TIP[LiftsTypes]": 35 };
@@ -870,7 +871,7 @@ function run(srcDir) {
     const e = R.mountainFacts(null, null, BIND.LIFT_TYPE_IDS);
     eq("T177.2 mountainFacts empty", [e.pistes, e.longestM, e.longestName, e.snowmakingPct, e.lifts, e.liftsByType.length], [0, -1, "", -1, 0, 0]);
   }
-  eq("T19.6 the views pass the lock", [fs.readFileSync(path.join(srcDir, "hub", "OverviewView.tsx"), "utf8").includes("schoolBuiltOf(build)"), fs.readFileSync(path.join(srcDir, "hub", "MoneyView.tsx"), "utf8").includes("schoolBuiltOf(build)")], [true, true]);
+  eq("T19.6 the views pass the lock", [fs.readFileSync(path.join(srcDir, "hub", "AttractionView.tsx"), "utf8").includes("schoolBuiltOf(build)"), fs.readFileSync(path.join(srcDir, "hub", "MoneyView.tsx"), "utf8").includes("schoolBuiltOf(build)")], [true, true]);
   // The run stripe has its own band: .buildTile lays out from the top under an 8 rem padding (the
   // stripe is absolute at top 2, height 4), border-box, height 12 rem + 44 rem x fontScale. Do not center the content again.
   {
@@ -891,7 +892,7 @@ function run(srcDir) {
     const rd = (f) => fs.readFileSync(path.join(srcDir, "hub", f), "utf8");
     const uses = (src, name) => new RegExp("\\b" + name + "\\[").test(src);
     const own = ["buildTiles.tsx", "GuestsView.tsx", "StatusBlock.tsx"].map(rd);   // r25: the tile code moved to buildTiles.tsx
-    const merged = ["MergeCard.tsx", "OverviewView.tsx"].map(rd);
+    const merged = ["MergeCard.tsx", "AttractionView.tsx"].map(rd);
     eq("T23.3 own-lodge views name buildings", own.map((s) => [uses(s, "LODGE_BUILDING"), uses(s, "LODGE_TIER")]),
       own.map(() => [true, false]));
     eq("T23.3 merged-capable views name tiers", merged.map((s) => [uses(s, "LODGE_TIER"), uses(s, "LODGE_BUILDING"), uses(s, "ASSET_NAME")]),
@@ -970,9 +971,9 @@ function run(srcDir) {
       [R.toggledFolds("", "a"), R.toggledFolds("a", "b"), R.toggledFolds("a,b", "a"), R.toggledFolds("a,b", "b"), R.toggledFolds("b", "b")],
       ["a", "a,b", "b", "a", ""]);
     eq("T26.7 never a scrollbar, source facts: folds closed by default except the Attraction view's receipt fold (hubui round 2), the Finances view's prices and the two Guests folds that say why guests stay away + independent folds (T299), pager always drawn, folds in Attraction (3 since T226) / Guests / Finances, no pager in Runs / Lifts (T131); r30: Guests 3 (the car spaces fold left for the Buildings view)",
-      [/export const FOLD_DEFAULT: Readonly<Record<string, string>> = \{ overview: "terrain", money: "prices", guests: "sent,tickets" \};/.test(state), /toggledFolds[(]openFold[(]cur, view[)], id[)]/.test(state),
+      [/export const FOLD_DEFAULT: Readonly<Record<string, string>> = \{ attraction: "terrain", money: "prices", guests: "sent,tickets" \};/.test(state), /toggledFolds[(]openFold[(]cur, view[)], id[)]/.test(state),
         /<div ref=\{fit\.rowRef\} className=\{styles\.pagerRow\}/.test(fit),
-        (read("OverviewView.tsx").match(/<Fold\b/g) || []).length, (read("GuestsView.tsx").match(/<Fold\b/g) || []).length,
+        (read("AttractionView.tsx").match(/<Fold\b/g) || []).length, (read("GuestsView.tsx").match(/<Fold\b/g) || []).length,
         (read("MoneyView.tsx").match(/<Fold\b/g) || []).length, /<Pager fit=\{fit\} \/>/.test(read("RunsView.tsx")), /<Pager fit=\{fit\} \/>/.test(read("LiftsView.tsx"))],
       [true, true, true, 4, 3, 4, false, false]);   // Overview: Mountain, Terrain, Welcome Sign (1.1), Resort tourism bonus (T226); Merged is MergedFold. Finances: Prices, Season pass, Income, Running costs
     {
@@ -1057,8 +1058,8 @@ function run(srcDir) {
   const csDir = path.resolve(__dirname, "..", "..", "SkiResortMod");
   const stateSrc = read(path.join("hub", "hubState.ts"));
   const viewsLit = (stateSrc.match(/export const HUB_VIEWS: readonly HubView\[\] = \[([^\]]*)\]/) || [, ""])[1].split(",").map((s) => s.trim().replace(/"/g, "")).filter(Boolean);
-  eq("T20.1 HUB_VIEWS: eight views, Buildings after Lifts (r30), history after money (Finances), the season page last", viewsLit,
-    ["overview", "runs", "lifts", "buildings", "guests", "money", "history", "season"]);
+  eq("T20.1 HUB_VIEWS: nine views, Buildings after Lifts (r30), then history after money (Finances), the season page and the attraction's page (the three without a tile)", viewsLit,
+    ["overview", "runs", "lifts", "buildings", "guests", "money", "history", "season", "attraction"]);
   const locale = fs.readFileSync(path.join(csDir, "LocaleEN.cs"), "utf8");
   const csTuples = new Map();
   for (const m of locale.matchAll(/\{\s*"([^"]+)",\s*"((?:[^"\\]|\\.)*)"\s*\}/g)) csTuples.set(m[1], m[2]);
@@ -1081,7 +1082,7 @@ function run(srcDir) {
   csFlags.Current = Number((hubCs.match(/public const int HistoryFlagCurrent = (\d+);/) || [, "-1"])[1]);
   eq("T20.5 HISTORY_FLAG = C# HistoryFlags (stored bits) + HistoryFlagCurrent (binding only)", BIND.HISTORY_FLAG, csFlags);
   const historyUsers = allSrc.filter(([p, s]) => /\bhistory\$/.test(s) && !/bindings\.ts$/.test(p)).map(([p]) => path.relative(srcDir, p).split(path.sep).join("/"));
-  eq("T20.6 history$ is subscribed only by the History view and the season page (C# builds `history` only while it is observed)", historyUsers.sort(), ["hub/HistoryView.tsx", "hub/SeasonView.tsx"]);
+  eq("T20.6 history$ is subscribed only by the History view, the season page and the Overview (C# builds `history` only while it is observed)", historyUsers.sort(), ["hub/HistoryView.tsx", "hub/OverviewPage.tsx", "hub/OverviewReason.tsx", "hub/SeasonView.tsx"]);
   // T142 B7b (contract 15): the store has the depth too, so the Attraction strip's hover names a month's snow, always as the pair
   // (both labels, both fields, in one conditional block: neither number alone). A chart still has no snow line or series.
   const snowBlock = (viewSrc.match(/hovered\.snowDepthCm >= 0 \|\| hovered\.snowPct >= 0\) \? \[([\s\S]*?)\] : \[\]/) || [, ""])[1];
@@ -1463,9 +1464,12 @@ function run(srcDir) {
     // names the snow guns in it (the price has to show before the click).
     // buildings 1380 -> 1640, build 3570 -> 3645, tools 14500 -> 14555: before the player pays for snow guns, the area they cover and the area the
     // pumps feed, the closed trails left out, the second click, and why the check is on (one of each pair shows).
-    const HUB_TEXT_BUDGET = { overview: 19790, trails: 11050, lifts: 2960, guests: 5650, buildings: 1640, money: 6380, history: 1420, season: 2080, build: 3645, tools: 14555 };
+    // page 2690: the first page (OverviewPage, OverviewReason, WorthALook, SeasonNet). It reads as sentences: each fault and hint says what it costs, and
+    // of the 30 such sentences at most three stand on the page at once.
+    const HUB_TEXT_BUDGET = { page: 2690, overview: 19790, trails: 11050, lifts: 2960, guests: 5650, buildings: 1640, money: 6380, history: 1420, season: 2080, build: 3645, tools: 14555 };
     const VIEW_FILES = {
-      overview: ["OverviewView", "StatusBlock", "ViewTiles", "SyncCard", "MergeCard", "MergedFold", "SnowReport", "TodayCard", "HubHeader", "StartCard", "BusCard"],
+      page: ["OverviewPage", "OverviewReason", "WorthALook", "SeasonNet"],
+      overview: ["AttractionView", "StatusBlock", "ViewTiles", "SyncCard", "MergeCard", "MergedFold", "SnowReport", "TodayCard", "HubHeader", "StartCard", "BusCard"],
       trails: ["RunsView", "RunList", "RunPropControls", "QuickRunsControls", "ConvertCard", "TrailMap", "TreeControls", "SeasonDates"],
       lifts: ["LiftsView", "LiftTable", "LiftRiders"],
       guests: ["GuestsView", "LodgeSeats", "SkierFolds"],
@@ -1857,6 +1861,8 @@ function run(srcDir) {
       mapAreaLine: "calc(22rem * var(--fontScale))", mapIconAct: "calc(22rem * var(--fontScale))",
       // "Use the default" beside an own price (MoneyView), as the pen
       priceDefault: "calc(22rem * var(--fontScale))",
+      // the Overview's "N hidden" in a heading: the line height of a heading row
+      headLink: "1.3em",
       // tiles
       tile: "calc(33.1rem * var(--fontScale) + 36.315rem * var(--fontScaleChange) + 8.5rem)",
       buildTile: "calc(12rem + 44rem * var(--fontScale))",
@@ -1873,7 +1879,9 @@ function run(srcDir) {
       "problemClickable", "problemDim", "problemMoreButton", "problemMoreOn", "rowTrashArmed", "segButtonNext", "tileOn",
       // r25 hubbuild: state and spacing modifiers of the family and dock buttons
       "famButtonOn", "famButtonEmpty", "rowToggleOn", "rowToggleIdle", "rowToggleOff", "seasonLink", "dockChipOn", "dockChipNext", "dockGlyphButtonOn", "dockMoreOn",
-      "mapLabel", "mapLabelDisc", "mapLabelBase", "toolButtonOn", "tileWide", "tileLong",
+      "mapLabel", "mapLabelDisc", "mapLabelBase", "toolButtonOn", "tileWide",
+      // the Overview: rows whose text wraps to a second line (the row takes its height from it), and the button that brings a hint back (a segButton)
+      "lookRow", "lookMain", "lookClose", "lookMore", "lookBring", "scoreRow", "passRow",
       // r31: the History header button while its view shows (a headerButton modifier)
       "headerButtonOn",
       // r28: the area list's New ski area row (an overlayItem with a top hairline)
@@ -2031,7 +2039,7 @@ function run(srcDir) {
         R.liftsSightseeing(L({ summer: false, liftsValue: 30 })), R.liftsSightseeing(L({ summer: true, liftsValue: -1 })), R.liftsSightseeing(null)],
       [true, false, false, false, false]);
     {
-      const ov = fs.readFileSync(path.join(srcDir, "hub", "OverviewView.tsx"), "utf8");
+      const ov = fs.readFileSync(path.join(srcDir, "hub", "AttractionView.tsx"), "utf8");
       const ht = fs.readFileSync(path.join(srcDir, "hub", "hubText.ts"), "utf8");
       const m = ht.match(/receiptTipLiftsSightseeing: \["[^"]+", "([^"]*)"\]/);
       eq("T-r163.2 the Lifts row's tip carries the sightseeing line under liftsSightseeing; the text names the tram, no em dash, no how-to",
@@ -3816,7 +3824,7 @@ function run(srcDir) {
           eq("T-r151.1 capacity: the Lifts view shows one number for fractional rows (the area sum, rounded once); no area row falls back to the rows' sum; none -> -1",
             [R.liftsCapacitySum(frac), R.areaCapacityShown(3001.8, frac), R.areaCapacityShown(3001.8, frac) === R.liftsCapacitySum(frac), R.areaCapacityShown(null, frac), R.areaCapacityShown(-1, frac), R.areaCapacityShown(undefined, [])],
             [3002, 3002, true, 3002, -1, -1]);
-          const lt = fs.readFileSync(path.join(srcDir, "hub", "LiftTable.tsx"), "utf8"), lv = fs.readFileSync(path.join(srcDir, "hub", "LiftsView.tsx"), "utf8"), ov = fs.readFileSync(path.join(srcDir, "hub", "OverviewView.tsx"), "utf8");
+          const lt = fs.readFileSync(path.join(srcDir, "hub", "LiftTable.tsx"), "utf8"), lv = fs.readFileSync(path.join(srcDir, "hub", "LiftsView.tsx"), "utf8"), ov = fs.readFileSync(path.join(srcDir, "hub", "AttractionView.tsx"), "utf8");
           const tm = fs.readFileSync(path.join(srcDir, "hub", "TrailMap.tsx"), "utf8"), ex = fs.readFileSync(path.join(srcDir, "..", "..", "SkiResortMod", "Systems", "SkiResortHubUISystem.TrailMapExport.cs"), "utf8");
           eq("T-r151.2 the Overview and the Lifts view draw one capacity line (the lifts that take riders, the rated sum in its tooltip); Uphill capacity on the trail map and on the poster is the rated sum of every lift, and the poster's lift rows are rated too",
             [lv.includes("<CapacityLine row={row} lifts={lifts}") && ov.includes("<CapacityLine row={row} lifts={areaLifts}"),
@@ -3890,9 +3898,9 @@ function run(srcDir) {
       [seatsTsx.includes("seatBarParts(r.inside, r.seats)"), seatsTsx.includes("HUB_FMT.seatsOf"), /opacity/.test(seatsTsx), bldTsx.includes("hubTriggers.focusBuilding(r.building)")],
       [true, true, false, true]);
     const seatsCs = fs.readFileSync(path.join(csDir, "Systems", "SeatRules.cs"), "utf8");
-    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88; r15 hazfix: 89; T355c: 90; T352f: 91; r23 hub: 92; r25 hubbuild: 93; r29 objectactions: 94; r30 buildings: 95; r65 liftfeed: 96; r70 fixes: 97; r112 picking: 98; r113 drawconfirm: 99; r114 signs: 100; r143 people in line: 101; r152 season hold: 102; r154 lodge season: 103; r206 loose ends: 104; r228 park wait: 105; r229 night hours: 106; r247 cat track mode: 107; r254 open season + r257 lodge jobs + r255 trail tool checks: 108; r264 base areas: 109; r268 connect refused: 110; trail map areas: 111; r277 grooming sheds and pump houses: 113; r279 sunset: 114; r286 grooming demand: 115; r293 snowfall now and danger cause: 116; r295 lift reason: 117; r296 avalanche legend: 118; r304 even slope: 120; r310 lesson price: 123; r311 lesson demand: 124; r307 map slide line: 122; r301 art style: 125; worth of a day: 126; room without parking: 127; budgets: 128; out of time: 129; season months: 130; end of the season: 131; automatic pass price: 132; T-bar: 133; season report: 134; closed lift: 135; snow guns for all: 136)",
+    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88; r15 hazfix: 89; T355c: 90; T352f: 91; r23 hub: 92; r25 hubbuild: 93; r29 objectactions: 94; r30 buildings: 95; r65 liftfeed: 96; r70 fixes: 97; r112 picking: 98; r113 drawconfirm: 99; r114 signs: 100; r143 people in line: 101; r152 season hold: 102; r154 lodge season: 103; r206 loose ends: 104; r228 park wait: 105; r229 night hours: 106; r247 cat track mode: 107; r254 open season + r257 lodge jobs + r255 trail tool checks: 108; r264 base areas: 109; r268 connect refused: 110; trail map areas: 111; r277 grooming sheds and pump houses: 113; r279 sunset: 114; r286 grooming demand: 115; r293 snowfall now and danger cause: 116; r295 lift reason: 117; r296 avalanche legend: 118; r304 even slope: 120; r310 lesson price: 123; r311 lesson demand: 124; r307 map slide line: 122; r301 art style: 125; worth of a day: 126; room without parking: 127; budgets: 128; out of time: 129; season months: 130; end of the season: 131; automatic pass price: 132; T-bar: 133; season report: 134; closed lift: 135; snow guns for all: 136; hidden hints: 138)",
       [/MonthFrames = 262144\.0/.test(seatsCs), BIND.HUB_CONTRACT, new RegExp("HubContract = " + BIND.HUB_CONTRACT + ";").test(fs.readFileSync(path.join(csDir, "Systems", "SkiResortHubUISystem.cs"), "utf8"))],
-      [true, 137, true]);
+      [true, 138, true]);
     // 1.1 T351b: the harness scenarios of the lunch break: a roadless linked row, a roadless unlinked row, the break off (header tip), the Today row
     const lunchSc = (n) => sc["Ash Flat (runs, lifts, problems), " + n];
     eq("T-seats.15 harness (T351b): roadless linked and roadless unlinked rows exist in the scenarios; the lunch off scenario turns every row off and has no lunches",
@@ -4413,7 +4421,7 @@ function run(srcDir) {
       [0, 2, 0, ["closed", "destroyed", "full", "notCounted", "off", "open"]]);
     // source facts: no fact twice; the view is wired as the 4th tile
     const rd = (n) => read(path.join("hub", n));
-    const ov = rd("OverviewView.tsx"), gv = rd("GuestsView.tsx"), mf = rd("MergedFold.tsx"), panelSrc = rd("HubPanel.tsx"), tilesSrc = rd("ViewTiles.tsx");
+    const ov = rd("AttractionView.tsx"), gv = rd("GuestsView.tsx"), mf = rd("MergedFold.tsx"), panelSrc = rd("HubPanel.tsx"), tilesSrc = rd("ViewTiles.tsx");
     eq("TB.11 no fact twice: Attraction draws no merged list (MergedFold keeps only the legend), Guests no per-lodge seat or car space row, the Buildings view both",
       [/MergedFold\b/.test(ov.replace(/MergeLegend/g, "")), /export function MergedFold\b/.test(mf), /export function MergeLegend\b/.test(mf),
         /LodgeParkingLines|<LodgeSeats\b|<SeatLine\b/.test(gv), /lodgeParking\$/.test(rd("BuildingsView.tsx")) && /<SeatLine /.test(rd("BuildingsView.tsx"))],
@@ -4435,7 +4443,7 @@ function run(srcDir) {
       [sh(R.scoreLabelCells()), sh(R.scoreLabelCells([100], 200)), sh(R.scoreLabelCells([0, 200], 200)), R.SCORE_TICKS, R.SCORE_MAX],
       ["L0:20 _10 L1:40 _15 L2:70 _25 L3:120", "L0:200", "L0:0 _200 L1:0", [10, 50, 120, 240], 300]);
     eq("T126.8 multiplierPct: 1.15 -> 115, 1.625 -> 163, 1 -> 100; unknown -> -1", [1.15, 1.625, 1, 0, -1, NaN].map(R.multiplierPct), [115, 163, 100, 0, -1, -1]);
-    const ov126 = read(path.join("hub", "OverviewView.tsx"));
+    const ov126 = read(path.join("hub", "AttractionView.tsx"));
     eq("T126.9 the receipt: Variety and Vertical as percents, the sum and the diminishing step as rows (no \"counts as\"), no halved label",
       [/VARIETY: numArg\(multiplierPct\(/.test(ov126), /VERTICAL: numArg\(multiplierPct\(/.test(ov126), ov126.includes("HUB_LOC.receiptRowSum"),
         ov126.includes("HUB_LOC.receiptRowDiminishing"), tuples.has("SkiResort.Hub.RECEIPT_FMT[Diminishing]"), tuples.has("SkiResort.Hub.RECEIPT_TIMES"),
@@ -4749,6 +4757,55 @@ function run(srcDir) {
     eq("T-r206.3 snowStake metric: 0-300 cm by 10, labels every 50; over 300 cm the 800 cm scale; new snow never over the depth; no band without new snow",
       [st(162, 21, false), st(450, 500, false), st(100, -1, false)],
       [[300, 0.54, 0.47, 31, [0, 50, 100, 150, 200, 250, 300]], [800, 0.563, 0, 17, [0, 200, 400, 600, 800]], [300, 0.333, 0.333, 31, [0, 50, 100, 150, 200, 250, 300]]]);
+  }
+
+  // The Overview (overviewRules.ts): the list Worth a look, the first steps, the reason of the attraction, the ski months of the chart
+  {
+    const A = { index: 7, version: 1 }, B = { index: 8, version: 1 }, NUL = { index: 0, version: 0 }, L1 = { index: 31, version: 1 }, P = BIND.PROBLEM, F = BIND.SEASON_FINDING;
+    const prob = (code, severity, o) => Object.assign({ sign: A, code, severity, subject: NUL, subjectTop: NUL, name: "", count: 1, pct: 0, factor: "", more: 0, detail: 0, ifFixed: 0, buildItem: "" }, o);
+    const band = (p) => ({ row: p, group: [] }), find = (kind, mask, cost, o) => Object.assign({ kind, monthMask: mask, month: 1, guests: 0, cost, worth: 0, lift: NUL }, o);
+    const lifts = [{ entity: L1, name: "Lift 1", costMonth: 900 }], live = { attraction: 40, attractionHeld: false, seasonOpen: 10, seasonClose: 3 };
+    const look = (o) => OV.lookRows(Object.assign({ band: [], findings: [], lifts, live, missed: 0, guestLossPct: 0, danger: -1, firstSteps: false, areas: [] }, o));
+    const ids = (rows) => rows.map((r) => r.id), worth = (rows) => rows.map((r) => r.worth && [r.worth.kind, r.worth.value]);
+    const lodge = band(prob(P.LodgeNotSlopeside, 1)), noLodge = band(prob(P.NoLodge, 3)), idle = band(prob(P.LiftNoRiders, 2, { subject: L1, name: "Lift 1", detail: 1 })), rating = band(prob(P.RunsRating, 1));
+    const all = look({ band: [noLodge, idle, lodge, rating], findings: [find(F.LiftNoTrail, 8, 9000, { lift: L1 }), find(F.OpenLater, 1 << 6, 100), find(F.OpenLater, 1 << 10, 70000)], guestLossPct: 8, missed: 3, danger: 3 });
+    eq("T-ov.1 the list: faults in C#'s order, then high danger; hints: missed grooming, then by money, then without a number; the rating row and a finding for a closed month are not listed",
+      [ids(all.faults).map((x) => x.replace(/^(p\d+)n.*/, "$1")), all.hints.map((r) => r.kind), worth(all.hints)],
+      [["p" + P.NoLodge, "p" + P.LiftNoRiders, "danger"], ["grooming", "finding", "finding", "problem"], [["guests", -8], ["season", -70000], ["season", -9000], null]]);
+    eq("T-ov.2 the worth of a fault: the attraction a repair adds, else the upkeep of a lift that carries nobody, else none; a held attraction gives none",
+      [OV.problemWorth(band(prob(P.NoLodge, 3, { ifFixed: 55 })), 40, lifts), OV.problemWorth(idle, 40, lifts), OV.problemWorth(idle, 40, []), OV.problemWorth(lodge, 40, lifts),
+        look({ band: [band(prob(P.NoLodge, 3, { ifFixed: 55 }))], live: Object.assign({}, live, { attractionHeld: true }) }).faults[0].worth],
+      [{ kind: "attraction", value: 15 }, { kind: "month", value: -900 }, null, null, null]);
+    eq("T-ov.3 the first steps name the missing lift, trail and lodge: the list does not repeat them", ids(look({ band: [noLodge, idle], firstSteps: true }).faults).length, 1);
+    const row = (id, fault) => ({ id, fault, kind: "problem", worth: null });
+    const lay = (f, h, hid) => { const r = OV.lookLayout({ faults: f.map((x) => row(x, true)), hints: h.map((x) => row(x, false)) }, hid || []); return [ids(r.top), ids(r.more), ids(r.hidden)]; };
+    eq("T-ov.4 at most three rows; faults push the hints under More; a hidden hint leaves the list, a fault never does",
+      [lay([], ["a", "b", "c", "d"]), lay(["x"], ["a", "b"]), lay(["w", "x", "y", "z"], ["a"]), lay(["x"], ["a", "b"], ["a", "x"]), lay([], [], [])],
+      [[["a", "b", "c"], ["d"], []], [["x"], ["a", "b"], []], [["w", "x", "y"], ["z", "a"], []], [["x"], ["b"], ["a"]], [[], [], []]]);
+    eq("T-ov.4b a fault of another area alone leaves the hints of this one on the list",
+      ids(OV.lookLayout({ faults: [{ id: "x", fault: true, kind: "area", worth: null }], hints: [row("a", false), row("b", false), row("c", false)] }, []).top), ["x", "a", "b"]);
+    eq("T-ov.5 hint ids: letters and digits, at most 16, the same for the same name, not the same for two names",
+      [["Lift 1", "Kaiserschmarrn-Panoramasesselbahn", "日本", ""].every((n) => /^[0-9a-z]{1,16}$/.test(OV.hintId("p", 35, n))), OV.hintId("p", 35, "Lift 1") === OV.hintId("p", 35, "Lift 1"), OV.hintId("p", 35, "Lift 1") === OV.hintId("p", 35, "Lift 2"), OV.hintId("p", 15, "")],
+      [true, true, false, "p15"]);
+    const area = (sign, o) => Object.assign({ sign, kind: 0, name: "x", liftRows: 1, runs: 1, lodges: 1 }, o);
+    eq("T-ov.6 the other areas: the worst fault of each; not the shown area, no hints, no missing first steps",
+      [OV.otherAreaFaults([area(A), area(B)], [prob(P.NoLodge, 3), prob(P.LiftNoPower, 2, { sign: B, name: "L" }), prob(P.LodgeNotSlopeside, 1, { sign: B })], area(A)).map((x) => [x.area.sign.index, x.problem.code]),
+        OV.otherAreaFaults([area(A), area(B, { runs: 0 })], [prob(P.NoRuns, 2, { sign: B })], area(A))], [[[8, P.LiftNoPower]], []]);
+    const item = (id, o) => Object.assign({ id, locked: false }, o);
+    const shop = [item("baseStation", { cost: 100 }), item("topStation", { cost: 50 }), item("lift", { costPerKm: 200 }), item("runGroomed", { pricePerHa: 10 }), item("lodge", { cost: 500 }), item("lodgeHut", { cost: 300 })];
+    const lockedLodges = shop.map((i) => (/^lodge/.test(i.id) ? Object.assign({}, i, { locked: true }) : i));
+    eq("T-ov.7 the first steps' price: two stations and 500 m of line, 2 ha of trail, the cheapest lodge; done steps cost nothing; 0 while a price is unknown",
+      [OV.firstCost(area(A, { liftRows: 0, runs: 0, lodges: 0 }), shop), OV.firstCost(area(A, { lodges: 0 }), shop), OV.firstCost(area(A, { lodges: 0 }), []), OV.firstCost(area(A, { lodges: 0 }), lockedLodges), OV.firstLift(shop), OV.stepsMissing(area(A)), OV.stepsMissing(area(A, { lodges: 0 }))],
+      [570, 300, 0, 0, { type: "fixedGrip", price: 250 }, false, true]);
+    const l = { attraction: 40, attractionFull: 50, efficiencyPct: 80, runsOpen: 3 };
+    eq("T-ov.8 the reason of the attraction, the largest cause first",
+      [OV.scoreWhy(area(A, { lodges: 0 }), l, false), OV.scoreWhy(area(A), l, true), OV.scoreWhy(area(A), l, false), OV.scoreWhy(area(A, { runs: 5 }), Object.assign({}, l, { efficiencyPct: 100 }), false),
+        OV.scoreWhy(area(A, { runs: 3 }), Object.assign({}, l, { efficiencyPct: 100 }), false), OV.scoreWhy(area(A), null, false),
+        OV.scoreWhy(area(A), Object.assign({}, l, { runsOpen: 0 }), false)], ["noLodge", "closed", "efficiency", "trails", "all", null, "closed"]);
+    eq("T-ov.9 the ski months of a chart from July: November to April; none while unknown or open all year",
+      [OV.skiMonthsOf(live, 6).map((x) => (x ? 1 : 0)).join(""), OV.skiMonthsOf({ seasonOpen: -1, seasonClose: -1 }, 6), OV.skiMonthsOf({ seasonOpen: 5, seasonClose: 4 }, 6)], ["000011111100", null, null]);
+    const h = (t, r) => [{ sign: A, tourists: t, residents: r }];
+    eq("T-ov.10 an area that had guests is no new area", [OV.everRan(h([0, 0], [0, 4]), A), OV.everRan(h([0], [0]), A), OV.everRan(h([5], [5]), B), OV.everRan([], null)], [true, false, false, false]);
   }
 
   const hr = require("./test-history-rules").run(srcDir);

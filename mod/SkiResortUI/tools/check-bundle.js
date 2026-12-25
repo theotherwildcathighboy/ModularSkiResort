@@ -186,6 +186,7 @@ const PANEL_BINDINGS = new Set([
   "operations$",   // the grooming sheds and pump houses
   "trailMap$",   // 1.1 T6 (contract 70): C# builds the map only while it is open
   "seasonReport$",   // the season page and the row that opens it
+  "hiddenHints$",   // the hints the player hid on the Overview
   "skiDay$", "residentSkiers$",   // 1.1 hub life (contract 76): the resident scan job runs only while residentSkiers is observed
 ]);
 /**
@@ -200,7 +201,7 @@ const ALWAYS_MOUNTED_FILES = new Set([
 const PANEL_ENTRY = "hub/HubPanel.tsx";
 const PANEL_FILES = new Set([
   "hub/HubPanel.tsx", "hub/HubHeader.tsx", "hub/StartCard.tsx", "hub/StatusBlock.tsx", "hub/ViewTiles.tsx",
-  "hub/OverviewView.tsx", "hub/RunsView.tsx", "hub/RunList.tsx", "hub/LiftsView.tsx", "hub/LiftTable.tsx",
+  "hub/AttractionView.tsx", "hub/RunsView.tsx", "hub/RunList.tsx", "hub/LiftsView.tsx", "hub/LiftTable.tsx",
   "hub/GuestsView.tsx", "hub/MoneyView.tsx", "hub/BuildStrip.tsx", "hub/TreeControls.tsx",
   "hub/HistoryView.tsx", "hub/HistoryChart.tsx", "hub/SeasonView.tsx", "hub/SeasonLink.tsx",
   "hub/LiftRiders.tsx",
@@ -209,6 +210,7 @@ const PANEL_FILES = new Set([
   "hub/LodgeSeats.tsx",   // 1.1 T345b
   "hub/BuildingsView.tsx",   // r30 buildings (contract 95)
   "hub/Operations.tsx",
+  "hub/OverviewPage.tsx", "hub/OverviewReason.tsx", "hub/WorthALook.tsx", "hub/SeasonNet.tsx",   // the first page
 ]);
 /** Rule R16: the TS file that holds BUILD_GROUPS */
 const BUILD_ITEMS_TS = path.join("hub", "buildItems.ts");

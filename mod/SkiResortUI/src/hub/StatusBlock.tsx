@@ -1,5 +1,5 @@
 /*
- * src/hub/StatusBlock.tsx - the status line and the problems band of the shown ski area.
+ * src/hub/StatusBlock.tsx - the status line and the problems band of the shown ski area (on the Overview the reason line in its place).
  * Both have fixed heights (the line 1.6 em; the band always ONE 1.45 em slot row with "+N"), so a value change never moves the layout.
  * Each row is ONE text node (one <LocText> per branch, gate R13); the row text is the tooltip's first line, so the ellipsis is the net.
  * The line never says "Open" while no lift runs, and says "Limited" in the warning color while a lift is out for a fault or the weather
@@ -26,6 +26,7 @@ import {
 } from "./hubRules";
 import type { BandRow, ProblemClick, ProblemVariant, TodayLifts } from "./hubRules";
 import { historyBack$, problemsOpen$, view$ } from "./hubState";
+import { OverviewReason } from "./OverviewReason";
 import { HUB_FMT, HUB_LOC, LODGE_BUILDING, SEASON_HINT_TEXT, SEASON_TIP_TEXT, STATUS_WORD, factorEntry, monthName } from "./hubText";
 import { Glyph, LocText, NotifIcon, Tip, TipLines, cx, depthValue, numArg, useTwelveHour, useUnits } from "./parts";
 import { clockText } from "./trailMapRules";
@@ -256,7 +257,7 @@ function NoRoadTip({ p, t }: { p: ProblemRow; t: Translate }): JSX.Element {
 }
 
 /** A folded band row's ONE text node ("3 lifts unfinished: Lift 3, 4, 5"). A plain row is ProblemText. */
-function BandText({ b, t }: { b: BandRow; t: Translate }): JSX.Element {
+export function BandText({ b, t }: { b: BandRow; t: Translate }): JSX.Element {
   if (b.group.length < 2) return <ProblemText p={b.row} t={t} />;
   const N = numArg(b.group.length, Unit.Integer);
   const NAMES = liftNameList(b.group.map((p) => p.name));
@@ -268,11 +269,11 @@ function BandText({ b, t }: { b: BandRow; t: Translate }): JSX.Element {
 }
 
 /** A folded row opens the Lifts view (only lift codes fold here). A plain row clicks as before. */
-function bandClick(b: BandRow): ProblemClick {
+export function bandClick(b: BandRow): ProblemClick {
   return b.group.length >= 2 ? "liftsView" : problemClick(b.row);
 }
 
-function runClick(click: ProblemClick, p: ProblemRow): void {
+export function runClick(click: ProblemClick, p: ProblemRow): void {
   if (click === "sign") hubTriggers.focusBuilding(p.subject);
   else if (click === "lift") hubTriggers.focusLift(p.subject, p.subjectTop);
   else if (click === "liftsView") view$.update("lifts");
@@ -284,7 +285,7 @@ const TITLE_ONLY_TIP: ReadonlySet<ProblemVariant> = new Set<ProblemVariant>(["un
 
 /** The tooltip of a band row. A folded row lists its lifts, one line each. A TITLE_ONLY_TIP row has none (null: Tip draws no
  *  balloon). */
-function bandTip(b: BandRow, factors: readonly ProblemRow[], live: ResortLive | null, t: Translate): JSX.Element | null {
+export function bandTip(b: BandRow, factors: readonly ProblemRow[], live: ResortLive | null, t: Translate): JSX.Element | null {
   if (b.group.length < 2) {
     const v = problemVariant(b.row);
     return v !== null && TITLE_ONLY_TIP.has(v) ? null : problemTip(b.row, factors, live, t);
@@ -385,11 +386,11 @@ function problemTip(p: ProblemRow, factors: readonly ProblemRow[], live: ResortL
   );
 }
 
-function ProblemIconEl({ p }: { p: ProblemRow | null }): JSX.Element {
+export function ProblemIconEl({ p, className = styles.problemIcon }: { p: ProblemRow | null; className?: string }): JSX.Element {
   const icon = problemIcon(p);
-  if (icon.kind === "img") return <NotifIcon src={icon.src} className={styles.problemIcon} />;
+  if (icon.kind === "img") return <NotifIcon src={icon.src} className={className} />;
   const tone = icon.tone === "warn" ? styles.glyphWarnTone : icon.tone === "info" ? styles.glyphDimTone : styles.glyphDimmerTone;
-  return <Glyph src={icon.src} className={cx(styles.problemIcon, tone)} />;
+  return <Glyph src={icon.src} className={cx(className, tone)} />;
 }
 
 /** A band slot: always a `.problemSlotRow` (1.45 em). The last slot carries the "+N" cell. */
@@ -509,7 +510,9 @@ export function StatusBlock({ statusRef, problemsRef }: {
   const band = foldBandRows(bandRowsShown(bandRowsOf(problems, sign), liftsIdleNow(areaLiftRows, nightLiftIds(counts), todaySummer(l))));
   const factors = factorRowsOf(problems, sign);
   const { slots, more } = bandSlots(band);
-  const popOpen = useValue(problemsOpen$) && more > 0;
+  const reason = useValue(view$) === "overview" && !!sign;   // the Overview's own list has the problems
+  const fault = reason ? band.find((b) => b.row.severity >= 2) : undefined;
+  const popOpen = useValue(problemsOpen$) && more > 0 && !reason;
   // the condition word (Powder day, Thawing, Waiting for snow, Too warm) has its own fixed place before the snow pair; the
   // pair shows whenever known ("64 cm · 88% covered"), so the slot never changes meaning. With no number known the slot keeps the
   // season word (statusHint "season").
@@ -567,7 +570,12 @@ export function StatusBlock({ statusRef, problemsRef }: {
         </div>
       </Tip>
       <div ref={problemsRef} className={cx(styles.problems, styles.problemsAnchor)}>
-        {slots.map((b, i) => (
+        {reason && row && (
+          <div className={styles.problemSlotRow}>
+            <div className={styles.reasonText}><OverviewReason row={row} l={l} fault={fault ? <BandText b={fault} t={t} /> : null} lifts={areaLiftRows} t={t} /></div>
+          </div>
+        )}
+        {!reason && slots.map((b, i) => (
           <ProblemSlot key={i} b={b} slot={i} more={i === BAND_SLOTS - 1 ? more : 0} factors={factors} live={l} t={t}
             noneLine={i === 0 && band.length === 0 && !(l && (statusVariant(row, l) === "unknown" || statusVariant(row, l) === "settling"))} popOpen={popOpen} />
         ))}

@@ -20,6 +20,7 @@ import { ErrorBoundary } from "./ErrorBoundary";
 import { GuestsView } from "./GuestsView";
 import { HistoryView } from "./HistoryView";
 import { SeasonView } from "./SeasonView";
+import { AttractionView } from "./AttractionView";
 import { AreaList, HubHeader } from "./HubHeader";
 import { BuildingsView } from "./BuildingsView";
 import { NO_FOCUS, areaListOpen$, focused$, footerShape$, folds$, openFold, problemsOpen$, resetHoverRun, runToolSeen, sendHoverRun, syncCardOpen$, useHubConnection, view$ } from "./hubState";
@@ -29,7 +30,7 @@ import { HUB_FMT, HUB_LOC } from "./hubText";
 import { useLayoutReport } from "./layoutReport";
 import { LiftsView } from "./LiftsView";
 import { MoneyView } from "./MoneyView";
-import { OverviewView } from "./OverviewView";
+import { OverviewPage } from "./OverviewPage";
 import { LocText, cx } from "./parts";
 import { RunsView } from "./RunsView";
 import { StartCard } from "./StartCard";
@@ -191,7 +192,8 @@ function OkPanel({ onClose, stampNote }: HubPanelProps & { stampNote: string | n
       case "money": shownView = <MoneyView />; break;
       case "history": shownView = <HistoryView />; break;
       case "season": shownView = <SeasonView />; break;
-      default: shownView = <OverviewView />; break;
+      case "attraction": shownView = <AttractionView />; break;
+      default: shownView = <OverviewPage />; break;
     }
     body = (
       <>

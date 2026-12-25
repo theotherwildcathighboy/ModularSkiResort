@@ -71,7 +71,8 @@ Long engine and design explanations moved out of the source headers. Each note s
 - [`MountainJobsSystem.md`](MountainJobsSystem.md) -> MountainJobsSystem: why mountain building jobs live on a carrier (a road lodge, else the Welcome Sign), and the engine path that reads them
 - [`OffSeasonRules.md`](OffSeasonRules.md) -> OffSeasonRules: why off-season halves staff and not upkeep
 - [`OffSeasonStaffSystem.md`](OffSeasonStaffSystem.md) -> OffSeasonStaffSystem: how the half-staff write interacts with the game's workplace tick
-- [`OverviewView.tsx.md`](OverviewView.tsx.md) -> OverviewView.tsx: the score receipt's equation and layers, and the Mountain fact sheet
+- [`AttractionView.tsx.md`](AttractionView.tsx.md) -> AttractionView.tsx: the score receipt's equation and layers, and the Mountain fact sheet
+- [`OverviewPage.tsx.md`](OverviewPage.tsx.md) -> OverviewPage.tsx: what the first page ranks, compares and leaves out
 - [`PanoramaSystem.Export.md`](PanoramaSystem.Export.md) -> PanoramaSystem.Export: why the picture export runs on its own threads, its memory design, Burst warm-up and the process-memory guard
 - [`parts.tsx.md`](parts.tsx.md) -> parts.tsx: engine facts of the cs2/ui and cs2/l10n bundle that the shared hub building blocks rely on
 - [`PatrolSweepRules.md`](PatrolSweepRules.md) -> PatrolSweepRules: the rules of the ski patrol sweep at closing

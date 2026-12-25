@@ -2281,8 +2281,10 @@ $tabH: calc(24rem * var(--fontScale));
   flex-basis: calc(16rem * var(--fontScaleChange));
 }
 
-.tileLong {
-  flex-basis: calc(16rem * var(--fontScaleChange));
+.tileMountain {
+  flex-shrink: 0;
+  width: calc(18rem * var(--fontScale));
+  height: calc(16rem * var(--fontScale));
 }
 
 .tile:hover {
@@ -4927,6 +4929,387 @@ $tabH: calc(24rem * var(--fontScale));
 }
 
 // One finding of the season page: its icon, the fact with its cost in the value column, the change under it. The text wraps, never cut.
+// ---- the Overview (OverviewPage.tsx, WorthALook.tsx, SeasonNet.tsx) ----------------------------------------------------
+// A row is a card: [icon | title over detail | worth over its unit | arrow] and beside that button the x. Text wraps, numbers never do.
+.lookRow {
+  display: flex;
+  flex-direction: row;
+  align-items: stretch;
+  flex-wrap: nowrap;
+  flex-shrink: 0;
+  margin-left: 6rem;
+  margin-right: 6rem;
+  margin-bottom: 4rem;
+  background-color: var(--hubCardBg);
+  border-radius: 3rem;
+}
+
+// A fault: the edge in the warning color, beside its icon and the missing x
+.lookFault {
+  border-left-width: 3rem;
+  border-left-style: solid;
+  border-left-color: var(--hubBad);
+}
+
+.lookHidden {
+  align-items: center;
+  padding-right: 6rem;
+}
+
+.lookMain {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  flex-wrap: nowrap;
+  flex-grow: 1;
+  flex-shrink: 1;
+  flex-basis: 0rem;
+  min-width: 0rem;
+  padding: 5rem 0rem 5rem 8rem;
+  text-align: left;
+  color: var(--normalTextColor);
+  background-color: rgba(0, 0, 0, 0);
+  border-style: none;
+  border-radius: 3rem;
+}
+
+.lookMain:hover,
+.lookClose:hover {
+  background-color: var(--hoverColorNormal);
+}
+
+.lookIcon {
+  flex-grow: 0;
+  flex-shrink: 0;
+  width: calc(24rem * var(--fontScale));
+  height: calc(24rem * var(--fontScale));
+  margin-right: 8rem;
+}
+
+.lookText {
+  display: flex;
+  flex-direction: column;
+  flex-grow: 1;
+  flex-shrink: 1;
+  flex-basis: 0rem;
+  min-width: 0rem;
+}
+
+.lookTitle {
+  font-size: var(--fontSizeS);
+  line-height: 125%;
+  color: var(--normalTextColor);
+}
+
+.lookDetail {
+  font-size: var(--fontSizeXS);
+  line-height: 130%;
+  color: var(--hubTextDim);
+}
+
+.lookWorth {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  flex-shrink: 0;
+  margin-left: 8rem;
+  white-space: nowrap;
+}
+
+.lookValue {
+  font-size: var(--fontSizeS);
+  line-height: 125%;
+  color: var(--normalTextColor);
+}
+
+.lookUnit {
+  font-size: var(--fontSizeXS);
+  line-height: 130%;
+  color: var(--hubTextDim);
+}
+
+.lookGo {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: calc(18rem * var(--fontScale));
+}
+
+.lookGoGlyph {
+  width: calc(9rem * var(--fontScale));
+  height: calc(9rem * var(--fontScale));
+  background-color: var(--accentColorNormal);
+}
+
+.lookClose {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: calc(20rem * var(--fontScale));
+  padding: 0rem;
+  background-color: rgba(0, 0, 0, 0);
+  border-style: none;
+  border-radius: 3rem;
+}
+
+.lookCloseGlyph {
+  width: calc(9rem * var(--fontScale));
+  height: calc(9rem * var(--fontScale));
+  background-color: var(--hubTextDim);
+}
+
+.lookBring {
+  flex-shrink: 0;
+  margin-left: 8rem;
+}
+
+.lookNone {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  flex-shrink: 0;
+  height: calc(1.3em + 10rem);
+  padding-left: 10rem;
+  padding-right: 10rem;
+  font-size: var(--fontSizeS);
+  color: var(--hubTextDim);
+}
+
+.lookNoneGlyph {
+  width: 1em;
+  height: 1em;
+  margin-right: 8rem;
+  background-color: var(--hubGood);
+}
+
+.lookMore {
+  padding-left: 10rem;
+}
+
+.headLink {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  padding: 0rem;
+  height: 1.3em;
+  font-size: var(--fontSizeXS);
+  color: var(--accentColorNormal);
+  text-transform: none;
+  background-color: rgba(0, 0, 0, 0);
+  border-style: none;
+}
+
+.headLinkGlyph {
+  width: 0.7em;
+  height: 0.7em;
+  margin-left: 5rem;
+  background-color: var(--accentColorNormal);
+}
+
+// The month's rows: name over reason, then two value columns of one width, then the arrow
+.scoreRow {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  flex-wrap: nowrap;
+  flex-shrink: 0;
+  padding: 5rem 10rem;
+}
+
+.scoreNow {
+  flex-shrink: 0;
+  margin-left: 8rem;
+  font-size: var(--fontSizeS);
+  color: var(--normalTextColor);
+}
+
+.scoreGood {
+  color: var(--hubGood);
+}
+
+.scoreBad {
+  color: var(--hubBad);
+}
+
+.scoreLast {
+  flex-shrink: 0;
+  margin-left: 8rem;
+  font-size: var(--fontSizeXS);
+  color: var(--hubTextDim);
+}
+
+.scoreMonth {
+  flex-shrink: 0;
+  margin-left: 8rem;
+  margin-right: calc(20rem * var(--fontScale));
+  font-size: var(--fontSizeXS);
+  color: var(--hubTextDim);
+  text-transform: none;
+  white-space: nowrap;
+}
+
+.foldEnd {
+  flex-shrink: 0;
+  width: calc(9rem * var(--fontScale));
+  height: calc(9rem * var(--fontScale));
+  margin-left: calc(11rem * var(--fontScale));
+  background-color: var(--accentColorNormal);
+}
+
+.scoreWays {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+  padding: 4rem 10rem 8rem 22rem;
+}
+
+.backRow {
+  display: flex;
+  flex-direction: row;
+  flex-shrink: 0;
+  padding: 2rem 10rem 6rem 10rem;
+}
+
+.backGlyph {
+  width: calc(9rem * var(--fontScale));
+  height: calc(9rem * var(--fontScale));
+  margin-right: 6rem;
+  background-color: var(--normalTextColor);
+}
+
+.reasonText {
+  flex-grow: 1;
+  flex-shrink: 1;
+  flex-basis: 0rem;
+  min-width: 0rem;
+  padding-left: 1.6em;
+  font-size: var(--fontSizeXS);
+  line-height: 130%;
+  color: var(--hubTextDim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.passRow {
+  align-items: center;
+  padding: 6rem 0rem 6rem 10rem;
+  text-align: left;
+  color: var(--normalTextColor);
+  font-size: var(--fontSizeS);
+  border-style: none;
+}
+
+.passPrice {
+  flex-shrink: 0;
+  margin-right: 10rem;
+}
+
+.passMid {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  flex-grow: 1;
+  flex-shrink: 1;
+  flex-basis: 0rem;
+  min-width: 0rem;
+}
+
+.passBar {
+  display: flex;
+  flex-direction: row;
+  flex-shrink: 0;
+  height: 5rem;
+  margin-top: 3rem;
+  margin-bottom: 3rem;
+  background-color: var(--hubTrack);
+  border-radius: 2rem;
+  overflow: hidden;
+}
+
+.passSold {
+  flex-shrink: 0;
+  margin-left: 10rem;
+  white-space: nowrap;
+}
+
+.stepRow {
+  align-items: center;
+  padding: 5rem 8rem;
+}
+
+.stepMark {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: calc(16rem * var(--fontScale));
+  margin-right: 8rem;
+}
+
+.stepDone {
+  width: calc(12rem * var(--fontScale));
+  height: calc(12rem * var(--fontScale));
+  background-color: var(--hubGood);
+}
+
+.stepOpen {
+  box-sizing: border-box;
+  width: calc(12rem * var(--fontScale));
+  height: calc(12rem * var(--fontScale));
+  border-top-width: 1.5rem;
+  border-top-style: solid;
+  border-top-color: var(--hubTextDim);
+  border-right-width: 1.5rem;
+  border-right-style: solid;
+  border-right-color: var(--hubTextDim);
+  border-bottom-width: 1.5rem;
+  border-bottom-style: solid;
+  border-bottom-color: var(--hubTextDim);
+  border-left-width: 1.5rem;
+  border-left-style: solid;
+  border-left-color: var(--hubTextDim);
+  border-radius: 50%;
+}
+
+.stepPrice {
+  flex-shrink: 0;
+  margin-left: 8rem;
+  margin-right: 8rem;
+  font-size: var(--fontSizeS);
+  white-space: nowrap;
+}
+
+.seasonNet {
+  flex-shrink: 0;
+}
+
+.saleStrip {
+  display: flex;
+  flex-direction: row;
+  flex-shrink: 0;
+  height: 3rem;
+  margin-top: 1rem;
+  margin-bottom: 2rem;
+}
+
+.saleCell {
+  flex-grow: 1;
+  flex-shrink: 1;
+  flex-basis: 0rem;
+  height: 3rem;
+}
+
+.saleCellOn {
+  background-color: var(--accentColorNormal);
+}
+
 .seasonFind {
   display: flex;
   flex-direction: row;

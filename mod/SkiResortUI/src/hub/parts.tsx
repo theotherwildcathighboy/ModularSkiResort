@@ -552,6 +552,10 @@ export function SubLine({ children, tip }: { children: string | JSX.Element; tip
   );
 }
 
+/** A row that opens in place has its arrow at the end, down or up. A row that goes to a page has one to the right. */
+export const GLYPH_MORE = "Media/Glyphs/ThickStrokeArrowDown.svg";
+export const GLYPH_LESS = "Media/Glyphs/ThickStrokeArrowUp.svg";
+
 export function Divider(): JSX.Element {
   return <div className={styles.divider} />;
 }
