@@ -2014,7 +2014,6 @@ def run(recipe, args):
         if recipe.massing != "aframe":
             raise RuntimeError(f"{recipe.key}: --look {args.look} is made for the A-frame lodge (L1)")
         opts["look"] = args.look                       # absent on a shipped build
-        cs2_asset.EXPORT_KEEP_NORMALS = True
     clock_hands.set_mode(getattr(args, "clock_hands", "paint"))
     if clock_hands.bones_on():
         opts["clock_hands"] = "bones"                  # absent on a shipped build

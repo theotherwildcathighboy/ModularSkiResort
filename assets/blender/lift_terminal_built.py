@@ -88,7 +88,6 @@ def install(L):
     if _done:
         return
     _done = True
-    __import__("cs2_asset").EXPORT_KEEP_NORMALS = True
     L.M_LOADROOM = dict(L.M_LOADROOM, ramp_x=RAMP_X)
     L.M_CONTACTS = {**L.M_CONTACTS, **_CONTACTS}
     L.M_WALK = tuple(p for p in L.M_WALK if p != "houseroof")

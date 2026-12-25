@@ -1683,15 +1683,46 @@ CS2_UNIT_SCALE = 100.0
 
 # The FBX exporter's own triangulation (use_triangles) gives the corners of a mesh with n-gons the normals of other corners:
 # on a beveled 16-side cylinder 87 % of the area ends up with a normal that is off by more than 15 degrees, against 10 % in the
-# scene (Blender 5.3.1). Flat caps then shade like balls and big faces show dark patches. With EXPORT_KEEP_NORMALS the copy is
-# triangulated first by the Triangulate modifier, which keeps the normals. Off = the files of every shipped letter as they were.
-EXPORT_KEEP_NORMALS = False
+# scene (Blender 5.3.1). Flat caps then shade like balls and big faces show dark patches. So the copy is triangulated first, by
+# the Triangulate modifier, which keeps the normals. Its methods are the exporter's own (BEAUTY for quads and n-gons), so the
+# triangles stay the same and only the normals differ. False = the old files, only to reproduce a letter made before the fix.
+EXPORT_KEEP_NORMALS = True
+
+SHADE_ANGLE_DEG = 25.0      # a corner normal this far off its triangle counts as shaded wrong
+EXPORT_SHADING = {}         # file name -> wrong_shading_share of the scene mesh behind it (cs2_validate reads it)
+
+
+def wrong_shading_share(me, deg=SHADE_ANGLE_DEG):
+    """Share of the triangle area with a corner normal more than `deg` off the triangle. Bevels and round parts give some
+    honest share (a six-sided pipe 1.0). So compare a file with its scene, not with a fixed number alone."""
+    me.calc_loop_triangles()
+    m = len(me.loop_triangles)
+    if not m:
+        return 0.0
+    lt = np.empty(m * 3, np.int32)
+    vt = np.empty(m * 3, np.int32)
+    me.loop_triangles.foreach_get("loops", lt)
+    me.loop_triangles.foreach_get("vertices", vt)
+    co = np.empty(len(me.vertices) * 3, np.float32)
+    me.vertices.foreach_get("co", co)
+    cn = np.empty(len(me.loops) * 3, np.float32)
+    me.corner_normals.foreach_get("vector", cn)
+    co = co.reshape(-1, 3).astype(np.float64)[vt].reshape(m, 3, 3)
+    cn = cn.reshape(-1, 3).astype(np.float64)[lt].reshape(m, 3, 3)
+    fn = np.cross(co[:, 1] - co[:, 0], co[:, 2] - co[:, 0])
+    ln = np.linalg.norm(fn, axis=1)
+    fn /= np.maximum(ln, 1e-12)[:, None]
+    cn /= np.maximum(np.linalg.norm(cn, axis=2), 1e-9)[..., None]
+    worst = (cn * fn[:, None]).sum(2).min(1)
+    return float(ln[worst < math.cos(math.radians(deg))].sum() / max(ln.sum(), 1e-12))
 
 
 def _triangulate_keep_normals(obj):
     """Triangulate `obj` (the active object, a temporary copy) and keep its corner normals."""
     mod = obj.modifiers.new("ExportTris", type="TRIANGULATE")
     mod.keep_custom_normals = True
+    mod.quad_method = "BEAUTY"
+    mod.ngon_method = "BEAUTY"
     with bpy.context.temp_override(object=obj, active_object=obj, selected_objects=[obj]):
         bpy.ops.object.modifier_apply(modifier=mod.name)
 
@@ -1741,8 +1772,6 @@ def export_fbx(obj, path, unit_scale=CS2_UNIT_SCALE):
         # on export and left an 8 m rope standing vertically. Objects built by joining parts are unaffected (join bakes to
         # identity), which is why the tower never showed the bug.
         bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
-        if EXPORT_KEEP_NORMALS:
-            _triangulate_keep_normals(tmp)
 
         # Bake BOTH the unit scale and the up-axis conversion into the vertices.
         #
@@ -1754,6 +1783,10 @@ def export_fbx(obj, path, unit_scale=CS2_UNIT_SCALE):
         tmp.rotation_euler = (math.radians(-90.0), 0.0, 0.0)
         tmp.scale = (unit_scale, unit_scale, unit_scale)
         bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
+        # after the bake: the exporter would split the faces in this space too, and rounding decides ties in symmetric ones
+        EXPORT_SHADING[os.path.basename(path)] = wrong_shading_share(tmp.data)
+        if EXPORT_KEEP_NORMALS:
+            _triangulate_keep_normals(tmp)
 
         bpy.ops.export_scene.fbx(
             filepath=path,
@@ -1855,8 +1888,6 @@ def export_fbx_skinned(obj, armature, path, unit_scale=CS2_UNIT_SCALE):
             bpy.ops.object.mode_set(mode="OBJECT")
         for m in list(tmp.modifiers):
             tmp.modifiers.remove(m)
-        if EXPORT_KEEP_NORMALS:
-            _triangulate_keep_normals(tmp)
         for o in (tmp, arm):
             mw = o.matrix_world.copy()
             o.parent = None
@@ -1873,6 +1904,9 @@ def export_fbx_skinned(obj, armature, path, unit_scale=CS2_UNIT_SCALE):
             o.rotation_euler = (math.radians(-90.0), 0.0, 0.0)
             o.scale = (unit_scale, unit_scale, unit_scale)
             bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
+        EXPORT_SHADING[os.path.basename(path)] = wrong_shading_share(tmp.data)
+        if EXPORT_KEEP_NORMALS:
+            _triangulate_keep_normals(tmp)
         tmp.parent = arm
         tmp.matrix_parent_inverse.identity()
         mod = tmp.modifiers.new("Armature", type="ARMATURE")
