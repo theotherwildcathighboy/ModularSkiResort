@@ -1476,6 +1476,7 @@ namespace SkiResortMod.Systems
             if (censusArmed)
             {
                 m_Census.CopyServeLifts(m_ServeLifts, m_Chords);
+                m_LiftCharge.MarkClosedForDay(m_ServeLifts);   // a lift the player keeps closed serves nothing, in both passes below
                 for (int i = 0; i < m_ServeLifts.Count; i++)
                     m_ServeClosed.Add(m_ServeLifts[i].ParkLift && (PlayerClosed(LiftCensusSystem.Ent(m_ServeLifts[i].Base)) ||
                                                                     PlayerClosed(LiftCensusSystem.Ent(m_ServeLifts[i].Top))));
@@ -2866,9 +2867,11 @@ namespace SkiResortMod.Systems
                 bool seasonHeld = complete && m_LiftCharge.IsLiftClosed(baseStation, topStation);
                 // the player's Close at either station: no sightseer rides it (summer mode: no value, no sightseeing season)
                 bool playerClosed = complete && (PlayerClosed(baseStation) || PlayerClosed(topStation));
+                bool closedForDay = complete && m_LiftCharge.IsClosedForDay(baseStation, topStation);   // no value in any season
                 slot.Lifts.Add(new SkiResortScore.LiftInput
                 {
                     Complete = complete, Powered = powered, TypeIndex = row.Type, SeasonHeld = seasonHeld, PlayerClosed = playerClosed,
+                    ClosedForDay = closedForDay,
                 });
                 slot.LiftServe.Add(aligned && m_ServeLifts[k].Id == row.Id && m_ServeLifts[k].Top == row.Top ? k : -1);
                 Entity id = LiftCensusSystem.Ent(row.Id);
@@ -2880,7 +2883,7 @@ namespace SkiResortMod.Systems
                     Sign = sign,
                     Complete = complete,
                     Powered = power != LiftPower.NoPower,
-                    Counted = complete && powered,
+                    Counted = complete && powered && !closedForDay,
                 };
                 next.LiftCount++;
             }
@@ -3211,6 +3214,7 @@ namespace SkiResortMod.Systems
             structKey = SkiRunRatingRules.Mix(structKey, unchecked((uint)r.LiftsOpenSection));
             structKey = SkiRunRatingRules.Mix(structKey, unchecked((uint)r.LiftsUnpowered));
             structKey = SkiRunRatingRules.Mix(structKey, unchecked((uint)r.LiftsCounted));
+            structKey = SkiRunRatingRules.Mix(structKey, unchecked((uint)r.LiftsClosedForDay));
             structKey = SkiRunRatingRules.Mix(structKey, (uint)r.Flags);
             // The ladder's best tier, the school and the patrolled runs.
             structKey = SkiRunRatingRules.Mix(structKey, unchecked((uint)r.LodgeBestIndex));
@@ -3257,6 +3261,8 @@ namespace SkiResortMod.Systems
             string liftsText = r.LiftsValue == SkiResortScore.LiftValue * r.LiftsCounted
                 ? Invariant($"lifts {r.LiftsCounted} × 6 × {r.LiftShare:0.##}")
                 : Invariant($"lifts {r.LiftsCounted} = {r.LiftsValue:0.##} pts × {r.LiftShare:0.##}");
+            if (r.LiftsClosedForDay > 0)
+                liftsText += Invariant($" ({r.LiftsClosedForDay} closed by the player for a day: 0)");
             string extras = (r.SchoolActive ? (r.SchoolRunCounted ? "; school on (+" + r.SchoolValue.ToString("0.##", CultureInfo.InvariantCulture) + ")"
                                                               : "; school on (no counted green run or cat track: +0)") : "") +
                             (r.RunsPatrolled > 0 ? Invariant($"; patrolled {r.RunsPatrolled}") : "");

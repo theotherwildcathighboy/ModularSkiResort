@@ -128,6 +128,23 @@ namespace ResortBatch
             Check(s.Day == 45000 && s.Storm == 9000 && s.Off == 9000 && s.Closed == 0 && s.Key == half.Key, "SR-2", "a lift the player closed still counts against the lifts open");
             s = SeasonReportRules.InService(all);
             Check(s.Day == 0 && s.Off == 0 && SeasonReportRules.InService(none).Equals(none), "SR-2", "hours with every lift closed by the player count, or a month without a closed lift changed");
+            // hours without an open trail: the lifts the player left open waited for snow, and the closed ones stay his choice
+            var month = new SkiSeasonMonthRow { Key = Key0 + 4 };
+            for (int pass = 0; pass < 100; pass++)
+            {
+                SkiSeasonMonthRow p = SeasonReportRules.AreaHours(1000, noTrail: pass >= 80, lifts: 4, storm: 0, off: 3, closed: 3);
+                month.Day += p.Day;
+                month.Snow += p.Snow;
+                month.Off += p.Off;
+                month.Closed += p.Closed;
+            }
+            s = SeasonReportRules.InService(month);
+            Check(month.Day == 100000 && s.Day == 25000 && s.Snow * 5 == s.Day && s.Off == 0, "SR-2", "3 of 4 lifts closed, a fifth of the hours without a trail: not 80 / 20");
+            foreach (bool snowed in new[] { false, true })
+                Check(SeasonReportRules.InService(SeasonReportRules.AreaHours(1000, !snowed, 4, 0, 4, 4)).Day == 0, "SR-2", "every lift closed by the player leaves hours to show");
+            s = SeasonReportRules.AreaHours(1000, true, 4, 0, 1, 0);
+            Check(s.Snow == 1000 && s.Off == 0 && s.Closed == 0 && SeasonReportRules.AreaHours(1000, true, 0, 0, 0, 0).Snow == 1000 &&
+                  SeasonReportRules.AreaHours(1000, false, 0, 0, 0, 0).Off == 1000, "SR-2", "hours without a trail or without a lift changed for a player who closed nothing");
             h = Hours();
             h[0] = half;
             Check(!Has(Of(Year(), h), SeasonFindingKind.OpenLater), "SR-2", "a November in which the player closed half of the lifts asks for a later opening");

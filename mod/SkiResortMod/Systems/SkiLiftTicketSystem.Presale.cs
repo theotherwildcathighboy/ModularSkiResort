@@ -243,7 +243,7 @@ namespace SkiResortMod.Systems
         private double AppliedSalePos(Entity sign, int season)
             => m_SaleApplied.TryGetValue(sign, out var a) && a.Season == season ? a.Pos : -1.0;
 
-        /// <summary>The area's passes in force, its pass limit (SkiPassRules.PassLimit) and what sets the room behind it. Both numbers
+        /// <summary>The area's passes in force, its pass limit (SkiPassRules.PassLimit) and what sets the room behind it (None while the price alone leaves no buyer). Both numbers
         /// -1 before the area's first hourly run of this season (and in an area whose sale has no lodge with a
         /// road). Main thread.</summary>
         internal void PassLimitOf(Entity sign, in AreaPrice ap, out int limit, out int held, out SkiDayLimit by)
@@ -254,7 +254,7 @@ namespace SkiResortMod.Systems
                 return;
             limit = SkiPassRules.PassLimit(h.Room, ap.LimitDemand);
             held = h.Held;
-            by = h.By;
+            by = limit > 0 || h.Room <= 0 ? h.By : SkiDayLimit.None;
         }
 
         /// <summary>How many passes the area can still sell (the first-arrival sale's cap, per ticket job).</summary>

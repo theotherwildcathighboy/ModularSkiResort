@@ -190,14 +190,12 @@ namespace SkiResortMod.Systems
             {
                 AreaNow a = kv.Value;
                 int day = a.InHours ? passed : 0;
-                bool lifts = !a.NoTrail && a.Lifts > 0;
-                Add(kv.Key, AreaMonths, Entity.Null, new SkiSeasonMonthRow
-                {
-                    Key = key, Day = day, Snow = a.NoTrail ? day : 0, Storm = lifts ? (int)((long)day * a.StormHeld / a.Lifts) : 0,
-                    Off = lifts ? (int)((long)day * a.Off / a.Lifts) : a.NoTrail ? 0 : day,
-                    Closed = lifts ? (int)((long)day * a.Closed / a.Lifts) : 0,
-                    Depot = a.DepotIdle ? passed : 0, DepotCents = (int)Math.Round(depotCents * a.Depots), Rides = a.Rides,
-                });
+                SkiSeasonMonthRow row = SeasonReportRules.AreaHours(day, a.NoTrail, a.Lifts, a.StormHeld, a.Off, a.Closed);
+                row.Key = key;
+                row.Depot = a.DepotIdle ? passed : 0;
+                row.DepotCents = (int)Math.Round(depotCents * a.Depots);
+                row.Rides = a.Rides;
+                Add(kv.Key, AreaMonths, Entity.Null, row);
             }
         }
 

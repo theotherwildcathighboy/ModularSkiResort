@@ -408,6 +408,14 @@ function run(srcDir) {
     lift(0, 0, { billedReduced: true, billedClosed: true }), lift(1, 0, { billedReduced: true, billedClosed: true })].map(R.liftCostReason),
     [null, "noPower", "sectionMissing", "unfinished", "noOpenRun", "noOpenRun", "closedByYou", "closedByYou"]);
 
+  {
+    const bill = (why, service, night, more = {}) => R.liftCostFullClosed({ billedReduced: false, costClosed: 300, ...more }, why, service, night);
+    const { Player, Night } = BIND.LIFT_CLOSED_WHY, { Closing, Closed } = BIND.LIFT_SERVICE;
+    eq("T8.12 liftCostFullClosed: closed by the player at night and still billed in full; not by day, with riders, at the tenth, unfinished or closed for the night alone",
+      [bill(Player, Closed, true), bill(Player, Closed, false), bill(Player, Closing, true), bill(Player, Closed, true, { billedReduced: true }),
+        bill(Player, Closed, true, { costClosed: -1 }), bill(Night, Closed, true)], [true, false, false, false, false, false]);
+  }
+
   // T9 ski days: the state line, its tooltip and the walk count.
   const sd = (state, limit = 0, extra = {}) => Object.assign({ skiDaysState: state, skiDaysLimit: limit, skiDaysCap: 154 }, extra);
   eq("T9.1 skiDayLine states", [0, 1, 2, 3, 4, 5, 7, 99].map((s) => R.skiDayLine(sd(s))), ["unknown", "off", "signOff", "noRun", "noLodge", "night", "full", "unknown"]);
@@ -1449,7 +1457,9 @@ function run(srcDir) {
     // and the temperature on the waiting-for-snow line came.
     // money 6190 -> 6330: the slider's line for the next season's pass (own and automatic price), the whole automatic rule in the tooltip.
     // trails 11010 -> 11050: Connect's tooltip says why a loose end matters (the sentence of the band row that left; 22 over), plus a small margin.
-    const HUB_TEXT_BUDGET = { overview: 19790, trails: 11050, lifts: 2850, guests: 5650, buildings: 1360, money: 6330, history: 1420, season: 2080, build: 3570, tools: 14470 };
+    // lifts 2920 -> 2960, money 6330 -> 6380: why a closed lift still costs its full price at night (37), and why no pass is for sale (47).
+    // lifts 2850 -> 2920: when the lower upkeep of a closed lift counts, and that it adds no attraction then (65 over).
+    const HUB_TEXT_BUDGET = { overview: 19790, trails: 11050, lifts: 2960, guests: 5650, buildings: 1360, money: 6380, history: 1420, season: 2080, build: 3570, tools: 14470 };
     const VIEW_FILES = {
       overview: ["OverviewView", "StatusBlock", "ViewTiles", "SyncCard", "MergeCard", "MergedFold", "SnowReport", "TodayCard", "HubHeader", "StartCard", "BusCard"],
       trails: ["RunsView", "RunList", "RunPropControls", "QuickRunsControls", "ConvertCard", "TrailMap", "TreeControls", "SeasonDates"],
@@ -2005,6 +2015,12 @@ function run(srcDir) {
         R.liftsMissing({ runs: 6, liftRows: 3 }, L({ liftsComplete: 3, liftsCounted: 3, liftsHeld: -1 })),
         R.liftsMissing({ runs: 6, liftRows: 3 }, L({ liftsComplete: 3, liftsCounted: 2, liftsHeld: 5 }))],
       [{ noPower: 0, unfinished: 0, season: 2 }, null, null, { noPower: 1, unfinished: 0, season: 2 }]);
+    {
+      const shut = { costClosed: 300, powered: true, counted: false, status: 0 };
+      eq("T42.8c liftsClosedForDay: a lift the player closed for a whole lift day; not one closed today, without power, held for the season or unfinished",
+        [R.liftsClosedForDay([shut, { ...shut, counted: true }, { ...shut, powered: false }, { ...shut, status: BIND.LIFT_STATUS.Closed }, { ...shut, costClosed: -1 }]),
+          R.liftsClosedForDay([])], [1, 0]);
+    }
     // r163 F2: a closed winter (old runs waiting) read 'Lifts 30' on the receipt beside a Lifts tile at 0 open; the row's tip names the tram
     eq("T-r163.1 liftsSightseeing: the summer mode with lift points (a sightseeing tram) shows the line; winter, no points or unknown do not",
       [R.liftsSightseeing(L({ summer: true, liftsValue: 30 })), R.liftsSightseeing(L({ summer: true, liftsValue: 0 })),
@@ -2672,6 +2688,9 @@ function run(srcDir) {
     eq("T314.6 sold out: at the limit, above it, not below, not at limit 0 (no trails, no lodge) or unknown", [sold(41, 41), sold(41, 60), sold(41, 40), sold(0, 0), sold(0, 5), sold(-1, 5), sold(41, -1)], [true, true, false, false, false, false, false]);
     eq("R335 sold out only in the sale months, before and after the rise", [0, 1, 2, 3, 4, 5, 11].map((m) => sold(41, 41, m)), [false, true, true, true, true, false, false]);
     eq("R335 no live row, no known month: no line", [R.passesSoldOut(null, R.planWindow(salePlan, 2, 7)), sold(41, 41, -1)], [false, false]);
+    const none = (passLimit, passLimitBy, month = 1) => R.passesNoLift({ passLimit, passLimitBy }, R.planWindow(salePlan, month, 7));
+    eq("T314.8 no lift open: a limit of 0 set by the lifts, in the sale months; not one by the price (0), with room or unknown",
+      [none(0, 4), none(0, 0), none(0, 2), none(41, 4), none(-1, 0), none(0, 4, 11), R.passesNoLift(null, null)], [true, false, false, false, false, false, false]);
     eq("T314.7 a dearer fee keeps more tourists on a pass where a day is worth more", [R.destSharePct(50, 1200, 200, 40, q) > R.destSharePct(50, 1200, 200, 40, 1), R.destSharePct(50, 400, 100, 0, 1) === R.destSharePct(50, 400, 100)], [true, true]);
   }
 

@@ -260,7 +260,7 @@ namespace LiftBatch
                     SkiLiftSpreadRules.ReadLodgesAgain(true, 1, 1, 6, 5) && !SkiLiftSpreadRules.ReadLodgesAgain(true, 1, 1, 5, 5), W,
                     "the lodges are read once a load, at a new set and after every recompute (a moved lodge, a road cut at a closed one)");
             string src = System.IO.File.ReadAllText(CatalogTests.RepoFile("mod/SkiResortMod/Systems/SkiCarrierSystem.Spread.cs"));
-            s_Check(src.Contains("LodgeFedByLayout(m_StandingLodges, m_GraphLifts, m_GraphLiftShuttle, m_LiftsOut)") && src.Contains("LayoutFeed();") &&
+            s_Check(src.Contains("LodgeFedByLayout(m_StandingLodges, m_GraphLifts, m_GraphLiftShuttle, m_LiftsOut), m_LiftsOut)") && src.Contains("LayoutFeed();") &&
                     src.Contains("if (!m_StandingRead)"), W, "the layout reads the lodges as they stand, never the ones seen this load, and waits for them");
             s_Check(src.Contains("ReadLodgesAgain(m_StandingRead, set, m_StandingSetRev, recompute, m_StandingRecompute)") && src.Contains("!lodgesMoved && !liftsMoved"), W,
                     "the feed follows the recomputes and the lifts out of service");
@@ -286,6 +286,16 @@ namespace LiftBatch
             s_Check(Fed(new List<bool> { false, true, true, false }) == "1000", W, "a farther one is closed: nothing changes");
             s_Check(Fed(new List<bool> { true, true, true, false }) == "1000", W, "all in reach are closed: the nearest counts, the one out of reach never");
             s_Check(Fed(new List<bool> { true }) == "1110", W, "a short list: the rest is in service");
+            // A stands at the lodge; B, out of the lodge's reach, is above A: A's trail ends at its base
+            var hill = new List<GraphLift> { L(0, 0, 1000, 0, 1000, 1400), L(1700, 0, 1010, 1700, 1000, 1400) };
+            var down = new List<GraphRun> { R(0, 990, 1700, 20, 1012, 1, 0), R(1700, 990, 1700, 20, 1012, 1, 1) };
+            RunGraph hg = SkiRunGraphRules.Build(down, hill);
+            LiftGraph hl = SkiRunGraphRules.BuildLifts(hill, new List<List<int>> { new List<int> { 0 }, new List<int> { 1 } }, hg, down);
+            LiftFeed[] Feeds(IReadOnlyList<bool> stops) => SkiLiftSpreadRules.Feed(hg, hl, SkiLiftSpreadRules.LodgeFedByLayout(lodge, hill, null, stops), stops);
+            LiftFeed[] runs = Feeds(null), shut = Feeds(new List<bool> { true, false }), upper = Feeds(new List<bool> { false, true });
+            s_Check(runs[0] == LiftFeed.Lodge && runs[1] == LiftFeed.Skiing, W, $"both run: the lodge feeds A and A feeds B ({runs[0]}, {runs[1]})");
+            s_Check(shut[0] == LiftFeed.Lodge && shut[1] == LiftFeed.OnlyFromUnfed, W, $"A is closed: nobody comes to B ({shut[0]}, {shut[1]})");
+            s_Check(upper[0] == LiftFeed.Lodge && upper[1] == LiftFeed.Skiing, W, $"B is closed: skiers still reach its base ({upper[0]}, {upper[1]})");
             string riders = System.IO.File.ReadAllText(CatalogTests.RepoFile("mod/SkiResortMod/Systems/SkiRiderSystem.Day.cs"));
             s_Check(riders.Contains("IsPlayerClosed(baseStation) || IsPlayerClosed(top) || (m_Charge != null && top != Entity.Null && m_Charge.IsNoPowerHeld(baseStation, top))"), W,
                     "out of service: the player or the power, not the snow, the night or the season");

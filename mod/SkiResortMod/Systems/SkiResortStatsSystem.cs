@@ -2566,6 +2566,7 @@ namespace SkiResortMod.Systems
         {
             long t0 = Stopwatch.GetTimestamp(), tp = t0;
             m_Census.CopyServeLifts(m_ServeLifts, m_Chords);
+            m_LiftCharge.MarkClosedForDay(m_ServeLifts);
             Part(m_ServePartTicks, ServePartCensus, ref tp);
             // The same rule call as the attraction path (a run skiers get onto downhill from a served run is served). Served itself
             // comes from the attraction's view. This call fills servedBy: a linked run shows the lift of the run it is served through.
@@ -4045,7 +4046,7 @@ namespace SkiResortMod.Systems
                             : m_Attractiveness.TryAttractionIfPowered(sign, l.Entity, l.Top, out int ifPowered) ? ifPowered : -1,
                         // The LiftNoRiders row (a running lift no skier reaches; the hub row's own LIFT_FEED, Unknown without skiers and
                         // for a lift the player closed)
-                        Feed = l.HasBase && !l.BilledClosed ? FeedOf(l.Entity) : (byte)0,
+                        Feed = l.HasBase && !(Riders != null && (Riders.IsPlayerClosed(l.Entity) || Riders.IsPlayerClosed(l.Top))) ? FeedOf(l.Entity) : (byte)0,
                         // The LiftLongLine row (the line held long, LongLineOf)
                         LongLine = l.LongLine, Line = l.Line,
                     });

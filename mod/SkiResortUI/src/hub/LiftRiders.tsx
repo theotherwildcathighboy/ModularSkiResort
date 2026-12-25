@@ -124,6 +124,7 @@ export function LiftRiderRows({ row, riders, edit, summer }: { row: LiftRow; rid
             t(HUB_LOC.liftCloseTipLine),
             row.costRunning >= 0 && { label: t(HUB_LOC.liftCostWhileRunning), value: <Num value={row.costRunning} unit={Unit.MoneyPerMonth} /> },
             row.costClosed >= 0 && { label: t(HUB_LOC.liftCostWhileClosed), value: <Num value={row.costClosed} unit={Unit.MoneyPerMonth} /> },
+            t(HUB_LOC.liftCloseTipDay),
             c.shared >= 2 && <LocText key="shared" entry={HUB_FMT.liftCloseTipShared} args={{ N: numArg(c.shared, Unit.Integer) }} />,
           ]} />} />
         ) : <div />}

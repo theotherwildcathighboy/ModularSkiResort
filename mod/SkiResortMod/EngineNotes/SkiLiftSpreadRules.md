@@ -53,7 +53,8 @@ bulldozed, switched off or moved counts as it stands.
 
 Guests walk to the nearest lift that takes them. A lift the player closed or one without power is passed over (`IsOutOfService`), so the
 next one in reach is fed. Snow, night and season closures do not change the layout.
-An upper lift that is reached only from a closed lift still reads as fed.
+A lift out of service carries nobody up. An upper lift that only its top leads to is `OnlyFromUnfed`, so the hub says that it gets no riders.
+The closed lift itself keeps its feed. A lower lift without power has the same effect on the lift above it.
 
 A lift with a rider today never reads as unreached (`FeedShown`). Example: snow closes the nearest lift, and guests walk to the next one.
 After midnight, the riders of the day before count until the first lift hour is over.

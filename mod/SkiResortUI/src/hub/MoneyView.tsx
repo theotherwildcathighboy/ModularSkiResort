@@ -24,7 +24,7 @@ import {
   DEMAND_EXAMPLE_BELOW, PASS_AUTO_MAX, PASS_AUTO_TICKETS, PASS_FULL_AT, autoTicket, defaultEarly, destFee, destFeeMax, destSharePct, PASS_PRICE_STOPS, PASS_SPAN, PRICE_STOPS, RISE_STOPS, areaTicketOf, calendarMonthOf,
   clampPassPrice, clampRisePct, cycleMonth, defaultPlan, demandHeat, demandWord, fewerPct, firstBit, hubPrice, lastBit, liveOf, monthChip,
   netRowShown, passFullPrice, passPriceNow, passFold, passesShown, planMonthsArg, planOf, planWindow, presaleShown, priceInMonth, priceLineMode, sightseeingFare, dayWorth, DAY_WORTH_MAX,
-  judgedShare, passTicketOf, seasonPassTicketOf, passesSoldOut, sanitizePlan, schoolBuiltOf, schoolClosedKey, schoolState, closedWhy, convertWaiting, seasonMonthOf, ticketsRow,
+  judgedShare, passTicketOf, seasonPassTicketOf, passesNoLift, passesSoldOut, sanitizePlan, schoolBuiltOf, schoolClosedKey, schoolState, closedWhy, convertWaiting, seasonMonthOf, ticketsRow,
   winterMonthMask, guestPriceFactor, guestPriceFull, guestPartyPriceFull, guestPassDemand, guestPassTicket, guestWorth, budgetRange, factorPct,
 } from "./hubRules";
 import type { Budgets, ClosedWhy, PassPlan, PlanWindow, SchoolState } from "./hubRules";
@@ -571,7 +571,7 @@ function PassLine({ sign, city, l, t }: { sign: Entity; city: CityStats; l: Reso
       <SaleLine win={win} now={now} locked={locked} ticketsOff={ticketsOff} saleMask={win && win.phase === "closed" ? plan.saleMask : inForce.saleMask} firstMonth={firstMonth} risePct={inForce.risePct}
         word={word} valueLeftPct={open && l ? l.valueLeftPct : 100}
         held={l && l.passLimit >= 0 ? l.passesInForce : -1} limit={l ? l.passLimit : -1} limitBy={l ? l.passLimitBy : 0}
-        soldOut={passesSoldOut(l, win)} t={t} />
+        soldOut={passesSoldOut(l, win)} noLift={passesNoLift(l, win)} t={t} />
       {nextLine && (
         <div className={styles.priceRowText}>
           <LocText entry={HUB_FMT.moneyPassNext} args={{
@@ -601,15 +601,16 @@ const SOLD_OUT_BY: Readonly<Record<number, (args: Record<string, string | JSX.El
  *  next season's. Out of the sale: the months of the next sale (`saleMask`: this season's before its run, the next season's after it). The tooltip names the
  *  next rise, the passes in force with their limit (`held`, `limit`), what sets that limit (`limitBy`: only the trails, the lodges or the
  *  lifts can raise it while a sale runs, its price is locked) and, late in the sale, what a pass
- *  is still worth (`valueLeftPct`). Once the sale has stopped at the limit (`soldOut`) a second line says so with both numbers. The line always holds its place: "–" while the season's months
+ *  is still worth (`valueLeftPct`). Once the sale has stopped at the limit (`soldOut`) a second line says so with both numbers, and while no lift was open for a full day (`noLift`) one says that nothing is sold. The line always holds its place: "–" while the season's months
  *  are not known, and with lift tickets off the line says there is no pass sale. `now` = hubRules.passPriceNow, 0 = nothing is sold yet. */
-function SaleLine({ win, now, locked, ticketsOff, saleMask, firstMonth, risePct, word, valueLeftPct, held, limit, limitBy, soldOut, t }: {
+function SaleLine({ win, now, locked, ticketsOff, saleMask, firstMonth, risePct, word, valueLeftPct, held, limit, limitBy, soldOut, noLift, t }: {
   win: PlanWindow | null; now: number; locked: boolean; ticketsOff: boolean; saleMask: number; firstMonth: number; risePct: number; word: string; valueLeftPct: number;
-  held: number; limit: number; limitBy: number; soldOut: boolean; t: Translate;
+  held: number; limit: number; limitBy: number; soldOut: boolean; noLift: boolean; t: Translate;
 }): JSX.Element {
   if (ticketsOff) return <div className={styles.priceRowText}>{t(HUB_LOC.moneySaleTicketsOff)}</div>;
   if (!win) return <div className={styles.priceRowText}>{DASH}</div>;
   const selling = win.phase === "opening" || win.phase === "stepped", open = selling && now > 0;
+  const room = open && !noLift && held >= 0 && limit >= 0;
   const line = selling && !open
     ? t(HUB_LOC.moneySaleNone)
     : selling
@@ -625,10 +626,10 @@ function SaleLine({ win, now, locked, ticketsOff, saleMask, firstMonth, risePct,
         PCT: numArg(risePct, Unit.Percentage), MONTH: monthName(win.through, t), PRICE2: numArg(win.next, Unit.Money) }} />,
       open && valueLeftPct >= 0 && valueLeftPct < 100 && <LocText key="v" entry={HUB_FMT.moneySaleTipValueLeft} args={{
         PCT: numArg(valueLeftPct, Unit.Percentage) }} />,
-      open && held >= 0 && limit >= 0 && <LocText key="r" entry={HUB_FMT.moneySaleTipRoom} args={{
+      room && <LocText key="r" entry={HUB_FMT.moneySaleTipRoom} args={{
         N: numArg(held, Unit.Integer), MAX: numArg(limit, Unit.Integer) }} />,
-      open && held >= 0 && limit >= 0 && t(HUB_LOC.moneySaleTipMade),
-      open && held >= 0 && limit >= 0 && LIMIT_BY[limitBy] && t(LIMIT_BY[limitBy]),
+      room && t(HUB_LOC.moneySaleTipMade),
+      room && LIMIT_BY[limitBy] && t(LIMIT_BY[limitBy]),
     ]} />}>
       <div>
         <div className={styles.priceRowText}>{line}</div>
@@ -637,6 +638,7 @@ function SaleLine({ win, now, locked, ticketsOff, saleMask, firstMonth, risePct,
             {SOLD_OUT_BY[limitBy]({ N: numArg(held, Unit.Integer), MAX: numArg(limit, Unit.Integer) })}
           </div>
         )}
+        {open && noLift && <div className={cx(styles.priceRowText, styles.soldOutText)}>{t(HUB_LOC.moneySaleNoLift)}</div>}
       </div>
     </Tip>
   );

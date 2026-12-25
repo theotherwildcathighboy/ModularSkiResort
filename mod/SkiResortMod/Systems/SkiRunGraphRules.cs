@@ -927,8 +927,10 @@ namespace SkiResortMod.Systems
         /// <summary>The runs skiers can reach from the fed lifts (<paramref name="seedLifts"/>; null = every lift): a fed lift's top runs and
         /// its top transfers (the target lift is fed), a reachable run's Run and Split exits, and the lift at a reachable run's end (base or
         /// run-out) is fed. <paramref name="fedLifts"/>: the lifts reached. <paramref name="nearBases"/> also feeds every lift of a reachable
-        /// run's NearBases (the base area a skier may lead out to; SkiLiftSpreadRules.Feed). Default off: the plain closure.</summary>
-        public static bool[] Reachable(RunGraph g, LiftGraph lg, IReadOnlyList<bool> seedLifts, out bool[] fedLifts, bool nearBases = false)
+        /// run's NearBases (the base area a skier may lead out to; SkiLiftSpreadRules.Feed). Default off: the plain closure.
+        /// <paramref name="stands"/>: lifts that carry nobody. Skiers reach such a lift, and nothing from its top. Null = none.</summary>
+        public static bool[] Reachable(RunGraph g, LiftGraph lg, IReadOnlyList<bool> seedLifts, out bool[] fedLifts, bool nearBases = false,
+                                       IReadOnlyList<bool> stands = null)
         {
             int nr = g?.Exits?.Length ?? 0, nl = lg?.Links?.Length ?? 0;
             var reach = new bool[nr];
@@ -945,6 +947,8 @@ namespace SkiResortMod.Systems
                 int x = stack.Pop();
                 if (x >= 0)
                 {
+                    if (stands != null && x < stands.Count && stands[x])
+                        continue;
                     foreach (int r in lg.TopRuns[x])
                         if (r >= 0 && r < nr && !reach[r])
                         {
