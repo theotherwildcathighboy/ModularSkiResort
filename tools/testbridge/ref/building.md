@@ -65,6 +65,7 @@ node tools\testbridge\br.mjs doze at=1200,-340 dry=true --pick text
   `doze id=...` can clear it.
 - `net` reads before you draw: each tunnel, street and pipe on the way with its height above or below the planned line. `bodyFromLineM` is the room it takes.
 - `doze` works without the window in front and below the ground. `__doze(x, z)` in `build-helpers.js` is the player's way: the tool, a click, the question.
+  It needs the spot in the picture: move the `camera` there first. "no confirm" only means that the game asked nothing; look with `doze dry=true`.
 
 ## A transit line
 
