@@ -1,4 +1,4 @@
-"""The "built" look of the fixed-grip base station (lift_terminal.py --gen M --kind drive --identity built).
+"""The "built" look of the two fixed-grip stations (lift_terminal.py --gen M --identity built).
 
 The machine, the rope, the lot and every sub-object place stay as they are. This module changes the parts that a player
 reads as a building: how each load comes down, how each roof sheds snow and which part is made of what.
@@ -11,8 +11,10 @@ reads as a building: how each load comes down, how each roof sheds snow and whic
 - Operator hut: the hut of the T-bar (plank siding, dark corner boards, green door, lean-to sheet roof, stovepipe).
 - Loading deck: boards on beams and posts, and a longer, flatter ramp with edge beams.
 
-install(L) extends the tables of lift_terminal (L). rebuild(L, parts) swaps the parts of build_base_m. All contracts of
-lift_terminal run on the result.
+The top station takes the same hut, wheel paint, deck boards and base plate fins, so that both ends read as one maker.
+
+install(L) extends the tables of lift_terminal (L). rebuild(L, parts, kind) swaps the parts of build_base_m or build_top_m.
+All contracts of lift_terminal run on the result.
 """
 import math
 
@@ -27,6 +29,8 @@ HUT_OVER = 0.25
 PIER_TOP = 0.55
 RAMP_X = 4.60
 LOD0_CAP = 10200
+TOP_CAP = 4700
+TOP_FRONT_Z, TOP_BACK_Z = 3.65, 3.30      # the booth on the bay, the same lean-to
 
 REKEY = {"house": "hood", "hut": "hutclad", "door_house_leaf": "hutdoor", "door_hut_leaf": "hutdoor",
          "houseroof": "sheet", "hutroof": "sheet"}
@@ -35,9 +39,11 @@ DROP = ("houseroof", "drip_", "ladder_roof", "lrung_roof", "cabwin_", "winframe_
         "loaddeck", "loadramp", "bolt_leg", "leg_",
         "beamdrum_")
 DROP_EXACT = ("house", "hut")
+TOP_DROP = ("hutroof", "drip_", "hutwin_", "winframe_hut", "wxmast", "guy_")
 
 _LOD1_GONE = ("roofseam", "winsill", "signframe", "conduit", "deckpost", "hutsill", "anchor", "basefin", "ladderstrut",
-              "stovecap", "deckcore", "cabinetdoor", "cabinethandle", "cabinetlabel", "hatchlabel", "makerplate")
+              "stovecap", "deckcore", "cabinetdoor", "cabinethandle", "cabinetlabel", "hatchlabel", "makerplate",
+              "colfin", "baybeam", "baypost")
 _LOD2_GONE = ("rakeboard", "corner", "hutcorner", "stovepipe", "roofvent", "deckbeam", "rampbeam", "ridgecap",
               "houseskirt")
 
@@ -62,6 +68,10 @@ _CONTACTS = {
         "deckbeam:deckbeam deckpost:loadramp",
     "cabinet doors with handle and label, a label on the house panel, a maker's plate on each front leg":
         "cabinet:cabinetdoor cabinetdoor:cabinethandle cabinetdoor:cabinetlabel hatch:hatchlabel house:hatchlabel leg:makerplate",
+    "top: fins on the column's base plate, edge beams and corner posts on the bay, the mast and its guys on the lean-to":
+        "colfin:column colfin:colplate baybeam:liftiebay baybeam:baypost baypost:liftiebay baybeam:baybeam baybeam:crest "
+        "baybeam:rail baybeam:post baybeam:kick wxmast:roofseam guy:roofseam guy:hutroof baybeam:rampup baybeam:rampdown "
+        "baybeam:stake baypost:signboard",
     "conduits from the cabinet to the leg, struts from the main ladder to the rail end":
         "cabinet:conduit conduit:leg conduit:flange ladder:ladderstrut ladderstrut:railcap ladderstrut:rail",
 }
@@ -79,7 +89,7 @@ _DENSITY = {
     "rampbeam": 0.8, "deckpost": 0.5, "deckcore": 0.3, "corner": 0.7, "hutcorner": 0.8, "hutsill": 0.6, "rakeboard": 0.7,
     "roofseam": 0.5, "ridgecap": 0.7, "winsill": 0.6, "signframe": 0.6, "stovepipe": 0.6, "stovecap": 0.5,
     "roofvent": 0.6, "conduit": 0.5, "ladderstrut": 0.5, "anchor": 0.6, "basefin": 0.6, "houseskirt": 0.8, "door_": 1.1,
-    "cabinetdoor": 0.9, "cabinethandle": 0.5, "cabinetlabel": 0.8, "hatchlabel": 0.8, "makerplate": 0.8,
+    "cabinetdoor": 0.9, "cabinethandle": 0.5, "cabinetlabel": 0.8, "colfin": 0.6, "baybeam": 0.8, "baypost": 0.6, "hatchlabel": 0.8, "makerplate": 0.8,
 }
 
 _done = False
@@ -99,7 +109,7 @@ def install(L):
     L.M_LOD2_DELETE = tuple(p for p in L.M_LOD2_DELETE if p != "houseroof") + _LOD1_GONE + _LOD2_GONE
     L.M_BEVEL_EXCLUDE = L.M_BEVEL_EXCLUDE + ("house", "hutroof", "hutcorner", "hutsill")
     L.TP1_DENSITY = {**L.TP1_DENSITY, **_DENSITY}
-    L.TP1_RIG_LOD0_CAP = {**L.TP1_RIG_LOD0_CAP, "drive": LOD0_CAP}
+    L.TP1_RIG_LOD0_CAP = {**L.TP1_RIG_LOD0_CAP, "drive": LOD0_CAP, "return": TOP_CAP}
     L.TP1_ROLES = {**L.TP1_ROLES, "hutdoor": "paint_metal", "sheet": "galv", "zinc": "galv",
                    "wheelpaint": "paint_metal", "elecgray": "paint_metal", "deckwood": "timber"}
     L.TP1_TONE = {**L.TP1_TONE,
@@ -132,6 +142,7 @@ def details(D):
         "loaddeck": D(), "loadramp": D(),
         # a drawn tube with weld beads: bolts across a round column read as dents
         "leg_": D(seams_m=1.9, seam_axes="rings", seam_width_m=0.03, seam_depth_m=-0.006),
+        "column": D(seams_m=1.0, seam_axes="rings", seam_width_m=0.03, seam_depth_m=-0.006),
         "rail_n": D(seams_m=2.4, seam_axes="rings", seam_width_m=0.03, seam_depth_m=0.003),
         "rail_p": D(seams_m=2.4, seam_axes="rings", seam_width_m=0.03, seam_depth_m=0.003),
     }
@@ -300,11 +311,13 @@ def _house(L, B):
     return out
 
 
-def _hut(L, B):
-    x0, x1, y0, y1 = B["hut"]
-    bh = B["hutbase"][4]
-    sl = (HUT_BACK_Z - HUT_FRONT_Z) / (y1 - y0)
-    top = lambda y: HUT_FRONT_Z + (y - y0) * sl
+def _shed(L, box, bh, zf, zb, front, wins, stove):
+    """The operator hut: walls, corner boards, sills, windows and a lean-to roof that falls away from the riders. front = the
+    riders' side (-1 = y0, 1 = y1), zf / zb = the wall tops at the front and the back. Returns (parts, height of the walls at y)."""
+    x0, x1, y0, y1 = box
+    yf, yb = (y0, y1) if front < 0 else (y1, y0)
+    sl = (zb - zf) / (yb - yf)
+    top = lambda y: zf + (y - yf) * sl
     out = [(_prism(L, "hut", [(y0, bh), (y1, bh), (y1, top(y1)), (y0, top(y0))], x0, x1), "hutclad")]
     L._drop_bottom(out[0][0])
     for k, (x, y) in enumerate(((x0, y0), (x1, y0), (x1, y1), (x0, y1))):
@@ -314,11 +327,11 @@ def _hut(L, B):
     for k, (a, b, c, d) in enumerate(((x0 + 0.10, x1 - 0.10, y0 - 0.03, y0 + 0.02), (x0 + 0.10, x1 - 0.10, y1 - 0.02, y1 + 0.03),
                                       (x0 - 0.03, x0 + 0.02, y0 + 0.10, y1 - 0.10))):
         out.append((L._mbox(f"hutsill_{k}", a, b, c, d, bh, bh + 0.17, drop=("-Z",)), "paint1"))
-    for tag, plane, c, n, a, b in (("my", "y", y0, -1.0, -1.88, -0.52), ("mx", "x", x0, -1.0, 4.58, 5.72),
-                                   ("py", "y", y1, 1.0, -1.88, -0.52)):
-        out += _windows(L, "hutwin", plane, c, n, a, b, 1.10, 2.05, tag)
-        out.append((_sill(L, f"winsill_{tag}", plane, c, n, a, b, 1.10), "paint1"))
-    ox0, ox1, oy0, oy1 = x0 - HUT_OVER, x1 + HUT_OVER, y0 - 0.32, y1 + HUT_OVER
+    for tag, plane, c, n, a, b, v0, v1 in wins:
+        out += _windows(L, "hutwin", plane, c, n, a, b, v0, v1, tag)
+        out.append((_sill(L, f"winsill_{tag}", plane, c, n, a, b, v0), "paint1"))
+    ox0, ox1 = x0 - HUT_OVER, x1 + HUT_OVER
+    oy0, oy1 = y0 - (0.32 if front < 0 else HUT_OVER), y1 + (HUT_OVER if front < 0 else 0.32)
     t = 0.08
     out.append((_prism(L, "hutroof", [(oy0, top(oy0)), (oy1, top(oy1)), (oy1, top(oy1) + t), (oy0, top(oy0) + t)], ox0, ox1),
                 "sheet"))
@@ -329,11 +342,57 @@ def _hut(L, B):
     for s, x in (("a", ox0 - 0.015), ("b", ox1 + 0.015)):
         out.append((_beam(L, f"rakeboard_h{s}", (x, oy0 - 0.01, top(oy0) + 0.02), (x, oy1 + 0.01, top(oy1) + 0.02), 0.04, 0.16),
                     "paint1"))
-    out.append((L._mbox("rakeboard_hf", ox0, ox1, oy0 - 0.03, oy0 + 0.01, top(oy0) - 0.06, top(oy0) + t - 0.005), "paint1"))
-    px, py = -1.70, 5.55
+    of = oy0 if front < 0 else oy1
+    a, b = sorted((of + front * 0.03, of - front * 0.01))
+    out.append((L._mbox("rakeboard_hf", ox0, ox1, a, b, top(of) - 0.06, top(of) + t - 0.005), "paint1"))
+    px, py = stove
     out.append((L._mcyl("stovepipe", (px, py, top(py) - 0.05), (px, py, top(py) + 0.95), 0.07, 8, "none"), "galv"))
     out.append((L._mcyl("stovecap", (px, py, top(py) + 0.98), (px, py, top(py) + 1.04), 0.13, 8, "both"), "galv"))
     out.append((L._mcyl("stovepipe_neck", (px, py, top(py) + 0.92), (px, py, top(py) + 0.99), 0.05, 6, "none"), "galv"))
+    return out, top
+
+
+def _hut(L, B):
+    x0, x1, y0, y1 = B["hut"]
+    wins = [(tag, plane, c, n, a, b, 1.10, 2.05) for tag, plane, c, n, a, b in (
+        ("my", "y", y0, -1.0, -1.88, -0.52), ("mx", "x", x0, -1.0, 4.58, 5.72), ("py", "y", y1, 1.0, -1.88, -0.52))]
+    return _shed(L, B["hut"], B["hutbase"][4], HUT_FRONT_Z, HUT_BACK_Z, -1.0, wins, (-1.70, 5.55))[0]
+
+
+def _top(L):
+    """The parts of the top station: the booth of the base hut, its mast, the fins of the column and the edge of the bay."""
+    T = L.M_TOP
+    cz = T["crest_z"]
+    x0, x1, y0, y1 = T["hut"]
+    h0 = cz + T["slab"]
+    xm, ym = (x0 + x1) / 2.0, (y0 + y1) / 2.0
+    wins = [("py", "y", y1, 1.0, x0 + 0.20, x1 - 0.20, h0 + 0.90, h0 + 1.75), ("mx", "x", x0, -1.0, y0 + 0.20, y1 - 0.20, h0 + 0.90, h0 + 1.75),
+            ("my", "y", y0, -1.0, x0 + 0.20, x1 - 0.20, h0 + 0.90, h0 + 1.75)]
+    out, top = _shed(L, T["hut"], h0, TOP_FRONT_Z, TOP_BACK_Z, 1.0, wins, (xm + 0.35, y0 + 0.22))
+    # the anemometer mast keeps its height, its foot and its guys follow the lean-to
+    zr = h0 + T["hut_h"] + 0.08
+    out.append((L._mcyl("wxmast", (xm, ym, top(ym) + 0.05), (xm, ym, zr + 3.00), 0.03, 6, "top"), "galv"))
+    for k, (gx, gy) in enumerate(((x0 - 0.05, y0 - 0.05), (x1 + 0.05, y0 - 0.05), (x1 + 0.05, y1 + 0.05), (x0 - 0.05, y1 + 0.05))):
+        out.append((L._mcyl(f"guy_{k}", (xm, ym, zr + 2.40), (gx, gy, top(gy) + 0.075), 0.006, 3, "none"), "galv"))
+    # fins between the column and its base plate
+    cw, cd = T["column"]
+    z0, t = cz + 0.035, 0.015
+    k = 0
+    for axis, half, offs in (("x", cw / 2.0, (-0.27, 0.27)), ("y", cd / 2.0, (-0.30, 0.30))):
+        for s in (-1.0, 1.0):
+            for o in offs:
+                P = [(half - 0.02, z0), (half + 0.14, z0), (half + 0.14, z0 + 0.05), (half - 0.02, z0 + 0.38)]
+                v = [(s * q, o + e * t, z) if axis == "x" else (o + e * t, s * q, z) for e in (-1, 1) for q, z in P]
+                out.append((_poly(L, f"colfin_{k}", v, [(0, 1, 2, 3), (4, 5, 6, 7), (2, 3, 7, 6), (1, 2, 6, 5)]), "paint1"))
+                k += 1
+    # the bay is a board deck: edge beams and corner posts on its three free sides
+    bx0, bx1, by0, by1 = T["bay"]
+    for tag, a, b, c, d in (("f", bx0 - 0.05, bx0 + 0.05, by0 + 0.05, by1 - 0.01), ("b", bx1 - 0.05, bx1 + 0.05, by0 + 0.05, by1 - 0.01),
+                            ("n", bx0 - 0.05, bx1 + 0.05, by0 - 0.05, by0 + 0.05)):
+        zb = max(cz - 0.20, 0.06 + L.sign_layout_m()["H"] + 0.015) if tag == "f" else cz - 0.20      # clear of the sign
+        out.append((L._mbox(f"baybeam_{tag}", a, b, c, d, zb, cz - 0.012), "deckwood"))
+    for k, (x, y) in enumerate(((bx0, by0), (bx1, by0))):
+        out.append((L._mbox(f"baypost_{k}", x - 0.07, x + 0.07, y - 0.07, y + 0.07, 0.0, cz - 0.19, drop=("-Z", "+Z")), "deckwood"))
     return out
 
 
@@ -398,14 +457,24 @@ def _machine_key(name, key):
         return "wheelpaint"
     if name.startswith(("cabinet", "hatch_")):
         return "elecgray"
+    if name == "liftiebay":
+        return "deckwood"
     return key
 
 
-def rebuild(L, parts):
-    """Swap the parts of build_base_m for the parts of this look. Returns [(obj, material key)] (names stay unique)."""
+def rebuild(L, parts, kind="drive"):
+    """Swap the parts of build_base_m / build_top_m for the parts of this look. Returns [(obj, material key)] (names stay
+    unique)."""
     import bpy
-    B = L.m_base()
     out = []
+    if kind != "drive":
+        for o, k in parts:
+            if o.name == "hut" or o.name.startswith(TOP_DROP):
+                bpy.data.objects.remove(o, do_unlink=True)
+            else:
+                out.append((o, _machine_key(o.name, k)))
+        return out + _top(L)
+    B = L.m_base()
     for o, k in parts:
         n = o.name
         gone = n in DROP_EXACT or (n.startswith(DROP) and not n.startswith("ladder_main"))

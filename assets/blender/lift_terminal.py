@@ -3785,10 +3785,8 @@ M_SEED = "UVSeed"
 def build_station_m(kind):
     parts = build_base_m() if kind == "drive" else build_top_m()
     if TEXPASS_M and IDENTITY_M == "built":
-        if kind != "drive":
-            raise SystemExit("--identity built: the base station (--kind drive) only")
         import lift_terminal_built as BT
-        parts = BT.rebuild(sys.modules[__name__], parts)
+        parts = BT.rebuild(sys.modules[__name__], parts, kind)
     names = [o.name for o, _ in parts]
     bad = sorted(n for n in names if "." in n)
     if bad or len(set(names)) != len(names):
