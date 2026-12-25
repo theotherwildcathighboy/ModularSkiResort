@@ -534,11 +534,9 @@ namespace SkiResortMod
             // reason as PowerJoinRefusalSystem's. The error map must be written after ValidationSystem fills it and before Components reads
             // it.
             updateSystem.UpdateBefore<StationFacingRefusalSystem, Game.Tools.ValidationSystem.Components>(SystemUpdatePhase.ModificationEnd);
-            // A station on steep ground joins a line's end: its stub reaches further while CourseSplitSystem reads it. Both anchors are
-            // load-bearing. Before: the tool's definitions exist since ToolOutputBarrier (SystemOrder.cs:737), and CourseSplitSystem decides
-            // the join. After: the band is back before anything else reads it, so no save and no other net sees the wider one.
+            // A station joins the end of a lift line in its reach, and nothing else. Anchor is load-bearing: the tool's definitions exist since
+            // ToolOutputBarrier (SystemOrder.cs:737), and CourseSplitSystem decides the game's own joins.
             updateSystem.UpdateBefore<StationJoinSystem, Game.Tools.CourseSplitSystem>(SystemUpdatePhase.PostTool);
-            updateSystem.UpdateAfter<StationJoinRestoreSystem, Game.Tools.CourseSplitSystem>(SystemUpdatePhase.PostTool);
             // A station moved a little keeps the line's end node. Anchor is load-bearing: FindOwnersSystem2 has just given the new stub its
             // station, and NodeReductionSystem and SubObjectSystem read the node's owner later in Modification2B.
             updateSystem.UpdateAfter<StationMoveNodeSystem, Game.Tools.FindOwnersSystem2>(SystemUpdatePhase.Modification2B);

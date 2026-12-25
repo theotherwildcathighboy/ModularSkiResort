@@ -1,6 +1,6 @@
 # StationJoinSystem: a station on steep ground joins the end of a line
 
-Engine citations are the 1.7.0f1 decompile. The rule is `StationJoinRules`, pure, tested by LiftBatch SJ-1 to SJ-9.
+Engine citations are the 1.7.0f1 decompile. The rule is `StationJoinRules`, pure, tested by LiftBatch SJ-1 to SJ-7.
 
 ## What went wrong
 
@@ -27,35 +27,30 @@ Without the merge the preview keeps the line's end node with its tower. The towe
 
 ## The fix
 
-This was the first fix. The join by name (below) now covers every rise in this table, so the wider band has no work left.
+`StationJoinSystem` joins the two by name (next sections). `CoursePosFlags.DisableMerge` on both ends of the stub's course turns off the game's own
+search for nets to join (`CourseSplitSystem` :252). The game sets the same flags for the nets of buildings that grow. Every course of a station's
+stub gets them, joined or not. No height band plays a part.
 
-The stub's band is wider while `CourseSplitSystem` reads it. Its lower limit is "top of the line's band minus the rise minus 3.5 m".
-Its upper limit is "bottom of the line's band minus the rise plus 3.5 m". The rise is negative for a station under the line's end. The band never gets narrower
-than the prefab's own 6 to 20 m, and only one of its two limits moves.
+The limit is a slope of 65 % between the line's end and the station's front (`MaxSlope`).
 
-| Lift | Most over or under the end (slope 65 %) | Lowest limit | Highest limit |
-|---|---|---|---|
-| fixed grip | 15.6 m | -10.6 m | 23.1 m |
-| detachable | 20.8 m | -14.8 m | 28.1 m |
-| gondola | 20.8 m | -12.8 m | 28.3 m |
-| tram | 15.6 m | 6 m (unchanged) | 30.85 m |
-| T-bar | 10.4 m | -8.8 m | 20 m (unchanged) |
+| Lift | Most over or under the end |
+|---|---|
+| fixed grip, tram | 15.6 m |
+| detachable, gondola | 20.8 m |
+| T-bar | 10.4 m |
 
-The line's band of the T-bar ends 5.1 m over its node. So its base needs the lower limit on a slope up to 5 %. Its top stands on a leveled pad
-(`StationAlign.LevelPlane`), 0.8 to 2 m under the line's end on even slopes of 10 to 28 %. It needs the lower limit up to about 11 % and over about 32 %.
+The top of a T-bar stands on a leveled pad (`StationAlign.LevelPlane`), 0.8 to 2 m under the line's end on even slopes of 10 to 28 %.
 
-Past that rise nothing changes, and the game refuses as before.
+## No join past the reach
 
-## Why it is changed for one frame only
+The game's own join reached 8 to 11 m, more for the gondola and the tram. Seen in game: a T-bar top moved 14 m away had a green preview. After the
+click its stub ran from its tip back to the old line end, and that end had no station as its owner. The icons said that both need a lift line. After
+the station and the line were deleted, the end stayed as a node without a span. Its tower blocked the next line.
 
-- `NetGeometryData` is a serializable component of a prefab entity. A value that stands between frames could get into a save.
-- A wider band also joins other nets that the stub passes over: another line, a high-voltage line. So the band is widened only when the stub
-  lies on a loose end of a line of the station's own lift type. "On" means within 1 m of either node of the stub, with the line ahead of it.
-- The band says how far the stub is allowed to join. On level ground the prefab's own 6 to 20 m is enough for every lift but the T-bar.
+With the flags a station out of reach stands free, and the old line end gets its tower back. When that tower stands in the station's lot, the
+preview is red.
 
-Order in PostTool: `StationJoinSystem`, `CourseSplitSystem`, `StationJoinRestoreSystem`. `EntityManager.SetComponentData` waits for the jobs that
-read the component, so the game's split jobs are done before the value goes back. That wait happens only in frames in which the band was widened.
-A load, the start of a load, a stop and the end of the system also put it back.
+Older versions could save such a node. `SkiStubCleanupSystem` deletes a lift net node without an owner and without a span, once after each load.
 
 ## After the join
 
@@ -88,7 +83,7 @@ then gives the end to the start of the course, which comes first. The tip gets n
 long enough for the narrow lines. There the tip joins. The gondola and the tram fail on every slope. The height bands play no part in it.
 
 `StationJoinSystem.Join` writes the line's end into the tip's `CoursePos.m_Entity` and sets `DisableMerge` on both ends. Then
-`CourseSplitSystem` finds no overlaps for this course (:252) and passes it on. No band is widened. The inner node of a snapped station keeps its own place.
+`CourseSplitSystem` finds no overlaps for this course (:252) and passes it on. The inner node of a snapped station keeps its own place.
 
 ## Only the tip snaps
 
@@ -108,9 +103,8 @@ player holds it.
 The tip goes to the end, and the inner node goes behind it (`JoinedInner`). The stub then runs from 3 to 6.5 m and never lies on the line.
 The end must stay the stub node nearest to the tip's own place, because `LiftLineToolSystem.TryStubNode` picks the nearest one.
 
-The line's end itself does not move, so the reach counts from there and not from the last move. The game's own join reaches farther: up to 8 m
-past the tip, or more for the tram. Such a move must stay refused, because the stub would run through the lot. So `StationMoveNodeSystem` keeps
-the owner only within the same reach.
+The line's end itself does not move, so the reach counts from there and not from the last move. Past it the
+station leaves the line. `StationMoveNodeSystem` keeps the owner only within the same reach.
 
 ## Only a loose end snaps
 
@@ -169,7 +163,4 @@ without an owner. Read in the decompile, not yet seen in game.
 
 ## What stays
 
-
 - A station on a slope over 65 % does not join.
-- While the band is widened, another line or a high-voltage line near the stub can join it too. The stub is 3 m long, but the game tests its
-  whole net width of 16 m. So "near" is up to about 8 m to each side.
