@@ -244,7 +244,7 @@ namespace SkiResortMod.Settings
                     "Default 50%."
                 },
                 // The early price of every area on the default plan (+15 % from October, on sale August to November on a December winter). A change applies
-                // from the next season once a season's sale started (SkiPassPlanRules season lock).
+                // from the next season once a season's first pass is sold (SkiPassPlanRules season lock).
                 {
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.SeasonPassPrice)),
                     "Default season pass price (0 = automatic)"
@@ -253,7 +253,7 @@ namespace SkiResortMod.Settings
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.SeasonPassPrice)),
                     "The early price of a season pass where a ski area has no pass plan of its own. At 0 it is automatic: 6 day tickets " +
                     "of the ski area, ¢1,200 at most. Above 4 times the ticket price fewer households buy one, about 50% fewer at 8 " +
-                    "times. Once a season's sale has started, a change applies from the next season. Default 0."
+                    "times. Once a season's first pass is sold, a change applies from the next season. Default 0."
                 },
                 {
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.LessonShare)),

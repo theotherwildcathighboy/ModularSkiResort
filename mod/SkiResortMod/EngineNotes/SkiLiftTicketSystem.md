@@ -181,9 +181,11 @@ destination fee and lesson price. `PriceRevision` (a hash) keys the gate watch a
 - SkiDaySystem's AreaJob (Ticket, PassEarly, OnDefault).
 - the stats row (contract 62).
 
-**Season lock.** When a season's sale starts at an area, the plan in force is copied into the lock fields (`LockDue`). A plan at an automatic
-price waits for the first pass sold (`LockSold`, at the prices the job in flight sold at: `m_JobPrices`). So a resort built in the sale months does not
-keep the price of its first trail. The price of a season never changes after somebody paid it. A sign
+**Season lock.** The first pass sold in a season copies the area's plan in force into the lock fields (`LockSold`). It takes the prices that the job
+in flight sold at (`m_JobPrices`). So the player can correct a price in the sale months. A resort built in them does not keep the price of its
+first trail. When nobody buys, the plan locks after the last month on sale, once the area has a price (`LockDue`, `Settled`). Without that lock
+the area would take every pool pass until July. An edit never locks: a paused player can correct it. An area built after the sale months locks at its
+first settled price. The price of a season never changes after somebody paid it. A sign
 without the component then gets one with flags 0. From then on that season's prices follow only its planned rises. An edit (hub, or
 an Options change) goes to the NEXT plan, so a price cut applies from the next season. The lock logs `Passes [plan] ...`.
 
@@ -193,8 +195,8 @@ score, an attraction above 0 and a ticket. Otherwise a load would sell at the st
 the default early price (`FlagDefaultEarly`, bit 3 of the plan's flags, `EditFlags`). Only an edit of the price itself clears the bit. The plan
 still stores the price of that moment. A version before the bit ignores it and sells at the stored price.
 
-**Edits.** The hub triggers setAreaTicket / Lesson / PassEarly / PassRise / PassMonths / UseDefault call `EditArea`. It locks first if the
-lock is due. It seeds the own plan from the next plan, sanitizes it, writes the component and updates the cache.
+**Edits.** The hub triggers setAreaTicket / Lesson / PassEarly / PassRise / PassMonths / UseDefault call `EditArea`. It
+seeds the own plan from the next plan, sanitizes it, writes the component and updates the cache.
 
 **Validity (`PassValidAt`).**
 - A pass sold by an area on the default plan is a pool pass. It is good at the area that sold it. It is also good at another area when two
@@ -245,7 +247,7 @@ power cut. Nothing is smoothed or saved. While the area has no score (the first 
 - The residents' cap is 0.20 Q (`Chance`). The tourists' cap stays 0.30.
 - `Judged` = min(ticket, 200 Q) is the ticket that lesson demand and lodge spend are judged against.
 - `PassTicket` = min(ticket, `BestTicket`) is the ticket that the destination pass is judged against, and the season pass after the worth of the season. `BestTicket` =
-  (240 Q + tolerance) / 2 earns the most from the ski-day curve. The pass plan locks when the sale starts, the ticket does not. Without this
+  (240 Q + tolerance) / 2 earns the most from the ski-day curve. The pass plan locks for the season, the ticket does not. Without this
   bound a player sets a ticket nobody pays, sells dear passes and lowers the ticket (+52 % in Old Tappan). The tolerance is the best one of
   the lodges near the runs, open or closed (`PresaleTolerance`), so a lodge closed for the summer moves nothing.
 

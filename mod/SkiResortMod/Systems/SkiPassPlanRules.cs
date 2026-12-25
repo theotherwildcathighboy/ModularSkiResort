@@ -1,7 +1,7 @@
 // The per-area price rules: each ski area (Welcome Sign) has its own day ticket and its own season pass plan (an early
 // price, a rise size, the months on sale and the months a rise starts, on a 12-month strip of the season). The persisted half is SkiPassPlan
 // on the sign; this file is the pure half: the plan's sanitize, its phase / price / window per season position, the resolution of an area's
-// prices (own values or the Options defaults, the plan locked at the season's sale start), the pass validity per area (SkiSeasonPassArea)
+// prices (own values or the Options defaults, the plan locked for the season), the pass validity per area (SkiSeasonPassArea)
 // and the steep "value left" pass demand of a buyer in the winter.
 // Consumers: SkiLiftTicketSystem (the per-sign price cache, the lock, the ticket and sale jobs), SkiDaySystem (the send), SkiResortStatsSystem
 // and the hub (hubRules.ts mirrors these numbers, gate HubRulesTests). Tests: tests/ResortBatch PlanRulesTests, tests/SaveBatch PassPlanTests.
@@ -73,7 +73,7 @@ namespace SkiResortMod.Systems
         public static int DefaultEarly(int optionsPassPrice, int seasonTicket)
             => optionsPassPrice > SkiMoneyRules.PassPriceAuto ? SkiMoneyRules.ClampPassPrice(optionsPassPrice) : SkiMoneyRules.AutoPassPrice(seasonTicket);
 
-        /// <summary>No player set the area's early price: it follows the area until the first pass of the season is sold.</summary>
+        /// <summary>No player set the area's early price: it follows the area until the plan is locked.</summary>
         public static bool Automatic(in Resolved r, int optionsPassPrice) => r.OwnEarly == 0 && optionsPassPrice <= SkiMoneyRules.PassPriceAuto;
 
         /// <summary>The early price can be sold. An automatic one needs the area's score, something built there and a day ticket first.</summary>
@@ -220,8 +220,8 @@ namespace SkiResortMod.Systems
             return (seasonPosition - first) / len;
         }
 
-        /// <summary>The season's sale has started (open or already ended): the position is at or past the run's first month.</summary>
-        public static bool SaleStarted(Plan p, double seasonPosition) => seasonPosition >= FirstBit(p.SaleMask);
+        /// <summary>The season's last month on sale is over.</summary>
+        public static bool SaleOver(Plan p, double seasonPosition) => PhaseAt(p, seasonPosition) == SkiPassRules.SalePhase.Closed;
 
         // ---- Resolution ----
 
@@ -232,7 +232,7 @@ namespace SkiResortMod.Systems
             public Plan Plan;           // the plan in force this season (sanitized)
             public Plan Next;           // the plan the next season gets as things stand (sanitized)
             public byte OnDefault;      // 1 = the plan in force is the default one: the area sells and honors pool passes this season
-            public byte Locked;         // 1 = the plan in force is locked for this season (its sale started)
+            public byte Locked;         // 1 = the plan in force is locked for this season (a pass is sold, or the sale is over)
             public byte OwnTicket, OwnPlan;
             public byte OwnEarly;       // 1 = the next plan's early price is the area's own too, not the default one
         }
@@ -277,10 +277,10 @@ namespace SkiResortMod.Systems
             return r;
         }
 
-        /// <summary>The lock is due: the area is not locked for this season and its plan in force has started selling. A plan at an automatic price
-        /// is not locked by the calendar, its first pass sold locks it (SkiLiftTicketSystem.LockSold).</summary>
-        public static bool LockDue(in Resolved r, double seasonPosition, bool automatic = false)
-            => r.Locked == 0 && !automatic && SaleStarted(r.Plan, seasonPosition);
+        /// <summary>The calendar locks what no pass sold has locked (SkiLiftTicketSystem.LockSold): an area with a price (<paramref name="settled"/>:
+        /// Settled) whose last month on sale is over. Else it would take every pool pass until the season ends.</summary>
+        public static bool LockDue(in Resolved r, double seasonPosition, bool settled)
+            => r.Locked == 0 && settled && SaleOver(r.Plan, seasonPosition);
 
         // ---- Pass validity per area (SkiSeasonPassArea) ----
 

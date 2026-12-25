@@ -469,7 +469,7 @@ function MonthStrip({ plan, seasonMonth, firstMonth, winterMask, off, onPick, t 
  *  the first slider sets the EARLY price of the NEXT plan (the plan the area's controls edit: this season's while its sale has
  *  not started, else the next season's). Under it: the rise per step (0-50 %) and the 12-month strip (on sale / rise months). The sale
  *  line says the price paid now in THIS season's plan and how long it holds, with the demand word of that price (hubRules.planDemand =
- *  C# SkiPassPlanRules.Demand: value left counted in the winter, or in the player's own season). Once this season's sale started its plan is locked, so a change shows
+ *  C# SkiPassPlanRules.Demand: value left counted in the winter, or in the player's own season). Once a pass is sold or the sale is over the plan is locked, so a change shows
  *  as a "Next season" line. Drawn while passes are on (an Options setting). Without a live row (C# not sent yet) the Options price and
  *  the default plan stand in.
  *  Every row is drawn in every state, so

@@ -154,7 +154,7 @@ namespace SkiResortMod.Systems
         // LessonDefault = the price without one (demand 1 there).
         // The plan in force this season (Pass*: early price, rise %, sale months, rise months; masks are 12 bits of season months, 0 = the
         // season's first month) and the plan the next season gets (PassNext*). PlanOwn = the next plan is the area's own, PlanOwnEarly = its early price too; PlanLocked = the
-        // plan in force is locked (its sale started); PlanOnDefault = the plan in force is the Options default (pool passes).
+        // plan in force is locked (a pass is sold, or the sale is over); PlanOnDefault = the plan in force is the Options default (pool passes).
         // PassNow = the pass price now (0 = not on sale), PassDemandPct = the pass demand now in percent (value left), ValueLeftPct = the
         // share of the winter (with the player's months, of that season) still ahead, SeasonMonth = the season month now (0..11), SeasonFirstMonth = the calendar month (1..12) of
         // season month 0, WinterStart / WinterEnd = the winter in season positions. -1 on the Not linked row.
