@@ -495,6 +495,8 @@ type Game.Prefabs.LeisureConfigData struct 2dff26649d m_MaxStoredReviews:int m_L
 type Game.Prefabs.LeisureConfigPrefab class 161991d65e
 type Game.Prefabs.LeisureProfileData struct 51f827bc8f m_LeisurePoints:byte
 type Game.Prefabs.LeisureProviderData struct 83890aba9f m_Efficiency:int m_Resources:Resource m_LeisureType:LeisureType
+type Game.Prefabs.LocalConnectData struct 410e606e59 m_Flags:LocalConnectFlags m_Layers:Layer m_HeightRange:Bounds1 m_SearchDistance:float
+type Game.Prefabs.LocalConnectFlags enum 5be87b9ed8 ExplicitNodes=1 KeepOpen=2 RequireDeadend=4 ChooseBest=8 ChooseSides=16
 type Game.Prefabs.LocaleMeshFlags enum 5f9d61caf1 RequireLocaleDeDE=1 RequireLocaleEnUS=2 RequireLocaleEsES=4 RequireLocaleFrFR=8 RequireLocaleItIT=16 RequireLocaleJaJP=32 RequireLocaleKoKR=64 RequireLocalePlPL=128 RequireLocalePtBR=256 RequireLocaleRuRU=512 RequireLocaleZhHANS=1024 RequireLocaleZhHANT=2048
 type Game.Prefabs.Localization class 95f7c9c1a6
 type Game.Prefabs.Locked struct ae116a782e

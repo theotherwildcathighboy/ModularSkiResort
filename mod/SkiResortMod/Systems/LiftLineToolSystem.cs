@@ -327,7 +327,9 @@ namespace SkiResortMod.Systems
         /// crossing joined.
         /// Each type gets its own bit in both masks, PowerlineHigh kept. Two types do not connect. The same type, the station stub
         /// marker and city power lines still connect (their RequiredLayers is PowerlineHigh alone). The change is permanent while the game
-        /// runs: the vanilla tool and the fit's edits must not join either. Readers of the masks that test only PowerlineHigh (connection
+        /// runs: the vanilla tool and the fit's edits must not join either.
+        /// A line's end also gets no local connection (LocalConnectData.m_Layers): the game would pass power from an end that only stops near a
+        /// free station. The station's stubs keep theirs. Readers of the masks that test only PowerlineHigh (connection
         /// warnings, the voltage UI, raycasts) are unaffected (EngineNotes/LiftLineToolSystem.md, Type layers).</summary>
         private void SetTypeLayers()
         {
@@ -348,6 +350,11 @@ namespace SkiResortMod.Systems
                     net.m_RequiredLayers = req;
                     net.m_ConnectLayers = con;
                     EntityManager.SetComponentData(line, net);
+                }
+                if (EntityManager.TryGetComponent<LocalConnectData>(line, out var local) && local.m_Layers != Layer.None)
+                {
+                    local.m_Layers = Layer.None;
+                    EntityManager.SetComponentData(line, local);
                 }
                 sb.Append(def.Id).Append(" required 0x").Append(((uint)req).ToString("X")).Append(" connect 0x")
                   .Append(((uint)con).ToString("X")).Append("; ");
