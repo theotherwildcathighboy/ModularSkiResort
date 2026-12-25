@@ -40,7 +40,7 @@ than the prefab's own 6 to 20 m, and only one of its two limits moves.
 | T-bar | 10.4 m | -8.8 m | 20 m (unchanged) |
 
 The line's band of the T-bar ends 5.1 m over its node. So its base needs the lower limit on a slope up to 5 %. Its top stands on a leveled pad
-(`StationAlign.LevelPlane`), 0.2 m over to 1.5 m under the line's end on slopes of 10 to 28 %. It needs the lower limit on most of them.
+(`StationAlign.LevelPlane`), 0.8 to 2 m under the line's end on even slopes of 10 to 28 %. It needs the lower limit up to about 11 % and over about 32 %.
 
 Past that rise nothing changes, and the game refuses as before.
 
