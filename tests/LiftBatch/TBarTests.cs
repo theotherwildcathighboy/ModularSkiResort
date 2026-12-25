@@ -1,11 +1,11 @@
-// The T-bar's pure rules (TBarRules.cs). Where-tags `tbar/...`, TB-1 to TB-33. Pinned:
+// The T-bar's pure rules (TBarRules.cs). Where-tags `tbar/...`, TB-1 to TB-34. Pinned:
 // - The pose: the crossbar 0.80 m over the riders' feet on every even grade, the feet on the snow, the rope point in the hanger's clamp,
 //   the riders upright on their seats (TB-1 to TB-4).
 // - The eases: no jump, ready before the board window, at rest before the top wheel; the unload window at game speed 8 (TB-5 to TB-9).
 // - The band, the station rope and the towers per grade (TB-10 to TB-13). The refusals: both sides, the order, the keys (TB-14 to TB-16).
 // - Whole lines on even and wavy slopes keep the feet on the snow under a sagging rope (TB-17), a row of empty bars (TB-18).
 // - The lift tool's plan holds the reach on every grade, over a bump and on deep snow (TB-19 to TB-21), and names what it refuses (TB-22).
-// - Bends, spans, the kept line, level stations, refusal counts, the bars per line (TB-25 to TB-31). The mover's pose on a loop (TB-32), the track (TB-33).
+// - Bends, spans, the kept line, level stations, refusal counts, the bars per line (TB-25 to TB-31). The mover's pose on a loop (TB-32), the track (TB-33), its end bands (TB-34).
 
 using System;
 using System.Collections.Generic;
@@ -57,6 +57,7 @@ namespace LiftBatch
             Tb31Pitch();
             Tb32OnTheLoop();
             Tb33Track();
+            Tb34EndBands();
         }
 
         private static bool Check(bool cond, string where, string msg) => s_Check(cond, "tbar/" + where, msg);
@@ -976,6 +977,27 @@ namespace LiftBatch
             }
             Check(full == 4000 && half > 1600 && half < 2400 && grew == 0 && changes < 800, "TB-33", $"share 1: {full}, share 0.5: {half} of 4000 rows, {changes} edges, {grew} rows come back");
             Check(TBarTrackRules.Lay(at, dir, new bool[rows], 11.2f) == null, "TB-33", "a track without rows");
+        }
+
+        /// <summary>The heights at a line's end. The game joins the end node with a station's marker only when their height bands touch: the
+        /// marker's is MarkerFromM and more over the station, the T-bar's ends NetHeightRange over the node. This states how far each station
+        /// stands from the node, and the highest lower edge of the marker's band that still joins them.</summary>
+        private static void Tb34EndBands()
+        {
+            const float MarkerFromM = 6f;
+            LiftTowerPlanConstants.NetHeightRange("tbar", out float _, out float netTop);
+            StationDef top = SkiCatalog.StationOf(SkiCatalog.LiftById("tbar").Index, StationRole.Top), bas = SkiCatalog.StationOf(top.LiftTypeIndex, StationRole.Base);
+            Check(math.abs(netTop - 5.1f) < 1e-3f, "TB-34", $"the T-bar's band ends {F(netTop)} m over the node");
+            foreach ((float grade, float topOver, float baseOver) in new[] { (0f, 0f, 0f), (0.10f, 0.20f, -1.60f), (0.20f, -0.64f, -3.20f), (0.28f, -1.52f, -4.48f) })
+            {
+                float node = 100f, g = grade;   // the ground at the stub tip
+                float atTop = StationAlign.LevelPlane(top, (z, x) => node + g * (z - top.StubTipLocalZ)) - node;
+                float atBase = LiftLineInput.GroundEndStationY(node, node - g * LiftTowerPlanConstants.FrontDistM(bas)) - node;
+                Check(math.abs(atTop - topOver) < 0.01f, "TB-34", $"{g * 100f:F0} %: the top station stands {F(atTop)} m over the node, expected {F(topOver)}");
+                Check(math.abs(atBase - baseOver) < 0.01f, "TB-34", $"{g * 100f:F0} %: the base station stands {F(atBase)} m over the node, expected {F(baseOver)}");
+                Report.Add($"{g * 100f:F0} %: the marker's band must start at most {F(netTop - atTop)} m over a top station and {F(netTop - atBase)} m over a base station " +
+                           $"(from {F(MarkerFromM)} m: top {(netTop - atTop >= MarkerFromM ? "joins" : "does not join")}, base {(netTop - atBase >= MarkerFromM ? "joins" : "does not join")})");
+            }
         }
 
         /// <summary>The other lift types keep one cap, one floor and the shortest member first.</summary>
