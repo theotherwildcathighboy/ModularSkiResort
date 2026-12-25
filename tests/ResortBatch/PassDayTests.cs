@@ -202,6 +202,20 @@ namespace ResortBatch
             double a = R.Share(1.0, 0.0, SkiSky.Fair, Locals, Powder), b = R.Share(0.4, 0.0, SkiSky.Fair, Locals, Powder);
             int either = town.Count(p => R.DayRoll(p, 24002) < a || R.DayRoll(p, 24002) < b), better = town.Count(p => R.DayRoll(p, 24002) < Math.Max(a, b));
             Check(either == better, "PD-6", $"two areas pick {either}, the better one alone {better}");
+            // the room of two areas that share their pass: everybody picked for both prefers the better one, and its cap still holds
+            foreach (int roomB in new[] { 1100, 600, 100 })
+            {
+                double powderA = R.Capped(R.Share(1.0, 1.0, SkiSky.Fair, Locals, Powder), town.Count, 1100);
+                double powderB = R.Capped(R.Share(1.0, 0.9, SkiSky.Fair, Locals, Powder), town.Count, roomB);
+                double atA = 0, atB = 0;
+                for (int day = 24000; day < 24040; day++)
+                {
+                    atA += town.Count(p => R.DayRoll(p, day) < powderA) / 40.0;
+                    atB += town.Count(p => R.DayRoll(p, day) < powderB) / 40.0;   // if all of them preferred B
+                }
+                Check(atA < R.RoomShare * 1100 * 1.03 && atB < R.RoomShare * roomB * 1.05, "PD-6",
+                      $"shared pass, rooms 1100 and {roomB}: {atA:F0} and {atB:F0} plans a day, the caps are {R.RoomShare * 1100:F0} and {R.RoomShare * roomB:F0}");
+            }
             // which pass is good where: the mod's one rule (own area; the shared plan's areas; an old pass everywhere)
             Check(SkiPassPlanRules.PassValidAt(true, 0, true, false) && !SkiPassPlanRules.PassValidAt(true, 0, false, true), "PD-6", "an area's own pass is good there and nowhere else");
         }

@@ -2273,7 +2273,7 @@ namespace SkiResortMod.Systems
                                   SkiMoneyRules.PassStandingOf(true, pass.m_SeasonKey, pass.m_Flags, SeasonKey) == SkiMoneyRules.PassStanding.Holder;
                 bool passHasArea = SeasonPassAreas.TryGetComponent(hh, out SkiSeasonPassArea passArea);
                 // A holder skis once a day. One who plans a day today (SkiPassDayRules) goes for sure when his leisure time comes before the hour of
-                // the plan, and later than the plans not at all. Without a plan he decides as before.
+                // the plan. Without a plan, or once the hours of the plans are over, he decides as before.
                 bool planned = false;
                 double planRoll = 1.0;
                 if (passHolder)
@@ -2281,9 +2281,7 @@ namespace SkiResortMod.Systems
                     if (HolderSent.Contains(e))
                         return false;
                     planRoll = SkiPassDayRules.DayRoll(SkiPassDayRules.PersonKey(citizen.m_PseudoRandom, citizen.m_BirthDay), DayKey);
-                    planned = FirstPlan(areaCount, planRoll, passHasArea, passArea) >= 0;
-                    if (planned && !SkiPassDayRules.PlanHours(TimeOfDay * 24.0))
-                        return false;
+                    planned = SkiPassDayRules.PlanHours(TimeOfDay * 24.0) && FirstPlan(areaCount, planRoll, passHasArea, passArea) >= 0;
                 }
 
                 uint ownDeadline = OwnDeadline(e, citizen, leisure.m_LastPossibleFrame);

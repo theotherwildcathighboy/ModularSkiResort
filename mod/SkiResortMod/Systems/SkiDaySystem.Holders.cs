@@ -30,6 +30,7 @@ namespace SkiResortMod.Systems
             public SkiDayClaim Claim;
             public Entity Household;
             public uint SkippingWork;   // Leisure.m_LastPossibleFrameSkippingWork: bedtime
+            public byte PastLodge, Redirected, LeavesCar;   // SkiDayPick's, for the counts (BookPlan)
         }
 
         /// <summary>A holder who needs a car of the household. ClaimJob puts it in the game's reserve queue in the pass that adds the Leisure: earlier,
@@ -153,7 +154,8 @@ namespace SkiResortMod.Systems
                 bool known = m_AreaOfSign.TryGetValue(c.Sign, out int a) && a < m_ClaimOut.Length;
                 ClaimOut co = known ? m_ClaimOut[a] : default;
                 if (late || !known || !EntityManager.Exists(c.Lodge) || EntityManager.HasComponent<Deleted>(c.Lodge) ||
-                    !EntityManager.Exists(c.Citizen) || !m_FreeMask.MatchesIgnoreFilter(c.Citizen))
+                    !EntityManager.Exists(c.Citizen) || !m_FreeMask.MatchesIgnoreFilter(c.Citizen) || !EntityManager.Exists(plan.Household) ||
+                    EntityManager.HasComponent<Deleted>(plan.Household) || EntityManager.HasComponent<MovingAway>(plan.Household))
                 {
                     m_HolderSent.Remove(c.Citizen);   // asked again while the hour lasts
                     if (known)
@@ -177,7 +179,7 @@ namespace SkiResortMod.Systems
                 m_Claims.Add(c);
                 if (c.CarEnqueued != 0)
                     m_PlanCars.Add(new HolderCar { Citizen = c.Citizen, Household = plan.Household });
-                BookPlan(ref co, a, c);
+                BookPlan(ref co, a, plan);
                 m_ClaimOut[a] = co;
                 m_HolderHanded++;
             }
@@ -187,8 +189,9 @@ namespace SkiResortMod.Systems
 
         /// <summary>The counts ClaimJob keeps for a guest it sends itself (Candidate's end), for a plan that was handed over. Not the pool: that one
         /// is the game's leisure decisions.</summary>
-        private void BookPlan(ref ClaimOut co, int a, in SkiDayClaim c)
+        private void BookPlan(ref ClaimOut co, int a, in HolderPlan plan)
         {
+            SkiDayClaim c = plan.Claim;
             co.HolderPicked++;
             co.HolderSent++;
             co.Sent++;
@@ -202,6 +205,9 @@ namespace SkiResortMod.Systems
                 co.SentLine++;
             if ((c.Flags & ClaimFlag.ToDepot) != 0)
                 co.SentDepot++;
+            co.SentDepotCarless += plan.PastLodge;
+            co.ParkingRedirected += plan.Redirected;
+            co.ParkingRides += plan.LeavesCar;
             if (c.CarEnqueued != 0)
                 co.CarsEnqueued++;
             int band = a * CM.Count + CM.SentBand + c.Class * SkiDayRules.DistanceBands + SkiDayRules.DistanceBand(c.DistanceM);
@@ -315,7 +321,8 @@ namespace SkiResortMod.Systems
             }
 
             /// <summary>Step C: one slice of the pass households (HolderTurn). It counts the holders per area, and from 05:00 on it asks the picked ones
-            /// whose hour has come. A pass that is good at two areas counts half a person at each.</summary>
+            /// whose hour has come. A pass that is good at two areas counts its people in full at each: they all may prefer the same one, and the room of
+            /// each must hold them (SkiPassDayRules.Capped). Its household counts half at each, for the log.</summary>
             private void StepC(int areaCount, NativeArray<int> active, NativeArray<SkiDayWays> ways, NativeParallelHashMap<Entity, int> promised)
             {
                 double hour = TimeOfDay * 24.0;
@@ -345,7 +352,7 @@ namespace SkiResortMod.Systems
                                 continue;
                             ClaimOut co = Out[a];
                             co.HolderHomes += 1.0 / good;
-                            co.HolderPeople += people.Length / (double)good;
+                            co.HolderPeople += people.Length;
                             Out[a] = co;
                         }
                         PassStats[Stat.HoldersLooked] += people.Length;
@@ -388,11 +395,11 @@ namespace SkiResortMod.Systems
                 HolderAnswer answer = HolderAnswer.NotFree;
                 Entity home = chunk.Has(ref CurrentBuildingType) ? chunk.GetNativeArray(ref CurrentBuildingType)[at.IndexInChunk].m_CurrentBuilding : Entity.Null;
                 int trips = chunk.GetBufferAccessor(ref TripType)[at.IndexInChunk].Length;
-                if (FreeMask.MatchesIgnoreFilter(chunk) && IsFree(hh, e, citizen, home, trips, isWorker, worker, isStudent, student))
+                // CitizenBehaviorSystem must not handle this person around the frame of the hand-over. Until another look he counts as not free.
+                if (FreeMask.MatchesIgnoreFilter(chunk) &&
+                    SkiPassDayRules.ClearOfBehavior(chunk.GetSharedComponent(UpdateFrameType).m_Index, Now + (uint)LeisureInterval, BehaviorInterval, BehaviorOffset) &&
+                    IsFree(hh, e, citizen, home, trips, isWorker, worker, isStudent, student))
                 {
-                    // CitizenBehaviorSystem must not handle this person around the frame of the hand-over. Another look comes in time.
-                    if (!SkiPassDayRules.ClearOfBehavior(chunk.GetSharedComponent(UpdateFrameType).m_Index, Now + (uint)LeisureInterval, BehaviorInterval, BehaviorOffset))
-                        return;
                     float duty = isWorker ? WorkerSystem.GetTimeToWork(citizen, worker, ref Economy, true).x
                         : isStudent ? StudentSystem.GetTimeToStudy(citizen, student, ref Economy).x : float.NaN;
                     uint deadline = OwnDeadline(e, citizen, SkiPassDayRules.LeisureDeadline(Now, TimeOfDay, sleep.x, duty));
@@ -515,6 +522,9 @@ namespace SkiResortMod.Systems
                 {
                     Household = hh,
                     SkippingWork = bedtime,
+                    PastLodge = (byte)(best.PastLodge ? 1 : 0),
+                    Redirected = (byte)(best.Redirected ? 1 : 0),
+                    LeavesCar = (byte)(best.LeavesCar ? 1 : 0),
                     Claim = new SkiDayClaim
                     {
                         Citizen = e,

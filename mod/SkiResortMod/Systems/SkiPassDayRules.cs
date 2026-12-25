@@ -77,7 +77,8 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The share with the room: <paramref name="people"/> holders plan at most RoomShare of <paramref name="room"/> ski days. It thins
-        /// the picks evenly, so it needs no counter of those sent and a load changes nothing. 0 while the holders are not counted yet.</summary>
+        /// the picks evenly, so it needs no counter of those sent and a load changes nothing. With a pass that is good at two areas its people count in
+        /// full at both: one roll decides for both, so all of them may go to the better one. 0 while the holders are not counted yet.</summary>
         public static double Capped(double share, double people, int room)
         {
             if (!(people > 0.0) || room <= 0)
