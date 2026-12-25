@@ -49,6 +49,8 @@ it from farther, up to 400 m. At 2 pixels a plate is a few pixels wide, so its a
 
 ## The look
 
+- The import negates the model file's x. The plate table is in the game's frame, so its x is the file's x negated. Field test 2026-12-25: with
+  the file's x the number stood on the other side of the backrest, beside the painted 27.
 - One opaque HDRP/Lit material, as the trail ribbons have. So sun, night, lamps, fog and shadows act on it as on other objects.
 - The renderer has the lighting inputs of vanilla's batches (`SetupSnowRenderer`). Without the ambient probe a plate is too dark at night.
 - Vanilla's snow cover does not reach it. A plate stays clean in snowfall.

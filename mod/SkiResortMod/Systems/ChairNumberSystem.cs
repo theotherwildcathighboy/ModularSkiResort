@@ -226,18 +226,22 @@ namespace SkiResortMod.Systems
         protected override void OnUpdate()
         {
             long perfT0 = SkiPerfMeter.Begin();
-            if (m_Game)
-            {
-                try
-                {
-                    StartPick();
-                }
-                catch (Exception e)
-                {
-                    Fail(e);
-                }
-            }
+            OnUpdateBody();
             SkiPerfMeter.End(ref m_PerfSlot, nameof(ChairNumberSystem), perfT0);
+        }
+
+        private void OnUpdateBody()
+        {
+            if (!m_Game)
+                return;
+            try
+            {
+                StartPick();
+            }
+            catch (Exception e)
+            {
+                Fail(e);
+            }
         }
 
         // ================================================================ the numbers
@@ -485,8 +489,10 @@ namespace SkiResortMod.Systems
         protected override void OnUpdate()
         {
             long perfT0 = SkiPerfMeter.Begin();
-            m_Numbers.Place();
+            OnUpdateBody();
             SkiPerfMeter.End(ref m_PerfSlot, nameof(ChairNumberPlaceSystem), perfT0);
         }
+
+        private void OnUpdateBody() => m_Numbers.Place();
     }
 }

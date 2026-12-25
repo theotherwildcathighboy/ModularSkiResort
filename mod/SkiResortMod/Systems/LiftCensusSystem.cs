@@ -738,6 +738,17 @@ namespace SkiResortMod.Systems
             return false;
         }
 
+        /// <summary>A lift line joins this station, finished or not.</summary>
+        internal bool CarriesLine(Entity station)
+        {
+            EntityRef s = Ref(station);
+            var rows = m_Census.Rows;
+            for (int r = 0; r < rows.Count && !s.IsNull; r++)
+                if (rows[r].Sections > 0 && (rows[r].Base == s || rows[r].Top == s))
+                    return true;
+            return false;
+        }
+
         /// <summary>Stations of the last build (positions may lag a moving station by up to CoalesceFrames). The aid reads live Transforms
         /// for the pair it uses.</summary>
         internal int StationCount => m_StationEntities.Count;

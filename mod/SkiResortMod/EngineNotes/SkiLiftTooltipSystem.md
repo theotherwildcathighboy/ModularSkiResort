@@ -11,6 +11,7 @@ The rows, by `StationAlign.Classify` (see the READOUT CLASS notes in the Station
 
 - Numbers: ALIGN_OFFSET (FloatTooltip, unit "length", signed: + left / - right of the partner's axis seen from the partner,
   StationAlign SIGN CONVENTION), ALIGN_ANGLE (unit "angle", signed), ALIGN_DISTANCE (length), ALIGN_RISE (length, signed).
+  The rise is the lift's own (`StationAlign.LiftRise`): from the base station up to the top station, whichever of the two is the subject.
 - Straight: ALIGN_STRAIGHT (StringTooltip, Success) + ALIGN_DISTANCE + ALIGN_RISE.
 - FacingAway: ALIGN_OFFSET + ALIGN_AWAY[ThisBase] or [ThisTop] (StringTooltip, Warning, in place of the angle: |yaw| > 90 degrees would read
   "-180 deg", the same 180 as the green "Straight - 180 deg") + ALIGN_DISTANCE + ALIGN_RISE.
@@ -62,6 +63,8 @@ unit (`DisplayText.Length`, set at show time by `NoPartnerText`, r34). It shows 
 
 - The subject is a TOP station.
 - A free station of the other kind exists but is too far. One that faces away is a partner.
+
+It does not show when a station of the other kind stands within the radius but cannot be the partner (`SkiStationAlignSystem.UnfitNear`).
 
 In the guided base-first order, a base has nothing to align with yet. The same WHERE rule applies.
 

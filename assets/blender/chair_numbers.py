@@ -13,9 +13,9 @@ exported or imported. The script has two jobs:
         renders each carrier with its plates, close and at game distances. The plates and the digits' picture come from the test host,
         so they are the mod's own mesh and texels. The carriers are the shipped models.
 
-Frame: the exported FBX holds the game's numbers (x lateral, y up, z travel, cm) in a right-handed file. The game is left-handed.
-A scene shown in Blender's own frame is therefore the mirror image of the game. The preview mirrors x once, for the
-carrier and the plates alike, so the numbers read as in the game.
+Frame: the exported FBX holds the game's numbers (x lateral, y up, z travel, cm) in a right-handed file. The game is left-handed
+and negates the file's x on import, so a carrier looks in the game as it looks in Blender: no mirror. The plates come in
+the GAME's frame (x negated).
 """
 
 import argparse
@@ -124,17 +124,18 @@ def emit():
 # -- the previews -----------------------------------------------------------------------------------------------------
 #: key -> (lift type, folder, mesh, parts, tint source, plate the close view looks at (x, y, z of the game), views)
 CARRIERS = {
-    "dq": ("detachable", ("chairs", "R"), "SkiLiftChairDQ4R", ("",), ("chair", "dq"), (-0.059, 1.60, 0.0)),
-    "fg": ("fixedGrip", ("chairs", "R"), "SkiLiftChair6R", ("",), ("chair", "tr"), (0.20, 0.60, 0.0)),
+    "dq": ("detachable", ("chairs", "R"), "SkiLiftChairDQ4R", ("",), ("chair", "dq"), (0.059, 1.60, 0.0)),
+    "fg": ("fixedGrip", ("chairs", "R"), "SkiLiftChair6R", ("",), ("chair", "tr"), (-0.20, 0.60, 0.0)),
     "gondola": ("gondola", ("cabins", "G"), "SkiGondolaCabin8E", ("", "_Gls"), None, (0.0, 0.9, 0.0)),
 }
-# the file's numbers (cm, y up) -> the scene (m, z up), mirrored once so that the picture is the game's (module text, "Frame")
-SCENE = Matrix(((-0.01, 0.0, 0.0, 0.0), (0.0, 0.0, -0.01, 0.0), (0.0, 0.01, 0.0, 0.0), (0.0, 0.0, 0.0, 1.0)))
+# the file's numbers (cm, y up) -> the scene (m, z up). GAME = the same from the game's x (module text, "Frame")
+SCENE = Matrix(((0.01, 0.0, 0.0, 0.0), (0.0, 0.0, -0.01, 0.0), (0.0, 0.01, 0.0, 0.0), (0.0, 0.0, 0.0, 1.0)))
+GAME = Matrix(((-0.01, 0.0, 0.0, 0.0), (0.0, 0.0, -0.01, 0.0), (0.0, 0.01, 0.0, 0.0), (0.0, 0.0, 0.0, 1.0)))
 FOV_DEG = 45.0
 
 
 def scene_point(p):
-    return SCENE @ Vector((p[0] * 100.0, p[1] * 100.0, p[2] * 100.0))
+    return GAME @ Vector((p[0] * 100.0, p[1] * 100.0, p[2] * 100.0))
 
 
 def flat_material(name, rgb, alpha=1.0, metal=0.0, rough=0.5):
@@ -152,7 +153,7 @@ def plates_object(data, folder, lift_type, number):
     row = next(s for s in data["sets"] if s["type"] == lift_type and s["number"] == number)
     me = bpy.data.meshes.new("Plates")
     t = row["tris"]
-    # the mirrored frame turns the triangles around
+    # the game's left-handed frame turns the triangles around
     me.from_pydata([tuple(scene_point(p)) for p in row["pos"]], [], [(t[i], t[i + 2], t[i + 1]) for i in range(0, len(t), 3)])
     layer = me.uv_layers.new(name="UV")
     for loop in me.loops:
@@ -227,8 +228,8 @@ def preview(out, plates, root, only):
         shot("front_close", 42, front, 4.0 if key != "gondola" else 5.5, (1100, 1100))
         shot("back_close", 138, back, 4.0 if key != "gondola" else 5.5, (1100, 1100))
         if key == "gondola":
-            target = scene_point((-0.75, 3.2, 0.0))
-            shot("hanger_close", 7, (1.0, -0.35, 0.10), 4.0, (1100, 1100))
+            target = scene_point((0.75, 3.2, 0.0))
+            shot("hanger_close", 7, (-1.0, -0.35, 0.10), 4.0, (1100, 1100))
             target = scene_point(look)
         else:
             shot("blank_front", 0, front, 4.0, (1100, 1100))

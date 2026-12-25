@@ -184,6 +184,10 @@ namespace LiftBatch
                     Check(p.Center.y > 0f && p.Center.y < def.HangM && math.abs(p.Center.x) < 1.3f && math.abs(p.Center.z) < 1.2f, "4", $"{def.Id}: a plate is off the carrier");
             }
             Check(ChairNumberRules.PlatesOf(null).Count == 0, "4", "an unknown type has plates");
+            // The import negates the file's x. The painted plates of the models sit at file x +0.55 (backrest), -0.059 (clamp block) and
+            // -0.749 (hanger): a plate on the other side leaves the painted 27 in sight beside the real number.
+            foreach ((string type, float fileX) in new[] { ("fixedGrip", 0.550f), ("detachable", -0.059f), ("gondola", -0.749f) })
+                Check(math.abs(ChairNumberRules.PlatesOf(type)[0].Center.x + fileX) < 1e-4f, "4", $"{type}: the first plate does not lie on the painted one");
         }
 
         private static void Planes()

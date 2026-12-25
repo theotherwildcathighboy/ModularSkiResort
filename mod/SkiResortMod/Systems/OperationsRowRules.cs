@@ -164,7 +164,7 @@ namespace SkiResortMod.Systems
                 writer.PropertyName("canBuyGuns");
                 writer.Write(a.CanBuyGuns);
                 writer.PropertyName("gunless");
-                writer.ArrayBegin(a.Gunless.Length);
+                writer.ArrayBegin((uint)a.Gunless.Length);
                 foreach (EntityRef trail in a.Gunless)
                     entity(writer, trail);
                 writer.ArrayEnd();

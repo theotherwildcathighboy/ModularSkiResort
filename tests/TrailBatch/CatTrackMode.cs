@@ -67,7 +67,7 @@ namespace TrailBatch
             string grade = CtSrc("TrailStrokeToolSystem.Grade.cs"), pend = CtSrc("TrailStrokeToolSystem.Pending.cs");
             Check(grade.Contains("TrailShape built = CatTrackModeRules.BuiltShape(e) ?? m_Pending[i];") && !grade.Contains("TrailEditRules.FromLine("), W,
                   "Create builds the cached built shape");
-            Check(CtCount(pend, "m_Trails.MajorRoads(), m_Trails.Land(), PricedFn, out int fee, m_LandVerdicts)") == 2 && pend.Contains("preview != null ? preview : PricedPiece(i);"), W,
+            Check(CtCount(pend, "m_Trails.MajorRoads(), m_Trails.Land(), PricedFn, out int fee, m_LandVerdicts, PieceFlagsFn)") == 2 && pend.Contains("preview != null ? preview : PricedPiece(i);"), W,
                   "the dock block, the Create check and the readout total use the priced shapes");
             int cp = pend.IndexOf("internal string CreatePending(", StringComparison.Ordinal);
             Check(cp > 0 && pend.IndexOf("UpdateGrade();", cp, StringComparison.Ordinal) < pend.IndexOf("PricedFn, out int fee", cp, StringComparison.Ordinal) &&
@@ -458,7 +458,7 @@ namespace TrailBatch
             Check(heldRatings == 0 && releaseRatings == 1, W, $"a long stroke: {heldRatings} rating(s) while held, {releaseRatings} on release (want 0 and 1)");
             string tool = CtSrc("TrailStrokeToolSystem.cs"), pending = CtSrc("TrailStrokeToolSystem.Pending.cs"), tip = CtSrc("TrailTooltipSystem.Grade.cs");
             Check(tool.Contains("live.RateOnRelease = !rate && !TrailRules.RatesLive(live.Profile.LengthM);") &&
-                  pending.Contains("PendingLive = Readout(preview ?? m_Pending[focus], preview == null);"), W,
+                  pending.Contains("PendingLive = Readout(preview ?? m_Pending[focus], flags, preview == null);"), W,
                   "the readout marks a long estimate, the release rates the pending piece once");
             Check(tip.Contains("\"RATED_ON_RELEASE\""), W, "the tooltip says the long stroke is rated on release");
         }

@@ -403,12 +403,12 @@ namespace TrailBatch
                   "the snow line names snowmaking for a trail built without it, or drops it for one built with it");
             // TB-r363 a new trail's snow guns: the switch alone decides, and only a groomed trail or a cat track carries them. The fee line says
             // "with snow guns" exactly where the guns raise the fee.
-            byte cat = TrailRules.TrailCatTrack, nat = TrailRules.TrailNatural;
+            byte cat = TrailRules.TrailCatTrack, bare = TrailRules.TrailNatural;
             const int Snow = TrailRules.FlagSnowmaking, Lit = TrailRules.FlagLights, Two = TrailRules.FlagTwoWay;
             Check(TrailRules.NewFlags(g, Lit, true) == (Lit | Snow) && TrailRules.NewFlags(g, Lit | Snow, false) == Lit &&
                   TrailRules.NewFlags(cat, Two, true) == (Two | Snow) && TrailRules.NewFlags(cat, Two, false) == Two &&
-                  TrailRules.NewFlags(nat, Snow, true) == 0 && TrailRules.NewFlags(TrailRules.TrailBowl, 0, true) == 0, "TB-r363", "the flags of a new trail");
-            Check(TrailRules.FeeHasGuns(g, Snow) && !TrailRules.FeeHasGuns(g, Lit) && !TrailRules.FeeHasGuns(nat, Snow) && !TrailRules.FeeHasGuns(cat, Two | Snow),
+                  TrailRules.NewFlags(bare, Snow, true) == 0 && TrailRules.NewFlags(TrailRules.TrailBowl, 0, true) == 0, "TB-r363", "the flags of a new trail");
+            Check(TrailRules.FeeHasGuns(g, Snow) && !TrailRules.FeeHasGuns(g, Lit) && !TrailRules.FeeHasGuns(bare, Snow) && !TrailRules.FeeHasGuns(cat, Two | Snow),
                   "TB-r363", "the fee line names the guns");
             Check(TrailRules.Fee(g, Snow, 20000f) - TrailRules.Fee(g, 0, 20000f) == SkiRunFees.SnowmakingStepBase + 2 * SkiRunFees.SnowmakingStepPerHa &&
                   TrailRules.Fee(cat, Two | Snow, 20000f) == TrailRules.Fee(cat, Two, 20000f), "TB-r363", "what guns add to the fee of 2 ha");

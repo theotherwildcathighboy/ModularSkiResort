@@ -32,12 +32,26 @@ The reason: the free-station rule below skips stations on a Complete row, its ow
 Else the partner is a station of the OPPOSITE prefab kind that meets all of these conditions:
 - It is not the subject nor its Temp.m_Original.
 - It is on no Complete census row.
+- It carries no line. A subject that has a loose line end itself can also pair with a station that carries a line (a lift with a gap).
 - It is within PartnerRadiusM (planning constant, unverified).
+- `StationAlign.CanPair` accepts the two poses (see below).
 - It has along > 0 seen from the candidate.
 
-The aid picks the smallest bearing error first, then the nearest. It keeps the pick unless another candidate is better by SwitchMarginDeg
+The pick is the pure `StationAlign.PartnerPick`. A candidate on the line side of the subject (`StationAlign.PartnerAhead`) wins over one
+behind it. Then the smallest bearing error wins, then the nearest. The aid keeps the pick unless another candidate is better by SwitchMarginDeg
 for SwitchFrames consecutive frames. The aid measures partners from LIVE Transforms (the census station list may lag a moving station by
 up to `LiftCensusSystem.CoalesceFrames`).
+
+`CanPair` refuses two stations that cannot be the ends of one lift:
+- The stub tips are nearer than MinPairM.
+- The top station is more than TopLowerTolM lower than the base station.
+- The tips are nearer than StackedM and one of the two stations faces away.
+
+The last rule is for a mid station made of two lifts. The upper base station then stands behind the lower top station, front to front. The
+tips of two gondolas are 64 m apart there. Without the rule, the tooltip told the player to turn a base station that stood correctly.
+A turned station of a lift shorter than StackedM gets no red guide. Its chevrons still show the direction of its line.
+
+`UnfitNear` is true when the aid refused a station within the radius. If there is no partner either, the tooltip shows nothing.
 
 When no candidate has along > 0, the partner is the nearest one within PartnerRadiusM that faces away. The shown one keeps its place until
 another is `StationAlign.AwaySwitchM` nearer. Without this rule, a base turned the wrong way looked like a broken guide.
