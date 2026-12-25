@@ -201,6 +201,10 @@
     <!-- Per-tower number tiles, the pure core. -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\TowerNumberTiles.cs" Link="TowerNumberTiles.cs" />
     <Compile Include="TowerNumberTests.cs" />
+    <!-- The numbers on chairs and cabins, the pure rules. -->
+    <Compile Include="..\..\mod\SkiResortMod\Systems\ChairNumberRules.cs" Link="ChairNumberRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\ChairNumberGlyphs.cs" Link="ChairNumberGlyphs.cs" />
+    <Compile Include="ChairNumberTests.cs" />
     <!-- The far-loop pace, bounds cadence and lane scope. -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\LiftMoverMath.cs" Link="LiftMoverMath.cs" />
     <Compile Include="LoopPaceTests.cs" />

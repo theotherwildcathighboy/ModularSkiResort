@@ -39,6 +39,9 @@
     <Compile Include="..\..\mod\SkiResortMod\Systems\EntityRef.cs" Link="EntityRef.cs" />
     <!-- B-6: the riders' gear pose and the skiers' pole counter-rotation at 500 riders -->
     <Compile Include="RiderGearBench.cs" />
+    <Compile Include="ChairNumberBench.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\ChairNumberRules.cs" Link="ChairNumberRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\ChairNumberGlyphs.cs" Link="ChairNumberGlyphs.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\RiderGearRules.cs" Link="RiderGearRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiCarrierRules.cs" Link="SkiCarrierRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkierClear.cs" Link="SkierClear.cs" />

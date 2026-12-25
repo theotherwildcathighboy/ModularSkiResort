@@ -422,6 +422,12 @@ namespace SkiResortMod
             // that moved this frame is read this frame. PreCulling for the same reason as the ribbons.
             updateSystem.UpdateAfter<TBarTrackSystem, TrailRibbonSystem>(SystemUpdatePhase.PreCulling);
 
+            // The numbers on chairs and cabins: runtime plates near the camera, never saved. PreCulling, where the camera of this frame is
+            // known (vanilla's CameraUpdateSystem runs before every system of the phase) and the mover has written the poses. The second half
+            // runs at CompleteRendering: the engine has waited there for its own readers of those poses, so ours costs no wait.
+            updateSystem.UpdateAt<ChairNumberSystem>(SystemUpdatePhase.PreCulling);
+            updateSystem.UpdateAt<ChairNumberPlaceSystem>(SystemUpdatePhase.CompleteRendering);
+
             // Glade tool: registration order between these four is not load-bearing (UpdateAt creates each system immediately,
             // UpdateSystem.cs:158-161). The tool goes first only so its "created" log line precedes its dependents'.
 
