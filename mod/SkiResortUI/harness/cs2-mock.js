@@ -107,7 +107,7 @@
   function editLive(sign, f) { set("resortLive", (get("resortLive") || []).map((l) => (sameEntity(l.sign, sign) ? Object.assign({}, l, f(l)) : l))); }
   // the next plan takes the edit; while the season is not locked, the plan in force follows it
   function nextPlan(l, patch, own = true) {
-    const n = Object.assign({}, l, patch, { planOwn: own });
+    const n = Object.assign({}, l, { planOwnEarly: own && l.planOwnEarly }, patch, { planOwn: own });
     if (!l.planLocked) Object.assign(n, { passEarly: n.passNextEarly, passRisePct: n.passNextRisePct, passSaleMask: n.passNextSaleMask, passRiseMask: n.passNextRiseMask, planOnDefault: !own });
     return n;
   }
@@ -185,8 +185,8 @@
     gladeToggle: () => { const g = get("glade"); if (g) set("glade", Object.assign({}, g, { active: !g.active })); },
     gladeSetLevel: (level) => { const g = get("glade"); if (g) set("glade", Object.assign({}, g, { level })); },
     gladeSetTreeLine: (treeLine) => { const g = get("glade"); if (g) set("glade", Object.assign({}, g, { treeLine: !!treeLine })); },
-    // contract 56 (r3/sliders, DECISIONS 677): the season pass slider (C# SkiMoneyRules.ClampPassPrice: 20..2,000 step 20)
-    setPassPrice: (n) => { const c = get("city"); if (c) set("city", Object.assign({}, c, { passPrice: Math.min(2000, Math.max(20, Math.round(n / 20) * 20)) })); },
+    // contract 56 (r3/sliders, DECISIONS 677): the season pass slider (C# SkiMoneyRules.ClampPassSetting: 20..3,000 step 20, 0 = automatic)
+    setPassPrice: (n) => { const c = get("city"); if (c) set("city", Object.assign({}, c, { passPrice: n <= 0 ? 0 : Math.min(3000, Math.max(20, Math.round(n / 20) * 20)) })); },
     setTicketPrice: (price) => { const c = get("city"); if (c) set("city", Object.assign({}, c, { ticketPrice: Math.min(400, Math.max(0, Math.round(price / 5) * 5)) })); },
     // contract 62 (T284): the area's own prices on its live row (C# sanitizes the plan; the mock keeps the run unbroken roughly). A locked
     // season keeps its plan in force; the next plan takes the edit.
@@ -197,7 +197,7 @@
     }),
     // the lesson price: its own, or 1.5 tickets (C# SkiMoneyRules.AreaLessonPrice)
     setAreaLesson: (sign, n) => editLive(sign, (l) => ({ areaLesson: Math.min(Math.floor(2 * l.lessonDefault / 5) * 5, Math.max(5, Math.round(n / 5) * 5)), lessonOwn: true })),
-    setAreaPassEarly: (sign, n) => editLive(sign, (l) => nextPlan(l, { passNextEarly: Math.min(2000, Math.max(20, Math.round(n / 20) * 20)) })),
+    setAreaPassEarly: (sign, n) => editLive(sign, (l) => nextPlan(l, { passNextEarly: Math.min(3000, Math.max(20, Math.round(n / 20) * 20)), planOwnEarly: true })),
     setAreaPassRise: (sign, n) => editLive(sign, (l) => nextPlan(l, { passNextRisePct: Math.min(50, Math.max(0, Math.round(n / 5) * 5)) })),
     setAreaPassMonths: (sign, v) => editLive(sign, (l) => nextPlan(l, { passNextSaleMask: v & 0xfff, passNextRiseMask: (v >> 12) & 0xfff })),
     setAreaSeason: (sign, n) => editLive(sign, () => ({ seasonOwn: n !== (10 | (4 << 4)), seasonOpen: n & 15, seasonClose: (n >> 4) & 15 })),
@@ -205,7 +205,7 @@
       const c = get("city") || {};
       if (part === 1) return { ticketOwn: false, areaTicket: c.ticketPrice };
       if (part === 3) return { lessonOwn: false, areaLesson: l.lessonDefault };
-      return nextPlan(l, { passNextEarly: c.passPrice, passNextRisePct: 15, passNextSaleMask: 0x1e, passNextRiseMask: 0x8 }, false);
+      return nextPlan(l, { passNextEarly: c.passPrice > 0 ? c.passPrice : Math.min(1200, Math.round(l.seasonPassTicket * 6 / 20) * 20), passNextRisePct: 15, passNextSaleMask: 0x1e, passNextRiseMask: 0x8 }, false);
     }),
     launch: (id) => {
       const items = get("build") || [];

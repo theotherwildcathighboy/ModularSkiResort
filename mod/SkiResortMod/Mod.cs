@@ -56,7 +56,8 @@ namespace SkiResortMod
         /// <summary>One-shot moves of renamed options. A 1.0.0 cat track max grade in percent that the player
         /// changed becomes the new degrees option, and the hidden legacy value goes back to its default so this runs once.
         /// The season pass price becomes money. SeasonPassPrice takes the pass price the player had, the legacy
-        /// SeasonPassMultiplier x the lift ticket price (SkiMoneyRules.PassPriceFromMultiplier), once (SeasonPassPriceMigrated).
+        /// SeasonPassMultiplier x the lift ticket price (SkiMoneyRules.PassPriceFromMultiplier; automatic when he never changed it), once
+        /// (SeasonPassPriceMigrated).
         /// the cold tourism on / off option becomes the threshold slider (on = -30, off = -10), once (ColdThresholdMigrated).
         /// A lodge spend the player had set gets the default's raise, once (SkiMoneyRules.LodgeSpendFromOldScale, LodgeSpendMigrated).</summary>
         private static void MigrateSettings()
@@ -77,7 +78,7 @@ namespace SkiResortMod
                     Settings.SeasonPassPrice = SkiMoneyRules.PassPriceFromMultiplier(multiplier, ticket);
                     Settings.SeasonPassPriceMigrated = true;
                     Settings.ApplyAndSave();
-                    Log.Info($"Options: season pass price {multiplier} x the lift ticket {ticket} moved to {Settings.SeasonPassPrice} (1.0.2)");
+                    Log.Info($"Options: season pass price {multiplier} x the lift ticket {ticket} moved to {Settings.SeasonPassPrice} (0 = automatic)");
                 }
                 if (!Settings.ColdThresholdMigrated)
                 {
@@ -533,6 +534,11 @@ namespace SkiResortMod
             // reason as PowerJoinRefusalSystem's. The error map must be written after ValidationSystem fills it and before Components reads
             // it.
             updateSystem.UpdateBefore<StationFacingRefusalSystem, Game.Tools.ValidationSystem.Components>(SystemUpdatePhase.ModificationEnd);
+            // A station on steep ground joins a line's end: its stub reaches further while CourseSplitSystem reads it. Both anchors are
+            // load-bearing. Before: the tool's definitions exist since ToolOutputBarrier (SystemOrder.cs:737), and CourseSplitSystem decides
+            // the join. After: the band is back before anything else reads it, so no save and no other net sees the wider one.
+            updateSystem.UpdateBefore<StationJoinSystem, Game.Tools.CourseSplitSystem>(SystemUpdatePhase.PostTool);
+            updateSystem.UpdateAfter<StationJoinRestoreSystem, Game.Tools.CourseSplitSystem>(SystemUpdatePhase.PostTool);
 
             // Slope heat-map overlay. Anchor is load-bearing: OverlayRenderSystem consumes and clears the overlay lists each frame
             // (OverlayRenderSystem.cs:781, 790), so our strips must be added BEFORE it in Rendering.

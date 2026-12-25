@@ -70,7 +70,7 @@ namespace SkiResortMod.Systems
         private int m_SaleRoom, m_SaleLimit;   // the scheduled run's
         private SkiDayLimit m_SaleRoomBy;      // what sets its room
         private long m_SaleSoldOutTotal;
-        private byte m_SalePool;   // the scheduled run's area sells pool passes (SkiPassPlanRules.AreaFlagPool)
+        private byte m_SalePool;   // the scheduled run's area sells pool passes (SkiPassPlanRules.PoolFlags)
         private NativeArray<SaleResult> m_SaleResult; 
         private JobHandle m_SaleHandle;
         private bool m_SaleInFlight;
@@ -230,7 +230,7 @@ namespace SkiResortMod.Systems
                 }
                 m_SaleWindowPos = ap.WindowPos;
                 m_SalePhase = ap.Phase;
-                m_SalePool = ap.R.OnDefault != 0 ? SkiPassPlanRules.AreaFlagPool : (byte)0;
+                m_SalePool = SkiPassPlanRules.PoolFlags(ap.R.OnDefault != 0);
                 CopyAllTargets(hour);
                 ScheduleSale(sign, season, ap, inputs, t0);
                 return true;
@@ -337,6 +337,7 @@ namespace SkiResortMod.Systems
         private void ScheduleSale(Entity sign, int season, in AreaPrice ap, in SkiDayPresaleInputs inputs, long t0)
         {
             int passPrice = ap.SalePrice;
+            m_JobPrices[sign] = ap;
             m_SaleRoom = inputs.Room;
             m_SaleRoomBy = inputs.RoomBy;
             m_SaleLimit = SkiPassRules.PassLimit(inputs.Room, ap.LimitDemand);
@@ -477,6 +478,8 @@ namespace SkiResortMod.Systems
                     return true;
                 }
                 m_SaleApplying = true;
+                if (r.Bought > 0)
+                    LockSold(m_SaleSign);
                 m_SaleApplyAt = 0;
                 m_SaleApplyMsSum = 0.0;
             }
@@ -644,7 +647,7 @@ namespace SkiResortMod.Systems
             [ReadOnly] public NativeArray<byte> AllSoldOut;          // aligned: 1 = that area had none left at the start of the hour
             public byte SoldOut;                                     // the area of this run had none left at the start of the hour
             public Entity Sign;                                      // the area of this run
-            public byte Pool;                                        // SkiPassPlanRules.AreaFlagPool when the area is on the default plan
+            public byte Pool;                                        // SkiPassPlanRules.PoolFlags of the area
             public NativeQueue<PassWrite>.ParallelWriter Rows;
             [NativeDisableParallelForRestriction] public NativeArray<SaleResult> ChunkResults;   // one slot per unfilteredChunkIndex
             public SkiDayPresaleInputs Inputs;
@@ -741,6 +744,7 @@ namespace SkiResortMod.Systems
                         {
                             Household = hh,
                             SeasonKey = SeasonKey,
+                            PricePaid = PassPrice,
                             Flags = SkiMoneyRules.PassFlagDeclined,
                             CannotPay = (byte)(cannotPay ? 1 : 0),
                             Sign = Sign,

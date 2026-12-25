@@ -124,7 +124,7 @@
     // Contract 62 (T284): the area follows the Options defaults (ticket 65, pass 260 on the 1.0.3 calendar). February = season month 7:
     // this season's sale ran (locked), the winter is December to March (positions 5..9), 40 % of it left.
     areaTicket: 65, ticketOwn: false, areaLesson: 98, lessonDefault: 98, lessonOwn: false, passEarly: 260, passRisePct: 15, passSaleMask: 0x1e, passRiseMask: 0x8,
-    passNextEarly: 260, passNextRisePct: 15, passNextSaleMask: 0x1e, passNextRiseMask: 0x8, planOwn: false, planLocked: true, planOnDefault: true,
+    passNextEarly: 260, passNextRisePct: 15, passNextSaleMask: 0x1e, passNextRiseMask: 0x8, planOwn: false, planOwnEarly: false, planLocked: true, planOnDefault: true,
     passNow: 0, passDemandPct: -1, valueLeftPct: 40, seasonMonth: 7, seasonFirstMonth: 7, winterStart: 5, winterEnd: 9,
     // Contract 48 (T200): the snow report, a 760 m vertical, the summit below freezing, a storm in the last day.
     snowReport,
@@ -491,7 +491,7 @@
   // contract 113: grooming sheds and pump houses. No area has one in the base; the "shed and pump house" scenarios below do.
   const operations = { needed: true, notice: false, startMonth: 9, open: true, gunSeason: true, groomerBuy: 45000, groomerSell: 22500, groomerUpkeep: 750,
     pumpBuy: 40000, pumpSell: 20000, pumpUpkeep: 1000, canBuyGroomer: true, canBuyPump: true, areas: [] };
-  const base = { hubOpen: false, contract: 132, operations, skiDay, residentSkiers, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
+  const base = { hubOpen: false, contract: 133, operations, skiDay, residentSkiers, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
     resorts: [], resortLive: [], selectedResort: NULL, runs: [], runLive: [], lifts: [], problems: [], city, pisteMap: true, follow: 0, history: [],
     liftLine: { available: true, active: false, state: "PickBase", type: "" }, quickRuns, lodgeParking, lodgeSeats, buildings,
     joinRefused: { trail: { index: 0, version: 0 }, partly: false, why: "", shortM: 0 },
@@ -750,6 +750,15 @@
   window.SkiScenarios["Ash Flat (runs, lifts, problems), passes sold out"] = Object.assign({}, window.SkiScenarios["Ash Flat (runs, lifts, problems)"], {
     city: Object.assign({}, city, { month: 8 }),
     resortLive: [Object.assign({}, live, { seasonMonth: 2, planLocked: true, passNow: 260, passDemandPct: 60, valueLeftPct: 100, passLimit: 1240, passesInForce: 1240, passLimitBy: 1 }), live2] });
+  // The automatic pass price: of the area's ticket, and at its top.
+  for (const [name, passTicket, early] of [["", 65, 400], [" at its top", 211, 1200]])
+    window.SkiScenarios["Ash Flat (runs, lifts, problems), automatic pass price" + name] = Object.assign({}, window.SkiScenarios["Ash Flat (runs, lifts, problems)"], {
+      city: Object.assign({}, city, { passPrice: 0 }),
+      resortLive: [Object.assign({}, live, { passEarly: early, passNextEarly: early, passTicket, seasonPassTicket: passTicket }), live2] });
+  // The same in a sale month: nothing sold before the area has a score.
+  window.SkiScenarios["Ash Flat (runs, lifts, problems), automatic pass price, no sale yet"] = Object.assign({}, window.SkiScenarios["Ash Flat (runs, lifts, problems)"], {
+    city: Object.assign({}, city, { passPrice: 0, month: 8 }),
+    resortLive: [Object.assign({}, live, { passEarly: 400, passNextEarly: 400, seasonMonth: 2, planLocked: false, passNow: 0, passDemandPct: -1, valueLeftPct: 100 }), live2] });
   // The area's own season months: December to March, all year from June, and a January closed because they ended in December.
   window.SkiScenarios["Ash Flat (runs, lifts, problems), own season months"] = Object.assign({}, window.SkiScenarios["Ash Flat (runs, lifts, problems)"], {
     resortLive: [Object.assign({}, live, { seasonOwn: true, seasonOpen: 11, seasonClose: 2, seasonPassTicket: 46, passSeasonPct: 71 }), live2] });

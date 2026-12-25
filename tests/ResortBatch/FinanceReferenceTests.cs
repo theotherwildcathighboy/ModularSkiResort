@@ -8,7 +8,7 @@
 // r51 re-anchor: the first in-game month on the r44 rules (r45-check, Mt Corwen February 2028, ticket 135) measured 784 guests (595 tickets,
 // 129 destination-pass fees, 199 lessons, 727 lodge spenders) and income 201,753 = tickets 80,325 + pass 17,415 + lessons 40,397 + lodge
 // spend 63,616: 257 a guest against this model's 232. Every cost line matched. The shares barely moved; the gap was (1) the pass fee
-// (the field's pass price 960 puts the fee at the ticket, 135; the model used the 400 default, a fee of 100), (2) the arrival mix (the
+// (the field's pass price 960 puts the fee at the ticket, 135; the model used a pass price of 400, a fee of 100), (2) the arrival mix (the
 // Grand takes about 75 % of the arrivals, its share of the two road lodges' ski-day capacity 1080 : 360, not the 35 % assumed) and
 // (3) the lunch on the hill, which was rare (28 of 737 spends, not the lunch simulation's 49 %), so most lunch is booked at the
 // arrival lodge's tier (34.4 each, as the model gives at a 75 % Grand mix).
@@ -46,7 +46,7 @@ namespace ResortBatch
             { "aFrame", 1f }, { "hut", 1f }, { "mid", 1.5f }, { "summit", 3f }, { "grand", 3f },
         };
         /// <summary>The field resort's pass price option (the plan's early price 960 at the 135 ticket): the destination fee is
-        /// min(ticket, price / 4) = 135. The mod default is 400 (PassPriceDefault); the reference resorts at default prices keep it.</summary>
+        /// min(ticket, price / 4) = 135. The reference resorts at default prices take PassPriceDefault, the automatic price at the default ticket.</summary>
         private const int CorwenPassPrice = 960;
         /// <summary>r51: the measured February 2028 month at Corwen (income 201,753 of 784 guests; spend 63,616 of 727 spenders; net), FR13.</summary>
         private const double MeasuredPerGuest = 201753.0 / MeasuredGuests;

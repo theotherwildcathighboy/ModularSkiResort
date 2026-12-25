@@ -1069,6 +1069,8 @@ anchor SnowShedCourseSystem after Game.Tools.ToolReadyBarrier PostTool
 anchor SnowShedMiterSystem after Game.Net.GeometrySystem Modification4
 anchor SnowShedTooltipSystem after Game.UI.Tooltip.TempCostTooltipSystem UITooltip
 anchor StationFacingRefusalSystem before Game.Tools.ValidationSystem.Components ModificationEnd
+anchor StationJoinRestoreSystem after Game.Tools.CourseSplitSystem PostTool
+anchor StationJoinSystem before Game.Tools.CourseSplitSystem PostTool
 anchor StationLvMarkerSystem before Game.Rendering.OverlayRenderSystem Rendering
 anchor TowerLeanSystem after Game.Objects.AlignSystem Modification4
 anchor TrailClearSystem before Game.Serialization.ClearSystem Deserialize

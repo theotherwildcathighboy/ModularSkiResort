@@ -4,7 +4,7 @@
 //   * Layout v1 is frozen: byte version | int32 SeasonKey | int32 PricePaid | byte Flags (little-endian). No payload length is written,
 //     so new fields go in a NEW ISerializable type, which older builds skip as unknown. Never rename the type, namespace or assembly.
 // SeasonKey is the ski-season year (SkiMoneyRules.SeasonKeyOf). Another season's component counts as absent (PassStandingOf).
-// Flags 0: holds a pass, PricePaid locked at the sale. PassFlagDeclined: asked this season, did not buy (day tickets), PricePaid 0.
+// Flags 0: holds a pass, PricePaid locked at the sale. PassFlagDeclined: asked this season, did not buy (day tickets), PricePaid = the price it said no to (0 in older saves).
 // SkiLiftTicketSystem alone writes it, on the main thread after the job decided (structural change, never in Burst). The jobs read it.
 
 using Colossal.Serialization.Entities;
@@ -22,7 +22,7 @@ namespace SkiResortMod.Systems
         /// <summary>The ski-season year this standing is for (SkiMoneyRules.SeasonKeyOf).</summary>
         public int m_SeasonKey;
 
-        /// <summary>What the household paid for the pass (locked at the sale). 0 when Declined.</summary>
+        /// <summary>What the household paid for the pass (locked at the sale). Declined: the price it was asked, 0 in older saves.</summary>
         public int m_PricePaid;
 
         /// <summary>0 (a holder) or SkiMoneyRules.PassFlagDeclined, with PassFlagAskedTwice after a second answer.</summary>

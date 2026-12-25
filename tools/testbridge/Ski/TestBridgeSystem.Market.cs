@@ -256,7 +256,13 @@ namespace SkiTestBridge
         private JObject MarketPasses(object tickets, object price, Entity sign)
         {
             Type pass = FindTypeByName("SkiResortMod.Systems.SkiSeasonPass"), area = FindTypeByName("SkiResortMod.Systems.SkiSeasonPassArea");
-            int season = Convert.ToInt32(MarketField(price, "Season")), here = 0, people = 0, elsewhere = 0, declined = 0;
+            int season = Convert.ToInt32(MarketField(price, "Season")), here = 0, people = 0, elsewhere = 0, goodHere = 0, declined = 0;
+            object prices = MarketField(price, "R");
+            bool onDefault = Convert.ToInt32(MarketField(prices, "OnDefault")) != 0;
+            int early = Convert.ToInt32(MarketField(MarketField(prices, "Plan"), "Early"));
+            MethodInfo valid = FindTypeByName("SkiResortMod.Systems.SkiPassPlanRules")?.GetMethod("PassValidAt", MarketAny);
+            bool priced = valid != null && valid.GetParameters().Length == 8;   // 4 before the price of a pass counted
+            bool locked = Convert.ToInt32(MarketField(prices, "Locked")) != 0;
             var paid = new List<double>();
             EntityQuery q = EntityManager.CreateEntityQuery(new EntityQueryDesc
             {
@@ -271,12 +277,18 @@ namespace SkiTestBridge
                     object p = getPass.Invoke(EntityManager, new object[] { e });
                     if (Convert.ToInt32(MarketField(p, "m_SeasonKey")) != season)
                         continue;
-                    bool ours = EntityManager.HasComponent(e, ComponentType.ReadOnly(area)) &&
-                                (Entity)MarketField(getArea.Invoke(EntityManager, new object[] { e }), "m_Sign") == sign;
+                    object sold = EntityManager.HasComponent(e, ComponentType.ReadOnly(area)) ? getArea.Invoke(EntityManager, new object[] { e }) : null;
+                    bool ours = sold != null && (Entity)MarketField(sold, "m_Sign") == sign;
                     if (Convert.ToInt32(MarketField(p, "m_Flags")) != 0)
                         declined += ours ? 1 : 0;
                     else if (!ours)
+                    {
                         elsewhere++;
+                        byte flags = sold == null ? (byte)0 : Convert.ToByte(MarketField(sold, "m_Flags"));
+                        object[] ask = priced ? new object[] { sold != null, flags, false, sold != null && !EntityManager.Exists((Entity)MarketField(sold, "m_Sign")), onDefault, locked, Convert.ToInt32(MarketField(p, "m_PricePaid")), early }
+                                              : new object[] { sold != null, flags, false, onDefault };
+                        goodHere += valid != null && (bool)valid.Invoke(null, ask) ? 1 : 0;
+                    }
                     else
                     {
                         here++;
@@ -286,7 +298,7 @@ namespace SkiTestBridge
                 }
             }
             q.Dispose();
-            var o = new JObject { ["season"] = season, ["inForce"] = here, ["people"] = people, ["ofOtherAreas"] = elsewhere, ["declinedHouseholds"] = declined, ["paid"] = Spread(paid) };
+            var o = new JObject { ["season"] = season, ["inForce"] = here, ["people"] = people, ["ofOtherAreas"] = elsewhere, ["ofOtherAreasGoodHere"] = goodHere, ["early"] = early, ["declinedHouseholds"] = declined, ["paid"] = Spread(paid) };
             MethodInfo limit = tickets.GetType().GetMethod("PassLimitOf", MarketAny);
             if (limit != null)
             {

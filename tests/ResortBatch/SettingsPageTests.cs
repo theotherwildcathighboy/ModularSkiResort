@@ -15,6 +15,7 @@ using System.Text.Json;
 using Game.Input;
 using Game.Settings;
 using SkiResortMod.Settings;
+using SkiResortMod.Systems;
 
 namespace ResortBatch
 {
@@ -207,6 +208,8 @@ namespace ResortBatch
                     Check(f >= slider.min && f <= slider.max, "OP-3", $"{e.Name} {f} is outside {slider.min} to {slider.max}");
                 }
             }
+            Check(fresh.SeasonPassPrice == SkiMoneyRules.PassPriceAuto && (int)values["SeasonPassPrice"] == s.SeasonPassPrice && s.SeasonPassPrice > 0, "OP-3",
+                "a fresh install starts on the automatic pass price, a stored price stays");
             Check(values.Count == 67, "OP-3", $"{values.Count} values read, 1.1.3 has 67");
             foreach (KeyValuePair<string, object> e in values)
                 Check(Equals(props.First(p => p.Name == e.Key).GetValue(s), e.Value), "OP-3", e.Key + " changed while another value was loaded");

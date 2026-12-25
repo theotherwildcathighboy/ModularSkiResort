@@ -4000,6 +4000,7 @@ namespace SkiResortMod.Systems
                     PassTicket = areaPrice.PassTicket,
                     PassEarly = areaPrice.R.Plan.Early,
                     OnDefault = areaPrice.R.OnDefault,
+                    PriceLocked = areaPrice.R.Locked,
                     LiftPeople = LiftPeopleOf(stationStart, m_SiteStations.Length, evenClosed: false),
                     // the powder rush input (NaN = unknown = no rush): the morning's highest powder at the mark since 05:00 (SkiDayRules.RushLatch)
                     RushPowder = mem.RushLatch = SkiDayRules.RushLatch(mem.RushLatch, powder, m_Time.normalizedTime * 24.0),
@@ -4453,6 +4454,7 @@ namespace SkiResortMod.Systems
                     LeisureProviders = m_LeisureProviderLookup,
                     SeasonPasses = m_SeasonPassLookup,
                     SeasonPassAreas = m_SeasonPassAreaLookup,
+                    Exists = GetEntityStorageInfoLookup(),
                     SeasonKey = SkiMoneyRules.SeasonKeyOfDate(m_Time.year, m_Time.normalizedDate, SkiClimateCalendar.SeasonFirstMonth(m_Climate, m_Prefabs)),
                     Areas = areaArray,
                     Lodges = lodgeArray,

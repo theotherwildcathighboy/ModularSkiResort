@@ -360,6 +360,9 @@ namespace LiftBatch
             PadFacingTests.Run(Check);
             foreach (string line in PadFacingTests.Report)
                 Console.WriteLine("PAD   " + line);
+            StationJoinTests.Run(Check);
+            foreach (string line in StationJoinTests.Report)
+                Console.WriteLine("JOIN  " + line);
             DirectionTests.Run(Check);
             foreach (string line in DirectionTests.Report)
                 Console.WriteLine("DIR   " + line);

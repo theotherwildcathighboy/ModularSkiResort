@@ -38,12 +38,16 @@ The Default / Min / Max constants alias those of `SkiDayRules` (one source). tes
 
 ## Season pass price (1.0.2)
 
-`SeasonPassPrice` is a money slider: 20..3,000, step 20, default 400 (`SkiMoneyRules.PassPrice*`). It replaced the
+`SeasonPassPrice` is a money slider: 0..3,000, step 20, default 0 = automatic (`SkiMoneyRules.PassPrice*`). It replaced the
 `SeasonPassMultiplier` slider (2..10 times the lift ticket). The old property stays, hidden (`SettingsUIHidden`) and never renamed. So
 an old options file still reads.
 
 `Mod.MigrateSettings` moves the value once. While the hidden flag `SeasonPassPriceMigrated` is false, it sets `SeasonPassPrice =
-PassPriceFromMultiplier(multiplier, LiftTicketPrice)`. With tickets off it uses the default ticket 100. Then it sets the flag and saves.
+PassPriceFromMultiplier(multiplier, LiftTicketPrice)`. With tickets off it uses the default ticket 100. An untouched multiplier (4)
+gives 0, the automatic price. Then it sets the flag and saves.
+
+The old default was 400. The options file stores only values that differ from the default (next section). So an untouched 400 was never
+stored and reads 0 now. A 400 chosen on purpose was not stored either, so it cannot be told apart. Every other stored price stays.
 
 ## Lodge spend per guest (1.1.1)
 

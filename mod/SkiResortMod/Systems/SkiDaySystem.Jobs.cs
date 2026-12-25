@@ -265,11 +265,12 @@ namespace SkiResortMod.Systems
             public double SchoolFactor;   // SchoolRule.DemandFactorOf(Result.SchoolActive, SchoolRunCounted). 1 = none
             public double GroomFactor;    // SkiOperationsSystem.GroomDemandOf: what missed grooming costs in guests. 1 = nothing
             // The area's own prices (SkiLiftTicketSystem.AreaPriceOf): its day ticket, its early pass price in force (the
-            // destination fee's base), and OnDefault = its plan in force is the Options default (it honors pool passes).
+            // destination fee's base, and what a pool pass is measured by once PriceLocked), and OnDefault = its plan in force is the Options default
+            // (it honors pool passes).
             public int Ticket, PassEarly;
             public double Worth;       // what a day here is worth (AreaPrice.Worth): it stretches the price curve and the residents' cap
             public int PassTicket;     // the ticket the destination pass is judged against (AreaPrice.PassTicket)
-            public byte OnDefault;
+            public byte OnDefault, PriceLocked;
             public int LiftPeople;   // the lift term in skiers a day (SkiDaySystem.LiftPeopleOf), -1 = ungated
             public double RushPowder;   // Powder when it is at the powder mark, else 0 (RushFactor reads it: 0 = no rush)
             public int FreeRoom;        // the full-day room minus a day's tourist guests, 0 = not known yet (SkiDayRules.FreeRoom)
@@ -1869,6 +1870,7 @@ namespace SkiResortMod.Systems
             [ReadOnly] public ComponentLookup<Game.Buildings.LeisureProvider> LeisureProviders;
             [ReadOnly] public ComponentLookup<SkiSeasonPass> SeasonPasses;   // a holder gets P = 1 (Candidate) where the pass is good
             [ReadOnly] public ComponentLookup<SkiSeasonPassArea> SeasonPassAreas;   // where the pass is good (absent = every area)
+            [ReadOnly] public EntityStorageInfoLookup Exists;                       // the area that sold it can be gone
             public int SeasonKey;                                           // SkiMoneyRules.SeasonKeyOfDate at the schedule
             public int PassShare;   // 1.0.3 destination pass (SkiPassRules): the clamped SeasonPassShare (the prices are per area: AreaJob)
 
@@ -2268,10 +2270,11 @@ namespace SkiResortMod.Systems
 
                 // A resident household that holds this season's pass is not deterred by the ticket price (P = 1 in the chance: the pass is
                 // sunk cost). Tourists never hold one. A Declined standing or a pass of an older season is a plain price-sensitive household.
-                // the pass is good at its own area, at every default-plan area (a pool pass), or everywhere (a 1.0.3 standing).
-                bool passHolder = who == SkiDayRules.GuestKind.Resident && SeasonPasses.TryGetComponent(hh, out SkiSeasonPass pass) &&
+                // Where the pass is good: ValidAt.
+                SkiSeasonPass pass = default;
+                bool passHolder = who == SkiDayRules.GuestKind.Resident && SeasonPasses.TryGetComponent(hh, out pass) &&
                                   SkiMoneyRules.PassStandingOf(true, pass.m_SeasonKey, pass.m_Flags, SeasonKey) == SkiMoneyRules.PassStanding.Holder;
-                bool passHasArea = SeasonPassAreas.TryGetComponent(hh, out SkiSeasonPassArea passArea);
+                HeldPass held = passHolder ? PassOf(hh, pass) : default;
                 // A holder skis once a day. One who plans a day today (SkiPassDayRules) goes for sure when his leisure time comes before the hour of
                 // the plan. Without a plan, or once the hours of the plans are over, he decides as before.
                 bool planned = false;
@@ -2281,7 +2284,7 @@ namespace SkiResortMod.Systems
                     if (HolderSent.Contains(e))
                         return false;
                     planRoll = SkiPassDayRules.DayRoll(SkiPassDayRules.PersonKey(citizen.m_PseudoRandom, citizen.m_BirthDay), DayKey);
-                    planned = SkiPassDayRules.PlanHours(TimeOfDay * 24.0) && FirstPlan(areaCount, planRoll, passHasArea, passArea) >= 0;
+                    planned = SkiPassDayRules.PlanHours(TimeOfDay * 24.0) && FirstPlan(areaCount, planRoll, held) >= 0;
                 }
 
                 uint ownDeadline = OwnDeadline(e, citizen, leisure.m_LastPossibleFrame);
@@ -2310,7 +2313,7 @@ namespace SkiResortMod.Systems
                         continue;
                     if ((who == SkiDayRules.GuestKind.Resident ? Knobs.LocalsPct : Knobs.TouristsPct) <= 0)
                         continue;   // a knob at 0 turns its kind off
-                    if (planned && !PlansAt(a, planRoll, passHasArea, passArea))
+                    if (planned && !PlansAt(a, planRoll, held))
                         continue;   // the plan is for the area of the pass
                     if (tourist && th.m_LeavingTime != 0 && th.m_LeavingTime <= co.ClosingFrame)
                     {
@@ -2318,8 +2321,7 @@ namespace SkiResortMod.Systems
                         continue;
                     }
                     AreaJob aj = Areas[a];
-                    bool holderHere = passHolder &&
-                                      SkiPassPlanRules.PassValidAt(passHasArea, passArea.m_Flags, passHasArea && passArea.m_Sign == aj.Sign, aj.OnDefault != 0);
+                    bool holderHere = passHolder && ValidAt(aj, held);
                     // The target, its parking space and the trip (SkiDayTargets.Pick). Car guests count against the room with parking, the others
                     // against the room without it.
                     SkiDayPick pick = TargetsOf(aj, origin, withCar).Pick(new SkiDayGuest

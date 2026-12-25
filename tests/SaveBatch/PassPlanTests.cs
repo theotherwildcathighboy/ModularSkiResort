@@ -93,6 +93,7 @@ namespace SaveBatch
                     m_TicketPrice = 155, m_EarlyPrice = 2000, m_RisePct = 50, m_SaleMask = 0xFFF, m_RiseMask = 0x00E,
                     m_LockSeason = 2027, m_LockEarly = 400, m_LockRisePct = 15, m_LockSaleMask = 0x1E, m_LockRiseMask = 0x8,
                 },
+                new SkiPassPlan { m_Flags = SkiPassPlanRules.EditFlags(0, early: false), m_EarlyPrice = 720, m_RisePct = 0, m_SaleMask = 0x1E, m_LockSeason = SkiPassPlanRules.NoLock },
                 new SkiPassPlan { m_LockSeason = int.MaxValue, m_TicketPrice = -1, m_EarlyPrice = int.MinValue, m_SaleMask = -1, m_RiseMask = int.MaxValue },
             };
             foreach (SkiPassPlan p in plans)
@@ -110,7 +111,8 @@ namespace SaveBatch
             }
             C(SkiPassPlan.FollowDefault().m_LockSeason == SkiPassPlanRules.NoLock && SkiPassPlanRules.NoLock == int.MinValue, "SL-P2",
               "a fresh follow-default plan is never locked (int.MinValue sentinel)");
-            foreach (var a in new[] { new SkiSeasonPassArea(new Entity { Index = 77, Version = 3 }, SkiPassPlanRules.AreaFlagPool), new SkiSeasonPassArea(Entity.Null, 0) })
+            foreach (var a in new[] { new SkiSeasonPassArea(new Entity { Index = 77, Version = 3 }, SkiPassPlanRules.AreaFlagPool),
+                                      new SkiSeasonPassArea(new Entity { Index = 78, Version = 1 }, SkiPassPlanRules.PoolFlags(true)), new SkiSeasonPassArea(Entity.Null, 0) })
             {
                 byte[] b = Bytes(new AreaBox { V = a });
                 var r = new ByteReader(b.ToList());
@@ -132,7 +134,7 @@ namespace SaveBatch
             C(old.Length == 10 && r.Pos == 10 && pass.m_SeasonKey == season && pass.m_PricePaid == 400 && pass.m_Flags == 0, "SL-P3",
               "a 1.0.3 standing loads whole (10 bytes)");
             C(SkiMoneyRules.PassStandingOf(true, pass.m_SeasonKey, pass.m_Flags, season) == SkiMoneyRules.PassStanding.Holder &&
-              SkiPassPlanRules.PassValidAt(false, 0, false, false) && SkiPassPlanRules.PassValidAt(false, 0, false, true), "SL-P3",
+              SkiPassPlanRules.PassValidAt(false, 0, false, false, false, true, 0, 0) && SkiPassPlanRules.PassValidAt(false, 0, false, false, true, true, 0, 0), "SL-P3",
               "a 1.0.3 holder (no SkiSeasonPassArea) is good at every area, own plan or not");
             // Every area of a 1.0.3 save: no SkiPassPlan. And after the season lock: the follow-default component.
             foreach (int optTicket in new[] { 0, 80, 100, 200 })

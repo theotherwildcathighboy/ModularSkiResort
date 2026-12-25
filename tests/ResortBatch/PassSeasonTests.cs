@@ -250,16 +250,16 @@ namespace ResortBatch
                 {
                     PassSeason b = other == 144 ? SkiPassSeasonRules.Automatic : Own(December(Normal), 0f, other / 12, other % 12);
                     var before = SkiPassPlanRules.Resolve(false, 0, 0, default, SkiPassPlanRules.NoLock, default, 2030, 100, 400, a.SaleMask, a.RiseMask);
-                    double start = SkiPassPlanRules.FirstBit(a.SaleMask);
-                    if (!SkiPassPlanRules.LockDue(before, start) || (start > 0 && SkiPassPlanRules.LockDue(before, start - 0.01)))
+                    double over = SkiPassPlanRules.LastBit(a.SaleMask) + 1;
+                    if ((over < 12 && !SkiPassPlanRules.LockDue(before, over, true)) || SkiPassPlanRules.LockDue(before, over - 0.01, true))
                         wrong++;
-                    // the sale has started: the plan is locked, then the months change
+                    // a pass is sold: the plan is locked, then the months change
                     var after = SkiPassPlanRules.Resolve(true, SkiPassPlanRules.FlagLockedDefault, 0, default, 2030, before.Plan, 2030, 100, 400, b.SaleMask, b.RiseMask);
                     var next = SkiPassPlanRules.Resolve(true, SkiPassPlanRules.FlagLockedDefault, 0, default, 2030, before.Plan, 2031, 100, 400, b.SaleMask, b.RiseMask);
                     for (int m = 0; m < 12; m++)
                         if (SkiPassPlanRules.SalePrice(after.Plan, 100, m + 0.5) != SkiPassPlanRules.SalePrice(before.Plan, 100, m + 0.5))
                             second++;
-                    if (after.OnDefault != 1 || after.Next.SaleMask != b.SaleMask || next.Plan.SaleMask != b.SaleMask || next.OnDefault != 1 || SkiPassPlanRules.LockDue(after, 11.9))
+                    if (after.OnDefault != 1 || after.Next.SaleMask != b.SaleMask || next.Plan.SaleMask != b.SaleMask || next.OnDefault != 1 || SkiPassPlanRules.LockDue(after, 11.9, true))
                         wrong++;
                 }
             }

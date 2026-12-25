@@ -163,7 +163,9 @@ Prices rise compound, and each rise snaps to 20 (`PriceAfter`). A rise ends at 2
 **Persisted state:**
 - On the sign: `SkiPassPlan` (36 bytes, v1). Its flags are FlagOwnTicket, FlagOwnPlan and FlagLockedDefault. The component holds the
   own values and the plan locked for one season (m_LockSeason, NoLock = int.MinValue).
-- On the household: `SkiSeasonPassArea` (6 bytes, v1). It holds the sign that sold the pass and AreaFlagPool.
+- On the household: `SkiSeasonPassArea` (6 bytes, v1). It holds the sign that sold the pass and its flags: AreaFlagPool (bit 0) and
+  AreaFlagPriced (bit 1, the pass counts its price). A version before bit 1 reads only bit 0. The price is `SkiSeasonPass.m_PricePaid`. A
+  household that declined keeps the price it was offered there.
 
 **Old saves.** A missing component, or flags 0 with no lock, resolves exactly to today's behavior: the Options ticket and
 `DefaultPlan(Options pass price)`. This is the 1.0.3 calendar: on sale in months 1-4, +15 % from month 3. ResortBatch T284 sweeps it
@@ -179,18 +181,31 @@ destination fee and lesson price. `PriceRevision` (a hash) keys the gate watch a
 - SkiDaySystem's AreaJob (Ticket, PassEarly, OnDefault).
 - the stats row (contract 62).
 
-**Season lock.** When a season's sale starts at an area, the plan in force is copied into the lock fields (`LockDue`). A sign
+**Season lock.** The first pass sold in a season copies the area's plan in force into the lock fields (`LockSold`). It takes the prices that the job
+in flight sold at (`m_JobPrices`). So the player can correct a price in the sale months. A resort built in them does not keep the price of its
+first trail. When nobody buys, the plan locks after the last month on sale, once the area has a price (`LockDue`, `Settled`). Without that lock
+the area would take every pool pass until July. An edit never locks: a paused player can correct it. An area built after the sale months locks at its
+first settled price. The price of a season never changes after somebody paid it. A sign
 without the component then gets one with flags 0. From then on that season's prices follow only its planned rises. An edit (hub, or
 an Options change) goes to the NEXT plan, so a price cut applies from the next season. The lock logs `Passes [plan] ...`.
 
-**Edits.** The hub triggers setAreaTicket / Lesson / PassEarly / PassRise / PassMonths / UseDefault call `EditArea`. It locks first if the
-lock is due. It seeds the own plan from the next plan, sanitizes it, writes the component and updates the cache.
+**Automatic price.** With the Options price 0, the early price of the default plan is `DefaultEarly` = `AutoPassPrice(SeasonTicket)`, per area. It
+follows the ticket, the attraction and the season dates until the lock. `Settled` holds back the sale until the area has its first
+score, an attraction above 0 and a ticket. Otherwise a load would sell at the stand-in 600. An own edit of the rise or the months keeps
+the default early price (`FlagDefaultEarly`, bit 3 of the plan's flags, `EditFlags`). Only an edit of the price itself clears the bit. The plan
+still stores the price of that moment. A version before the bit ignores it and sells at the stored price.
+
+**Edits.** The hub triggers setAreaTicket / Lesson / PassEarly / PassRise / PassMonths / UseDefault call `EditArea`. It
+seeds the own plan from the next plan, sanitizes it, writes the component and updates the cache.
 
 **Validity (`PassValidAt`).**
-- A pass sold by an area on the default plan is a pool pass. It is good at every area whose plan in force is the default one that
-  season. Membership comes from LockedDefault while locked, else from !OwnPlan. The code reads the flags, never HasComponent.
+- A pass sold by an area on the default plan is a pool pass. It is good at the area that sold it. It is also good at another area when two
+  things hold there. Its plan in force is the default one that season, and its early price is at most 25 % above the price paid
+  (`OpensPrice`). So areas of 720 and 740 share their passes, and a pass of 260 opens no area of 1,200. A pass without AreaFlagPriced
+  (sold before the rule) ignores the price. An area without a lock takes every pool pass, because its price can still move. Membership comes from LockedDefault while locked, else from !OwnPlan. The code reads the flags, never HasComponent.
 - A pass sold because a nearer area is sold out is good only at the seller, like an own-plan pass (SkiLiftTicketSystem.Presale.md).
-- An own-plan pass is good only at its own sign. A bulldozed sign loads as Null, so the pass is good nowhere.
+- An own-plan pass is good only at its own sign. When the sign is gone (a bulldozed one loads as Null), a pass of either kind
+  is good at every area on the default plan.
 - At another area, a holder pays the ticket (TicketJob `holder = standing == Holder && validHere`, ClaimJob `holderHere`).
 
 **Value left.** From the start of the climate winter to its end, a buyer judges the price against the share of the winter still
@@ -232,7 +247,7 @@ power cut. Nothing is smoothed or saved. While the area has no score (the first 
 - The residents' cap is 0.20 Q (`Chance`). The tourists' cap stays 0.30.
 - `Judged` = min(ticket, 200 Q) is the ticket that lesson demand and lodge spend are judged against.
 - `PassTicket` = min(ticket, `BestTicket`) is the ticket that the destination pass is judged against, and the season pass after the worth of the season. `BestTicket` =
-  (240 Q + tolerance) / 2 earns the most from the ski-day curve. The pass plan locks when the sale starts, the ticket does not. Without this
+  (240 Q + tolerance) / 2 earns the most from the ski-day curve. The pass plan locks for the season, the ticket does not. Without this
   bound a player sets a ticket nobody pays, sells dear passes and lowers the ticket (+52 % in Old Tappan). The tolerance is the best one of
   the lodges near the runs, open or closed (`PresaleTolerance`), so a lodge closed for the summer moves nothing.
 

@@ -1,4 +1,4 @@
-// Pure rules behind the lift's notification icons (LiftLineIconSystem, LiftPowerCueSystem). System only. Tests: tests/LiftBatch LI-1..LI-3.
+// Pure rules behind the lift's notification icons (LiftLineIconSystem, LiftPowerCueSystem). System only. Tests: tests/LiftBatch LI-1..LI-4, LI-9.
 // Lifts are built on the power-line net class, so vanilla treats them as high-voltage lines and their stations as transformers. The rule: a
 // lift shows no vanilla electricity icon except the base station's "low voltage not connected" icon. The base takes the lift's power from
 // its low-voltage feed, and that wire is the one power step a player has to make. The base's consumer warnings (no electricity, bottleneck)
@@ -47,6 +47,15 @@ namespace SkiResortMod.Systems
         public static bool LooseEndNeedsLine(int liftEdgesAtNode)
         {
             return liftEdgesAtNode == 1;
+        }
+
+        /// <summary>Our icon on a net node that is no longer a loose-end candidate. A station placed on a line's loose end takes over the node:
+        /// the entity stays, its prefab becomes the stub's and its owner the station. From then on only the station is judged, so the node's
+        /// own icon must go. <paramref name="linePrefab"/> = the node's prefab is a lift line. <paramref name="owned"/> = the node has an
+        /// owner.</summary>
+        public static bool StaleOnNode(bool linePrefab, bool owned, bool hasIcon)
+        {
+            return hasIcon && (owned || !linePrefab);
         }
 
         /// <summary>The command for one owner from its rule state and the icon it carries.</summary>

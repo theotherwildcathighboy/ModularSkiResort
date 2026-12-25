@@ -1195,12 +1195,15 @@ export function lessonFactorPct(price: number, normal: number): number {
   return f < 0 ? -1 : Math.round(f * 100);
 }
 
-/** The season pass price in money (C# SkiMoneyRules.PassPriceMin / Max / Step / Default). 100 stops, twice the step from
+/** The season pass price in money (C# SkiMoneyRules.PassPriceMin / Max / Step). 100 stops, twice the step from
  *  PASS_COARSE_FROM on (as PRICE_STOPS). */
 export const PASS_PRICE_MIN = 20;
 export const PASS_PRICE_MAX = 3000;
 export const PASS_PRICE_STEP = 20;
-export const PASS_PRICE_DEFAULT = 400;
+/** The automatic price in day tickets and its top (C# PassAutoTickets, PassAutoMax), and what it is at the default ticket (C# PassPriceDefault). */
+export const PASS_AUTO_TICKETS = 6;
+export const PASS_AUTO_MAX = 1200;
+export const PASS_PRICE_DEFAULT = 600;
 export const PASS_COARSE_FROM = 1000;
 export const PASS_PRICE_STOPS: readonly number[] = stopsOf(PASS_PRICE_MIN, PASS_COARSE_FROM, PASS_PRICE_MAX, PASS_PRICE_STEP);
 
@@ -1254,6 +1257,26 @@ export function passFullPrice(ticketPrice: number): number {
 export function clampPassPrice(v: number): number {
   const p = Number.isFinite(v) && v > 0 ? Math.floor(v) : 0;
   return Math.min(PASS_PRICE_MAX, Math.max(PASS_PRICE_MIN, Math.floor((p + PASS_PRICE_STEP / 2) / PASS_PRICE_STEP) * PASS_PRICE_STEP));
+}
+
+/** The pass price a household pays now, 0 = nothing is sold. The live row's (C# SalePrice: 0 while an automatic price waits for the area's score). While
+ *  the slider is dragged, or without a live row, the plan's. */
+export function passPriceNow(l: { passNow: number } | null | undefined, win: PlanWindow | null, dragging: boolean): number {
+  if (!win || (win.phase !== "opening" && win.phase !== "stepped")) return 0;
+  if (!l || l.passNow < 0) return win.price;
+  return l.passNow > 0 && dragging ? win.price : l.passNow;
+}
+
+/** The day ticket the automatic price counts: the one the area's pass is judged against, at most the one PASS_AUTO_MAX stands for. */
+export function autoTicket(seasonTicket: number): number {
+  return Math.min(PASS_AUTO_MAX / PASS_AUTO_TICKETS, seasonTicket);
+}
+
+/** The early price of the default plan at an area (C# SkiPassPlanRules.DefaultEarly): the Options price, or with 0 the automatic one, PASS_AUTO_TICKETS x
+ *  the ticket its pass is judged against (seasonPassTicketOf). */
+export function defaultEarly(optionsPassPrice: number, seasonTicket: number): number {
+  if (optionsPassPrice > 0) return clampPassPrice(optionsPassPrice);
+  return seasonTicket > 0 ? clampPassPrice(autoTicket(seasonTicket) * PASS_AUTO_TICKETS) : PASS_PRICE_DEFAULT;
 }
 
 /** The destination pass of tourist parties (C# SkiPassRules). The day fee per person is a quarter of the pass price (DEST_VISITS =
@@ -1388,9 +1411,9 @@ export function sanitizePlan(p: PassPlan): PassPlan {
   }
   return { early: clampPassPrice(p.early), risePct: clampRisePct(p.risePct), saleMask: run, riseMask: kept };
 }
-/** The Options default plan (C# DefaultPlan). */
-export function defaultPlan(optionsPassPrice: number): PassPlan {
-  return { early: clampPassPrice(optionsPassPrice), risePct: SALE_STEP_PCT, saleMask: DEFAULT_SALE_MASK, riseMask: DEFAULT_RISE_MASK };
+/** The Options default plan (C# DefaultPlan) at the early price of defaultEarly. */
+export function defaultPlan(early: number): PassPlan {
+  return { early: clampPassPrice(early), risePct: SALE_STEP_PCT, saleMask: DEFAULT_SALE_MASK, riseMask: DEFAULT_RISE_MASK };
 }
 /** The rises started at or before season month `month`. */
 export function risesBy(p: PassPlan, month: number): number {

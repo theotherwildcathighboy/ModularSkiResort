@@ -1,9 +1,9 @@
 // Persisted per-area prices: on the Welcome Sign, the area's own day ticket, its own season pass plan (the next season's as
-// the player set it) and the plan locked for the season whose sale has started (no price cuts within a season). The rules are pure:
+// the player set it) and the plan locked for the season (no price cuts once a pass is sold). The rules are pure:
 // SkiPassPlanRules (Resolve, Sanitize, LockDue). A NEW type with a new SaveLayouts row (production mode: never a longer layout of a shipped
 // type). Absent, or flags 0 with no lock for the season, = the Options default (the 1.0.3 behavior). An older build skips this unknown type
 // cleanly (ComponentSerializer.cs:51-73, the SkiRulesStamp precedent): its prices then revert to the Options values.
-// Writers, main thread only: SkiLiftTicketSystem (the lock at the season's sale start, on every live sign) and SkiResortHubUISystem (the hub's
+// Writers, main thread only: SkiLiftTicketSystem (the season's lock, on every live sign) and SkiResortHubUISystem (the hub's
 // per-area setters). Readers: SkiLiftTicketSystem's per-sign price cache, which SkiDaySystem and SkiResortStatsSystem read.
 // Layout v1 (36 bytes): m_Flags u8 | m_TicketPrice i32 | own plan: m_EarlyPrice i32, m_RisePct u8, m_SaleMask i32, m_RiseMask i32 |
 // locked plan: m_LockSeason i32, m_LockEarly i32, m_LockRisePct u8, m_LockSaleMask i32, m_LockRiseMask i32. This layout never changes; a new
@@ -21,19 +21,19 @@ namespace SkiResortMod.Systems
         /// <summary>Layout version written by this build.</summary>
         public const byte CurrentVersion = 1;
 
-        /// <summary>SkiPassPlanRules.FlagOwnTicket / FlagOwnPlan / FlagLockedDefault.</summary>
+        /// <summary>SkiPassPlanRules.FlagOwnTicket / FlagOwnPlan / FlagLockedDefault / FlagDefaultEarly.</summary>
         public byte m_Flags;
 
         /// <summary>The area's own day ticket (read with FlagOwnTicket only).</summary>
         public int m_TicketPrice;
 
-        /// <summary>The area's own plan (read with FlagOwnPlan only): the season it applies to is the next one whose sale starts.</summary>
+        /// <summary>The area's own plan (read with FlagOwnPlan only): it applies to the next season that is not locked.</summary>
         public int m_EarlyPrice;
         public byte m_RisePct;
         public int m_SaleMask;
         public int m_RiseMask;
 
-        /// <summary>The season (SkiMoneyRules.SeasonKeyOfDate) whose sale started under the locked plan below. SkiPassPlanRules.NoLock = never.</summary>
+        /// <summary>The season (SkiMoneyRules.SeasonKeyOfDate) that keeps the locked plan below. SkiPassPlanRules.NoLock = never.</summary>
         public int m_LockSeason;
         public int m_LockEarly;
         public byte m_LockRisePct;

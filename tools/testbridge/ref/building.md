@@ -131,3 +131,13 @@ What worked and what did not (measured):
   running. Treat that run as tainted (code mods load once per run) and restart; `start-game.ps1 -Playset` does this for you.
   Plan for a restart after each playset switch.
 - **A clock jump moves the clock only.** People, vehicles and services stay where they are.
+
+## A second lift and its trails (learned in the small town, 2026-12)
+
+- **Stations first, then the line** (`__place` twice, then `__skiLift`). A line drawn on open ground gets loose ends; in 1.0.0 to 1.1.3 a top station on more than about 10 % slope cannot join one ("Overlapping items").
+- **Look at the summit station before drawing trails.** It keeps the height of its line side: on a steep face it stands on a tall wall. Read `heights` around it and look for a shelf.
+- **A lift needs a way in.** `Skiers [graph]` in the mod log and the hub line "no skiers reach it" tell whether a trail leads from the first lift's top to the second base. The link is a trail of its own, drawn from the middle of an existing trail to just before the station.
+- **A stroke that starts on a trail's white handle moves that handle** and pulls the trail out of shape. Start between the handles, and never repeat a stroke to preview it.
+- **Cat track** (`__track(pts, true)`): the tool's own words give the reason. Keep off lift 1's low rope, off the ground beside stations (10 m and more) and off steep trail crossings; a zigzag on empty ground beside the trails works at once.
+- **Natural snow melts in March** at 700 to 900 m on this map: a trail without snowmaking closes, and its lift with it. Judge a new hill in winter.
+- **`__resume()`** closes the pause menu. While it is open, no frame op answers (a `seq` times out).

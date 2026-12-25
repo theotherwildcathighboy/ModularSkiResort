@@ -1332,6 +1332,7 @@ namespace SkiResortMod.Systems
                     T("STATION_HAS_LINE"));
                 return false;
             }
+            LevelStub(station, node);
             end = new LineEnd { Kind = LiftLineEndKind.Station, Station = station, Node = node, Pos = NodePos(node) };
             return true;
         }
@@ -1366,6 +1367,44 @@ namespace SkiResortMod.Systems
                 Say($"LiftLine [pick]: station {SkiLog.Ent(station)} has no own net node within {StubNodeSearchM:F0} m of its stub tip " +
                     $"({stubTip.x:F1}, {stubTip.z:F1}) — not usable (is the station's stub missing?)", T("NO_STUB"));
             return node != Entity.Null;
+        }
+
+        /// <summary>A stub that lost its line keeps its outer node at the height of the old line's end, up to 20 m off the station. A new line
+        /// would be planned from there, under or over the ground. So the stub goes back to the station's height
+        /// (StationJoinRules.StubY). Only a stub with nothing else on its nodes: any other net keeps its place.</summary>
+        private void LevelStub(Entity station, Entity node)
+        {
+            if (!EntityManager.TryGetComponent(station, out Game.Objects.Transform t) || !EntityManager.TryGetBuffer(node, true, out DynamicBuffer<ConnectedEdge> edges) ||
+                edges.Length != 1)
+                return;
+            Entity stub = edges[0].m_Edge;
+            if (!EntityManager.TryGetComponent(stub, out Owner owner) || owner.m_Owner != station || EntityManager.HasComponent<Deleted>(stub) ||
+                !EntityManager.TryGetComponent(stub, out PrefabRef prefab) || prefab.m_Prefab != m_Catalog.MarkerEntity ||
+                !EntityManager.TryGetComponent(stub, out Game.Net.Edge ends) || !EntityManager.TryGetComponent(stub, out Curve curve))
+                return;
+            Entity other = ends.m_Start == node ? ends.m_End : ends.m_Start;
+            if (!EntityManager.TryGetBuffer(other, true, out DynamicBuffer<ConnectedEdge> atOther) || atOther.Length != 1)
+                return;
+            float3 a = NodePos(ends.m_Start), d = NodePos(ends.m_End);
+            float y = t.m_Position.y, off = NodePos(node).y - y;
+            if (!StationJoinRules.OffStation(a.y, y) && !StationJoinRules.OffStation(d.y, y))
+                return;
+            a.y = d.y = StationJoinRules.StubY(y);
+            SetNodePos(ends.m_Start, a);
+            SetNodePos(ends.m_End, d);
+            curve.m_Bezier = NetUtils.StraightCurve(a, d);
+            curve.m_Length = MathUtils.Length(curve.m_Bezier);
+            EntityManager.SetComponentData(stub, curve);
+            EntityManager.AddComponent<Updated>(stub);
+            Mod.Log.Info($"LiftLine [pick]: the stub of station {SkiLog.Ent(station)} stood {off:F1} m off the station (an old line's end): put back");
+        }
+
+        private void SetNodePos(Entity node, float3 position)
+        {
+            Game.Net.Node n = EntityManager.GetComponentData<Game.Net.Node>(node);
+            n.m_Position = position;
+            EntityManager.SetComponentData(node, n);
+            EntityManager.AddComponent<Updated>(node);
         }
 
         private int LineEdgesAt(Entity node)

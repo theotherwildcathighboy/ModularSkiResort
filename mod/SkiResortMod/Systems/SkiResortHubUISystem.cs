@@ -43,7 +43,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The contract number (bindings.ts HUB_CONTRACT). Bump both together whenever a binding, trigger, field or meaning
         /// changes (Engine notes: Near HubContract lists what each number appended).</summary>
-        public const int HubContract = 132;   // Engine notes: EngineNotes/SkiResortHubUISystem.md (Near HubContract) lists what each number appended
+        public const int HubContract = 133;   // Engine notes: EngineNotes/SkiResortHubUISystem.md (Near HubContract) lists what each number appended
 
         /// <summary>The `contract` value the UI reads as "C# absent" (bindings.ts CONTRACT_ABSENT). Pushed after the one-shot "!!!"
         /// until the next load: the UI then shows its "not connected" notice instead of launchers that do nothing.</summary>
@@ -429,7 +429,7 @@ namespace SkiResortMod.Systems
                 // The pass share (0 = passes off).
                 writer.PropertyName("passShare");
                 writer.Write(Fin(value.PassShare));
-                // The season pass price in money (Options SeasonPassPrice, 20..3,000), the Money view's pass slider.
+                // The season pass price in money (Options SeasonPassPrice, 20..3,000), 0 = automatic (hubRules.defaultEarly).
                 writer.PropertyName("passPrice");
                 writer.Write(Fin(value.PassPrice));
                 // The calendar month 0..11 (the UI names it with vanilla Common.MONTH:<n>).
@@ -1734,7 +1734,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>One area's price edit, through the ticket system (it owns the season lock: an edit after the season's
-        /// sale started applies from the next season). The Options values are not touched.</summary>
+        /// first pass sold applies from the next season). The Options values are not touched.</summary>
         private void ApplyAreaPrice(in Request r)
         {
             SkiLiftTicketSystem.AreaEdit edit;
@@ -1794,8 +1794,8 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The Money view's season pass slider writes the Options setting SeasonPassPrice (money,
-        /// every ski area) and saves the options file, as ApplyTicketPrice does. Snapped and clamped to 20..3,000 step 20
-        /// (SkiMoneyRules.ClampPassPrice). SkiLiftTicketSystem reads it live. A pass sold earlier keeps its locked price.</summary>
+        /// every ski area) and saves the options file, as ApplyTicketPrice does. Snapped and clamped to 20..3,000 step 20, 0 = automatic
+        /// (SkiMoneyRules.ClampPassSetting). SkiLiftTicketSystem reads it live. A pass sold earlier keeps its locked price.</summary>
         private void ApplyPassPrice(int price, string source)
         {
             var settings = Mod.Settings;
@@ -1806,7 +1806,7 @@ namespace SkiResortMod.Systems
                 return;
             }
             int was = settings.SeasonPassPrice;
-            int now = SkiMoneyRules.ClampPassPrice(price);
+            int now = SkiMoneyRules.ClampPassSetting(price);
             LastTriggerText = $"setPassPrice({price}) -> {now}";
             if (now == was)
                 return;
@@ -4302,6 +4302,8 @@ namespace SkiResortMod.Systems
                 writer.Write(Fin(r.PassNextRiseMask));
                 writer.PropertyName("planOwn");
                 writer.Write(r.PlanOwn);
+                writer.PropertyName("planOwnEarly");
+                writer.Write(r.PlanOwnEarly);
                 writer.PropertyName("planLocked");
                 writer.Write(r.PlanLocked);
                 writer.PropertyName("planOnDefault");

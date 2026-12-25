@@ -57,7 +57,7 @@ namespace SkiTestBridge
                 if (day == null)
                     return null;
                 var row = new JObject();
-                foreach (string field in new[] { "Picked", "NotFree", "NoTrip", "NoRoom", "Sent", "Dropped", "Arrived", "Gate", "Share" })
+                foreach (string field in new[] { "Picked", "NotFree", "NoTrip", "NoRoom", "Sent", "Dropped", "Arrived", "GateHolders", "GateDestination", "Share" })
                     row[char.ToLowerInvariant(field[0]) + field.Substring(1)] = MarketToken(MarketField(day, field));
                 return row;
             }

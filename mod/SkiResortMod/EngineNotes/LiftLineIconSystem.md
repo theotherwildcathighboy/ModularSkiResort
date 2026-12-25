@@ -9,7 +9,7 @@ The base's consumer warnings (no electricity, building bottleneck) go too. With 
 short of power reads in the hub's lift status. LiftServedRule reads the flag, never the icon. Our own "Lift line needed" icon (`SkiLiftLineNeeded`)
 replaces the vanilla "high voltage not connected" icon on the same attach points. The placement
 infoview is closed for every lift line and station tool (SkiPlacementInfoviewSystem.md). Pure rules: `LiftLineIconRule`
-(tests/LiftBatch LI-1..LI-4).
+(tests/LiftBatch LI-1..LI-4, LI-9).
 
 Why: lifts are built on the power-line net class (the lift line is a `PowerLinePrefab`, a station has a `Transformer`). So vanilla
 treats them as high-voltage lines and transformers. It shows the player power-grid messages that make no sense for a ski lift.
@@ -63,6 +63,12 @@ What it judges:
   high-voltage connection net. The check is `StationNeedsLine(stubs, lift edges at them not owned by the station)`.
 - Every lift node outside a station (Owner-less node of a lift line prefab). The check is `LooseEndNeedsLine(lift edges)`: the node needs a line when it has exactly one lift edge
   (a tower node has two).
+
+A line drawn first and its station placed later share a node. The line's loose end gets our icon with the node as owner. When the station
+comes, the merge (`ApplyNetSystem.UpdateComponent`, 1.7.0f1 :399-400) keeps the node entity and writes the stub's `PrefabRef` and an `Owner` on
+it. The loose-end query leaves out owned nodes, and the station pass handles only icons whose owner is the station. So every poll also looks at
+all nodes with icons. It removes our icon from a node that is owned or no lift line node (`LiftLineIconRule.StaleOnNode`). Old saves lose such an
+icon at the first poll. `SkiLodgeNotConnected` has no such case: its owner is the lodge building, whose prefab and owner never change.
 
 Icon commands: `Add(owner, SkiLiftLineNeeded, IconPriority.Warning)` (the vanilla HV icon's priority, :2385-2393) while needed, and
 `Remove` when not. The HV removes run for every sub-net node of a station and also without a target.

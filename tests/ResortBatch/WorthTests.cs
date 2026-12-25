@@ -180,7 +180,7 @@ namespace ResortBatch
                 SkiPassRules.OtherAreas ofB = SkiPassRules.OtherAreas.None;
                 ofB.Add(Math.Abs(x - A), !aSoldOut, aSoldOut);
                 byte flags = ofB.PassFlags(pool, Math.Abs(x - B));
-                return (SkiPassPlanRules.PassValidAt(true, flags, false, true) ? 1 : 0) | (SkiPassPlanRules.PassValidAt(true, flags, true, true) ? 2 : 0);
+                return (SkiPassPlanRules.PassValidAt(true, flags, false, false, true, true, 0, 0) ? 1 : 0) | (SkiPassPlanRules.PassValidAt(true, flags, true, false, true, true, 0, 0) ? 2 : 0);
             }
             check(Asks(0f, true, true, true, false) == 2 && GoodAt(0f, true) == 2, "TA-4 A is sold out: the pass B sells A's household is good at B only", "got " + GoodAt(0f, true));
             check(Asks(4000f, true, true, true, false) == 2 && GoodAt(4000f, true) == 2, "TA-4 the same at a home halfway", "");
@@ -248,7 +248,7 @@ namespace ResortBatch
 
             // The standing A left, seen from B: asked again?
             bool Again(byte flags, byte pool, bool sameSign, bool onDefault, bool hasArea = true) =>
-                SkiPassPlanRules.AsksOnceMore(SkiMoneyRules.PassStandingOf(true, 2030, flags, 2030), flags, SkiPassPlanRules.PassValidAt(hasArea, pool, sameSign, onDefault));
+                SkiPassPlanRules.AsksOnceMore(SkiMoneyRules.PassStandingOf(true, 2030, flags, 2030), flags, SkiPassPlanRules.PassValidAt(hasArea, pool, sameSign, false, onDefault, true, 0, 0), false);
             check(Again(No, 0, false, true) && Again(No, 0, false, false), "TA-8 no to A's own plan: asked once more at B", "");
             check(Again(No, Pool, false, false), "TA-8 no to the default plan at A: asked once more at B with its own plan", "");
             check(!Again(No, Pool, false, true), "TA-8 both on the default plan: the same pass, one answer", "");
@@ -256,12 +256,12 @@ namespace ResortBatch
             check(!Again(Twice, 0, false, true) && !Again(Twice, Pool, false, false), "TA-8 asked twice: no third question", "");
             check(!Again(No, 0, false, true, false), "TA-8 a no from before the per-area prices counts everywhere", "");
             check(!Again(0, 0, false, true), "TA-8 a holder is not asked again", "");
-            check(!SkiPassPlanRules.AsksOnceMore(SkiMoneyRules.PassStandingOf(true, 2029, No, 2030), No, false), "TA-8 last season's no is no answer: the plain first question", "");
+            check(!SkiPassPlanRules.AsksOnceMore(SkiMoneyRules.PassStandingOf(true, 2029, No, 2030), No, false, true), "TA-8 last season's no is no answer: the plain first question", "");
             string job = File.ReadAllText(Path.Combine("mod", "SkiResortMod", "Systems", "SkiLiftTicketSystem.cs"));
             check(job.Contains("pool = view.PassFlags(pool);") && job.Contains("if (again || view.NoStands())") &&
                   job.Contains("ViewOf(q.Household, qs.Sign)") && job.Contains("view.Add(AllTargets[k], AllTargetSigns[k], here, AllSoldOut[k] != 0);") &&
                   job.Contains("AllSoldOut = m_ArrivalSoldOut.AsArray(),") &&
-                  job.Contains("SkiPassPlanRules.AsksOnceMore(standing, flags, validHere)"), "TA-8 the ticket job asks the same rules", "");
+                  job.Contains("SkiPassPlanRules.AsksOnceMore(standing, flags, validHere, cheaper)"), "TA-8 the ticket job asks the same rules", "");
         }
 
         /// <summary>The hourly sale with the count taken from the standings every run: a load between two runs changes nothing, a dearer price
@@ -312,7 +312,7 @@ namespace ResortBatch
                 .Select(Path.GetFileName).ToArray();
             check(uses.Length == 1 && uses[0] == "SkiLiftTicketSystem.Prices.cs", "W-10 one place works out the worth of a day", string.Join(", ", uses));
             string prices = File.ReadAllText(Path.Combine(dir, "SkiLiftTicketSystem.Prices.cs"));
-            check(prices.Contains("SkiWorthRules.DayWorth(view.PresaleResult.Attraction)"), "W-10 from the attraction of the fully open area", "");
+            check(prices.Contains("SkiWorthRules.DayWorth(w.Attraction)") && prices.Contains("view.PresaleResult.Attraction"), "W-10 from the attraction of the fully open area", "");
             string sale = File.ReadAllText(Path.Combine(dir, "SkiLiftTicketSystem.Presale.cs"));
             int held = sale.IndexOf("res.Held++", StringComparison.Ordinal), hour = sale.IndexOf("SkiPassRules.HourCome(hh.Index", StringComparison.Ordinal);
             check(held > 0 && hour > held && sale.Contains("sold.m_Sign == Sign"), "W-11 every run counts all of the area's passes in force, whatever their buy hour", "");
@@ -323,7 +323,7 @@ namespace ResortBatch
             string gate = File.ReadAllText(Path.Combine(dir, "SkiLiftTicketSystem.cs")), days = File.ReadAllText(Path.Combine(dir, "SkiDaySystem.cs"));
             check(gate.Contains("RunStateKnown = (byte)(known && ap.WorthKnown ? 1 : 0)") && gate.Contains("bool open = ap.WorthKnown && AreaGateNow(") &&
                   days.Contains("(v.WriteHeld || !areaPrice.WorthKnown)"), "W-15 no guest meets the price before the worth is known", "");
-            check(prices.Contains("Demand(ap.SalePrice, ap.SeasonTicket, ap.ValueLeft)") && prices.Contains("SeasonTicket = SkiPassSeasonRules.Ticket(passTicket, ps.Worth)") && gate.Contains("DestShare(PassShare, ap.R.Plan.Early, ap.PassTicket,") &&
+            check(prices.Contains("Demand(ap.SalePrice, ap.SeasonTicket, ap.ValueLeft)") && prices.Contains("SeasonTicket = SkiPassSeasonRules.Ticket(w.PassTicket, ps.Worth)") && gate.Contains("DestShare(PassShare, ap.R.Plan.Early, ap.PassTicket,") &&
                   sale.Contains("PassLimit(h.Room, ap.LimitDemand)") && sale.Contains("PassLimit(inputs.Room, ap.LimitDemand)") && !sale.Contains(".Room, ap.Demand)"),
                   "W-12 the sale, the limit and the destination pass read the counted ticket", "");
         }

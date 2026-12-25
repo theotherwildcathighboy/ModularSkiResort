@@ -108,6 +108,8 @@ Notes...
 - The attraction of a ski area now goes up to 300, before it was 200. Only a very large ski area gets above 200. It draws more tourists and can ask more for a ticket.
 - More of the people who live close by go skiing at a resort with an attraction above 100.
 - At an attraction of 100 or less, guests react to ticket prices up to 200 as before. Your own prices stay as you set them.
+- The default season pass price is now automatic: 6 day tickets of the ski area, 1,200 at most. Until now it was 400 everywhere, so a large ski area sold its passes far too cheaply. You can still set your own price in Options or in the Finances view.
+- A default price you never changed becomes automatic with the next season's sale. Your own prices stay.
 - A very high ticket no longer sells extra season passes. Guests compare a pass with the ticket price that earns your ski area the most, 120 to 380. So a ski area with a ticket above that sells somewhat fewer passes than before.
 - A ski area now sells only as many season passes as it has room for guests on one full day. While passes are on sale, the Finances view shows how many are sold, the limit and what sets it. When they are sold out, a line there says so, and guests pay day tickets.
 - Passes you already sold stay good until the end of their season, even if they are above the new limit.
@@ -155,6 +157,8 @@ Notes...
 - The snow cloud of an avalanche no longer stops at a small bump in the slope.
 - An avalanche no longer runs in slow motion when a large city slows the game down.
 - A new cat track shows the game's own snow until its first grooming.
+- A lift station can now be placed at the end of a lift line on steep ground. Before, the game said "Overlapping items".
+- "Lift line needed" no longer stays over a finished lift whose line was drawn before its station.
 - After you load a city, closed trails with enough snow now open at the next opening hour. Until now they could stay closed for one more day.
 - Renaming or editing a closed trail no longer opens it at night or out of season.
 - With two ski areas, a lift no longer stops while it leads to an open trail of the other area. If that trail is open at night, the lift runs until 22:00.
@@ -162,7 +166,10 @@ Notes...
 - A new Welcome Sign now also takes the trails of the lifts that join it. Until now they stayed with the old ski area, and the lifts stopped. A trail that lifts of both areas reach stays where it is.
 - When you bulldoze a Welcome Sign, trails whose lifts join another ski area now move there with them. Only the other trails are deleted. The dialog says how many.
 - When the nearest ski area is sold out or sells no passes, households now buy a season pass from the next one in reach. When the nearest one is sold out, that pass is good only where it was sold.
-- A household that did not buy the season pass of one ski area is now asked once more when it skis at another area that still sells passes and where that pass would not be good.
+- A household that did not buy the season pass of one ski area is now asked once more when it skis at another area that still sells passes and where that pass would not be good or costs over 20 % less.
+- Season passes of ski areas on the default price are now good at another such area only when its early price is at most 25 % above what the household paid. Passes sold before this update stay good where they were.
+- When you delete a ski area with its own pass plan, its season passes are no longer lost. They are good at your other ski areas with the default pass plan.
+- The pass plan of a season is now fixed when the first pass is sold, no longer when the sale starts. Until then you can still change it.
 - "Guests not arriving in time" no longer appears because guests went to another ski area.
 - Night skiing at one ski area no longer keeps the snow groomers of the others at the shed.
 - Ski areas without a name of their own keep their number when you place another Welcome Sign.
