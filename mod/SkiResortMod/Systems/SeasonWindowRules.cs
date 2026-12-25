@@ -127,6 +127,11 @@ namespace SkiResortMod.Systems
         /// (TrailSnowRules.SeasonEnds). Never in automatic, never with a season of all year.</summary>
         public static bool Over(in SeasonWindow w, float normalizedDate) => w.Own && !InDates(w, normalizedDate);
 
+        /// <summary>Over while new months wait to join (SkiSeasonSystem): outside the months in force and outside the new ones
+        /// (<paramref name="saved"/>), so months made longer just before midnight close nothing.</summary>
+        public static bool Over(in SeasonWindow inForce, in SeasonWindow saved, float normalizedDate) =>
+            Over(inForce, normalizedDate) && Over(saved, normalizedDate);
+
         /// <summary>From this hour on it is the next night (OperationsRules has the same).</summary>
         private const double NightTurnsHour = 12.0;
 

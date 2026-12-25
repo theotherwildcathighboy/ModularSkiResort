@@ -89,7 +89,13 @@ closes nothing by day. A bowl and a 1.0.x run do the same: they keep the hour of
 all year is never over. In automatic an open trail stays open while its snow holds.
 
 A night of the groomers leads into the next morning. So they ask for the season of that morning (`NightDate`, `GroomsTonight`): no snowcat
-starts on the last evening of the player's months. In automatic they work on after the season while a piste of the area is open.
+starts on the last evening of the player's months. The exception is a next day in the gun season, as with July to May: then they go out. In
+automatic they work on after the season while a piste of the area is open. An area with only 1.0.x runs counts as open (`TrailOpen`).
+
+While new months wait to join, `IsOver` needs a date outside both the old months and the new ones. So months made longer at 23:20 on the last
+day close nothing at midnight.
+
+`IsOverByMorning` is the same answer for the coming morning. The hub reads it as `seasonOver`: on the last evening it says closed for the season.
 
 ## The cache
 

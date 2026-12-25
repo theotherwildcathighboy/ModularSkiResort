@@ -192,8 +192,6 @@ function run(srcDir) {
     // The game never shrinks a bare text node, so a long text beside a button pushed the button out of the panel (seen in the game, not here).
     eq("T3.10b the words of a .syncLine stand in .syncWords", fs.readdirSync(path.join(srcDir, "hub")).filter((n) => n.endsWith(".tsx") &&
       /className=\{styles\.syncLine\}>\s*<LocText/.test(fs.readFileSync(path.join(srcDir, "hub", n), "utf8"))), []);
-    const sb = fs.readFileSync(path.join(srcDir, "hub", "StatusBlock.tsx"), "utf8");
-    eq("T126.11 the summer sentence comes before the night and closed lift states", sb.indexOf("if (todaySummer(live))") > 0 && sb.indexOf("if (todaySummer(live))") < sb.indexOf("if (lifts.kind === \"night\")"), true);
   }
   {
     // r126 (r128 D9): the Today card's lessons are booked at the gate, the skiers count at the first lift top; the row says so.
@@ -3346,14 +3344,13 @@ function run(srcDir) {
       // The status line says the night before the closed-season lines (ResortLive.summer is set on any night with every trail shut), and a
       // closed trail in the calendar's closed season reads "Closed: off-season", not a share or the morning check (both untrue off-season)
       const statusSrc = fs.readFileSync(path.join(srcDir, "hub", "StatusBlock.tsx"), "utf8");
-      const listSrc = fs.readFileSync(path.join(srcDir, "hub", "RunList.tsx"), "utf8"), viewSrc = fs.readFileSync(path.join(srcDir, "hub", "RunsView.tsx"), "utf8");
-      const nightAt = statusSrc.indexOf("if (trailsNightClosed(live, lifts)) return"), summerAt = statusSrc.indexOf("if (todaySummer(live)) {");
-      eq("T-r230.1 status line: night before the closed season; off-season trail line; RunsView reads the calendar season, not summer",
-        [nightAt > 0 && summerAt > nightAt, listSrc.includes("live.openState === 0 && closedSeason ? t(HUB_LOC.runOpenSeason)"),
-          viewSrc.includes("liveOf(areaLive, selected)?.seasonHint === SEASON_HINT.ClosedForSummer") && viewSrc.includes("closedSeason={closedSeason}"),
+      const listSrc = fs.readFileSync(path.join(srcDir, "hub", "RunList.tsx"), "utf8");
+      const nightAt = statusSrc.indexOf("if (trailsNightClosed(live, lifts)) return"), summerAt = statusSrc.indexOf("if (todaySummer(live)");
+      eq("T-r230.1 status line: night before the closed season, that before the lifts' night; off-season trail line",
+        [nightAt > 0 && summerAt > nightAt && statusSrc.indexOf("if (lifts.kind === \"night\")") > summerAt, listSrc.includes("live.openState === 0 && closedSeason ? t(HUB_LOC.runOpenSeason)"),
           R.trailsNightClosed({ outOfHours: true, seasonHint: R.SEASON_HINT ? R.SEASON_HINT.SnowSeason : 1 }, { kind: "closed" }),
           R.trailsNightClosed({ outOfHours: true, seasonHint: 7 }, { kind: "night" })],
-        [true, true, true, true, false]);
+        [true, true, true, false]);
     }
     // A trail closed for the night reads "Closed for the night" whatever the lifts do. A lift whose trails all wait for the morning check
     // reads "no open trail" (C# LiftClosedWhyOf ranks it over the night), so the lifts alone give "closed"
@@ -3372,6 +3369,26 @@ function run(srcDir) {
           R.trailsNightClosed({ outOfHours: true, seasonHint: 4, summer: true, openSeason: true, seasonOwn: true }, lk("closed")),
           R.trailsNightClosed({ outOfHours: true, seasonHint: 1, summer: false, openSeason: false, seasonOwn: false }, lk("night"))],
         [false, false, true, true]);
+      {
+        // three evenings: the last one of the player's months (the trails still count open), an October night on a December map (cold, no trail
+        // open), and a normal winter night. Only the last promises the morning, in the status line, on the trails and on the lifts
+        const base = { outOfHours: true, dark: true, unlitOpenMin: 540, seasonHint: 1, summer: false, openSeason: true, seasonOwn: true, seasonOver: false, lodgeSeason: 5 };
+        const last = { ...base, seasonOver: true }, october = { ...base, seasonHint: 4, summer: true, openSeason: false, seasonOwn: false };
+        const WHY = BIND.LIFT_CLOSED_WHY, gondola = { entity: null, type: "gondola", status: 5, lastRideMin: 1260 }, tram = { ...gondola, type: "tram", status: 0 };
+        const says = (l) => [R.seasonDone(l), R.trailsNightClosed(l, lk("night")), R.seasonOverNight(l), R.trailNightMin(R.trailsNightClosed(l, lk("night")), l, false),
+          R.trailNightMin(R.trailsNightClosed(l, lk("night")), l, true),
+          R.liftClock(gondola, WHY.Night, false, !R.seasonDone(l), 540, R.seasonDone(l)), R.liftClock(gondola, WHY.NoTrail, false, !R.seasonDone(l), 540, R.seasonDone(l))];
+        const opens = { kind: "opens", min: 540 };
+        eq("T-r340.1 no morning is promised out of the season: the last evening of the player's months, an October night before a December winter; a winter night promises it",
+          [says(last), says(october), says(base)],
+          [[true, false, true, R.TRAIL_SEASON_DONE, R.TRAIL_SEASON_DONE, null, null], [true, false, false, 0, 0, null, null], [false, true, false, 540, 540, opens, opens]]);
+        eq("T-r340.2 the last day: closed for the season with its month from the evening on, open by day; at sunset the unlit trails are done and the lit ones go on; a tram still opens; the last ride stays",
+          [R.closedSeasonLine(last, false), R.closedSeasonLine(base, false), R.seasonOverNight({ ...last, outOfHours: false }),
+            R.trailNightMin(false, { ...last, outOfHours: false }, false), R.trailNightMin(false, { ...last, outOfHours: false }, true), R.trailNightMin(false, { ...last, outOfHours: false, dark: false }, false),
+            R.liftClock(tram, WHY.Night, false, false, 540, true), R.liftClock(gondola, WHY.Night, true, false, 540, true),
+            R.todayClock([gondola], lk("night"), new Set(), false, true), R.todayClock([gondola], lk("night"), new Set(), false)],
+          ["autumn", "snow", false, R.TRAIL_SEASON_DONE, 0, 0, opens, { kind: "lastRide", min: 1260 }, null, { kind: "open", min: 540 }]);
+      }
       // The game's December night on Corwen: every trail shut, so the score's summer flag is set (no counted run), seasonHint 4 WaitingForSnow,
       // lodgeSeason 5 (a closed winter), out of hours. That is winter: the night line shows. Only ClosedForSummer (7) hides it
       eq("T-r229.4 a winter night with every trail shut (summer flag set by no counted run) reads the night; ClosedForSummer does not; RunsView passes no off-season flag",
@@ -3739,9 +3756,9 @@ function run(srcDir) {
       [seatsTsx.includes("seatBarParts(r.inside, r.seats)"), seatsTsx.includes("HUB_FMT.seatsOf"), /opacity/.test(seatsTsx), bldTsx.includes("hubTriggers.focusBuilding(r.building)")],
       [true, true, false, true]);
     const seatsCs = fs.readFileSync(path.join(csDir, "Systems", "SeatRules.cs"), "utf8");
-    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88; r15 hazfix: 89; T355c: 90; T352f: 91; r23 hub: 92; r25 hubbuild: 93; r29 objectactions: 94; r30 buildings: 95; r65 liftfeed: 96; r70 fixes: 97; r112 picking: 98; r113 drawconfirm: 99; r114 signs: 100; r143 people in line: 101; r152 season hold: 102; r154 lodge season: 103; r206 loose ends: 104; r228 park wait: 105; r229 night hours: 106; r247 cat track mode: 107; r254 open season + r257 lodge jobs + r255 trail tool checks: 108; r264 base areas: 109; r268 connect refused: 110; trail map areas: 111; r277 grooming sheds and pump houses: 113; r279 sunset: 114; r286 grooming demand: 115; r293 snowfall now and danger cause: 116; r295 lift reason: 117; r296 avalanche legend: 118; r304 even slope: 120; r310 lesson price: 123; r311 lesson demand: 124; r307 map slide line: 122; r301 art style: 125; worth of a day: 126; room without parking: 127; budgets: 128; out of time: 129; season months: 130)",
+    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88; r15 hazfix: 89; T355c: 90; T352f: 91; r23 hub: 92; r25 hubbuild: 93; r29 objectactions: 94; r30 buildings: 95; r65 liftfeed: 96; r70 fixes: 97; r112 picking: 98; r113 drawconfirm: 99; r114 signs: 100; r143 people in line: 101; r152 season hold: 102; r154 lodge season: 103; r206 loose ends: 104; r228 park wait: 105; r229 night hours: 106; r247 cat track mode: 107; r254 open season + r257 lodge jobs + r255 trail tool checks: 108; r264 base areas: 109; r268 connect refused: 110; trail map areas: 111; r277 grooming sheds and pump houses: 113; r279 sunset: 114; r286 grooming demand: 115; r293 snowfall now and danger cause: 116; r295 lift reason: 117; r296 avalanche legend: 118; r304 even slope: 120; r310 lesson price: 123; r311 lesson demand: 124; r307 map slide line: 122; r301 art style: 125; worth of a day: 126; room without parking: 127; budgets: 128; out of time: 129; season months: 130; end of the season: 131)",
       [/MonthFrames = 262144\.0/.test(seatsCs), BIND.HUB_CONTRACT, new RegExp("HubContract = " + BIND.HUB_CONTRACT + ";").test(fs.readFileSync(path.join(csDir, "Systems", "SkiResortHubUISystem.cs"), "utf8"))],
-      [true, 130, true]);
+      [true, 131, true]);
     // 1.1 T351b: the harness scenarios of the lunch break: a roadless linked row, a roadless unlinked row, the break off (header tip), the Today row
     const lunchSc = (n) => sc["Ash Flat (runs, lifts, problems), " + n];
     eq("T-seats.15 harness (T351b): roadless linked and roadless unlinked rows exist in the scenarios; the lunch off scenario turns every row off and has no lunches",

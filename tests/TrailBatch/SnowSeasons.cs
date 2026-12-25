@@ -202,6 +202,9 @@ namespace TrailBatch
             Check(OffSeasonRules.GroomsTonight(false, false, false, true) && !OffSeasonRules.GroomsTonight(false, false, false, false) &&
                   !OffSeasonRules.GroomsTonight(false, false, true, true) && OffSeasonRules.GroomsTonight(true, false, true, false) &&
                   OffSeasonRules.GroomsTonight(false, true, false, false), W, "GroomsTonight");
+            // an area with only the old runs of a 1.0.x city keeps its cat track machine beside an area with a trail, open or not
+            Check(OffSeasonRules.TrailOpen(true, false, false) && OffSeasonRules.TrailOpen(true, true, true) && !OffSeasonRules.TrailOpen(true, true, false) &&
+                  OffSeasonRules.TrailOpen(false, true, false), W, "TrailOpen");
             // the night before the opening month belongs to the season, over the New Year too
             float eve = SeasonWindowRules.NightDate((10f + 23f / 24f) / 12f, 23.0, 12), year = SeasonWindowRules.NightDate((11f + 0.75f) / 12f, 18.0, 12);
             Check(SeasonWindowRules.InDates(windows[1], eve) && (year < 0.001f || year > 0.999f) && SeasonWindowRules.NightDate(0.3f, 11.9, 12) == 0.3f, W,

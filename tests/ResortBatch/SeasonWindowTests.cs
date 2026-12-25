@@ -288,6 +288,20 @@ namespace ResortBatch
             Check(!SeasonWindowRules.EditDone(1000u, 1000u) && !SeasonWindowRules.EditDone(1000u, 1000u + hour - 1u) && SeasonWindowRules.EditDone(1000u, 1000u + hour),
                 "SW-11", "new months join too early or not at all");
             Check(!SeasonWindowRules.EditDone(uint.MaxValue - 5u, 100u) && SeasonWindowRules.EditDone(uint.MaxValue - 5u, hour), "SW-11", "the frame counter's turn breaks the wait");
+            // December to March made longer to April on March 31 at 23:20: the old months count to 00:20, and nothing closes at midnight
+            SeasonClimate c = December(Normal);
+            SeasonWindow march = SeasonWindowRules.OwnMonths(c, 11, 2), april = SeasonWindowRules.OwnMonths(c, 11, 3), map = Auto(c, 0f);
+            float At(double month, double hours) => (float)((month + hours / 24.0) / 12.0);   // one day a month
+            int closed = 0;
+            for (int minute = 0; minute <= 60; minute++)
+            {
+                float d = At(2, 23.0 + (20 + minute) / 60.0);
+                if (SeasonWindowRules.Over(march, april, d) || SeasonWindowRules.Over(march, map, d) || (minute == 60 && SeasonWindowRules.Over(april, d)))
+                    closed++;
+            }
+            Check(closed == 0, "SW-16", $"months made longer at 23:20 close the trails in {closed} of 61 minutes");
+            Check(SeasonWindowRules.Over(march, march, At(3, 0.1)) && !SeasonWindowRules.Over(april, march, At(3, 0.1)) && SeasonWindowRules.Over(march, april, At(4, 0.1)), "SW-16",
+                "a season without new months does not end, one made shorter ends before the new months join, or one past both sets goes on");
         }
 
         private static void VanillaCurves()

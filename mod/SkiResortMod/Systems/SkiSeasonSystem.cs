@@ -264,10 +264,16 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The date is outside the area's own months: its open trails close from midnight on. Never in automatic.</summary>
-        internal bool IsOver(Entity sign)
+        internal bool IsOver(Entity sign) => OverAt(sign, true);
+
+        /// <summary>IsOver for the coming morning (from noon on: tomorrow): no trail of the area opens then, whatever snow lies.</summary>
+        internal bool IsOverByMorning(Entity sign) => OverAt(sign, false);
+
+        private bool OverAt(Entity sign, bool now)
         {
             SeasonWindow w = WindowOf(sign);
-            return SeasonWindowRules.Over(w, m_Date);
+            SeasonWindow saved = m_Edits.ContainsKey(sign) ? SavedOf(sign) : w;   // new months that wait to join
+            return SeasonWindowRules.Over(w, saved, now ? m_Date : m_NightDate);
         }
 
         /// <summary>Snowcats work in the area tonight (OffSeasonRules.GroomsTonight). <paramref name="trailOpen"/>: one of its groomed trails is
@@ -276,7 +282,7 @@ namespace SkiResortMod.Systems
         {
             SeasonWindow w = WindowOf(sign);
             return OffSeasonRules.GroomsTonight(SeasonWindowRules.Guns(w, m_NightDate, m_GunsNight), SeasonWindowRules.Open(w, m_NightDate, m_OpenNight),
-                                                SeasonWindowRules.Over(w, m_NightDate), trailOpen);
+                                                IsOverByMorning(sign), trailOpen);
         }
 
         /// <summary>Fills <paramref name="into"/> with the areas that have trails, and Entity.Null.</summary>

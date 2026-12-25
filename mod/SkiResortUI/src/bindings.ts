@@ -22,7 +22,7 @@ export const GROUP = "skiResort";
  * only when C#'s `contract` equals this. On a mismatch, the panel shows the Build strip and the tree controls (CORE only) and
  * says why.
  */
-export const HUB_CONTRACT = 130;
+export const HUB_CONTRACT = 131;
 
 /** The `contract` value while the C# binding is absent (the fallback). Real contracts start at 1. */
 export const CONTRACT_ABSENT = 0;
@@ -1446,6 +1446,9 @@ export interface ResortLive {
   /** The map's own dates, also while the player's are in force. -1 = the climate has no ski season. */
   seasonMapOpen: number;
   seasonMapClose: number;
+  /** The player's months are over by the coming morning (C# SkiSeasonSystem.IsOverByMorning): from noon of the last day on no trail opens
+   *  again, whatever snow lies. Always false with the map's months. */
+  seasonOver: boolean;
   /** What a day at the area is worth to a guest in percent, 100..300 (C# SkiWorthRules.DayWorth: its attraction when fully open, 100 at
    *  least). The price curves stretch by it (hubRules.priceFactor and the others take it as a factor). -1 unknown. */
   dayWorthPct: number;

@@ -11,12 +11,12 @@ import { useCallback, useEffect, useMemo, useRef } from "react";
 import type { RefObject } from "react";
 import { useValue } from "cs2/api";
 import { Unit } from "cs2/l10n";
-import { LIFT_FEED, LIFT_STATUS, NULL_ENTITY, SEASON_HINT, entityId, hubTriggers, liftLine$, liftRiders$, lifts$, problems$, resortLive$, resorts$, selectedResort$, skiDay$ } from "../bindings";
+import { LIFT_FEED, LIFT_STATUS, NULL_ENTITY, entityId, hubTriggers, liftLine$, liftRiders$, lifts$, problems$, resortLive$, resorts$, selectedResort$, skiDay$ } from "../bindings";
 import type { LiftRiderCount, LiftRidersState, LiftRow, ProblemRow } from "../bindings";
 import { useT } from "../l10n";
 import {
   liftFactsOf, liftKey, liftRowShown, liftTypesOf, liftLineRowShown, liveOf, loneStations, partnerPlaced, pickFolds, rodeToday,
-  LIFTS_OPEN_MIN, skiDayOf, todaySummer,
+  LIFTS_OPEN_MIN, seasonDone, skiDayOf, todaySummer,
 } from "./hubRules";
 import { NO_FOCUS, editLift$, focused$ } from "./hubState";
 import { HUB_LOC, LIFT_ROW_DEBRIS, LIFT_ROW_STORM, LIFT_STATUS_TEXT, LIFT_TYPE } from "./hubText";
@@ -88,7 +88,8 @@ export function LiftsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): 
   const rode = rodeToday(skiDayOf(day, selected));
   const summer = todaySummer(liveOf(live, selected));
   const liveNow = liveOf(live, selected);
-  const areaNight = !!liveNow && liveNow.outOfHours === true && liveNow.seasonHint !== SEASON_HINT.ClosedForSummer;
+  const done = seasonDone(liveNow);
+  const areaNight = !!liveNow && liveNow.outOfHours === true && !done;
   // The lifts' geometry facts by row name (stable between renders while problems$ holds still, so the rows' memo holds)
   const factsByName = useMemo(() => {
     const m = new Map<string, ProblemRow[]>();
@@ -175,6 +176,7 @@ export function LiftsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): 
                 summer={summer}
                 rodeToday={rode}
                 areaNight={areaNight}
+                seasonDone={done}
                 areaOpen={!!liveNow && !liveNow.summer}
                 unlitOpenMin={liveNow ? liveNow.unlitOpenMin : LIFTS_OPEN_MIN}
                 lineN={l.hasBase ? lineNOf.get(entityId(l.entity)) ?? 0 : 0}

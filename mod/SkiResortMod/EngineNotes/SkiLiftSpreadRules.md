@@ -53,7 +53,9 @@ bulldozed, switched off or moved counts as it stands.
 
 Guests walk to the nearest lift that takes them. A lift the player closed or one without power is passed over (`IsOutOfService`), so the
 next one in reach is fed. Snow, night and season closures do not change the layout.
+An upper lift that is reached only from a closed lift still reads as fed.
 
 A lift with a rider today never reads as unreached (`FeedShown`). Example: snow closes the nearest lift, and guests walk to the next one.
 After midnight, the riders of the day before count until the first lift hour is over.
+This memory of riders is not saved: after a load it starts empty.
 The mod writes the line again only when the text changes. A different distance to the nearest lodge is not a change.

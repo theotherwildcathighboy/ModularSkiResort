@@ -589,6 +589,8 @@ Appended fields and bindings by contract:
   The demand words, the full prices and the track colors are the average over them. An empty array means not known, and the hub shows the plain curves.
 - 127 (room without parking): `ResortLive` has `skiDaysRoom` after `passTicket`. It is the capacity at once without the parking term
   (`SkiDayAreaView.Room`), -1 unknown. The state (Full or Room) reads it, because full lots hold back only guests who drive.
+- 131 (end of the season): `ResortLive` has `seasonOver` after `seasonMapClose`: the player's months are over by the coming morning
+  (`SkiSeasonSystem.IsOverByMorning`), so from noon of the last day on. Always false with the map's months. Every path writes it.
 - 130 (season months of a ski area): `ResortLive` has `seasonOpen`, `seasonClose` and `seasonOwn` after `openSeason`: the opening and the last
   month in force. `seasonMapOpen` and `seasonMapClose` are the map's own. The months are 0 to 11, and -1 = the climate has no ski season.
   `seasonOwn` = the player's own months. New trigger `setAreaSeason(sign, months)`: opening month | last month << 4. The map's own two months

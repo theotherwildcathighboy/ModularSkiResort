@@ -188,8 +188,10 @@ export interface LiftLineProps {
   summer: boolean;
   /** The area had lift rides in today's ski day (hubRules.rodeToday): a lift closed for the night then reads "Last ride", else "Opens" */
   rodeToday: boolean;
-  /** The area is outside its lift hours (not in the closed summer): a lift held by "no open trail" then reads the night clock too */
+  /** The area is outside its lift hours (not out of the season): a lift held by "no open trail" then reads the night clock too */
   areaNight: boolean;
+  /** hubRules.seasonDone of the area: only a tram names the hour it opens */
+  seasonDone: boolean;
   /** A trail of the area counts open (ResortLive.summer off) */
   areaOpen: boolean;
   /** ResortLive.unlitOpenMin: when a lift with unlit trails only opens (-1 = not today) */
@@ -206,9 +208,9 @@ export interface LiftLineProps {
   onRenameClose: () => void;
 }
 
-function LiftLine2Impl({ row, partner, t, words, why, opensMin, feed, service, typeWords, summer, rodeToday, areaNight, areaOpen, unlitOpenMin, lineN, facts, focused, renaming, onPick, onPen, onRename, onRenameClose }: LiftLineProps): JSX.Element {
+function LiftLine2Impl({ row, partner, t, words, why, opensMin, feed, service, typeWords, summer, rodeToday, areaNight, seasonDone, areaOpen, unlitOpenMin, lineN, facts, focused, renaming, onPick, onPen, onRename, onRenameClose }: LiftLineProps): JSX.Element {
   // "Open until HH:MM" while it takes riders, "Last ride" after it closed today, "Opens" before the first chair (hubRules.liftClock)
-  const clock = liftClock(row, why, rodeToday, areaNight, unlitOpenMin);
+  const clock = liftClock(row, why, rodeToday, areaNight, unlitOpenMin, seasonDone);
   const twelve = useTwelveHour();   // a hook: called on every render
   const clockTime = clock ? clockText(clock.min, twelve) : null;
   const noRiders = feed === LIFT_FEED.NoWayIn || feed === LIFT_FEED.OnlyFromUnfed;

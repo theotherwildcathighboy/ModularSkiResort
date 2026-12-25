@@ -78,6 +78,8 @@ A drive is a function of the city and the clock. So nothing is saved. The input 
   These need a running clock. A city that stays paused after a load at night shows no snowcats until it runs.
 - A few inputs may differ from the evening: a trail that got snow, or a closing that changed. Then the drives differ a little.
 
+Season months changed in the night do not stop a shed tour that is under way. The new months count from the next evening.
+
 Things that change in the night do not change the drives. A gun, a sign or a rope that comes after the plan is not avoided before the next
 evening. A load makes the plan again with what stands then.
 

@@ -216,6 +216,8 @@ namespace SkiResortMod.Systems
         public int SeasonOpen, SeasonClose;
         public bool SeasonOwn;
         public int SeasonMapOpen, SeasonMapClose;
+        // The player's months are over by the coming morning (SkiSeasonSystem.IsOverByMorning): from noon of the last day on.
+        public bool SeasonOver;
 
         /// <summary>The terms NetMonth was computed from (-1 unknown).</summary>
         public HubMonthMoney NetTerms => new HubMonthMoney
@@ -3289,6 +3291,7 @@ namespace SkiResortMod.Systems
                 live.Snow = m_SnowReport.GetReport(sign);
                 live.OpenSeason = m_Seasons.IsOpen(sign);
                 live.SeasonOwn = m_Seasons.WindowOf(sign).Own;   // in force, like OpenSeason
+                live.SeasonOver = m_Seasons.IsOverByMorning(sign);
                 SeasonWindow dates = m_Seasons.SavedOf(sign);     // a click shows at once
                 live.SeasonOpen = SeasonWindowRules.OpenMonth(dates);
                 live.SeasonClose = SeasonWindowRules.CloseMonth(dates);
@@ -4559,7 +4562,7 @@ namespace SkiResortMod.Systems
                 h = Mix(h, (uint)(r.LodgeSeason + 1));
                 h = Mix(h, r.OutOfHours ? 1u : 0u);
                 h = Mix(h, (r.Dark ? 1u : 0u) | ((uint)(r.UnlitOpenMin + 1) << 1) | ((uint)(r.UnlitCloseMin + 1) << 16));
-                h = Mix(h, (r.OpenSeason ? 1u : 0u) | (r.SeasonOwn ? 2u : 0u) | ((uint)(r.SeasonOpen + 1) << 4) | ((uint)(r.SeasonClose + 1) << 8) |
+                h = Mix(h, (r.OpenSeason ? 1u : 0u) | (r.SeasonOwn ? 2u : 0u) | (r.SeasonOver ? 4u : 0u) | ((uint)(r.SeasonOpen + 1) << 4) | ((uint)(r.SeasonClose + 1) << 8) |
                            ((uint)(r.SeasonMapOpen + 1) << 12) | ((uint)(r.SeasonMapClose + 1) << 16));
                 h = Mix(h, (uint)(r.DayWorthPct + 1));
                 h = Mix(h, (uint)r.PassLimit);

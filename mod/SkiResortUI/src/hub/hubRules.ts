@@ -2892,12 +2892,12 @@ export function convertWaiting(c: ConvertState | null | undefined): boolean {
  *  read "Closed for the summer"). The score's summer mode means only "no trail counts"; the lodge season (C# LodgeSeasonOf, the
  *  calendar) and openSeason say why: "convert" in the open season while the old runs wait for the conversion, "snow" in the open season
  *  with no open trail (it waits for snow: a November before the first snow read "Closed for the summer"), "autumn" one or two months before the open season (todayAutumn) and always
- *  outside the player's own months (they can end in a winter), else "summer". */
+ *  outside the player's own months (they can end in a winter) and on the last evening of them, else "summer". */
 export type ClosedSeasonLine = "convert" | "snow" | "autumn" | "summer";
 export function closedSeasonLine(l: ResortLive | null | undefined, waiting: boolean): ClosedSeasonLine {
   const season = l ? l.lodgeSeason : -1;
   const own = !!l && l.seasonOwn === true;
-  const open = (season === LODGE_SEASON.Winter && !own) || (!!l && l.openSeason === true);
+  const open = !(l && l.seasonOver === true) && ((season === LODGE_SEASON.Winter && !own) || (!!l && l.openSeason === true));
   if (waiting && (open || season === LODGE_SEASON.Spring)) return "convert";
   if (open) return "snow";
   return l && (own || todayAutumn(l)) ? "autumn" : "summer";
@@ -3072,24 +3072,42 @@ export function areaLifts(lifts: readonly LiftRow[], counts: ReadonlyArray<{ ent
   return todayLifts(lifts, closedLiftIds(counts), nightLiftIds(counts));
 }
 
+/** What seasonDone reads. */
+type SeasonFacts = Pick<ResortLive, "seasonHint"> & Partial<Pick<ResortLive, "summer" | "openSeason" | "seasonOver">>;
+
+/** Out of the season: no trail of the area opens in the coming morning, whatever its snow. So nothing promises the morning: the status line,
+ *  the trails and the lifts all ask here. The calendar's off-season (ClosedForSummer), a date out of the season with no trail open (a cold
+ *  October before a December winter), or the player's months over by the morning (seasonOver, from noon of the last day on). */
+export function seasonDone(l: SeasonFacts | null | undefined): boolean {
+  return !!l && (l.seasonHint === SEASON_HINT.ClosedForSummer || (l.summer === true && l.openSeason === false) || l.seasonOver === true);
+}
+
+/** The nights from the last evening of the player's months on: the status line says the season is over, also while the trails count open. */
+export function seasonOverNight(l: Pick<ResortLive, "outOfHours"> & Partial<Pick<ResortLive, "seasonOver">> | null | undefined): boolean {
+  return !!l && l.seasonOver === true && l.outOfHours === true;
+}
+
 /** The trail rows read the night close ("Closed for the night", then the snow line only when the snow would keep the trail shut in the
  *  morning, nightSnowLineShown): the area is outside its lift hours (ResortLive.outOfHours, C# the lifts' own hours rule), or the lifts
- *  say so (areaLifts kind night). Never in the closed season (seasonHint ClosedForSummer: the calendar's off-season, no snow). Not from
+ *  say so (areaLifts kind night). Never out of the season (seasonDone). Not from
  *  the lifts alone: at 22:26 every lift of an area whose trails all waited for the morning check read "no open trail" (C# LiftClosedWhyOf
  *  ranks it over the night), so the trail fell back to its snow line. Not from ResortLive.summer either: the score sets it whenever no
- *  trail counts open, so a winter night with every trail shut read as off-season (measured in game, a December night on Corwen). Only with
- *  the date out of the area's season (openSeason false): then no trail opens in the morning, whatever the weather hint says. */
-export function trailsNightClosed(live: (Pick<ResortLive, "outOfHours" | "seasonHint"> & Partial<Pick<ResortLive, "summer" | "openSeason">>) | null | undefined,
-  lifts: TodayLifts): boolean {
-  if (live && (live.seasonHint === SEASON_HINT.ClosedForSummer || (live.summer === true && live.openSeason === false))) return false;
+ *  trail counts open, so a winter night with every trail shut read as off-season (measured in game, a December night on Corwen). */
+export function trailsNightClosed(live: (Pick<ResortLive, "outOfHours"> & SeasonFacts) | null | undefined, lifts: TodayLifts): boolean {
+  if (seasonDone(live)) return false;
   return (!!live && live.outOfHours === true) || lifts.kind === "night";
 }
 
+/** trailNightMin of a trail that is closed now and does not open again this season, while it may still count open. */
+export const TRAIL_SEASON_DONE = -2;
+
 /** When a trail closed for the night opens again (minutes after midnight): 0 = it is not closed for the night, -1 = it stays closed (no
- *  lights, and no daylight today). `areaNight` = trailsNightClosed. A trail without lights also closes with the sun (ResortLive.dark) while
- *  the lit ones go on. Never by the dark in the closed season. */
-export function trailNightMin(areaNight: boolean, live: Pick<ResortLive, "dark" | "unlitOpenMin" | "seasonHint"> | null | undefined, lit: boolean): number {
-  const dark = !lit && !!live && live.dark === true && live.seasonHint !== SEASON_HINT.ClosedForSummer;
+ *  lights, and no daylight today), TRAIL_SEASON_DONE on the last evening of the player's months. `areaNight` = trailsNightClosed. A trail without lights also closes with the sun (ResortLive.dark) while
+ *  the lit ones go on. Never by the dark out of the season (seasonDone). */
+export function trailNightMin(areaNight: boolean, live: (Pick<ResortLive, "dark" | "unlitOpenMin"> & Partial<Pick<ResortLive, "outOfHours">> & SeasonFacts) | null | undefined,
+  lit: boolean): number {
+  const dark = !lit && !!live && live.dark === true;
+  if (live && seasonDone(live)) return live.seasonOver === true && (dark || live.outOfHours === true) ? TRAIL_SEASON_DONE : 0;
   if (!areaNight && !dark) return 0;
   return lit || !live || !Number.isFinite(live.unlitOpenMin) ? LIFTS_OPEN_MIN : live.unlitOpenMin < 0 ? -1 : live.unlitOpenMin;
 }
@@ -3135,13 +3153,19 @@ export function todayLastRide(lifts: readonly LiftRow[], ids?: ReadonlySet<strin
  *  (LiftRow.lastRideMin, C# SkiLiftDayRules.PostedMinute: a quarter hour). "lastRide": closed for the night after the area had rides
  *  today (the ski day rolls at 05:00). "opens": closed for the night before any ride today (LIFTS_OPEN_MIN). null: no clock (a lift
  *  stopped, closed for another reason, unfinished, or no time known). `why` = LiftRiderCount.closedWhy of its base station,
- *  `unlitOpenMin` = ResortLive.unlitOpenMin (a lift with unlit trails only opens with them; -1 = not today). */
+ *  `unlitOpenMin` = ResortLive.unlitOpenMin (a lift with unlit trails only opens with them; -1 = not today). `done` = seasonDone of the
+ *  area: only a tram still says when it opens, it runs for sightseers. */
 export type LiftClock = { kind: "closes" | "lastRide" | "opens"; min: number } | null;
 
-export function liftClock(row: LiftRow, why: number, rodeToday: boolean, areaNight = false, unlitOpenMin = LIFTS_OPEN_MIN): LiftClock {
+export function liftClock(row: LiftRow, why: number, rodeToday: boolean, areaNight = false, unlitOpenMin = LIFTS_OPEN_MIN, done = false): LiftClock {
+  const c = liftClockAnyDay(row, why, rodeToday, areaNight, unlitOpenMin);
+  return done && c && c.kind === "opens" && row.type !== "tram" ? null : c;
+}
+
+function liftClockAnyDay(row: LiftRow, why: number, rodeToday: boolean, areaNight: boolean, unlitOpenMin: number): LiftClock {
   if (!row) return null;
   // Closed for the night: a lift held by "no open trail" (status Closed; C# LiftClosedWhyOf ranks NoTrail over Night, so its why is NoTrail)
-  // reads the same clock as the tram that kept Running. `areaNight` = the area is outside its lift hours (never in the closed summer).
+  // reads the same clock as the tram that kept Running. `areaNight` = the area is outside its lift hours (never out of the season).
   if (row.status === LIFT_STATUS.Closed && (nightWhy(why) || (areaNight && why === LIFT_CLOSED_WHY.NoTrail))) {
     if (!rodeToday) return why === LIFT_CLOSED_WHY.Dark && unlitOpenMin < 0 ? null : { kind: "opens", min: why === LIFT_CLOSED_WHY.Dark ? unlitOpenMin : LIFTS_OPEN_MIN };
     return row.lastRideMin >= 0 ? { kind: "lastRide", min: row.lastRideMin } : null;
@@ -3157,10 +3181,10 @@ export function liftClock(row: LiftRow, why: number, rodeToday: boolean, areaNig
 
 /** The Today card's clock row, the same rule as the rows: while a lift runs, "close" = the latest posted last ride of the
  *  running lifts; with none running, "last" = the latest posted last ride once the area had rides today, else "open" (the first chair)
- *  while it is closed for the night. null = the dash (closed for another reason before any ride, or no time known). */
+ *  while it is closed for the night and opens again (`over` = ResortLive.seasonOver: it does not). null = the dash (closed for another reason before any ride, or no time known). */
 export type TodayClock = { kind: "close" | "last" | "open"; min: number } | null;
 
-export function todayClock(lifts: readonly LiftRow[], state: TodayLifts, runningIds: ReadonlySet<string>, rodeToday: boolean): TodayClock {
+export function todayClock(lifts: readonly LiftRow[], state: TodayLifts, runningIds: ReadonlySet<string>, rodeToday: boolean, over = false): TodayClock {
   if (state.kind === "none") return null;
   if (!noLiftRuns(state)) {
     const m = todayLastRide(lifts, runningIds);
@@ -3170,7 +3194,7 @@ export function todayClock(lifts: readonly LiftRow[], state: TodayLifts, running
     const m = todayLastRide(lifts);
     return m >= 0 ? { kind: "last", min: m } : null;
   }
-  return state.kind === "night" ? { kind: "open", min: LIFTS_OPEN_MIN } : null;
+  return state.kind === "night" && !over ? { kind: "open", min: LIFTS_OPEN_MIN } : null;
 }
 
 /** The sum of the capacities the rows hold (LiftRow.capacityPerHour >= 0: a lift that carries, or one closed for the night; "–" rows add

@@ -43,7 +43,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The contract number (bindings.ts HUB_CONTRACT). Bump both together whenever a binding, trigger, field or meaning
         /// changes (Engine notes: Near HubContract lists what each number appended).</summary>
-        public const int HubContract = 130;   // Engine notes: EngineNotes/SkiResortHubUISystem.md (Near HubContract) lists what each number appended
+        public const int HubContract = 131;   // Engine notes: EngineNotes/SkiResortHubUISystem.md (Near HubContract) lists what each number appended
 
         /// <summary>The `contract` value the UI reads as "C# absent" (bindings.ts CONTRACT_ABSENT). Pushed after the one-shot "!!!"
         /// until the next load: the UI then shows its "not connected" notice instead of launchers that do nothing.</summary>
@@ -4348,7 +4348,7 @@ namespace SkiResortMod.Systems
                 writer.Write(r.UnlitCloseMin);
                 writer.PropertyName("openSeason");
                 writer.Write(r.OpenSeason);
-                // The season's dates in force (months 0..11, -1 = never open), whether they are the player's own, and the map's. Every path writes all five.
+                // The season's dates in force (months 0..11, -1 = never open), whether they are the player's own, and the map's. Every path writes all six.
                 writer.PropertyName("seasonOpen");
                 writer.Write(r.SeasonOpen);
                 writer.PropertyName("seasonClose");
@@ -4359,6 +4359,8 @@ namespace SkiResortMod.Systems
                 writer.Write(r.SeasonMapOpen);
                 writer.PropertyName("seasonMapClose");
                 writer.Write(r.SeasonMapClose);
+                writer.PropertyName("seasonOver");
+                writer.Write(r.SeasonOver);
                 // The worth of a day, the pass limit and the passes in force. Every path writes all three.
                 writer.PropertyName("dayWorthPct");
                 writer.Write(r.DayWorthPct);

@@ -16,7 +16,7 @@ import type { RunLive, RunRow } from "../bindings";
 import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
 import { isRunKind } from "./buildItems";
-import { DANGER_WORDS, PATROL_RADIUS_M, hectares, isCatTrackRow, closedWaitsForCheck, nightSnowLineShown, sameFields, snowBarsCm } from "./hubRules";
+import { DANGER_WORDS, PATROL_RADIUS_M, TRAIL_SEASON_DONE, hectares, isCatTrackRow, closedWaitsForCheck, nightSnowLineShown, sameFields, snowBarsCm } from "./hubRules";
 import { clockText } from "./trailMapRules";
 import { sendHoverRun } from "./hubState";
 import { HUB_FMT, HUB_LOC, bandEntry, runFeaturesEntry } from "./hubText";
@@ -42,7 +42,7 @@ export interface RunLineProps {
   offSeason: boolean;
   /** hubRules.trailNightMin: when this trail opens again while it is closed for the night (the trail text leads with that), 0 = it is not. */
   night: number;
-  /** the calendar's closed season (seasonHint ClosedForSummer): a closed trail reads "Closed: off-season". */
+  /** out of the season (hubRules.seasonDone): a closed trail reads "Closed: off-season". */
   closedSeason: boolean;
   /** The trail its loose top / bottom stops short of (RunRow.joinTop / joinBottom, named by RunsView), null = that end has none. */
   joinTop: string | null;
@@ -147,9 +147,9 @@ function trailState(row: RunRow, live: RunLive | undefined, gating: boolean, t: 
   const until = live ? clockText(live.hazardUntilMin, twelve) : null;
   // At night the trail reads the night first (the status line's words); its snow line follows only when the snow would still keep it
   // shut in the morning (hubRules.nightSnowLineShown)
-  const nightLine = night < 0 ? t(HUB_LOC.runOpenNoDaylight)
+  const nightLine = night === TRAIL_SEASON_DONE ? t(HUB_LOC.runOpenSeason) : night < 0 ? t(HUB_LOC.runOpenNoDaylight)
     : night ? <LocText key="nt" entry={HUB_FMT.statusLineNight} args={{ TIME: clockText(night, twelve) ?? "–" }} /> : null;
-  const snowAtNight = night && openLine && nightSnowLineShown(live) ? openLine : null;
+  const snowAtNight = night && night !== TRAIL_SEASON_DONE && openLine && nightSnowLineShown(live) ? openLine : null;
   return {
     open: night ? nightLine : openLine,
     depth,

@@ -13,11 +13,11 @@ import type { RefObject } from "react";
 import { useValue } from "cs2/api";
 import { Button } from "cs2/ui";
 import { FOCUS_DISABLED } from "cs2/input";
-import { NULL_ENTITY, SEASON_HINT, city$, drawRun$, entityId, isNullEntity, joinRefused$, sameEntity, hubTriggers, liftRiders$, lifts$, pisteMap$, quickRuns$, resortLive$, runLive$, runs$, selectedResort$ } from "../bindings";
+import { NULL_ENTITY, city$, drawRun$, entityId, isNullEntity, joinRefused$, sameEntity, hubTriggers, liftRiders$, lifts$, pisteMap$, quickRuns$, resortLive$, runLive$, runs$, selectedResort$ } from "../bindings";
 import type { Entity } from "cs2/utils";
 import type { RunRow } from "../bindings";
 import { useT } from "../l10n";
-import { areaLifts, liveOf, parkUncounted, runLiveMap, todaySummer, trailListOrder, trailNightMin, trailsNightClosed } from "./hubRules";
+import { areaLifts, liveOf, parkUncounted, runLiveMap, seasonDone, todaySummer, trailListOrder, trailNightMin, trailsNightClosed } from "./hubRules";
 import { focused$, reshapeRun$, sendHoverRun } from "./hubState";
 import { HUB_LOC } from "./hubText";
 import { CheckBox, Divider, Tip, cx, useFalling, useNumberSamples, useRowRename } from "./parts";
@@ -72,13 +72,13 @@ export function RunsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): J
   const areaLive = useValue(resortLive$);
   const seasonLive = isNullEntity(selected) ? null : liveOf(areaLive, selected);
   const offSeason = todaySummer(liveOf(areaLive, selected));   // On toggles read on-but-idle off-season
-  // The area is closed for the night: the trail text leads with it. Not in the closed season
+  // The area is closed for the night: the trail text leads with it. Not out of the season
   // (hubRules.trailsNightClosed: the area's lift hours first, whatever the lifts do)
   const night = trailsNightClosed(liveOf(areaLive, selected),
     areaLifts(liftsOf(lifts, selected), riders && riders.ready && sameEntity(riders.sign, selected) ? riders.lifts : null));
   const nightOf = (r: RunRow): number => trailNightMin(night, liveOf(areaLive, selected), r.lightSpacingM > 0);   // no lights: from sunset on
-  // The calendar's closed season (not ResortLive.summer, which only says no trail counts open): a closed trail reads off-season
-  const closedSeason = liveOf(areaLive, selected)?.seasonHint === SEASON_HINT.ClosedForSummer;
+  // Out of the season (not ResortLive.summer alone, which only says no trail counts open): a closed trail reads off-season
+  const closedSeason = seasonDone(liveOf(areaLive, selected));
   const focusedId = focused.kind === "run" ? entityId(focused.entity) : "";
   const gating = city.snowGating;
 

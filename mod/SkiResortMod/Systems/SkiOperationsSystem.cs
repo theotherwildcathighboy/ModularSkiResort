@@ -105,7 +105,7 @@ namespace SkiResortMod.Systems
         private readonly List<Unit> m_Ruins = new List<Unit>();   // destroyed ones: the hub's rows only
         private readonly List<float2> m_Tops = new List<float2>(), m_Bottoms = new List<float2>();
         private float[] m_Share = new float[16];
-        private readonly HashSet<Entity> m_OpenAreas = new HashSet<Entity>();   // the areas with an open piste at the last snow pass
+        private readonly HashSet<Entity> m_PisteAreas = new HashSet<Entity>(), m_OpenAreas = new HashSet<Entity>();   // the areas with a piste, with an open one: the last snow pass
         private bool m_OpenRead;
 
         private bool m_Game, m_Disabled;
@@ -301,9 +301,10 @@ namespace SkiResortMod.Systems
         private bool ForceOf(Entity sign) => OperationsRules.InForceFor(m_LastFreeKey, m_Seasons.KeyOf(sign), m_Seasons.ClimateKey);
 
         /// <summary>Snowcats work in the ski area tonight, by the season alone (SkiSeasonSystem.GroomsTonight): the snow model, the tours of the
-        /// sheds and the machines on the tracks all ask here. Before the first snow pass of a load the trails count as open.</summary>
+        /// sheds and the machines on the tracks all ask here.</summary>
         internal bool GroomsTonight(Entity gate) =>
-            m_Seasons.GroomsTonight(gate, !m_OpenRead || (gate == Entity.Null ? m_OpenAreas.Count > 0 : m_OpenAreas.Contains(gate)));
+            m_Seasons.GroomsTonight(gate, gate == Entity.Null ? OffSeasonRules.TrailOpen(m_OpenRead, m_PisteAreas.Count > 0, m_OpenAreas.Count > 0)
+                                                              : OffSeasonRules.TrailOpen(m_OpenRead, m_PisteAreas.Contains(gate), m_OpenAreas.Contains(gate)));
 
         private int Tonight() =>
             OperationsRules.NightOf(SkiDayRules.DayKey(m_Time.year, m_Time.normalizedDate, m_Time.daysPerYear), SkiDayRules.HourOf(m_Time.normalizedTime));
@@ -582,10 +583,17 @@ namespace SkiResortMod.Systems
         /// grooming window, the part of the guns that has water, and no free groomer snow. During the grace everything is open.</summary>
         internal void Feed(Dictionary<Entity, TrailSnowModel> models, in TrailSnowEnv env)
         {
+            m_PisteAreas.Clear();
             m_OpenAreas.Clear();
             foreach (KeyValuePair<Entity, TrailSnowModel> kv in models)
-                if (kv.Value.State == RunSnowState.Open && kv.Value.Features.IsPiste)
-                    m_OpenAreas.Add(m_Seasons.AreaOf(kv.Key));
+            {
+                if (!kv.Value.Features.IsPiste)
+                    continue;
+                Entity gate = m_Seasons.AreaOf(kv.Key);
+                m_PisteAreas.Add(gate);
+                if (kv.Value.State == RunSnowState.Open)
+                    m_OpenAreas.Add(gate);
+            }
             m_OpenRead = true;
             try
             {
