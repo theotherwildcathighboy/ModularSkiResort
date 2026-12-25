@@ -142,6 +142,24 @@ namespace SkiResortMod.Systems
         /// <summary>The tool picks a node or an edge handle within this (plan, m).</summary>
         public const float HandlePickM = 8f;
 
+        /// <summary>A plain press on a node handle: an end draws on from it (a new stroke starts there), an inner node is dragged. Alt + press
+        /// drags an end too. The same for a pending piece and a built trail, so going on from an end never bends the trail.</summary>
+        public static bool EndDrawsOn(int node, int count, bool alt) => !alt && count > 0 && (node == 0 || node == count - 1);
+
+        /// <summary>A wall handle of an end reaches only this far past the end (m, the radius of its dot).</summary>
+        public const float EndWallPastM = 2.5f;
+
+        /// <summary>The point lies past end node <paramref name="k"/> by more than EndWallPastM: a press there goes on from the trail and never
+        /// takes the end's wall handle. False at an inner node.</summary>
+        public static bool PastEnd(TrailShape s, int k, float2 p)
+        {
+            if (s == null || s.Count < 2 || (k != 0 && k != s.Count - 1))
+                return false;
+            float2 outward = s.Pos[k] - s.Pos[k == 0 ? 1 : k - 1];
+            float len = math.length(outward);
+            return len > 0f && math.dot(p - s.Pos[k], outward) > EndWallPastM * len;
+        }
+
         // ---- control nodes
 
         /// <summary>Is point i a control node? Both ends always are.</summary>

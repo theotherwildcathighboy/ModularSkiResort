@@ -464,6 +464,7 @@ namespace SkiResortMod
                 { "SkiResort.Trail.PROMPT_HOVER", "Shift+right-click deletes this section. Alt+drag adds a point" },
                 { "SkiResort.Trail.PROMPT_NODE", "Shift+click splits the trail here" },
                 { "SkiResort.Trail.PROMPT_END", "Shift+click joins the trail it meets" },
+                { "SkiResort.Trail.PROMPT_END_MOVE", "Alt+drag moves this end" },
                 { "SkiResort.Trail.PROMPT_PENDING", "New trail, not built yet" },
                 { "SkiResort.Trail.EDIT_FEE", "Edit fee (one-time)" },
                 { "SkiResort.Trail.SNAP_START_LiftTop", "Starts at a lift top station" },

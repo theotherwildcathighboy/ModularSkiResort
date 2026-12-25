@@ -411,7 +411,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The cursor is on an end node of a pending piece (Shift+click joins there, a plain press draws on from it).</summary>
         internal bool HoverPendingEnd =>
-            HoverPiece >= 0 && HoverPiece < m_Pending.Count && HoverHandle == HandleKind.Node && (HoverNode == 0 || HoverNode == m_Pending[HoverPiece].Count - 1);
+            HoverPiece >= 0 && HoverPiece < m_Pending.Count && HoverHandle == HandleKind.Node && TrailEditRules.EndDrawsOn(HoverNode, m_Pending[HoverPiece].Count, false);
 
         private void BeginPendingDrag(Mode mode, int piece, int node, bool left)
         {

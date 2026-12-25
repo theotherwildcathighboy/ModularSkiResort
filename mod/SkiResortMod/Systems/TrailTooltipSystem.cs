@@ -404,8 +404,7 @@ namespace SkiResortMod.Systems
             switch (m_Tool.HoverHandle)
             {
                 case TrailStrokeToolSystem.HandleKind.Node:
-                    return m_Tool.HoverNode == 0 || (m_Trails.IsLiveTrail(hover) && m_Tool.HoverNode >= m_Trails.ShapeOf(hover).Count - 1)
-                        ? (m_Tool.HoverEndJoins() ? "PROMPT_END" : null) : "PROMPT_NODE";
+                    return m_Tool.HoverBuiltEnd ? (m_Tool.HoverEndJoins() ? "PROMPT_END" : "PROMPT_END_MOVE") : "PROMPT_NODE";
                 case TrailStrokeToolSystem.HandleKind.Edge:
                     return null;
                 default:
