@@ -2821,6 +2821,58 @@ $tabH: calc(24rem * var(--fontScale));
   color: var(--normalTextColor);
 }
 
+// The skier card: its labels are never cut (a long trail or lift name is), so it grows with the text like the snow card, 340 / 455 / 570 rem.
+.skierCard {
+  width: calc(340rem + 460rem * var(--fontScaleChange));
+}
+
+.skierCard .infoLabel {
+  flex-grow: 0;
+  flex-shrink: 0;
+  flex-basis: auto;
+}
+
+.skierCard .infoValue {
+  flex-grow: 1;
+  flex-shrink: 1;
+  flex-basis: 0rem;
+  min-width: 0rem;
+}
+
+.skierCard .infoValueName {
+  max-width: 100%;
+}
+
+// The skier card's title: the level mark, then the words. Its trail and lift names are the card's only controls (the accent color).
+.skierCardTitle {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+
+.skierCardPlace {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  flex-shrink: 1;
+  min-width: 0rem;
+  max-width: 100%;
+  height: 1.4em;
+  padding-top: 0rem;
+  padding-bottom: 0rem;
+  padding-left: 0rem;
+  padding-right: 0rem;
+  font-size: var(--fontSizeS);
+  color: var(--accentColorNormal);
+  background-color: rgba(0, 0, 0, 0);
+  border-radius: 3rem;
+  pointer-events: auto;
+}
+
+.skierCardPlace:hover {
+  background-color: var(--hoverColorNormal);
+}
+
 // -- receipt and list rows (design 5.2): the vanilla InfoRow metrics ---------------------------------
 .infoLine {
   display: flex;

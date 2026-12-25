@@ -3,6 +3,7 @@
 // user selection, rule 7's guard), the hub opens, and the `worldPick` value {seq, kind, entity} moves on. HubRoot (always mounted) turns
 // a new seq into the Trails view with that trail picked (hubState.ts applyWorldPick). The camera stays where the player put it.
 // The world hover (SetWorldHover) is the trail under the cursor while the piste map draws; HoveredRun gives a hub row hover first.
+// The skier card's name buttons take the same way, for a trail and for a lift (.SkierCard.cs).
 // Binding `worldPick` (bindings.ts WorldPick): not a panel binding (HubRoot reads it with the hub closed). Seq counts picks this load,
 // 0 = none (reset at every load, so a UI reload never replays an old pick).
 
@@ -17,13 +18,15 @@ namespace SkiResortMod.Systems
     {
         /// <summary>bindings.ts WORLD_PICK_KIND.Trail.</summary>
         public const int WorldPickTrail = 1;
+        /// <summary>bindings.ts WORLD_PICK_KIND.Lift (Entity = its base station, Top = its top station).</summary>
+        public const int WorldPickLift = 2;
 
         /// <summary>The last world pick (bindings.ts WorldPick).</summary>
         public struct HubWorldPick : IJsonWritable, IEquatable<HubWorldPick>
         {
             public int Seq;
             public int Kind;
-            public Entity Entity;
+            public Entity Entity, Top;
 
             public void Write(IJsonWriter writer)
             {
@@ -34,10 +37,12 @@ namespace SkiResortMod.Systems
                 writer.Write(Kind);
                 writer.PropertyName("entity");
                 UnityWriters.Write(writer, Entity);
+                writer.PropertyName("top");
+                UnityWriters.Write(writer, Top);
                 writer.TypeEnd();
             }
 
-            public bool Equals(HubWorldPick other) => Seq == other.Seq && Kind == other.Kind && Entity == other.Entity;
+            public bool Equals(HubWorldPick other) => Seq == other.Seq && Kind == other.Kind && Entity == other.Entity && Top == other.Top;
             public override bool Equals(object obj) => obj is HubWorldPick o && Equals(o);
             public override int GetHashCode() => Seq;
         }
@@ -90,14 +95,21 @@ namespace SkiResortMod.Systems
             }
             Entity sign = row.Gate != Entity.Null && m_Ownership.IsLiveGate(row.Gate) ? row.Gate : Entity.Null;
             string what = $"world pick of {(row.IsTrail ? "trail" : "run")} {SkiLog.Ent(run)} \"{RunName(run)}\"";
+            PickInHub(new HubWorldPick { Kind = WorldPickTrail, Entity = run }, sign, $"{what} ({m_WorldPickWhy})");
+        }
+
+        /// <summary>Shows the pick's ski area, opens the hub and moves the seq on.</summary>
+        private void PickInHub(HubWorldPick pick, Entity sign, string what)
+        {
             Select(sign, what, true);
             m_LastUserSelectAt = UnityEngine.Time.realtimeSinceStartup;   // a user action (rule 7's quiet guard)
             if (!m_HubOpen.value)
                 SetOpen(true, what);
-            m_WorldPickBinding.Update(new HubWorldPick { Seq = ++m_WorldPickSeq, Kind = WorldPickTrail, Entity = run });
+            pick.Seq = ++m_WorldPickSeq;
+            m_WorldPickBinding.Update(pick);
             WorldPicks++;
             LastTriggerText = what;
-            Mod.Log.Info($"Hub [pick] {what} in {ResortLabel(sign)} ({m_WorldPickWhy})");
+            Mod.Log.Info($"Hub [pick] {what} in {ResortLabel(sign)}");
         }
     }
 }

@@ -22,7 +22,7 @@ export const GROUP = "skiResort";
  * only when C#'s `contract` equals this. On a mismatch, the panel shows the Build strip and the tree controls (CORE only) and
  * says why.
  */
-export const HUB_CONTRACT = 137;
+export const HUB_CONTRACT = 138;
 
 /** The `contract` value while the C# binding is absent (the fallback). Real contracts start at 1. */
 export const CONTRACT_ABSENT = 0;
@@ -412,15 +412,17 @@ export interface JoinRefused {
 }
 
 /** WorldPick.kind. */
-export const WORLD_PICK_KIND = { Trail: 1 } as const;
+export const WORLD_PICK_KIND = { Trail: 1, Lift: 2 } as const;
 
-/** The last world click that landed on a trail (SkiWorldPickSystem). C# already switched the shown ski area to the
- *  trail and opened the hub. A new seq turns into the Trails view with that trail picked (hubState.ts applyWorldPick, from HubRoot).
- *  seq 0 = none (reset at every load). kind: WORLD_PICK_KIND. */
+/** The last trail or lift picked outside the hub: a world click on a trail (SkiWorldPickSystem) or a name of the skier card. C# already
+ *  switched the shown ski area to it and opened the hub. A new seq turns into the Trails or Lifts view with it picked (hubState.ts
+ *  applyWorldPick, from HubRoot). seq 0 = none (reset at every load). kind: WORLD_PICK_KIND. entity = the trail, or the lift's base
+ *  station with top = its top station (LiftRow's pair). */
 export interface WorldPick {
   seq: number;
   kind: number;
   entity: Entity;
+  top: Entity;
 }
 
 /** The Signs dock (the Safety family). kinds = the sign kind ids offered now (C# PlacedSignRules.Kinds: the grading
@@ -2112,6 +2114,43 @@ export interface StaffCardState {
   carried: number;
 }
 
+/** SkierCardState.placeKind (C# SkierPlace). */
+export const SKIER_PLACE = { None: 0, Trail: 1, Lift: 2, Lodge: 3 } as const;
+
+/** The skier card beside the game's selected-info panel. Shown for a selected citizen on a ski day, from its way to the lodge to its way
+ *  home. C# keeps the last content for up to 2 s while the person is between two of its tables. */
+export interface SkierCardState {
+  shown: boolean;
+  /** 0..3 as RiderRow.level. -1 = not known. */
+  level: number;
+  /** RIDER_FLAG bits. */
+  flags: number;
+  /** C# SkierDoing, the index of hubText.ts SKIER_DOING_TEXT. */
+  doing: number;
+  /** SKIER_PLACE: what `place` is. */
+  placeKind: number;
+  /** The trail, the lift's base station or the lodge that goes with `doing`. */
+  place: Entity;
+  /** The lift's top station. */
+  placeTop: Entity;
+  /** "" = no place, or its name is not known. */
+  placeName: string;
+  /** Lift rides of the day. -1 = not known. */
+  rides: number;
+  /** The vertical of those rides, meters. */
+  verticalM: number;
+  /** The counts are the whole day. false = since the game was loaded. */
+  whole: boolean;
+  /** C# SkierTicket, the index of hubText.ts SKIER_TICKET_TEXT. 0 = not known. */
+  ticket: number;
+  /** It took a ski lesson today. */
+  lesson: boolean;
+  /** The trail it skied most today, at least twice and more than any other. */
+  favorite: Entity;
+  /** "" = no favorite. */
+  favoriteName: string;
+}
+
 /** The legend of the avalanche areas beside the game's Disaster Control panel. Shown while that view is open with the option on. */
 export interface AvalancheLegendState {
   shown: boolean;
@@ -2315,6 +2354,7 @@ export const BINDING = {
   sync: "sync",  // Sync Resort (the Overview's button and card)
   snowCard: "snowCard",  // the snow report card, always observed
   staffCard: "staffCard",  // a selected lodge's jobs, always observed
+  skierCard: "skierCard",  // a selected citizen's ski day, always observed
   avalancheLegend: "avalancheLegend",  // the legend of the avalanche areas, always observed
   liftRiders: "liftRiders",  // the Lifts view's riders, Close lift and wait
   convert: "convert",  // the old-run conversion card
@@ -2372,6 +2412,8 @@ export const TRIGGER = {
   setAreaUseDefault: "setAreaUseDefault",  // back to the Options default (sign, 1 ticket / 2 pass plan)
   ridersOpen: "ridersOpen",  // the lift whose riders liftRiders lists (lift; Null = none)
   selectRider: "selectRider",  // a rider name click (creature)
+  openTrail: "openTrail",  // a trail name of the skier card: the hub on it (trail)
+  openLift: "openLift",  // a lift name of the skier card: the hub on it (base station, top station)
   followSkier: "followSkier",  // Follow a skier (lift: the picked row's base station)
   setLiftClosed: "setLiftClosed",  // the Close lift check box (lift, closed)
   convertCard: "convertCard",  // the conversion card open / closed (open)
@@ -2484,7 +2526,7 @@ export const FALLBACK = {
   lodgeSeats: EMPTY_LODGE_SEATS,
   runReplaced: { seq: 0, from: NULL_ENTITY, to: NULL_ENTITY } as RunReplaced,
   joinRefused: { trail: NULL_ENTITY, partly: false, why: "", shortM: 0 } as JoinRefused,
-  worldPick: { seq: 0, kind: 0, entity: NULL_ENTITY } as WorldPick,
+  worldPick: { seq: 0, kind: 0, entity: NULL_ENTITY, top: NULL_ENTITY } as WorldPick,
   signTool: { active: "", kinds: [], costs: [] } as SignToolState,
   drawRun: { active: false, bowl: false, groomed: true, guns: false, lights: false, park: false, parkPick: 0, signs: true, parkPicking: false, parkTrail: NULL_ENTITY, parkTrailName: "", pending: false, pendingBlock: "", catTrack: false, skiWay: false, evenSlope: false, trackGuns: true, snap: true, gunTrails: 0, drawn: 0, gunsHa: -1, feedHa: 0, feedC: 0, feedOff: false } as DrawRun,
   keyHints: { trail: "", liftLine: "", build: "", glade: "", gladeDensity: "", gladeTarget: "", planner: "", slope: "" } as KeyHints,
@@ -2495,6 +2537,7 @@ export const FALLBACK = {
   sync: { ready: false, areas: [], open: false, sign: { index: 0, version: 0 }, rows: [], running: false, done: 0, failed: 0, total: 0 } as SyncState,
   snowCard: { shown: false, report: UNKNOWN_SNOW_REPORT } as SnowCardState,
   staffCard: { shown: false, jobs: 0, staff: 0, carried: 0 } as StaffCardState,
+  skierCard: { shown: false, level: 0, flags: 0, doing: 0, placeKind: 0, place: NULL_ENTITY, placeTop: NULL_ENTITY, placeName: "", rides: 0, verticalM: 0, whole: false, ticket: 0, lesson: false, favorite: NULL_ENTITY, favoriteName: "" } as SkierCardState,
   avalancheLegend: { shown: false, computing: false, small: "", large: "", veryLarge: "" } as AvalancheLegendState,
   liftRiders: { ready: false, sign: { index: 0, version: 0 }, lifts: [], open: { index: 0, version: 0 }, riders: [], more: 0 } as LiftRidersState,
   convert: { phase: 0, open: false, runs: 0, done: 0, total: 0, corridors: 0, networks: 0, bowls: 0, lost: 0, trails: 0, refund: 0, bandsKept: 0, featuresDropped: 0, backupFailed: false, backupName: "", undone: false, trailsLost: 0, refused: false, rows: [], more: 0 } as ConvertState,
@@ -2534,6 +2577,8 @@ export const mergeCard$: ValueBinding<MergeCardState> = bindValue<MergeCardState
 /** The snow report card. Always mounted: C# sends it only while a Welcome Sign is selected. */
 export const snowCard$: ValueBinding<SnowCardState> = bindValue<SnowCardState>(GROUP, BINDING.snowCard, FALLBACK.snowCard);
 export const staffCard$: ValueBinding<StaffCardState> = bindValue<StaffCardState>(GROUP, BINDING.staffCard, FALLBACK.staffCard);
+/** The skier card. Always mounted: C# sends it only while a citizen on a ski day is selected. */
+export const skierCard$: ValueBinding<SkierCardState> = bindValue<SkierCardState>(GROUP, BINDING.skierCard, FALLBACK.skierCard);
 /** The legend of the avalanche areas. Always mounted: C# sends it only while the game's Disaster Control view is open with the option on. */
 export const avalancheLegend$: ValueBinding<AvalancheLegendState> = bindValue<AvalancheLegendState>(GROUP, BINDING.avalancheLegend, FALLBACK.avalancheLegend);
 /** Every merged building, any state. Panel only. No view subscribes it (buildings$ carries the merged rows). */
@@ -2710,6 +2755,8 @@ export const hubTriggers = {
   ridersOpen: (lift: Entity): void => fire(TRIGGER.ridersOpen, wire(lift)),
   /** Select a rider (RiderRow.entity): the game's citizen panel opens. C# refuses a creature that is gone. */
   selectRider: (creature: Entity): void => fire(TRIGGER.selectRider, wire(creature)),
+  openTrail: (trail: Entity): void => fire(TRIGGER.openTrail, wire(trail)),
+  openLift: (lift: Entity, top: Entity): void => fire(TRIGGER.openLift, wire(lift), wire(top)),
   /** Select a random rider on a lift of the area and follow it with the game's camera (any camera move ends the follow). */
   followSkier: (lift: Entity): void => fire(TRIGGER.followSkier, wire(lift)),
   /** The Close lift check box of a lift (its base station). The choice goes into the custody core's close queue. */

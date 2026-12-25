@@ -155,17 +155,22 @@ export const NO_FOCUS: FocusedRow = { kind: "none", entity: NULL_ENTITY, top: NU
 
 export const focused$ = bindLocalValue<FocusedRow>(NO_FOCUS);
 
-/** A world click on a trail. The Trails view with that trail picked, as a click on its row picks it, but the camera
- *  stays (no focusRun). The cards that take the place of the view close. HubPanel keeps a picked run that runs$ does not hold yet (the
- *  list is pushed only while the panel is open). */
+/** A trail or a lift picked outside the hub (WorldPick). The Trails or Lifts view with it picked, as a click on its row picks it, but the
+ *  camera stays (no focusRun, no focusLift). The cards that take the place of the view close. HubPanel keeps a picked row that runs$ or
+ *  lifts$ does not hold yet (the lists are pushed only while the panel is open). */
 export function applyWorldPick(pick: WorldPick): void {
-  if (pick.kind !== WORLD_PICK_KIND.Trail || sameEntity(pick.entity, NULL_ENTITY)) return;
+  const lift = pick.kind === WORLD_PICK_KIND.Lift;
+  if ((!lift && pick.kind !== WORLD_PICK_KIND.Trail) || sameEntity(pick.entity, NULL_ENTITY)) return;
   syncCardOpen$.update(false);
   areaListOpen$.update(false);
   problemsOpen$.update(false);
   reshapeRun$.update(NULL_ENTITY);
-  if (view$.value !== "runs") view$.update("runs");
-  focused$.update({ kind: "run", entity: { index: pick.entity.index, version: pick.entity.version }, top: NULL_ENTITY });
+  const view = lift ? "lifts" : "runs";
+  if (view$.value !== view) view$.update(view);
+  focused$.update({
+    kind: lift ? "lift" : "run", entity: { index: pick.entity.index, version: pick.entity.version },
+    top: lift ? { index: pick.top.index, version: pick.top.version } : NULL_ENTITY,
+  });
 }
 
 /** Open flag used only while C# is absent */
