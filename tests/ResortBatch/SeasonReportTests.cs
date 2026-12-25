@@ -2,7 +2,7 @@
 //   SR-1  The season of a month, the last season that is over, the one the hub shows.
 //   SR-2  End earlier and open later: the loss over a closed month's cost, less the pass income, only with lift hours, open trails and a
 //         closed month after the season. SR-3 a lift: no rider, no open trail, paid in full, and guns would help. SR-4 the depot without a line.
-//   SR-5  The order, the smallest worth and the limit of three. SR-6 what the page says after First Town's third winter. SR-7 SkiPassSeasonRules.Kept.
+//   SR-5  The order, the smallest worth and the limit of three. SR-6 what the page says after First Town's third winter. SR-7 SkiPassSeasonRules.Kept. SR-8 no power.
 
 using System;
 using System.Collections.Generic;
@@ -23,6 +23,7 @@ namespace ResortBatch
             Seasons();
             Dates();
             Lifts();
+            NoPower();
             Depots();
             Order();
             FirstTown();
@@ -219,6 +220,29 @@ namespace ResortBatch
             Check(LiftFindings(LiftOf(0, true, Row(8, snow: 90000, off: 40000))).Count == 0, "SR-3", "the player closed it, or it had no power");
             Check(LiftFindings(LiftOf(0, true, Row(8, snow: 90000, full: 1000))).Count == 0, "SR-3", "it was not paid in full");
             Check(LiftFindings(LiftOf(0, true, Row(-3, snow: 90000), Row(12, snow: 90000))).Count == 0, "SR-3", "months of other seasons count");
+        }
+
+        /// <summary>SR-8: the lifts that had no power, by name. The hours in which the player had closed the lift are his choice.</summary>
+        private static void NoPower()
+        {
+            SkiSeasonMonthRow Dark(int place, int off, int closed = 0, int day = 90000)
+            {
+                SkiSeasonMonthRow m = Row(place, day: day, off: off);
+                m.Closed = closed;
+                return m;
+            }
+            List<SeasonFinding> Of(params SeasonLift[] lifts)
+            {
+                var into = new List<SeasonFinding> { new SeasonFinding { Lift = 99 } };
+                SeasonReportRules.NoPower(2028, First, new List<SeasonLift>(lifts), into);
+                return into;
+            }
+            List<SeasonFinding> f = Of(LiftOf(2, true, Dark(4, 44999), Dark(5, 90000), Dark(6, 45000), Dark(12, 90000), Dark(-1, 90000)));
+            Check(f.Count == 1 && f[0].Kind == SeasonFindingKind.LiftNoPower && f[0].Lift == 2 && f[0].MonthMask == ((1 << 11) | 1) && f[0].Cost == 0 && f[0].Worth == 0 && f[0].Month == -1,
+                  "SR-8", "a lift without power in December and in half of January is not named with its two months");
+            Check(Of(LiftOf(0, true, Dark(5, 90000, closed: 90000), Dark(6, 90000, closed: 50000), Dark(7, 0, day: 0))).Count == 0, "SR-8", "a lift the player closed, or a month without lift hours, reads as no power");
+            f = Of(LiftOf(0, true, Dark(5, 50000)), LiftOf(1, true, Dark(5, 90000), Dark(6, 90000)), LiftOf(2, true, Dark(5, 60000)), LiftOf(3, true, Dark(5, 50000)));
+            Check(f.Count == 3 && f[0].Lift == 1 && f[1].Lift == 2 && f[2].Lift == 0, "SR-8", "the longest first, at most three");
         }
 
         /// <summary>A year with a depot and no line: 4,000 a month.</summary>

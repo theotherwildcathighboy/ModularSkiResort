@@ -10,7 +10,7 @@ using System.Collections.Generic;
 namespace SkiResortMod.Systems
 {
     /// <summary>What the player could change. The numbers go to the hub (bindings.ts SEASON_FINDING).</summary>
-    internal enum SeasonFindingKind : byte { None = 0, EndEarlier = 1, OpenLater = 2, LiftNoTrail = 3, DepotNoLine = 4 }
+    internal enum SeasonFindingKind : byte { None = 0, EndEarlier = 1, OpenLater = 2, LiftNoTrail = 3, DepotNoLine = 4, LiftNoPower = 5 }
 
     /// <summary>One closed month of the area as the history has it.</summary>
     internal struct SeasonMoneyMonth
@@ -49,7 +49,7 @@ namespace SkiResortMod.Systems
         public int Guests;           // of those months
         public long Cost;            // what those months (that lift, that depot) cost
         public long Worth;           // EndEarlier, OpenLater: what the change saves in a year. 0 = the change costs money too
-        public int Lift;             // LiftNoTrail: SeasonLift.Id, else -1
+        public int Lift;             // LiftNoTrail, LiftNoPower: SeasonLift.Id, else -1
     }
 
     internal static class SeasonReportRules
@@ -61,6 +61,8 @@ namespace SkiResortMod.Systems
         public const double MinWorthShare = 0.02;
         /// <summary>A lift month counts when its trails were shut in this share of the lift hours, and it was billed in full this long.</summary>
         public const double ShutShare = 0.98, BilledShare = 0.5;
+        /// <summary>A lift month counts as one without power from this share of its lift hours on.</summary>
+        public const double NoPowerShare = 0.5;
 
         public static int SeasonOfKey(int monthKey, int firstMonth) =>
             SkiMoneyRules.SeasonKeyOf(SkiMoneyRules.YearOfKey(monthKey), SkiMoneyRules.MonthOfKey(monthKey), firstMonth);
@@ -281,6 +283,36 @@ namespace SkiResortMod.Systems
             f.Cost = (long)Math.Round(cost);
             if (f.Cost >= MinWorth)
                 into.Add(f);
+        }
+
+        /// <summary>The lifts that had no power for at least NoPowerShare of the lift hours of a month in <paramref name="season"/>, the longest
+        /// first, at most MaxFindings. Hours in which the player had the lift closed do not count. No cost and no worth: it is not known what
+        /// the lift would have earned.</summary>
+        public static void NoPower(int season, int firstMonth, List<SeasonLift> lifts, List<SeasonFinding> into)
+        {
+            into.Clear();
+            int first = FirstKey(season, firstMonth);
+            var stood = new Dictionary<int, long>();
+            foreach (SeasonLift lift in lifts)
+            {
+                var f = new SeasonFinding { Kind = SeasonFindingKind.LiftNoPower, Month = -1, Lift = lift.Id };
+                long frames = 0;
+                foreach (SkiSeasonMonthRow m in lift.Months)
+                {
+                    int dark = m.Off - m.Closed;
+                    if (m.Key < first || m.Key >= first + Months || m.Day <= 0 || dark < NoPowerShare * m.Day)
+                        continue;
+                    frames += dark;
+                    f.MonthMask |= 1 << (m.Key % Months);
+                }
+                if (f.MonthMask == 0)
+                    continue;
+                stood[lift.Id] = frames;
+                into.Add(f);
+            }
+            into.Sort((a, b) => stood[a.Lift] != stood[b.Lift] ? stood[b.Lift].CompareTo(stood[a.Lift]) : a.Lift.CompareTo(b.Lift));
+            if (into.Count > MaxFindings)
+                into.RemoveRange(MaxFindings, into.Count - MaxFindings);
         }
 
         /// <summary>The upkeep of the bus depots in the months without a bus line to a lodge, as billed then.</summary>

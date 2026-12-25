@@ -22,7 +22,7 @@ export const GROUP = "skiResort";
  * only when C#'s `contract` equals this. On a mismatch, the panel shows the Build strip and the tree controls (CORE only) and
  * says why.
  */
-export const HUB_CONTRACT = 138;
+export const HUB_CONTRACT = 139;
 
 /** The `contract` value while the C# binding is absent (the fallback). Real contracts start at 1. */
 export const CONTRACT_ABSENT = 0;
@@ -2257,7 +2257,7 @@ export interface HistoryArea {
 }
 
 /** SeasonFinding.kind (C# SeasonFindingKind). */
-export const SEASON_FINDING = { EndEarlier: 1, OpenLater: 2, LiftNoTrail: 3, DepotNoLine: 4 } as const;
+export const SEASON_FINDING = { EndEarlier: 1, OpenLater: 2, LiftNoTrail: 3, DepotNoLine: 4, LiftNoPower: 5 } as const;
 
 /** What cost money without need in the last season that is over. Money in whole credits. */
 export interface SeasonFinding {
@@ -2272,7 +2272,7 @@ export interface SeasonFinding {
   cost: number;
   /** EndEarlier, OpenLater: what the change saves in a year, less the pass income it costs. 0 for the others: their change costs money too. */
   worth: number;
-  /** LiftNoTrail: the lift's base station (LiftRow.entity), else Entity.Null. */
+  /** LiftNoTrail, LiftNoPower: the lift's base station (LiftRow.entity), else Entity.Null. */
   lift: Entity;
 }
 
@@ -2298,6 +2298,8 @@ export interface SeasonReportArea {
   net: number;
   /** At most three: the largest worth first, then by cost. */
   findings: SeasonFinding[];
+  /** The lifts without power in half of a month's lift hours or more (LiftNoPower), the longest first, at most three. No cost, no worth. */
+  noPower: SeasonFinding[];
   /** The watched months, oldest first. Empty in a city that never ran with 1.2. */
   watch: SeasonWatchMonth[];
 }

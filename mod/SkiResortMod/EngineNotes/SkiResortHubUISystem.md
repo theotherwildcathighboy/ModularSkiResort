@@ -591,6 +591,7 @@ Appended fields and bindings by contract:
   (`SkiDayAreaView.Room`), -1 unknown. The state (Full or Room) reads it, because full lots hold back only guests who drive.
 - 138 (skier card): new binding `skierCard`, always observed like `busCard`, for a selected citizen on a ski day (`SkierCardRules`). `worldPick` ends with `top` and has
   the kind Lift (2). New triggers: `openTrail` (trail) and `openLift` (base station, top station). Both take the world pick's way: the ski area, the hub, the row.
+- 139 (lifts without power): `SeasonReportArea` has `noPower` after `findings`, rows of `SeasonFinding` with the kind LiftNoPower (5).
 - 137 (pumps before the purchase): each area of `operations` ends with `gunless`, `gunlessClosed`, `gunsSome`, `gunsHa`, `feedHa`, `feedC` and
   `feedOff`. `drawRun` ends with `gunTrails`, `drawn`, `gunsHa` (-1 = not known), `feedHa`, `feedC` and `feedOff`.
 - 136 (snow guns for all): each area of `operations` has `gunsCost` and `canBuyGuns`. `gunsCost` is what snow guns on the trails of `gunless` cost (0 = paid before), -1 without an offer. New trigger:
