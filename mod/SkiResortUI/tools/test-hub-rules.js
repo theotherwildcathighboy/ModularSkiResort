@@ -1434,7 +1434,8 @@ function run(srcDir) {
     // and the temperature on the waiting-for-snow line came.
     // money 6190 -> 6330: the slider's line for the next season's pass (own and automatic price), the whole automatic rule in the tooltip.
     // trails 11010 -> 11050: Connect's tooltip says why a loose end matters (the sentence of the band row that left; 22 over), plus a small margin.
-    const HUB_TEXT_BUDGET = { overview: 19790, trails: 11050, lifts: 2850, guests: 5650, buildings: 1360, money: 6330, history: 1420, season: 2080, build: 3570, tools: 14470 };
+    // lifts 2850 -> 2920: when the lower upkeep of a closed lift counts, and that it adds no attraction then (65 over).
+    const HUB_TEXT_BUDGET = { overview: 19790, trails: 11050, lifts: 2920, guests: 5650, buildings: 1360, money: 6330, history: 1420, season: 2080, build: 3570, tools: 14470 };
     const VIEW_FILES = {
       overview: ["OverviewView", "StatusBlock", "ViewTiles", "SyncCard", "MergeCard", "MergedFold", "SnowReport", "TodayCard", "HubHeader", "StartCard", "BusCard"],
       trails: ["RunsView", "RunList", "RunPropControls", "QuickRunsControls", "ConvertCard", "TrailMap", "TreeControls", "SeasonDates"],
@@ -1990,6 +1991,12 @@ function run(srcDir) {
         R.liftsMissing({ runs: 6, liftRows: 3 }, L({ liftsComplete: 3, liftsCounted: 3, liftsHeld: -1 })),
         R.liftsMissing({ runs: 6, liftRows: 3 }, L({ liftsComplete: 3, liftsCounted: 2, liftsHeld: 5 }))],
       [{ noPower: 0, unfinished: 0, season: 2 }, null, null, { noPower: 1, unfinished: 0, season: 2 }]);
+    {
+      const shut = { billedClosed: true, powered: true, counted: false, status: 0 };
+      eq("T42.8c liftsClosedForDay: a lift the player closed for a whole lift day; not one closed today, without power or held for the season",
+        [R.liftsClosedForDay([shut, { ...shut, counted: true }, { ...shut, powered: false }, { ...shut, status: BIND.LIFT_STATUS.Closed }, { ...shut, billedClosed: false }]),
+          R.liftsClosedForDay([])], [1, 0]);
+    }
     // r163 F2: a closed winter (old runs waiting) read 'Lifts 30' on the receipt beside a Lifts tile at 0 open; the row's tip names the tram
     eq("T-r163.1 liftsSightseeing: the summer mode with lift points (a sightseeing tram) shows the line; winter, no points or unknown do not",
       [R.liftsSightseeing(L({ summer: true, liftsValue: 30 })), R.liftsSightseeing(L({ summer: true, liftsValue: 0 })),

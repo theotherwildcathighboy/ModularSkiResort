@@ -1653,7 +1653,7 @@ export interface LiftRow {
   capacityPerHour: number;
   hasBase: boolean;
   hasTop: boolean;
-  /** Raw LiftPower != NoPower (the status mark). `counted` follows LiftServedRule.IsPowered. */
+  /** Raw LiftPower != NoPower (the status mark). `counted`: it adds its value (LiftServedRule.IsPowered, not closed for a whole lift day). */
   powered: boolean;
   counted: boolean;
   /** LIFT_STATUS. */

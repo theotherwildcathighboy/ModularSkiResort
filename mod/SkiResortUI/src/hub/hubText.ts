@@ -158,7 +158,7 @@ export const HUB_LOC = {
   problemTipLiftUnfinished: ["SkiResort.Hub.PROBLEM_TIP[LiftUnfinished]", "The line does not join a base station and a top station yet."],
   problemTipStations: ["SkiResort.Hub.PROBLEM_TIP[Stations]", "A station is placed, but no line joins it to its partner yet."],
   problemTipLiftChairsStopped: ["SkiResort.Hub.PROBLEM_TIP[LiftChairsStopped]", "Complete and still scoring, but its chairs stopped. The mod log says why."],
-  problemTipLiftNoRiders: ["SkiResort.Hub.PROBLEM_TIP[LiftNoRiders]", "Skiers come to a lift from a lodge near its base or down a trail that ends there. Without riders it still costs its upkeep."],
+  problemTipLiftNoRiders: ["SkiResort.Hub.PROBLEM_TIP[LiftNoRiders]", "Skiers come to a lift from a lodge near its base or a trail that ends there. Closed, it costs a tenth."],
   // the long-line row's tip: the fact (the same figure the rider rows show), then the one lever that the pace test confirms (PaceSimTests PD-6)
   problemTipLiftLongLine: ["SkiResort.Hub.PROBLEM_TIP[LiftLongLine]", "The line holds more skiers than a quarter of the lift's hourly capacity."],
   problemTipLiftLongLineLever: ["SkiResort.Hub.PROBLEM_TIP[LiftLongLine.Lever]", "To shorten the line, add a lift beside it."],
@@ -541,10 +541,11 @@ export const HUB_LOC = {
   // The picked lift's rider rows (LiftRiders.tsx). Riders are citizens in custody (SkiRiderSystem).
   // This text says what the player gets from Close lift: boarding stops, the chairs run empty, then stop.
   liftClose: ["SkiResort.Hub.LIFT_CLOSE", "Close lift"],
-  liftCloseTip: ["SkiResort.Hub.LIFT_CLOSE_TIP", "Boarding stops. Chairs stop when the last rider arrives. Saved with the city."],
+  liftCloseTip: ["SkiResort.Hub.LIFT_CLOSE_TIP", "Boarding stops. Chairs stop when the last rider arrives."],
   liftCloseTipLine: ["SkiResort.Hub.LIFT_CLOSE_TIP[Line]", "Skiers in line go to another lift in reach, or leave."],
+  liftCloseTipDay: ["SkiResort.Hub.LIFT_CLOSE_TIP[Day]", "A lift closed for a full day also costs less at night, and adds no attraction."],
   liftCostWhileRunning: ["SkiResort.Hub.LIFT_COST_WHILE[Running]", "Upkeep, running"],
-  liftCostWhileClosed: ["SkiResort.Hub.LIFT_COST_WHILE[Closed]", "Upkeep, closed"],
+  liftCostWhileClosed: ["SkiResort.Hub.LIFT_COST_WHILE[Closed]", "Upkeep, closed and empty"],
   // The Close lift flag is the base station's, so it closes every lift loading there (LiftRiderCount.shared >= 2)
   // The picked lift's Edit (the lift tool on that lift; the camera flies there)
   liftEdit: ["SkiResort.Hub.LIFT_EDIT", "Edit"],
@@ -819,7 +820,7 @@ export const HUB_LOC = {
   seasonLiftHoursTip: ["SkiResort.Hub.SEASON_PAGE[LiftHoursTip]", "The share of the season's lift hours in which the lifts could operate. Lifts you closed do not count."],
   seasonHoursNoTrail: ["SkiResort.Hub.SEASON_PAGE[HoursNoTrail]", "No open trail"],
   seasonHoursStorm: ["SkiResort.Hub.SEASON_PAGE[HoursStorm]", "Storm hold"],
-  seasonHoursOff: ["SkiResort.Hub.SEASON_PAGE[HoursOff]", "No power or no lift"],
+  seasonHoursOff: ["SkiResort.Hub.SEASON_PAGE[HoursOff]", "No power or no finished lift"],
   seasonFindings: ["SkiResort.Hub.SEASON_PAGE[Findings]", "What to improve"],
   seasonFindingsTip: ["SkiResort.Hub.SEASON_PAGE[FindingsTip]", "What cost money this season and brought no or too few guests."],
   seasonFindGuns: ["SkiResort.Hub.SEASON_PAGE[FindGuns]", "To keep it open, add snow guns to one of its trails."],
@@ -1459,6 +1460,7 @@ export const HUB_FMT = {
   runsMissingNoLift: ["SkiResort.Hub.RECEIPT_MISSING[Runs.NoLift]", "{N} no <icon:lift>"],
   liftsMissingNoPower: ["SkiResort.Hub.RECEIPT_MISSING[Lifts.NoPower]", "{N} without <icon:power>"],
   liftsMissingUnfinished: ["SkiResort.Hub.RECEIPT_MISSING[Lifts.Unfinished]", "{N} unfinished"],
+  liftsClosedForDay: ["SkiResort.Hub.RECEIPT_TIP[LiftsClosed]", "{N} you keep closed: no points."],
   liftsMissingSeason: ["SkiResort.Hub.RECEIPT_MISSING[Lifts.Season]", "{N} off-season"],
   receiptMissingVertical: ["SkiResort.Hub.RECEIPT_MISSING[Vertical]", "To the full bonus: {M}"],
   receiptMissingLodges: ["SkiResort.Hub.RECEIPT_MISSING[LodgeBase]", "Other lodges: {E} of 24"],

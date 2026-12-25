@@ -2596,6 +2596,12 @@ export function verticalShort(l: ResortLive | null | undefined): number {
   return l.verticalShortM;
 }
 
+/** The area's lifts that add nothing because the player closed them for a whole lift day (LiftRow.counted false with power; not one held for
+ *  the season, whose line names it). */
+export function liftsClosedForDay(areaLifts: readonly LiftRow[]): number {
+  return areaLifts.filter((r) => r.billedClosed && r.powered && !r.counted && r.status !== LIFT_STATUS.Closed).length;
+}
+
 /** The Lifts row's missing counts: complete lifts without power, unfinished lines and lifts held for the season
  *  while every trail is closed (C# Result.LiftsHeld, of liftsCounted). null = nothing missing or unknown. */
 export function liftsMissing(row: ResortRow, l: ResortLive | null | undefined): { noPower: number; unfinished: number; season: number } | null {

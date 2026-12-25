@@ -14,6 +14,8 @@ part, one row for each month: 36 months on the Welcome Sign and 24 months on the
   The area counts the share of its lifts. An area without a complete lift counts all of them.
 - **Closed by the player:** that part of it alone. The findings read the whole number. "Lifts open" on the season page leaves these hours out
   (`SeasonReportRules.InService`): a lift the player closed is no fault. With every lift closed, no hour is left to count.
+- **Area hours without an open trail** (`SeasonReportRules.AreaHours`): the share of the closed lifts is closed, and the rest waits for snow.
+  Example: 3 of 4 lifts are closed and a fifth of the hours has no trail. The page shows 80 % open and 20 % without a trail.
 - **Full billing (lift):** frames billed at the full price, at any hour.
 - **Depot (area):** frames in which a bus depot stood and no bus line served a lodge, and the upkeep of the depots in them. The cost is counted as it
   runs up, so a depot built later does not raise the bill of the last season.

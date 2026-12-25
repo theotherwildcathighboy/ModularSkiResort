@@ -34,12 +34,29 @@ It pays the same tenth as a lift without an open trail (`SkiMoneyRules.PaysClose
   down in a gondola or a tram starts it again for that ride, so the bill is full for that time. Without power it stands, so its riders do not count.
 - **No trick by switching:** the charge accrues on every pass (1,024 frames, about 6 game minutes) at the rate of that pass. So the saving is the share of
   the month in which the lift was closed. The state at the end of the month does not matter.
+- **Hours in which the lift would stand anyway** (`LiftClosedRule.StepPlayerClose`): outside the lift hours the tenth needs one whole lift day closed.
+  Otherwise two clicks a month, each evening and morning, would save more than half. A storm hold leaves the price as it was when the storm came.
 - **What it covers:** the upkeep. The jobs of the lift go away with the close (`MountainJobsRules.LiftJobsFor`), and their wages with them. The base station uses power as
   before.
-- **Old saves:** the close is the saved bit 0 of `SkiLiftService`. A lift that was closed in a save pays the tenth from the first pass after the load.
+- **Old saves:** the close is the saved bit 0 of `SkiLiftService`. The state per lift (`PlayerCloseState`) is not saved. After a load a closed lift reads as
+  closed for a whole day at once. So it pays the tenth from the first pass, at night too, and adds no attraction until it opens. A lift closed
+  only for an evening and then saved and loaded gets the same answer.
 
 `LiftCharge.PlayerHeld` has the hold of the last snapshot. The hub reads it as `LiftRow.billedClosed`, and `MonthCosts` gives both prices for the
 tooltip of Close lift.
+
+### A lift closed for a whole day
+
+A lift that the player kept closed from the opening to the closing of one lift day counts for nothing until it opens (`IsClosedForDay`,
+`PlayerCloseState.WholeDay`). Without this rule a spare lift would keep its full attraction for a tenth of its cost.
+
+- **Lift days:** only days on which the lift's area is not held for the season. Quiet months count for nothing, and an open lift is never in this state.
+- **Attraction:** `SkiResortScore.LiftAdds` is false in every season. The as-if-open score leaves the lift out too, so the pass price, the pass
+  limit and the sale follow. It is no lift line for the city's tourism bonus.
+- **Trails:** `MarkClosedForDay` sets `LiftServedRule.Lift.ClosedForDay` for the attraction and for the hub. The lift serves no trail and no summit lodge.
+  A trail that another open lift reaches keeps its service. The planner reads the lines alone, so nothing changes there.
+- **Every lift closed:** no trail counts, so the area closes an hour later, as with a power cut. After one lift opens, the area opens within the hour.
+- **Opening:** the state ends with the snapshot of the click. `ClosedSignature` moves, and the attraction works everything out again.
 
 The raw power read (before the debounce) stays in these places:
 

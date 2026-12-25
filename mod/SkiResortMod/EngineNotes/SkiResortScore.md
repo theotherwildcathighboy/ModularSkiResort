@@ -53,6 +53,9 @@ Per active lodge, a catalog row (`SkiCatalog.Lodges`: B base, E extra, mu summer
 sum (summer ? SummerShare x ScoreValue : ScoreValue). Both sums are ascending. S uses LiftsApplied. LiftShare = applied / value
 (display).
 
+A lift the player kept closed for a whole lift day (`ClosedForDay`) is in LiftsCounted, and adds nothing in any season (`LiftAdds`). A shorter
+close keeps the winter value, so a storm or an afternoon moves no score.
+
 ## School and patrol
 
 `S += SchoolRule.ScoreValueOf(area.SchoolActive, SchoolRunCounted)` before variety and vertical. Since T211 a counted cat track serves
