@@ -1926,6 +1926,40 @@ export function infoviewPanelSpot(panelType: string | null, blocking: boolean, o
   return objectPanel ? "none" : "left";
 }
 
+/** A drawn box in window px. */
+export interface SideBox { left: number; top: number; right: number; bottom: number }
+
+/** Where a side card stands, in px from its container. top null: the stylesheet's. maxWidth null: no limit. */
+export interface SidePlace { left: number; top: number | null; maxWidth: number | null }
+
+/** The gap between the game's panels, its own number (rem). */
+export const SIDE_GAP_REM = 6;
+/** The game's toolbar at the bottom of the screen with some air (rem). */
+export const SIDE_BOTTOM_REM = 120;
+
+/** The part of a card's least width that will do when no better place is left. */
+export const SIDE_TIGHT = 0.7;
+
+/** The place of a card beside the game's selected-info panel (SideCard.tsx). It never covers that panel.
+ *  1. Right of it, no wider than the free space up to the hub, when at least `minPx` is free there.
+ *  2. Under it, when that is free down to the toolbar.
+ *  3. Right of it in the space there is, down to SIDE_TIGHT of `minPx`: more rows wrap.
+ *  4. Right of it at full width: the hub is drawn over the card. */
+export function sideCardPlace(panel: SideBox, hub: SideBox | null, root: SideBox, heightPx: number, minPx: number, remPx: number): SidePlace {
+  const gap = SIDE_GAP_REM * remPx;
+  const free = (left: number, top: number): number => {
+    const inWay = hub !== null && hub.right > left && hub.top < top + heightPx && hub.bottom > top;
+    return Math.min(root.right, inWay ? hub.left : root.right) - gap - left;
+  };
+  const beside = panel.right + gap, room = free(beside, panel.top);
+  if (room >= minPx) return { left: beside - root.left, top: null, maxWidth: room };
+  const under = panel.bottom + gap, roomUnder = free(panel.left, under);
+  if (roomUnder >= minPx && under + heightPx <= root.bottom - SIDE_BOTTOM_REM * remPx) {
+    return { left: panel.left - root.left, top: under - root.top, maxWidth: roomUnder };
+  }
+  return { left: beside - root.left, top: null, maxWidth: room >= SIDE_TIGHT * minPx ? room : null };
+}
+
 /** The width of the game's info view menu (rem): one row per group, 32rem buttons with 1.5rem on both sides, 10rem at both row ends
  *  (index.css .button_FBo, .item_IYJ, .row_B8G). It does not grow with the text scale. */
 export function infoviewMenuRem(infoviews: readonly { group: number }[] | null | undefined): number {

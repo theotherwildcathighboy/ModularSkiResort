@@ -65,6 +65,7 @@ namespace SkiResortMod.Systems
                 Base = Entity.Null, Lodge = lodge, Citizen = citizen, Day = true, Outing = outing,
                 Deadline = outing ? OutingDeadline(citizen, lodge) : DayDeadline(l.m_LastPossibleFrame),
             };
+            m_CardBook.Adopt(EntryDayNow(), citizen, lodge);
             m_AdoptedSkiers.Add(creature);   // it joins its household's party when it comes back into a line
             NoteLoadSkier(creature);         // and a later skier of its household finds it (SkiRiderSystem.PartyLine.cs)
             QueueDress(creature);            // a save from before the winter outfits: on a run or a boot walk (SkiRiderSystem.Outfits.cs)
@@ -128,6 +129,7 @@ namespace SkiResortMod.Systems
                 TakeDayNote(r, d);
             else
                 AdoptDay(r);
+            m_CardBook.EndLap(r.Citizen);
             m_OnCarrier.Remove(creature);
             if (m_AdoptedSkiers.Remove(creature))
                 RejoinParty(r);   // a skier on a run at the load joins its household's party (SkiRiderSystem.PartyLine.cs)

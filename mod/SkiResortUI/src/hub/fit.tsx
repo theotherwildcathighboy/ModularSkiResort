@@ -113,7 +113,7 @@ export function bodyRoom(body: HTMLElement): number {
 }
 /** A computed length in px. Gameface's getComputedStyle returns the authored unit ("4rem") and a root font size in vw, Chrome returns
  *  px (a margin of "4rem" would read as 4 px, short by width / 1920 at 4K): hubRules.cssPx with this window's rem. */
-function lengthPx(v: string): number {
+export function lengthPx(v: string): number {
   const w = window.innerWidth, h = window.innerHeight;
   let rem = 16;
   try { rem = rootFontPx(getComputedStyle(document.documentElement).fontSize, w, h); } catch { /* the CSS initial 16 px */ }

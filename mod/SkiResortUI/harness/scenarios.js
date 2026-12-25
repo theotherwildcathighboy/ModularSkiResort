@@ -442,6 +442,10 @@
   // Contract 118: the legend of the avalanche areas. The colors are a copy of C#'s AvalancheZoneColors (the game sends them); test-hub-rules T-legend.2 compares them.
   const avalancheLegend = (shown, computing) => ({ shown, computing: !!computing, small: "#ffdb40", large: "#e64521", veryLarge: "#540a5c" });
   const staffCardHidden = { shown: false, jobs: 0, staff: 0, carried: 0 };
+  // The skier card: doing = C# SkierDoing, placeKind = SKIER_PLACE, ticket = C# SkierTicket.
+  const skierCardHidden = { shown: false, level: 0, flags: 0, doing: 0, placeKind: 0, place: NULL, placeTop: NULL, placeName: "", rides: 0, verticalM: 0, whole: false, ticket: 0, lesson: false, favorite: NULL, favoriteName: "" };
+  const skierCard = (o) => Object.assign({}, skierCardHidden, { shown: true, level: 2, doing: 6, placeKind: 1, place: E(301), placeName: "Black Birch", rides: 7, verticalM: 2310, whole: true, ticket: 1,
+    favorite: E(302), favoriteName: "Long Meadow" }, o);
   const snowCardHidden = { shown: false, report: Object.assign({}, snowReport, { known: false }) };
   // contract 64 (1.1 L3): the custody riders of Ash Flat's lifts. C# lists names only for the open lift (the mock's ridersOpen sets it).
   // Meadow Quad: 300 in line at 2,400/h = 450 s, longer than its 420 s ride (the Long flag on the In line row); its base loads 2 lifts (LQ6).
@@ -493,13 +497,13 @@
   // contract 113: grooming sheds and pump houses. No area has one in the base; the "shed and pump house" scenarios below do.
   const operations = { needed: true, notice: false, startMonth: 9, open: true, gunSeason: true, groomerBuy: 45000, groomerSell: 22500, groomerUpkeep: 750,
     pumpBuy: 40000, pumpSell: 20000, pumpUpkeep: 1000, canBuyGroomer: true, canBuyPump: true, areas: [] };
-  const base = { hubOpen: false, contract: 139, hiddenHints: [], toolFacts: { lengthM: -1, heightM: -1, towers: -1, cost: -1, why: "" }, operations, skiDay, residentSkiers, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
+  const base = { hubOpen: false, contract: 140, hiddenHints: [], toolFacts: { lengthM: -1, heightM: -1, towers: -1, cost: -1, why: "" }, operations, skiDay, residentSkiers, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
     resorts: [], resortLive: [], selectedResort: NULL, runs: [], runLive: [], lifts: [], problems: [], city, pisteMap: true, follow: 0, history: [], seasonReport: [],
     liftLine: { available: true, active: false, state: "PickBase", type: "" }, quickRuns, lodgeParking, lodgeSeats, buildings,
     joinRefused: { trail: { index: 0, version: 0 }, partly: false, why: "", shortM: 0 },
     runReplaced: { seq: 0, from: { index: 0, version: 0 }, to: { index: 0, version: 0 } },
     drawRun: { active: false, bowl: false, groomed: true, guns: false, lights: false, park: false, parkPick: 0, signs: true, parkPicking: false, parkTrail: NULL, parkTrailName: "", pending: false, pendingBlock: "", catTrack: false, skiWay: false, evenSlope: false, trackGuns: true, snap: true, gunTrails: 0, drawn: 0, gunsHa: -1, feedHa: 0, feedC: 0, feedOff: false }, mergedLodges, mergeCard,
-    mergeOverlay: { armed: false, allowed: 0, tooSmall: 0, geometry: true, reachM: 800 }, snowCard: snowCardHidden, staffCard: staffCardHidden, avalancheLegend: avalancheLegend(false), infoviewPanel: null,
+    mergeOverlay: { armed: false, allowed: 0, tooSmall: 0, geometry: true, reachM: 800 }, snowCard: snowCardHidden, staffCard: staffCardHidden, skierCard: skierCardHidden, avalancheLegend: avalancheLegend(false), infoviewPanel: null, selectedPanel: null, busCard: { shown: false, area: "", state: "running", guestsMonth: 0, billMonth: 0, distanceM: 0 },
     liftRiders, convert: convertNone, trailMap: trailMapClosed, signTool: signTool(SIGNS_NA),
     // Contract 93 (r25 hubbuild): the player's own keys (the defaults of a fresh install; the trail tool's is Ctrl+Shift+T)
     keyHints: { trail: "Ctrl+Shift+T", liftLine: "Ctrl+Shift+L", build: "Enter",
@@ -618,7 +622,20 @@
     "Avalanche legend, computing": Object.assign({}, base, { mergeCard: Object.assign({}, mergeCard, { shown: false }), avalancheLegend: avalancheLegend(true, true), infoviewPanel: {} }),
     "Avalanche legend, menu open": Object.assign({}, base, { mergeCard: Object.assign({}, mergeCard, { shown: false }), avalancheLegend: avalancheLegend(true, true), infoviewPanel: { menu: true } }),
     "Avalanche legend, object selected": Object.assign({}, base, { mergeCard: Object.assign({}, mergeCard, { shown: false }), avalancheLegend: avalancheLegend(true), infoviewPanel: { selected: true } }),
+    "Ash Flat, bus card": Object.assign({}, base, { mergeCard: Object.assign({}, mergeCard, { shown: false }),
+      busCard: { shown: true, area: "Ash Flat", state: "noRoad", guestsMonth: 1240, billMonth: 18600, distanceM: 4200 } }),
     "Ash Flat, staff card": Object.assign({}, base, { mergeCard: Object.assign({}, mergeCard, { shown: false }), staffCard: { shown: true, jobs: 17, staff: 15, carried: 9 } }),
+    "Ash Flat, skier card on a trail": Object.assign({}, base, { mergeCard: Object.assign({}, mergeCard, { shown: false }), skierCard: skierCard({}) }),
+    "Ash Flat, skier card on a lift": Object.assign({}, base, { mergeCard: Object.assign({}, mergeCard, { shown: false }),
+      skierCard: skierCard({ level: 3, flags: 1, doing: 5, placeKind: 2, placeTop: E(303), placeName: "Meadow Quad", ticket: 2, lesson: true, rides: 12, verticalM: 12480 }) }),
+    "Ash Flat, skier card after a load, long names": Object.assign({}, base, { mergeCard: Object.assign({}, mergeCard, { shown: false }), displayUnits: 23,
+      skierCard: skierCard({ level: 1, flags: 1, doing: 8, placeKind: 2, placeName: "Upper Glacier Express Gondola North", whole: false, rides: 3, verticalM: 1290, ticket: 3, lesson: true, favoriteName: "Grandfather's Long Way Round" }) }),
+    "Ash Flat, skier card on the way home": Object.assign({}, base, { mergeCard: Object.assign({}, mergeCard, { shown: false }),
+      skierCard: skierCard({ level: 0, doing: 13, placeKind: 0, place: NULL, placeName: "", rides: 1, verticalM: 210, ticket: 0, favorite: NULL, favoriteName: "" }) }),
+    "Ash Flat, skier card, little known": Object.assign({}, base, { mergeCard: Object.assign({}, mergeCard, { shown: false }),
+      skierCard: skierCard({ level: -1, doing: 1, placeKind: 3, placeName: "Ash Flat Lodge", rides: -1, verticalM: 0, ticket: 0, favorite: NULL, favoriteName: "" }) }),
+    "Ash Flat, skier card, waiting for the family": Object.assign({}, base, { mergeCard: Object.assign({}, mergeCard, { shown: false }),
+      skierCard: skierCard({ doing: 14, placeKind: 2, placeTop: E(303), placeName: "Meadow Quad", rides: 1, verticalM: 0, ticket: 2, favorite: NULL, favoriteName: "" }) }),
     "Ash Flat, snow report card": Object.assign({}, base, { mergeCard: Object.assign({}, mergeCard, { shown: false }), snowCard: { shown: true, report: snowReport } }),
     "Ash Flat, snow report card, imperial, °F": Object.assign({}, base, { mergeCard: Object.assign({}, mergeCard, { shown: false }), displayUnits: 23, snowCard: { shown: true, report: snowReport } }),
     "Ash Flat, snow report card, depth not measured": Object.assign({}, base, { mergeCard: Object.assign({}, mergeCard, { shown: false }), snowCard: { shown: true,

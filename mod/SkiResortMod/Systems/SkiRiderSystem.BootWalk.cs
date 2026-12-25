@@ -176,6 +176,7 @@ namespace SkiResortMod.Systems
                 return false;
             Rider r = Adopted(creature, fromCarrier, baseStation, CustodyState.Line);
             TakeDayNote(r, d);
+            m_CardBook.EndLap(r.Citizen);
             m_OnCarrier.Remove(creature);
             r.Leaving = true;
             r.ReadyAt = now + hidden;

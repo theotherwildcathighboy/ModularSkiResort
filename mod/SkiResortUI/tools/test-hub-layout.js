@@ -38,8 +38,8 @@
 *            --workers=<n>   browsers in parallel  --no-wait   fail (exit 3) when another run holds the lock, instead of waiting
 *            --fixed-settle, --real-frames   to cross-check: fixed waits in settle(), the browser's own 60 Hz frames (20 times slower)
 *            --scales=1,1.25,1.5   the check's text scales (default 1,1.25)
-*            --map-fixtures   only the trail map pass's own fault fixtures (r11: each slot 5 defect rebuilt in the page must FAIL mapPass)
-*          node tools/test-hub-layout.js --shots=<dir> [--before | --list=t142 | --list=intuitive | --list=merge | --list=merge2 | --list=tips | --list=icons | --list=icons2 | --list=tiers | --list=polish | --list=r1f | --list=r2b | --list=plantext | --list=r2hub | --list=r2fix | --list=r2views | --list=r3sliders | --list=r3price | --list=l3 | --list=t6map | --list=wave4map | --list=t328map | --list=r304 | --list=t337map | --list=hubui | --list=hubui2 | --list=hublife | --list=hubfix | --list=pano | --list=seats | --list=export | --list=s3map | --list=t353c | --list=r12s7 | --list=t355a | --list=r14 | --list=r15hz | --list=r23hub | --list=r25dock | --list=t355c | --list=t352f | --list=r15b7 | --list=r17 | --list=r29 | --list=r30 | --list=r31 | --list=r32 | --list=r33 | --list=r34 | --list=r36 | --list=r37 | --list=r47 | --list=r65 | --list=r103 | --list=r111 | --list=r114 | --list=r122 | --list=r126 | --list=r133 | --list=r141 | --list=r143 | --list=r146 | --list=r210 | --list=r214 | --list=r219 | --list=r277 | --list=r362 | --list=r369 | --list=legend | --list=areas | --list=largest [--only=<regex>] [--probe]]   # the harness screenshots listed in SHOTS / BEFORE / T142
+*            --map-fixtures   only the trail map pass's own fault fixtures (r11: each slot 5 defect rebuilt in the page must FAIL mapPass); --cards-only   only cardPass: the cards beside the game's panel
+*          node tools/test-hub-layout.js --shots=<dir> [--before | --list=t142 | --list=intuitive | --list=merge | --list=merge2 | --list=tips | --list=icons | --list=icons2 | --list=tiers | --list=polish | --list=r1f | --list=r2b | --list=plantext | --list=r2hub | --list=r2fix | --list=r2views | --list=r3sliders | --list=r3price | --list=l3 | --list=t6map | --list=wave4map | --list=t328map | --list=r304 | --list=t337map | --list=hubui | --list=hubui2 | --list=hublife | --list=hubfix | --list=pano | --list=seats | --list=export | --list=s3map | --list=t353c | --list=r12s7 | --list=t355a | --list=r14 | --list=r15hz | --list=r23hub | --list=r25dock | --list=t355c | --list=t352f | --list=r15b7 | --list=r17 | --list=r29 | --list=r30 | --list=r31 | --list=r32 | --list=r33 | --list=r34 | --list=r36 | --list=r37 | --list=r47 | --list=r65 | --list=r103 | --list=r111 | --list=r114 | --list=r122 | --list=r126 | --list=r133 | --list=r141 | --list=r143 | --list=r146 | --list=r210 | --list=r214 | --list=r219 | --list=r277 | --list=r362 | --list=legend | --list=areas | --list=largest | --list=r369 [--only=<regex>] [--probe]]   # the harness screenshots listed in SHOTS / BEFORE / T142
 * The harness is not the game's chrome (harness/README.md). The panel frame is a stand-in. So the report prints the smallest slack
 * (rem of content height left) next to the verdict.
 */
@@ -537,6 +537,8 @@ for (const h of [1080, 2160]) {
     // 1.1 panorama P1 (contract 78): the trail map in both views (the Plan / Panorama toggle, the panorama lettering)
     [`a21-trail-map-${h}`, h, { scenario: "Trail map open, Ash Flat (runs, lifts, problems)", view: 1, tab: "runs", whole: 1 }],
     [`a22-trail-map-panorama-${h}`, h, { scenario: "Trail map open, panorama, Ash Flat (runs, lifts, problems)", view: 1, tab: "runs", whole: 1 }],
+    [`a23-skier-card-${h}`, h, { scenario: "Ash Flat, skier card on a lift", whole: 1 }],
+    [`a24-skier-card-fs150-${h}`, h, { scenario: "Ash Flat, skier card on a lift", whole: 1, fs: 1.5 }],
   );
 }
 // Round 2 hub UI (r2/hub-ui, 2026-11-16): T200 snow report board, T201 Start card, T202 planner features and control heights. At 1080 and 2160.
@@ -1567,6 +1569,25 @@ const R210 = [];
   }
 }
 
+// The skier card at 1080 and 2160 and text scale 1 / 1.25 / 1.5, and the views its two name buttons open. `--list=r370` picks this list.
+const R370 = [];
+for (const [h, tag] of [[1080, "1080"], [2160, "2160"]]) for (const fs of [1, 1.25, 1.5]) {
+  const t = `${tag}-fs${String(fs).replace(".", "")}`;
+  R370.push(
+    [`r370-01-trail-${t}`, h, { scenario: "Ash Flat, skier card on a trail", whole: 1, fs }],
+    [`r370-02-lift-${t}`, h, { scenario: "Ash Flat, skier card on a lift", whole: 1, fs }],
+    [`r370-03-load-long-${t}`, h, { scenario: "Ash Flat, skier card after a load, long names", whole: 1, fs }],
+    [`r370-04-home-${t}`, h, { scenario: "Ash Flat, skier card on the way home", whole: 1, fs }],
+    [`r370-05-little-${t}`, h, { scenario: "Ash Flat, skier card, little known", whole: 1, fs }],
+    [`r370-06-family-${t}`, h, { scenario: "Ash Flat, skier card, waiting for the family", whole: 1, fs }],
+    [`r370-07-panel-${t}`, h, { scenario: "Ash Flat, skier card on a lift", whole: 1, fs, selPanel: "alone" }],
+    [`r370-08-list-${t}`, h, { scenario: "Ash Flat, skier card on a lift", whole: 1, fs, selPanel: "household" }],
+    [`r370-09-bus-line-${t}`, h, { scenario: "Ash Flat, bus card", whole: 1, fs, selPanel: "line" }],
+    [`r370-10-merge-list-${t}`, h, { scenario: "Ash Flat, merge card every tier", whole: 1, fs, selPanel: "household" }],
+    [`r370-11-list-tall-${t}`, h, { scenario: "Ash Flat, skier card after a load, long names", whole: 1, fs, selPanel: "tall" }],
+  );
+}
+
 // The Trails list marks trails with a loose end, the status tooltip without the snow report, the stake labels and a long lift name at text
 // scale 1 / 1.25 / 1.5. `--list=r214` picks this list.
 const R214 = [];
@@ -1950,6 +1971,30 @@ async function runMapFixtures(b, base, w, h) {
   return bad;
 }
 
+/**
+ * The cards beside the game's selected-info panel (harness/layout-check.js cardPass), at text scale 1, 1.25 and 1.5. Then the fault: the
+ * card at the stylesheet's place must fail behind the family list. Runs at the end of every full run and alone with --cards-only. Returns the
+ * number of failures.
+ */
+async function runCardPass(b, base, sizes) {
+  let bad = 0;
+  const pass = (o) => evalAsync(b, `window.SkiLayout.cardPass(${JSON.stringify(Object.assign({ playerNames: [...PLAYER_NAMES] }, o))})`, 300000);
+  for (const [w, h] of sizes) {
+    await open(b, base, w, h);
+    const r = await pass({ scales: [1, 1.25, 1.5] });
+    console.log(`  side cards ${w}x${h}: ${r.cases} case(s), ${r.fails.length} failure(s)`);
+    for (const f of r.fails) console.log(`  FAIL ${f.scenario} fs ${f.fs}: ${f.what}`);
+    if (process.argv.includes("--verbose")) for (const x of r.places) console.log(`    ${x}`);
+    if (r.cases === 0) { bad++; console.log("  FAIL side cards: nothing checked"); }
+    bad += r.fails.length;
+  }
+  await open(b, base, sizes[0][0], sizes[0][1]);
+  const blind = !(await pass({ scales: [1], fault: true })).fails.some((f) => /covers the game's/.test(f.what));
+  console.log(`  side card fixture (the card at a fixed place): ${blind ? "PASSED the fault: the gate is blind" : "FAILS as it must"}`);
+  await open(b, base, sizes[0][0], sizes[0][1]);
+  return bad + (blind ? 1 : 0);
+}
+
 /** r16: the disc classes the map pass must measure at text scale 1 and 1.5 on every size (harness/layout-check.js DISC_CLASSES). */
 const DISC_CLASSES_SEEN = ["mapDiscSwatch", "mapLabelDisc", "bandShape"];
 
@@ -2012,7 +2057,7 @@ async function main() {
     if (shotsArg && process.argv.includes("--list=r33")) { await shots(b, base, path.resolve(shotsArg), R33); return 0; }
     if (shotsArg) {
       await shots(b, base, path.resolve(shotsArg),
-        process.argv.includes("--list=r210") ? R210 : process.argv.includes("--list=r163") ? R163 : process.argv.includes("--list=r160") ? R160 : process.argv.includes("--list=r151") ? R151 : process.argv.includes("--list=r146") ? R146 : process.argv.includes("--list=r143") ? R143 : process.argv.includes("--list=r141") ? R141 : process.argv.includes("--list=r133") ? R133 : process.argv.includes("--list=r126") ? R126 : process.argv.includes("--list=r122") ? R122 : process.argv.includes("--list=r32") ? R32 : process.argv.includes("--list=r31") ? R31 : process.argv.includes("--list=r30") ? R30 : process.argv.includes("--list=r29") ? R29 : process.argv.includes("--list=r27tips") ? R27TIPS : process.argv.includes("--list=r28families") ? R28FAMILIES : process.argv.includes("--list=r26hubtext") ? R26HUBTEXT : process.argv.includes("--list=r25dock") ? R25DOCK : process.argv.includes("--list=r23hub") ? R23HUB : process.argv.includes("--list=r15hz") ? R15HZ : process.argv.includes("--list=t354c") ? T354C : process.argv.includes("--list=t355c") ? T355C : process.argv.includes("--list=t352f") ? T352F : process.argv.includes("--list=r15b7") ? R15B7 : process.argv.includes("--list=r14") ? R14 : process.argv.includes("--list=r17") ? R17 : process.argv.includes("--list=r12s7") ? R12S7 : process.argv.includes("--list=t355a") ? T355A : process.argv.includes("--list=t353c") ? T353C : process.argv.includes("--list=s3map") ? S3MAP : process.argv.includes("--list=export") ? EXPORT : process.argv.includes("--list=seats") ? SEATS : process.argv.includes("--list=pano") ? PANO : process.argv.includes("--list=hubfix") ? HUBFIX : process.argv.includes("--list=hublife") ? HUBLIFE : process.argv.includes("--list=hubui2") ? HUBUI2 : process.argv.includes("--list=hubui") ? HUBUI : process.argv.includes("--list=t337map") ? T337MAP : process.argv.includes("--list=t328map") ? T328MAP : process.argv.includes("--list=wave4map") ? WAVE4MAP : process.argv.includes("--list=t6map") ? T6MAP : process.argv.includes("--list=l3") ? L3 : process.argv.includes("--list=r3price") ? R3PRICE : process.argv.includes("--list=r3sliders-before") ? R3SLIDERS_BEFORE : process.argv.includes("--list=r3sliders") ? R3SLIDERS : process.argv.includes("--list=r3ui") ? R3UI : process.argv.includes("--list=r2fix") ? R2FIX : process.argv.includes("--list=r2tourism") ? R2TOURISM : process.argv.includes("--list=r2hub") ? R2HUB : process.argv.includes("--list=r2views") ? R2VIEWS : process.argv.includes("--list=r2sf") ? R2SF : process.argv.includes("--list=uiaudit") ? UIAUDIT : process.argv.includes("--list=plantext") ? PLANTEXT : process.argv.includes("--list=r2b") ? R2B : process.argv.includes("--list=r1f") ? R1F : process.argv.includes("--list=polish") ? POLISH : process.argv.includes("--list=icons2") ? ICONS2 : process.argv.includes("--list=tiers") ? TIERS : process.argv.includes("--list=icons") ? ICONS : process.argv.includes("--list=tips") ? TIPS616 : process.argv.includes("--list=t142") ? T142 : process.argv.includes("--list=intuitive") ? INTUITIVE : process.argv.includes("--list=merge2") ? MERGE2 : process.argv.includes("--list=merge") ? MERGE : process.argv.includes("--before") ? BEFORE : SHOTS);
+        process.argv.includes("--list=r370") ? R370 : process.argv.includes("--list=r210") ? R210 : process.argv.includes("--list=r163") ? R163 : process.argv.includes("--list=r160") ? R160 : process.argv.includes("--list=r151") ? R151 : process.argv.includes("--list=r146") ? R146 : process.argv.includes("--list=r143") ? R143 : process.argv.includes("--list=r141") ? R141 : process.argv.includes("--list=r133") ? R133 : process.argv.includes("--list=r126") ? R126 : process.argv.includes("--list=r122") ? R122 : process.argv.includes("--list=r32") ? R32 : process.argv.includes("--list=r31") ? R31 : process.argv.includes("--list=r30") ? R30 : process.argv.includes("--list=r29") ? R29 : process.argv.includes("--list=r27tips") ? R27TIPS : process.argv.includes("--list=r28families") ? R28FAMILIES : process.argv.includes("--list=r26hubtext") ? R26HUBTEXT : process.argv.includes("--list=r25dock") ? R25DOCK : process.argv.includes("--list=r23hub") ? R23HUB : process.argv.includes("--list=r15hz") ? R15HZ : process.argv.includes("--list=t354c") ? T354C : process.argv.includes("--list=t355c") ? T355C : process.argv.includes("--list=t352f") ? T352F : process.argv.includes("--list=r15b7") ? R15B7 : process.argv.includes("--list=r14") ? R14 : process.argv.includes("--list=r17") ? R17 : process.argv.includes("--list=r12s7") ? R12S7 : process.argv.includes("--list=t355a") ? T355A : process.argv.includes("--list=t353c") ? T353C : process.argv.includes("--list=s3map") ? S3MAP : process.argv.includes("--list=export") ? EXPORT : process.argv.includes("--list=seats") ? SEATS : process.argv.includes("--list=pano") ? PANO : process.argv.includes("--list=hubfix") ? HUBFIX : process.argv.includes("--list=hublife") ? HUBLIFE : process.argv.includes("--list=hubui2") ? HUBUI2 : process.argv.includes("--list=hubui") ? HUBUI : process.argv.includes("--list=t337map") ? T337MAP : process.argv.includes("--list=t328map") ? T328MAP : process.argv.includes("--list=wave4map") ? WAVE4MAP : process.argv.includes("--list=t6map") ? T6MAP : process.argv.includes("--list=l3") ? L3 : process.argv.includes("--list=r3price") ? R3PRICE : process.argv.includes("--list=r3sliders-before") ? R3SLIDERS_BEFORE : process.argv.includes("--list=r3sliders") ? R3SLIDERS : process.argv.includes("--list=r3ui") ? R3UI : process.argv.includes("--list=r2fix") ? R2FIX : process.argv.includes("--list=r2tourism") ? R2TOURISM : process.argv.includes("--list=r2hub") ? R2HUB : process.argv.includes("--list=r2views") ? R2VIEWS : process.argv.includes("--list=r2sf") ? R2SF : process.argv.includes("--list=uiaudit") ? UIAUDIT : process.argv.includes("--list=plantext") ? PLANTEXT : process.argv.includes("--list=r2b") ? R2B : process.argv.includes("--list=r1f") ? R1F : process.argv.includes("--list=polish") ? POLISH : process.argv.includes("--list=icons2") ? ICONS2 : process.argv.includes("--list=tiers") ? TIERS : process.argv.includes("--list=icons") ? ICONS : process.argv.includes("--list=tips") ? TIPS616 : process.argv.includes("--list=t142") ? T142 : process.argv.includes("--list=intuitive") ? INTUITIVE : process.argv.includes("--list=merge2") ? MERGE2 : process.argv.includes("--list=merge") ? MERGE : process.argv.includes("--before") ? BEFORE : SHOTS);
       return 0;
     }
     // --pager-trace traces the pager through the top row path (the top row opens the Today card) and its neighbors
@@ -2058,6 +2103,11 @@ async function main() {
     }
     const fast = async (w) => { if (!process.argv.includes("--real-frames")) await w.send("Page.addScriptToEvaluateOnNewDocument", { source: FAST_FRAMES }); return w; };
     await fast(b);
+    if (process.argv.includes("--cards-only")) {
+      const bad = await runCardPass(b, base, sizes);
+      console.log(`test-hub-layout: side cards ${bad === 0 ? "PASS" : "FAIL"} (${bad} failure(s))`);
+      return bad === 0 ? 0 : 1;
+    }
     const styleFails = styleFailures();
     console.log(`test-hub-layout: stylesheet: ${NOTE_CLASSES.length} note class(es) wrap, ${Object.keys(CUT_DECIDED).length} decided ellipsis class(es), ` +
       `${styleFails.length} failure(s)`);
@@ -2067,11 +2117,11 @@ async function main() {
     await open(b, base, sizes[0][0], sizes[0][1]);
     const lists = await evalAsync(b, "({ check: window.SkiLayout.checkScenarios(), tip: window.SkiLayout.tipScenarios(), edge: window.SkiLayout.edgeScenarios(), map: window.SkiLayout.mapScenarios(), tipScales: window.SkiLayout.TIP_SCALES })", 10000);
     let names = lists.check, tipNames = lists.tip, edgeNames = lists.edge, mapNames = lists.map;
-    // the small card while a tool runs (cardPass). --card-only: only this
+    // the small card while a tool runs (toolCardPass). --card-only: only this
     if (!filter && !process.argv.includes("--edges-only") && !process.argv.includes("--map-only")) {
       for (const [w, h] of sizes) {
         await open(b, base, w, h);
-        const r = await evalAsync(b, "window.SkiLayout.cardPass({})", 300000);
+        const r = await evalAsync(b, "window.SkiLayout.toolCardPass({})", 300000);
         for (const f of r.fails) console.log(`  FAIL card ${w}x${h}: ${f}`);
         console.log(`test-hub-layout: card ${w}x${h}: ${r.done.length} state(s), ${r.fails.length} failure(s)`);
         failures += r.fails.length + (r.done.length ? 0 : 1);
@@ -2169,6 +2219,7 @@ async function main() {
       console.log(`test-hub-layout: map fixtures ${bad === 0 ? "PASS" : "FAIL"} (${MAP_FIXTURES.length - bad} of ${MAP_FIXTURES.length} fail as they must)`);
       failures += bad;
     }
+    if (!filter && !process.argv.includes("--edges-only") && !process.argv.includes("--map-only")) failures += await runCardPass(b, base, sizes);
     console.log(`test-hub-layout: ${failures === 0 ? "PASS" : "FAIL"} (${failures} failure(s))`);
     return failures === 0 ? 0 : 1;
   } finally {

@@ -43,7 +43,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The contract number (bindings.ts HUB_CONTRACT). Bump both together whenever a binding, trigger, field or meaning
         /// changes (Engine notes: Near HubContract lists what each number appended).</summary>
-        public const int HubContract = 139;   // Engine notes: EngineNotes/SkiResortHubUISystem.md (Near HubContract) lists what each number appended
+        public const int HubContract = 140;   // Engine notes: EngineNotes/SkiResortHubUISystem.md (Near HubContract) lists what each number appended
 
         /// <summary>The `contract` value the UI reads as "C# absent" (bindings.ts CONTRACT_ABSENT). Pushed after the one-shot "!!!"
         /// until the next load: the UI then shows its "not connected" notice instead of launchers that do nothing.</summary>
@@ -581,6 +581,7 @@ namespace SkiResortMod.Systems
             SetAreaPrice,                    // one area's prices (Entity = sign, Bool unused, Int = value, Text = the edit kind)
             SetAreaSeason,                   // one area's season months (Entity = sign, Int = opening month | last month << 4)
             RidersOpen, SelectRider, FollowSkier, SetLiftClosed,   // the lift riders (SkiResortHubUISystem.Riders.cs)
+            OpenTrail, OpenLift,             // the skier card's name buttons (SkiResortHubUISystem.SkierCard.cs; Entity2 = the lift's top)
             ConvertCard, ConvertRun, ConvertKeep, ConvertUndo,   // the old-run conversion card (SkiResortHubUISystem.Convert.cs)
             SetTrailFeature, DeleteTrail, EditTrail,   // the trail rows (SkiResortHubUISystem.Trails.cs; Int = the flag, Bool = on)
             TrailMapOpen,                    // the trail map (SkiResortHubUISystem.TrailMap.cs)
@@ -932,6 +933,7 @@ namespace SkiResortMod.Systems
             AddBinding(m_SyncBinding = new RawValueBinding(Group, "sync", GuardWriter("sync", WriteSync)));   // Sync Resort, panel binding, no Demand
             AddBinding(m_SnowCard = new ValueBinding<HubSnowCardState>(Group, "snowCard", SnowCardHidden));   // always observed, like busCard
             AddBinding(m_StaffCard = new ValueBinding<HubStaffCardState>(Group, "staffCard", default));   // always observed, like busCard (.Buildings.cs)
+            AddBinding(m_SkierCard = new ValueBinding<HubSkierCardState>(Group, "skierCard", default));   // always observed, like busCard (.SkierCard.cs)
             AddBinding(m_AvalancheLegend = new ValueBinding<HubAvalancheLegendState>(Group, "avalancheLegend", default));   // always observed, like busCard (.AvalancheLegend.cs)
             AddBinding(m_LiftRidersBinding = new RawValueBinding(Group, "liftRiders", GuardWriter("liftRiders", WriteLiftRidersState)));   // panel binding, no Demand
             AddBinding(m_ConvertBinding = new RawValueBinding(Group, "convert", GuardWriter("convert", WriteConvert)));   // panel binding, no Demand
@@ -1011,6 +1013,8 @@ namespace SkiResortMod.Systems
             AddBinding(new TriggerBinding<Entity>(Group, "ridersOpen", OnRidersOpen));
             AddBinding(new TriggerBinding<Entity>(Group, "selectRider", OnSelectRider));
             AddBinding(new TriggerBinding<Entity>(Group, "followSkier", OnFollowSkier));
+            AddBinding(new TriggerBinding<Entity>(Group, "openTrail", OnOpenTrail));
+            AddBinding(new TriggerBinding<Entity, Entity>(Group, "openLift", OnOpenLift));
             AddBinding(new TriggerBinding<Entity, bool>(Group, "setLiftClosed", OnSetLiftClosed));
             // The trail rows and the trail map (SkiResortHubUISystem.Trails.cs, .TrailMap.cs).
             AddBinding(new TriggerBinding<Entity, bool>(Group, "setTrailGuns", OnSetTrailGuns));
@@ -1086,6 +1090,7 @@ namespace SkiResortMod.Systems
                 m_MergedPush.Reset();
                 ResetMergeCard();
                 ResetSnowCard();
+                ResetSkierCard();
                 m_LodgeParkingRows.Clear();
                 m_LodgeParkingSigAttract = m_LodgeParkingSigCensus = m_LodgeParkingSigNumbers = m_LodgeParkingSigGroups = int.MinValue;
                 m_NextLockRefresh = 0f;
@@ -1478,6 +1483,8 @@ namespace SkiResortMod.Systems
                 case RequestKind.UnmergeBuilding:
                 case RequestKind.SetRunPropSpacing:
                 case RequestKind.SetRunGroomed:
+                case RequestKind.OpenTrail:
+                case RequestKind.OpenLift:        // its second argument may be Null
                 case RequestKind.SelectRider:     // a rider gone since the push is refused here
                 case RequestKind.SetLiftClosed:
                 case RequestKind.FollowSkier:     // the picked lift's base station
@@ -1696,6 +1703,10 @@ namespace SkiResortMod.Systems
                 case RequestKind.FollowSkier:
                 case RequestKind.SetLiftClosed:
                     ApplyRiders(r);
+                    break;
+                case RequestKind.OpenTrail:
+                case RequestKind.OpenLift:
+                    ApplyOpenPlace(r);
                     break;
                 case RequestKind.SetTrailFeature:
                 case RequestKind.SetTrailSigns:
@@ -3461,11 +3472,13 @@ namespace SkiResortMod.Systems
             PushMergeCard();
             PushSnowCard();
             PushStaffCard();
+            PushSkierCard();
             PushAvalancheLegend();
             bool demand = buildActive || resortsActive || resortLiveActive || runsActive || runLiveActive ||
                           liftsActive || problemsActive || cityActive ||     // pisteMap and follow do NOT demand
                           m_BusCardDepot != Entity.Null ||                    // the card's ski area name comes from the stats rows
                           MergeCardNeedsStats() ||                           // a merged building's card names its area
+                          SkierCardNeedsStats ||                             // the skier card names a trail or a lift
                           TrailMapNeedsStats;                                // the open trail map draws the stats rows
             m_Catalog.Demand = demand;   // catalog and stats follow every panel binding
             if (demand)

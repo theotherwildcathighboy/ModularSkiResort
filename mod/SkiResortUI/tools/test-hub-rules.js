@@ -1867,7 +1867,7 @@ function run(srcDir) {
       tile: "calc(33.1rem * var(--fontScale) + 36.315rem * var(--fontScaleChange) + 8.5rem)",
       buildTile: "calc(12rem + 44rem * var(--fontScale))",
       // rows that hold text: em of the text
-      infoLine: "calc(1.3em + 10rem)", overlayItem: "calc(1.3em + 10rem)", liftFly: "1.4em", pisteToggle: "1.6em", popoverRow: "1.45em",
+      infoLine: "calc(1.3em + 10rem)", overlayItem: "calc(1.3em + 10rem)", liftFly: "1.4em", skierCardPlace: "1.4em", pisteToggle: "1.6em", popoverRow: "1.45em",
       problemSlot: "1.45em", runFly: "1.9em",
       // 1.1 hub life (H-C): the status line as the Today card's button keeps the status row's height
       statusButton: "1.6em",
@@ -3900,7 +3900,7 @@ function run(srcDir) {
     const seatsCs = fs.readFileSync(path.join(csDir, "Systems", "SeatRules.cs"), "utf8");
     eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88; r15 hazfix: 89; T355c: 90; T352f: 91; r23 hub: 92; r25 hubbuild: 93; r29 objectactions: 94; r30 buildings: 95; r65 liftfeed: 96; r70 fixes: 97; r112 picking: 98; r113 drawconfirm: 99; r114 signs: 100; r143 people in line: 101; r152 season hold: 102; r154 lodge season: 103; r206 loose ends: 104; r228 park wait: 105; r229 night hours: 106; r247 cat track mode: 107; r254 open season + r257 lodge jobs + r255 trail tool checks: 108; r264 base areas: 109; r268 connect refused: 110; trail map areas: 111; r277 grooming sheds and pump houses: 113; r279 sunset: 114; r286 grooming demand: 115; r293 snowfall now and danger cause: 116; r295 lift reason: 117; r296 avalanche legend: 118; r304 even slope: 120; r310 lesson price: 123; r311 lesson demand: 124; r307 map slide line: 122; r301 art style: 125; worth of a day: 126; room without parking: 127; budgets: 128; out of time: 129; season months: 130; end of the season: 131; automatic pass price: 132; T-bar: 133; season report: 134; closed lift: 135; snow guns for all: 136; hidden hints: 138)",
       [/MonthFrames = 262144\.0/.test(seatsCs), BIND.HUB_CONTRACT, new RegExp("HubContract = " + BIND.HUB_CONTRACT + ";").test(fs.readFileSync(path.join(csDir, "Systems", "SkiResortHubUISystem.cs"), "utf8"))],
-      [true, 139, true]);
+      [true, 140, true]);
     // 1.1 T351b: the harness scenarios of the lunch break: a roadless linked row, a roadless unlinked row, the break off (header tip), the Today row
     const lunchSc = (n) => sc["Ash Flat (runs, lifts, problems), " + n];
     eq("T-seats.15 harness (T351b): roadless linked and roadless unlinked rows exist in the scenarios; the lunch off scenario turns every row off and has no lunches",
@@ -4386,6 +4386,17 @@ function run(srcDir) {
         ["left", "left", "menu", "none", "none", "none"]);
       eq("T-legend.4 the info view menu's width: its longest row, 35 rem a button and 20 rem of padding",
         [R.infoviewMenuRem([{ group: 1 }, { group: 2 }, { group: 2 }, { group: 2 }]), R.infoviewMenuRem([]), R.infoviewMenuRem(null)], [125, 20, 20]);
+      const box = (left, top, right, bottom) => ({ left, top, right, bottom }), screen = box(0, 0, 1920, 1080), hub = box(1160, 80, 1896, 580);
+      const spot = (panel, hubBox, height, min, root, rem) => { const p = R.sideCardPlace(panel, hubBox, root || screen, height, min, rem || 1); return [p.left, p.top, p.maxWidth]; };
+      eq("T-side.1 a side card stands 6 rem right of the game's panel, with a family list and without, and no wider than the space up to the hub",
+        [spot(box(10, 60, 410, 450), hub, 160, 320), spot(box(236, 60, 636, 450), hub, 160, 320), spot(box(236, 60, 636, 450), null, 160, 320), spot(box(472, 120, 1272, 900), null, 320, 640, box(0, 0, 3840, 2160), 2)],
+        [[416, null, 738], [642, null, 512], [642, null, 1272], [1284, null, 2544]]);
+      eq("T-side.2 no room beside it: under the panel. The panel too tall for that: beside it in the space there is, and with too little the hub is drawn over the card",
+        [spot(box(236, 60, 769, 620), hub, 250, 510), spot(box(236, 60, 769, 900), hub, 250, 510), spot(box(236, 60, 769, 900), hub, 250, 585)],
+        [[236, 626, 1678], [775, null, 379], [775, null, null]]);
+      eq("T-side.3 a hub under the card or left of it is not in the way, and the place counts from the card's container",
+        [spot(box(236, 60, 636, 450), box(700, 400, 1400, 900), 160, 320), spot(box(700, 60, 1100, 450), box(10, 60, 690, 500), 160, 320), spot(box(536, 60, 936, 450), null, 160, 320, box(300, 0, 1920, 1080))],
+        [[642, null, 1272], [1106, null, 808], [642, null, 972]]);
       const words = read(path.join("hub", "hubText.ts")), tx = (k) => (words.match(new RegExp("\\b" + k + ': \\["[^"]+", "([^"]*)"\\]')) || [, ""])[1];
       const optionCs = fs.readFileSync(path.join(csDir, "Settings", "LocaleEN.cs"), "utf8");
       // the areas leave the ski areas out: the option must say so in the same breath, never "every slope" or "of the map"

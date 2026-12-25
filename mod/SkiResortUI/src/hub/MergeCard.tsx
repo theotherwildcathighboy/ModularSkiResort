@@ -19,6 +19,7 @@ import type { LocEntry } from "../l10n";
 import styles from "./hub.module.scss";
 import { HUB_FMT, HUB_LOC, LODGE_TIER } from "./hubText";
 import { InfoLine, LocText, Num, Tip, TipLines, cx, numArg } from "./parts";
+import { SideCard } from "./SideCard";
 
 /** SkiCatalog.Lodges order: tier index -> its build item id (the LODGE_TIER word). */
 export const MERGE_TIER_ITEM: readonly BuildItemId[] = ["lodge", "lodgeHut", "lodgeMid", "lodgeSummit", "lodgeGrand"];
@@ -56,7 +57,7 @@ export function MergeCard(): JSX.Element | null {
   const unaffordable = chosen >= 0 && chosen !== card.tier && !mergeAffordable(card.affordMask, chosen);   // the city cannot pay it now
   const blocked = gate !== "open" || unaffordable;
   return (
-    <div className={cx(styles.busCard, styles.mergeCard)}>
+    <SideCard className={styles.mergeCard} minRem={[300, 120]}>
       <Tip tip={<TipLines lines={[merged ? null : t(HUB_LOC.mergeCardNote), t(HUB_LOC.mergeCardTip)]} />}>
         <div className={styles.busCardTitle}>{t(HUB_LOC.mergeCardTitle)}</div>
       </Tip>
@@ -107,6 +108,6 @@ export function MergeCard(): JSX.Element | null {
           </Tip>
         )}
       </div>
-    </div>
+    </SideCard>
   );
 }

@@ -11,6 +11,7 @@ import { useEffect, useRef } from "react";
 import { useValue } from "cs2/api";
 import { Panel } from "cs2/ui";
 import { HUB_CONTRACT, NULL_ENTITY, build$, convert$, liftLine$, lifts$, operations$, pisteMap$, quickRuns$, resorts$, runReplaced$, runs$, sameEntity, selectedResort$ } from "../bindings";
+import type { Entity } from "cs2/utils";
 import { LOC, useT } from "../l10n";
 import { BuildStrip, MISMATCH_FOOTER, OkFooter } from "./BuildStrip";
 import { ConvertCard, ConvertLine, convertDue, convertLineShown } from "./ConvertCard";
@@ -137,10 +138,11 @@ function OkPanel({ onClose, stampNote }: HubPanelProps & { stampNote: string | n
   useEffect(() => {
     const f = focused$.value;
     if (f.kind !== "none") {
-      // A run runs$ does not hold yet stays picked (a world pick opens the hub before its list is pushed)
+      // A run or lift its list does not hold yet stays picked (a world pick opens the hub before the list is pushed)
+      const isLift = (l: { entity: Entity; top: Entity }): boolean => sameEntity(l.entity, f.entity) && sameEntity(l.top, f.top);
       const still = f.kind === "run"
         ? runsOf(runs, shownSign).some((r) => sameEntity(r.entity, f.entity)) || !(runs ?? []).some((r) => sameEntity(r.entity, f.entity))
-        : liftsOf(lifts, shownSign).some((l) => sameEntity(l.entity, f.entity) && sameEntity(l.top, f.top));
+        : liftsOf(lifts, shownSign).some(isLift) || !(lifts ?? []).some(isLift);
       if (!still) focused$.update(NO_FOCUS);
     }
     sendHoverRun(NULL_ENTITY);

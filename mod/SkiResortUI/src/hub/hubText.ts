@@ -1310,6 +1310,14 @@ export const HUB_LOC = {
   staffCardOwn: ["SkiResort.Hub.STAFF_CARD[Own]", "Jobs for the lodge"],
   staffCardArea: ["SkiResort.Hub.STAFF_CARD[Area]", "Jobs for the ski area"],
   staffCardNote: ["SkiResort.Hub.STAFF_CARD[Note]", "The lifts, the patrol and the buildings without a road have their jobs at this lodge."],
+  /* the skier card beside a selected citizen on a ski day (SKIER_DOING_TEXT and SKIER_TICKET_TEXT hold its state and ticket words) */
+  skierCardTitle: ["SkiResort.Hub.SKIER_CARD[Title]", "Skier"],
+  skierCardRides: ["SkiResort.Hub.SKIER_CARD[Rides]", "Today"],
+  skierCardRidesLoad: ["SkiResort.Hub.SKIER_CARD[RidesLoad]", "Since loading"],
+  skierCardRidesOnlyOne: ["SkiResort.Hub.SKIER_CARD_FMT[RidesOnlyOne]", "1 ride"],
+  skierCardTicket: ["SkiResort.Hub.SKIER_CARD[Ticket]", "Ticket"],
+  skierCardLesson: ["SkiResort.Hub.SKIER_CARD[Lesson]", "Ski lesson"],
+  skierCardFavorite: ["SkiResort.Hub.SKIER_CARD[Favorite]", "Favorite trail"],
   /* the legend of the avalanche areas beside the game's Disaster Control panel (the option's words) */
   avaLegendTitle: ["SkiResort.Hub.AVALANCHE_LEGEND[Title]", "Avalanche danger"],
   avaLegendAreas: ["SkiResort.Hub.AVALANCHE_LEGEND[Areas]", "Slopes where an avalanche can reach a building, a road or a track. It can destroy buildings of every kind, and people can die. Ski areas are not shown."],
@@ -1874,6 +1882,11 @@ export const HUB_FMT = {
   skiersAdvancedPlus: ["SkiResort.Hub.SKIERS_FMT[AdvancedPlus]", "Advanced or expert: {N}"],
   riderSkis: ["SkiResort.Hub.RIDER_FMT[Skis]", "{LEVEL} skier"],
   riderBoard: ["SkiResort.Hub.RIDER_FMT[Board]", "{LEVEL} snowboarder"],
+  /* the skier card's rides with their vertical, and a ticket with a ski lesson */
+  skierCardRidesVertical: ["SkiResort.Hub.SKIER_CARD_FMT[RidesVertical]", "{N} rides · {VERTICAL} vertical"],
+  skierCardRidesVerticalOne: ["SkiResort.Hub.SKIER_CARD_FMT[RidesVerticalOne]", "1 ride · {VERTICAL} vertical"],
+  skierCardRidesOnly: ["SkiResort.Hub.SKIER_CARD_FMT[RidesOnly]", "{N} rides"],
+  skierCardTicketLesson: ["SkiResort.Hub.SKIER_CARD_FMT[TicketLesson]", "{TICKET}, ski lesson"],
   /* The Lifts row in every mix of running, closed and stopped lifts (hubRules.todayLifts) */
   todayNightStopped: ["SkiResort.Hub.TODAY_FMT[NightStopped]", "Closed for the night · {N} stopped"],
   todayAllClosedStopped: ["SkiResort.Hub.TODAY_FMT[AllClosedStopped]", "Closed · {N} stopped"],
@@ -2074,6 +2087,34 @@ export const LIFT_ROW_DEBRIS: LocEntry = ["SkiResort.Hub.LIFT_STATUS[Debris]", "
 export function liftStatusEntry(status: number): LocEntry {
   return status >= 0 && status < LIFT_STATUS_TEXT.length ? LIFT_STATUS_TEXT[status] : LIFT_STATUS_TEXT[4];
 }
+
+/* What the skier of the skier card does, index = C# SkierDoing. Each stands alone: the place name follows as the row's value, or is missing. */
+export const SKIER_DOING_TEXT: readonly (LocEntry | null)[] = [
+  null,
+  ["SkiResort.Hub.SKIER_DOING[ToLodge]", "On the way to the lodge"],
+  ["SkiResort.Hub.SKIER_DOING[AtLodge]", "In the lodge"],
+  ["SkiResort.Hub.SKIER_DOING[WalkToLift]", "Walking to the lift"],
+  ["SkiResort.Hub.SKIER_DOING[InLine]", "In line"],
+  ["SkiResort.Hub.SKIER_DOING[OnLift]", "On the lift"],
+  ["SkiResort.Hub.SKIER_DOING[Skiing]", "On the trail"],
+  ["SkiResort.Hub.SKIER_DOING[SkiToLift]", "Heading to the lift"],
+  ["SkiResort.Hub.SKIER_DOING[LineDown]", "In line to ride down"],
+  ["SkiResort.Hub.SKIER_DOING[RideDown]", "Riding down"],
+  ["SkiResort.Hub.SKIER_DOING[WalkToLunch]", "Walking to lunch"],
+  ["SkiResort.Hub.SKIER_DOING[Lunch]", "At lunch"],
+  ["SkiResort.Hub.SKIER_DOING[BackToLodge]", "Back to the lodge"],
+  ["SkiResort.Hub.SKIER_DOING[Home]", "On the way home"],
+  ["SkiResort.Hub.SKIER_DOING[WaitFamily]", "Waiting for the family"],
+];
+
+/* What the skier of the skier card came in with, index = C# SkierTicket. */
+export const SKIER_TICKET_TEXT: readonly (LocEntry | null)[] = [
+  null,
+  ["SkiResort.Hub.SKIER_TICKET[Ticket]", "Lift ticket"],
+  ["SkiResort.Hub.SKIER_TICKET[SeasonPass]", "Season pass"],
+  ["SkiResort.Hub.SKIER_TICKET[DestinationPass]", "Destination pass"],
+  ["SkiResort.Hub.SKIER_TICKET[ParkEntry]", "Park entry fee"],
+];
 
 /* A listed rider's state word, index = RIDER_STATE value (Line, Chair, Holding). The list holds only these three. */
 export const RIDER_STATE_TEXT: readonly LocEntry[] = [

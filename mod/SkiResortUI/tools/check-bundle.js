@@ -197,7 +197,7 @@ const PANEL_BINDINGS = new Set([
  * component's subscriptions with the panel closed.
  */
 const ALWAYS_MOUNTED_FILES = new Set([
-  "index.tsx", "hub/HubRoot.tsx", "hub/HubLauncher.tsx", "hub/hubState.ts", "hub/ErrorBoundary.tsx", "hub/BusCard.tsx", "hub/StaffCard.tsx", "hub/AvalancheLegend.tsx",
+  "index.tsx", "hub/HubRoot.tsx", "hub/HubLauncher.tsx", "hub/hubState.ts", "hub/ErrorBoundary.tsx", "hub/BusCard.tsx", "hub/StaffCard.tsx", "hub/SkierCard.tsx", "hub/AvalancheLegend.tsx",
 ]);
 const PANEL_ENTRY = "hub/HubPanel.tsx";
 const PANEL_FILES = new Set([
@@ -238,6 +238,7 @@ const ENUM_PAIRS = [
   ["LIFT_WAIT", "Systems/LiftRiderRules.cs", "LiftWaitGrade"],
   ["LIFT_SERVICE", "Systems/SkiLiftDayRules.cs", "LiftServiceState"],
   ["RIDER_STATE", "Systems/SkiCustodyRules.cs", "CustodyState"],
+  ["SKIER_PLACE", "Systems/SkierCardRules.cs", "SkierPlace"],
   ["RUN_END", "Systems/SkiRunGraphRules.cs", "RunEnd"],
   ["LIFT_TOP_END", "Systems/SkiRunGraphRules.cs", "LiftTopEnd"],
   ["LIFT_FEED", "Systems/SkiLiftSpreadRules.cs", "LiftFeed"],  // contract 96 (r65)

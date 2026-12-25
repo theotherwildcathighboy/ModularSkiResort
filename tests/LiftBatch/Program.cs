@@ -354,6 +354,7 @@ namespace LiftBatch
             WorldPickTests.Run(Check);   // the world pick (WP-*)
             foreach (string line in WorldPickTests.Report)
                 Console.WriteLine("PICK  " + line);
+            SkierCardTests.Run(Check);   // the skier card (SC-*)
             BreakoverTests.Run(Check);
             foreach (string line in BreakoverTests.Report)
                 Console.WriteLine("ANGLE " + line);
