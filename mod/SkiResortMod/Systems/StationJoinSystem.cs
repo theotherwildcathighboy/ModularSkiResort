@@ -143,7 +143,7 @@ namespace SkiResortMod.Systems
         {
             end = default;
             bool any = false;
-            const float SearchM = StationJoinRules.JoinReachM + StationAlign.AttachTolM;   // over the corner of the reach
+            const float SearchM = StationJoinRules.OldReachM + StationAlign.AttachTolM;   // over the corner of the farthest reach
             var area = new Bounds2(tip - SearchM, tip + SearchM);
             NativeQuadTree<Entity, QuadTreeBoundsXZ> tree = m_NetSearch.GetNetSearchTree(readOnly: true, out JobHandle deps);
             deps.Complete();
@@ -178,13 +178,21 @@ namespace SkiResortMod.Systems
         private bool TryEnd(Entity node, Entity next, float2 axis, float2 tip, out LooseEnd end)
         {
             end = default;
-            if (!EntityManager.TryGetComponent(node, out Node at) || !StationJoinRules.Reaches(tip, axis, at.m_Position.xz) ||
+            if (!EntityManager.TryGetComponent(node, out Node at) || !StationJoinRules.Reaches(tip, axis, at.m_Position.xz, HeldAhead(node, at.m_Position.xz)) ||
                 !EntityManager.TryGetComponent(next, out Node ahead) || StationAlign.LineLeavesBackward(axis, at.m_Position.xz, ahead.m_Position.xz) ||
                 !IsLoose(node))
                 return false;
             end = new LooseEnd { Node = node, Pos = at.m_Position };
             return true;
         }
+
+        /// <summary>How far ahead of its station's tip an end stands that belongs to a station (StationJoinRules.Reaches), 0 for a free one. Only the
+        /// station being moved can get it: with any other the end is not loose.</summary>
+        private float HeldAhead(Entity node, float2 end) =>
+            EntityManager.TryGetComponent(node, out Owner owner) && EntityManager.TryGetComponent(owner.m_Owner, out PrefabRef station) &&
+            m_PrefabCatalog.TryGetStation(station.m_Prefab, out StationDef def) && def != null &&
+            EntityManager.TryGetComponent(owner.m_Owner, out Game.Objects.Transform at)
+                ? StationJoinRules.Ahead(def, at.m_Position, at.m_Rotation, end) : 0f;
 
         /// <summary>Exactly one edge ends at the node: no tower inside a line, and no end that has its station. The old stub of the station being
         /// moved does not count (CourseSplitSystem leaves it out as well, m_DeletedEntities).</summary>

@@ -148,6 +148,31 @@ namespace LiftBatch
                             Check(math.distance(inner, tip) > off + 0.4f, W, at + "the inner node is nearer to the tip's place than the end");
                         }
                 }
+            // A stub of an older version holds its end up to 11 m ahead (seen up to 14 m). A move toward the line keeps it, a move away or aside loses it.
+            foreach (StationDef def in SkiCatalog.Stations)
+                foreach (float now in new[] { 2f, 5f, 8f, 11f, 14f })
+                {
+                    quaternion yaw = quaternion.RotateY(0.7f);
+                    float2 axis = StationAlign.Axis(yaw), side = new float2(-axis.y, axis.x);
+                    float2 stood = StationAlign.StubTip(float3.zero, yaw, def.StubTipLocalZ, def.StubTipLocalX).xz, end = stood + axis * now;
+                    float held = StationJoinRules.Ahead(def, float3.zero, yaw, end);
+                    Check(math.abs(held - now) < 0.01f, W, def.Prefab + ": held " + F(held) + " m ahead, expected " + F(now));
+                    for (float move = -4f; move <= now + 6f; move += 0.5f)
+                    {
+                        float2 tip = stood + axis * move;
+                        float ahead = now - move;
+                        if (math.abs(math.abs(ahead) - StationJoinRules.JoinReachM) < Eps)
+                            continue;
+                        bool want = math.abs(ahead) < StationJoinRules.JoinReachM || ahead > 0f && move >= 0f;
+                        string at = def.Prefab + ", held " + F(now) + " m ahead, moved " + F(move) + " m: ";
+                        Check(StationJoinRules.Reaches(tip, axis, end, held) == want, W, at + "expected joined " + want);
+                        Check(!StationJoinRules.Reaches(tip + side * 1.2f, axis, end, held), W, at + "1.2 m aside, and still joined");
+                        if (ahead > StationJoinRules.JoinReachM)
+                            Check(!StationJoinRules.Reaches(tip, -axis, end, held), W, at + "turned around, and still joined");
+                        float stub = math.dot(end - StationJoinRules.JoinedInner(tip, axis, end), axis);
+                        Check(!want || stub >= StationAlign.StubLengthM - Eps && stub < 25f, W, at + "the stub is " + F(stub) + " m long");   // 25 m: the longest edge of its net
+                    }
+                }
             // The refused T-bar bases: the end at 1575.24, the station at 1570.2 to 1571.5 turned the right way.
             float2 at1575 = new float2(0f, 1575.24f);
             // Moves seen in game: 2 m aside and 14 m away do not join.

@@ -88,7 +88,8 @@ namespace SkiResortMod.Systems
         {
             if (!EntityManager.TryGetComponent(node, out Temp temp) || !EntityManager.TryGetComponent(temp.m_Original, out Owner owner) ||
                 !StationJoinRules.TakesOwner(EntityManager.HasComponent<Owner>(node), (temp.m_Flags & TempFlags.Delete) != 0, stubGoes,
-                    owner.m_Owner == standing) || !EntityManager.TryGetComponent(temp.m_Original, out Node end) || !Joins(def, at, end.m_Position))
+                    owner.m_Owner == standing) || !EntityManager.TryGetComponent(temp.m_Original, out Node end) ||
+                !EntityManager.TryGetComponent(standing, out Game.Objects.Transform was) || !Joins(def, at, was, end.m_Position))
                 return;
             EntityManager.AddComponentData(node, new Owner(station));   // perf-sync-ok: one node, only while a station moves along its own line
             if (m_SaidNode == temp.m_Original)
@@ -97,10 +98,10 @@ namespace SkiResortMod.Systems
             Mod.Log.Info($"StationJoin: moved station {SkiLog.Ent(standing)} keeps its line end {SkiLog.Ent(temp.m_Original)}");
         }
 
-        /// <summary>The same reach as StationJoinSystem's join by name.</summary>
-        private static bool Joins(StationDef def, Game.Objects.Transform at, float3 end) =>
+        /// <summary>The same reach as StationJoinSystem's join by name, for a station that moves from <paramref name="was"/> to <paramref name="at"/>.</summary>
+        private static bool Joins(StationDef def, Game.Objects.Transform at, Game.Objects.Transform was, float3 end) =>
             StationJoinRules.Reaches(StationAlign.StubTip(at.m_Position, at.m_Rotation, def.StubTipLocalZ, def.StubTipLocalX).xz,
-                StationAlign.Axis(at.m_Rotation), end.xz) &&
+                StationAlign.Axis(at.m_Rotation), end.xz, StationJoinRules.Ahead(def, was.m_Position, was.m_Rotation, end.xz)) &&
             StationJoinRules.InReach(at.m_Position.y - end.y, StationJoinRules.MaxRiseM(def.FrontLocalZ, def.StubTipLocalZ));
     }
 }

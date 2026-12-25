@@ -38,18 +38,32 @@ namespace SkiResortMod.Systems
         /// joined by its inner node in an older version 3 m. Farther off the stub would run through the station's lot.</summary>
         public const float JoinReachM = StationAlign.StubLengthM + 0.5f;
 
-        public static bool Reaches(float2 tip, float2 axis, float2 end)   // NaN compares false
+        /// <summary>The end is in reach of the tip.</summary>
+        /// <param name="heldAheadM">For the end that the standing stub of a moved station holds: how far ahead of that station's tip it lies
+        /// (Ahead). Versions before 1.2 joined ends farther away. Such an end still joins while the move does not put it farther ahead.</param>
+        public static bool Reaches(float2 tip, float2 axis, float2 end, float heldAheadM = 0f)   // NaN compares false
         {
             float2 off = end - tip;
-            return math.abs(math.dot(off, axis)) <= JoinReachM && math.abs(off.x * axis.y - off.y * axis.x) <= StationAlign.AttachTolM;
+            float ahead = math.dot(off, axis);
+            return (math.abs(ahead) <= JoinReachM || ahead > 0f && ahead <= heldAheadM + 0.01f) &&
+                math.abs(off.x * axis.y - off.y * axis.x) <= StationAlign.AttachTolM;
         }
+
+        /// <summary>The farthest that a stub of versions before 1.2 reached: half the widths of the two nets, most for the tram.</summary>
+        public const float OldReachM = 16f;
+
+        /// <summary>How far a line's end lies ahead of the stub's tip of the station that stands there.</summary>
+        public static float Ahead(StationDef def, float3 at, quaternion yaw, float2 end) =>
+            math.dot(end - StationAlign.StubTip(at, yaw, def.StubTipLocalZ, def.StubTipLocalX).xz, StationAlign.Axis(yaw));
 
         /// <summary>The stub's inner node after its tip has gone to the line's end. It lies on the station's axis, at least the stub's length behind the
         /// end, so the stub never lies on the line. And it stays farther from the tip's own place than the end: LiftLineToolSystem.TryStubNode
-        /// takes the nearest node for the tip.</summary>
+        /// takes the nearest node for the tip. For an end past JoinReachM (Reaches, heldAheadM) it keeps its own place, as in the standing stub.</summary>
         public static float2 JoinedInner(float2 tip, float2 axis, float2 end)
         {
             float ahead = math.dot(end - tip, axis);
+            if (ahead > JoinReachM)
+                return tip - axis * StationAlign.StubLengthM;
             return tip + axis * math.min(ahead - StationAlign.StubLengthM, -math.max(StationAlign.StubLengthM, math.distance(tip, end) + 0.5f));
         }
 
