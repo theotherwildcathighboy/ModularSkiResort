@@ -8,7 +8,9 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Reflection;
 using Newtonsoft.Json.Linq;
+using Unity.Collections;
 using Unity.Entities;
+using Unity.Mathematics;
 using UnityEngine;
 using UnityEngine.Profiling;
 
@@ -284,11 +286,27 @@ namespace SkiTestBridge
             };
         }
 
-        /// <summary>The whole map: the game's own unlock, for a downloaded city whose mountain lies outside its tiles.</summary>
-        private JObject UnlockTiles()
+        /// <summary>Reads the owned map tiles. action = unlock takes the whole map (the game's own unlock, for a downloaded city whose mountain
+        /// lies outside its tiles): the upkeep of every tile then runs, about 25 million a month, so nothing else does it.</summary>
+        private JObject Tiles(JObject args)
         {
-            World.GetOrCreateSystemManaged<Game.Simulation.MapTilePurchaseSystem>().UnlockMapTiles();
-            return new JObject();
+            string action = (string)args["action"] ?? "read";
+            Game.Simulation.MapTilePurchaseSystem tiles = World.GetOrCreateSystemManaged<Game.Simulation.MapTilePurchaseSystem>();
+            if (action == "unlock")
+                tiles.UnlockMapTiles();
+            else if (action != "read")
+                throw new ArgumentException("action: read (default) or unlock (the WHOLE map, with its upkeep)");
+            using EntityQuery owned = EntityManager.CreateEntityQuery(ComponentType.ReadOnly<Game.Areas.MapTile>(), ComponentType.Exclude<Game.Common.Native>());
+            using EntityQuery all = EntityManager.CreateEntityQuery(ComponentType.ReadOnly<Game.Areas.MapTile>());
+            JArray at = new JArray();
+            using (NativeArray<Entity> areas = owned.ToEntityArray(Allocator.Temp))
+                for (int i = 0; i < areas.Length && i < 60; i++)
+                    if (EntityManager.HasComponent<Game.Areas.Geometry>(areas[i]))
+                    {
+                        float3 c = EntityManager.GetComponentData<Game.Areas.Geometry>(areas[i]).m_CenterPosition;
+                        at.Add(new JArray(Math.Round(c.x), Math.Round(c.z)));
+                    }
+            return new JObject { ["owned"] = owned.CalculateEntityCount(), ["all"] = all.CalculateEntityCount(), ["tileM"] = 623, ["centers"] = at };
         }
 
         /// <summary>Switches every system of one mod on or off. For the A half of an A/B only: while off the mod's state goes stale, and the

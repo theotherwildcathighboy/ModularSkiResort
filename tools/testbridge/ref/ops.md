@@ -35,7 +35,7 @@ Every reply is a JSON string with `ok`, and `error` when `ok` is false (the exce
 | `devtree` | nothing, `all=true`, or `action=buy name=` | the progression panel: `text` lists the nodes that can be bought now with price and service; `all` the others with the reason; `buy` buys one as the panel does |
 | `prefabs` | `match` (part of a name), optional `facts=true` | matching prefab names and classes. With `facts`, `text` lists only buildings: price, monthly upkeep, lot in cells of 8 m, power and water use, LOCKED |
 | `unlock`, `milestone`, `demand` | | the dev menu's Unlock all, Next MS and Unlimited demands |
-| `tiles` | | unlocks every map tile (`MapTilePurchaseSystem.UnlockMapTiles`) |
+| `tiles` | `action`: `read` (default), `unlock` | read: owned tiles, their centers (at most 60; a tile is 623 m wide) and how many the map has. `unlock` takes the WHOLE map (`MapTilePurchaseSystem.UnlockMapTiles`); its upkeep is about 25 million a month, so never in a city that goes on. To buy one like a player: `__tiles` |
 | `heights` | `x0`, `z0`, `x1`, `z1`, `step` | terrain height grid, `min`, `max`. Use it to pick test sites by slope without a screenshot |
 | `snow` | `points` (`[[x, z], ...]`) and/or a grid `x0`, `z0`, `x1`, `z1`, `step` (at most 4,096 points) | the game's own snow depth (m) per point from `SnowSystem.SnowDepth`, plus `count`, `meanM`, `maxM`, `shareOpenBar` (at or above 0.91 m) and `shareKeepBar` (0.30 m). One 4 MB readback per call. Read-only |
 | `census` | `action` (mark, diff), `limit` | 1.1.2: remembers, then compares: city entities per component type and per prefab, buffer elements, prefab entities whose data changed. For repeated loads, paused, at the same point after each |

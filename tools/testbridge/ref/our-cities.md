@@ -14,7 +14,7 @@ our test cities. Building in general: [building.md](building.md). How the game w
 ## Building a ski area by script
 
 Helpers: `power-helpers.js` (`__lvFeed(marker, pts, match)` powers a lift base station), `planner-helpers.js` (next section), and in `build-helpers.js` the
-ones for the hub: `__hubB` (Buildings tab), `__track` (cat track), `__placeYaw` (a tile picked in the hub).
+ones for the hub: `__hubB` (Buildings tab), `__track` (cat track, a stroke like `__trail`), `__placeYaw` (a tile picked in the hub).
 
 - **Lift power.** Start the low-voltage line on the base station's `SkiLiftMarkerLV` node, then leave it sideways (perpendicular to
   the lift bearing). Along the bearing the line fails with "Clearance too low" (lift cable). Backward, it fails with "Overlapping
