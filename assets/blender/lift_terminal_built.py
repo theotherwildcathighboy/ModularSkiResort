@@ -1,0 +1,382 @@
+"""The "built" look of the fixed-grip base station (lift_terminal.py --gen M --kind drive --identity built).
+
+The machine, the rope, the lot and every sub-object place stay as they are. This module changes the parts that a player
+reads as a building: how each load comes down, how each roof sheds snow and which part is made of what.
+
+- Structure: each leg stands on its own concrete pier, with a gusseted base plate and anchor bolts.
+- Machine house: ribbed light sheet, dark corner trims, a low gable roof with an overhang, seams, rake boards, gutters and
+  larger operator windows with sills.
+- Operator hut: the hut of the T-bar (plank siding, dark corner boards, green door, lean-to sheet roof, stovepipe).
+- Loading deck: boards on beams and posts, and a longer, flatter ramp with edge beams.
+
+install(L) extends the tables of lift_terminal (L). rebuild(L, parts) swaps the parts of build_base_m. All contracts of
+lift_terminal run on the result.
+"""
+import math
+
+import bmesh
+
+EAVE_Z = 7.65            # top of the machine house walls (the wall light below needs the room under the eave)
+ROOF_DEG = 16.0
+ROOF_OVER = 0.35         # overhang on all four sides
+ROOF_T = 0.09
+HUT_FRONT_Z, HUT_BACK_Z = 2.92, 2.55      # wall tops: the lean-to falls away from the riders
+HUT_OVER = 0.25
+PIER_TOP = 0.55
+RAMP_X = 4.60
+LOD0_CAP = 10200
+
+REKEY = {"house": "hood", "hut": "hutclad", "door_house_leaf": "hutdoor", "door_hut_leaf": "hutdoor",
+         "houseroof": "sheet", "hutroof": "sheet"}
+
+DROP = ("houseroof", "drip_", "ladder_roof", "lrung_roof", "cabwin_", "winframe_", "hutwin_", "hutroof", "wheeldisc_",
+        "loaddeck", "loadramp", "bolt_leg", "leg_",
+        "beamdrum_")
+DROP_EXACT = ("house", "hut")
+
+_LOD1_GONE = ("roofseam", "winsill", "signframe", "conduit", "deckpost", "hutsill", "gutter", "downpipe", "anchor",
+              "basefin", "ladderstrut", "stovecap", "deckcore")
+_LOD2_GONE = ("rakeboard", "corner", "hutcorner", "stovepipe", "roofvent", "deckbeam", "rampbeam", "ridgecap",
+              "houseskirt")
+
+_CONTACTS = {
+    "each leg stands on its pier on a gusseted base plate with anchor bolts":
+        "beamdrum:beamdrum pad:pier flange:pier leg:pier anchor:flange anchor:pier basefin:flange basefin:leg",
+    "machine house: floor channel on the rails, corner trims, gable roof with rakes, ridge, seams, gutters and vent":
+        "house:houseskirt houseskirt:rail houseskirt:wheeldisc grate:houseskirt catbrk:houseskirt corner:house "
+        "corner:houseskirt corner:houseroof houseroof:rakeboard house:rakeboard houseroof:ridgecap houseroof:roofseam "
+        "ridgecap:roofseam gutter:houseroof gutter:rakeboard downpipe:gutter downpipe:house downpipe:corner "
+        "downpipe:houseskirt houseroof:roofvent ridgecap:roofvent roofseam:roofvent exhaust:roofseam rakeboard:ridgecap "
+        "rakeboard:roofseam house:winsill winframe:winsill house:signframe signband:signframe door:houseskirt "
+        "corner:signframe antenna:roofseam gutter:roofseam corner:rakeboard houseroof:houseroof rakeboard:rakeboard "
+        "cabwin:winsill grate:downpipe downpipe:rail downpipe:downpipe downpipe:houseroof downpipe:post antenna:house "
+        "exhaust:house roofvent:roofvent corner:grate corner:post corner:rail",
+    "operator hut: corner boards and sill on the walls, lean-to roof with seams, stovepipe through the roof":
+        "hut:hutcorner hutbase:hutcorner hutcorner:hutroof hutcorner:hutsill hut:hutsill hutbase:hutsill door:hutsill "
+        "hutroof:roofseam hutroof:stovepipe hut:stovepipe stovecap:stovepipe roofseam:stovepipe hut:winsill hutwin:winsill "
+        "hutcorner:winsill hutroof:rakeboard",
+    "load deck: boards on edge beams, posts and joists; ramp boards between edge beams":
+        "deckbeam:loaddeck deckbeam:deckpost deckpost:pad deckpost:loaddeck deckcore:pad deckcore:loaddeck "
+        "loadramp:rampbeam pad:rampbeam deckbeam:rampbeam deckpost:rampbeam loaddeck:rampbeam deckbeam:loadramp "
+        "deckbeam:deckbeam deckpost:loadramp",
+    "conduits from the cabinet to the leg, struts from the main ladder to the rail end":
+        "cabinet:conduit conduit:leg conduit:flange ladder:ladderstrut ladderstrut:railcap ladderstrut:rail",
+}
+
+_NOT_WALKABLE = (
+    ("houseroof", "the machine house gable roof: a sheet roof, no access"),
+    ("ridgecap", "the ridge cap: sheet"), ("roofvent", "the ridge vent: sheet"),
+    ("pier_", "the leg piers: 0.25 m concrete blocks under the base plates"),
+    ("houseskirt", "the floor channel under the machine house: steel"),
+    ("gutter", "the gutters: sheet"),
+    ("loadramp", "the walking ramp: a slope, not a level surface (M_RAMPS checks its slope, width and ends)"),
+)
+
+_DENSITY = {
+    "house": 1.6, "houseroof": 1.3, "hutroof": 1.2, "pier_": 0.9, "loaddeck": 1.4, "loadramp": 1.3, "deckbeam": 0.8,
+    "rampbeam": 0.8, "deckpost": 0.5, "deckcore": 0.3, "corner": 0.7, "hutcorner": 0.8, "hutsill": 0.6, "rakeboard": 0.7,
+    "roofseam": 0.5, "ridgecap": 0.7, "gutter": 0.6, "winsill": 0.6, "signframe": 0.6, "stovepipe": 0.6, "stovecap": 0.5,
+    "roofvent": 0.6, "conduit": 0.5, "ladderstrut": 0.5, "anchor": 0.6, "basefin": 0.6, "houseskirt": 0.8, "door_": 1.1,
+}
+
+_done = False
+
+
+def install(L):
+    """Extend the tables of lift_terminal once per process (the builder and every contract read them)."""
+    global _done
+    if _done:
+        return
+    _done = True
+    __import__("cs2_asset").EXPORT_KEEP_NORMALS = True
+    L.M_LOADROOM = dict(L.M_LOADROOM, ramp_x=RAMP_X)
+    L.M_CONTACTS = {**L.M_CONTACTS, **_CONTACTS}
+    L.M_WALK = tuple(p for p in L.M_WALK if p != "houseroof")
+    L.M_NOT_WALKABLE = L.M_NOT_WALKABLE + _NOT_WALKABLE
+    L.M_LOD1_DELETE = L.M_LOD1_DELETE + _LOD1_GONE
+    L.M_LOD2_DELETE = tuple(p for p in L.M_LOD2_DELETE if p != "houseroof") + _LOD1_GONE + _LOD2_GONE
+    L.M_BEVEL_EXCLUDE = L.M_BEVEL_EXCLUDE + ("house", "hutroof", "hutcorner", "hutsill")
+    L.TP1_DENSITY = {**L.TP1_DENSITY, **_DENSITY}
+    L.TP1_RIG_LOD0_CAP = {**L.TP1_RIG_LOD0_CAP, "drive": LOD0_CAP}
+    L.TP1_ROLES = {**L.TP1_ROLES, "hutdoor": "paint_metal", "sheet": "galv", "deckwood": "timber"}
+    L.TP1_TONE = {**L.TP1_TONE,
+                  "sheet": dict(mottle_m=0.60, mottle_stretch=2.0, mottle_amp=0.05, mottle_smooth=0.08),
+                  "deckwood": dict(mottle_m=0.30, mottle_stretch=5.0, mottle_amp=0.09, mottle_smooth=0.04),
+                  "hutclad": dict(mottle_m=0.80, mottle_amp=0.06, mottle_smooth=0.04)}
+
+
+def materials(MS, L, grey):
+    """The material keys that this look adds. hood = recolor slot 3 (white by default)."""
+    return {
+        "hood": MS(albedo=L._lin_m((0.80, 0.785, 0.75)), metal=0.0, rough=0.50, slot=3, recolor_albedo=True,
+                   projection="planar"),
+        "hutclad": MS(**L.TP1_HUTCLAD, tint=(1.15, 0.98, 0.80)),
+        "hutdoor": MS(albedo=L._lin_m((0.10, 0.32, 0.26)), metal=0.0, rough=0.55),
+        "sheet": MS(texture_set="Metal032", metres_per_tile=2.0, metal=0.25, rough=0.60, tint=(1.45, 1.36, 1.28)),
+        "deckwood": MS(texture_set="PHWoodPlanksGray", metres_per_tile=1.8, metal=0.0, tint=(3.1, 2.55, 1.95)),
+    }
+
+
+def details(D):
+    """Relief per part prefix. The seams of the roofs are geometry, so the sheets themselves stay flat."""
+    return {
+        "house": D(corrugation_m=0.30, corr_depth_m=0.014), "houseroof": D(), "hutroof": D(), "hut": D(), "hutcorner": D(),
+        "hutsill": D(), "houseskirt": D(), "door_house_leaf": D(seams_m=0.62, seam_depth_m=0.004, seam_axes="rings"),
+        "door_hut_leaf": D(seams_m=0.62, seam_depth_m=0.004, seam_axes="rings"),
+        "loaddeck": D(), "loadramp": D(),
+        "leg_": D(),          # a drawn tube: bolts across a round column read as dents
+        "rail_n": D(seams_m=2.4, seam_axes="rings", seam_width_m=0.03, seam_depth_m=0.003),
+        "rail_p": D(seams_m=2.4, seam_axes="rings", seam_width_m=0.03, seam_depth_m=0.003),
+    }
+
+
+# ---- small builders ------------------------------------------------------------------------------------------------
+
+def _poly(L, name, verts, faces):
+    bm = bmesh.new()
+    vs = [bm.verts.new(v) for v in verts]
+    for f in faces:
+        bm.faces.new([vs[i] for i in f])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    return L._mbm_obj(name, bm)
+
+
+def _prism(L, name, ring, x0, x1):
+    """A closed prism: `ring` = (y, z) corners, extruded along x."""
+    n = len(ring)
+    v = [(x0, y, z) for y, z in ring] + [(x1, y, z) for y, z in ring]
+    f = [tuple(range(n)), tuple(range(n, 2 * n))] + [(k, (k + 1) % n, n + (k + 1) % n, n + k) for k in range(n)]
+    return _poly(L, name, v, f)
+
+
+def _gable(y, z0=EAVE_Z):
+    """The underside height of the gable roof at lateral y."""
+    return z0 + (1.25 - abs(y)) * math.tan(math.radians(ROOF_DEG))
+
+
+def _seam(L, name, a, b, w=0.05, h=0.05, up=(0.0, 0.0, 1.0)):
+    """A standing seam: an open inverted V along a -> b (4 triangles)."""
+    from mathutils import Vector
+    a, b, up = Vector(a), Vector(b), Vector(up).normalized()
+    d = (b - a).normalized()
+    s = d.cross(up).normalized() * (w / 2.0)
+    bm = bmesh.new()
+    A = [bm.verts.new(p) for p in (a - s, a + up * h, a + s)]
+    B = [bm.verts.new(p) for p in (b - s, b + up * h, b + s)]
+    for k in (0, 1):
+        f = bm.faces.new((A[k], A[k + 1], B[k + 1], B[k]))
+        f.normal_update()
+        if f.normal.dot(up) < 0.0:
+            f.normal_flip()
+    return L._mbm_obj(name, bm)
+
+
+def _beam(L, name, a, b, w, h):
+    """A box beam from a to b (its axis), w across and h in height."""
+    from mathutils import Vector
+    a, b = Vector(a), Vector(b)
+    d = (b - a).normalized()
+    s = d.cross(Vector((0, 0, 1))).normalized() * (w / 2.0)
+    u = s.cross(d).normalized() * (h / 2.0)
+    v = [p + i * s + j * u for p in (a, b) for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+    return _poly(L, name, v, [(0, 1, 2, 3), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)])
+
+
+# ---- the parts -----------------------------------------------------------------------------------------------------
+
+def _legs(L, B):
+    out = []
+    ph = B["pad_h"]
+    for tag, lx, ztop in (("f", B["front_x"], B["beam_front"][2]), ("b", B["back_x"], B["beam_back"][2])):
+        for side, s in (("n", -1.0), ("p", 1.0)):
+            ly = s * B["leg_y"]
+            nm = f"{tag}_{side}"
+            r, a, b = B["leg_r"], 0.47, 0.42
+            v = [(lx + i * a, ly + j * a, ph) for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+            v += [(lx + i * q, ly + j * q, z) for q, z in ((a, PIER_TOP - 0.05), (b, PIER_TOP))
+                  for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+            f = [(8, 9, 10, 11)] + [(o + k, o + (k + 1) % 4, o + 4 + (k + 1) % 4, o + 4 + k) for o in (0, 4) for k in range(4)]
+            pier = _poly(L, f"pier_{nm}", v, f)
+            for p in pier.data.polygons:          # an open shell: outward by the center of the pier
+                n, c = p.normal, p.center
+                if n.x * (c.x - lx) + n.y * (c.y - ly) + (n.z if abs(n.z) > 0.9 else 0.0) < 0.0:
+                    p.flip()
+            out.append((pier, "concrete"))
+            out.append((L._mcyl(f"leg_{nm}", (lx, ly, PIER_TOP + 0.03), (lx, ly, ztop), r, 16, "top"), "paint1"))
+            out.append((L._mbox(f"flange_leg_{nm}", lx - 0.38, lx + 0.38, ly - 0.38, ly + 0.38, PIER_TOP, PIER_TOP + 0.04,
+                                drop=("-Z",)), "paint1"))
+            for k, (i, j) in enumerate(((-1, -1), (1, -1), (1, 1), (-1, 1))):
+                px, py = lx + i * 0.31, ly + j * 0.31
+                out.append((L._mcyl(f"anchor_{nm}_{k}", (px, py, PIER_TOP + 0.03), (px, py, PIER_TOP + 0.12), 0.035, 6,
+                                    "top"), "galv"))
+            for k, (i, j) in enumerate(((1, 0), (-1, 0), (0, 1), (0, -1))):
+                q0, q1, t, z0, z1 = r - 0.02, 0.37, 0.015, PIER_TOP + 0.035, PIER_TOP + 0.36
+                P = [(q0, z0), (q1, z0), (q1, z0 + 0.05), (q0, z1)]
+                v = [(lx + i * q + j * e * t, ly + j * q + i * e * t, z) for e in (-1, 1) for q, z in P]
+                out.append((_poly(L, f"basefin_{nm}_{k}", v, [(0, 1, 2, 3), (4, 5, 6, 7), (2, 3, 7, 6), (1, 2, 6, 5)]),
+                            "paint1"))
+    # the ends of the front portal beam: a short stub, a bolted cover plate and its boss
+    zc = (B["beam_front"][2] + B["beam_front"][3]) / 2.0
+    for side, s in (("n", -1.0), ("p", 1.0)):
+        for k, (y0, y1, r, segs, caps) in enumerate(((-0.02, 0.24, 0.22, 12, "none"), (0.24, 0.29, 0.29, 14, "both"),
+                                                     (0.285, 0.35, 0.10, 8, "both"))):
+            out.append((L._mcyl(f"beamdrum_{side}{k}", (B["front_x"], s * (B["beam_y"] + y0), zc),
+                                (B["front_x"], s * (B["beam_y"] + y1), zc), r, segs, caps), "galv" if k == 2 else "paint1"))
+    return out
+
+
+def _windows(L, tag_prefix, plane, c, n, a, b, v0, v1, tag):
+    out = [(L._pane(f"{tag_prefix}_{tag}", plane, c, n, a, b, v0, v1), "glass"),
+           (L._frame_ring(f"winframe_{tag_prefix}{tag}", plane, c, n, a, b, v0, v1, w=0.06, d=0.045), "darksteel")]
+    return out
+
+
+def _sill(L, name, plane, c, n, a, b, z):
+    lo, hi = sorted((c - n * 0.01, c + n * 0.09))
+    if plane == "x":
+        return L._mbox(name, lo, hi, a - 0.10, b + 0.10, z - 0.10, z - 0.055)
+    return L._mbox(name, a - 0.10, b + 0.10, lo, hi, z - 0.10, z - 0.055)
+
+
+def _house(L, B):
+    hx0, hx1, hw, hz0, _hz1 = B["house"]
+    out = [(_prism(L, "house", [(-hw, hz0), (hw, hz0), (hw, EAVE_Z), (0.0, _gable(0.0)), (-hw, EAVE_Z)], hx0, hx1), "hood")]
+    out.append((L._mbox("houseskirt", hx0 - 0.04, hx1 + 0.04, -hw - 0.04, hw + 0.04, hz0 - 0.13, hz0 + 0.015), "paint1"))
+    for k, (x, y) in enumerate(((hx0, -hw), (hx1, -hw), (hx1, hw), (hx0, hw))):
+        sx, sy = (-1 if x == hx0 else 1), (-1 if y < 0 else 1)
+        xs, ys = sorted((x + sx * 0.025, x - sx * 0.09)), sorted((y + sy * 0.025, y - sy * 0.09))
+        out.append((L._mbox(f"corner_{k}", xs[0], xs[1], ys[0], ys[1], hz0 + 0.01, EAVE_Z + 0.0, drop=("-Z",)), "paint1"))
+    # roof: two sheets, one closed prism each side of the ridge
+    ox0, ox1, oy = hx0 - ROOF_OVER, hx1 + ROOF_OVER, hw + ROOF_OVER
+    t = ROOF_T / math.cos(math.radians(ROOF_DEG))
+    out.append((_prism(L, "houseroof", [(-oy, _gable(oy)), (0.0, _gable(0.0)), (oy, _gable(oy)), (oy, _gable(oy) + t),
+                                        (0.0, _gable(0.0) + t), (-oy, _gable(oy) + t)], ox0, ox1), "sheet"))
+    a = math.radians(ROOF_DEG)
+    for s, tag in ((-1.0, "n"), (1.0, "p")):
+        for k in range(10):
+            x = ox0 + 0.33 + k * (ox1 - ox0 - 0.66) / 9.0
+            out.append((_seam(L, f"roofseam_{tag}{k}", (x, s * 0.06, _gable(0.06) + t - 0.004), (x, s * oy, _gable(oy) + t - 0.004),
+                              up=(0.0, s * math.sin(a), math.cos(a))), "sheet"))
+        for ex, e in ((ox0, -1.0), (ox1, 1.0)):
+            x = ex + e * 0.02
+            z = lambda y: _gable(y) + t / 2.0 - 0.03
+            out.append((_beam(L, f"rakeboard_{tag}{'f' if e < 0 else 'b'}", (x, 0.0, z(0.0)), (x, s * (oy + 0.02), z(oy + 0.02)),
+                              0.045, 0.21), "paint1"))
+        zg = _gable(oy) + t - 0.02
+        y0, y1 = sorted((s * (oy - 0.01), s * (oy + 0.10)))
+        out.append((L._mbox(f"gutter_{tag}", ox0 + 0.03, ox1 - 0.03, y0, y1, zg - 0.11, zg), "galv"))
+    out.append((_seam(L, "ridgecap", (ox0, 0.0, _gable(0.0) + t - 0.035), (ox1, 0.0, _gable(0.0) + t - 0.035), w=0.36, h=0.085),
+                "paint1"))
+    # downpipe on the uphill side: gutter -> back to the wall -> down over the rail
+    zg = _gable(oy) + t - 0.12
+    px = hx1 - 0.05
+    out.append((L._mcyl("downpipe_0", (px, -(oy + 0.04), zg + 0.02), (px, -(hw + 0.06), zg - 0.26), 0.035, 6, "none"), "galv"))
+    out.append((L._mcyl("downpipe_1", (px, -(hw + 0.06), zg - 0.24), (px, -(hw + 0.06), hz0 - 0.02), 0.035, 6, "bottom"),
+                "galv"))
+    # ridge vent
+    zr = _gable(0.0) + t
+    out.append((L._mcyl("roofvent_0", (0.9, 0.0, zr - 0.05), (0.9, 0.0, zr + 0.26), 0.15, 10, "none"), "galv"))
+    out.append((L._mcyl("roofvent_1", (0.9, 0.0, zr + 0.26), (0.9, 0.0, zr + 0.34), 0.23, 10, "both"), "galv"))
+    # windows: the operator end is glazed on three sides, one row of panes at one height
+    for s, tag in ((1.0, "p"), (-1.0, "n")):
+        for k, (a_, b_) in enumerate(((2.30, 3.08), (3.22, 4.02))):
+            out += _windows(L, "cabwin", "y", s * hw, s, a_, b_, 6.25, 7.20, f"{tag}{k}")
+        out.append((_sill(L, f"winsill_{tag}", "y", s * hw, s, 2.30, 4.02, 6.25), "paint1"))
+        for d in (-0.90, 3.80):
+            out.append((L._mcyl(f"wheeldisc_{tag}{'f' if d < 0 else 'b'}", (d, s * (hw + 0.035), hz0 + 0.08), (d, s * (hw + 0.10), hz0 + 0.08),
+                                0.14, 12, "both"), "wheelsteel"))
+        out.append((L._frame_ring(f"signframe_{tag}", "y", s * hw, s, -1.20, 0.55, 6.35, 6.35 + L.sign_layout_m()["H"], w=0.05,
+                                  d=0.04), "darksteel"))
+    out += _windows(L, "cabwin", "x", hx0, -1.0, -0.62, 0.62, 6.40, 7.10, "mx")
+    for k, (a_, b_) in enumerate(((-1.00, -0.07), (0.07, 1.00))):
+        out += _windows(L, "cabwin", "x", hx1, 1.0, a_, b_, 6.25, 7.20, f"px{k}")
+    out.append((_sill(L, "winsill_x0", "x", hx0, -1.0, -0.62, 0.62, 6.40), "paint1"))
+    out.append((_sill(L, "winsill_x1", "x", hx1, 1.0, -1.00, 1.00, 6.25), "paint1"))
+    return out
+
+
+def _hut(L, B):
+    x0, x1, y0, y1 = B["hut"]
+    bh = B["hutbase"][4]
+    sl = (HUT_BACK_Z - HUT_FRONT_Z) / (y1 - y0)
+    top = lambda y: HUT_FRONT_Z + (y - y0) * sl
+    out = [(_prism(L, "hut", [(y0, bh), (y1, bh), (y1, top(y1)), (y0, top(y0))], x0, x1), "hutclad")]
+    L._drop_bottom(out[0][0])
+    for k, (x, y) in enumerate(((x0, y0), (x1, y0), (x1, y1), (x0, y1))):
+        sx, sy = (-1 if x == x0 else 1), (-1 if y == y0 else 1)
+        xs, ys = sorted((x + sx * 0.03, x - sx * 0.10)), sorted((y + sy * 0.03, y - sy * 0.10))
+        out.append((L._mbox(f"hutcorner_{k}", xs[0], xs[1], ys[0], ys[1], bh, top(y) + 0.02, drop=("-Z", "+Z")), "paint1"))
+    for k, (a, b, c, d) in enumerate(((x0 + 0.10, x1 - 0.10, y0 - 0.03, y0 + 0.02), (x0 + 0.10, x1 - 0.10, y1 - 0.02, y1 + 0.03),
+                                      (x0 - 0.03, x0 + 0.02, y0 + 0.10, y1 - 0.10))):
+        out.append((L._mbox(f"hutsill_{k}", a, b, c, d, bh, bh + 0.17, drop=("-Z",)), "paint1"))
+    for tag, plane, c, n, a, b in (("my", "y", y0, -1.0, -1.88, -0.52), ("mx", "x", x0, -1.0, 4.58, 5.72),
+                                   ("py", "y", y1, 1.0, -1.88, -0.52)):
+        out += _windows(L, "hutwin", plane, c, n, a, b, 1.10, 2.05, tag)
+        out.append((_sill(L, f"winsill_{tag}", plane, c, n, a, b, 1.10), "paint1"))
+    ox0, ox1, oy0, oy1 = x0 - HUT_OVER, x1 + HUT_OVER, y0 - 0.32, y1 + HUT_OVER
+    t = 0.08
+    out.append((_prism(L, "hutroof", [(oy0, top(oy0)), (oy1, top(oy1)), (oy1, top(oy1) + t), (oy0, top(oy0) + t)], ox0, ox1),
+                "sheet"))
+    for k in range(5):
+        x = ox0 + 0.12 + k * (ox1 - ox0 - 0.24) / 4.0
+        out.append((_seam(L, f"roofseam_h{k}", (x, oy0, top(oy0) + t - 0.004), (x, oy1, top(oy1) + t - 0.004),
+                          up=(0.0, -sl, 1.0)), "sheet"))
+    for s, x in (("a", ox0 - 0.015), ("b", ox1 + 0.015)):
+        out.append((_beam(L, f"rakeboard_h{s}", (x, oy0 - 0.01, top(oy0) + 0.02), (x, oy1 + 0.01, top(oy1) + 0.02), 0.04, 0.16),
+                    "paint1"))
+    out.append((L._mbox("rakeboard_hf", ox0, ox1, oy0 - 0.03, oy0 + 0.01, top(oy0) - 0.06, top(oy0) + t - 0.005), "paint1"))
+    px, py = -1.70, 5.55
+    out.append((L._mcyl("stovepipe", (px, py, top(py) - 0.05), (px, py, top(py) + 0.95), 0.07, 8, "none"), "galv"))
+    out.append((L._mcyl("stovecap", (px, py, top(py) + 0.98), (px, py, top(py) + 1.04), 0.13, 8, "both"), "galv"))
+    out.append((L._mcyl("stovepipe_neck", (px, py, top(py) + 0.92), (px, py, top(py) + 0.99), 0.05, 6, "none"), "galv"))
+    return out
+
+
+def _deck(L, B):
+    x0, x1, y0, y1, z = B["deck"]
+    ph = B["pad_h"]
+    out = [(L._mbox("loaddeck", x0, x1, y0, y1, z - 0.07, z), "deckwood"),
+           (L._mbox("deckcore", x0 + 0.40, x1 - 0.02, y0 + 0.40, y1 - 0.40, ph, z - 0.06, drop=("-Z", "+Z")), "rubber")]
+    ra, rb, rw = x1 + 0.004, B["ramp_x"], 0.045            # clear of the deck and of the edge beams: no shared corners
+    out.append((_poly(L, "loadramp", [(ra, y0 + rw, ph), (rb, y0 + rw, ph), (ra, y0 + rw, z - 0.002), (ra, y1 - rw, ph),
+                                      (rb, y1 - rw, ph), (ra, y1 - rw, z - 0.002)],
+                      [(0, 1, 2), (3, 4, 5), (1, 2, 5, 4), (0, 2, 5, 3)]), "deckwood"))
+    for tag, a, b, c, d in (("n", x0 - 0.02, x1, y0 - 0.05, y0 + 0.05), ("p", x0 - 0.02, x1, y1 - 0.05, y1 + 0.05),
+                            ("f", x0 - 0.05, x0 + 0.05, y0 + 0.05, y1 - 0.05)):
+        out.append((L._mbox(f"deckbeam_{tag}", a, b, c, d, z - 0.25, z - 0.012), "deckwood"))
+    for tag, y in (("n", y0 + 0.02), ("p", y1 - 0.02), ("m", (y0 + y1) / 2.0)):
+        for k, x in enumerate((x0 + 0.06, 0.2, x1 - 0.08) if tag != "m" else (x0 + 0.06,)):
+            out.append((L._mbox(f"deckpost_{tag}{k}", x - 0.06, x + 0.06, y - 0.06, y + 0.06, ph, z - 0.20,
+                                drop=("-Z", "+Z")), "deckwood"))
+    for tag, y in (("n", y0), ("p", y1)):
+        a, b = (x1, y, z - 0.07), (B["ramp_x"] - 0.05, y, ph + 0.05)
+        out.append((_beam(L, f"rampbeam_{tag}", a, b, 0.10, 0.16), "deckwood"))
+    return out
+
+
+def _fittings(L, B):
+    out = []
+    for k, z in enumerate((0.95, 1.10)):
+        out.append((L._mcyl(f"conduit_{k}", (-2.36, -3.30, z), (B["front_x"] + 0.25, -3.32, z), 0.03, 6, "none"), "galv"))
+    lx = B["ladder_x"]
+    for s, y in (("a", 1.52), ("b", 1.98)):
+        out.append((L._mcyl(f"ladderstrut_{s}", (lx, y, 3.10), (B["rail_x"][1] + 0.03, 1.22 + (0.10 if s == "b" else 0.0), 4.72),
+                            0.022, 5, "none"), "galv"))
+    return out
+
+
+def rebuild(L, parts):
+    """Swap the parts of build_base_m for the parts of this look. Returns [(obj, material key)] (names stay unique)."""
+    import bpy
+    B = L.m_base()
+    out = []
+    for o, k in parts:
+        n = o.name
+        gone = n in DROP_EXACT or (n.startswith(DROP) and not n.startswith("ladder_main"))
+        gone = gone or n.startswith(("flange_leg", "leg_")) or "_bolt" in n and "leg" in n
+        if gone and "gusset" not in n:
+            bpy.data.objects.remove(o, do_unlink=True)
+            continue
+        out.append((o, k))
+    out += _legs(L, B) + _house(L, B) + _hut(L, B) + _deck(L, B) + _fittings(L, B)
+    return out

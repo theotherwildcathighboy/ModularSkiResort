@@ -1681,6 +1681,21 @@ def write_settings(out_dir, name, supplied_lods=(), dedicated_texture_lods=(), *
 CS2_UNIT_SCALE = 100.0
 
 
+# The FBX exporter's own triangulation (use_triangles) gives the corners of a mesh with n-gons the normals of other corners:
+# on a beveled 16-side cylinder 87 % of the area ends up with a normal that is off by more than 15 degrees, against 10 % in the
+# scene (Blender 5.3.1). Flat caps then shade like balls and big faces show dark patches. With EXPORT_KEEP_NORMALS the copy is
+# triangulated first by the Triangulate modifier, which keeps the normals. Off = the files of every shipped letter as they were.
+EXPORT_KEEP_NORMALS = False
+
+
+def _triangulate_keep_normals(obj):
+    """Triangulate `obj` (the active object, a temporary copy) and keep its corner normals."""
+    mod = obj.modifiers.new("ExportTris", type="TRIANGULATE")
+    mod.keep_custom_normals = True
+    with bpy.context.temp_override(object=obj, active_object=obj, selected_objects=[obj]):
+        bpy.ops.object.modifier_apply(modifier=mod.name)
+
+
 def export_fbx(obj, path, unit_scale=CS2_UNIT_SCALE):
     """
     Export one object using the Unity/CS2 axis convention (-Z forward, Y up), with the unit scale BAKED INTO THE VERTEX DATA.
@@ -1726,6 +1741,8 @@ def export_fbx(obj, path, unit_scale=CS2_UNIT_SCALE):
         # on export and left an 8 m rope standing vertically. Objects built by joining parts are unaffected (join bakes to
         # identity), which is why the tower never showed the bug.
         bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
+        if EXPORT_KEEP_NORMALS:
+            _triangulate_keep_normals(tmp)
 
         # Bake BOTH the unit scale and the up-axis conversion into the vertices.
         #
@@ -1838,6 +1855,8 @@ def export_fbx_skinned(obj, armature, path, unit_scale=CS2_UNIT_SCALE):
             bpy.ops.object.mode_set(mode="OBJECT")
         for m in list(tmp.modifiers):
             tmp.modifiers.remove(m)
+        if EXPORT_KEEP_NORMALS:
+            _triangulate_keep_normals(tmp)
         for o in (tmp, arm):
             mw = o.matrix_world.copy()
             o.parent = None
