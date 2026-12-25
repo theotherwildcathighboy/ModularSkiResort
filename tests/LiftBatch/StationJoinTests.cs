@@ -206,6 +206,9 @@ namespace LiftBatch
             Check(!StationJoinRules.HolderOf(edges, out int none) && none == 0, W, "an end without a station's stub has the holder " + none);
             edges.Add(new StationJoinRules.EndEdge<int> { EndsThere = true, IsStub = true, HasOwner = true, Owner = 7 });
             Check(StationJoinRules.HolderOf(edges, out int holder) && holder == 7, W, "the holder is " + holder + ", expected 7");
+            // The lift tool goes on from a free end, also with a stub that only passes near it. Never from an end that a stub holds.
+            Check(StationJoinRules.IsLooseEnd(false, 1, false) && !StationJoinRules.IsLooseEnd(false, 1, true), W, "a loose end by the stub");
+            Check(!StationJoinRules.IsLooseEnd(true, 1, false) && !StationJoinRules.IsLooseEnd(false, 0, false) && !StationJoinRules.IsLooseEnd(false, 2, false), W, "an owned end, a bare node or a tower counts as loose");
             foreach (bool sameOwner in new[] { false, true })
                 foreach (bool sameStub in new[] { false, true })
                 {

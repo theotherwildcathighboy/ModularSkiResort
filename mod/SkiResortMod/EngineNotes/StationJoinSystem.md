@@ -132,7 +132,8 @@ station that holds an end is read from the stub that ends there (`HolderOf`), an
 to the side or behind the tip leaves the station when the station moves.
 
 The inner node of an old stub can be nearer to the tip than the line's end. And an end without an owner is not in the station's `SubNet` list.
-The lift tool then took such a station for free. `PickStubNode` takes a node with a line first. `StationMoveNodeSystem` keeps the owner only within the same reach.
+The lift tool then took such a station for free. `PickStubNode` takes a node with a line first. The
+end itself is no loose end for the lift tool while a stub ends there (`IsLooseEnd`). `StationMoveNodeSystem` keeps the owner only within the same reach.
 
 ## Only a loose end snaps
 

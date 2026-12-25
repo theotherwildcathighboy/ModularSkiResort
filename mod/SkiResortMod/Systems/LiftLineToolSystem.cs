@@ -152,6 +152,7 @@ namespace SkiResortMod.Systems
         private readonly List<LooseEnd> m_LooseEnds = new List<LooseEnd>();
         private readonly List<Entity> m_StubNodes = new List<Entity>(4);            // TryStubNode scratch, and what the pick needs of each
         private readonly List<StationJoinRules.StubNodeAt> m_StubNodesAt = new List<StationJoinRules.StubNodeAt>(4);
+        private readonly List<StationJoinRules.EndEdge<Entity>> m_AtEnd = new List<StationJoinRules.EndEdge<Entity>>(4);   // AddLoose scratch
         private readonly List<Entity> m_NodeEdges = new List<Entity>(4);            // LineEdgesOf scratch
         private readonly List<LiftTypeDef> m_NodeEdgeTypes = new List<LiftTypeDef>(4);
         private int m_LooseFrame = int.MinValue / 2;
@@ -1446,8 +1447,8 @@ namespace SkiResortMod.Systems
         private bool LineEdgesOf(Entity node) =>
             LiftLineEdges.At(EntityManager, node, m_Catalog.LiftLineTypes, skipOwned: true, m_NodeEdges, m_NodeEdgeTypes);
 
-        /// <summary>Every loose end of a player-built lift line: a node with exactly one lift-line edge and no Owner (not a station's
-        /// stub). What bulldozing a section leaves at both sides, and the far end of a line drawn line-first. Refreshed every
+        /// <summary>Every loose end of a player-built lift line: a node with exactly one lift-line edge that no station has, by its Owner or by the
+        /// station's stub (StationJoinRules.IsLooseEnd). What bulldozing a section leaves at both sides, and the far end of a line drawn line-first. Refreshed every
         /// LooseRefreshFrames while picking (a handful of lines: a main-thread walk).</summary>
         private void RefreshLooseEnds()
         {
@@ -1477,7 +1478,8 @@ namespace SkiResortMod.Systems
             for (int i = 0; i < m_LooseEnds.Count; i++)
                 if (m_LooseEnds[i].Node == node)
                     return;
-            if (LineEdgesAt(node) != 1)
+            bool held = StationJoinSystem.TryHolder(EntityManager, m_Catalog.MarkerEntity, node, m_AtEnd, out Entity _);
+            if (!StationJoinRules.IsLooseEnd(false, LineEdgesAt(node), held))
                 return;
             m_LooseEnds.Add(new LooseEnd { Node = node, Pos = NodePos(node), Type = def });
         }

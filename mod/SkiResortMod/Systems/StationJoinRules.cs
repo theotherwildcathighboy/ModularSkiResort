@@ -78,6 +78,10 @@ namespace SkiResortMod.Systems
             return false;
         }
 
+        /// <summary>The lift tool can go on from this end of a line: one lift line edge, no owner, and no station's stub ends there (HolderOf). A
+        /// stub that only passes near the end does not hold it.</summary>
+        public static bool IsLooseEnd(bool hasOwner, int lineEdges, bool held) => !hasOwner && lineEdges == 1 && !held;
+
         /// <summary>One node a new line could start from at a station: its distance from the stub's tip, and whether a lift line ends there.</summary>
         public struct StubNodeAt
         {
