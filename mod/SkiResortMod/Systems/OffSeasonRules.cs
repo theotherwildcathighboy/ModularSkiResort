@@ -147,6 +147,20 @@ namespace SkiResortMod.Systems
         /// a lodge the player opened again is not closed or opened by the resort a second time.</summary>
         public static bool SameActionNow(CloseAction fromRows, CloseAction now) => fromRows != CloseAction.None && fromRows == now;
 
+        /// <summary>The bit of a building's own state in StatesFor.</summary>
+        public static byte StateBit(bool inactive, bool closedByResort) => (byte)(1 << ((inactive ? 1 : 0) + (closedByResort ? 2 : 0)));
+
+        /// <summary>SameActionNow for each of a building's four states (inactive, closed by the resort), as bits: the job that reads the state
+        /// right before the write (StaffBurst.CloseJob) tests one bit.</summary>
+        public static byte StatesFor(CloseAction fromRows, System.Func<bool, bool, CloseAction> actionOf)
+        {
+            byte states = 0;
+            for (int s = 0; s < 4; s++)
+                if (SameActionNow(fromRows, actionOf((s & 1) != 0, (s & 2) != 0)))
+                    states |= StateBit((s & 1) != 0, (s & 2) != 0);
+            return states;
+        }
+
         /// <summary>What to do with one seasonal building on a poll.
         /// - Open: a building this mod closed (<paramref name="closedByResort"/>) while the setting is off, its area is in season, or it is
         ///   not linked to an area. Its area's first observation after a load must have been taken (<paramref name="areaKnown"/>), unless it is

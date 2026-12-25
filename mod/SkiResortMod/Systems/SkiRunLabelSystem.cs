@@ -73,6 +73,7 @@ namespace SkiResortMod.Systems
             public bool HasAxis;        // RunLabelRules.LongAxis found a direction
             public float2 Axis;
             public bool Flipped;        // RunLabelRules.ReadsFlipped, kept between frames
+            public readonly RunLabelGround Ground = new RunLabelGround();   // the slope and height under the text, read once per size
             public int AppliedStep = -1;
             public readonly List<Part> Parts = new List<Part>(1);
         }
@@ -109,6 +110,7 @@ namespace SkiResortMod.Systems
         private SkiDarkSignalSystem m_DarkSignal;   // night recolors the dark names (RunLabelRules.LabelRgb)
         private bool m_BuiltDark;
         private int m_Step = -1;
+        private int m_Reread;                // the label whose ground is read again this frame (one per frame, in turn)
 
         // tool prefab reference → "is one of our run prefabs" cache (re-resolved only when the reference changes).
         private PrefabBase m_AreaPrefabRef;
@@ -361,6 +363,7 @@ namespace SkiResortMod.Systems
                 float3 pos = new float3(label.PlacedXZ.x, 0f, label.PlacedXZ.y);   // the height each time: the ground may have been graded
                 pos.y = TerrainUtils.SampleHeight(ref hd, pos) + Tuning.LiftM;
                 label.Pos = pos;
+                label.Ground.Clear();
                 if (label.Parts.Count == 0 || label.Text != text || label.Band != row.Band || label.GradePct != row.GradePct ||
                     label.Scheme != m_BuiltScheme || label.Dark != m_BuiltDark)
                 {
@@ -496,7 +499,10 @@ namespace SkiResortMod.Systems
             float3 pivot = Pivot(camPos);
             float3 right = cam.transform.right;
             float2 cameraRight = math.normalizesafe(right.xz, new float2(1f, 0f));
-            TerrainHeightData hd = m_Terrain.GetHeightData();
+            var ground = new TerrainGround { Heights = m_Terrain.GetHeightData() };
+            // The game has no signal for a changed height, so one name per frame reads its ground again, and all of them under the terrain tool.
+            bool shaping = m_ToolSystem.activeTool is TerrainToolSystem;
+            m_Reread = m_Reread + 1 < m_Draw.Count ? m_Reread + 1 : 0;
             VanillaOutline outline = VanillaOutline.Read(m_OutlineQuery);
             float nameScale = VanillaNameScale.Read(EntityManager, m_CitySystem.City);   // the district panel's name size, as vanilla's names
             LastNameScale = nameScale;
@@ -530,21 +536,19 @@ namespace SkiResortMod.Systems
                     narrow++;
                     continue;
                 }
-                float halfWidth = 0.5f * label.TextWidth * scale, halfHeight = 0.5f * label.TextHeight * scale;
                 float2 direction = cameraRight;
                 if (label.HasAxis)
                 {
                     label.Flipped = RunLabelRules.ReadsFlipped(label.Axis, cameraRight, label.Flipped);
                     direction = label.Flipped ? -label.Axis : label.Axis;
                 }
-                float2 side = new float2(-direction.y, direction.x);
-                float slopeAlong = SlopeOver(ref hd, label.Pos, direction, math.max(halfWidth, Tuning.MinSlopeSpanM));
-                float slopeAcross = SlopeOver(ref hd, label.Pos, side, math.max(halfHeight, Tuning.MinSlopeSpanM));
-                RunLabelRules.TextBasis(direction, slopeAlong, slopeAcross, out float3 axisX, out float3 axisY, out float3 normal);
+                if (shaping || i == m_Reread)
+                    label.Ground.Clear();
+                LabelLie lie = label.Ground.LieAt(ref ground, label.Pos, direction, label.TextWidth, label.TextHeight, scale, Tuning.MinSlopeSpanM, Tuning.LiftM);
+                RunLabelRules.TextBasis(direction, lie.Along, lie.Across, out _, out float3 axisY, out float3 normal);
                 quaternion q = quaternion.LookRotation(-normal, axisY);                   // as AreaUtils.CalculateLabelRotation (:115-119), on the slope
                 Quaternion rotation = new Quaternion(q.value.x, q.value.y, q.value.z, q.value.w);
-                float y = ClearY(ref hd, label.Pos, axisX, axisY, halfWidth, halfHeight, Tuning.LiftM);
-                Matrix4x4 matrix = Matrix4x4.TRS(new Vector3(label.Pos.x, y, label.Pos.z), rotation, new Vector3(scale, scale, scale));
+                Matrix4x4 matrix = Matrix4x4.TRS(new Vector3(label.Pos.x, lie.Y, label.Pos.z), rotation, new Vector3(scale, scale, scale));
                 for (int p = 0; p < label.Parts.Count; p++)
                 {
                     Part part = label.Parts[p];
@@ -558,26 +562,17 @@ namespace SkiResortMod.Systems
             Draws++;
         }
 
-        /// <summary>The center height that keeps the text's plane above the ground under all of it (RunLabelRules.ClearAlong). Never below the anchor's own height.</summary>
-        internal static float ClearY(ref TerrainHeightData hd, float3 center, float3 axisX, float3 axisY, float halfWidth, float halfHeight, float lift)
+        private struct TerrainGround : ILabelGround
         {
-            float top = center.y - lift;
-            for (int i = 0; i < RunLabelRules.ClearAlong; i++)
-            {
-                float3 along = axisX * (halfWidth * RunLabelRules.ClearFraction(i, RunLabelRules.ClearAlong));
-                for (int j = 0; j < RunLabelRules.ClearAcross; j++)
-                {
-                    float3 offset = along + axisY * (halfHeight * RunLabelRules.ClearFraction(j, RunLabelRules.ClearAcross));
-                    top = math.max(top, TerrainUtils.SampleHeight(ref hd, center + offset) - offset.y);
-                }
-            }
-            return top + lift;
+            public TerrainHeightData Heights;
+            public float HeightAt(float3 p) => TerrainUtils.SampleHeight(ref Heights, p);
         }
 
-        private static float SlopeOver(ref TerrainHeightData hd, float3 center, float2 direction, float span)
+        /// <summary>LabelLie.ClearY on the game's terrain (the planner's and the base area's labels).</summary>
+        internal static float ClearY(ref TerrainHeightData hd, float3 center, float3 axisX, float3 axisY, float halfWidth, float halfHeight, float lift)
         {
-            float3 step = new float3(direction.x, 0f, direction.y) * span;
-            return (TerrainUtils.SampleHeight(ref hd, center + step) - TerrainUtils.SampleHeight(ref hd, center - step)) / (2f * span);
+            var ground = new TerrainGround { Heights = hd };
+            return LabelLie.ClearY(ref ground, center, axisX, axisY, halfWidth, halfHeight, lift);
         }
 
         private float3 Pivot(float3 fallback)
