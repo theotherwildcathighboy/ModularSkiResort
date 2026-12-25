@@ -90,7 +90,7 @@ namespace LiftBatch
             s_Check(LiftAlignMath.LeanDeg(id, LiftAlignMath.PitchCapDeg(id)) == 0f, W, "a T-bar tower leans");
             s_Check(SkiCustodyRules.UnloadRadiusM(id) == TBarRules.UnloadFromM && SkiCustodyRules.UnloadRadiusM("fixedGrip") == SkiCustodyRules.StationRadiusM &&
                     SkiCustodyRules.UnloadRadiusM(Unknown) == SkiCustodyRules.StationRadiusM, W, "the unload radius");
-            s_Check(RiderGearRules.ModeFor(SkiCustodyRules.KindChair, id, false, false, false) == RiderGearRules.ModeLine, W, "a T-bar rider's skis are not on the ground");
+            s_Check(RiderGearRules.ModeFor(SkiCustodyRules.KindChair, id, false, false, false) == RiderGearRules.ModeBar, W, "a T-bar rider's skis are not on the ground");
             // The planner's row: the ladder and the twins are the five models, at the ropes of TBarRules.
             LiftTowerPlanConstants c = LiftTowerPlanConstants.For(id);
             if (!s_Check(c != null, W, "no planner constants"))

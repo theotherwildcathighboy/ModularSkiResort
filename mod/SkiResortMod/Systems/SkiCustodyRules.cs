@@ -352,14 +352,18 @@ namespace SkiResortMod.Systems
             kind != KindChair ? SeatLook.Floor : liftId == "tbar" ? SeatLook.Bar : SeatLook.Bench;
 
         /// <summary>The Relative position of a place on any carrier. A Bar's datum is the feet: seatTopM under and seatZM ahead of the
-        /// stick's origin, SeatPitchM apart.</summary>
+        /// stick's origin on an upright stick, SeatPitchM apart. A pulling stick leans, and the riders stand upright: TBarRules.RiderSeat.</summary>
         public static float3 SeatOffset(int seat, int seats, SeatLook look, float seatTopM, float seatZM)
         {
             if (look != SeatLook.Bar)
                 return SeatOffset(seat, seats, look == SeatLook.Bench, seatTopM, seatZM);
             int n = math.max(seats, 1);
-            return new float3((math.clamp(seat, 0, n - 1) - (n - 1) * 0.5f) * SeatPitchM, seatTopM, seatZM);
+            var at = new float3((math.clamp(seat, 0, n - 1) - (n - 1) * 0.5f) * SeatPitchM, seatTopM, seatZM);
+            return TBarRules.BarPivot + math.mul(SeatRotation(look), at - TBarRules.BarPivot);
         }
+
+        /// <summary>A rider's rotation in the carrier's frame: the lean of a pulling stick turned back, so the rider stands upright.</summary>
+        public static quaternion SeatRotation(SeatLook look) => look == SeatLook.Bar ? quaternion.RotateX(-TBarRules.RakeRad) : quaternion.identity;
 
         /// <summary>The riders' pitch across a bench or a bar, m.</summary>
         public const float SeatPitchM = 0.6f;

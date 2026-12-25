@@ -2203,8 +2203,7 @@ namespace SkiResortMod.Systems
                 return false;
             if (m_HoldCharge == null)
                 m_HoldCharge = World.GetExistingSystemManaged<SkiLiftChargeSystem>();
-            if (m_HoldRiders == null)
-                m_HoldRiders = World.GetExistingSystemManaged<SkiRiderSystem>();
+            HoldRiders();
             bool area = m_HoldCharge != null && m_HoldCharge.IsLiftClosed(hold.Base, hold.Top);
             bool player = m_HoldRiders != null && m_HoldRiders.IsLiftClosedForLoop(hold.Base, hold.Top);   // The player's Close only
             bool occupied = m_HoldRiders != null && m_HoldRiders.OccupiedLift(hold.Base);   // on a carrier, or at the top for the ride down
@@ -2216,6 +2215,8 @@ namespace SkiResortMod.Systems
         }
 
         private SkiRiderSystem m_HoldRiders;   // resolved lazily (GetExistingSystemManaged, never created here)
+
+        private SkiRiderSystem HoldRiders() => m_HoldRiders ?? (m_HoldRiders = World.GetExistingSystemManaged<SkiRiderSystem>());
 
         private SkiLiftChargeSystem m_HoldCharge;   // resolved lazily (GetExistingSystemManaged, never created here)
 

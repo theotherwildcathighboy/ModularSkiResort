@@ -215,7 +215,7 @@ namespace SkiResortMod.Systems
                 if (seat < 0)
                     break;
                 taken = SkiCustodyRules.Take(taken, seat);
-                Hand(r, v, SeatAt(loop, seat), ActivityOf(loop));
+                Hand(r, v, SeatAt(loop, seat), ActivityOf(loop), SeatTurn(loop));
                 Show(r);
                 r.State = CustodyState.Chair;
                 r.BoardedAt = now;

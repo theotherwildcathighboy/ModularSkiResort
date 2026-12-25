@@ -11,7 +11,7 @@
 //   B-5 the carrier grip round (the brief's "B-2 case", numbered on). It runs 2,000 carriers with grips + swing (+ gust, 2026-11-06)
 //       through the split kernel (one sample, two Transforms) and through the rigid kernel on the same carriers. It also tests correctness
 //       (toggle off == the rigid pose, grip axis along the rope, zero swing on guided segments, the free-run marks).
-//   B-6 the riders' gear pose at 500 riders and the skiers' pole counter-rotation at 500 skiers (RiderGearBench.cs).
+//   B-6 the riders' gear pose, the skiers' pole counter-rotation at 500 each (RiderGearBench.cs). B-8 a T-bar's bar against a chair.
 
 using System;
 using System.Collections.Generic;
@@ -577,6 +577,59 @@ namespace MoverBench
             Console.WriteLine(string.Format(CultureInfo.InvariantCulture,
                 "BENCH B-5 budget: grips + swing add {0:F3} ms per pass at 2,000 carriers on the mid-range estimate (x{1:F0}; budget {2:F1} ms worker)",
                 addedMs, MidRangeFactor, WorkerBudgetMs));
+            B8TBar(loops, chairs, marked, segFirst, swingOf, splitP50, n);
+        }
+
+        private struct BenchReach : ITBarReach
+        {
+            public float[] A;
+            public float Get(int index) => A[index];
+        }
+
+        /// <summary>B-8: the T-bar's pose (the baked reach, the ease, the rake) against the chair's split pose on the same rope points. Its
+        /// budget is 1.5 times the chair's work per carrier (sample, swing and pose).</summary>
+        private static void B8TBar(List<LiftLoopCache.Loop> loops, Chair[] chairs, ArraySegments segs, int[] segFirst, LoopSwing[] swingOf, float splitP50, int n)
+        {
+            var reach = new BenchReach { A = new float[4096] };
+            for (int i = 0; i < reach.A.Length; i++)
+                reach.A[i] = 3.4f + 0.4f * math.sin(i * 0.1f);
+            var bodies = new Transform[n];
+            var grips = new Transform[n];
+            var samples = new float[Passes];
+            double clock = 9000.0;
+            for (int pass = -Warmup; pass < Passes; pass++)
+            {
+                clock += 1.0 / 60.0;
+                long t0 = Stopwatch.GetTimestamp();
+                float2 gustClock = CarrierPose.GustClock(clock);
+                for (int c = 0; c < n; c++)
+                {
+                    Chair ch = chairs[c];
+                    LiftLoopCache.Loop loop = loops[ch.Loop];
+                    LoopSwing ls = swingOf[ch.Loop];
+                    double s = (ch.Offset + loop.m_SpeedMps * clock) % loop.m_Length;
+                    LiftLoopSampler.Sample(ref segs, segFirst[ch.Loop], loop.m_Segments.Count, s, out float3 p, out float3 tan, out int seg, out float d);
+                    Transform body = bodies[c];
+                    quaternion yaw = NetUtils.GetNodeRotation(tan, body.m_Rotation);
+                    FlatSegment f = segs.A[seg];
+                    float2 ramp = CarrierPose.Ramp(CarrierPose.DistanceToGuided(f.Guided != 0, d, f.Length, f.RunBefore, f.RunAfter), ls.RampM);
+                    float2 swing = float2.zero;
+                    if (ramp.x > 0f || ramp.y > 0f)
+                        swing = CarrierPose.Swing(BenchWind, yaw, CarrierPose.SwayArg(s, ls.Omega, ls.Speed, 0.37f * c + BenchSwayShift), ramp, ls.Limits,
+                                                  CarrierPose.Gust(gustClock, p), BenchSwayScale);
+                    var lane = new TBarLane { StartS = 5.0, TopM = (float)(0.5 * loop.m_Length), Count = math.min(4096, (int)(0.5 * loop.m_Length)) };
+                    TBarRules.Pose pose = TBarRules.PoseOnLane(ref reach, lane, s, loop.m_Length, (c & 1) == 0, -1f, p, yaw, 0.2f, swing);
+                    if (LiftLoopSampler.Write(pose.StickPos, pose.StickRot, ref body) == LiftLoopSampler.Moved)
+                        bodies[c] = body;
+                    Transform grip = grips[c];
+                    if (LiftLoopSampler.Write(pose.HangerPos, pose.HangerRot, ref grip) == LiftLoopSampler.Moved)
+                        grips[c] = grip;
+                }
+                if (pass >= 0)
+                    samples[pass] = Ms(t0);
+            }
+            float p50 = Report($"B-8 T-bar (split pose with the baked reach, half of the bars loaded, {n} carriers, one thread, JIT)", samples, n);
+            Check(p50 <= 1.5f * splitP50, "bench/B-8", $"a T-bar's bar costs {p50 / splitP50:F2} times a chair with a grip (budget 1.5)");
         }
 
         /// <summary>MoveChairsJob.Execute's split branch (ChairPinSystem.Mover.cs), minus the ECS lookups.</summary>

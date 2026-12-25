@@ -244,3 +244,21 @@ of `RunMovePass`). A loop rides along when the pass wrote it and it has traveled
 (`LiftMoverMath.PiggybackFraction`). Its bounds refresh earlier, never later.
 LiftBatch MP-11 pins the rule: fewer tag passes, no stale bounds, no ride-along under half the distance.
 The dev tab and the `[cost] chair mover` line count the ride-along tags.
+
+## The T-bar
+
+A loaded bar leans back 15 degrees and its stick slides, so that the riders' feet stay on the snow. The rules are in `TBarRules.cs`.
+`ChairPinSystem.TBar.cs` holds the arrays.
+
+- **The mover job reads no terrain.** A bake job stores the raw reach every 0.5 m along the up lane. The mover reads the two nearest values.
+  A step of 1 m misses the snow by 34 mm at the edge of a level pad. A step of 0.5 m misses it by 12 mm (LiftBatch TB-32).
+- **Two ways to bake.** After a rebuild of the flat arrays the bake runs at once on the main thread, so no rider jumps.
+  After that, one line per frame gets a new bake on a worker, about every 300 frames per line. Changed ground shows after some seconds.
+- **The lane** starts 4 m before the load point and ends at the top wheel. Without a load point every bar hangs at rest.
+- **Loaded** comes from `SkiRiderSystem.RidersOn` before each pass. When the riders leave, the bar goes back to rest in `ReleaseS`. Nothing is saved.
+- **Swing**: a pulling bar does not swing. An empty bar takes `SwingShare` of a chair's swing. The option for moving carriers changes only the swing.
+- **The rider's seat** is fixed on the leaned bar. Its rotation turns the lean back (`SkiCustodyRules.SeatRotation`), so the rider stands upright.
+  The adoption at load sets the place and the rotation again.
+- **The skis** take their height from the rider's feet, not from the terrain. The boots and the skis cannot part.
+- **Log**: `[tbar]` names a line whose bars cannot keep the feet on the snow, once per change.
+- **Cost**: MoverBench B-8 compares a bar with a chair and its grip. The limit is 1.5 times. The result is about 1.0.

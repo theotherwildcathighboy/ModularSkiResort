@@ -1293,6 +1293,17 @@ namespace LiftBatch
             {
                 SkiCustodyRules.SeatLook look = SkiCustodyRules.LookOf(CustodyKindOf(d), d.Id);
                 float3 s = SkiCustodyRules.SeatOffset(0, d.SeatsPerCarrier, look, d.SeatTopM, d.SeatZM);
+                if (look == SkiCustodyRules.SeatLook.Bar)
+                {
+                    for (int seat = 0; seat < d.SeatsPerCarrier; seat++)
+                    {
+                        TBarRules.RiderSeat(seat, out float3 want, out quaternion turn);
+                        Check(math.distance(want, SkiCustodyRules.SeatOffset(seat, d.SeatsPerCarrier, look, d.SeatTopM, d.SeatZM)) < 1e-5f &&
+                              math.abs(math.dot(turn, SkiCustodyRules.SeatRotation(look))) > 0.999999f, W, d.Id + ": seat " + seat + " is not the place on a pulling bar");
+                    }
+                    continue;
+                }
+                Check(SkiCustodyRules.SeatRotation(look).Equals(quaternion.identity), W, d.Id + ": the seat is turned");
                 CheckNear(Check, d.SeatTopM, s.y + (look == SkiCustodyRules.SeatLook.Bench ? SkiCustodyRules.SitDatumM : 0f), 1e-6, W, d.Id + ": the rider's seat height");
             }
             float3 legacy = SkiCustodyRules.SeatOffset(1, 4, true), dqSeat = SkiCustodyRules.SeatOffset(1, 4, true, dq.SeatTopM, dq.SeatZM);

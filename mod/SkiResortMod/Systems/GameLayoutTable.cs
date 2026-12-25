@@ -384,7 +384,7 @@ namespace SkiResortMod.Systems
             0x1000u,   // Game.Routes.TransportStop: SkiDaySystem
             0x1000u,   // Game.Routes.WaitingPassengers: SkiDaySystem
             0xc000048u,   // Game.Simulation.SurfaceWater: PanoramaSystem, SkiAvalancheMapSystem, TrailMapReliefSystem, TrailRibbonSystem
-            0x1e202548u,   // Game.Simulation.TerrainHeightData: PanoramaSystem, SkiAvalancheMapSystem, SkiCarrierSystem, SkiCustodyHeal, SkiGroomerSystem, SkiRiderGearSystem, SkiSnowInjectionSystem, TrailMapReliefSystem, TrailRibbonSystem, TrailSignSystem
+            0x1e20254au,   // Game.Simulation.TerrainHeightData: ChairPinSystem, PanoramaSystem, SkiAvalancheMapSystem, SkiCarrierSystem, SkiCustodyHeal, SkiGroomerSystem, SkiRiderGearSystem, SkiSnowInjectionSystem, TrailMapReliefSystem, TrailRibbonSystem, TrailSignSystem
             0x1000u,   // Game.Simulation.UpdateFrame: SkiDaySystem
             0xc000048u,   // Game.Simulation.WaterSurfaceData: PanoramaSystem, SkiAvalancheMapSystem, TrailMapReliefSystem, TrailRibbonSystem
             0x800000u,   // Game.Tools.Error: SkiRunOutlineSystem

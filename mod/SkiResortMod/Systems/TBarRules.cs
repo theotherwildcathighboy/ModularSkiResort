@@ -19,6 +19,21 @@ namespace SkiResortMod.Systems
         float HeightAt(float2 xz);
     }
 
+    /// <summary>The baked reaches (a NativeArray in the mover job, an array in the tests).</summary>
+    internal interface ITBarReach
+    {
+        float Get(int index);
+    }
+
+    /// <summary>The part of a lift loop where riders are pulled. StartS = the loop distance where the loading ease begins, TopM = the meters
+    /// from there to the top wheel (0: not known, every bar hangs at rest). First and Count: its baked reaches, one every ReachStepM.</summary>
+    internal struct TBarLane
+    {
+        public double StartS;
+        public float TopM;
+        public int First, Count;
+    }
+
     internal static class TBarRules
     {
         // ================================================================ the bar (the models' import coordinates)
@@ -179,10 +194,14 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The bar's pose. <paramref name="yaw"/> = the rope's level heading (a bar does not pitch with the rope),
-        /// <paramref name="reach"/> = ReachNow, <paramref name="emptyYaw"/> = EmptyYaw of the bar.</summary>
-        public static Pose PoseOf(float3 rope, quaternion yaw, float b, float reach, float emptyYaw, float rake = RakeRad)
+        /// <paramref name="reach"/> = ReachNow, <paramref name="emptyYaw"/> = EmptyYaw of the bar, <paramref name="swing"/> = PoseOnLane's.
+        /// Hanger and stick swing as one about the rope.</summary>
+        public static Pose PoseOf(float3 rope, quaternion yaw, float b, float reach, float emptyYaw, float rake = RakeRad, float2 swing = default)
         {
-            quaternion r = math.mul(yaw, quaternion.RotateX(rake * b));   // positive: the bottom goes back
+            swing *= SwingShare * (1f - b);
+            quaternion r = math.mul(yaw, quaternion.RotateX(rake * b - swing.y));   // positive: the bottom goes back
+            if (swing.x != 0f)
+                r = math.mul(yaw, math.mul(quaternion.RotateZ(swing.x), quaternion.RotateX(rake * b - swing.y)));
             Pose p;
             p.HangerRot = r;
             p.HangerPos = rope - math.mul(r, GripRope);
@@ -202,6 +221,35 @@ namespace SkiResortMod.Systems
         /// <summary>The turn of bar <paramref name="index"/> about its stick while it hangs empty: spread over +-EmptyYawMaxRad, the
         /// neighbors never alike (the golden ratio sequence).</summary>
         public static float EmptyYaw(int index) => (2f * math.frac((index & 0xFFFF) * 0.61803399f + 0.5f) - 1f) * EmptyYawMaxRad;
+
+        // ================================================================ a bar on its loop
+
+        /// <summary>The distance between two baked reaches, m, and the reach before the first bake: a rope 4.40 m over flat ground.</summary>
+        public const float ReachStepM = 0.5f, FlatReachM = 3.62f;
+
+        /// <summary>The raw reach <paramref name="u"/> meters along the lane, between the two nearest baked ones.</summary>
+        public static float ReachAt<TReach>(ref TReach reach, in TBarLane lane, float u) where TReach : struct, ITBarReach
+        {
+            if (lane.Count <= 0)
+                return FlatReachM;
+            float at = math.clamp(u / ReachStepM, 0f, lane.Count - 1);
+            int i = math.min((int)at, lane.Count - 1), j = math.min(i + 1, lane.Count - 1);
+            return math.lerp(reach.Get(lane.First + i), reach.Get(lane.First + j), at - i);
+        }
+
+        /// <summary>The pose of a bar at loop distance <paramref name="s"/>: pulling where it is loaded or where riders board, at rest on the
+        /// wheels, the down lane and the empty way up. <paramref name="swing"/> = a chair's swing here (roll, fore-aft): an empty bar takes
+        /// SwingShare of it, a pulling bar none. The option for moving carriers changes the swing only.</summary>
+        public static Pose PoseOnLane<TReach>(ref TReach reach, in TBarLane lane, double s, double length, bool loaded, float sinceRelease,
+                                              float3 rope, quaternion yaw, float emptyYaw, float2 swing) where TReach : struct, ITBarReach
+        {
+            double u = s - lane.StartS;
+            u -= math.floor(u / length) * length;
+            if (!(lane.TopM > 0f) || u >= lane.TopM)
+                return PoseOf(rope, yaw, 0f, RestReachM, emptyYaw, RakeRad, swing);
+            float b = Engage((float)u, LoadEaseFromM, loaded, sinceRelease);
+            return PoseOf(rope, yaw, b, b > 0f ? ReachNow(ReachAt(ref reach, lane, (float)u), b) : RestReachM, emptyYaw, RakeRad, swing);
+        }
 
         // ================================================================ the band of the rope
 

@@ -1,11 +1,11 @@
-// The T-bar's pure rules (TBarRules.cs). Where-tags `tbar/...`, TB-1 to TB-31. Pinned:
+// The T-bar's pure rules (TBarRules.cs). Where-tags `tbar/...`, TB-1 to TB-32. Pinned:
 // - The pose: the crossbar 0.80 m over the riders' feet on every even grade, the feet on the snow, the rope point in the hanger's clamp,
 //   the riders upright on their seats (TB-1 to TB-4).
 // - The eases: no jump, ready before the board window, at rest before the top wheel; the unload window at game speed 8 (TB-5 to TB-9).
 // - The band, the station rope and the towers per grade (TB-10 to TB-13). The refusals: both sides, the order, the keys (TB-14 to TB-16).
 // - Whole lines on even and wavy slopes keep the feet on the snow under a sagging rope (TB-17), a row of empty bars (TB-18).
 // - The lift tool's plan holds the reach on every grade, over a bump and on deep snow (TB-19 to TB-21), and names what it refuses (TB-22).
-// - Bends, spans, the kept line, the level top station, what a refusal counts, a base on a hill, the bars per line (TB-25 to TB-31).
+// - Bends, spans, the kept line, level stations, refusal counts, the bars per line (TB-25 to TB-31). The mover's pose on a loop (TB-32).
 
 using System;
 using System.Collections.Generic;
@@ -55,6 +55,7 @@ namespace LiftBatch
             Tb29Counted();
             Tb30BaseOnHill();
             Tb31Pitch();
+            Tb32OnTheLoop();
         }
 
         private static bool Check(bool cond, string where, string msg) => s_Check(cond, "tbar/" + where, msg);
@@ -828,6 +829,68 @@ namespace LiftBatch
             Check(math.abs(mean - tbar.DesignSpacingM) < math.min(math.abs(less - tbar.DesignSpacingM), math.abs(more - tbar.DesignSpacingM)), "TB-31", $"another spacing is nearer: {F(less)} or {F(more)}");
             Check(min > 12f && max < 20f, "TB-31", $"a bar every {F(min)} to {F(max)} m");
             Report.Add($"bars on {plans.Count} planned lines: every {F(mean)} m on average ({F(min)} to {F(max)}); spacing 10.4 gives {F(less)}, 11.4 gives {F(more)}");
+        }
+
+        private struct Baked : ITBarReach
+        {
+            public float[] Reach;
+            public float Get(int index) => Reach[index];
+        }
+
+        /// <summary>The mover's call, with the reach baked every ReachStepM as its job bakes it: on a planned line the riders' feet, from the seat the
+        /// custody gives them, stay on the snow over the whole ride, however the wind blows. An empty bar hangs plumb at rest after the board
+        /// window and on the way down. A bar whose riders left goes to rest without a jump.</summary>
+        private static void Tb32OnTheLoop()
+        {
+            const float length = 330f;
+            LiftTypeDef tbar = SkiCatalog.LiftById("tbar");
+            Hill hill = (s, r) => Even(s, length, 0.24f, 14f) + (s > 12f && s < length - 14f ? 0.25f * math.sin((s - 12f) / 9f) * math.saturate((s - 12f) / 20f) * math.saturate((length - 14f - s) / 20f) : 0f);
+            LiftTowerPlan plan = PlanOf(hill, length, out LiftTerrainSampler _);
+            var snow = new HillGround { Hill = hill, Length = length };
+            float3 Rope(float s)
+            {
+                int span = 0;
+                while (span + 1 < plan.Spans.Length && s > plan.Nodes[span + 1].AlongM)
+                    span++;
+                return new float3(TBarRules.HalfGaugeM, plan.RopeAt(span, math.clamp(s, 0f, length)), s);
+            }
+            // the loop: up along +z from 0, the wheel, down; the load point at 10, the lane begins at 6. The loop starts in the middle of the lane.
+            const double loop = 2.0 * length + 20.0, shift = 200.0;
+            var lane = new TBarLane { StartS = (6.0 + shift) % loop, TopM = length - 6f, First = 3, Count = (int)math.ceil((length - 6f) / TBarRules.ReachStepM) + 1 };
+            var reach = new Baked { Reach = new float[lane.First + lane.Count] };
+            for (int i = 0; i < lane.Count; i++)
+                reach.Reach[lane.First + i] = TBarRules.RawReach(ref snow, Rope(6f + i * TBarRules.ReachStepM), s_Up);
+            var wind = new float2(0.12f, 0.09f);
+            float worst = 0f, tilt = 0f;
+            TBarRules.Pose At(float s, bool loaded, float since, float2 swing) =>
+                TBarRules.PoseOnLane(ref reach, lane, (s + shift) % loop, loop, loaded, since, Rope(s), quaternion.identity, 0.2f, swing);
+            for (float s = 9f; s < length - TBarRules.LetGoM; s += 0.37f)
+            {
+                TBarRules.Pose p = At(s, true, -1f, wind);
+                for (int seat = 0; seat < TBarRules.Seats; seat++)
+                {
+                    float3 feet = p.StickPos + math.mul(p.StickRot, SkiCustodyRules.SeatOffset(seat, TBarRules.Seats, SkiCustodyRules.SeatLook.Bar, tbar.SeatTopM, tbar.SeatZM));
+                    worst = math.max(worst, math.abs(feet.y - snow.HeightAt(new float2(TBarRules.HalfGaugeM, feet.z))));
+                    float3 up = math.mul(math.mul(p.StickRot, SkiCustodyRules.SeatRotation(SkiCustodyRules.SeatLook.Bar)), math.up());
+                    tilt = math.max(tilt, math.degrees(math.acos(math.clamp(up.y, -1f, 1f))));
+                }
+                if (s > 10f + TBarRules.BoardUntilM + TBarRules.EaseM)
+                {
+                    TBarRules.Pose e = At(s, false, -1f, float2.zero);
+                    Check(math.abs(Rope(s).y - e.StickPos.y - TBarRules.RestReachM - TBarRules.BarPivot.y) < 1e-3f, "TB-32", $"the empty bar at {s:F0} m does not hang at rest");
+                    Check(math.distance(At(s, false, 0f, float2.zero).StickPos, At(s, true, -1f, float2.zero).StickPos) < 1e-3f &&
+                          math.distance(At(s, false, TBarRules.ReleaseS, float2.zero).StickPos, e.StickPos) < 1e-3f, "TB-32", $"the bar jumps when its riders leave at {s:F0} m");
+                }
+            }
+            Check(worst < 0.02f, "TB-32", $"the feet miss the snow by up to {F(worst)} m");
+            Check(tilt < 0.05f, "TB-32", $"the riders lean by {F(tilt)} degrees");
+            TBarRules.Pose down = TBarRules.PoseOnLane(ref reach, lane, (length + 40.0 + shift) % loop, loop, true, -1f, Rope(100f), quaternion.identity, 0f, float2.zero);
+            Check(math.abs(math.dot(down.StickRot, quaternion.identity)) > 0.99999f, "TB-32", "a bar on the way down pulls");
+            Check(math.distance(At(100f, false, -1f, wind).StickPos, At(100f, false, -1f, float2.zero).StickPos) > 0.02f, "TB-32", "an empty bar does not swing");
+            var bare = new TBarLane { StartS = 0.0 };
+            TBarRules.Pose rest = TBarRules.PoseOnLane(ref reach, bare, 50.0, loop, true, -1f, Rope(100f), quaternion.identity, 0f, float2.zero);
+            Check(math.abs(math.dot(rest.StickRot, quaternion.identity)) > 0.99999f, "TB-32", "a loop without a load point pulls");
+            Report.Add($"the mover's pose on a planned line of 24 %: the feet miss the snow by up to {F(worst)} m");
         }
 
         /// <summary>The other lift types keep one cap, one floor and the shortest member first.</summary>

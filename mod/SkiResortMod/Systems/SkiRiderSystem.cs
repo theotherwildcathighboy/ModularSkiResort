@@ -550,7 +550,7 @@ namespace SkiResortMod.Systems
                 return false;
             EnsureTagged(carrier, KindOf(m_Loops[l]));
             var r = new Rider { Body = creature, State = CustodyState.Chair, Vehicle = carrier, Host = m_Loops[l].Base, RideOn = rideOn };
-            Board(r, carrier, SeatAt(m_Loops[l], seat), ActivityOf(m_Loops[l]));
+            Board(r, carrier, SeatAt(m_Loops[l], seat), ActivityOf(m_Loops[l]), SeatTurn(m_Loops[l]));
             return true;
         }
 
@@ -872,6 +872,8 @@ namespace SkiResortMod.Systems
             return SkiCustodyRules.SeatOffset(seat, seats, look, def.SeatTopM, def.SeatZM);
         }
 
+        private quaternion SeatTurn(in RideLoop loop) => SkiCustodyRules.SeatRotation(LookOf(loop));
+
         private ActivityType ActivityOf(in RideLoop loop) =>
             LookOf(loop) == SkiCustodyRules.SeatLook.Bench ? ActivityType.JoyRideSitting : ActivityType.Standing;
 
@@ -924,9 +926,11 @@ namespace SkiResortMod.Systems
                         {
                             Relative rel = em.GetComponentData<Relative>(c);
                             float3 seat = SeatAt(m_Loops[l], slots.TryGetValue(v, out int taken) ? taken : 0);
-                            if (math.distancesq(rel.m_Position, seat) > 1e-6f)
+                            quaternion turn = SeatTurn(m_Loops[l]);
+                            if (math.distancesq(rel.m_Position, seat) > 1e-6f || math.abs(math.dot(rel.m_Rotation, turn)) < 0.99999f)
                             {
                                 rel.m_Position = seat;
+                                rel.m_Rotation = turn;
                                 em.SetComponentData(c, rel);
                                 reseated++;
                             }
@@ -1238,7 +1242,7 @@ namespace SkiResortMod.Systems
                 if (!fromHold)
                     fromLine++;
                 NoteGateBoarding(r, loop.Shuttle, now);
-                Hand(r, v, SeatAt(loop, seat), ActivityOf(loop));
+                Hand(r, v, SeatAt(loop, seat), ActivityOf(loop), SeatTurn(loop));
                 used++;
                 Show(r);   // a rider past the drawn slots rides visible
                 r.State = CustodyState.Chair;
@@ -1592,7 +1596,9 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>Vanilla boarding onto our vehicle (the header's "seat").</summary>
-        private void Board(Rider r, Entity vehicle, float3 offset, ActivityType activity)
+        private void Board(Rider r, Entity vehicle, float3 offset, ActivityType activity) => Board(r, vehicle, offset, activity, quaternion.identity);
+
+        private void Board(Rider r, Entity vehicle, float3 offset, ActivityType activity, quaternion turn)
         {
             EntityManager em = EntityManager;
             Entity c = r.Body;
@@ -1614,7 +1620,7 @@ namespace SkiResortMod.Systems
             em.RemoveComponent(c, m_Grounded);
             em.AddComponent(c, m_SeatSet);
             em.SetComponentData(c, new CurrentVehicle(vehicle, CreatureVehicleFlags.Ready));
-            em.SetComponentData(c, new Relative { m_Position = offset, m_Rotation = quaternion.identity, m_BoneIndex = new int3(0, -1, -1) });
+            em.SetComponentData(c, new Relative { m_Position = offset, m_Rotation = turn, m_BoneIndex = new int3(0, -1, -1) });
             em.SetComponentData(c, new RidePassengerAnimation { m_Activity = (byte)activity });
             SkiWaitProbe.Boards++;
             SkiWaitProbe.BoardMs += SkiFrameCost.Ms(b0);
@@ -1627,13 +1633,15 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>One Set of CurrentVehicle + Relative + RidePassengerAnimation (the header's "hand").</summary>
-        private void Hand(Rider r, Entity vehicle, float3 offset, ActivityType activity)
+        private void Hand(Rider r, Entity vehicle, float3 offset, ActivityType activity) => Hand(r, vehicle, offset, activity, quaternion.identity);
+
+        private void Hand(Rider r, Entity vehicle, float3 offset, ActivityType activity, quaternion turn)
         {
             EntityManager em = EntityManager;
             Entity c = r.Body;
             ClearGate(r);   // a new place: the line layout and the gate start over (SkiRiderSystem.Gate.cs)
             em.SetComponentData(c, new CurrentVehicle(vehicle, CreatureVehicleFlags.Ready));   // SEAT-OK: a hand between our vehicles (seated by Board)
-            em.SetComponentData(c, new Relative { m_Position = offset, m_Rotation = quaternion.identity, m_BoneIndex = new int3(0, -1, -1) });
+            em.SetComponentData(c, new Relative { m_Position = offset, m_Rotation = turn, m_BoneIndex = new int3(0, -1, -1) });
             if (em.HasComponent<RidePassengerAnimation>(c))
                 em.SetComponentData(c, new RidePassengerAnimation { m_Activity = (byte)activity });
             Unload(r.Vehicle);
@@ -2084,6 +2092,9 @@ namespace SkiResortMod.Systems
                     m_Load[vehicle] = n - 1;
             }
         }
+
+        /// <summary>The riders of ours on this carrier (ChairPinSystem: a T-bar's bar pulls while it has some).</summary>
+        internal int RidersOn(Entity vehicle) => LoadOf(vehicle);
 
         private int LoadOf(Entity vehicle) => m_Load.TryGetValue(vehicle, out int n) ? n : 0;
 
