@@ -518,13 +518,14 @@ export const HUB_LOC = {
   liftsTotalCapacityTip: ["SkiResort.Hub.LIFTS_TOTAL_CAPACITY_TIP", "Lifts that take riders now. None without power. Tram: time at station stops included."],
   liftRuns: ["SkiResort.Hub.LIFT_RUNS", "Trails it serves"],
   liftCost: ["SkiResort.Hub.LIFT_COST", "Upkeep"],
-  // Power does not lower the bill, so a reduced row whose status is No power is billed reduced only for NoOpenRun.
-  // hubRules.liftCostReason picks this key for it, so the text names that reason.
-  liftCostReducedNoPower: ["SkiResort.Hub.LIFT_COST_REDUCED[NoPower]", "Lower upkeep: no power"],
-  liftCostReducedUnfinished: ["SkiResort.Hub.LIFT_COST_REDUCED[Unfinished]", "Upkeep at a quarter while unfinished"],
-  liftCostReducedSectionMissing: ["SkiResort.Hub.LIFT_COST_REDUCED[SectionMissing]", "Upkeep at a quarter while a section is missing"],
+  // hubRules.liftCostReason picks the key. A lift without power pays a quarter, or a tenth with no open trail: its line names no share.
+  liftCostReducedNoPower: ["SkiResort.Hub.LIFT_COST_REDUCED[NoPower]", "Reduced: no power"],
+  liftCostReducedUnfinished: ["SkiResort.Hub.LIFT_COST_REDUCED[Unfinished]", "A quarter while unfinished"],
+  liftCostReducedSectionMissing: ["SkiResort.Hub.LIFT_COST_REDUCED[SectionMissing]", "A quarter while a section is missing"],
   // a complete, powered lift in a ski area with no counted run
-  liftCostReducedNoOpenRun: ["SkiResort.Hub.LIFT_COST_REDUCED[NoOpenRun]", "A tenth of its upkeep: no open trail"],
+  liftCostReducedNoOpenRun: ["SkiResort.Hub.LIFT_COST_REDUCED[NoOpenRun]", "A tenth: no open trail"],
+  // the player's Close lift holds it (LiftRow.billedClosed)
+  liftCostReducedClosed: ["SkiResort.Hub.LIFT_COST_REDUCED[Closed]", "A tenth: closed by you"],
   liftsTotalLength: ["SkiResort.Hub.LIFTS_TOTAL_LENGTH", "Total lift length"],
   liftsTotalCapacity: ["SkiResort.Hub.LIFTS_TOTAL_CAPACITY", "Capacity, running lifts"],
   liftsRatedCapacity: ["SkiResort.Hub.LIFTS_TOTAL_CAPACITY_RATED", "All complete lifts"],
@@ -541,7 +542,9 @@ export const HUB_LOC = {
   // This text says what the player gets from Close lift: boarding stops, the chairs run empty, then stop.
   liftClose: ["SkiResort.Hub.LIFT_CLOSE", "Close lift"],
   liftCloseTip: ["SkiResort.Hub.LIFT_CLOSE_TIP", "Boarding stops. Chairs stop when the last rider arrives. Saved with the city."],
-  liftCloseTipLine: ["SkiResort.Hub.LIFT_CLOSE_TIP[Line]", "The skiers in line go to another lift in reach, or leave."],
+  liftCloseTipLine: ["SkiResort.Hub.LIFT_CLOSE_TIP[Line]", "Skiers in line go to another lift in reach, or leave."],
+  liftCostWhileRunning: ["SkiResort.Hub.LIFT_COST_WHILE[Running]", "Upkeep, running"],
+  liftCostWhileClosed: ["SkiResort.Hub.LIFT_COST_WHILE[Closed]", "Upkeep, closed"],
   // The Close lift flag is the base station's, so it closes every lift loading there (LiftRiderCount.shared >= 2)
   // The picked lift's Edit (the lift tool on that lift; the camera flies there)
   liftEdit: ["SkiResort.Hub.LIFT_EDIT", "Edit"],
@@ -813,10 +816,10 @@ export const HUB_LOC = {
   seasonTrips: ["SkiResort.Hub.SEASON_PAGE[Trips]", "Ski months"],
   seasonTripsTip: ["SkiResort.Hub.SEASON_PAGE[TripsTip]", "The first and the last month with a ski-day trip."],
   seasonLiftHours: ["SkiResort.Hub.SEASON_PAGE[LiftHours]", "Lifts open"],
-  seasonLiftHoursTip: ["SkiResort.Hub.SEASON_PAGE[LiftHoursTip]", "The share of the season's lift hours in which the lifts could operate."],
+  seasonLiftHoursTip: ["SkiResort.Hub.SEASON_PAGE[LiftHoursTip]", "The share of the season's lift hours in which the lifts could operate. Lifts you closed do not count."],
   seasonHoursNoTrail: ["SkiResort.Hub.SEASON_PAGE[HoursNoTrail]", "No open trail"],
   seasonHoursStorm: ["SkiResort.Hub.SEASON_PAGE[HoursStorm]", "Storm hold"],
-  seasonHoursOff: ["SkiResort.Hub.SEASON_PAGE[HoursOff]", "Closed by you or without power"],
+  seasonHoursOff: ["SkiResort.Hub.SEASON_PAGE[HoursOff]", "No power or no lift"],
   seasonFindings: ["SkiResort.Hub.SEASON_PAGE[Findings]", "What to improve"],
   seasonFindingsTip: ["SkiResort.Hub.SEASON_PAGE[FindingsTip]", "What cost money this season and brought no or too few guests."],
   seasonFindGuns: ["SkiResort.Hub.SEASON_PAGE[FindGuns]", "To keep it open, add snow guns to one of its trails."],
@@ -1617,14 +1620,13 @@ export const HUB_FMT = {
   moneyRowLights: ["SkiResort.Hub.MONEY_ROW[Lights]", "Lights · {HA} with snow"],
   moneyRowCatTracks: ["SkiResort.Hub.MONEY_ROW[CatTracks]", "Cat tracks · {HA} with guns on"],
   moneyRowLifts: ["SkiResort.Hub.MONEY_ROW[Lifts]", "Lifts · {N} · {LEN}"],
-  // an unpowered lift still pays in full. The two remaining reductions are unfinished and no open run
-  // (SkiMoneyRules.LiftUpkeepBillingOf)
-  moneyTipLifts: ["SkiResort.Hub.MONEY_TIP[Lifts]", "{BASE} a month + {PERKM} per km per lift. A quarter while unfinished or without power, a tenth while no trail is open. A running tram pays in full. Full {FULL}, reduced {REDUCED}."],
+  // the reductions of SkiMoneyRules.LiftChargeBillingOf
+  moneyTipLifts: ["SkiResort.Hub.MONEY_TIP[Lifts]", "{BASE} a month + {PERKM} per km per lift. A quarter: unfinished, no power. A tenth: no open trail, closed by you. A running tram pays in full. Full {FULL}, reduced {REDUCED}."],
   /*
    * MONEY_TIP[Lifts] when two or more lift types are offered (each has its own rates, and one MONEY_TIP_LIFT_RATE line per type
    * follows)
    */
-  moneyTipLiftsTypes: ["SkiResort.Hub.MONEY_TIP[LiftsTypes]", "Each lift: its type's base a month + a rate per km. A quarter while unfinished or without power, a tenth while no trail is open. A running tram pays in full. Full {FULL}, reduced {REDUCED}."],
+  moneyTipLiftsTypes: ["SkiResort.Hub.MONEY_TIP[LiftsTypes]", "Each lift: its type's base a month + a rate per km. A quarter: unfinished, no power. A tenth: no open trail, closed by you. A running tram pays in full. Full {FULL}, reduced {REDUCED}."],
   moneyTipLiftRate: ["SkiResort.Hub.MONEY_TIP_LIFT_RATE", "{TYPE}: {BASE} per month + {PERKM} per km"],
   moneyTipBuildings: ["SkiResort.Hub.MONEY_TIP[Buildings]", "Upkeep {UPKEEP} · wages {WAGES} for {FILLED} of {JOBS} staff, at the Parks & Recreation budget."],
   buildLineRun: ["SkiResort.Hub.BUILD_LINE_RUN", "{NAME} · {FEE} + {PERHA} / ha"],

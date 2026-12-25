@@ -352,7 +352,7 @@ namespace ResortBatch
         }
 
         /// <summary>CG-T8: an unpowered lift of every type stops, has no capacity and serves no run. It pays a quarter, or a tenth
-        /// while its ski area has no open trail (SkiMoneyRules.LiftChargeBillingOf). Its power is its base station's. The four tooltips keep the 25-word rule. The two money tips may not grow.</summary>
+        /// while its ski area has no open trail or the player closed it (SkiMoneyRules.LiftChargeBillingOf). Its power is its base station's. The four tooltips keep the 25-word rule. The two money tips may not grow.</summary>
         private static void UnpoweredTexts(Dictionary<string, string> loc, string w, string capKey, string totalKey)
         {
             const string tileKey = "SkiResort.Hub.TILE_TIP[Lifts]";
@@ -391,19 +391,13 @@ namespace ResortBatch
                 int words = Words(text);
                 Check(words <= 25, w, key + " has " + words + " words (25 or fewer: skeptic MUST-3, LocaleEN.cs:26-31)");
             }
-            // (e) the money tips: a quarter unfinished or without power, a tenth with no open trail.
+            // (e) the money tips: a quarter unfinished or without power, a tenth with no open trail or closed by the player.
             foreach (string key in moneyKeys)
             {
                 if (!Check(loc.TryGetValue(key, out string money), w, key + " not found as a single-line entry"))
                     continue;
-                int q = money.IndexOf("a quarter", StringComparison.OrdinalIgnoreCase);
-                if (Check(q >= 0, w, key + " = \"" + money + "\" lost its \"a quarter\" clause"))
-                {
-                    int end = money.IndexOf('.', q);
-                    string clause = end < 0 ? money.Substring(q) : money.Substring(q, end - q);
-                    Check(Has(clause, "without power") && Has(clause, "a tenth while no trail is open"), w,
-                          key + ": the reduced clause \"" + clause + "\" is not what LiftChargeBillingOf bills");
-                }
+                Check(Has(money, "A quarter: unfinished, no power.") && Has(money, "A tenth: no open trail, closed by you."), w,
+                      key + " = \"" + money + "\" does not name the reductions LiftChargeBillingOf bills");
                 Check(!Has(money, "even without power"), w, key + " = \"" + money + "\" says a lift without power pays in full");
             }
             // (f) the NoPower reason line: its cause, and no share (it can be either one)

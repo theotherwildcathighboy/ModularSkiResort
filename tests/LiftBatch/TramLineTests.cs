@@ -5,8 +5,8 @@
 //                 267 m from its lodge, the lodge's chair 100 m); a chair at the same walk does not; the tram's weight falls with the walk.
 // - TS125-SEASON  off-season a tram runs (and bills in full) only with a lodge in reach (its sightseers); without one it holds and bills
 //                 the held share. Loop lifts are unchanged.
-// - TS125-POWER   a lift without power past the debounce bills NoPower (25 %); a shorter blip keeps the full rate; the debounce is the
-//                 custody's.
+// - TS125-POWER   without power past the custody's debounce: NoPower (25 %); a shorter blip keeps the full rate.
+// - TS125-CLOSE   a lift the player closed bills a tenth once its last rider is off, for the time it is closed.
 // - TS125-STORM   a storm-held lift's line does not wait it out (it goes elsewhere or home); a timed top wait still does; the ski day
 //                 still counts a storm-held lift.
 // - TS125-SRC     the wiring: the line pass and the entry see no power, the entry asks FeedsEntry, the charge bills LiftChargeBillingOf
@@ -29,6 +29,7 @@ namespace LiftBatch
             Entry(check);
             Season(check);
             Power(check);
+            PlayerClose(check);
             Storm(check);
             Sources(check);
         }
@@ -146,6 +147,38 @@ namespace LiftBatch
             check(SkiMoneyRules.LiftChargeBillingOf(true, blip, true) == Full, W, "a power blip of 1,024 frames already cut the bill");
         }
 
+        /// <summary>The player's Close: a tenth from the moment the last rider is off, for every type and state, and only while it is closed.</summary>
+        private static void PlayerClose(Func<bool, string, string, bool> check)
+        {
+            const string W = "season/TS125-CLOSE";
+            const SkiMoneyRules.LiftBilling Closed = SkiMoneyRules.LiftBilling.ClosedByPlayer;
+            check(LiftClosedRule.PlayerHeld(true, true, false, false) && !LiftClosedRule.PlayerHeld(true, true, true, false), W,
+                  "the hold does not start when the last rider is off");
+            check(LiftClosedRule.PlayerHeld(true, true, true, true), W, "a closed lift that stands without power waits for its riders");
+            check(!LiftClosedRule.PlayerHeld(true, false, false, false) && !LiftClosedRule.PlayerHeld(true, false, false, true) &&
+                  !LiftClosedRule.PlayerHeld(false, true, false, false), W, "an open or an unfinished lift is held by the player");
+            foreach (bool noPower in new[] { false, true })
+                foreach (bool areaOpen in new[] { false, true })
+                {
+                    check(SkiMoneyRules.LiftChargeBillingOf(true, noPower, areaOpen, true) == Closed, W, $"no power {noPower}, area open {areaOpen}: not billed as closed by the player");
+                    check(SkiMoneyRules.LiftChargeBillingOf(true, noPower, areaOpen, false) == SkiMoneyRules.LiftChargeBillingOf(true, noPower, areaOpen), W,
+                          $"no power {noPower}, area open {areaOpen}: a lift that is not closed bills otherwise than before");
+                    check(SkiMoneyRules.LiftChargeBillingOf(false, noPower, areaOpen, true) == SkiMoneyRules.LiftBilling.Unfinished, W, "an unfinished lift pays a tenth");
+                }
+            foreach (LiftTypeDef def in SkiCatalog.Lifts)
+            {
+                float Rate(SkiMoneyRules.LiftBilling b) => SkiMoneyRules.LiftRate(b, 1500f, def.FixedPerMonth, def.PerKmPerMonth, LiftClosedRule.NoOpenRunShare(def));
+                float full = Rate(SkiMoneyRules.LiftBilling.Full);
+                check(Rate(Closed) == Rate(SkiMoneyRules.LiftBilling.NoOpenRun) && Math.Abs(Rate(Closed) - 0.1f * full) < 0.01f && Rate(Closed) < Rate(SkiMoneyRules.LiftBilling.NoPower), W,
+                      def.Id + ": closed by the player bills " + Rate(Closed) + " of " + full + ", not the tenth of a lift without an open trail");
+                // a month closed for its last quarter: three quarters in full and one at a tenth, whatever the state at the month's end
+                double month = 0;
+                for (int pass = 0; pass < 256; pass++)
+                    month += SkiMoneyRules.AccruedShare(Rate(SkiMoneyRules.LiftChargeBillingOf(true, false, true, pass >= 192)), 1024, 12);
+                check(Math.Abs(month - (0.75 + 0.25 * 0.1) * full) < 0.001 * full, W, def.Id + ": a month closed for a quarter of it costs " + month + " of " + full);
+            }
+        }
+
         private static void Storm(Func<bool, string, string, bool> check)
         {
             const string W = "season/TS125-STORM";
@@ -170,7 +203,7 @@ namespace LiftBatch
                   "the entry set does not reach a tram");
             check(riders.Contains("TramLinePose(station, out Transform tram)") && riders.Contains("RePoseTramLine(a)"), W,
                   "the tram line anchor is not posed behind the hall, or a saved one is not moved there");
-            check(charge.Contains("SkiMoneyRules.LiftChargeBillingOf(complete, noPowerHeld, areaOpen)") &&
+            check(charge.Contains("SkiMoneyRules.LiftChargeBillingOf(complete, noPowerHeld, areaOpen, playerHeld)") &&
                   charge.Contains("LiftClosedRule.ClosedForLift(areaClosed, def, tramIntake)") && !charge.Contains("LiftUpkeepBillingOf(complete, areaOpen)"), W,
                   "the lift charge does not bill a lift that cannot run at the held share");
             check(off.Contains("CloseActionOf(enabled, linked, known, off, due, isInactive, isOurs, tram)"), W,

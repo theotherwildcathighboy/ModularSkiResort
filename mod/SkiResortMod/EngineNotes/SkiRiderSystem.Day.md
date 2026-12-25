@@ -107,4 +107,4 @@ starts for a guest in its line only when that guest may still board (`LineWaitin
 
 `RequestClose` and `RequestOpen` queue a change of `SkiLiftService` bit 0 on the lift's base station. This is the only saved bit. When a
 lift closes, boarding stops. Riders in line or in holding are rerouted to another lift in reach (`SkiCustodyRules.Decide`: Reroute), or
-they leave.
+they leave. When the last rider is off, the lift costs a tenth of its upkeep (`SkiLiftChargeSystem.md`).

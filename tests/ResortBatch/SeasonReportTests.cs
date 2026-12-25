@@ -120,6 +120,17 @@ namespace ResortBatch
                 h[0] = poor;
                 Check(!Has(Of(Year(), h), SeasonFindingKind.OpenLater), "SR-2", "late snow, storms or lifts that stood for half of November ask for a later opening");
             }
+            // "Lifts open" leaves out what the player closed: half of the lifts, all of them, none; the findings read the whole month
+            SkiSeasonMonthRow half = Row(4, storm: 9000, off: 54000), all = Row(4, off: 90000), none = Row(4, off: 9000);
+            half.Closed = 45000;
+            all.Closed = 90000;
+            SkiSeasonMonthRow s = SeasonReportRules.InService(half);
+            Check(s.Day == 45000 && s.Storm == 9000 && s.Off == 9000 && s.Closed == 0 && s.Key == half.Key, "SR-2", "a lift the player closed still counts against the lifts open");
+            s = SeasonReportRules.InService(all);
+            Check(s.Day == 0 && s.Off == 0 && SeasonReportRules.InService(none).Equals(none), "SR-2", "hours with every lift closed by the player count, or a month without a closed lift changed");
+            h = Hours();
+            h[0] = half;
+            Check(!Has(Of(Year(), h), SeasonFindingKind.OpenLater), "SR-2", "a November in which the player closed half of the lifts asks for a later opening");
             h = Hours();
             h[0] = Row(4, snow: 44000);
             Check(Has(Of(Year(), h), SeasonFindingKind.OpenLater), "SR-2", "trails open for more than half of November, and nobody came");

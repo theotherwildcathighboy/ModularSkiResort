@@ -8,9 +8,12 @@ part, one row for each month: 36 months on the Welcome Sign and 24 months on the
 - **Lift hours:** frames inside the lift hours while the season dates are open. The night runs count when the area has them.
 - **No open trail:** the part of the lift hours without an open trail. For a lift it counts the trails at its top station, and only while the
   area has another open trail. A thaw that closes the whole area is not the fault of one lift.
-- **Storm:** the part of the lift hours with a storm hold. The area counts the share of its lifts that the storm holds.
-- **Closed or without power:** the part of the lift hours in which the player had closed the lift or it had no power. A storm hold comes first. The area
-  counts the share of its lifts. An area without a complete lift counts all of them.
+- **Storm:** the part of the lift hours with a storm hold. The area counts the share of its lifts that the storm holds. A lift the player closed never
+  counts.
+- **Closed or without power:** the part of the lift hours in which the player had closed the lift or it had no power. A storm hold comes before the power.
+  The area counts the share of its lifts. An area without a complete lift counts all of them.
+- **Closed by the player:** that part of it alone. The findings read the whole number. "Lifts open" on the season page leaves these hours out
+  (`SeasonReportRules.InService`): a lift the player closed is no fault. With every lift closed, no hour is left to count.
 - **Full billing (lift):** frames billed at the full price, at any hour.
 - **Depot (area):** frames in which a bus depot stood and no bus line served a lodge, and the upkeep of the depots in them. The cost is counted as it
   runs up, so a depot built later does not raise the bill of the last season.
@@ -58,4 +61,7 @@ The last two name a cost, not a saving. Snow guns and a bus line cost money, and
 
 - **Guests for each depot:** guests start at home, not at a depot. The count would always be 0.
 - **Wages as a share of the costs:** true, but no control changes it alone. The cost bar of the season page shows it.
-- **A lift the player closed:** the close does not lower its bill, so the finding would have no lever.
+- **A lift the player closed:** it pays a tenth already, and the player chose it.
+- **"Close the tram in summer":** only a summer tram pays in full without skiers. Its saving cannot be calculated from the tram alone. With the tram closed, the
+  lodges fall from their summer share to a quarter of their winter value (`SkiResortScore.LodgeSeasonOf`). That costs lodge guests, and it lowers
+  the attraction the ski area adds to the city. A tram without a summer lodge holds by itself and pays the tenth.

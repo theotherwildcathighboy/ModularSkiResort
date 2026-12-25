@@ -99,6 +99,7 @@ function liftCostReducedEntry(reason: LiftCostReason): LocEntry | null {
     case "noPower": return HUB_LOC.liftCostReducedNoPower;
     case "sectionMissing": return HUB_LOC.liftCostReducedSectionMissing;
     case "unfinished": return HUB_LOC.liftCostReducedUnfinished;
+    case "closedByYou": return HUB_LOC.liftCostReducedClosed;
     case "noOpenRun": return HUB_LOC.liftCostReducedNoOpenRun;
     default: return null;
   }

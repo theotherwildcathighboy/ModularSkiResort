@@ -1,10 +1,10 @@
 // The lift running charge: every lift census row bills SkiMoneyRules.LiftRate per month. The charge accrues on an AccrualMeter (the run
 // upkeep's too) and is debited from PlayerMoney. Each lift's share is booked in the ledger under its ski area.
 // A lift bills in full only while it can run (SkiMoneyRules.LiftChargeBillingOf). It bills 25 % while it is unfinished or has had no
-// power past the debounce (LiftClosedRule.NoPowerHeld), and 10 % while it is held for the season (no counted run in its ski area; a tram
-// runs off-season only with a summer lodge, its sightseers: SkiLiftSpreadRules.SummerLodge). The night hold changes no bill.
-// Phase: GameSimulation, UpdateAfter<SkiLiftChargeSystem, SkiRunUpkeepSystem> (Mod.cs, not load-bearing), interval 4 = the upkeep's slot
-// (UpdateSystem.cs:400-431), self-gated cadence. A snapshot is a Transform sync point: once per snapshot, never per frame.
+// power past the debounce (LiftClosedRule.NoPowerHeld), and 10 % while the player's Close holds it (LiftClosedRule.PlayerHeld) or the season
+// does (no counted run in its ski area; a tram runs off-season only with a summer lodge: SkiLiftSpreadRules.SummerLodge). The night hold
+// changes no bill. Phase: GameSimulation, UpdateAfter<SkiLiftChargeSystem, SkiRunUpkeepSystem> (Mod.cs, not load-bearing), interval 4 = the
+// upkeep's slot, self-gated cadence. A snapshot is a Transform sync point: once per snapshot, never per frame.
 // Engine notes: EngineNotes/SkiLiftChargeSystem.md
 
 using System;
@@ -33,7 +33,7 @@ namespace SkiResortMod.Systems
         {
             /// <summary>At most one state line per this many wall-clock seconds (the charge line: AccrualMeter.LogWindowS).</summary>
             public const float LogWindowS = 10f;
-            /// <summary>Power-signature poll every this many ticks (64 x 4 = 256 sim frames).</summary>
+            /// <summary>Poll of the power signature and of the player's Close every this many ticks (64 x 4 = 256 sim frames).</summary>
             public const int PowerPollTicks = 64;
             /// <summary>At most one snapshot per this many sim frames.</summary>
             public const int SnapshotMinFrames = 64;
@@ -63,6 +63,8 @@ namespace SkiResortMod.Systems
             // NoPower (25 %), takes no new line and its line leaves (SkiRiderSystem.ClosedForRiders). TramIntake: a tram with a summer lodge
             // (SkiLiftSpreadRules.SummerLodge, its sightseers' source off-season); true for every other row.
             public bool NoPowerHeld, TramIntake;
+            // Never saved: the player's Close holds it (LiftClosedRule.PlayerHeld): it bills ClosedByPlayer (10 %).
+            public bool PlayerHeld;
             // Never saved: it serves a lit open trail of another ski area, so it runs that night session too (LiftClosedRule.NightOf).
             public bool NightElsewhere;
         }
@@ -92,6 +94,7 @@ namespace SkiResortMod.Systems
         private const string WhyCensus = "lift census changed";
         private const string WhyBases = "base areas changed";
         private const string WhyPower = "lift power changed";
+        private const string WhyClose = "a lift closed or opened by the player";
 
         // TimeSystem.kTicksPerDay (Game.Simulation/TimeSystem.cs:18) copied into a static field so the arm-time check against
         // SkiMoneyRules.TicksPerDay is not a constant expression (no unreachable-code warning).
@@ -371,7 +374,7 @@ namespace SkiResortMod.Systems
                              $"{SkiMoneyRules.TicksPerDay} — the month length of the lift charge and the ledger is off (rebuild the mod)");
             SkiLog.Armed("Lifts [charge]", $"Lifts [charge]: ARMED — per lift per month {SkiMoneyRules.LiftFixedPerMonth:F0} + " +
                          $"{SkiMoneyRules.LiftPerKmPerMonth:F0}/km of line ({TypeRatesText()}); reduced to " +
-                         $"{SkiMoneyRules.LiftReducedShare * 100f:F0} % while unfinished or without power past the debounce, to {SkiMoneyRules.LiftClosedShare * 100f:F0} % while held for its ski area (no counted run; " +
+                         $"{SkiMoneyRules.LiftReducedShare * 100f:F0} % while unfinished or without power past the debounce, to {SkiMoneyRules.LiftClosedShare * 100f:F0} % while closed by the player or held for its ski area (no counted run; " +
                          $"a summer tram with a lodge in reach runs and bills in full; the night hold changes no bill); ski area within {SkiRunOwnershipSystem.TetherMeters:F0} m; charge pass every " +
                          $"{m_Meter.IntervalFrames} sim frames; LogWindowS={Tuning.LogWindowS:0} (one folded line per window)");
         }
@@ -444,6 +447,8 @@ namespace SkiResortMod.Systems
                             if (signature != m_SnapshotPowerSignature && m_SnapshotDue == null)
                                 m_SnapshotDue = WhyPower;
                         }
+                        if (m_SnapshotDue == null && PlayerHoldMoved())
+                            m_SnapshotDue = WhyClose;
                     }
                     if (m_SnapshotDue == null && m_Census.Revision != m_SnapshotCensusRevision)
                         m_SnapshotDue = WhyCensus;
@@ -540,7 +545,8 @@ namespace SkiResortMod.Systems
                 bool areaOpen = !complete || LiftClosedRule.AreaOpenForBilling(areaRunOpen, areaClosed);   // AreaClosed: the lift's own hold
                 // A lift that cannot run bills the held share: no power past the debounce (a blip keeps the full rate)
                 bool noPowerHeld = NoPowerHeldNow(new LiftKey(id, top), complete, powered, frame);
-                SkiMoneyRules.LiftBilling billing = SkiMoneyRules.LiftChargeBillingOf(complete, noPowerHeld, areaOpen);
+                bool playerHeld = PlayerHeldNow(baseStation, top, complete, noPowerHeld);
+                SkiMoneyRules.LiftBilling billing = SkiMoneyRules.LiftChargeBillingOf(complete, noPowerHeld, areaOpen, playerHeld);
                 // The row type's two rate numbers. An untyped row bills as fixed-grip (Lifts[0]) (def: above).
                 float rate = SkiMoneyRules.LiftRate(billing, r.LengthM, def.FixedPerMonth, def.PerKmPerMonth, LiftClosedRule.NoOpenRunShare(def));
                 float km = math.isfinite(r.LengthM) && r.LengthM > 0f ? r.LengthM / 1000f : 0f;
@@ -559,6 +565,7 @@ namespace SkiResortMod.Systems
                     SeasonClosed = seasonClosed,
                     NoPowerHeld = noPowerHeld,
                     TramIntake = tramIntake,
+                    PlayerHeld = playerHeld,
                     NightElsewhere = LiftClosedRule.NightOf(false, elsewhere),
                 };
                 // The lift hours of a complete linked lift (sunset, or 22:00 with a night run of its area or one it serves elsewhere)
@@ -716,6 +723,9 @@ namespace SkiResortMod.Systems
                 case SkiMoneyRules.LiftBilling.NoOpenRun:
                     billed = $"at {LiftClosedRule.NoOpenRunShare(SkiCatalog.LiftByIndex(c.Type)) * 100f:F0} %: held, no open run in its ski area";
                     break;
+                case SkiMoneyRules.LiftBilling.ClosedByPlayer:
+                    billed = $"at {LiftClosedRule.NoOpenRunShare(SkiCatalog.LiftByIndex(c.Type)) * 100f:F0} %: closed by the player";
+                    break;
                 default: billed = "at 25 %: unfinished"; break;
             }
             // Power is read only for Complete rows. The others carry Powered = true unread, so they say so.
@@ -735,7 +745,7 @@ namespace SkiResortMod.Systems
             return a.Id == b.Id && a.Top == b.Top && a.Sign == b.Sign && a.State == b.State && a.Powered == b.Powered &&
                    a.Billing == b.Billing && a.LengthM.Equals(b.LengthM) && a.RatePerMonth.Equals(b.RatePerMonth) &&
                    a.Type == b.Type && a.Closed == b.Closed && a.SeasonClosed == b.SeasonClosed && a.OutOfHours == b.OutOfHours &&
-                   a.Rests == b.Rests && a.NoPowerHeld == b.NoPowerHeld && a.TramIntake == b.TramIntake &&
+                   a.Rests == b.Rests && a.NoPowerHeld == b.NoPowerHeld && a.TramIntake == b.TramIntake && a.PlayerHeld == b.PlayerHeld &&
                    a.NightElsewhere == b.NightElsewhere;
         }
 
@@ -852,6 +862,37 @@ namespace SkiResortMod.Systems
                     FullPerMonth = SkiMoneyRules.LiftFullRate(lc.LengthM, def.FixedPerMonth, def.PerKmPerMonth),
                 });
             }
+        }
+
+        /// <summary>What this lift costs a month while it runs and while the player has it closed, whatever it is billed now (the hub's Close
+        /// lift tooltip).</summary>
+        internal static void MonthCosts(in LiftCharge lc, out float running, out float closed)
+        {
+            LiftTypeDef def = SkiCatalog.LiftByIndex(lc.Type) ?? SkiCatalog.Lifts[0];
+            running = SkiMoneyRules.LiftFullRate(lc.LengthM, def.FixedPerMonth, def.PerKmPerMonth);
+            closed = SkiMoneyRules.LiftRate(SkiMoneyRules.LiftBilling.ClosedByPlayer, lc.LengthM, def.FixedPerMonth, def.PerKmPerMonth, LiftClosedRule.NoOpenRunShare(def));
+        }
+
+        private SkiRiderSystem m_Riders;   // resolved lazily (GetExistingSystemManaged, never created here): the riders on a closed lift
+
+        private bool PlayerHeldNow(Entity baseStation, Entity top, bool complete, bool noPowerHeld)
+        {
+            if (!complete || !(PlayerClosed(baseStation) || PlayerClosed(top)))
+                return false;
+            m_Riders ??= World.GetExistingSystemManaged<SkiRiderSystem>();
+            return LiftClosedRule.PlayerHeld(true, true, m_Riders != null && m_Riders.OccupiedLift(baseStation), noPowerHeld);
+        }
+
+        /// <summary>A lift's player hold is not the published one: closed, opened, or its last rider got off since the last snapshot.</summary>
+        private bool PlayerHoldMoved()
+        {
+            for (int i = 0; i < m_LiftList.Count && i < m_LiftBases.Count; i++)
+            {
+                LiftCharge lc = m_LiftList[i];
+                if (PlayerHeldNow(m_LiftBases[i], lc.Top, lc.State == LiftCensus.State.Complete, lc.NoPowerHeld) != lc.PlayerHeld)
+                    return true;
+            }
+            return false;
         }
 
         /// <summary>The player's Close lift is on at this station (SkiLiftService bit 0, SkiRiderSystem.IsPlayerClosed's read).</summary>
@@ -1250,7 +1291,7 @@ namespace SkiResortMod.Systems
                   .Append(m_SnapshotCensusRevision).Append(", power signature ").Append(m_SnapshotPowerSignature)
                   .Append(", power polls ").Append(m_Polls).Append(", revision ").Append(Revision)
                   .Append(", lifts ").Append(m_LiftList.Count).Append(" (").Append(m_TotalFull).Append(" full ")
-                  .Append(m_TotalFullKm.ToString("F1")).Append(" km, ").Append(m_TotalReduced).Append(" at 25 % ")
+                  .Append(m_TotalFullKm.ToString("F1")).Append(" km, ").Append(m_TotalReduced).Append(" reduced ")
                   .Append(m_TotalReducedKm.ToString("F1")).Append(" km)\n");
                 for (int i = 0; i < m_ResortOrder.Count; i++)
                 {

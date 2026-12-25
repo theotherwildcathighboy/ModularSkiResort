@@ -2123,14 +2123,16 @@ export function partnerPlaced(row: LiftRow, lone: { base: boolean; top: boolean 
   return false;
 }
 
-export type LiftCostReason = "noPower" | "sectionMissing" | "unfinished" | "noOpenRun" | null;
+export type LiftCostReason = "noPower" | "sectionMissing" | "unfinished" | "closedByYou" | "noOpenRun" | null;
 
 /** Why a lift is billed at a part of its rate (the lift tooltip's line, which LiftTable.tsx maps to LIFT_COST_REDUCED[*]). null while
- *  billed in full. Unfinished (a missing section is unfinished) and no power are the status's own reasons: a quarter. Any other complete
- *  lift is billed reduced only for no counted run in its ski area (LiftBilling.NoOpenRun: a tenth). A lift without power whose area
+ *  billed in full. Unfinished (a missing section is unfinished) and no power are the status's own reasons: a quarter. The player's Close (billedClosed) comes
+ *  first: a tenth, with or without power. Any other complete lift is billed reduced only for no counted run in its ski area
+ *  (LiftBilling.NoOpenRun: a tenth). A lift without power whose area
  *  has no open trail pays the tenth too, so its line names no share. */
 export function liftCostReason(row: LiftRow): LiftCostReason {
   if (!row || !row.billedReduced) return null;
+  if (row.billedClosed) return "closedByYou";
   if (row.status === LIFT_STATUS.NoPower) return "noPower";
   if (row.status === LIFT_STATUS.SectionMissing) return "sectionMissing";
   if (row.status === LIFT_STATUS.Unfinished) return "unfinished";

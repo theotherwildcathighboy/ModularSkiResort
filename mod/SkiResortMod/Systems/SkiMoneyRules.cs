@@ -16,7 +16,8 @@ namespace SkiResortMod.Systems
         public const float LiftFixedPerMonth = SkiCatalog.FixedGrip.FixedPerMonth;
         public const float LiftPerKmPerMonth = SkiCatalog.FixedGrip.PerKmPerMonth;
         public const float LiftReducedShare = 0.25f;
-        /// <summary>A held lift whose ski area has no open trail pays this part of its rate: a tenth, as a closed building does.</summary>
+        /// <summary>A held lift whose ski area has no open trail, and a lift the player closed, pay this part of their rate: a tenth, as a
+        /// closed building does.</summary>
         public const float LiftClosedShare = 0.1f;
         public const int TicketPriceDefault = 100; // the ski-day price factor at 100 is 0.7 (residents and tourists alike; only a season pass holder skips it)
         public const int TicketPriceMax = 500;
@@ -25,14 +26,14 @@ namespace SkiResortMod.Systems
         public const int TicksPerDay = 262144;
         public const int MonthsPerYear = 12;
 
-        // NoOpenRun is not bound to the UI: no gate-rule R17 entry.
-        public enum LiftBilling : byte { Full = 0, NoPower = 1, Unfinished = 2, NoOpenRun = 3 }
+        // Not bound to the UI (LiftRow.billedReduced and billedClosed are): no gate-rule R17 entry.
+        public enum LiftBilling : byte { Full = 0, NoPower = 1, Unfinished = 2, NoOpenRun = 3, ClosedByPlayer = 4 }
         public enum TicketGate : byte { Open = 0, Off = 1, NoEfficiency = 2, NothingOpen = 3, NotKnownYet = 4 }
 
         public static bool LiftOperating(bool complete, bool powered) => complete && powered;
 
         /// <summary>Precedence: unfinished, then no power, then no counted run in the lift's ski area (areaRunOpen from LiftAreaRunOpen).
-        /// Any billing but Full bills LiftReducedShare, NoOpenRun LiftClosedShare.</summary>
+        /// Any billing but Full bills LiftReducedShare, one that PaysClosedShare LiftClosedShare.</summary>
         public static LiftBilling LiftBillingOf(bool complete, bool powered, bool areaRunOpen)
             => !complete ? LiftBilling.Unfinished : !powered ? LiftBilling.NoPower
                : areaRunOpen ? LiftBilling.Full : LiftBilling.NoOpenRun;
@@ -42,13 +43,18 @@ namespace SkiResortMod.Systems
         public static LiftBilling LiftUpkeepBillingOf(bool complete, bool areaRunOpen)
             => LiftBillingOf(complete, true, areaRunOpen);
 
-        /// <summary>The lift charge's billing: a lift bills in full only while it can run. Unfinished; else NoOpenRun while held for its
-        /// closed ski area (<paramref name="areaOpenForBilling"/> false, LiftClosedRule.AreaOpenForBilling: the lowest rate, so a missing
-        /// power line never makes a closed lift dearer); else NoPower once it has had no power past the debounce
-        /// (<paramref name="noPowerHeld"/>, LiftClosedRule.NoPowerHeld); else Full. A power blip shorter than the debounce keeps the full
+        /// <summary>The lift charge's billing: a lift bills in full only while it can run. Unfinished; else ClosedByPlayer while the player's
+        /// close holds it (<paramref name="playerHeld"/>, LiftClosedRule.PlayerHeld); else NoOpenRun while held for its closed ski area
+        /// (<paramref name="areaOpenForBilling"/> false, LiftClosedRule.AreaOpenForBilling); else NoPower once it has had no power past the
+        /// debounce (<paramref name="noPowerHeld"/>, LiftClosedRule.NoPowerHeld); else Full. The two closed ones come first because they are
+        /// the lowest rate: a missing power line never makes a closed lift dearer. A power blip shorter than the debounce keeps the full
         /// rate.</summary>
-        public static LiftBilling LiftChargeBillingOf(bool complete, bool noPowerHeld, bool areaOpenForBilling)
-            => complete && !areaOpenForBilling ? LiftBilling.NoOpenRun : LiftBillingOf(complete, !noPowerHeld, true);
+        public static LiftBilling LiftChargeBillingOf(bool complete, bool noPowerHeld, bool areaOpenForBilling, bool playerHeld = false)
+            => complete && playerHeld ? LiftBilling.ClosedByPlayer
+               : complete && !areaOpenForBilling ? LiftBilling.NoOpenRun : LiftBillingOf(complete, !noPowerHeld, true);
+
+        /// <summary>The lift is closed, by the season or by the player: it pays the closed share (a tenth), not the reduced one.</summary>
+        public static bool PaysClosedShare(LiftBilling billing) => billing == LiftBilling.NoOpenRun || billing == LiftBilling.ClosedByPlayer;
 
         /// <summary>The lift's ski area has a counted run, for billing. Unknown reads true (full rate): not linked, no score yet, or the
         /// area's first score after a load still held.</summary>
@@ -73,19 +79,19 @@ namespace SkiResortMod.Systems
             return fixedPart + perKm * m / 1000f;
         }
 
-        /// <summary>LiftRate with the lift type's two rate numbers. NoOpenRun bills LiftClosedShare of the full rate, every other
-        /// billing but Full LiftReducedShare.</summary>
+        /// <summary>LiftRate with the lift type's two rate numbers. A closed lift (PaysClosedShare) bills LiftClosedShare of the full rate,
+        /// every other billing but Full LiftReducedShare.</summary>
         public static float LiftRate(LiftBilling billing, float lengthM, float fixedPerMonth, float perKmPerMonth)
             => LiftRate(billing, lengthM, fixedPerMonth, perKmPerMonth, LiftClosedShare);
 
-        /// <summary>LiftRate with the type's share for NoOpenRun (<paramref name="noOpenRunShare"/>, LiftClosedRule.NoOpenRunShare).
+        /// <summary>LiftRate with the type's share for a closed lift (<paramref name="noOpenRunShare"/>, LiftClosedRule.NoOpenRunShare).
         /// Unfinished and NoPower keep LiftReducedShare. A share that is not finite or not in 0..1 reads LiftReducedShare.</summary>
         public static float LiftRate(LiftBilling billing, float lengthM, float fixedPerMonth, float perKmPerMonth, float noOpenRunShare)
         {
             float full = LiftFullRate(lengthM, fixedPerMonth, perKmPerMonth);
             if (billing == LiftBilling.Full)
                 return full;
-            float share = billing == LiftBilling.NoOpenRun && math.isfinite(noOpenRunShare) && noOpenRunShare >= 0f && noOpenRunShare <= 1f
+            float share = PaysClosedShare(billing) && math.isfinite(noOpenRunShare) && noOpenRunShare >= 0f && noOpenRunShare <= 1f
                 ? noOpenRunShare
                 : LiftReducedShare;
             return share * full;

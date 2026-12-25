@@ -32,4 +32,4 @@ A closed lift without a clock says why on line 2 (`hubRules.liftClosedLine`). Th
 
 A lift that runs without riders keeps its capacity on line 2 in the warning tone. Its tooltip and the band's LiftNoRiders row say why.
 
-`hubRules.liftCostReason` gives the "billed at 25 %" reason, and `liftCostReducedEntry` maps it to its text.
+`hubRules.liftCostReason` gives the reason of a reduced bill, and `liftCostReducedEntry` maps it to its text.

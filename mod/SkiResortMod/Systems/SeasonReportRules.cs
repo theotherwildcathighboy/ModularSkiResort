@@ -94,6 +94,17 @@ namespace SkiResortMod.Systems
             return closed && FirstKey(over, firstMonth) + Months - 1 >= firstStoredKey ? over : season;
         }
 
+        /// <summary>A watched month without the hours in which the player had lifts closed (an area: their share of its lifts), for the hub's
+        /// "Lifts open": a choice of the player is no fault. The findings read the whole month.</summary>
+        public static SkiSeasonMonthRow InService(SkiSeasonMonthRow m)
+        {
+            int closed = Math.Max(0, Math.Min(m.Closed, Math.Min(m.Day, m.Off)));
+            m.Day -= closed;
+            m.Off -= closed;
+            m.Closed -= closed;
+            return m;
+        }
+
         /// <summary>What a closed month costs: the first one after the season's last month (<paramref name="to"/>), before the next opening. An
         /// older one can be from before the resort grew. -1 = none yet.</summary>
         public static long ClosedCost(List<SeasonMoneyMonth> months, List<SkiSeasonMonthRow> area, int to, int nextOpening)

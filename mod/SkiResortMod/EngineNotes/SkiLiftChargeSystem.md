@@ -10,9 +10,10 @@ The lift running charge works as follows:
 ## Rate and power
 
 The charge is full when the lift is complete and can run. It is reduced (`SkiMoneyRules.LiftChargeBillingOf`, precedence in this
-order) in three cases:
+order) in four cases:
 
 - 25 %: the lift is unfinished (any census state but Complete, lone stations included).
+- 10 %: the lift is complete and the player's Close holds it (ClosedByPlayer, `LiftClosedRule.PlayerHeld`). See the next section.
 - 10 %: the lift is complete, its ski area has no counted run, and the lift is held for it (NoOpenRun, `LiftClosedRule.AreaOpenForBilling`,
   `LiftClosedRule.NoOpenRunShare` = `SkiMoneyRules.LiftClosedShare`). This is the tenth that a closed building pays. It comes before the
   power, so a dead lift in a closed ski area does not pay more than its neighbors.
@@ -24,6 +25,21 @@ A lift that runs while its area has no counted run bills in full. That is the su
 the riders and the station lights read the same flag. A Loop lift also bills in full until
 the published closed state follows the run count (`LiftClosedRule.Step`, at most one game hour). The night hold (`LiftHoursRules.OutOfHours` and `Rests`) is no billing input. Within a season day, a lift held for
 the night bills in full.
+
+### A lift the player closed
+
+It pays the same tenth as a lift without an open trail (`SkiMoneyRules.PaysClosedShare`), for every lift type, the summer tram included.
+
+- **Start:** when the last rider is off (`SkiRiderSystem.OccupiedLift`, the input of the loop gate). Until then the lift runs and bills as before. A ride
+  down in a gondola or a tram starts it again for that ride, so the bill is full for that time. Without power it stands, so its riders do not count.
+- **No trick by switching:** the charge accrues on every pass (1,024 frames, about 6 game minutes) at the rate of that pass. So the saving is the share of
+  the month in which the lift was closed. The state at the end of the month does not matter.
+- **What it covers:** the upkeep. The jobs of the lift go away with the close (`MountainJobsRules.LiftJobsFor`), and their wages with them. The base station uses power as
+  before.
+- **Old saves:** the close is the saved bit 0 of `SkiLiftService`. A lift that was closed in a save pays the tenth from the first pass after the load.
+
+`LiftCharge.PlayerHeld` has the hold of the last snapshot. The hub reads it as `LiftRow.billedClosed`, and `MonthCosts` gives both prices for the
+tooltip of Close lift.
 
 The raw power read (before the debounce) stays in these places:
 
@@ -56,6 +72,7 @@ The system takes a snapshot of the published LiftCharge / ResortLiftCharge table
 - On every charge pass.
 - When `LiftCensusSystem.Revision` moved.
 - When the power signature moved (`LiftCensusSystem.ComputePowerSignature` polled every Tuning.PowerPollTicks ticks = 256 sim frames).
+- When the player closed or opened a lift, or the last rider of a closed lift got off (`PlayerHoldMoved`, on the same poll).
 
 It takes at most one snapshot per Tuning.SnapshotMinFrames sim frames. Revision++ when any value changed. The system reads the area's run
 state (`SkiResortAttractivenessSystem.TryGetAreaScore`: released score, RunsCounted) on each snapshot. Every charge pass snapshots right

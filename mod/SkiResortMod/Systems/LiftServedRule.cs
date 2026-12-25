@@ -2040,6 +2040,14 @@ namespace SkiResortMod.Systems
         /// rules compile this file (LiftBatch checks the two agree).</summary>
         public const uint NoPowerHoldFrames = 2048;
 
+        /// <summary>The player's Close lift holds the lift, for the bill: closed (<paramref name="playerClosed"/>) and its last rider off
+        /// (<paramref name="occupied"/> = SkiRiderSystem.OccupiedLift, the loop gate's own input: until then it runs and bills as before). A
+        /// closed lift without power (<paramref name="noPowerHeld"/>) stands whoever sits on it.</summary>
+        public static bool PlayerHeld(bool complete, bool playerClosed, bool occupied, bool noPowerHeld)
+        {
+            return complete && playerClosed && (!occupied || noPowerHeld);
+        }
+
         /// <summary>The billing's area state: a lift bills NoOpenRun only while its area has no counted
         /// run AND the lift is held for it (<paramref name="liftHeld"/> = ClosedForLift: the season hold). A lift that runs without a counted
         /// run bills in full: the tram for summer sightseeing, and a Loop lift until the published closed state follows the
@@ -2050,8 +2058,8 @@ namespace SkiResortMod.Systems
             return areaRunOpen || !liftHeld;
         }
 
-        /// <summary>The share of the full rate a held lift bills while its area has no counted run: SkiMoneyRules.LiftClosedShare (10 %)
-        /// for every type. A running tram bills in full (AreaOpenForBilling). The type
+        /// <summary>The share of the full rate a held lift bills while its area has no counted run or the player closed it:
+        /// SkiMoneyRules.LiftClosedShare (10 %) for every type. A running tram bills in full (AreaOpenForBilling). The type
         /// argument stays for the callers.</summary>
         public static float NoOpenRunShare(LiftTypeDef type)
         {
