@@ -2158,7 +2158,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.GUESTS_ROW[PriceTurned]", "Turned away by price" },
                 { "SkiResort.Hub.GUESTS_TIP[PriceTurned]", "Tourist groups on an outing who left at the ticket price, paying nothing. To keep them, lower the ticket or build better lodges." },
                 { "SkiResort.Hub.GUESTS_TIP[Lessons]", "Guests who took a lesson, one each. Residents who take lessons ski harder trails over the seasons." },
-                { "SkiResort.Hub.MONEY_TIP[Passes]", "Holders ski free. About one in five plans a ski day, more on fresh snow." },
+                { "SkiResort.Hub.MONEY_TIP[Passes]", "Holders ski free. About three in ten plan a ski day, more on fresh snow." },
                 { "SkiResort.Hub.MONEY_ROW[PassHolders]", "Pass holder visits, {MONTH}" },
                 { "SkiResort.Hub.MONEY_TIP[PassHolders]", "Visits by guests on a pass, not passes sold. A season pass pays nothing now, a destination pass its day fee." },
                 { "SkiResort.Hub.GUESTS_ROW[PassHolders]", "On a pass" },

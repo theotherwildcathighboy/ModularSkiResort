@@ -683,7 +683,7 @@ export const HUB_LOC = {
   moneyRowPassesMonth: ["SkiResort.Hub.MONEY_ROW[PassesMonth]", "Passes"],
   moneyTipLodgeSpend: ["SkiResort.Hub.MONEY_TIP[LodgeSpend]", "What ski guests spend at the lodges. Per guest: advanced Options."],
   // rows drawn while passes are on or used (hubRules.passesShown)
-  moneyTipPasses: ["SkiResort.Hub.MONEY_TIP[Passes]", "Holders ski free. About one in five plans a ski day, more on fresh snow."],
+  moneyTipPasses: ["SkiResort.Hub.MONEY_TIP[Passes]", "Holders ski free. About three in ten plan a ski day, more on fresh snow."],
   moneyTipPassHolders: ["SkiResort.Hub.MONEY_TIP[PassHolders]", "Visits by guests on a pass, not passes sold. A season pass pays nothing now, a destination pass its day fee."],
   guestsRowPassHolders: ["SkiResort.Hub.GUESTS_ROW[PassHolders]", "On a pass"],
   guestsTipPassHolders: ["SkiResort.Hub.GUESTS_TIP[PassHolders]", "Residents on a season pass and tourists on a destination pass."],

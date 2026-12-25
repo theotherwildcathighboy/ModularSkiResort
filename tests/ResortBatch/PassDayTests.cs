@@ -1,8 +1,9 @@
 // The pass holders' own ski days (SkiPassDayRules.cs).
-// PD-1 the share: one day in five, over a winter. PD-2 snow, weather, open trails and the two settings. PD-3 the pick is a function of the
+// PD-1 the share: three days in ten, over a winter. PD-2 snow, weather, open trails and the two settings. PD-3 the pick is a function of the
 // person, the day and the area: a load in the middle of the morning neither repeats nor loses anybody. PD-4 the spread over the morning.
 // PD-5 the room: a cap that holds in a big town and does nothing in a small one. PD-6 two areas, and the days nobody is planned.
 // PD-7 every home slice meets every citizen slice, clear of CitizenBehaviorSystem. PD-8 the game's own leisure deadline.
+// PD-9 from asked to skiing in the two measured cities: about one holder in ten skis on a good day.
 
 using System;
 using System.Collections.Generic;
@@ -22,7 +23,7 @@ namespace ResortBatch
         public static void Run(Func<bool, string, string, bool> check)
         {
             s_Check = check;
-            OneInFive();
+            ThreeInTen();
             Factors();
             Stateless();
             Morning();
@@ -30,6 +31,7 @@ namespace ResortBatch
             TwoAreas();
             SliceMeetings();
             Deadline();
+            Measured();
             s_Check = null;
         }
 
@@ -44,24 +46,25 @@ namespace ResortBatch
 
         private static double Plain(int locals = Locals) => R.Share(1.0, 0.0, SkiSky.Fair, locals, Powder);
 
-        private static void OneInFive()
+        private static void ThreeInTen()
         {
             double share = Plain();
             Check(share == R.DayShare, "PD-1", $"an ordinary day with the trails open: {share}, expected {R.DayShare}");
             List<ulong> town = People(2500, 1);
             var days = Enumerable.Range(24000, 60).Select(d => town.Count(p => R.DayRoll(p, d) < share)).ToList();
             double mean = days.Average();
-            Check(Math.Abs(mean - 500.0) < 12.0, "PD-1", $"2,500 people: {mean:F1} picked a day over 60 days, expected about 500");
-            Check(days.Min() > 400 && days.Max() < 600, "PD-1", $"a single day lies between {days.Min()} and {days.Max()}");
-            // six days of one winter: most people ski once or twice, about a quarter not at all (0.8^6)
+            Check(Math.Abs(mean - 750.0) < 15.0, "PD-1", $"2,500 people: {mean:F1} picked a day over 60 days, expected about 750");
+            Check(days.Min() > 640 && days.Max() < 860, "PD-1", $"a single day lies between {days.Min()} and {days.Max()}");
+            // six days of one winter: most people plan once or twice, about one in eight not at all (0.7^6)
             double never = town.Count(p => Enumerable.Range(24000, 6).All(d => R.DayRoll(p, d) >= share)) / 2500.0;
-            Check(Math.Abs(never - Math.Pow(0.8, 6)) < 0.03, "PD-1", $"{never:P1} never go in six days, expected {Math.Pow(0.8, 6):P1}: the days must not hang together");
+            double expected = Math.Pow(1.0 - R.DayShare, 6);
+            Check(Math.Abs(never - expected) < 0.03, "PD-1", $"{never:P1} never plan in six days, expected {expected:P1}: the days must not hang together");
         }
 
         private static void Factors()
         {
             double plain = Plain();
-            Check(R.Share(1.0, 1.0, SkiSky.Fair, Locals, Powder) == R.DayShare * (1.0 + R.PowderGain), "PD-2", "a full powder day brings the whole gain");
+            Check(R.Share(1.0, 1.0, SkiSky.Fair, Locals, Powder) == R.MaxShare && R.Share(0.4, 1.0, SkiSky.Fair, Locals, Powder) == plain * 0.5 * (1.0 + R.PowderGain), "PD-2", "a full powder day brings the whole gain, up to half of the holders");
             Check(R.Share(1.0, 1.0, SkiSky.Fair, Locals, 0) == plain, "PD-2", "with the powder setting at 0 fresh snow brings nobody more");
             Check(R.Share(1.0, double.NaN, SkiSky.Fair, Locals, Powder) == plain, "PD-2", "unknown fresh snow is none");
             Check(R.Share(1.0, 0.0, SkiSky.Rain, Locals, Powder) == plain * R.RainFactor, "PD-2", "rain");
@@ -128,7 +131,7 @@ namespace ResortBatch
             int due = town.Count(p => R.DayRoll(p, day) < R.DayShare);
             List<Plan> plain = RunMorning(town, day, R.DayShare, -1);
             Check(plain.Count == due, "PD-3", $"{plain.Count} leave in the morning, {due} are picked: each picked and free person leaves once");
-            foreach (double hour in new[] { 5.5, 7.0, 8.3, 9.9, 10.5 })
+            foreach (double hour in new[] { 5.5, 7.0, 7.4, 7.9, 8.5 })
             {
                 List<Plan> loaded = RunMorning(town, day, R.DayShare, (int)(hour * SkiDayRules.FramesPerHour / Interval));
                 Check(loaded.Select(p => (p.Pass, p.Person)).SequenceEqual(plain.Select(p => (p.Pass, p.Person))), "PD-3", $"a load at {hour}: the same people at the same time");
@@ -140,18 +143,20 @@ namespace ResortBatch
         private static void Morning()
         {
             List<Plan> plans = RunMorning(People(2500, 3), 24011, R.DayShare, -1);
+            Check(plans.All(p => p.Pass * (double)Interval / SkiDayRules.FramesPerHour < R.LastHour + R.StepHours(Interval)), "PD-4", "whoever is free sets out by 08:00");
             var byMinute = plans.GroupBy(p => (int)(p.Pass * (double)Interval / SkiDayRules.FramesPerHour * 60.0)).ToDictionary(g => g.Key, g => g.Count());
-            Check(byMinute.Values.Max() <= 15, "PD-4", $"at most {byMinute.Values.Max()} of {plans.Count} leave in one minute");
-            for (int h = 7; h < 10; h++)
+            Check(byMinute.Values.Max() <= 40, "PD-4", $"at most {byMinute.Values.Max()} of {plans.Count} leave in one minute, all awake at 07:00");
+            for (int k = 0; k < 4; k++)
             {
-                int inHour = byMinute.Where(m => m.Key / 60 == h).Sum(m => m.Value);
-                Check(inHour > plans.Count / 4 && inHour < plans.Count / 2, "PD-4", $"{inHour} of {plans.Count} leave from {h}:00");
+                int inQuarter = byMinute.Where(m => m.Key / 15 == 28 + k).Sum(m => m.Value);
+                Check(inQuarter > plans.Count / 7 && inQuarter < plans.Count * 2 / 5, "PD-4", $"{inQuarter} of {plans.Count} leave from 7:{15 * k:D2}");
             }
-            Check(R.DepartHour(0.0, 3.0) == R.FirstHour && R.DepartHour(1.0, 3.0) == R.LastHour, "PD-4", "awake before 05:00: from 05:00 to 10:00");
-            Check(R.DepartHour(0.0, 8.0) == 8.0 && R.DepartHour(1.0, 8.0) == R.LastHour, "PD-4", "awake at 08:00: from 08:00 to 10:00");
+            Check(R.DepartHour(0.0, 3.0) == R.FirstHour && R.DepartHour(1.0, 3.0) == R.LastHour, "PD-4", "awake before 05:00: from 05:00 to 08:00");
+            Check(R.DepartHour(0.0, 7.0) == 7.0 && R.DepartHour(1.0, 7.0) == R.LastHour, "PD-4", "awake at 07:00: from 07:00 to 08:00");
+            Check(R.DepartHour(0.0, 9.0) == 9.0 && R.DepartHour(1.0, 9.0) == 9.0 && R.DepartHour(0.5, R.LastHour) == R.LastHour, "PD-4", "awake after 08:00: on waking up");
             Check(R.DepartHour(0.0, 14.0) == R.FirstHour && R.DepartHour(0.0, double.NaN) == R.FirstHour, "PD-4", "a night worker keeps the plain spread");
             Check(!R.PlanHours(4.99) && R.PlanHours(5.0) && R.PlanHours(10.99) && !R.PlanHours(11.0), "PD-4", "plans from 05:00 to 11:00");
-            // each person who is not free is booked once: exactly one look of the hour is the last one
+            // each person who is not free is asked until 11:00 and booked once: exactly one look is the last one
             double step = R.StepHours(Interval);
             for (double depart = 5.0; depart < 10.0; depart += 0.0371)
             {
@@ -161,7 +166,7 @@ namespace ResortBatch
                     if (!R.Due(hour, depart))
                         continue;
                     looks++;
-                    last += R.LastLook(hour, depart, step) ? 1 : 0;
+                    last += R.LastLook(hour, step) ? 1 : 0;
                 }
                 if (last != 1 || looks < 9)
                     Check(false, "PD-4", $"departure {depart:F2}: {looks} looks, {last} of them the last");
@@ -172,7 +177,8 @@ namespace ResortBatch
         {
             // Old Tappan: 2,500 people, room for 1,100. A small town: 60 people, the same hill.
             double capped = R.Capped(R.DayShare * 1.75, 2500, 1100);
-            Check(Math.Abs(capped * 2500 - R.RoomShare * 1100) < 1e-9, "PD-5", $"a powder day in a big town: {capped * 2500:F0} plans, the cap is {R.RoomShare * 1100:F0}");
+            Check(Math.Abs(capped * 2500 - R.PlanRoomShare * 1100) < 1e-9, "PD-5", $"a powder day in a big town: {capped * 2500:F0} plans, the cap is {R.PlanRoomShare * 1100:F0}");
+            Check(R.HolderRoom(0, 100) && R.HolderRoom(44, 100) && !R.HolderRoom(45, 100) && !R.HolderRoom(0, 0), "PD-5", "45 holders may set out for a hill with room for 100");
             Check(R.Capped(R.DayShare, 60, 1100) == R.DayShare, "PD-5", "a small town never meets the cap");
             Check(R.RoomShare < 0.5, "PD-5", "the ticket guests keep more than half of the room");
             Check(R.Capped(R.DayShare, 0, 1100) == 0.0 && R.Capped(R.DayShare, -1, 1100) == 0.0 && R.Capped(R.DayShare, 60, 0) == 0.0, "PD-5", "not counted yet, or no room: nobody");
@@ -180,7 +186,7 @@ namespace ResortBatch
             for (int day = 24000; day < 24030; day++)
             {
                 int n = town.Count(p => R.DayRoll(p, day) < capped);
-                if (n > R.RoomShare * 1100 * 1.15)
+                if (n > R.PlanRoomShare * 1100 * 1.15)
                     Check(false, "PD-5", $"day {day}: {n} picked, far over the cap");
                 // a lower share only drops people: nobody new is picked when the room shrinks
                 if (town.Any(p => R.DayRoll(p, day) < capped / 2 && !(R.DayRoll(p, day) < capped)))
@@ -213,8 +219,8 @@ namespace ResortBatch
                     atA += town.Count(p => R.DayRoll(p, day) < powderA) / 40.0;
                     atB += town.Count(p => R.DayRoll(p, day) < powderB) / 40.0;   // if all of them preferred B
                 }
-                Check(atA < R.RoomShare * 1100 * 1.03 && atB < R.RoomShare * roomB * 1.05, "PD-6",
-                      $"shared pass, rooms 1100 and {roomB}: {atA:F0} and {atB:F0} plans a day, the caps are {R.RoomShare * 1100:F0} and {R.RoomShare * roomB:F0}");
+                Check(atA < R.PlanRoomShare * 1100 * 1.03 && atB < R.PlanRoomShare * roomB * 1.05, "PD-6",
+                      $"shared pass, rooms 1100 and {roomB}: {atA:F0} and {atB:F0} plans a day, the caps are {R.PlanRoomShare * 1100:F0} and {R.PlanRoomShare * roomB:F0}");
             }
             // which pass is good where: the mod's one rule (own area; the shared plan's areas; an old pass everywhere)
             Check(SkiPassPlanRules.PassValidAt(true, 0, true, false, false, true, 0, 0) && !SkiPassPlanRules.PassValidAt(true, 0, false, false, true, true, 0, 0), "PD-6", "an area's own pass is good there and nowhere else");
@@ -254,6 +260,66 @@ namespace ResortBatch
             }
             Check(!R.ClearOfBehavior(0, 1000, 0, 11) && !R.ClearOfBehavior(0, 1000, 16, -1), "PD-7", "an unknown schedule is never clear");
             Check(Enumerable.Range(0, R.Turns).Select(k => R.TurnOf(start + (uint)(k * Interval), Interval)).Distinct().Count() == R.Turns, "PD-7", "a round has every turn once");
+        }
+
+        /// <summary>A day played in the game with one plan in five, departures until 10:00 and the plans capped at 45 % of the room. Of the picked
+        /// people NotFree and NoTrip never set out. Others: the claims an hour of everybody else from 05:00 on, fitted to the "no room" of that day.
+        /// Arrive: how many of those who set out skied.</summary>
+        private struct City
+        {
+            public string Name;
+            public int People, Room, Sent;
+            public double Day, NotFree, NoTrip, Others, Arrive;   // Day: the day's factor on the share (open trails, fresh snow)
+        }
+
+        private static readonly City[] Cities =
+        {
+            new City { Name = "Old Tappan, ordinary day", People = 2871, Room = 1129, Sent = 176, Day = 1.0, NotFree = 99 / 457.0, NoTrip = 64 / 457.0, Others = 250.0, Arrive = 134 / 212.0 },
+            new City { Name = "Old Tappan, some fresh snow", People = 3024, Room = 1364, Sent = 212, Day = 1.1, NotFree = 0.22, NoTrip = 0.11, Others = 312.0, Arrive = 134 / 212.0 },
+            new City { Name = "Corwen", People = 1209, Room = 740, Sent = 124, Day = 0.875, NotFree = 67 / 204.0, NoTrip = 13 / 204.0, Others = 40.0, Arrive = 83 / 124.0 },
+        };
+
+        /// <summary>The holders a morning sends, mean of 30 days. A person who is not free counts as not free all morning, so the second look
+        /// adds nothing here.</summary>
+        private static double SentOf(City c, double dayShare, double planRoom, double sentRoom, double lastHour)
+        {
+            List<ulong> town = People(c.People, 6);
+            var awake = new Random(7);
+            double[] wakes = town.Select(_ => 4.2 + 4.8 * awake.NextDouble()).ToArray();   // CitizenBehaviorSystem.GetSleepTime, an adult
+            double share = Math.Min(dayShare * c.Day, planRoom * c.Room / c.People), sum = 0.0;
+            for (int day = 24000; day < 24030; day++)
+            {
+                var why = new Random(day);
+                var departs = new List<double>();
+                for (int i = 0; i < town.Count; i++)
+                {
+                    if (R.DayRoll(town[i], day) >= share || why.NextDouble() < c.NotFree + c.NoTrip)
+                        continue;
+                    double roll = R.HourRoll(town[i], day), from = Math.Max(R.FirstHour, wakes[i]);
+                    departs.Add(lastHour == R.LastHour ? R.DepartHour(roll, wakes[i]) : from + (lastHour - from) * roll);
+                }
+                departs.Sort();
+                int sent = 0;
+                foreach (double hour in departs)
+                {
+                    if (sent + c.Others * (hour - R.FirstHour) < c.Room && sent < sentRoom * c.Room)
+                        sent++;
+                }
+                sum += sent;
+            }
+            return sum / 30.0;
+        }
+
+        private static void Measured()
+        {
+            foreach (City c in Cities)
+            {
+                double before = SentOf(c, 0.20, 0.45, 1.0, 10.0);
+                Check(Math.Abs(before - c.Sent) < c.Sent * 0.08, "PD-9", $"{c.Name}: with the rules of the measured day {before:F0} set out, measured {c.Sent}");
+                double sent = SentOf(c, R.DayShare, R.PlanRoomShare, R.RoomShare, R.LastHour), ski = sent * c.Arrive / c.People;
+                Check(ski > 0.075 && ski < 0.115, "PD-9", $"{c.Name}: {sent:F0} of {c.People} set out and {ski:P1} ski, expected about one in ten");
+                Check(sent <= R.RoomShare * c.Room, "PD-9", $"{c.Name}: {sent:F0} holders set out, more than their part of the room for {c.Room}");
+            }
         }
 
         private static void Deadline()

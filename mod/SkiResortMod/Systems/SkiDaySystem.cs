@@ -4010,6 +4010,7 @@ namespace SkiResortMod.Systems
                     DrawPart = mem.DrawPart,
                     HolderShare = known ? SkiPassDayRules.Share(SkiDayRules.OpenShare(r.RunsValue, r.RunsValueFull), powder, sky, m_Knobs.LocalsPct, m_Knobs.PowderPct) : 0.0,
                     HolderPeople = mem.Holders.People,
+                    HoldersSent = mem.Holders.Today.Sent,
                 });
                 mem.RoomDue = true;   // worked out again once the pass on this snapshot is back (RoomPass)
                 for (int c = 0; c < 3; c++)

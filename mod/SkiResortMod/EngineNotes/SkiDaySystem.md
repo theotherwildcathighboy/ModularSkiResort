@@ -60,9 +60,16 @@ A person of a household with a pass plans a ski day by himself (rules: `SkiPassD
 - `LeisureSeekerCooldown` is not read. It holds back the game's random wish for leisure and says nothing about a person's time.
 - A holder with a plan whose game leisure comes first goes with that one (step B, chance 1). `m_HolderSent` lists the holders sent today, so
   nobody goes twice. After a load it is empty. A person on the way or at the hill is not free then.
+- A picked person is asked from the hour of the plan to 11:00, about every 6 game minutes. Whoever is still busy, or found no room, gets
+  another chance that way. The reason in the log is the one of the last look, just before 11:00.
+- There is no plan in the afternoon. A trip in a large city takes about five hours and a stay needs two. The lifts close at 16:30.
+- The plans set out by 08:00, because the hill fills in the morning. With departures until 10:00, 4 in 10 holders who
+  were free and in time found no room in a large city.
 - A holder who was not free in the hours of the plans decides like before for the rest of the day. After a load a second trip on one day is
   possible that way. It is rare and accepted.
-- The room: the share is lowered so that the holders of an area plan at most `RoomShare` of its room. A counter of plans would not survive a load.
+- The room has two limits. The share is lowered so that the holders plan at most `PlanRoomShare` of the room. That needs no count, so a load
+  changes nothing. And at most `RoomShare` of the room sets out on a plan (`HolderRoom`). That count is memory only and starts at 0 after a load.
+- With one limit of 45 % on the plans, a large town sent 16 % of the room, and a higher `DayShare` changed nothing there.
   A pass that is good at two areas counts its people in full at both, because all of them may prefer the same area.
 - `SkiDays [holders]` names the people through the gate on a season pass and the tourists on a destination pass apart
   (`SkiLiftTicketSystem.PassVisitsOf`, counted since the load). The ledger's `PassHolders` adds the two up.
