@@ -491,6 +491,7 @@ namespace SkiResortMod.Systems
         private bool m_SupplyRawKnown;
         private int m_SupplyWalks;   // this load (DUMP)
         private readonly List<LiftServedRule.Lift> m_ServeLifts = new List<LiftServedRule.Lift>(8);
+        private readonly List<bool> m_ServeClosed = new List<bool>(8);   // parallel to m_ServeLifts: a park lift the player closed
         private readonly List<LiftServedRule.Chord> m_Chords = new List<LiftServedRule.Chord>(64);
         private readonly List<int> m_ServingLift = new List<int>(32);
         private readonly List<float> m_ServingDistance = new List<float>(32);
@@ -1470,10 +1471,14 @@ namespace SkiResortMod.Systems
             // 3. The served rule, once for every member run against every lift of the city.
             bool censusArmed = m_Census.IsArmed;
             m_ServeLifts.Clear();
+            m_ServeClosed.Clear();
             m_Chords.Clear();
             if (censusArmed)
             {
                 m_Census.CopyServeLifts(m_ServeLifts, m_Chords);
+                for (int i = 0; i < m_ServeLifts.Count; i++)
+                    m_ServeClosed.Add(m_ServeLifts[i].ParkLift && (PlayerClosed(LiftCensusSystem.Ent(m_ServeLifts[i].Base)) ||
+                                                                    PlayerClosed(LiftCensusSystem.Ent(m_ServeLifts[i].Top))));
                 // THE served rule with downhill run links (a run skiers get onto downhill from a served run is served). Links are
                 // rebuilt only when an outline or height array, a slot or the run set changed (RunLinks.Build keeps its graph
                 // otherwise). So the pair pass does not run on every soft recompute. The lift part (Assign) is the same cost as before.
@@ -1514,6 +1519,9 @@ namespace SkiResortMod.Systems
                 AreaSlot slot = next.Slots[rr.Slot];
                 SkiResortScore.RunInput input = slot.Runs[rr.Index];
                 input.Served = !censusArmed || m_ServedRoot[i] >= 0;  // directly served OR reached downhill from a served run
+                input.ParkLift = input.ParkLiftBuilt = false;
+                if (censusArmed && input.ParkSize > 0)
+                    input.ParkLift = LiftServedRule.ParkLiftReaches(m_RunTops[i], m_ServeLifts, m_Chords, m_ServeClosed, out input.ParkLiftBuilt);
                 if (censusArmed && m_ServedVia[i] >= 0)
                 {
                     RunRef via = m_RunRefs[m_ServedVia[i]];   // same slot by construction (links never cross areas)
@@ -3425,7 +3433,7 @@ namespace SkiResortMod.Systems
             SkiResortScore.RunInput x = a.Input, y = b.Input;
             return a.Run == b.Run && a.Sign == b.Sign && a.Part.Equals(b.Part) &&
                    x.Kind == y.Kind && x.State == y.State && x.Band == y.Band && x.Served == y.Served &&
-                   x.Patrolled == y.Patrolled && x.ParkSize == y.ParkSize &&
+                   x.Patrolled == y.Patrolled && x.ParkSize == y.ParkSize && x.ParkLift == y.ParkLift && x.ParkLiftBuilt == y.ParkLiftBuilt &&
                    x.OpenEstimated == y.OpenEstimated && Bits(x.AreaM2) == Bits(y.AreaM2) &&
                    Bits(x.OpenFactor) == Bits(y.OpenFactor) && Bits(x.TopM) == Bits(y.TopM) && Bits(x.BottomM) == Bits(y.BottomM);
         }

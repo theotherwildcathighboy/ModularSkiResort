@@ -101,6 +101,7 @@
     <Compile Include="..\..\mod\SkiResortMod\Systems\LiftServedRule.cs" Link="LiftServedRule.cs" />
     <!-- The lift tool tower planner the realizer and the runs-first planner call; its only dependency is SkiCatalog (linked above) -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\LiftTowerPlanner.cs" Link="LiftTowerPlanner.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\TBarRules.cs" Link="TBarRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiFrameCost.Ms.cs" Link="SkiFrameCost.Ms.cs" />
     <!-- The queue station height rule and the queue line the tower checks plan (LiftLineInput.PlanQueueLine, task 2b-l) -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\StationAlign.cs" Link="StationAlign.cs" />

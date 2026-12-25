@@ -49,8 +49,8 @@ export function Line1({ id, item, t }: { id: BuildItemId; item: BuildItem; t: Tr
 }
 
 /*
- * A tile's hint (its tooltip), by kind. Stations and lift lines have none: a hint only says what a player cannot
- * find by trying.
+ * A tile's hint (its tooltip), by kind. Stations and lift lines have none but the T-bar's: a hint only says what a player
+ * cannot find by trying.
  */
 function hintEntry(id: BuildItemId): LocEntry | null {
   const kind = BUILD_RUN_KIND[id];
@@ -63,6 +63,7 @@ function hintEntry(id: BuildItemId): LocEntry | null {
     case "school": return HUB_LOC.buildShortSchool;
     case "patrol": return HUB_LOC.buildShortPatrol;
     case "operations": return id === "pumpHouse" ? HUB_LOC.buildShortPumpHouse : HUB_LOC.buildShortGroomingShed;
+    case "station": case "line": return buildMeta(id)?.liftType === "tbar" ? HUB_LOC.buildShortTBar : null;
     default: return null;
   }
 }

@@ -847,7 +847,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>A lift type id with its own TYPE[id] name in LocaleEN.</summary>
         public static bool KnownType(string typeId) =>
-            typeId == "fixedGrip" || typeId == "detachable" || typeId == "gondola" || typeId == "tram";
+            typeId == "fixedGrip" || typeId == "detachable" || typeId == "gondola" || typeId == "tram" || typeId == "tbar";
 
         /// <summary>The plan line's key: the first thing wrong, else PLAN_CLEAR. PLAN_CLEAR is only ever the key of a Sound plan. The
         /// things that can be wrong are:

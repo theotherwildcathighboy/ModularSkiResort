@@ -20,7 +20,8 @@ namespace SkiResortMod.Systems
         /// <summary>The gear mode of a rider in custody. <paramref name="kind"/>: SkiCustodyRules.Kind* of the carrier it sits on (or
         /// LineAnchor); <paramref name="liftId"/>: SkiCatalog's lift id of that loop (null = unknown). A gondola cabin: ModeCabin. No gear:
         /// hidden (Unspawned) riders, a lift closed for the season (summer sightseers), the tram (inside the painted glass), the hold
-        /// anchor, a lunch seat, a rider leaving for its lodge, an unknown lift type.</summary>
+        /// anchor, a lunch seat, a rider leaving for its lodge, an unknown lift type. A T-bar's riders stand on the
+        /// snow: ModeLine (the skis on the ground under them).</summary>
         public static byte ModeFor(byte kind, string liftId, bool hidden, bool seasonClosed, bool leaving)
         {
             if (hidden || seasonClosed || leaving)
@@ -31,7 +32,7 @@ namespace SkiResortMod.Systems
                 return liftId == "gondola" ? ModeCabin : ModeNone;
             if (kind != SkiCustodyRules.KindChair)
                 return ModeNone;
-            return liftId == "fixedGrip" ? ModeFixedGrip : liftId == "detachable" ? ModeDetachable : ModeNone;
+            return liftId == "fixedGrip" ? ModeFixedGrip : liftId == "detachable" ? ModeDetachable : liftId == "tbar" ? ModeLine : ModeNone;
         }
 
         /// <summary>Whether a lift station is out of season for its riders' gear and outfits (summer sightseers wear street clothes and carry

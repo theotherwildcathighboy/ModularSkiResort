@@ -50,6 +50,9 @@ export const BUILD_ITEMS: readonly BuildItemMeta[] = [
   { id: "baseStationTram", kind: "station", liftType: "tram", runKind: -1 },
   { id: "topStationTram", kind: "station", liftType: "tram", runKind: -1 },
   { id: "liftTram", kind: "line", liftType: "tram", runKind: -1 },
+  { id: "baseStationTbar", kind: "station", liftType: "tbar", runKind: -1 },
+  { id: "topStationTbar", kind: "station", liftType: "tbar", runKind: -1 },
+  { id: "liftTbar", kind: "line", liftType: "tbar", runKind: -1 },
   { id: "runNatural", kind: "run", liftType: "", runKind: 3 },
   { id: "runGroomed", kind: "run", liftType: "", runKind: 0 },
   { id: "runSnowmaking", kind: "run", liftType: "", runKind: 1 },
@@ -94,6 +97,10 @@ export const BUILD_ITEM_ICON: Readonly<Record<BuildItemId, string>> = {
   baseStationTram: "assetdb://global/7b8170111918fd0120ad29d95e062ed0", // SkiTramBaseStationBuildingCard.png
   topStationTram: "assetdb://global/b87f9a333891d2a5e720c7c6a33e2278", // SkiTramTopStationBuildingCard.png
   liftTram: "assetdb://global/3e078fee5f882252a00a10562f1521c8", // SkiTramLineCard.png
+  // The T-bar has no card art yet: the fixed-grip cards stand in
+  baseStationTbar: ICON_BASE,
+  topStationTbar: ICON_TOP,
+  liftTbar: ICON_LINE,
   runNatural: "assetdb://global/a47d45b182fdb2d96054e43a07a12567", // SkiRunNaturalACard.png
   runGroomed: "assetdb://global/39e0ea0cc6f2afc51df7d862cb4dc483", // SkiRunGroomedACard.png
   runSnowmaking: "assetdb://global/6ba85d68b4edba124b061e1aba603418", // SkiRunSnowmakingACard.png
@@ -121,6 +128,7 @@ export const BUILD_GROUPS: ReadonlyArray<readonly BuildItemId[]> = [
     "baseStationDetachable", "topStationDetachable", "liftDetachable",
     "baseStationGondola", "topStationGondola", "liftGondola",
     "baseStationTram", "topStationTram", "liftTram",
+    "baseStationTbar", "topStationTbar", "liftTbar",
   ],
   ["runNatural", "runGroomed", "runSnowmaking", "runNight", "runCatTrack"],
   ["safetyFence", "ropeLine"],   // the Safety family: the safety net and the rope line (net prefabs drawn like a path), ONE tile (hubRules.fenceTileId)
@@ -163,6 +171,9 @@ export const BUILD_STEP: Readonly<Partial<Record<BuildItemId, string>>> = {
   baseStationTram: "1",
   topStationTram: "2",
   liftTram: "3",
+  baseStationTbar: "1",
+  topStationTbar: "2",
+  liftTbar: "3",
 };
 
 /** The luxury lodge tiers: C# SkiCatalog.Lodges rows with Luxury true (summit, grand). Display only (the tile tooltip's
@@ -231,6 +242,8 @@ export const BUILDING_DRAW: Readonly<Partial<Record<BuildItemId, BuildingDraw>>>
   topStationGondola: { prefab: "SkiGondolaTopStationBuilding", upkeep: 0, power: 0, water: 0, garbage: 0, workers: 0, terrain: "cut" },
   baseStationTram: { prefab: "SkiTramBaseStationBuilding", upkeep: 0, power: 1500, water: 0, garbage: 0, workers: 3, terrain: "level" },
   topStationTram: { prefab: "SkiTramTopStationBuilding", upkeep: 0, power: 0, water: 0, garbage: 0, workers: 0, terrain: "slope" },
+  baseStationTbar: { prefab: "SkiTBarBaseStationBuilding", upkeep: 0, power: 700, water: 0, garbage: 0, workers: 1, terrain: "cut" },
+  topStationTbar: { prefab: "SkiTBarTopStationBuilding", upkeep: 0, power: 0, water: 0, garbage: 0, workers: 0, terrain: "slope" },
   groomingShed: { prefab: "SkiGroomingShed", upkeep: 1500, power: 0, water: 0, garbage: 0, workers: 0, terrain: "level" },
   pumpHouse: { prefab: "SkiPumpHouse", upkeep: 1500, power: 0, water: 0, garbage: 0, workers: 0, terrain: "level" },
 };

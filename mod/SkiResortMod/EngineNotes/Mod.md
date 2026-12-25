@@ -64,9 +64,9 @@ load.
   system, GameSystemBase.cs:27-29, :60-70). Consumers reach it with `GetOrCreateSystemManaged` in their `OnCreate`, so
   registration order is not load-bearing either.
 - It covers 30 names:
-  - 4 lift types with line + carrier each
+  - 5 lift types with line + carrier each
   - the marker
-  - 8 stations
+  - 10 stations
   - 5 lodge tiers
   - the school
   - 2 patrol huts

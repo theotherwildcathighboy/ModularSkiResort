@@ -27,7 +27,7 @@ namespace ResortBatch
         {
             s_Check = check;
             Check(LiftServedRule.PowerGatesService, "unpowered", "PowerGatesService is true (the oracles assume power gates service)");
-            Check(SkiCatalog.Lifts.Count == 4, "unpowered", "four lift types (got " + SkiCatalog.Lifts.Count + ")");
+            Check(SkiCatalog.Lifts.Count == 5, "unpowered", "five lift types (got " + SkiCatalog.Lifts.Count + ")");
             for (int t = 0; t < SkiCatalog.Lifts.Count; t++)
                 PerType(SkiCatalog.Lifts[t]);
             Up4UpkeepTable();

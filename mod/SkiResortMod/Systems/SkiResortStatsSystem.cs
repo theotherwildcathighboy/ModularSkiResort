@@ -193,6 +193,8 @@ namespace SkiResortMod.Systems
         public int RunsClosed, LiftsClosed;
         // The terrain park term of the score (Result.ParkValue) and the parks that count (0 before a result, as the school).
         public float ParkValue; public int ParksCounted;
+        // The bonus of a park lift (a T-bar) that serves a counted park (Result.ParkLiftValue), not in ParkValue. 0 without one.
+        public float ParkLiftValue;
         // The street whose avalanche debris cuts the area off (SkiHazardSystem.CutOffRoad), Entity.Null when it is not
         // cut off (the Not linked row too). The hub writes its rendered name.
         public Entity CutOffRoad;
@@ -3267,6 +3269,7 @@ namespace SkiResortMod.Systems
                     live.SchoolValue = (float)r.SchoolValue;
                     live.ParkValue = (float)r.ParkValue;
                     live.ParksCounted = r.ParksCounted;
+                    live.ParkLiftValue = (float)r.ParkLiftValue;
                     live.PatrolledRuns = r.RunsPatrolled;
                 }
                 else
@@ -4576,6 +4579,7 @@ namespace SkiResortMod.Systems
                 h = Mix(h, (uint)(r.RunsClosed + 1) | ((uint)(r.LiftsClosed + 1) << 16));
                 h = MixF(h, r.ParkValue);
                 h = Mix(h, (uint)r.ParksCounted);
+                h = MixF(h, r.ParkLiftValue);
                 h = Mix(h, (uint)r.CutOffRoad.Index ^ ((uint)r.CutOffRoad.Version << 24));
                 h = Mix(h, (uint)(r.LiftsHeld + 1));
                 h = Mix(h, (uint)(r.LodgeSeason + 1));
@@ -4983,7 +4987,7 @@ namespace SkiResortMod.Systems
               .Append(", capacity ").Append(capacity)
               .Append(", tolerance ").Append(l.PriceTolerance).Append("; school ")
               .Append(hasResult && v.Result.SchoolActive ? (v.Result.SchoolRunCounted ? (v.Result.GreenCounted ? "on (green counted)" : "on (cat track counted)") : "on (no counted green run or cat track)") : "off")
-              .Append(" worth ").Append(F(l.SchoolValue, "0.##")).Append("; terrain parks ").Append(l.ParksCounted).Append(" worth ").Append(F(l.ParkValue, "0.##")).Append("; patrols ").Append(patrols).Append(", runs patrolled ")
+              .Append(" worth ").Append(F(l.SchoolValue, "0.##")).Append("; terrain parks ").Append(l.ParksCounted).Append(" worth ").Append(F(l.ParkValue, "0.##")).Append(l.ParkLiftValue > 0f ? " + park lift " + F(l.ParkLiftValue, "0.##") : "").Append("; patrols ").Append(patrols).Append(", runs patrolled ")
               .Append(l.PatrolledRuns).Append("; lodge spend/month ").Append(l.LodgeSpendMonth)
               .Append("; passes this season ").Append(l.PassesSoldSeason).Append(" +").Append(l.PassIncomeSeason)
               .Append(", pass-holder guests this month ").Append(l.PassHoldersThisMonth).Append(" / last ").Append(l.PassHoldersLastMonth)

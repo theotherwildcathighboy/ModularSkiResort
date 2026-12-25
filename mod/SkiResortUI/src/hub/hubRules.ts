@@ -445,7 +445,7 @@ function known(n: number | undefined): n is number {
 
 export const RUN_ITEMS: ReadonlySet<BuildItemId> = new Set<BuildItemId>(["runNatural", "runGroomed", "runSnowmaking", "runNight", "runCatTrack"]);
 /** The Build items that start the lift line tool (kind "line", buildItems.ts), one per lift type. */
-const BUILD_LINE_ITEMS: ReadonlySet<BuildItemId> = new Set<BuildItemId>(["lift", "liftDetachable", "liftGondola", "liftTram"]);
+const BUILD_LINE_ITEMS: ReadonlySet<BuildItemId> = new Set<BuildItemId>(["lift", "liftDetachable", "liftGondola", "liftTram", "liftTbar"]);
 
 /** The Quick runs "N lines dropped: A, B, C" line. It holds the total of QuickRunsState.rejects and its top three buckets (n > 0, most first,
  *  ties by bucket order). Fewer than 2 dropped lines say nothing worth a line: top is then empty. Any input answers (junk counts are 0). */
@@ -2637,6 +2637,10 @@ export type ReceiptLever = "lodgeBase" | "variety" | "vertical" | "school" | "ef
 export const PARK_SCORE_CAP = 24;
 export const TOP_LODGE_TIERS: readonly string[] = ["lodgeSummit", "lodgeGrand"];
 export const SCHOOL_SCORE = 12;
+/** The receipt's Terrain parks row: the parks' term plus the T-bar's bonus. -1 without a result. */
+export function parkScore(l: ResortLive | null | undefined): number {
+  return l ? l.parkValue + (l.parkLiftValue > 0 ? l.parkLiftValue : 0) : -1;
+}
 export function receiptMaxed(l: ResortLive | null | undefined, row: ReceiptLever): boolean {
   if (!l) return false;
   switch (row) {

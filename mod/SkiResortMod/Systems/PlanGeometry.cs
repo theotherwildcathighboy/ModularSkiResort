@@ -38,10 +38,10 @@ namespace SkiResortMod.Systems
         public const float RailRaisedM = 4f;             // RailAtGrade: both ends this far up, the line is a bridge a run passes under
         public const int StageCount = 16;    // the v1 probe slots (AutoPlanResult.StageMs)
 
-        // Station lot half-diagonals by lift type (fixed grip, detachable, gondola, tram): lots 16x24, 16x32, 24x32, 48x24 m ([C1] table
+        // Station lot half-diagonals by lift type (fixed grip, detachable, gondola, tram, T-bar): lots 16x24, 16x32, 24x32, 48x24, 16x16 m ([C1] table
         // 3b, lot cell 8 m, DC/Game.Prefabs/BuildingInitializeSystem.cs:1266-1272). Private: read through StationHalfDiagonalOf.
-        private static readonly float[] s_StationHalfDiagonal = { 14.4f, 17.9f, 20.0f, 26.8f };
-        public const int StationTypes = 4;
+        private static readonly float[] s_StationHalfDiagonal = { 14.4f, 17.9f, 20.0f, 26.8f, 11.3f };
+        public const int StationTypes = 5;
 
         // ---------------------------------------------------------------- seed, snapshot window, station lots, score band
 

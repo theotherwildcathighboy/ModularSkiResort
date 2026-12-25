@@ -589,6 +589,8 @@ Appended fields and bindings by contract:
   The demand words, the full prices and the track colors are the average over them. An empty array means not known, and the hub shows the plain curves.
 - 127 (room without parking): `ResortLive` has `skiDaysRoom` after `passTicket`. It is the capacity at once without the parking term
   (`SkiDayAreaView.Room`), -1 unknown. The state (Full or Room) reads it, because full lots hold back only guests who drive.
+- 132 (T-bar): `ResortLive` has `parkLiftValue` after `parksCounted`: 4 while a T-bar serves a counted terrain park, else 0. It is not in
+  `parkValue`. Every path writes it. `build` can hold the ids `baseStationTbar`, `topStationTbar` and `liftTbar` (developer builds only).
 - 131 (end of the season): `ResortLive` has `seasonOver` after `seasonMapClose`: the player's months are over by the coming morning
   (`SkiSeasonSystem.IsOverByMorning`), so from noon of the last day on. Always false with the map's months. Every path writes it.
 - 130 (season months of a ski area): `ResortLive` has `seasonOpen`, `seasonClose` and `seasonOwn` after `openSeason`: the opening and the last

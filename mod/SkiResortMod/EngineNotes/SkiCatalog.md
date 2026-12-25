@@ -2,8 +2,8 @@
 
 `SkiCatalog` is the pure prefab catalog. Every prefab name the lift / station / lodge / sign / hub-build code resolves has ONE home here,
 with its numbers. The catalog holds:
-- 4 lift types (fixed-grip triple, detachable quad, gondola 8, aerial tram)
-- 8 stations
+- 5 lift types (fixed-grip triple, detachable quad, gondola 8, aerial tram, T-bar)
+- 10 stations
 - the lodge ladder (5 tiers)
 - the ski school
 - 2 patrol huts
@@ -30,6 +30,21 @@ Every NAME carries its own Expected flag. false = "pending": the prefab is desig
   imported over two sessions flips name by name, so no WARN window opens between them.
 - To flip a name, delete ", pending" on its NAMES line and set its row flag (`LineExpected` / `CarrierExpected` / `Expected`) to true
   in the same edit. LiftBatch CT-13 fails on any disagreement.
+
+## Developer types
+`LiftTypeDef.DevOnly` = the hub offers the type's items in developer builds only (SKI_DEV, `SkiResortHubUISystem.ResolveItems`). A player
+build sends none of its ids, so the Type row, the tooltips and the receipt show nothing of it. The T-bar has it, and its names are
+pending: a player build without its prefabs writes no WARN. To offer the T-bar to players, set DevOnly to false and flip the names.
+
+## The T-bar row
+- The carrier is the stick (cord, handle, crossbar) and the grip is the hanger. Both hang from the rope point, so the pin is the rope
+  point in each frame. HangM is the rope to the crossbar of a bar at rest, and GripTopAboveRopeM is 0.
+- The game hangs a bar every 15.2 m on average with SpacingM 10.9, and DesignSpacingM 15 is that pitch: 1,200 riders an hour. The ride
+  pitch of a built line is its own (LiftPitchRules).
+- `Envelope.HeightRangeMinM` is 1.0. Every other line has about 4.0. The game cuts the ground up to that height over the line, and this
+  rope hangs lower than 4 m.
+- The rider datum is the feet on the snow, not a seat (`SkiCustodyRules.SeatLook.Bar`).
+- SummerShare is 0 (its riders ski), and `ParkLift` adds `SkiResortScore.ParkLiftBonus` to a park it serves.
 
 ## What reads this file
 - `SkiPrefabCatalogSystem` (the ECS side) resolves every name through ONE typed resolver, lazily per load, revalidated each frame. It

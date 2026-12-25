@@ -537,13 +537,13 @@ function run(srcDir) {
   // T12.34 (r31, contract 95) the key-opened lift tool lights the Type chip of liftLine.type: none before the base (the tool takes any
   // station), the base's type after it; a lit build item (a tile, a lift's Edit) wins. The Lifts tiles follow the same type.
   {
-    const chips = [["lift", "fixedGrip"], ["liftDetachable", "detachable"], ["liftGondola", "gondola"], ["liftTram", "tram"]];
+    const chips = [["lift", "fixedGrip"], ["liftDetachable", "detachable"], ["liftGondola", "gondola"], ["liftTram", "tram"], ["liftTbar", "tbar"]];
     const strip = fs.readFileSync(path.join(srcDir, "hub", "BuildStrip.tsx"), "utf8");
     eq("T12.34 liftTypeChip: the lit item, else the chip of the tool's type, else none; BuildStrip's lift type falls back to liftLine.type",
       [R.liftTypeChip(null, chips, ""), R.liftTypeChip(null, chips, "detachable"), R.liftTypeChip("liftGondola", chips, "detachable"),
-        R.liftTypeChip(null, chips, "unknown"), R.liftTypeChip(null, [], "gondola"),
+        R.liftTypeChip(null, chips, "tbar"), R.liftTypeChip(null, chips, "unknown"), R.liftTypeChip(null, [], "gondola"),
         strip.includes(": d?.liftLine.active && d.liftLine.type ? d.liftLine.type : null;")],
-      [null, "liftDetachable", "liftGondola", null, null, true]);
+      [null, "liftDetachable", "liftGondola", "liftTbar", null, null, true]);
   }
   // T12.35 (r31, DECISIONS 821) History left the tile row: six tiles (HUB_TILES), History opens from the header's History button, lit
   // (.headerButtonOn) while its view shows; a second click goes back to the view it left. HUB_VIEWS keeps History last (same indices).
@@ -588,7 +588,7 @@ function run(srcDir) {
   eq("T14.3 kept in the band, C# order; the mixed row's line item is the dot",
     [R.bandRowsOf([P(A, 23, 2, { buildItem: "liftDetachable" }), P(A, 24, 1, { count: 1 }), P(A, 25, 1)], A).map((p) => p.code),
       R.dotItem([P(A, 23, 2, { buildItem: "liftDetachable" })], A, true)], [[23, 24, 25], "liftDetachable"]);
-  eq("T14.4 isBuildItemId: all 34 ids", BIND.BUILD_ITEM_IDS.filter((id) => R.isBuildItemId(id)).length, 34); // includes runCatTrack, safetyFence, ropeLine, busDepot, the 3 sheds and the 2 operations buildings
+  eq("T14.4 isBuildItemId: all 37 ids", BIND.BUILD_ITEM_IDS.filter((id) => R.isBuildItemId(id)).length, 37); // includes runCatTrack, safetyFence, ropeLine, busDepot, the 3 sheds and the 2 operations buildings
   eq("T14.5 isBuildItemId: strangers", ["lift2", "", null, "Lodge", "liftCable"].map((id) => R.isBuildItemId(id)), [false, false, false, false, false]);
   eq("T14.6 liftTypesOf", [R.liftTypesOf([{ type: "fixedGrip" }, { type: "fixedGrip" }, { type: "" }, { type: "detachable" }, {}]), R.liftTypesOf(null)],
     [["fixedGrip", "detachable"], []]);
@@ -603,6 +603,19 @@ function run(srcDir) {
     R.parkUncounted(pk({}), 0), R.parkUncounted(pk({ parkStanding: 0, served: false }), 2), R.parkUncounted(pk({ park: false, served: false }), 0),
     R.parkUncounted(pk({ parkFeatures: 0 }), 0), R.parkUncounted(null, 2)],
     [null, "trailParkUncountedNoLift", "trailParkUncountedClosed", "trailParkUncountedClosed", null, null, null, null]);
+  // A T-bar at a counted park: its 4 points join the parks' row, not the parks' cap. A player build never reads a T-bar text (no liftTbar).
+  eq("T14.7e parkScore: the parks and the T-bar's bonus in one row; -1 without a result; the cap reads the parks alone",
+    [R.parkScore({ parkValue: 12, parkLiftValue: 4 }), R.parkScore({ parkValue: 12, parkLiftValue: 0 }), R.parkScore({ parkValue: 12 }), R.parkScore(null),
+      R.receiptMaxed({ parkValue: 24, parkLiftValue: 4 }, "parks"), R.receiptMaxed({ parkValue: 20, parkLiftValue: 4 }, "parks")],
+    [16, 12, 12, -1, true, false]);
+  {
+    const over = fs.readFileSync(path.join(srcDir, "hub", "OverviewView.tsx"), "utf8"), table = fs.readFileSync(path.join(srcDir, "hub", "LiftTable.tsx"), "utf8");
+    const dock = fs.readFileSync(path.join(srcDir, "hub", "BuildDock.tsx"), "utf8"), tiles = fs.readFileSync(path.join(srcDir, "hub", "buildTiles.tsx"), "utf8");
+    eq("T14.7f every T-bar text stands behind a T-bar: the sent item, a lift of the type, the bonus",
+      [over.includes('!!findBuildItem(build, "liftTbar") && t(HUB_LOC.receiptTipLiftsTBar)'), over.includes("l.parkLiftValue > 0 && t(HUB_LOC.receiptTipParkLift)"),
+        table.includes('row.type === "tbar" && t(HUB_LOC.liftTBarStorm)'), dock.includes('tip: type === "tbar" ? t(HUB_LOC.buildShortTBar) : undefined'),
+        tiles.includes('liftType === "tbar" ? HUB_LOC.buildShortTBar : null')], [true, true, true, true, true]);
+  }
   eq("T14.7d receiptMaxed parks at the cap 24", [R.receiptMaxed({ parkValue: 24 }, "parks"), R.receiptMaxed({ parkValue: 20 }, "parks"), R.PARK_SCORE_CAP],
     [true, false, 24]);
   eq("T14.8 lodgeSpendShown", [R.lodgeSpendShown({ lodgeSpendMonth: 150 }), R.lodgeSpendShown({ lodgeSpendMonth: 0 }), R.lodgeSpendShown({ lodgeSpendMonth: -1 }),
@@ -641,10 +654,10 @@ function run(srcDir) {
   const kindFams = {};
   for (const m of META) kindFams[m.id] = R.familyOfItem(m.id, META);
   const famCount = (f) => Object.values(kindFams).filter((x) => x === f).length;
-  eq("T17.1 every one of the 34 items but the sign is in exactly one family, by kind", [Object.keys(kindFams).length, Object.values(kindFams).filter((x) => x === null).length], [34, 1]);
+  eq("T17.1 every one of the 37 items but the sign is in exactly one family, by kind", [Object.keys(kindFams).length, Object.values(kindFams).filter((x) => x === null).length], [37, 1]);
   eq("T17.1b the sign is in no family (r28 F4: the area list's New ski area row and the Start card launch it)", kindFams.sign, null);
-  eq("T17.2 family sizes (r28): 12 lifts (3 roles x 4 types, ONE family), 5 trails items, 5 lodge tiers, 4 services, 7 safety (2 patrol, 3 shed widths, 2 fences)",
-    ["lifts", "trails", "lodges", "services", "safety"].map(famCount), [12, 5, 5, 4, 7]);
+  eq("T17.2 family sizes (r28): 15 lifts (3 roles x 5 types, ONE family), 5 trails items, 5 lodge tiers, 4 services, 7 safety (2 patrol, 3 shed widths, 2 fences)",
+    ["lifts", "trails", "lodges", "services", "safety"].map(famCount), [15, 5, 5, 4, 7]);
   eq("T17.2c Safety membership: Patrol hut, Patrol HQ, the shed widths, the fences; Services keeps the bus depot, the school, the grooming shed and the pump house",
     [META.filter((m) => kindFams[m.id] === "safety").map((m) => m.id), META.filter((m) => kindFams[m.id] === "services").map((m) => m.id)],
     [["patrolHut", "patrolHQ", "safetyFence", "ropeLine", "snowShed08", "snowShed16", "snowShed24"], ["busDepot", "school", "groomingShed", "pumpHouse"]]);
@@ -1138,7 +1151,10 @@ function run(srcDir) {
       if (!fs.existsSync(b)) return true;
       const same = fs.readFileSync(b).equals(fs.readFileSync(path.join(iconDir, c)));
       return KEEP_CARD.has(base) ? !same : same; });
-    eq("T17.13 (T210) the hub shows the Card set; each Card file has a twin (bare, other bytes; the eleven flat glyphs identical; the hub-only sheds none)", [notCard, twins, cards.length + (fs.existsSync(path.join(iconDir, "SkiRopeLineCard.png")) ? 0 : 1) >= hubFiles.length], [[], [], true]);
+    // The T-bar has no card yet: its three items show the fixed-grip's (buildItems.ts). Its own art ends this list.
+    const STAND_IN = { baseStationTbar: "baseStation", topStationTbar: "topStation", liftTbar: "lift" };
+    eq("T17.13b the T-bar shows the fixed-grip's cards", Object.entries(STAND_IN).filter(([id, as]) => ITEMS.BUILD_ITEM_ICON[id] !== ITEMS.BUILD_ITEM_ICON[as]), []);
+    eq("T17.13 (T210) the hub shows the Card set; each Card file has a twin (bare, other bytes; the eleven flat glyphs identical; the hub-only sheds none)", [notCard, twins, cards.length + (fs.existsSync(path.join(iconDir, "SkiRopeLineCard.png")) ? 0 : 1) >= hubFiles.length - Object.keys(STAND_IN).length], [[], [], true]);
   }
   const blocksOf = (txt) => {
     const re = /"\$type": "\d+\|Game\.Prefabs\.(\w+), Game"/g; const at = []; let m;
@@ -1172,7 +1188,7 @@ function run(srcDir) {
     // prefab at every load), so the tile shows the running numbers, not the shipped file's.
     const runUpkeep = own && /prefabUpkeep:/.test(own) ? Number(/ upkeep: (\d+)/.exec(own)[1]) : -1;
     // A base station shows the jobs of its finished lift (LiftTypeSpec.Jobs, in catalog order)
-    const stationAt = ["baseStation", "baseStationDetachable", "baseStationGondola", "baseStationTram"].indexOf(id);
+    const stationAt = ["baseStation", "baseStationDetachable", "baseStationGondola", "baseStationTram", "baseStationTbar"].indexOf(id);
     const liftJobs = stationAt < 0 ? 0 : Number((/ Jobs = (\d+),/.exec(catalogCs.split("new LiftTypeSpec\n")[stationAt + 1] || "") || [])[1]);
     const runJobs = own && /prefabJobs:/.test(own) ? Number(/ jobs: (\d+)/.exec(own)[1]) : -1;
     return { prefab, upkeep: cons && billed ? (runUpkeep >= 0 ? runUpkeep : num(cons.text, "m_Upkeep")) : 0, power: cons ? num(cons.text, "m_ElectricityConsumption") : 0,
@@ -1389,7 +1405,8 @@ function run(srcDir) {
     // 180 over), build 3480 -> 3520 (the dock's Create reason, 8 over), trails 10560 -> 10700 (why Connect left a trail's end loose, 81 over).
     // money 5800 -> 5950: a pass by the player's season months (its worth, and the season left for a late buyer; 138 over).
     // money 5950 -> 6190: passes sold out, in a line of its own with the numbers (three lines, one shows), and what the limit is made of (197 over).
-    const HUB_TEXT_BUDGET = { overview: 19800, trails: 11010, lifts: 2820, guests: 5650, buildings: 1360, money: 6190, history: 2250, build: 3520, tools: 13640 };
+    // lifts 2820 -> 2850, build 3520 -> 3570: a T-bar's storm line and its menu line (24 and 68 characters, drawn for a T-bar only).
+    const HUB_TEXT_BUDGET = { overview: 19800, trails: 11010, lifts: 2850, guests: 5650, buildings: 1360, money: 6190, history: 2250, build: 3570, tools: 13640 };
     const VIEW_FILES = {
       overview: ["OverviewView", "StatusBlock", "ViewTiles", "SyncCard", "MergeCard", "MergedFold", "SnowReport", "TodayCard", "HubHeader", "StartCard", "BusCard"],
       trails: ["RunsView", "RunList", "RunPropControls", "QuickRunsControls", "ConvertCard", "TrailMap", "TreeControls", "SeasonDates"],
@@ -3786,9 +3803,9 @@ function run(srcDir) {
       [seatsTsx.includes("seatBarParts(r.inside, r.seats)"), seatsTsx.includes("HUB_FMT.seatsOf"), /opacity/.test(seatsTsx), bldTsx.includes("hubTriggers.focusBuilding(r.building)")],
       [true, true, false, true]);
     const seatsCs = fs.readFileSync(path.join(csDir, "Systems", "SeatRules.cs"), "utf8");
-    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88; r15 hazfix: 89; T355c: 90; T352f: 91; r23 hub: 92; r25 hubbuild: 93; r29 objectactions: 94; r30 buildings: 95; r65 liftfeed: 96; r70 fixes: 97; r112 picking: 98; r113 drawconfirm: 99; r114 signs: 100; r143 people in line: 101; r152 season hold: 102; r154 lodge season: 103; r206 loose ends: 104; r228 park wait: 105; r229 night hours: 106; r247 cat track mode: 107; r254 open season + r257 lodge jobs + r255 trail tool checks: 108; r264 base areas: 109; r268 connect refused: 110; trail map areas: 111; r277 grooming sheds and pump houses: 113; r279 sunset: 114; r286 grooming demand: 115; r293 snowfall now and danger cause: 116; r295 lift reason: 117; r296 avalanche legend: 118; r304 even slope: 120; r310 lesson price: 123; r311 lesson demand: 124; r307 map slide line: 122; r301 art style: 125; worth of a day: 126; room without parking: 127; budgets: 128; out of time: 129; season months: 130; end of the season: 131)",
+    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88; r15 hazfix: 89; T355c: 90; T352f: 91; r23 hub: 92; r25 hubbuild: 93; r29 objectactions: 94; r30 buildings: 95; r65 liftfeed: 96; r70 fixes: 97; r112 picking: 98; r113 drawconfirm: 99; r114 signs: 100; r143 people in line: 101; r152 season hold: 102; r154 lodge season: 103; r206 loose ends: 104; r228 park wait: 105; r229 night hours: 106; r247 cat track mode: 107; r254 open season + r257 lodge jobs + r255 trail tool checks: 108; r264 base areas: 109; r268 connect refused: 110; trail map areas: 111; r277 grooming sheds and pump houses: 113; r279 sunset: 114; r286 grooming demand: 115; r293 snowfall now and danger cause: 116; r295 lift reason: 117; r296 avalanche legend: 118; r304 even slope: 120; r310 lesson price: 123; r311 lesson demand: 124; r307 map slide line: 122; r301 art style: 125; worth of a day: 126; room without parking: 127; budgets: 128; out of time: 129; season months: 130; end of the season: 131; T-bar: 132)",
       [/MonthFrames = 262144\.0/.test(seatsCs), BIND.HUB_CONTRACT, new RegExp("HubContract = " + BIND.HUB_CONTRACT + ";").test(fs.readFileSync(path.join(csDir, "Systems", "SkiResortHubUISystem.cs"), "utf8"))],
-      [true, 131, true]);
+      [true, 132, true]);
     // 1.1 T351b: the harness scenarios of the lunch break: a roadless linked row, a roadless unlinked row, the break off (header tip), the Today row
     const lunchSc = (n) => sc["Ash Flat (runs, lifts, problems), " + n];
     eq("T-seats.15 harness (T351b): roadless linked and roadless unlinked rows exist in the scenarios; the lunch off scenario turns every row off and has no lunches",

@@ -949,7 +949,8 @@ namespace SkiResortMod.Systems
         /// −1 when a list is null or a length differs, or no flagged lift is complete (an unfinished line has no honest number).</summary>
         public static int AttractionIfLiftPowered(in SkiResortScore.AreaInput area, List<SkiResortScore.RunInput> runs,
                                                   List<bool> servedIfPowered, List<SkiResortScore.LiftInput> lifts, List<bool> powerLift,
-                                                  List<SkiResortScore.RunInput> runScratch, List<SkiResortScore.LiftInput> liftScratch)
+                                                  List<SkiResortScore.RunInput> runScratch, List<SkiResortScore.LiftInput> liftScratch,
+                                                  List<bool> parkLiftIfPowered = null)
         {
             if (runs == null || servedIfPowered == null || lifts == null || powerLift == null || runScratch == null || liftScratch == null ||
                 servedIfPowered.Count != runs.Count || powerLift.Count != lifts.Count)
@@ -973,6 +974,8 @@ namespace SkiResortMod.Systems
             {
                 SkiResortScore.RunInput run = runs[i];
                 run.Served = servedIfPowered[i];
+                if (parkLiftIfPowered != null && i < parkLiftIfPowered.Count)
+                    run.ParkLift = parkLiftIfPowered[i];
                 runScratch.Add(run);
             }
             return SkiResortScore.Compute(area, runScratch, liftScratch, null).Attraction;

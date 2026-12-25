@@ -844,7 +844,7 @@ namespace SkiResortMod.Systems
             return !has || math.any(math.abs(el.m_Elevation - e) > 0.05f);
         }
 
-        private static string Short(string member) => member.Replace("SkiLiftTower", string.Empty).Replace("SkiTramTower", "T");
+        private static string Short(string member) => member.Replace("SkiLiftTower", string.Empty).Replace("SkiTramTower", "T").Replace("SkiTBarTower", "TB");
         private static string F(float v, string format) => v.ToString(format, CultureInfo.InvariantCulture);
         private static string Sg(float v) => (v >= 0f ? "+" : string.Empty) + v.ToString("F1", CultureInfo.InvariantCulture);
     }

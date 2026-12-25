@@ -95,6 +95,12 @@ namespace SkiResortMod
                 { "Assets.DESCRIPTION[SkiTramBaseStationBuilding]", "Drive terminal. Its two cabins park here. Its low-voltage hookup is the wire end near its power pole." },
                 { "Assets.NAME[SkiTramTopStationBuilding]", "Aerial Tram: Top Terminal" },
                 { "Assets.DESCRIPTION[SkiTramTopStationBuilding]", "Return terminal. Power flows up the line from the base: no hookup needed here." },
+                { "Assets.NAME[SkiTBarHV]", "T-Bar" },
+                { "Assets.DESCRIPTION[SkiTBarHV]", "Low cost. Keeps running in storms. Adds to a terrain park it serves." },
+                { "Assets.NAME[SkiTBarBaseStationBuilding]", "T-Bar: Base Station" },
+                { "Assets.DESCRIPTION[SkiTBarBaseStationBuilding]", "Drive terminal. Its low-voltage hookup is the wire end near its power pole." },
+                { "Assets.NAME[SkiTBarTopStationBuilding]", "T-Bar: Top Station" },
+                { "Assets.DESCRIPTION[SkiTBarTopStationBuilding]", "Return terminal. Power flows up the line from the base: no hookup needed here." },
 
                 // --- Lift parts -----------------------------------------------------------------------------------------
                 // Not hub items: these surface in Find It (towers under Pillars, the rest under Props) and in the info panel
@@ -183,6 +189,16 @@ namespace SkiResortMod
                 { "Assets.DESCRIPTION[SkiTramTower45]", "A steel-lattice aerial tram tower. The tram line places its towers by itself." },
                 { "Assets.NAME[SkiTramTower60]", "Aerial Tram Tower 60 m" },
                 { "Assets.DESCRIPTION[SkiTramTower60]", "A steel-lattice aerial tram tower with a red warning beacon. The tram line places its towers by itself." },
+                { "Assets.NAME[SkiTBarTower41A]", "T-Bar Tower 5.4 m" },
+                { "Assets.DESCRIPTION[SkiTBarTower41A]", "A T-bar's line tower. The lift line places its towers by itself." },
+                { "Assets.NAME[SkiTBarTower44A]", "T-Bar Tower 5.7 m" },
+                { "Assets.DESCRIPTION[SkiTBarTower44A]", "A T-bar's line tower. The lift line places its towers by itself." },
+                { "Assets.NAME[SkiTBarTower48A]", "T-Bar Tower 6.1 m" },
+                { "Assets.DESCRIPTION[SkiTBarTower48A]", "A T-bar's line tower. The lift line places its towers by itself." },
+                { "Assets.NAME[SkiTBarTower41HoldA]", "T-Bar Tower 5.4 m, Hold-Down" },
+                { "Assets.DESCRIPTION[SkiTBarTower41HoldA]", "A T-bar's line tower whose wheels press the rope down where the line dips. The lift line places its towers by itself." },
+                { "Assets.NAME[SkiTBarTower44HoldA]", "T-Bar Tower 5.7 m, Hold-Down" },
+                { "Assets.DESCRIPTION[SkiTBarTower44HoldA]", "A T-bar's line tower whose wheels press the rope down where the line dips. The lift line places its towers by itself." },
                 // Tower pickers (PlaceholderObject: the line plants one and the game picks the member by height).
                 { "Assets.NAME[SkiLiftTowerPlaceholder]", "Fixed-Grip Chairlift Tower Picker (used by the line)" },
                 { "Assets.DESCRIPTION[SkiLiftTowerPlaceholder]", "The lift line uses this to choose a tower height. Place a sized tower instead." },
@@ -192,6 +208,8 @@ namespace SkiResortMod
                 { "Assets.DESCRIPTION[SkiGondolaTowerPlaceholder]", "The gondola line uses this to choose a tower height. Place a sized tower instead." },
                 { "Assets.NAME[SkiTramTowerPlaceholder]", "Aerial Tram Tower Picker (used by the line)" },
                 { "Assets.DESCRIPTION[SkiTramTowerPlaceholder]", "The tram line uses this to choose a tower height. Place a sized tower instead." },
+                { "Assets.NAME[SkiTBarTowerPlaceholder]", "T-Bar Tower Picker (used by the line)" },
+                { "Assets.DESCRIPTION[SkiTBarTowerPlaceholder]", "The lift line uses this to choose a tower height. Place a sized tower instead." },
                 // Station towers (hosted by a station building at its lift end).
                 { "Assets.NAME[SkiLiftTerminalTowerBase]", "Fixed-Grip Base Station Tower (part of a station)" },
                 { "Assets.DESCRIPTION[SkiLiftTerminalTowerBase]", "The fixed-grip base station builds this tower at its lift end." },
@@ -210,6 +228,10 @@ namespace SkiResortMod
                 { "Assets.DESCRIPTION[SkiGondolaCabin8]", "An eight-seat cabin. The gondola line hangs its cabins on the rope by itself." },
                 { "Assets.NAME[SkiTramCabin]", "Aerial Tram Cabin" },
                 { "Assets.DESCRIPTION[SkiTramCabin]", "A large aerial tram cabin. An aerial tram has two, shuttling between its terminals." },
+                { "Assets.NAME[SkiTBarStickA]", "T-Bar Stick" },
+                { "Assets.DESCRIPTION[SkiTBarStickA]", "The crossbar of a T-bar for two riders. The lift line hangs its bars on the rope by itself." },
+                { "Assets.NAME[SkiTBarHangerA]", "T-Bar Hanger" },
+                { "Assets.DESCRIPTION[SkiTBarHangerA]", "The part of a T-bar that holds the rope. The lift line hangs its bars on the rope by itself." },
                 // Cable lanes (Find It lists them only with Extra Detailing Tools) and the stations' cable stubs.
                 { "Assets.NAME[SkiLiftHaulRopeB]", "Fixed-Grip Chairlift Haul Rope (part of a lift)" },
                 { "Assets.DESCRIPTION[SkiLiftHaulRopeB]", "The rope a fixed-grip chairlift line draws between its towers." },
@@ -223,6 +245,8 @@ namespace SkiResortMod
                 { "Assets.DESCRIPTION[SkiTramTrackRope]", "The track rope an aerial tram's cabins ride on." },
                 { "Assets.NAME[SkiTramHaulRope]", "Aerial Tram Haul Rope (part of a lift)" },
                 { "Assets.DESCRIPTION[SkiTramHaulRope]", "The rope that pulls an aerial tram's cabins." },
+                { "Assets.NAME[SkiTBarHaulRope]", "T-Bar Haul Rope (part of a lift)" },
+                { "Assets.DESCRIPTION[SkiTBarHaulRope]", "The rope a T-bar line draws between its towers." },
                 { "Assets.NAME[SkiLiftMarker]", "Lift Line Stub (part of a station)" },
                 { "Assets.DESCRIPTION[SkiLiftMarker]", "A short rope end on a lift station, where the lift line connects." },
                 { "Assets.NAME[SkiLiftMarkerLV]", "Power Feed Wire Stub (part of a station)" },
@@ -1582,6 +1606,7 @@ namespace SkiResortMod
                 // A lift without a base station stores its name on the top.
                 { "SkiResort.Hub.LIFT_NAME_TIP", "The name is stored on the base station, or on the top station while there is no base." },
                 { "SkiResort.Hub.LIFT_TIP[TramStorm]", "Stops only in the strongest storms." },
+                { "SkiResort.Hub.LIFT_TIP[TBarStorm]", "Keeps running in storms." },
                 { "SkiResort.Hub.LIFT_SIGN_TIP", "A lift is linked to the ski area of its base station." },
                 // The picked lift's rider rows in the Lifts view (hubText.ts, LiftRiders.tsx).
                 { "SkiResort.Hub.LIFT_CLOSE", "Close lift" },
@@ -1759,6 +1784,7 @@ namespace SkiResortMod
                 // CG-T4: every Loop type's "<name> <ScoreValue>" in index order. No summer-share words: with every trail closed a Loop lift is held
                 // (LiftServedRule.HoldsWhenClosed) and adds nothing, so only the tram line (RECEIPT_TIP[LiftsSightseeing]) speaks of summer.
                 { "SkiResort.Hub.RECEIPT_TIP[Lifts]", "Points per complete, powered lift: fixed-grip 6, detachable 15, gondola 25, tram 30." },
+                { "SkiResort.Hub.RECEIPT_TIP[LiftsTBar]", "A T-bar adds 3." },
                 // The Lifts row's second line in the summer mode (hubRules.liftsSightseeing): the area is closed for skiing (a summer, a closed
                 // winter, old runs waiting) and only a sightseeing tram adds lift points, so the row keeps a number while the Lifts tile reads 0 open.
                 { "SkiResort.Hub.RECEIPT_TIP[LiftsSightseeing]", "Trams count in full for sightseeing, also outside their hours." },
@@ -1772,6 +1798,8 @@ namespace SkiResortMod
                 { "SkiResort.Hub.RECEIPT_ROW[School]", "Ski school" },
                 { "SkiResort.Hub.RECEIPT_ROW[Parks]", "Terrain parks" },
                 { "SkiResort.Hub.RECEIPT_TIP[Parks]", "To raise it, build a large kicker, a halfpipe or another park. The best park adds 8 to 16, each other 4, up to 24." },
+                // A second line while ResortLive.parkLiftValue > 0 (a T-bar reaches a counted park's trail)
+                { "SkiResort.Hub.RECEIPT_TIP[ParkLift]", "A T-bar serves a park here: +4." },
                 { "SkiResort.Hub.RECEIPT_ROW[Variety]", "Variety" },
                 { "SkiResort.Hub.RECEIPT_ROW[Vertical]", "Vertical" },
                 { "SkiResort.Hub.RECEIPT_ROW[Sum]", "Sum" },
@@ -2144,6 +2172,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.BUILD_SHORT[Patrol]", "Covers the steep trails nearby." },
                 { "SkiResort.Hub.BUILD_SHORT[GroomingShed]", "The snow groomers' garage and workshop." },
                 { "SkiResort.Hub.BUILD_SHORT[PumpHouse]", "Houses the snowmaking pumps." },
+                { "SkiResort.Hub.BUILD_SHORT[TBar]", "Low cost. Keeps running in storms. Adds to a terrain park it serves." },
                 { "SkiResort.Hub.BUILD_SHORT[Shed]", "Avalanche debris never lands on a road, track or path under it. Debris elsewhere halves car and train speed. On a ski area's own road it stops new ski days until cleared." },
                 { "SkiResort.Hub.BUILD_TIP_SCHOOL", "+12 score while a <icon:green> trail or cat track is <icon:openpatchy>. Residents ski 20% more often." },
                 { "SkiResort.Hub.BUILD_TIP_ROAD_OPTIONAL", "Needs a road, or a cat track within {DIST} linked to a road lodge or bus depot. A cat track brings utilities, not guests." },
@@ -2153,6 +2182,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.LIFT_TYPE[detachable]", "Detachable" },
                 { "SkiResort.Hub.LIFT_TYPE[gondola]", "Gondola" },
                 { "SkiResort.Hub.LIFT_TYPE[tram]", "Tram" },
+                { "SkiResort.Hub.LIFT_TYPE[tbar]", "T-bar" },
                 // Own lodge buildings by short name (Buildings tab, own lodge rows) and lodge tiers by role name (merge card, Merged
                 // buildings fold, best tier). A merged building takes a tier, never a building name.
                 { "SkiResort.Hub.LODGE_BUILDING[lodge]", "A-frame" },
@@ -2933,6 +2963,7 @@ namespace SkiResortMod
                 { "SkiResort.LiftTool.TYPE[detachable]", "Detachable chairlift" },
                 { "SkiResort.LiftTool.TYPE[gondola]", "Gondola" },
                 { "SkiResort.LiftTool.TYPE[tram]", "Aerial tram" },
+                { "SkiResort.LiftTool.TYPE[tbar]", "T-bar" },
                 { "SkiResort.LiftTool.TYPE[any]", "Lift" },
                 // The plan line: the whole line at a glance. The colored parts are the overlay's (red, purple).
                 { "SkiResort.LiftTool.PLAN_CLEAR", "Towers: {TOWERS}, length {LENGTH}" },

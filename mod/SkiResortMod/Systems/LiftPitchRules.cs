@@ -62,7 +62,7 @@ namespace SkiResortMod.Systems
         // ------------------------------------------------------------ the course model (the design pitch, RP-2)
 
         /// <summary>The terminal runs of a Loop type, base + top, anchor to wheel (m): FG 7.2 + 5.0, DQ 20.6 + 17.6 (SkiDQ*StationA
-        /// manifests), gondola 20.4 + 17.4. Each lane runs through both terminals (CourseLoopM counts them twice). 0 for another type.</summary>
+        /// manifests), gondola 20.4 + 17.4, T-bar 3.26 + 2.28. Each lane runs through both terminals (CourseLoopM counts them twice). 0 for another type.</summary>
         public static double TerminalRunsM(string typeId)
         {
             switch (typeId)
@@ -70,6 +70,7 @@ namespace SkiResortMod.Systems
                 case SkiCatalog.FixedGrip.Id: return 7.2 + 5.0;
                 case "detachable": return 20.6 + 17.6;
                 case "gondola": return 20.4 + 17.4;
+                case "tbar": return 3.26 + 2.28;
                 default: return 0.0;
             }
         }

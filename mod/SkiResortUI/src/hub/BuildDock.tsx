@@ -299,6 +299,7 @@ function typeCell(types: readonly OrderedBuildItem[], activeId: string | null, l
         const type = buildMeta(s.id)?.liftType ?? "";
         const on = s.id === activeId;
         return { key: s.id, label: LIFT_TYPE[type] ? t(LIFT_TYPE[type]) : type, on, disabled: locked && !on,
+          tip: type === "tbar" ? t(HUB_LOC.buildShortTBar) : undefined,
           onSelect: () => { if (!on) hubTriggers.launch(s.id); } };
       })} />
     ),

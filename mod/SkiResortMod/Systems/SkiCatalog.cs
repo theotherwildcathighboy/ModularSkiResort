@@ -1,5 +1,5 @@
 // The pure prefab catalog: every prefab name that the lift, station, lodge, sign and hub-build code resolves has ONE home here, with its
-// numbers (4 lift types, 8 stations, the lodge ladder, school, patrol huts, sign, runs). The catalog also holds the ONE build-item table
+// numbers (5 lift types, 10 stations, the lodge ladder, school, patrol huts, sign, runs). The catalog also holds the ONE build-item table
 // the hub mirrors.
 // Pure file (System, System.Collections.Generic, Unity.Mathematics, RunKind). It is linked into tests/LiftBatch and tests/ResortBatch. The
 // pure rule files ALIAS its consts (compile-time only: Burst). The static constructor never throws. Findings go to Problems.
@@ -152,6 +152,11 @@ namespace SkiResortMod.Systems
         public ServeRuleKind ServeRule;
         public LiftEnvelope Envelope;
         public bool CloseElectricityView;
+        /// <summary>The type adds SkiResortScore.ParkLiftBonus to a terrain park it serves.</summary>
+        public bool ParkLift;
+        /// <summary>Only developer builds (SKI_DEV) offer this type in the hub. A player build shows nothing of it, also with its prefabs
+        /// installed. A lift of it that a save holds still works.</summary>
+        public bool DevOnly;
         /// <summary>The LINE name's flag (its NAMES line has no ", pending").</summary>
         public bool LineExpected;
         /// <summary>Per CarrierPrefabs entry. Null (or a shorter array) = that carrier takes LineExpected.</summary>
@@ -186,7 +191,7 @@ namespace SkiResortMod.Systems
     public sealed class LiftTypeDef
     {
         public readonly int Index;                             // position in SkiCatalog.Lifts. APPEND ONLY, Lifts[0] = fixedGrip forever
-        public readonly string Id;                             // "fixedGrip", "detachable", "gondola", "tram": stable (logs, hub ids)
+        public readonly string Id;                             // "fixedGrip", "detachable", "gondola", "tram", "tbar": stable (logs, hub ids)
         public readonly string LinePrefab;                     // PowerLinePrefab name
         public readonly string PiecePrefab;                    // NetPiecePrefab name: informational (not resolved, CT-12 reads its mirror)
         public readonly string BuildItemId;                    // the LINE item ("lift", "liftDetachable", …)
@@ -228,6 +233,8 @@ namespace SkiResortMod.Systems
         public readonly double SummerShare;                    // summer share (lambda)
         public readonly LiftEnvelope Envelope;
         public readonly bool CloseElectricityView;
+        public readonly bool ParkLift;                         // adds to a terrain park it serves (LiftTypeSpec)
+        public readonly bool DevOnly;                          // offered in developer builds only (LiftTypeSpec)
         public readonly bool LineExpected;                     // the line NAME's flag
         public readonly bool Expected;                         // derived: the line and every carrier expected (the grip is not part of it)
         public readonly string GripPrefab;                     // StaticObjectPrefab name of the grip (null = no split carrier)
@@ -281,6 +288,8 @@ namespace SkiResortMod.Systems
             SummerShare = s.SummerShare;
             Envelope = s.Envelope;
             CloseElectricityView = s.CloseElectricityView;
+            ParkLift = s.ParkLift;
+            DevOnly = s.DevOnly;
             LineExpected = s.LineExpected;
 
             // Copies: the caller's arrays are never shared (a later write to them cannot change the catalog).
@@ -691,6 +700,9 @@ namespace SkiResortMod.Systems
             public const string LineTram = "SkiTramHV"; // PowerLinePrefab, item liftTram
             public const string CarrierTram = "SkiTramCabin"; // StaticObjectPrefab
             public const string GripTram = "SkiTramCarriage"; // StaticObjectPrefab
+            public const string LineTBar = "SkiTBarHV"; // PowerLinePrefab, item liftTbar, pending
+            public const string CarrierTBar = "SkiTBarStickA"; // StaticObjectPrefab, pending
+            public const string GripTBar = "SkiTBarHangerA"; // StaticObjectPrefab, pending
             public const string Marker = "SkiLiftMarker"; // PowerLinePrefab
             public const string StationFixedGripBase = "SkiBaseStationBuilding"; // BuildingPrefab, item baseStation
             public const string StationFixedGripTop = "SkiTopStationBuilding"; // BuildingPrefab, item topStation
@@ -700,6 +712,8 @@ namespace SkiResortMod.Systems
             public const string StationGondolaTop = "SkiGondolaTopStationBuilding"; // BuildingPrefab, item topStationGondola
             public const string StationTramBase = "SkiTramBaseStationBuilding"; // BuildingPrefab, item baseStationTram
             public const string StationTramTop = "SkiTramTopStationBuilding"; // BuildingPrefab, item topStationTram
+            public const string StationTBarBase = "SkiTBarBaseStationBuilding"; // BuildingPrefab, item baseStationTbar, pending
+            public const string StationTBarTop = "SkiTBarTopStationBuilding"; // BuildingPrefab, item topStationTbar, pending
             public const string LodgeAFrame = "SkiAFrameDayLodge"; // BuildingPrefab, item lodge
             public const string LodgeHut = "SkiLodgeHut"; // BuildingPrefab, item lodgeHut
             public const string LodgeMid = "SkiLodgeMid"; // BuildingPrefab, item lodgeMid
@@ -828,9 +842,9 @@ namespace SkiResortMod.Systems
 
         public const string MarkerPrefab = Names.Marker;
 
-        /// <summary>4 rows, APPEND ONLY. Lifts[0] = fixedGrip forever.</summary>
+        /// <summary>5 rows, APPEND ONLY. Lifts[0] = fixedGrip forever.</summary>
         public static readonly IReadOnlyList<LiftTypeDef> Lifts;
-        /// <summary>8 rows: one Base and one Top per lift type.</summary>
+        /// <summary>10 rows: one Base and one Top per lift type.</summary>
         public static readonly IReadOnlyList<StationDef> Stations;
         /// <summary>5 rows, APPEND ONLY. Lodges[0] = the A-frame forever.</summary>
         public static readonly IReadOnlyList<LodgeDef> Lodges;
@@ -841,7 +855,7 @@ namespace SkiResortMod.Systems
         public static readonly IReadOnlyList<SignDef> Signs;       // 2 rows: the straight sign and the angled one (both are the gate)
         /// <summary>Natural 3 "runNatural", Groomed 0, Snowmaking 1, Night 2 (the NAMES-block order).</summary>
         public static readonly IReadOnlyList<RunDef> Runs;
-        /// <summary>The ONE build-item table (33 rows in strip order, in the BUILD-ITEMS block below).</summary>
+        /// <summary>The ONE build-item table (37 rows in strip order, in the BUILD-ITEMS block below).</summary>
         public static readonly IReadOnlyList<BuildItemDef> BuildItems;
         /// <summary>The static initializer's sanity findings. EMPTY when sane. The initializer NEVER throws.</summary>
         public static readonly IReadOnlyList<string> Problems;
@@ -878,6 +892,9 @@ namespace SkiResortMod.Systems
             new BuildItemDef("baseStationTram", Names.StationTramBase, BuildItemKind.Station, "tram", -1),
             new BuildItemDef("topStationTram", Names.StationTramTop, BuildItemKind.Station, "tram", -1),
             new BuildItemDef("liftTram", Names.LineTram, BuildItemKind.Line, "tram", -1),
+            new BuildItemDef("baseStationTbar", Names.StationTBarBase, BuildItemKind.Station, "tbar", -1),
+            new BuildItemDef("topStationTbar", Names.StationTBarTop, BuildItemKind.Station, "tbar", -1),
+            new BuildItemDef("liftTbar", Names.LineTBar, BuildItemKind.Line, "tbar", -1),
             new BuildItemDef("runNatural", Names.RunNatural, BuildItemKind.Run, "", 3),
             new BuildItemDef("runGroomed", Names.RunGroomed, BuildItemKind.Run, "", 0),
             new BuildItemDef("runSnowmaking", Names.RunSnowmaking, BuildItemKind.Run, "", 1),
@@ -1064,6 +1081,35 @@ namespace SkiResortMod.Systems
                         // CT-19.
                         RoomHalfXM = 1.55f, RoomHalfZM = 3.55f,
                     },
+                    new LiftTypeSpec
+                    {
+                        // The surface lift. The carrier body is the stick (cord, handle, crossbar), its grip the hanger (clamp, neck, box).
+                        Id = "tbar", LinePrefab = Names.LineTBar, PiecePrefab = "SkiTBarPiece",
+                        LineItemId = "liftTbar", CarrierPrefabs = new[] { Names.CarrierTBar },
+                        Jobs = 1,
+                        Mover = MoverKind.Loop, SeatsPerCarrier = 2, SpeedMps = 2.5f,
+                        GaugeHalfM = 1.5f,
+                        // The rope to the crossbar of a bar at rest (TBarRules.RestReachM), so nothing of it counts over the rope.
+                        HangM = 2.60f, GripTopAboveRopeM = 0f,
+                        CarrierHalfWidthM = 0.47f,                                      // the crossbar 0.94 / 2
+                        AxleM = 3.8674f, RopeSeatM = 0.2326f,                           // the rope at 4.10 on the lowest tower
+                        AimHeightM = 3.4f,                                              // the station rope
+                        SpacingM = 10.9f, DesignSpacingM = 15f,                         // a bar every 15.2 m on average over 80 to 1,200 m: 1,200/h
+                        ServeRule = ServeRuleKind.AlongLine, ServeRadiusM = FixedGrip.ServeRadiusM, TopMarginM = FixedGrip.TopMarginM,
+                        FixedPerMonth = 650f, PerKmPerMonth = 250f, LineBuildPer8m = 30, ElevationCostPer10m = 3,
+                        // Half a fixed-grip's price and score. Its riders ski up on the snow: no summer share.
+                        StationCostBase = 30000, StationCostTop = 15000, ScoreValue = 3.0, SummerShare = 0.0,
+                        // Height range min 1.0: up to there the game leaves the ground under the low rope alone.
+                        Envelope = new LiftEnvelope(50f, 0.6f, 0.01f, 0.01f, 1.0f, 1f),
+                        CloseElectricityView = true, LineExpected = false, ParkLift = true, DevOnly = true,
+                        // Both parts hang from the rope point. The stick's crossbar is 0.028 over its lowest vertex: rope to lowest 2.628.
+                        GripPrefab = Names.GripTBar, GripExpected = false,
+                        Pivots = new CarrierPivots(new float3(0f, 2.58f, 0f), new float3(0f, 2.58f, 0f), new float3(0f, 2.628f, 0f)),
+                        // The skis stand 0.80 under the crossbar and 0.18 ahead of it (TBarRules.CrossbarM, FeetAheadM), in the stick's frame.
+                        SeatTopM = -0.772f, SeatZM = 0.18f,
+                        // Two riders side by side, 0.6 m apart, one on each side of the stick.
+                        RoomHalfXM = 0.6f, RoomHalfZM = 0.25f,
+                    },
                 };
                 lifts = new LiftTypeDef[specs.Length];
                 for (int i = 0; i < specs.Length; i++)
@@ -1092,6 +1138,9 @@ namespace SkiResortMod.Systems
                             new float3(9.50f, 16.00f, -5.50f), new float3(-1.50f, 16.00f, -5.50f), true, 4.00f, 16.00f, 12f, -12f).WithLvStub(new float3(-12f, 0f, -9f), new float3(-12f, 0f, -12f)).WithRopeAnchorZ(-12f),
                     Station(lifts, Names.StationTramTop, StationRole.Top, "tram", new float3(nan, nan, nan), -12f, 190000, "topStationTram", true,
                             new float3(-5.50f, 16.00f, -5.50f), new float3(5.50f, 16.00f, -5.50f), false, 0f, 16.00f, 12f, nan).WithRopeAnchorZ(-12f),
+                    // The T-bar's lots are 16 x 16 m: the rope anchors lie close to the wheel, and the first tower must stand near them.
+                    Station(lifts, Names.StationTBarBase, StationRole.Base, "tbar", new float3(0f, 3.40f, 0f), -8f, 30000, "baseStationTbar", false, 3.40f, 8f, -20f).WithLvStub(new float3(5.7f, 0f, 4.5f), new float3(5.7f, 0f, 1.5f)).WithRopeAnchorZ(-3.26f),
+                    Station(lifts, Names.StationTBarTop, StationRole.Top, "tbar", new float3(0f, 3.40f, 0f), -8f, 15000, "topStationTbar", false, 3.40f, 8f, nan).WithRopeAnchorZ(-2.28f),
                 };
 
                 // Lodge ladder. Jobs and Upkeep are the running numbers: ResortParkRulesSystem writes them over the prefab's at every load,
@@ -1457,8 +1506,8 @@ namespace SkiResortMod.Systems
                     problems.Add(at + " has SeatsPerCarrier " + l.SeatsPerCarrier);
                 if (l.Jobs <= 0)
                     problems.Add(at + " has Jobs " + l.Jobs);
-                if (!(l.SummerShare > 0.0 && l.SummerShare <= 1.0))
-                    problems.Add(at + " has SummerShare " + l.SummerShare + " (want 0 < λ ≤ 1)");
+                if (!(l.SummerShare >= 0.0 && l.SummerShare <= 1.0))   // 0 = a surface lift
+                    problems.Add(at + " has SummerShare " + l.SummerShare + " (want 0 ≤ λ ≤ 1)");
             }
 
             // Stations: a known type, the index matching it, one Base and one Top per type, wheels by mover, cost

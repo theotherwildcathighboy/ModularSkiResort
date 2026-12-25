@@ -124,6 +124,7 @@ function liftTip(row: LiftRow, partner: boolean, feed: number, t: Translate, imp
         // The name, the status word and line 2 are on the row itself. The type word shows there only when the area mixes types.
         liftTypeWord(row, t),
         row.type === "tram" && t(HUB_LOC.liftTramStorm),
+        row.type === "tbar" && t(HUB_LOC.liftTBarStorm),
         // the row's second line says why in full words; the tooltip repeats it where the line is cut short
         feed === LIFT_FEED.NoWayIn && t(HUB_LOC.liftNoRidersWay),
         feed === LIFT_FEED.OnlyFromUnfed && t(HUB_LOC.liftNoRidersUnfed),

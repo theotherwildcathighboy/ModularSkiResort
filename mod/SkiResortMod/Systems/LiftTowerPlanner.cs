@@ -366,6 +366,7 @@ namespace SkiResortMod.Systems
                 case "fixedGrip": minM = 4f; maxM = 8.5f; return;
                 case "detachable": minM = 3.8f; maxM = 9.5f; return;
                 case "tram": minM = 11.75f; maxM = 27.5f; return;
+                case "tbar": minM = 1f; maxM = 5.1f; return;   // its low rope cuts nothing under 1 m
                 default: minM = 4f; maxM = 11.5f; return;   // gondola
             }
         }
@@ -558,12 +559,27 @@ namespace SkiResortMod.Systems
             new LiftTowerTwin(2, LiftTowerHead.Hold, "SkiLiftTowerGD20HoldA", 20.568f),
         };
 
+        /// <summary>The T-bar's towers, by their rope (4.10, 4.40, 4.80 m). A loaded bar and an empty one both fit under every one.</summary>
+        public static readonly LiftTowerMember[] TBarLadder =
+        {
+            new LiftTowerMember("SkiTBarTower41A", 5.41f),
+            new LiftTowerMember("SkiTBarTower44A", 5.71f),
+            new LiftTowerMember("SkiTBarTower48A", 6.11f),
+        };
+
+        public static readonly LiftTowerTwin[] TBarTwins =
+        {
+            new LiftTowerTwin(0, LiftTowerHead.Hold, "SkiTBarTower41HoldA", 5.57f),
+            new LiftTowerTwin(1, LiftTowerHead.Hold, "SkiTBarTower44HoldA", 5.87f),
+        };
+
         /// <summary>Every twin of every type (the plate table, the LADDER gate and the per-load availability line).</summary>
         public static IEnumerable<LiftTowerTwin> AllTwins()
         {
             foreach (LiftTowerTwin t in FixedGripTwins) yield return t;
             foreach (LiftTowerTwin t in DetachableTwins) yield return t;
             foreach (LiftTowerTwin t in GondolaTwins) yield return t;
+            foreach (LiftTowerTwin t in TBarTwins) yield return t;
         }
 
         /// <summary><paramref name="all"/> without the twins TwinFilter does not know (all of them when it is null).</summary>
@@ -602,6 +618,11 @@ namespace SkiResortMod.Systems
                 case "tram":
                     return new LiftTowerPlanConstants(def.Id, TramLadder, TramLadder[0].TopM - (def.AxleM + def.RopeSeatM), def.HangM, 5f, 0f,
                         800f, TramMaxSpanM, 40f, 7.5f, def.Envelope.LaneHanging, 30f, 10f, stationClearM: run, maxEdgeSlope: 2.5f);   // 10 m samples: a 1-3 km line stays cheap
+                case "tbar":
+                    // the floor is the empty bar's: a loaded one stands on the snow (TBarRules.RopeMin, RopeMax give the band)
+                    return new LiftTowerPlanConstants(def.Id, TBarLadder, TBarLadder[0].TopM - (def.AxleM + def.RopeSeatM), def.HangM, TBarRules.EmptyClearM,
+                        TBarRules.TowerRopeM(TBarRules.Tower48), TBarRules.SpanTypicalM, TBarRules.SpanMaxM, TBarRules.SpanMinM, 3f, def.Envelope.LaneHanging, 1f,
+                        stationClearM: run, maxEdgeSlope: 0.6f, supportWheels: 2, holdWheels: 2, twins: Available(TBarTwins));
                 default:
                     return null;
             }

@@ -71,6 +71,7 @@ namespace SkiResortMod.Systems
             public float RadiusM;         // ≤ 0 (struct default) = SkiCatalog.FixedGrip.ServeRadiusM
             public float TopMarginM;      // ≤ 0 (struct default) = SkiCatalog.FixedGrip.TopMarginM
             public float2 TopXZ;          // the top station's HV stub tip xz. NaN when the top is not in the last build
+            public bool ParkLift;         // the row's type adds to a terrain park it serves (LiftTypeDef.ParkLift)
 
             public bool Serves =>
                 Built && IsPowered(Power);
@@ -319,6 +320,25 @@ namespace SkiResortMod.Systems
                 return false;
             distanceM = math.sqrt(best);
             return true;
+        }
+
+        /// <summary>Does a park lift of <paramref name="lifts"/> reach the park trail whose highest outline node is
+        /// <paramref name="runTop"/>? Directly only: a trail reached downhill from another one is not lapped by the lift.
+        /// <paramref name="built"/> = one does, power and the player's Close aside. The result = one that runs does: with power and not
+        /// <paramref name="closed"/> (parallel to lifts, null = none).</summary>
+        public static bool ParkLiftReaches(float3 runTop, List<Lift> lifts, List<Chord> chords, List<bool> closed, out bool built)
+        {
+            built = false;
+            for (int l = 0; lifts != null && l < lifts.Count; l++)
+            {
+                Lift lift = lifts[l];
+                if (!lift.ParkLift || !Reaches(runTop, in lift, chords, true, out _))
+                    continue;
+                built = true;
+                if (IsPowered(lift.Power) && !(closed != null && l < closed.Count && closed[l]))
+                    return true;
+            }
+            return false;
         }
 
         /// <summary>A lodge at <paramref name="lodgeXz"/> is summit-served when any lift of <paramref name="lifts"/> Serves (complete,

@@ -133,7 +133,9 @@ FG_CAP_MEAN = 13.0                  # deg: the FG mean rel mast at the 38 cap (3
 # end. The clash depends on the world pitch of the rope half, not on the lean. Not listed: clear over the code's whole
 # range (DQ members, every Combo, FG Hold).
 ART_WORLD_HALF_MAX = {("FG", "support"): 41.5, ("FG", "Break"): 41.5, ("GD", "support"): 55.0, ("GD", "Hold"): 45.0,
-                      ("DQ", "Hold"): 57.5}
+                      ("DQ", "Hold"): 57.5,
+                      # The T-bar's hanger leans back with the bar: its own sweep, not this file's.
+                      ("TB", "support"): 26.3, ("TB", "Hold"): 31.0}
 SCAN_STEP = 2.5                     # deg: --world-scan lean step
 SCAN_FG_BREAK = 16.0                # deg: the FG half-break the planner reaches (DECISIONS 600: mean + up to 16)
 # FG (no head): the halves relative to the mast at the 38 cap with a 25 lean are mean 13 +- the half-break (29 / -3),

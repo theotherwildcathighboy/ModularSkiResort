@@ -250,6 +250,7 @@ export const HUB_LOC = {
   receiptTipRuns: ["SkiResort.Hub.RECEIPT_TIP[Runs]", "To raise it, draw bigger or harder trails. A trail scores in full only with snow and a lift."],
   receiptTipLifts: ["SkiResort.Hub.RECEIPT_TIP[Lifts]", "Points per complete, powered lift: fixed-grip 6, detachable 15, gondola 25, tram 30."],
   /* the Lifts row's line while only a sightseeing tram scores (hubRules.liftsSightseeing): the row's number next to a Lifts tile at 0 open */
+  receiptTipLiftsTBar: ["SkiResort.Hub.RECEIPT_TIP[LiftsTBar]", "A T-bar adds 3."],   // drawn while C# offers the T-bar
   receiptTipLiftsSightseeing: ["SkiResort.Hub.RECEIPT_TIP[LiftsSightseeing]", "Trams count in full for sightseeing, also outside their hours."],
   /* the school's line of the RECEIPT_PARTS tooltip (shown while ResortLive.schoolValue > 0) */
   receiptTipSchool: ["SkiResort.Hub.RECEIPT_TIP[School]", "To add 12, build a ski school and have a <icon:green> trail or cat track <icon:openpatchy>."],
@@ -332,6 +333,7 @@ export const HUB_LOC = {
   receiptMaxVariety: ["SkiResort.Hub.RECEIPT_TIP_MAX[Variety]", "Variety is at its maximum: +15%."],
   receiptMaxVertical: ["SkiResort.Hub.RECEIPT_TIP_MAX[Vertical]", "The vertical bonus is at its maximum."],
   receiptMaxSchool: ["SkiResort.Hub.RECEIPT_TIP_MAX[School]", "The ski school adds its full 12."],
+  receiptTipParkLift: ["SkiResort.Hub.RECEIPT_TIP[ParkLift]", "A T-bar serves a park here: +4."],
   receiptMaxParks: ["SkiResort.Hub.RECEIPT_TIP_MAX[Parks]", "Terrain parks add their full 24."],
   receiptMaxEfficiency: ["SkiResort.Hub.RECEIPT_TIP_MAX[Efficiency]", "Efficiency is at its maximum."],
   detailShare: ["SkiResort.Hub.DETAIL[Share]", "Share of city tourism"],
@@ -530,6 +532,7 @@ export const HUB_LOC = {
   liftTowerRemoved: ["SkiResort.Hub.LIFT_TOWER_REMOVED", "A tower was removed by another tool."],
   liftNameTip: ["SkiResort.Hub.LIFT_NAME_TIP", "The name is stored on the base station, or on the top station while there is no base."],
   liftTramStorm: ["SkiResort.Hub.LIFT_TIP[TramStorm]", "Stops only in the strongest storms."],
+  liftTBarStorm: ["SkiResort.Hub.LIFT_TIP[TBarStorm]", "Keeps running in storms."],
   liftSignTip: ["SkiResort.Hub.LIFT_SIGN_TIP", "A lift is linked to the ski area of its base station."],
   // The picked lift's rider rows (LiftRiders.tsx). Riders are citizens in custody (SkiRiderSystem).
   // This text says what the player gets from Close lift: boarding stops, the chairs run empty, then stop.
@@ -702,6 +705,7 @@ export const HUB_LOC = {
   buildShortPatrol: ["SkiResort.Hub.BUILD_SHORT[Patrol]", "Covers the steep trails nearby."],
   buildShortGroomingShed: ["SkiResort.Hub.BUILD_SHORT[GroomingShed]", "The snow groomers' garage and workshop."],
   buildShortPumpHouse: ["SkiResort.Hub.BUILD_SHORT[PumpHouse]", "Houses the snowmaking pumps."],
+  buildShortTBar: ["SkiResort.Hub.BUILD_SHORT[TBar]", "Low cost. Keeps running in storms. Adds to a terrain park it serves."],
   buildTipDepot: ["SkiResort.Hub.BUILD_TIP_DEPOT", "It has 6 buses for the city's bus lines. Guests ride a line that stops at a lodge. No skier room, no score."],
   buildTipSchool: ["SkiResort.Hub.BUILD_TIP_SCHOOL", "+12 score while a <icon:green> trail or cat track is <icon:openpatchy>. Residents ski 20% more often."],
   /* the A-frame, Chalet and Grand tiles (buildItems.ts ROAD_OPTIONAL_LODGES): LodgeSupplyRule, BaseAreaRules.OutlineM */
@@ -2022,6 +2026,9 @@ export const ASSET_NAME: Readonly<Partial<Record<BuildItemId, LocEntry>>> = {
   liftTram: ["Assets.NAME[SkiTramHV]", "Aerial Tram"],
   baseStationTram: ["Assets.NAME[SkiTramBaseStationBuilding]", "Aerial Tram: Base Terminal"],
   topStationTram: ["Assets.NAME[SkiTramTopStationBuilding]", "Aerial Tram: Top Terminal"],
+  liftTbar: ["Assets.NAME[SkiTBarHV]", "T-Bar"],
+  baseStationTbar: ["Assets.NAME[SkiTBarBaseStationBuilding]", "T-Bar: Base Station"],
+  topStationTbar: ["Assets.NAME[SkiTBarTopStationBuilding]", "T-Bar: Top Station"],
 };
 
 /*
@@ -2033,6 +2040,7 @@ export const LIFT_TYPE: Readonly<Record<string, LocEntry>> = {
   detachable: ["SkiResort.Hub.LIFT_TYPE[detachable]", "Detachable"],
   gondola: ["SkiResort.Hub.LIFT_TYPE[gondola]", "Gondola"],
   tram: ["SkiResort.Hub.LIFT_TYPE[tram]", "Tram"],
+  tbar: ["SkiResort.Hub.LIFT_TYPE[tbar]", "T-bar"],
 };
 
 /* Our own lodge BUILDINGS by short name, by build item id: the Buildings tab's lodge chips and tiles, and the rows of the area's own

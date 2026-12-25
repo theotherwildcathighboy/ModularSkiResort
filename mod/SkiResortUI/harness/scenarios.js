@@ -491,7 +491,7 @@
   // contract 113: grooming sheds and pump houses. No area has one in the base; the "shed and pump house" scenarios below do.
   const operations = { needed: true, notice: false, startMonth: 9, open: true, gunSeason: true, groomerBuy: 45000, groomerSell: 22500, groomerUpkeep: 750,
     pumpBuy: 40000, pumpSell: 20000, pumpUpkeep: 1000, canBuyGroomer: true, canBuyPump: true, areas: [] };
-  const base = { hubOpen: false, contract: 131, operations, skiDay, residentSkiers, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
+  const base = { hubOpen: false, contract: 132, operations, skiDay, residentSkiers, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
     resorts: [], resortLive: [], selectedResort: NULL, runs: [], runLive: [], lifts: [], problems: [], city, pisteMap: true, follow: 0, history: [],
     liftLine: { available: true, active: false, state: "PickBase", type: "" }, quickRuns, lodgeParking, lodgeSeats, buildings,
     joinRefused: { trail: { index: 0, version: 0 }, partly: false, why: "", shortM: 0 },
@@ -1392,7 +1392,7 @@
     // tool in park mode shows the palette (Medium kicker picked); the trail map shows the oval badges and the legend item.
     const parkRuns = runs.map((r) => Object.assign({}, r, r.entity.index === 201 ? { park: true, parkSize: 2, parkFeatures: 9, parkStanding: 7, parkUpkeep: 520 }
       : r.entity.index === 202 ? { park: true, parkSize: 1, parkFeatures: 4, parkStanding: 4, parkUpkeep: 180 } : {}));
-    const parkLive = { parkValue: 16, parksCounted: 2 };
+    const parkLive = { parkValue: 16, parksCounted: 2, parkLiftValue: 0 };
     S["Ash Flat (runs, lifts, problems), terrain parks"] = ashWith({ runs: parkRuns }, parkLive);
     S["Ash Flat, no tool on (runs, lifts, problems), terrain parks"] = Object.assign({}, pick, { runs: parkRuns,
       resortLive: [Object.assign({}, pick.resortLive[0], parkLive), pick.resortLive[1]] });
@@ -1405,7 +1405,7 @@
     S["Trail map open, Ash Flat (runs, lifts, problems), terrain parks, back side"] = ashWith({ runs: parkRuns, trailMap: Object.assign({}, parkMap, { panoBack: true }) }, parkLive);
     // critique v1 M6: Trail 2's park with no lift serving the trail (the "Not counted" line); M4: Trail 2's park off, its 4 features kept
     const parkPick = (patch) => Object.assign({}, pick, { runs: parkRuns.map((r) => (r.entity.index === 202 ? Object.assign({}, r, patch) : r)),
-      resortLive: [Object.assign({}, pick.resortLive[0], { parkValue: 12, parksCounted: 1 }), pick.resortLive[1]] });
+      resortLive: [Object.assign({}, pick.resortLive[0], { parkValue: 12, parksCounted: 1, parkLiftValue: 4 }), pick.resortLive[1]] });
     S["Ash Flat, no tool on (runs, lifts, problems), terrain park unserved"] = parkPick({ served: false, servedBy: E(0) });
     S["Ash Flat, no tool on (runs, lifts, problems), terrain park off, kept"] = parkPick({ park: false, parkStanding: 0, parkUpkeep: 0 });
 

@@ -129,13 +129,14 @@ namespace SkiResortMod.Systems
         private const float UnknownHalfM = 12f;
 
         // prefab-local x0, x1, z0, z1 of the floor, pad and walls per lift type (SkiCatalog.Lifts order), base then top, from the station
-        // build scripts (lift_terminal.py, lift_terminal_detach.py, tram_station.py). Line side is -z.
+        // build scripts (lift_terminal.py, lift_terminal_detach.py, tram_station.py); the T-bar's from its manifests' bounds. Line side is -z.
         private static readonly float4[] s_Ground =
         {
             new float4(-3.8f, 4f, -5.5f, 8.6f),       new float4(-3.2f, 5.6f, -5.1f, 5.7f),
             new float4(-4.5f, 4.5f, -11.1f, 14f),     new float4(-4.5f, 4.5f, -12.1f, 10f),
             new float4(-6.25f, 6.25f, -11.1f, 14.35f), new float4(-6.25f, 6.25f, -12.1f, 10.35f),
             new float4(-8f, 16f, -12f, 12f),          new float4(-6f, 6f, -12f, 11.6f),
+            new float4(-5.7f, 3.6f, -3.5f, 3.7f),     new float4(-5.05f, 2f, -2.55f, 4.5f),
         };
 
         /// <summary><paramref name="axis"/> = StationAlign.Axis (the station's local -z in plan).</summary>

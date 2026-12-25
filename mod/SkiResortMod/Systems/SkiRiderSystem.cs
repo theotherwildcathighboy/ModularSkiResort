@@ -99,7 +99,7 @@ namespace SkiResortMod.Systems
     public sealed partial class SkiRiderSystem : GameSystemBase
     {
         /// <summary>Meters from a station's origin within which a carrier boards (base) or unloads (top). The spike's 14 m.</summary>
-        internal const float StationRadiusM = 14f;
+        internal const float StationRadiusM = SkiCustodyRules.StationRadiusM;
         private const int ProximityEvery = 8;        // render frames between board / unload passes
         private const int SweepEvery = 64;           // render frames between vanished / host / hold-window / power checks
         private const int CostSamples = 600;
@@ -562,14 +562,15 @@ namespace SkiResortMod.Systems
             if (LoadOf(v) == 0)
                 return 0UL;
             EntityManager em = EntityManager;
-            bool bench = KindOf(loop) == SkiCustodyRules.KindChair;
+            SkiCustodyRules.SeatLook look = LookOf(loop);
+            bool bench = look != SkiCustodyRules.SeatLook.Floor;
             bool known = loop.TypeIndex >= 0 && loop.TypeIndex < SkiCatalog.Lifts.Count;
             float top = known ? SkiCatalog.Lifts[loop.TypeIndex].SeatTopM : bench ? SkiCustodyRules.LegacySeatTopM : 0f;
             float z = known ? SkiCatalog.Lifts[loop.TypeIndex].SeatZM : bench ? SkiCustodyRules.LegacySeatZM : 0f;
             ulong taken = 0UL;
             foreach (Rider r in m_Riders.Values)
                 if (r.Vehicle == v && em.Exists(r.Body) && em.TryGetComponent(r.Body, out Relative rel))
-                    taken = SkiCustodyRules.Take(taken, SkiCustodyRules.SeatIndexOf(rel.m_Position, seats, bench, top, z));
+                    taken = SkiCustodyRules.Take(taken, SkiCustodyRules.SeatIndexOf(rel.m_Position, seats, look, top, z));
             return taken;
         }
 
@@ -845,8 +846,12 @@ namespace SkiResortMod.Systems
                 return SkiCustodyRules.KindCarriage;
             if (loop.TypeIndex >= 0 && loop.TypeIndex < SkiCatalog.Lifts.Count && SkiCatalog.Lifts[loop.TypeIndex].Id == "gondola")
                 return SkiCustodyRules.KindCabin;
-            return SkiCustodyRules.KindChair;
+            return SkiCustodyRules.KindChair;   // a T-bar too: the kind is saved, the look (LookOf) is not
         }
+
+        private static string LiftIdOf(in RideLoop loop) => SkiCatalog.LiftByIndex(loop.TypeIndex)?.Id;
+
+        private SkiCustodyRules.SeatLook LookOf(in RideLoop loop) => SkiCustodyRules.LookOf(KindOf(loop), LiftIdOf(loop));
 
         private static int SeatsOf(in RideLoop loop)
         {
@@ -860,15 +865,15 @@ namespace SkiResortMod.Systems
         private float3 SeatAt(in RideLoop loop, int seat)
         {
             int seats = SeatsOf(loop);
-            bool bench = KindOf(loop) == SkiCustodyRules.KindChair;
+            SkiCustodyRules.SeatLook look = LookOf(loop);
             if (loop.TypeIndex < 0 || loop.TypeIndex >= SkiCatalog.Lifts.Count)
-                return SkiCustodyRules.SeatOffset(seat, seats, bench);
+                return SkiCustodyRules.SeatOffset(seat, seats, look == SkiCustodyRules.SeatLook.Bench);
             LiftTypeDef def = SkiCatalog.Lifts[loop.TypeIndex];
-            return SkiCustodyRules.SeatOffset(seat, seats, bench, def.SeatTopM, def.SeatZM);
+            return SkiCustodyRules.SeatOffset(seat, seats, look, def.SeatTopM, def.SeatZM);
         }
 
         private ActivityType ActivityOf(in RideLoop loop) =>
-            KindOf(loop) == SkiCustodyRules.KindChair ? ActivityType.JoyRideSitting : ActivityType.Standing;
+            LookOf(loop) == SkiCustodyRules.SeatLook.Bench ? ActivityType.JoyRideSitting : ActivityType.Standing;
 
         private bool TryGate(in RideLoop loop, out bool held, out bool rowKnown) =>
             loop.Shuttle ? m_Tram.TryGetRideGate(loop.Base, loop.Top, out held, out rowKnown)
@@ -1098,7 +1103,7 @@ namespace SkiResortMod.Systems
                 float3 basePos = em.GetComponentData<Transform>(loop.Base).m_Position;
                 float3 topPos = Live(loop.Top) ? em.GetComponentData<Transform>(loop.Top).m_Position : new float3(float.NaN);
                 int seats = SeatsOf(loop);
-                bool bench = KindOf(loop) == SkiCustodyRules.KindChair;
+                float unloadM = SkiCustodyRules.UnloadRadiusM(LiftIdOf(loop));
                 uint ride = 0u;
                 if (held)
                     PauseLoadPointWatch(loop.Base, now);
@@ -1138,11 +1143,11 @@ namespace SkiResortMod.Systems
                         if (offPoint)
                             m_LoadPointMisses++;
                         long b0 = System.Diagnostics.Stopwatch.GetTimestamp();
-                        waiting = BoardFrom(loop, v, seats, bench, hold, line, dayOpen);
+                        waiting = BoardFrom(loop, v, seats, hold, line, dayOpen);
                         SkiWaitProbe.ProximityBoardMs += SkiFrameCost.Ms(b0);
                         SkiWaitProbe.ProximityBoards++;
                     }
-                    else if (!math.isnan(topPos.x) && LoadOf(v) > 0 && math.distancesq(p.xz, topPos.xz) < StationRadiusM * StationRadiusM)
+                    else if (!math.isnan(topPos.x) && LoadOf(v) > 0 && math.distancesq(p.xz, topPos.xz) < unloadM * unloadM)
                     {
                         long u0 = System.Diagnostics.Stopwatch.GetTimestamp();
                         UnloadAtTop(loop, v);
@@ -1156,7 +1161,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>Fills the free seats of carrier v from the holding anchor first, then the line (slot order). True while riders wait.</summary>
-        private bool BoardFrom(in RideLoop loop, Entity v, int seats, bool bench, Anchor hold, Anchor line, bool dayOpen)
+        private bool BoardFrom(in RideLoop loop, Entity v, int seats, Anchor hold, Anchor line, bool dayOpen)
         {
             int used = LoadOf(v);
             if (used >= seats)

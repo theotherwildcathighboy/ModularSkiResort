@@ -924,6 +924,10 @@ namespace SkiTestBridge
                 return "gondola";
             if (name.StartsWith("SkiTram", StringComparison.Ordinal))
                 return "tram";
+            if (name.StartsWith("SkiTBarHanger", StringComparison.Ordinal))
+                return "grip";
+            if (name.StartsWith("SkiTBarStick", StringComparison.Ordinal))
+                return "tbar";
             return name.StartsWith("SkiSkierCarrier", StringComparison.Ordinal) ? "skiCarrier" : name;
         }
 

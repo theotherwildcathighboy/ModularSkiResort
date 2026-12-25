@@ -379,6 +379,7 @@ namespace SkiResortMod.Systems
                     RadiusM = def != null ? def.ServeRadiusM : 0f,
                     TopMarginM = def != null ? def.TopMarginM : 0f,
                     TopXZ = TopXZOf(row.Top),
+                    ParkLift = def != null && def.ParkLift,
                 });
                 first += m_ServeCounts[r];
             }

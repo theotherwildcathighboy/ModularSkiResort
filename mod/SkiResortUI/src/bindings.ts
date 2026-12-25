@@ -22,7 +22,7 @@ export const GROUP = "skiResort";
  * only when C#'s `contract` equals this. On a mismatch, the panel shows the Build strip and the tree controls (CORE only) and
  * says why.
  */
-export const HUB_CONTRACT = 131;
+export const HUB_CONTRACT = 132;
 
 /** The `contract` value while the C# binding is absent (the fallback). Real contracts start at 1. */
 export const CONTRACT_ABSENT = 0;
@@ -216,7 +216,7 @@ export const RIDER_STATE = { Line: 0, Chair: 1, Holding: 2, SkiCarrier: 3, DeckS
 /** Names listed per lift (C# LiftRiderRules.ListMax). The view keeps this many fixed slots. */
 export const RIDER_LIST_MAX = 4;
 
-/** Build-strip ids: the 34 ids of the ONE C# table, SkiCatalog.cs BUILD-ITEMS, in its order. Gate
+/** Build-strip ids: the 37 ids of the ONE C# table, SkiCatalog.cs BUILD-ITEMS, in its order. Gate
  *  rule R16 compares the union, this list, BUILD_ITEM_PREFAB and buildItems.ts BUILD_ITEMS / BUILD_GROUPS /
  *  BUILD_ITEM_ICON with that table. C# owns what each id launches and which ids it SENDS. C# does not send a pending prefab
  *  that is not imported, and it does not send any item of a Shuttle lift type. The strip draws
@@ -228,6 +228,7 @@ export type BuildItemId =
   | "baseStationDetachable" | "topStationDetachable" | "liftDetachable"
   | "baseStationGondola" | "topStationGondola" | "liftGondola"
   | "baseStationTram" | "topStationTram" | "liftTram"
+  | "baseStationTbar" | "topStationTbar" | "liftTbar"
   | "runNatural" | "runGroomed" | "runSnowmaking" | "runNight" | "runCatTrack"
   | "safetyFence" | "ropeLine"
   | "snowShed08" | "snowShed16" | "snowShed24"
@@ -239,6 +240,7 @@ export const BUILD_ITEM_IDS: readonly BuildItemId[] = [
   "baseStationDetachable", "topStationDetachable", "liftDetachable",
   "baseStationGondola", "topStationGondola", "liftGondola",
   "baseStationTram", "topStationTram", "liftTram",
+  "baseStationTbar", "topStationTbar", "liftTbar",
   "runNatural", "runGroomed", "runSnowmaking", "runNight", "runCatTrack",
   "safetyFence", "ropeLine",
   "snowShed08", "snowShed16", "snowShed24",
@@ -271,6 +273,9 @@ export const BUILD_ITEM_PREFAB: Readonly<Record<BuildItemId, string>> = {
   baseStationTram: "SkiTramBaseStationBuilding",
   topStationTram: "SkiTramTopStationBuilding",
   liftTram: "SkiTramHV",
+  baseStationTbar: "SkiTBarBaseStationBuilding",
+  topStationTbar: "SkiTBarTopStationBuilding",
+  liftTbar: "SkiTBarHV",
   runNatural: "SkiRunNaturalA",
   runGroomed: "SkiRunGroomedA",
   runSnowmaking: "SkiRunSnowmakingA",
@@ -285,7 +290,7 @@ export const BUILD_ITEM_PREFAB: Readonly<Record<BuildItemId, string>> = {
 
 /** LiftRow.type: C# SkiCatalog.Lifts[i].Id, APPEND ONLY (Lifts[0] = fixedGrip forever). "" = unknown. Display only:
  *  the hub maps it to LIFT_TYPE[...] (hubText.ts). BUILD_ITEMS rows carry the same ids (gate R16). */
-export const LIFT_TYPE_IDS: readonly string[] = ["fixedGrip", "detachable", "gondola", "tram"];
+export const LIFT_TYPE_IDS: readonly string[] = ["fixedGrip", "detachable", "gondola", "tram", "tbar"];
 
 // ---- value shapes (C# -> UI). C# structs mirror them field for field -----------------------------
 
@@ -875,7 +880,7 @@ export interface QuickRunsLift {
   origin: number;
   /** 1-based place among the lifts of its origin: "P1" for a proposal, "Existing lift" for a pinned one (no number). */
   ordinal: number;
-  /** The lift type id (SkiCatalog LiftTypeDef.Id: fixedGrip, detachable, gondola, tram) for LIFT_TYPE. "" when unknown. */
+  /** The lift type id (SkiCatalog LiftTypeDef.Id: fixedGrip, detachable, gondola, tram, tbar) for LIFT_TYPE. "" when unknown. */
   typeKey: string;
   /** Plan pod index the lift serves (-1 none). */
   pod: number;
@@ -1420,6 +1425,8 @@ export interface ResortLive {
    *  the parks that count. 0 / 0 before a result or without a park. */
   parkValue: number;
   parksCounted: number;
+  /** The bonus of a T-bar that serves a counted park (4, once per area), not in parkValue. 0 without one. */
+  parkLiftValue: number;
   /** The street whose avalanche debris cuts the area off (SKI_DAY_STATE.CutOff), as its label shows it. "" when
    *  the area is not cut off or the street is gone. */
   cutOffRoad: string;

@@ -15,13 +15,14 @@ import type { BuildItem, CityStats, LiftRow, ProblemRow, ResortLive, ResortRow, 
 import { useT } from "../l10n";
 import type { Translate } from "../l10n";
 import {
-  bonusCapped, bonusParts, efficiencyAtFloor, factorRowsOf, gainShown, multiplierPct, scoreLabelCells, scoreTickRow, receiptMaxed, hotelShown, touristSpendingDrawn, hectares, liftsMissing, liftsSightseeing, liveOf, mountainFacts, lodgeBaseLabelKey, lodgeExtraShort, receiptPartsVariant, resultVariant, runsMissing, schoolBuiltOf,
+  bonusCapped, bonusParts, efficiencyAtFloor, factorRowsOf, gainShown, multiplierPct, parkScore, scoreLabelCells, scoreTickRow, receiptMaxed, hotelShown, touristSpendingDrawn, hectares, liftsMissing, liftsSightseeing, liveOf, mountainFacts, lodgeBaseLabelKey, lodgeExtraShort, receiptPartsVariant, resultVariant, runsMissing, schoolBuiltOf,
   closedWhy, convertWaiting, liftsSeasonKey, lodgesClosedKey, schoolFlagOf, schoolMissingOf, schoolState, scoreBarParts, varietyClosed, varietyMissing, verticalShort,
   PATROL_HUT_HA, PATROL_RADIUS_M, patrolShown, diminishingPct, todaySummer,
 } from "./hubRules";
 import type { VarietyNeed } from "./hubRules";
 import { IconText, MissingLine } from "./iconText";
 import { BAND_NAME, EDUCATION_LEVEL, HUB_FMT, HUB_LOC, LIFT_TYPE, LODGE_TIER, euClassEntry, factorEntry } from "./hubText";
+import { findBuildItem } from "./buildItems";
 import { euCounts } from "./units";
 import type { BuildItemId } from "../bindings";
 import {
@@ -275,7 +276,7 @@ function Receipt({ row, l, city, problems, build, areaRuns, waiting, t }: {
     VERTICAL: numArg(multiplierPct(l ? l.verticalMultiplier : -1), Unit.Percentage),
   };
   const partsVariant = receiptPartsVariant(l);   // The school and the terrain park terms join the sum while they add
-  const partsAll = { ...parts, SCHOOL: numArg(l ? l.schoolValue : -1, Unit.FloatSingleFraction), PARKS: numArg(l ? l.parkValue : -1, Unit.FloatSingleFraction) };
+  const partsAll = { ...parts, SCHOOL: numArg(l ? l.schoolValue : -1, Unit.FloatSingleFraction), PARKS: numArg(parkScore(l), Unit.FloatSingleFraction) };
   // The School row's flag. Built-but-0 has its own cause (the build strip's AlreadyBuilt lock = this shown sign has one).
   const schoolNow = schoolState(l, problems, row.sign, schoolBuiltOf(build));
   const why = closedWhy(l, waiting);   // why the resort closed the school and the lodges (the status line's reading)
@@ -368,6 +369,7 @@ function Receipt({ row, l, city, problems, build, areaRuns, waiting, t }: {
       <InfoLine sub op="+" label={t(HUB_LOC.receiptRowLifts)} value={parts.LIFTS}
         tip={<TipLines lines={[
           t(HUB_LOC.receiptTipLifts),
+          !!findBuildItem(build, "liftTbar") && t(HUB_LOC.receiptTipLiftsTBar),
           liftsSightseeing(l) && t(HUB_LOC.receiptTipLiftsSightseeing),
           liftsMiss && <MissingLine key="m" head={HUB_LOC.receiptMissingLifts} parts={[
             liftsMiss.noPower > 0 && <IconText key="p" entry={HUB_FMT.liftsMissingNoPower} args={{ N: numArg(liftsMiss.noPower, Unit.Integer) }} line />,
@@ -387,8 +389,11 @@ function Receipt({ row, l, city, problems, build, areaRuns, waiting, t }: {
         ]} />} />
       {/* The terrain park term, only while a park adds something (the best by size, 4 for each other, at most 24). */}
       {l && l.parkValue > 0 && (
-        <InfoLine sub op="+" label={t(HUB_LOC.receiptRowParks)} value={numArg(l.parkValue, Unit.FloatSingleFraction, false, false)}
-          tip={t(receiptMaxed(l, "parks") ? HUB_LOC.receiptMaxParks : HUB_LOC.receiptTipParks)} />
+        <InfoLine sub op="+" label={t(HUB_LOC.receiptRowParks)} value={numArg(parkScore(l), Unit.FloatSingleFraction, false, false)}
+          tip={<TipLines lines={[
+            t(receiptMaxed(l, "parks") ? HUB_LOC.receiptMaxParks : HUB_LOC.receiptTipParks),
+            l.parkLiftValue > 0 && t(HUB_LOC.receiptTipParkLift),
+          ]} />} />
       )}
       {/* The Variety row's flag at a glance (like the School row's "No green run"): the Warning glyph and the missing ratings' shapes. */}
       <InfoLine sub op="×" label={t(HUB_LOC.receiptRowVariety)}

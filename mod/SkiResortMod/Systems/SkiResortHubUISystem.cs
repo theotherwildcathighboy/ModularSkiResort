@@ -43,7 +43,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The contract number (bindings.ts HUB_CONTRACT). Bump both together whenever a binding, trigger, field or meaning
         /// changes (Engine notes: Near HubContract lists what each number appended).</summary>
-        public const int HubContract = 131;   // Engine notes: EngineNotes/SkiResortHubUISystem.md (Near HubContract) lists what each number appended
+        public const int HubContract = 132;   // Engine notes: EngineNotes/SkiResortHubUISystem.md (Near HubContract) lists what each number appended
 
         /// <summary>The `contract` value the UI reads as "C# absent" (bindings.ts CONTRACT_ABSENT). Pushed after the one-shot "!!!"
         /// until the next load: the UI then shows its "not connected" notice instead of launchers that do nothing.</summary>
@@ -167,6 +167,12 @@ namespace SkiResortMod.Systems
         // Offered this load. The row's ForbidMultiple for the AlreadyBuilt lock. The
         // row's luxury label (the DUMP only: no lock hangs on it). The per-load "drift logged" marks (one WARN per item per load).
         private readonly bool[] m_ItemSent = new bool[ItemCount];
+        /// <summary>A developer build also offers the lift types marked LiftTypeDef.DevOnly.</summary>
+#if SKI_DEV
+        private static readonly bool DevBuild = true;
+#else
+        private static readonly bool DevBuild = false;
+#endif
         private readonly bool[] m_ItemForbidMultiple = new bool[ItemCount];
         private readonly bool[] m_ItemLuxury = new bool[ItemCount];
         private readonly bool[] m_ItemDriftLogged = new bool[ItemCount];
@@ -2792,9 +2798,11 @@ namespace SkiResortMod.Systems
             }
             if (!m_ItemSent[item])
             {
-                // Found but not offered = an item of a Shuttle lift type: that happens only while TramShuttleSystem is not registered.
+                // Found but not offered = an item of a Shuttle lift type while TramShuttleSystem is not registered, or of a developer type
+                bool devOnly = SkiCatalog.LiftById(Items[item].LiftTypeId)?.DevOnly ?? false;
                 Mod.Log.Info($"Hub [launch] {id} refused — not offered this load (lift type '{Items[item].LiftTypeId}' " +
-                             $"moves as a Shuttle and TramShuttleSystem is not registered) ({source})");
+                             (devOnly ? "is offered in developer builds only" : "moves as a Shuttle and TramShuttleSystem is not registered") +
+                             $") ({source})");
                 LastTriggerText = $"launch {id}: not offered";
                 return;
             }
@@ -4336,6 +4344,8 @@ namespace SkiResortMod.Systems
                 writer.Write(Fin(r.ParkValue));
                 writer.PropertyName("parksCounted");
                 writer.Write(r.ParksCounted);
+                writer.PropertyName("parkLiftValue");
+                writer.Write(Fin(r.ParkLiftValue));
                 // The street that cuts the area off, as its label shows it ("" when not cut off). Every path writes it.
                 writer.PropertyName("cutOffRoad");
                 writer.Write(CutOffRoadName(r.CutOffRoad));
@@ -5171,8 +5181,10 @@ namespace SkiResortMod.Systems
                 bool expectedName = SkiCatalog.IsExpected(item.Prefab);
                 LiftTypeDef type = s_ItemTypeIndex[i] >= 0 ? SkiCatalog.LiftByIndex(s_ItemTypeIndex[i]) : null;
                 bool shuttle = type != null && type.Mover == MoverKind.Shuttle;
-                // The rule for every item: sent when (expected name or found), plus "a Shuttle item needs the tram mover registered".
-                m_ItemSent[i] = (expectedName || found) && (!shuttle || tramMoverRegistered) && !IsRetiredRunItem(item.Id);   // + two run tiles
+                // The rule for every item: sent when (expected name or found), plus "a Shuttle item needs the tram mover registered" and
+                // "a developer type needs a developer build".
+                m_ItemSent[i] = (expectedName || found) && (!shuttle || tramMoverRegistered) && !IsRetiredRunItem(item.Id) &&   // + two run tiles
+                                (DevBuild || type == null || !type.DevOnly);
                 if (m_ItemSent[i])
                     sent++;
                 if (expectedName)
@@ -5191,7 +5203,8 @@ namespace SkiResortMod.Systems
                         pendingFound.Append(", ");
                     // A found pending Shuttle item is offered once the mover is registered, so only the unregistered case is marked.
                     pendingFound.Append(item.Id).Append('=').Append(item.Prefab)
-                                .Append(shuttle && !tramMoverRegistered ? " (Shuttle: NOT offered, TramShuttleSystem not registered)" : "");
+                                .Append(shuttle && !tramMoverRegistered ? " (Shuttle: NOT offered, TramShuttleSystem not registered)" : "")
+                                .Append(!DevBuild && type != null && type.DevOnly ? " (NOT offered: developer builds only)" : "");
                 }
                 else
                 {
@@ -5327,7 +5340,7 @@ namespace SkiResortMod.Systems
             {
                 sb.Append(' ').Append(Items[i].Id).Append('[')
                   .Append(m_ItemPrefab[i] != null ? "ok" : "MISSING")
-                  .Append(m_ItemSent[i] ? "" : ", NOT SENT (" + (m_ItemPrefab[i] == null ? "pending" : "no tram mover") + ")")
+                  .Append(m_ItemSent[i] ? "" : ", NOT SENT (" + (m_ItemPrefab[i] == null ? "pending" : "not offered") + ")")
                   .Append(m_ItemLocked[i] ? ", locked " + ReasonKey(m_ItemReason[i]) : "")
                   .Append(Items[i].IsUpgrade && m_ItemForbidMultiple[i] ? ", one per sign" : "")
                   .Append(m_ItemLuxury[i] ? ", luxury" : "");

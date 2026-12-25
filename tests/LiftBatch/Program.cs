@@ -39,6 +39,7 @@ namespace LiftBatch
             if (Environment.GetEnvironmentVariable("LIFTBATCH_ONLY") == "tbar")
             {
                 TBarTests.Run(Check);
+                LiftIdsTests.Run(Check);
                 foreach (string line in TBarTests.Report)
                     Console.WriteLine("TBAR  " + line);
                 Console.WriteLine("SUMMARY  LiftBatch (TB only) checks=" + s_Checks + " failures=" + s_Failures);
@@ -329,6 +330,7 @@ namespace LiftBatch
             TBarTests.Run(Check);
             foreach (string line in TBarTests.Report)
                 Console.WriteLine("TBAR  " + line);
+            LiftIdsTests.Run(Check);
             BendTests.Run(Check);
             LaneFitTests.Run(Check);   // r61: the planner, the fit and the check on one rope model (LF-*)
             foreach (string line in LaneFitTests.Report)

@@ -105,7 +105,7 @@ namespace ResortBatch
         private static void AliasesEqualRows()
         {
             const string W = "catalog-guard-aliases";
-            Check(SkiCatalog.Lifts.Count == 4, W, "Lifts.Count = " + SkiCatalog.Lifts.Count + ", want 4 (round-2-contract §1.3)");
+            Check(SkiCatalog.Lifts.Count == 5, W, "Lifts.Count = " + SkiCatalog.Lifts.Count + ", want 5");
             Check(SkiCatalog.Lifts.Count > 0 && SkiCatalog.Lifts[0].Id == "fixedGrip", W,
                   "Lifts[0] is not fixedGrip (APPEND ONLY: the aliases below are row 0's)");
             Check(SkiCatalog.Lodges.Count == 5 && SkiCatalog.Lodges[0].Prefab == SkiCatalog.Names.LodgeAFrame, W,
@@ -277,6 +277,12 @@ namespace ResortBatch
                     LiftTypeDef d = SkiCatalog.Lifts[i];
                     if (d.Mover != MoverKind.Loop)
                         continue;
+                    if (d.DevOnly)   // its value stands in a line of its own, which only a developer build shows
+                    {
+                        Contains(loc, "SkiResort.Hub.RECEIPT_TIP[LiftsTBar]", W + "-t4", "adds " + d.ScoreValue.ToString("0", CultureInfo.InvariantCulture) + ".");
+                        Check(receipt.IndexOf("T-bar", StringComparison.OrdinalIgnoreCase) < 0, W + "-t4", receiptKey + " names a type that players cannot build");
+                        continue;
+                    }
                     string want = TypeWord(d.Id) + " " + d.ScoreValue.ToString("0", CultureInfo.InvariantCulture);
                     int at = receipt.IndexOf(want, StringComparison.Ordinal);
                     Check(at >= 0, W + "-t4", receiptKey + " = \"" + receipt + "\" lacks \"" + want + "\"");

@@ -466,6 +466,7 @@ const LADDER_TYPES = [
     // The gondola placeholder also holds the lattice towers (not planner members): tops from lift_tower.py GD_LATTICE (25 / 32 / 40).
     { ladder: 'GondolaLadder', twins: 'GondolaTwins', placeholder: 'SkiGondolaTowerPlaceholder', line: 'SkiGondolaHV',
       extra: { SkiGondolaLattice25: 25, SkiGondolaLattice32: 32, SkiGondolaLattice40: 40 } },
+    { ladder: 'TBarLadder', twins: 'TBarTwins', placeholder: 'SkiTBarTowerPlaceholder', line: 'SkiTBarHV' },
 ];
 const LADDER_MIN_GAP_M = 0.1, ANCHOR_TOL_M = 0.001;
 

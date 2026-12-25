@@ -342,6 +342,35 @@ namespace SkiResortMod.Systems
         /// the legacy bench offset (y 0, z 0.1). A cabin of an unknown type stands on its origin (y 0).</summary>
         public const float LegacySeatTopM = 0.4f, LegacySeatZM = 0.073f;
 
+        /// <summary>How a carrier holds its riders. Floor = a cabin (standing rows). Bench = a chair (they sit). Bar = a T-bar (they
+        /// stand on the snow, one on each side of the stick).</summary>
+        public enum SeatLook : byte { Floor = 0, Bench = 1, Bar = 2 }
+
+        /// <summary>The look of a carrier of <paramref name="kind"/> (Kind*) on a lift of <paramref name="liftId"/> (null = unknown: a
+        /// chair's bench).</summary>
+        public static SeatLook LookOf(byte kind, string liftId) =>
+            kind != KindChair ? SeatLook.Floor : liftId == "tbar" ? SeatLook.Bar : SeatLook.Bench;
+
+        /// <summary>The Relative position of a place on any carrier. A Bar's datum is the feet: seatTopM under and seatZM ahead of the
+        /// stick's origin, SeatPitchM apart.</summary>
+        public static float3 SeatOffset(int seat, int seats, SeatLook look, float seatTopM, float seatZM)
+        {
+            if (look != SeatLook.Bar)
+                return SeatOffset(seat, seats, look == SeatLook.Bench, seatTopM, seatZM);
+            int n = math.max(seats, 1);
+            return new float3((math.clamp(seat, 0, n - 1) - (n - 1) * 0.5f) * SeatPitchM, seatTopM, seatZM);
+        }
+
+        /// <summary>The riders' pitch across a bench or a bar, m.</summary>
+        public const float SeatPitchM = 0.6f;
+
+        /// <summary>How near the top station's origin a carrier of this lift lets its riders off, m. A T-bar's ride to the last meters
+        /// before the wheel; a chair's step off anywhere under the terminal.</summary>
+        public static float UnloadRadiusM(string liftId) => liftId == "tbar" ? TBarRules.UnloadFromM : StationRadiusM;
+
+        /// <summary>A carrier this near a station's origin is at the station, m.</summary>
+        public const float StationRadiusM = 14f;
+
         /// <summary>The Relative position of seat i on a chair of 'seats' seats (bench across x, 0.6 m apart, centered), or a cabin floor
         /// (rows of 4 across x, CabinPitchXM apart, rows CabinRowPitchM apart; a standing car of more than 8: CrowdAcross files, spread
         /// fill), centered.
@@ -411,13 +440,17 @@ namespace SkiResortMod.Systems
 
         /// <summary>The seat (0 .. seats - 1) whose SeatOffset is nearest <paramref name="at"/> (a rider's Relative position): how the
         /// boarding reads which seats a carrier's riders already hold.</summary>
-        public static int SeatIndexOf(float3 at, int seats, bool bench, float seatTopM, float seatZM)
+        public static int SeatIndexOf(float3 at, int seats, bool bench, float seatTopM, float seatZM) =>
+            SeatIndexOf(at, seats, bench ? SeatLook.Bench : SeatLook.Floor, seatTopM, seatZM);
+
+        /// <summary>SeatIndexOf on a carrier of any look.</summary>
+        public static int SeatIndexOf(float3 at, int seats, SeatLook look, float seatTopM, float seatZM)
         {
             int n = math.max(seats, 1), best = 0;
             float bestD = float.MaxValue;
             for (int k = 0; k < n; k++)
             {
-                float d = math.distancesq(at, SeatOffset(k, n, bench, seatTopM, seatZM));
+                float d = math.distancesq(at, SeatOffset(k, n, look, seatTopM, seatZM));
                 if (d < bestD)
                 {
                     bestD = d;
