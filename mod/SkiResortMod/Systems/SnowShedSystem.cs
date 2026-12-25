@@ -243,7 +243,7 @@ namespace SkiResortMod.Systems
                     if (EntityManager.HasComponent<PlaceableNetPieceData>(p))
                         EntityManager.SetComponentData(p, data);
                     else
-                        EntityManager.AddComponentData(p, data);   // structural: once per piece and session
+                        EntityManager.AddComponentData(p, data);   // perf-sync-ok: once per piece and session
                     pieces++;
                 }
             }
