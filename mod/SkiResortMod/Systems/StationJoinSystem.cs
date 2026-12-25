@@ -4,7 +4,7 @@
 // widens the band of the stub's net prefab just enough (StationJoinRules). StationJoinRestoreSystem puts the values back right after
 // CourseSplitSystem, in the same frame. So no save, no other net and no other tool ever sees the wider band.
 // It also puts the stub of a moved station back to the station's height: a move copies the offset of its old join (StubY).
-// No wider band: a station away from a loose end, a line that would run back through the building.
+// A stub whose TIP lies on the end gets that end by name, because the game would join the stub's inner node instead (JoinTip).
 // Engine notes: EngineNotes/StationJoinSystem.md
 
 using System;
@@ -37,13 +37,14 @@ namespace SkiResortMod.Systems
         private Entity m_Widened;            // the marker prefab while its band is widened, else Null
         private Bounds1 m_Default, m_Elevated;   // its own bands
         private Entity m_SaidEnd;            // the last line end that got a log line
+        private StationAlign.StubNode m_SaidOn;   // and the stub node that lay on it
         private int m_PerfSlot;              // SkiPerfMeter: this system's slot in the perf self-report (0 until its first update)
 
         /// <summary>A loose end of a lift line under a stub.</summary>
         private struct LooseEnd
         {
             public Entity Node;
-            public float Y;
+            public float3 Pos;
             public Bounds1 Line;   // the line's band there
         }
 
@@ -71,6 +72,7 @@ namespace SkiResortMod.Systems
             base.OnGameLoadingComplete(purpose, mode);
             Restore();
             m_SaidEnd = Entity.Null;
+            m_SaidOn = StationAlign.StubNode.None;
         }
 
         protected override void OnStopRunning()
@@ -134,8 +136,26 @@ namespace SkiResortMod.Systems
                         course.m_StartPosition.m_Position.y = course.m_EndPosition.m_Position.y = StationJoinRules.StubY(stationY);
                         EntityManager.SetComponentData(entities[i], course);
                     }
-                    if (m_Widened == Entity.Null && TryFindEnd(def, owners[i], course, out LooseEnd end))   // one station is placed at a time
-                        Widen(marker, def, stationY, end);
+                    if (m_Widened != Entity.Null || !TryFindEnd(def, owners[i], course, out LooseEnd end))   // one station is placed at a time
+                        continue;
+                    float2 axis = StationAlign.Axis(owners[i].m_Rotation);
+                    bool tipIsEnd = StationJoinRules.TipIsEnd(axis, course.m_StartPosition.m_Position.xz, course.m_EndPosition.m_Position.xz);
+                    float2 tip = (tipIsEnd ? course.m_EndPosition : course.m_StartPosition).m_Position.xz;
+                    float2 inner = (tipIsEnd ? course.m_StartPosition : course.m_EndPosition).m_Position.xz;
+                    float rise = stationY - end.Pos.y, maxRise = StationJoinRules.MaxRiseM(def.FrontLocalZ, def.StubTipLocalZ);
+                    StationAlign.StubNode on = StationAlign.StubNodeOn(tip, inner, end.Pos.xz);
+                    bool named = on == StationAlign.StubNode.Tip && StationJoinRules.InReach(rise, maxRise);
+                    if (m_SaidEnd != end.Node || m_SaidOn != on)
+                    {
+                        m_SaidEnd = end.Node;
+                        m_SaidOn = on;
+                        Mod.Log.Info($"{Tag}: {def.Prefab} on the loose line end {end.Node.Index}:{end.Node.Version}, {rise:F1} m over it (limit +-{maxRise:F1}), " +
+                                     $"line band {end.Line.min:F1}..{end.Line.max:F1}, stub node {on}{(named ? ", joined by name" : "")}");
+                    }
+                    if (named)
+                        JoinTip(entities[i], course, tipIsEnd, end);
+                    else
+                        Widen(marker, rise, maxRise, end);
                 }
             }
         }
@@ -180,7 +200,7 @@ namespace SkiResortMod.Systems
                 !EntityManager.TryGetComponent(next, out Node ahead) || StationAlign.LineLeavesBackward(axis, at.m_Position.xz, ahead.m_Position.xz) ||
                 !EntityManager.TryGetComponent(composition, out NetCompositionData data) || !IsLoose(node))
                 return false;
-            end = new LooseEnd { Node = node, Y = at.m_Position.y, Line = data.m_HeightRange };
+            end = new LooseEnd { Node = node, Pos = at.m_Position, Line = data.m_HeightRange };
             return true;
         }
 
@@ -209,19 +229,24 @@ namespace SkiResortMod.Systems
             return false;
         }
 
-        private void Widen(Entity marker, StationDef def, float stationY, LooseEnd end)
+        /// <summary>Gives the stub's tip the line's end as its node and keeps the inner node free. DisableMerge on both ends makes CourseSplitSystem
+        /// leave the course as it is (:252), so no band matters here.</summary>
+        private void JoinTip(Entity definition, NetCourse course, bool tipIsEnd, LooseEnd end)
+        {
+            ref CoursePos tip = ref (tipIsEnd ? ref course.m_EndPosition : ref course.m_StartPosition);
+            tip.m_Entity = end.Node;
+            tip.m_Position = end.Pos;
+            course.m_StartPosition.m_Flags |= CoursePosFlags.DisableMerge;
+            course.m_EndPosition.m_Flags |= CoursePosFlags.DisableMerge;
+            EntityManager.SetComponentData(definition, course);
+        }
+
+        private void Widen(Entity marker, float rise, float maxRise, LooseEnd end)
         {
             NetGeometryData geometry = EntityManager.GetComponentData<NetGeometryData>(marker);
-            float rise = stationY - end.Y, maxRise = StationJoinRules.MaxRiseM(def.FrontLocalZ, def.StubTipLocalZ);
             Bounds1 was = geometry.m_DefaultHeightRange;
             var band = new Bounds1(StationJoinRules.BandMin(was.min, end.Line.max, rise, maxRise),
                                    StationJoinRules.BandMax(was.max, end.Line.min, rise, maxRise));
-            if (m_SaidEnd != end.Node)
-            {
-                m_SaidEnd = end.Node;
-                Mod.Log.Info($"{Tag}: {def.Prefab} on the loose line end {end.Node.Index}:{end.Node.Version}, {rise:F1} m over it (limit +-{maxRise:F1}), " +
-                             $"line band {end.Line.min:F1}..{end.Line.max:F1}: stub band {was.min:F1}..{was.max:F1} -> {band.min:F1}..{band.max:F1}");
-            }
             if (!(band.min < was.min) && !(band.max > was.max))
                 return;
             m_Default = was;

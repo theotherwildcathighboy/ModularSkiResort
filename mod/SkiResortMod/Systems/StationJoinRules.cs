@@ -57,6 +57,17 @@ namespace SkiResortMod.Systems
         /// <summary>A stub node that carries an offset from an old join.</summary>
         public static bool OffStation(float nodeY, float stationY) => math.abs(nodeY - StubY(stationY)) > 0.01f;
 
+        /// <summary>The station stands no further over or under the line's end than a slope of MaxSlope brings it.</summary>
+        public static bool InReach(float rise, float maxRise) => math.abs(rise) <= maxRise;   // NaN compares false
+
+        /// <summary>The stub's course ends at its tip. The tip is the node further along the station's axis (StationAlign.Axis, toward the line).</summary>
+        public static bool TipIsEnd(float2 axis, float2 start, float2 end) => math.dot(end - start, axis) >= 0f;
+
+        /// <summary>The game's own join with the line's end ON the stub's tip takes the stub's inner node as well (CourseSplitSystem CheckNodeGeometry
+        /// :587): the end reaches back along the stub by half the width of the line's net, measured from 99 % of the stub.
+        /// <paramref name="stubM"/> = the length of the stub on the ground, so it is longer on a slope.</summary>
+        public static bool TipJoinTakesInner(float stubM, float lineWidth) => 0.99f * stubM <= 0.5f * lineWidth;
+
         /// <summary>The highest limit BandMax can give a station type.</summary>
         public static float HighestMax(float stubMax, float lineMin, float maxRise) => BandMax(stubMax, lineMin, -maxRise, maxRise);
 

@@ -1,6 +1,6 @@
 # StationJoinSystem: a station on steep ground joins the end of a line
 
-Engine citations are the 1.7.0f1 decompile. The rule is `StationJoinRules`, pure, tested by LiftBatch SJ-1 to SJ-6.
+Engine citations are the 1.7.0f1 decompile. The rule is `StationJoinRules`, pure, tested by LiftBatch SJ-1 to SJ-7.
 
 ## What went wrong
 
@@ -73,6 +73,24 @@ station. A top that had joined 17.8 m over an end then came with its outer node 
 - A station that lost its line keeps the offset until a new line starts there. `GenerateNodesSystem` takes a standing node's own height, not the
   height of the course. So `LiftLineToolSystem.LevelStub` puts the standing stub back when the station is picked. It does so only when
   nothing else hangs on the stub's nodes.
+
+## The tip on the line's end
+
+The object tool snaps either node of the stub onto the line's end. With the INNER node there, the game joins that node, and the tip stands free
+3 m further along the line. With the TIP there, the game joined the inner node too, and left the tip as a node of its own at the same place. The
+stub had no length, and the game said "Invalid shape".
+
+`CourseSplitSystem.CheckNodeGeometry` (:587) lets the end reach back along the stub by half the width of the line's net: 3 m, 4.1 m (gondola) or
+7.5 m (tram). It measures from 99 % of the stub, along the ground. The stub is 3 m long, so the reach covers all of it. `MergePositions`
+then gives the end to the start of the course, which comes first. The tip gets nothing, because the game never merges the two ends of a course. On a slope over about 14 % the stub is just
+long enough for the narrow lines. There the tip joins. The gondola and the tram fail on every slope. The height bands play no part in it.
+
+`StationJoinSystem.JoinTip` writes the line's end into the tip's `CoursePos.m_Entity` and sets `DisableMerge` on both ends. Then
+`CourseSplitSystem` finds no overlaps for this course (:252) and passes it on. No band is widened. The inner node keeps its own place.
+
+The game's edge search around the free stub node also renews the first two spans of the line (`GenerateNodesSystem.cs:347-433`). So
+`NodeReductionSystem` can merge them into one, and the first tower goes. Two conditions: the spans bend less than 1.8 degrees, and together they
+are not longer than the longest span of the type. This does not depend on the stub node that joins. Not measured in game.
 
 ## What stays
 

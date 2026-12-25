@@ -6,6 +6,7 @@
 // SJ-4 the reach is no larger than needed: unchanged over the limit, never narrower than the prefab's own band, no lower one for the tram.
 // SJ-5 bad numbers change nothing.
 // SJ-6 a station that joined on a slope and then moves to a level line end: its stub's old offset would part the bands.
+// SJ-7 the stub's tip on the line's end: the game would join the inner node instead. The T-bar base refused in game ("Invalid shape").
 
 using System;
 using System.Collections.Generic;
@@ -38,6 +39,7 @@ namespace LiftBatch
             Sj4Limits(stubMin, stubMax);
             Sj5BadNumbers(stubMin, stubMax);
             Sj6Moved(stubMin, stubMax);
+            Sj7Tip(stubMin, stubMax);
         }
 
         private static bool Check(bool ok, string where, string msg) => s_Check(ok, where, msg);
@@ -193,6 +195,52 @@ namespace LiftBatch
                 if (oldRise == -8f)
                     Check(!StationJoinRules.Joins(min, max, lineMin, lineMax, copied - Ground), W, at + "the copied height should not join (the fault)");
             }
+        }
+
+        /// <summary>The line starts at z 1575.24 and runs north, the station faces it with yaw 180. The game snaps either stub node onto the end.</summary>
+        private static void Sj7Tip(float stubMin, float stubMax)
+        {
+            const string W = "join/tip";
+            StationDef def = SkiCatalog.StationOf(SkiCatalog.LiftById("tbar").Index, StationRole.Base);
+            quaternion yaw = quaternion.RotateY(math.PI);
+            float2 axis = StationAlign.Axis(yaw), node = new float2(-919.99f, 1575.24f), next = new float2(-919.99f, 1587.74f);
+            Check(!StationAlign.LineLeavesBackward(axis, node, next), W, "the line leaves ahead of the stub");
+            foreach ((float z, StationAlign.StubNode want) in new[] { (1567.24f, StationAlign.StubNode.Tip), (1567f, StationAlign.StubNode.Tip),
+                                                                     (1570.24f, StationAlign.StubNode.Inner), (1558f, StationAlign.StubNode.None) })
+            {
+                var at = new float3(-919.99f, 596.1f, z);
+                float2 tip = StationAlign.StubTip(at, yaw, def.StubTipLocalZ, def.StubTipLocalX).xz, inner = StationAlign.StubInner(at, yaw, def.StubTipLocalZ, def.StubTipLocalX).xz;
+                StationAlign.StubNode on = StationAlign.StubNodeOn(tip, inner, node);
+                Check(on == want, W, "station at z " + F(z) + ": the end lies on " + on + ", expected " + want);
+                Check(StationJoinRules.TipIsEnd(axis, inner, tip) && !StationJoinRules.TipIsEnd(axis, tip, inner), W, "station at z " + F(z) + ": the tip is not found");
+            }
+            // The bands were not the fault: the prefab's own band touches this line as well.
+            LiftTowerPlanConstants.NetHeightRange("tbar", out float lineMin, out float lineMax);
+            float maxRise = StationJoinRules.MaxRiseM(def.FrontLocalZ, def.StubTipLocalZ);
+            Check(StationJoinRules.Joins(stubMin, stubMax, lineMin, lineMax, -1.9f) && StationJoinRules.InReach(-1.9f, maxRise), W, "1.9 m under the end");
+            // On the ground there (13 %) the game joined the inner node. That holds for every lift type.
+            foreach (LiftTypeDef type in SkiCatalog.Lifts)
+            {
+                if (!Width(type.PiecePrefab, out float width))
+                    continue;
+                float Stub(float slope) => StationAlign.StubLengthM * math.sqrt(1f + slope * slope);
+                Check(StationJoinRules.TipJoinTakesInner(Stub(0f), width), W, type.Id + ": level");
+                Check(StationJoinRules.TipJoinTakesInner(Stub(0.13f), width), W, type.Id + ": 13 %");
+                Check(StationJoinRules.TipJoinTakesInner(Stub(0.43f), width) == width > 6.5f, W, type.Id + ": 43 %, only the wide lines (gondola, tram) take the inner node");
+            }
+            Check(!StationJoinRules.InReach(float.NaN, 10f) && !StationJoinRules.InReach(maxRise + 0.1f, maxRise) && !StationJoinRules.InReach(-maxRise - 0.1f, maxRise), W, "reach");
+        }
+
+        /// <summary>m_Width of a net piece in gamedata-mirror.</summary>
+        private static bool Width(string piece, out float width)
+        {
+            width = float.NaN;
+            string path = CatalogTests.RepoFile("gamedata-mirror/ImportedData/" + piece + "/" + piece + ".Prefab");
+            Match m = path == null ? Match.Empty : Regex.Match(File.ReadAllText(path), @"""m_Width"":\s*([0-9.]+)");
+            if (!Check(m.Success, "join/mirror", piece + ": no m_Width"))
+                return false;
+            width = float.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture);
+            return true;
         }
 
         private static void Sj5BadNumbers(float stubMin, float stubMax)
