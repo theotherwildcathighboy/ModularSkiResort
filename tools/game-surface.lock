@@ -277,6 +277,7 @@ type Game.Net.EdgeIterator struct 94346fa958 m_Edges:BufferLookup<ConnectedEdge>
 type Game.Net.EdgeIteratorValue struct b79373bbc0 m_Edge:Entity m_End:bool m_Middle:bool
 type Game.Net.EdgeLane struct 958fcac839 burst:r:SkiLodgeParkingSystem m_EdgeDelta:float2 m_ConnectedStartCount:byte m_ConnectedEndCount:byte
 type Game.Net.Elevation struct e5f51fdf85 m_Elevation:float2
+type Game.Net.Fixed struct 14d20ccaf8 m_Index:int
 type Game.Net.FlowDirection enum decbe3155e None=0 Forward=1 Backward=2 Both=3
 type Game.Net.GarageLane struct 92233f9032 burst:r:SkiLodgeParkingSystem m_ParkingFee:ushort m_ComfortFactor:ushort m_VehicleCount:ushort m_VehicleCapacity:ushort
 type Game.Net.Gate struct 767c7d7cdd m_Domain:Entity
@@ -885,6 +886,7 @@ type Game.Tools.GenerateObjectsSystem class 5914204906
 type Game.Tools.Hidden struct 1d74800bde
 type Game.Tools.NetCourse struct 00ed3d64c9 m_StartPosition:CoursePos m_EndPosition:CoursePos m_Curve:Bezier4x3 m_Elevation:float2 m_Length:float m_FixedIndex:int
 type Game.Tools.NetToolSystem class 5854f2da86
+type Game.Tools.NodeReductionSystem class f7767a12b6
 type Game.Tools.ObjectDefinition struct 70d6fc7b07 m_Position:float3 m_LocalPosition:float3 m_Scale:float3 m_Rotation:quaternion m_LocalRotation:quaternion m_Elevation:float m_Intensity:float m_Age:float m_IsDecoration:bool m_ParentMesh:int m_GroupIndex:int m_Probability:int m_PrefabSubIndex:int m_ColorVariationNumber:byte
 type Game.Tools.ObjectToolBaseSystem class 19f399fa2d
 type Game.Tools.ObjectToolSystem class 223ebc9674
@@ -1018,6 +1020,7 @@ anchor LiftLineIconSystem after Game.Net.ConnectionWarningSystem ModificationEnd
 anchor LiftLineTooltipSystem after Game.UI.Tooltip.TempCostTooltipSystem UITooltip
 anchor LiftPowerCueSystem after Game.Simulation.ElectricityStatusSystem GameSimulation interval{return 128;} offset{return 127;}
 anchor LiftReconnectSystem before Game.Net.LaneSystem Modification4
+anchor LiftTowerKeepSystem before Game.Tools.NodeReductionSystem Modification2B
 anchor LiftTowerPlanOverlaySystem before Game.Rendering.OverlayRenderSystem Rendering
 anchor PowerBridgeSystem before Game.Simulation.ElectricityBuildingGraphSystem Modification4B
 anchor PowerJoinRefusalSystem before Game.Tools.ValidationSystem.Components ModificationEnd

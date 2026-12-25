@@ -121,6 +121,18 @@ The game's edge search around the free stub node also renews the first two spans
 are not longer than the longest span of the type. This does not depend on the stub node that joins. Seen in
 game with a T-bar base: spans of 12.5 and 10 m became one, and 8 line towers became 7.
 
+`LiftTowerKeepSystem` adds `Game.Net.Fixed` (index 0) to the preview nodes of standing lift line towers, before `NodeReductionSystem` runs. Its
+query leaves out nodes with `Fixed` (:1001). Only our own line prefabs count (`LiftLineTypes`). Roads, power lines and pipes merge as before.
+
+- Nothing is saved. `ApplyNetSystem` copies named components to the standing node, and `Fixed` is not one of them (:397-418). A node with
+  `TempFlags.Replace` would become the standing node with all its components, so it gets no mark.
+- Other readers use `Fixed` of the edge, or of the standing net. The preview edges get none.
+- The lift tool does not count on the merge. It deletes towers with a `Delete` definition per span and builds the gap from fresh nodes. The loose
+  end of the old line keeps its tower, as the plan shows it. Before, the game could merge that one away too.
+- `LiftRespaceSystem` makes no net definitions, so it has no preview nodes.
+
+Read in the decompile, not yet seen in game.
+
 ## A small move along the line
 
 A station moved a few meters can join the same end again. The game said "Overlapping items". Two causes, both in `GenerateNodesSystem`:

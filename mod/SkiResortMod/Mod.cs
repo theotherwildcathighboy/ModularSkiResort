@@ -542,6 +542,9 @@ namespace SkiResortMod
             // A station moved a little keeps the line's end node. Anchor is load-bearing: FindOwnersSystem2 has just given the new stub its
             // station, and NodeReductionSystem and SubObjectSystem read the node's owner later in Modification2B.
             updateSystem.UpdateAfter<StationMoveNodeSystem, Game.Tools.FindOwnersSystem2>(SystemUpdatePhase.Modification2B);
+            // The towers of a standing lift line stay when a station joins its end. Anchor is load-bearing: GenerateNodesSystem has made the
+            // preview nodes (Modification1), and NodeReductionSystem merges the spans.
+            updateSystem.UpdateBefore<LiftTowerKeepSystem, Game.Tools.NodeReductionSystem>(SystemUpdatePhase.Modification2B);
 
             // Slope heat-map overlay. Anchor is load-bearing: OverlayRenderSystem consumes and clears the overlay lists each frame
             // (OverlayRenderSystem.cs:781, 790), so our strips must be added BEFORE it in Rendering.

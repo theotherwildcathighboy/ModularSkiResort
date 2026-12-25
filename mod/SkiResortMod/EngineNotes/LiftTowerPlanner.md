@@ -440,6 +440,7 @@ Limits checked for one 3 km edge:
   Workaround: rebuild the section with the lift tool.
 - Elevation segmentation (CourseSplitSystem.cs:2884-3040, `m_ElevatedLength`) is off while the tool is open, because ShoreLine gates it.
   `NodeReductionSystem` merges collinear Temp edges only for nodes with `Temp.m_Original`, so fresh tool nodes never merge.
+  `LiftTowerKeepSystem` keeps the standing ones too (StationJoinSystem.md, "The first tower").
 - Rope sag is linear in length (4*d*h*t(1-t), LaneSystem.cs:4128-4134): 12 m mid-span at 3 km with the tram's 0.004, exact at any length.
   Every span is tested at every 10 m sample with the sag, floor = cabin bottom (rope - 10.5 m drop) >= 5 m over the high side.
 - Terrain cut: ceiling = chord + 11.75 for the tram, and a clear plan keeps the ground <= chord + 10.75 - sag, so a clear span never cuts.

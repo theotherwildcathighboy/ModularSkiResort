@@ -281,7 +281,9 @@ namespace LiftBatch
             Check(!StationJoinRules.NamesOldStub(true, false, true, true, false), W, "a station that leaves its line: the end would lose its tower");
             Check(StationJoinRules.TakesOwner(false, false, false, true), W, "the end does not go back to its station");
             Check(!StationJoinRules.TakesOwner(false, false, true, true), W, "the end of a line whose station leaves or is deleted stays with the station");
-            int named = 0, taken = 0;
+            Check(StationJoinRules.KeepsTower(true, true, false), W, "a standing tower can be merged away");
+            Check(!StationJoinRules.KeepsTower(false, true, false), W, "a node of another net is marked");
+            int named = 0, taken = 0, kept = 0;
             for (int m = 0; m < 32; m++)
             {
                 bool Bit(int b) => (m >> b & 1) != 0;
@@ -289,8 +291,10 @@ namespace LiftBatch
                     named++;
                 if (m < 16 && StationJoinRules.TakesOwner(Bit(0), Bit(1), Bit(2), Bit(3)))
                     taken++;
+                if (m < 8 && StationJoinRules.KeepsTower(Bit(0), Bit(1), Bit(2)))
+                    kept++;
             }
-            Check(named == 1 && taken == 1, W, named + " and " + taken + " combinations, expected 1 and 1");
+            Check(named == 1 && taken == 1 && kept == 1, W, named + ", " + taken + " and " + kept + " combinations, expected 1 each");
         }
 
         /// <summary>m_Width of a net piece in gamedata-mirror.</summary>

@@ -161,6 +161,7 @@ Notes...
 - A lift station that snaps to the end of a lift line on gentle ground is no longer refused with "Invalid shape".
 - A lift station now always snaps to a lift line with its line side right at the line's end.
 - A lift station with its line can be moved up to 3 m along the line again without "Overlapping items".
+- A station placed at the end of a lift line no longer removes the line's nearest tower.
 - "Lift line needed" no longer stays over a finished lift whose line was drawn before its station.
 - After you load a city, closed trails with enough snow now open at the next opening hour. Until now they could stay closed for one more day.
 - Renaming or editing a closed trail no longer opens it at night or out of season.

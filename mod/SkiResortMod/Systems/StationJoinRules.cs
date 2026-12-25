@@ -107,6 +107,10 @@ namespace SkiResortMod.Systems
         public static bool TakesOwner(bool hasOwner, bool nodeGoes, bool stubGoes, bool standingEndIsStations) =>
             !hasOwner && !nodeGoes && !stubGoes && standingEndIsStations;
 
+        /// <summary>A preview node is a standing tower of a lift line, which the game must not merge away. A node the player adds, deletes or replaces
+        /// stays with the game: the apply makes a replaced node the standing one, with everything on it.</summary>
+        public static bool KeepsTower(bool ofLiftLine, bool stands, bool goes) => ofLiftLine && stands && !goes;
+
         /// <summary>The highest limit BandMax can give a station type.</summary>
         public static float HighestMax(float stubMax, float lineMin, float maxRise) => BandMax(stubMax, lineMin, -maxRise, maxRise);
 
