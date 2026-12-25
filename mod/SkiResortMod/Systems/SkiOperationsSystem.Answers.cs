@@ -216,10 +216,10 @@ namespace SkiResortMod.Systems
         internal bool Rated => m_Rated;
 
         /// <summary>What tonight's drives of a ski area are made from (Net, Plan, Tours, Sheds of the input). The tours' lists name its trails
-        /// and sheds. False with nothing to drive: the grace, no shed, no plan.</summary>
+        /// and sheds. False with nothing to drive: the grace, no shed, no plan, the season over.</summary>
         internal bool TryNightInput(Entity gate, SnowcatNightInput into, out NightTours tours)
         {
-            tours = InForceFor(gate) && m_Rated ? ToursTonight(gate) : null;
+            tours = InForceFor(gate) && m_Rated && GroomsTonight(gate) ? ToursTonight(gate) : null;
             if (tours == null || tours.Tours.Count == 0 || !m_Areas.TryGetValue(gate, out Area a))
                 return false;
             into.Net = a.Net;

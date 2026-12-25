@@ -35,7 +35,8 @@ namespace TrailBatch
                 float date = (hour + 0.5f) / 288f;
                 bool open = SeasonWindowRules.Open(w, date, SnowGunPlumeRules.InOpenSeason("Any", date, w.WinterStart, w.WinterEnd));
                 int key = SeasonWindowRules.Key(w, year, date);
-                trail = TrailSnowRules.GatedState(trail, snow(hour) ? 1f : 0f, ref held, 1f, hour % 24 == 7, open, true, SeasonWindowRules.Over(w, date));
+                trail = TrailSnowRules.GatedState(trail, snow(hour) ? 1f : 0f, ref held, 1f, hour % 24 == 7, open, true,
+                    TrailSnowRules.SeasonEnds(SeasonWindowRules.Over(w, date), hour % 24 == 7, hour % 24));
                 bool noRun = trail != RunSnowState.Open;
                 OffSeasonRules.Step(ref area, noRun, (uint)(i * 10923), OffSeasonRules.StaysInSeason(open, opened, key));
                 if (OffSeasonRules.MarksOpened(area, noRun, open))

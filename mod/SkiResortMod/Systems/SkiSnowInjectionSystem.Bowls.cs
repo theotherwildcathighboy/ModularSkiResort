@@ -79,7 +79,7 @@ namespace SkiResortMod.Systems
             bool morning = had && TrailSnowRules.PassedMorningCheck(b.Hour, hour, (frame - b.Frame) / RunSnowRules.FramesPerGameHour);
             // out of the open season a bowl does not open (one truth with the trails, RunSnowRules.SeasonGate)
             state = float.IsNaN(share) ? RunSnowState.Unknown
-                : RunSnowRules.SeasonGate(prevBowl, RunSnowRules.NextState(prevBowl, share), m_Seasons.IsOpen(sign), morning && m_Seasons.IsOver(sign));
+                : RunSnowRules.SeasonGate(prevBowl, RunSnowRules.NextState(prevBowl, share), m_Seasons.IsOpen(sign), TrailSnowRules.SeasonEnds(m_Seasons.IsOver(sign), morning, hour));
             AreaClosedState route = had ? b.Route : default;
             if (state != RunSnowState.Unknown)
             {

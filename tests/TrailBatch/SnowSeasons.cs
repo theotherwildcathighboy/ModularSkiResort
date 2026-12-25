@@ -26,6 +26,7 @@ namespace TrailBatch
             R125Year();
             R125Header();
             R254Season();
+            R338LastNight();
         }
 
         // TB-R254: the area's season (OffSeasonRules.Step with StaysInSeason) on real dates, one game day per month, as OffSeasonStaffSystem runs
@@ -134,16 +135,18 @@ namespace TrailBatch
                   TrailSnowRules.GatedState(RunSnowState.Unknown, 0.9f, ref h0, 0f, false, false) == RunSnowState.Closed &&
                   TrailSnowRules.GatedState(RunSnowState.Unknown, 0.2f, ref h0, 0f, false, true) == RunSnowState.Closed, "TB-R125-1e",
                   "Unknown: the share decides at once, never open out of the open season");
-            // outside the player's own months: an open trail closes at the morning check, with any snow and not before, and nothing opens
+            // outside the player's own months: an open trail closes from midnight to the morning check, with any snow, and nothing opens
             float h1 = 9f;
-            Check(TrailSnowRules.GatedState(RunSnowState.Open, 1f, ref h1, 0.1f, false, false, true, true) == RunSnowState.Open &&
-                  TrailSnowRules.GatedState(RunSnowState.Open, 1f, ref h1, 0.1f, true, false, true, true) == RunSnowState.Closed && h1 == 0f &&
+            Check(TrailSnowRules.SeasonEnds(true, false, 0.0) && TrailSnowRules.SeasonEnds(true, false, 6.9) && TrailSnowRules.SeasonEnds(true, true, 7.1) &&
+                  !TrailSnowRules.SeasonEnds(true, false, 7.1) && !TrailSnowRules.SeasonEnds(true, false, 23.9) && !TrailSnowRules.SeasonEnds(false, true, 3.0) &&
+                  TrailSnowRules.GatedState(RunSnowState.Open, 1f, ref h1, 0.1f, true, false, true) == RunSnowState.Open &&
+                  TrailSnowRules.GatedState(RunSnowState.Open, 1f, ref h1, 0.1f, false, false, false, true) == RunSnowState.Closed && h1 == 0f &&
                   TrailSnowRules.GatedState(RunSnowState.Unknown, 1f, ref h1, 0f, false, false, true, true) == RunSnowState.Closed &&
                   TrailSnowRules.GatedState(RunSnowState.Closed, 1f, ref h1, 9f, true, false, true, true) == RunSnowState.Closed &&
                   RunSnowRules.SeasonGate(RunSnowState.Open, RunSnowState.Open, false, true) == RunSnowState.Closed &&
                   RunSnowRules.SeasonGate(RunSnowState.Open, RunSnowState.Open, false) == RunSnowState.Open &&
                   RunSnowRules.SeasonGate(RunSnowState.Closed, RunSnowState.Open, false) == RunSnowState.Closed, "TB-R330-1",
-                  "a trail stays open after the player's last month, closes before the morning check, or closes with the automatic dates while its snow holds");
+                  "a trail stays open after the player's last month, closes by day, or closes with the automatic dates while its snow holds");
             Check(TrailSnowRules.PassedMorningCheck(6.9, 7.1, 0.2) && !TrailSnowRules.PassedMorningCheck(7.1, 9.0, 1.9) && TrailSnowRules.PassedMorningCheck(20.0, 7.5, 11.5) &&
                   TrailSnowRules.PassedMorningCheck(9.0, 10.0, 25.0) && !TrailSnowRules.PassedMorningCheck(double.NaN, 7.5, 1.0), "TB-R330-1",
                   "a bowl or a 1.0 run misses a morning check between two reads, or sees one that was not there");
@@ -156,6 +159,53 @@ namespace TrailBatch
                   "TB-R125-1f", "the open season: November to May on a December winter; the winter name does not open out of the window (r132), a summer name never opens");
             Check(SnowGunPlumeRules.InGunSeason("SeasonAutumn", 9f / 12f + 0.01f, ws, we) && !Open(10), "TB-R125-1f",
                   "October: the guns build the base, no trail opens yet");
+        }
+
+        // TB-R338: two ski areas around the end of B's months, deep snow on both, in steps of a tenth of an hour from March to May (one day a month)
+        private static void R338LastNight()
+        {
+            const string W = "TB-R338";
+            var c = new SeasonClimate { WinterStart = 11f / 12f, WinterEnd = 14f / 12f };
+            SeasonWindow map = SeasonWindowRules.Automatic(c, 0);
+            // A: the map's months (November to May). B: December to March. The third: the player's October to May.
+            var windows = new[] { map, SeasonWindowRules.OwnMonths(c, 11, 2), SeasonWindowRules.OwnMonths(c, 9, 4) };
+            var state = new[] { RunSnowState.Open, RunSnowState.Open, RunSnowState.Open };
+            int[] closedAt = { -1, -1, -1 }, lastGroom = { -1, -1, -1 };
+            float held = 0f;
+            const int day = 240;   // steps a day
+            for (int step = 0; step < 3 * day; step++)   // from March 1, 0:00
+            {
+                double hour = step % day / 10.0;
+                float date = (float)((2.0 + step / (double)day) / 12.0);
+                float night = SeasonWindowRules.NightDate(date, hour, 12);
+                bool check = step % day == 70;
+                for (int a = 0; a < windows.Length; a++)
+                {
+                    SeasonWindow w = windows[a];
+                    bool open = SeasonWindowRules.Open(w, date, SnowGunPlumeRules.InOpenSeason("SeasonSpring", date, c.WinterStart, c.WinterEnd));
+                    state[a] = TrailSnowRules.GatedState(state[a], 1f, ref held, 0.1f, check, open, hour > 7.0 && hour < 18.0,
+                        TrailSnowRules.SeasonEnds(SeasonWindowRules.Over(w, date), check, hour));
+                    if (state[a] == RunSnowState.Closed && closedAt[a] < 0)
+                        closedAt[a] = step;
+                    bool grooms = OffSeasonRules.GroomsTonight(
+                        SeasonWindowRules.Guns(w, night, SnowGunPlumeRules.InGunSeason("SeasonSpring", night, c.WinterStart, c.WinterEnd)),
+                        SeasonWindowRules.Open(w, night, SnowGunPlumeRules.InOpenSeason("SeasonSpring", night, c.WinterStart, c.WinterEnd)),
+                        SeasonWindowRules.Over(w, night), state[a] == RunSnowState.Open);
+                    if (grooms)
+                        lastGroom[a] = step;
+                }
+            }
+            Check(closedAt[1] == day, W, $"B closes {(closedAt[1] - day) / 10.0} h after midnight of the first day after its last month");
+            Check(lastGroom[1] == day / 2 - 1, W, $"the groomers of B stop {(lastGroom[1] + 1 - day / 2) / 10.0} h after noon of its last day");
+            Check(closedAt[0] < 0 && closedAt[2] < 0 && lastGroom[0] > 2 * day && lastGroom[2] > 2 * day, W, "an area whose season goes on closed or lost its groomers with B");
+            // after the map's own months an open trail keeps its groomers, a closed one has none; in the player's months neither has
+            Check(OffSeasonRules.GroomsTonight(false, false, false, true) && !OffSeasonRules.GroomsTonight(false, false, false, false) &&
+                  !OffSeasonRules.GroomsTonight(false, false, true, true) && OffSeasonRules.GroomsTonight(true, false, true, false) &&
+                  OffSeasonRules.GroomsTonight(false, true, false, false), W, "GroomsTonight");
+            // the night before the opening month belongs to the season, over the New Year too
+            float eve = SeasonWindowRules.NightDate((10f + 23f / 24f) / 12f, 23.0, 12), year = SeasonWindowRules.NightDate((11f + 0.75f) / 12f, 18.0, 12);
+            Check(SeasonWindowRules.InDates(windows[1], eve) && (year < 0.001f || year > 0.999f) && SeasonWindowRules.NightDate(0.3f, 11.9, 12) == 0.3f, W,
+                  FormattableString.Invariant($"NightDate: {eve:0.0000} before December 1, {year:0.0000} before January 1"));
         }
 
         // TB-R125-2

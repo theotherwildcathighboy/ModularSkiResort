@@ -2514,7 +2514,7 @@ namespace SkiResortMod.Systems
                 next.Gap = RunSnowRules.Gap(share, openShare, worstIsBottom);
                 // the area's season gate and the one truth (RunSnowRules.SeasonGate / OpenFactor): the factor is 0 unless the state is Open
                 Entity sign = m_Seasons.AreaOf(input.Run);
-                next.State = RunSnowRules.SeasonGate(prevState, RunSnowRules.NextState(prevState, openShare), m_Seasons.IsOpen(sign), morning && m_Seasons.IsOver(sign));
+                next.State = RunSnowRules.SeasonGate(prevState, RunSnowRules.NextState(prevState, openShare), m_Seasons.IsOpen(sign), TrailSnowRules.SeasonEnds(m_Seasons.IsOver(sign), morning, hour));
                 if (isTrack)
                     QueueTrackSave(input.Run, next.State);
                 float m = RunSnowRules.OpenFactor(next.State, openShare);

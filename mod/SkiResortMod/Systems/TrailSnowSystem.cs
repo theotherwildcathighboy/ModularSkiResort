@@ -222,11 +222,11 @@ namespace SkiResortMod.Systems
                     m_Traffic.TryGetValue(e, out float[] traffic);
                     RunSnowState before = m.State;
                     int look = m.LookVersion;
-                    env.Night = m.Features.Lights ? groomLit : groomUnlit;
                     Entity sign = m_Seasons.AreaOf(e);
+                    env.Night = (m.Features.Lights ? groomLit : groomUnlit) && m_Operations.GroomsTonight(sign);
                     env.GunSeason = m_Seasons.GunsMayRun(sign);
                     env.OpenSeason = m_Seasons.IsOpen(sign);
-                    env.SeasonOver = m_Seasons.IsOver(sign);
+                    env.SeasonEnds = TrailSnowRules.SeasonEnds(m_Seasons.IsOver(sign), check, hour);
                     // a cat track without an area serves the whole city
                     env.NoPisteOpen = phase == 1 && (sign == Entity.Null ? m_OpenPistes.Count == 0 : !m_OpenPistes.Contains(sign));
                     TrailSnowRules.Step(m, env, natural, traffic);
