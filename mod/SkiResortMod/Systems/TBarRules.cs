@@ -1,5 +1,5 @@
 // TBarRules: the T-bar's pure rules: the pose of the hanger, the stick and the riders, the reach that follows the snow, the eases at both
-// ends, the limits of a line, the height band of the rope, the tower choice. Pure (Unity.Mathematics only). tests/LiftBatch TB-1 to TB-18.
+// ends, the limits of a line, the height band of the rope, the tower choice. Pure (Unity.Mathematics only). tests/LiftBatch TB-1 to TB-24.
 // Frames: Unity's left-handed world, y up. A bar's local frame is X right, Y up, Z forward (the travel direction).
 // A T-bar carrier is a HANGER (clamp, neck and spring box, fixed to the rope) and a STICK (cord, handle and crossbar) that slides in it.
 // REACH = the distance from the rope point to the crossbar along the stick. RAKE = the lean of the whole bar, the bottom back.
@@ -11,7 +11,7 @@ using Unity.Mathematics;
 namespace SkiResortMod.Systems
 {
     /// <summary>Why a T-bar line cannot be built. The names of the locale keys: TBarRules.KeyOf.</summary>
-    internal enum TBarRefusal : byte { None = 0, TooShort, TooLong, Grade, Downhill, Tilt, Road, Water, Band }
+    internal enum TBarRefusal : byte { None = 0, TooShort, TooLong, Grade, Downhill, Tilt, Road, Water, Band, TopEdge }
 
     /// <summary>The ground under the riders' track (terrain plus the drawn track), as a struct so a Burst job can use the reach rule.</summary>
     internal interface ITBarGround
@@ -70,6 +70,14 @@ namespace SkiResortMod.Systems
         public const float MaxWaterM = 0.1f;
         /// <summary>Tower spans, m, and the sag at mid-span as a share of the span (0.4 m at 40 m), growing with the span.</summary>
         public const float SpanMinM = 10f, SpanTypicalM = 40f, SpanMaxM = 50f, SagRatio = 0.01f;
+        /// <summary>The first tower's distance from a station's stub tip, m: never nearer than the first (the game joins a span that ends
+        /// within 11 m of the tip), and no farther than the second where the planner can choose.</summary>
+        public const float FirstTowerM = 12f, FirstTowerMaxM = 20f;
+        /// <summary>The planner lets a station stand this much too low before it refuses the ground there, m.</summary>
+        public const float StationSlackM = 0.10f;
+        /// <summary>Before the top station the ground must be level for this far, m: no tower may stand there to lift the rope over the edge of
+        /// the hill. Steeper than LevelGrade counts as not level.</summary>
+        public const float LevelTopM = 12f, LevelGrade = 0.05f;
         /// <summary>The empty bar keeps this over the snow in a span, m.</summary>
         public const float EmptyClearM = 0.50f;
         /// <summary>The most the rope may bend up at a tower with hold-down wheels: 8 degrees (two wheels).</summary>
@@ -90,6 +98,14 @@ namespace SkiResortMod.Systems
             float mid = 0.5f * (TrackInnerM + TrackOuterM), half = 0.5f * (TrackOuterM - TrackInnerM);
             return math.lerp(TrackMidLiftM, TrackEdgeLiftM, Smooth(math.abs(outM - mid) / half));
         }
+
+        /// <summary>The most that snow raises the surface under the skis over TrackMidLiftM, m. Snow depth is no height in the game: the drawn
+        /// snow of a trail rises 0.12 m per meter of depth and stops at this (TrailRibbonRules.MaxDepthLiftM, reached at 1.25 m).</summary>
+        public const float WinterLiftM = 0.15f, WinterLiftFromM = 15f;
+
+        /// <summary>The lift the planner counts at <paramref name="stationM"/> meters from the nearer station: none at the station (the
+        /// track lies on its cleared pad), all of it from WinterLiftFromM on.</summary>
+        public static float WinterLift(float stationM) => WinterLiftM * math.saturate(stationM / WinterLiftFromM);
 
         // ================================================================ the eases
 
@@ -192,6 +208,16 @@ namespace SkiResortMod.Systems
         /// <summary>The highest rope over the bare GROUND on this grade: never over the highest tower.</summary>
         public static float RopeMax(float grade) =>
             math.min(TowerRopeM(Tower48), TrackMidLiftM + RopeHeight(MaxReachM - ReachMarginM, grade));
+
+        /// <summary>The reaches a line may be planned with, m.</summary>
+        public const float RideReachMinM = RestReachM - SinkM, RideReachMaxM = MaxReachM - ReachMarginM;
+
+        /// <summary>How far the riders' feet are behind the rope point of a pulling bar, m.</summary>
+        public static float FeetBehindM(float reach) => reach * math.sin(RakeRad) - FeetAheadM;
+
+        /// <summary>The rope's height for a pulling bar with this reach whose riders' feet stand over bare ground at
+        /// <paramref name="feetGroundY"/> (plus the drawn track): RawReach turned around, on any ground.</summary>
+        public static float RideRopeY(float feetGroundY, float reach) => feetGroundY + TrackMidLiftM + CrossbarM + reach * math.cos(RakeRad);
 
         // ================================================================ the towers
 
@@ -313,6 +339,7 @@ namespace SkiResortMod.Systems
                 case TBarRefusal.Road: return "TBAR_ROAD";
                 case TBarRefusal.Water: return "TBAR_WATER";
                 case TBarRefusal.Band: return "TBAR_BAND";
+                case TBarRefusal.TopEdge: return "TBAR_TOP";
                 default: return null;
             }
         }

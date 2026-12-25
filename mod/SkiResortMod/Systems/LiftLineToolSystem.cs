@@ -84,7 +84,7 @@ namespace SkiResortMod.Systems
         internal LiftTypeDef PresetType => m_Preset;
         /// <summary>The notice line of the tooltip (a LocaleEN SkiResort.LiftTool.* key), else null. A refusal shows for NoticeSeconds and
         /// wins while live. Under it, the STANDING notices show for as long as the plan has the condition. The notices are: the line runs
-        /// along another lift, a crossing that cannot be built (CROSS_*), a station faces away, the line crosses another lift (CROSSES_OVER
+        /// along another lift, a crossing that cannot be built (CROSS_*), ground a T-bar cannot use (TBAR_*), a station faces away, the line crosses another lift (CROSSES_OVER
         /// / CROSSES_UNDER / CROSSES, LiftLineInput.CrossKey), SUNK / SUNK_END (a station end, or a ground end's coming station, sinks the
         /// carriers), and BEND. BEND means the line turns the rope by more than LiftAlignMath.BendWarnDeg where it joins a built line at a
         /// loose end. It is a warning, never a refusal. Then comes the open-ground end hint (the second end is open ground).</summary>
@@ -92,6 +92,7 @@ namespace SkiResortMod.Systems
             m_Notice.HasValue && UnityEngine.Time.unscaledTime - m_NoticeTime < NoticeSeconds ? m_Notice
             : m_AlongStanding ? T("ALONG")
             : m_CrossRefused ? CrossNotice()
+            : m_TBarRefusal != TBarRefusal.None ? TBarNotice()
             : m_BackwardStanding ? T("BACKWARD")
             : m_CrossKey != null ? CrossNotice()
             : m_SunkStanding != null ? T(m_SunkStanding)
@@ -175,6 +176,9 @@ namespace SkiResortMod.Systems
         private readonly List<LiftPlanCrossing> m_Crossings = new List<LiftPlanCrossing>();
         // Road keep-outs: CollectKeepouts fills them before each plan. WarnKeepouts logs a tower the planner still put there.
         private readonly List<float2> m_Keepouts = new List<float2>();
+        private bool m_RoadOnTrack;            // T-bar only: a road, track or path lies on the riders' track (CollectKeepouts, per plan)
+        private TBarRefusal m_TBarRefusal;     // the ground or the planned rope does not suit a T-bar: Build is refused (WarnTBar, per plan)
+        private WaterSystem m_Water;
         private readonly HashSet<string> m_CompositionChecked = new HashSet<string>();
         private bool m_AlongStanding;   // the current line runs along another lift: Build is refused (WarnAlong sets it per plan, Reset clears it)
         private float m_BendStandingDeg;   // the plan bend over the warning angle at a loose-end joint, else 0 (WarnBend per plan, Reset clears it)
@@ -192,6 +196,7 @@ namespace SkiResortMod.Systems
             base.OnCreate();   // ToolBaseSystem.cs:292-316: registers the tool and its proxies
             m_Barrier = World.GetOrCreateSystemManaged<ToolOutputBarrier>();
             m_TerrainSystem = World.GetOrCreateSystemManaged<TerrainSystem>();
+            m_Water = World.GetOrCreateSystemManaged<WaterSystem>();
             m_Overlay = World.GetOrCreateSystemManaged<OverlayRenderSystem>();
             m_Census = World.GetOrCreateSystemManaged<LiftCensusSystem>();
             m_Catalog = World.GetOrCreateSystemManaged<SkiPrefabCatalogSystem>();
@@ -615,6 +620,11 @@ namespace SkiResortMod.Systems
                     "say why)", CrossNotice());
                 return;
             }
+            if (m_TBarRefusal != TBarRefusal.None)
+            {
+                Say($"LiftLine [build]: refused — not a line for a T-bar ({m_TBarRefusal})", TBarNotice());
+                return;
+            }
             m_BuildRequested = true;
         }
 
@@ -792,6 +802,8 @@ namespace SkiResortMod.Systems
                 return "ALONG";
             if (m_CrossRefused)
                 return m_CrossKey ?? "CROSS";
+            if (m_TBarRefusal != TBarRefusal.None)
+                return TBarRules.KeyOf(m_TBarRefusal);
             if (m_BackwardStanding)
                 return "BACKWARD";
             return null;
@@ -1191,7 +1203,8 @@ namespace SkiResortMod.Systems
             }
             float3 a = EndPos(m_Base), b = EndPos(end);
             bool bothStations = m_Base.Kind == LiftLineEndKind.Station && end.Kind == LiftLineEndKind.Station;
-            float min = LiftLineInput.MinLengthM(m_C, bothStations);
+            bool looseEnd = m_Base.Kind == LiftLineEndKind.LooseEnd || end.Kind == LiftLineEndKind.LooseEnd;
+            float min = LiftLineInput.MinLengthM(m_C, bothStations, looseEnd);
             if (math.distance(a.xz, b.xz) < min)
             {
                 Say($"LiftLine [pick]: the ends are {math.distance(a.xz, b.xz):F0} m apart — under {min:F0} m, too short for a line",
@@ -1686,6 +1699,7 @@ namespace SkiResortMod.Systems
             WarnAlong(edit);
             WarnCrossing(plan);
             WarnKeepouts(plan, edit);
+            WarnTBar(plan, edit, sampler);
             WarnBackward();
             WarnBend();
         }
@@ -1702,6 +1716,45 @@ namespace SkiResortMod.Systems
             if (m_BendStandingDeg > 0f)
                 Mod.Log.Warn($"LiftLine [plan]: BEND — the rope turns {m_BendStandingDeg:F1}° at {Describe(a >= b ? m_Base : m_Top)} " +
                              $"(warning above {LiftAlignMath.BendWarnDeg:F0}°; building stays allowed)");
+        }
+
+        /// <summary>A T-bar's riders ski up on the snow, so the ground decides whether the line can be built (LiftLineInput.TBarLine). While
+        /// a reason stands, the tooltip shows it and RequestBuild refuses. Only new lines are judged: a built one keeps running.</summary>
+        private void WarnTBar(LiftTowerPlan plan, LiftLineEdit edit, LiftTerrainSampler ground)
+        {
+            m_TBarRefusal = TBarRefusal.None;
+            if (!m_C.FollowsGround)
+                return;
+            WaterSurfaceData<SurfaceWater> water = m_Water.GetSurfaceData(out JobHandle deps);
+            deps.Complete();
+            LiftTerrainSampler depth = water.depths.IsCreated ? (s, l) => WaterUtils.SampleDepth(ref water, edit.PointAt(s, l)) : (LiftTerrainSampler)null;
+            bool baseIsB = LiftLineInput.BaseIsB(RoleOf(m_Base), RoleOf(m_Top), edit.RopeA, edit.RopeB);
+            bool looseEnd = m_Base.Kind == LiftLineEndKind.LooseEnd || m_Top.Kind == LiftLineEndKind.LooseEnd;
+            m_TBarRefusal = LiftLineInput.TBarLine(plan, baseIsB, looseEnd, ground, m_RoadOnTrack, depth);
+            if (m_TBarRefusal != TBarRefusal.None)
+                Mod.Log.Warn($"LiftLine [plan]: {TBarRules.KeyOf(m_TBarRefusal)} — not a line for a T-bar ({m_TBarRefusal}; base at end " +
+                             $"{(baseIsB ? "B" : "A")}), so Build is refused");
+        }
+
+        private StationRole? RoleOf(LineEnd end) =>
+            end.Kind == LiftLineEndKind.Station && EntityManager.TryGetComponent(end.Station, out PrefabRef pr) &&
+            m_Census.TryGetStationDef(pr.m_Prefab, out StationDef sd) ? sd.Role : (StationRole?)null;
+
+        /// <summary>The sentence of m_TBarRefusal (literal keys, so LiftBatch LP-31 sees each one).</summary>
+        private LocalizedString TBarNotice()
+        {
+            switch (m_TBarRefusal)
+            {
+                case TBarRefusal.TooShort: return T("TOO_SHORT", ("MIN", M(TBarRules.MinLengthM)));
+                case TBarRefusal.TooLong: return T("TBAR_LONG", ("MAX", M(TBarRules.MaxLengthM)));
+                case TBarRefusal.Grade: return T("TBAR_GRADE");
+                case TBarRefusal.Downhill: return T("TBAR_DOWN");
+                case TBarRefusal.Tilt: return T("TBAR_TILT");
+                case TBarRefusal.Road: return T("TBAR_ROAD");
+                case TBarRefusal.Water: return T("TBAR_WATER");
+                case TBarRefusal.TopEdge: return T("TBAR_TOP", ("MIN", M(TBarRules.LevelTopM)));
+                default: return T("TBAR_BAND");
+            }
         }
 
         private float JoinBend(LineEnd end, LineEnd other)
@@ -1809,6 +1862,7 @@ namespace SkiResortMod.Systems
         private void CollectKeepouts(LiftLineEdit edit)
         {
             m_Keepouts.Clear();
+            m_RoadOnTrack = false;
             float head = edit.C.HalfWidthM + LiftLineEdit.KeepoutClearM;
             using (var edges = m_LineEdgeQuery.ToEntityArray(Unity.Collections.Allocator.Temp))
             {
@@ -1835,6 +1889,7 @@ namespace SkiResortMod.Systems
                         float2 next = MathUtils.Position(curve, q * 0.25f).xz;
                         if (edit.KeepoutOf(prev, next, half + head, out float2 stretch))
                             m_Keepouts.Add(stretch);
+                        m_RoadOnTrack |= edit.C.FollowsGround && edit.KeepoutOf(prev, next, half + TBarRules.TrackOuterM, out _);
                         prev = next;
                     }
                 }
@@ -2457,6 +2512,8 @@ namespace SkiResortMod.Systems
             m_SameTypeCrossing = false;
             m_CrossKey = null;
             m_CrossRefused = false;
+            m_TBarRefusal = TBarRefusal.None;
+            m_RoadOnTrack = false;
             m_CrossNeedM = 0f;
             m_Crossings.Clear();
             m_AlongStanding = false;

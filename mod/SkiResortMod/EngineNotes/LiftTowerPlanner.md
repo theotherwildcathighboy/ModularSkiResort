@@ -40,7 +40,28 @@ Constants provenance:
   b / c by d*m_Hanging*4/3. The result is a parabola 4*d*m_Hanging*t(1-t) (mid-span sag = d*m_Hanging).
 - floor margin(t) = rope(t) - CarrierDropM - high(t) - floor(t) (>= 0 required). floor(t) = FloorM, ramped near a station end (Station
   ends below).
-- rope height(t) = rope(t) - center(t) (<= MaxRopeAboveGroundM when that is > 0, the tram has no cap).
+- rope height(t) = rope(t) - center(t) (<= MaxRopeAboveGroundM when that is > 0, the tram has no cap). The cap is an array per sample
+  (`m_Cap`). Every type except the T-bar has the same number in all places.
+
+### The T-bar's band (`SampleBand`, `FollowsGround`)
+T-bar riders stand on the snow, so the rope must follow the ground in a band. The bar has a reach of 2.58 to 4.41 m at a rake of 15
+degrees (`TBarRules`). Each sample gets its own floor and its own cap:
+- Both are measured to the ground under the riders' feet, on the up lane. The feet are 0.5 to 1.0 m behind the rope point.
+- The floor counts the snow of a full winter. Snow depth is no height in the game. Only the drawn snow rises, by 0.15 m at most
+  (`WinterLiftM`). The cap counts none, so the reach holds in every season. Near a station the track lies on the cleared pad, and the
+  extra lift fades out.
+- The floor also keeps an empty bar 0.5 m over the ground under both lanes.
+- A plan with a sample outside the band is not clear. The planner then adds a tower or takes a taller one. If nothing helps, the lift tool
+  refuses the line (`LiftLineInput.TBarLine`).
+
+Differences to the other types:
+- A sample is every 2.5 m, plus one at the last place for a tower before the top. The place of that tower decides whether a steep line can
+  be built.
+- The first tower stands 12 m or more from the stub tip (the game joins a nearer span to the station). A tower is worth its price when it
+  brings the first span down to about 20 m (`EndCost`, at most two extra towers).
+- The 44 wins where several towers serve alike, then the 48, then the 41 (`MemberAt`). Phase (c) keeps a clear line as the search made it.
+- The hill must end about 12 m before the top station. The rope leaves the last tower for a fixed height at the station, and no tower may
+  stand at the edge. A slope that runs up to the station works to about 12 %. With 12 m of level ground every grade to 45 % works.
 
 ## Phases
 - (a) Anchors: the planner splits the station-to-station chord (or a seed-to-seed span) that has a violation where the terrain forces it.

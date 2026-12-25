@@ -2970,6 +2970,8 @@ namespace SkiResortMod
                 { "SkiResort.LiftTool.PLAN_LOW", "Towers: {TOWERS}, length {LENGTH}. The red part hangs too close to the ground: add a tower or move one." },
                 { "SkiResort.LiftTool.PLAN_HIGH", "Towers: {TOWERS}, length {LENGTH}. The purple part runs too high above the ground: add a tower under it." },
                 { "SkiResort.LiftTool.PLAN_STEEP", "Towers: {TOWERS}, length {LENGTH}. The red part is too steep for this lift: move the tower beside it, or pick flatter ends." },
+                // A T-bar span out of its band, too low or too high (red). The notice says why it cannot be built (TBAR_BAND).
+                { "SkiResort.LiftTool.PLAN_BAND", "Towers: {TOWERS}, length {LENGTH}." },
                 // Every span clears, but a tower's rope bends past its sheave train's cap (the red tower).
                 { "SkiResort.LiftTool.PLAN_TRAIN", "Towers: {TOWERS}, length {LENGTH}. The rope bends past what the red tower's wheels can follow: move it or the end. The lift still runs." },
                 // Every span clears, but the rope bends over a tram tower's saddle past the planner's saddle cap (the red tower).
@@ -3016,6 +3018,15 @@ namespace SkiResortMod
                 { "SkiResort.LiftTool.CROSS_SAME_TYPE", "Cannot build: crosses a lift of its own type, and the game cannot keep the two apart there." },
                 // ALONG: the line runs on top of another lift (within 8 m, 10 deg, over 15 m); the game would merge them, so Build is refused
                 { "SkiResort.LiftTool.ALONG", "Cannot build: the line runs along another lift, and the game would merge the two." },
+                // A T-bar pulls its riders up on the snow, so the ground decides (LiftLineInput.TBarLine): Build is refused.
+                { "SkiResort.LiftTool.TBAR_GRADE", "Cannot build: part of this slope is steeper than 45%, too steep for a T-bar." },
+                { "SkiResort.LiftTool.TBAR_DOWN", "Cannot build: the track goes downhill on the way up, and riders would ski into their bar." },
+                { "SkiResort.LiftTool.TBAR_TILT", "Cannot build: the ground tilts too much to the side for a T-bar track." },
+                { "SkiResort.LiftTool.TBAR_BAND", "Cannot build: the ground under the red part is too uneven for the bars to reach the riders." },
+                { "SkiResort.LiftTool.TBAR_TOP", "Cannot build: a T-bar needs {MIN} of level ground in front of its top station, where riders let go of the bar." },
+                { "SkiResort.LiftTool.TBAR_ROAD", "Cannot build: a road, track or path crosses the line, and T-bar riders ski on the ground." },
+                { "SkiResort.LiftTool.TBAR_WATER", "Cannot build: the line crosses water, and T-bar riders ski on the ground." },
+                { "SkiResort.LiftTool.TBAR_LONG", "Cannot build: a T-bar can be at most {MAX} long." },
                 // A loose-end joint that turns the line by more than LiftAlignMath.BendWarnDeg: a standing warning, never a refusal.
                 { "SkiResort.LiftTool.BEND", "The rope turns {DEG} where this line joins the built one. Real lift lines turn 5° or less at a tower." },
                 { "SkiResort.LiftTool.OPEN_END", "This end is open ground: place a station here to finish the lift." },

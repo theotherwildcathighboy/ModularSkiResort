@@ -1406,7 +1406,8 @@ function run(srcDir) {
     // money 5800 -> 5950: a pass by the player's season months (its worth, and the season left for a late buyer; 138 over).
     // money 5950 -> 6190: passes sold out, in a line of its own with the numbers (three lines, one shows), and what the limit is made of (197 over).
     // lifts 2820 -> 2850, build 3520 -> 3570: a T-bar's storm line and its menu line (24 and 68 characters, drawn for a T-bar only).
-    const HUB_TEXT_BUDGET = { overview: 19800, trails: 11010, lifts: 2850, guests: 5650, buildings: 1360, money: 6190, history: 2250, build: 3570, tools: 13640 };
+    // tools 13640 -> 14290: why the ground does not suit a T-bar, one sentence each (eight reasons, one shows; 625 over).
+    const HUB_TEXT_BUDGET = { overview: 19800, trails: 11010, lifts: 2850, guests: 5650, buildings: 1360, money: 6190, history: 2250, build: 3570, tools: 14290 };
     const VIEW_FILES = {
       overview: ["OverviewView", "StatusBlock", "ViewTiles", "SyncCard", "MergeCard", "MergedFold", "SnowReport", "TodayCard", "HubHeader", "StartCard", "BusCard"],
       trails: ["RunsView", "RunList", "RunPropControls", "QuickRunsControls", "ConvertCard", "TrailMap", "TreeControls", "SeasonDates"],

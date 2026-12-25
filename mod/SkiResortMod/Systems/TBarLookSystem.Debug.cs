@@ -371,6 +371,17 @@ namespace SkiResortMod.Systems
             m_TopS = m_ArcAt[n];
             Samples(out float[] mid, out float[] left, out float[] right);
             m_Refusal = TBarRules.KeyOf(TBarRules.LineRefusal(math.max(m_LengthM, TBarRules.MinLengthM), mid, left, right, SampleStepM, false, 0f)) ?? "none";
+            // The towers here stand at even distances, not where the lift tool's planner puts them, so a bump can come near the rope.
+            var snow = new Snow { Look = this };
+            float lo = float.MaxValue, hi = float.MinValue;
+            for (float d = TBarRules.LoadPointM; d < m_LengthM - TBarRules.UnloadFromM; d += 0.5f)
+            {
+                float reach = TBarRules.RawReach(ref snow, RopePoint(d, TBarRules.HalfGaugeM), m_Dir, m_Setup.Rake, m_Setup.Ahead);
+                lo = math.min(lo, reach);
+                hi = math.max(hi, reach);
+            }
+            if (TBarRules.BandRefusal(lo, hi) != TBarRefusal.None)
+                m_Refusal = m_Refusal == "none" ? TBarRules.KeyOf(TBarRefusal.Band) : m_Refusal + ", " + TBarRules.KeyOf(TBarRefusal.Band);
         }
 
         private int[] m_Towers = Array.Empty<int>();

@@ -214,6 +214,8 @@ namespace TrailBatch
             Check(SkierRibbonRules.PathShare(50f, 40f, 300f) == 1f && SkierRibbonRules.PathShare(40f - SkierRibbonRules.ExitRampM, 40f, 300f) == 0f &&
                   SkierRibbonRules.PathShare(300f + SkierRibbonRules.ExitRampM, 40f, 300f) == 0f && SkierRibbonRules.PathShare(37f, 40f, 300f) == 0.5f,
                   "SR-3a", "the glide-in and lead-out ramps");
+            Check(TBarRules.WinterLiftM == TrailRibbonRules.MaxDepthLiftM && TBarRules.TrackMidLiftM == TrailRibbonRules.BaseLiftM,
+                  "SR-3g", "the T-bar's planner counts another snow lift than the ribbon draws");
             float worstStep = 0f;
             foreach (float simSpeed in new[] { 1f, 8f })
             {

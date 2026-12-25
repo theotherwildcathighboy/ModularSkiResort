@@ -147,6 +147,7 @@
     <Compile Include="..\..\mod\SkiResortMod\Systems\TrailLightRules.cs" Link="TrailLightRules.cs" />
     <!-- r109 P6: the skiers stand on the ribbon (SR-1..SR-4, SkierRibbon.cs); SkiCarrierRules for the gear pose (SC-12R / SC-16R) -->
     <Compile Include="SkierRibbon.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\TBarRules.cs" Link="TBarRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkierRibbonRules.cs" Link="SkierRibbonRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiCarrierRules.cs" Link="SkiCarrierRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkierClear.cs" Link="SkierClear.cs" />

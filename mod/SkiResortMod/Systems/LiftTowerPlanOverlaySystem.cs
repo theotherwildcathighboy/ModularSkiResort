@@ -61,32 +61,34 @@ namespace SkiResortMod.Systems
             var a = new List<float3>();
             var b = new List<float3>();
             var cls = new List<byte>();
-            float cap = plan.Constants.MaxRopeAboveGroundM;
+            bool capped = plan.Constants.MaxRopeAboveGroundM > 0f, band = plan.Constants.FollowsGround;
             float[] s = plan.SampleAlongM;
             for (int span = 0; span < plan.Spans.Length; span++)
             {
                 float from = plan.Nodes[span].AlongM, to = plan.Nodes[span + 1].AlongM;
                 float prevAlong = from;
-                float prevMargin = float.NaN, prevAbove = float.NaN;
+                float prevMargin = float.NaN, prevOver = float.NaN;
                 for (int q = 0; q < s.Length; q++)
                 {
                     if (s[q] < from - 1e-3f || s[q] > to + 1e-3f)
                         continue;
                     float margin = plan.MarginAt(span, q);
-                    float above = plan.RopeAt(span, s[q]) - plan.SampleCentreM[q];
+                    float over = plan.RopeAt(span, s[q]) - plan.SampleCentreM[q] - plan.SampleCapM[q];   // above the highest rope allowed
                     if (!float.IsNaN(prevMargin) && s[q] - prevAlong > 1e-3f)
                     {
                         float3 pa = xzAt(prevAlong), pb = xzAt(s[q]);
                         a.Add(new float3(pa.x, plan.RopeAt(span, prevAlong), pa.z));
                         b.Add(new float3(pb.x, plan.RopeAt(span, s[q]), pb.z));
                         float m = math.min(margin, prevMargin);
-                        byte c = cap > 0f && math.max(above, prevAbove) > cap + 0.01f ? (byte)3 : m < -0.01f ? (byte)2 : m < 2f ? (byte)1 : (byte)0;
+                        bool high = capped && math.max(over, prevOver) > 0.01f;
+                        // a T-bar rope is in its band (green) or out of it (red), too low or too high
+                        byte c = band ? (high || m < -0.01f ? (byte)2 : (byte)0) : high ? (byte)3 : m < -0.01f ? (byte)2 : m < 2f ? (byte)1 : (byte)0;
                         cls.Add(c);
                         d.ClassCounts[c]++;
                     }
                     prevAlong = s[q];
                     prevMargin = margin;
-                    prevAbove = above;
+                    prevOver = over;
                 }
             }
             d.SegA = a.ToArray();

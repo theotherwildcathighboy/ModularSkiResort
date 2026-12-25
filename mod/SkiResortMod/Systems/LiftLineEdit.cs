@@ -610,9 +610,61 @@ namespace SkiResortMod.Systems
         public static bool DragRemoves(float lateralM, float pickLateralM) => math.abs(lateralM) > pickLateralM;
 
         /// <summary>The shortest line the tool draws: two planner samples, the fit's own floor (LiftTowerFitSystem "too short to fit"). A
-        /// station-to-station line also needs room for its two station run-outs (2 x MinSpanM).</summary>
-        public static float MinLengthM(LiftTowerPlanConstants c, bool bothStations) =>
-            bothStations ? 2f * c.MinSpanM : 2f * c.StepM;
+        /// station-to-station line also needs room for its two station run-outs (2 x MinSpanM). A T-bar needs TBarRules.MinLengthM, except
+        /// a section that joins a built line (<paramref name="looseEnd"/>).</summary>
+        public static float MinLengthM(LiftTowerPlanConstants c, bool bothStations, bool looseEnd = false) =>
+            c.FollowsGround && !looseEnd ? TBarRules.MinLengthM : bothStations || c.FollowsGround ? 2f * c.MinSpanM : 2f * c.StepM;
+
+        /// <summary>The T-bar's base is end B. The rule of the running lift (LiftLoopTopology): the station with the Base role, else the
+        /// lower end. A null role = no station there yet.</summary>
+        public static bool BaseIsB(StationRole? roleA, StationRole? roleB, float ropeA, float ropeB)
+        {
+            bool baseA = roleA == StationRole.Base, baseB = roleB == StationRole.Base, topA = roleA == StationRole.Top, topB = roleB == StationRole.Top;
+            return baseA != baseB ? baseB : topA != topB ? topA : ropeB < ropeA;
+        }
+
+        /// <summary>The ground of a T-bar line is read at most this far apart, m.</summary>
+        public const float TBarStepM = 2.5f;
+
+        /// <summary>Why this T-bar line cannot be built (None for every other lift type): its length, the ground under the riders' track,
+        /// a <paramref name="road"/> on it, water, then the planned rope (a span out of the band). <paramref name="ground"/> and
+        /// <paramref name="waterM"/> (null = dry) read a point by meters along from A and to the right of A -> B. The track lies on the
+        /// right looking from the base to the top. A section that joins a built line (<paramref name="looseEnd"/>) may be short.</summary>
+        internal static TBarRefusal TBarLine(LiftTowerPlan plan, bool baseIsB, bool looseEnd, LiftTerrainSampler ground, bool road, LiftTerrainSampler waterM)
+        {
+            if (plan == null || !plan.Constants.FollowsGround)
+                return TBarRefusal.None;
+            float length = plan.LengthM, side = baseIsB ? -1f : 1f, wet = 0f;
+            int n = math.max(1, (int)math.ceil(length / TBarStepM));
+            float step = length / n;
+            float[] mid = new float[n + 1], left = new float[n + 1], right = new float[n + 1];
+            for (int i = 0; i <= n; i++)
+            {
+                float along = baseIsB ? length - i * step : i * step;
+                mid[i] = ground(along, side * TBarRules.HalfGaugeM);
+                left[i] = ground(along, side * TBarRules.TrackInnerM);
+                right[i] = ground(along, side * TBarRules.TrackOuterM);
+                if (waterM != null)
+                    wet = math.max(wet, waterM(along, side * TBarRules.HalfGaugeM));
+            }
+            TBarRefusal line = TBarRules.LineRefusal(looseEnd ? math.max(length, TBarRules.MinLengthM) : length, mid, left, right, step, road, wet);
+            if (line != TBarRefusal.None)
+                return line;
+            int topSpan = baseIsB ? 0 : plan.Spans.Length - 1, bad = 0;
+            bool atTop = false;
+            for (int i = 0; i < plan.Spans.Length; i++)
+                if (plan.Spans[i].FloorViolated || plan.Spans[i].HeightViolated)
+                {
+                    bad++;
+                    atTop |= i == topSpan;
+                }
+            if (bad == 0)
+                return TBarRefusal.None;
+            // Only the last span is out, and the hill runs up to the station: name that place, the player can level it.
+            int back = math.clamp((int)math.round(TBarRules.LevelTopM / step), 1, n);
+            bool hillAtTop = mid[n] - mid[n - back] > TBarRules.LevelGrade * back * step;
+            return bad == 1 && atTop && hillAtTop && !looseEnd ? TBarRefusal.TopEdge : TBarRefusal.Band;
+        }
 
         /// <summary>The plan bend, in degrees, that the drawn line makes where it joins a built line at a loose end.
         /// <paramref name="builtFar"/> = the built edge's other node, <paramref name="joint"/> = the loose end, <paramref name="otherEnd"/>
@@ -869,6 +921,8 @@ namespace SkiResortMod.Systems
                 high |= plan.Spans[i].HeightViolated;
                 lengthM += plan.Spans[i].LengthM;
             }
+            if (plan.Constants.FollowsGround && (low || high))
+                return "PLAN_BAND";   // too low or too high is one thing for a T-bar, and Build is refused (TBarLine)
             return low ? "PLAN_LOW" : steep ? "PLAN_STEEP" : high ? "PLAN_HIGH" : plan.OverCapTowers > 0 ? (plan.Constants.HasTrains ? "PLAN_TRAIN" : "PLAN_SADDLE")
                 : plan.TooSteepTowers > 0 ? "PLAN_PITCH" : plan.ClearanceTowers > 0 ? "PLAN_CLEARANCE" : "PLAN_CLEAR";
         }
