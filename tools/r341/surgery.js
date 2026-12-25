@@ -3,7 +3,7 @@
  * Prefab work after the T-bar import (all rights reserved, see LICENSE). New prefabs copy the fixed-grip ones, with fixed ids.
  *   node tools/r341/surgery.js --data <ImportedData> [--stage meshes,net] [--write --backup <folder>]     default: dry run
  * meshes: compares the 9 imported assets with their manifests, then sets colors, level root bones and the tower's lower bound.
- * net: line, piece, section, rope lane, tower placeholder with 5 members, hanger, stick, 2 stations.
+ * net: line, piece, section, rope lane, tower placeholder with 5 members, hanger, stick, 2 stations, their icons (tools/r341/icons).
  * Nothing is written when a check fails: shipped names, types and ids, double ids, parse, type table, $rlength, $id, CIDs. Exit 0 / 1.
  */
 "use strict";
@@ -36,7 +36,7 @@ const read = (rel) => fs.readFileSync(at(rel), "utf8");
 const fixedId = (name) => crypto.createHash("md5").update("ski-r341:" + name).digest("hex");
 const out = new Map();     // rel -> Buffer: what the stages want on disk
 const notes = [];
-const put = (rel, data) => out.set(rel, Buffer.from(data, "utf8"));
+const put = (rel, data) => out.set(rel, Buffer.isBuffer(data) ? data : Buffer.from(data, "utf8"));
 const cidOf = (rel) => (out.has(rel + ".cid") ? out.get(rel + ".cid").toString() : read(rel + ".cid")).trim();
 
 // ---- numbers (meters). The code reads the same ones: SkiCatalog, LiftTowerPlanConstants ----------------------------------------
@@ -140,6 +140,9 @@ function mapEntries(t, name, fn) {
     const next = entries.map(fn).filter((x) => x !== null);
     return t.slice(0, h.index) + h[1] + next.length + h[3] + next.join(",\n") + t.slice(p);
 }
+const ICONS = path.join(__dirname, "icons");
+/** The menu icon: <icon>.png of assets/blender/ski_icons.py and ski_icons_3d.py. */
+const setIcon = (t, icon) => sub(t, /assetdb:\/\/global\/[0-9a-f]{32}/, "assetdb://global/" + fs.readFileSync(path.join(ICONS, icon + ".png.cid"), "utf8"));
 function newPrefab(name, text, crlf) {
     if (!text.includes(`\n    "name": "${name}",`)) die(`${name}: the name was not set`);
     put(`${name}/${name}.Prefab`, close(text, crlf));
@@ -318,7 +321,7 @@ function net() {
     t = field(t, "m_MaxSlopeSteepness", 0.8, LINE.slope);
     t = field(t, "m_MaxPylonDistance", 60, LINE.maxSpan);
     t = field(t, "m_Hanging", 0.02, HANGING);
-    newPrefab(OURS.line, t, line.crlf);
+    newPrefab(OURS.line, setIcon(t, "SkiTBarLine"), line.crlf);
 
     const holder = donor(FG.holder, OURS.holder);
     newPrefab(OURS.holder, mapEntries(holder.text, "m_Meshes", (e) => sub(e, /CID:[0-9a-f]{32}/, "CID:" + mesh(FIRST).cid)), holder.crlf);
@@ -339,6 +342,7 @@ function net() {
     plainObject("grip");
     plainObject("chair");
     for (const [name, c] of Object.entries(STATIONS)) station(name, c);
+    for (const f of fs.readdirSync(ICONS)) put("SkiResortIcons/" + f, fs.readFileSync(path.join(ICONS, f)));
     notes.push(`rows of the line: placeholder y ${topOf(FIRST)}, hanger y ${rowY.grip}, stick y ${rowY.chair}, x +-${HALF_GAUGE}, spacing ${SPACING}`);
 }
 
@@ -378,7 +382,7 @@ function station(name, c) {
         if (getVec(t, "m_SmoothMinOffset")[1] !== -RUNWAY) die(`${c.from}: another runway than ${RUNWAY} m`);
         t = setVec(t, "m_LevelMinOffset", [0, r4(back - manifest(c.mesh).bounds_game.min[2])]);
     } else if (getVec(t, "m_LevelMinOffset")[0] !== 1600) die(`${c.from}: the top does not keep the slope`);
-    newPrefab(name, t, p.crlf);
+    newPrefab(name, setIcon(t, name), p.crlf);
 }
 
 // ---- checks ------------------------------------------------------------------------------------------------------------------

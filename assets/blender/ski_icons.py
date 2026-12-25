@@ -69,7 +69,8 @@ family scene (the same sky and the same white slope falling top-left to bottom-r
     SkiRunNightA             dark navy sky, lit slope, big cream crescent, two stars, a floodlight with big amber lamps
     SkiRunCatTrackA          a level green groomed ribbon with tread marks crossing the slope and a red snowcat on it
 Later additions, each listed apart from STRIP_ORDER: SkiSafetyFence (2026-10-26), SkiBusDepot (2026-11-01: the
-corten tower, the shed roof, the coach at the curb) and the snow sheds SkiSnowShed08 / 16 / 24 (r24, SHED_NEW: hub-only,
+corten tower, the shed roof, the coach at the curb), SkiTBarLine (two riders on the snow, pulled by the
+red stick of a T-bar) and the snow sheds SkiSnowShed08 / 16 / 24 (r24, SHED_NEW: hub-only,
 written straight as <name>Card.png, no bare twin). The other 23 strip tiles regenerate byte-identical to the
 set installed on 2026-10-04 / 10-11. Previews: assets/preview/hub-icons-2026-10-17/ (make_sheet.py: old vs final
 at 28 px and 56 px).
@@ -784,6 +785,65 @@ def icon_lift():
     gx = 0.5 * (l_x + r_x)
     gy = 0.5 * (l_head + r_head) + 10.0 - 1
     ly += chair(gx, gy, 1.0)
+    return ly
+
+
+# T-bar line (prefab SkiTBarLine): the scene of the lift line, but nothing hangs in the air. Two riders stand on the snow with the
+# crossbar behind their hips, and the red stick goes up between them to its spring box on the cable, ahead of them. The jackets
+# are green and amber: red is the stick alone.
+RIDER_GREEN, RIDER_AMBER = ((64, 178, 112), (36, 128, 80)), ((250, 186, 60), (206, 138, 36))
+RIDER_DARK, RIDER_SKIN = (44, 50, 64), (240, 200, 168)
+
+
+def tbar_rider(x, y, slope, jacket, k=1.0):
+    """A skier seen from the side who goes to the right, boots at (x, y) on a slope of `slope` px up per px. Leans back a little."""
+    lit, shade = jacket
+    ux, uy = 1.0 / np.hypot(1.0, slope), -slope / np.hypot(1.0, slope)
+    ski = sd_polyline([(x - 22 * k * ux, y - 22 * k * uy), (x + 24 * k * ux, y + 24 * k * uy),
+                       (x + 30 * k * ux + 1, y + 30 * k * uy - 4 * k)], max(5.0, 5.0 * k))
+    hip, sh = (x - 6 * k, y - 33 * k), (x - 3 * k, y - 55 * k)
+    legs = sd_polyline([(x - 1 * k, y - 5 * k), (x + 5 * k, y - 19 * k), hip], 12 * k)
+    torso = sd_segment(hip[0], hip[1] - 3 * k, sh[0], sh[1], 19 * k)
+    arm = sd_polyline([(sh[0] + 1 * k, sh[1] + 2 * k), (sh[0] + 7 * k, sh[1] + 15 * k), (sh[0] + 20 * k, sh[1] + 15 * k)], 7.5 * k)
+    hx, hy = x + 1 * k, y - 75 * k
+    head = sd_disk(hx, hy, 10.5 * k)
+    face = inter(head, -left_of(hx + 3 * k), below(hy - 1 * k))
+    return [L(ski, RIDER_DARK), L(legs, RIDER_DARK)] + two_tone(torso, left_of(sh[0] + 2 * k), lit, shade) + [
+        L(arm, shade), L(head, lit), L(face, RIDER_SKIN)]
+
+
+def icon_tbar_line():
+    ly = [sky(), step_corner()]
+    gsdf, g = ground(_lift_ground, 150)
+    ly.append(g)
+    ly.append(L(inter(gsdf, sd_polygon([(120, 300), (270, 120), (300, 300)])), SNOW_SHADE, 0.45, mark=False))
+    l_x, l_head, r_x, r_head = 56.0, 106.0, 198.0, 48.0
+    for x, head in ((l_x, l_head), (r_x, r_head)):
+        ly.append(shadow(x, _lift_ground(x) + 2, 14, 4))
+        ly += tower(x, _lift_ground(x), head, arm=28.0)
+
+    def rope(x):
+        t = (x - l_x) / (r_x - l_x)
+        return l_head + (r_head - l_head) * t + 6.0 * 4 * t * (1 - t) - 1
+    ly.append(L(sd_polyline([(x, rope(x)) for x in np.linspace(l_x, r_x, 25).tolist()], 7.0), STEEL_DARK))
+    # both riders on the lane in front of the towers: 12 px below the towers' ground line
+    def lane(x):
+        return _lift_ground(x) + 12.0
+    ax, bx, k = 101.0, 158.0, 1.10
+    slope = (lane(ax) - lane(bx)) / (bx - ax)
+    for x in (ax, bx):
+        ly.append(shadow(x + 2, lane(x) + 4, 26, 5))
+    ly += tbar_rider(bx, lane(bx), slope, RIDER_GREEN, k)
+    p0 = (ax - 18.0, lane(ax) - 33.0 * k + 4)                    # the crossbar behind the hips
+    p1 = (bx - 12.0, lane(bx) - 33.0 * k + 4)
+    mid = ((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2)
+    gx = 146.0
+    box_y = rope(gx) + 26.0
+    ly.append(L(sd_segment(*p0, *p1, 9.0), ROOF_SHADE))
+    ly.append(L(sd_segment(*mid, gx, box_y, 8.0), ROOF_LIT))
+    ly.append(L(union(sd_segment(gx, rope(gx), gx, box_y, 7.0), sd_disk(gx, box_y, 9.5),
+                      box(gx - 9, rope(gx) - 7, gx + 9, rope(gx) + 7, 3)), STEEL_DARK))
+    ly += tbar_rider(ax, lane(ax), slope, RIDER_AMBER, k)
     return ly
 
 
@@ -2388,6 +2448,7 @@ ICONS = {
     "SkiRunCatTrackA": icon_run_cattrack,               # runCatTrack     (T38, was the groomed tile's icon)
     "SkiSafetyFence": icon_safety_fence,                # safetyFence     (2026-10-26, was the vanilla chain-link SVG)
     "SkiRopeLine": icon_rope_line,                      # ropeLine
+    "SkiTBarLine": icon_tbar_line,                      # liftTbar
     "SkiBusDepot": icon_bus_depot,                      # busDepot        (2026-11-01, was the Chalet's tile)
     "SkiSnowShed08": lambda: icon_snow_shed("SkiSnowShed08"),   # snowShed08  (r24, Card only)
     "SkiSnowShed16": lambda: icon_snow_shed("SkiSnowShed16"),   # snowShed16  (r24, Card only)
@@ -2398,11 +2459,12 @@ ICONS = {
 T38_NEW = ["SkiRunCatTrackA"]
 FENCE_NEW = ["SkiSafetyFence"]      # 2026-10-26, listed apart for the same reason
 ROPE_NEW = ["SkiRopeLine"]          # listed apart for the same reason
+TBAR_NEW = ["SkiTBarLine"]          # listed apart for the same reason
 DEPOT_NEW = ["SkiBusDepot"]         # 2026-11-01, listed apart for the same reason
 SHED_NEW = ["SkiSnowShed08", "SkiSnowShed16", "SkiSnowShed24"]   # r24, listed apart for the same reason
 # Hub-only tiles: no UIObject, so no prefab icon. Written as <name>Card.png with cid_for("<name>Card.png"); --bare skips them.
 HUB_ONLY = set(SHED_NEW)
-STRIP_ORDER = [n for n in ICONS if n not in T38_NEW + FENCE_NEW + ROPE_NEW + DEPOT_NEW + SHED_NEW]
+STRIP_ORDER = [n for n in ICONS if n not in T38_NEW + FENCE_NEW + ROPE_NEW + TBAR_NEW + DEPOT_NEW + SHED_NEW]
 # the nine tiles of the 2026-10-04 style-E round (reproduced byte for byte). The default sheet of
 # ski_icons_sheet.py shows these.
 E1_NINE = ["SkiResortGate", "SkiAFrameDayLodge", "SkiBaseStationBuilding", "SkiTopStationBuilding",
@@ -2413,7 +2475,8 @@ STEP = {"SkiBaseStationBuilding": "1", "SkiTopStationBuilding": "2", "SkiChairli
         "SkiDQBaseStationBuilding": "1", "SkiDQTopStationBuilding": "2", "SkiDetachableLine": "3",
         "SkiGondolaBaseStationBuilding": "1", "SkiGondolaTopStationBuilding": "2",
         "SkiGondolaLine": "3",
-        "SkiTramBaseStationBuilding": "1", "SkiTramTopStationBuilding": "2", "SkiTramLine": "3"}
+        "SkiTramBaseStationBuilding": "1", "SkiTramTopStationBuilding": "2", "SkiTramLine": "3",
+        "SkiTBarLine": "3"}
 # not a Build-strip tile (installed in ImportedData\SkiResortCategory\, cid kept: KEEP_CID)
 LAUNCHER = {"SkiResortTab": icon_launcher}
 ALL_ICONS = dict(ICONS, **LAUNCHER)
