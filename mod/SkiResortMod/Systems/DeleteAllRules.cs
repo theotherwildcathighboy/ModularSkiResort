@@ -111,6 +111,11 @@ namespace SkiResortMod.Systems
         /// them are foreign. One of our edges on it (a lift line's loose end at a removed station) keeps it ours.</summary>
         public static bool StubBecomesPlain(int edges, int foreignEdges) => edges > 0 && foreignEdges >= edges;
 
+        /// <summary>SkiStubCleanupSystem: a node of a lift line or a station's stub that has no station and no edge is a leftover. Its tower
+        /// blocks a new line.</summary>
+        public static bool NodeIsLeftover(CatalogKind kind, bool owned, int edges) =>
+            (kind == CatalogKind.Line || kind == CatalogKind.Marker) && !owned && edges == 0;
+
         /// <summary>The button is live only in a loaded Game-mode city: not in the main menu, not in the Editor, not while loading.</summary>
         public static bool ButtonEnabled(bool gameMode, bool loading)
         {

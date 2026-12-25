@@ -185,6 +185,12 @@ namespace ResortBatch
             s_Check(DeleteAllRules.StubBecomesPlain(2, 2), "DA-4g", "a stub with only foreign edges becomes a plain node");
             s_Check(!DeleteAllRules.StubBecomesPlain(2, 1), "DA-4h", "one of our edges on it keeps it ours (a lift line's loose end)");
             s_Check(!DeleteAllRules.StubBecomesPlain(0, 0), "DA-4i", "no edges: nothing to become");
+            s_Check(DeleteAllRules.NodeIsLeftover(CatalogKind.Line, false, 0) && DeleteAllRules.NodeIsLeftover(CatalogKind.Marker, false, 0),
+                "DA-4j", "a lift node without a station and without an edge is a leftover");
+            s_Check(!DeleteAllRules.NodeIsLeftover(CatalogKind.Line, false, 1) && !DeleteAllRules.NodeIsLeftover(CatalogKind.Marker, true, 0),
+                "DA-4k", "the loose end of a line, and a station's own stub node, stay");
+            s_Check(!DeleteAllRules.NodeIsLeftover(CatalogKind.Fence, false, 0) && !DeleteAllRules.NodeIsLeftover(CatalogKind.Shed, false, 0),
+                "DA-4l", "fence posts and snow sheds stay");
         }
 
         private static void ButtonGate()
