@@ -19,7 +19,7 @@ import type { ResortLive, ResortRow } from "../bindings";
 import { buildingsOf, buildingsTileShown } from "./buildingRules";
 import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
-import { areaShut, buildingsAndWages, liftsOpenNoRiders, liftsPoweredTip, liftsTile, liveOf, moneyShort, runsTile, unfinishedLifts } from "./hubRules";
+import { areaShut, buildingsAndWages, liftsOpenNoRiders, liftsPoweredTip, liftsTile, liveOf, moneyShort, runsTile, trailsOpenNow, unfinishedLifts } from "./hubRules";
 import { HUB_TILES, view$ } from "./hubState";
 import type { HubView } from "./hubState";
 import { HUB_FMT, HUB_LOC, monthName } from "./hubText";
@@ -61,10 +61,10 @@ function tileValue(v: HubView, row: ResortRow, l: ResortLive | null, unlinked: b
       return !unlinked && l && l.attraction >= 0 ? numArgEl(l.attraction) : DASH;
     case "runs": {
       if (unlinked) return numArgEl(row.runs);
-      // Open now / all; a trail a hazard or the player's Close keeps shut is not open. While the area takes no
+      // Open now / all; a trail that a hazard, the player's Close or the dark keeps shut is not open. While the area takes no
       // skier (summer, no lift running: hubRules.areaShut) none is open; the tip names the trails with snow to open
       const rt = runsTile(row, l);
-      return rt ? <LocalizedFraction value={areaShut(row, l) ? 0 : rt.open} total={rt.total} unit={Unit.Integer} /> : DASH;
+      return rt ? <LocalizedFraction value={trailsOpenNow(row, l)} total={rt.total} unit={Unit.Integer} /> : DASH;
     }
     case "lifts": {
       if (unlinked) return numArgEl(row.liftRows);

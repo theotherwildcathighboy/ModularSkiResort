@@ -252,15 +252,28 @@ function run(srcDir) {
         eq("T-r344.1 a trail closed for the night has the closed mark, whatever its snow says; by day its own; one without an area none",
           [540, -1, R.TRAIL_SEASON_DONE, 0].map((night) => [2, 1, 0, -1].map((s) => R.trailStateShown(s, false, night))),
           [[0, 0, 0, -1], [0, 0, 0, -1], [0, 0, 0, -1], [2, 1, 0, -1]]);
-        eq("T-r344.2 at night a control without a time says nothing; with one it lasts past the opening and shows; by day it always shows; danger and debris stay",
-          [hz(H.Control, -1, 540), hz(H.Control, 612, 540), hz(H.Control, -1, 0), hz(H.Danger, -1, 540), hz(H.Debris, 700, 540), R.trailHazardShown(null, 540)],
-          [H.None, H.Control, H.Control, H.Danger, H.Debris, H.None]);
+        eq("T-r344.2 at night a control that ends in it (-1) says nothing; one with a time, or up to the trail's close (-2: 06:00, a hold of the whole day), shows; by day it always shows; danger and debris stay",
+          [hz(H.Control, -2, 540), hz(H.Control, -1, 540), hz(H.Control, 612, 540), hz(H.Control, -1, 0), hz(H.Danger, -1, 540), hz(H.Debris, 700, 540), R.trailHazardShown(null, 540)],
+          [H.Control, H.None, H.Control, H.Control, H.Danger, H.Debris, H.None]);
         const base = { index: 9, version: 1 }, row = [{ entity: base, status: LS.Running }], sign = { index: 5, version: 1 };
         const riders = (why, s = sign) => ({ ready: true, sign: s, lifts: [{ entity: base, closed: false, closedWhy: why }] });
         eq("T-r344.3 the area's night: its hours, or its lifts all closed for the night; the riders of another area do not count",
           [R.areaTrailsNight({ outOfHours: true, seasonHint: 1 }, row, null, sign), R.areaTrailsNight({ outOfHours: false, seasonHint: 1 }, row, riders(LW.Dark), sign),
             R.areaTrailsNight({ outOfHours: false, seasonHint: 1 }, row, riders(LW.Opening), sign), R.areaTrailsNight({ outOfHours: false, seasonHint: 1 }, row, riders(LW.Dark, base), sign)],
           [true, true, false, false]);
+        const last = { outOfHours: false, dark: true, unlitOpenMin: 540, seasonHint: 1, summer: false, openSeason: true, seasonOver: true };
+        eq("T-r344.4 the last evening before 22:00: with every lift closed the lit trails are done too, with the lit lift running they go on",
+          [LW.Dark, LW.Opening].map((why) => R.trailNightMin(R.areaTrailsNight(last, row, riders(why), sign), last, true)), [R.TRAIL_SEASON_DONE, 0]);
+        // the plan: a lit open, an unlit open, an unlit one under control, a lit one with debris, a thin one
+        const ent = (i) => ({ index: 20 + i, version: 1 }), trails = [2, 2, 2, 2, 0].map((openState, i) => ({ entity: ent(i), openState }));
+        const lights = [60, 0, 0, 60, 0].map((lightSpacingM, i) => ({ entity: ent(i), lightSpacingM }));
+        const hazards = [H.None, H.None, H.Control, H.Debris, H.None].map((hazard, i) => ({ entity: ent(i), hazard, hazardUntilMin: -1 }));
+        const day = { outOfHours: false, dark: false, unlitOpenMin: 540, seasonHint: 1 };
+        eq("T-r344.5 the plan draws a trail under control or debris closed by day too; after sunset the unlit ones, at night all",
+          [R.trailsShutKey(trails, lights, hazards, day, false), R.trailsShutKey(trails, lights, [], day, false), R.trailsShutKey(trails, lights, hazards, { ...day, dark: true }, false),
+            R.trailsShutKey(trails, lights, hazards, { ...day, dark: true, outOfHours: true }, true)], ["00111", "00001", "01111", "11111"]);
+        eq("T-r344.6 the trails open now: less the closed ones while a lift runs, none without one, unknown before the counts",
+          [[7, 5, 1], [7, 0, 3], [-1, -1, 1]].map(([runsOpen, runsClosed, liftsClosed]) => R.trailsOpenNow({ runs: 7, liftRows: 3 }, { runsOpen, runsClosed, liftsComplete: 3, liftsClosed })), [2, 0, -1]);
       }
       eq("T-r295.3 every closedWhy C# can send gives a reason while no clock shows", [every.length, every.every((x) => x !== "")], [8, true]);
       const tsx = fs.readFileSync(path.join(srcDir, "hub", "LiftTable.tsx"), "utf8"), view = fs.readFileSync(path.join(srcDir, "hub", "LiftsView.tsx"), "utf8");
@@ -307,8 +320,8 @@ function run(srcDir) {
         "Closed for the summer · opens in {MONTH}", "Grooming tonight"]);
     const tcx = fs.readFileSync(path.join(srcDir, "hub", "TodayCard.tsx"), "utf8"), vtx = fs.readFileSync(path.join(srcDir, "hub", "ViewTiles.tsx"), "utf8");
     const ltx = fs.readFileSync(path.join(srcDir, "hub", "LiftTable.tsx"), "utf8"), rlx = fs.readFileSync(path.join(srcDir, "hub", "RunList.tsx"), "utf8");
-    eq("R133.11 source facts: the tile reads areaShut, Today reads groomTonight and the danger tone and event, the rows read liftLine2Shown / liftRowMark, the Trails column ColumnLength",
-      [vtx.includes("areaShut(row, l) ? 0 : rt.open"), tcx.includes("groomTonight(liftsNow, rodeToday(a))"), tcx.includes("dangerTone(danger)"),
+    eq("R133.11 source facts: the tile reads trailsOpenNow, Today reads groomTonight and the danger tone and event, the rows read liftLine2Shown / liftRowMark, the Trails column ColumnLength",
+      [vtx.includes("value={trailsOpenNow(row, l)} total"), tcx.includes("groomTonight(liftsNow, rodeToday(a))"), tcx.includes("dangerTone(danger)"),
         tcx.includes("SKI_DAY_EVENT.DangerChange"), ltx.includes("liftLine2Shown(row, partner, feed, why, summer)"), ltx.includes("liftRowMark(status, feed)"),
         rlx.includes("<ColumnLength m={row.lengthM} />"), rlx.includes("catTrack={isCatTrackRow(row)}"), BIND.SKI_DAY_EVENT.DangerChange],
       [true, true, true, true, true, true, true, true, 21]);
@@ -3421,7 +3434,7 @@ function run(srcDir) {
       const cs = (f) => fs.readFileSync(path.join(srcDir, "..", "..", "SkiResortMod", "Systems", f), "utf8");
       const stats = cs("SkiResortStatsSystem.cs"), hub = cs("SkiResortHubUISystem.cs");
       eq("T-r229.3 C# publishes outOfHours with the lifts' hours rule and the lift charge's night-run read; hashed; written on every path",
-        [stats.includes("live.OutOfHours = LiftHoursRules.OutOfHours(SkiResortDayRules.HourOf(m_TimeSystem.normalizedTime)") && stats.includes("!v.WriteHeld && r.NightRunsCounted > 0"),
+        [stats.includes("LiftHoursRules.OutOfHours(SkiResortDayRules.HourOf(m_TimeSystem.normalizedTime)") && stats.includes("!v.WriteHeld && v.Result.NightRunsCounted > 0") && stats.includes("live.OutOfHours = AreaOutOfHours(in v);"),
           stats.includes("h = Mix(h, r.OutOfHours ? 1u : 0u);"), hub.includes('writer.PropertyName("outOfHours");')],
         [true, true, true]);
     }

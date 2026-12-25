@@ -1,7 +1,7 @@
 // Pure rules of the sunset rule: sunrise and sunset of a game day, the hours of unlit trails, and what the dark does to a lift.
 // The sun's math is vanilla's (SunMoonData.GetSunTimes, 1.7.0f1: sunrise and sunset at -0.833 degrees) at the climate's latitude and
 // longitude (PlanetarySystem). One game day moves the calendar by a year / daysPerYear, so each time is solved at its own date.
-// Dark is a term of boarding and of route choice, never of a trail's open flag: score, billing and the hub's counts do not move at dusk.
+// Dark is a term of boarding and of route choice, never of a trail's open flag: score and billing do not move at dusk.
 // Tests: ResortBatch DaylightTests, LiftBatch DarkLiftTests. SkiDaylightSystem feeds it.
 // Engine notes: EngineNotes/DaylightRules.md
 
@@ -120,6 +120,15 @@ namespace SkiResortMod.Systems
         /// <summary>A control that ends later than this before the trail's close opens it no more that day (game hours).</summary>
         public const double ControlUseHours = 0.25;
 
+        private const double Minute = 1.0 / 60.0;
+
+        /// <summary>The next time the clock reads <paramref name="untilMin"/>, in hours from today's midnight (24 and more = tomorrow).</summary>
+        private static double EndHour(int untilMin, double hour)
+        {
+            double end = untilMin / 60.0;
+            return end < hour - Minute ? end + 24.0 : end;
+        }
+
         /// <summary>What a trail with lights (<paramref name="lit"/>) or without says of a control that ends at the clock minute
         /// <paramref name="untilMin"/> (-1 = not known: Until). <paramref name="areaClosed"/> = the area is outside its lift hours,
         /// <paramref name="seasonOver"/> = no trail of it opens in the coming morning.</summary>
@@ -127,26 +136,30 @@ namespace SkiResortMod.Systems
         {
             if (untilMin < 0 || double.IsNaN(hour))
                 return ControlWords.Until;
-            const double minute = 1.0 / 60.0;
             double open = lit ? SkiDayRules.LiftsOpenHour : DayOpenHour(day), close = lit ? SkiDayRules.NightCloseHour : DayCloseHour(day);
-            double end = untilMin / 60.0;
-            if (end < hour - minute)
-                end += 24.0;   // tomorrow
+            double end = EndHour(untilMin, hour);
             if (close > 0.0 && hour >= open && hour < close)
                 return end < close - ControlUseHours ? ControlWords.Until : areaClosed ? ControlWords.Night : ControlWords.NoTime;
             double next = hour < open ? 0.0 : 24.0;   // the day it opens again, from today's midnight
-            if (close <= 0.0 || seasonOver || end <= next + open + minute)
+            if (close <= 0.0 || seasonOver || end <= next + open + Minute)
                 return ControlWords.Night;
             return end < next + close - ControlUseHours ? ControlWords.Until : ControlWords.NoTime;
         }
 
         /// <summary>ControlWordsOf of a lift that waits for its trails: the most any of them can say. <paramref name="anyMin"/> = the first end
-        /// among them, <paramref name="litMin"/> = among the lit ones (-1 = none). <paramref name="opensMin"/> = the time to show, -1 = none.</summary>
+        /// among them, <paramref name="litMin"/> = among the lit ones (-1 = none). <paramref name="opensMin"/> = the time to show, -1 = none:
+        /// the opening of the unlit trails when their control ends before it and the lit trail's ends after it.</summary>
         public static ControlWords ControlAtLift(int anyMin, int litMin, double hour, in Daylight day, bool areaClosed, bool seasonOver, out int opensMin)
         {
             ControlWords any = ControlWordsOf(anyMin, hour, false, day, areaClosed, seasonOver);
             ControlWords lit = litMin < 0 ? ControlWords.Night : ControlWordsOf(litMin, hour, true, day, areaClosed, seasonOver);
             opensMin = any == ControlWords.Until ? anyMin : lit == ControlWords.Until ? litMin : -1;
+            if (any == ControlWords.Night && lit == ControlWords.Until && DayCloseHour(day) > 0.0)
+            {
+                double opens = DayOpenHour(day);
+                if (EndHour(litMin, hour) > (hour < opens ? opens : opens + 24.0))
+                    opensMin = (int)Math.Floor(opens * 60.0);
+            }
             return any < lit ? any : lit;
         }
 

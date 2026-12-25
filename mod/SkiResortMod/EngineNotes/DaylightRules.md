@@ -16,11 +16,13 @@ Trails without lights run from sunrise (never before 09:00) to sunset (never aft
 
 ## Dark is a filter, not a state of the trail
 
-- The trail's open flag, the run graph, the score, the bill and the hub's counts do not change at dusk. No graph pass runs at dusk.
-- Only the hub's marks change (hubRules `trailStateShown`). A trail closed for the night has the closed ring in the Trails list. On the plan
+- The trail's open flag, the run graph, the score, the bill and the counts of the simulation do not change at dusk. No graph pass runs at dusk.
+- Only the hub's marks and its count of open trails change (hubRules `trailStateShown`). A trail closed for the night has the closed ring in the Trails list. On the plan
   of the trail map it is hollow. The ground colors show the difficulty alone, and the painted map and the poster show no state.
+- The hub counts the open unlit trails as closed (`RunsClosed`) while the lit lifts run on. The score's own counts stay.
 - Avalanche control names its end only when the trail takes skiers then (`ControlWordsOf`). A control up to the trail's close has no time.
   At night it says nothing, unless it lasts past the morning's opening. A waiting lift says the most any of its trails can (`ControlAtLift`).
+  When unlit trails open at a late sunrise before a lit trail's control ends, the lift names the sunrise.
 - Boarding: `SkiCarrierSystem.PublishTopBlocked` sums the unlit trails of each top over the same reach as the top block. A lift with open
   trails that are all unlit is in `SkiRiderSystem.m_TopUnlit`. In the evening it reads `ClosedForRiders` (reason `Dark`, 8). The line pass
   moves its line inside the release and visibility budgets. It is never in the top block: that rule takes riders off the chairs.

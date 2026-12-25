@@ -146,8 +146,8 @@ function trailState(row: RunRow, live: RunLive | undefined, gating: boolean, t: 
   const hz = trailHazardShown(live, night);
   const until = live ? clockText(live.hazardUntilMin, twelve) : null;
   // At night the trail reads the night first (the status line's words); its snow line follows only when the snow would still keep it
-  // shut in the morning (hubRules.nightSnowLineShown). A control that lasts past the opening names the time itself, so the night line goes
-  const nightLine = hz === RUN_HAZARD.Control && until ? null : night === TRAIL_SEASON_DONE ? t(HUB_LOC.runOpenSeason) : night < 0 ? t(HUB_LOC.runOpenNoDaylight)
+  // shut in the morning (hubRules.nightSnowLineShown). A control still named then lasts past the next opening, so the night line goes
+  const nightLine = hz === RUN_HAZARD.Control ? null : night === TRAIL_SEASON_DONE ? t(HUB_LOC.runOpenSeason) : night < 0 ? t(HUB_LOC.runOpenNoDaylight)
     : night ? <LocText key="nt" entry={HUB_FMT.statusLineNight} args={{ TIME: clockText(night, twelve) ?? "–" }} /> : null;
   const snowAtNight = night && night !== TRAIL_SEASON_DONE && openLine && nightSnowLineShown(live) ? openLine : null;
   return {

@@ -157,6 +157,10 @@ namespace ResortBatch
             Check(At(1320, -1, evening, out int a) == ControlWords.Night && a == -1 && At(1200, 1260, evening, out int b) == ControlWords.Until && b == 1260 &&
                   At(660, 780, 9.5, out int c) == ControlWords.Until && c == 660 && At(1320, 1320, evening, out int d) == ControlWords.NoTime && d == -1, "DL-6",
                   "a lift says the most any of its trails can: the lit trail's 21:00 after sunset, the first end by day");
+            var arctic = new Daylight { Sunrise = 10.75, Sunset = 14.0 };
+            int Opens(int any, int lit, double hour) => DaylightRules.ControlAtLift(any, lit, hour, arctic, false, false, out int min) == ControlWords.Until ? min : -1;
+            Check(Opens(630, 690, 8.0) == 645 && Opens(630, 780, 9.5) == 645 && Opens(630, 690, 23.0) == 645 && Opens(630, 640, 8.0) == 640 && Opens(690, 690, 8.0) == 690 &&
+                  Opens(630, 1260, evening) == 1260, "DL-6", "sunrise 10:45, the unlit trails' control over by then: the lift opens at the sunrise or at the lit trail's end, whichever is first");
         }
 
         private static readonly string[] s_Callers =

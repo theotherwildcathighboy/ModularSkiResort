@@ -1410,7 +1410,8 @@ export interface ResortLive {
   dangerCause: number;
   /** The share of the area's trail start zones a patrol hut or HQ covers, 0..100. -1 unknown. */
   patrolCoveragePct: number;
-  /** Of runsOpen, the trails closed now (the player's Close or a hazard). The Trails tile shows runsOpen - runsClosed. -1 unknown. */
+  /** Of runsOpen, the trails closed now: the player's Close, a hazard, or no lights after sunset while the area's lift hours go on (outOfHours
+   *  false). The Trails tile shows runsOpen - runsClosed. -1 unknown. */
   runsClosed: number;
   /** Of liftsComplete, the lifts that take no riders now (no open run, the player's Close, a blocked top, a storm
    *  hold, debris, a ruin). The Lifts tile shows liftsComplete - liftsClosed. -1 unknown. */
@@ -1606,7 +1607,8 @@ export interface RunLive {
   icyM: number;
   /** RUN_HAZARD. 0 none (always 0 for a run area and with the switch off). */
   hazard: number;
-  /** The clock minute 0..1439 the hazard closure ends. -1 none, unknown, or a control that ends when the trail is closed for the night. */
+  /** The clock minute 0..1439 the hazard closure ends. -1 none, unknown, or a control that ends when the trail is closed for the
+   *  night (the row then names the night alone). -2 a control up to the trail's close or past it: it opens no more that day. */
   hazardUntilMin: number;
   /** The trail's own danger word 0..4. -1 unknown (a cat track, a trail with no start zone). */
   hazardLevel: number;

@@ -3104,12 +3104,12 @@ export function trailsNightClosed(live: (Pick<ResortLive, "outOfHours"> & Season
 export const TRAIL_SEASON_DONE = -2;
 
 /** When a trail closed for the night opens again (minutes after midnight): 0 = it is not closed for the night, -1 = it stays closed (no
- *  lights, and no daylight today), TRAIL_SEASON_DONE on the last evening of the player's months. `areaNight` = trailsNightClosed. A trail without lights also closes with the sun (ResortLive.dark) while
+ *  lights, and no daylight today), TRAIL_SEASON_DONE on the last evening of the player's months. `areaNight` = areaTrailsNight. A trail without lights also closes with the sun (ResortLive.dark) while
  *  the lit ones go on. Never by the dark out of the season (seasonDone). */
 export function trailNightMin(areaNight: boolean, live: (Pick<ResortLive, "dark" | "unlitOpenMin"> & Partial<Pick<ResortLive, "outOfHours">> & SeasonFacts) | null | undefined,
   lit: boolean): number {
   const dark = !lit && !!live && live.dark === true;
-  if (live && seasonDone(live)) return live.seasonOver === true && (dark || live.outOfHours === true) ? TRAIL_SEASON_DONE : 0;
+  if (live && seasonDone(live)) return live.seasonOver === true && (dark || areaNight || live.outOfHours === true) ? TRAIL_SEASON_DONE : 0;
   if (!areaNight && !dark) return 0;
   return lit || !live || !Number.isFinite(live.unlitOpenMin) ? LIFTS_OPEN_MIN : live.unlitOpenMin < 0 ? -1 : live.unlitOpenMin;
 }
@@ -3120,17 +3120,33 @@ export function trailStateShown(openState: number, closedByPlayer: boolean, nigh
   return closedByPlayer || (night !== 0 && openState !== OPEN_STATE.None) ? OPEN_STATE.Closed : openState;
 }
 
-/** The hazard a trail's row names. At night a control without a time says nothing: it ends before the trail opens again (C#
- *  DaylightRules.ControlWordsOf). */
+/** The hazard a trail's row names. At night a control with hazardUntilMin -1 says nothing: it ends before the trail opens again. One with -2 lasts
+ *  past the trail's close and stays (C# DaylightRules.ControlWordsOf). */
 export function trailHazardShown(live: Pick<RunLive, "hazard" | "hazardUntilMin"> | null | undefined, night: number): number {
   if (!live) return RUN_HAZARD.None;
-  return live.hazard === RUN_HAZARD.Control && night !== 0 && !(live.hazardUntilMin >= 0) ? RUN_HAZARD.None : live.hazard;
+  return live.hazard === RUN_HAZARD.Control && night !== 0 && live.hazardUntilMin === -1 ? RUN_HAZARD.None : live.hazard;
 }
 
-/** trailsNightClosed of the shown area, from its lift rows and the liftRiders snapshot (null = its counts are not there yet). */
+/** Night in the shown area, for trailNightMin: trailsNightClosed, or seasonOverNight on the last evening. From its lift rows and the liftRiders
+ *  snapshot (null = its counts are not there yet). */
 export function areaTrailsNight(live: ResortLive | null | undefined, lifts: readonly LiftRow[],
   riders: { ready: boolean; sign: Entity; lifts: ReadonlyArray<{ entity: Entity; closed: boolean; closedWhy: number } | null | undefined> } | null | undefined, sign: Entity): boolean {
-  return trailsNightClosed(live, areaLifts(lifts, riders && riders.ready && sameEntity(riders.sign, sign) ? riders.lifts : null));
+  const state = areaLifts(lifts, riders && riders.ready && sameEntity(riders.sign, sign) ? riders.lifts : null);
+  return trailsNightClosed(live, state) || seasonOverNight(live, state);
+}
+
+/** The plan of the trail map: "1" for each of its trails drawn closed, "0" for the others, in their order. Closed by the snow or the player
+ *  (TrailMapTrail.openState), by a hazard, or for the night, as in the Trails list. A string, so an unchanged answer redraws nothing. */
+export function trailsShutKey(trails: ReadonlyArray<{ entity: Entity; openState: number }>, runs: ReadonlyArray<Pick<RunRow, "entity" | "lightSpacingM"> | null | undefined> | null | undefined,
+  runLive: readonly RunLive[] | null | undefined, live: ResortLive | null | undefined, areaNight: boolean): string {
+  const lit = new Set<string>(), hazards = runLiveMap(runLive);
+  for (const r of runs ?? []) if (r && r.lightSpacingM > 0) lit.add(entityId(r.entity));
+  const litNight = trailNightMin(areaNight, live, true), unlitNight = trailNightMin(areaNight, live, false);
+  return trails.map((r) => {
+    const id = entityId(r.entity), night = lit.has(id) ? litNight : unlitNight;
+    const shut = trailHazardShown(hazards.get(id), night) !== RUN_HAZARD.None;
+    return trailStateShown(r.openState, shut, night) === OPEN_STATE.Closed ? "1" : "0";
+  }).join("");
 }
 
 /** The share of a trail with enough snow that opens it (C# RunSnowRules.OpenAtShare 0.60; the "It opens at 60%" text). */
@@ -3415,6 +3431,12 @@ export function areaShut(row: ResortRow, live: ResortLive | null): boolean {
   if (todaySummer(live)) return true;
   const lt = liftsTile(row, live);
   return !!lt && lt.built > 0 && lt.open === 0;
+}
+
+/** The trails that take skiers now: the Trails tile's number and the status line's tooltip. -1 unknown. */
+export function trailsOpenNow(row: ResortRow, live: ResortLive | null): number {
+  const rt = runsTile(row, live);
+  return !rt ? -1 : areaShut(row, live) ? 0 : rt.open;
 }
 
 /** The Today card's grooming row: "Grooming tonight" once every lift closed for the night after a day with rides (the groomers' shift

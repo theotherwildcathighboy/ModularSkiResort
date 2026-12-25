@@ -22,7 +22,7 @@ import type { LocEntry, Translate } from "../l10n";
 import {
   isCatTrackRow, BAND_SLOTS, LIFTS_OPEN_MIN, areaLifts, bandRowsShown, liftReasons, liftsIdleNow, liftsLimited, nightLiftIds, closedSeasonLine, convertWaiting, bandRowsOf, bandSlots, groupClick, groupCount, closedRuns, factorRowsOf, foldBandRows, gainShown, liftNameList, liveOf, noLiftRuns,
   problemClick, problemIcon, problemVariant, RULE_DIST_M, SLOPESIDE_M, seasonOpenMonth, seasonOverNight, seasonOwnOver, statusCondition, statusHint, statusSnowShown, statusVariant,
-  statusWord, todayAvailable, todaySummer, trailsNightClosed,
+  statusWord, todayAvailable, todaySummer, trailsNightClosed, trailsOpenNow,
 } from "./hubRules";
 import type { BandRow, ProblemClick, ProblemVariant, TodayLifts } from "./hubRules";
 import { focused$, historyBack$, problemsOpen$, reshapeRun$, view$ } from "./hubState";
@@ -98,13 +98,14 @@ function statusTip(row: ResortRow | null, live: ResortLive | null, city: CitySta
   // The hint word one layer down when the slot shows the snow. The snow pair here when the slot shows a word instead
   const hint = statusHint(row, live);
   const seasonWord = statusCondition(row, live) !== "warn" && hint !== "season" && !todaySummer(live) && seasonTip ? SEASON_HINT_TEXT[live.seasonHint] ?? null : null;
+  const open = trailsOpenNow(row, live);   // the Trails tile's number
   const snowHere = statusSnowShown(row, live);   // the pair always shows; its two numbers named here
   return (
     <TipLines
       lines={[
         <LocText key="c" entry={HUB_FMT.statusTipCounts} args={{
-          OPEN: numArg(live.runsOpen, Unit.Integer), PARTLY: numArg(live.runsPartly, Unit.Integer),
-          CLOSED: numArg(closedRuns(row, live), Unit.Integer),
+          OPEN: numArg(open, Unit.Integer), PARTLY: numArg(live.runsPartly, Unit.Integer),
+          CLOSED: numArg(closedRuns(row, live) + live.runsOpen - open, Unit.Integer),
         }} />,
         <IconText key="r" entry={HUB_LOC.statusTipRule} />,
         // Measured snow is the default and gets no line. Only the exceptions say how the snow is read.

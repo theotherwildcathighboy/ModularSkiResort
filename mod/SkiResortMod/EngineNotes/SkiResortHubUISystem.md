@@ -704,7 +704,7 @@ Appended fields and bindings by contract:
 - 92: HubSkiDayState.CutOff (8) and ResortLive.cutOffRoad (the street that cuts the area off), SkiDayEvent.total and event kinds 18..20 (RoadDebris, RoadClear, PatrolSweep).
 - 91: TrailMapState.panoBack (the last Panorama build found a back side), TRAIL_MAP_VIEW.Back (the back side view).
 - 90: terrain parks. ResortLive.parkValue / parksCounted, RunRow.park / parkSize / parkFeatures / parkStanding / parkUpkeep, TrailMapTrail.park (0 none, 1-3 size), DrawRun.park / parkPick, triggers setTrailPark / editParkFeatures / parkAutoLine / parkClear.
-- 89: ResortLive.runsClosed / liftsClosed (closures in the Trails and Lifts tiles).
+- 89: ResortLive.runsClosed / liftsClosed (closures in the Trails and Lifts tiles). runsClosed also counts the open unlit trails while they are dark and the lift hours go on.
 - 88: mountain hazards in the hub. ResortLive.hazardsOn / dangerLevel / patrolCoveragePct, RunLive.hazard / hazardUntilMin / hazardLevel, LiftRiderCount.closedWhy, SkiDayEvent.count and event kinds 10..15, PROBLEM.HazardClosed / HazardDebris.
 - 87: RunRow.number (the saved trail number shown before the name, 0 = none or Options "Trail numbers" off). TrailMapTrail.number and TrailMapPanoLine.number (the saved number, always). TrailMapState.numbersOn (Options switch).
 - 86: LodgeParkingRow.areaSpaces (the area's car spaces, each counted once).

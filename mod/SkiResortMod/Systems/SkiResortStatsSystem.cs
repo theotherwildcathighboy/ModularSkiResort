@@ -186,9 +186,10 @@ namespace SkiResortMod.Systems
         // patrol hut or HQ covers, 0..100 (-1 unknown).
         public bool HazardsOn; public int DangerLevel, PatrolCoveragePct;
         public DangerCause DangerCause;   // what makes DangerLevel, on the trail with the highest danger. None at Low and unknown
-        // Closures in the Trails and Lifts tiles. RunsClosed = of RunsOpen, the trails closed now (the
-        // player's Close or a hazard: HazardRules.TakesSkiers false); LiftsClosed = of LiftsComplete, the lifts that take no riders now (no
-        // open run in the area, the player's Close, a blocked top, a storm hold, debris, a ruin: SkiRiderSystem.ClosedWhyOf). -1 unknown.
+        // Closures in the Trails and Lifts tiles. RunsClosed = of RunsOpen, the trails closed now (the player's Close or a hazard:
+        // HazardRules.TakesSkiers false; without lights, also the dark inside the area's lift hours); LiftsClosed = of LiftsComplete, the
+        // lifts that take no riders now (no open run in the area, the player's Close, a blocked top, a storm hold, debris, a ruin:
+        // SkiRiderSystem.ClosedWhyOf). -1 unknown.
         public int RunsClosed, LiftsClosed;
         // The terrain park term of the score (Result.ParkValue) and the parks that count (0 before a result, as the school).
         public float ParkValue; public int ParksCounted;
@@ -262,7 +263,7 @@ namespace SkiResortMod.Systems
         public int SnowGap;     // RunSnowGap (0 none, 1 bottom, 2 partway), only while the band rule keeps the run from opening
         public int ThinM, ThinCount, IcyM;   // a trail's snow marks (TrailMapRules.SnowMarks), 0 for a run area
         // The hazard reason (HazardReason 0 none, 1 control, 2 danger, 3 debris), the clock minute 0..1439 it ends (-1 none or
-        // unknown) and the trail's danger word 0..4 (-1 unknown)
+        // unknown, or a control that ends in the night; -2 a control past the trail's close) and the trail's danger word 0..4 (-1 unknown)
         public int Hazard, HazardUntilMin, HazardLevel;
     }
 
@@ -498,6 +499,15 @@ namespace SkiResortMod.Systems
         private SkiRiderSystem m_Riders;
         private readonly List<int2> m_StretchScratch = new List<int2>();
         private TrailSnowSystem TrailSnow => m_TrailSnow ?? (m_TrailSnow = World.GetExistingSystemManaged<TrailSnowSystem>());
+
+        /// <summary>The lift hours as SkiLiftChargeSystem.AreaNightRun reads the close (a held score counts no night run).</summary>
+        private bool AreaOutOfHours(in SkiResortAttractivenessSystem.AreaScoreView v) =>
+            LiftHoursRules.OutOfHours(SkiResortDayRules.HourOf(m_TimeSystem.normalizedTime),
+                SkiDayRules.CloseHourOf(!v.WriteHeld && v.Result.NightRunsCounted > 0, Daylight.DayClose));
+
+        private bool AreaOutOfHours(Entity sign) =>
+            m_Attractiveness.TryGetAreaScore(sign, out SkiResortAttractivenessSystem.AreaScoreView v) && AreaOutOfHours(in v);
+
         /// <summary>The sunset rule's facts on a row, whether it has a score result or not.</summary>
         private void SetDaylight(ref ResortLiveStats live)
         {
@@ -667,6 +677,7 @@ namespace SkiResortMod.Systems
             public int RunsOpen, RunsPartly, LodgesActive, CompleteLifts;
             public int HazardClosed, HazardDebris;   // trails shut for danger / debris (HazardReason 2 / 3), the problem list's counts
             public int RunsClosed, LiftsClosed;      // open trails closed now, complete lifts that take no riders now
+            public int RunsUnlit;                    // open trails without lights, not in RunsClosed: the dark closes them
             public int LodgesClosedByResort;   // inactive lodges the resort closed for the off-season (OffSeasonStaffSystem.IsClosedByResort)
             public double RunsValueFull;
             public float TopM;                 // −∞ = none
@@ -2445,10 +2456,13 @@ namespace SkiResortMod.Systems
                 if (trailKind > 0 && SkiHazardSystem.Current != null)
                     hazard = (int)SkiHazardSystem.Current.TrailHub(row.Entity, m_Simulation.frameIndex, SkiDayRules.HourOf(m_TimeSystem.normalizedTime) * 60.0,
                         out hazardUntil, out hazardLevel);
-                // the end of a control helps only when the trail takes skiers then (at night the hub's row then reads the night alone)
-                if (hazard == (int)HazardReason.Control && DaylightRules.ControlWordsOf(hazardUntil, SkiDayRules.HourOf(m_TimeSystem.normalizedTime),
-                        lightSpacing > 0, Daylight.Today, false, bound && m_Seasons.IsOverByMorning(row.Gate)) != ControlWords.Until)
-                    hazardUntil = -1;
+                // the end of a control helps only when the trail takes skiers then: -2 = it opens no more that day, -1 = the night says it all
+                if (hazard == (int)HazardReason.Control)
+                {
+                    ControlWords words = DaylightRules.ControlWordsOf(hazardUntil, SkiDayRules.HourOf(m_TimeSystem.normalizedTime), lightSpacing > 0,
+                        Daylight.Today, bound && AreaOutOfHours(row.Gate), bound && m_Seasons.IsOverByMorning(row.Gate));
+                    hazardUntil = words == ControlWords.Until ? hazardUntil : words == ControlWords.NoTime ? -2 : -1;
+                }
                 if (bound && hazard == (int)HazardReason.Danger)
                     m_Work[resort].HazardClosed++;
                 else if (bound && hazard == (int)HazardReason.Debris)
@@ -2456,6 +2470,8 @@ namespace SkiResortMod.Systems
                 // a trail counted open by its snow that takes no skiers now (the player's Close or a hazard)
                 if (member && openNow >= 1.0 && trailKind > 0 && !HazardRules.TakesSkiers(trailFlags, SkiHazardSystem.Live, (HazardReason)hazard))
                     m_Work[resort].RunsClosed++;
+                else if (member && openNow >= 1.0 && lightSpacing <= 0)
+                    m_Work[resort].RunsUnlit++;
                 Part(m_RunPartTicks, RunPartHazard, ref tp);
                 TrailSnowModel gunModel = TrailSnow?.ModelOf(row.Entity);   // a trail reads its own snow model, not the polygon runs' gun state
                 RunGunWhy trailGunWhy = RunGunWhy.None;
@@ -3216,7 +3232,9 @@ namespace SkiResortMod.Systems
                 {
                     live.RunsOpen = work.RunsOpen;
                     live.RunsPartly = work.RunsPartly;
-                    live.RunsClosed = work.RunsClosed;
+                    live.OutOfHours = AreaOutOfHours(in v);
+                    // after sunset with lit lifts running; once the lifts stop, the hub's tile reads 0 open by itself (hubRules.areaShut)
+                    live.RunsClosed = work.RunsClosed + (live.Dark && !live.OutOfHours ? work.RunsUnlit : 0);
                     live.LiftsClosed = work.LiftsClosed;
                     live.Attraction = r.Attraction;
                     live.AttractionFull = r.AttractionFullEfficiency;
@@ -3234,9 +3252,6 @@ namespace SkiResortMod.Systems
                     live.LiftsCounted = r.LiftsCounted;
                     live.LiftsHeld = r.LiftsHeld;
                     live.LodgeSeason = (int)r.LodgeSeason;
-                    // the lift hours as SkiLiftChargeSystem.AreaNightRun reads the close (a held score counts no night run)
-                    live.OutOfHours = LiftHoursRules.OutOfHours(SkiResortDayRules.HourOf(m_TimeSystem.normalizedTime),
-                        SkiDayRules.CloseHourOf(!v.WriteHeld && r.NightRunsCounted > 0, Daylight.DayClose));
                     live.VarietyMultiplier = (float)r.VarietyMultiplier;
                     live.VerticalMultiplier = (float)r.VerticalMultiplier;
                     live.ScoreVerticalM = (float)r.VerticalM;

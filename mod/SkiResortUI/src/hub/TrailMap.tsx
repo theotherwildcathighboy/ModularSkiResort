@@ -5,7 +5,7 @@
  * (SkiResortHubUISystem.TrailMap.cs). Placement rules are pure and live in trailMapRules.ts.
  * Esc: HubEscape closes the map first, then the hub, only in the plain game view: no tool active, nothing selected
  * in the world, no pause menu or other game screen, no vanilla game panel (those keep the game's own Esc). Panel file: trailMap$,
- * resorts$, selectedResort$, runs$ and lifts$ (the stats line).
+ * resorts$, selectedResort$, runs$ and lifts$ (the stats line); runLive$ and liftRiders$ in ShutWatch alone.
  * Engine notes: EngineNotes/TrailMap.tsx.md
  */
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -17,14 +17,14 @@ import { FOCUS_DISABLED, InputActionConsumer } from "cs2/input";
 import { Unit } from "cs2/l10n";
 import {
   BAND, GRADE_SCHEME, LIFT_STATUS, LIFT_TYPE_IDS, OPEN_STATE, TRAIL_MAP_LAYER, TRAIL_MAP_PANO_STATE,
-  TRAIL_MAP_EXPORT, TRAIL_MAP_EXPORT_SIZE, TRAIL_MAP_SPOT, TRAIL_MAP_UNITS, TRAIL_MAP_VIEW, displayUnits$, entityId, gradeScheme$, hubTriggers, isNullEntity, liftRiders$, lifts$, resortLive$, resorts$, runs$,
+  TRAIL_MAP_EXPORT, TRAIL_MAP_EXPORT_SIZE, TRAIL_MAP_SPOT, TRAIL_MAP_UNITS, TRAIL_MAP_VIEW, displayUnits$, gradeScheme$, hubTriggers, isNullEntity, liftRiders$, lifts$, resortLive$, resorts$, runLive$, runs$,
   selectedResort$, trailMap$,
 } from "../bindings";
 import type { TrailMapLift, TrailMapTrail } from "../bindings";
 import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
 import { BAND_NAME, HUB_FMT, HUB_LOC, LIFT_TYPE, euClassEntry } from "./hubText";
-import { areaTrailsNight, liveOf, mountainFacts, rootFontPx, trailNightMin, trailStateShown } from "./hubRules";
+import { areaTrailsNight, liveOf, mountainFacts, rootFontPx, trailsShutKey } from "./hubRules";
 import { BandMarker, LocText, Num, Tip, TipLines, ToggleAct, cx, numArg, useResetAfter } from "./parts";
 import { currentResort, liftsOf, resortEntries, runsOf } from "./resortData";
 import {
@@ -479,6 +479,17 @@ function screenRem(): number {
   } catch { return 0; }
 }
 
+/** Reads the bindings that move all the time (the lift riders, the trails' live rows) and passes up only which trails are drawn closed, so the
+ *  plan draws again when a mark changes, not with every snapshot. */
+function ShutWatch({ trails, onKey }: { trails: readonly TrailMapTrail[]; onKey: (key: string) => void }): null {
+  const selected = useValue(selectedResort$);
+  const live = liveOf(useValue(resortLive$), selected);
+  const night = areaTrailsNight(live, liftsOf(useValue(lifts$), selected), useValue(liftRiders$), selected);
+  const key = trailsShutKey(trails, useValue(runs$), useValue(runLive$), live, night);
+  useEffect(() => onKey(key), [key, onKey]);
+  return null;
+}
+
 export function TrailMapPanel(): JSX.Element | null {
   const t = useT();
   const [, setScreen] = useState(0);
@@ -504,7 +515,7 @@ export function TrailMapPanel(): JSX.Element | null {
   const runs = useValue(runs$);
   const liftRows = useValue(lifts$);
   const liveRows = useValue(resortLive$);
-  const riders = useValue(liftRiders$);
+  const [shutKey, setShutKey] = useState("");
 
   // The relief image, or the cells. C# hears a failed URL (it logs one line and sends "" for the rest of the load). The
   // cells are built only while they draw.
@@ -533,16 +544,10 @@ export function TrailMapPanel(): JSX.Element | null {
   // Trail and cat track lines are drawn (and named) smoothed (corner cutting, ends pinned); lifts stay straight cables
   const trailsS = useMemo(() => map.trails.map((r) => (isSpine(r.trailKind, r.loop) ? { ...r, pts: smoothLine(r.pts) } : r)), [map.trails]);
   const bar = useMemo(() => scaleBar(map.sizeM, units.lengthImperial, SCALE_MAX_U), [map.sizeM, units.lengthImperial]);
-  // The trails drawn closed: by the snow or the player (TrailMapTrail.openState), or for the night as in the Trails list. The names keep
-  // their places at dusk (planLabels reads openState).
-  const areaLive = liveOf(liveRows, selected);
-  const areaNight = areaTrailsNight(areaLive, liftsOf(liftRows, selected), riders, selected);
-  const litNight = trailNightMin(areaNight, areaLive, true), unlitNight = trailNightMin(areaNight, areaLive, false);
-  const shut = useMemo(() => {
-    const lit = new Set<string>();
-    for (const r of runs ?? []) if (r && r.lightSpacingM > 0) lit.add(entityId(r.entity));
-    return map.trails.map((r) => trailStateShown(r.openState, false, lit.has(entityId(r.entity)) ? litNight : unlitNight) === OPEN_STATE.Closed);
-  }, [map.trails, runs, litNight, unlitNight]);
+  // The trails drawn closed (hubRules.trailsShutKey, from ShutWatch); the state in the map row until its first answer. The names keep their
+  // places at dusk (planLabels reads openState).
+  const shut = useMemo(() => map.trails.map((r, i) => (shutKey.length === map.trails.length ? shutKey[i] === "1" : r.openState === OPEN_STATE.Closed)),
+    [map.trails, shutKey]);
   const has = useMemo<LegendHas>(() => ({
     natural: map.trails.some((r) => r.trailKind === 2 && isSpine(r.trailKind, r.loop)),
     closed: shut.some((x) => x),
@@ -715,6 +720,7 @@ export function TrailMapPanel(): JSX.Element | null {
       className={cx(styles.mapPanel, sbs && styles.mapPanelWide)}
       contentClassName={styles.mapContent}
     >
+      {!panoView && <ShutWatch trails={map.trails} onKey={setShutKey} />}
       <div className={cx(styles.mapStack, sbs && styles.mapStackSbs)} style={{ height: stackHeight }}>
         <div className={cx(styles.mapPicCol, sbs && styles.mapPicColSbs)}>
         <ViewBar t={t} map={map} chips={chips} rows={chipRows} off={panoOff} pen={canChange} editing={card} onPen={() => setEditing(!card)} />
