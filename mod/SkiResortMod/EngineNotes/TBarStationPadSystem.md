@@ -23,8 +23,8 @@ station fit it within 0.1 m (LiftBatch TB-34).
 A base on too steep ground leaves a bank that no T-bar line can cross (`TBAR_BASE`). `StationFacingRefusalSystem` refuses such a
 station while the player holds it, with the same sentence. It asks `LiftLineInput.TBarBaseFits`, which plans a test line of 120 m over the
 ground there and reads the answer of `TBarLine`. So a base that may stand never gets this refusal from its line. The limit is about 21 % on
-an even slope. A base that joins the end of a built line is not judged. An end counts only when it lies under one of the station's stub
-nodes (`StationAlign.JoinsEnd`). A move also gives the end that the station leaves a preview copy, at any distance.
+an even slope. A base that joins the end of a built line is not judged. An end counts when it lies under one of the station's stub
+nodes or in the reach of the join (`StationAlign.JoinsEnd`). A move also gives the end that the station leaves a preview copy, at any distance.
 
 ## The height in the object tool
 

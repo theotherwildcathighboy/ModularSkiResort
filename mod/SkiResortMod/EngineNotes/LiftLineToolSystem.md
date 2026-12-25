@@ -334,6 +334,9 @@ PowerlineHigh alone, inside every lift's ConnectLayers). Readers that test only 
 - ElectricityUIUtils.cs:12-43
 - RaycastJobs.cs:562-563
 
+SetTypeLayers also sets LocalConnectData.m_Layers of each line prefab to none. A line's end that only stops near another net then gets no
+local connection to it. See EngineNotes/StationJoinSystem.md, "No power past the reach".
+
 Vanilla net-tool snapping uses CanConnect too (NetToolSystem.cs:527, 718, 1043), so it no longer snaps one type onto another's node.
 
 Net-vs-net validation is 3D (ValidationHelpers.cs:162-199, segment-segment :3316-3370, QuadIntersect :3429). Each edge is a box from its

@@ -916,6 +916,12 @@ namespace LiftBatch
                 foreach (float away in new[] { 1.5f, 8f, 50f, 400f })
                     Check(!Joins(tip + away * Dir(yaw + 90f)), "TB-36", $"yaw {yaw:F0}: an end {F(away)} m away counts as joined");
                 Check(!Joins(), "TB-36", "no end at all counts as joined");
+                for (float along = -6f; along <= 8f; along += 0.5f)   // one answer from the tip to the reach of the join, so the bank rule does not flip
+                {
+                    bool want = along >= -4f && along <= 3.5f;   // behind: the reach, or 1 m around the inner node
+                    if (math.abs(along - 3.5f) > 0.01f && math.abs(along + 4f) > 0.01f)
+                        Check(Joins(tip + along * math.normalize(tip - inner)) == want, "TB-36", $"yaw {yaw:F0}: an end {F(along)} m ahead of the tip: joined is not {want}");
+                }
                 Check(Joins(tip) && Joins(inner) && Joins(tip + 0.9f * Dir(yaw + 90f)), "TB-36", $"yaw {yaw:F0}: an end under the stub does not count");
                 Check(Joins(tip + 50f * Dir(yaw), inner), "TB-36", $"yaw {yaw:F0}: the end it leaves hides the end it joins");
             }

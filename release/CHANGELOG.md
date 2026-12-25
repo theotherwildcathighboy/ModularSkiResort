@@ -163,6 +163,7 @@ Notes...
 - A lift station with its line can be moved up to 3 m along the line again without "Overlapping items".
 - A station placed at the end of a lift line no longer removes the line's nearest tower.
 - A lift station moved away from its line now leaves it for good. Before, the station could keep a broken link to the line's old end.
+- A station placed off its line in an older version leaves the line when you move it. Draw the line to it again.
 - A lift tower that was left without a line is gone after the city loads.
 - "Lift line needed" no longer stays over a finished lift whose line was drawn before its station.
 - After you load a city, closed trails with enough snow now open at the next opening hour. Until now they could stay closed for one more day.

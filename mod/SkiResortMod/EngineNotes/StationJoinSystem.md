@@ -50,7 +50,27 @@ the station and the line were deleted, the end stayed as a node without a span. 
 With the flags a station out of reach stands free, and the old line end gets its tower back. When that tower stands in the station's lot, the
 preview is red.
 
-Older versions could save such a node. `SkiStubCleanupSystem` deletes a lift net node without an owner and without a span, once after each load.
+Older versions could save such a node. `SkiStubCleanupSystem` deletes a lift net node without an owner, on which no net ends, once after each load.
+
+- A net that only passes the node does not hold it. The game lists such a net in `ConnectedEdge` too, as a connection on its middle.
+- A map maker can place a lone tower in the Editor. `NativeSystem` gives everything of the map the tag `Native` in a new game, and the
+  sweep leaves out what has it.
+- The stub for low voltage is not swept, because no lift line stands on it.
+
+## No power past the reach
+
+The game can also tie a net's end to another net that it does not join (`GenerateEdgesSystem.FindNodeConnections` :1841-1912). Power passes there
+(`ElectricityEdgeGraphSystem.CreateEdgeMiddleNodeConnections` :86-99). A stub and a line's end would be near enough up to 11 m, 15.5 m for the tram.
+A station that left its line does not get such a tie, in either direction:
+
+- The end needs `LocalConnect`. When its stub goes, the end becomes a node of the line's net (`FindNodePrefab` :1691). That net is no marker, so it
+  has no `KeepOpen`, and the end loses `LocalConnect` (`GenerateNodesSystem` :1528-1540). `ApplyNetSystem` (:402) takes it from the standing node.
+- The stub's own nodes keep `LocalConnect`. But they belong to a building with a front access only. `ReferencesSystem.ValidateConnection` refuses
+  a tie that leaves such a building at its back, and the stub does.
+
+One case was left. A line drawn as new can end 8 to 11 m in front of a standing stub, past the snap, and point at it. That end got the tie, and the
+station stood there without a line. So `LiftLineToolSystem.SetTypeLayers` sets `LocalConnectData.m_Layers` of the lift line prefabs to none.
+`FindNodeConnections` (:1861) then skips the ends of lift lines. The two stubs of a station keep their layers. Read in the decompile, not seen in game.
 
 ## After the join
 
@@ -101,10 +121,19 @@ A station can also stand near an end without a snap: with the snap option off, o
 line (`m_IgnoreOwner`, :586). So a loose end joins by name within 3.5 m of the tip along the station's axis and 1 m to the side (`Reaches`). The building stays where the
 player holds it.
 The tip goes to the end, and the inner node goes behind it (`JoinedInner`). The stub then runs from 3 to 6.5 m and never lies on the line.
-The end must stay the stub node nearest to the tip's own place, because `LiftLineToolSystem.TryStubNode` picks the nearest one.
+The end must stay the stub node nearest to the tip's own place, because `PickStubNode` picks the nearest one once the line is gone.
 
 The line's end itself does not move, so the reach counts from there and not from the last move. Past it the
-station leaves the line. `StationMoveNodeSystem` keeps the owner only within the same reach.
+station leaves the line. A station from an older save can hold an end that lies farther ahead. That end still joins while the move does not put
+it farther ahead (`Reaches`, `heldAheadM`). The inner node then stays 3 m behind the tip, as in the standing stub.
+
+A move in a version before 1.2 also took the owner away from the end (see "A small move along the line"). The stub still has its owner. So the
+station that holds an end is read from the stub that ends there (`HolderOf`), and a small move gives the end its owner back. An end more than 1 m
+to the side or behind the tip leaves the station when the station moves.
+
+The inner node of an old stub can be nearer to the tip than the line's end. And an end without an owner is not in the station's `SubNet` list.
+The lift tool then took such a station for free. `PickStubNode` takes a node with a line first. The
+end itself is no loose end for the lift tool while a stub ends there (`IsLooseEnd`). `StationMoveNodeSystem` keeps the owner only within the same reach.
 
 ## Only a loose end snaps
 
