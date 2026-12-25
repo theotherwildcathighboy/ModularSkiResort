@@ -821,6 +821,12 @@ namespace ResortBatch
                     Check(Count(code, "SkiHazardSystem.DangerWordOf(") == 1, "HZ-SEASON", "OffSeasonStaffSystem.cs reads the danger word at more or less than one site");
                     code = code.Replace("SkiHazardSystem.DangerWordOf(", "DANGERWORD(");
                 }
+                if (file == "SkiLiftChargeSystem.cs")
+                {
+                    // a storm hour is no open hour of a lift that the player closed: it moves that count only, it never closes or bills a lift
+                    Check(Count(code, "SkiHazardSystem.StormHeld(") == 1, "HZ-SEASON", "SkiLiftChargeSystem.cs reads the storm hold at more or less than one site");
+                    code = code.Replace("SkiHazardSystem.StormHeld(", "STORMHELD(");
+                }
                 foreach (string sym in s_HazardSymbols)
                     Check(Count(code, sym) == 0, "HZ-SEASON", file + " reads " + sym + ": a hazard closure must not reach the score, season, staff or billing");
             }
@@ -924,7 +930,11 @@ namespace ResortBatch
                 string name = Path.GetFileName(path);
                 if (Array.IndexOf(s_PlayerClosedAllowed, name) >= 0)
                     continue;
-                Check(Count(File.ReadAllText(path), "IsPlayerClosed(") == 0, "DB-SRC",
+                string code = File.ReadAllText(path);
+                // The hub's "no skier reaches this lift" row: a lift that the player closed is no such problem. A display read, never boarding.
+                if (name == "SkiResortStatsSystem.cs")
+                    code = code.Replace("(Riders.IsPlayerClosed(l.Entity) || Riders.IsPlayerClosed(l.Top))) ? FeedOf", "CLOSEDBYPLAYER ? FeedOf");
+                Check(Count(code, "IsPlayerClosed(") == 0, "DB-SRC",
                       name + " reads IsPlayerClosed: a boarding reader must call IsLiftClosedForRiders (destroyed stations, blocked tops), the loop " +
                       "gate IsLiftClosedForLoop");
             }
