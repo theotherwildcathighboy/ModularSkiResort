@@ -181,6 +181,76 @@ namespace SkiResortMod.Systems
             return isCurrent ? distanceM - AwaySwitchM : distanceM;
         }
 
+        /// <summary>Two stations whose stub tips are nearer than this never make a lift, meters (the shortest T-bar has 80 m).</summary>
+        public const float MinPairM = 40f;
+        /// <summary>A pair that stands the wrong way round and nearer than this is two lifts that meet (a base station behind another lift's top
+        /// station, front to front: 64 m between the tips of two gondolas), not one lift with a turned station, meters.</summary>
+        public const float StackedM = 150f;
+        /// <summary>A top station may stand this much lower than its base station (a flat lift on uneven ground), meters.</summary>
+        public const float TopLowerTolM = 2f;
+
+        /// <summary>The height from the base station's stub tip up to the top station's, meters.</summary>
+        public static float LiftRise(in Result r, bool subjectIsBase) => subjectIsBase ? -r.RiseM : r.RiseM;
+
+        /// <summary>The two stations can be the two ends of one lift: not too near, the top station not below the base station, and not two
+        /// lifts that meet. A pair farther apart with a turned station can be: the guide then says which one to turn.</summary>
+        public static bool CanPair(in Result r, bool subjectIsBase)
+        {
+            if (!r.Valid || r.DistanceM < MinPairM || LiftRise(r, subjectIsBase) < -TopLowerTolM)
+                return false;
+            return r.DistanceM >= StackedM || !WrongWay(Classify(r));
+        }
+
+        /// <summary>The partner lies ahead of the subject, on the side where its line leaves.</summary>
+        public static bool PartnerAhead(in Result r)
+        {
+            float yaw = math.radians(r.YawDeg);
+            return r.AlongM * math.cos(yaw) + r.LateralM * math.sin(yaw) > 0f;
+        }
+
+        /// <summary>The partner among the free stations (CanPair) of the other kind. The best is ahead of the subject before behind it, then has
+        /// the smallest bearing error, then is the nearest. A candidate that faces away counts only while no other is there. The callers go
+        /// through the stations by index, -1 = none.</summary>
+        public struct PartnerPick
+        {
+            public int Best, Current, Away;
+            public float BestErr, CurrentErr;
+            private float m_BestDist, m_AwayRank;
+
+            public static PartnerPick Start() => new PartnerPick
+            {
+                Best = -1, Current = -1, Away = -1, BestErr = float.MaxValue, CurrentErr = float.MaxValue, m_BestDist = float.MaxValue,
+                m_AwayRank = float.MaxValue,
+            };
+
+            /// <summary><paramref name="isCurrent"/>: the partner shown last frame.</summary>
+            public void Offer(int index, in Result r, bool isCurrent)
+            {
+                if (!(r.AlongM > 0f))
+                {
+                    float rank = AwayRank(r.DistanceM, isCurrent);
+                    if (r.Valid && rank < m_AwayRank)
+                    {
+                        Away = index;
+                        m_AwayRank = rank;
+                    }
+                    return;
+                }
+                float err = r.BearingErrorDeg + (PartnerAhead(r) ? 0f : 180f);
+                if (isCurrent)
+                {
+                    Current = index;
+                    CurrentErr = err;
+                }
+                if (err < BestErr || (err == BestErr && r.DistanceM < m_BestDist))
+                {
+                    Best = index;
+                    BestErr = err;
+                    m_BestDist = r.DistanceM;
+                }
+            }
+        }
+
         /// <summary>The direction marks of a station: ChevronCount chevrons in a row along its line direction, fading out.</summary>
         public const int ChevronCount = 4;
         public const float ChevronFirstM = 14f, ChevronStepM = 12f, ChevronHalfWidthM = 6.5f, ChevronDepthM = 6f;

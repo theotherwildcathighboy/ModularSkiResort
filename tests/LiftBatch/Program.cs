@@ -190,6 +190,7 @@ namespace LiftBatch
             AlignClassifyBoundaries();
             AlignClassifyFieldCases();
             AlignWrongWay();
+            AlignStacked();
             AlignReadoutPlace();
 
             MoveEpisodeTopStationSettle();
@@ -1306,6 +1307,84 @@ namespace LiftBatch
             //     instead of showing small numbers.
             var behind = StationAlign.Measure(baseTip, baseAxis, new float3(0.1f, 0f, -588f), new float2(0f, -1f));
             Eq(StationAlign.Readout.PartnerFacingAway, StationAlign.Classify(behind), W, "behind, small offset/yaw → partner faces away");
+        }
+
+        /// <summary>The partner of a station: two lifts that meet at a mid station, a top station that is too low or too near, the free one ahead
+        /// before the one behind, and the rise as the lift's own.</summary>
+        private static void AlignStacked()
+        {
+            const string W = "align/stacked";
+            float2 up = new float2(0f, 1f), down = new float2(0f, -1f);
+            // The partner's index for a subject, as SkiStationAlignSystem picks it (all are free, of one type and of the other kind)
+            int Pick(bool subjectIsBase, float3 tip, float2 axis, params (float3 Tip, float2 Axis)[] others)
+            {
+                var pick = StationAlign.PartnerPick.Start();
+                for (int i = 0; i < others.Length; i++)
+                {
+                    StationAlign.Result r = StationAlign.Measure(others[i].Tip, others[i].Axis, tip, axis);
+                    if (StationAlign.CanPair(r, subjectIsBase))
+                        pick.Offer(i, r, false);
+                }
+                return pick.Best >= 0 ? pick.Best : pick.Away;
+            }
+
+            foreach (LiftTypeDef type in SkiCatalog.Lifts)
+            {
+                // Lower lift z 0 to 1000, upper lift from right behind it to z 2000. The middle stations touch front to front (centers 32 m apart).
+                float stub = math.abs(StationAlign.StubTipLocalZ);
+                foreach (StationDef def in SkiCatalog.Stations)
+                    if (def.LiftTypeIndex == type.Index)
+                        stub = math.max(stub, math.abs(def.StubTipLocalZ));
+                string at = W + " " + type.Id;
+                float2 mid = new float2(1000f + stub, 1032f + stub);   // the centers of the lower top and the upper base
+                var lowBase = (Tip: new float3(0f, 0f, 0f), Axis: up);
+                var lowTop = (Tip: new float3(0f, 300f, 1000f), Axis: down);
+                var highBase = (Tip: new float3(0f, 300f, mid.y + stub), Axis: up);
+                var highTop = (Tip: new float3(0f, 600f, 2000f), Axis: down);
+                Eq(-1, Pick(true, highBase.Tip, up, lowTop), at, "the upper base: the lower top is no partner");
+                Eq(-1, Pick(false, lowTop.Tip, down, highBase), at, "the lower top: the upper base is no partner");
+                Eq(1, Pick(true, highBase.Tip, up, lowTop, highTop), at, "the upper base pairs with the upper top");
+                Eq(0, Pick(true, lowBase.Tip, up, lowTop, highTop), at, "the lower base pairs with the lower top");
+                Eq(0, Pick(false, lowTop.Tip, down, lowBase, highBase), at, "the lower top pairs with the lower base");
+                Eq(1, Pick(false, highTop.Tip, down, lowBase, highBase), at, "the upper top pairs with the upper base");
+                // The upper base while the player turns it, with a step of the ground to either side
+                for (int deg = 0; deg < 360; deg += 5)
+                    foreach (float step in new[] { -8f, 0f, 8f })
+                    {
+                        float a = math.radians(deg);
+                        float2 axis = new float2(math.sin(a), math.cos(a));
+                        float3 tip = new float3(axis.x * stub, 300f + step, mid.y + axis.y * stub);
+                        Eq(-1, Pick(true, tip, axis, lowTop), at, $"the upper base turned to {deg} deg, step {step} m");
+                    }
+            }
+
+            // One lift: a short one, a turned station and a flat one still pair
+            float3 o = float3.zero;
+            Eq(0, Pick(true, o, up, (new float3(0f, 20f, 80f), down)), W, "a lift of 80 m");
+            Eq(-1, Pick(true, o, up, (new float3(0f, 5f, 30f), down)), W, "a top 30 m away");
+            Eq(0, Pick(true, o, down, (new float3(0f, 60f, 400f), down)), W, "the base turned: still the partner, so the guide can say so");
+            Eq(0, Pick(true, o, up, (new float3(0f, 60f, 400f), up)), W, "the top turned: still the partner");
+            Eq(0, Pick(true, o, up, (new float3(0f, -1f, 400f), down)), W, "a flat lift, the top 1 m lower");
+            Eq(-1, Pick(true, o, up, (new float3(0f, -30f, 400f), down)), W, "a top lower than the base");
+            Eq(-1, Pick(false, o, down, (new float3(0f, 30f, -400f), up)), W, "a base higher than the top");
+            // A base in a saddle: the top ahead wins over the one straight behind it, whatever their order
+            var ahead = (new float3(60f, 100f, 500f), down);
+            var behind = (new float3(0f, 100f, -400f), up);
+            Eq(0, Pick(true, o, up, ahead, behind), W, "the top ahead (first)");
+            Eq(1, Pick(true, o, up, behind, ahead), W, "the top ahead (second)");
+            Eq(1, Pick(true, o, down, ahead, behind), W, "turned around: the other one");
+            for (int deg = 5; deg < 360; deg += 10)
+            {
+                float a = math.radians(deg);
+                float2 axis = new float2(math.sin(a), math.cos(a));
+                var r = StationAlign.Measure(new float3(120f, 0f, -70f), math.normalize(new float2(-3f, 1f)), o, axis);
+                Eq(math.dot(axis, new float2(120f, -70f)) > 0f, StationAlign.PartnerAhead(r), W, $"ahead at {deg} deg");
+            }
+            // The rise is the lift's: from the base up to the top, whichever station is in hand
+            var fromBase = StationAlign.Measure(new float3(0f, 88f, 600f), down, o, up);
+            var fromTop = StationAlign.Measure(o, up, new float3(0f, 88f, 600f), down);
+            CheckNear(Check, 88f, StationAlign.LiftRise(fromBase, true), 1e-3f, W, "rise with the base in hand");
+            CheckNear(Check, 88f, StationAlign.LiftRise(fromTop, false), 1e-3f, W, "rise with the top in hand");
         }
 
         /// <summary>The wrong-way guide: which station faces away, the red state, the pick among stations that face away, the arrow head.</summary>

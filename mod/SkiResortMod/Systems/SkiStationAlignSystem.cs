@@ -57,6 +57,9 @@ namespace SkiResortMod.Systems
         internal bool Active { get; private set; }
         internal bool HasPartner { get; private set; }
         internal bool OtherKindExists { get; private set; }
+        /// <summary>A station of the other kind without a finished lift stands within the radius, but cannot be this one's partner (too near, the
+        /// wrong height, or it has a line already). The tooltip then says nothing.</summary>
+        internal bool UnfitNear { get; private set; }
         internal bool SubjectIsBase { get; private set; }
         internal bool SubjectIsTemp { get; private set; }
         /// <summary>The subject came from rule (ii), a station moved within MovedWindowS (a Move It nudge), not from rule (i) or (iii).
@@ -125,7 +128,9 @@ namespace SkiResortMod.Systems
                          $"of the object tool (Create/Move), else a station moved within {MovedWindowS} s, else the selected " +
                          $"station; partner (of the subject's lift type; stub tips per station row): its lift's " +
                          $"other station, else the opposite kind within {PartnerRadiusM} m in " +
-                         $"front, best bearing then nearest, switch only {SwitchMarginDeg}° better for {SwitchFrames} frames, else the " +
+                         $"front (tips ≥ {StationAlign.MinPairM} m apart, the wrong way round ≥ {StationAlign.StackedM} m, the top at most " +
+                         $"{StationAlign.TopLowerTolM} m lower, no line yet), ahead of the station first, then best bearing, then nearest, " +
+                         $"switch only {SwitchMarginDeg}° better for {SwitchFrames} frames, else the " +
                          $"nearest one that faces away (guide red, switch {StationAlign.AwaySwitchM} m); " +
                          $"a station being placed or moved always shows its line direction as chevrons; " +
                          $"aligned |offset| ≤ {StationAlign.AlignedOffsetM} m, |yaw| ≤ {StationAlign.AlignedYawDeg}°, amber " +
@@ -222,7 +227,7 @@ namespace SkiResortMod.Systems
         {
             Active = false;
             HasPartner = false;
-            OtherKindExists = false;
+            OtherKindExists = UnfitNear = false;
             SubjectIsBase = false;
             SubjectIsTemp = false;
             SubjectIsMoved = false;
@@ -397,21 +402,13 @@ namespace SkiResortMod.Systems
 
         /// <summary>Best free station of the opposite kind (see engine notes, Partner), with hysteresis. With none in front, the nearest one
         /// within the radius that faces away (the guide turns red and the tooltip names it). Also sets OtherKindExists: a free
-        /// station of the opposite kind exists at all, in front or not, near or far. The tooltip warns only then, or for a top station.</summary>
+        /// station of the opposite kind that can be the partner exists at all, near or far. The tooltip warns only then, or for a top station.</summary>
         private bool PickCandidate(Entity subject, Entity original, bool subjectIsBase, float3 tip, float2 axis)
         {
-            Entity best = Entity.Null;
-            float bestErr = float.MaxValue, bestDist = float.MaxValue, currentErr = float.MaxValue;
-            bool currentValid = false;
-            Transform bestT = default, currentT = default;
-            bool bestIsBase = false, currentIsBase = false;
-            StationDef bestDef = null, currentDef = null;
-            Entity away = Entity.Null;
-            float awayRank = float.MaxValue;
-            Transform awayT = default;
-            bool awayIsBase = false;
-            StationDef awayDef = null;
-            OtherKindExists = false;
+            var pick = StationAlign.PartnerPick.Start();
+            OtherKindExists = UnfitNear = false;
+            // A station with a loose line end may still look for the other half of its own broken lift
+            bool subjectLined = m_Census.CarriesLine(original != Entity.Null ? original : subject);
 
             int n = m_Census.StationCount;
             for (int i = 0; i < n; i++)
@@ -425,86 +422,48 @@ namespace SkiResortMod.Systems
                     continue;
                 if (m_Census.IsOnCompleteRow(e))
                     continue;
-                OtherKindExists = true;
                 StationAlign.Result r = StationAlign.Measure(StationAlign.StubTip(t.m_Position, t.m_Rotation, StubZ(eDef), StubX(eDef)),
                     StationAlign.Axis(t.m_Rotation), tip, axis);
-                if (r.DistanceM > PartnerRadiusM)
-                    continue;
-                if (!(r.AlongM > 0f))
+                if (!StationAlign.CanPair(r, subjectIsBase) || (!subjectLined && m_Census.CarriesLine(e)))
                 {
-                    float rank = StationAlign.AwayRank(r.DistanceM, e == m_Partner);
-                    if (r.Valid && rank < awayRank)
-                    {
-                        away = e;
-                        awayRank = rank;
-                        awayT = t;
-                        awayIsBase = eIsBase;
-                        awayDef = eDef;
-                    }
+                    UnfitNear |= r.DistanceM <= PartnerRadiusM;
                     continue;
                 }
-                if (e == m_Partner)
-                {
-                    currentValid = true;
-                    currentErr = r.BearingErrorDeg;
-                    currentT = t;
-                    currentIsBase = eIsBase;
-                    currentDef = eDef;
-                }
-                if (r.BearingErrorDeg < bestErr || (r.BearingErrorDeg == bestErr && r.DistanceM < bestDist))
-                {
-                    best = e;
-                    bestErr = r.BearingErrorDeg;
-                    bestDist = r.DistanceM;
-                    bestT = t;
-                    bestIsBase = eIsBase;
-                    bestDef = eDef;
-                }
+                OtherKindExists = true;
+                if (r.DistanceM <= PartnerRadiusM)
+                    pick.Offer(i, r, e == m_Partner);
             }
 
-            if (best == Entity.Null)
+            if (pick.Best < 0)
             {
                 m_Challenger = Entity.Null;
                 m_ChallengerFrames = 0;
-                if (away == Entity.Null)
-                {
-                    m_Partner = Entity.Null;
-                    return false;
-                }
-                SetPartner(away, awayIsBase, awayT, awayDef);
-                return true;
+                if (pick.Away >= 0)
+                    return SetPartnerAt(pick.Away);
+                m_Partner = Entity.Null;
+                return false;
             }
-            if (!currentValid || best == m_Partner)
-            {
-                m_Challenger = Entity.Null;
-                m_ChallengerFrames = 0;
-                if (!currentValid)
-                {
-                    SetPartner(best, bestIsBase, bestT, bestDef);
-                    return true;
-                }
-                SetPartner(m_Partner, currentIsBase, currentT, currentDef);
-                return true;
-            }
-
-            if (bestErr + SwitchMarginDeg <= currentErr)
+            Entity best = m_Census.StationEntityAt(pick.Best);
+            bool keep = pick.Current >= 0 && best != m_Partner;
+            if (keep && pick.BestErr + SwitchMarginDeg <= pick.CurrentErr)
             {
                 if (best == m_Challenger) m_ChallengerFrames++;
                 else { m_Challenger = best; m_ChallengerFrames = 1; }
-                if (m_ChallengerFrames >= SwitchFrames)
-                {
-                    m_Challenger = Entity.Null;
-                    m_ChallengerFrames = 0;
-                    SetPartner(best, bestIsBase, bestT, bestDef);
-                    return true;
-                }
+                if (m_ChallengerFrames < SwitchFrames)
+                    return SetPartnerAt(pick.Current);
+                keep = false;
             }
-            else
-            {
-                m_Challenger = Entity.Null;
-                m_ChallengerFrames = 0;
-            }
-            SetPartner(m_Partner, currentIsBase, currentT, currentDef);
+            m_Challenger = Entity.Null;
+            m_ChallengerFrames = 0;
+            return SetPartnerAt(keep ? pick.Current : pick.Best);
+        }
+
+        private bool SetPartnerAt(int station)
+        {
+            Entity e = m_Census.StationEntityAt(station);
+            if (!TryRealStation(e, out bool isBase, out Transform t, out StationDef def))
+                return false;
+            SetPartner(e, isBase, t, def);
             return true;
         }
 
@@ -668,44 +627,26 @@ namespace SkiResortMod.Systems
             else
             {
                 how = "the free";
-                float bestErr = float.MaxValue, bestDist = float.MaxValue, awayDist = float.MaxValue;
+                var pick = StationAlign.PartnerPick.Start();
+                bool lined = m_Census.CarriesLine(station);
                 for (int i = 0; i < m_Census.StationCount; i++)
                 {
                     Entity e = m_Census.StationEntityAt(i);
                     if (e == station || !TryRealStation(e, out bool eb, out Transform et, out StationDef eDef) || eb == isBase ||
-                        (eDef != null ? eDef.LiftTypeIndex : -1) != type || m_Census.IsOnCompleteRow(e))
+                        (eDef != null ? eDef.LiftTypeIndex : -1) != type || m_Census.IsOnCompleteRow(e) || (!lined && m_Census.CarriesLine(e)))
                         continue;
                     var r = StationAlign.Measure(StationAlign.StubTip(et.m_Position, et.m_Rotation, StubZ(eDef), StubX(eDef)),
                         StationAlign.Axis(et.m_Rotation), tip, axis);
-                    if (r.DistanceM > PartnerRadiusM)
-                        continue;
-                    if (!(r.AlongM > 0f))
-                    {
-                        // As the guide: a station that faces away counts only while none stands the right way round.
-                        if (bestErr == float.MaxValue && r.Valid && r.DistanceM < awayDist)
-                        {
-                            awayDist = r.DistanceM;
-                            partner = e;
-                            partnerIsBase = eb;
-                            pt = et;
-                            partnerDef = eDef;
-                        }
-                        continue;
-                    }
-                    if (r.BearingErrorDeg < bestErr || (r.BearingErrorDeg == bestErr && r.DistanceM < bestDist))
-                    {
-                        bestErr = r.BearingErrorDeg;
-                        bestDist = r.DistanceM;
-                        partner = e;
-                        partnerIsBase = eb;
-                        pt = et;
-                        partnerDef = eDef;
-                    }
+                    if (r.DistanceM <= PartnerRadiusM && StationAlign.CanPair(r, isBase))
+                        pick.Offer(i, r, false);
                 }
+                int picked = pick.Best >= 0 ? pick.Best : pick.Away;
+                if (picked >= 0 && TryRealStation(m_Census.StationEntityAt(picked), out partnerIsBase, out pt, out partnerDef))
+                    partner = m_Census.StationEntityAt(picked);
             }
             string kind = isBase ? "top" : "base";
             if (partner == Entity.Null)
-                return $"{name} {station.Index}:{station.Version} — no free {kind} station within {PartnerRadiusM:F0} m";
+                return $"{name} {station.Index}:{station.Version} — no free {kind} station that fits within {PartnerRadiusM:F0} m";
 
             var m = StationAlign.Measure(StationAlign.StubTip(pt.m_Position, pt.m_Rotation, StubZ(partnerDef), StubX(partnerDef)),
                 StationAlign.Axis(pt.m_Rotation), tip, axis);
@@ -719,7 +660,7 @@ namespace SkiResortMod.Systems
                 : $"not aligned: want ≤ {StationAlign.AlignedOffsetM} m and ≤ {StationAlign.AlignedYawDeg}°";
             return $"{name} {station.Index}:{station.Version} {m.DistanceM:F0} m from {how} {(partnerIsBase ? "base" : "top")} " +
                    $"{partner.Index}:{partner.Version} — offset {math.abs(m.LateralM):F1} m{side}, yaw {m.YawDeg:F1}°, " +
-                   $"rise {m.RiseM:F0} m ({verdict})";
+                   $"rise {StationAlign.LiftRise(m, isBase):F0} m ({verdict})";
         }
     }
 }
