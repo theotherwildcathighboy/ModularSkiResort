@@ -149,6 +149,7 @@ namespace SkiResortMod.Systems
         /// <summary>The T-bar loops of a fresh flat copy (EnsureMoverArrays): each one's lane, its bars, and its reaches at once.</summary>
         private void TBarArrays()
         {
+            TBarVersion++;
             m_TBars.Clear();
             m_TBarBars.Clear();
             m_TBarReach.Clear();
@@ -239,7 +240,47 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The drawn snow over the bare terrain under the riders, m.</summary>
-        private static float TBarTrackLiftM(LiftLoopCache.Loop loop) => 0f;
+        private float TBarTrackLiftM(LiftLoopCache.Loop loop)
+        {
+            if (m_TBarTracks == null)
+                m_TBarTracks = World.GetExistingSystemManaged<TBarTrackSystem>();
+            return m_TBarTracks != null ? m_TBarTracks.LiftOf(loop.m_BaseStation) : 0f;
+        }
+
+        private TBarTrackSystem m_TBarTracks;   // resolved lazily (GetExistingSystemManaged, never created here)
+
+        // ---- what the track is drawn from (TBarTrackSystem, PreCulling, main thread)
+
+        /// <summary>The T-bar lines now. -1 while the loops changed and the arrays did not follow yet.</summary>
+        internal int TBarLines => m_MoverArraysDirty || !m_MoverAllocated ? -1 : m_TBars.Length;
+
+        /// <summary>Moves when the lines or their ropes change.</summary>
+        internal int TBarVersion { get; private set; }
+
+        internal void TBarStations(int line, out Entity bottom, out Entity top)
+        {
+            LiftLoopCache.Loop loop = m_LoopCache.m_Loops[m_TBars[line].Loop];
+            bottom = loop.m_BaseStation;
+            top = loop.m_TopStation;
+        }
+
+        /// <summary>The up rope over the track in plan, every TBarTrackRules.RowStepM from before the load point to the end of the flare, with
+        /// the level travel directions. False when the line has no load point.</summary>
+        internal bool TBarPath(int line, List<float2> at, List<float2> dir)
+        {
+            at.Clear();
+            dir.Clear();
+            TBarLoop t = m_TBars[line];
+            LiftLoopCache.Loop loop = m_LoopCache.m_Loops[t.Loop];
+            float from = TBarRules.LoadEaseFromM - TBarTrackRules.BeforeLoadM, to = t.Lane.TopM - TBarRules.LetGoM + TBarTrackRules.FlareLengthM;
+            for (float u = from; u <= to; u += TBarTrackRules.RowStepM)
+            {
+                LiftLoopCache.Sample(loop, (t.Lane.StartS + u) % loop.m_Length, out float3 rope, out float3 tangent);
+                at.Add(rope.xz);
+                dir.Add(math.normalizesafe(tangent.xz, new float2(0f, 1f)));
+            }
+            return at.Count > 1;
+        }
 
         /// <summary>A line whose bars cannot keep the feet on the snow says so, once per change.</summary>
         private void LogReach(in TBarLoop t)

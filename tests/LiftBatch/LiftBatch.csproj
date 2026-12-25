@@ -215,6 +215,7 @@
     <Compile Include="CarrierPoseTests.cs" />
     <!-- the T-bar: pose, reach, eases, band, towers, refusals (TB-1..TB-18) -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\TBarRules.cs" Link="TBarRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\TBarTrackRules.cs" Link="TBarTrackRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\StormRules.cs" Link="StormRules.cs" />
     <Compile Include="TBarTests.cs" />
     <Compile Include="LiftIdsTests.cs" />

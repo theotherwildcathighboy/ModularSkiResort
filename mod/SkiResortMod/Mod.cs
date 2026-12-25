@@ -415,6 +415,10 @@ namespace SkiResortMod
             // height job). Game mode only (OnGameLoadingComplete).
             updateSystem.UpdateAt<TrailRibbonSystem>(SystemUpdatePhase.PreCulling);
 
+            // The white tracks of the T-bars, with the ribbons' materials and shown shares, never saved. After the ribbons, so a share
+            // that moved this frame is read this frame. PreCulling for the same reason as the ribbons.
+            updateSystem.UpdateAfter<TBarTrackSystem, TrailRibbonSystem>(SystemUpdatePhase.PreCulling);
+
             // Glade tool: registration order between these four is not load-bearing (UpdateAt creates each system immediately,
             // UpdateSystem.cs:158-161). The tool goes first only so its "created" log line precedes its dependents'.
 

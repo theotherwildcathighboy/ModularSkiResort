@@ -1,11 +1,11 @@
-// The T-bar's pure rules (TBarRules.cs). Where-tags `tbar/...`, TB-1 to TB-32. Pinned:
+// The T-bar's pure rules (TBarRules.cs). Where-tags `tbar/...`, TB-1 to TB-33. Pinned:
 // - The pose: the crossbar 0.80 m over the riders' feet on every even grade, the feet on the snow, the rope point in the hanger's clamp,
 //   the riders upright on their seats (TB-1 to TB-4).
 // - The eases: no jump, ready before the board window, at rest before the top wheel; the unload window at game speed 8 (TB-5 to TB-9).
 // - The band, the station rope and the towers per grade (TB-10 to TB-13). The refusals: both sides, the order, the keys (TB-14 to TB-16).
 // - Whole lines on even and wavy slopes keep the feet on the snow under a sagging rope (TB-17), a row of empty bars (TB-18).
 // - The lift tool's plan holds the reach on every grade, over a bump and on deep snow (TB-19 to TB-21), and names what it refuses (TB-22).
-// - Bends, spans, the kept line, level stations, refusal counts, the bars per line (TB-25 to TB-31). The mover's pose on a loop (TB-32).
+// - Bends, spans, the kept line, level stations, refusal counts, the bars per line (TB-25 to TB-31). The mover's pose on a loop (TB-32), the track (TB-33).
 
 using System;
 using System.Collections.Generic;
@@ -56,6 +56,7 @@ namespace LiftBatch
             Tb30BaseOnHill();
             Tb31Pitch();
             Tb32OnTheLoop();
+            Tb33Track();
         }
 
         private static bool Check(bool cond, string where, string msg) => s_Check(cond, "tbar/" + where, msg);
@@ -894,6 +895,75 @@ namespace LiftBatch
             TBarRules.Pose rest = TBarRules.PoseOnLane(ref reach, bare, 50.0, loop, true, -1f, Rope(100f), quaternion.identity, 0f, float2.zero);
             Check(math.abs(math.dot(rest.StickRot, quaternion.identity)) > 0.99999f, "TB-32", "a loop without a load point pulls");
             Report.Add($"the mover's pose on a planned line of 24 %: the feet miss the snow by up to {F(worst)} m");
+        }
+
+        /// <summary>The white track: its top faces up, its grooves lie under the riders' skis, it keeps off the tower, and it breaks into pieces
+        /// with closed edges where rows are missing.</summary>
+        private static void Tb33Track()
+        {
+            const int rows = 120;
+            var at = new List<float2>();
+            var dir = new List<float2>();
+            var drawn = new List<bool>();
+            float2 d = math.normalize(new float2(3f, 4f)), right = new float2(d.y, -d.x);
+            for (int r = 0; r < rows; r++)
+            {
+                at.Add(new float2(500f, -200f) + right * TBarRules.HalfGaugeM + d * r);
+                dir.Add(d);
+                drawn.Add(r != 40 && r != 41 && r != 80);
+            }
+            TBarTrackPlan plan = TBarTrackRules.Lay(at, dir, drawn, 11.2f);
+            if (!Check(plan != null && plan.Pieces == 3 && plan.Rows == rows - 3, "TB-33", $"{plan?.Pieces} pieces, {plan?.Rows} rows"))
+                return;
+            int n = plan.Xz.Length, flat = 0, over = 0;
+            Check(plan.Lift.Length == n && plan.Uv.Length == n && plan.Tangent.Length == n, "TB-33", "the arrays differ in length");
+            float inner = float.MaxValue, outer = 0f, end = 0f;
+            for (int i = 0; i < n; i++)
+            {
+                float outM = math.dot(plan.Xz[i] - new float2(500f, -200f), right), along = math.dot(plan.Xz[i] - new float2(500f, -200f), d);
+                inner = math.min(inner, outM);
+                if (along < rows - 1 - TBarTrackRules.FlareLengthM - 0.01f)
+                    outer = math.max(outer, outM);
+                end = math.max(end, outM);
+            }
+            Check(math.abs(inner - TBarRules.TrackInnerM) < 1e-3f && math.abs(outer - TBarRules.TrackOuterM) < 1e-3f, "TB-33", $"the track lies {F(inner)} to {F(outer)} m from the axis");
+            Check(math.abs(end - TBarRules.TrackOuterM - TBarTrackRules.FlareWidthM) < 1e-3f, "TB-33", $"the flare ends {F(end)} m from the axis");
+            foreach (int[] tris in new[] { plan.Snow, plan.Grooves })
+                for (int i = 0; i < tris.Length; i += 3)
+                {
+                    float2 a = plan.Xz[tris[i]], b = plan.Xz[tris[i + 1]] - a, c = plan.Xz[tris[i + 2]] - a;
+                    float up = b.y * c.x - b.x * c.y;   // the y of cross(b, c), positive = seen from above
+                    if (math.abs(up) < 1e-4f)
+                        flat++;   // a skirt
+                    else if (up < 0f)
+                        over++;
+                }
+            Check(over == 0 && flat > 0, "TB-33", $"{over} triangles face down, {flat} skirt triangles");
+            // each rider's skis are inside a groove
+            for (int seat = 0; seat < TBarRules.Seats; seat++)
+            {
+                TBarRules.RiderSeat(seat, out float3 pos, out quaternion _);
+                float outM = TBarRules.HalfGaugeM + pos.x;
+                bool inside = false;
+                for (int i = 0; i < plan.Grooves.Length; i += 6)
+                {
+                    float lo = math.dot(plan.Xz[plan.Grooves[i]] - new float2(500f, -200f), right), hi = math.dot(plan.Xz[plan.Grooves[i + 2]] - new float2(500f, -200f), right);
+                    inside |= outM - lo > 0.12f && hi - outM > 0.12f;
+                }
+                Check(inside, "TB-33", $"seat {seat}: no groove under the skis {F(outM)} m from the axis");
+            }
+            // a thaw: about the share of the rows, in patches, never a row back that was gone
+            int full = 0, half = 0, grew = 0, changes = 0;
+            for (int r = 0; r < 4000; r++)
+            {
+                full += TBarTrackRules.Shows(r, 7u, 1f) ? 1 : 0;
+                half += TBarTrackRules.Shows(r, 7u, 0.5f) ? 1 : 0;
+                grew += TBarTrackRules.Shows(r, 7u, 0.3f) && !TBarTrackRules.Shows(r, 7u, 0.6f) ? 1 : 0;
+                changes += r > 0 && TBarTrackRules.Shows(r, 7u, 0.5f) != TBarTrackRules.Shows(r - 1, 7u, 0.5f) ? 1 : 0;
+                Check(!TBarTrackRules.Shows(r, 7u, 0f), "TB-33", "snow at share 0");
+            }
+            Check(full == 4000 && half > 1600 && half < 2400 && grew == 0 && changes < 800, "TB-33", $"share 1: {full}, share 0.5: {half} of 4000 rows, {changes} edges, {grew} rows come back");
+            Check(TBarTrackRules.Lay(at, dir, new bool[rows], 11.2f) == null, "TB-33", "a track without rows");
         }
 
         /// <summary>The other lift types keep one cap, one floor and the shortest member first.</summary>

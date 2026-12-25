@@ -126,6 +126,7 @@ Long engine and design explanations moved out of the source headers. Each note s
 - [`SkiGladeToolSystem.md`](SkiGladeToolSystem.md) -> SkiGladeToolSystem: how the Glade tool hovers, previews, applies and checks itself
 - [`SkiGladeTooltipSystem.md`](SkiGladeTooltipSystem.md) -> SkiGladeTooltipSystem: what the Glade tool's mouse tooltip shows and how it stays allocation-free
 - [`SkiGroomerSystem.md`](SkiGroomerSystem.md) -> SkiGroomerSystem: the groomer prop's entity shape, why it is respawned and not saved, the trip, the ground and the lifecycle
+- [`TBarTrackSystem.md`](TBarTrackSystem.md) -> TBarTrackSystem: the white track of a T-bar, when it shows and what it costs
 - [`TBarStationPadSystem.md`](TBarStationPadSystem.md) -> TBarStationPadSystem: why a T-bar's top station stands lower than vanilla puts it, and why its pad needs a redraw
 - [`SkiGroupCutSystem.md`](SkiGroupCutSystem.md) -> SkiGroupCutSystem: why a walking follower can crash the game when it boards, who leaves the group, and when
 - [`SkiGuestCounterSystem.md`](SkiGuestCounterSystem.md) -> SkiGuestCounterSystem: how ski-area guests are detected, counted once and booked into the ledger

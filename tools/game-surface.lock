@@ -830,7 +830,7 @@ type Game.Simulation.StudentSystem class 798be2dd78
 type Game.Simulation.SurfaceWater struct 28c7707206 burst:r:PanoramaSystem,SkiAvalancheMapSystem,TrailMapReliefSystem,TrailRibbonSystem m_Depth:float m_Polluted:float m_Velocity:float2
 type Game.Simulation.TaxSystem class faa109d498
 type Game.Simulation.TelecomCoverageSystem class cd0ee9daa6
-type Game.Simulation.TerrainHeightData struct 7ce81e6b40 burst:r:ChairPinSystem,PanoramaSystem,SkiAvalancheMapSystem,SkiCarrierSystem,SkiCustodyHeal,SkiGroomerSystem,SkiRiderGearSystem,SkiSnowInjectionSystem,TrailMapReliefSystem,TrailRibbonSystem,TrailSignSystem heights:NativeArray<ushort> downscaledHeights:NativeArray<ushort> resolution:int3 downScaledResolution:int3 scale:float3 offset:float3 hasBackdrop:bool
+type Game.Simulation.TerrainHeightData struct 7ce81e6b40 burst:r:ChairPinSystem,PanoramaSystem,SkiAvalancheMapSystem,SkiCarrierSystem,SkiCustodyHeal,SkiGroomerSystem,SkiRiderGearSystem,SkiSnowInjectionSystem,TBarTrackSystem,TrailMapReliefSystem,TrailRibbonSystem,TrailSignSystem heights:NativeArray<ushort> downscaledHeights:NativeArray<ushort> resolution:int3 downScaledResolution:int3 scale:float3 offset:float3 hasBackdrop:bool
 type Game.Simulation.TerrainSystem class 054fb31662
 type Game.Simulation.TerrainUtils class 24018acaba
 type Game.Simulation.TimeSystem class 7532023526
@@ -1177,6 +1177,7 @@ burstsystem SkiSlopeContourBuilder
 burstsystem SkiSnowInjectionSystem
 burstsystem StaffBurst
 burstsystem StatsProviderSumBurst
+burstsystem TBarTrackSystem
 burstsystem TrackSweepBurst
 burstsystem TrailMapReliefSystem
 burstsystem TrailOverlayBurst

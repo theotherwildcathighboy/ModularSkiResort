@@ -1567,6 +1567,13 @@ namespace SkiResortMod.Systems
             return list;
         }
 
+        /// <summary>The trails and painted runs that start at this top station, open or not (TBarTrackSystem). Main thread.</summary>
+        internal IEnumerable<(Entity Run, bool Painted, bool Open)> TrailsAtTop(Entity topStation)
+        {
+            foreach (Candidate k in TopReachAt(topStation))
+                yield return (k.Spine.Owner.Run, k.Spine.Owner.Source == SourceArea, k.Spine.Owner.Open);
+        }
+
         /// <summary>The one reach test of CandidatesAt and CountAtTop (a drift between them would block or free a lift silently): the spine
         /// starts a run from a top station at <paramref name="top"/>, open or not. <paramref name="s"/> = the entry arc.</summary>
         private bool StartsAtTop(Spine sp, float3 top, ref TerrainHeightData heights, out float s)

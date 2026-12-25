@@ -1122,6 +1122,16 @@ namespace SkiResortMod.Systems
         /// Natural, not packed (no skier ever chopped a roof).</summary>
         internal Material RoofSnowMaterial() => MaterialsReady() ? m_Materials[TrailRibbonRules.SurfaceNatural] : null;
 
+        /// <summary>The materials of a T-bar's track (TBarTrackSystem): groomed snow, and packed snow under the skis. False while the staged
+        /// setup runs (one step per call). Shared: never destroy them.</summary>
+        internal bool TrackSnowMaterials(out Material snow, out Material packed)
+        {
+            bool ready = MaterialsReady();
+            snow = ready ? m_Materials[TrailRibbonRules.SurfaceGroomed] : null;
+            packed = ready ? m_Materials[TrailRibbonRules.SurfacePacked] : null;
+            return ready;
+        }
+
         /// <summary>A ribbon surface's material: its albedo, its normal map, its smoothness and its tiling (TrailRibbonRules.TileScale).</summary>
         private Material SurfaceMaterial(int s)
         {
