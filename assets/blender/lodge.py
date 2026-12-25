@@ -309,6 +309,8 @@ def parse_args(argv=None):
     ap.add_argument("--cull", default="v1", choices=("v1", "v2"),
                     help="v2 = conservative cull (whole-face samples vs the play camera ring) + rake soffits "
                          "(cs2_bldg.CULL_KIT; v1 = byte-identical)")
+    ap.add_argument("--look", default="off", choices=("off", "built"),
+                    help="built = the second look of the A-frame lodge (lodge_aframe_built.py)")
     ap.add_argument("--ppm-report", action="store_true",
                     help="manifest ppm_by_material + smooth_by_material (the T16 measure; "
                          "no effect on the maps)")
@@ -838,6 +840,9 @@ def aframe_parts(c, opts):
             continue                            # by the rail (cs2_fittings ROWS["L1"]["curb"]). Kit lantern out
         lp, _pt = K.lantern(f"railF{k}", (DX1, ly, DTOP + 1.10), "+X", kind="post")
         P += lp
+    if opts.get("look") == "built":         # absent on a shipped build
+        import lodge_aframe_built
+        P = lodge_aframe_built.rework(P, c, opts)
     return P
 
 
@@ -2005,6 +2010,11 @@ def run(recipe, args):
         opts["tower_boards"] = args.tower_boards       # r130: absent on a shipped build
     if getattr(args, "tower_trim", "dark") != "dark":
         opts["tower_trim"] = args.tower_trim           # r136: absent on a shipped build
+    if getattr(args, "look", "off") != "off":
+        if recipe.massing != "aframe":
+            raise RuntimeError(f"{recipe.key}: --look {args.look} is made for the A-frame lodge (L1)")
+        opts["look"] = args.look                       # absent on a shipped build
+        cs2_asset.EXPORT_KEEP_NORMALS = True
     clock_hands.set_mode(getattr(args, "clock_hands", "paint"))
     if clock_hands.bones_on():
         opts["clock_hands"] = "bones"                  # absent on a shipped build
