@@ -187,6 +187,7 @@ const PANEL_BINDINGS = new Set([
   "trailMap$",   // 1.1 T6 (contract 70): C# builds the map only while it is open
   "seasonReport$",   // the season page and the row that opens it
   "toolFacts$",   // the small card's numbers
+  "hubMotion$",   // the option "Animations in the hub"
   "hiddenHints$",   // the hints the player hid on the Overview
   "skiDay$", "residentSkiers$",   // 1.1 hub life (contract 76): the resident scan job runs only while residentSkiers is observed
 ]);
@@ -212,7 +213,7 @@ const PANEL_FILES = new Set([
   "hub/BuildingsView.tsx",   // r30 buildings (contract 95)
   "hub/Operations.tsx",
   "hub/ToolCard.tsx",   // the small card while a tool runs
-  "hub/OverviewPage.tsx", "hub/OverviewReason.tsx", "hub/WorthALook.tsx", "hub/SeasonNet.tsx",   // the first page
+  "hub/OverviewPage.tsx", "hub/SeenNum.tsx", "hub/OverviewReason.tsx", "hub/WorthALook.tsx", "hub/SeasonNet.tsx",   // the first page
 ]);
 /** Rule R16: the TS file that holds BUILD_GROUPS */
 const BUILD_ITEMS_TS = path.join("hub", "buildItems.ts");

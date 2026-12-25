@@ -20,6 +20,7 @@ import { foldLast$, folds$, isFoldOpen, toggleFold, viewRoom$ } from "./hubState
 import { PAGER_DOTS_MAX, anchoredPage, breakBeforeHeading, cssPx, nextAnchorRow, nextPageTitleRow, rootFontPx } from "./hubRules";
 import { HUB_FMT, HUB_LOC } from "./hubText";
 import { Glyph, LocText, MarkSlot, Tip, cx, numArg } from "./parts";
+import { CLICK_SOUND } from "./sounds";
 import styles from "./hub.module.scss";
 
 export const GLYPH_FOLD_CLOSED = "Media/Glyphs/ThickStrokeArrowRight.svg";
@@ -57,7 +58,7 @@ export function Fold({ view, id, label, value, mark, tip, header, op, children }
     <>
       <Tip tip={tip}>
         <Button focusKey={FOCUS_DISABLED} theme={{ button: cx(styles.infoLine, styles.foldRow, header && styles.infoHeader, open && styles.foldRowOpen, last && styles.foldRowLast) }}
-          onSelect={() => toggleFold(view, id)}>
+          selectSound={CLICK_SOUND.fold} onSelect={() => toggleFold(view, id)}>
           <Glyph src={open ? GLYPH_FOLD_OPEN : GLYPH_FOLD_CLOSED} className={styles.foldMark} />
           {op !== undefined && <div className={styles.infoOp}>{op}</div>}
           <div className={styles.infoLabel}>{label}</div>

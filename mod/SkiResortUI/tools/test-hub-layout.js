@@ -1327,6 +1327,13 @@ for (const [fs, h] of [[1, 1080], [1.5, 1080], [1, 2160]]) {
     [`r369-22-card-lift-${tag}`, h, { scenario: "Card, lift line too steep", fs }], [`r369-23-card-planner-${tag}`, h, { scenario: "Card, planner", fs }]);
 }
 
+// What moves and answers: the numbers after a while away. `--list=joy`.
+const JOY = [];
+for (const [fs, h] of [[1, 1080], [1.5, 1080], [1, 2160]]) {
+  const tag = `${h}${fs === 1 ? "" : "-fs150"}`;
+  JOY.push([`joy-01-back-${tag}`, h, { scenario: "Overview, winter day", view: 0, back: 1, fs }], [`joy-02-back-summer-${tag}`, h, { scenario: "Overview, summer", view: 0, back: 1, fs }]);
+}
+
 const R277 = [];
 // The grooming shed and the pump house: their folds, the snowmaking order, the guests lost to missed grooming, the reasons in the Trails view, the notice of
 // the season without them, the one capacity line of the Overview and the Lifts view; at the normal and the largest text. `--list=r277`.
@@ -2044,6 +2051,7 @@ async function main() {
     if (shotsArg && process.argv.includes("--list=r37")) { await shots(b, base, path.resolve(shotsArg), R37); return 0; }
     if (shotsArg && process.argv.includes("--list=legend")) { await shots(b, base, path.resolve(shotsArg), LEGEND); return process.exitCode || 0; }
     if (shotsArg && process.argv.includes("--list=r304")) { await shots(b, base, path.resolve(shotsArg), R304); return 0; }
+    if (shotsArg && process.argv.includes("--list=joy")) { await shots(b, base, path.resolve(shotsArg), JOY); return 0; }
     if (shotsArg && process.argv.includes("--list=r369")) { await shots(b, base, path.resolve(shotsArg), R369); return 0; }
     if (shotsArg && process.argv.includes("--list=r362")) { await shots(b, base, path.resolve(shotsArg), R362); return 0; }
     if (shotsArg && process.argv.includes("--list=r359")) { await shots(b, base, path.resolve(shotsArg), R359); return 0; }
@@ -2126,6 +2134,12 @@ async function main() {
         console.log(`test-hub-layout: card ${w}x${h}: ${r.done.length} state(s), ${r.fails.length} failure(s)`);
         failures += r.fails.length + (r.done.length ? 0 : 1);
       }
+      // the motion (the option "Animations in the hub"), in one size: it takes real time, 0.9 s per count
+      await open(b, base, sizes[0][0], sizes[0][1]);
+      const m = await evalAsync(b, "window.SkiLayout.motionPass()", 120000);
+      for (const f of m.fails) console.log(`  FAIL motion: ${f}`);
+      console.log(`test-hub-layout: motion: ${m.done.join("; ")}: ${m.fails.length} failure(s)`);
+      failures += m.fails.length;
       if (process.argv.includes("--card-only")) return failures ? 1 : 0;
     }
     // --edges-only: only the T284 price edge pass (edgePass), for iteration on the Finances controls

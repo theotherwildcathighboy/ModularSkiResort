@@ -55,12 +55,12 @@ function load(srcDir, ts) {
   return { rules, bindings: compile(path.join(srcDir, "bindings.ts")), items: compile(path.join(srcDir, "hub", "buildItems.ts")),
     history: compile(path.join(srcDir, "hub", "historyRules.ts")), units: compile(path.join(srcDir, "hub", "units.ts")),
     map: compile(path.join(srcDir, "hub", "trailMapRules.ts")), bld: compile(path.join(srcDir, "hub", "buildingRules.ts")),
-    ov: compile(path.join(srcDir, "hub", "overviewRules.ts")) };
+    ov: compile(path.join(srcDir, "hub", "overviewRules.ts")), seen: compile(path.join(srcDir, "hub", "seenRules.ts")) };
 }
 
 function run(srcDir) {
   const ts = require("typescript");
-  const { rules: R, bindings: BIND, items: ITEMS, history: HR, units: U, map: TM, bld: BR, ov: OV } = load(srcDir, ts);
+  const { rules: R, bindings: BIND, items: ITEMS, history: HR, units: U, map: TM, bld: BR, ov: OV, seen: SR } = load(srcDir, ts);
   const failures = [];
   let checks = 0;
   const eq = (name, got, want) => {
@@ -3900,7 +3900,7 @@ function run(srcDir) {
     const seatsCs = fs.readFileSync(path.join(csDir, "Systems", "SeatRules.cs"), "utf8");
     eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88; r15 hazfix: 89; T355c: 90; T352f: 91; r23 hub: 92; r25 hubbuild: 93; r29 objectactions: 94; r30 buildings: 95; r65 liftfeed: 96; r70 fixes: 97; r112 picking: 98; r113 drawconfirm: 99; r114 signs: 100; r143 people in line: 101; r152 season hold: 102; r154 lodge season: 103; r206 loose ends: 104; r228 park wait: 105; r229 night hours: 106; r247 cat track mode: 107; r254 open season + r257 lodge jobs + r255 trail tool checks: 108; r264 base areas: 109; r268 connect refused: 110; trail map areas: 111; r277 grooming sheds and pump houses: 113; r279 sunset: 114; r286 grooming demand: 115; r293 snowfall now and danger cause: 116; r295 lift reason: 117; r296 avalanche legend: 118; r304 even slope: 120; r310 lesson price: 123; r311 lesson demand: 124; r307 map slide line: 122; r301 art style: 125; worth of a day: 126; room without parking: 127; budgets: 128; out of time: 129; season months: 130; end of the season: 131; automatic pass price: 132; T-bar: 133; season report: 134; closed lift: 135; snow guns for all: 136; hidden hints: 138)",
       [/MonthFrames = 262144\.0/.test(seatsCs), BIND.HUB_CONTRACT, new RegExp("HubContract = " + BIND.HUB_CONTRACT + ";").test(fs.readFileSync(path.join(csDir, "Systems", "SkiResortHubUISystem.cs"), "utf8"))],
-      [true, 140, true]);
+      [true, 141, true]);
     // 1.1 T351b: the harness scenarios of the lunch break: a roadless linked row, a roadless unlinked row, the break off (header tip), the Today row
     const lunchSc = (n) => sc["Ash Flat (runs, lifts, problems), " + n];
     eq("T-seats.15 harness (T351b): roadless linked and roadless unlinked rows exist in the scenarios; the lunch off scenario turns every row off and has no lunches",
@@ -4821,6 +4821,27 @@ function run(srcDir) {
       [OV.skiMonthsOf(live, 6).map((x) => (x ? 1 : 0)).join(""), OV.skiMonthsOf({ seasonOpen: -1, seasonClose: -1 }, 6), OV.skiMonthsOf({ seasonOpen: 5, seasonClose: 4 }, 6)], ["000011111100", null, null]);
     const h = (t, r) => [{ sign: A, tourists: t, residents: r }];
     eq("T-ov.10 an area that had guests is no new area", [OV.everRan(h([0, 0], [0, 4]), A), OV.everRan(h([0], [0]), A), OV.everRan(h([5], [5]), B), OV.everRan([], null)], [true, false, false, false]);
+  }
+
+  // T-seen, T-motion: numbers count from what the player saw last, one switch for every motion, one map for the sounds
+  {
+    const at = (value, month, open) => ({ value, month, open });
+    eq("T-seen.1 counts from the seen value once per opening, never across a month, never without a change",
+      [SR.countFrom(at(1412, 0, 3), 1581, 0, 4), SR.countFrom(at(1412, 0, 4), 1581, 0, 4), SR.countFrom(at(1412, 11, 3), 40, 0, 4), SR.countFrom(at(1581, 0, 3), 1581, 0, 4), SR.countFrom(null, 1581, 0, 4)],
+      [1412, null, null, null, null]);
+    const steps = [0, 100, 300, 599, 600, 900].map((ms) => SR.countAt(1412, 1581, ms));
+    eq("T-seen.2 starts at the seen value, only rises to the new one, ends exactly there", [steps[0], steps[4], steps[5], steps.every((v, i) => i === 0 || v >= steps[i - 1])], [1412, 1581, 1581, true]);
+    eq("T-seen.3 the number stands before the difference goes", [SR.COUNT_MS <= 700, SR.DELTA_MS > SR.COUNT_MS], [true, true]);
+    const css = fs.readFileSync(path.join(srcDir, "hub", "hub.module.scss"), "utf8").replace(/\r\n/g, "\n");
+    const from = css.indexOf("\n.motion {\n"), to = css.indexOf("\n}\n", from);
+    const moves = [...css.matchAll(/^\s*(transition|animation)[a-z-]*:.*$/gm)];
+    eq("T-motion.1 every transition and animation of the hub stands under .motion", [from > 0, moves.length > 0, moves.filter((m) => m.index < from || m.index > to).map((m) => m[0].trim())], [true, true, []]);
+    eq("T-motion.2 no motion takes longer than 0.7 s, none runs endlessly", moves.filter((m) => /infinite/.test(m[0]) || [...m[0].matchAll(/([\d.]+)(m?s)\b/g)].some((x) => Number(x[1]) * (x[2] === "ms" ? 0.001 : 1) > 0.7)).map((m) => m[0].trim()), []);
+    const sounds = fs.readFileSync(path.join(srcDir, "hub", "sounds.ts"), "utf8");
+    const game = fs.readFileSync(path.join(srcDir, "..", "types", "ui.d.ts"), "utf8");
+    const used = [...sounds.matchAll(/(?:: |\[)"([a-z-]+)"/g)].map((m) => m[1]);
+    eq("T-motion.3 every sound is one of the game's, and only sounds.ts plays one", [used.length, used.filter((n) => !game.includes(` = "${n}"`)),
+      fs.readdirSync(path.join(srcDir, "hub")).filter((f) => /\.tsx?$/.test(f) && f !== "sounds.ts" && /playSound/.test(fs.readFileSync(path.join(srcDir, "hub", f), "utf8")))], [5, [], []]);
   }
 
   const hr = require("./test-history-rules").run(srcDir);

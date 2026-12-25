@@ -24,6 +24,7 @@ import { EU_TEXT, HUB_FMT } from "./hubText";
 import { areaHa, bandShape, euClassShape, imperialMiles, imperialYards, isEuropean, labelMeters, schemeEntry, slopeValue, speed, unitSettingsFor, unpackUnits } from "./units";
 import type { DisplayUnits } from "./units";
 import { IconKey, iconKeyOf } from "./iconKey";
+import { CLICK_SOUND } from "./sounds";
 import styles from "./hub.module.scss";
 
 /** The resolved unit and slope choices (Options > Lengths and elevation, Weather, Slope; binding displayUnits, units.ts unpackUnits).
@@ -718,7 +719,7 @@ export function ToggleAct({ label, tip, on, disabled, onSelect }: {
 }): JSX.Element {
   return (
     <Tip tip={tip}>
-      <Button focusKey={FOCUS_DISABLED} theme={{ button: styles.toggleAct }} disabled={!!disabled} selected={on} onSelect={onSelect}>
+      <Button focusKey={FOCUS_DISABLED} theme={{ button: styles.toggleAct }} disabled={!!disabled} selected={on} selectSound={CLICK_SOUND.toggle} onSelect={onSelect}>
         <CheckBox on={on} />
         <div className={styles.toggleLabel}>{label}</div>
       </Button>

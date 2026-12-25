@@ -131,6 +131,11 @@ namespace SkiResortMod.Settings
         [SettingsUISection(TabGeneral, GroupHub)]
         public bool ShowHubButton { get; set; }
 
+        /// <summary>The hub's motion: numbers count up, a sign turns over, a page slides in. The game has no such option of its own.
+        /// Pushed to the UI as skiResort.hubMotion. Off: every change shows at once, the hub's sounds stay.</summary>
+        [SettingsUISection(TabGeneral, GroupHub)]
+        public bool HubAnimations { get; set; }
+
         /// <summary>Selecting a Ski Area Welcome Sign opens the Ski Resort hub (once per selection change). It never forces the hub closed.
         /// SkiResortHubUISystem.</summary>
         [SettingsUIAdvanced]
@@ -863,6 +868,7 @@ namespace SkiResortMod.Settings
             CatTrackGradeConstant = false;
             QuickRunsEnabled = DefaultQuickRunsEnabled;
             ShowHubButton = true;
+            HubAnimations = true;
             OpenHubOnSignSelect = true;
             SkiAreaChirps = DefaultSkiAreaChirps;
             LiftBuildAids = true;

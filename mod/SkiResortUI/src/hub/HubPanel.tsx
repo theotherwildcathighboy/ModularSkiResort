@@ -10,7 +10,7 @@
 import { useEffect, useRef } from "react";
 import { useValue } from "cs2/api";
 import { Panel } from "cs2/ui";
-import { HUB_CONTRACT, NULL_ENTITY, build$, convert$, liftLine$, lifts$, operations$, pisteMap$, quickRuns$, resorts$, runReplaced$, runs$, sameEntity, selectedResort$ } from "../bindings";
+import { HUB_CONTRACT, NULL_ENTITY, build$, convert$, hubMotion$, liftLine$, lifts$, operations$, pisteMap$, quickRuns$, resorts$, runReplaced$, runs$, sameEntity, selectedResort$ } from "../bindings";
 import type { Entity } from "cs2/utils";
 import { LOC, useT } from "../l10n";
 import { BuildStrip, MISMATCH_FOOTER, OkFooter } from "./BuildStrip";
@@ -36,6 +36,8 @@ import { OverviewPage } from "./OverviewPage";
 import { LocText, cx } from "./parts";
 import { RunsView } from "./RunsView";
 import { StartCard } from "./StartCard";
+import { hubClosed } from "./seenRules";
+import { playEvent } from "./sounds";
 import { StatusBlock } from "./StatusBlock";
 import { ToolCard } from "./ToolCard";
 import { HubEscape, TrailMapPanel } from "./TrailMap";
@@ -102,6 +104,10 @@ function OkPanel({ onClose, stampNote }: HubPanelProps & { stampNote: string | n
   const problemsRef = useRef<HTMLDivElement>(null);
   const tilesRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<HTMLDivElement>(null);
+  // A new page slides in. Two classes with the same keyframes take turns, because a class that stays does not run again
+  const motion = useValue(hubMotion$);
+  const turn = useRef({ view, n: 0 });
+  if (turn.current.view !== view) turn.current = { view, n: turn.current.n + 1 };
 
   const entries = resortEntries(resorts);
   const hasSign = entries.signs.length > 0;
@@ -127,10 +133,15 @@ function OkPanel({ onClose, stampNote }: HubPanelProps & { stampNote: string | n
 
   // Panel mount: forget the last hover (no send). Panel unmount: clear it in C#
   useEffect(() => {
+    playEvent("hubOpen");
     resetHoverRun();
     areaListOpen$.update(false);
     problemsOpen$.update(false);
-    return () => sendHoverRun(NULL_ENTITY);
+    return () => {
+      sendHoverRun(NULL_ENTITY);
+      playEvent("hubClose");
+      hubClosed();
+    };
   }, []);
 
   // Area switch: keep the view, drop a focused row of the old area, clear the hover
@@ -214,7 +225,7 @@ function OkPanel({ onClose, stampNote }: HubPanelProps & { stampNote: string | n
         <ErrorBoundary where="panel.tiles" fallback={failed}>
           <ViewTiles tilesRef={tilesRef} />
         </ErrorBoundary>
-        <div ref={viewRef} className={styles.viewSlot}>
+        <div ref={viewRef} className={cx(styles.viewSlot, motion && turn.current.n > 0 && (turn.current.n % 2 ? styles.pageInA : styles.pageInB))}>
           <ErrorBoundary key={view} where={`panel.${view}`} fallback={failed}>
             {shownView}
           </ErrorBoundary>
@@ -248,7 +259,7 @@ function OkPanel({ onClose, stampNote }: HubPanelProps & { stampNote: string | n
       }
       onClose={onClose}
       initialPosition={HUB_PANEL_INITIAL_POSITION}
-      className={cx(styles.panel, fixed && styles.panelFixed, card && styles.panelCard)}
+      className={cx(styles.panel, motion && styles.motion, fixed && styles.panelFixed, card && styles.panelCard)}
       contentClassName={cx(styles.panelContent, card && styles.panelContentCard)}
     >
       <FitContext.Provider value={contentRef}>

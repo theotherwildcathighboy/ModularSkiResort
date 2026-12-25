@@ -16,6 +16,7 @@ import { Unit } from "cs2/l10n";
 import {
   build$, city$, history$, liftRiders$, lifts$, operations$, problems$, resortLive$, resorts$, sameEntity, seasonReport$, selectedResort$,
 } from "../bindings";
+import type { Entity } from "cs2/utils";
 import type { BuildItem, CityStats, ProblemRow, ResortLive, ResortRow } from "../bindings";
 import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
@@ -41,8 +42,10 @@ import {
 import { currentResort, liftsOf, resortEntries } from "./resortData";
 import { SeasonLink, seasonReportOf } from "./SeasonLink";
 import { SeasonNet } from "./SeasonNet";
+import { SeenDelta, SeenValue, useSeen } from "./SeenNum";
 import { SyncCard, SyncLine } from "./SyncCard";
 import { WorthALook } from "./WorthALook";
+import { CLICK_SOUND } from "./sounds";
 import styles from "./hub.module.scss";
 
 const DASH = "–";
@@ -60,22 +63,30 @@ function goTo(view: HubView, fold?: string): void {
   view$.update(view);
 }
 
-/** One row of the month: name and reason, the value now and last month. It opens in place. The two values stand in columns of one width. */
-function MonthRow({ id, name, why, value, last, tone, samples, tip, children }: {
-  id: string; name: string; why: JSX.Element | string | null; value: ReactNode; last: ReactNode; tone?: number; samples: readonly string[]; tip?: ReactNode; children: ReactNode;
+/** One row of the month: name and reason, the value now and last month. It opens in place. The two values stand in columns of one width.
+ *  The value counts from what the player saw last. now null = not known: `unknown` stands there. month -1 = a value without a month. */
+function MonthRow({ id, area, month, name, why, now, unit, signed, good, unknown, last, tone, samples, tip, children }: {
+  id: string; area: Entity; month: number; name: string; why: JSX.Element | string | null; now: number | null; unit: Unit; signed?: boolean; good: number; unknown?: string;
+  last: ReactNode; tone?: number; samples: readonly string[]; tip?: ReactNode; children: ReactNode;
 }): JSX.Element {
+  const from = useSeen(`${area.index}:${area.version}|${id}`, now, month);
   const open = isFoldOpen(useValue(folds$), "overview", id);
   const touched = useValue(foldLast$) === "overview|" + id;
   return (
     <>
       <Tip tip={tip}>
         <Button focusKey={FOCUS_DISABLED} theme={{ button: cx(styles.scoreRow, styles.foldRow, open && styles.foldRowOpen, touched && styles.foldRowLast) }}
-          onSelect={() => toggleFold("overview", id)}>
+          selectSound={CLICK_SOUND.fold} onSelect={() => toggleFold("overview", id)}>
           <div className={styles.lookText}>
-            <div className={styles.lookTitle}>{name}</div>
+            <div className={cx(styles.lookTitle, styles.scoreTitle)}>
+              <div className={styles.scoreName}>{name}</div>
+              {now !== null && <SeenDelta from={from} value={now} unit={unit} good={good} />}
+            </div>
             {why !== null && <div className={styles.lookDetail}>{why}</div>}
           </div>
-          <StableWidth samples={samples} align="end" className={cx(styles.scoreNow, !!tone && tone > 0 && styles.scoreGood, !!tone && tone < 0 && styles.scoreBad)}>{value}</StableWidth>
+          <StableWidth samples={samples} align="end" className={cx(styles.scoreNow, !!tone && tone > 0 && styles.scoreGood, !!tone && tone < 0 && styles.scoreBad)}>
+            {now === null ? unknown ?? DASH : <SeenValue from={from} value={now} unit={unit} signed={signed} />}
+          </StableWidth>
           <StableWidth samples={samples} align="end" className={styles.scoreLast}>{last}</StableWidth>
           <Glyph src={open ? GLYPH_LESS : GLYPH_MORE} className={styles.foldEnd} />
         </Button>
@@ -112,8 +123,8 @@ function attractionWhy(row: ResortRow, l: ResortLive | null, t: Translate): JSX.
 function AttractionRow({ row, l, last, t }: { row: ResortRow; l: ResortLive | null; last: HistoryBucket | null; t: Translate }): JSX.Element {
   const samples = useNumberSamples().money;
   return (
-    <MonthRow id="attraction" name={t(HUB_LOC.tileAttraction)} why={attractionWhy(row, l, t)}
-      value={!l ? DASH : l.attractionHeld ? "…" : numArg(l.attraction, Unit.Integer)} last={last && last.attraction >= 0 ? <Num value={Math.round(last.attraction)} unit={Unit.Integer} /> : ""}
+    <MonthRow id="attraction" area={row.sign} month={-1} name={t(HUB_LOC.tileAttraction)} why={attractionWhy(row, l, t)}
+      now={l && !l.attractionHeld && l.attraction >= 0 ? Math.round(l.attraction) : null} unit={Unit.Integer} good={1} unknown={l && l.attractionHeld ? "…" : undefined} last={last && last.attraction >= 0 ? <Num value={Math.round(last.attraction)} unit={Unit.Integer} /> : ""}
       samples={samples} tip={<TipLines lines={[t(HUB_LOC.tileTipAttraction), l && l.attractionHeld && t(HUB_LOC.tileTipHeld)]} />}>
       <InfoLine sub label={t(HUB_LOC.receiptLodgeBase)} value={numArg(l ? l.lodgePart : -1, Unit.FloatSingleFraction)} />
       <InfoLine sub label={t(HUB_LOC.receiptTerrain)} value={l && l.terrain >= 0 ? numArg(l.terrain, Unit.FloatSingleFraction, true) : DASH} />
@@ -149,21 +160,21 @@ function Month({ row, l, city, last, loss, t }: {
       </div>
       {summer ? (
         <>
-          <MonthRow id="income" name={t(HUB_LOC.historyIncome)} why={l && l.passesSoldMonth > 0 ? <LocText entry={HUB_FMT.moneyRowPassesSold} args={{ N: numArg(l.passesSoldMonth, Unit.Integer) }} /> : null}
-            value={known && l ? <Num value={Math.round(l.incomeMonth)} unit={Unit.Money} /> : DASH} last={past(last?.income, Unit.Money, false)} samples={samples} tip={since}>
+          <MonthRow id="income" area={row.sign} month={city.month} name={t(HUB_LOC.historyIncome)} why={l && l.passesSoldMonth > 0 ? <LocText entry={HUB_FMT.moneyRowPassesSold} args={{ N: numArg(l.passesSoldMonth, Unit.Integer) }} /> : null}
+            now={known && l ? Math.round(l.incomeMonth) : null} unit={Unit.Money} good={1} last={past(last?.income, Unit.Money, false)} samples={samples} tip={since}>
             {income.map(moneyLine)}
             {moneyWays}
           </MonthRow>
-          <MonthRow id="costs" name={t(HUB_LOC.historyCosts)} why={why}
-            value={known && l ? <Num value={Math.round(l.costsMonth)} unit={Unit.Money} /> : DASH} last={past(last?.costs, Unit.Money, false)} samples={samples} tip={since}>
+          <MonthRow id="costs" area={row.sign} month={city.month} name={t(HUB_LOC.historyCosts)} why={why}
+            now={known && l ? Math.round(l.costsMonth) : null} unit={Unit.Money} good={0} last={past(last?.costs, Unit.Money, false)} samples={samples} tip={since}>
             {costs.map(moneyLine)}
             {moneyWays}
           </MonthRow>
         </>
       ) : (
         <>
-          <MonthRow id="guests" name={t(HUB_LOC.historyGuests)} why={l && l.guestsThisMonth > 0 ? guestsWhy(l, loss) : null}
-            value={l && l.guestsThisMonth >= 0 ? <Num value={l.guestsThisMonth} unit={Unit.Integer} /> : DASH} last={past(last?.guests, Unit.Integer, false)} samples={samples} tip={since}>
+          <MonthRow id="guests" area={row.sign} month={city.month} name={t(HUB_LOC.historyGuests)} why={l && l.guestsThisMonth > 0 ? guestsWhy(l, loss) : null}
+            now={l && l.guestsThisMonth >= 0 ? l.guestsThisMonth : null} unit={Unit.Integer} good={1} last={past(last?.guests, Unit.Integer, false)} samples={samples} tip={since}>
             <InfoLine sub label={t(HUB_LOC.guestsRowTourists)} value={numArg(l ? l.touristsThisMonth : -1, Unit.Integer)} />
             <InfoLine sub label={t(HUB_LOC.guestsRowResidents)} value={numArg(l ? l.residentsThisMonth : -1, Unit.Integer)} />
             {priceTurnedShown(l) && l && <InfoLine sub label={t(HUB_LOC.guestsRowPriceTurned)} value={numArg(l.priceTurnedThisMonth, Unit.Integer)} tip={t(HUB_LOC.guestsTipPriceTurned)} />}
@@ -173,8 +184,8 @@ function Month({ row, l, city, last, loss, t }: {
               <Act next label={t(HUB_LOC.ovPrices)} onSelect={() => goTo("money", "prices")} />
             </Ways>
           </MonthRow>
-          <MonthRow id="net" name={t(HUB_LOC.historyNet)} why={why} tone={known && l ? Math.sign(l.netMonth) : 0}
-            value={known && l ? <SignedNum value={Math.round(l.netMonth)} unit={Unit.Money} /> : DASH} last={past(last?.net, Unit.Money, true)} samples={samples} tip={since}>
+          <MonthRow id="net" area={row.sign} month={city.month} name={t(HUB_LOC.historyNet)} why={why} tone={known && l ? Math.sign(l.netMonth) : 0}
+            now={known && l ? Math.round(l.netMonth) : null} unit={Unit.Money} signed good={1} last={past(last?.net, Unit.Money, true)} samples={samples} tip={since}>
             {[...income, ...costs].map(moneyLine)}
             {moneyWays}
           </MonthRow>
@@ -309,6 +320,7 @@ export function OverviewPage(): JSX.Element {
     firstSteps: steps, areas: otherAreaFaults(resorts, problems, lifts, live, row),
   });
   const settled = !!l && l.runsOpen >= 0;
+  const areaKey = `${sign.index}:${sign.version}`;   // another area: its own numbers, and its own count
   const empty = steps && row.runs <= 0 && row.liftRows <= 0;
   return (
     <>
@@ -316,7 +328,7 @@ export function OverviewPage(): JSX.Element {
       {steps && <FirstSteps row={row} build={build} t={t} />}
       {(!steps || rows.faults.length + rows.hints.length > 0) && settled && <WorthALook rows={rows} c={{ live: l, lifts: areaLifts, factors, sign, t }} />}
       {!steps && <PassSale l={l} city={city} t={t} />}
-      {empty ? <AttractionRow row={row} l={l} last={null} t={t} /> : <Month row={row} l={l} city={city} last={last} loss={loss} t={t} />}
+      {empty ? <AttractionRow key={areaKey} row={row} l={l} last={null} t={t} /> : <Month key={areaKey} row={row} l={l} city={city} last={last} loss={loss} t={t} />}
       {!steps && year.some((x) => !x.none) && (
         <>
           <PagePart name={t(HUB_LOC.pageSeasonYear)} />

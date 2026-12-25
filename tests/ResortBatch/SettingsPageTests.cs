@@ -27,7 +27,7 @@ namespace ResortBatch
         // tab / group / level: the rows in page order
         private static readonly (string Tab, string Group, string Level, string Rows)[] Page =
         {
-            ("General", "Hub", S, "ShowHubButton SkiAreaChirps RunGradeScheme"),
+            ("General", "Hub", S, "ShowHubButton HubAnimations SkiAreaChirps RunGradeScheme"),
             ("General", "Hub", A, "OpenHubOnSignSelect"),
             ("General", "Units", S, "UnitLengths UnitWeather SlopeUnit"),
             ("Guests", "Guests", S, "SkiDayLocalsPct SkiDayTouristsPct SkiDayReachKm ResortTourismBonusPct"),

@@ -22,7 +22,7 @@ export const GROUP = "skiResort";
  * only when C#'s `contract` equals this. On a mismatch, the panel shows the Build strip and the tree controls (CORE only) and
  * says why.
  */
-export const HUB_CONTRACT = 140;
+export const HUB_CONTRACT = 141;
 
 /** The `contract` value while the C# binding is absent (the fallback). Real contracts start at 1. */
 export const CONTRACT_ABSENT = 0;
@@ -2381,6 +2381,7 @@ export const BINDING = {
   skiDay: "skiDay",  // the day ledger per area
   seasonReport: "seasonReport",  // the season report per area
   toolFacts: "toolFacts",  // the small card's numbers
+  hubMotion: "hubMotion",  // the option "Animations in the hub"
   hiddenHints: "hiddenHints",  // the hints the player hid on the Overview
   residentSkiers: "residentSkiers",  // the resident skier scan (runs while observed)
   operations: "operations",  // the grooming sheds and pump houses
@@ -2568,6 +2569,8 @@ export const FALLBACK = {
   skiDay: { ready: false, areas: [] } as SkiDayState,
   seasonReport: [] as readonly SeasonReportArea[],
   toolFacts: { lengthM: -1, heightM: -1, towers: -1, cost: -1, why: "" } as ToolFacts,
+  /** Still without C#. */
+  hubMotion: false,
   hiddenHints: [] as readonly HiddenHintsArea[],
   residentSkiers: { known: false, seasonKnown: false, rows: -1, onSkis: -1, skiedThisSeason: -1, lessonThisSeason: -1, movedUp: -1, grewUp: -1, advancedPlus: -1, localAdvanced: -1 } as ResidentSkiersState,
   /** Needed until C# says otherwise: a new city has no free season, and no area draws nothing. */
@@ -2666,8 +2669,11 @@ export const trailMap$: ValueBinding<TrailMapState> = bindValue<TrailMapState>(G
 /** Today on the mountain, every area. Memory only; SkierFolds.tsx and TodayCard.tsx subscribe it. */
 export const skiDay$: ValueBinding<SkiDayState> = bindValue<SkiDayState>(GROUP, BINDING.skiDay, FALLBACK.skiDay);
 export const seasonReport$: ValueBinding<readonly SeasonReportArea[]> = bindValue<readonly SeasonReportArea[]>(GROUP, BINDING.seasonReport, FALLBACK.seasonReport);
-/** The hints the player hid. Panel only; the Overview subscribes it. */
+/** The small card's numbers. Panel only. */
 export const toolFacts$: ValueBinding<ToolFacts> = bindValue<ToolFacts>(GROUP, BINDING.toolFacts, FALLBACK.toolFacts);
+/** The option "Animations in the hub". Panel only. */
+export const hubMotion$: ValueBinding<boolean> = bindValue<boolean>(GROUP, BINDING.hubMotion, FALLBACK.hubMotion);
+/** The hints the player hid. Panel only; the Overview subscribes it. */
 export const hiddenHints$: ValueBinding<readonly HiddenHintsArea[]> = bindValue<readonly HiddenHintsArea[]>(GROUP, BINDING.hiddenHints, FALLBACK.hiddenHints);
 /** The resident skier facts. Observing it runs the scan job; subscribe only where it shows. */
 export const residentSkiers$: ValueBinding<ResidentSkiersState> = bindValue<ResidentSkiersState>(GROUP, BINDING.residentSkiers, FALLBACK.residentSkiers);

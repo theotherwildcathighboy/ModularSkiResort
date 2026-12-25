@@ -26,6 +26,7 @@ import type { DisplayUnits } from "./units";
 import type { NumberSamples } from "./parts";
 import { RenameField } from "./RenameField";
 import { trailLabel } from "./trailMapRules";
+import { CLICK_SOUND } from "./sounds";
 import styles from "./hub.module.scss";
 
 export interface RunLineProps {
@@ -305,7 +306,7 @@ function TrailToggles({ row, t, offSeason, gunWhy }: { row: RunRow; t: Translate
             </div>
           ) : (
             <Button focusKey={FOCUS_DISABLED} theme={{ button: cx(styles.rowToggle, g.on && (g.idle ? styles.rowToggleIdle : styles.rowToggleOn)) }}
-              selected={g.on} onSelect={() => g.onSet(!g.on)}>
+              selected={g.on} selectSound={CLICK_SOUND.toggle} onSelect={() => g.onSet(!g.on)}>
               <Glyph src={TRAIL_TOGGLE_GLYPH[g.key]} className={styles.rowToggleGlyph} />
             </Button>
           )}

@@ -363,6 +363,63 @@
     }
     return { fails, done };
   }
+  /** The motion: with the option on every page ends in the same place as with it off; the numbers count once from what the hub showed last;
+   *  the slot, the row and the other rows stand still meanwhile; opening and closing make one sound each. */
+  async function motionPass() {
+    const fails = [], done = [], say = (what) => fails.push(what);
+    const places = () => qa("*", panel()).filter((e) => e.offsetParent).map((e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map((x) => Math.round(x * 2) / 2).join(","); }).join(" ");
+    const still = async (on, view) => {
+      H().set("hubMotion", on);
+      await applyScenario("Overview, winter day");
+      H().set("hubMotion", on);
+      const tiles = qa(cls("tile"), panel());
+      for (const v of [view, 0, view]) { tiles[v].click(); await settle(); }
+      await wait(260);
+      return places();
+    };
+    for (const [view, name] of [[0, "Overview"], [1, "Trails"], [4, "Guests"]]) {
+      const off = await still(false, view), on = await still(true, view);
+      if (off.length < 1000) say(`${name}: nothing measured`);
+      if (off !== on) say(`${name}: the page ends in another place with the motion on`);
+      done.push(name);
+    }
+    for (const on of [true, false]) {
+      H().set("hubMotion", on);
+      await applyScenario("Overview, winter day");
+      H().set("hubMotion", on);
+      qa(cls("tile"), panel())[0].click();
+      await settle();
+      const row = () => qa(cls("scoreRow"), panel())[0], value = () => q(`${cls("scoreNow")} ${cls("stableValue")}`, row()).textContent, delta = () => { const e = q(cls("scoreDelta"), row()); return e ? e.textContent : ""; };
+      const box = () => qa(`${cls("scoreRow")}, ${cls("scoreNow")}`, panel()).map((e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round).join(","); }).join(" ");
+      const num = (s) => Number(s.replace(/[^0-9-]/g, "")), before = num(value());
+      const sounds = [], drop = H().onLog((x) => { if (x && x.group === "audio") sounds.push(x.args[0]); });
+      H().set("hubOpen", false);
+      await settle();
+      const live = H().get("resortLive");
+      H().set("resortLive", live.map((l) => Object.assign({}, l, { guestsThisMonth: l.guestsThisMonth + 169 })));
+      await wait(120);
+      H().set("hubOpen", true);
+      const seen = [], boxes = new Set(), t0 = performance.now();
+      let short = "";
+      while (performance.now() - t0 < 900) { await frames(1); if (row()) { seen.push(num(value())); short = short || delta(); if (performance.now() - t0 > 150) boxes.add(box()); } }
+      const tag = `motion ${on ? "on" : "off"}`, kinds = new Set(seen).size;
+      if (seen[seen.length - 1] !== before + 169) say(`${tag}: the count ends at ${seen[seen.length - 1]}, not ${before + 169}`);
+      if (seen.some((v, i) => i > 0 && v < seen[i - 1]) || seen[0] < before) say(`${tag}: the count falls: ${seen.slice(0, 12).join(" ")}`);
+      if (on ? kinds < 8 : kinds !== 1) say(`${tag}: ${kinds} different value(s) shown`);
+      if (num(short) !== 169) say(`${tag}: the difference reads "${short}"`);
+      if (boxes.size !== 1) say(`${tag}: ${boxes.size} different row boxes while it counts`);
+      if (sounds.join(" ") !== "close-panel open-panel") say(`${tag}: sounds ${sounds.join(" ") || "none"}`);
+      await wait(2300);
+      if (delta()) say(`${tag}: the difference stays`);
+      seen.length = 0;
+      qa(cls("tile"), panel())[1].click(); await settle(); qa(cls("tile"), panel())[0].click(); await settle();
+      if (delta() || num(value()) !== before + 169) say(`${tag}: it counts again on the way back to the page`);
+      if (typeof drop === "function") drop();
+      done.push(`${tag}: ${before} to ${before + 169}, ${kinds} value(s), ${short}`);
+    }
+    H().set("hubMotion", false);
+    return { fails, done };
+  }
   /** "name >card": the scenario with the trail map's card that changes the areas open. */
   async function applyScenario(fullName) {
     const name = fullName.replace(/ >card$/, "");
@@ -1719,6 +1776,12 @@
       if (Number(p.get("mapEdit")) > 1) { const l = q(`${cls("mapAreaList")} ${cls("mapAreaPick")}`); if (l) { l.click(); await settle(); } }
     }
     if (p.get("selPanel")) { H().set("selectedPanel", { alone: { side: "" }, tall: { side: "household", rows: 20 } }[p.get("selPanel")] || { side: p.get("selPanel") }); await settle(); await frames(8); await settle(); }
+    if (p.get("back")) {   // the player closed the hub and comes back: the numbers rose meanwhile (seenRules.ts)
+      H().set("hubOpen", false); await settle();
+      const up = { guestsThisMonth: 169, netMonth: 12650, attraction: 2, incomeMonth: 8400, costsMonth: 2100 };
+      H().set("resortLive", H().get("resortLive").map((l) => { const o = Object.assign({}, l); for (const k in up) if (o[k] >= 0) o[k] += up[k]; return o; }));
+      H().set("hubOpen", true); await settle(); await wait(700);
+    }
     if (p.get("free")) {   // debug aid, never in the check: let the panel grow to show what the Scrollable hid
       const pn = panel(); pn.style.maxHeight = "none"; pn.style.height = "auto";
     }
@@ -1748,5 +1811,5 @@
     }
   }
 
-  window.SkiLayout = { run, cardPass, toolCardPass, prime, pagerTrace, pagerFixture, checkScenarios, tipScenarios, edgeScenarios: () => EDGE_SCENARIOS.slice(), mapScenarios: () => MAP_SCENARIOS.slice(), TIP_SCALES, boot, shot, shrinkTexts, collisions, tileCuts, measure, setScale, stats };
+  window.SkiLayout = { run, cardPass, toolCardPass, motionPass, prime, pagerTrace, pagerFixture, checkScenarios, tipScenarios, edgeScenarios: () => EDGE_SCENARIOS.slice(), mapScenarios: () => MAP_SCENARIOS.slice(), TIP_SCALES, boot, shot, shrinkTexts, collisions, tileCuts, measure, setScale, stats };
 })();

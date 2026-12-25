@@ -20,6 +20,8 @@
   "Options.GROUP[SkiResortMod.SkiResortMod.Mod.Reset]": "Reset",
   "Options.OPTION[SkiResortMod.SkiResortMod.Mod.SkiResortSettings.ShowHubButton]": "Show the Ski Resort button (top left)",
   "Options.OPTION_DESCRIPTION[SkiResortMod.SkiResortMod.Mod.SkiResortSettings.ShowHubButton]": "Shows a Ski Resort button at the top left. The hub is also always in the Universal Mod Panel. Default on.",
+  "Options.OPTION[SkiResortMod.SkiResortMod.Mod.SkiResortSettings.HubAnimations]": "Animations in the hub",
+  "Options.OPTION_DESCRIPTION[SkiResortMod.SkiResortMod.Mod.SkiResortSettings.HubAnimations]": "Numbers count up, signs turn over and pages slide in. Off: every change shows at once. Default on.",
   "Options.OPTION[SkiResortMod.SkiResortMod.Mod.SkiResortSettings.OpenHubOnSignSelect]": "Open the hub when a Welcome Sign is selected",
   "Options.OPTION_DESCRIPTION[SkiResortMod.SkiResortMod.Mod.SkiResortSettings.OpenHubOnSignSelect]": "Selecting a Ski Area Welcome Sign opens the hub beside its panel. It never closes the hub. Default on.",
   "Options.OPTION[SkiResortMod.SkiResortMod.Mod.SkiResortSettings.SkiAreaChirps]": "Chirps from ski areas",

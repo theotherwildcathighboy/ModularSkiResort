@@ -5214,6 +5214,28 @@ $tabH: calc(24rem * var(--fontScale));
   color: var(--normalTextColor);
 }
 
+// The name, and at the end of its line the difference to what the player saw last
+.scoreTitle {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+
+.scoreName {
+  flex-grow: 1;
+  flex-shrink: 1;
+  flex-basis: 0rem;
+  min-width: 0rem;
+}
+
+.scoreDelta {
+  flex-shrink: 0;
+  margin-left: 6rem;
+  font-size: var(--fontSizeXS);
+  color: var(--hubTextDim);
+  white-space: nowrap;
+}
+
 .scoreGood {
   color: var(--hubGood);
 }
@@ -7570,4 +7592,119 @@ $tabH: calc(24rem * var(--fontScale));
 .todayEventDim {
   color: var(--hubTextDim);
   white-space: nowrap;
+}
+
+// ---- motion (the option "Animations in the hub") --------------------------------------------------
+// The panel carries .motion while the option is on. Every transition and keyframe of the hub stands here, so one class turns all of it off.
+// Only transform, opacity and background-color move: they change no layout, and the pager measures the same rows. The end of each motion
+// is the still look, so an engine that skips it shows the right picture. Nothing takes longer than 0.7 s.
+.motion {
+  .tile,
+  .headerButton,
+  .areaName,
+  .famButton,
+  .buildTile,
+  .toolButton,
+  .dockChip,
+  .dockGlyphButton,
+  .pickerChip,
+  .segButton,
+  .toggleAct,
+  .rowToggle,
+  .rowPen,
+  .pagerButton,
+  .lookClose {
+    transition: background-color 0.12s ease, transform 0.1s ease;
+  }
+
+  .tile:active,
+  .headerButton:active,
+  .famButton:active,
+  .buildTile:active,
+  .toolButton:active,
+  .dockChip:active,
+  .dockGlyphButton:active,
+  .pickerChip:active,
+  .segButton:active,
+  .rowToggle:active,
+  .rowPen:active,
+  .pagerButton:active,
+  .lookClose:active {
+    transform: scale(0.94);
+  }
+
+  // A whole row: the same 2 rem on each side look like less, so it sinks less
+  .foldRow,
+  .lookRow,
+  .lookMain,
+  .areaMain,
+  .runRow,
+  .runFly,
+  .liftFly,
+  .statusButton,
+  .popoverRow,
+  .planRow,
+  .overlayItem {
+    transition: background-color 0.12s ease, transform 0.1s ease;
+  }
+
+  .foldRow:active,
+  .lookMain:active,
+  .passRow:active,
+  .areaMain:active,
+  .runFly:active,
+  .liftFly:active,
+  .statusButton:active,
+  .popoverRow:active,
+  .planRow:active,
+  .overlayItem:active {
+    transform: scale(0.985);
+  }
+
+  .scoreDelta {
+    animation: sr-appear 0.2s ease-out;
+  }
+
+  .pageInA {
+    animation: sr-page-a 0.2s ease-out;
+  }
+
+  .pageInB {
+    animation: sr-page-b 0.2s ease-out;
+  }
+}
+
+@keyframes sr-appear {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+// A new page comes 14 rem from the left: a shift to the right would make the body wider for a moment, and a page that scrolls would show a bar
+@keyframes sr-page-a {
+  from {
+    transform: translateX(-14rem);
+    opacity: 0.2;
+  }
+
+  to {
+    transform: translateX(0rem);
+    opacity: 1;
+  }
+}
+
+@keyframes sr-page-b {
+  from {
+    transform: translateX(-14rem);
+    opacity: 0.2;
+  }
+
+  to {
+    transform: translateX(0rem);
+    opacity: 1;
+  }
 }

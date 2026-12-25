@@ -43,7 +43,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The contract number (bindings.ts HUB_CONTRACT). Bump both together whenever a binding, trigger, field or meaning
         /// changes (Engine notes: Near HubContract lists what each number appended).</summary>
-        public const int HubContract = 140;   // Engine notes: EngineNotes/SkiResortHubUISystem.md (Near HubContract) lists what each number appended
+        public const int HubContract = 141;   // Engine notes: EngineNotes/SkiResortHubUISystem.md (Near HubContract) lists what each number appended
 
         /// <summary>The `contract` value the UI reads as "C# absent" (bindings.ts CONTRACT_ABSENT). Pushed after the one-shot "!!!"
         /// until the next load: the UI then shows its "not connected" notice instead of launchers that do nothing.</summary>
@@ -652,6 +652,7 @@ namespace SkiResortMod.Systems
         private ValueBinding<int> m_Contract;
         private ValueBinding<string> m_BuildStamp;
         private ValueBinding<bool> m_ShowHubButton;
+        private ValueBinding<bool> m_HubMotion;   // the option HubAnimations
         private RawValueBinding m_Build;
         private ValueBinding<HubGladeState> m_Glade;
         private ValueBinding<HubLiftLineState> m_LiftLine;
@@ -898,6 +899,7 @@ namespace SkiResortMod.Systems
             AddBinding(m_Contract = new ValueBinding<int>(Group, "contract", HubContract));
             AddBinding(m_BuildStamp = new ValueBinding<string>(Group, "buildStamp", s_DllStamp ?? ""));
             AddBinding(m_ShowHubButton = new ValueBinding<bool>(Group, "showHubButton", showButton));
+            AddBinding(m_HubMotion = new ValueBinding<bool>(Group, "hubMotion", Mod.Settings == null || Mod.Settings.HubAnimations));
             AddBinding(m_Build = new RawValueBinding(Group, "build", GuardWriter("build", WriteBuildRows)));
             AddBinding(m_Glade = new ValueBinding<HubGladeState>(Group, "glade",
                 new HubGladeState(false, false, SkiGladeCompose.DefaultLevel, false, "")));
@@ -1262,6 +1264,7 @@ namespace SkiResortMod.Systems
 
                 // Setting → binding (a bool read, the binding pushes only on a change).
                 m_ShowHubButton.Update(Mod.Settings == null || Mod.Settings.ShowHubButton);
+                m_HubMotion.Update(Mod.Settings == null || Mod.Settings.HubAnimations);
                 TrailSystem.EndJoinRefusal refused = Trails?.JoinRefusal ?? default;
                 m_JoinRefused.Update(refused.Why.IsEmpty ? default : new HubJoinRefused
                 {
