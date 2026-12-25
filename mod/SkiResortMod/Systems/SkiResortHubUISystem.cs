@@ -1728,7 +1728,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>One area's price edit, through the ticket system (it owns the season lock: an edit after the season's
-        /// sale started applies from the next season). The Options values are not touched.</summary>
+        /// first pass sold applies from the next season). The Options values are not touched.</summary>
         private void ApplyAreaPrice(in Request r)
         {
             SkiLiftTicketSystem.AreaEdit edit;

@@ -1355,7 +1355,7 @@ export interface ResortLive {
    *  destination passes' day fees). -1 unknown. */
   passesSoldMonth: number;
   // The area's own prices (C# SkiLiftTicketSystem.AreaPrice of SkiPassPlanRules.Resolve). Appended in this order, as in
-  // C# WriteResortLiveRows. Not linked and unknown: -1 / false. The plan "in force" is this season's (locked once its sale started); "next"
+  // C# WriteResortLiveRows. Not linked and unknown: -1 / false. The plan "in force" is this season's (locked once a pass is sold or its sale is over); "next"
   // is the one the area's controls edit, the plan the next season gets as things stand (the same one while not locked).
   /** The area's day ticket (its own, or the Options default). 0 = tickets off. */
   areaTicket: number;
@@ -1382,7 +1382,7 @@ export interface ResortLive {
   planOwn: boolean;
   /** Its early price is the area's own too. false = the default price, also when only the rise or the months are the area's own. */
   planOwnEarly: boolean;
-  /** This season's plan is locked: its sale started. */
+  /** This season's plan is locked: a pass is sold, or its sale is over. */
   planLocked: boolean;
   /** The plan in force is the default one: the area's passes are good at every area on the default plan this season with an early price up to 25 % above theirs. */
   planOnDefault: boolean;
@@ -2617,7 +2617,7 @@ export const hubTriggers = {
   /** The area's months: the sale months and the rise months, one int (saleMask | riseMask << 12: hubRules.planMonthsArg). C# sanitizes
    *  them (SkiPassPlanRules.Sanitize). */
   setAreaPassMonths: (sign: Entity, masks: number): void => fire(TRIGGER.setAreaPassMonths, wire(sign), Math.round(masks)),
-  /** Back to the Options default: part 1 the ticket, 2 the pass plan (from the next season once this season's sale started), 3 the lesson price. */
+  /** Back to the Options default: part 1 the ticket, 2 the pass plan (from the next season once this season's plan is locked), 3 the lesson price. */
   setAreaUseDefault: (sign: Entity, part: 1 | 2 | 3): void => fire(TRIGGER.setAreaUseDefault, wire(sign), part),
   /** List this lift's riders in liftRiders$ (a lift row's entity = its base station). Null = none (the view unmounts). */
   ridersOpen: (lift: Entity): void => fire(TRIGGER.ridersOpen, wire(lift)),
