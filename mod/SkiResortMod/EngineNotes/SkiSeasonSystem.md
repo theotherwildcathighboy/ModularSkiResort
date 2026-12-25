@@ -90,7 +90,8 @@ all year is never over. In automatic an open trail stays open while its snow hol
 
 A night of the groomers leads into the next morning. So they ask for the season of that morning (`NightDate`, `GroomsTonight`): no snowcat
 starts on the last evening of the player's months. The exception is a next day in the gun season, as with July to May: then they go out. In
-automatic they work on after the season while a piste of the area is open. An area with only 1.0.x runs counts as open (`TrailOpen`).
+automatic they work on after the season while a piste of the area is open, a new one or a 1.0.x run
+(`AddOpenAreas`). An area with only 1.0.x runs always counts as open (`TrailOpen`).
 
 While new months wait to join, `IsOver` needs a date outside both the old months and the new ones. So months made longer at 23:20 on the last
 day close nothing at midnight.

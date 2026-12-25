@@ -264,7 +264,7 @@ export function TodayCard(): JSX.Element {
   const liftsNowTile = cur.row && !cur.isUnlinked ? liftsTile(cur.row, l) : null;
   const tramRuns = summer && !!liftsNowTile && liftsNowTile.open > 0;   // Only a Shuttle runs in summer (LiftClosedRule.ClosedForLift)
   const liftsNow = todayLifts(lifts, closedIds, nightIds);
-  const clock = todayClock(lifts, liftsNow, runningLiftIds(lifts, closedIds), rodeToday(a), !!l && l.seasonOver === true);
+  const clock = todayClock(lifts, liftsNow, runningLiftIds(lifts, closedIds), rodeToday(a), !!l && l.seasonOver === true, nightIds);
   const lastRide = clock ? clockText(clock.min, twelve) : null;
   const events = todayEvents(a);
   const report = l ? l.snowReport : null;

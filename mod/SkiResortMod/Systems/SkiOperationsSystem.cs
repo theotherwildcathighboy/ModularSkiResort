@@ -105,7 +105,7 @@ namespace SkiResortMod.Systems
         private readonly List<Unit> m_Ruins = new List<Unit>();   // destroyed ones: the hub's rows only
         private readonly List<float2> m_Tops = new List<float2>(), m_Bottoms = new List<float2>();
         private float[] m_Share = new float[16];
-        private readonly HashSet<Entity> m_PisteAreas = new HashSet<Entity>(), m_OpenAreas = new HashSet<Entity>();   // the areas with a piste, with an open one: the last snow pass
+        private readonly HashSet<Entity> m_PisteAreas = new HashSet<Entity>(), m_OpenAreas = new HashSet<Entity>();   // the areas with a new piste, with an open run (new or 1.0.x): the last snow pass
         private bool m_OpenRead;
 
         private bool m_Game, m_Disabled;
@@ -581,7 +581,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>Sets the limits of every trail model for the pass that follows (TrailSnowSystem.Pass, before it steps them): tonight's
         /// grooming window, the part of the guns that has water, and no free groomer snow. During the grace everything is open.</summary>
-        internal void Feed(Dictionary<Entity, TrailSnowModel> models, in TrailSnowEnv env)
+        internal void Feed(Dictionary<Entity, TrailSnowModel> models, SkiSnowInjectionSystem oldRuns, in TrailSnowEnv env)
         {
             m_PisteAreas.Clear();
             m_OpenAreas.Clear();
@@ -594,6 +594,7 @@ namespace SkiResortMod.Systems
                 if (kv.Value.State == RunSnowState.Open)
                     m_OpenAreas.Add(gate);
             }
+            oldRuns.AddOpenAreas(m_OpenAreas);
             m_OpenRead = true;
             try
             {

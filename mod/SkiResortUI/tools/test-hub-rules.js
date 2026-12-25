@@ -3271,9 +3271,9 @@ function run(srcDir) {
         [R.seasonStep(map, "open", 1), R.seasonStep(m(11, 4), "open", -1), R.seasonStep(m(11, 4), "open", 1), R.seasonStep(m(11, 0), "close", -1), R.seasonStep(none, "close", 1)],
         [m(11, 4), map, m(0, 4), m(11, 11), m(10, 3)]);
       const tsx = fs.readFileSync(path.join(srcDir, "hub", "SeasonDates.tsx"), "utf8"), hub = fs.readFileSync(path.join(srcDir, "..", "..", "SkiResortMod", "Systems", "SkiResortHubUISystem.cs"), "utf8");
-      eq("T-r330.5 the trigger's one int on both sides: opening month | last month << 4; C# writes the five fields",
+      eq("T-r330.5 the trigger's one int on both sides: opening month | last month << 4; C# writes the six fields",
         [R.seasonArg(m(11, 4)) === 75 && tsx.includes("hubTriggers.setAreaSeason(sign, seasonArg(next))"), hub.includes("m_Seasons.Edit(r.Entity, r.Int & 15, r.Int >> 4,"),
-          ["seasonOpen", "seasonClose", "seasonOwn", "seasonMapOpen", "seasonMapClose"].every((x) => hub.includes('writer.PropertyName("' + x + '");'))], [true, true, true]);
+          ["seasonOpen", "seasonClose", "seasonOwn", "seasonMapOpen", "seasonMapClose", "seasonOver"].every((x) => hub.includes('writer.PropertyName("' + x + '");'))], [true, true, true]);
       const H = BIND.SEASON_HINT, over = (o) => R.seasonOwnOver(area(Object.assign({ seasonHint: H.ClosedForSummer }, o)));
       eq("T-r330.6 a cold winter closed by the player's months never says it is too warm; the climate's summer keeps its own text",
         [over({}), over({ seasonOwn: false }), over({ openSeason: true }), over({ seasonHint: H.SnowSeason }), R.seasonOwnOver(null),
@@ -3374,20 +3374,21 @@ function run(srcDir) {
         // open), and a normal winter night. Only the last promises the morning, in the status line, on the trails and on the lifts
         const base = { outOfHours: true, dark: true, unlitOpenMin: 540, seasonHint: 1, summer: false, openSeason: true, seasonOwn: true, seasonOver: false, lodgeSeason: 5 };
         const last = { ...base, seasonOver: true }, october = { ...base, seasonHint: 4, summer: true, openSeason: false, seasonOwn: false };
-        const WHY = BIND.LIFT_CLOSED_WHY, gondola = { entity: null, type: "gondola", status: 5, lastRideMin: 1260 }, tram = { ...gondola, type: "tram", status: 0 };
-        const says = (l) => [R.seasonDone(l), R.trailsNightClosed(l, lk("night")), R.seasonOverNight(l), R.trailNightMin(R.trailsNightClosed(l, lk("night")), l, false),
+        const WHY = BIND.LIFT_CLOSED_WHY, gondola = { entity: null, type: "gondola", status: 5, lastRideMin: 1260 }, tram = { ...gondola, type: "tram", status: 0 }, tramAt = { ...tram, entity: { index: 7, version: 1 } };
+        const says = (l) => [R.seasonDone(l), R.trailsNightClosed(l, lk("night")), R.seasonOverNight(l, lk("night")), R.trailNightMin(R.trailsNightClosed(l, lk("night")), l, false),
           R.trailNightMin(R.trailsNightClosed(l, lk("night")), l, true),
           R.liftClock(gondola, WHY.Night, false, !R.seasonDone(l), 540, R.seasonDone(l)), R.liftClock(gondola, WHY.NoTrail, false, !R.seasonDone(l), 540, R.seasonDone(l))];
         const opens = { kind: "opens", min: 540 };
         eq("T-r340.1 no morning is promised out of the season: the last evening of the player's months, an October night before a December winter; a winter night promises it",
           [says(last), says(october), says(base)],
           [[true, false, true, R.TRAIL_SEASON_DONE, R.TRAIL_SEASON_DONE, null, null], [true, false, false, 0, 0, null, null], [false, true, false, 540, 540, opens, opens]]);
-        eq("T-r340.2 the last day: closed for the season with its month from the evening on, open by day; at sunset the unlit trails are done and the lit ones go on; a tram still opens; the last ride stays",
-          [R.closedSeasonLine(last, false), R.closedSeasonLine(base, false), R.seasonOverNight({ ...last, outOfHours: false }),
+        eq("T-r340.2 the last day: closed for the season with its month from the evening on, open by day; at sunset the unlit trails are done and the lit ones go on; a tram still opens, in its row and in the Today card; the last ride stays; at 19:00 with the only lit lift out the season is over too",
+          [R.closedSeasonLine(last, false), R.closedSeasonLine(base, false), R.seasonOverNight({ ...last, outOfHours: false }, lk("all")), R.seasonOverNight({ ...last, outOfHours: false }, lk("night")), R.seasonOverNight({ ...base, outOfHours: false }, lk("night")),
             R.trailNightMin(false, { ...last, outOfHours: false }, false), R.trailNightMin(false, { ...last, outOfHours: false }, true), R.trailNightMin(false, { ...last, outOfHours: false, dark: false }, false),
             R.liftClock(tram, WHY.Night, false, false, 540, true), R.liftClock(gondola, WHY.Night, true, false, 540, true),
-            R.todayClock([gondola], lk("night"), new Set(), false, true), R.todayClock([gondola], lk("night"), new Set(), false)],
-          ["autumn", "snow", false, R.TRAIL_SEASON_DONE, 0, 0, opens, { kind: "lastRide", min: 1260 }, null, { kind: "open", min: 540 }]);
+            R.todayClock([gondola], lk("night"), new Set(), false, true), R.todayClock([gondola], lk("night"), new Set(), false),
+            R.todayClock([gondola, tramAt], lk("night"), new Set(), false, true, new Set(["7:1"])), R.todayClock([gondola, tramAt], lk("night"), new Set(), false, true, new Set())],
+          ["autumn", "snow", false, true, false, R.TRAIL_SEASON_DONE, 0, 0, opens, { kind: "lastRide", min: 1260 }, null, { kind: "open", min: 540 }, { kind: "open", min: 540 }, null]);
       }
       // The game's December night on Corwen: every trail shut, so the score's summer flag is set (no counted run), seasonHint 4 WaitingForSnow,
       // lodgeSeason 5 (a closed winter), out of hours. That is winter: the night line shows. Only ClosedForSummer (7) hides it

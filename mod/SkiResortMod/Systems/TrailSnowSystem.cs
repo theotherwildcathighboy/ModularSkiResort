@@ -199,7 +199,7 @@ namespace SkiResortMod.Systems
             Daylight sun = m_Daylight.Today;
             bool groomLit = SnowcatWindow.TrailNow(true, hour, sun), groomUnlit = SnowcatWindow.TrailNow(false, hour, sun);
             // Who grooms tonight and which guns have water (grooming sheds, pump houses): the models' limits for this pass
-            m_Operations.Feed(m_Models, env);
+            m_Operations.Feed(m_Models, m_Injection, env);
             bool relayout = m_Passes % RelayoutPasses == RelayoutPasses - 1;
             bool generation = false;
             // The cat tracks step after every other trail, so one out of season closes at the same morning check as the last

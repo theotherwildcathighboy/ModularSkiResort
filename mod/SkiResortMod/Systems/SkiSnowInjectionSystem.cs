@@ -1181,6 +1181,14 @@ namespace SkiResortMod.Systems
         /// (≤ 2 per wall-clock second) plus one per gating flip.</summary>
         internal int RunSnowGeneration => m_RunSnowGeneration;
 
+        /// <summary>Adds the areas with an open 1.0.x piste at the last pass (Entity.Null: a run without an area). Main thread, no allocation.</summary>
+        internal void AddOpenAreas(HashSet<Entity> areas)
+        {
+            foreach (KeyValuePair<Entity, RunSnow> kv in m_RunSnow)
+                if (kv.Value.State == RunSnowState.Open && m_RunProps.FeaturesOf(kv.Key, (int)kv.Value.Kind).IsPiste)
+                    areas.Add(m_Seasons.AreaOf(kv.Key));
+        }
+
         /// <summary>The read for score, stats, overlay, groomer and hub. It gives the table entry if the run is scheduled. Else it gives an
         /// on-the-spot estimate from the caller's heights (Geometry.m_Bounds y) and kind, through the one estimate rule a run in the table uses too
         /// (RunSnowRules.EstimatedRunShare). A cat track not yet in the table reads natural snow plus its saved made snow while the injection

@@ -193,8 +193,8 @@ namespace SkiResortMod.Systems
         public static bool GroomsTonight(bool gunSeason, bool openSeason, bool over, bool trailOpen) =>
             WorkSeason(CloseKind.GroomingShed, gunSeason, openSeason) || (trailOpen && !over);
 
-        /// <summary>GroomsTonight's trailOpen from the last snow pass. That pass knows the trails, not the unconverted runs of a 1.0.x city: an
-        /// area without a piste of its own (<paramref name="hasPiste"/>) counts as open. So does every area before the first pass of a load.</summary>
+        /// <summary>GroomsTonight's trailOpen from the last snow pass. <paramref name="openPiste"/> counts the open 1.0.x
+        /// runs too. An area without a new piste (<paramref name="hasPiste"/>) counts as open. So does every area before the first pass of a load.</summary>
         public static bool TrailOpen(bool passRead, bool hasPiste, bool openPiste) => !passRead || !hasPiste || openPiste;
 
         /// <summary>The avalanche danger that opens a ski patrol: Moderate, one word under the danger of the morning control

@@ -3077,14 +3077,16 @@ type SeasonFacts = Pick<ResortLive, "seasonHint"> & Partial<Pick<ResortLive, "su
 
 /** Out of the season: no trail of the area opens in the coming morning, whatever its snow. So nothing promises the morning: the status line,
  *  the trails and the lifts all ask here. The calendar's off-season (ClosedForSummer), a date out of the season with no trail open (a cold
- *  October before a December winter), or the player's months over by the morning (seasonOver, from noon of the last day on). */
+ *  October before a December winter), or the player's months over by the morning (seasonOver, from noon of the last day on). One
+ *  exception: the evening before the opening still reads out of the season, though trails can open that morning. */
 export function seasonDone(l: SeasonFacts | null | undefined): boolean {
   return !!l && (l.seasonHint === SEASON_HINT.ClosedForSummer || (l.summer === true && l.openSeason === false) || l.seasonOver === true);
 }
 
-/** The nights from the last evening of the player's months on: the status line says the season is over, also while the trails count open. */
-export function seasonOverNight(l: Pick<ResortLive, "outOfHours"> & Partial<Pick<ResortLive, "seasonOver">> | null | undefined): boolean {
-  return !!l && l.seasonOver === true && l.outOfHours === true;
+/** The nights from the last evening of the player's months on: the status line says the season is over, also while the trails count open. Night is
+ *  the area's lift hours or, before 22:00 with a lit trail, its lifts all closed for the night (areaLifts). */
+export function seasonOverNight(l: Pick<ResortLive, "outOfHours"> & Partial<Pick<ResortLive, "seasonOver">> | null | undefined, lifts: TodayLifts): boolean {
+  return !!l && l.seasonOver === true && (l.outOfHours === true || lifts.kind === "night");
 }
 
 /** The trail rows read the night close ("Closed for the night", then the snow line only when the snow would keep the trail shut in the
@@ -3181,10 +3183,12 @@ function liftClockAnyDay(row: LiftRow, why: number, rodeToday: boolean, areaNigh
 
 /** The Today card's clock row, the same rule as the rows: while a lift runs, "close" = the latest posted last ride of the
  *  running lifts; with none running, "last" = the latest posted last ride once the area had rides today, else "open" (the first chair)
- *  while it is closed for the night and opens again (`over` = ResortLive.seasonOver: it does not). null = the dash (closed for another reason before any ride, or no time known). */
+ *  while it is closed for the night and opens again (`over` = ResortLive.seasonOver: only a tram of `nightIds` does, as in
+ *  liftClock). null = the dash (closed for another reason before any ride, or no time known). */
 export type TodayClock = { kind: "close" | "last" | "open"; min: number } | null;
 
-export function todayClock(lifts: readonly LiftRow[], state: TodayLifts, runningIds: ReadonlySet<string>, rodeToday: boolean, over = false): TodayClock {
+export function todayClock(lifts: readonly LiftRow[], state: TodayLifts, runningIds: ReadonlySet<string>, rodeToday: boolean, over = false,
+  nightIds?: ReadonlySet<string>): TodayClock {
   if (state.kind === "none") return null;
   if (!noLiftRuns(state)) {
     const m = todayLastRide(lifts, runningIds);
@@ -3194,7 +3198,8 @@ export function todayClock(lifts: readonly LiftRow[], state: TodayLifts, running
     const m = todayLastRide(lifts);
     return m >= 0 ? { kind: "last", min: m } : null;
   }
-  return state.kind === "night" && !over ? { kind: "open", min: LIFTS_OPEN_MIN } : null;
+  const opens = !over || lifts.some((x) => !!x && x.type === "tram" && x.status === LIFT_STATUS.Running && !!nightIds && nightIds.has(entityId(x.entity)));
+  return state.kind === "night" && opens ? { kind: "open", min: LIFTS_OPEN_MIN } : null;
 }
 
 /** The sum of the capacities the rows hold (LiftRow.capacityPerHour >= 0: a lift that carries, or one closed for the night; "–" rows add

@@ -48,7 +48,7 @@ function StatusSentence({ row, live, lifts, limited, waiting, t }: {
   if (trailsNightClosed(live, lifts)) return <LocText entry={HUB_FMT.statusLineNight} args={{ TIME: clockText(LIFTS_OPEN_MIN, twelve) ?? "–" }} />;
   // Never "Closed" with "Closed for the summer" beside it: the summer says itself here, the hint slot stays empty (statusHint)
   // with the season's first month known it says when skiing returns (hubRules.seasonOpenMonth, the Today card's month)
-  if (todaySummer(live) || seasonOverNight(live)) {
+  if (todaySummer(live) || seasonOverNight(live, lifts)) {
     const month = seasonOpenMonth(live);
     // which closed season (hubRules.closedSeasonLine): the old runs waiting for the conversion (February at -15 C
     // read "Closed for the summer"), the open season with no open trail (it waits for snow, never the summer word), one or two months before the open season (October
