@@ -1658,6 +1658,8 @@ TOWER_MATERIALS = {
 # A family uses one form only (FG has no TEXPASS_TOWER entry, DQ no TEXPASS_MATERIALS entry).
 TEXPASS = None                 # this run's pass (main_v2 sets it from --texpass; None = off)
 TEXPASS_CHOICES = ("off", "v1")
+LOOK = "classic"               # --look: "built" = lift_tower_built.py on the FG line members (a preview, nothing shipped uses it)
+LOOK_CAP = 600                 # LOD0 triangles that the built look may add to the family's cap
 TEXPASS_MATERIALS = {"v1": {"FG": {"galv": dict(tint=(2.09, 1.93, 1.76)), "paint": dict(rough=0.42)}}}
 TEXPASS_TOWER = {
     "v1": {"DQ": {"galv": dict(texture_set="Metal038", metres_per_tile=2.0, projection="box",
@@ -3434,6 +3436,9 @@ def fg_parts(spec):
         P += crashpad_parts(crashpad_z0(spec))
     info = {"arm_top": arm_top, "mast_cut": cut, "joints": joints}
     P += detail_parts_fg(spec, info, lx)
+    if LOOK == "built":
+        import lift_tower_built
+        lift_tower_built.rebuild(sys.modules[__name__], P, spec, info)
     S.cull_hidden_bosses(P, label=spec.key)         # T62 round 3: hidden hub bosses dropped (measured, v1 no-op)
     return P, info
 
@@ -7130,6 +7135,9 @@ def parse_args_v2(argv):
     ap.add_argument("--texpass", choices=TEXPASS_CHOICES, default="off",
                     help="r4/tex: texture pass per family, pixels only (FG TEXPASS_MATERIALS, DQ TEXPASS_TOWER); the "
                          "FBX stays identical; off = the shipped maps")
+    ap.add_argument("--look", choices=("classic", "built"), default="classic",
+                    help="built = the second look of the FG towers (lift_tower_built.py): anchor plate, bolted joints, "
+                         "conduit clamps, galvanized trains; classic = the shipped tower")
     ap.add_argument("--tipsign", action="store_true",
                     help="T309, ET62 only: no crash pad; the KEEP TIPS UP board wrapped on the mast under the head "
                          "(TIPSIGN). Off = the shipped tower")
@@ -7145,6 +7153,8 @@ def main_v2(argv):
     args = parse_args_v2(argv)
     global TEXPASS
     TEXPASS = None if args.texpass == "off" else args.texpass      # every run follows its args
+    global LOOK
+    LOOK = args.look
     global TIPSIGN
     if args.tipsign and args.variant != "ET62":
         raise SystemExit("--tipsign applies to ET62 only (T309: the FG top station's hosted end tower)")
@@ -7164,6 +7174,11 @@ def main_v2(argv):
         if not args.skinned:
             raise SystemExit("--hosted-lane needs --skinned")
         set_hosted_lane(args.variant, args.hosted_lane)      # T256: the crown (pivot) on the station's lane end
+    if LOOK == "built":
+        base = VARIANTS[args.variant]
+        if base.family != "FG":
+            raise SystemExit("--look built applies to FG and ET towers only")
+        VARIANTS[args.variant] = _dataclasses.replace(base, cap=base.cap + LOOK_CAP, lod0=base.lod0 + LOOK_CAP // 2)
     spec = skin_spec(VARIANTS[args.variant])      # SKINNED GD: SKIN_GD sheaves a side
     if args.head is not None and spec.family == "FG":
         raise SystemExit(f"--head applies to DQ variants only ({spec.key} is FG)")
