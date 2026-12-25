@@ -56,6 +56,7 @@ namespace ResortBatch
             ["CatTrackGradeConstant"] = "the Even slope check in the trail dock writes the same value",
             ["CatTrackWidthM"] = "Ctrl + mouse wheel sets the width in the tool",
             ["LessonMultiplier"] = "the Finances view sets the lesson price of a ski area, this is its default",
+            ["HiddenHubHints"] = "the hub's Overview hides a hint and brings it back",
             ["ColdWeatherTourism"] = "legacy, read once by the migration",
             ["ColdThresholdMigrated"] = "migration flag",
             ["LodgeSpendMigrated"] = "migration flag",
@@ -76,6 +77,7 @@ namespace ResortBatch
             ("CatTrackGradeConstant", "mod/SkiResortUI/src/hub/BuildDock.tsx", "evenSlope"),
             ("CatTrackWidthM", "mod/SkiResortMod/Systems/TrailStrokeToolSystem.Grade.cs", "Mod.Settings?.CatTrackWidthM"),
             ("LessonMultiplier", "mod/SkiResortUI/src/hub/LessonPrice.tsx", "hubTriggers.setAreaLesson(sign, v)"),
+            ("HiddenHubHints", "mod/SkiResortUI/src/hub/WorthALook.tsx", "hubTriggers.hideHint(c.sign, r.id)"),
         };
 
         private static Func<bool, string, string, bool> s_Check;
@@ -239,6 +241,7 @@ namespace ResortBatch
                 p.SetValue(s, p.PropertyType == typeof(bool) ? !(bool)p.GetValue(fresh)
                     : p.PropertyType == typeof(int) ? (int)p.GetValue(fresh) + 1
                     : p.PropertyType == typeof(float) ? (object)((float)p.GetValue(fresh) + 1f)
+                    : p.PropertyType == typeof(string) ? (string)p.GetValue(fresh) + "x"
                     : Enum.ToObject(p.PropertyType, 1 - Convert.ToInt32(p.GetValue(fresh))));
             Check(values.All(p => !Equals(p.GetValue(s), p.GetValue(fresh))), "OP-4", "a value did not change before the reset");
             s.ResetToDefaults = true;

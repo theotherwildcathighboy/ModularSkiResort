@@ -18,7 +18,8 @@ namespace SkiResortMod.Systems
         private readonly List<HiddenHint> m_Hints = new List<HiddenHint>();
         private readonly List<string> m_HintIds = new List<string>();
         private readonly List<Entity> m_HintSigns = new List<Entity>();
-        private bool m_HintsWasActive, m_HintsChanged;
+        private bool m_HintsWasActive;
+        private string m_HintsText;   // the setting as sent: a new text (a hint hidden or brought back, a reset of all options) sends again
         private int m_HintsMonth, m_HintsResorts;
 
         private void OnHideHint(Entity sign, string id) => Trigger("hideHint", new Request { Kind = RequestKind.HideHint, Entity = sign, Text = id, Bool = true });
@@ -44,7 +45,6 @@ namespace SkiResortMod.Systems
             HiddenHintRules.Set(m_Hints, x, z, r.Text, until, now);
             settings.HiddenHubHints = HiddenHintRules.Format(m_Hints);
             settings.ApplyAndSave();
-            m_HintsChanged = true;
             LastTriggerText = $"{what} {SkiLog.Ent(r.Entity)}";
             Mod.Log.Info($"Hub: {what}, ski area {SkiLog.Ent(r.Entity)}{(r.Bool ? $", until month {until}" : "")}, {m_Hints.Count} hidden{SourceSuffix(r.Source)}");
         }
@@ -73,9 +73,10 @@ namespace SkiResortMod.Systems
             if (active)
             {
                 int month = NowMonthKey, resorts = m_Stats.ResortsRevision;
-                if (!m_HintsWasActive || m_HintsChanged || month != m_HintsMonth || resorts != m_HintsResorts)
+                string text = Mod.Settings?.HiddenHubHints;
+                if (!m_HintsWasActive || !ReferenceEquals(text, m_HintsText) || month != m_HintsMonth || resorts != m_HintsResorts)
                 {
-                    m_HintsChanged = false;
+                    m_HintsText = text;
                     m_HintsMonth = month;
                     m_HintsResorts = resorts;
                     m_HintsBinding.Update();

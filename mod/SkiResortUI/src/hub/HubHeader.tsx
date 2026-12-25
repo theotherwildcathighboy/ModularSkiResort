@@ -6,7 +6,8 @@
  * Every button stops mousedown (the Panel title bar is a drag handle) and passes focusKey={FOCUS_DISABLED} (rule R15).
  * Engine notes: EngineNotes/HubHeader.tsx.md
  */
-import type { MouseEvent, ReactNode } from "react";
+import { useContext, useEffect, useRef } from "react";
+import type { MouseEvent, ReactNode, RefObject } from "react";
 import { useValue } from "cs2/api";
 import { Button } from "cs2/ui";
 import { FOCUS_DISABLED } from "cs2/input";
@@ -15,6 +16,7 @@ import { build$, entityId, hubTriggers, isNullEntity, resorts$, selectedResort$ 
 import type { ResortRow } from "../bindings";
 import { LOC, useT } from "../l10n";
 import type { Translate } from "../l10n";
+import { FitContext, bodyRoom } from "./fit";
 import { GLYPH_INFO, resortCountsVariant, resortListCounts } from "./hubRules";
 import { IconLegend } from "./iconText";
 import { areaListOpen$, historyBack$, view$ } from "./hubState";
@@ -106,6 +108,24 @@ function AreaNameButton({ name, unlinked, t }: { name: string; unlinked: boolean
   );
 }
 
+/** The overlay can be taller than a short page, and the game's box is only as tall as the page: the body grows with the open overlay, never past
+ *  the panel. The height is read two frames after a change, when Gameface has drawn it. */
+function useBodyHeight(card: RefObject<HTMLDivElement>, key: string): void {
+  const body = useContext(FitContext);
+  useEffect(() => {
+    let frame = 0;
+    const read = (): void => {
+      const b = body && body.current, c = card.current;
+      if (b && c) b.style.minHeight = `${Math.min(c.offsetTop + c.offsetHeight, bodyRoom(b))}px`;
+    };
+    frame = window.requestAnimationFrame(() => { frame = window.requestAnimationFrame(read); });
+    return () => {
+      window.cancelAnimationFrame(frame);
+      if (body && body.current) body.current.style.minHeight = "";
+    };
+  }, [key]);
+}
+
 /*
  * The ski-area list, drawn by HubPanel at the top of its content while areaListOpen$ is on (a panel file: resorts$,
  * selectedResort$, build$). It has the same entries and order as the arrows. Picking one sends selectResort and closes the list.
@@ -118,6 +138,8 @@ export function AreaList(): JSX.Element | null {
   const resorts = useValue(resorts$);
   const selected = useValue(selectedResort$);
   const build = useValue(build$);
+  const card = useRef<HTMLDivElement>(null);
+  useBodyHeight(card, `${open}|${resorts.length}`);
   if (!open) return null;
   const sign = findBuildItem(build, "sign");
   const e = resortEntries(resorts);
@@ -126,7 +148,7 @@ export function AreaList(): JSX.Element | null {
   const close = (): void => areaListOpen$.update(false);
   return (
     <>
-      <div className={cx(styles.overlayCard, styles.overlayTop)}>
+      <div ref={card} className={cx(styles.overlayCard, styles.overlayTop)}>
         <div className={styles.overlayTitle}>{t(HUB_LOC.resortCaption)}</div>
         {e.entries.map((r) => {
           const key = entryKey(r);

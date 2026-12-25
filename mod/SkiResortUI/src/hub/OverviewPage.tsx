@@ -47,7 +47,7 @@ import styles from "./hub.module.scss";
 
 const DASH = "–";
 /** The chart's height in rem. The page then fits the panel in one piece with three hints */
-const CHART_H = 80;
+const CHART_H = 76;
 
 const COST_NAME: Readonly<Record<NetRowId, LocEntry>> = {
   tickets: HUB_LOC.moneyRowTickets, lodge: HUB_LOC.moneyRowLodgeSpend, lessons: HUB_LOC.guestsRowLessons, passes: HUB_LOC.moneyRowPassesMonth,

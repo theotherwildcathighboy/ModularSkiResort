@@ -571,7 +571,7 @@ export function StatusBlock({ statusRef, problemsRef }: {
       </Tip>
       <div ref={problemsRef} className={cx(styles.problems, styles.problemsAnchor)}>
         {reason && row && (
-          <div className={styles.problemSlotRow}>
+          <div className={styles.reasonRow}>
             <div className={styles.reasonText}><OverviewReason row={row} l={l} fault={fault ? <BandText b={fault} t={t} /> : null} lifts={areaLiftRows} t={t} /></div>
           </div>
         )}

@@ -1597,9 +1597,9 @@ $tabH: calc(24rem * var(--fontScale));
   flex-grow: 2;
 }
 
-// A long name beside a check box ("Snowmaking"). Nothing at text scale 1.0, 30 rem more than its neighbors at 1.5.
+// A long name beside a check box ("Snowmaking"): 14 rem more than its neighbors at text scale 1.0, 44 rem more at 1.5.
 .dockCellRoom {
-  flex-basis: calc(60rem * var(--fontScaleChange));
+  flex-basis: calc(14rem + 60rem * var(--fontScaleChange));
 }
 
 .dockCellNext {
@@ -5250,6 +5250,17 @@ $tabH: calc(24rem * var(--fontScale));
   background-color: var(--normalTextColor);
 }
 
+// The Overview's reason line. One line at most text sizes, a long reason takes a second one
+.reasonRow {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  flex-shrink: 0;
+  min-height: 1.45em;
+  padding-left: 6rem;
+  padding-right: 6rem;
+}
+
 .reasonText {
   flex-grow: 1;
   flex-shrink: 1;
@@ -5259,9 +5270,6 @@ $tabH: calc(24rem * var(--fontScale));
   font-size: var(--fontSizeXS);
   line-height: 130%;
   color: var(--hubTextDim);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .passRow {

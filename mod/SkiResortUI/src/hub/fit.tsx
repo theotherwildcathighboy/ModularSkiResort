@@ -106,6 +106,11 @@ function freeHeight(body: HTMLElement, box: HTMLElement): number {
     return Math.max(0, limit - box.getBoundingClientRect().bottom);
   } catch { return 0; }
 }
+/** The height the body can take before the Scrollable shows its bar, in px. */
+export function bodyRoom(body: HTMLElement): number {
+  const box = body.parentElement;
+  return box ? innerHeight(box) + freeHeight(body, box) : 0;
+}
 /** A computed length in px. Gameface's getComputedStyle returns the authored unit ("4rem") and a root font size in vw, Chrome returns
  *  px (a margin of "4rem" would read as 4 px, short by width / 1920 at 4K): hubRules.cssPx with this window's rem. */
 function lengthPx(v: string): number {
@@ -470,7 +475,7 @@ export function useViewPager(viewRef: RefObject<HTMLElement>, bodyRef: RefObject
           let from = i;
           if (forced) from = i;
           else if (keepBlockOf[i] >= 0 && i > keepBlockOf[i] && keepBlockOf[i] > start) from = keepBlockOf[i];
-          else if (i - 1 > start && rows[i - 1].className.indexOf(foldRowClass) >= 0) from = i - 1;
+          else if (i - 1 > start && rows[i - 1].className.indexOf(foldRowClass) >= 0) from = breakBeforeHeading(i - 1, start, isHeading, isMarker, heights);   // with its section's heading
           else {
             from = breakBeforeHeading(i, start, isHeading, isMarker, heights);
             if (keepBlockOf[from] >= 0 && keepBlockOf[from] < from) from = i;   // the last rows of a kept block stay with their block
