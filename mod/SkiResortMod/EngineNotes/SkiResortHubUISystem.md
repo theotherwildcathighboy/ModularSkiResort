@@ -589,6 +589,8 @@ Appended fields and bindings by contract:
   The demand words, the full prices and the track colors are the average over them. An empty array means not known, and the hub shows the plain curves.
 - 127 (room without parking): `ResortLive` has `skiDaysRoom` after `passTicket`. It is the capacity at once without the parking term
   (`SkiDayAreaView.Room`), -1 unknown. The state (Full or Room) reads it, because full lots hold back only guests who drive.
+- 138 (hidden hints): the binding `hiddenHints` has one row `{ sign, ids }` per ski area with a hint the player hid on the Overview. New triggers:
+  `hideHint` (sign, id) and `showHint` (sign, id). The entries are in the hidden setting `HiddenHubHints` (`HiddenHintRules`).
 - 137 (pumps before the purchase): each area of `operations` ends with `gunless`, `gunlessClosed`, `gunsSome`, `gunsHa`, `feedHa`, `feedC` and
   `feedOff`. `drawRun` ends with `gunTrails`, `drawn`, `gunsHa` (-1 = not known), `feedHa`, `feedC` and `feedOff`.
 - 136 (snow guns for all): each area of `operations` has `gunsCost` and `canBuyGuns`. `gunsCost` is what snow guns on the trails of `gunless` cost (0 = paid before), -1 without an offer. New trigger:

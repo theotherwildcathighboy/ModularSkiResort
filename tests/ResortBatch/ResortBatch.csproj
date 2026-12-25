@@ -127,6 +127,8 @@
     <Compile Include="SeasonWindowTests.cs" />
     <Compile Include="PassSeasonTests.cs" />
     <Compile Include="SeasonReportTests.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\HiddenHintRules.cs" Link="HiddenHintRules.cs" />
+    <Compile Include="HiddenHintTests.cs" />
     <Compile Include="PassDayTests.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\RunOutlineRules.cs" Link="RunOutlineRules.cs" />
   </ItemGroup>

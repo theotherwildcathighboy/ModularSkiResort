@@ -22,7 +22,7 @@ export const GROUP = "skiResort";
  * only when C#'s `contract` equals this. On a mismatch, the panel shows the Build strip and the tree controls (CORE only) and
  * says why.
  */
-export const HUB_CONTRACT = 137;
+export const HUB_CONTRACT = 138;
 
 /** The `contract` value while the C# binding is absent (the fallback). Real contracts start at 1. */
 export const CONTRACT_ABSENT = 0;
@@ -2263,6 +2263,12 @@ export interface SeasonReportArea {
   watch: SeasonWatchMonth[];
 }
 
+/** `hiddenHints`: one row per ski area with a hint the player hid. A hint that shows again is not in it. */
+export interface HiddenHintsArea {
+  sign: Entity;
+  ids: string[];
+}
+
 /** CityStats.tripPlanner when a trip system is off and no known replacement is loaded. Manual parity with
  *  C# SkiTripSystems.UnknownLabel (no gate rule compares string constants. Both sides test the literal "?":
  *  tools/test-hub-rules.js T11.8 and ResortBatch SkiDayTests section X). */
@@ -2321,6 +2327,7 @@ export const BINDING = {
   trailMap: "trailMap",  // the trail map
   skiDay: "skiDay",  // the day ledger per area
   seasonReport: "seasonReport",  // the season report per area
+  hiddenHints: "hiddenHints",  // the hints the player hid on the Overview
   residentSkiers: "residentSkiers",  // the resident skier scan (runs while observed)
   operations: "operations",  // the grooming sheds and pump houses
 } as const;
@@ -2406,6 +2413,8 @@ export const TRIGGER = {
   operationsUnits: "operationsUnits",  // buy or sell a groomer or a pump (building, buy)
   snowOrderMove: "snowOrderMove",  // move a trail in the snowmaking order (trail, up)
   addAreaGuns: "addAreaGuns",  // snow guns on an area's open groomed trails without them (sign)
+  hideHint: "hideHint",  // hide a hint of the Overview until the next ski season (sign, id)
+  showHint: "showHint",  // show a hidden hint again (sign, id)
   operationsNoticeClose: "operationsNoticeClose",  // the notice of the free season, closed for good
 } as const;
 
@@ -2501,6 +2510,7 @@ export const FALLBACK = {
   trailMap: { open: false, ready: false, minX: 0, minZ: 0, sizeM: 0, grid: 48, shade: "", relief: "", reliefMinX: 0, reliefMinZ: 0, reliefSizeM: 0, reliefLayers: 0, view: 0, pano: "", panoState: 0, panoAzDeg: 0, panoBusy: false, panoArea: 0, panoWanted: 0, panoMask: 0, panoCanEdit: false, panoEdited: false, panoStyle: 0, panoAreas: [], panoNames: [], numbersOn: false, places: [], lotSpaces: 0, streetSpaces: 0, exportState: 0, exportFile: "", exportList: "", exportFail: 0, trails: [], lifts: [], spots: [], more: 0, bases: [], summitM: -1, baseM: -1 } as TrailMapState,
   skiDay: { ready: false, areas: [] } as SkiDayState,
   seasonReport: [] as readonly SeasonReportArea[],
+  hiddenHints: [] as readonly HiddenHintsArea[],
   residentSkiers: { known: false, seasonKnown: false, rows: -1, onSkis: -1, skiedThisSeason: -1, lessonThisSeason: -1, movedUp: -1, grewUp: -1, advancedPlus: -1, localAdvanced: -1 } as ResidentSkiersState,
   /** Needed until C# says otherwise: a new city has no free season, and no area draws nothing. */
   operations: { needed: true, notice: false, startMonth: 0, open: false, gunSeason: false, groomerBuy: 0, groomerSell: 0, groomerUpkeep: 0, pumpBuy: 0, pumpSell: 0, pumpUpkeep: 0, canBuyGroomer: false, canBuyPump: false, areas: [] } as OperationsState,
@@ -2596,6 +2606,8 @@ export const trailMap$: ValueBinding<TrailMapState> = bindValue<TrailMapState>(G
 /** Today on the mountain, every area. Memory only; SkierFolds.tsx and TodayCard.tsx subscribe it. */
 export const skiDay$: ValueBinding<SkiDayState> = bindValue<SkiDayState>(GROUP, BINDING.skiDay, FALLBACK.skiDay);
 export const seasonReport$: ValueBinding<readonly SeasonReportArea[]> = bindValue<readonly SeasonReportArea[]>(GROUP, BINDING.seasonReport, FALLBACK.seasonReport);
+/** The hints the player hid. Panel only; the Overview subscribes it. */
+export const hiddenHints$: ValueBinding<readonly HiddenHintsArea[]> = bindValue<readonly HiddenHintsArea[]>(GROUP, BINDING.hiddenHints, FALLBACK.hiddenHints);
 /** The resident skier facts. Observing it runs the scan job; subscribe only where it shows. */
 export const residentSkiers$: ValueBinding<ResidentSkiersState> = bindValue<ResidentSkiersState>(GROUP, BINDING.residentSkiers, FALLBACK.residentSkiers);
 /** The grooming sheds and pump houses. Panel only: the panel (its notice) and the Buildings view subscribe it (no Demand). */
@@ -2719,6 +2731,9 @@ export const hubTriggers = {
   /** Move a trail one place up (true) or down in its ski area's snowmaking order. */
   snowOrderMove: (trail: Entity, up: boolean): void => fire(TRIGGER.snowOrderMove, wire(trail), up),
   addAreaGuns: (sign: Entity): void => fire(TRIGGER.addAreaGuns, wire(sign)),
+  /** Hide a hint of a ski area until its next ski season opens. `id`: letters and digits (overviewRules.ts hintId). */
+  hideHint: (sign: Entity, id: string): void => fire(TRIGGER.hideHint, wire(sign), id),
+  showHint: (sign: Entity, id: string): void => fire(TRIGGER.showHint, wire(sign), id),
   /** Close the free season's notice. The save keeps it closed. */
   operationsNoticeClose: (): void => fire(TRIGGER.operationsNoticeClose),
   /** Show (true) or hide (false) the conversion card. C# draws the map preview only while it shows. */

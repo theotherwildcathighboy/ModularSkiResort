@@ -73,6 +73,7 @@ namespace ResortBatch
             SeasonWindowTests.Run(Check);   // the season dates per ski area (SW-*)
             PassSeasonTests.Run(Check);     // the season pass by those dates (PS-*)
             SeasonReportTests.Run(Check);   // what the season report finds (SR-*)
+            HiddenHintTests.Run(Check);     // the hints the player hid (HH-*)
             PassDayTests.Run(Check);        // the pass holders plan their own ski days (PD-*)
             PlacerTests.Run(Check);
             CatalogGuardTests.Run(Check);

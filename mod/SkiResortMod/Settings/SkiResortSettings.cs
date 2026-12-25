@@ -741,6 +741,11 @@ namespace SkiResortMod.Settings
         [SettingsUIHidden]
         public bool LodgeSpendMigrated { get; set; }
 
+        /// <summary>The hints the player hid on the hub's Overview, with the month each shows again (HiddenHintRules). "" = none. Saved by name:
+        /// never rename.</summary>
+        [SettingsUIHidden]
+        public string HiddenHubHints { get; set; }
+
         /// <summary>Legacy (1.0.0-1.0.1): the pass price in lift tickets (2-10). Hidden since 1.0.2. Mod.MigrateSettings turns it into
         /// SeasonPassPrice once and nothing reads it after that. Kept so an old options file loads. Never rename.</summary>
         [SettingsUIHidden]
@@ -806,6 +811,7 @@ namespace SkiResortMod.Settings
             LiftTicketPrice = SkiMoneyRules.TicketPriceDefault;
             LodgeSpendPerGuest = DefaultLodgeSpendPerGuest;
             LodgeSpendMigrated = false;
+            HiddenHubHints = "";
             SeasonPassShare = DefaultSeasonPassShare;
             SeasonPassMultiplier = DefaultSeasonPassMultiplier;
             SeasonPassPrice = DefaultSeasonPassPrice;
