@@ -4,8 +4,7 @@
 //      bands come from gamedata-mirror. A changed band, lot depth or stub fails here.
 // SJ-3 the T-bar's top station. It stands on its level pad (StationAlign.LevelPlane), not at the height of the ground under its front edge.
 // SJ-4 the reach is no larger than needed: unchanged over the limit, never narrower than the prefab's own band, no lower one for the tram.
-// SJ-5 bad numbers change nothing.
-// SJ-6 a station that joined on a slope and then moves to a level line end: its stub's old offset would part the bands.
+// SJ-5 bad numbers change nothing. SJ-6 a moved station: its stub's offset from an old join would part the bands.
 // SJ-7 the stub's tip on the line's end: the game would join the inner node instead. The T-bar base refused in game ("Invalid shape").
 
 using System;

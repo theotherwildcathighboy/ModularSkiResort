@@ -80,7 +80,7 @@ The object tool snaps either node of the stub onto the line's end. With the INNE
 3 m further along the line. With the TIP there, the game joined the inner node too, and left the tip as a node of its own at the same place. The
 stub had no length, and the game said "Invalid shape".
 
-`CourseSplitSystem.CheckNodeGeometry` (:587) lets the end reach back along the stub by half the width of the line's net: 3 m, 4.1 m (gondola) or
+`CourseSplitSystem.CheckNodeGeometry` (:587) lets the end reach back along the stub. The reach is half the width of the line's net: 3 m, 4.1 m (gondola) or
 7.5 m (tram). It measures from 99 % of the stub, along the ground. The stub is 3 m long, so the reach covers all of it. `MergePositions`
 then gives the end to the start of the course, which comes first. The tip gets nothing, because the game never merges the two ends of a course. On a slope over about 14 % the stub is just
 long enough for the narrow lines. There the tip joins. The gondola and the tram fail on every slope. The height bands play no part in it.
