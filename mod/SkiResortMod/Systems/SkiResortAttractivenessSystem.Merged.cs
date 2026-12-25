@@ -123,8 +123,7 @@ namespace SkiResortMod.Systems
             m_MergedViews.Clear();
             m_MergedViewsNext.Clear();
             m_MergedRevision++;
-            m_SlopeStations.Clear();
-            m_SlopeOutlines.Clear();
+            m_Slopeside.Clear();
             m_SlopeRevision++;
         }
 
@@ -179,6 +178,7 @@ namespace SkiResortMod.Systems
         /// carrier's staffing like a mountain lodge's. Then the views are published.</summary>
         private void PlaceMerged(Snapshot next)
         {
+            PublishSlopeside(next);   // first: the count below reads it, like the card and the overlay
             for (int s = 0; s < next.SlotCount; s++)
             {
                 AreaSlot slot = next.Slots[s];
@@ -188,7 +188,7 @@ namespace SkiResortMod.Systems
                     MergeRules.State state;
                     if (c.Destroyed)
                         state = MergeRules.State.Destroyed;
-                    else if (!Slopeside(c.Lodge, s, slot))
+                    else if (!Slopeside(c.Lodge, slot))
                         state = MergeRules.State.TooFar;
                     else if (!c.Active)
                     {
@@ -236,16 +236,13 @@ namespace SkiResortMod.Systems
             Dictionary<Entity, MergedView> swap = m_MergedViews;
             m_MergedViews = m_MergedViewsNext;
             m_MergedViewsNext = swap;
-            PublishSlopeside(next);
         }
 
-        // The slopeside geometry of the last recompute, for the merge overlay (SkiMergeOverlaySystem). It holds every area's lift stations and run
-        // outlines (the catalog's arrays, never written in place), and their xz bounds grown by SlopesideMaxM. The revision moves only
-        // when a station or an outline changed, so the overlay rebuilds its list on a real change, not on every recompute.
-        private readonly List<float2> m_SlopeStations = new List<float2>(16);
-        private readonly List<float2[]> m_SlopeOutlines = new List<float2[]>(32);
-        private readonly List<float2> m_SlopeStationsNext = new List<float2>(16);
-        private readonly List<float2[]> m_SlopeOutlinesNext = new List<float2[]>(32);
+        // The slopeside geometry of the last recompute (SlopesideIndex): the count, the merge card, the merge and the overlay all read it. It
+        // holds the outline arrays of the catalog, never written in place. The revision moves only when a sign, a station, an outline or its
+        // area changed, so the overlay rebuilds its list on a real change, not on every recompute.
+        private SlopesideIndex m_Slopeside = new SlopesideIndex();
+        private SlopesideIndex m_SlopesideNext = new SlopesideIndex();
         private float2 m_SlopeMin, m_SlopeMax;
         private int m_SlopeRevision;
 
@@ -254,91 +251,51 @@ namespace SkiResortMod.Systems
 
         private void PublishSlopeside(Snapshot next)
         {
-            m_SlopeStationsNext.Clear();
-            m_SlopeOutlinesNext.Clear();
+            m_SlopesideNext.Clear();
+            for (int i = 0; i < m_SignIndex.Count; i++)
+                m_SlopesideNext.AddSign(m_SignIndex.SignAt(i), m_SignIndex.PositionAt(i));
             for (int s = 0; s < next.SlotCount; s++)
-                m_SlopeStationsNext.AddRange(next.Slots[s].StationXz);
+            {
+                AreaSlot slot = next.Slots[s];
+                EntityRef area = LiftCensusSystem.Ref(slot.Sign);
+                for (int i = 0; i < slot.StationXz.Count; i++)
+                    m_SlopesideNext.AddStation(area, slot.StationXz[i]);
+            }
             for (int r = 0; r < m_RunOutlines.Count && r < m_RunAreas.Count; r++)
             {
-                if (m_RunAreas[r] >= 0 && m_RunAreas[r] < next.SlotCount && m_RunOutlines[r] != null && m_RunOutlines[r].Length >= 2)
-                    m_SlopeOutlinesNext.Add(m_RunOutlines[r]);
+                if (m_RunAreas[r] >= 0 && m_RunAreas[r] < next.SlotCount)
+                    m_SlopesideNext.AddOutline(LiftCensusSystem.Ref(next.Slots[m_RunAreas[r]].Sign), m_RunOutlines[r]);
             }
-            bool same = m_SlopeStationsNext.Count == m_SlopeStations.Count && m_SlopeOutlinesNext.Count == m_SlopeOutlines.Count;
-            for (int i = 0; same && i < m_SlopeStations.Count; i++)
-                same = math.all(m_SlopeStations[i] == m_SlopeStationsNext[i]);
-            for (int i = 0; same && i < m_SlopeOutlines.Count; i++)
-                same = ReferenceEquals(m_SlopeOutlines[i], m_SlopeOutlinesNext[i]);
-            if (same)
+            if (m_SlopesideNext.SameAs(m_Slopeside))
                 return;
-            m_SlopeStations.Clear();
-            m_SlopeStations.AddRange(m_SlopeStationsNext);
-            m_SlopeOutlines.Clear();
-            m_SlopeOutlines.AddRange(m_SlopeOutlinesNext);
-            float2 min = new float2(float.PositiveInfinity), max = new float2(float.NegativeInfinity);
-            for (int i = 0; i < m_SlopeStations.Count; i++)
-            {
-                min = math.min(min, m_SlopeStations[i]);
-                max = math.max(max, m_SlopeStations[i]);
-            }
-            for (int i = 0; i < m_SlopeOutlines.Count; i++)
-            {
-                float2[] o = m_SlopeOutlines[i];
-                for (int k = 0; k < o.Length; k++)
-                {
-                    min = math.min(min, o[k]);
-                    max = math.max(max, o[k]);
-                }
-            }
-            m_SlopeMin = min - SkiDayRules.SlopesideMaxM;
-            m_SlopeMax = max + SkiDayRules.SlopesideMaxM;
+            SlopesideIndex swap = m_Slopeside;
+            m_Slopeside = m_SlopesideNext;
+            m_SlopesideNext = swap;
+            m_Slopeside.TryGetBounds(SkiDayRules.SlopesideMaxM, out m_SlopeMin, out m_SlopeMax);
             m_SlopeRevision++;
         }
 
-        /// <summary>The geometry's bounds grown by SlopesideMaxM. False when no area has a station or a run.</summary>
+        /// <summary>The bounds of the geometry grown by SlopesideMaxM. False when no area has a station or a run.</summary>
         internal bool TryGetSlopesideBounds(out float2 min, out float2 max)
         {
             min = m_SlopeMin;
             max = m_SlopeMax;
-            return m_SlopeStations.Count + m_SlopeOutlines.Count > 0;
+            return m_Slopeside.HasGeometry;
         }
 
-        /// <summary>Within SkiDayRules.SlopesideMaxM of any area's lift station or run outline (the rule of Slopeside, over every area: the
-        /// merge overlay's "near a ski area").</summary>
-        internal bool NearAnySlopeside(float2 xz)
+        /// <summary>Would a merged building at <paramref name="xz"/> count: within SkiDayRules.SlopesideMaxM of a lift station or a run
+        /// outline of the area it joins (<paramref name="sign"/>, Null without a sign in reach). The rule of PlaceMerged, asked before the merge.</summary>
+        internal bool WouldCountSlopeside(float2 xz, out Entity sign)
         {
-            float max = SkiDayRules.SlopesideMaxM;
-            if (math.any(xz < m_SlopeMin) || math.any(xz > m_SlopeMax))
-                return false;
-            for (int i = 0; i < m_SlopeStations.Count; i++)
-            {
-                if (math.distancesq(xz, m_SlopeStations[i]) <= max * max)
-                    return true;
-            }
-            for (int r = 0; r < m_SlopeOutlines.Count; r++)
-            {
-                if (LiftServedRule.OutlineWithin(xz, m_SlopeOutlines[r], max))
-                    return true;
-            }
-            return false;
+            bool counts = m_Slopeside.WouldCount(xz, SkiRunOwnershipSystem.TetherMeters, SkiDayRules.SlopesideMaxM, out EntityRef area);
+            sign = LiftCensusSystem.Ent(area);
+            return counts;
         }
 
-        /// <summary>Within SkiDayRules.SlopesideMaxM of a lift station or a run outline of area <paramref name="slotIndex"/>.</summary>
-        private bool Slopeside(Entity building, int slotIndex, AreaSlot slot)
+        /// <summary>Within SkiDayRules.SlopesideMaxM of a lift station or a run outline of the area of <paramref name="slot"/>.</summary>
+        private bool Slopeside(Entity building, AreaSlot slot)
         {
-            if (!TryCachedXz(m_TopXz, building, out float2 xz))
-                return false;
-            float max = SkiDayRules.SlopesideMaxM;
-            for (int i = 0; i < slot.StationXz.Count; i++)
-            {
-                if (math.distancesq(xz, slot.StationXz[i]) <= max * max)
-                    return true;
-            }
-            for (int r = 0; r < m_RunOutlines.Count && r < m_RunAreas.Count; r++)
-            {
-                if (m_RunAreas[r] == slotIndex && LiftServedRule.OutlineWithin(xz, m_RunOutlines[r], max))
-                    return true;
-            }
-            return false;
+            return TryCachedXz(m_TopXz, building, out float2 xz) && m_Slopeside.Near(LiftCensusSystem.Ref(slot.Sign), xz, SkiDayRules.SlopesideMaxM);
         }
 
         private static bool SameMergedViews(Dictionary<Entity, MergedView> a, Dictionary<Entity, MergedView> b)

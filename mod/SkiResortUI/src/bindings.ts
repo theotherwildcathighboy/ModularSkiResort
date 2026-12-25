@@ -727,7 +727,7 @@ export interface MergeCardState {
   building: Entity;
   /** The building's name as the game shows it. */
   name: string;
-  /** The ski area it counts for, "" when none. */
+  /** The ski area it counts for, or would join. "" when none. */
   area: string;
   /** SkiCatalog.Lodges index of its tier. -1 = not merged. */
   tier: number;
@@ -743,7 +743,7 @@ export interface MergeCardState {
   charge: readonly number[];
   /** Per tier: its monthly fee. */
   monthly: readonly number[];
-  /** Within reach of any ski area's runs or lift stations now (C# NearAnySlopeside). A merged building's state says it. */
+  /** Within reach of a run or lift station of `area` now (C# WouldCountSlopeside). A merged building's state says it. */
   near: boolean;
   /** Some ski area has a run outline or a lift station (C# TryGetSlopesideBounds). False in a fresh ski area with only a sign:
    *  nothing is near, and the card warns and turns Merge off. */

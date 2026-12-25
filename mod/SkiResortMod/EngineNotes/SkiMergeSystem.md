@@ -101,8 +101,10 @@ frames. Vanilla was back to 185 within 256 frames after the writes stopped.
   - gray = the kind qualifies but no tier fits (AllowedMask 0).
   - nothing for a wrong kind, a transient state, or an already merged building (the Buildings view lists those).
 
-  Near = within `SkiDayRules.SlopesideMaxM` of any area's lift station or run outline. The attractiveness system publishes that geometry
-  at the end of `PlaceMerged` (`PublishSlopeside`, revision only on a real change). `NearAnySlopeside` is `Slopeside` over every area.
+  Near = within `SkiDayRules.SlopesideMaxM` of a lift station or run outline of the area the building joins (the nearest sign within the
+  tether). `SlopesideIndex` holds that geometry with its areas. The attractiveness system publishes it at the start of `PlaceMerged`
+  (`PublishSlopeside`, revision only on a real change) and counts with it. The card, the merge and the overlay ask `WouldCountSlopeside`.
+  So a building at the trails of another ski area is refused. It would pay the fee and never count.
 - Drawing: four projected `OverlayRenderSystem.Buffer.DrawLine` segments per lot (`BuildingUtils.CalculateCorners`,
   BuildingUtils.cs:72-86). GetBuffer + deps.Complete run on the main thread (OverlayRenderSystem.cs:603-634). The system is anchored
   before OverlayRenderSystem at Rendering. The system writes no game component. Rejected: vanilla `Highlighted`
@@ -139,10 +141,10 @@ frames. Vanilla was back to 185 within 256 frames after the writes stopped.
 ## Hub (contract 35)
 The hub has these items: `mergeCard` (always observed, like `busCard`), the triggers `mergeBuilding (entity, tier)` /
 `unmergeBuilding (entity)`, and `mergedLodges` for the Overview's "Merged buildings" fold. The card shows for a merged building, or one
-that could be merged, while the city has a sign. A lot too small is included, to say why. Contract 37: `near` (NearAnySlopeside on the building's
+that could be merged, while the city has a sign. A lot too small is included, to say why. Contract 37: `near` (WouldCountSlopeside on the building's
 position) gives an unmerged building's status line. The line reads "Near the runs and lifts" or "Too far from the runs and lifts to count". Contract
 39 (`hubRules.mergeGate`) turned the card's Merge off for a far building. 617 (r70): `MergeCore` refuses it too. So a trigger that skips the
-card (bridge, dev) cannot bill a merge that never counts. The rule is `MergeRules.FirstMergeTooFar` over `NearAnySlopeside` (the overlay's and
-the card's test, reused). It applies only when some area has geometry, and only to a first merge. A tier change stays open, like the card.
+card (bridge, dev) cannot bill a merge that never counts. The rule is `MergeRules.FirstMergeTooFar` over `WouldCountSlopeside` (the test of the overlay,
+the card and the count). It applies only when some area has geometry, and only to a first merge. A tier change stays open, like the card.
 Log: `Merge [refused] ... Refused (too far: more than N m from every trail and lift station)`. BuildingBatch MO20-MO22. A visible note says what merging does. The title's
 tooltip gives the fee rule.

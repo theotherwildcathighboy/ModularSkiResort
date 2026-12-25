@@ -8,11 +8,12 @@
 // - MT1-MT8: states
 // - MD1-MD3: the duplicate guard
 // - ME1-ME5: the merged building's own efficiency (LackResources ignored)
-// - MG81-1..3: r81, the overlay's [cost] line names the first gray lots (MergeRules.GrayNamesText)
+// - MW1-MW7: would it count (SlopesideIndex); MG81-1..3: the overlay's [cost] line names the first gray lots
 
 using System;
 using System.Collections.Generic;
 using SkiResortMod.Systems;
+using Unity.Mathematics;
 
 namespace BuildingBatch
 {
@@ -21,6 +22,7 @@ namespace BuildingBatch
         public static void Run(Func<bool, string, string, bool> check)
         {
             GrayNames(check);
+            WouldCount(check);
             IReadOnlyList<LodgeDef> lodges = SkiCatalog.Lodges;
             check(lodges.Count == 5, "MI0", "the catalog has 5 lodge tiers (" + lodges.Count + ")");
 
@@ -277,6 +279,36 @@ namespace BuildingBatch
         {
             MergeRules.Kind k = MergeRules.Classify(f, out MergeRules.Refusal r);
             check(k == kind && r == refusal, id, what + " (" + k + ", " + r + ")");
+        }
+
+        private static void WouldCount(Func<bool, string, string, bool> check)
+        {
+            const float tether = 5000f, reach = 800f;
+            EntityRef a = new EntityRef(10, 1), b = new EntityRef(20, 1);
+            float2[] trailOfB = { new float2(2000f, 0f), new float2(2100f, 0f), new float2(2100f, 900f) };
+            SlopesideIndex Areas(EntityRef trailArea)
+            {
+                var index = new SlopesideIndex();
+                index.AddSign(a, new float2(0f, 0f));
+                index.AddSign(b, new float2(4000f, 0f));
+                index.AddStation(a, new float2(-300f, 0f));
+                index.AddOutline(trailArea, trailOfB);
+                return index;
+            }
+            SlopesideIndex two = Areas(b);
+            check(!two.WouldCount(new float2(1500f, 0f), tether, reach, out EntityRef joins) && joins == a, "MW1",
+                  "sign A is nearer, only area B's trail is in reach: it would not count, and the area it joins is named");
+            check(two.WouldCount(new float2(2050f, 100f), tether, reach, out joins) && joins == b, "MW2", "at the trail of the area it joins: it counts");
+            check(two.WouldCount(new float2(200f, 0f), tether, reach, out joins) && joins == a, "MW3", "at a lift station of the area it joins: it counts");
+            check(!two.WouldCount(new float2(-5001f, 0f), tether, reach, out joins) && joins.IsNull, "MW4", "no sign within the tether: no area");
+            check(!new SlopesideIndex().WouldCount(new float2(0f, 0f), tether, reach, out joins) && !new SlopesideIndex().HasGeometry, "MW5",
+                  "nothing published yet: no");
+            var moved = Areas(b);
+            bool same = two.SameAs(moved);
+            moved.AddSign(b, new float2(1600f, 0f));
+            check(same && !two.SameAs(moved) && !two.SameAs(Areas(a)), "MW6", "a moved sign or a trail that changed its area is a change, the same input is none");
+            check(two.TryGetBounds(reach, out float2 min, out float2 max) && math.all(min == new float2(-1100f, -800f)) &&
+                  math.all(max == new float2(2900f, 1700f)), "MW7", "the bounds hold every station and outline, grown by the reach");
         }
 
         // MG81: the r80 check saw "1 gray (lot too small)" and nobody could find the lot

@@ -3468,7 +3468,7 @@ namespace SkiResortMod.Systems
             bool demand = buildActive || resortsActive || resortLiveActive || runsActive || runLiveActive ||
                           liftsActive || problemsActive || cityActive ||     // pisteMap and follow do NOT demand
                           m_BusCardDepot != Entity.Null ||                    // the card's ski area name comes from the stats rows
-                          MergeCardNeedsStats() ||                           // a merged building's card names its area
+                          MergeCardNeedsStats() ||                           // the merge card names the area
                           SkierCardNeedsStats ||                             // the skier card names a trail or a lift
                           TrailMapNeedsStats;                                // the open trail map draws the stats rows
             m_Catalog.Demand = demand;   // catalog and stats follow every panel binding
