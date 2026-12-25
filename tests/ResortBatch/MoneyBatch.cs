@@ -365,11 +365,11 @@ namespace ResortBatch
             check(job.Contains("SkiMoneyRules.LessonsTaken(people, household.Index, LessonDay, LessonShare, slot.LessonDemand)") && job.Contains("LessonDemand = ap.LessonDemand,"), w,
                   "the ticket job does not roll lessons at the area's demand");
             string prices = System.IO.File.ReadAllText("mod/SkiResortMod/Systems/SkiLiftTicketSystem.Prices.cs");
-            check(prices.Contains("LessonShare > 0 ? SkiMoneyRules.AreaLessonPrice(lesson.IsOwn, lesson.m_Price, LessonMultiplier, r.Ticket) : 0"), w,
+            check(prices.Contains("LessonShare > 0 ? SkiMoneyRules.AreaLessonPrice(ownLesson, lesson, LessonMultiplier, r.Ticket) : 0"), w,
                   "the area's prices do not read its own lesson price");
             int editLesson = prices.IndexOf("private string EditLesson(", StringComparison.Ordinal);
             check(prices.Contains("return EditLesson(sign, edit == AreaEdit.Lesson, value);") && editLesson > 0 && prices.IndexOf("AreaEditCount++;", editLesson, StringComparison.Ordinal) > 0 &&
-                  prices.Contains("own ? c.Own(price) : c.Default()"), w, "a lesson price edit is not stored, or a paused hub does not show it");
+                  prices.Contains("EntityManager.SetSetting(sign, SkiSetting.LessonPrice, price);") && prices.Contains("EntityManager.DropSetting(sign, SkiSetting.LessonPrice);"), w, "a lesson price edit is not stored, or a paused hub does not show it");
             check(prices.Contains("h = HashMix(h, (ulong)(uint)ap.LessonPrice);") && prices.Contains("h = HashMix(h, (ulong)(uint)ap.LessonDefault);"), w, "PriceRevision misses the lesson price or its default");
             check(prices.Contains("ap.LessonDemand = SkiMoneyRules.LessonFactor(ap.LessonPrice, SkiMoneyRules.LessonPrice(LessonMultiplier, w.Judged));"), w, "the area's lesson demand is not the curve's");
             string hub = System.IO.File.ReadAllText("mod/SkiResortMod/Systems/SkiResortHubUISystem.cs");

@@ -1,0 +1,96 @@
+// Serializable small settings, one row per value in a buffer: a ski area's on its Welcome Sign, a city's on the CITY entity. A new setting is a
+// new key below and its reader and writer (EntityManager.TryGetSetting, SetSetting, DropSetting), never a new saved type. No row = the
+// default, as in every older save. A key that this build does not know is kept as read; an older build skips the whole type.
+// Layout v1 (9 bytes): frozen once released. A key's meaning is frozen too: a new meaning is a new key.
+// The city entity has no PrefabRef: LeftoverRecords.Query leaves entities with Game.City.City out.
+// Never rename the type or move its namespace without [FormerlySerializedAs]. Gate: SaveBatch SL-ST.
+
+using Colossal.Serialization.Entities;
+using Unity.Entities;
+
+namespace SkiResortMod.Systems
+{
+    // Stripped saved AQN as a literal. Rules in SkiRunBinding.cs "SELF-ALIAS"
+    [FormerlySerializedAs("SkiResortMod.Systems.SkiSetting, SkiResortMod")]
+    [InternalBufferCapacity(0)]
+    public struct SkiSetting : IBufferElementData, ISerializable
+    {
+        /// <summary>Layout version written by this build.</summary>
+        public const byte CurrentVersion = 1;
+
+        // THE KEYS (saved numbers: append only, never renumber or reuse one). SaveBatch SL-ST holds the same list.
+        /// <summary>Sign: the art style of the painted trail map (PanoramaStyle). A number this build does not know is painted as Classic.</summary>
+        public const int MapStyle = 1;
+        /// <summary>Sign: the area's own price of a lesson, in money. No row = the Options multiplier times the area's lift ticket.</summary>
+        public const int LessonPrice = 2;
+        /// <summary>Sign: the area's own first and last season month (0 = January). One missing or out of range = automatic dates.</summary>
+        public const int SeasonOpenMonth = 3, SeasonCloseMonth = 4;
+        /// <summary>City: the hub notices closed for good, one bit each (Notice...). A new notice takes the next free bit.</summary>
+        public const int NoticesClosed = 5;
+        /// <summary>City: the last season key (SeasonWindowRules.Key) that needs neither a grooming shed nor a pump house, or
+        /// OperationsRules.NeverFree. No row = a save from before the buildings.</summary>
+        public const int OperationsLastFreeKey = 6;
+
+        /// <summary>NoticesClosed: the notice about the free season before the grooming shed and the pump house are needed.</summary>
+        public const int NoticeOperationsGrace = 1 << 0;
+
+        public int m_Key;
+        public int m_Value;
+
+        /// <summary>Layout version this row was created with or loaded from (not written: Serialize writes CurrentVersion).</summary>
+        public byte m_Version;
+
+        public void Serialize<TWriter>(TWriter writer) where TWriter : IWriter
+        {
+            // Typed locals pin the IWriter.Write(byte) overload
+            byte version = CurrentVersion;
+            writer.Write(version);
+            writer.Write(m_Key);
+            writer.Write(m_Value);
+        }
+
+        public void Deserialize<TReader>(TReader reader) where TReader : IReader
+        {
+            reader.Read(out m_Version);
+            reader.Read(out m_Key);
+            reader.Read(out m_Value);
+        }
+    }
+
+    /// <summary>The rows of one owner. The first row of a key counts.</summary>
+    public static class SkiSettingRows
+    {
+        public static bool TryGet(DynamicBuffer<SkiSetting> rows, int key, out int value)
+        {
+            int i = IndexOf(rows, key);
+            value = i < 0 ? 0 : rows[i].m_Value;
+            return i >= 0;
+        }
+
+        public static void Set(DynamicBuffer<SkiSetting> rows, int key, int value)
+        {
+            var row = new SkiSetting { m_Key = key, m_Value = value, m_Version = SkiSetting.CurrentVersion };
+            int i = IndexOf(rows, key);
+            if (i < 0)
+                rows.Add(row);
+            else
+                rows[i] = row;
+        }
+
+        /// <summary>Back to the default: every row of the key goes, the others stay in their order.</summary>
+        public static void Drop(DynamicBuffer<SkiSetting> rows, int key)
+        {
+            for (int i = rows.Length - 1; i >= 0; i--)
+                if (rows[i].m_Key == key)
+                    rows.RemoveAt(i);
+        }
+
+        private static int IndexOf(DynamicBuffer<SkiSetting> rows, int key)
+        {
+            for (int i = 0; i < rows.Length; i++)
+                if (rows[i].m_Key == key)
+                    return i;
+            return -1;
+        }
+    }
+}

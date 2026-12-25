@@ -8,7 +8,7 @@ namespace SkiResortMod.Systems
 {
     public struct PanoramaStyle
     {
-        /// <summary>The saved numbers (SkiMapStyle): never renumber one. An unknown number is Classic.</summary>
+        /// <summary>The saved numbers (SkiSetting.MapStyle): never renumber one. An unknown number is Classic.</summary>
         public const int Classic = 0, Alpine = 1, Watercolor = 2, Count = 3;
         /// <summary>How rock is drawn (PanoramaRocks): bands along the contour, buttresses down the fall line, a dry brush.</summary>
         public const int RockBands = 0, RockButtress = 1, RockBrush = 2;
