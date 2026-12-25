@@ -62,12 +62,11 @@ namespace ResortBatch
             ["SeasonPassMultiplier"] = "legacy, read once by the migration",
             ["SeasonPassPriceMigrated"] = "migration flag",
             ["CatTrackGradeMaxPct"] = "legacy, read once by the migration",
-            ["EnableTopToBottomRule"] = "legacy, no reader",
-            ["EnableBindOnDraw"] = "legacy, no reader",
-            ["ShowRunGradeWhileDrawing"] = "legacy, no reader",
-            ["ContourLinesWhileDrawingRuns"] = "legacy, no reader",
-            ["LiftStationRetrofit"] = "legacy, no reader",
         };
+
+        // options of a released version that nothing read and that are gone: the game skips their keys in an old file. Never use a name again.
+        private static readonly string[] Dropped =
+            { "EnableTopToBottomRule", "EnableBindOnDraw", "ShowRunGradeWhileDrawing", "ContourLinesWhileDrawingRuns", "LiftStationRetrofit" };
 
         // hidden option that still acts: the code that is its control (file, text)
         private static readonly (string Option, string File, string Code)[] Controls =
@@ -186,9 +185,16 @@ namespace ResortBatch
             var fresh = new SkiResortSettings(null);
             var s = new SkiResortSettings(null);
             var values = new Dictionary<string, object>();
+            int dropped = 0;
             foreach (JsonProperty e in doc.RootElement.EnumerateObject())
             {
                 PropertyInfo p = props.FirstOrDefault(x => x.Name == e.Name);
+                if (Dropped.Contains(e.Name))
+                {
+                    dropped++;
+                    Check(p == null, "OP-3", e.Name + " is an option again: an old file would set it");
+                    continue;
+                }
                 if (!Check(p != null && p.CanRead && p.CanWrite, "OP-3", e.Name + " of 1.1.3 has no property now: the stored value is lost"))
                     continue;
                 object v = p.PropertyType == typeof(bool) ? e.Value.GetBoolean()
@@ -210,7 +216,7 @@ namespace ResortBatch
             }
             Check(fresh.SeasonPassPrice == SkiMoneyRules.PassPriceAuto && (int)values["SeasonPassPrice"] == s.SeasonPassPrice && s.SeasonPassPrice > 0, "OP-3",
                 "a fresh install starts on the automatic pass price, a stored price stays");
-            Check(values.Count == 67, "OP-3", $"{values.Count} values read, 1.1.3 has 67");
+            Check(values.Count == 62 && dropped == Dropped.Length, "OP-3", $"{values.Count} values read and {dropped} dropped, 1.1.3 has 62 and {Dropped.Length}");
             foreach (KeyValuePair<string, object> e in values)
                 Check(Equals(props.First(p => p.Name == e.Key).GetValue(s), e.Value), "OP-3", e.Key + " changed while another value was loaded");
 
@@ -275,6 +281,21 @@ namespace ResortBatch
             Check(hazards.All(Gray), "OP-5", "the rows under Mountain hazards");
             s.SeasonPassShare = 0;
             Check(Gray("SeasonPassPrice"), "OP-5", "the pass price while the pass share is 0");
+
+            // the outline of 1.0 runs: a row only in a city that has one, and also when the count is not reliable
+            string hideRuns = props.First(p => p.Name == "RunOutlineSize").GetCustomAttribute<SettingsUIHideByConditionAttribute>()?.checkMethod;
+            bool Hides() => (bool)typeof(SkiResortSettings).GetMethod(hideRuns).Invoke(s, null);
+            if (!Check(hideRuns != null, "OP-5", "the outline of 1.0 runs has no hide condition"))
+                return;
+            ResortPresence.Reset();
+            ResortPresence.SetSignsRuns(2, 0);
+            Check(Hides(), "OP-5", "the outline of 1.0 runs shows in a city without one");
+            ResortPresence.SetSignsRuns(2, 1);
+            Check(!Hides(), "OP-5", "the outline of 1.0 runs is hidden in a city with one");
+            ResortPresence.SetSignsRuns(2, 0);
+            ResortPresence.MarkUnknown();
+            Check(!Hides(), "OP-5", "the outline of 1.0 runs is hidden while the count is not known");
+            ResortPresence.Reset();
         }
     }
 }

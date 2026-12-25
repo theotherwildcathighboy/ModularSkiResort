@@ -2,7 +2,7 @@
 
 `SkiRunBindTriggerSystem` binds a ski run the frame it is drawn. It also binds waiting runs (unbound runs and paid orphans) the frame a Ski Area
 Welcome Sign is placed, paused or not. It owns no binding logic. On a qualifying frame it calls `SkiRunOwnershipSystem.SweepNow`. This is the
-same idempotent sweep (`SkiRunBindingRules` table) that the 64-sim-frame cadence runs. It is always on: the hidden 1.0 option `EnableBindOnDraw` is no longer read.
+same idempotent sweep (`SkiRunBindingRules` table) that the 64-sim-frame cadence runs. It is always on.
 
 ## Frame anatomy
 
