@@ -219,22 +219,25 @@ namespace ResortBatch
 
         private static void Validity(Func<bool, string, string, bool> check)
         {
-            check(SkiPassPlanRules.PassValidAt(false, 0, false, false, 0, 0), "T284.7 a 1.0.3 standing (no area) is good at every area", "");
-            check(SkiPassPlanRules.PassValidAt(true, 0, true, false, 0, 0), "T284.7 an own-plan pass is good at its area", "");
-            check(!SkiPassPlanRules.PassValidAt(true, 0, false, true, 0, 0), "T284.7 an own-plan pass is not good at another area", "");
-            check(!SkiPassPlanRules.PassValidAt(true, 0, false, false, 0, 0), "T284.7 a pass of a bulldozed area (Null sign) is good nowhere", "");
-            check(SkiPassPlanRules.PassValidAt(true, SkiPassPlanRules.AreaFlagPool, false, true, 0, 0), "T284.7 a pool pass is good at another default-plan area", "");
-            check(!SkiPassPlanRules.PassValidAt(true, SkiPassPlanRules.AreaFlagPool, true, false, 0, 0), "T284.7 a pool pass is not good at an own-plan area", "");
+            check(SkiPassPlanRules.PassValidAt(false, 0, false, false, false, true, 0, 0), "T284.7 a 1.0.3 standing (no area) is good at every area", "");
+            check(SkiPassPlanRules.PassValidAt(true, 0, true, false, false, true, 0, 0), "T284.7 an own-plan pass is good at its area", "");
+            check(!SkiPassPlanRules.PassValidAt(true, 0, false, false, true, true, 0, 0), "T284.7 an own-plan pass is not good at another area", "");
+            check(!SkiPassPlanRules.PassValidAt(true, 0, false, false, false, true, 0, 0), "T284.7 an own-plan pass is not good at another own-plan area", "");
+            foreach (byte flags in new byte[] { 0, SkiPassPlanRules.AreaFlagPool, SkiPassPlanRules.PoolFlags(true) })
+                check(SkiPassPlanRules.PassValidAt(true, flags, false, true, true, true, 260, 1200) && !SkiPassPlanRules.PassValidAt(true, flags, false, true, false, true, 260, 1200),
+                      "R351 a pass of a bulldozed area is good at every default-plan area, whatever it cost", "");
+            check(SkiPassPlanRules.PassValidAt(true, SkiPassPlanRules.AreaFlagPool, false, false, true, true, 0, 0), "T284.7 a pool pass is good at another default-plan area", "");
+            check(!SkiPassPlanRules.PassValidAt(true, SkiPassPlanRules.AreaFlagPool, true, false, false, true, 0, 0), "T284.7 a pool pass is not good at an own-plan area", "");
             // critic must-fix 1: the area edited after the sale started keeps OnDefault from its lock this season, so the pool pass stays good
             const int season = 2027;
             Plan lockedDef = SkiPassPlanRules.DefaultPlan(400);
             var edited = SkiPassPlanRules.Resolve(true, SkiPassPlanRules.FlagOwnPlan | SkiPassPlanRules.FlagLockedDefault, 0, new Plan(300, 0, 0x1E, 0),
                                                   season, lockedDef, season, 120, 400);
-            check(SkiPassPlanRules.PassValidAt(true, SkiPassPlanRules.AreaFlagPool, false, edited.OnDefault != 0, 0, 0),
+            check(SkiPassPlanRules.PassValidAt(true, SkiPassPlanRules.AreaFlagPool, false, false, edited.OnDefault != 0, true, 0, 0),
                   "T284.7 area edited after the sale started: a pool holder is still good there this season", "");
             var nextSeason = SkiPassPlanRules.Resolve(true, SkiPassPlanRules.FlagOwnPlan | SkiPassPlanRules.FlagLockedDefault, 0, new Plan(300, 0, 0x1E, 0),
                                                       season, lockedDef, season + 1, 120, 400);
-            check(!SkiPassPlanRules.PassValidAt(true, SkiPassPlanRules.AreaFlagPool, false, nextSeason.OnDefault != 0, 0, 0),
+            check(!SkiPassPlanRules.PassValidAt(true, SkiPassPlanRules.AreaFlagPool, false, false, nextSeason.OnDefault != 0, true, 0, 0),
                   "T284.7 ... and not next season (the area's own plan then)", "");
         }
 
@@ -259,8 +262,8 @@ namespace ResortBatch
             check(SkiMoneyRules.ClampPassSetting(0) == Auto && SkiMoneyRules.ClampPassSetting(-5) == Auto && SkiMoneyRules.ClampPassSetting(5) == 20 && SkiMoneyRules.ClampPassSetting(1200) == 1200,
                   "R351 the Options value: 0 = automatic, else a price", "");
             // no price is fixed before the area has a score, something built and a ticket; a price of the player's own always is
-            check(!SkiPassPlanRules.Settled(false, Auto, false, 90, 100) && !SkiPassPlanRules.Settled(false, Auto, true, 0, 100) && !SkiPassPlanRules.Settled(false, Auto, true, 90, 0) &&
-                  SkiPassPlanRules.Settled(false, Auto, true, 90, 100) && SkiPassPlanRules.Settled(true, Auto, false, 0, 0) && SkiPassPlanRules.Settled(false, 400, false, 0, 0),
+            check(!SkiPassPlanRules.Settled(true, false, 90, 100) && !SkiPassPlanRules.Settled(true, true, 0, 100) && !SkiPassPlanRules.Settled(true, true, 90, 0) &&
+                  SkiPassPlanRules.Settled(true, true, 90, 100) && SkiPassPlanRules.Settled(false, false, 0, 0),
                   "R351 what an automatic price waits for", "");
             // an untouched 400 in the middle of its sale: this season keeps it, the next one is automatic. An own plan stays
             const int season = 2027;
@@ -268,6 +271,11 @@ namespace ResortBatch
             int now = SkiPassPlanRules.DefaultEarly(Auto, 120);
             var mid = SkiPassPlanRules.Resolve(true, SkiPassPlanRules.FlagLockedDefault, 0, default, season, old, season, 135, now);
             check(mid.Plan.SameAs(old) && mid.OnDefault == 1 && mid.Next.Early == 720 && SkiPassPlanRules.SalePrice(mid.Plan, 135, 3.5) == 460, "R351 an untouched 400 on sale keeps its price and its rise", "");
+            // the calendar locks a price the player set, the first pass sold locks an automatic one
+            var open = SkiPassPlanRules.Resolve(false, 0, 0, default, SkiPassPlanRules.NoLock, default, season, 135, now);
+            var ownPrice = SkiPassPlanRules.Resolve(true, SkiPassPlanRules.FlagOwnPlan, 0, own, SkiPassPlanRules.NoLock, default, season, 135, now);
+            check(SkiPassPlanRules.Automatic(open, Auto) && !SkiPassPlanRules.Automatic(open, 400) && !SkiPassPlanRules.Automatic(ownPrice, Auto) &&
+                  !SkiPassPlanRules.LockDue(open, 3.0, true) && SkiPassPlanRules.LockDue(open, 3.0, false) && !SkiPassPlanRules.LockDue(mid, 3.0, false), "R351 what the calendar locks", "");
             var next = SkiPassPlanRules.Resolve(true, SkiPassPlanRules.FlagLockedDefault, 0, default, season, old, season + 1, 135, now);
             check(next.Locked == 0 && next.Plan.Early == 720 && next.OnDefault == 1, "R351 ... and is automatic at the next sale", "");
             check(SkiPassPlanRules.Resolve(true, SkiPassPlanRules.FlagOwnPlan, 0, own, SkiPassPlanRules.NoLock, default, season, 135, now).Plan.Early == 300, "R351 an area's own price stays", "");
@@ -300,13 +308,15 @@ namespace ResortBatch
             byte sold = SkiPassPlanRules.PoolFlags(true);
             const byte Old = SkiPassPlanRules.AreaFlagPool, No = SkiMoneyRules.PassFlagDeclined, Twice = No | SkiMoneyRules.PassFlagAskedTwice;
             bool Good(int price, int early, bool same = false, bool onDefault = true, byte flags = SkiPassPlanRules.AreaFlagPool | SkiPassPlanRules.AreaFlagPriced)
-                => SkiPassPlanRules.PassValidAt(true, flags, same, onDefault, price, early);
+                => SkiPassPlanRules.PassValidAt(true, flags, same, false, onDefault, true, price, early);
             check(sold == 3 && (sold & Old) != 0 && SkiPassPlanRules.PoolFlags(false) == 0, "R351 the flags of a pool pass hold the bit an older version reads", "");
             check(Good(1200, 260) && !Good(260, 1200) && !Good(780, 1200) && Good(720, 740) && Good(740, 720) && Good(400, 500) && !Good(400, 520) && Good(20, 20) && !Good(20, 40) && Good(3000, 3000),
                   "R351 a pass is good where the early price is at most a quarter above its own", "");
             check(Good(260, 1200, same: true) && !Good(1200, 260, onDefault: false) && !Good(260, 260, same: true, onDefault: false), "R351 always at its own area, never at one with its own plan", "");
-            check(Good(260, 1200, flags: Old) && Good(0, 3000, flags: Old) && SkiPassPlanRules.PassValidAt(false, 0, false, true, 260, 1200), "R351 a pass sold before this rule stays good everywhere it was", "");
+            check(Good(260, 1200, flags: Old) && Good(0, 3000, flags: Old) && SkiPassPlanRules.PassValidAt(false, 0, false, false, true, true, 260, 1200), "R351 a pass sold before this rule stays good everywhere it was", "");
             check(!Good(1200, 260, flags: 0) && Good(260, 1200, same: true, flags: 0), "R351 a pass for one area only ignores the price", "");
+            check(SkiPassPlanRules.PassValidAt(true, sold, false, false, true, false, 260, 1200) && !SkiPassPlanRules.PassValidAt(true, sold, false, false, false, false, 1200, 260),
+                  "R351 an area whose price can still move takes every pool pass", "");
             // a no: asked once more where the pass would not have been good, or costs less
             bool Again(int offered, int early, bool same, byte flags = No, byte pool = SkiPassPlanRules.AreaFlagPool | SkiPassPlanRules.AreaFlagPriced)
                 => SkiPassPlanRules.AsksOnceMore(SkiMoneyRules.PassStandingOf(true, 2030, flags, 2030), flags, Good(offered, early, same, true, pool),

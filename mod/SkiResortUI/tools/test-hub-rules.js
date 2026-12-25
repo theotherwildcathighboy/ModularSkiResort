@@ -2646,6 +2646,9 @@ function run(srcDir) {
     // the same literals as C# tests/ResortBatch PlanRulesTests: three cities, a short season, no ticket, a player's own price
     eq("R351.1 the default early price: 0 = 6 day tickets, 1,200 at most", [[0, 120], [0, 211], [0, 130], [0, 42], [0, 100], [0, 200], [0, 0], [0, 1], [1200, 130], [405, 130]].map(([o, k]) => R.defaultEarly(o, k)),
       [720, 1200, 780, 260, 600, 1200, 600, 20, 1200, 400]);
+    const sale = R.planWindow(R.defaultPlan(600), 3, 7);
+    eq("R351.3 the pass price now: the live row's, 0 = nothing sold", [[{ passNow: 0 }, sale, false], [{ passNow: 0 }, sale, true], [{ passNow: 620 }, sale, false], [{ passNow: 620 }, sale, true], [null, sale, false],
+      [{ passNow: 620 }, R.planWindow(R.defaultPlan(600), 7, 7), false], [{ passNow: 620 }, null, false]].map((a) => R.passPriceNow(...a)), [0, 0, 620, sale.price, sale.price, 0, 0]);
     eq("R351.2 the day ticket the automatic price names", [120, 200, 211].map(R.autoTicket), [120, 200, 200]);
     // ticket 100: full up to 400, 50 % at 800, 25 % at 1,000, 0 from 1,200; no ticket or no pass price = 0
     eq("R3S.8 pass factor % at ticket 100", [100, 400, 500, 600, 800, 1000, 1200, 2000].map((p) => R.passFactorPct(p, 100)), [100, 100, 88, 75, 50, 25, 0, 0]);

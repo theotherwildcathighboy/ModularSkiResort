@@ -19,9 +19,9 @@ import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
 import { BUILD_ITEMS, LUXURY_PRICE_TOLERANCE, findBuildItem } from "./buildItems";
 import {
-  DEMAND_EXAMPLE_BELOW, PASS_AUTO_TICKETS, PASS_FULL_AT, autoTicket, defaultEarly, destFee, destSharePct, PASS_PRICE_STOPS, PASS_SPAN, PRICE_STOPS, RISE_STOPS, areaTicketOf, calendarMonthOf,
+  DEMAND_EXAMPLE_BELOW, PASS_AUTO_MAX, PASS_AUTO_TICKETS, PASS_FULL_AT, autoTicket, defaultEarly, destFee, destSharePct, PASS_PRICE_STOPS, PASS_SPAN, PRICE_STOPS, RISE_STOPS, areaTicketOf, calendarMonthOf,
   cityIncomeShown, clampPassPrice, clampRisePct, cycleMonth, defaultPlan, demandHeat, demandWord, fewerPct, firstBit, hubPrice, lastBit, liveOf, monthChip,
-  netRowShown, passFullPrice, passesShown, planMonthsArg, planOf, planWindow, presaleShown, priceInMonth, priceLineMode, sightseeingFare, dayWorth, DAY_WORTH_MAX,
+  netRowShown, passFullPrice, passPriceNow, passesShown, planMonthsArg, planOf, planWindow, presaleShown, priceInMonth, priceLineMode, sightseeingFare, dayWorth, DAY_WORTH_MAX,
   judgedShare, passTicketOf, seasonPassTicketOf, passesSoldOut, sanitizePlan, schoolBuiltOf, schoolClosedKey, schoolState, closedWhy, convertWaiting, seasonMonthOf, ticketsRow,
   winterMonthMask, guestPriceFactor, guestPriceFull, guestPartyPriceFull, guestPassDemand, guestPassTicket, guestWorth, budgetRange, factorPct,
 } from "./hubRules";
@@ -498,22 +498,25 @@ function PassLine({ sign, city, l, t }: { sign: Entity; city: CityStats; l: Reso
   const early = dragging ? sh.v : base;
   const next: PassPlan = { ...(sent ?? def), early };
   const automatic = !dragging && !ticketsOff && !(city.passPrice > 0) && !(l && l.planOwnEarly);
+  const whole = autoTicket(ticket) === paid;   // the automatic price counts the area's whole ticket
   const locked = !!l && l.planLocked;
   const inForce = locked ? planOf(l, false) ?? next : next;
   const seasonMonth = l && l.seasonMonth >= 0 ? l.seasonMonth : seasonMonthOf(city.month, city.seasonFirstMonth);
   const firstMonth = l && l.seasonFirstMonth >= 1 ? l.seasonFirstMonth : city.seasonFirstMonth;
   const win = planWindow(inForce, seasonMonth, firstMonth);
-  const open = !!win && (win.phase === "opening" || win.phase === "stepped");
+  const now = passPriceNow(l, win, dragging);
+  const open = now > 0;
   const valueLeft = l && l.valueLeftPct >= 0 ? l.valueLeftPct / 100 : 1;
   // the price judged: the price paid now while on sale, else the opening price of the next sale (this season's before its run, the
   // next plan's after it)
-  const judged = win && open ? win.price : win && win.phase === "closed" ? clampPassPrice(next.early) : clampPassPrice(inForce.early);
+  const judged = open ? now : win && win.phase === "closed" ? clampPassPrice(next.early) : clampPassPrice(inForce.early);
   const pct = open && !dragging && l && l.passDemandPct >= 0 ? l.passDemandPct
     : factorPct(guestPassDemand(l?.budgets, judged, ticket, open ? valueLeft : 1, worth));
   const [least, most] = budgetRange(l?.budgets, false);
   const full = passFullPrice(guestPassTicket(ticket, worth, least));
   const word = ticketsOff ? DASH : demandText(pct, "buyers", t);
   const tip = <TipLines lines={[
+    automatic && !whole && <LocText key="p" entry={HUB_FMT.moneyPassTipAutoPart} args={{ MAX: numArg(PASS_AUTO_MAX, Unit.Money) }} />,
     automatic && t(HUB_LOC.moneyPassTipAuto),
     <LocText key="a" entry={HUB_FMT.moneyPassTipAbove} args={{ FULL: numArg(full, Unit.Money) }} />,
     judged > full && pct >= 0 && pct < DEMAND_EXAMPLE_BELOW && <LocText key="e" entry={HUB_FMT.moneyPassTipExample} args={{
@@ -531,7 +534,9 @@ function PassLine({ sign, city, l, t }: { sign: Entity; city: CityStats; l: Reso
   ]} />;
   // An automatic price says how it came about. The season months are not known (no live row, no city month): the one line carries the word
   const first = automatic && win
-    ? <LocText entry={HUB_FMT.moneyPassLineAuto} args={{ PRICE: numArg(early, Unit.Money), N: numArg(PASS_AUTO_TICKETS, Unit.Integer), TICKET: numArg(autoTicket(ticket), Unit.Money) }} />
+    ? whole
+      ? <LocText entry={HUB_FMT.moneyPassLineAuto} args={{ PRICE: numArg(early, Unit.Money), N: numArg(PASS_AUTO_TICKETS, Unit.Integer), TICKET: numArg(paid, Unit.Money) }} />
+      : <LocText entry={HUB_FMT.moneyPassLineAutoPart} args={{ PRICE: numArg(early, Unit.Money), N: numArg(PASS_AUTO_TICKETS, Unit.Integer) }} />
     : win
     ? <LocText entry={HUB_FMT.moneyPassLine} args={{ PRICE: numArg(early, Unit.Money) }} />
     : <LocText entry={HUB_FMT.moneyPassLineDemand} args={{ PRICE: numArg(early, Unit.Money), WORD: word }} />;
@@ -560,7 +565,7 @@ function PassLine({ sign, city, l, t }: { sign: Entity; city: CityStats; l: Reso
       <MonthStrip plan={plan} seasonMonth={seasonMonth} firstMonth={firstMonth} off={ticketsOff}
         winterMask={l ? winterMonthMask(l.winterStart, l.winterEnd) : 0}
         onPick={(p) => hubTriggers.setAreaPassMonths(sign, planMonthsArg(p))} t={t} />
-      <SaleLine win={win} ticketsOff={ticketsOff} nextOpen={calendarMonthOf(firstBit(plan.saleMask), firstMonth)} risePct={inForce.risePct}
+      <SaleLine win={win} now={now} ticketsOff={ticketsOff} nextOpen={calendarMonthOf(firstBit(plan.saleMask), firstMonth)} risePct={inForce.risePct}
         word={word} valueLeftPct={open && l ? l.valueLeftPct : 100}
         held={l && l.passLimit >= 0 ? l.passesInForce : -1} limit={l ? l.passLimit : -1} limitBy={l ? l.passLimitBy : 0}
         soldOut={passesSoldOut(l, win)} t={t} />
@@ -593,22 +598,24 @@ const SOLD_OUT_BY: Readonly<Record<number, (args: Record<string, string | JSX.El
  *  next rise, the passes in force with their limit (`held`, `limit`), what sets that limit (`limitBy`: only the trails, the lodges or the
  *  lifts can raise it while a sale runs, its price is locked) and, late in the sale, what a pass
  *  is still worth (`valueLeftPct`). Once the sale has stopped at the limit (`soldOut`) a second line says so with both numbers. The line always holds its place: "–" while the season's months
- *  are not known, and with lift tickets off the line says there is no pass sale. */
-function SaleLine({ win, ticketsOff, nextOpen, risePct, word, valueLeftPct, held, limit, limitBy, soldOut, t }: {
-  win: PlanWindow | null; ticketsOff: boolean; nextOpen: number; risePct: number; word: string; valueLeftPct: number;
+ *  are not known, and with lift tickets off the line says there is no pass sale. `now` = hubRules.passPriceNow, 0 = nothing is sold yet. */
+function SaleLine({ win, now, ticketsOff, nextOpen, risePct, word, valueLeftPct, held, limit, limitBy, soldOut, t }: {
+  win: PlanWindow | null; now: number; ticketsOff: boolean; nextOpen: number; risePct: number; word: string; valueLeftPct: number;
   held: number; limit: number; limitBy: number; soldOut: boolean; t: Translate;
 }): JSX.Element {
   if (ticketsOff) return <div className={styles.priceRowText}>{t(HUB_LOC.moneySaleTicketsOff)}</div>;
   if (!win) return <div className={styles.priceRowText}>{DASH}</div>;
-  const line = win.phase === "opening"
-    ? <LocText entry={HUB_FMT.moneySaleOpening} args={{ PRICE: numArg(win.price, Unit.Money), MONTH: monthName(win.through, t), WORD: word }} />
+  const selling = win.phase === "opening" || win.phase === "stepped", open = selling && now > 0;
+  const line = selling && !open
+    ? t(HUB_LOC.moneySaleNone)
+    : win.phase === "opening"
+    ? <LocText entry={HUB_FMT.moneySaleOpening} args={{ PRICE: numArg(now, Unit.Money), MONTH: monthName(win.through, t), WORD: word }} />
     : win.phase === "stepped"
       ? win.risePct > 0
-        ? <LocText entry={HUB_FMT.moneySaleStepped} args={{ PRICE2: numArg(win.price, Unit.Money), PCT: numArg(win.risePct, Unit.Percentage),
+        ? <LocText entry={HUB_FMT.moneySaleStepped} args={{ PRICE2: numArg(now, Unit.Money), PCT: numArg(win.risePct, Unit.Percentage),
           MONTH2: monthName(win.through, t), WORD: word }} />
-        : <LocText entry={HUB_FMT.moneySaleSteppedFlat} args={{ PRICE2: numArg(win.price, Unit.Money), MONTH2: monthName(win.through, t), WORD: word }} />
+        : <LocText entry={HUB_FMT.moneySaleSteppedFlat} args={{ PRICE2: numArg(now, Unit.Money), MONTH2: monthName(win.through, t), WORD: word }} />
       : <LocText entry={HUB_FMT.moneySaleClosed} args={{ MONTH: monthName(win.phase === "closed" ? nextOpen : win.open, t), WORD: word }} />;
-  const open = win.phase === "opening" || win.phase === "stepped";
   return (
     <Tip tip={<TipLines lines={[
       t(HUB_LOC.moneySaleTip),

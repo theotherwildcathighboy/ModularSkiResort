@@ -755,6 +755,10 @@
     window.SkiScenarios["Ash Flat (runs, lifts, problems), automatic pass price" + name] = Object.assign({}, window.SkiScenarios["Ash Flat (runs, lifts, problems)"], {
       city: Object.assign({}, city, { passPrice: 0 }),
       resortLive: [Object.assign({}, live, { passEarly: early, passNextEarly: early, passTicket, seasonPassTicket: passTicket }), live2] });
+  // The same in a sale month: nothing sold before the area has a score.
+  window.SkiScenarios["Ash Flat (runs, lifts, problems), automatic pass price, no sale yet"] = Object.assign({}, window.SkiScenarios["Ash Flat (runs, lifts, problems)"], {
+    city: Object.assign({}, city, { passPrice: 0, month: 8 }),
+    resortLive: [Object.assign({}, live, { passEarly: 400, passNextEarly: 400, seasonMonth: 2, planLocked: false, passNow: 0, passDemandPct: -1, valueLeftPct: 100 }), live2] });
   // The area's own season months: December to March, all year from June, and a January closed because they ended in December.
   window.SkiScenarios["Ash Flat (runs, lifts, problems), own season months"] = Object.assign({}, window.SkiScenarios["Ash Flat (runs, lifts, problems)"], {
     resortLive: [Object.assign({}, live, { seasonOwn: true, seasonOpen: 11, seasonClose: 2, seasonPassTicket: 46, passSeasonPct: 71 }), live2] });

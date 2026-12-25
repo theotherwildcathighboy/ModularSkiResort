@@ -73,13 +73,14 @@ namespace SkiResortMod.Systems
         // Per-area prices (SkiLiftTicketSystem.Prices.cs AreaPriceOf, filled by BuildSlots): Ticket = the area's day ticket (0 =
         // tickets off there), LessonPrice, LessonDemand = the lesson demand at it, SalePrice = its pass price now (0 = not on sale), PassTicket (AreaPrice.SeasonTicket) and ValueLeft = what a household judges it by (SkiBudgetRules.PassDemand),
         // AppliedPos = the area's last applied hourly sale window position this season (-1 none), OnDefault = the area's plan in force is the
-        // Options default (it sells and honors pool passes), PassEarly = that plan's early price (which pool passes are good here).
+        // Options default (it sells and honors pool passes), PassEarly = that plan's early price and
+        // Locked = it is fixed for the season (which pool passes are good here).
         private struct TicketSlot
         {
             public Entity Sign; public byte RunStateKnown; public int OpenRuns; public byte SchoolActive; public double DestShare; public int DestFee; public int PriceTolerance; public double Worth;
             public int Judged;       // the ticket the lodge spend follows (AreaPrice.Judged): a ticket beyond what a day is worth raises no spend
             public int PassesLeft;   // how many passes the area can still sell (PassesLeftAt)
-            public int Ticket, LessonPrice, SalePrice, PassTicket; public double ValueLeft, AppliedPos, LessonDemand; public byte OnDefault; public int PassEarly;
+            public int Ticket, LessonPrice, SalePrice, PassTicket; public double ValueLeft, AppliedPos, LessonDemand; public byte OnDefault, Locked; public int PassEarly;
         }
         // Booked = the income booked as Leisure fees (FeeLine) instead of added to PlayerMoney (tickets, passes, lessons, lodge
         // spend). PassSold (0/1) and PassIncome = the pass this arrival bought (PassSeason = its season key). PassHolders = the people who
@@ -606,6 +607,7 @@ namespace SkiResortMod.Systems
             bool has = m_Attractiveness.TryGetAreaScore(sign, out SkiResortAttractivenessSystem.AreaScoreView view);
             bool known = has && !view.WriteHeld;
             AreaPrice ap = AreaPriceOf(sign);
+            m_JobPrices[sign] = ap;
             m_Slots.Add(new TicketSlot
             {
                 Sign = sign,
@@ -630,6 +632,7 @@ namespace SkiResortMod.Systems
                 // a run of an earlier season says nothing about this one: no first-arrival sale until this season's first hourly run
                 AppliedPos = AppliedSalePos(sign, ap.Season),
                 OnDefault = ap.R.OnDefault,
+                Locked = ap.R.Locked,
                 PassEarly = ap.R.Plan.Early,
             });
             return slot;
@@ -744,6 +747,7 @@ namespace SkiResortMod.Systems
                 PlayerMoneys = m_PlayerMoneyLookup,
                 Passes = m_PassLookup,
                 PassAreas = m_PassAreaLookup,
+                Exists = GetEntityStorageInfoLookup(),
                 PassWrites = m_PassWrites,
                 Transforms = GetComponentLookup<Game.Objects.Transform>(isReadOnly: true),
                 AllTargets = m_AllTargets.AsArray(),
@@ -951,6 +955,8 @@ namespace SkiResortMod.Systems
                 if (quiet || !EntityManager.Exists(w.Household))
                     continue;
                 WriteStanding(w);
+                if (w.Flags == 0)
+                    LockSold(w.Sign);
             }
             m_PassWrites.Clear();
             m_PassesSold += sold;
@@ -1336,6 +1342,7 @@ namespace SkiResortMod.Systems
             [ReadOnly] public ComponentLookup<PlayerMoney> PlayerMoneys;   // HasComponent(CityEntity) only
             [ReadOnly] public ComponentLookup<SkiSeasonPass> Passes;   // the household's standing (read only)
             [ReadOnly] public ComponentLookup<SkiSeasonPassArea> PassAreas;   // The standing's area (absent = good at every area)
+            [ReadOnly] public EntityStorageInfoLookup Exists;                 // that area can be gone
             public NativeList<PassWrite> PassWrites;                   // appended here, applied on the main thread
             [ReadOnly] public ComponentLookup<Game.Objects.Transform> Transforms;   // the household's home
             [ReadOnly] public NativeArray<float2> AllTargets;          // every area's target lodges of the hour (CopyAllTargets) ...
@@ -1442,7 +1449,7 @@ namespace SkiResortMod.Systems
                             if (decided.TryGetValue(q.Household, out Decided seen))
                             {
                                 standing = seen.Kind == 1 ? SkiMoneyRules.PassStanding.Holder : SkiMoneyRules.PassStanding.Declined;
-                                validHere = SkiPassPlanRules.PassValidAt(true, seen.Pool, seen.Sign == qs.Sign, qs.OnDefault != 0, seen.Price, qs.PassEarly);
+                                validHere = SkiPassPlanRules.PassValidAt(true, seen.Pool, seen.Sign == qs.Sign, false, qs.OnDefault != 0, qs.Locked != 0, seen.Price, qs.PassEarly);
                                 cheaper = SkiPassPlanRules.CheaperHere(seen.Pool, seen.Sign == qs.Sign, seen.Price, passPrice);
                                 flags = seen.Flags;
                             }
@@ -1452,7 +1459,7 @@ namespace SkiResortMod.Systems
                                 flags = have.m_Flags;
                                 bool hasArea = PassAreas.TryGetComponent(q.Household, out SkiSeasonPassArea area);
                                 bool same = hasArea && area.m_Sign == qs.Sign;
-                                validHere = SkiPassPlanRules.PassValidAt(hasArea, area.m_Flags, same, qs.OnDefault != 0, have.m_PricePaid, qs.PassEarly);
+                                validHere = SkiPassPlanRules.PassValidAt(hasArea, area.m_Flags, same, hasArea && !Exists.Exists(area.m_Sign), qs.OnDefault != 0, qs.Locked != 0, have.m_PricePaid, qs.PassEarly);
                                 cheaper = SkiPassPlanRules.CheaperHere(area.m_Flags, same, have.m_PricePaid, passPrice);
                             }
                             else

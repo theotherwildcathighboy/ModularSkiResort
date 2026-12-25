@@ -62,6 +62,7 @@ namespace SkiResortMod.Systems
         private void PricesOnLoad()
         {
             m_AreaPrices.Clear();
+            m_JobPrices.Clear();
             m_PriceSigns.Clear();
             m_PriceHashKnown = false;
             PriceRevision++;
@@ -99,6 +100,7 @@ namespace SkiResortMod.Systems
                 h = HashMix(h, (ulong)(uint)ap.R.Plan.SaleMask);
                 h = HashMix(h, (ulong)(uint)ap.R.Plan.RiseMask);
                 h = HashMix(h, (ulong)ap.R.OnDefault);
+                h = HashMix(h, (ulong)ap.R.Locked);
                 h = HashMix(h, (ulong)(uint)ap.DestFee);
                 h = HashMix(h, (ulong)(uint)ap.LessonPrice);
                 h = HashMix(h, (ulong)(uint)ap.LessonDefault);
@@ -173,17 +175,11 @@ namespace SkiResortMod.Systems
             int early = SkiPassPlanRules.DefaultEarly(optPass, worth.SeasonTicket);
             SkiPassPlanRules.Resolved r = SkiPassPlanRules.Resolve(has, c.m_Flags, c.m_TicketPrice, c.Own, c.m_LockSeason, c.LockedPlan, season,
                                                                    optTicket, early, ps.SaleMask, ps.RiseMask);
-            if (lockNow && SkiPassPlanRules.LockDue(r, pos) && SkiPassPlanRules.Settled(r.OwnEarly != 0, optPass, worth.Known, worth.Attraction, r.Ticket))
+            if (lockNow && SkiPassPlanRules.LockDue(r, pos, SkiPassPlanRules.Automatic(r, optPass)))
             {
                 // The season's sale has started: its plan stays as it is now (no cuts within a season).
-                c.SetLocked(season, r.Plan);
-                c.m_Flags = (byte)(r.OnDefault != 0 ? c.m_Flags | SkiPassPlanRules.FlagLockedDefault
-                                                    : c.m_Flags & ~SkiPassPlanRules.FlagLockedDefault);
-                if (has)
-                    EntityManager.SetComponentData(sign, c);
-                else
-                    EntityManager.AddComponentData(sign, c);   // structural: once per sign
-                has = true;
+                LockPlan(ref c, season, r);
+                WritePlan(sign, c);
                 r = SkiPassPlanRules.Resolve(true, c.m_Flags, c.m_TicketPrice, c.Own, c.m_LockSeason, c.LockedPlan, season, optTicket, early, ps.SaleMask, ps.RiseMask);
                 Mod.Log.Info($"Passes [plan] ski area {SkiLog.Ent(sign)} season {season}: the sale started, plan locked for the season: {PlanText(r.Plan)}" +
                              (r.OnDefault != 0 ? $" (the Options default, {PassSettingText(optPass)}: pool passes, good at every area on the default plan with an early price up to 25 % above theirs)" : " (the area's own plan: its passes are good here only)") +
@@ -192,13 +188,45 @@ namespace SkiResortMod.Systems
             return Compose(sign, r, season, pos, firstMonth, ws, we);
         }
 
+        private static void LockPlan(ref SkiPassPlan c, int season, in SkiPassPlanRules.Resolved r)
+        {
+            c.SetLocked(season, r.Plan);
+            c.m_Flags = (byte)(r.OnDefault != 0 ? c.m_Flags | SkiPassPlanRules.FlagLockedDefault
+                                                : c.m_Flags & ~SkiPassPlanRules.FlagLockedDefault);
+        }
+
+        private void WritePlan(Entity sign, in SkiPassPlan c)
+        {
+            if (EntityManager.HasComponent<SkiPassPlan>(sign))
+                EntityManager.SetComponentData(sign, c);
+            else
+                EntityManager.AddComponentData(sign, c);   // structural: once per sign
+        }
+
+        // The prices the job in flight sells at, by area. A price can move between its start and the booking of its passes.
+        private readonly Dictionary<Entity, AreaPrice> m_JobPrices = new Dictionary<Entity, AreaPrice>();
+
+        /// <summary>The area sold a pass: its plan is locked for the season at the prices the buyer saw (an automatic price until then follows the
+        /// area). Main thread, before the area's prices are worked out again.</summary>
+        private void LockSold(Entity sign)
+        {
+            if (!m_JobPrices.TryGetValue(sign, out AreaPrice ap) || ap.R.Locked != 0 || !EntityManager.LiveObject(sign))
+                return;
+            SkiPassPlan c = EntityManager.HasComponent<SkiPassPlan>(sign) ? EntityManager.GetComponentData<SkiPassPlan>(sign) : SkiPassPlan.FollowDefault();
+            if (c.m_LockSeason == ap.Season)
+                return;
+            LockPlan(ref c, ap.Season, ap.R);
+            WritePlan(sign, c);
+            Mod.Log.Info($"Passes [plan] ski area {SkiLog.Ent(sign)} season {ap.Season}: the first pass is sold, automatic price locked for the season: {PlanText(ap.R.Plan)}");
+        }
+
         private AreaPrice Compose(Entity sign, in SkiPassPlanRules.Resolved r, int season, double pos, int firstMonth, double ws, double we)
         {
             bool hasLesson = sign != Entity.Null && EntityManager.Exists(sign) && EntityManager.HasComponent<SkiLessonPrice>(sign);
             SkiLessonPrice lesson = hasLesson ? EntityManager.GetComponentData<SkiLessonPrice>(sign) : default;
             PassSeason ps = m_Seasons.PassSeasonOf(sign);
             AreaWorth w = WorthOf(sign, r.Ticket, ps);
-            bool settled = r.Locked != 0 || SkiPassPlanRules.Settled(r.OwnEarly != 0, ReadPassPrice(), w.Known, w.Attraction, r.Ticket);
+            bool settled = r.Locked != 0 || SkiPassPlanRules.Settled(SkiPassPlanRules.Automatic(r, ReadPassPrice()), w.Known, w.Attraction, r.Ticket);
             var ap = new AreaPrice
             {
                 Worth = w.Worth,
@@ -251,11 +279,9 @@ namespace SkiResortMod.Systems
             SkiPassPlanRules.Resolved r = SkiPassPlanRules.Resolve(has, c.m_Flags, c.m_TicketPrice, c.Own, c.m_LockSeason, c.LockedPlan, season,
                                                                    optTicket, SkiPassPlanRules.DefaultEarly(optPass, worth.SeasonTicket), ps.SaleMask, ps.RiseMask);
             string locked = "";
-            if (SkiPassPlanRules.LockDue(r, pos) && SkiPassPlanRules.Settled(r.OwnEarly != 0, optPass, worth.Known, worth.Attraction, r.Ticket))
+            if (SkiPassPlanRules.LockDue(r, pos, SkiPassPlanRules.Automatic(r, optPass)))
             {
-                c.SetLocked(season, r.Plan);
-                c.m_Flags = (byte)(r.OnDefault != 0 ? c.m_Flags | SkiPassPlanRules.FlagLockedDefault
-                                                    : c.m_Flags & ~SkiPassPlanRules.FlagLockedDefault);
+                LockPlan(ref c, season, r);
                 locked = $"; season {season} locked first at {PlanText(r.Plan)}";
             }
             SkiPassPlanRules.Plan own = SkiPassPlanRules.EditSeed((c.m_Flags & SkiPassPlanRules.FlagOwnPlan) != 0, c.Own, r.Next);
@@ -299,10 +325,7 @@ namespace SkiResortMod.Systems
                 default:
                     return null;
             }
-            if (has)
-                EntityManager.SetComponentData(sign, c);
-            else
-                EntityManager.AddComponentData(sign, c);   // structural: once per sign
+            WritePlan(sign, c);
             // An automatic price follows the ticket of this edit
             int early = SkiPassPlanRules.DefaultEarly(optPass, WorthOf(sign, SkiPassPlanRules.TicketOf(true, c.m_Flags, c.m_TicketPrice, optTicket), ps).SeasonTicket);
             SkiPassPlanRules.Resolved now = SkiPassPlanRules.Resolve(true, c.m_Flags, c.m_TicketPrice, c.Own, c.m_LockSeason, c.LockedPlan, season,

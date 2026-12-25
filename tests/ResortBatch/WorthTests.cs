@@ -180,7 +180,7 @@ namespace ResortBatch
                 SkiPassRules.OtherAreas ofB = SkiPassRules.OtherAreas.None;
                 ofB.Add(Math.Abs(x - A), !aSoldOut, aSoldOut);
                 byte flags = ofB.PassFlags(pool, Math.Abs(x - B));
-                return (SkiPassPlanRules.PassValidAt(true, flags, false, true, 0, 0) ? 1 : 0) | (SkiPassPlanRules.PassValidAt(true, flags, true, true, 0, 0) ? 2 : 0);
+                return (SkiPassPlanRules.PassValidAt(true, flags, false, false, true, true, 0, 0) ? 1 : 0) | (SkiPassPlanRules.PassValidAt(true, flags, true, false, true, true, 0, 0) ? 2 : 0);
             }
             check(Asks(0f, true, true, true, false) == 2 && GoodAt(0f, true) == 2, "TA-4 A is sold out: the pass B sells A's household is good at B only", "got " + GoodAt(0f, true));
             check(Asks(4000f, true, true, true, false) == 2 && GoodAt(4000f, true) == 2, "TA-4 the same at a home halfway", "");
@@ -248,7 +248,7 @@ namespace ResortBatch
 
             // The standing A left, seen from B: asked again?
             bool Again(byte flags, byte pool, bool sameSign, bool onDefault, bool hasArea = true) =>
-                SkiPassPlanRules.AsksOnceMore(SkiMoneyRules.PassStandingOf(true, 2030, flags, 2030), flags, SkiPassPlanRules.PassValidAt(hasArea, pool, sameSign, onDefault, 0, 0), false);
+                SkiPassPlanRules.AsksOnceMore(SkiMoneyRules.PassStandingOf(true, 2030, flags, 2030), flags, SkiPassPlanRules.PassValidAt(hasArea, pool, sameSign, false, onDefault, true, 0, 0), false);
             check(Again(No, 0, false, true) && Again(No, 0, false, false), "TA-8 no to A's own plan: asked once more at B", "");
             check(Again(No, Pool, false, false), "TA-8 no to the default plan at A: asked once more at B with its own plan", "");
             check(!Again(No, Pool, false, true), "TA-8 both on the default plan: the same pass, one answer", "");

@@ -265,11 +265,12 @@ namespace SkiResortMod.Systems
             public double SchoolFactor;   // SchoolRule.DemandFactorOf(Result.SchoolActive, SchoolRunCounted). 1 = none
             public double GroomFactor;    // SkiOperationsSystem.GroomDemandOf: what missed grooming costs in guests. 1 = nothing
             // The area's own prices (SkiLiftTicketSystem.AreaPriceOf): its day ticket, its early pass price in force (the
-            // destination fee's base, and the least a pool pass must have cost), and OnDefault = its plan in force is the Options default (it honors pool passes).
+            // destination fee's base, and what a pool pass is measured by once PriceLocked), and OnDefault = its plan in force is the Options default
+            // (it honors pool passes).
             public int Ticket, PassEarly;
             public double Worth;       // what a day here is worth (AreaPrice.Worth): it stretches the price curve and the residents' cap
             public int PassTicket;     // the ticket the destination pass is judged against (AreaPrice.PassTicket)
-            public byte OnDefault;
+            public byte OnDefault, PriceLocked;
             public int LiftPeople;   // the lift term in skiers a day (SkiDaySystem.LiftPeopleOf), -1 = ungated
             public double RushPowder;   // Powder when it is at the powder mark, else 0 (RushFactor reads it: 0 = no rush)
             public int FreeRoom;        // the full-day room minus a day's tourist guests, 0 = not known yet (SkiDayRules.FreeRoom)
@@ -1869,6 +1870,7 @@ namespace SkiResortMod.Systems
             [ReadOnly] public ComponentLookup<Game.Buildings.LeisureProvider> LeisureProviders;
             [ReadOnly] public ComponentLookup<SkiSeasonPass> SeasonPasses;   // a holder gets P = 1 (Candidate) where the pass is good
             [ReadOnly] public ComponentLookup<SkiSeasonPassArea> SeasonPassAreas;   // where the pass is good (absent = every area)
+            [ReadOnly] public EntityStorageInfoLookup Exists;                       // the area that sold it can be gone
             public int SeasonKey;                                           // SkiMoneyRules.SeasonKeyOfDate at the schedule
             public int PassShare;   // 1.0.3 destination pass (SkiPassRules): the clamped SeasonPassShare (the prices are per area: AreaJob)
 

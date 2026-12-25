@@ -1,7 +1,7 @@
 // Persisted area of a resident household's season-pass standing, beside SkiSeasonPass (whose v1 layout is frozen): the ski
 // area whose sale decided the household this season, and whether that area sold pool passes (its plan was the Options default). The rule is
 // pure: SkiPassPlanRules.PassValidAt. Absent (a 1.0.3 standing) = good at every area, as 1.0.3. A pool pass is good at the areas on the
-// default plan that season whose early price it opens (OpensPrice); any other pass only at its own area (a bulldozed sign loads Null: good nowhere, no refund).
+// default plan that season whose early price it opens (OpensPrice); any other pass only at its own area. A bulldozed sign loads Null: then good at every area on the default plan.
 // A NEW type with a new SaveLayouts row. An older build skips it cleanly; its standings then count at every area again.
 // SkiLiftTicketSystem alone writes it, on the main thread, together with SkiSeasonPass (ApplySale, ApplyPassWrites). The jobs read it.
 // Layout v1 (6 bytes): m_Flags u8 (SkiPassPlanRules.PoolFlags) | m_Sign entity. This layout never changes; a new field is a new type.

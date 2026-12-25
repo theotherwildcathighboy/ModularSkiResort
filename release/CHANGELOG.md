@@ -166,6 +166,7 @@ Notes...
 - When the nearest ski area is sold out or sells no passes, households now buy a season pass from the next one in reach. When the nearest one is sold out, that pass is good only where it was sold.
 - A household that did not buy the season pass of one ski area is now asked once more when it skis at another area that still sells passes and where that pass would not be good or costs over 20 % less.
 - Season passes of ski areas on the default price are now good at another such area only when its early price is at most 25 % above what the household paid. Passes sold before this update stay good where they were.
+- When you delete a ski area, its season passes stay good at your other ski areas on the default price. Until now they were lost.
 - "Guests not arriving in time" no longer appears because guests went to another ski area.
 - Night skiing at one ski area no longer keeps the snow groomers of the others at the shed.
 - Ski areas without a name of their own keep their number when you place another Welcome Sign.

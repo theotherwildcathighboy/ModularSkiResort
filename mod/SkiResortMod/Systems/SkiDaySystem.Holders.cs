@@ -299,7 +299,7 @@ namespace SkiResortMod.Systems
             /// <summary>A household's pass: its price and, unless it is a 1.0.3 one, the area that sold it.</summary>
             private struct HeldPass
             {
-                public bool HasArea;
+                public bool HasArea, SellerGone;
                 public SkiSeasonPassArea Area;
                 public int Price;
             }
@@ -308,12 +308,14 @@ namespace SkiResortMod.Systems
             {
                 var held = new HeldPass { Price = pass.m_PricePaid };
                 held.HasArea = SeasonPassAreas.TryGetComponent(household, out held.Area);
+                held.SellerGone = held.HasArea && !Exists.Exists(held.Area.m_Sign);
                 return held;
             }
 
             /// <summary>Where the household's pass is good (SkiPassPlanRules.PassValidAt).</summary>
             private static bool ValidAt(in AreaJob aj, in HeldPass held)
-                => SkiPassPlanRules.PassValidAt(held.HasArea, held.Area.m_Flags, held.HasArea && held.Area.m_Sign == aj.Sign, aj.OnDefault != 0, held.Price, aj.PassEarly);
+                => SkiPassPlanRules.PassValidAt(held.HasArea, held.Area.m_Flags, held.HasArea && held.Area.m_Sign == aj.Sign, held.SellerGone,
+                                                aj.OnDefault != 0, aj.PriceLocked != 0, held.Price, aj.PassEarly);
 
             /// <summary>The person plans a day at area <paramref name="a"/> today (SkiPassDayRules.Plans).</summary>
             private bool PlansAt(int a, double roll, in HeldPass held)

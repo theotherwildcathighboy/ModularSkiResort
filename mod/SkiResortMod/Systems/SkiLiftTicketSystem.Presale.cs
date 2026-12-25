@@ -337,6 +337,7 @@ namespace SkiResortMod.Systems
         private void ScheduleSale(Entity sign, int season, in AreaPrice ap, in SkiDayPresaleInputs inputs, long t0)
         {
             int passPrice = ap.SalePrice;
+            m_JobPrices[sign] = ap;
             m_SaleRoom = inputs.Room;
             m_SaleRoomBy = inputs.RoomBy;
             m_SaleLimit = SkiPassRules.PassLimit(inputs.Room, ap.LimitDemand);
@@ -477,6 +478,8 @@ namespace SkiResortMod.Systems
                     return true;
                 }
                 m_SaleApplying = true;
+                if (r.Bought > 0)
+                    LockSold(m_SaleSign);
                 m_SaleApplyAt = 0;
                 m_SaleApplyMsSum = 0.0;
             }

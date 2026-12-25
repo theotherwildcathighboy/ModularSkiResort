@@ -73,9 +73,12 @@ namespace SkiResortMod.Systems
         public static int DefaultEarly(int optionsPassPrice, int seasonTicket)
             => optionsPassPrice > SkiMoneyRules.PassPriceAuto ? SkiMoneyRules.ClampPassPrice(optionsPassPrice) : SkiMoneyRules.AutoPassPrice(seasonTicket);
 
-        /// <summary>The early price can be sold and locked. An automatic price needs the area's score, something built there and a day ticket first.</summary>
-        public static bool Settled(bool ownEarly, int optionsPassPrice, bool worthKnown, int attraction, int ticket)
-            => ownEarly || optionsPassPrice > SkiMoneyRules.PassPriceAuto || (worthKnown && attraction > 0 && ticket > 0);
+        /// <summary>No player set the area's early price: it follows the area until the first pass of the season is sold.</summary>
+        public static bool Automatic(in Resolved r, int optionsPassPrice) => r.OwnEarly == 0 && optionsPassPrice <= SkiMoneyRules.PassPriceAuto;
+
+        /// <summary>The early price can be sold. An automatic one needs the area's score, something built there and a day ticket first.</summary>
+        public static bool Settled(bool automatic, bool worthKnown, int attraction, int ticket)
+            => !automatic || (worthKnown && attraction > 0 && ticket > 0);
 
         /// <summary>The Options default plan: the clamped price (DefaultEarly) and the 1.0.3 calendar, or the sale months of the area's own season
         /// (SkiPassSeasonRules.SaleOf).</summary>
@@ -274,8 +277,10 @@ namespace SkiResortMod.Systems
             return r;
         }
 
-        /// <summary>The lock is due: the area is not locked for <paramref name="season"/> and its plan in force has started selling.</summary>
-        public static bool LockDue(in Resolved r, double seasonPosition) => r.Locked == 0 && SaleStarted(r.Plan, seasonPosition);
+        /// <summary>The lock is due: the area is not locked for this season and its plan in force has started selling. A plan at an automatic price
+        /// is not locked by the calendar, its first pass sold locks it (SkiLiftTicketSystem.LockSold).</summary>
+        public static bool LockDue(in Resolved r, double seasonPosition, bool automatic = false)
+            => r.Locked == 0 && !automatic && SaleStarted(r.Plan, seasonPosition);
 
         // ---- Pass validity per area (SkiSeasonPassArea) ----
 
@@ -283,14 +288,18 @@ namespace SkiResortMod.Systems
         /// - no SkiSeasonPassArea (a 1.0.3 standing): at every area (as 1.0.3);
         /// - a pool pass: at the area that sold it and at every other one whose early price in force (<paramref name="areaEarly"/>) it opens
         ///   (OpensPrice; <paramref name="price"/>: SkiSeasonPass.m_PricePaid), while that area's plan in force is the default one this season
-        ///   (<paramref name="areaOnDefault"/>). Without AreaFlagPriced (sold before that flag) the price does not count;
-        /// - an own-plan pass: only at the area that sold it (<paramref name="sameSign"/>; a bulldozed sign loads Null: nowhere).</summary>
-        public static bool PassValidAt(bool hasArea, byte areaFlags, bool sameSign, bool areaOnDefault, int price, int areaEarly)
+        ///   (<paramref name="areaOnDefault"/>). The price does not count without AreaFlagPriced (sold before that flag), nor while the area's price
+        ///   can still move (<paramref name="areaLocked"/> false);
+        /// - an own-plan pass: only at the area that sold it (<paramref name="sameSign"/>);
+        /// - the area that sold it is gone (<paramref name="sellerGone"/>; a bulldozed sign loads Null): at every area on the default plan.</summary>
+        public static bool PassValidAt(bool hasArea, byte areaFlags, bool sameSign, bool sellerGone, bool areaOnDefault, bool areaLocked, int price, int areaEarly)
         {
             if (!hasArea)
                 return true;
+            if (sellerGone)
+                return areaOnDefault;
             if ((areaFlags & AreaFlagPool) != 0)
-                return areaOnDefault && (sameSign || (areaFlags & AreaFlagPriced) == 0 || OpensPrice(price, areaEarly));
+                return areaOnDefault && (sameSign || (areaFlags & AreaFlagPriced) == 0 || !areaLocked || OpensPrice(price, areaEarly));
             return sameSign;
         }
 

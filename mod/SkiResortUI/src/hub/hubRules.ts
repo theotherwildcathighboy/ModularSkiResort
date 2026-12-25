@@ -1259,6 +1259,14 @@ export function clampPassPrice(v: number): number {
   return Math.min(PASS_PRICE_MAX, Math.max(PASS_PRICE_MIN, Math.floor((p + PASS_PRICE_STEP / 2) / PASS_PRICE_STEP) * PASS_PRICE_STEP));
 }
 
+/** The pass price a household pays now, 0 = nothing is sold. The live row's (C# SalePrice: 0 while an automatic price waits for the area's score). While
+ *  the slider is dragged, or without a live row, the plan's. */
+export function passPriceNow(l: { passNow: number } | null | undefined, win: PlanWindow | null, dragging: boolean): number {
+  if (!win || (win.phase !== "opening" && win.phase !== "stepped")) return 0;
+  if (!l || l.passNow < 0) return win.price;
+  return l.passNow > 0 && dragging ? win.price : l.passNow;
+}
+
 /** The day ticket the automatic price counts: the one the area's pass is judged against, at most the one PASS_AUTO_MAX stands for. */
 export function autoTicket(seasonTicket: number): number {
   return Math.min(PASS_AUTO_MAX / PASS_AUTO_TICKETS, seasonTicket);

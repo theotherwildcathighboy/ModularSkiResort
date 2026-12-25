@@ -261,7 +261,8 @@ namespace SkiTestBridge
             bool onDefault = Convert.ToInt32(MarketField(prices, "OnDefault")) != 0;
             int early = Convert.ToInt32(MarketField(MarketField(prices, "Plan"), "Early"));
             MethodInfo valid = FindTypeByName("SkiResortMod.Systems.SkiPassPlanRules")?.GetMethod("PassValidAt", MarketAny);
-            bool priced = valid != null && valid.GetParameters().Length == 6;   // 4 before the price of a pass counted
+            bool priced = valid != null && valid.GetParameters().Length == 8;   // 4 before the price of a pass counted
+            bool locked = Convert.ToInt32(MarketField(prices, "Locked")) != 0;
             var paid = new List<double>();
             EntityQuery q = EntityManager.CreateEntityQuery(new EntityQueryDesc
             {
@@ -284,7 +285,7 @@ namespace SkiTestBridge
                     {
                         elsewhere++;
                         byte flags = sold == null ? (byte)0 : Convert.ToByte(MarketField(sold, "m_Flags"));
-                        object[] ask = priced ? new object[] { sold != null, flags, false, onDefault, Convert.ToInt32(MarketField(p, "m_PricePaid")), early }
+                        object[] ask = priced ? new object[] { sold != null, flags, false, sold != null && !EntityManager.Exists((Entity)MarketField(sold, "m_Sign")), onDefault, locked, Convert.ToInt32(MarketField(p, "m_PricePaid")), early }
                                               : new object[] { sold != null, flags, false, onDefault };
                         goodHere += valid != null && (bool)valid.Invoke(null, ask) ? 1 : 0;
                     }
