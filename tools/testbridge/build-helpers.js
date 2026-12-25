@@ -38,6 +38,14 @@ window.__esc = async (times = 1) => {
     await __st({ op: "seq", steps: [{ op: "key", keys: "esc", after: 10 }] });
   }
 };
+// Closes the pause menu. While it is open no frame op (seq, __clk) answers, so the button gets its click from the page itself.
+window.__resume = async () => {
+  const find = () => [...document.querySelectorAll("button")].find(b => /^resume game$/i.test(b.textContent.trim()));
+  const b = find(); if (!b) return "no pause menu";
+  for (const type of ["mousedown", "mouseup", "click"]) b.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, button: 0 }));
+  await new Promise(r => setTimeout(r, 1500));
+  return find() ? "still open" : "closed";
+};
 window.__verdict = async (x, z, frames = 25) => {
   const look = async () => JSON.parse(await __st({ op: "seq", steps: [{ op: "move", wx: x, wz: z, frames: 3 }, { op: "wait", frames }, { op: "hover" }] }));
   let r = await look();
@@ -352,17 +360,8 @@ window.__hubB = async (chip, tile, x, z) => {
   return tile + " " + h.prefab + " " + (r2.error || "ok") + " :: " + tip;
 };
 // Cat track (hub Runs tab, "Cat track" tile): a fresh tool, click the points, read the tool's verdict. enter=true builds it.
-window.__track = async (pts, enter = false) => {
-  for (let i = 0; i < 4; i++) await __st({ op: "seq", steps: [{ op: "key", keys: "esc", after: 6 }] }); await __cmd({ op: "tool" });
-  const r0 = __tile("Runs", 1000); if (r0 && !__tile("Cat track")) { await __clk(r0[0], r0[1]); await new Promise(r => setTimeout(r, 900)); }
-  const t = __tile("Cat track"); if (!t) return "nf Cat track"; await __clk(t[0], t[1]); await new Promise(r => setTimeout(r, 400));
-  const steps = []; for (const [x, z] of pts) steps.push({ op: "move", wx: x, wz: z, frames: 3 }, { op: "wait", frames: 10 }, { op: "click", after: 10 });
-  steps.push({ op: "wait", frames: 10 }); await __st({ op: "seq", steps });
-  const tip = __tips().split(" | ").filter(x => !/Anarchy|Snapping|Megalopolis|Topography|Click to add/.test(x)).slice(-4).join(" | ");
-  if (!enter) return tip;
-  await __st({ op: "seq", steps: [{ op: "key", keys: "enter", after: 30 }, { op: "key", keys: "esc", after: 10 }] }); await __cmd({ op: "tool" });
-  return "entered :: " + tip;
-};
+// A cat track: a stroke like a trail, in the Cat track mode of the Trail tool.
+window.__track = (pts, enter = false) => __trail(pts, { create: enter, track: true });
 
 // Money. __budget("Police & Administration", 75): a service's budget in percent, by the name in the economy panel. No arguments: every service with
 // its money a month. __tax("Residential", 12): a tax rate in percent (Residential, Commercial, Industrial, Office).
@@ -387,17 +386,18 @@ window.__tax = (area, rate) => {
 };
 
 // Draws a trail with our trail tool: one drag along the points, top first. item: runGroomed, runNatural, ... create: false leaves it pending.
-window.__trail = async (pts, { item = "runGroomed", create = true } = {}) => {
+window.__trail = async (pts, { item = "runGroomed", create = true, track = false } = {}) => {
   const count = async () => JSON.parse(await __cmd({ op: "dump", all: ["SkiResortMod.Systems.SkiTrail"], none: ["Game.Common.Deleted", "Game.Tools.Temp"], limit: 500 })).count;
   const was = await count();
   await __cmd({ op: "tool" }); engine.trigger("skiResort.setHubOpen", true); await __sleep(400);   // the hub button of an open tool closes it
   engine.trigger("skiResort.launch", item); await __sleep(900);
+  engine.trigger("skiResort.setDrawRun", "catTrack", track ? 1 : 0); await __sleep(400);   // the hub keeps the last mode
   const camera = await __frame(pts); if (camera) return { ok: false, refused: camera };
   const steps = [{ op: "move", wx: pts[0][0], wz: pts[0][1], frames: 4 }, { op: "wait", frames: 20 }, { op: "down" }, { op: "wait", frames: 4 }];
   for (const p of pts.slice(1)) steps.push({ op: "move", wx: p[0], wz: p[1], frames: 12 });
   steps.push({ op: "wait", frames: 10 }, { op: "up" }, { op: "wait", frames: 40 });
   const r = JSON.parse(await __st({ op: "seq", steps })); await __sleep(600);
-  const said = __tips().split(" | ").filter(t => /[a-z]{3}/.test(t)).slice(-5);
+  const said = __tips().split(" | ").filter(t => /[a-z]{3}/.test(t) && !/^(Shift|Width|Here )/.test(t)).slice(-7);
   if (r.error || !create) return { ok: !r.error, said, refused: r.error };
   await __st({ op: "seq", steps: [{ op: "key", keys: "enter", after: 60 }] }); await __sleep(1500);
   const now = await count(), after = __tips().split(" | ").filter(t => /[a-z]{3}/.test(t)).slice(-4);

@@ -138,7 +138,7 @@ namespace SkiTestBridge
                 case "heights": return Heights(args);
                 case "snow": return SnowCommand(args);
                 case "perf": return PerfCommand(args);
-                case "tiles": return UnlockTiles();
+                case "tiles": return Tiles(args);
                 case "pm": return PhotoMode(args);
                 case "comp": return EditComponents(args);
                 case "util": return UtilityCommand(args);
