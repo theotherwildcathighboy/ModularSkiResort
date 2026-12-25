@@ -1380,9 +1380,11 @@ export interface ResortLive {
   passNextRiseMask: number;
   /** The next plan is the area's own (not the Options default plan). */
   planOwn: boolean;
+  /** Its early price is the area's own too. false = the default price, also when only the rise or the months are the area's own. */
+  planOwnEarly: boolean;
   /** This season's plan is locked: its sale started. */
   planLocked: boolean;
-  /** The plan in force is the default one: the area's passes are good at every area on the default plan this season with an early price up to theirs. */
+  /** The plan in force is the default one: the area's passes are good at every area on the default plan this season with an early price up to 25 % above theirs. */
   planOnDefault: boolean;
   /** The pass price a resident pays now (0 = not on sale or tickets off). */
   passNow: number;

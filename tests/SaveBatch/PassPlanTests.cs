@@ -93,6 +93,7 @@ namespace SaveBatch
                     m_TicketPrice = 155, m_EarlyPrice = 2000, m_RisePct = 50, m_SaleMask = 0xFFF, m_RiseMask = 0x00E,
                     m_LockSeason = 2027, m_LockEarly = 400, m_LockRisePct = 15, m_LockSaleMask = 0x1E, m_LockRiseMask = 0x8,
                 },
+                new SkiPassPlan { m_Flags = SkiPassPlanRules.EditFlags(0, early: false), m_EarlyPrice = 720, m_RisePct = 0, m_SaleMask = 0x1E, m_LockSeason = SkiPassPlanRules.NoLock },
                 new SkiPassPlan { m_LockSeason = int.MaxValue, m_TicketPrice = -1, m_EarlyPrice = int.MinValue, m_SaleMask = -1, m_RiseMask = int.MaxValue },
             };
             foreach (SkiPassPlan p in plans)

@@ -497,7 +497,7 @@ function PassLine({ sign, city, l, t }: { sign: Entity; city: CityStats; l: Reso
   const dragging = sh.base === base && sh.v !== base && PASS_PRICE_STOPS.indexOf(sh.v) >= 0;
   const early = dragging ? sh.v : base;
   const next: PassPlan = { ...(sent ?? def), early };
-  const automatic = !dragging && !ticketsOff && !(city.passPrice > 0) && !(l && l.planOwn);
+  const automatic = !dragging && !ticketsOff && !(city.passPrice > 0) && !(l && l.planOwnEarly);
   const locked = !!l && l.planLocked;
   const inForce = locked ? planOf(l, false) ?? next : next;
   const seasonMonth = l && l.seasonMonth >= 0 ? l.seasonMonth : seasonMonthOf(city.month, city.seasonFirstMonth);

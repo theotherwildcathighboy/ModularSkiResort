@@ -164,8 +164,8 @@ Notes...
 - A new Welcome Sign now also takes the trails of the lifts that join it. Until now they stayed with the old ski area, and the lifts stopped. A trail that lifts of both areas reach stays where it is.
 - When you bulldoze a Welcome Sign, trails whose lifts join another ski area now move there with them. Only the other trails are deleted. The dialog says how many.
 - When the nearest ski area is sold out or sells no passes, households now buy a season pass from the next one in reach. When the nearest one is sold out, that pass is good only where it was sold.
-- A household that did not buy the season pass of one ski area is now asked once more when it skis at another area that still sells passes and where that pass would not be good or costs less.
-- Season passes of ski areas on the default price are now good at another such area only when its early price is not higher than what the household paid. Passes sold before this update stay good where they were.
+- A household that did not buy the season pass of one ski area is now asked once more when it skis at another area that still sells passes and where that pass would not be good or costs over 20 % less.
+- Season passes of ski areas on the default price are now good at another such area only when its early price is at most 25 % above what the household paid. Passes sold before this update stay good where they were.
 - "Guests not arriving in time" no longer appears because guests went to another ski area.
 - Night skiing at one ski area no longer keeps the snow groomers of the others at the shed.
 - Ski areas without a name of their own keep their number when you place another Welcome Sign.

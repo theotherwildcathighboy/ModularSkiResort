@@ -46,8 +46,8 @@ the area is on the default plan. Exception: another area is sold out and as near
 the same lodges from the household's home (`SkiPassRules.ArrivalView`). It asks each area whether it is sold out at that moment, not at
 the start of the hour (`CopyArrivalTargets`). So `PassFlags` and `NoStands` hold there too. A household that said no to a pass which would not be
 good at the area it now skis at is asked once more there (`SkiPassPlanRules.AsksOnceMore`, `PassFlagAskedTwice`). It is also asked once
-more where the pass costs less than the one it declined (`CheaperHere`). Example: area A has its own dear plan, area B the default one. Two
-areas on the default plan with the same price sell the same pass, so one no counts for both. Demand is `SkiPassPlanRules.Demand(price, SeasonTicket, value left)`.
+more where the pass costs so much less than the one it declined that it is not the same pass (`CheaperHere`). Example: area A has its own dear plan, area B the default one. Two
+areas on the default plan with about the same price sell the same pass, so one no counts for both. Demand is `SkiPassPlanRules.Demand(price, SeasonTicket, value left)`.
 
 ### Limit (1.2)
 

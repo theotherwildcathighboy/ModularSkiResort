@@ -971,7 +971,7 @@ namespace SkiResortMod.Systems
                 bool everywhere = (firstPool & SkiPassPlanRules.AreaFlagPool) != 0;
                 Mod.Log.Info($"Passes [first] resident household {SkiLog.Ent(firstBuyer)} bought the season-{season} pass of ski area {SkiLog.Ent(firstSign)} for {firstPrice} " +
                              $"(demand x{ap.Demand:0.###} at the lift ticket {ap.R.Ticket}, value left {ap.ValueLeft:P0}; share {PassShare} %): it pays 0 at the gate " +
-                             (everywhere ? "at every area on the default plan with an early price up to that" : "at that area") + " until the season ends and skis " +
+                             (everywhere ? "at every area on the default plan with an early price up to 25 % above that" : "at that area") + " until the season ends and skis " +
                              $"with the full price factor there; booked as a public transportation fee (balance {balance})");
             }
             string body = $"{sold} pass(es) sold +{income} (first-arrival sales at each area's own price), {declined} household(s) rolled out, " +
@@ -1460,7 +1460,7 @@ namespace SkiResortMod.Systems
                             // A household whose own buy hour has not come by the last hourly sale is left to that sale (it pays the
                             // ticket today, undecided). One whose hour has come and still has no standing is not in a sale pool: it decides here.
                             // With no pass left at the area (the pass limit) nobody is asked: day tickets, as with the sale closed.
-                            // One that did not buy a pass which would be no good here, or costs less here, is asked once more (AsksOnceMore).
+                            // One that did not buy a pass which would be no good here, or costs far less here, is asked once more (AsksOnceMore).
                             bool again = SkiPassPlanRules.AsksOnceMore(standing, flags, validHere, cheaper);
                             if ((standing == SkiMoneyRules.PassStanding.None || again) && PassShare > 0 && passPrice > 0 && soldHere[q.Slot] < qs.PassesLeft &&
                                 SkiPassRules.HourCome(q.Household.Index, SeasonKey, qs.AppliedPos))

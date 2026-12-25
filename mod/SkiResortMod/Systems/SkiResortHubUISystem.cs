@@ -4294,6 +4294,8 @@ namespace SkiResortMod.Systems
                 writer.Write(Fin(r.PassNextRiseMask));
                 writer.PropertyName("planOwn");
                 writer.Write(r.PlanOwn);
+                writer.PropertyName("planOwnEarly");
+                writer.Write(r.PlanOwnEarly);
                 writer.PropertyName("planLocked");
                 writer.Write(r.PlanLocked);
                 writer.PropertyName("planOnDefault");

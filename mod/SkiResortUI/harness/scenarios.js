@@ -124,7 +124,7 @@
     // Contract 62 (T284): the area follows the Options defaults (ticket 65, pass 260 on the 1.0.3 calendar). February = season month 7:
     // this season's sale ran (locked), the winter is December to March (positions 5..9), 40 % of it left.
     areaTicket: 65, ticketOwn: false, areaLesson: 98, lessonDefault: 98, lessonOwn: false, passEarly: 260, passRisePct: 15, passSaleMask: 0x1e, passRiseMask: 0x8,
-    passNextEarly: 260, passNextRisePct: 15, passNextSaleMask: 0x1e, passNextRiseMask: 0x8, planOwn: false, planLocked: true, planOnDefault: true,
+    passNextEarly: 260, passNextRisePct: 15, passNextSaleMask: 0x1e, passNextRiseMask: 0x8, planOwn: false, planOwnEarly: false, planLocked: true, planOnDefault: true,
     passNow: 0, passDemandPct: -1, valueLeftPct: 40, seasonMonth: 7, seasonFirstMonth: 7, winterStart: 5, winterEnd: 9,
     // Contract 48 (T200): the snow report, a 760 m vertical, the summit below freezing, a storm in the last day.
     snowReport,

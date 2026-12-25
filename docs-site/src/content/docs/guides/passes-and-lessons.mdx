@@ -78,7 +78,7 @@ Pre-paid ski season. The season starts 5 months before the map's winter (July fo
 - **Setting:** *Locals who ski* at **0** turns these ski days off, and a higher value brings more.
 
 - **Who buys:** resident households, once per season. Tourists never buy a season pass. Chance = *Season pass share* (default **50 %**) × the household's chance of skiing there × pass demand. Share **0:** passes off.
-- **No debt:** a household buys only with money to pay for it. A household that declines pays day tickets and is not asked again that season. It is asked once more when it skis at another area that still sells passes. That happens only where the declined pass would not be good, or where the pass costs less.
+- **No debt:** a household buys only with money to pay for it. A household that declines pays day tickets and is not asked again that season. It is asked once more when it skis at another area that still sells passes. That happens only where the declined pass would not be good, or where the pass costs over **20 %** less.
 - **Tickets off:** an area with a ticket price of 0 sells no pass.
 
 ### The Pass Plan of a Ski Area
@@ -93,7 +93,7 @@ Each ski area has its own pass plan in its Finances view. The plan has these par
 Rules for a change:
 
 - **Next season:** the plan of a season is fixed when its sale starts. A change after that, in the hub or in Options, applies from the next season. A change before the sale starts applies to this season. The hub shows it as a *Next season* line.
-- **Where a pass is good:** a pass of the default plan is also good at other areas on the default plan that season. Their early price must not be higher than what the household paid. Example: a pass for 1,200 is good at an area that asks 260. A pass for 260 is not good at an area that asks 1,200. A pass from an area with its own plan is good only there. At another area its holder pays the day ticket. When the nearest area is sold out, a household can buy from the next one. Such a pass is good only there. A pass from before the per-area prices is good at every area. A pass sold before version 1.2.0 stays good everywhere it was.
+- **Where a pass is good:** a pass of the default plan is also good at other areas on the default plan that season. Their early price must be at most **25 %** above what the household paid. So two ski areas that ask 720 and 740 share their passes. A pass for 1,200 is good at an area that asks 260. A pass for 260 is not good at an area that asks 1,200. A pass from an area with its own plan is good only there. At another area its holder pays the day ticket. When the nearest area is sold out, a household can buy from the next one. Such a pass is good only there. A pass from before the per-area prices is good at every area. A pass sold before version 1.2.0 stays good everywhere it was.
 - **Words:** the pass slider says how many buyers a price puts off. It goes from *no buyers put off* to *most buyers put off*. When the sale has reached its limit, a line below says *Sold out*. It gives the passes sold, the limit and what sets it.
 
 ### The Automatic Price
@@ -110,7 +110,7 @@ The early price of the default plan is **6 day tickets** of the ski area, **1,20
 - **Which ticket:** the one of the ski area, up to its best price for ticket income. A [season of your own](#the-pass-and-your-ski-season) counts too: at a worth of 70 %, a ticket of 60 gives **260**.
 - **When it changes:** with the ticket, until the sale starts. Then the price of that season is fixed.
 - **When it is known:** a new ski area sells no pass at the automatic price until it has an attraction and a ticket price.
-- **Your own price for one area:** move the pass slider in its Finances view. *Use the default pass plan* goes back to the automatic price.
+- **Your own price for one area:** move the pass slider in its Finances view. With only the price rise or the sale months changed, the price stays automatic. *Use the default pass plan* goes back to the automatic price.
 - **Your own price for all areas:** set *Default season pass price* (Options > Modular Ski Resort > Guests, advanced). At **0** it is automatic.
 - **Older versions:** the default was **400**. A price you never changed becomes automatic with the next season's sale. Options keeps only values that differ from the default. So a 400 that you chose on purpose cannot be told apart, and it becomes automatic too. To keep 400, set it again. Any other price stays.
 

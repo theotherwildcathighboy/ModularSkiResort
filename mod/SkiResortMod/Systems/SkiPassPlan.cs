@@ -21,7 +21,7 @@ namespace SkiResortMod.Systems
         /// <summary>Layout version written by this build.</summary>
         public const byte CurrentVersion = 1;
 
-        /// <summary>SkiPassPlanRules.FlagOwnTicket / FlagOwnPlan / FlagLockedDefault.</summary>
+        /// <summary>SkiPassPlanRules.FlagOwnTicket / FlagOwnPlan / FlagLockedDefault / FlagDefaultEarly.</summary>
         public byte m_Flags;
 
         /// <summary>The area's own day ticket (read with FlagOwnTicket only).</summary>

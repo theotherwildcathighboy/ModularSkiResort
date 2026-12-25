@@ -153,7 +153,7 @@ namespace SkiResortMod.Systems
         // AreaLesson = what a lesson costs there (0 = no lessons: tickets off or the Options share 0), LessonOwn = the area's own price,
         // LessonDefault = the price without one (demand 1 there).
         // The plan in force this season (Pass*: early price, rise %, sale months, rise months; masks are 12 bits of season months, 0 = the
-        // season's first month) and the plan the next season gets (PassNext*). PlanOwn = the next plan is the area's own; PlanLocked = the
+        // season's first month) and the plan the next season gets (PassNext*). PlanOwn = the next plan is the area's own, PlanOwnEarly = its early price too; PlanLocked = the
         // plan in force is locked (its sale started); PlanOnDefault = the plan in force is the Options default (pool passes).
         // PassNow = the pass price now (0 = not on sale), PassDemandPct = the pass demand now in percent (value left), ValueLeftPct = the
         // share of the winter (with the player's months, of that season) still ahead, SeasonMonth = the season month now (0..11), SeasonFirstMonth = the calendar month (1..12) of
@@ -162,7 +162,7 @@ namespace SkiResortMod.Systems
         public int AreaLesson, LessonDefault; public bool LessonOwn;
         public int PassEarly, PassRisePct, PassSaleMask, PassRiseMask;
         public int PassNextEarly, PassNextRisePct, PassNextSaleMask, PassNextRiseMask;
-        public bool PlanOwn, PlanLocked, PlanOnDefault;
+        public bool PlanOwn, PlanOwnEarly, PlanLocked, PlanOnDefault;
         public int PassNow, PassDemandPct, ValueLeftPct, SeasonMonth, SeasonFirstMonth;
         public float WinterStart, WinterEnd;
         // DayWorthPct = what a day at the area is worth to a guest, 100..300 (SkiWorthRules.DayWorth in percent): the price curves stretch
@@ -3709,6 +3709,7 @@ namespace SkiResortMod.Systems
             live.PassNextSaleMask = ap.R.Next.SaleMask;
             live.PassNextRiseMask = ap.R.Next.RiseMask;
             live.PlanOwn = ap.R.OwnPlan != 0;
+            live.PlanOwnEarly = ap.R.OwnEarly != 0;
             live.PlanLocked = ap.R.Locked != 0;
             live.PlanOnDefault = ap.R.OnDefault != 0;
             live.PassNow = ap.SalePrice;
@@ -4561,7 +4562,7 @@ namespace SkiResortMod.Systems
                 h = Mix(h, (uint)r.PassNextRisePct);
                 h = Mix(h, (uint)r.PassNextSaleMask);
                 h = Mix(h, (uint)r.PassNextRiseMask);
-                h = Mix(h, (r.PlanOwn ? 1u : 0u) | (r.PlanLocked ? 2u : 0u) | (r.PlanOnDefault ? 4u : 0u));
+                h = Mix(h, (r.PlanOwn ? 1u : 0u) | (r.PlanLocked ? 2u : 0u) | (r.PlanOnDefault ? 4u : 0u) | (r.PlanOwnEarly ? 8u : 0u));
                 h = Mix(h, (uint)r.PassNow);
                 h = Mix(h, (uint)r.PassDemandPct);
                 h = Mix(h, (uint)r.ValueLeftPct);

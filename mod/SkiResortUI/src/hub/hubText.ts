@@ -492,7 +492,7 @@ export const HUB_LOC = {
   moneyLessonTipOff: ["SkiResort.Hub.MONEY_LESSON_TIP[Off]", "Lessons need lift tickets, and a lesson share above 0 (advanced Options)."],
   moneyPassTipAuto: ["SkiResort.Hub.MONEY_PASS_TIP[Auto]", "To set your own price, move the slider."],
   moneyPassTipSeason: ["SkiResort.Hub.MONEY_PASS_TIP[Season]", "Changes apply from the next season."],
-  moneyPassTipPool: ["SkiResort.Hub.MONEY_PASS_TIP[Pool]", "Good at each default-plan area whose early price is not higher, or only here if a nearer one was sold out."],
+  moneyPassTipPool: ["SkiResort.Hub.MONEY_PASS_TIP[Pool]", "Good at each default-plan area that costs at most a quarter more, or only here if a nearer one was sold out."],
   moneyPassTipOwnPlan: ["SkiResort.Hub.MONEY_PASS_TIP[OwnPlan]", "This area's passes are good only here."],
   moneyMonthsTip: ["SkiResort.Hub.MONEY_MONTHS_TIP", "Green months are on sale. Amber months start a price rise. Underlined months are winter."],
   moneyMonthsTipRun: ["SkiResort.Hub.MONEY_MONTHS_TIP[Run]", "The months on sale follow each other, with at most 3 price rises."],

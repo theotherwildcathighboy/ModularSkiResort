@@ -682,6 +682,7 @@ shape ResortLive.patrolledRuns : number
 shape ResortLive.planLocked : boolean
 shape ResortLive.planOnDefault : boolean
 shape ResortLive.planOwn : boolean
+shape ResortLive.planOwnEarly : boolean
 shape ResortLive.priceTolerance : number
 shape ResortLive.priceTurnedLastMonth : number
 shape ResortLive.priceTurnedThisMonth : number

@@ -590,7 +590,8 @@ Appended fields and bindings by contract:
 - 127 (room without parking): `ResortLive` has `skiDaysRoom` after `passTicket`. It is the capacity at once without the parking term
   (`SkiDayAreaView.Room`), -1 unknown. The state (Full or Room) reads it, because full lots hold back only guests who drive.
 - 132 (automatic pass price): `CityStats.passPrice` 0 = automatic (`SkiPassPlanRules.DefaultEarly`, mirrored as `defaultEarly` in hubRules.ts), and
-  `setPassPrice` takes the 0. No field was added.
+  `setPassPrice` takes the 0. `ResortLive.planOwnEarly` comes after `planOwn`:
+  the next plan's early price is the area's own. False while only the rise or the months are.
 - 131 (end of the season): `ResortLive` has `seasonOver` after `seasonMapClose`: the player's months are over by the coming morning
   (`SkiSeasonSystem.IsOverByMorning`), so from noon of the last day on. Always false with the map's months. Every path writes it.
 - 130 (season months of a ski area): `ResortLive` has `seasonOpen`, `seasonClose` and `seasonOwn` after `openSeason`: the opening and the last

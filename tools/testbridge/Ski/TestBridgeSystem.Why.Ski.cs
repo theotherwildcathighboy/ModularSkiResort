@@ -165,7 +165,7 @@ namespace SkiTestBridge
             object area = areaType == null ? null : WhyComponent(household, areaType);
             int pool = area == null ? 0 : Convert.ToInt32(MarketField(area, "m_Flags"));
             string where = area == null ? "every area" : pool == 0 ? NameAndId((Entity)MarketField(area, "m_Sign"))
-                : pool == 1 ? "every area on the default plan" : $"{NameAndId((Entity)MarketField(area, "m_Sign"))} and every area on the default plan with an early price up to that";
+                : pool == 1 ? "every area on the default plan" : $"{NameAndId((Entity)MarketField(area, "m_Sign"))} and every area on the default plan with an early price up to 25 % above that";
             return $"has one for {MarketField(pass, "m_PricePaid")}, season {season}, good at {where}";
         }
 
