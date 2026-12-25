@@ -64,7 +64,7 @@ namespace ResortBatch
                     C(Math.Abs(SnowcatWindow.StartOf(lit, close) + SnowcatWindow.LengthS(SnowcatWindow.StartOf(lit, close)) / 182.0444 - 20.0) < 0.001, "GM-15",
                       $"day close {close}, lit {lit}: the drives end at 8:00");
             string snow = System.IO.File.ReadAllText(System.IO.Path.Combine(DaylightTests.Dir, "TrailSnowSystem.cs"));
-            C(snow.Contains("env.Night = m.Features.Lights ? groomLit : groomUnlit;") && snow.Contains("NoonFrame = SnowcatWindow.NoonFrame(frame, hour)") && !snow.Contains("Night = dark"),
+            C(snow.Contains("env.Night = (m.Features.Lights ? groomLit : groomUnlit) && m_Operations.GroomsTonight(sign);") && snow.Contains("NoonFrame = SnowcatWindow.NoonFrame(frame, hour)") && !snow.Contains("Night = dark"),
               "GM-15", "the snow system asks per trail, not once for the city");
             C(GroomerCenterline.GroomerHalfM == GroomerRules.FootprintWidthM * 0.5f, "GM-6",
               "the lift keep-off (GroomerCenterline.AvoidLines) uses half the groomer footprint");
