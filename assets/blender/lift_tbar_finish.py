@@ -51,7 +51,8 @@ SHADE = 66.0
 
 #: the colors of the mesh prefabs (ColorProperties, channels 1 to 3, sRGB as the game reads them)
 FAMILY = ((0.25, 0.26, 0.275), (0.85, 0.25, 0.10), (1.0, 1.0, 1.0))
-COLORS = {"SkiTBarHangerA": ((0.98, 0.99, 1.0), (1.0, 1.0, 1.0), (0.55, 0.55, 0.56)),
+#: The hanger takes the gray of the bull wheel: its place on the map reads 0.78, the wheel 0.56. White metal vanishes on snow.
+COLORS = {"SkiTBarHangerA": ((0.72, 0.72, 0.735), (1.0, 1.0, 1.0), (0.55, 0.55, 0.56)),
           "SkiTBarStickA": ((0.55, 0.55, 0.56), (1.0, 1.0, 1.0), (0.85, 0.25, 0.10))}
 
 # ------------------------------------------------------------------------------------------------ places on the donor maps
