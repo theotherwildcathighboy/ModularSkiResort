@@ -90,7 +90,8 @@ long enough for the narrow lines. There the tip joins. The gondola and the tram 
 
 The game's edge search around the free stub node also renews the first two spans of the line (`GenerateNodesSystem.cs:347-433`). So
 `NodeReductionSystem` can merge them into one, and the first tower goes. Two conditions: the spans bend less than 1.8 degrees, and together they
-are not longer than the longest span of the type. This does not depend on the stub node that joins. Not measured in game.
+are not longer than the longest span of the type. This does not depend on the stub node that joins. Seen in
+game with a T-bar base: spans of 12.5 and 10 m became one, and 8 line towers became 7.
 
 ## What stays
 
