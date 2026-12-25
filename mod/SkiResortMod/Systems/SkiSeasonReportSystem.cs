@@ -139,7 +139,7 @@ namespace SkiResortMod.Systems
         {
             m_Areas.Clear();
             m_Attractiveness.CopySigns(m_Signs);
-            double hour = SkiResortDayRules.HourOf(m_Time.normalizedTime), close = m_Daylight.DayClose;
+            double hour = SkiResortDayRules.HourOf(m_Time.normalizedTime), dayClose = m_Daylight.DayClose;
             foreach (Entity sign in m_Signs)
             {
                 if (!EntityManager.LiveObject(sign))
@@ -149,7 +149,7 @@ namespace SkiResortMod.Systems
                 bool idle = DepotIdle(sign);
                 m_Areas[sign] = new AreaNow
                 {
-                    InHours = scored && m_Season.IsOpen(sign) && SkiResortDayRules.InLiftHours(hour, night, close),
+                    InHours = scored && m_Season.IsOpen(sign) && SkiResortDayRules.InLiftHours(hour, night, dayClose),
                     NoTrail = scored && v.Result.SeasonRuns == 0,
                     DepotIdle = idle, Depots = idle ? m_Depots.Count : 0,
                 };

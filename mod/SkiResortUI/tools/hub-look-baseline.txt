@@ -910,10 +910,10 @@ a09-guests-1080 | control | tile "7 / 10Buildings" | h=41.6; pad=0 1 0 1; font=1
 a09-guests-1080 | control | tile.tileOn.h-selected "3,860Guests" | h=41.6; pad=0 1 0 1; font=14; radius=4; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a09-guests-1080 | control | tile.tileWide "+¢173,238Finances" | h=41.6; pad=0 1 0 1; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a09-guests-1080 | control | infoLine.foldRow.infoHeader "At the lodges" | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a09-guests-1080 | control | infoLine.foldRow.infoHeader "Ski-day trips" | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a09-guests-1080 | control | infoLine.foldRow.infoHeader.foldRowOpen "Ski-day trips" | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
 a09-guests-1080 | control | infoLine.foldRow.infoHeader "Skiers today1,342" | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a09-guests-1080 | control | infoLine.foldRow.infoHeader "City residents who ski3,870" | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a09-guests-1080 | control | infoLine.foldRow.infoHeader "Lift tickets" | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a09-guests-1080 | control | infoLine.foldRow.infoHeader.foldRowOpen "Lift tickets" | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
 a09-guests-1080 | control | buildTile.buildTileActive.h-selected "Trees" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=1 rgb(75, 195, 241)
 a09-guests-1080 | control | sliderHit | h=22; pad=0 8 0 8; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a09-guests-1080 | control | dockChip.dockChipOn.h-selected "Trail interior" | h=22; pad=0 6 0 6; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
@@ -931,7 +931,7 @@ a09-guests-1080 | control | pickerChip.pickerChipOn.h-selected "Mountain restaur
 a09-guests-1080 | control | h-btn.actionButton.mergeAction.fitText "Merge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a09-guests-1080 | control | h-floating.h-selected | h=48; pad=1 6 1 6; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=1 rgba(255, 255, 255, 0.2)
 a09-guests-1080 | control | h-btn.h-selected | h=14; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
-a09-guests-1080 | font | 12 | buildLeadText buildTileLabel div dockChip.dockChipNext dockChip.dockChipOn.h-selected dockLabel famLabel keyCap mergeTierFee pickerLabel statusHint.statusHintOn tileCaption
+a09-guests-1080 | font | 12 | buildLeadText buildTileLabel colLabel div dockChip.dockChipNext dockChip.dockChipOn.h-selected dockLabel famLabel keyCap mergeTierFee pickerLabel statusHint.statusHintOn subLine tileCaption
 a09-guests-1080 | font | 14 | infoLabel infoLabelText infoValue problemMoreButton problemText stableValue statusText.statusHintWarn
 a09-guests-1080 | font | 16 | areaNameText busCardTitle h-btn.actionButton.mergeAction.fitText span tileValue tileValue.tileValueGood
 a09-guests-1080 | font | 22 | h-panel-close
@@ -940,7 +940,7 @@ a09-guests-1080 | color | rgb(255, 203, 0) | statusText.statusHintWarn
 a09-guests-1080 | color | rgb(255, 255, 255) | stableValue
 a09-guests-1080 | color | rgb(65, 216, 128) | tileValue.tileValueGood
 a09-guests-1080 | color | rgb(75, 195, 241) | busCardTitle problemMoreButton
-a09-guests-1080 | color | rgba(240, 251, 255, 0.7) | buildLeadText div dockChip.dockChipNext dockLabel famLabel infoLabel mergeTierFee pickerLabel stableValue tileCaption
+a09-guests-1080 | color | rgba(240, 251, 255, 0.7) | buildLeadText colLabel div dockChip.dockChipNext dockLabel famLabel infoLabel mergeTierFee pickerLabel stableValue subLine tileCaption
 a09-guests-2160 | control | h-iconbtn.headerButton | h=24; pad=0 0 0 0; font=16; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a09-guests-2160 | control | areaName "Ash Flat" | h=26; pad=0 6 0 6; font=16; radius=4; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a09-guests-2160 | control | h-iconbtn.headerButton #2 | h=24; pad=0 0 0 0; font=16; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
@@ -959,10 +959,10 @@ a09-guests-2160 | control | tile "7 / 10Buildings" | h=41.6; pad=0 1 0 1; font=1
 a09-guests-2160 | control | tile.tileOn.h-selected "3,860Guests" | h=41.6; pad=0 1 0 1; font=14; radius=4; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a09-guests-2160 | control | tile.tileWide "+¢173,238Finances" | h=41.6; pad=0 1 0 1; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a09-guests-2160 | control | infoLine.foldRow.infoHeader "At the lodges" | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a09-guests-2160 | control | infoLine.foldRow.infoHeader "Ski-day trips" | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a09-guests-2160 | control | infoLine.foldRow.infoHeader.foldRowOpen "Ski-day trips" | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
 a09-guests-2160 | control | infoLine.foldRow.infoHeader "Skiers today1,342" | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a09-guests-2160 | control | infoLine.foldRow.infoHeader "City residents who ski3,870" | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a09-guests-2160 | control | infoLine.foldRow.infoHeader "Lift tickets" | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a09-guests-2160 | control | infoLine.foldRow.infoHeader.foldRowOpen "Lift tickets" | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
 a09-guests-2160 | control | buildTile.buildTileActive.h-selected "Trees" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=1.5 rgb(75, 195, 241)
 a09-guests-2160 | control | sliderHit | h=22; pad=0 8 0 8; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a09-guests-2160 | control | dockChip.dockChipOn.h-selected "Trail interior" | h=22; pad=0 6 0 6; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
@@ -980,7 +980,7 @@ a09-guests-2160 | control | pickerChip.pickerChipOn.h-selected "Mountain restaur
 a09-guests-2160 | control | h-btn.actionButton.mergeAction.fitText "Merge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a09-guests-2160 | control | h-floating.h-selected | h=48; pad=0.5 3 0.5 3; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=0.5 rgba(255, 255, 255, 0.2)
 a09-guests-2160 | control | h-btn.h-selected | h=13; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
-a09-guests-2160 | font | 12 | buildLeadText buildTileLabel div dockChip.dockChipNext dockChip.dockChipOn.h-selected dockLabel famLabel keyCap mergeTierFee pickerLabel statusHint.statusHintOn tileCaption
+a09-guests-2160 | font | 12 | buildLeadText buildTileLabel colLabel div dockChip.dockChipNext dockChip.dockChipOn.h-selected dockLabel famLabel keyCap mergeTierFee pickerLabel statusHint.statusHintOn subLine tileCaption
 a09-guests-2160 | font | 14 | infoLabel infoLabelText infoValue problemMoreButton problemText stableValue statusText.statusHintWarn
 a09-guests-2160 | font | 16 | areaNameText busCardTitle h-btn.actionButton.mergeAction.fitText span tileValue tileValue.tileValueGood
 a09-guests-2160 | font | 22 | h-panel-close
@@ -989,7 +989,7 @@ a09-guests-2160 | color | rgb(255, 203, 0) | statusText.statusHintWarn
 a09-guests-2160 | color | rgb(255, 255, 255) | stableValue
 a09-guests-2160 | color | rgb(65, 216, 128) | tileValue.tileValueGood
 a09-guests-2160 | color | rgb(75, 195, 241) | busCardTitle problemMoreButton
-a09-guests-2160 | color | rgba(240, 251, 255, 0.7) | buildLeadText div dockChip.dockChipNext dockLabel famLabel infoLabel mergeTierFee pickerLabel stableValue tileCaption
+a09-guests-2160 | color | rgba(240, 251, 255, 0.7) | buildLeadText colLabel div dockChip.dockChipNext dockLabel famLabel infoLabel mergeTierFee pickerLabel stableValue subLine tileCaption
 a10-finances-1080 | control | h-iconbtn.headerButton | h=24; pad=0 0 0 0; font=16; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a10-finances-1080 | control | areaName "Ash Flat" | h=26; pad=0 6 0 6; font=16; radius=4; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a10-finances-1080 | control | h-iconbtn.headerButton #2 | h=24; pad=0 0 0 0; font=16; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
@@ -1007,11 +1007,16 @@ a10-finances-1080 | control | tile "1 / 3Lifts" | h=41.6; pad=0 1 0 1; font=14; 
 a10-finances-1080 | control | tile "7 / 10Buildings" | h=41.6; pad=0 1 0 1; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a10-finances-1080 | control | tile "3,860Guests" | h=41.6; pad=0 1 0 1; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a10-finances-1080 | control | tile.tileOn.tileWide.h-selected "+¢173,238Finances" | h=41.6; pad=0 1 0 1; font=14; radius=4; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
-a10-finances-1080 | control | infoLine.foldRow.infoHeader "Income+¢207,393¢-000,000+¢00" | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a10-finances-1080 | control | infoLine.foldRow.infoHeader "Running costs¢-34,155¢-000,0" | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a10-finances-1080 | control | infoLine.foldRow.infoHeader.foldRowOpen "Prices" | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
+a10-finances-1080 | control | sliderHit | h=22; pad=0 8 0 8; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(255, 255, 255); border=-
+a10-finances-1080 | control | sliderHit #2 | h=22; pad=0 8 0 8; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(255, 255, 255); border=-
+a10-finances-1080 | control | infoLine.foldRow.infoHeader "Season pass" | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a10-finances-1080 | control | infoLine.foldRow.infoHeader "Income+¢207,393-¢000,000+¢00" | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a10-finances-1080 | control | infoLine.foldRow.infoHeader "Running costs-¢34,155-¢000,0" | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a10-finances-1080 | control | infoLine.foldRow.seasonLink "Ski season 2026/27+¢1,492,97" | h=28.2; pad=1 10 1 10; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a10-finances-1080 | control | infoLine.foldRow.infoHeader "Other figures" | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a10-finances-1080 | control | buildTile.buildTileActive.h-selected "Trees" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=1 rgb(75, 195, 241)
-a10-finances-1080 | control | sliderHit | h=22; pad=0 8 0 8; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a10-finances-1080 | control | sliderHit #3 | h=22; pad=0 8 0 8; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a10-finances-1080 | control | dockChip.dockChipOn.h-selected "Trail interior" | h=22; pad=0 6 0 6; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a10-finances-1080 | control | dockChip.dockChipNext "Tree line" | h=22; pad=0 6 0 6; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a10-finances-1080 | control | toolButton | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
@@ -1027,14 +1032,14 @@ a10-finances-1080 | control | pickerChip.pickerChipOn.h-selected "Mountain resta
 a10-finances-1080 | control | h-btn.actionButton.mergeAction.fitText "Merge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a10-finances-1080 | control | h-floating.h-selected | h=48; pad=1 6 1 6; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=1 rgba(255, 255, 255, 0.2)
 a10-finances-1080 | control | h-btn.h-selected | h=14; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
-a10-finances-1080 | font | 12 | buildLeadText buildTileLabel div dockChip.dockChipNext dockChip.dockChipOn.h-selected dockLabel famLabel keyCap mergeTierFee pickerLabel statusHint.statusHintOn tileCaption
+a10-finances-1080 | font | 12 | buildLeadText buildTileLabel div dockChip.dockChipNext dockChip.dockChipOn.h-selected dockLabel famLabel keyCap mergeTierFee pickerLabel priceRowText.priceHeadText statusHint.statusHintOn tileCaption
 a10-finances-1080 | font | 14 | infoLabel infoLabelText infoValue problemMoreButton problemText stableValue statusText.statusHintWarn
 a10-finances-1080 | font | 16 | areaNameText busCardTitle h-btn.actionButton.mergeAction.fitText span tileValue
 a10-finances-1080 | font | 22 | h-panel-close
 a10-finances-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoLabel infoLabelText infoValue keyCap mergeTierFee pickerLabel problemText span stableValue statusHint.statusHintOn tileValue
 a10-finances-1080 | color | rgb(255, 203, 0) | statusText.statusHintWarn
 a10-finances-1080 | color | rgb(75, 195, 241) | busCardTitle problemMoreButton
-a10-finances-1080 | color | rgba(240, 251, 255, 0.7) | buildLeadText div dockChip.dockChipNext dockLabel famLabel infoLabel mergeTierFee pickerLabel tileCaption
+a10-finances-1080 | color | rgba(240, 251, 255, 0.7) | buildLeadText div dockChip.dockChipNext dockLabel famLabel infoLabel mergeTierFee pickerLabel priceRowText.priceHeadText tileCaption
 a10-finances-2160 | control | h-iconbtn.headerButton | h=24; pad=0 0 0 0; font=16; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a10-finances-2160 | control | areaName "Ash Flat" | h=26; pad=0 6 0 6; font=16; radius=4; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a10-finances-2160 | control | h-iconbtn.headerButton #2 | h=24; pad=0 0 0 0; font=16; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
@@ -1052,11 +1057,16 @@ a10-finances-2160 | control | tile "1 / 3Lifts" | h=41.6; pad=0 1 0 1; font=14; 
 a10-finances-2160 | control | tile "7 / 10Buildings" | h=41.6; pad=0 1 0 1; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a10-finances-2160 | control | tile "3,860Guests" | h=41.6; pad=0 1 0 1; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a10-finances-2160 | control | tile.tileOn.tileWide.h-selected "+¢173,238Finances" | h=41.6; pad=0 1 0 1; font=14; radius=4; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
-a10-finances-2160 | control | infoLine.foldRow.infoHeader "Income+¢207,393¢-000,000+¢00" | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a10-finances-2160 | control | infoLine.foldRow.infoHeader "Running costs¢-34,155¢-000,0" | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a10-finances-2160 | control | infoLine.foldRow.infoHeader.foldRowOpen "Prices" | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
+a10-finances-2160 | control | sliderHit | h=22; pad=0 8 0 8; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(255, 255, 255); border=-
+a10-finances-2160 | control | sliderHit #2 | h=22; pad=0 8 0 8; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(255, 255, 255); border=-
+a10-finances-2160 | control | infoLine.foldRow.infoHeader "Season pass" | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a10-finances-2160 | control | infoLine.foldRow.infoHeader "Income+¢207,393-¢000,000+¢00" | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a10-finances-2160 | control | infoLine.foldRow.infoHeader "Running costs-¢34,155-¢000,0" | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a10-finances-2160 | control | infoLine.foldRow.seasonLink "Ski season 2026/27+¢1,492,97" | h=28.2; pad=0.5 10 0.5 10; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a10-finances-2160 | control | infoLine.foldRow.infoHeader "Other figures" | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a10-finances-2160 | control | buildTile.buildTileActive.h-selected "Trees" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=1.5 rgb(75, 195, 241)
-a10-finances-2160 | control | sliderHit | h=22; pad=0 8 0 8; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a10-finances-2160 | control | sliderHit #3 | h=22; pad=0 8 0 8; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a10-finances-2160 | control | dockChip.dockChipOn.h-selected "Trail interior" | h=22; pad=0 6 0 6; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a10-finances-2160 | control | dockChip.dockChipNext "Tree line" | h=22; pad=0 6 0 6; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a10-finances-2160 | control | toolButton | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
@@ -1072,14 +1082,14 @@ a10-finances-2160 | control | pickerChip.pickerChipOn.h-selected "Mountain resta
 a10-finances-2160 | control | h-btn.actionButton.mergeAction.fitText "Merge" | h=26; pad=6 12 6 12; font=16; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a10-finances-2160 | control | h-floating.h-selected | h=48; pad=0.5 3 0.5 3; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=0.5 rgba(255, 255, 255, 0.2)
 a10-finances-2160 | control | h-btn.h-selected | h=13; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
-a10-finances-2160 | font | 12 | buildLeadText buildTileLabel div dockChip.dockChipNext dockChip.dockChipOn.h-selected dockLabel famLabel keyCap mergeTierFee pickerLabel statusHint.statusHintOn tileCaption
+a10-finances-2160 | font | 12 | buildLeadText buildTileLabel div dockChip.dockChipNext dockChip.dockChipOn.h-selected dockLabel famLabel keyCap mergeTierFee pickerLabel priceRowText.priceHeadText statusHint.statusHintOn tileCaption
 a10-finances-2160 | font | 14 | infoLabel infoLabelText infoValue problemMoreButton problemText stableValue statusText.statusHintWarn
 a10-finances-2160 | font | 16 | areaNameText busCardTitle h-btn.actionButton.mergeAction.fitText span tileValue
 a10-finances-2160 | font | 22 | h-panel-close
 a10-finances-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoLabel infoLabelText infoValue keyCap mergeTierFee pickerLabel problemText span stableValue statusHint.statusHintOn tileValue
 a10-finances-2160 | color | rgb(255, 203, 0) | statusText.statusHintWarn
 a10-finances-2160 | color | rgb(75, 195, 241) | busCardTitle problemMoreButton
-a10-finances-2160 | color | rgba(240, 251, 255, 0.7) | buildLeadText div dockChip.dockChipNext dockLabel famLabel infoLabel mergeTierFee pickerLabel tileCaption
+a10-finances-2160 | color | rgba(240, 251, 255, 0.7) | buildLeadText div dockChip.dockChipNext dockLabel famLabel infoLabel mergeTierFee pickerLabel priceRowText.priceHeadText tileCaption
 a11-history-1080 | control | h-iconbtn.headerButton | h=24; pad=0 0 0 0; font=16; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a11-history-1080 | control | areaName "Ash Flat" | h=26; pad=0 6 0 6; font=16; radius=4; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a11-history-1080 | control | h-iconbtn.headerButton #2 | h=24; pad=0 0 0 0; font=16; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
