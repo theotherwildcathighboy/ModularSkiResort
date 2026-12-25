@@ -1585,6 +1585,18 @@ export function passesSoldOut(l: { passLimit: number; passesInForce: number } | 
   return !!l && !!win && (win.phase === "opening" || win.phase === "stepped") && l.passLimit > 0 && l.passesInForce >= l.passLimit;
 }
 
+/** The Season pass fold's heading: the passes in force and the area's limit (0 = left out: none, unknown, or passes sold before stand above
+ *  it). null = not known yet. */
+export function passFold(l: { passLimit: number; passesInForce: number } | null | undefined): { sold: number; max: number } | null {
+  if (!l || l.passesInForce < 0) return null;
+  return { sold: l.passesInForce, max: l.passLimit > 0 && l.passesInForce <= l.passLimit ? l.passLimit : 0 };
+}
+
+/** The "At the lodges" fold's heading: this month's tourists and residents, the sum of its two rows. -1 = not known yet. */
+export function lodgeGuests(l: { touristsThisMonth: number; residentsThisMonth: number } | null | undefined): number {
+  return l && l.touristsThisMonth >= 0 && l.residentsThisMonth >= 0 ? l.touristsThisMonth + l.residentsThisMonth : -1;
+}
+
 /** The "sold before the season" pass row is drawn under the season's pass row once the pre-season sale sold a pass, and only while
  *  it is a part of the season's figure: before the lifts open every pass is a pre-season pass, and the Income head, the Passes
  *  row and this row read one figure three times. */

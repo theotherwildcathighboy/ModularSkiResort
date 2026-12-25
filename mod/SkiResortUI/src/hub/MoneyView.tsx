@@ -9,6 +9,7 @@
  * Panel file (rule R11): subscribes resorts$, selectedResort$, resortLive$, city$, build$, runs$.
  */
 import { useCallback, useState } from "react";
+import type { ReactNode } from "react";
 import { useValue } from "cs2/api";
 import { Button } from "cs2/ui";
 import { FOCUS_DISABLED } from "cs2/input";
@@ -21,8 +22,8 @@ import type { LocEntry, Translate } from "../l10n";
 import { BUILD_ITEMS, LUXURY_PRICE_TOLERANCE, findBuildItem } from "./buildItems";
 import {
   DEMAND_EXAMPLE_BELOW, PASS_AUTO_MAX, PASS_AUTO_TICKETS, PASS_FULL_AT, autoTicket, defaultEarly, destFee, destFeeMax, destSharePct, PASS_PRICE_STOPS, PASS_SPAN, PRICE_STOPS, RISE_STOPS, areaTicketOf, calendarMonthOf,
-  cityIncomeShown, clampPassPrice, clampRisePct, cycleMonth, defaultPlan, demandHeat, demandWord, fewerPct, firstBit, hubPrice, lastBit, liveOf, monthChip,
-  netRowShown, passFullPrice, passPriceNow, passesShown, planMonthsArg, planOf, planWindow, presaleShown, priceInMonth, priceLineMode, sightseeingFare, dayWorth, DAY_WORTH_MAX,
+  clampPassPrice, clampRisePct, cycleMonth, defaultPlan, demandHeat, demandWord, fewerPct, firstBit, hubPrice, lastBit, liveOf, monthChip,
+  netRowShown, passFullPrice, passPriceNow, passFold, passesShown, planMonthsArg, planOf, planWindow, presaleShown, priceInMonth, priceLineMode, sightseeingFare, dayWorth, DAY_WORTH_MAX,
   judgedShare, passTicketOf, seasonPassTicketOf, passesSoldOut, sanitizePlan, schoolBuiltOf, schoolClosedKey, schoolState, closedWhy, convertWaiting, seasonMonthOf, ticketsRow,
   winterMonthMask, guestPriceFactor, guestPriceFull, guestPartyPriceFull, guestPassDemand, guestPassTicket, guestWorth, budgetRange, factorPct,
 } from "./hubRules";
@@ -242,7 +243,7 @@ function PassesMonthRow({ l, city, samples, t }: { l: ResortLive | null; city: C
   );
 }
 
-/** The "Also" block's pass rows: the season's pass sales, the part households bought at home (the hourly sale), the pass holders skiing. */
+/** The Season pass fold's last rows: the season's pass sales, the part households bought at home (the hourly sale), the pass holders skiing. */
 function PassRows({ l, month, samples, t }: { l: ResortLive | null; month: string; samples: NumberSamples; t: Translate }): JSX.Element {
   const sold = l ? l.passesSoldSeason : -1;
   const holders = l ? l.passHoldersThisMonth : -1;
@@ -296,23 +297,6 @@ function LessonRow({ l, city, school, why, samples, t }: {
   );
 }
 
-/** The resort's share of the city's tourist draw x the game's TouristIncome statistic: tourists' spending at city businesses (money
- *  brought minus money taken home), not city money. An estimate in the "Also" block (not resort income, not in the net). Shown under
- *  Tourism Overhaul too (the statistic counts there, TO's tourist budgets make it much larger).
- *  The label carries no "≈": the mark slot shows it next to the value, as on the net row. */
-function CityIncomeRow({ l, city, samples, t }: { l: ResortLive | null; city: CityStats; samples: NumberSamples; t: Translate }): JSX.Element | null {
-  if (!l || !cityIncomeShown(l, city)) return null;
-  return (
-    <InfoLine
-      label={t(HUB_LOC.moneyRowCityIncome)}
-      mark="≈"
-      // the Overview's own label and period ("¢35,133 a month"): the rows above are this month so far, this one a monthly estimate
-      value={<LocText entry={HUB_FMT.spendMonth} args={{ MONEY: numArg(l.cityIncomeEst, Unit.Money) }} />}
-      tip={<TipLines lines={[t(HUB_LOC.spendTip), t(HUB_LOC.spendTipBusiness), city.tourismOverhaul && t(HUB_LOC.spendTipTo)]} />}
-    />
-  );
-}
-
 function NetRow({ l, samples, t }: { l: ResortLive | null; samples: NumberSamples; t: Translate }): JSX.Element {
   return (
     <InfoLine
@@ -325,8 +309,8 @@ function NetRow({ l, samples, t }: { l: ResortLive | null; samples: NumberSample
 }
 
 /** The lift tickets booked this month (ticketsThisMonth, the Net's first row). "off" keeps its label. */
-function TicketsRow({ l, price, samples, t }: { l: ResortLive | null; price: number; samples: NumberSamples; t: Translate }): JSX.Element {
-  const off = l ? ticketsRow(l, price) === "off" : false;
+function TicketsRow({ l, price, samples, month, t }: { l: ResortLive | null; price: number; samples: NumberSamples; month: number; t: Translate }): JSX.Element {
+  const kind = l ? ticketsRow(l, price) : "unknown", off = kind === "off";
   return (
     <InfoLine
       sub
@@ -336,6 +320,10 @@ function TicketsRow({ l, price, samples, t }: { l: ResortLive | null; price: num
         t(HUB_LOC.moneyTicketsTip),
         t(HUB_LOC.guestsTipTickets),   // where the money goes (was the Guests view's Ticket money row)
         <LocText key="p" entry={HUB_FMT.moneyTicketsPrice} args={{ PRICE: numArg(price, Unit.Money) }} />,
+        l && kind === "last" && {
+          label: <LocText entry={HUB_FMT.moneyTicketsLast} args={{ MONTH: monthName(month, t, 1), N: numArg(l.ticketPaidMonth, Unit.Integer) }} />,
+          value: incomeValue(l.ticketIncomeMonth),
+        },
       ]} />}
     />
   );
@@ -687,24 +675,19 @@ function DestLine({ city, ticket, price, tolerance, worth, counted, t }: {
   );
 }
 
-/** The "Also" block under the Net (its own header): money that is not in this month's net. Nothing to show -> no block. */
-function AlsoBlock({ l, city, samples, t }: { l: ResortLive | null; city: CityStats; samples: NumberSamples; t: Translate }): JSX.Element | null {
-  const last = !!l && ticketsRow(l, areaTicketOf(l, city)) === "last";
-  const passes = passesShown(l, city);
-  const cityRow = cityIncomeShown(l, city);
-  if (!last && !passes && !cityRow) return null;
-  return (
-    <Fold view="money" id="also" header label={t(HUB_LOC.sectionAlso)}>
-      {last && l && (
-        <InfoLine
-          label={<LocText entry={HUB_FMT.moneyTicketsLast} args={{ MONTH: monthName(city.month, t, 1), N: numArg(l.ticketPaidMonth, Unit.Integer) }} />}
-          value={<Cell samples={samples}>{incomeValue(l.ticketIncomeMonth)}</Cell>}
-        />
-      )}
-      {passes && <PassRows l={l} month={monthName(city.month, t)} samples={samples} t={t} />}
-      <CityIncomeRow l={l} city={city} samples={samples} t={t} />
-    </Fold>
-  );
+/** The Prices fold's heading value: the ticket price that is set, also while the fold is open. */
+function ticketFoldValue(price: number, t: Translate): ReactNode {
+  if (price < 0) return DASH;
+  return price === 0 ? t(HUB_LOC.moneyTicketsOff) : <LocText entry={HUB_FMT.foldTicket} args={{ PRICE: numArg(price, Unit.Money) }} />;
+}
+
+/** The Season pass fold's heading value: the valid passes, with the area's limit while it has room for them (hubRules.passFold). */
+function passFoldValue(l: ResortLive | null): ReactNode {
+  const v = passFold(l);
+  if (!v) return DASH;
+  return v.max > 0
+    ? <LocText entry={HUB_FMT.foldPassesOf} args={{ N: numArg(v.sold, Unit.Integer), MAX: numArg(v.max, Unit.Integer) }} />
+    : <LocText entry={HUB_FMT.foldPasses} args={{ N: numArg(v.sold, Unit.Integer) }} />;
 }
 
 function SignMoney({ row, l, city, build, feats, problems, samples, t }: {
@@ -713,6 +696,7 @@ function SignMoney({ row, l, city, build, feats, problems, samples, t }: {
 }): JSX.Element {
   const month = monthName(city.month, t);
   const waiting = convertWaiting(useValue(convert$));   // why the resort closed the school (hubRules.closedWhy)
+  const passes = city.passShare > 0 || passesShown(l, city);
   const school = schoolState(l, problems, row.sign, schoolBuiltOf(build));
   return (
     <>
@@ -721,7 +705,7 @@ function SignMoney({ row, l, city, build, feats, problems, samples, t }: {
       <MoneyHeader l={l} month={month} samples={samples} t={t} />
       {/* what the player sets, above what came of it. The pass plan is set once a year and is the tallest block: a fold of its own, so the
           month's result stays on the first page. */}
-      <Fold view="money" id="prices" header label={t(HUB_LOC.sectionPrices)}>
+      <Fold view="money" id="prices" header label={t(HUB_LOC.sectionPrices)} value={ticketFoldValue(hubPrice(city) < 0 ? -1 : areaTicketOf(l, city), t)}>
       <PriceLine sign={row.sign} own={!!l && l.ticketOwn} price={hubPrice(city) < 0 ? -1 : areaTicketOf(l, city)}
         tolerance={l ? l.priceTolerance : -1} worth={l && l.dayWorthPct > 0 ? dayWorth(l) : 0} budgets={l?.budgets} passPrice={l && l.passEarly > 0 ? l.passEarly : city.passPrice} passShare={city.passShare} mode={priceLineMode(row, l)} t={t} />
       {l && school !== "none" && school !== "unknown" && (
@@ -731,16 +715,18 @@ function SignMoney({ row, l, city, build, feats, problems, samples, t }: {
         </LessonPrice>
       )}
       </Fold>
-      {city.passShare > 0 && <PagePart name={t(HUB_LOC.pageMoneyPass)} />}
-      {city.passShare > 0 && (
-        <Fold view="money" id="pass" header label={t(HUB_LOC.sectionPass)}>
-          <PassLine sign={row.sign} city={city} l={l} t={t} />
+      {/* with the pass option off, the fold stays while passes of the season are left (passesShown): its rows, no plan */}
+      {passes && <PagePart name={t(HUB_LOC.pageMoneyPass)} />}
+      {passes && (
+        <Fold view="money" id="pass" header label={t(HUB_LOC.sectionPass)} value={passFoldValue(l)}>
+          {city.passShare > 0 && <PassLine sign={row.sign} city={city} l={l} t={t} />}
+          <PassRows l={l} month={month} samples={samples} t={t} />
         </Fold>
       )}
       <PagePart name={t(HUB_LOC.pageMoneyIncome)} />
       <Fold view="money" id="income" header label={t(HUB_LOC.sectionIncome)}
         value={<Cell samples={samples}>{incomeValue(l ? l.incomeMonth ?? -1 : -1)}</Cell>}>
-      <TicketsRow l={l} price={areaTicketOf(l, city)} samples={samples} t={t} />
+      <TicketsRow l={l} price={areaTicketOf(l, city)} samples={samples} month={city.month} t={t} />
       {city.parkDistrictBuildings > 0 && <SubLine>{t(HUB_LOC.moneyNoteDistrict)}</SubLine>}
       <LodgeSpendRow l={l} city={city} samples={samples} t={t} />
       <LessonRow l={l} city={city} school={school} why={closedWhy(l, waiting)} samples={samples} t={t} />
@@ -763,8 +749,6 @@ function SignMoney({ row, l, city, build, feats, problems, samples, t }: {
       <NetRow l={l} samples={samples} t={t} />
       {/* below the month's result, so that one keeps its place on the first page */}
       <SeasonLink sign={row.sign} t={t} />
-      <PagePart name={t(HUB_LOC.pageMoneyAlso)} />
-      <AlsoBlock l={l} city={city} samples={samples} t={t} />
     </>
   );
 }

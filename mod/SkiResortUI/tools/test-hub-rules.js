@@ -966,14 +966,30 @@ function run(srcDir) {
         /<div ref=\{fit\.rowRef\} className=\{styles\.pagerRow\}/.test(fit),
         (read("OverviewView.tsx").match(/<Fold\b/g) || []).length, (read("GuestsView.tsx").match(/<Fold\b/g) || []).length,
         (read("MoneyView.tsx").match(/<Fold\b/g) || []).length, /<Pager fit=\{fit\} \/>/.test(read("RunsView.tsx")), /<Pager fit=\{fit\} \/>/.test(read("LiftsView.tsx"))],
-      [true, true, true, 4, 3, 5, false, false]);   // Overview: Mountain, Terrain, Welcome Sign (1.1), Resort tourism bonus (T226); Merged is MergedFold. Finances: Prices, Season pass, Income, Running costs, Other figures
+      [true, true, true, 4, 3, 4, false, false]);   // Overview: Mountain, Terrain, Welcome Sign (1.1), Resort tourism bonus (T226); Merged is MergedFold. Finances: Prices, Season pass, Income, Running costs
     {
       // The default folds exist in their view, and the price controls stand in the Prices and Season pass folds, above the month's rows
       const ids = (f) => [...read(f).matchAll(/<Fold view="\w+" id="(\w+)"/g)].map((m) => m[1]), mv = read("MoneyView.tsx"), gv = ids("GuestsView.tsx");
       const at = (s) => mv.lastIndexOf(s);
       eq("R360 the default folds are folds of their view; Finances: the prices first, the pass plan a fold of its own, then the month",
         [ids("MoneyView.tsx"), ["sent", "tickets"].every((id) => gv.includes(id)), at('id="prices"') < at("<PriceLine ") && at("<LessonPrice ") < at('id="pass"') && at('id="pass"') < at("<PassLine ") && at("<PassLine ") < at('id="income"')],
-        [["also", "prices", "pass", "income", "costs"], true, true]);
+        [["prices", "pass", "income", "costs"], true, true]);
+      // Every <Fold ...> tag has a value: a closed heading without one hides that there is something to see
+      const bare = [];
+      for (const f of fs.readdirSync(path.join(srcDir, "hub")).filter((n) => n.endsWith(".tsx"))) {
+        const src = read(f);
+        for (const m of src.matchAll(/<Fold\b/g)) {
+          let depth = 0, end = m.index;
+          while (end < src.length && !(depth === 0 && src[end] === ">")) { if (src[end] === "{") depth++; else if (src[end] === "}") depth--; end++; }
+          const tag = src.slice(m.index, end);
+          if (!/\bvalue=\{/.test(tag)) bare.push(f + ":" + (/id="(\w+)"/.exec(tag) || [])[1]);
+        }
+      }
+      eq("R362 every fold heading carries its result", bare, []);
+      eq("R362 passFold: the limit only while the passes fit under it; lodgeGuests: the sum, or unknown",
+        [R.passFold({ passesInForce: 32, passLimit: 173 }), R.passFold({ passesInForce: 180, passLimit: 173 }), R.passFold({ passesInForce: 0, passLimit: 0 }), R.passFold({ passesInForce: 5, passLimit: -1 }),
+          R.passFold({ passesInForce: -1, passLimit: 173 }), R.passFold(null), R.lodgeGuests({ touristsThisMonth: 40, residentsThisMonth: 2 }), R.lodgeGuests({ touristsThisMonth: -1, residentsThisMonth: 2 }), R.lodgeGuests(null)],
+        [{ sold: 32, max: 173 }, { sold: 180, max: 0 }, { sold: 0, max: 0 }, { sold: 5, max: 0 }, null, null, 42, -1, -1]);
       const texts = read("hubText.ts"), pass = mv.slice(mv.indexOf("function PassLine("), mv.indexOf("function DestLine("));
       eq("R360 once this season's pass price is locked the slider's line names the next season and the sale line says fixed; no rise in brackets, no day tickets in the automatic line",
         [/locked\s*\? <LocText entry=\{HUB_FMT\.moneyPassLineAutoNext\}[^\n]*\s*: <LocText entry=\{HUB_FMT\.moneyPassLineAuto\}/.test(pass), /locked\s*\? <LocText entry=\{HUB_FMT\.moneyPassLineNext\}[^\n]*\s*: <LocText entry=\{HUB_FMT\.moneyPassLine\}/.test(pass), /locked\s*\? <LocText entry=\{HUB_FMT\.moneySaleFixed\}[^\n]*\s*: <LocText entry=\{HUB_FMT\.moneySaleOpening\}/.test(pass),
@@ -1139,10 +1155,9 @@ function run(srcDir) {
   eq("T22.4 harness: every live row's nine rows add up to its netMonth, and its area's month in progress in History nets to the same",
     harnessRows.filter((r) => !r[2] || !r[3]), []);
   const moneySrc = read(path.join("hub", "MoneyView.tsx"));
-  eq("T22.5 MoneyView draws the nine Net rows from their fields; the season pass total sits in the Also block",
-    [["l.ticketsThisMonth", "l.lodgeIncomeMonth", "l.lessonIncomeMonth", "l.passIncomeMonth", "l.liftChargedMonth", "l.runCostMonth", "l.buildingsSoFar", "l.wagesSoFar", "l.busChargedMonth",
-      "<AlsoBlock"].map((x) => moneySrc.includes(x)), /function AlsoBlock[\s\S]*<PassRows/.test(moneySrc), (moneySrc.match(/<PassRows /g) || []).length],
-    [[true, true, true, true, true, true, true, true, true, true], true, 1]);
+  eq("T22.5 MoneyView draws the nine Net rows from their fields; the season pass total sits in the Season pass fold, below the plan",
+    [["l.ticketsThisMonth", "l.lodgeIncomeMonth", "l.lessonIncomeMonth", "l.passIncomeMonth", "l.liftChargedMonth", "l.runCostMonth", "l.buildingsSoFar", "l.wagesSoFar", "l.busChargedMonth"].map((x) => moneySrc.includes(x)), /id="pass"[\s\S]{0,300}?<PassLine [^\n]*\n\s*<PassRows [^\n]*\n\s*<\/Fold>/.test(moneySrc), (moneySrc.match(/<PassRows /g) || []).length],
+    [[true, true, true, true, true, true, true, true, true], true, 1]);
   // T29 a building tile shows what the building draws, from the prefab. BUILDING_DRAW must equal every building
   // prefab's ServiceConsumption (upkeep only where CityServiceBuilding bills it), its Workplace (or SkiCatalog's SignJobs for a roadless
   // row) and its BuildingTerraformOverride's terrain state (BUILDING_DRAW.terrain): no block or neither flag = "level", m_DontRaise only =

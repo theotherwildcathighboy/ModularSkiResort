@@ -35,7 +35,8 @@ function publishRoom(roomPx: number): void {
 /** The panel body (HubPanel's `.body`): what the pager measures against */
 export const FitContext = createContext<RefObject<HTMLDivElement> | null>(null);
 
-/** A fold: a header row (label, optional value) with a chevron. Its children render only while it is open. Folds are independent. */
+/** A fold: a header row (label and value) with a chevron. Every fold gives its result in `value`, open and closed
+ *  (test-hub-rules "every fold heading carries its result"). Its children render only while it is open. Folds are independent. */
 export function Fold({ view, id, label, value, mark, tip, header, op, children }: {
   view: string;
   id: string;
