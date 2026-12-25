@@ -3365,6 +3365,13 @@ function run(srcDir) {
           R.trailsNightClosed({ outOfHours: false, seasonHint: 1 }, lk("night")), R.trailsNightClosed({ outOfHours: true, seasonHint: 7 }, lk("night")),
           R.trailsNightClosed(null, lk("night")), R.trailsNightClosed(null, lk("closed")), R.trailsNightClosed({}, lk("all"))],
         [true, true, true, false, true, false, true, false, false]);
+      // the first night after the last month: no trail counts and the date is out of the season, so the night line would promise 09:00
+      eq("T-r338.1 a night out of the area's season is never the night close, with the player's months or the map's; in the season, and with a trail still open, it is",
+        [R.trailsNightClosed({ outOfHours: true, seasonHint: 7, summer: true, openSeason: false, seasonOwn: true }, lk("closed")),
+          R.trailsNightClosed({ outOfHours: true, seasonHint: 4, summer: true, openSeason: false, seasonOwn: false }, lk("night")),
+          R.trailsNightClosed({ outOfHours: true, seasonHint: 4, summer: true, openSeason: true, seasonOwn: true }, lk("closed")),
+          R.trailsNightClosed({ outOfHours: true, seasonHint: 1, summer: false, openSeason: false, seasonOwn: false }, lk("night"))],
+        [false, false, true, true]);
       // The game's December night on Corwen: every trail shut, so the score's summer flag is set (no counted run), seasonHint 4 WaitingForSnow,
       // lodgeSeason 5 (a closed winter), out of hours. That is winter: the night line shows. Only ClosedForSummer (7) hides it
       eq("T-r229.4 a winter night with every trail shut (summer flag set by no counted run) reads the night; ClosedForSummer does not; RunsView passes no off-season flag",

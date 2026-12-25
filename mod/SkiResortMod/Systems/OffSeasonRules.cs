@@ -187,6 +187,12 @@ namespace SkiResortMod.Systems
         public static bool WorkSeason(CloseKind kind, bool gunSeason, bool openSeason) =>
             kind == CloseKind.PumpHouse ? gunSeason : (kind == CloseKind.GroomingShed || kind == CloseKind.Patrol) && (gunSeason || openSeason);
 
+        /// <summary>Snowcats work in an area tonight, all three by the coming morning (SeasonWindowRules.NightDate): in the work season of a
+        /// grooming shed, or while a groomed trail is open after it. The player's own months (<paramref name="over"/>, SeasonWindowRules.Over)
+        /// close that trail before the morning, so it does not count then.</summary>
+        public static bool GroomsTonight(bool gunSeason, bool openSeason, bool over, bool trailOpen) =>
+            WorkSeason(CloseKind.GroomingShed, gunSeason, openSeason) || (trailOpen && !over);
+
         /// <summary>The avalanche danger that opens a ski patrol: Moderate, one word under the danger of the morning control
         /// (AvalancheRules.ControlAt). The danger needs hours from one to the other, so the patrol covers the trails in time.</summary>
         public const int PatrolDangerWord = 1;

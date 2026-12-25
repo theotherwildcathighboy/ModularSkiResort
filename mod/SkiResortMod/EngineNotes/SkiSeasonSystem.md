@@ -83,10 +83,13 @@ The temperature still decides in every hour.
 
 ## The end
 
-`IsOver` is true only with own months, on every day outside them. An open trail then closes at the next morning check, never before
-(`TrailSnowRules.GatedState`). A load, an edit or a new area of the trail closes nothing at once. A bowl and a 1.0.x run do the same: they keep the
-hour of their last read (`PassedMorningCheck`). Their state is not saved, so after a load outside the months they read closed at once. A season of
+`IsOver` is true only with own months, on every day outside them. An open trail then closes between midnight and the morning check
+(`TrailSnowRules.SeasonEnds`). So the first night after the last month is out of season already. A load, an edit or a new area of the trail
+closes nothing by day. A bowl and a 1.0.x run do the same: they keep the hour of their last read (`PassedMorningCheck`). Their state is not saved, so after a load outside the months they read closed at once. A season of
 all year is never over. In automatic an open trail stays open while its snow holds.
+
+A night of the groomers leads into the next morning. So they ask for the season of that morning (`NightDate`, `GroomsTonight`): no snowcat
+starts on the last evening of the player's months. In automatic they work on after the season while a piste of the area is open.
 
 ## The cache
 

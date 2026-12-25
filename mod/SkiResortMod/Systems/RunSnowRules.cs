@@ -438,8 +438,8 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The open season gate on a state step of any source (a bowl, a 1.0.x run, an estimate): out of the open season
-        /// (SeasonWindowRules.Open, per ski area) a run that was not Open does not open; an Open one keeps its snow rule, until a morning
-        /// check outside the player's own months (<paramref name="ends"/>, SeasonWindowRules.Over) closes it.</summary>
+        /// (SeasonWindowRules.Open, per ski area) a run that was not Open does not open; an Open one keeps its snow rule, until the
+        /// player's own months end (<paramref name="ends"/>, TrailSnowRules.SeasonEnds).</summary>
         public static RunSnowState SeasonGate(RunSnowState previous, RunSnowState next, bool openSeason, bool ends = false) =>
             next == RunSnowState.Open && (ends || (previous != RunSnowState.Open && !openSeason)) ? RunSnowState.Closed : next;
 

@@ -58,6 +58,8 @@ namespace SkiResortMod.Systems
         private float m_Date;
         private int m_Year;
         private bool m_OpenToday, m_GunsToday;
+        private float m_NightDate;             // SeasonWindowRules.NightDate, and the climate's two answers for it
+        private bool m_OpenNight, m_GunsNight;
 
         protected override void OnCreate()
         {
@@ -261,11 +263,20 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>The date is outside the area's own months: its open trails close at the next morning check. Never in automatic.</summary>
+        /// <summary>The date is outside the area's own months: its open trails close from midnight on. Never in automatic.</summary>
         internal bool IsOver(Entity sign)
         {
             SeasonWindow w = WindowOf(sign);
             return SeasonWindowRules.Over(w, m_Date);
+        }
+
+        /// <summary>Snowcats work in the area tonight (OffSeasonRules.GroomsTonight). <paramref name="trailOpen"/>: one of its groomed trails is
+        /// open now.</summary>
+        internal bool GroomsTonight(Entity sign, bool trailOpen)
+        {
+            SeasonWindow w = WindowOf(sign);
+            return OffSeasonRules.GroomsTonight(SeasonWindowRules.Guns(w, m_NightDate, m_GunsNight), SeasonWindowRules.Open(w, m_NightDate, m_OpenNight),
+                                                SeasonWindowRules.Over(w, m_NightDate), trailOpen);
         }
 
         /// <summary>Fills <paramref name="into"/> with the areas that have trails, and Entity.Null.</summary>
@@ -363,6 +374,9 @@ namespace SkiResortMod.Systems
             string season = m_Climate.currentSeasonName;
             m_OpenToday = SnowGunPlumeRules.InOpenSeason(season, date, start, end);
             m_GunsToday = SnowGunPlumeRules.InGunSeason(season, date, start, end);
+            m_NightDate = SeasonWindowRules.NightDate(date, SkiDayRules.HourOf(m_Time.normalizedTime), m_Time.daysPerYear);
+            m_OpenNight = SnowGunPlumeRules.InOpenSeason(season, m_NightDate, start, end);
+            m_GunsNight = SnowGunPlumeRules.InGunSeason(season, m_NightDate, start, end);
         }
 
         /// <summary>The ground height of each area's trails, weighted by their surface. Cat tracks are roads and do not count.</summary>

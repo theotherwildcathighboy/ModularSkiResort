@@ -123,9 +123,17 @@ namespace SkiResortMod.Systems
         /// season never falls short of.</summary>
         public static bool Open(in SeasonWindow w, float normalizedDate, bool today) => InDates(w, normalizedDate) || (!w.Own && today);
 
-        /// <summary>The date is outside the player's own months: an open trail closes at the next morning check, whatever snow lies
-        /// (TrailSnowRules.GatedState). Never in automatic, never with a season of all year.</summary>
+        /// <summary>The date is outside the player's own months: an open trail closes in the night, from midnight on, whatever snow lies
+        /// (TrailSnowRules.SeasonEnds). Never in automatic, never with a season of all year.</summary>
         public static bool Over(in SeasonWindow w, float normalizedDate) => w.Own && !InDates(w, normalizedDate);
+
+        /// <summary>From this hour on it is the next night (OperationsRules has the same).</summary>
+        private const double NightTurnsHour = 12.0;
+
+        /// <summary>The date of the morning a night leads into, for the groomers: from noon on the first instant of the next day, before noon
+        /// <paramref name="normalizedDate"/> itself. So the last night of a season, before a closed morning, counts as out of season.</summary>
+        public static float NightDate(float normalizedDate, double hour, int daysPerYear) =>
+            hour < NightTurnsHour || daysPerYear <= 0 ? normalizedDate : (float)Wrap(normalizedDate + (24.0 - hour) / (24.0 * daysPerYear));
 
         /// <summary>The player's months are the ones the window has already: the area then needs no own months.</summary>
         public static bool SameMonths(in SeasonWindow w, int openMonth, int closeMonth) => OpenMonth(w) == openMonth && CloseMonth(w) == closeMonth;

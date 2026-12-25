@@ -700,19 +700,20 @@ namespace SkiResortMod.Systems
         // ---- spawn and remove (the only structural changes, all before the job) -------------------------------------------------------
 
         /// <summary>The work window of one area, once per pass: dark AND the area not in its lift hours (parked ParkLeadHours before the first
-        /// chair, out SweepLagHours after the last) AND none of its patrol sweep still out. One log line when it changes.</summary>
+        /// chair, out SweepLagHours after the last) AND none of its patrol sweep still out AND its
+        /// season not over (GroomsTonight). One log line when it changes.</summary>
         private bool WorkAt(Entity gate, bool ready)
         {
             if (m_WorkOf.TryGetValue(gate, out bool work))
                 return work;
-            work = ready && GroomerRules.WorkNow(m_Dark.DarkNow, m_Dark.LiftHoursNow(gate, GroomerRules.ParkLeadHours, GroomerRules.SweepLagHours),
-                                                 m_Dark.SweepOutAt(gate));
+            work = ready && m_Operations.GroomsTonight(gate) &&
+                   GroomerRules.WorkNow(m_Dark.DarkNow, m_Dark.LiftHoursNow(gate, GroomerRules.ParkLeadHours, GroomerRules.SweepLagHours), m_Dark.SweepOutAt(gate));
             m_WorkOf[gate] = work;
             bool had = m_LastWorkOf.TryGetValue(gate, out bool last);
             if (ready && (!had || work != last))
             {
                 if (had)
-                    Mod.Log.Info($"Groomers [work]: ski area {SkiLog.Ent(gate)}: {(work ? "dark, the lifts closed and the sweep done, machines come out" : "light, lift hours or a sweep out, machines go home")} " +
+                    Mod.Log.Info($"Groomers [work]: ski area {SkiLog.Ent(gate)}: {(work ? "dark, the lifts closed and the sweep done, machines come out" : "light, lift hours, a sweep out or the season over, machines go home")} " +
                                  $"({m_Groomers} on the tracks; signal {(m_Dark.Known ? m_Dark.Source.ToString() : "failed, clock")})");
                 m_LastWorkOf[gate] = work;
             }

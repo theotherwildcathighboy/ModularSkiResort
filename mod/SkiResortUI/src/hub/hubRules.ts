@@ -3077,9 +3077,11 @@ export function areaLifts(lifts: readonly LiftRow[], counts: ReadonlyArray<{ ent
  *  say so (areaLifts kind night). Never in the closed season (seasonHint ClosedForSummer: the calendar's off-season, no snow). Not from
  *  the lifts alone: at 22:26 every lift of an area whose trails all waited for the morning check read "no open trail" (C# LiftClosedWhyOf
  *  ranks it over the night), so the trail fell back to its snow line. Not from ResortLive.summer either: the score sets it whenever no
- *  trail counts open, so a winter night with every trail shut read as off-season (measured in game, a December night on Corwen). */
-export function trailsNightClosed(live: Pick<ResortLive, "outOfHours" | "seasonHint"> | null | undefined, lifts: TodayLifts): boolean {
-  if (live && live.seasonHint === SEASON_HINT.ClosedForSummer) return false;
+ *  trail counts open, so a winter night with every trail shut read as off-season (measured in game, a December night on Corwen). Only with
+ *  the date out of the area's season (openSeason false): then no trail opens in the morning, whatever the weather hint says. */
+export function trailsNightClosed(live: (Pick<ResortLive, "outOfHours" | "seasonHint"> & Partial<Pick<ResortLive, "summer" | "openSeason">>) | null | undefined,
+  lifts: TodayLifts): boolean {
+  if (live && (live.seasonHint === SEASON_HINT.ClosedForSummer || (live.summer === true && live.openSeason === false))) return false;
   return (!!live && live.outOfHours === true) || lifts.kind === "night";
 }
 
