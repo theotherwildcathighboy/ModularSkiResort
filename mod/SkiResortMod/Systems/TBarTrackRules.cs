@@ -28,8 +28,14 @@ namespace SkiResortMod.Systems
         public const float BeforeLoadM = 1f, FlareLengthM = 3f, FlareWidthM = 1.4f;
         /// <summary>Where the first row lies on a TBarLane, m.</summary>
         public const float PathFromM = TBarRules.LoadEaseFromM - BeforeLoadM;
-        /// <summary>Every edge folds down this far under the terrain.</summary>
+        /// <summary>An edge inside the track (a gap, a trail's own snow) folds down this far under the terrain.</summary>
         public const float SkirtM = 0.25f;
+        /// <summary>The outline is soft: the snow runs out into the ground over FeatherM, on the side of the towers over FeatherInM (a pier reaches
+        /// 0.48 m), and ends FeatherDropM under it. It wavers inward by up to RagOutM and RagInM, so it is no ruled line.</summary>
+        public const float FeatherM = 0.5f, FeatherInM = 0.25f, FeatherDropM = 0.12f, RagOutM = 0.35f, RagInM = 0.25f;
+        /// <summary>The albedo of the trail's groomed snow times this (linear) is the track's: groomed snow is the brightest on the hill, and a
+        /// narrow strip of it beside vanilla's snow read as white paint. The hue goes a touch to blue, as thin snow does.</summary>
+        public static readonly float3 Tint = new float3(0.89f, 0.905f, 0.925f);
         /// <summary>Half the width of a groove, and the length of the patches in a thaw, m.</summary>
         public const float GrooveHalfM = 0.17f, PatchM = 5f;
 
@@ -66,6 +72,16 @@ namespace SkiResortMod.Systems
             return math.lerp(Hash(i, seed), Hash(i + 1, seed), math.smoothstep(0f, 1f, at - i)) < share;
         }
 
+        /// <summary>The waver of an edge at a row, 0 to 1: a wave of about RagWaveM with a ragged step from row to row.</summary>
+        private static float Rag(int row, uint seed)
+        {
+            float at = row * RowStepM / RagWaveM;
+            int i = (int)math.floor(at);
+            return 0.6f * math.lerp(Hash(i, seed), Hash(i + 1, seed), math.smoothstep(0f, 1f, at - i)) + 0.4f * Hash(row, seed + 1u);
+        }
+
+        private const float RagWaveM = 4f;
+
         private static float Hash(int i, uint seed) => (math.hash(new uint2((uint)i, seed)) & 0xffff) / 65536f;
 
         /// <summary>The snow under the riders, m over the terrain, <paramref name="atM"/> meters past the first row: between the two nearest
@@ -88,17 +104,27 @@ namespace SkiResortMod.Systems
             plan.Lift.Clear();
             plan.Tangent.Clear();
             int rows = math.min(at.Count, dir.Count);
+            uint seed = rows > 0 ? math.hash(at[0]) : 0u;
             for (int r = 0; r < rows; r++)
             {
+                float ragIn = RagInM * Rag(r, seed), ragOut = RagOutM * Rag(r, seed ^ 0x9e3779b9u);
                 float2 right = new float2(dir[r].y, -dir[r].x);
                 float flare = FlareWidthM * math.smoothstep(0f, 1f, 1f - (rows - 1 - r) * RowStepM / FlareLengthM);
                 for (int v = 0; v < 2 * Columns; v++)
                 {
                     int c = v % Columns;
-                    float outM = s_Out[c] + (c == Columns - 1 ? flare : 0f);
-                    plan.Xz.Add(at[r] + right * (outM - TBarRules.HalfGaugeM));
-                    plan.Lift.Add(v >= Columns ? -SkirtM : TBarRules.TrackLift(s_Out[c]));
-                    plan.Uv.Add(new float2(outM, r * RowStepM) / tileM);
+                    // the columns beside the grooves waver half as much as the edge
+                    float outM = s_Out[c] + (c == 0 ? ragIn : c == 1 ? 0.5f * ragIn : c == Columns - 2 ? -0.5f * ragOut : c == Columns - 1 ? flare - ragOut : 0f);
+                    float along = 0f, lift = TBarRules.TrackLift(s_Out[c]);
+                    if (v >= Columns)
+                    {
+                        outM += c == 0 ? -FeatherInM : c == Columns - 1 ? FeatherM : 0f;
+                        along = r == 0 ? -FeatherM : r == rows - 1 ? FeatherM : 0f;
+                        lift = c == 0 || c == Columns - 1 || along != 0f ? -FeatherDropM : -SkirtM;
+                    }
+                    plan.Xz.Add(at[r] + right * (outM - TBarRules.HalfGaugeM) + dir[r] * along);
+                    plan.Lift.Add(lift);
+                    plan.Uv.Add(new float2(outM, r * RowStepM + along) / tileM);
                     plan.Tangent.Add(new float4(right.x, 0f, right.y, -1f));
                 }
             }
@@ -134,7 +160,7 @@ namespace SkiResortMod.Systems
             return cells;
         }
 
-        /// <summary>The wall under the edge p to q, seen from outside.</summary>
+        /// <summary>The edge p to q folded down to its feet: a slope at the outline, a wall inside the track.</summary>
         private static void Skirt(List<int> tris, int p, int q)
         {
             Triangle(tris, p, p + Columns, q);

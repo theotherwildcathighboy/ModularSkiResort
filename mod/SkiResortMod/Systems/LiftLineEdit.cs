@@ -689,7 +689,7 @@ namespace SkiResortMod.Systems
                 return TBarRefusal.TopEdge;
             if (other == 0 && !atBase && !atTop)
                 return TBarRefusal.None;
-            int back = math.clamp((int)math.round(TBarRules.LevelTopM / step), 1, n);
+            int back = math.clamp((int)math.round(TBarRules.FirstTowerM / step), 1, n);
             return atTop && !atBase && other == 0 && !looseEnd && mid[n] - mid[n - back] > TBarRules.LevelGrade * back * step ? TBarRefusal.TopEdge : TBarRefusal.Band;
         }
 
@@ -901,7 +901,7 @@ namespace SkiResortMod.Systems
         /// <summary>The ground a GROUND end's coming station leaves under the line. A pad-cutting station cuts
         /// the ground above its plane <paramref name="stationY"/> and never fills: out to PadReachM from the stub tip the ground is
         /// min(raw, plane); over the next PadApronM it blends back to raw. A station that keeps the slope leaves raw. A built station's
-        /// cut is in the terrain the samplers read already (LevelsApproach: the pad is level at the plane); a ground end's is not, so without this the end planned with ground the station
+        /// cut is in the terrain the samplers read already; a ground end's is not, so without this the end planned with ground the station
         /// will cut away (a false SUNK_END on a base runway). <paramref name="distM"/> = xz distance from the end node along the line.
         /// <paramref name="reachOverrideM"/> (finite) replaces PadReachM for a pad-cutting station: PlacedPadReachM for the queue line.</summary>
         public static float PadGround(float raw, float distM, StationDef station, float stationY, float reachOverrideM = float.NaN)
@@ -916,7 +916,7 @@ namespace SkiResortMod.Systems
                 return raw;
             float t = distM <= reach ? 0f : math.saturate((distM - reach) / (end - reach));
             float leveled = math.lerp(stationY, raw, t);
-            return station.LevelsApproach ? leveled : math.min(raw, leveled);
+            return math.min(raw, leveled);
         }
 
         /// <summary>The plane a GROUND end's coming station stands at: vanilla stands it on the terrain at its lot front

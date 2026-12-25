@@ -452,23 +452,84 @@ namespace SkiResortMod.Systems
         internal static float DrawnBackZ(StationDef station) =>
             SkiMath.IsFinite(station.PadBackLocalZ) ? math.max(station.PadBackLocalZ, -station.FrontLocalZ - TBarRules.PadApronM) : float.NaN;
 
-        /// <summary>The height of a station that levels its approach (StationDef.LevelsApproach): the lowest ground of its drawn pad, from the
-        /// lot front to DrawnBackZ, as wide as the riders' tracks, but no more than MaxSinkM under the highest. A higher station would put a
-        /// step under the rope at the pad's edge. <paramref name="groundAt"/> reads the terrain by local z and x. NaN when it knows none.</summary>
+        /// <summary>The height of a station that levels its approach (StationDef.LevelsApproach). It only cuts, and the bank behind it grows
+        /// with the length of its level part. So the level part is short: LevelTopM before the wheel, down to LevelTopMinM where the rope would
+        /// pass too low over the edge of the hill (RopeClears). Where no such height clears, the station goes down until one does, at most to
+        /// the lowest ground back to DrawnBackZ and to MaxSinkM under the highest. <paramref name="groundAt"/> reads the terrain by local z and
+        /// x. NaN when it knows none.</summary>
         internal static float LevelPlane(StationDef station, Func<float, float, float> groundAt)
         {
-            const int steps = 7;
-            float lo = float.PositiveInfinity, hi = float.NegativeInfinity, back = DrawnBackZ(station);
-            for (int i = 0; i <= steps; i++)
+            float level = float.PositiveInfinity, highest = float.PositiveInfinity, lo = float.PositiveInfinity, hi = float.NegativeInfinity;
+            float back = DrawnBackZ(station);
+            int n = (int)math.ceil((TBarRules.TopPadFrontM - back) / PadStepM);
+            for (int i = 0; i <= n; i++)
                 for (int side = -1; side <= 1; side++)
                 {
-                    float g = groundAt(math.lerp(back, station.FrontLocalZ, i / (float)steps), side * TBarRules.TrackOuterM);
+                    float z = math.max(back, TBarRules.TopPadFrontM - i * PadStepM), g = groundAt(z, side * TBarRules.TrackOuterM);
                     if (!SkiMath.IsFinite(g))
                         continue;
                     lo = math.min(lo, g);
                     hi = math.max(hi, g);
+                    if (z >= -TBarRules.LevelTopM)
+                        level = math.min(level, g);
+                    if (z >= -TBarRules.LevelTopMinM)
+                        highest = math.min(highest, g);
                 }
-            return float.IsPositiveInfinity(lo) ? float.NaN : math.max(lo, hi - MaxSinkM);
+            if (float.IsPositiveInfinity(lo))
+                return float.NaN;
+            float lowest = math.max(lo, hi - MaxSinkM);
+            if (!(level - lowest > 0.01f) || float.IsPositiveInfinity(level))
+                return lowest;
+            var left = new float[RopeReads + 1];
+            var right = new float[RopeReads + 1];
+            for (int i = 0; i <= RopeReads; i++)
+            {
+                left[i] = groundAt(station.StubTipLocalZ - i, -TBarRules.HalfGaugeM);
+                right[i] = groundAt(station.StubTipLocalZ - i, TBarRules.HalfGaugeM);
+            }
+            const int tries = 10;
+            for (int i = 0; i <= tries && highest < float.PositiveInfinity; i++)
+            {
+                float plane = math.lerp(level, highest, i / (float)tries);
+                if (RopeClears(station, plane, back, left, right))
+                    return plane;
+            }
+            for (float plane = level - SinkStepM; plane > lowest; plane -= SinkStepM)
+                if (RopeClears(station, plane, back, left, right))
+                    return plane;
+            return lowest;
+        }
+
+        /// <summary>LevelPlane reads the pad every PadStepM and lowers the station by SinkStepM. It reads the hill under the two lanes every
+        /// meter from the stub tip on, RopeReads meters far: past the nearest first tower and the feet behind it.</summary>
+        private const float PadStepM = 0.5f, SinkStepM = 0.1f;
+        private const int RopeReads = 14;
+
+        /// <summary>The rope from a station on <paramref name="plane"/> to the highest tower at its nearest place stays over the planner's floor
+        /// (LiftTowerPlanner.SampleBand): the riders' feet are on the ground until they step off, and an empty bar clears it.
+        /// <paramref name="left"/> and <paramref name="right"/> = the ground under the two lanes, every meter from the stub tip on. The station
+        /// cuts it to its plane back to <paramref name="back"/>. The riders go up on the right.</summary>
+        private static bool RopeClears(StationDef station, float plane, float back, float[] left, float[] right)
+        {
+            float Ground(float[] lane, float z)
+            {
+                float m = math.clamp(station.StubTipLocalZ - z, 0f, RopeReads);
+                int i = math.min((int)m, RopeReads - 1);
+                float g = math.lerp(lane[i], lane[i + 1], m - i);
+                return z >= back ? math.min(g, plane) : g;
+            }
+            float tower = station.StubTipLocalZ - TBarRules.FirstTowerM, span = station.RopeAnchorLocalZ - tower, sag4 = 4f * TBarRules.SagRatio * span;
+            float from = plane + station.RopeAnchorLocalY, to = 0.5f * (Ground(left, tower) + Ground(right, tower)) + TBarRules.TowerRopeM(TBarRules.Tower48);
+            float behind = TBarRules.FeetBehindM(TBarRules.RideReachMinM);
+            for (float z = station.StubTipLocalZ - TBarRules.RideEndM; z > tower; z -= PadStepM)
+            {
+                float t = (station.RopeAnchorLocalZ - z) / span, rope = math.lerp(from, to, t) - sag4 * t * (1f - t);
+                float floor = math.max(TBarRules.RideRopeY(Ground(right, z - behind), TBarRules.RideReachMinM),
+                                       math.max(Ground(left, z), Ground(right, z)) + TBarRules.RestReachM + TBarRules.EmptyClearM);
+                if (!(rope >= floor + TBarRules.WinterLift(station.StubTipLocalZ - z)))   // a NaN counts as not clear
+                    return false;
+            }
+            return true;
         }
 
         /// <summary>LevelPlane of a station that stands at <paramref name="origin"/> with <paramref name="rotation"/>.</summary>
@@ -480,13 +541,16 @@ namespace SkiResortMod.Systems
 
         /// <summary>The hill at <paramref name="p"/> without the drawn pad of a T-bar station that stands at <paramref name="stood"/>: the
         /// terrain keeps that pad while the station is being moved. Over the pad and its edge (PadRimM) the hill runs straight between the
-        /// ground just outside the two ends of the pad, along the station's axis. Elsewhere it is <paramref name="ground"/>.</summary>
+        /// ground just outside the two ends of the pad, along the station's axis. Elsewhere it is <paramref name="ground"/>, and also where the
+        /// ground lies under the station: a T-bar's pad only cuts.</summary>
         internal static float BareGround(StationDef station, float3 stood, quaternion stoodRotation, float3 p, Func<float3, float> ground)
         {
-            float half = station.FrontLocalZ + TBarRules.PadApronM + PadRimM;   // the lot is square
+            float half = station.FrontLocalZ + TBarRules.PadApronM + PadRimM, drawn = ground(p);   // the lot is square
+            if (drawn < stood.y - 0.1f)
+                return drawn;
             float3 l = math.mul(math.conjugate(stoodRotation), new float3(p.x - stood.x, 0f, p.z - stood.z));
             if (!(math.abs(l.x) < half && math.abs(l.z) < half))
-                return ground(p);
+                return drawn;
             float3 End(float z) => new float3(stood.x, 0f, stood.z) + math.mul(stoodRotation, new float3(l.x, 0f, z));
             return math.lerp(ground(End(-half)), ground(End(half)), (l.z + half) / (2f * half));
         }

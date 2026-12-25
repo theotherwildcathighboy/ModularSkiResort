@@ -86,7 +86,7 @@ namespace LiftBatch
             StationDef top = SkiCatalog.StationOf(SkiCatalog.LiftById("tbar").Index, StationRole.Top);
             float maxRise = StationJoinRules.MaxRiseM(top.FrontLocalZ, top.StubTipLocalZ), tip = top.StubTipLocalZ;
             float Even(float slope) => StationAlign.LevelPlane(top, (z, x) => slope * (z - tip));   // the line's end is at height 0
-            foreach ((float slope, float want) in new[] { (0f, 0f), (0.10f, -0.80f), (0.20f, -1.60f), (0.25f, -2f), (0.28f, -1.52f) })
+            foreach ((float slope, float want) in new[] { (0f, 0f), (0.10f, 0.10f), (0.20f, 0.45f), (0.25f, 0.6875f), (0.28f, 0.84f) })
             {
                 float rise = Even(slope);
                 Check(math.abs(rise - want) < 0.01f, W, "slope " + F(slope * 100f) + " %: the station stands " + F(rise) + " m over the end, expected " + F(want));

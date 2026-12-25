@@ -2042,8 +2042,9 @@ namespace SkiResortMod.Systems
             m_RopeA = ropeA;
             m_RopeB = ropeB;
             ResetAngles();
-            // The T-bar's last place for a tower before the top gets its own sample: a grid from the base can miss it by a whole step.
-            Sample(terrain, c.FollowsGround && StationB ? new[] { m_Length - c.StationClearM } : null);
+            // The T-bar's last place for a tower before the top gets its own sample: a grid from the base can miss it by a whole step. So does
+            // the place where the riders step off: there the rope is lowest over the ground.
+            Sample(terrain, c.FollowsGround && StationB ? new[] { m_Length - c.StationClearM, m_Length - TBarRules.RideEndM } : null);
             PrepareCrossings();
 
             m_K.Clear(); m_M.Clear(); m_F.Clear();
@@ -2200,7 +2201,10 @@ namespace SkiResortMod.Systems
                 float feetLo = terrain(math.clamp(s - up * behindLo, 0f, m_Length), lane), feetHi = terrain(math.clamp(s - up * behindHi, 0f, m_Length), lane);
                 float empty = math.max(terrain(s, lane), terrain(s, -lane)) + TBarRules.RestReachM + TBarRules.EmptyClearM;
                 float snow = TBarRules.WinterLift(math.min(StationA ? s : float.PositiveInfinity, StationB ? m_Length - s : float.PositiveInfinity));
-                m_Floor[k] = math.max(TBarRules.RideRopeY(feetLo, TBarRules.RideReachMinM), empty) + snow;   // a height, until the loop below
+                // past the place where the riders step off, only the empty bar counts
+                float toTop = up > 0f ? (StationB ? m_Length - s : float.PositiveInfinity) : StationA ? s : float.PositiveInfinity;
+                bool rides = toTop >= TBarRules.RideEndM - 1e-3f;
+                m_Floor[k] = (rides ? math.max(TBarRules.RideRopeY(feetLo, TBarRules.RideReachMinM), empty) : empty) + snow;   // a height, until the loop below
                 m_Cap[k] = TBarRules.RideRopeY(feetHi, TBarRules.RideReachMaxM) - m_Centre[k];
             }
             float slackA = StationA ? math.clamp(m_Floor[0] - m_RopeA, 0f, TBarRules.StationSlackM) : 0f;

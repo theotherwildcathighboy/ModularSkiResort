@@ -67,6 +67,8 @@ namespace SkiResortMod.Systems
         public const float LoadPointM = 1.20f, LetGoM = 4.5f;
         /// <summary>The riders step off from here to LetGoM before the top wheel's center, m.</summary>
         public const float UnloadFromM = 9.0f;
+        /// <summary>The same place, measured from the top station's stub tip, m.</summary>
+        public const float RideEndM = 1.0f;
         /// <summary>The loading ease begins this far before the load point and is this long, m.</summary>
         public const float LoadEaseFromM = 4.0f, EaseM = 2.5f;
         /// <summary>The board window ends this far after the load point, m (SkiLiftDayRules: -1.0 to +6.0). An empty bar goes to rest after it.</summary>
@@ -90,9 +92,11 @@ namespace SkiResortMod.Systems
         public const float FirstTowerM = 12f, FirstTowerMaxM = 20f;
         /// <summary>The planner lets a station stand this much too low before it refuses the ground there, m.</summary>
         public const float StationSlackM = 0.10f;
-        /// <summary>Before the top station the ground must be level for this far, m: no tower may stand there to lift the rope over the edge of
-        /// the hill. Steeper than LevelGrade counts as not level.</summary>
-        public const float LevelTopM = 12f, LevelGrade = 0.05f;
+        /// <summary>The top station's level part, m: LevelTopM before its wheel, LevelTopMinM on a steep hill, TopPadFrontM behind the wheel. The
+        /// last one is the end of the prefab's cut window (tools/r341/surgery.js), a short one keeps the bank low.</summary>
+        public const float LevelTopM = 7f, LevelTopMinM = 4.5f, TopPadFrontM = 5.5f;
+        /// <summary>Ground that rises more than this counts as not level.</summary>
+        public const float LevelGrade = 0.05f;
         /// <summary>The station at the bottom cuts its ground level this far in front of its stub tip, soft edge included, m. The bank at the end
         /// of the cut is steeper than the hill.</summary>
         public const float BaseCutM = 20f;

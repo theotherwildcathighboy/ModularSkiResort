@@ -9,7 +9,10 @@ per line. `TBarTrackRules.cs` holds the layout.
 - It starts 1 m before the load point. The bar lets go 4.5 m before the top wheel. After that point the track goes on for 3 m and gets wider.
 - The rows are 1 m apart. At 2 m the terrain comes through at a bend of the ground.
 - The snow lies 0.05 m over the ground at the edge and 0.10 m in the middle (`TBarRules.TrackLift`). A skirt closes every edge.
-- Two grooves of packed snow lie under the riders. The other columns show groomed snow. Both materials are those of the trail ribbons.
+- At the outline the skirt is a shoulder. It runs out into the ground over 0.5 m, on the side of the towers over 0.25 m. The outline also
+  wavers inward, by 0.35 m and 0.25 m at most. So the edge is no ruled line, and the mesh stays opaque.
+- Two grooves of packed snow lie under the riders. The other columns show groomed snow. Both materials are copies of those of the trail
+  ribbons, about 10 % darker and a touch more blue (`TBarTrackRules.Tint`). All lines share one pair, so this costs nothing per frame.
 
 ## When it shows
 

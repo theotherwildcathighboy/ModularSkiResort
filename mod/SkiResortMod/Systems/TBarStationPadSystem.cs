@@ -1,5 +1,5 @@
 // TBarStationPadSystem: level ground at the T-bar's stations. The pad itself is prefab data (BuildingTerraformOverride. The game
-// draws it to 8 m past the lot on the line side: level at the top, a soft bank at the base). Two things are missing in the vanilla tool, and this system adds them:
+// draws it to 8 m past the lot. Both stations only cut, with a soft edge). Two things are missing in the vanilla tool, and this system adds them:
 // 1. Height: vanilla stands a building on the ground at its lot front, for a top station the uphill side. While the object tool holds a
 //    station with StationDef.LevelsApproach, the prefab's placement offset takes it down to StationAlign.LevelPlane. A station being moved: BareGround.
 // 2. Redraw: the game redraws the terrain over the lot only. The rest of the pad would show at the next load. So a built, moved or deleted
@@ -82,8 +82,8 @@ namespace SkiResortMod.Systems
                         if (IsOurs(e, out _))
                             m_Standing[e] = EntityManager.GetComponentData<Transform>(e);
                 m_Armed = true;
-                SkiLog.Armed("TBarPad", $"TBarPad: ARMED, {m_Standing.Count} T-bar station(s) stand in this city; a top station is placed at the lowest " +
-                                        $"ground of its pad, at most {StationAlign.MaxSinkM:F0} m under the highest");
+                SkiLog.Armed("TBarPad", $"TBarPad: ARMED, {m_Standing.Count} T-bar station(s) stand in this city; a top station is placed as high as " +
+                                        $"its rope allows, at most {StationAlign.MaxSinkM:F0} m under the highest");
             }
             catch (Exception e)
             {

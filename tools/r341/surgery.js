@@ -55,12 +55,20 @@ const TOWERS = { SkiTBarTower41A: { rope: 4.1 }, SkiTBarTower44A: { rope: 4.4 },
 const FIRST = "SkiTBarTower41A";
 const LAMP = "cfc12fde01d9da24b86ddedd657eaae1";     // vanilla wall lamp
 // The lot is 16 x 16 m: the stub tip lies near the rope anchor, so the first tower can stand 15 to 20 m from the station.
-const LOT_DEPTH = 2, STUB_Z = [-5, -6, -7, -8], RUNWAY = 12;
+const LOT_DEPTH = 2, STUB_Z = [-5, -6, -7, -8];
+// The cut window of a pad: x from, x to, z from, z to. Around it the game draws a soft edge 8 m wide, and nothing past 8 m from the lot. Both
+// stations only cut. The base: its lot, so that the rope can follow the bank on the line side. The top: 1 m around its mesh at the sides and
+// uphill, because the bank behind it grows with every meter. On the line side it goes on for steep hills (StationAlign.LevelPlane).
+const LOT = 8, BASE_CUT = [-LOT, LOT, -LOT, LOT], TOP_CUT = [-6.5, 6.5, -20, 5.5];
+// The power pole with its wires and the gray box stand behind the hut, in the rear corner of the lot. In the donor they stand at the front
+// on the other side, so they turn half around the wheel. The low-voltage stub goes there too, its outer end stays the one toward the line side.
+const POLE = "3880b17eed0efbd448e640f6353a7f7b", BOX = "12633b57802d4a84a8e8c08bbef9091d", SERVICE_ROT = [0, -0.7071068, 0, 0.7071068];
+const LV_STUB = { from: [[5.7, 0, 4.5], [5.7, 0, 1.5]], x: -5.7, z: [-4.5, -5.5, -6.5, -7.5] };
 const STATIONS = {
     SkiTBarBaseStationBuilding: { from: "SkiBaseStationBuilding", mesh: "SkiTBarBaseA", oldMesh: "SkiLiftBaseStationT", cost: [60000, 30000], upkeep: [3000, 1500], power: [1500, 700],
-        ropeZ: -3.26, lamp: [-4.46, 2.36, -2.31], lampRot: [0, 1, 0, 0], pad: 0 },
+        ropeZ: -3.26, lamp: [-4.46, 2.36, -2.31], lampRot: [0, 1, 0, 0], cut: BASE_CUT, service: true },
     SkiTBarTopStationBuilding: { from: "SkiTopStationBuilding", mesh: "SkiTBarTopA", oldMesh: "SkiLiftTopStationU", cost: [30000, 15000], upkeep: [1000, 500], power: [0, 0],
-        ropeZ: -2.28, lamp: [-4.13, 2.36, -0.17], lampRot: [0, 0, 0, 1], pad: RUNWAY, fills: true },
+        ropeZ: -2.28, lamp: [-4.13, 2.36, -0.17], lampRot: [0, 0, 0, 1], cut: TOP_CUT },
 };
 const STATION_ROPE_Y = 3.4;
 const ASSETS = { SkiTBarHangerA: "chairs/O", SkiTBarStickA: "chairs/O", SkiTBarTower41A: "towers/P", SkiTBarTower44A: "towers/P", SkiTBarTower48A: "towers/P",
@@ -352,16 +360,28 @@ function station(name, c) {
     t = field(t, "m_Upkeep", ...c.upkeep);
     t = field(t, "m_ElectricityConsumption", ...c.power);
     t = field(t, "m_LotDepth", 3, LOT_DEPTH);
-    // the stub of the line (z -9 to -12 in the donor). The low-voltage stub of the base keeps its place beside the pole
+    const turn = (e, key) => { const v = getVec(e, key); return setVec(e, key, [0 - v[0], v[1], 0 - v[2]]); };
+    const service = { stub: 0, wires: 0, meshes: 0 };
+    // the stub of the line (z -9 to -12 in the donor) and the low-voltage stub of the base
     t = mapEntries(t, "m_SubNets", (e) => {
-        if (getVec(e, "a")[0] !== 0) return e;
+        if (getVec(e, "a")[0] !== 0) {
+            if (!c.service || [getVec(e, "a"), getVec(e, "d")].join() !== LV_STUB.from.join()) die(`${c.from}: a low-voltage stub that this script does not know`);
+            [..."abcd"].forEach((k, i) => { e = setVec(e, k, [LV_STUB.x, 0, LV_STUB.z[i]]); });
+            service.stub++;
+            return e;
+        }
         if (getVec(e, "d")[2] !== -12) die(`${c.from}: the stub ends at z ${getVec(e, "d")[2]}`);
         [..."abcd"].forEach((k, i) => { e = setVec(e, k, [0, 0, STUB_Z[i]]); });
         return e;
     });
     let ropes = 0;
     t = mapEntries(t, "m_SubLanes", (e) => {
-        if (isWire(e)) return getVec(e, "a")[0] === 0 ? null : e;     // drops the second wire of the line, keeps the pole's
+        if (isWire(e)) {
+            if (getVec(e, "a")[0] === 0) return null;     // drops the second wire of the line, keeps the pole's
+            for (const k of "abcd") e = turn(e, k);
+            service.wires++;
+            return e;
+        }
         const x = side(e, "a") * HALF_GAUGE;
         [..."abcd"].forEach((k, i) => { e = setVec(e, k, [x, r4(STATION_ROPE_Y + i * 0.01), r4(c.ropeZ + [0, 0.085, 0.165, 0.25][i])]); });
         ropes++;
@@ -376,16 +396,21 @@ function station(name, c) {
     });
     if (!lamps) die(`${c.from}: no wall lamp row`);
     t = swap(t, "CID:" + mesh(c.oldMesh).cid, "CID:" + mesh(c.mesh).cid);
-    if (c.pad !== undefined) {
-        // a level pad to c.pad behind the lot on the line side: the level part is counted from the mesh, the soft edge from the lot.
-        // The game draws a pad to 8 m past the lot and no farther. The base ends its level part at the lot, so these 8 m are a soft bank that the
-        // rope can follow. The top stays level over them (riders let go there). The base only cuts, the top cuts and fills.
-        const back = -LOT_DEPTH * 4 - c.pad;
-        t = setVec(t, "m_SmoothMinOffset", [0, 0 - c.pad]);
-        t = sub(t, /"m_DontLower": (?:true|false)/, '"m_DontLower": false');
-        t = sub(t, /"m_DontRaise": (?:true|false)/, `"m_DontRaise": ${!c.fills}`);
-        t = setVec(t, "m_LevelMinOffset", [0, r4(back - manifest(c.mesh).bounds_game.min[2])]);
-    }
+    t = mapEntries(t, "m_Meshes", (e) => {
+        if (!e.includes(POLE) && !e.includes(BOX)) return e;
+        service.meshes++;
+        return setRot(turn(e, "m_Position"), SERVICE_ROT);
+    });
+    const want = c.service ? { stub: 1, wires: 4, meshes: 2 } : { stub: 0, wires: 0, meshes: 0 };
+    if (JSON.stringify(service) !== JSON.stringify(want)) die(`${c.from}: power service rows ${JSON.stringify(service)}, not ${JSON.stringify(want)}`);
+    // the pad: its cut window is counted from the lot, its level part from the mesh. The ground between the two is level as well
+    const [x0, x1, z0, z1] = c.cut, b = manifest(c.mesh).bounds_game;
+    if (b.min[0] < x0 || b.max[0] > x1 || b.min[2] < z0 || b.max[2] > z1) die(`${name}: the mesh stands past its pad`);
+    t = setVec(t, "m_SmoothMinOffset", [x0 + LOT, z0 + LOT]);
+    t = setVec(t, "m_SmoothMaxOffset", [x1 - LOT, z1 - LOT]);
+    t = setVec(t, "m_LevelMinOffset", [0, r4(z0 - b.min[2])]);
+    t = sub(t, /"m_DontLower": (?:true|false)/, '"m_DontLower": false');
+    t = sub(t, /"m_DontRaise": (?:true|false)/, '"m_DontRaise": true');
     newPrefab(name, setIcon(t, name), p.crlf);
 }
 

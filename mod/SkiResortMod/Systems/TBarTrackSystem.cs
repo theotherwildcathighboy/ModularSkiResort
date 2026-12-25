@@ -129,6 +129,10 @@ namespace SkiResortMod.Systems
             if (m_Normal.IsCreated)
                 m_Normal.Dispose();
             m_Stamp.Dispose();
+            if (m_Tinted != null)
+                foreach (Material m in m_Tinted)
+                    if (m != null)
+                        UnityEngine.Object.Destroy(m);
             base.OnDestroy();
         }
 
@@ -447,7 +451,7 @@ namespace SkiResortMod.Systems
                 t.Go.AddComponent<MeshFilter>().sharedMesh = t.Mesh;
                 MeshRenderer mr = t.Go.AddComponent<MeshRenderer>();
                 TrailRibbonSystem.SetupSnowRenderer(mr, ShadowCastingMode.Off);
-                mr.sharedMaterials = new[] { snow, packed };
+                mr.sharedMaterials = Tinted(snow, packed);
                 t.Go.SetActive(m_Visible);
             }
             if (m_Relaid)
@@ -482,6 +486,22 @@ namespace SkiResortMod.Systems
                 Mod.Log.Info($"TBarTrack: line at station {SkiLog.Ent(line)}: {t.At.Count} rows, {n} vertices, {(m_Plan.Snow.Count + m_Plan.Grooves.Count) / 3} " +
                              $"triangles, {t.On.Count} row(s) on or beside a trail, snow share {t.Share:F2}");
         }
+
+        /// <summary>The trail's two snow materials in the track's own color (TBarTrackRules.Tint). One pair for all lines, so a frame costs no more
+        /// than with the trail's.</summary>
+        private Material[] Tinted(Material snow, Material packed)
+        {
+            if (m_Tinted != null && m_Tinted[0] != null && m_Tinted[1] != null)
+                return m_Tinted;
+            float3 t = TBarTrackRules.Tint;
+            Color tint = new Color(t.x, t.y, t.z, 1f).gamma;   // the materials' base color is white: tint in linear, hand back sRGB
+            m_Tinted = new[] { new Material(snow) { name = "SkiTBarTrack snow" }, new Material(packed) { name = "SkiTBarTrack packed" } };
+            foreach (Material m in m_Tinted)
+                m.SetColor("_BaseColor", tint);
+            return m_Tinted;
+        }
+
+        private Material[] m_Tinted;
 
         /// <summary>The riders stand on what is drawn now (ChairPinSystem bakes the reach again when the stamp moves).</summary>
         private static void Publish(Track t)

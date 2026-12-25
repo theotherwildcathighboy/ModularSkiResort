@@ -243,7 +243,7 @@ export const BUILDING_DRAW: Readonly<Partial<Record<BuildItemId, BuildingDraw>>>
   baseStationTram: { prefab: "SkiTramBaseStationBuilding", upkeep: 0, power: 1500, water: 0, garbage: 0, workers: 3, terrain: "level" },
   topStationTram: { prefab: "SkiTramTopStationBuilding", upkeep: 0, power: 0, water: 0, garbage: 0, workers: 0, terrain: "slope" },
   baseStationTbar: { prefab: "SkiTBarBaseStationBuilding", upkeep: 0, power: 700, water: 0, garbage: 0, workers: 1, terrain: "cut" },
-  topStationTbar: { prefab: "SkiTBarTopStationBuilding", upkeep: 0, power: 0, water: 0, garbage: 0, workers: 0, terrain: "level" },
+  topStationTbar: { prefab: "SkiTBarTopStationBuilding", upkeep: 0, power: 0, water: 0, garbage: 0, workers: 0, terrain: "cut" },
   groomingShed: { prefab: "SkiGroomingShed", upkeep: 1500, power: 0, water: 0, garbage: 0, workers: 0, terrain: "level" },
   pumpHouse: { prefab: "SkiPumpHouse", upkeep: 1500, power: 0, water: 0, garbage: 0, workers: 0, terrain: "level" },
 };
