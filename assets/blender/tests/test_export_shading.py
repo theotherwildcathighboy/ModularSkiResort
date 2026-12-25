@@ -9,6 +9,7 @@ A beveled 16-side cylinder and a plate with an L-shaped face (n-gons, quads) go 
 (3) Both files hold the same triangles (position and UV), so a new export of an old model changes only its shading.
 (4) check_shading: no error on the fixed file, an error on the old one, a warning on the old one when no scene value is known.
 (5) The manifest carries the scene value.
+(6) A beveled part in a join (it has custom normals) does not cost the other parts their sharp edges.
 """
 import json
 import math
@@ -22,6 +23,8 @@ import bpy
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 import cs2_asset as A       # noqa: E402
+import cs2_kit as K         # noqa: E402
+import cs2_sheaves as S     # noqa: E402
 import cs2_validate as V    # noqa: E402
 
 
@@ -102,6 +105,22 @@ def main():
         assert check(new, d) == ["INFO"], "the manifest value must be used"
         os.remove(man)
         assert check(old, d) == ["WARN"]
+    shares = {}
+    for clear in (True, False):
+        A.CLEAR_OLD_NORMALS = clear
+        bpy.ops.object.select_all(action="SELECT")
+        bpy.ops.object.delete()
+        beam = K.add_box("beam", (2.0, 0.3, 0.3), (0.0, 0.0, 2.0))
+        S.bevel_parts([(beam, "paint")], {"beam": 2}, width=0.02)
+        K.add_box("box", (0.24, 0.16, 0.34), (0.0, 0.0, 0.0), drop=("-Y",))
+        bpy.ops.object.select_all(action="SELECT")
+        bpy.context.view_layer.objects.active = beam
+        bpy.ops.object.join()
+        A.shade_by_angle(beam, 66.0)
+        shares[clear] = A.wrong_shading_share(beam.data)
+    A.CLEAR_OLD_NORMALS = True
+    print(f"[shade] join with old normals: {shares[True]:.3f} cleared, {shares[False]:.3f} kept")
+    assert shares[True] < shares[False] - 0.05, shares
     print("PASS test_export_shading")
 
 

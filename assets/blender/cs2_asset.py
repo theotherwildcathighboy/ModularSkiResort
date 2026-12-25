@@ -925,6 +925,9 @@ def unwrap_into_quadrant(obj, quad, texel_density=None):
 # per side vertex (smooth side + cap), and the flat default leaves 3.
 # --------------------------------------------------------------------------------------
 
+CLEAR_OLD_NORMALS = True      # False = the old shading, only to reproduce a letter made before the fix
+
+
 def shade_by_angle(obj, angle_deg=66.0, weighted=True):
     """
     Smooth-shade every face and mark edges sharper than `angle_deg` as sharp (the wiki's ">= 60 deg auto-smooth" rule). A
@@ -941,6 +944,10 @@ def shade_by_angle(obj, angle_deg=66.0, weighted=True):
     bpy.context.view_layer.objects.active = obj
     if bpy.context.object.mode != "OBJECT":
         bpy.ops.object.mode_set(mode="OBJECT")
+    # Old custom normals (a beveled part brings them into the join, a LOD copy has those of its full mesh) make the operator
+    # miss edges: Blender 5.3.1 left 564 of the 1638 edges of a chair tower smooth, box corners among them. Drop them first.
+    if CLEAR_OLD_NORMALS and "custom_normal" in obj.data.attributes:
+        obj.data.attributes.remove(obj.data.attributes["custom_normal"])
     bpy.ops.object.shade_smooth_by_angle(angle=math.radians(angle_deg), keep_sharp_edges=True)
     if weighted:
         mod = obj.modifiers.new("WeightedNormal", type="WEIGHTED_NORMAL")
@@ -1748,7 +1755,7 @@ def _triangulate_for_export(obj):
     before = _corner_normal_table(obj.data)
     _triangulate_keep_normals(obj)
     moved = _corners_moved(before, _corner_normal_table(obj.data))
-    if moved > 0.005:
+    if moved > 0.03:            # a zero-size triangle of an LOD has no normal of its own to keep
         raise RuntimeError(f"{obj.name}: the triangulation moved {moved:.1%} of the corner normals")
     return wrong_shading_share(obj.data)
 
