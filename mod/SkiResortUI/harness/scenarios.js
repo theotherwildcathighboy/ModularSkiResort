@@ -1301,7 +1301,7 @@
     // r65 (contract 96): the lift rows say why a lift gets no riders (feed 3 = no way in, 4 = only from lifts without riders)
     S["Ash Flat, no tool on (runs, lifts, problems), lift no riders"] = liftWhy({ feed: 4 }, { feed: 3 }, {});
     // Trail 2's bottom stops short of the Cat Track. The picked trail's title row has Connect (its tip names the
-    // cat track); the band has the row (code 37, detail 1 = the bottom, subject the trail, subjectTop the cat track) and its lever tip.
+    // cat track). C# sends the row (code 37, detail 1 = the bottom, subject the trail, subjectTop the cat track); the band leaves it out.
     S["Ash Flat, no tool on (runs, lifts, problems), loose trail end"] = Object.assign({}, pick, {
       runs: pick.runs.map((r) => (r.entity.index === 202 ? Object.assign({}, r, { joinBottom: E(205) }) : r)),
       problems: [
@@ -1315,7 +1315,7 @@
     S["Ash Flat, no tool on (runs, lifts, problems), loose cat track end refused"] = refusedJoin(looseTrack, E(205), false, "GUARD_CROSSED_RUN_BAND", 0);
     S["Ash Flat, no tool on (runs, lifts, problems), loose cat track end too steep"] = refusedJoin(looseTrack, E(205), true, "TOO_STEEP", 48);
     // Ten loose trail ends in one area (a converted Corwen save). C# sends at most MaxBandRows (8) rows and `count` = all ten on each: the band
-    // folds them into ONE row, "10 trail ends stop short of another trail".
+    // leaves them out, the Trails list marks the trails.
     S["Ash Flat, no tool on (runs, lifts, problems), ten loose trail ends"] = Object.assign({}, pick, {
       // the rows carry the joins C# sends (RunRow.joinTop / joinBottom): the Runs list marks them
       runs: pick.runs.map((r) => (r.entity.index === 206 ? r : Object.assign({}, r, { joinTop: r.entity.index % 2 ? E(205) : NULL, joinBottom: r.entity.index % 2 ? NULL : E(201) }))),

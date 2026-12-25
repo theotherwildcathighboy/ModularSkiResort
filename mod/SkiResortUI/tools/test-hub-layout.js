@@ -1517,10 +1517,9 @@ const R146 = [];
   );
 }
 
-// Today's snow report heading stays with its board, the stake labels on their marks, the folded loose-end band line. `--list=r210` picks this list.
+// Today's snow report heading stays with its board, the stake labels on their marks. `--list=r210` picks this list.
 const R210 = [];
 {
-  const TEN = "Ash Flat, no tool on (runs, lifts, problems), ten loose trail ends";
   const SUMMER = "Ash Flat, closed for the summer";
   for (const [h, tag] of [[1080, "1080"], [2160, "2160"]]) for (const fs of [1, 1.25, 1.5]) {
     const t = `${tag}-fs${String(fs).replace(".", "")}`;
@@ -1532,13 +1531,6 @@ const R210 = [];
       [`r210-04-today-summer-${t}`, h, { scenario: SUMMER, view: 0, tab: "trails", today: 1, fs }],
     );
   }
-  for (const fs of [1, 1.5]) {
-    R210.push(
-      [`r210-05-band-ten-loose-1080-fs${String(fs).replace(".", "")}`, 1080, { scenario: TEN, view: 0, fs }],
-      [`r210-06-band-ten-loose-open-1080-fs${String(fs).replace(".", "")}`, 1080, { scenario: TEN, view: 0, problems: 1, fs }],
-    );
-  }
-  R210.push(["r210-07-band-ten-loose-tip-1080", 1080, { scenario: TEN, view: 0, hoverSel: '.h-panel [class*="sr-problemSlotRow_"]', hoverIdx: 0 }]);
 }
 
 // The Trails list marks trails with a loose end, the status tooltip without the snow report, the stake labels and a long lift name at text
@@ -1619,7 +1611,7 @@ const R201 = [];
 }
 
 // The snow stake on the Welcome Sign card (0, 30 in, 150 in, 315 in, metric, text scale 1.5), the snow report on the Today page, and a
-// loose trail end: the picked trail's Join loose end and its tip, the band row and its tip. `--list=joins` picks this list.
+// loose trail end: the picked trail's Join loose end and its tip. `--list=joins` picks this list.
 const JOINS = [];
 {
   const LOOSE = "Ash Flat, no tool on (runs, lifts, problems), loose trail end";
@@ -1635,8 +1627,6 @@ const JOINS = [];
     ["stake-08-today-fs125-1440", 1440, { scenario: ASH, view: 0, tab: "trails", today: 1, fs: 1.25 }],
     ["join-01-picked-trail-1080", 1080, { scenario: LOOSE, view: 1, clickRun: "Trail 2" }],
     ["join-02-button-tip-1080", 1080, { scenario: LOOSE, view: 1, clickRun: "Trail 2", hover: "Join loose end" }],
-    ["join-03-band-1080", 1080, { scenario: LOOSE, view: 0 }],
-    ["join-04-band-tip-1080", 1080, { scenario: LOOSE, view: 0, hover: "Trail 2: its bottom" }],
     ["join-05-picked-trail-fs125-1080", 1080, { scenario: LOOSE, view: 1, clickRun: "Trail 2", fs: 1.25 }],
     ["join-06-refused-1080", 1080, { scenario: LOOSE + " refused", view: 1, clickRun: "Trail 2" }],
     ["join-07-too-steep-1080", 1080, { scenario: LOOSE + " too steep", view: 1, clickRun: "Trail 2" }],

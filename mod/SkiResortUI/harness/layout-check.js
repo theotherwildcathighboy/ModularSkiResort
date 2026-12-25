@@ -1410,7 +1410,7 @@
       const s = slot();
       const sl = qa(cls("sliderHit"), s).map((h) => h.parentElement).filter((e) => shownRow(e));
       const chips = qa(cls("monthChip"), s).filter((e) => shownRow(e));
-      const defs = qa("button", s).filter((b) => b.closest(cls("priceDefaultRow")) && shownRow(b));
+      const defs = qa(cls("priceDefault"), s).filter((b) => shownRow(b));
       return { sl, chips, defs };
     };
     for (const locked of [true, false]) {

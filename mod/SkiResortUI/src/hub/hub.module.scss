@@ -3015,6 +3015,7 @@ $tabH: calc(24rem * var(--fontScale));
   flex-shrink: 0;
   padding-left: 22rem;
   padding-right: 10rem;
+  padding-bottom: 6rem;   // a label reads with the slider under it, not with the one above
 }
 
 // The line above a Money view slider: the .subLine look, one text node.
@@ -3032,19 +3033,37 @@ $tabH: calc(24rem * var(--fontScale));
   color: var(--hubCaution);
 }
 
-// T284: the "Use the default ..." button under an area's own price (MoneyView UseDefault), left-aligned, one text-button height.
-.priceDefaultRow {
+// The label line of an area's own price: the text, then "Use the default" at the right end (MoneyView UseDefault, above the slider).
+.priceHead {
   display: flex;
   flex-direction: row;
   flex-shrink: 0;
-  justify-content: flex-start;
-  padding-top: 2rem;
-  padding-bottom: 8rem;   // r65: the button sat 4 under the slider thumb and the same 4 above the next label, 15 under the track: more room below, so it reads as centered between the two
+  align-items: center;
 }
 
-// The area uses the default: the button is not drawn, its room stays (a row that comes would push the rows under the pointer).
-.priceDefaultOff {
-  visibility: hidden;
+.priceHeadText {
+  flex-grow: 1;
+  flex-shrink: 1;
+  flex-basis: 0rem;
+  min-width: 0rem;
+  overflow: hidden;
+  coh-font-fit-mode: shrink;
+}
+
+.priceDefault {
+  flex-grow: 0;
+  flex-shrink: 0;
+  width: calc(22rem * var(--fontScale));
+  height: calc(22rem * var(--fontScale));
+  margin-left: 4rem;
+  border-radius: 50%;
+  --iconWidth: calc(14rem * var(--fontScale));
+  --iconHeight: calc(14rem * var(--fontScale));
+  --iconColor: var(--accentColorNormal);
+}
+
+.priceDefault:hover {
+  background-color: var(--hoverColorNormal);
 }
 
 // T284: the pass plan's 12-month strip (MoneyView MonthStrip): two rows of six chips in season order. Off = dim, on sale = green, a

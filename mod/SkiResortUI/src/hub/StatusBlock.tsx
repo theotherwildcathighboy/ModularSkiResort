@@ -14,19 +14,18 @@ import { useValue } from "cs2/api";
 import { Button } from "cs2/ui";
 import { FOCUS_DISABLED } from "cs2/input";
 import { Unit } from "cs2/l10n";
-import { NULL_ENTITY, PROBLEM, REACH_CAUSE, SEASON_HINT, buildings$, city$, convert$, hubTriggers, liftRiders$, lifts$, lodgeParking$, problems$, resortLive$, resorts$, runs$, sameEntity, selectedResort$ } from "../bindings";
+import { PROBLEM, REACH_CAUSE, SEASON_HINT, buildings$, city$, convert$, hubTriggers, liftRiders$, lifts$, lodgeParking$, problems$, resortLive$, resorts$, sameEntity, selectedResort$ } from "../bindings";
 import type { BuildItemId, CityStats, ProblemRow, ResortLive, ResortRow } from "../bindings";
 import { ownWord } from "./BuildingsView";
 import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
 import {
-  isCatTrackRow, BAND_SLOTS, LIFTS_OPEN_MIN, areaLifts, bandRowsShown, liftReasons, liftsIdleNow, liftsLimited, nightLiftIds, closedSeasonLine, convertWaiting, bandRowsOf, bandSlots, groupClick, groupCount, closedRuns, factorRowsOf, foldBandRows, gainShown, liftNameList, liveOf, noLiftRuns,
+  BAND_SLOTS, LIFTS_OPEN_MIN, areaLifts, bandRowsShown, liftReasons, liftsIdleNow, liftsLimited, nightLiftIds, closedSeasonLine, convertWaiting, bandRowsOf, bandSlots, closedRuns, factorRowsOf, foldBandRows, gainShown, liftNameList, liveOf, noLiftRuns,
   problemClick, problemIcon, problemVariant, RULE_DIST_M, SLOPESIDE_M, seasonOpenMonth, seasonOverNight, seasonOwnOver, statusCondition, statusHint, statusSnowShown, statusVariant,
   statusWord, todayAvailable, todaySummer, trailsNightClosed, trailsOpenNow,
 } from "./hubRules";
 import type { BandRow, ProblemClick, ProblemVariant, TodayLifts } from "./hubRules";
-import { focused$, historyBack$, problemsOpen$, reshapeRun$, view$ } from "./hubState";
-import { runTitle } from "./RunList";
+import { historyBack$, problemsOpen$, view$ } from "./hubState";
 import { HUB_FMT, HUB_LOC, LODGE_BUILDING, SEASON_HINT_TEXT, SEASON_TIP_TEXT, STATUS_WORD, factorEntry, monthName } from "./hubText";
 import { Glyph, LocText, NotifIcon, Tip, TipLines, cx, depthValue, numArg, useTwelveHour, useUnits } from "./parts";
 import { clockText } from "./trailMapRules";
@@ -176,7 +175,6 @@ export function ProblemText({ p, t }: { p: ProblemRow; t: Translate }): JSX.Elem
     case "skiDaysCannotReach": return <>{t(HUB_LOC.problemSkiDaysCannotReach)}</>;
     case "skiDaysNoGuestsNear": return <LocText entry={HUB_FMT.problemSkiDaysNoGuestsNear} args={{ KM: numArg(p.detail * 100, Unit.Length) }} />;
     case "noParkingNearLodge": return <ParkingProblemText p={p} t={t} />;
-    case "trailLooseEndTop": case "trailLooseEndBottom": return <LooseEndProblemText p={p} t={t} />;
     case "lodgeNotSlopeside": return <>{t(HUB_LOC.problemLodgeNotSlopeside)}</>;
     case "depotNoRoad": return <>{t(HUB_LOC.problemDepotNoRoad)}</>;
     case "depotNoLine": return <>{t(HUB_LOC.problemDepotNoLine)}</>;
@@ -257,31 +255,10 @@ function NoRoadTip({ p, t }: { p: ProblemRow; t: Translate }): JSX.Element {
   return <TipLines lines={[gap, rule]} />;
 }
 
-/** Skiers do not count for a cat track: its tip is the lever alone. */
-function LooseEndTip({ p, t }: { p: ProblemRow; t: Translate }): JSX.Element {
-  const run = (useValue(runs$) ?? []).find((x) => x && sameEntity(x.entity, p.subject));
-  return <TipLines lines={[!(run && isCatTrackRow(run)) && t(HUB_LOC.problemTipTrailLooseEnd), t(HUB_LOC.problemTipTrailLooseEndLever)]} />;
-}
-
-/** The loose-end row names its trail and the trail it stops short of (C#'s subject and subjectTop, their names from the runs rows):
- *  "Pine: its bottom stops short of Cat track 2". A name not in the rows yet reads the dash. */
-function LooseEndProblemText({ p, t }: { p: ProblemRow; t: Translate }): JSX.Element {
-  const runs = useValue(runs$);
-  const nameOf = (e: ProblemRow["subject"]): string => {
-    const r = (runs ?? []).find((x) => x && sameEntity(x.entity, e));
-    return r ? runTitle(r, t) : "–";
-  };
-  const args = { NAME: nameOf(p.subject), HOST: nameOf(p.subjectTop) };
-  return p.detail === 1
-    ? <LocText entry={HUB_FMT.problemTrailLooseEndBottom} args={args} />
-    : <LocText entry={HUB_FMT.problemTrailLooseEndTop} args={args} />;
-}
-
-/** A folded band row's ONE text node ("3 lifts unfinished: Lift 3, 4, 5", "10 trail ends stop short of another trail"). A plain row is ProblemText. */
+/** A folded band row's ONE text node ("3 lifts unfinished: Lift 3, 4, 5"). A plain row is ProblemText. */
 function BandText({ b, t }: { b: BandRow; t: Translate }): JSX.Element {
   if (b.group.length < 2) return <ProblemText p={b.row} t={t} />;
-  const N = numArg(groupCount(b.group), Unit.Integer);
-  if (b.row.code === PROBLEM.TrailLooseEnd) return <LocText entry={HUB_FMT.problemGroupTrailLooseEnd} args={{ N }} />;
+  const N = numArg(b.group.length, Unit.Integer);
   const NAMES = liftNameList(b.group.map((p) => p.name));
   switch (b.row.code) {
     case PROBLEM.LiftUnfinished: return <LocText entry={HUB_FMT.problemGroupLiftUnfinished} args={{ N, NAMES }} />;
@@ -290,9 +267,9 @@ function BandText({ b, t }: { b: BandRow; t: Translate }): JSX.Element {
   }
 }
 
-/** A folded row opens the view of what it names (hubRules.groupClick). A plain row clicks as before. */
+/** A folded row opens the Lifts view (only lift codes fold here). A plain row clicks as before. */
 function bandClick(b: BandRow): ProblemClick {
-  return b.group.length >= 2 ? groupClick(b.row.code) : problemClick(b.row);
+  return b.group.length >= 2 ? "liftsView" : problemClick(b.row);
 }
 
 function runClick(click: ProblemClick, p: ProblemRow): void {
@@ -300,13 +277,6 @@ function runClick(click: ProblemClick, p: ProblemRow): void {
   else if (click === "lift") hubTriggers.focusLift(p.subject, p.subjectTop);
   else if (click === "liftsView") view$.update("lifts");
   else if (click === "runsView") view$.update("runs");
-  else if (click === "trail") {
-    // as a click on the trail's row in the Runs view: picked, the camera flies there
-    reshapeRun$.update(NULL_ENTITY);
-    view$.update("runs");
-    focused$.update({ kind: "run", entity: p.subject, top: NULL_ENTITY });
-    hubTriggers.focusRun(p.subject);
-  }
 }
 
 /** The single band rows whose row says it all: problemTip has no body for them, so a tooltip would only repeat the title. */
@@ -327,9 +297,6 @@ function bandTip(b: BandRow, factors: readonly ProblemRow[], live: ResortLive | 
       lines={[
         <BandText key="h" b={b} t={t} />,
         ...b.group.map((p, i) => <ProblemText key={i} p={p} t={t} />),
-        // the rows C# cut: the line says the whole count, the tip names the rest
-        groupCount(b.group) > b.group.length && <LocText key="m" entry={HUB_FMT.problemGroupTrailLooseEndMore} args={{ N: numArg(groupCount(b.group) - b.group.length, Unit.Integer) }} />,
-        b.row.code === PROBLEM.TrailLooseEnd && t(HUB_LOC.problemTipTrailLooseEndLever),
         all,
       ]}
     />
@@ -366,9 +333,6 @@ function problemTip(p: ProblemRow, factors: readonly ProblemRow[], live: ResortL
     case "liftChairsStopped": body = t(HUB_LOC.problemTipLiftChairsStopped); break;
     case "liftNoRidersWay": case "liftNoRidersUnfed": body = t(HUB_LOC.problemTipLiftNoRiders); break;
     case "liftLongLine": body = <TipLines lines={[t(HUB_LOC.problemTipLiftLongLine), t(HUB_LOC.problemTipLiftLongLineLever)]} />; break;
-    case "trailLooseEndTop": case "trailLooseEndBottom":
-      body = <LooseEndTip p={p} t={t} />;
-      break;
     case "runsUnserved": body = <LocText entry={HUB_FMT.problemTipRunsUnserved} args={{ PCT, DIST: LIFT_SERVE, RISE: LIFT_RISE }} />; break;
     case "runsUnrateable": body = t(HUB_LOC.problemTipRunsUnrateable); break;
     case "runsRating": body = t(HUB_LOC.problemTipRunsRating); break;

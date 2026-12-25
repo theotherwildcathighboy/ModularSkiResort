@@ -162,8 +162,6 @@ export const HUB_LOC = {
   // the long-line row's tip: the fact (the same figure the rider rows show), then the one lever that the pace test confirms (PaceSimTests PD-6)
   problemTipLiftLongLine: ["SkiResort.Hub.PROBLEM_TIP[LiftLongLine]", "The line holds more skiers than a quarter of the lift's hourly capacity."],
   problemTipLiftLongLineLever: ["SkiResort.Hub.PROBLEM_TIP[LiftLongLine.Lever]", "To shorten the line, add a lift beside it."],
-  problemTipTrailLooseEnd: ["SkiResort.Hub.PROBLEM_TIP[TrailLooseEnd]", "Skiers change trails only where the trails meet."],
-  problemTipTrailLooseEndLever: ["SkiResort.Hub.PROBLEM_TIP[TrailLooseEnd.Lever]", "To connect them, click Connect on the trail."],
   problemTipRunsUnrateable: ["SkiResort.Hub.PROBLEM_TIP[RunsUnrateable]", "The outline is too large or too thin, or has no terrain under it. These trails add only a few points each."],
   problemTipRunsRating: ["SkiResort.Hub.PROBLEM_TIP[RunsRating]", "Trails are rated one at a time. A new trail adds 0 until rated. A reshaped trail keeps its last rating."],
   problemTipFreeLodges: ["SkiResort.Hub.PROBLEM_TIP[FreeLodges]", "They are out of range of every Welcome Sign, so they add nothing to any ski area."],
@@ -1290,8 +1288,6 @@ export const HUB_FMT = {
   problemGroupLiftUnfinished: ["SkiResort.Hub.PROBLEM_GROUP[LiftUnfinished]", "Unfinished: {NAMES}"],
   problemGroupLiftNoPower: ["SkiResort.Hub.PROBLEM_GROUP[LiftNoPower]", "No power: {NAMES}"],
   problemGroupLiftSectionMissing: ["SkiResort.Hub.PROBLEM_GROUP[LiftSectionMissing]", "Section missing: {NAMES}"],
-  problemGroupTrailLooseEnd: ["SkiResort.Hub.PROBLEM_GROUP[TrailLooseEnd]", "{N} trail ends stop short of another trail"],
-  problemGroupTrailLooseEndMore: ["SkiResort.Hub.PROBLEM_GROUP[TrailLooseEndMore]", "{N} more trail ends"],
   tileTipPowered: ["SkiResort.Hub.TILE_TIP_POWERED", "Running with power: {N}"],
   // the Trails and Lifts tiles' closed count (a hazard, a storm hold, the player's Close)
   tileTipClosed: ["SkiResort.Hub.TILE_TIP_CLOSED", "Closed now: {N}"],
@@ -1355,8 +1351,6 @@ export const HUB_FMT = {
   problemLiftNoRidersUnfed: ["SkiResort.Hub.PROBLEM[LiftNoRidersUnfed]", "{NAME}: reached only from lifts without riders"],
   /* C# HubProblemCode LiftLongLine: {N} = detail, the people in line */
   problemLiftLongLine: ["SkiResort.Hub.PROBLEM[LiftLongLine]", "{NAME}: {N} in line"],
-  problemTrailLooseEndTop: ["SkiResort.Hub.PROBLEM[TrailLooseEndTop]", "{NAME}: top ends short of {HOST}"],
-  problemTrailLooseEndBottom: ["SkiResort.Hub.PROBLEM[TrailLooseEndBottom]", "{NAME}: bottom ends short of {HOST}"],
   joinWhyTooSteep: ["SkiResort.CatTrack.TOO_STEEP", "Too steep: the track needs about {SHORT} more length. Add a switchback."],
   trailJoinEndTop: ["SkiResort.Hub.TRAIL_JOIN_END[Top]", "Top ends short of {NAME}."],
   trailJoinEndBottom: ["SkiResort.Hub.TRAIL_JOIN_END[Bottom]", "Bottom ends short of {NAME}."],
@@ -1578,7 +1572,7 @@ export const HUB_FMT = {
    once this season's plan is locked (a pass is sold): the slider then sets the next season's price */
   moneySaleOpening: ["SkiResort.Hub.MONEY_SALE_LINE[Opening]", "Current {PRICE} through {MONTH} · {WORD}"],
   moneySaleFixed: ["SkiResort.Hub.MONEY_SALE_LINE[Fixed]", "Fixed this season: {PRICE} through {MONTH} · {WORD}"],
-  moneySaleClosed: ["SkiResort.Hub.MONEY_SALE_LINE[Closed]", "Pass sales open in {MONTH} · {WORD}"],
+  moneySaleClosed: ["SkiResort.Hub.MONEY_SALE_LINE[Closed]", "Next pass sale: {MONTH} to {MONTH2} · {WORD}"],
   /* {FULL} = hubRules.guestPriceFull or the pass price of the smallest budget (Money), {PRICE} = the slider price (Money),
    {PCT} = hubRules.fewerPct (Percentage, a multiple of 5), {N} = the times the ticket where the demand of the largest budget reaches 0 (Integer) */
   moneyPriceTipAbove: ["SkiResort.Hub.MONEY_PRICE_TIP[Above]", "Above {FULL}, guests on a tight budget stay away first."],

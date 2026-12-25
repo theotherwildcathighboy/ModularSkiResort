@@ -38,8 +38,7 @@ export function bandRowsOf(problems: readonly ProblemRow[] | null | undefined, s
   const out: ProblemRow[] = [];
   for (const p of problems ?? []) {
     if (!p || !sameEntity(p.sign, sign)) continue;
-    if (p.severity >= 1 && p.code !== PROBLEM.Factor && LIFT_FACT_CODES.indexOf(p.code) < 0 && TRAIL_FACT_CODES.indexOf(p.code) < 0
-      && problemVariant(p) !== null) out.push(p);
+    if (p.severity >= 1 && p.code !== PROBLEM.Factor && LIFT_FACT_CODES.indexOf(p.code) < 0 && problemVariant(p) !== null) out.push(p);
   }
   return out;
 }
@@ -48,10 +47,6 @@ export function bandRowsOf(problems: readonly ProblemRow[] | null | undefined, s
  *  nothing in the game (shown only), so the band leaves them out (a 7 ft span read as a standing problem on every view) and the lift's
  *  own row in the Lifts view shows them (liftFactsOf). */
 export const LIFT_FACT_CODES: readonly number[] = [PROBLEM.LiftBend, PROBLEM.LiftTrainLimit, PROBLEM.LiftLowSpan];
-
-/** The trail facts the band leaves out: a loose trail end stood there all year and pushed the real problems into "more". The trail's own row marks it
- *  (RunRow.joinTop / joinBottom: the warning glyph, its tooltip and Connect). */
-export const TRAIL_FACT_CODES: readonly number[] = [PROBLEM.TrailLooseEnd];
 
 /** The geometry facts (LIFT_FACT_CODES) of one lift row of an area, matched by the lift's row name (C# names the row `name`), in C#'s
  *  order. */
@@ -93,7 +88,7 @@ export type ProblemVariant =
   | "skiDaysCannotReach" | "skiDaysOutOfTime" | "skiDaysNoGuestsNear" | "noParkingNearLodge" | "lodgeNotSlopeside"
   | "mixedLiftTypes" | "summitLodgeNotLiftServed" | "schoolNoGreenRun" | "schoolsNotLinked"
   | "depotNoRoad" | "depotNoLine" | "liftBend" | "liftTrainLimit" | "liftLowSpan" | "hazardClosed" | "hazardDebris"
-  | "liftNoRidersWay" | "liftNoRidersUnfed" | "liftLongLine" | "trailLooseEndTop" | "trailLooseEndBottom";
+  | "liftNoRidersWay" | "liftNoRidersUnfed" | "liftLongLine";
 
 export function problemVariant(p: ProblemRow): ProblemVariant | null {
   switch (p.code) {
@@ -136,7 +131,9 @@ export function problemVariant(p: ProblemRow): ProblemVariant | null {
     case PROBLEM.LiftNoRiders: return p.detail === LIFT_FEED.OnlyFromUnfed ? "liftNoRidersUnfed" : "liftNoRidersWay";
     case PROBLEM.LiftLongLine: return "liftLongLine";
     case PROBLEM.SkiDaysOutOfTime: return "skiDaysOutOfTime";
-    case PROBLEM.TrailLooseEnd: return p.detail === 1 ? "trailLooseEndBottom" : "trailLooseEndTop";
+    // no band row: a loose end stood there all year and pushed the real problems into "more". The trail's own row marks it (RunRow.joinTop /
+    // joinBottom: the warning glyph, its tooltip and Connect)
+    case PROBLEM.TrailLooseEnd: return null;
     default: return null;
   }
 }
@@ -177,7 +174,7 @@ export function problemIcon(p: ProblemRow | null): ProblemIcon {
   return { kind: "glyph", src: GLYPH_INFO, tone: "info" };
 }
 
-export type ProblemClick = "sign" | "lift" | "liftsView" | "runsView" | "trail" | null;
+export type ProblemClick = "sign" | "lift" | "liftsView" | "runsView" | null;
 
 /** What a click on a band row does. "sign" = fly to `subject`. The subject is a building: the sign, or for
  *  LodgeNoRoad the lodge. By code:
@@ -189,8 +186,7 @@ export type ProblemClick = "sign" | "lift" | "liftsView" | "runsView" | "trail" 
  *  MixedLiftTypes (23) is a lift row. Its click flies to the lift (to its gap while a section is missing), like LiftUnfinished.
  *  LiftBend (30) sends the bent tower's node as its subject, with a null subjectTop. focusLift flies to that tower.
  *  LiftTrainLimit (31) does the same with its tower.
- *  LiftLowSpan (32) sends the low span's edge. focusLift flies to its lowest carrier point.
- *  TrailLooseEnd (37): "trail", the Runs view with `subject` (the trail) picked, as a click on its row. */
+ *  LiftLowSpan (32) sends the low span's edge. focusLift flies to its lowest carrier point. */
 export function problemClick(p: ProblemRow): ProblemClick {
   switch (p.code) {
     case PROBLEM.NoLodge: case PROBLEM.LodgesAllOff: case PROBLEM.LodgesSomeOff: case PROBLEM.Efficiency:
@@ -208,7 +204,6 @@ export function problemClick(p: ProblemRow): ProblemClick {
     case PROBLEM.NoRuns: case PROBLEM.RunsUnserved: case PROBLEM.RunsUnrateable: case PROBLEM.RunsRating:
     case PROBLEM.RunsFlat: case PROBLEM.HazardClosed: case PROBLEM.HazardDebris:
       return "runsView";
-    case PROBLEM.TrailLooseEnd: return "trail";   // the Runs view with the trail picked (its row has Join loose end)
     default: return null;
   }
 }
@@ -224,22 +219,9 @@ export function bandSlots<T>(rows: readonly T[]): { slots: Array<T | null>; more
 }
 
 
-/** Codes whose rows fold into one band line. The lift codes list lift names; TrailLooseEnd (one row per trail end, each carrying the area's whole
- *  count) reads "N trail ends stop short of another trail". */
+/** Codes whose rows fold into one band line, which lists the lift names. TrailLooseEnd is here for the C# mirror (HubRules.FoldedCodes, the cut to
+ *  MaxBandRows); it has no band row (problemVariant). */
 export const FOLDED_PROBLEM_CODES: readonly number[] = [PROBLEM.LiftUnfinished, PROBLEM.LiftNoPower, PROBLEM.LiftSectionMissing, PROBLEM.TrailLooseEnd];
-
-/** What a click on a folded line opens: the Lifts view for the lift codes, the Runs view (the Trails page, where each trail row has its
- *  Connect button) for the loose trail ends. */
-export function groupClick(code: number): ProblemClick {
-  return code === PROBLEM.TrailLooseEnd ? "runsView" : "liftsView";
-}
-
-/** The number a folded line says: the rows it holds, or the area's whole count when C# cut the rows (TrailLooseEnd rows carry it as count). */
-export function groupCount(group: readonly ProblemRow[]): number {
-  let n = group.length;
-  if (group.length > 0 && group[0].code === PROBLEM.TrailLooseEnd) for (const p of group) if (p.count > n) n = p.count;
-  return n;
-}
 
 /** One band row as drawn. `row` is the first row of its code, so the rank is C#'s. `group` holds every row it stands for, in C#'s
  *  order (length 1 for a plain row). */

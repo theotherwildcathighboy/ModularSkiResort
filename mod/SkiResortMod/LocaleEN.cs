@@ -934,8 +934,6 @@ namespace SkiResortMod
                 { "SkiResort.Hub.PROBLEM_GROUP[LiftUnfinished]", "Unfinished: {NAMES}" },
                 { "SkiResort.Hub.PROBLEM_GROUP[LiftNoPower]", "No power: {NAMES}" },
                 { "SkiResort.Hub.PROBLEM_GROUP[LiftSectionMissing]", "Section missing: {NAMES}" },
-                { "SkiResort.Hub.PROBLEM_GROUP[TrailLooseEnd]", "{N} trail ends stop short of another trail" },
-                { "SkiResort.Hub.PROBLEM_GROUP[TrailLooseEndMore]", "{N} more trail ends" },
                 { "SkiResort.Hub.TILE_TIP_POWERED", "Running with power: {N}" },
                 { "SkiResort.Hub.TILE_TIP_CLOSED", "Closed now: {N}" },
                 { "SkiResort.Hub.TILE_TIP_OPEN", "Open now: {N}" },   // the Trails and Lifts tiles' closed count
@@ -1711,8 +1709,6 @@ namespace SkiResortMod
                 { "SkiResort.Hub.PROBLEM_TIP[LiftNoRiders]", "Skiers come to a lift from a lodge near its base or down a trail that ends there. Without riders it still costs its upkeep." },
                 { "SkiResort.Hub.PROBLEM_TIP[LiftLongLine]", "The line holds more skiers than a quarter of the lift's hourly capacity." },
                 { "SkiResort.Hub.PROBLEM_TIP[LiftLongLine.Lever]", "To shorten the line, add a lift beside it." },
-                { "SkiResort.Hub.PROBLEM_TIP[TrailLooseEnd]", "Skiers change trails only where the trails meet." },
-                { "SkiResort.Hub.PROBLEM_TIP[TrailLooseEnd.Lever]", "To connect them, click Connect on the trail." },
                 { "SkiResort.Hub.PROBLEM_TIP[RunsUnrateable]", "The outline is too large or too thin, or has no terrain under it. These trails add only a few points each." },
                 { "SkiResort.Hub.PROBLEM_TIP[RunsRating]", "Trails are rated one at a time. A new trail adds 0 until rated. A reshaped trail keeps its last rating." },
                 { "SkiResort.Hub.PROBLEM_TIP[FreeLodges]", "They are out of range of every Welcome Sign, so they add nothing to any ski area." },
@@ -2339,8 +2335,6 @@ namespace SkiResortMod
                 { "SkiResort.Hub.PROBLEM[LiftNoRidersWay]", "{NAME}: no skiers reach it" },
                 { "SkiResort.Hub.PROBLEM[LiftNoRidersUnfed]", "{NAME}: reached only from lifts without riders" },
                 { "SkiResort.Hub.PROBLEM[LiftLongLine]", "{NAME}: {N} in line" },
-                { "SkiResort.Hub.PROBLEM[TrailLooseEndTop]", "{NAME}: top ends short of {HOST}" },
-                { "SkiResort.Hub.PROBLEM[TrailLooseEndBottom]", "{NAME}: bottom ends short of {HOST}" },
                 // C# HubProblemCode MixedLiftTypes and SummitLodgeNotLiftServed.
                 { "SkiResort.Hub.PROBLEM[MixedLiftTypes]", "{NAME} mixes lift types" },
                 // C# HubProblemCode LiftBend: {DEG} = the bend, one decimal, rounded up; {N} = the tower number its plates show.
@@ -2721,7 +2715,7 @@ namespace SkiResortMod
                 // The line under the pass slider: the price a household pays now and the demand word of that price.
                 { "SkiResort.Hub.MONEY_SALE_LINE[Opening]", "Current {PRICE} through {MONTH} · {WORD}" },
                 { "SkiResort.Hub.MONEY_SALE_LINE[Fixed]", "Fixed this season: {PRICE} through {MONTH} · {WORD}" },
-                { "SkiResort.Hub.MONEY_SALE_LINE[Closed]", "Pass sales open in {MONTH} · {WORD}" },
+                { "SkiResort.Hub.MONEY_SALE_LINE[Closed]", "Next pass sale: {MONTH} to {MONTH2} · {WORD}" },
                 { "SkiResort.Hub.MONEY_PASS_TIP[Limit]", "Nobody buys a pass at {N} times the lift ticket price or more." },
                 // The rise line, the next season's plan, the value left of a winter buyer.
                 { "SkiResort.Hub.MONEY_RISE_LINE", "Each price rise +{PCT}" },
