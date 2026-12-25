@@ -42,7 +42,7 @@ export interface RunLineProps {
   offSeason: boolean;
   /** hubRules.trailNightMin: when this trail opens again while it is closed for the night (the trail text leads with that), 0 = it is not. */
   night: number;
-  /** out of the season (hubRules.seasonDone): a closed trail reads "Closed: off-season". */
+  /** out of the season (hubRules.closedTrailsStay): a closed trail reads "Closed: off-season". */
   closedSeason: boolean;
   /** The trail its loose top / bottom stops short of (RunRow.joinTop / joinBottom, named by RunsView), null = that end has none. */
   joinTop: string | null;

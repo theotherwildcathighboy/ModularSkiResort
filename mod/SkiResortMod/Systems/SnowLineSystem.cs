@@ -135,16 +135,17 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The temperature (C) at the reference elevation now and after each full game hour from now, for <paramref name="hours"/> hours, into
-        /// <paramref name="into"/>. The climate curve is known ahead, and an override holds for all of them. Returns how many were filled.</summary>
+        /// <paramref name="into"/>. The climate curve is known ahead. An overridden temperature or date (it stands still) holds for all of them. Returns how many were filled.</summary>
         public int GetTemperaturesAhead(double hours, float[] into)
         {
             bool known = m_ClimateSystem != null && m_ClimateSystem.currentClimate != Entity.Null;
             int days = m_TimeSystem != null ? Math.Max(1, m_TimeSystem.daysPerYear) : 12;
             double date = known ? (float)m_ClimateSystem.currentDate : 0.0;
+            bool still = known && m_ClimateSystem.currentDate.overrideState;
             int n = 0;
             for (; n < into.Length && n <= hours; n++)
             {
-                double t = date + n / (24.0 * days);
+                double t = still ? date : date + n / (24.0 * days);
                 into[n] = known ? m_TemperatureAt((float)(t - Math.Floor(t))) : FallbackAmbientC;
             }
             return n;

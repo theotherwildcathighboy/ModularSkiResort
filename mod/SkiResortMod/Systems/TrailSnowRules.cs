@@ -185,7 +185,8 @@ namespace SkiResortMod.Systems
 
         /// <summary>The model of a piece, a joined trail or a restored one: laid on <paramref name="shape"/>, its saved fields carved from
         /// the parts (<paramref name="snow"/>, the buffer to write) and the natural snow taken from their models by place. The open state
-        /// is the trail's saved bit until the next morning check.</summary>
+        /// is the trail's saved bit until the next morning check. A closed trail has held the open bar as long as the part that held it the
+        /// shortest.</summary>
         public static TrailSnowModel Rebuild(TrailSnowPart[] parts, float fromM, float toM, TrailShape shape, int stepCm, byte kind,
                                              int trailFlags, Func<float2, float> heightAt, float freezingC, float marginC,
                                              out SkiTrailSnow[] snow)
@@ -194,7 +195,8 @@ namespace SkiResortMod.Systems
             snow = Carve(parts, fromM, toM, m.Count);
             Seed(m, snow, PackFor(m.Features, freezingC, marginC, out _), out _);
             float d = (toM - fromM) / m.Count;
-            bool known = true, any = false;
+            bool known = true, any = false, loaded = true;
+            float held = float.MaxValue;
             for (int i = 0; i < m.Count; i++)
             {
                 float x = fromM + (i + 0.5f) * d, start = 0f;
@@ -204,19 +206,24 @@ namespace SkiResortMod.Systems
                 TrailSnowModel from = parts[p].Live;
                 if (from == null || from.Count == 0 || !(parts[p].LengthM > 0f))
                 {
-                    known = false;
+                    known = loaded = false;
+                    held = 0f;
                     continue;
                 }
                 int k = math.clamp((int)((x - start) / parts[p].LengthM * from.Count), 0, from.Count - 1);
                 m.Natural[i] = from.Natural[k];
                 m.RawNatural[i] = from.RawNatural[k];
                 known &= from.NaturalKnown;
+                held = math.min(held, from.OpenHeldHours);
+                loaded &= from.HoldAtFirstRead;
                 m.MadeShows |= from.MadeShows;
                 if (!any)
                     m.NaturalFrame = from.NaturalFrame;
                 any = true;
             }
             m.NaturalKnown = known && any;
+            m.OpenHeldHours = any ? held : 0f;
+            m.HoldAtFirstRead = any && loaded;
             RunSnowState state = (trailFlags & TrailRules.FlagOpen) != 0 ? RunSnowState.Open : RunSnowState.Closed;
             m.State = state;
             m.MadeShows = MadeShowsNext(m);
@@ -642,8 +649,8 @@ namespace SkiResortMod.Systems
                 m.LookVersion++;
         }
 
-        /// <summary>The share of a trail built from a save (TrailSnowSystem.Build): the saved state stays while the trail is Unknown or has
-        /// no natural read yet (the natural snow is not saved, so the share reads 0 m and would close an open trail on the load).
+        /// <summary>The share of a trail built from a save (TrailSnowSystem.Build). The saved state stays: only the gated Measure of a pass or a
+        /// first look moves it (the natural snow is not saved, so the share reads 0 m and would close an open trail on the load).
         /// <paramref name="fromSave"/>: the hours a closed trail has held the open bar are not saved either. If its first read finds the bar, it
         /// counts as held (HoldAtFirstRead): with one opening morning a month, new hours from the load on would cost the month.</summary>
         public static void LoadMeasure(TrailSnowModel m, bool continuity, bool fromSave = false)
@@ -651,8 +658,30 @@ namespace SkiResortMod.Systems
             RunSnowState state = m.State;
             m.HoldAtFirstRead = fromSave && state == RunSnowState.Closed;
             Measure(m, continuity);
-            if (state == RunSnowState.Unknown || !m.NaturalKnown)
-                m.State = state;
+            m.State = state;
+        }
+
+        /// <summary>A trail laid again after an edit (its shape, kind, options or name) goes on from <paramref name="have"/>, its model before:
+        /// the state, the hours at the open bar and the natural snow (nearest segment by arc share). An edit neither opens nor closes a trail.</summary>
+        public static void EditMeasure(TrailSnowModel m, TrailSnowModel have, bool continuity)
+        {
+            m.State = have.State;
+            m.Published = have.Published;
+            m.TrailGun = have.TrailGun;
+            m.NaturalKnown = have.NaturalKnown;   // natural snow itself is re-read next pass
+            m.NaturalFrame = have.NaturalFrame;   // And keeps its age (NaturalFresh)
+            // The natural snow comes along: Seed carries only the made pack, and a trail that stays Measured must not read 0 natural snow
+            // until the next read (none comes during a readback outage).
+            for (int i = 0; i < m.Count && have.Count > 0; i++)
+            {
+                int k = math.min(have.Count - 1, (int)((i + 0.5f) * have.Count / m.Count));
+                m.Natural[i] = have.Natural[k];
+                m.RawNatural[i] = have.RawNatural[k];   // and its as-fallen read, so the settling carries on (RunSnowRules.SettleStepM)
+            }
+            LoadMeasure(m, continuity);
+            m.OpenHeldHours = have.OpenHeldHours;
+            m.HoldAtFirstRead = have.HoldAtFirstRead;
+            m.UnknownHours = have.UnknownHours;
         }
 
         /// <summary>Measure with the season state gate (GatedState): the share as Measure reads it, the state from the patrol's morning

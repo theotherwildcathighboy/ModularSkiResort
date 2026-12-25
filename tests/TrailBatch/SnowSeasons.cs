@@ -28,6 +28,7 @@ namespace TrailBatch
             R254Season();
             R338LastNight();
             R349Openings();
+            R349Edits();
         }
 
         // TB-R254: the area's season (OffSeasonRules.Step with StaysInSeason) on real dates, one game day per month, as OffSeasonStaffSystem runs
@@ -164,9 +165,11 @@ namespace TrailBatch
 
         /// <summary>A closed natural trail at -5 C from <paramref name="from"/> (game hour), passes of a quarter hour, <paramref name="hours"/> long. The snow
         /// map holds <paramref name="before"/> m and from <paramref name="snowAt"/> on <paramref name="after"/> m, less what the air of
-        /// <paramref name="airAt"/> melts. As after a load the first pass has no snow read. The hours it opened and closed at, -1 = never.</summary>
+        /// <paramref name="airAt"/> melts. As after a load the first pass has no snow read. <paramref name="edit"/> may lay the trail again before each pass. The hours it opened
+        /// and closed at, -1 = never.</summary>
         private static (double Open, double Close) R349Run(double from, double hours, bool loaded, float before, double snowAt, float after,
-            Func<double, float> airAt = null, bool openSeason = true, float made = 0f)
+            Func<double, float> airAt = null, bool openSeason = true, float made = 0f,
+            Func<double, TrailSnowModel, TrailSnowModel> edit = null)
         {
             const float dt = 0.25f;
             airAt = airAt ?? (h => -5f);
@@ -202,6 +205,11 @@ namespace TrailBatch
                     ahead[e.AirAhead] = airAt(t + e.AirAhead);
                 last = hour;
                 RunSnowState was = m.State;
+                if (edit != null)
+                {
+                    m = edit(t, m);
+                    raw = Fill(m.Count, raw[0]);
+                }
                 TrailSnowRules.Step(m, e, k > 0 ? raw : null, null);
                 if (was == RunSnowState.Closed && m.State == RunSnowState.Open && open < 0)
                     open = t;
@@ -250,6 +258,91 @@ namespace TrailBatch
                   !TrailSnowRules.CrossedOpenCheck(12.9, 13.0, 0.1f) && !TrailSnowRules.CrossedOpenCheck(11.9, 13.5, 1.6f) && !TrailSnowRules.CrossedOpenCheck(5.9, 6.1, 0.2f) &&
                   !TrailSnowRules.CrossedOpenCheck(23.9, 0.1, 0.2f) && !TrailSnowRules.CrossedOpenCheck(double.NaN, 9.0, 0f) && !TrailSnowRules.CrossedOpenCheck(9.0, 9.0, 24f), W,
                   "CrossedOpenCheck: each full hour from 07:00 to 12:00 once");
+        }
+
+        // TB-R349: an edit, a split or a join neither opens nor closes a trail, and it does not cost the hours at the open bar
+        private static void R349Edits()
+        {
+            const string W = "TB-R349";
+            string At(double h) => h < 0 ? "never" : FormattableString.Invariant($"{h:0.00} h");
+            TrailSnowModel Edited(TrailSnowModel have, float lengthM = 520f)
+            {
+                TrailSnowModel m = SnowLine(lengthM, 30f, TrailRules.TrailNatural, 0, 300f, 100f);
+                TrailSnowRules.EditMeasure(m, have, true);   // TrailSnowSystem.Build's edit
+                return m;
+            }
+            Func<double, TrailSnowModel, TrailSnowModel> EditAt(double hour) => (t, m) => t == hour ? Edited(m) : m;
+            (string What, bool Loaded, double From, double SnowAt, double Edit, bool Season, double Opens)[] cases =
+            {
+                ("edited at 02:00", false, 0.0, 0.25, 2.0, true, 7.0),
+                ("edited at 08:00", false, 0.0, 3.0, 8.0, true, 9.0),
+                ("edited at 10:00", false, 0.0, 5.0, 10.0, true, 11.0),
+                ("edited at 14:00", false, 0.0, 8.0, 14.0, true, 31.0),
+                ("edited after the season", false, 0.0, 0.25, 10.0, false, -1.0),
+                ("edited at 02:00 after the season", false, 0.0, 0.25, 2.0, false, -1.0),
+                ("edited right after a load", true, 6.0, 6.0, 6.0, true, 7.0),
+            };
+            foreach (var c in cases)
+            {
+                double open = R349Run(c.From, 40.0, c.Loaded, 0.1f, c.SnowAt, 2.2f, null, c.Season, 0f, EditAt(c.Edit)).Open;
+                Check(open == c.Opens, W, $"{c.What}: opens at {At(open)}, expected {At(c.Opens)}");
+            }
+            Check(R349Run(0.0, 40.0, false, 0.1f, 3.0, 2.2f, null, true, 0f, (t, m) => Edited(m)).Open == 9.0, W, "an edit before every pass moves the opening");
+
+            // an open trail with a third of its snow left, edited at noon: open until the morning check
+            TrailSnowModel thin = SnowLine(1000f, 30f, TrailRules.TrailNatural, 0, 300f, 100f);
+            thin.State = RunSnowState.Open;
+            var patches = new float[thin.Count];
+            for (int i = 0; i < patches.Length; i += 3)
+                patches[i] = 1f;
+            uint frame = 1000;
+            RunSnowState Pass(double hour, bool check)
+            {
+                frame += (uint)(0.25f * RunSnowRules.FramesPerGameHour);
+                TrailSnowEnv e = SnowEnv(-5f, 0f, hour >= 7.0 && hour < 17.0, false, frame, 0.25f);
+                e.LapsePerM = 0f;
+                e.GunSeason = false;
+                e.Seasons = e.OpenSeason = e.SnapshotKnown = true;
+                e.SnapshotFrame = frame;
+                e.MorningCheck = check;
+                TrailSnowRules.Step(thin, e, patches, null);
+                return thin.State;
+            }
+            RunSnowState noon = Pass(12.0, false);
+            thin = Edited(thin, 1000f);
+            RunSnowState edited = thin.State, after = Pass(12.25, false), morning = Pass(7.0, true);
+            Check(noon == RunSnowState.Open && edited == RunSnowState.Open && after == RunSnowState.Open && morning == RunSnowState.Closed, W,
+                  $"an open thin trail edited at noon: {noon}, edited {edited}, then {after}, at the morning check {morning}");
+
+            // the trail joined with a second one, which held the bar for its own hours; a piece of a split
+            TrailSnowPart Part(TrailSnowModel live)
+            {
+                var snow = new SkiTrailSnow[live.Count];
+                TrailSnowRules.Write(live, snow, null);
+                return new TrailSnowPart { Snow = snow, LengthM = live.LengthM, Live = live };
+            }
+            TrailSnowModel Laid(TrailSnowPart[] parts, float lengthM) => TrailSnowRules.Rebuild(parts, 0f, lengthM,
+                TrailRules.Line(float2.zero, new float2(0f, -lengthM), 30f), TrailRules.DefaultStepCm, TrailRules.TrailNatural, 0, p => 300f - 0.1f * math.length(p),
+                0f, RunSnowRules.DefaultSnowmakingMarginC, out _);
+            Func<double, TrailSnowModel, TrailSnowModel> JoinAt(double hour, float heldHours, bool unread) => (t, m) =>
+            {
+                if (t != hour)
+                    return m;
+                TrailSnowModel other = Edited(m, 500f);
+                other.OpenHeldHours = heldHours;
+                other.HoldAtFirstRead = unread;
+                return Laid(new[] { Part(m), Part(other) }, m.LengthM + other.LengthM);
+            };
+            double both = R349Run(0.0, 40.0, false, 2.2f, -1, 0f, null, true, 0f, JoinAt(6.5, 9f, false)).Open;
+            double shorter = R349Run(0.0, 40.0, false, 2.2f, -1, 0f, null, true, 0f, JoinAt(6.5, 2f, false)).Open;
+            double none = R349Run(0.0, 40.0, false, 2.2f, -1, 0f, null, true, 0f, JoinAt(6.5, 0f, false)).Open;
+            Check(both == 7.0 && shorter == 11.0 && none == 31.0, W,
+                  $"joined at 06:30 with a trail that held the bar 9, 2 and 0 hours: opens at {At(both)}, {At(shorter)} and {At(none)}");
+            double unreadBoth = R349Run(6.0, 40.0, true, 2.2f, -1, 0f, null, true, 0f, JoinAt(6.0, 0f, true)).Open;
+            double unreadOne = R349Run(6.0, 40.0, true, 2.2f, -1, 0f, null, true, 0f, JoinAt(6.0, 0f, false)).Open;
+            Check(unreadBoth == 7.0 && unreadOne == 12.0, W, $"joined before the first read of a load: opens at {At(unreadBoth)}, with a trail that was not loaded at {At(unreadOne)}");
+            double piece = R349Run(0.0, 40.0, false, 2.2f, -1, 0f, null, true, 0f, (t, m) => t == 6.5 ? Laid(new[] { Part(m) }, 250f) : m).Open;
+            Check(piece == 7.0, W, $"a piece split off at 06:30: opens at {At(piece)}");
         }
 
         // TB-R338: two ski areas around the end of B's months, deep snow on both, in steps of a tenth of an hour from March to May (one day a month)

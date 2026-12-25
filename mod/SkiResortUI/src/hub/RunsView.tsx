@@ -17,7 +17,7 @@ import { NULL_ENTITY, city$, drawRun$, entityId, isNullEntity, joinRefused$, sam
 import type { Entity } from "cs2/utils";
 import type { RunRow } from "../bindings";
 import { useT } from "../l10n";
-import { areaTrailsNight, liveOf, parkUncounted, runLiveMap, seasonDone, todaySummer, trailListOrder, trailNightMin } from "./hubRules";
+import { areaTrailsNight, liveOf, parkUncounted, closedTrailsStay, runLiveMap, todaySummer, trailListOrder, trailNightMin } from "./hubRules";
 import { focused$, reshapeRun$, sendHoverRun } from "./hubState";
 import { HUB_LOC } from "./hubText";
 import { CheckBox, Divider, Tip, cx, useFalling, useNumberSamples, useRowRename } from "./parts";
@@ -77,7 +77,7 @@ export function RunsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): J
   const night = areaTrailsNight(liveOf(areaLive, selected), liftsOf(lifts, selected), riders, selected);
   const nightOf = (r: RunRow): number => trailNightMin(night, liveOf(areaLive, selected), r.lightSpacingM > 0);   // no lights: from sunset on
   // Out of the season (not ResortLive.summer alone, which only says no trail counts open): a closed trail reads off-season
-  const closedSeason = seasonDone(liveOf(areaLive, selected));
+  const closedSeason = closedTrailsStay(liveOf(areaLive, selected));
   const focusedId = focused.kind === "run" ? entityId(focused.entity) : "";
   const gating = city.snowGating;
 

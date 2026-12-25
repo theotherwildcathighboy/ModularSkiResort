@@ -3083,6 +3083,12 @@ export function seasonDone(l: SeasonFacts | null | undefined): boolean {
   return !!l && (l.seasonHint === SEASON_HINT.ClosedForSummer || (l.summer === true && l.openSeason === false) || l.seasonOver === true);
 }
 
+/** A closed trail of the area stays closed, whatever its snow: seasonDone, or a date out of the season while another trail is still open on
+ *  the snow that is left (April). A trail opens only in the open season (C# TrailSnowRules.GatedState). */
+export function closedTrailsStay(l: SeasonFacts | null | undefined): boolean {
+  return seasonDone(l) || (!!l && l.openSeason === false);
+}
+
 /** The nights from the last evening of the player's months on: the status line says the season is over, also while the trails count open. Night is
  *  the area's lift hours or, before 22:00 with a lit trail, its lifts all closed for the night (areaLifts). */
 export function seasonOverNight(l: Pick<ResortLive, "outOfHours"> & Partial<Pick<ResortLive, "seasonOver">> | null | undefined, lifts: TodayLifts): boolean {

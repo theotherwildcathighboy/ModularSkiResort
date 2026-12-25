@@ -409,7 +409,7 @@ export const HUB_LOC = {
   runOpenNone: ["SkiResort.Hub.RUN_OPEN_NONE", "Not linked: no open or closed state."],
   /* a trail without lights on a day the sun does not rise (hubRules.trailNightMin -1) */
   runOpenNoDaylight: ["SkiResort.Hub.RUN_OPEN_NO_DAYLIGHT", "Closed: no daylight"],
-  /* a closed trail out of the season (hubRules.seasonDone): no share or morning check applies (RunList trailState) */
+  /* a closed trail out of the season (hubRules.closedTrailsStay): no share or morning check applies (RunList trailState) */
   runOpenSeason: ["SkiResort.Hub.RUN_OPEN_SEASON", "Closed: off-season"],
   runServedAnon: ["SkiResort.Hub.RUN_SERVED_ANON", "A running lift reaches its top."],
   runEndNowhere: ["SkiResort.Hub.RUN_END_NOWHERE", "Leads to no lift, even through other trails. Skiers who finish it go home."],
