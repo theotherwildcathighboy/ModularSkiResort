@@ -552,6 +552,7 @@ type Game.Prefabs.PathwayData struct 88dc4a897d m_SpeedLimit:float m_LeisureProv
 type Game.Prefabs.PedestrianLane class d27502243a
 type Game.Prefabs.PlaceableNetComposition struct 95880fd7e2 m_ConstructionCost:uint m_ElevationCost:uint m_UpkeepCost:float
 type Game.Prefabs.PlaceableNetData struct cc4055a279 m_ElevationRange:Bounds1 m_UndergroundPrefab:Entity m_PlacementFlags:PlacementFlags m_DefaultOffSnap:Snap m_SetUpgradeFlags:CompositionFlags m_UnsetUpgradeFlags:CompositionFlags m_DefaultConstructionCost:uint m_DefaultUpkeepCost:float m_SnapDistance:float m_MinWaterElevation:float m_XPReward:int
+type Game.Prefabs.PlaceableNetPiece class 3a845d05bd
 type Game.Prefabs.PlaceableNetPieceData struct fd932203e9 m_ConstructionCost:uint m_ElevationCost:uint m_UpkeepCost:float
 type Game.Prefabs.PlaceableObjectData struct 353e71f99c m_PlacementOffset:float3 m_ConstructionCost:uint m_XPReward:int m_DefaultProbability:byte m_RotationSymmetry:RotationSymmetry m_SubReplacementType:SubReplacementType m_DefaultOffSnap:Snap m_Flags:Game.Objects.PlacementFlags
 type Game.Prefabs.PlaceholderBuildingData struct e06fe80643 m_ZonePrefab:Entity m_Type:BuildingType

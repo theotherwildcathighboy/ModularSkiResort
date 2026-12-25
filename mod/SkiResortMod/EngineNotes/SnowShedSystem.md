@@ -78,7 +78,9 @@ needs new meshes and changes every joint, crossing and end that stands.
 The game prices a net per 8 m, at least one unit (`NetUtils.GetConstructionCost`). The number comes from the net pieces
 (`PlaceableNetPieceData`), summed into the composition by `NetCompositionSystem`. Our pack's pieces have none. `ForgePrice` sets the class's
 `CostPer8M` on them at every load. It corrects the compositions that exist by then, too. A load does not destroy them (`ClearSystem`
-leaves `NetCompositionData` out), and the first load makes some before the forge.
+leaves `NetCompositionData` out), and the first load makes some before the forge. The prefab object of the piece gets a `PlaceableNetPiece` with
+the same price. In a game mode with `PlaceableNetPieceGlobalMode` the next load puts the default data back from there. Without it the game logs
+"Prefab data not found" for each piece.
 
 - The total at the cursor, the check for enough money, the payment and the refund (`Recent`) are the game's.
 - A standing shed is never billed. A longer or replaced one pays the difference (`NetUtils.GetUpgradeCost`).

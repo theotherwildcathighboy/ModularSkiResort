@@ -228,7 +228,8 @@ namespace SkiResortMod.Systems
         /// <summary>The price per 8 m on every shed piece, where the game reads it for a new composition, and on the compositions that exist
         /// already: they outlive a city, and the first load makes some before the forge runs. The net tool, the money display, the refund
         /// and the check for enough money are the game's own. A standing shed is never billed: the game charges the difference of a change.
-        /// No upkeep, so an old save pays nothing new.</summary>
+        /// No upkeep, so an old save pays nothing new. The prefab object gets the price too: a game mode puts its default data back from
+        /// there at the next load (PlaceableNetPieceGlobalMode) and logs a warning per piece without it.</summary>
         private string ForgePrice()
         {
             int pieces = 0, compositions = 0;
@@ -244,6 +245,8 @@ namespace SkiResortMod.Systems
                         EntityManager.SetComponentData(p, data);
                     else
                         EntityManager.AddComponentData(p, data);   // perf-sync-ok: once per piece and session
+                    if (m_Prefabs.TryGetPrefab(p, out PrefabBase prefab))
+                        prefab.AddOrGetComponent<PlaceableNetPiece>().m_ConstructionCost = data.m_ConstructionCost;
                     pieces++;
                 }
             }
