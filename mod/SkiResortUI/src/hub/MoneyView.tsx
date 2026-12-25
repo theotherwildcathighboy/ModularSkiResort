@@ -1,10 +1,11 @@
 /*
  * The Money ("Finances") view: what the resort earns and costs this month, and the one net.
- * It has three rows like the game's budget panel: INCOME (fold) / RUNNING COSTS (fold) / Net. Every number is C#'s (HubRules.IncomeMonth / CostsMonth / NetMonth, contract
- * 38). The UI sums nothing. The folds hold ONLY the Net's nine rows (four incomes, five running costs). The rows sum to their header.
+ * On top what the player sets: PRICES (fold, open by default: the ticket, the lesson) and SEASON PASS (fold: the pass plan). Then
+ * three rows like the game's budget panel: INCOME (fold) / RUNNING COSTS (fold) / Net. Every number is C#'s (HubRules.IncomeMonth / CostsMonth / NetMonth, contract
+ * 38). The UI sums nothing. Those two folds hold ONLY the Net's nine rows (four incomes, five running costs). The rows sum to their header.
  * An income row is hidden only while it holds no money (hubRules.netRowShown).
  * Costs arrive positive and the view shows them negated. A negative (unknown) cost shows "–", never "+". MONEY_PRICE_LINE shows the
- * ticket price and the ski-day share (priceFactorPct mirrors C# SkiDayRules.PriceFactor). RUNNING COSTS and ALSO are Folds, one open at a time.
+ * ticket price and the ski-day share (priceFactorPct mirrors C# SkiDayRules.PriceFactor). RUNNING COSTS and ALSO are Folds.
  * Panel file (rule R11): subscribes resorts$, selectedResort$, resortLive$, city$, build$, runs$.
  */
 import { useCallback, useState } from "react";
@@ -393,8 +394,9 @@ function PriceLine({ sign, own, price, tolerance, worth, budgets, passPrice, pas
   const heat = (v: number): readonly [number, number] => demandHeat(known ? factorPct(guestPriceFactor(budgets, v, tol, worth)) : 100);
   return (
     <div className={styles.priceBlock}>
+      <div className={styles.priceHead}>
       <Tip tip={tip}>
-        <div className={styles.priceRowText}>
+        <div className={cx(styles.priceRowText, styles.priceHeadText)}>
           {/* with no trail open: a tram's sightseeing fare, the wait for snow, or the off-season (no demand word) */}
           {pct < 0 ? DASH : now === 0 ? t(HUB_LOC.moneyPriceLineOff)
             : mode === "tram" ? <LocText entry={HUB_FMT.moneyPriceLineTram} args={{ PRICE: numArg(now, Unit.Money), FARE: numArg(sightseeingFare(now), Unit.Money) }} />
@@ -403,21 +405,23 @@ function PriceLine({ sign, own, price, tolerance, worth, budgets, passPrice, pas
             : <LocText entry={HUB_FMT.moneyPriceLine} args={{ PRICE: numArg(now, Unit.Money), WORD: known ? demandText(pct, "guests", t) : DASH }} />}
         </div>
       </Tip>
+      <UseDefault label={t(HUB_LOC.moneyUseDefaultTicket)} live={own} onSelect={() => hubTriggers.setAreaUseDefault(sign, 1)} />
+      </div>
       <Slider wide stops={PRICE_STOPS} value={price} heat={heat} format={(v) => numArg(v, Unit.Money)} samples={[]}
         onShown={onShown} onCommit={(v) => hubTriggers.setAreaTicket(sign, v)} />
-      <UseDefault label={t(HUB_LOC.moneyUseDefaultTicket)} live={own} onSelect={() => hubTriggers.setAreaUseDefault(sign, 1)} />
     </div>
   );
 }
 
-/** the small button back to the Options default. always drawn (a row that came with the first edit pushed the
- *  rows under it down, and the view re-paged under the pointer), dimmed and dead while the area uses the default. */
+/** the small button back to the Options default, at the right end of the label line above the slider: the game's reset glyph (its key-binding
+ *  reset), the words in the tooltip (the words beside a long label do not fit at a larger text scale). Always in the row, hidden while the area
+ *  uses the default, so nothing moves with the first edit. */
 function UseDefault({ label, live, onSelect }: { label: string; live: boolean; onSelect: () => void }): JSX.Element {
   return (
-    <div className={styles.priceDefaultRow}>
-      <Button focusKey={FOCUS_DISABLED} variant="flat" className={cx(styles.actionButton, styles.fitText)} disabled={!live}
-        onSelect={() => { if (live) onSelect(); }}>{label}</Button>
-    </div>
+    <Tip tip={live ? label : null}>
+      <Button focusKey={FOCUS_DISABLED} variant="icon" src="Media/Glyphs/ArrowCircular.svg" tinted className={cx(styles.priceDefault, !live && styles.hiddenKeepSpace)}
+        disabled={!live} onSelect={() => { if (live) onSelect(); }} />
+    </Tip>
   );
 }
 
@@ -476,8 +480,8 @@ function MonthStrip({ plan, seasonMonth, firstMonth, winterMask, off, onPick, t 
  *  Every row is drawn in every state, so
  *  no row comes or goes under the pointer and the view never re-pages from an edit. The one exception is the sold-out line, which comes with
  *  an hourly sale, not with an edit. With lift tickets off (ticket 0) there is no pass
- *  sale (C# SkiPassPlanRules.SalePrice): the controls stay in place, dimmed and dead, and the sale line says why. The next-season line
- *  and the destination line always hold their place; the "Use the default" button is dead while the area is on the default plan. */
+ *  sale (C# SkiPassPlanRules.SalePrice): the controls stay in place, dimmed and dead, and the sale line says why. The destination
+ *  line always holds its place; the "Use the default" button is hidden while the area is on the default plan. */
 function PassLine({ sign, city, l, t }: { sign: Entity; city: CityStats; l: ResortLive | null; t: Translate }): JSX.Element | null {
   const sent = planOf(l, true);
   const paid = areaTicketOf(l, city);
@@ -517,7 +521,8 @@ function PassLine({ sign, city, l, t }: { sign: Entity; city: CityStats; l: Reso
   const full = passFullPrice(guestPassTicket(ticket, worth, least));
   const word = ticketsOff ? DASH : demandText(pct, "buyers", t);
   const tip = <TipLines lines={[
-    automatic && !whole && <LocText key="p" entry={HUB_FMT.moneyPassTipAutoPart} args={{ MAX: numArg(PASS_AUTO_MAX, Unit.Money) }} />,
+    automatic && whole && <LocText key="w" entry={HUB_FMT.moneyPassTipAutoWhole} args={{ N: numArg(PASS_AUTO_TICKETS, Unit.Integer), TICKET: numArg(paid, Unit.Money) }} />,
+    automatic && !whole && <LocText key="p" entry={HUB_FMT.moneyPassTipAutoPart} args={{ N: numArg(PASS_AUTO_TICKETS, Unit.Integer), MAX: numArg(PASS_AUTO_MAX, Unit.Money) }} />,
     automatic && t(HUB_LOC.moneyPassTipAuto),
     <LocText key="a" entry={HUB_FMT.moneyPassTipAbove} args={{ FULL: numArg(full, Unit.Money) }} />,
     judged > full && pct >= 0 && pct < DEMAND_EXAMPLE_BELOW && <LocText key="e" entry={HUB_FMT.moneyPassTipExample} args={{
@@ -533,13 +538,16 @@ function PassLine({ sign, city, l, t }: { sign: Entity; city: CityStats; l: Reso
     !!l && t(l.planOnDefault ? HUB_LOC.moneyPassTipPool : HUB_LOC.moneyPassTipOwnPlan),
     t(HUB_LOC.moneyPassTipResidents),
   ]} />;
-  // An automatic price says how it came about. The season months are not known (no live row, no city month): the one line carries the word
+  // The slider's price, named by the plan it sets: the next season's once this season's is locked. An automatic price says so (the tooltip says how
+  // it came about). The season months are not known (no live row, no city month): the one line carries the word
   const first = automatic && win
-    ? whole
-      ? <LocText entry={HUB_FMT.moneyPassLineAuto} args={{ PRICE: numArg(early, Unit.Money), N: numArg(PASS_AUTO_TICKETS, Unit.Integer), TICKET: numArg(paid, Unit.Money) }} />
-      : <LocText entry={HUB_FMT.moneyPassLineAutoPart} args={{ PRICE: numArg(early, Unit.Money), N: numArg(PASS_AUTO_TICKETS, Unit.Integer) }} />
+    ? locked
+      ? <LocText entry={HUB_FMT.moneyPassLineAutoNext} args={{ PRICE: numArg(early, Unit.Money) }} />
+      : <LocText entry={HUB_FMT.moneyPassLineAuto} args={{ PRICE: numArg(early, Unit.Money) }} />
     : win
-    ? <LocText entry={HUB_FMT.moneyPassLine} args={{ PRICE: numArg(early, Unit.Money) }} />
+    ? locked
+      ? <LocText entry={HUB_FMT.moneyPassLineNext} args={{ PRICE: numArg(early, Unit.Money) }} />
+      : <LocText entry={HUB_FMT.moneyPassLine} args={{ PRICE: numArg(early, Unit.Money) }} />
     : <LocText entry={HUB_FMT.moneyPassLineDemand} args={{ PRICE: numArg(early, Unit.Money), WORD: word }} />;
   // the track colors: the price paid now at a dragged early price while this season follows the slider, else that early price itself
   const at = win ? Math.min(lastBit(next.saleMask), Math.max(firstBit(next.saleMask), seasonMonth)) : 0;
@@ -547,13 +555,19 @@ function PassLine({ sign, city, l, t }: { sign: Entity; city: CityStats; l: Reso
     ? guestPassDemand(l?.budgets, priceInMonth({ ...next, early: v }, at), ticket, valueLeft, worth) : guestPassDemand(l?.budgets, v, ticket, 1, worth)));
   const riseShown = rise.base === riseNow ? rise.v : riseNow;
   const plan = sanitizePlan(next);
+  // The next season's plan has a line of its own only beside this season's fixed price: else the slider's line has the price and the sale line the
+  // months. An edit never changes it: a locked plan's sale month does not follow the controls.
+  const nextLine = locked && win !== null && (win.phase === "opening" || win.phase === "stepped");
   // hubfix: two blocks (two pager rows): the prices, then the months and the sale lines. One block was taller than a page at text scale 1.5.
   return (
     <>
     <div className={styles.priceBlock}>
-      <Tip tip={tip}>
-        <div className={styles.priceRowText}>{first}</div>
-      </Tip>
+      <div className={styles.priceHead}>
+        <Tip tip={tip}>
+          <div className={cx(styles.priceRowText, styles.priceHeadText)}>{first}</div>
+        </Tip>
+        <UseDefault label={t(HUB_LOC.moneyUseDefaultPass)} live={!!l && l.planOwn} onSelect={() => hubTriggers.setAreaUseDefault(sign, 2)} />
+      </div>
       <Slider wide stops={PASS_PRICE_STOPS} value={base} heat={heat} disabled={ticketsOff}
         format={(v) => numArg(v, Unit.Money)} samples={[]} onShown={onShown} onCommit={(v) => hubTriggers.setAreaPassEarly(sign, v)} />
       <div className={styles.priceRowText}>
@@ -566,19 +580,20 @@ function PassLine({ sign, city, l, t }: { sign: Entity; city: CityStats; l: Reso
       <MonthStrip plan={plan} seasonMonth={seasonMonth} firstMonth={firstMonth} off={ticketsOff}
         winterMask={l ? winterMonthMask(l.winterStart, l.winterEnd) : 0}
         onPick={(p) => hubTriggers.setAreaPassMonths(sign, planMonthsArg(p))} t={t} />
-      <SaleLine win={win} now={now} ticketsOff={ticketsOff} nextOpen={calendarMonthOf(firstBit(plan.saleMask), firstMonth)} risePct={inForce.risePct}
+      <SaleLine win={win} now={now} locked={locked} ticketsOff={ticketsOff} saleMask={win && win.phase === "closed" ? plan.saleMask : inForce.saleMask} firstMonth={firstMonth} risePct={inForce.risePct}
         word={word} valueLeftPct={open && l ? l.valueLeftPct : 100}
         held={l && l.passLimit >= 0 ? l.passesInForce : -1} limit={l ? l.passLimit : -1} limitBy={l ? l.passLimitBy : 0}
         soldOut={passesSoldOut(l, win)} t={t} />
-      <div className={styles.priceRowText}>
-        <LocText entry={HUB_FMT.moneyPassNext} args={{
-          PRICE: numArg(clampPassPrice(next.early), Unit.Money),
-          MONTH: monthName(calendarMonthOf(firstBit(plan.saleMask), firstMonth), t),
-          MONTH2: monthName(calendarMonthOf(lastBit(plan.saleMask), firstMonth), t),
-        }} />
-      </div>
+      {nextLine && (
+        <div className={styles.priceRowText}>
+          <LocText entry={HUB_FMT.moneyPassNext} args={{
+            PRICE: numArg(clampPassPrice(next.early), Unit.Money),
+            MONTH: monthName(calendarMonthOf(firstBit(plan.saleMask), firstMonth), t),
+            MONTH2: monthName(calendarMonthOf(lastBit(plan.saleMask), firstMonth), t),
+          }} />
+        </div>
+      )}
       <DestLine city={city} ticket={paid} price={inForce.early} tolerance={l && l.dayWorthPct > 0 ? l.priceTolerance : -1} worth={worth} counted={counted} t={t} />
-      <UseDefault label={t(HUB_LOC.moneyUseDefaultPass)} live={!!l && l.planOwn} onSelect={() => hubTriggers.setAreaUseDefault(sign, 2)} />
     </div>
     </>
   );
@@ -594,14 +609,14 @@ const SOLD_OUT_BY: Readonly<Record<number, (args: Record<string, string | JSX.El
 };
 
 /** The residents' pass sale of this season's plan (hubRules.planWindow = C# SkiPassPlanRules): the price paid
- *  now and the last month it holds, with the demand word of that price. Opening: the early price. Stepped: the risen price with its rise
- *  over the early price. Before the run: when it opens; after it: when the next season's sale opens (`nextOpen`). The tooltip names the
+ *  now and the last month it holds, with the demand word of that price. `locked` (a pass is sold): that price is fixed, the slider sets the
+ *  next season's. Out of the sale: the months of the next sale (`saleMask`: this season's before its run, the next season's after it). The tooltip names the
  *  next rise, the passes in force with their limit (`held`, `limit`), what sets that limit (`limitBy`: only the trails, the lodges or the
  *  lifts can raise it while a sale runs, its price is locked) and, late in the sale, what a pass
  *  is still worth (`valueLeftPct`). Once the sale has stopped at the limit (`soldOut`) a second line says so with both numbers. The line always holds its place: "–" while the season's months
  *  are not known, and with lift tickets off the line says there is no pass sale. `now` = hubRules.passPriceNow, 0 = nothing is sold yet. */
-function SaleLine({ win, now, ticketsOff, nextOpen, risePct, word, valueLeftPct, held, limit, limitBy, soldOut, t }: {
-  win: PlanWindow | null; now: number; ticketsOff: boolean; nextOpen: number; risePct: number; word: string; valueLeftPct: number;
+function SaleLine({ win, now, locked, ticketsOff, saleMask, firstMonth, risePct, word, valueLeftPct, held, limit, limitBy, soldOut, t }: {
+  win: PlanWindow | null; now: number; locked: boolean; ticketsOff: boolean; saleMask: number; firstMonth: number; risePct: number; word: string; valueLeftPct: number;
   held: number; limit: number; limitBy: number; soldOut: boolean; t: Translate;
 }): JSX.Element {
   if (ticketsOff) return <div className={styles.priceRowText}>{t(HUB_LOC.moneySaleTicketsOff)}</div>;
@@ -609,14 +624,12 @@ function SaleLine({ win, now, ticketsOff, nextOpen, risePct, word, valueLeftPct,
   const selling = win.phase === "opening" || win.phase === "stepped", open = selling && now > 0;
   const line = selling && !open
     ? t(HUB_LOC.moneySaleNone)
-    : win.phase === "opening"
-    ? <LocText entry={HUB_FMT.moneySaleOpening} args={{ PRICE: numArg(now, Unit.Money), MONTH: monthName(win.through, t), WORD: word }} />
-    : win.phase === "stepped"
-      ? win.risePct > 0
-        ? <LocText entry={HUB_FMT.moneySaleStepped} args={{ PRICE2: numArg(now, Unit.Money), PCT: numArg(win.risePct, Unit.Percentage),
-          MONTH2: monthName(win.through, t), WORD: word }} />
-        : <LocText entry={HUB_FMT.moneySaleSteppedFlat} args={{ PRICE2: numArg(now, Unit.Money), MONTH2: monthName(win.through, t), WORD: word }} />
-      : <LocText entry={HUB_FMT.moneySaleClosed} args={{ MONTH: monthName(win.phase === "closed" ? nextOpen : win.open, t), WORD: word }} />;
+    : selling
+      ? locked
+        ? <LocText entry={HUB_FMT.moneySaleFixed} args={{ PRICE: numArg(now, Unit.Money), MONTH: monthName(win.through, t), WORD: word }} />
+        : <LocText entry={HUB_FMT.moneySaleOpening} args={{ PRICE: numArg(now, Unit.Money), MONTH: monthName(win.through, t), WORD: word }} />
+      : <LocText entry={HUB_FMT.moneySaleClosed} args={{ MONTH: monthName(calendarMonthOf(firstBit(saleMask), firstMonth), t),
+        MONTH2: monthName(calendarMonthOf(lastBit(saleMask), firstMonth), t), WORD: word }} />;
   return (
     <Tip tip={<TipLines lines={[
       t(HUB_LOC.moneySaleTip),
@@ -704,22 +717,31 @@ function SignMoney({ row, l, city, build, feats, problems, samples, t }: {
   return (
     <>
       {/* the view's named parts (PagePart, the pager's forward button) */}
-      <PagePart name={t(HUB_LOC.pageMoneyIncome)} />
-      <SeasonLink sign={row.sign} t={t} />
+      <PagePart name={t(HUB_LOC.pageMoneyPrices)} />
       <MoneyHeader l={l} month={month} samples={samples} t={t} />
-      <Fold view="money" id="income" header label={t(HUB_LOC.sectionIncome)}
-        value={<Cell samples={samples}>{incomeValue(l ? l.incomeMonth ?? -1 : -1)}</Cell>}>
-      <TicketsRow l={l} price={areaTicketOf(l, city)} samples={samples} t={t} />
-      {city.parkDistrictBuildings > 0 && <SubLine>{t(HUB_LOC.moneyNoteDistrict)}</SubLine>}
+      {/* what the player sets, above what came of it. The pass plan is set once a year and is the tallest block: a fold of its own, so the
+          month's result stays on the first page. */}
+      <Fold view="money" id="prices" header label={t(HUB_LOC.sectionPrices)}>
       <PriceLine sign={row.sign} own={!!l && l.ticketOwn} price={hubPrice(city) < 0 ? -1 : areaTicketOf(l, city)}
         tolerance={l ? l.priceTolerance : -1} worth={l && l.dayWorthPct > 0 ? dayWorth(l) : 0} budgets={l?.budgets} passPrice={l && l.passEarly > 0 ? l.passEarly : city.passPrice} passShare={city.passShare} mode={priceLineMode(row, l)} t={t} />
-      <PassLine sign={row.sign} city={city} l={l} t={t} />
       {l && school !== "none" && school !== "unknown" && (
         <LessonPrice sign={row.sign} own={l.lessonOwn} price={l.areaLesson} normal={l.lessonDefault} t={t}
           judged={judgedShare(l)}>
           <UseDefault label={t(HUB_LOC.moneyUseDefaultLesson)} live={l.lessonOwn} onSelect={() => hubTriggers.setAreaUseDefault(row.sign, 3)} />
         </LessonPrice>
       )}
+      </Fold>
+      {city.passShare > 0 && <PagePart name={t(HUB_LOC.pageMoneyPass)} />}
+      {city.passShare > 0 && (
+        <Fold view="money" id="pass" header label={t(HUB_LOC.sectionPass)}>
+          <PassLine sign={row.sign} city={city} l={l} t={t} />
+        </Fold>
+      )}
+      <PagePart name={t(HUB_LOC.pageMoneyIncome)} />
+      <Fold view="money" id="income" header label={t(HUB_LOC.sectionIncome)}
+        value={<Cell samples={samples}>{incomeValue(l ? l.incomeMonth ?? -1 : -1)}</Cell>}>
+      <TicketsRow l={l} price={areaTicketOf(l, city)} samples={samples} t={t} />
+      {city.parkDistrictBuildings > 0 && <SubLine>{t(HUB_LOC.moneyNoteDistrict)}</SubLine>}
       <LodgeSpendRow l={l} city={city} samples={samples} t={t} />
       <LessonRow l={l} city={city} school={school} why={closedWhy(l, waiting)} samples={samples} t={t} />
       <PassesMonthRow l={l} city={city} samples={samples} t={t} />
@@ -739,6 +761,8 @@ function SignMoney({ row, l, city, build, feats, problems, samples, t }: {
       <PagePart name={t(HUB_LOC.pageMoneyNet)} />
       <Divider />
       <NetRow l={l} samples={samples} t={t} />
+      {/* below the month's result, so that one keeps its place on the first page */}
+      <SeasonLink sign={row.sign} t={t} />
       <PagePart name={t(HUB_LOC.pageMoneyAlso)} />
       <AlsoBlock l={l} city={city} samples={samples} t={t} />
     </>

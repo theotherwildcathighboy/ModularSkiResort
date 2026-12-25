@@ -960,12 +960,34 @@ function run(srcDir) {
     eq("T299 folds are independent: opening one never closes another; a click on an open one closes only it",
       [R.toggledFolds("", "a"), R.toggledFolds("a", "b"), R.toggledFolds("a,b", "a"), R.toggledFolds("a,b", "b"), R.toggledFolds("b", "b")],
       ["a", "a,b", "b", "a", ""]);
-    eq("T26.7 never a scrollbar, source facts: folds closed by default except the Attraction view's receipt fold (hubui round 2) + independent folds (T299), pager always drawn, folds in Attraction (3 since T226) / Guests / Finances, no pager in Runs / Lifts (T131); r30: Guests 3 (the car spaces fold left for the Buildings view)",
-      [/export const FOLD_DEFAULT: Readonly<Record<string, string>> = \{ overview: "terrain" \};/.test(state), /toggledFolds[(]openFold[(]cur, view[)], id[)]/.test(state),
+    eq("T26.7 never a scrollbar, source facts: folds closed by default except the Attraction view's receipt fold (hubui round 2), the Finances view's prices and the two Guests folds that say why guests stay away + independent folds (T299), pager always drawn, folds in Attraction (3 since T226) / Guests / Finances, no pager in Runs / Lifts (T131); r30: Guests 3 (the car spaces fold left for the Buildings view)",
+      [/export const FOLD_DEFAULT: Readonly<Record<string, string>> = \{ overview: "terrain", money: "prices", guests: "sent,tickets" \};/.test(state), /toggledFolds[(]openFold[(]cur, view[)], id[)]/.test(state),
         /<div ref=\{fit\.rowRef\} className=\{styles\.pagerRow\}/.test(fit),
         (read("OverviewView.tsx").match(/<Fold\b/g) || []).length, (read("GuestsView.tsx").match(/<Fold\b/g) || []).length,
         (read("MoneyView.tsx").match(/<Fold\b/g) || []).length, /<Pager fit=\{fit\} \/>/.test(read("RunsView.tsx")), /<Pager fit=\{fit\} \/>/.test(read("LiftsView.tsx"))],
-      [true, true, true, 4, 3, 3, false, false]);   // Overview: Mountain, Terrain, Welcome Sign (1.1), Resort tourism bonus (T226); Merged is MergedFold
+      [true, true, true, 4, 3, 5, false, false]);   // Overview: Mountain, Terrain, Welcome Sign (1.1), Resort tourism bonus (T226); Merged is MergedFold. Finances: Prices, Season pass, Income, Running costs, Other figures
+    {
+      // The default folds exist in their view, and the price controls stand in the Prices and Season pass folds, above the month's rows
+      const ids = (f) => [...read(f).matchAll(/<Fold view="\w+" id="(\w+)"/g)].map((m) => m[1]), mv = read("MoneyView.tsx"), gv = ids("GuestsView.tsx");
+      const at = (s) => mv.lastIndexOf(s);
+      eq("R360 the default folds are folds of their view; Finances: the prices first, the pass plan a fold of its own, then the month",
+        [ids("MoneyView.tsx"), ["sent", "tickets"].every((id) => gv.includes(id)), at('id="prices"') < at("<PriceLine ") && at("<LessonPrice ") < at('id="pass"') && at('id="pass"') < at("<PassLine ") && at("<PassLine ") < at('id="income"')],
+        [["also", "prices", "pass", "income", "costs"], true, true]);
+      const texts = read("hubText.ts"), pass = mv.slice(mv.indexOf("function PassLine("), mv.indexOf("function DestLine("));
+      eq("R360 once this season's pass price is locked the slider's line names the next season and the sale line says fixed; no rise in brackets, no day tickets in the automatic line",
+        [/locked\s*\? <LocText entry=\{HUB_FMT\.moneyPassLineAutoNext\}[^\n]*\s*: <LocText entry=\{HUB_FMT\.moneyPassLineAuto\}/.test(pass), /locked\s*\? <LocText entry=\{HUB_FMT\.moneyPassLineNext\}[^\n]*\s*: <LocText entry=\{HUB_FMT\.moneyPassLine\}/.test(pass), /locked\s*\? <LocText entry=\{HUB_FMT\.moneySaleFixed\}[^\n]*\s*: <LocText entry=\{HUB_FMT\.moneySaleOpening\}/.test(pass),
+          /MONEY_SALE_LINE\[Stepped\]|\(\+\{PCT\}\)/.test(texts), /moneyPassLineAuto\w*: \[[^\n]*day tickets/.test(texts)],
+        [true, true, true, false, false]);
+      const head = (src, name) => { const b = src.slice(src.indexOf(`function ${name}(`)); return b.slice(0, b.indexOf("<Slider ")); };
+      eq("R360 the default button stands in the label line above each slider and keeps its room while it is not drawn",
+        [head(mv, "PriceLine").includes("<UseDefault "), head(mv, "PassLine").includes("<UseDefault "), head(read("LessonPrice.tsx"), "LessonPrice").includes("{children}"),
+          (mv.match(/<UseDefault /g) || []).length, mv.includes("!live && styles.hiddenKeepSpace"),
+          /\.hiddenKeepSpace \{\s*visibility: hidden;/.test(fs.readFileSync(path.join(srcDir, "hub", "hub.module.scss"), "utf8"))], [true, true, true, 3, true, true]);
+      eq("R360 out of the sale one line names the next sale months; the next season's line stands only beside this season's fixed price",
+        [/moneySaleClosed: \["[^"]+", "Next pass sale: \{MONTH\} to \{MONTH2\} · \{WORD\}"\]/.test(texts),
+          pass.includes('const nextLine = locked && win !== null && (win.phase === "opening" || win.phase === "stepped");'), pass.includes("{nextLine && ("),
+          pass.includes('saleMask={win && win.phase === "closed" ? plan.saleMask : inForce.saleMask}')], [true, true, true, true]);
+    }
     // T27 the Lifts-tab toggle mirrors the tree tool: liftLine$ + liftLineToggle, ok panel only.
     const binds = fs.readFileSync(path.join(srcDir, "bindings.ts"), "utf8");
     eq("T27.1 lift generator: contract 12 or later (13 = T136), liftLine binding + liftLineToggle trigger, toggle on the Lifts tab only in the ok panel",
@@ -1407,7 +1429,11 @@ function run(srcDir) {
     // overview 19800 -> 19900, tools 14290 -> 14400: a T-bar's rope that is low or high names bars, not chairs (71 and 76 over).
     // tools 14400 -> 14470: why a T-bar's bottom station needs flatter ground, a refusal of its own (60 over).
     // history 2250 -> 1420, season 2080: the season totals and the income and cost mix moved to the season page.
-    const HUB_TEXT_BUDGET = { overview: 19900, trails: 11010, lifts: 2850, guests: 5650, buildings: 1360, money: 6190, history: 1420, season: 2080, build: 3570, tools: 14470 };
+    // overview 19900 -> 19790: the six texts of the loose trail ends left with their band rows (the trail's row marks them); the season tiles' tooltip
+    // and the temperature on the waiting-for-snow line came.
+    // money 6190 -> 6330: the slider's line for the next season's pass (own and automatic price), the whole automatic rule in the tooltip.
+    // trails 11010 -> 11050: Connect's tooltip says why a loose end matters (the sentence of the band row that left; 22 over), plus a small margin.
+    const HUB_TEXT_BUDGET = { overview: 19790, trails: 11050, lifts: 2850, guests: 5650, buildings: 1360, money: 6330, history: 1420, season: 2080, build: 3570, tools: 14470 };
     const VIEW_FILES = {
       overview: ["OverviewView", "StatusBlock", "ViewTiles", "SyncCard", "MergeCard", "MergedFold", "SnowReport", "TodayCard", "HubHeader", "StartCard", "BusCard"],
       trails: ["RunsView", "RunList", "RunPropControls", "QuickRunsControls", "ConvertCard", "TrailMap", "TreeControls", "SeasonDates"],
@@ -1717,15 +1743,10 @@ function run(srcDir) {
       [band.length, band[1].group.length, band[band.length - 1].row.code, R.bandSlots(band).more], [8, 4, 32, 7]);
   }
   {
-    // Ten loose trail ends fold into ONE band line that says ten (C# keeps 8 rows, each with count 10), and it opens the Runs view
+    // Loose trail ends draw no band row, however many C# sends, and a real problem behind them is the first row
     const loose = (n, total) => Array.from({ length: n }, (_, i) => P(A, 37, 1, { subject: E(100 + i), subjectTop: E(200), detail: i % 2, count: total }));
-    const folded = R.foldBandRows(loose(8, 10));
-    eq("T39.3 eight loose-end rows (count 10) fold to ONE band row that says 10 and clicks to the Runs view; one row stays plain",
-      [folded.length, folded[0].group.length, R.groupCount(folded[0].group), R.groupClick(37), R.bandSlots(folded).more,
-        R.foldBandRows(loose(1, 1)).length, R.groupCount(R.foldBandRows(loose(1, 1))[0].group), R.groupClick(5), R.groupCount(R.foldBandRows([P(A, 5, 2), P(A, 5, 2)])[0].group)],
-      [1, 8, 10, "runsView", 0, 1, 1, "liftsView", 2]);
-    eq("T39.4 two loose ends beside a No power row: two band lines, 1 more problem",
-      [R.foldBandRows(loose(2, 2).concat([P(A, 6, 2, { name: "Lift 1" })])).length, R.bandSlots(R.foldBandRows(loose(2, 2).concat([P(A, 6, 2, { name: "Lift 1" })]))).more], [2, 1]);
+    eq("T39.3 eight loose-end rows (count 10) draw no band row; beside a No power row: one band line, no more problems",
+      [R.bandRowsOf(loose(8, 10), A).length, R.foldBandRows(R.bandRowsOf(loose(2, 2).concat([P(A, 6, 2, { name: "Lift 1" })]), A)).map((b) => b.row.code)], [0, [6]]);
     // The pager moves a section heading (with its divider and PagePart) to the next page with its board
     // rows: 0 PagePart, 1 content, 2 PagePart, 3 divider, 4 heading, 5 board (does not fit). A heading at a page start stays.
     const h = [false, false, false, false, true, false], m = [true, false, true, true, false, false], ht = [0, 40, 0, 9, 30, 200];
@@ -1804,6 +1825,8 @@ function run(srcDir) {
       dockMore: "calc(22rem * var(--fontScale))",
       // the trail map's area card: a list row, an icon button
       mapAreaLine: "calc(22rem * var(--fontScale))", mapIconAct: "calc(22rem * var(--fontScale))",
+      // "Use the default" beside an own price (MoneyView), as the pen
+      priceDefault: "calc(22rem * var(--fontScale))",
       // tiles
       tile: "calc(33.1rem * var(--fontScale) + 36.315rem * var(--fontScaleChange) + 8.5rem)",
       buildTile: "calc(12rem + 44rem * var(--fontScale))",
@@ -2581,9 +2604,9 @@ function run(srcDir) {
         [R.LESSON_PRICE_STEP, R.LESSON_PRICE_SPAN, R.LESSON_FACTOR_MAX, 9, 4, 5]);
     }
     const lp = fs.readFileSync(path.join(srcDir, "hub", "LessonPrice.tsx"), "utf8"), mv = fs.readFileSync(path.join(srcDir, "hub", "MoneyView.tsx"), "utf8");
-    eq("LP.5 the control sends the area's own price, the button goes back to the default, and it stands under the pass plan",
+    eq("LP.5 the control sends the area's own price, the button goes back to the default, and it stands under the ticket price in the Prices fold",
       [lp.includes("onCommit={(v) => hubTriggers.setAreaLesson(sign, v)}") && lp.includes("heat={(v) => demandHeat(lessonFactorPct(v, fair))}"), mv.includes("hubTriggers.setAreaUseDefault(row.sign, 3)"),
-        /<PassLine [^>]*\/>\s*\{l && school !== "none" && school !== "unknown" && \(\s*<LessonPrice /.test(mv)], [true, true, true]);
+        /<PriceLine [^\n]*\n[^\n]*\/>\s*\{l && school !== "none" && school !== "unknown" && \(\s*<LessonPrice /.test(mv)], [true, true, true]);
   }
 
   // T317: the guests' own budgets (C# SkiBudgetRules; ResortBatch BudgetTests GB-7 and GB-8 hold the same rows)
@@ -3302,11 +3325,21 @@ function run(srcDir) {
       const texts = src("hubText.ts"), cs254 = (f) => fs.readFileSync(path.join(srcDir, "..", "..", "SkiResortMod", "Systems", f), "utf8");
       eq("T-r254.2 the texts and their places; C# publishes openSeason, hashes it and passes it to the season hint",
         [/statusLineSnow: \["[^"]+", "Closed: waiting for snow"\]/.test(texts), /schoolClosedNoTrail: \["[^"]+", "Closed: waiting for snow"\]/.test(texts),
-          src("StatusBlock.tsx").includes('kind === "snow") return <>{t(HUB_LOC.statusLineSnow)}</>'), src("TodayCard.tsx").includes("HUB_LOC.todayWinterTram : HUB_LOC.todayWinterClosed"),
+          /kind === "snow"\) return live\.topTempKnown\s*\? <LocText entry=\{HUB_FMT\.statusLineSnowTemp\}[^\n]*live\.topTempC, Unit\.Temperature[^\n]*\s*: <>\{t\(HUB_LOC\.statusLineSnow\)\}<\/>/.test(src("StatusBlock.tsx")), src("TodayCard.tsx").includes("HUB_LOC.todayWinterTram : HUB_LOC.todayWinterClosed"),
           /todayTipNewSnow: \[.*stands for a whole month/.test(texts) && src("SnowReport.tsx").includes("HUB_LOC.snowReportNew24Tip"),
           cs254("SkiResortStatsSystem.cs").includes("m_OffSeason.IsOffSeason(sign), live.OpenSeason,") && cs254("SkiResortStatsSystem.cs").includes("h = Mix(h, (r.OpenSeason ? 1u : 0u) | (r.SeasonOwn ? 2u : 0u)"),
           cs254("SkiResortHubUISystem.cs").includes('writer.PropertyName("openSeason");')],
         [true, true, true, true, true, true, true]);
+    }
+    {
+      // The tiles show totals while the area is closed for the season, never at night, in a storm, while it waits for snow or for the conversion
+      const S = BIND.LODGE_SEASON, os = (o) => Object.assign(ls(S.Summer, 0), { openSeason: false }, o);
+      eq("R360 tilesOffSeason: summer, fall and the area's own closed months; not the open season, not a running season, not the conversion, not unknown",
+        [os({}), os({ lodgeSeason: S.Autumn, seasonMonth: 3 }), os({ lodgeSeason: S.Winter, seasonMonth: 8, seasonOpen: 10, seasonClose: 1, seasonOwn: true }),
+          os({ openSeason: true, seasonMonth: 4 }), lv(3, true, { summer: false, seasonHint: 1 }), null].map((l) => R.tilesOffSeason(l, false)).concat(R.tilesOffSeason(os({ lodgeSeason: S.Winter, seasonMonth: 7 }), true)),
+        [true, true, true, false, false, false, false]);
+      const vt = fs.readFileSync(path.join(srcDir, "hub", "ViewTiles.tsx"), "utf8");
+      eq("R360 a lift that runs out of season keeps the open count on its tile", [vt.includes("if (lt && off && lt.open === 0) return numArgEl(lt.drawn);"), vt.includes("off && lt && lt.open === 0 ? HUB_LOC.tileTipOffSeason : HUB_LOC.tileTipLifts")], [true, true]);
     }
     // The ski season of an area: the map's months or the player's
     {
@@ -4653,10 +4686,11 @@ function run(srcDir) {
   {
     // loose trail ends (code 37) and the snow stake
     const hubRulesCs = fs.readFileSync(path.join(__dirname, "..", "..", "SkiResortMod", "Systems", "HubRules.cs"), "utf8");
-    eq("T-r206.1 code 37 TrailLooseEnd: the C# enum value; detail 0 = top, 1 = bottom; the click picks the trail; info glyph",
+    eq("T-r206.1 code 37 TrailLooseEnd: the C# enum value; no band row, for its top and its bottom: its trail's row marks it, and it hides no real problem",
       [BIND.PROBLEM.TrailLooseEnd, /TrailLooseEnd = (\d+),/.exec(hubRulesCs)?.[1] === "37", R.problemVariant(P(A, 37, 1, { detail: 0 })),
-        R.problemVariant(P(A, 37, 1, { detail: 1 })), R.problemClick(P(A, 37, 1)), R.problemIcon(P(A, 37, 1)).tone],
-      [37, true, "trailLooseEndTop", "trailLooseEndBottom", "trail", "info"]);
+        R.problemVariant(P(A, 37, 1, { detail: 1 })), R.bandRowsOf([P(A, 37, 1, { detail: 1 }), P(A, 4, 2, { pct: 50 })], A).map((p) => p.code),
+        /p\.joinTop !== null \|\| p\.joinBottom !== null\) && <Glyph src="Media\/Glyphs\/Warning\.svg"/.test(fs.readFileSync(path.join(srcDir, "hub", "RunList.tsx"), "utf8"))],
+      [37, true, null, null, [4], true]);
     const st = (d, n, inches) => { const s = R.snowStake(d, n, inches); return s && [Math.round(s.topCm), +s.depthAt.toFixed(3), +s.newFromAt.toFixed(3), s.ticks.length,
       s.ticks.filter((k) => k.label !== null).map((k) => k.label)]; };
     eq("T-r206.2 snowStake: unknown depth none; 0 in, 30 in with 18 cm new, 120 in the short scale; 150 in and 315 in the tall one (the map's top fits)",

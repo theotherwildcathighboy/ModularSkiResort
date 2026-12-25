@@ -94,11 +94,11 @@ Rules for a change:
 
 - **Next season:** the plan of a season is fixed when the first pass is sold. If nobody buys one, it is fixed after the last month on sale. A change after that, in the hub or in Options, applies from the next season. A change before that applies to this season. The hub shows it as a *Next season* line.
 - **Where a pass is good:** a pass of the default plan is also good at other areas on the default plan that season. Their early price must be at most **25 %** above what the household paid. So two ski areas that ask 720 and 740 share their passes. A pass for 1,200 is good at an area that asks 260. A pass for 260 is not good at an area that asks 1,200. An area whose price is not fixed yet takes every such pass. When the ski area that sold a pass is gone, the pass is good at every area on the default plan. A pass from an area with its own plan is good only there. At another area its holder pays the day ticket. When the nearest area is sold out, a household can buy from the next one. Such a pass is good only there. A pass from before the per-area prices is good at every area. A pass sold before version 1.2.0 stays good everywhere it was.
-- **Words:** the pass slider says how many buyers a price puts off. It goes from *no buyers put off* to *most buyers put off*. When the sale has reached its limit, a line below says *Sold out*. It gives the passes sold, the limit and what sets it.
+- **Words:** the pass slider says how many buyers a price puts off. It goes from *no buyers put off* to *most buyers put off*. When the sale has reached its limit, a line below says *Sold out*. It gives the valid passes, the limit and what sets it.
 
 ### The Automatic Price
 
-The early price of the default plan is **6 day tickets** of the ski area, **1,200** at most. It snaps to a step of **20**. The hub shows it as *automatic*, with the ticket it counts.
+The early price of the default plan is **6 day tickets** of the ski area, **1,200** at most. It snaps to a step of **20**. The hub shows it as *automatic*. The tooltip gives the rule.
 
 | Day ticket | Season pass |
 |---|---|
@@ -172,7 +172,7 @@ A pass plan with your own price follows the season too. Only a change on the 12-
 - **Buy time:** each household has its own time in the months on sale, and most buy early. With the default plan, **44 %** of them buy in the first month.
 - **Sale at home:** from the first month on sale, once per game hour per ski area. Nothing needs to be open: households judge the resort as if every run, lodge and the Ski School were open. They need a lodge with a road near the runs, open or closed. A household belongs to the ski area with the nearest lodge. Hub row: *Passes bought from home*.
 - **Limit:** a pass covers a household. A ski area sells at most as many passes as it has room for guests on one full day. The count is for every trail, lift and lodge open. An early price that puts buyers off lowers the limit by the same share. The price rises, the ticket and the time of year do not change it.
-- **Where it shows:** the tooltip of the sale line in the Finances view, only while a sale is open. It says how many passes are sold, where the sale stops, and whether the trails, the lifts or the lodges set the limit.
+- **Where it shows:** the tooltip of the sale line in the Finances view, only while a sale is open. It says how many passes are valid, where the sale stops, and whether the trails, the lifts or the lodges set the limit.
 - **Sold out:** the sale stops at the limit. Households then pay day tickets, and they can still buy when the limit rises. Passes that are already sold stay good until the end of their season.
 - **To raise the limit:** add what sets it: trails, lifts or lodges.
 - **Later buyers:** a household that moved in, or lived out of reach, decides on its first ski day while the sale is open. After the last month on sale, first arrivals pay day tickets.

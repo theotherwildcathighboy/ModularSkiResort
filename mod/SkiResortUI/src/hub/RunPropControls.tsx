@@ -187,6 +187,7 @@ function TrailPropRows({ row, editing, draw, parkWhy, stats, joins }: { row: Run
             tip={<TipLines lines={[
               joins.top !== null && <LocText key="top" entry={HUB_FMT.trailJoinEndTop} args={{ NAME: joins.top }} />,
               joins.bottom !== null && <LocText key="bottom" entry={HUB_FMT.trailJoinEndBottom} args={{ NAME: joins.bottom }} />,
+              !catTrack && t(HUB_LOC.trailJoinEndWhy),   // skiers do not count for a cat track
               t(catTrack ? HUB_LOC.trailJoinEndTrackTip : HUB_LOC.trailJoinEndTip),
             ]} />} />
         )}

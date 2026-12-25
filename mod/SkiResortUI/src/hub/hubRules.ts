@@ -88,7 +88,7 @@ export type ProblemVariant =
   | "skiDaysCannotReach" | "skiDaysOutOfTime" | "skiDaysNoGuestsNear" | "noParkingNearLodge" | "lodgeNotSlopeside"
   | "mixedLiftTypes" | "summitLodgeNotLiftServed" | "schoolNoGreenRun" | "schoolsNotLinked"
   | "depotNoRoad" | "depotNoLine" | "liftBend" | "liftTrainLimit" | "liftLowSpan" | "hazardClosed" | "hazardDebris"
-  | "liftNoRidersWay" | "liftNoRidersUnfed" | "liftLongLine" | "trailLooseEndTop" | "trailLooseEndBottom";
+  | "liftNoRidersWay" | "liftNoRidersUnfed" | "liftLongLine";
 
 export function problemVariant(p: ProblemRow): ProblemVariant | null {
   switch (p.code) {
@@ -131,7 +131,9 @@ export function problemVariant(p: ProblemRow): ProblemVariant | null {
     case PROBLEM.LiftNoRiders: return p.detail === LIFT_FEED.OnlyFromUnfed ? "liftNoRidersUnfed" : "liftNoRidersWay";
     case PROBLEM.LiftLongLine: return "liftLongLine";
     case PROBLEM.SkiDaysOutOfTime: return "skiDaysOutOfTime";
-    case PROBLEM.TrailLooseEnd: return p.detail === 1 ? "trailLooseEndBottom" : "trailLooseEndTop";
+    // no band row: a loose end stood there all year and pushed the real problems into "more". The trail's own row marks it (RunRow.joinTop /
+    // joinBottom: the warning glyph, its tooltip and Connect)
+    case PROBLEM.TrailLooseEnd: return null;
     default: return null;
   }
 }
@@ -172,7 +174,7 @@ export function problemIcon(p: ProblemRow | null): ProblemIcon {
   return { kind: "glyph", src: GLYPH_INFO, tone: "info" };
 }
 
-export type ProblemClick = "sign" | "lift" | "liftsView" | "runsView" | "trail" | null;
+export type ProblemClick = "sign" | "lift" | "liftsView" | "runsView" | null;
 
 /** What a click on a band row does. "sign" = fly to `subject`. The subject is a building: the sign, or for
  *  LodgeNoRoad the lodge. By code:
@@ -184,8 +186,7 @@ export type ProblemClick = "sign" | "lift" | "liftsView" | "runsView" | "trail" 
  *  MixedLiftTypes (23) is a lift row. Its click flies to the lift (to its gap while a section is missing), like LiftUnfinished.
  *  LiftBend (30) sends the bent tower's node as its subject, with a null subjectTop. focusLift flies to that tower.
  *  LiftTrainLimit (31) does the same with its tower.
- *  LiftLowSpan (32) sends the low span's edge. focusLift flies to its lowest carrier point.
- *  TrailLooseEnd (37): "trail", the Runs view with `subject` (the trail) picked, as a click on its row. */
+ *  LiftLowSpan (32) sends the low span's edge. focusLift flies to its lowest carrier point. */
 export function problemClick(p: ProblemRow): ProblemClick {
   switch (p.code) {
     case PROBLEM.NoLodge: case PROBLEM.LodgesAllOff: case PROBLEM.LodgesSomeOff: case PROBLEM.Efficiency:
@@ -203,7 +204,6 @@ export function problemClick(p: ProblemRow): ProblemClick {
     case PROBLEM.NoRuns: case PROBLEM.RunsUnserved: case PROBLEM.RunsUnrateable: case PROBLEM.RunsRating:
     case PROBLEM.RunsFlat: case PROBLEM.HazardClosed: case PROBLEM.HazardDebris:
       return "runsView";
-    case PROBLEM.TrailLooseEnd: return "trail";   // the Runs view with the trail picked (its row has Join loose end)
     default: return null;
   }
 }
@@ -219,22 +219,9 @@ export function bandSlots<T>(rows: readonly T[]): { slots: Array<T | null>; more
 }
 
 
-/** Codes whose rows fold into one band line. The lift codes list lift names; TrailLooseEnd (one row per trail end, each carrying the area's whole
- *  count) reads "N trail ends stop short of another trail". */
+/** Codes whose rows fold into one band line, which lists the lift names. TrailLooseEnd is here for the C# mirror (HubRules.FoldedCodes, the cut to
+ *  MaxBandRows); it has no band row (problemVariant). */
 export const FOLDED_PROBLEM_CODES: readonly number[] = [PROBLEM.LiftUnfinished, PROBLEM.LiftNoPower, PROBLEM.LiftSectionMissing, PROBLEM.TrailLooseEnd];
-
-/** What a click on a folded line opens: the Lifts view for the lift codes, the Runs view (the Trails page, where each trail row has its
- *  Connect button) for the loose trail ends. */
-export function groupClick(code: number): ProblemClick {
-  return code === PROBLEM.TrailLooseEnd ? "runsView" : "liftsView";
-}
-
-/** The number a folded line says: the rows it holds, or the area's whole count when C# cut the rows (TrailLooseEnd rows carry it as count). */
-export function groupCount(group: readonly ProblemRow[]): number {
-  let n = group.length;
-  if (group.length > 0 && group[0].code === PROBLEM.TrailLooseEnd) for (const p of group) if (p.count > n) n = p.count;
-  return n;
-}
 
 /** One band row as drawn. `row` is the first row of its code, so the rank is C#'s. `group` holds every row it stands for, in C#'s
  *  order (length 1 for a plain row). */
@@ -2932,6 +2919,12 @@ export function closedSeasonLine(l: ResortLive | null | undefined, waiting: bool
   if (waiting && (open || season === LODGE_SEASON.Spring)) return "convert";
   if (open) return "snow";
   return l && (own || todayAutumn(l)) ? "autumn" : "summer";
+}
+
+/** The Trails, Lifts and Buildings tiles show how many the area has, not "0 / 8", while the area is closed for the season (the status line's summer and
+ *  off-season lines). In the open season with no open trail, at night or in a storm the open count is the news and stays. */
+export function tilesOffSeason(l: ResortLive | null | undefined, waiting: boolean): boolean {
+  return todaySummer(l ?? null) && closedWhy(l, waiting) === "offSeason";
 }
 
 /** Months before the climate winter a trail may open (C# SnowGunPlumeRules.OpenMonthsBeforeWinter). */

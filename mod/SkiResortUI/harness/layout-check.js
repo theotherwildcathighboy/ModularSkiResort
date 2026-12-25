@@ -264,6 +264,8 @@
   function folds() { const p = panel(); return p ? qa(cls("foldRow"), p).filter((e) => !/lodgeRow|seasonLink/.test(e.className)) : []; }
   function openFolds() { const p = panel(); return p ? qa(cls("foldRowOpen"), p) : []; }
   async function closeFolds() { for (const f of openFolds()) { f.click(); await settle(); } }
+  // The views whose folds this page has touched: before that a view shows its default folds (hubState FOLD_DEFAULT)
+  const foldsTouched = new Set();
 
   // The player-chosen names of the current scenario (every string "name" field: lifts, runs, areas, problem subjects). A cut line in a
   // class that holds such a name (test-hub-layout.js NAME_LINES) is allowed only when the line holds one of them (round 624).
@@ -588,6 +590,17 @@
       const flash = await switchFrames(v);
       if (flash.length) fail(`a frame after the switch to view ${v} showed rows past the box (T298): ${JSON.stringify(flash.slice(0, 3))}`);
       await settle();
+      if (!foldsTouched.has(v)) {
+        await allPages(v, "first look (default folds)");
+        // the open Prices fold must leave the month's result on the first page at the hub's normal size
+        if (/Finances/.test(tiles()[v].textContent) && fs === 1 && window.innerWidth === 1920 && window.innerHeight === 1080) {
+          tiles()[v].click();
+          await settle();
+          const net = qa("div", q(cls("viewSlot"), panel())).find((e) => !e.children.length && /^Net so far$/.test(e.textContent.trim()) && e.getClientRects().length);
+          if (pagerNow()[0] === 1 && !net) fail("Net so far is not on the first page with the default folds");
+        }
+        foldsTouched.add(v);
+      }
       await closeFolds();
       await settle();
       const pt = await allPages(v, "default");
@@ -886,7 +899,7 @@
 
   /**
    * T284 price edges (owner harness pass, 2026-11-21: "page jumps around a lot, and the slider acts weird and disappears if I jump to
-   * 0"). The Finances view with the Income fold open, on every page that shows a price control, with this season's plan locked and
+   * 0"). The Finances view with the Prices and Season pass folds open, on every page that shows a price control, with this season's plan locked and
    * not locked. On each page the pass uses the controls the player sees there, as the player does: each slider dragged to its
    * minimum, its maximum and back, every month chip clicked (one that is on too), both "Use the default" buttons. After each edit:
    *   - the view shows the same page with the same first row (the pager never moves the view under an edit),
@@ -1347,10 +1360,12 @@
     tiles()[money].click();
     await settle();
     await closeFolds();
-    const income = folds().find((f) => /Income/.test(f.textContent));
-    if (!income) { fail("no Income fold"); return; }
-    income.click();
-    await settle();
+    for (const re of [/^Prices/, /^Season pass/]) {
+      const f = folds().find((e) => re.test(e.textContent.trim()));
+      if (!f) { fail(`no fold ${re}`); return; }
+      f.click();
+      await settle();
+    }
     const sign = H().get("selectedResort");
     const setLive = (patch) => H().set("resortLive", (H().get("resortLive") || []).map((l) => (l.sign && sign && l.sign.index === sign.index ? Object.assign({}, l, patch) : l)));
     const api = window["cs2/api"];
@@ -1399,7 +1414,7 @@
       const s = slot();
       const sl = qa(cls("sliderHit"), s).map((h) => h.parentElement).filter((e) => shownRow(e));
       const chips = qa(cls("monthChip"), s).filter((e) => shownRow(e));
-      const defs = qa("button", s).filter((b) => b.closest(cls("priceDefaultRow")) && shownRow(b));
+      const defs = qa(cls("priceDefault"), s).filter((b) => shownRow(b));
       return { sl, chips, defs };
     };
     for (const locked of [true, false]) {
@@ -1525,7 +1540,7 @@
     if (p.get("tab")) { const b = familyButton(p.get("tab")); if (b) await openTab(b); }   // r25: a family (data-family) or an old tab name
     if (p.get("fold")) { const f = folds()[Number(p.get("fold"))]; if (f) { f.click(); await settle(); } }
     // 1.1 hub life: open folds by their text (foldText, a regex; every match), or every fold of the view (allFolds), and the Today card.
-    if (p.get("foldText")) { const re = new RegExp(p.get("foldText"), "i"); for (const f of folds().filter((x) => re.test(x.textContent))) { f.click(); await settle(); } }
+    if (p.get("foldText")) { const re = new RegExp(p.get("foldText"), "i"); for (const f of folds().filter((x) => re.test(x.textContent) && !/foldRowOpen/.test(x.className))) { f.click(); await settle(); } }
     if (p.get("allFolds")) { const n = folds().length; for (let i = 0; i < n; i++) { const f = folds()[i]; if (f && !/foldRowOpen/.test(f.className)) { f.click(); await settle(); } } }
     if (p.get("today")) { const b = q(cls("statusButton"), panel()); if (b) { b.click(); await settle(); } }
     if (p.get("page")) { for (let i = 1; i < Number(p.get("page")); i++) { const b = pagerButton("next"); if (b) { b.click(); await settle(); } } }

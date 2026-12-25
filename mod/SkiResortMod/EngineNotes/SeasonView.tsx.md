@@ -3,7 +3,7 @@
 One page answers one question: how was the season of this ski area, and what is there to improve? The order is picture, totals,
 findings, income and costs.
 
-- **Way in:** the row "Ski season 2028/29" with its result (`SeasonLink`). It stands first in Finances and above the History charts. In summer
+- **Way in:** the row "Ski season 2028/29" with its result (`SeasonLink`). It stands under the net in Finances and above the History charts. In summer
   the History page opens with the closed-season note, so the row stands right under that note. The page has no tile of its own.
 - **Way out:** any tile, or the History button in the header. The button is lit on this page too and opens History.
 - **Year chart:** the same chart, colors and tooltip as the Finances chart of History, for the twelve months of one season. The season before is gray

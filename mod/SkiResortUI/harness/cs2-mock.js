@@ -257,6 +257,8 @@
   // Vanilla's own money wrapper (en-US), for parts.tsx shortMoneyText: the hub's source holds no cent mark (check-bundle glyph list).
   const dict = { "Common.VALUE_MONEY": "{SIGN}¢{VALUE}" };
   const thousands = (n) => Math.round(n).toLocaleString("en-US");
+  // Vanilla zc with Common.VALUE_MONEY "{SIGN}¢{VALUE}": the minus stands before the currency sign ("-¢34,155")
+  const money = (v, plus) => (Math.round(v) < 0 ? "-" : plus) + "¢" + thousands(Math.abs(v));
   const dec1 = (n) => { const s = (Math.round(n * 10) / 10).toFixed(1); return s.endsWith(".0") ? s.slice(0, -2) : s; };
   // Vanilla Xc (installed index.js): under 100 one decimal (a trailing .0 dropped), else whole, with thousands separators. The km / mi / ac / km² and
   // the rounded integers use it, so "2,483 km" and "173k" read as in the game (the old dec1 wrote "2483 km").
@@ -282,9 +284,9 @@
       case Unit.Angle: return sign + dec1(v) + "°";
       case Unit.Percentage: return sign + thousands(v) + "%";
       case Unit.PercentageSingleFraction: return sign + dec1(v) + "%";
-      case Unit.Money: return sign + "¢" + thousands(v);
-      case Unit.MoneyPerMonth: return sign + "¢" + thousands(v) + "/month";
-      case Unit.MoneyPerHour: return sign + "¢" + thousands(v) + "/h";
+      case Unit.Money: return money(v, sign);
+      case Unit.MoneyPerMonth: return money(v, sign) + "/month";
+      case Unit.MoneyPerHour: return money(v, sign) + "/h";
       case Unit.IntegerPerMonth: return sign + thousands(v) + "/month";
       case Unit.IntegerPerHour: return sign + thousands(v) + "/h";
       case Unit.FloatSingleFraction: return sign + dec1(v);
