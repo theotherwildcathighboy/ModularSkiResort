@@ -1,6 +1,6 @@
 // The T-bar in the chair mover: loaded bars lean and slide so that their riders' feet stay on the snow (TBarRules.PoseOnLane). The mover job
 // reads no terrain. The reach is baked every ReachStepM along the up lane: at once when the arrays are rebuilt (riders must not jump), and
-// again by a Burst job every RebakeFrames per line, so a changed terrain or track shows within seconds. One line per frame.
+// again by a Burst job every RebakeFrames per line, so a changed terrain shows within seconds. New snow under the riders bakes at once.
 // Which bars are loaded comes from SkiRiderSystem at every pass and is not saved. A city without a T-bar pays one int test per carrier.
 // Threading: every array here is written on the main thread after MoverCompleteJob, which completes the bake job too. The bake reads the
 // terrain heights as a registered CPU reader and never waits for them.
@@ -29,6 +29,8 @@ namespace SkiResortMod.Systems
         {
             public TBarLane Lane;
             public int Loop, ChairFirst, BarFirst, BarCount;
+            public int LiftFirst, LiftCount;   // the snow under the riders, one value per row of the track (m_TBarLift)
+            public uint LiftStamp;             // TBarTrackSystem.LiftStampOf of those values
             public double ClockS;   // this pass's clock (the release ease)
         }
 
@@ -45,12 +47,18 @@ namespace SkiResortMod.Systems
             public float Get(int index) => Array[index];
         }
 
-        /// <summary>The terrain under the riders, <see cref="LiftM"/> higher (the drawn track).</summary>
-        private struct TerrainGround : ITBarGround
+        /// <summary>The terrain under the riders, plus the drawn snow there. AtM = the rope point's meters past the track's first row.</summary>
+        private struct SnowGround : ITBarGround
         {
             public TerrainHeightData Heights;
-            public float LiftM;
-            public float HeightAt(float2 xz) => TerrainUtils.SampleHeight(ref Heights, new float3(xz.x, 0f, xz.y)) + LiftM;
+            public ReachList Lifts;
+            public int LiftFirst, LiftCount;
+            public float2 Rope, Dir;
+            public float AtM;
+
+            public float HeightAt(float2 xz) =>
+                TerrainUtils.SampleHeight(ref Heights, new float3(xz.x, 0f, xz.y)) +
+                TBarTrackRules.LiftAlong(ref Lifts, LiftFirst, LiftCount, AtM + math.dot(xz - Rope, Dir));
         }
 
         /// <summary>The raw reach of a pulling bar every ReachStepM along one up lane, and the least and the most of the ride.</summary>
@@ -62,7 +70,8 @@ namespace SkiResortMod.Systems
             public int SegFirst, SegCount;
             public double Length;
             public TBarLane Lane;
-            public float LiftM;
+            [ReadOnly] public NativeArray<float> Lifts;
+            public int LiftFirst, LiftCount;
             public int OutFirst;
             public NativeArray<float> Out;   // the mover's array (rebuild) or the job's own
             public NativeArray<float> Range;
@@ -70,13 +79,16 @@ namespace SkiResortMod.Systems
             public void Execute()
             {
                 var segments = new NativeSegments { Array = Segments };
-                var ground = new TerrainGround { Heights = Heights, LiftM = LiftM };
+                var ground = new SnowGround { Heights = Heights, Lifts = new ReachList { Array = Lifts }, LiftFirst = LiftFirst, LiftCount = LiftCount };
                 float min = float.MaxValue, max = float.MinValue;
                 for (int i = 0; i < Lane.Count; i++)
                 {
                     float u = i * TBarRules.ReachStepM;
                     LiftLoopSampler.Sample(ref segments, SegFirst, SegCount, (Lane.StartS + u) % Length, out float3 rope, out float3 tangent);
-                    float reach = TBarRules.RawReach(ref ground, rope, math.normalizesafe(tangent.xz, new float2(0f, 1f)));
+                    ground.Rope = rope.xz;
+                    ground.Dir = math.normalizesafe(tangent.xz, new float2(0f, 1f));
+                    ground.AtM = u - TBarTrackRules.PathFromM;
+                    float reach = TBarRules.RawReach(ref ground, rope, ground.Dir);
                     Out[OutFirst + i] = reach;
                     if (u < TBarRules.LoadEaseFromM || u > Lane.TopM - TBarRules.LetGoM)
                         continue;
@@ -90,7 +102,7 @@ namespace SkiResortMod.Systems
 
         private NativeList<TBarLoop> m_TBars;
         private NativeList<TBarBar> m_TBarBars;
-        private NativeList<float> m_TBarReach;
+        private NativeList<float> m_TBarReach, m_TBarLift;
         private NativeArray<float> m_TBarBake, m_TBarRange;
         private JobHandle m_TBarHandle;
         private int m_TBarBaking = -1, m_TBarNext, m_TBarFrames;   // the T-bar loop in the job, the next one, frames since the last
@@ -105,6 +117,7 @@ namespace SkiResortMod.Systems
             m_TBars = new NativeList<TBarLoop>(4, Allocator.Persistent);
             m_TBarBars = new NativeList<TBarBar>(64, Allocator.Persistent);
             m_TBarReach = new NativeList<float>(512, Allocator.Persistent);
+            m_TBarLift = new NativeList<float>(512, Allocator.Persistent);
             m_TBarRange = new NativeArray<float>(2, Allocator.Persistent);
             m_TBarTerrain = World.GetOrCreateSystemManaged<TerrainSystem>();
         }
@@ -116,6 +129,7 @@ namespace SkiResortMod.Systems
             m_TBars.Dispose();
             m_TBarBars.Dispose();
             m_TBarReach.Dispose();
+            m_TBarLift.Dispose();
             m_TBarRange.Dispose();
             if (m_TBarBake.IsCreated)
                 m_TBarBake.Dispose();
@@ -153,6 +167,7 @@ namespace SkiResortMod.Systems
             m_TBars.Clear();
             m_TBarBars.Clear();
             m_TBarReach.Clear();
+            m_TBarLift.Clear();
             m_TBarUnbaked = false;
             int chairFirst = 0;
             for (int l = 0; l < m_LoopCache.m_Loops.Count; l++)
@@ -163,7 +178,16 @@ namespace SkiResortMod.Systems
                 if (loop.m_TypeIndex >= 0 && SkiCatalog.LiftByIndex(loop.m_TypeIndex)?.Id == "tbar")
                 {
                     loop.m_TBar = m_TBars.Length;
-                    m_TBars.Add(new TBarLoop { Lane = LaneOf(loop), Loop = l, ChairFirst = chairFirst, BarFirst = m_TBarBars.Length, BarCount = count });
+                    TBarLane lane = LaneOf(loop);
+                    var line = new TBarLoop
+                    {
+                        Lane = lane, Loop = l, ChairFirst = chairFirst, BarFirst = m_TBarBars.Length, BarCount = count,
+                        LiftFirst = m_TBarLift.Length, LiftCount = TBarTrackRules.RowsOf(lane.TopM),
+                    };
+                    for (int i = 0; i < line.LiftCount; i++)
+                        m_TBarLift.Add(0f);
+                    TakeLifts(ref line);
+                    m_TBars.Add(line);
                     for (int i = 0; i < count; i++)
                         m_TBarBars.Add(new TBarBar { ReleasedAt = -1.0, EmptyYaw = TBarRules.EmptyYaw(i) });
                     JobLoop jl = m_JobLoops[l];
@@ -225,7 +249,7 @@ namespace SkiResortMod.Systems
             var job = new BakeReachJob
             {
                 Segments = m_JobSegments.AsArray(), Heights = heights, SegFirst = jl.SegFirst, SegCount = jl.SegCount, Length = jl.Length, Lane = line.Lane,
-                LiftM = TBarTrackLiftM(m_LoopCache.m_Loops[line.Loop]), OutFirst = now ? line.Lane.First : 0, Out = now ? m_TBarReach.AsArray() : m_TBarBake,
+                Lifts = m_TBarLift.AsArray(), LiftFirst = line.LiftFirst, LiftCount = line.LiftCount, OutFirst = now ? line.Lane.First : 0, Out = now ? m_TBarReach.AsArray() : m_TBarBake,
                 Range = m_TBarRange,
             };
             if (now)
@@ -239,12 +263,32 @@ namespace SkiResortMod.Systems
             m_TBarBaking = t;
         }
 
-        /// <summary>The drawn snow over the bare terrain under the riders, m.</summary>
-        private float TBarTrackLiftM(LiftLoopCache.Loop loop)
+        private uint LiftStampOf(in TBarLoop line)
         {
             if (m_TBarTracks == null)
                 m_TBarTracks = World.GetExistingSystemManaged<TBarTrackSystem>();
-            return m_TBarTracks != null ? m_TBarTracks.LiftOf(loop.m_BaseStation) : 0f;
+            return m_TBarTracks != null ? m_TBarTracks.LiftStampOf(m_LoopCache.m_Loops[line.Loop].m_BaseStation) : 0u;
+        }
+
+        /// <summary>The drawn snow under the riders of this line as it is now.</summary>
+        private void TakeLifts(ref TBarLoop line)
+        {
+            line.LiftStamp = LiftStampOf(line);
+            List<float> lifts = line.LiftStamp != 0u ? m_TBarTracks.LiftsOf(m_LoopCache.m_Loops[line.Loop].m_BaseStation) : null;
+            for (int i = 0; i < line.LiftCount; i++)
+                m_TBarLift[line.LiftFirst + i] = lifts != null && i < lifts.Count ? lifts[i] : 0f;
+        }
+
+        /// <summary>The drawn snow under a line's riders changed since its last bake. The next pass runs then, also while the game is paused:
+        /// it bakes that line at once and writes the poses.</summary>
+        private bool TBarSnowMoved()
+        {
+            if (m_MoverArraysDirty || !m_MoverAllocated)
+                return false;
+            for (int t = 0; t < m_TBars.Length; t++)
+                if (LiftStampOf(m_TBars[t]) != m_TBars[t].LiftStamp)
+                    return true;
+            return false;
         }
 
         private TBarTrackSystem m_TBarTracks;   // resolved lazily (GetExistingSystemManaged, never created here)
@@ -272,9 +316,10 @@ namespace SkiResortMod.Systems
             dir.Clear();
             TBarLoop t = m_TBars[line];
             LiftLoopCache.Loop loop = m_LoopCache.m_Loops[t.Loop];
-            float from = TBarRules.LoadEaseFromM - TBarTrackRules.BeforeLoadM, to = t.Lane.TopM - TBarRules.LetGoM + TBarTrackRules.FlareLengthM;
-            for (float u = from; u <= to; u += TBarTrackRules.RowStepM)
+            int rows = TBarTrackRules.RowsOf(t.Lane.TopM);
+            for (int r = 0; r < rows; r++)
             {
+                float u = TBarTrackRules.PathFromM + r * TBarTrackRules.RowStepM;
                 LiftLoopCache.Sample(loop, (t.Lane.StartS + u) % loop.m_Length, out float3 rope, out float3 tangent);
                 at.Add(rope.xz);
                 dir.Add(math.normalizesafe(tangent.xz, new float2(0f, 1f)));
@@ -309,7 +354,17 @@ namespace SkiResortMod.Systems
             {
                 TBarLoop line = m_TBars[t];
                 line.ClockS = timeS;
+                bool snow = LiftStampOf(line) != line.LiftStamp;
+                if (snow)
+                    TakeLifts(ref line);
                 m_TBars[t] = line;
+                if (snow)
+                {
+                    Bake(t, now: true);
+                    LiftLoopCache.Loop loop = m_LoopCache.m_Loops[line.Loop];
+                    if (m_Holds.TryGetValue(HoldKey(loop.m_BaseStation, loop.m_TopStation), out LoopHold hold))
+                        hold.PoseDirty = true;   // a stopped lift writes its bars once
+                }
                 List<Entity> chairs = m_LoopCache.m_Loops[line.Loop].m_Chairs;
                 for (int i = 0; i < line.BarCount; i++)
                 {

@@ -12,7 +12,8 @@ than the station, and a cut does nothing there.
 
 A pad that only cuts stands in a pit: on a slope of 22 % the top station was 6 m under the ground behind it. So the top station also fills.
 `StationAlign.FillM` gives the height over the lowest ground of the pad: half of the pad's rise. The filled edge makes a ramp of 8 m.
-This ramp stays under 42 % (`TBarRules.FillRampGrade`), so a steep hill gets less fill. At 22 % the fill is 1.6 m and the station is 4.6 m deep.
+This ramp stays under 42 % (`TBarRules.FillRampGrade`), so a steep hill gets less fill. The ramp lies outside the pad, on the
+line side, so the slope of the ground there sets the limit. At 22 % the fill is 1.6 m and the station is 4.6 m deep.
 The base station cannot do this. Its front stands at a road, and the game sets its height there.
 
 - `CalculateHeight` adds `PlaceableObjectData.m_PlacementOffset.y`. While the tool holds the top station, the system sets this offset

@@ -104,6 +104,16 @@ namespace SkiResortMod.Systems
             return inside >= 0f ? lift : lift * math.saturate(1f + inside / OutsideFadeM);
         }
 
+        /// <summary>The ribbon draws snow at this point of the trail (the arguments of SurfaceLift).</summary>
+        public static bool Drawn(float depthM, float halfM, float offM, float atM, in RibbonFrame f)
+        {
+            float cover = TrailRibbonRules.Cover(depthM);
+            if (!(cover > 0f) || !(f.Show > 0f))
+                return false;
+            Vertex(TopLift(depthM, f.Seed), cover, halfM, offM, atM, f, true, out float inside);
+            return inside > 0f;
+        }
+
         /// <summary>LiftAt at one point, m, and how far inside the drawn outline it is (<paramref name="inside"/>, m; negative outside).
         /// <paramref name="visibleJoin"/>: at a joined end, the higher of this ribbon and the neighbor's (VisibleJoin).</summary>
         private static float Vertex(float top, float cover, float halfM, float offM, float atM, in RibbonFrame f, bool visibleJoin, out float inside)

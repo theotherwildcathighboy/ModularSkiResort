@@ -923,13 +923,15 @@ namespace LiftBatch
             {
                 at.Add(new float2(500f, -200f) + right * TBarRules.HalfGaugeM + d * r);
                 dir.Add(d);
-                drawn.Add(r != 40 && r != 41 && r != 80);
+                for (int c = 0; c < TBarTrackRules.Cells && r + 1 < rows; c++)
+                    drawn.Add(r != 40 && r != 41 && r != 80 && (r < 90 || r > 99 || c < 5));   // two gaps, and a trail over the outer cells
             }
-            TBarTrackPlan plan = TBarTrackRules.Lay(at, dir, drawn, 11.2f);
-            if (!Check(plan != null && plan.Pieces == 3 && plan.Rows == rows - 3, "TB-33", $"{plan?.Pieces} pieces, {plan?.Rows} rows"))
-                return;
-            int n = plan.Xz.Length, flat = 0, over = 0;
-            Check(plan.Lift.Length == n && plan.Uv.Length == n && plan.Tangent.Length == n, "TB-33", "the arrays differ in length");
+            var plan = new TBarTrackPlan();
+            TBarTrackRules.Grid(plan, at, dir, 11.2f);
+            int cells = TBarTrackRules.Faces(plan, rows, drawn), wanted = drawn.FindAll(x => x).Count;
+            Check(cells == wanted, "TB-33", $"{cells} cells, expected {wanted}");
+            int n = plan.Xz.Count, flat = 0, over = 0;
+            Check(n == rows * 2 * TBarTrackRules.Columns && plan.Lift.Count == n && plan.Uv.Count == n && plan.Tangent.Count == n, "TB-33", "the lists differ in length");
             float inner = float.MaxValue, outer = 0f, end = 0f;
             for (int i = 0; i < n; i++)
             {
@@ -941,9 +943,16 @@ namespace LiftBatch
             }
             Check(math.abs(inner - TBarRules.TrackInnerM) < 1e-3f && math.abs(outer - TBarRules.TrackOuterM) < 1e-3f, "TB-33", $"the track lies {F(inner)} to {F(outer)} m from the axis");
             Check(math.abs(end - TBarRules.TrackOuterM - TBarTrackRules.FlareWidthM) < 1e-3f, "TB-33", $"the flare ends {F(end)} m from the axis");
-            foreach (int[] tris in new[] { plan.Snow, plan.Grooves })
-                for (int i = 0; i < tris.Length; i += 3)
+            var edges = new Dictionary<(int, int), int>();   // the top's edges: one at a border has exactly one skirt
+            foreach (List<int> tris in new[] { plan.Snow, plan.Grooves })
+                for (int i = 0; i < tris.Count; i += 3)
                 {
+                    for (int k = 0; k < 3; k++)
+                    {
+                        int p = tris[i + k], q = tris[i + (k + 1) % 3];
+                        if (p % (2 * TBarTrackRules.Columns) < TBarTrackRules.Columns && q % (2 * TBarTrackRules.Columns) < TBarTrackRules.Columns)
+                            edges[(p, q)] = (edges.TryGetValue((p, q), out int had) ? had : 0) + 1;
+                    }
                     float2 a = plan.Xz[tris[i]], b = plan.Xz[tris[i + 1]] - a, c = plan.Xz[tris[i + 2]] - a;
                     float up = b.y * c.x - b.x * c.y;   // the y of cross(b, c), positive = seen from above
                     if (math.abs(up) < 1e-4f)
@@ -952,13 +961,18 @@ namespace LiftBatch
                         over++;
                 }
             Check(over == 0 && flat > 0, "TB-33", $"{over} triangles face down, {flat} skirt triangles");
+            int open = 0;
+            foreach (KeyValuePair<(int, int), int> e in edges)
+                if (e.Value != 1 || !edges.ContainsKey((e.Key.Item2, e.Key.Item1)))
+                    open++;
+            Check(open == 0, "TB-33", $"{open} open edges");
             // each rider's skis are inside a groove
             for (int seat = 0; seat < TBarRules.Seats; seat++)
             {
                 TBarRules.RiderSeat(seat, out float3 pos, out quaternion _);
                 float outM = TBarRules.HalfGaugeM + pos.x;
                 bool inside = false;
-                for (int i = 0; i < plan.Grooves.Length; i += 6)
+                for (int i = 0; i < plan.Grooves.Count; i += 6)
                 {
                     float lo = math.dot(plan.Xz[plan.Grooves[i]] - new float2(500f, -200f), right), hi = math.dot(plan.Xz[plan.Grooves[i + 2]] - new float2(500f, -200f), right);
                     inside |= outM - lo > 0.12f && hi - outM > 0.12f;
@@ -976,7 +990,24 @@ namespace LiftBatch
                 Check(!TBarTrackRules.Shows(r, 7u, 0f), "TB-33", "snow at share 0");
             }
             Check(full == 4000 && half > 1600 && half < 2400 && grew == 0 && changes < 800, "TB-33", $"share 1: {full}, share 0.5: {half} of 4000 rows, {changes} edges, {grew} rows come back");
-            Check(TBarTrackRules.Lay(at, dir, new bool[rows], 11.2f) == null, "TB-33", "a track without rows");
+            // the snow under the riders: between two rows it goes over evenly, off the track there is none
+            var lifts = new LiftRows { Rows = new[] { 0.1f, 0.1f, 0.25f, 0f } };
+            foreach ((float along, float want) in new[] { (-0.1f, 0f), (0f, 0.1f), (0.5f, 0.1f), (1.5f, 0.175f), (2f, 0.25f), (2.5f, 0.125f), (3f, 0f), (3.1f, 0f) })
+            {
+                float got = TBarTrackRules.LiftAlong(ref lifts, 0, 4, along);
+                Check(math.abs(got - want) < 1e-4f, "TB-33", $"{F(along)} m past the first row the snow is {F(got)} m high, expected {F(want)}");
+            }
+            Check(TBarTrackRules.LiftAlong(ref lifts, 0, 0, 0f) == 0f && TBarTrackRules.RowsOf(0f) == 0, "TB-33", "a line without a load point has a track");
+            // the same lists take the next layout
+            for (int i = 0; i < drawn.Count; i++)
+                drawn[i] = false;
+            Check(TBarTrackRules.Faces(plan, rows, drawn) == 0 && plan.Snow.Count + plan.Grooves.Count == 0, "TB-33", "a track without cells");
+        }
+
+        private struct LiftRows : ITBarReach
+        {
+            public float[] Rows;
+            public float Get(int index) => Rows[index];
         }
 
         /// <summary>The heights at a line's end. The game joins the end node with a station's marker only when their height bands touch: the

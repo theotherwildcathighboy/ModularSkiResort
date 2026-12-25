@@ -1041,8 +1041,9 @@ namespace SkiResortMod.Systems
             // a sync point only for a station the prefetch has not read yet. A transition re-bases or freezes the loop's offsets.
             bool holdChanged = PollHolds(timeS, rebuilt);
 
-            // A hold change is never skipped (it can only happen while paused through a rebuild, which passes anyway).
-            if (timeS == m_LastMoveTimeS && !rebuilt && !holdChanged)
+            // A hold change is never skipped (it can only happen while paused through a rebuild, which passes anyway). Nor is new snow under a
+            // T-bar's riders.
+            if (timeS == m_LastMoveTimeS && !rebuilt && !holdChanged && !TBarSnowMoved())
             {
                 // paused. The derived positions are identical. Write nothing.
                 m_DiagPausedSkips++;

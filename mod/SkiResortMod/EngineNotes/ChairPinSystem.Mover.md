@@ -252,6 +252,8 @@ A loaded bar leans back 15 degrees and its stick slides, so that the riders' fee
 
 - **The mover job reads no terrain.** A bake job stores the raw reach every 0.5 m along the up lane. The mover reads the two nearest values.
   A step of 1 m misses the snow by 34 mm at the edge of a level pad. A step of 0.5 m misses it by 12 mm (LiftBatch TB-32).
+- **The snow** under the riders comes from `TBarTrackSystem`, one value per meter. When it changes, the bake runs at once on the main thread.
+  A paused game then gets one pass, so the feet do not stay in the new snow. A held loop writes its pose once.
 - **Two ways to bake.** After a rebuild of the flat arrays the bake runs at once on the main thread, so no rider jumps.
   After that, one line per frame gets a new bake on a worker, about every 300 frames per line. Changed ground shows after some seconds.
 - **The lane** starts 4 m before the load point and ends at the top wheel. Without a load point every bar hangs at rest.
