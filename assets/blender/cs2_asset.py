@@ -968,6 +968,7 @@ def shade_by_angle(obj, angle_deg=66.0, weighted=True):
 # --------------------------------------------------------------------------------------
 
 PART_TABLE_PROP = "cs2_part_table"
+LOD_WEIGHTED = True   # shade the levels as the full mesh: without weights the bevels tilt the light on every large flat face
 
 
 def canonical_order(obj):
@@ -1155,7 +1156,7 @@ def make_lod_chain(obj, name, targets, delete_prefixes, tol=0.25, min_tris=60,
                 bpy.ops.object.join()
             if lod.data.has_custom_normals:
                 bpy.ops.mesh.customdata_custom_splitnormals_clear()
-        shade_by_angle(lod, shade_angle, weighted=False)
+        shade_by_angle(lod, shade_angle, weighted=LOD_WEIGHTED)
         tris = tri_count(lod)
         bb = [lod.bound_box[0][:], lod.bound_box[6][:]]
         drift = max(abs(a - b) for p, q in zip(bb0, bb) for a, b in zip(p, q))
@@ -1391,7 +1392,7 @@ def lod_by_parts(obj, name, targets, shade_angle=66.0, kit=None):
         bpy.context.view_layer.objects.active = lod
         if lod.data.has_custom_normals:
             bpy.ops.mesh.customdata_custom_splitnormals_clear()
-        shade_by_angle(lod, shade_angle, weighted=False)
+        shade_by_angle(lod, shade_angle, weighted=LOD_WEIGHTED)
         cols = sorted({c for u in kept for c in units[u][3]})
         col_t = f", colors {''.join(cols)}" if cols else ""
         per_face = {}
