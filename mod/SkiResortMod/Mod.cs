@@ -539,6 +539,9 @@ namespace SkiResortMod
             // the join. After: the band is back before anything else reads it, so no save and no other net sees the wider one.
             updateSystem.UpdateBefore<StationJoinSystem, Game.Tools.CourseSplitSystem>(SystemUpdatePhase.PostTool);
             updateSystem.UpdateAfter<StationJoinRestoreSystem, Game.Tools.CourseSplitSystem>(SystemUpdatePhase.PostTool);
+            // A station moved a little keeps the line's end node. Anchor is load-bearing: FindOwnersSystem2 has just given the new stub its
+            // station, and NodeReductionSystem and SubObjectSystem read the node's owner later in Modification2B.
+            updateSystem.UpdateAfter<StationMoveNodeSystem, Game.Tools.FindOwnersSystem2>(SystemUpdatePhase.Modification2B);
 
             // Slope heat-map overlay. Anchor is load-bearing: OverlayRenderSystem consumes and clears the overlay lists each frame
             // (OverlayRenderSystem.cs:781, 790), so our strips must be added BEFORE it in Rendering.

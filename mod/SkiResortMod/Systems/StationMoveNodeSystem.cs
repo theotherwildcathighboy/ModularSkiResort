@@ -1,0 +1,97 @@
+// A lift station moved a little joins the same end of its line again. The game takes the station away from the preview of that end node,
+// because the node belongs to the station that moves (GenerateNodesSystem :1365-1380). Without an owner the validation tests the line's end
+// against the station's own building, and the apply takes the standing node from the station for good.
+// This system gives the preview node the preview station as its owner, as in a first placement. The apply then keeps the owner.
+// Phase (load-bearing): Modification2B, right after FindOwnersSystem2 (Mod.cs). Writes preview (Temp) entities only, so nothing is saved.
+// Engine notes: EngineNotes/StationJoinSystem.md
+
+using System;
+using Colossal.Entities;
+using Colossal.Serialization.Entities;
+using Game;
+using Game.Common;
+using Game.Net;
+using Game.Prefabs;
+using Game.Tools;
+using Unity.Collections;
+using Unity.Entities;
+
+namespace SkiResortMod.Systems
+{
+    public sealed partial class StationMoveNodeSystem : GameSystemBase
+    {
+        private SkiPrefabCatalogSystem m_PrefabCatalog;
+        private EntityQuery m_StubQuery;   // preview edges with an owner
+        private ErrorLatch m_Error;        // tripped = off until the next load
+        private Entity m_SaidNode;         // the last line end that got a log line
+        private int m_PerfSlot;            // SkiPerfMeter: this system's slot in the perf self-report (0 until its first update)
+
+        protected override void OnCreate()
+        {
+            base.OnCreate();
+            m_PrefabCatalog = World.GetOrCreateSystemManaged<SkiPrefabCatalogSystem>();
+            m_StubQuery = GetEntityQuery(ComponentType.ReadOnly<Temp>(), ComponentType.ReadOnly<Edge>(), ComponentType.ReadOnly<Owner>(),
+                ComponentType.ReadOnly<PrefabRef>(), ComponentType.ReadOnly<Updated>(), ComponentType.Exclude<Deleted>());
+            RequireForUpdate(m_StubQuery);
+            Mod.Log.Info($"{nameof(StationMoveNodeSystem)} created");
+        }
+
+        protected override void OnGameLoadingComplete(Purpose purpose, GameMode mode)
+        {
+            base.OnGameLoadingComplete(purpose, mode);
+            m_SaidNode = Entity.Null;
+        }
+
+        protected override void OnUpdate()
+        {
+            long perfT0 = SkiPerfMeter.Begin();
+            OnUpdateBody();
+            SkiPerfMeter.End(ref m_PerfSlot, nameof(StationMoveNodeSystem), perfT0);
+        }
+
+        private void OnUpdateBody()
+        {
+            if (m_Error.Tripped || !m_PrefabCatalog.IsResolved)
+                return;
+            try
+            {
+                Entity marker = m_PrefabCatalog.MarkerEntity;
+                if (marker == Entity.Null)
+                    return;
+                using (NativeArray<Entity> stubs = m_StubQuery.ToEntityArray(Allocator.Temp))
+                    for (int i = 0; i < stubs.Length; i++)
+                    {
+                        if (EntityManager.GetComponentData<PrefabRef>(stubs[i]).m_Prefab != marker)
+                            continue;
+                        Entity station = EntityManager.GetComponentData<Owner>(stubs[i]).m_Owner;
+                        if (!EntityManager.TryGetComponent(station, out Temp moved) || moved.m_Original == Entity.Null ||
+                            !EntityManager.TryGetComponent(station, out PrefabRef prefab) || !m_PrefabCatalog.IsStation(prefab.m_Prefab))
+                            continue;
+                        Edge stub = EntityManager.GetComponentData<Edge>(stubs[i]);
+                        bool goes = ((EntityManager.GetComponentData<Temp>(stubs[i]).m_Flags | moved.m_Flags) & TempFlags.Delete) != 0;
+                        Keep(stub.m_Start, station, moved.m_Original, goes);
+                        Keep(stub.m_End, station, moved.m_Original, goes);
+                    }
+            }
+            catch (Exception ex)
+            {
+                m_Error.Fail(nameof(StationMoveNodeSystem), " — a lift station with its line cannot be moved by a few meters until the next game load", ex);
+            }
+        }
+
+        /// <summary>Gives the preview node <paramref name="node"/> the preview station as its owner, when the standing node belongs to the standing
+        /// station and the preview node has none.</summary>
+        private void Keep(Entity node, Entity station, Entity standing, bool stubGoes)
+        {
+            if (!EntityManager.TryGetComponent(node, out Temp temp) || !EntityManager.TryGetComponent(temp.m_Original, out Owner owner) ||
+                !StationJoinRules.TakesOwner(EntityManager.HasComponent<Owner>(node), (temp.m_Flags & TempFlags.Delete) != 0, stubGoes,
+                    owner.m_Owner == standing))
+                return;
+            EntityManager.AddComponentData(node, new Owner(station));   // perf-sync-ok: one node, only while a station moves along its own line
+            if (m_SaidNode == temp.m_Original)
+                return;
+            m_SaidNode = temp.m_Original;
+            Mod.Log.Info($"StationJoin: moved station {SkiLog.Ent(standing)} keeps its line end {SkiLog.Ent(temp.m_Original)}");
+        }
+    }
+}

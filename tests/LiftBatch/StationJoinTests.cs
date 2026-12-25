@@ -4,7 +4,7 @@
 //      bands come from gamedata-mirror. A changed band, lot depth or stub fails here.
 // SJ-3 the T-bar's top station. It stands on its level pad (StationAlign.LevelPlane), not at the height of the ground under its front edge.
 // SJ-4 the reach is no larger than needed: unchanged over the limit, never narrower than the prefab's own band, no lower one for the tram.
-// SJ-5 bad numbers change nothing. SJ-6 a moved station: its stub's offset from an old join would part the bands.
+// SJ-5 bad numbers change nothing. SJ-6 a moved station: its stub's offset from an old join would part the bands. SJ-8 it keeps its line end.
 // SJ-7 the stub's tip on the line's end: the game would join the inner node instead. The T-bar base refused in game ("Invalid shape").
 
 using System;
@@ -39,6 +39,7 @@ namespace LiftBatch
             Sj5BadNumbers(stubMin, stubMax);
             Sj6Moved(stubMin, stubMax);
             Sj7Tip(stubMin, stubMax);
+            Sj8Keeps();
         }
 
         private static bool Check(bool ok, string where, string msg) => s_Check(ok, where, msg);
@@ -228,6 +229,27 @@ namespace LiftBatch
                 Check(StationJoinRules.TipJoinTakesInner(Stub(0.43f), width) == width > 6.5f, W, type.Id + ": 43 %, only the wide lines (gondola, tram) take the inner node");
             }
             Check(!StationJoinRules.InReach(float.NaN, 10f) && !StationJoinRules.InReach(maxRise + 0.1f, maxRise) && !StationJoinRules.InReach(-maxRise - 0.1f, maxRise), W, "reach");
+        }
+
+        /// <summary>Every combination: only the old stub of a station that joins the same end again gets the prefab, and only an end without an
+        /// owner that belongs to the moved station gets it as its owner.</summary>
+        private static void Sj8Keeps()
+        {
+            const string W = "join/keeps";
+            Check(StationJoinRules.NamesOldStub(true, false, true, true, true), W, "a small move: the old stub is not named");
+            Check(!StationJoinRules.NamesOldStub(true, false, true, true, false), W, "a station that leaves its line: the end would lose its tower");
+            Check(StationJoinRules.TakesOwner(false, false, false, true), W, "the end does not go back to its station");
+            Check(!StationJoinRules.TakesOwner(false, false, true, true), W, "the end of a line whose station leaves or is deleted stays with the station");
+            int named = 0, taken = 0;
+            for (int m = 0; m < 32; m++)
+            {
+                bool Bit(int b) => (m >> b & 1) != 0;
+                if (StationJoinRules.NamesOldStub(Bit(0), Bit(1), Bit(2), Bit(3), Bit(4)))
+                    named++;
+                if (m < 16 && StationJoinRules.TakesOwner(Bit(0), Bit(1), Bit(2), Bit(3)))
+                    taken++;
+            }
+            Check(named == 1 && taken == 1, W, named + " and " + taken + " combinations, expected 1 and 1");
         }
 
         /// <summary>m_Width of a net piece in gamedata-mirror.</summary>

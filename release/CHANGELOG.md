@@ -159,6 +159,7 @@ Notes...
 - A new cat track shows the game's own snow until its first grooming.
 - A lift station can now be placed at the end of a lift line on steep ground. Before, the game said "Overlapping items".
 - A lift station that snaps to the end of a lift line on gentle ground is no longer refused with "Invalid shape".
+- A lift station with its line can be moved a few meters along the line again without "Overlapping items".
 - "Lift line needed" no longer stays over a finished lift whose line was drawn before its station.
 - After you load a city, closed trails with enough snow now open at the next opening hour. Until now they could stay closed for one more day.
 - Renaming or editing a closed trail no longer opens it at night or out of season.

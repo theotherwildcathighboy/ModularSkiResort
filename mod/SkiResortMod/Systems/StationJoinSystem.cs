@@ -152,6 +152,8 @@ namespace SkiResortMod.Systems
                         Mod.Log.Info($"{Tag}: {def.Prefab} on the loose line end {end.Node.Index}:{end.Node.Version}, {rise:F1} m over it (limit +-{maxRise:F1}), " +
                                      $"line band {end.Line.min:F1}..{end.Line.max:F1}, stub node {on}{(named ? ", joined by name" : "")}");
                     }
+                    if (StationJoinRules.InReach(rise, maxRise))
+                        NameOldStub(marker, end.Node);
                     if (named)
                         JoinTip(entities[i], course, tipIsEnd, end);
                     else
@@ -239,6 +241,25 @@ namespace SkiResortMod.Systems
             course.m_StartPosition.m_Flags |= CoursePosFlags.DisableMerge;
             course.m_EndPosition.m_Flags |= CoursePosFlags.DisableMerge;
             EntityManager.SetComponentData(definition, course);
+        }
+
+        /// <summary>A station moved a little joins the line end that its old stub still holds. The old stub's delete definition names no prefab, and
+        /// then the preview can take the end for a plain line end with a tower in the station's lot (StationJoinRules.NamesOldStub).</summary>
+        private void NameOldStub(Entity marker, Entity end)
+        {
+            using (NativeArray<Entity> entities = m_OriginalQuery.ToEntityArray(Allocator.Temp))
+            using (NativeArray<CreationDefinition> defs = m_OriginalQuery.ToComponentDataArray<CreationDefinition>(Allocator.Temp))
+                for (int i = 0; i < defs.Length; i++)
+                {
+                    CreationDefinition def = defs[i];
+                    if (!EntityManager.TryGetComponent(def.m_Original, out Edge edge) || !EntityManager.TryGetComponent(def.m_Original, out PrefabRef net) ||
+                        !EntityManager.TryGetComponent(def.m_Original, out Owner owner) || !EntityManager.TryGetComponent(owner.m_Owner, out PrefabRef station) ||
+                        !StationJoinRules.NamesOldStub((def.m_Flags & CreationFlags.Delete) != 0, def.m_Prefab != Entity.Null, net.m_Prefab == marker,
+                            m_PrefabCatalog.IsStation(station.m_Prefab), edge.m_Start == end || edge.m_End == end))
+                        continue;
+                    def.m_Prefab = marker;
+                    EntityManager.SetComponentData(entities[i], def);
+                }
         }
 
         private void Widen(Entity marker, float rise, float maxRise, LooseEnd end)

@@ -1,6 +1,6 @@
 # StationJoinSystem: a station on steep ground joins the end of a line
 
-Engine citations are the 1.7.0f1 decompile. The rule is `StationJoinRules`, pure, tested by LiftBatch SJ-1 to SJ-7.
+Engine citations are the 1.7.0f1 decompile. The rule is `StationJoinRules`, pure, tested by LiftBatch SJ-1 to SJ-8.
 
 ## What went wrong
 
@@ -93,7 +93,25 @@ The game's edge search around the free stub node also renews the first two spans
 are not longer than the longest span of the type. This does not depend on the stub node that joins. Seen in
 game with a T-bar base: spans of 12.5 and 10 m became one, and 8 line towers became 7.
 
+## A small move along the line
+
+A station moved a few meters can join the same end again. The game said "Overlapping items". Two causes, both in `GenerateNodesSystem`:
+
+- The old stub is deleted by a definition without a prefab. The end node gets one entry from it and one from the new stub, and the last one
+  counts (`CollectUpdatesJob` :1069). When that is the old stub, the end becomes a plain line end with its tower, in the station's lot.
+- The end node belongs to the station that moves. So the game takes the owner from the preview node (:1370-1378). Then the validation tests
+  the line's end against the building of its own station. The apply would also take the standing node out of the station.
+
+`StationJoinSystem.NameOldStub` writes the stub's prefab into that delete definition. It does so only when the new stub joins the end that the
+old one holds. A station that leaves its line must not get this. The end would keep the stub's prefab and stand without a tower.
+
+`StationMoveNodeSystem` gives the preview node the preview station as its owner, right after `FindOwnersSystem2` in Modification2B. That is the state
+of a first placement. `ApplyNetSystem` (:143-176) then maps the owner back to the standing station, so the node and the station's `SubNet` list stay as
+they are. An old stub or a deleted station gives nothing. The preview node is made anew in each preview pass, because the game looks for the old one
+without an owner. Read in the decompile, not yet seen in game.
+
 ## What stays
+
 
 - A station on a slope over 65 % does not join.
 - While the band is widened, another line or a high-voltage line near the stub can join it too. The stub is 3 m long, but the game tests its

@@ -1,7 +1,7 @@
 // How far a lift station's stub reaches down and up to join the end of a lift line. The game joins two net nodes only when their height
 // bands touch. On steep ground a top station stands well over the line's end and a base station well under it. StationJoinSystem widens
 // the stub's band to BandMin and BandMax.
-// Consumers: StationJoinSystem, tests/LiftBatch (StationJoinTests: every catalog type, the prefab bands, the placements seen in game).
+// Consumers: StationJoinSystem, StationMoveNodeSystem, tests/LiftBatch (StationJoinTests: every catalog type, the prefab bands, the placements seen in game).
 // Heights in meters. A band is relative to its own node. Rise = the station's height minus the height of the line's end node.
 // Pure file: Unity.Mathematics only.
 // Engine notes: EngineNotes/StationJoinSystem.md
@@ -67,6 +67,17 @@ namespace SkiResortMod.Systems
         /// :587): the end reaches back along the stub by half the width of the line's net, measured from 99 % of the stub.
         /// <paramref name="stubM"/> = the length of the stub on the ground, so it is longer on a slope.</summary>
         public static bool TipJoinTakesInner(float stubM, float lineWidth) => 0.99f * stubM <= 0.5f * lineWidth;
+
+        /// <summary>A move deletes the old stub by a definition without a prefab. It gets the stub's prefab when the new stub joins the same line end
+        /// again. Never when the station leaves the end: the end would then keep the stub's prefab and get no tower.</summary>
+        public static bool NamesOldStub(bool deletes, bool hasPrefab, bool isStub, bool ofStation, bool holdsJoinedEnd) =>
+            deletes && !hasPrefab && isStub && ofStation && holdsJoinedEnd;
+
+        /// <summary>The preview of a line's end takes the preview of the moved station as its owner: the standing end belongs to that station, and
+        /// the game has left the preview without one. Never through a stub that goes (the old one, or a deleted station's): that end stays with the
+        /// line.</summary>
+        public static bool TakesOwner(bool hasOwner, bool nodeGoes, bool stubGoes, bool standingEndIsStations) =>
+            !hasOwner && !nodeGoes && !stubGoes && standingEndIsStations;
 
         /// <summary>The highest limit BandMax can give a station type.</summary>
         public static float HighestMax(float stubMax, float lineMin, float maxRise) => BandMax(stubMax, lineMin, -maxRise, maxRise);
