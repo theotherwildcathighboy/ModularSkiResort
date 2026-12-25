@@ -3,7 +3,7 @@ lift_tbar_stage.py - preview pictures of the T-bar models (lift_tbar.py). Previe
 
     blender --background --factory-startup -t 4 --python-exit-code 1 --python assets/blender/lift_tbar_stage.py -- \
             --textures <assets/textures> --out <folder> [--chair <folder of SkiLiftTowerFG8Q>] [--scripts <vanilla scripts>] \
-            [--bench <vanilla cache>] [--shots a,b] [--samples 32]
+            [--bench <vanilla cache>] [--shots a,b] [--samples 32] [--old <earlier lift_tbar.py>]
 
 What is real and what is a stand-in
 -----------------------------------
@@ -62,40 +62,43 @@ W = (1600, 900)
 Q = (1200, 900)
 V = (900, 1100)
 SHOTS = {
-    "line_long": ("line", (39.0, -64.0, 15.0), (42.0, 0.0, 9.3), 41, (2000, 640)),
-    "line_track": ("line", (9.5, -5.2, 3.0), (30.0, -1.2, 6.6), 26, W),
+    "line_long": ("line", (39.0, -64.0, 16.0), (42.0, 0.0, 9.9), 41, (2000, 640)),
+    "line_track": ("line", (9.5, -5.4, 3.0), (30.0, -1.2, 7.4), 26, W),
     "line_city": ("line", (-34.0, -46.0, 34.0), (22.0, 0.0, 3.0), 34, W),
-    "line_load": ("line", (3.6, -8.6, 2.3), (0.5, -0.4, 1.75), 27, W),
-    "line_unload": ("line", (75.5, -7.6, 16.9), (81.6, -0.9, 16.4), 26, W),
-    "line_down": ("line", (72.0, 5.5, 18.6), (40.0, 0.0, 9.0), 28, W),
-    "bar_loaded": ("line", (17.6, -5.6, 4.0), (16.4, -1.4, 3.85), 30, Q),
-    "bar_loaded_side": ("line", (16.1, -8.6, 3.9), (16.1, -1.6, 4.0), 38, Q),
-    "bar_loaded_back": ("line", (11.6, -3.4, 2.9), (16.6, -1.55, 3.75), 40, Q),
-    "bar_empty": ("line", (14.6, 6.4, 3.6), (12.9, 1.6, 3.55), 44, Q),
-    "summer": ("summer", (-15.0, -21.0, 9.5), (10.0, 0.0, 2.6), 30, W),
-    "compare": ("compare", (-9.5, -17.0, 4.6), (0.0, 0.3, 4.2), 32, W),
-    "hanger_34": ("bar", (2.3, -3.7, 1.9), (0.0, -0.15, 1.72), 31, V),
-    "hanger_close": ("bar", (1.2, -1.9, 2.75), (0.0, -0.12, 2.55), 40, Q),
-    "tower_front": ("tower", (-11.0, 0.0, 2.2), (0.0, 0.0, 2.05), 48, V),
-    "tower_side": ("tower", (0.0, -11.0, 2.2), (0.0, 0.0, 2.05), 48, V),
-    "tower_34": ("tower", (-6.5, -7.5, 4.6), (0.0, 0.0, 2.0), 46, V),
-    "tower_eye": ("tower", (-3.4, -4.2, 1.65), (0.0, -0.1, 2.25), 26, V),
-    "tower_head": ("tower", (-2.6, -3.4, 4.6), (0.0, -0.75, 3.3), 34, Q),
-    "tower_wheels": ("tower", (-1.5, -3.6, 3.25), (0.0, -1.45, 3.1), 44, Q),
-    "tower_three": ("towers3", (-12.0, -13.0, 4.5), (0.0, 0.0, 1.9), 44, W),
-    "base_front": ("base", (-17.0, 0.0, 2.4), (0.0, 0.0, 1.8), 50, Q),
-    "base_side": ("base", (0.6, 17.0, 2.6), (0.6, 0.0, 1.7), 44, Q),
-    "base_34": ("base", (-9.5, 10.5, 5.2), (0.5, 0.0, 1.75), 48, W),
-    "base_back": ("base", (11.5, 8.5, 4.8), (0.6, 0.0, 1.75), 46, W),
-    "base_drive": ("base", (-2.5, -4.0, 2.1), (0.2, 0.0, 2.2), 32, Q),
-    "base_wheels": ("base", (-5.6, 4.6, 3.1), (-2.9, 1.2, 3.1), 44, Q),
-    "base_eye": ("base", (2.2, 5.2, 1.65), (-0.7, 0.2, 2.0), 20, W),
-    "base_hut": ("base", (0.2, 5.0, 1.9), (3.3, 0.9, 1.5), 28, Q),
-    "top_front": ("top", (-14.0, 0.0, 2.4), (0.0, 0.0, 1.7), 48, Q),
-    "top_side": ("top", (0.6, -14.0, 2.6), (0.6, 0.0, 1.6), 44, Q),
-    "top_34": ("top", (-8.0, -8.5, 4.8), (0.6, 0.0, 1.65), 46, W),
-    "top_back": ("top", (9.0, 7.5, 4.6), (0.6, 0.0, 1.6), 44, W),
-    "top_eye": ("top", (-5.0, -3.6, 1.65), (0.3, -0.2, 2.0), 22, W),
+    "line_100": ("line", (2.0, -88.0, 38.0), (42.0, 0.0, 9.0), 36, W),
+    "line_300": ("line", (-60.0, -255.0, 110.0), (42.0, 0.0, 8.0), 60, W),
+    "line_load": ("line", (3.7, 8.6, 2.7), (0.3, -1.5, 1.95), 31, W),
+    "line_unload": ("line", (73.6, -6.8, 17.3), (80.8, -0.7, 16.9), 26, W),
+    "line_down": ("line", (72.0, 5.5, 19.4), (40.0, 0.0, 9.8), 28, W),
+    "bar_loaded": ("line", (18.4, -8.0, 4.6), (16.6, -1.5, 4.7), 31, Q),
+    "bar_loaded_side": ("line", (16.5, -10.8, 4.5), (16.5, -1.5, 4.65), 42, Q),
+    "bar_loaded_back": ("line", (10.4, -3.9, 3.5), (16.6, -1.5, 4.5), 34, Q),
+    "bar_empty": ("line", (14.8, 7.0, 4.2), (12.8, 1.5, 4.1), 36, Q),
+    "summer": ("summer", (-14.0, 20.0, 9.0), (10.0, 0.0, 2.9), 30, W),
+    "compare": ("compare", (-12.0, -20.0, 5.0), (0.0, 0.0, 4.1), 45, W),
+    "old_new": ("oldnew", (20.0, 0.0, 2.7), (0.0, 0.0, 2.95), 60, W),
+    "hanger_34": ("bar", (2.7, -4.4, 2.2), (0.0, -0.1, 2.0), 34, V),
+    "hanger_close": ("bar", (1.4, -2.2, 3.0), (0.0, -0.08, 2.8), 38, Q),
+    "tower_front": ("tower", (-14.5, 0.0, 3.0), (0.0, 0.0, 2.95), 50, V),
+    "tower_side": ("tower", (0.0, -14.5, 3.0), (0.0, 0.0, 2.95), 50, V),
+    "tower_34": ("tower", (-8.6, -9.8, 5.8), (0.0, 0.0, 2.85), 46, V),
+    "tower_eye": ("tower", (-4.4, -5.4, 1.65), (0.0, -0.1, 3.1), 24, V),
+    "tower_head": ("tower", (-3.0, -3.9, 6.3), (0.0, -0.7, 4.95), 34, Q),
+    "tower_wheels": ("tower", (-1.6, -4.0, 4.9), (0.0, -1.45, 4.65), 44, Q),
+    "tower_three": ("towers3", (-16.0, -17.0, 5.5), (0.0, 0.0, 2.7), 44, W),
+    "base_front": ("base", (-19.0, 0.8, 2.6), (0.0, 0.8, 2.0), 48, Q),
+    "base_side": ("base", (0.2, -19.0, 2.8), (0.2, 0.0, 1.95), 46, Q),
+    "base_34": ("base", (-10.5, -9.8, 5.2), (0.0, 1.0, 1.75), 42, W),
+    "base_back": ("base", (12.5, 6.5, 5.2), (0.3, 1.0, 1.75), 42, W),
+    "base_drive": ("base", (-3.0, -4.3, 2.3), (-0.3, 0.0, 2.5), 30, Q),
+    "base_wheels": ("base", (-6.2, -4.8, 3.6), (-2.9, -0.9, 3.5), 40, Q),
+    "base_eye": ("base", (5.2, 3.2, 1.65), (-1.0, 1.7, 2.1), 20, W),
+    "base_hut": ("base", (3.6, 0.6, 2.0), (-0.9, 4.2, 1.6), 26, Q),
+    "top_front": ("top", (-16.0, 0.8, 2.6), (0.0, 0.8, 1.95), 46, Q),
+    "top_side": ("top", (0.9, -16.0, 2.8), (0.9, 0.0, 1.9), 44, Q),
+    "top_34": ("top", (-8.6, -9.2, 5.0), (0.9, 0.6, 1.8), 42, W),
+    "top_back": ("top", (11.0, -6.5, 4.8), (0.9, 0.6, 1.8), 42, W),
+    "top_eye": ("top", (-6.4, -2.2, 1.65), (0.3, 0.1, 2.2), 22, W),
 }
 
 
@@ -108,6 +111,7 @@ def args_():
     ap.add_argument("--scripts", default=None)
     ap.add_argument("--bench", default=None)
     ap.add_argument("--shots", default=None)
+    ap.add_argument("--old", default=None, help="an earlier lift_tbar.py for the picture old_new")
     ap.add_argument("--samples", type=int, default=32)
     return ap.parse_args(a)
 
@@ -199,9 +203,12 @@ class Mats(dict):
         h, w = int(size[1] * 700), int(size[0] * 700)
         base, ctl = np.zeros((h, w, 4), np.float32), np.zeros((h, w, 4), np.float32)
         D.paint_board(kind, (0, h, 0, w), None, base, ctl, size_m=size, words=words)
-        im = bpy.data.images.new("LB_" + kind, w, h, float_buffer=True)
+        self.image(key, base)
+
+    def image(self, key, px):
+        im = bpy.data.images.new("LB_" + key.replace(":", "_"), px.shape[1], px.shape[0], float_buffer=True)
         im.colorspace_settings.name = "Linear Rec.709"
-        im.pixels.foreach_set(base.ravel())
+        im.pixels.foreach_set(px.ravel())
         im.pack()
         m = bpy.data.materials.new("TB_" + key.replace(":", "_"))
         m.use_nodes = True
@@ -238,6 +245,55 @@ def bumpy(m, wave_scale, axis, strength, dist=0.03, offs=0.0):
     return m
 
 
+def hazard(M, period=0.15):
+    """Yellow and black stripes at 45 degrees. The UV of the band is in meters."""
+    m = bpy.data.materials.new("TB_hazard")
+    m.use_nodes = True
+    nt = m.node_tree
+    b = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
+    uv = nt.nodes.new("ShaderNodeUVMap")
+    sp = nt.nodes.new("ShaderNodeSeparateXYZ")
+    nt.links.new(uv.outputs[0], sp.inputs[0])
+
+    def op(kind, a, v):
+        n = nt.nodes.new("ShaderNodeMath")
+        n.operation = kind
+        nt.links.new(a, n.inputs[0])
+        if isinstance(v, float):
+            n.inputs[1].default_value = v
+        elif v is not None:
+            nt.links.new(v, n.inputs[1])
+        return n.outputs[0]
+    t = op("GREATER_THAN", op("FRACT", op("DIVIDE", op("ADD", sp.outputs[0], sp.outputs[1]), period), None), 0.5)
+    mix = nt.nodes.new("ShaderNodeMix")
+    mix.data_type = "RGBA"
+    nt.links.new(t, mix.inputs["Factor"])
+    mix.inputs[6].default_value = (*lin((0.95, 0.74, 0.05)), 1)
+    mix.inputs[7].default_value = (*lin((0.08, 0.08, 0.085)), 1)
+    nt.links.new(mix.outputs[2], b.inputs["Base Color"])
+    b.inputs["Roughness"].default_value = 0.6
+    M["hazard"] = m
+
+
+def let_go(M, ppm=900):
+    """The pictogram "let go of the bar" from its strokes (L.LET_GO): black on a yellow field with a black border."""
+    w, h = L.LET_GO_SIZE
+    X, Y = np.meshgrid((np.arange(int(w * ppm)) + 0.5) / ppm, (np.arange(int(h * ppm)) + 0.5) / ppm)
+    strokes, discs = L.LET_GO
+    d = np.full(X.shape, 9.0)
+    for x0, y0, x1, y1, t in strokes:
+        u = np.clip(((X - x0) * (x1 - x0) + (Y - y0) * (y1 - y0)) / ((x1 - x0) ** 2 + (y1 - y0) ** 2), 0, 1)
+        d = np.minimum(d, np.hypot(X - x0 - u * (x1 - x0), Y - y0 - u * (y1 - y0)) - t / 2)
+    for x, y, r in discs:
+        d = np.minimum(d, np.hypot(X - x, Y - y) - r)
+    edge = np.minimum(np.minimum(X, w - X), np.minimum(Y, h - Y))
+    d = np.minimum(d, np.maximum(0.012 - edge, edge - 0.024))
+    k = np.clip(0.5 - d * ppm, 0, 1)[..., None]
+    px = np.ones((*X.shape, 4), np.float32)
+    px[..., :3] = np.array(lin((0.95, 0.74, 0.05))) * (1 - k) + np.array(lin((0.08, 0.08, 0.085))) * k
+    M.image("label:letgo", px)
+
+
 def materials(tex):
     M = Mats(tex)
     M.plain("paint", (0.25, 0.26, 0.275), 0.48, 0.1)
@@ -267,6 +323,9 @@ def materials(tex):
     M.label("label:unload", "unload", (0.70, 0.55))
     M.label("label:ops", "ops", (1.06, 0.28))
     M["label"] = M["label:load"]
+    M.plain("alu", (0.79, 0.80, 0.81), 0.45, 0.2, wear=0.05)
+    hazard(M)
+    let_go(M)
     return M
 
 
@@ -297,14 +356,25 @@ class Stage:
         self.keep = set(bpy.data.objects)
         self.mesh, self.info = {}, {}
         for n in L.CAPS:
-            parts, info = L.build(n)
-            bpy.context.view_layer.update()
-            ob = L.join(n, parts, self.M)
-            ob.hide_render = True
-            self.mesh[n], self.info[n] = ob, info
-            self.keep.add(ob)
+            self._model(L, n, n)
+        self.old = None
+        if a.old:
+            import importlib.util
+            spec = importlib.util.spec_from_file_location("lift_tbar_old", a.old)
+            self.old = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(self.old)
+            for n in ("SkiTBarHangerA", "SkiTBarStickA", "SkiTBarTower32A"):
+                self._model(self.old, n, "old:" + n)
         self.lamp = self._lamp()
         self.scene = None
+
+    def _model(self, mod, name, key):
+        parts, info = mod.build(name)
+        bpy.context.view_layer.update()
+        ob = mod.join(name, parts, self.M)
+        ob.hide_render = True
+        self.mesh[key], self.info[key] = ob, info
+        self.keep.add(ob)
 
     def _lamp(self):
         """The vanilla wall lamp, or None if the vanilla dump is not at hand."""
@@ -335,11 +405,11 @@ class Stage:
         x, y, z = inf["door"]
         s = 1 if y > 0 else -1
         if self.lamp is not None:                    # the lamp's own front is -Y after the import
-            self.put(self.lamp, m @ Matrix.Translation((x, y + s * 0.01, z + 2.20))
+            self.put(self.lamp, m @ inf["m"] @ Matrix.Translation((x, y + s * 0.01, z + 2.20))
                      @ Matrix.Rotation(math.pi if s > 0 else 0.0, 4, "Z"))
 
-    def number(self, m, rope_z, text):
-        az = rope_z + L.ARM_OVER_ROPE - L.ARM_H / 2 - 0.02 - L.PLATE[1] / 2
+    def number(self, m, rope_z, text, mod=L):
+        az = rope_z + mod.ARM_OVER_ROPE - mod.ARM_H / 2 - 0.02 - mod.PLATE[1] / 2
         for s in (-1, 1):
             cu = bpy.data.curves.new("num", "FONT")
             cu.body, cu.size, cu.align_x, cu.align_y = text, 0.21, "CENTER", "CENTER"
@@ -353,10 +423,11 @@ class Stage:
         self.put(name, m)
         self.number(m, L.TOWERS[name], text)
 
-    def bar(self, rope, yaw, reach, rake):
+    def bar(self, rope, yaw, reach, rake, twist=0.0):
+        """A hanger with its stick. `twist` = turn of the stick around its own axis in degrees."""
         m = Matrix.Translation(rope) @ Matrix.Rotation(yaw, 4, "Z") @ Matrix.Rotation(math.radians(rake), 4, "Y")
         self.put("SkiTBarHangerA", m)
-        ms = m @ Matrix.Translation((0, L.AXIS_Y, -reach))
+        ms = m @ Matrix.Translation((0, 0, -reach)) @ Matrix.Rotation(math.radians(twist), 4, "Z")
         self.put("SkiTBarStickA", ms)
         return ms.translation
 
@@ -393,22 +464,32 @@ class Stage:
             s.matrix_world = base @ Matrix.Rotation(-math.atan(slope), 4, "Y")
         return o
 
-    def loaded(self, x, rope_z, grade_fn, seed):
+    def loaded(self, x, rope_z, grade_fn, seed, y=-L.HALF_GAUGE):
         """A loaded bar on the up lane at rope point x: the reach that puts the crossbar 0.8 m over the snow."""
-        a = math.radians(L.RAKE_DEG)
-        s = L.REACH_EMPTY
-        for _ in range(60):
-            over = rope_z - s * math.cos(a) - grade_fn(x - s * math.sin(a))
-            s += (over - L.BAR_OVER_SNOW) * 0.6
+        def solve(rake):
+            a, r = math.radians(rake), L.REACH_EMPTY
+            for _ in range(60):
+                r += (rope_z - r * math.cos(a) - grade_fn(x - r * math.sin(a)) - L.BAR_OVER_SNOW) * 0.6
+            return r
+        rake = L.RAKE_DEG
+        while solve(rake) > L.REACH_MAX and rake > 5.0:
+            rake -= 0.5
+        while solve(rake) < L.REACH_EMPTY and rake < 40.0:
+            rake += 0.5
+        s = solve(rake)
         if not L.REACH_EMPTY <= s <= L.REACH_MAX:
             raise RuntimeError(f"loaded bar at x {x}: reach {s:.2f}")
-        p = self.bar((x, -L.HALF_GAUGE, rope_z), 0.0, s, L.RAKE_DEG)
+        p = self.bar((x, y, rope_z), 0.0, s, rake)
+        self.pair(p, grade_fn, seed)
+        return round(s, 2), rake
+
+    def pair(self, p, grade_fn, seed):
+        """Two riders on the crossbar at p."""
         rx = p.x + 0.115
         g = (grade_fn(rx + 0.3) - grade_fn(rx - 0.3)) / 0.6
         for k, sy in enumerate((-1, 1)):
             c = JACKETS[(seed + k * 2) % len(JACKETS)]
             self.person((rx, p.y + sy * 0.31, grade_fn(rx)), 0.0, c, JACKETS[(seed + k + 1) % len(JACKETS)], g, -4.0)
-        return s
 
     # ---- grounds ----
     def flat_ground(self, size=160.0, grass=False):
@@ -490,7 +571,7 @@ class Stage:
         self.sc.collection.objects.link(o)
 
     def track(self, fn, x0, x1):
-        yc = -(L.HALF_GAUGE - L.AXIS_Y)
+        yc = -L.HALF_GAUGE
         self.ribbon(fn, x0, x1, yc - 1.15, yc + 1.05, 0.006, "track")
         for s in (-1, 1):
             for k in (-1, 1):
@@ -500,14 +581,14 @@ class Stage:
     # ---- the line ----
     def line(self, summer=False):
         fn = ground
-        self.slab(fn, -60.0, 170.0, summer)
+        self.slab(fn, -200.0, 340.0, summer, 250.0)
         if not summer:
             self.track(fn, -1.0, 79.0)
         flip = Matrix.Rotation(math.pi, 4, "Z")
         self.station("SkiTBarBaseA", flip)
         gt = ground(TOP_X)
         self.station("SkiTBarTopA", Matrix.Translation((TOP_X, 0, gt)))
-        towers = (("SkiTBarTower32A", T1_X, "1"), ("SkiTBarTower35A", T2_X, "2"))
+        towers = (("SkiTBarTower48A", T1_X, "1"), ("SkiTBarTower48A", T2_X, "2"))
         for nm, x, t in towers:
             self.tower(nm, Matrix.Translation((x, 0, ground(x))), t)
         pts = [(-L.BASE_ANCHORS["up"][0], L.STATION_ROPE_Z)] + [(x, ground(x) + L.TOWERS[nm]) for nm, x, _t in towers] \
@@ -530,32 +611,45 @@ class Stage:
         low = min((rope(x) - ground(x), x) for x in np.arange(3.3, 81.0, 0.5))
         mid = [(round(rope((a + b) / 2) - ground((a + b) / 2), 2)) for (a, _), (b, _) in zip(pts, pts[1:])]
         print(f"[stage] rope over ground: lowest {low[0]:.2f} m at x {low[1]:.1f}, at mid-span {mid}")
-        # empty bars come down, every 9 m
+        # empty bars come down, every 9 m. Each stick has its own turn
+        def twist(i):
+            return L.YAW_MAX_DEG * math.sin(2.4 * i + 0.8)
+        print(f"[stage] empty bar over ground at mid-span: {[round(v - L.REACH_EMPTY, 2) for v in mid]}")
         for i, x in enumerate(np.arange(12.7, 80.0, 9.0)):
-            self.bar((x, L.HALF_GAUGE, rope(x)), math.pi, L.REACH_EMPTY, 0.0)
+            self.bar((x, L.HALF_GAUGE, rope(x)), math.pi, L.REACH_EMPTY, 0.0, twist(i))
         reaches = []
         for i, x in enumerate(np.arange(8.4, 76.0, 9.0)):
             if summer or i in (4,):
-                self.bar((x, -L.HALF_GAUGE, rope(x)), 0.0, L.REACH_EMPTY, 0.0)
+                self.bar((x, -L.HALF_GAUGE, rope(x)), 0.0, L.REACH_EMPTY, 0.0, twist(i + 5))
             else:
-                reaches.append(round(self.loaded(x, rope(x), fn, i), 2))
-        print(f"[stage] reach of the loaded bars: {reaches}")
+                reaches.append(self.loaded(x, rope(x), fn, i))
+        print(f"[stage] (reach, rake) of the loaded bars: {reaches}")
         # around the bull wheels: one empty bar behind each
         for cx, cz, ang in ((0.0, L.STATION_ROPE_Z, math.radians(200)), (TOP_X, gt + L.STATION_ROPE_Z, math.radians(20))):
             p = Vector((cx + L.BULL_R * math.cos(ang), L.BULL_R * math.sin(ang), cz))
             self.bar(p, ang + math.pi / 2, L.REACH_EMPTY, 0.0)
         if summer:
-            self.person((3.8, -5.4, 0.0), math.pi)
+            self.person((4.4, 5.4, 0.0), math.radians(200))
             return
         # two riders wait at the load point, the bar comes from behind
         self.loaded(2.2, L.STATION_ROPE_Z, fn, 3)
-        for k in range(3):
-            for j, dy in enumerate((-0.31, 0.31)):
-                self.person((-2.0 - 1.9 * k, -(L.HALF_GAUGE - L.AXIS_Y) + dy - 0.25 * k, 0.0), math.radians(2 * k),
-                            JACKETS[(k + 2 * j) % 5], JACKETS[(k + j + 2) % 5])
+        self.queue(flip)
         # riders leave at the top
-        for j, (x, y, a) in enumerate(((81.6, -4.0, -55.0), (82.6, -5.0, -65.0))):
+        for j, (x, y, a) in enumerate(((81.4, -4.0, -55.0), (82.6, -5.2, -65.0))):
             self.person((x, y, ground(x)), math.radians(a), JACKETS[j], JACKETS[j + 2])
+
+    def queue(self, m):
+        """Pairs at the queue points of the base, each pair faces the next point."""
+        ahead = Vector(L.LOAD_POINT)
+        for k, q in enumerate(L.QUEUE_POINTS):
+            q = Vector(q)
+            d = (ahead - q).normalized()
+            n = Vector((-d.y, d.x, 0.0))
+            w = m @ q
+            yaw = math.atan2(d.y, d.x) + m.to_euler().z
+            for j in (-1, 1):
+                self.person(w + (m.to_3x3() @ n) * (0.31 * j), yaw, JACKETS[(k + 2 * j) % 5], JACKETS[(k + j + 2) % 5])
+            ahead = q
 
     # ---- scenes ----
     def set_scene(self, key):
@@ -570,9 +664,9 @@ class Stage:
             return
         self.flat_ground()
         if key == "tower":
-            self.tower("SkiTBarTower32A", I, "7")
-            self.straight(L.TOWERS["SkiTBarTower32A"])
-            self.bar((1.5, L.HALF_GAUGE, 3.2), math.pi, L.REACH_EMPTY, 0.0)
+            self.tower("SkiTBarTower48A", I, "7")
+            self.straight(L.TOWERS["SkiTBarTower48A"])
+            self.bar((1.5, L.HALF_GAUGE, L.TOWERS["SkiTBarTower48A"]), math.pi, L.REACH_EMPTY, 0.0, 12.0)
             self.person((-0.7, 1.05, 0.0), math.radians(200))
         elif key == "towers3":
             for i, nm in enumerate(L.TOWERS):
@@ -581,7 +675,7 @@ class Stage:
                 self.straight(L.TOWERS[nm], m, 1.6)
             self.person((-1.6, -2.6, 0.0), math.radians(220))
         elif key == "bar":
-            z = 3.0
+            z = L.STATION_ROPE_Z
             self.straight(z, Matrix.Translation((0, L.HALF_GAUGE, 0)), 30.0, (-1,))
             self.bar((0, 0, z), 0.0, L.REACH_EMPTY, 0.0)
             self.person((-1.5, 0.1, 0.0), math.radians(-60))
@@ -591,7 +685,7 @@ class Stage:
             for ang in (math.radians(-35),):
                 self.bar(Vector((L.BULL_R * math.cos(ang), L.BULL_R * math.sin(ang), L.STATION_ROPE_Z)), ang + math.pi / 2,
                          L.REACH_EMPTY, 0.0)
-            self.person((-1.05, 3.1, 0.0), math.radians(230))
+            self.person((-3.0, 2.4, 0.0), math.radians(-20))
         elif key == "top":
             self.station("SkiTBarTopA", I)
             self.straight(L.STATION_ROPE_Z, I, 30.0, (-1, 1), L.TOP_ANCHORS["up"][0], -GRADE * 0.0 - 0.10)
@@ -599,10 +693,35 @@ class Stage:
                      L.REACH_EMPTY, 0.0)
             self.person((1.5, -3.0, 0.0), math.radians(170))
         elif key == "compare":
-            self.tower("SkiTBarTower32A", Matrix.Translation((0, -4.2, 0)), "4")
-            self.straight(3.2, Matrix.Translation((0, -4.2, 0)), 40.0)
+            self.tower("SkiTBarTower48A", Matrix.Translation((0, -4.2, 0)), "4")
+            self.straight(L.TOWERS["SkiTBarTower48A"], Matrix.Translation((0, -4.2, 0)), 40.0)
             self.chair(Matrix.Translation((0, 3.6, 0)))
             self.person((-1.2, -0.9, 0.0), math.radians(200))
+
+        elif key == "oldnew":
+            if self.old is None:
+                raise RuntimeError("the picture old_new needs --old")
+            O, name, yo, yn = self.old, "SkiTBarTower32A", -3.4, 3.4
+            m = Matrix.Translation((0, yo, 0))
+            self.put("old:" + name, m)
+            self.number(m, O.TOWERS[name], "1", O)
+            self.straight(O.TOWERS[name], m)
+            a = math.radians(O.RAKE_DEG)
+            s = (O.TOWERS[name] - 0.80) / math.cos(a)
+            h = Matrix.Translation((3.4, yo - O.HALF_GAUGE, O.TOWERS[name])) @ Matrix.Rotation(a, 4, "Y")
+            self.put("old:SkiTBarHangerA", h)
+            h = h @ Matrix.Translation((0, O.AXIS_Y, -s))
+            self.put("old:SkiTBarStickA", h)
+            self.pair(h.translation, lambda x: 0.0, 0)
+            h = Matrix.Translation((2.0, yo + O.HALF_GAUGE, O.TOWERS[name])) @ Matrix.Rotation(math.pi, 4, "Z")
+            self.put("old:SkiTBarHangerA", h)
+            self.put("old:SkiTBarStickA", h @ Matrix.Translation((0, O.AXIS_Y, -O.REACH_EMPTY)))
+            name = "SkiTBarTower48A"
+            m = Matrix.Translation((0, yn, 0))
+            self.tower(name, m, "2")
+            self.straight(L.TOWERS[name], m)
+            self.loaded(3.4, L.TOWERS[name], lambda x: 0.0, 0, yn - L.HALF_GAUGE)
+            self.bar((2.0, yn + L.HALF_GAUGE, L.TOWERS[name]), math.pi, L.REACH_EMPTY, 0.0, 14.0)
 
     def straight(self, z, m=None, half=30.0, sides=(-1, 1), x_end=None, rise=0.0):
         """A rope past a single model. With x_end the rope runs from there to -X and rises by `rise` per meter."""

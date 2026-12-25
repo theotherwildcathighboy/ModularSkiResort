@@ -50,22 +50,29 @@ ROCKER_HALF = WHEEL_PITCH / 2 + WHEEL_R + 0.065   # the rocker carries a rope gu
 SEAT = 0.1915                  # rope axis above the wheel axle (rope rests on both flanks of the groove)
 
 # ------------------------------------------------------------------------------------------------ hanger and stick
-AXIS_Y = -0.17                 # the hanger axis hangs this far outboard of the rope, clear of the tower wheels
-BOX_Z = -0.75                  # center of the spring box
-BOX_R, BOX_W = 0.17, 0.12
-CORD_END = 1.75                # lower end of the hanger's own cord
-STICK_L = 1.80                 # crossbar center to the upper end of the cord
-HANDLE_L = 0.88                # thick part above the crossbar
-BAR_W = 1.10
-REACH_EMPTY, REACH_MAX = 1.80, 3.40
-RAKE_DEG = 20.0                # loaded: rope point ahead, bar behind
+# Proportions from the photos: rope to resting bar 2.6 m, stick to crossbar 1.5 : 1, stick to box width 4 : 1
+NECK_OUT = 0.21                # the neck bows this far outboard, around the tower wheels, and comes back under the rope
+STEM_TOP = 0.65                # from here down the neck lies on the hanger axis and hides the cord of the stick
+BOX_R, BOX_W = 0.175, 0.15
+BOX_Z = -1.00                  # center of the spring box
+BAR_W = 0.92
+HANDLE_L = 1.44                # thick part of the stick above the crossbar
+REACH_EMPTY = 2.60             # rope to crossbar with the bar up
+CORD_END = REACH_EMPTY - 0.02  # lower end of the hanger's own cord
+STICK_L = REACH_EMPTY - STEM_TOP - 0.01           # crossbar to the upper end of the cord of the stick
+CORD_LAP = 0.06
+REACH_MAX = CORD_END + STICK_L - CORD_LAP
+RAKE_DEG = 20.0                # loaded: rope point ahead, bar behind. pose_for() changes it where the reach ends
+RAKE_LIMITS = (15.0, 30.0)
 BAR_OVER_SNOW = 0.80
+YAW_MAX_DEG = 20.0             # every stick may turn around its own axis by this much, so that no two bars hang alike
 
 # ------------------------------------------------------------------------------------------------ tower
-#: rope height at the tower. 3.20 leaves 3.0 m at mid-span on a 30 m span, 3.50 on a span of about 47 m, 2.90 is for crests
-TOWERS = {"SkiTBarTower29A": 2.90, "SkiTBarTower32A": 3.20, "SkiTBarTower35A": 3.50}
-POST_R = 0.16
-PIER_R, PIER_TOP, PIER_BOTTOM = 0.42, 0.14, -0.60
+#: rope height over the track at the tower. 4.4 works on every grade from 0 to 45 %, 4.8 up to 25 % (reach_table),
+#: 4.1 is for crests and for the towers next to a station
+TOWERS = {"SkiTBarTower41A": 4.10, "SkiTBarTower44A": 4.40, "SkiTBarTower48A": 4.80}
+POST_R, POST_R_TOP = 0.185, 0.145
+PIER_HALF, PIER_TOP, PIER_BOTTOM = 0.48, 0.16, -0.60
 ARM_OVER_ROPE = 0.46           # crossarm center above the rope
 ARM_H, ARM_D = 0.20, 0.16
 ARM_HALF = 1.62
@@ -74,7 +81,7 @@ PLATE = (0.36, 0.20)           # number plate
 
 # ------------------------------------------------------------------------------------------------ stations
 BULL_R = HALF_GAUGE            # rope axis radius on the bull wheel
-STATION_ROPE_Z = 3.00
+STATION_ROPE_Z = 3.40          # a resting bar hangs 0.80 m over the snow: the height at which the riders take it
 BASE_OUT_X = -3.00             # center of the outrigger wheels, base
 TOP_OUT_X = -2.02              # the same, top
 BASE_ANCHORS = {"up": (BASE_OUT_X - WHEEL_PITCH / 2, HALF_GAUGE, STATION_ROPE_Z),
@@ -83,14 +90,29 @@ TOP_ANCHORS = {"up": (TOP_OUT_X - WHEEL_PITCH / 2, -HALF_GAUGE, STATION_ROPE_Z),
                "down": (TOP_OUT_X - WHEEL_PITCH / 2, HALF_GAUGE, STATION_ROPE_Z)}
 LOAD_POINT = (-1.20, HALF_GAUGE, 0.0)         # riders stand here, facing -X
 UNLOAD_POINT = (-4.50, -HALF_GAUGE, 0.0)      # riders let go here, before the wheel, and leave to -Y
-POST_X = 0.80                  # base post
+#: base: the pairs wait here, first pair first, facing the next point. The second point lies in the gap of the fence
+QUEUE_POINTS = ((1.60, 2.95, 0.0), (3.30, 2.70, 0.0), (5.00, 2.45, 0.0), (6.70, 2.20, 0.0))
+POST_X = -1.00                 # base post: on the line side of the wheel, between the lanes, so that no bar passes it
 TOP_POST_X = -0.50             # top post
-#: ring that a crossbar sweeps when it turns around the bull wheel with the bar up (radius, height). It must stay free
-SWEEP_R = (BULL_R - AXIS_Y - BAR_W / 2 - 0.02, BULL_R - AXIS_Y + BAR_W / 2 + 0.02)
-SWEEP_Z = (STATION_ROPE_Z - REACH_EMPTY - 0.06, STATION_ROPE_Z - REACH_EMPTY + 0.12)
+HUT_Y = 3.46                   # window wall of both huts (+Y side)
+BASE_HUT_X, TOP_HUT_X = -1.20, -1.00          # hut centers along the line
+CW_X = 3.88                    # counterweight center, behind the ring
+#: the bar's path: free air around it, and how far a bar swings out on the wheel
+AIR, SWING_OUT = 0.60, 0.70
 
-CAPS = {"SkiTBarHangerA": 300, "SkiTBarStickA": 120, "SkiTBarTower29A": 1500, "SkiTBarTower32A": 1500,
-        "SkiTBarTower35A": 1500, "SkiTBarBaseA": 4000, "SkiTBarTopA": 2000}
+#: pictogram "let go of the bar" on a 0.72 x 0.56 m board: strokes (x0, y0, x1, y1, width) and discs (x, y, radius), meters
+LET_GO_SIZE = (0.72, 0.56)
+LET_GO = (((0.17, 0.51, 0.17, 0.215, 0.022), (0.085, 0.215, 0.255, 0.215, 0.030), (0.085, 0.215, 0.060, 0.240, 0.026),
+           (0.255, 0.215, 0.280, 0.240, 0.026),                                                      # the bar, let go
+           (0.500, 0.365, 0.470, 0.245, 0.062), (0.470, 0.240, 0.515, 0.165, 0.040), (0.515, 0.165, 0.475, 0.085, 0.036),
+           (0.360, 0.070, 0.640, 0.070, 0.018), (0.640, 0.070, 0.672, 0.092, 0.018),                 # skier on the way out
+           (0.490, 0.355, 0.375, 0.375, 0.028), (0.375, 0.375, 0.340, 0.408, 0.012), (0.375, 0.375, 0.328, 0.378, 0.012),
+           (0.375, 0.375, 0.340, 0.348, 0.012),                                                      # arm and open hand
+           (0.565, 0.270, 0.665, 0.270, 0.020), (0.665, 0.270, 0.630, 0.300, 0.020), (0.665, 0.270, 0.630, 0.240, 0.020)),
+          ((0.515, 0.445, 0.042),))
+
+CAPS = {"SkiTBarHangerA": 300, "SkiTBarStickA": 120, "SkiTBarTower41A": 1500, "SkiTBarTower44A": 1500,
+        "SkiTBarTower48A": 1500, "SkiTBarBaseA": 4000, "SkiTBarTopA": 2000}
 CAP_SLACK = 1.05
 
 
@@ -201,24 +223,22 @@ def join(name, parts, mats):
 
 # ------------------------------------------------------------------------------------------------ hanger
 def hanger_parts():
-    y, r = AXIS_Y, 0.020
-    P = [cyl("clamp", (0, 0.036, 0), (0, -0.085, 0), 0.050, 10, "galv"),
-         cyl("clampnut", (0, -0.085, 0), (0, -0.115, 0), 0.026, 6, "wheelsteel", "top"),
-         box("clampjaw", (-0.075, -0.030, -0.050), (0.075, 0.030, -0.012), "galv"),
-         tube("neck", [(0, -0.06, 0.0), (0, y, 0.0), (0, y, BOX_Z + BOX_R - 0.02)], r, 6, "galv", bend=4, fillet=0.09)]
-    # the spring box: a flat drum, its number plate looks outboard
-    P += [cyl("drum", (0, y - BOX_W / 2, BOX_Z), (0, y + BOX_W / 2, BOX_Z), BOX_R, 14, "paint"),
-          cyl("drumcap", (0, y - BOX_W / 2, BOX_Z), (0, y - BOX_W / 2 - 0.014, BOX_Z), 0.105, 10, "galv", "top"),
-          cyl("drumcapin", (0, y + BOX_W / 2, BOX_Z), (0, y + BOX_W / 2 + 0.014, BOX_Z), 0.105, 10, "galv", "top"),
-          box("drumear", (-0.032, y - 0.032, BOX_Z + BOX_R - 0.03), (0.032, y + 0.032, BOX_Z + BOX_R + 0.05), "galv",
-              drop=("-Z",)),
-          cyl("throat", (0, y, BOX_Z - BOX_R + 0.02), (0, y, BOX_Z - BOX_R - 0.045), 0.030, 8, "rubber", "top"),
-          cyl("cord", (0, y, BOX_Z - BOX_R), (0, y, -CORD_END), 0.0065, 4, "rubber", "none")]
-    return P
+    w = BOX_W / 2
+    return [cyl("clamp", (0, 0.040, 0), (0, -0.075, 0), 0.052, 8, "galv"),
+            box("clampjaw", (-0.085, -0.032, -0.052), (0.085, 0.032, -0.012), "galv"),
+            tube("neck", [(0, -0.05, 0.0), (0, -NECK_OUT - 0.02, -0.01), (0, -NECK_OUT, -0.43), (0, 0, -STEM_TOP + 0.03),
+                          (0, 0, BOX_Z + BOX_R - 0.02)], 0.024, 6, "galv", bend=3, fillet=0.15),
+            # the spring box: one light tone all over, so that it reads as a solid drum from far away
+            cyl("drum", (0, -w, BOX_Z), (0, w, BOX_Z), BOX_R, 14, "alu"),
+            cyl("drumcap", (0, -w, BOX_Z), (0, -w - 0.022, BOX_Z), 0.120, 8, "alu", "top"),
+            cyl("drumcapin", (0, w, BOX_Z), (0, w + 0.022, BOX_Z), 0.120, 8, "alu", "top"),
+            box("drumear", (-0.045, -0.045, BOX_Z + BOX_R - 0.04), (0.045, 0.045, BOX_Z + BOX_R + 0.05), "galv", drop=("-Z",)),
+            cyl("throat", (0, 0, BOX_Z - BOX_R + 0.02), (0, 0, BOX_Z - BOX_R - 0.05), 0.036, 6, "rubber", "top"),
+            cyl("cord", (0, 0, BOX_Z - BOX_R), (0, 0, -CORD_END), 0.0075, 4, "rubber", "none")]
 
 
 def stick_parts():
-    """Origin = crossbar center on the hanger axis (y 0 here). The stage adds AXIS_Y and the reach."""
+    """Origin = crossbar center on the hanger axis."""
     n = 4
     pts = []
     for i in range(2 * n + 1):                        # a shallow bow: the middle lies ahead, the tips turn up
@@ -233,7 +253,7 @@ def stick_parts():
         u = Vector((1, 0, 0))
         w = d.cross(u).normalized()
         u = w.cross(d)
-        rr = 0.021 if 0 < i < 2 * n else 0.017
+        rr = 0.027 if 0 < i < 2 * n else 0.021
         rings.append([bm.verts.new(Vector(p) + rr * (math.cos(k * math.pi / 2 + 0.785) * u + math.sin(k * math.pi / 2 + 0.785) * w))
                       for k in range(4)])
     for a, b in zip(rings, rings[1:]):
@@ -244,32 +264,48 @@ def stick_parts():
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
     K._box_project_uv(bm)
     return [(K._new_obj("crossbar", bm), "rubber"),
-            cyl("boss", (0, 0, -0.026), (0, 0, 0.085), 0.030, 6, "rubber"),
-            cyl("handle", (0, 0, 0.08), (0, 0, HANDLE_L), 0.016, 6, "pad", "top"),
-            cyl("stickcord", (0, 0, HANDLE_L), (0, 0, STICK_L), 0.0050, 3, "rubber", "none")]
+            cyl("boss", (0, 0, -0.028), (0, 0, 0.10), 0.036, 6, "rubber"),
+            cyl("handle", (0, 0, 0.09), (0, 0, HANDLE_L), 0.021, 6, "pad", "top"),
+            cyl("stickcord", (0, 0, HANDLE_L), (0, 0, STICK_L), 0.0060, 3, "rubber", "none")]
 
 
 def check_slide():
-    out = []
     for s in (REACH_EMPTY, REACH_MAX):
-        lap = CORD_END - (s - STICK_L)
-        out.append((s, round(lap, 3)))
-        if lap < 0.05:
+        if CORD_END - (s - STICK_L) < CORD_LAP - 1e-6:
             raise RuntimeError(f"stick: the cords part at reach {s}")
-    box_bottom = -BOX_Z + BOX_R
-    if REACH_EMPTY - HANDLE_L > box_bottom + 0.045:
+    if REACH_EMPTY - HANDLE_L > -BOX_Z + BOX_R:
         raise RuntimeError("stick: the handle stops short of the spring box when the bar is up")
-    return out
+    if REACH_EMPTY - STICK_L < STEM_TOP:
+        raise RuntimeError("stick: the cord sticks out over the neck when the bar is up")
+    return (REACH_EMPTY, round(REACH_MAX, 2))
 
 
-def reach_for(rope_over_ground, slope=0.0):
-    """Reach that puts the loaded crossbar BAR_OVER_SNOW over the snow. `slope` = rise per meter along the line."""
-    a = math.radians(RAKE_DEG)
-    return (rope_over_ground - BAR_OVER_SNOW) / (math.cos(a) - slope * math.sin(a))
+def rope_for(reach, rake_deg, grade):
+    """Rope height over the track at which a loaded bar has this reach. `grade` = rise per meter along the line."""
+    a = math.radians(rake_deg)
+    return BAR_OVER_SNOW + reach * (math.cos(a) - grade * math.sin(a))
+
+
+def pose_for(rope_over_ground, grade=0.0):
+    """(rake in degrees, reach) of a loaded bar: RAKE_DEG where the stick allows it, else the nearest rake that fits."""
+    def reach(rake):
+        a = math.radians(rake)
+        return (rope_over_ground - BAR_OVER_SNOW) / (math.cos(a) - grade * math.sin(a))
+    rake = RAKE_DEG
+    while reach(rake) > REACH_MAX and rake > 0.0:
+        rake -= 0.25
+    while reach(rake) < REACH_EMPTY and rake < 45.0:
+        rake += 0.25
+    return rake, reach(rake)
+
+
+def reach_table(rakes=(15, 20, 25, 30), grades=(0.0, 0.15, 0.30, 0.45)):
+    """{(rake, grade): (lowest rope, highest rope)} that the sliding stick can carry."""
+    return {(r, g): (rope_for(REACH_EMPTY, r, g), rope_for(REACH_MAX, r, g)) for r in rakes for g in grades}
 
 
 # ------------------------------------------------------------------------------------------------ wheel units
-def wheel_unit(tag, cx, side, rope_z, over, arm_z, x0=None):
+def wheel_unit(tag, cx, side, rope_z, over, arm_z):
     """Two wheels on a rocker, hung from a crossarm at height arm_z. side = +1 / -1 (lane y sign). `over` = the rope runs over
     the wheels (support). False = the wheels press on the rope from above (hold-down). Everything but the wheels and the short
     rope guards stays inboard, so the hanger passes outboard."""
@@ -300,61 +336,63 @@ def wheel_unit(tag, cx, side, rope_z, over, arm_z, x0=None):
 def tower_parts(rope_z):
     arm_z = rope_z + ARM_OVER_ROPE
     top = arm_z + ARM_H / 2 + 0.10
-    P = [cyl("pier", (0, 0, PIER_BOTTOM), (0, 0, PIER_TOP), PIER_R, 14, "concrete", "top"),
-         cyl("flange", (0, 0, PIER_TOP), (0, 0, PIER_TOP + 0.03), 0.29, 14, "paint", "top"),
-         cyl("mast", (0, 0, PIER_TOP), (0, 0, top), POST_R, 14, "paint", "none", r2=0.135),
-         cyl("mastcap", (0, 0, top), (0, 0, top + 0.02), 0.150, 12, "galv", "both")]
-    for k in range(6):
-        a = math.pi * (k + 0.5) / 3
-        c = (0.24 * math.cos(a), 0.24 * math.sin(a))
-        P.append(cyl(f"bolt_{k}", (*c, PIER_TOP + 0.03), (*c, PIER_TOP + 0.075), 0.022, 5, "galv", "top"))
+    h = PIER_HALF
+    P = [box("pier", (-h, -h, PIER_BOTTOM), (h, h, PIER_TOP), "concrete", ("-Z",)),
+         box("flange", (-0.32, -0.32, PIER_TOP), (0.32, 0.32, PIER_TOP + 0.035), "paint", ("-Z",)),
+         cyl("mast", (0, 0, PIER_TOP), (0, 0, top), POST_R, 14, "paint", "none", r2=POST_R_TOP),
+         cyl("mastcap", (0, 0, top), (0, 0, top + 0.02), POST_R_TOP + 0.015, 12, "galv", "both")]
+    for k in range(4):
+        c = (0.255 * (-1 if k & 1 else 1), 0.255 * (-1 if k & 2 else 1))
+        P.append(cyl(f"bolt_{k}", (*c, PIER_TOP + 0.03), (*c, PIER_TOP + 0.09), 0.028, 6, "galv", "top"))
     P.append(box("crossarm", (-ARM_D / 2, -ARM_HALF, arm_z - ARM_H / 2), (ARM_D / 2, ARM_HALF, arm_z + ARM_H / 2), "paint"))
+    lift_z = arm_z + 0.78
     for s in (-1, 1):
-        P += K.gusset(f"arm{s}", 0.34, -0.34, 0.03, (0, s * 0.135, arm_z - ARM_H / 2), (0, 0, s * math.pi / 2), "paint")
+        P += K.gusset(f"arm{s}", 0.36, -0.36, 0.03, (0, s * 0.135, arm_z - ARM_H / 2), (0, 0, s * math.pi / 2), "paint")
         P.append(box(f"armcap_{s}", (-ARM_D / 2 - 0.012, s * ARM_HALF, arm_z - ARM_H / 2 - 0.012),
                      (ARM_D / 2 + 0.012, s * (ARM_HALF + 0.016), arm_z + ARM_H / 2 + 0.012), "galv"))
         P += wheel_unit("n" if s < 0 else "p", 0.0, s, rope_z, True, arm_z - ARM_H / 2)
-        # lifting frame over each rope: post and short arm, for the hoist that lifts the rope off
-        ly = s * (HALF_GAUGE - 0.10)
-        P.append(box(f"liftpost_{s}", (-0.04, ly - 0.04, arm_z + ARM_H / 2), (0.04, ly + 0.04, arm_z + 0.62), "paint", ("-Z",)))
-        P.append(box(f"liftbar_{s}", (-0.30, ly - 0.035, arm_z + 0.62), (0.30, ly + 0.035, arm_z + 0.69), "paint"))
+        # lifting frame: two leaning posts and one long bar over both ropes, for the hoist that lifts the rope off
+        P.append(bar(f"liftpost_{s}", (0, s * 1.02, arm_z + 0.06), (0, s * 1.46, lift_z), 0.075, 0.075, "paint", False))
         # work step beside the post, on the downhill side of the crossarm
         P.append(box(f"grate_{s}", (-ARM_D / 2 - 0.42, s * 0.42, arm_z - 0.05), (-ARM_D / 2, s * 1.20, arm_z - 0.015), "grate"))
         for j, yy in enumerate((0.50, 1.12)):
             P.append(bar(f"stepbrk_{s}{j}", (-ARM_D / 2 - 0.40, s * yy, arm_z - 0.065), (-ARM_D / 2, s * yy, arm_z - 0.075),
-                         0.04, 0.03, "galv"))
-    # ladder on the downhill side of the post: two rails and rungs up to the step
+                         0.04, 0.03, "paint"))
+    P.append(box("liftbar", (-0.045, -1.72, lift_z - 0.02), (0.045, 1.72, lift_z + 0.07), "paint"))
+    # ladder on the downhill side of the post: two rails and rungs up to the step. Dark, as on the chair towers
     lx = -(POST_R + 0.17)
     z0, z1 = 0.55, arm_z + 0.62
     for s in (-1, 1):
-        P.append(cyl(f"ladder_rail_{s}", (lx, s * 0.19, z0), (lx, s * 0.19, z1), 0.021, 5, "galv", "both"))
-        for j, z in enumerate((0.85, rope_z - 0.45)):
-            P.append(bar(f"ladder_standoff_{s}{j}", (lx, s * 0.19, z), (-0.06, s * 0.10, z), 0.035, 0.03, "galv", False))
-    n = int((z1 - 0.25 - z0 - 0.12) / 0.30)
+        P.append(cyl(f"ladder_rail_{s}", (lx, s * 0.20, z0), (lx, s * 0.20, z1), 0.024, 5, "paint", "both"))
+        for j, z in enumerate((0.85, 0.5 * (0.85 + rope_z), rope_z - 0.15)):
+            P.append(bar(f"ladder_standoff_{s}{j}", (lx, s * 0.20, z), (-0.06, s * 0.10, z), 0.035, 0.03, "paint", False))
+    n = int((z1 - 0.25 - z0 - 0.12) / 0.32)
     for k in range(n + 1):
-        z = z0 + 0.12 + 0.30 * k
-        P.append(cyl(f"ladder_rung_{k}", (lx, -0.19, z), (lx, 0.19, z), 0.014, 3, "galv", "none"))
+        z = z0 + 0.12 + 0.32 * k
+        P.append(cyl(f"ladder_rung_{k}", (lx, -0.20, z), (lx, 0.20, z), 0.015, 3, "paint", "none"))
     # number plate under the crossarm on the up lane side, read from both travel directions
     P.append(box("plate", (-0.012, -0.88, arm_z - ARM_H / 2 - 0.02 - PLATE[1]), (0.012, -0.88 + PLATE[0], arm_z - ARM_H / 2 - 0.02),
                  "plate"))
     for k, yy in enumerate((-0.82, -0.58)):
         P.append(box(f"platelug_{k}", (-0.016, yy - 0.02, arm_z - ARM_H / 2 - 0.05), (0.016, yy + 0.02, arm_z - ARM_H / 2), "galv",
                      ("+Z",)))
-    # crash pad, open on the ladder side
-    P += crashpad(0.20, 1.70)
+    P += crashpad("mast", PIER_TOP + 0.06, 2.00, 0.36)
     # safety line: conduit and a junction box on the post
-    P.append(box("jbox", (-0.09, POST_R - 0.03, 1.95), (0.09, POST_R + 0.10, 2.22), "galv", ("-Y",)))
-    P.append(cyl("conduit", (0, POST_R + 0.03, 2.22), (0, POST_R + 0.01, arm_z - ARM_H / 2), 0.016, 4, "galv", "none"))
+    P.append(box("jbox", (-0.09, POST_R - 0.04, 2.25), (0.09, POST_R + 0.09, 2.52), "galv", ("-Y",)))
+    P.append(cyl("conduit", (0, POST_R + 0.02, 2.52), (0, POST_R_TOP + 0.01, arm_z - ARM_H / 2), 0.016, 4, "galv", "none"))
     return P
 
 
-def crashpad(z0, z1, r=0.34, t=0.07, segs=9, arc=270.0):
+def crashpad(tag, z0, z1, r=0.36, t=0.07, segs=9, arc=270.0, at=(0.0, 0.0), turn=0.0):
+    """Pad shell around a post, open toward -X (turned by `turn` degrees), with the yellow and black band of the chair towers."""
+    half = math.radians(arc) / 2
+    ang = [math.radians(turn) - half + i * 2 * half / segs for i in range(segs + 1)]
+
+    def ring(bm, rr, z):
+        return [bm.verts.new((at[0] + rr * math.cos(a), at[1] + rr * math.sin(a), z)) for a in ang]
     bm = bmesh.new()
     bm.loops.layers.uv.new("UVMap")
-    half = math.radians(arc) / 2
-    ang = [-half + i * 2 * half / segs for i in range(segs + 1)]
-    R = [[bm.verts.new((rr * math.cos(a), rr * math.sin(a), z)) for a in ang] for rr, z in
-         ((r, z0), (r, z1), (r - t, z1), (r - t, z0))]
+    R = [ring(bm, *q) for q in ((r, z0), (r, z1), (r - t, z1), (r - t, z0))]
     for i in range(4):
         a, b = R[i], R[(i + 1) % 4]
         for k in range(segs):
@@ -363,7 +401,16 @@ def crashpad(z0, z1, r=0.34, t=0.07, segs=9, arc=270.0):
     bm.faces.new([q[-1] for q in R])
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
     K._box_project_uv(bm)
-    return [(K._new_obj("crashpad", bm), "pad")]
+    out = [(K._new_obj(f"crashpad_{tag}", bm), "pad")]
+    bm = bmesh.new()
+    uv = bm.loops.layers.uv.new("UVMap")
+    a, b = ring(bm, r + 0.004, z1 - 0.16), ring(bm, r + 0.004, z1 - 0.02)
+    for k in range(segs):
+        f = bm.faces.new((a[k], a[k + 1], b[k + 1], b[k]))
+        for lp, (i, v) in zip(f.loops, ((k, 0.0), (k + 1, 0.0), (k + 1, 0.14), (k, 0.14))):
+            lp[uv].uv = (r * (ang[i] - ang[0]), v)
+    out.append((K._new_obj(f"hazard_{tag}", bm), "hazard"))
+    return out
 
 
 # ------------------------------------------------------------------------------------------------ bull wheel
@@ -420,7 +467,7 @@ def station_post(z1, w, x):
 
 
 # ------------------------------------------------------------------------------------------------ hut
-def hut(x0, x1, hy, z_front, z_back, win_front, door_side, front_sill=1.0, small=False):
+def hut(x0, x1, hy, z_front, z_back, win_front, door_side, front_sill=1.0, small=False, side_span=None):
     """Operator hut with a lean-to roof that falls to the back (+X), so the snow slides off away from the lift. The window
     front looks along the line (-X). door_side = +1 / -1 (the Y wall that carries the door)."""
     fz = 0.16
@@ -467,7 +514,8 @@ def hut(x0, x1, hy, z_front, z_back, win_front, door_side, front_sill=1.0, small
     side = "-Y" if door_side > 0 else "+Y"
     xm = (x0 + x1) / 2
     ww = min(0.45, (x1 - x0) / 2 - 0.25)
-    P += window("side", side, xm - ww, xm + ww, front_sill + fz, zt)
+    a0, a1 = (x0 + side_span[0], x0 + side_span[1]) if side_span else (xm - ww, xm + ww)
+    P += window("side", side, a0, a1, front_sill + fz, zt)
     dx = xm
     P += [(o, "trim" if ("jamb" in o.name or "head" in o.name) else "galv" if ("handle" in o.name or "kick" in o.name)
            else "door") for o, _k in K.door("hut", w=0.80, h=1.95, reveal=0.05, loc=(dx, door_side * hy, fz),
@@ -511,17 +559,43 @@ def hut(x0, x1, hy, z_front, z_back, win_front, door_side, front_sill=1.0, small
     return P, info
 
 
+def turned_hut(cx, *a, **k):
+    """hut() turned by 90 degrees: the window front looks to -Y (at the track), the center stands at x = cx."""
+    H, info = hut(*a, **k)
+    m = Matrix.Translation((cx, 0, 0)) @ Matrix.Rotation(math.pi / 2, 4, "Z")
+    info["m"] = m
+    return H, info
+
+
+def fence(tag, pts, pitch=1.6):
+    """Timber fence along a polyline: round posts and two boards on the far side of the posts."""
+    P, n = [], 0
+    for (ax, ay), (bx, by) in zip(pts, pts[1:]):
+        length = math.hypot(bx - ax, by - ay)
+        k = max(1, round(length / pitch))
+        ux, uy = (bx - ax) / length, (by - ay) / length
+        for i in range(k + (1 if (bx, by) == pts[-1] else 0)):
+            x, y = ax + (bx - ax) * i / k, ay + (by - ay) * i / k
+            P.append(cyl(f"fencepost_{tag}{n}", (x, y, -0.40), (x, y, 1.12), 0.055, 6, "timber", "top"))
+            n += 1
+        for j, zz in enumerate((0.55, 0.98)):
+            ox, oy = uy * 0.072, -ux * 0.072
+            P.append(bar(f"fencerail_{tag}{n}{j}", (ax + ox - ux * 0.08, ay + oy - uy * 0.08, zz),
+                         (bx + ox + ux * 0.08, by + oy + uy * 0.08, zz), 0.04, 0.13, "timber"))
+    return P
+
+
 # ------------------------------------------------------------------------------------------------ base station
 def base_parts():
     z = STATION_ROPE_Z
     P = bull_wheel() + station_rope(BASE_OUT_X)
-    # drive head: post, cantilever beam under the wheel, gearbox and a vertical motor
-    beam_z0, beam_z1 = 2.36, 2.66
+    # drive head: post on the line side, a beam that reaches back under the wheel, gearbox and a vertical motor
+    beam_z0, beam_z1 = z - 0.64, z - 0.34
     x = POST_X
     P += station_post(beam_z1, 0.38, x)
-    P.append(box("headbeam", (-0.42, -0.15, beam_z0), (x - 0.19, 0.15, beam_z1), "paint", ("+X",)))
+    P.append(box("headbeam", (x + 0.19, -0.15, beam_z0), (0.36, 0.15, beam_z1), "paint", ("-X",)))
     P.append(box("headcap", (x - 0.23, -0.23, beam_z1), (x + 0.23, 0.23, beam_z1 + 0.025), "paint"))
-    P.append(bar("headbrace", (x - 0.12, 0, 1.52), (0.36, 0, beam_z0 + 0.06), 0.14, 0.12, "paint", False))
+    P.append(bar("headbrace", (x + 0.12, 0, beam_z0 - 0.62), (x + 0.62, 0, beam_z0 + 0.06), 0.14, 0.12, "paint", False))
     P.append(cyl("shaft", (0, 0, beam_z1), (0, 0, z - 0.13), 0.10, 10, "galv", "none"))
     P.append(cyl("bearing", (0, 0, beam_z1), (0, 0, beam_z1 + 0.09), 0.19, 12, "galv", "top"))
     P.append(cyl("gearring", (0, 0, beam_z0), (0, 0, beam_z0 - 0.08), 0.29, 14, "galv", "both"))
@@ -532,30 +606,25 @@ def base_parts():
         zz = beam_z0 - 0.62 - 0.12 * k
         P.append(cyl(f"motorfin_{k}", (0, 0, zz), (0, 0, zz - 0.03), 0.185, 12, "drive", "both"))
     P.append(cyl("motorfan", (0, 0, beam_z0 - 1.02), (0, 0, beam_z0 - 1.10), 0.18, 12, "galv", "both"))
-    P.append(box("motorbox", (0.14, -0.10, beam_z0 - 0.86), (0.27, 0.10, beam_z0 - 0.64), "galv"))
-    P.append(tube("motorcable", [(0.25, 0, beam_z0 - 0.80), (0.40, 0.10, beam_z0 - 1.12), (x - 0.15, 0.26, 1.25)], 0.018, 5, "rubber",
-                  bend=4))
-    # brake disc and caliper on the shaft, under the wheel
+    P.append(box("motorbox", (-0.27, -0.10, beam_z0 - 0.86), (-0.14, 0.10, beam_z0 - 0.64), "galv"))
+    P.append(tube("motorcable", [(-0.25, 0, beam_z0 - 0.80), (-0.46, 0.06, beam_z0 - 1.16), (x + 0.10, 0.24, beam_z0 - 1.30)], 0.018,
+                  5, "rubber", bend=4))
+    P.append(box("postbox", (x - 0.10, 0.19, beam_z0 - 1.44), (x + 0.12, 0.31, beam_z0 - 1.16), "galv", ("-Y",)))
+    P.append(box("conduitdown", (x - 0.02, 0.19, 0.10), (x + 0.05, 0.26, beam_z0 - 1.44), "galv", ("-Z", "+Z")))
     P.append(cyl("brakedisc", (0, 0, z - 0.19), (0, 0, z - 0.165), 0.42, 18, "galv", "both"))
-    P.append(box("brakecaliper", (0.30, -0.09, beam_z1 - 0.005), (0.50, 0.09, z - 0.10), "fire_red"))
-    # control cabinet on the load side of the post, inside the ring that the bars sweep
-    P.append(box("cabinet", (x - 0.24, 0.19, 0.85), (x + 0.20, 0.40, 1.60), "galv", ("-Y",)))
-    P.append(box("cabinetdoor", (x - 0.21, 0.40, 0.88), (x + 0.17, 0.412, 1.57), "drive", ("-Y",)))
-    P.append(cyl("cabinetlock", (x + 0.11, 0.41, 1.22), (x + 0.11, 0.435, 1.22), 0.022, 6, "wheelsteel", "top"))
-    P.append(box("cabinetlabel", (x - 0.10, 0.41, 1.36), (x + 0.02, 0.416, 1.48), "safety_yellow", ("-Y",)))
-    P.append(box("conduitdown", (x - 0.05, 0.24, 0.10), (x + 0.03, 0.32, 0.85), "galv", ("-Z", "+Z")))
-    # frame toward the line: spine beam, outrigger post and crossarm
+    P.append(box("brakecaliper", (-0.50, -0.09, beam_z1 - 0.005), (-0.30, 0.09, z - 0.10), "fire_red"))
+    # frame toward the line: spine beam, outrigger post with a pad, crossarm
     ox = BASE_OUT_X
     arm_z = z + ARM_OVER_ROPE + 0.10
     P.append(box("outfoot", (ox - 0.42, -0.42, -0.60), (ox + 0.42, 0.42, 0.14), "concrete", ("-Z",)))
-    P.append(cyl("outflange", (ox, 0, 0.14), (ox, 0, 0.17), 0.27, 12, "paint", "top"))
+    P.append(box("outflange", (ox - 0.27, -0.27, 0.14), (ox + 0.27, 0.27, 0.175), "paint", ("-Z",)))
     for k in range(4):
-        a = math.pi * (k + 0.5) / 2
-        c = (ox + 0.215 * math.cos(a), 0.215 * math.sin(a))
-        P.append(cyl(f"outbolt_{k}", (*c, 0.17), (*c, 0.22), 0.024, 5, "galv", "top"))
+        c = (ox + 0.21 * (-1 if k & 1 else 1), 0.21 * (-1 if k & 2 else 1))
+        P.append(cyl(f"outbolt_{k}", (*c, 0.17), (*c, 0.23), 0.026, 5, "galv", "top"))
     P.append(cyl("outpost", (ox, 0, 0.14), (ox, 0, arm_z + 0.16), 0.13, 12, "paint", "none"))
     P.append(cyl("outpostcap", (ox, 0, arm_z + 0.16), (ox, 0, arm_z + 0.18), 0.15, 12, "galv"))
-    P.append(box("spine", (ox + 0.10, -0.09, beam_z0 + 0.04), (-0.40, 0.09, beam_z1 - 0.04), "paint", ("+X", "-X")))
+    P += crashpad("out", 0.22, 2.00, 0.28, turn=180.0, at=(ox, 0.0))
+    P.append(box("spine", (ox + 0.10, -0.09, beam_z0 + 0.04), (x - 0.18, 0.09, beam_z1 - 0.04), "paint", ("+X", "-X")))
     P.append(box("outarm", (ox - 0.08, -ARM_HALF, arm_z - 0.10), (ox + 0.08, ARM_HALF, arm_z + 0.10), "paint"))
     for s in (-1, 1):
         P += K.gusset(f"outarm{s}", 0.34, -0.34, 0.03, (ox, s * 0.12, arm_z - 0.10), (0, 0, s * math.pi / 2), "paint")
@@ -567,71 +636,77 @@ def base_parts():
     P.append(quad("label_track", [(ox + 0.103, 0.53, arm_z - 0.16), (ox + 0.103, 1.26, arm_z - 0.16),
                                   (ox + 0.103, 1.26, arm_z + 0.16), (ox + 0.103, 0.53, arm_z + 0.16)], "label:track"))
     P += [(o, "label:load" if k == "label" else k) for o, k in
-          D.board("load", (-2.55, 2.46, 1.95), (0.94, -0.34), 0.66, 0.385, mount="post", post_z0=0.0, fine=True)]
-    P += D.estop_post("base", (-0.75, 2.42), 0.0)
-    # timber fences: the queue side and the side where the empty bars come down
-    for tag, y, xs in (("q", 2.42, (-0.10, 0.95, 2.00)), ("d", -2.42, (-1.90, -0.50, 0.90, 2.30))):
-        for k, xx in enumerate(xs):
-            P.append(cyl(f"fencepost_{tag}{k}", (xx, y, -0.40), (xx, y, 1.12), 0.055, 7, "timber", "top"))
-        for j, zz in enumerate((0.55, 0.98)):
-            P.append(bar(f"fencerail_{tag}{j}", (xs[0] - 0.15, y - 0.075 * (1 if y > 0 else -1), zz),
-                         (xs[-1] + 0.15, y - 0.075 * (1 if y > 0 else -1), zz), 0.04, 0.12, "timber"))
-    H, info = hut(2.45, 4.45, 1.10, 2.78, 2.44, 1.50, +1)
-    P += H
-    # sign over the window, cable from the cabinet to the hut
+          D.board("load", (-2.86, 3.42, 1.95), (0.90, -0.44), 0.66, 0.385, mount="post", post_z0=0.0, fine=True)]
+    P += D.estop_post("base", (0.22, 3.38), 0.0)
+    # timber fences outside the ring of the bars: behind the wheel, and along the queue. The queue comes in between them
+    P += fence("d", [(-1.70, -3.46), (1.55, -3.46), (3.46, -1.55), (3.46, 1.05)])
+    P += fence("q", [(0.55, 3.80), (3.60, 3.80)])
+    H, info = turned_hut(BASE_HUT_X, HUT_Y, HUT_Y + 2.0, 1.10, 2.78, 2.44, 1.50, +1, side_span=(0.24, 0.96))
     fx = info["front_x"]
-    P.append(box("board_ops", (fx - 0.045, -0.54, 2.36), (fx - 0.022, 0.54, 2.66), "galv", ()))
-    P.append(quad("label_ops", [(fx - 0.049, 0.53, 2.37), (fx - 0.049, -0.53, 2.37), (fx - 0.049, -0.53, 2.65),
+    H.append(box("board_ops", (fx - 0.045, -0.54, 2.36), (fx - 0.022, 0.54, 2.66), "galv", ()))
+    H.append(quad("label_ops", [(fx - 0.049, 0.53, 2.37), (fx - 0.049, -0.53, 2.37), (fx - 0.049, -0.53, 2.65),
                                 (fx - 0.049, 0.53, 2.65)], "label:ops"))
-    P += D.extinguisher("hut", (info["door"][0] + 0.72, 1.10), (0, 1), 0.75)
-    P += D.tools("hut", (info["door"][0] - 0.62, 1.42), (0, 1), info["floor"] - 0.17, gap=0.26)
+    H += D.extinguisher("hut", (info["door"][0] + 0.72, 1.10), (0, 1), 0.75)
+    H += D.tools("hut", (info["door"][0] - 0.62, 1.42), (0, 1), info["floor"] - 0.17, gap=0.26)
+    # control cabinet on the wall beside the side window
+    c0, w = fx + 1.26, -1.10
+    H.append(box("cabinet", (c0, w - 0.22, 0.85), (c0 + 0.52, w, 1.65), "galv", ("+Y",)))
+    H.append(box("cabinetdoor", (c0 + 0.03, w - 0.232, 0.88), (c0 + 0.49, w - 0.22, 1.62), "drive", ("+Y",)))
+    H.append(cyl("cabinetlock", (c0 + 0.42, w - 0.23, 1.25), (c0 + 0.42, w - 0.255, 1.25), 0.022, 6, "wheelsteel", "top"))
+    H.append(box("cabinetlabel", (c0 + 0.12, w - 0.238, 1.40), (c0 + 0.25, w - 0.23, 1.53), "safety_yellow", ("+Y",)))
+    H.append(box("cabinetduct", (c0 + 0.20, w - 0.12, 0.05), (c0 + 0.30, w, 0.85), "galv", ("-Z", "+Z", "+Y")))
+    P += moved(H, info["m"])
     return P, info
 
 
 # ------------------------------------------------------------------------------------------------ top station
 def top_parts():
     z = STATION_ROPE_Z
-    P = bull_wheel(segs=28, spokes=6) + station_rope(TOP_OUT_X, 14)
-    beam_z0, beam_z1 = 2.32, 2.58
+    P = bull_wheel(segs=26, spokes=6) + station_rope(TOP_OUT_X, 14)
+    beam_z0, beam_z1 = z - 0.72, z - 0.46
     x = TOP_POST_X
     P += station_post(beam_z0, 0.34, x)
     ox = TOP_OUT_X
-    cx = 0.72                  # counterweight, behind the wheel shaft
     # fixed frame: one long beam on the post. The wheel sits on a carriage that a counterweight pulls to +X
-    P.append(box("headbeam", (ox - 0.10, -0.13, beam_z0), (cx + 0.22, 0.13, beam_z1), "paint"))
-    P.append(bar("headbrace", (x - 0.12, 0, 1.45), (x - 0.95, 0, beam_z0 + 0.04), 0.13, 0.11, "paint", False))
-    P.append(box("carriage", (-0.42, -0.21, beam_z1 + 0.012), (0.42, 0.21, beam_z1 + 0.10), "galv"))
+    P.append(box("headbeam", (ox - 0.10, -0.13, beam_z0), (0.46, 0.13, beam_z1), "paint"))
+    P.append(bar("headbrace", (x - 0.12, 0, beam_z0 - 0.80), (x - 0.95, 0, beam_z0 + 0.04), 0.13, 0.11, "paint", False))
+    P.append(box("carriage", (-0.40, -0.21, beam_z1 + 0.012), (0.40, 0.21, beam_z1 + 0.10), "galv"))
     for j, sy in enumerate((-1, 1)):
         P.append(box(f"shoe_{j}", (-0.36, sy * 0.13, beam_z1 - 0.10), (0.36, sy * 0.20, beam_z1 + 0.02), "galv", ("+Z",)))
     P.append(cyl("shaft", (0, 0, beam_z1 + 0.10), (0, 0, z - 0.13), 0.10, 10, "galv", "none"))
-    # counterweight: it hangs from the end of the beam between two guides
-    P.append(cyl("cwsheave", (cx - 0.07, 0.05, beam_z1 + 0.05), (cx - 0.07, -0.05, beam_z1 + 0.05), 0.12, 12, "wheelsteel"))
-    P.append(cyl("cwropeh", (0.40, 0, beam_z1 + 0.09), (cx - 0.09, 0, beam_z1 + 0.17), 0.012, 4, "rope", "none"))
-    P.append(cyl("cwropev", (cx + 0.05, 0, beam_z1 + 0.06), (cx + 0.05, 0, 1.42), 0.012, 4, "rope", "none"))
-    P.append(box("cwslot", (cx + 0.02, -0.03, beam_z0 - 0.004), (cx + 0.08, 0.03, beam_z1 + 0.004), "rubber"))
-    P.append(box("cweight", (cx - 0.17, -0.34, 0.62), (cx + 0.22, 0.34, 1.24), "concrete"))
-    P.append(box("cwstrap", (cx - 0.02, -0.355, 0.605), (cx + 0.10, 0.355, 1.255), "galv"))
-    P.append(box("cweye", (cx + 0.02, -0.04, 1.25), (cx + 0.08, 0.04, 1.44), "galv"))
+    # tension: a rope from the head of the wheel shaft runs over the ring of the bars to a concrete weight in its own frame
+    cx, rz, rs = CW_X, z + 0.36, 0.17
+    P.append(cyl("swivel", (0, 0, z + 0.20), (0, 0, rz + 0.05), 0.065, 8, "galv", "top"))
+    P.append(cyl("cwropeh", (0.05, 0, rz), (cx - rs, 0, rz), 0.014, 4, "rope", "none"))
+    P.append(cyl("cwropev", (cx, 0, rz - rs), (cx, 0, 1.70), 0.014, 4, "rope", "none"))
+    P.append(cyl("cwsheave", (cx - rs, 0.035, rz - rs), (cx - rs, -0.035, rz - rs), rs - 0.012, 10, "wheelsteel"))
     for s in (-1, 1):
-        P.append(bar(f"cwguide_{s}", (cx + 0.04, s * 0.39, -0.30), (cx + 0.04, s * 0.39, beam_z0 + 0.05), 0.05, 0.05, "paint", True))
-        P.append(bar(f"cwguidearm_{s}", (cx + 0.04, s * 0.41, beam_z0 + 0.08), (cx + 0.04, s * 0.12, beam_z0 + 0.08), 0.05, 0.06,
-                     "paint", False))
+        P.append(box(f"cwcheek_{s}", (cx - rs - 0.07, s * 0.045, rz - rs - 0.07), (cx - rs + 0.07, s * 0.065, rz + 0.10), "paint"))
+        P.append(box(f"cwpost_{s}", (cx - 0.07, s * 0.67, 0.10), (cx + 0.07, s * 0.81, rz + 0.22), "paint", ("-Z",)))
+        P.append(box(f"cwstrap_{s}", (cx - 0.515, s * 0.30, 0.485), (cx + 0.515, s * 0.38, 1.515), "galv"))
+    P.append(box("cwbeam", (cx - 0.08, -0.86, rz + 0.08), (cx + 0.08, 0.86, rz + 0.24), "paint"))
+    P.append(box("cwarm", (cx - rs - 0.07, -0.065, rz + 0.08), (cx - 0.08, 0.065, rz + 0.20), "paint", ("+X",)))
+    P.append(box("cweight", (cx - 0.50, -0.60, 0.50), (cx + 0.50, 0.60, 1.50), "concrete"))
+    P.append(box("cweye", (cx - 0.05, -0.36, 1.50), (cx + 0.05, 0.36, 1.58), "paint", ("-Z",)))
+    P.append(box("cwlug", (cx - 0.03, -0.05, 1.58), (cx + 0.03, 0.05, 1.72), "galv", ("-Z",)))
+    P.append(box("cwfoot", (cx - 0.58, -0.98, -0.60), (cx + 0.58, 0.98, 0.14), "concrete", ("-Z",)))
     # outrigger crossarm on the end of the beam: it carries the wheels from below the rope
     arm_z = beam_z0 + 0.13
     P.append(box("outarm", (ox - 0.075, -RIG_Y + 0.03, arm_z - 0.09), (ox + 0.075, RIG_Y - 0.03, arm_z + 0.09), "paint"))
     for s in (-1, 1):
         P += top_wheels("n" if s < 0 else "p", ox, s, z, arm_z)
-    # board for the arriving rider, who looks to +X
-    yb = -0.72
-    P.append(box("board_unload", (ox - 0.10, yb - 0.36, arm_z - 0.66), (ox - 0.08, yb + 0.36, arm_z - 0.09), "galv"))
-    P.append(quad("label_unload", [(ox - 0.104, yb + 0.35, arm_z - 0.65), (ox - 0.104, yb - 0.35, arm_z - 0.65),
-                                   (ox - 0.104, yb - 0.35, arm_z - 0.10), (ox - 0.104, yb + 0.35, arm_z - 0.10)], "label:unload"))
-    # safety wand: a rider who stays on the bar pushes it and stops the lift
-    P.append(cyl("wandpost", (ox + 0.55, -0.80, -0.40), (ox + 0.55, -0.80, 0.95), 0.045, 7, "galv", "top"))
-    P.append(box("wandbox", (ox + 0.47, -0.88, 0.62), (ox + 0.63, -0.72, 0.80), "safety_yellow"))
-    P.append(cyl("wand", (ox + 0.55, -0.88, 0.71), (ox + 0.55, -2.15, 0.71), 0.016, 5, "fire_red"))
-    H, info = hut(2.36, 3.70, 0.82, 2.62, 2.40, 1.05, -1, small=True)
-    P += H
+    # board for the arriving rider, who looks to +X. It hangs on the centerline, between the bars
+    w, h, bx, bz = LET_GO_SIZE[0] / 2, LET_GO_SIZE[1], ox - 0.12, beam_z0 - 0.04
+    P.append(box("board_unload", (bx, -w - 0.015, bz - h - 0.03), (bx + 0.02, w + 0.015, bz), "galv"))
+    P.append(quad("label_unload", [(bx - 0.004, w, bz - h - 0.015), (bx - 0.004, -w, bz - h - 0.015),
+                                   (bx - 0.004, -w, bz - 0.015), (bx - 0.004, w, bz - 0.015)], "label:letgo"))
+    # safety wand under the bars: a rider who stays on pushes it and stops the lift
+    wx = ox + 0.62
+    P.append(cyl("wandpost", (wx, -0.36, -0.40), (wx, -0.36, 0.72), 0.045, 6, "galv", "top"))
+    P.append(box("wandbox", (wx - 0.08, -0.43, 0.38), (wx + 0.08, -0.29, 0.56), "safety_yellow"))
+    P.append(cyl("wand", (wx, -0.43, 0.46), (wx, -2.00, 0.46), 0.016, 4, "fire_red"))
+    H, info = turned_hut(TOP_HUT_X, HUT_Y, HUT_Y + 1.34, 0.82, 2.62, 2.40, 1.05, -1, small=True)
+    P += moved(H, info["m"])
     return P, info
 
 
@@ -676,42 +751,115 @@ def build(name):
 
 
 def check_wheels(name, parts, rope_z, over):
-    """The rope axis lies SEAT above (or below) every wheel axle, and nothing but wheels, axles and guards reaches outboard."""
+    """The rope axis lies SEAT above (or below) every wheel axle."""
     bpy.context.view_layer.update()
     for o, _k in parts:
-        P = [o.matrix_world @ v.co for v in o.data.vertices]
         if o.name.startswith("sheave_"):
+            P = [o.matrix_world @ v.co for v in o.data.vertices]
             zc = (min(p.z for p in P) + max(p.z for p in P)) / 2
             gap = rope_z - zc if over else zc - rope_z
             if abs(gap - SEAT) > 0.002:
                 raise RuntimeError(f"{name} {o.name}: rope {gap:.3f} from the axle, want {SEAT}")
-        # the room of a hanger that hangs plumb: neck and box at the lane, from the rope down
-        lane = HALF_GAUGE
-        for p in P:
-            if abs(p.y) > lane - AXIS_Y - 0.05 and abs(p.y) < lane - AXIS_Y + 0.12 and rope_z - 1.9 < p.z < rope_z - 0.02 \
-                    and -4.0 < p.x < 0.0 and not o.name.startswith(("label", "board_load")):
-                raise RuntimeError(f"{name} {o.name}: in the way of the hanger at {tuple(round(c, 2) for c in p)}")
 
 
-def check_sweep(name, parts):
-    """No part stands in the ring that an empty crossbar sweeps around the bull wheel (the half x > 0) or on the lanes."""
+def surface_points(o, step=0.10):
+    """Points on the triangles of an object, `step` apart, in world space."""
+    me = o.data
+    me.calc_loop_triangles()
+    m = o.matrix_world
+    out = []
+    for t in me.loop_triangles:
+        a, b, c = (m @ me.vertices[i].co for i in t.vertices)
+        n = max(1, math.ceil(max((b - a).length, (c - a).length, (c - b).length) / step))
+        for i in range(n + 1):
+            for j in range(n + 1 - i):
+                out.append(a + (b - a) * (i / n) + (c - a) * (j / n))
+    return out
+
+
+#: parts that hold the rope or the wheel. The hanger passes them closely by design: check_passing measures them
+AT_ROPE = ("outarm", "riser_", "rocker_", "sheave_", "liner_", "axle_", "pivot_", "guard_", "drop_", "wheelrope", "bull", "spoke_",
+           "wand")
+
+
+def check_air(name, parts, x_line):
+    """Free air around the path of the bars at a station: AIR around box, stick and crossbar, with the swing to the outside.
+    The path = both lanes from x_line to 0 and the half circle behind the wheel. Returns the smallest air and its part."""
+    worst = (9.0, "")
     for o, _k in parts:
-        P = [o.matrix_world @ v.co for v in o.data.vertices]
-        if max(p.z for p in P) < SWEEP_Z[0] or min(p.z for p in P) > SWEEP_Z[1] or max(p.x for p in P) < 0.0:
+        if o.name.startswith(AT_ROPE):
             continue
-        if o.name.startswith("motorcable"):
+        for p in surface_points(o):
+            depth = STATION_ROPE_Z - p.z
+            if depth < 0.60 or p.z < 0.30 or p.x < x_line:
+                continue
+            off = (math.hypot(p.x, p.y) if p.x > 0.0 else abs(p.y)) - BULL_R
+            half = BAR_W / 2 if depth > 2.0 else BOX_R + 0.02
+            swing = SWING_OUT * min(1.0, depth / REACH_EMPTY) if off > 0.0 else 0.0
+            air = abs(off) - half - swing
+            if air < worst[0]:
+                worst = (air, o.name)
+    if worst[0] < AIR - 1e-3:
+        raise RuntimeError(f"{name}: {worst[1]} leaves {worst[0]:.2f} m of air around the bars, want {AIR}")
+    return worst
+
+
+def check_passing(name, parts, rope_z, path, rakes, want=0.03):
+    """Smallest distance between a hanger with its stick and the model while it moves along `path` [(x, y, yaw)]. The clamp and
+    the first centimeters of the neck are left out: they hold the rope. Returns {rake: (distance, part)}."""
+    from mathutils.bvhtree import BVHTree
+    trees = []
+    for o, _k in parts:
+        if o.name.startswith("wheelrope"):
             continue
-        # the footprint of the part, sampled over its bounding box edges
-        x0, x1 = max(0.0, min(p.x for p in P)), max(p.x for p in P)
-        y0, y1 = min(p.y for p in P), max(p.y for p in P)
-        rr = [math.hypot(x0 + (x1 - x0) * i / 8, y0 + (y1 - y0) * j / 8) for i in range(9) for j in range(9)]
-        if any(SWEEP_R[0] < r < SWEEP_R[1] for r in rr):
-            raise RuntimeError(f"{name} {o.name}: stands in the ring of the crossbar, radius {min(rr):.2f}..{max(rr):.2f}")
+        m = o.matrix_world
+        trees.append((o.name, BVHTree.FromPolygons([m @ v.co for v in o.data.vertices], [tuple(p.vertices) for p in o.data.polygons])))
+    H, St = hanger_parts(), stick_parts()
+    bpy.context.view_layer.update()
+    hang = [p for o, _k in H if not o.name.startswith("clamp") for p in surface_points(o, 0.08) if p.length > 0.12]
+    stick = [p for o, _k in St for p in surface_points(o, 0.08)]
+    for o, _k in H + St:
+        bpy.data.objects.remove(o, do_unlink=True)
+    res = {}
+    for rake in rakes:
+        reach = REACH_EMPTY if rake == 0 else min(REACH_MAX, (rope_z - BAR_OVER_SNOW) / math.cos(math.radians(rake)))
+        pts = hang + [p + Vector((0, 0, -reach)) for p in stick]
+        best = (9.0, "")
+        for x, y, yaw in path:
+            m = Matrix.Translation((x, y, rope_z)) @ Matrix.Rotation(yaw, 4, "Z") @ Matrix.Rotation(math.radians(rake), 4, "Y")
+            W = [m @ p for p in pts]
+            for nm, tree in trees:
+                for p in W:
+                    hit = tree.find_nearest(p, best[0])
+                    if hit[0] is not None and hit[3] < best[0]:
+                        best = (hit[3], nm)
+        res[rake] = (round(best[0], 3), best[1])
+        if best[0] < want:
+            raise RuntimeError(f"{name}: a hanger at {rake} degrees comes within {best[0]:.3f} m of {best[1]}")
+    return res
+
+
+def lane_path(x0, x1, up_y, n=33):
+    """Both lanes from x0 to x1. `up_y` = y of the lane that runs toward +X."""
+    xs = [x0 + (x1 - x0) * i / (n - 1) for i in range(n)]
+    return [(x, up_y, 0.0) for x in xs] + [(x, -up_y, math.pi) for x in xs]
+
+
+def ring_path(n=19):
+    return [(BULL_R * math.cos(a), BULL_R * math.sin(a), a + math.pi / 2)
+            for a in (math.pi * (i / (n - 1) - 0.5) for i in range(n))]
 
 
 def report():
     rows = []
-    print("[tbar] cord overlap at (reach, m):", check_slide())
+    print(f"[tbar] reach (bar up, longest): {check_slide()}")
+    print("[tbar] rope height over the track, lowest..highest, by rake (rows) and grade (columns 0, 15, 30, 45 %)")
+    T = reach_table()
+    for r in sorted({k[0] for k in T}):
+        print(f"[tbar]   {r} deg: " + ", ".join(f"{T[(r, g)][0]:.2f}..{T[(r, g)][1]:.2f}" for g in (0.0, 0.15, 0.30, 0.45)))
+    for nm, h in TOWERS.items():
+        print(f"[tbar]   {nm}: (rake, reach) at 0, 15, 25, 30, 45 %: "
+              + ", ".join("%.1f / %.2f" % pose_for(h, g) for g in (0.0, 0.15, 0.25, 0.30, 0.45)))
     for name, cap in CAPS.items():
         parts, _i = build(name)
         bpy.context.view_layer.update()
@@ -719,17 +867,23 @@ def report():
         co = [o.matrix_world @ v.co for o, _k in parts for v in o.data.vertices]
         lo = [min(p[i] for p in co) for i in range(3)]
         hi = [max(p[i] for p in co) for i in range(3)]
-        if name in TOWERS:
-            check_wheels(name, parts, TOWERS[name], True)
-        elif name == "SkiTBarBaseA":
-            check_wheels(name, parts, STATION_ROPE_Z, False)
-            check_sweep(name, parts)
-        elif name == "SkiTBarTopA":
-            check_wheels(name, parts, STATION_ROPE_Z, True)
-            check_sweep(name, parts)
         rows.append((name, n, cap, lo, hi))
         print(f"[tbar] {name}: {n} tris (cap {cap}), x {lo[0]:.2f}..{hi[0]:.2f}, y {lo[1]:.2f}..{hi[1]:.2f}, "
               f"z {lo[2]:.2f}..{hi[2]:.2f}")
+        if name in TOWERS:
+            check_wheels(name, parts, TOWERS[name], True)
+            print(f"[tbar]   hanger past the tower, by rake: "
+                  f"{check_passing(name, parts, TOWERS[name], lane_path(-1.6, 1.6, -HALF_GAUGE), (0, 10, 20, 30))}")
+        elif name in ("SkiTBarBaseA", "SkiTBarTopA"):
+            base = name == "SkiTBarBaseA"
+            z, out = STATION_ROPE_Z, BASE_OUT_X if base else TOP_OUT_X
+            check_wheels(name, parts, z, not base)
+            print("[tbar]   air around the bars: %.2f m (%s)" % check_air(name, parts, out - 1.0))
+            obst = [q for q in parts if not q[0].name.startswith(("bull", "spoke_"))]
+            # base: the +Y lane runs to -X. Top: the -Y lane runs to +X. Both are the same lane seen along the travel
+            path = lane_path(out - 0.9, 0.0, -HALF_GAUGE)
+            print(f"[tbar]   hanger through the station, by rake: {check_passing(name, obst, z, path + ring_path(), (0,))} "
+                  f"{check_passing(name, obst, z, path, (20, 30))}")
         for o, _k in parts:
             bpy.data.objects.remove(o, do_unlink=True)
     bad = [r[0] for r in rows if r[1] > r[2] * CAP_SLACK]
