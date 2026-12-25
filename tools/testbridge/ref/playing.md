@@ -397,6 +397,13 @@ cannot be built (`ValidationSystem.cs:1459-1478`), so a city without income is s
 - **Importing power stays the cheap way** for a town of 10,000: 77,000 a month for half of it, while the gas plant costs 300,000 a month plus its gas.
 - **A zone that reaches over the front row** of another zone condemns those houses at once (17 of them, twice). End it behind the row.
 - **An attraction outside the center gets few people on foot:** 1.2 km were 3.2 hours on the clock. A bus line past it is the first thing it needs.
+- **A hospital and an incinerator double the water use** of a town of 13,000 (30,000 to 60,000 units). 833 houses were dry within an hour. Look at the water
+  figures in `city` before a big building; one river pump (25,000) gives more than four water towers.
+- **The pump stands upstream of the sewage outlet,** and far enough: the dirty water also spreads a little against the banks. The water view shows it.
+- **The hospital is the dearest thing in a small town:** health care went from 150,000 to 725,000 a month.
+- **Farm fields stand in the way of a new street.** `net` reports "Overlapping items" on ground that looks empty; the farm's area reaches over it.
+- **A net torn down paid nothing back** in a paused city with the owner's mods, for a street and for a snow shed alike, right after it was built.
+  The asset numbers above promise 25 % in the first hour. Cause not known; do not count on the money.
 
 ## Not verified
 
