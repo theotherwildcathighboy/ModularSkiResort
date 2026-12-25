@@ -138,7 +138,7 @@ namespace TrailBatch
                   "the tool asks the shared end rule (TrailEndRules) which station takes which end");
             Check(pend.Contains("m_PendingJoins = Snapping ? m_Trails.JoinsOnto(") && pend.Contains("m_PendingJoinsSnap == Snapping"), W,
                   "no loose end joins on Create with Snapping off, and the cached joins follow the check");
-            Check(pend.Contains("m_Trails.CatTrackFlags = NewFlags;") && CtSrc("TrailSystem.TrackEarth.cs").Contains("Flags = CatTrackFlags"), W,
+            Check(pend.Contains("m_Trails.CatTrackFlags = PieceFlags(0);") && CtSrc("TrailSystem.TrackEarth.cs").Contains("Flags = CatTrackFlags"), W,
                   "a graded create builds with the dock's flags");
         }
     }
