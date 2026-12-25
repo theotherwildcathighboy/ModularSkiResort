@@ -2,7 +2,7 @@
 // quads, from how far it shows, which carriers get one, and the picture the digits come from. ChairNumberSystem.cs draws them.
 // - A number is the carrier's place in the order in which the carriers pass a tower: 1 to N, no gaps, 2 right behind 1.
 // - A plate is border, field and digits side by side in ONE plane, never one on top of another, so nothing can flicker.
-// - The frame of the plate table is the carrier prefab's: x lateral, y up, z travel. A carrier not in the table has no number.
+// - The plate table is in the game's frame: y up, z travel, x = the model file's x NEGATED (the import mirrors it). Not in it = no number.
 // Gates: LiftBatch CN-*, MoverBench B-9. LiftBatch hands the previews (assets/blender/chair_numbers.py) their plates.
 // Engine notes: EngineNotes/ChairNumberSystem.md
 
@@ -121,23 +121,23 @@ namespace SkiResortMod.Systems
         // The backrest's own plate, the front of the mast (the seat cushion hides the clamp block's front)
         private static readonly Plate[] s_FixedGrip =
         {
-            new Plate(0.550f, 0.326f, -0.482f, 0f, 0f, -1f, 0.20f, 0.13f),
+            new Plate(-0.550f, 0.326f, -0.482f, 0f, 0f, -1f, 0.20f, 0.13f),
             new Plate(0f, 0.880f, -0.475f, 0f, 0f, 1f, 0.15f, 0.11f),
         };
 
         // The clamp block's own plate, the back of the block
         private static readonly Plate[] s_Detachable =
         {
-            new Plate(-0.059f, 1.600f, 0.062f, 0f, 0f, 1f, 0.20f, 0.13f),
-            new Plate(-0.059f, 1.600f, -0.060f, 0f, 0f, -1f, 0.20f, 0.13f),
+            new Plate(0.059f, 1.600f, 0.062f, 0f, 0f, 1f, 0.20f, 0.13f),
+            new Plate(0.059f, 1.600f, -0.060f, 0f, 0f, -1f, 0.20f, 0.13f),
         };
 
-        // The hanger's own plate, both ends right of the logo
+        // The hanger's own plate, both ends beside the logo
         private static readonly Plate[] s_Gondola =
         {
-            new Plate(-0.749f, 3.450f, 0f, -1f, 0f, 0f, 0.20f, 0.13f),
-            new Plate(-0.455f, 0.620f, 1.070f, 0f, -0.2425f, 0.9701f, 0.20f, 0.13f),
-            new Plate(0.455f, 0.620f, -1.070f, 0f, -0.2425f, -0.9701f, 0.20f, 0.13f),
+            new Plate(0.749f, 3.450f, 0f, 1f, 0f, 0f, 0.20f, 0.13f),
+            new Plate(0.455f, 0.620f, 1.070f, 0f, -0.2425f, 0.9701f, 0.20f, 0.13f),
+            new Plate(-0.455f, 0.620f, -1.070f, 0f, -0.2425f, -0.9701f, 0.20f, 0.13f),
         };
 
         /// <summary>The plates of a lift type's carrier (SkiCatalog LiftTypeDef.Id). Empty = its carriers have no numbers.</summary>
