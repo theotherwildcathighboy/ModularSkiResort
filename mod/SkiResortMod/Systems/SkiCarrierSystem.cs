@@ -97,6 +97,7 @@ namespace SkiResortMod.Systems
             public float RibbonLift;     // m over the terrain: the drawn trail ribbon under the skis (SkierRibbonRules, rate-limited); 0 off it
             public float EaseM, EaseSlope, EaseS;   // the rest of the line it had before its run's things changed (SkierClear.Shift), from arc EaseS on
             public byte Hidden;          // 1 = skied hidden (a glide or transfer that does not read, SkiCarrierRules.GlideVisible)
+            public WorldPickRules.PickTrail Trail;   // its last places, for a click (SkiCarrierSystem.Pick.cs)
         }
 
         /// <summary>The Burst twin of UniformSpine over the packed native arrays (same Locate, same interpolation).</summary>
@@ -149,6 +150,7 @@ namespace SkiResortMod.Systems
             [NativeDisableParallelForRestriction] public ComponentLookup<CullingInfo> Culling;
             public Bounds3 LocalBounds;
             public float DtS;
+            public float RealS;        // PickClock
             public float HiddenRate;   // a hidden glide or transfer moves on the game clock (SkiPaceRules.HiddenRate)
             public float NearEnd;
             public float TiltRad, SlopeShare, BoardYawDeg;
@@ -271,6 +273,7 @@ namespace SkiResortMod.Systems
                 c.Prev1 = c.LastPos.xz;
                 c.LastPos = pos;
                 c.LastUp = p.Up;
+                c.Trail.Push(pos, RealS);
                 States[index] = c;
             }
 
@@ -301,6 +304,7 @@ namespace SkiResortMod.Systems
                 c.Prev1 = c.LastPos.xz;
                 c.LastPos = pos;
                 c.LastUp = math.up();
+                c.Trail.Push(pos, RealS);
             }
 
             /// <summary>What the skier keeps clear of around s.</summary>
@@ -792,6 +796,7 @@ namespace SkiResortMod.Systems
                 Culling = GetComponentLookup<CullingInfo>(false),
                 LocalBounds = new Bounds3(new float3(-1f, 0f, -1f), new float3(1f, 2f, 1f)),
                 DtS = dt,
+                RealS = PickClock,
                 HiddenRate = SkiPaceRules.HiddenRate,
                 NearEnd = NearEndM,
                 TiltRad = math.radians(SkiStance.TiltDeg),

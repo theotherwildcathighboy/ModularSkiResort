@@ -6,8 +6,8 @@
 //   state: SkiWorldPickSystem's counters (StateText), ToolSystem.selected, SelectedInfoUISystem.selectedEntity (the panel), the hub's
 //          open flag, its world picks applied, worldPick seq, the shown area, the hovered run and the last hub trigger text.
 //   aimCim: of the visible riders (SkiRiderSystem.VisibleBodies, composed poses) on screen and outside the edge-scroll band, the one nearest
-//          the screen center (optional `body` "i:v" aims at that one): its torso point (feet + 1 m along the pose's up) as wx / wy / wz
-//          and client pixels. Pause the sim first (op sim speed 0): a skier then holds still between the aim and the click.
+//          the screen center (optional `body` "i:v": that one, `on` "slope": only the skiers on the slopes): feet + 1 m as wx / wy / wz
+//          and client pixels. In a paused sim (op sim speed 0) a skier holds still between the aim and the click.
 //   aimTrail: a terrain point inside a catalog outline where WorldPickRules.PickOutline (all outlines, smallest first) answers that run,
 //          on screen and outside the edge band; optional `run` "i:v" aims at that one, else the first row that has such a point.
 using System;
@@ -108,7 +108,9 @@ namespace SkiTestBridge
         {
             object riders = WorldPickModSystem("SkiRiderSystem");
             var bodies = new List<Entity>();
-            int read = (int)riders.GetType().GetMethod("VisibleBodies", kAny).Invoke(riders, new object[] { bodies });
+            bool slope = (string)args["on"] == "slope";
+            object source = slope ? WorldPickModSystem("SkiCarrierSystem") : riders;
+            int read = (int)source.GetType().GetMethod(slope ? "VisibleSkiers" : "VisibleBodies", kAny).Invoke(source, new object[] { bodies });
             MethodInfo pose = riders.GetType().GetMethod("ComposedPose", kAny);
             string want = (string)args["body"];
             Entity best = Entity.Null;
