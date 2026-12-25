@@ -45,7 +45,7 @@
                                 "$type": "7|UnityEngine.Color[], UnityEngine.CoreModule",
                                 "$rlength": 3,
                                 "$rcontent": [
-                                    { "$type": "8|UnityEngine.Color, UnityEngine.CoreModule", 0.98, 0.99, 1, 1 },
+                                    { "$type": "8|UnityEngine.Color, UnityEngine.CoreModule", 0.62, 0.62, 0.635, 1 },
                                     { "$type": 8, 1, 1, 1, 1 },
                                     { "$type": 8, 0.55, 0.55, 0.56, 1 }
                                 ]
