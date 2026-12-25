@@ -56,8 +56,8 @@ half the month, and it was not closed or without power. At least one of its groo
 **Depot without a line.** Its upkeep in the months without a bus line to a lodge. It goes away once a line serves a lodge. The depot may still supply
 other lines of the city, so the text says only that no line reaches a lodge.
 
-**Lift without power.** `SeasonReportRules.NoPower` gives the hub a list of its own: the lifts without power in at least half of the lift hours of a
-month, the longest first, three at most. It is the part of "closed or without power" that the player had not closed. It has no cost and no
+**Lift without power.** `SeasonReportRules.NoPower` gives the hub a list of its own, three lifts at most, the longest first. A lift is on it
+when it had no power in at least half of the lift hours of a month. It is the part of "closed or without power" that the player had not closed. It has no cost and no
 worth, because nothing tells what the lift would have earned.
 
 The lift without an open trail and the depot name a cost, not a saving. Snow guns and a bus line cost money, and the lift or the depot is billed as before. Each needs a cost of
