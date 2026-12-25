@@ -251,7 +251,10 @@ function meshes() {
                 if (lods !== [mesh(asset, "_LOD1").cid, mesh(asset, "_LOD2").cid].join()) die(`${id}: the import did not list its two lower levels in order`);
                 const c = colorBlock(man.colors_srgb);
                 if (t.includes("Game.Prefabs.ColorProperties,")) {
-                    if (!open(m.rel).text.replace(/"\$id": \d+/g, "").includes(c.replace(/"\$id": \d+/g, ""))) die(`${id}: other ColorProperties than ours`);
+                    // a new color in the manifest replaces the numbers of ours, nothing else in the block may differ
+                    let i = 0;
+                    t = t.replace(/("@UnityEngine\.Color, UnityEngine\.CoreModule",) [\d., ]+ \}/g, (_, h) => `${h} ${(man.colors_srgb[i++] || []).join(", ")}, 1 }`);
+                    if (i !== 3 || !t.replace(/"\$id": \d+/g, "").includes(c.replace(/"\$id": \d+/g, ""))) die(`${id}: other ColorProperties than ours`);
                 } else {
                     const n = Number(grab(t, /"components": \{[\s\S]*?"\$rlength": (\d+)/));
                     t = sub(t, /("components": \{\n[^\n]*\n[^\n]*\n\s+"\$rlength": )\d+/, grab(t, /("components": \{\n[^\n]*\n[^\n]*\n\s+"\$rlength": )\d+/) + (n + 1));
