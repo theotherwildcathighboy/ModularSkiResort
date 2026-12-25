@@ -1,11 +1,8 @@
 #!/usr/bin/env node
-// tbar-look-meshes.mjs: the exported T-bar meshes as one small file for the look test (bridge op `tbar`, R342-TBAR-PLAN.md section 1.1).
-//   node tools/testbridge/tbar-look-meshes.mjs <asset import folder> <out file>
-// The import folder is `assets/import` of the checkout that holds the exported FBX files (chairs/O/SkiTBar*, towers/P/SkiTBar*). Nothing is
-// imported into the game: the look test builds plain runtime meshes from the file. A dev tool, never part of a build.
-// It reads LOD0, takes the vertices to the game frame (meters, y up, +Z = travel, +X = the outer side), splits each mesh by the part of the
-// shared map its triangles point at (one flat color each) and the towers by their bones (Root, TrainFront, TrainBack). It stops when a
-// mesh does not match the bounds or the triangle count of its export manifest.
+// tbar-look-meshes.mjs: the exported T-bar meshes (LOD0) as one small file for the look test (bridge op `tbar`). A dev tool, never in a build.
+//   node tools/testbridge/tbar-look-meshes.mjs <asset import folder> <out file>     (the folder with chairs/O/SkiTBar*, towers/P/SkiTBar*)
+// Vertices go to the game frame (meters, y up, +Z = travel, +X = the outer side), triangles are split by flat color, towers by their bones
+// (Root, TrainFront, TrainBack). It stops when a mesh does not match the bounds or the triangle count of its export manifest.
 // File: "TBLK", int32 version 1, int32 meshes; per mesh: string name, int32 groups; per group: string color key, 3 float32 sRGB, int32
 // corners, then per corner 6 float32 (position, normal). Strings: BinaryReader's (length byte, latin1). Every 3 corners are one triangle.
 import fs from 'node:fs';

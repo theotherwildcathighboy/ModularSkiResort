@@ -1,14 +1,9 @@
-// The T-bar's pure rules (TBarRules.cs, R342-TBAR-PLAN.md sections 2 and 3). Where-tags `tbar/...`, TB-1 to TB-18.
-// Pinned:
-// - The crossbar of a pulling bar is 0.80 m over the riders' feet on every even grade from -10 to 45 %, the feet on the snow (TB-1, TB-2).
-// - The rope point stays in the hanger's clamp and the crossbar at the reach, for any engage, yaw and turn (TB-3).
-// - A rider stands upright on its seat, 0.18 m ahead of the crossbar, on any heading (TB-4).
-// - The eases: no jump, ready before the board window, at rest before the top wheel, seating never moves a bar (TB-5 to TB-8).
-// - The unload window at game speed 8 (TB-9).
-// - The band: the plan's table, the inverse of the reach, the station rope, the towers per grade (TB-10 to TB-13).
-// - The refusals: each limit on both sides, the order, the keys (TB-14 to TB-16).
-// - Whole lines: real tower plans on even and rough slopes keep the feet on the snow under a sagging rope (TB-17), and the look of a
-//   row of empty bars (TB-18).
+// The T-bar's pure rules (TBarRules.cs). Where-tags `tbar/...`, TB-1 to TB-18. Pinned:
+// - The pose: the crossbar 0.80 m over the riders' feet on every even grade, the feet on the snow, the rope point in the hanger's clamp,
+//   the riders upright on their seats (TB-1 to TB-4).
+// - The eases: no jump, ready before the board window, at rest before the top wheel; the unload window at game speed 8 (TB-5 to TB-9).
+// - The band, the station rope and the towers per grade (TB-10 to TB-13). The refusals: both sides, the order, the keys (TB-14 to TB-16).
+// - Whole lines on even and wavy slopes keep the feet on the snow under a sagging rope (TB-17), and a row of empty bars (TB-18).
 
 using System;
 using System.Collections.Generic;
@@ -220,7 +215,7 @@ namespace LiftBatch
 
         private static void Tb10BandTable()
         {
-            // the plan's table (R342 section 0) leaves out the feet 0.18 m ahead: that adds grade x 0.18
+            // the table leaves out the feet 0.18 m ahead: that adds grade x 0.18
             var rows = new[] { (0f, 3.31f, 5.11f), (0.15f, 3.21f, 4.93f), (0.25f, 3.14f, 4.82f), (0.30f, 3.11f, 4.76f), (0.45f, 3.01f, 4.59f), (-0.10f, 3.38f, 5.22f) };
             foreach ((float g, float lo, float hi) in rows)
             {

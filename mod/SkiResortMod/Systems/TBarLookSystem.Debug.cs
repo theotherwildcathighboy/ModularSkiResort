@@ -1,6 +1,6 @@
 #if SKI_DEV
 // Dev builds only (SKI_DEV, SkiResortMod.csproj): the published Release DLL does not contain this file.
-// TBarLookSystem: the T-bar look test (docs/research/1.2/R342-TBAR-PLAN.md round 1 and section 1.1). Up to four riders are pulled up a real
+// TBarLookSystem: the T-bar look test. Up to four riders are pulled up a real
 // slope by a hanger and stick with the rules of TBarRules.cs, past at least one tower, so the pose can be judged before anything
 // permanent is made. Throwaway: it goes when the real mover carries T-bars.
 //

@@ -1,13 +1,10 @@
-// TBarRules: the T-bar's pure rules (docs/research/1.2/R342-TBAR-PLAN.md sections 2 and 3). The pose of the hanger, the stick and the
-// riders, the reach that follows the snow, the eases at both ends, the limits of a line, the height band of the rope, the tower choice.
-// Pure (Unity.Mathematics only). Shared by the look test (TBarLookSystem.Debug.cs) and tests/LiftBatch (TBarTests, TB-1 to TB-18).
-//
+// TBarRules: the T-bar's pure rules: the pose of the hanger, the stick and the riders, the reach that follows the snow, the eases at both
+// ends, the limits of a line, the height band of the rope, the tower choice. Pure (Unity.Mathematics only). tests/LiftBatch TB-1 to TB-18.
 // Frames: Unity's left-handed world, y up. A bar's local frame is X right, Y up, Z forward (the travel direction).
 // A T-bar carrier is a HANGER (clamp, neck and spring box, fixed to the rope) and a STICK (cord, handle and crossbar) that slides in it.
 // REACH = the distance from the rope point to the crossbar along the stick. RAKE = the lean of the whole bar, the bottom back.
 // ENGAGE b runs from 0 (at rest: plumb, the shortest reach) to 1 (pulling: the full rake, the crossbar CrossbarM over the riders' feet).
-// The rake of a pulling bar is fixed, so a rider's seat in the stick's frame is constant and is never written while it rides.
-// Grade = rise over run along the travel direction (0.45 = 45 %).
+// The rake of a pulling bar is fixed, so a rider's seat in the stick's frame is constant. Grade 0.45 = 45 %.
 
 using Unity.Mathematics;
 
@@ -24,7 +21,7 @@ namespace SkiResortMod.Systems
 
     internal static class TBarRules
     {
-        // ================================================================ the bar (R341 models, import coordinates)
+        // ================================================================ the bar (the models' import coordinates)
 
         /// <summary>The rope point in the hanger mesh and the crossbar's center in the stick mesh.</summary>
         public static readonly float3 GripRope = new float3(0f, 2.58f, 0f), BarPivot = new float3(0f, 0.028f, 0f);

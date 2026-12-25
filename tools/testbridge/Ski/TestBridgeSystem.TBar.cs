@@ -1,15 +1,9 @@
-// The T-bar look test (docs/research/1.2/R342-TBAR-PLAN.md round 1): drives TBarLookSystem of a dev build by reflection. Test only, on a copy
-// of a city. Op {op:"tbar", action:...}:
-//   start  {line:[x1, z1, x2, z2] (50 to 400 m, either end first), meshes: path of the mesh file (default
-//          %LOCALAPPDATA%\SkiTestBridge\tbar-look.bin; written by tools/testbridge/tbar-look-meshes.mjs),
-//          riders (4: two pairs), poses (default ["standing","standing","knees","knees"], seat by seat; "standing" = the game's own pose,
-//          "knees" = the light knee bend), speeds ([1.5, 2.5, 3.5] m/s, the next one with each round of the first bar) or speed (one),
-//          rake (15 degrees), ahead (0.18 m, the feet before the crossbar), lean (0 degrees, + = forward), tower (0 = by the rules, 41, 44, 48)}
-//          Riders are residents made for citizens inside buildings, then lone walkers near the line. Refused before any rider is made when
-//          an argument is wrong. The test itself starts on the next frame: read tells.
-//   read   state, riders, reach min / max, the worst gap between feet and snow, and three places [x, y, z] for the camera: loadAt, towerAt,
-//          unloadAt.
-//   stop   the riders are released and everything the test made is removed on the next frame; then read says "idle" and 0 objects.
+// The T-bar look test: drives TBarLookSystem of a dev build by reflection. Test only, on a copy of a city. Op {op:"tbar", action:...}:
+//   start  line [x1, z1, x2, z2] (50 to 400 m), meshes (the file of tbar-look-meshes.mjs), and optional riders, poses, speed or speeds, rake,
+//          ahead, lean, tower: defaults and units in ref/ops-ski.md. A wrong argument is refused before any rider is made. The riders are
+//          residents made for citizens inside buildings, then lone walkers near the line. The test starts on the next frame: read tells.
+//   read   state, riders, reach, the worst gap between feet and snow, and three places for the camera: loadAt, towerAt, unloadAt.
+//   stop   releases the riders and removes everything on the next frame; then read says "idle" and 0 objects.
 // A save, an autosave or a load ends the test by itself. Nothing of it is saved.
 
 using System;
