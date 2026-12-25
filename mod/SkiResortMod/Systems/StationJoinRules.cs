@@ -50,6 +50,13 @@ namespace SkiResortMod.Systems
             return math.max(stubMax, lineMin - rise + OverlapM);
         }
 
+        /// <summary>The height of both stub nodes of a station that stands free: its own, as in every station prefab (stub rows at y 0). A joined
+        /// stub keeps its outer node at the height of the line's end. A move copies that offset, and it stays when the line is deleted.</summary>
+        public static float StubY(float stationY) => stationY;
+
+        /// <summary>A stub node that carries an offset from an old join.</summary>
+        public static bool OffStation(float nodeY, float stationY) => math.abs(nodeY - StubY(stationY)) > 0.01f;
+
         /// <summary>The highest limit BandMax can give a station type.</summary>
         public static float HighestMax(float stubMax, float lineMin, float maxRise) => BandMax(stubMax, lineMin, -maxRise, maxRise);
 

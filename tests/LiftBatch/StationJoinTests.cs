@@ -5,6 +5,7 @@
 // SJ-3 the T-bar (a line band of 1..5.1): a level lot and its half fill pad.
 // SJ-4 the reach is no larger than needed: unchanged over the limit, never narrower than the prefab's own band, no lower one for the tram.
 // SJ-5 bad numbers change nothing.
+// SJ-6 a station that joined on a slope and then moves to a level line end: its stub's old offset would part the bands.
 
 using System;
 using System.Collections.Generic;
@@ -36,6 +37,7 @@ namespace LiftBatch
             Sj3TBar(stubMin, stubMax);
             Sj4Limits(stubMin, stubMax);
             Sj5BadNumbers(stubMin, stubMax);
+            Sj6Moved(stubMin, stubMax);
         }
 
         private static bool Check(bool ok, string where, string msg) => s_Check(ok, where, msg);
@@ -164,6 +166,29 @@ namespace LiftBatch
                 Check(StationJoinRules.BandMin(stubMin, lineMax, 0f, maxRise) >= stubMin - 1f - Eps, W, def.Prefab + ": lowered over 1 m on level ground");
                 if (def.LiftTypeId == "tram")
                     Check(StationJoinRules.BandMin(stubMin, lineMax, maxRise, maxRise) == stubMin, W, def.Prefab + ": the tram needs no lower band");
+            }
+        }
+
+        /// <summary>The line's end and the station's front stand on level ground at height 100. The stub node still stands
+        /// <paramref name="oldRise"/> off the station, as a move copies it.</summary>
+        private static void Sj6Moved(float stubMin, float stubMax)
+        {
+            const string W = "join/moved";
+            const float Ground = 100f;
+            foreach ((string type, float oldRise) in new[] { ("detachable", 17.8f), ("fixedGrip", 12f), ("gondola", 20f), ("detachable", -8f), ("tram", -15f) })
+            {
+                LiftTowerPlanConstants.NetHeightRange(type, out float lineMin, out float lineMax);
+                float copied = Ground - oldRise, healed = StationJoinRules.StubY(Ground);
+                string at = type + ", joined " + F(oldRise) + " m over the old end: ";
+                Check(StationJoinRules.OffStation(copied, Ground), W, at + "the copied node height is not seen as off");
+                Check(!StationJoinRules.OffStation(healed, Ground), W, at + "a healed stub is still off");
+                // Without the heal the band is worked out for a level station (rise 0) while the stub stands elsewhere.
+                float min = StationJoinRules.BandMin(stubMin, lineMax, 0f, 20.8f), max = StationJoinRules.BandMax(stubMax, lineMin, 0f, 20.8f);
+                Check(StationJoinRules.Joins(min, max, lineMin, lineMax, healed - Ground), W, at + "no join on level ground");
+                if (oldRise == 17.8f)
+                    Check(!StationJoinRules.Joins(min, max, lineMin, lineMax, copied - Ground), W, at + "the copied height should not join (the fault)");
+                if (oldRise == -8f)
+                    Check(!StationJoinRules.Joins(min, max, lineMin, lineMax, copied - Ground), W, at + "the copied height should not join (the fault)");
             }
         }
 

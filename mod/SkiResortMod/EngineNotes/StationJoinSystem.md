@@ -1,6 +1,6 @@
 # StationJoinSystem: a station on steep ground joins the end of a line
 
-Engine citations are the 1.7.0f1 decompile. The rule is `StationJoinRules`, pure, tested by LiftBatch SJ-1 to SJ-5.
+Engine citations are the 1.7.0f1 decompile. The rule is `StationJoinRules`, pure, tested by LiftBatch SJ-1 to SJ-6.
 
 ## What went wrong
 
@@ -45,7 +45,7 @@ Past that rise nothing changes, and the game refuses as before.
 - `NetGeometryData` is a serializable component of a prefab entity. A value that stands between frames could get into a save.
 - A wider band also joins other nets that the stub passes over: another line, a high-voltage line. So the band is widened only when the stub
   lies on a loose end of a line of the station's own lift type. "On" means within 1 m of either node of the stub, with the line ahead of it.
-- The prefab file keeps its band: the game cuts the ground to the lower limit plus the piece's height offset.
+- The band says how far the stub is allowed to join. On level ground the prefab's own 6 to 20 m is enough for every lift but the T-bar.
 
 Order in PostTool: `StationJoinSystem`, `CourseSplitSystem`, `StationJoinRestoreSystem`. `EntityManager.SetComponentData` waits for the jobs that
 read the component, so the game's split jobs are done before the value goes back. That wait happens only in frames in which the band was widened.
@@ -57,8 +57,21 @@ The merged node keeps the height of the line's end. So the 3 m stub edge climbs 
 not follow it: the game hangs the line's rope on the station's own anchors (`LaneSystem.FindAnchor`, by prefab, not by distance). No system of ours
 takes a rope or rider height from that node. They read the station's transform, the rope lanes, or the node's place on the map.
 
+## A stub that carries an old offset
+
+A move does not keep the stub. The game marks the old one `Delete` (`CreationDefinition.m_Original`) and makes a new course with the marker
+prefab and no original (`ObjectToolBaseSystem.cs:1835-1859, 1921-2000`, then `CreateSubNet` :1597). It takes the old node heights relative to the
+station. A top that had joined 17.8 m over an end then came with its outer node 17.8 m too low, also on level ground.
+
+- `StationJoinSystem` sets both ends of every marker course of a station to the station's height, near a loose end or not. All station prefabs have
+  their stub rows at y 0 (LiftBatch EI-48). The net is `StrictNodes` and `StraightEdges`, so the game makes the curve from these two points.
+- While a station moves, its old stub still hangs on the line's end. That edge does not count for "loose end", because the game deletes it.
+- A station that lost its line keeps the offset until a new line starts there. `GenerateNodesSystem` takes a standing node's own height, not the
+  height of the course. So `LiftLineToolSystem.LevelStub` puts the standing stub back when the station is picked. It does so only when
+  nothing else hangs on the stub's nodes.
+
 ## What stays
 
 - A station on a slope over 65 % does not join.
-- While the band is widened, another line that crosses the same 3 m of stub can still join it. The same is true for a high-voltage line.
-- A station that is moved keeps its stub (`CreationDefinition.m_Original`), so it is not looked at.
+- While the band is widened, another line or a high-voltage line near the stub can join it too. The stub is 3 m long, but the game tests its
+  whole net width of 16 m. So "near" is up to about 8 m to each side.

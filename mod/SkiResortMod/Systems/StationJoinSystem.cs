@@ -3,7 +3,8 @@
 // Before CourseSplitSystem this system looks at the station on the object tool. When its stub lies on a loose end of its own lift type, it
 // widens the band of the stub's net prefab just enough (StationJoinRules). StationJoinRestoreSystem puts the values back right after
 // CourseSplitSystem, in the same frame. So no save, no other net and no other tool ever sees the wider band.
-// Untouched: a station away from a loose end, a standing stub (m_Original), a line that would run back through the building.
+// It also puts the stub of a moved station back to the station's height: a move copies the offset of its old join (StubY).
+// No wider band: a station away from a loose end, a line that would run back through the building.
 // Engine notes: EngineNotes/StationJoinSystem.md
 
 using System;
@@ -31,6 +32,7 @@ namespace SkiResortMod.Systems
         private Game.Net.SearchSystem m_NetSearch;
         private SkiPrefabCatalogSystem m_PrefabCatalog;
         private EntityQuery m_CourseQuery;
+        private EntityQuery m_OriginalQuery;   // definitions of standing nets (a moved station's old stub)
         private ErrorLatch m_Error, m_RestoreError;   // tripped = off until the next load
         private Entity m_Widened;            // the marker prefab while its band is widened, else Null
         private Bounds1 m_Default, m_Elevated;   // its own bands
@@ -53,6 +55,8 @@ namespace SkiResortMod.Systems
             m_PrefabCatalog = World.GetOrCreateSystemManaged<SkiPrefabCatalogSystem>();
             m_CourseQuery = GetEntityQuery(ComponentType.ReadOnly<CreationDefinition>(), ComponentType.ReadOnly<NetCourse>(),
                 ComponentType.ReadOnly<OwnerDefinition>(), ComponentType.ReadOnly<Updated>(), ComponentType.Exclude<Deleted>());
+            m_OriginalQuery = GetEntityQuery(ComponentType.ReadOnly<CreationDefinition>(), ComponentType.ReadOnly<NetCourse>(),
+                ComponentType.ReadOnly<Updated>(), ComponentType.Exclude<OwnerDefinition>(), ComponentType.Exclude<Deleted>());
             Mod.Log.Info($"{nameof(StationJoinSystem)} created");
         }
 
@@ -111,6 +115,7 @@ namespace SkiResortMod.Systems
             Entity marker = m_PrefabCatalog.MarkerEntity;
             if (marker == Entity.Null)
                 return;
+            using (NativeArray<Entity> entities = m_CourseQuery.ToEntityArray(Allocator.Temp))
             using (NativeArray<CreationDefinition> defs = m_CourseQuery.ToComponentDataArray<CreationDefinition>(Allocator.Temp))
             using (NativeArray<OwnerDefinition> owners = m_CourseQuery.ToComponentDataArray<OwnerDefinition>(Allocator.Temp))
             using (NativeArray<NetCourse> courses = m_CourseQuery.ToComponentDataArray<NetCourse>(Allocator.Temp))
@@ -120,10 +125,17 @@ namespace SkiResortMod.Systems
                     if (defs[i].m_Prefab != marker || defs[i].m_Original != Entity.Null ||
                         !m_PrefabCatalog.TryGetStation(owners[i].m_Prefab, out StationDef def) || def == null)
                         continue;
-                    if (!TryFindEnd(def, owners[i], courses[i], out LooseEnd end))
-                        continue;
-                    Widen(marker, def, courses[i].m_StartPosition.m_Position.y, end);
-                    return;   // one station is placed at a time
+                    float stationY = owners[i].m_Position.y;
+                    NetCourse course = courses[i];
+                    if (StationJoinRules.OffStation(course.m_StartPosition.m_Position.y, stationY) ||
+                        StationJoinRules.OffStation(course.m_EndPosition.m_Position.y, stationY))
+                    {
+                        // The net is StrictNodes and StraightEdges: the game makes its curve from these two points.
+                        course.m_StartPosition.m_Position.y = course.m_EndPosition.m_Position.y = StationJoinRules.StubY(stationY);
+                        EntityManager.SetComponentData(entities[i], course);
+                    }
+                    if (m_Widened == Entity.Null && TryFindEnd(def, owners[i], course, out LooseEnd end))   // one station is placed at a time
+                        Widen(marker, def, stationY, end);
                 }
             }
         }
@@ -172,7 +184,8 @@ namespace SkiResortMod.Systems
             return true;
         }
 
-        /// <summary>Exactly one edge ends at the node: no tower inside a line, and no end that has its station.</summary>
+        /// <summary>Exactly one edge ends at the node: no tower inside a line, and no end that has its station. The old stub of the station being
+        /// moved does not count (CourseSplitSystem leaves it out as well, m_DeletedEntities).</summary>
         private bool IsLoose(Entity node)
         {
             if (!EntityManager.TryGetBuffer(node, isReadOnly: true, out DynamicBuffer<ConnectedEdge> edges))
@@ -180,9 +193,20 @@ namespace SkiResortMod.Systems
             int ends = 0;
             for (int i = 0; i < edges.Length; i++)
                 if (EntityManager.TryGetComponent(edges[i].m_Edge, out Edge e) && (e.m_Start == node || e.m_End == node) &&
-                    !EntityManager.HasComponent<Temp>(edges[i].m_Edge) && !EntityManager.HasComponent<Deleted>(edges[i].m_Edge))
+                    !EntityManager.HasComponent<Temp>(edges[i].m_Edge) && !EntityManager.HasComponent<Deleted>(edges[i].m_Edge) &&
+                    !(EntityManager.HasComponent<Owner>(edges[i].m_Edge) && Leaves(edges[i].m_Edge)))
                     ends++;
             return ends == 1;
+        }
+
+        /// <summary>The tool's definitions of this frame delete the standing edge.</summary>
+        private bool Leaves(Entity edge)
+        {
+            using (NativeArray<CreationDefinition> defs = m_OriginalQuery.ToComponentDataArray<CreationDefinition>(Allocator.Temp))
+                for (int i = 0; i < defs.Length; i++)
+                    if (defs[i].m_Original == edge && (defs[i].m_Flags & CreationFlags.Delete) != 0)
+                        return true;
+            return false;
         }
 
         private void Widen(Entity marker, StationDef def, float stationY, LooseEnd end)
