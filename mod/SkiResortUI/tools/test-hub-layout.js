@@ -1331,7 +1331,9 @@ for (const [fs, h] of [[1, 1080], [1.5, 1080], [1, 2160]]) {
 const JOY = [];
 for (const [fs, h] of [[1, 1080], [1.5, 1080], [1, 2160]]) {
   const tag = `${h}${fs === 1 ? "" : "-fs150"}`;
-  JOY.push([`joy-01-back-${tag}`, h, { scenario: "Overview, winter day", view: 0, back: 1, fs }], [`joy-02-back-summer-${tag}`, h, { scenario: "Overview, summer", view: 0, back: 1, fs }]);
+  JOY.push([`joy-01-back-${tag}`, h, { scenario: "Overview, winter day", view: 0, back: 1, fs }], [`joy-02-back-summer-${tag}`, h, { scenario: "Overview, summer", view: 0, back: 1, fs }],
+    [`joy-10-lifts-${tag}`, h, { scenario: ASH, view: 2, fs }], [`joy-11-trails-${tag}`, h, { scenario: ASH, view: 1, fs }], [`joy-12-lift-picked-${tag}`, h, { scenario: ASH, view: 2, clickLift: "Lift 2", fs }],
+    [`joy-13-trails-eu-${tag}`, h, { scenario: `${ASH}, European grading, imperial, °F, percent slopes`, view: 1, fs }]);
 }
 
 const R277 = [];

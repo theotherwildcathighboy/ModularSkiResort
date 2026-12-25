@@ -617,10 +617,12 @@ a08-lifts-1080 | control | h-btn.actionButton.mergeAction.fitText "Merge" | h=26
 a08-lifts-1080 | control | h-floating.h-selected | h=48; pad=1 6 1 6; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=1 rgba(255, 255, 255, 0.2)
 a08-lifts-1080 | control | h-btn.h-selected | h=14; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a08-lifts-1080 | font | 12 | buildLeadText buildTileLabel cardSwitch div dockChip.dockChipNext dockChip.dockChipOn.h-selected dockLabel famLabel keyCap liftLastRide liftLine2Main mergeTierFee pickerLabel stableValue statusHint.statusHintOn tileCaption
-a08-lifts-1080 | font | 14 | infoLabel infoValue problemMoreButton problemText rowName stableValue statusText.statusHintWarn
+a08-lifts-1080 | font | 12.9 | liftPlate
+a08-lifts-1080 | font | 14 | infoLabel infoValue problemMoreButton problemText stableValue statusText.statusHintWarn
 a08-lifts-1080 | font | 16 | areaNameText busCardTitle h-btn.actionButton.mergeAction.fitText h-btn.headerWords span tileValue tileValue.tileValueGood
 a08-lifts-1080 | font | 22 | h-panel-close
-a08-lifts-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoValue keyCap mergeTierFee pickerLabel problemText rowName span stableValue statusHint.statusHintOn tileValue
+a08-lifts-1080 | color | rgb(142, 27, 36) | liftPlate
+a08-lifts-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoValue keyCap mergeTierFee pickerLabel problemText span stableValue statusHint.statusHintOn tileValue
 a08-lifts-1080 | color | rgb(255, 203, 0) | stableValue statusText.statusHintWarn
 a08-lifts-1080 | color | rgb(65, 216, 128) | tileValue.tileValueGood
 a08-lifts-1080 | color | rgb(75, 195, 241) | busCardTitle cardSwitch h-btn.headerWords problemMoreButton
@@ -664,10 +666,12 @@ a08-lifts-2160 | control | h-btn.actionButton.mergeAction.fitText "Merge" | h=26
 a08-lifts-2160 | control | h-floating.h-selected | h=48; pad=0.5 3 0.5 3; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=0.5 rgba(255, 255, 255, 0.2)
 a08-lifts-2160 | control | h-btn.h-selected | h=13; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a08-lifts-2160 | font | 12 | buildLeadText buildTileLabel cardSwitch div dockChip.dockChipNext dockChip.dockChipOn.h-selected dockLabel famLabel keyCap liftLastRide liftLine2Main mergeTierFee pickerLabel stableValue statusHint.statusHintOn tileCaption
-a08-lifts-2160 | font | 14 | infoLabel infoValue problemMoreButton problemText rowName stableValue statusText.statusHintWarn
+a08-lifts-2160 | font | 12.9 | liftPlate
+a08-lifts-2160 | font | 14 | infoLabel infoValue problemMoreButton problemText stableValue statusText.statusHintWarn
 a08-lifts-2160 | font | 16 | areaNameText busCardTitle h-btn.actionButton.mergeAction.fitText h-btn.headerWords span tileValue tileValue.tileValueGood
 a08-lifts-2160 | font | 22 | h-panel-close
-a08-lifts-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoValue keyCap mergeTierFee pickerLabel problemText rowName span stableValue statusHint.statusHintOn tileValue
+a08-lifts-2160 | color | rgb(142, 27, 36) | liftPlate
+a08-lifts-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoValue keyCap mergeTierFee pickerLabel problemText span stableValue statusHint.statusHintOn tileValue
 a08-lifts-2160 | color | rgb(255, 203, 0) | stableValue statusText.statusHintWarn
 a08-lifts-2160 | color | rgb(65, 216, 128) | tileValue.tileValueGood
 a08-lifts-2160 | color | rgb(75, 195, 241) | busCardTitle cardSwitch h-btn.headerWords problemMoreButton
