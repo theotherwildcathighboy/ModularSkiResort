@@ -222,7 +222,11 @@
     const t = r ? qa("button", r) : [];
     const sw = q(cls("switcher"));
     const hb = sw ? qa(cls("headerButton"), sw) : [];
-    return t.length && hb.length ? [...t, hb[hb.length - 1]] : t;
+    if (!t.length || !hb.length) return t;
+    // the season page (view 7) has no button of its own: its row in Finances opens it. Only in a scenario with a season report.
+    const season = (H().get("seasonReport") || []).length > 0 && t.length === 6
+      ? [{ textContent: "", click() { t[5].click(); const link = q(cls("seasonLink"), panel()); if (link) link.click(); } }] : [];
+    return [...t, hb[hb.length - 1], ...season];
   }
   /**
    * r31 tile fit: every tile caption and value shows whole. tileCaption / tileValue shrink to fit in the game (coh-font-fit-mode), so the cut
@@ -257,7 +261,7 @@
   function chev() { return buildTabs().find((b) => /famButtonOn/.test(b.className)) || null; }
   // A fold header only: the lodge rows (car spaces, lodge seats) wear the fold button's class too, but they are rows, not folds. Open
   // folds put their rows between the headers, so the i-th fold must not count them.
-  function folds() { const p = panel(); return p ? qa(cls("foldRow"), p).filter((e) => !/lodgeRow/.test(e.className)) : []; }
+  function folds() { const p = panel(); return p ? qa(cls("foldRow"), p).filter((e) => !/lodgeRow|seasonLink/.test(e.className)) : []; }
   function openFolds() { const p = panel(); return p ? qa(cls("foldRowOpen"), p) : []; }
   async function closeFolds() { for (const f of openFolds()) { f.click(); await settle(); } }
 
@@ -815,7 +819,7 @@
     const fail = (what, m) => out.fails.push(Object.assign({ scenario: name, fs, what }, m || {}));
     const hoverAll = async (state) => {
       for (const bad of unitSplits(panel(), re)) fail(`number split from its unit in the panel (${state}): "${bad}"`);
-      const targets = [...qa(cls("infoLine"), panel()), ...tiles()];
+      const targets = [...qa(cls("infoLine"), panel()), ...tiles().filter((e) => e instanceof Element)];
       for (const el of targets) {
         el.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
         await frames(3);

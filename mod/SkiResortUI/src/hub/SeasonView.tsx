@@ -26,7 +26,7 @@ import type { HistoryBucket, SeasonTotals } from "./historyRules";
 import { HUB_ICON } from "./hubIcons";
 import { seasonPick$ } from "./hubState";
 import { HUB_FMT, HUB_LOC, monthName } from "./hubText";
-import { AssetIcon, Divider, Glyph, InfoLine, LocText, Num, PagePart, SignedNum, StableWidth, Tip, TipLines, cx, numArg, useNumberSamples } from "./parts";
+import { AssetIcon, Glyph, InfoLine, LocText, Num, PagePart, SignedNum, StableWidth, Tip, TipLines, cx, numArg, useNumberSamples } from "./parts";
 import type { NumberSamples, TipLine } from "./parts";
 import { currentResort, resortEntries } from "./resortData";
 import { RevenueChart } from "./RevenueChart";
@@ -270,18 +270,15 @@ export function SeasonView(): JSX.Element {
       {!totals ? <div className={styles.histNote}>{t(!sign && !city ? HUB_LOC.historyUnlinked : HUB_LOC.historyEmpty)}</div> : (
         <>
           <YearChart now={year} before={before} samples={samples} t={t} />
-          <Divider />
           <Totals s={totals} hours={hours} samples={samples} t={t} />
           {findings.length > 0 && (
             <>
               <PagePart name={t(HUB_LOC.seasonFindings)} />
-              <Divider />
               <InfoLine header className={styles.pagerKeepTail} label={t(HUB_LOC.seasonFindings)} tip={t(HUB_LOC.seasonFindingsTip)} />
               {findings.map((f, i) => <FindingRow key={i} f={f} lifts={lifts} t={t} />)}
             </>
           )}
           <PagePart name={t(HUB_LOC.pageHistoryMoney)} />
-          <Divider />
           <RevenueChart s={totals} t={t} />
         </>
       )}

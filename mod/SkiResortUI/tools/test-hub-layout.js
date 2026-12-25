@@ -1276,6 +1276,16 @@ for (const [h, fs] of LARGEST_SIZES) {
     [`22-planner-${ft}`, h, at({ scenario: "Resort Planner plan, Ash Flat (runs, lifts, problems)", view: 1, tab: "trails" })],
     [`23-legend-${ft}`, h, { scenario: "Avalanche legend", hub: 0, whole: 1, fs }], [`24-map-${ft}`, h, at({ scenario: "Trail map open, Ash Flat (runs, lifts, problems)", view: 1, whole: 1 })]);
 }
+// The season page and the row that opens it: a season that is over with three findings, a running one, the last one with its findings, the
+// Finances and the summer History page. `--list=r359`.
+const R359 = [];
+for (const [fs, h] of [[1, 1080], [1.25, 1080], [1, 1440]]) {
+  const tag = `${h}${fs === 1 ? "" : "-fs125"}`, over = "Ash Flat, closed for the summer, season report";
+  R359.push([`r359-1-over-${tag}`, h, { scenario: over, view: 7, fs }], [`r359-2-over-page2-${tag}`, h, { scenario: over, view: 7, page: 2, fs }],
+    [`r359-3-runs-${tag}`, h, { scenario: ASH, view: 7, fs }], [`r359-4-finances-${tag}`, h, { scenario: ASH, view: 5, fs }],
+    [`r359-5-summer-history-${tag}`, h, { scenario: over, view: 6, fs }]);
+}
+
 const R330 = [];
 // The season line above the trail list: the map's months, own months, all year, a winter closed by them, snow not needed. `--list=r330`.
 for (const fs of [1, 1.5]) {
@@ -1974,6 +1984,7 @@ async function main() {
     if (shotsArg && process.argv.includes("--list=r37")) { await shots(b, base, path.resolve(shotsArg), R37); return 0; }
     if (shotsArg && process.argv.includes("--list=legend")) { await shots(b, base, path.resolve(shotsArg), LEGEND); return process.exitCode || 0; }
     if (shotsArg && process.argv.includes("--list=r304")) { await shots(b, base, path.resolve(shotsArg), R304); return 0; }
+    if (shotsArg && process.argv.includes("--list=r359")) { await shots(b, base, path.resolve(shotsArg), R359); return 0; }
     if (shotsArg && process.argv.includes("--list=r330")) { await shots(b, base, path.resolve(shotsArg), R330); return 0; }
     if (shotsArg && process.argv.includes("--list=r277")) { await shots(b, base, path.resolve(shotsArg), R277); return 0; }
     if (shotsArg && process.argv.includes("--list=r65")) { await shots(b, base, path.resolve(shotsArg), R65); return 0; }
