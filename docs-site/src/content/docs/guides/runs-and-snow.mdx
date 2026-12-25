@@ -65,7 +65,7 @@ Rating = slope of the **hardest unavoidable pitch**: the crux of the easiest lin
 
 While the **Trail** tile is active, the **New trail** rows at the top of the Trails view set the next trail's features. **Groomed**, **Snowmaking** and **Night lights** are each on or off. The last two need Groomed. For a built trail, its row in the Trails list has the same three switches.
 
-**Snowmaking** is on by itself where the ski area has a [pump house](#snowmaking), and off elsewhere. The trail fee at the cursor includes the snow guns. Once you set the check yourself, it stays as you set it. Trails you already have do not change.
+**Snowmaking** is on by itself where the ski area has a [pump house](#snowmaking), and off elsewhere. The trail fee at the cursor includes the snow guns. Once you set the check yourself, it stays as you set it until you load a city. Trails you already have do not change.
 
 <Tabs>
   <TabItem label="Natural">
@@ -165,7 +165,8 @@ Snow guns need water from a **pump house** (hub > **Services** family). It needs
 - **Pumps:** one comes with the pump house. Buy and sell the others in its row in the [Buildings](/guides/hub-panel/#buildings) view. Prices: [Grooming Shed and Pump House](/reference/buildings/#grooming-shed-and-pump-house).
 - **Default order:** green trails, cat tracks, blue, black, double black. Within a color, trails with a lift first, then the smaller ones.
 - **Your order:** the **Snowmaking order** in the Buildings view, with *Earlier* and *Later* on each trail. A trail short of its opening depth gets snow before every other trail.
-- **No trail with snow guns:** the Buildings view then has the button *Add snow guns* under the pump house. It adds them to every groomed trail of the ski area for the price it shows.
+- **Trails without snow guns:** the Buildings view has the button *Add snow guns* under the pump house. It adds them to every open groomed trail of the ski area that has none, for the price it shows. Click it twice.
+- **Enough pumps:** the tooltips of that button and of the **Snowmaking** check show the area with snow guns and the area that the pumps feed.
 - **Trail line without water:** *Snow guns off: no pump free, number 3 in line*, or *no pump house in this ski area*.
 
 Temperature, season and depth: [Snow Conditions](#snow-conditions).
@@ -178,7 +179,7 @@ Draw the track and press **Enter**. The tool cuts and fills the ground so the tr
 - **Branch:** a stroke that starts on an existing cat track starts a new track there.
 - **Stations:** either end of a track snaps to either station of a lift.
 - **Buildings:** a track can pass a building. The ground under the building stays, and the track blends in around it.
-- **Snow guns:** a new track gets snow guns where the ski area has a [pump house](#snowmaking). A check in the dock changes this. They cost nothing to build.
+- **Snow guns:** a new track gets snow guns. A check in the dock turns this off.
 - **Delete:** the trash button on its row in the Trails list, clicked twice. Everything it paid is refunded and the ground stays graded. A cat track from a 1.0 save that is not converted refunds nothing.
 - **Dig only (steep slopes):** a check under **More options** in the hub, called *Ski way* before 1.1.1. The track is cut into the uphill side with a 1:1 bank and nothing is filled. Use it on steep faces, where fill would spill far down the hill. **Ctrl** + mouse wheel sets its width from **8** to **12 m**, starting at **10 m**. The 14° limit still applies. The normal track and Dig only each keep their own width. The check stays on until you switch it off or load a save.
 - **Width:** **20 m** at the start of a new track. **Ctrl** + mouse wheel sets it from **8** to **32 m**.

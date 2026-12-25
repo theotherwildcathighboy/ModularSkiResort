@@ -486,7 +486,8 @@ namespace SkiResortMod.Systems
             foreach (Entity e in on)
             {
                 step.Changed.Add(new KeyValuePair<Entity, Snapshot>(e, Take(e)));
-                TryGunsCharge(e, out SkiTrail t, out _, out int newPaid, out bool free);
+                TryGunsCharge(e, out SkiTrail t, out int cost, out int newPaid, out bool free);
+                step.Costs.Add(cost);
                 EntityManager.SetComponentData(e, t.WithFlags(TrailRules.FlagSnowmaking, TrailRules.FlagSnowmaking).WithPaid(newPaid));
                 if (!free && EntityManager.TryGetComponent(e, out SkiRunBinding b))
                 {

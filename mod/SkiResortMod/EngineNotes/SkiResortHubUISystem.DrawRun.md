@@ -25,8 +25,7 @@ The option row is the binding `drawRun` (bindings.ts `DrawRun`). It offers these
 - Snapping (`snap`), in Trail and Cat track mode. On by default (`TrailStrokeToolSystem.Snapping`).
 - Even slope in Cat track mode (`evenSlope`). It writes the option `CatTrackGradeConstant` and saves it, so it stays for the next game. The
   pending pieces re-solve at the next update (`UpdateGrade` compares the params).
-- Snowmaking in Cat track mode (`trackGuns`), for new tracks only. It follows the pump house too, with a check of its own. The build fee is the
-  same with and without.
+- Snowmaking in Cat track mode (`trackGuns`). On at each load, for new tracks only. Existing tracks keep their flags. The build fee is the same.
 
 These options set the kind and flags that the tool builds with (`TrailStrokeToolSystem.Kind` / `Flags`). A natural trail and a bowl
 carry no features (`TrailRules.FeaturesOf`).

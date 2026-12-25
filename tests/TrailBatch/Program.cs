@@ -412,6 +412,28 @@ namespace TrailBatch
                   "TB-r363", "the fee line names the guns");
             Check(TrailRules.Fee(g, Snow, 20000f) - TrailRules.Fee(g, 0, 20000f) == SkiRunFees.SnowmakingStepBase + 2 * SkiRunFees.SnowmakingStepPerHa &&
                   TrailRules.Fee(cat, Two | Snow, 20000f) == TrailRules.Fee(cat, Two, 20000f), "TB-r363", "what guns add to the fee of 2 ha");
+            // TB-r363u the Resort Planner's Undo refunds a trail with all it paid and leaves the trail tool's steps: Ctrl+Z after it pays nothing twice.
+            // Three trails got snow guns in one step (a toggle: one trail in one step), the planner then deleted some of them.
+            int[] paid = { 4000, 5000, 0 };
+            foreach (bool[] alive in new[] { new[] { true, true, true }, new[] { false, true, true }, new[] { true, false, false }, new[] { false, false, false } })
+            {
+                int city = -9000, live = 0;
+                for (int i = 0; i < paid.Length; i++)
+                {
+                    city += alive[i] ? 0 : TrailRules.Refund(paid[i]);
+                    live += alive[i] ? 1 : 0;
+                }
+                if (!TrailRules.UndoIsVoid(false, paid.Length, live))
+                    city += TrailRules.UndoMoney(TrailRules.LiveCharged(9000, paid, i => alive[i]));
+                Check(city == 0, "TB-r363u", $"guns on three trails, {live} left at the undo: the city ends at {city}, not 0");
+            }
+            Check(TrailRules.UndoIsVoid(false, 1, 0) && !TrailRules.UndoIsVoid(false, 1, 1) && !TrailRules.UndoIsVoid(false, 0, 0) && !TrailRules.UndoIsVoid(true, 2, 0),
+                  "TB-r363u", "one toggle on a trail that is gone is no step; a create, a delete and a join of loose ends are");
+            Check(TrailRules.LiveCharged(700, null, i => false) == 700 && TrailRules.LiveCharged(-300, new int[0], i => false) == -300, "TB-r363u", "a step of one trail keeps its sum");
+            // TB-r363p two pending trails, a pump house at one: the fee is the sum of what each is built with
+            var two = new List<TrailShape> { TrailRules.Line(new float2(0f, 0f), new float2(0f, 400f), 30f), TrailRules.Line(new float2(900f, 0f), new float2(900f, 300f), 30f) };
+            TrailPending.Blocker(two, g, 0, long.MaxValue, null, null, null, out int mixed, null, i => i == 1 ? Snow : 0);
+            Check(mixed == TrailRules.Fee(g, 0, TrailRules.AreaM2(two[0])) + TrailRules.Fee(g, Snow, TrailRules.AreaM2(two[1])), "TB-r363p", "the fee of a mixed create");
             // TB-14f both keys exist, the guns share only in SNOW, and the tooltip picks the key by SnowLineKey with the readout's kind and flags
             string root = FindRepoRoot();
             string loc = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "mod", "SkiResortMod", "LocaleEN.cs"));

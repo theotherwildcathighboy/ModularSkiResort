@@ -28,8 +28,12 @@ namespace SkiResortMod.Systems
             public bool CatTrack;         // the tool is in Cat track mode
             public bool SkiWay;           // Cat track mode's Dig only check (off at each load)
             public bool EvenSlope;        // Cat track mode: one straight ramp (the option CatTrackGradeConstant, saved)
-            public bool TrackGuns;        // a new cat track gets snowmaking (as Guns: the player's switch, else the ski area's pump house)
+            public bool TrackGuns;        // a new cat track gets snowmaking (on at each load)
             public bool Snap;             // the tool snaps to lift stations and built trails (on at start)
+            public int GunTrails, Drawn;  // the pending trails that get snow guns, of how many
+            public float GunsHa;          // with a pump house: the ski area's snow guns with the drawn trails, ha; else -1
+            public float FeedHa, FeedC;   // what its pumps feed at that air
+            public bool FeedOff;          // every pump house there is off
 
             public void Write(IJsonWriter writer)
             {
@@ -70,6 +74,18 @@ namespace SkiResortMod.Systems
                 writer.Write(TrackGuns);
                 writer.PropertyName("snap");
                 writer.Write(Snap);
+                writer.PropertyName("gunTrails");
+                writer.Write(GunTrails);
+                writer.PropertyName("drawn");
+                writer.Write(Drawn);
+                writer.PropertyName("gunsHa");
+                writer.Write(GunsHa);
+                writer.PropertyName("feedHa");
+                writer.Write(FeedHa);
+                writer.PropertyName("feedC");
+                writer.Write(FeedC);
+                writer.PropertyName("feedOff");
+                writer.Write(FeedOff);
                 writer.TypeEnd();
             }
 
@@ -77,7 +93,8 @@ namespace SkiResortMod.Systems
                 Active == o.Active && Bowl == o.Bowl && Groomed == o.Groomed && Guns == o.Guns && Lights == o.Lights && Park == o.Park &&
                 ParkPick == o.ParkPick && Signs == o.Signs && ParkPicking == o.ParkPicking && ParkTrail == o.ParkTrail &&
                 ParkTrailName == o.ParkTrailName && Pending == o.Pending && PendingBlock == o.PendingBlock && CatTrack == o.CatTrack &&
-                SkiWay == o.SkiWay && EvenSlope == o.EvenSlope && TrackGuns == o.TrackGuns && Snap == o.Snap;
+                SkiWay == o.SkiWay && EvenSlope == o.EvenSlope && TrackGuns == o.TrackGuns && Snap == o.Snap &&
+                GunTrails == o.GunTrails && Drawn == o.Drawn && GunsHa == o.GunsHa && FeedHa == o.FeedHa && FeedC == o.FeedC && FeedOff == o.FeedOff;
             public override bool Equals(object obj) => obj is HubDrawRun o && Equals(o);
             public override int GetHashCode() => (Active ? 1 : 0) | (Bowl ? 2 : 0) | (Groomed ? 4 : 0) | (Guns ? 8 : 0) | (Lights ? 16 : 0);
         }
@@ -163,6 +180,8 @@ namespace SkiResortMod.Systems
                 m_ParkNameOf = parkTrail;
                 m_ParkName = parkTrail == Entity.Null ? "" : RunName(parkTrail);
             }
+            bool feeds = active && m_TrailTool.GunsFeedKnown;
+            SkiOperationsSystem.PumpFeed feed = feeds ? m_TrailTool.GunsFeed : default;
             m_DrawRunBinding?.Update(new HubDrawRun
             {
                 Active = active,
@@ -182,8 +201,14 @@ namespace SkiResortMod.Systems
                 CatTrack = m_DrawCatTrack,
                 SkiWay = TrailTool?.SkiWay ?? false,
                 EvenSlope = Mod.Settings?.CatTrackGradeConstant ?? false,
-                TrackGuns = active && m_TrailTool.TrackGunsOn,
+                TrackGuns = TrailTool?.CatGuns ?? true,
                 Snap = m_DrawSnap,
+                GunTrails = active ? m_TrailTool.GunsPieces : 0,
+                Drawn = active && m_TrailTool.HasPending ? m_TrailTool.Pending.Count : 0,
+                GunsHa = feeds ? OperationsRowRules.Tenth(feed.GunsHa) : -1f,
+                FeedHa = OperationsRowRules.Tenth(feed.CanHa),
+                FeedC = OperationsRowRules.Tenth(feed.AirC),
+                FeedOff = feed.Off,
             });
         }
 
@@ -208,7 +233,7 @@ namespace SkiResortMod.Systems
                     break;
                 case "trackGuns":
                     if (TrailTool != null)
-                        m_TrailTool.TrackGunsChoice = on;
+                        m_TrailTool.CatGuns = on;
                     break;
                 case "snap":
                     m_DrawSnap = on;
@@ -297,7 +322,7 @@ namespace SkiResortMod.Systems
             }
             ApplyDrawToTool();
             Mod.Log.Info($"Hub [draw] {key} = {value}: groomed {m_DrawGroomed}, guns {TrailTool?.GunsOn}, lights {m_DrawLights}, signs {m_DrawSigns}, bowl {m_DrawBowl}, " +
-                         $"cat track {m_DrawCatTrack}, dig only {TrailTool?.SkiWay ?? false}, even slope {Mod.Settings?.CatTrackGradeConstant ?? false}, track guns {TrailTool?.TrackGunsOn}, snapping {m_DrawSnap} ({source})");
+                         $"cat track {m_DrawCatTrack}, dig only {TrailTool?.SkiWay ?? false}, even slope {Mod.Settings?.CatTrackGradeConstant ?? false}, track guns {TrailTool?.CatGuns}, snapping {m_DrawSnap} ({source})");
             LastTriggerText = $"setDrawRun {key} {value}";
             PushDrawRun();
         }

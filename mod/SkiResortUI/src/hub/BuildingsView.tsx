@@ -17,7 +17,7 @@ import { BUILDING_KIND, BUILDING_STATE, NULL_ENTITY, buildings$, hubTriggers, lo
 import type { BuildItemId, BuildingRow, LodgeParkingRow, LodgeSeatRow, OperationsArea, OperationsState } from "../bindings";
 import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
-import { BUILDING_WORDS, buildingFold, buildingFoldId, buildingStateTip, buildingWord, buildingsOf, byEntity, guestLossShown, gunlessTrails, operationsAreaOf, snowOrderShown } from "./buildingRules";
+import { BUILDING_WORDS, buildingFold, buildingFoldId, buildingStateTip, buildingWord, buildingsOf, byEntity, guestLossShown, gunlessOffer, operationsAreaOf, snowOrderShown } from "./buildingRules";
 import { BUILD_ITEM_ICON } from "./buildItems";
 import { GlyphCard } from "./buildTiles";
 import { GLYPH_FOLD_CLOSED, GLYPH_FOLD_OPEN } from "./fit";
@@ -148,8 +148,8 @@ export function BuildingsView(): JSX.Element {
   const sign = cur.row && !unlinked ? cur.row.sign : NULL_ENTITY;
   const rows = buildingsOf(all, sign);
   const area = operationsAreaOf(ops, sign);
-  const gunless = gunlessTrails(area, runs);
-  const pump = gunless.length > 0 ? rows.find((r) => r.kind === BUILDING_KIND.PumpHouse && r.state !== BUILDING_STATE.Destroyed) : undefined;
+  const gunless = gunlessOffer(area, runs);
+  const pump = gunless ? rows.find((r) => r.kind === BUILDING_KIND.PumpHouse && r.state !== BUILDING_STATE.Destroyed) : undefined;
   const seats = byEntity(seatRows, (r) => r.lodge);
   const parking = byEntity(parkingRows, (r) => r.lodge);
   // Every word, so the word cell keeps one width whatever the states
@@ -163,7 +163,7 @@ export function BuildingsView(): JSX.Element {
         return (
           <Fragment key={key}>
             <BuildingLine r={r} seat={seats.get(key)} parking={parking.get(key)} ops={ops} area={area} words={words} t={t} />
-            {r === pump && area && <GunlessLine area={area} trails={gunless} t={t} />}
+            {r === pump && area && gunless && <GunlessLine key={area.gunsCost} area={area} offer={gunless} t={t} />}
           </Fragment>
         );
       })}

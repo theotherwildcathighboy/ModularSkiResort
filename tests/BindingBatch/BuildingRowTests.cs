@@ -197,7 +197,10 @@ namespace BindingBatch
             OperationsRowRules.Area A(int sign, params int[] order)
             {
                 var a = new OperationsRowRules.Area { Sign = E(sign), Sheds = 1, Groomers = 3, GroomCanHa = 18f, GroomHa = 12.34f, Trails = 4, Missed = 1, PumpHouses = 1, Pumps = 2, PumpCanHa = 15f, PumpWantHa = 21f,
-                    PumpHa = 15f, PumpEachHa = 7.5f, AirC = -6.04f, Order = new EntityRef[order.Length], GuestLossPct = order.Length, Costing = new EntityRef[order.Length], GunsCost = order.Length == 0 ? 61400 : -1, CanBuyGuns = order.Length == 0 };
+                    PumpHa = 15f, PumpEachHa = 7.5f, AirC = -6.04f, Order = new EntityRef[order.Length], GuestLossPct = order.Length, Costing = new EntityRef[order.Length], GunsCost = order.Length == 0 ? 61400 : -1, CanBuyGuns = order.Length == 0,
+                    Gunless = new EntityRef[order.Length == 0 ? 1 : 0], GunlessClosed = 2, GunsSome = order.Length > 0, GunsHa = 7.5f, FeedHa = 12f, FeedC = -4f, FeedOff = order.Length > 0 };
+                for (int i = 0; i < a.Gunless.Length; i++)
+                    a.Gunless[i] = E(41);
                 for (int i = 0; i < order.Length; i++)
                     a.Costing[order.Length - 1 - i] = a.Order[i] = E(order[i]);
                 return a;
@@ -211,7 +214,9 @@ namespace BindingBatch
             check(text.Contains(".groomerBuy=i" + OperationsPrices.GroomerBuy + ";") && text.Contains(".pumpUpkeep=i" + OperationsPrices.PumpUpkeep + ";"), W, "the prices are OperationsPrices' own");
             check(text.Contains("12.3") && !text.Contains("12.34") && !text.Contains("6.04"), W, "hectares and degrees go out in tenths: " + text);
             check(text.Contains(".guestLossPct=i2;") && text.Contains(".guestLossPct=i0;") && text.Contains(".costing"), W, "the guests that missed grooming costs, and its trails: " + text);
-            check(text.Contains(".gunsCost=i-1;") && text.Contains(".gunsCost=i61400;") && text.Contains(".canBuyGuns"), W, "what snow guns on an area without any cost: " + text);
+            check(text.Contains(".gunsCost=i-1;") && text.Contains(".gunsCost=i61400;") && text.Contains(".canBuyGuns"), W, "what snow guns on the trails without them cost: " + text);
+            check(text.Contains(".gunless") && text.Contains(".gunlessClosed=i2;") && text.Contains(".gunsSome") && text.Contains(".gunsHa") && text.Contains(".feedHa") &&
+                  text.Contains(".feedC") && text.Contains(".feedOff"), W, "the offer's trails and what the pumps feed: " + text);
             var slot = new HubWriterSlot();
             var seen = new Dictionary<string, ulong>();
             bool ok = slot.Write(new WireWriter(), w => OperationsRowRules.Write(w, s, WriteEntity), seen, out string problem, out _);

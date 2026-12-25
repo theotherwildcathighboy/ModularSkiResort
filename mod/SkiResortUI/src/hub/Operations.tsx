@@ -6,6 +6,7 @@
  * Every number is C#'s (operations$, buildings$, runLive$); the rules here are buildingRules.ts.
  * The views subscribe the bindings and pass them down; nothing here subscribes one (folds$ / foldLast$ are the UI's own).
  */
+import { useState } from "react";
 import { useValue } from "cs2/api";
 import { Unit } from "cs2/l10n";
 import { Button } from "cs2/ui";
@@ -23,7 +24,7 @@ import { GLYPH_FOLD_CLOSED, GLYPH_FOLD_OPEN } from "./fit";
 import { TRAIL_TOGGLE_GLYPH } from "./hubIcons";
 import { foldLast$, folds$, isFoldOpen, toggleFold } from "./hubState";
 import { HUB_FMT, HUB_LOC, monthName } from "./hubText";
-import { Glyph, InfoLine, LocText, Num, StableWidth, Tip, TipLines, areaArg, cx, numArg, useUnits } from "./parts";
+import { Glyph, InfoLine, LocText, Num, StableWidth, Tip, TipLines, areaArg, cx, numArg, useResetAfter, useUnits } from "./parts";
 import { gunLineOf, runTitle } from "./RunList";
 import styles from "./hub.module.scss";
 
@@ -115,21 +116,39 @@ function PumpWork({ area, season, units, t }: { area: OperationsArea; season: bo
   );
 }
 
-/** Under the pump house's row, also with its fold closed: no trail has snow guns, and the button that adds them for the price it names. The
- *  tooltip names the trails. */
-export function GunlessLine({ area, trails, t }: { area: OperationsArea; trails: readonly RunRow[]; t: Translate }): JSX.Element {
+/** Before the player pays for snow guns: how much of the ski area would have them, and what its pumps feed. */
+export function PumpFeedLine({ feed }: { feed: Pick<OperationsArea, "gunsHa" | "feedHa" | "feedC" | "feedOff"> }): JSX.Element {
+  const imperial = useUnits().lengthImperial;
+  if (feed.feedOff) return <LocText entry={HUB_FMT.opsFeedOff} args={{ AREA: areaArg(feed.gunsHa, imperial) }} />;
+  return <LocText entry={HUB_FMT.opsFeed} args={{ AREA: areaArg(feed.gunsHa, imperial), CAN: areaArg(feed.feedHa, imperial), TEMP: numArg(feed.feedC, Unit.Temperature, false, false) }} />;
+}
+
+/** Under the pump house's row, also with its fold closed: the trails without snow guns, and the button that adds them for the price it names. The
+ *  first click arms and the second one buys, as on the trash button: no Undo stands next to it. The view remounts it when the price changes. */
+export function GunlessLine({ area, offer, t }: { area: OperationsArea; offer: { trails: readonly RunRow[]; none: boolean }; t: Translate }): JSX.Element {
+  const [armed, setArmed] = useState(false);
+  useResetAfter(armed, () => setArmed(false), 4000);
+  const { trails, none } = offer;
   const more = trails.length - LOSS_NAMES_MAX;
+  const count = area.gunless.length;
   return (
     <>
-      <div className={styles.opsNote}>{t(HUB_LOC.opsNoGuns)}</div>
+      <div className={styles.opsNote}>{none ? t(HUB_LOC.opsNoGuns) : count === 1 ? t(HUB_LOC.opsNoGunsOne)
+        : <LocText entry={HUB_FMT.opsNoGunsSome} args={{ N: numArg(count, Unit.Integer) }} />}</div>
       <div className={styles.opsActions}>
         <Tip tip={<TipLines lines={[
+          <PumpFeedLine key="feed" feed={area} />,
+          area.gunlessClosed > 0 && <LocText key="closed" entry={HUB_FMT.opsGunsClosed} args={{ N: numArg(area.gunlessClosed, Unit.Integer) }} />,
           ...trails.slice(0, LOSS_NAMES_MAX).map((r) => runTitle(r, t)),
           more > 0 && <LocText key="more" entry={HUB_FMT.opsGuestLossMore} args={{ N: numArg(more, Unit.Integer) }} />,
         ]} />}>
-          <Button focusKey={FOCUS_DISABLED} variant="flat" className={styles.segButton} disabled={!area.canBuyGuns}
-            onSelect={() => hubTriggers.addAreaGuns(area.sign)}>
-            <LocText entry={HUB_FMT.opsAddGuns} args={{ COST: numArg(area.gunsCost, Unit.Money) }} />
+          <Button focusKey={FOCUS_DISABLED} variant="flat" className={cx(styles.segButton, armed && styles.buttonOn)} disabled={!area.canBuyGuns}
+            onSelect={() => {
+              setArmed(!armed);
+              if (armed) hubTriggers.addAreaGuns(area.sign);
+            }}>
+            {armed ? t(HUB_LOC.opsAddGunsAgain) : area.gunsCost === 0 ? t(HUB_LOC.opsAddGunsFree)
+              : <LocText entry={HUB_FMT.opsAddGuns} args={{ COST: numArg(area.gunsCost, Unit.Money) }} />}
           </Button>
         </Tip>
       </div>

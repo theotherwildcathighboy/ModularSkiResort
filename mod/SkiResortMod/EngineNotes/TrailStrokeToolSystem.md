@@ -26,20 +26,25 @@ initialization order, so that path does not exist.
 
 ## New trails and snow guns
 
-`TrailStrokeToolSystem.Guns.cs`. `NewFlags` is the one place that says whether a new trail gets snow guns. The dock's check, the fee, the
-skiers line and Create all read it.
+`TrailStrokeToolSystem.Guns.cs`. `PieceFlags` (a pending trail) and `StrokeFlags` (the stroke being drawn) say whether a new trail gets snow guns.
+The fee, its label, the skiers line and Create read them.
 
-- **The player's switch wins.** `GunsChoice` and `TrackGunsChoice` are null until the player sets the check. They stay for the session.
+- **The player's switch wins.** `GunsChoice` is null until the player sets the check. A load sets it back.
 - **Else the pump house decides.** Guns are on when a pump house stands in the ski area the trail will belong to. A pump house counts while it is
   switched off or rests off-season. A destroyed one does not (`SkiOperationsSystem.HasPumpHouse`).
 - **The ski area** is the one of the trail's middle, as in `TrailSystem`. Before the stroke it is the one under the cursor, and before that the
-  one the hub shows. With several pending strokes each needs a pump house in its area.
-- **Cat tracks** also get guns while an older city can do without a pump house. Their guns work there and cost nothing to build.
+  one the hub shows. Each pending stroke has its own answer. The check is on when one of them
+  gets snow guns. The fee label and the check's tooltip then say how many.
+- **Cat tracks** get guns from the start, with or without a pump house (`CatGuns`). They cost nothing to build.
 - The Resort Planner has a snowmaking check of its own with the same default (EngineNotes/QuickRunsToolSystem.md, Hub). Conversions, splits, joins and cuts keep what a trail had. Natural trails and bowls
   carry no guns.
 - Built trails never change by themselves. Without a pump house their guns stand still and cost no upkeep.
 
-The switch is worked out every `GunsEveryFrames`. The pump houses are read again when the tool opens, because the simulation may be paused.
+The answers are worked out every `GunsEveryFrames`, and at once when a pending piece changed. The pump houses and trails are read again when the
+tool opens and when a trail changed, because the simulation may be paused.
+
+- **Undo and money.** The Resort Planner's Undo deletes trails without a step here and pays back all they paid. A step whose trails are all gone is
+  dropped (`TrailRules.UndoIsVoid`). A purchase for several trails pays back only the living ones (`UndoStep.Costs`, `TrailRules.LiveCharged`).
 
 ## Readout and overlay
 

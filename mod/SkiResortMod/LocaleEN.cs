@@ -485,6 +485,7 @@ namespace SkiResortMod
                 { "SkiResort.Trail.SNAPS", "{A} · {B}" },
                 { "SkiResort.Trail.FEE", "Trail fee (one-time)" },
                 { "SkiResort.Trail.FEE_GUNS", "Trail fee with snow guns (one-time)" },
+                { "SkiResort.Trail.FEE_GUNS_SOME", "Trail fee, {N} of {MAX} trails with snow guns (one-time)" },
                 { "SkiResort.Trail.SKIERS", "Room for {N} skiers a day" },
                 { "SkiResort.Trail.SKIERS_ONE", "Room for 1 skier a day" },   // TrailRules.SkiersCountSuffix: N = 1
                 // the draw tooltip's skiers and the winter snow on one line (TrailTooltipSystem, "SKIERS_" + TrailRules.SnowLineKey; the
@@ -1944,6 +1945,8 @@ namespace SkiResortMod
                 // The slider tooltips, one idea per line.
                 { "SkiResort.Hub.RUN_PROPS_TIP[Spacing]", "Spacing on the trail's edge." },
                 { "SkiResort.Hub.RUN_PROPS_TIP[SpacingCatTrack]", "Spacing on the track's edge." },
+                { "SkiResort.Hub.DOCK_GUNS[Why]", "On by itself where the ski area has a pump house." },
+                { "SkiResort.Hub.DOCK_GUNS[Some]", "On for {N} of {MAX} new trails." },
                 { "SkiResort.Hub.RUN_PROPS_TIP[GunsOff]", "Off: no made snow, no upkeep." },
                 { "SkiResort.Hub.RUN_PROPS_TIP[GunsCatTrack]", "Its snow counts but is not drawn." },
                 { "SkiResort.Hub.RUN_PROPS_TIP[GunsOffCatTrack]", "Off: no upkeep, and the snow melts." },
@@ -2781,6 +2784,9 @@ namespace SkiResortMod
                 { "SkiResort.Hub.OPERATIONS[GuestLoss]", "Guests lost to missed grooming" },
                 { "SkiResort.Hub.OPERATIONS[SnowNow]", "Making snow now" },
                 { "SkiResort.Hub.OPERATIONS[NoGuns]", "Snowmaking is off on every trail." },
+                { "SkiResort.Hub.OPERATIONS[NoGunsOne]", "Snowmaking is off on 1 trail." },
+                { "SkiResort.Hub.OPERATIONS[AddGunsFree]", "Add snow guns" },
+                { "SkiResort.Hub.OPERATIONS[AddGunsAgain]", "Click again to add them" },
                 { "SkiResort.Hub.OPERATIONS[Needed]", "Needed from" },
                 { "SkiResort.Hub.OPERATIONS_TIP[Area]", "All working grooming sheds of this ski area together." },
                 { "SkiResort.Hub.OPERATIONS_TIP[AreaPumps]", "All working pump houses of this ski area together." },
@@ -2812,6 +2818,10 @@ namespace SkiResortMod
                 { "SkiResort.Hub.OPERATIONS_FMT[Buy]", "Buy one: {COST}" },
                 { "SkiResort.Hub.OPERATIONS_FMT[Sell]", "Sell one: {COST}" },
                 { "SkiResort.Hub.OPERATIONS_FMT[AddGuns]", "Add snow guns: {COST}" },
+                { "SkiResort.Hub.OPERATIONS_FMT[NoGunsSome]", "Snowmaking is off on {N} trails." },
+                { "SkiResort.Hub.OPERATIONS_FMT[GunsClosed]", "Closed trails left out: {N}" },
+                { "SkiResort.Hub.OPERATIONS_FMT[Feed]", "With this, snow guns on {AREA}. The pumps feed {CAN} at {TEMP}." },
+                { "SkiResort.Hub.OPERATIONS_FMT[FeedOff]", "With this, snow guns on {AREA}. The pump house is deactivated." },
                 { "SkiResort.Hub.OPERATIONS_FMT[GroomerTip]", "A groomer does about {AREA} a night, less on trails far from the shed. Upkeep {COST}." },
                 { "SkiResort.Hub.OPERATIONS_FMT[PumpTip]", "A pump feeds the guns of {AREA} at {TEMP}. Upkeep {COST}." },
                 { "SkiResort.Hub.OPERATIONS_FMT[PumpEach]", "One pump at {TEMP}" },

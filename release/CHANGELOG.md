@@ -51,8 +51,8 @@ Notes...
 - The hub lists the trails with snow guns in the order they get snow. You can change that order.
 - New trails get snow guns automatically once their ski area has a pump house. The trail fee includes them, and the Snowmaking check turns them off.
 - In the Resort Planner, "Snowmaking near the base" starts checked when the ski area has a pump house.
-- New cat tracks get snow guns only where a pump house stands, or while your city can still do without one.
-- When a pump house stands and no trail has snow guns, the Buildings view has a button that adds them to all trails. It shows the price.
+- When a pump house stands and open groomed trails have no snow guns, the Buildings view has a button that adds them. It shows the price, and a second click confirms.
+- Before you pay for snow guns, the tooltip shows the area they cover and the area that your pumps feed.
 - Trails are groomed once a night, after they close.
 - Guests notice missed grooming. A trail that is never groomed draws 25 % fewer guests, and one that is groomed in part lies in between. The hub shows how many guests this costs and on which trails. Natural trails do not count.
 

@@ -22,9 +22,11 @@ import type { DockTool, KeyHint } from "./hubRules";
 import { dockMore$ } from "./hubState";
 import { BUILD_LABEL, HUB_FMT, HUB_LOC, KEY_WORD, LIFT_TYPE, gladeLevelEntry, signKindEntry } from "./hubText";
 import { CheckBox, Glyph, LocText, Tip, TipLines, cx, numArg } from "./parts";
+import type { TipLine } from "./parts";
 import { IconText } from "./iconText";
 import { PARK_GLYPH, SIGN_KIND_ART, TOOL_GLYPH } from "./hubIcons";
 import { STEP_TEXT, STEP_TIP, plannerNow } from "./QuickRunsControls";
+import { PumpFeedLine } from "./Operations";
 import { PARK_FEATURE_TEXT } from "./RunPropControls";
 import { featureTip } from "./RunList";
 import { Slider } from "./Slider";
@@ -168,9 +170,19 @@ function snapCell(draw: DrawRun, t: Translate): DockCell {
     control: <Check on={draw.snap} tip={t(HUB_LOC.dockSnappingTip)} onSet={(on) => hubTriggers.setDrawRun("snap", on ? 1 : 0)} /> };
 }
 
+/** Why the Snowmaking check stands as it does, and what the snow guns ask of the pump house. */
+function gunsLines(draw: DrawRun, t: Translate): TipLine[] {
+  return [
+    t(HUB_LOC.dockGunsWhy),
+    draw.gunTrails > 0 && draw.gunTrails < draw.drawn
+      && <LocText key="some" entry={HUB_FMT.dockGunsSome} args={{ N: numArg(draw.gunTrails, Unit.Integer), MAX: numArg(draw.drawn, Unit.Integer) }} />,
+    draw.gunsHa >= 0 && <PumpFeedLine key="feed" feed={draw} />,
+  ];
+}
+
 function trailCells(draw: DrawRun, t: Translate, buildKey: string, active: OrderedBuildItem | null): DockCell[] {
   const needs = t(HUB_LOC.trailPropsNeedsGroomed);
-  const tip = (what: "guns" | "lights"): ReactNode => <TipLines lines={[featureTip(t, what, false), stepCost(active?.item, what)]} />;
+  const tip = (what: "guns" | "lights"): ReactNode => <TipLines lines={[featureTip(t, what, false), stepCost(active?.item, what), ...(what === "guns" ? gunsLines(draw, t) : [])]} />;
   return [
     ...(draw.pending ? pendingCells(draw, buildKey, t) : [modeCell(draw, t)]),
     { key: "groomed", label: t(HUB_LOC.runPropsGroomed), control: <Check on={draw.groomed} tip={t(HUB_LOC.trailPropsGroomedTip)} onSet={(on) => hubTriggers.setDrawRun("groomed", on ? 1 : 0)} /> },

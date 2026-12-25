@@ -248,6 +248,23 @@ namespace SkiResortMod.Systems
         /// back, and the undo is refused when the city cannot pay it. Action + undo nets 0; doing the action again books StepMoney again.</summary>
         public static int UndoMoney(int charged) => charged;
 
+        /// <summary>An undo step whose trails are all gone does nothing: a delete without a step of its own (the Resort Planner's Undo) paid back
+        /// all they had paid. Not for a step that only bent loose ends (<paramref name="joins"/>): it also holds the trail they joined.</summary>
+        public static bool UndoIsVoid(bool joins, int changed, int live) => !joins && changed > 0 && live == 0;
+
+        /// <summary>The Charged an undo reverses. <paramref name="costs"/>: what each trail of the step paid, null or empty for a step of one trail.
+        /// A trail that is gone was refunded with everything it paid, so its cost stays out.</summary>
+        public static int LiveCharged(int charged, IReadOnlyList<int> costs, Func<int, bool> live)
+        {
+            if (costs == null || costs.Count == 0)
+                return charged;
+            int sum = 0;
+            for (int i = 0; i < costs.Count; i++)
+                if (live(i))
+                    sum += costs[i];
+            return ChargedForCost(sum);
+        }
+
         /// <summary>Can the city pay <paramref name="cost"/>? Unlimited money reads PlayerMoney.kMaxMoney. A free action always passes.</summary>
         public static bool CanPay(long money, int cost) => cost <= 0 || money >= cost;
 

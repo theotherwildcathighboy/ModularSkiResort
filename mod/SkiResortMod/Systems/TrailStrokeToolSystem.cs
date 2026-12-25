@@ -56,6 +56,8 @@ namespace SkiResortMod.Systems
             public string Refusal;
             /// <summary>The middle of the spine: the ski area the trail will belong to is asked there.</summary>
             public float2 Mid;
+            /// <summary>The pending trails that pay for snow guns, of how many Create builds (0 of 0: the stroke being drawn alone).</summary>
+            public int GunsPieces, Pieces;
             /// <summary>The kind and flags this readout was computed with (the fee, the skiers, the snow line). A dock change while
             /// drawing recomputes it (LiveStale).</summary>
             public byte Kind;
@@ -157,8 +159,6 @@ namespace SkiResortMod.Systems
         /// of Flags counts for nothing: the guns have their own switch (TrailStrokeToolSystem.Guns.cs).</summary>
         internal byte Kind = TrailRules.TrailGroomed;
         internal int Flags;
-        /// <summary>The flags Create builds with: BuildFlags with the snow guns of the switch.</summary>
-        internal int NewFlags => TrailRules.NewFlags(BuildKind, BuildFlags, CatTrackMode ? TrackGunsOn : GunsOn);
         /// <summary>The dock's Snapping check (on at start, kept across loads). Off: no lift station or built trail takes an end, and Create
         /// bends no built trail's loose end onto the new one. The pending strokes still join each other.</summary>
         internal bool Snapping { get; private set; } = true;
@@ -241,6 +241,7 @@ namespace SkiResortMod.Systems
             Strokes = Edits = BowlStrokes = PendingCreated = PendingDiscarded = 0;
             AreaMode = false;
             CatTrackMode = SkiWay = false;   // Dig only resets on load
+            GunsReset();                     // so do the two Snowmaking checks (TrailStrokeToolSystem.Guns.cs)
             m_DigWheel.Reset(GradeParams.NarrowTopWidthM);
             m_WheelOption = float.NaN;       // the Cat track width starts from Options after a load
             ForgetLots();   // the lot warning's prefab table and lots belong to the city (TrailStrokeToolSystem.Lots.cs)
@@ -762,7 +763,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The dock changed the kind or flags since the live readout.</summary>
-        private bool LiveStale => Current != null && (Current.Kind != BuildKind || Current.Flags != NewFlags);
+        private bool LiveStale => Current != null && (Current.Kind != BuildKind || Current.Flags != StrokeFlags);
 
         /// <summary>The live readout of the stroke so far (the start snap applied, the end as drawn). <paramref name="rate"/>: with the
         /// ring rater, else the profile's estimate.</summary>
@@ -771,15 +772,15 @@ namespace SkiResortMod.Systems
             m_RawAtLive = m_Raw.Count;
             m_LiveFrame = m_Frame;
             TrailShape shape = SmoothStroke(TrailEditRules.SnapRaw(m_Raw, StartPin, SnapPoint.None(float2.zero)));
-            Current = shape == null ? null : Readout(shape, rate);
+            Current = shape == null ? null : Readout(shape, StrokeFlags, rate);
         }
 
-        /// <summary>The readout of one shape with the dock's kind and flags: profile, fee, skiers, sign in range, winter snow shares (the
+        /// <summary>The readout of one shape with the dock's kind and the shape's flags (StrokeFlags, PieceFlags): profile, fee, skiers, sign in range, winter snow shares (the
         /// stroke being drawn, the pending trail). <paramref name="rate"/> false: the band and grade are the profile's, marked Estimate (the
         /// ring rater is about a frame on a long trail, too much at every readout of a drag).</summary>
-        private Live Readout(TrailShape shape, bool rate)
+        private Live Readout(TrailShape shape, int flags, bool rate)
         {
-            var live = new Live { Shape = shape, Refusal = TrailRules.Refusal(shape, m_Trails.MajorRoads()) ?? CityLand.Refusal(m_Trails.Land(), shape), Kind = BuildKind, Flags = NewFlags };
+            var live = new Live { Shape = shape, Refusal = TrailRules.Refusal(shape, m_Trails.MajorRoads()) ?? CityLand.Refusal(m_Trails.Land(), shape), Kind = BuildKind, Flags = flags };
             Func<float2, float> height = Height();
             live.Profile = TrailRules.Profile(shape, height);
             // the band and steepest the built trail will show: the same ring rater the catalog and Create use

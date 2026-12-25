@@ -151,7 +151,8 @@ namespace SkiResortMod.Systems
             }
             if (CatTrackMode)
                 UpdateGrade();   // the book holds every piece as it is now: the fee below prices each graded center line
-            string block = TrailPending.Blocker(m_Pending.Pieces, BuildKind, NewFlags, m_Trails.CityMoney, m_Trails.MajorRoads(), m_Trails.Land(), PricedFn, out int fee, m_LandVerdicts);
+            UpdateGuns();   // a piece that changed since the last update has its own answer before it is priced
+            string block = TrailPending.Blocker(m_Pending.Pieces, BuildKind, 0, m_Trails.CityMoney, m_Trails.MajorRoads(), m_Trails.Land(), PricedFn, out int fee, m_LandVerdicts, PieceFlagsFn);
             if (block != null)
             {
                 int cost = block == "REFUSE_MONEY" ? fee : 0;
@@ -161,15 +162,15 @@ namespace SkiResortMod.Systems
             }
             if (CatTrackMode)
             {
-                m_Trails.CatTrackFlags = NewFlags;
+                m_Trails.CatTrackFlags = PieceFlags(0);   // one answer for every cat track
                 return CreateCatTracks(fee, source);   // graded first, then built (TrailStrokeToolSystem.Grade.cs)
             }
             int n = m_Pending.Count;
             int joins = PendingJoins.Count;
             for (int i = 0; i < n; i++)
-                m_Trails.RequestCreate(m_Pending[i], Kind, NewFlags, $"pending trail {i + 1}/{n}, stroke {Strokes} ({source})", JoinsOfPiece(i));
+                m_Trails.RequestCreate(m_Pending[i], Kind, PieceFlags(i), $"pending trail {i + 1}/{n}, stroke {Strokes} ({source})", JoinsOfPiece(i));
             PendingCreated++;
-            Mod.Log.Info($"{Tag} [pending] create: {n} piece(s), kind {Kind} flags 0x{NewFlags:X}, fee {fee}, {joins} loose end(s) of built trails join it ({source})");
+            Mod.Log.Info($"{Tag} [pending] create: {n} piece(s), kind {Kind} flags 0x{BuildFlags:X}, snow guns on {(Kind == TrailRules.TrailGroomed ? GunsPieces : 0)}, fee {fee}, {joins} loose end(s) of built trails join it ({source})");
             DropPending();
             return $"created {n} piece(s), fee {fee}";
         }
@@ -521,29 +522,30 @@ namespace SkiResortMod.Systems
                 return;
             }
             TrailShape preview = m_DragPiece >= 0 ? DragPreview : null;
-            PendingBlock = TrailPending.Blocker(PiecesShown(preview), BuildKind, NewFlags, m_Trails.CityMoney, m_Trails.MajorRoads(), m_Trails.Land(), PricedFn, out int fee, m_LandVerdicts);
+            PendingBlock = TrailPending.Blocker(PiecesShown(preview), BuildKind, 0, m_Trails.CityMoney, m_Trails.MajorRoads(), m_Trails.Land(), PricedFn, out int fee, m_LandVerdicts, PieceFlagsFn);
             PendingFee = fee;
             int focus = math.clamp(m_FocusPiece, 0, m_Pending.Count - 1);
+            int flags = PieceFlags(focus);
             bool previewMoved = preview != m_PendingLivePreview;
             bool changed = m_PendingLiveRev != m_Pending.Revision || m_PendingLiveFocus != focus || m_PendingLiveKind != BuildKind ||
-                           m_PendingLiveFlags != NewFlags || (previewMoved && m_Frame % LiveEveryFrames == 0);
+                           m_PendingLiveFlags != flags || (previewMoved && m_Frame % LiveEveryFrames == 0);
             if (changed)
             {
                 m_PendingLiveRev = m_Pending.Revision;
                 m_PendingLiveFocus = focus;
                 m_PendingLiveKind = BuildKind;
-                m_PendingLiveFlags = NewFlags;
+                m_PendingLiveFlags = flags;
                 m_PendingLivePreview = preview;
                 m_PendingLiveFrame = m_Frame;
                 // a drag's preview moves at the readout cadence: the profile's estimate until it holds still (TrailRules.RingDue)
-                PendingLive = Readout(preview ?? m_Pending[focus], preview == null);
+                PendingLive = Readout(preview ?? m_Pending[focus], flags, preview == null);
                 if (m_Pending.Count > 1)
                     PendingLots(PendingLive, preview);   // the lot warning covers every piece Create builds, not the focus alone
             }
             else if (PendingLive != null && TrailRules.RingDue(PendingLive.Estimate, !previewMoved, m_Frame - m_PendingLiveFrame,
                                                                            PendingLive.Profile.LengthM))
             {
-                PendingLive = Readout(preview ?? m_Pending[focus], true);
+                PendingLive = Readout(preview ?? m_Pending[focus], flags, true);
                 if (m_Pending.Count > 1)
                     PendingLots(PendingLive, preview);
             }
@@ -557,11 +559,16 @@ namespace SkiResortMod.Systems
                     for (int i = 0; i < m_Pending.Count; i++)
                     {
                         TrailShape s = i == m_DragPiece && preview != null ? preview : PricedPiece(i);
-                        sum += math.max(0, TrailRules.Fee(BuildKind, NewFlags, TrailRules.AreaM2(s)));
+                        sum += math.max(0, TrailRules.Fee(BuildKind, PieceFlags(i), TrailRules.AreaM2(s)));
                     }
                     total = sum > int.MaxValue ? int.MaxValue : (int)sum;
                 }
                 PendingLive.Fee = total;
+                PendingLive.Pieces = m_Pending.Count;
+                PendingLive.GunsPieces = 0;
+                for (int i = 0; i < m_Pending.Count; i++)
+                    if (TrailRules.FeeHasGuns(BuildKind, PieceFlags(i)))
+                        PendingLive.GunsPieces++;
                 PendingLive.CanPay = TrailRules.CanPay(m_Trails.CityMoney, total);
                 PendingLive.Refusal = PendingBlock == "REFUSE_MONEY" ? null : PendingBlock;
             }

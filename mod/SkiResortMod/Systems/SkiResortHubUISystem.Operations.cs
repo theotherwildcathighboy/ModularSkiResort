@@ -52,10 +52,10 @@ namespace SkiResortMod.Systems
                     break;
                 case RequestKind.AddAreaGuns:
                 {
-                    bool any = m_Operations.TryGunless(r.Entity, m_OpsGunless, out int cost);
+                    bool any = m_Operations.TryGunless(r.Entity, m_OpsGunless, out SkiOperationsSystem.GunlessAnswer offer);
                     if (any)
                         Trails?.RequestSnowGuns(m_OpsGunless, source);
-                    LastTriggerText = $"addAreaGuns {SkiLog.Ent(r.Entity)}: " + (any ? $"{m_OpsGunless.Count} trail(s), {cost}" : "refused");
+                    LastTriggerText = $"addAreaGuns {SkiLog.Ent(r.Entity)}: " + (any ? $"{m_OpsGunless.Count} trail(s), {offer.Cost}" : "refused");
                     break;
                 }
                 case RequestKind.OperationsNoticeClose:
@@ -114,7 +114,10 @@ namespace SkiResortMod.Systems
                     m_Attractiveness.CopySiteMembers(sign, m_OpsRuns, m_OpsStations);
                     demand = m_Operations.GroomDemandOf(sign, m_OpsRuns, m_OpsCosting);
                 }
-                bool gunless = m_Operations.TryGunless(sign, m_OpsGunless, out int gunsCost);
+                bool gunless = m_Operations.TryGunless(sign, m_OpsGunless, out SkiOperationsSystem.GunlessAnswer guns);
+                SkiOperationsSystem.PumpFeed feed = default;
+                if (gunless)
+                    m_Operations.TryPumpFeed(sign, out feed);
                 bool air = !float.IsNaN(a.PumpAirC) && m_Operations.InForceFor(sign) && order.Length > 0;
                 s.Areas.Add(new OperationsRowRules.Area
                 {
@@ -126,7 +129,9 @@ namespace SkiResortMod.Systems
                     PumpEachHa = air ? OperationsRowRules.Tenth(SnowCapacityRules.CapacityM2(1, a.PumpAirC) / 10000f) : 0f,
                     AirC = air ? OperationsRowRules.Tenth(a.PumpAirC) : 0f, Order = order,
                     GuestLossPct = GroomDemandRules.LossPct(demand), Costing = RefsOf(m_OpsCosting),
-                    GunsCost = gunless ? gunsCost : -1, CanBuyGuns = gunless && money >= gunsCost,
+                    GunsCost = gunless ? guns.Cost : -1, CanBuyGuns = gunless && money >= guns.Cost, Gunless = RefsOf(m_OpsGunless),
+                    GunlessClosed = guns.Closed, GunsSome = guns.SomeHave, GunsHa = OperationsRowRules.Tenth(feed.GunsHa + guns.AreaM2 / 10000f),
+                    FeedHa = OperationsRowRules.Tenth(feed.CanHa), FeedC = OperationsRowRules.Tenth(feed.AirC), FeedOff = feed.Off,
                 });
             }
         }
