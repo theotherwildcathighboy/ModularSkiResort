@@ -1564,6 +1564,7 @@ for (const [h, tag] of [[1080, "1080"], [2160, "2160"]]) for (const fs of [1, 1.
     [`r370-03-load-long-${t}`, h, { scenario: "Ash Flat, skier card after a load, long names", whole: 1, fs }],
     [`r370-04-home-${t}`, h, { scenario: "Ash Flat, skier card on the way home", whole: 1, fs }],
     [`r370-05-little-${t}`, h, { scenario: "Ash Flat, skier card, little known", whole: 1, fs }],
+    [`r370-06-family-${t}`, h, { scenario: "Ash Flat, skier card, waiting for the family", whole: 1, fs }],
   );
 }
 

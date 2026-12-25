@@ -49,12 +49,16 @@ export function SkierCard(): JSX.Element | null {
         ) : t(HUB_LOC.skierCardTitle)}
       </div>
       {doing && <InfoLine label={t(doing)} value={place} />}
-      {card.rides >= 0 && (
+      {card.rides > 0 && (
         <InfoLine
           label={t(card.whole ? HUB_LOC.skierCardRides : HUB_LOC.skierCardRidesLoad)}
           value={card.verticalM > 0
-            ? <LocText entry={HUB_FMT.skierCardRidesVertical} args={{ N: numArg(card.rides, Unit.Integer), VERTICAL: numArg(card.verticalM, Unit.Height) }} />
-            : numArg(card.rides, Unit.Integer)}
+            ? card.rides === 1
+              ? <LocText entry={HUB_FMT.skierCardRidesVerticalOne} args={{ VERTICAL: numArg(card.verticalM, Unit.Height) }} />
+              : <LocText entry={HUB_FMT.skierCardRidesVertical} args={{ N: numArg(card.rides, Unit.Integer), VERTICAL: numArg(card.verticalM, Unit.Height) }} />
+            : card.rides === 1
+              ? t(HUB_LOC.skierCardRidesOnlyOne)
+              : <LocText entry={HUB_FMT.skierCardRidesOnly} args={{ N: numArg(card.rides, Unit.Integer) }} />}
         />
       )}
       {(ticket || card.lesson) && (

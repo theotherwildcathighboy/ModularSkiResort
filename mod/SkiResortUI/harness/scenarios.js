@@ -632,6 +632,8 @@
       skierCard: skierCard({ level: 0, doing: 13, placeKind: 0, place: NULL, placeName: "", rides: 1, verticalM: 210, ticket: 0, favorite: NULL, favoriteName: "" }) }),
     "Ash Flat, skier card, little known": Object.assign({}, base, { mergeCard: Object.assign({}, mergeCard, { shown: false }),
       skierCard: skierCard({ level: -1, doing: 1, placeKind: 3, placeName: "Ash Flat Lodge", rides: -1, verticalM: 0, ticket: 0, favorite: NULL, favoriteName: "" }) }),
+    "Ash Flat, skier card, waiting for the family": Object.assign({}, base, { mergeCard: Object.assign({}, mergeCard, { shown: false }),
+      skierCard: skierCard({ doing: 14, placeKind: 2, placeTop: E(303), placeName: "Meadow Quad", rides: 1, verticalM: 0, ticket: 2, favorite: NULL, favoriteName: "" }) }),
     "Ash Flat, snow report card": Object.assign({}, base, { mergeCard: Object.assign({}, mergeCard, { shown: false }), snowCard: { shown: true, report: snowReport } }),
     "Ash Flat, snow report card, imperial, °F": Object.assign({}, base, { mergeCard: Object.assign({}, mergeCard, { shown: false }), displayUnits: 23, snowCard: { shown: true, report: snowReport } }),
     "Ash Flat, snow report card, depth not measured": Object.assign({}, base, { mergeCard: Object.assign({}, mergeCard, { shown: false }), snowCard: { shown: true,

@@ -532,6 +532,7 @@ namespace SkiResortMod.Systems
                 TakeDayNote(r, d);
             else
                 AdoptDay(r);
+            m_CardBook.EndLap(r.Citizen);
             m_OnCarrier.Remove(creature);
             r.ReadyAt = now;
             r.HomeWait = true;
