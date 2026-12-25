@@ -326,7 +326,7 @@ namespace SkiResortMod.Systems
                     Service = riders.ServiceOf(l.Entity),
                     ClosedWhy = riders.ClosedWhyOf(l.Entity),
                     TopEnd = TopEndOf(l.Entity),
-                    Feed = FeedOf(l.Entity),
+                    Feed = riders.IsPlayerClosed(l.Entity) || riders.IsPlayerClosed(l.Top) ? (byte)LiftFeed.Unknown : FeedOf(l.Entity),   // closed by the player: nobody has to reach it
                 };
                 c.OpensMin = c.ClosedWhy == LiftClosedWhy.Opening ? riders.OpensMinuteOf(l.Entity) : -1;
                 c.Line = standing + c.Held;

@@ -35,7 +35,9 @@ Cat tracks carry service along themselves, downhill or level only. See `AssignLi
 power, the count equals Assign's servedCount. For a lift with NoPower or Pending power, Assign counts 0, and CountInReach counts the runs
 that the lift would serve. The hub's lift row shows this count (`LiftStats.RunsServed`), so an unpowered lift does not read "no runs"
 (field test r2c-v, 2026-11-10). Its status word says No power. Service, scoring, capacity, billing and tickets keep the power-gated
-rule. Linked runs do not add to either count. Test: tests/ResortBatch UP-1b.
+rule. A lift
+closed by the player for a whole lift day (`ClosedForDay`) is the same: it shows its runs and serves none.
+Linked runs do not add to either count. Test: tests/ResortBatch UP-1b.
 
 ## Per lift type
 `Lift` carries Rule (ServeRuleKind as a byte), RadiusM, TopMarginM and TopXZ (the top station's HV stub tip xz, NaN when the top is not in

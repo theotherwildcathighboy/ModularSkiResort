@@ -402,10 +402,19 @@ function run(srcDir) {
   eq("T8.10 partnerPlaced", [R.partnerPlaced(lift(4, 4, { hasTop: false }), { base: true, top: true }), R.partnerPlaced(lift(4, 4, { hasTop: false }), { base: true, top: false }),
     R.partnerPlaced(lift(4, 4, { hasBase: false }), { base: true, top: false }), R.partnerPlaced(lift(0, 0), { base: true, top: true })],
     [true, false, true, false]);
-  // A complete, powered lift billed at 25 % reads "no open run" (Running 0, ChairsStopped 2).
+  // A complete, powered lift billed reduced reads "no open run" (Running 0, ChairsStopped 2), one the player closed says so, power or not.
   eq("T8.11 liftCostReason", [lift(0, 0, { billedReduced: false }), lift(1, 0, { billedReduced: true }), lift(3, 2, { billedReduced: true }),
-    lift(4, 3, { billedReduced: true }), lift(0, 0, { billedReduced: true }), lift(2, 1, { billedReduced: true })].map(R.liftCostReason),
-    [null, "noPower", "sectionMissing", "unfinished", "noOpenRun", "noOpenRun"]);
+    lift(4, 3, { billedReduced: true }), lift(0, 0, { billedReduced: true }), lift(2, 1, { billedReduced: true }),
+    lift(0, 0, { billedReduced: true, billedClosed: true }), lift(1, 0, { billedReduced: true, billedClosed: true })].map(R.liftCostReason),
+    [null, "noPower", "sectionMissing", "unfinished", "noOpenRun", "noOpenRun", "closedByYou", "closedByYou"]);
+
+  {
+    const bill = (why, service, night, more = {}) => R.liftCostFullClosed({ billedReduced: false, costClosed: 300, ...more }, why, service, night);
+    const { Player, Night } = BIND.LIFT_CLOSED_WHY, { Closing, Closed } = BIND.LIFT_SERVICE;
+    eq("T8.12 liftCostFullClosed: closed by the player at night and still billed in full; not by day, with riders, at the tenth, unfinished or closed for the night alone",
+      [bill(Player, Closed, true), bill(Player, Closed, false), bill(Player, Closing, true), bill(Player, Closed, true, { billedReduced: true }),
+        bill(Player, Closed, true, { costClosed: -1 }), bill(Night, Closed, true)], [true, false, false, false, false, false]);
+  }
 
   // T9 ski days: the state line, its tooltip and the walk count.
   const sd = (state, limit = 0, extra = {}) => Object.assign({ skiDaysState: state, skiDaysLimit: limit, skiDaysCap: 154 }, extra);
@@ -965,14 +974,30 @@ function run(srcDir) {
         /<div ref=\{fit\.rowRef\} className=\{styles\.pagerRow\}/.test(fit),
         (read("OverviewView.tsx").match(/<Fold\b/g) || []).length, (read("GuestsView.tsx").match(/<Fold\b/g) || []).length,
         (read("MoneyView.tsx").match(/<Fold\b/g) || []).length, /<Pager fit=\{fit\} \/>/.test(read("RunsView.tsx")), /<Pager fit=\{fit\} \/>/.test(read("LiftsView.tsx"))],
-      [true, true, true, 4, 3, 5, false, false]);   // Overview: Mountain, Terrain, Welcome Sign (1.1), Resort tourism bonus (T226); Merged is MergedFold. Finances: Prices, Season pass, Income, Running costs, Other figures
+      [true, true, true, 4, 3, 4, false, false]);   // Overview: Mountain, Terrain, Welcome Sign (1.1), Resort tourism bonus (T226); Merged is MergedFold. Finances: Prices, Season pass, Income, Running costs
     {
       // The default folds exist in their view, and the price controls stand in the Prices and Season pass folds, above the month's rows
       const ids = (f) => [...read(f).matchAll(/<Fold view="\w+" id="(\w+)"/g)].map((m) => m[1]), mv = read("MoneyView.tsx"), gv = ids("GuestsView.tsx");
       const at = (s) => mv.lastIndexOf(s);
       eq("R360 the default folds are folds of their view; Finances: the prices first, the pass plan a fold of its own, then the month",
         [ids("MoneyView.tsx"), ["sent", "tickets"].every((id) => gv.includes(id)), at('id="prices"') < at("<PriceLine ") && at("<LessonPrice ") < at('id="pass"') && at('id="pass"') < at("<PassLine ") && at("<PassLine ") < at('id="income"')],
-        [["also", "prices", "pass", "income", "costs"], true, true]);
+        [["prices", "pass", "income", "costs"], true, true]);
+      // Every <Fold ...> tag has a value: a closed heading without one hides that there is something to see
+      const bare = [];
+      for (const f of fs.readdirSync(path.join(srcDir, "hub")).filter((n) => n.endsWith(".tsx"))) {
+        const src = read(f);
+        for (const m of src.matchAll(/<Fold\b/g)) {
+          let depth = 0, end = m.index;
+          while (end < src.length && !(depth === 0 && src[end] === ">")) { if (src[end] === "{") depth++; else if (src[end] === "}") depth--; end++; }
+          const tag = src.slice(m.index, end);
+          if (!/\bvalue=\{/.test(tag)) bare.push(f + ":" + (/id="(\w+)"/.exec(tag) || [])[1]);
+        }
+      }
+      eq("R362 every fold heading carries its result", bare, []);
+      eq("R362 passFold: the limit only while the passes fit under it; lodgeGuests: the sum, or unknown",
+        [R.passFold({ passesInForce: 32, passLimit: 173 }), R.passFold({ passesInForce: 180, passLimit: 173 }), R.passFold({ passesInForce: 0, passLimit: 0 }), R.passFold({ passesInForce: 5, passLimit: -1 }),
+          R.passFold({ passesInForce: -1, passLimit: 173 }), R.passFold(null), R.lodgeGuests({ touristsThisMonth: 40, residentsThisMonth: 2 }), R.lodgeGuests({ touristsThisMonth: -1, residentsThisMonth: 2 }), R.lodgeGuests(null)],
+        [{ sold: 32, max: 173 }, { sold: 180, max: 0 }, { sold: 0, max: 0 }, { sold: 5, max: 0 }, null, null, 42, -1, -1]);
       const texts = read("hubText.ts"), pass = mv.slice(mv.indexOf("function PassLine("), mv.indexOf("function DestLine("));
       eq("R360 once this season's pass price is locked the slider's line names the next season and the sale line says fixed; no rise in brackets, no day tickets in the automatic line",
         [/locked\s*\? <LocText entry=\{HUB_FMT\.moneyPassLineAutoNext\}[^\n]*\s*: <LocText entry=\{HUB_FMT\.moneyPassLineAuto\}/.test(pass), /locked\s*\? <LocText entry=\{HUB_FMT\.moneyPassLineNext\}[^\n]*\s*: <LocText entry=\{HUB_FMT\.moneyPassLine\}/.test(pass), /locked\s*\? <LocText entry=\{HUB_FMT\.moneySaleFixed\}[^\n]*\s*: <LocText entry=\{HUB_FMT\.moneySaleOpening\}/.test(pass),
@@ -1138,10 +1163,9 @@ function run(srcDir) {
   eq("T22.4 harness: every live row's nine rows add up to its netMonth, and its area's month in progress in History nets to the same",
     harnessRows.filter((r) => !r[2] || !r[3]), []);
   const moneySrc = read(path.join("hub", "MoneyView.tsx"));
-  eq("T22.5 MoneyView draws the nine Net rows from their fields; the season pass total sits in the Also block",
-    [["l.ticketsThisMonth", "l.lodgeIncomeMonth", "l.lessonIncomeMonth", "l.passIncomeMonth", "l.liftChargedMonth", "l.runCostMonth", "l.buildingsSoFar", "l.wagesSoFar", "l.busChargedMonth",
-      "<AlsoBlock"].map((x) => moneySrc.includes(x)), /function AlsoBlock[\s\S]*<PassRows/.test(moneySrc), (moneySrc.match(/<PassRows /g) || []).length],
-    [[true, true, true, true, true, true, true, true, true, true], true, 1]);
+  eq("T22.5 MoneyView draws the nine Net rows from their fields; the season pass total sits in the Season pass fold, below the plan",
+    [["l.ticketsThisMonth", "l.lodgeIncomeMonth", "l.lessonIncomeMonth", "l.passIncomeMonth", "l.liftChargedMonth", "l.runCostMonth", "l.buildingsSoFar", "l.wagesSoFar", "l.busChargedMonth"].map((x) => moneySrc.includes(x)), /id="pass"[\s\S]{0,300}?<PassLine [^\n]*\n\s*<PassRows [^\n]*\n\s*<\/Fold>/.test(moneySrc), (moneySrc.match(/<PassRows /g) || []).length],
+    [[true, true, true, true, true, true, true, true, true], true, 1]);
   // T29 a building tile shows what the building draws, from the prefab. BUILDING_DRAW must equal every building
   // prefab's ServiceConsumption (upkeep only where CityServiceBuilding bills it), its Workplace (or SkiCatalog's SignJobs for a roadless
   // row) and its BuildingTerraformOverride's terrain state (BUILDING_DRAW.terrain): no block or neither flag = "level", m_DontRaise only =
@@ -1433,7 +1457,9 @@ function run(srcDir) {
     // and the temperature on the waiting-for-snow line came.
     // money 6190 -> 6330: the slider's line for the next season's pass (own and automatic price), the whole automatic rule in the tooltip.
     // trails 11010 -> 11050: Connect's tooltip says why a loose end matters (the sentence of the band row that left; 22 over), plus a small margin.
-    const HUB_TEXT_BUDGET = { overview: 19790, trails: 11050, lifts: 2850, guests: 5650, buildings: 1360, money: 6330, history: 1420, season: 2080, build: 3570, tools: 14470 };
+    // lifts 2920 -> 2960, money 6330 -> 6380: why a closed lift still costs its full price at night (37), and why no pass is for sale (47).
+    // lifts 2850 -> 2920: when the lower upkeep of a closed lift counts, and that it adds no attraction then (65 over).
+    const HUB_TEXT_BUDGET = { overview: 19790, trails: 11050, lifts: 2960, guests: 5650, buildings: 1360, money: 6380, history: 1420, season: 2080, build: 3570, tools: 14470 };
     const VIEW_FILES = {
       overview: ["OverviewView", "StatusBlock", "ViewTiles", "SyncCard", "MergeCard", "MergedFold", "SnowReport", "TodayCard", "HubHeader", "StartCard", "BusCard"],
       trails: ["RunsView", "RunList", "RunPropControls", "QuickRunsControls", "ConvertCard", "TrailMap", "TreeControls", "SeasonDates"],
@@ -1989,6 +2015,12 @@ function run(srcDir) {
         R.liftsMissing({ runs: 6, liftRows: 3 }, L({ liftsComplete: 3, liftsCounted: 3, liftsHeld: -1 })),
         R.liftsMissing({ runs: 6, liftRows: 3 }, L({ liftsComplete: 3, liftsCounted: 2, liftsHeld: 5 }))],
       [{ noPower: 0, unfinished: 0, season: 2 }, null, null, { noPower: 1, unfinished: 0, season: 2 }]);
+    {
+      const shut = { costClosed: 300, powered: true, counted: false, status: 0 };
+      eq("T42.8c liftsClosedForDay: a lift the player closed for a whole lift day; not one closed today, without power, held for the season or unfinished",
+        [R.liftsClosedForDay([shut, { ...shut, counted: true }, { ...shut, powered: false }, { ...shut, status: BIND.LIFT_STATUS.Closed }, { ...shut, costClosed: -1 }]),
+          R.liftsClosedForDay([])], [1, 0]);
+    }
     // r163 F2: a closed winter (old runs waiting) read 'Lifts 30' on the receipt beside a Lifts tile at 0 open; the row's tip names the tram
     eq("T-r163.1 liftsSightseeing: the summer mode with lift points (a sightseeing tram) shows the line; winter, no points or unknown do not",
       [R.liftsSightseeing(L({ summer: true, liftsValue: 30 })), R.liftsSightseeing(L({ summer: true, liftsValue: 0 })),
@@ -2656,6 +2688,9 @@ function run(srcDir) {
     eq("T314.6 sold out: at the limit, above it, not below, not at limit 0 (no trails, no lodge) or unknown", [sold(41, 41), sold(41, 60), sold(41, 40), sold(0, 0), sold(0, 5), sold(-1, 5), sold(41, -1)], [true, true, false, false, false, false, false]);
     eq("R335 sold out only in the sale months, before and after the rise", [0, 1, 2, 3, 4, 5, 11].map((m) => sold(41, 41, m)), [false, true, true, true, true, false, false]);
     eq("R335 no live row, no known month: no line", [R.passesSoldOut(null, R.planWindow(salePlan, 2, 7)), sold(41, 41, -1)], [false, false]);
+    const none = (passLimit, passLimitBy, month = 1) => R.passesNoLift({ passLimit, passLimitBy }, R.planWindow(salePlan, month, 7));
+    eq("T314.8 no lift open: a limit of 0 set by the lifts, in the sale months; not one by the price (0), with room or unknown",
+      [none(0, 4), none(0, 0), none(0, 2), none(41, 4), none(-1, 0), none(0, 4, 11), R.passesNoLift(null, null)], [true, false, false, false, false, false, false]);
     eq("T314.7 a dearer fee keeps more tourists on a pass where a day is worth more", [R.destSharePct(50, 1200, 200, 40, q) > R.destSharePct(50, 1200, 200, 40, 1), R.destSharePct(50, 400, 100, 0, 1) === R.destSharePct(50, 400, 100)], [true, true]);
   }
 
@@ -3851,9 +3886,9 @@ function run(srcDir) {
       [seatsTsx.includes("seatBarParts(r.inside, r.seats)"), seatsTsx.includes("HUB_FMT.seatsOf"), /opacity/.test(seatsTsx), bldTsx.includes("hubTriggers.focusBuilding(r.building)")],
       [true, true, false, true]);
     const seatsCs = fs.readFileSync(path.join(csDir, "Systems", "SeatRules.cs"), "utf8");
-    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88; r15 hazfix: 89; T355c: 90; T352f: 91; r23 hub: 92; r25 hubbuild: 93; r29 objectactions: 94; r30 buildings: 95; r65 liftfeed: 96; r70 fixes: 97; r112 picking: 98; r113 drawconfirm: 99; r114 signs: 100; r143 people in line: 101; r152 season hold: 102; r154 lodge season: 103; r206 loose ends: 104; r228 park wait: 105; r229 night hours: 106; r247 cat track mode: 107; r254 open season + r257 lodge jobs + r255 trail tool checks: 108; r264 base areas: 109; r268 connect refused: 110; trail map areas: 111; r277 grooming sheds and pump houses: 113; r279 sunset: 114; r286 grooming demand: 115; r293 snowfall now and danger cause: 116; r295 lift reason: 117; r296 avalanche legend: 118; r304 even slope: 120; r310 lesson price: 123; r311 lesson demand: 124; r307 map slide line: 122; r301 art style: 125; worth of a day: 126; room without parking: 127; budgets: 128; out of time: 129; season months: 130; end of the season: 131; automatic pass price: 132; T-bar: 133; season report: 134)",
+    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88; r15 hazfix: 89; T355c: 90; T352f: 91; r23 hub: 92; r25 hubbuild: 93; r29 objectactions: 94; r30 buildings: 95; r65 liftfeed: 96; r70 fixes: 97; r112 picking: 98; r113 drawconfirm: 99; r114 signs: 100; r143 people in line: 101; r152 season hold: 102; r154 lodge season: 103; r206 loose ends: 104; r228 park wait: 105; r229 night hours: 106; r247 cat track mode: 107; r254 open season + r257 lodge jobs + r255 trail tool checks: 108; r264 base areas: 109; r268 connect refused: 110; trail map areas: 111; r277 grooming sheds and pump houses: 113; r279 sunset: 114; r286 grooming demand: 115; r293 snowfall now and danger cause: 116; r295 lift reason: 117; r296 avalanche legend: 118; r304 even slope: 120; r310 lesson price: 123; r311 lesson demand: 124; r307 map slide line: 122; r301 art style: 125; worth of a day: 126; room without parking: 127; budgets: 128; out of time: 129; season months: 130; end of the season: 131; automatic pass price: 132; T-bar: 133; season report: 134; closed lift: 135)",
       [/MonthFrames = 262144\.0/.test(seatsCs), BIND.HUB_CONTRACT, new RegExp("HubContract = " + BIND.HUB_CONTRACT + ";").test(fs.readFileSync(path.join(csDir, "Systems", "SkiResortHubUISystem.cs"), "utf8"))],
-      [true, 134, true]);
+      [true, 135, true]);
     // 1.1 T351b: the harness scenarios of the lunch break: a roadless linked row, a roadless unlinked row, the break off (header tip), the Today row
     const lunchSc = (n) => sc["Ash Flat (runs, lifts, problems), " + n];
     eq("T-seats.15 harness (T351b): roadless linked and roadless unlinked rows exist in the scenarios; the lunch off scenario turns every row off and has no lunches",

@@ -17,9 +17,9 @@ findings, totals, skiing, money. So the findings stand on the first page, also a
 - **Totals:** `historyRules.seasonTotals`. Only the three values that compare with the season before. The change compares whole months with the same calendar months of the season before. A season before that
   the area entered partway does not compare. The net shows its change as money, because a percent of a net that crosses zero misleads.
 - **Skiing:** the best month, the first and last ski month, and Lifts open. A keep block of its own, so the pager can fill the first page.
-- **Lifts open:** the share of the lift hours in which the lifts could run. The tooltip splits the rest: no open trail, storm hold, closed by the player
-  or without power. The row is missing for a season
-  before the city ran with this data.
+- **Lifts open:** the share of the lift hours in which the lifts could run. The tooltip splits the rest: no open trail, storm hold, no power or no
+  complete lift. The hours of a lift the player closed are left out (`SeasonReportRules.InService`). The row is missing for a season before the city
+  ran with this data, and for one with every lift closed by the player.
 - **Findings:** only on the page of the last season that is over. C# works them out (SkiSeasonReportSystem.md). One neutral heading, "What to
   improve": only new dates name a saving. Snow guns and a bus line cost money, so those lines name the change only.
   The cost stands in the value column. Each line has a page name marker, so the forward button says "What to improve" while lines follow.

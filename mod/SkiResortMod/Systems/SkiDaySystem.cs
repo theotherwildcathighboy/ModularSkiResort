@@ -248,6 +248,8 @@ namespace SkiResortMod.Systems
         // day skiers in lift custody (citizen -> lodge), filled from SkiRiderSystem before the resolve job: they count as at their
         // lodge. And the rider system's Close lift revision (a change re-reads the lift term).
         private NativeParallelHashMap<Entity, Entity> m_Custody;
+        private SkiLiftChargeSystem m_LiftCharge;
+        private SkiLiftChargeSystem LiftCharge => m_LiftCharge ??= World.GetOrCreateSystemManaged<SkiLiftChargeSystem>();
         private SkiRiderSystem m_RiderSys;
         private ChairPinSystem m_ChairPin;     // The live ride pitch of each lift (TryGetLoop) for the lift term
         private int m_SnapServiceRevision;
@@ -782,7 +784,7 @@ namespace SkiResortMod.Systems
                 ConfidenceLine = byLine,
                 Knobs = m_Knobs,
                 Room = SkiDayRules.FullDayRoom(view.PresaleResult.RunsCapacity, lodgeRoom, targetXz.Length,
-                                               LiftPeopleOf(aj.StationStart, aj.StationStart + aj.StationCount, evenClosed: true), out SkiDayLimit roomBy),
+                                               LiftPeopleOf(aj.StationStart, aj.StationStart + aj.StationCount, fullDay: true), out SkiDayLimit roomBy),
                 RoomBy = roomBy,
             };
             return PresaleCopy.Ready;
@@ -4001,7 +4003,7 @@ namespace SkiResortMod.Systems
                     PassEarly = areaPrice.R.Plan.Early,
                     OnDefault = areaPrice.R.OnDefault,
                     PriceLocked = areaPrice.R.Locked,
-                    LiftPeople = LiftPeopleOf(stationStart, m_SiteStations.Length, evenClosed: false),
+                    LiftPeople = LiftPeopleOf(stationStart, m_SiteStations.Length, fullDay: false),
                     // the powder rush input (NaN = unknown = no rush): the morning's highest powder at the mark since 05:00 (SkiDayRules.RushLatch)
                     RushPowder = mem.RushLatch = SkiDayRules.RushLatch(mem.RushLatch, powder, m_Time.normalizedTime * 24.0),
                     CutOff = (byte)(SkiHazardSystem.CutOffArea(sign) ? 1 : 0),   // debris on its road
@@ -4140,9 +4142,10 @@ namespace SkiResortMod.Systems
         /// the moment that job exists (each job depends on the one before it).</summary>
         /// <summary>The lift term of the room on the hill (SkiDayRules.CapacityWithLifts): Σ LiftSkiersPerDay over the area's
         /// Complete census rows whose base station is a site member (m_SiteStations from <paramref name="stationStart"/>), a lift the player
-        /// closed counting 0 (<paramref name="evenClosed"/>: every finished lift counts, the room of a full season for the pass limit). -1 = ungated (no Complete lift: a lift-less area keeps the 1.0 room). Power is not read here (a transient cut
-        /// would make the room flicker; ReadLiftPower also feeds a hysteresis that only the hold poll may step).</summary>
-        private int LiftPeopleOf(int stationStart, int stationEnd, bool evenClosed)
+        /// closed counting 0 (<paramref name="fullDay"/>: the room of a full day for the pass limit, where only a lift the player closed for a
+        /// whole lift day counts 0). -1 = ungated (no Complete lift: a lift-less area keeps the 1.0 room). Power is not read here (a transient
+        /// cut would make the room flicker; ReadLiftPower also feeds a hysteresis that only the hold poll may step).</summary>
+        private int LiftPeopleOf(int stationStart, int stationEnd, bool fullDay)
         {
             IReadOnlyList<LiftCensus.Row> rows = m_LiftCensus.CensusRows;
             stationEnd = math.min(stationEnd, m_SiteStations.Length);
@@ -4166,7 +4169,7 @@ namespace SkiResortMod.Systems
                 // a lift closed for riders adds no capacity;: one that only waits for a timed morning
                 // opening keeps it (no "Full, limit Lifts" from 05:00 on a control morning). A real close (the player's, a real top block, a
                 // ruin, debris) still counts 0.
-                if (!evenClosed && m_RiderSys != null && !m_RiderSys.CountsForSkiDay(b, row.Top.IsNull ? Entity.Null : top))
+                if (fullDay ? LiftCharge.IsClosedForDay(b, top) : m_RiderSys != null && !m_RiderSys.CountsForSkiDay(b, row.Top.IsNull ? Entity.Null : top))
                     continue;
                 // At the live ride pitch (loop / carriers riding: the hub's number), the design pitch while the loop is unknown
                 LiftTypeDef liftDef = SkiCatalog.LiftByIndex(row.Type);

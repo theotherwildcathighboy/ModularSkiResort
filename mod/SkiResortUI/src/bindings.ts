@@ -22,7 +22,7 @@ export const GROUP = "skiResort";
  * only when C#'s `contract` equals this. On a mismatch, the panel shows the Build strip and the tree controls (CORE only) and
  * says why.
  */
-export const HUB_CONTRACT = 134;
+export const HUB_CONTRACT = 135;
 
 /** The `contract` value while the C# binding is absent (the fallback). Real contracts start at 1. */
 export const CONTRACT_ABSENT = 0;
@@ -1467,7 +1467,7 @@ export interface ResortLive {
   passLimit: number;
   /** The households that hold one of this season's passes from this area. -1 unknown. */
   passesInForce: number;
-  /** What sets the limit (C# SkiDayLimit): 1 the trails, 2 the lodges, 4 the lifts. 0 unknown. */
+  /** What sets the limit (C# SkiDayLimit): 1 the trails, 2 the lodges, 4 the lifts. 0 unknown, or the price alone (a limit of 0). */
   passLimitBy: number;
   /** The lift ticket a destination pass is judged against (C# SkiWorthRules.PassTicket): the area's ticket, at most the one that earns the
    *  most from ski days there. -1 unknown. */
@@ -1653,7 +1653,7 @@ export interface LiftRow {
   capacityPerHour: number;
   hasBase: boolean;
   hasTop: boolean;
-  /** Raw LiftPower != NoPower (the status mark). `counted` follows LiftServedRule.IsPowered. */
+  /** Raw LiftPower != NoPower (the status mark). `counted`: it adds its value (LiftServedRule.IsPowered, not closed for a whole lift day). */
   powered: boolean;
   counted: boolean;
   /** LIFT_STATUS. */
@@ -1672,6 +1672,11 @@ export interface LiftRow {
   /** The last minute of the day a day rider may board (minutes after midnight; its ride ends by the closing plus the grace). -1 = none
    *  shown. */
   lastRideMin: number;
+  /** Upkeep a month while the lift runs, and while the player has it closed, whatever it is billed now. -1 = not complete. */
+  costRunning: number;
+  costClosed: number;
+  /** It is billed as closed by the player now (LiftBilling.ClosedByPlayer): costMonth is costClosed. False while riders are still on it. */
+  billedClosed: boolean;
 }
 
 /** The riders of the shown area's lifts (SkiResortHubUISystem.Riders.cs). The Lifts view only (no Demand). */
@@ -1765,7 +1770,7 @@ export interface LiftRiderCount {
   shared: number;
   /** LIFT_TOP_END: where the skiers go at its top (a run, another lift's line, or nowhere). 0 unknown. */
   topEnd: number;
-  /** LIFT_FEED: why the lift gets riders or not. 0 unknown. */
+  /** LIFT_FEED: why the lift gets riders or not. 0 unknown, or closed by the player. */
   feed: number;
   /** LIFT_CLOSED_WHY: why a Closing / Closed lift takes no riders. 0 none. */
   closedWhy: number;

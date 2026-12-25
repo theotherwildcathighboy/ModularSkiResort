@@ -131,6 +131,9 @@ Notes...
 - Grooming sheds and pump houses now close with the lodges and cost a tenth of their upkeep. They open again by themselves. A building you switch on or off yourself stays that way.
 - Ski patrol buildings close in summer too, also where a tram runs. They open again when snow lies on a trail or when the avalanche danger rises.
 - A lift with no open trail in its ski area costs a tenth of its upkeep, not a quarter.
+- A lift you close yourself now costs a tenth of its upkeep too, as soon as its last rider is off. At night this starts after a full day closed.
+- A lift that stays closed for a full day no longer adds to the attraction, and its trails count as trails without a lift. It counts again after an hour open.
+- The tooltip of "Close lift" shows what the lift costs while it runs and while it is closed.
 - When a long thaw closes every trail, lodges stay open with half their staff. All staff return an hour after a trail opens.
 
 **Trails and lifts:**
@@ -139,6 +142,7 @@ Notes...
 - The Connect button now works on cat tracks. It joins the end of a cat track to a trail or another cat track nearby and levels the ground between them.
 - A cat track supplies every lodge of the base area it reaches. It no longer has to end right beside the lodge.
 - A lodge without a road or a cat track shows one icon, "Lodge not connected". Until now it showed several.
+- A lift that stands still because the city is short of power now shows the game's own power warning on its base station. Until now only the hub said so. A lift you closed, or one that is closed for the season, shows none.
 - Arrows on the ground show which way a lift station faces while you place it. They turn red when the station faces the wrong way.
 - You can no longer build trails, cat tracks or bowls outside the city limits. The trail turns red there while you draw. Trails you already have there stay.
 - Undo brings a deleted trail back with its snow and grooming. Splitting, cutting and joining trails keeps the snow where it lies.
@@ -148,6 +152,8 @@ Notes...
 - Each ski season has a page now: the year as a chart, its totals against the season before, the best month, and how much of the lift hours the lifts were open.
 - The season page names up to three things to improve after the last season, for example months that cost more than they earned or a lift without snow.
 - The row "Ski season" in the Finances view and above the History charts opens the page. The block "This season so far" moved there.
+- Every closed section in the hub now shows its result beside its name, for example the ticket price, the season passes sold or this month's ski-day trips.
+- "Other figures" is gone from the Finances view. The season's pass sales are in "Season pass", last month's ticket income is in the tooltip of the lift tickets, and the tourist spending is in the Attraction view.
 - The Fence tile now also draws a rope line: an orange rope with pennants on bamboo poles. It replaces the 12 m rope among the signs, and ropes you already placed stay.
 - The snow report shows how hard it snows right now.
 - At large text sizes, texts in the hub no longer overlap, and the snow report shows all its rows.

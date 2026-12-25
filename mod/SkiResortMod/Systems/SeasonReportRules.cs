@@ -94,6 +94,29 @@ namespace SkiResortMod.Systems
             return closed && FirstKey(over, firstMonth) + Months - 1 >= firstStoredKey ? over : season;
         }
 
+        /// <summary>The hours of one pass of an area (<paramref name="day"/>: frames in its lift hours) by what kept its lifts from running. With
+        /// open trails: the shares of its lifts a storm held, that stood (<paramref name="off"/>), and of those the ones the player closed. Without an
+        /// open trail the lifts the player left open wait for snow, and the closed ones stay his choice. An area without a finished lift stood.</summary>
+        public static SkiSeasonMonthRow AreaHours(int day, bool noTrail, int lifts, int storm, int off, int closed)
+        {
+            int Part(int n) => lifts > 0 ? (int)((long)day * n / lifts) : 0;
+            int shut = Part(closed);
+            return noTrail
+                ? new SkiSeasonMonthRow { Day = day, Snow = day - shut, Off = shut, Closed = shut }
+                : new SkiSeasonMonthRow { Day = day, Storm = Part(storm), Off = lifts > 0 ? Part(off) : day, Closed = shut };
+        }
+
+        /// <summary>A watched month without the hours in which the player had lifts closed (an area: their share of its lifts), for the hub's
+        /// "Lifts open": a choice of the player is no fault. The findings read the whole month.</summary>
+        public static SkiSeasonMonthRow InService(SkiSeasonMonthRow m)
+        {
+            int closed = Math.Max(0, Math.Min(m.Closed, Math.Min(m.Day, m.Off)));
+            m.Day -= closed;
+            m.Off -= closed;
+            m.Closed -= closed;
+            return m;
+        }
+
         /// <summary>What a closed month costs: the first one after the season's last month (<paramref name="to"/>), before the next opening. An
         /// older one can be from before the resort grew. -1 = none yet.</summary>
         public static long ClosedCost(List<SeasonMoneyMonth> months, List<SkiSeasonMonthRow> area, int to, int nextOpening)

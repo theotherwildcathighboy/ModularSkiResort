@@ -5,6 +5,6 @@ namespace SkiResortMod.Systems
 {
     internal struct SkiSeasonMonthRow
     {
-        public int Key, Day, Snow, Storm, Off, Full, Depot, DepotCents, Rides;
+        public int Key, Day, Snow, Storm, Off, Closed, Full, Depot, DepotCents, Rides;
     }
 }

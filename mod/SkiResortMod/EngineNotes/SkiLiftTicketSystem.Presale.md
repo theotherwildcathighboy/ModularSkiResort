@@ -52,12 +52,15 @@ areas on the default plan with about the same price sell the same pass, so one n
 ### Limit (1.2)
 
 An area sells at most `SkiPassRules.PassLimit(room, LimitDemand)` passes a season. Room = `SkiDayRules.FullDayRoom`: the least of the runs'
-capacity (`PresaleResult.RunsCapacity`), the installed lodges' day capacity and what the lifts carry, also closed ones. A side the area does
+capacity (`PresaleResult.RunsCapacity`), the installed lodges' day capacity and what the lifts carry. A closed lift
+counts too, until the player kept it closed for a whole lift day (`SkiLiftChargeSystem.IsClosedForDay`). With every lift closed that long the room is 0,
+and nothing is for sale. A side the area does
 not have is left out, so a tram without trails has the room of its lodges and cabins. No powder, no parking.
 - **LimitDemand** = `PassFactor(early price, BestTicket x worth of the season)`, for a full season. The factor keeps the price a choice: with a fixed limit, a
   full hill earns most at the end of the slider. With this one it earns most at 6 x the ticket.
 - **It holds all through a sale.** The early price is locked, and `BestTicket` moves only when the area is built. New season months can move the limit too. A rise, a ticket cut or a
   shorter winter puts off buyers (`Demand`). They do not lower the limit under what is sold, so no sale stops with room free.
+- **A limit of 0:** `PassLimitOf` names what sets it only while the room is 0. With room free the price alone leaves no buyer, and it names nothing.
 - **The hub** shows what sets the room (`RoomBy`), because only that can raise the limit while the price is locked.
 - **Count.** Every run counts the households that hold a pass of this area for this season, from the saved `SkiSeasonPass` and
   `SkiSeasonPassArea`, before the buy-hour test. So nothing new is saved and a reload in the middle of a sale changes nothing.

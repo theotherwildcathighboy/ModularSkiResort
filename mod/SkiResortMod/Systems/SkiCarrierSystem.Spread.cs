@@ -537,7 +537,7 @@ namespace SkiResortMod.Systems
                 tops.Add(top);
             }
             LiftGraph lg = SkiRunGraphRules.BuildLifts(m_GraphLifts, tops, g, m_GraphRuns);
-            return SkiLiftSpreadRules.Feed(g, lg, SkiLiftSpreadRules.LodgeFedByLayout(m_StandingLodges, m_GraphLifts, m_GraphLiftShuttle, m_LiftsOut));
+            return SkiLiftSpreadRules.Feed(g, lg, SkiLiftSpreadRules.LodgeFedByLayout(m_StandingLodges, m_GraphLifts, m_GraphLiftShuttle, m_LiftsOut), m_LiftsOut);
         }
 
         private static string Names(List<string> names) => names.Count == 0 ? "none" : string.Join(", ", names);

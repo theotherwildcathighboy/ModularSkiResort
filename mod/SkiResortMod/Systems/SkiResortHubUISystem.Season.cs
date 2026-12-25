@@ -120,8 +120,9 @@ namespace SkiResortMod.Systems
             writer.ArrayEnd();
             writer.PropertyName("watch");
             writer.ArrayBegin((uint)m_SeasonWatch.Count);
-            foreach (SkiSeasonMonthRow m in m_SeasonWatch)
+            foreach (SkiSeasonMonthRow watched in m_SeasonWatch)
             {
+                SkiSeasonMonthRow m = SeasonReportRules.InService(watched);
                 writer.TypeBegin("SkiResortMod.SeasonWatchMonth");
                 writer.PropertyName("key");
                 writer.Write(m.Key);

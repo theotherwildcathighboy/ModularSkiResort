@@ -2,7 +2,7 @@
 // on a Welcome Sign (the ski area) and on a lift's base station (that lift, one row per ski area it belonged to in the month).
 // SkiSeasonReportSystem is the one writer. No buffer = nothing watched yet, as in every older save. An older build skips this type.
 // Layout v1 (49 bytes): it never changes once released; a new field goes in a new type.
-// SPARE RULE: a later build gives m_Flags bits and m_Spare a meaning WITHOUT a version bump, so a writer adds to the row there is.
+// SPARE RULE: a later build gives m_Flags bits a meaning WITHOUT a version bump, so a writer adds to the row there is.
 // Never rename the type or move its namespace without [FormerlySerializedAs]. Gate: SaveBatch SL-SM.
 
 using Colossal.Serialization.Entities;
@@ -30,10 +30,10 @@ namespace SkiResortMod.Systems
         /// <summary>Of these, without an open trail: in the area, or at this lift's top station while the area had one.</summary>
         public int m_SnowFrames;
 
-        /// <summary>Of these, held by a storm. For an area the share of its lifts that stood.</summary>
+        /// <summary>Of these, held by a storm and not closed by the player. For an area the share of its lifts that stood.</summary>
         public int m_StormFrames;
 
-        /// <summary>Of these, closed by the player or without power, and no storm held it. For an area the share of its lifts, all without one.</summary>
+        /// <summary>Of these, closed by the player, or without power and no storm held it. For an area the share of its lifts, all without one.</summary>
         public int m_OffFrames;
 
         /// <summary>A lift: frames billed at its full price, at any hour.</summary>
@@ -51,8 +51,8 @@ namespace SkiResortMod.Systems
         /// <summary>A lift: the Welcome Sign it belonged to. An area: Null. Null after a load means that the sign was gone at save time.</summary>
         public Entity m_Area;
 
-        /// <summary>Reserved, 0. Keep as read.</summary>
-        public int m_Spare;
+        /// <summary>Of m_OffFrames, the part the player had closed.</summary>
+        public int m_ClosedFrames;
 
         /// <summary>Layout version this row was created with or loaded from (not written: Serialize writes CurrentVersion).</summary>
         public byte m_Version;
@@ -68,6 +68,7 @@ namespace SkiResortMod.Systems
             m.m_SnowFrames = Sum(m_SnowFrames, add.Snow);
             m.m_StormFrames = Sum(m_StormFrames, add.Storm);
             m.m_OffFrames = Sum(m_OffFrames, add.Off);
+            m.m_ClosedFrames = Sum(m_ClosedFrames, add.Closed);
             m.m_FullFrames = Sum(m_FullFrames, add.Full);
             m.m_DepotFrames = Sum(m_DepotFrames, add.Depot);
             m.m_DepotCents = Sum(m_DepotCents, add.DepotCents);
@@ -93,7 +94,7 @@ namespace SkiResortMod.Systems
             writer.Write(m_DepotCents);
             writer.Write(m_Rides);
             writer.Write(m_Area);     // remapped on load
-            writer.Write(m_Spare);
+            writer.Write(m_ClosedFrames);
         }
 
         public void Deserialize<TReader>(TReader reader) where TReader : IReader
@@ -110,7 +111,7 @@ namespace SkiResortMod.Systems
             reader.Read(out m_DepotCents);
             reader.Read(out m_Rides);
             reader.Read(out m_Area);  // -1 / out of range -> Entity.Null
-            reader.Read(out m_Spare);
+            reader.Read(out m_ClosedFrames);
         }
     }
 }

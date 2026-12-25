@@ -177,14 +177,16 @@ namespace SkiResortMod.Systems
 
         /// <summary>Why each lift gets riders: a lodge feeds it (<paramref name="lodgeFed"/>), skiers reach it from a lodge's lift (top runs,
         /// top transfers, Run and Split exits, the lift at a run's end and its base area: SkiRunGraphRules.Reachable with nearBases), or not: no run
-        /// ends within reach of its base and no top transfer reaches it (NoWayIn), or only those of unfed lifts do (OnlyFromUnfed).</summary>
-        public static LiftFeed[] Feed(RunGraph g, LiftGraph lg, IReadOnlyList<bool> lodgeFed)
+        /// ends within reach of its base and no top transfer reaches it (NoWayIn), or only those of unfed lifts do (OnlyFromUnfed).
+        /// A lift out of service (<paramref name="outOfService"/>, as in LodgeFedByLayout) carries nobody up: a lift that only its top leads
+        /// to is OnlyFromUnfed. Null = every lift runs.</summary>
+        public static LiftFeed[] Feed(RunGraph g, LiftGraph lg, IReadOnlyList<bool> lodgeFed, IReadOnlyList<bool> outOfService = null)
         {
             int nl = lg?.Links?.Length ?? 0;
             var feed = new LiftFeed[nl];
             if (g == null || lg == null)
                 return feed;
-            SkiRunGraphRules.Reachable(g, lg, lodgeFed ?? new bool[nl], out bool[] fed, nearBases: true);
+            SkiRunGraphRules.Reachable(g, lg, lodgeFed ?? new bool[nl], out bool[] fed, nearBases: true, stands: outOfService);
             var others = new bool[nl];
             for (int l = 0; l < nl; l++)
             {

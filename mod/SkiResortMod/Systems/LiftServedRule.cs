@@ -72,11 +72,15 @@ namespace SkiResortMod.Systems
             public float TopMarginM;      // ≤ 0 (struct default) = SkiCatalog.FixedGrip.TopMarginM
             public float2 TopXZ;          // the top station's HV stub tip xz. NaN when the top is not in the last build
             public bool ParkLift;         // the row's type adds to a terrain park it serves (LiftTypeDef.ParkLift)
+            // Closed by the player through a whole lift day (SkiLiftChargeSystem.MarkClosedForDay): it serves nothing until it was open for a game hour.
+            // Power does not change that, so the as-if-open pass (AllPowered) leaves it out too. Default false.
+            public bool ClosedForDay;
 
             public bool Serves =>
-                Built && IsPowered(Power);
+                Built && IsPowered(Power) && !ClosedForDay;
 
-            /// <summary>Serves without the power factor: complete, with chords and a known top (the hub's runs-in-reach count).</summary>
+            /// <summary>Serves without the power factor and the player's Close: complete, with chords and a known top (the hub's
+            /// runs-in-reach count).</summary>
             public bool Built =>
                 Complete && ChordCount > 0 && !float.IsNaN(TopY);
 
@@ -324,8 +328,8 @@ namespace SkiResortMod.Systems
 
         /// <summary>Does a park lift of <paramref name="lifts"/> reach the park trail whose highest outline node is
         /// <paramref name="runTop"/>? Directly only: a trail reached downhill from another one is not lapped by the lift.
-        /// <paramref name="built"/> = one does, power and the player's Close aside. The result = one that runs does: with power and not
-        /// <paramref name="closed"/> (parallel to lifts, null = none).</summary>
+        /// <paramref name="built"/> = one does, power and the player's Close aside (one closed for a whole lift day does not). The result =
+        /// one that runs does: with power and not <paramref name="closed"/> (parallel to lifts, null = none).</summary>
         public static bool ParkLiftReaches(float3 runTop, List<Lift> lifts, List<Chord> chords, List<bool> closed, out bool built)
         {
             built = false;
@@ -333,6 +337,8 @@ namespace SkiResortMod.Systems
             {
                 Lift lift = lifts[l];
                 if (!lift.ParkLift || !Reaches(runTop, in lift, chords, true, out _))
+                    continue;
+                if (lift.ClosedForDay)
                     continue;
                 built = true;
                 if (IsPowered(lift.Power) && !(closed != null && l < closed.Count && closed[l]))
@@ -1927,6 +1933,17 @@ namespace SkiResortMod.Systems
         public uint PendingSince;   // the sim frame of the first observation of the differing state
     }
 
+    /// <summary>What the player's Close did to one lift (LiftClosedRule.StepPlayerClose). A plain value the caller keeps per lift.</summary>
+    public struct PlayerCloseState
+    {
+        public bool Known;          // the lift has been observed at least once
+        public bool InHours;        // the last observation lay in the lift hours of a season day
+        public bool Shut, Ran;      // in this lift day: closed at an observation, open for LiftClosedRule.HoldFrames in the lift hours
+        public uint OpenSince;      // the sim frame since which it is open in the lift hours without a break
+        public bool WholeDay;       // closed through one whole lift day and not Ran since: it counts for nothing
+        public bool Low;            // while the player has it closed, the lift costs the held share (once its last rider is off)
+    }
+
     /// <summary>The "closed" signal of a lift: its ski area has no open run. This is the state SkiLiftChargeSystem bills "at 25 %: no open
     /// run in its ski area" (SkiMoneyRules.LiftAreaRunOpen). It feeds LiftServedRule.Carries' closed flag (ChairPinSystem.IsLoopClosed,
     /// TramShuttleSystem.IsClosed, the [state] lines). A lift with no ski area is never closed. Hysteresis: the published state flips only
@@ -2040,6 +2057,56 @@ namespace SkiResortMod.Systems
         /// rules compile this file (LiftBatch checks the two agree).</summary>
         public const uint NoPowerHoldFrames = 2048;
 
+        /// <summary>The player's Close lift holds the lift, for the bill: closed (<paramref name="playerClosed"/>) and its last rider off
+        /// (<paramref name="occupied"/> = SkiRiderSystem.OccupiedLift, the loop gate's own input: until then it runs and bills as before). A
+        /// closed lift without power (<paramref name="noPowerHeld"/>) stands whoever sits on it.</summary>
+        public static bool PlayerHeld(bool complete, bool playerClosed, bool occupied, bool noPowerHeld)
+        {
+            return complete && playerClosed && (!occupied || noPowerHeld);
+        }
+
+        /// <summary>One observation of the player's Close, once per charge snapshot. <paramref name="season"/>: the lift has lift days now (its
+        /// area is not held for the season); <paramref name="offSeason"/>: its area is held and out of its season dates;
+        /// <paramref name="inHours"/>: inside its lift hours; <paramref name="storm"/>: a storm holds it.
+        /// Both states end once the lift is open for HoldFrames in the lift hours. A shorter opening changes nothing.
+        /// WholeDay starts when a lift day ends in which it was closed and did not run that long. It is never on in the off-season.
+        /// Low starts with a Close in the lift hours, or without a season. At the end of a lift day it is WholeDay. At night and in a storm it
+        /// stays as it was, so a lift that would stand anyway is not made cheaper by a click, and one closed all summer stays cheap in its first
+        /// night. The first observation (a load, a new lift) takes <paramref name="playerClosed"/>.</summary>
+        public static void StepPlayerClose(ref PlayerCloseState s, bool playerClosed, bool season, bool offSeason, bool inHours, bool storm, uint now)
+        {
+            bool was = s.InHours, first = !s.Known;
+            s.Known = true;
+            s.InHours = season && inHours;
+            if (first || playerClosed || !inHours)   // not s.InHours: with every lift closed the area can be held for want of a served trail
+                s.OpenSince = now;
+            if (first)
+            {
+                s.WholeDay = playerClosed && season && !offSeason;
+                s.Low = playerClosed;
+                s.Shut = s.InHours && playerClosed;
+                s.Ran = s.InHours && !playerClosed;
+                return;
+            }
+            if (unchecked(now - s.OpenSince) >= HoldFrames)
+            {
+                s.Ran = true;
+                s.WholeDay = s.Low = false;
+            }
+            if (s.InHours)
+                s.Shut |= playerClosed;
+            else
+            {
+                if (was && season)   // a lift day ended
+                    s.Low = s.WholeDay |= s.Shut && !s.Ran;
+                s.Shut = s.Ran = false;
+            }
+            if (playerClosed && (!season || (inHours && !storm)))
+                s.Low = true;
+            if (offSeason)
+                s.WholeDay = false;
+        }
+
         /// <summary>The billing's area state: a lift bills NoOpenRun only while its area has no counted
         /// run AND the lift is held for it (<paramref name="liftHeld"/> = ClosedForLift: the season hold). A lift that runs without a counted
         /// run bills in full: the tram for summer sightseeing, and a Loop lift until the published closed state follows the
@@ -2050,8 +2117,8 @@ namespace SkiResortMod.Systems
             return areaRunOpen || !liftHeld;
         }
 
-        /// <summary>The share of the full rate a held lift bills while its area has no counted run: SkiMoneyRules.LiftClosedShare (10 %)
-        /// for every type. A running tram bills in full (AreaOpenForBilling). The type
+        /// <summary>The share of the full rate a held lift bills while its area has no counted run or the player closed it:
+        /// SkiMoneyRules.LiftClosedShare (10 %) for every type. A running tram bills in full (AreaOpenForBilling). The type
         /// argument stays for the callers.</summary>
         public static float NoOpenRunShare(LiftTypeDef type)
         {

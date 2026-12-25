@@ -283,6 +283,8 @@ namespace SkiResortMod.Systems
         // RunsServed = run tops within the lift's reach, power ignored (LiftServedRule.CountInReach): an unpowered or pending lift still
         // reads its runs. Service and scoring keep the power-gated count (m_ServedCount)
         public float RideTimeS; public int RunsServed, CostMonth; public bool BilledReduced;
+        // A complete lift's month while it runs and while the player has it closed (-1 = not complete); BilledClosed: it bills the latter now
+        public int CostRunning, CostClosed; public bool BilledClosed;
         public bool SeasonClosed;   // never saved, not on the wire: the area is closed for the season (no "Last ride")
         public bool NightElsewhere;   // the same: SkiLiftChargeSystem.LiftCharge.NightElsewhere
         // the last minute of the day a day rider may board (SkiLiftDayRules.LastRideMinute), -1 = none shown (no
@@ -2564,6 +2566,7 @@ namespace SkiResortMod.Systems
         {
             long t0 = Stopwatch.GetTimestamp(), tp = t0;
             m_Census.CopyServeLifts(m_ServeLifts, m_Chords);
+            m_LiftCharge.MarkClosedForDay(m_ServeLifts);
             Part(m_ServePartTicks, ServePartCensus, ref tp);
             // The same rule call as the attraction path (a run skiers get onto downhill from a served run is served). Served itself
             // comes from the attraction's view. This call fills servedBy: a linked run shows the lift of the run it is served through.
@@ -2739,13 +2742,20 @@ namespace SkiResortMod.Systems
                 // 0, state != 0). closed is the charge system's settled "no open run in its ski area" flag (LiftCharge.Closed, one game hour of
                 // hysteresis). ChairPinSystem.IsLoopClosed and TramShuttleSystem.IsClosed use the same read, so the hub's "–" and the stopped
                 // carriers agree. Read before Carries.
-                int costMonth = -1;
-                bool reduced = false;
+                int costMonth = -1, costRunning = -1, costClosed = -1;
+                bool reduced = false, billedClosed = false;
                 bool closed = false, seasonClosed = false, nightElsewhere = false;
                 if (m_LiftCharge.TryGetLift(id, topStation, out SkiLiftChargeSystem.LiftCharge lc))
                 {
                     costMonth = RoundToInt(lc.RatePerMonth);
                     reduced = lc.Billing != SkiMoneyRules.LiftBilling.Full;
+                    billedClosed = lc.Billing == SkiMoneyRules.LiftBilling.ClosedByPlayer;
+                    if (complete)
+                    {
+                        SkiLiftChargeSystem.MonthCosts(lc, out float running, out float held);
+                        costRunning = RoundToInt(running);
+                        costClosed = RoundToInt(held);
+                    }
                     closed = lc.Closed;
                     nightElsewhere = lc.NightElsewhere;
                     seasonClosed = lc.SeasonClosed;   // its area is closed for the season (the summer tram included)
@@ -2829,6 +2839,9 @@ namespace SkiResortMod.Systems
                     NightElsewhere = nightElsewhere,
                     CostMonth = costMonth,
                     BilledReduced = reduced,
+                    CostRunning = costRunning,
+                    CostClosed = costClosed,
+                    BilledClosed = billedClosed,
                     // The row's type, mixed flag, seats and speed.
                     Type = typeDef != null ? typeDef.Id : "",
                     TypeIndex = c.Type,
@@ -4031,8 +4044,9 @@ namespace SkiResortMod.Systems
                         IfPowered = !hasResult || !HubRules.ShowsNoPower(l.State, l.Powered) ? -1
                             : noPowerRows >= 2 ? ifAllPowered
                             : m_Attractiveness.TryAttractionIfPowered(sign, l.Entity, l.Top, out int ifPowered) ? ifPowered : -1,
-                        // The LiftNoRiders row (a running lift no skier reaches; the hub row's own LIFT_FEED, Unknown without skiers)
-                        Feed = l.HasBase ? FeedOf(l.Entity) : (byte)0,
+                        // The LiftNoRiders row (a running lift no skier reaches; the hub row's own LIFT_FEED, Unknown without skiers and
+                        // for a lift the player closed)
+                        Feed = l.HasBase && !(Riders != null && (Riders.IsPlayerClosed(l.Entity) || Riders.IsPlayerClosed(l.Top))) ? FeedOf(l.Entity) : (byte)0,
                         // The LiftLongLine row (the line held long, LongLineOf)
                         LongLine = l.LongLine, Line = l.Line,
                     });
@@ -4696,7 +4710,8 @@ namespace SkiResortMod.Systems
                 h = MixS(h, r.Name);
                 h = Mix(h, (uint)r.State | (r.CustomName ? 1u << 8 : 0u) | (r.AlignKnown ? 1u << 9 : 0u) | (r.HasBase ? 1u << 10 : 0u) |
                            (r.HasTop ? 1u << 11 : 0u) | (r.Powered ? 1u << 12 : 0u) | (r.Counted ? 1u << 13 : 0u) |
-                           (r.BilledReduced ? 1u << 14 : 0u) | (r.SeasonClosed ? 1u << 15 : 0u) | (r.NightElsewhere ? 1u << 16 : 0u));
+                           (r.BilledReduced ? 1u << 14 : 0u) | (r.SeasonClosed ? 1u << 15 : 0u) | (r.NightElsewhere ? 1u << 16 : 0u) |
+                           (r.BilledClosed ? 1u << 17 : 0u));
                 h = Mix(h, (uint)r.Sections);
                 h = Mix(h, (uint)r.Towers);
                 h = Mix(h, (uint)r.Chairs);
@@ -4715,6 +4730,8 @@ namespace SkiResortMod.Systems
                 h = Mix(h, (uint)r.LastRideMin);
                 h = Mix(h, (uint)r.RunsServed);
                 h = Mix(h, (uint)r.CostMonth);
+                h = Mix(h, (uint)r.CostRunning);
+                h = Mix(h, (uint)r.CostClosed);
                 h = MixS(h, r.Type);
                 h = Mix(h, (uint)r.TypeIndex | (r.Mixed ? 1u << 8 : 0u));
                 h = Mix(h, (uint)r.Seats);
@@ -4839,7 +4856,7 @@ namespace SkiResortMod.Systems
                       .Append(", carries ").Append(l.CapacityPerHour >= 0f ? "Y" : "N")
                       .Append(" (capacity ").Append(l.CapacityPerHour >= 0f ? F(l.CapacityPerHour, "F0") + "/h" : "–").Append(')')
                       .Append(", ride ").Append(F(l.RideTimeS, "F0")).Append(" s, runs in reach ").Append(l.RunsServed)
-                      .Append(", cost ").Append(l.CostMonth).Append("/month").Append(l.BilledReduced ? " (at 25 %)" : "")
+                      .Append(", cost ").Append(l.CostMonth).Append("/month").Append(l.BilledClosed ? " (closed by the player)" : l.BilledReduced ? " (reduced)" : "")
                       .Append(", sign ").Append(SkiLog.Ent(l.Sign)).Append('\n');
                 }
             }
@@ -4923,7 +4940,7 @@ namespace SkiResortMod.Systems
               .Append('/').Append(l.CostLightsMonth).Append('/').Append(l.CostCatTracksMonth)
               .Append(" (").Append(F(l.HaGroomed, "F1")).Append('/').Append(F(l.HaSnowmaking, "F1")).Append('/').Append(F(l.HaLit, "F1"))
               .Append('/').Append(F(l.HaCatTracks, "F1")).Append(" ha; natural ").Append(F(l.HaNatural, "F1")).Append(" ha), lifts ").Append(l.LiftCostMonth)
-              .Append(" (").Append(l.LiftsBilled).Append(" billed, ").Append(l.LiftsBilledReduced).Append(" at 25 %), buildings ")
+              .Append(" (").Append(l.LiftsBilled).Append(" billed, ").Append(l.LiftsBilledReduced).Append(" reduced), buildings ")
               .Append(l.BuildingsMonth).Append(", wages ").Append(l.WagesMonth).Append(", jobs ").Append(l.JobsFilled).Append('/')
               .Append(l.Jobs).Append(", net ").Append(l.NetMonth).Append(l.NetEstimated ? " ≈" : "").Append('\n');
             if (!notLinked)

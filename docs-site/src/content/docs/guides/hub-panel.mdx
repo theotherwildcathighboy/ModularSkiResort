@@ -54,7 +54,7 @@ Per lift: a status mark, the name and a status word, then capacity (skiers per h
 - **Edit:** on the selected lift, opens the lift tool on that lift and flies the camera there. A click on a section redraws it ([Section Redo](/guides/lifts/#section-redo)).
 - **Status words:** *Open*, *No power*, *Chairs stopped*, *Section missing*, *Unfinished*, *Closing*, *Closed*, *Storm*, *Debris*.
 - **Closed lift:** the second line says why, for example *Avalanche control until 13:00*, *No open trail at the top* or *Closed by you*. At night it reads *Opens 09:00*, or *Last ride* after a day with rides.
-- **Unfolded lift:** the rows *Riding*, *In line*, *On the way*, *Skiing* and *Wait*. Below them: the rider list, **Follow a skier**, **Close lift** and the *Last ride* time. **Close lift** stops boarding and is saved with the city.
+- **Unfolded lift:** the rows *Riding*, *In line*, *On the way*, *Skiing* and *Wait*. Below them: the rider list, **Follow a skier**, **Close lift** and the *Last ride* time. **Close lift** stops boarding and is saved with the city. Once the last rider is off, the lift costs a tenth of its upkeep and needs no staff. The tooltip has both costs. After a full day closed it adds no attraction ([Lift reference](/reference/lifts/#running-cost)).
 - **Total row:** *Capacity, running lifts*, the sum of the lifts that take riders now. It shows a dash while no lift runs. Its tooltip has the capacity of all complete lifts and the total length.
 
 ## Buildings
@@ -74,7 +74,7 @@ Every building of the ski area: its lodges, its merged buildings, the Ski School
 
 Counts tourists arriving at the ski area's lodge or Welcome Sign, and residents arriving at a lodge for leisure.
 
-- **Folds:** *At the lodges* (**Tourists**, **Residents**. The Tourists tooltip counts the tourist groups), *Ski-day trips* (**Reached a lodge**, with the state line) and *Lift tickets* (**Paid**, **Season pass**, **Lessons**). The ticket money is in Finances.
+- **Folds:** *At the lodges* (**Tourists**, **Residents**. The Tourists tooltip counts the tourist groups), *Ski-day trips* (**Reached a lodge**, with the state line) and *Lift tickets* (**Paid**, **Season pass**, **Lessons**). Each heading shows this month's number. The ticket money is in Finances.
 - **Tourists drawn ≈:** the tourists the ski area adds to the city at one time, from the game's tourist formula. Not guests a month: each tourist skis at most once a game day.
 - **Lodge seats** and **Car spaces:** the totals of the ski area's lodges. The numbers of each lodge are in its row in [Buildings](#buildings).
 - **State line:** ski days off, closed, or *Full right now*, with the limiting factor (trails, lodges, lifts or parking).
@@ -82,7 +82,7 @@ Counts tourists arriving at the ski area's lodge or Welcome Sign, and residents 
 
 ## Finances
 
-At the top is what you set. The fold **Prices** has the lift ticket and the ski lesson, and it is open at first. The fold **Season pass** has the pass plan. Below are three rows, as in the game's budget panel: **Income** (a fold), **Running costs** (a fold) and **Net so far**. The rows in the last two folds sum to the net.
+At the top is what you set. The fold **Prices** has the lift ticket and the ski lesson, and it is open at first. The fold **Season pass** has the pass plan, and below it the passes sold this season with their income. The headings show the ticket price and the passes sold, for example *32 of 173 sold*, also while a fold is closed. Below are three rows, as in the game's budget panel: **Income** (a fold), **Running costs** (a fold) and **Net so far**. The rows in the last two folds sum to the net.
 
 - **Income:** lift tickets, lodge spend, season passes sold, lessons. Tourists on a destination pass pay a day fee of a quarter of the season pass price, at most 80 % of the ticket.
 - **Prices:** each ski area has its own lift ticket price, season pass plan and lesson price. A slider sets the ticket price. With a Ski School, one more sets the price of a lesson. The pass plan has the early price, the size of each price rise (at most 3) and a 12-month strip. The strip shows the months on sale and the months a rise starts.
@@ -91,7 +91,7 @@ At the top is what you set. The fold **Prices** has the lift ticket and the ski 
   - **Passes:** the default early price is automatic, 6 day tickets of the ski area. The line above the slider says *automatic*, and its tooltip gives the rule. A pass of an area on the default plan is good at every such area that costs at most a quarter more. One bought because a nearer area is sold out is good only where it was sold. After the first pass is sold, this season's price is fixed. The slider then sets the next season's price, and its line says so.
   - **Rules and tables:** [Passes and Lessons](/guides/passes-and-lessons/).
 - **Running costs:** lifts, trails, building upkeep and staff wages.
-- **Excluded from net:** pass holders skiing free, and *Tourist spending*. That row estimates what the ski area's tourists spend at city businesses. It shows under Tourism Overhaul too.
+- **Excluded from net:** pass holders skiing free, and what the ski area's tourists spend at city businesses. That estimate is the row *Tourist spending drawn* of the [Attraction](#attraction) view.
 - **Buildings and wages:** today's rate, prorated to the share of the month elapsed.
 - **Ski season:** the first row shows the season's net and opens the [season page](#season-page).
 - **Economy panel mapping:** [Economy](/guides/economy-panel/).
@@ -125,7 +125,7 @@ The row **Ski season** opens it, in the Finances view and above the History char
   - A Ski Bus Depot while no bus line serves a lodge.
 - **Season totals:** net, guests and ski-day trips, with the change against the same months of the season before.
 - **Skiing:** the best month and the months with skiing.
-- **Lifts open:** the share of the lift hours in which the lifts could operate. The tooltip names the share without an open trail, with a storm hold, and with the lifts closed by you or without power. Seasons before version 1.2 have no such row.
+- **Lifts open:** the share of the lift hours in which the lifts could operate. The tooltip names the share without an open trail, with a storm hold, and without power or a finished lift. Lifts you closed do not count. Seasons before version 1.2 have no such row.
 - **Income and costs:** what each kind of income and cost was, in percent, and the average ticket.
 - **Whole city:** with two or more ski areas, a switch shows all of them together.
 

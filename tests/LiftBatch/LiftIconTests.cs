@@ -1,9 +1,9 @@
 // Tests for the lift's notification icon rules (LiftLineIconRule) and the icon texture codec (IconTextureCodec). Where-tags
-// `lift-icon/...`, LI-1..LI-9. Pinned:
+// `lift-icon/...`, LI-1..LI-12. Pinned:
 // - a station needs a line exactly while it has stub nodes and no outside lift edge at them, and a loose lift end exactly at one lift edge
 // - the show / clear command table
-// - which vanilla electricity icon the rule strips from which owner (the base station keeps its low-voltage icon and its own power
-//   warnings, and nothing else survives)
+// - which vanilla electricity icon the rule strips from which owner, and when a base station shows the game's no-power warning
+//   (NoPowerCue): the state table, a fresh wire, a load, power that comes back
 // - every encoder round-trips through its decoder within a quality floor and keeps fully clear pixels clear
 // - mip chain sizes
 // - the icon files and their locale keys; our icon goes from a node that a station took over
@@ -32,6 +32,9 @@ namespace LiftBatch
             Li7Resize();
             Li8IconFilesAndText();
             Li9StaleOnNode();
+            Li10NoPowerStates();
+            Li11FreshWire();
+            Li12PowerBack();
             s_Check = null;
         }
 
@@ -116,11 +119,107 @@ namespace LiftBatch
                   "the base station keeps its low-voltage icon");
             Check(LiftLineIconRule.Strips(LiftIconOwner.BaseStation, VanillaPowerIcon.NoElectricity) &&
                   LiftLineIconRule.Strips(LiftIconOwner.BaseStation, VanillaPowerIcon.BuildingBottleneck), w,
-                  "the base station's consumer warnings go (only the low-voltage icon stays)");
+                  "the base station's consumer warnings go while NoPowerCue shows none");
             Check(LiftLineIconRule.Strips(LiftIconOwner.BaseStation, VanillaPowerIcon.HighVoltageNotConnected) &&
                   LiftLineIconRule.Strips(LiftIconOwner.TopStation, VanillaPowerIcon.HighVoltageNotConnected) &&
                   LiftLineIconRule.Strips(LiftIconOwner.LiftNode, VanillaPowerIcon.HighVoltageNotConnected), w,
                   "the high-voltage icon goes everywhere");
+        }
+
+        private static LiftLineIconRule.PowerCueInput Short(byte flags = LiftServedRule.FlagNoElectricityWarning) => new LiftLineIconRule.PowerCueInput
+        {
+            Complete = true, Power = LiftPower.NoPower, Flags = flags, Wire = LvStubWire.AtNode,
+        };
+
+        /// <summary>A lift that ran (settled): one changed fact at a time from "wired, short of power".</summary>
+        private static void Li10NoPowerStates()
+        {
+            const string w = "lift-icon/LI-10";
+            VanillaPowerIcon Ask(LiftLineIconRule.PowerCueInput input)
+            {
+                var s = new LiftLineIconRule.PowerCueState { Settled = true };
+                return LiftLineIconRule.NoPowerCue(input, ref s, false);
+            }
+            Eq(VanillaPowerIcon.NoElectricity, Ask(Short()), w, "wired, the city is short of power");
+            Eq(VanillaPowerIcon.BuildingBottleneck, Ask(Short(LiftServedRule.FlagBottleneckWarning)), w, "wired, the feed cannot carry it");
+            LiftLineIconRule.PowerCueInput i = Short();
+            i.Wire = LvStubWire.MidStub;
+            Eq(VanillaPowerIcon.NoElectricity, Ask(i), w, "a wire on the stub's middle is a wire");
+            i.Wire = LvStubWire.None;
+            Eq(VanillaPowerIcon.Other, Ask(i), w, "no wire: the low-voltage icon says it");
+            i = Short();
+            i.Complete = false;
+            Eq(VanillaPowerIcon.Other, Ask(i), w, "no whole lift");
+            i = Short();
+            i.Destroyed = true;
+            Eq(VanillaPowerIcon.Other, Ask(i), w, "a ruin");
+            i = Short();
+            i.Held = true;
+            Eq(VanillaPowerIcon.Other, Ask(i), w, "closed by the player or with its ski area");
+            foreach (LiftPower p in new[] { LiftPower.Unknown, LiftPower.Powered, LiftPower.Pending })
+            {
+                i = Short();
+                i.Power = p;
+                Eq(VanillaPowerIcon.Other, Ask(i), w, "the lift runs or waits for its first read: " + p);
+            }
+            // The rule and the strip table agree: the shown warning stays on the base only, the other one goes
+            foreach (VanillaPowerIcon shown in new[] { VanillaPowerIcon.NoElectricity, VanillaPowerIcon.BuildingBottleneck })
+                foreach (VanillaPowerIcon icon in new[] { VanillaPowerIcon.NoElectricity, VanillaPowerIcon.BuildingBottleneck })
+                {
+                    Eq(icon != shown, LiftLineIconRule.Strips(LiftIconOwner.BaseStation, icon, shown), w, $"base shows {shown}: strips {icon}");
+                    Eq(true, LiftLineIconRule.Strips(LiftIconOwner.TopStation, icon, shown), w, $"the top never keeps {icon}");
+                }
+            foreach (VanillaPowerIcon icon in new[] { VanillaPowerIcon.Transformer, VanillaPowerIcon.NotEnoughProduction, VanillaPowerIcon.HighVoltageNotConnected, VanillaPowerIcon.Bottleneck })
+                Eq(true, LiftLineIconRule.Strips(LiftIconOwner.BaseStation, icon, icon), w, $"no request keeps {icon}");
+        }
+
+        /// <summary>A new lift: the warning is on before the wire comes, and stays on until the first good dispatch.</summary>
+        private static void Li11FreshWire()
+        {
+            const string w = "lift-icon/LI-11";
+            var s = default(LiftLineIconRule.PowerCueState);
+            LiftLineIconRule.PowerCueInput none = Short(), wired = Short(), good = Short();
+            none.Wire = LvStubWire.None;
+            good.Power = LiftPower.Powered;
+            good.Flags = LiftServedRule.FlagConnected;
+            for (int k = 0; k < 20; k++)
+                Eq(VanillaPowerIcon.Other, LiftLineIconRule.NoPowerCue(none, ref s, false), w, "not wired yet");
+            for (int k = 1; k < LiftLineIconRule.FreshWirePasses; k++)
+                Eq(VanillaPowerIcon.Other, LiftLineIconRule.NoPowerCue(wired, ref s, false), w, $"a fresh wire, pass {k}");
+            LiftLineIconRule.PowerCueState slow = s;
+            Eq(VanillaPowerIcon.Other, LiftLineIconRule.NoPowerCue(good, ref s, false), w, "power arrives");
+            Eq(VanillaPowerIcon.NoElectricity, LiftLineIconRule.NoPowerCue(wired, ref s, false), w, "a lift that ran shows the next outage at once");
+            Eq(VanillaPowerIcon.NoElectricity, LiftLineIconRule.NoPowerCue(wired, ref slow, false), w, "a wire that brings nothing");
+            // The warning is gone and the flicker guard still reads NoPower: the first power is on its way, no icon
+            s = default;
+            LiftLineIconRule.PowerCueInput guard = Short(LiftServedRule.FlagConnected);
+            LiftLineIconRule.NoPowerCue(wired, ref s, false);
+            for (int k = 0; k < 8; k++)
+                Eq(VanillaPowerIcon.Other, LiftLineIconRule.NoPowerCue(guard, ref s, false), w, "a fresh wire under the flicker guard");
+            // The wire goes and comes back: fresh again
+            s = new LiftLineIconRule.PowerCueState { Settled = true };
+            LiftLineIconRule.NoPowerCue(none, ref s, false);
+            Eq(VanillaPowerIcon.Other, LiftLineIconRule.NoPowerCue(wired, ref s, false), w, "a new wire after the old one was removed");
+            s = default;
+            Eq(VanillaPowerIcon.NoElectricity, LiftLineIconRule.NoPowerCue(wired, ref s, true), w, "a saved outage shows at the first pass after a load");
+            s = default;
+            Eq(VanillaPowerIcon.Other, LiftLineIconRule.NoPowerCue(none, ref s, true), w, "a saved lift with no wire");
+        }
+
+        /// <summary>The icon goes with the lift's start, not with the game's warning, and a lift that opens shows it again.</summary>
+        private static void Li12PowerBack()
+        {
+            const string w = "lift-icon/LI-12";
+            var s = new LiftLineIconRule.PowerCueState { Settled = true };
+            LiftLineIconRule.PowerCueInput guard = Short(LiftServedRule.FlagConnected), held = Short(), back = Short(LiftServedRule.FlagConnected);
+            back.Power = LiftPower.Powered;
+            held.Held = true;
+            LiftLineIconRule.NoPowerCue(Short(LiftServedRule.FlagBottleneckWarning), ref s, false);
+            Eq(VanillaPowerIcon.BuildingBottleneck, LiftLineIconRule.NoPowerCue(guard, ref s, false), w, "the warning is off, the lift still stands: the last icon");
+            Eq(VanillaPowerIcon.Other, LiftLineIconRule.NoPowerCue(back, ref s, false), w, "the lift runs");
+            Eq(VanillaPowerIcon.NoElectricity, LiftLineIconRule.NoPowerCue(Short(), ref s, false), w, "the next outage");
+            Eq(VanillaPowerIcon.Other, LiftLineIconRule.NoPowerCue(held, ref s, false), w, "closed during the outage");
+            Eq(VanillaPowerIcon.NoElectricity, LiftLineIconRule.NoPowerCue(guard, ref s, false), w, "opened again under the guard");
         }
 
         private static void Li5MipChain()

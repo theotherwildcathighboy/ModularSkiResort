@@ -14,7 +14,7 @@ import type { Entity } from "cs2/utils";
 import { useT } from "../l10n";
 import type { Translate } from "../l10n";
 import {
-  areaTicketOf, guestBarParts, guestBarScale, lastMonthMark, lessonsShown, liveOf, passesShown, priceTurnedShown, seatTotals, skiDayCarRoom, skiDayLine, skiDayTip, skiDayWalk, ticketNote,
+  areaTicketOf, guestBarParts, guestBarScale, lastMonthMark, lessonsShown, liveOf, lodgeGuests, passesShown, priceTurnedShown, seatTotals, skiDayCarRoom, skiDayLine, skiDayTip, skiDayWalk, ticketNote,
   RULE_DIST_M, SLOPESIDE_M, tripPlannerNote,
 } from "./hubRules";
 import type { LastMonthMark, TicketNote, TripPlannerNote } from "./hubRules";
@@ -256,7 +256,7 @@ function SignGuests({ sign, l, city, parking, seats, samples, t }: {
       <PagePart name={t(HUB_LOC.pageGuestsLodges)} />
       <Divider />
       {/* group 1: the people at the lodges (open or not), and the note that not all of them ski. */}
-      <Fold view="guests" id="lodges" header label={t(HUB_LOC.guestsGroupLodges)} tip={t(HUB_LOC.guestsNoteNeverSki)}>
+      <Fold view="guests" id="lodges" header label={t(HUB_LOC.guestsGroupLodges)} value={countCell(lodgeGuests(l))} tip={t(HUB_LOC.guestsNoteNeverSki)}>
       {heads}
       {/* the tourist groups are a line of the Tourists tooltip */}
       <GuestRow
@@ -274,7 +274,7 @@ function SignGuests({ sign, l, city, parking, seats, samples, t }: {
       </Fold>
       {/* group 2: the Ski days row and its state line. */}
       <PagePart name={t(HUB_LOC.pageGuestsTrips)} />
-      <Fold view="guests" id="sent" header label={t(HUB_LOC.guestsGroupSent)}>
+      <Fold view="guests" id="sent" header label={t(HUB_LOC.guestsGroupSent)} value={countCell(l ? l.skiDaysThisMonth : -1)}>
       {heads}
       <GuestRow
         label={t(HUB_LOC.guestsRowSkiDays)} samples={samples}
@@ -287,7 +287,7 @@ function SignGuests({ sign, l, city, parking, seats, samples, t }: {
       <SkierFolds sign={sign} l={l} t={t} />
       {/* group 3: what the gate charged. */}
       <PagePart name={t(HUB_LOC.pageGuestsTickets)} />
-      <Fold view="guests" id="tickets" header label={t(HUB_LOC.guestsGroupTickets)}>
+      <Fold view="guests" id="tickets" header label={t(HUB_LOC.guestsGroupTickets)} value={countCell(l ? l.paidThisMonth : -1)}>
       {heads}
       <GuestRow
         label={t(HUB_LOC.guestsRowPaid)} samples={samples}

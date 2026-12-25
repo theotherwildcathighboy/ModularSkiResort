@@ -137,6 +137,7 @@ namespace ResortBatch
             Row(634, 720, 1, -1, 634, SkiDayLimit.Runs, "an area without lifts is not limited by them");
             Row(0, 720, 1, 900, 720, SkiDayLimit.Lodges, "a tram without trails: the least of its lodges and lifts");
             Row(double.NaN, 1080, 1, 500, 500, SkiDayLimit.Lifts, "a tram without trails, its cabins smaller");
+            Row(634, 720, 1, 0, 0, SkiDayLimit.Lifts, "every lift closed for a whole day: no room, not a room without lifts");
             Row(634, 0, 0, 900, 0, SkiDayLimit.Lodges, "no lodge: no room");
             Row(634, 720, 0, 900, 0, SkiDayLimit.Lodges, "no lodge a guest can reach: no room");
         }
