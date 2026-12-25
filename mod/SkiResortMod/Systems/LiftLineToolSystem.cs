@@ -150,6 +150,8 @@ namespace SkiResortMod.Systems
         private Entity m_LinePrefab;
         private LineEnd m_Base, m_Top;
         private readonly List<LooseEnd> m_LooseEnds = new List<LooseEnd>();
+        private readonly List<Entity> m_StubNodes = new List<Entity>(4);            // TryStubNode scratch, and what the pick needs of each
+        private readonly List<StationJoinRules.StubNodeAt> m_StubNodesAt = new List<StationJoinRules.StubNodeAt>(4);
         private readonly List<Entity> m_NodeEdges = new List<Entity>(4);            // LineEdgesOf scratch
         private readonly List<LiftTypeDef> m_NodeEdgeTypes = new List<LiftTypeDef>(4);
         private int m_LooseFrame = int.MinValue / 2;
@@ -1344,36 +1346,53 @@ namespace SkiResortMod.Systems
             return true;
         }
 
-        /// <summary>The station's own net node nearest its stub tip (the node the vanilla net tool snaps a line to: the station-owned
-        /// stub node, LiftCensusSystem.StationOfNode), from its SubNet buffer. Only power nodes count (the net prefab carries
-        /// ElectricityConnectionData, as LiftReconnect, LvServiceBackfill, PowerBridge and LiftLineIcon filter): a walk-path sub-net node
+        /// <summary>The station's own net node with a lift line, else the one nearest its stub tip (StationJoinRules.PickStubNode; the vanilla net tool
+        /// snaps a line to it), from its SubNet buffer. An end that its stub holds without an owner counts while it has a line. Only power nodes
+        /// count (the net prefab carries ElectricityConnectionData, as LiftReconnect, LvServiceBackfill, PowerBridge and LiftLineIcon filter): a walk-path sub-net node
         /// near the stub tip is never taken for the stub (stations carry no walk lanes, gate
         /// STATIONLANES).</summary>
         private bool TryStubNode(Entity station, float3 stubTip, out Entity node, bool quiet = false)
         {
             node = Entity.Null;
-            float best = StubNodeSearchM;
+            m_StubNodes.Clear();
+            m_StubNodesAt.Clear();
             if (EntityManager.TryGetBuffer(station, true, out DynamicBuffer<Game.Net.SubNet> subNets))
             {
                 for (int i = 0; i < subNets.Length; i++)
                 {
                     Entity e = subNets[i].m_SubNet;
+                    if (EntityManager.TryGetComponent<Game.Net.Edge>(e, out var stub) && !EntityManager.HasComponent<Deleted>(e) &&
+                        EntityManager.TryGetComponent<PrefabRef>(e, out var net) && net.m_Prefab == m_Catalog.MarkerEntity)
+                    {
+                        AddHeldNode(stub.m_Start, stubTip);
+                        AddHeldNode(stub.m_End, stubTip);
+                        continue;
+                    }
                     if (!EntityManager.TryGetComponent<Game.Net.Node>(e, out var n) || EntityManager.HasComponent<Deleted>(e) ||
                         !EntityManager.TryGetComponent<PrefabRef>(e, out var nodePrefab) ||
                         !EntityManager.HasComponent<ElectricityConnectionData>(nodePrefab.m_Prefab))
                         continue;
-                    float d = math.distance(n.m_Position.xz, stubTip.xz);
-                    if (d <= best)
-                    {
-                        best = d;
-                        node = e;
-                    }
+                    m_StubNodes.Add(e);
+                    m_StubNodesAt.Add(new StationJoinRules.StubNodeAt { DistM = math.distance(n.m_Position.xz, stubTip.xz), HasLine = LineEdgesAt(e) > 0 });
                 }
             }
+            int pick = StationJoinRules.PickStubNode(m_StubNodesAt, StubNodeSearchM);
+            if (pick >= 0)
+                node = m_StubNodes[pick];
             if (node == Entity.Null && !quiet)
                 Say($"LiftLine [pick]: station {SkiLog.Ent(station)} has no own net node within {StubNodeSearchM:F0} m of its stub tip " +
                     $"({stubTip.x:F1}, {stubTip.z:F1}) — not usable (is the station's stub missing?)", T("NO_STUB"));
             return node != Entity.Null;
+        }
+
+        /// <summary>A node of the station's stub without an owner, as a move before 1.2 left it: a candidate of TryStubNode while a line ends there.</summary>
+        private void AddHeldNode(Entity node, float3 stubTip)
+        {
+            if (EntityManager.HasComponent<Owner>(node) || EntityManager.HasComponent<Deleted>(node) ||
+                !EntityManager.TryGetComponent<Game.Net.Node>(node, out var n) || LineEdgesAt(node) == 0)
+                return;
+            m_StubNodes.Add(node);
+            m_StubNodesAt.Add(new StationJoinRules.StubNodeAt { DistM = math.distance(n.m_Position.xz, stubTip.xz), HasLine = true });
         }
 
         /// <summary>A stub that lost its line keeps its outer node at the old line's end, up to 20 m over or under the station and up to 3.5 m

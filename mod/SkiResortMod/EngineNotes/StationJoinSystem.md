@@ -68,8 +68,9 @@ A station that left its line does not get such a tie, in either direction:
 - The stub's own nodes keep `LocalConnect`. But they belong to a building with a front access only. `ReferencesSystem.ValidateConnection` refuses
   a tie that leaves such a building at its back, and the stub does.
 
-One case is left. A line drawn as new can end 8 to 11 m in front of a standing stub, past the snap, and point at it. That end can get the tie. The
-station stands there without a line, as its icon says. Read in the decompile, not seen in game.
+One case was left. A line drawn as new can end 8 to 11 m in front of a standing stub, past the snap, and point at it. That end got the tie, and the
+station stood there without a line. So `LiftLineToolSystem.SetTypeLayers` sets `LocalConnectData.m_Layers` of the lift line prefabs to none.
+`FindNodeConnections` (:1861) then skips the ends of lift lines. The two stubs of a station keep their layers. Read in the decompile, not seen in game.
 
 ## After the join
 
@@ -120,11 +121,18 @@ A station can also stand near an end without a snap: with the snap option off, o
 line (`m_IgnoreOwner`, :586). So a loose end joins by name within 3.5 m of the tip along the station's axis and 1 m to the side (`Reaches`). The building stays where the
 player holds it.
 The tip goes to the end, and the inner node goes behind it (`JoinedInner`). The stub then runs from 3 to 6.5 m and never lies on the line.
-The end must stay the stub node nearest to the tip's own place, because `LiftLineToolSystem.TryStubNode` picks the nearest one.
+The end must stay the stub node nearest to the tip's own place, because `PickStubNode` picks the nearest one once the line is gone.
 
 The line's end itself does not move, so the reach counts from there and not from the last move. Past it the
 station leaves the line. A station from an older save can hold an end that lies farther ahead. That end still joins while the move does not put
-it farther ahead (`Reaches`, `heldAheadM`). The inner node then stays 3 m behind the tip, as in the standing stub. `StationMoveNodeSystem` keeps the owner only within the same reach.
+it farther ahead (`Reaches`, `heldAheadM`). The inner node then stays 3 m behind the tip, as in the standing stub.
+
+A move in a version before 1.2 also took the owner away from the end (see "A small move along the line"). The stub still has its owner. So the
+station that holds an end is read from the stub that ends there (`HolderOf`), and a small move gives the end its owner back. An end more than 1 m
+to the side or behind the tip leaves the station when the station moves.
+
+The inner node of an old stub can be nearer to the tip than the line's end. And an end without an owner is not in the station's `SubNet` list.
+The lift tool then took such a station for free. `PickStubNode` takes a node with a line first. `StationMoveNodeSystem` keeps the owner only within the same reach.
 
 ## Only a loose end snaps
 

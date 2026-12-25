@@ -7,6 +7,7 @@
 // Engine notes: EngineNotes/StationJoinSystem.md
 
 using System;
+using System.Collections.Generic;
 using Colossal.Collections;
 using Colossal.Entities;
 using Colossal.Mathematics;
@@ -35,6 +36,7 @@ namespace SkiResortMod.Systems
         private ErrorLatch m_Error;   // tripped = off until the next load
         private Entity m_SaidEnd;            // the last line end that got a log line
         private int m_SaidAhead;             // and how far it lay ahead of the stub's tip, whole meters
+        private readonly List<StationJoinRules.EndEdge<Entity>> m_AtEnd = new List<StationJoinRules.EndEdge<Entity>>(4);   // TryHolder scratch
         private int m_PerfSlot;              // SkiPerfMeter: this system's slot in the perf self-report (0 until its first update)
 
         /// <summary>A loose end of a lift line under a stub.</summary>
@@ -186,13 +188,32 @@ namespace SkiResortMod.Systems
             return true;
         }
 
-        /// <summary>How far ahead of its station's tip an end stands that belongs to a station (StationJoinRules.Reaches), 0 for a free one. Only the
+        /// <summary>How far ahead of its station's tip an end stands that a station's stub holds (StationJoinRules.Reaches), 0 for a free one. Only the
         /// station being moved can get it: with any other the end is not loose.</summary>
         private float HeldAhead(Entity node, float2 end) =>
-            EntityManager.TryGetComponent(node, out Owner owner) && EntityManager.TryGetComponent(owner.m_Owner, out PrefabRef station) &&
-            m_PrefabCatalog.TryGetStation(station.m_Prefab, out StationDef def) && def != null &&
-            EntityManager.TryGetComponent(owner.m_Owner, out Game.Objects.Transform at)
+            TryHolder(EntityManager, m_PrefabCatalog.MarkerEntity, node, m_AtEnd, out Entity station) && EntityManager.TryGetComponent(station, out PrefabRef prefab) &&
+            m_PrefabCatalog.TryGetStation(prefab.m_Prefab, out StationDef def) && def != null &&
+            EntityManager.TryGetComponent(station, out Game.Objects.Transform at)
                 ? StationJoinRules.Ahead(def, at.m_Position, at.m_Rotation, end) : 0f;
+
+        /// <summary>The station whose standing stub ends at the node (StationJoinRules.HolderOf).</summary>
+        internal static bool TryHolder(EntityManager em, Entity marker, Entity node, List<StationJoinRules.EndEdge<Entity>> scratch, out Entity station)
+        {
+            scratch.Clear();
+            if (em.TryGetBuffer(node, isReadOnly: true, out DynamicBuffer<ConnectedEdge> edges))
+                for (int i = 0; i < edges.Length; i++)
+                {
+                    Entity e = edges[i].m_Edge;
+                    if (em.HasComponent<Temp>(e) || em.HasComponent<Deleted>(e) || !em.TryGetComponent(e, out Edge edge) || !em.TryGetComponent(e, out PrefabRef net))
+                        continue;
+                    bool owned = em.TryGetComponent(e, out Owner owner);
+                    scratch.Add(new StationJoinRules.EndEdge<Entity>
+                    {
+                        EndsThere = edge.m_Start == node || edge.m_End == node, IsStub = net.m_Prefab == marker, HasOwner = owned, Owner = owner.m_Owner,
+                    });
+                }
+            return StationJoinRules.HolderOf(scratch, out station);
+        }
 
         /// <summary>Exactly one edge ends at the node: no tower inside a line, and no end that has its station. The old stub of the station being
         /// moved does not count (CourseSplitSystem leaves it out as well, m_DeletedEntities).</summary>

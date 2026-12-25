@@ -6,6 +6,7 @@
 // Pure file: Unity.Mathematics only.
 // Engine notes: EngineNotes/StationJoinSystem.md
 
+using System.Collections.Generic;
 using Unity.Mathematics;
 
 namespace SkiResortMod.Systems
@@ -56,9 +57,53 @@ namespace SkiResortMod.Systems
         public static float Ahead(StationDef def, float3 at, quaternion yaw, float2 end) =>
             math.dot(end - StationAlign.StubTip(at, yaw, def.StubTipLocalZ, def.StubTipLocalX).xz, StationAlign.Axis(yaw));
 
+        /// <summary>One net at a node: it ends there (and does not only pass), it is a station's stub, and the station it belongs to.</summary>
+        public struct EndEdge<T>
+        {
+            public bool EndsThere, IsStub, HasOwner;
+            public T Owner;
+        }
+
+        /// <summary>The station whose stub holds a line's end. Read from the stub and not from the owner of the end: a move in a version before 1.2
+        /// took the owner away from the end and left it on the stub.</summary>
+        public static bool HolderOf<T>(List<EndEdge<T>> atEnd, out T station)
+        {
+            foreach (EndEdge<T> e in atEnd)
+                if (e.EndsThere && e.IsStub && e.HasOwner)
+                {
+                    station = e.Owner;
+                    return true;
+                }
+            station = default;
+            return false;
+        }
+
+        /// <summary>One node a new line could start from at a station: its distance from the stub's tip, and whether a lift line ends there.</summary>
+        public struct StubNodeAt
+        {
+            public float DistM;
+            public bool HasLine;
+        }
+
+        /// <summary>The station's stub node: one with a lift line, else the nearest within <paramref name="searchM"/>. -1 for none. An old stub
+        /// can hold its line farther from the tip than its inner node, and the station then looked free.</summary>
+        public static int PickStubNode(List<StubNodeAt> nodes, float searchM)
+        {
+            int best = -1;
+            for (int i = 0; i < nodes.Count; i++)
+            {
+                StubNodeAt n = nodes[i];
+                if (n.DistM <= (n.HasLine ? math.max(searchM, OldReachM) : searchM) &&
+                    (best < 0 || (n.HasLine != nodes[best].HasLine ? n.HasLine : n.DistM <= nodes[best].DistM)))
+                    best = i;
+            }
+            return best;
+        }
+
         /// <summary>The stub's inner node after its tip has gone to the line's end. It lies on the station's axis, at least the stub's length behind the
-        /// end, so the stub never lies on the line. And it stays farther from the tip's own place than the end: LiftLineToolSystem.TryStubNode
-        /// takes the nearest node for the tip. For an end past JoinReachM (Reaches, heldAheadM) it keeps its own place, as in the standing stub.</summary>
+        /// end, so the stub never lies on the line. And it stays farther from the tip's own place than the end: PickStubNode
+        /// takes the nearest node for the tip once the line is gone. For an end past JoinReachM (Reaches, heldAheadM) it keeps its own place, as in
+        /// the standing stub.</summary>
         public static float2 JoinedInner(float2 tip, float2 axis, float2 end)
         {
             float ahead = math.dot(end - tip, axis);
@@ -80,6 +125,9 @@ namespace SkiResortMod.Systems
         /// again. Never when the station leaves the end: the end would then keep the stub's prefab and get no tower.</summary>
         public static bool NamesOldStub(bool deletes, bool hasPrefab, bool isStub, bool ofStation, bool holdsJoinedEnd) =>
             deletes && !hasPrefab && isStub && ofStation && holdsJoinedEnd;
+
+        /// <summary>The standing end belongs to the standing station: by its owner, or by the station's stub when it has none (HolderOf).</summary>
+        public static bool EndIsStations(bool endHasOwner, bool ownerIsStation, bool stubIsStations) => endHasOwner ? ownerIsStation : stubIsStations;
 
         /// <summary>The preview of a line's end takes the preview of the moved station as its owner: the standing end belongs to that station, and
         /// the game has left the preview without one. Never through a stub that goes (the old one, or a deleted station's): that end stays with the

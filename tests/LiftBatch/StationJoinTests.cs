@@ -195,6 +195,36 @@ namespace LiftBatch
             Check(!StationJoinRules.NamesOldStub(true, false, true, true, false), W, "a station that leaves its line: the end would lose its tower");
             Check(StationJoinRules.TakesOwner(false, false, false, true), W, "the end does not go back to its station");
             Check(!StationJoinRules.TakesOwner(false, false, true, true), W, "the end of a line whose station leaves or is deleted stays with the station");
+            // The holder of an end is read from the stub: a station moved before 1.2 left its end without an owner.
+            var edges = new List<StationJoinRules.EndEdge<int>>
+            {
+                new StationJoinRules.EndEdge<int> { EndsThere = true },                                              // the line
+                new StationJoinRules.EndEdge<int> { IsStub = true, HasOwner = true, Owner = 5 },                     // a stub that only passes
+                new StationJoinRules.EndEdge<int> { EndsThere = true, HasOwner = true, Owner = 6 },                  // an owned net that is no stub
+                new StationJoinRules.EndEdge<int> { EndsThere = true, IsStub = true },                               // a stub without a station
+            };
+            Check(!StationJoinRules.HolderOf(edges, out int none) && none == 0, W, "an end without a station's stub has the holder " + none);
+            edges.Add(new StationJoinRules.EndEdge<int> { EndsThere = true, IsStub = true, HasOwner = true, Owner = 7 });
+            Check(StationJoinRules.HolderOf(edges, out int holder) && holder == 7, W, "the holder is " + holder + ", expected 7");
+            foreach (bool sameOwner in new[] { false, true })
+                foreach (bool sameStub in new[] { false, true })
+                {
+                    Check(StationJoinRules.EndIsStations(true, sameOwner, sameStub) == sameOwner, W, "an owned end goes by its owner");
+                    Check(StationJoinRules.EndIsStations(false, sameOwner, sameStub) == sameStub, W, "an end without an owner goes by its stub");
+                }
+            Check(StationJoinRules.TakesOwner(false, false, false, StationJoinRules.EndIsStations(false, false, holder == 7)), W, "an end without an owner does not get its station back");
+            // The stub node of a station: its own nodes 0 and 3 m from the tip, and an end with a line at any place an old stub can hold it.
+            int Pick(params (float D, bool Line)[] nodes)
+            {
+                var list = new List<StationJoinRules.StubNodeAt>();
+                foreach ((float d, bool line) in nodes)
+                    list.Add(new StationJoinRules.StubNodeAt { DistM = d, HasLine = line });
+                return StationJoinRules.PickStubNode(list, 12f);
+            }
+            for (float d = 0f; d <= 16f; d += 0.5f)
+                Check(Pick((3f, false), (d, true)) == 1 && Pick((d, true), (3f, false)) == 0, W, "a station whose line ends " + F(d) + " m from the tip looks free");
+            Check(Pick((3f, false), (0f, false)) == 1 && Pick((0f, false), (3f, false)) == 0 && Pick((0f, false), (3f, true)) == 1, W, "a free station's node is not the nearest");
+            Check(Pick() == -1 && Pick((12.5f, false)) == -1 && Pick((17f, true)) == -1 && Pick((float.NaN, true)) == -1 && Pick((3f, false), (40f, true)) == 0, W, "a node out of reach is taken");
             Check(StationJoinRules.KeepsTower(true, true, false), W, "a standing tower can be merged away");
             Check(!StationJoinRules.KeepsTower(false, true, false), W, "a node of another net is marked");
             int named = 0, taken = 0, kept = 0;
