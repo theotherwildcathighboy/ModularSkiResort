@@ -14,6 +14,7 @@ import { useT } from "../l10n";
 import styles from "./hub.module.scss";
 import { HUB_FMT, HUB_LOC, SKIER_DOING_TEXT, SKIER_LEVEL, SKIER_TICKET_TEXT } from "./hubText";
 import { BandMarker, InfoLine, LocText, cx, numArg } from "./parts";
+import { SideCard } from "./SideCard";
 
 function PlaceButton({ name, onSelect }: { name: string; onSelect: () => void }): JSX.Element {
   return (
@@ -35,7 +36,7 @@ export function SkierCard(): JSX.Element | null {
     : card.placeKind === SKIER_PLACE.Lift ? <PlaceButton name={card.placeName} onSelect={() => hubTriggers.openLift(card.place, card.placeTop)} />
     : <div className={styles.infoValueName}>{card.placeName}</div>;
   return (
-    <div className={cx(styles.busCard, styles.skierCard)}>
+    <SideCard className={styles.skierCard} minRem={[320, 380]}>
       <div className={cx(styles.busCardTitle, styles.snowCardTitle, styles.skierCardTitle)}>
         {level >= 0 && level < SKIER_LEVEL.length ? (
           <>
@@ -49,12 +50,16 @@ export function SkierCard(): JSX.Element | null {
         ) : t(HUB_LOC.skierCardTitle)}
       </div>
       {doing && <InfoLine label={t(doing)} value={place} />}
-      {card.rides >= 0 && (
+      {card.rides > 0 && (
         <InfoLine
           label={t(card.whole ? HUB_LOC.skierCardRides : HUB_LOC.skierCardRidesLoad)}
           value={card.verticalM > 0
-            ? <LocText entry={HUB_FMT.skierCardRidesVertical} args={{ N: numArg(card.rides, Unit.Integer), VERTICAL: numArg(card.verticalM, Unit.Height) }} />
-            : numArg(card.rides, Unit.Integer)}
+            ? card.rides === 1
+              ? <LocText entry={HUB_FMT.skierCardRidesVerticalOne} args={{ VERTICAL: numArg(card.verticalM, Unit.Height) }} />
+              : <LocText entry={HUB_FMT.skierCardRidesVertical} args={{ N: numArg(card.rides, Unit.Integer), VERTICAL: numArg(card.verticalM, Unit.Height) }} />
+            : card.rides === 1
+              ? t(HUB_LOC.skierCardRidesOnlyOne)
+              : <LocText entry={HUB_FMT.skierCardRidesOnly} args={{ N: numArg(card.rides, Unit.Integer) }} />}
         />
       )}
       {(ticket || card.lesson) && (
@@ -66,6 +71,6 @@ export function SkierCard(): JSX.Element | null {
       {card.favoriteName !== "" && !sameEntity(card.favorite, NULL_ENTITY) && (
         <InfoLine label={t(HUB_LOC.skierCardFavorite)} value={<PlaceButton name={card.favoriteName} onSelect={() => hubTriggers.openTrail(card.favorite)} />} />
       )}
-    </div>
+    </SideCard>
   );
 }

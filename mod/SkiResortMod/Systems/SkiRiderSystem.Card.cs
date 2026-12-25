@@ -22,15 +22,15 @@ namespace SkiResortMod.Systems
                 m_CardBook.Begin(EntryDayNow(), citizen, lodge);
         }
 
-        /// <summary>SkiCarrierSystem.NoteRun: the skier starts down this trail. A person not in the book (a patroller) stays out.</summary>
-        internal void NoteTrail(Entity citizen, Entity run)
+        /// <summary>SkiCarrierSystem.NoteDayRun: the skier skied this much of the trail. A person not in the book (a patroller) stays out.</summary>
+        internal void NoteTrail(Entity citizen, Entity run, float meters)
         {
             if (citizen != Entity.Null && run != Entity.Null)
-                m_CardBook.Run(citizen, run);
+                m_CardBook.Run(citizen, run, meters);
         }
 
         /// <summary>The counts of this citizen's day. False: none.</summary>
-        internal bool TryCardDay(Entity citizen, out SkierDayBook<Entity>.Entry day) => m_CardBook.TryGet(citizen, out day);
+        internal bool TryCardDay(Entity citizen, out SkierDayBook<Entity>.Entry day) => m_CardBook.TryGet(EntryDayNow(), citizen, out day);
 
         /// <summary>What the tables and the citizen's own components say about it now, with the lift, trail or lodge that goes with it
         /// (SkierCardRules.PlaceOf). False: it is here for no ski day (a patroller at work, a summer tram's sightseer).</summary>
@@ -41,7 +41,7 @@ namespace SkiResortMod.Systems
             place = lodge = Entity.Null;
             uint now = m_Simulation.frameIndex;
             Entity body = em.TryGetComponent(citizen, out CurrentTransport transport) && Live(transport.m_CurrentTransport) ? transport.m_CurrentTransport : Entity.Null;
-            f.Booked = m_CardBook.TryGet(citizen, out SkierDayBook<Entity>.Entry day);
+            f.Booked = m_CardBook.TryGet(EntryDayNow(), citizen, out SkierDayBook<Entity>.Entry day);
             f.Released = day.Released;
             f.Since = now - day.ReleasedAt;
             lodge = day.Lodge;
@@ -54,7 +54,8 @@ namespace SkiResortMod.Systems
                 f.Ready = SkiLiftDayRules.AtOrAfter(now, r.ReadyAt);
                 f.Inside = r.WalkPlanned && !SkiLiftDayRules.AtOrAfter(now, r.WalkAt);
                 f.RunDown = r.RunDownTo != 0u && r.RunDownTo == r.ReadyAt;
-                f.Leaving = r.Leaving || r.HomeWait;
+                f.Leaving = r.Leaving;
+                f.Waits = r.HomeWait;
                 f.Down = r.Down;
                 f.AtTable = SkiLunchRules.AtOrAfter(now, r.ArriveAt);
                 place = r.Host;

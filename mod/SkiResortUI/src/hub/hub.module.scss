@@ -2370,7 +2370,7 @@ $tabH: calc(24rem * var(--fontScale));
 }
 
 // -- the Ski Bus card: right of the game's selected-info panel, same top ---------------------------------
-// left = --screenPadding (10rem) + the vanilla panel's width + an 8rem gap. The vanilla width grows with the text scale
+// The place when SideCard.tsx finds no game panel to stand beside: --screenPadding (10rem) + the vanilla panel's width + an 8rem gap. The vanilla width grows with the text scale
 // (index.css .selected-info-panel: calc(400rem * (.33333 + var(--fontScale) / 1.5)), max 580rem, reached only past 1.5).
 // A fixed 418rem put the vanilla panel 58rem under the merge card at text scale 1.25 (measured in game at 1080 and 2160).
 .busCard {
@@ -2388,6 +2388,19 @@ $tabH: calc(24rem * var(--fontScale));
   border-bottom-right-radius: 8rem;
   color: var(--normalTextColor);
   pointer-events: none;
+}
+
+// A row of a side card wraps where the box is narrow or the text large. Nothing of it is cut.
+.busCard .infoLabel {
+  white-space: normal;
+  overflow: visible;
+}
+
+.busCard .infoValue {
+  flex-shrink: 1;
+  max-width: 65%;
+  text-align: right;
+  white-space: normal;
 }
 
 // -- the legend of the avalanche areas, beside the game's Disaster Control panel ------------------------------------------------
@@ -2830,6 +2843,7 @@ $tabH: calc(24rem * var(--fontScale));
   flex-grow: 0;
   flex-shrink: 0;
   flex-basis: auto;
+  max-width: 55%;
 }
 
 .skierCard .infoValue {
@@ -2837,6 +2851,7 @@ $tabH: calc(24rem * var(--fontScale));
   flex-shrink: 1;
   flex-basis: 0rem;
   min-width: 0rem;
+  max-width: 100%;
 }
 
 .skierCard .infoValueName {
@@ -2885,6 +2900,11 @@ $tabH: calc(24rem * var(--fontScale));
   padding-right: 10rem;
   font-size: var(--fontSizeS);
   line-height: 130%;
+}
+
+.busCard .infoLine {
+  height: auto;
+  min-height: calc(1.3em + 10rem);
 }
 
 .infoSub {

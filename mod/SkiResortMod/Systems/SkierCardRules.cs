@@ -14,7 +14,7 @@ namespace SkiResortMod.Systems
     {
         None = 0,
         ToLodge = 1,       // on the way to the ski area, not taken in yet
-        AtLodge = 2,       // in its lodge, before the first walk to a lift or after the last run
+        AtLodge = 2,       // inside its lodge, before the first walk to a lift or after the last run
         WalkToLift = 3,
         InLine = 4,
         OnLift = 5,
@@ -24,8 +24,9 @@ namespace SkiResortMod.Systems
         RideDown = 9,
         WalkToLunch = 10,
         Lunch = 11,
-        BackToLodge = 12,  // the day on the snow is over
+        BackToLodge = 12,  // the day on the snow is over, and it is not inside yet
         Home = 13,
+        WaitFamily = 14,   // its day is over, it stands at a lift until its family is there
     }
 
     /// <summary>What a guest came in on (bindings.ts SKIER_TICKET). None: not known, and the card has no such row.</summary>
@@ -43,7 +44,8 @@ namespace SkiResortMod.Systems
         public bool Ready;       // its hidden way is over (ReadyAt)
         public bool Inside;      // its walk to the line is planned and has not begun: still in the lodge
         public bool RunDown;     // its hidden way is a run down from the top
-        public bool Leaving;     // on its way back to the lodge, or waiting for its family to go
+        public bool Leaving;     // on its way back to the lodge
+        public bool Waits;       // in a lift's line for its family, to go home together
         public bool Down;        // on its way down by lift
         public bool AtTable;     // a lunch seat: the walk to lunch is over
         // SkiCarrierSystem.m_States: on a ski carrier
@@ -110,6 +112,8 @@ namespace SkiResortMod.Systems
                 case CustodyState.Line:
                     if (f.Leaving)
                         return SkierDoing.BackToLodge;
+                    if (f.Waits)
+                        return SkierDoing.WaitFamily;
                     if (f.Down)
                         return SkierDoing.LineDown;
                     if (f.Ready)
@@ -131,8 +135,10 @@ namespace SkiResortMod.Systems
         private static SkierDoing OfReleased(in SkierFacts f, out bool over)
         {
             over = false;
-            if ((f.InLodge || (f.Moving && f.HeadsToLodge)) && f.Since <= AtLodgeFrames)
+            if (f.InLodge && f.Since <= AtLodgeFrames)
                 return SkierDoing.AtLodge;
+            if (f.Moving && f.HeadsToLodge && f.Since <= AtLodgeFrames)
+                return SkierDoing.BackToLodge;
             if (f.Moving && f.GoesHome && f.Since <= HomeFrames)
                 return SkierDoing.Home;
             over = f.Moving || f.InBuilding;   // home, or on another errand
@@ -147,6 +153,9 @@ namespace SkiResortMod.Systems
             : destinationPaid == people ? SkierTicket.DestinationPass
             : covered == people ? SkierTicket.ParkEntry
             : paid == people ? SkierTicket.Ticket : SkierTicket.None;
+
+        /// <summary>The ticket row: from the lodge on. On the way there nothing is paid yet.</summary>
+        public static bool ShowsTicket(SkierDoing doing) => doing != SkierDoing.None && doing != SkierDoing.ToLodge;
 
         /// <summary>A refresh found nothing: the last content stays while the day is not over and fewer than HoldRefreshes went by.</summary>
         public static bool Holds(SkierDoing now, bool over, int missed) => now == SkierDoing.None && !over && missed < HoldRefreshes;
@@ -163,6 +172,7 @@ namespace SkiResortMod.Systems
                 case SkierDoing.SkiToLift:
                 case SkierDoing.LineDown:
                 case SkierDoing.RideDown:
+                case SkierDoing.WaitFamily:
                     return SkierPlace.Lift;
                 case SkierDoing.ToLodge:
                 case SkierDoing.AtLodge:
@@ -177,8 +187,9 @@ namespace SkiResortMod.Systems
     }
 
     /// <summary>The ski day of every guest taken in at a lodge door, by person: the lift rides, their vertical, the trail skied most, and the
-    /// release. Written at events only (a door, a lift top, the start of a trail, a release). Memory only: a load starts every person on
-    /// the hill again, with Whole false. The first guest of a new day clears the last one.</summary>
+    /// release. A lap counts for one trail, the longest it skied, so a run-out that many trails share does not win. Written at events only (a
+    /// door, a lift top, the end of a trail, a line, a release). Memory only: a load starts every person on the hill again, with Whole
+    /// false. Another day's entries are never read, and the first guest of a new day clears them.</summary>
     public sealed class SkierDayBook<T> where T : struct, IEquatable<T>
     {
         public const int Cap = 50000;
@@ -194,6 +205,8 @@ namespace SkiResortMod.Systems
             public T Favorite;
             public int FavoriteRuns;
             public bool Tied;        // another trail has as many runs
+            internal T LapRun;       // the longest trail of the lap it skis now, 0 m = none yet
+            internal float LapM;
 
             /// <summary>One trail was skied more than every other, and at least twice.</summary>
             public bool HasFavorite => FavoriteRuns >= 2 && !Tied;
@@ -241,17 +254,38 @@ namespace SkiResortMod.Systems
         {
             if (!m_Days.TryGetValue(who, out Entry e))
                 return;
+            CloseLap(who, ref e);
             e.Rides++;
             if (riseM > 0f)
                 e.VerticalM += riseM;
             m_Days[who] = e;
         }
 
-        /// <summary>Starts down a trail.</summary>
-        public void Run(T who, T run)
+        /// <summary>Skied <paramref name="meters"/> of a trail, to its end or to where it left it.</summary>
+        public void Run(T who, T run, float meters)
         {
-            if (!m_Days.TryGetValue(who, out Entry e))
+            if (!(meters > 0f) || !m_Days.TryGetValue(who, out Entry e) || meters <= e.LapM)
                 return;
+            e.LapRun = run;
+            e.LapM = meters;
+            m_Days[who] = e;
+        }
+
+        /// <summary>The lap is over: in line, or out of our hands. Its longest trail counts once.</summary>
+        public void EndLap(T who)
+        {
+            if (!m_Days.TryGetValue(who, out Entry e) || !(e.LapM > 0f))
+                return;
+            CloseLap(who, ref e);
+            m_Days[who] = e;
+        }
+
+        private void CloseLap(T who, ref Entry e)
+        {
+            if (!(e.LapM > 0f))
+                return;
+            T run = e.LapRun;
+            e.LapM = 0f;
             m_Runs.TryGetValue((who, run), out int n);
             m_Runs[(who, run)] = ++n;
             if (n > e.FavoriteRuns)
@@ -262,7 +296,6 @@ namespace SkiResortMod.Systems
             }
             else if (n == e.FavoriteRuns)
                 e.Tied = true;
-            m_Days[who] = e;
         }
 
         /// <summary>Out of our hands: it stands at its lodge or where its run ended.</summary>
@@ -270,6 +303,7 @@ namespace SkiResortMod.Systems
         {
             if (!m_Days.TryGetValue(who, out Entry e))
                 return;
+            CloseLap(who, ref e);
             e.Released = true;
             e.ReleasedAt = now;
             m_Days[who] = e;
@@ -278,6 +312,11 @@ namespace SkiResortMod.Systems
         /// <summary>The ski day is over at once (hurt): the card goes.</summary>
         public void End(T who) => m_Days.Remove(who);
 
-        public bool TryGet(T who, out Entry e) => m_Days.TryGetValue(who, out e);
+        /// <summary>This day's entry of a person. False: none, or the book still holds another day.</summary>
+        public bool TryGet(uint day, T who, out Entry e)
+        {
+            e = default;
+            return day == m_Day && m_Days.TryGetValue(who, out e);
+        }
     }
 }

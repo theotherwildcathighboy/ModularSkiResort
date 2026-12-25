@@ -5,7 +5,7 @@
 // - SC-2  the slope: a trail, a glide to another lift, the three boot walks. SC-3 after the release: lodge, home, another errand, too late.
 // - SC-4  people with no ski day never get a card. SC-5 the hold ends. SC-6 the day book: rides, vertical, the favorite trail and its tie.
 // - SC-7  the book over a load, a second door on one day, a new day, a full book. SC-8 the ticket of a party.
-// - SC-9  every doing has a place kind, and only Home and None have none.
+// - SC-9  every doing has a place kind, and only Home and None have none. SC-10 a shared run-out is no favorite.
 
 using System;
 using SkiResortMod.Systems;
@@ -29,6 +29,7 @@ namespace LiftBatch
             Hold();
             Book();
             BookEdges();
+            Laps();
             Tickets();
             Places();
         }
@@ -60,7 +61,8 @@ namespace LiftBatch
             SkierFacts inside = Rider(CustodyState.Line, false), hidden = Rider(CustodyState.Line, false), runDown = Rider(CustodyState.Line, false);
             inside.Inside = true;
             runDown.RunDown = true;
-            SkierFacts lineTop = Rider(CustodyState.Line), rideDown = Rider(CustodyState.Chair), atTable = Rider(CustodyState.DeckSeat), leaving = Rider(CustodyState.Line, false);
+            SkierFacts lineTop = Rider(CustodyState.Line), rideDown = Rider(CustodyState.Chair), atTable = Rider(CustodyState.DeckSeat), leaving = Rider(CustodyState.Line, false), waits = Rider(CustodyState.Line);
+            waits.Waits = true;
             lineTop.Down = rideDown.Down = atTable.AtTable = leaving.Leaving = true;
             SkierFacts lodge = After(20), home = After(4000), toLodge = After(1);
             lodge.InBuilding = lodge.InLodge = true;
@@ -95,10 +97,11 @@ namespace LiftBatch
                 S("the last chair", Rider(CustodyState.Chair), SkierDoing.OnLift),
                 S("in line at the top", lineTop, SkierDoing.LineDown),
                 S("the ride down", rideDown, SkierDoing.RideDown),
+                S("waiting at the lift for its family", waits, SkierDoing.WaitFamily),
                 S("the hidden way back", leaving, SkierDoing.BackToLodge),
                 S("the walk back", Walk(BootWalkGoal.Home), SkierDoing.BackToLodge),
                 S("the release itself", Rider(CustodyState.SkiCarrier), SkierDoing.None),
-                S("released, to its lodge", toLodge, SkierDoing.AtLodge),
+                S("released, to its lodge", toLodge, SkierDoing.BackToLodge),
                 S("released, in its lodge", lodge, SkierDoing.AtLodge),
                 S("out of the lodge, no trip yet", After(3990), SkierDoing.None),
                 S("on the way home", home, SkierDoing.Home),
@@ -152,6 +155,9 @@ namespace LiftBatch
             f = After(R.AtLodgeFrames + 1);
             f.InBuilding = f.InLodge = true;
             Check(Of(f, out over) == SkierDoing.None && over, "SC-3", "too long in the lodge: over");
+            f = After(R.AtLodgeFrames + 1);
+            f.Moving = f.HeadsToLodge = true;
+            Check(Of(f, out over) == SkierDoing.None && over, "SC-3", "a later trip to the lodge is not from the hill");
             f = After(R.HomeFrames + 1);
             f.Moving = f.GoesHome = true;
             Check(Of(f, out over) == SkierDoing.None && over, "SC-3", "a later trip home is not from the hill");
@@ -182,27 +188,69 @@ namespace LiftBatch
             var book = new SkierDayBook<int>();
             book.Begin(5u, 1, 90);
             book.Ride(1, 210.5f);
-            book.Run(1, 31);
-            Check(book.TryGet(1, out SkierDayBook<int>.Entry e) && e.Rides == 1 && e.Whole && !e.Released && e.Lodge == 90, "SC-6", "one ride");
+            Lap(book, 1, 31);
+            Check(book.TryGet(5u, 1, out SkierDayBook<int>.Entry e) && e.Rides == 1 && e.Whole && !e.Released && e.Lodge == 90, "SC-6", "one ride");
             Check(!e.HasFavorite, "SC-6", "one run is no favorite");
             book.Ride(1, 210.5f);
-            book.Run(1, 32);
-            book.Run(1, 31);
-            book.TryGet(1, out e);
+            Lap(book, 1, 32);
+            Lap(book, 1, 31);
+            book.TryGet(5u, 1, out e);
             Check(e.HasFavorite && e.Favorite == 31 && e.FavoriteRuns == 2 && Math.Abs(e.VerticalM - 421f) < 0.01f, "SC-6", $"31 twice: {e.Favorite} x {e.FavoriteRuns}, {e.VerticalM} m");
-            book.Run(1, 32);
-            book.TryGet(1, out e);
+            Lap(book, 1, 32);
+            book.TryGet(5u, 1, out e);
             Check(!e.HasFavorite, "SC-6", "two trails with two runs each: none");
-            book.Run(1, 32);
-            book.TryGet(1, out e);
+            Lap(book, 1, 32);
+            book.TryGet(5u, 1, out e);
             Check(e.HasFavorite && e.Favorite == 32 && e.FavoriteRuns == 3, "SC-6", "the third run decides");
             book.Ride(1, 0f);
-            book.TryGet(1, out e);
+            book.TryGet(5u, 1, out e);
             Check(e.Rides == 3 && Math.Abs(e.VerticalM - 421f) < 0.01f, "SC-6", "a lift with no known rise counts as a ride");
             book.Ride(2, 100f);
-            book.Run(2, 31);
+            Lap(book, 2, 31);
             book.Release(2, 7u);
-            Check(!book.TryGet(2, out _) && book.Count == 1, "SC-6", "a person not in the book stays out (a patroller)");
+            Check(!book.TryGet(5u, 2, out _) && book.Count == 1, "SC-6", "a person not in the book stays out (a patroller)");
+        }
+
+        /// <summary>One lap: the trails in order, 900 m each unless the length is given, then the line.</summary>
+        private static void Lap(SkierDayBook<int> book, int who, params int[] runs)
+        {
+            foreach (int run in runs)
+                book.Run(who, run, run == RunOut ? 300f : 900f);
+            book.EndLap(who);
+        }
+
+        private const int RunOut = 40;
+
+        private static void Laps()
+        {
+            var book = new SkierDayBook<int>();
+            book.Begin(5u, 1, 90);
+            Lap(book, 1, 31, RunOut);
+            Lap(book, 1, 32, RunOut);
+            Lap(book, 1, 31, RunOut);
+            Check(book.TryGet(5u, 1, out SkierDayBook<int>.Entry e) && e.HasFavorite && e.Favorite == 31 && e.FavoriteRuns == 2, "SC-10", $"A+Z, B+Z, A+Z: {e.Favorite} x {e.FavoriteRuns}");
+            book.Begin(5u, 2, 90);
+            for (int i = 0; i < 10; i++)
+                Lap(book, 2, 31, RunOut);
+            Check(book.TryGet(5u, 2, out e) && e.HasFavorite && e.Favorite == 31 && e.FavoriteRuns == 10, "SC-10", $"A+Z ten times: {e.Favorite} x {e.FavoriteRuns}");
+            book.Begin(5u, 3, 90);
+            for (int i = 0; i < 2; i++)
+            {
+                book.Run(3, RunOut, 300f);
+                book.Run(3, 31, 900f);
+                book.Ride(3, 100f);   // straight onto a chair: the ride ends the lap too
+            }
+            Check(book.TryGet(5u, 3, out e) && e.HasFavorite && e.Favorite == 31, "SC-10", $"the longest, not the first: {e.Favorite}");
+            book.Begin(5u, 4, 90);
+            Lap(book, 4, 31);
+            book.Run(4, 31, 900f);
+            Check(book.TryGet(5u, 4, out e) && !e.HasFavorite, "SC-10", "a lap counts when it is over");
+            book.Release(4, 7u);
+            Check(book.TryGet(5u, 4, out e) && e.HasFavorite && e.FavoriteRuns == 2, "SC-10", "the last lap ends at the release");
+            book.EndLap(4);
+            book.Run(4, 32, 0f);
+            book.EndLap(4);
+            Check(book.TryGet(5u, 4, out e) && e.FavoriteRuns == 2 && !e.Tied, "SC-10", "nothing skied counts nothing");
         }
 
         private static void BookEdges()
@@ -210,17 +258,18 @@ namespace LiftBatch
             var book = new SkierDayBook<int>();
             book.Adopt(5u, 1, 90);
             book.Ride(1, 50f);
-            Check(book.TryGet(1, out SkierDayBook<int>.Entry e) && !e.Whole && e.Rides == 1, "SC-7", "found on the hill after a load: not the whole day");
+            Check(book.TryGet(5u, 1, out SkierDayBook<int>.Entry e) && !e.Whole && e.Rides == 1, "SC-7", "found on the hill after a load: not the whole day");
             book.Begin(5u, 2, 90);
-            Check(book.TryGet(2, out e) && e.Whole, "SC-7", "taken in after the load: the whole day");
-            Check(book.TryGet(1, out e) && e.Rides == 1 && !e.Whole, "SC-7", "a door on the day of the load keeps who was found on the hill");
+            Check(book.TryGet(5u, 2, out e) && e.Whole, "SC-7", "taken in after the load: the whole day");
+            Check(book.TryGet(5u, 1, out e) && e.Rides == 1 && !e.Whole, "SC-7", "a door on the day of the load keeps who was found on the hill");
             book.Ride(2, 50f);
             book.Release(2, 40u);
-            Check(book.TryGet(2, out e) && e.Released && e.ReleasedAt == 40u, "SC-7", "released");
+            Check(book.TryGet(5u, 2, out e) && e.Released && e.ReleasedAt == 40u, "SC-7", "released");
             book.Begin(5u, 2, 91);
-            Check(book.TryGet(2, out e) && !e.Released && e.Rides == 1 && e.Lodge == 91, "SC-7", "a second door on one day goes on with the counts");
+            Check(!book.TryGet(6u, 2, out e) && !e.Released && e.Rides == 0, "SC-7", "the morning after: nothing of the last day");
+            Check(book.TryGet(5u, 2, out e) && !e.Released && e.Rides == 1 && e.Lodge == 91, "SC-7", "a second door on one day goes on with the counts");
             book.End(2);
-            Check(!book.TryGet(2, out _), "SC-7", "hurt: no ski day");
+            Check(!book.TryGet(5u, 2, out _), "SC-7", "hurt: no ski day");
             for (int i = 0; i < SkierDayBook<int>.Cap + 10; i++)
                 book.Begin(6u, 1000 + i, 90);
             Check(book.Count == SkierDayBook<int>.Cap, "SC-7", $"a full book: {book.Count}");
@@ -244,12 +293,14 @@ namespace LiftBatch
         private static void Places()
         {
             foreach (SkierDoing d in (SkierDoing[])Enum.GetValues(typeof(SkierDoing)))
+                Check(R.ShowsTicket(d) == (d != SkierDoing.None && d != SkierDoing.ToLodge), "SC-9", $"{d}: the ticket row");
+            foreach (SkierDoing d in (SkierDoing[])Enum.GetValues(typeof(SkierDoing)))
                 Check((R.PlaceOf(d) == SkierPlace.None) == (d == SkierDoing.None || d == SkierDoing.Home), "SC-9", $"{d}: {R.PlaceOf(d)}");
             // the hub's words follow the enum's order (hubText.ts SKIER_DOING_TEXT, test-hub-rules T-r370.1)
             Check(string.Join(" ", Enum.GetNames(typeof(SkierDoing))) ==
-                  "None ToLodge AtLodge WalkToLift InLine OnLift Skiing SkiToLift LineDown RideDown WalkToLunch Lunch BackToLodge Home", "SC-9", "the order of the words");
+                  "None ToLodge AtLodge WalkToLift InLine OnLift Skiing SkiToLift LineDown RideDown WalkToLunch Lunch BackToLodge Home WaitFamily", "SC-9", "the order of the words");
             Check(string.Join(" ", Enum.GetNames(typeof(SkierTicket))) == "None Ticket SeasonPass DestinationPass ParkEntry", "SC-9", "the order of the tickets");
-            Check(R.PlaceOf(SkierDoing.Skiing) == SkierPlace.Trail && R.PlaceOf(SkierDoing.InLine) == SkierPlace.Lift && R.PlaceOf(SkierDoing.Lunch) == SkierPlace.Lodge, "SC-9", "the three kinds");
+            Check(R.PlaceOf(SkierDoing.Skiing) == SkierPlace.Trail && R.PlaceOf(SkierDoing.InLine) == SkierPlace.Lift && R.PlaceOf(SkierDoing.WaitFamily) == SkierPlace.Lift && R.PlaceOf(SkierDoing.Lunch) == SkierPlace.Lodge, "SC-9", "the three kinds");
         }
     }
 }

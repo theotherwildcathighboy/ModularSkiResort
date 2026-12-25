@@ -4378,6 +4378,17 @@ function run(srcDir) {
         ["left", "left", "menu", "none", "none", "none"]);
       eq("T-legend.4 the info view menu's width: its longest row, 35 rem a button and 20 rem of padding",
         [R.infoviewMenuRem([{ group: 1 }, { group: 2 }, { group: 2 }, { group: 2 }]), R.infoviewMenuRem([]), R.infoviewMenuRem(null)], [125, 20, 20]);
+      const box = (left, top, right, bottom) => ({ left, top, right, bottom }), screen = box(0, 0, 1920, 1080), hub = box(1160, 80, 1896, 580);
+      const spot = (panel, hubBox, height, min, root, rem) => { const p = R.sideCardPlace(panel, hubBox, root || screen, height, min, rem || 1); return [p.left, p.top, p.maxWidth]; };
+      eq("T-side.1 a side card stands 6 rem right of the game's panel, with a family list and without, and no wider than the space up to the hub",
+        [spot(box(10, 60, 410, 450), hub, 160, 320), spot(box(236, 60, 636, 450), hub, 160, 320), spot(box(236, 60, 636, 450), null, 160, 320), spot(box(472, 120, 1272, 900), null, 320, 640, box(0, 0, 3840, 2160), 2)],
+        [[416, null, 738], [642, null, 512], [642, null, 1272], [1284, null, 2544]]);
+      eq("T-side.2 no room beside it: under the panel. The panel too tall for that: beside it in the space there is, and with too little the hub is drawn over the card",
+        [spot(box(236, 60, 769, 620), hub, 250, 510), spot(box(236, 60, 769, 900), hub, 250, 510), spot(box(236, 60, 769, 900), hub, 250, 585)],
+        [[236, 626, 1678], [775, null, 379], [775, null, null]]);
+      eq("T-side.3 a hub under the card or left of it is not in the way, and the place counts from the card's container",
+        [spot(box(236, 60, 636, 450), box(700, 400, 1400, 900), 160, 320), spot(box(700, 60, 1100, 450), box(10, 60, 690, 500), 160, 320), spot(box(536, 60, 936, 450), null, 160, 320, box(300, 0, 1920, 1080))],
+        [[642, null, 1272], [1106, null, 808], [642, null, 972]]);
       const words = read(path.join("hub", "hubText.ts")), tx = (k) => (words.match(new RegExp("\\b" + k + ': \\["[^"]+", "([^"]*)"\\]')) || [, ""])[1];
       const optionCs = fs.readFileSync(path.join(csDir, "Settings", "LocaleEN.cs"), "utf8");
       // the areas leave the ski areas out: the option must say so in the same breath, never "every slope" or "of the map"

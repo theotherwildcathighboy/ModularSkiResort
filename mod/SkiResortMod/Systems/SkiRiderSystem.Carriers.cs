@@ -129,6 +129,7 @@ namespace SkiResortMod.Systems
                 TakeDayNote(r, d);
             else
                 AdoptDay(r);
+            m_CardBook.EndLap(r.Citizen);
             m_OnCarrier.Remove(creature);
             if (m_AdoptedSkiers.Remove(creature))
                 RejoinParty(r);   // a skier on a run at the load joins its household's party (SkiRiderSystem.PartyLine.cs)

@@ -113,7 +113,11 @@ namespace SkiResortMod.Systems
         private void NoteDayRun(in CarrierState c)
         {
             SkiResortDaySystem day = SkiResortDaySystem.Current;
-            if (day == null || c.Phase == PhaseTransfer || !m_SpineById.TryGetValue(c.SpineId, out Spine sp) || sp.U.Pos == null)
+            if (c.Phase == PhaseTransfer || !m_SpineById.TryGetValue(c.SpineId, out Spine sp) || sp.U.Pos == null)
+                return;
+            if (sp.Owner.Features.Base == RunBase.Piste)
+                m_Riders.NoteTrail(CitizenOf(c.Body), sp.Run, c.Path.SEnd - c.Path.SStart);   // the skier card's favorite trail
+            if (day == null)
                 return;
             sp.U.Sample(math.clamp(c.Path.SStart, 0f, sp.Length), out float2 from, out _, out _);
             sp.U.Sample(math.clamp(c.Path.SEnd, 0f, sp.Length), out float2 to, out _, out _);
@@ -304,8 +308,6 @@ namespace SkiResortMod.Systems
                 m_PicksUnrated++;
             else
                 m_PicksByBand[math.min((int)band, m_PicksByBand.Length - 1)]++;
-            if (sp.Owner.Features.Base == RunBase.Piste)
-                m_Riders.NoteTrail(CitizenOf(body), sp.Run);   // the skier card's favorite trail
             if (!remember)
                 return;
             if (m_LastRun.Count >= LastRunCap)
