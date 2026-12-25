@@ -602,6 +602,12 @@ namespace SkiResortMod.Systems
             }
             if (flagged.Length == 0)
                 return;
+            if (!before.Clear && plan.Clear)
+            {
+                // Check and model agree: a line just built, whose towers still stand at the game's own heights.
+                Mod.Log.Info($"Towers [fit]: {head} — low before this fit, clear after it: {flagged}");
+                return;
+            }
             var sb = new StringBuilder(2048);
             sb.Append("Towers [fit]: ").Append(head).Append(" — the problem check flags this line's real rope (").Append(flagged)
               .Append("); the fit (").Append(mode).Append(") judges the line as it stands at min floor margin ").Append(Sg(before.MinFloorMarginM))

@@ -1097,7 +1097,7 @@ namespace SkiResortMod.Systems
                         CarrierHalfWidthM = 0.47f,                                      // the crossbar 0.94 / 2
                         AxleM = 3.8674f, RopeSeatM = 0.2326f,                           // the rope at 4.10 on the lowest tower
                         AimHeightM = 3.4f,                                              // the station rope
-                        SpacingM = 10.9f, DesignSpacingM = 15f,                         // a bar every 15.2 m on average over 80 to 1,200 m: 1,200/h
+                        SpacingM = 10.9f, DesignSpacingM = 15f,                         // a bar every 15 m on average, 12.6 to 19.4 by line: 1,200/h, 930 to 1,430
                         ServeRule = ServeRuleKind.AlongLine, ServeRadiusM = FixedGrip.ServeRadiusM, TopMarginM = FixedGrip.TopMarginM,
                         FixedPerMonth = 650f, PerKmPerMonth = 250f, LineBuildPer8m = 30, ElevationCostPer10m = 3,
                         // Half a fixed-grip's price and score. Its riders ski up on the snow: no summer share.

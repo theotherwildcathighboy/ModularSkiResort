@@ -1,11 +1,11 @@
-// The T-bar's pure rules (TBarRules.cs). Where-tags `tbar/...`, TB-1 to TB-30. Pinned:
+// The T-bar's pure rules (TBarRules.cs). Where-tags `tbar/...`, TB-1 to TB-31. Pinned:
 // - The pose: the crossbar 0.80 m over the riders' feet on every even grade, the feet on the snow, the rope point in the hanger's clamp,
 //   the riders upright on their seats (TB-1 to TB-4).
 // - The eases: no jump, ready before the board window, at rest before the top wheel; the unload window at game speed 8 (TB-5 to TB-9).
 // - The band, the station rope and the towers per grade (TB-10 to TB-13). The refusals: both sides, the order, the keys (TB-14 to TB-16).
 // - Whole lines on even and wavy slopes keep the feet on the snow under a sagging rope (TB-17), a row of empty bars (TB-18).
 // - The lift tool's plan holds the reach on every grade, over a bump and on deep snow (TB-19 to TB-21), and names what it refuses (TB-22).
-// - Bends, spans, the kept line, the level top station, what a refusal counts, a base on a hill (TB-25 to TB-30).
+// - Bends, spans, the kept line, the level top station, what a refusal counts, a base on a hill, the bars per line (TB-25 to TB-31).
 
 using System;
 using System.Collections.Generic;
@@ -54,6 +54,7 @@ namespace LiftBatch
             Tb28LevelTop();
             Tb29Counted();
             Tb30BaseOnHill();
+            Tb31Pitch();
         }
 
         private static bool Check(bool cond, string where, string msg) => s_Check(cond, "tbar/" + where, msg);
@@ -788,6 +789,45 @@ namespace LiftBatch
                 foreach (float grade in new[] { 0.05f, 0.10f, 0.15f })
                     Check(Of((s, r) => 100f + grade * math.min(s, length - 14f), baseIsB, out plane) == TBarRefusal.None, "TB-30", $"{grade * 100f:F0} % at the base: {Of((s, r) => 100f + grade * math.min(s, length - 14f), baseIsB, out plane)}");
             }
+        }
+
+        /// <summary>The bars that the game hangs on planned lines. It rounds down in each span (EvenSpacingCount), and the planner's spans are 45 to
+        /// 50 m, so 10.9 is the spacing whose average is the design pitch of 15 m: one step smaller or larger misses it by a bar a span.</summary>
+        private static void Tb31Pitch()
+        {
+            LiftTypeDef tbar = SkiCatalog.LiftById("tbar");
+            var plans = new List<LiftTowerPlan>();
+            foreach (float grade in new[] { 0.08f, 0.15f, 0.22f, 0.30f })
+                for (float length = 150f; length <= 1200f; length += 43.7f)
+                {
+                    float len = length;
+                    LiftTowerPlan plan = PlanOf((s, r) => Even(s, len, grade, 14f), len, out LiftTerrainSampler _);
+                    if (plan.Clear)
+                        plans.Add(plan);
+                }
+            Check(plans.Count > 80, "TB-31", $"only {plans.Count} lines were planned");
+            float Mean(float spacing, out float lo, out float hi)
+            {
+                float sum = 0f;
+                lo = float.MaxValue;
+                hi = 0f;
+                foreach (LiftTowerPlan plan in plans)
+                {
+                    int bars = 0;
+                    foreach (LiftPlanSpan span in plan.Spans)
+                        bars += SkiCatalog.EvenSpacingCount(span.LengthM, spacing);
+                    float pitch = (plan.LengthM + (float)LiftPitchRules.TerminalRunsM("tbar")) / math.max(1, bars);
+                    sum += pitch;
+                    lo = math.min(lo, pitch);
+                    hi = math.max(hi, pitch);
+                }
+                return sum / plans.Count;
+            }
+            float mean = Mean(tbar.SpacingM, out float min, out float max), less = Mean(10.4f, out float _, out float _), more = Mean(11.4f, out float _, out float _);
+            Check(math.abs(mean - tbar.DesignSpacingM) < 0.05f * tbar.DesignSpacingM, "TB-31", $"a bar every {F(mean)} m on average, the design is {F(tbar.DesignSpacingM)}");
+            Check(math.abs(mean - tbar.DesignSpacingM) < math.min(math.abs(less - tbar.DesignSpacingM), math.abs(more - tbar.DesignSpacingM)), "TB-31", $"another spacing is nearer: {F(less)} or {F(more)}");
+            Check(min > 12f && max < 20f, "TB-31", $"a bar every {F(min)} to {F(max)} m");
+            Report.Add($"bars on {plans.Count} planned lines: every {F(mean)} m on average ({F(min)} to {F(max)}); spacing 10.4 gives {F(less)}, 11.4 gives {F(more)}");
         }
 
         /// <summary>The other lift types keep one cap, one floor and the shortest member first.</summary>
