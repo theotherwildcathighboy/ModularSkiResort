@@ -733,7 +733,9 @@ type Game.SceneFlow.GameManager class 1eecd4ac82
 type Game.Serialization.ClearSystem class a188a4d32a
 type Game.Serialization.FilterLoadedSystem class 4e1d36fd13
 type Game.Serialization.GroupCreatureSystem class 460edefea3
+type Game.Serialization.IPreSerialize interface f337bf9582
 type Game.Serialization.LoadGameSystem class cd00dc073f
+type Game.Serialization.PreSerialize class 2a38a3968b
 type Game.Serialization.PrimaryPrefabReferencesSystem class ef29316faf
 type Game.Serialization.RequiredComponentSystem class b646e8d719
 type Game.Serialization.ResolvePrefabsSystem class 1e24f65729

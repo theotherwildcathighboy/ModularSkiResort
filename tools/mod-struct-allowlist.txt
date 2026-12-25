@@ -90,3 +90,8 @@ SkiGladeCleanupSystem.cs Cascade 1 | one batched owner-cascade delete of the orp
 SkiRunGateCascadeSystem.cs Cascade 1 | one batched owner-cascade delete of the runs of a deleted sign (edit)
 SkiSyncSystem.cs Apply 1 | a patrol building's sub-object rebuild event, one per sync step (old saves, rare)
 SubObjectRetrofitSystem.cs Pass 1 | a sub-object rebuild event per building that misses rows (load retrofit, once per building)
+
+# Dev builds only (SKI_DEV): the T-bar look test, idle in every session until the test bridge starts it
+TBarLookSystem.Debug.cs CreateCarrier 10 | at most two rider carriers per look test, at its start; the riders board them in the same frame
+TBarLookSystem.Debug.cs CreateSkis 1 | at most four pairs of skis per look test, at its start; posed in the same frame
+TBarLookSystem.Debug.cs TakeDown 2 | the carriers and skis deleted when the look test ends, after its riders left them this frame

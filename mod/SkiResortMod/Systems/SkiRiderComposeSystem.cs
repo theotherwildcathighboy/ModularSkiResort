@@ -304,6 +304,9 @@ namespace SkiResortMod.Systems
             m_RiderSystem.CopySeated(m_Bodies, m_Vehicles);
             int skierStart = m_Bodies.Length;
             m_CarrierSystem.CopySeated(m_Bodies, m_Vehicles);
+#if SKI_DEV
+            TBarLookSystem.Current?.CopySeated(m_Bodies, m_Vehicles);   // the T-bar look test's riders (dev builds only)
+#endif
             if (m_Bodies.Length == 0)
                 return;
             var job = new ComposeJob

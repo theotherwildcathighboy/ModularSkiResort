@@ -655,6 +655,13 @@ namespace SkiResortMod
             // (ResidentAISystem's next tick deletes a passenger whose vehicle has no PrefabRef, :1136-1140). The job writes the carriers'
             // Transform before Rendering, where SkiRiderComposeSystem composes the drawn skiers.
             updateSystem.UpdateBefore<SkiCarrierSystem, SkiCustodyHeal>(SystemUpdatePhase.Modification4B);
+#if SKI_DEV
+            // The T-bar look test (dev builds only, idle until the test bridge starts it). In the ski carriers' place for the same reasons:
+            // its carriers' Transform is written before Rendering composes the riders, its deleted ones pass the frame's later phases. The
+            // PreSerialize hook takes the test down before BeginPrefabSerializationSystem and SerializerSystem read the world for a save.
+            updateSystem.UpdateBefore<TBarLookSystem, SkiCustodyHeal>(SystemUpdatePhase.Modification4B);
+            updateSystem.UpdateBefore<Game.Serialization.PreSerialize<TBarLookSystem>>(SystemUpdatePhase.Serialize);
+#endif
             // The riders' gear off the runs (chairs, lift lines). Load-bearing: Modification4B right AFTER ChairPinSystem, whose
             // mover job writes the chairs' Transform this frame (the pose job reads it on Dependency), and so after SkiRiderSystem and
             // SkiCarrierSystem (anchored before vanilla's 4B ride cleanup, ahead of every mod UpdateAt): a rider that boarded, unloaded

@@ -53,6 +53,7 @@ namespace SkiTestBridge
                 case "chirp": return ChirpCommand(args);   // TestBridgeSystem.Chirp.cs
                 case "patrol": return PatrolCommand(args);   // TestBridgeSystem.Patrol.cs
                 case "skier": return SkierCommand(args);
+                case "tbar": return TBarCommand(args);   // the T-bar look test: start, read, stop (TestBridgeSystem.TBar.cs)
                 case "outfits": return OutfitsCommand(args);   // the winter outfits, the warm pools, the drawn pick check (TestBridgeSystem.Outfits.cs)
                 case "livemap": return LiveMapCommand(args);   // the live:// trail map texture spike (dev only)
                 case "labels": return LabelsCommand();   // trail and plan label counts (drawn, hidden as too narrow) and state (TestBridgeSystem.Labels.cs)

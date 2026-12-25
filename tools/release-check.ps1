@@ -126,7 +126,7 @@ if ($dllMissing.Count -eq 0) { Add-Result "dll" "PASS" "SkiResortMod.dll and Ski
 else { Add-Result "dll" "FAIL" ("missing: {0}" -f ($dllMissing -join ", ")) }
 
 # devsurface: member and type names live in the metadata string heap as UTF-8, so a Latin-1 read finds them as plain text
-$devNames = @("QuickRunsDevUISystem", "BuildSkiResortDebugUI", "BuildSkiResortHubDebugUI", "DevRequest", "OnProbePlaceStation")
+$devNames = @("QuickRunsDevUISystem", "BuildSkiResortDebugUI", "BuildSkiResortHubDebugUI", "DevRequest", "OnProbePlaceStation", "TBarLookSystem")
 $dllPath = Join-Path $DeployDir "SkiResortMod.dll"
 if (-not (Test-Path -LiteralPath $dllPath)) {
     Add-Result "devsurface" "FAIL" "no SkiResortMod.dll to check"
