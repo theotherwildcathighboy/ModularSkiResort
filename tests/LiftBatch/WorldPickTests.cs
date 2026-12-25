@@ -10,8 +10,8 @@
 // - WP-7  the outline pick: the smallest ring holding the point (a cat track across a piste, a trail inside a bowl), none outside, the
 //         shoelace area, a concave ring's notch is outside.
 // - WP-8  the priority: vanilla first, then a cim, then a trail; an empty click that closes an open panel opens no trail.
-// - WP-9  the click and hover gates.
-// - WP-10 a seated cim on a tilted chair (up rotated 20 deg) and a child-height capsule are still hit at the torso.
+// - WP-9  the click and hover gates (WP-9b: photo mode).
+// - WP-10 a seated cim on a tilted chair (up rotated 20 deg) and a child-height capsule are hit. WP-11 the cost of one click.
 
 using System;
 using System.Collections.Generic;
@@ -26,6 +26,9 @@ namespace LiftBatch
         private static Func<bool, string, string, bool> s_Check;
 
         private static bool Check(bool ok, string where, string msg) => s_Check(ok, where, msg);
+
+        /// <summary>The measured click cost (WP-11), printed by Program.</summary>
+        public static readonly List<string> Report = new List<string>();
 
         private static readonly float FovTan = math.tan(math.radians(30f));
         private const float RayLen = 20000f;
@@ -43,6 +46,8 @@ namespace LiftBatch
             Priority();
             Gates();
             Tilted();
+            ClickCost(500);
+            ClickCost(2000);
         }
 
         private static R.Body Stand(float x, float y, float z) => new R.Body { Feet = new float3(x, y, z), Up = new float3(0f, 1f, 0f) };
@@ -206,14 +211,56 @@ namespace LiftBatch
 
         private static void Gates()
         {
-            Check(R.ClickQualifies(true, true, true, true), "pick/WP-9", "click: all true");
-            Check(!R.ClickQualifies(false, true, true, true), "pick/WP-9", "click: the editor");
-            Check(!R.ClickQualifies(true, false, true, true), "pick/WP-9", "click: another tool");
-            Check(!R.ClickQualifies(true, true, false, true), "pick/WP-9", "click: no press");
-            Check(!R.ClickQualifies(true, true, true, false), "pick/WP-9", "click: over the UI");
+            Check(R.ClickQualifies(true, true, true, true, true), "pick/WP-9", "click: all true");
+            Check(!R.ClickQualifies(false, true, true, true, true), "pick/WP-9", "click: the editor");
+            Check(!R.ClickQualifies(true, false, true, true, true), "pick/WP-9", "click: another tool");
+            Check(!R.ClickQualifies(true, true, false, true, true), "pick/WP-9", "click: no press");
+            Check(!R.ClickQualifies(true, true, true, false, true), "pick/WP-9", "click: over the UI");
+            Check(!R.ClickQualifies(true, true, true, true, false), "pick/WP-9b", "click: photo mode");
             Check(R.HoverQualifies(true, true, true, true), "pick/WP-9", "hover: all true");
             Check(!R.HoverQualifies(true, true, true, false), "pick/WP-9", "hover: piste map not drawn");
             Check(!R.HoverQualifies(true, true, false, true), "pick/WP-9", "hover: over the UI");
+        }
+
+        /// <summary>One whole click on a 25 % slope from 2.5 km away: the terrain march, every rider and 200 outlines of 64 points (the rider
+        /// is missed on purpose, so the outlines run too). The median of 41 clicks. The entity reads of the game are not in it.</summary>
+        private static void ClickCost(int riders)
+        {
+            var rng = new System.Random(riders);
+            Func<float2, float> slope = p => 0.25f * p.y;
+            var bodies = new List<R.Body>(riders);
+            for (int i = 0; i < riders; i++)
+            {
+                var at = new float2((float)rng.NextDouble() * 3000f - 1500f, (float)rng.NextDouble() * 1500f + 600f);
+                bodies.Add(Stand(at.x, slope(at), at.y));
+            }
+            var rings = new List<float2[]>();
+            for (int i = 0; i < 200; i++)
+            {
+                var c = new float2((float)rng.NextDouble() * 3000f - 1500f, (float)rng.NextDouble() * 1500f);
+                var ring = new float2[64];
+                for (int k = 0; k < ring.Length; k++)
+                    ring[k] = c + 60f * new float2(math.cos(k * math.PI / 32f), math.sin(k * math.PI / 32f));
+                rings.Add(ring);
+            }
+            float3 eye = new float3(0, 900, -1800);
+            float3 d = Dir(eye, new float3(20, slope(new float2(20, 300)), 300));   // 300 m below the lowest rider
+            var ms = new List<double>();
+            int cim = 0, samples = 0;
+            for (int i = 0; i < 41; i++)
+            {
+                long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+                bool hit = R.TerrainHit(eye, d, RayLen, slope, out float t, out samples);
+                cim = R.PickBody(eye, d, RayLen, bodies, FovTan, (hit ? t : RayLen) + R.TerrainSlackM, out _);
+                R.PickOutline((eye + d * t).xz, rings, out _);
+                ms.Add((System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency);
+            }
+            double first = ms[0];
+            ms.Sort();
+            double median = ms[ms.Count / 2];
+            Report.Add($"{riders} skiers: a click takes {median:F3} ms (the first {first:F3} ms), {samples} terrain samples, {rings.Count} outlines");
+            Check(cim < 0, "pick/WP-11", $"{riders} skiers: the ray misses them all, got {cim}");
+            Check(median < 5.0, "pick/WP-11", $"{riders} skiers: {median:F2} ms (want under 5)");
         }
 
         private static void Tilted()

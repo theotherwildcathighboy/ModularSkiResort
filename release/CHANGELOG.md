@@ -206,6 +206,7 @@ Notes...
 - Night skiing at one ski area no longer keeps the snow groomers of the others at the shed.
 - Ski areas without a name of their own keep their number when you place another Welcome Sign.
 - The hub now also switches to the ski area of a lodge, ski school, patrol building or bus depot you place, as it does for trails and lift stations.
+- In photo mode, a click on a skier or a trail no longer selects anything. Until now it could close photo mode or open the hub.
 - Several texts in the mod's options were wrong or hard to understand. They are corrected and shorter.
 
 ## 1.1.3 (PDX version 10, 2026-12-22)

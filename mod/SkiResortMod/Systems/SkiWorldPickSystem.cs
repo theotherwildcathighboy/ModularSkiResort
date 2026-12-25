@@ -15,6 +15,7 @@ using Game;
 using Game.Audio;
 using Game.Citizens;
 using Game.Common;
+using Game.Input;
 using Game.Prefabs;
 using Game.Rendering;
 using Game.Simulation;
@@ -126,11 +127,12 @@ namespace SkiResortMod.Systems
             try
             {
                 bool defaultTool = m_ToolSystem.activeTool == m_DefaultTool;
-                bool overWorld = (m_ToolRaycast.raycastFlags & (RaycastFlags.DebugDisable | RaycastFlags.UIDisable)) == 0;
+                bool overWorld = (m_ToolRaycast.raycastFlags & (RaycastFlags.DebugDisable | RaycastFlags.UIDisable |
+                                                                RaycastFlags.FreeCameraDisable)) == 0;
                 UpdateHover(defaultTool, overWorld);
                 UnityEngine.InputSystem.Mouse mouse = UnityEngine.InputSystem.Mouse.current;
                 bool pressed = mouse != null && mouse.leftButton.wasPressedThisFrame;
-                if (WorldPickRules.ClickQualifies(m_Game, defaultTool, pressed, overWorld))
+                if (WorldPickRules.ClickQualifies(m_Game, defaultTool, pressed, overWorld, pressed && ToolInputOpen()))
                     Click();
             }
             catch (Exception e)
@@ -151,6 +153,14 @@ namespace SkiResortMod.Systems
         }
 
         // ================================================================ the click
+
+        /// <summary>The game's "Tool" action map is on. Photo mode and every blocking panel close it (EngineNotes), so the default
+        /// tool selects nothing there. A selection would also close photo mode.</summary>
+        private static bool ToolInputOpen()
+        {
+            InputManager input = InputManager.instance;
+            return input != null && input.TryFindActionMap(InputManager.kToolMap, out ProxyActionMap map) && map.enabled;
+        }
 
         private void Click()
         {
