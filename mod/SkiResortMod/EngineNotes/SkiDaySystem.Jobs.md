@@ -24,7 +24,9 @@ the cap). The ring record is 108.
   - Step B (an area Open, a knob on, under the cap): the candidate walk and the claim. The claim writes `Leisure.m_TargetAgent` +
     `m_LastPossibleFrame` and one `TripNeeded`. For a Car-class claim without a parked car, it also writes the `CitizenBehaviorSystem`
     car-reserve queue.
-  - The job writes nothing else. It makes no structural change and uses no command buffer.
+  - Step C (05:00 to 11:00): the pass holders' own plans, after step B in the same room and the same lots. It writes the list `Plans`. The next
+    pass hands them over (`SkiDaySystem.md`, "Pass holders").
+  - The job writes nothing else to vanilla state. It makes no structural change and uses no command buffer.
 - `CensusJob` (first pass after a load, then each game hour). It counts tourist households (DUMP), lodge occupants by kind and attraction
   outings still Traveling to a sign or lodge. Measure only.
 - `NearJob` (every `Tuning.NearScanPasses` passes with an area, on the hour and on the timed `[cost]` pass. `SkiDaySystem` schedules it
