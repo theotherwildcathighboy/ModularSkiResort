@@ -38,7 +38,8 @@ export function bandRowsOf(problems: readonly ProblemRow[] | null | undefined, s
   const out: ProblemRow[] = [];
   for (const p of problems ?? []) {
     if (!p || !sameEntity(p.sign, sign)) continue;
-    if (p.severity >= 1 && p.code !== PROBLEM.Factor && LIFT_FACT_CODES.indexOf(p.code) < 0 && problemVariant(p) !== null) out.push(p);
+    if (p.severity >= 1 && p.code !== PROBLEM.Factor && LIFT_FACT_CODES.indexOf(p.code) < 0 && TRAIL_FACT_CODES.indexOf(p.code) < 0
+      && problemVariant(p) !== null) out.push(p);
   }
   return out;
 }
@@ -47,6 +48,10 @@ export function bandRowsOf(problems: readonly ProblemRow[] | null | undefined, s
  *  nothing in the game (shown only), so the band leaves them out (a 7 ft span read as a standing problem on every view) and the lift's
  *  own row in the Lifts view shows them (liftFactsOf). */
 export const LIFT_FACT_CODES: readonly number[] = [PROBLEM.LiftBend, PROBLEM.LiftTrainLimit, PROBLEM.LiftLowSpan];
+
+/** The trail facts the band leaves out: a loose trail end stood there all year and pushed the real problems into "more". The trail's own row marks it
+ *  (RunRow.joinTop / joinBottom: the warning glyph, its tooltip and Connect). */
+export const TRAIL_FACT_CODES: readonly number[] = [PROBLEM.TrailLooseEnd];
 
 /** The geometry facts (LIFT_FACT_CODES) of one lift row of an area, matched by the lift's row name (C# names the row `name`), in C#'s
  *  order. */
@@ -2932,6 +2937,12 @@ export function closedSeasonLine(l: ResortLive | null | undefined, waiting: bool
   if (waiting && (open || season === LODGE_SEASON.Spring)) return "convert";
   if (open) return "snow";
   return l && (own || todayAutumn(l)) ? "autumn" : "summer";
+}
+
+/** The Trails, Lifts and Buildings tiles show how many the area has, not "0 / 8", while the area is closed for the season (the status line's summer and
+ *  off-season lines). In the open season with no open trail, at night or in a storm the open count is the news and stays. */
+export function tilesOffSeason(l: ResortLive | null | undefined, waiting: boolean): boolean {
+  return todaySummer(l ?? null) && closedWhy(l, waiting) === "offSeason";
 }
 
 /** Months before the climate winter a trail may open (C# SnowGunPlumeRules.OpenMonthsBeforeWinter). */

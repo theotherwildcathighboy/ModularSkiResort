@@ -3042,6 +3042,11 @@ $tabH: calc(24rem * var(--fontScale));
   padding-bottom: 8rem;   // r65: the button sat 4 under the slider thumb and the same 4 above the next label, 15 under the track: more room below, so it reads as centered between the two
 }
 
+// The area uses the default: the button is not drawn, its room stays (a row that comes would push the rows under the pointer).
+.priceDefaultOff {
+  visibility: hidden;
+}
+
 // T284: the pass plan's 12-month strip (MoneyView MonthStrip): two rows of six chips in season order. Off = dim, on sale = green, a
 // rise = amber (the --hubGood / --hubCaution tokens); winter months carry a light bottom edge, the month now an accent outline.
 .monthStrip {

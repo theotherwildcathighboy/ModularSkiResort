@@ -937,7 +937,8 @@ namespace SkiResortMod
                 { "SkiResort.Hub.PROBLEM_GROUP[TrailLooseEnd]", "{N} trail ends stop short of another trail" },
                 { "SkiResort.Hub.PROBLEM_GROUP[TrailLooseEndMore]", "{N} more trail ends" },
                 { "SkiResort.Hub.TILE_TIP_POWERED", "Running with power: {N}" },
-                { "SkiResort.Hub.TILE_TIP_CLOSED", "Closed now: {N}" },   // the Trails and Lifts tiles' closed count
+                { "SkiResort.Hub.TILE_TIP_CLOSED", "Closed now: {N}" },
+                { "SkiResort.Hub.TILE_TIP_OPEN", "Open now: {N}" },   // the Trails and Lifts tiles' closed count
                 { "SkiResort.Hub.TILE_TIP_READY", "Snow to open: {N}" },  // the Trails tile while no lift takes riders
                 // The Lifts tile's complete lifts that carry nobody now (closed, no power, chairs stopped).
                 { "SkiResort.Hub.TILE_TIP_LIFTS_OFF", "Not running now: {N}" },
@@ -957,6 +958,8 @@ namespace SkiResortMod
                 { "SkiResort.Hub.PAGE_NAME[Guests.Tickets]", "Lift tickets" },
                 { "SkiResort.Hub.PAGE_NAME[Guests.Parking]", "Car spaces" },
                 { "SkiResort.Hub.PAGE_NAME[Guests.Seats]", "Lodge seats" },
+                { "SkiResort.Hub.PAGE_NAME[Money.Prices]", "Prices" },
+                { "SkiResort.Hub.PAGE_NAME[Money.Pass]", "Season pass" },
                 { "SkiResort.Hub.PAGE_NAME[Money.Income]", "Income" },
                 { "SkiResort.Hub.PAGE_NAME[Money.Costs]", "Running costs" },
                 { "SkiResort.Hub.PAGE_NAME[Money.Net]", "Net" },
@@ -2124,6 +2127,8 @@ namespace SkiResortMod
                 { "SkiResort.Hub.MONEY_TICKETS_TIP", "Each paying guest's ticket price, paid on arrival." },
                 { "SkiResort.Hub.SECTION[Costs]", "Running costs" },
                 { "SkiResort.Hub.SECTION[Income]", "Income" },
+                { "SkiResort.Hub.SECTION[Prices]", "Prices" },
+                { "SkiResort.Hub.SECTION[Pass]", "Season pass" },
                 { "SkiResort.Hub.MONEY_ROW[Runs]", "Trails" },
                 { "SkiResort.Hub.MONEY_ROW[Bus]", "Ski bus" },
                 { "SkiResort.Hub.MONEY_TIP[BusBooked]", "A coach bill from earlier this month. Ski Bus Depots no longer have one." },
@@ -2429,6 +2434,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.CONVERT_LINE[Status]", "Closed · old runs wait for conversion" },
                 { "SkiResort.Hub.CONVERT_LINE[Today]", "The old runs stay closed until they are converted." },
                 { "SkiResort.Hub.STATUS_LINE_SNOW", "Closed: waiting for snow" },
+                { "SkiResort.Hub.STATUS_LINE_SNOW[Temp]", "Closed: waiting for snow · {TEMP} at the top" },
                 { "SkiResort.Hub.TODAY[WinterClosed]", "The trails wait for snow. Each opens in the morning." },
                 { "SkiResort.Hub.TODAY[WinterPump]", "Pump houses make snow in cold air." },
                 { "SkiResort.Hub.TODAY[WinterTram]", "Only trams are open, for sightseeing. The trails wait for snow." },
@@ -2685,9 +2691,11 @@ namespace SkiResortMod
                 // The season pass line (PRICE = the pass price) and the price / pass tooltip lines (N = 4, the pass limit in tickets).
                 // PRICE = the early price (the slider's). The [Demand] variant is drawn while the sale months are not known.
                 { "SkiResort.Hub.MONEY_PASS_LINE", "Season pass, early price {PRICE}" },
-                { "SkiResort.Hub.MONEY_PASS_LINE[Auto]", "Season pass {PRICE} · automatic: {N} day tickets of {TICKET}" },
-                { "SkiResort.Hub.MONEY_PASS_LINE[AutoPart]", "Season pass {PRICE} · automatic: {N} day tickets" },
-                { "SkiResort.Hub.MONEY_PASS_TIP[AutoPart]", "This price counts the ticket up to the best one here and the season's length. At most {MAX}." },
+                { "SkiResort.Hub.MONEY_PASS_LINE[Auto]", "Season pass {PRICE} · automatic" },
+                { "SkiResort.Hub.MONEY_PASS_LINE[Next]", "Next season's pass, early price {PRICE}" },
+                { "SkiResort.Hub.MONEY_PASS_LINE[AutoNext]", "Next season's pass {PRICE} · automatic" },
+                { "SkiResort.Hub.MONEY_PASS_TIP[AutoWhole]", "The automatic price is {N} day tickets of {TICKET}." },
+                { "SkiResort.Hub.MONEY_PASS_TIP[AutoPart]", "The automatic price is {N} day tickets. It counts the ticket up to the best one here and the season's length. At most {MAX}." },
                 { "SkiResort.Hub.MONEY_SALE_LINE[None]", "No pass sales yet" },
                 { "SkiResort.Hub.MONEY_PASS_LINE[Demand]", "Season pass, early price {PRICE} · {WORD}" },
                 { "SkiResort.Hub.MONEY_PRICE_TIP[Above]", "Above {FULL}, guests on a tight budget stay away first." },
@@ -2712,17 +2720,16 @@ namespace SkiResortMod
                 { "SkiResort.Hub.MONEY_DEST_LINE", "Destination pass {FEE} a day · {PCT} of tourists" },
                 // The line under the pass slider: the price a household pays now and the demand word of that price.
                 { "SkiResort.Hub.MONEY_SALE_LINE[Opening]", "Current {PRICE} through {MONTH} · {WORD}" },
-                { "SkiResort.Hub.MONEY_SALE_LINE[Stepped]", "Current {PRICE2} (+{PCT}) through {MONTH2} · {WORD}" },
-                { "SkiResort.Hub.MONEY_SALE_LINE[SteppedFlat]", "Current {PRICE2} through {MONTH2} · {WORD}" },
+                { "SkiResort.Hub.MONEY_SALE_LINE[Fixed]", "Fixed this season: {PRICE} through {MONTH} · {WORD}" },
                 { "SkiResort.Hub.MONEY_SALE_LINE[Closed]", "Pass sales open in {MONTH} · {WORD}" },
                 { "SkiResort.Hub.MONEY_PASS_TIP[Limit]", "Nobody buys a pass at {N} times the lift ticket price or more." },
                 // The rise line, the next season's plan, the value left of a winter buyer.
                 { "SkiResort.Hub.MONEY_RISE_LINE", "Each price rise +{PCT}" },
                 { "SkiResort.Hub.MONEY_PASS_NEXT", "Next season: early {PRICE}, on sale {MONTH} to {MONTH2}" },
-                { "SkiResort.Hub.MONEY_SALE_OUT[Trails]", "Sold out: {N} passes · trails and price allow {MAX}" },
-                { "SkiResort.Hub.MONEY_SALE_OUT[Lodges]", "Sold out: {N} passes · lodges and price allow {MAX}" },
-                { "SkiResort.Hub.MONEY_SALE_OUT[Lifts]", "Sold out: {N} passes · lifts and price allow {MAX}" },
-                { "SkiResort.Hub.MONEY_SALE_TIP[Room]", "A pass covers a household. Sold so far: {N}. The sale stops at {MAX}." },
+                { "SkiResort.Hub.MONEY_SALE_OUT[Trails]", "Sold out: {N} valid passes · trails and price allow {MAX}" },
+                { "SkiResort.Hub.MONEY_SALE_OUT[Lodges]", "Sold out: {N} valid passes · lodges and price allow {MAX}" },
+                { "SkiResort.Hub.MONEY_SALE_OUT[Lifts]", "Sold out: {N} valid passes · lifts and price allow {MAX}" },
+                { "SkiResort.Hub.MONEY_SALE_TIP[Room]", "A pass covers a household and ends when it leaves the city. Valid now: {N}. The sale stops at {MAX}." },
                 { "SkiResort.Hub.MONEY_PASS_TIP[SeasonWorth]", "A pass for this ski season is worth {PCT} of one for the map's own." },
                 { "SkiResort.Hub.MONEY_SALE_TIP[ValueLeft]", "A pass bought now is worth {PCT} of one for the whole season, so fewer households buy." },
                 { "SkiResort.Hub.MONEY_ROW[Natural]", "Natural trails · {HA}" },
@@ -2756,6 +2763,7 @@ namespace SkiResortMod
                 // The Buildings view and tile, the row words (hubText.ts, identical text, gate R4).
                 { "SkiResort.Hub.TILE[Buildings]", "Buildings" },
                 { "SkiResort.Hub.TILE_TIP[Buildings]", "Open now, of all buildings in this ski area, merged ones too." },
+                { "SkiResort.Hub.TILE_TIP[OffSeason]", "The number in this ski area. The area is closed for the season." },
                 { "SkiResort.Hub.BUILDINGS_EMPTY", "No buildings yet." },
                 { "SkiResort.Hub.BUILDINGS_ROW[Seats]", "Seats" },
                 { "SkiResort.Hub.BUILDINGS_TIP[Closed]", "The resort closes it in the off-season." },

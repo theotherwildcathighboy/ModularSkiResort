@@ -310,7 +310,7 @@ const SHOTS = [
   ["runs-all-1440", 1440, { scenario: BIG, view: 1 }],
   ["lifts-all-1080", 1080, { scenario: BIG, view: 2 }],
   ["guests-fold-tickets-2160", 2160, { scenario: ASH, view: 4, fold: 2 }],
-  ["finances-fold-costs-2160-fs125", 2160, { scenario: ASH, view: 5, fold: 0, fs: 1.25 }],
+  ["finances-fold-costs-2160-fs125", 2160, { scenario: ASH, view: 5, foldText: "^Income", fs: 1.25 }],
   ["history-1440-fs125", 1440, { scenario: ASH, view: 6, fs: 1.25 }],
   ["buildings-tab-1080", 1080, { scenario: ASH, view: 0, tab: "buildings" }],
   ["lifts-tab-generator-1080", 1080, { scenario: ASH, view: 0, tab: "lifts" }],
@@ -348,7 +348,7 @@ const T142 = [
   ["guests-fold1-1080", 1080, { scenario: ASH, view: 4, fold: 1 }],
   ["guests-fold2-1080", 1080, { scenario: ASH, view: 4, fold: 2 }],
   ["finances-1080", 1080, { scenario: ASH, view: 5 }],
-  ["finances-fold0-1080", 1080, { scenario: ASH, view: 5, fold: 0 }],
+  ["finances-fold0-1080", 1080, { scenario: ASH, view: 5, foldText: "^Income" }],
   ["finances-fold1-1080", 1080, { scenario: ASH, view: 5, fold: 1 }],
   ["history-1080", 1080, { scenario: ASH, view: 6 }],
   ["history-1440-fs125", 1440, { scenario: ASH, view: 6, fs: 1.25 }],
@@ -564,8 +564,8 @@ for (const h of [1080, 2160]) {
 const PICK = "Ash Flat, no tool on (runs, lifts, problems)";
 const DRAW = "Drawing a run, Ash Flat (runs, lifts, problems)";
 const R3SLIDERS_BEFORE = [
-  ["s01-money-price-1080", 1080, { scenario: ASH, view: 5, fold: 0 }],
-  ["s02-money-price-tip-1080", 1080, { scenario: ASH, view: 5, fold: 0, hover: "Ticket" }],
+  ["s01-money-price-1080", 1080, { scenario: ASH, view: 5, foldText: "^Prices" }],
+  ["s02-money-price-tip-1080", 1080, { scenario: ASH, view: 5, foldText: "^Prices", hover: "Ticket" }],
   ["s05-draw-run-1080", 1080, { scenario: DRAW, view: 1 }],
   ["s05b-draw-guns-tip-1080", 1080, { scenario: DRAW, view: 1, hover: "60 m" }],
   ["s06-tree-tool-1080", 1080, { scenario: ASH, view: 1 }],
@@ -576,12 +576,12 @@ const R3SLIDERS = R3SLIDERS_BEFORE.concat([
   ["s03-run-picked-1080", 1080, { scenario: PICK, view: 1, clickRun: "Run 4" }],
   ["s04-run-guns-tip-1080", 1080, { scenario: PICK, view: 1, clickRun: "Run 4", hover: "90 m" }],
   ["s04b-cattrack-lights-tip-1080", 1080, { scenario: PICK, view: 1, clickRun: "Cat Track", hover: "Off" }],
-  ["s02b-money-price-tip-1080", 1080, { scenario: ASH, view: 5, fold: 0, hoverSel: '.h-panel [class*="sr-priceRowText_"]' }],
-  ["s08-money-pass-tip-1080", 1080, { scenario: ASH, view: 5, fold: 0, hoverSel: '.h-panel [class*="sr-priceRowText_"]', hoverIdx: 1 }],
-  ["s09-money-price-2160", 2160, { scenario: ASH, view: 5, fold: 0 }],
+  ["s02b-money-price-tip-1080", 1080, { scenario: ASH, view: 5, foldText: "^Prices", hoverSel: '.h-panel [class*="sr-priceRowText_"]' }],
+  ["s08-money-pass-tip-1080", 1080, { scenario: ASH, view: 5, foldText: "^Season pass", hoverSel: '.h-panel [class*="sr-priceRowText_"]', hoverIdx: 2 }],
+  ["s09-money-price-2160", 2160, { scenario: ASH, view: 5, foldText: "^Prices" }],
   ["s10-run-picked-2160", 2160, { scenario: PICK, view: 1, clickRun: "Run 4" }],
-  ["s11-price-dragging-1080", 1080, { scenario: ASH, view: 5, fold: 0, drag: [0, 0.325, 0.6, false] }],
-  ["s12-price-released-1080", 1080, { scenario: ASH, view: 5, fold: 0, drag: [0, 0.325, 0.6, true] }],
+  ["s11-price-dragging-1080", 1080, { scenario: ASH, view: 5, foldText: "^Prices", drag: [0, 0.325, 0.6, false] }],
+  ["s12-price-released-1080", 1080, { scenario: ASH, view: 5, foldText: "^Prices", drag: [0, 0.325, 0.6, true] }],
   ["s13-guns-released-1080", 1080, { scenario: PICK, view: 1, clickRun: "Run 4", drag: [0, 0.45, 0.9, true] }],
   ["s14-tree-click-1080", 1080, { scenario: ASH, view: 1, drag: [0, 1, 1, true] }],
 ]);
@@ -604,27 +604,27 @@ L3.push(
   ["l3-06-close-tip-1080", 1080, { scenario: PICK, view: 2, clickLift: "Meadow Quad", hover: "Close lift" }],
   ["l3-07-follow-tip-1080", 1080, { scenario: PICK, view: 2, clickLift: "Meadow Quad", hover: "Follow a skier" }]);
 const R3PRICE = [
-  ["p01-money-price-pass-1080", 1080, { scenario: ASH, view: 5, fold: 0 }],
-  ["p02-price-120-tip-1080", 1080, { scenario: ASH, view: 5, fold: 0, drag: [0, 0.5, 0.6, true], hoverSel: PRICE_TEXT }],
-  ["p03-price-65-tip-1080", 1080, { scenario: ASH, view: 5, fold: 0, hoverSel: PRICE_TEXT }],
-  ["p04-price-drag-held-40-1080", 1080, { scenario: ASH, view: 5, fold: 0, drag: [0, 0.5, 0.2, false] }],
-  ["p05-price-drag-held-160-1080", 1080, { scenario: ASH, view: 5, fold: 0, drag: [0, 0.5, 0.8, false] }],
-  ["p06-price-200-tip-1080", 1080, { scenario: ASH, view: 5, fold: 0, drag: [0, 0.5, 1, true], hoverSel: PRICE_TEXT }],
-  ["p07-pass-520-tip-1080", 1080, { scenario: ASH, view: 5, fold: 0, drag: [1, PASS_AT(260), PASS_AT(520), true], hoverSel: PRICE_TEXT, hoverIdx: 1 }],
-  ["p08-pass-160-tip-1080", 1080, { scenario: ASH, view: 5, fold: 0, drag: [1, PASS_AT(260), PASS_AT(160), true], hoverSel: PRICE_TEXT, hoverIdx: 1 }],
-  ["p09-pass-260-tip-1080", 1080, { scenario: ASH, view: 5, fold: 0, hoverSel: PRICE_TEXT, hoverIdx: 1 }],
+  ["p01-money-price-pass-1080", 1080, { scenario: ASH, view: 5, foldText: "^Season pass" }],
+  ["p02-price-120-tip-1080", 1080, { scenario: ASH, view: 5, foldText: "^Prices", drag: [0, 0.5, 0.6, true], hoverSel: PRICE_TEXT }],
+  ["p03-price-65-tip-1080", 1080, { scenario: ASH, view: 5, foldText: "^Prices", hoverSel: PRICE_TEXT }],
+  ["p04-price-drag-held-40-1080", 1080, { scenario: ASH, view: 5, foldText: "^Prices", drag: [0, 0.5, 0.2, false] }],
+  ["p05-price-drag-held-160-1080", 1080, { scenario: ASH, view: 5, foldText: "^Prices", drag: [0, 0.5, 0.8, false] }],
+  ["p06-price-200-tip-1080", 1080, { scenario: ASH, view: 5, foldText: "^Prices", drag: [0, 0.5, 1, true], hoverSel: PRICE_TEXT }],
+  ["p07-pass-520-tip-1080", 1080, { scenario: ASH, view: 5, foldText: "^Season pass", drag: [2, PASS_AT(260), PASS_AT(520), true], hoverSel: PRICE_TEXT, hoverIdx: 2 }],
+  ["p08-pass-160-tip-1080", 1080, { scenario: ASH, view: 5, foldText: "^Season pass", drag: [2, PASS_AT(260), PASS_AT(160), true], hoverSel: PRICE_TEXT, hoverIdx: 2 }],
+  ["p09-pass-260-tip-1080", 1080, { scenario: ASH, view: 5, foldText: "^Season pass", hoverSel: PRICE_TEXT, hoverIdx: 2 }],
   ["p11-price-120-tip-maxed-1080", 1080, { scenario: "Ash Flat, luxury lodge (price tolerance at its maximum)", view: 5, fold: 0, drag: [0, 0.5, 0.6, true], hoverSel: PRICE_TEXT }],
-  ["p12-pass-drag-held-1200-1080", 1080, { scenario: ASH, view: 5, fold: 0, drag: [1, PASS_AT(260), PASS_AT(1200), false] }],
-  ["p13-lesson-tip-1080", 1080, { scenario: ASH, view: 5, fold: 0, hoverSel: PRICE_TEXT, hoverIdx: 2 }],
-  ["p14-lesson-130-tip-1080", 1080, { scenario: ASH, view: 5, fold: 0, drag: [3, 0.5, 0.66, true], hoverSel: PRICE_TEXT, hoverIdx: 2 }],
-  ["p10-money-price-pass-2160", 2160, { scenario: ASH, view: 5, fold: 0 }],
+  ["p12-pass-drag-held-1200-1080", 1080, { scenario: ASH, view: 5, foldText: "^Season pass", drag: [2, PASS_AT(260), PASS_AT(1200), false] }],
+  ["p13-lesson-tip-1080", 1080, { scenario: ASH, view: 5, foldText: "^Prices", hoverSel: PRICE_TEXT, hoverIdx: 1 }],
+  ["p14-lesson-130-tip-1080", 1080, { scenario: ASH, view: 5, foldText: "^Prices", drag: [1, 0.5, 0.66, true], hoverSel: PRICE_TEXT, hoverIdx: 1 }],
+  ["p10-money-price-pass-2160", 2160, { scenario: ASH, view: 5, foldText: "^Season pass" }],
 ];
 const R2VIEWS = [];
 for (const h of [1080, 2160]) {
   R2VIEWS.push(
-    [`v01-money-income-${h}`, h, { scenario: ASH, view: 5, fold: 0 }],
-    [`v02-money-price-tip-${h}`, h, { scenario: ASH, view: 5, fold: 0, hover: "Ticket" }],
-    [`v03-money-full-demand-tip-${h}`, h, { scenario: ASH, view: 5, fold: 0, hover: "Full demand" }],
+    [`v01-money-income-${h}`, h, { scenario: ASH, view: 5, foldText: "^Income" }],
+    [`v02-money-price-tip-${h}`, h, { scenario: ASH, view: 5, foldText: "^Prices", hover: "Ticket" }],
+    [`v03-money-full-demand-tip-${h}`, h, { scenario: ASH, view: 5, foldText: "^Income", hover: "Full demand" }],
     [`v04-history-${h}`, h, { scenario: ASH, view: 6 }],
     [`v05-history-page2-${h}`, h, { scenario: ASH, view: 6, page: 2 }],
     [`v06-history-season-tip-${h}`, h, { scenario: ASH, view: 6, page: 2, hover: "Income mix" }],
@@ -764,7 +764,7 @@ const HUBUI2 = [];
   const VIEWS = ["attraction", "trails", "lifts", "guests", "finance", "history"];
   VIEWS.forEach((v, i) => HUBUI2.push([`r0${i + 1}-view-${v}-2160`, 2160, { scenario: ASH, view: i, tab: "trails" }]));
   HUBUI2.push(
-    ["r07-fold-finance-open-2160", 2160, { scenario: ASH, view: 5, tab: "trails", fold: 0 }],
+    ["r07-fold-finance-open-2160", 2160, { scenario: ASH, view: 5, tab: "trails", foldText: "^Income" }],
     ["r08-problems-popover-2160", 2160, { scenario: ASH, view: 0, tab: "trails", problems: 1 }],
     ["r09-locked-tiles-buildings-2160", 2160, { scenario: LOCKED, view: 0, tab: "buildings", crop: "buildFooter" }],
     ["r10-tools-unavailable-2160", 2160, { scenario: LOCKED, view: 0, tab: "trails", crop: "buildFooter" }],
@@ -1222,10 +1222,10 @@ const HUBFIX = [];
   const M = (tag) => `${ASH}, ${tag}`;
   const TILES = '.h-panel [class*="sr-tile_"]';
   HUBFIX.push(
-    ["f01-income-p1-fs15-1080", 1080, { scenario: ASH, view: 5, tab: "trails", fold: 0, fs: 1.5 }],
-    ["f02-income-p2-fs15-1080", 1080, { scenario: ASH, view: 5, tab: "trails", fold: 0, fs: 1.5, page: 2 }],
-    ["f03-income-p3-fs15-1080", 1080, { scenario: ASH, view: 5, tab: "trails", fold: 0, fs: 1.5, page: 3 }],
-    ["f04-income-p2-fs125-1080", 1080, { scenario: ASH, view: 5, tab: "trails", fold: 0, fs: 1.25, page: 2 }],
+    ["f01-income-p1-fs15-1080", 1080, { scenario: ASH, view: 5, tab: "trails", foldText: "^Income", fs: 1.5 }],
+    ["f02-income-p2-fs15-1080", 1080, { scenario: ASH, view: 5, tab: "trails", foldText: "^Income", fs: 1.5, page: 2 }],
+    ["f03-income-p3-fs15-1080", 1080, { scenario: ASH, view: 5, tab: "trails", foldText: "^Income", fs: 1.5, page: 3 }],
+    ["f04-income-p2-fs125-1080", 1080, { scenario: ASH, view: 5, tab: "trails", foldText: "^Income", fs: 1.25, page: 2 }],
     ["f05-tile-six-fs15-1080", 1080, { scenario: M("money six digits"), view: 0, tab: "trails", fs: 1.5, crop: "tileRow" }],
     ["f06-tile-seven-fs15-1080", 1080, { scenario: M("money seven digits"), view: 0, tab: "trails", fs: 1.5, crop: "tileRow" }],
     ["f07-tile-seven-fs1-1080", 1080, { scenario: M("money seven digits"), view: 0, tab: "trails", crop: "tileRow" }],
@@ -1319,9 +1319,9 @@ const R65 = [
   ["r65-01-lifts-no-riders-1080", 1080, { scenario: "Ash Flat, no tool on (runs, lifts, problems), lift no riders", view: 2 }],
   ["r65-02-lifts-no-riders-fs125-1080", 1080, { scenario: "Ash Flat, no tool on (runs, lifts, problems), lift no riders", view: 2, fs: 1.25 }],
   ["r65-03-lifts-no-riders-2160", 2160, { scenario: "Ash Flat, no tool on (runs, lifts, problems), lift no riders", view: 2 }],
-  ["r65-04-money-page1-1080", 1080, { scenario: ASH, view: 5, fold: 0 }],
-  ["r65-05-money-page1-fs125-1080", 1080, { scenario: ASH, view: 5, fold: 0, fs: 1.25 }],
-  ["r65-06-money-page1-2160", 2160, { scenario: ASH, view: 5, fold: 0 }],
+  ["r65-04-money-page1-1080", 1080, { scenario: ASH, view: 5, foldText: "^Income" }],
+  ["r65-05-money-page1-fs125-1080", 1080, { scenario: ASH, view: 5, foldText: "^Income", fs: 1.25 }],
+  ["r65-06-money-page1-2160", 2160, { scenario: ASH, view: 5, foldText: "^Income" }],
 ];
 // r103 B5b: the problem tooltips with the new gain lines (LiftNoPower on the band, SummitLodgeNotLiftServed in the popover).
 const R103_CLOSED = "Field 2026-11-02: closed, no lift";
@@ -1507,7 +1507,7 @@ const R146 = [];
     ["r146-07-off-season-status-1080", 1080, { scenario: "Ash Flat, closed for the season, a month before it opens", view: 0 }],
     ["r146-08-summer-finances-off-1080", 1080, { scenario: SUMMER, view: 5, fold: 0 }],
     ["r146-09-summer-finances-tram-1080", 1080, { scenario: SUMMER + ", a tram open", view: 5, fold: 0 }],
-    ["r146-10-finances-income-1080", 1080, { scenario: ASH, view: 5, fold: 0 }],
+    ["r146-10-finances-income-1080", 1080, { scenario: ASH, view: 5, foldText: "^Income" }],
     ["r146-11-history-heads-1080", 1080, { scenario: ASH, view: 6, page: 2 }],
     ["r146-11b-history-heads-summer-1080", 1080, { scenario: "Ash Flat, closed for the season, a month before it opens", view: 6, page: 2 }],
     ["r146-12-lift-still-riding-1080", 1080, { scenario: PICK, view: 2, clickLift: "Lift 2" }],

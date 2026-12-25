@@ -16,9 +16,9 @@ The **Ski Resort hub** is the mod's single panel.
 ## Frame
 
 - **Header:** one ski area, keyed to its Welcome Sign. The name opens the list of ski areas. Its last row, **New ski area**, places another Welcome Sign. Pen: rename (an empty name restores the default). Map button: the [trail map](/guides/trail-map/). History button: the [History](#history) view, lit while it shows. Info button: [Symbols](#hub-symbols). Trails and lifts outside every sign's radius (**5 km** by default, option **Ski area radius**) are listed as *Not linked to a ski area* and score **0**.
-- **Status line:** *Open* (every trail is open), *Patchy* or *Closed*, with snow depth and cover, *Powder day* or a season word. Off-season, when it is too warm for snow guns, it reads *Closed for the summer*. Outside season months that you set it reads *Closed for the season*. In the open season with no open trail it reads *Closed: waiting for snow*. *≈* marks estimated snow. Tooltip: trail counts by state and whether the snow is measured or estimated. The rule: [Snow Conditions](/guides/runs-and-snow/#snow-conditions).
+- **Status line:** *Open* (every trail is open), *Patchy* or *Closed*, with snow depth and cover, *Powder day* or a season word. Off-season, when it is too warm for snow guns, it reads *Closed for the summer*. Outside season months that you set it reads *Closed for the season*. In the open season with no open trail it reads *Closed: waiting for snow*. It then gives the day's average temperature at the top of the highest trail. *≈* marks estimated snow. Tooltip: trail counts by state and whether the snow is measured or estimated. The rule: [Snow Conditions](/guides/runs-and-snow/#snow-conditions).
 - **Problem line:** the worst problem (*Not connected: Chalet*), with a button for the rest. Hover: why it matters, and for a missing lodge, stopped lodges or low efficiency, the attraction score once it is fixed. Click: fly to the cause. See [Troubleshooting](/guides/troubleshooting/).
-- **Tiles:** Attraction, Trails, Lifts, Buildings, Guests, Finances. Each opens its view. History opens from its header button.
+- **Tiles:** Attraction, Trails, Lifts, Buildings, Guests, Finances. Each opens its view. Trails, Lifts and Buildings show how many are open, of all. While the ski area is closed for the season they show the total. A lift that still runs then keeps the open count. History opens from its header button.
 - **Start card:** while the city has no Welcome Sign. Replaces all content with the four steps to a first resort. Step 2 names the lift's low-voltage power.
 - **Snow report:** a card beside the game's panel of a selected Welcome Sign, and a part of the History view's Today page. Summit and base columns, with a snow stake. What each row measures: [Snow Report](/guides/runs-and-snow/#snow-report).
 
@@ -59,7 +59,7 @@ Per lift: a status mark, the name and a status word, then capacity (skiers per h
 
 ## Buildings
 
-Every building of the ski area: its lodges, its merged buildings, the Ski School and the patrol buildings. Also the grooming sheds, the pump houses and the Ski Bus Depot. Per building: its icon, its name and one state word. The tile shows the buildings that are open now, of all.
+Every building of the ski area: its lodges, its merged buildings, the Ski School and the patrol buildings. Also the grooming sheds, the pump houses and the Ski Bus Depot. Per building: its icon, its name and one state word. The tile shows the buildings that are open now, of all. Out of season it shows the total.
 
 - **State words:** *Open*, *Full*, *Closed*, *Deactivated*, *Destroyed* and *Not counted*. *Full* is a lodge with every seat taken. *Closed* is closed by the resort for the off-season. *Not counted* is a merged building that does not count now, for example one too far from the trails.
 - **Row click:** fly to the building. A lodge row also opens its **Seats** (people inside, of its seats) and its **Car spaces** within **600 m**. A merged building's row opens its lodge tier, its status and its monthly fee ([Merged Buildings](/guides/lodges-school-patrol/#merged-buildings)).
@@ -82,13 +82,13 @@ Counts tourists arriving at the ski area's lodge or Welcome Sign, and residents 
 
 ## Finances
 
-Three rows, as in the game's budget panel: **Income** (a fold), **Running costs** (a fold) and **Net so far**. The rows in the two folds sum to the net.
+At the top is what you set. The fold **Prices** has the lift ticket and the ski lesson, and it is open at first. The fold **Season pass** has the pass plan. Below are three rows, as in the game's budget panel: **Income** (a fold), **Running costs** (a fold) and **Net so far**. The rows in the last two folds sum to the net.
 
 - **Income:** lift tickets, lodge spend, season passes sold, lessons. Tourists on a destination pass pay a day fee of a quarter of the season pass price, at most 80 % of the ticket.
 - **Prices:** each ski area has its own lift ticket price, season pass plan and lesson price. A slider sets the ticket price. With a Ski School, one more sets the price of a lesson. The pass plan has the early price, the size of each price rise (at most 3) and a 12-month strip. The strip shows the months on sale and the months a rise starts.
-  - **Words:** each slider says what its price does. Tickets: from *no guests turned away* to *most guests turned away*. Passes and lessons: from *no buyers put off* to *most buyers put off*. A lesson below its default price reads *more buyers than usual*. When the ski area has sold as many passes as it can, a line below says *Sold out*, with the numbers. The tooltip of the sale line shows the passes sold and the limit then.
-  - **Default:** an area with no price of its own uses the default from Options. The buttons *Use the default ticket price*, *Use the default pass plan* and *Use the default lesson price* go back to it.
-  - **Passes:** the default early price is automatic, 6 day tickets of the ski area. The line above the slider says so and names the ticket. A pass of an area on the default plan is good at every such area that costs at most a quarter more. One bought because a nearer area is sold out is good only where it was sold. A change after the first pass is sold applies from the next season.
+  - **Words:** each slider says what its price does. Tickets: from *no guests turned away* to *most guests turned away*. Passes and lessons: from *no buyers put off* to *most buyers put off*. A lesson below its default price reads *more buyers than usual*. When the ski area has sold as many passes as it can, a line below says *Sold out*, with the numbers. The tooltip of the sale line shows the valid passes and the limit then.
+  - **Default:** an area with no price of its own uses the default from Options. The buttons *Use the default ticket price*, *Use the default pass plan* and *Use the default lesson price* go back to it. A button shows only while the area has its own price.
+  - **Passes:** the default early price is automatic, 6 day tickets of the ski area. The line above the slider says *automatic*, and its tooltip gives the rule. A pass of an area on the default plan is good at every such area that costs at most a quarter more. One bought because a nearer area is sold out is good only where it was sold. After the first pass is sold, this season's price is fixed. The slider then sets the next season's price, and its line says so.
   - **Rules and tables:** [Passes and Lessons](/guides/passes-and-lessons/).
 - **Running costs:** lifts, trails, building upkeep and staff wages.
 - **Excluded from net:** pass holders skiing free, and *Tourist spending*. That row estimates what the ski area's tourists spend at city businesses. It shows under Tourism Overhaul too.

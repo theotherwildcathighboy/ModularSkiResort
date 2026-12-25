@@ -204,6 +204,8 @@ export const HUB_LOC = {
   pageGuestsTickets: ["SkiResort.Hub.PAGE_NAME[Guests.Tickets]", "Lift tickets"],
   pageGuestsParking: ["SkiResort.Hub.PAGE_NAME[Guests.Parking]", "Car spaces"],
   pageGuestsSeats: ["SkiResort.Hub.PAGE_NAME[Guests.Seats]", "Lodge seats"],
+  pageMoneyPrices: ["SkiResort.Hub.PAGE_NAME[Money.Prices]", "Prices"],
+  pageMoneyPass: ["SkiResort.Hub.PAGE_NAME[Money.Pass]", "Season pass"],
   pageMoneyIncome: ["SkiResort.Hub.PAGE_NAME[Money.Income]", "Income"],
   pageMoneyCosts: ["SkiResort.Hub.PAGE_NAME[Money.Costs]", "Running costs"],
   pageMoneyNet: ["SkiResort.Hub.PAGE_NAME[Money.Net]", "Net"],
@@ -663,6 +665,8 @@ export const HUB_LOC = {
   moneyTicketsTip: ["SkiResort.Hub.MONEY_TICKETS_TIP", "Each paying guest's ticket price, paid on arrival."],
   sectionCosts: ["SkiResort.Hub.SECTION[Costs]", "Running costs"],
   sectionIncome: ["SkiResort.Hub.SECTION[Income]", "Income"],
+  sectionPrices: ["SkiResort.Hub.SECTION[Prices]", "Prices"],
+  sectionPass: ["SkiResort.Hub.SECTION[Pass]", "Season pass"],
   moneyRowRuns: ["SkiResort.Hub.MONEY_ROW[Runs]", "Trails"],
   moneyRowBus: ["SkiResort.Hub.MONEY_ROW[Bus]", "Ski bus"],
   moneyTipBusBooked: ["SkiResort.Hub.MONEY_TIP[BusBooked]", "A coach bill from earlier this month. Ski Bus Depots no longer have one."],
@@ -731,6 +735,7 @@ export const HUB_LOC = {
   /* the Buildings view and its tile */
   tileBuildings: ["SkiResort.Hub.TILE[Buildings]", "Buildings"],
   tileTipBuildings: ["SkiResort.Hub.TILE_TIP[Buildings]", "Open now, of all buildings in this ski area, merged ones too."],
+  tileTipOffSeason: ["SkiResort.Hub.TILE_TIP[OffSeason]", "The number in this ski area. The area is closed for the season."],
   buildingsEmpty: ["SkiResort.Hub.BUILDINGS_EMPTY", "No buildings yet."],
   buildingsRowSeats: ["SkiResort.Hub.BUILDINGS_ROW[Seats]", "Seats"],
   buildingsTipClosed: ["SkiResort.Hub.BUILDINGS_TIP[Closed]", "The resort closes it in the off-season."],
@@ -1290,6 +1295,7 @@ export const HUB_FMT = {
   tileTipPowered: ["SkiResort.Hub.TILE_TIP_POWERED", "Running with power: {N}"],
   // the Trails and Lifts tiles' closed count (a hazard, a storm hold, the player's Close)
   tileTipClosed: ["SkiResort.Hub.TILE_TIP_CLOSED", "Closed now: {N}"],
+  tileTipOpen: ["SkiResort.Hub.TILE_TIP_OPEN", "Open now: {N}"],
   /* the Trails tile while the area takes no skier (hubRules.areaShut): the trails with snow to open */
   tileTipReady: ["SkiResort.Hub.TILE_TIP_READY", "Snow to open: {N}"],
   /* The Lifts tile's count of complete lifts that carry nobody now (closed, no power, chairs stopped) */
@@ -1551,11 +1557,13 @@ export const HUB_FMT = {
   moneyLessonTipExample: ["SkiResort.Hub.MONEY_LESSON_TIP[Example]", "At {PRICE}, about {PCT} fewer guests take a lesson than at {FULL}."],
   /* the slider's line ({PRICE} = the early price, the slider's) and, while the sale months are not known, the same with the Demand word */
   moneyPassLine: ["SkiResort.Hub.MONEY_PASS_LINE", "Season pass, early price {PRICE}"],
-  /* the same while the price is automatic: {N} = PASS_AUTO_TICKETS, {TICKET} = the area's ticket. [AutoPart] when only a part of it counts (hubRules.autoTicket): the
-   tooltip then says why, {MAX} = PASS_AUTO_MAX */
-  moneyPassLineAuto: ["SkiResort.Hub.MONEY_PASS_LINE[Auto]", "Season pass {PRICE} · automatic: {N} day tickets of {TICKET}"],
-  moneyPassLineAutoPart: ["SkiResort.Hub.MONEY_PASS_LINE[AutoPart]", "Season pass {PRICE} · automatic: {N} day tickets"],
-  moneyPassTipAutoPart: ["SkiResort.Hub.MONEY_PASS_TIP[AutoPart]", "This price counts the ticket up to the best one here and the season's length. At most {MAX}."],
+  /* the same while the price is automatic: the tooltip says how: {N} = PASS_AUTO_TICKETS, {TICKET} = the area's ticket. [AutoPart] when only a part of it counts (hubRules.autoTicket): the
+   tooltip then says why, {MAX} = PASS_AUTO_MAX. The [Next] forms: this season's plan is locked, so the slider sets the next one */
+  moneyPassLineAuto: ["SkiResort.Hub.MONEY_PASS_LINE[Auto]", "Season pass {PRICE} · automatic"],
+  moneyPassLineNext: ["SkiResort.Hub.MONEY_PASS_LINE[Next]", "Next season's pass, early price {PRICE}"],
+  moneyPassLineAutoNext: ["SkiResort.Hub.MONEY_PASS_LINE[AutoNext]", "Next season's pass {PRICE} · automatic"],
+  moneyPassTipAutoWhole: ["SkiResort.Hub.MONEY_PASS_TIP[AutoWhole]", "The automatic price is {N} day tickets of {TICKET}."],
+  moneyPassTipAutoPart: ["SkiResort.Hub.MONEY_PASS_TIP[AutoPart]", "The automatic price is {N} day tickets. It counts the ticket up to the best one here and the season's length. At most {MAX}."],
   /* the Net's pass row with its count: {N} = ResortLive.passesSoldMonth (Integer). The plain row above while the count is unknown. */
   moneyRowPassesSold: ["SkiResort.Hub.MONEY_ROW[PassesSold]", "Passes sold · {N}"],
   /* {PCT} = SALE_STEP_PCT (Percentage), {MONTH} = the last month at the early price, {PRICE2} = the stepped price (Money) */
@@ -1566,11 +1574,10 @@ export const HUB_FMT = {
   /* {FEE} = hubRules.destFee (Money), {PCT} = hubRules.destSharePct (Percentage), {PRICE} / {PRICE2} = the opening /
    stepped pass price (Money), {MONTH} / {MONTH2} = month names (hubRules.saleWindow) */
   moneyDestLine: ["SkiResort.Hub.MONEY_DEST_LINE", "Destination pass {FEE} a day · {PCT} of tourists"],
-  /* the line under the pass slider: the price a household pays now and the word that judges it. {PRICE} = the early price,
-   {PRICE2} = the stepped price, {PCT} = hubRules.stepRisePct (Percentage), {WORD} = the demand word of the price paid now */
+  /* the line under the pass slider: the price a household pays now ({PRICE}), the last month it holds and the word that judges it. [Fixed]
+   once this season's plan is locked (a pass is sold): the slider then sets the next season's price */
   moneySaleOpening: ["SkiResort.Hub.MONEY_SALE_LINE[Opening]", "Current {PRICE} through {MONTH} · {WORD}"],
-  moneySaleStepped: ["SkiResort.Hub.MONEY_SALE_LINE[Stepped]", "Current {PRICE2} (+{PCT}) through {MONTH2} · {WORD}"],
-  moneySaleSteppedFlat: ["SkiResort.Hub.MONEY_SALE_LINE[SteppedFlat]", "Current {PRICE2} through {MONTH2} · {WORD}"],
+  moneySaleFixed: ["SkiResort.Hub.MONEY_SALE_LINE[Fixed]", "Fixed this season: {PRICE} through {MONTH} · {WORD}"],
   moneySaleClosed: ["SkiResort.Hub.MONEY_SALE_LINE[Closed]", "Pass sales open in {MONTH} · {WORD}"],
   /* {FULL} = hubRules.guestPriceFull or the pass price of the smallest budget (Money), {PRICE} = the slider price (Money),
    {PCT} = hubRules.fewerPct (Percentage, a multiple of 5), {N} = the times the ticket where the demand of the largest budget reaches 0 (Integer) */
@@ -1587,10 +1594,10 @@ export const HUB_FMT = {
   moneyRiseLine: ["SkiResort.Hub.MONEY_RISE_LINE", "Each price rise +{PCT}"],
   moneyPassNext: ["SkiResort.Hub.MONEY_PASS_NEXT", "Next season: early {PRICE}, on sale {MONTH} to {MONTH2}"],
   /* {N} = the passes in force, {MAX} = the most the area sells this season (ResortLive.passLimit). {N} can be above it: passes sold before stay good */
-  moneySaleOutTrails: ["SkiResort.Hub.MONEY_SALE_OUT[Trails]", "Sold out: {N} passes · trails and price allow {MAX}"],
-  moneySaleOutLodges: ["SkiResort.Hub.MONEY_SALE_OUT[Lodges]", "Sold out: {N} passes · lodges and price allow {MAX}"],
-  moneySaleOutLifts: ["SkiResort.Hub.MONEY_SALE_OUT[Lifts]", "Sold out: {N} passes · lifts and price allow {MAX}"],
-  moneySaleTipRoom: ["SkiResort.Hub.MONEY_SALE_TIP[Room]", "A pass covers a household. Sold so far: {N}. The sale stops at {MAX}."],
+  moneySaleOutTrails: ["SkiResort.Hub.MONEY_SALE_OUT[Trails]", "Sold out: {N} valid passes · trails and price allow {MAX}"],
+  moneySaleOutLodges: ["SkiResort.Hub.MONEY_SALE_OUT[Lodges]", "Sold out: {N} valid passes · lodges and price allow {MAX}"],
+  moneySaleOutLifts: ["SkiResort.Hub.MONEY_SALE_OUT[Lifts]", "Sold out: {N} valid passes · lifts and price allow {MAX}"],
+  moneySaleTipRoom: ["SkiResort.Hub.MONEY_SALE_TIP[Room]", "A pass covers a household and ends when it leaves the city. Valid now: {N}. The sale stops at {MAX}."],
   moneyPassTipSeasonWorth: ["SkiResort.Hub.MONEY_PASS_TIP[SeasonWorth]", "A pass for this ski season is worth {PCT} of one for the map's own."],
   moneySaleTipValueLeft: ["SkiResort.Hub.MONEY_SALE_TIP[ValueLeft]", "A pass bought now is worth {PCT} of one for the whole season, so fewer households buy."],
   /* {FULL} = priceFullWith(the luxury tolerance 40) = 80 */
@@ -1748,6 +1755,8 @@ export const HUB_FMT = {
   statusLineNight: ["SkiResort.Hub.STATUS_LINE_NIGHT", "Closed for the night · opens {TIME}"],
   /* the summer status line; {MONTH} = the month the ski season opens (hubRules.seasonOpenMonth) */
   statusLineSummer: ["SkiResort.Hub.STATUS_LINE_SUMMER", "Closed for the summer · opens in {MONTH}"],
+  /* the open season with no open trail; {TEMP} = the day average at the top of the highest trail (ResortLive.topTempC). Not known: statusLineSnow */
+  statusLineSnowTemp: ["SkiResort.Hub.STATUS_LINE_SNOW[Temp]", "Closed: waiting for snow · {TEMP} at the top"],
   /* one or two months before the open season (hubRules.todayAutumn): never the summer word in the fall */
   statusLineOffSeason: ["SkiResort.Hub.STATUS_LINE_OFF_SEASON", "Closed for the season · opens in {MONTH}"],
   /* skier levels and the Today card */

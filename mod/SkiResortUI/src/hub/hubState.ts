@@ -94,8 +94,9 @@ export const historyRange$ = bindLocalValue<string>("months12");
  *  - problemsOpen$: the problems band's +N popover (StatusBlock). Both close when the panel mounts and on an area switch. */
 export const folds$ = bindLocalValue<Readonly<Record<string, string>>>({});
 // The Attraction view opens on its receipt fold ("Trails, lifts and school"), the state the fixed panel
-// height was sized for, so the first look is a full panel and not eleven rows over a void. Every other view starts closed.
-export const FOLD_DEFAULT: Readonly<Record<string, string>> = { overview: "terrain" };
+// height was sized for, so the first look is a full panel and not eleven rows over a void. Finances opens on its prices, Guests on the
+// two folds that say why guests stayed away (the trips, the price). Every other view starts closed.
+export const FOLD_DEFAULT: Readonly<Record<string, string>> = { overview: "terrain", money: "prices", guests: "sent,tickets" };
 export const areaListOpen$ = bindLocalValue<boolean>(false);
 export const problemsOpen$ = bindLocalValue<boolean>(false);
 /** The Overview shows the Sync card instead of its sections (SyncCard.tsx). An area switch or a view switch closes it. */

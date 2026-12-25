@@ -55,7 +55,9 @@ function StatusSentence({ row, live, lifts, limited, waiting, t }: {
     // at -8 C read "Closed for the summer"), else the summer
     const kind = closedSeasonLine(live, waiting);
     if (kind === "convert") return <>{t(HUB_LOC.statusLineConvert)}</>;
-    if (kind === "snow") return <>{t(HUB_LOC.statusLineSnow)}</>;
+    if (kind === "snow") return live.topTempKnown
+      ? <LocText entry={HUB_FMT.statusLineSnowTemp} args={{ TEMP: numArg(live.topTempC, Unit.Temperature, false, false) }} />
+      : <>{t(HUB_LOC.statusLineSnow)}</>;
     if (month >= 0 && kind === "autumn") return <LocText entry={HUB_FMT.statusLineOffSeason} args={{ MONTH: monthName(month, t) }} />;
     return month >= 0 ? <LocText entry={HUB_FMT.statusLineSummer} args={{ MONTH: monthName(month, t) }} />
       : <>{t(SEASON_HINT_TEXT[SEASON_HINT.ClosedForSummer] ?? STATUS_WORD.closed)}</>;
