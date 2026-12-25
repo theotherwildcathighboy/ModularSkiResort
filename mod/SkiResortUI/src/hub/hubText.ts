@@ -982,6 +982,7 @@ export const HUB_LOC = {
   trailPropsSpacing: ["SkiResort.Hub.TRAIL_PROPS[Spacing]", "To change how many stand along the edges, set Guns and lights along trails in Options."],
   trailEdit: ["SkiResort.Hub.TRAIL_EDIT", "Edit"],
   trailJoinEnd: ["SkiResort.Hub.TRAIL_JOIN_END", "Connect"],
+  trailJoinEndWhy: ["SkiResort.Hub.TRAIL_JOIN_END_TIP[Why]", "Skiers change trails only where the trails meet."],
   trailJoinEndTip: ["SkiResort.Hub.TRAIL_JOIN_END_TIP", "Free."],
   trailJoinRefused: ["SkiResort.Hub.TRAIL_JOIN_REFUSED", "The trail was not connected."],
   trailJoinPartly: ["SkiResort.Hub.TRAIL_JOIN_REFUSED[Partly]", "One end of the trail was connected, the other was not."],

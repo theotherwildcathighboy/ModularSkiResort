@@ -1330,6 +1330,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.TRAIL_PROPS[Spacing]", "To change how many stand along the edges, set Guns and lights along trails in Options." },
                 { "SkiResort.Hub.TRAIL_EDIT", "Edit" },
                 { "SkiResort.Hub.TRAIL_JOIN_END", "Connect" },
+                { "SkiResort.Hub.TRAIL_JOIN_END_TIP[Why]", "Skiers change trails only where the trails meet." },
                 { "SkiResort.Hub.TRAIL_JOIN_END_TIP", "Free." },
                 { "SkiResort.Hub.TRAIL_JOIN_END_TIP[CatTrack]", "Free. The end of the track is graded again to meet it." },
                 { "SkiResort.Hub.TRAIL_JOIN_END[Top]", "Top ends short of {NAME}." },

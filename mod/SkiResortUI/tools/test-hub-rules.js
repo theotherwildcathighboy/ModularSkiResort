@@ -1431,7 +1431,8 @@ function run(srcDir) {
     // overview 19900 -> 19790: the six texts of the loose trail ends left with their band rows (the trail's row marks them); the season tiles' tooltip
     // and the temperature on the waiting-for-snow line came.
     // money 6190 -> 6330: the slider's line for the next season's pass (own and automatic price), the whole automatic rule in the tooltip.
-    const HUB_TEXT_BUDGET = { overview: 19790, trails: 11010, lifts: 2850, guests: 5650, buildings: 1360, money: 6330, history: 2250, build: 3570, tools: 14470 };
+    // trails 11010 -> 11050: Connect's tooltip says why a loose end matters (the sentence of the band row that left; 22 over), plus a small margin.
+    const HUB_TEXT_BUDGET = { overview: 19790, trails: 11050, lifts: 2850, guests: 5650, buildings: 1360, money: 6330, history: 2250, build: 3570, tools: 14470 };
     const VIEW_FILES = {
       overview: ["OverviewView", "StatusBlock", "ViewTiles", "SyncCard", "MergeCard", "MergedFold", "SnowReport", "TodayCard", "HubHeader", "StartCard", "BusCard"],
       trails: ["RunsView", "RunList", "RunPropControls", "QuickRunsControls", "ConvertCard", "TrailMap", "TreeControls", "SeasonDates"],
