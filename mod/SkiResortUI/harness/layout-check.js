@@ -224,20 +224,38 @@
     const hb = sw ? qa(cls("headerButton"), sw) : [];
     if (!t.length || !hb.length) return t;
     // the season page (view 7) has no button of its own: its row in Finances opens it (viewButton). Only while the shown area has a report.
-    return [...t, hb[hb.length - 1], ...(t.length === 6 && seasonReported() ? [SEASON_VIEW] : [])];
+    // the attraction's page (view 8) neither: its button is in the Overview's Attraction row. Not linked has no such page.
+    if (t.length !== 6) return [...t, hb[hb.length - 1]];
+    const row = shownRow(), areas = !!row && row.kind === 0;
+    return [...t, hb[hb.length - 1], ...(areas || seasonReported() ? [seasonReported() ? SEASON_VIEW : NO_VIEW] : []), ...(areas ? [SCORE_VIEW] : [])];
   }
+  const NO_VIEW = { textContent: "", none: true, click() {} };
+  const SCORE_VIEW = { textContent: "", score: true, click() { throw new Error("view 8 opens through viewButton()"); } };
   const SEASON_VIEW = { textContent: "", season: true, click() { throw new Error("view 7 opens through viewButton()"); } };
   /** The shown area has a season report with a month in it, so Finances must have the row that opens the season page. */
-  function seasonReported() {
-    const same = (a, b) => !!a && !!b && a.index === b.index && a.version === b.version;
+  const same = (a, b) => !!a && !!b && a.index === b.index && a.version === b.version;
+  function shownRow() {
     const resorts = H().get("resorts") || [], sel = H().get("selectedResort");
-    const row = resorts.find((r) => r && same(r.sign, sel)) || resorts[0];
+    return resorts.find((r) => r && same(r.sign, sel)) || resorts[0];
+  }
+  function seasonReported() {
+    const row = shownRow();
     return !!row && row.kind === 0 && (H().get("seasonReport") || []).some((r) => same(r.sign, row.sign) && r.months > 0);
   }
-  /** The element whose click opens view v. For the season page Finances opens first, and its row is there once React has drawn it.
-   *  null = no such row. */
+  /** The Overview's row "Attraction" (its fold), null while the page has none. */
+  const scoreRow = () => qa(cls("scoreRow"), panel()).find((e) => /^Attraction/.test(e.textContent.trim())) || null;
+  /** The element whose click opens view v. For the season page Finances opens first, and its row is there once React has drawn it. For the
+   *  attraction's page the Overview opens first, then its Attraction row. null = no such row. */
   async function viewButton(v) {
     const t = tiles();
+    if (t[v].score) {
+      if (q(cls("backRow"), panel())) return t[0].querySelector("*") && { click() {} };   // the page shows already
+      t[0].click();
+      await settle();
+      const row = scoreRow();
+      if (row && !/foldRowOpen/.test(row.className)) { foldsTouched.add(0); row.click(); await settle(); }
+      return qa(`${cls("scoreWays")} button`, panel()).find((e) => e.textContent.trim() === "How it adds up") || null;
+    }
     if (!t[v].season) return t[v];
     t[5].click();
     await settle();
@@ -250,7 +268,8 @@
     await settle();
     return viewFault(v, b);
   }
-  const viewFault = (v, button) => (!tiles()[v] || !tiles()[v].season || q(cls("seasonHead"), panel()) ? ""
+  const viewFault = (v, button) => tiles()[v] && tiles()[v].score ? (q(cls("backRow"), panel()) ? "" : button ? "How it adds up did not open the attraction's page" : "the Overview has no row that opens the attraction's page")
+    : (!tiles()[v] || !tiles()[v].season || q(cls("seasonHead"), panel()) ? ""
     : button ? "the season row in Finances did not open the season page" : "Finances has no row that opens the season page");
   /**
    * r31 tile fit: every tile caption and value shows whole. tileCaption / tileValue shrink to fit in the game (coh-font-fit-mode), so the cut
@@ -404,6 +423,7 @@
     const T = async (label, act) => { out.push(await traceAction(label, act, ms)); await settle(); };
     const n = tiles().length, statusBtn = () => q(cls("statusButton"), panel());
     for (let v = 0; v < n; v++) {
+      if (tiles()[v].none) continue;
       const vb = await viewButton(v);
       if (vb) await T(`view ${v}`, () => vb.click());
       if (statusBtn()) { await T(`view ${v}: top row -> Today`, () => statusBtn().click()); await T("Today: top row -> back", () => statusBtn().click()); }
@@ -609,7 +629,8 @@
     });
     for (let v = 0; v < nViews; v++) {
       // go to another view first, so the switch is a real one
-      const from = await openView((v + 1) % nViews);
+      if (tiles()[v].none) continue;
+      const from = await openView(v === 0 ? 1 : 0);
       if (from) fail(from);
       const button = await viewButton(v);
       if (button) button.click();
@@ -685,6 +706,7 @@
     const linked = (H().get("resorts") || []).filter((r) => r && r.kind === 0 && r.sign);
     const away = (H().get("resorts") || []).length < 2 ? null : shown.index ? NULL_SIGN : (linked.length > 1 ? linked[linked.length - 1].sign : null);
     for (let v = 0; away && v < nViews; v++) {
+      if (tiles()[v].none) continue;
       await openView(v);
       const lift = q('button[class*="liftFly"]', panel());
       if (!lift) continue;
@@ -696,8 +718,8 @@
       if (q(cls("riderMore"), panel())) fail(`lift pick survived the area round trip: view ${v}`);
       break;
     }
-    // Overlays (on the Attraction view): the ski-area list and the +N popover.
-    tiles()[0].click(); await settle();
+    // Overlays (on the attraction's page: the Overview has a list in the place of the band): the ski-area list and the +N popover.
+    await openView(tiles()[8] ? 8 : 0);
     // r31: each click finds its button again. The Not linked name button is a new element once the list is open (its Tip drops the
     // hint), so a click on the old one was lost: the list stayed open and leaked into every later scenario (it toggled each pass).
     // An overlay still open after its second click fails here, where it happens.
@@ -860,7 +882,7 @@
     const fail = (what, m) => out.fails.push(Object.assign({ scenario: name, fs, what }, m || {}));
     const hoverAll = async (state) => {
       for (const bad of unitSplits(panel(), re)) fail(`number split from its unit in the panel (${state}): "${bad}"`);
-      const targets = [...qa(cls("infoLine"), panel()), ...tiles().filter((e) => e instanceof Element)];
+      const targets = [...qa(`${cls("infoLine")}, ${cls("scoreRow")}, ${cls("lookMain")}`, panel()), ...tiles().filter((e) => e instanceof Element)];
       for (const el of targets) {
         el.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
         await frames(3);
@@ -887,20 +909,23 @@
         await frames(1);
       }
     };
-    const t0 = tiles()[0];
-    if (t0) { t0.click(); await settle(); }
-    await closeFolds();
-    await hoverAll("view 0, folds closed");
-    const nFolds = folds().length;
-    for (let i = 0; i < nFolds; i++) {
+    for (const v of [0, 8]) {
+      if (!tiles()[v]) continue;
+      const fault = await openView(v);
+      if (fault) { fail(fault); continue; }
       await closeFolds();
-      const f = folds()[i];
-      if (!f) continue;
-      f.click();
-      await settle();
-      await hoverAll(`view 0, fold ${i}`);
+      await hoverAll(`view ${v}, folds closed`);
+      const nFolds = folds().length;
+      for (let i = 0; i < nFolds; i++) {
+        await closeFolds();
+        const f = folds()[i];
+        if (!f) continue;
+        f.click();
+        await settle();
+        await hoverAll(`view ${v}, fold ${i}`);
+      }
+      await closeFolds();
     }
-    await closeFolds();
   }
 
   /** The page now and the page count, from the pager text ("N / M"), else [1, 1]. */
@@ -1565,7 +1590,8 @@
     await settle();
     if (p.get("hub") === "0") { H().set("hubOpen", false); await settle(); }   // a card without the hub
     if (p.get("view")) {
-      const v = Number(p.get("view")), why = tiles()[v] ? await openView(v) : "this scenario has no such view";
+      const want = Number(p.get("view")), v = want === 8 && !tiles()[8] ? 0 : want;   // Not linked: its Overview is the old first page
+      const why = tiles()[v] && !tiles()[v].none ? await openView(v) : "this scenario has no such view";
       if (why) throw new Error(`view ${v}: ${why}`);
     }
     if (p.get("tab")) { const b = familyButton(p.get("tab")); if (b) await openTab(b); }   // r25: a family (data-family) or an old tab name
