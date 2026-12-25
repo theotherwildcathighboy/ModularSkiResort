@@ -44,14 +44,16 @@ namespace SkiResortMod.Systems
             AvalancheZone path = map.ZoneAt(best);
             m_Slides.Clear();
             m_Points.Clear();
+            m_Rows.Clear();
             AvalancheZone s = MapSlideRules.SlideOn(path, (byte)size);
             float2[] line = MapSlideRules.Lay(map.Ground(), ref s, m_Points);
             if (line == null)
                 return "no slope there";
             if (!dry && Taken(m_City.City, line, s.HalfM, false))
                 return "a slide is due or runs there";
+            MapSlideRules.Cover(map.Ground(), ref s, line, m_Rows);
             m_Slides.Add(s);
-            if (!map.AskReach(m_Slides, m_Points))
+            if (!map.AskReach(m_Slides, m_Points, m_Rows))
                 return "the map is busy";
             m_Ask = Ask.Test;
             m_TestDry = dry;

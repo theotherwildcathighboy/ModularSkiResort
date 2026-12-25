@@ -263,7 +263,7 @@ namespace SkiResortMod.Systems
                 m_Path = new PathPoints { A = path };
                 m_Zone = new AvalancheZone
                 {
-                    Release = m.Path[0], TopY = path[0].y, LengthM = m.Slide.LengthM, HalfM = m.Slide.HalfWidthM, Size = Size, Count = path.Length,
+                    Release = m.Path[0], TopY = path[0].y, LengthM = m.Slide.LengthM, HalfM = m.HalfWidthM, Size = Size, Count = path.Length,
                 };
             }
 

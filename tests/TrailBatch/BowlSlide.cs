@@ -33,6 +33,7 @@ namespace TrailBatch
             k.Shape = SlidePathRules.Frame(path, half);
             k.HalfCapM = half / AvalancheSlabRules.DepositFan;
             k.Seed = 77u;
+            GameSides(ref k, h, path, half, k.Seed);
             k.SizeClass = size;
             k.Over = Array.Empty<TrailShape>();
             return k;

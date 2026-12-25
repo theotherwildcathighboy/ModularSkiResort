@@ -150,6 +150,7 @@ namespace SkiResortMod.Systems
         {
             m_Slides.Clear();
             m_Points.Clear();
+            m_Rows.Clear();
             Func<float2, float> h = map.Ground();
             for (byte size = 2; size <= math.min((int)largest, path.Size); size++)
             {
@@ -157,9 +158,10 @@ namespace SkiResortMod.Systems
                 float2[] line = MapSlideRules.Lay(h, ref s, m_Points);
                 if (line == null || Taken(city, line, s.HalfM, true))
                     return false;
+                MapSlideRules.Cover(h, ref s, line, m_Rows);
                 m_Slides.Add(s);
             }
-            return map.AskReach(m_Slides, m_Points);
+            return map.AskReach(m_Slides, m_Points, m_Rows);
         }
 
         /// <summary>A slide that is due or runs, or with <paramref name="lying"/> its snow, shares this ground.</summary>
