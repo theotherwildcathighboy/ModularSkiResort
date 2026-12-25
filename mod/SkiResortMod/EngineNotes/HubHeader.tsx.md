@@ -2,39 +2,44 @@
 
 The header is the title bar of the panel: the ski-area selector, or the plain title "Ski Resort" when there is no resort entry.
 
-## The row's buttons
+## The row
 
-- The row is `‹ [name ▾] › [pen] [fly]`. It has no "N / COUNT", because that would read like the pager's page count, and the list
-  shows every area anyway.
-- The area list ends with "New ski area", which places a Welcome Sign (`launch("sign")`). The sign has no build tile. The Start card
-  keeps its own button.
-- The Not linked entry has no sign, so its pen and fly buttons keep their space with `visibility: hidden`. The arrows also keep their
-  space when there is only one area.
-- The map button (the game's MapTile glyph) opens and closes the trail map of the shown area (`trailMapOpen`, TrailMap.tsx).
-- The History button (our HistoryGlyph.svg, three bars on a baseline) opens the History view. The History view has no view tile,
-  because seven tiles cut their captions at text scale 1.25. The button is lit while the view shows (`.headerButtonOn`, the look of the
-  shown tile). A click on the lit button goes back to the view that it left (`historyBack$`). It closes the Today card like a tile does.
-- The row ends with the icon legend: an Info glyph that looks and hovers like the header buttons. Its tooltip is the symbol table
-  "Symbols" (iconText.tsx `IconLegend`). Every tooltip with icon images also carries its own key (iconKey.tsx).
+- The row is `‹ [name ▾] ›` and the words "Trail map". It has no "N / COUNT", because that would read like the pager's page count, and the list
+  shows every area anyway. With one entry the arrows keep their space with `visibility: hidden`.
+- "Trail map" opens and closes the trail map of the shown area (`trailMapOpen`, TrailMap.tsx). It is lit while the map is open.
+- What the glyph buttons did: the pen is Rename and the pin is Show, both under the shown area in the list. The History view opens from the
+  status line and from a row on the season page. The table of symbols is gone, because every tooltip with icon images carries its own key
+  (iconKey.tsx).
 
 ## Design
 
 - The name is a `cs2/ui` Button styled as the bold text of the panel (`.areaName`, no box until hover) between two arrows. A click
-  toggles `hubState.areaListOpen$`, and the list is `AreaList`. `HubPanel` draws it as an overlay at the top of the content. The overlay uses position
-  absolute inside our body: no Portal, nothing for the title bar to clip, no drag guard needed. We dropped the vanilla Dropdown: its
-  toggle drew a light box in the dark title bar with the light text of the panel on it.
-- Arrows cycle the entries (`src/hub/resortData.ts`), wrapping. With one entry they are inactive (dimmed), never hidden. A click sends
-  `selectResort(sign | Null)`. C# answers by pushing `selectedResort` (it may refuse, so the UI never assumes).
-- The list shows the same entries in the same order (signs in the order of C#, Not linked last and only when it holds anything). Each
-  entry shows "name" + "N runs · N lodges" (`hubRules.resortCountsVariant` / `resortListCounts`). Picking sends
-  `selectResort(entrySign(r))` and closes the list. The backdrop closes it. The last row, "New ski area", starts the Welcome Sign tool.
-  Its tooltip is the tooltip of the sign tile. The row shows while C# sends the sign item, and it is lit while that tool runs.
-- Rename: pen -> `RenameField` in the place of the selector. Commit -> `rename(sign, text)` (C# trims, cuts to 64, writes
-  `NameSystem.SetCustomName`). Switching resort while typing commits first (the field unmounts).
-- The header is mounted only while the panel is open and the link is OK. It subscribes `resorts$` and `selectedResort$` (on a mismatch
-  only core bindings are read, and the panel renders `PlainTitle`).
+  toggles `hubState.areaListOpen$`, and the list is `AreaList` (AreaList.tsx). `HubPanel` draws it as an overlay at the top of the content. The
+  overlay uses position absolute inside our body: no Portal, nothing for the title bar to clip, no drag guard needed. We dropped the vanilla
+  Dropdown: its toggle drew a light box in the dark title bar with the light text of the panel on it.
+- Arrows cycle the entries (`src/hub/resortData.ts`), wrapping. A click sends `selectResort(sign | Null)`. C# answers by pushing
+  `selectedResort` (it may refuse, so the UI never assumes).
+- The header is mounted only while the panel is open and the link is OK. On a mismatch only core bindings are read, and the panel renders
+  `PlainTitle`.
 
-## Where this renders (installed 1.6.2f1 `index.js` / `index.css`)
+## The list of ski areas (AreaList.tsx)
+
+- The entries and their order are the arrows' (signs in the order of C#, Not linked last and only when it holds anything). A click on an entry
+  sends `selectResort(entrySign(r))` and closes the list. The backdrop closes it too.
+- Each area has its mark, its name, one sentence, its guests of the month and its net of the month. From two areas on, a line adds them up.
+- The sentence is the worst fault (`overviewRules.areaFault`), else the status line's sentence. An area that misses a lift, a trail or a lodge
+  and never had a guest says "Not open yet". `SkiResortStatsSystem` computes `ResortLive` for every sign in the same pass, so the numbers of an area that is
+  not selected are as fresh as the selected one's. `liftRiders$` holds only the selected area. So for the others the list reads `liftsClosed` against
+  `liftsComplete` to say Closed, and `ResortLive` for the night.
+- Not linked: its trails and lodges, no guests, and its net (its upkeep).
+- Rename opens `RenameField` in the row. Commit -> `rename(sign, text)` (C# trims, cuts to 64, writes `NameSystem.SetCustomName`). Closing the list
+  while typing commits first (the field unmounts).
+- The last row, "New ski area", starts the Welcome Sign tool (`launch("sign")`). The sign has no build tile. Its tooltip is the tooltip of the
+  sign tile. The row shows while C# sends the sign item, and it is lit while that tool runs.
+- The game's box is only as tall as the page under the overlay. So the body gets the height of the open list (`useBodyHeight`), at most the
+  height the panel has (`fit.tsx bodyRoom`). Otherwise a short page draws a scroll bar beside the list.
+
+## Where the header renders (installed 1.6.2f1 `index.js` / `index.css`)
 
 - `cs2/ui` Panel (`uS`, `index.js@733600`) wraps `header` in `PanelTitleBar` (`IE`, `@686490`): `div.titleBar > [div.iconSpace]
   [div.title > OUR ROOT] [close IconButton]`. A draggable panel clones the whole title bar with a drag `onMouseDown` (`Bj`, `@719900`).

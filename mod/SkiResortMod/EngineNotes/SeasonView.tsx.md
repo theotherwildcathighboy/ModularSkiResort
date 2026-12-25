@@ -5,7 +5,7 @@ findings, totals, skiing, money. So the findings stand on the first page, also a
 
 - **Way in:** the row "Ski season 2028/29" with its result (`SeasonLink`). It stands under the net in Finances and above the History charts. In summer
   the History page opens with the closed-season note, so the row stands right under that note. The page has no tile of its own.
-- **Way out:** any tile, or the History button in the header. The button is lit on this page too and opens History.
+- **Way out:** any tile, or the row "History" under the chart. The Overview's tile is lit on this page and on History.
 - **Head:** the season's name between its arrows, and its net at the right, in the profit or loss color. A player reads this first.
 - **Year chart:** the same chart, colors and tooltip as the Finances chart of History, for the twelve months of one season. The bars of the season before
   are gray behind it, and the legend names that season. It has no second net line: two lines that almost touch are hard to read.

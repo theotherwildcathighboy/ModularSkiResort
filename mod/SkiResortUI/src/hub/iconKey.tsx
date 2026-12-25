@@ -3,8 +3,7 @@
  * IconImg draws one hub icon (hubIcons.ts) as a fixed-size <img>, or its word when the NAME is unknown or the image fails.
  * The tooltip key is the legend at the point of use: under every tooltip that shows icon images, one dim row per three icons, each an
  * icon | word pair. parts.tsx Tip adds it, so no call site can forget it. It reads the tooltip's element tree as it is passed (IconText
- * elements in `lines`, `parts`, `children`), so it costs no extra render and no late relayout. The header's Info glyph keeps the full
- * table (IconLegend in iconText.tsx).
+ * elements in `lines`, `parts`, `children`), so it costs no extra render and no late relayout.
  * This file imports nothing from parts.tsx (parts.tsx imports it).
  */
 import { isValidElement, useState } from "react";
@@ -13,7 +12,7 @@ import { useLocalization } from "cs2/l10n";
 import type { Localization } from "cs2/l10n";
 import { iconKeyBudgetEm, iconKeyFit, iconKeyPairEm, iconKeyRows } from "./hubRules";
 import type { IconKeySource } from "./hubRules";
-import { HUB_ICON_GROUPS, hubIconOf, iconMode } from "./hubIcons";
+import { HUB_ICON_ORDER, hubIconOf, iconMode } from "./hubIcons";
 import { reportUiError } from "./report";
 import styles from "./hub.module.scss";
 
@@ -50,8 +49,6 @@ export function IconImg({ name, word, gap, inline, lead }: { name: string; word:
   );
 }
 
-/** The legend order of the key (HUB_ICON_GROUPS, flattened). */
-const KEY_ORDER: readonly string[] = HUB_ICON_GROUPS.reduce<string[]>((a, g) => a.concat(g.names), []);
 
 /** Marks a component whose elements carry an icon text: the key reads `entry` (a LocEntry) and `line` from its props. */
 export interface IconKeyAware { iconKeySource: true }
@@ -78,7 +75,7 @@ function collect(node: unknown, out: IconKeySource[], depth: number): void {
 export function iconKeyOf(tip: ReactNode): string[][] {
   const sources: IconKeySource[] = [];
   collect(tip, sources, 0);
-  return sources.length ? iconKeyRows(sources, iconMode(), KEY_ORDER) : [];
+  return sources.length ? iconKeyRows(sources, iconMode(), HUB_ICON_ORDER) : [];
 }
 
 /** The game's text scale: the root's --fontScale (the inline value applyTextScale writes, else the computed one). A style read, not a

@@ -99,6 +99,9 @@ export const HUB_LOC = {
   resortFly: ["SkiResort.Hub.RESORT_FLY", "Fly to the Welcome Sign"],
   /* the selector's caption, the open list's note, and an item's counts when both are 1 (the other forms: HUB_FMT) */
   resortCaption: ["SkiResort.Hub.RESORT_CAPTION", "Ski area"],
+  areaAll: ["SkiResort.Hub.AREA_LIST[All]", "All ski areas"],
+  areaNotOpen: ["SkiResort.Hub.AREA_LIST[NotOpen]", "Not open yet"],
+  areaShow: ["SkiResort.Hub.AREA_LIST[Show]", "Show"],
   resortNew: ["SkiResort.Hub.RESORT_NEW", "New ski area"],   // the area list's last row, it places a Welcome Sign
   resortCountsOne: ["SkiResort.Hub.RESORT_COUNTS[One]", "1 trail · 1 lodge"],
   unlinkedEntry: ["SkiResort.Hub.UNLINKED_ENTRY", "Not linked to a ski area"],
@@ -294,7 +297,7 @@ export const HUB_LOC = {
   receiptResult: ["SkiResort.Hub.RECEIPT[Result]", "Attraction"],
   receiptResultNoLodge: ["SkiResort.Hub.RECEIPT[ResultNoLodge]", "Attraction, no lodge"],
   receiptTipResult: ["SkiResort.Hub.RECEIPT_TIP[Result]", "Up to 300. A lodge's own info panel shows 0: it does not show this score."],
-  /* icon scheme: each icon's word (the word form of <icon:NAME>, hubIcons.ts HUB_ICON) and the header legend */
+  /* icon scheme: each icon's word (the word form of <icon:NAME>, hubIcons.ts HUB_ICON) */
   iconGreen: ["SkiResort.Hub.ICON[green]", "green"],
   iconBlue: ["SkiResort.Hub.ICON[blue]", "blue"],
   iconBlack: ["SkiResort.Hub.ICON[black]", "black"],
@@ -307,11 +310,6 @@ export const HUB_LOC = {
   iconLift: ["SkiResort.Hub.ICON[lift]", "lift"],
   iconPower: ["SkiResort.Hub.ICON[power]", "power"],
   iconSnow: ["SkiResort.Hub.ICON[snow]", "snow"],
-  iconLegend: ["SkiResort.Hub.ICON_LEGEND", "Symbols"],
-  iconLegendRatings: ["SkiResort.Hub.ICON_LEGEND[Ratings]", "Trail ratings"],
-  iconLegendStates: ["SkiResort.Hub.ICON_LEGEND[States]", "Trail states"],
-  iconLegendArea: ["SkiResort.Hub.ICON_LEGEND[Area]", "Ski area"],
-  iconLegendCity: ["SkiResort.Hub.ICON_LEGEND[City]", "City services"],
   /* the receipt's missing lines: one line per row, at most 10 words with all its parts (gate T18.5) */
   receiptMissingVariety: ["SkiResort.Hub.RECEIPT_MISSING[Variety]", "Missing:"],
   varietyNeedGreen: ["SkiResort.Hub.RECEIPT_MISSING[Variety.Green]", "<icon:green> trail"],
@@ -1113,7 +1111,6 @@ export const HUB_LOC = {
   parkFeatureBoxWide: ["SkiResort.Hub.PARK_FEATURE[BOX_WIDE]", "Wide box"],
   parkFeaturePipe: ["SkiResort.Hub.PARK_FEATURE[PIPE]", "Halfpipe"],
   mapOpen: ["SkiResort.Hub.TRAIL_MAP", "Trail map"],
-  mapOpenTip: ["SkiResort.Hub.TRAIL_MAP_TIP", "A name flies the camera there."],
   mapLegendLift: ["SkiResort.Hub.TRAIL_MAP_LEGEND[Lift]", "Lift"],
   // the place pictograms' words (the legend), in Pictos id order
   mapPlaceTickets: ["SkiResort.Hub.TRAIL_MAP_PLACE[Tickets]", "Tickets"],

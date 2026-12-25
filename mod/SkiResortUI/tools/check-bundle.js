@@ -201,7 +201,7 @@ const ALWAYS_MOUNTED_FILES = new Set([
 ]);
 const PANEL_ENTRY = "hub/HubPanel.tsx";
 const PANEL_FILES = new Set([
-  "hub/HubPanel.tsx", "hub/HubHeader.tsx", "hub/StartCard.tsx", "hub/StatusBlock.tsx", "hub/ViewTiles.tsx",
+  "hub/HubPanel.tsx", "hub/HubHeader.tsx", "hub/AreaList.tsx", "hub/StartCard.tsx", "hub/StatusBlock.tsx", "hub/ViewTiles.tsx",
   "hub/AttractionView.tsx", "hub/RunsView.tsx", "hub/RunList.tsx", "hub/LiftsView.tsx", "hub/LiftTable.tsx",
   "hub/GuestsView.tsx", "hub/MoneyView.tsx", "hub/BuildStrip.tsx", "hub/TreeControls.tsx",
   "hub/HistoryView.tsx", "hub/HistoryChart.tsx", "hub/SeasonView.tsx", "hub/SeasonLink.tsx",

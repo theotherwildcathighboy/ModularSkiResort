@@ -306,7 +306,7 @@ export function OverviewPage(): JSX.Element {
   const rows = lookRows({
     band: foldBandRows(bandRowsShown(bandRowsOf(problems, sign), liftsIdleNow(areaLifts, nightLiftIds(counts), todaySummer(l)))),
     findings: report ? report.findings : [], lifts: areaLifts, live: l, missed: ops ? ops.missed : 0, guestLossPct: loss, danger: dangerShown(l),
-    firstSteps: steps, areas: otherAreaFaults(resorts, problems, row),
+    firstSteps: steps, areas: otherAreaFaults(resorts, problems, lifts, live, row),
   });
   const settled = !!l && l.runsOpen >= 0;
   const empty = steps && row.runs <= 0 && row.liftRows <= 0;

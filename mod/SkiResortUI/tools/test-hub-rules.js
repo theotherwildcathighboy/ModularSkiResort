@@ -555,24 +555,25 @@ function run(srcDir) {
         strip.includes(": d?.liftLine.active && d.liftLine.type ? d.liftLine.type : null;")],
       [null, "liftDetachable", "liftGondola", "liftTbar", null, null, true]);
   }
-  // T12.35 (r31, DECISIONS 821) History left the tile row: six tiles (HUB_TILES), History opens from the header's History button, lit
-  // (.headerButtonOn) while its view shows; a second click goes back to the view it left. HUB_VIEWS keeps History last (same indices).
+  // T12.35 six tiles (HUB_TILES). History has no tile and no header button: the status line opens it, and the season page has a row that does.
+  // The Overview's tile stays lit on the pages behind it. HUB_VIEWS keeps its order (same indices).
   {
     const state = fs.readFileSync(path.join(srcDir, "hub", "hubState.ts"), "utf8");
     const tilesTs = fs.readFileSync(path.join(srcDir, "hub", "ViewTiles.tsx"), "utf8");
     const header = fs.readFileSync(path.join(srcDir, "hub", "HubHeader.tsx"), "utf8");
     const histTsx = fs.readFileSync(path.join(srcDir, "hub", "HistoryView.tsx"), "utf8");
     const statusTsx = fs.readFileSync(path.join(srcDir, "hub", "StatusBlock.tsx"), "utf8");
-    eq("T12.35 six view tiles; the History view opens from a lit header button that goes back on a second click; r111 (P21): its first page is Today on the mountain (then a page break), the status line opens it too",
+    const seasonTsx = fs.readFileSync(path.join(srcDir, "hub", "SeasonView.tsx"), "utf8");
+    eq("T12.35 six view tiles; the season page and the status line open the History view, its first page is Today on the mountain (then a page break); the header has words, no History button",
       [state.includes('export const HUB_VIEWS: readonly HubView[] = ["overview", "runs", "lifts", "buildings", "guests", "money", "history", "season", "attraction"];'),
         state.includes('export const HUB_TILES: readonly HubView[] = HUB_VIEWS.filter((v) => v !== "history" && v !== "season" && v !== "attraction");'),
         tilesTs.includes("{HUB_TILES.map((v) => {"), tilesTs.includes("HUB_VIEWS.map"),
-        header.includes('selected={view === "history" || view === "season"}'), header.includes("tip={<TipLines lines={[t(HUB_LOC.tileHistory), t(HUB_LOC.tileTipHistory)]} />}"),
-        header.includes('if (view === "history") view$.update(historyBack$.value);'), header.includes('else { if (view !== "season") historyBack$.update(view); view$.update("history"); }'),
+        seasonTsx.includes('onSelect={() => { historyBack$.update("season"); view$.update("history"); }}'), seasonTsx.includes("<HistoryLink t={t} />"),
+        tilesTs.includes('(view === "attraction" || view === "season" || view === "history")'), !/tileHistory|historyBack|IconLegend/.test(header),
         histTsx.indexOf("<TodayCard />") >= 0 && histTsx.indexOf("<TodayCard />") < histTsx.indexOf("<div className={styles.pageBreak} />") &&
           histTsx.indexOf("<div className={styles.pageBreak} />") < histTsx.indexOf("<PagePart name={t(HUB_LOC.pageHistoryGuests)} />"),
         statusTsx.includes('if (view === "history") view$.update(historyBack$.value);') && statusTsx.includes('const todayOpen = todayOk && view === "history";'),
-        header.includes("selected && styles.headerButtonOn")],
+        header.includes("{t(HUB_LOC.mapOpen)}")],
       [true, true, true, false, true, true, true, true, true, true, true]);
   }
   // T12.36 (r32) the header's map button is lit while the trail map is open: it reads trailMap.open (useTrailMapOpen), the same signal
@@ -581,7 +582,7 @@ function run(srcDir) {
     const header = fs.readFileSync(path.join(srcDir, "hub", "HubHeader.tsx"), "utf8");
     const mapTsx = fs.readFileSync(path.join(srcDir, "hub", "TrailMap.tsx"), "utf8");
     eq("T12.36 the map header button is lit from trailMap.open",
-      [header.includes("tip={trailMapTip(t)} selected={mapOpen} onSelect={() => hubTriggers.trailMapOpen(!mapOpen)}"), header.includes("const mapOpen = useTrailMapOpen();"),
+      [header.includes("cx(styles.headerWords, mapOpen && styles.buttonOn)} selected={mapOpen}") && header.includes("onSelect={() => hubTriggers.trailMapOpen(!mapOpen)}"), header.includes("const mapOpen = useTrailMapOpen();"),
         mapTsx.includes("return !!useValue(trailMap$).open;")],
       [true, true, true]);
   }
@@ -726,7 +727,7 @@ function run(srcDir) {
     // r28 F3, F4, F5 in the strip and the header: the Bowl stays a Mode chip, the sign row in the area list, the Merge tile in Lodges
     const strip = fs.readFileSync(path.join(srcDir, "hub", "BuildStrip.tsx"), "utf8");
     const dock = fs.readFileSync(path.join(srcDir, "hub", "BuildDock.tsx"), "utf8");
-    const header = fs.readFileSync(path.join(srcDir, "hub", "HubHeader.tsx"), "utf8");
+    const header = fs.readFileSync(path.join(srcDir, "hub", "AreaList.tsx"), "utf8");
     const text = fs.readFileSync(path.join(srcDir, "hub", "hubText.ts"), "utf8");
     eq("T17.7a no Bowl tile; the Bowl Mode chip keeps its logic (setDrawRun bowl 1); the bowl mode's dock tile is the Trail tile",
       [/bowlClick|BUILD_LABEL\.bowl/.test(strip), dock.includes('{ key: "bowl", label: t(HUB_LOC.drawShapeBowl), on: mode === "bowl", tip: t(HUB_LOC.trailBowlNote),\n          onSelect: () => hubTriggers.setDrawRun("bowl", 1) }'),
@@ -935,11 +936,12 @@ function run(srcDir) {
     // The name is a plain Button (FOCUS_DISABLED, drag guard) that opens AreaList, an overlay in the content (no Dropdown, no
     // Portal). Picking = selectResort(entrySign(r)). The caption (the list title) stays. r27 tooltip sweep: the how-to note is gone (no note).
     const header = fs.readFileSync(path.join(srcDir, "hub", "HubHeader.tsx"), "utf8");
+    const list = fs.readFileSync(path.join(srcDir, "hub", "AreaList.tsx"), "utf8");
     const panel = fs.readFileSync(path.join(srcDir, "hub", "HubPanel.tsx"), "utf8");
     eq("T24.3 T114 selector source: no Dropdown, name Button with FOCUS_DISABLED + drag guard, AreaList in the panel body, selectResort(entrySign(r)), no how-to note, caption",
       [!/\bDropdown\b/.test(header.replace(/\/\*[\s\S]*?\*\//g, "")), /theme=\{\{ button: cx\(styles\.areaName/.test(header),
-        /focusKey=\{FOCUS_DISABLED\}\s*\n\s*theme=\{\{ button: cx\(styles\.areaName/.test(header), header.includes("hubTriggers.selectResort(entrySign(r))"),
-        /<AreaList \/>/.test(panel), !header.includes("HUB_LOC.resortMenuNote"), header.includes("HUB_LOC.resortCaption")],
+        /focusKey=\{FOCUS_DISABLED\}\s*\n\s*theme=\{\{ button: cx\(styles\.areaName/.test(header), list.includes("hubTriggers.selectResort(entrySign(r))"),
+        /<AreaList \/>/.test(panel), !list.includes("HUB_LOC.resortMenuNote"), list.includes("HUB_LOC.resortCaption")],
       [true, true, true, true, true, true, true]);
   }
 
@@ -1082,7 +1084,7 @@ function run(srcDir) {
   csFlags.Current = Number((hubCs.match(/public const int HistoryFlagCurrent = (\d+);/) || [, "-1"])[1]);
   eq("T20.5 HISTORY_FLAG = C# HistoryFlags (stored bits) + HistoryFlagCurrent (binding only)", BIND.HISTORY_FLAG, csFlags);
   const historyUsers = allSrc.filter(([p, s]) => /\bhistory\$/.test(s) && !/bindings\.ts$/.test(p)).map(([p]) => path.relative(srcDir, p).split(path.sep).join("/"));
-  eq("T20.6 history$ is subscribed only by the History view, the season page and the Overview (C# builds `history` only while it is observed)", historyUsers.sort(), ["hub/HistoryView.tsx", "hub/OverviewPage.tsx", "hub/OverviewReason.tsx", "hub/SeasonView.tsx"]);
+  eq("T20.6 history$ is subscribed only by the History view, the season page, the Overview and the open area list (C# builds `history` only while it is observed)", historyUsers.sort(), ["hub/AreaList.tsx", "hub/HistoryView.tsx", "hub/OverviewPage.tsx", "hub/OverviewReason.tsx", "hub/SeasonView.tsx"]);
   // T142 B7b (contract 15): the store has the depth too, so the Attraction strip's hover names a month's snow, always as the pair
   // (both labels, both fields, in one conditional block: neither number alone). A chart still has no snow line or series.
   const snowBlock = (viewSrc.match(/hovered\.snowDepthCm >= 0 \|\| hovered\.snowPct >= 0\) \? \[([\s\S]*?)\] : \[\]/) || [, ""])[1];
@@ -1115,11 +1117,6 @@ function run(srcDir) {
     [["", "+", "+", "+", "+", "+", "×", "×", "=", "×", "×", "=", ""], false, true]);
   eq("T21.5 B7a: the Attraction strip only in area scope, always on there (no check box since the 2026-11-07 redesign)",
     [viewSrc.includes('const attraction = scope === "area";'), viewSrc.includes("attractionToggle"), viewSrc.includes("<CheckBox")], [true, false, false]);
-  const glyphSvg = fs.readFileSync(path.join(srcDir, "hub", "HistoryGlyph.svg"), "utf8");
-  // r31: the History tile became the header's History button (HubHeader.tsx); the glyph moved with it
-  const headerSrc = read(path.join("hub", "HubHeader.tsx"));
-  eq("T21.6 B8: the History button uses our HistoryGlyph.svg (three bars + a baseline), not the game's CityStatistics.svg",
-    [headerSrc.includes('from "./HistoryGlyph.svg"'), headerSrc.includes('"Media/Game/Icons/CityStatistics.svg"'), (glyphSvg.match(/<rect /g) || []).length], [true, false, 4]);
   // T22 the Finances column holds the Net's eight rows in order, and they add up to netMonth (C#'s invariant: Σ max(0, income) −
   // Σ max(0, cost). -1 reads 0). An income row is hidden only while it is 0. The harness rows satisfy the invariant and equal
   // their area's month in progress in History.
@@ -1470,7 +1467,7 @@ function run(srcDir) {
     const HUB_TEXT_BUDGET = { page: 2690, overview: 19790, trails: 11050, lifts: 2960, guests: 5650, buildings: 1640, money: 6380, history: 1420, season: 2080, build: 3960, tools: 14555 };
     const VIEW_FILES = {
       page: ["OverviewPage", "OverviewReason", "WorthALook", "SeasonNet"],
-      overview: ["AttractionView", "StatusBlock", "ViewTiles", "SyncCard", "MergeCard", "MergedFold", "SnowReport", "TodayCard", "HubHeader", "StartCard", "BusCard"],
+      overview: ["AttractionView", "StatusBlock", "ViewTiles", "SyncCard", "MergeCard", "MergedFold", "SnowReport", "TodayCard", "HubHeader", "AreaList", "StartCard", "BusCard"],
       trails: ["RunsView", "RunList", "RunPropControls", "QuickRunsControls", "ConvertCard", "TrailMap", "TreeControls", "SeasonDates"],
       lifts: ["LiftsView", "LiftTable", "LiftRiders"],
       guests: ["GuestsView", "LodgeSeats", "SkierFolds"],
@@ -1864,6 +1861,7 @@ function run(srcDir) {
       priceDefault: "calc(22rem * var(--fontScale))",
       // the Overview's "N hidden" in a heading: the line height of a heading row
       headLink: "1.3em",
+      headerWords: "calc(24rem * var(--fontScale))",   // "Trail map" in the header, as its arrow buttons
       cardSwitch: "calc(22rem * var(--fontScale))",   // full panel / small panel, in the build lead (4 rem over it on each side)
       // tiles
       tile: "calc(33.1rem * var(--fontScale) + 36.315rem * var(--fontScaleChange) + 8.5rem)",
@@ -1884,8 +1882,8 @@ function run(srcDir) {
       "mapLabel", "mapLabelDisc", "mapLabelBase", "toolButtonOn", "tileWide",
       // the Overview: rows whose text wraps to a second line (the row takes its height from it), and the button that brings a hint back (a segButton)
       "lookRow", "lookMain", "lookClose", "lookMore", "lookBring", "scoreRow", "passRow",
-      // r31: the History header button while its view shows (a headerButton modifier)
-      "headerButtonOn",
+      // the list of ski areas: a row whose sentence wraps to a second line
+      "areaMain",
       // r28: the area list's New ski area row (an overlayItem with a top hairline)
       "areaNew",
       // 1.1 panorama P3a (T348): the view chips are .pickerChip (its height); these place them in their row
@@ -2134,11 +2132,11 @@ function run(srcDir) {
     const wordKeys = [...tableBlock.matchAll(/word: HUB_LOC\.(\w+)/g)].map((m) => m[1]);
     eq("T42.10 HUB_ICON is the v1 core (4 ratings, 4 states, power, snow) plus v2 (ski school, lift), each with its word entry",
       [names, wordKeys.length], [["green", "blue", "black", "dblack", "open", "patchy", "closed", "openpatchy", "school", "lift", "power", "snow"], 12]);
-    // The legend rule (owner 2026-11-08: inline icons are fine while the legend describes every one): the header legend
-    // (HUB_ICON_GROUPS) holds every HUB_ICON name exactly once, and T42.11 below allows a tag NAME in text only when it has a legend row.
-    const groupsBlock = (iconSrc.split("export const HUB_ICON_GROUPS")[1] || "").split("];")[0];
-    const legend = [...groupsBlock.matchAll(/names: \[([^\]]*)\]/g)].flatMap((m) => [...m[1].matchAll(/"([a-z]+)"/g)].map((x) => x[1]));
-    eq("T42.18 the header legend lists every HUB_ICON name exactly once", [legend.slice().sort(), legend.length], [names.slice().sort(), names.length]);
+    // Every icon has its word at the point of use: a tooltip with icons carries a key (iconKey.tsx), in the order of HUB_ICON_ORDER. The order
+    // holds every HUB_ICON name exactly once, and T42.11 below allows a tag NAME in text only when it is in there.
+    const orderLine = (iconSrc.split("export const HUB_ICON_ORDER")[1] || "").split("];")[0];
+    const legend = [...orderLine.matchAll(/"([a-z]+)"/g)].map((x) => x[1]);
+    eq("T42.18 the key's order lists every HUB_ICON name exactly once", [legend.slice().sort(), legend.length], [names.slice().sort(), names.length]);
     const tagRe = new RegExp(R.ICON_TAG_SOURCE, "g");
     const settingsCs = fs.readFileSync(path.join(csDir, "Settings", "LocaleEN.cs"), "utf8");
     const allCs = new Map(csTuples);
@@ -2148,7 +2146,7 @@ function run(srcDir) {
       if (!/<(icon|mark):/.test(v)) continue;
       if (!k.startsWith("SkiResort.Hub.")) bad.push(`${k}: a tag outside SkiResort.Hub.* (C# tool tooltips render through vanilla and print it)`);
       for (const m of v.matchAll(tagRe)) {
-        if (!legend.includes(m[2])) bad.push(`${k}: icon "${m[2]}" has no legend row (HUB_ICON_GROUPS in hubIcons.ts; a Media/ path has none either)`);
+        if (!legend.includes(m[2])) bad.push(`${k}: icon "${m[2]}" is not in the key's order (HUB_ICON_ORDER in hubIcons.ts; a Media/ path has none either)`);
         const before = v.slice(0, m.index);
         const sentenceStart = /^\s*$/.test(before) || /[.:!?]\s+$/.test(before);
         // A part of a missing line (RECEIPT_MISSING[X.Y]) is a list item after its head ("Missing: <icon:blue> run"), not a sentence.
@@ -2159,7 +2157,7 @@ function run(srcDir) {
       if (/<(icon|mark):/.test(v.replace(tagRe, ""))) bad.push(`${k}: malformed tag (grammar ${R.ICON_TAG_SOURCE})`);
     }
     for (const n of names) if (!tuples.has(`SkiResort.Hub.ICON[${n}]`) || !csTuples.has(`SkiResort.Hub.ICON[${n}]`)) bad.push(`ICON[${n}]: word key missing`);
-    eq("T42.11 R-icon text side: tags only in SkiResort.Hub.*, every NAME with a legend row and its ICON[NAME] word, no icon starts a sentence, marks open one",
+    eq("T42.11 R-icon text side: tags only in SkiResort.Hub.*, every NAME in the key's order and with its ICON[NAME] word, no icon starts a sentence, marks open one",
       bad, []);
     // T18.5: a missing line (RECEIPT_MISSING[X] and its parts RECEIPT_MISSING[X.*]) is at most 10 words with every part shown. A tag is one
     // word (T18.4's rule). Placeholders count as the one word they print.
@@ -4791,8 +4789,12 @@ function run(srcDir) {
       [true, true, false, "p15"]);
     const area = (sign, o) => Object.assign({ sign, kind: 0, name: "x", liftRows: 1, runs: 1, lodges: 1 }, o);
     eq("T-ov.6 the other areas: the worst fault of each; not the shown area, no hints, no missing first steps",
-      [OV.otherAreaFaults([area(A), area(B)], [prob(P.NoLodge, 3), prob(P.LiftNoPower, 2, { sign: B, name: "L" }), prob(P.LodgeNotSlopeside, 1, { sign: B })], area(A)).map((x) => [x.area.sign.index, x.problem.code]),
-        OV.otherAreaFaults([area(A), area(B, { runs: 0 })], [prob(P.NoRuns, 2, { sign: B })], area(A))], [[[8, P.LiftNoPower]], []]);
+      [OV.otherAreaFaults([area(A), area(B)], [prob(P.NoLodge, 3), prob(P.LiftNoPower, 2, { sign: B, name: "L" }), prob(P.LodgeNotSlopeside, 1, { sign: B })], [], [], area(A)).map((x) => [x.area.sign.index, x.problem.code]),
+        OV.otherAreaFaults([area(A), area(B, { runs: 0 })], [prob(P.NoRuns, 2, { sign: B })], [], [], area(A))], [[[8, P.LiftNoPower]], []]);
+    eq("T-ov.6b the area list: guests and net add up over the areas; one unknown term makes the sum unknown; an area nobody has numbers for has no sum",
+      [OV.areasTotal([area(A), area(B)], [{ sign: A, runsOpen: 2, guestsThisMonth: 200, netMonth: 9000 }, { sign: B, runsOpen: 0, guestsThisMonth: 0, netMonth: -400 }]),
+        OV.areasTotal([area(A), area(B)], [{ sign: A, runsOpen: 2, guestsThisMonth: 200, netMonth: 9000 }, { sign: B, runsOpen: -1, guestsThisMonth: -1, netMonth: 0 }]), OV.areasTotal([area(A)], [])],
+      [{ guests: 200, net: 8600 }, { guests: -1, net: null }, { guests: -1, net: null }]);
     const item = (id, o) => Object.assign({ id, locked: false }, o);
     const shop = [item("baseStation", { cost: 100 }), item("topStation", { cost: 50 }), item("lift", { costPerKm: 200 }), item("runGroomed", { pricePerHa: 10 }), item("lodge", { cost: 500 }), item("lodgeHut", { cost: 300 })];
     const lockedLodges = shop.map((i) => (/^lodge/.test(i.id) ? Object.assign({}, i, { locked: true }) : i));

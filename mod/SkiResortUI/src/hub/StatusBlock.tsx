@@ -34,7 +34,7 @@ import { IconText } from "./iconText";
 import { currentResort, liftsOf, resortEntries } from "./resortData";
 import styles from "./hub.module.scss";
 
-function StatusSentence({ row, live, lifts, limited, waiting, t }: {
+export function StatusSentence({ row, live, lifts, limited, waiting, t }: {
   row: ResortRow | null; live: ResortLive | null; lifts: TodayLifts; limited: boolean; waiting: boolean; t: Translate;
 }): JSX.Element {
   const twelve = useTwelveHour();   // a hook: called on every render (React #300)
@@ -83,7 +83,7 @@ function StatusSentence({ row, live, lifts, limited, waiting, t }: {
   }
 }
 
-function StatusMark({ row, live, liftsOff }: { row: ResortRow | null; live: ResortLive | null; liftsOff: boolean }): JSX.Element {
+export function StatusMark({ row, live, liftsOff }: { row: ResortRow | null; live: ResortLive | null; liftsOff: boolean }): JSX.Element {
   if (row && row.kind === 1) return <Glyph src="Media/Glyphs/Warning.svg" className={cx(styles.statusMark, styles.glyphWarnTone)} />;
   const s = !live ? -1 : liftsOff && live.status > 0 ? 1 : live.status;   // No lift runs (night or closed): the closed mark
   const shape = s === 3 ? styles.openFull : s === 2 ? styles.openPartly : s >= 0 ? styles.openClosed : null;

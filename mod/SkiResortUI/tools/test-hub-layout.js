@@ -72,7 +72,7 @@ function defaultWorkers() {
   const n = Math.max(1, Math.min(DEFAULT_WORKERS, Math.floor((freeGb - FREE_GB_KEEP) / WORKER_GB)));
   return { n, why: n < DEFAULT_WORKERS ? `${freeGb.toFixed(1)} GB free RAM: ${n} workers (--workers=<n> overrides)` : "" };
 }
-const PLAYER_NAMES = new Set(["infoValueName", "areaNameText", "rowName", "overlayItemName", "lodgeNameLabel", "todayName", "mapMoreDiscName", "mapAreaText", "mapViewName"]);   // todayName: 1.1 Today card, a lift name; mapMoreDiscName: r17, a trail map number key row's trail name (one fixed line, the whole name in the row's tooltip)
+const PLAYER_NAMES = new Set(["infoValueName", "areaNameText", "rowName", "overlayItemName", "areaItemName", "lodgeNameLabel", "todayName", "mapMoreDiscName", "mapAreaText", "mapViewName"]);   // todayName: 1.1 Today card, a lift name; mapMoreDiscName: r17, a trail map number key row's trail name (one fixed line, the whole name in the row's tooltip)
 // Decided ellipsis classes whose line may hold a name the player chose (a lift or run name in a problem line). Its cut is allowed only
 // when the cut line holds a name of the scenario: the name's length is the player's, and the tooltip has the whole text. Round 624: the
 // harness used to wrap every LocText in a <span> (the game renders a bare text node, index.js@434221), and the span hid every cut of a
@@ -86,7 +86,6 @@ const NOTE_CLASSES = ["note1", "note2", "subLine"];
 // here with its reason. A new ellipsis class fails until it is a note (wrap) or listed here. The cut-text check still fails any of them whose
 // text is cut in a scenario.
 const CUT_DECIDED = {
-  switcherName: "the ski area name in the switcher, a name the player chose",
   statusText: "the header's status sentence beside its hint, one line by design",
   statusHint: "one status word beside the status sentence (Thawing, Powder day)",
   statusCond: "the status chip's condition word (Thawing, Powder day) in its fixed place before the snow pair, one line by design",
@@ -481,7 +480,6 @@ for (const [scale, tag] of [[1, ""], [1.25, "-fs125"]]) {
     [`icons-02-tip-variety-missing-1080${tag}`, 1080, { scenario: NOBLACK, view: 8, fold: 0, hover: "Variety", fs: scale }],
     [`icons-03-tip-runs-missing-1080${tag}`, 1080, { scenario: NOBLACK, view: 8, fold: 0, hover: "Runs", hoverIn: '[class*="sr-infoLabel"]', fs: scale }],
     [`icons-04-tip-status-marks-1080${tag}`, 1080, { scenario: ASH, view: 8, hover: "Open", fs: scale }],
-    [`icons-05-legend-1080${tag}`, 1080, { scenario: ASH, view: 8, hoverSel: '.h-panel [class*="legendInfoBox"]', fs: scale }],
     [`icons-06-runs-patchy-dot-1080${tag}`, 1080, { scenario: ASH, view: 1, fs: scale }],
     [`icons-07-lifts-half-dot-1080${tag}`, 1080, { scenario: ASH, view: 2, fs: scale }],
     [`icons-08-tip-school-1080${tag}`, 1080, { scenario: NOBLACK, view: 8, fold: 0, hover: "Ski school", fs: scale }],
@@ -490,7 +488,7 @@ for (const [scale, tag] of [[1, ""], [1.25, "-fs125"]]) {
     [`icons-11-tip-efficiency-1080${tag}`, 1080, { scenario: NOBLACK, view: 8, fold: 0, hover: "Efficiency", fs: scale }],
   );
 }
-// Icons v2 + the NBSP rescue (round 622): the ski school and lift icons in their missing lines, the legend with the Ski area group,
+// Icons v2 + the NBSP rescue (round 622): the ski school and lift icons in their missing lines,
 // and the inline (cohinline) path with its U+00A0 spaces. `iconMode` sets window.skiResortIconMode before the shot. Chrome ignores
 // cohinline, so an "inline" shot shows the content and the spacing, not the Gameface wrap (that is the in-game pass).
 // `--list=icons2` picks this list.
@@ -500,7 +498,6 @@ for (const [scale, tag] of [[1, ""], [1.25, "-fs125"]]) {
   ICONS2.push(
     [`icons2-01-tip-school-missing-1080${tag}`, 1080, { scenario: NOSCHOOL, view: 8, fold: 0, hover: "Ski school", fs: scale }],
     [`icons2-02-tip-runs-no-lift-1080${tag}`, 1080, { scenario: NOBLACK, view: 8, fold: 0, hover: "Runs", hoverIn: '[class*="sr-infoLabel"]', fs: scale }],
-    [`icons2-03-legend-1080${tag}`, 1080, { scenario: ASH, view: 8, hoverSel: '.h-panel [class*="legendInfoBox"]', fs: scale }],
     [`icons2-04-tip-variety-inline-1080${tag}`, 1080, { scenario: NOBLACK, view: 8, fold: 0, hover: "Variety", iconMode: "inline", fs: scale }],
     [`icons2-05-tip-school-inline-1080${tag}`, 1080, { scenario: NOSCHOOL, view: 8, fold: 0, hover: "Ski school", iconMode: "inline", fs: scale }],
   );
@@ -1323,6 +1320,8 @@ for (const [fs, h] of [[1, 1080], [1.5, 1080], [1, 2160]]) {
     [`r369-11-long-${tag}`, h, at({ scenario: "Overview, long texts" })], [`r369-12-first-winter-${tag}`, h, at({ scenario: "Overview, first winter" })],
     [`r369-13-page2-${tag}`, h, at({ scenario: "Overview, winter day", page: 2 })]);
   R369.push([`r369-20-card-trail-${tag}`, h, { scenario: "Card, trail drawn", fs }], [`r369-21-card-refused-${tag}`, h, { scenario: "Card, trail refused", fs }],
+    [`r369-30-areas-${tag}`, h, at({ scenario: "Overview, two areas", areas: 1 })], [`r369-31-areas-three-${tag}`, h, at({ scenario: "Overview, three areas and a loose lift", areas: 1 })],
+    [`r369-32-season-${tag}`, h, at({ scenario: "Overview, winter day", view: 7 })], [`r369-33-areas-one-${tag}`, h, at({ scenario: "Overview, winter day", areas: 1 })],
     [`r369-22-card-lift-${tag}`, h, { scenario: "Card, lift line too steep", fs }], [`r369-23-card-planner-${tag}`, h, { scenario: "Card, planner", fs }]);
 }
 

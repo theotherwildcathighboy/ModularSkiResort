@@ -9,8 +9,9 @@ import { PROBLEM, SEASON_FINDING, sameEntity } from "../bindings";
 import type { BuildItem, BuildItemId, CityStats, HistoryArea, LiftRow, ProblemRow, ResortLive, ResortRow, SeasonFinding } from "../bindings";
 import type { Entity } from "cs2/utils";
 import { findBuildItem } from "./buildItems";
-import { gainShown, netRowShown, netRows, problemVariant } from "./hubRules";
+import { bandRowsOf, bandRowsShown, foldBandRows, gainShown, liftsIdleNow, liveOf, netRowShown, netRows, nightLiftIds, problemVariant, todaySummer } from "./hubRules";
 import type { BandRow, NetRowId } from "./hubRules";
+import { liftsOf } from "./resortData";
 
 /** At most this many rows show closed. The others stand under "N more". */
 export const LOOK_ROWS = 3;
@@ -141,18 +142,34 @@ export function lookLayout(rows: { faults: readonly LookRow[]; hints: readonly L
   return { top: all.slice(0, cut), more: all.slice(cut), hidden: gone };
 }
 
+/** The worst fault of one ski area as its band row, null while nothing is wrong. A new area is no fault. `counts`: the liftRiders rows of this area,
+ *  null when they are not known. */
+export function areaFault(area: ResortRow, problems: readonly ProblemRow[], lifts: readonly LiftRow[], live: ResortLive | null,
+  counts: Parameters<typeof nightLiftIds>[0]): BandRow | null {
+  const rows = bandRowsShown(bandRowsOf(problems, area.sign), liftsIdleNow(lifts, nightLiftIds(counts), todaySummer(live)));
+  return foldBandRows(rows).find((b) => b.row.severity >= 2 && problemVariant(b.row) !== null
+    && !(FIRST_STEP_CODES.indexOf(b.row.code) >= 0 && stepsMissing(area))) ?? null;
+}
+
+/** The guests and the net of the month over all ski areas. A sum with a term that is not known yet is not known (-1, null). */
+export function areasTotal(signs: readonly ResortRow[], live: readonly ResortLive[]): { guests: number; net: number | null } {
+  let guests = 0, net: number | null = 0;
+  for (const r of signs) {
+    const l = liveOf(live, r.sign);
+    guests = guests < 0 || !l || !(l.guestsThisMonth >= 0) ? -1 : guests + l.guestsThisMonth;
+    net = net === null || !l || !(l.runsOpen >= 0) ? null : net + l.netMonth;
+  }
+  return { guests, net };
+}
+
 /** The worst fault of each other ski area (kind 0 rows), in the areas' order. */
-export function otherAreaFaults(resorts: readonly ResortRow[], problems: readonly ProblemRow[], shown: ResortRow | null): Array<{ area: ResortRow; problem: ProblemRow }> {
+export function otherAreaFaults(resorts: readonly ResortRow[], problems: readonly ProblemRow[], lifts: readonly LiftRow[], live: readonly ResortLive[],
+  shown: ResortRow | null): Array<{ area: ResortRow; problem: ProblemRow }> {
   const out: Array<{ area: ResortRow; problem: ProblemRow }> = [];
   for (const area of resorts) {
     if (area.kind !== 0 || (shown && sameEntity(area.sign, shown.sign))) continue;
-    let worst: ProblemRow | null = null;
-    for (const p of problems) {
-      if (!sameEntity(p.sign, area.sign) || p.severity < 2 || p.code === PROBLEM.Factor || problemVariant(p) === null) continue;
-      if (FIRST_STEP_CODES.indexOf(p.code) >= 0 && stepsMissing(area)) continue;   // a new area is no fault
-      if (!worst || p.severity > worst.severity) worst = p;
-    }
-    if (worst) out.push({ area, problem: worst });
+    const worst = areaFault(area, problems, liftsOf(lifts, area.sign), liveOf(live, area.sign), null);
+    if (worst) out.push({ area, problem: worst.row });
   }
   return out;
 }

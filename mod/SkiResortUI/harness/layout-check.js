@@ -215,21 +215,22 @@
     }
     return out;
   }
-  // r31 (DECISIONS 821): the view buttons: the six tiles, then the header's History button (the last header icon button), so a button's index
-  // is the view's index in HUB_VIEWS (History = 6), as the ?view= parameter and the shot lists use it.
+  // The views' ways in: the six tiles, then a stand-in for each view without a tile, so an index is the view's index in HUB_VIEWS (History = 6),
+  // as the ?view= parameter and the shot lists use it.
   function tiles() {
     const r = q(cls("tileRow"));
     const t = r ? qa("button", r) : [];
-    const sw = q(cls("switcher"));
-    const hb = sw ? qa(cls("headerButton"), sw) : [];
-    if (!t.length || !hb.length) return t;
+    if (!t.length) return t;
+    // the History view (view 6) has no button of its own: the season page's row opens it, else the status line (viewButton)
+    const hist = seasonReported() || q(cls("statusButton"), panel()) ? HISTORY_VIEW : NO_VIEW;
     // the season page (view 7) has no button of its own: its row in Finances opens it (viewButton). Only while the shown area has a report.
     // the attraction's page (view 8) neither: its button is in the Overview's Attraction row. Not linked has no such page.
-    if (t.length !== 6) return [...t, hb[hb.length - 1]];
+    if (t.length !== 6) return [...t, hist];
     const row = shownRow(), areas = !!row && row.kind === 0;
-    return [...t, hb[hb.length - 1], ...(areas || seasonReported() ? [seasonReported() ? SEASON_VIEW : NO_VIEW] : []), ...(areas ? [SCORE_VIEW] : [])];
+    return [...t, hist, ...(areas || seasonReported() ? [seasonReported() ? SEASON_VIEW : NO_VIEW] : []), ...(areas ? [SCORE_VIEW] : [])];
   }
   const NO_VIEW = { textContent: "", none: true, click() {} };
+  const HISTORY_VIEW = { textContent: "", history: true, click() { throw new Error("view 6 opens through viewButton()"); } };
   const SCORE_VIEW = { textContent: "", score: true, click() { throw new Error("view 8 opens through viewButton()"); } };
   const SEASON_VIEW = { textContent: "", season: true, click() { throw new Error("view 7 opens through viewButton()"); } };
   /** The shown area has a season report with a month in it, so Finances must have the row that opens the season page. */
@@ -256,10 +257,19 @@
       if (row && !/foldRowOpen/.test(row.className)) { foldsTouched.add(0); row.click(); await settle(); }
       return qa(`${cls("scoreWays")} button`, panel()).find((e) => e.textContent.trim() === "How it adds up") || null;
     }
-    if (!t[v].season) return t[v];
+    if (!t[v].season && !t[v].history) return t[v];
+    if (t[v].history && !seasonReported()) {
+      t[0].click();   // the status line closes an open History view
+      await settle();
+      return q(cls("statusButton"), panel());
+    }
     t[5].click();
     await settle();
-    return q(cls("seasonLink"), panel());
+    const season = q(cls("seasonLink"), panel());
+    if (!t[v].history || !season) return season;
+    season.click();
+    await settle();
+    return qa(cls("seasonLink"), panel()).find((e) => e.textContent.trim() === "History") || null;
   }
   /** Opens view v. Returns "" or why it does not show: a season page that is not there must fail and never pass as Finances. */
   async function openView(v) {
@@ -269,6 +279,7 @@
     return viewFault(v, b);
   }
   const viewFault = (v, button) => tiles()[v] && tiles()[v].score ? (q(cls("backRow"), panel()) ? "" : button ? "How it adds up did not open the attraction's page" : "the Overview has no row that opens the attraction's page")
+    : tiles()[v] && tiles()[v].history ? (button && !q(cls("seasonHead"), panel()) ? "" : "no row opened the History view")
     : (!tiles()[v] || !tiles()[v].season || q(cls("seasonHead"), panel()) ? ""
     : button ? "the season row in Finances did not open the season page" : "Finances has no row that opens the season page");
   /**

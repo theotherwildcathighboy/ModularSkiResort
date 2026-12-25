@@ -34,7 +34,7 @@ const CAPTION: Readonly<Record<HubView, LocEntry>> = {
   buildings: HUB_LOC.tileBuildings,
   guests: HUB_LOC.tileGuests,
   money: HUB_LOC.tileMoney,
-  history: HUB_LOC.tileHistory,   // the header's History button names it
+  history: HUB_LOC.tileHistory,   // no tile
   season: HUB_LOC.tileHistory,    // no tile
   attraction: HUB_LOC.tileOverview,   // no tile
 };
@@ -178,8 +178,8 @@ export function ViewTiles({ tilesRef }: { tilesRef: RefObject<HTMLDivElement> })
   return (
     <div ref={tilesRef} className={styles.tileRow}>
       {HUB_TILES.map((v) => {
-        // The attraction's page is behind the Overview: its tile stays lit and leads back
-        const on = v === view || (v === "overview" && view === "attraction");
+        // The attraction's page, the season and the history are behind the Overview: its tile stays lit and leads back
+        const on = v === view || (v === "overview" && (view === "attraction" || view === "season" || view === "history"));
         const mark = tileMark(v, l, unlinked);
         return (
           <Tip key={v} tip={row ? tileTip(v, row, l, unlinked, city.month, t, noRiders, bt, off) : undefined}>

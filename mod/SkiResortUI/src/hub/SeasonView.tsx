@@ -25,7 +25,7 @@ import {
 import type { HistoryBucket, SeasonTotals } from "./historyRules";
 import { HUB_ICON } from "./hubIcons";
 import { textScale } from "./iconKey";
-import { seasonPick$, viewRoom$ } from "./hubState";
+import { historyBack$, seasonPick$, view$, viewRoom$ } from "./hubState";
 import { HUB_FMT, HUB_LOC, monthName } from "./hubText";
 import { AssetIcon, Glyph, InfoLine, LocText, Num, PagePart, SignedNum, StableWidth, Tip, TipLines, cx, numArg, useNumberSamples } from "./parts";
 import type { NumberSamples, TipLine } from "./parts";
@@ -262,6 +262,19 @@ function FindingRow({ f, lifts, t }: { f: SeasonFinding; lifts: readonly LiftRow
   );
 }
 
+/** The months of all seasons are one page further. */
+function HistoryLink({ t }: { t: Translate }): JSX.Element {
+  return (
+    <Tip tip={t(HUB_LOC.tileTipHistory)}>
+      <Button focusKey={FOCUS_DISABLED} theme={{ button: cx(styles.infoLine, styles.foldRow, styles.seasonLink) }}
+        onSelect={() => { historyBack$.update("season"); view$.update("history"); }}>
+        <div className={styles.infoLabel}>{t(HUB_LOC.tileHistory)}</div>
+        <Glyph src="Media/Glyphs/ThickStrokeArrowRight.svg" className={styles.seasonLinkMark} />
+      </Button>
+    </Tip>
+  );
+}
+
 export function SeasonView(): JSX.Element {
   const t = useT();
   const samples = useNumberSamples();
@@ -305,8 +318,9 @@ export function SeasonView(): JSX.Element {
       {scope}
       {!totals ? <div className={styles.histNote}>{t(!sign && !city ? HUB_LOC.historyUnlinked : HUB_LOC.historyEmpty)}</div> : (
         <>
-          <YearChart now={year} before={before} season={season} height={yearChartHeight(room, textScale(), history.length > 1, findings.length, hours ? 3 : 2)}
+          <YearChart now={year} before={before} season={season} height={yearChartHeight(room, textScale(), history.length > 1, findings.length, hours ? 3 : 2, 1)}
             samples={samples} t={t} />
+          <HistoryLink t={t} />
           {/* No keep block: at a large text scale the first lines stay under the chart, on the first page */}
           {findings.length > 0 && (
             <>
