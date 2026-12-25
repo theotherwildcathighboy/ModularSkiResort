@@ -200,8 +200,14 @@ def vanilla_objects(name, cache, scripts):
     return [o] if got is not None else []
 
 
-def built_objects(folder, tint):
-    """A fresh build that is not in the game yet: <folder>/<name>.fbx + _Win.fbx and its PNG maps."""
+def extent(objs):
+    pts = np.array([v.co[:] for o in objs for v in o.data.vertices])
+    return float((pts.max(0) - pts.min(0)).max())
+
+
+def built_objects(folder, tint, size=20.0):
+    """A fresh build that is not in the game yet: <folder>/<name>.fbx + _Win.fbx and its PNG maps. `size` = the shipped mesh's
+    largest side in meters: some files are in centimeters with Y up, also those of small parts."""
     stem = os.path.basename(folder.rstrip("/\\"))
     objs = []
     for suffix in ("", "_Win", "_Gls"):
@@ -215,7 +221,9 @@ def built_objects(folder, tint):
             if o.type != "MESH":
                 continue
             o.data.transform(o.matrix_world)
-            if max(max(abs(c) for c in v.co) for v in o.data.vertices) > 200.0:     # a rigged file: centimeters, Y up
+            if suffix == "" and not objs:
+                centi = extent([o]) > 10.0 * size
+            if centi:
                 o.data.transform(mathutils.Matrix(((0.01, 0, 0, 0), (0, 0, -0.01, 0), (0, 0.01, 0, 0), (0, 0, 0, 1))))
             o.parent, o.matrix_world = None, mathutils.Matrix.Identity(4)
             o.modifiers.clear()
@@ -489,14 +497,15 @@ def main():
         try:
             objs = vanilla_objects(j["vanilla"], a.cache, a.scripts) if "vanilla" in j else []
             if "built" in j:
-                objs += built_objects(j["built"], src.tint(j["mesh"]))
+                olds = src.load(j["mesh"])
+                objs += built_objects(j["built"], src.tint(j["mesh"]), extent(olds))
                 if j.get("shipped_maps"):           # the shipped textures on the new mesh: only the shading differs
-                    olds = src.load(j["mesh"])
-                    for new, old in zip(objs, olds):
+                    # window and glass meshes may come in another order: pair them by size
+                    for new, old in zip(*(sorted(x, key=lambda o: o["tris"]) for x in (objs, olds))):
                         new.data.materials.clear()
                         new.data.materials.append(old.data.materials[0])
-                    for old in olds:
-                        bpy.data.objects.remove(old)
+                for old in olds:
+                    bpy.data.objects.remove(old)
             for name in ([] if "vanilla" in j or "built" in j else [j["mesh"]] if isinstance(j["mesh"], str) else j["mesh"]):
                 objs += src.load(name)
         except (KeyError, FileNotFoundError, AssertionError, RuntimeError) as e:

@@ -1714,7 +1714,14 @@ def density_table(spec):
     if TIPSIGN and spec.key == "ET62":
         t["tipsign_face"] = TIPSIGN_DENSITY       # T309: the board's words / pictogram strokes (paint_board t1 / t2)
         t["tipsign_rim"] = 1.0
+    if LOOK == "built" and spec.role == "line":
+        t.update(LOOK_DENSITY, plate_=t["plate_"] * 1.05)
     return t
+
+
+# The built look has more parts in the same atlas: the 16 m number plate fell to 306 px/m (glyph 43 px, DT-C7 wants 44). The
+# long plain parts give the texels back, as on the tall gondola towers below.
+LOOK_DENSITY = {"ladder_": 0.5, "pier": 0.15, "conduit_": 0.5, "pad": 0.8}
 
 
 TIPSIGN_DENSITY = 4.5          # T309: tipsign_face weight: >= 4 px word strokes (paint_board t2); 3.0 gave 210 px/m, 2.9 px
@@ -6899,9 +6906,12 @@ def parse_args_twin(argv):
                     help="a LOD0 more than 5 %% over its cap is recorded (manifest over_cap), not raised: previews for "
                          "the owner's cap call only")
     ap.add_argument("--look", choices=("classic", "built"), default="classic",
-                    help="built = the member's second look (lift_tower_built.py): needs --atlas-root, FG only")
+                    help="built = the member's second look (lift_tower_built.py): needs --atlas-root or --member-letter, FG only")
+    ap.add_argument("--member-letter", default=None,
+                    help="--look built: the letter of the members in that look (default X, the previews)")
     ap.add_argument("--atlas-root", default=None,
-                    help="scratch folder with the built members as <Name stem>X/<Name stem>X.fbx and their maps")
+                    help="scratch folder with the members as <Name>/<Name>.fbx and their maps. --export then writes there, "
+                         "not to assets/import")
     ap.add_argument("--carriers", default=None,
                     help="--grip: a carriers.json-shaped file (rows may name their grip FBX: a round's carriers before "
                          "their import); default catalog/carriers.json")
@@ -6967,7 +6977,7 @@ def twin_export(t, lods, arm, tw, member, name, asset_dir, rep, info, bud, weigh
     cs2_validate.write_manifest(asset_dir, name, man)
     t.name, t.data.name = name + "Src", name + "Src"
     findings = cs2_validate.validate_asset_folder(asset_dir, name, {
-        "kind": "tower", "lod0_cap": bud["cap_raised_to"] or spec.cap, "lod1_ratio": 0.5,
+        "kind": "tower", "lod0_cap": bud["cap_raised_to"] or bud["cap"], "lod1_ratio": 0.5,
         "lod2_cap": int(round(spec.lod2 * 1.10)), "hero": False, "expected_lods": (1, 2), "top_y": spec.top,
         "pier": spec.pier})
     n_err = sum(1 for f in findings if f[0] == "ERROR")
@@ -6985,13 +6995,19 @@ def main_twin(argv):
     args = parse_args_twin(argv)
     global TWIN_CARRIERS
     TWIN_CARRIERS = args.carriers
+    if args.atlas_root:
+        global TWIN_ATLAS_ROOT
+        TWIN_ATLAS_ROOT = os.path.abspath(args.atlas_root)
+        if os.path.normcase(TWIN_ATLAS_ROOT).startswith(os.path.normcase(os.path.join(_REPO, "assets", "import"))):
+            raise SystemExit("--atlas-root is a scratch folder, not assets/import")
     if args.look == "built":
-        global LOOK, TWIN_ATLAS_ROOT
+        global LOOK
         member = TWINS[args.twin][0]
-        if VARIANTS[member].family != "FG" or not args.atlas_root or args.export:
-            raise SystemExit("--twin --look built: FG twins only, with --atlas-root, no --export")
-        LOOK, TWIN_ATLAS_ROOT = "built", os.path.abspath(args.atlas_root)
-        TWIN_ATLAS[member] = f"X/SkiLiftTower{member}X"
+        if VARIANTS[member].family != "FG" or not (args.atlas_root or args.member_letter):
+            raise SystemExit("--twin --look built: FG twins only, with --atlas-root or --member-letter")
+        LOOK = "built"
+        ml = args.member_letter or "X"
+        TWIN_ATLAS[member] = f"{ml}/SkiLiftTower{member}{ml}"
     S.set_wheels("v2")
     S.set_wheel_dress(True)
     set_skinned(True)
@@ -6999,7 +7015,7 @@ def main_twin(argv):
     fam = VARIANTS[member].family
     head = TWIN_HEAD[fam]
     if args.export:
-        out = os.path.join(_REPO, "assets", "import", "towers", TWIN_ATLAS[member].split("/")[0])
+        out = TWIN_ATLAS_ROOT or os.path.join(_REPO, "assets", "import", "towers", TWIN_ATLAS[member].split("/")[0])
         if args.preview:
             raise SystemExit("--twin --export writes the import folder only: render previews in a scratch build")
     elif not args.out:

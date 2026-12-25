@@ -44,7 +44,9 @@ def shipped_mesh(src, name, part):
     return P[tri], uv[tri], N[tri]
 
 
-def file_mesh(path):
+def file_mesh(path, size):
+    """The mesh of an FBX in the view's frame. `size` = the shipped mesh's largest side in meters: some files are in
+    centimeters with Y up, and a small part in centimeters is not larger than a building in meters."""
     before = set(bpy.data.objects)
     bpy.ops.import_scene.fbx(filepath=path)
     bpy.context.view_layer.update()
@@ -55,7 +57,7 @@ def file_mesh(path):
     co = np.empty(len(me.vertices) * 3)
     me.vertices.foreach_get("co", co)
     co = co.reshape(-1, 3)
-    if abs(co).max() > 200.0:                       # a rigged file: centimeters, Y up
+    if (co.max(0) - co.min(0)).max() > 20.0 * size:
         me.transform(mathutils.Matrix(((0.01, 0, 0, 0), (0, 0, -0.01, 0), (0, 0.01, 0, 0), (0, 0, 0, 1))))
     me.calc_loop_triangles()
     k = len(me.loop_triangles)
@@ -130,7 +132,9 @@ def main():
         key = j["mesh"] + (f"#{j['part']}" if j.get("part") else "")
         bpy.ops.wm.read_factory_settings(use_empty=True)
         try:
-            out[key] = compare(shipped_mesh(src, j["mesh"], j.get("part", 0)), file_mesh(j["fbx"]))
+            old = shipped_mesh(src, j["mesh"], j.get("part", 0))
+            pts = old[0].reshape(-1, 3)
+            out[key] = compare(old, file_mesh(j["fbx"], float((pts.max(0) - pts.min(0)).max())))
         except (KeyError, IndexError, FileNotFoundError, RuntimeError, AssertionError) as e:
             out[key] = {"error": repr(e)}
         print("[same]", key, json.dumps(out[key]), flush=True)

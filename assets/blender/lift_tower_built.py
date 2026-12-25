@@ -25,7 +25,7 @@ NUT_LINE = 0.625            # anchor nuts from the axis; clear of the pad's shel
 NUT_R, NUT_H = 0.034, 0.040
 CHAMFER = 0.05              # foundation top edge
 JOINT_W, JOINT_T = 0.075, 0.09
-JOINT_BOLTS = 12
+JOINT_BOLTS = 8
 CLAMP_STEP = 1.9            # conduit clamps along the mast
 TRAIN = ("hanger_", "yoke_", "rocker_main_", "rocker_sub_", "sheave_arm_")
 
