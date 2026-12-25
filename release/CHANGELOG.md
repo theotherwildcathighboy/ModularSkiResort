@@ -131,6 +131,8 @@ Notes...
 - Grooming sheds and pump houses now close with the lodges and cost a tenth of their upkeep. They open again by themselves. A building you switch on or off yourself stays that way.
 - Ski patrol buildings close in summer too, also where a tram runs. They open again when snow lies on a trail or when the avalanche danger rises.
 - A lift with no open trail in its ski area costs a tenth of its upkeep, not a quarter.
+- A lift you close yourself now costs a tenth of its upkeep too, as soon as its last rider is off. Until now it cost as much as a running one.
+- The tooltip of "Close lift" shows what the lift costs while it runs and while it is closed.
 - When a long thaw closes every trail, lodges stay open with half their staff. All staff return an hour after a trail opens.
 
 **Trails and lifts:**
