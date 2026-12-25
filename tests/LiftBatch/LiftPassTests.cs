@@ -441,8 +441,25 @@ namespace LiftBatch
             foreach (string path in codePaths)
                 foreach (Match m in new Regex("\\bT\\(\"([A-Z_]+(?:\\[[A-Za-z]+\\])?)\"").Matches(File.ReadAllText(path)))
                     used.Add(m.Groups[1].Value);
-            foreach (string e in new[] { "SteepSlope", "OverlapExisting", "LongDistance", "ShortDistance", "InWater", "ExceedsCityLimits", "NotEnoughMoney", "Other" })
-                used.Add("REFUSED[" + e + "]");
+            foreach (string e in new[] { "SteepSlope", "OverlapExisting", "LongDistance", "ShortDistance", "InWater", "ExceedsCityLimits", "NotEnoughMoney",
+                                         "LowElevation", "NotEnoughClearance", "InvalidShape" })
+            {
+                Check(LiftLineInput.RefusedKey(e) == "REFUSED[" + e + "]", W, e + " has no text of its own: " + LiftLineInput.RefusedKey(e));
+                used.Add(LiftLineInput.RefusedKey(e));
+            }
+            Check(LiftLineInput.RefusedKey("TightCurve") == "REFUSED[InvalidShape]", W, "TightCurve does not read as a shape fault");
+            foreach (string e in new[] { "AlreadyExists", "untyped", "", null })
+            {
+                Check(LiftLineInput.RefusedKey(e) == "REFUSED[Other]", W, "an unlisted error does not give REFUSED[Other]: " + e);
+                used.Add(LiftLineInput.RefusedKey(e));
+            }
+            // No cause is known there, so the text may not name one.
+            Check(loc.TryGetValue("REFUSED[Other]", out string other) && other.IndexOf("block", StringComparison.OrdinalIgnoreCase) < 0, W,
+                  "REFUSED[Other] names a cause");
+            // Enter refuses each notice that the scripted build waits on.
+            string request = Regex.Match(File.ReadAllText(toolPath), "public void RequestBuild\\(\\).*?m_BuildRequested = true;", RegexOptions.Singleline).Value;
+            foreach (string flag in new[] { "m_AlongStanding", "m_CrossRefused", "m_TBarRefusal", "m_BackwardStanding" })
+                Check(request.Contains("if (" + flag), W, "RequestBuild does not look at " + flag);
             // DEG: the BEND notice's plan bend and TOWER_TRAIN's rope bend (LiftLineToolSystem.Deg). CAP: TOWER_TRAIN's cap. LIMIT: TOWER_CLEARANCE's
             // carrier-clearance limit (one decimal, LiftLineToolSystem.Deg).
             var args = new HashSet<string> { "TYPE", "TOWERS", "LENGTH", "N", "COUNT", "HEIGHT", "CLEAR", "MIN", "MAX", "M", "DEG", "CAP", "LIMIT" };

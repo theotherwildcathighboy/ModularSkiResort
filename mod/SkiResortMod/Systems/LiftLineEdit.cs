@@ -728,6 +728,30 @@ namespace SkiResortMod.Systems
             return bend > LiftAlignMath.BendWarnDeg ? bend : 0f;
         }
 
+        /// <summary>The text key for a build that the game refused, by the error type it flagged most (Game.Tools.ErrorType's name).
+        /// ValidationSystem flags every costed Temp edge NotEnoughMoney when the city cannot pay (:1437-1468, :1598-1621).</summary>
+        public static string RefusedKey(string type)
+        {
+            switch (type)
+            {
+                case "SteepSlope":
+                case "OverlapExisting":
+                case "LongDistance":
+                case "ShortDistance":
+                case "InWater":
+                case "ExceedsCityLimits":
+                case "NotEnoughMoney":
+                case "LowElevation":
+                case "NotEnoughClearance":
+                case "InvalidShape":
+                    return "REFUSED[" + type + "]";
+                case "TightCurve":
+                    return "REFUSED[InvalidShape]";
+                default:
+                    return "REFUSED[Other]";
+            }
+        }
+
         /// <summary>A line drawn ALONG a built lift. A gondola drawn on top of an FG line would read as a
         /// crossing, and the build would replace the FG's edges with its own. Another lift's edge counts as along this line where it runs within
         /// AlongMaxOffsetM of it (plan view) at AlongMaxAngleDeg or less, over more than AlongMinOverlapM of this line. The tool refuses

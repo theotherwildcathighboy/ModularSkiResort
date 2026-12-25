@@ -3121,7 +3121,10 @@ namespace SkiResortMod
                 { "SkiResort.LiftTool.REFUSED[InWater]", "Not built: a tower stands in water. Move it to dry ground." },
                 { "SkiResort.LiftTool.REFUSED[ExceedsCityLimits]", "Not built: part of it is outside the city's land." },
                 { "SkiResort.LiftTool.REFUSED[NotEnoughMoney]", "Not built: the city does not have the money for it. Wait for more money or draw a shorter line." },
-                { "SkiResort.LiftTool.REFUSED[Other]", "Not built. Move the towers away from whatever blocks them and build again." },
+                { "SkiResort.LiftTool.REFUSED[LowElevation]", "Not built: part of the line is too close to the ground. Add a tower there or move one to higher ground." },
+                { "SkiResort.LiftTool.REFUSED[NotEnoughClearance]", "Not built: the line passes too close above or below something. Move the towers next to it or draw the line elsewhere." },
+                { "SkiResort.LiftTool.REFUSED[InvalidShape]", "Not built: the game cannot use a line of this shape. Move one end and draw it again." },
+                { "SkiResort.LiftTool.REFUSED[Other]", "Not built: the game does not accept this line. Its error icons on the line show the place. Change the line there and build again." },
                 // --- Cat track grade text (the trail tool's Cat track mode) ------------------------------------
                 // TrailTooltipSystem.Grade.cs through LocalizedString.Id(key, args) (GradeMsg); the log keeps the full
                 // detail. Every text: plain sentences, at most 25 words, no em dash (GradeBatch GR-23). Numbers are whole numbers:

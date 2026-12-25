@@ -236,6 +236,15 @@ Over BendWarnDeg, the tooltip's notice slot keeps `SkiResort.LiftTool.BEND` stan
 one decimal and rounds up like the hub (`Deg` = LiftCensus.BendWarnTenths / 10, unit floatSingleFraction). Each plan logs one `BEND` WARN
 line. Build stays allowed. Bends on built lines (net tool, moved nodes) are the hub's LiftBend row (LiftCensus.md, Plan bends at towers).
 
+## Refused builds
+`RequestBuild` refuses ALONG, a crossing that cannot be built, a T-bar fault and BACKWARD. The game may still refuse the Temps. Then the
+notice follows the error type it flagged most (`LiftLineInput.RefusedKey`; lines of the 1.7.0f1 tree):
+- LowElevation: on a net that must be elevated, neither the edge nor one of its nodes stands at twice the elevation limit of the net
+  (Game.Net/ValidationHelpers.cs:1551-1566).
+- NotEnoughClearance: the height boxes overlap only in the clearance zone (ValidationHelpers.cs:406-409).
+- InvalidShape and TightCurve: the edge or node geometry folds (ValidationHelpers.cs:1436-1450).
+- Any other type names no cause. The error icons stay on the ghost.
+
 ## Section delete by the rope (2026-11-03, DECISIONS 591, F1)
 The vanilla bulldozer tests a lift edge only on its sheet: EdgeGeometry + the composition's m_SurfaceHeight.max (Game.Net/
 RaycastJobs.cs:437-460). It never tests the rope lanes. The sheet sits 9.9 m above the rope mid-span on a 473 m tram span, and about 13 m

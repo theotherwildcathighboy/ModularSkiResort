@@ -635,6 +635,12 @@ namespace SkiResortMod.Systems
                 Say($"LiftLine [build]: refused — not a line for a T-bar ({m_TBarRefusal})", TBarNotice());
                 return;
             }
+            if (m_BackwardStanding)
+            {
+                Say("LiftLine [build]: refused — a station faces away from the line (BACKWARD); the line would run back through it",
+                    T("BACKWARD"));
+                return;
+            }
             m_BuildRequested = true;
         }
 
@@ -1678,23 +1684,8 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>The refused-Build notice for the error type the game flagged most (REFUSED[type], else REFUSED[Other]).</summary>
-        private static LocalizedString RefusedBuild(string type)
-        {
-            switch (type)
-            {
-                case nameof(ErrorType.SteepSlope):
-                case nameof(ErrorType.OverlapExisting):
-                case nameof(ErrorType.LongDistance):
-                case nameof(ErrorType.ShortDistance):
-                case nameof(ErrorType.InWater):
-                case nameof(ErrorType.ExceedsCityLimits):
-                case nameof(ErrorType.NotEnoughMoney):   // ValidationSystem flags every costed Temp edge when the city cannot pay (:1437-1468, :1598-1621)
-                    return T("REFUSED[" + type + "]");
-                default:
-                    return T("REFUSED[Other]");
-            }
-        }
+        /// <summary>The refused-Build notice for the error type the game flagged most (LiftLineInput.RefusedKey).</summary>
+        private static LocalizedString RefusedBuild(string type) => T(LiftLineInput.RefusedKey(type));
 
         internal const string LocPrefix = "SkiResort.LiftTool.";
 
@@ -2302,8 +2293,8 @@ namespace SkiResortMod.Systems
             {
                 string kinds = DescribeErrors(out string summary, out string top);
                 Mod.Log.Warn($"LiftLine [build]: the game refuses the line ({errors} error(s) on the preview: {summary}; {temps} new Temp " +
-                             $"edge(s) of {expected}, {touched} existing edge(s) touched) — nothing built; back to editing. Move the towers " +
-                             $"off whatever blocks them and Build again{kinds}");
+                             $"edge(s) of {expected}, {touched} existing edge(s) touched) — nothing built; back to editing. The error icons " +
+                             $"show where{kinds}");
                 LastMessage = $"Build refused: {errors} error(s), {summary}";
                 m_Notice = RefusedBuild(top);
                 m_NoticeTime = UnityEngine.Time.unscaledTime;
@@ -2413,6 +2404,8 @@ namespace SkiResortMod.Systems
                 case nameof(ErrorType.NotEnoughMoney): return "the city cannot pay";
                 case nameof(ErrorType.LowElevation): return "too low";
                 case nameof(ErrorType.TightCurve): return "a curve too tight";
+                case nameof(ErrorType.NotEnoughClearance): return "too close above or below something";
+                case nameof(ErrorType.InvalidShape): return "a shape the game does not accept";
                 default: return type;
             }
         }
