@@ -1,0 +1,342 @@
+{
+  "name": "SkiTBarTopA",
+  "written_utc": "2026-12-25T04:33:35Z",
+  "blender": "5.3.1",
+  "files": {
+    "SkiTBarTopA.fbx": {
+      "bytes": 173068,
+      "sha1": "ff4ef13a3a7cda8d341697fbf7d0bc3982bdf27d"
+    },
+    "SkiTBarTopA_BaseColor.png": {
+      "bytes": 975096,
+      "sha1": "bec449390312ca2aeeb469e1abb1a35cd225a9f2"
+    },
+    "SkiTBarTopA_ControlMask.png": {
+      "bytes": 33591,
+      "sha1": "9c2adc6d2ad5a006e892446b43adfb2f159a5b3e"
+    },
+    "SkiTBarTopA_LOD1.fbx": {
+      "bytes": 94652,
+      "sha1": "06d1d205fcd47d3ce47128f340505134c609e5e6"
+    },
+    "SkiTBarTopA_LOD2.fbx": {
+      "bytes": 57084,
+      "sha1": "d4a542cc8e9d362507b97bc35cb73d42f2314a02"
+    },
+    "SkiTBarTopA_MaskMap.png": {
+      "bytes": 68210,
+      "sha1": "87c728acf38c8ee14c96310d8dfe136a27d66a00"
+    },
+    "SkiTBarTopA_Normal.png": {
+      "bytes": 450044,
+      "sha1": "c210b6331de4f0dc731b7309e3b12b863bc7ebb8"
+    },
+    "settings.json": {
+      "bytes": 674,
+      "sha1": "f77cb6f167b193bdad273402d473ccd62a6a4d3a"
+    }
+  },
+  "generator": "lift_tbar_finish.py",
+  "args": {
+    "textures": "assets/textures",
+    "import_root": "assets/import",
+    "only": "SkiTBarBaseA,SkiTBarTopA",
+    "ao": 48,
+    "atlas": 0,
+    "work": "assets/preview/tbar-work"
+  },
+  "kind": "building",
+  "caps": {
+    "kind": "building",
+    "lod0_cap": 2100,
+    "lod2_cap": 500,
+    "hero": true,
+    "expected_lods": [
+      1,
+      2
+    ]
+  },
+  "warnings": [
+    "lod-bounds: LOD2 bounds drift 0.505 m vs LOD0 (LOD prefabs carry their own m_Bounds)"
+  ],
+  "tris": {
+    "LOD0": 2092,
+    "LOD1": 964,
+    "LOD2": 464
+  },
+  "part_table": [
+    "bullrim",
+    "bullhub",
+    "bullcap",
+    "spoke_0",
+    "spoke_1",
+    "spoke_2",
+    "spoke_3",
+    "spoke_4",
+    "spoke_5",
+    "wheelrope",
+    "foot",
+    "baseplate",
+    "post",
+    "postbolt_00",
+    "postbolt_01",
+    "postbolt_10",
+    "postbolt_11",
+    "gusset_foot-1",
+    "gusset_footx-1",
+    "gusset_foot1",
+    "gusset_footx1",
+    "headbeam",
+    "headbrace",
+    "carriage",
+    "shoe_0",
+    "shoe_1",
+    "shaft",
+    "swivel",
+    "cwropeh",
+    "cwropev",
+    "cwsheave",
+    "cwcheek_-1",
+    "cwpost_-1",
+    "cwstrap_-1",
+    "cwcheek_1",
+    "cwpost_1",
+    "cwstrap_1",
+    "cwbeam",
+    "cwarm",
+    "cweight",
+    "cweye",
+    "cwlug",
+    "cwfoot",
+    "outarm",
+    "sheave_n_0",
+    "liner_n_0",
+    "axle_n0",
+    "sheave_n_1",
+    "liner_n_1",
+    "axle_n1",
+    "rocker_n",
+    "riser_n",
+    "pivot_n",
+    "guard_n0",
+    "guard_n1",
+    "sheave_p_0",
+    "liner_p_0",
+    "axle_p0",
+    "sheave_p_1",
+    "liner_p_1",
+    "axle_p1",
+    "rocker_p",
+    "riser_p",
+    "pivot_p",
+    "guard_p0",
+    "guard_p1",
+    "board_unload",
+    "label_unload",
+    "wandpost",
+    "wandbox",
+    "wand",
+    "hutslab",
+    "hutwall",
+    "corner_00",
+    "corner_01",
+    "corner_10",
+    "corner_11",
+    "skirt",
+    "win_front_pane",
+    "win_front_l",
+    "win_front_r",
+    "win_front_t",
+    "win_front_sill",
+    "win_front_bar0",
+    "win_side_pane",
+    "win_side_l",
+    "win_side_r",
+    "win_side_t",
+    "win_side_sill",
+    "door_hut_leaf",
+    "door_hut_jamb0",
+    "door_hut_jamb1",
+    "door_hut_head",
+    "door_hut_handle",
+    "door_hut_kick",
+    "doorstep",
+    "hutroof",
+    "drip_-1",
+    "drip_1",
+    "drip_f",
+    "drip_b",
+    "snowbar_0",
+    "snowbrk_0",
+    "snowbrk_1",
+    "sheave_hubn_0",
+    "sheave_hubn_1",
+    "sheave_hubp_0",
+    "sheave_hubp_1"
+  ],
+  "bounds_game": {
+    "min": [
+      -5.044,
+      0.0,
+      -2.545
+    ],
+    "max": [
+      2.0,
+      4.0,
+      4.46
+    ]
+  },
+  "colors_srgb": [
+    [
+      0.25,
+      0.26,
+      0.275
+    ],
+    [
+      0.85,
+      0.25,
+      0.1
+    ],
+    [
+      1.0,
+      1.0,
+      1.0
+    ]
+  ],
+  "atlas_px": 1024,
+  "px_per_m_median": 61.8,
+  "ao_samples": 48,
+  "bones": {
+    "heads_game": {
+      "Root": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "Bullwheel": [
+        0.0,
+        3.4,
+        0.0
+      ]
+    },
+    "weights": {
+      "0": {
+        "Root": 1229,
+        "Bullwheel": 251
+      },
+      "1": {
+        "Root": 594,
+        "Bullwheel": 115
+      },
+      "2": {
+        "Root": 213,
+        "Bullwheel": 114
+      }
+    },
+    "roundtrip": {
+      "0": {
+        "file": "SkiTBarTopA.fbx",
+        "verts": 1480,
+        "tris": 2092,
+        "groups": {
+          "Root": 1229,
+          "Bullwheel": 251
+        },
+        "local_pos_cm": {
+          "Root": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "Bullwheel": [
+            0.0,
+            340.0,
+            0.0
+          ]
+        },
+        "group_z_center_cm": {
+          "Bullwheel": 0.0
+        }
+      },
+      "1": {
+        "file": "SkiTBarTopA_LOD1.fbx",
+        "verts": 709,
+        "tris": 958,
+        "groups": {
+          "Root": 594,
+          "Bullwheel": 115
+        },
+        "local_pos_cm": {
+          "Root": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "Bullwheel": [
+            0.0,
+            340.0,
+            0.0
+          ]
+        },
+        "group_z_center_cm": {
+          "Bullwheel": 0.0
+        }
+      },
+      "2": {
+        "file": "SkiTBarTopA_LOD2.fbx",
+        "verts": 327,
+        "tris": 464,
+        "groups": {
+          "Root": 213,
+          "Bullwheel": 114
+        },
+        "local_pos_cm": {
+          "Root": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "Bullwheel": [
+            0.0,
+            340.0,
+            0.0
+          ]
+        },
+        "group_z_center_cm": {
+          "Bullwheel": 0.0
+        }
+      }
+    }
+  },
+  "anchors_game": {
+    "up": [
+      1.5,
+      3.4,
+      -2.28
+    ],
+    "down": [
+      -1.5,
+      3.4,
+      -2.28
+    ]
+  },
+  "points_game": {
+    "unload": [
+      1.5,
+      0.0,
+      -4.5
+    ]
+  },
+  "wall_lamp_game": {
+    "at": [
+      -4.13,
+      2.36,
+      -0.17
+    ],
+    "faces": [
+      0.0,
+      0.0,
+      1.0
+    ]
+  }
+}

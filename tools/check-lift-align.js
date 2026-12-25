@@ -262,6 +262,9 @@ const groups = [
     { type: 'gondola', lane: 'SkiGondolaHaulRope', sag: 0.025,
       prefabs: ['SkiGondolaPiece', 'SkiLiftTowerGD12', 'SkiLiftTowerGD16', 'SkiLiftTowerGD20', 'SkiGondolaLattice25', 'SkiGondolaLattice32',
                 'SkiGondolaLattice40', 'SkiGondolaBaseStationBuilding', 'SkiGondolaTopStationBuilding'] },
+    { type: 'tbar', lane: 'SkiTBarHaulRope', sag: 0.01,
+      prefabs: ['SkiTBarPiece', 'SkiTBarTower41A', 'SkiTBarTower44A', 'SkiTBarTower48A', 'SkiTBarTower41HoldA', 'SkiTBarTower44HoldA',
+                'SkiTBarBaseStationBuilding', 'SkiTBarTopStationBuilding'] },
 ];
 function prefabFile(rel) {
     const dir = path.join(root, rel);

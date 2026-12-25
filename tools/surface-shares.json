@@ -351,6 +351,216 @@
         "_MaskMap": "SkiSnowShed16PieceC_MaskMap",
         "_ControlMask": "SkiSnowShed16PieceC_ControlMask"
       }
+    },
+    {
+      "surface": "SkiTBarTower41A",
+      "why": "r341: the T-bar towers are laid out on the shipped sheet of the fixed-grip chair tower (lift_tbar_finish.py) and imported with flat placeholders, so they add about 0 MB",
+      "set": {
+        "_BaseColorMap": "SkiLiftTowerFG8P_BaseColor",
+        "_NormalMap": "SkiLiftTowerFG8P_Normal",
+        "_MaskMap": "SkiLiftTowerFG8P_MaskMap",
+        "_ControlMask": "SkiLiftTowerFG8P_ControlMask"
+      }
+    },
+    {
+      "surface": "SkiTBarTower41A_LOD1",
+      "why": "r341: the T-bar towers are laid out on the shipped sheet of the fixed-grip chair tower (lift_tbar_finish.py) and imported with flat placeholders, so they add about 0 MB",
+      "set": {
+        "_BaseColorMap": "SkiLiftTowerFG8P_BaseColor",
+        "_NormalMap": "SkiLiftTowerFG8P_Normal",
+        "_MaskMap": "SkiLiftTowerFG8P_MaskMap",
+        "_ControlMask": "SkiLiftTowerFG8P_ControlMask"
+      }
+    },
+    {
+      "surface": "SkiTBarTower41A_LOD2",
+      "why": "r341: the T-bar towers are laid out on the shipped sheet of the fixed-grip chair tower (lift_tbar_finish.py) and imported with flat placeholders, so they add about 0 MB",
+      "set": {
+        "_BaseColorMap": "SkiLiftTowerFG8P_BaseColor",
+        "_NormalMap": "SkiLiftTowerFG8P_Normal",
+        "_MaskMap": "SkiLiftTowerFG8P_MaskMap",
+        "_ControlMask": "SkiLiftTowerFG8P_ControlMask"
+      }
+    },
+    {
+      "surface": "SkiTBarTower44A",
+      "why": "r341: the T-bar towers are laid out on the shipped sheet of the fixed-grip chair tower (lift_tbar_finish.py) and imported with flat placeholders, so they add about 0 MB",
+      "set": {
+        "_BaseColorMap": "SkiLiftTowerFG8P_BaseColor",
+        "_NormalMap": "SkiLiftTowerFG8P_Normal",
+        "_MaskMap": "SkiLiftTowerFG8P_MaskMap",
+        "_ControlMask": "SkiLiftTowerFG8P_ControlMask"
+      }
+    },
+    {
+      "surface": "SkiTBarTower44A_LOD1",
+      "why": "r341: the T-bar towers are laid out on the shipped sheet of the fixed-grip chair tower (lift_tbar_finish.py) and imported with flat placeholders, so they add about 0 MB",
+      "set": {
+        "_BaseColorMap": "SkiLiftTowerFG8P_BaseColor",
+        "_NormalMap": "SkiLiftTowerFG8P_Normal",
+        "_MaskMap": "SkiLiftTowerFG8P_MaskMap",
+        "_ControlMask": "SkiLiftTowerFG8P_ControlMask"
+      }
+    },
+    {
+      "surface": "SkiTBarTower44A_LOD2",
+      "why": "r341: the T-bar towers are laid out on the shipped sheet of the fixed-grip chair tower (lift_tbar_finish.py) and imported with flat placeholders, so they add about 0 MB",
+      "set": {
+        "_BaseColorMap": "SkiLiftTowerFG8P_BaseColor",
+        "_NormalMap": "SkiLiftTowerFG8P_Normal",
+        "_MaskMap": "SkiLiftTowerFG8P_MaskMap",
+        "_ControlMask": "SkiLiftTowerFG8P_ControlMask"
+      }
+    },
+    {
+      "surface": "SkiTBarTower48A",
+      "why": "r341: the T-bar towers are laid out on the shipped sheet of the fixed-grip chair tower (lift_tbar_finish.py) and imported with flat placeholders, so they add about 0 MB",
+      "set": {
+        "_BaseColorMap": "SkiLiftTowerFG8P_BaseColor",
+        "_NormalMap": "SkiLiftTowerFG8P_Normal",
+        "_MaskMap": "SkiLiftTowerFG8P_MaskMap",
+        "_ControlMask": "SkiLiftTowerFG8P_ControlMask"
+      }
+    },
+    {
+      "surface": "SkiTBarTower48A_LOD1",
+      "why": "r341: the T-bar towers are laid out on the shipped sheet of the fixed-grip chair tower (lift_tbar_finish.py) and imported with flat placeholders, so they add about 0 MB",
+      "set": {
+        "_BaseColorMap": "SkiLiftTowerFG8P_BaseColor",
+        "_NormalMap": "SkiLiftTowerFG8P_Normal",
+        "_MaskMap": "SkiLiftTowerFG8P_MaskMap",
+        "_ControlMask": "SkiLiftTowerFG8P_ControlMask"
+      }
+    },
+    {
+      "surface": "SkiTBarTower48A_LOD2",
+      "why": "r341: the T-bar towers are laid out on the shipped sheet of the fixed-grip chair tower (lift_tbar_finish.py) and imported with flat placeholders, so they add about 0 MB",
+      "set": {
+        "_BaseColorMap": "SkiLiftTowerFG8P_BaseColor",
+        "_NormalMap": "SkiLiftTowerFG8P_Normal",
+        "_MaskMap": "SkiLiftTowerFG8P_MaskMap",
+        "_ControlMask": "SkiLiftTowerFG8P_ControlMask"
+      }
+    },
+    {
+      "surface": "SkiTBarTower41HoldA",
+      "why": "r341: the T-bar towers are laid out on the shipped sheet of the fixed-grip chair tower (lift_tbar_finish.py) and imported with flat placeholders, so they add about 0 MB",
+      "set": {
+        "_BaseColorMap": "SkiLiftTowerFG8P_BaseColor",
+        "_NormalMap": "SkiLiftTowerFG8P_Normal",
+        "_MaskMap": "SkiLiftTowerFG8P_MaskMap",
+        "_ControlMask": "SkiLiftTowerFG8P_ControlMask"
+      }
+    },
+    {
+      "surface": "SkiTBarTower41HoldA_LOD1",
+      "why": "r341: the T-bar towers are laid out on the shipped sheet of the fixed-grip chair tower (lift_tbar_finish.py) and imported with flat placeholders, so they add about 0 MB",
+      "set": {
+        "_BaseColorMap": "SkiLiftTowerFG8P_BaseColor",
+        "_NormalMap": "SkiLiftTowerFG8P_Normal",
+        "_MaskMap": "SkiLiftTowerFG8P_MaskMap",
+        "_ControlMask": "SkiLiftTowerFG8P_ControlMask"
+      }
+    },
+    {
+      "surface": "SkiTBarTower41HoldA_LOD2",
+      "why": "r341: the T-bar towers are laid out on the shipped sheet of the fixed-grip chair tower (lift_tbar_finish.py) and imported with flat placeholders, so they add about 0 MB",
+      "set": {
+        "_BaseColorMap": "SkiLiftTowerFG8P_BaseColor",
+        "_NormalMap": "SkiLiftTowerFG8P_Normal",
+        "_MaskMap": "SkiLiftTowerFG8P_MaskMap",
+        "_ControlMask": "SkiLiftTowerFG8P_ControlMask"
+      }
+    },
+    {
+      "surface": "SkiTBarTower44HoldA",
+      "why": "r341: the T-bar towers are laid out on the shipped sheet of the fixed-grip chair tower (lift_tbar_finish.py) and imported with flat placeholders, so they add about 0 MB",
+      "set": {
+        "_BaseColorMap": "SkiLiftTowerFG8P_BaseColor",
+        "_NormalMap": "SkiLiftTowerFG8P_Normal",
+        "_MaskMap": "SkiLiftTowerFG8P_MaskMap",
+        "_ControlMask": "SkiLiftTowerFG8P_ControlMask"
+      }
+    },
+    {
+      "surface": "SkiTBarTower44HoldA_LOD1",
+      "why": "r341: the T-bar towers are laid out on the shipped sheet of the fixed-grip chair tower (lift_tbar_finish.py) and imported with flat placeholders, so they add about 0 MB",
+      "set": {
+        "_BaseColorMap": "SkiLiftTowerFG8P_BaseColor",
+        "_NormalMap": "SkiLiftTowerFG8P_Normal",
+        "_MaskMap": "SkiLiftTowerFG8P_MaskMap",
+        "_ControlMask": "SkiLiftTowerFG8P_ControlMask"
+      }
+    },
+    {
+      "surface": "SkiTBarTower44HoldA_LOD2",
+      "why": "r341: the T-bar towers are laid out on the shipped sheet of the fixed-grip chair tower (lift_tbar_finish.py) and imported with flat placeholders, so they add about 0 MB",
+      "set": {
+        "_BaseColorMap": "SkiLiftTowerFG8P_BaseColor",
+        "_NormalMap": "SkiLiftTowerFG8P_Normal",
+        "_MaskMap": "SkiLiftTowerFG8P_MaskMap",
+        "_ControlMask": "SkiLiftTowerFG8P_ControlMask"
+      }
+    },
+    {
+      "surface": "SkiTBarHangerA",
+      "why": "r341: the T-bar hanger and stick are laid out on the shipped sheet of the triple chair (lift_tbar_finish.py) and imported with flat placeholders, so they add about 0 MB",
+      "set": {
+        "_BaseColorMap": "SkiLiftChair6O_BaseColor",
+        "_NormalMap": "SkiLiftChair6O_Normal",
+        "_MaskMap": "SkiLiftChair6O_MaskMap",
+        "_ControlMask": "SkiLiftChair6O_ControlMask"
+      }
+    },
+    {
+      "surface": "SkiTBarHangerA_LOD1",
+      "why": "r341: the T-bar hanger and stick are laid out on the shipped sheet of the triple chair (lift_tbar_finish.py) and imported with flat placeholders, so they add about 0 MB",
+      "set": {
+        "_BaseColorMap": "SkiLiftChair6O_BaseColor",
+        "_NormalMap": "SkiLiftChair6O_Normal",
+        "_MaskMap": "SkiLiftChair6O_MaskMap",
+        "_ControlMask": "SkiLiftChair6O_ControlMask"
+      }
+    },
+    {
+      "surface": "SkiTBarHangerA_LOD2",
+      "why": "r341: the T-bar hanger and stick are laid out on the shipped sheet of the triple chair (lift_tbar_finish.py) and imported with flat placeholders, so they add about 0 MB",
+      "set": {
+        "_BaseColorMap": "SkiLiftChair6O_BaseColor",
+        "_NormalMap": "SkiLiftChair6O_Normal",
+        "_MaskMap": "SkiLiftChair6O_MaskMap",
+        "_ControlMask": "SkiLiftChair6O_ControlMask"
+      }
+    },
+    {
+      "surface": "SkiTBarStickA",
+      "why": "r341: the T-bar hanger and stick are laid out on the shipped sheet of the triple chair (lift_tbar_finish.py) and imported with flat placeholders, so they add about 0 MB",
+      "set": {
+        "_BaseColorMap": "SkiLiftChair6O_BaseColor",
+        "_NormalMap": "SkiLiftChair6O_Normal",
+        "_MaskMap": "SkiLiftChair6O_MaskMap",
+        "_ControlMask": "SkiLiftChair6O_ControlMask"
+      }
+    },
+    {
+      "surface": "SkiTBarStickA_LOD1",
+      "why": "r341: the T-bar hanger and stick are laid out on the shipped sheet of the triple chair (lift_tbar_finish.py) and imported with flat placeholders, so they add about 0 MB",
+      "set": {
+        "_BaseColorMap": "SkiLiftChair6O_BaseColor",
+        "_NormalMap": "SkiLiftChair6O_Normal",
+        "_MaskMap": "SkiLiftChair6O_MaskMap",
+        "_ControlMask": "SkiLiftChair6O_ControlMask"
+      }
+    },
+    {
+      "surface": "SkiTBarStickA_LOD2",
+      "why": "r341: the T-bar hanger and stick are laid out on the shipped sheet of the triple chair (lift_tbar_finish.py) and imported with flat placeholders, so they add about 0 MB",
+      "set": {
+        "_BaseColorMap": "SkiLiftChair6O_BaseColor",
+        "_NormalMap": "SkiLiftChair6O_Normal",
+        "_MaskMap": "SkiLiftChair6O_MaskMap",
+        "_ControlMask": "SkiLiftChair6O_ControlMask"
+      }
     }
   ]
 }
