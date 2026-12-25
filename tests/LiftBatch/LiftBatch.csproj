@@ -247,6 +247,8 @@
     <!-- r112 world pick (playtest 12-11 P8 / P9): ray vs cim capsule, the terrain march, the outline pick, the priority (WP-1..WP-10). -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\WorldPickRules.cs" Link="WorldPickRules.cs" />
     <Compile Include="WorldPickTests.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkierCardRules.cs" Link="SkierCardRules.cs" />
+    <Compile Include="SkierCardTests.cs" />
     <!-- Breakover pairs and train kinds (phase B1): RopeAngles, the caps, the planner's pair repair, kinds with hysteresis (AL-12..14, BO, HD, CO). -->
     <Compile Include="BreakoverTests.cs" />
     <Compile Include="TramSaddleTests.cs" />

@@ -394,6 +394,7 @@ namespace SkiResortMod.Systems
                 PlanBootWalk(r, lodge, now, walk, p.Members.Count, false);   // side by side, one lane per member
                 JoinParty(p, m);
                 m_Intercepted++;
+                BookGuest(r.Citizen, lodge, lift);
                 if (r.Outing)
                     NoteOutingTaken(r.Citizen, !outingParty);   // one party counted once
                 outingParty |= r.Outing;

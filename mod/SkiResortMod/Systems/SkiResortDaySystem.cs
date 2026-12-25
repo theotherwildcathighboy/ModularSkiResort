@@ -367,6 +367,9 @@ namespace SkiResortMod.Systems
             }
         }
 
+        /// <summary>The rise of the lift at this base station, as the day's vertical counts it. 0 = not known.</summary>
+        internal float RiseOf(Entity baseStation) => m_BaseRise.TryGetValue(baseStation, out float m) ? m : 0f;
+
         /// <summary>SkiRiderSystem.SeatLunch: one lunch skier started its lunch at <paramref name="lodge"/>, from <paramref name="station"/> (a lift
         /// station of the same ski area: the lodge is linked to it). <paramref name="atOnce"/> = the skiers eating at that lodge now, this one
         /// included. Fields only, no log line: the "day ended" line carries the total.</summary>

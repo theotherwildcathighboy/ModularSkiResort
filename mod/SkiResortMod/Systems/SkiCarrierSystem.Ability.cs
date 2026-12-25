@@ -58,25 +58,32 @@ namespace SkiResortMod.Systems
         private int ReadSkill(Entity creature, out uint hash, out int progress, out bool tourist, out bool local)
         {
             EntityManager em = EntityManager;
+            Entity citizen = em.HasComponent<Game.Creatures.Resident>(creature) ? em.GetComponentData<Game.Creatures.Resident>(creature).m_Citizen : Entity.Null;
+            if (citizen != Entity.Null && em.Exists(citizen) && em.HasComponent<Citizen>(citizen))
+                return ReadCitizenSkill(citizen, out hash, out progress, out tourist, out local);
             hash = HashOf(creature);
-            byte age = SkiAbilityRules.AgeAdult;
             progress = 0;
             tourist = false;
             local = false;
-            Entity citizen = em.HasComponent<Game.Creatures.Resident>(creature) ? em.GetComponentData<Game.Creatures.Resident>(creature).m_Citizen : Entity.Null;
-            if (citizen != Entity.Null && em.Exists(citizen) && em.HasComponent<Citizen>(citizen))
+            return SkiAbilityRules.SkillOf(hash, SkiAbilityRules.AgeAdult, SkiAbilityRules.OriginOf(tourist, local), progress);
+        }
+
+        /// <summary>ReadSkill from the citizen (it exists and has a Citizen): the same with no creature, in a lodge or on a trip home.</summary>
+        private int ReadCitizenSkill(Entity citizen, out uint hash, out int progress, out bool tourist, out bool local)
+        {
+            EntityManager em = EntityManager;
+            Citizen c = em.GetComponentData<Citizen>(citizen);
+            hash = SkiCarrierRules.SkierHash(c.m_PseudoRandom, c.m_BirthDay);
+            tourist = (c.m_State & CitizenFlags.Tourist) != 0;
+            progress = 0;
+            local = false;
+            if (em.HasComponent<SkiAbility>(citizen))
             {
-                Citizen c = em.GetComponentData<Citizen>(citizen);
-                age = (byte)c.GetAge();
-                tourist = (c.m_State & CitizenFlags.Tourist) != 0;
-                if (em.HasComponent<SkiAbility>(citizen))
-                {
-                    SkiAbility ability = em.GetComponentData<SkiAbility>(citizen);
-                    progress = ability.m_Skill;
-                    local = ability.Local;
-                }
+                SkiAbility ability = em.GetComponentData<SkiAbility>(citizen);
+                progress = ability.m_Skill;
+                local = ability.Local;
             }
-            return SkiAbilityRules.SkillOf(hash, age, SkiAbilityRules.OriginOf(tourist, local), progress);
+            return SkiAbilityRules.SkillOf(hash, (byte)c.GetAge(), SkiAbilityRules.OriginOf(tourist, local), progress);
         }
 
         /// <summary>A lift rider's level (0..3) by the handoff's rule, and its RiderRow flags (bit 0 snowboard, bit 1 grew
@@ -297,6 +304,8 @@ namespace SkiResortMod.Systems
                 m_PicksUnrated++;
             else
                 m_PicksByBand[math.min((int)band, m_PicksByBand.Length - 1)]++;
+            if (sp.Owner.Features.Base == RunBase.Piste)
+                m_Riders.NoteTrail(CitizenOf(body), sp.Run);   // the skier card's favorite trail
             if (!remember)
                 return;
             if (m_LastRun.Count >= LastRunCap)
