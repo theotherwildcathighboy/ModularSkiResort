@@ -1,9 +1,9 @@
 """
 lift_tbar.py - the T-bar surface lift: hanger, stick with crossbar, line tower in three heights, base station, top station.
 
-    blender --background --factory-startup -t 4 --python-exit-code 1 --python assets/blender/lift_tbar.py
+    blender --background --factory-startup -t 4 --python-exit-code 1 --python assets/blender/lift_tbar.py [-- <asset name> ...]
 
-This file builds the meshes and checks them (triangle caps, rope contact, hanger clearance). It exports nothing. The preview
+This file builds the meshes and checks them (triangle caps, rope contact, hanger clearance on every rope grade). It exports nothing. The preview
 pictures come from lift_tbar_stage.py.
 
 AXES (meters, Z up, z 0 = grade)
@@ -16,7 +16,7 @@ AXES (meters, Z up, z 0 = grade)
 
 HOW THE BAR SLIDES
 The stick moves along the hanger axis. Its reach s = distance from the rope to the crossbar, REACH_EMPTY to REACH_MAX. The upper
-end of the stick is a thin cord. It hides in the neck tube and in the spring box while the bar is up. The hanger has its own
+end of the stick is a thin cord. It hides in the block and in the spring box while the bar is up. The hanger has its own
 short cord under the box. It hides in the handle while the bar is up. The two cords overlap at every reach (check_slide).
 
 COLOR. Structure = "paint" (dark steel, recolor slot 1). Fittings = "galv". Wheels = the wheel of all our lifts (cs2_sheaves).
@@ -32,7 +32,9 @@ import sys
 
 import bmesh
 import bpy
+import numpy as np
 from mathutils import Matrix, Vector
+from mathutils.bvhtree import BVHTree
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
@@ -43,16 +45,20 @@ import cs2_sheaves as S      # noqa: E402
 
 # ------------------------------------------------------------------------------------------------ the line
 HALF_GAUGE = 1.50              # rope to lift centerline. Rope gauge 3.0 m
-ROPE_R = 0.024                 # hauling rope radius, as on our chair stations
+ROPE_R = 0.024                 # the rope modeled in the stations, as in our chair stations
 WHEEL_R, WHEEL_W = 0.20, 0.13  # the wheel of our fixed-grip towers
 WHEEL_PITCH = 0.52
 ROCKER_HALF = WHEEL_PITCH / 2 + WHEEL_R + 0.065   # the rocker carries a rope guard beyond each wheel
-SEAT = 0.1915                  # rope axis above the wheel axle (rope rests on both flanks of the groove)
+SEAT = 0.2326                  # tower: rope axis to wheel axle for the game cable (hexagon, radius 0.060, half height 0.052), the
+                               # same number as on our fixed-grip towers (lift_tower.rope_seat)
+STATION_SEAT = WHEEL_R + ROPE_R   # stations: the modeled rope touches the crests, as in lift_terminal
 
 # ------------------------------------------------------------------------------------------------ hanger and stick
 # Proportions from the photos: rope to resting bar 2.6 m, stick to crossbar 1.5 : 1, stick to box width 4 : 1
-NECK_OUT = 0.21                # the neck bows this far outboard, around the tower wheels, and comes back under the rope
-STEM_TOP = 0.65                # from here down the neck lies on the hanger axis and hides the cord of the stick
+# The neck bows outboard around the wheels. It comes back to the axis below them, also on the steepest rope (sweep)
+NECK = ((0, -0.06, 0.0), (0, -0.24, -0.01), (0, -0.225, -0.63), (0, -0.03, -0.77))
+STEM_TOP = 0.65                # top of the block over the spring box. The block hides the cord of the stick
+CLAMP_R = 0.060                # covers the cable (h 0.052) and stays in the band that the wheels of our lifts roll over
 BOX_R, BOX_W = 0.175, 0.15
 BOX_Z = -1.00                  # center of the spring box
 BAR_W = 0.92
@@ -62,18 +68,22 @@ CORD_END = REACH_EMPTY - 0.02  # lower end of the hanger's own cord
 STICK_L = REACH_EMPTY - STEM_TOP - 0.01           # crossbar to the upper end of the cord of the stick
 CORD_LAP = 0.06
 REACH_MAX = CORD_END + STICK_L - CORD_LAP
-RAKE_DEG = 20.0                # loaded: rope point ahead, bar behind. pose_for() changes it where the reach ends
-RAKE_LIMITS = (15.0, 30.0)
+RAKE_DEG = 15.0                # loaded: rope point ahead, bar behind. The same on every grade
 BAR_OVER_SNOW = 0.80
 YAW_MAX_DEG = 20.0             # every stick may turn around its own axis by this much, so that no two bars hang alike
 
 # ------------------------------------------------------------------------------------------------ tower
-#: rope height over the track at the tower. 4.4 works on every grade from 0 to 45 %, 4.8 up to 25 % (reach_table),
+#: rope height over the track at the tower. 4.4 works on every grade from 0 to 45 %, 4.8 up to 26 % (reach_table),
 #: 4.1 is for crests and for the towers next to a station
 TOWERS = {"SkiTBarTower41A": 4.10, "SkiTBarTower44A": 4.40, "SkiTBarTower48A": 4.80}
+#: hold-down towers for hollows: the wheels lie over the rope
+HOLD_TOWERS = {"SkiTBarTower41HoldA": 4.10, "SkiTBarTower44HoldA": 4.40}
+ALL_TOWERS = {**TOWERS, **HOLD_TOWERS}
 POST_R, POST_R_TOP = 0.185, 0.145
 PIER_HALF, PIER_TOP, PIER_BOTTOM = 0.48, 0.16, -0.60
 ARM_OVER_ROPE = 0.46           # crossarm center above the rope
+HOLD_ARM_OVER_ROPE = 0.66      # the same on a hold-down tower: the wheels turn under the arm
+LIFT_OVER_ARM, HOLD_LIFT_OVER_ARM = 0.78, 0.74   # lifting frame. The tops of all towers differ by 0.1 m or more
 ARM_H, ARM_D = 0.20, 0.16
 ARM_HALF = 1.62
 RIG_Y = HALF_GAUGE - WHEEL_W / 2 - 0.055      # center of the inboard rocker beam
@@ -112,7 +122,8 @@ LET_GO = (((0.17, 0.51, 0.17, 0.215, 0.022), (0.085, 0.215, 0.255, 0.215, 0.030)
           ((0.515, 0.445, 0.042),))
 
 CAPS = {"SkiTBarHangerA": 300, "SkiTBarStickA": 120, "SkiTBarTower41A": 1500, "SkiTBarTower44A": 1500,
-        "SkiTBarTower48A": 1500, "SkiTBarBaseA": 4000, "SkiTBarTopA": 2000}
+        "SkiTBarTower48A": 1500, "SkiTBarTower41HoldA": 1500, "SkiTBarTower44HoldA": 1500, "SkiTBarBaseA": 4000,
+        "SkiTBarTopA": 2000}
 CAP_SLACK = 1.05
 
 
@@ -224,15 +235,15 @@ def join(name, parts, mats):
 # ------------------------------------------------------------------------------------------------ hanger
 def hanger_parts():
     w = BOX_W / 2
-    return [cyl("clamp", (0, 0.040, 0), (0, -0.075, 0), 0.052, 8, "galv"),
-            box("clampjaw", (-0.085, -0.032, -0.052), (0.085, 0.032, -0.012), "galv"),
-            tube("neck", [(0, -0.05, 0.0), (0, -NECK_OUT - 0.02, -0.01), (0, -NECK_OUT, -0.43), (0, 0, -STEM_TOP + 0.03),
-                          (0, 0, BOX_Z + BOX_R - 0.02)], 0.024, 6, "galv", bend=3, fillet=0.15),
+    # the clamp is round about Y: the hanger hangs plumb, so the clamp must cover the cable on every grade
+    return [cyl("clamp", (0, 0.068, 0), (0, -0.075, 0), CLAMP_R, 10, "galv"),
+            box("clampnut", (-0.034, -0.150, -0.045), (0.034, -0.105, 0.045), "galv"),
+            tube("neck", list(NECK), 0.024, 6, "galv", bend=3, fillet=0.13),
             # the spring box: one light tone all over, so that it reads as a solid drum from far away
             cyl("drum", (0, -w, BOX_Z), (0, w, BOX_Z), BOX_R, 14, "alu"),
             cyl("drumcap", (0, -w, BOX_Z), (0, -w - 0.022, BOX_Z), 0.120, 8, "alu", "top"),
             cyl("drumcapin", (0, w, BOX_Z), (0, w + 0.022, BOX_Z), 0.120, 8, "alu", "top"),
-            box("drumear", (-0.045, -0.045, BOX_Z + BOX_R - 0.04), (0.045, 0.045, BOX_Z + BOX_R + 0.05), "galv", drop=("-Z",)),
+            box("drumear", (-0.034, -0.045, BOX_Z + BOX_R - 0.04), (0.034, 0.045, -STEM_TOP), "galv", drop=("-Z",)),
             cyl("throat", (0, 0, BOX_Z - BOX_R + 0.02), (0, 0, BOX_Z - BOX_R - 0.05), 0.036, 6, "rubber", "top"),
             cyl("cord", (0, 0, BOX_Z - BOX_R), (0, 0, -CORD_END), 0.0075, 4, "rubber", "none")]
 
@@ -276,7 +287,7 @@ def check_slide():
     if REACH_EMPTY - HANDLE_L > -BOX_Z + BOX_R:
         raise RuntimeError("stick: the handle stops short of the spring box when the bar is up")
     if REACH_EMPTY - STICK_L < STEM_TOP:
-        raise RuntimeError("stick: the cord sticks out over the neck when the bar is up")
+        raise RuntimeError("stick: the cord sticks out over the block when the bar is up")
     return (REACH_EMPTY, round(REACH_MAX, 2))
 
 
@@ -287,16 +298,9 @@ def rope_for(reach, rake_deg, grade):
 
 
 def pose_for(rope_over_ground, grade=0.0):
-    """(rake in degrees, reach) of a loaded bar: RAKE_DEG where the stick allows it, else the nearest rake that fits."""
-    def reach(rake):
-        a = math.radians(rake)
-        return (rope_over_ground - BAR_OVER_SNOW) / (math.cos(a) - grade * math.sin(a))
-    rake = RAKE_DEG
-    while reach(rake) > REACH_MAX and rake > 0.0:
-        rake -= 0.25
-    while reach(rake) < REACH_EMPTY and rake < 45.0:
-        rake += 0.25
-    return rake, reach(rake)
+    """(rake in degrees, reach) of a loaded bar."""
+    a = math.radians(RAKE_DEG)
+    return RAKE_DEG, (rope_over_ground - BAR_OVER_SNOW) / (math.cos(a) - grade * math.sin(a))
 
 
 def reach_table(rakes=(15, 20, 25, 30), grades=(0.0, 0.15, 0.30, 0.45)):
@@ -305,11 +309,14 @@ def reach_table(rakes=(15, 20, 25, 30), grades=(0.0, 0.15, 0.30, 0.45)):
 
 
 # ------------------------------------------------------------------------------------------------ wheel units
-def wheel_unit(tag, cx, side, rope_z, over, arm_z):
+def wheel_unit(tag, cx, side, rope_z, over, arm_z, station=False):
     """Two wheels on a rocker, hung from a crossarm at height arm_z. side = +1 / -1 (lane y sign). `over` = the rope runs over
-    the wheels (support). False = the wheels press on the rope from above (hold-down). Everything but the wheels and the short
+    the wheels (support). False = the wheels press on the rope from above (hold-down). The rocker has two halves, one plate beside the
+    other. Each half turns on the pin at the height of the rope, so each wheel stays on its own span (tilt_train). Everything but the wheels, the axles and the short
     rope guards stays inboard, so the hanger passes outboard."""
-    az = rope_z - SEAT if over else rope_z + SEAT
+    seat = STATION_SEAT if station else SEAT
+    up = -1 if over else 1                            # the side of the rope on which the wheels lie
+    az = rope_z + up * seat
     y = side * HALF_GAUGE
     ry = side * RIG_Y
     P = []
@@ -318,23 +325,43 @@ def wheel_unit(tag, cx, side, rope_z, over, arm_z):
         P.append(cyl(f"axle_{tag}{k}", (cx + dx, ry, az), (cx + dx, y + side * (WHEEL_W / 2 + 0.028), az), 0.022, 6, "galv",
                      "both"))
     half = ROCKER_HALF
-    P.append(box(f"rocker_{tag}", (cx - half, ry - 0.022, az - 0.055), (cx + half, ry + 0.022, az + 0.055), "galv"))
-    # drop plate from the crossarm to the rocker pivot
+    z0, z1 = sorted((az - up * 0.05, rope_z + up * -0.062))
+    for k, sx in enumerate((-1, 1)):
+        ya, yb = (ry - 0.022, ry - 0.001) if k == 0 else (ry + 0.001, ry + 0.022)
+        xa, xb = sorted((cx - sx * 0.062, cx + sx * half))
+        P.append(box(f"rocker_{tag}{k}", (xa, ya, az - 0.055), (xb, yb, az + 0.055), "galv"))
+        P.append(box(f"horn_{tag}{k}", (cx - 0.062, ya + 0.003, z0), (cx + 0.062, yb - 0.003, z1), "galv"))
+    # drop plate from the crossarm to the rocker pin
     y0 = ry - side * 0.050
-    P.append(bar(f"drop_{tag}", (cx, y0, arm_z), (cx, y0, az - 0.075), 0.050, 0.13, "paint"))
-    P.append(cyl(f"pivot_{tag}", (cx, y0 - side * 0.05, az), (cx, ry + side * 0.05, az), 0.042, 8, "galv"))
+    P.append(bar(f"drop_{tag}", (cx, y0, arm_z), (cx, y0, rope_z - 0.075), 0.050, 0.13, "paint"))
+    P.append(cyl(f"pivot_{tag}", (cx, y0 - side * 0.05, rope_z), (cx, ry + side * 0.030, rope_z), 0.042, 8, "galv"))
     # rope guards: they catch a rope that jumps off to the outside. They end 0.09 m outboard of the rope
     for k, sx in enumerate((-1, 1)):
         gx = cx + sx * (half - 0.025)
-        gz = az - 0.055 if over else az + 0.055
-        tip = rope_z - 0.075 if over else rope_z + 0.075
-        P.append(bar(f"guard_{tag}{k}", (gx, ry, gz), (gx, y + side * 0.075, tip), 0.05, 0.016, "galv"))
+        # station, line side: the rope bends away toward the guard, so this guard lies beyond the height of the axles
+        tip = az + up * 0.05 if station and sx < 0 else rope_z + up * 0.095
+        P.append(bar(f"guard_{tag}{k}", (gx, ry, az), (gx, y + side * 0.075, tip), 0.05, 0.016, "galv"))
     return P
 
 
+#: the parts of a tower that turn with the rope. Names on 0 turn with the span toward -X, names on 1 with the span toward +X
+TRAIN = ("sheave_", "liner_", "axle_", "rocker_", "horn_", "guard_")
+
+
+def tilt_train(parts, rope_z, back, front):
+    """The halves of the rockers turned about the pins to the rope grades (rise per meter toward +X) of the two spans."""
+    c = Matrix.Translation((0, 0, rope_z))
+    m = [c @ Matrix.Rotation(-math.atan(g), 4, "Y") @ c.inverted() for g in (back, front)]
+    for o, _k in parts:
+        if o.name.startswith(TRAIN):
+            o.matrix_world = m[int(o.name[-1])] @ o.matrix_world
+    bpy.context.view_layer.update()
+    return parts
+
+
 # ------------------------------------------------------------------------------------------------ tower
-def tower_parts(rope_z):
-    arm_z = rope_z + ARM_OVER_ROPE
+def tower_parts(rope_z, hold=False):
+    arm_z = rope_z + (HOLD_ARM_OVER_ROPE if hold else ARM_OVER_ROPE)
     top = arm_z + ARM_H / 2 + 0.10
     h = PIER_HALF
     P = [box("pier", (-h, -h, PIER_BOTTOM), (h, h, PIER_TOP), "concrete", ("-Z",)),
@@ -345,12 +372,12 @@ def tower_parts(rope_z):
         c = (0.255 * (-1 if k & 1 else 1), 0.255 * (-1 if k & 2 else 1))
         P.append(cyl(f"bolt_{k}", (*c, PIER_TOP + 0.03), (*c, PIER_TOP + 0.09), 0.028, 6, "galv", "top"))
     P.append(box("crossarm", (-ARM_D / 2, -ARM_HALF, arm_z - ARM_H / 2), (ARM_D / 2, ARM_HALF, arm_z + ARM_H / 2), "paint"))
-    lift_z = arm_z + 0.78
+    lift_z = arm_z + (HOLD_LIFT_OVER_ARM if hold else LIFT_OVER_ARM)
     for s in (-1, 1):
         P += K.gusset(f"arm{s}", 0.36, -0.36, 0.03, (0, s * 0.135, arm_z - ARM_H / 2), (0, 0, s * math.pi / 2), "paint")
         P.append(box(f"armcap_{s}", (-ARM_D / 2 - 0.012, s * ARM_HALF, arm_z - ARM_H / 2 - 0.012),
                      (ARM_D / 2 + 0.012, s * (ARM_HALF + 0.016), arm_z + ARM_H / 2 + 0.012), "galv"))
-        P += wheel_unit("n" if s < 0 else "p", 0.0, s, rope_z, True, arm_z - ARM_H / 2)
+        P += wheel_unit("n" if s < 0 else "p", 0.0, s, rope_z, not hold, arm_z - ARM_H / 2)
         # lifting frame: two leaning posts and one long bar over both ropes, for the hoist that lifts the rope off
         P.append(bar(f"liftpost_{s}", (0, s * 1.02, arm_z + 0.06), (0, s * 1.46, lift_z), 0.075, 0.075, "paint", False))
         # work step beside the post, on the downhill side of the crossarm
@@ -630,7 +657,7 @@ def base_parts():
         P += K.gusset(f"outarm{s}", 0.34, -0.34, 0.03, (ox, s * 0.12, arm_z - 0.10), (0, 0, s * math.pi / 2), "paint")
         P.append(box(f"outarmcap_{s}", (ox - 0.092, s * ARM_HALF, arm_z - 0.112), (ox + 0.092, s * (ARM_HALF + 0.016),
                                                                                   arm_z + 0.112), "galv"))
-        P += wheel_unit("n" if s < 0 else "p", ox, s, z, False, arm_z - 0.10)
+        P += wheel_unit("n" if s < 0 else "p", ox, s, z, False, arm_z - 0.10, True)
     # boards. The rider at the load point looks to -X
     P.append(box("board_track", (ox + 0.08, 0.52, arm_z - 0.17), (ox + 0.10, 1.27, arm_z + 0.17), "galv", ("-X",)))
     P.append(quad("label_track", [(ox + 0.103, 0.53, arm_z - 0.16), (ox + 0.103, 1.26, arm_z - 0.16),
@@ -692,7 +719,7 @@ def top_parts():
     P.append(box("cwfoot", (cx - 0.58, -0.98, -0.60), (cx + 0.58, 0.98, 0.14), "concrete", ("-Z",)))
     # outrigger crossarm on the end of the beam: it carries the wheels from below the rope
     arm_z = beam_z0 + 0.13
-    P.append(box("outarm", (ox - 0.075, -RIG_Y + 0.03, arm_z - 0.09), (ox + 0.075, RIG_Y - 0.03, arm_z + 0.09), "paint"))
+    P.append(box("outarm", (ox - 0.075, -RIG_Y + 0.07, arm_z - 0.09), (ox + 0.075, RIG_Y - 0.07, arm_z + 0.09), "paint"))
     for s in (-1, 1):
         P += top_wheels("n" if s < 0 else "p", ox, s, z, arm_z)
     # board for the arriving rider, who looks to +X. It hangs on the centerline, between the bars
@@ -712,7 +739,7 @@ def top_parts():
 
 def top_wheels(tag, cx, side, rope_z, arm_z):
     """The support pair of the top station: the rocker sits on the crossarm end."""
-    az = rope_z - SEAT
+    az = rope_z - STATION_SEAT
     y, ry = side * HALF_GAUGE, side * RIG_Y
     P = []
     for k, dx in enumerate((-WHEEL_PITCH / 2, WHEEL_PITCH / 2)):
@@ -720,24 +747,25 @@ def top_wheels(tag, cx, side, rope_z, arm_z):
         P.append(cyl(f"axle_{tag}{k}", (cx + dx, ry, az), (cx + dx, y + side * (WHEEL_W / 2 + 0.028), az), 0.022, 6, "galv"))
     half = ROCKER_HALF
     P.append(box(f"rocker_{tag}", (cx - half, ry - 0.022, az - 0.055), (cx + half, ry + 0.022, az + 0.055), "galv"))
-    P.append(box(f"riser_{tag}", (cx - 0.075, ry - side * 0.03, arm_z - 0.09), (cx + 0.075, ry - side * 0.13, az + 0.07), "paint"))
-    P.append(cyl(f"pivot_{tag}", (cx, ry - side * 0.15, az), (cx, ry + side * 0.05, az), 0.042, 8, "galv"))
+    P.append(box(f"riser_{tag}", (cx - 0.075, ry - side * 0.07, arm_z - 0.09), (cx + 0.075, ry - side * 0.15, az + 0.07), "paint"))
+    P.append(cyl(f"pivot_{tag}", (cx, ry - side * 0.17, az), (cx, ry + side * 0.05, az), 0.042, 8, "galv"))
     for k, sx in enumerate((-1, 1)):
         gx = cx + sx * (half - 0.025)
-        P.append(bar(f"guard_{tag}{k}", (gx, ry, az - 0.055), (gx, y + side * 0.075, rope_z - 0.075), 0.05, 0.016, "galv"))
+        tip = az - 0.05 if sx < 0 else rope_z - 0.095        # line side: see wheel_unit
+        P.append(bar(f"guard_{tag}{k}", (gx, ry, az), (gx, y + side * 0.075, tip), 0.05, 0.016, "galv"))
     return P
 
 
 # ------------------------------------------------------------------------------------------------ all models
-def build(name):
-    """(parts, info) of one model by its asset name."""
+def build(name, grades=None):
+    """(parts, info) of one model by its asset name. `grades` (back, front) turns the rockers of a tower to its two spans."""
     info = {}
     if name == "SkiTBarHangerA":
         P = hanger_parts()
     elif name == "SkiTBarStickA":
         P = stick_parts()
-    elif name in TOWERS:
-        P = tower_parts(TOWERS[name])
+    elif name in ALL_TOWERS:
+        P = tower_parts(ALL_TOWERS[name], name in HOLD_TOWERS)
     elif name == "SkiTBarBaseA":
         P, info = base_parts()
     elif name == "SkiTBarTopA":
@@ -747,19 +775,21 @@ def build(name):
     if name not in ("SkiTBarHangerA", "SkiTBarStickA"):
         bpy.context.view_layer.update()
         S.cull_hidden_bosses(P, name)
+    if grades is not None:
+        tilt_train(P, ALL_TOWERS[name], *grades)
     return P, info
 
 
-def check_wheels(name, parts, rope_z, over):
-    """The rope axis lies SEAT above (or below) every wheel axle."""
+def check_wheels(name, parts, rope_z, over, seat):
+    """The rope axis lies `seat` above (or below) every wheel axle."""
     bpy.context.view_layer.update()
     for o, _k in parts:
         if o.name.startswith("sheave_"):
             P = [o.matrix_world @ v.co for v in o.data.vertices]
             zc = (min(p.z for p in P) + max(p.z for p in P)) / 2
             gap = rope_z - zc if over else zc - rope_z
-            if abs(gap - SEAT) > 0.002:
-                raise RuntimeError(f"{name} {o.name}: rope {gap:.3f} from the axle, want {SEAT}")
+            if abs(gap - seat) > 0.002:
+                raise RuntimeError(f"{name} {o.name}: rope {gap:.3f} from the axle, want {seat}")
 
 
 def surface_points(o, step=0.10):
@@ -777,7 +807,7 @@ def surface_points(o, step=0.10):
     return out
 
 
-#: parts that hold the rope or the wheel. The hanger passes them closely by design: check_passing measures them
+#: parts that hold the rope or the wheel. The hanger passes them closely by design: sweep measures them
 AT_ROPE = ("outarm", "riser_", "rocker_", "sheave_", "liner_", "axle_", "pivot_", "guard_", "drop_", "wheelrope", "bull", "spoke_",
            "wand")
 
@@ -804,45 +834,153 @@ def check_air(name, parts, x_line):
     return worst
 
 
-def check_passing(name, parts, rope_z, path, rakes, want=0.03):
-    """Smallest distance between a hanger with its stick and the model while it moves along `path` [(x, y, yaw)]. The clamp and
-    the first centimeters of the neck are left out: they hold the rope. Returns {rake: (distance, part)}."""
-    from mathutils.bvhtree import BVHTree
-    trees = []
-    for o, _k in parts:
-        if o.name.startswith("wheelrope"):
-            continue
-        m = o.matrix_world
-        trees.append((o.name, BVHTree.FromPolygons([m @ v.co for v in o.data.vertices], [tuple(p.vertices) for p in o.data.polygons])))
+#: station: (x of the anchor of the line, y of the up lane, yaw of the up lane, sign of the line rope toward -X)
+STATIONS = {"SkiTBarBaseA": (BASE_ANCHORS["up"][0], HALF_GAUGE, math.pi, 1.0),
+            "SkiTBarTopA": (TOP_ANCHORS["up"][0], -HALF_GAUGE, 0.0, -1.0)}
+SWEEP_GRADES = tuple(g / 100 for g in range(-10, 61, 5))
+SWEEP_SWINGS = (0.0, 4.0, -4.0, 8.0, -8.0)            # degrees sideways, + = toward the tower
+SWEEP_LIMIT = 0.45                                    # the check fails under SWEEP_GAP up to this grade
+SWEEP_GAP = 0.03
+BEND_DEG = 8.0                                        # the largest bend of the rope at a tower
+SWEEP_FAR = 0.15                                      # larger distances are not measured
+#: loaded bar up, empty bar up, empty bar down
+SWEEP_CASES = (("loaded up", RAKE_DEG, True), ("empty up", 0.0, True), ("empty down", 0.0, False))
+
+
+def _thin(points, cell=0.012):
+    seen = {}
+    for p in points:
+        seen.setdefault(tuple(round(c / cell) for c in p), p)
+    return np.array([tuple(p) for p in seen.values()])
+
+
+def carrier_points():
+    """(root of the neck, hanger, stick): points on the surfaces, origin on the rope. The jaw is left out: it holds the rope and
+    rolls over the wheels in a band of CLAMP_R, as on our chairs. The root is the level start of the neck beside the wheels."""
     H, St = hanger_parts(), stick_parts()
     bpy.context.view_layer.update()
-    hang = [p for o, _k in H if not o.name.startswith("clamp") for p in surface_points(o, 0.08) if p.length > 0.12]
-    stick = [p for o, _k in St for p in surface_points(o, 0.08)]
+    hang = [p for o, _k in H for p in surface_points(o, 0.05)]
+    root = [p for p in hang if abs(p.z) <= 0.065 and abs(p.y) > 0.10]
+    hang = [p for p in hang if abs(p.z) > 0.065]
+    stick = [p for o, _k in St for p in surface_points(o, 0.12)]
     for o, _k in H + St:
         bpy.data.objects.remove(o, do_unlink=True)
-    res = {}
-    for rake in rakes:
-        reach = REACH_EMPTY if rake == 0 else min(REACH_MAX, (rope_z - BAR_OVER_SNOW) / math.cos(math.radians(rake)))
-        pts = hang + [p + Vector((0, 0, -reach)) for p in stick]
-        best = (9.0, "")
-        for x, y, yaw in path:
-            m = Matrix.Translation((x, y, rope_z)) @ Matrix.Rotation(yaw, 4, "Z") @ Matrix.Rotation(math.radians(rake), 4, "Y")
-            W = [m @ p for p in pts]
-            for nm, tree in trees:
-                for p in W:
-                    hit = tree.find_nearest(p, best[0])
-                    if hit[0] is not None and hit[3] < best[0]:
-                        best = (hit[3], nm)
-        res[rake] = (round(best[0], 3), best[1])
-        if best[0] < want:
-            raise RuntimeError(f"{name}: a hanger at {rake} degrees comes within {best[0]:.3f} m of {best[1]}")
+    return _thin(root), _thin(hang), _thin(stick, 0.03)
+
+
+def solids(parts):
+    """[(name, BVH, lowest corner, highest corner)] of the parts as they stand."""
+    out = []
+    for o, _k in parts:
+        if not o.name.startswith("wheelrope"):
+            V = [o.matrix_world @ v.co for v in o.data.vertices]
+            A = np.array([tuple(p) for p in V])
+            out.append((o.name, BVHTree.FromPolygons(V, [tuple(p.vertices) for p in o.data.polygons]), A.min(0), A.max(0)))
+    return out
+
+
+def smallest_gap(P, things, best):
+    """The smallest distance from the points P (n x 3) to the solids if it is under best[0]: (distance, part name)."""
+    for nm, tree, lo, hi in things:
+        near = P[np.all((P > lo - best[0]) & (P < hi + best[0]), axis=1)]
+        for p in near:
+            hit = tree.find_nearest(Vector(p), best[0])
+            if hit[0] is not None and hit[3] < best[0]:
+                best = (hit[3], nm)
+    return best
+
+
+def spans(name, g, bend=0.0):
+    """(back, front) grades of a tower: the steeper span has the grade g. A support tower bends the rope down, a hold-down up."""
+    other = math.tan(math.atan(g) - math.radians(bend))
+    return (g, other) if name in TOWERS else (other, g)
+
+
+def sweep(name, parts, follow=True, grades=SWEEP_GRADES, root_only=False, bend=0.0):
+    """{case: {grade: (smallest gap, part)}} of a hanger with its stick that moves past a tower or a station on a rope of each
+    grade. The hanger does not pitch with the rope. `follow` = the rockers of a tower turn with the rope. `bend` = degrees between
+    the two spans of a tower."""
+    root, hang, stick = carrier_points()
+    tower = name in ALL_TOWERS
+    rz = ALL_TOWERS[name] if tower else STATION_ROPE_Z
+    fixed = solids([q for q in parts if not (tower and q[0].name.startswith(TRAIN))])
+    train = [q for q in parts if tower and q[0].name.startswith(TRAIN)]
+    rest = {o.name: o.matrix_world.copy() for o, _k in train}
+    if tower:
+        xs, up_y, up_yaw = np.arange(-1.30, 1.301, 0.04), -HALF_GAUGE, 0.0
+    else:
+        ax, up_y, up_yaw, sign = STATIONS[name]
+        xs = np.arange(ax - 1.3, 0.001, 0.04)
+    res = {c[0]: {} for c in SWEEP_CASES}
+    for g in grades:
+        for o, _k in train:
+            o.matrix_world = rest[o.name]
+        if follow and train:
+            tilt_train(train, rz, *spans(name, g, bend))
+        things = fixed + solids(train)
+        for case, rake, up in SWEEP_CASES:
+            reach = REACH_EMPTY if rake == 0.0 else min(REACH_MAX, max(REACH_EMPTY, pose_for(rz, g)[1]))
+            pts = root if root_only else np.vstack((hang, stick + np.array((0, 0, -reach))))
+            yaw = up_yaw if up else up_yaw + math.pi
+            if tower:
+                back, front = spans(name, g, bend)
+                rise = [x * (back if x < 0.0 else front) for x in xs]
+            else:
+                rise = [sign * g * max(0.0, ax - x) for x in xs]
+            poses = [(x, up_y if up else -up_y, rz + dz, yaw) for x, dz in zip(xs, rise)]
+            if not tower and not up:
+                poses += [(x, y, rz, a) for x, y, a in ring_path()]
+            # the stop wand must meet a loaded bar: riders who did not let go push it
+            solid = [t for t in things if not (rake and t[0] == "wand")]
+            best = (SWEEP_FAR, "")
+            for swing in SWEEP_SWINGS:
+                R = Matrix.Rotation(math.radians(swing), 3, "X") @ Matrix.Rotation(math.radians(rake), 3, "Y")
+                cloud = [pts @ np.array(Matrix.Rotation(a, 3, "Z") @ R).T + np.array((x, y, z)) for x, y, z, a in poses]
+                best = smallest_gap(np.vstack(cloud), solid, best)
+            res[case][g] = best
+    for o, _k in train:
+        o.matrix_world = rest[o.name]
+    bpy.context.view_layer.update()
     return res
 
 
-def lane_path(x0, x1, up_y, n=33):
-    """Both lanes from x0 to x1. `up_y` = y of the lane that runs toward +X."""
-    xs = [x0 + (x1 - x0) * i / (n - 1) for i in range(n)]
-    return [(x, up_y, 0.0) for x in xs] + [(x, -up_y, math.pi) for x in xs]
+def print_sweep(res):
+    """One line for each case. Returns the cases that go under SWEEP_GAP up to SWEEP_LIMIT."""
+    bad = []
+    for case, row in res.items():
+        low = [g for g, (d, _p) in row.items() if d < SWEEP_GAP]
+        d, g, part = min((d, g, p) for g, (d, p) in row.items() if g <= SWEEP_LIMIT + 1e-6)
+        print(f"[tbar]   {case:10s} smallest gap to 45 %: {d:.3f} m at {100 * g:.0f} % ({part or 'over ' + str(SWEEP_FAR)}). "
+              f"Under {SWEEP_GAP} m: {', '.join(f'{100 * v:.0f}' for v in low) or 'none'}. By grade: "
+              + " ".join(f"{row[v][0]:.3f}" for v in row))
+        bad += [(case, v) for v in low if v <= SWEEP_LIMIT + 1e-6]
+    return bad
+
+
+def check_sweep(name, parts):
+    bad = print_sweep(sweep(name, parts))
+    print("[tbar]   root of the neck beside the wheels:")
+    bad += print_sweep(sweep(name, parts, grades=(-0.10, 0.0, 0.15, 0.30, 0.45), root_only=True))
+    if name in ALL_TOWERS:
+        print(f"[tbar]   rope bent by {BEND_DEG:.0f} degrees at the tower (grade of the steeper span):")
+        for root in (False, True):
+            bad += print_sweep(sweep(name, parts, grades=(0.0, 0.15, 0.30, 0.45), root_only=root, bend=BEND_DEG))
+    if bad:
+        raise RuntimeError(f"{name}: the hanger comes closer than {SWEEP_GAP} m: {bad}")
+    if name not in ALL_TOWERS:
+        return
+    # the rockers must turn freely under the arm
+    pairs = []
+    for g, bend in [(g, b) for g in SWEEP_GRADES for b in (0.0, BEND_DEG)]:
+        T, _i = build(name, spans(name, g, bend))
+        a = solids([q for q in T if q[0].name.startswith(TRAIN)])
+        b = solids([q for q in T if not q[0].name.startswith(TRAIN)])
+        pairs += [(g, p[0], q[0]) for p in a for q in b if not q[0].startswith("pivot_") and p[1].overlap(q[1])]
+        for o, _k in T:
+            bpy.data.objects.remove(o, do_unlink=True)
+    if [p for p in pairs if p[0] <= SWEEP_LIMIT + 1e-6]:
+        raise RuntimeError(f"{name}: the rocker hits the tower: {pairs}")
+    print(f"[tbar]   rockers free of the tower at every grade to 60 %: {not pairs} {pairs[:3] or ''}")
 
 
 def ring_path(n=19):
@@ -850,7 +988,8 @@ def ring_path(n=19):
             for a in (math.pi * (i / (n - 1) - 0.5) for i in range(n))]
 
 
-def report():
+def report(only=()):
+    """Build and check every model, or only the named ones. The sweep of all models takes about eight minutes."""
     rows = []
     print(f"[tbar] reach (bar up, longest): {check_slide()}")
     print("[tbar] rope height over the track, lowest..highest, by rake (rows) and grade (columns 0, 15, 30, 45 %)")
@@ -858,9 +997,11 @@ def report():
     for r in sorted({k[0] for k in T}):
         print(f"[tbar]   {r} deg: " + ", ".join(f"{T[(r, g)][0]:.2f}..{T[(r, g)][1]:.2f}" for g in (0.0, 0.15, 0.30, 0.45)))
     for nm, h in TOWERS.items():
-        print(f"[tbar]   {nm}: (rake, reach) at 0, 15, 25, 30, 45 %: "
-              + ", ".join("%.1f / %.2f" % pose_for(h, g) for g in (0.0, 0.15, 0.25, 0.30, 0.45)))
+        print(f"[tbar]   {nm}: reach at 0, 15, 25, 30, 45 %: "
+              + ", ".join("%.2f" % pose_for(h, g)[1] for g in (0.0, 0.15, 0.25, 0.30, 0.45)))
     for name, cap in CAPS.items():
+        if only and name not in only:
+            continue
         parts, _i = build(name)
         bpy.context.view_layer.update()
         n = tris(parts)
@@ -870,20 +1011,13 @@ def report():
         rows.append((name, n, cap, lo, hi))
         print(f"[tbar] {name}: {n} tris (cap {cap}), x {lo[0]:.2f}..{hi[0]:.2f}, y {lo[1]:.2f}..{hi[1]:.2f}, "
               f"z {lo[2]:.2f}..{hi[2]:.2f}")
-        if name in TOWERS:
-            check_wheels(name, parts, TOWERS[name], True)
-            print(f"[tbar]   hanger past the tower, by rake: "
-                  f"{check_passing(name, parts, TOWERS[name], lane_path(-1.6, 1.6, -HALF_GAUGE), (0, 10, 20, 30))}")
-        elif name in ("SkiTBarBaseA", "SkiTBarTopA"):
-            base = name == "SkiTBarBaseA"
-            z, out = STATION_ROPE_Z, BASE_OUT_X if base else TOP_OUT_X
-            check_wheels(name, parts, z, not base)
-            print("[tbar]   air around the bars: %.2f m (%s)" % check_air(name, parts, out - 1.0))
-            obst = [q for q in parts if not q[0].name.startswith(("bull", "spoke_"))]
-            # base: the +Y lane runs to -X. Top: the -Y lane runs to +X. Both are the same lane seen along the travel
-            path = lane_path(out - 0.9, 0.0, -HALF_GAUGE)
-            print(f"[tbar]   hanger through the station, by rake: {check_passing(name, obst, z, path + ring_path(), (0,))} "
-                  f"{check_passing(name, obst, z, path, (20, 30))}")
+        if name in ALL_TOWERS:
+            check_wheels(name, parts, ALL_TOWERS[name], name in TOWERS, SEAT)
+        elif name in STATIONS:
+            check_wheels(name, parts, STATION_ROPE_Z, name == "SkiTBarTopA", STATION_SEAT)
+            print("[tbar]   air around the bars: %.2f m (%s)" % check_air(name, parts, STATIONS[name][0] + WHEEL_PITCH / 2 - 1.0))
+        if name in ALL_TOWERS or name in STATIONS:
+            check_sweep(name, parts)
         for o, _k in parts:
             bpy.data.objects.remove(o, do_unlink=True)
     bad = [r[0] for r in rows if r[1] > r[2] * CAP_SLACK]
@@ -896,4 +1030,4 @@ def report():
 if __name__ == "__main__":
     for ob in list(bpy.data.objects):
         bpy.data.objects.remove(ob, do_unlink=True)
-    report()
+    report(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else ())

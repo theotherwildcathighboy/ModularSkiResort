@@ -77,6 +77,8 @@ SHOTS = {
     "summer": ("summer", (-14.0, 20.0, 9.0), (10.0, 0.0, 2.9), 30, W),
     "compare": ("compare", (-12.0, -20.0, 5.0), (0.0, 0.0, 4.1), 45, W),
     "old_new": ("oldnew", (20.0, 0.0, 2.7), (0.0, 0.0, 2.95), 60, W),
+    "hold_down": ("hold", (-6.4, -9.6, 3.2), (0.0, -0.3, 2.95), 32, W),
+    "hold_down_head": ("hold", (-2.7, -5.2, 4.4), (0.0, -1.2, 4.2), 40, Q),
     "hanger_34": ("bar", (2.7, -4.4, 2.2), (0.0, -0.1, 2.0), 34, V),
     "hanger_close": ("bar", (1.4, -2.2, 3.0), (0.0, -0.08, 2.8), 38, Q),
     "tower_front": ("tower", (-14.5, 0.0, 3.0), (0.0, 0.0, 2.95), 50, V),
@@ -368,8 +370,8 @@ class Stage:
         self.lamp = self._lamp()
         self.scene = None
 
-    def _model(self, mod, name, key):
-        parts, info = mod.build(name)
+    def _model(self, mod, name, key, *grades):
+        parts, info = mod.build(name, *grades)
         bpy.context.view_layer.update()
         ob = mod.join(name, parts, self.M)
         ob.hide_render = True
@@ -408,8 +410,9 @@ class Stage:
             self.put(self.lamp, m @ inf["m"] @ Matrix.Translation((x, y + s * 0.01, z + 2.20))
                      @ Matrix.Rotation(math.pi if s > 0 else 0.0, 4, "Z"))
 
-    def number(self, m, rope_z, text, mod=L):
-        az = rope_z + mod.ARM_OVER_ROPE - mod.ARM_H / 2 - 0.02 - mod.PLATE[1] / 2
+    def number(self, m, rope_z, text, mod=L, hold=False):
+        over = mod.HOLD_ARM_OVER_ROPE if hold else mod.ARM_OVER_ROPE
+        az = rope_z + over - mod.ARM_H / 2 - 0.02 - mod.PLATE[1] / 2
         for s in (-1, 1):
             cu = bpy.data.curves.new("num", "FONT")
             cu.body, cu.size, cu.align_x, cu.align_y = text, 0.21, "CENTER", "CENTER"
@@ -419,9 +422,13 @@ class Stage:
             o.matrix_world = m @ Matrix.Translation((s * 0.0135, -0.88 + L.PLATE[0] / 2, az)) \
                 @ Matrix.Rotation(s * math.pi / 2, 4, "Z") @ Matrix.Rotation(math.pi / 2, 4, "X")
 
-    def tower(self, name, m, text):
-        self.put(name, m)
-        self.number(m, L.TOWERS[name], text)
+    def tower(self, name, m, text, grades=(0.0, 0.0)):
+        """A tower with its rockers turned to the grades of its two spans."""
+        key = f"{name}@{grades[0]:.3f},{grades[1]:.3f}" if any(grades) else name
+        if key not in self.mesh:
+            self._model(L, name, key, grades)
+        self.put(key, m)
+        self.number(m, L.ALL_TOWERS[name], text, L, name in L.HOLD_TOWERS)
 
     def bar(self, rope, yaw, reach, rake, twist=0.0):
         """A hanger with its stick. `twist` = turn of the stick around its own axis in degrees."""
@@ -472,10 +479,6 @@ class Stage:
                 r += (rope_z - r * math.cos(a) - grade_fn(x - r * math.sin(a)) - L.BAR_OVER_SNOW) * 0.6
             return r
         rake = L.RAKE_DEG
-        while solve(rake) > L.REACH_MAX and rake > 5.0:
-            rake -= 0.5
-        while solve(rake) < L.REACH_EMPTY and rake < 40.0:
-            rake += 0.5
         s = solve(rake)
         if not L.REACH_EMPTY <= s <= L.REACH_MAX:
             raise RuntimeError(f"loaded bar at x {x}: reach {s:.2f}")
@@ -589,10 +592,13 @@ class Stage:
         gt = ground(TOP_X)
         self.station("SkiTBarTopA", Matrix.Translation((TOP_X, 0, gt)))
         towers = (("SkiTBarTower48A", T1_X, "1"), ("SkiTBarTower48A", T2_X, "2"))
-        for nm, x, t in towers:
-            self.tower(nm, Matrix.Translation((x, 0, ground(x))), t)
         pts = [(-L.BASE_ANCHORS["up"][0], L.STATION_ROPE_Z)] + [(x, ground(x) + L.TOWERS[nm]) for nm, x, _t in towers] \
             + [(TOP_X + L.TOP_ANCHORS["up"][0], gt + L.STATION_ROPE_Z)]
+
+        for (nm, x, t), a, b in zip(towers, pts, pts[2:]):
+            p = (x, ground(x) + L.TOWERS[nm])
+            g = ((p[1] - a[1] + 4 * SAG) / (p[0] - a[0]), (b[1] - p[1] - 4 * SAG) / (b[0] - p[0]))    # at the tower, with the sag
+            self.tower(nm, Matrix.Translation((x, 0, ground(x))), t, g)
 
         def rope(x):
             for (xa, za), (xb, zb) in zip(pts, pts[1:]):
@@ -674,6 +680,8 @@ class Stage:
                 self.tower(nm, m, str(i + 1))
                 self.straight(L.TOWERS[nm], m, 1.6)
             self.person((-1.6, -2.6, 0.0), math.radians(220))
+        elif key == "hold":
+            self.hold()
         elif key == "bar":
             z = L.STATION_ROPE_Z
             self.straight(z, Matrix.Translation((0, L.HALF_GAUGE, 0)), 30.0, (-1,))
@@ -722,6 +730,26 @@ class Stage:
             self.straight(L.TOWERS[name], m)
             self.loaded(3.4, L.TOWERS[name], lambda x: 0.0, 0, yn - L.HALF_GAUGE)
             self.bar((2.0, yn + L.HALF_GAUGE, L.TOWERS[name]), math.pi, L.REACH_EMPTY, 0.0, 14.0)
+
+    def hold(self, lower=0.227, upper=0.379):
+        """A hollow on a line of 30 % on average: the rope bends up by 8 degrees and the tower holds it down."""
+        def fn(x):
+            return x * (lower if x < 0 else upper)
+        for o in [o for o in bpy.data.objects if o not in self.keep]:
+            bpy.data.objects.remove(o, do_unlink=True)
+        name = "SkiTBarTower44HoldA"
+        z = L.ALL_TOWERS[name]
+        self.slab(fn, -80.0, 60.0)
+        self.track(fn, -60.0, 50.0)
+        self.tower(name, Matrix.Identity(4), "5", (lower, upper))
+        for s in (-1, 1):
+            for x in (-60.0, 50.0):
+                o, _k = L.cyl("rope", (0, s * L.HALF_GAUGE, z), (x, s * L.HALF_GAUGE, z + fn(x)), L.ROPE_R, 6, "rope")
+                o.data.materials.append(self.M["rope"])
+        r = [self.loaded(x, z + fn(x), fn, i) for i, x in enumerate((0.12, 9.12, 18.12, -8.88, -17.88))]
+        print(f"[stage] hold-down: (reach, rake) of the loaded bars: {r}")
+        for i, x in enumerate((-2.6, 6.4, 15.4, -11.6)):
+            self.bar((x, L.HALF_GAUGE, z + fn(x)), math.pi, L.REACH_EMPTY, 0.0, L.YAW_MAX_DEG * math.sin(2.4 * i + 0.8))
 
     def straight(self, z, m=None, half=30.0, sides=(-1, 1), x_end=None, rise=0.0):
         """A rope past a single model. With x_end the rope runs from there to -X and rises by `rise` per meter."""
