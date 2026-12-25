@@ -1,13 +1,16 @@
 """The "built" look of the A-frame day lodge (lodge.py --recipe L1 --look built).
 
-The lot, the silhouette, the deck, the porch, the chimney and every place that carries a prop stay as they are. rework()
+The lot, the silhouette, the deck, the chimney and every place that carries a prop stay as they are. rework()
 takes the parts of lodge.aframe_parts and changes what makes the building read as a copy grid:
 
 - Arrival side: a glazed hall gable over the porch, set out on brackets, breaks the 44 m eave and shows the entrance from afar.
-- Roof: the two rows of small roof windows become groups of large ones over the rooms, with a metal ice belt along the eaves.
-- Stone story: windows, a service door and stone piers, so that the wall has rooms behind it and carries the posts above.
+- Porch: the same pitch as the hall and the main roof, on the same posts.
+- Roof: the two rows of roof windows become small groups over the rooms, in curbs of roof metal. Ice belt and valley
+  pans sit one tone under the roof.
+- Stone story: a base course, windows, a service door and stone piers, so that the wall has rooms behind it and carries the
+  posts above.
 - Gables and prow: purlins under the overhang, a belt board, vertical boards above it, timber posts and a truss at the prow.
-- Deck: knee braces from the posts to the beam.
+- Deck: knee braces from the posts to the beam, and a railing of heavy timber.
 
 Frame: the authoring frame of lodge.aframe_parts (arrival at -X, slope side at +X, Z up).
 """
@@ -20,8 +23,10 @@ HALL_X = -13.55            # hall front: clear of the main eave, its gutter and 
 HALL_W = 4.30              # half width
 HALL_Z0, HALL_EAVE = 4.24, 10.30
 HALL_OVER = 0.75
+DARK = "stone_rubble"      # drawn flat: a matte gray, one tone under the light roof and in the tone of the stone story
 
-LOD1_GONE = ("purlin_", "bracket_hall", "belt_", "brace_", "canopy_svc", "lintel_", "plinthcap_b")
+LOD1_GONE = ("purlin_", "bracket_hall", "belt_", "brace_", "canopy_svc", "lintel_", "plinthcap_b", "vent_", "flue_",
+             "rwin_flash")
 LOD2_GONE = ("truss_", "col_prowpost", "icebelt_")
 
 
@@ -66,7 +71,7 @@ def _hall(c):
                         "trim")
     front = WallRef("-X", x0)
     # one tall window over the porch roof, and two lights beside the king post
-    P += K.window_bay("Hall", front, -3.30, 3.30, WinSpec(6.60, 3.20, 5.85, lights=5, transom=8.05), room="Hall")
+    P += K.window_bay("Hall", front, -3.30, 3.30, WinSpec(6.60, 2.63, 6.42, lights=5, transom=8.05), room="Hall")
     P += K.window_bay("HallUpA", front, -1.45, -0.25, WinSpec(1.20, 1.45, 11.08, lights=1), room="Hall")
     P += K.window_bay("HallUpB", front, 0.25, 1.45, WinSpec(1.20, 1.45, 11.08, lights=1), room="Hall")
     P += K.truss_kingpost("hall", WallRef("-X", x0, -(w + 0.35), w + 0.35), 2 * (w + 0.35), ez - 0.90, deg, member=0.26,
@@ -78,36 +83,80 @@ def _hall(c):
     return P
 
 
-def _roof_windows(c, spec):
-    """Groups of three large roof windows, each over one room."""
+def _porch(c):
+    """The porch roof at the pitch of the hall. Posts, beam and lamps stay. The ridge dies into the hall wall under its sill."""
     P = []
-    for side, sl, groups in (("-X", "W", (-14.2, 14.2)), ("+X", "E", (-14.2, 16.0))):
-        for gi, yc in enumerate(groups):
-            for k in (-1, 0, 1):
-                P += K.roof_window(f"{sl}g{gi}{k + 1}", spec, side, yc + 1.55 * k, 12.6, w=1.15, h=2.1,
-                                   room=f"rw{sl}")
+    mp, deg_over = c["MAIN_PITCH"], 2.45
+    rz, back, g = 6.05, HALL_X + 0.20, K.RIDGE_GAP
+    ev = rz - mp * deg_over
+    P += K.roof_slab("porchS", "X", -17.4, back, -deg_over, ev, g, rz + g * mp, thick=0.20, mat="metal_roof", ridge_x=g)
+    P += K.roof_slab("porchN", "X", -17.4, back, deg_over, ev, -g, rz + g * mp, thick=0.20, mat="metal_roof", ridge_x=-g)
+    P += K.ridge_flashing("porch", "X", 0.0, rz, mp, mp, 0.20, -17.4, back)
+    half = (rz - 3.20) / mp - 0.02
+    P += K.prism_gable("porch", "X", -17.15, -16.85, -half, half, 3.20, rz - 0.03, mat="timber_vboard")
+    for s, tag in ((-1, "S"), (1, "N")):
+        P += K.roof_slab(f"porch{tag}", "X", -17.52, -17.40, s * deg_over, ev - 0.07, 0.0, rz - 0.07, thick=0.30, mat="trim",
+                         prefix="rake_")
     return P
 
 
-def _ice_belt(c):
-    """Flat metal along the eaves, where ice builds up: a strip on the slab, 0.95 m up the slope."""
+def _roof_windows(c, spec):
+    """Small roof windows in groups by room: one and three on one side of the hall, two and one on the other."""
+    from mathutils import Vector
     P = []
-    mp = c["MAIN_PITCH"]
-    top = 0.12 * math.sqrt(1 + mp * mp) + 0.012
-    ez, over = c["EAVE_Z"], c["OVER"]
-    run = 0.95 / math.sqrt(1 + mp * mp)
+    z, w, h = 11.0, 0.72, 1.20
+    groups = (("-X", "W", ((-9.0, 1), (-16.2, 3), (9.4, 2), (16.8, 1))), ("+X", "E", ((-9.6, 2), (-17.0, 1), (15.6, 3))))
+    for side, sl, row in groups:
+        n, up, along = K.roof_frame(spec, side)
+        g = K._roof_geometry(spec)
+        x = g["e0"] + (z - g["z0"]) / g["t0"] if side == "-X" else g["e1"] - (z - g["z1"]) / g["t1"]
+        for gi, (yc, count) in enumerate(row):
+            for k in range(count):
+                y = yc + 1.3 * (k - (count - 1) / 2)
+                nm = f"{sl}g{gi}{k}"
+                P += [(o, DARK if o.name.startswith("rwin_") else m)
+                      for o, m in K.roof_window(nm, spec, side, y, z, w=w, h=h, room=f"rw{sl}")]
+                q = Vector((x, y, z + 0.5 * spec.thick * math.sqrt(1 + g["t0"] ** 2))) + n * 0.012
+                a, b0, b1 = w / 2 + 0.24, h / 2 + 0.24, h / 2 + 0.42
+                P += K._single(f"rwin_flash{nm}", lambda gg, q=q: gg.poly(
+                    [q - along * a - up * b1, q + along * a - up * b1, q + along * a + up * b0, q - along * a + up * b0], n), DARK)
+    return P
 
-    def strip(name, x_edge, sgn, y0, y1):
-        pts = [(x_edge, y0, ez + top), (x_edge, y1, ez + top), (x_edge + sgn * run, y1, ez + mp * run + top),
-               (x_edge + sgn * run, y0, ez + mp * run + top)]
-        from mathutils import Vector
-        return K._single(f"icebelt_{name}", lambda g: g.poly([Vector(p) for p in pts], Vector((-sgn * mp, 0, 1.0))), "trim")
+
+def _roof_metal(c):
+    """Ice belt along the eaves and pans in the valleys, one tone under the roof."""
+    from mathutils import Vector
+    P = []
+    mp, ez, over = c["MAIN_PITCH"], c["EAVE_Z"], c["OVER"]
+    top = 0.12 * math.sqrt(1 + mp * mp)
     wx, ex = c["S2_X0"] - over, c["S2_X1"] + over
-    hw = HALL_W + 0.02
-    P += strip("WS", wx, 1, -22.0, -hw)
-    P += strip("WN", wx, 1, hw, 22.0)
-    P += strip("ES", ex, -1, -22.0, c["PROW_Y0"] - 1.0)
-    P += strip("EN", ex, -1, c["PROW_Y1"] + 1.0, 22.0)
+    belt = 0.95 / math.sqrt(1 + mp * mp)
+
+    def strip(name, x_edge, sgn, y0, y1, a, b, lift):
+        z = lambda d: ez + mp * d + top + lift              # noqa: E731
+        pts = [(x_edge + sgn * a, y0, z(a)), (x_edge + sgn * a, y1, z(a)), (x_edge + sgn * b, y1, z(b)), (x_edge + sgn * b, y0, z(b))]
+        return K._single(f"icebelt_{name}", lambda g: g.poly([Vector(p) for p in pts], Vector((-sgn * mp, 0, 1.0))), DARK)
+    hw = HALL_W + HALL_OVER + 0.1
+    P += strip("WS", wx, 1, -22.0, -hw, 0.0, belt, 0.012)
+    P += strip("WN", wx, 1, hw, 22.0, 0.0, belt, 0.012)
+    P += strip("ES", ex, -1, -22.0, c["PROW_Y0"] - 1.3, 0.0, belt, 0.012)
+    P += strip("EN", ex, -1, c["PROW_Y1"] + 1.3, 22.0, 0.0, belt, 0.012)
+
+    def valley(name, x_edge, sgn, y_mid, s, ridge_z, pitch, y_out, eave_z):
+        """One pan: a wing on the main slope and a wing on the slope of the cross gable, 0.25 m each side of the valley."""
+        def at(y):
+            zc = ridge_z - pitch * abs(y - y_mid)
+            return Vector((x_edge + sgn * (zc - ez) / mp, y, zc + top + 0.014))
+        a, b = at(y_out), at(y_mid + s * 0.30)
+        d = 0.30
+        side, front = Vector((0, s * d, 0)), Vector((-sgn * d, 0, 0))
+        P.extend(K._single(f"icebelt_{name}m", lambda g: g.poly([a, a + side, b + side, b], Vector((-sgn * mp, 0, 1))), DARK))
+        P.extend(K._single(f"icebelt_{name}c", lambda g: g.poly([a, a + front, b + front, b], Vector((0, s * pitch, 1))), DARK))
+    rz = HALL_EAVE + mp * HALL_W
+    for s, tag in ((-1, "S"), (1, "N")):
+        valley(f"valW{tag}", wx, 1, 0.0, s, rz, mp, s * (HALL_W + HALL_OVER - 0.02), None)
+        y_out = c["PROW_Y0"] - 0.98 if s < 0 else c["PROW_Y1"] + 0.98
+        valley(f"valE{tag}", ex, -1, c["PROW_RIDGE_Y"], s, c["PROW_RIDGE"], c["PROW_PITCH"], y_out, None)
     return P
 
 
@@ -120,7 +169,7 @@ def _stone_story(c):
     def win(tag, wall, u, room, w=2.3, sill=2.05, h=1.35, lights=2):
         out = K.window_bay(tag, wall, u - w / 2, u + w / 2, WinSpec(w, h, sill, lights=lights), room=room)
         return out + K.wall_box(f"lintel_{tag}", wall, u - w / 2 - 0.35, u + w / 2 + 0.35, sill + h + 0.09, sill + h + 0.41,
-                                0.0, 0.07, "concrete")
+                                0.0, 0.07, "timber_heavy")
     for k, u in enumerate((-18.0, -13.1, 13.1, 18.0)):
         P += win(f"BaseW{k}", west, u, f"baseW{'a' if u < 0 else 'b'}")
     for k, u in enumerate((-9.6, 1.6, 9.0)):
@@ -131,18 +180,26 @@ def _stone_story(c):
         P += win(f"BaseE{k}", east, u, "baseE", sill=1.75)
     # the staff door, with a slab, a sheet canopy and its two brackets
     P += K.box_part("step_svc", (-5.1, y0 - 1.1, 0.0), (-2.9, y0, 0.16), "concrete", ground=True)
-    P += K.door_unit("svc", south, -4.0, 1.10, 2.15, 0.16, room="baseS")
+    family, K.DOOR_KIT["family"] = K.DOOR_KIT["family"], "utility"      # a solid leaf with a vision panel and a lever
+    try:
+        P += K.door_unit("svc", south, -4.0, 1.10, 2.15, 0.16, room="baseS")
+    finally:
+        K.DOOR_KIT["family"] = family
     P += K._single("canopy_svc", lambda g: K._beam_into(g, (-4.0, y0 + 0.02, 2.98), (-4.0, y0 - 1.05, 2.76), 1.9, 0.08), "metal_roof")
     for k, u in enumerate((-4.75, -3.25)):
         P += K.bracket(f"halls{k}", (u, y0, 2.62), "-Y", span=0.80, drop=0.55, t=0.08, mat="trim")
     # piers: under the corners and between the rooms, up to the cap
     d = 0.42
-    zt = c["S1_Z"] - 0.13
     for k, y in enumerate((-20.0, -15.5, -10.75, 10.75, 15.5, 20.0)):
-        P += K.box_part(f"pier_w{k}", (x0 - d, y - 0.45, 0.0), (x0, y + 0.45, 3.45), "stone_rubble", drop=("+Z",), ground=True)
-        P += K._single(f"plinthcap_b{k}", lambda g, y=y: g.prism([(x0 - d - 0.05, y - 0.5, 3.45), (x0 + 0.02, y - 0.5, 3.45),
-                                                                 (x0 + 0.02, y - 0.5, zt - 0.05), (x0 - d - 0.05, y - 0.5, 3.60)],
-                                                                (0.0, 1.0, 0.0)), "concrete")
+        P += K.box_part(f"pier_w{k}", (x0 - d, y - 0.45, 0.0), (x0, y + 0.45, 3.58), "stone_rubble", drop=("+Z",), ground=True)
+        P += K.box_part(f"plinthcap_b{k}", (x0 - d - 0.06, y - 0.51, 3.58), (x0 + 0.02, y + 0.51, 3.70), DARK)
+    # base course: a step of 0.08 m in the stone, open at the porch, the staff door and the chimney
+    b, bt = 0.08, 0.35
+    rx = c["RIDGE_AT_X"]
+    for k, (lo, hi, back) in enumerate((((x0 - b, y0 - b), (x0, -2.95), "+X"), ((x0 - b, 2.95), (x0, y1 + b), "+X"),
+                                        ((x0, y0 - b), (-5.15, y0), "+Y"), ((-2.85, y0 - b), (x1, y0), "+Y"),
+                                        ((x0, y1), (rx - 1.75, y1 + b), "-Y"), ((rx + 1.75, y1), (x1, y1 + b), "-Y"))):
+        P += K.box_part(f"basecourse_{k}", (*lo, 0.0), (*hi, bt), "stone_rubble", drop=(back,), ground=True)
     for k, y in enumerate((-1.9, 1.9)):                       # stone bases under the porch posts
         P += K.stone_pier(f"porch{k}", -16.5, y, 0.56, 0.56, 0.0, 0.85)
     return P
@@ -207,6 +264,49 @@ def _deck_braces(c):
     return P
 
 
+def _railing(c):
+    """The deck railing in heavy timber: posts of 0.14 m every 1.4 m, a cap of 0.14 x 0.10 m and two rails."""
+    from mathutils import Vector
+    P = []
+    x1, dy, z = c["DECK_X1"], c["DECK_Y"], c["DECK_TOP"]
+    sx0 = max(c["BASE_X1"] + 0.3, x1 + 0.5)
+    sx1 = sx0 + 1.4
+    sx = c["S2_X1"] + 0.12 if c["EAVE_Z"] - 0.35 > z + 1.6 else 4.6
+    up = Vector((0, 0, 1))
+    runs = (("F0", (x1, -dy), (x1, 1.5)), ("F1", (x1, 3.0), (x1, dy)), ("S", (sx, -dy), (x1, -dy)), ("N", (sx, dy), (x1, dy)),
+            ("landing0", (sx1 + 0.03, 1.5), (sx1 + 0.03, 3.0)), ("landing1", (sx1 + 0.03, 3.0), (x1, 3.0)),
+            ("landingb", (x1, 1.5), (sx0 - 0.05, 1.5)))
+    ends = set()
+    for name, a, b in runs:
+        a, b = Vector((*a, z)), Vector((*b, z))
+        L = (b - a).length
+        d = (b - a) / L
+        side = d.cross(up)
+        n = max(1, int(round(L / 1.4)))
+        posts, rails = K._Geo(), K._Geo()
+        made = 0
+        for k in range(n + 1):
+            q = a + d * (L * k / n)
+            key = (round(q.x, 1), round(q.y, 1))
+            if key in ends:                       # a corner post belongs to the run that came first
+                continue
+            ends.add(key)
+            made += 1
+            posts.aabb((q.x - 0.07, q.y - 0.07, z), (q.x + 0.07, q.y + 0.07, z + 1.01), drop=("+Z", "-Z"))
+        for zz, w, h in ((1.06, 0.14, 0.10), (0.66, 0.05, 0.12), (0.30, 0.05, 0.12)):
+            rails.obb((a + b) * 0.5 + up * zz, (d, side, up), (L / 2 + (0.07 if zz > 1 else 0.0), w / 2, h / 2))
+        if made:
+            P.append((posts.finish(f"trail_{name}p"), "trim"))
+        P.append((rails.finish(f"trail_{name}r"), "trim"))
+    # the stair landing stands on the same posts as the deck, with a brace each way
+    px = sx1 - 0.1
+    for k, y in enumerate((1.7, 2.8)):
+        P += K.col(f"decklanding{k}", px, y, 0.0, z - 0.16, size=0.20, ground=True, mat="trim")
+    P += K._single("brace_landing", lambda g: [K._beam_into(g, (px, y, z - 1.10), (px - 0.80, y, z - 0.20), 0.10, 0.12)
+                                               for y in (1.7, 2.8)], "trim")
+    return P
+
+
 def rework(parts, c, opts):
     """lodge.aframe_parts -> the parts of this look. Recipe fields that must follow go to opts["recipe_replace"]."""
     import bldg_recipes as R
@@ -215,7 +315,9 @@ def rework(parts, c, opts):
 
     def gone(n):
         g = _group(n)
-        return n.startswith(("rwin_", "win_rw", "snowguard_W", "fascia_park", "gutter_W", "tail_W", "gable_mainS", "gable_mainN")) \
+        if g.startswith("porch") and n.startswith(("roof_", "ridge_", "gable_", "rake_", "soffit_")):
+            return True
+        return n.startswith(("trail_F", "trail_S", "trail_N", "trail_landing", "col_decklanding", "rwin_", "win_rw", "snowguard_W", "fascia_park", "gutter_W", "tail_W", "gable_mainS", "gable_mainN")) \
             or g.startswith("ParkC") or "_ParkC" in n
     parts = _drop(parts, gone)
     ez, over = c["EAVE_Z"], c["OVER"]
@@ -232,8 +334,21 @@ def rework(parts, c, opts):
         P += K.boxes_part(f"tail_W{tag}", [((c["S2_X0"] - 0.86, y - 0.06, ez + 0.42), (c["S2_X0"] - 0.24, y + 0.06, ez + 0.58))
                                            for y in ys if a + 0.3 < y < b - 0.3], "timber_heavy")
     P += K.snow_guard("W", spec, "-X", spans=((-22.0, -hw - 0.1), (hw + 0.1, 22.0)))
-    P += _hall(c) + _roof_windows(c, spec) + _ice_belt(c) + _stone_story(c) + _gable_ends(c) + _prow(c) + _deck_braces(c)
+    P += _hall(c) + _porch(c) + _roof_windows(c, spec) + _roof_metal(c) + _stone_story(c) + _gable_ends(c) + _prow(c)
+    P += _deck_braces(c) + _railing(c)
+    for k, (x, y) in enumerate(((c["RIDGE_AT_X"] - 1.9, -13.9), (c["RIDGE_AT_X"] - 2.6, 11.6), (c["RIDGE_AT_X"] + 2.2, -18.7))):
+        P += K.vent_stack(f"small{k}", spec, x, y, r=0.08, rise=0.45, segs=6)
+    # two clay pots on the stack, each in a flashing collar
+    top = c["RIDGE_Z"] + 1.16
+    for k, dx in enumerate((-0.62, 0.62)):
+        P += K.chimney_pot(f"north{k}", c["RIDGE_AT_X"] + dx, 21.55, top - 0.02, top + 0.62, r=0.19)
+        P += K._single(f"flue_collar{k}", lambda g, dx=dx: g.cyl((c["RIDGE_AT_X"] + dx, 21.55, top - 0.01),
+                                                                (c["RIDGE_AT_X"] + dx, 21.55, top + 0.10), 0.32, 8, r1=0.21,
+                                                                cap0=False, cap1=False), DARK)
+    paint = {"gutter": "trim", "downspout": "trim", "plinthcap": DARK}
+    parts = [(o, paint.get(o.name.split("_", 1)[0], m)) for o, m in parts + P]
     opts["recipe_replace"] = {
-        "ground_prefixes": tuple(R.L1.ground_prefixes) + ("pier_w", "pier_porch"),
+        "tiled_flat": ("icebelt_", "rwin_", "lintel_", "plinthcap_", "flue_"),
+        "ground_prefixes": tuple(R.L1.ground_prefixes) + ("pier_w", "pier_porch", "basecourse_"),
         "lod1_extra": tuple(R.L1.lod1_extra) + LOD1_GONE, "lod2_extra": tuple(R.L1.lod2_extra) + LOD2_GONE}
-    return parts + P
+    return parts
