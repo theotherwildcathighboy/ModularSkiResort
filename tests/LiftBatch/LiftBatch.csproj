@@ -56,6 +56,7 @@
     <Compile Include="..\..\mod\SkiResortMod\Systems\StationLvRule.cs" Link="StationLvRule.cs" />
     <Compile Include="StationSupplyTests.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\LiftActRules.cs" Link="LiftActRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\LiftLengthRules.cs" Link="LiftLengthRules.cs" />
     <Compile Include="LiftActTests.cs" />
     <Compile Include="PowerGateTests.cs" />
     <Compile Include="LoopHoldTests.cs" />

@@ -50,6 +50,9 @@ namespace SkiResortMod.Systems
         /// <summary>The hour lies in lift hours: 09:00 up to (not including) 16:30.</summary>
         public static bool InLiftHours(double hourOfDay) => hourOfDay >= DayFromHour && hourOfDay < DayToHour;
 
+        /// <summary>An avalanche can injure a skier in this city: every switch it needs is on.</summary>
+        public static bool CanInjure(bool hazardsOn, bool avalanchesOn, bool injuriesOn, bool naturalDisasters) => hazardsOn && avalanchesOn && injuriesOn && naturalDisasters;
+
         /// <summary>The daytime gate, in this order: switches, the injury option, the city's disasters, coverage, lift hours, open, debris,
         /// danger.</summary>
         public static DaySlideGate DayGate(bool hazardsOn, bool avalanchesOn, bool injuriesOn, bool naturalDisasters, bool covered,

@@ -83,6 +83,7 @@ namespace SkiResortMod.Systems
         private bool m_NetRead;
         private int m_LoadsCleared, m_LoadBlasts, m_LoadCounts, m_LoadTries;
         private double m_CountMs, m_CountMaxMs;
+        private bool m_OwnBlast;     // the slide in progress is the resort's own blast, ordered or automatic: no record of the ski area
         private bool m_HoldsMoved;   // this pass: the lifts read a held trail in another way than one under control
 
         /// <summary>The hub's rows, and a number that moves with them. Main thread.</summary>
@@ -416,6 +417,7 @@ namespace SkiResortMod.Systems
                          $"start zone{(ordered ? ", as the player ordered" : "")}: size {l.Size}");
             if (SkiAvalancheCloudSystem.Current != null)
                 SkiAvalancheCloudSystem.Current.Mouth = MouthOf(cannon);
+            m_OwnBlast = true;
             try
             {
                 Bang(CloudPath(aimed.Slide));
@@ -423,6 +425,7 @@ namespace SkiResortMod.Systems
             }
             finally
             {
+                m_OwnBlast = false;
                 if (SkiAvalancheCloudSystem.Current != null)
                     SkiAvalancheCloudSystem.Current.Mouth = null;
             }

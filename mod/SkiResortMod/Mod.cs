@@ -395,6 +395,8 @@ namespace SkiResortMod
             // The hub's news (SkiNews, saved on the city). Not anchored: the events come by calls, its pass looks at closed months and at the trails
             // closed for avalanche danger.
             updateSystem.UpdateAt<SkiNewsSystem>(SystemUpdatePhase.GameSimulation);
+            // The records of each ski area (SkiRecord, saved). Not anchored: it reads the day ledger's counters and the closed months.
+            updateSystem.UpdateAt<SkiRecordSystem>(SystemUpdatePhase.GameSimulation);
             // The opening guide of a city without a skier so far. Its pass only saves the end of the guide; the first ride comes from the rider system.
             updateSystem.UpdateAt<OpeningGuideSystem>(SystemUpdatePhase.GameSimulation);
             // Mountain hazards (avalanche danger, patrol coverage, morning control, risk closures). After SkiDaySystem: it reads that
@@ -781,9 +783,11 @@ namespace SkiResortMod
 
             // Lift-line tool. ToolUpdate is load-bearing: its CreationDefinition + NetCourse entities must exist before PostTool's
             // CourseSplitSystem (CourseSplitSystem.cs:4034) and Modification1/2 of the same frame. The hotkey poller runs at UIUpdate (an
-            // inactive tool never ticks). The tooltip runs after the vanilla cost tooltip. Order between the three is not load-bearing.
+            // inactive tool never ticks). The tooltip runs after the vanilla cost tooltip. Order between these three is not load-bearing. The ghost price
+            // comes before that tooltip: the game adds the prices up there.
             updateSystem.UpdateAt<LiftLineToolSystem>(SystemUpdatePhase.ToolUpdate);
             updateSystem.UpdateAt<LiftLineHotkeySystem>(SystemUpdatePhase.UIUpdate);
+            updateSystem.UpdateBefore<LiftGhostPriceSystem, Game.UI.Tooltip.TempCostTooltipSystem>(SystemUpdatePhase.UITooltip);
             updateSystem.UpdateAfter<LiftLineTooltipSystem, Game.UI.Tooltip.TempCostTooltipSystem>(SystemUpdatePhase.UITooltip);
 
             // Quick runs tool (experimental): the lift tool's three phases for the same reasons. ToolUpdate is load-bearing twice. Its

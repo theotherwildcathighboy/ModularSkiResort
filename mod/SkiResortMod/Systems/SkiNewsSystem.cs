@@ -1,6 +1,6 @@
 // The hub's news: what happened and is over (SkiNews, saved on the city entity; SkiNewsRules: which entries join). Nothing here tells the player:
 // no chirp, no sound. The hub shows the entries (SkiResortHubUISystem.News.cs) and counts the new ones.
-//   Note...  the systems that already know an event call these: the stars, the season goals, the opening guide, the avalanches, the closed notices.
+//   Note...  the systems that already know an event call these: the stars, the season goals, the opening guide, the avalanches, the records, the closed notices.
 //            They write at once, also while paused, so a save has them.
 //   Area...  a bulldozed Welcome Sign leaves its entries at one of its lifts, and the next sign with that lift takes them (as ResortStarSystem).
 //   Pass     GameSimulation, every PassFrames: avalanche danger that keeps trails closed in the lift hours; when a month closed, the lift of
@@ -120,6 +120,16 @@ namespace SkiResortMod.Systems
         {
             if (sign != Entity.Null)
                 Note(SkiNews.New(SkiNewsKind.Avalanche, Now, sign, Today, trail, hurt));   // SPARE-OK: a new entry
+        }
+
+        /// <summary>The ski area broke a record on the day that is over (SkiRecordSystem, at most one a day in the city).</summary>
+        internal void NoteRecord(Entity sign, in SkiRecord r, int month, int key) => Note(SkiNews.New(SkiNewsKind.Record, month, sign, key, r.m_Subject, r.m_Value, r.m_Extra));   // SPARE-OK: a new entry
+
+        /// <summary>The player closes the entry of a record.</summary>
+        internal void CloseRecord(Entity sign, int key)
+        {
+            if (m_Armed && !m_Disabled && Load() && SkiNewsRules.Close(m_Rows, sign, key))
+                Store();
         }
 
         /// <summary>A Welcome Sign is being bulldozed. Main thread, also while paused, before its lifts belong to another one.</summary>

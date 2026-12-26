@@ -28,7 +28,7 @@ Notes...
 ## 1.2.0 (unreleased)
 
 - Save compatible with previous: yes
-- Layout versions: Binding 1, TreeMember 2, SeasonPass 1, HistoryMonth 2, MonthInProgress 2, RunPropMember 1, RunPropSettings 1, LodgeNumber 1, TrackSnow 1, RunName 1, MergedLodge 1, TrackPack 2, RulesStamp 1, PassPlan 1, PassArea 1, CustodyVehicle 1, LiftService 1, Trail 1, TrailPoint 1, TrailSnow 1, CoverageRow 1, Converted 1, Ability 1, TrailHazard 1, TrailNumber 1, TrailFeature 1, SeasonOpened 1, LiftNumber 1, MapArea 1, MapLift 1, GroomingShed 1, PumpHouse 1, TrailSlide 1, SnowOrder 1, MapSlide 1, SeasonMonth 1, Setting 1, News 1, AvalancheCannon 1, TrailLoad 1
+- Layout versions: Binding 1, TreeMember 2, SeasonPass 1, HistoryMonth 2, MonthInProgress 2, RunPropMember 1, RunPropSettings 1, LodgeNumber 1, TrackSnow 1, RunName 1, MergedLodge 1, TrackPack 2, RulesStamp 1, PassPlan 1, PassArea 1, CustodyVehicle 1, LiftService 1, Trail 1, TrailPoint 1, TrailSnow 1, CoverageRow 1, Converted 1, Ability 1, TrailHazard 1, TrailNumber 1, TrailFeature 1, SeasonOpened 1, LiftNumber 1, MapArea 1, MapLift 1, GroomingShed 1, PumpHouse 1, TrailSlide 1, SnowOrder 1, MapSlide 1, SeasonMonth 1, Setting 1, News 1, AvalancheCannon 1, Record 1, TrailLoad 1
 - Do not load in older versions: yes
 
 **New lift: T-bar:**
@@ -242,10 +242,12 @@ Notes...
 - The tooltip of a lift without power now says what is missing: power in its road, enough power from its wire, or any road or wire.
 - A lift that stands still because the city is short of power now shows the game's own power warning on its base station. Until now only the hub said so. A lift you closed, or one that is closed for the season, shows none.
 - You can now build a whole lift in one go: click the bottom, click the top, press Enter. The lift tool places both stations and the line. If a part cannot be built, nothing is, and the city keeps its money.
+- The lift tool now shows a real station at the cursor from the start. After the first click it stays there and turns toward the cursor, and the second station follows the cursor.
 - The lift tool now shows the whole lift while you move the mouse to its second end: stations, towers, rise, skiers per hour, price and what is wrong.
 - The lift tool now says so when a lift would stand outside the city limits.
 - Single base and top stations are now behind the Parts tile of the Lifts family.
 - Snow now builds up on the roofs of your lift stations, lodges and other resort buildings. It follows the snow on the ground beside each building and melts with it. Until now the roofs stayed bare unless it was freezing and snowing in the city.
+- Each lift type now has a longest length, as real lifts do: T-bar 1,200 m, fixed-grip chairlift 3,000 m, detachable chairlift 3,500 m, aerial tram and each gondola section 6,000 m. Lifts you already have stay as they are.
 - Arrows on the ground show which way a lift station faces while you place it. They turn red when the station faces the wrong way.
 - You can no longer build trails, cat tracks or bowls outside the city limits. The trail turns red there while you draw. Trails you already have there stay.
 - Undo brings a deleted trail back with its snow and grooming. Splitting, cutting and joining trails keeps the snow where it lies.
@@ -273,6 +275,7 @@ Notes...
 - The hub opens on a new Overview page. It shows this month beside the last one, the ski season as a chart, and what needs your attention.
 - The list "Notices" names each problem and what it costs you. You can hide a hint, but not a problem. It comes back when it gets worse, or with the next ski season. Trails closed for avalanches are hidden for one day only.
 - "News" on the Overview opens a new page: the result of each ski season, stars, season goals, avalanches, and lifts that had no power. Each line leads to its place. The news is saved with your city, and a number shows how many are new.
+- The History view ends with "Records": the busiest day, the best season, the deepest snow, the largest avalanche and more, for each ski area and for the whole city. A broken record is in the news. A city from an older version starts with what its history holds.
 - In a new city, the hub shows the way to the first ski day: what is missing, the next step with its price, and about what all of it costs. It stays until the first skier rides a lift. Then a button follows a skier on that lift.
 - A new ski area in a city that already had skiers shows what is missing too.
 - Ctrl+Shift+J opens and closes the hub. You can set another key in the options.

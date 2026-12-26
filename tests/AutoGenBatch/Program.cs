@@ -52,6 +52,7 @@ namespace AutoGenBatch
             WorkerTests();
             ChoiceTests();
             RunsFirstGoldenTests();
+            RunsFirstPlanner.LongestLifts(Check);
             RunsFirstScoreTests();
             RealizerTests();
             RailTests();

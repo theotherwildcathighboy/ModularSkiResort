@@ -162,7 +162,7 @@ namespace SkiResortMod.Systems
             return new ComingStation
             {
                 Def = def, Prefab = m_Catalog.EntityOf(def.Prefab), Position = position, Rotation = rotation, Tip = tip,
-                RopeY = math.isfinite(s.RopeY) ? s.RopeY : m_C.StationEndRope(def, tip.y),
+                RopeY = math.isfinite(s.RopeY) ? s.RopeY : m_C?.StationEndRope(def, tip.y) ?? float.NaN,
             };
         }
 
@@ -272,15 +272,25 @@ namespace SkiResortMod.Systems
             return false;
         }
 
-        /// <summary>The game sums the price at the cursor from its preview. The spans the ghost leaves out go onto a ghost station, so the
-        /// game shows one price for the whole lift. Again when the game priced that station anew.</summary>
-        private void PriceGhost()
+        /// <summary>The game sums the price at the cursor from its preview. The spans the ghost leaves out go onto a ghost station (with
+        /// the stations alone: the estimate for the line), so the game shows one price for the whole lift. Again when the game priced that station anew.</summary>
+        internal void PriceGhost()
         {
-            if (!m_Ghost || !Coming || m_Edit?.Plan == null || !TryGhostStation(m_ComingA.On ? m_ComingA : m_ComingB, out Entity station))
+            ComingStation a = m_StationsShown ? m_ShownA : m_ComingA, b = m_StationsShown ? m_ShownB : m_ComingB;
+            if (!GamePreview || !Coming || m_Edit?.Plan == null || !TryGhostStation(a.On ? a : b, out Entity station))
                 return;
             Temp t = EntityManager.GetComponentData<Temp>(station);
             if (station == m_PricedStation && t.m_Cost == m_PricedCost)
                 return;
+            long left = m_StationsShown ? LiftActRules.Cost(m_Type, m_Edit.LengthM, false, false) : LeftSpansCost();
+            t.m_Cost += (int)math.max(0L, left);
+            EntityManager.SetComponentData(station, t);
+            m_PricedStation = station;
+            m_PricedCost = t.m_Cost;
+        }
+
+        private long LeftSpansCost()
+        {
             bool priced = TryLinePrice(out PlaceableNetComposition price);
             long left = 0L;
             foreach (LeftSpan s in m_LeftSpans)
@@ -288,10 +298,7 @@ namespace SkiResortMod.Systems
                 float lengthM = math.distance(s.A, s.B);
                 left += priced ? LiftActRules.SpanCost(lengthM, s.HighEndM, price.m_ConstructionCost, price.m_ElevationCost) : LiftActRules.Cost(m_Type, lengthM, false, false);
             }
-            t.m_Cost += (int)math.max(0L, left);
-            EntityManager.SetComponentData(station, t);
-            m_PricedStation = station;
-            m_PricedCost = t.m_Cost;
+            return left;
         }
 
         /// <summary>The game's prices for the line, from a new span of the ghost. False when the ghost has none.</summary>
@@ -408,7 +415,7 @@ namespace SkiResortMod.Systems
         {
             for (int k = 0; k < 2; k++)
             {
-                ComingStation s = k == 0 ? m_ComingA : m_ComingB;
+                ComingStation s = m_StationsShown ? (k == 0 ? m_ShownA : m_ShownB) : k == 0 ? m_ComingA : m_ComingB;
                 if (!s.On || !EntityManager.TryGetComponent(s.Prefab, out BuildingData lot))
                     continue;
                 float2 half = new float2(lot.m_LotSize) * 4f;

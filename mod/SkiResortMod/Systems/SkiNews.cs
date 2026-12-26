@@ -34,6 +34,9 @@ namespace SkiResortMod.Systems
         BuildingsNeeded = 8,
         /// <summary>The player closed the notice that a load by an older version lost m_Count trails.</summary>
         TrailsLost = 9,
+        /// <summary>The ski area broke a record on a day of m_Month: m_Count = SkiRecord.m_Value, m_Total = its m_Extra, m_Subject = its own. m_Key = the season
+        /// times 32 plus the SkiRecordKind. The player can close it.</summary>
+        Record = 10,
     }
 
     // Stripped saved AQN as a literal. Rules in SkiRunBinding.cs "SELF-ALIAS"

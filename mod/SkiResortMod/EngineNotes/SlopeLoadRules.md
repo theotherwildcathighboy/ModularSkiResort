@@ -31,6 +31,7 @@ The pure rules are `SlopeLoadRules.cs`. The city side is `SkiHazardSystem.Load.c
 - **Nobody clears it.** On a trail without a patrol and a cannon the load raises the chance of a natural slide. Up to 4.5 m the factor is 1, from 12 m on it is 3. It multiplies the chance that the danger gives, so a slope that never slides still does not.
 - **What the hub says before.** An area with more than one question has one row that opens the Trails list. An area with a high load that nobody clears
   has one row, when a building or a lift lies in the way. The count takes the largest slide that the slope can carry.
+- **No record.** A blast of the resort, ordered or automatic, is not in the ski area's book of records (`m_OwnBlast`). A natural slide is.
 - **The cost of a count.** One trail in an update (`CountNext`). A count reads the city's buildings and its road and track edges once in a frame. A try of a waiting blast
   first asks for people at the known places. While somebody is there, it reads no list of the city. The bridge's `hazard load {trail, count: true}` counts a
   size 5 slide with new copies. Its reply has `countMs`, `edges` and `cityBuildings`.

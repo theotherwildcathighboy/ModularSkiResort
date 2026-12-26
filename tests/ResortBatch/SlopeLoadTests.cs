@@ -139,6 +139,11 @@ namespace ResortBatch
                   "one building in the place of another is not new, or a building less is");
             check(!SlopeLoadRules.MoreThanShown(false, 4, 4, 1500, 1500) && !SlopeLoadRules.MoreThanShown(false, 3, 4, 150, 1500) && SlopeLoadRules.MoreThanShown(true, 4, 4, 1500, 1500) &&
                   SlopeLoadRules.MoreThanShown(false, 5, 4, 1500, 1500) && SlopeLoadRules.MoreThanShown(false, 4, 4, 1500, 150), "AV-W4", "a new thing, a larger avalanche or a higher price does not ask again, or less does");
+            string slides = File.ReadAllText(Path.Combine(SystemsDir, "SkiHazardSystem.Slide.cs"));
+            int own = blast.IndexOf("m_OwnBlast = true;", StringComparison.Ordinal), over = blast.IndexOf("m_OwnBlast = false;", StringComparison.Ordinal), last = blast.IndexOf("finally", StringComparison.Ordinal);
+            check(own > 0 && slide > own && last > slide && over > last && load.Split(new[] { "m_OwnBlast = " }, StringSplitOptions.None).Length == 3 &&
+                  slides.Contains("if (!m_OwnBlast)\n                SkiRecordSystem.Current?.NoteSlide(") && slides.Split(new[] { "NoteSlide(" }, StringSplitOptions.None).Length == 2, "AV-W4",
+                  "a blast of the resort counts as a record of the ski area, or a natural slide after it does not");
             int net = load.IndexOf("private void ReadNet()", StringComparison.Ordinal);
             check(net > 0 && load.IndexOf("m_NetRead && m_NetFrame == now", StringComparison.Ordinal) > net && load.IndexOf("EdgesIn(", StringComparison.Ordinal) > net, "AV-W4", "the city's edges are copied more than once a frame");
             check(load.Contains("SkiResortSettings.AvalanchesOn && NaturalDisastersOn"), "AV-W4", "a large blast ignores the avalanche or the natural disaster switch");

@@ -2122,10 +2122,11 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>The row a line edge belongs to, and the row's plan length.</summary>
-        internal bool TryGetRowOfLine(Entity edge, out int row, out float horizontalM)
+        /// <summary>The row a line edge belongs to, its length along the line (the hub's) and its plan length.</summary>
+        internal bool TryGetRowOfLine(Entity edge, out int row, out float lengthM, out float horizontalM)
         {
             row = RowOfEdge(edge);
+            lengthM = row >= 0 ? m_Census.Rows[row].LengthM : 0f;
             horizontalM = row >= 0 ? m_Census.Rows[row].HorizontalM : 0f;
             return row >= 0;
         }

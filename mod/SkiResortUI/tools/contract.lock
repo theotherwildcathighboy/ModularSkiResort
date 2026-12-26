@@ -54,6 +54,7 @@ binding operations : OperationsState
 binding pisteMap : boolean
 binding problems : readonly ProblemRow[]
 binding quickRuns : QuickRunsState
+binding records : readonly RecordRow[]
 binding residentSkiers : ResidentSkiersState
 binding resortLive : readonly ResortLive[]
 binding resortStars : readonly ResortStarsArea[]
@@ -78,6 +79,7 @@ binding worldPick : WorldPick
 trigger addAreaGuns (Entity)
 trigger armMergeOverlay (boolean)
 trigger avalancheMorning (Entity, number)
+trigger closeRecordNews (Entity, number)
 trigger convertCard (boolean)
 trigger convertKeep ()
 trigger convertRun ()
@@ -657,6 +659,13 @@ shape QuickRunsState.unbound : number
 shape QuickRunsState.variety : boolean
 shape QuickRunsState.verticalM : number
 shape QuickRunsState.warnings : string[]
+shape RecordRow.before : number
+shape RecordRow.extra : number
+shape RecordRow.kind : number
+shape RecordRow.month : number
+shape RecordRow.name : string
+shape RecordRow.sign : Entity
+shape RecordRow.value : number
 shape ResidentSkiersState.advancedPlus : number
 shape ResidentSkiersState.grewUp : number
 shape ResidentSkiersState.known : boolean

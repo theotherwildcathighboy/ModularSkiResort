@@ -768,6 +768,15 @@ namespace SkiResortMod.Systems
             // (a cap of 560 m halved the served vertical on alpine terrain)
             if (MaxRiseM > 0f && rise > MaxRiseM)
                 return null;
+            string type = NormType(g, a, c, len, rise, run);
+            return type != null && len <= MaxLenM(type) ? type : null;
+        }
+
+        /// <summary>The longest line of a type (LiftLengthRules, the lift tool's own limit).</summary>
+        private static float MaxLenM(string type) => LiftLengthRules.PlannedMaxM(SkiCatalog.Lifts[TowerTypeOf(type)].Id);
+
+        private string NormType(Grid g, float3 a, float3 c, float len, float rise, float run)
+        {
             for (float d = 10f; d < run - 10f; d += 10f)
             {
                 float3 p = math.lerp(a, c, d / run);
@@ -779,7 +788,7 @@ namespace SkiResortMod.Systems
             foreach (var ty in Types)
                 if (ty.Name != "beginner" && len >= ty.L0 && len <= ty.L1 && rise >= ty.R0 && rise <= ty.R1 && rise / run <= ty.Cap)
                     return ty.Name == "fixed-grip" && len > 1000f && len >= 600f ? "detachable" : ty.Name;
-            // past the ladder's lengths and rises: no lift length limit (the scorecard), so the aerial lift that fits the grade
+            // past the ladder's lengths and rises: the scorecard has no length limit, so the aerial lift that fits the grade
             if (len >= 800f && rise >= 220f)
                 return rise / run <= 1.2f ? "gondola" : rise / run <= 2.5f ? "tram" : null;
             if (len >= 800f && rise >= 96f && rise / run <= 1.2f)
@@ -821,7 +830,7 @@ namespace SkiResortMod.Systems
                 float2 b = lf.Bottom.xz, t = lf.Top.xz;
                 float rise = RawH(g, t) - RawH(g, b), run = math.distance(b, t), len = math.sqrt(run * run + rise * rise);
                 string by = ByUse(len, rise, run);
-                if (by == null || by == lf.Type || (!Aerial(by) && !Aerial(lf.Type)))
+                if (by == null || by == lf.Type || len > MaxLenM(by) || (!Aerial(by) && !Aerial(lf.Type)))
                     continue;
                 if (lifts.Any(o => o != lf && Aerial(o.Type) == Aerial(by) && SegCrossScore(o.Bottom.xz, o.Top.xz, b, t)))
                 {

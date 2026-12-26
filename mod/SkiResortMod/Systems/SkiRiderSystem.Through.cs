@@ -61,7 +61,11 @@ namespace SkiResortMod.Systems
                 return;   // it wanted to ride on, and the seam closed before it got there
             NoteRide(loop.Base, r.BoardedAt);
             if (r.Day)
-                m_CardBook.Ride(r.Citizen, SkiResortDaySystem.Current?.RiseOf(loop.Base) ?? 0f, sameRide: r.Leg == LegSecond);
+            {
+                SkiResortDaySystem ledger = SkiResortDaySystem.Current;
+                float day = m_CardBook.Ride(r.Citizen, ledger?.RiseOf(loop.Base) ?? 0f, sameRide: r.Leg == LegSecond);
+                ledger?.NoteSkierVertical(loop.Base, day);
+            }
             r.Leg = LegCounted;
         }
 

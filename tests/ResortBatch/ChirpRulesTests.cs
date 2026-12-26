@@ -330,13 +330,6 @@ namespace ResortBatch
         private static void Record()
         {
             const string W = "chirps/CH-10 record";
-            C(!R.RecordBar(new List<SkiMonthSkiDays> { M(1, 100), M(2, 80) }, out _), W, "two months with ski days: no record yet");
-            C(R.RecordBar(new List<SkiMonthSkiDays> { M(1, 100), M(2, 80), M(3, 60) }, out int bar) && bar == 111, W, $"best 100: the bar is 111 (got {bar})");
-            C(R.RecordBar(new List<SkiMonthSkiDays> { M(1, 40), M(2, 10), M(3, 5) }, out bar) && bar == 50, W, $"best 40: the floor 50 (got {bar})");
-            C(R.RecordBar(new List<SkiMonthSkiDays> { M(1, 500), M(2, 0), M(3, -1), M(4, 900, true), M(5, 20), M(6, 30) }, out bar) && bar == 551, W,
-              $"zero, unknown and gap months do not count: best 500, bar 551 (got {bar})");
-            C(!R.RecordBar(new List<SkiMonthSkiDays> { M(1, 500), M(2, 0), M(3, -1), M(4, 900, true) }, out _), W, "one counted month only: no record");
-            C(!R.RecordBar(null, out _), W, "no history");
             C(R.RecordCrossed(110, 111, 111, true), W, "110 -> 111 crosses 111");
             C(!R.RecordCrossed(111, 140, 111, true), W, "already over: no second crossing");
             C(!R.RecordCrossed(-1, 140, 111, true), W, "the first look of a load is a baseline");
@@ -466,7 +459,6 @@ namespace ResortBatch
         {
             const string W = "chirps/CH-K constants";
             C(R.DayCap == 3 && R.SpacingHours == 2.0 && R.NoPowerPerDay == 2 && R.PowderPerSeason == 2, W, "design 3.5: 3 a day, 2 h apart, 2 stops, 2 powder");
-            C(R.RecordMin == 50 && R.RecordMonthsMin == 3, W, "design 3.3 event 3");
             C(R.PowderDeepAt >= SkiResortDayRules.PowderMarkAt, W, "deep powder is a powder day");
             C(SkiChirpBook.SpacingFrames == SkiResortDayRules.HoldFrames(2.0), W, "spacing in frames");
         }

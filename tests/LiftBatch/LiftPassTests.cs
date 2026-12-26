@@ -50,6 +50,15 @@ namespace LiftBatch
         // 73380:5, stub node y 1018.15 + 0.58 = 1018.73. 1024 m xz.
         private const float DqLength = 1024f, DqTopNode = 1237.33f, DqBaseNode = 1018.73f, DqRopeTop = 1240.43f, DqRopeBase = 1018.15f;
 
+        private static float EmittedM(LiftLineEdit edit)
+        {
+            List<LiftLineNode> nodes = edit.Emit();
+            float sum = 0f;
+            for (int i = 1; i < nodes.Count; i++)
+                sum += math.distance(nodes[i - 1].Position, nodes[i].Position);
+            return sum;
+        }
+
         private static float DqGround(float s) => math.lerp(DqTopNode, DqBaseNode, math.saturate(s / DqLength));
 
         private static void Lp26FieldDq()
@@ -485,7 +494,7 @@ namespace LiftBatch
             LiftTerrainSampler t0 = (s, l) => DqGround(s);
             var edit = new LiftLineEdit(c, new float3(0f, DqTopNode, 0f), new float3(DqLength, DqBaseNode, 0f), DqRopeTop, DqRopeBase);
             LiftTowerPlan clear = edit.Replan(t0);
-            Check(LiftLineInput.PlanKey(clear, out float len) == "PLAN_CLEAR" && math.abs(len - DqLength) < 1f, W,
+            Check(LiftLineInput.PlanKey(clear, out float len) == "PLAN_CLEAR" && math.abs(len - EmittedM(edit)) < 1f && len > DqLength, W,
                   "the clear field DQ reads " + LiftLineInput.PlanKey(clear, out _) + ", length " + len);
             var gate = new LiftTowerPlanner { CheckEdgeSlope = true, EndNodeYA = DqTopNode, EndNodeYB = DqBaseNode };
             LiftTowerPlan steep = gate.PlanFixed(t0, DqLength, DqRopeTop, DqRopeBase, c, new[] { 500f, 1015f }, new[] { 0, c.Ladder.Length - 1 }, null, assign: false);

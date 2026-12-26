@@ -48,6 +48,12 @@
     <Compile Include="NewsLayoutTests.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiNews.cs" Link="SkiNews.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiNewsRules.cs" Link="SkiNewsRules.cs" />
+    <Compile Include="RecordLayoutTests.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiRecord.cs" Link="SkiRecord.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiRecordRules.cs" Link="SkiRecordRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SeasonGoalRules.cs" Link="SeasonGoalRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\ResortStarRules.cs" Link="ResortStarRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SpecialtyRules.cs" Link="SpecialtyRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SeasonReportRules.cs" Link="SeasonReportRules.cs" />
     <Compile Include="MapSlideLayoutTests.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiMapSlide.cs" Link="SkiMapSlide.cs" />

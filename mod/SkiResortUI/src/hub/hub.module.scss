@@ -5243,6 +5243,22 @@ $tabH: calc(24rem * var(--fontScale));
   white-space: nowrap;
 }
 
+// A record: its value, then its date in a column of its own.
+.recordValue {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+
+.recordWhen {
+  flex-shrink: 0;
+  width: 5em;   // em: the text grows faster than --fontScale
+  font-size: var(--fontSizeXS);
+  color: var(--hubTextDim);
+  text-align: right;
+  white-space: nowrap;
+}
+
 .newsGuests {
   flex-shrink: 0;
   margin-right: 10rem;

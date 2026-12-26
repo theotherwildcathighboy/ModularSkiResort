@@ -938,11 +938,13 @@ namespace SkiResortMod.Systems
             AddBinding(m_StarsBinding = new RawValueBinding(Group, "resortStars", GuardWriter("resortStars", WriteResortStars)));   // the resort stars, panel binding, no Demand (.Stars.cs)
             AddBinding(m_GoalsBinding = new RawValueBinding(Group, "seasonGoals", GuardWriter("seasonGoals", WriteSeasonGoals)));   // the season goals, panel binding, no Demand (.Goals.cs)
             AddBinding(m_NewsBinding = new RawValueBinding(Group, "news", GuardWriter("news", WriteNews)));   // what happened, panel binding, no Demand (.News.cs)
+            AddBinding(m_RecordsBinding = new RawValueBinding(Group, "records", GuardWriter("records", WriteRecords)));   // the books of records, panel binding, no Demand (.Records.cs)
             AddBinding(m_MountainBinding = new RawValueBinding(Group, "mountain", GuardWriter("mountain", WriteMountain)));   // the Overview's painted mountain, panel bindings, no Demand (.Mountain.cs)
             AddBinding(m_MountainMovesBinding = new RawValueBinding(Group, "mountainMoves", GuardWriter("mountainMoves", WriteMountainMoves)));
             AddBinding(new TriggerBinding<Entity, string, int>(Group, "hideHint", OnHideHint));
             AddBinding(new TriggerBinding<Entity, string>(Group, "showHint", OnShowHint));
             AddBinding(new TriggerBinding(Group, "newsSeen", OnNewsSeen));
+            AddBinding(new TriggerBinding<Entity, int>(Group, "closeRecordNews", OnCloseRecordNews));
             AddBinding(m_MorningsBinding = new RawValueBinding(Group, "avalancheMornings", GuardWriter("avalancheMornings", WriteMornings)));   // always observed, no Demand (.Morning.cs)
             AddBinding(new TriggerBinding<Entity, int>(Group, "avalancheMorning", OnAvalancheMorning));
             AddBinding(m_LoadsBinding = new RawValueBinding(Group, "snowLoads", GuardWriter("snowLoads", WriteLoads)));   // always observed, no Demand (.Load.cs)
@@ -3487,6 +3489,7 @@ namespace SkiResortMod.Systems
             PushStars();        // the resort stars, while observed
             PushGoals();        // the season goals, while observed
             PushNews();         // the news, while observed
+            PushRecords();      // the records, while observed
             PushMountain();     // the Overview's painted mountain, while observed
             if (m_DrawRunBinding.active)
                 PushDrawRun();  // the trail tool's mode follows its toggle key too (ValueBinding dedups)

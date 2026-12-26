@@ -2502,7 +2502,7 @@ export interface SeasonGoalsArea {
 }
 
 /** The kinds of news (C# SkiNewsKind, saved: append only). */
-export const NEWS = { SeasonResult: 1, Star: 2, Goals: 3, FirstRide: 4, Avalanche: 5, Danger: 6, NoPower: 7, BuildingsNeeded: 8, TrailsLost: 9 } as const;
+export const NEWS = { SeasonResult: 1, Star: 2, Goals: 3, FirstRide: 4, Avalanche: 5, Danger: 6, NoPower: 7, BuildingsNeeded: 8, TrailsLost: 9, Record: 10 } as const;
 
 /** `news`: what happened and is over, the newest first, at most 30. */
 export interface NewsRow {
@@ -2516,12 +2516,34 @@ export interface NewsRow {
   sign: Entity;
   /** The lift's base station or the trail, Entity.Null = none or gone. */
   subject: Entity;
-  /** Goals reached, skiers injured, days, hours without power or trails lost. */
+  /** Goals reached, skiers injured, days, hours without power, trails lost or the record. */
   count: number;
-  /** Goals: of how many. Danger: the most trails closed on one day. */
+  /** Goals: of how many. Danger: the most trails closed on one day. Record: RecordRow.extra. */
   total: number;
-  /** The season year (SeasonResult, Goals, Danger), the star, or the month key from which the buildings are needed. */
+  /** The season year (SeasonResult, Goals, Danger), the star, the month key from which the buildings are needed, or the season times 32 plus RECORD. */
   key: number;
+}
+
+/** The kinds of records (C# SkiRecordKind, saved: append only). */
+export const RECORD = { BusiestDay: 1, Rides: 2, Line: 3, Vertical: 4, SeasonGuests: 5, SeasonNet: 6, SeasonMonths: 7, Depth: 8, NewSnow: 9, Avalanche: 10, AvalanchesDay: 11,
+  BuildingsLost: 12, NoInjury: 13 } as const;
+
+/** `records`: the best of each kind, per ski area and for the avalanches outside them. */
+export interface RecordRow {
+  /** The ski area, Entity.Null = outside the ski areas. */
+  sign: Entity;
+  /** RECORD. An unknown kind draws nothing. */
+  kind: number;
+  /** Month key of the record. A season's: its last month with guests. */
+  month: number;
+  /** Skiers, rides, people, m, cm, money, months, avalanches or buildings. Avalanche: the size, 1 to 5. */
+  value: number;
+  /** Avalanche: its length in m. NoInjury: the month key from which nobody was injured until now. Else 0. */
+  extra: number;
+  /** The record as it stood before the season of `month`, 0 = none. */
+  before: number;
+  /** The lift, the trail or the place, "" = none or gone. */
+  name: string;
 }
 
 /** `hiddenHints`: one row per ski area with a hint the player hid. A hint that shows again is not in it. */
@@ -2673,6 +2695,7 @@ export const BINDING = {
   resortStars: "resortStars",  // the resort stars and what the next one needs
   seasonGoals: "seasonGoals",  // the season goals and what the last ones bring
   news: "news",  // what happened, saved with the city
+  records: "records",  // the books of records
   hiddenHints: "hiddenHints",  // the hints the player hid on the Overview
   avalancheMornings: "avalancheMornings",  // the avalanche mornings, always observed (the launcher's mark)
   snowLoads: "snowLoads",  // the trails with a high snow load, always observed (the launcher's mark)
@@ -2773,6 +2796,7 @@ export const TRIGGER = {
   hideHint: "hideHint",  // hide a hint of the Overview (sign, id, its count)
   showHint: "showHint",  // show a hidden hint again (sign, id)
   newsSeen: "newsSeen",  // the News page shows: its entries stop being new when the hub closes
+  closeRecordNews: "closeRecordNews",  // remove a record's news line (sign, the row's key)
   avalancheMorning: "avalancheMorning",  // the player's choice of an avalanche morning (sign, AVALANCHE_MORNING)
   snowLoad: "snowLoad",  // the player's choice for a trail with a high snow load (trail, SNOW_LOAD)
   operationsNoticeClose: "operationsNoticeClose",  // the notice of the free season, closed for good
@@ -2875,6 +2899,7 @@ export const FALLBACK = {
   resortStars: [] as readonly ResortStarsArea[],
   seasonGoals: [] as readonly SeasonGoalsArea[],
   news: [] as readonly NewsRow[],
+  records: [] as readonly RecordRow[],
   hiddenHints: [] as readonly HiddenHintsArea[],
   avalancheMornings: [] as readonly AvalancheMorning[],
   snowLoads: [] as readonly SnowLoad[],
@@ -2988,6 +3013,9 @@ export const mountain$: ValueBinding<MountainState> = bindValue<MountainState>(G
 export const mountainMoves$: ValueBinding<readonly boolean[]> = bindValue<readonly boolean[]>(GROUP, BINDING.mountainMoves, FALLBACK.mountainMoves);
 /** The news. Panel only. */
 export const news$: ValueBinding<readonly NewsRow[]> = bindValue<readonly NewsRow[]>(GROUP, BINDING.news, FALLBACK.news);
+
+/** The records. Panel only. */
+export const records$: ValueBinding<readonly RecordRow[]> = bindValue<readonly RecordRow[]>(GROUP, BINDING.records, FALLBACK.records);
 export const hiddenHints$: ValueBinding<readonly HiddenHintsArea[]> = bindValue<readonly HiddenHintsArea[]>(GROUP, BINDING.hiddenHints, FALLBACK.hiddenHints);
 /** The avalanche mornings. Always observed: the launcher shows a mark while one waits for a choice. */
 export const avalancheMornings$: ValueBinding<readonly AvalancheMorning[]> = bindValue<readonly AvalancheMorning[]>(GROUP, BINDING.avalancheMornings, FALLBACK.avalancheMornings);
@@ -3125,6 +3153,7 @@ export const hubTriggers = {
   hideHint: (sign: Entity, id: string, count: number): void => fire(TRIGGER.hideHint, wire(sign), id, count),
   showHint: (sign: Entity, id: string): void => fire(TRIGGER.showHint, wire(sign), id),
   newsSeen: (): void => fire(TRIGGER.newsSeen),
+  closeRecordNews: (sign: Entity, key: number): void => fire(TRIGGER.closeRecordNews, wire(sign), key),
   /** Blast, Wait or Closed for the trails of a ski area that wait for the patrol. C# checks the time and the money. */
   avalancheMorning: (sign: Entity, choice: number): void => fire(TRIGGER.avalancheMorning, wire(sign), choice),
   /** Blast a trail with a high snow load (Ordered) or keep it closed (Kept). C# checks the money and what lies in the way. */
