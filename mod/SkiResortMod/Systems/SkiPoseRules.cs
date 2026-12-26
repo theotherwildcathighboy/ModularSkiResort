@@ -162,7 +162,7 @@ namespace SkiResortMod.Systems
                 float down = SkiStopRules.Down(p, s, 0f, own);
                 lie = SkierClear.Smooth((down - 0.3f) / 0.5f);
                 hand = Hand(frame);
-                return new SkierLook { T = math.lerp(frame, SitFrame, down) / Fps, W = SkierClear.Smooth((down - 0.25f) / 0.6f), Clip = ClipSit };
+                return new SkierLook { T = math.lerp(frame, SitFrame, down) / Fps, W = SkierClear.Smooth((down - 0.32f) / 0.6f), Clip = ClipSit };
             }
             float up = SkiStopRules.Upright(p, s);
             frame = math.lerp(frame, StandFrame, up);

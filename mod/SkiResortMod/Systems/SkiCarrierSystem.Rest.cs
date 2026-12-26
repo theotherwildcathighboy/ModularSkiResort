@@ -36,7 +36,8 @@ namespace SkiResortMod.Systems
             public int Seq, Party, Taken;
             public byte Kind;
             public bool Cheers;        // when there are two or more of them
-            public float FirstLeave, LeaveAt, FreeAt, LastEta;
+            public bool Here;          // its first skier came
+            public float Stay, FirstLeave, LeaveAt, FreeAt, LastEta;
         }
 
         /// <summary>A party's answer on a trail: every member does the same.</summary>
@@ -156,7 +157,7 @@ namespace SkiResortMod.Systems
                 float stay = kind != RestFall ? RestHoldS + RestHoldMoreS * roll.NextFloat()
                                               : SkiStopRules.FallS(1f) + (party != 0 ? SkiStopRules.CheerS : 0f);   // its party cheers when it is up
                 float leave = eta + stay;
-                sp.Groups[i] = g = new RestGroup { Seq = ++m_RestSeq, Party = party, Kind = kind, FirstLeave = leave, LeaveAt = leave, FreeAt = leave + RestFreeS };
+                sp.Groups[i] = g = new RestGroup { Seq = ++m_RestSeq, Party = party, Kind = kind, Stay = stay, FirstLeave = leave, LeaveAt = leave, FreeAt = leave + RestFreeS };
                 g.Cheers = SkiStopRules.Cheers && (kind == RestFall || m_DevMoments || roll.NextFloat() < RestCheerShare);
                 Take(ref c, g, i, at, eta);
                 m_RestGroups++;
@@ -202,7 +203,7 @@ namespace SkiResortMod.Systems
             eta = (float)m_ClockS + SkiStopRules.EtaS(c.Line, usable, c.S, s);
             float brake = kind == RestFall ? SkiStopRules.FallBrakeMps2 : SkiStopRules.BrakeMps2;
             return SkiStopRules.Plan(c.Line, usable, math.max(c.S, c.Path.SStart) + 10f, s, r.Side * (half - SkiStopRules.EdgeM), brake, out at) &&
-                   s + at.Out < c.Path.SEnd - NearEndM && NoForkIn(c, sp, s - at.In, s + at.Out);
+                   s + at.Out < c.Path.SEnd - NearEndM && SkiStopRules.WayFree(sp.Clear.Sections, at) && NoForkIn(c, sp, s - at.In, s + at.Out);
         }
 
         /// <summary>A skier may leave the trail at a fork: from the decision to the fork its line stays its own.</summary>
@@ -240,6 +241,15 @@ namespace SkiResortMod.Systems
             RestGroup g = sp.Groups != null && c.Rest.Spot < sp.Groups.Length ? sp.Groups[c.Rest.Spot] : null;
             if (g == null || g.Seq != c.Rest.Group)
                 return false;   // the places changed: it stands as long as it planned
+            if (!g.Here && c.Rest.Slot == 0 && c.Rest.Arrived > 0f)
+            {
+                // the time it came was a guess until now
+                float late = c.Rest.Arrived + g.Stay - g.FirstLeave;
+                g.Here = true;
+                g.FirstLeave += late;
+                g.LeaveAt += late;
+                g.FreeAt += late;
+            }
             float leave = g.LeaveAt + c.Rest.Slot * RestApartS;
             bool cheers = g.Cheers && g.Taken > 1;
             if (leave == c.Rest.LeaveAt && (cheers == c.Rest.Cheers || leave - m_ClockS < SkiStopRules.CheerStandS))

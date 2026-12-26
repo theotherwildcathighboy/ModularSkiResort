@@ -61,6 +61,9 @@ namespace SkiResortMod.Systems
         /// <summary>Around a group nobody keeps clear of anything on this much of the trail (m).</summary>
         private const float PlainM = 45f;
 
+        /// <summary>Nothing stands this close to a group, or to the edge on the way there and back for this much of the trail (m).</summary>
+        private const float RoomM = 1.6f, WayRoomM = 0.8f, WayAlongM = 32f;
+
         private const float EveryM = 20f;
 
         /// <summary>The places of one trail, top to bottom. <paramref name="boxes"/>: what stands near it. <paramref name="ways"/>: the roads and
@@ -100,19 +103,20 @@ namespace SkiResortMod.Systems
         private static bool Free(int id, UniformSpine spine, float s, int side, float above, List<SnowcatBox> boxes, List<SnowcatBox> ways, SpineCells runs)
         {
             // row by row down to a little below the lowest skier: a bend moves the edge
-            for (float x = s - above - 8f; x <= s + 8f; x += 2f)
+            for (float x = s - above - WayAlongM; x <= s + WayAlongM; x += 2f)
             {
+                bool group = x >= s - above - 8f && x <= s + 8f;
                 spine.Sample(x, out float2 p, out float2 t, out float half);
-                if (half < MinHalfM)
-                    return false;
                 float2 right = new float2(t.y, -t.x), stand = p + right * (side * (half - SkiStopRules.EdgeM));
-                if (runs.Other(id, stand))
+                foreach (SnowcatBox b in boxes)
+                    if (Near(b, stand, group ? RoomM : WayRoomM))
+                        return false;
+                if (!group)
+                    continue;
+                if (half < MinHalfM || runs.Other(id, stand))
                     return false;
                 foreach (SnowcatBox b in ways)
                     if (Near(b, stand, WayM))
-                        return false;
-                foreach (SnowcatBox b in boxes)
-                    if (Near(b, stand, 1.6f))
                         return false;
             }
             return true;

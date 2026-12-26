@@ -287,7 +287,7 @@ namespace SkiResortMod.Systems
             if (near.Any || near.Eases)
                 own = SkierClear.Edge(own + laneTaper * SkierClear.Shift(near, s, SkierClear.Own(line, path.SStart, s, usableHalfM)), usableHalfM);
             if (near.Stop.Any)
-                own = SkiStopRules.Lateral(near.Stop, s, own);
+                own = SkiStopRules.Lateral(near.Stop, s, own, usableHalfM);
             return own;
         }
 

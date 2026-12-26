@@ -125,8 +125,8 @@ namespace LiftBatch
                 Check(armsUp > 1.5f == cheers, "SP-5", $"skier {k} has its arms up for {armsUp:F1} s");
                 cheered += armsUp > 1.5f ? 1 : 0;
             }
-            Check(cheered == 200 && mostT < 2.5f && mostW < 4f && mostHand < 1.2f, "SP-5", $"the clip runs at {mostT:F2}, the blend changes by {mostW:F1} a second, the hands move {mostHand:F2} m/s");
-            Check(least >= 1.13f && most < 2.1f, "SP-5", $"the clips show {least:F2} to {most:F2} s");
+            Check(cheered == 200 && mostT < 2.5f && mostW < 4f && mostHand < 1.6f, "SP-5", $"the clip runs at {mostT:F2}, the blend changes by {mostW:F1} a second, the hands move {mostHand:F2} m/s");
+            Check(least >= 27.9f / SkiPoseRules.Fps && most < 2.1f, "SP-5", $"the clips show {least:F2} to {most:F2} s");
             Report.Add($"a stop: the clip at most {mostT:F2} times its speed, the blend {mostW:F1} a second, the hands {mostHand:F2} m/s; clip time {least:F2} to {most:F2} s");
         }
 

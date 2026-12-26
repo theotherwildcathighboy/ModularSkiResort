@@ -12,7 +12,8 @@ A place is a stretch of the edge for up to 5 skiers, 2.2 m apart, one above the 
 
 - the trail is at least 16 m wide there
 - it is 130 m from the top, 170 m from the end and 200 m from the last place
-- nothing stands within 1.6 m of the skiers, and no road, path, track, waterway or snow shed within 7 m
+- nothing stands within 1.6 m of the skiers, or within 0.8 m of the edge on the 32 m before and after them
+- no road, path, track, waterway or snow shed lies within 7 m
 - no other run lies closer than 4 m
 - the skiers around it ski their plain lines (no `ClearSection` within 45 m), so a stop never sits at a jump, a halfpipe or a rail
 
@@ -24,7 +25,10 @@ hourly one finds it. The main thread adds the rules that change more often: 25 m
 The skier's offset eases to the edge over 32 to 90 m (`Share`, the same curve as the way past a thing). It brakes with 1.8 m/s2 and
 creeps the last bit with 0.5 m/s, so the arc never stands still before the stop. Over the last 4.5 m the skis turn across the slope,
 toward the middle of the trail. Over the last 1.2 m the body rises. A skier stands 0.4 m inside the edge, and the lines of the others
-end 1.5 m inside it. So a stop takes no room from the trail.
+end 1.5 m inside it. So a stop takes no room from the trail. A skier whose own way over or back meets a `ClearSection` does not stop
+(`WayFree`).
+
+The time to the stop is a guess (`EtaS`, at most 8 s off in the test). The group's time counts from when its first skier really came.
 
 The first of a group stands lowest, and each next one stops above the last. So nobody skis through the ones who stand (test TB-RS3).
 

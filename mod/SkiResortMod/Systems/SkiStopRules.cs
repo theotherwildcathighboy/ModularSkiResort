@@ -104,7 +104,18 @@ namespace SkiResortMod.Systems
         /// <summary>How far the line is over at the stop: 0 on its own line, 1 at the stop.</summary>
         public static float Share(in SkiStop p, float s) => SkierClear.Smooth(1f - (s < p.S ? (p.S - s) / p.In : (s - p.S) / p.Out));
 
-        public static float Lateral(in SkiStop p, float s, float own) => math.lerp(own, p.Off, Share(p, s));
+        /// <summary>The offset near the stop. The line eases to the edge as it runs there, so a trail that gets narrower keeps it inside.</summary>
+        public static float Lateral(in SkiStop p, float s, float own, float usableHalfM) =>
+            math.lerp(own, math.sign(p.Off) * (usableHalfM + SkiCarrierRules.EdgeMarginM - EdgeM), Share(p, s));
+
+        /// <summary>Nothing that others keep clear of stands on the way over and back.</summary>
+        public static bool WayFree(ClearSection[] things, in SkiStop p)
+        {
+            foreach (ClearSection c in things)
+                if (c.A < p.S + p.Out && c.B > p.S - p.In)
+                    return false;
+            return true;
+        }
 
         /// <summary>The speed: down to a creep at the stop, and up again after it.</summary>
         public static float Speed(in SkiStop p, float s, float v)
@@ -134,8 +145,9 @@ namespace SkiResortMod.Systems
         public static float EtaS(in SkiLine line, float usableHalfM, float fromS, float s)
         {
             float v = math.max(SkiCarrierRules.GlideSpeedMps, line.SpeedMps), k = 2f * math.PI / math.max(1f, line.WaveM);
-            float side = k * line.AmpFrac * usableHalfM;
-            return math.max(0f, s - fromS) * math.sqrt(1f + 0.5f * side * side) / v + 0.5f * v / BrakeMps2;
+            float side = k * line.AmpFrac * usableHalfM, longer = side * side;
+            float way = 0.25f * (1f + math.sqrt(1f + longer)) + 0.5f * math.sqrt(1f + 0.5f * longer);   // the length of a wave, by five points
+            return math.max(0f, s - fromS) * way / v + 0.5f * v / BrakeMps2;
         }
 
         /// <summary>The arc of slot <paramref name="slot"/> of a group: the first one stands lowest, so nobody passes the others.</summary>
