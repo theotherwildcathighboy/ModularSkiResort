@@ -589,7 +589,7 @@ Appended fields and bindings by contract:
   The demand words, the full prices and the track colors are the average over them. An empty array means not known, and the hub shows the plain curves.
 - 127 (room without parking): `ResortLive` has `skiDaysRoom` after `passTicket`. It is the capacity at once without the parking term
   (`SkiDayAreaView.Room`), -1 unknown. The state (Full or Room) reads it, because full lots hold back only guests who drive.
-- 240 (opening guide): new binding `guide` (`{ steps, lift }`, `OpeningGuideSystem`). `steps` is true until the city's first skier boards. `lift` is the base
+- 146 (opening guide): new binding `guide` (`{ steps, lift }`, `OpeningGuideSystem`). `steps` is true until the city's first skier boards. `lift` is the base
   station of that ride for one day. `KeyHints` ends with `hub`, the key of the hub, and the hub's button observes the binding for its tooltip.
 - 145 (painted mountain): two new bindings. `mountain` is `{ state, sign, url, lifts: [{ entity, top, pts }], lodges }`, sent when a picture is done or
   another area is shown. `pts` holds x, y (1/10,000 of the picture) and 1 for seen, for each station and tower from the base up. `mountainMoves` has
