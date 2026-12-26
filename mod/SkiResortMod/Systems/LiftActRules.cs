@@ -1,7 +1,7 @@
 // One lift as somebody asks for it: a lift type, the two spots its stations take, the stations that stand already. The lift build queue
 // builds an order for the Resort Planner, the lift tool plans and prices the same thing under the cursor. Pure: no World.
 // LiftOrder: the order. LiftActRules: its price, the station poses of a drawn line, what a failed build leaves. LiftLivePace: when the
-// line under the cursor is planned again. LiftBatch LA-1..LA-14.
+// line under the cursor is planned again. LiftStartRules: how the first station stands before there is a line. LiftBatch LA-1..LA-15.
 
 using System;
 using System.Collections.Generic;
@@ -244,7 +244,9 @@ namespace SkiResortMod.Systems
         public const float MoveM = 4f;
         /// <summary>Under this the plan stands for the cursor's spot.</summary>
         public const float RestMoveM = 0.5f;
-        public const float EveryS = 0.2f;
+        public const float EveryS = 0.1f;
+        /// <summary>Between two plans the station models follow the cursor this often (s). It costs what the game's own building tool costs.</summary>
+        public const float FollowS = 0.05f;
         public const float RestS = 0.15f;
         /// <summary>The cursor rests this long: the game's own preview (towers, ropes, error icons, price) replaces the overlay.</summary>
         public const float PreviewRestS = 0.35f;
@@ -263,6 +265,63 @@ namespace SkiResortMod.Systems
             return movedM > MoveM || stillS >= RestS;
         }
 
+        public static bool FollowNow(float movedM, float sinceShownS) => movedM > RestMoveM && sinceShownS >= FollowS;
+
         public static bool PreviewNow(float movedM, float stillS) => movedM <= RestMoveM && stillS >= PreviewRestS;
+    }
+
+    /// <summary>The first station of a lift before a line leads to the cursor: where it faces and which role it has. A small change of the ground or
+    /// of the cursor never turns it.</summary>
+    public static class LiftStartRules
+    {
+        /// <summary>Under this grade the ground says no direction.</summary>
+        public const float FlatGrade = 0.03f;
+        /// <summary>The station keeps its facing for a slope that points less than this away from it.</summary>
+        public const float KeepDeg = 15f;
+        public const float TurnDegPerS = 240f;
+        /// <summary>A cursor nearer than this to the station's spot does not turn it.</summary>
+        public const float FaceFromM = 8f;
+        /// <summary>The station becomes the top only when the cursor is this far below it.</summary>
+        public const float SwapM = 1f;
+        /// <summary>The far end of the pose of a single station: any length a lift can have.</summary>
+        public const float PoseM = 200f;
+        private static readonly float[] RingsM = { 20f, 50f, 90f };
+        private const int Around = 8;
+
+        /// <summary>The way up the slope around <paramref name="at"/> (a unit vector). <paramref name="now"/>: the facing that stands, which stays on
+        /// flat ground and for a small turn. Zero = none yet.</summary>
+        public static float2 Uphill(float2 at, Func<float2, float> ground, float2 now)
+        {
+            // the plane through rings of samples: every ring is even, so its gradient is the weighted mean of the offsets
+            float2 sum = 0f;
+            float weight = 0f;
+            foreach (float r in RingsM)
+                for (int k = 0; k < Around; k++)
+                {
+                    float a = 2f * math.PI * k / Around;
+                    float2 d = r * new float2(math.cos(a), math.sin(a));
+                    sum += d * ground(at + d);
+                    weight += 0.5f * r * r;
+                }
+            float2 up = sum / weight;
+            float grade = math.length(up);
+            if (!SkiMath.IsFinite(grade) || grade < FlatGrade)
+                return now;
+            up /= grade;
+            return math.dot(up, now) > math.cos(math.radians(KeepDeg)) ? now : up;
+        }
+
+        /// <summary><paramref name="from"/> turned toward <paramref name="to"/> by <paramref name="maxDeg"/> at most, the short way.</summary>
+        public static float2 Turn(float2 from, float2 to, float maxDeg)
+        {
+            float cross = from.x * to.y - from.y * to.x, deg = math.degrees(math.atan2(cross, math.dot(from, to)));
+            if (math.lengthsq(from) == 0f || math.abs(deg) <= maxDeg)
+                return to;
+            math.sincos(math.radians(deg < 0f ? -maxDeg : maxDeg), out float s, out float c);
+            return new float2(from.x * c - from.y * s, from.x * s + from.y * c);
+        }
+
+        public static StationRole Role(StationRole now, float ownY, float cursorY) =>
+            cursorY < ownY - SwapM ? StationRole.Top : cursorY >= ownY ? StationRole.Base : now;
     }
 }

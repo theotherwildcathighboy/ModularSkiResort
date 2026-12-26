@@ -2,8 +2,8 @@
 
 `LiftLineToolSystem` is our own lift tool. The node set of the line is the planner's plan. The player does these steps:
 
-1. Click one end. Open ground gets a station by itself (One act). A standing station or a loose line end works too.
-2. Move to the other end. The whole lift stands at the cursor. Click.
+1. The base station stands at the cursor (The first station). Click one end. A standing station or a loose line end works too.
+2. Move to the other end. Both stations and the line follow. Click.
 3. Drag, add or remove towers. The planner re-plans around the user's pins.
 4. Build. An end on open ground: the lift build queue places the stations and the line in one act.
 
@@ -90,12 +90,29 @@ After the first end is picked, the second end follows the mouse with the real pl
 click at that spot opens (`OpenLine`), so nothing changes at the click.
 - `LiftLivePace` (pure, LiftBatch LA-5 and LA-6) decides when the tool plans again: after 4 m of travel, and once more where the mouse
   rests. A plan never takes more than one part in eight of the time, so a long line plans less often.
-- While the mouse moves, the tool's own overlay shows the plan. After 0.35 s of rest the ghost preview replaces it. The game then shows
-  its own price at the cursor, and the tooltip leaves its estimate out.
+- While the mouse moves, the two stations stand as the game's own preview (`ShowStations`), made anew with each plan. Between two
+  plans they follow the cursor on their own (`Follow`), at most 20 times per second. The tool's overlay draws the towers and the rope.
+  After 0.35 s of rest the preview of the whole lift replaces both. The game shows its own price at the cursor in both cases, and the
+  tooltip leaves its estimate out.
 - `TryFacts` gives rise, riders per hour and price to the tooltip and to the hub's card. The price is an estimate
   (`LiftActRules.Cost`): line, plus the stations that the open ends still need. It leaves out the tower heights, which the game's price has.
 - A mouse over the hub keeps the last plan. A plan to the cursor writes no log line (`PlanLog`).
   When it is clicked or dropped, `LiftLine [cost]` gives the number of plans and the worst, mean and last time (`LogLive`).
+
+## The first station (`LiftLineToolSystem.Start.cs`)
+The player sees a station from the start. `UpdateStart` runs in both pick steps, in the frames without a line to the cursor.
+- **Before the first click** (the hub gave a type, the cursor is on open ground): a base station stands at the cursor. It has its real height
+  (`Stand`) and its lot outline. The cursor is the end of its rope: this spot is what the click picks. So nothing moves at the click.
+  A standing station, a loose end or a rope under the cursor shows no new station. The mouse over the hub hides it.
+- **Facing:** up the slope (`LiftStartRules.Uphill`: the plane through three rings of ground samples, 20, 50 and 90 m). It is read at the pace
+  of `LiftLivePace`. A change under 15 degrees or ground under 3 % does not turn the station. Else it turns at 240 degrees per second.
+- **After the click**, while the cursor is too near for a line (`MinLengthM`): the station stays and turns to the cursor from 8 m on. It
+  becomes the top when the cursor goes 1 m below it, and the base again when the cursor is as high as it. The meter keeps the model still on flat
+  ground. With a line, `PlaceComing` decides without that meter, because the build must give the same roles from the same two spots.
+- **Preview:** `m_StationsShown` is a preview without a line, `m_Ghost` the whole lift. `GamePreview` is either one, and never both stand.
+  `IdleAfterScript` asks only `m_Ghost`: a station at the cursor is nothing in hand. The station moves with the cursor in each frame.
+  Clear and the new definitions go in the same frame, as in the game's object tool. So the game takes the old preview over and nothing blinks.
+  The section preview (Sections.cs) uses the same definitions, so the station goes first when a rope is under the cursor.
 
 ## One act (`LiftLineToolSystem.Act.cs`)
 An end on open ground takes its station by itself. One Enter then builds base, top and line, or nothing.
@@ -112,6 +129,8 @@ An end on open ground takes its station by itself. One Enter then builds base, t
   station would be a tower in the lot of that station. The overlay draws those spans. While the mouse moves, it draws the lots too.
 - **Price:** the game adds up the prices of its preview. The spans that are left out go onto one ghost station (`PriceGhost`). So the game
   shows one price for the lift. The left-out spans get the game's own formula (`LiftActRules.SpanCost`), tower heights included.
+  With the stations alone in the preview, the estimate for the whole line goes there. `LiftGhostPriceSystem` does it at UITooltip, before
+  the game adds the prices up. A new preview has the game's own price. The tool's own next update is one frame too late.
 - **Red span:** a span beside a coming station is judged by the game only once both stations stand. `SpanBlocked` looks for a road, a track
   or a building in the box of that span. It draws the span red (SPAN_BLOCKED). It is a warning, not a refusal: the game decides.
 - **City limits:** the first click on ground outside the city's land is refused. At the second end the lots of both stations count too.

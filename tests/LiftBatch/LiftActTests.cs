@@ -1,10 +1,10 @@
-// Tests for one lift as an order (LiftOrder, LiftActRules, LiftLivePace). Where-tags `lift-act/...`, LA-1..LA-14. Pinned:
+// Tests for one lift as an order (LiftOrder, LiftActRules, LiftLivePace). Where-tags `lift-act/...`, LA-1..LA-15. Pinned:
 // - the price: line and stations, less a station that stands, never below 0, the same sum the planner writes
 // - the station of an open end: the opposite of the other end's station, else the lower end is the base, in either click order
-// - the stations of a drawn line stand with their stubs on its two ends, for every lift type and direction
-// - a failed build in one act leaves nothing it placed, and never takes a station that stood before
+// - the stations of a drawn line stand with their stubs on its two ends. A failed build in one act takes only what it placed
 // - the pace of the line under the cursor: a still mouse plans nothing, a slow plan never takes more than its share
 // - the queue plans a drawn line between the same ends. The ghost leaves out the spans beside stations that are not built, and only those
+// - the first station alone faces up the slope, turns the short way, and holds still for small changes
 // - every reason key of the queue gives the player a sentence about the right part, and the player's towers survive a second drawing
 
 using System;
@@ -16,6 +16,53 @@ namespace LiftBatch
 {
     public static class LiftActTests
     {
+        /// <summary>LA-15: the first station alone.</summary>
+        private static void Start(Func<bool, string, string, bool> check)
+        {
+            const string w = "lift-act/start";
+            float Deg(float2 a, float2 b) => math.degrees(math.acos(math.clamp(math.dot(a, b), -1f, 1f)));
+            var at = new float2(312f, -87f);
+            for (int k = 0; k < 24; k++)
+            {
+                float ang = k * math.PI / 12f + 0.07f;
+                var up = new float2(math.cos(ang), math.sin(ang));
+                Func<float2, float> hill = p => 600f + 0.3f * math.dot(p, up) + 1.5f * math.sin(p.x * 0.4f) * math.cos(p.y * 0.3f);   // rolls of 1.5 m on it
+                float2 found = LiftStartRules.Uphill(at, hill, float2.zero);
+                check(math.abs(math.length(found) - 1f) < 1e-3f && Deg(found, up) < 8f, w, $"LA-15 slope {k}: the station faces up the slope (off {Deg(found, up):F1} deg)");
+                var near = new float2(math.cos(ang + 0.1f), math.sin(ang + 0.1f));
+                check(LiftStartRules.Uphill(at, hill, near).Equals(near), w, $"LA-15 slope {k}: a turn of 6 degrees is not made");
+                float2 turned = -up;
+                float before = 180f;
+                int steps = 0;
+                for (; steps < 100 && !turned.Equals(up); steps++)
+                {
+                    turned = LiftStartRules.Turn(turned, up, 4f);
+                    float off = Deg(turned, up);
+                    if (off > before + 0.05f || math.abs(math.length(turned) - 1f) > 1e-3f)
+                        break;
+                    before = off;
+                }
+                check(turned.Equals(up) && steps >= 44 && steps <= 46, w, $"LA-15 slope {k}: a half turn in steps of 4 degrees, never back ({steps} steps)");
+            }
+            var held = new float2(0f, 1f);
+            check(LiftStartRules.Uphill(at, p => 500f + 0.01f * p.x, held).Equals(held) && LiftStartRules.Uphill(at, p => 500f, float2.zero).Equals(float2.zero), w,
+                  "LA-15 flat ground keeps the facing, and gives none");
+            check(LiftStartRules.Uphill(at, p => float.NaN, held).Equals(held), w, "LA-15 no ground: the facing stays");
+            check(LiftStartRules.Turn(float2.zero, held, 1f).Equals(held), w, "LA-15 the first facing is taken at once");
+            StationRole role = StationRole.Base;
+            var seen = new List<StationRole>();
+            foreach (float y in new[] { 100f, 99.5f, 98.9f, 99.5f, 100.2f, 99.5f })
+                seen.Add(role = LiftStartRules.Role(role, 100f, y));
+            check(string.Join(",", seen) == "Base,Base,Top,Top,Base,Base", w, "LA-15 the role follows the cursor's height and holds within a meter: " + string.Join(",", seen));
+            foreach (LiftTypeDef type in SkiCatalog.Lifts)
+            {
+                StationDef b = SkiCatalog.StationOf(type.Index, StationRole.Base), t = SkiCatalog.StationOf(type.Index, StationRole.Top);
+                StationAlign.LiftPose near = LiftActRules.PoseFromTips(at, at + LiftStartRules.PoseM * held, b, t), far = LiftActRules.PoseFromTips(at, at + 900f * held, b, t);
+                check(near.Valid && math.distance(near.BasePosition.xz, far.BasePosition.xz) < 0.02f && math.distance(near.BaseTip.xz, at) < 0.01f, w,
+                      $"LA-15 {type.Id}: the station alone stands where it stands with its line");
+            }
+        }
+
         public static void Run(Func<bool, string, string, bool> check)
         {
             foreach (LiftTypeDef type in SkiCatalog.Lifts)
@@ -50,6 +97,7 @@ namespace LiftBatch
             Guards(check);
             Errors(check);
             Price(check);
+            Start(check);
             check(LiftActRules.Cost(null, 100f, true, true) == -1 && LiftActRules.Cost(SkiCatalog.Lifts[0], float.NaN, true, true) == -1, "lift-act",
                   "LA-1 no type or no length: no price");
             check(!new LiftOrder("T", null, 0f, 1f, 5).Known, "lift-act", "LA-1 no type: not known");
@@ -81,7 +129,8 @@ namespace LiftBatch
             check(!LiftLivePace.PlanNow(0f, 10f, 0f, 10f), pw, "LA-5 a still mouse plans nothing");
             check(!LiftLivePace.PlanNow(3f, 10f, 0f, 0f), pw, "LA-5 a short move waits for the rest");
             check(LiftLivePace.PlanNow(3f, 10f, 0f, 1f), pw, "LA-5 the rest after a short move plans once more");
-            check(!LiftLivePace.PlanNow(50f, 0.1f, 0f, 0f), pw, "LA-5 at most five plans a second");
+            check(!LiftLivePace.PlanNow(50f, 0.09f, 0f, 0f), pw, "LA-5 at most ten plans a second");
+            check(LiftLivePace.FollowNow(2f, 0.06f) && !LiftLivePace.FollowNow(2f, 0.04f) && !LiftLivePace.FollowNow(0.4f, 1f), pw, "LA-5 the stations follow a moving mouse 20 times a second at most");
             check(!LiftLivePace.PlanNow(50f, 0.5f, 0.1f, 0f) && LiftLivePace.PlanNow(50f, 0.81f, 0.1f, 0f), pw, "LA-5 a slow plan waits eight times as long");
             check(!LiftLivePace.PlanNow(float.NaN, 10f, 0f, 10f), pw, "LA-5 a bad number plans nothing");
             check(LiftLivePace.PreviewNow(0f, 1f) && !LiftLivePace.PreviewNow(0f, 0.1f) && !LiftLivePace.PreviewNow(5f, 1f), pw, "LA-5 the game's preview stands only at rest");

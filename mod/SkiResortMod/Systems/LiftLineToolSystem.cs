@@ -234,7 +234,7 @@ namespace SkiResortMod.Systems
             ResetSections(true);
             // A load drops the old world's Temps with it. PreDeserialize resets activeTool (ToolSystem.cs:611-614), so an open tool also
             // gets OnStopRunning. Its clear finds no Temp (RequireForUpdate, ToolClearSystem.cs:219) and does nothing.
-            m_Ghost = false;
+            m_Ghost = m_StationsShown = false;
             m_GhostEdit = null;
             m_GhostRevision = -1;
             if (mode != GameMode.Game)
@@ -489,12 +489,12 @@ namespace SkiResortMod.Systems
                     Mod.Log.Info($"LiftLine [tool]: stopped with a {m_State} line — dropped (nothing built)");
                 if (m_Script != null && !m_Script.Picked && !m_Script.Final)
                     EndScript(ScriptOutcome.Abandoned, "the tool was closed before the scripted picks ran");
-                bool temps = m_Ghost || m_State == ToolState.Emitted || m_DelEdge != Entity.Null || m_DelPending != Entity.Null;
+                bool temps = GamePreview || m_State == ToolState.Emitted || m_DelEdge != Entity.Null || m_DelPending != Entity.Null;
                 Reset("stopped");
                 ResetSections(false);
                 m_Stash = null;
                 m_DropAct = false;
-                m_Ghost = false;
+                m_Ghost = m_StationsShown = false;
                 m_GhostEdit = null;
                 m_GhostRevision = -1;
                 if (!m_DefinitionQuery.IsEmptyIgnoreFilter)
@@ -954,6 +954,7 @@ namespace SkiResortMod.Systems
                     ClearGhost(null);
                     Reset("scripted line");
                 }
+                DropStart();
                 RunScript();
                 if (m_State == ToolState.Edit)
                     DrawPlan();
@@ -985,7 +986,6 @@ namespace SkiResortMod.Systems
                         break;   // the queue answers with a scripted line
                     SetActions(false, false, false);
                     UpdateCheck();
-                    PriceGhost();
                     DrawPlan();
                     return;
                 case ToolState.Applying:
@@ -1028,10 +1028,12 @@ namespace SkiResortMod.Systems
 
             if (m_State == ToolState.PickBase || m_State == ToolState.PickTop)
             {
-                if (!m_LivePlan)
+                if (!m_LivePlan && m_Ghost)
                     ClearGhost("no line");
+                CountFrame();
                 UpdatePick(live);
                 UpdateLive();
+                UpdateStart();
                 DrawPick();
                 if (m_LivePlan)
                     DrawPlan();
@@ -1053,7 +1055,6 @@ namespace SkiResortMod.Systems
             }
             UpdateEdit();
             UpdateGhost();
-            PriceGhost();
             DrawPlan();
         }
 
@@ -1079,11 +1080,11 @@ namespace SkiResortMod.Systems
         /// <summary>Drop the ghost: ApplyMode.Clear deletes every Temp (ToolClearSystem.cs:63-113) and the standing definitions go.</summary>
         private void ClearGhost(string why)
         {
-            if (!m_Ghost)
+            if (!GamePreview)
                 return;
             applyMode = ApplyMode.Clear;
             m_Deps = DestroyDefinitions(m_DefinitionQuery, m_Barrier, m_Deps);
-            m_Ghost = false;
+            m_Ghost = m_StationsShown = false;
             m_GhostEdit = null;
             m_GhostRevision = -1;
             if (why != null)
@@ -1195,6 +1196,8 @@ namespace SkiResortMod.Systems
                 UpdateSection(want, live);
                 if (SectionHovered && applyAction.WasPressedThisFrame())
                     ClickSection();
+                if (SectionHovered || m_DelPending != Entity.Null)
+                    DropStart();
                 if (!UpdatePendingDelete())
                     SyncSectionPreview();
                 if (SectionHovered || m_DelPending != Entity.Null)
@@ -2613,7 +2616,7 @@ namespace SkiResortMod.Systems
                 UnityEngine.Color c = i == m_HoverLoose ? HoverColor : LooseColor;
                 buffer.DrawCircle(c, c, 0f, OverlayRenderSystem.StyleFlags.Projected, ring, le.Pos, i == m_HoverLoose ? 8f : 5f);
             }
-            if (m_LandStanding && !m_LivePlan)
+            if (!m_LivePlan)
                 DrawComing(buffer);
             DrawSection(buffer);   // the section a click removes (first step only)
             bool onGround = m_HasHit && want != null && m_HoverStation < 0 && m_HoverLoose < 0 && !SectionHovered;
